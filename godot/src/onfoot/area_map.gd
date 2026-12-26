@@ -671,6 +671,8 @@ func _surface(n: Node) -> Dictionary:
 			"sub": "Large pad" if pd.get("big", false) else "", "col": Color("#8fe07a") if mine else Color("#e1cf82"), "minor": not mine})
 	if n.get("ramp_p") is Vector2 and n.ramp_p != Vector2.ZERO:
 		pois.append({"p": n.ramp_p, "kind": "ship", "name": "Your ship"})
+	if n.get("dealer") != null and n.dealer.on():
+		pois.append({"p": n.dealer.p, "kind": "service", "name": n.dealer.who(), "sub": "Buys drugs, a few at a time"})
 	for k in n.get("kiosks"):
 		var lab := str(k.get("label", "Kiosk"))
 		var parts := lab.split(" · ", true, 1)

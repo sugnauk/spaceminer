@@ -8,7 +8,8 @@ extends RefCounted
 ## What is put on it is paid when the match starts, so leaving never wins it back.
 ##
 ## State: S.broadside (store): {game: rules.gd save(), on: a match is under way,
-## who: people.gd, deck, stake, tally: {who: [won, lost, drawn]}, taught}; the cards
+## who: people.gd, stake, tally: {who: [won, lost, drawn]}, taught, fleet: the four
+## you took last}; the cards
 ## you own are album.gd's part of it.
 
 const Rules := preload("res://src/broadside/rules.gd")
@@ -35,20 +36,28 @@ var prize: Array = []            # what the last match won you, for the end page
 
 func _init(game):
 	g = game
-	Ships.load_data(g.db.data)
 	album = Album.new(g, self)
 	cup = Cup.new(g, self)
+	People.find = func(id): return game.crew.by_id(id) if is_instance_valid(game) and game.get("crew") != null else {}
 	if g.get("bus") != null:
 		album.listen()
 
 func store_default() -> Dictionary:
-	return {"game": {}, "on": false, "who": "pip", "deck": "galactic", "stake": 0, "tally": {}, "taught": false,
-		"cards": {}, "look": {}, "fresh": [], "luck": 0, "packs": 0, "beaten": [], "next": 0.0, "back": 0, "felt": 0}
+	return {"game": {}, "on": false, "who": "pip", "stake": 0, "tally": {}, "taught": false,
+		"cards": {}, "look": {}, "fresh": [], "luck": 0, "packs": 0, "beaten": [], "next": 0.0, "back": 0, "felt": 0, "fleet": []}
 
 func st() -> Dictionary:
 	var s: Dictionary = g.stores.section(self)
 	if not s.has("cards"):           # from before there was an album
 		s.merge(store_default())
+	if s.has("deck"):                # from when every ship of the game had a card
+		s.erase("deck")
+		s.fresh = s.fresh.filter(func(id): return Ships.has(id))
+		var c: Dictionary = s.get("cup", {}).get("cur", {})
+		if not c.is_empty():
+			for q in [[c, "prize"]] + c.spoils.map(func(x): return [x, "id"]):
+				if not Ships.has(str(q[0][q[1]])):
+					q[0][q[1]] = Ships.ids()[hash(q[0][q[1]]) % Ships.ids().size()]
 	return s
 
 ## The table you placed that you stand at, as a thing to use, or null.
@@ -72,13 +81,13 @@ func stakes(who: String) -> Array:
 	return STAKES.filter(func(x): return x == 0 or (x <= int(People.who(who).most) and x <= int(g.S.credits)))
 
 ## A match begins: what is put on it leaves your account.
-func open(who: String, deck: String, stake: int, seed_: int, for_cup := 0) -> Rules:
+func open(who: String, stake: int, seed_: int, for_cup := 0) -> Rules:
 	var m := Rules.new()
-	m.start(seed_, deck, {"pick": true})
+	m.start(seed_)
 	if not stakes(who).has(stake):
 		stake = 0
 	g.S.credits = float(g.S.credits) - stake
-	st().merge({"on": true, "who": who, "deck": deck, "stake": stake, "game": m.save(), "for_cup": for_cup}, true)
+	st().merge({"on": true, "who": who, "stake": stake, "game": m.save(), "for_cup": for_cup}, true)
 	return m
 
 ## The match under way, or null.
@@ -120,7 +129,7 @@ func count(winner: int) -> int:
 		prize = album.won(who, match_)
 	return pay
 
-## Dev: straight to a table (-- --demo --broadside [person] [deck] [seed]);
+## Dev: straight to a table (-- --demo --broadside [person] [seed]);
 ## nothing is played for.
 func dev_open(args: PackedStringArray):
 	var over := CanvasLayer.new()
@@ -132,4 +141,4 @@ func dev_open(args: PackedStringArray):
 	g.ui.touch_ctrl.set_process_input(false)      # you are in space here, and its pad would take every tap
 	b.closed.connect(func(): g.ui.touch_ctrl.set_process_input(true))
 	if args.size() > 0 and People.LIST.has(args[0]):
-		b.deal.call_deferred(args[0], args[1] if args.size() > 1 and Ships.DECKS.has(args[1]) else "galactic", 0, int(args[2]) if args.size() > 2 else -1)
+		b.deal.call_deferred(args[0], 0, int(args[1]) if args.size() > 1 else -1)

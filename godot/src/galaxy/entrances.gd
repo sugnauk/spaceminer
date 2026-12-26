@@ -271,16 +271,16 @@ func focus(home: Vector2) -> Vector2:
 	var half: Vector2 = g.view_world() * 0.5 * Vector2(0.86, 0.86 - BAR * 2.0)
 	return Vector2(clampf(f.x, me.x - half.x, me.x + half.x), clampf(f.y, me.y - half.y, me.y + half.y))
 
-func _city_k(room) -> float:
+func city_k(room) -> float:
 	if cur.is_empty() or bool(cur.still) or cur.room != room:
 		return 0.0
 	return smoothstep(0.0, OUT_T, t) * (1.0 - smoothstep(LAST, LAST + BACK_T, t))
 
 func city_zoom(room) -> float:
-	return lerpf(1.0, CITY_Z, _city_k(room))
+	return lerpf(1.0, CITY_Z, city_k(room))
 
 func city_focus(room, home: Vector2) -> Vector2:
-	var k := _city_k(room)
+	var k := city_k(room)
 	return home if k <= 0.0 else home.lerp(cur.at.call(), k)
 
 # --------------------------------------------------------------- running

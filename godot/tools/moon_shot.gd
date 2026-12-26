@@ -3,9 +3,9 @@ extends SceneTree
 ##   godot --path godot -s res://tools/moon_shot.gd -- out_prefix [what,what...] [hull_key] [zoom]
 ## what is place:x,y (the way in, at a point of it, units from the middle), or
 ## move@seconds for a move of the fight: lunge@1.2, coil@6; stage number after
-## a slash: bite/1@3.0. "way@x" stands x units down the way in and lets the worm
+## a slash: bite/1@3.0; more pictures of the same go: gust@2.0+2.3+2.6. "way@x" stands x units down the way in and lets the worm
 ## cross. outside: the moon from space, its hunt taken (alone in the list).
-## clean: no HUD. nebula: the Nebula leviathan and its sea instead; there
+## clean: no HUD. plain: nothing of it glows gold. follow: the camera on the beast instead of you (storm). nebula: the Nebula leviathan and its sea instead; there
 ## "gullet@x" stands x units down its throat, "inside:move@s" is a move of its
 ## heart and "dying@s" its end. ring: the Ring eel; there "chase@0.6" is you in
 ## its wake, so far (0..1) on the way to catching it. hole: the Black hole
@@ -19,12 +19,15 @@ var out := "/tmp/deep_"
 var hull := ""
 var zoom := 0.0
 var clean := false
+var plain := false
+var follow := false               # the camera stays on the beast (storm)
 var snap := 0                     # frames the camera jumps to where you were put
 var beast := "moon"
 var cur: Array = []
 var t0 := 0.0
 var n := 0
 var wait := 0
+var more: Array = []              # seconds of the pictures still to come of this move
 
 func _initialize():
 	var a := OS.get_cmdline_user_args()
@@ -32,13 +35,18 @@ func _initialize():
 	for q in a[1].split(","):
 		if q == "clean":
 			clean = true
-		elif q in ["nebula", "moon", "ring", "hole"]:
+		elif q == "plain":
+			plain = true
+		elif q == "follow":
+			follow = true
+		elif q in ["nebula", "moon", "ring", "storm", "hole"]:
 			beast = q
 		else:
 			jobs.append(q)
 	if a.size() > 2: hull = a[2]
 	if a.size() > 3: zoom = float(a[3])
 	root.size = Vector2i(1600, 900)
+	RenderingServer.render_loop_enabled = false      # only the last frames before each picture are drawn: it needs --fixed-fps 60
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	g = main if main.get("S") != null else main.get_child(0)
@@ -69,6 +77,8 @@ func _process(_dt: float) -> bool:
 		g.ui.notes.visible = false
 	if frame == 32:
 		g.deep.fade = 0.0
+		if clean and g.deep.hud != null:
+			g.deep.hud.visible = false
 		g.ui.toasts.clear() if g.ui.get("toasts") is Array else null
 		if clean:
 			g.ui.visible = false
@@ -82,9 +92,13 @@ func _process(_dt: float) -> bool:
 			return true
 		_begin(jobs.pop_front())
 		return false
-	if snap > 0:
+	if follow and g.deep.w != null and g.deep.w.get("at") != null:
+		g.camera.position = g.deep.w.seen(g.deep.w.v3(g.deep.w.at, g.deep.w.height())) + g.deep.AT
+	elif snap > 0:
 		snap -= 1
 		g.camera.position = g.deep.focus(g.S.player) if g.deep.w != null else g.S.player
+	if plain and g.deep.w != null:
+		g.deep.w.goals.sets = []
 	if zoom > 0.0:
 		g.zoom = zoom
 		g.zoom_target = zoom
@@ -102,13 +116,20 @@ func _process(_dt: float) -> bool:
 		wait -= 1
 		if wait == 0:
 			g.get_viewport().get_texture().get_image().save_png("%s%d.png" % [out, n])
+			if g.deep.w != null and g.deep.w.get("at") != null:
+				print("picture %d: the ray at %s" % [n, g.get_viewport().get_canvas_transform() * (g.deep.w.seen(g.deep.w.v3(g.deep.w.at, g.deep.w.height())) + g.deep.AT)])
 			n += 1
-			cur = []
+			if more.is_empty():
+				cur = []
+			else:
+				cur[1] = more.pop_front()
+			RenderingServer.render_loop_enabled = false
 		return false
 	# nothing is drawn while it only waits (needs --fixed-fps 60; no particles on the graphics card here)
 	RenderingServer.render_loop_enabled = snap > 0 or g.time - t0 >= float(cur[1]) - 0.1
 	if g.time - t0 >= float(cur[1]):
-		wait = 1
+		RenderingServer.render_loop_enabled = true
+		wait = 4
 	return false
 
 func _begin(q: String):
@@ -117,6 +138,7 @@ func _begin(q: String):
 	var what := q.get_slice("@", 0)
 	t0 = g.time
 	snap = 12
+	more = Array(q.get_slice("@", 1).split("+")).map(func(x): return float(x)).slice(1) if q.contains("@") else []
 	if what == "outside":
 		cur = ["outside", 2.0]
 		return
@@ -176,14 +198,15 @@ func _begin(q: String):
 		cur = [what, sec]
 		return
 	if what == "dying":
-		if not w.inside:
+		if beast == "storm" or not w.inside:
 			w.stage = "fight"
-			w._swallowed()
+			if beast != "storm":
+				w._swallowed()
 		w._die()
 		cur = [what, sec]
 		return
 	if w.stage == "tunnel":
-		g.S.player = g.deep.AT + (Vector2(-330, 250) if beast == "moon" else Vector2(60, 120) if beast == "ring" else Vector2(0, 520) if beast == "hole" else Vector2(-380, 200))
+		g.S.player = g.deep.AT + (Vector2(-330, 250) if beast == "moon" else Vector2(60, 120) if beast == "ring" else Vector2(-160, 190) if beast == "storm" else Vector2(0, 520) if beast == "hole" else Vector2(-380, 200))
 		w.size_up(2)
 		w.begin()
 		g.zoom_target = 0.8
@@ -210,8 +233,12 @@ func _begin(q: String):
 			g.S.player = g.deep.AT + Vector2.from_angle(w.orbit + 0.42) * 1500.0
 			w.a = (w.me() - w.q).angle()
 		else:
-			w.body.lay(range(30).map(func(i): return Vector3(1500.0 + i * 90.0, 900.0, -100)))
+			if beast == "storm":
+				w.at = Vector2(360, -220)
+				w.q.alt[0] = -125.0
+			else:
+				w.body.lay(range(30).map(func(i): return Vector3(1500.0 + i * 90.0, 900.0, -100)))
 		w.start(what, 1.0)
-		w.seq = ["bite"] if beast == "moon" else ["flat"] if beast == "ring" else ["fill"] if beast == "hole" else ["flop"]
+		w.seq = ["bite"] if beast == "moon" else ["flat"] if beast == "ring" else ["rest"] if beast == "storm" else ["fill"] if beast == "hole" else ["flop"]
 		w.si = 0
 	cur = [what, sec]

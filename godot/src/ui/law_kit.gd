@@ -51,7 +51,7 @@ static func status(g) -> Dictionary:
 	if lw.in_prison():
 		d.title = "In custody"
 		d.col = Style.BAD
-		d.line = "Gravelock prison, %s left to serve." % clock(lw.sentence())
+		d.line = "%s, %s left to serve." % [str(lw.house().title), clock(lw.sentence())]
 	elif n >= lw.PRISON_LEVEL:
 		d.line = "Too serious to pay off. Turn yourself in for a shorter sentence, or keep running."
 	elif n >= 2:
@@ -312,7 +312,7 @@ static func case_card(g, w: float, si: int) -> PanelContainer:
 	if n == 1:
 		var key := str(si)
 		extra.append(timer(ui, tw, "Fades in %s if you stay clean", lw.DECAY_1, Style.GOOD, func(): return lw.DECAY_1 - float(lw.st().clean.get(key, 0.0))))
-	var note := ("Prison level: docking here means arrest." if g.universe.lawful(si) else "Prison level: %s attack on sight." % lw.responder_name(si)) if arrest else ("%s attack on sight here." % lw.responder_name(si) if n >= 2 else "")
+	var note := ("Prison level: docking here means arrest." if lw.jailer(si) != "" else "Prison level: %s attack on sight." % lw.responder_name(si)) if arrest else ("%s attack on sight here." % lw.responder_name(si) if n >= 2 else "")
 	return Page.card(ui, w, {"icon": "cuffs" if arrest else ("law" if n > 0 else "coin"), "col": c,
 		"title": sys_name(g, si) + ("  (you are here)" if si == lw.here() else ""),
 		"tag": "ARREST" if arrest else g.fmt(cost) + " CR", "tag_col": Style.BAD if arrest else Style.GOLD,
@@ -448,7 +448,7 @@ static func feed_chip(g, chip, prison_hint := ""):
 	var live: Array = []
 	if lw.in_prison():
 		n = maxi(n, lw.PRISON_LEVEL)
-		extra = "GRAVELOCK " + clock(lw.sentence())
+		extra = str(lw.house().name).to_upper() + " " + clock(lw.sentence())
 		if lw.breaking():
 			var b: Dictionary = lw.st().prison.brk
 			live.append(["cell", "Breakout: %d s, exit %d m" % [int(b.t), int((g.S.player as Vector2).distance_to(b.to))], Style.WARN])

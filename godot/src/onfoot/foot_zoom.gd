@@ -96,4 +96,4 @@ static func needs_bake(baked: Vector2, now: Vector2, rest: bool) -> bool:
 		return false
 	if baked.x <= 0.0:
 		return true
-	return rest or absf(now.x - baked.x) > baked.x * 0.12
+	return rest or absf(now.x - baked.x) > baked.x * 0.12 or absf(now.y / now.x - baked.y / baked.x) > 0.035     # nearer or lower

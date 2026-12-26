@@ -868,13 +868,11 @@ func info(item: Dictionary) -> Dictionary:
 			var cb = g.get("contraband")
 			var v: float = cb.sale_value() if cb != null else 0.0
 			d.name = "Black market fence"
-			d.desc = ("Sell your contraband here, no questions asked: %s CR for what you carry." % g.fmt(v)) if v > 0.0 else "Fences contraband, no questions asked. You carry none."
-			d.verb = "Sell"
+			d.desc = ("Sell your contraband here, no questions asked: %s CR for what you carry." % g.fmt(v)) if v > 0.0 else "Buys contraband, no questions asked, and knows what it fetches elsewhere."
+			d.verb = "Deal"
 			d.model = "vx_sh_stash_table"
 			d.scale = -12.0
-			if cb == null or v <= 0.0:
-				d.lock = "Nothing to fence"
-			elif not cb.black_market():
+			if cb == null or not cb.black_market():
 				d.lock = "The fence won't deal with you"
 		"lawdesk":
 			var lw = g.get("law")

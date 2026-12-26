@@ -2,6 +2,50 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.361.0 (2026-12-26)
+
+- Every giant beast, on foot and from your ship, now fights without marks on the ground: watch its body, and the dust and cracks after a blow show exactly how far it reached
+- Parts of them glow gold, new ones in each stage. Break everything that glows and the beast goes down for five seconds, and every shot anywhere hits hardest
+- The five giant animals of space have a second stage with a new attack and a charge they hold back, and glow where to shoot them
+- Heavy blows land with more weight, openings last longer, and a beast that beat you gives you a hint when you come back
+- The Great worm's tail comes up on the side where its body lies, and the rest of it keeps still while the tail strikes. It no longer slaps you from nowhere in the middle of a leap
+- The Storm ray looks like a real manta now: broad head, small eyes on its sides, broader wings and a thin whip of a tail
+- Watch Broadside being played: at a cup two of the players play a real match, with their fleets flying over the big table. Ships fire when a battle is decided, lost ones break apart, and the winning hand hangs over the table with its name. A match you watch to the end counts for the cup.
+- Small groups now sit round the games tables in stations, and most stations have three tables. Two people play with smaller ships over them, others look on, and there is always a seat for you: take it and play either of the two.
+- The Rustbanner Clans have a prison of their own: Deadweight, a mine under Ironwake. Dock or go down in Clan space at wanted 3 or more and you owe them a weight of ore.
+- Drill iron, copper or titanium, push the cart to the cage and weigh it in: every load cuts your sentence. Titanium weighs most, under the worst roof.
+- There is a way out, and the other prisoners know about it. On a sentence over ten minutes one of them offers it to you as a mission.
+- Break out and the Clans want you until you burn your page in their debt book, a new night job in a Clan counting house.
+- Each law now jails you for its own warrants only. Serving time for the Concord no longer clears what the Clans want you for.
+- Rooftops, nests, refineries and prisons need less graphics memory while they load on a phone.
+- Shopkeepers wave when you walk in, and wave you off after you buy something. Regulars get a warmer welcome
+- They get excited when you buy: a nod for small things, a clap or a fist pump for more, jumping and cheering for the big ones
+- They work while the shop is quiet: gunsmiths clean rifles, armourers polish helmets, cooks stir the pot, bartenders wipe glasses
+- They point at what you are looking at, shrug when you can't afford it and sigh if you leave with nothing
+- Concord keepers salute and Clan keepers thump the counter. If you are wanted they get nervous, and on planets their hands go up when you draw a gun
+- New sounds built from real recordings for menus, doors, alarms, mining, salvage, footwork, hits, animals and the Vharr.
+- Menus click like switches on a console, and good news is a heavy part locking home instead of a jingle.
+- Opening a crate lets go of a real seal, and searching a body sounds like your scanner reading it. The rarer the find, the bigger the sound.
+- The giant beasts have real voices now, and the ground, ice, wood and stone around them answer.
+- Places move now, not only ships. Lockers, fridges and medicine drawers on stations open for whoever stands at them, vending machines drop a can, and terminals rise to meet you.
+- Kitchens are at work: broth is stirred and taps are pulled, and the lanterns, tools and plants over shop counters sway.
+- In cities roof fans turn, strings of lanterns swing over the streets and stall awnings flutter in the wind.
+- At outposts dishes look round the sky, valves turn and drills run.
+- At home your fridge opens, the tool cart's drawers slide, the music deck plays along and the globe turns.
+- With reduced motion on, only what you walk up to moves.
+
+## v0.360.0 (2026-12-26)
+
+- Broadside is now poker between two fleets. Three open cards count for every ship, you put two of your own behind each, and the better hand hits.
+- A fleet is four ships, one of every size, picked from twelve. Each has one special move a match.
+- You choose what to discard, which card shows, where to raise and when to fold. A bad hand can bluff.
+- Broadside has a new lesson and a new rules page, and its album holds the twelve ships.
+- Broadside's ship cards now belong to the deck: laid out like a jack, queen or king, in the dark blue and gold of the card backs. The ship's size stands where a card has its number, and its special move where it has its suit.
+- Stations are busier from space: ships come and go at every dock, wait in line outside for a free berth, and leave when they are done
+- Tugs bring freighters in and out of the big docks on a cable, and a fuel boat fills up the ships that are waiting
+- The berth for your ship is always kept free, and nobody flies through a lane you are in
+- Dax Hollow, Vesna Kroll, the Gravekeeper, Rask Malo, Orrin Vale, the Glass Marshal, Greenwing and the Brood Warden have new sounds made from real recordings: rail guns, chains and a cracked bell, saws, wings, glass, coins and living throats.
+
 ## v0.359.0 (2026-12-26)
 
 - Four more boss fights are rebuilt: Dax Hollow, Sanna "Vesna" Kroll, the Gravekeeper and Rask "Two-Coat" Malo. Nothing is drawn on the floor before a blow, and the part to shoot glows gold.

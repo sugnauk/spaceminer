@@ -526,7 +526,7 @@ func build_law(body: VBoxContainer):
 					"tag": "BANNED HERE" if bad else "LEGAL HERE", "tag_col": Style.BAD if bad else Style.GOOD,
 					"sub": {"hidden": "Shielded compartment: most scans miss it", "ghost": "Hidden hold: most scans miss it"}.get(where, "Open hold: any scan finds it")}))
 		body.add_child(gr)
-		body.add_child(ui.lbl("Sells at a black market: Gallows Rock or a Clan station.", 8, Style.DIM))
+		body.add_child(_left(ui.btn("Who buys it, and for how much", func(): ui.open("c_trade"), false, "", 8)))
 	if g.get("authority") != null:
 		Law.code(g, body, si)
 	Law.history(g, body)

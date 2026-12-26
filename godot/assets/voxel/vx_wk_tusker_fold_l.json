@@ -8,5 +8,6 @@
  "name": "vx_wk_tusker_fold_l",
  "w": 32,
  "h": 34,
- "depth": 14
+ "depth": 14,
+ "belly": true
 }

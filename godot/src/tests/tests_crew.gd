@@ -8,6 +8,8 @@ const Thessil := preload("res://src/stations/thessil.gd")
 const Gen := preload("res://src/onfoot/crew_gen.gd")
 const Crew := preload("res://src/onfoot/crew.gd")
 const Bosses := preload("res://src/onfoot/bosses.gd")
+const Look := preload("res://src/onfoot/crew_look.gd")
+const People := preload("res://src/broadside/people.gd")
 const CrewUI := preload("res://src/ui/crew_ui.gd")
 
 var t
@@ -70,6 +72,14 @@ func test_crew_people():
 	var m := _take("saved")
 	var back = JSON.parse_string(JSON.stringify(m))
 	ok(Gen.plain(back.folk) == m.folk, "crew: their clothes come back from a save")
+
+	var out: Array = []
+	for d in Gen.JOBS.values() + Gen.SPECIAL.values():
+		for o in ([d.out] if d.get("out") is String else d.get("out", [])):
+			for a in ["sweep0", "sweep1", "rub0", "rub1", "water", "carry", "cards0", "cards1"]:
+				if not ResourceLoader.exists("res://assets/voxel/vx_folk_%s_a_%s.png" % [o, a]):
+					out.append(o + " " + a)
+	ok(out.is_empty(), "crew: whatever they wear has a pose for the chores and the cards %s" % [out])
 
 func test_crew_haggle():
 	var c := Gen.roll("deal")
@@ -301,8 +311,50 @@ func _lived_in(room, m, what: String):
 			if bool(b.moving) and (b.path as Array).size() > 1 and i % 20 == 0 and (b.path as Array).size() < 40 and not m.open(m.cell(b.path[0])):
 				bad += 1
 	ok(far > 20.0, "%s: they get up now and then" % what)
+	_busy(m, what)
 	ok(bad == 0, "%s: and walk round the furniture (%d)" % [what, bad])
 	ok(room != null, what)
+
+## Chores and cards (crew_chores.gd, crew_game.gd).
+func _busy(m, what: String):
+	var done := {}
+	for k in m.chores.KINDS:
+		for i in range(900):
+			for b in m.folk:
+				b.till = INF
+			if m.folk.any(func(b): return b.next != null):
+				m.step(0.05)
+		for b in m.folk:
+			b.till = INF
+			if m.chores.can(b, k) and b.next == null and b.chore.is_empty() and m.chores.give(b, k):
+				for i in range(2400):
+					m.step(0.05)
+					var how: Dictionary = {} if b.chore.is_empty() else m.chores.pose(b, m.t)
+					if how.has("arms"):
+						ok(g.exchange.node.vox.has_sprite("vx_folk_%s_a_%s" % [Look.who(b.c).job, how.arms]), "%s: a pose for %s in %s" % [what, how.arms, Look.who(b.c).job]) if not done.has(k) else null
+						done[k] = true
+					if b.chore.is_empty():
+						break
+				break
+	ok(done.size() >= 2, "%s: they do chores %s" % [what, done.keys()])
+	for b in m.folk:
+		b.chore = {}
+		b.till = INF
+	for i in range(900):
+		m.step(0.05)
+	m.game.stop()
+	if m.folk.filter(func(b): return m.game._may(b)).size() < 2 or m.game.own().is_empty() and m.game.pairs().is_empty():
+		return
+	ok(m.game.start(), "%s: two of them agree to a game" % what)
+	for i in range(900):
+		if not m.game.live:
+			m.step(0.05)
+	ok(m.game.live and m.game.on.size() == 2, "%s: and sit down to it" % what)
+	var n = m.game.near(m.game.hub)
+	ok(n != null and n.who.size() == 2 and str(People.who(n.who[0]).name) == str(m.game.on[0].c.name), "%s: you can sit in for either" % what)
+	m.game.stop()
+	for b in m.folk:
+		b.till = 0.0
 
 func test_crew_aboard():
 	for k in ["nomad", "forge", "paragon", "monarch"]:
@@ -339,6 +391,7 @@ func test_crew_home():
 	room._process(0.01)
 	ok(room.mates != null, "home: they are there")
 	_lived_in(room, room.mates, "home")
+	ok(not room.mates.game.own().is_empty(), "home: the games table is theirs too")
 	var b: Dictionary = room.mates.folk[0]
 	b.moving = false
 	var near = room.mates.near(b.p)

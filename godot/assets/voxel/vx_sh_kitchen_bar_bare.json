@@ -1,0 +1,27 @@
+{
+ "name": "vx_sh_kitchen_bar_bare",
+ "voxel": 1.5,
+ "w": 154,
+ "h": 24,
+ "pad": 1,
+ "depth": 79,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -35.25,
+    0.75
+   ],
+   [
+    36.75,
+    0.75
+   ],
+   [
+    0.75,
+    0.75
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

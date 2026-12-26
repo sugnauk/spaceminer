@@ -1,20 +1,25 @@
 extends RefCounted
-## The job that takes your name off the Concord's list after you broke out of
-## Gravelock (careers/law.gd, `escaped`). Reached as g.records. While you are on
+## The job that takes your name off a law's list after you broke out of its
+## prison (careers/law.gd, `escaped`). Reached as g.records. While you are on
 ## the run the Wristlink's Contracts page always has it, wherever you are: you
-## can't dock where the Concord would see you. It is an after-hours break-in
-## (planets/after_hours.gd, sv "records") at the records office of the nearest
-## Concord city, never above what you can take on, and it pays nothing. Done,
-## the file is gone (law.wipe_file()). Arrested again, the job lapses.
+## can't dock where they would see you. It is an after-hours break-in
+## (planets/after_hours.gd) in the nearest city under that law, never above what
+## you can take on, and it pays nothing: the Concord's records office, where you
+## delete your file, or a Clan counting house, where you burn your page in the
+## debt book. Done, the record is gone (law.wipe_file()). Arrested again, the
+## job lapses.
 ##
-## A contract of it carries m.file, the law whose file it is.
+## A contract of it carries m.file, the law whose file it is (a key of JOBS).
 
-const LAW := "concord"
-const KEEP := ["id", "type", "illegal", "foe", "tier", "wi", "seed", "site", "site_key"]
-const DESC := "Your file sits on one terminal on the top floor of the records office in %s. While it's there you're wanted in all Concord space, whatever you pay. Go in at night by any of three ways and delete it. If the alarm goes, the police are there in a minute and a half."
+const JOBS := {
+	"concord": {"sv": "records", "foe": "guard", "name": "Delete your file: %s",
+		"desc": "Your file sits on one terminal on the top floor of the records office in %s. While it's there you're wanted in all Concord space, whatever you pay. Go in at night by any of three ways and delete it. If the alarm goes, the police are there in a minute and a half."},
+	"clans": {"sv": "tally", "foe": "rust", "name": "Burn your page: %s",
+		"desc": "What you still owe is written in the debt book on the top floor of the counting house in %s. While that page is there you're wanted in all Clan space, whatever you pay. Go in at night by any of three ways and burn it. If the alarm goes, more of them are there in a minute and a half."}}
+const KEEP := ["id", "type", "illegal", "tier", "wi", "seed", "site", "site_key"]
 
 var g
-var slip := {}                   # what the page shows: {m, n, S}
+var slips := {}                  # law -> what the page shows: {m, n, S}
 
 func _init(game):
 	g = game
@@ -22,20 +27,21 @@ func _init(game):
 func connect_bus():
 	g.bus.contract.connect(_on_contract)
 
-func needed() -> bool:
-	return g.law.st().get("escaped", {}).has(LAW) and not g.law.in_prison()
+func needed(k: String) -> bool:
+	return g.law.st().get("escaped", {}).has(k) and not g.law.in_prison()
 
 func mine(m: Dictionary) -> bool:
 	return str(m.get("file", "")) != ""
 
 ## The job as it stands: one place for each time you escape.
-func offer() -> Dictionary:
+func offer(k: String) -> Dictionary:
 	var n := int(g.law.st().get("escapes", 0))
+	var slip: Dictionary = slips.get(k, {})
 	if not slip.is_empty() and is_same(slip.S, g.S) and int(slip.n) == n:
 		return slip.m
 	var best := -1
 	var bd := 999
-	for si in g.law.wide_systems(LAW):
+	for si in g.law.wide_systems(k):
 		for x in g.sites.sites_in_system(si):
 			if str(x.kind) == "city" and not x.get("story", false):
 				var d: int = g.jobs.jumps(int(g.S.current), g.sites.planet_of(x))
@@ -49,52 +55,57 @@ func offer() -> Dictionary:
 	if was.is_empty():
 		return {}
 	var m := {}
-	for k in KEEP:
-		m[k] = was[k]
-	m.sv = "records"
-	m.file = LAW
+	for f in KEEP:
+		m[f] = was[f]
+	var j: Dictionary = JOBS[k]
+	m.sv = str(j.sv)
+	m.foe = str(j.foe)
+	m.file = k
 	m.reward = 0.0
-	m.name = "Delete your file: %s" % str(m.site)
-	m.desc = DESC % str(m.site)
+	m.name = str(j.name) % str(m.site)
+	m.desc = str(j.desc) % str(m.site)
 	while int(m.tier) > 1 and g.ground.tier_lock(m) != "":
 		m.tier = int(m.tier) - 1
-	slip = {"m": m, "n": n, "S": g.S}
+	slips[k] = {"m": m, "n": n, "S": g.S}
 	return m
 
-func take() -> bool:
-	var m := offer()
-	if m.is_empty() or not needed() or not g.ground.give(m):
+func take(k := "concord") -> bool:
+	var m := offer(k)
+	if m.is_empty() or not needed(k) or not g.ground.give(m):
 		return false
-	slip = {}
+	slips.erase(k)
 	return true
 
-## Its row on the Contracts page (ui/app_contracts.gd).
+## Its rows on the Contracts page (ui/app_contracts.gd).
 func entries(app) -> Array:
-	if not needed() or mine(g.ground.active()):
-		return []
-	var m := offer()
-	if m.is_empty():
-		return []
-	var e: Dictionary = app._e("records", "onfoot", str(m.name), "A clean record", g.ground.place_name(m), false)
-	e.desc = str(m.desc)
-	e.log = g.ground.log_key(m)
-	e.tier = int(m.tier) - 1
-	e.foot = true
-	e.gm = m
-	e.sig = true
-	e.jumps = g.jobs.jumps(int(g.S.current), int(m.wi))
-	if not g.ground.active().is_empty():
-		e.lock = "Finish your on-foot contract first"
-	else:
-		e.accept = func():
-			if take():
-				g.notify("Contract accepted: " + str(m.name), Color("#8fe07a"))
-	return [e]
+	var out: Array = []
+	if mine(g.ground.active()):
+		return out
+	for k: String in JOBS:
+		var m := offer(k) if needed(k) else {}
+		if m.is_empty():
+			continue
+		var e: Dictionary = app._e("records" if k == "concord" else "records_" + k, "onfoot", str(m.name), "A clean record", g.ground.place_name(m), false)
+		e.desc = str(m.desc)
+		e.log = g.ground.log_key(m)
+		e.tier = int(m.tier) - 1
+		e.foot = true
+		e.gm = m
+		e.sig = true
+		e.jumps = g.jobs.jumps(int(g.S.current), int(m.wi))
+		if not g.ground.active().is_empty():
+			e.lock = "Finish your on-foot contract first"
+		else:
+			e.accept = func():
+				if take(k):
+					g.notify("Contract accepted: " + str(m.name), Color("#8fe07a"))
+		out.append(e)
+	return out
 
 ## They have you again: what is on file is the least of it.
-func lapse():
-	slip = {}
-	if mine(g.ground.active()):
+func lapse(by: String):
+	slips.clear()
+	if str(g.ground.active().get("file", "")) == by:
 		g.ground.abandon()
 
 func _on_contract(info: Dictionary):

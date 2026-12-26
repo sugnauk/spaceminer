@@ -1,5 +1,6 @@
 extends RefCounted
-## The boss's table aboard a criminal base (lair_deck.gd): work, the house's own
+## The boss's table aboard a criminal base (lair_deck.gd): work, selling a whole
+## load at once (black_trade.gd bulk()), the house's own
 ## trade (Slake's vats, the ships you bring Cutler, the break-ins Fairweather
 ## plans) and where you stand. Pit is the doorman at the fights. The rules are in
 ## galaxy/dens.gd and careers/chop.gd, heists.gd, pit.gd.
@@ -65,6 +66,7 @@ static func _cutler(g) -> String:
 
 class Table extends "res://src/stations/char_panels.gd".Base:
 	const Desk := preload("res://src/stations/lair_desk.gd")
+	const Fence := preload("res://src/stations/fence_desk.gd")
 	var id := "kitchens"
 	var tab := "work"
 	var pick := 0                # the break-in on the table, and the plan for it
@@ -92,8 +94,8 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 
 	func kiosk_tabs() -> Array:
 		if id == "liner":
-			return [["work", "BREAK-INS"], ["you", "STANDING"]]
-		return [["work", "WORK"], ["vats", "THE VATS"] if id == "kitchens" else ["floor", "SHIPS"], ["you", "STANDING"]]
+			return [["work", "BREAK-INS"], ["lot", "THE LOT"], ["you", "STANDING"]]
+		return [["work", "WORK"], ["vats", "THE VATS"] if id == "kitchens" else ["floor", "SHIPS"], ["lot", "THE LOT"], ["you", "STANDING"]]
 
 	func kiosk_tab() -> String:
 		return tab
@@ -104,6 +106,9 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 
 	func rebuild():
 		clear()
+		if row_stage != null:
+			row_stage.begin()
+			row_stage.finish()
 		heading(str(g.people.name_of(boss())).to_upper(), "%s · %s" % [g.people.title_of(boss()), g.dens.DENS[id].name])
 		match tab:
 			"work" when id == "liner":
@@ -112,6 +117,8 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 				_work()
 			"vats":
 				_vats()
+			"lot":
+				Fence.lot(self)
 			"floor":
 				_floor()
 			_:

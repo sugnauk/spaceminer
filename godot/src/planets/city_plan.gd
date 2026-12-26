@@ -324,6 +324,7 @@ func generate(site: Dictionary, form: Dictionary, fk: String) -> Dictionary:
 ## one on another level, where the most shops stand; the rest is ordinary
 ## streets, and it is quiet behind the houses.
 func _high_streets(m: Dictionary, at: Dictionary, open: PackedByteArray, rng: RandomNumberGenerator):
+	m.alleys = row.get("alleys", []).map(func(r): return Rect2i(r[0], r[1], r[2], r[3]))      # tiles
 	m.high = []                       # where they are (Rect2, world units), for the adverts
 	var used: Array = []
 	var r: Rect2i = AREAS.filter(func(a): return a.d == "market")[0].r

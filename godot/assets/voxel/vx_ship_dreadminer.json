@@ -261,5 +261,6 @@
  "bare": true,
  "rcs_k": 1.25,
  "rcs_low": false,
- "baked": true
+ "baked": true,
+ "belly": true
 }

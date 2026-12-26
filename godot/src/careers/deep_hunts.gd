@@ -7,8 +7,9 @@ extends RefCounted
 ##
 ## Taken, it is a space job of kind "deep" in S.contracts.active: a moon with a
 ## glowing split in it stands off its planet, or a bank of cloud with old bones
-## in it, a black gap in ice rings, or a black hole (BEASTS: the Moon worm first, then the
-## Nebula leviathan, the Ring eel and the Black hole nautilus, then whichever you have killed least). [Use] over it takes you in
+## in it, a black gap in ice rings, a storm that never moves, or a black hole (BEASTS: the Moon
+## worm first, then the Nebula leviathan, the Ring eel, the Storm cloud ray and the Black hole
+## nautilus, then whichever you have killed least). [Use] over it takes you in
 ## (galaxy/deep/deep.gd). Fly something bigger than an S hull and she lends
 ## you that beast's `loan` for as long as you are inside; your own ship waits
 ## at the mouth.
@@ -59,6 +60,15 @@ const BEASTS := {
 		"take": "It won't wait for you, so go fast. If yours is too big I'll have a %s fuelled at the edge. Get in behind it: the wake will carry you.",
 		"back": "Threw you off, did it? The cold will have closed it up again by the time you're back. You know where it turns now.",
 		"done": "The red light's gone out, and there's ice drifting back into that gap already. In a year nobody will know there was a road there."},
+	"storm": {"loan": "talon", "look": "storm", "model": "vx_gb_ray_cl_bust",
+		"job": "Kill the Storm cloud ray in the storm off %s. Small ships only", "into": "the storm", "enter": "Fly into the eye of the storm", "label": "THE STORM THAT NEVER MOVES",
+		"steps": ["Fly into the storm that never moves", "Kill the Storm cloud ray"],
+		"hello": ["Hedda. There's a storm on my chart that has stood in one place for sixty years. Storms move, pilot. I had a buoy dropped down the eye of it, and before it died it sent me one picture: a wing, as wide as a dock."],
+		"found": ["Another storm's stopped drifting. You know what that means as well as I do. Bring something small.",
+			"A tanker flew through a cloud and came out with a hole burned through both sides. Its crew say the cloud turned round to look at them. Small and quick, please."],
+		"take": "The wall is all lightning, so go in where it's thin. If yours is too big I'll have a %s waiting. It flies under you, and its veil comes up. Remember that.",
+		"back": "Blew you out, did it? It'll have gathered itself up again by the time you're back. But you've seen how it moves now.",
+		"done": "That storm's coming apart. Sixty years, and it took an afternoon. Somebody will have to correct the charts."},
 	"hole": {"loan": "tern", "look": "hole", "model": "vx_dp_naut_head",
 		"job": "Kill the nautilus at the black hole off %s. Small ships only", "into": "the pull", "enter": "Fall towards the hole", "label": "THE LIT SHELL",
 		"steps": ["Fall in towards the black hole", "Kill the Black hole nautilus"],
