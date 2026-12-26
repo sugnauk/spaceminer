@@ -7,9 +7,9 @@ extends RefCounted
 ##
 ## Taken, it is a space job of kind "deep" in S.contracts.active: a moon with a
 ## glowing split in it stands off its planet, or a bank of cloud with old bones
-## in it, a black gap in ice rings, a storm that never moves, or a black hole (BEASTS: the Moon
-## worm first, then the Nebula leviathan, the Ring eel, the Storm cloud ray and the Black hole
-## nautilus, then whichever you have killed least). [Use] over it takes you in
+## in it, a black gap in ice rings, a storm that never moves, a black hole, a small lost star, a field of wrecks, or a cracked moon that glows (BEASTS: the Moon
+## worm first, then the Nebula leviathan, the Ring eel, the Storm cloud ray, the Black hole
+## nautilus, the Sunwing, the Ship eater and the Moon drinker, then whichever you have killed least). [Use] over it takes you in
 ## (galaxy/deep/deep.gd). Fly something bigger than an S hull and she lends
 ## you that beast's `loan` for as long as you are inside; your own ship waits
 ## at the mouth.
@@ -78,6 +78,33 @@ const BEASTS := {
 		"take": "The pull takes big ships apart, so go small. If yours won't do I'll have a %s waiting. It's the light in its shell that keeps it up. Think about that.",
 		"back": "You got out. Most things don't. It'll have lit its lamps again by the time you're back, and the hole will still be hungry.",
 		"done": "Gone, shell and all? Then there's nothing to show for it but your word, pilot, and I'll take that."},
+	"sun": {"loan": "tern", "look": "sun", "model": "vx_dp_moth_head",
+		"job": "Kill the Sunwing at the lost star off %s. Small ships only", "into": "the light", "enter": "Fly into the light", "label": "THE LOST STAR",
+		"steps": ["Fly into the star's light, from shadow to shadow", "Kill the Sunwing"],
+		"hello": ["Hedda. There's a little star drifting loose, and it has a black spot that moves about. Star spots don't do that, pilot. I had a crew look closer, and they say it opened its wings, and it had eyes."],
+		"found": ["Another small star with a spot that flies. You and I both know what that is. Bring something small.",
+			"I've a pilot here who won't switch his lamps on any more. He says it came to the light. I'd like you to go and see it."],
+		"take": "That close to a star you'll cook, so stay in the shade. If yours is too big I'll have a %s waiting. The only shade out there is behind the thing itself. I'm sorry. I did look for another way.",
+		"back": "Singed, but you're out. It will have grown its eyes back by the time you return. It won't leave that light.",
+		"done": "It flew into it? Straight in? Well. That's what they do, in the end. The star's as bright as I've ever seen it, and there are blue ones round it now. They're harmless. Let them be."},
+	"grave": {"loan": "tern", "look": "grave", "model": "vx_dp_eater_knot",
+		"job": "Kill the Ship eater in the wrecks off %s. Small ships only", "into": "the wrecks", "enter": "Fly in among the wrecks", "label": "THE LOST SHIPS",
+		"steps": ["Fly in among the wrecks", "Kill the Ship eater"],
+		"hello": ["Hedda. I've been counting ships that don't arrive, pilot, and drawing lines. They all cross in one place. There's a fog bank there full of wrecks, and a red light in the middle of it that everybody takes for a ship."],
+		"found": ["Another one gone quiet on that run. The last thing she sent was that she'd seen running lights and was going over to help.",
+			"There's a new fog bank with wrecks in it. It moves on when it has eaten a place empty. Bring something small."],
+		"take": "Anything big gets picked up, so go small. If yours won't do I'll have a %s waiting. It holds on to what it kills. Put out the lights on its arms and it has to let go.",
+		"back": "You're the first ship I've crossed back on to this list. It'll have grown its arms again by the time you return.",
+		"done": "She came out of it? With her lights on? I have her name here. I've had it here for eleven days. Thank you, pilot."},
+	"wound": {"loan": "tern", "look": "wound", "model": "vx_dp_drinker_plate_0",
+		"job": "Kill the Moon drinker off %s. Small ships only", "into": "the cracked moon", "enter": "Fly down to the cracked moon", "label": "THE DYING MOON",
+		"steps": ["Fly down to the cracked moon", "Kill the Moon drinker"],
+		"hello": ["Hedda. A moon has gone soft, pilot. Miners felt it shake for a week and then the ground opened. Something has sat down on it. It has a dome like a lamp, and the lamp gets brighter as the moon gets colder."],
+		"found": ["It has finished one moon and moved on to the next. The old one rings like a bell when you land on it. Nothing left inside.",
+			"Another small moon is cracking, and there's a light on top of it. Bring something small, the rock it throws off is thick."],
+		"take": "Cut its arms before its dome fills, that's all I can tell you. If yours is too big I'll have a %s waiting. If it does fill, the last crew said go under it. They were very sure about that.",
+		"back": "You got off it, good. It will have healed its arms by the time you go back, and there's less moon to stand on.",
+		"done": "It all ran back in? The miners say the shaking has stopped. One of them asked me who to thank. I said somebody with a small ship and no sense."},
 }
 
 var g
@@ -306,4 +333,4 @@ func look():
 	moon.position = o.site if alive else husk.p
 	moon.scale = Vector2(SCALE, SCALE / g.tilt_sy())     # the camera squashes the world
 	moon.get_child(1).visible = alive
-	moon.get_child(1).modulate.a = 0.62 + 0.38 * sin(g.time * 1.1)
+	moon.get_child(1).modulate.a = 1.0 if what in ["sun", "grave", "wound"] else 0.62 + 0.38 * sin(g.time * 1.1)     # (the beast itself is in its picture)
