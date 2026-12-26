@@ -5,6 +5,8 @@ extends "res://src/stations/deck_room.gd"
 ## Models: art/voxel/pipeline/casino.py.
 
 const Plans := preload("res://src/stations/casino_plans.gd")
+const CardTable := preload("res://src/broadside/table.gd")
+const People := preload("res://src/broadside/people.gd")
 const SUN := preload("res://shaders/sun.gdshader")
 const STAR := Vector2(60, -6.4)           # where the star stands, tiles, and how wide
 const STAR_R := 10.5
@@ -17,6 +19,13 @@ const SEATS := {"redline": [Vector2(-44, 12), Vector2(-26, 31), Vector2(0, 40), 
 	"bets": [Vector2(-28, 25), Vector2(4, 27), Vector2(32, 25)]}
 const DEALER := {"redline": Vector2(0, -19), "dice": Vector2(0, -32), "bets": Vector2(0, -25)}
 
+## What you play at each kind of table (casino/casino.gd GAMES), and how far round it you can stand.
+const PLAYS := {"orbit": ["orbit", Vector2(200, 150)], "bets": ["orbit", Vector2(74, 34)], "redline": ["redline", Vector2(94, 44)], "dice": ["meteors", Vector2(120, 44)],
+	"reel": ["reels", Vector2(8, 36)], "house": ["broadside", Vector2(50, 30)]}
+const AROUND := 30.0
+const SIGNS := {"bar": ["THE AFTERGLOW", "Bar · something cold beside a star"]}
+
+var tables: Array = []          # {id, p, r: where it can be played from}
 var folk: Array = []            # dealers and players: {p, who, face, sit, what}
 var star: ColorRect
 var under: Node2D               # dark behind the floor, or the star shines through its joints
@@ -73,7 +82,22 @@ func furnish(f: int):
 	for l in deck.lamps:
 		lamp(at(f, l[0], l[1]))
 
+func shop_sign(z: int) -> Array:
+	return SIGNS.get(str(Items.ZONES[z].id), super(z))
+
+func map_pois(f: int) -> Array:
+	var out: Array = []
+	for m in [["orbit", "The Orbit wheel"], ["house", "The house's Broadside table"], ["cage", "The cashier"], ["dice", "Meteors"], ["redline", "Redline"], ["reel", "Ore Reels"]]:
+		for q in deck.marks:
+			if q[0] == m[0]:
+				out.append({"p": at(f, q[1], q[2]) + Vector2(0, 2.0 * T), "kind": "service", "name": m[1], "minor": m[0] != "orbit"})
+				break
+	return out
+
 func _place(kind: String, p: Vector2, k: int):
+	if PLAYS.has(kind):
+		var size: Vector2 = PLAYS[kind][1]
+		tables.append({"id": PLAYS[kind][0], "p": p, "r": Rect2(p - size * 0.5, size).grow(AROUND)})
 	match kind:
 		"orbit":
 			for i in range(3):
@@ -102,6 +126,15 @@ func _place(kind: String, p: Vector2, k: int):
 			glow(p + Vector2(0, 16), 40.0, Color([Color("#ff4a4a"), Color("#4a90ff"), Color("#3fe0c8")][k], 0.26))
 			if (hash([p.x, p.y]) & 3) < 2:
 				_person(p + Vector2(0, 26), p, ["dockhand", "jacket", "hoodie", "engineer"][absi(hash(p)) % 4], absi(hash(p)) % 90, true)
+		"house":
+			add_prop("vx_decor_cards", p, HALL_SLOT, 0.0, Vector2(44, 18))
+			glow(p, 80.0, Color(1.0, 0.72, 0.36, 0.3))
+			var who: Dictionary = People.who(g.casino.HOST)
+			folk.append({"p": p + Vector2(0, -20), "face": PI * 0.5, "who": Folk.make(str(who.folk), 21, 9), "sit": false, "deal": true})
+			solids.append(Rect2(p - Vector2(8, 26), Vector2(16, 12)))
+			add_prop("vx_cas_stool", p + Vector2(0, 24), HALL_SLOT)
+			for s in [-1.0, 1.0]:
+				_person(p + Vector2(46.0 * s, 10), p, "coat" if s < 0.0 else "officer", 61 + int(s), false)
 		"cage":
 			for i in range(2):
 				add_prop("vx_cas_cage_%d" % i, p + Vector2((i - 0.5) * 90.0, 0), HALL_SLOT)
@@ -124,6 +157,25 @@ func _person(p: Vector2, to: Vector2, job: String, seed_: int, sit: bool, cloth 
 	folk.append({"p": p, "face": (to - p).angle(), "who": Folk.make(job, seed_, cloth), "sit": sit, "deal": cloth >= 0})
 	solids.append(Rect2(p - Vector2(5, 4), Vector2(10, 8)))
 
+## The table you stand at, if nothing else is nearer.
+func update_near():
+	super()
+	if near != null:
+		return
+	var best := INF
+	for q in tables:
+		var d := (player.p as Vector2).distance_to(q.p)
+		if (q.r as Rect2).has_point(player.p) and d < best and absf(floor_z(q.p) - floor_z(player.p)) < STEP:
+			best = d
+			near = {"kind": "tram", "p": q.p, "play": q.id, "title": "BROADSIDE" if q.id == "broadside" else str(g.casino.GAMES[q.id].name).to_upper(),
+				"what": "Play %s for the house's money" % People.short(g.casino.HOST) if q.id == "broadside" else str(g.casino.GAMES[q.id].what)}
+
+func interact():
+	if near is Dictionary and near.has("play"):
+		open_modal(CardTable.Board.new(g, self, g.casino.HOST) if near.play == "broadside" else g.casino.screen(near.play))
+		return
+	super()
+
 func _process(dt: float):
 	super(dt)
 	if star == null:
@@ -140,7 +192,7 @@ func _draw_under():
 	for y in range(gr.h):
 		for x in range(gr.w):
 			if gr.at(x, y) != Grid.VOID:
-				under.draw_rect(Rect2(Vector2(x, y) * T - Vector2(0, gr.za[y * gr.w + x] * vox.view_tan), Vector2(T, T)), Color("#12060a"))
+				under.draw_rect(Rect2(Vector2(x, y) * T - Vector2(0, gr.za[y * gr.w + x] * vox.view_tan), Vector2(T, T)), Color("#1b2038") if str(gr.model(x, y)) == Plans.MARBLE else Color("#430f16"))
 
 func draw_more(v):
 	for l in deck.lights:

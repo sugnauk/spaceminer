@@ -36,7 +36,7 @@ func _process(_dt: float) -> bool:
 		g.rebuild_all()
 		g.S.credits = 250000.0
 		g.exchange._swap(DECK, {"wi": int(g.S.current)})
-	if frame < 140 or g.exchange.busy() or g.exchange.node == null:
+	if frame < 100 or g.exchange.busy() or g.exchange.node == null:
 		return false
 	var room = g.exchange.node
 	since += 1

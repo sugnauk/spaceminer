@@ -78,7 +78,8 @@ func tally(who: String) -> Array:
 
 ## What you can put on a match against somebody.
 func stakes(who: String) -> Array:
-	return STAKES.filter(func(x): return x == 0 or (x <= int(People.who(who).most) and x <= int(g.S.credits)))
+	var l: Array = STAKES.filter(func(x): return x == 0 or (x <= int(People.who(who).most) and x <= int(g.S.credits)))
+	return l + g.casino.high_stakes() if People.who(who).get("house", false) else l
 
 ## A match begins: what is put on it leaves your account.
 func open(who: String, stake: int, seed_: int, for_cup := 0) -> Rules:
@@ -87,6 +88,8 @@ func open(who: String, stake: int, seed_: int, for_cup := 0) -> Rules:
 	if not stakes(who).has(stake):
 		stake = 0
 	g.S.credits = float(g.S.credits) - stake
+	if stake > int(People.who(who).most):
+		g.casino.played_high()
 	st().merge({"on": true, "who": who, "stake": stake, "game": m.save(), "for_cup": for_cup}, true)
 	return m
 

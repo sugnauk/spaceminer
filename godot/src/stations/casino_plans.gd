@@ -69,7 +69,7 @@ static func _marks(p: Dictionary):
 	p.marks = [["orbit", WHEEL.x, WHEEL.y], ["bets", 51.4, 31.6], ["bets", 68.6, 31.6], ["bets", 51.4, 25.4], ["bets", 68.6, 25.4],
 		["redline", 43.6, 24.6, 0], ["redline", 40.6, 31.0, 1], ["redline", 45.0, 37.0, 2], ["redline", 76.4, 24.6, 3], ["redline", 79.4, 31.0, 4], ["redline", 75.0, 37.0, 5],
 		["dice", 36.4, 15.4, 0], ["dice", 44.6, 12.0, 1], ["dice", 83.6, 15.4, 2], ["dice", 75.4, 12.0, 3],
-		["redline", 49.8, 4.6, 6], ["redline", 70.2, 4.6, 7],
+		["redline", 49.8, 4.6, 6], ["house", 70.2, 4.8, 0],
 		["cage", 84.6, 33.4]]
 	for r in range(3):
 		for i in range(7):
