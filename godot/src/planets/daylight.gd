@@ -59,7 +59,7 @@ static func hour_at(scene) -> float:
 	if scene.get("contract") == null or (scene.contract as Dictionary).is_empty():
 		# the animals ask before the scene has its `hours` or `day`
 		return scene.g.routines.hour() if scene.site.get("wild", false) or scene.site.get("shops", false) else 10.0
-	return 23.0 if NightOps.is_night(scene) else float(STAGED.get(str(scene.map.kind), 10.0))
+	return 23.0 if NightOps.is_night(scene) else 6.4 if bool(scene.contract.get("dawn", false)) else float(STAGED.get(str(scene.map.kind), 10.0))
 
 static func apply(s, k: float, low: float):
 	var lk: Dictionary = s.look
