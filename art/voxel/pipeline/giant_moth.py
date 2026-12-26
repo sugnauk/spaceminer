@@ -16,8 +16,10 @@ together), and the peaceful sun butterflies built the same way
     scale_0..1         a scale of its wings, alight
     bf_wings, bf_body  a butterfly: both wings as one skin, and what is between them
 
-Style (Angus: the first design, "bit scarier"): dark as soot against the star,
-heavy fur, and eyes that are the only thing alight.
+Style (Angus: "bit scarier", then "moths are ugly" and no shrivelled look at the
+end): a butterfly's wings like church windows, black lead round plum, crimson
+and gold, a black velvet body, fangs, and slit eyes. An eye burnt out leaves the
+wing as broad as it was.
 
     python3 art/voxel/pipeline/giant_moth.py [part ...] [--fast]
 """
@@ -92,74 +94,6 @@ def almond(kind, X, Y):
     return np.hypot(long, np.abs(v) / (er * 0.94 * np.clip(1.06 - 0.42 * long ** 2, 0.3, 2))), u / er, v / er
 
 
-def wing(kind, torn=False):
-    c = FORE if kind == "fore" else HIND
-    m = Fine(c["size"][0], c["size"][1], 11.0, CELL)
-    GX, GY, Z = m._grid()
-    X, Y = np.broadcast_arrays(GX[:, :, 0] + c["at"][0], GY[:, :, 0] + c["at"][1])
-    M = V.M
-    on, k, q, r, edge, wide, t = lay(kind, X, Y)
-    n1, n2, n3 = nn(X, Y, 18, 1), nn(X, Y, 6, 2), nn(X, Y, 42, 3)
-    vein = np.abs(((k * 7 + .5) % 1) - .5) * edge * wide * q / 7
-    fine = np.abs(((k * 28 + .5) % 1) - .5)
-    tone = np.full(X.shape, M["sm_a"], np.uint16)
-    tone[(n3 + .25 * n2) > .70] = M["sm_c"]
-    tone[(n3 + .25 * n2) < .40] = M["sm_b"]
-    tone[(fine < .10) & (n2 > .42)] = M["sm_b"]                     # rows of scales
-    tone[q > .82] = M["sm_b"]
-    w = q + .05 * np.sin(k * 21) + .05 * (n1 - .5)
-    tone[(w > .27) & (w < .295)] = M["sm_band"]
-    tone[(w > .55) & (w < .635) & (n2 > .22)] = M["sm_band"]
-    tone[((w > .515) & (w < .54)) | ((w > .652) & (w < .667))] = M["sm_band2"]
-    zig = q + .035 * np.abs(((k * 14) % 1) - .5) * 4
-    tone[(zig > .875) & (zig < .905)] = M["sm_band"]
-    tone[(vein < 1.05) & (q > .12)] = M["sm_vein"]
-    rim = (q > .955) & (q < .99)
-    tone[rim] = M["sm_dim"]
-    tone[rim & (np.abs(((k * 14) % 1) - .5) < .26)] = M["sm_glow"]
-    tone[q >= .99] = M["sm_vein"]
-    e, eu, ev = almond(kind, X, Y)
-    e = e + .06 * (n2 - .5)
-    for lim, mat in ((1.95, "sm_vein"), (1.72, "sm_b"), (1.50, "sm_vein"), (1.36, "sm_bone"), (1.20, "sm_bone2"), (1.13, "sm_vein")):
-        tone[e < lim] = M[mat]
-    tone[(e > 1.13) & (e < 1.36) & (ev > .35)] = M["sm_vein"]            # a heavy brow over it
-    tone[(e < 1.0)] = M["sm_dead"]
-    lead = (np.clip(t, 0, 1) * wide * r < 3.4) if kind == "fore" else np.zeros_like(on)
-    tone[lead & on] = M["sm_bone2"]
-    tone[lead & on & (n2 > .6)] = M["sm_bone"]
-    fur = (r < 30 + 18 * (n2 - .5)) & on                                 # it grows out over the roots
-    tone[fur] = M["sm_c"]
-    tone[fur & (n2 > .60)] = M["sm_band"]
-    if torn:
-        # the eye burnt out, a crack from there to the rim, holes round it: as broad as ever, and worse to look at
-        g = e + .55 * (n1 - .5) + .30 * (n2 - .5)
-        rip = (np.abs(k - EYE[kind][0] - .10 * np.sin(q * 9)) < (.036 if kind == "fore" else .034) * np.clip((q - .50) / .25, 0, 1) * (.5 + 1.1 * n2))
-        gone = (g < 1.16) | (rip & (q > .5))
-        for i in range(9):
-            hk, hq, hr = (.13 + .618 * i) % .86 + .07, .40 + .5 * ((.37 * i) % 1), 2.6 + 4.6 * ((.71 * i) % 1)
-            spot = np.hypot(k - hk, 0)                                       # (round holes, wherever the wing lies there)
-            near_ = np.argmin(np.where(on, spot * 3 + np.abs(q - hq), 9.0))
-            cx, cy = X.ravel()[near_], Y.ravel()[near_]
-            gone |= np.hypot(X - cx, Y - cy) < hr * (.6 + .9 * n2)
-        for nt, dp, wd in (((.75, .16, .022), (.18, .12, .018)) if kind == "fore" else ((.72, .18, .024), (.90, .12, .02))):
-            gone |= (np.abs(k - nt + .03 * (n2 - .5)) < wd * np.clip((q - (1 - dp)) / dp, 0, 1)) & (q > 1 - dp)
-        near = distance_transform_edt(~gone) * CELL
-        char = (near < 6 + 6 * (n2 - .5)) & on
-        tone[char] = M["sm_vein"]
-        tone[(near < 2.4) & on] = M["sm_dim"]
-        tone[(near < 1.2) & on & (n2 > .5)] = M["sm_glow"]
-        on = on & ~gone
-        bits, _ = label(on)                                              # nothing hangs in the air
-        on = bits == np.argmax(np.bincount(bits.ravel())[1:]) + 1
-    fold = 1.3 * np.cos(k * math.pi * 14) * q
-    thick = 1.2 + 1.5 * lead + 1.0 * (vein < 1.4) * (1 - .5 * q) + .8 * ((e > 1.13) & (e < 1.42)) + 2.5 * fur * (.6 + n2)
-    lo, hi = MID + fold - 1.3, MID + fold + thick
-    body = on[:, :, None] & (Z >= lo[:, :, None]) & (Z < hi[:, :, None])
-    m.g[body] = np.broadcast_to(tone[:, :, None], body.shape)[body]
-    m.fill(body & (Z < (lo + .9)[:, :, None]) & (Z < MID - .5), "sm_b")
-    return m
-
-
 def eye(kind, dim):
     """A bulge of light, its corners drawn to points."""
     ex, ey, _ = eye_at(kind)
@@ -230,7 +164,7 @@ def head():
         if abs(math.sin(th)) > .45 and x > -7:
             continue
         p = (x, math.sin(th) * R, zc + math.cos(th) * R * .9)
-        strand(m, p, (-1.2 + r.normal(0, .2), math.sin(th) * .7, math.cos(th) * .7), r.uniform(6, 11), .5, (FUR + ("sm_c", "sm_a"))[int(r.integers(5))], 1.2)
+        strand(m, p, (-1.2 + r.normal(0, .2), math.sin(th) * .7, math.cos(th) * .7), r.uniform(6, 11), .5, ("sm_a", "sm_b", "su_plum", "sm_c", "su_ember")[int(r.integers(5))], 1.2)
     return m
 
 
@@ -248,44 +182,39 @@ def lamp():
 
 
 def chest():
+    """Black velvet, slim, a collar of gold hair round its neck."""
     m = Fine(112, 100, 74, 0.75)
     n = noise3(m.g.shape, 12, 7)
     r = np.random.default_rng(3)
     zc = 34.0
-    HD = ("sm_a", "sm_b", "sm_c")
-    coat(m, egg(m, (-6, 0, zc), (36, 29, 27), "sm_a"), n, HD)
-    for i in range(900):                                              # short dark fur down its back
-        th, x = r.uniform(-1.7, 1.7), r.uniform(-38, 8)
-        R = 27 * math.sqrt(max(.05, 1 - ((x + 6) / 37) ** 2))
-        strand(m, (x, math.sin(th) * R, zc + math.cos(th) * R * .93), (-1.6, math.sin(th) * .6, math.cos(th) * .6), r.uniform(6, 11), .5, ("sm_a", "sm_c", "sm_b", "sm_band")[int(r.integers(4))], 1.3)
-    for row, (x0, l0, l1) in enumerate(((2, 13, 20), (11, 14, 22), (19, 12, 19), (26, 8, 14))):            # the ruff, row over row
-        for i in range(190):
-            th = r.uniform(-2.5, 2.5)
-            x = x0 + r.normal(0, 2.2)
-            R = 28 - .012 * (x + 4) ** 2
-            mat = FUR[int(r.integers(3))] if r.random() < .86 else "sm_band2"
-            strand(m, (x, math.sin(th) * R, zc + math.cos(th) * R * .9), (-1.05 + .35 * row + r.normal(0, .16), math.sin(th) + r.normal(0, .12), math.cos(th) + r.normal(0, .12)), r.uniform(l0, l1), .5, mat, 1.7)
+    coat(m, egg(m, (-4, 0, zc), (35, 20, 20), "sm_a"), n, ("sm_a", "sm_b", "sm_c"))
+    for i in range(1100):
+        th, x = r.uniform(-1.9, 1.9), r.uniform(-36, 24)
+        R = 19.5 * math.sqrt(max(.05, 1 - ((x + 4) / 36) ** 2))
+        strand(m, (x, math.sin(th) * R, zc + math.cos(th) * R), (-1.7, math.sin(th) * .5, math.cos(th) * .5), r.uniform(4, 8), .4, ("sm_a", "sm_c", "sm_b", "su_plum")[int(r.integers(4))], 1.1)
+    for s in (1, -1):                                                 # two gold lines down its back
+        tube(m, [(20, s * 7, zc + 17), (0, s * 9, zc + 20), (-26, s * 6, zc + 15)], [.8, 1.5, .8], ["su_ember", "su_gold", "su_ember"], 26)
+    for i in range(420):
+        th = r.uniform(-2.4, 2.4)
+        x = 23 + r.normal(0, 2.4)
+        mat = ("su_gold", "sm_band2", "su_ember", "sm_c")[int(r.integers(4))]
+        strand(m, (x, math.sin(th) * 16, zc + math.cos(th) * 15.5), (-1.0 + r.normal(0, .15), math.sin(th) + r.normal(0, .1), math.cos(th) + r.normal(0, .1)), r.uniform(7, 13), .4, mat, 1.2)
     return m
 
 
 def ring():
-    """One length of its belly: a band of fur, and a seam in front of it with heat inside."""
+    """One length of its belly: black, a seam in front of it with heat inside, a gold band."""
     m = Fine(38, 62, 60, 0.75)
     X, Y, Z = m._grid()
     zc = 28.0
     n = noise3(m.g.shape, 9, 12)
-    r = np.random.default_rng(8)
-    R = np.hypot(Y, (Z - zc) / .92)
-    m.fill((np.abs(X - 9) < 5) & (R < 20.5), "sm_dim")
-    m.fill((np.abs(X - 9) < 2.6) & (R < 21.0), "sm_glow")
-    on = (np.abs((X + 2) / 10) ** 2.4 + (R / 23.5) ** 2.4) < 1
+    R = np.hypot(Y, (Z - zc) / .96)
+    m.fill((np.abs(X - 9) < 5) & (R < 15.0), "sm_dim")
+    m.fill((np.abs(X - 9) < 2.6) & (R < 15.5), "sm_glow")
+    on = (np.abs((X + 2) / 10) ** 2.6 + (R / 17.5) ** 2.6) < 1
     coat(m, on, n, ("sm_a", "sm_b", "sm_c"))
-    m.fill(on & (np.abs(X + 1) < 1.7 + 1.6 * (n - .5)) & (R > 21), "sm_band")
-    for i in range(420):
-        th = r.uniform(-2.0, 2.0)
-        x = r.uniform(-9, 5)
-        q = 22.5 * (1 - .012 * abs(x + 2) ** 1.5)
-        strand(m, (x, math.sin(th) * q, zc + math.cos(th) * q * .92), (-1.7, math.sin(th) * .75, math.cos(th) * .75), r.uniform(5, 9.5), .45, ("sm_a", "sm_c", "sm_b", "sm_c", "sm_fur2")[int(r.integers(5))], 1.1)
+    m.fill(on & (np.abs(X + 5) < 1.6) & (R > 13), "su_ember")
+    m.fill(on & (np.abs(X + 5) < 1.6) & (R > 13) & (np.abs(Y) < 7) & (Z > zc), "su_gold")
     return m
 
 
@@ -293,10 +222,10 @@ def tuft():
     m = Fine(46, 40, 40, 0.75)
     r = np.random.default_rng(9)
     zc = 19.0
-    egg(m, (10, 0, zc), (11, 9, 8.5), "sm_b")
-    for i in range(330):
+    egg(m, (10, 0, zc), (12, 6.5, 6.5), "sm_b")
+    for i in range(170):
         a, b = r.uniform(-math.pi, math.pi), r.uniform(0, 1) ** .5
-        strand(m, (12 - r.uniform(0, 6), math.cos(a) * 8 * b, zc + math.sin(a) * 7.5 * b), (-1.5, math.cos(a) * b * .75, math.sin(a) * b * .75), r.uniform(12, 27), .5, FUR[int(r.integers(3))], 1.5)
+        strand(m, (12 - r.uniform(0, 6), math.cos(a) * 5 * b, zc + math.sin(a) * 5 * b), (-1.6, math.cos(a) * b * .4, math.sin(a) * b * .4), r.uniform(10, 20), .4, ("sm_c", "sm_a", "su_ember")[int(r.integers(3))], 1.1)
     return m
 
 
@@ -304,16 +233,10 @@ HORN = 132.0
 
 
 def horn():
-    """Its feeler: a stem along y, root at -y, combed on both sides."""
+    """Its feeler: a thin stem along y, root at -y, a glowing drop at its end."""
     m = Fine(52, HORN + 6, 9, 0.62)
-    for i in range(int(HORN / 4.4)):
-        y = -HORN / 2 + 8 + i * 4.4
-        u = (y + HORN / 2) / HORN
-        h = 17 * math.sin(math.pi * min(1, (u * .97) ** .75)) ** .8 + 1.5
-        for s in (-1, 1):
-            m.bar((0, y, 4.2), (s * h * .55, y + h * .42, 3.8), .85, "sm_bone2", r2=.7)
-            m.bar((s * h * .55, y + h * .42, 3.8), (s * h, y + h * 1.0, 2.6), .7, "sm_band2" if i % 3 == 0 else "sm_bone2", r2=.5)
-    tube(m, [(0, -HORN / 2, 4.5), (0, 0, 4.5), (0, HORN / 2 - 2, 4)], [3.1, 2.1, .9], ["sm_bone", "sm_bone", "sm_bone2"], 30)
+    tube(m, [(0, -HORN / 2, 4.5), (0, 0, 4.5), (0, HORN / 2 - 16, 4.5)], [2.2, 1.5, 1.3], ["sm_a", "sm_c", "sm_c"], 40)
+    tube(m, [(0, HORN / 2 - 20, 4.5), (0, HORN / 2 - 9, 4.5), (0, HORN / 2 - 1, 4.5)], [1.4, 3.6, 1.6], ["su_ember", "su_gold", "su_pale"], 24)
     return m
 
 
@@ -416,6 +339,67 @@ def pane(pts, disc, marg, nv, seed):
         t = float(np.clip((j + r.uniform(-.12, .12)) / nv, 0, 1))
         ln(d0 + (d1 - d0) * t, C[int((marg[0] + (marg[1] - marg[0]) * t) * 40) % len(C)], .05 - .1 * t, 4.2)
     return on, distance_transform_edt(on) / S, distance_transform_edt(~(np.asarray(ve) > 0)) / S, (S, ox, oy)
+
+
+# the same outlines, carried by the great one: how big, and how far back they are set on its shoulders
+SWEEP = {"fore": (.74, 22.0), "hind": (.80, -4.0)}
+
+
+def wing(kind, torn=False):
+    """A wing like a church window: black lead round panes that go from plum at the root to gold, and an eye in it."""
+    c = FORE if kind == "fore" else HIND
+    m = Fine(c["size"][0], c["size"][1], 11.0, CELL)
+    GX, GY, Z = m._grid()
+    X, Y = np.broadcast_arrays(GX[:, :, 0] + c["at"][0], GY[:, :, 0] + c["at"][1])
+    M = V.M
+    sc, back = SWEEP[kind]
+    pts, disc, mg = (F, ((118, 96), (118, 42)), (3.4, 8.0)) if kind == "fore" else (H, ((88, -40), (66, -78)), (2.2, 13.2))
+    sheet, ed, vd, (S, ox, oy) = pane(pts, disc, mg, 7, 3)
+    i, j = ((Y / sc + oy - oy + ox) * S).astype(int), (((X + back) / sc + oy) * S).astype(int)
+    ok = (i >= 0) & (i < sheet.shape[1]) & (j >= 0) & (j < sheet.shape[0])
+    i, j = np.clip(i, 0, sheet.shape[1] - 1), np.clip(j, 0, sheet.shape[0] - 1)
+    on, e0, v = sheet[j, i] & ok, ed[j, i], vd[j, i]
+    n1, n2 = nn(X, Y, 26, 5), nn(X, Y, 6, 6)
+    r = np.hypot(X, Y)
+    out = np.clip(r / (175 if kind == "fore" else 165), 0, 1)
+    tone = np.full(X.shape, M["sm_b"], np.uint16)
+    tone[n1 > .60] = M["sm_a"]
+    g = out * 1.15 + .16 * (n1 - .5) + .10 * (n2 - .5) - .012 * np.clip(6 - v, 0, 6)
+    pane_ = (v > 1.5) & (e0 > 27 + 5 * (n1 - .5))
+    for lim, mat in ((-9, "su_plum"), (.36, "su_rose"), (.64, "su_ember"), (.90, "su_gold"), (1.10, "su_pale")):
+        tone[pane_ & (g > lim)] = M[mat]
+    tone[(v > 3.2) & (np.abs(e0 - 17 + .05 * v ** 2) < 2.6)] = M["su_gold"]        # a row of moons in the black border
+    tone[(v > 4.0) & (np.abs(e0 - 8 + .04 * v ** 2) < 1.5)] = M["su_ember"]
+    tone[v < .7] = M["sm_vein"]
+    tone[e0 < 2.2] = M["sm_vein"]
+    tone[(e0 > 2.2) & (e0 < 3.6)] = M["su_ember"]
+    e, _eu, _ev = almond(kind, X, Y)
+    for lim, mat in ((1.75, "sm_vein"), (1.44, "su_gold"), (1.27, "su_rose"), (1.13, "sm_vein")):
+        tone[(e < lim) & on] = M[mat]
+    tone[e < 1.0] = M["sm_dead"]
+    if torn:                                                         # its eye burnt out, the lead round it red hot, a crack to the rim
+        k = np.arctan2(X - eye_at(kind)[0], Y - eye_at(kind)[1])
+        far = np.hypot(X - eye_at(kind)[0], Y - eye_at(kind)[1])
+        gone = e + .5 * (n2 - .5) + .3 * (n1 - .5) < 1.22
+        for a0, w in ((.15, .10), (-1.9, .07)) if kind == "fore" else ((-.75, .10), (1.6, .07)):
+            gone |= (np.abs(np.angle(np.exp(1j * (k - a0 - .22 * np.sin(far * .16))))) < w * (.5 + n2)) & (far > 15)
+        near = distance_transform_edt(~gone) * CELL
+        pale = tone.copy()
+        for a_, b_ in (("su_pale", "su_ember"), ("su_gold", "su_rose"), ("su_ember", "su_plum"), ("su_rose", "su_plum")):       # and the light gone out of it
+            tone[pale == M[a_]] = M[b_]
+        tone[(v < 1.2) & (near < 34 + 20 * (n1 - .5)) & (e0 > 4)] = M["sm_glow"]
+        tone[near < 4.5 + 4 * (n2 - .5)] = M["sm_vein"]
+        tone[near < 2.0] = M["sm_glow"]
+        on = on & ~gone
+        bits, _ = label(on)
+        big = np.bincount(bits.ravel())
+        big[0] = 0
+        on = np.isin(bits, np.nonzero(big > 900)[0])
+    lo = MID - 1.3 + .6 * np.cos(v * .3)
+    hi = lo + 2.0 + 1.3 * (v < 1.5) + 1.0 * (e0 < 3) + .8 * ((e > 1.13) & (e < 1.44))
+    body = on[:, :, None] & (Z >= lo[:, :, None]) & (Z < hi[:, :, None])
+    m.g[body] = np.broadcast_to(tone[:, :, None], body.shape)[body]
+    return m
 
 
 def bf_wings():

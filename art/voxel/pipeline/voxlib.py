@@ -1242,6 +1242,11 @@ BOOKS = {
         ("sb_sky", "#3cc0ee", 0.8, 0),
         ("sb_pale", "#a4efff", 1.05, 0),
         ("sb_amber", "#e8742c", 0.5, 0),
+        ("su_pale", "#ffc458", 0.55, 0),
+        ("su_gold", "#f0841a", 0.38, 0),
+        ("su_ember", "#c4360e", 0.30, 0),
+        ("su_rose", "#86142a", 0.20, 0),
+        ("su_plum", "#3d1230", 0.10, 0),
     ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
