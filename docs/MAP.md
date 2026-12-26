@@ -50,6 +50,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `gear_legs` (landing gear under the belly, a design per ship maker)
 - `ship_moves` (cuts what moves out of the ships' furniture: doors, drawers, fans, machines) + `ship_moves_table` (every ship's fittings) + `ship_moves_ships` (the pieces one ship has)
 - `room_moves` (cuts what moves out of the finished furniture and machines of stations, hangars, your base, cities and outposts; its table)
+- `pets` (`vx_pet_*`: cats, dogs, the pack ox and hens that live with people)
 - `gangways` (the way into a ship, a kit per ship maker: ramps, stairs, hatch doors, and the sliding doors between rooms)
 - `ship_ways` (the walls and wide doors between a ship's rooms: a frame, moving parts and two wall panels per ship maker, doors for small and for big ships)
 - `docking` (thruster flames, dust, space door, roof door, entry fire)
@@ -157,6 +158,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `giant_moondrinker` (the Moon drinker in parts: clear dome, melt, black crown, arms, fountains) + `wound_moon` (its cracked moon as one lit picture) + `wound_outside` (that moon from space)
 - `giant_shipeater` (the Ship eater in parts: clear bell, stomach, arms) + `grave_outside` (its wrecks from space)
 - `ring_eel` (designs for the Ring eel, drawn as scenes) + `ice_rocks` (the game's asteroids cast in ice) + `giant_ringeel` (the Ring eel in parts, its ice) + `ring_places` (its lane through the rings, the mountain of ice, the sky, and the planet from space)
+- `giant_ray_cloud` (the Storm cloud ray in parts) + `storm_eye` (the maps of its storm) + `storm_outside` (the storm from space)
 - `giants` + `scene3d` (designs for the other giant beasts, not in the game yet, drawn as whole scenes with no Godot)
 - `robots` (your fleet's drones, haulers and mining machines)
 - `companions`
@@ -285,6 +287,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - line_yards → `g.yards` (those stations in space: dark or lit model, where they hang, their docks, haulers on the lane; pictures: `space_tour.gd` works, works_open; test group: line)
 - deep/: deep → `g.deep` (giants fought in your own ship, in a place of their own: tries, blows, light) + hollow (the inside of the moon) + moon_worm (the Moon worm's moves) + moon_body + leviathan (the Nebula leviathan's) + levi_body + sea (its sea of cloud) + gut (inside it) + trail (how a long body follows its head) + goals (what glows in each stage, and the stagger) + deep_hud
 - deep/shoal → `g.deep.shoal` (the fish beside each giant in space, which swim where it won't strike)
+- deep/cloud_ray (the Storm cloud ray's moves, its body is planets/giants/ray_body form "cloud") + eye (the eye of its storm, a sea.gd)
 - deep/nautilus (the Black hole nautilus's moves) + naut_body + verge (its black hole, live: `shaders/black_hole.gdshader`) + naut_heart (the end of the fight, inside its shell) + whorl (that place, live: `shaders/shell_inside.gdshader`)
 - deep/sun_moth (the Sun moth's moves) + moth_body + corona (its star, light and shade, live: `shaders/sun_corona.gdshader`)
 - deep/ship_eater (the Ship eater's moves, a giant jellyfish) + eater_body + graves (its wreck field, live: `shaders/graves.gdshader`)
@@ -528,6 +531,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - street_dealer → `scene.dealer` (a city's drug dealer and the guards who watch the corner)
 - city_day → `scene.day` (a city's hours: keepers, dock hands, full bars, shoppers, cleaners, guards)
 - town_day → `scene.day` at an outpost (what people do there by the hour, its dusk and night)
+- town_pets → `scene.pets` in cities and at outposts (dogs with owners, cats, pack oxen, hens)
 - city_company → `scene.mingle` (people who stop to talk in the streets)
 - lair_gen (the walled ground of the three bosses fought on planets)
 - night_ops
@@ -761,6 +765,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - landing_gear (each maker's legs, clamps and jets fitted to any hull)
 - ship_moves → `ship.moves` (what moves inside a ship besides her ramp and doors: cupboards, screens, seats, fans, machines; table `godot/ship_moves.json`)
 - room_moves → `room.moves`, `scene.moves` (what moves in rooms and streets: vending machines, lockers, kitchens, stalls, dishes, drills; table `godot/room_moves.json`)
+- station_pets → `room.pets` (station cats on counters and crates, dogs at heel; base class `onfoot/pets.gd`)
 - gangway → `ship.way` (a ship's ramp or stairs unfolding, and her inner doors: when they open, what they block) + gangway_kits (`KITS` and `IN`: how each maker's parts move)
 - thrusters (small steering jets that fire the way a ship is really pushed)
 - port_fx (gas, dust, sparks round a landing ship)

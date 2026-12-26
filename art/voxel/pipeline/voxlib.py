@@ -1223,6 +1223,24 @@ BOOKS = {
         ("rp_star", "#e8fbff", 1.2, 0),
         ("rp_star2", "#5cc8f0", 0.8, 0),
     ],
+    # the storm cloud ray (giant_ray_cloud.py): the first six are its lightning and the twelfth
+    # its dark heart, as in "ray"
+    "raycloud": [
+        ("rc_vein1", "#d6f6ff", 1.0, 0),
+        ("rc_halo1", "#3fa8dc", 0.6, 0),
+        ("rc_vein2", "#d6f6ff", 1.0, 0),
+        ("rc_halo2", "#3fa8dc", 0.6, 0),
+        ("rc_vein3", "#d6f6ff", 1.0, 0),
+        ("rc_halo3", "#3fa8dc", 0.6, 0),
+        ("rc_dark", "#2c2a40", 0, 0),
+        ("rc_cloud", "#3e3c58", 0, 0),
+        ("rc_cloud2", "#56567a", 0, 0),
+        ("rc_pale", "#7c80a6", 0.02, 0),
+        ("rc_hem", "#a9b2d2", 0.05, 0),
+        ("rc_heart", "#1c1a2a", 0, 0),
+        ("rc_eye", "#e8fbff", 1.2, 0),
+        ("rc_eye2", "#49b8e6", 0.7, 0),
+    ],
     # the Black hole nautilus
     "nautilus": [
         ("nt_shell", "#d8c8a8", 0.02, 0.05),

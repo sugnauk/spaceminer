@@ -25,6 +25,8 @@ const KINDS := {
 		"say": "The bream feel it coming: they swim where it won't strike"},
 	"ring": {"nm": "sprat", "n": 9, "k": 1.15, "wide": 72.0, "speed": 620.0, "col": Color(0.7, 0.9, 1.0),
 		"say": "The sprats know the way: follow them through"},
+	"storm": {"nm": "silkfin", "n": 9, "k": 0.8, "wide": 84.0, "speed": 560.0, "col": Color(0.7, 0.92, 1.0),
+		"say": "The silkfin feel the storm: they swim where it won't strike"},
 	"hole": {"nm": "silkfin", "n": 8, "k": 0.8, "wide": 80.0, "speed": 560.0, "col": Color(0.6, 0.9, 1.0),
 		"say": "The silkfin feel it coming: they swim where it won't strike"},
 	"sun": {"nm": "carp", "n": 8, "k": 0.9, "wide": 80.0, "speed": 620.0, "col": Color(1.0, 0.66, 0.4),
@@ -88,6 +90,8 @@ func risk(q: Vector2) -> float:
 			k += _nebula(w, q)
 		"ring":
 			k += _ring(w, q)
+		"storm":
+			k += _storm(w, q)
 		"hole":
 			k += _hole(w, q)
 		"sun":
@@ -256,6 +260,24 @@ func _ring(w, q: Vector2) -> float:
 		k += clampf((150.0 - absf(q.y - w.been(q.x).y)) / 60.0, 0.0, 2.0)
 	if w.move == "slam" and int(w.ms) < 2:          # it is about to come across to there
 		k += clampf(-signf(w.q.y) * q.y / 200.0, 0.0, 1.0)
+	return k
+
+## It is under you all the time, so its body is nothing to fear: its veil, its
+## ribbons, its thunder and the place it comes up are.
+func _storm(w, q: Vector2) -> float:
+	var k := 0.0
+	if w.move == "curtain" and int(w.ms) >= 1:
+		for s in w._lit():
+			var e: Array = w.hem(s)
+			k += _line(q, e[0], (e[0] as Vector2) + (w.way as Vector2) * 900.0, 40.0) + _line(q, ((e[0] as Vector2) + e[1]) * 0.5, ((e[0] as Vector2) + e[1]) * 0.5 + (w.way as Vector2) * 900.0, 120.0)
+	for l in w.lanes.slice(1):
+		k += _line(q, l[0], l[1], 50.0)
+	for x in w.rings:
+		k += clampf(1.0 - absf(q.distance_to(x.o) - float(x.r) - 60.0) / 110.0, 0.0, 1.0)
+	if w.move == "rise" and int(w.ms) in [1, 2]:
+		k += _round(q, Vector2(w.glow.x, w.glow.y) if int(w.ms) == 1 else w.at, 210.0)
+	for s in w.spokes:
+		k += _line(q, w.at, (w.at as Vector2) + Vector2.from_angle(float(s[0])) * 1250.0, 60.0)
 	return k
 
 ## Somewhere to be, near you: never on top of you, never in the rock.

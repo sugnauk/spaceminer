@@ -168,6 +168,20 @@ rest("beast_growl", -15.5, lambda r, p: mix(1.2, (voice("growl_a", 1.1 * p, 0.95
 rest("beast_roar", -12.5, lambda r, p: mix(1.2, (voice("roar_b", 0.95 * p, 0.8 * p, 2.8, 0.5), 0, 1), (voice("brute_c", 0.95 * p, 0.8 * p, 2.5, 0), 0.01, 0.5)), 2, room=0.28, d=1.1)
 rest("beast_bite", -14, lambda r, p: mix(0.4, (steel("bone_a", 0.85 * p, 0.05, 0.05), 0, 0.9), (wet("wet_b", 1.0 * p, 1, -2, 0.1, 0.06), 0.01, 0.6), (voice("bark_a", 0.8 * p, 0.7 * p, 2, 0.3), 0, 0.5), (thump(130, 60, 0.2, 0.04), 0, 0.5)), 2, **B)
 rest("beast_hurt", -15, lambda r, p: mix(0.55, (voice("yelp", 0.85 * p, 0.7 * p, 2, 0.3), 0, 1), (voice("bark_b", 0.75 * p, 0.65 * p, 2, 0.3), 0, 0.5)), 2, **B)
+
+
+def purr(r):
+    """A cat under your hand (onfoot/pets.gd): a snore in 26 little beats a
+    second, a shade slower and softer breathing out."""
+    d = 2.6
+    t = ts(d)
+    breath = np.sin(2 * np.pi * t / 1.3) > 0
+    beat = np.exp(-(np.cumsum(np.where(breath, 27.0, 24.0)) / SR % 1.0) * 4.5)
+    lull = (0.45 + 0.55 * np.abs(np.sin(np.pi * t / 0.65)) ** 0.6) * np.where(breath, 1.0, 0.75)
+    return some("snore", d, 0.8, r, (50, 1500)) * (beat * lull)[:, None] * swell(d, 0.15, 0.4, 2.0)
+
+
+rest("cat_purr", -19, lambda r, p: purr(r), room=0.05, d=0.2, crisp=0)
 rest("brood_spine", -15, lambda r, p: mix(0.32, (steel("bone_c", 0.8 * p, 0.04, 0.04), 0, 0.9), (steel("swish", 1.3 * p, 0.08, 0.05), 0.01, 0.6), (wet("spit_b", 0.8 * p, 1, -2, 0.08, 0.05), 0, 0.5), (thump(150, 70, 0.15, 0.04), 0, 0.4)), 3, **B)
 rest("brood_hiss", -16, lambda r, p: mix(0.95, (voice("beast_hiss", 0.75 * p, 0.65 * p, 1.6, 0.3)[:int(SR * 0.9)] * swell(0.9, 0.06, 0.2, 0.35), 0, 1), (clicks(0.7, r, 8, "bug_a", 0.6 * p, 0.08), 0, 0.35)), 2, **B)
 rest("brood_fill", -16, lambda r, p: mix(0.8, (wet("gulp", 0.55, 2, 0, 0.5, 0.15), 0, 0.9), (voice("burble", 0.75, 1.1, 1.6, 0.2)[:int(SR * 0.75)], 0, 0.6)), **B)

@@ -19,7 +19,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_city_wear, test_city_day, test_town_day]
+	return [test_city_wear, test_city_day, test_town_day, test_pets]
 
 ## A city's day (planets/city_day.gd): shops shut and open, people come to eat,
 ## drink and shop, and cleaners and guards are out whatever the hour.
@@ -189,3 +189,113 @@ func test_town_day():
 		ok(d.sun == 0.0 and up.size() < d.folk.size() * 0.6 and up.any(func(n): return str(n.rt.kind) == "watch"), "asleep but for the watch (%d of %d up)" % [up.size(), d.folk.size()])
 		ok(up.all(func(n): return sc.npcs.any(func(m): return is_same(m, n))) and d.folk.all(func(n): return up.has(n) or not sc.npcs.any(func(m): return is_same(m, n))), "who is in bed is not in the street")
 		g.scenes._unmount()
+
+## Animals that live with people (onfoot/pets.gd): on a station, at an outpost
+## and in a city they are there, get about without walking through things, keep
+## up with their owners, and can be petted.
+func test_pets():
+	var Pets = preload("res://src/onfoot/pets.gd")
+	for a in Pets.CATS.map(func(n): return [n, "cat"]) + [["dog_shep", "dog"], ["dog_guard", "dog"], ["dog_terrier", "terrier"], ["packer", "ox"], ["hen", "hen"], ["hen_v2", "hen"]]:
+		var poses: Array = ["", "_w0", "_w1", "_w2", "_w3"] + Pets.REST["dog" if a[1] == "terrier" else a[1]].map(func(q): return q[0])
+		var gone := poses.filter(func(q): return not ResourceLoader.exists("res://assets/voxel/vx_pet_%s%s.png" % [a[0], q]))
+		ok(gone.is_empty(), "%s has every pose it takes %s" % [a[0], gone])
+	g.S.play_time = 3.0 * Routines.HOUR
+	var only := OS.get_environment("PETS")           # PETS=concord: that place alone
+	for key in ["outpost_coffer", "outpost_scaffold", "city_terra"]:
+		if only != "" and only != key:
+			continue
+		g.S.current = int(g.sites.planet_of(g.sites.site(key)))
+		ok(g.sites.enter(key, 0, {} if key != "city_terra" else {"district": "port"}), "you land at %s" % key)
+		var sc = g.sites.scene()
+		ok(sc.pets != null, "%s has animals" % key)
+		if sc.pets != null:
+			_pets(sc, sc.pets, func(p, r): return sc.blocked(p, r), key)
+		g.scenes._unmount()
+	for at in ["concord", "outlaw_port"]:
+		if only != "" and only != at:
+			continue
+		var wi: int = g.db.capital_planet(g.db.system_by_key(at))
+		g.S.current = wi
+		var o := {"wi": wi, "label": "x", "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(wi))}
+		if at == "outlaw_port":
+			o["style"] = "den"
+		g.exchange._swap(g.exchange.DEN if at == "outlaw_port" else g.exchange.hall_scene(o), o)
+		var room = g.exchange.node
+		ok(room.pets != null, "the station at %s has animals" % at)
+		ok(room.pets.list.all(func(a): return str(a.kind) in ["cat", "dog", "terrier"]), "cats and dogs, no birds")
+		_pets(room, room.pets, func(p, r): return room.blocked(p, r), at)
+		g.exchange._unmount()
+
+func _pets(sc, pets, wall: Callable, where: String):
+	var l: Array = pets.list
+	ok(l.size() > 1, "%s: %s" % [where, l.map(func(a): return a.nm)])
+	var t0 := Time.get_ticks_usec()
+	for i in range(200):
+		pets.step(0.02)
+	print("%s: %d animals, %.3f ms a step" % [where, l.size(), (Time.get_ticks_usec() - t0) / 200000.0])
+	var free: Array = l.filter(func(a): return a.owner == null and a.kind != "hen")
+	var moved := {}
+	var through := 0
+	var ups := 0
+	for a in free:                       # each on its own with the camera on it, two minutes at a time
+		a.t = 0.0
+		if not sc.get("fl") == null:
+			sc.fl = int(a.fl)
+		sc.player.p = a.p + Vector2(0, 200)
+		var from: Vector2 = a.p
+		for i in range(1200):
+			sc.view_rect = Rect2(a.p - Vector2(400, 300), Vector2(800, 600))
+			a.going = false
+			pets._alone(a, 0.1)
+			if a.going and a.hop.is_empty() and wall.call(a.p, 2.0):
+				through += 1
+			if float(a.z) > 0.0:
+				ups += 1
+			if (a.p as Vector2).distance_to(from) > 20.0:
+				moved[a] = true
+	ok(free.is_empty() or moved.size() > 0, "%s: %d of %d stroll about, %d places" % [where, moved.size(), free.size(), free.reduce(func(n, a): return n + a.places.size(), 0)])
+	ok(through <= 2, "%s: not through walls (%d)" % [where, through])
+	for a in l.filter(func(q): return q.owner != null).slice(0, 3):       # an owner walks off, and stops
+		var n: Dictionary = a.owner
+		var was: Vector2 = n.p
+		a.in = true
+		a.p = n.p
+		a.trail = []
+		if n.has("rt"):
+			n.rt.at = "x"
+		n.vis = true
+		if sc.get("fl") != null:
+			sc.fl = int(a.fl)
+		var far := 0.0
+		for i in range(60):
+			n.p += Vector2(3.0, 0.0)
+			pets.call("_heel", a, 0.1)
+			far = maxf(far, (a.p as Vector2).distance_to(n.p))
+		for i in range(120):
+			pets.call("_heel", a, 0.1)
+		ok(far < 90.0 and (a.p as Vector2).distance_to(n.p) < 60.0, "%s: %s keeps up (%.0f) and stops beside them (%.0f)" % [where, a.nm, far, (a.p as Vector2).distance_to(n.p)])
+		ok(str(a.pose) in ["_l", "_s", "_e", ""], "and settles")
+		n.p = was
+	var a: Dictionary = l[0]
+	a.going = false
+	a.hop = {}
+	a.in = true
+	if sc.get("fl") != null:
+		sc.fl = int(a.get("fl", 0))
+	sc.player.p = a.p + Vector2(0, 12)
+	sc.player.moving = false
+	var by = pets.near()
+	ok(by != null and str(by.what).begins_with("Pet the"), "%s: you can pet one" % where)
+	if by != null:
+		sc.update_near()                 # and through the use key, unless something else is nearer
+		if sc.near == null and sc.has_method("meet_near"):
+			sc.near = sc.meet_near()
+		print("%s: the use key has %s" % [where, sc.near.get("title", sc.near.get("kind", "")) if sc.near is Dictionary else sc.near])
+		if sc.near is Dictionary and sc.near.has("pet"):
+			sc.interact()
+			ok(is_same(pets.hand.get("a"), by.pet), "the use key pets it")
+		pets.pet(by.pet)
+		ok(pets.pose().begins_with("act:") and pets.near() == null, "with your hand out")
+		for i in range(40):
+			pets.step(0.1)
+		ok(pets.pose() == "", "and then you are done")
