@@ -1,0 +1,6 @@
+bump: minor
+
+- A new giant to fight in your own ship: the Storm cloud ray, which lives in the eye of a storm that never moves. Hedda rings about it once you have hunted her other three
+- It flies under you, and its torn veil comes up through your height as a wall of lightning. Its wind blows you to where the next bolt falls, so fly into it
+- Shoot out its glowing wings, then its three ribbons, then its heart. Each one you break takes something away from it
+- A piece of it for the museum

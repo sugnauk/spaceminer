@@ -1,12 +1,13 @@
 extends RefCounted
 ## Giants fought in your own ship (galaxy/deep/, careers/deep_hunts.gd): the
 ## contract, the lent ship, the way in, the moves of the Moon worm, the Nebula
-## leviathan and the Ring eel, your tries and what is left behind. dev: -- --smoke --group=hollow. How the whole fight
+## leviathan, the Ring eel and the Storm cloud ray, your tries and what is left behind. dev: -- --smoke --group=hollow. How the whole fight
 ## goes for a careful pilot: -- --smoke --moon-bot (moon_probe.gd)
 
 const Worm := preload("res://src/galaxy/deep/moon_worm.gd")
 const Levi := preload("res://src/galaxy/deep/leviathan.gd")
 const Eel := preload("res://src/galaxy/deep/ring_eel.gd")
+const Cloud := preload("res://src/galaxy/deep/cloud_ray.gd")
 const DT := 1.0 / 60.0
 
 var t
@@ -19,7 +20,8 @@ func _init(tests):
 func suites() -> Array:
 	return [test_deep_contract, test_deep_loan, test_deep_way_in, test_worm_moves, test_worm_body_flow, test_worm_wounds, test_deep_tries, test_deep_leave,
 		test_levi_way_in, test_levi_moves, test_levi_flow, test_levi_wounds, test_levi_inside, test_levi_hunt,
-		test_eel_chase, test_eel_moves, test_eel_flow, test_eel_wounds, test_eel_hunt, test_shoal, test_goals]
+		test_eel_chase, test_eel_moves, test_eel_flow, test_eel_wounds, test_eel_hunt, test_shoal, test_goals,
+		test_storm_way_in, test_storm_moves, test_storm_flow, test_storm_wounds, test_storm_hunt]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -106,6 +108,8 @@ func test_deep_contract():
 	h.st().kills["nebula"] = 1
 	ok(str(h.make().beast) == "ring", "then the Ring eel")
 	h.st().kills["ring"] = 1
+	ok(str(h.make().beast) == "storm", "then the Storm cloud ray")
+	h.st().kills["storm"] = 1
 	ok(str(h.make().beast) == "moon", "then turn about")
 
 func test_deep_loan():
@@ -557,11 +561,116 @@ func test_eel_hunt():
 	g.deep._go_out("won")
 	ok(int(h.st().kills.get("ring", 0)) == 1 and h.active().is_empty(), "killed, paid and counted")
 
+## In the eye of the storm with it awake.
+func _eye(tier := 2) -> Cloud:
+	_fresh()
+	g.deep.enter("storm", {"tier": tier})
+	var w: Cloud = g.deep.w
+	w.rng.seed = 7
+	g.S.player = g.deep.AT + Vector2(-240, 200)
+	w.size_up(tier)
+	w.begin()
+	return w
+
+func test_storm_way_in():
+	_fresh()
+	g.deep.enter("storm", {"tier": 1})
+	ok(g.deep.w.stage == "tunnel" and g.deep.w.gates.size() >= 3, "a way in through the wall, with lightning across it")
+	g.deep.auto = true
+	var s := _run(70.0, func(): return g.deep.w.stage == "fight")
+	ok(g.deep.inside() and g.deep.w.stage == "fight" and s > 8.0, "flown to the eye in %.0f s" % s)
+	g.deep.auto = false
+	g.deep._go_out("left")
+
+func test_storm_moves():
+	var w := _eye()
+	_run(12.0, func(): _safe(); return w.move != "arrive")
+	ok(w.move != "arrive", "it comes in")
+	var stuck: Array = []
+	var seen: Array = []
+	for p in range(3):
+		for q in Cloud.SEQS[p]:
+			for m in q:
+				if "%s/%d" % [m, p] in seen:
+					continue
+				seen.append("%s/%d" % [m, p])
+				w.p = p
+				w.hp = w.top * [1.0, 0.6, 0.3][p]
+				w.start(m, 1.0)
+				w.seq = [["bolts", "bolts"]]
+				w.si = 0
+				var s := _run(30.0, func(): _safe(); return w.move != m)
+				if s >= 29.9 or s < 0.7:
+					stuck.append("%s/%d %.1f s, ms %d" % [m, p, s, w.ms])
+	ok(stuck.is_empty(), "%d moves begin and end in all three phases %s" % [seen.size(), stuck])
+	g.deep._go_out("left")
+
+## Nothing of it you can see jumps from one frame to the next.
+func test_storm_flow():
+	var worst := 0.0
+	var at := ""
+	var w := _eye(3)
+	var was: Array = []
+	for i in range(int(60.0 / DT)):
+		_safe()
+		w.hp = w.top * (1.0 if i < 1200 else 0.6 if i < 2400 else 0.3)
+		g.sim_step(DT)
+		if w.o.is_empty():
+			continue
+		var now: Array = [w.o.p, (w.o.line[-1][0] as Vector3) if w.o.has("line") else w.o.p]
+		if not was.is_empty() and w.height() > w.LOW + 40.0 and w.at.length() < 900.0 and (was[0] as Vector3).z > w.LOW + 40.0:
+			for j in range(2):
+				var k: float = (now[j] as Vector3).distance_to(was[j])
+				if k > worst:
+					worst = k
+					at = "%s/%d %.2f s, %s" % [w.move, w.ms, w.mt, ["its middle", "its tail"][j]]
+		was = now
+	g.deep._go_out("left")
+	ok(worst < 3400.0 * DT * 1.05, "its body flows (most in a frame %.1f: %s)" % [worst, at])
+
+func test_storm_wounds():
+	var w := _eye()
+	_run(8.0, func(): _safe(); return w.move != "arrive")
+	ok(w.goals.now() == [Cloud.LEFT, Cloud.RIGHT] and w.spots() == 4, "both wings glow first")
+	var hp: float = w.hp
+	w.shot(Cloud.LEFT, 1.0e6)
+	ok(w.dead_wing(-1.0) and w._lit() == [1.0] and w.hp < hp, "a wing goes out, and its half of the veil with it")
+	w.shot(Cloud.RIGHT, 1.0e6)
+	ok(w.goals.owed, "with both out it is worn down")
+	w.hp = w.top * 0.6
+	_run(40.0, func(): _safe(); return w.p == 1)
+	ok(w.goals.now() == [Cloud.TAIL], "then its ribbons")
+	w._lose(1.0e9)
+	ok(w.stage == "dying", "and it can be killed")
+	_run(14.0, func(): return not g.deep.inside() or w.stage == "dead")
+	ok(not g.deep.inside() or w.stage == "dead", "it falls into the cloud")
+	if g.deep.inside():
+		g.deep._go_out("left")
+
+func test_storm_hunt():
+	_fresh("dromedary" if _hull("dromedary") >= 0 else str(g.db.data.HULLS.filter(func(x): return str(x.cls) == "L")[0].key))
+	var h = g.dhunts
+	for k in ["moon", "nebula", "ring"]:
+		h.st().kills[k] = 1
+	h.st().done = 3
+	h.st().open = h.make()
+	h.take()
+	var o: Dictionary = h.active()
+	ok(str(o.beast) == "storm" and o.reward.has("blueprint"), "with the other three killed you are sent after it")
+	ok(str(g.brief.briefing(o).text).to_lower().contains("lightning") or str(g.brief.briefing(o).text).contains("storm"), "a briefing of its own")
+	g.S.current = int(o.planet)
+	g.S.player = o.site
+	ok(h.loan_name(o) == "Talon", "she lends you a Talon")
+	h.go_in()
+	ok(g.deep.kind == "storm" and int(g.S.hull_id) == h.loan(o), "in you go, in hers")
+	g.deep._go_out("won")
+	ok(int(h.st().kills.get("storm", 0)) == 1 and h.active().is_empty(), "killed, paid and counted")
+
 ## The shoal beside each of them is out of the way of what lands.
 func test_shoal():
-	for x in [["moon", ["lunge", "scream", "fall"]], ["nebula", ["breach", "rake", "gale", "storm"]], ["ring", ["shed", "jets", "ram", "burrow"]]]:
+	for x in [["moon", ["lunge", "scream", "fall"]], ["nebula", ["breach", "rake", "gale", "storm"]], ["ring", ["shed", "jets", "ram", "burrow"]], ["storm", ["curtain", "clap", "whip", "rise", "wheel"]]]:
 		for m in x[1]:
-			var w = _fight() if x[0] == "moon" else _sea() if x[0] == "nebula" else _lane()
+			var w = _fight() if x[0] == "moon" else _sea() if x[0] == "nebula" else _lane() if x[0] == "ring" else _eye()
 			w.done(0.0)
 			w.start(m, 1.0)
 			var s = g.deep.shoal

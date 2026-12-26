@@ -509,10 +509,10 @@ def bone(part):
 def deep(k):
     """What each giant of space left you (careers/deep_hunts.gd), on its plinth:
     a crystal of the Moon worm's, a lamp of the leviathan's, a tooth of the Ring
-    eel's in the ice it swam in. Each in its beast's own colours."""
+    eel's in the ice it swam in, the end of one of the Storm cloud ray's tails. Each in its beast's own colours."""
     m = finer.Model(13, 11, 14)
     m.soft = False
-    m.book = {"moon": "moonworm", "nebula": "leviathan", "ring": "ringeel"}[k]
+    m.book = {"moon": "moonworm", "nebula": "leviathan", "ring": "ringeel", "storm": "raycloud"}[k]
     m.block(-6, -4, 0, 6, 4, 2, "umbra_black", 0.5)
     m.box(-2.5, -4.5, 0.5, 2.5, -4, 1.5, "brass")
     X, Y, Z = m._grid()
@@ -529,6 +529,11 @@ def deep(k):
         q = np.hypot(X / 3.2, (Z - 7.6) / 3.6)
         m.fill((r < 1.0) & (Y < 0) & (q < 1), "le_gold")
         m.fill((r < 1.0) & (Y < 0) & (q < 0.55), "le_hot")
+    elif k == "storm":
+        pts = [(-1.6, 0.6, 2), (1.4, 0.2, 4.6), (2.2, -0.4, 7.2), (0.2, -0.6, 9.4), (-1.8, 0.0, 11.4), (-1.2, 0.4, 13.4)]
+        taper(m, pts, 2.1, 0.5, ("rc_dark", "rc_cloud", "rc_cloud2", "rc_pale"), 40)
+        for a, b in zip(pts, pts[1:]):                                           # the light down the front of it
+            m.bar((a[0], a[1] - 1.7 + a[2] * 0.09, a[2]), (b[0], b[1] - 1.7 + b[2] * 0.09, b[2]), 0.5, "rc_eye2")
     else:
         n = finer.noise3(m.g.shape, 5, 12)
         on = (np.hypot(X / 5.2, Y / 3.4) < 1.0 - 0.08 * (Z - 2)) & (Z > 2) & (Z < 5.2 + 3.0 * (n - 0.5))
@@ -669,7 +674,7 @@ for _n, _s in STYLES.items():
                    _p + "stand": lambda s=_s: stand(s), _p + "pillar": lambda s=_s: pillar(s), _p + "frames": lambda s=_s: frames(s)})
 for _k in PARTS + ("rods_w", "rods_e"):
     MODELS["vx_mu_bone_" + _k] = lambda k=_k: bone(k)
-for _k in ("moon", "nebula", "ring"):
+for _k in ("moon", "nebula", "ring", "storm"):
     MODELS["vx_mu_deep_" + _k] = lambda k=_k: deep(k)
 for _k in FLAGS:
     MODELS["vx_mu_flag_" + _k] = lambda k=_k: flag(k)

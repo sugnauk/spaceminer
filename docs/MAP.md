@@ -153,6 +153,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `hill_village` (Higher Ground: herding horns, stock fence, rope ladder)
 - `giant_moonworm` (the Moon worm in parts, its crystal) + `moon_hollow` (the inside of its moon as one lit picture) + `moon_outside` (the moon from space) + `giant_leviathan` (the Nebula leviathan in parts) + `nebula_places` (the bones, cloud tile and throat of its fight, and its cloud from space) + `space_giants` (designs of both giants in space, drawn as scenes)
 - `ring_eel` (designs for the Ring eel, drawn as scenes) + `ice_rocks` (the game's asteroids cast in ice) + `giant_ringeel` (the Ring eel in parts, its ice) + `ring_places` (its lane through the rings, the mountain of ice, the sky, and the planet from space)
+- `giant_ray_cloud` (the Storm cloud ray in parts) + `storm_eye` (the maps of its storm) + `storm_outside` (the storm from space)
 - `giants` + `scene3d` (designs for the other giant beasts, not in the game yet, drawn as whole scenes with no Godot)
 - `robots` (your fleet's drones, haulers and mining machines)
 - `companions`
@@ -281,6 +282,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - line_yards → `g.yards` (those stations in space: dark or lit model, where they hang, their docks, haulers on the lane; pictures: `space_tour.gd` works, works_open; test group: line)
 - deep/: deep → `g.deep` (giants fought in your own ship, in a place of their own: tries, blows, light) + hollow (the inside of the moon) + moon_worm (the Moon worm's moves) + moon_body + leviathan (the Nebula leviathan's) + levi_body + sea (its sea of cloud) + gut (inside it) + trail (how a long body follows its head) + goals (what glows in each stage, and the stagger) + deep_hud
 - deep/shoal → `g.deep.shoal` (the fish beside each giant in space, which swim where it won't strike)
+- deep/cloud_ray (the Storm cloud ray's moves, its body is planets/giants/ray_body form "cloud") + eye (the eye of its storm, a sea.gd)
 - deep/ring_eel (the Ring eel's moves: a race) + eel_body + ring (its lane, going by, and the mountain)
 - universe
 - galaxy (fog, jumps, ownership, `identity()`, `showcase()`)

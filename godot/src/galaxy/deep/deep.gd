@@ -15,12 +15,14 @@ const Voxel := preload("res://src/art/voxel.gd")
 const Hollow := preload("res://src/galaxy/deep/hollow.gd")
 const Sea := preload("res://src/galaxy/deep/sea.gd")
 const Ring := preload("res://src/galaxy/deep/ring.gd")
+const Eye := preload("res://src/galaxy/deep/eye.gd")
 const Shoal := preload("res://src/galaxy/deep/shoal.gd")
 const Scorch := preload("res://src/art/scorch.gd")
 const PLACES := {
 	"moon": {"name": "Moon worm", "rock": "hollow", "place": Hollow, "beast": preload("res://src/galaxy/deep/moon_worm.gd"), "start": Vector2(-2150, 1000), "face": -1.1},
 	"nebula": {"name": "Nebula leviathan", "rock": "reef", "place": Sea, "beast": preload("res://src/galaxy/deep/leviathan.gd"), "start": Vector2(-3440, 715), "face": -0.5},
 	"ring": {"name": "Ring eel", "rock": "ring", "place": Ring, "beast": preload("res://src/galaxy/deep/ring_eel.gd"), "start": Vector2(-300, 60), "face": 0.0},
+	"storm": {"name": "Storm cloud ray", "rock": "eye", "place": Eye, "beast": preload("res://src/galaxy/deep/cloud_ray.gd"), "start": Vector2(-3480, 520), "face": 0.0},
 }
 const AT := Vector2(90000, -90000)
 const TRIES := 3
@@ -132,7 +134,7 @@ func _go_in(what: String, o: Dictionary):
 	_heal()
 	w = pl.beast.new(self)
 	shoal = Shoal.new(self, what)
-	after = Scorch.new({"moon": Color("#8a90b0"), "nebula": Color("#e8c890"), "ring": Color("#cfe6f4")}.get(what, Color("#b0b0c0")))
+	after = Scorch.new({"moon": Color("#8a90b0"), "nebula": Color("#e8c890"), "ring": Color("#cfe6f4"), "storm": Color("#a8c4d4")}.get(what, Color("#b0b0c0")))
 	after.thin = true
 	_arm()
 	if g.vworld != null and not g.smoke:
