@@ -100,11 +100,14 @@ def prop(name, at, yaw=0, high=None, scale=1.0, sink=0.0):
     return ob
 
 
-def layers(names, at, yaw, k, lean=0.0):
+SEATED = 3.0                     # folk.gd DROP in cells: sitting, all but the legs and arms are this much lower
+
+
+def layers(names, at, yaw, k, lean=0.0, low=()):
     base = Matrix.Translation(at) @ turn(yaw) @ Matrix.Rotation(math.radians(lean), 4, "Y") @ Matrix.Scale(k, 4)
     for name in names:
         f = B.fine("vx_" + name)
-        z = float(B.manifest("vx_" + name).get("base", 0)) * f
+        z = float(B.manifest("vx_" + name).get("base", 0)) * f - (SEATED if name in low else 0.0)
         model(name).matrix_world = base @ Matrix.Translation((0, 0, z)) @ Matrix.Scale(f, 4)
 
 
@@ -122,7 +125,43 @@ def armoured(suit, at, yaw, high, legs="idle", arms="idle", gun=None, back=None,
         n.append("chr_cape_" + suit)
     if gun:
         n.append(("chr_gunlow_" if arms.startswith("low") else "chr_gun_") + gun)
-    layers(n, at, yaw, high / 26.0, lean)
+    layers(n, at, yaw, high / 26.0, lean, n[1:2] + n[3:] if legs == "sit" else ())
+
+
+def kin(role, head, pose, at, yaw, high, hands=None):
+    """One of the Oruun or Thessil (oruun_people.py, thessil_people.py): role
+    oruun_singer, thessil_grower..; hands lilac, orchid, pale for an Oruun."""
+    race = role.split("_")[0]
+    n = ["chr_%s_%s" % (role, pose), "chr_%s_head_%s" % (race, head)]
+    if hands:
+        n.append("chr_%s_hands_%s_%s" % (race, hands, pose))
+    layers(n, at, yaw, high / 26.0, low=n[1:2] if pose == "sit" else ())
+
+
+def fermata(at, rot, long):
+    """The Oruun and Thessil home ship, whole, her lamp lit and her garden in flower."""
+    import home_ship as H
+    s = H.Ship()
+    for part in (s.body, s.crescent, s.prongs, s.engines, s.harbour, s.garden):
+        part()
+    s.beds(("oru_pale", "oru_orchid", "oru_orchid", "neon_pink"))
+    s.roof()
+    s.ring()
+    s.lamp(True)
+    ob = B.fast_mesh(s.g, "fermata")
+    ob.matrix_world = Matrix.Translation(at) @ Euler([math.radians(a) for a in rot], "XYZ").to_matrix().to_4x4() @ Matrix.Scale(long / s.g.shape[0], 4)
+    bpy.context.view_layer.update()
+    return ob
+
+
+def robot(kind, at, yaw, high):
+    """One of the robots who staff a base (service_bots.py), its head on its neck."""
+    b, h = "sb_" + kind, "sb_%s_head" % kind
+    f, neck = B.fine("vx_" + b), float(B.manifest("vx_" + h)["neck"])
+    k = high / (neck + 8)
+    base = Matrix.Translation(at) @ turn(yaw) @ Matrix.Scale(k, 4)
+    model(b).matrix_world = base @ Matrix.Scale(f, 4)
+    model(h).matrix_world = base @ Matrix.Translation((0, 0, neck)) @ Matrix.Scale(B.fine("vx_" + h), 4)
 
 
 def fish(kind, at, rot, long, bend=0.0):

@@ -94,5 +94,100 @@
   "glow_col": "#ff8fd0",
   "glow_r": 90,
   "glow": []
+ },
+ "worm": {
+  "bar": [
+   96,
+   990,
+   840
+  ],
+  "col": "#ff9a3c",
+  "dark": "#4a3626",
+  "motes": "#fff0c8",
+  "drift": [
+   -120,
+   -14
+  ],
+  "glow_col": "#ffc070",
+  "glow_r": 90,
+  "glow": []
+ },
+ "leviathan": {
+  "bar": [
+   96,
+   990,
+   840
+  ],
+  "col": "#ffb45a",
+  "dark": "#38204a",
+  "motes": "#ffc8dc",
+  "drift": [
+   -50,
+   -10
+  ],
+  "glow_col": "#ffd08a",
+  "glow_r": 90,
+  "glow": []
+ },
+ "fermata": {
+  "bar": [
+   96,
+   990,
+   840
+  ],
+  "col": "#b48cff",
+  "dark": "#2a2140",
+  "motes": "#ffdca0",
+  "drift": [
+   10,
+   -16
+  ],
+  "glow_col": "#ffe0a0",
+  "glow_r": 100,
+  "glow": []
+ },
+ "hangar": {
+  "bar": [
+   96,
+   990,
+   840
+  ],
+  "col": "#4db4ff",
+  "dark": "#1c2c40",
+  "motes": "#cfe6ff",
+  "drift": [
+   8,
+   -14
+  ],
+  "glow_col": "#ffd08a",
+  "glow_r": 80,
+  "glow": [
+   [
+    1110.6,
+    584.7
+   ]
+  ]
+ },
+ "table": {
+  "bar": [
+   96,
+   990,
+   840
+  ],
+  "col": "#ffb060",
+  "dark": "#33263a",
+  "motes": "#ffd9a0",
+  "drift": [
+   6,
+   -10
+  ],
+  "glow_col": "#ffb060",
+  "glow_r": 120,
+  "glow": [
+   [
+    143.1,
+    303.3
+   ]
+  ]
  }
 }

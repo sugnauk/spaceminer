@@ -337,7 +337,76 @@ def street():
     return img, {"bar": [540, 990, 840], "col": "#ff5fb4", "dark": "#2c1636", "motes": "#8fdcff", "drift": [-10, 150], "glow_col": "#ff8fd0", "glow_r": 90}
 
 
-SCREENS = {"camp": camp, "belt": belt, "maw": maw, "kraken": kraken, "street": street}
+def worm():
+    """The Great worm out of the dunes at noon."""
+    img = sky([(0, (52, 116, 158)), (0.35, (128, 186, 196)), (0.56, (238, 222, 178)), (1, (246, 214, 160))])
+    planet(img, "planet_gas", 1500, 250, 620, 0.40, (150, 200, 205), 0.6)
+    r = layer("worm")
+    img.alpha_composite(bloom(haze(r, "worm_d", (190, 206, 190), (240, 208, 156), 0.55, 1.3), 0.9, (6, 21, 54), 0.35))
+    img = vignette(img, 0.32)
+    title(img, "warm", 1116, 48, 720, (60, 40, 30), (255, 246, 226), False, 0.6)
+    return img, {"bar": [96, 990, 840], "col": "#ff9a3c", "dark": "#4a3626", "motes": "#fff0c8", "drift": [-120, -14], "glow_col": "#ffc070", "glow_r": 90}
+
+
+def leviathan():
+    """The Nebula leviathan out of its sea of cloud."""
+    img = sky([(0, (14, 10, 40)), (0.3, (52, 30, 96)), (0.55, (178, 84, 140)), (1, (240, 150, 140))])
+    stars(img, 640, 600, 6)
+    img.alpha_composite(nebula(W, H, 4))
+    sun(img, 700, 470, 38, (255, 190, 150))
+    r = layer("leviathan")
+    img.alpha_composite(bloom(haze(r, "leviathan_d", (150, 70, 140), (220, 130, 160), 0.72, 1.6), 0.8, (6, 21, 60), 0.6))
+    img = shafts(img, r, 700, 470, (255, 190, 160), 0.6, wide=1000)
+    img = vignette(img, 0.38)
+    title(img, "ice", 84, 48, 720, (18, 8, 40), (236, 224, 250), False, 0.7)
+    return img, {"bar": [96, 990, 840], "col": "#ffb45a", "dark": "#38204a", "motes": "#ffc8dc", "drift": [-50, -10], "glow_col": "#ffd08a", "glow_r": 90}
+
+
+def fermata():
+    """The Oruun and Thessil home ship and her own."""
+    img = sky([(0, (10, 10, 34)), (0.5, (30, 34, 78)), (1, (74, 44, 84))])
+    stars(img, 3300, 800, 11)
+    img.alpha_composite(nebula(W, H, 12))
+    glow(img, 1500, 260, 900, 420, (210, 120, 70), 0.30)
+    planet(img, "planet_frozen", 250, 900, 760, 1.0, (70, 90, 110), 0.25)
+    sun(img, 1560, 190, 40, (255, 206, 140))
+    r = layer("fermata")
+    img.alpha_composite(bloom(r, 0.78, (6, 21, 60), 0.8))
+    img = shafts(img, r, 1560, 190, (255, 200, 150), 0.42, wide=1000)
+    img = vignette(img, 0.42)
+    title(img, "warm", 84, 56, 720, (8, 8, 20), (255, 236, 214), False, 0.7)
+    return img, {"bar": [96, 990, 840], "col": "#b48cff", "dark": "#2a2140", "motes": "#ffdca0", "drift": [10, -16], "glow_col": "#ffe0a0", "glow_r": 100}
+
+
+def hangar():
+    """A crew and their robots getting a ship ready, the bay open to space."""
+    img = sky(SPACE)
+    stars(img, 3300, 700, 8)
+    img.alpha_composite(nebula(W, H, 3))
+    planet(img, "planet_gas", 700, 560, 640, 1.0, (120, 150, 220), 0.35)
+    sun(img, 1010, 380, 26, (190, 220, 255))
+    r = layer("hangar")
+    img.alpha_composite(bloom(haze(r, "hangar_d", (50, 74, 120), (60, 90, 140), 0.55, 1.2), 0.8, (6, 21, 60), 0.7))
+    img = shafts(img, r, 1010, 380, (150, 190, 255), 0.42, wide=800)
+    img = vignette(img, 0.42)
+    title(img, "ice", 84, 48, 720, (4, 8, 18), (214, 232, 250), False, 0.75)
+    return img, {"bar": [96, 990, 840], "col": "#4db4ff", "dark": "#1c2c40", "motes": "#cfe6ff", "drift": [8, -14], "glow_col": "#ffd08a", "glow_r": 80}
+
+
+def table():
+    """A game of Broadside at home, the window full of space."""
+    img = sky([(0, (10, 8, 34)), (0.5, (44, 26, 84)), (1, (96, 50, 110))])
+    stars(img, 3300, 900, 5)
+    img.alpha_composite(nebula(W, H, 9))
+    planet(img, "planet_gas", 1480, 200, 420, 1.0, (170, 110, 190), 0.3)
+    img.alpha_composite(bloom(layer("table"), 0.8, (6, 21, 60), 0.6))
+    img = vignette(img, 0.45)
+    title(img, "warm", 84, 48, 620, (12, 8, 22), (255, 238, 218), False, 0.7)
+    return img, {"bar": [96, 990, 840], "col": "#ffb060", "dark": "#33263a", "motes": "#ffd9a0", "drift": [6, -10], "glow_col": "#ffb060", "glow_r": 120}
+
+
+SCREENS = {"camp": camp, "belt": belt, "maw": maw, "kraken": kraken, "street": street,
+           "worm": worm, "leviathan": leviathan, "fermata": fermata, "hangar": hangar, "table": table}
 
 
 def fit(img, w):

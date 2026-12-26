@@ -4,16 +4,22 @@ rendered with Blender into art/brand/renders/. tools/brand.py adds the sky,
 fog, shafts of light, title and vignette; tools/brand_cast.py stands the
 people, animals, giants and ships in them.
 
-    python3 tools/brand_scenes.py [camp] [belt] [maw] [kraken] [street] [words] [--quick]
+    python3 tools/brand_scenes.py [camp] [belt] [maw] [kraken] [street] [worm]
+        [leviathan] [fermata] [hangar] [table] [words] [--quick]
 
 * camp    a crew in armour round a fire at sunset, their Sirocco behind them
 * belt    the Bride and a shoal of silkfins among the asteroids, a Katar beside her
 * maw     a Scythe and her wing running from the Vharr mothership
 * kraken  four against the Ice kraken under the northern lights
 * street  a crew in armour walking a capital's high street at night
+* worm    the Great worm out of the dunes at noon, a crew and their mech under it
+* leviathan  the Nebula leviathan out of its sea of cloud, three ships before it
+* fermata the Oruun and Thessil home ship, their own ships round her
+* hangar  a crew and their robots getting a Cruiser ready
+* table   a game of Broadside at home
 
-All but maw also write <name>_d.png, how far away each pixel is, for the fog. words
-renders the title in its colourings. The kraken's pose is in art/brand/poses/;
+All but maw, fermata and table also write <name>_d.png, how far away each pixel is, for the fog. words
+renders the title in its colourings. The giants' poses are in art/brand/poses/;
 to take another, set GAME to an imported copy of godot/ and have `godot` on the
 path. Needs `pip install bpy scipy`.
 """
@@ -128,6 +134,28 @@ def land(h, top, under, step, y0, seed=5, book=None):
 
 def grid(nx, ny, step, y0):
     return (np.arange(nx)[:, None] - nx / 2) * step, np.arange(ny)[None, :] * step + y0
+
+
+def plates(size, at, rot, mats, cell, step=0.5, seam=None, rough=None, seed=3):
+    """A floor or a wall of plates about its own middle, a seam sunk round
+    each: size in units, cell the plate in cells (wide, deep)."""
+    rng = np.random.default_rng(seed)
+    nx, ny = int(size[0] / step), int(size[1] / step)
+    cx, cy = cell
+    pick = rng.integers(0, len(mats), (nx // cx + 2, ny // cy + 2)).repeat(cx, 0).repeat(cy, 1)[:nx, :ny]
+    g = np.zeros((nx, ny, 2), np.uint8)
+    g[..., 0] = V.M[seam or mats[0]]
+    g[..., 1] = np.array([V.M[m] for m in mats], np.uint8)[pick]
+    g[::cx, :, 1] = 0
+    g[:, ::cy, 1] = 0
+    ob = B.fast_mesh(g, "plates")
+    ob.scale = (step,) * 3
+    ob.location = at
+    ob.rotation_euler = [math.radians(a) for a in rot]
+    for m in ob.data.materials:
+        if rough is not None:
+            m.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = rough
+    return ob
 
 
 def camp():
@@ -325,6 +353,172 @@ def street():
     shot("street", [], 0.8, 40, 260)
 
 
+def worm():
+    """The Great worm out of the dunes at noon, a crew and their mech under it."""
+    B.reset(RES, 64)
+    world((0.45, 0.62, 0.80), 0.75)
+    rng = np.random.default_rng(6)
+    x, y = grid(700, 560, 0.5, -34)
+    far = np.clip((y - 30) / 90, 0, 1)
+    ridge = np.abs(np.sin(x * 0.026 + y * 0.018 + 0.7 * np.sin(y * 0.03)))
+    h = (1 - ridge) * (1.5 + 13 * far) + 0.5 * np.sin(x * 0.4 + 2 * np.sin(y * 0.12)) * 0.5
+    d = np.hypot(x + 30, (y - 92))
+    h = h * np.clip((d - 14) / 26, 0.15, 1) + 6 * np.exp(-((d - 19) / 7) ** 2) - 7 * np.exp(-(d / 14) ** 2)
+    at = land(h / 0.5, {"ter_sand": 0.8, "fabric_oat": 0.2}, "ter_dust", 0.5, -34)
+    C.beast("worm", "rear", (-30, 92, -3), 88, 0.132)
+    for a in range(26):             # what it threw up as it came
+        t, r = rng.uniform(0, 6.28), rng.uniform(15, 30)
+        X, Y = -30 + r * math.cos(t), 92 + r * math.sin(t)
+        C.prop("ter_boulder_0", (X, Y, at(X, Y) + rng.uniform(0, 1) ** 3 * 16), rng.uniform(0, 360), rng.uniform(1.2, 4.5), sink=0.4)
+    C.prop("veh_mech", (35, 38, at(35, 38)), -28, 23)
+    C.armoured("bastion", (35, 38, at(35, 38) + 12.5), -28, 9)
+    for s, X, Y, yaw, legs, arms, gun in (("greatworm", -15.5, 16, -112, "idle", "rifle", "goliath"), ("bulwark", -4.5, 9, 6, "walk0", "low", "frostline"),
+                                          ("tiburon", 6.5, 12, -8, "walk1", "low", "dragonmouth"), ("cobra", 17.5, 16, -48, "idle", "rifle", "longbow")):
+        C.armoured(s, (X, Y, at(X, Y)), yaw, 10.5, legs=legs, arms=arms, gun=gun)
+    for _ in range(60):
+        X, Y = rng.uniform(-80, 80), rng.uniform(-8, 130)
+        if (abs(X) < 38 and Y < 30) or np.hypot(X + 30, Y - 92) < 34:
+            continue
+        C.prop(rng.choice(["fl_cactus", "ter_boulder_0", "fl_tallgrass", "ter_boulder_0"]), (X, Y, at(X, Y)), rng.integers(4) * 90, rng.uniform(2, 7), sink=0.4)
+    B.light_sun((52, 0, -58), 4.6, (1, 0.90, 0.72), 1)
+    B.light_area((20, -34, 24), (6, 10, 5), 14, 1.4e4, (1, 0.9, 0.75))
+    B.camera((2, -32, 8.0), (-1, 60, 11.2), lens=24)
+    shot("worm", [], 0.3, 40, 230)
+
+
+def leviathan():
+    """The Nebula leviathan out of its sea of cloud, a Mistral and her wing in front of it."""
+    B.reset(RES, 64)
+    world((0.20, 0.12, 0.34), 0.6)
+    x, y = grid(520, 520, 1.0, -30)
+    h = sum(a * np.sin(x * u + p) * np.cos(y * v + q) for a, u, v, p, q in ((5, 0.045, 0.05, 0, 1), (3.5, 0.10, 0.08, 2, 0), (2, 0.19, 0.21, 1, 3)))
+    h = np.abs(h) * 1.3 + np.maximum(0, y - 200) * 0.10 - 24
+    land(h, {"oru_lilac": 0.72, "oru_lilac2": 0.28}, "oru_lilac2", 1.0, -30, seed=9)
+    k = 0.135
+    C.beast("levi", "breach", (34, 118, 0), -34, k)
+    C.craft("mistral", (-13, 44, 1), (-24, -14, 28), 19, 22, BLUE)
+    for key, l, r in (("sirocco", (-36, 62, 7), (-30, -10, 24)), ("cruiser", (9, 40, -5), (-20, -12, 34))):
+        C.craft(key, l, r, 12, 14, BLUE)
+    for l, r, s, b in (((-62, 120, -4), (-50, 0, 20), 13, 10), ((-74, 130, 6), (-50, 0, 28), 11, -10), ((-50, 136, 0), (-52, 0, 15), 12, 8)):
+        C.fish("silkfin", l, r, s, b)
+    B.light_sun((64, 0, 150), 4.5, (1, 0.62, 0.45), 2)
+    B.light_sun((48, 0, -30), 2.0, (0.70, 0.72, 1), 12)
+    B.light_area((-30, -10, 40), (-8, 44, 0), 24, 5e4, (1, 0.95, 0.9))
+    B.camera((0, -40, 9), (0, 80, 9), lens=26)
+    shot("leviathan", [], 0.45, 60, 330)
+
+
+def fermata():
+    """The Oruun and Thessil home ship with their own ships round her."""
+    B.reset(RES, 64)
+    world((0.10, 0.07, 0.18), 1)
+    C.fermata((12, 210, -16), (-22, 4, 207), 190)
+    for key, l, r, s, c in (("cantor", (-47, 96, -13), (-28, -8, 200), 22, (1, 0.7, 0.3)), ("samara", (38, 74, -15), (-30, 12, 212), 18, (1, 0.45, 0.65)),
+                            ("chorale", (72, 250, 62), (-20, 0, 205), 34, (1, 0.7, 0.3)), ("arbour", (9, 120, -33), (-30, 0, 204), 24, (1, 0.45, 0.65)),
+                            ("lodestar", (112, 210, 14), (-26, 0, 200), 24, BLUE)):
+        C.craft(key, l, r, s, s * 0.9, c)
+    B.light_sun((58, 0, 40), 4.0, (1, 0.86, 0.66), 2)
+    B.light_sun((60, 0, 205), 3.0, (1, 0.62, 0.42), 3)
+    B.light_sun((70, 0, -60), 0.9, (0.6, 0.55, 1), 20)
+    B.camera((0, -40, 10), (0, 200, -14), lens=30)
+    shot("fermata", [], 0.6)
+
+
+def hangar():
+    """A crew and their robots getting a Cruiser ready, the bay open to space."""
+    B.reset(RES, 64)
+    world((0.10, 0.14, 0.24), 0.5)
+    plates((180, 200), (0, 60, -0.5), (0, 0, 0), ("gunmetal2", "gunmetal2", "dark", "gunmetal"), (24, 24), seam="dark", rough=0.5, seed=2)
+    for s in (-1, 1):
+        plates((190, 64), (s * 62, 60, 32), (90, 0, s * 90), ("gunmetal", "gunmetal2", "steel2", "gunmetal"), (30, 32), seam="dark", seed=4 + s)
+        for i in range(5):
+            Y = 14 + i * 30
+            C.prop("hg_yard_pillar", (s * 58, Y, 0), 90 * s, 62)
+            if i:
+                B.light_area((s * 52, Y - 12, 44), (s * 10, Y - 12, 0), 8, 9e3, (0.75, 0.88, 1))
+    # the bay's own frame, wide open
+    for a in ((0, 154, 62, 130, 14), ):
+        plates((a[3], a[4]), a[:3], (90, 0, 0), ("gunmetal", "steel2"), (20, 14), seam="dark", seed=8)
+    for i in range(3):
+        plates((124, 5), (0, 40 + i * 40, 60), (90, 0, 0), ("steel2", "gunmetal"), (12, 10), seam="dark", seed=10 + i)
+    for i in range(32):             # the edge you don't cross
+        C.prop("int_bay_edge", (-60 + i * 4, 146, 0), 90, 1.2)
+    # the ship on her legs
+    C.craft("cruiser", (15, 66, 14.5), (0, 0, 214), 86)
+    for X, Y in ((-4, 44), (6, 68), (30, 62), (36, 90)):
+        C.prop("gear_opt_11", (X, Y, 0), 124, 7.5)
+    C.prop("hg_yard_tower", (-44, 74, 0), 90, 30)
+    for X, Y, hi, k in ((-34, 34, 5, "int_clut_crates"), (-41, 40, 7, "int_crates"), (-30, 44, 5, "int_clut_barrels"), (45, 26, 6, "int_crates"), (40, 20, 4, "int_clut_canisters"), (-46, 56, 6, "int_clut_barrels")):
+        C.prop(k, (X, Y, 0), 60, hi)
+    C.armoured("aegis", (-20, 15, 0), 20, 11, arms="low", gun="longbow")
+    C.armoured("brace", (-9.5, 10, 0), 6, 11, legs="walk0", arms="walk0")
+    C.armoured("corvid", (20, 11, 0), -10, 11, legs="walk1", arms="walk1")
+    C.armoured("widow", (30, 17, 0), -26, 11)
+    C.prop("bot_rollo", (1.5, 9, 0), -4, 5)
+    C.prop("bot_tink_work0", (8, 33, 0), 160, 5.5)
+    C.robot("porter", (-27, 24, 0), 30, 7)
+    B.light_point((8, 36, 7), 1500, (1, 0.8, 0.45), 0.4)
+    B.light_sun((74, 0, 176), 3.4, (0.55, 0.75, 1), 2)
+    B.light_area((-16, -26, 34), (0, 14, 5), 14, 4.2e4, (1, 0.93, 0.84))
+    B.light_area((30, 6, 48), (18, 60, 14), 26, 4e4, (1, 0.95, 0.9))
+    B.camera((0, -33, 8), (0, 40, 8.4), lens=24)
+    shot("hangar", [(8, 35, 6)], 0.6, 40, 200)
+
+
+def table():
+    """A game of Broadside at home, late: two contractors, an Oruun and a Thessil, the window full of space."""
+    B.reset(RES, 64)
+    world((0.10, 0.09, 0.20), 0.35)
+    plates((120, 90), (0, 30, -0.25), (0, 0, 0), ("wood_warm2", "wood_warm", "wood_warm2", "bark2"), (56, 7), 0.5, "bark", 0.42, seed=2)
+    wall = ("fabric_sage", "fabric_sage")
+    # a wall with one great window in it
+    for size, at in (((120, 6), (0, 62, 3)), ((120, 12), (0, 62, 40)), ((48, 40), (-36, 62, 22)), ((12, 40), (54, 62, 22))):
+        plates(size, at, (90, 0, 0), ("corv_navy", "corv_navy2", "corv_navy"), (16, 24), seam="corv_navy2", seed=int(size[0]))
+    for X in (-12, 18, 48):
+        plates((1.5, 28), (X, 61, 20), (90, 0, 0), ("gold2",), (99, 99))
+    for Z in (6, 34):
+        plates((61, 1.5), (18, 61, Z), (90, 0, 0), ("gold2",), (199, 99))
+    for s in (-1, 1):
+        plates((90, 46), (s * 48, 30, 22), (90, 0, s * 90), ("corv_navy", "corv_navy2"), (24, 24), seam="corv_navy2", seed=5)
+    tx, ty = 2.0, 13.0
+    C.prop("decor_rug", (tx, ty + 1, 0), 90, scale=0.62)
+    C.prop("decor_cards_s", (tx, ty, 0), 90, 6.2)
+    hi = 11
+    for dx, dy, yaw, sit in ((-10.5, 2.5, 48, 0), (10.5, 2.5, -48, 1), (-4.6, 8.5, 14, 2), (5.2, 8.5, -14, 3)):
+        p = (tx + dx, ty + dy, 0)
+        C.prop("decor_stool", p, yaw, 2.6)
+        q = (p[0], p[1], 0.2)
+        if sit == 0:
+            C.armoured("cobra", q, yaw, hi, legs="sit", arms="sit")
+        elif sit == 1:
+            C.armoured("stormray", q, yaw, hi, legs="sit", arms="sit")
+        elif sit == 2:
+            C.kin("oruun_singer", "ember", "sit", q, yaw, hi, "lilac")
+        else:
+            C.kin("thessil_grower", "fern", "sit", q, yaw, hi)
+    C.armoured("foxfire", (tx + 17.5, ty + 9, 0), -40, hi)
+    C.robot("ambrose", (tx - 20, ty + 9, 0), 35, 10)
+    C.prop("an_dog", (tx + 15.5, ty - 2, 0), -60, 3.6)
+    C.prop("decor_sofa", (-28, 50, 0), 90, 9)
+    C.prop("decor_lamp_floor", (-41, 46, 0), 90, 17)
+    C.prop("decor_tree_small", (37, 46, 0), 90, 17)
+    C.prop("decor_ship_model", (22, 54, 0), 90, 9)
+    C.prop("decor_shelf", (44, 28, 0), 0, 18)
+    C.prop("decor_bonsai", (-6, 55, 0), 90, 9)
+    C.prop("decor_bloom", (-43, 26, 0), 90, 9)
+    # what swims by outside
+    C.fish("bride", (47, 190, 19), (-50, 4, 190), 88, 12)
+    for l, s, b in (((-5, 150, 26), 18, 12), ((14, 160, 6), 16, -10)):
+        C.fish("silkfin", l, (-50, 0, 196), s, b)
+    B.light_area((tx, ty - 1, 27), (tx, ty, 5), 5, 1.6e4, (1, 0.72, 0.40))
+    B.light_area((-20, -22, 22), (tx, ty, 6), 14, 2.2e4, (1, 0.80, 0.62))
+    B.light_point((-41, 43, 15), 2600, (1, 0.62, 0.30), 1.5)
+    B.light_sun((60, 0, 168), 2.4, (0.72, 0.6, 1), 2)
+    B.light_area((-60, 110, 90), (20, 190, 34), 40, 1.5e5, (1, 0.93, 0.85))
+    B.camera((0, -25, 17.5), (1, 30, 5.2), lens=24)
+    shot("table", [(-41, 43, 15)], 0.5)
+
+
 def letters(s, h, track=0.0):
     """s in the heavy italic as a voxel mask (x right, y up), h voxels tall."""
     import brand
@@ -382,7 +576,8 @@ def words():
     word("red", "helix_white", "steel", "red", "red_glow", (1, 0.95, 0.95))
 
 
-SCENES = {"camp": camp, "belt": belt, "maw": maw, "kraken": kraken, "street": street, "words": words}
+SCENES = {"camp": camp, "belt": belt, "maw": maw, "kraken": kraken, "street": street, "worm": worm,
+          "leviathan": leviathan, "fermata": fermata, "hangar": hangar, "table": table, "words": words}
 
 if __name__ == "__main__":
     for k in [a for a in sys.argv[1:] if not a.startswith("--")] or list(SCENES):
