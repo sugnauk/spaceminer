@@ -1291,6 +1291,8 @@ func spots() -> Array:
 	for q in drawn.get("spots", []):
 		var p := tile(q[1], q[2])
 		out.append({"kind": str(q[0]), "p": p, "face": deg_to_rad(float(q[3])), "by": clear_near(p)})
+		if q.size() > 4:             # a seat inside one big piece: the row they are drawn at, over it
+			out[-1]["over"] = tile(0, q[4]).y
 	return out
 
 func _ramp_zone(p: Vector2) -> bool:

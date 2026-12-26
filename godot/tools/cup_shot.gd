@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool: stills of the Broadside cups (broadside/cup*.gd) in the game.
 ##   xvfb-run -a godot --path godot --fixed-fps 20 -s res://tools/cup_shot.gd -- out_dir stop ...
 ## Stops: board (before you sit down), next (your second match), take (choose a
-## card), top (the last match), won, out, match (at the table), deck, map.
+## card), top (the last match), won, out, match (at the table), fight (both fleets out), deck, map.
 ## With deck: watch=<n>, a match goes on over the table until its nth ship is lost
 ## and a still is taken of each part of that battle; table: one of the station's own
 ## tables, table=<n>.
@@ -106,7 +106,7 @@ func _go(s: String):
 	var b = load("res://src/broadside/board.gd").new(g, null)
 	b.at_cup = true
 	over.add_child(b)
-	if s == "match":
+	if s in ["match", "fight"]:
 		b.deal(cup.foe(), 0, cup.deal_seed(), int(cup.cur().n))
 
 func _process(_dt: float) -> bool:
@@ -120,6 +120,10 @@ func _process(_dt: float) -> bool:
 		return false
 	since += 1
 	var end := 90 if i >= 0 and i < stops.size() and stops[i] == "match" else (60 if lost > 0 else 14)
+	if i >= 0 and i < stops.size() and stops[i] == "fight":      # both fleets picked and on the table
+		end = 200
+		if since == 4:
+			over.get_child(over.get_child_count() - 1).draft.take()
 	RenderingServer.render_loop_enabled = since >= end - 6
 	var deck: bool = i >= 0 and i < stops.size() and stops[i] in ["deck", "table"]
 	if deck:
