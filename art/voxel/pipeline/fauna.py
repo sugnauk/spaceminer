@@ -6,7 +6,7 @@ Run from the repo root:
 
 Every animal faces +x. Walkers have `_w0`..`_w3` (a full stride), the bare
 name (standing) and `_e` (head down: grazing, pecking, basking, a hunter
-crouched to spring). Animals you can hunt also have `_d` (lying dead: on its
+crouched to spring); the grazers and the foxes also `_r` (lying down). Animals you can hunt also have `_d` (lying dead: on its
 side, `_d2` on the other, or on its back for the low armoured ones). Flyers and swimmers have
 `_w0`..`_w3` only.
 
@@ -20,6 +20,8 @@ side, `_d2` on the other, or on its back for the low armoured ones). Flyers and 
 | cat, cat_v2 | city cats, ginger and black |
 | dog, dog_v2 | thin city strays, sandy and grey |
 | rat | what lives behind the bins |
+| fox, fox_v2, fox_v3 | out at dawn and dusk: red, winter white, big-eared desert one |
+| bat | swarms at dusk (`_w0`..`_w3`) |
 | bird, bird_v2, bird_v3 | ground birds: gull, bright jungle bird, city pigeon |
 | fly_bird, _v2, _v3 | the same on the wing (`_g` gliding) |
 | moth, moth_v2 | butterfly, glowing moth |
@@ -51,10 +53,19 @@ def beast(pose, L, W, H, leg, neck, head, coat, belly, dark, step=2.6, lw=0.95, 
     where the head is."""
     m = V.Model(L + 30, W + 14, leg + H + max(8, neck[1] + 9))
     ph = stride(pose)
+    rests = pose == "_r"
+    if rests:                                               # lying down, its legs folded under it
+        leg, neck = 0.6, (neck[0] * 0.9, neck[1] * 0.72)
     bob = 0.0 if ph is None else 0.5 * math.cos(ph * 2)
     X, Y, Z = m._grid()
-    zb = leg + H / 2 + bob
+    zb = leg + H * (0.5 if not rests else 0.42) + bob
     for k, (fx, fy) in enumerate(((1, 1), (1, -1), (-1, 1), (-1, -1))):
+        if rests:
+            y = fy * W * 0.36
+            knee = (fx * L * 0.34 + 3.4, y + fy * 0.7, 1.3)
+            m.bar((fx * L * 0.30, y * 0.8, zb - H * 0.12), knee, lw * 1.5, coat, r2=lw * 1.1)
+            m.bar(knee, (knee[0] - 5.4, y + fy * 1.1, 0.8), lw * 0.9, dark, r2=lw * 0.8)
+            continue
         a = 0.0 if ph is None else ph + (0 if fx * fy > 0 else math.pi)
         dx = 0.0 if ph is None else math.sin(a) * step
         dz = 0.0 if ph is None else max(0.0, math.cos(a)) * leg * 0.22
@@ -347,6 +358,66 @@ def dog(pose, grey=False):
         q = (-7.2 - 4.6 * t, math.sin(ph + t * 2) * 1.5 * t, zb + 1.4 + 3.6 * t * t)
         m.bar(p, q, 0.8 - 0.3 * t, coat if k < 5 else mark)
         p = q
+    return m
+
+
+def fox(pose, v=0):
+    """Comes out at dawn and dusk: brush, tall ears, black stockings. 0 red, 1
+    winter white, 2 a pale desert one with ears twice the size."""
+    coat, pale, mark, socks = (("rust", "ivory", "rust2", "umbra_black"), ("white", "helix_white", "helix_white2", "helix_white2"),
+                               ("ochre", "fabric_oat", "ochre2", "wood_warm2"))[v]
+    m, h, zb = beast(pose, 14.5, 5.0, 5.0, 5.4, (3.4, 2.6), (4.8, 2.9, 3.0), coat, pale, socks, step=2.5, lw=0.72)
+    X, Y, Z = m._grid()
+    m.ellipsoid((h[0] + 0.3, 0, h[2] + 0.2), (1.9, 1.9, 1.7), coat)
+    m.fill((m.g == V.M[coat]) & (Z > zb + 1.2) & (np.abs(Y) < 1.1) & (X < 6), mark)
+    low = pose == "_e"
+    for sd in (-1, 1):
+        big = 1.7 if v == 2 else 1.0
+        m.bar((h[0] - 0.4, sd * 1.1, h[2] + 1.0), (h[0] - 0.9, sd * (1.5 + 0.5 * big), h[2] + 1.6 + 2.1 * big), 0.85 * big ** 0.4, coat, r2=0.36)
+        m.dot(h[0] - 0.9, sd * (1.5 + 0.5 * big), h[2] + 1.7 + 2.1 * big, socks, 0.42)
+        m.dot(h[0] + 1.6, sd * 1.35, h[2] - (0.9 if not low else 1.3), pale, 0.8)              # white cheeks
+        m.dot(h[0] + 1.5, sd * 1.25, h[2] + 0.7, "dark", 0.42)
+    ph = stride(pose)
+    n = 12
+    for k in range(n):                                      # the brush, thickest two thirds down, white at the tip
+        t = k / (n - 1)
+        if pose == "_r":                                    # round its feet
+            a = math.pi * (0.95 + 0.62 * t)
+            c = (math.cos(a) * 7.6 + 1.0, math.sin(a) * 4.6, 1.8)
+        else:
+            sway = 0.0 if ph is None else math.sin(ph + t * 2) * 1.1 * t
+            c = (-7.0 - 8.4 * t, sway, zb + 1.0 - 2.6 * math.sin(t * 2.2) + (1.4 if ph is not None else 0.0) * t)
+        r = 0.7 + 1.25 * math.sin(math.pi * min(1.0, 0.12 + t * 0.86)) ** 0.8
+        m.ellipsoid(c, (r * 1.15, r, r), pale if t > 0.78 else coat)
+        if t < 0.78:
+            m.dot(c[0], c[1], c[2] + r - 0.3, mark, 0.5)
+    return m
+
+
+def bat(pose):
+    """Small and dark, seen from above in a swarm: a furred body between two
+    skin wings with bent wrists and scalloped trailing edges."""
+    m = V.Model(13, 25, 13)
+    X, Y, Z = m._grid()
+    up = (0.62, 0.08, -0.55, 0.0)[int(pose[2])]
+    out = (0.92, 1.0, 0.9, 0.72)[int(pose[2])]
+    z0 = 6.0
+    m.ellipsoid((0.2, 0, z0), (2.5, 1.35, 1.3), "wood_warm2")
+    m.ellipsoid((2.6, 0, z0 + 0.4), (1.2, 1.1, 1.0), "wood_warm2")
+    a = np.abs(Y)
+    span = 10.6 * out
+    u = (a - 0.7) / span
+    zz = z0 + 0.5 + np.sin(np.clip(u, 0, 1) * 1.7) * up * 5.4
+    lead = 1.9 + 1.7 * np.clip(u / 0.42, 0, 1) - np.clip((u - 0.42) / 0.58, 0, 1) ** 1.4 * 5.2
+    back = -3.4 + 3.0 * np.clip(u, 0, 1) ** 1.5 + 1.15 * np.abs(np.sin(u * math.pi * 3.0))
+    on = (u > 0) & (u < 1) & (X < lead) & (X > back) & (np.abs(Z - zz) < 0.42 + 0.35 * abs(up))
+    m.fill(on, "wood_warm")
+    m.fill(on & (X > lead - 0.9), "bark2")
+    for q in (0.33, 0.66):
+        m.fill(on & (np.abs(u - q) < 0.03), "bark2")
+    for sd in (-1, 1):
+        m.bar((2.6, sd * 0.6, z0 + 1.0), (2.4, sd * 1.0, z0 + 2.6), 0.5, "bark2", r2=0.32)
+    m.soft = False
     return m
 
 
@@ -700,17 +771,19 @@ def lying(m, back=False, left=False):
 
 
 WALK, FLAP = POSES, POSES[2:]
+REST = POSES + ("_r",)
 WING = FLAP + ("_g",)
 ON_BACK = ("crab", "beetle", "snail")
 ALIVE = ("cat", "cat_v2", "dog", "dog_v2", "rat", "bird", "bird_v2", "bird_v3")           # never hunted
 MODELS = {
-    "antler": (antler, WALK), "loper": (loper, WALK), "woolback": (woolback, WALK), "tapir": (tapir, WALK),
+    "antler": (antler, REST), "loper": (loper, REST), "woolback": (woolback, REST), "tapir": (tapir, REST),
     "hopper": (hopper, WALK), "hopper_v2": (lambda p: hopper(p, True), WALK),
     "lizard": (lizard, WALK), "crab": (crab, WALK), "beetle": (beetle, WALK), "snail": (snail, WALK), "frog": (frog, WALK), "waddler": (waddler, WALK),
     "stalker": (stalker, WALK), "stalker_v2": (lambda p: stalker(p, 1), WALK), "stalker_v3": (lambda p: stalker(p, 2), WALK),
     "ravager": (ravager, WALK), "ravager_v2": (lambda p: ravager(p, True), WALK),
     "cat": (cat, WALK), "cat_v2": (lambda p: cat(p, True), WALK),
     "dog": (dog, WALK), "dog_v2": (lambda p: dog(p, True), WALK), "rat": (rat, WALK),
+    "fox": (fox, REST), "fox_v2": (lambda p: fox(p, 1), REST), "fox_v3": (lambda p: fox(p, 2), REST), "bat": (bat, FLAP),
     "moth": (lambda p: moth(p, 0), FLAP), "moth_v2": (lambda p: moth(p, 1), FLAP), "jelly": (jelly, FLAP), "fish": (fish, FLAP),
 }
 for _v in range(3):
@@ -725,7 +798,7 @@ def main():
     for n, (make, poses) in MODELS.items():
         if args and n not in args:
             continue
-        for pose in poses + (() if poses is not WALK or n in ALIVE else ("_d",) if n.split("_")[0] in ON_BACK else ("_d", "_d2")):
+        for pose in poses + (() if poses not in (WALK, REST) or n in ALIVE else ("_d",) if n.split("_")[0] in ON_BACK else ("_d", "_d2")):
             m = lying(make(""), n.split("_")[0] in ON_BACK, pose == "_d2") if pose[:2] == "_d" else make(pose)
             m.extra["true_shade"] = True
             m.export("vx_an_" + n + pose, **kw)

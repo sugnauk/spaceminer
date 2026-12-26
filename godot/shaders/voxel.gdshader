@@ -120,6 +120,7 @@ uniform bool room_lights = false;
 // the ground, overlapping them on screen) fades to xray_min, so walls and
 // tall fittings never hide you. xray_k eases it in (0 = off). Room space,
 // like the room lights (voxel.gd sets room_inv_* while it is on).
+uniform vec3 picture_tone = vec3(1.0);         // the hour, on pictures lit for the day (planets/daylight.gd)
 uniform float xray_k = 0.0;
 uniform vec2 xray_p = vec2(0.0);                // the player's feet
 uniform float xray_head = 30.0;                 // world units: the middle of the body on screen
@@ -516,6 +517,7 @@ void fragment() {
 		// see-through patch round the player is worked out here. vcol.r: it
 		// stands in front of them.
 		COLOR = texture(TEXTURE, UV);
+		COLOR.rgb *= picture_tone;
 		vec2 off = (room_pos - (xray_p - vec2(0.0, xray_head * view_tan))) * vec2(1.0, inversesqrt(1.0 + view_tan * view_tan));
 		COLOR.a *= mix(1.0, xray_min, (1.0 - smoothstep(xray_r * 0.55, xray_r, length(off))) * vcol.r * xray_k);
 	} else {        // not indented further: everything below is the model's own ray march

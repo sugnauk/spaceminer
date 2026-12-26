@@ -418,8 +418,10 @@ func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Col
 ## each), in with the models by the same order. rect: where it goes, world
 ## units; src: its texels in t; front: it may hide the player (xray_*).
 ## turn: on a wall that runs at that angle, its middle where rect's is.
-func put_picture(t: Texture2D, rect: Rect2, src: Rect2, order: float, front := false, turn := 0.0):
-	queue.append([order, t, rect, turn, 1.0, Color(1.0 if front else 0.0, 0, 0, 1), 0.0, -1.0, src])
+## bend: pushed over about its foot: [how far the top goes sideways for each unit of
+## height, how tall it still stands (1 = upright), the foot, down from rect's top].
+func put_picture(t: Texture2D, rect: Rect2, src: Rect2, order: float, front := false, turn := 0.0, bend: Variant = null):
+	queue.append([order, t, rect, turn if bend == null else bend, 1.0, Color(1.0 if front else 0.0, 0, 0, 1), 0.0, -1.0, src])
 
 ## Ground pass: drawn before everything else, grouped by texture so quads
 ## that share a texture go out in one draw call. Used for rocks when zoomed
@@ -459,6 +461,11 @@ func _flush():
 			last = t
 		var tint: Color = q[5]
 		if q[2] is Rect2:
+			if q[3] is Vector3:
+				var fy: float = q[2].position.y + q[3].z
+				draw_set_transform_matrix(Transform2D(Vector2.RIGHT, Vector2(-q[3].x, q[3].y), Vector2(q[3].x * fy, fy - q[3].y * fy)))
+				draw_texture_rect_region(t, q[2], q[8], tint)
+				continue
 			var mx: float = q[2].get_center().x
 			draw_set_transform_matrix(Transform2D(Vector2.from_angle(q[3]), Vector2.DOWN, Vector2(mx - mx * cos(q[3]), -mx * sin(q[3]))))
 			draw_texture_rect_region(t, q[2], q[8], tint)

@@ -38,6 +38,8 @@ const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
 	"walk": preload("res://src/planets/giants/hill_walk.gd")}      # a story's own (hunt.scene)
 const Hunting := preload("res://src/planets/hunting.gd")
+const Daylight := preload("res://src/planets/daylight.gd")
+const Tracks := preload("res://src/planets/tracks.gd")
 const Survey := preload("res://src/planets/survey.gd")
 const Lively := preload("res://src/art/lively.gd")
 const RoomMoves := preload("res://src/stations/room_moves.gd")
@@ -139,6 +141,8 @@ var moves := RoomMoves.new()      # machines, stalls and dishes that move
 var dealer = null                 # who buys drugs in a back street (street_dealer.gd)
 var day = null                    # a city's hours: shops, shifts, who sleeps (city_day.gd)
 var outpost_day := false          # ... an outpost's (town_day.gd)
+var hours = null                  # wild country: the light of the hour (daylight.gd)
+var tracks = null                 # prints in the ground (tracks.gd)
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
 var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
 var xfil := {}                    # ... the way out: their reaction force, your engines spooling
@@ -266,6 +270,10 @@ func setup(game, o := {}):
 	flora.build()
 	water = Liquid.new(self)
 	terrain.liquid = water.mat
+	if str(map.kind) != "city" and not giant_job():
+		tracks = Tracks.new(self)
+		world.add_child(tracks)
+		world.move_child(tracks, shade.get_index())
 	fauna = Wildlife.new(self)
 	if giant_job():
 		giant = HuntScenes.get(str(contract.hunt.get("scene", "")), GiantHunt).new(self, low)
@@ -313,6 +321,8 @@ func setup(game, o := {}):
 	_weather_setup()
 	if outpost_day:
 		day = load("res://src/planets/town_day.gd").new(self)
+	elif Daylight.fits(self):
+		hours = Daylight.new(self)
 	_spawn_mech()
 	hud = Control.new()
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -776,6 +786,8 @@ func air_mood() -> Dictionary:
 	var a: Array = WILD_AIRS.get(Biomes.key_of(site), [0.2, 0.2, 0.2])
 	var clear := 1.0 - float(wx.strength)
 	var day := clampf(float(look.sun_power) * 2.2 - 0.6, 0.0, 1.0) * clear
+	if outpost_day or hours != null:                   # no shafts of sun at night
+		day *= clampf(float((self.day if outpost_day else hours).sun), 0.0, 1.0)
 	return {"clouds": float(a[0]) * day, "rays": float(a[1]) * day, "motes": float(a[2]) * clear,
 		"haze_col": (look.haze as Color).lerp(look.sun_col, 0.5), "haze": 0.08 + 0.1 * float(a[1]) * clear}
 
@@ -1555,6 +1567,8 @@ func _process(dt: float):
 	moves.step_all(dt, player.p, npcs.filter(func(n): return not bool(n.get("moving", false)) and visible_at(n.p, 60.0)).map(func(n): return n.p), g.settings.get("motion", false), g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	if day != null and not calm:
 		day.step(dt)
+	if hours != null:
+		hours.step(dt)
 	if dealer != null and pfly == null:
 		dealer.step(dt)
 	if street != null and pfly == null:
@@ -1569,6 +1583,8 @@ func _process(dt: float):
 		pets.step(dt)
 	if fun != null:
 		fun.step(dt)
+	if tracks != null:
+		tracks.step(dt)
 	if giant != null:
 		giant.step(dt)
 	if not calm:
