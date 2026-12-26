@@ -277,6 +277,7 @@ func _make(c: Vector2i) -> Dictionary:
 	if str(map.get("kind", "")) == "den" and not str(map.get("beast", "")) in ["hill", "kraken", "ray", "stilt", "crab"]:      # swept sand
 		var f := Rect2(map.field)
 		mt.set_shader_parameter("dune", Vector4(f.get_center().x, f.get_center().y, f.size.x * 0.5 + 1.0, f.size.y * 0.5 + 1.0) * 16.0)
+	mt.set_shader_parameter("pits", 0.0 if str(map.get("kind", "")) == "den" else 1.0)      # a giant's blows leave the only marks there
 	mt.set_shader_parameter("res", float(RES))
 	var pr := PackedVector4Array()
 	for pd in map.pads:
