@@ -25,7 +25,7 @@ const KINDS := {
 		"say": "The sprats know the way: follow them through"},
 	"hole": {"nm": "silkfin", "n": 8, "k": 0.8, "wide": 80.0, "speed": 560.0, "col": Color(0.6, 0.9, 1.0),
 		"say": "The silkfin feel it coming: they swim where it won't strike"},
-	"sun": {"nm": "carp", "n": 8, "k": 0.9, "wide": 80.0, "speed": 540.0, "col": Color(1.0, 0.66, 0.4),
+	"sun": {"nm": "carp", "n": 8, "k": 0.9, "wide": 80.0, "speed": 620.0, "col": Color(1.0, 0.66, 0.4),
 		"say": "The cinder carp know the shade: they swim where it won't strike"}}
 const THINK := 0.12
 const ROOM := 90.0                # they want to be this far outside what will be hit
@@ -100,6 +100,8 @@ func _sun(w, q: Vector2) -> float:
 		k += _line(q, from, from + (b.dir as Vector2) * 1400.0, 40.0)
 	for s in w.scales:
 		k += 0.5 * _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 0.6, 20.0)
+	if w.move == "clap" and int(w.ms) == 0:         # it is on its way: start leaving where it will stop
+		k += 0.15 * _round(q, w.to, w.CLAP_R)
 	if w.move == "dive" and int(w.ms) == 0 or w.move == "glare" and int(w.ms) == 2:      # it will fall at you
 		k += _line(q, w.q, w.me() + (w.me() - w.q), 80.0)
 	return k
@@ -201,7 +203,7 @@ func _spots() -> Array:
 		for i in range(21):
 			out.append(Vector2(x, -300.0 + 30.0 * i))
 		return out
-	for r in [150.0, 260.0, 380.0]:
+	for r in [150.0, 260.0, 380.0, 540.0] if kind == "sun" else [150.0, 260.0, 380.0]:      # (the moth's wings come down on a lot of room)
 		for i in range(14):
 			out.append(m + Vector2.from_angle(i * TAU / 14.0 + r) * r)
 	return out
