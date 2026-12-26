@@ -341,6 +341,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - traffic
 - departures → `traffic.departures` (ships that left the hangar you were in are outside when you launch)
 - reactions → `traffic.reactions` (ships make way, greet you, run from shooting, help you against pirates, fly beside you; patrols chase smugglers, bandits rob traders)
+- dockside → `traffic.dockside` (a station's docks from space: ships that come, wait in line, dock and leave, tugs for capital ships, the fuel boat; stills `godot/tools/dockside_shot.gd`)
 - purpose
 - travel_events + ambush → `travel_events.amb` (the pirate ambush: snare ship, toll, crews, grudges) + calls → `travel_events.calls` (distress calls and dead ships, each on a clock) + trader → `travel_events.trader` (parked traders)
 - aboard
@@ -629,15 +630,15 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 
 ## `broadside/` (test group: broadside)
 
-- rules (the card game's rules, a match as a seed and a list of moves, what an opponent may know)
-- ships (a card for every ship: abilities, base power, the ship decks)
+- rules (poker between two fleets: hands, rounds, raising, special moves; a match as a seed and a list of moves, what an opponent may know)
+- ships (the twelve ships and the special move of each) + ship_view (a ship card on the table) + draft (picking your four) + lesson
 - ai (the four levels and how each person plays)
 - people (the opponents, what they say, which station each sits in)
 - look (colours, plates, trays, chips and buttons of the table and its pages)
 - table (`g.broadside`: the save, stakes, where tables are)
 - cup (`g.broadside.cup`: the three cups, their calendar, rounds, prizes; test group: cups) + cup_page (the names board, the choice of three cards) + cup_deck (what goes up on a station's deck); models `art/voxel/pipeline/cup.py`, stills `godot/tools/cup_shot.gd`
 - album (`g.broadside.album`: the cards you own, editions, where they come from, backs and tables) + album_page, album_tile (the album on the screen) + edition (how each edition is drawn) + ship_art (the ships' pictures)
-- draft (picking ships from ten at the start of a match), board (the screen), card (a command card), ship_view (a ship card), setup (before a match), lesson (the tutorial), notch (the whole screen on a phone)
+- draft (picking ships from ten at the start of a match), board (the screen), card (a command card), ship_view (a ship card) + stock (the card it is printed on, drawn pixel by pixel), setup (before a match), lesson (the tutorial), notch (the whole screen on a phone)
 - the tables in stations' courts: `stations/deck_courts`; the cards' art: `tools/broadside_cards.py`; design and balance: `docs/BROADSIDE.md`
 
 ## `progression/` (test groups: core, goals, rework)
