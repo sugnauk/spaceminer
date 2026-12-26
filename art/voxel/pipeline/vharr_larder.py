@@ -269,6 +269,38 @@ MODELS["vx_vl_musk"] = lambda: musk(False)
 MODELS["vx_vl_musk_dry"] = lambda: musk(True)
 
 
+def glass(whole):
+    """Where a nest keeps what it remembers: blades of dark glass in a bed of flesh."""
+    m = new(40, 34, 48)
+    X, Y, Z = grid(m)
+    n = noise(m, 6, 190)
+    m.fill((X / 16) ** 2 + (Y / 13) ** 2 + (Z / 6) ** 2 + (n - 0.5) * 0.6 < 1, "vn_flesh")
+    flesh(m, 191, 5, 1.0)
+    for i, (x, y, lx, ly, h, r) in enumerate(((0, 1, 1, 1, 42, 4.6), (-8, 0, -5, 0, 30, 3.6), (8, 0, 5, 1, 33, 3.8), (-3, -6, -2, -4, 22, 3.0), (5, -6, 3, -4, 18, 2.8))):
+        if not whole:
+            h *= 0.3
+        u = np.clip((Z - 2) / h, 0, 1)
+        cx, cy = x + lx * u, y + ly * u
+        w = r * (1.0 - 0.8 * u ** 2) if whole else r * (1.0 - 0.3 * u)
+        d = np.maximum(np.abs(X - cx), np.abs(Y - cy) * 1.1 + np.abs(X - cx) * 0.5)
+        top = 2 + h if whole else 2 + h + (X - cx) * 0.9 + (n - 0.5) * 5
+        body = (d < w) & (Z > 1) & (Z < top)
+        m.fill(body, "vn_vat2" if whole else "vn_shell2")
+        m.fill(body & (np.abs(d - w) < 0.8), "vn_edge")
+        if whole:
+            m.fill(body & (noise(m, 5, 195 + i) > 0.6), "vn_vat")
+    if not whole:
+        rng = np.random.default_rng(199)
+        for a, q in zip(rng.uniform(0, 6.28, 14), rng.uniform(8, 16, 14)):
+            x, y = np.cos(a) * q, np.sin(a) * q * 0.85
+            m.bar((x, y, 1), (x + 2.5 * np.sin(a * 3), y + 1, 3.4), 0.9, "vn_vat2", r2=0.4)
+    return m
+
+
+MODELS["vx_vl_glass"] = lambda: glass(True)
+MODELS["vx_vl_glass_broken"] = lambda: glass(False)
+
+
 def skin(k):
     """Split down the front and hollow: what a grown one climbs out of."""
     m = new(34, 26, 46)

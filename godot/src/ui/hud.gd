@@ -1066,13 +1066,15 @@ func _fill_prison():
 	ui.prison_box.set_text(str(lw.house().custody).to_upper(), str(lw.house().title).to_upper(), "")
 	if lw.breaking():
 		t = "BREAKOUT! Reach the marked exit: %d s left, %d m to go.\nGet shot down or run out of time and the sentence grows by half." % [int(pr.brk.t), int((S.player as Vector2).distance_to(pr.brk.to))]
+	elif lw.held():
+		t = "%s.\nTimes caught so far: %d" % [str(lw.house().work), int(pr.get("tries", 0))]
 	elif pr.get("rest", false):
 		t = "%d:%02d left. Resting in your cell: time runs %d times faster.\nMerits so far: %d" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, int(lw.REST_SPEED), int(pr.get("merits", 0))]
 	else:
 		t = "%d:%02d left. %s.\nMerits so far: %d, %d s each" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, str(lw.house().work), int(pr.get("merits", 0)), int(lw.MERIT_SECONDS)]
 	_put(ui.prison_lbl, t)
 	ui.prison_lbl.show()
-	rest_b.visible = not lw.breaking()
+	rest_b.visible = not lw.breaking() and not lw.held()
 	var rt: String = "Back to work" if pr.get("rest", false) else "Rest in cell"
 	if rest_b.text != rt:
 		rest_b.text = rt

@@ -96,7 +96,8 @@ func _enter():
 		g.ui.front.visible = false
 	g.S = g.new_state(true)
 	g.rebuild_all()
-	var m: Dictionary = g.ground.deep_offer(g.ground.system_here(), 1, a[1], false, a[2])
+	var m: Dictionary = g.ground.deep_offer(g.ground.system_here(), 1, a[1], false, a[2] if a[2] != "scent" else "heart")
+	m.sv = a[2]                              # "scent" is only given out by careers/records_job.gd
 	m.merge({"tier": 2, "seed": int(a[3].get_slice(":", 0)), "map": int(a[3].get_slice(":", 1)) if ":" in a[3] else 0}, true)
 	m.erase("dil")
 	m.wi = int(g.S.current)
