@@ -188,7 +188,7 @@ func prompt() -> Dictionary:
 	var why := lock(d)
 	out.title = "%s  ·  %d of %d" % [str(now.name).to_upper(), posmod(page, l.size()) + 1, l.size()]
 	out.left = 1.0
-	out.yes = "Buy  %s CR" % g.fmt(price(d))
+	out.yes = "Buy  ₢%s" % g.fmt(price(d))
 	out.no = "Next"
 	out.body = "%s%s  Leaving in %d:%02d." % [text(d), " " + why if why != "" else "", secs / 60, secs % 60]
 	return out
@@ -214,14 +214,14 @@ func answer(yes: bool) -> bool:
 			g.hold.load_units("goods:" + str(d.k), int(d.n))
 			var m: Dictionary = g.merchant.st()
 			m.paid[d.k] = float(m.paid.get(d.k, 0.0)) + p
-			g.notify("Loaded %d %s: -%s CR" % [int(d.n), g.merchant.goods_name(d.k), g.fmt(p)], COL)
+			g.notify("Loaded %d %s: -₢%s" % [int(d.n), g.merchant.goods_name(d.k), g.fmt(p)], COL)
 		"service":
 			g.pilot.repair_now()
 			g.S.fuel = g.fuel.cap()
-			g.notify("Patched and fuelled: -%s CR" % g.fmt(p), COL)
+			g.notify("Patched and fuelled: -₢%s" % g.fmt(p), COL)
 		"boost":
 			g.boosts.add(d.k, 1)
-			g.notify("%s aboard: -%s CR" % [str(g.boosts.ITEMS[d.k].name), g.fmt(p)], COL)
+			g.notify("%s aboard: -₢%s" % [str(g.boosts.ITEMS[d.k].name), g.fmt(p)], COL)
 		"crate":
 			var got: String = g.salvage.add_component()
 			g.notify("In the crate: %s" % got, COL)

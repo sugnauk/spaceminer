@@ -568,6 +568,20 @@ SIZES = {5: "Rajdhani-Bold.ttf", 7: "Rajdhani-Bold.ttf", 9: "Rajdhani-Bold.ttf",
 CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:;!?'\"-+&/%()#*"
 
 
+def credit(cap):
+    """The credits sign (tools/credit_sign.py) in cells, drawn by rule so its
+    three legs stay apart at the smallest height."""
+    s = max(1, round(cap * 0.12))
+    step = s + max(s, round(cap * 0.16))
+    over = max(1, round(cap * 0.07))
+    a = np.full((cap + 2, over * 2 + step * 2 + s), NONE, np.uint8)
+    for i, reach in enumerate((1.0, 0.84, 0.68)):
+        a[:max(3, round(cap * reach)), over + i * step:over + i * step + s] = C["white"]
+    y = max(1, round(cap * 0.24 - s / 2))
+    a[y:y + s] = C["white"]
+    return a
+
+
 def letters(cap, face):
     """Every letter cap cells high: {char: cells}, all as tall as the tallest."""
     path = os.path.join(FONTS, face)
@@ -587,7 +601,27 @@ def letters(cap, face):
         xs = np.nonzero(a.any(0))[0]
         a = a[2:2 + cap + 2, xs[0]:xs[-1] + 1] if len(xs) else np.zeros((cap + 2, 1), bool)
         out[ch] = np.where(a, C["white"], NONE).astype(np.uint8)
+    out["₢"] = credit(cap)
     return out
+
+
+def add_credit():
+    """Put only the credits sign on the finished sheet, in a row at the foot."""
+    man = json.load(open(os.path.join(UI, "adverts.json")))
+    img = np.asarray(Image.open(os.path.join(UI, "adverts.png")).convert("RGBA"))
+    at = {k: v for k, v in man["at"].items() if not k.endswith(":₢")}
+    foot = max(v[1] + v[3] for v in at.values())
+    row = np.zeros((max(SIZES) + 3, img.shape[1], 4), np.uint8)
+    x = 0
+    for cap in SIZES:
+        a = credit(cap)
+        h, w = a.shape
+        row[1:1 + h, x:x + w, 0] = np.where(a == NONE, 0, a)
+        row[1:1 + h, x:x + w, 3] = np.where(a == NONE, 0, 255)
+        at["abc:%d:₢" % cap] = [x, foot + 1, w, h]
+        x += w + 1
+    Image.fromarray(np.vstack([img[:foot], row]), "RGBA").save(os.path.join(UI, "adverts.png"))
+    json.dump({"at": {k: at[k] for k in sorted(at)}}, open(os.path.join(UI, "adverts.json"), "w"), separators=(",", ":"))
 
 
 def sheet():
@@ -620,6 +654,8 @@ def main():
         frames()
     if "pictures" in what:
         sheet()
+    if "credit" in what:
+        add_credit()
 
 
 if __name__ == "__main__":

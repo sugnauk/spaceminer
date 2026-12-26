@@ -323,7 +323,7 @@ func insure() -> bool:
 		return false
 	g.S.credits = float(g.S.credits) - fee
 	st().insured = v
-	g.notify("Cargo insured for %s CR" % g.fmt(v), Color("#8fe07a"))
+	g.notify("Cargo insured for ₢%s" % g.fmt(v), Color("#8fe07a"))
 	return true
 
 ## Why the underwriters won't cover you now ("" when they will): task 6.5,
@@ -655,7 +655,7 @@ func step_jobs():
 				g.smuggling.on_run(j, true)
 			_log(j, "done")
 			g.bus.emit_event("contract", _event(j, "done"))
-			g.notify("Delivered %d %s: +%s CR" % [int(j.n), load_name(j), g.fmt(pay)], Color("#8fe07a"))
+			g.notify("Delivered %d %s: +₢%s" % [int(j.n), load_name(j), g.fmt(pay)], Color("#8fe07a"))
 
 ## The bus contract event for a run (a supply run names its faction poster).
 func _event(j: Dictionary, state: String) -> Dictionary:
@@ -677,7 +677,7 @@ func _on_destroyed(info: Dictionary):
 	if float(s.insured) > 0.0 and lost > 0.0:
 		var refund := roundf(minf(lost, float(s.insured)) * INSURE_REFUND)
 		g.earn(refund)
-		g.notify("Cargo insurance paid out %s CR" % g.fmt(refund), Color("#8fe07a"))
+		g.notify("Cargo insurance paid out ₢%s" % g.fmt(refund), Color("#8fe07a"))
 	s.hold = {}
 	s.paid = {}
 	s.insured = 0.0

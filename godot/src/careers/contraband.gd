@@ -405,7 +405,7 @@ func sell_key(k: String) -> float:
 	s.earned = float(s.earned) + got
 	g.bus.emit_event("cargo_sold", {"wi": int(g.S.current), "station": si, "res": k, "amount": n, "credits": got, "illegal": true})
 	if not g.smoke:
-		g.notify("Fenced %d %s: +%s CR" % [n, str(GOODS[k].name), g.fmt(got)], Color("#ffd27a"))
+		g.notify("Fenced %d %s: +₢%s" % [n, str(GOODS[k].name), g.fmt(got)], Color("#ffd27a"))
 	return got
 
 ## Sell everything of yours at a black market (never a run's load).
@@ -414,7 +414,7 @@ func sell_all() -> float:
 	for k in GOODS:
 		got += g.btrade.sell(k, g.btrade.spare(k))
 	if got > 0.0:
-		g.notify("Fenced the goods: +%s CR" % g.fmt(got), Color("#ffd27a"))
+		g.notify("Fenced the goods: +₢%s" % g.fmt(got), Color("#ffd27a"))
 	return got
 
 func step(dt: float, docked: bool):

@@ -167,7 +167,7 @@ func on_lost() -> String:
 	st().penalties = float(st().get("penalties", 0.0)) + p
 	var nm: String = g.db.hull(i).name
 	give_back("lost")
-	g.notify("Rented %s lost: %s CR penalty (half its price)" % [nm, g.fmt(p)], Color("#ff6b4a"))
+	g.notify("Rented %s lost: ₢%s penalty (half its price)" % [nm, g.fmt(p)], Color("#ff6b4a"))
 	return nm
 
 ## True when you're inside a station: the hangar, the concourse or the hall.

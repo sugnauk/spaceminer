@@ -2334,26 +2334,26 @@ func use_kiosk(k: Dictionary):
 				g.notify("The medic waves you through: nothing to patch up", Color("#a7e2d6"))
 				return
 			if float(g.S.credits) < fee:
-				g.notify("The med bay wants %s CR" % g.fmt(fee), Color("#ff8a4a"))
+				g.notify("The med bay wants ₢%s" % g.fmt(fee), Color("#ff8a4a"))
 				return
 			g.S.credits = float(g.S.credits) - fee
 			player.hp = g.personal.max_hp()
 			if g.get("roles") != null:
 				g.roles.set_injury(0.0)
-			g.notify("Patched up (%s CR)" % g.fmt(fee), Color("#8fe07a"))
+			g.notify("Patched up (₢%s)" % g.fmt(fee), Color("#8fe07a"))
 		"sf_galley":
 			if float(g.S.credits) < 30.0:
 				return
 			g.S.credits = float(g.S.credits) - 30.0
 			player.hp = minf(g.personal.max_hp(), float(player.hp) + 25.0)
 			g.needs.fill({"food": 60.0, "water": 60.0})
-			g.notify("A hot meal at the galley (30 CR)", Color("#8fe07a"))
+			g.notify("A hot meal at the galley (₢30)", Color("#8fe07a"))
 		"sf_fuel":
 			g.S.fuel = g.fuel.cap()
 			var cost: float = g.pilot.repair_cost() if g.get("pilot") != null else 0.0
 			if cost > 0.0 and float(g.S.credits) >= cost:
 				g.pilot.repair_all()
-				g.notify("Refuelled and repaired (%s CR)" % g.fmt(cost), Color("#8fe07a"))
+				g.notify("Refuelled and repaired (₢%s)" % g.fmt(cost), Color("#8fe07a"))
 			else:
 				g.notify("Refuelled", Color("#8fe07a"))
 		"sf_claim":
@@ -2379,7 +2379,7 @@ func use_kiosk(k: Dictionary):
 			var v: float = g.sites.sell_pack(wi)
 			var r: float = g.salvage.sell_rack() if g.get("salvage") != null else 0.0
 			if v > 0.0:
-				g.notify("Ore sold: +%s CR" % g.fmt(v), Color("#ffd27a"))
+				g.notify("Ore sold: +₢%s" % g.fmt(v), Color("#ffd27a"))
 			elif r <= 0.0:
 				g.notify("Nothing to sell: bring ore in your backpack or salvage on your rack", Color("#a7e2d6"))
 	g.audio.play("tick", Vector2.ZERO)

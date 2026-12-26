@@ -139,7 +139,7 @@ func _dock() -> Dictionary:
 		var si: int = g.db.system_of(int(g.S.current))
 		held = g.sraid.refusal(si)
 		if held != "" and g.sraid.can_pay(si):
-			return {"kind": "dock", "text": "Pay %s cr damages, or stay shut out for %s" % [g.sraid._money(g.sraid.damages(si)), g.sraid._mins(g.sraid._left("shut", si))], "short": "PAY", "pos": pt.entry, "held": "",
+			return {"kind": "dock", "text": "Pay ₢%s damages, or stay shut out for %s" % [g.sraid._money(g.sraid.damages(si)), g.sraid._mins(g.sraid._left("shut", si))], "short": "PAY", "pos": pt.entry, "held": "",
 				"run": func(): return g.sraid.settle(si)}
 	return {"kind": "dock", "text": ("Land at " if home else "Dock at ") + nm, "short": "LAND" if home else "DOCK",
 		"pos": pt.door if home else pt.entry, "held": held, "run": func(): return g.exchange.dock(pt)}

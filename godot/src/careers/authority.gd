@@ -129,7 +129,7 @@ func penalty_text(kind: String, si: int) -> String:
 		return "Legal"
 	if int(p[0]) > 0:
 		return "Wanted %d" % int(p[0])
-	return "Fine %s CR" % g.fmt(float(p[1]))
+	return "Fine ₢%s" % g.fmt(float(p[1]))
 
 ## The law page: [label, text] for each act the Security office lists.
 func law_rows(si: int) -> Array:

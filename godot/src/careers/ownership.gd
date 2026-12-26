@@ -190,7 +190,7 @@ func claim_note(i: int) -> String:
 	if c.is_empty():
 		return ""
 	if not bool(c.paid):
-		return "Claim unpaid: %s CR" % g.fmt(float(c.fee))
+		return "Claim unpaid: ₢%s" % g.fmt(float(c.fee))
 	return "In an insurance claim: back in %s" % clock(float(c.left))
 
 static func clock(s: float) -> String:
@@ -228,7 +228,7 @@ func best_at_hand(skip := -1) -> int:
 
 func career_lines() -> Array:
 	var s := st()
-	var out: Array = ["Fleet and insurance", "Claims filed %d  //  claim fees paid %s CR" % [int(s.filed), g.fmt(float(s.paid_total))]]
+	var out: Array = ["Fleet and insurance", "Claims filed %d  //  claim fees paid ₢%s" % [int(s.filed), g.fmt(float(s.paid_total))]]
 	for c in s.claims:
-		out.append("%s: %s" % [str(g.db.hull(int(c.hull)).name), ("back in " + clock(float(c.left))) if bool(c.paid) else ("unpaid, %s CR" % g.fmt(float(c.fee)))])
+		out.append("%s: %s" % [str(g.db.hull(int(c.hull)).name), ("back in " + clock(float(c.left))) if bool(c.paid) else ("unpaid, ₢%s" % g.fmt(float(c.fee)))])
 	return out

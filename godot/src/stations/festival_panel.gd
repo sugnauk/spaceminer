@@ -142,7 +142,7 @@ func _stall():
 		var p: float = f.dish_price(k)
 		box.add_child(para("%s: %s, for %d minutes on foot." % [str(d.name), Personal.food_text(d), int(d.mins)], Style.WHITE))
 		var short: bool = float(g.S.credits) < p
-		_bar_in("Eat it: %s" % ("on the house" if p <= 0.0 else g.fmt(p) + " CR"), func():
+		_bar_in("Eat it: %s" % ("on the house" if p <= 0.0 else "₢" + g.fmt(p)), func():
 			if f.eat(k):
 				g.audio.play("purchase", Vector2.ZERO, -4.0)
 				g.notify("%s: %s" % [str(d.name), Personal.food_text(d)], accent())
@@ -165,7 +165,7 @@ func _piece(k: String, prize: bool):
 		return
 	var p: float = f.piece_price(k)
 	var short: bool = float(g.S.credits) < p
-	_bar_in("Buy it: %s CR" % g.fmt(p), func():
+	_bar_in("Buy it: ₢%s" % g.fmt(p), func():
 		if g.decor.buy(k):
 			g.audio.play("purchase", Vector2.ZERO, -4.0)
 			g.notify("%s is yours. Place it in your ship or your base" % str(d.name), accent())

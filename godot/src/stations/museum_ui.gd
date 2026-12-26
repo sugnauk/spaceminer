@@ -172,8 +172,8 @@ class Desk extends CharPanels.Base:
 	func _till(mu):
 		var n: float = floorf(float(mu.st().till))
 		box.add_child(HSeparator.new())
-		box.add_child(para("%d visitors in the hall. They pay %s CR an hour, more as it fills, and the till holds two hours of it." % [mu.visitors(), g.fmt(mu.rate())], g.ui.C_DIM))
-		action("Collect %s CR" % g.fmt(n) if n >= 1.0 else "The till is empty", func():
+		box.add_child(para("%d visitors in the hall. They pay ₢%s an hour, more as it fills, and the till holds two hours of it." % [mu.visitors(), g.fmt(mu.rate())], g.ui.C_DIM))
+		action("Collect ₢%s" % g.fmt(n) if n >= 1.0 else "The till is empty", func():
 			if mu.collect() >= 1.0:
 				g.audio.play("purchase", Vector2.ZERO)
 			rebuild(), n < 1.0)

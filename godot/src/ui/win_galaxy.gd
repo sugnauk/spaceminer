@@ -317,7 +317,7 @@ func local_facts(si: int) -> Array:
 			dishes.append(str(g.personal.FOODS[d].name))
 	var special := ""
 	if k != "":
-		special = "%s, %s CR at Habitat Works%s" % [str(g.decor.info(k).name), g.fmt(g.decor.price(k)), " (you have it)" if g.decor.total(k) > 0 else ""]
+		special = "%s, ₢%s at Habitat Works%s" % [str(g.decor.info(k).name), g.fmt(g.decor.price(k)), " (you have it)" if g.decor.total(k) > 0 else ""]
 	return [special, ", ".join(dishes)]
 
 ## What the system pays for mined ore, from what it does with bulk ore
@@ -506,7 +506,7 @@ func jumps_text(si: int, here: int) -> String:
 				kinds.append(g.routes.class_name_of(r))
 		var t := "%d via %s" % [path.size() - 1, ", ".join(kinds).to_lower()]
 		if float(pc.toll) > 0.0:
-			t += ", toll %s CR" % g.fmt(float(pc.toll))
+			t += ", toll ₢%s" % g.fmt(float(pc.toll))
 		return t
 	if g.galaxy.drive_jump(si):
 		return "No route: one jump drive jump"

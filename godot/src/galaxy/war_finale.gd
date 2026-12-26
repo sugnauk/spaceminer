@@ -651,7 +651,7 @@ func entries(app) -> Array:
 		if wi < 0:
 			continue
 		var s: Dictionary = g.story.def(k)
-		var en: Dictionary = app._e("lastwar:" + k, "combat", "%s: the last battle" % str(s.name), "%s CR + a livery and a title" % g.fmt(g.pay.job_pay(TIER, PAY)),
+		var en: Dictionary = app._e("lastwar:" + k, "combat", "%s: the last battle" % str(s.name), "₢%s + a livery and a title" % g.fmt(g.pay.job_pay(TIER, PAY)),
 			"Final mission · mothership battle and boarding", false)
 		en.tier = TIER
 		en.foot = true

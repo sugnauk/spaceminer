@@ -47,7 +47,7 @@ static func row(game, got: Array, w := 116.0) -> Control:
 	for c in got:
 		var foot: String = Album.EDITIONS[c.ed][0]
 		if c.spare > 0:
-			foot = "Had it: +%d cr" % c.spare
+			foot = "Had it: +₢%d" % c.spare
 		var tile = new(game, Ships.card(c.id), c.ed, w, foot)
 		tile.fresh = c.spare == 0
 		h.add_child(tile)

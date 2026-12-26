@@ -488,11 +488,11 @@ func complete(o: Dictionary):
 		g.reputation.on_board_mission(o, true)
 	g.S.contracts.done = int(g.S.contracts.get("done", 0)) + 1
 	g.S.stats.contracts = int(g.S.contracts.done)
-	g.notify("Mission complete for " + poster_name(o) + ": +" + g.fmt(float(r.credits) + extra) + " CR" + (" (bonus +%s)" % g.fmt(extra) if extra > 0.0 else ""), Color("#7be07b"))
+	g.notify("Mission complete for " + poster_name(o) + ": +₢" + g.fmt(float(r.credits) + extra) + (" (bonus +%s)" % g.fmt(extra) if extra > 0.0 else ""), Color("#7be07b"))
 	g.audio.play("contract", Vector2.ZERO)
 	g.audio.score.job(true)
 	if g.goals:
-		g.goals.toast("contract", "Mission complete", "+" + g.fmt(float(r.credits)) + " CR", Color("#7be07b"))
+		g.goals.toast("contract", "Mission complete", "+₢" + g.fmt(float(r.credits)), Color("#7be07b"))
 	if int(g.S.contracts.done) >= 10:
 		g.progress.unlock_achievement("contracts10")
 	if o.has("run"):

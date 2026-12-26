@@ -295,7 +295,7 @@ func wreck():
 	if lent:
 		g.notify("Mech wrecked! You bailed out. It was the client's: the rest is up to your hands", Color("#ff8a4a"))
 		return
-	g.notify("Mech wrecked! You bailed out. The crew will winch it aboard when you take off (%s CR to patch up)" % g.fmt(kit().repair_fee()), Color("#ff8a4a"))
+	g.notify("Mech wrecked! You bailed out. The crew will winch it aboard when you take off (₢%s to patch up)" % g.fmt(kit().repair_fee()), Color("#ff8a4a"))
 
 # ------------------------------------------------------------- prompts
 

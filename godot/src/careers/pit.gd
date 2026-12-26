@@ -98,7 +98,7 @@ func lock(i: int, stake := 0.0) -> String:
 	if rest_left(i) > 0.0:
 		return "Still being stitched up: %d min" % maxi(1, ceili(rest_left(i) / 60.0))
 	if float(g.S.credits) < stake:
-		return "You don't have %s CR" % g.fmt(stake)
+		return "You don't have ₢%s" % g.fmt(stake)
 	return ""
 
 func stake_of(i: int, b: int) -> float:

@@ -263,7 +263,7 @@ func pause(e: Dictionary):
 	if str(e.bt.over) == "":
 		e.left_ph = int(e.bt.ph)
 		if e.joined and not e.get("out", false) and int(e.kills) + int(e.get("assists", 0)) > 0:
-			g.notify("You leave the battle with %s CR banked. %s" % [g.fmt(float(e.bonds)), "The victory bonus is still yours if your side wins" if bonus_share(e) > 0.0 \
+			g.notify("You leave the battle with ₢%s banked. %s" % [g.fmt(float(e.bonds)), "The victory bonus is still yours if your side wins" if bonus_share(e) > 0.0 \
 				else "Leave once the capital clash is on to keep a share in the victory bonus"], g.gevents.COL)
 	g.msiege.on_pause(e)
 	freeze(e, false)
@@ -702,7 +702,7 @@ func eject(who: String, lost: String) -> bool:
 	var dur := POD_HOME if home else POD_OUT
 	pod = {"t": 0.0, "dur": dur, "from": g.S.player, "a": 0.0, "home": home, "who": who, "lost": lost}
 	g.S.relaunch = maxf(float(g.S.relaunch), dur + 0.1)
-	g.combat.alert("Ejected: %s CR stays banked" % g.fmt(float(e.bonds)), Color("#ff6b4a"))
+	g.combat.alert("Ejected: ₢%s stays banked" % g.fmt(float(e.bonds)), Color("#ff6b4a"))
 	return true
 
 func pod_to() -> Vector2:

@@ -660,7 +660,7 @@ func take_all(items: Array) -> Array:
 			continue
 		var n := take(e)
 		if n > 0:
-			out.append(("%d CR" % n) if str(e.k) == "cr" else (item_name(str(e.k)) + (" x%d" % n if n > 1 else "")))
+			out.append(("₢%d" % n) if str(e.k) == "cr" else (item_name(str(e.k)) + (" x%d" % n if n > 1 else "")))
 	tidy(items)
 	return out
 
@@ -775,7 +775,7 @@ func sell(k: String, n: int, from_locker_too := true) -> float:
 	var v := value_of(k) * m
 	if v > 0.0:
 		g.earn(v)
-		g.notify("Sold %s x%d: +%s CR" % [item_name(k), m, g.fmt(v)], Color("#ffd27a"))
+		g.notify("Sold %s x%d: +₢%s" % [item_name(k), m, g.fmt(v)], Color("#ffd27a"))
 	return v
 
 func sell_value() -> float:

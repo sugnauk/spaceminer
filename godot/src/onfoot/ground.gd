@@ -812,7 +812,7 @@ func complete(loot_note := "") -> float:
 		return pay
 	if m.has("file"):
 		return pay                        # careers/records_job.gd: nobody pays for this one
-	g.notify("Contract complete: +%s CR%s%s" % [g.fmt(pay), " (bonus +%s)" % g.fmt(extra) if extra > 0.0 else "", loot_note], Color("#8fe07a"))
+	g.notify("Contract complete: +₢%s%s%s" % [g.fmt(pay), " (bonus +%s)" % g.fmt(extra) if extra > 0.0 else "", loot_note], Color("#8fe07a"))
 	if m.has("run"):
 		g.runs.on_ground(m, true, pay)
 	if m.has("mate"):

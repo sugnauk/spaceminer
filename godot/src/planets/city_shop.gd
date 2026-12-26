@@ -284,7 +284,7 @@ func item_row(item: Dictionary, d: Dictionary, selected: bool, cb: Callable) -> 
 	var tt: Array = Card.tag_text(g, d)
 	var pr := price_of(item, d)
 	if str(d.lock) == "" and pr > 0.0 and not d.get("info_only", false):
-		tt[0] = g.fmt(pr) + " CR"
+		tt[0] = "₢" + g.fmt(pr)
 	var pl: Label = g.ui.lbl(str(tt[0]), 8, tt[1])
 	pl.add_theme_font_override("font", g.ui.ui_bold)
 	pl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -306,7 +306,7 @@ func buy(item: Dictionary) -> bool:
 		var back := spent * discount(item)
 		if back > 0.0:
 			g.S.credits = float(g.S.credits) + back
-			g.notify("%s: %s CR off at the maker's showroom" % [str(d.name), g.fmt(back)], Color("#8fe07a"))
+			g.notify("%s: ₢%s off at the maker's showroom" % [str(d.name), g.fmt(back)], Color("#8fe07a"))
 		else:
 			g.notify("Bought: %s" % str(d.name), Color("#8fe07a"))
 		g.audio.play("upgrade", Vector2.ZERO)

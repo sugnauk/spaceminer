@@ -90,7 +90,7 @@ static func _site_row(ui, g, L, s: Dictionary, in_corr: bool, w: float) -> Contr
 	var kind: String = L.KIND_NAMES.get(str(s.get("kind", "")), str(s.get("kind", "")))
 	var law: String = L.LAW_NAMES.get(str(s.get("law", "")), str(s.get("law", "")))
 	var fee: float = L.fee(s)
-	var info := "%s  ·  %s  ·  %s" % [kind, law, ("fee %s CR" % g.fmt(fee)) if fee > 0.0 else "free"]
+	var info := "%s  ·  %s  ·  %s" % [kind, law, ("fee ₢%s" % g.fmt(fee)) if fee > 0.0 else "free"]
 	if int(L.st().visited.get(key, 0)) > 0:
 		info += "  ·  visited"
 	v.add_child(ui.lbl(info, 8, Style.DIM))

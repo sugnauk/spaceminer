@@ -89,7 +89,7 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 			var id := str(it.id)
 			var price := float(it.price)
 			var poor := float(g.S.credits) < price
-			action("%s: %s CR" % [str(it.title), g.fmt(price)], func():
+			action("%s: ₢%s" % [str(it.title), g.fmt(price)], func():
 				var why: String = B.buy(b, kind, id)
 				if why != "":
 					g.notify(why, Style.BAD)
@@ -104,13 +104,13 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 		var total := 0.0
 		for o in offers:
 			total += float(o.value)
-		action("Sell everything: +%s CR" % g.fmt(total), func():
+		action("Sell everything: +₢%s" % g.fmt(total), func():
 			B.sell_all(b)
 			g.audio.play("collect", Vector2.ZERO)
 			rebuild(), false, "Sell all %d" % offers.size(), true)
 		for o in offers.slice(0, 12):
 			var r: Dictionary = o.rec
-			action("%s: +%s CR" % [str(o.label), g.fmt(float(o.value))], func():
+			action("%s: +₢%s" % [str(o.label), g.fmt(float(o.value))], func():
 				B.sell(r, b)
 				g.audio.play("collect", Vector2.ZERO)
 				rebuild(), false, "Sell", true)
@@ -130,7 +130,7 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 			var id := str(c.id)
 			var price := float(c.price)
 			var poor := float(g.S.credits) < price
-			action("%s: %s CR" % [g.finds.chart_title(c), g.fmt(price)], func():
+			action("%s: ₢%s" % [g.finds.chart_title(c), g.fmt(price)], func():
 				var why: String = g.finds.buy(id)
 				if why != "":
 					g.notify(why, Style.BAD)

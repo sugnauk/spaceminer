@@ -509,7 +509,7 @@ func on_complete(o: Dictionary) -> float:
 		lines.append(twl)
 	var bt := bonus_text(o).trim_prefix("Bonus: ")
 	if st == "met":
-		lines.append("★ %s%s: +%s CR" % [bt.left(1).to_upper(), bt.substr(1), g.fmt(extra)])
+		lines.append("★ %s%s: +₢%s" % [bt.left(1).to_upper(), bt.substr(1), g.fmt(extra)])
 	elif st == "missed":
 		lines.append("✗ Bonus missed: " + bt)
 	var b := briefing(o)
@@ -629,7 +629,7 @@ func foot_complete(m: Dictionary) -> float:
 		lines.append(dl)
 	var bt := foot_text(m).trim_prefix("Bonus: ")
 	if st == "met":
-		lines.append("★ %s%s: +%s CR" % [bt.left(1).to_upper(), bt.substr(1), g.fmt(extra)])
+		lines.append("★ %s%s: +₢%s" % [bt.left(1).to_upper(), bt.substr(1), g.fmt(extra)])
 	elif st == "missed":
 		lines.append("✗ Bonus missed: " + bt)
 	if g.get("goals") != null and not bool(m.get("tutorial", false)):

@@ -183,9 +183,9 @@ static func stakes(g) -> Array:
 	var out: Array = []
 	var owed: float = lw.record_total()
 	if owed > 0.0:
-		out.append(["coin", "To clear it", g.fmt(owed) + " CR", "At any lawful station's Security office", Style.GOLD])
+		out.append(["coin", "To clear it", "₢" + g.fmt(owed), "At any lawful station's Security office", Style.GOLD])
 	if n >= 2:
-		out.append(["combat", "Bounty on you", g.fmt(lw.bounty_on_you()) + " CR", "Hunters: " + party_text(lw), Style.BAD])
+		out.append(["combat", "Bounty on you", "₢" + g.fmt(lw.bounty_on_you()), "Hunters: " + party_text(lw), Style.BAD])
 	if n >= lw.PRISON_LEVEL:
 		var full: float = float(lw.SENTENCE[mini(n, 5)])
 		out.append(["cell", "If you are caught", clock(full), "%s if you turn yourself in" % clock(full * lw.SURRENDER_CUT), Style.BAD])
@@ -315,7 +315,7 @@ static func case_card(g, w: float, si: int) -> PanelContainer:
 	var note := ("Prison level: docking here means arrest." if lw.jailer(si) != "" else "Prison level: %s attack on sight." % lw.responder_name(si)) if arrest else ("%s attack on sight here." % lw.responder_name(si) if n >= 2 else "")
 	return Page.card(ui, w, {"icon": "cuffs" if arrest else ("law" if n > 0 else "coin"), "col": c,
 		"title": sys_name(g, si) + ("  (you are here)" if si == lw.here() else ""),
-		"tag": "ARREST" if arrest else g.fmt(cost) + " CR", "tag_col": Style.BAD if arrest else Style.GOLD,
+		"tag": "ARREST" if arrest else "₢" + g.fmt(cost), "tag_col": Style.BAD if arrest else Style.GOLD,
 		"sub": note, "extra": extra})
 
 ## Every open case as cards: systems, faction-wide warrants and reports on
@@ -339,7 +339,7 @@ static func cases(g, body: VBoxContainer) -> bool:
 		var wc := col(int(e.lvl))
 		var fee: float = lw.wide_fee(str(k))
 		gr.add_child(Page.card(ui, w, {"icon": "galaxy", "col": wc, "title": "All %s space" % lw.law_title(k),
-			"tag": g.fmt(fee) + " CR" if fee > 0.0 else "ARREST", "tag_col": Style.GOLD if fee > 0.0 else Style.BAD, "extra": [badges(int(e.lvl), 2, wc)],
+			"tag": "₢" + g.fmt(fee) if fee > 0.0 else "ARREST", "tag_col": Style.GOLD if fee > 0.0 else Style.BAD, "extra": [badges(int(e.lvl), 2, wc)],
 			"sub": "Your warrant in %s is known in all %d systems." % [sys_name(g, int(e.from)), lw.wide_systems(k).size()]}))
 	for k in lw.st().get("spread", {}):
 		var e: Dictionary = lw.st().spread[k]
@@ -432,7 +432,7 @@ static func code(g, body: VBoxContainer, si: int):
 					bd.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 					r.add_child(bd)
 			elif not pen.is_empty():
-				r.add_child(ui.lbl(g.fmt(float(pen[1])) + " CR", 8, Style.GOLD))
+				r.add_child(ui.lbl("₢" + g.fmt(float(pen[1])), 8, Style.GOLD))
 			v.add_child(r)
 		row.add_child(p)
 	body.add_child(row)

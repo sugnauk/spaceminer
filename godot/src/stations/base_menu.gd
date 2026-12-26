@@ -44,7 +44,7 @@ func news(kind: String) -> String:
 	match kind:
 		"workshop":
 			var c: float = g.home.repair_cost()
-			return "Repairs due: %s CR" % g.fmt(c) if c > 0.0 else ""
+			return "Repairs due: ₢%s" % g.fmt(c) if c > 0.0 else ""
 		"suitbench":
 			var n := 0
 			for sl in Suits.SLOTS:
@@ -57,7 +57,7 @@ func news(kind: String) -> String:
 			var r := int(g.home.st().pantry)
 			return "%d ripe" % r if r > 0 else ""
 		"curator":
-			return "The till holds %s CR" % g.fmt(floorf(float(g.museum.st().till))) if float(g.museum.st().till) >= 100.0 else ""
+			return "The till holds ₢%s" % g.fmt(floorf(float(g.museum.st().till))) if float(g.museum.st().till) >= 100.0 else ""
 		"bunk":
 			return "You are injured" if float(g.roles.injury()) > 0.0 else ""
 	return ""

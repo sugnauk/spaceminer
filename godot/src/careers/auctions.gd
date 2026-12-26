@@ -238,7 +238,7 @@ func found(l: Dictionary, part: String) -> String:
 	if not l.finds.has(part):
 		return SOUND[part]
 	var f: Array = l.finds[part]
-	return "%s: %s" % [f[0], "%s CR to mend" % g.fmt(float(f[1])) if float(f[1]) > 0.0 else "worth %s CR" % g.fmt(-float(f[1]))]
+	return "%s: %s" % [f[0], "₢%s to mend" % g.fmt(float(f[1])) if float(f[1]) > 0.0 else "worth ₢%s" % g.fmt(-float(f[1]))]
 
 func mend_cost(l: Dictionary) -> float:
 	var c := 0.0
@@ -292,7 +292,7 @@ func bid_lock(steps := 1) -> String:
 	if str(bid.lead) == "you":
 		return "You have the bid"
 	if ask(steps) > float(g.S.credits):
-		return "You have %s CR" % g.fmt(float(g.S.credits))
+		return "You have ₢%s" % g.fmt(float(g.S.credits))
 	if float(bid.lot.limit) > 0.0 and ask(steps) > float(bid.lot.limit):
 		return "Over your limit"
 	return ""
@@ -541,10 +541,10 @@ func on_dock(wi: int):
 		return
 	s.code = -1
 	g.S.credits = float(g.S.credits) + 12000.0
-	g.notify("An old deckhand remembers this ship, and the code to its hidden hold. There were 12,000 CR still in it", COL)
+	g.notify("An old deckhand remembers this ship, and the code to its hidden hold. There were ₢12,000 still in it", COL)
 
 func career_lines() -> Array:
 	var s := st()
 	if int(s.won) + int(s.sold) == 0:
 		return []
-	return ["Ship auctions", "Won %d for %s CR  //  sold %d for %s CR" % [int(s.won), g.fmt(float(s.spent)), int(s.sold), g.fmt(float(s.made))]]
+	return ["Ship auctions", "Won %d for ₢%s  //  sold %d for ₢%s" % [int(s.won), g.fmt(float(s.spent)), int(s.sold), g.fmt(float(s.made))]]

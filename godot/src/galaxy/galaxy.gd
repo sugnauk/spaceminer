@@ -123,7 +123,7 @@ func arrive(si: int):
 		g.earn(float(got.credits))
 		for k in got.mats:
 			g.S.stock[int(k)] = int(g.S.stock[int(k)]) + int(got.mats[k])
-		g.notify("Derelict stations stripped: +%s CR and salvaged parts" % g.fmt(float(got.credits)), Color("#ffce69"))
+		g.notify("Derelict stations stripped: +₢%s and salvaged parts" % g.fmt(float(got.credits)), Color("#ffce69"))
 
 ## What the derelicts of an abandoned system yield on the first visit.
 func salvage_value(si: int) -> Dictionary:

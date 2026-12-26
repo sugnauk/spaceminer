@@ -94,7 +94,7 @@ func collect(wi: int, quiet := false) -> float:
 	if g.get("trade") != null:
 		g.trade.on_collected(wi)
 	if not quiet and total >= 1.0:
-		g.notify("Station account collected: +%s CR (%s)" % [g.fmt(total), ", ".join(parts)], Color("#ffd27a"))
+		g.notify("Station account collected: +₢%s (%s)" % [g.fmt(total), ", ".join(parts)], Color("#ffd27a"))
 		if g.get("audio") != null:
 			g.audio.play("deliver", Vector2.ZERO)
 	return total

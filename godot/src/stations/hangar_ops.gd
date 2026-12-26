@@ -133,7 +133,7 @@ func order_repair() -> bool:
 	g.S.credits = float(g.S.credits) - c
 	orders.append({"kind": "repair", "left": REPAIR_T})
 	send_crew("repair", 2, REPAIR_T)
-	g.notify("Repair crew on the way: -%s CR" % g.fmt(c), Color("#ffd27a"))
+	g.notify("Repair crew on the way: -₢%s" % g.fmt(c), Color("#ffd27a"))
 	return true
 
 func order_rearm() -> bool:
@@ -144,7 +144,7 @@ func order_rearm() -> bool:
 		return false
 	orders.append({"kind": "rearm", "left": REARM_T})
 	send_crew("rearm", 1, REARM_T)
-	g.notify("Munitions loaded: -%s CR" % g.fmt(spent), Color("#ffd27a"))
+	g.notify("Munitions loaded: -₢%s" % g.fmt(spent), Color("#ffd27a"))
 	return true
 
 func order_fuel() -> bool:
@@ -156,7 +156,7 @@ func order_fuel() -> bool:
 	g.S.fuel = g.fuel.cap()
 	orders.append({"kind": "fuel", "left": FUEL_T})
 	send_cart()
-	g.notify("Drive tank filled: -%s CR" % g.fmt(spent), Color("#9fe8ff"))
+	g.notify("Drive tank filled: -₢%s" % g.fmt(spent), Color("#9fe8ff"))
 	return true
 
 ## Work that's paid for but not done yet happens at once (you're launching
@@ -455,7 +455,7 @@ class Terminal extends Char.Base:
 		rows.append(["Drive fuel", "%d%%" % roundi(g.universe.drive() / g.universe.DRIVE_TANK * 100.0), "", null])
 		rows.append(["Hold", "%d / %d" % [g.total(g.S.cargo), int(g.ship.st.get("cap", 0))], "", null])
 		var hid := int(g.S.hull_id)
-		rows.append(["Insurance", ("claim %s CR" % g.fmt(g.purchases.insure_fee(hid))) if g.purchases.insure_fee(hid) > 0.0 else "free starter", "", g.purchases.insured(hid)])
+		rows.append(["Insurance", ("claim ₢%s" % g.fmt(g.purchases.insure_fee(hid))) if g.purchases.insure_fee(hid) > 0.0 else "free starter", "", g.purchases.insured(hid)])
 		stats(rows, "YOUR SHIP")
 		# work under way
 		if ops.busy():
@@ -499,7 +499,7 @@ class Terminal extends Char.Base:
 					offer += cb.sell_offer("hold", str(lot.id))
 				for lot in cb.lots(place):
 					offer += cb.sell_offer(place, str(lot.id))
-				action("Sell cargo  ·  %s" % (("up to %s CR" % g.fmt(offer)) if offer > 0.0 else "nothing this market buys"), func():
+				action("Sell cargo  ·  %s" % (("up to ₢%s" % g.fmt(offer)) if offer > 0.0 else "nothing this market buys"), func():
 					close()
 					room.open_cargo.call_deferred("sell"), aboard == 0 and stored == 0, "Nothing aboard or stored here", offer > 0.0)
 				action("Cargo storage  ·  %s" % ("%d units stored" % stored if stored > 0 else "empty"), func():
@@ -508,17 +508,17 @@ class Terminal extends Char.Base:
 		var rc: float = ops.repair_cost()
 		if rc > 0.0:
 			var poor := float(g.S.credits) < rc
-			action("Send the repair crew  ·  %s CR" % g.fmt(rc), func():
+			action("Send the repair crew  ·  ₢%s" % g.fmt(rc), func():
 				ops.order_repair()
 				rebuild(), ops.ordered("repair") or poor, "Not enough credits" if poor else "")
 		var ac: float = ops.rearm_cost()
 		if ac > 0.0:
-			action("Rearm missiles and flares  ·  %s CR" % g.fmt(ac), func():
+			action("Rearm missiles and flares  ·  ₢%s" % g.fmt(ac), func():
 				ops.order_rearm()
 				rebuild(), ops.ordered("rearm") or float(g.S.credits) < minf(ac, pl.FLARE_PRICE), "", rc <= 0.0)
 		var fc: float = ops.fuel_cost()
 		if fc > 0.5:
-			action("Fill the drive tank  ·  %s CR" % g.fmt(fc), func():
+			action("Fill the drive tank  ·  ₢%s" % g.fmt(fc), func():
 				ops.order_fuel()
 				rebuild(), ops.ordered("fuel") or float(g.S.credits) <= 0.0, "", rc <= 0.0 and ac <= 0.0)
 		elif fc < 0.0:
@@ -527,7 +527,7 @@ class Terminal extends Char.Base:
 		for c in g.ownership.st().claims:
 			var cc: Dictionary = c
 			if not bool(cc.paid):
-				action("Pay the claim on your %s  ·  %s CR" % [str(g.db.hull(int(cc.hull)).name), g.fmt(float(cc.fee))], func():
+				action("Pay the claim on your %s  ·  ₢%s" % [str(g.db.hull(int(cc.hull)).name), g.fmt(float(cc.fee))], func():
 					g.ownership.pay(cc)
 					rebuild(), float(g.S.credits) < float(cc.fee), "", false)
 		action("Board and launch", func():

@@ -343,7 +343,7 @@ func update_near():
 	super()
 	if near is Dictionary and str(near.kind) == "use":
 		if str(near.u.k) == "ransom" and not bool(near.u.on):
-			prompt = g.controls.prompt("interact") + " Let the trader buy you out: %s CR" % g.fmt(law().ransom())
+			prompt = g.controls.prompt("interact") + " Let the trader buy you out: ₢%s" % g.fmt(law().ransom())
 		return
 	near = null
 	prompt = ""

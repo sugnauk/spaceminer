@@ -44,7 +44,7 @@ func build(body: VBoxContainer):
 	body.add_child(Page.tiles(ui, [["YOUR SHIPS", "%d of %d" % [got, n], float(got) / n, Style.CYAN],
 		["MOORED OUTSIDE", "%d of %d" % [hb.count(), hb.ROOM], float(hb.count()) / hb.ROOM, Style.GOOD],
 		["MAKERS' REWARDS", "%d of %d" % [paid, pays], float(paid) / pays, Style.GOLD],
-		["WORTH NEW", g.fmt(worth) + " CR", -1.0, Style.GOLD]], 190.0))
+		["WORTH NEW", "₢" + g.fmt(worth), -1.0, Style.GOLD]], 190.0))
 	body.add_child(Page.intro(ui, "Your first %d ships have a bay in the hangar, the rest moor in the ring outside your base. Fly up to one there to change ships. Tap a ship to choose where it goes." % hb.BAYS))
 	for m in hb.rows():
 		_row(body, m)

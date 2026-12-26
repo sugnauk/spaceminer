@@ -776,7 +776,7 @@ func draw_grinder_readouts(w: Dictionary):
 		ci.draw_set_transform(anchor_p, 0.0, Vector2(1.0 / g.zoom, 1.0 / (g.zoom * g.tilt_sy())))
 		var lines: Array = []
 		if float(ty.cr) > 0.0:
-			lines.append(["+" + g.fmt(float(ty.cr)) + " CR", Color("#ffd27a")])
+			lines.append(["+₢" + g.fmt(float(ty.cr)), Color("#ffd27a")])
 		if int(ty.stock) > 0:
 			lines.append(["+" + str(int(ty.stock)) + " to stock", Color("#9fe8ff")])
 		var wpx := 168.0

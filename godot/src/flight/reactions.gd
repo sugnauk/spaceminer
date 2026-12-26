@@ -680,7 +680,7 @@ func _end_holdup(how: String):
 		if a.has("captain"):
 			g.captains.deed(int(a.captain), "saved")
 		_say(a, SAY_SAVED, true)
-		g.notify("You saved the %s: +%s CR" % [str(a.call), g.fmt(pay)], Color("#8fe07a"))
+		g.notify("You saved the %s: +₢%s" % [str(a.call), g.fmt(pay)], Color("#8fe07a"))
 
 ## The bandit got what it came for.
 func _take_load(a: Dictionary):

@@ -34,7 +34,7 @@ static func seen(g, l: Dictionary) -> Array:
 		if not l.finds.has(p):
 			return Auctions.SOUND[p]
 		var v := float(l.finds[p][1])
-		return "%s: %s" % [Auctions.PART_NAMES[p], "%s CR to mend" % g.fmt(v) if v > 0.0 else "worth %s CR more" % g.fmt(-v)])
+		return "%s: %s" % [Auctions.PART_NAMES[p], "₢%s to mend" % g.fmt(v) if v > 0.0 else "worth ₢%s more" % g.fmt(-v)])
 
 # ---------------------------------------------------------------- overlay
 
@@ -81,7 +81,7 @@ class Overlay extends Control:
 		visible = room.modal == null
 		if not visible:
 			return
-		cash.text = g.fmt(float(g.S.credits)) + " CR"
+		cash.text = "₢" + g.fmt(float(g.S.credits))
 		var c: Dictionary = room.sale()
 		var left: int = c.lots.filter(func(l): return str(l.to) == "").size()
 		sub.text = "%s · new ships in %d min" % ["%d ship%s to go" % [left, "" if left == 1 else "s"] if left > 0 else "All sold", maxi(1, ceili(g.auctions.next_in(room.house) / 60.0))]
@@ -176,15 +176,15 @@ class Lots extends CharPanels.Base:
 		if built.size() > 1:
 			box.add_child(plate(Style.GOOD, built))
 		var h: Dictionary = g.db.hull(int(l.hull))
-		box.add_child(para("A new %s costs %s CR. The house thinks this one is worth %s CR.%s" % [str(h.name), g.fmt(float(h.price)), g.fmt(float(l.worth)),
+		box.add_child(para("A new %s costs ₢%s. The house thinks this one is worth ₢%s.%s" % [str(h.name), g.fmt(float(h.price)), g.fmt(float(l.worth)),
 			" You own %d already." % g.ownership.copies(int(l.hull)) if g.S.hull_owned.has(int(l.hull)) else ""], UI.C_DIM))
 		if str(l.to) != "":
 			var who := str(l.to)
 			var line := "Nobody wanted it."
 			if who == "you":
-				line = "Yours for %s CR." % g.fmt(float(l.price))
+				line = "Yours for ₢%s." % g.fmt(float(l.price))
 			elif who != "none" and who != "back":
-				line = "%s has it now, for %s CR. You may see it in a hangar." % [preload("res://src/ui/auction_ui.gd").who_name(who), g.fmt(float(l.price))]
+				line = "%s has it now, for ₢%s. You may see it in a hangar." % [preload("res://src/ui/auction_ui.gd").who_name(who), g.fmt(float(l.price))]
 			box.add_child(plate(accent(), [Kiosk.caps(g, "Sold" if who not in ["none", "back"] else "Not sold", accent()), para(line, UI.C_TEXT)]))
 			return
 		if str(l.seller) != "you":
@@ -210,12 +210,12 @@ class Lots extends CharPanels.Base:
 			for b in [less, more]:
 				b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 				b.custom_minimum_size.x = 52
-			var tx: Label = UI.lbl("Your limit: " + (g.fmt(lim) + " CR" if lim > 0.0 else "none"), 8, UI.C_TEXT)
+			var tx: Label = UI.lbl("Your limit: " + ("₢" + g.fmt(lim) if lim > 0.0 else "none"), 8, UI.C_TEXT)
 			tx.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			tx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			row([less, tx, more])
 		var poor: bool = A.open_price(l) > float(g.S.credits) and str(l.seller) != "you"
-		action("Start the sale" if str(l.seller) == "you" else "Bid from %s CR" % g.fmt(A.open_price(l)), func(): room.begin(page), poor, "You have %s CR" % g.fmt(float(g.S.credits)) if poor else "")
+		action("Start the sale" if str(l.seller) == "you" else "Bid from ₢%s" % g.fmt(A.open_price(l)), func(): room.begin(page), poor, "You have ₢%s" % g.fmt(float(g.S.credits)) if poor else "")
 
 	func _sell():
 		var A = g.auctions
@@ -230,7 +230,7 @@ class Lots extends CharPanels.Base:
 		for i in can:
 			var hi := int(i)
 			var p := Refit.paint_def(A.goes_with(hi))
-			box.add_child(Kiosk.list_row(g, str(g.db.hull(hi).name) + (", " + str(p.name) if not p.is_empty() else ""), "Should make about %s CR" % g.fmt(A.own_worth(hi)), UI.C_GOLD, accent(), hi == own, func():
+			box.add_child(Kiosk.list_row(g, str(g.db.hull(hi).name) + (", " + str(p.name) if not p.is_empty() else ""), "Should make about ₢%s" % g.fmt(A.own_worth(hi)), UI.C_GOLD, accent(), hi == own, func():
 				own = hi
 				rebuild()))
 		if g.ownership.copies(own) == 1:
@@ -378,7 +378,7 @@ class Bidding extends Control:
 		line(v, "seen_head", "", 20, Style.CYAN)
 		line(v, "seen", "", 21, Style.TEXT)
 		gap(v)
-		line(v, "", "A new %s costs %s CR" % [str(g.db.hull(int(l.hull)).name), g.fmt(float(g.db.hull(int(l.hull)).price))], 21, Style.DIM)
+		line(v, "", "A new %s costs ₢%s" % [str(g.db.hull(int(l.hull)).name), g.fmt(float(g.db.hull(int(l.hull)).price))], 21, Style.DIM)
 		# the price, between the lot and what you have
 		var x0 := 480.0
 		var x1 := w - 468.0
@@ -474,10 +474,10 @@ class Bidding extends Control:
 		var l: Dictionary = g.auctions.bid.lot
 		var who := str(l.to)
 		if str(l.seller) == "you":
-			said = "It made %s CR after the house's share." % g.fmt(roundf(float(l.price) * (1.0 - Auctions.FEE))) if what == "sold" else "Nobody bid. You keep it."
+			said = "It made ₢%s after the house's share." % g.fmt(roundf(float(l.price) * (1.0 - Auctions.FEE))) if what == "sold" else "Nobody bid. You keep it."
 		elif who == "you":
 			var m := float(l.get("mend", 0.0))
-			said = "It's yours, and waiting in your hangar." + (" Mending it cost %s CR." % g.fmt(m) if m > 0.0 else " What you found in it was worth %s CR." % g.fmt(-m) if m < 0.0 else "")
+			said = "It's yours, and waiting in your hangar." + (" Mending it cost ₢%s." % g.fmt(m) if m > 0.0 else " What you found in it was worth ₢%s." % g.fmt(-m) if m < 0.0 else "")
 			g.audio.play("achievement", Vector2.ZERO, -4.0)
 		elif what == "sold":
 			said = "%s takes it. You may see it in a hangar." % preload("res://src/ui/auction_ui.gd").who_name(who)
@@ -504,10 +504,10 @@ class Bidding extends Control:
 		var over: bool = b.over
 		var lead := str(b.lead)
 		L.call.text = ("SOLD" if lead != "" else "NOT SOLD") if over else ["BIDS PLEASE" if lead == "" else "", "GOING ONCE", "GOING TWICE", ""][int(b.going)]
-		L.price.text = g.fmt(float(b.price)) + " CR"
+		L.price.text = "₢" + g.fmt(float(b.price))
 		L.lead.text = "" if lead == "" else ("to " if over else "with ") + ("you" if lead == "you" else me.who_name(lead))
 		L.lead.add_theme_color_override("font_color", Style.GOOD if lead == "you" else Style.CYAN)
-		L.cash.text = g.fmt(float(g.S.credits)) + " CR"
+		L.cash.text = "₢" + g.fmt(float(g.S.credits))
 		if over:
 			L.seen_head.text = "SOLD" if lead != "" else "NOT SOLD"
 			L.seen.text = said

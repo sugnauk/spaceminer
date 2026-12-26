@@ -615,7 +615,7 @@ func _step_fight():
 		st().earned = float(st().earned) + pay
 		g.bus.emit_event("contract", {"id": "tev:%d" % int(st().fired), "kind": "bounty", "state": "done", "wi": int(ev.wi), "pay": pay})
 		_cue("contract")
-		finish("won", pay, "Raiders cleared: +%s CR bounty (strip the wrecks for salvage)" % g.fmt(pay))
+		finish("won", pay, "Raiders cleared: +₢%s bounty (strip the wrecks for salvage)" % g.fmt(pay))
 		return
 	if far and amb.on():
 		amb.away("Broke contact: the raiders lost you")

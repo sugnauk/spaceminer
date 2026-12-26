@@ -468,7 +468,7 @@ func _tower_call():
 	var nm := str(site.get("name", "Tower")).split(" ")[0]
 	if kind in ["lz", "outpost", "city"]:
 		var f: float = g.landing.fee(site)
-		var fee_txt := ("  Landing fee %s CR." % g.fmt(f)) if f > 0.0 else ""
+		var fee_txt := ("  Landing fee ₢%s." % g.fmt(f)) if f > 0.0 else ""
 		_say(nm.to_upper() + " TOWER", "%s, %s Tower: pad %d, clear to land.%s" % [call, nm, pad, fee_txt], 7.0)
 	else:
 		_say("NO TOWER", "No tower here. Set down on the marked ground.", 6.0)

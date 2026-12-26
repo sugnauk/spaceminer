@@ -867,7 +867,7 @@ func objective() -> Array:
 		"board":
 			if on_deck():
 				return [hd, "Go back to your ship.", "%s  ·  Follow Glim to the lift down to the hangar." % job_name()]
-			return [hd, "Walk up your ship's ramp and press %s at the pilot seat." % use_key(), "%s  ·  Pays %s CR%s. The seat is right at the front." % [job_name(), g.fmt(float(s.pay)), earns()]]
+			return [hd, "Walk up your ship's ramp and press %s at the pilot seat." % use_key(), "%s  ·  Pays ₢%s%s. The seat is right at the front." % [job_name(), g.fmt(float(s.pay)), earns()]]
 		"launch":
 			if base_launching():
 				return [hd, "Launching…", "The roof doors over your bay slide open and your ship lifts out."]
@@ -896,7 +896,7 @@ func objective() -> Array:
 			if on_foot():
 				return [hd, "Launch again and fly to %s." % str(t.get("name", "the station")), "Your ship's new part is there."]
 			return [hd, "Fly to %s and press %s in its docking lane." % [str(t.get("name", "the station")), ukey],
-				("The %s is waiting for you there.  ·  " % str(g.first_ship.PARTS[jobs_done() - 1][1]).to_lower() if part_waiting() else "") + "%sThe autopilot is heading there; thrust to fly yourself, %s resumes it." % [("%s CR in your pocket.  ·  " % g.fmt(float(g.S.credits))) if float(g.S.credits) >= 1.0 else "", ukey]]
+				("The %s is waiting for you there.  ·  " % str(g.first_ship.PARTS[jobs_done() - 1][1]).to_lower() if part_waiting() else "") + "%sThe autopilot is heading there; thrust to fly yourself, %s resumes it." % [("₢%s in your pocket.  ·  " % g.fmt(float(g.S.credits))) if float(g.S.credits) >= 1.0 else "", ukey]]
 		"fit", "deck":
 			var n = scene()
 			if n != null and n.get("fly") != null:
@@ -908,7 +908,7 @@ func objective() -> Array:
 			return [hd] + shop_lines()
 		"next":
 			var d := next_job()
-			return [hd + parts_text(), "Next job: %s." % str(d.get("name", "")), "%s\nPays %s CR%s." % [str(d.get("what", "")), g.fmt(FirstJob.pay(g)), earns()]]
+			return [hd + parts_text(), "Next job: %s." % str(d.get("name", "")), "%s\nPays ₢%s%s." % [str(d.get("what", "")), g.fmt(FirstJob.pay(g)), earns()]]
 		"careers":
 			return ["TRAINING COMPLETE", "That's the loop: take a job, get paid, make yourself and your ship better.",
 				"Buy rooms for your base, bigger ships, better guns. Every faction posts work: the ones you work for grow stronger, the ones you work against weaken." +
@@ -972,7 +972,7 @@ func shop_lines() -> Array:
 		if n.has_method("way_to") and n.riding < 0 and n.area_here() != n.area_of(n.shop_entry(left[0]) / n.T):
 			line = "Next: the %s. Take the tube: %s on the platform, then pick Shops." % [str(shop_row(left[0])[1]).to_lower(), use_key()]
 	elif not bool(s.bought):
-		line = "Buy something you like. You have %s CR." % g.fmt(float(g.S.credits))
+		line = "Buy something you like. You have ₢%s." % g.fmt(float(g.S.credits))
 	return [line, "  ·  ".join(bits)]
 
 # ------------------------------------------------------------------ card

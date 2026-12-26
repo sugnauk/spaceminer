@@ -86,12 +86,12 @@ func _refund_mining(s: Dictionary):
 func tell_refund():
 	var st: Dictionary = g.stores.section(self)
 	if st.get("mine_back", false):
-		g.notify("Only mining ships can mine now. The mining upgrades and mods on your other ships were refunded: %s CR and their materials." % g.fmt(float(st.mine_refund)), Color("#f6e3a6"))
+		g.notify("Only mining ships can mine now. The mining upgrades and mods on your other ships were refunded: ₢%s and their materials." % g.fmt(float(st.mine_refund)), Color("#f6e3a6"))
 		st.mine_refund = 0.0
 		st.mine_back = false
 	if float(st.refund) <= 0.0:
 		return
-	g.notify("Ship upgrades are now fitted to each ship, five marks apiece. Your old ones were refunded: %s CR and their materials." % g.fmt(float(st.refund)), Color("#f6e3a6"))
+	g.notify("Ship upgrades are now fitted to each ship, five marks apiece. Your old ones were refunded: ₢%s and their materials." % g.fmt(float(st.refund)), Color("#f6e3a6"))
 	st.refund = 0.0
 
 # ----------------------------------------------------------------- reads
