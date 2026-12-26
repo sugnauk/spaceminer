@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.365.1 (2026-12-26)
+
+- The camera moves by itself now. It comes down low as you near a station, cruise, meet something huge, win a fight or face a boss, and goes back up when you are shot at. To keep the old view, set Camera height to Never moves in Settings.
+- The Storm cloud ray has round black eyes at the sides of its head
+- The Storm ray's toy figure in your armoury and its mural now show the Stone stingray
+
 ## v0.365.0 (2026-12-26)
 
 - Old arcade machines stand in a few stations and cities. Walk up and play, for free: Swarm Watch, Loose Rock, Bulkhead and Long Haul
