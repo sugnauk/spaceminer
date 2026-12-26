@@ -3,24 +3,23 @@ extends RefCounted
 ##
 ## A smuggling run (merchant.gd job, twist "smuggle") that ends at a mark in
 ## empty space instead of a station. The job carries `drop`:
-##   {wi, p, st, how, sig, code, wait, t, dark, moved, ship, from, ...}
+##   {wi, p, st, how, wait, t, dark, moved, ship, from, ...}
 ##
 ## At the mark you stop and cut your lights (E). Dark, you are scanned from much
 ## closer (pilot.signature() asks sig_k()), until you fly off or boost. After
-## `wait` seconds in the dark a ship comes and blinks its lamp. The contract
-## names the number of blinks agreed (`sig`); this ship blinks `code` times.
-## Blink back (E) and it comes alongside, takes the crates and pays.
+## `wait` seconds in the dark a ship jumps in and comes alongside, takes the
+## crates and pays. You can't tell who it is until it is close.
 ##
 ## how: "clean"   the buyer
 ##      "patrol"  a police ship crosses first. Stay dark and it flies past; lit,
 ##                contraband.gd scans you like anywhere else
-##      "crew"    somebody who wants the load for nothing. Mostly they blink the
-##                wrong number: leave them unanswered and dark and they give up.
-##                Some know the number. The buyer comes when they are dealt with
+##      "crew"    somebody who wants the load for nothing. They come in like the
+##                buyer does, and at LEAD their friends jump in round you. Fight
+##                (the buyer still comes, and pays more) or run (a new place)
 ## Fly off in the middle of it and the buyer names a new place, MOVES times.
 ##
-## st: go (on your way), here (at the mark, lit), wait (dark), come, signal,
-## swap, fight. Ships carry `drop` = the job's id; `drop_go` = on its way out.
+## st: go (on your way), here (at the mark, lit), wait (dark), come, swap,
+## fight. Ships carry `drop` = the job's id; `drop_go` = on its way out.
 ## Offers: merchant.offers() at any dock once the Black Market is open.
 ## Save (stores "drops"): {done, cool}. Tests group `drops`; stills tools/drop_shot.gd.
 
@@ -45,30 +44,24 @@ const DARK_SIG := 0.35
 const WAIT := [14.0, 22.0]
 const PATROL := 0.22
 const CREW := 0.2
-const KNOWS := 0.35              # crews from Hard work up who blink the right number
 const FAR := 1500.0
-const LEAD := 420.0              # where a ship stops to blink
+const LEAD := 420.0              # where a ship shows who it is
 const SIDE := 100.0              # and the gap it leaves to your hull
 const FLY_V := 230.0
 const PATROL_V := 200.0
 const PATROL_OFF := 245.0        # how far from you a patrol passes
-const PATIENCE := 26.0           # s the buyer blinks for
-const DOUBT := 13.0              # s a crew does
 const SPOOK := 950.0             # further than this and it is off
 const LOSE := 2600.0
 const SWAP_T := 7.0
-const BLINK := 0.7
-const GAP := 1.8
 
-const SCAN := {"come": "Scanner: a ship has jumped in. Watch its lamp and count", "patrol": "Scanner: police ship coming across. Stay dark and keep off the throttle",
+const SCAN := {"come": "Scanner: a ship has jumped in. Hold still and see who it is", "patrol": "Scanner: police ship coming across. Stay dark and keep off the throttle",
 	"past": "Scanner: the police ship is gone. Sit tight"}
 const SAY := {
-	"swap": ["That's the one. Hold still, we're coming alongside.", "Good count. Open your hold."],
+	"swap": ["There you are. Hold still, we're coming alongside.", "Right place, right time. Open your hold."],
 	"paid": ["All here. Never seen you.", "Pleasure. Give it a minute before you light up."],
 	"sorry": ["We saw the fireworks. Something extra for the trouble."],
-	"trap": ["Thanks for bringing it all this way. We'll take it from here.", "Wrong ship, friend. Leave the crates and you can float home."],
-	"doubt": ["Nobody here. Told you it was a bad tip."],
-	"blind": ["I can see you sitting there. Light them up!"],
+	"trap": ["Thanks for bringing it all this way. We'll take it from here.", "We're not your buyer, friend. Leave the crates and you can float home."],
+	"blind": ["They're on to us. Light them up!"],
 	"off": ["Too hot. Not here. I'm sending you another place."],
 	"shot": ["Are you out of your mind? We had a deal!"]}
 
@@ -152,10 +145,10 @@ func make(si: int, wi: int) -> Dictionary:
 	m.st().next_id = id + 1
 	var o := {"id": id, "from": si, "to": to, "res": kk, "n": n, "twist": "smuggle", "hops": hops, "tier": tier,
 		"pay": g.pay.tidy(g.smuggling.run_pay(hops, kk, n, risk, tr) * PAY), "risk": snappedf(risk, 0.01), "checks": checks,
-		"drop": {"wi": wi, "p": spot(wi), "st": "go", "how": roll(to, tier), "sig": rng.randi_range(2, 4), "moved": 0, "dark": false, "t": 0.0}}
+		"drop": {"wi": wi, "p": spot(wi), "st": "go", "how": roll(to, tier), "moved": 0, "dark": false, "t": 0.0}}
 	if c != "":
 		o.contact = c
-	_agree(o)
+	_set_wait(o)
 	return o
 
 ## What happens there. The first one you ever fly is always clean.
@@ -169,14 +162,11 @@ func roll(si: int, tier: int) -> String:
 		return "patrol"
 	return "clean"
 
-## How long the wait is, and how often the next ship will blink.
-func _agree(j: Dictionary):
+## How long you wait in the dark.
+func _set_wait(j: Dictionary):
 	var d: Dictionary = j.drop
 	d.wait = rng.randf_range(WAIT[0], WAIT[1])
 	d.half = float(d.wait) * 0.5
-	d.code = int(d.sig)
-	if str(d.how) == "crew" and not (int(j.tier) >= 2 and rng.randf() < KNOWS):
-		d.code = int(d.sig) + (1 if int(d.sig) < 4 and rng.randf() < 0.5 else -1)
 
 ## The emptiest place past a world's belt: far from docks, gates and sites.
 func spot(wi: int) -> Vector2:
@@ -215,7 +205,7 @@ func place(j: Dictionary) -> String:
 	return "a mark off %s" % str(g.db.planets[int(j.drop.wi)].name)
 
 func text(j: Dictionary) -> String:
-	return "Fly to the mark, stop, and cut your lights. The buyer blinks %d times: only answer that. %s" % [int(j.drop.sig), g.smuggling.run_text(j)]
+	return "Fly to the mark, stop, and cut your lights. Somebody comes for the load. %s" % g.smuggling.run_text(j)
 
 ## What to do now, for the mark on the map and the label at the place.
 func label(j: Dictionary) -> String:
@@ -226,8 +216,6 @@ func label(j: Dictionary) -> String:
 			return "WAIT IN THE DARK"
 		"come":
 			return "A SHIP IS COMING"
-		"signal":
-			return "COUNT THE BLINKS: %d AGREED" % int(j.drop.sig)
 		"swap":
 			return "HOLD STILL  %d%%" % int(100.0 * float(j.drop.t) / SWAP_T)
 		"fight":
@@ -262,13 +250,9 @@ func prompt() -> Dictionary:
 	if j.is_empty() or g.combat.flag_down():
 		return {}
 	var d: Dictionary = j.drop
-	match str(d.st):
-		"here":
-			return {"kind": "drop", "text": "Cut the lights and wait", "short": "LIGHTS", "pos": d.p,
-				"held": "" if _slow(STILL) else "Come to a stop first", "run": func(): return cut(j)}
-		"signal":
-			if not d.has("ans"):
-				return {"kind": "drop", "text": "Blink back  (%d agreed)" % int(d.sig), "short": "BLINK", "pos": d.p, "held": "", "run": func(): return answer(j)}
+	if str(d.st) == "here":
+		return {"kind": "drop", "text": "Cut the lights and wait", "short": "LIGHTS", "pos": d.p,
+			"held": "" if _slow(STILL) else "Come to a stop first", "run": func(): return cut(j)}
 	return {}
 
 func _slow(v: float) -> bool:
@@ -280,19 +264,6 @@ func cut(j: Dictionary) -> bool:
 	d.st = "wait"
 	if not g.smoke:
 		g.audio.play("tick", Vector2.ZERO)
-	return true
-
-## You blink back. Whoever is out there now knows where you are.
-func answer(j: Dictionary) -> bool:
-	var d: Dictionary = j.drop
-	d.ans = float(g.time)
-	if str(d.how) == "crew":
-		_spring(j, "trap")
-	else:
-		d.st = "swap"
-		d.t = 0.0
-		d.dark = false
-		_say("swap")
 	return true
 
 # ---------------------------------------------------------------------- step
@@ -326,7 +297,7 @@ func _run(j: Dictionary, wi: int, dt: float):
 				d.st = "go"
 		"wait":
 			_wait(j, wi, far, dt)
-		"come", "signal", "swap":
+		"come", "swap":
 			_meet(j, wi, far, dt)
 		"fight":
 			_fight(j, wi, far)
@@ -391,7 +362,6 @@ func _arrive(j: Dictionary, wi: int):
 	d.ship = int(s.id)
 	d.st = "come"
 	d.t = 0.0
-	d.erase("ans")
 	g.traffic.flash(wi, s.p, -from, true)
 	_note(str(SCAN.come))
 
@@ -413,23 +383,13 @@ func _meet(j: Dictionary, wi: int, far: float, dt: float):
 	match str(d.st):
 		"come":
 			if _glide(s, me + off * LEAD, dt):
-				d.st = "signal"
-				d.t = 0.0
-				d.from = float(g.time)
-				if not g.smoke:
-					g.audio.play("tick", s.p)
-		"signal":
-			d.t = float(d.t) + dt
-			if str(d.how) == "crew":
-				if not bool(d.dark) and float(d.t) > 4.0:
-					_spring(j, "blind")
-				elif float(d.t) > DOUBT:
-					_say("doubt", true)
-					_send_off(s, off)
-					_again(j)
-			elif float(d.t) > PATIENCE:
-				_send_off(s, off)
-				_move(j, wi)
+				if str(d.how) == "crew":
+					_spring(j, "trap")
+				else:
+					d.st = "swap"
+					d.t = 0.0
+					d.dark = false
+					_say("swap")
 		"swap":
 			if not _glide(s, me + off * (SIDE + _hull()), dt):
 				return
@@ -458,9 +418,8 @@ func _again(j: Dictionary):
 	var d: Dictionary = j.drop
 	d.how = "clean"
 	d.st = "wait" if bool(d.dark) else "here"
-	_agree(j)
+	_set_wait(j)
 	d.wait = 9.0
-	d.erase("ans")
 
 ## They want it for nothing.
 func _spring(j: Dictionary, line: String):
@@ -533,9 +492,9 @@ func _reset(j: Dictionary):
 	d.st = "go"
 	d.dark = false
 	d.t = 0.0
-	for k in ["ans", "ship", "pat"]:
+	for k in ["ship", "pat"]:
 		d.erase(k)
-	_agree(j)
+	_set_wait(j)
 
 # --------------------------------------------------------------------- ships
 
@@ -596,11 +555,6 @@ func _untag(j: Dictionary, wi: int):
 
 # ------------------------------------------------------------------- drawing
 
-## Is a lamp that blinks n times and pauses lit at time t?
-static func lit(n: int, t: float) -> bool:
-	var x := fmod(maxf(0.0, t), n * BLINK + GAP)
-	return x < n * BLINK and fmod(x, BLINK) < BLINK * 0.5
-
 ## Your own lights, for the voxel layer: 0 when they are off.
 func my_lights() -> float:
 	return 0.0 if dark() else 1.0
@@ -614,13 +568,9 @@ func draw_voxel(v, wi: int):
 	var fwd := Vector2.from_angle(float(g.S.facing))
 	if not bool(d.dark) and g.vworld.ship_shown():
 		v.add_light(me + fwd * 95.0, 26.0, 130.0, LAMP, 0.9)
-	if d.has("ans") and lit(int(d.sig), float(g.time) - float(d.ans)) and float(g.time) - float(d.ans) < int(d.sig) * BLINK:
-		v.add_light(me, 34.0, 170.0, LAMP, 2.4)
 	var s: Dictionary = g.combat.find(g.S.worlds[wi], int(d.get("ship", -1)))
 	if s.is_empty() or s.has("drop_go"):
 		return
-	if str(d.st) == "signal" and lit(int(d.code), float(g.time) - float(d.get("from", 0.0))):
-		v.add_light(s.p, 34.0, 190.0, LAMP, 2.6)
 	if str(d.st) != "swap" or float(d.t) <= 0.0:
 		return
 	# the crates cross one by one, and the money comes back
@@ -640,7 +590,7 @@ func draw_dark(ci: Node2D):
 	if shade > 0.0:
 		ci.draw_texture_rect(g.vworld.disc_soft(), Rect2((g.S.player as Vector2) - Vector2(5200, 5200), Vector2(10400, 10400)), false, Color(0.0, 0.0, 0.02, 0.72 * shade))
 
-## The mark, the lamp's flare, your headlights and the patrol's searchlight.
+## The mark, your headlights and the patrol's searchlight.
 func draw(dr, wi: int):
 	for j in g.merchant.st().jobs:
 		if not j.has("drop") or int(j.drop.wi) != wi:
@@ -661,11 +611,6 @@ func draw(dr, wi: int):
 		var pat: Dictionary = g.combat.find(g.S.worlds[wi], int(d.get("pat", -1)))
 		if not pat.is_empty() and dr.visible(pat.p, 700.0):
 			_cone(dr, pat.p, float(pat.a) + sin(float(g.time) * 1.1) * 0.9, 0.16, 620.0, Color(0.62, 0.82, 1.0, 0.16))
-		var s: Dictionary = g.combat.find(g.S.worlds[wi], int(d.get("ship", -1)))
-		if str(d.st) == "signal" and not s.is_empty() and lit(int(d.code), float(g.time) - float(d.get("from", 0.0))):
-			_flare(dr, s.p, k)
-		if d.has("ans") and float(g.time) - float(d.ans) < int(d.sig) * BLINK and lit(int(d.sig), float(g.time) - float(d.ans)):
-			_flare(dr, me, k)
 
 func _cone(dr, p: Vector2, a: float, w: float, r: float, col: Color):
 	var clear := Color(col, 0.0)
@@ -673,10 +618,3 @@ func _cone(dr, p: Vector2, a: float, w: float, r: float, col: Color):
 		var h := w * (1.0 - 0.3 * i)
 		dr.ci.draw_polygon(PackedVector2Array([p, p + Vector2.from_angle(a - h) * r, p + Vector2.from_angle(a) * r * 1.04, p + Vector2.from_angle(a + h) * r]),
 			PackedColorArray([col, clear, clear, clear]))
-
-func _flare(dr, p: Vector2, k: float):
-	for i in range(4):
-		dr.ci.draw_circle(p, (14.0 + 15.0 * i) * maxf(1.0, k * 0.7), Color(LAMP, 0.30 / (i + 1)))
-	for a in [0.0, PI / 2]:
-		var x := Vector2.from_angle(a) * 95.0 * maxf(1.0, k * 0.7)
-		dr.ci.draw_line(p - x, p + x, Color(LAMP, 0.55), 2.0 * k)

@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool: stills of a mid-space drop-off (careers/dead_drop.gd).
 ##   xvfb-run -a godot --path godot --fixed-fps 60 -s res://tools/drop_shot.gd -- out_dir what [what ...]
 ## what: page (its card on the Black Market page), here (at the mark, lit), patrol
-## (dark, a police ship passing), signal (a ship blinks), swap, money (the case coming back), trap
+## (dark, a police ship passing), come (a ship comes in out of the dark), swap, money (the case coming back), trap
 
 var game: Node
 var frame := 0
@@ -39,8 +39,7 @@ func _setup(k: String):
 	j.res = "burnrush"
 	j.n = 20
 	j.drop.how = "patrol" if k == "patrol" else ("crew" if k == "trap" else "clean")
-	j.drop.sig = 3
-	g.drops._agree(j)
+	g.drops._set_wait(j)
 	j.t0 = 0.0
 	j.dmg = 0.0
 	j.hull0 = g.combat.flag_hp()
@@ -59,7 +58,7 @@ func _process(_dt: float) -> bool:
 	var k: String = what[at]
 	# Frames nobody sees are not drawn, which is several times faster without a
 	# GPU. Needs --fixed-fps 60; take it out if the game gets GPU particles.
-	RenderingServer.render_loop_enabled = frame > {"patrol": 62, "trap": 124}.get(k, 84)
+	RenderingServer.render_loop_enabled = frame > {"patrol": 62, "come": 62, "trap": 124}.get(k, 84)
 	if frame == 40:
 		_setup(k)
 	if frame > 40:
@@ -78,16 +77,15 @@ func _process(_dt: float) -> bool:
 				var p: Dictionary = g.combat.find(g.S.worlds[g.S.current], int(j.drop.get("pat", -1)))
 				if not p.is_empty() and (p.p as Vector2).distance_to(g.S.player) < 330.0:
 					break
-			elif str(j.drop.st) == "signal":
-				if k in ["swap", "money", "trap"]:
-					g.drops.answer(j)
-				if not k in ["swap", "money"]:
+			elif k == "come":
+				var s: Dictionary = g.combat.find(g.S.worlds[g.S.current], int(j.drop.get("ship", -1)))
+				if not s.is_empty() and (s.p as Vector2).distance_to(g.S.player) < 560.0:
 					break
+			elif str(j.drop.st) == "fight":
+				break
 			elif float(j.drop.t) > g.drops.SWAP_T * (0.8 if k == "money" else 0.3) and str(j.drop.st) == "swap":
 				break
-	var go := frame > (68 if k == "patrol" else 90)
-	if k == "signal":
-		go = frame > 90 and str(j.drop.st) == "signal" and g.drops.lit(3, g.time - float(j.drop.from)) and g.drops.lit(3, g.time - float(j.drop.from) - 0.1)
+	var go := frame > (68 if k in ["patrol", "come"] else 90)
 	if k == "trap":
 		go = frame > 130
 	if go or frame > 400:

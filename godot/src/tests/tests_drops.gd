@@ -1,6 +1,6 @@
 extends RefCounted
 ## Mid-space drop-offs (careers/dead_drop.gd): the offers, where the marks are,
-## a clean swap, the patrol, both kinds of robber, and what goes wrong.
+## a clean swap, the patrol, the robbers, and what goes wrong.
 
 const DT := 0.1
 var t
@@ -11,7 +11,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_offers, test_clean, test_patrol, test_wrong_blinks, test_trap, test_leaving, test_robbing_the_buyer, test_screens]
+	return [test_offers, test_clean, test_patrol, test_trap, test_leaving, test_robbing_the_buyer, test_screens]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -30,7 +30,7 @@ func _at_mark(how: String, tier := 0) -> Dictionary:
 	var j: Dictionary = g.drops.make(g.db.system_of(0), int(g.jobs.site_worlds().filter(g.drops.fits)[0]))
 	j.tier = tier
 	j.drop.how = how
-	g.drops._agree(j)
+	g.drops._set_wait(j)
 	j.t0 = 0.0
 	j.dmg = 0.0
 	j.hull0 = g.combat.flag_hp()
@@ -72,7 +72,7 @@ func test_offers():
 		for q in g.exchange.spots(int(o.drop.wi)):
 			ok(p.distance_to(Vector2(q)) > 2500.0, "nowhere near a station")
 		ok(str(o.drop.how) == "clean", "nothing goes wrong on your first one")
-		ok(float(o.pay) > 0.0 and g.drops.text(o).contains("%d times" % int(o.drop.sig)), "it pays, and says the signal")
+		ok(float(o.pay) > 0.0 and g.drops.text(o).contains("cut your lights"), "it pays, and says what to do")
 	g.S.bmarket = {"done": 0, "open": false}
 	g.drops.st().cool = {}
 	ok(g.drops.offers_for(g.db.system_of(wi)).is_empty(), "nothing until the Black Market is open")
@@ -89,12 +89,10 @@ func test_clean():
 	g.interact.use()
 	ok(g.drops.dark() and g.pilot.signature() < sig * 0.5, "dark, you are much harder to see")
 	ok(_until(j, ["come"], 30.0), "you wait, and somebody comes")
-	ok(_until(j, ["signal"], 30.0) and int(j.drop.code) == int(j.drop.sig), "they blink the number you agreed")
 	var s: Dictionary = g.combat.find(g.S.worlds[int(j.drop.wi)], int(j.drop.ship))
 	ok(not g.combat.foe_of_player(s), "your guns leave them alone")
 	var was: float = g.S.credits
-	g.interact.use()
-	ok(str(j.drop.st) == "swap", "you blink back")
+	ok(_until(j, ["swap"], 30.0), "they come alongside by themselves")
 	for i in range(300):
 		g.time += DT
 		g.drops.step(DT)
@@ -131,45 +129,38 @@ func test_patrol():
 	g.drops.step(DT)
 	ok(not g.drops.dark() and str(j.drop.st) == "here", "flying lights you up")
 
-func test_wrong_blinks():
-	var j := _at_mark("crew")
-	ok(int(j.drop.code) != int(j.drop.sig), "a crew guesses the number wrong")
-	g.drops.cut(j)
-	ok(_until(j, ["signal"]), "they come and blink")
-	ok(_until(j, ["wait"], 20.0) and str(j.drop.how) == "clean", "unanswered in the dark, they give up")
-	ok(_until(j, ["signal"]) and int(j.drop.code) == int(j.drop.sig), "and the buyer comes after them")
-
 func test_trap():
 	var j := _at_mark("crew", 2)
 	g.drops.cut(j)
-	_until(j, ["signal"])
-	g.drops.answer(j)
+	ok(_until(j, ["come"]), "a crew comes in like a buyer")
 	var wi := int(j.drop.wi)
+	ok(not g.S.worlds[wi].warships.any(func(s): return g.combat.foe_of_player(s)), "and shows nothing yet")
+	_until(j, ["fight"])
 	var foes: Array = g.S.worlds[wi].warships.filter(func(s): return g.combat.foe_of_player(s))
-	ok(str(j.drop.st) == "fight" and foes.size() == 3, "answer the wrong ship and it is a trap (%d)" % foes.size())
+	ok(str(j.drop.st) == "fight" and foes.size() == 3, "close by, it is a trap (%d)" % foes.size())
 	for s in foes:
 		g.S.worlds[wi].warships.erase(s)
 	g.drops.step(DT)
 	ok(str(j.drop.st) == "here", "beat them and the buyer is still to come")
 	g.drops.cut(j)
-	_until(j, ["signal"])
+	_until(j, ["swap"])
 	var pay := float(j.pay)
 	var was: float = g.S.credits
-	g.drops.answer(j)
 	for i in range(300):
 		g.drops.step(DT)
 	ok(g.S.credits - was > pay * 1.2, "and pays you more for it")
-	# lit up, a crew doesn't wait for an answer
+	# or run for it
 	j = _at_mark("crew")
 	g.drops.cut(j)
-	_until(j, ["signal"])
-	j.drop.dark = false
-	ok(_until(j, ["fight"], 8.0), "with your lights on they just come for you")
+	_until(j, ["fight"])
+	g.S.player += Vector2(g.drops.LOSE + 200.0, 0)
+	g.drops.step(DT)
+	ok(_live(j) and str(j.drop.st) == "go" and str(j.drop.how) == "clean", "run, and the buyer names another place")
 
 func test_leaving():
 	var j := _at_mark("clean")
 	g.drops.cut(j)
-	_until(j, ["signal"])
+	_until(j, ["come"])
 	var p: Vector2 = j.drop.p
 	g.S.player += Vector2(1200, 0)
 	g.drops.step(DT)
@@ -180,7 +171,7 @@ func test_leaving():
 	# a scan that takes the load ends it, and the ships don't hang about
 	j = _at_mark("clean")
 	g.drops.cut(j)
-	_until(j, ["signal"])
+	_until(j, ["come"])
 	g.bus.emit_event("scanned", {"by": "police", "wi": int(j.drop.wi), "found": {str(j.res): int(j.n)}})
 	ok(not _live(j), "a scan that finds the load ends the job")
 	for i in range(100):
@@ -190,7 +181,7 @@ func test_leaving():
 func test_robbing_the_buyer():
 	var j := _at_mark("clean")
 	g.drops.cut(j)
-	_until(j, ["signal"])
+	_until(j, ["come"])
 	var s: Dictionary = g.combat.find(g.S.worlds[int(j.drop.wi)], int(j.drop.ship))
 	s.sh = 0.0
 	s.hp = float(s.hp) * 0.8
@@ -216,4 +207,3 @@ func test_screens():
 	g.S.current = g.universe.station_planet(int(j.to))
 	g.merchant.step_jobs()
 	ok(_live(j), "docking at the station there doesn't deliver it")
-	ok(g.drops.lit(3, 0.1) and not g.drops.lit(3, 0.5) and g.drops.lit(3, 1.5) and not g.drops.lit(3, 2.5), "three blinks and a pause")
