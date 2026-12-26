@@ -213,7 +213,7 @@ func scanner_near() -> Dictionary:
 		if str(s.kind) == "checkpoint" and (g.S.player as Vector2).distance_to(s.p) < r:
 			return {"p": s.p, "by": "checkpoint"}
 	for o in g.S.worlds[wi].get("warships", []):
-		if o.get("police", false) and o.p.distance_to(g.S.player) < r:
+		if o.get("police", false) and not o.has("react") and o.p.distance_to(g.S.player) < r:      # (react: busy helping you)
 			return {"p": o.p, "by": "police"}
 	# patrols flying their route around the station (traffic.gd)
 	if g.get("traffic") != null:

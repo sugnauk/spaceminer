@@ -384,6 +384,8 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 	if t.has("deep"):
 		g.deep.struck(t, amt)          # a giant's weak place (galaxy/deep/)
 		return false
+	if t.get("pact", false) and t.has("react") and not (g.pilot.weapons_free and int(g.pilot.lock_id) == int(t.id)):
+		return false                   # a stray shot at somebody helping you (reactions.gd)
 	# shooting police or a lawful ship is a crime (the law decides if anyone saw)
 	var lawful_victim: bool = t.get("police", false) or not (foe_of_player(t) or t.get("parley", false))
 	if lawful_victim and g.get("law") != null and not t.get("assaulted", false):
