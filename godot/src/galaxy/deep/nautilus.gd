@@ -783,8 +783,6 @@ func _m_rise(dt: float):
 			for i in range(60):
 				var e := Vector2.from_angle(i * 0.41)
 				g.fx_spark(h.at + q + e * (420.0 + 60.0 * (i % 4)), FIRE, 13.0)
-				if i % 5 == 0:
-					g.strikes.dust(h.at + q + e * 640.0, 34.0)
 			g.audio.play("explode", h.at + q, 5.0, 0.4)
 		if mt < 0.22 and outside(me()) < -30.0:
 			d.blow(0.27, q, "rise%d" % int(told.get("n", 0)), (me() - q).normalized() * 700.0)
