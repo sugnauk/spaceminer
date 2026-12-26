@@ -5,7 +5,7 @@ fog, shafts of light, title and vignette; tools/brand_cast.py stands the
 people, animals, giants and ships in them.
 
     python3 tools/brand_scenes.py [camp] [belt] [maw] [kraken] [street] [worm]
-        [leviathan] [fermata] [hangar] [table] [words] [--quick]
+        [leviathan] [festival] [hangar] [table] [words] [--quick]
 
 * camp    a crew in armour round a fire at sunset, their Sirocco behind them
 * belt    the Bride and a shoal of silkfins among the asteroids, a Katar beside her
@@ -14,11 +14,11 @@ people, animals, giants and ships in them.
 * street  a crew in armour walking a capital's high street at night
 * worm    the Great worm out of the dunes at noon, a crew and their mech under it
 * leviathan  the Nebula leviathan out of its sea of cloud, three ships before it
-* fermata the Oruun and Thessil home ship, their own ships round her
+* festival  two contractors at a festival with the Oruun and Thessil
 * hangar  a crew and their robots getting a Cruiser ready
 * table   a game of Broadside at home
 
-All but maw, fermata and table also write <name>_d.png, how far away each pixel is, for the fog. words
+All but maw and table also write <name>_d.png, how far away each pixel is, for the fog. words
 renders the title in its colourings. The giants' poses are in art/brand/poses/;
 to take another, set GAME to an imported copy of godot/ and have `godot` on the
 path. Needs `pip install bpy scipy`.
@@ -408,20 +408,46 @@ def leviathan():
     shot("leviathan", [], 0.45, 60, 330)
 
 
-def fermata():
-    """The Oruun and Thessil home ship with their own ships round her."""
+def festival():
+    """Song Night and the Bloom at once: Oruun and Thessil round the bell tree, two contractors among them."""
     B.reset(RES, 64)
-    world((0.10, 0.07, 0.18), 1)
-    C.fermata((12, 210, -16), (-22, 4, 207), 190)
-    for key, l, r, s, c in (("cantor", (-47, 96, -13), (-28, -8, 200), 22, (1, 0.7, 0.3)), ("samara", (38, 74, -15), (-30, 12, 212), 18, (1, 0.45, 0.65)),
-                            ("chorale", (72, 250, 62), (-20, 0, 205), 34, (1, 0.7, 0.3)), ("arbour", (9, 120, -33), (-30, 0, 204), 24, (1, 0.45, 0.65)),
-                            ("lodestar", (112, 210, 14), (-26, 0, 200), 24, BLUE)):
-        C.craft(key, l, r, s, s * 0.9, c)
-    B.light_sun((58, 0, 40), 4.0, (1, 0.86, 0.66), 2)
-    B.light_sun((60, 0, 205), 3.0, (1, 0.62, 0.42), 3)
-    B.light_sun((70, 0, -60), 0.9, (0.6, 0.55, 1), 20)
-    B.camera((0, -40, 10), (0, 200, -14), lens=30)
-    shot("fermata", [], 0.6)
+    world((0.16, 0.10, 0.30), 0.5)
+    plates((260, 240), (0, 80, -0.5), (0, 0, 0), ("oru_plum", "oru_plum2", "oru_indigo", "oru_plum"), (20, 20), seam="oru_plum3", rough=0.35, seed=2)
+    k = 11 / 26
+    tx, ty = 26, 74
+    C.strips("fest_or_dais", 3, (tx, ty, 0), k)
+    C.strips("fest_or_tree", 4, (tx, ty + 1, 2), k * 1.05)
+    C.strips("fest_th_bloom3", 3, (-33, 96, 0), k * 1.1)
+    for X, Y, m, yaw in ((-47, 50, "fest_th_stall", 125), (-40, 24, "fest_th_stall", 125), (55, 34, "fest_or_stall", 40), (68, 70, "fest_or_stall", 60), (-66, 82, "fest_th_stall", 120)):
+        C.prop(m, (X, Y, 0), yaw, 17)
+    for X, Y in ((-24, 40), (46, 24), (-16, 72), (58, 98), (4, 104)):
+        C.prop("fest_lamp", (X, Y, 0), 0, 14)
+        B.light_point((X, Y - 2, 14), 1100, (1, 0.74, 0.42), 1.5)
+    for X, Y, m, hi in ((-29, 30, "fest_th_bed", 5), (-22, 56, "fest_th_bed_v2", 5), (38, 20, "fest_bloom", 5), (-34, 13, "fest_pot", 7), (44, 13, "fest_th_bed_v3", 4)):
+        C.prop(m, (X, Y, 0), 90, hi)
+    for m, X, Y, Z, w in (("fest_th_string", -34, 72, 22, 0.6), ("fest_or_string", 52, 66, 30, 0.6), ("fest_or_string", -2, 104, 27, 0.6)):
+        C.prop(m, (X, Y, Z), 90, scale=w * k / 0.5)
+    rng = np.random.default_rng(21)
+    for i in range(26):             # lanterns let go into the dark
+        X, Y, Z = rng.uniform(-80, 95), rng.uniform(70, 190), rng.uniform(34, 90)
+        C.prop("fest_or_float%d" % (i % 3), (X, Y, Z), 0, rng.uniform(3.0, 5.0))
+    for i in range(34):
+        C.prop("fest_th_litter" + ("", "_v2", "_v3")[i % 3], (rng.uniform(-50, 55), rng.uniform(-6, 60), 0.02), rng.integers(4) * 90, scale=k * 0.8)
+    # who came
+    C.armoured("aegis", (-3.5, 12, 0), 14, 11)
+    C.armoured("foxfire", (6, 10.5, 0), -12, 11)
+    for role, head, pose, X, Y, yaw, hands in (("oruun_singer", "ember", "talk0", -14.5, 14, 46, "lilac"), ("thessil_kin", "fern", "wave0", 16, 15, -38, None), ("oruun_warden", "warden", "idle", 25, 24, 170, "orchid"),
+                                               ("thessil_grower", "grower", "clasp", -24, 21, 60, None), ("oruun_kin", "elder", "clasp", 9, 30, 150, "pale"), ("thessil_healer", "medic", "talk1", -9, 31, 20, None),
+                                               ("oruun_tuner", "tuner", "wave1", 34, 30, -160, "lilac"), ("thessil_kin", "lime", "idle", -30, 42, 40, None), ("oruun_kin", "violet", "walk0", -12, 50, 200, "lilac"),
+                                               ("thessil_kin", "heron", "talk0", 14, 43, 165, None), ("oruun_kin", "mauve", "idle", 42, 42, -120, "lilac"), ("thessil_grower", "reed", "walk1", 2, 58, 160, None)):
+        C.kin(role, head, pose, (X, Y, 0), yaw, 11 if role.startswith("oruun") else 10, hands)
+    C.prop("bot_sprig_cheer0", (25, 11.5, 0), -20, 6)
+    B.light_area((-16, -26, 28), (2, 14, 5), 14, 2.8e4, (1, 0.86, 0.74))
+    B.light_point((tx, ty - 14, 26), 1.3e4, (1, 0.78, 0.48), 5)
+    B.light_point((-33, 80, 24), 1.2e4, (1, 0.45, 0.70), 5)
+    B.light_sun((62, 0, 170), 1.8, (0.62, 0.50, 1), 4)
+    B.camera((0, -33, 8.5), (1, 40, 9.8), lens=24)
+    shot("festival", [], 0.6, 50, 230)
 
 
 def hangar():
@@ -577,7 +603,7 @@ def words():
 
 
 SCENES = {"camp": camp, "belt": belt, "maw": maw, "kraken": kraken, "street": street, "worm": worm,
-          "leviathan": leviathan, "fermata": fermata, "hangar": hangar, "table": table, "words": words}
+          "leviathan": leviathan, "festival": festival, "hangar": hangar, "table": table, "words": words}
 
 if __name__ == "__main__":
     for k in [a for a in sys.argv[1:] if not a.startswith("--")] or list(SCENES):

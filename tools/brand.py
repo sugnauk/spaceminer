@@ -362,20 +362,16 @@ def leviathan():
     return img, {"bar": [96, 990, 840], "col": "#ffb45a", "dark": "#38204a", "motes": "#ffc8dc", "drift": [-50, -10], "glow_col": "#ffd08a", "glow_r": 90}
 
 
-def fermata():
-    """The Oruun and Thessil home ship and her own."""
-    img = sky([(0, (10, 10, 34)), (0.5, (30, 34, 78)), (1, (74, 44, 84))])
-    stars(img, 3300, 800, 11)
-    img.alpha_composite(nebula(W, H, 12))
-    glow(img, 1500, 260, 900, 420, (210, 120, 70), 0.30)
-    planet(img, "planet_frozen", 250, 900, 760, 1.0, (70, 90, 110), 0.25)
-    sun(img, 1560, 190, 40, (255, 206, 140))
-    r = layer("fermata")
-    img.alpha_composite(bloom(r, 0.78, (6, 21, 60), 0.8))
-    img = shafts(img, r, 1560, 190, (255, 200, 150), 0.42, wide=1000)
-    img = vignette(img, 0.42)
-    title(img, "warm", 84, 56, 720, (8, 8, 20), (255, 236, 214), False, 0.7)
-    return img, {"bar": [96, 990, 840], "col": "#b48cff", "dark": "#2a2140", "motes": "#ffdca0", "drift": [10, -16], "glow_col": "#ffe0a0", "glow_r": 100}
+def festival():
+    """A festival with the Oruun and Thessil."""
+    img = sky([(0, (14, 8, 40)), (0.4, (52, 26, 92)), (0.62, (150, 74, 130)), (1, (110, 50, 110))])
+    stars(img, 900, 800, 8)
+    img.alpha_composite(nebula(W, H, 6))
+    r = layer("festival")
+    img.alpha_composite(bloom(haze(r, "festival_d", (60, 32, 104), (120, 60, 130), 0.55, 1.4), 0.72, (6, 21, 60), 0.8))
+    img = vignette(img, 0.40)
+    title(img, "warm", 84, 48, 700, (18, 8, 36), (255, 236, 214), False, 0.75)
+    return img, {"bar": [96, 990, 840], "col": "#ffc46a", "dark": "#3a2450", "motes": "#ffb0d4", "drift": [-22, 34], "glow_col": "#ffd08a", "glow_r": 90}
 
 
 def hangar():
@@ -406,7 +402,7 @@ def table():
 
 
 SCREENS = {"camp": camp, "belt": belt, "maw": maw, "kraken": kraken, "street": street,
-           "worm": worm, "leviathan": leviathan, "fermata": fermata, "hangar": hangar, "table": table}
+           "worm": worm, "leviathan": leviathan, "festival": festival, "hangar": hangar, "table": table}
 
 
 def fit(img, w):

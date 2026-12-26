@@ -129,21 +129,21 @@
   "glow_r": 90,
   "glow": []
  },
- "fermata": {
+ "festival": {
   "bar": [
    96,
    990,
    840
   ],
-  "col": "#b48cff",
-  "dark": "#2a2140",
-  "motes": "#ffdca0",
+  "col": "#ffc46a",
+  "dark": "#3a2450",
+  "motes": "#ffb0d4",
   "drift": [
-   10,
-   -16
+   -22,
+   34
   ],
-  "glow_col": "#ffe0a0",
-  "glow_r": 100,
+  "glow_col": "#ffd08a",
+  "glow_r": 90,
   "glow": []
  },
  "hangar": {

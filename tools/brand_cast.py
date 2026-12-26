@@ -103,6 +103,15 @@ def prop(name, at, yaw=0, high=None, scale=1.0, sink=0.0):
 SEATED = 3.0                     # folk.gd DROP in cells: sitting, all but the legs and arms are this much lower
 
 
+def strips(name, n, at, k):
+    """A great thing the game keeps in n strips side by side (festival_deck.gd), k of the scene's units to a cell."""
+    f = B.fine("vx_%s_0" % name)
+    for i in range(n):
+        ob = model("%s_%d" % (name, i))
+        w = _mesh["%s_%d" % (name, i)][1][0]
+        ob.matrix_world = Matrix.Translation(at) @ Matrix.Scale(k * f, 4) @ Matrix.Translation(((i - (n - 1) / 2) * w, 0, 0))
+
+
 def layers(names, at, yaw, k, lean=0.0, low=()):
     base = Matrix.Translation(at) @ turn(yaw) @ Matrix.Rotation(math.radians(lean), 4, "Y") @ Matrix.Scale(k, 4)
     for name in names:
@@ -136,22 +145,6 @@ def kin(role, head, pose, at, yaw, high, hands=None):
     if hands:
         n.append("chr_%s_hands_%s_%s" % (race, hands, pose))
     layers(n, at, yaw, high / 26.0, low=n[1:2] if pose == "sit" else ())
-
-
-def fermata(at, rot, long):
-    """The Oruun and Thessil home ship, whole, her lamp lit and her garden in flower."""
-    import home_ship as H
-    s = H.Ship()
-    for part in (s.body, s.crescent, s.prongs, s.engines, s.harbour, s.garden):
-        part()
-    s.beds(("oru_pale", "oru_orchid", "oru_orchid", "neon_pink"))
-    s.roof()
-    s.ring()
-    s.lamp(True)
-    ob = B.fast_mesh(s.g, "fermata")
-    ob.matrix_world = Matrix.Translation(at) @ Euler([math.radians(a) for a in rot], "XYZ").to_matrix().to_4x4() @ Matrix.Scale(long / s.g.shape[0], 4)
-    bpy.context.view_layer.update()
-    return ob
 
 
 def robot(kind, at, yaw, high):

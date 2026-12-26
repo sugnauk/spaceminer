@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ccvq4fx3d3gd2"
-path="res://.godot/imported/splash-fermata.jpg-969823d67db03b15aa1a38882872f677.ctex"
+uid="uid://ccvagomo3ut17"
+path="res://.godot/imported/splash-festival.jpg-17a89704d03d8a3b726eeaa13cfe6d07.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/brand/web/splash-fermata.jpg"
-dest_files=["res://.godot/imported/splash-fermata.jpg-969823d67db03b15aa1a38882872f677.ctex"]
+source_file="res://assets/brand/web/splash-festival.jpg"
+dest_files=["res://.godot/imported/splash-festival.jpg-17a89704d03d8a3b726eeaa13cfe6d07.ctex"]
 
 [params]
 
