@@ -225,6 +225,8 @@ func _choose():
 			continue
 		var far: float = q.distance_to(m)
 		var c := risk(q) * 900.0 + at.distance_to(q) * 0.5 + far * 0.35 + maxf(0.0, far - 460.0) * 3.0 + maxf(0.0, KEEP + 30.0 - far) * 6.0
+		if kind == "sun":                            # not straight through what is coming, to be safe behind it
+			c += (risk(at.lerp(q, 0.35)) + risk(at.lerp(q, 0.7))) * 350.0
 		c -= 60.0 if q == was else 0.0               # it doesn't dither
 		if kind == "ring" and q == was:
 			c += absf(q.x - m.x - 210.0) * 0.9
