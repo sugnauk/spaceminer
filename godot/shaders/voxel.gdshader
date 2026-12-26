@@ -973,7 +973,7 @@ void fragment() {
 		vec2 d3 = vec2(at.x - float(size.x) * 0.5, abs(at.y - float(size.y) * 0.5));
 		d3 = size.y == 532 ? (d3 - vec2(42.0, 35.0)) / vec2(19.0, 40.0) : (d3 - vec2(-6.0, 22.0)) / vec2(66.0, 62.0);      // its cousins have it further back, and their skins are not as wide
 		bool one = size.x > 312;                    // the storm cloud ray's is one heart, deep in its dark middle
-		if (one) d3 = vec2(at.x - float(size.x) * 0.5 - 4.0, at.y - float(size.y) * 0.5) / vec2(44.0, 36.0);
+		if (one) d3 = vec2(at.x - float(size.x) * 0.5 - 18.0, at.y - float(size.y) * 0.5) / vec2(44.0, 36.0);
 		float core = clamp(1.0 - dot(d3, d3) + 0.16 * sin(at.y * 0.55 + at.x * 0.25), 0.0, 1.0);        // hot in the middle, embers at the rim
 		albedo = mix(albedo, mix(vec3(0.80, 0.24, 0.03), vec3(1.0, 0.80, 0.46), core), min(1.0, k3 * 1.4) * (one ? smoothstep(0.02, 0.30, core) : 1.0));
 		emit = max(emit, k3 * mix(one ? 0.0 : 0.45, 1.05, core));

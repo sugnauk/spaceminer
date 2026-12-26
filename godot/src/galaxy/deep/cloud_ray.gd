@@ -974,7 +974,7 @@ func struck(x: Vector2) -> int:
 	var b := c.dot(fwd().orthogonal()) / U
 	var e := Ray.edges(Ray.FORMS.cloud, absf(b))
 	if absf(b) < 160.0 and a < e.x and a > e.y - 8.0:
-		if absf(b) < 34.0 and a > -34.0 and a < 46.0:
+		if absf(b) < 34.0 and a > -26.0 and a < 52.0:
 			return HEART
 		var k := LEFT if b < 0.0 else RIGHT
 		if float(pools[k]) > 0.0 and (goals.now().has(k) or not goals.now().has(HEART)):
@@ -1029,7 +1029,7 @@ func spot(i: int) -> Vector3:
 	var x: Vector3
 	match i:
 		HEART:
-			x = Ray.at(o, Vector3(4, 0, 12))
+			x = Ray.at(o, Vector3(12, 0, 12))
 		TAIL:
 			x = o.line[o.line.size() / 3][0]
 		_:

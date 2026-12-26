@@ -78,6 +78,48 @@ def lightning(x, y, r):
     return far, which
 
 
+def wounds(x, y, r):
+    """What sixty years of its own storms have done to its front edge: a few
+    bites torn out of it, a thin crack running in from each, and one old set of
+    small claw marks. Gives how much is bitten off, and how far every cell is
+    from a crack (1 = its rim)."""
+    bite, far = np.zeros(x.shape), np.full(x.shape, 99.0)
+
+    def line(p, q, w):
+        vx, vy = q[0] - p[0], q[1] - p[1]
+        t = np.clip(((x - p[0]) * vx + (y - p[1]) * vy) / (vx * vx + vy * vy), 0, 1)
+        np.minimum(far, np.hypot(x - p[0] - t * vx, y - p[1] - t * vy) / w, out=far)
+
+    def crack(p, a, long, w, deep=0):
+        while long > 0 and w > .3:
+            st = r.uniform(3, 6)
+            a += r.normal(0, .42)
+            q = (p[0] + math.cos(a) * st, p[1] + math.sin(a) * st)
+            line(p, q, w)
+            if not deep and r.random() < .3:
+                crack(q, a + r.choice([-1, 1]) * r.uniform(.5, 1.0), long * .45, w * .75, 1)
+            p, long, w = q, long - st, w * .92
+
+    def front(b):
+        return float(np.interp(b, np.linspace(0, SPAN, len(LEAD)), LEAD))
+
+    for s in (-1, 1):
+        for i in range(6):
+            at = 32 + (i + r.uniform(.1, .9)) * 116 / 6
+            wide, bit = (r.uniform(5, 8), r.uniform(4, 7)) if i % 3 == 0 else (r.uniform(2.5, 4), r.uniform(1.5, 3))
+            off = (y * s - at) / wide
+            skew = np.where(off < 0, 1.6, .8)          # steep on one side, ragged on the other
+            bite = np.maximum(bite, bit * np.clip(1 - np.abs(off * skew) ** 1.3, 0, 1) * (1 + .22 * np.sin(y * 2.1 + i)))
+            crack((front(at) - bit * .7, at * s), math.pi + s * r.uniform(-1.0, .2), r.uniform(7, 19), r.uniform(.65, 1.0))
+    for i in range(3):                                 # something once had it by the wing
+        p, a = (front(82 + i * 4.5) - 6 - i, 82 + i * 4.5), math.pi + .55
+        for k in range(5):
+            q = (p[0] + 2.8 * math.cos(a), p[1] + 2.8 * math.sin(a))
+            line(p, q, .65 * math.sin(math.pi * (k + 1) / 6.5) + .2)
+            p, a = q, a - .06
+    return bite, far
+
+
 def skin(cell=CELL):
     m = Fine(*SKIN, cell)
     X, Y, Z = m._grid()
@@ -88,6 +130,8 @@ def skin(cell=CELL):
     big, med, fine = plane(m, 34 * n, 31), plane(m, 11 * n, 32), plane(m, max(2, 4 * n), 33)
     r = np.random.default_rng(5)
     lead = flow(LEAD, t) + 3.0 * np.sin(B * .09 + big * 3) * smooth(t, .3, .6)
+    bite, split = wounds(x, y, np.random.default_rng(21))
+    lead = lead - bite
     yy = y + 3.0 * np.sin(x * .07 + big * 4)           # the veil: every strip its own width and length
     edge = np.cumsum(np.concatenate([[0], r.uniform(9, 21, 40)]))
     j = np.clip(np.searchsorted(edge, yy + SPAN) - 1, 0, 39)
@@ -99,20 +143,26 @@ def skin(cell=CELL):
     wing = (x <= lead) & (x >= trail) & (B < SPAN)
     prof = (8.0 * (1 - t) ** 1.3 + 1.0) * np.sqrt(np.clip(1 - np.clip(1 - u / .2, 0, 1) ** 2, 0, 1)) * np.clip(1 - (u - .2) / .9, 0, 1) + .8
     ripple = 1.7 * np.sin(B * .16 + x * .05 + big * 6) * smooth(u, .45, 1.0) * smooth(B, 20, 50)
-    dome = np.interp(x, [-62, -30, 10, 40, 62], [2, 9, 14, 12.5, 4]) * np.exp(-(B / np.interp(x, [-60, 0, 50], [13, 26, 30])) ** 2.2)
-    top = np.where(wing, prof + dome + ripple + .8 * (med - .5), -99)
+    dome = np.interp(x, [-62, -30, 14, 42, 62], [2, 8, 14, 13, 4]) * np.exp(-(B / np.interp(x, [-60, 0, 50], [13, 26, 30])) ** 2.2)
+    top = np.where(wing, prof + dome + ripple + .8 * (med - .5) - 1.5 * np.clip(1.25 - split, 0, 1) + .7 * np.clip(1 - np.abs(split - 1.7) / .6, 0, 1), -99)
     bot = np.where(wing, -prof * .8 - dome * .35 - .4 + ripple, 99)
 
     M = V.M
-    deep = np.clip(dome / 14 + .42 * (1 - t) + .55 * (big - .5) - .45 * np.clip(u - .35, 0, 1), 0, 1) + .16 * (med - .5) + .05 * (fine - .5)
+    deep = np.clip(dome / 14 + .42 * (1 - t) + .55 * (big - .5) - .45 * np.clip(u - .22, 0, 1), 0, 1) + .16 * (med - .5) + .05 * (fine - .5)
     tone = np.select([deep > .62, deep > .36, deep > .17, deep > .02], [M["rc_heart"], M["rc_dark"], M["rc_cloud"], M["rc_cloud2"]], M["rc_pale"]).astype(np.uint8)
-    tone[wing & ((x < trail + 2.2) | (x > lead - 1.4))] = M["rc_pale"]
+    tone[wing & ((x < trail + 2.2) | ((x > lead - 1.4) & (bite < .6)))] = M["rc_pale"]
     tone[wing & (x < trail + 1.0)] = M["rc_hem"]
-    far, which = lightning(x, y, np.random.default_rng(12))
-    lit = wing & (top > bot) & (u > .10 + .05 * med) & ~((x > 26) & (B < 34))      # none over its edge, nor on its face
+    far, which = lightning(x - 11, y, np.random.default_rng(12))
+    lit = wing & (top > bot) & (u > .10 + .05 * med) & ~((x > 33) & (B < 32))      # none over its edge, nor on its face
     for k in range(3):
         tone[lit & (which == k) & (far < 1.0)] = M["rc_halo%d" % (k + 1)]
         tone[lit & (which == k) & (far < .52)] = M["rc_vein%d" % (k + 1)]
+    raw = wing & (bite > .6) & (x > lead - 2.6)         # torn cloth: pale where it frays, dark behind
+    tone[raw] = M["rc_heart"]
+    tone[raw & (x > lead - 1.2)] = M["rc_hem"]
+    scar = wing & (top > bot) & ~((x > 26) & (B < 26))
+    tone[scar & (split >= 1.25) & (split < 2.1) & (med > .42)] = M["rc_cloud2"]       # healed over at its lips
+    tone[scar & (split < 1.25)] = M["rc_heart"]
     under = np.where(med > .5, M["rc_pale"], M["rc_hem"]).astype(np.uint8)
 
     z = Z - MID
