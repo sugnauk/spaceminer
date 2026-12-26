@@ -5,6 +5,7 @@ extends SceneTree
 ## tiles of the whole city. A fourth number sets the city's clock (city_day.gd),
 ## and "shop:cafe:0:23" or "yard:0:0:14" goes to a shop's front or the dock
 ## hands, "clean:0:0:14" or "guard:0:0:22" to somebody on duty,
+## "vx_city_stall:0:2" two rows south of the first of that prop,
 ## "reg:0:0:14" to a regular saying hello, "chat:0:0:14" to people in a group. Add "bench" to print
 ## frame times, "nohud" to hide the HUD, "zoom=1.5" for a wider or closer view than the default.
 
@@ -62,7 +63,7 @@ func _process(_dt: float) -> bool:
 		st.pad = g.landing.assign_pad(key)
 		st.body = str(g.landing.site(key).body)
 		g.landing.resumed = true
-		_open("all" if str(stops[0][0]) in ["shop", "yard", "clean", "guard", "reg", "chat"] else str(stops[0][0]))
+		_open("all" if str(stops[0][0]) in ["shop", "yard", "clean", "guard", "reg", "chat"] or str(stops[0][0]).begins_with("vx_") else str(stops[0][0]))
 	if frame < 30 or g.scenes.busy():
 		since = 0                     # the veil takes a few frames to clear
 		return false
@@ -120,6 +121,11 @@ func _process(_dt: float) -> bool:
 		var l: Array = sc.npcs.filter(func(q): return q.get("ring") != null and is_same(q.ring.who[0], q))
 		l.sort_custom(func(a, b): return a.ring.who.size() > b.ring.who.size())
 		sc.player.p = l[int(n[1])].ring.mid + Vector2(44, 34)
+	elif str(n[0]).begins_with("vx_"):          # model:nth:rows south of it
+		var l: Array = sc.props.filter(func(pr): return str(pr[0]) == n[0])
+		print("%s: %d of them" % [n[0], l.size()])
+		if not l.is_empty():
+			sc.player.p = l[int(n[1]) % l.size()][1] + Vector2(0, n[2] * sc.T)
 	elif str(n[0]) == "yard":
 		sc.player.p = (sc.day.sites[0].a + sc.day.sites[0].b) * 0.5 + Vector2(0, 62)
 	else:
