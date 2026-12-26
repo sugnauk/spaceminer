@@ -63,10 +63,9 @@ func _w() -> float:
 ## v0.218: pictures first: your numbers, what you track as cards with bars,
 ## the apps as tiles that say what is going on in each, then the news.
 func build_home(body: VBoxContainer):
-	var cl: Dictionary = g.goals.corp_level() if g.get("goals") != null else {}
 	var wi := int(g.S.current)
 	body = PageStage.page(ui, body)
-	body.add_child(_front(cl, wi))
+	body.add_child(_front(wi))
 	# alerts the HUD is showing now
 	var alerts: Array = []
 	for c in ui.get("alert_cards") if ui.get("alert_cards") != null else []:
@@ -110,7 +109,7 @@ func build_home(body: VBoxContainer):
 	body.add_child(grid)
 	for i in range(Routes.APPS.size()):
 		var a: Array = Routes.APPS[i]
-		if str(a[0]) != "home":
+		if str(a[0]) != "home" and g.opening.app_open(str(a[0])):
 			grid.add_child(_app_tile(a, i, aw))
 	# galaxy news (10.1)
 	if g.get("news") != null:
@@ -132,7 +131,7 @@ func build_home(body: VBoxContainer):
 	body.add_child(_left(ui.btn("Full log", func(): ui.open("log"), false, "", 8)))
 
 ## Home's top: you and the ship you fly, standing there, and your numbers.
-func _front(cl: Dictionary, wi: int) -> Control:
+func _front(wi: int) -> Control:
 	var w: float = ui.content_size().x - 26.0
 	var narrow := w < 760.0
 	var high := 190.0 if narrow else 250.0
@@ -156,8 +155,6 @@ func _front(cl: Dictionary, wi: int) -> Control:
 	row.add_child(v)
 	var cw := 190.0 if narrow else 280.0
 	var tiles: Array = [_hero(cw, "vx_find_cr", Style.GOLD, "Credits", g.fmt(float(g.S.credits)) + " CR", "%d plans owned" % g.plans.owned_count(), -1.0)]
-	if not cl.is_empty():
-		tiles.append(_hero(cw, "vx_struct_tradeport", Style.CYAN, "Corporation", "LEVEL %d" % int(cl.level), "%s / %s XP" % [g.fmt(cl.xp), g.fmt(cl.next)], float(cl.frac)))
 	for x in tiles:
 		x.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		v.add_child(x)
@@ -280,6 +277,7 @@ func build_people(body: VBoxContainer):
 			sg.add_child(Page.card(ui, Page.cell_w(sg), {"pic": _face(who), "px": Vector2(56, 56), "col": col if col != Style.DIM else Style.STEEL_LIGHT, "title": str(r.name),
 				"tag": pp.name_of(who), "tag_col": Style.DIM, "sub": str(r.pitch), "chips": [[str(r.line), col]]}))
 		body.add_child(sg)
+	load("res://src/ui/captain_ui.gd").section(ui, body)
 	var dir: Array = pp.directory()
 	for grp in dir:
 		body.add_child(ui.header(str(pp.ROLE_NAMES.get(grp[0], grp[0]))))
@@ -339,7 +337,7 @@ func build_insurance(body: VBoxContainer):
 	body.add_child(ui.header("If you died now"))
 	var you: String = ls.text(ls.carried(), 8)
 	var ship: String = "" if ls.capital_away() else ls.text(ls.stowed_aboard(), 8)
-	body.add_child(ui.wrap_lbl("On you, waiting %d minutes where you fall if you die on foot, gone if your ship blows up: %s" % [int(ls.BOX_TIME / 60.0), you if you != "" else "nothing"], 8, Style.TEXT, _w()))
+	body.add_child(ui.wrap_lbl("On you, waiting %d minutes where you fall if you die on foot, gone with your ship unless you eject in time: %s" % [int(ls.BOX_TIME / 60.0), you if you != "" else "nothing"], 8, Style.TEXT, _w()))
 	body.add_child(ui.wrap_lbl("Lost if your ship goes too: %s, and all cargo in its hold" % (ship if ship != "" else "nothing in its lockers"), 8, Style.TEXT, _w()))
 	body.add_child(ui.wrap_lbl("Always safe: your credits, station storage, and your base's armoury, safe and cargo bay", 8, Style.GOOD, _w()))
 	for b in g.loadout.boxes():
@@ -576,6 +574,8 @@ func build_ships(body: VBoxContainer):
 	var by := {}
 	var order: Array = []
 	for i in range(g.db.data.HULLS.size()):
+		if not g.purchases.listed(i):
+			continue
 		var h: Dictionary = g.db.hull(i)
 		var br: String = ui.w_ship.main_brand(h)
 		if not by.has(br):

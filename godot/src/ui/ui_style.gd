@@ -1,5 +1,5 @@
 extends RefCounted
-## Galaxy at Large UI kit: the one place the interface's look is defined.
+## Interstellar Contractor UI kit: the one place the interface's look is defined.
 ## "Ice glass": dark blue glass, a thin teal keyline, ice-white for whatever
 ## is lit or picked, and voxel icons. No orange: Angus ruled it out for menus.
 ## Use it from any screen (HUD, command windows, exchange shop panels) so the

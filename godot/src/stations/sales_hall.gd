@@ -172,6 +172,8 @@ static func scene_for(game, o := {}) -> String:
 ## Enter the hall: through the exchange host when docked, else as the
 ## "sales_hall" scene mode. Returns false while something else is running.
 static func enter(game, o := {}) -> bool:
+	if game.first_ship.shut():       # not before your own first ship is finished
+		return false
 	var scene := scene_for(game, o)
 	var ex = game.get("exchange")
 	if ex != null and ex.get("node") != null:
@@ -294,7 +296,7 @@ func desk_groups() -> Array:
 	for zd in ZONES:
 		var l: Array = []
 		for i in range(g.db.data.HULLS.size()):
-			if main_brand(g.db.hull(i)) == str(zd.brand):
+			if main_brand(g.db.hull(i)) == str(zd.brand) and g.purchases.listed(i):
 				l.append(i)
 		out.append({"name": str(zd.brand), "col": Color(str(zd.col)), "hulls": l})
 	return out
@@ -461,6 +463,7 @@ func build_tiles():
 		var ch: Dictionary = c
 		var b = Voxel.Baked.new(vox, ch.rect, func(v): _draw_tiles(v, ch))
 		b.calm = true
+		b.roam = true
 		world.add_child(b)
 		world.move_child(b, at)
 		at += 1
@@ -590,7 +593,7 @@ func build_zone(z: int):
 	var partner: Array = []
 	for i in range(g.db.data.HULLS.size()):
 		var h: Dictionary = g.db.hull(i)
-		if capital(h):
+		if capital(h) or not g.purchases.listed(i):
 			continue
 		if main_brand(h) == str(zd.brand):
 			mine.append(i)

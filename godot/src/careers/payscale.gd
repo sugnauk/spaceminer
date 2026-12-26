@@ -28,10 +28,6 @@ var g
 const RATE := [800.0, 1800.0, 3500.0, 5500.0, 8000.0]
 const FOUND := [1.0, 2.0, 3.8, 6.0, 9.0]
 const RANK_NAMES := ["Starter", "Early", "Mid", "Upper", "Late"]
-## Corporation XP per credit earned on a contract. Pay rose with v0.26, so
-## XP per credit falls as the tier rises to keep levels at their old pace.
-const XP_PER_CR := 1.0 / 30.0
-
 func _init(game):
 	g = game
 
@@ -75,11 +71,6 @@ func cost_mult(hid := -1) -> float:
 	var h: Dictionary = g.db.hull(hid)
 	var v := float(h.get("value", h.get("rebuy", h.get("price", 0.0))))
 	return maxf(1.0, sqrt(v / 10000.0))
-
-## Corporation XP for credits earned on contracts: the same XP per minute at
-## every tier, so levels keep pace with play time instead of with pay.
-func xp_for(credits: float, tier := 0) -> float:
-	return credits * XP_PER_CR * rate(0) / rate(tier)
 
 ## Round to 2-3 significant figures (3,240 -> 3,250; 187,400 -> 187,000).
 static func tidy(x: float) -> float:

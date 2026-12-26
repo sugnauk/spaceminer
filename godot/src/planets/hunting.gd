@@ -21,6 +21,7 @@ extends RefCounted
 ## SURFACE_TYPES.hunt) keeps its terms in m.hunt: see terms().
 
 const Biomes := preload("res://src/planets/biomes.gd")
+const HitShape := preload("res://src/core/hit_shape.gd")
 const Beasts := preload("res://src/planets/beasts.gd")
 const HerdLife := preload("res://src/planets/herd_life.gd")
 const CrateLoot := preload("res://src/onfoot/crate_loot.gd")
@@ -275,11 +276,16 @@ func hand_over() -> bool:
 func reach(a: Dictionary) -> float:
 	return float(fauna.SPEC[a.kind][6]) * a.k + 6.0
 
+## How far its body reaches towards a point (reach() is how close it has to be to bite).
+func wide(a: Dictionary, to: Vector2) -> float:
+	var h := HitShape.beast(a, reach(a))
+	return maxf(reach(a), HitShape.edge(h[1], h[2], to - (a.p as Vector2)))
+
 func on_line(p: Vector2, q: Vector2) -> Dictionary:
 	var best := INF
 	var out := {}
 	for a in fauna.beasts:
-		if a.has("hp") and not Beasts.safe(a) and a.p.distance_squared_to(p) < best and Geometry2D.get_closest_point_to_segment(a.p, p, q).distance_to(a.p) < reach(a):
+		if a.has("hp") and not Beasts.safe(a) and a.p.distance_squared_to(p) < best and HitShape.on_line(HitShape.beast(a, reach(a)), p, q):
 			best = a.p.distance_squared_to(p)
 			out = a
 	return out
@@ -290,7 +296,7 @@ func shot(b: Dictionary, q: Vector2):
 	if a.is_empty() or (b.get("wild", []) as Array).any(func(o): return is_same(o, a)):
 		return
 	var dir: Vector2 = (b.v as Vector2).normalized()
-	sc.acts.splash(a.p - dir * 6.0, dir.angle(), sc.GUN_H)
+	sc.acts.splash(a.p - dir * (wide(a, a.p - dir) - 8.0), dir.angle(), sc.GUN_H)
 	if float(b.get("knock", 0.0)) > 0.0 and float(a.max) < 120.0:
 		a.p = sc.move(a.p, dir * float(b.knock), float(fauna.SPEC[a.kind][6]))
 	hurt(a, float(b.dmg), b.get("from", sc.player.p))
@@ -306,7 +312,7 @@ func swing(r: float, arc: float, dmg: float) -> bool:
 		if not a.has("hp") or Beasts.safe(a):
 			continue
 		var d: Vector2 = a.p - sc.player.p
-		if d.length() < r + reach(a) and absf(angle_difference(sc.aim.angle(), d.angle())) < arc:
+		if d.length() < r + wide(a, sc.player.p) and absf(angle_difference(sc.aim.angle(), d.angle())) < arc:
 			hit = true
 			hurt(a, dmg, sc.player.p)
 	return hit

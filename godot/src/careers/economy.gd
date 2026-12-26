@@ -361,12 +361,6 @@ func _make_contract() -> Dictionary:
 	o.reward = reward
 	return o
 
-## The pay tier a contract was priced at (payscale.gd), for its XP.
-func contract_tier(o: Dictionary) -> int:
-	if str(o.get("kind", "")) == "combat":
-		return g.ladder.pay_tier(int(o.get("rung", 0)))
-	return int(o.get("tier", 0))
-
 func faction_name(key: String) -> String:
 	if g.factions.is_ai(key):
 		return str(g.factions.def(key).name)
@@ -377,6 +371,8 @@ func faction_name(key: String) -> String:
 ## Who posted a board offer: a Concord body by name with its faction
 ## ("Kepler Mining Authority (Concord)"), else the faction.
 func poster_name(o: Dictionary) -> String:
+	if o.has("captain"):
+		return str(g.captains.who(int(o.captain)).name)
 	var org := str(o.get("org", ""))
 	var fac := str(o.get("faction", ""))
 	if fac == "" and str(o.get("who", "")) != "":
@@ -473,6 +469,8 @@ func complete(o: Dictionary):
 		g.wjobs.done(o)
 	g.earn(float(r.credits) + extra)
 	g.casting.thank(o)
+	if o.has("captain"):
+		g.captains.job_done(o)
 	for k in r.items:
 		g.S.stock[int(k)] = int(g.S.stock[int(k)]) + int(r.items[k])
 	if r.has("blueprint"):
@@ -494,9 +492,7 @@ func complete(o: Dictionary):
 	g.audio.play("contract", Vector2.ZERO)
 	g.audio.score.job(true)
 	if g.goals:
-		var xp: float = roundf(g.pay.xp_for(float(r.credits), contract_tier(o)) + 40.0)
-		g.goals.add_xp(xp)
-		g.goals.toast("contract", "Mission complete", "+" + g.fmt(float(r.credits)) + " CR · +" + str(int(xp)) + " XP", Color("#7be07b"))
+		g.goals.toast("contract", "Mission complete", "+" + g.fmt(float(r.credits)) + " CR", Color("#7be07b"))
 	if int(g.S.contracts.done) >= 10:
 		g.progress.unlock_achievement("contracts10")
 	if o.has("run"):

@@ -67,7 +67,7 @@ from street import text  # noqa: E402
 BAYS = (-10.5, 0.0, 10.5)
 RACK_LIFT = 3
 CASE_BED = 8
-COUNTER_BED = 6
+COUNTER_BED = 9
 MANNEQUIN_LIFT = 3
 TAU = math.tau
 
@@ -294,7 +294,7 @@ def build_case_lid():
     return m
 
 
-COUNTER = (34, 12, 11)
+COUNTER = (34, 12, 14)
 
 
 def build_counter():
@@ -306,31 +306,31 @@ def build_counter():
     m.box(-16, -4.5, 0, 16, 5, 1, "dark")
     m.box(-16, -5, 1, 16, 5, COUNTER_BED, "white")
     for x in BAYS:
-        m.sink(x - 4.7, x + 4.7, 1.5, 3.2, -5, 0.5, "white2")
-        plate(m, x, -5.5, 1.5, 3.5)
-    m.box(-16, -5.5, 3.5, 16, -5, 4.5, "orange")
-    m.box(-16, -5.5, 4.5, 16, -5, 5, "orange2")
+        m.sink(x - 4.7, x + 4.7, 1.5, 6.2, -5, 0.5, "white2")
+        plate(m, x, -5.5, 1.5, 6.5)
+    m.box(-16, -5.5, 6.5, 16, -5, 7.5, "orange")
+    m.box(-16, -5.5, 7.5, 16, -5, 8, "orange2")
     for x0 in (-17, 16):
-        m.block(x0, -6, 0, x0 + 1, 6, 9, "gunmetal", 0.3)
-        m.box(x0, -6, 3, x0 + 1, 6, 4, "orange")
-        m.box(x0, -6, 8.5, x0 + 1, 6, 9, "steel2")
-    m.box(-16, -5, 5, 16, 5, COUNTER_BED, "steel")
-    m.box(-15.5, -4.5, 5, 15.5, 4.5, COUNTER_BED, "red_dark")
+        m.block(x0, -6, 0, x0 + 1, 6, 12, "gunmetal", 0.3)
+        m.box(x0, -6, 6, x0 + 1, 6, 7, "orange")
+        m.box(x0, -6, 11.5, x0 + 1, 6, 12, "steel2")
+    m.box(-16, -5, 8, 16, 5, COUNTER_BED, "steel")
+    m.box(-15.5, -4.5, 8, 15.5, 4.5, COUNTER_BED, "red_dark")
     for x in BAYS:
-        m.block(x - 4.5, -3, 5.5, x + 4.5, 3, 6, "red2", 1.0)
-        m.box(x - 4.5, -4.5, 5.5, x + 4.5, -4, 6, "lamp_white")
+        m.block(x - 4.5, -3, 8.5, x + 4.5, 3, 9, "red2", 1.0)
+        m.box(x - 4.5, -4.5, 8.5, x + 4.5, -4, 9, "lamp_white")
         for y in (-3, 0, 3):
-            m.box(x - 4.2, y - 0.25, 5.5, x + 4.2, y + 0.25, 6, "red_dark")
-    m.box(-16.5, 5, COUNTER_BED, 16.5, 6, 9, "gunmetal")
-    m.box(-16.5, 4.5, 8.5, 16.5, 6, 9, "steel2")
-    m.block(10, 3.5, 9, 15, 6, 9.5, "gunmetal2", 0.4)                       # the till
-    m.block(10.5, 5, 9.5, 14.5, 5.5, 11, "gunmetal2", 0.3)
-    m.box(11, 4.5, 9.5, 14, 5, 11, "cyan_dim")
+            m.box(x - 4.2, y - 0.25, 8.5, x + 4.2, y + 0.25, 9, "red_dark")
+    m.box(-16.5, 5, COUNTER_BED, 16.5, 6, 12, "gunmetal")
+    m.box(-16.5, 4.5, 11.5, 16.5, 6, 12, "steel2")
+    m.block(10, 3.5, 12, 15, 6, 12.5, "gunmetal2", 0.4)                       # the till
+    m.block(10.5, 5, 12.5, 14.5, 5.5, 14, "gunmetal2", 0.3)
+    m.box(11, 4.5, 12.5, 14, 5, 14, "cyan_dim")
     for x in (10.5, 11.5, 12.5, 13.5):
-        m.box(x, 4, 9.5, x + 0.5, 4.4, 10, "stencil")
-    m.block(6.5, 4.5, 9, 8.5, 6, 10, "dark", 0.3)                           # card reader
-    m.box(7, 4.5, 9.5, 8, 5, 10, "lamp_green_dim")
-    L.add(m, 12.5, 4.5, 9, "cyan_dim")
+        m.box(x, 4, 12.5, x + 0.5, 4.4, 13, "stencil")
+    m.block(6.5, 4.5, 12, 8.5, 6, 13, "dark", 0.3)                           # card reader
+    m.box(7, 4.5, 12.5, 8, 5, 13, "lamp_green_dim")
+    L.add(m, 12.5, 4.5, 12, "cyan_dim")
     L.finish(m, beacon=False)
     return m
 
@@ -339,16 +339,16 @@ def build_counter_lid():
     """Glass counter lid: a slim front rail and glints on the panes."""
     m = V.Model(*COUNTER)
     m.soft = False
-    m.box(-16.5, -6, 8.5, 16.5, -5.5, 9, "bare_metal")
-    m.box(-16.5, -6, COUNTER_BED, 16.5, -5.5, 6.5, "steel2")
+    m.box(-16.5, -6, 11.5, 16.5, -5.5, 12, "bare_metal")
+    m.box(-16.5, -6, COUNTER_BED, 16.5, -5.5, 9.5, "steel2")
     for x in (-5.5, 5):
-        m.box(x, -6, 6, x + 0.5, -5.5, 9, "steel")
+        m.box(x, -6, 9, x + 0.5, -5.5, 12, "steel")
     for gx, n in ((-14.5, 4), (-13.5, 3), (1, 4), (2, 2), (12, 3)):
         for k in range(n):
-            m.box(gx + k * 0.5, -6, 6.5 + k * 0.5, gx + k * 0.5 + 0.5, -5.5, 7 + k * 0.5, "helix_white")
+            m.box(gx + k * 0.5, -6, 9.5 + k * 0.5, gx + k * 0.5 + 0.5, -5.5, 10 + k * 0.5, "helix_white")
     for gx in (-15, 7, 8):
         for k in range(4):
-            m.box(gx + k * 0.5, -3 - k * 0.5, 8.5, gx + k * 0.5 + 0.5, -2.5 - k * 0.5, 9, "helix_white")
+            m.box(gx + k * 0.5, -3 - k * 0.5, 11.5, gx + k * 0.5 + 0.5, -2.5 - k * 0.5, 12, "helix_white")
     return m
 
 

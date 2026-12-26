@@ -37,6 +37,12 @@ func clear():
 	said.clear()
 	view.visible = false
 
+## Whoever is talking stops: a window has opened where the words were.
+func hush():
+	queue.clear()
+	cur = {}
+	view.visible = false
+
 ## Say a line. `now` cuts off whoever is talking; `model` is a voxel model
 ## to show as the speaker (Glim, the tutorial's guide).
 func say(who: String, from: String, text: String, col: Color, foe := false, now := false, model := ""):
@@ -76,11 +82,14 @@ func _start(l: Dictionary):
 	l.pic = picture(str(l.who))
 	g.audio.play("discover", Vector2.ZERO, -14.0)
 
-## One of your own crew: themselves, head and shoulders.
+## One of your own crew, or a captain (galaxy/captains.gd): themselves, head and shoulders.
 func _crew_face(who: String):
 	var c: Array = g.crew.list().filter(func(x): return str(x.name) == who)
 	if c.is_empty():
-		return
+		var i: int = g.captains.by_name(who)
+		if i < 0:
+			return
+		c = [g.captains.who(i).who]
 	face = Control.new()
 	face.clip_contents = true
 	face.size = Vector2(68, H - 20)

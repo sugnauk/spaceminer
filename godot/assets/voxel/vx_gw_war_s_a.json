@@ -1,0 +1,12 @@
+{
+ "name": "vx_gw_war_s_a",
+ "voxel": 1.5,
+ "w": 32,
+ "h": 11,
+ "pad": 1,
+ "depth": 25,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

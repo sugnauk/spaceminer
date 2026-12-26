@@ -384,6 +384,8 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 	if t.has("deep"):
 		g.deep.struck(t, amt)          # a giant's weak place (galaxy/deep/)
 		return false
+	if t.get("pact", false) and t.has("react") and not (g.pilot.weapons_free and int(g.pilot.lock_id) == int(t.id)):
+		return false                   # a stray shot at somebody helping you (reactions.gd)
 	# shooting police or a lawful ship is a crime (the law decides if anyone saw)
 	var lawful_victim: bool = t.get("police", false) or not (foe_of_player(t) or t.get("parley", false))
 	if lawful_victim and g.get("law") != null and not t.get("assaulted", false):
@@ -507,6 +509,8 @@ func destroy(wi: int, s: Dictionary):
 	w.warships.erase(s)
 	if s.get("hauler", false) and g.get("base") != null:
 		g.base.on_lost(s)
+	if s.has("captain"):
+		g.captains.shot_down(wi, s)
 	if s.get("flagship", false) and g.get("flagship") != null:
 		g.flagship.on_lost(s)
 	if s.has("bay_wing") and g.get("flagship") != null:
@@ -534,8 +538,6 @@ func destroy(wi: int, s: Dictionary):
 		g.kith.harmed(s, "kill")
 	if g.get("jobs") != null:
 		g.jobs.on_kill(s)
-	if (s.get("by_player", false) if line else hostile(str(s.fac), "you")) and g.get("goals") != null:
-		g.goals.on_kill(float(cls(str(s.cls)).cost), s.p if wi == int(g.S.current) and not g.smoke else null)
 	# automatic reinforcement: replace losses where a shipyard and parts allow
 	if str(s.fac) == "you" and not s.has("from"):
 		var fl: Dictionary = navy().fleets[clampi(int(s.fleet), 0, navy().fleets.size() - 1)]
@@ -1041,8 +1043,6 @@ func salvage(wi: int, x: Dictionary):
 	g.S.stats["salvaged"] = int(g.S.stats.get("salvaged", 0)) + 1
 	if g.get("salvage") != null:
 		g.salvage.on_wreck(x)
-	if g.get("goals") != null:
-		g.goals.on_salvage(float(c.cost), x.p if not g.smoke else null)
 	var fac := str(x.fac)
 	var n2 := navy()
 	var gain := 2 if SIZE[str(x.cls)] in ["heavy", "capital"] else 1
@@ -1167,6 +1167,9 @@ func step_player(wi: int, dt: float, trigger: bool):
 	if flag_down():
 		if g.get("battle") != null and g.battle.pod_on():
 			g.battle.step_pod(dt)      # shot down in a fleet battle
+			return
+		if g.epod.on():
+			g.epod.step(dt, g.input_dir)      # the way out of a lost ship
 			return
 		g.S.relaunch = float(g.S.relaunch) - dt
 		g.S.player = Vector2(0, 60)

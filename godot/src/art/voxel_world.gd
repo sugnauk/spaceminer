@@ -7,6 +7,7 @@ extends RefCounted
 const Keepsakes := preload("res://src/stations/keepsakes.gd")
 const BaseDeck = preload("res://src/stations/base_deck.gd")
 const Voxel = preload("res://src/art/voxel.gd")
+const Packed := preload("res://src/art/packed_tex.gd")
 const Refit = preload("res://src/core/refit.gd")
 const HullFit = preload("res://src/art/hull_fit.gd")
 const VOXEL := 1.5
@@ -95,6 +96,8 @@ func has_hull() -> bool:
 func ship_shown() -> bool:
 	if g.get("battle") != null and g.battle.pod_on():
 		return false          # you are in the escape pod (fleet_battle.gd)
+	if g.epod.on():
+		return false
 	return has_hull() and not (g.get("photo") != null and g.photo.hiding_self())
 
 ## v0.24 hull models are built at true scale per class (0.18 m per voxel
@@ -198,6 +201,7 @@ func draw_layer(v):
 				draw_struct(v, b)
 	g.universe.draw_voxel(v, wi)
 	g.salvage.draw_voxel(v, wi)
+	g.watch.draw_voxel(v, wi)
 	g.life.draw_voxel(v)
 	g.factions.draw_voxel(v, wi)
 	g.combat_view.draw_voxel(v, wi)
@@ -214,7 +218,6 @@ func draw_layer(v):
 		g.ground.draw_voxel(v, wi)
 	if g.get("fuel") != null:
 		d.draw_rescue_voxel(v)
-	d.draw_development_voxel(v)
 	if has_grinder():
 		for c in crushers():
 			if d.visible(c, 60):
@@ -1170,7 +1173,17 @@ var rock_img := {}    # "variant|n" -> Image, kept so mining a rock needn't buil
 ## A finished image from the loader (or built here).
 func keep_rock(key: String, img: Image):
 	rock_img[key] = img
-	rock_cache[key] = ImageTexture.create_from_image(img)
+	rock_cache[key] = null if lean else ImageTexture.create_from_image(img)      # a phone: once it is drawn
+
+var lean: bool = Packed.lean()
+
+## On foot no rock is drawn: a phone lets their pictures go (the images stay).
+func rest_rocks():
+	if not lean:
+		return
+	for key in rock_cache:
+		rock_cache[key] = null
+	rock_info.clear()
 
 ## The image of variant k at n, or null while the loader is still building it.
 func rock_tex(k: int, n: int, s: float):
@@ -1182,6 +1195,8 @@ func rock_tex(k: int, n: int, s: float):
 			ld.want_rock(k, s, n)
 			return null
 		keep_rock(key, build_rock_image(volume(k), s, n))
+	if rock_cache[key] == null:
+		rock_cache[key] = ImageTexture.create_from_image(rock_img[key])
 	return rock_cache[key]
 
 ## Per-rock draw data that only changes with the rock's size and the zoom:
@@ -2321,6 +2336,13 @@ func thumb(name: String, size := Vector2i(128, 72), angle := -0.55, tint := Colo
 	thumb_root.add_child(vp)
 	thumbs[key] = vp
 	return vp.get_texture()
+
+## Forget the pictures of a model that looks different now.
+func drop_thumbs(name: String):
+	for k in thumbs.keys():
+		if str(k).begins_with(name + "|"):
+			thumbs[k].queue_free()
+			thumbs.erase(k)
 
 func hull_thumb(i: int, size := Vector2i(128, 72), angle := -0.55, tilt := THUMB_TAN) -> Texture2D:
 	var t := paint_tint() if i == int(g.S.hull_id) else Color(0, 0, 0, 1)

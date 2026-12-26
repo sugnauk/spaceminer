@@ -81,6 +81,8 @@ func free_copies(i: int) -> int:
 
 ## Why you can't buy another copy ("" = you can).
 func spare_lock(i: int) -> String:
+	if g.first_ship.sales_lock() != "":
+		return g.first_ship.sales_lock()
 	if not g.S.hull_owned.has(i):
 		return "Buy the first one"
 	if g.purchases.rentals.is_rented(i):

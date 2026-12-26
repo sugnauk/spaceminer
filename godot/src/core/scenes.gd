@@ -254,6 +254,7 @@ func _mount(name: String, opts: Dictionary):
 	mode = name
 	mode_opts = opts
 	_space_visible(false)
+	_rest(true, bool(def.get("far", false)) or opts.has("run"))
 	var path := str(def.scene)
 	if path != "":
 		var res = ResourceLoader.load_threaded_get(path)
@@ -298,7 +299,22 @@ func _unmount():
 		g.save_t = g.AUTOSAVE_EVERY       # what happened in there is saved at once
 	mode = ""
 	mode_opts = {}
+	_rest(false, false)
 	_space_visible(true)
+
+## A phone has little graphics memory: on foot it lets go of the pictures only
+## space shows. The planet itself goes only for a mode registered with "far":
+## most places leave straight for a view of it, and it takes a moment to draw.
+func _rest(on: bool, planet: bool):
+	if g.get("loader") != null:
+		g.loader.moved(on)
+	if on and g.vworld:
+		g.vworld.rest_rocks()
+	if g.bg:
+		g.bg.giant_hd.rest(on)
+		g.bg.moon_hd.rest(on)
+	if g.planet_view:
+		g.planet_view.hd.rest(planet)
 
 func _space_visible(on: bool):
 	g.visible = on

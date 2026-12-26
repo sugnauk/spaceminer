@@ -1,21 +1,26 @@
 extends CanvasLayer
 ## Guided start (v0.26, issue #99; rebuilt as a tour in v0.283): the first
 ## half hour of a new game. Glim, the base's lantern bot (guide_bot.gd), leads
-## you round your base, you pick one of three very easy jobs at the holo
-## table (first_job.gd), fly it, and spend the pay at the nearest station.
+## you round your base, you take a very easy job at the holo table
+## (first_job.gd), fly it, and spend the pay at the nearest station. Four more
+## jobs follow, each for one part of your first ship (first_ship.gd).
 ##
-##   base      pick a home base (the chooser in win_menus.gd)
+##   base      see where your home base is (choose_base() in win_menus.gd)
 ##   walk      you wake beside your ship in its bay: walk
 ##   tour      follow Glim round the base, a stop per room (TOUR)
-##   pick      pick a first job at the holo table (or from the card, in space)
+##   pick      take the first job at the holo table (or from the card, in space)
 ##   board     walk up the ramp and take the pilot seat
 ##   launch    out through the roof over your bay
 ##   fly       thrust, turn, (with an afterburner fitted) boost, and cruise
 ##   job       do the job: the autopilot takes you there and hands you the
 ##             stick when it matters
 ##   station   fly to the nearest station and dock
-##   deck      off the ship and up the lift to its main deck
+##   fit       docked: the part the job earned goes on, with a card about it
+##             (fitted_card.gd)
+##   deck      off the ship and up the lift to its main deck (first visit)
 ##   shop      Glim shows you SHOPS; look round each and buy one thing
+##   next      take the next job from the card; then board, launch, job,
+##             station and fit again until the ship is finished
 ##   careers   what to do next, a button into each career's app
 ##   done
 ##
@@ -26,24 +31,27 @@ extends CanvasLayer
 ## Losing the free starter costs no wait until it is done (free_ship()).
 ## An objective card shows the step everywhere, with a marker and Glim's trail
 ## on foot and the waypoint in space, and a Skip button. Key names come from the bindings and follow a pad. Skipping leaves
-## you with a base (Kepler Yard when none was picked) and a normal game.
+## you with a base (Kepler Yard, START_BASE) and a normal game.
+##
+## What else opens, and when, is opening.gd.
 ##
 ## State: S.guided (store). The default is "done", so older saves never enter
 ## it; a new game (or Start fresh) calls start_new(). Saves that stopped in
 ## the older tutorial carry on at the nearest step (OLD_STEPS).
 
 const FirstJob := preload("res://src/progression/first_job.gd")
+const FittedCard := preload("res://src/progression/fitted_card.gd")
 const GuideBot := preload("res://src/progression/guide_bot.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 
 var g
 var store_key := "guided"
 
-const STEPS := ["base", "walk", "tour", "pick", "board", "launch", "fly", "job", "station", "deck", "shop", "careers"]
+const STEPS := ["base", "walk", "tour", "pick", "board", "launch", "fly", "job", "station", "fit", "deck", "shop", "next", "careers"]
 const OLD_STEPS := {"debrief": "careers", "lift": "board", "contract": "pick", "kill": "job", "land": "station", "ground": "station", "dock": "station"}
 ## The card's heading: which chapter a step belongs to.
-const CHAPTERS := ["YOUR BASE", "YOUR FIRST JOB", "FLYING", "THE STATION", "SHOPPING"]
-const CHAPTER := {"walk": 0, "tour": 0, "pick": 1, "board": 1, "launch": 1, "fly": 2, "job": 2, "station": 3, "deck": 3, "shop": 4}
+const CHAPTERS := ["YOUR BASE", "YOUR FIRST JOB", "FLYING", "THE STATION", "SHOPPING", "YOUR SHIP"]
+const CHAPTER := {"walk": 0, "tour": 0, "pick": 1, "board": 1, "launch": 1, "fly": 2, "job": 2, "station": 3, "fit": 3, "deck": 3, "shop": 4, "next": 5}
 ## The tour, in walking order: [station kind (home_base.gd), marker, what the
 ## card says on the way, what Glim says when you get there, the card's tip].
 const TOUR := [
@@ -66,8 +74,8 @@ const FLY_D := 450.0            # world units flown
 const TURN_A := PI              # radians turned in flight
 const BOOST_T := 0.8            # seconds of afterburner
 const CRUISE_T := 1.0           # seconds at cruise speed
-const ENGAGE_D := {"drone": 650.0, "mine": 170.0, "repair": 80.0}      # the autopilot hands back the stick this close
-const DEFAULT_BASE := 0         # base.OPTIONS index picked when you skip
+const ENGAGE_D := {"drone": 650.0, "mine": 170.0, "repair": 80.0, "find": 220.0, "haul": 80.0}      # the autopilot hands back the stick this close
+const START_BASE := 0           # base.OPTIONS index where every new game starts
 ## What next, on the last card: [id, name, one line, page to open].
 const CAREERS := [
 	["combat", "Combat", "Hunt pirates for pay, from lone drones to warlords.", "c_combat"],
@@ -86,7 +94,8 @@ var sub: Label
 var act_btn: Button
 var skip_btn: Button
 var marker: Control
-var picker = null               # the three first jobs, while open
+var picker = null               # the five opening jobs, while open
+var fitted = null               # the card about the part just fitted, while open
 var seen_inside := false        # an on-foot scene has been up since the step began
 var last_p = null               # flight sampling
 var last_face := 0.0
@@ -108,7 +117,7 @@ func _init(game):
 
 func store_default() -> Dictionary:
 	return {"step": "done", "contract": -1, "job": "", "pay": 0.0, "done0": 0, "flown": 0.0, "turned": 0.0, "boosted": 0.0, "cruised": 0.0, "skipped": false,
-		"stop": 0, "shops": [], "bought": false, "career": "", "routed": false, "handed": false, "said": [], "back": ""}
+		"stop": 0, "shops": [], "bought": false, "career": "", "routed": false, "handed": false, "said": [], "back": "", "jobs": 0, "seen_shops": false}
 
 func store_migrate(s: Dictionary, _from_version: int):
 	var sec = s.get(store_key, {})
@@ -149,16 +158,21 @@ func set_step(k: String):
 		"tour":
 			say("tour", "Morning, pilot! I'm Glim, I look after the lights here. Follow me and I'll show you round your base.")
 		"pick":
-			say("pick", "Last stop: the holo table. That's where the work comes in. I've put three nice easy ones up for you.")
+			say("pick", "Last stop: the holo table. That's where the work comes in. There's a short one up for you, and it earns a part for your ship.")
 		"board":
-			say("board", "Good pick! I'm coming along. Your ship's in the hangar, up the ramp.")
+			say("board", "Off we go! I'm coming along. Your ship's in the hangar, up the ramp.")
 		"job":
-			say("job", str({"repair": "There's our satellite. Pull up beside it and hold still, the drone knows what to do.",
+			say("job_" + str(s.job), str({"find": "It was last seen round here, then it went quiet. Your new scanner will find it.",
+				"haul": "Somebody's container, all alone out here. Pull up beside it and the winch does the rest.",
+				"repair": "There's our satellite. Pull up beside it and hold still, the drone knows what to do.",
 				"mine": "That rock has our ore in it. Hold the laser on it until it cracks.",
 				"drone": "One drone, all alone. Keep moving and keep shooting."}.get(str(s.job), "")))
 		"station":
 			route_station()
-			say("station", "Paid! Now the fun part. Let's go and spend it, the station's not far.")
+			if jobs_done() <= 1:
+				say("station", "Paid! And there's a scanner waiting for your ship. The station's not far.")
+			else:
+				say("station_%d" % jobs_done(), "Done! Back to the station, there's a new part to put on.")
 		"shop":
 			purse = float(g.S.credits)
 			say("shop", "Look at it all! I'll show you three shops worth knowing. Buy something nice, you've earned it.")
@@ -190,8 +204,10 @@ func on_begin(loaded: bool):
 	elif loaded:
 		resume()
 
-## A brand new game: the guided start begins with the base chooser.
+## A brand new game: the guided start begins with the home base card.
 func start_new():
+	g.first_ship.begin()
+	g.opening.begin()
 	set_step("base")
 	g.ui.choose_base()
 
@@ -213,35 +229,36 @@ func resume():
 					set_step(seat_back("board"))
 				g.exchange.enter_base()
 
-## The chooser's answer: set up the base, then either wake in it (guided)
-## or start playing straight away.
-func pick(i: int, guided := true):
+## The home base card's answer: set up the base and wake in it.
+func pick(i: int):
 	if not g.base.choose(i):
-		return
-	if not guided:
-		finish(true)
 		return
 	set_step("walk")
 	g.exchange.enter_base()
 
-## Skip the rest (the chooser's Skip button, the card, or settings).
+## Skip the rest (the home base card's Skip button, the card, or settings).
 func skip():
 	if not active():
 		return
 	if g.ui.modal.visible:
 		g.ui.modal.hide()
 	if not g.base.chosen():
-		g.base.choose(DEFAULT_BASE)
+		g.base.choose(START_BASE)
 	finish(true)
 
 func finish(skipped := false):
 	var s := st()
 	s.step = "done"
 	s.skipped = skipped
+	if not g.first_ship.complete():
+		g.first_ship.finish()
+	g.opening.tutorial_over(skipped)
 	g.travel_events.start_safe()
 	bot.off()
 	if picker != null:
 		picker.close()
+	if fitted != null:
+		fitted.close()
 	if skipped:
 		g.notify("Tutorial skipped. Work is waiting in the Wristlink's Contracts app (%s)." % key("win_contracts", "J"), Color("#f6e3a6"))
 	else:
@@ -256,11 +273,12 @@ func finish(skipped := false):
 ## and says so; otherwise the table is the Contracts app as always. Opened
 ## early, the tour carries on from the same stop afterwards.
 func open_picker() -> bool:
-	if not active() or not step() in ["walk", "tour", "pick"] or not job().is_empty():
+	if not active() or not step() in ["walk", "tour", "pick", "next"] or not job().is_empty():
 		return false
 	if picker != null:
 		return true
 	var room = scene()
+	g.comms.hush()
 	picker = FirstJob.new(g, room)
 	picker.closed.connect(func(): picker = null)
 	if room != null and room.has_method("open_modal"):
@@ -280,7 +298,7 @@ func take_job(key_: String) -> bool:
 	s.job = key_
 	s.pay = float(o.reward.credits)
 	s.done0 = int(g.S.contracts.get("done", 0))
-	if step() == "pick":
+	if step() in ["pick", "next"]:
 		set_step("board" if on_foot() else "job")
 	elif step() in ["walk", "tour"]:
 		say("early", "Ooh, keen! That one's yours, it'll wait for you. Let me finish showing you round first.")
@@ -292,6 +310,30 @@ func job() -> Dictionary:
 		if o.has("starter") and int(o.id) == int(st().contract):
 			return o
 	return {}
+
+## How many of the opening jobs are behind you: each one is a part.
+func jobs_done() -> int:
+	return int(st().get("jobs", 0))
+
+func next_job() -> Dictionary:
+	return FirstJob.JOBS[jobs_done()] if jobs_done() < FirstJob.JOBS.size() else {}
+
+## A part earned and not on her yet.
+func part_waiting() -> bool:
+	return g.first_ship.stage() < jobs_done()
+
+## The scanner went off (explore.gd ping()): a lost satellite close enough
+## to where it was last seen is found.
+func on_ping():
+	var o := job()
+	if not o.has("lost") or (g.S.player as Vector2).distance_to(o.site) > g.explore.ping_range():
+		return
+	o.site = o.lost
+	o.erase("lost")
+	st().routed = false
+	st().handed = false
+	g.notify("There it is: the lost satellite is on your scope", Color("#7fffd0"))
+	say("found", "Found it! See how it lit up on the map? Let's go and wake it.")
 
 func job_done() -> bool:
 	return int(st().contract) >= 0 and job().is_empty() and int(g.S.contracts.get("done", 0)) > int(st().done0)
@@ -426,7 +468,7 @@ func follow_job():
 		g.set_waypoint(p)
 	elif g.waypoint != null:
 		g.waypoint = p
-	if not hauling() and not bool(s.handed) and (g.S.player as Vector2).distance_to(p) < float(ENGAGE_D.get(str(s.job), 200.0)):
+	if not hauling() and not bool(s.handed) and (g.S.player as Vector2).distance_to(p) < float(ENGAGE_D.get(str(s.job) if job().has("lost") or str(s.job) != "find" else "repair", 200.0)):
 		s.handed = true
 		g.ship.autopilot = false
 
@@ -515,7 +557,41 @@ func check_shops(dt: float):
 			var line := str(shop_row(z)[2])
 			say("shop_" + str(Items.ZONES[z].id), line % [use_key(), key("shop_terminal", "T")] if line.contains("%s") else line)
 	if shops_left().is_empty() and bool(s.bought) and n.modal == null:
-		set_step("careers")
+		after_shops()
+
+## The shops are seen: on with the ship.
+func after_shops():
+	st().seen_shops = true
+	set_step("careers" if g.first_ship.complete() else "next")
+
+## Docked, at a station or your base, and standing still.
+func at_rest() -> bool:
+	var n = scene()
+	return n != null and not g.exchange.busy() and n.get("fly") == null and (not "arrive" in n or float(n.arrive) < 0.0)
+
+func fit_part():
+	var p: Array = g.first_ship.fit_next()
+	if p.is_empty():
+		return
+	if g.smoke:
+		return
+	g.comms.hush()
+	fitted = FittedCard.new(g, scene())
+	fitted.closed.connect(func():
+		fitted = null
+		praise(str(p[0])))
+	scene().open_modal(fitted)
+
+## Glim on the part, once the card is out of the way.
+func praise(k: String):
+	say("part_" + k, str({"scan": "A real scanner! Now we can find things.", "mine": "A mining laser! Rocks, here we come.", "guns": "Guns. Just in case. I'll be behind you.",
+		"hold": "Holds! Now we can carry something worth carrying.", "engine": "That's all of her. Isn't she lovely? You built that, pilot."}.get(k, "")))
+
+func after_fit():
+	if not bool(st().get("seen_shops", false)):
+		set_step("deck")
+	else:
+		set_step("careers" if g.first_ship.complete() else "next")
 
 # ------------------------------------------------------------ the checks
 
@@ -528,15 +604,19 @@ func check(dt := 0.0):
 	var k := step()
 	if scene() != null:
 		seen_inside = true
-	if k in ["walk", "tour", "pick", "board", "launch"]:
+	if k in ["walk", "tour", "pick", "board", "launch", "next"]:
 		# getting into the seat or out into space is always a step ahead
-		if deck_launching() and k != "launch" and not (k == "pick" and picker != null):
+		if (deck_launching() or (k == "board" and hangar_launching())) and not k in ["launch", "next"] and not (k == "pick" and picker != null):
 			s.back = k if k in ["walk", "tour"] else ""
 			set_step("launch")
 			return
 		if seen_inside and in_space():
-			set_step("fly")
-			return
+			if jobs_done() == 0:
+				set_step("fly")
+				return
+			if k != "next":
+				set_step("next" if job().is_empty() else "job")
+				return
 	match k:
 		"base":
 			if g.base.chosen():
@@ -556,27 +636,36 @@ func check(dt := 0.0):
 				set_step("board" if on_foot() else "job")
 		"launch":
 			if in_base() and not deck_launching():
-				set_step(seat_back("board" if not job().is_empty() else "pick"))      # got up again
+				set_step(seat_back("board" if not job().is_empty() else ("pick" if jobs_done() == 0 else "next")))      # got up again
+			elif in_hangar() and not hangar_launching():
+				set_step("board")
 		"fly":
 			if in_space():
 				check_flight(dt)
 		"job":
 			if job_done():
+				count_job()
 				set_step("station")
 			elif job().is_empty():
-				set_step("pick")            # abandoned or failed: pick again
+				set_step("pick" if jobs_done() == 0 else "next")            # abandoned or failed: again
 			else:
 				track_t -= dt
 				if track_t <= 0.0 and in_space():
 					track_t = 0.5
 					follow_job()
 		"station":
-			if on_deck():
-				set_step("shop")
-			elif in_hangar() and not g.exchange.last_home:
-				set_step("deck")
+			if on_deck() or (in_hangar() and not g.exchange.last_home):
+				set_step("fit")
 			else:
 				route_station()             # back from your base or another planet
+		"fit":
+			if in_space():
+				set_step("station")
+			elif at_rest() and fitted == null and scene().get("modal") == null:
+				if part_waiting():
+					fit_part()
+				else:
+					after_fit()
 		"deck":
 			if on_deck():
 				set_step("shop")
@@ -593,6 +682,12 @@ func check(dt := 0.0):
 			var board_open: bool = (g.wristlink != null and g.wristlink.is_open()) or (g.ui.win.visible and str(g.ui.tab).begins_with("c_"))
 			if board_open:
 				finish()
+
+func count_job():
+	var s := st()
+	s.jobs = mini(jobs_done() + 1, FirstJob.JOBS.size())
+	s.contract = -1
+	s.leg = ""
 
 func check_flight(dt: float):
 	var s := st()
@@ -612,6 +707,7 @@ func check_flight(dt: float):
 	var fd := flight_done()
 	if fd.thrust and fd.turn and fd.boost and fd.cruise:
 		if job_done():
+			count_job()
 			set_step("station")
 		else:
 			set_step("pick" if job().is_empty() else "job")
@@ -623,8 +719,9 @@ func _process(dt: float):
 	if skip_arm <= 0.0 and skip_btn.text != "Skip tutorial":
 		skip_btn.text = "Skip tutorial"
 	check(dt)
+	g.opening.step(dt)
 	if step() == "base" and not g.smoke and not g.base.chosen():
-		# the chooser closed without a pick (Esc): bring it back
+		# the home base card closed without an answer (Esc): bring it back
 		var title_up: bool = g.ui.front != null and g.ui.front.title_active()
 		chooser_t = chooser_t + dt if not g.ui.modal.visible and not title_up else 0.0
 		if chooser_t > 0.6:
@@ -642,17 +739,29 @@ func guide(dt: float):
 	else:
 		bot.lead(scene(), mt[0], dt)
 
-## Dev flag --guided <step>: a new game at the default base, jumped to a
+## Dev flag --guided <step>: a new game, jumped to a
 ## step: "tour" and "pick" in your base, "job" in space with a job
-## (job:repair, job:mine, job:drone), "station" with it done, "deck" and
+## (job:repair, job:find, job:mine, job:drone, job:haul, each with the parts
+## earned before it), "fit:<job>" docked with its part, "next:<job>" before
+## it, "station" with it done, "deck" and
 ## "shop" inside the station, "careers" at the end.
 func dev_jump(k: String):
+	if not g.first_ship.complete() or step() == "base":
+		g.first_ship.begin()
 	if g.ui.modal.visible:
 		g.ui.modal.hide()
 	if not g.base.chosen():
-		g.base.choose(DEFAULT_BASE)
+		g.base.choose(START_BASE)
 	var which := k.get_slice(":", 1) if k.contains(":") else "repair"
 	k = k.get_slice(":", 0)
+	for i in range(FirstJob.JOBS.size()):
+		if str(FirstJob.JOBS[i].key) == which:      # with the parts the jobs before it earned
+			st().jobs = i + (1 if k == "fit" else 0)
+			g.first_ship.set_stage(i)
+	if k in ["next", "fit", "careers"]:
+		st().seen_shops = true
+	if k == "careers":
+		g.first_ship.finish()
 	match k:
 		"walk", "tour", "pick", "board":
 			if k == "board":
@@ -662,13 +771,13 @@ func dev_jump(k: String):
 		"job":
 			take_job(which)
 			set_step(k)
-		"station", "deck", "shop", "careers":
+		"station", "fit", "deck", "shop", "next", "careers":
 			st().pay = FirstJob.pay(g)
 			g.S.credits = maxf(float(g.S.credits), float(st().pay))
 			set_step(k)
 			if k != "station":
 				var o := {"wi": int(g.S.current), "bay": 1, "label": "STATION", "sub": "", "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(int(g.S.current)))}
-				g.exchange._swap(g.exchange.HANGAR if k == "deck" else g.exchange.hall_scene(o), o)
+				g.exchange._swap(g.exchange.HANGAR if k in ["fit", "deck", "next"] else g.exchange.hall_scene(o), o)
 		_:
 			set_step(k)
 
@@ -753,14 +862,16 @@ func objective() -> Array:
 			return [hd, str(TOUR[i][2]), done + "Follow Glim and the lights on the floor. Your base starts small and grows with every room you buy."]
 		"pick":
 			if on_foot():
-				return [hd, "Go to the holo table and press %s to pick your first job." % use_key(), "Three easy ones to choose from, all close by."]
-			return [hd, "Pick your first job.", "Three easy ones to choose from, all close by."]
+				return [hd, "Go to the holo table and press %s for your first job." % use_key(), "Your ship only flies so far. Every job in the opening earns her a part."]
+			return [hd, "Take your first job.", "Your ship only flies so far. Every job in the opening earns her a part."]
 		"board":
-			return [hd, "Walk up your ship's ramp and press %s at the pilot seat." % use_key(), "%s  ·  Pays %s CR. The seat is right at the front." % [job_name(), g.fmt(float(s.pay))]]
+			if on_deck():
+				return [hd, "Go back to your ship.", "%s  ·  Follow Glim to the lift down to the hangar." % job_name()]
+			return [hd, "Walk up your ship's ramp and press %s at the pilot seat." % use_key(), "%s  ·  Pays %s CR%s. The seat is right at the front." % [job_name(), g.fmt(float(s.pay)), earns()]]
 		"launch":
 			if base_launching():
 				return [hd, "Launching…", "The roof doors over your bay slide open and your ship lifts out."]
-			return [hd, "At the helm, %s to launch." % launch_key(), "The roof over your bay opens. %s stands you up again." % use_key()]
+			return [hd, "At the helm, %s to launch." % launch_key(), "The way out opens over you. %s stands you up again." % use_key()]
 		"fly":
 			var fd := flight_done()
 			var parts: Array = ["Thrust: " + ("done" if fd.thrust else "%d%%" % int(100.0 * float(s.flown) / FLY_D)),
@@ -783,10 +894,10 @@ func objective() -> Array:
 			if not t.is_empty() and int(t.planet) != int(g.S.current):
 				return [hd, "Travel to %s and dock at its station." % str(g.db.planets[int(t.planet)].name), "Lightspeed there from the Map's System tab (%s)." % key("win_map", "M")]
 			if on_foot():
-				return [hd, "Launch again and fly to %s." % str(t.get("name", "the station")), "Its shops are the next stop."]
+				return [hd, "Launch again and fly to %s." % str(t.get("name", "the station")), "Your ship's new part is there."]
 			return [hd, "Fly to %s and press %s in its docking lane." % [str(t.get("name", "the station")), ukey],
-				"%sThe autopilot is heading there; thrust to fly yourself, %s resumes it." % [("%s CR in your pocket.  ·  " % g.fmt(float(g.S.credits))) if float(g.S.credits) >= 1.0 else "", ukey]]
-		"deck":
+				("The %s is waiting for you there.  ·  " % str(g.first_ship.PARTS[jobs_done() - 1][1]).to_lower() if part_waiting() else "") + "%sThe autopilot is heading there; thrust to fly yourself, %s resumes it." % [("%s CR in your pocket.  ·  " % g.fmt(float(g.S.credits))) if float(g.S.credits) >= 1.0 else "", ukey]]
+		"fit", "deck":
 			var n = scene()
 			if n != null and n.get("fly") != null:
 				return [hd, "Bring her in: %s to line up with the bay door." % move_keys(), "Or press %s and she lines herself up." % use_key()]
@@ -795,11 +906,25 @@ func objective() -> Array:
 			return [hd, "Take the lift up to the main deck.", "Follow Glim down the ramp. Press %s at the lift." % use_key()]
 		"shop":
 			return [hd] + shop_lines()
+		"next":
+			var d := next_job()
+			return [hd + parts_text(), "Next job: %s." % str(d.get("name", "")), "%s\nPays %s CR%s." % [str(d.get("what", "")), g.fmt(FirstJob.pay(g)), earns()]]
 		"careers":
 			return ["TRAINING COMPLETE", "That's the loop: take a job, get paid, make yourself and your ship better.",
 				"Buy rooms for your base, bigger ships, better guns. Every faction posts work: the ones you work for grow stronger, the ones you work against weaken." +
 				"\nWhat do you fancy next? Any of these opens its page, and you can change your mind whenever you like."]
 	return [hd, "", ""]
+
+## "● ● ○ ○ ○": the parts on her so far.
+func parts_text() -> String:
+	var out := "  ·  SHIP "
+	for i in range(g.first_ship.DONE):
+		out += "●" if i < g.first_ship.stage() else "○"
+	return out
+
+func earns() -> String:
+	var p: Array = g.first_ship.PARTS[jobs_done()] if jobs_done() < g.first_ship.DONE and not g.first_ship.complete() else []
+	return "" if p.is_empty() else " and earns your ship her %s" % str(p[1]).to_lower()
 
 func job_name() -> String:
 	return str(FirstJob.def(str(st().job)).get("name", "Your first job"))
@@ -815,6 +940,12 @@ func job_lines(ukey: String) -> Array:
 		return [job_name() + ": the autopilot is taking you there.", there + "Thrust to fly yourself; %s resumes the autopilot." % ukey]
 	var fire := "tap FIRE" if g.touch else "hold %s (or the left mouse button)" % key("mine", "SPACE")
 	match str(s.job):
+		"find":
+			if o.has("lost"):
+				return ["Press %s to ping your scanner." % ("SCAN" if g.touch else key("ping", "C")), "The satellite was last seen here. The ping shows what is really out there."]
+			return ["Stop right beside the satellite and wait.", there + "Your repair drone needs about ten seconds."]
+		"haul":
+			return ["Stop right beside the container and wait.", there + "The winch needs about ten seconds to bring it aboard."]
 		"repair":
 			return ["Stop right beside the satellite and wait.", there + "Let go of the controls and your ship slows down. The repair drone needs about ten seconds."]
 		"mine":
@@ -917,7 +1048,10 @@ func _act():
 		"pick":
 			open_picker()
 		"shop":
-			set_step("careers")
+			after_shops()
+		"next":
+			if not next_job().is_empty():
+				take_job(str(next_job().key))
 		"careers":
 			pick_career("contracts")
 	check()
@@ -940,9 +1074,11 @@ func pick_career(id: String):
 func act_text(k: String) -> String:
 	match k:
 		"pick":
-			return "" if on_foot() else "Pick a job"
+			return "" if on_foot() else "See the jobs"
 		"shop":
 			return "Done shopping" if not (st().shops as Array).is_empty() else ""
+		"next":
+			return "Take the job"
 		"careers":
 			return "Open contracts"
 	return ""
@@ -963,7 +1099,7 @@ func shown() -> bool:
 		return false
 	if ui.modal.visible or (ui.win.visible and ui.visible):
 		return false
-	if picker != null:
+	if picker != null or fitted != null:
 		return false
 	if g.exchange.busy() or (g.scenes != null and g.scenes.busy()):
 		return false
@@ -1025,6 +1161,10 @@ func marker_target() -> Array:
 		"board":
 			if base_deck() and float(n.launch) < 0.0 and not bool(n.player.seated):
 				return [n.ship.seat_p, "PILOT SEAT"]
+			if in_hangar() and at_rest() and n.get("ship") != null and not hangar_launching():
+				return [n.ship.seat_p, "PILOT SEAT"]
+			if on_deck():
+				return [n.nearest_lift(), "LIFT TO YOUR SHIP"] if not n.has_method("way_to") else n.way_to(n.nearest_lift(), "LIFT TO YOUR SHIP")
 		"deck":
 			if in_hangar() and float(n.arrive) < 0.0 and float(n.launch) < 0.0 and not bool(n.player.seated):
 				var l = n.lift_near(n.player.p)

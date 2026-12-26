@@ -1,0 +1,12 @@
+{
+ "name": "vx_sk_lodestar_belt_m0",
+ "voxel": 1.5,
+ "w": 88,
+ "h": 16,
+ "pad": 1,
+ "depth": 7,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

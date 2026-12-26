@@ -172,6 +172,7 @@ func draw_voxel(v, wi: int):
 			g.vworld.faction_beam(fac, g.vworld.fit.parts.foe_muzzle(v, nm, int(s.id), s.p, sa, int(float(s.fx_t) * 7.0)) if nm != "" and cs.is_empty() else s.p, s.fx_to, clampf(sqrt(g.combat.dps(s)) * 0.25, 0.6, 3.0))
 	if g.get("battle") != null:
 		g.battle.draw_voxel(v)
+	g.epod.draw_voxel(v)
 	for x in w.get("wrecks", []):
 		var wm := wreck_model(x)
 		if d.visible(x.p, 80.0) and not d.behind(x.p) and v.has_sprite(wm) and not g.blasts.hulk_at(x.p):

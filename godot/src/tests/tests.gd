@@ -140,6 +140,7 @@ const GROUPS := {
 	"robots": "res://src/tests/tests_robots.gd",
 	"wreckers": "res://src/tests/tests_wreckers.gd",
 	"company": "res://src/tests/tests_company.gd",
+	"hits": "res://src/tests/tests_hits.gd",
 	"giants": "res://src/tests/tests_giants.gd",
 	"museum": "res://src/tests/tests_museum.gd",
 	"harbour": "res://src/tests/tests_harbour.gd",
@@ -189,6 +190,7 @@ const GROUPS := {
 	"cups": "res://src/tests/tests_cup.gd",
 	"finale": "res://src/tests/tests_finale.gd",
 	"aboard": "res://src/tests/tests_aboard.gd",
+	"crime": "res://src/tests/tests_crime.gd",
 	"dens": "res://src/tests/tests_dens.gd",
 	"kith": "res://src/tests/tests_kith.gd",
 	"festivals": "res://src/tests/tests_festivals.gd",
@@ -201,6 +203,8 @@ const GROUPS := {
 	"mend": "res://src/tests/tests_mend.gd",
 	"crew": "res://src/tests/tests_crew.gd",
 	"mates": "res://src/tests/tests_mates.gd",
+	"captains": "res://src/tests/tests_captains.gd",
+	"reactions": "res://src/tests/tests_reactions.gd",
 	"tales": "res://src/tests/tests_tales.gd",
 	"war": "res://src/tests/tests_war.gd",
 	"auctions": "res://src/tests/tests_auctions.gd",
@@ -210,6 +214,7 @@ const GROUPS := {
 	# run inside core (test_galaxy_stage6, test_goals); selectable on their own
 	"galaxy": "res://src/tests/tests_galaxy.gd",
 	"goals": "res://src/tests/tests_goals.gd",
+	"opening": "res://src/tests/tests_opening.gd",
 }
 ## Old per-area flags, kept so existing notes still work.
 const LEGACY := {
@@ -387,10 +392,10 @@ func run():
 		ran += await run_suite(e[0], e[1], timings)
 	var ms := Time.get_ticks_msec() - t0
 	if failures.is_empty():
-		print("Galaxy at Large tests: %d checks passed in %d ms (%d suites)" % [passed, ms, ran])
+		print("Interstellar Contractor tests: %d checks passed in %d ms (%d suites)" % [passed, ms, ran])
 		g.get_tree().quit(0)
 	else:
-		print("Galaxy at Large tests: %d passed, %d FAILED" % [passed, failures.size()])
+		print("Interstellar Contractor tests: %d passed, %d FAILED" % [passed, failures.size()])
 		for f in failures:
 			print("  - " + f)
 		g.get_tree().quit(1)
@@ -447,16 +452,16 @@ func test_content():
 		ok(not m.has("plan"), "megastructure %s needs no charter: it crowns a Great station (v0.77)" % m.key)
 	# legacy indices stay stable for old saves
 	ok(g.db.res(0).name == "Stone" and g.db.res(1).name == "Iron" and g.db.hull(0).name == "Prospector", "legacy indices preserved")
-	# v0.87: the Skiff is the free starter; the Prospector is a ship you buy
+	# the Cruiser is the free starter (the Skiff before it); the Prospector is a ship you buy
 	var st: int = g.db.starter
-	ok(st != 0 and str(g.db.hull(st).key) == "skiff" and float(g.db.hull(st).price) == 0.0, "the Skiff is the free starter hull")
-	ok(float(g.db.hull(0).price) > 0.0 and float(g.db.hull(0).cargo) > float(g.db.hull(st).cargo), "the Prospector is sold, with more hold than the Skiff")
-	ok(int(g.S.hull_id) == st and g.S.hull_owned == [st], "a new game starts in the Skiff")
+	ok(st != 0 and str(g.db.hull(st).key) == "cruiser" and float(g.db.hull(st).price) == 0.0, "the Cruiser is the free starter hull")
+	ok(float(g.db.hull(0).price) > 0.0 and float(g.db.hull(0).cargo) > float(g.db.hull(st).cargo), "the Prospector is sold, with more hold than the Cruiser")
+	ok(int(g.S.hull_id) == st and g.S.hull_owned == [st], "a new game starts in the Cruiser")
 	var old: Dictionary = g.S.duplicate(true)
 	old.hull_owned = [0]
 	old.hull_id = 0
 	g.saver.sanitize(old)
-	ok(int(old.hull_id) == 0 and old.hull_owned.has(0) and old.hull_owned.has(st), "an older save keeps flying its Prospector and gets the Skiff too")
+	ok(int(old.hull_id) == 0 and old.hull_owned.has(0) and old.hull_owned.has(st), "an older save keeps flying its Prospector and gets the Cruiser too")
 	ok(g.purchases.insured(st), "the starter is always insured")
 
 # ------------------------------------------------------------- generation
@@ -2123,6 +2128,8 @@ func test_bay_exit(ex):
 			gp = q
 	if not gp.is_empty():
 		var was: Vector2 = g.S.player
+		for a in g.traffic.agents.filter(func(x): return str(x.role) == "visitor"):
+			g.traffic.remove(a)          # a ship following you out holds the gate open
 		ex.gates.clear()
 		g.S.player = gp.door + gp.dir * ex.LANE * 6.0
 		ok(ex.gate_k(gp) == 0.0, "a dock's blast gate is shut while you are far off")
@@ -2638,6 +2645,20 @@ func test_hangar_ops(hg):
 		for i in range(int(ops.BOARD_MAX * 10.0) + 5):
 			ops.step(0.1)
 		ok(str(tr.state) == "launching", "once aboard, the ship launches")
+		var dep = g.traffic.departures
+		var pt: Dictionary = g.exchange.port_out()
+		if not hg.home and not pt.is_empty():
+			dep.arrive()
+			dep.emerge(hg, pt)
+			var out: Array = g.traffic.agents.filter(func(a): return str(a.role) == "visitor")
+			ok(out.any(func(a): return str(a.model) == str(tr.model)), "launch before it does and it follows you out")
+			for a in out:
+				g.traffic.remove(a)
+			hg.doors[int(tr.bay)].set_open(true)
+			tr.k = 0.999
+			hg.step_traffic(tr, 0.1)
+			ok(str(tr.state) == "empty" and dep.left.size() == 1, "a ship that flies out of its bay is on the list of those outside")
+			dep.arrive()
 	hg.player.p = keep_p
 	hg.player.seated = keep_seat
 
@@ -3152,8 +3173,10 @@ func test_autoplay():
 	# fixed seed: the pacing windows are checked on one reproducible run, picked
 	# near the middle of the windows (seed 20260 landed at 58-62 s, so machine
 	# differences in the earlier timed tests could tip it under the 60 s floor;
-	# seed 33 drifted to 57 s after the v0.25 station changes, seed 7 lands ~96 s)
-	seed(7)
+	# seed 33 drifted to 57 s after the v0.25 station changes. Without levels
+	# seed 7 became the unlucky end, a first drone at 570 s of the 600 allowed;
+	# seeds 1 and 2 land at 220 to 260 s, in the Skiff and the Cruiser alike)
+	seed(1)
 	var min_fuel := INF
 	var tm := {"first_sale": -1.0, "first_equipment": -1.0, "first_drone": -1.0, "autonomous": -1.0}
 	var dt := 1.0 / 30.0
@@ -3522,34 +3545,25 @@ func test_perf():
 	ok(g.ui.tab == "guide" and g.ui.hub_of(g.ui.tab) == "market", "K opens the Market app at the buyer's guide")
 	g.ui.close()
 
-## Gameplay loops feed each other: every loop pays corp XP, and colonies and
+## Gameplay loops feed each other: colonies and
 ## warships show up as goals.
 func test_loops():
 	g.S.credits = 5.0e6
 	for i in range(g.db.res_count):
 		g.S.stock[i] = 400
-	var xp := func() -> float:
-		var c: Dictionary = g.goals.state()
-		var x := float(c.xp)
-		for l in range(1, int(c.level)):
-			x += g.goals.xp_need(l)
-		return x
 	# your station goal
-	var x0: float = xp.call()
 	g.S.current = 0
 	ok(g.goals.candidates().has("colony:0"), "working a planet puts opening your station there on the goal list")
-	x0 = xp.call()
-	ok(g.goals.complete("colony:0") and g.colonies.stage(0) == 1 and xp.call() > x0, "finishing the station goal opens it and pays XP")
+	ok(g.goals.complete("colony:0") and g.colonies.stage(0) == 1, "finishing the station goal opens it")
 	# combat: kills and salvage
 	var cb = g.combat
 	var e: Dictionary = cb.spawn(0, "vharr", "corvette", Vector2(1500, 0))
-	x0 = xp.call()
 	cb.destroy(0, e)
-	ok(xp.call() > x0, "destroying an enemy warship pays corp XP")
-	x0 = xp.call()
 	var wr: Array = g.S.worlds[0].wrecks
+	ok(not wr.is_empty(), "destroying an enemy warship leaves a wreck")
+	var cut := int(g.S.stats.get("salvaged", 0))
 	cb.salvage(0, wr[wr.size() - 1])
-	ok(xp.call() > x0, "salvaging a wreck pays corp XP")
+	ok(int(g.S.stats.get("salvaged", 0)) == cut + 1, "the wreck can be salvaged")
 	# warship goal once a shipyard stands
 	g.S.worlds[0].structures.append({"key": "shipyard", "p": Vector2(-260, -120), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
 	var ship_goal := ""
@@ -3558,13 +3572,9 @@ func test_loops():
 			ship_goal = str(k)
 	ok(ship_goal != "" and not g.goals.goal_def(ship_goal).is_empty(), "a shipyard puts a warship on the goal list (%s)" % ship_goal)
 	# exploration
-	x0 = xp.call()
 	var open: Array = g.discoveries.open(0)
 	if not open.is_empty():
 		g.discoveries.claim(0, open[0])
-	ok(open.is_empty() or xp.call() > x0, "a discovery pays corp XP")
-	x0 = xp.call()
+	ok(open.is_empty() or g.discoveries.open(0).size() < open.size(), "a discovery can be claimed once")
 	g.galaxy.arrive(2)
-	var x1: float = xp.call()
-	g.galaxy.arrive(2)
-	ok(x1 > x0 and is_equal_approx(xp.call(), x1), "the first visit to a system pays XP, later visits don't")
+	ok(g.galaxy.state().visited.has("2"), "the first visit to a system is remembered")

@@ -6,7 +6,7 @@ Kept in its own file so the tables can grow without touching content.py.
 ACHIEVEMENTS_V27: added to content.py's ACHIEVEMENTS (the old ones keep their
 keys, so saves keep them). Extra fields:
   cat     achievement category shown in the window
-  tier    "bronze", "silver" or "gold" (sets the XP reward)
+  tier    "bronze", "silver" or "gold"
   metric  the counter it watches (src/progression/feats.gd: metric())
   goal    the value that unlocks it
 
@@ -186,8 +186,11 @@ CODEX = [
  _c("ship_prospector", "ships", "Optimus Prospector",
     "Optimus's little ore ferry, grown up: a bubble cab, a mining laser, a gun and an open ore skip half again the Skiff's. The ship most crews buy once the Skiff's hold starts to pinch.",
     "Own or inspect the Prospector."),
+ _c("ship_cruiser", "ships", "Helix Cruiser",
+    "Helix gives every new pilot the same ship, unfinished. The scanner, the mining laser, the guns, the holds and the main engine arrive one at a time, each earned with a day's honest work. Helix says it teaches patience. Pilots say it means nobody ever forgets their first ship.",
+    "Own or inspect the Cruiser."),
  _c("ship_skiff", "ships", "Optimus Skiff",
-    "The runabout every new freelancer is handed on day one: a mining laser, a gun and an ore skip the size of a closet. It does everything badly and nothing fatally, which is exactly what a beginner needs.",
+    "The runabout freelancers were handed on day one, until Helix offered something better: a mining laser, a gun and an ore skip the size of a closet. It does everything badly and nothing fatally.",
     "Own or inspect the Skiff."),
  _c("ship_mule", "ships", "Atlas Mule",
     "A box truck with thrusters. The Mule's tall cargo box makes it the cheapest way to move small loads, and its sheer plainness keeps pirates from guessing what's inside.",

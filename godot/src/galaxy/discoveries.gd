@@ -127,8 +127,6 @@ func claim(wi: int, p: Dictionary):
 	g.ffx.claimed(wi, p)
 	if str(p.kind) in ["derelict", "warwreck"] and g.get("finds") != null:
 		g.finds.on_salvage(wi)
-	if g.get("goals") != null:
-		g.goals.on_discovery(float(g.db.rank(wi)), p.p if wi == int(g.S.current) and not g.smoke else null)
 	var w: Dictionary = g.S.worlds[wi]
 	var pl: Dictionary = g.db.planets[wi]
 	var rng := RandomNumberGenerator.new()

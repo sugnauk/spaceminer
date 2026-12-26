@@ -193,7 +193,7 @@ func build_shipyard():
 		for i in range(g.db.data.HULLS.size()):
 			var h: Dictionary = g.db.hull(i)
 			var owned: bool = g.S.hull_owned.has(i)
-			if remote and not owned:
+			if (remote and not owned) or not g.purchases.listed(i):
 				continue
 			if yard_filter == 1 and not owned:
 				continue
