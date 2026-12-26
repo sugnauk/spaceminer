@@ -320,8 +320,10 @@ func put_cloth(name: String, pos: Vector2, angle: float, scale: float, tint: Col
 ## bent: from Bent.bend(), for a model that bends as a whole (art/bent.gd).
 const LIMB_G := 0.81
 const GOLD_BIG := 0.802      # the same for a giant's (gild): it keeps its own light and dark
+const GLASS := 208.0 / 255.0         # green of a limb you see through (glass)
 const GOLD_LIMB := 205.0 / 255.0     # green of a limb that glows gold (flash is how strongly: over 0.8 it goes white)
 var gild := 0.0                      # every limb put while this is set glows this strongly: a part of a giant to shoot at
+var glass := false            # put_limb() draws what you can see through, where its colours are not metal (a jellyfish)
 const GOLD_PUT := 251.0 / 255.0      # the same in put()'s tint: gold() below
 func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scale := 1.0, flash := 0.0, order = null, ground := -INF, upto := INF, livery := 0.0, bent := [], on := [], gold := 0.0):
 	var s = sprite(name)
@@ -342,7 +344,7 @@ func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scal
 	var ts := Vector2(float(s.w), float(s.h))
 	var box: Rect2 = row[1]
 	box.position += ts * 0.5
-	queue.append([float(order) if order != null else near(at), s.tex, Vector2(at.x, at.y - (at.z + up - row[2] * u) * view_tan), 0.0, scale * f, Color(livery, GOLD_BIG if big else GOLD_LIMB, gold, 1) if gold > 0.0 else Color(livery, LIMB_G, flash, 1), float(row[3]), float(s.w), null, row[0], box])
+	queue.append([float(order) if order != null else near(at), s.tex, Vector2(at.x, at.y - (at.z + up - row[2] * u) * view_tan), 0.0, scale * f, Color(livery, GOLD_BIG if big else GOLD_LIMB, gold, 1) if gold > 0.0 else Color(livery, GLASS if glass else LIMB_G, flash, 1), float(row[3]), float(s.w), null, row[0], box])
 
 ## While this is set everything put is turned about one line as a whole: [a
 ## point on it, the turn]. A ship rolling over, with all that is bolted to it
@@ -418,8 +420,10 @@ func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Col
 ## each), in with the models by the same order. rect: where it goes, world
 ## units; src: its texels in t; front: it may hide the player (xray_*).
 ## turn: on a wall that runs at that angle, its middle where rect's is.
-func put_picture(t: Texture2D, rect: Rect2, src: Rect2, order: float, front := false, turn := 0.0):
-	queue.append([order, t, rect, turn, 1.0, Color(1.0 if front else 0.0, 0, 0, 1), 0.0, -1.0, src])
+## bend: pushed over about its foot: [how far the top goes sideways for each unit of
+## height, how tall it still stands (1 = upright), the foot, down from rect's top].
+func put_picture(t: Texture2D, rect: Rect2, src: Rect2, order: float, front := false, turn := 0.0, bend: Variant = null):
+	queue.append([order, t, rect, turn if bend == null else bend, 1.0, Color(1.0 if front else 0.0, 0, 0, 1), 0.0, -1.0, src])
 
 ## Ground pass: drawn before everything else, grouped by texture so quads
 ## that share a texture go out in one draw call. Used for rocks when zoomed
@@ -459,6 +463,11 @@ func _flush():
 			last = t
 		var tint: Color = q[5]
 		if q[2] is Rect2:
+			if q[3] is Vector3:
+				var fy: float = q[2].position.y + q[3].z
+				draw_set_transform_matrix(Transform2D(Vector2.RIGHT, Vector2(-q[3].x, q[3].y), Vector2(q[3].x * fy, fy - q[3].y * fy)))
+				draw_texture_rect_region(t, q[2], q[8], tint)
+				continue
 			var mx: float = q[2].get_center().x
 			draw_set_transform_matrix(Transform2D(Vector2.from_angle(q[3]), Vector2.DOWN, Vector2(mx - mx * cos(q[3]), -mx * sin(q[3]))))
 			draw_texture_rect_region(t, q[2], q[8], tint)

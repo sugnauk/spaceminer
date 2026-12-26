@@ -8,6 +8,9 @@ extends RefCounted
 ##   moon    silkfin, round the crystal: off the hole it will come out of, off its line
 ##   nebula  bream, over the cloud: off the light that swells, into the gaps
 ##   hole    silkfin, well out from the hole: off the line of its arms, out of its rocks' and its fire's way, not over it when it comes up
+##   sun     cinder carp, in the shade: off its line, out of its dust and its eyes' light
+##   grave   rivet biters, among the wrecks: off what it swings, out from under it, away from its mouth
+##   wound   kiln gurnards, over the cracked moon: off its cracks and what falls, in under its dome when it runs over
 ##   ring    sprats, ahead of you down the lane: through every row, hole and gap
 ##
 ## A few times a second the shoal looks at places near you (_spots), asks of each
@@ -25,7 +28,13 @@ const KINDS := {
 	"storm": {"nm": "silkfin", "n": 9, "k": 0.8, "wide": 84.0, "speed": 560.0, "col": Color(0.7, 0.92, 1.0),
 		"say": "The silkfin feel the storm: they swim where it won't strike"},
 	"hole": {"nm": "silkfin", "n": 8, "k": 0.8, "wide": 80.0, "speed": 560.0, "col": Color(0.6, 0.9, 1.0),
-		"say": "The silkfin feel it coming: they swim where it won't strike"}}
+		"say": "The silkfin feel it coming: they swim where it won't strike"},
+	"sun": {"nm": "carp", "n": 8, "k": 0.9, "wide": 80.0, "speed": 620.0, "col": Color(1.0, 0.66, 0.4),
+		"say": "The cinder carp know the shade: they swim where it won't strike"},
+	"grave": {"nm": "biter", "n": 8, "k": 0.9, "wide": 80.0, "speed": 560.0, "col": Color(0.7, 0.85, 1.0),
+		"say": "The rivet biters live off its leavings: they know where it won't strike"},
+	"wound": {"nm": "gurnard", "n": 7, "k": 0.6, "wide": 84.0, "speed": 580.0, "col": Color(1.0, 0.72, 0.42),
+		"say": "The kiln gurnards came for the warmth: they feel the ground before it blows"}}
 const THINK := 0.12
 const ROOM := 90.0                # they want to be this far outside what will be hit
 const KEEP := 90.0                # ... and this far from your ship
@@ -85,6 +94,77 @@ func risk(q: Vector2) -> float:
 			k += _storm(w, q)
 		"hole":
 			k += _hole(w, q)
+		"sun":
+			k += _sun(w, q)
+		"grave":
+			k += _grave(w, q)
+		"wound":
+			k += _wound(w, q)
+	return k
+
+func _wound(w, q: Vector2) -> float:
+	var hub: Vector2 = w.hub()
+	var far := q.distance_to(hub)
+	var k := clampf((q.y - 610.0) / 40.0, 0.0, 2.0) + clampf((absf(q.x) - 880.0) / 50.0, 0.0, 2.0) + _round(q, hub, 110.0) + clampf((-20.0 - q.y) / 60.0, 0.0, 1.0)
+	for s in w.splits:
+		k += _line(q, s.q.pts[0], s.q.pts[-1], 44.0)
+	for s in w.vents:
+		k += _round(q, s.p, 60.0)
+	for s in w.globs:
+		k += _round(q, s.b, 50.0)
+	for s in w.rings:
+		if not bool(s.wet) and far > float(s.r) - 40.0 and not w._gap(s, (q - hub).angle()):
+			k += 1.2
+	match w.move:
+		"whirl":
+			if int(w.ms) < 2:
+				k += clampf((700.0 - far) / 70.0, 0.0, 2.0)
+		"hose":
+			if w.told.has("jet"):
+				k += _line(q, w.told.jet[0], w.told.jet[1], 60.0)
+		"flood":
+			if int(w.ms) < 2:
+				k += clampf((far - 240.0) / 40.0, 0.0, 3.0)
+	return k
+
+func _grave(w, q: Vector2) -> float:
+	var k := clampf((q.y - 580.0) / 60.0, 0.0, 2.0) + clampf((absf(q.x) - 860.0) / 60.0, 0.0, 2.0) + _round(q, w.middle(), 270.0)
+	for s in w.h.stones:
+		k += 0.6 * _round(q, s.p, float(s.r) * 0.7)
+	for s in w.stings:
+		k += 0.5 * _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 0.5, 20.0)
+	for s in w.thrown:
+		k += _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 1.2, float(s.r))
+	match w.move:
+		"swing":                                     # as far out as you are is where it comes by
+			if w.told.has("r") and int(w.ms) < 2:
+				k += clampf((130.0 + ROOM - absf(q.distance_to(w.v2(w.q)) - float(w.told.r))) / ROOM, 0.0, 2.0)
+		"reach", "crush":
+			if w.told.has("at") and int(w.ms) < 2:
+				k += _round(q, w.told.at, 150.0)
+		"drop":
+			if w.told.has("at"):
+				k += _round(q, w.told.at, 270.0)
+		"gulp":
+			k += clampf(1.6 - q.distance_to(w.mouth_at()) / 420.0, 0.0, 2.0)
+	return k
+
+func _sun(w, q: Vector2) -> float:
+	var k: float = (1.0 - w.h.shade_at(q)) * (2.0 if w.move == "flare" else 0.5)
+	k += clampf((q.y - 560.0) / 60.0, 0.0, 2.0) + clampf((absf(q.x) - 860.0) / 60.0, 0.0, 2.0) + clampf((-130.0 - q.y) / 60.0, 0.0, 2.0)
+	if w.move != "flare":
+		k += _round(q, w.q, 130.0)
+	for c in w.clouds:
+		k += _round(q, c.at, float(c.r))
+	for b in w.beams:
+		var from: Vector2 = w.eye_at(int(b.e))
+		k += _line(q, from, from + (b.dir as Vector2) * 1400.0, 40.0)
+	for s in w.scales:
+		k += 0.5 * _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 0.6, 20.0)
+	if w.move == "clap" and int(w.ms) == 0:         # it is on its way: start leaving where it will stop
+		k += 0.15 * _round(q, w.to, w.CLAP_R)
+	if w.move == "dive" and int(w.ms) == 0 or w.move == "glare" and int(w.ms) == 2:      # it will fall at you
+		k += _line(q, w.q, w.me() + (w.me() - w.q), 80.0)
 	return k
 
 func _hole(w, q: Vector2) -> float:
@@ -209,7 +289,7 @@ func _spots() -> Array:
 		for i in range(21):
 			out.append(Vector2(x, -300.0 + 30.0 * i))
 		return out
-	for r in [150.0, 260.0, 380.0]:
+	for r in [150.0, 260.0, 380.0, 540.0] if kind == "sun" else [150.0, 260.0, 380.0]:      # (the moth's wings come down on a lot of room)
 		for i in range(14):
 			out.append(m + Vector2.from_angle(i * TAU / 14.0 + r) * r)
 	return out
@@ -224,6 +304,8 @@ func _choose():
 			continue
 		var far: float = q.distance_to(m)
 		var c := risk(q) * 900.0 + at.distance_to(q) * 0.5 + far * 0.35 + maxf(0.0, far - 460.0) * 3.0 + maxf(0.0, KEEP + 30.0 - far) * 6.0
+		if kind == "sun":                            # not straight through what is coming, to be safe behind it
+			c += (risk(at.lerp(q, 0.35)) + risk(at.lerp(q, 0.7))) * 350.0
 		c -= 60.0 if q == was else 0.0               # it doesn't dither
 		if kind == "ring" and q == was:
 			c += absf(q.x - m.x - 210.0) * 0.9
