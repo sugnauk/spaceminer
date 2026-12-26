@@ -6,3 +6,4 @@ bump: minor
 - A piece of it for the museum
 - Its lightning never holds still: it runs out along its veins, leaps from wing to wing and lights up the storm from inside. Turning off "Flashing effects" calms it
 - Its front edge is nicked and scarred by its own storms
+- Six narrow eyes along its front edge watch you come in

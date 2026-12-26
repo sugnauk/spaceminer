@@ -25,6 +25,7 @@ const CELL := 0.62                # the skin's own voxels (its "fine")
 ## far it is behind in its wave, how long. o.veil: bent.gd bend(), in voxels.
 ## o.live: how restless its lightning is, 0..1 (it stutters and runs out along each branch).
 ## blade: its pivot and size. eye: where, which way is up, size, pivot.
+## eyes: several a side instead, each the same and how far it turns inwards (models eye and eye_r).
 const FORMS := {
 	"storm": {"models": "vx_gb_ray_", "span": 160.0, "mid": 12.5, "fore": -6.0,
 		"lead": [50.0, 48.0, 43.0, 35.5, 26.0, 14.0, -1.0, -18.0, -39.0], "trail": [-76.0, -70.0, -59.0, -49.0, -42.0, -37.5, -35.0, -35.0, -41.0],

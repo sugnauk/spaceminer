@@ -4,7 +4,7 @@ lightning in it, whose hind edge is a torn veil. The veil moves in the shader
 posed by the same code as its cousins (giant_ray.py, giants/ray_body.gd FORMS).
 
     skin             wings and body
-    eye, eye_x       a narrow slit of light, and one that is shut
+    eye, eye_x       one of its six narrow eyes, and that one shut (_r: for its other side)
     tail_a, tail_x   lengths of the three ribbons it trails, whole and cut through
     blade            the point of a ribbon
     bust             all of it, small, for the job cards
