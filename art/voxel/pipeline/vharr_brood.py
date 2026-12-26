@@ -32,7 +32,7 @@ All: "" standing, "_w0".."_w3" walking. Fighters, worker and tender: "_fall0", "
 | carrier | "_h0", "_a" squats and a pod opens; "_m0", "_m1" rears and comes down |
 | worker | "_c" loaded, "_cw0".."_cw3" walking loaded; "_p0", "_p1" cowering |
 | tender | "_a" holds the pod up and cries out |
-| trader | "_a" offers |
+| trader | "_a" offers, "_u" arms and lamp up, "_g" points, "_h" an empty claw, "_n" head down, "_k0", "_k1" raps its staff, "_t0", "_t1" looks a jar over |
 | sketh | "_a" commands, "_s0", "_s", "_s2" the war blade, "_k" on one knee, beaten |
 | voice | "_a" speaks |
 """
@@ -512,8 +512,11 @@ def tender(pose):
 
 
 def trader(pose):
-    """Deals with outsiders: a frame of goods on its back, a lamp on a staff."""
+    """Deals with outsiders: a frame of goods on its back, a lamp on a staff.
+    What it does about
+    a customer is played by mother_deck.gd (TRADER)."""
     show = pose == "_a"
+    bow = {"_n": 2.6, "_t0": 1.2, "_t1": 1.2}.get(pose, 0)      # how far the head is down
     m = model(48, 44, 46)
     two_legs(m, 12, pose, 2.7, 1.8, .6)
     rings(m, (-.4, 0, 13.6), (3.4, 3.8, 3.6), 0)
@@ -521,11 +524,11 @@ def trader(pose):
     for i in range(9):                                         # a shawl over the shoulders
         t = (i - 4) / 4
         m.bar((1.8 - abs(t) * 1.5, t * 4.6, 21.4), (4.0 - abs(t) * 3.4, t * 7.6, 13.6 + (i % 2) * 1.6), 1.1, "ter_path" if i % 3 else "war_red2", r2=.7)
-    m.bar((1.2, 0, 20.6), (3.2, 0, 23.6), 1.6, FLESH)
-    crest(m, (4.6, 0, 24.6), 1.0, 7, 1.6, 2.5, 3)
+    m.bar((1.2, 0, 20.6), (3.2 + bow * .5, 0, 23.6 - bow), 1.6, FLESH)
+    crest(m, (4.6 + bow * .5, 0, 24.6 - bow), 1.0, 7, 1.6 + bow * .7, 2.5, 3)
     for sd in (-1, 1):                                         # brass in its crest
-        ring(m, (-1.0, sd * 2.7, 25.6), 1.1, "x", .7, "brass")
-        m.dot(-1.0, sd * 3.2, 24.0, "gold", .7)
+        ring(m, (-1.0 + bow * .5, sd * 2.7, 25.6 - bow * .8), 1.1, "x", .7, "brass")
+        m.dot(-1.0 + bow * .5, sd * 3.2, 24.0 - bow * .8, "gold", .7)
     for sd in (-1, 1):
         m.bar((-5.4, sd * 5.0, 7), (-6.6, sd * 5.4, 31), .8, BONE)
     for z in (9, 17, 25, 30):
@@ -536,8 +539,8 @@ def trader(pose):
     for y, c in ((-6.4, RED), (6.4, "neon_cyan")):
         m.bar((-6, y, 24), (-6, y, 19), .35, "ter_path")
         m.dot(-6, y, 18, c, 1.3)
-    gx, gy, up = 7.5, -9.5, 1.2 if pose[:2] == "_w" else 0
-    limb(m, (.2, -5, 19.4), (3.6, -8.4, 16), (gx, gy, 17 + up), 1.2, False)
+    gx, gy, up = 7.5, -9.5, {"_u": 9.0, "_k1": 2.4}.get(pose, 1.2 if pose[:2] == "_w" else 0)
+    limb(m, (.2, -5, 19.4), (3.6, -8.4, 16 + (up * .4 if up > 2 else 0)), (gx, gy, 17 + up), 1.2, False)
     m.bar((gx, gy, .8 + up), (gx, gy, 30 + up), .75, "bark")
     m.bar((gx, gy, 30 + up), (gx + 3.6, gy, 32 + up), .6, BONE)
     m.bar((gx + 3.6, gy, 32 + up), (gx + 3.6, gy, 29 + up), .3, "brass")
@@ -545,6 +548,20 @@ def trader(pose):
     if show:
         limb(m, (.4, 5, 19.4), (5, 8, 17.6), (10, 6.4, 19.6), 1.2, True, (.9, 0, .4))
         m.ellipsoid((12.4, 6.4, 22), (1.6, 1.6, 2.0), "neon_cyan")
+    elif pose == "_u":                                         # both arms up
+        limb(m, (.4, 5, 19.4), (2.6, 9.4, 22.4), (4.6, 10.4, 29), 1.2, True, (.3, .2, 1))
+    elif pose == "_g":                                         # that one there
+        limb(m, (.4, 5, 19.4), (5.4, 7.2, 19.2), (12, 7.0, 20.4), 1.2, False)
+        m.bar((12, 7.0, 20.4), (15.4, 7.0, 20.8), .6, BONE, r2=.3)
+    elif pose == "_h":                                         # nothing to be done: an empty claw out to the side
+        limb(m, (.4, 5, 20.4), (2.4, 9.6, 17), (6.4, 13, 19.4), 1.2, True, (.4, .8, .5))
+    elif pose in ("_k0", "_k1"):                               # claws rapped on the staff
+        limb(m, (.4, 5, 19.4), (6.4, 5.4, 16.4), (7.6, -5.4 if pose == "_k1" else -1.6, 20), 1.2, True, (.2, -1, .2))
+    elif pose in ("_t0", "_t1"):                               # turning over a jar off the frame
+        t = 1.0 if pose == "_t1" else 0
+        limb(m, (.4, 5, 19.4), (4.4, 7.8, 14.4), (9, 3.4, 15.6 + t), 1.2, True, (.6, -.5, .5))
+        m.bar((10.6, 2.2 - t * .5, 17.4 + t), (10.6, 2.8 + t * .5, 19.4 + t), 1.5, "gold2")
+        m.dot(10.6, 2.9 + t * .5, 20.8 + t, "neon_cyan", .9)
     else:
         d = swing(pose, 0.5) * 1.6
         limb(m, (.4, 5, 19.4), (2 + d * .4, 8, 14.6), (6.4 + d, 5.4, 14), 1.2, True)
@@ -686,7 +703,7 @@ MODELS = {"spitter": spitter, "officer": officer, "broodling": broodling, "thorn
           "trader": trader, "sketh": sketh, "voice": voice, "pod": pod}
 OWN = {"spitter": ("_c0", "_c", "_r", "_s0", "_s1") + FALL, "officer": ("_s0", "_s", "_s2", "_k0", "_k1") + FALL, "broodling": ("_c", "_b0", "_b1") + FALL,
        "thorn": ("_f0", "_f2", "_b0", "_b1") + FALL, "carrier": ("_h0", "_m0", "_m1") + FALL, "worker": ("_c", "_cw0", "_cw1", "_cw2", "_cw3", "_p0", "_p1") + FALL,
-       "tender": FALL, "sketh": ("_s0", "_s", "_s2", "_k")}
+       "tender": FALL, "trader": ("_u", "_g", "_h", "_n", "_k0", "_k1", "_t0", "_t1"), "sketh": ("_s0", "_s", "_s2", "_k")}
 
 
 def poses(n):

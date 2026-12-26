@@ -146,12 +146,20 @@ func owe(info: Dictionary):
 	var per: float = g.pay.job_pay(g.pay.flying_rank(), 1.0)
 	te.st().debt = {"why": str(w[1]), "sum": minf(float(d.get("sum", 0.0)) + per * float(w[0]), per * HUNT_MAX), "at": float(te.st().clock)}
 
+## Who pays for one hunter after another just now: the casino
+## (careers/casino_heist.gd), the Lantern Syndicate (crew_work.gd) or null.
+func _payer():
+	var d: Dictionary = te.st().get("debt", {})
+	if d.get("casino", false) and g.bigjob.banned():
+		return g.bigjob
+	return g.crewwork if d.get("lantern", false) and g.crewwork.hunted() else null
+
 ## Somebody has been hired and has had time to find you. The law's own hunters
 ## (law.gd) come first when you are badly wanted.
 func hunted() -> bool:
 	var d: Dictionary = te.st().get("debt", {})
-	if d.get("casino", false) and not g.bigjob.banned():
-		te.st().debt = {}        # the casino has stopped paying (careers/casino_heist.gd)
+	if (d.get("casino", false) or d.get("lantern", false)) and _payer() == null:
+		te.st().debt = {}        # they have stopped paying
 		return false
 	return not d.is_empty() and float(te.st().clock) - float(d.at) >= HUNT_WAIT and g.law.max_wanted() < 2
 
@@ -448,11 +456,11 @@ func routed():
 func _beaten():
 	te.ev.cap_out = "beaten"
 	if hunting():
-		var casino: bool = te.st().debt.get("casino", false) and g.bigjob.banned()
+		var payer = _payer()
 		te.st().debt = {}
-		if casino:
-			g.bigjob.hunt()
-		g.notify("The hunter is beaten. The casino will pay for another as long as you're banned" if casino else "The hunter is beaten: nobody else will take that contract", Color("#8fe07a"))
+		if payer != null:
+			payer.hunt()
+		g.notify("The hunter is beaten. %s" % payer.ANOTHER if payer != null else "The hunter is beaten: nobody else will take that contract", Color("#8fe07a"))
 	if str(te.st().get("grudge", {}).get("who", "")) == str(te.ev.who):
 		te.st().grudge = {}
 

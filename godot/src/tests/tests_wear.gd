@@ -40,6 +40,10 @@ func test_city_day():
 	sc.player.p = (kp.room as Rect2).get_center()
 	sc.shopkeep.step(0.05, sc.keepers)
 	ok(kp.inside and kp.state != "idle", "a shopkeeper greets you (%s)" % kp.state)
+	sc.roster.greeted.clear()
+	sc.roster.step(0.05, sc.player.p, false)
+	ok(sc.talk.greeting() and sc.talk.tag == sc.roster.called(kp), "and says who they are: %s, %s" % [sc.talk.tag, sc.talk.cur.get("line", "")])
+	sc.talk._end()
 	sc.player.aim = true
 	sc.shopkeep.step(0.05, sc.keepers)
 	ok(sc.in_stance() and kp.state == "hup", "hands up at the sight of a gun")

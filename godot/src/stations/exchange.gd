@@ -50,6 +50,7 @@ const CharPanels := preload("res://src/stations/char_panels.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const Crowd := preload("res://src/stations/station_crowd.gd")
 const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
+const Roster := preload("res://src/stations/roster.gd")
 const Regulars := preload("res://src/stations/regulars.gd")
 const CrewUI := preload("res://src/ui/crew_ui.gd")
 const CrewMeet := preload("res://src/stations/crew_meet.gd")
@@ -167,6 +168,7 @@ var DECOR_SPOTS: Array = []     # {floor, kind, p, ang}: where seating and plant
 var wonders = null              # what there is to find here (deck_wonders.gd)
 var day = null                  # its hours and shifts (day_shift.gd, den_day.gd), where it has them
 var talk                        # what they say about you (crowd_talk.gd)
+var roster = null               # who works here, by name (roster.gd)
 var regulars = null             # those who are always here and know you (regulars.gd)
 var moves := RoomMoves.new()    # machines and furniture that move
 var pets = null                 # its cats and dogs (station_pets.gd)
@@ -279,6 +281,8 @@ func setup(game, o := {}):
 	add_child(panel)
 	crowd = make_crowd(777 + int(o.get("wi", 0)))
 	npcs = crowd.npcs
+	if str(crowd.guard_model) != str(crowd.VHARR):
+		roster = Roster.new(self, talk, func(n): return int(n.fl) == fl and n.vis)
 	_regulars()
 	g.crew.settle(self, crowd)
 	if str(crowd.guard_model) != str(crowd.VHARR):
@@ -1418,6 +1422,8 @@ func _process(dt: float):
 	if near == null and not leaving and modal == null:
 		near = meet_near()
 	shopkeep.step(dt, keepers.filter(func(k): return int(k.fl) == fl))
+	if roster != null:
+		roster.step(dt, player.p, leaving or modal != null or get("hush") == true)
 	if day != null:
 		day.step(dt)
 	var vs := get_viewport_rect().size

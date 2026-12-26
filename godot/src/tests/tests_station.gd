@@ -24,7 +24,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_hangar_staff, test_hangar_south]
+	return [test_plans, test_decks, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -904,6 +904,83 @@ func test_regulars():
 	ok(hive.regulars == null, "nobody greets you among the Swarm")
 	_off()
 	g.S.routines = g.routines.store_default()
+
+## Whoever keeps a shop or sweeps a stretch is the same person every visit.
+func test_roster():
+	g.S.routines = g.routines.store_default()
+	var first := {}
+	for visit in range(2):
+		_at_hour(9.0)
+		var room = _enter("free_port")
+		var r = room.roster
+		var who := {}
+		for x in room.day.shops:
+			for n in x.staff:
+				who[r.id_of(n)] = [r.called(n), str(n.folk.head), int(n.folk.cloth)]
+		for n in r._cleaners():
+			who[r.id_of(n)] = [r.called(n), str(n.folk.head), (n.duty.own as Vector2).round()]
+		if visit == 0:
+			first = who
+			ok(who.size() >= 24 and r._cleaners().size() == room.day.CLEANERS, "shopkeepers and cleaners have a post each (%d)" % who.size())
+		else:
+			ok(who == first, "the same people in the same places when you come back")
+		var x := _shop_of(room, "law")
+		var k: Dictionary = x.k
+		var id: String = r.id_of(k)
+		ok(id == str(x.staff[int(x.on)].rt.id) and r.called(k) == r.called(x.staff[int(x.on)]), "whoever is on duty is behind the counter")
+		ok(r.pal(k) == r.called(x.staff[1 - int(x.on)]).get_slice(" ", 0), "and knows who has the other shift")
+		k = _shop_of(room, "yard").k
+		id = r.id_of(k)
+		for q in room.keepers:
+			q["inside"] = is_same(q, k)
+		r.greeted.clear()
+		r.step(0.1, k.p, true)
+		ok(not room.talk.greeting(), "nothing while you are busy")
+		r.step(0.1, k.p, false)
+		ok(room.talk.greeting() and is_same(room.talk.cur.who, k) and room.talk.tag == r.called(k), "%s says: %s" % [room.talk.tag, room.talk.cur.get("line", "")])
+		ok(g.routines.met(id) == visit + 1, "and remembers you")
+		room.talk._end()
+		r.step(0.1, k.p, false)
+		ok(not room.talk.greeting(), "once a visit")
+		if visit == 0:
+			r.bought(k, 90000.0)
+			ok(r.last_of(id) == r.BIG and r.mood(k, 4) == "big" and r.mood(k, 5) == "friend", "a big sale isn't forgotten")
+			r.looked(k)
+			ok(r.mood(k, 4) == "looked", "nor is leaving with nothing")
+		# a cleaner stops for you
+		var c: Dictionary = r._cleaners()[0]
+		_stand(room, c.p + Vector2(20, 0))
+		c.vis = true
+		for q in room.keepers:
+			q["inside"] = false
+		for m in r._staff() + r._cleaners():
+			if not is_same(m, c):
+				r.greeted[r.id_of(m)] = true
+		r.step(0.1, room.player.p, false)
+		ok(c.has("hail") and room.talk.tag == r.called(c) and room.day.arms(c, false).begins_with("wave"), "a cleaner says: %s" % str(room.talk.cur.get("line", "")))
+		var d: Dictionary = {"kind": "person", "n": c, "c": g.crew.person(room, c)}
+		ok(str(d.c.name) == r.called(c), "they go by that name when you talk to them")
+		room.talk._end()
+		preload("res://src/ui/crew_ui.gd").talk_to(g, room, d)
+		ok(room.talk.greeting() and room.modal == null, "and have work already")
+		var day_one: String = r.called(c)
+		_at_hour(23.0)
+		room.day.settle()
+		ok(r.called(c) != day_one and r.pal(c) == day_one.get_slice(" ", 0), "somebody else sweeps at night")
+		for m in r._staff() + r._cleaners() + room.keepers:
+			for asked in [false, true]:
+				for times in range(1, 9):
+					for sc in [false, true]:
+						m["scared"] = sc
+						var s: String = r.line(m, times, asked)
+						if s == "" or s.contains("{"):
+							ok(false, "a hello with a gap: " + s)
+			m.erase("scared")
+		_off()
+	ok(_enter("vharr_hive").roster == null, "nobody introduces themselves among the Swarm")
+	_off()
+	g.S.routines = g.routines.store_default()
+	_at_hour(Routines.FIRST)
 
 ## Gallows Rock lives by night: the same day, turned round.
 func test_day_den():

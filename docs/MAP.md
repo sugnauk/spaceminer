@@ -418,6 +418,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - pit (fights at the Last Call: the ladder, purses, stakes; the fight is `stations/pit_fight`)
 - heists (break-ins planned there: way in, crew, the bank)
 - casino_heist (`g.bigjob`: the heist on the Perihelion, planned at the Last Call; its money, stages, stills `godot/tools/heist_shot.gd`); below: `stations/casino_vault`, up in the hall: `stations/casino_watch`; models `art/voxel/pipeline/casino_vault.py` (vx_cav_*)
+- crew_work (`g.crewwork`: four jobs for each crew, the last a big one; Lantern hunting you; stills `godot/tools/ladder_shot.gd`); its two big places on foot: `stations/drug_vault`, `stations/burn_room`, over `stations/pallet_job` (goods on pallets, robots, the dock) and `stations/inside_job` (staff, passes; the casino's too); models `art/voxel/pipeline/heist_rooms.py` (vx_hr_*)
 - records_job → `records` (after a prison break: the job that deletes your Concord file or burns your page in the Clans' debt book, or smashes the glass that keeps your scent)
 - special_cargo → `special` (unstable ore, live animals, reactor cores: `KINDS`, cargo contract twists that ask for careful flying)
 - refinery (refining ore at a station: `WAYS`, batches)
@@ -522,6 +523,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - hill_walk + walking_hill (the Hillback's in Higher Ground: a village on its back; lead it home, or fight it)
 - sand_bed → `scene.giant.bed` (live sand for any beast: heaps, holes, waves, grains)
 - hillback + hill_body (the Hillback, on open plains)
+- hill_ride (you on the Hillback's back: climbing it, being shaken off, its shell, jumping clear)
 - kraken + kraken_body + ice_lake (the Ice kraken and the lake it breaks up)
 - storm_ray + ray_body (the Storm ray, on high rock)
 - stone_ray (the Stone stingray, the Storm ray of the iron scrub: its stabbing tail and its drop)
@@ -573,6 +575,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 
 ## `stations/` (test groups: rework, core, area, flagship, aboard, station, deep, mend, museum, harbour)
 
+- roster → `scene.roster` (who works here, by name: shopkeepers and cleaners who are the same people every visit, and say hello)
 - shopkeep → `scene.shopkeep` (what shopkeepers and sales reps do about you: greetings, sales, no sale, regulars, the wanted, a drawn gun)
 - exchange (halls with shops; Gallows Rock) + station_deck (inside each great station: one deck in its outside shape) + station_plans (generated) + station_layouts (each station's own, `layouts/*.json`, generated) + station_marks (landmarks, models `station_marks.py`) + shop_signs (the shops' real signs, in stations, motherships, cities and outposts; models `shop_signs.py`) + tube_deck (Concord Prime: five areas joined by a ring tube; on `station_deck`) + tube_plans (generated) + tube_rooms (what fills each area) + tube_sights (what you see on the way) + routines → `g.routines` (the stations' clock, shop hours, shifts, travellers, who you know) + day_shift → `room.day` (seen happening: keepers come and go, dock hands work, drink and go home, cleaners and guards on their rounds, streets thin out at night) + den_day + den_crowd (the same at Gallows Rock, which lives by night) + circle (two to four people who stop to talk) + neighbours (whose people somebody is: human, Oruun, Thessil) + regulars → `room.regulars` (a place's familiar faces, who say hello) + station_stores → `room.stores` (its big gun hall and armour hall: floors, moving parts, staff) + tube_map (stop picker) + tube_crowd + oruun_deck (Oruun quarter up a tower) + exchange_dock + station_shapes (generated) + base_hull (your home base from space, a roof per room; models `base_hull.py`) + base_deck (stations you own from space) + hall_depth (terraces, channels, columns, shadows)
 - shop_depth (shop stages, trenches, walls, rails)

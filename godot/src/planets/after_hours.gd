@@ -259,11 +259,16 @@ func wall_kit() -> Array:
 	var nm := "vx_rf_wall_" + ("home" if not sv() in OFFICE else "works")
 	return [nm, nm + "_low", "vx_rf_tar", 4]
 
+## The kit of one piece of wall, where a place has more than one.
+func wall_at(_q: Vector2i, kit: Array) -> Array:
+	return kit
+
 ## Walls: tall where you see their face, cut low where they'd hide a floor.
 func _walls():
-	var kit := wall_kit()
+	var all := wall_kit()
 	var f := str(FACE_OF.get(look, "a"))
 	for q: Vector2i in mass:
+		var kit := wall_at(q, all)
 		var c := (Vector2(q) + Vector2(0.5, 0.5)) * T
 		var hides: bool = gr.at(q.x, q.y - 1) != Grid.VOID or gr.at(q.x, q.y - 2) != Grid.VOID
 		if not hides and _deep(q):

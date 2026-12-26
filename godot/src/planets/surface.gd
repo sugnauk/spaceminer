@@ -54,6 +54,7 @@ const CraftWin := preload("res://src/ui/win_crafting.gd")
 const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
 const StreetDealer := preload("res://src/planets/street_dealer.gd")
 const CityCompany := preload("res://src/planets/city_company.gd")
+const Roster := preload("res://src/stations/roster.gd")
 const Regulars := preload("res://src/stations/regulars.gd")
 const CityAdverts := preload("res://src/planets/city_adverts.gd")
 const ShopSigns := preload("res://src/stations/shop_signs.gd")
@@ -137,6 +138,7 @@ var street = null                 # a job in a city's streets: tail, chase, witn
 var pets = null                   # the animals people keep (town_pets.gd)
 var fun = null                    # music, cards, painters and a city's children (street_play.gd)
 var mingle = null                 # who stops to talk (city_company.gd)
+var roster = null                 # who works here, by name (stations/roster.gd)
 var regulars = null               # those who are always here and know you (stations/regulars.gd)
 var moves := RoomMoves.new()      # machines, stalls and dishes that move
 var dealer = null                 # who buys drugs in a back street (street_dealer.gd)
@@ -332,6 +334,8 @@ func setup(game, o := {}):
 	if map.has("keepers"):
 		talk = CrowdTalk.new(g, g.db.system_of(int(g.S.current)), func(p): return world.position + (p - Vector2(0, (ground_lift(p) + 34.0) * vox.view_tan)) * world.scale)
 		add_child(talk)
+		if street == null and contract.is_empty() and str(site.get("faction", "")) != "vharr":
+			roster = Roster.new(self, talk, func(n): return visible_at(n.p, 0.0) and not _behind(n.p))
 	if street == null and contract.is_empty() and not npcs.is_empty() and str(site.get("faction", "")) != "vharr":
 		if day != null and not outpost_day:
 			_regulars()
@@ -1566,7 +1570,7 @@ func _process(dt: float):
 	if pfly != null:
 		pfly.step(dt)             # aboard and flying in or out: the site holds still
 	busy = busy or (g.get("entrances") != null and g.entrances.on())      # looking out over a new city
-	busy = busy or giant != null and giant.down > 0.0
+	busy = busy or giant != null and giant.grips()
 	if pfly == null and not dead and not leaving and not busy and modal == null and not duel.holds():
 		if not ride.is_empty():
 			_ride_step(dt)
@@ -1597,6 +1601,8 @@ func _process(dt: float):
 	if talk != null:
 		var hush: bool = leaving or modal != null or pfly != null or driving()
 		talk.step(dt, player.p, npcs, hush or near is Dictionary)
+		if roster != null:
+			roster.step(dt, player.p, hush)
 		if regulars != null:
 			regulars.step(dt, player.p, hush)
 	fauna.step(dt)
