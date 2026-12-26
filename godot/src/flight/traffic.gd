@@ -40,6 +40,7 @@ var next_id := 1
 var _building := false          # spawning a fleet: claim no freight
 var purpose                     # task 10.4: ships the sim's events call up (flight/purpose.gd)
 var departures                  # ships that left the hangar you were in (flight/departures.gd)
+var reactions                   # what they do about you and each other (flight/reactions.gd)
 
 const Energy = preload("res://src/art/energy.gd")
 const Blasts = preload("res://src/art/blasts.gd")
@@ -95,6 +96,7 @@ func _init(game):
 	g = game
 	purpose = preload("res://src/flight/purpose.gd").new(game, self)
 	departures = preload("res://src/flight/departures.gd").new(game, self)
+	reactions = preload("res://src/flight/reactions.gd").new(game, self)
 
 # ------------------------------------------------------------------ API
 
@@ -112,6 +114,13 @@ func agent(id: int) -> Dictionary:
 
 ## Where an NPC ship is now: [pos, heading] (pos is null while docked or in quantum).
 func where(a: Dictionary) -> Array:
+	var w := line(a)
+	if a.has("dodge") and w[0] != null:
+		return [w[0] + a.dodge, float(w[1]) + float(a.get("lean", 0.0))]      # making way (reactions.gd)
+	return w
+
+## Where its plan has it, before it makes way for anybody.
+func line(a: Dictionary) -> Array:
 	if a.has("lead"):
 		var l: Dictionary = by_id.get(int(a.lead), {})
 		if l.is_empty():
@@ -125,6 +134,8 @@ func where(a: Dictionary) -> Array:
 	match str(lg.k):
 		"fly":
 			return sample(lg, float(lg.t))
+		"free":
+			return [lg.p, lg.a]
 		"hold":
 			var ph := float(lg.t) * 0.35 + float(lg.get("ph0", 0.0))
 			var p: Vector2 = lg.c + Vector2.from_angle(ph) * HOLD_R
@@ -147,7 +158,7 @@ func police_near(p: Vector2, r: float) -> Dictionary:
 	var best := {}
 	var bd := r
 	for a in agents_in(int(g.S.current)):
-		if str(a.role) != "police":
+		if str(a.role) != "police" or str(a.leg.get("mode", "")) in ["come", "chase"]:      # (busy: reactions.gd)
 			continue
 		var w := where(a)
 		if w[0] == null:
@@ -222,6 +233,7 @@ func build():
 	flashes.clear()
 	next_id = 1
 	purpose.reset()
+	reactions.clear()
 	built_for = g.S
 	built_wi = int(g.S.current)
 	rng.seed = 7741 + int(g.db.systems.size()) * 131
@@ -860,6 +872,7 @@ func next_leg(a: Dictionary):
 			if prev != null:
 				lg["ph0"] = ((prev as Vector2) - lg.c).angle()
 	if str(lg.k) == "fly":
+		reactions._drop_dodge(a)      # the new leg starts from where it is
 		if prev != null:
 			lg.pts = lg.pts.duplicate()
 			lg.pts[0] = prev
@@ -902,6 +915,7 @@ func step(dt: float):
 			tick(a, dt, cur)
 		elif slow:
 			tick(a, slow_t, cur)
+	reactions.step(dt, cur)
 	if slow:
 		purpose.step(slow_t)
 		departures.sweep()
@@ -958,6 +972,8 @@ func tick(a: Dictionary, dt: float, cur: int):
 					a.value = 0
 					a.task = "Heading home to " + station_label(int(a.home))
 				next_leg(a)
+		"free":
+			reactions.fly(a, dt)
 		"engaged":
 			lg.t = float(lg.t) + dt
 			if float(lg.t) >= float(lg.dur):
@@ -997,7 +1013,7 @@ func raidable(a: Dictionary) -> bool:
 		return false
 	if (a.get("items", {}) as Dictionary).is_empty():
 		return false
-	return str(a.leg.get("k", "")) in ["fly", "hold", "work"]
+	return str(a.leg.get("k", "")) in ["fly", "hold", "work", "free"]
 
 ## Raidable ships in a system within r of p, nearest first.
 func raid_targets(wi: int, p: Vector2, r: float) -> Array:
@@ -1098,12 +1114,13 @@ func draw_voxel(v, wi: int):
 		var m := str(a.model)
 		if not v.has_sprite(m):
 			continue
-		var ang: float = w[1]
+		var ang: float = float(w[1]) + reactions.rock(a)
 		# inside the door the hull slips behind the station's face
 		var inside := absf(p.x - dc.x) < 60.0 and p.y < dc.y + 30.0 and p.y > dc.y - 80.0
 		var order := (dc.y - 30.0) if inside else p.y + 40.0
 		v.put(m, p, ang, float(a.sc), g.combat_view.coat_of(v, a), 0.0, order)
 		Thrusters.other(v, "t%d" % int(a.id), m, p, ang, float(a.sc), 0.0, order, float(g.time), float(g.zoom))
+		reactions.draw(v, a, p, ang, order)
 		var fire := KithShips.flame(m, g.strikes.ENGINE)
 		var col := fire
 		if str(a.role) == "police":
@@ -1118,7 +1135,7 @@ func draw_voxel(v, wi: int):
 ## The beams local ships are using: [from, to, width, colour, kind]. A patrol
 ## scanning you, salvage crews' torches and mining teams' cutters.
 func beams_now(now: float) -> Array:
-	var out: Array = []
+	var out: Array = reactions.beams(now)
 	var wi := int(g.S.current)
 	var cb = g.get("contraband")
 	if cb != null and float(cb.scan_t) >= 0.0 and str(cb.scan_by) == "police":
