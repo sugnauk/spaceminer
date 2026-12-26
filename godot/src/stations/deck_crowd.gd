@@ -160,7 +160,7 @@ func _leave(n: Dictionary):
 	n.path = []
 
 func _join_queue(n: Dictionary, stand: bool) -> bool:
-	var qs: Array = room.queues[int(n.fl)]
+	var qs: Array = room.queues[int(n.fl)] if not n.has("errand") else room.regulars.counters(n)
 	for _try in range(mini(4, qs.size() * 2)):
 		var q: Dictionary = qs[rng.randi() % qs.size()]
 		var free: int = q.occ.find(null)

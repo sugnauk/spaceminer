@@ -196,6 +196,7 @@ const HULL := {
 	"cauldron": ["thermal_lance", "nova_burst", "overdrive"],
 	"derrick": ["gravity_well", "seismic_pulse", "shield_overcharge"],
 	"petrel": ["vector_dash", "decoy_holo"],
+	"cruiser": ["swarm_rockets"],
 	"tern": ["lance_shot", "overdrive"],
 	"heron": ["target_painter", "emp_burst"],
 	"albatross": ["repair_drones", "shield_overcharge", "decoy_holo"],
@@ -404,6 +405,8 @@ func def(k: String) -> Dictionary:
 func slots(hull_id := -1) -> Array:
 	var h: Dictionary = g.db.hull(int(g.S.hull_id) if hull_id < 0 else hull_id)
 	var out: Array = []
+	if h.has("stages") and not g.first_ship.has("guns"):      # a first ship still without her guns
+		return out
 	for k in HULL.get(str(h.get("key", "")), []):
 		out.append(k if bool(def(k).get("built", false)) else "")
 	return out

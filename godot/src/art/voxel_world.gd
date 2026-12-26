@@ -96,6 +96,8 @@ func has_hull() -> bool:
 func ship_shown() -> bool:
 	if g.get("battle") != null and g.battle.pod_on():
 		return false          # you are in the escape pod (fleet_battle.gd)
+	if g.epod.on():
+		return false
 	return has_hull() and not (g.get("photo") != null and g.photo.hiding_self())
 
 ## v0.24 hull models are built at true scale per class (0.18 m per voxel
@@ -2334,6 +2336,13 @@ func thumb(name: String, size := Vector2i(128, 72), angle := -0.55, tint := Colo
 	thumb_root.add_child(vp)
 	thumbs[key] = vp
 	return vp.get_texture()
+
+## Forget the pictures of a model that looks different now.
+func drop_thumbs(name: String):
+	for k in thumbs.keys():
+		if str(k).begins_with(name + "|"):
+			thumbs[k].queue_free()
+			thumbs.erase(k)
 
 func hull_thumb(i: int, size := Vector2i(128, 72), angle := -0.55, tilt := THUMB_TAN) -> Texture2D:
 	var t := paint_tint() if i == int(g.S.hull_id) else Color(0, 0, 0, 1)

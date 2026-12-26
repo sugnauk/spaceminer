@@ -285,6 +285,8 @@ const JUMP := 4
 
 ## Why you can't make this bid ("" = you can).
 func bid_lock(steps := 1) -> String:
+	if g.first_ship.sales_lock() != "":
+		return g.first_ship.sales_lock()
 	if not you_in():
 		return "You let this one go"
 	if str(bid.lead) == "you":

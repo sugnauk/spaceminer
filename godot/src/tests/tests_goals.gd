@@ -562,7 +562,7 @@ func test_only_miners_mine():
 		if g.db.mines(i):
 			keys.append(str(g.db.hull(i).key))
 	keys.sort()
-	ok(keys == ["badger", "bastion", "cauldron", "cutter", "derrick", "dragline", "dreadminer", "forge", "mattock", "prospector", "quarryman", "skiff", "worldbreaker", "wraith"], "the mining ships are %s" % ", ".join(keys))
+	ok(keys == ["badger", "bastion", "cauldron", "cruiser", "cutter", "derrick", "dragline", "dreadminer", "forge", "mattock", "prospector", "quarryman", "skiff", "worldbreaker", "wraith"], "the mining ships are %s" % ", ".join(keys))
 	ok(g.db.mines(g.db.starter), "the free starter mines, so nobody is ever without a mining ship")
 	var fighter := _hull_of("kestrel")
 	var r: Dictionary = g.world().rocks[0]

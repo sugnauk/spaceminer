@@ -398,7 +398,7 @@ func critical(by: String, cause: String, over := 0.0):
 	beep = 0.0
 	slips.critical()
 	said.erase("crit")
-	say("crit", "%s Reactor critical, %d seconds. %s" % ["The hull is gone." if cause == "hull" else "", ceili(float(d.crit)), _way()], RED, 0.0, true)
+	say("crit", "%s Reactor critical, %d seconds. %s" % ["The hull is gone." if cause == "hull" else "", ceili(float(d.crit)), _way() + " Or eject now, while you can still take your gear."], RED, 0.0, true)
 	if not g.smoke:
 		g.flash(RED, 0.35)
 
@@ -498,7 +498,7 @@ func eject() -> bool:
 	if sure_t <= 0.0:
 		sure_t = EJECT_T
 		g.audio.play("alert", Vector2.ZERO, -6.0)
-		g.notify(g.controls.fill("Eject? The ship and everything aboard is lost. {eject} again to go"), AMBER)
+		g.notify(g.controls.fill("Eject? You keep what is on you. The ship and everything stored aboard is lost. {eject} again to go"), AMBER)
 		return false
 	st().crit = 0.0
 	slips.did("eject")

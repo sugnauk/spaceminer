@@ -1,10 +1,16 @@
 extends "res://src/stations/char_panels.gd".Base
-## The first job of a new game (guided_start.gd): three very easy ones, all a
-## short flight from your base, on three big cards. It opens at the holo table
-## (or from the tutorial's card in space). The one you take goes on the normal
-## contract list as an ordinary job with `starter` set: nobody interferes with
-## it (no twist, no scavengers) and all three pay the same, so you pick by what
-## you would like to try.
+## The opening jobs of a new game (guided_start.gd): five very easy ones, each
+## a short flight away and each worth one part for your first ship
+## (first_ship.gd). You do them in order. The panel shows all five on cards
+## with the part each one earns; it opens at the holo table or from the
+## tutorial's card. A job goes on the normal contract list as an ordinary one
+## with `starter` set: nobody interferes with it (no twist, no scavengers).
+##   repair  stop beside a dead satellite
+##   find    the same, but nobody knows where it is: ping the scanner near by
+##           (`lost` holds the true place until then)
+##   mine    cut ore and take it to the station
+##   drone   shoot one pirate drone
+##   haul    pick up a drifting container and take it to the station
 
 const Page := preload("res://src/ui/page_kit.gd")
 const ItemView := preload("res://src/ui/item_view.gd")
@@ -12,17 +18,19 @@ const ItemView := preload("res://src/ui/item_view.gd")
 const MINUTES := 3.0             # what each pays for (payscale.gd, starter rate)
 const JOBS := [
 	{"key": "repair", "kind": "repair", "model": "vx_junk_sat_comms", "col": Color("#7fffd0"), "name": "Wake a satellite", "ease": "EASIEST · NO FIGHTING",
-		"what": "Fly up to a dead satellite and stop beside it. Your repair drone does the rest.",
-		"learn": "You learn to fly and to stop"},
+		"what": "Fly up to a dead satellite and stop beside it. Your repair drone does the rest."},
+	{"key": "find", "kind": "repair", "model": "vx_junk_sat_eye", "col": Color("#7fd3ff"), "name": "Find a lost satellite", "ease": "EASY · NO FIGHTING",
+		"what": "It drifted off and nobody knows where. Fly to where it was last seen, ping your new scanner, then wake it."},
 	{"key": "mine", "kind": "extract", "model": "vx_ore_spire_2_0", "col": Color("#d49cff"), "name": "Cut your first ore", "ease": "EASY · NO FIGHTING",
-		"what": "Hold your mining laser on a marked rock, scoop up what breaks off and take it to the station.",
-		"learn": "You learn to mine and to fill your hold"},
+		"what": "Hold your mining laser on a marked rock, scoop up what breaks off and take it to the station."},
 	{"key": "drone", "kind": "combat", "model": "vx_pirate_gaff", "col": Color("#ff8a7a"), "name": "Swat a pirate drone", "ease": "EASY · ONE SMALL FIGHT",
-		"what": "One lone drone is bothering the miners. Your guns aim themselves: get close and hold the trigger.",
-		"learn": "You learn to fight from your ship"},
+		"what": "One lone drone is bothering the miners. Your guns aim themselves: get close and hold the trigger."},
+	{"key": "haul", "kind": "repair", "model": "vx_int_crate_2x2", "col": Color("#ffd98a"), "name": "Bring a container home", "ease": "EASY · NO FIGHTING",
+		"what": "A container broke loose from a freighter. Stop beside it while it's winched into your holds and bring it to the station."},
 ]
 const ORE := 8                   # units the mining job asks for
-const OUT := {"repair": 2300.0, "mine": 1900.0, "drone": 2600.0}      # how far from home
+const LOST := 1000.0             # how far a lost satellite is from where it was last seen
+const OUT := {"repair": 2300.0, "find": 2200.0, "mine": 1900.0, "drone": 2600.0, "haul": 2400.0}      # how far from home
 
 # ---------------------------------------------------------------- the jobs
 
@@ -58,6 +66,14 @@ static func spot(g, key: String) -> Vector2:
 				some = p.round()
 	return some if some != Vector2.INF else g.jobs.rim_pos(wi)
 
+## A clear place `d` away from `c`.
+static func near(g, wi: int, c: Vector2, d: float) -> Vector2:
+	for i in range(12):
+		var p: Vector2 = c + Vector2.from_angle(0.6 + TAU * i * 5.0 / 12.0) * d
+		if open_at(g, wi, p):
+			return p.round()
+	return c
+
 ## No rocks between here and there, so a new pilot's first trip is a smooth one.
 static func lane_open(g, wi: int, from: Vector2, to: Vector2) -> bool:
 	var n := ceili(from.distance_to(to) / 260.0)
@@ -90,9 +106,9 @@ static func take(g, key: String) -> Dictionary:
 		var id := int(c.get("next", 1))
 		c.next = id + 1
 		o = {"id": id, "faction": "concord", "org": "kma", "kind": str(d.kind), "tier": 0, "res": -1, "n": 1, "need": 1, "got": 0, "planet": wi, "sector": -1, "key": "", "wait": 0.0}
-		if key == "repair":
+		if key != "mine":
 			o.foe = "pirates"
-			o.text = "Mend a dead satellite off %s" % str(g.db.planets[wi].name)
+			o.text = str({"repair": "Mend a dead satellite off %s", "find": "Find a lost satellite off %s and mend it", "haul": "Bring in a lost container off %s"}[key]) % str(g.db.planets[wi].name)
 		else:
 			o.res = plain_ore(g, wi)
 			o.n = ORE
@@ -100,6 +116,8 @@ static func take(g, key: String) -> Dictionary:
 			o.guards = 0
 			o.text = "Mine %d %s and bring it to the station" % [ORE, g.db.res(int(o.res)).name]
 	o.site = spot(g, key)
+	if key == "find":
+		o.lost = near(g, wi, o.site, LOST)
 	o.reward = {"credits": pay(g), "items": {}, "rep": 4.0}
 	o.cname = str(d.name)
 	o.starter = key
@@ -124,12 +142,12 @@ func accent() -> Color:
 func icon_name() -> String:
 	return "jobs"
 
-## In the middle of the screen, wide enough for the three side by side.
+## In the middle of the screen, wide enough for the five side by side.
 func layout():
 	if frame == null or not is_inside_tree():
 		return
 	var vs := get_viewport_rect().size
-	var w := minf(1080.0, vs.x - 24.0)
+	var w := minf(1180.0, vs.x - 24.0)
 	var h := minf(box.get_combined_minimum_size().y + 130.0, vs.y - 90.0)
 	frame.size = Vector2(w, h)
 	frame.position = ((vs - frame.size) * Vector2(0.5, 0.55)).round()
@@ -141,40 +159,47 @@ func leave_text() -> String:
 
 func rebuild():
 	clear()
-	heading("PICK YOUR FIRST JOB", "All three are close by, very easy and pay the same. Take the one you like the look of.")
+	heading("BUILD YOUR FIRST SHIP", "She can fly, and that's all. Five short jobs, a new part for each: do them in order.")
 	var gr := HBoxContainer.new()
-	gr.add_theme_constant_override("separation", 10)
+	gr.add_theme_constant_override("separation", 8)
 	box.add_child(gr)
-	for d in JOBS:
-		gr.add_child(_card(d))
-	box.add_child(g.ui.wrap_lbl("This table holds every contract later on, from small errands to wars.", 8, g.ui.C_DIM, 900))
+	for i in range(JOBS.size()):
+		gr.add_child(_card(i))
+	box.add_child(g.ui.wrap_lbl("When she is finished, ship sales open and every other ship can be bought with credits.", 8, g.ui.C_DIM, 1000))
 
-func _card(d: Dictionary) -> Control:
+## A job and the part it earns: done, the next one (with its button), or later.
+func _card(i: int) -> Control:
+	var d: Dictionary = JOBS[i]
 	var key := str(d.key)
-	var col: Color = d.col
+	var part: Array = g.first_ship.PARTS[i]
+	var n: int = g.guided.jobs_done()
+	var on := i == n
+	var col: Color = d.col if on else Style.DIM
 	var c := PanelContainer.new()
 	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	c.add_theme_stylebox_override("panel", Page.box(col))
+	c.modulate.a = 1.0 if on else 0.6
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
+	v.add_theme_constant_override("separation", 6)
 	c.add_child(v)
-	var pic := Page.plate(ItemView.new(g, str(d.model), {}, Vector2(200, 130)), col, Vector2(0, 140))
-	v.add_child(pic)
-	var nm: Label = g.ui.lbl(str(d.name), 16, Color.WHITE)
+	v.add_child(Page.plate(ItemView.new(g, str(d.model), {}, Vector2(150, 90)), col, Vector2(0, 100)))
+	var nm: Label = g.ui.wrap_lbl(str(d.name), 12, Color.WHITE, 170)
 	nm.add_theme_font_override("font", g.ui.ui_bold)
 	v.add_child(nm)
-	var ez: Label = Page.chip(g.ui, str(d.ease), col)
-	ez.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	v.add_child(ez)
-	var tx: Label = g.ui.wrap_lbl(str(d.what), 8, g.ui.C_TEXT, 250)
+	var chip: Label = Page.chip(g.ui, "+ " + str(part[1]).to_upper(), Style.GOLD)
+	chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	v.add_child(chip)
+	var tx: Label = g.ui.wrap_lbl(str(d.what), 8, g.ui.C_TEXT, 170)
 	tx.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(tx)
-	v.add_child(g.ui.wrap_lbl(str(d.learn), 8, g.ui.C_DIM, 250))
-	v.add_child(g.ui.lbl("Pays %s CR" % g.fmt(pay(g)), 8, g.ui.C_GOLD))
-	var b: Button = g.ui.btn("Take this job", func(): choose(key), false, str(d.what), 8)
-	b.set_meta("job", key)
-	b.custom_minimum_size.y = 38.0
-	v.add_child(b)
+	if on:
+		v.add_child(g.ui.lbl("Pays %s CR" % g.fmt(pay(g)), 8, g.ui.C_GOLD))
+		var b: Button = g.ui.btn("Take this job", func(): choose(key), false, str(d.what), 8)
+		b.set_meta("job", key)
+		b.custom_minimum_size.y = 38.0
+		v.add_child(b)
+	else:
+		v.add_child(g.ui.lbl("Done" if i < n else "Job %d of %d" % [i + 1, JOBS.size()], 8, g.ui.C_DIM))
 	return c
 
 func choose(key: String):

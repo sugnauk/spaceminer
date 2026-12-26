@@ -507,6 +507,8 @@ func destroy(wi: int, s: Dictionary):
 	w.warships.erase(s)
 	if s.get("hauler", false) and g.get("base") != null:
 		g.base.on_lost(s)
+	if s.has("captain"):
+		g.captains.shot_down(wi, s)
 	if s.get("flagship", false) and g.get("flagship") != null:
 		g.flagship.on_lost(s)
 	if s.has("bay_wing") and g.get("flagship") != null:
@@ -1163,6 +1165,9 @@ func step_player(wi: int, dt: float, trigger: bool):
 	if flag_down():
 		if g.get("battle") != null and g.battle.pod_on():
 			g.battle.step_pod(dt)      # shot down in a fleet battle
+			return
+		if g.epod.on():
+			g.epod.step(dt, g.input_dir)      # the way out of a lost ship
 			return
 		g.S.relaunch = float(g.S.relaunch) - dt
 		g.S.player = Vector2(0, 60)

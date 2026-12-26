@@ -43,12 +43,16 @@ func arrive():
 
 ## A hangar's traffic ship has flown out of its bay.
 func gone(tr: Dictionary, name: String):
+	if tr.has("captain"):
+		g.captains.left_dock(int(tr.captain))
 	left.append(record(tr, name))
 	while left.size() > MAX:
 		left.pop_front()
 
 func record(tr: Dictionary, name: String) -> Dictionary:
 	var r := {"model": str(tr.model), "at": now(), "name": name}
+	if tr.has("captain"):
+		r["captain"] = int(tr.captain)
 	if tr.has("guest"):
 		r["coat"] = str(tr.guest.paint)
 		r["coat_hull"] = int(tr.guest.hull)
@@ -113,6 +117,11 @@ func make(r: Dictionary, pt: Dictionary, n: int) -> Dictionary:
 	if str(r.get("coat", "")) != "":
 		a["coat"] = str(r.coat)
 		a["coat_hull"] = int(r.coat_hull)
+	if r.has("captain"):
+		g.captains.left_dock(int(r.captain))
+		a["captain"] = int(r.captain)
+		a["tag"] = "Captain %s" % str(g.captains.who(int(r.captain)).name)
+		a.call = str(g.captains.who(int(r.captain)).ship)
 	a["port"] = [pt.c, pt.i]
 	a.task = "Waiting for clearance" if dest < 0 else "Bound for " + tf.station_label(dest)
 	a.dest = dest

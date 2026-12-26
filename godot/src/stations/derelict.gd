@@ -555,6 +555,7 @@ func generate_ship():
 	var sz := ShipPlan.size_for(dims, str(hd.get("cls", "M")), hd)
 	var centre := Vector2((pad + sz.x * 0.5) * T, (pad + (sz.y + 2) * 0.5) * T)
 	layout = ShipPlan.new(str(hd.get("key", "")), centre, dims, hd)
+	layout.wide = false
 	layout.build(null, 0.0)
 	layout.crate_props.clear()
 	SiteBreach.shape(self)          # the deck follows the hull's own outline

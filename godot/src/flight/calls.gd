@@ -71,7 +71,8 @@ func on() -> bool:
 	return te.ev.has("call") and str(te.ev.stage) != "pending"
 
 func say(text: String, now := false):
-	g.comms.say("Unknown ship" if te.ev.call == "fake" else str(te.ev.name), "DISTRESS CHANNEL", text, col(), true, now)
+	var by := str(te.ev.name) if not te.ev.has("captain") else str(g.captains.who(int(te.ev.captain)).name)
+	g.comms.say("Unknown ship" if te.ev.call == "fake" else by, "DISTRESS CHANNEL", text, col(), true, now)
 
 func col() -> Color:
 	return DEAD_COL if str(te.ev.get("call", "")) == "dead" else COL
@@ -130,6 +131,13 @@ func begin(call := ""):
 			r.home = ev.p
 			r.prey = int(o.id)
 			ev.ships.append(int(r.id))
+	# somebody you may know (galaxy/captains.gd): their name, their ship
+	var who: int = g.captains.caller(wi) if ev.call in ["air", "raid", "core"] else -1
+	if who >= 0:
+		ev.captain = who
+		ev.name = str(g.captains.who(who).ship)
+		ship().call = "\"%s\"" % ev.name
+		g.captains.on_call(who, ship())
 	te._cue("notify")
 	var line := str(_pick(LINES[ev.call]))
 	say(line.replace("%s", str(ev.name)))
@@ -220,12 +228,19 @@ func _rescue(mult: float, aboard: bool):
 		r.aboard = true
 		r.med = g.roles.has_medbay()
 	g.factions.change("concord", te.RESCUE_REP, "answered a distress call")
+	_remember("rescued")
+	ship().erase("captain")             # they are off it
 	te.st().rescues = int(te.st().rescues) + 1
 	if aboard:
 		return
 	say("I see you! Oh, I see you. Coming over.", true)
 	_let_go()
 	te.finish("rescue", 0.0, "Pilot found: %s CR when you next dock" % g.fmt(float(r.pay)))
+
+## The captain who called won't forget it.
+func _remember(what: String):
+	if te.ev.has("captain"):
+		g.captains.deed(int(te.ev.captain), what)
 
 ## You have shot at it.
 func _hit(o: Dictionary) -> bool:
@@ -250,6 +265,7 @@ func _raid(d: float) -> bool:
 		s.rescues = int(s.rescues) + 1
 		s.won = int(s.won) + 1
 		s.earned = float(s.earned) + pay
+		_remember("saved")
 		say("You beautiful thing! Take those crates, they're yours.", true)
 		te._cue("contract")
 		te.amb.send_off(o, 6.0)
@@ -350,6 +366,8 @@ func _too_late(d: float):
 			var text := "The signal from the %s went dead" % ev.name
 			if ev.call == "fake":
 				text = "The signal went dead"
+			elif te.went():
+				_remember("left")
 			_let_go()
 			te.finish("lost", 0.0, text if te.went() else "")
 

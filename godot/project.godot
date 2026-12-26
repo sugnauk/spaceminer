@@ -1,6 +1,6 @@
 config_version=5
 [application]
-config/name="Galaxy at Large"
+config/name="Interstellar Contractor"
 ; saves stay where Beltbreaker kept them (Godot/app_userdata/Beltbreaker)
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/Beltbreaker"
