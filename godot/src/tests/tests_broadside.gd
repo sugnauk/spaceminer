@@ -51,16 +51,20 @@ func table_(board: String, mine: Array, theirs: Array, a := MINE, b := THEIRS) -
 	m.board = cards(board)
 	m.laid = [mine.map(cards), theirs.map(cards)]
 	m.phase = "raise"
+	m.late = true
 	return m
 
 ## Lay the first cards of the hand, or change none.
 func lay(m: Rules) -> bool:
-	return m.play({"k": "lay", "cards": m.hands[m.turn].slice(0, m.live().size())})
+	return m.play({"k": "lay", "cards": m.hands[m.turn].slice(0, m.on().size())})
+
+func calm(m: Rules):
+	for i in range(2):
+		m.play({"k": "raise", "ships": []})
 
 ## No raise from either side: the cards turn over.
 func fire(m: Rules) -> Array:
-	m.play({"k": "raise", "ship": -1})
-	m.play({"k": "raise", "ship": -1})
+	calm(m)
 	return m.told.filter(func(e): return e[0] == "settle").map(func(e): return e[1])
 
 func test_hands():
@@ -79,8 +83,12 @@ func test_deal():
 	for sd in range(30):
 		var m := Rules.new()
 		m.start(sd)
-		m.play({"k": "pick", "ids": MINE})
-		m.play({"k": "pick", "ids": THEIRS})
+		var had: Array = (m.fleets[0] + m.fleets[1]).map(func(s): return s.id) + m.spare
+		if not same(had, Ships.ids()) or range(2).any(func(p): return m.fleets[p].map(func(s): return s.cls) != Ships.ORDER):
+			ok(false, "each is dealt a ship of every size, seed %d" % sd)
+			return
+		m.play({"k": "pick", "ship": -1})
+		m.play({"k": "pick", "ship": -1})
 		if not same(m.all_cards(), range(52)) or m.hands[0].size() != 8 or m.hands[1].size() != 8 or m.board.size() != 3:
 			ok(false, "a fair deal, seed %d" % sd)
 			return
@@ -90,25 +98,27 @@ func test_deal():
 	ok(a.hands == b.hands and a.board == b.board, "the same seed deals the same match")
 	var m := Rules.new()
 	m.start(1)
-	ok(not m.legal({"k": "pick", "ids": ["mistral", "flint", "culverin", "claymore"]}) and not m.legal({"k": "pick", "ids": MINE.slice(0, 3)}), "a fleet is one ship of every size")
-	ok(m.play({"k": "pick", "ids": MINE}) and m.turn == 1 and not m.legal({"k": "pick", "ids": ["mistral"] + THEIRS.slice(1)}), "a ship that is taken is gone")
-	ok(m.play({"k": "pick", "ids": THEIRS}) and m.phase == "first" and m.turn == 0 and m.round_ == 1, "then the first round is dealt")
+	var old: Array = m.fleets[0].map(func(s): return s.id)
+	var left: Array = m.spare.duplicate()
+	ok(m.play({"k": "pick", "ship": 2}) and m.fleets[0][2].id == left[2] and m.spare[2] == old[2] and m.fleets[0][1].id == old[1], "a ship thrown back is another of its size")
+	ok(m.play({"k": "pick", "ship": -1}) and m.phase == "first" and m.turn == 0 and m.round_ == 1, "then the first round is dealt")
 
 func test_round():
 	var m := match_()
 	var h: Array = m.hands[0].duplicate()
 	ok(not m.legal({"k": "change", "cards": h.slice(0, 4)}), "three discards at most")
 	ok(m.play({"k": "change", "cards": h.slice(0, 3)}) and m.hands[0].size() == 8 and not m.hands[0].has(h[0]) and m.gone[0] == h.slice(0, 3), "three go, three new ones come")
-	ok(not m.legal({"k": "change", "cards": []}), "once a turn")
+	ok(not m.legal({"k": "change", "cards": []}), "once a round")
 	ok(not m.legal({"k": "lay", "cards": m.hands[0].slice(0, 3)}), "every ship gets a card")
 	ok(lay(m) and m.turn == 1 and m.hands[0].size() == 4 and m.view(1).laid[0].all(func(l): return l == [-1]), "yours lie hidden until they have laid theirs")
-	ok(lay(m) and m.turn == 0 and m.phase == "second" and m.view(0).laid[1] == m.laid[1] and m.view(1).laid[0] == m.laid[0], "then both sides see them")
-	ok(m.legal({"k": "change", "cards": m.hands[0].slice(0, 2)}), "in turn two you may discard again")
+	ok(lay(m) and m.turn == 0 and m.phase == "raise" and not m.late and m.view(0).laid[1] == m.laid[1] and m.view(1).laid[0] == m.laid[0], "then both sides see them")
+	calm(m)
+	ok(m.phase == "second" and m.turn == 0 and m.late and not m.legal({"k": "change", "cards": []}), "after the raising comes turn two, without discards")
 	lay(m)
 	lay(m)
 	ok(m.phase == "ready" and m.view(0).laid[1].all(func(l): return l[0] >= 0 and l[1] == -1), "the second card stays face down")
 	m.play({"k": "ready"})
-	ok(m.turn == 0 and m.phase == "raise", "then you may raise")
+	ok(m.turn == 0 and m.phase == "raise", "then you may raise again")
 	fire(m)
 	ok(m.phase == "done" and m.view(0).laid[1] == m.laid[1], "at the end all cards turn over")
 	ok(same(m.all_cards(), range(52)), "no card is lost")
@@ -123,9 +133,9 @@ const LESS := ["Ah 4d", "9d Jh", "2s 3s", "Ac Ad"]       # nothing, a pair, the 
 func test_settle():
 	var m := table_("9s Kd 6c", PAIR, LESS)
 	var r := fire(m)
-	ok(r.size() == 4 and r[0].who == 0 and r[0].hits == [0, 1] and m.fleets[1][0].hull == 1, "the better hand hits once")
-	ok(r[2].who == -1 and m.fleets[0][2].hull == 2 and m.fleets[1][2].hull == 2, "level hands both miss")
-	ok(r[3].who == 1 and m.fleets[0][3].hull == 1, "and theirs hit you")
+	ok(r.size() == 4 and r[0].who == 0 and r[0].hits == [0, 1] and m.fleets[1][0].hull == 2, "the better hand hits once")
+	ok(r[2].who == -1 and m.fleets[0][2].hull == 3 and m.fleets[1][2].hull == 3, "level hands both miss")
+	ok(r[3].who == 1 and m.fleets[0][3].hull == 2, "and theirs hit you")
 	m = table_("9s Kd 6c", PAIR, LESS)
 	for i in range(3):
 		m.fleets[1][i].hull = 1
@@ -140,17 +150,38 @@ func test_settle():
 
 func test_raise():
 	var m := table_("9s Kd 6c", PAIR, LESS)
-	ok(m.play({"k": "raise", "ship": 0}) and m.phase == "answer" and m.turn == 1, "you raise, they answer")
-	ok(m.play({"k": "answer", "stay": 1}) and m.turn == 1 and m.phase == "raise" and not m.legal({"k": "raise", "ship": 0}), "then they may raise another battle")
-	m.play({"k": "raise", "ship": 3})
+	ok(not m.legal({"k": "raise", "ships": [0, 0]}) and not m.legal({"k": "raise", "ships": [4]}) and not m.legal({"k": "answer", "fold": []}), "each battle once")
+	ok(m.play({"k": "raise", "ships": [0, 1]}) and m.phase == "answer" and m.turn == 1 and m.asked == [0, 1], "you raise two, they answer")
+	ok(not m.legal({"k": "answer", "fold": [2]}) and m.play({"k": "answer", "fold": [1]}) and m.turn == 1 and m.phase == "raise" and not m.can_raise(0) and not m.can_raise(1) and m.can_raise(3), "they fold one; then they may raise the others")
+	m.play({"k": "raise", "ships": [3]})
 	ok(m.turn == 0 and m.phase == "answer", "and you answer")
-	m.play({"k": "answer", "stay": 0})
-	ok(m.fleets[1][0].hull == 0, "a raise that is met costs the loser two hits")
-	ok(m.fleets[0][3].hull == 2 and m.told.any(func(e): return e[0] == "settle" and e[1].folded == 0), "a fold costs nobody anything")
+	m.play({"k": "answer", "fold": [3]})
+	ok(m.fleets[1][0].hull == 1, "a raise that is met costs the loser two hits")
+	ok(m.fleets[0][3].hull == 2 and m.fleets[1][1].hull == 2, "a fold costs one")
+	ok(m.view(0).laid[1][1][1] == -1 and m.view(0).laid[1][0][1] >= 0, "and its cards stay hidden")
 	m = table_("9s Kd 6c", PAIR, LESS)
 	m.fleets[0][1].fx = "gun"
-	m.play({"k": "raise", "ship": 1})
+	m.play({"k": "raise", "ships": [1]})
 	ok(m.phase == "raise" and m.turn == 1, "nobody folds against the big gun")
+	# both turns
+	m = match_()
+	lay(m)
+	lay(m)
+	m.play({"k": "raise", "ships": [0, 1]})
+	m.play({"k": "answer", "fold": [1]})
+	m.play({"k": "raise", "ships": []})
+	ok(m.late and m.on() == [0, 2, 3] and lay(m) and m.log.back().cards.size() == 3, "a battle that was folded gets no second card")
+	lay(m)
+	m.play({"k": "ready"})
+	m.play({"k": "raise", "ships": [0]})
+	m.play({"k": "answer", "fold": []})
+	ok(m.stake(0) == 3, "raised in both turns, it is worth three")
+	m = match_()
+	lay(m)
+	lay(m)
+	m.play({"k": "raise", "ships": [0, 1, 2, 3]})
+	m.play({"k": "answer", "fold": [0, 1, 2, 3]})
+	ok(m.phase == "done" and range(4).all(func(i): return m.fleets[1][i].hull == 2), "with every battle folded the round is over")
 
 func use(m: Rules, lane: int, at := -1) -> bool:
 	return m.play({"k": "move", "ship": lane, "at": at})
@@ -179,12 +210,10 @@ func test_moves():
 	m.laid[0][2] = cards("6h 6d")
 	use(m, 2)
 	fire(m)
-	ok(m.fleets[1][2].hull == 0, "Big gun: two hits")
+	ok(m.fleets[1][2].hull == 1, "Big gun: two hits")
 	m = with_.call("pirate.gallowglass")
-	ok(not m.can_move(0, 2), "Smuggle: not once all cards are down")
-	m.phase = "first"
-	var n: int = m.hands[0].size()
-	ok(use(m, 2) and m.hands[0].size() == n + 2, "two extra cards before")
+	var before: int = m.score_of(0, 2, [m.laid[0][2][0], m.pack[0]])
+	ok(use(m, 2) and m.laid[0][2][0] == cards("2h")[0] and m.score_of(0, 2) >= before and m.gone[0].size() == 3 and m.view(1).laid[0][2][1] == -1, "Smuggle: another face-down card, the best of three")
 	m = with_.call("vharr.cradle")
 	var was: int = m.score_of(0, 2)
 	ok(use(m, 2) and m.fleets[0][2].more.size() == 2 and m.score_of(0, 2) >= was, "Hatch: two more cards, the best two count")
@@ -197,13 +226,14 @@ func test_moves():
 	m.laid[0][3] = cards("6h 6d")
 	use(m, 3)
 	fire(m)
-	ok(m.fleets[1][3].hull == 1 and m.fleets[1][2].hull == 1, "Broadside: the ship beside is hit as well")
+	ok(m.fleets[1][3].hull == 2 and m.fleets[1][2].hull == 2, "Broadside: the ship beside is hit as well")
 	ok(same(seen.keys(), Ships.ids()), "every ship's move is tried here")
 	m = match_(["flint", "hunter.headsman", "pirate.gallowglass", "titan.vharr"])
-	ok(range(4).filter(func(i): return m.can_move(0, i)) == [2, 3], "in turn one some moves have to wait")
+	var none := func() -> bool: return range(4).all(func(i): return not m.can_move(0, i))
+	var was_none: bool = none.call()
 	lay(m)
 	lay(m)
-	ok(range(4).filter(func(i): return m.can_move(0, i)) == [0, 2, 3], "in turn two there are open cards to aim at")
+	ok(was_none and none.call() and m.why_not(0, 0).contains("all cards"), "no moves before all cards are down")
 
 func test_cards():
 	var names := {}
@@ -392,14 +422,14 @@ func test_screen():
 	ok(b.m == null and b.over_ != null, "a table asks who you play")
 	b.deal("oda", 250, 12)
 	ok(int(g.S.credits) == 750 and bool(g.S.broadside.on), "what you put on it is paid at once")
-	ok(b.draft != null and b.views == [[], []] and b.draft.fleet.size() == 4, "first the ships are picked")
-	b.draft.tap("flint")
-	b.draft.tap("titan.vharr")
-	ok(b.draft.fleet[0] == "flint" and b.draft.fleet[3] == "titan.vharr" and b.draft.fleet[1] != "", "one of every size, the last one you tapped")
+	ok(b.draft != null and b.views == [[], []] and b.draft.views.size() == 4, "first the ships are dealt")
+	var had: Array = b.m.fleets[0].map(func(s): return s.id)
+	b.draft.tap(1)
+	b.draft.tap(3)
+	ok(b.draft.back == 3 and b.acts()[0][0] == "Throw it back", "you may throw one back")
 	b.acts()[0][2].call()
 	_until(b)
-	ok(b.draft == null and b.m.fleets[0][0].id == "flint" and b.doing() == "change", "the round begins with your discards")
-	ok(g.S.broadside.fleet == b.m.fleets[0].map(func(s): return s.id), "your fleet is remembered for the next match")
+	ok(b.draft == null and b.m.fleets[0][3].id != had[3] and b.m.fleets[0][0].id == had[0] and b.doing() == "change", "the round begins with your discards")
 	ok(b.m.hands[0].all(func(c): return b.cards[c].up) and b.m.board.all(func(c): return b.cards[c].up) and b.m.hands[1].all(func(c): return not b.cards[c].up) and b.m.pack.all(func(c): return not b.cards[c].up), "you see your cards and the open ones, not theirs or the pack")
 	for i in range(4):
 		b.tap(b.hand_order(0)[i])
@@ -420,7 +450,7 @@ func test_screen():
 	ok(b.full() and not b.acts()[0].is_empty(), "or they are filled for you")
 	b.acts()[0][2].call()
 	_until(b)
-	ok(b.m.phase == "second" and b.m.laid[1].all(func(l): return b.cards[l[0]].up), "they answer, and you see their first cards")
+	ok(b.m.phase == "raise" and b.m.laid[1].all(func(l): return b.cards[l[0]].up), "they answer, and you see their first cards")
 	var was: Array = [b.m.hands.duplicate(true), b.m.laid.duplicate(true), b.m.log.size()]
 	b.close()
 	g.S.broadside = JSON.parse_string(JSON.stringify(g.S.broadside))
@@ -429,15 +459,21 @@ func test_screen():
 	ok(b.m != null and [b.m.hands, b.m.laid, b.m.log.size()] == was and b.who == "oda", "the match waits for you, also in a save")
 	ok(int(g.S.credits) == 750, "and is not paid for twice")
 	b.wait = 0.0
-	b._change()
-	_until(b)
-	b.fill()
-	b._lay()
-	for i in range(400):
+	ok(b.can_bet(0) and b.acts()[0][0] == "Don't raise", "you may raise")
+	b.bet(0)
+	b.bet(2)
+	b.bet(2)
+	ok(b.bets == [0] and b.acts()[0][0] == "Raise 1 battle", "a tap raises a battle, another takes it back")
+	for i in range(4000):
 		b._process(0.05)
-		if b.m.phase == "raise" and b.my_move():
-			break
-	ok(b.m.laid[1].all(func(l): return not b.cards[l[1]].up), "their second cards stay face down")
+		if b.my_move():
+			if b.m.phase == "raise" and b.m.late or b.m.phase == "done":
+				break
+			if b.doing() == "lay":
+				b.fill()
+			b.acts()[0][2].call()
+	ok(b.m.log.any(func(q): return q.k == "raise" and q.ships == [0]), "and it is played")
+	ok(b.m.phase == "done" or b.m.laid[1].all(func(l): return l.size() < 2 or not b.cards[l[1]].up), "their second cards stay face down")
 	# play it out
 	var turned := false
 	for i in range(40000):
@@ -553,18 +589,18 @@ func test_mouse():
 	lay(b.m)
 	still.call()
 	var first: Array = b.m.laid[0].map(func(l): return l[0])
-	b._change()
+	calm(b.m)
+	b.fill()
+	b._lay()
+	lay(b.m)
+	b.m.play({"k": "ready"})
 	still.call()
 	b.special(0)
 	still.call()
 	ok(b.aiming == 0 and b.aim_at() == "mine", "a special move asks for its target")
 	_click(b, low.call(b.views[0][2]))
-	ok(b.m.fleets[0][2].id == "mistral" and b.m.laid[0][2] == [first[0]] and b.views[0][2].s.id == "mistral" and b.aiming < 0, "and a click gives it one")
+	ok(b.m.fleets[0][2].id == "mistral" and b.m.laid[0][2][0] == first[0] and b.views[0][2].s.id == "mistral" and b.aiming < 0, "and a click gives it one")
 	still.call()
-	b.fill()
-	b._lay()
-	lay(b.m)
-	b.m.play({"k": "ready"})
 	b.m.moved[0] = false
 	still.call()
 	b.special(3)
@@ -573,6 +609,8 @@ func test_mouse():
 	_click(b, mid.call(b.cards[was]))
 	ok(b.m.board[1] != was, "an open card can be the target too")
 	still.call()
+	_click(b, mid.call(b.btns.bet1))
+	ok(b.bets == [1], "a click on what lies under a ship raises its battle")
 	b.inspect(b.views[0][0])
 	_click(b, Vector2(6, 6))
 	ok(b.over_ == null, "a click beside a page puts it away")
@@ -606,7 +644,7 @@ func test_lesson():
 			b._lay()
 		else:
 			b.acts()[0][2].call()
-	ok(["1change", "1lay", "1full", "2change", "2lay", "2full", "raise", "done"].all(func(k): return said.has(Lesson.SAY[k])), "the lesson says what to do at every step of the first round")
+	ok(["change", "1lay", "1full", "1raise", "2lay", "2full", "2raise", "done"].all(func(k): return said.has(Lesson.SAY[k])), "the lesson says what to do at every step of the first round")
 	var m := Lesson.deal()
 	ok(same(m.hands[0], cards("9h 9s Ks Jc 10d 2h 3c 5s")) and same(m.board, cards("Kh 9d 8c")), "you hold the cards it speaks of")
 	ok(b.ended and bool(g.S.broadside.taught) and not bool(g.S.broadside.on) and g.broadside.tally("pip") == [0, 0, 0], "then a match of your own, which counts for nothing")

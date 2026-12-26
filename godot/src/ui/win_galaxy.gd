@@ -156,6 +156,8 @@ func fill_galaxy_side(side: VBoxContainer):
 		side.add_child(ui.lbl("%s: %s" % ["Mothership" if str(m.kind) == "ship" else "War base", str(m.name)], 8, g.factions.color(str(m.fac))))
 	if si == g.fermata.si():
 		side.add_child(ui.lbl("Home ship: the %s" % g.fermata.NAME, 8, g.fermata.COL))
+	if si == g.casino.space.si():
+		side.add_child(ui.lbl("%s: the only casino in the galaxy" % g.casino.space.NAME, 8, g.casino.space.COL))
 	for m in g.yards.in_system(si):
 		side.add_child(ui.lbl("%s: %s" % [str(m.name), str(g.line.STATIONS[m.id].does).to_lower() if m.open else "shut, part of the old freight line"], 8, g.yards.COL if m.open else ui.C_DIM))
 	for m in g.dens.known_in(si):

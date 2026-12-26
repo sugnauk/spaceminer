@@ -4,41 +4,42 @@ Angus's own space card game (brief of 25 December 2026). Code: `godot/src/broads
 
 ## Rules
 
-Version 6 (26 December 2026): poker. Angus found the two orders a turn too much, was "worried about not having a great game mecanhic", and wanted it "more like real card games". He picked poker, played it as a small web page first ("Its pretty good. I want a limit on discards and two turns", "the ships need a different set of rules to add", "some ships felt OP", yes to moves that play around the cards), and then said "Go for it".
+Version 7 (26 December 2026). Version 6 was the first with poker: Angus was "worried about not having a great game mecanhic" and wanted it "more like real card games". He then asked: "Simplify the poker game a bit. I think the ships need to be distributed differently. More raising." He was given version 7 as a web page to try, and said "Start it all".
 
-- A fleet is four ships, one of every size, each picked from three. The other player takes theirs from what is left.
-- Every ship takes two hits. Three of theirs sunk wins.
-- A round is dealt from a full pack of 52: three open cards that all ships share, eight in each hand. It has two turns. In each you may discard up to three cards for new ones, then put a card behind every ship: open in the first turn (both sides see them at once), face down in the second.
+- The ships are dealt. Of the three of every size one goes to each player and one is left over; each may throw one of its four back for the one left over, unseen.
+- Every ship takes three hits. Three of theirs sunk wins.
+- A round is dealt from a full pack of 52: three open cards that all ships share, eight in each hand. Once a round you may discard up to three cards for new ones.
+- Two turns: first an open card behind every ship (both sides see them at once), then one face down. After each turn there is raising: first you, then they, raise as many battles as you like.
+- A battle is worth one hit, and one more for each turn in which it was raised, so three at most. Whoever is raised stays in or folds. A fold costs one hit, and that battle is over for the round.
 - The three open cards and a ship's own two are its hand of poker, the usual kinds in the usual order. An ace is high, or low in a straight. Suits never break a tie.
-- Raising: first you, then they, may raise one battle. The loser there takes two hits instead of one. The other side may fold first, and then nobody is hit.
 - All cards turn over, left to right. The better hand hits the ship opposite; level hands both miss.
 - Ships that are left close ranks, so each faces the next of theirs, and a new round is dealt.
 - Both sank their third in the same round: whoever sank more, then whoever has more hull left; level, they play on. After 15 rounds it ends the same way, and level is a draw.
 
-A fold must cost nothing. When it cost a hit, bluffing never paid in the simulation.
+What a fold costs was tried several ways in the simulation. With one raise a side it had to be free, or bluffing never paid. With two turns of raising a free fold made it pointless to raise a good hand, and six battles in ten were folded; at one hit, raising good hands, bluffing and holding back all do about as well.
 
 ## Ships
 
-Twelve, three of every size, and no two do the same. A ship is no stronger than another; it has one special move, once a match, and a side makes one of them a round. The first version gave ships standing powers, and the Vharr Titan won six battles in ten.
+Twelve, three of every size, and no two do the same. A ship is no stronger than another; it has one special move, once a match, made when all cards are down (before the last raise), and a side makes one of them a round. The first version gave ships standing powers, and the Vharr Titan won six battles in ten.
 
-| Size | Ship | Move | When |
-|---|---|---|---|
-| Small | Mistral | Slip away: trades places with another ship of yours, cards and all | from turn two |
-| | Flint | Bomb run: another card for the open one opposite | from turn two |
-| | Flenser | Steal: its open card and the one opposite change hands | from turn two |
-| Medium | Grapnel | Hook: drags another ship of theirs in front of it | from turn two |
-| | Headsman | Hunt: you see all their face-down cards | all cards down |
-| | Aurelia | Trade: its open card for one of the three on the table | from turn two |
-| Large | Culverin | Big gun: one hit more, and nobody can fold | any time |
-| | Gallowglass | Smuggle: two extra cards | while cards are laid |
-| | Cradle | Hatch: two more open cards, its best two count | from turn two |
-| Capital | Worldbreaker | Smash: another card for one of the three on the table | from turn two |
-| | Vharr Titan | Devour: its hand counts one kind better | any time |
-| | Claymore | Broadside: also hits the ships beside its target | any time |
+| Size | Ship | Move |
+|---|---|---|
+| Small | Mistral | Slip away: trades places with another ship of yours, cards and all |
+| | Flint | Bomb run: another card for the open one opposite |
+| | Flenser | Steal: its open card and the one opposite change hands |
+| Medium | Grapnel | Hook: drags another ship of theirs in front of it |
+| | Headsman | Hunt: you see all their face-down cards |
+| | Aurelia | Trade: its open card for one of the three on the table |
+| Large | Culverin | Big gun: one hit more, and nobody can fold |
+| | Gallowglass | Smuggle: its face-down card goes for the best of three new ones |
+| | Cradle | Hatch: two more open cards, its best two count |
+| Capital | Worldbreaker | Smash: another card for one of the three on the table |
+| | Vharr Titan | Devour: its hand counts one kind better |
+| | Claymore | Broadside: also hits the ships beside its target |
 
 ## Opponents
 
-They get what somebody in their seat could see, and nothing else (`broadside.test_opponents`). Casual thinks through three discards and lays its cards loosely; Master thinks through seventy and hardly slips. People differ in how often they bluff and how late they fold (`WAYS` in `ai.gd`): Sable raises on nothing, Oda hardly ever does.
+They get what somebody in their seat could see, and nothing else (`broadside.test_opponents`). Casual thinks through three discards, lays its cards loosely and misjudges a raise; Master thinks through seventy and hardly slips. People differ in how often they bluff and how late they fold (`WAYS` in `ai.gd`): Sable raises on nothing, Oda hardly ever does.
 
 ## Collection
 
@@ -75,21 +76,21 @@ The fees, purses and odds are first guesses, and nobody has played a cup yet.
 
 ## Measured (computer against computer, not people; December 2026)
 
-Veteran against Veteran, about 220 matches with the rules in the game, by `tools/broadside_sim.gd`:
+Veteran against Veteran, 1,500 matches with the rules in the game (version 7), by `tools/broadside_sim.gd`:
 
-- Neither side of the table has an edge (110 : 105).
-- 3.5 rounds a match. Each side raises about nine rounds in ten, and four raises in ten are met with a fold.
-- Four to five discards a round from each side.
-- Fleets with any one ship win 40 to 58% of their matches; with this few matches several per cent of that is chance. The web page's version of the same rules, over 920 matches, had every ship between 46 and 53%.
+- Neither side of the table has a real edge (718 : 782).
+- 3.5 rounds a match. A round has four to five battles raised in it, three by whoever raises first (you) and one or two by the other. A third of them are folded.
+- Two to three discards a round from each side.
+- Fleets with any one ship win 46 to 53% of their matches.
 
 | Matches | Result |
 |---|---|
-| Regular against Casual, 190 | 136 : 54 (72%) |
-| Veteran against Regular, 140 | 88 : 52 (63%) |
-| Master against Veteran, 80 | 48 : 32 (60%) |
+| Regular against Casual, 500 | 325 : 175 (65%) |
+| Veteran against Regular, 500 | 308 : 192 (62%) |
+| Master against Veteran, 500 | 291 : 209 (58%) |
 
 Those odds decide the other players' matches in a cup (`SKILL` in `cup.gd`).
 
 ## Still to do
 
-- Angus played the web page, nobody the version in the game yet, and nobody on a real iPhone.
+- Nobody has played version 7 in the game yet, and nobody on a real iPhone.

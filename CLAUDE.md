@@ -31,13 +31,14 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 | `galaxy/` | the galaxy and its simulation, news, routes and gates, navigation, fleet battles, motherships, criminal bases, planets from space, the captains you get to know | galaxy, core, hunts, nav, scenarios, finale, msiege, legacy, act3, light, hands, dens, hollow, captains |
 | `flight/` | your ship, dogfights, damage and fires, guns, abilities, fuel, cargo hold, lightspeed, traffic and how it reacts to you, travel events, the wild animals of space | core, rework, raids, mining, wildlife, reactions, dockside |
 | `careers/` | jobs of every kind, story, economy and trade, ship auctions, mining and salvage, law and crime, crafting, home base, what dying costs | casting, core, rework, missions, offers, runs, side, war, raids, hunts, flagship, goals, freight, cargo, auctions, crime, trade, sraid |
-| `onfoot/` | walking and fighting: guns, armour sets and their powers, enemies, bosses, loot, people's looks | rework, suits, area, ground, boosts, bosses, duels, guns, blades, powers, beasts, robots, wreckers, company, crew, mates, tales |
+| `onfoot/` | walking and fighting: guns, armour sets and their powers, enemies, bosses, loot, people's looks | rework, suits, area, ground, boosts, highs, bosses, duels, guns, blades, powers, beasts, robots, wreckers, company, crew, mates, tales |
 | `planets/` | biomes, wildlife, giant beasts, cities, outposts, landing, ground missions, weather, adverts | planets, outposts, beasts, streets, roofs, giants, relay, lake, walk, bighunt, fields, big, wear, wonders |
 | `stations/` | stations, shops, hangars, lifts, trams, your base inside, mission sites in space, aboard motherships and criminal bases | rework, core, area, flagship, aboard, station, deep, mend, festivals, museum, harbour, prison, deadweight, larder |
 | `factions/` | factions, reputation, war ranks, diplomacy, colonies, faction looks, trust with the peaceful aliens (Oruun, Thessil) | core, diplomacy, kith, thessil, joint, fermata |
 | `puzzles/` | Beam Relay rules and chambers | puzzles |
 | `broadside/` | the card game: rules, a card for every ship, its opponents, the cups that go from station to station, the table on the screen | broadside, cups |
 | `arcade/` | old arcade machines and pool tables in a few stations and cities, for fun only | arcade |
+| `casino/` | the Perihelion, the only casino: its games, tables and place in space | casino |
 | `progression/` | plans, goals, codex, the tutorial, your first ship, what opens when | core, goals, rework, opening |
 | `ui/` | HUD, windows (`win_*`), menus, maps, cards. `stage3d` draws live 3D in any menu; a new kind of job needs a row in `job_model`, goods go through `ware_model`, Wristlink pages through `page_stage` ("3D in menus" in `docs/SYSTEMS.md`) | ui, rework, marks; also `godot/tools/ui_sweep.gd` |
 | `art/` | voxel drawing, liquids, explosions, energy, adverts, ship parts and effects | core, air |

@@ -443,7 +443,7 @@ class Foot extends Control:
 			elif g.needs.strength() < 1.0 and g.gear.count(g.gear.st().pouch) > 0:
 				Pad.place(list, {"id": "eat", "label": "EAT", "icon": "food", "count": g.gear.count(g.gear.st().pouch)}, size, 6)
 			elif bo.ready_stim() != "" and not bo.active():
-				Pad.place(list, {"id": "stim", "label": "STIM", "icon": "canister", "col": Color(str(bo.ITEMS[bo.ready_stim()].col)), "count": bo.stims()}, size, 6)
+				Pad.place(list, {"id": "stim", "label": "STIM", "icon": "canister", "col": Color(str(bo.ITEMS[bo.ready_stim()].col)), "count": bo.doses() if bo.ready_stim() in bo.DRUGS else bo.stims()}, size, 6)
 			# AIM is held; paired blades and the great suits block with it, and
 			# their special move sits on RELOAD
 			for h in r.hud_hints() if r.has_method("hud_hints") else []:
