@@ -132,6 +132,8 @@ var store = null                  # the walk-in flagship stores of an outpost (f
 var shopkeep                      # what the shopkeepers do (stations/shopkeep.gd)
 var keepers: Array = []           # v0.94 shopkeepers behind the city counters
 var street = null                 # a job in a city's streets: tail, chase, witness (street_jobs.gd)
+var pets = null                   # the animals people keep (town_pets.gd)
+var fun = null                    # music, cards, painters and a city's children (street_play.gd)
 var mingle = null                 # who stops to talk (city_company.gd)
 var regulars = null               # those who are always here and know you (stations/regulars.gd)
 var moves := RoomMoves.new()      # machines, stalls and dishes that move
@@ -324,6 +326,9 @@ func setup(game, o := {}):
 		if day != null and not outpost_day:
 			_regulars()
 		mingle = CityCompany.new(self)
+		if contract.is_empty() and giant == null and (outpost_day or str(map.kind) == "city"):
+			pets = load("res://src/planets/town_pets.gd").new(self)
+			fun = load("res://src/planets/street_play.gd").new(self)
 	if StreetDealer.here(self):
 		dealer = StreetDealer.new(self)
 	add_child(hud)
@@ -1570,6 +1575,10 @@ func _process(dt: float):
 		if regulars != null:
 			regulars.step(dt, player.p, hush)
 	fauna.step(dt)
+	if pets != null:
+		pets.step(dt)
+	if fun != null:
+		fun.step(dt)
 	if giant != null:
 		giant.step(dt)
 	if not calm:
@@ -1708,7 +1717,7 @@ func step_npcs(dt: float):
 			if n.has("zone"):
 				var zr: Rect2 = n.zone
 				n.to = zr.position + Vector2(rng.randf() * zr.size.x, rng.randf() * zr.size.y)
-			if blocked(n.to, 6.0):
+			if blocked(n.to, 6.0) or fun != null and fun.taken(n.to):
 				n.to = n.p
 			n.wait = rng.randf_range(4.0, 9.0)
 		var d: Vector2 = n.to - n.p
@@ -2186,6 +2195,10 @@ func update_near():
 		near = g.crew.beside(self, npcs)
 		if near != null:
 			prompt = g.controls.prompt("interact") + " Talk to %s  ·  %s" % [str(near.c.name), str(near.what)]
+	var pet = pets.near() if pets != null and modal == null and pfly == null and (near == null or near.has("p") and str(near.kind) == "person") else null
+	if pet != null and (near == null or float(pet.d) < (near.p as Vector2).distance_to(p)):
+		near = pet
+		prompt = g.controls.prompt("interact") + " %s  ·  %s" % [str(pet.what), str(pet.name)]
 
 func interact():
 	if near == null:
@@ -2194,6 +2207,9 @@ func interact():
 		return
 	if str(near.kind).begins_with("mech_"):
 		mech.interact(near)
+		return
+	if near.has("pet"):
+		pets.pet(near.pet)
 		return
 	if str(near.kind) == "person":
 		CrewUI.talk_to(g, self, near)
@@ -2538,6 +2554,10 @@ func draw_room(v):
 		dealer.draw(v)
 	flora.draw(v)
 	fauna.draw(v)
+	if pets != null:
+		pets.draw(v)
+	if fun != null:
+		fun.draw(v)
 	if giant != null:
 		giant.draw(v)
 	if survey != null:
@@ -2702,6 +2722,10 @@ func draw_shade():
 	if dealer != null:
 		dealer.shade()
 	fauna.shade()
+	if pets != null:
+		pets.shade(func(p, r): _shadow(p, r))
+	if fun != null:
+		fun.shade(func(p, r): _shadow(p, r))
 	if giant != null:
 		giant.shade()
 	for o in ore_nodes:

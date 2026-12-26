@@ -21,7 +21,11 @@ const CELL := 0.62                # the skin's own voxels (its "fine")
 ## pipeline script has the same). veins: where each starts and ends, front to back,
 ## and how far out. tail_at, tail (steps), gap, thick (root, tip, curve): its tail.
 ## thorns: some of its lengths have one. bare: it has a skin with nothing on its back.
+## strands: more tails beside it: how far out each starts, how much more it turns, how
+## far it is behind in its wave, how long. o.veil: bent.gd bend(), in voxels.
+## o.live: how restless its lightning is, 0..1 (it stutters and runs out along each branch).
 ## blade: its pivot and size. eye: where, which way is up, size, pivot.
+## eyes: several a side instead, each the same and how far it turns inwards (models eye and eye_r).
 const FORMS := {
 	"storm": {"models": "vx_gb_ray_", "span": 160.0, "mid": 12.5, "fore": -6.0,
 		"lead": [50.0, 48.0, 43.0, 35.5, 26.0, 14.0, -1.0, -18.0, -39.0], "trail": [-76.0, -70.0, -59.0, -49.0, -42.0, -37.5, -35.0, -35.0, -41.0],
@@ -34,7 +38,12 @@ const FORMS := {
 	"spotted": {"models": "vx_gb_ray_sp_", "span": 160.0, "mid": 11.0, "fore": 4.0,
 		"lead": [44.0, 42.0, 35.0, 25.0, 13.0, 0.0, -14.0, -29.0, -47.0], "trail": [-72.0, -65.0, -55.0, -47.0, -43.0, -42.0, -44.0, -47.0, -52.0],
 		"veins": [[0.22, 0.30, 0.55], [0.46, 0.58, 0.85], [0.70, 0.74, 0.60]], "tail_at": Vector3(-68, 0, 2), "tail": 40, "gap": 9.0, "thick": [0.66, 0.24, 0.7],
-		"blade": [Vector3(-40, 0, 12), 0.32], "eye": [Vector3(45, 24.0, 5.5), Vector3(0.20, 0.80, 0.56), 0.9, Vector3(0, 0, 2)], "nose": 76.0, "horn": false, "jaw": false}}
+		"blade": [Vector3(-40, 0, 12), 0.32], "eye": [Vector3(45, 24.0, 5.5), Vector3(0.20, 0.80, 0.56), 0.9, Vector3(0, 0, 2)], "nose": 76.0, "horn": false, "jaw": false},
+	"cloud": {"models": "vx_gb_ray_cl_", "span": 160.0, "mid": 11.0, "fore": 0.0,
+		"lead": [58.0, 55.0, 48.0, 40.0, 31.0, 20.0, 6.0, -12.0, -36.0], "trail": [-60.0, -64.0, -64.0, -62.0, -60.0, -56.0, -52.0, -46.0, -46.0],
+		"veins": [[0.27, 0.30, 0.90], [0.40, 0.46, 0.80], [0.54, 0.76, 0.52]], "tail_at": Vector3(-58, 0, 1), "tail": 38, "gap": 9.5, "thick": [0.75, 0.30, 0.7],
+		"blade": [Vector3(-40, 0, 12), 0.4], "eyes": [[Vector3(50.0, 11.0, 13.9), Vector3(0.58, 0.24, 0.78), 0.46, Vector3(0, 0, 3), 2.20], [Vector3(45.0, 25.0, 11.2), Vector3(0.36, 0.40, 0.85), 0.46, Vector3(0, 0, 3), 2.40], [Vector3(38.0, 39.0, 6.8), Vector3(0.28, 0.29, 0.92), 0.46, Vector3(0, 0, 3), 1.90]], "eye": [Vector3(43, 15.0, 11.0), Vector3(0.34, 0.24, 0.90), 0.85, Vector3(0, 0, 3), 0.75], "nose": 60.0, "horn": false, "jaw": false,
+		"strands": [[-9.0, -0.16, 1.9, 0.78], [9.0, 0.20, 3.7, 0.88]]}}
 const OUT := 24                   # steps from its middle to a wing tip
 const SCOOP := 16                 # steps along a scoop
 const SCOOP_L := 44.0             # and how long it is
@@ -141,20 +150,22 @@ static func thick(f: Dictionary, u: float) -> float:
 ## From its body to the blade: [[place, way, up, size, how far along], ...].
 ## tail: {turn: radians it bends round by in all, late: more of it by the tip,
 ## lift: how far it climbs, wave, t, to: where it is cut, 0..1, aim: a place in
-## the world its tip is held at, and aimed: how much of it is, 0..1 (reach())}
-static func tail(o: Dictionary) -> Array:
+## the world its tip is held at (aims: those of its strands), and aimed: how much of it is, 0..1 (reach())}
+static func tail(o: Dictionary, strand := []) -> Array:
 	var q: Dictionary = o.tail
 	var form_ := form(o)
 	var steps: int = form_.tail
 	var w: Basis = o.w
 	var k := VOX * float(o.get("scale", 1.0))
-	var p := at(o, form_.tail_at)
+	var p := at(o, form_.tail_at if strand.is_empty() else (form_.tail_at as Vector3) + Vector3(0, float(strand[0]), 0))
+	var late: float = 0.0 if strand.is_empty() else float(strand[2])
+	var more: float = 0.0 if strand.is_empty() else float(strand[1])
 	var out: Array = []
-	var to := int(roundf(float(q.get("to", 1.0)) * steps))
+	var to := int(roundf(float(q.get("to", 1.0)) * steps * (1.0 if strand.is_empty() else float(strand[3]))))
 	for i in range(steps + 1):
 		var u := float(i) / steps
-		var a: float = float(q.turn) * (u + float(q.get("late", 0.0)) * u * u) + float(q.get("wave", 0.3)) * sin(float(q.t) * 1.7 - u * 4.6) * (0.2 + u)
-		var b: float = float(q.lift) * u + 0.10 * float(q.get("wave", 0.3)) * sin(float(q.t) * 1.2 - u * 4.0)
+		var a: float = more * u + float(q.turn) * (u + float(q.get("late", 0.0)) * u * u) + float(q.get("wave", 0.3)) * sin(float(q.t) * 1.7 - u * 4.6 - late) * (0.2 + u)
+		var b: float = float(q.lift) * u + 0.10 * float(q.get("wave", 0.3)) * sin(float(q.t) * 1.2 - u * 4.0 - late)
 		var d := w * (Basis(Vector3(0, 0, 1), a) * Basis(Vector3(0, 1, 0), b) * Vector3(-1, 0, 0))
 		if o.has("ground"):
 			var g: float = float(o.ground.call(Vector2(p.x, p.y))) + 9.0 * VOX * thick(form_, u)
@@ -166,7 +177,8 @@ static func tail(o: Dictionary) -> Array:
 		out.append([p, d, w.z, thick(form_, u), u])
 		p += d * float(form_.gap) * k * thick(form_, u)
 	if float(q.get("aimed", 0.0)) > 0.0:
-		_strung(o, out, reach(o, q.aim), float(q.aimed))
+		var to_: Vector3 = q.aim if strand.is_empty() else (q.aims as Array)[(form_.strands as Array).find(strand)]
+		_strung(o, out, reach(o, to_), float(q.aimed))
 	return out
 
 ## How long it is, from root to tip.
@@ -231,7 +243,7 @@ static func draw(v, o: Dictionary):
 	var eye := Vector3(0, v.view_tan, 1).normalized()
 	var w: Basis = o.w
 	var k: float = o.get("scale", 1.0)
-	var low: Callable = o.ground
+	var low: Callable = o.get("cut", o.get("ground"))
 	var fl: float = o.get("flash", 0.0)
 	var n := [0]
 	var gild: Dictionary = o.get("gild", {})
@@ -241,23 +253,24 @@ static func draw(v, o: Dictionary):
 	var gone: Dictionary = o.get("lost", {})
 	var put := func(what: String, p: Vector3, b: Basis, pivot: Vector3, s := 1.0, bent := []):
 		n[0] += 1
-		v.gild = float(gild.get("horns" if what.begins_with("horn") else "tail" if what == "blade" else "", 0.0))
+		v.gild = float(gild.get("horns" if what.begins_with("horn") else "tail" if what == "blade" or what.begins_with("tail") and form_.has("strands") else "", 0.0))
 		v.put_limb(models + what, p, b, pivot, s * k, fl, float(o.order) + n[0] * 0.02, low.call(Vector2(p.x, p.y)) - 3.0, INF, 0.0, bent)
 	var above := w.z.dot(eye) > 0.0
 	var facing := w.x.dot(eye) > 0.0
 	var tail_ := func():
-		var l: Array = o.get("line", tail(o))
-		for i in range(l.size()):
-			var q: Array = l[i if not facing else l.size() - 1 - i]
-			var cut: bool = gone.has("tail")
-			var b := Limbs.aim(q[1], q[2])
-			var j := int(roundf(float(q[4]) * steps))
-			if j == steps:
-				put.call("blade", q[0], b, form_.blade[0], form_.blade[1])
-			elif cut and j == l.size() - 1:
-				put.call("tail_x", q[0], b, Vector3(0, 0, 14), q[3])
-			else:
-				put.call("tail_b" if form_.has("thorns") and j % 3 == 1 and j < steps * 0.7 else "tail_a", q[0], b, Vector3(0, 0, 14), q[3])
+		for strand in [[]] + form_.get("strands", []):
+			var l: Array = o.get("line", tail(o)) if strand.is_empty() else tail(o, strand)
+			for i in range(l.size()):
+				var q: Array = l[i if not facing else l.size() - 1 - i]
+				var cut: bool = gone.has("tail")
+				var b := Limbs.aim(q[1], q[2])
+				var j := int(roundf(float(q[4]) * steps))
+				if j == steps or not strand.is_empty() and not cut and j == int(roundf(float(l[-1][4]) * steps)):
+					put.call("blade", q[0], b, form_.blade[0], form_.blade[1])
+				elif cut and j == l.size() - 1:
+					put.call("tail_x", q[0], b, Vector3(0, 0, 14), q[3])
+				else:
+					put.call("tail_b" if form_.has("thorns") and j % 3 == 1 and j < steps * 0.7 else "tail_a", q[0], b, Vector3(0, 0, 14), q[3])
 	var skin := func():
 		var f := 1.0 / CELL
 		var sides: Array = (o.sides as Array).map(func(l): return l.map(func(q): return [q[0] * f, q[1] * f, q[2] * f, q[3], q[4] * f]))
@@ -265,7 +278,8 @@ static func draw(v, o: Dictionary):
 		var m = v.sprite(models + what)
 		if m == null:
 			return
-		var bent := Bent.bend(Vector3(float(m.w), float(m.h), float(m.depth)), float(form_.mid) * f, sides, {"veins": o.veins, "beat": o.get("beat", 0.0), "charge": o.get("charge", 0.0), "gold": ["left", "right"].map(func(k): return minf(1.0, 1.3 * float(gild.get(k, 0.0)))), "mark": float(gild.get("back", 0.0))})
+		var veil: Array = o.get("veil", [0.0, 0.0, 0.0, 0.0])
+		var bent := Bent.bend(Vector3(float(m.w), float(m.h), float(m.depth)), float(form_.mid) * f, sides, {"veins": o.veins, "beat": o.get("beat", 0.0), "charge": o.get("charge", 0.0), "live": o.get("live", 0.0), "veil": [veil[0] * f, veil[1], veil[2] * f, veil[3] * f], "gold": ["left", "right"].map(func(k): return minf(1.0, 1.3 * float(gild.get(k, 0.0)))), "mark": float(gild.get("back", 0.0))})
 		put.call(what, o.p, w, Vector3(-float(form_.fore), 0, form_.mid), 1.0, bent)
 	if facing:
 		tail_.call()
@@ -293,13 +307,13 @@ static func _jaw(put: Callable, o: Dictionary):
 
 static func _eyes(put: Callable, o: Dictionary, eye: Vector3):
 	var w: Basis = o.w
-	var e: Array = form(o).eye
-	for s in [-1.0, 1.0]:
-		var flip := Vector3(1, s, 1)
-		var up := (w * ((e[1] as Vector3) * flip)).normalized()
-		if up.dot(eye) < -0.15:
-			continue
-		put.call("eye_x" if float(o.get("shut", 0.0)) > 0.5 else "eye", at(o, (e[0] as Vector3) * flip), Limbs.aim((w * Vector3(0.95, -0.25 * s, -0.12)).normalized(), up), e[3], e[2])
+	for e in form(o).get("eyes", [form(o).eye]):
+		for s in [-1.0, 1.0]:
+			var flip := Vector3(1, s, 1)
+			var up := (w * ((e[1] as Vector3) * flip)).normalized()
+			if up.dot(eye) < -0.15:
+				continue
+			put.call(("eye_x" if float(o.get("shut", 0.0)) > 0.5 else "eye") + ("" if s > 0.0 or not form(o).has("eyes") else "_r"), at(o, (e[0] as Vector3) * flip), Limbs.aim((w * Vector3(0.95, -(e[4] if e.size() > 4 else 0.25) * s, -0.12)).normalized(), up), e[3], e[2])
 
 ## A scoop at grip g on side s (-1 left, 1 right), root at 0, in voxels of the
 ## body's own axes: SCOOP + 1 places from its root to its point. Then the way

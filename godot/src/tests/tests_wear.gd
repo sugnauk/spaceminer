@@ -19,7 +19,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_city_wear, test_city_day, test_town_day]
+	return [test_city_wear, test_city_day, test_town_day, test_pets, test_pastimes]
 
 ## A city's day (planets/city_day.gd): shops shut and open, people come to eat,
 ## drink and shop, and cleaners and guards are out whatever the hour.
@@ -189,3 +189,217 @@ func test_town_day():
 		ok(d.sun == 0.0 and up.size() < d.folk.size() * 0.6 and up.any(func(n): return str(n.rt.kind) == "watch"), "asleep but for the watch (%d of %d up)" % [up.size(), d.folk.size()])
 		ok(up.all(func(n): return sc.npcs.any(func(m): return is_same(m, n))) and d.folk.all(func(n): return up.has(n) or not sc.npcs.any(func(m): return is_same(m, n))), "who is in bed is not in the street")
 		g.scenes._unmount()
+
+## Animals that live with people (onfoot/pets.gd): on a station, at an outpost
+## and in a city they are there, get about without walking through things, keep
+## up with their owners, and can be petted.
+func test_pets():
+	var Pets = preload("res://src/onfoot/pets.gd")
+	for a in Pets.CATS.map(func(n): return [n, "cat"]) + [["dog_shep", "dog"], ["dog_guard", "dog"], ["dog_terrier", "terrier"], ["packer", "ox"], ["hen", "hen"], ["hen_v2", "hen"]]:
+		var poses: Array = ["", "_w0", "_w1", "_w2", "_w3"] + Pets.REST["dog" if a[1] == "terrier" else a[1]].map(func(q): return q[0])
+		var gone := poses.filter(func(q): return not ResourceLoader.exists("res://assets/voxel/vx_pet_%s%s.png" % [a[0], q]))
+		ok(gone.is_empty(), "%s has every pose it takes %s" % [a[0], gone])
+	g.S.play_time = 3.0 * Routines.HOUR
+	var only := OS.get_environment("PETS")           # PETS=concord: that place alone
+	for key in ["outpost_coffer", "outpost_scaffold", "city_terra"]:
+		if only != "" and only != key:
+			continue
+		g.S.current = int(g.sites.planet_of(g.sites.site(key)))
+		ok(g.sites.enter(key, 0, {} if key != "city_terra" else {"district": "port"}), "you land at %s" % key)
+		var sc = g.sites.scene()
+		ok(sc.pets != null, "%s has animals" % key)
+		if sc.pets != null:
+			_pets(sc, sc.pets, func(p, r): return sc.blocked(p, r), key)
+		g.scenes._unmount()
+	for at in ["concord", "outlaw_port"]:
+		if only != "" and only != at:
+			continue
+		var wi: int = g.db.capital_planet(g.db.system_by_key(at))
+		g.S.current = wi
+		var o := {"wi": wi, "label": "x", "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(wi))}
+		if at == "outlaw_port":
+			o["style"] = "den"
+		g.exchange._swap(g.exchange.DEN if at == "outlaw_port" else g.exchange.hall_scene(o), o)
+		var room = g.exchange.node
+		ok(room.pets != null, "the station at %s has animals" % at)
+		ok(room.pets.list.all(func(a): return str(a.kind) in ["cat", "dog", "terrier"]), "cats and dogs, no birds")
+		_pets(room, room.pets, func(p, r): return room.blocked(p, r), at)
+		g.exchange._unmount()
+
+func _pets(sc, pets, wall: Callable, where: String):
+	var l: Array = pets.list
+	ok(l.size() > 1, "%s: %s" % [where, l.map(func(a): return a.nm)])
+	var t0 := Time.get_ticks_usec()
+	for i in range(200):
+		pets.step(0.02)
+	print("%s: %d animals, %.3f ms a step" % [where, l.size(), (Time.get_ticks_usec() - t0) / 200000.0])
+	var free: Array = l.filter(func(a): return a.owner == null and a.kind != "hen")
+	var moved := {}
+	var through := 0
+	var ups := 0
+	for a in free:                       # each on its own with the camera on it, two minutes at a time
+		a.t = 0.0
+		if not sc.get("fl") == null:
+			sc.fl = int(a.fl)
+		sc.player.p = a.p + Vector2(0, 200)
+		var from: Vector2 = a.p
+		for i in range(1200):
+			sc.view_rect = Rect2(a.p - Vector2(400, 300), Vector2(800, 600))
+			a.going = false
+			pets._alone(a, 0.1)
+			if a.going and a.hop.is_empty() and wall.call(a.p, 2.0):
+				through += 1
+			if float(a.z) > 0.0:
+				ups += 1
+			if (a.p as Vector2).distance_to(from) > 20.0:
+				moved[a] = true
+	ok(free.is_empty() or moved.size() > 0, "%s: %d of %d stroll about, %d places" % [where, moved.size(), free.size(), free.reduce(func(n, a): return n + a.places.size(), 0)])
+	ok(through <= 2, "%s: not through walls (%d)" % [where, through])
+	for a in l.filter(func(q): return q.owner != null).slice(0, 3):       # an owner walks off, and stops
+		var n: Dictionary = a.owner
+		var was: Vector2 = n.p
+		a.in = true
+		a.p = n.p
+		a.trail = []
+		if n.has("rt"):
+			n.rt.at = "x"
+		n.vis = true
+		if sc.get("fl") != null:
+			sc.fl = int(a.fl)
+		var far := 0.0
+		for i in range(60):
+			n.p += Vector2(3.0, 0.0)
+			pets.call("_heel", a, 0.1)
+			far = maxf(far, (a.p as Vector2).distance_to(n.p))
+		for i in range(120):
+			pets.call("_heel", a, 0.1)
+		ok(far < 90.0 and (a.p as Vector2).distance_to(n.p) < 60.0, "%s: %s keeps up (%.0f) and stops beside them (%.0f)" % [where, a.nm, far, (a.p as Vector2).distance_to(n.p)])
+		ok(str(a.pose) in ["_l", "_s", "_e", ""], "and settles")
+		n.p = was
+	var a: Dictionary = l[0]
+	a.going = false
+	a.hop = {}
+	a.in = true
+	if sc.get("fl") != null:
+		sc.fl = int(a.get("fl", 0))
+	sc.player.p = a.p + Vector2(0, 12)
+	sc.player.moving = false
+	var by = pets.near()
+	ok(by != null and str(by.what).begins_with("Pet the"), "%s: you can pet one" % where)
+	if by != null:
+		sc.update_near()                 # and through the use key, unless something else is nearer
+		if sc.near == null and sc.has_method("meet_near"):
+			sc.near = sc.meet_near()
+		print("%s: the use key has %s" % [where, sc.near.get("title", sc.near.get("kind", "")) if sc.near is Dictionary else sc.near])
+		if sc.near is Dictionary and sc.near.has("pet"):
+			sc.interact()
+			ok(is_same(pets.hand.get("a"), by.pet), "the use key pets it")
+		pets.pet(by.pet)
+		ok(pets.pose().begins_with("act:") and pets.near() == null, "with your hand out")
+		for i in range(40):
+			pets.step(0.1)
+		ok(pets.pose() == "", "and then you are done")
+
+## What people do with their time (onfoot/pastimes.gd) and a city's children
+## (planets/street_play.gd), who are nobody's target.
+func test_pastimes():
+	var Pastimes = preload("res://src/onfoot/pastimes.gd")
+	var Folk = preload("res://src/onfoot/folk.gd")
+	var has := func(n: String) -> bool: return ResourceLoader.exists("res://assets/voxel/%s.png" % n)
+	var gone: Array = []
+	for q in [["strum", ["strum0", "strum1"]], ["clap", ["clap0", "clap1", "cheer", "hup"]], ["ease", ["ease0", "ease1", "ease2"]], ["photo", ["photo"]], ["pose", ["cheer", "hup"]], ["brush", ["brush0", "brush1"]], ["cards", ["cards0", "cards1", "sit"]]]:
+		for job in Pastimes.CAST[q[0]]:
+			gone += q[1].map(func(a): return "vx_folk_%s_a_%s" % [job, a]).filter(func(n): return not has.call(n))
+	for kid in Folk.KIDS:
+		gone += (["idle", "walk0", "walk0h", "walk1", "walk1h", "sit", "hop", "kick"].map(func(a): return "vx_folk_%s_%s" % [kid, a]) + ["idle", "walk0", "walk0h", "walk1", "walk1h", "sit", "cheer", "hup", "wave0", "wave1", "clap0", "clap1", "point", "hold0", "hold1"].map(func(a): return "vx_folk_%s_a_%s" % [kid, a])).filter(func(n): return not has.call(n))
+	gone += range(Folk.KID_HEADS).map(func(i): return "vx_folk_head_kid%d" % i).filter(func(n): return not has.call(n))
+	gone += ["case", "table", "stool", "hatch", "tools", "hop", "ball_0", "ball_1", "easel_0", "easel_1", "easel_2", "easel_3"].map(func(n): return "vx_pt_" + n).filter(func(n): return not has.call(n))
+	ok(gone.is_empty(), "a model for everything they do %s" % str(gone.slice(0, 6)))
+	g.S.play_time = 6.0 * Routines.HOUR           # 15:00
+	for key in ["city_terra", "outpost_coffer", "outpost_scaffold"]:
+		g.S.current = int(g.sites.planet_of(g.sites.site(key)))
+		ok(g.sites.enter(key, 0, {} if key != "city_terra" else {"district": "port"}), "you land at %s" % key)
+		var sc = g.sites.scene()
+		var f = sc.fun
+		ok(f != null and f.list.size() >= (9 if key == "city_terra" else 2), "%s: %s" % [key, f.list.map(func(e): return e.kind)])
+		ok(f.list.all(func(e): return f.open_at(e.kind) == bool(e.on)), "each at its hours")
+		if key == "city_terra":
+			_children(sc, f)
+		else:
+			ok(f.games.is_empty() and f.hands.is_empty(), "no children at an outpost")
+		g.scenes._unmount()
+	var wi: int = g.db.capital_planet(g.db.system_by_key("concord"))
+	g.S.current = wi
+	var o := {"wi": wi, "label": "x", "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(wi))}
+	g.exchange._swap(g.exchange.hall_scene(o), o)
+	var room = g.exchange.node
+	var l: Array = room.fun.list
+	ok(l.size() > 3, "the station at concord: %s" % str(l.map(func(e): return [e.fl, e.kind])))
+	var cut := 0
+	for e in l:                          # the way past it is still open
+		var a: Vector2 = e.p - Vector2(room.fun.KINDS[e.kind][2].x * 0.5 + 24.0, 0)
+		var b: Vector2 = e.p + Vector2(room.fun.KINDS[e.kind][2].x * 0.5 + 24.0, 0)
+		var way: Array = room.crowd.path(int(e.fl), a, b)
+		cut += int(way.is_empty())
+	ok(cut == 0, "people get past every one of them")
+	g.exchange._unmount()
+	wi = g.db.capital_planet(g.db.system_by_key("outlaw_port"))       # its crowd keeps to lanes
+	g.S.current = wi
+	o = {"wi": wi, "label": "x", "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(wi))}
+	g.exchange._swap(g.exchange.hall_scene(o), o)
+	l = g.exchange.node.fun.list
+	ok(not l.is_empty(), "Gallows Rock too: %s" % str(l.map(func(e): return [e.fl, e.kind])))
+	g.exchange._unmount()
+
+func _children(sc, f):
+	ok(f.games.size() >= 4 and f.hands.size() > 3, "children play and walk with grown-ups: %s, %d by the hand" % [f.games.map(func(e): return e.game), f.hands.size()])
+	var kids: Array = f.hands.map(func(q): return q.kid)
+	for e in f.games:
+		kids += e.kids
+	for e in f.list:
+		kids += e.cast.filter(func(n): return n.folk.has("kid"))
+	var among := func(lst: Array) -> bool: return lst.any(func(n): return n is Dictionary and (n.get("folk") is Dictionary and n.folk.has("kid") or kids.any(func(c): return is_same(c, n))))
+	ok(not among.call(sc.npcs) and not among.call(sc.enemies) and not among.call(sc.allies) and not among.call(sc.survivors), "nothing that can be hired, robbed or shot at is a child")
+	var walls := 0
+	var out := 0
+	var moved := {}
+	var tags := {}
+	var hops := {}
+	var t0 := Time.get_ticks_usec()
+	var steps := 0
+	for e in f.games:
+		sc.player.p = e.p + Vector2(0, 220)
+		sc.view_rect = Rect2(e.p - Vector2(300, 220), Vector2(600, 440))
+		for i in range(1200):
+			sc.t += 0.033
+			f.step(0.033)
+			steps += 1
+			if i % 5 == 0:
+				for c in e.kids:
+					walls += int(sc.blocked(c.p, 2.5))
+					out += int(not (e.area as Rect2).grow(26.0).has_point(c.p))
+				if e.game == "tag":
+					tags[e.it] = true
+				elif e.game == "hop":
+					hops[e.who] = true
+				else:
+					moved[e.who] = true
+	print("children: %.3f ms a step" % ((Time.get_ticks_usec() - t0) / 1000.0 / maxi(1, steps)))
+	ok(walls == 0 and out == 0, "they keep to their patch (%d in walls, %d out of it)" % [walls, out])
+	ok(moved.size() == 3 and tags.size() > 1 and hops.size() == 3, "the ball goes round, tag changes hands, everybody has a hop (%d, %d, %d)" % [moved.size(), tags.size(), hops.size()])
+	# a gun out near them
+	var e: Dictionary = f.games[0]
+	sc.view_rect = Rect2(e.p - Vector2(300, 220), Vector2(600, 440))
+	sc.player.p = e.p + Vector2(0, 40)
+	sc.player.aim = true
+	var was: float = e.kids.map(func(c): return (c.p as Vector2).distance_to(sc.player.p)).min()
+	for i in range(90):
+		f.step(0.033)
+	ok(e.kids.map(func(c): return (c.p as Vector2).distance_to(sc.player.p)).min() > was + 15.0, "they run from a gun")
+	sc.player.aim = false
+	for i in range(500):
+		f.step(0.033)
+	ok(not e.get("fled", false), "and come back when it is put away")
+	g.S.play_time = 13.0 * Routines.HOUR         # 22:00
+	f.settle()
+	ok(f.games.all(func(q): return not bool(q.on)), "in bed at ten")
