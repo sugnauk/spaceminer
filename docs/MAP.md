@@ -19,6 +19,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `nature` (trees, bushes, boulders, ore)
 - `flora` (plants of every biome, city planting)
 - `fauna` (animals)
+- `burrows` (`vx_bu_*`: where the wild animals live: burrows, clay mounds, nests, lairs of rock)
 - `terrain` (landing-zone buildings)
 - `city_depth` (street depth)
 - `city_blocks` (housing, city walls and landmarks of a whole capital)
@@ -51,6 +52,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `ship_moves` (cuts what moves out of the ships' furniture: doors, drawers, fans, machines) + `ship_moves_table` (every ship's fittings) + `ship_moves_ships` (the pieces one ship has)
 - `room_moves` (cuts what moves out of the finished furniture and machines of stations, hangars, your base, cities and outposts; its table)
 - `pets` (`vx_pet_*`: cats, dogs, the pack ox and hens that live with people)
+- `pastimes` (`vx_pt_*`: card table, stools, lute case, easel, floor hatch, tools, ball, chalk squares)
+- `kids` (children: three outfits, eight faces; `vx_folk_kid*`)
 - `gangways` (the way into a ship, a kit per ship maker: ramps, stairs, hatch doors, and the sliding doors between rooms)
 - `ship_ways` (the walls and wide doors between a ship's rooms: a frame, moving parts and two wall panels per ship maker, doors for small and for big ships)
 - `docking` (thruster flames, dust, space door, roof door, entry fire)
@@ -182,6 +185,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
   - `moves_shot.gd` for what moves inside a ship, stopped shut, half open or open
   - `parts_sheet.gd` for ships' moving parts at rest and at work, `gear_sheet.gd` for ships on their landing legs, `room_moves_sheet.gd` for what moves in rooms, `paint_sheet.gd` for ships in the paint shop's schemes, `wound_shot.gd` for holes and patches in a hull, `repair_shot.gd` for mending them aboard, `spread_shot.gd` for fires, the reactor alarm and the loss screen, `siege_shot.gd` for a mothership siege, `fight_film.gd` for frames of an on-foot gunfight, `air_shot.gd` for many places in one run with the atmosphere off and on, `keep_sheet.gd` for the station specials, `foe_film.gd` for a Vharr soldier, security robot or hunting animal in a real site, `beast_sheet.gd` for their models, `giant_film.gd` for a giant beast's moves in its real den, `trophy_pose.gd` to pose one for its trophy figure, `giant_sheet.gd` for its parts, `relay_shot.gd` for the worm's story scene, `lake_shot.gd` for the kraken's, `moon_shot.gd` for the Moon worm, the Nebula leviathan and the Ring eel, `hunt_shot.gd` for the big hunt's camp, card and giants met in the wild, `walk_shot.gd` for the Hillback's, `ambush_shot.gd` for a pirate ambush, `call_shot.gd` for distress calls, dead ships and storms, `crack_shot.gd` for breaking a big rock, `blade_sheet.gd` + `blade_shot.gd` for the energy blades and shields (every pose
   - in a real site), `power_sheet.gd` + `power_shot.gd` for the other sets' powers, `gunmod_shot.gd` for gun attachments in every screen, `gunmod_sheet.gd` for them on every gun side by side, `fish_shot.gd` for the wild animals of space, `tank_shot.gd` for the fish tank (stills and film), `cast_sheet.gd` + `cast_portraits.gd` + `cast_shot.gd` for the story characters (models, their pictures, in the game), `offer_shot.gd` for choices during a job, `street_shot.gd` for the city street jobs, `tutorial_film.gd` to play the tutorial through by itself, `field_shot.gd` for the settlement and convoy jobs, `big_shot.gd` for the base assault and the fallen ship, `day_shot.gd` for a station at any hour, `store_shot.gd` for a storage deck being robbed, `deep_shot.gd` for the prison ship, refinery and Vharr nest, `roof_shot.gd` for the rooftops and the after-hours floor, `boss_shot.gd` for the named bosses, `duel_shot.gd` for a boss fight's moves in the real fight and `duel_sheet.gd` for its poses from every side, `sign_shot.gd` for shop signs in any place, and with `DEEDS=` what your deeds put on its walls, `mural_shot.gd` for the murals of you, `pose_dump.gd` for a boss's pose as data, `run_shot.gd` for linked runs, `pit_shot.gd` for pit fights and the bank break-in, `captain_shot.gd` for the captains, `crew_shot.gd` + `crew_sheet.gd` for your crew (in the game; the people side by side), `crew_story_shot.gd` + `crew_site_shot.gd` + `crew_things_sheet.gd` for their stories (somebody who wants a word, the talk, their card; beside you on their mission; their lockers side by side), `crew_tale_shot.gd` for any mission of the big crew stories, `dev_jump_probe.gd` to try every F8 jump, `lag_probe.gd` + `lag_top.py` for the time a frame takes at any of those places, `*_sheet.gd`, `ui_sweep.gd`, `plan_sheet.gd`)
+- `alive_shot.gd` for tracks, parted grass, dens and the animals out at any hour
 - `dead_shot.gd` for the hand-drawn deserted stations, whole or close, dark or lit
 - `way_sheet.gd` for every maker's ramp and inner doors from shut to open, `way_shot.gd` for them in a hangar, at home, on the next stand or on a landing pad
 - `inner_shot.gd` (a door between rooms in the running game, shut, moving and open; `way_sheet.gd ... ways` has them all on a plain floor)
@@ -491,6 +495,9 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - biomes (what grows and lives where)
 - flora (planting, how plants are drawn)
 - wildlife (herds, birds, fish)
+- homes → `fauna.homes` (the wild animals' dens and the hours they keep; foxes, bats)
+- tracks → `scene.tracks` (footprints of everybody, the animals' worn paths)
+- daylight → `scene.hours` in wild country (morning, evening and night light; outposts use it too)
 - herd_life → `fauna.life` (what herds do when left alone: feed, drink, guard, hide, come to look; hunters that chase them; birds on the dead)
 - hunting (animals as game: health, hunters that attack, bodies to skin, hunt contracts)
 - beasts → `fauna.hunt.beasts` (the four that hunt their own way)
@@ -532,6 +539,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - city_day → `scene.day` (a city's hours: keepers, dock hands, full bars, shoppers, cleaners, guards)
 - town_day → `scene.day` at an outpost (what people do there by the hour, its dusk and night)
 - town_pets → `scene.pets` in cities and at outposts (dogs with owners, cats, pack oxen, hens)
+- street_play → `scene.fun` (music, cards, painters, repairs in cities and outposts, and a city's children; base class `onfoot/pastimes.gd`)
 - city_company → `scene.mingle` (people who stop to talk in the streets)
 - lair_gen (the walled ground of the three bosses fought on planets)
 - night_ops
@@ -766,6 +774,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - ship_moves → `ship.moves` (what moves inside a ship besides her ramp and doors: cupboards, screens, seats, fans, machines; table `godot/ship_moves.json`)
 - room_moves → `room.moves`, `scene.moves` (what moves in rooms and streets: vending machines, lockers, kitchens, stalls, dishes, drills; table `godot/room_moves.json`)
 - station_pets → `room.pets` (station cats on counters and crates, dogs at heel; base class `onfoot/pets.gd`)
+- station_pastimes → `room.fun` (the same on station decks; base class `onfoot/pastimes.gd`)
 - gangway → `ship.way` (a ship's ramp or stairs unfolding, and her inner doors: when they open, what they block) + gangway_kits (`KITS` and `IN`: how each maker's parts move)
 - thrusters (small steering jets that fire the way a ship is really pushed)
 - port_fx (gas, dust, sparks round a landing ship)

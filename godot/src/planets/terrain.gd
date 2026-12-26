@@ -22,6 +22,7 @@ const Voxel := preload("res://src/art/voxel.gd")
 const Gen := preload("res://src/planets/surface_gen.gd")
 const GEN_SHADER := preload("res://shaders/terrain_gen.gdshader")
 
+const Daylight := preload("res://src/planets/daylight.gd")
 const Liquid := preload("res://src/art/liquid.gd")
 
 const CHUNK := 16                       # tiles per chunk side
@@ -56,6 +57,7 @@ var gen_n := 0
 var mats := {}
 var liquid: ShaderMaterial              # what draws the water in the baked ground (art/liquid.gd)
 var plants                              # the scene's Voxel: the look of the ground cover baked in (flora.gd)
+var noon := {}                          # the look the ground is lit with; the hour goes over it (daylight.gd)
 var cover := {}                         # Vector2i -> [[model, p, angle, scale]] of map.cover
 
 func _init(m: Dictionary, look: Dictionary):
@@ -69,6 +71,7 @@ func _init(m: Dictionary, look: Dictionary):
 	live = Voxel.new(null)
 	live.show_behind_parent = false
 	_look(look)
+	noon = look
 	var img := Image.create(Gen.W, Gen.H, false, Image.FORMAT_RGBA8)
 	for y in range(Gen.H):
 		for x in range(Gen.W):
@@ -358,6 +361,7 @@ func _bake(ch: Dictionary, world_scale: Vector2, vt: float):
 	if ch.has("low"):
 		ch.low.material = plants.material.duplicate()
 		ch.low.material.set_shader_parameter("xray_k", 0.0)
+		Daylight.full(ch.low.material, noon)
 		ch.low.view_tan = vt
 		ch.low.queue_redraw()
 	ch.baked.bake(world_scale, vt)

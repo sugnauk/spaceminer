@@ -15,6 +15,8 @@ extends SceneTree
 ## At an outpost do_ACT_N is the Nth of those busy with that (dig, hammer, tend, reach, type,
 ## goods, drop, rest, door, guard: planets/town_day.gd), and #20 at the very end of a stop sets the clock to 20:00.
 ## pt_KIND_N is the Nth cat, dog, terrier, ox or hen there (onfoot/pets.gd), PET=1 with your hand on it.
+## fn_KIND_N is the Nth of what people do for pleasure (music, cards, paint, photo, ease, fix: onfoot/pastimes.gd) or
+## of the children (ball, tag, hop, hand: planets/street_play.gd), PLAY=6 so many seconds into it.
 ## In the environment: DEEDS=song_home,boss:ivy,giant:stilt story flags, beaten
 ## bosses and giants, to see what they put on the walls (art/aftermath.gd); DRESS=ronin
 ## the armour you wear.
@@ -162,6 +164,10 @@ func _process(_dt: float) -> bool:
 		room.day.settle()
 		if room.get("pets") != null:
 			room.pets.step(0.05)           # with their owners, wherever those are now
+	if "#" in s and room.get("fun") != null:
+		if room.get("day") == null:
+			game.S.play_time = fposmod(float(s.get_slice("#", 1)) - game.routines.FIRST, 24.0) * game.routines.HOUR
+		room.fun.settle()
 	s = s.get_slice("#", 0)
 	var k := float(s.get_slice("@", 1)) if "@" in s else 1.0
 	s = s.get_slice("@", 0)
@@ -186,6 +192,11 @@ func _process(_dt: float) -> bool:
 		room.pets.hand.t = 99.0
 		a.petted = 99.0
 	room.cam = room.player.p
+	if s.begins_with("fn_"):
+		room.view_rect = Rect2(room.cam - Vector2(300, 200), Vector2(600, 400))
+		for i in range(int(float(OS.get_environment("PLAY")) * 30.0) if OS.has_environment("PLAY") else 90):
+			room.t += 1.0 / 30.0
+			room.fun.step(1.0 / 30.0)
 	if surface():
 		room.zoom = zoom0 * k
 		room.hud.visible = not OS.has_environment("NOHUD")
@@ -208,6 +219,18 @@ func spot(room, s: String) -> Array:
 		var l: Array = room.npcs.filter(func(n): return n.has("rt") and str(n.rt.act) == s.get_slice("_", 1) and str(n.rt.at) != "home")
 		print("%s: %d people, %s" % [s, l.size(), room.npcs.filter(func(n): return n.has("rt")).map(func(n): return n.rt.act)])
 		return [0, Rect2(l[int(s.get_slice("_", 2)) % l.size()].p + Vector2(20, 30), Vector2.ZERO)] if not l.is_empty() else []
+	if s.begins_with("fn_"):
+		var kind := s.get_slice("_", 1)
+		var l: Array = []
+		if room.get("fun") != null:
+			l = room.fun.list.filter(func(e): return e.kind == kind)
+			if room.fun.get("games") != null:
+				l += room.fun.games.filter(func(e): return e.game == kind) + (room.fun.hands.map(func(h): return h.kid) if kind == "hand" else [])
+		print("%s: %d at %s" % [s, l.size(), l.map(func(e): return (e.p / room.T).round())])
+		if l.is_empty():
+			return []
+		var e: Dictionary = l[int(s.get_slice("_", 2)) % l.size()]
+		return [int(e.get("fl", 0)), Rect2(e.p + Vector2(0, 58), Vector2.ZERO)]
 	if s.begins_with("pt_"):
 		var l: Array = room.pets.list.filter(func(a): return a.kind == s.get_slice("_", 1) or a.kind + "@" + a.pose == s.get_slice("_", 1)) if room.pets != null else []
 		print("%s: %s" % [s, l.map(func(a): return [a.nm, a.pose, a.get("fl", 0), (a.p / room.T).round()])])

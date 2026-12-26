@@ -38,6 +38,8 @@ const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
 	"walk": preload("res://src/planets/giants/hill_walk.gd")}      # a story's own (hunt.scene)
 const Hunting := preload("res://src/planets/hunting.gd")
+const Daylight := preload("res://src/planets/daylight.gd")
+const Tracks := preload("res://src/planets/tracks.gd")
 const Survey := preload("res://src/planets/survey.gd")
 const Lively := preload("res://src/art/lively.gd")
 const RoomMoves := preload("res://src/stations/room_moves.gd")
@@ -132,12 +134,15 @@ var shopkeep                      # what the shopkeepers do (stations/shopkeep.g
 var keepers: Array = []           # v0.94 shopkeepers behind the city counters
 var street = null                 # a job in a city's streets: tail, chase, witness (street_jobs.gd)
 var pets = null                   # the animals people keep (town_pets.gd)
+var fun = null                    # music, cards, painters and a city's children (street_play.gd)
 var mingle = null                 # who stops to talk (city_company.gd)
 var regulars = null               # those who are always here and know you (stations/regulars.gd)
 var moves := RoomMoves.new()      # machines, stalls and dishes that move
 var dealer = null                 # who buys drugs in a back street (street_dealer.gd)
 var day = null                    # a city's hours: shops, shifts, who sleeps (city_day.gd)
 var outpost_day := false          # ... an outpost's (town_day.gd)
+var hours = null                  # wild country: the light of the hour (daylight.gd)
+var tracks = null                 # prints in the ground (tracks.gd)
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
 var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
 var xfil := {}                    # ... the way out: their reaction force, your engines spooling
@@ -265,6 +270,10 @@ func setup(game, o := {}):
 	flora.build()
 	water = Liquid.new(self)
 	terrain.liquid = water.mat
+	if str(map.kind) != "city" and not giant_job():
+		tracks = Tracks.new(self)
+		world.add_child(tracks)
+		world.move_child(tracks, shade.get_index())
 	fauna = Wildlife.new(self)
 	if giant_job():
 		giant = HuntScenes.get(str(contract.hunt.get("scene", "")), GiantHunt).new(self, low)
@@ -312,6 +321,8 @@ func setup(game, o := {}):
 	_weather_setup()
 	if outpost_day:
 		day = load("res://src/planets/town_day.gd").new(self)
+	elif Daylight.fits(self):
+		hours = Daylight.new(self)
 	_spawn_mech()
 	hud = Control.new()
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -326,6 +337,7 @@ func setup(game, o := {}):
 		mingle = CityCompany.new(self)
 		if contract.is_empty() and giant == null and (outpost_day or str(map.kind) == "city"):
 			pets = load("res://src/planets/town_pets.gd").new(self)
+			fun = load("res://src/planets/street_play.gd").new(self)
 	if StreetDealer.here(self):
 		dealer = StreetDealer.new(self)
 	add_child(hud)
@@ -774,6 +786,8 @@ func air_mood() -> Dictionary:
 	var a: Array = WILD_AIRS.get(Biomes.key_of(site), [0.2, 0.2, 0.2])
 	var clear := 1.0 - float(wx.strength)
 	var day := clampf(float(look.sun_power) * 2.2 - 0.6, 0.0, 1.0) * clear
+	if outpost_day or hours != null:                   # no shafts of sun at night
+		day *= clampf(float((self.day if outpost_day else hours).sun), 0.0, 1.0)
 	return {"clouds": float(a[0]) * day, "rays": float(a[1]) * day, "motes": float(a[2]) * clear,
 		"haze_col": (look.haze as Color).lerp(look.sun_col, 0.5), "haze": 0.08 + 0.1 * float(a[1]) * clear}
 
@@ -1553,6 +1567,8 @@ func _process(dt: float):
 	moves.step_all(dt, player.p, npcs.filter(func(n): return not bool(n.get("moving", false)) and visible_at(n.p, 60.0)).map(func(n): return n.p), g.settings.get("motion", false), g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	if day != null and not calm:
 		day.step(dt)
+	if hours != null:
+		hours.step(dt)
 	if dealer != null and pfly == null:
 		dealer.step(dt)
 	if street != null and pfly == null:
@@ -1565,6 +1581,10 @@ func _process(dt: float):
 	fauna.step(dt)
 	if pets != null:
 		pets.step(dt)
+	if fun != null:
+		fun.step(dt)
+	if tracks != null:
+		tracks.step(dt)
 	if giant != null:
 		giant.step(dt)
 	if not calm:
@@ -1703,7 +1723,7 @@ func step_npcs(dt: float):
 			if n.has("zone"):
 				var zr: Rect2 = n.zone
 				n.to = zr.position + Vector2(rng.randf() * zr.size.x, rng.randf() * zr.size.y)
-			if blocked(n.to, 6.0):
+			if blocked(n.to, 6.0) or fun != null and fun.taken(n.to):
 				n.to = n.p
 			n.wait = rng.randf_range(4.0, 9.0)
 		var d: Vector2 = n.to - n.p
@@ -2533,6 +2553,8 @@ func draw_room(v):
 	fauna.draw(v)
 	if pets != null:
 		pets.draw(v)
+	if fun != null:
+		fun.draw(v)
 	if giant != null:
 		giant.draw(v)
 	if survey != null:
@@ -2699,6 +2721,8 @@ func draw_shade():
 	fauna.shade()
 	if pets != null:
 		pets.shade(func(p, r): _shadow(p, r))
+	if fun != null:
+		fun.shade(func(p, r): _shadow(p, r))
 	if giant != null:
 		giant.shade()
 	for o in ore_nodes:

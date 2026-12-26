@@ -20,7 +20,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_brood_table, test_brood_places, test_brood_moves, test_brood_kin, test_brood_people, test_beast_table, test_beast_moves, test_beasts_at_work, test_herds, test_herd_hunters, test_dens, test_den_hunt, test_story_beasts]
+	return [test_brood_table, test_brood_places, test_brood_moves, test_brood_kin, test_brood_people, test_beast_table, test_beast_moves, test_beasts_at_work, test_herds, test_herd_hunters, test_dens, test_den_hunt, test_story_beasts, test_living_land]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -799,3 +799,92 @@ func test_story_beasts():
 				ok(h[0] != "", "%s has a hunter in its country (%s)" % [str(sd.name), h[0]])
 	ok(n >= 3, "animals turn up in %d story steps" % n)
 	g.scenes.exit({})
+
+## The land itself: tracks, grass that parts, dens and the hours animals keep.
+func test_living_land():
+	_start()
+	const Daylight := preload("res://src/planets/daylight.gd")
+	var at := func(h: float): g.S.play_time = fposmod(h - g.routines.FIRST, 24.0) * g.routines.HOUR + 24.0 * g.routines.HOUR
+	at.call(12.0)
+	var sc = _wilds("meadow")
+	var f = sc.fauna
+	var hm = f.homes
+	ok(sc.hours != null and sc.hours.sun == 1.0, "wild country has the hour's light")
+	ok(hm.list.any(func(o): return o.kind == "burrow") and hm.list.all(func(o): return _model(o.nm)), "small animals have a burrow (%d homes)" % hm.list.size())
+	var foxes: Array = f.beasts.filter(func(a): return a.kind == "fox")
+	ok(foxes.size() == 2 and foxes.all(func(a): return a.get("hid", false)), "the foxes are in their den at noon")
+	# a scare
+	var h: Dictionary = f.beasts.filter(func(a): return a.kind == "hopper" and a.has("hole"))[0]
+	h.merge({"hid": false, "deep": false, "act": "", "p": h.hole.mouth + Vector2(0, 45), "turn": 1.0, "no_dive": 0.0}, true)
+	sc.player.p = h.p + Vector2(0, 60)
+	h.run = 1.5
+	for i in range(90):
+		hm.step(h, 1.0 / 30.0)
+	ok(h.get("hid", false) and Beasts.safe(h), "a scared hopper dives into its burrow, out of reach")
+	h.hid_t = 0.0
+	hm.step(h, 0.1)
+	ok(h.hid, "and stays there while you stand over it")
+	sc.player.p = h.p + Vector2(0, 700)
+	h.hid_t = 0.0
+	hm.step(h, 0.1)
+	ok(not h.hid and h.peek > 0.0, "then looks out")
+	# tracks
+	var tk = sc.tracks
+	var from := Vector2.ZERO
+	for i in range(3000):
+		var p: Vector2 = f._spot(100.0)
+		if range(12).all(func(k): return not tk.ground(p + Vector2(k * 10.0, 0)).is_empty()):
+			from = p
+			break
+	tk.mine = {}
+	var n: int = tk.made
+	for i in range(41):
+		sc.player.p = from + Vector2(i * 2.5, 0)
+		tk.tick = 0.0
+		tk.step(0.1)
+	ok(tk.made - n == 8, "you leave a print every step (%d)" % (tk.made - n))
+	for i in range(tk.MOST * 2):
+		tk.press(from, 0.0, "person", 1.0)
+	ok(tk.next >= tk.TRAILS and tk.next < tk.MOST and tk.trails > 20, "old ones make room, and the animals' paths stay (%d)" % tk.trails)
+	var slope: int = range(sc.Gen.W * sc.Gen.H).filter(func(i): return sc.map.ramp[i] != 0)[0]
+	ok(tk.ground(Vector2(slope % sc.Gen.W + 0.5, floorf(float(slope) / sc.Gen.W) + 0.5) * sc.Gen.T).is_empty(), "none on a ramp")
+	# grass
+	var e: Array = []
+	for c in sc.flora.by:
+		for q in sc.flora.by[c]:
+			if q[5] > 0.7:
+				e = q
+	sc.player.p = e[1] - Vector2(8, 0)
+	sc.view_rect = Rect2(sc.player.p - Vector2(300, 200), Vector2(600, 400))
+	for i in range(10):
+		sc.flora._feet()
+		sc.flora._parts(e, 0.05)
+	ok(e[6] > 0.3 and e[7] > 0.3, "grass leans away from you (%.2f, %.2f)" % [e[6], e[7]])
+	sc.player.p += Vector2(-400, 0)
+	for a in f.beasts:
+		a.p = sc.player.p
+	for i in range(100):
+		sc.flora._feet()
+		sc.flora._parts(e, 0.05)
+	ok(absf(e[6]) < 0.05 and e[7] < 0.05, "and stands up again")
+	# the evening
+	g.scenes.exit({})
+	at.call(19.7)
+	sc = _wilds("meadow")
+	ok(sc.fauna.beasts.filter(func(a): return a.kind == "fox" and not a.get("hid", false)).size() == 2, "at dusk they are out")
+	ok(sc.hours.sun < 0.9 and sc.hours.low > 0.3 and sc.fauna.homes.bats.size() > 5 and sc.fauna.homes.low > 0.3, "in warm light, with bats up")
+	g.scenes.exit({})
+	at.call(1.0)
+	sc = _wilds("meadow")
+	ok(sc.hours.sun <= Daylight.MOON + 0.01, "nights are dark, never black")
+	var l: Array = _herd_of(sc, "antler")
+	var lay := false
+	for i in range(30):
+		l[0].at_t = 0.0
+		_live(sc, l, 0.5)
+		for a in l:
+			lay = lay or sc.fauna.frame(a) == "vx_an_antler_r"
+	ok(lay, "and the herd lies down")
+	g.scenes.exit({})
+	for k in ["antler", "loper", "woolback", "tapir", "fox", "fox_v2", "fox_v3"]:
+		ok(_model("vx_an_%s_r" % k), "%s can lie down" % k)
