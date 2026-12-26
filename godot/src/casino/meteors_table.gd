@@ -158,7 +158,7 @@ func draw_live(ci: Control):
 	for d in [shown if u < 1.0 else m.bets, bets]:
 		for s in d:
 			var q: Rect2 = spots[s]
-			var p := Vector2(q.end.x - 34.0 * k, q.get_center().y) if WORDS.has(s) else q.get_center() + Vector2(0, 8.0 * k)
+			var p := Vector2(q.end.x - (110.0 if s == "dust" else 60.0) * k, q.get_center().y) if WORDS.has(s) else q.get_center() + Vector2(0, 8.0 * k)
 			stack(ci, p + (Vector2(-30.0 * k, 0) if is_same(d, bets) and m.bets.has(s) else Vector2.ZERO), d[s], 15.0)
 	for i in range(2):
 		_rock(ci, i)
@@ -204,4 +204,5 @@ static func _upright(side: Vector3) -> Basis:
 func room():
 	table_room([["bomber", 38, Vector3(-60, -36, 11), 0.35], ["coat", 63, Vector3(61, -36, 11), PI - 0.35]])
 	dealer = Folk.make("blazer", 47, 9)
+	fore.drop("glass")               # chips lie there
 	dealer_at = Vector3(10, -65, 5)
