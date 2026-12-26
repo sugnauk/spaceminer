@@ -2,6 +2,25 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.367.0 (2026-12-26)
+
+- The ground remembers who walked on it. You, other people, animals and your mech leave tracks: long-lasting in sand and snow, brief in grass, filled in by storms. Follow an animal's worn path to find where it lives.
+- Tall grass, reeds and flowers part around whoever walks through them and stand up again behind you.
+- Wild animals have homes: burrows, clay mounds, stone nests, and rock lairs with old bones outside for the ones that hunt. Hoppers, lizards and foxes dive into their burrow when you scare them and peek out before they come back.
+- Wild country now has mornings, evenings and nights when you land without a contract. Foxes come out at dawn and dusk, bats swarm, herds go down to drink and lie down to sleep, and glowing moths replace the butterflies after dark.
+- New giant to hunt from your ship: the Moon drinker, a jellyfish with a clear dome that sits on a cracked moon and drinks the molten core.
+- It fights with the ground: cracks run at you and blow, the moon opens under you, and molten rock rains down. The moon comes further apart with every stage.
+- Cut its gold arms before its dome is full. If it runs over, the only safe place is right under it.
+- The Museum has a new piece for whoever kills it.
+- New giant to hunt from your ship: the Ship eater, a huge clear jellyfish in a field of wrecks. You can see the last ship it swallowed inside it.
+- It swings, throws and slams the wrecks it holds. Shoot the lights on its arms and it drops them, and a dropped wreck is cover. Then go for its stomach.
+- When it opens its mouth, fly away from it. The more wrecks it swallows, the longer it lies still for you.
+- The Museum has a new piece for whoever kills it.
+- New giant to hunt from your ship: the Sunwing, a black butterfly with an eye on every wing. It lives in the light of a lost star, and that light burns you. The only shade is behind it, right in front of its eyes.
+- Shoot its six eyes out. Each one tears a wing, and the torn pieces give you shade of your own.
+- Giant blue butterflies drift round its star once it is dead, and at some hot planets. They are harmless, and come to look at a ship that lies still.
+- The Museum has a new piece for whoever kills it.
+
 ## v0.366.0 (2026-12-26)
 
 - The Vharr now take prisoners. Get arrested in their space and you wake up in the Larder, a wax cell in the nest under Vharr Gate. Nobody serves time there: get out, or be eaten
