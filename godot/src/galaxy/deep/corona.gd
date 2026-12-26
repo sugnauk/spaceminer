@@ -18,6 +18,12 @@ var dusk := 0.0                   # 1: something has put itself before the star
 var stones: Array = []            # {p, v, r, k, turn, spin}
 var casters: Array = []           # [place, half its width, how far its shade reaches], new each step
 var motes: Array = []             # hot dust going by: {p, v, k, a}
+## What drifted too near to it, long ago: model, place, height, size. All of it well under you.
+const BIG := [["vx_dp_naut_world_0", Vector2(-1060, -190), -440.0, 1.7], ["vx_dp_naut_world_1", Vector2(-960, 400), -330.0, 0.9], ["vx_dp_naut_world_2", Vector2(-560, 260), -290.0, 0.75],
+	["vx_ww_war_bow", Vector2(760, 40), -230.0, 1.0], ["vx_ww_war_mid_p0", Vector2(985, 215), -260.0, 0.95], ["vx_ww_war_stern_p0", Vector2(1180, -120), -280.0, 1.0],
+	["vx_ww_haul_mid", Vector2(-330, 660), -240.0, 0.9], ["vx_dp_naut_world_2", Vector2(620, 640), -380.0, 1.3], ["vx_dp_naut_world_1", Vector2(1000, 760), -340.0, 0.8]]
+var big: Array = []
+var belt: Array = []              # small rocks on their way out: {p, v, z, k, s, turn}
 var r2 := RandomNumberGenerator.new()
 
 func _init(_name: String, o: Vector2):
@@ -31,6 +37,10 @@ func _init(_name: String, o: Vector2):
 	r2.seed = 77
 	for i in range(70):
 		motes.append({"p": Vector2(r2.randf_range(-1300, 1300), r2.randf_range(-900, 1000)), "v": Vector2(r2.randf_range(-16, 16), r2.randf_range(40, 130)), "k": r2.randi() % 2, "a": r2.randf() * TAU, "s": r2.randf_range(0.5, 1.0), "z": r2.randf_range(-70, 60)})
+	for i in range(46):
+		belt.append({"p": Vector2(r2.randf_range(-1500, 1500), r2.randf_range(-700, 1100)), "v": r2.randf_range(14, 46), "z": r2.randf_range(-190.0, -60.0), "k": r2.randi() % 4, "s": r2.randf_range(0.35, 1.0), "turn": r2.randf() * TAU})
+	for b in BIG:
+		big.append({"m": b[0], "p": b[1], "z": float(b[2]), "s": float(b[3]), "a": r2.randf() * TAU, "roll": r2.randf() * TAU, "v": r2.randf_range(-0.03, 0.03)})
 	place(0.0)
 
 ## So far (0..1) on the way in: the star a disc far ahead, then a wall.
@@ -44,6 +54,7 @@ func along(p: Vector2) -> Array:
 
 func nodes(_name: String) -> Dictionary:
 	made = [_sheet(preload("res://shaders/sun_corona.gdshader"), func(q): q.draw_rect(Rect2(-2300, -1900, 4600, 3800), Color.WHITE))]
+	made[0].material.set_shader_parameter("puff", preload("res://assets/deep/cloud_puff.webp"))
 	return {"low": [made[0]], "mid": [], "top": []}
 
 ## Only the loose stones are in your way.
@@ -89,6 +100,14 @@ func go(dt: float):
 	for s in stones:
 		s.p = (s.p as Vector2) + (s.v as Vector2) * dt
 		s.turn = float(s.turn) + float(s.spin) * dt
+	for b in belt:
+		b.p = (b.p as Vector2) + Vector2((b.p as Vector2).x * 0.006, float(b.v) * (1.0 + 1.6 * flare) * (1.0 if far >= 1.0 else 3.2)) * dt
+		b.turn = float(b.turn) + dt * 0.4
+		if b.p.y > 1150.0:
+			b.p = Vector2(r2.randf_range(-1400, 1400), -760.0)
+	for b in big:
+		b.a = float(b.a) + dt * float(b.v)
+		b.roll = float(b.roll) + dt * 0.03
 	for m in motes:
 		m.p = (m.p as Vector2) + (m.v as Vector2) * dt * (1.0 + 2.2 * flare)
 		m.a = float(m.a) + dt
@@ -100,7 +119,16 @@ static func lump(v, k: int, p: Vector3, r: float, turn: float):
 	if r > 1.0:
 		v.put_limb("vx_dp_worm_rock_%d" % k, p, Limbs.aim(Vector3(cos(turn), sin(turn), 0.35 * sin(turn * 0.7))), Vector3(0, 0, [22.0, 14.0, 9.0, 5.0][k]), r / ROCK_R[k])
 
+## All that drifts under you: wrecks and burnt worlds, small on the way in and nearer as you come.
 func draw_motes(v):
+	if not made.is_empty():
+		made[0].material.set_shader_parameter("sy", cos(atan(v.view_tan)))
+	var k := lerpf(0.45, 1.0, far)
+	for b in big:
+		var way_ := Limbs.aim(Vector3(cos(float(b.a)), sin(float(b.a)), 0.25), Vector3(0.0, 0.3 + 0.35 * sin(float(b.roll)), 1.0))
+		v.put_limb(str(b.m), Vector3(b.p.x * k + at.x, b.p.y * k + at.y - 200.0 * (1.0 - k), float(b.z)), way_, Vector3(0, 0, 30), float(b.s) * k, 0.0, -2.0e6 + float(b.z))
+	for b in belt:
+		v.put_limb("vx_dp_worm_rock_%d" % int(b.k), Vector3(b.p.x + at.x, b.p.y + at.y, float(b.z)), Limbs.aim(Vector3(cos(float(b.turn)), sin(float(b.turn)), 0.4)), Vector3(0, 0, [22.0, 14.0, 9.0, 5.0][int(b.k)]), 0.62 * float(b.s), 0.0, -1.0e6 + float(b.z))
 	for m in motes:
 		var a := float(m.a)
 		v.put_limb("vx_dp_moth_scale_%d" % int(m.k), Vector3(m.p.x + at.x, m.p.y + at.y, float(m.z)), Limbs.aim(Vector3(cos(a), sin(a), sin(a * 1.7))), Vector3(0, 0, 1.6), 0.55 * float(m.s))

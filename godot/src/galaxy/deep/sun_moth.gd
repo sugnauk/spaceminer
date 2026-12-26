@@ -113,6 +113,14 @@ var quick := 4.0                  # how fast its wings follow
 var wide := 0.6                   # its eyes: 0 narrowed .. 1 open
 var wide_to := 0.6
 var alert := 0.0
+var lift_v := 0.0                 # (its wings swing past where they are going, and back)
+var fan_v := 0.0
+var droop := [0.0, 0.0]           # each side's own: hurt, or on the inside of a turn
+var droop_v := [0.0, 0.0]
+var lids: Array = [1.0, 1.0, 1.0, 1.0, 1.0, 1.0]      # each eye's: it blinks, or was hit
+var winks: Array = [2.0, 2.3, 2.6, 2.9, 4.0, 4.0]     # s until it next does
+var recoil := Vector2.ZERO        # a blow shows in where it is drawn, not in where it is
+var recoil_v := Vector2.ZERO
 var bend := Vector2.ZERO
 var size := BIG
 var hid := false                  # it is dark: only its eyes show
@@ -222,8 +230,8 @@ func _pose() -> Dictionary:
 	var side := func(kind: String, s: int) -> Dictionary:
 		var late := 0.7 if kind == "hind" else 0.0
 		var k := 0.72 if kind == "hind" else 1.0
-		return Body.wing({"lift": lift * k, "curl": -0.14 + 0.22 * maxf(0.0, lift) - 0.25 * maxf(0.0, -fan), "fan": fan * (0.32 if kind == "hind" else 1.0) + 0.02 * s * sin(t * 1.1), "amp": amp * (0.8 if kind == "hind" else 1.0), "beat": beat - late})
-	return {"p": v3(q, z), "way": way(), "look": Limbs.aim(Vector3(cos(look), sin(look), -0.12), Vector3(0, tilt * 0.5, 1).normalized()), "scale": size, "t": t, "bend": bend, "alert": alert, "grab": clampf(-fan, 0.0, 1.0),
+		return Body.wing({"lift": lift * k + float(droop[0 if s < 0 else 1]), "curl": -0.14 + 0.22 * maxf(0.0, lift) - 0.25 * maxf(0.0, -fan), "fan": fan * (0.32 if kind == "hind" else 1.0) + 0.02 * s * sin(t * 1.1), "amp": amp * (0.8 if kind == "hind" else 1.0), "beat": beat - late})
+	return {"p": v3(q + recoil, z - 26.0 * amp * cos(beat)), "way": way(), "look": Limbs.aim(Vector3(cos(look), sin(look), -0.12), Vector3(0, tilt * 0.5, 1).normalized()), "scale": size, "t": t, "bend": bend, "alert": alert, "grab": clampf(-fan, 0.0, 1.0),
 		"wings": {"fore": [side.call("fore", -1), side.call("fore", 1)], "hind": [side.call("hind", -1), side.call("hind", 1)]}}
 
 func eye_at(i: int) -> Vector2:
@@ -284,9 +292,25 @@ func _drift(dt: float):
 		look = rotate_toward(look, a + clampf(angle_difference(a, (me() - q).angle()), -0.75, 0.75), 4.0 * dt)
 	else:
 		look = lerp_angle(look, a, minf(1.0, dt * 3.0))
-	beat += dt * (3.2 + 7.0 * amp + qv.length() * 0.004)
-	lift = lerpf(lift, lift_to, minf(1.0, dt * quick))
-	fan = lerpf(fan, fan_to, minf(1.0, dt * quick))
+	beat += dt * (3.2 + 7.0 * amp + qv.length() * 0.004) * (1.0 + 0.35 * cos(beat))      # (down faster than up)
+	# a spring for each, quicker or slower by the move, that carries them a little too far
+	var w := quick * 1.9
+	lift_v += ((lift_to - lift) * w * w - lift_v * 1.05 * w) * dt
+	lift = clampf(lift + lift_v * dt, -0.75, 1.75)
+	fan_v += ((fan_to - fan) * w * w - fan_v * 1.15 * w) * dt
+	fan = clampf(fan + fan_v * dt, -1.5, 0.6)
+	var bank := clampf(angle_difference(was, a) / maxf(dt, 0.001) * 0.16, -0.32, 0.32)
+	for i in range(2):
+		var goal := bank * (1.0 if i == 0 else -1.0) - (0.10 if not alive(i) else 0.0) - (0.08 if not alive(i + 2) else 0.0)
+		droop_v[i] = float(droop_v[i]) + ((goal - float(droop[i])) * 60.0 - float(droop_v[i]) * 6.0) * dt
+		droop[i] = clampf(float(droop[i]) + float(droop_v[i]) * dt, -0.7, 0.6)
+	recoil_v += (-recoil * 90.0 - recoil_v * 11.0) * dt
+	recoil = (recoil + recoil_v * dt).limit_length(34.0)
+	for i in range(EYES):
+		winks[i] = float(winks[i]) - dt
+		if float(winks[i]) < -0.12:
+			winks[i] = rng.randf_range(2.0, 6.0)
+		lids[i] = move_toward(float(lids[i]), 0.0 if float(winks[i]) < 0.0 else 1.0, dt * 13.0)
 	amp = lerpf(amp, amp_to, minf(1.0, dt * 5.0))
 	tilt = lerpf(tilt, tilt_to, minf(1.0, dt * 3.0))
 	wide = lerpf(wide, 1.0 if open_t > 0.0 else wide_to, minf(1.0, dt * 7.0))
@@ -938,6 +962,8 @@ func _m_dark(dt: float):
 			wide = 0.0
 			lift = 0.1
 			fan = 0.2
+			lift_v = 0.0
+			fan_v = 0.0
 			g.audio.play("tick", h.at + q, 2.0, 0.5)
 		turn = 5.0
 		wide_to = 1.0 if mt < warn - 0.22 or k >= n else 0.0
@@ -976,7 +1002,7 @@ func _touch():
 		d.hurt(0.02, q + h.at)
 	d.shove(n * minf(66.0 - k, 26.0), n)
 
-## Which part of it a round at `at` meets: -2 none, an eye's number, or EYES for the rest of it.
+## Which part of it a round at `at` meets: -2 none, the number of an eye that glows, or EYES for the rest of it.
 func struck(at: Vector2) -> int:
 	if stage in ["tunnel", "dead"]:
 		return -2
@@ -987,10 +1013,10 @@ func struck(at: Vector2) -> int:
 	var best := INF
 	var on := -2
 	for i in range(EYES):
-		if not alive(i):
-			continue
-		var x := v2(Body.eye(o, i)[0]).distance_to(at) - (14.0 if gold.has(i) else 0.0)
-		var r := 40.0 if i < 4 else 34.0
+		if not alive(i) or not (gold.has(i) or goals.down):
+			continue                                     # (a round goes over the rest to the eye you aim at)
+		var x := v2(Body.eye(o, i)[0]).distance_to(at)
+		var r := 54.0 if i < 4 else 42.0
 		if x < r and x < best:
 			best = x
 			on = i
@@ -999,7 +1025,9 @@ func struck(at: Vector2) -> int:
 	var f := Vector2.from_angle(a)
 	if Geometry2D.get_closest_point_to_segment(at, q - f * 130.0 * size, q + f * 70.0 * size).distance_to(at) < 36.0:
 		# its head is in front of its eyes, and as good as them once they glow
-		return (4 if (at - q).dot(f.orthogonal()) < 0.0 else 5) if p == 2 and (at - q).dot(f) > 30.0 and alive(4) and alive(5) else EYES
+		if p == 2 and (at - q).dot(f) > 30.0 and alive(4) and alive(5):
+			return 4 if (at - q).dot(f.orthogonal()) < 0.0 else 5
+		return EYES if at.distance_to(q) < 22.0 else -2
 	return -2 if not goals.down else EYES if at.distance_to(q) < 210.0 else -2
 
 func shot(i: int, amt: float):
@@ -1024,6 +1052,7 @@ func wound(c: int, amt: float):
 		return                                       # one ahead is as much as it gives you
 	amt = minf(amt, float(pools[c]))
 	hot[c] = 0.6
+	_jolt(c, 0.25 if float(winks[c]) > 0.4 else 0.0)
 	pools[c] = float(pools[c]) - amt
 	if float(pools[c]) <= 0.5:
 		pools[c] = 0.0
@@ -1034,9 +1063,22 @@ func wound(c: int, amt: float):
 	if left() == 0:
 		_die()
 
+## A blow to one of its eyes: that lid shuts, that wing gives, all of it is pushed.
+func _jolt(c: int, k: float):
+	if k <= 0.0:
+		return
+	if k < 1.0:
+		winks[c] = minf(float(winks[c]), 0.05)
+	recoil_v += (q - eye_at(c)).normalized() * Vector2(0.4, 1.0) * 260.0 * k + Vector2(0, -60.0 * k)
+	if c < 4:
+		droop_v[c % 2] = float(droop_v[c % 2]) - 5.5 * k
+
 ## An eye goes out, and takes a piece of the wing with it.
 func _burst(c: int):
 	flash = 1.0
+	_jolt(c, 1.0)
+	for i in range(EYES):                                # the others screw themselves shut, one after another
+		winks[i] = 0.05 * i
 	var at := eye_at(c)
 	for k in range(18):
 		g.fx_spark(at + h.at + Vector2.from_angle(k * 2.4) * (10.0 + k * 3.0), FIRE, 9.0)
@@ -1102,6 +1144,8 @@ func _dying(dt: float):
 		var goal := Vector2(told.from.x * 0.4, -560.0)
 		to = (told.from as Vector2).lerp(goal, u * u) + Vector2(sin(t * 2.6) * 90.0, cos(t * 3.4) * 30.0) * (1.0 - u)
 		pace = 640.0
+		for i in range(2):
+			droop_v[i] = float(droop_v[i]) + sin(t * (9.0 + 2.3 * i) + i) * 26.0 * dt * (1.0 - u)
 		a = rotate_toward(a, -PI / 2 + 0.35 * sin(t * 3.0) * (1.0 - u), dt * (1.2 if mt > 1.0 else 0.2))
 		size = BIG * (1.0 - 0.62 * smoothstep(0.35, 1.0, u))
 		h.flare = 0.9 * u
@@ -1160,7 +1204,7 @@ func draw(v, under: bool):
 			if int(b.e) == i:
 				k = 1.15
 				hot[i] = maxf(float(hot.get(i, 0.0)), 0.55 * clampf(float(b.t) / (AIM + HOLD), 0.0, 1.0))
-		eyes.append(k if alive(i) else -1.0)
+		eyes.append(k * float(lids[i]) if alive(i) else -1.0)
 		gild[i] = float(gold.get(int(CLUSTERS[i]), 0.0)) * (1.0 if not hid else 0.0)
 	o.merge({"eyes": eyes, "see": v3(me() + h.at, 0.0), "gild": gild, "flash": flash * 0.45, "hot": hot, "dark": hid})
 	if hid and wide < 0.12:
