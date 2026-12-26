@@ -77,6 +77,9 @@ var ship                       # ShipSound
 # assets/sfx/real, how many takes (0: one file, no number), dB on top of what the
 # caller asks]. Takes play in turn, so a burst never stutters on one sample.
 const REAL := {
+	# the old machines (tools/sound_arcade.py)
+	"ar_coin": ["ar_coin", 0, -9.0], "ar_shot": ["ar_shot", 0, -15.0], "ar_pop": ["ar_pop", 0, -12.0], "ar_big": ["ar_big", 0, -9.0], "ar_chip": ["ar_chip", 0, -20.0], "ar_hit": ["ar_hit", 0, -8.0], "ar_dive": ["ar_dive", 0, -17.0], "ar_mother": ["ar_mother", 0, -16.0], "ar_step0": ["ar_step0", 0, -11.0], "ar_step1": ["ar_step1", 0, -11.0], "ar_step2": ["ar_step2", 0, -11.0], "ar_step3": ["ar_step3", 0, -11.0], "ar_wave": ["ar_wave", 0, -11.0], "ar_over": ["ar_over", 0, -9.0], "ar_crack": ["ar_crack", 0, -10.0], "ar_pick": ["ar_pick", 0, -12.0], "ar_unload": ["ar_unload", 0, -10.0], "ar_bat": ["ar_bat", 0, -13.0], "ar_plate": ["ar_plate", 0, -13.0], "ar_clank": ["ar_clank", 0, -15.0], "pl_cue": ["pl_cue", 0, -8.0], "pl_ball": ["pl_ball", 0, -7.0], "pl_rail": ["pl_rail", 0, -8.0], "pl_pot": ["pl_pot", 0, -6.0],
+	"ar_best": ["ar_best", 0, -8.0],
 	"sw_laser": ["ship_laser", 3, -2.0], "sw_laser_heavy": ["ship_laser_heavy", 3, -2.0], "sw_enemy": ["ship_enemy", 3, 0.0],
 	"sw_cannon": ["ship_cannon", 3, -2.0], "sw_capital": ["ship_cannon_heavy", 2, -7.0], "sw_scatter": ["ship_scatter", 2, -2.0],
 	"sw_rail": ["ship_rail", 2, -2.0], "sw_rail_charge": ["ship_rail_charge", 0, -11.0], "sw_distort": ["ship_distort", 3, -2.0], "sw_missile": ["ship_missile", 0, -8.0],
@@ -154,7 +157,7 @@ const REAL := {
 	"wash_done": ["wash_done", 0, -1.0], "foot_hit": ["foot_hit", 3, -4.5], "foot_squelch": ["foot_squelch", 3, -5.0], "foot_kill": ["foot_kill", 3, -4.5], "foot_ward": ["foot_ward", 3, -5.0], "foot_hurt": ["foot_hurt", 3, -2.5],
 	"foot_wall": ["foot_wall", 3, -6.5], "foot_ricochet": ["foot_ricochet", 3, -4.0], "foot_whizz": ["foot_whizz", 3, -4.5], "foot_roll": ["foot_roll", 2, -5.5], "foot_land": ["foot_land", 2, -2.0], "dry": ["dry", 2, -6.0],
 	"slam": ["slam", 2, -2.5], "claw_swipe": ["claw_swipe", 3, -3.5], "or_hum": ["or_hum", 0, 2.0], "or_bell": ["or_bell", 0, 0.0], "or_crack": ["or_crack", 0, -3.0], "or_ring": ["or_ring", 0, -0.5],
-	"beast_growl": ["beast_growl", 2, -1.5], "beast_roar": ["beast_roar", 2, -2.5], "beast_bite": ["beast_bite", 2, -4.0], "beast_hurt": ["beast_hurt", 2, -2.5], "brood_spine": ["brood_spine", 3, -5.0], "brood_hiss": ["brood_hiss", 2, -3.0],
+	"cat_purr": ["cat_purr", 0, 0.0], "beast_growl": ["beast_growl", 2, -1.5], "beast_roar": ["beast_roar", 2, -2.5], "beast_bite": ["beast_bite", 2, -4.0], "beast_hurt": ["beast_hurt", 2, -2.5], "brood_spine": ["brood_spine", 3, -5.0], "brood_hiss": ["brood_hiss", 2, -3.0],
 	"brood_fill": ["brood_fill", 0, -2.5], "brood_spit": ["brood_spit", 2, -4.0], "acid_splash": ["acid_splash", 2, -3.5], "brood_call": ["brood_call", 0, -2.0], "nest_beat": ["nest_beat", 0, 0.0], "nest_door": ["nest_door", 0, -3.5],
 	"burrow": ["burrow", 0, -3.0], "wing": ["wing", 2, -4.0],
 	"case_search": ["case_search", 3, -3.0], "case_0": ["case_0", 0, -2.5], "case_1": ["case_1", 0, -1.5], "case_2": ["case_2", 0, -0.5], "case_3": ["case_3", 0, 0.0], "loot_search": ["loot_search", 3, -2.5],
@@ -228,7 +231,7 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"ship_break": [3, 0.1], "hull_alarm": [1, 2.5], "sw_cannon": [3, 0.08], "sw_scatter": [2, 0.12], "sw_rail": [2, 0.2], "sw_distort": [4, 0.06],
 	"ab_charge": [1, 0.2], "ab_lance_charge": [1, 0.5], "ab_arc": [2, 0.2], "ab_emp": [1, 0.3], "ab_rockets": [2, 0.2], "ab_lance": [1, 0.3],
 	"ab_shield": [1, 0.3], "ab_dash": [2, 0.1], "ab_ready": [1, 0.3], "ab_deny": [1, 0.25], "ab_multi": [1, 0.3],
-	"beast_growl": [1, 1.5], "beast_roar": [2, 0.3], "beast_bite": [2, 0.1], "beast_hurt": [2, 0.12], "skin": [1, 0.3],
+	"beast_growl": [1, 1.5], "beast_roar": [2, 0.3], "beast_bite": [2, 0.1], "beast_hurt": [2, 0.12], "skin": [1, 0.3], "cat_purr": [1, 1.0],
 	"tin_creak": [2, 0.2], "tin_heave": [1, 0.4], "tin_cock": [1, 0.3], "tin_scrape": [2, 0.15], "tin_drag": [2, 0.2], "tin_whistle": [1, 0.4],
 	"tin_roar": [1, 0.8], "tin_swing": [2, 0.1], "tin_slam": [2, 0.15], "tin_boom": [1, 0.3], "tin_steam": [1, 0.4], "tin_flame": [1, 0.8],
 	"tin_clang": [3, 0.12], "tin_vent": [1, 0.5], "tin_fall": [1, 1.0], "tin_step": [2, 0.08],
@@ -691,14 +694,19 @@ func step_place(dt: float, to: String):
 		var p: AudioStreamPlayer = theme_players[k]
 		var m := float(place_mix[k])
 		var v: float = sin(m * PI * 0.5) * (1.0 - score.lead())
-		p.volume_db = lin(v) - 5.0
+		p.volume_db = lin(v) - 5.0 + band * 3.5
 		if v > 0.0 and not p.playing:
 			p.play(float(theme_pos.get(k, 0.0)))
 		elif v <= 0.0 and p.playing:
 			theme_pos[k] = p.get_playback_position()
 			p.stop()
 
+## Somebody plays in the street (onfoot/pastimes.gd): the place's own music is
+## theirs, and louder beside them. 0 to 1, asked for every frame.
+var band := 0.0
+
 func step_music(dt: float):
+	band = maxf(0.0, band - dt)
 	score.step(dt)
 	step_place(dt, music_place())
 	# soundtrack layers: isolation early, rhythm and industry as the empire grows

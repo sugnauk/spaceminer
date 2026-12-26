@@ -660,6 +660,8 @@ func _greet(n: Dictionary, dt: float):
 func arms(n: Dictionary) -> String:
 	if n.has("hail"):
 		return "wave%d" % (int(float(n.hail) * 5.0) % 2)
+	if n.get("child", false) and n.moving:       # a hand for the child (street_play.gd)
+		return ""
 	if n.get("bag", false):
 		return "bag"
 	if not n.has("rt"):

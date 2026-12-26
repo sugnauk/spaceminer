@@ -1,0 +1,12 @@
+{
+ "name": "vx_dp_naut_room_5",
+ "voxel": 1.5,
+ "w": 63,
+ "h": 74,
+ "pad": 1,
+ "depth": 23,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.55
+}

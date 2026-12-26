@@ -2,6 +2,66 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.365.0 (2026-12-26)
+
+- Old arcade machines stand in a few stations and cities. Walk up and play, for free: Swarm Watch, Loose Rock, Bulkhead and Long Haul
+- Each machine keeps its own list of best scores. Beat the locals to top it
+- A few places have a pool table: eight-ball against whoever is standing there, with touch, mouse or keys
+- Fixed a hidden error each time you went down to the tube
+
+## v0.364.0 (2026-12-26)
+
+- People do more with their time. In cities and on stations somebody plays a lute to a small crowd that claps along, friends play cards or take each other's picture, painters work at an easel, others do slow exercises in the morning, and repair crews have the floor open. Outposts have music in the day and evening, cards and repairs.
+- Cities have children: they kick a ball about (get in its way and you pass it back), play tag and hopscotch, sit and listen to the music and walk hand in hand with a grown-up. They go in at bedtime and nobody can harm them.
+- Late at night some travellers fall asleep in their seats on stations.
+
+## v0.363.0 (2026-12-26)
+
+- Animals live among people. Station cats sleep on shop counters and crates, wash, stretch and stroll about; some travellers and guards have a dog at their heel that sits when they stop and lies down when they stay.
+- Outposts keep pack oxen that follow the people who carry goods, a dog on the rounds with a guard, a yard dog, a cat, and hens where things are grown. City streets have dogs out with their owners, and the cats there now sit, wash and sleep.
+- Stop beside a cat, a dog or an ox and press the use key to pet it.
+- New giant to hunt from your ship: the Black hole nautilus, so big that you fly over its shell. It floats beside a black hole on the light in its rooms. Break them one by one.
+- It uses everything around it: it hides in the burning gas and bursts up under you, cracks a world open and throws the pieces, and drags the black hole's fire round like the hand of a clock.
+- With its last light out, fly in through the broken shell and stop its heart before the hole takes it.
+- The black hole pulls at you, at the rocks and at the beast. Fly too close and it throws you out, burnt.
+- The Museum has a new piece for whoever kills it.
+- A new giant to fight in your own ship: the Storm cloud ray, which lives in the eye of a storm that never moves. Hedda rings about it once you have hunted her other three
+- It flies under you, and its torn veil comes up through your height as a wall of lightning. Its wind blows you to where the next bolt falls, so fly into it
+- Shoot out its glowing wings, then its three ribbons, then its heart. Each one you break takes something away from it
+- A piece of it for the museum
+- Its lightning never holds still: it runs out along its veins, leaps from wing to wing and lights up the storm from inside. Turning off "Flashing effects" calms it
+- Its front edge is nicked and scarred by its own storms
+- Six narrow eyes along its front edge watch you come in
+
+## v0.362.0 (2026-12-26)
+
+- Your crew keep busy, aboard and at home: they sweep, wipe down the consoles, water the plants, mend things by the engine and carry boxes to the galley. Who does what depends on their job and what they are like.
+- Now and then two of your crew play Broadside at their table, with little ships over it. Sit in for either of them, or pick any of your crew at your own card tables.
+- In Broadside, your ship cards are blue and theirs are dark red.
+- The drug trade: every black market pays its own price for each kind, and the price drops as you sell there.
+- A crime crew's boss takes a whole stash at once for a low price. Ask at Slake's Kitchens, Splitrock, the Last Call or Gallows Rock.
+- Dealers in the back streets of policed cities pay the most, for a few units. The hand-over takes a moment, and a guard who sees it takes the goods and reports you.
+- Contacts sell their goods where nothing forbids it, so you can buy cheap and carry it somewhere it is worth more.
+- Criminal bases keep a store for you, bigger as the crew comes to rate you, with your crates stacked on the deck.
+- New Wristlink page under Contracts, Street prices: who buys what, for how much and how far away.
+- Freight crews no longer carry contraband for you.
+- Outposts are at work. People leave their houses in the morning, dig, hammer, tend and pick at whatever the town lives by, and carry goods to the stores, the ore buyer and the landing pad.
+- In the evening they stand about in company and sit out by their doors. At night most are asleep, guards walk from lamp to lamp, and in towns where the work never stops half of them work the night.
+- Outposts have dusk and night: the light turns warm, then dark, and lamps and windows light the streets.
+- Your ship can roll. Tap a direction twice, or press H, and it turns right over and slides clearly to that side, big ships too. On a phone, ROLL is with the weapons in a fight.
+- In a fight a roll is a dodge: shots go past small and medium ships, and a missile about to hit loses you. Time it well and half the energy comes back.
+- Big ships roll slowly and still get hit, but take less damage while they turn.
+- Out of a fight, rolling is free.
+- New in Settings and the pilot console: Camera height. Set it to Moves and the camera comes down low as you near a station, cruise, meet something huge, win a fight or face a boss, and goes back up when you are shot at. Always low is there too. It starts on Never moves, the view you know.
+- Every ship you can fly has a new underside, seen when it rolls: landing gear doors, lift jets, vents, hatches and markings in its maker's style.
+- What is under a ship fits its work: bomb bays on bombers, freight lifts on haulers, ore doors on miners, drone wells on carriers.
+- A new giant beast: the Spotted eagle ray, hunted in crystal gardens. It carries its lightning in glowing spots
+- It lets its light fall on you as a shower of stars, one from every spot still lit. Put out a wing and you can stand under it
+- It can go dark and leave nothing but its shadow circling you. It blinks once before it swoops
+- A new giant beast: the Stone stingray, a Storm ray with rock grown over it, hunted on ash planets and in ironwood scrub. It takes the place of the old Storm ray
+- Its long tail hangs over you and stabs down where you stand. The last stab sticks in the ground, and that's your chance to break its glowing barb
+- It climbs until its shadow covers you, then drops flat. Once it's hurt, slabs of its crust fly off and rain down around it. Break the crust and they stop
+
 ## v0.361.0 (2026-12-26)
 
 - Every giant beast, on foot and from your ship, now fights without marks on the ground: watch its body, and the dust and cracks after a blow show exactly how far it reached

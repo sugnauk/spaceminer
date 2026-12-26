@@ -35,6 +35,7 @@ var poses: PackedStringArray = ["rear"]
 var zoom := 2.2
 var cell := Vector2(440, 440)
 var cols := 1
+var step := 0.0                    # how far the cell drawn is into a movement
 var layer
 var vp: SubViewport
 
@@ -391,6 +392,11 @@ func _ray(v, o: Vector2, pose: String, yaw: float):
 			q.charge = 0.7
 	q.p = Vector3(o.x, o.y, h)
 	Ray.settle(q)
+	if form == "cloud":                                    # each cell a moment later
+		q.veil = {"rise": [9.0, 0.0, 0.0, -14.0], "fall": [9.0, 0.0, 0.0, 16.0], "turn": [9.0, 0.0, 18.0, 0.0]}.get(pose, [12.0, 0.0, 0.0, 0.0])
+		q.veil[1] = step
+		q.t = 1.0 + step * 0.35
+		q.wings.map(func(w): w.merge({"amp": 0.30, "beat": step * 0.8}, true))
 	Ray.draw(v, q)
 	if pose == "bolt":
 		for s in range(2):
@@ -414,6 +420,7 @@ func _sheet(v):
 		elif kind == "krak":
 			_krak(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
 		elif kind == "ray":
+			step = i * 0.9
 			_ray(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
 		elif kind == "crab":
 			_crab(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
