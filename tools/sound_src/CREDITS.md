@@ -23,6 +23,7 @@ Short cuts used by `tools/sound_*.py`. All of them are CC0 (public domain): no c
 | beast_hiss | LAV/80-CC0-creature-sfx-2/monster_19.ogg | 0 |
 | beast_low | LAV/beast_or_animal/Growl 1.wav | 0.2 |
 | bell | LAV/100-CC0-SFX/bell_03.ogg | 0 |
+| belt | LAV/kenney_rpgaudio/Audio/clothBelt.ogg | 0 |
 | bersa_a | FFSL/Prepared SFX/Bersa/F_47P.wav | 0.33 |
 | bersa_b | FFSL/Prepared SFX/Bersa/F_47P.wav | 4.4 |
 | big_thump | LAV/bb - Toolbox Rummaging (Sept 2021)/Big Thump.wav | 0 |
@@ -38,6 +39,14 @@ Short cuts used by `tools/sound_*.py`. All of them are CC0 (public domain): no c
 | boom | LAV/sci-fi-sounds/Audio/lowFrequency_explosion_000.ogg | 0.07 |
 | breath_a | LAV/80-CC0-creature-SFX/breath.ogg | 0.02 |
 | breech | FFSL/Master Tracks/AK-47/C_3.wav | 0.36 |
+| brute_a | LAV/80-CC0-creature-sfx-2/monster_12.ogg | 0 |
+| brute_b | LAV/80-CC0-creature-sfx-2/monster_09.ogg | 0 |
+| brute_c | LAV/80-CC0-RPG-SFX/creature_roar_02.ogg | 0 |
+| bug_a | LAV/80-CC0-creature-SFX/bug_02.ogg | 0 |
+| bug_b | LAV/80-CC0-creature-SFX/bug_04.ogg | 0 |
+| bug_c | LAV/80-CC0-creature-sfx-2/bug_09.ogg | 0 |
+| bug_d | LAV/80-CC0-creature-sfx-2/bug_05.ogg | 0 |
+| burble | LAV/80-CC0-creature-SFX/burble_01.ogg | 0 |
 | burn | LAV/sci-fi-sounds/Audio/thrusterFire_000.ogg | 0.2 |
 | button | LAV/metal_interactions/metal_button_press2.wav | 0 |
 | cackle | LAV/80-CC0-creature-sfx-2/misc_15.ogg | 0 |
@@ -49,6 +58,12 @@ Short cuts used by `tools/sound_*.py`. All of them are CC0 (public domain): no c
 | cello_g | LAV/bb - Novice Cello (Nov 2021)/G2 - Sustain 1.wav | 2 |
 | chain_a | LAV/100-CC0-wood-metal-SFX/keys_03.ogg | 0 |
 | chain_b | LAV/100-CC0-wood-metal-SFX/keys_07.ogg | 0 |
+| cloth_a | LAV/kenney_rpgaudio/Audio/cloth2.ogg | 0 |
+| cloth_b | LAV/kenney_rpgaudio/Audio/cloth4.ogg | 0 |
+| coin_a | LAV/80-CC0-RPG-SFX/item_coins_02.ogg | 0 |
+| coin_b | LAV/80-CC0-RPG-SFX/item_coins_01.ogg | 0 |
+| coin_c | LAV/80-CC0-RPG-SFX/item_coins_04.ogg | 0 |
+| cough | LAV/80-CC0-creature-SFX/cough_02.ogg | 0 |
 | crackle | LAV/25-CC0-bang-sfx/fw_02.ogg | 0 |
 | cylinder | FFSL/Master Tracks/Smith & Wesson 642/V_10.wav | 1.4 |
 | daly_a | FFSL/Prepared SFX/CD/H_21P.wav | 0.47 |
@@ -58,6 +73,7 @@ Short cuts used by `tools/sound_*.py`. All of them are CC0 (public domain): no c
 | em_low | LAV/Micro Pack - NazdyNate - Electromagnetic Sounds/NazdyNate - Computer Monitor 3.wav | 3 |
 | em_tear | LAV/Micro Pack - NazdyNate - Electromagnetic Sounds/NazdyNate - Computer Monitor 1.wav | 1.05 |
 | em_ticks | LAV/Micro Pack - NazdyNate - Electromagnetic Sounds/NazdyNate -Computer Tower 4.wav | 0.8 |
+| engine_a | LAV/30-cc0-sfx-loops/machine_08.ogg | 0 |
 | fan | LAV/30-cc0-sfx-loops/machine_11.ogg | 0 |
 | fire_a | LAV/80-CC0-RPG-SFX/spell_fire_02.ogg | 0 |
 | fire_b | LAV/80-CC0-RPG-SFX/spell_fire_03.ogg | 0.1 |
@@ -96,6 +112,8 @@ Short cuts used by `tools/sound_*.py`. All of them are CC0 (public domain): no c
 | m45_c | FFSL/Prepared SFX/Carl Gustav M45/G_31P.wav | 6.72 |
 | mag_in | FFSL/Master Tracks/AK-47/C_10.wav | 0.2 |
 | mag_out | FFSL/Master Tracks/AK-47/C_11.wav | 0.27 |
+| mantis_a | LAV/80-CC0-creature-sfx-2/monster_16.ogg | 0 |
+| mantis_b | LAV/80-CC0-creature-sfx-2/monster_17.ogg | 0 |
 | marlin_a | FFSL/Prepared SFX/Marlin 336/I_22P.wav | 0.74 |
 | marlin_b | FFSL/Prepared SFX/Marlin 336/I_22P.wav | 7.01 |
 | metal_a | LAV/100-CC0-SFX/metal_08.ogg | 0 |
@@ -146,6 +164,8 @@ Short cuts used by `tools/sound_*.py`. All of them are CC0 (public domain): no c
 | rumble | LAV/100-cc0-sfx-2/sfx100v2_thunder_01.ogg | 0.8 |
 | s17_a | FFSL/Prepared SFX/1917/B_24P.wav | 1.3 |
 | s17_b | FFSL/Prepared SFX/1917/B_24P.wav | 6.73 |
+| saw_scrape | LAV/bb - Japanese Pull Saw (Oct 2021)/Scrape 01.wav | 1.1 |
+| sawing | LAV/30-cc0-sfx-loops/saw.ogg | 0 |
 | scrap | LAV/75-cc0-breaking-falling-hit-sfx/bfh1_metal_falling_01.ogg | 0 |
 | scrap_b | LAV/100-CC0-wood-metal-SFX/metal_falling_01.ogg | 0 |
 | scream_a | LAV/80-CC0-creature-SFX/scream_01.ogg | 0 |
@@ -162,6 +182,7 @@ Short cuts used by `tools/sound_*.py`. All of them are CC0 (public domain): no c
 | spit_b | LAV/80-CC0-creature-SFX/spit_03.ogg | 0.01 |
 | splash | LAV/40-cc0-water-splash-slime-sfx/splash_04.ogg | 0.2 |
 | spring | LAV/100-CC0-SFX/spring_01.ogg | 0.04 |
+| stone | LAV/80-CC0-RPG-SFX/item_stone_01.ogg | 0 |
 | sup22_a | FFSL/Master Tracks/Marvel Suppressed .22 Handgun/J_3.wav | 5.87 |
 | sup22_b | FFSL/Master Tracks/Marvel Suppressed .22 Handgun/J_3.wav | 7.91 |
 | sup22_c | FFSL/Master Tracks/Marvel Suppressed .22 Handgun/J_3.wav | 3.4 |
