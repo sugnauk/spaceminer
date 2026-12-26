@@ -57,6 +57,7 @@ const SiteRun := preload("res://src/stations/site_run.gd")
 const SiteTwist := preload("res://src/stations/site_twist.gd")
 const SitePower := preload("res://src/stations/site_power.gd")
 const SiteDark := preload("res://src/stations/site_dark.gd")
+const SiteLife := preload("res://src/stations/site_life.gd")
 const SiteBeasts := preload("res://src/stations/site_beasts.gd")
 const SiteStealth := preload("res://src/stations/site_stealth.gd")
 const SiteBunker := preload("res://src/stations/site_bunker.gd")
@@ -386,6 +387,8 @@ func setup(game, o := {}):
 	SiteDark.setup(self)
 	SiteBeasts.settle(self)
 	SiteOffer.setup(self)
+	if life == null:
+		life = SiteLife.make(self)      # what they do until you turn up
 	g.casting.hand_kit(mission)
 	acts.preload_models()
 	sdepth = SiteDepth.new(self)
@@ -1040,6 +1043,8 @@ func _process(dt: float):
 	SiteOffer.step(self, dt)
 	SiteRun.step(self, dt)
 	SiteRob.step(self)
+	if life is SiteLife:
+		life.step(dt)
 	bump_bodies()
 	for s in sparks:
 		s.t -= dt
@@ -3097,7 +3102,7 @@ func update_near():
 		return
 	if SiteStealth.near(self):
 		return
-	if SiteBunker.near(self):
+	if SiteBunker.near(self) or life is SiteLife and life.near():
 		return
 	for c in crates:
 		if p.distance_to(c.p) < 30.0 and (not c.open or not (c.get("items", []) as Array).is_empty()):
@@ -3170,6 +3175,8 @@ func interact():
 			SiteStealth.use(self, near.term)
 		"breach", "bk_locker", "bk_relay":
 			SiteBunker.use(self, near)
+		"life":
+			life.use(near)
 		"fin_take":
 			SiteFinale.use(self)
 		"br_door", "br_vent", "br_abort":
@@ -3928,7 +3935,8 @@ func relight():
 					if not lc.is_empty():
 						lm.pool(p, T * 2.8, lc[0], float(lc[1]) * 0.7)
 	var dirs := [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]
-	for q in tiles:
+	var dark_now: bool = life is SiteLife and life.out()      # somebody pulled the breaker
+	for q in tiles if not dark_now else {}:
 		var ec: Array = edge_light(q)
 		if ec.is_empty():
 			continue
@@ -3938,9 +3946,10 @@ func relight():
 				var e := c + Vector2(d) * T * 0.42
 				var along := Vector2(-d.y, d.x) * T * 0.5
 				lm.strip(e - along, e + along, T * 0.55, ec[0], float(ec[1]))
-	paint_light(lm)
-	if sdepth != null:
-		sdepth.paint(lm)
+	if not dark_now:
+		paint_light(lm)
+		if sdepth != null:
+			sdepth.paint(lm)
 	if layout != null:
 		layout.lit = true
 	lmap = lm
@@ -4005,6 +4014,9 @@ func _dying(p: Vector2) -> bool:
 
 ## [colour, strength, radius in tiles] of lamp i ([] = dark).
 func lamp_light(i: int, p: Vector2) -> Array:
+	return life.lamp(_lamp_light(i, p), p) if life is SiteLife else _lamp_light(i, p)
+
+func _lamp_light(i: int, p: Vector2) -> Array:
 	if art() != null and theme() != "derelict":
 		return art().lamp_at(p)          # company sites and outposts have their power
 	match theme():
@@ -4254,6 +4266,8 @@ func draw_room(v):
 	SiteStealth.draw(self, v)
 	SiteBunker.draw(self, v)
 	SiteOffer.draw(self, v)
+	if life is SiteLife:
+		life.draw_place(v)
 	duel.draw(v)
 	for e in enemies:
 		if not e.dead and visible_at(e.p, 30.0):
@@ -4476,6 +4490,8 @@ func draw_fx():
 	draw_captain_fx()
 	SiteBeam.draw_fx(self)
 	SiteFinale.draw_fx(self)
+	if life is SiteLife:
+		life.fx()
 	if (player.aim or (player.get("stance", false) and stats().get("laser", false))) and not dead:
 		fx_node.draw_line(player.p + lift + aim * 14.0, player.p + lift + aim * (140.0 if not stats().get("laser", false) else 320.0), Color(1.0, 0.3, 0.2, 0.35), 1.0)
 	for e in enemies:
@@ -4599,6 +4615,8 @@ func feed_suit():
 	obj.append_array(SiteBunker.hud(self))
 	obj.append_array(DeadShip.hud(self) if DeadShip.applies(self) else SiteBreach.hud(self))
 	obj.append_array(SiteFinale.hud(self))
+	if life is SiteLife:
+		obj.append_array(life.hud())
 	suit.set_objective(hdr, obj)
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "RELOADING" if float(player.reload) > 0.0 else ammo_text()
