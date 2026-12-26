@@ -569,6 +569,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - high_place (shared: the city below, weather, heights) + rooftops (gang, bounty, jammers) + after_hours (the break-in)
 - field_jobs → `scene.street` (fights over a place on open ground: things enemies go for, marchers, work you hold) + settlement (the walled village) + convoy (hit it or ride with it) + base_assault (break a walled base) + crashed_ship (two crews over a wreck) + field_gen (settlement and gorge maps) + big_gen (the other two)
 - foe_life (`onfoot/foe_life.gd`) → `scene.life` (what enemies do until they notice you, guard dogs) + base_life (`planets/base_life.gd`: a day at the walled base, workers, siren, lights, prisoners); models `camp_life.py`, stills `big_shot.gd`
+- site_life (`stations/site_life.gd`) → the same in cave hideouts and bunkers (bounty, hostage, raid, strike): supper, cards, beds, workers, siren, breaker; stills `life_shot.gd`, test group `hideout`
 - prison_run (the last of the way out of Gravelock, job `icebreak` of that hub: towers, crawlers, your ship) + crawler (an ice crawler you drive, on `mech`)
 
 ## `stations/` (test groups: rework, core, area, flagship, aboard, station, deep, mend, museum, harbour)

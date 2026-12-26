@@ -363,6 +363,8 @@ func _chan_ok(q: Vector2i, at: Dictionary, doors: Dictionary) -> bool:
 	var p := (Vector2(q) + Vector2(0.5, 0.5)) * T
 	if s.duel.on() and s.duel.box.has_point(p):
 		return false                # a boss's own floor (onfoot/duels/)
+	if s.life != null and s.life.nooks.any(func(n): return n.has("half") and Rect2(n.p - n.half, n.half * 2.0).grow(T * 0.5).has_point(p)):
+		return false                # somebody sits there (site_life.gd)
 	for r: Rect2 in isles:
 		if r.grow(T).has_point(p):
 			return false
