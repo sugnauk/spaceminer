@@ -19,5 +19,6 @@ Small animals near each boss react before it strikes, so watching them helps you
 | Sunwing | cinder carp | keep to the shade, off its line, out of its dust and its eyes' light |
 | Ship eater | rivet biters | swim off what it swings, out from under it, and away from its mouth |
 | Moon drinker | kiln gurnards | swim off its cracks and from under what falls, and in under its dome when it is full |
+| The Chain | silkfins | keep inside its ring, off the threads that light up and out of the way of its great bell |
 
 On foot: `planets/giants/lookouts.gd`. In space: `galaxy/deep/shoal.gd`. How to add one: `docs/SYSTEMS.md`.

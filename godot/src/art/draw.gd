@@ -137,6 +137,7 @@ func draw_world(node):
 		g.dogfight.draw(self, wi)
 	g.contraband.draw(self, wi)
 	g.watch.draw(self, wi)
+	g.drops.draw(self, wi)
 	g.salvage.draw(self, wi)
 	g.life.draw(self)
 	g.roles.draw(self, wi)
