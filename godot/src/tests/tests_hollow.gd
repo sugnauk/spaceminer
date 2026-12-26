@@ -31,7 +31,7 @@ func suites() -> Array:
 		test_moth_way_in, test_moth_light, test_moth_moves, test_moth_wounds, test_moth_hunt, test_flutter,
 		test_eater_way_in, test_eater_moves, test_eater_wounds, test_eater_wrecks, test_eater_hunt,
 		test_drinker_way_in, test_drinker_moves, test_drinker_wounds, test_drinker_fill, test_drinker_hunt,
-		test_chain_met, test_chain_anger, test_chain_moves, test_chain_calm, test_chain_gap, test_chain_bells]
+		test_chain_met, test_chain_anger, test_chain_moves, test_chain_calm, test_chain_gap, test_chain_bells, test_chain_smooth]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -1360,6 +1360,74 @@ func test_chain_bells():
 	ok(w.stage == "dying", "its last light is out")
 	_run(25.0)
 	ok(end.how == "won" and not g.deep.inside() and _deep_warships() == 0, "it comes apart, and you are out")
+
+## Stands in for the drawing: takes down where every part of it is put, and how much its way of
+## moving changes from one frame to the next (a jump is a big change).
+class Watcher:
+	const Chain := preload("res://src/galaxy/deep/chain_body.gd")
+	var glass := false
+	var gild := 0.0
+	var view_tan := 0.9
+	var real
+	var no := 0
+	var parts := {}
+	var was := {}
+	var worst := {}                   # {part: [how much, what it was doing]}
+	var doing := ""
+
+	func near(p: Vector3) -> float:
+		return p.y
+
+	func sprite(what: String):
+		return real.sprite(what)
+
+	func put_limb(what: String, at: Vector3, way: Basis, _pivot := Vector3.ZERO, scale := 1.0, _flash := 0.0, _order = null, _ground := -INF, _upto := INF, _livery := 0.0, _bent := [], _on := []):
+		var part := what.trim_prefix(Chain.N).get_slice("_", 0)
+		var tip := at + way.x * (Chain.STING * Chain.VOX * scale if part == "sting" else 60.0 if part in ["bell", "head"] else 0.0)
+		if part == "sting" or part == "tuft":        # (a bell that is out has no skin, so count by its threads)
+			no += 1
+			parts = {}
+		parts[part] = int(parts.get(part, 0)) + 1
+		var key := "%s %d %d" % [part, no, parts[part]]
+		var old: Array = was.get(key, [])
+		if old.size() == 2:
+			var much: float = (tip - (old[0] as Vector3) - (old[1] as Vector3)).length()
+			if much > float(worst.get(part, [0.0])[0]):
+				worst[part] = [much, doing]
+		was[key] = [tip, tip - (old[0] as Vector3)] if old.size() > 0 else [tip]
+
+	func frame(body: Dictionary, what: String):
+		no = 0
+		parts = {}
+		doing = what
+		Chain.draw(self, body)
+
+## Nothing of it jumps, in open space or in the ring.
+func test_chain_smooth():
+	var v := Watcher.new()
+	v.real = load("res://src/art/voxel.gd").new(null)
+	var f = _drifter()
+	for i in range(60 * 20):
+		g.S.player = f.c + Vector2(500 - i * 0.5, 120)
+		if i == 700:
+			f._hit()
+		f.step(DT)
+		v.frame(f.look(), "%.1f s" % (i * DT))
+	ok(v.worst.size() > 6 and v.worst.values().all(func(q): return q[0] < 3.0), "in open space no part of it jerks %s" % v.worst)
+	for p in range(3):
+		var w := _ring(2, p * 2)
+		v.was = {}
+		v.worst = {}
+		g.deep.auto = true
+		_run(22.0, func(): _safe(); w.quiet = 0.0; v.frame(w.look(), "%s/%d %.2f" % [w.move, w.ms, w.mt]); return false)
+		g.deep.auto = false
+		g.input_dir = Vector2.ZERO
+		var far: Array = v.worst.keys().filter(func(k): return v.worst[k][0] > (70.0 if k == "sting" else 14.0))      # (the threads lash)
+		if v.worst.get("sting", [0.0])[0] < 140.0 and w.dead().size() > p * 6:
+			far.erase("sting")                           # (a bell went out: its threads fall limp at once)
+		ok(far.is_empty(), "nor in the ring, stage %d %s" % [p + 1, v.worst])
+		if g.deep.inside():
+			g.deep._go_out("left")
 
 ## The giant butterflies: they keep together, leave a fast ship alone and come to one that lies still.
 func test_flutter():

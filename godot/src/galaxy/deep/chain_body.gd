@@ -75,22 +75,68 @@ static func lie(o: Dictionary) -> Array:
 	return out
 
 ## The first lengths of `line`, from the top of the great bell at p, which looks along face, back to where it lies.
-static func lead(line: Array, p: Vector3, face: Vector3, s: float):
+## neck: keep one and give it every time, with dt: how far down it takes then changes softly.
+static func lead(line: Array, p: Vector3, face: Vector3, s: float, neck := {}, dt := 0.0):
 	var from := p - face * (TALL + 26.0) * VOX * s * GREAT
-	# as far down it as it takes to come round without a kink
-	var n := 24
-	while n < 44 and from.distance_to(line[n]) < 560.0 * maxf(s, 0.85):
-		n += 2
-	var to: Vector3 = line[n]
-	var on := ((line[n + 1] as Vector3) - (line[n - 1] as Vector3)).normalized()
+	# as far down it as it takes to come round without a kink. x is a place between two points: whole ones would make the
+	# neck jump along as it turns
+	var need := 560.0 * maxf(s, 0.85)
+	var x := 44.0
+	for i in range(24, 44):
+		var b := from.distance_to(line[i + 1])
+		if b >= need:
+			var a := from.distance_to(line[i])
+			x = i + (clampf((need - a) / maxf(b - a, 0.01), 0.0, 1.0) if a < need else 0.0)
+			break
+	if neck.has("x"):
+		x = lerpf(neck.x, x, 1.0 - exp(-dt * 4.0))
+	neck.x = x
+	var to := _spot(line, x)
+	var on := (_spot(line, x + 1.0) - _spot(line, x - 1.0)).normalized()
 	var far := from.distance_to(to)
 	var curve := Curve3D.new()                       # (even steps, or its lengths bunch up in the bend)
 	curve.bake_interval = 12.0
 	curve.add_point(from, Vector3.ZERO, -face * minf(far * 0.75, 420.0 * maxf(s, 0.85)))
 	curve.add_point(to, -on * far * 0.42, Vector3.ZERO)
 	var long := curve.get_baked_length()
-	for i in range(n):
-		line[i] = curve.sample_baked(long * i / n, true)
+	for i in range(ceili(x)):
+		line[i] = curve.sample_baked(long * i / x, true)
+
+static func _spot(line: Array, x: float) -> Vector3:
+	var i := clampi(int(x), 0, line.size() - 2)
+	return (line[i] as Vector3).lerp(line[i + 1], x - i)
+
+# --------------------------------------------------------------- moving softly
+
+## Brings box[key] towards `to` without a jerk at either end: about 1 / quick s to get most of the way. vel keeps how fast each goes.
+static func glide(box: Dictionary, vel: Dictionary, key, to, quick: float, dt: float):
+	var w := 2.1 * quick
+	var v = vel.get(key, to * 0.0)
+	v += ((to - box[key]) * w * w - v * 2.0 * w) * dt
+	vel[key] = v
+	box[key] += v * dt
+
+## What is lit, on its way to `want`: up in a tenth of a second, not at once.
+static func kindle(lit: Dictionary, want: Dictionary, dt: float):
+	for b in want:
+		lit[b] = lerpf(float(lit.get(b, 0.0)), float(want[b]), 1.0 - exp(-dt * 14.0))
+	for b in lit.keys():
+		if not want.has(b):
+			lit[b] = float(lit[b]) * exp(-dt * 8.0)
+			if float(lit[b]) < 0.01:
+				lit.erase(b)
+
+## Where its body was a moment ago (`soft` follows `line`): its threads and bells hang back by that much, as in water.
+static func trail(soft: Array, line: Array, dt: float):
+	if soft.size() != line.size():
+		soft.assign(line)
+		return
+	var k := 1.0 - exp(-dt * 3.0)
+	for i in range(line.size()):
+		soft[i] = (soft[i] as Vector3).lerp(line[i], k)
+
+static func _drag(soft: Array, line: Array, u: float, s: float) -> Vector3:
+	return Vector3.ZERO if soft.is_empty() else ((at(soft, u) - at(line, u)) / (130.0 * s)).limit_length(1.0) * 0.8
 
 static func at(line: Array, u: float) -> Vector3:
 	var x := clampf(u, 0.0, 1.0) * (line.size() - 1)
@@ -126,7 +172,7 @@ static func _off(off: Array, u: float) -> Vector3:
 ## Draws it. o: line, way, scale, t, reach (how far its threads are out, 1 at rest), head {p, face, open (0..1), sq, gild, hot, dead},
 ## glow ({bell: 0..1} lit up), gild ({bell: k}), hot ({bell: k}), dead ({bell: true}), bright ({bell: true} the pale ones), flash,
 ## far ({bell: how far out its threads are, if not `reach`}), off (a Vector3 a length of stem, once it has come apart),
-## see (a Callable that says whether a place is on the screen, or none).
+## soft (trail(): where it was a moment ago), see (a Callable that says whether a place is on the screen, or none).
 static func draw(v, o: Dictionary):
 	var line: Array = o.line
 	var s: float = o.get("scale", 1.0)
@@ -140,6 +186,7 @@ static func draw(v, o: Dictionary):
 	var hot: Dictionary = o.get("hot", {})
 	var bright: Dictionary = o.get("bright", {})
 	var off: Array = o.get("off", [])
+	var soft: Array = o.get("soft", [])
 	var fling: Dictionary = o.get("far", {})
 	for k in range(SEGS):
 		var part := line.slice(k * KN, (k + 1) * KN + 1)
@@ -160,14 +207,15 @@ static func draw(v, o: Dictionary):
 		var order: float = v.near(p)
 		# threads: they sway, a little behind one another
 		var sway := 0.20 * sin(t * 1.3 - i * 0.55) + 0.10 * sin(t * 2.1 + i)
-		var to := (inn + on * sway + Vector3(0, 0, -0.10 + 0.10 * sin(t * 0.9 + i * 0.8))).normalized()
+		var drag := _drag(soft, line, u, s)
+		var to := (inn + on * sway + drag + Vector3(0, 0, -0.10 + 0.10 * sin(t * 0.9 + i * 0.8))).normalized()
 		var side := Vector3(0, 0, 1).cross(to).normalized()
 		var far: float = float(fling.get(i, o.get("reach", 1.0))) * (0.45 if gone else 1.0) * (0.90 + 0.18 * sin(i * 1.9))
 		var L := s * lerpf(1.0, 0.5, smoothstep(0.5, 1.0, i / float(BELLS - 1)))
 		v.put_limb(N + ("sting_x" if gone else "sting_%d" % (i % 2)), p + inn * 6.0 * s, Basis(to * maxf(far, 0.12), side, to.cross(side)), Vector3(-STING * 0.5, 0, 14), L * 1.15, 0.55 * float(glow.get(i, 0.0)), order - 4.0)
 		# the bell, blown back
 		var beat := sin(t * 2.0 - i * 0.42)
-		var w := Eater.frame(-_axis_in(line, u, way))
+		var w := Eater.frame((drag * 0.35 - _axis_in(line, u, way)).normalized())
 		w = Basis(w.x * (1.0 + 0.07 * beat), w.y * (1.0 - 0.08 * beat), w.z * (1.0 - 0.08 * beat))
 		var foot := p + w.x * 8.0 * k
 		var au: bool = not gone and float(gild.get(i, 0.0)) > 0.0
@@ -184,7 +232,7 @@ static func draw(v, o: Dictionary):
 		var on := along(line, u)
 		var x := on.cross(Vector3(0, 0, 1)).normalized()
 		v.put_limb(N + "tuft_%d" % (i % 2), p, Basis(x, on, x.cross(on)), Vector3(0, 0, 26), s * lerpf(1.60, 1.05, i / float(TUFTS - 1)), fl, v.near(p) + 1.0)
-		var to := (inward(line, u, -way) + on * (0.35 + 0.18 * sin(t * 1.2 - i * 0.6))).normalized()
+		var to := (inward(line, u, -way) + on * (0.35 + 0.18 * sin(t * 1.2 - i * 0.6)) + _drag(soft, line, u, s)).normalized()
 		v.put_limb(N + "sting_%d" % (i % 2), p, Basis(to, Vector3(0, 0, 1).cross(to), Vector3(0, 0, 1)), Vector3(-STING * 0.5, 0, 14), s * 0.72, 0.0, v.near(p) - 2.0)
 	if not bool(o.get("head_off", false)):
 		head(v, o.head, s, t, fl)
@@ -209,15 +257,16 @@ static func head(v, h: Dictionary, s: float, t: float, fl := 0.0):
 	v.glass = true
 	v.put_limb(N + "head_b", p, w, Vector3(-66, 0, R + 4.0), s, fl, base - 32.0)
 	v.glass = false
+	var drag: Vector3 = h.get("drag", Vector3.ZERO)          # (its arms trail behind it)
 	var arms: Array = []
 	for i in range(FINGERS):
 		var a := (i + 0.5) / FINGERS * TAU
 		var out := (w.y * cos(a) + w.z * sin(a)).normalized()
 		var from := p + out * 58.0 * VOX * s - face * 34.0 * VOX * s
 		var L: float = [205.0, 160.0, 190.0, 150.0][i % 4] * VOX * s
-		var tip := p + face * L * (0.86 - 0.18 * open) + out * (20.0 + 78.0 * open) * VOX * s + Vector3(0, 0, 12.0 * sin(t * 1.7 + i))
+		var tip := p + face * L * (0.86 - 0.18 * open) + out * (20.0 + 78.0 * open) * VOX * s + Vector3(0, 0, 12.0 * sin(t * 1.7 + i)) + drag
 		var bow := out * (40.0 + 60.0 * open) * VOX * s
-		arms.append([sin(a), Eater._line(from, from + face * L * 0.30 + bow * 0.6, tip - face * L * 0.36 + bow * 0.7, tip, Eater.KNOTS, t * 1.6, 8.0 * s, i * 1.9), i])
+		arms.append([sin(a), Eater._line(from, from + face * L * 0.30 + bow * 0.6, tip - face * L * 0.36 + bow * 0.7 - drag * 0.45, tip, Eater.KNOTS, t * 1.6, 8.0 * s, i * 1.9), i])
 	for q in arms:
 		if q[0] < 0.0:
 			Eater.bent(v, N + "finger", FINGER, q[1], s * 1.15, 14.0, base - 31.0 + int(q[2]), fl)

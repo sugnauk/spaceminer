@@ -94,14 +94,23 @@ var line: Array = []              # its body, Body.POINTS places
 var o := {}                       # how it lies ...
 var to := {}                      # ... and what it is on its way to
 var ease := 2.2
-var turn := 0.05                  # how fast the ring goes round
+var turn := 0.05                  # how fast the ring is to go round ...
+var turn_now := 0.05              # ... and does
 var reach := 1.2
 var reach_to := 1.2
+var vel := {}                     # how fast each part of `o` goes (Body.glide())
+var soft: Array = []              # its body a moment ago
+var hq_soft := Vector3.ZERO
+var neck := {}
+var lash := {}                    # how far out the threads at a bell really are, more than `reach`
+var pull_now := 3.0
+var lit := {}                     # `glow` as you see it
 var hq := Vector3.ZERO            # the middle of its great bell's mouth
 var hv := Vector3.ZERO
 var h_to := Vector3.ZERO
 var face := Vector3(0, 1, 0)
 var face_to := Vector3(0, 1, 0)
+var face_mid := Vector3(0, 1, 0)
 var pull := 3.0
 var jaw := 0.4                    # how far its arms are spread
 var jaw_to := 0.4
@@ -127,13 +136,15 @@ func _init(deep):
 	to = {"c": Vector2(0, -20), "rx": WIDE, "ry": WIDE, "gap": 1.12, "fold": 0.0}
 	_rest()
 	hq = h_to
+	hq_soft = hq
 	face = face_to
+	face_mid = face_to
 	_lay(1.0)
 
 func size_up(tier: int):
 	var dps: float = maxf(20.0, g.ship.gun_dps(g.ship.guns(), "frigate"))
 	var normal: float = [70.0, 110.0, 160.0, 210.0, 260.0][clampi(tier - 1, 0, 4)]
-	top = 84.0 * sqrt(dps * normal)
+	top = 76.0 * sqrt(dps * normal)
 	hp = top
 	goals = Goals.new(self, SETS, "draw")
 	pools = []
@@ -253,15 +264,16 @@ func _rest():
 	h_to = v3(at + inn * 215.0, 40.0 + 12.0 * sin(t * 0.7))
 	face_to = v3(look, 0.18).normalized()
 
-func _lay(k: float):
+func _lay(k: float, dt := 0.0):
 	var want := Body.lie(o.merged({"t": t}, true))
-	Body.lead(want, hq, face, 1.0)
+	if dt <= 0.0:
+		neck = {}
+	Body.lead(want, hq, face, 1.0, neck, dt)
 	if line.is_empty():
 		line = want
 		return
-	for i in range(line.size()):
-		line[i] = (line[i] as Vector3).lerp(want[i], k)
-	line[0] = want[0]
+	for i in range(line.size()):                     # (its neck keeps up with the great bell, the rest comes after)
+		line[i] = (line[i] as Vector3).lerp(want[i], lerpf(1.0, k, smoothstep(0.0, 9.0, i)))
 
 ## The nearest of it on your plane: [where, how far along, how far off].
 func near(m: Vector2) -> Array:
@@ -305,7 +317,7 @@ func step(dt: float):
 		if float(glow[k]) <= 0.0:
 			glow.erase(k)
 	for k in far.keys():
-		far[k] = float(far[k]) - dt * 3.4
+		far[k] = float(far[k]) - dt * 2.6
 		if float(far[k]) <= 0.0:
 			far.erase(k)
 	tension = move_toward(tension, 1.0 if stage == "fight" and quiet < 5.0 else 0.3, dt * 0.5)
@@ -335,18 +347,35 @@ func step(dt: float):
 	_targets()
 
 func _drift(dt: float):
-	var k := 1.0 - exp(-dt * ease)
 	for key in ["c", "rx", "ry", "gap", "fold"]:
-		o[key] = lerp(o[key], to[key], k)
-	o.a0 = wrapf(float(o.a0) + turn * dt, 0.0, TAU)
+		Body.glide(o, vel, key, to[key], ease, dt)
+	var own := {"turn": turn_now, "jaw": jaw, "reach": reach}
+	Body.glide(own, vel, "turn", turn, 2.5, dt)
+	Body.glide(own, vel, "jaw", jaw_to, 4.0, dt)
+	Body.glide(own, vel, "reach", reach_to, 3.0, dt)
+	turn_now = own.turn
+	jaw = own.jaw
+	reach = own.reach
+	o.a0 = wrapf(float(o.a0) + turn_now * dt, 0.0, TAU)
 	if not loose:
 		_rest()
-	hv += ((h_to - hq) * pull * pull - hv * 1.9 * pull) * dt
+	pull_now = lerpf(pull_now, pull, 1.0 - exp(-dt * 9.0))
+	hv += ((h_to - hq) * pull_now * pull_now - hv * 1.9 * pull_now) * dt
 	hq += hv * dt
-	face = face.slerp(face_to, 1.0 - exp(-dt * 3.0)).normalized()
-	jaw = lerpf(jaw, jaw_to, minf(1.0, dt * 4.0))
-	reach = lerpf(reach, reach_to, minf(1.0, dt * 3.0))
-	_lay(1.0 - exp(-dt * 7.0))
+	var k := 1.0 - exp(-dt * 5.5)
+	face_mid = face_mid.slerp(face_to, k).normalized()
+	face = face.slerp(face_mid, k).normalized()
+	_lay(1.0 - exp(-dt * 7.0), dt)
+	for b in far:
+		lash[b] = lash.get(b, 0.0)
+	for b in lash.keys():                            # out in a sixth of a second, and back
+		Body.glide(lash, vel, b, 2.7 if float(far.get(b, 0.0)) > 0.5 else 0.0, 9.0, dt)
+		if not far.has(b) and absf(float(lash[b])) < 0.01:
+			lash.erase(b)
+			vel.erase(b)
+	Body.trail(soft, line, dt)
+	hq_soft = hq_soft.lerp(hq, 1.0 - exp(-dt * 4.0))
+	Body.kindle(lit, glow, dt)
 
 func light(at: Vector3, r: float, k: float, of := 0.6, col := PINK):
 	flares.append({"p": at, "r": r, "k": k, "t": of, "of": of, "col": col})
@@ -392,7 +421,7 @@ func _runs(dt: float):
 	if runs.is_empty() or stage != "fight":
 		return
 	for b in far:
-		if float(far[b]) > 0.45 and lash_near(int(b), me()) < 34.0:
+		if flung(int(b)) > reach + 1.2 and lash_near(int(b), me()) < 34.0:
 			var from := v2(Body.at(line, Body.bell_u(int(b))))
 			d.blow(0.17, from, str(runs[0].id), (me() - from).normalized() * 330.0, "STUNG")
 			return
@@ -404,7 +433,7 @@ func lash_near(b: int, m: Vector2) -> float:
 	return Geometry2D.get_closest_point_to_segment(m, a, a + v2(Body.inward(line, u, WAY)) * Body.sting(b, 1.0, flung(b))).distance_to(m)
 
 func flung(b: int) -> float:
-	return reach + 2.5 * smoothstep(0.1, 0.8, float(far.get(b, 0.0)))
+	return reach + maxf(0.0, float(lash.get(b, 0.0)))
 
 func _drops(dt: float):
 	for i in range(drops.size() - 1, -1, -1):
@@ -1030,11 +1059,11 @@ func offs() -> Array:
 func look() -> Dictionary:
 	var c := v3(h.at)
 	var gold: Dictionary = goals.gild()
-	var q := {"line": line.map(func(x): return (x as Vector3) + c), "way": WAY, "t": t, "scale": 1.0, "flash": flash * 0.25, "glow": glow, "dead": dead(), "bright": {}, "gild": {}, "hot": {}, "reach": reach, "far": {}, "off": offs(),
-		"head": {"p": hq + c, "face": face, "open": jaw, "sq": 0.6 * sin(t * 1.8), "gild": float(gold.get(int(CLUSTERS[HEART]), 0.0)) if stage == "fight" else 0.0, "hot": float(hot.get(HEART, 0.0)), "dead": not alive(HEART) and not stage in ["dying", "dead"]}}
+	var q := {"line": line.map(func(x): return (x as Vector3) + c), "way": WAY, "t": t, "scale": 1.0, "flash": flash * 0.25, "glow": lit, "soft": soft.map(func(x): return (x as Vector3) + c), "dead": dead(), "bright": {}, "gild": {}, "hot": {}, "reach": reach, "far": {}, "off": offs(),
+		"head": {"p": hq + c, "drag": ((hq_soft - hq) * 0.6).limit_length(120.0), "face": face, "open": jaw, "sq": 0.6 * sin(t * 1.8), "gild": float(gold.get(int(CLUSTERS[HEART]), 0.0)) if stage == "fight" else 0.0, "hot": float(hot.get(HEART, 0.0)), "dead": not alive(HEART) and not stage in ["dying", "dead"]}}
 	for i in range(0, Body.BELLS, 4):
 		q.bright[i] = true
-	for b in far:
+	for b in lash:
 		q.far[b] = flung(int(b))
 	for k in range(HEART):
 		q.bright[int(LIT[k])] = true
@@ -1080,7 +1109,7 @@ func lamps(v):
 	if move != "draw":
 		h.suck = lerpf(h.suck, 0.0, 0.08)
 	for i in range(4, Body.BELLS, 5):
-		h.lamp(bell_at(i), 470.0, COL, 0.62 + 0.5 * float(glow.get(i, 0.0)))
+		h.lamp(bell_at(i), 470.0, COL, 0.62 + 0.5 * float(lit.get(i, 0.0)))
 	if v == null:
 		return
 	v.add_light(v2(mouth) + h.at, mouth.z + 40.0, 420.0, PINK, 0.9 + 0.5 * jaw)
@@ -1135,7 +1164,7 @@ func bot() -> Array:
 			"run":
 				want = (o.c as Vector2) + (want - (o.c as Vector2)).limit_length(300.0)
 				for b in far:
-					if float(far[b]) > 0.45 and lash_near(int(b), m) < 70.0:
+					if flung(int(b)) > reach + 1.2 and lash_near(int(b), m) < 70.0:
 						dash = true
 		for s in drops:
 			var x := m - (s.p as Vector2)

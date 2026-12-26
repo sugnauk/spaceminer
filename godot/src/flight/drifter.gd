@@ -40,6 +40,13 @@ var line: Array = []
 var hq := Vector3.ZERO
 var face := Vector3(0, 1, 0)
 var glow := {}
+var lit := {}                     # `glow` as you see it
+var soft: Array = []              # its body a moment ago
+var hq_soft := Vector3.ZERO
+var pose := {"reach": 1.1, "open": 0.45}
+var vel := {}
+var neck := {}
+var face_mid := Vector3(0, 1, 0)
 var run := 0.0                    # the light on its way down it
 var still := 0.0
 var rest := 0.0
@@ -65,6 +72,11 @@ func clear():
 	at = ""
 	line = []
 	glow = {}
+	lit = {}
+	soft = []
+	pose = {"reach": 1.1, "open": 0.45}
+	vel = {}
+	neck = {}
 	still = 0.0
 	rest = 0.0
 	hits = 0
@@ -105,16 +117,19 @@ func come(id: String, p: Vector2):
 	at = id
 	c = p
 	a0 = float(hash(id) % 628) / 100.0
+	face = Vector3(-cos(a0), -sin(a0), 0.22).normalized()
+	face_mid = face
 	_lay()
+	hq_soft = hq
 
-func _lay():
+func _lay(dt := 0.0):
 	var o := {"c": c, "rx": RX, "ry": RY, "a0": a0, "way": WAY, "gap": 1.05, "curl": 880.0, "t": t, "high": 34.0}
 	line = Body.lie(o)
 	var a := a0 - WAY * 0.16
 	var from := c + Vector2(cos(a) * RX, sin(a) * RY)
 	var inn := (c - from).normalized()
 	hq = Vector3(from.x + inn.x * 210.0, from.y + inn.y * 210.0, 20.0)
-	Body.lead(line, hq, face, SIZE)
+	Body.lead(line, hq, face, SIZE, neck, dt)
 	var down := Vector3(0, 0, DEPTH - 900.0 * sink * sink)
 	hq += down
 	for i in range(line.size()):
@@ -148,10 +163,16 @@ func step(dt: float):
 	var look := me - Vector2(hq.x, hq.y)
 	var inn := (c - Vector2(hq.x, hq.y)).normalized()
 	var to := look.normalized() if look.length() < 700.0 and look.normalized().dot(inn) > 0.2 else inn
-	face = face.slerp(Vector3(to.x, to.y, 0.22).normalized(), minf(1.0, dt * 0.9)).normalized()
-	_lay()
+	face_mid = face_mid.slerp(Vector3(to.x, to.y, 0.22).normalized(), 1.0 - exp(-dt * 1.8)).normalized()
+	face = face.slerp(face_mid, 1.0 - exp(-dt * 1.8)).normalized()
+	_lay(dt)
+	Body.trail(soft, line, dt)
+	hq_soft = hq_soft.lerp(hq, 1.0 - exp(-dt * 3.0))
+	Body.glide(pose, vel, "reach", 0.35 if hurt_t > 0.0 else 1.1, 3.0, dt)
+	Body.glide(pose, vel, "open", 0.15 if hurt_t > 0.0 else 0.75 if rest > 0.0 else 0.45, 2.0, dt)
 	off = _off(me)
 	_lights(dt)
+	Body.kindle(lit, glow, dt)
 	_beside(dt, me)
 	if not bool(st().met) and me.distance_to(c) < MEET:
 		st().met = true
@@ -273,15 +294,22 @@ func came_out(how: String, id: String):
 
 # --------------------------------------------------------------------- drawing
 
-func draw_voxel(v):
-	if not here() or line.is_empty() or not g.drawer.visible(c, 1500.0):
-		return
+## How it lies now, for Body.draw().
+func look() -> Dictionary:
 	var bright := {}
 	for i in range(0, Body.BELLS, 4):
 		bright[i] = true
+	return {"line": line, "way": WAY, "scale": SIZE, "t": t, "reach": pose.reach, "glow": lit, "soft": soft, "bright": bright,
+		"head": {"p": hq, "face": face, "open": pose.open, "drag": ((hq_soft - hq) * 0.6).limit_length(70.0), "sq": 0.6 * sin(t * 1.8)}}
+
+func draw_voxel(v):
+	if not here() or line.is_empty() or not g.drawer.visible(c, 1500.0):
+		return
 	var see := func(p: Vector3) -> bool: return g.drawer.visible(Vector2(p.x, p.y - p.z * 0.8), 170.0)
-	Body.draw(v, {"line": line, "way": WAY, "scale": SIZE, "t": t, "reach": 0.35 if hurt_t > 0.0 else 1.1, "glow": glow, "bright": bright, "see": see,
-		"head": {"p": hq, "face": face, "open": 0.15 if hurt_t > 0.0 else 0.75 if rest > 0.0 else 0.45, "sq": 0.6 * sin(t * 1.8)}, "head_off": not see.call(hq) and not see.call(hq - face * 150.0)})
+	var q := look()
+	q.see = see
+	q.head_off = not see.call(hq) and not see.call(hq - face * 150.0)
+	Body.draw(v, q)
 	var k := 1.0 - sink
 	v.add_light(_flat(hq + face * 30.0), hq.z + 40.0, 260.0, Body.PINK, 0.9 * k)
 	for i in range(4):
