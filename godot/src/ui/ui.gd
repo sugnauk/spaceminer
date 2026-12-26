@@ -340,8 +340,8 @@ func build_guide():
 		var afford := cr >= price
 		var b := btn("Route to " + str(a.shop), func(): g.exchange.route_to(str(a.zone)); close(), g.exchange.can_buy(), "", 8)
 		b.add_theme_color_override("font_color", C_CYAN)
-		grid.add_child(Page.tile(self, Page.cell_w(grid), 150.0, {"title": "%d. %s" % [i + 1, str(a.title)], "tag": g.fmt(price) + " CR", "tag_col": C_GOLD if afford else C_DIM, "sub": str(a.why),
-			"lines": [] if afford else [["Need %s CR more" % g.fmt(price - cr), C_DIM]], "acts": [b]}.merged(Models.advice(g, a))))
+		grid.add_child(Page.tile(self, Page.cell_w(grid), 150.0, {"title": "%d. %s" % [i + 1, str(a.title)], "tag": "₢" + g.fmt(price), "tag_col": C_GOLD if afford else C_DIM, "sub": str(a.why),
+			"lines": [] if afford else [["Need ₢%s more" % g.fmt(price - cr), C_DIM]], "acts": [b]}.merged(Models.advice(g, a))))
 
 func lbl(text: String, size := 8, col := C_TEXT) -> Label:
 	var l := Label.new()
@@ -613,7 +613,7 @@ func tick(dt: float):
 	live_t += dt
 	if live_t > 0.25 and win.visible:
 		live_t = 0.0
-		win_credits.text = g.fmt(float(g.S.credits)) + " CR"
+		win_credits.text = "₢" + g.fmt(float(g.S.credits))
 		for e in live:
 			if is_instance_valid(e[0]):
 				var v = e[1].call()

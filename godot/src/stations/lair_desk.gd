@@ -45,7 +45,7 @@ static func _slake(g) -> String:
 	if int(g.S.stats.get("ships_destroyed", 0)) >= 40:
 		return "%d ships, they say. We count too. Sit where I can see your hands." % int(g.S.stats.ships_destroyed)
 	if float(cb.get("earned", 0.0)) > 0.0:
-		return "You've sold %s CR of other people's cooking. Now try mine." % g.fmt(float(cb.earned))
+		return "You've sold ₢%s of other people's cooking. Now try mine." % g.fmt(float(cb.earned))
 	return "Nobody finds this place by accident. So. Who talked?"
 
 static func _cutler(g) -> String:
@@ -151,7 +151,7 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 			var rid := int(o.id)
 			box.add_child(para("%d %s to %s. %s" % [int(o.n), str(g.contraband.GOODS[o.res].name), g.universe.station_name(int(o.to)), g.smuggling.run_text(o)], Style.WHITE))
 			var why: String = g.merchant.lock_text(o)
-			action("Run it to %s: %s CR" % [str(g.db.systems[int(o.to)].name), g.fmt(float(o.pay))], func():
+			action("Run it to %s: ₢%s" % [str(g.db.systems[int(o.to)].name), g.fmt(float(o.pay))], func():
 				if g.merchant.accept(rid):
 					g.audio.play("collect", Vector2.ZERO)
 				rebuild(), why != "", why, false)
@@ -159,6 +159,8 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 	## Which one, how you go in, who comes along; what is left for you.
 	func _heists():
 		var h = g.heists
+		if _big():
+			return
 		var list: Array = h.offers()
 		box.add_child(para("He turns the model on the table until your side is the way in.", Style.TEXT))
 		if list.is_empty():
@@ -168,29 +170,75 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 		_caps("THE JOB")
 		for i in range(list.size()):
 			var o: Dictionary = list[i]
-			_row(str(o.name), "%s · %s CR" % [g.db.systems[g.db.system_of(int(o.wi))].name, g.fmt(float(o.full))], i == pick, func(): pick = i)
+			_row(str(o.name), "%s · ₢%s" % [g.db.systems[g.db.system_of(int(o.wi))].name, g.fmt(float(o.full))], i == pick, func(): pick = i)
 		var m: Dictionary = list[pick]
 		box.add_child(para(str(m.desc), Style.WHITE))
 		_caps("YOUR WAY IN")
 		for k in h.WAYS:
 			_row(str(h.WAYS[k].name) + (" · %d%%" % roundi(h.PASS_CUT * 100.0) if k == "front" else ""), str(h.WAYS[k].text), way == k, func(): way = k)
+		_crew_rows({})
+		var why: String = h.lock(m, crew)
+		action("Take it: ₢%s for you, %d%%" % [g.fmt(h.pay(m, way, crew)), roundi(h.share(way, crew) * 100.0)], func():
+			if h.take(m, way, crew):
+				g.audio.play("collect", Vector2.ZERO)
+				g.notify("%s. The way is on your map" % str(m.name), Color("#e07aa8"))
+				crew = []
+			rebuild(), why != "", why)
+
+	func _crew_rows(says: Dictionary):
+		var h = g.heists
 		_caps("WHO COMES ALONG (%d OF %d)" % [crew.size(), h.hands()])
 		for k in h.CREW:
 			var c: Dictionary = h.CREW[k]
-			_row("%s, %s · %d%%" % [c.name, str(c.job).to_lower(), roundi(float(c.cut) * 100.0)], str(c.text), crew.has(k), func():
+			_row("%s, %s · %d%%" % [c.name, str(c.job).to_lower(), roundi(float(c.cut) * 100.0)], str(says.get(k, c.text)), crew.has(k), func():
 				if crew.has(k):
 					crew.erase(k)
 				else:
 					crew.append(k)
 					if crew.size() > h.hands():
 						crew.pop_front())
-		var why: String = h.lock(m, crew)
-		action("Take it: %s CR for you, %d%%" % [g.fmt(h.pay(m, way, crew)), roundi(h.share(way, crew) * 100.0)], func():
-			if h.take(m, way, crew):
+
+	## The casino (careers/casino_heist.gd). True while its plan has the table to itself.
+	func _big() -> bool:
+		var b = g.bigjob
+		if not b.open():
+			return false
+		_caps("THE BIG ONE")
+		match b.stage():
+			"":
+				var left: float = b.wait()
+				box.add_child(para(b.TEXT if left <= 0.0 else ("They have your face on every door up there. Stay away for %d minutes, and watch who follows you." if b.banned() else "They're counting what's left and changing every lock. Give it %d minutes.") % ceili(left / 60.0), Style.TEXT if left <= 0.0 else Style.DIM))
+				if left <= 0.0:
+					box.add_child(para("The house's money: ₢%s, less your crew's shares.%s" % [g.fmt(b.house()), " And ₢%s you've lost at its tables, all yours again." % g.fmt(b.owed()) if b.owed() > 0.0 else " Whatever you lose at its tables goes in there too, and comes back with you."], Style.WHITE))
+					action("The Perihelion: go and look round", func():
+						if b.take():
+							g.audio.play("collect", Vector2.ZERO)
+							g.notify("%s: %s" % [b.NAME, b.objective()], b.COL)
+						rebuild())
+				return false
+			"case":
+				box.add_child(para("\"You've not been yet. Go in as a guest, and find me one way downstairs. Three, if you want to choose.\"", Style.TEXT))
+				return false
+		box.add_child(para("He has built the whole casino out of cards and sugar.", Style.TEXT))
+		if not b.found(way):
+			way = str(b.st().found[0])
+		_caps("YOUR WAY IN")
+		for k in b.WAYS:
+			if b.found(k):
+				_row(str(b.WAYS[k].name), str(b.WAYS[k].text), way == k, func(): way = k)
+			else:
+				box.add_child(para("%s: you haven't found this one." % str(b.WAYS[k].name), Style.DIM))
+		_crew_rows(b.CREW_TEXT)
+		var why: String = b.lock(way, crew)
+		var mine: float = b.house(int(b.st().tier)) * b.share(crew)
+		action("Settle it: up to ₢%s%s" % [g.fmt(mine), " and your own %s back" % g.fmt(b.owed()) if b.owed() > 0.0 else ""], func():
+			if b.plan(way, crew):
 				g.audio.play("collect", Vector2.ZERO)
-				g.notify("%s. The way is on your map" % str(m.name), Color("#e07aa8"))
-				crew = []
+				g.notify("%s: %s" % [b.NAME, b.objective()], b.COL)
 			rebuild(), why != "", why)
+		if b.stage() == "go":
+			box.add_child(para("It's settled. You can still change your mind here.", Style.DIM))
+		return true
 
 	func _row(title: String, sub: String, on: bool, cb: Callable):
 		box.add_child(Kiosk.list_row(g, title, sub, Style.DIM, accent(), on, func():
@@ -214,7 +262,7 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 			var why: String = g.dens.cook_lock(id, k)
 			var n: int = g.dens.can_cook(id, k)
 			var fee: float = g.dens.cook_fee(id, k) * maxi(1, n)
-			action("Cook %d %s: %s CR to the house" % [maxi(1, n), str(g.contraband.GOODS[k].name), g.fmt(fee)], func():
+			action("Cook %d %s: ₢%s to the house" % [maxi(1, n), str(g.contraband.GOODS[k].name), g.fmt(fee)], func():
 				var made: int = g.dens.cook(id, k)
 				if made > 0:
 					g.audio.play("purchase", Vector2.ZERO, -4.0)
@@ -231,10 +279,10 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 			var y: Dictionary = yard[i]
 			_caps(str(y.name).to_upper())
 			box.add_child(para("%s. %s" % [str(g.combat.cls(str(y.cls)).name), "Taken from people who will look for it. She pays more for those." if y.lawful else "Nobody will come asking."], Style.WHITE))
-			action("Sell it whole: %s CR" % g.fmt(g.chop.price(i)), func():
+			action("Sell it whole: ₢%s" % g.fmt(g.chop.price(i)), func():
 				var v: float = g.chop.sell(i)
 				g.audio.play("purchase", Vector2.ZERO, -4.0)
-				g.notify("Sold to the Shears: +%s CR" % g.fmt(v), Color("#ffd27a"))
+				g.notify("Sold to the Shears: +₢%s" % g.fmt(v), Color("#ffd27a"))
 				rebuild())
 			action("Have it cut, keep the parts: %s" % g.crafting.apart.text(g.chop.parts(i)), func():
 				g.notify("In your stores: %s" % g.crafting.apart.text(g.chop.cut_up(i)), Color("#8fe07a"))
@@ -295,7 +343,7 @@ class Pit extends "res://src/stations/char_panels.gd".Base:
 		for b in range(p.BACK.size()):
 			var stake: float = p.stake_of(who, b)
 			var why: String = p.lock(who, stake)
-			var text := "Fight: %s CR if you win" % g.fmt(pay) if b == 0 else "Put %s CR on yourself: %s CR if you win" % [g.fmt(stake), g.fmt(pay + stake)]
+			var text := "Fight: ₢%s if you win" % g.fmt(pay) if b == 0 else "Put ₢%s on yourself: ₢%s if you win" % [g.fmt(stake), g.fmt(pay + stake)]
 			action(text, func():
 				if p.enter(who, stake):
 					g.audio.play("clamp", Vector2.ZERO)
@@ -304,6 +352,6 @@ class Pit extends "res://src/stations/char_panels.gd".Base:
 			box.add_child(Kiosk.caps(g, "ON THE CARD", accent().lightened(0.35)))
 		for i in card if card.size() > 1 else []:
 			var left: float = p.rest_left(i)
-			box.add_child(Kiosk.list_row(g, "%d. %s" % [i + 1, str(p.FIGHTERS[i].name)], "Next" if not p.again(i) else ("Beaten · back in %d min" % maxi(1, ceili(left / 60.0)) if left > 0.0 else "Beaten · %s CR for a rematch" % g.fmt(p.purse(i))), Style.DIM, accent(), i == who, func():
+			box.add_child(Kiosk.list_row(g, "%d. %s" % [i + 1, str(p.FIGHTERS[i].name)], "Next" if not p.again(i) else ("Beaten · back in %d min" % maxi(1, ceili(left / 60.0)) if left > 0.0 else "Beaten · ₢%s for a rematch" % g.fmt(p.purse(i))), Style.DIM, accent(), i == who, func():
 				who = i
 				rebuild()))

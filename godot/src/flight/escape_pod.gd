@@ -310,7 +310,7 @@ func _ask():
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 40)      # far apart: no misclicks
 	v.add_child(row)
-	row.add_child(ui.btn("Pay %s CR" % g.fmt(ransom()), func():
+	row.add_child(ui.btn("Pay ₢%s" % g.fmt(ransom()), func():
 		ui.modal.hide()
 		pay(), false, "", 11))
 	row.add_child(ui.btn("Refuse, lose the gear" if pod.out or go_back else "Refuse, wait it out", func():

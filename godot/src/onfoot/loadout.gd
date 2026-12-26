@@ -661,7 +661,7 @@ func take_all(items: Array) -> Array:
 			continue
 		var n := take(e)
 		if n > 0:
-			out.append(("%d CR" % n) if str(e.k) == "cr" else (item_name(str(e.k)) + (" x%d" % n if n > 1 else "")))
+			out.append(("₢%d" % n) if str(e.k) == "cr" else (item_name(str(e.k)) + (" x%d" % n if n > 1 else "")))
 	tidy(items)
 	return out
 
@@ -688,7 +688,7 @@ func drop_into(items: Array, k: String, n: int) -> int:
 func at_ship() -> bool:
 	var sc = g.get("scenes")
 	if sc != null and sc.in_mode():
-		return not str(sc.get("mode")) in ["derelict", "warbase", "heart", "vault", "dock", "roofs", "afterhours", "hulk", "refinery", "nest", "store", "pit"]
+		return not str(sc.get("mode")) in ["derelict", "warbase", "heart", "vault", "dock", "roofs", "afterhours", "casinovault", "hulk", "refinery", "nest", "store", "pit"]
 	var ex = g.get("exchange")
 	if ex != null and ex.get("node") != null:
 		return false
@@ -700,7 +700,7 @@ func at_market() -> bool:
 	if ex != null and ex.get("node") != null:
 		return true
 	var sc = g.get("scenes")
-	if sc != null and sc.in_mode() and str(sc.get("mode")) in ["derelict", "warbase", "heart", "vault", "dock", "roofs", "afterhours", "hulk", "refinery", "nest", "store", "pit"]:
+	if sc != null and sc.in_mode() and str(sc.get("mode")) in ["derelict", "warbase", "heart", "vault", "dock", "roofs", "afterhours", "casinovault", "hulk", "refinery", "nest", "store", "pit"]:
 		return false
 	return g.get("merchant") != null and g.merchant.docked()
 
@@ -776,7 +776,7 @@ func sell(k: String, n: int, from_locker_too := true) -> float:
 	var v := value_of(k) * m
 	if v > 0.0:
 		g.earn(v)
-		g.notify("Sold %s x%d: +%s CR" % [item_name(k), m, g.fmt(v)], Color("#ffd27a"))
+		g.notify("Sold %s x%d: +₢%s" % [item_name(k), m, g.fmt(v)], Color("#ffd27a"))
 	return v
 
 func sell_value() -> float:

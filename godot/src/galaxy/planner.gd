@@ -391,8 +391,8 @@ func summary(res: Dictionary) -> String:
 	var n := maxi(1, int(res.legs))
 	var t := "%d %s, %d fuel" % [int(res.jumps), "jump" if int(res.jumps) == 1 else "jumps", int(ceil(float(res.fuel)))]
 	if float(res.toll) > 0.0:
-		t += ", %s CR tolls" % g.fmt(float(res.toll))
-	t += ", ~%s CR" % g.fmt(roundf(float(res.credits)))
+		t += ", ₢%s tolls" % g.fmt(float(res.toll))
+	t += ", ~₢%s" % g.fmt(roundf(float(res.credits)))
 	t += ", risk %s, patrols %s" % [risk_word(float(res.risk) / n), watch_word(float(res.watch) / n)]
 	return t
 

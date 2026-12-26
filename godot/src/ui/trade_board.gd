@@ -26,7 +26,7 @@ static func build(g, body: VBoxContainer):
 		var bits: Array = []
 		for k in bt.wants(si):
 			var n: int = bt.room(si, k)
-			bits.append("%s: %s" % [str(bt.goods()[k].name), "%d for %s CR each" % [n, g.fmt(bt.dealer_price(k))] if n > 0 else "has enough for now"])
+			bits.append("%s: %s" % [str(bt.goods()[k].name), "%d for ₢%s each" % [n, g.fmt(bt.dealer_price(k))] if n > 0 else "has enough for now"])
 		var w: Array = bt.wants(si)
 		var away: float = bt.shy(si)
 		gr.add_child(Page.card(ui, Page.cell_w(gr), {"model": case_model(str(w[0])), "spec": PageStage.THING, "col": Color(bt.goods()[w[0]].col), "title": "%s, %s" % [bt.dealer_name(si), str(g.sites.capitals.city_name(si))],
@@ -48,7 +48,7 @@ static func build(g, body: VBoxContainer):
 		var si: int = g.smuggling.contact_si(c)
 		var made: Array = bt.made_in(si)
 		if g.smuggling.met(c) and not made.is_empty():
-			sells.append("%s, %s: %s" % [str(g.smuggling.contact(c).name), str(g.galaxy.sys(si).name), ", ".join(made.map(func(q): return "%d %s at %s CR" % [bt.stock(si, q), str(bt.goods()[q].name), g.fmt(bt.buy_price(si, q))]))])
+			sells.append("%s, %s: %s" % [str(g.smuggling.contact(c).name), str(g.galaxy.sys(si).name), ", ".join(made.map(func(q): return "%d %s at ₢%s" % [bt.stock(si, q), str(bt.goods()[q].name), g.fmt(bt.buy_price(si, q))]))])
 	body.add_child(ui.header("Who sells it"))
 	if sells.is_empty():
 		body.add_child(ui.wrap_lbl("Contacts sell where nothing forbids it. You meet them by docking at their stations.", 8, Style.DIM, 640))
@@ -153,7 +153,7 @@ static func buy_button(g, k: String, done: Callable) -> Button:
 	var bt = g.btrade
 	var n: int = maxi(1, bt.buy_max(k))
 	var why: String = bt.buy_lock(k, n)
-	return g.ui.btn("Buy %d %s from %s: %s CR" % [n, str(bt.goods()[k].name), str(g.smuggling.contact(g.smuggling.contact_at(bt.here())).name), g.fmt(bt.buy_price(bt.here(), k) * n)], func():
+	return g.ui.btn("Buy %d %s from %s: ₢%s" % [n, str(bt.goods()[k].name), str(g.smuggling.contact(g.smuggling.contact_at(bt.here())).name), g.fmt(bt.buy_price(bt.here(), k) * n)], func():
 		if bt.buy(k, n) > 0:
 			g.audio.play("purchase", Vector2.ZERO, -4.0)
 		done.call(), why != "", why, 8)

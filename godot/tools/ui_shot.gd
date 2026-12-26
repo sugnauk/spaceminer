@@ -229,7 +229,7 @@ func _process(_dt: float) -> bool:
 			for i in range(hs.size()):
 				g.sguns.set_kind(i, "cannon" if i == 0 else "laser")
 		g.pilot.st().missiles = 1
-		for t in [["Ore sold: +420 CR", ui.C_GOOD], ["Hostile wing inbound", ui.C_BAD], ["Corp level 3", ui.C_GOLD], ["Contract updated", ui.C_TEXT], ["Shields recharged", ui.C_TEXT]]:
+		for t in [["Ore sold: +₢420", ui.C_GOOD], ["Hostile wing inbound", ui.C_BAD], ["Corp level 3", ui.C_GOLD], ["Contract updated", ui.C_TEXT], ["Shields recharged", ui.C_TEXT]]:
 			ui.notify(t[0], t[1])
 		wait = 40
 		return false

@@ -167,9 +167,13 @@ static func inside(shape: String, u: int, v: int, w: int, h: int) -> bool:
 			return u < w - 4 or absf(v + 0.5 - h * 0.5) < h * 0.5 - (u - w + 5) * 1.2
 	return true
 
+## What the floor is drawn from; a place with one of its own has its plan here.
+func plan_of() -> Dictionary:
+	return PLANS.get(sv(), PLANS.home)
+
 func generate():
 	read_city()
-	pd = PLANS.get(sv(), PLANS.home)
+	pd = plan_of()
 	way = str(opts.get("way", "roof"))
 	pass_ok = way == "front"
 	mw = 60
@@ -250,18 +254,23 @@ func _ways():
 	exit_p = shut_way.p
 	player.p = exit_p + (Vector2(0, -20) if way == "front" else Vector2(0, 14))
 
+## The wall, the same cut low, what lies over the rest of the floor, and in how many kinds.
+func wall_kit() -> Array:
+	var nm := "vx_rf_wall_" + ("home" if not sv() in OFFICE else "works")
+	return [nm, nm + "_low", "vx_rf_tar", 4]
+
 ## Walls: tall where you see their face, cut low where they'd hide a floor.
 func _walls():
-	var kind := "home" if not sv() in OFFICE else "works"
+	var kit := wall_kit()
 	var f := str(FACE_OF.get(look, "a"))
 	for q: Vector2i in mass:
 		var c := (Vector2(q) + Vector2(0.5, 0.5)) * T
 		var hides: bool = gr.at(q.x, q.y - 1) != Grid.VOID or gr.at(q.x, q.y - 2) != Grid.VOID
 		if not hides and _deep(q):
-			var top := pick("vx_rf_tar", 4, q.x, q.y, 45)      # over the rest of the floor its roof is still on
+			var top := pick(kit[2], kit[3], q.x, q.y, 45)      # over the rest of the floor its roof is still on
 			props.append([top, c, 0.0, RUST_SLOT, WALL_HI, c.y + T * 0.4])
 		else:
-			props.append(["vx_rf_wall_" + kind + ("_low" if hides else ""), c, 0.0, RUST_SLOT, 0.0, c.y + T * 0.4])
+			props.append([kit[1 if hides else 0], c, 0.0, RUST_SLOT, 0.0, c.y + T * 0.4])
 		if not full(q.x, q.y + 1):
 			hang(q, 0.0, f)
 	_roof_gear()
@@ -795,23 +804,28 @@ func paint_light(lm):
 
 func draw_room(v):
 	super(v)
-	var z0 := Color(0, 0, 0, 1)
 	for w in way_out:
-		var p: Vector2 = w.p
-		if not visible_at(p, 90.0):
-			continue
-		var off: bool = w.get("shut", false)
-		if str(w.k) == "roof":
-			if not off:
-				v.put("vx_rf_rope", p, 0.0, 1.0, z0, 0.0, p.y - 1.0)
-			v.add_light(p, 60.0, 130.0, Color(1.0, 0.25, 0.2) if off else Color(0.6, 0.75, 1.0), 0.7)
-			continue
-		var gate := p + Vector2(0, 14.0 if str(w.k) == "front" else -12.0)
-		if off:
-			v.put("vx_rf_shutter", gate, 0.0, 1.0, z0, 0.0, gate.y)
-			v.add_light(gate, 24.0, 100.0, Color(1.0, 0.2, 0.15), 0.6 + 0.4 * sin(t * 7.0))
-		else:
-			v.put("vx_int_floor_grate", p, 0.0, 1.2, tint(RUST_SLOT), 0.6, -7500.0)
+		if visible_at(w.p, 90.0):
+			draw_way(v, w, w.get("shut", false))
+	draw_prize(v)
+
+func draw_way(v, w: Dictionary, off: bool):
+	var z0 := Color(0, 0, 0, 1)
+	var p: Vector2 = w.p
+	if str(w.k) == "roof":
+		if not off:
+			v.put("vx_rf_rope", p, 0.0, 1.0, z0, 0.0, p.y - 1.0)
+		v.add_light(p, 60.0, 130.0, Color(1.0, 0.25, 0.2) if off else Color(0.6, 0.75, 1.0), 0.7)
+		return
+	var gate := p + Vector2(0, 14.0 if str(w.k) == "front" else -12.0)
+	if off:
+		v.put("vx_rf_shutter", gate, 0.0, 1.0, z0, 0.0, gate.y)
+		v.add_light(gate, 24.0, 100.0, Color(1.0, 0.2, 0.15), 0.6 + 0.4 * sin(t * 7.0))
+	else:
+		v.put("vx_int_floor_grate", p, 0.0, 1.2, tint(RUST_SLOT), 0.6, -7500.0)
+
+func draw_prize(v):
+	var z0 := Color(0, 0, 0, 1)
 	if sv() == "home":
 		v.put("vx_rf_safe_open" if got else "vx_rf_safe", prize_p, 0.0, 1.0, z0, 0.0, prize_p.y + 6.0)
 	elif sv() == "bank":

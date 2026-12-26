@@ -219,7 +219,7 @@ class Bench extends CharPanels.Base:
 		jobs = []
 		view = null
 		queue_n = cr().st().queue.size()
-		heading("GALLEY" if ctx == "galley" else "CRAFTING BENCH", "%s  ·  %s  ·  %s CR" % [str(cr().CTX_NAMES.get(ctx, ctx)), str(g.db.hull(int(g.S.hull_id)).name), g.fmt(float(g.S.credits))])
+		heading("GALLEY" if ctx == "galley" else "CRAFTING BENCH", "%s  ·  %s  ·  ₢%s" % [str(cr().CTX_NAMES.get(ctx, ctx)), str(g.db.hull(int(g.S.hull_id)).name), g.fmt(float(g.S.credits))])
 		if tab == "apart":
 			build_apart()
 			build_queue()
@@ -484,17 +484,17 @@ class Bench extends CharPanels.Base:
 		var lines: Array = [["Bench time", c.time_text(c.craft_time(b)), "", null]]
 		if not mats.is_empty():
 			var lc: Dictionary = c.local_cost(b)
-			lines.append(["Worth to make", g.fmt(float(lc.cr)) + " CR", "", null])
+			lines.append(["Worth to make", "₢" + g.fmt(float(lc.cr)), "", null])
 		var shop: float = c.shop_price(b)
 		if shop > 0.0:
-			lines.append(["Same from a shop", g.fmt(shop) + " CR", "", null])
+			lines.append(["Same from a shop", "₢" + g.fmt(shop), "", null])
 		v.add_child(Kiosk.stat_sheet(g, lines))
 		v.add_child(ui.spacer(2))
 		if not c.has(key):
 			v.add_child(ui.wrap_lbl("You don't have this blueprint. It comes from %s." % c.source_text(b), 8, Style.GOLD, w))
 			if int(b.get("price", 0)) > 0:
 				var bl: String = c.buy_lock(key, ctx)
-				var bb := Kiosk.action_bar(g, "Buy blueprint  %s CR" % g.fmt(float(b.price)), func():
+				var bb := Kiosk.action_bar(g, "Buy blueprint  ₢%s" % g.fmt(float(b.price)), func():
 					c.buy(key, ctx)
 					rebuild(), Style.ACCENT, "", true, bl != "", bl)
 				v.add_child(bb)
@@ -520,7 +520,7 @@ class Bench extends CharPanels.Base:
 			var ml: String = g.industry.buy_missing_lock(mats)
 			v.add_child(ui.shop_gate(ui.btn("Buy missing", func():
 				g.industry.buy_missing(mats)
-				rebuild(), ml != "", ml if ml != "" else "%s CR from the station stores" % g.fmt(g.industry.buy_missing_cost(mats)), 8), "gear", true))
+				rebuild(), ml != "", ml if ml != "" else "₢%s from the station stores" % g.fmt(g.industry.buy_missing_cost(mats)), 8), "gear", true))
 			var off: Array = c.local_cost(b).off
 			if not off.is_empty():
 				v.add_child(ui.wrap_lbl("Not sold here, mine or fetch: " + ", ".join(off), 8, Style.DIM, w))
@@ -546,7 +546,7 @@ class Bench extends CharPanels.Base:
 		for r in next.mats:
 			v.add_child(mat_row(Page.res_pic(g, int(r), 24.0), str(g.db.res(int(r)).name), c.have(int(r)), int(next.mats[r]), w))
 		var no: String = c.bench_lock()
-		var bt := Kiosk.action_bar(g, "Fit another arm  %s CR" % g.fmt(float(next.cost)), func():
+		var bt := Kiosk.action_bar(g, "Fit another arm  ₢%s" % g.fmt(float(next.cost)), func():
 			c.bench_upgrade()
 			rebuild(), Style.ACCENT, "", true, no != "", no if no != "" else "Opens %s mods" % MK[c.bench_level() + 1])
 		bt.set_meta("arm", true)

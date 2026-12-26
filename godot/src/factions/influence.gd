@@ -284,7 +284,7 @@ func recent(n := 5) -> Array:
 		var e: Dictionary = lg[i]
 		var bits: Array = []
 		if str(e.help) != "":
-			bits.append("%s +%s CR" % [short(str(e.help)), g.fmt(float(e.cr))])
+			bits.append("%s +₢%s" % [short(str(e.help)), g.fmt(float(e.cr))])
 		if str(e.hurt) != "":
 			bits.append(("%s -%.1f garrison" % [short(str(e.hurt)), float(e.pts)]) if float(e.pts) > 0.0 else "%s held (can't fall further)" % short(str(e.hurt)))
 		out.append("%s: %s" % [str(e.why), ", ".join(bits)])

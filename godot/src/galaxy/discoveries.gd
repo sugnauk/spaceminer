@@ -137,7 +137,7 @@ func claim(wi: int, p: Dictionary):
 			var v := salvage_value(wi)
 			g.S.credits = float(g.S.credits) + v
 			g.S.fuel = minf(g.fuel.cap(), float(g.S.fuel) + g.fuel.cap() * 0.25)
-			msg = "Derelict salvaged: +%d cr and a quarter tank of fuel" % int(v)
+			msg = "Derelict salvaged: +₢%d and a quarter tank of fuel" % int(v)
 		"cache":
 			# the planet's rarest resource spills out around the cache
 			var t := rarest(pl.resources)
@@ -155,7 +155,7 @@ func claim(wi: int, p: Dictionary):
 			var v := roundf(salvage_value(wi) * 2.5)
 			g.S.credits = float(g.S.credits) + v
 			g.S.fuel = minf(g.fuel.cap(), float(g.S.fuel) + g.fuel.cap() * 0.25)
-			msg = "War wreck picked over: +%d cr of ordnance and parts" % int(v)
+			msg = "War wreck picked over: +₢%d of ordnance and parts" % int(v)
 			if rng.randf() < 0.3 and g.get("salvage") != null:
 				var bp: String = g.salvage.grant_bp()
 				if bp != "":
@@ -177,7 +177,7 @@ func claim(wi: int, p: Dictionary):
 			g.S.credits = float(g.S.credits) + v
 			var t := rarest(pl.resources)
 			g.rocks.burst(w, p.p, t, 12 + int(g.db.rank(wi)) * 2, 60.0)
-			msg = "Smuggler hideout raided: +%d cr and a stash of %s" % [int(v), g.db.res(t).name]
+			msg = "Smuggler hideout raided: +₢%d and a stash of %s" % [int(v), g.db.res(t).name]
 		"rift":
 			var ex = g.get("explore")
 			var d: float = RIFT_DATA * (g.pay.found_mult() if g.get("pay") != null else 1.0)

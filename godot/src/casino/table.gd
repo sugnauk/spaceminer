@@ -252,7 +252,7 @@ func lay_chip(key: String):
 		return
 	var n: float = left() if chip == 5 else float(chips[chip])
 	if n <= 0.0 or n > left():
-		say("You have %s cr left" % House.full(left()), Color("#ff9a7a"))
+		say("You have ₢%s left" % House.full(left()), Color("#ff9a7a"))
 		g.audio.play("dry", Vector2.ZERO)
 		return
 	bets[key] = float(bets.get(key, 0.0)) + n
@@ -270,7 +270,7 @@ func again():
 	for b in before:
 		sum += float(before[b])
 	if sum <= 0.0 or sum > house.purse() - owed:
-		say("You have %s cr left" % House.full(left()), Color("#ff9a7a"))
+		say("You have ₢%s left" % House.full(left()), Color("#ff9a7a"))
 		return
 	bets = before.duplicate()
 	g.audio.play("place", Vector2.ZERO)
@@ -288,13 +288,13 @@ func pop(p: Vector2, text: String, col := GOLD):
 func result(what: String, put: float, got: float, p: Vector2):
 	owed = 0.0
 	if got > put:
-		say("%s. You win %s cr" % [what, House.full(got - put)], GOLD)
+		say("%s. You win ₢%s" % [what, House.full(got - put)], GOLD)
 		pop(p, "+" + House.full(got - put))
 		g.audio.play("achievement" if got >= put * 8.0 else "deliver", Vector2.ZERO)
 	elif got == put and put > 0.0:
 		say("%s. Your bet comes back" % what)
 	elif put > 0.0:
-		say("%s. %s" % [what, "%s cr come back" % House.full(got) if got > 0.0 else "The house takes %s cr" % House.full(put)], DIM)
+		say("%s. %s" % [what, "₢%s come back" % House.full(got) if got > 0.0 else "The house takes ₢%s" % House.full(put)], DIM)
 	else:
 		say(what)
 	chips = house.chips()
@@ -429,7 +429,7 @@ func _draw_hud():
 	_plate(Rect2(inset.x + 8.0, y - 60.0 * k, 316.0 * k, 93.0 * k))
 	_chips(hud)
 	draw_hud(hud)
-	write(hud, Vector2(inset.x + 22.0 * k, y - 45.0 * k), House.full(house.purse() - owed - put_down()) + " CR", 18, PALE, HORIZONTAL_ALIGNMENT_LEFT)
+	write(hud, Vector2(inset.x + 22.0 * k, y - 45.0 * k), "₢" + House.full(house.purse() - owed - put_down()), 18, PALE, HORIZONTAL_ALIGNMENT_LEFT)
 	if put_down() > 0.0:
 		write(hud, Vector2(inset.x + 312.0 * k, y - 45.0 * k), "Bet: " + House.full(put_down()), 14, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	if words != "":

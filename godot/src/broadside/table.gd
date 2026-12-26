@@ -123,6 +123,10 @@ func count(winner: int) -> int:
 	var match_ := in_cup()
 	var pay := int(st().stake) * (2 if winner == 0 else (1 if winner < 0 else 0))
 	g.S.credits = float(g.S.credits) + pay
+	if People.who(who).get("house", false):       # what the house wins is in its vault (casino.gd lost())
+		var r: Array = g.casino._row("broadside")
+		r[0] = float(r[0]) + int(st().stake)
+		r[1] = float(r[1]) + pay
 	st().merge({"on": false, "stake": 0, "game": {}}, true)
 	if match_:
 		pay = cup.played(winner)

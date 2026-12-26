@@ -132,7 +132,7 @@ func _fill(c: Dictionary):
 	v.add_theme_constant_override("separation", 2)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(art(g, k, ART, r >= Rarity.EPIC))
-	var nl: Label = ui.lbl(("%s CR" % g.fmt(n)) if k == "cr" else lo.item_name(k) + (" x%d" % n if n > 1 else ""), 8, Color.WHITE)
+	var nl: Label = ui.lbl(("₢%s" % g.fmt(n)) if k == "cr" else lo.item_name(k) + (" x%d" % n if n > 1 else ""), 8, Color.WHITE)
 	nl.clip_text = true
 	nl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	v.add_child(nl)

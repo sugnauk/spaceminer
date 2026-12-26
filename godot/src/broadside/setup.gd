@@ -134,7 +134,7 @@ func build():
 	var fresh: int = b.table.st().fresh.size()
 	top.add_child(Look.action_bar(g, "Cards" if fresh == 0 else "Cards: %d new" % fresh, b.album_page, b.TINT, "", fresh > 0, false, "Your collection"))
 	three.add_child(top)
-	three.add_child(Look.action_bar(g, "For fun" if stake == 0 else "For %d cr each" % stake, func():
+	three.add_child(Look.action_bar(g, "For fun" if stake == 0 else "For ₢%d each" % stake, func():
 		stake = can[(can.find(stake) + 1) % can.size()]
 		g.audio.play("tick", Vector2.ZERO)
 		build(), b.TINT, "", false, can.size() < 2, "Tap to change what you both put in"))
