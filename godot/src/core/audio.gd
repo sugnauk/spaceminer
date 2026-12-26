@@ -84,6 +84,27 @@ const REAL := {
 	"gun_dmr": ["foot_dmr", 2, -1.0], "gun_lmg": ["foot_lmg", 3, -1.5], "gun_heavy": ["foot_heavy", 2, -1.0], "gun_thump": ["foot_launcher", 2, -1.5],
 	"gun_plasma": ["foot_plasma", 3, -1.5], "gun_rail": ["foot_rail", 2, -1.5], "pump": ["foot_pump", 0, -6.0], "mag_out": ["foot_mag_out", 0, -1.5],
 	"mag_in": ["foot_mag_in", 0, -3.0], "bolt": ["foot_bolt", 0, -5.0],
+	# the gun houses' guns and their abilities (tools/sound_special.py)
+	"gun_lever": ["foot_lever", 2, -1.5], "gun_slab": ["foot_slab", 3, -2.5], "gun_battle": ["foot_battle", 3, -1.0], "gun_drum": ["foot_drum", 3, -1.5], "gun_siege": ["foot_siege", 2, -1.0],
+	"gun_sawn": ["foot_sawn", 2, -0.5], "gun_rivet": ["foot_rivet", 3, -3.0], "gun_flame": ["foot_flame", 4, -2.0], "gun_saw": ["foot_saw", 2, -5.0], "gun_spit": ["foot_spit", 3, -3.5],
+	"gun_needle": ["foot_needle", 3, -4.0], "gun_bone": ["foot_bone", 2, -2.5], "gun_grub": ["foot_grub", 2, -2.0], "gun_maw": ["foot_maw", 3, -3.5], "gun_royal": ["foot_royal", 2, -2.0],
+	"gun_king": ["foot_king", 3, -3.0], "gun_kings": ["foot_kings", 0, -1.0], "gun_jade": ["foot_jade", 3, -3.5], "gun_odds": ["foot_odds", 2, -1.5], "gun_dragon": ["foot_dragon", 2, -1.0],
+	"gun_hush": ["foot_hush", 3, -5.0], "gun_patter": ["foot_patter", 3, -6.5], "gun_hex": ["foot_hex", 2, -2.5], "gun_bow": ["foot_bow", 2, -7.0], "gun_night": ["foot_night", 2, -3.0],
+	"gun_knuckle": ["foot_knuckle", 2, -1.0], "gun_warhound": ["foot_warhound", 3, -1.5], "gun_ironclad": ["foot_ironclad", 2, -0.5], "gun_rockets": ["foot_rockets", 2, -2.5], "gun_weld": ["foot_weld", 4, -2.5],
+	"gun_ram": ["foot_ram", 2, -4.0], "gun_wind": ["foot_wind", 0, -3.5], "gun_sapper": ["foot_sapper", 2, -4.0], "gun_volt": ["foot_volt", 3, -3.0], "gun_echo": ["foot_echo", 3, -4.5],
+	"gun_frost": ["foot_frost", 4, -1.5], "gun_prism": ["foot_prism", 2, -4.5], "gun_coil": ["foot_coil", 4, -1.0], "gun_duel": ["foot_duel", 2, -3.5], "gun_verdict": ["foot_verdict", 3, -2.0],
+	"gun_gavel": ["foot_gavel", 2, -1.0], "gun_jar": ["foot_jar", 3, -5.0], "gun_lucky": ["foot_lucky", 0, -2.5], "gun_catch": ["foot_catch", 0, -4.5], "gun_clang": ["foot_clang", 2, -3.5],
+	"gun_mark": ["foot_mark", 0, -1.0], "gun_nail": ["foot_nail", 2, -4.0], "gun_pop": ["foot_pop", 2, -4.5], "gun_gulp": ["foot_gulp", 0, -2.5], "gun_fade": ["foot_fade", 0, 0.0],
+	"gun_curse": ["foot_curse", 0, -4.5], "gun_ice": ["foot_ice", 0, -3.0],
+	# ship abilities and ultimates (tools/sound_abilities.py)
+	"ab_charge": ["ab_charge", 0, 1.0], "ab_lance_charge": ["ab_lance_charge", 0, 3.0], "ult_charge": ["ult_charge", 0, 1.0], "ab_arc": ["ab_arc", 2, -2.5], "ab_emp": ["ab_emp", 0, -0.5],
+	"ab_lance": ["ab_lance", 0, -4.0], "ult_lance": ["ult_lance", 0, -3.5], "ab_thermal": ["ab_thermal", 0, 0.0], "ab_ion": ["ab_ion", 2, -1.5], "ab_gravity": ["ab_gravity", 0, 2.5],
+	"ab_implode": ["ab_implode", 0, -2.0], "ab_nova": ["ab_nova", 0, -3.0], "ab_seismic": ["ab_seismic", 0, -3.0], "ab_rockets": ["ab_rockets", 2, -1.0], "ab_torpedo": ["ab_torpedo", 0, -2.0],
+	"ab_torp_hit": ["ab_torp_hit", 0, -3.0], "ab_drones": ["ab_drones", 0, 0.0], "ab_wing": ["ab_wing", 0, 2.5], "ab_broadside": ["ab_broadside", 0, -3.5], "ab_mine": ["ab_mine", 2, -3.0],
+	"ab_mine_blast": ["ab_mine_blast", 2, -3.0], "ab_flak": ["ab_flak", 0, -1.0], "ab_flak_pop": ["ab_flak_pop", 3, -2.5], "ab_shield": ["ab_shield", 0, 0.0], "ab_ram": ["ab_ram", 0, -0.5],
+	"ab_ram_hit": ["ab_ram_hit", 2, -3.5], "ab_dash": ["ab_dash", 2, -0.5], "ab_overdrive": ["ab_overdrive", 0, 0.0], "ab_cloak": ["ab_cloak", 0, 2.5], "ab_decoy": ["ab_decoy", 0, 3.0],
+	"ab_hook": ["ab_hook", 0, -0.5], "ab_repair": ["ab_repair", 0, 0.5], "ab_paint": ["ab_paint", 0, 3.0], "ab_ready": ["ab_ready", 0, 3.0], "ab_deny": ["ab_deny", 0, 0.0],
+	"ab_multi": ["ab_multi", 0, 2.0], "ab_combo": ["ab_combo", 0, -1.0], "ult_ready": ["ult_ready", 0, 0.0],
 	"foe_light": ["foe_light", 2, -2.0], "foe_smg": ["foe_smg", 2, -3.0], "foe_rifle": ["foe_rifle", 2, 0.0], "foe_shotgun": ["foe_shotgun", 2, 2.0], "foe_dmr": ["foe_dmr", 2, 3.0],
 	"part_gear_heavy": ["part_gear_heavy", 0, -9.0], "part_gear_sharp": ["part_gear_sharp", 0, -9.0], "part_gear_soft": ["part_gear_soft", 0, -8.0],
 	"part_ramp_heavy": ["part_ramp_heavy", 0, -9.0], "part_ramp_sharp": ["part_ramp_sharp", 0, -9.0], "part_ramp_soft": ["part_ramp_soft", 0, -8.0],
@@ -119,14 +140,14 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"gun_lmg": [6, 0.03], "gun_dmr": [2, 0.2], "gun_thump": [2, 0.2], "gun_plasma": [3, 0.08], "pump": [1, 0.2],
 	# the gun houses' guns (gun_data.gd) and abilities (gun_tricks.gd)
 	"gun_lever": [2, 0.12], "gun_slab": [3, 0.05], "gun_battle": [4, 0.04], "gun_rail": [2, 0.2], "gun_drum": [3, 0.1], "gun_siege": [2, 0.3],
-	"gun_sawn": [2, 0.1], "gun_rivet": [4, 0.04], "gun_flame": [4, 0.09], "gun_saw": [2, 0.1], "gun_spit": [3, 0.06], "gun_needle": [4, 0.04],
+	"gun_sawn": [2, 0.1], "gun_rivet": [4, 0.04], "gun_flame": [6, 0.09], "gun_saw": [2, 0.1], "gun_spit": [3, 0.06], "gun_needle": [4, 0.04],
 	"gun_bone": [2, 0.12], "gun_grub": [2, 0.2], "gun_maw": [4, 0.04], "gun_royal": [2, 0.1], "gun_king": [3, 0.05], "gun_kings": [1, 0.3],
 	"gun_jade": [4, 0.04], "gun_odds": [2, 0.2], "gun_dragon": [2, 0.2], "gun_hush": [3, 0.05], "gun_patter": [5, 0.03], "gun_hex": [2, 0.08],
 	"gun_bow": [2, 0.1], "gun_night": [2, 0.08], "gun_lucky": [2, 0.05], "gun_catch": [2, 0.05], "gun_clang": [2, 0.08], "gun_mark": [2, 0.1],
 	"gun_nail": [2, 0.08], "gun_pop": [2, 0.06], "gun_gulp": [1, 0.2], "gun_fade": [1, 0.3], "gun_curse": [2, 0.12],
-	"gun_knuckle": [3, 0.06], "gun_warhound": [4, 0.05], "gun_ironclad": [2, 0.2], "gun_rockets": [2, 0.2], "gun_weld": [3, 0.1], "gun_ram": [2, 0.2],
-	"gun_wind": [1, 0.3], "gun_sapper": [2, 0.1], "gun_volt": [4, 0.04], "gun_echo": [4, 0.05], "gun_frost": [3, 0.12], "gun_prism": [2, 0.15],
-	"gun_coil": [3, 0.08], "gun_duel": [2, 0.1], "gun_verdict": [4, 0.04], "gun_gavel": [2, 0.2], "gun_jar": [4, 0.04], "gun_ice": [2, 0.15],
+	"gun_knuckle": [3, 0.06], "gun_warhound": [4, 0.05], "gun_ironclad": [2, 0.2], "gun_rockets": [2, 0.2], "gun_weld": [5, 0.1], "gun_ram": [2, 0.2],
+	"gun_wind": [1, 0.3], "gun_sapper": [2, 0.1], "gun_volt": [4, 0.04], "gun_echo": [4, 0.05], "gun_frost": [5, 0.12], "gun_prism": [2, 0.15],
+	"gun_coil": [6, 0.08], "gun_duel": [2, 0.1], "gun_verdict": [4, 0.04], "gun_gavel": [2, 0.2], "gun_jar": [4, 0.04], "gun_ice": [2, 0.15],
 	"foe_light": [3, 0.05], "foe_smg": [3, 0.05], "foe_rifle": [3, 0.05], "foe_shotgun": [2, 0.1], "foe_dmr": [2, 0.15],
 	"foot_hit": [2, 0.05], "foot_squelch": [2, 0.05], "foot_kill": [2, 0.08], "foot_ward": [2, 0.06], "foot_hurt": [2, 0.09],
 	"foot_wall": [2, 0.07], "foot_ricochet": [1, 0.35], "foot_whizz": [2, 0.09], "foot_roll": [1, 0.1], "foot_land": [1, 0.1], "mag_out": [1, 0.1], "mag_in": [1, 0.1], "bolt": [1, 0.1], "dry": [1, 0.05],
@@ -197,25 +218,11 @@ func _ready():
 		"loot_search", "loot_0", "loot_1", "loot_2", "loot_3",
 		# the Oruun: a hum, a glass bell, one cracking, a chime come true (careers/oruun_jobs.gd)
 		"or_hum", "or_bell", "or_crack", "or_ring",
-		# gun overhaul: a report per kind of gun (personal.gd WEAPONS sfx)
-		"gun_lever", "gun_slab", "gun_battle", "gun_drum", "gun_siege", "gun_sawn", "gun_rivet", "gun_flame", "gun_saw",
-		"gun_spit", "gun_needle", "gun_bone", "gun_grub", "gun_maw", "gun_royal", "gun_king", "gun_kings", "gun_jade", "gun_odds", "gun_dragon",
-		"gun_hush", "gun_patter", "gun_hex", "gun_bow", "gun_night",
-		"gun_lucky", "gun_catch", "gun_clang", "gun_mark", "gun_nail", "gun_pop", "gun_gulp", "gun_fade", "gun_curse",
-		"gun_knuckle", "gun_warhound", "gun_ironclad", "gun_rockets", "gun_weld", "gun_ram", "gun_wind", "gun_sapper",
-		"gun_volt", "gun_echo", "gun_frost", "gun_prism", "gun_coil", "gun_duel", "gun_verdict", "gun_gavel", "gun_jar", "gun_ice",
 		# on-foot fights (onfoot/gun_feel.gd)
 		"foot_hit", "foot_squelch", "foot_kill", "foot_ward", "foot_hurt",
 		"foot_wall", "foot_ricochet", "foot_whizz", "foot_roll", "foot_land", "dry",
 		# space combat overhaul: ship guns and hit feedback (dogfight.gd)
 		"hull_alarm",
-		# ship abilities (abilities.gd)
-		"ab_charge", "ab_lance_charge", "ab_arc", "ab_emp", "ab_rockets", "ab_lance", "ab_shield", "ab_dash", "ab_ready", "ab_deny", "ab_multi",
-		"ab_torpedo", "ab_torp_hit", "ab_gravity", "ab_implode", "ab_thermal", "ab_ion", "ab_ram", "ab_ram_hit", "ab_drones",
-		"ab_nova", "ab_broadside", "ab_overdrive", "ab_mine", "ab_mine_blast", "ab_seismic", "ab_combo",
-		"ab_repair", "ab_flak", "ab_flak_pop", "ab_cloak", "ab_decoy", "ab_hook", "ab_wing", "ab_paint",
-		# ultimates (ultimates.gd)
-		"ult_charge", "ult_lance", "ult_ready",
 		# big entrances (entrances.gd)
 		"radio_crackle",
 		# hunting (hunting.gd)

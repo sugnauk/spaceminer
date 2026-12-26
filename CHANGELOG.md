@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.357.0 (2026-12-26)
+
+- All 40 special guns have new sounds made from real recordings: levers, bolts, steel, burning fuel, real silenced guns, and living Vharr guns.
+- Every ship ability and the ultimates have new sounds, and the charge now peaks exactly as the shot goes off.
+
 ## v0.356.0 (2026-12-26)
 
 - Other ships notice you now: they steer round you and each other, and blink their lights as they pass.
