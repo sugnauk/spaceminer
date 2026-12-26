@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool: a labelled contact sheet of small props the way the on-foot
 ## camera shows them (angle, room light, a plain floor), to spot the ones
 ## that read as flat pixel art.
-##   xvfb-run -a godot --path godot -s res://tools/prop_sheet.gd -- out.png name,name,... [zoom] [columns]
+##   xvfb-run -a godot --path godot -s res://tools/prop_sheet.gd -- out.png name,name,... [zoom] [columns] [degrees]
 
 const Voxel := preload("res://src/art/voxel.gd")
 const SQUASH := 0.743          # cos of the on-foot camera's 42 degrees
@@ -11,6 +11,7 @@ var names: PackedStringArray
 var out := "/tmp/props.png"
 var zoom := 3.0
 var cols := 8
+var ang := 0.0
 var frame := 0
 
 func _initialize():
@@ -21,6 +22,8 @@ func _initialize():
 		zoom = float(args[2])
 	if args.size() > 3:
 		cols = int(args[3])
+	if args.size() > 4:
+		ang = deg_to_rad(float(args[4]))
 	root.size = Vector2i(1440, 810)
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	root.content_scale_factor = 1.0
@@ -40,7 +43,7 @@ func _initialize():
 	layer.draw_fn = func(v):
 		for i in range(names.size()):
 			var c := Vector2(cell.x * (i % cols + 0.5), cell.y * (i / cols + 0.8))
-			v.put(names[i], c / world.scale, 0.0)
+			v.put(names[i], c / world.scale, ang)
 	world.add_child(layer)
 	for i in range(names.size()):
 		var l := Label.new()
