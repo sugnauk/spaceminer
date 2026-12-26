@@ -73,7 +73,7 @@ func state_of(o: Dictionary) -> Array:
 	var c: float = g.personal.upgrade_price(o.slot, o.key)
 	if c <= 0.0:
 		return ["Mk III, done", Style.GOOD]
-	return ["%s  ·  next %s CR" % [Suits.TIER_NAMES[g.personal.mk_of(o.slot, o.key)], g.fmt(c)], Style.GOLD if float(g.S.credits) >= c else g.ui.C_DIM]
+	return ["%s  ·  next ₢%s" % [Suits.TIER_NAMES[g.personal.mk_of(o.slot, o.key)], g.fmt(c)], Style.GOLD if float(g.S.credits) >= c else g.ui.C_DIM]
 
 func pick(o: Dictionary):
 	g.audio.play("tick", Vector2.ZERO)
@@ -167,7 +167,7 @@ func _buy(text: String, list: Array, mk: int, lit: bool):
 		c += price_to(e[0], e[1], mk)
 	var short := float(g.S.credits) < c
 	# the reason goes on the bar itself: three bars of small print hide the list
-	var b := action("%s: %s CR%s" % [text, g.fmt(c), "  (you have %s)" % g.fmt(float(g.S.credits)) if short else ""], func(): raise(list, mk), short, "", lit)
+	var b := action("%s: ₢%s%s" % [text, g.fmt(c), "  (you have %s)" % g.fmt(float(g.S.credits)) if short else ""], func(): raise(list, mk), short, "", lit)
 	b.set_meta("raise", [list, mk])
 
 ## Take every piece in the list up to a Mk, all or nothing.

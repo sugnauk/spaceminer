@@ -346,7 +346,7 @@ func prompt() -> Dictionary:
 	var out := {"title": who.to_upper() + " HAIL", "col": Color("#7fd3ff"), "yes": "Declare", "no": "Stay quiet",
 		"left": float(hail.t), "src": "customs", "max": HAIL_TIME}
 	if float(hail.bribe) > 0.0:
-		out.alt = "Bribe %s CR" % g.fmt(float(hail.bribe))
+		out.alt = "Bribe ₢%s" % g.fmt(float(hail.bribe))
 	# what each answer leads to, one line each (event_prompt.gd draws them)
 	var open := 0
 	for k in b:
@@ -382,12 +382,12 @@ func choose(what: String) -> String:
 			if price <= 0.0:
 				return ""
 			if float(g.S.credits) < price:
-				g.notify("You can't cover a %s CR bribe" % g.fmt(price), Color("#ff8a4a"))
+				g.notify("You can't cover a ₢%s bribe" % g.fmt(price), Color("#ff8a4a"))
 				return ""
 			if rng.randf() < float(h.odds):
 				g.S.credits = float(g.S.credits) - price
 				st().bribes = int(st().bribes) + 1
-				g.law.tell({"id": "clear", "icon": "coin", "col": Color("#7fe3b4"), "cap": "Bribe taken", "title": "Waved through", "body": "The officer pockets %s CR and looks away." % g.fmt(price), "secs": 4.0})
+				g.law.tell({"id": "clear", "icon": "coin", "col": Color("#7fe3b4"), "cap": "Bribe taken", "title": "Waved through", "body": "The officer pockets ₢%s and looks away." % g.fmt(price), "secs": 4.0})
 				r = "bribed"
 			else:
 				st().refused = int(st().refused) + 1

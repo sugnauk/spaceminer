@@ -484,7 +484,7 @@ static func _product(o: Dictionary, w: int, h: int, pic: String, col: Array, mak
 		if strip > 0:
 			rect(c, 0, h - strip, w, strip, "black")
 			if o.has("price"):
-				fit(c, "%s CR" % o.price, Rect2i(x, h - strip + 2, w / 2, strip - 3), "yellow", 0, 5 if small else 9, 1)
+				fit(c, "₢%s" % o.price, Rect2i(x, h - strip + 2, w / 2, strip - 3), "yellow", 0, 5 if small else 9, 1)
 			fit(c, foot, Rect2i(w / 3, h - strip + (2 if small else 3), w - w / 3 - x, strip - 3), "white", 2, 5 if small else 7, 1)
 		return c
 	# tall: the thing in the middle, its name over it
@@ -500,7 +500,7 @@ static func _product(o: Dictionary, w: int, h: int, pic: String, col: Array, mak
 	if o.has("price"):
 		strip2 = 11
 		rect(c, 0, h - strip2, w, strip2, "black")
-		fit(c, "%s CR" % o.price, Rect2i(2, h - strip2 + 2, w - 4, 9), "yellow", 1, 7, 1)
+		fit(c, "₢%s" % o.price, Rect2i(2, h - strip2 + 2, w - 4, 9), "yellow", 1, 7, 1)
 	fit(c, str(o.line), Rect2i(2, my + s.y / 2 + 1, w - 4, h - my - s.y / 2 - strip2 - 3), col[2], 1, 7, 3, col[1], true)
 	return c
 
@@ -623,7 +623,7 @@ static func _wanted(o: Dictionary, w: int, h: int) -> Dictionary:
 		draw(c, str(o.pic), x, y)
 	if not wide:                          # the paper again under the picture, for the reward
 		rect(c, 0, h - (11 if tiny else 25), w, 25, "cream")
-	fit(c, str(o.pay) + ("" if w < 40 else " CR"), Rect2i(2 if not wide else tx, h - (9 if tiny else 11), w - 4 if not wide else tw, 9), "red", 1, 7, 1)
+	fit(c, ("" if w < 40 else "₢") + str(o.pay), Rect2i(2 if not wide else tx, h - (9 if tiny else 11), w - 4 if not wide else tw, 9), "red", 1, 7, 1)
 	if not tiny or wide:
 		fit(c, str(o.name), Rect2i(2 if not wide else tx, h - 22 if not wide else 22, w - 4 if not wide else tw, 10 if not wide else h - 34), "black", 1, 7, 2)
 	return c

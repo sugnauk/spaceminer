@@ -99,5 +99,5 @@ func text(si: int) -> String:
 	var line := ", ".join(parts)
 	var f := helps(si)
 	if f != "":
-		line += ": supplies %d%% of the %s garrison, pays them %s CR a minute" % [int(roundf(supply_bonus(si) * 100.0)), g.reputation.name_of(f), g.fmt(dues(si) * 60.0)]
+		line += ": supplies %d%% of the %s garrison, pays them ₢%s a minute" % [int(roundf(supply_bonus(si) * 100.0)), g.reputation.name_of(f), g.fmt(dues(si) * 60.0)]
 	return line

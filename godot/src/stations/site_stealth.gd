@@ -397,7 +397,7 @@ static func alarm(s, why: String):
 	var sc: Dictionary = s.sec
 	if sc.is_empty() or bool(sc.alarm):
 		return
-	var say := {"camera": "A camera spotted you: ALARM", "panel": "A guard hit the alarm panel", "radio": "A guard radioed it in: ALARM"}
+	var say := {"camera": "A camera spotted you: ALARM", "panel": "A guard hit the alarm panel", "clerk": "Somebody on the staff hit the alarm panel", "radio": "A guard radioed it in: ALARM"}
 	s.g.notify(str(say.get(why, "ALARM")), Color("#ff4a4a"))
 	if not s.alarm:
 		s.raise_alarm()

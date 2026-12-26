@@ -459,7 +459,7 @@ func relocate_fee(si: int) -> float:
 ## Why the base can't move to system si ("" when it can).
 func relocate_lock(si: int) -> String:
 	if not can_see_relocate():
-		return "Earn %s CR in all to unlock" % g.fmt(RELOCATE_AT)
+		return "Earn ₢%s in all to unlock" % g.fmt(RELOCATE_AT)
 	if si == base_si():
 		return "Your base is here"
 	var wi: int = g.universe.station_planet(si)

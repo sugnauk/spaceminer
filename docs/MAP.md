@@ -211,6 +211,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `audio.py`
 - `sound_out.py` (engines, ship and foot guns, hits, moving parts from recordings: `sound_real.py`, `sound_ships.py`, `sound_guns.py`, `sound_special.py` (the gun houses' guns), `sound_abilities.py` (ship abilities), `sound_bosses.py` (bosses on foot), `sound_giants.py` (giant beasts), `sound_rest.py` (menus, loot, doors, mining, footwork, creatures), `sound_kit.py`; cuts and credits in `sound_src/`)
 - `score.py` + `score_epic.py` + `score_places.py` (music)
+- `credit_sign.py` (the credits sign ₢ in the text fonts)
 - `brand*.py` (icon, loading screens, logo)
 - `posters.py` + `posters_ads.py` (painted posters in the same style, no longer hung as adverts; `posters_ads.py` has the words of `ad_signs`)
 - `graffiti.py` (sprayed walls)
@@ -416,6 +417,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - museum → `g.museum` (what the museum at your base has a record of, the leviathan's bones and the hunts that bring them, what visitors pay)
 - pit (fights at the Last Call: the ladder, purses, stakes; the fight is `stations/pit_fight`)
 - heists (break-ins planned there: way in, crew, the bank)
+- casino_heist (`g.bigjob`: the heist on the Perihelion, planned at the Last Call; its money, stages, stills `godot/tools/heist_shot.gd`); below: `stations/casino_vault`, up in the hall: `stations/casino_watch`; models `art/voxel/pipeline/casino_vault.py` (vx_cav_*)
 - records_job → `records` (after a prison break: the job that deletes your Concord file or burns your page in the Clans' debt book, or smashes the glass that keeps your scent)
 - special_cargo → `special` (unstable ore, live animals, reactor cores: `KINDS`, cargo contract twists that ask for careful flying)
 - refinery (refining ore at a station: `WAYS`, batches)

@@ -154,7 +154,7 @@ func _front(wi: int) -> Control:
 	v.add_theme_constant_override("separation", 8)
 	row.add_child(v)
 	var cw := 190.0 if narrow else 280.0
-	var tiles: Array = [_hero(cw, "vx_find_cr", Style.GOLD, "Credits", g.fmt(float(g.S.credits)) + " CR", "%d plans owned" % g.plans.owned_count(), -1.0)]
+	var tiles: Array = [_hero(cw, "vx_find_cr", Style.GOLD, "Credits", "₢" + g.fmt(float(g.S.credits)), "%d plans owned" % g.plans.owned_count(), -1.0)]
 	for x in tiles:
 		x.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		v.add_child(x)
@@ -353,7 +353,7 @@ func build_insurance(body: VBoxContainer):
 		var cl: Label = ui.lbl("", 8, Style.TEXT)
 		ui.add_live(cl, func(): return "Your next ship is prepped in %d s" % int(float(g.S.get("relaunch", 0.0))))
 		cl.text = "Your next ship is prepped in %d s" % int(rl)
-		body.add_child(ui.hbox([cl, ui.btn("Expedite: %s CR" % g.fmt(g.pilot.expedite_fee()), func(): g.pilot.expedite(), false, "", 8)]))
+		body.add_child(ui.hbox([cl, ui.btn("Expedite: ₢%s" % g.fmt(g.pilot.expedite_fee()), func(): g.pilot.expedite(), false, "", 8)]))
 	var claims: Array = ow.st().claims
 	if not claims.is_empty():
 		body.add_child(ui.header("Claims"))
@@ -361,15 +361,15 @@ func build_insurance(body: VBoxContainer):
 			var cc: Dictionary = c
 			var nm := str(g.db.hull(int(cc.hull)).name)
 			var lab: Label = ui.lbl("", 8, Color.WHITE)
-			var txt := func(): return "%s: %s" % [nm, ("back in " + ow.clock(float(cc.left))) if bool(cc.paid) else ("unpaid, %s CR" % g.fmt(float(cc.fee)))]
+			var txt := func(): return "%s: %s" % [nm, ("back in " + ow.clock(float(cc.left))) if bool(cc.paid) else ("unpaid, ₢%s" % g.fmt(float(cc.fee)))]
 			ui.add_live(lab, txt)
 			lab.text = txt.call()
 			var row: HBoxContainer = ui.hbox([lab])
 			if not bool(cc.paid):
-				row.add_child(ui.btn("Pay %s CR" % g.fmt(float(cc.fee)), func(): ow.pay(cc); ui.refresh(), float(g.S.credits) < float(cc.fee), "", 8))
+				row.add_child(ui.btn("Pay ₢%s" % g.fmt(float(cc.fee)), func(): ow.pay(cc); ui.refresh(), float(g.S.credits) < float(cc.fee), "", 8))
 			else:
 				var lk: String = ow.rush_lock(cc)
-				row.add_child(ui.btn("Rush: %s CR" % g.fmt(ow.rush_fee(cc)), func(): ow.rush(cc); ui.refresh(), lk != "", lk, 8))
+				row.add_child(ui.btn("Rush: ₢%s" % g.fmt(ow.rush_fee(cc)), func(): ow.rush(cc); ui.refresh(), lk != "", lk, 8))
 			body.add_child(row)
 	body.add_child(ui.header("Your fleet"))
 	var gr := Page.grid(ui, 330.0, 3)
@@ -381,7 +381,7 @@ func build_insurance(body: VBoxContainer):
 		var n := int(e[1])
 		var ready: int = ow.ready_copies(i)
 		var stw: int = ow.stowed_total(i)
-		var chips: Array = [["Covered by the hire firm" if rented else ("Free starter" if ow.is_starter(i) else "Insured, claim %s CR" % g.fmt(ow.fee(i))), Style.GOOD]]
+		var chips: Array = [["Covered by the hire firm" if rented else ("Free starter" if ow.is_starter(i) else "Insured, claim ₢%s" % g.fmt(ow.fee(i))), Style.GOOD]]
 		if n > 1:
 			chips.append(["%d owned" % n, Style.CYAN])
 		if stw > 0:
@@ -446,14 +446,14 @@ func build_crew(body: VBoxContainer):
 		var lock: String = rl.hire_lock()
 		var n: int = rl.squad().size()
 		gr.add_child(Page.card(ui, cw, {"px": Vector2(84, 112), "col": Style.ACCENT, "title": "Dropship crew", "tag": "%d/%d" % [n, rl.seats()], "dim": lock != "" and n == 0,
-			"sub": "Fight beside you on foot. %s CR each per mission." % g.fmt(rl.SQUAD_FEE), "lines": [[lock, Style.DIM]] if lock != "" else [],
-			"acts": [ui.btn("Hire: %s CR" % g.fmt(rl.SQUAD_FEE), func(): rl.hire(), lock != "", lock, 8)]}.merged(Models.Job._folk(g, "pilot", 7, "rifle"))))
+			"sub": "Fight beside you on foot. ₢%s each per mission." % g.fmt(rl.SQUAD_FEE), "lines": [[lock, Style.DIM]] if lock != "" else [],
+			"acts": [ui.btn("Hire: ₢%s" % g.fmt(rl.SQUAD_FEE), func(): rl.hire(), lock != "", lock, 8)]}.merged(Models.Job._folk(g, "pilot", 7, "rifle"))))
 	var mc = g.get("merc")
 	if mc != null:
 		var wn: int = mc.st().wing.size()
 		gr.add_child(Page.card(ui, cw, {"px": Vector2(110, 80), "col": Style.CYAN, "title": "Wingmen", "tag": "%d/%d" % [wn, mc.WING_MAX], "bar": float(wn) / float(mc.WING_MAX),
-			"sub": "Fighters that fly with you. %s CR a minute each." % g.fmt(mc.WING_WAGE),
-			"acts": [ui.btn("Hire: %s CR" % g.fmt(mc.WING_HIRE), func(): mc.hire_wingman(), wn >= mc.WING_MAX or float(g.S.credits) < mc.WING_HIRE, "", 8),
+			"sub": "Fighters that fly with you. ₢%s a minute each." % g.fmt(mc.WING_WAGE),
+			"acts": [ui.btn("Hire: ₢%s" % g.fmt(mc.WING_HIRE), func(): mc.hire_wingman(), wn >= mc.WING_MAX or float(g.S.credits) < mc.WING_HIRE, "", 8),
 				ui.btn("Dismiss", func(): mc.dismiss_wingmen(), wn == 0, "", 8)]}.merged(Models.of("misc", "wing"))))
 	var bs = g.get("base")
 	if bs != null:
@@ -476,7 +476,7 @@ func _hauler_card(cw: float) -> PanelContainer:
 	var n: int = bs.hold_n(h) if not h.is_empty() else 0
 	return Page.card(ui, cw, {"px": Vector2(110, 80), "col": Style.GOLD, "title": "Hauler", "tag": "%d/%d aboard" % [n, bs.HAUL_CAP] if not h.is_empty() else "", "bar": float(n) / float(bs.HAUL_CAP),
 		"sub": "Takes your ore home from far fields." if hl == "" or not h.is_empty() else hl,
-		"acts": [ui.btn("Rent: %s CR" % g.fmt(bs.rent_cost()), func(): bs.call_hauler(false), hl != "" or float(g.S.credits) < bs.rent_cost(), "A hauler and crew for this run", 8),
+		"acts": [ui.btn("Rent: ₢%s" % g.fmt(bs.rent_cost()), func(): bs.call_hauler(false), hl != "" or float(g.S.credits) < bs.rent_cost(), "A hauler and crew for this run", 8),
 			ui.btn("Send home", func(): bs.send_home(h), h.is_empty() or n == 0, "Fly the load to your base", 8)]}.merged(Models.of("misc", "hauler")))
 
 ## Your own vehicles parked at the base: bring some along for a run.
@@ -547,7 +547,7 @@ func _smuggling(body: VBoxContainer):
 		body.add_child(ui.header("Paperwork"))
 		body.add_child(ui.wrap_lbl("Your warrant has not reached the rest of %s space yet, and the clerks here are for sale." % g.law.law_title(g.law.wide_key(si)), 8, Style.DIM, _w()))
 		var docked: bool = g.merchant.docked()
-		body.add_child(_left(ui.btn("Lose the paperwork: %s CR" % g.fmt(pp), func(): sm.lose_paperwork(si); ui.refresh(),
+		body.add_child(_left(ui.btn("Lose the paperwork: ₢%s" % g.fmt(pp), func(): sm.lose_paperwork(si); ui.refresh(),
 			not docked or float(g.S.credits) < pp, "Dock here first" if not docked else "Stops the warrant spreading", 8)))
 	var rows: Array = []
 	for k in sm.contacts():
@@ -591,7 +591,7 @@ func build_ships(body: VBoxContainer):
 			var h: Dictionary = g.db.hull(i)
 			var own: bool = g.S.hull_owned.has(i)
 			var cls := str(h.get("cls", "S")).to_upper()
-			gr.add_child(_ship_tile(i, Page.cell_w(gr), {"tag": "OWNED" if own else g.laurels.tag(i) if g.laurels.earned_only(i) else g.fmt(g.purchases.hull_cost(i)) + " CR", "tag_col": Style.GOOD if own else Style.GOLD,
+			gr.add_child(_ship_tile(i, Page.cell_w(gr), {"tag": "OWNED" if own else g.laurels.tag(i) if g.laurels.earned_only(i) else "₢" + g.fmt(g.purchases.hull_cost(i)), "tag_col": Style.GOOD if own else Style.GOLD,
 				"sub": str(h.get("role", "")) if own or not h.has("earned") else str(h.earned), "tip": str(h.get("desc", "")) + ("" if own or g.hull_lock(i) == "" else "\n" + g.hull_lock(i)),
 				"chips": [[str(ui.w_ship.CLASS_NAMES.get(cls, cls)).capitalize(), Style.CYAN], ["Cargo %d" % int(h.get("cargo", 10)), Style.DIM], ["Speed %d" % int(200.0 * float(h.get("spd", 1.0))), Style.DIM]]}))
 

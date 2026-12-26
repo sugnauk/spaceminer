@@ -224,7 +224,7 @@ class Harbour extends "res://src/stations/char_panels.gd".Base:
 		if price <= 0.0:
 			action("%s: %s" % [what, none.to_lower()], func(): pass, true, none, false)
 			return
-		action("%s: %s CR" % [what, g.fmt(price)], func():
+		action("%s: ₢%s" % [what, g.fmt(price)], func():
 			cb.call()
 			g.audio.play("purchase", Vector2.ZERO, -4.0)
 			rebuild(), cr < price, "Not enough credits" if cr < price else "", cr >= price)

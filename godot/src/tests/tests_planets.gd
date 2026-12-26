@@ -773,7 +773,7 @@ func test_outpost_stores():
 func _guns_and_ships(sc):
 	ok(sc.store.ships.size() == 2, "two full-size ships in the yard (%d)" % sc.store.ships.size())
 	var term: Dictionary = sc.kiosks.filter(func(k): return k.has("hull"))[1]
-	ok(int(term.hull) == int(sc.store.ships[1].hull) and str(term.label).contains("CR"), "the terminal by a ship names it and its price (%s)" % str(term.label))
+	ok(int(term.hull) == int(sc.store.ships[1].hull) and str(term.label).contains("₢"), "the terminal by a ship names it and its price (%s)" % str(term.label))
 	sc.use_kiosk(term)
 	ok(sc.modal != null and int(sc.modal.list()[sc.modal.sel].key) == int(term.hull), "and opens the yard on that ship")
 	if sc.modal != null:

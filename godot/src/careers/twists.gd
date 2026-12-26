@@ -250,7 +250,7 @@ func _step_distress(o: Dictionary, wi: int, pos: Vector2, dt: float):
 	var pay := tw_pay(o)
 	g.earn(pay)
 	if not g.smoke:
-		g.notify("You took the stranded crew aboard: +%s CR" % g.fmt(pay), Color("#8fe07a"))
+		g.notify("You took the stranded crew aboard: +₢%s" % g.fmt(pay), Color("#8fe07a"))
 
 ## What answering a distress call pays.
 func tw_pay(o: Dictionary) -> float:
@@ -290,9 +290,9 @@ func line(o: Dictionary) -> Dictionary:
 				"":
 					var d := int(g.S.player.distance_to(o.tw_p) / 10.0) if int(g.S.current) == int(o.get("planet", -1)) else -1
 					var left := int(float(o.get("tw_left", 0.0)))
-					return {"text": "Optional: answer the distress call%s  (%d:%02d left)  +%s CR" % [("  %d m" % d) if d >= 0 else "", left / 60, left % 60, g.fmt(tw_pay(o))], "state": "bonus"}
+					return {"text": "Optional: answer the distress call%s  (%d:%02d left)  +₢%s" % [("  %d m" % d) if d >= 0 else "", left / 60, left % 60, g.fmt(tw_pay(o))], "state": "bonus"}
 				"met":
-					return {"text": "Answered the distress call  +%s CR" % g.fmt(tw_pay(o)), "state": "met"}
+					return {"text": "Answered the distress call  +₢%s" % g.fmt(tw_pay(o)), "state": "met"}
 				"lure":
 					return {"text": "The distress call was a pirate lure", "state": "missed"}
 			return {"text": "The distress call went unanswered", "state": "missed"}
@@ -312,7 +312,7 @@ func debrief(o: Dictionary) -> String:
 		"distress":
 			match str(o.get("tw_end", "")):
 				"met":
-					return "⚑ Twist: you answered a distress call (+%s CR)" % g.fmt(tw_pay(o))
+					return "⚑ Twist: you answered a distress call (+₢%s)" % g.fmt(tw_pay(o))
 				"lure":
 					return "⚑ Twist: you flew into a pirate lure and lived"
 			return "⚑ Twist: a distress call went unanswered"

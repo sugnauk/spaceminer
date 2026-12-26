@@ -184,7 +184,7 @@ func choose_base():
 	cv.add_child(ui.lbl(str(o.name), 10, ui.C_TEXT))
 	cv.add_child(ui.lbl("%s system  ·  planet %s  ·  %s space" % [str(g.db.systems[si].name), str(g.db.planets[g.universe.station_planet(si)].name), g.universe.security_name(si)], 8, ui.C_CYAN))
 	cv.add_child(ui.wrap_lbl(str(o.desc), 8, ui.C_DIM, 600))
-	cv.add_child(ui.wrap_lbl("You can move your base to another system once you have earned %s CR in all." % g.fmt(g.home.RELOCATE_AT), 8, ui.C_GOLD, 600))
+	cv.add_child(ui.wrap_lbl("You can move your base to another system once you have earned ₢%s in all." % g.fmt(g.home.RELOCATE_AT), 8, ui.C_GOLD, 600))
 	v.add_child(card)
 	v.add_child(ui.spacer(4))
 	v.add_child(ui.wrap_lbl("The tutorial shows you round your base, takes you on an easy first job, then to the nearest station to spend your pay.", 8, ui.C_TEXT, 620))

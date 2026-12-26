@@ -259,7 +259,7 @@ func sell_out(m: Dictionary, loot_note := "") -> float:
 	if g.get("goals") != null:
 		g.goals.push_card({"kind": "debrief", "title": str(m.get("name", "Contract")), "from": str(who.name), "credits": p, "bonus": 0.0,
 			"lines": [debrief(m)], "thanks": str(answer_of(m).say)})
-	g.notify("Paid by %s: +%s CR%s" % [str(who.name), g.fmt(p), loot_note] if p > 0.0 else "%s got away, and nobody is paying you" % str(who.name), Color("#f6e3a6"))
+	g.notify("Paid by %s: +₢%s%s" % [str(who.name), g.fmt(p), loot_note] if p > 0.0 else "%s got away, and nobody is paying you" % str(who.name), Color("#f6e3a6"))
 	if m.has("run"):
 		g.runs.on_ground(m, false)
 	return p
@@ -273,7 +273,7 @@ func debrief(m: Dictionary) -> String:
 	if bool(a.get("needs", false)) and not bool(m.get("dil_ok", false)):
 		return t + ", but they didn't get out"
 	var d := pay(m) - float(m.get("reward", 0.0))
-	return t if absf(d) < 1.0 else "%s (%s%s CR)" % [t, "+" if d > 0.0 else "-", g.fmt(absf(d))]
+	return t if absf(d) < 1.0 else "%s (%s₢%s)" % [t, "+" if d > 0.0 else "-", g.fmt(absf(d))]
 
 # ------------------------------------------------------------------ after
 
@@ -425,7 +425,7 @@ func step():
 		g.legacy.deed("choice", g.db.system_of(int(d.wi)), "", "", 1, "client:found|" + str(d.name))
 		_syndicates(d, -40.0, "faked a death")
 		g.comms.say("Your client", "BLACK MARKET", "I saw %s this morning, eating breakfast. I've taken back half of what I paid you. Don't call for a while." % str(d.name), Color("#ff8a7a"), true)
-		g.notify("The faked death came out: -%s CR, and the Black Market is shut to you for a while" % g.fmt(back), Color("#ff8a4a"))
+		g.notify("The faked death came out: -₢%s, and the Black Market is shut to you for a while" % g.fmt(back), Color("#ff8a4a"))
 
 ## legacy.gd gossip(): lines for a choice, "<offer>:<answer>|<name>".
 func talk(a: String) -> Array:

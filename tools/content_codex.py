@@ -64,8 +64,8 @@ ACHIEVEMENTS_V27 = [
  # trade and hauling
  _a("haul1", "On the clock", "Deliver a cargo haul contract.", "Trade & hauling", "bronze", "hauls", 1),
  _a("haul25", "Freight runner", "Deliver 25 cargo haul contracts.", "Trade & hauling", "silver", "hauls", 25),
- _a("profit100k", "In the black", "Make 100,000 CR of trading profit.", "Trade & hauling", "silver", "profit", 100000),
- _a("profit1m", "Market maker", "Make 1,000,000 CR of trading profit.", "Trade & hauling", "gold", "profit", 1000000),
+ _a("profit100k", "In the black", "Make ₢100,000 of trading profit.", "Trade & hauling", "silver", "profit", 100000),
+ _a("profit1m", "Market maker", "Make ₢1,000,000 of trading profit.", "Trade & hauling", "gold", "profit", 1000000),
  # salvage and exploration
  _a("salvage10", "Scrap hand", "Strip 10 wrecks.", "Salvage & exploration", "bronze", "salvaged", 10),
  _a("salvage100", "Boneyard king", "Strip 100 wrecks.", "Salvage & exploration", "silver", "salvaged", 100),
@@ -76,13 +76,13 @@ ACHIEVEMENTS_V27 = [
  _a("chart1", "Cartographer", "Chart a new system.", "Salvage & exploration", "bronze", "charted", 1),
  _a("chart10", "Deep charts", "Chart 10 systems.", "Salvage & exploration", "gold", "charted", 10),
  _a("signals10", "Signal chaser", "Resolve 10 scanner signals.", "Salvage & exploration", "bronze", "signals", 10),
- _a("data50k", "Data broker", "Sell 50,000 CR of exploration data.", "Salvage & exploration", "silver", "data_sold", 50000),
+ _a("data50k", "Data broker", "Sell ₢50,000 of exploration data.", "Salvage & exploration", "silver", "data_sold", 50000),
  _a("codex25", "Archivist", "Fill in 25 codex entries.", "Salvage & exploration", "bronze", "codex", 25),
  _a("codex60", "Loremaster", "Fill in 60 codex entries.", "Salvage & exploration", "silver", "codex", 60),
  _a("codex_all", "Encyclopaedia Beltica", "Fill in every codex entry.", "Salvage & exploration", "gold", "codex_left", 0),
  # the underworld
  _a("smuggle1", "Under the counter", "Sell contraband.", "Underworld", "bronze", "smuggled", 1),
- _a("smuggle100k", "Kingpin", "Earn 100,000 CR from contraband.", "Underworld", "gold", "smuggled", 100000),
+ _a("smuggle100k", "Kingpin", "Earn ₢100,000 from contraband.", "Underworld", "gold", "smuggled", 100000),
  _a("backroom5", "Off the books", "Finish 5 back-room contracts.", "Underworld", "silver", "ground_illegal", 5),
  _a("boarded1", "Boarding party", "Board a ship and take what's inside.", "Underworld", "bronze", "boarded", 1),
  # crew and rescue
@@ -896,7 +896,7 @@ CODEX = [
     "Every faction ranks you from Hostile to Honoured. Their work raises it; crimes against them lower it. Higher ranks open job lines, Priority and Elite contracts, and discounts at their stations.",
     "Change your standing with a faction."),
  _c("guide_war", "guide", "Going to war, and calling it off",
-    "Once you declare war on a side it stays Hostile, whatever favours you do it. The way out is a truce: 25,000 CR, paid from the Contracts app. They go back to Unfriendly, the friends who stood with you think less of you, and you can choose an enemy again. Everyone in the cluster has a price for peace. The Clans at least print theirs.",
+    "Once you declare war on a side it stays Hostile, whatever favours you do it. The way out is a truce: ₢25,000, paid from the Contracts app. They go back to Unfriendly, the friends who stood with you think less of you, and you can choose an enemy again. Everyone in the cluster has a price for peace. The Clans at least print theirs.",
     "Declare war on somebody."),
  _c("guide_trade", "guide", "Trading and hauling",
     "Buy low at one station, sell high at another, and watch market events push prices around. Haul contracts pay to move someone else's cargo; deliver on time and keep it intact.",

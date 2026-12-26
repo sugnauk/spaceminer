@@ -345,7 +345,7 @@ func step(dt: float):
 		if mk > 0.0 and drive() < DRIVE_TANK - 0.5:
 			var spent := refuel_drive(mk)
 			if spent > 0.0 and drive() >= DRIVE_TANK - 0.5:
-				g.notify("Drive fuel topped up (%s CR)" % g.fmt(spent), Color("#9fe8ff"))
+				g.notify("Drive fuel topped up (₢%s)" % g.fmt(spent), Color("#9fe8ff"))
 	var s := site_here()
 	if not s.is_empty():
 		var ss := site_state(s.id)
@@ -423,7 +423,7 @@ func travel_lock(to_wi: int) -> String:
 		return "Not enough drive fuel (%d needed)" % int(ceil(drive_cost(to_wi)))
 	var tl := toll_cost(to_wi)
 	if tl > 0.0 and float(g.S.credits) + 0.001 < tl:
-		return "Can't pay the highway toll (%s CR)" % g.fmt(tl)
+		return "Can't pay the highway toll (₢%s)" % g.fmt(tl)
 	return ""
 
 ## Travel to a planet the way the player does: lightspeed inside the system,
@@ -467,7 +467,7 @@ func go(to_wi: int, spooled := false) -> bool:
 	if started:
 		if tl > 0.0:
 			g.S.credits = float(g.S.credits) - tl
-			g.notify("Highway toll paid: %s CR" % g.fmt(tl), Color("#9fe8ff"))
+			g.notify("Highway toll paid: ₢%s" % g.fmt(tl), Color("#9fe8ff"))
 		burn(to_wi, fuel)
 		start_cooldown()
 		# passage catches: ambush, hull wear, slow recharge (routes.gd)

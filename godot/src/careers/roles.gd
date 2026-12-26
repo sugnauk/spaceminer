@@ -113,7 +113,7 @@ func hire() -> bool:
 			break
 		name = SQUAD_NAMES[(SQUAD_NAMES.find(name) + 1) % SQUAD_NAMES.size()]
 	squad().append({"name": name})
-	g.notify("%s signs on for your next mission (%s CR)" % [name, g.fmt(SQUAD_FEE)], Color("#8fe07a"))
+	g.notify("%s signs on for your next mission (₢%s)" % [name, g.fmt(SQUAD_FEE)], Color("#8fe07a"))
 	return true
 
 ## Crew who board with you: only as many as this hull has seats.
@@ -133,7 +133,7 @@ func squad_back(down: int, done: bool):
 		else:
 			var bill := DOWN_BILL * down
 			g.S.credits = float(g.S.credits) - bill
-			g.notify("Medical bill for %d downed crew: -%s CR" % [down, g.fmt(bill)], Color("#ffb347"))
+			g.notify("Medical bill for %d downed crew: -₢%s" % [down, g.fmt(bill)], Color("#ffb347"))
 	if done:
 		st().missions = int(st().missions) + 1
 		st().squad = []
@@ -236,7 +236,7 @@ func rescue(id: int) -> Dictionary:
 
 func describe(r: Dictionary) -> String:
 	var who := ("escape pod with %d aboard" % int(r.n)) if r.pod else ("%d stranded pilot%s" % [int(r.n), "" if int(r.n) == 1 else "s"])
-	return "%s off %s (%s CR, %s with a med bay)" % [who, str(g.db.planets[int(r.wi)].name), g.fmt(float(r.pay)), g.fmt(float(r.pay) * LIFELINE_BONUS)]
+	return "%s off %s (₢%s, %s with a med bay)" % [who, str(g.db.planets[int(r.wi)].name), g.fmt(float(r.pay)), g.fmt(float(r.pay) * LIFELINE_BONUS)]
 
 func accept(id: int) -> bool:
 	var wi := int(g.S.current)
@@ -275,7 +275,7 @@ func step_rescues(docked: bool):
 			st().rescued = int(st().rescued) + int(r.n)
 			st().rescue_pay = float(st().rescue_pay) + pay
 			g.bus.emit_event("contract", {"id": "rescue:%d" % int(r.id), "kind": "rescue", "state": "done", "pay": pay, "grade": tier_of(r)})
-			g.notify("Survivors delivered: +%s CR%s" % [g.fmt(pay), " (med bay bonus)" if pay > float(r.pay) else ""], Color("#8fe07a"))
+			g.notify("Survivors delivered: +₢%s%s" % [g.fmt(pay), " (med bay bonus)" if pay > float(r.pay) else ""], Color("#8fe07a"))
 
 func _on_destroyed(info: Dictionary):
 	if str(info.get("who", "")) != "player":
@@ -329,7 +329,7 @@ func hud_text() -> String:
 
 func career_lines() -> Array:
 	var s := st()
-	var out: Array = ["Rescue and crew", "Survivors rescued %d (%s CR)  //  crewed missions %d  //  crew revived %d" % [int(s.rescued), g.fmt(float(s.rescue_pay)), int(s.missions), int(s.revives)]]
+	var out: Array = ["Rescue and crew", "Survivors rescued %d (₢%s)  //  crewed missions %d  //  crew revived %d" % [int(s.rescued), g.fmt(float(s.rescue_pay)), int(s.missions), int(s.revives)]]
 	for r in rescues():
 		out.append(("Aboard: " if r.aboard else "Rescue call: ") + describe(r))
 	if not squad().is_empty():

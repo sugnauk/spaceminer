@@ -219,7 +219,7 @@ func step(dt: float):
 	elif float(deal.t) >= HAND:
 		var got: float = g.btrade.dealt(si, str(deal.k), int(deal.n))
 		g.audio.play("purchase", Vector2.ZERO, -4.0)
-		g.notify("%s pays for %d %s: +%s CR" % [who(), int(deal.n), str(g.btrade.goods()[str(deal.k)].name), g.fmt(got)], Color("#ffd27a"))
+		g.notify("%s pays for %d %s: +₢%s" % [who(), int(deal.n), str(g.btrade.goods()[str(deal.k)].name), g.fmt(got)], Color("#ffd27a"))
 		deal = {}
 
 func _caught():
@@ -307,8 +307,8 @@ class Panel_ extends "res://src/stations/char_panels.gd".Base:
 			var room_: int = bt.room(dl.si, k)
 			var have: int = bt.spare(k)
 			var n := mini(room_, have)
-			var b: Button = g.ui.btn("Hand over %d: %s CR" % [n, g.fmt(bt.dealer_price(k) * n)] if n > 0 else "Nothing to hand over" if have <= 0 else "Come back later", _hand.bind(k, n), n <= 0, "", 8)
-			Fence.ware(self, stage, k, ["%s CR each. Wants %d, you carry %d." % [g.fmt(bt.dealer_price(k)), room_, have]], [b])
+			var b: Button = g.ui.btn("Hand over %d: ₢%s" % [n, g.fmt(bt.dealer_price(k) * n)] if n > 0 else "Nothing to hand over" if have <= 0 else "Come back later", _hand.bind(k, n), n <= 0, "", 8)
+			Fence.ware(self, stage, k, ["₢%s each. Wants %d, you carry %d." % [g.fmt(bt.dealer_price(k)), room_, have]], [b])
 		stage.finish()
 		box.add_child(para("It takes a moment to change hands. If a guard sees it you lose the goods and are reported, so watch which way they face.", Style.DIM))
 		build_footer()

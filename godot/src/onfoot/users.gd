@@ -57,7 +57,7 @@ func ask(u: Dictionary) -> String:
 	var nm := str(g.btrade.goods()[u.k].name)
 	if g.btrade.spare(str(u.k)) <= 0:
 		return "%s. You have no %s" % [ASK[u.k], nm]
-	return "%s. One %s for %s CR" % [ASK[u.k], nm, g.fmt(g.btrade.user_price(str(u.k)))]
+	return "%s. One %s for ₢%s" % [ASK[u.k], nm, g.fmt(g.btrade.user_price(str(u.k)))]
 
 func sell(u: Dictionary) -> bool:
 	var got: float = g.btrade.feed(str(u.key), str(u.k))
@@ -66,7 +66,7 @@ func sell(u: Dictionary) -> bool:
 		return false
 	u.t = 0.0
 	g.audio.play("gun_gulp", Vector2.ZERO, -5.0)
-	g.notify("One %s: +%s CR" % [str(g.btrade.goods()[u.k].name), g.fmt(got)], Color("#ffd27a"))
+	g.notify("One %s: +₢%s" % [str(g.btrade.goods()[u.k].name), g.fmt(got)], Color("#ffd27a"))
 	return true
 
 func step(dt: float):
