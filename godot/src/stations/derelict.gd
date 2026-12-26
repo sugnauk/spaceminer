@@ -1307,6 +1307,8 @@ func player_look() -> Dictionary:
 
 func player_pose() -> String:
 	var act: String = acts.pose()
+	if act == "" and get("pets") != null:
+		act = get("pets").pose()
 	if act != "":
 		return act
 	if pair.pose() != "":

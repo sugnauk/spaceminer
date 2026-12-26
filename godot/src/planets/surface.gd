@@ -130,6 +130,7 @@ var store = null                  # the walk-in flagship stores of an outpost (f
 var shopkeep                      # what the shopkeepers do (stations/shopkeep.gd)
 var keepers: Array = []           # v0.94 shopkeepers behind the city counters
 var street = null                 # a job in a city's streets: tail, chase, witness (street_jobs.gd)
+var pets = null                   # the animals people keep (town_pets.gd)
 var mingle = null                 # who stops to talk (city_company.gd)
 var regulars = null               # those who are always here and know you (stations/regulars.gd)
 var moves := RoomMoves.new()      # machines, stalls and dishes that move
@@ -321,6 +322,8 @@ func setup(game, o := {}):
 		if day != null and not outpost_day:
 			_regulars()
 		mingle = CityCompany.new(self)
+		if contract.is_empty() and giant == null and (outpost_day or str(map.kind) == "city"):
+			pets = load("res://src/planets/town_pets.gd").new(self)
 	add_child(hud)
 	suit = SuitHud.new(g)
 	hud.add_child(suit)
@@ -1554,6 +1557,8 @@ func _process(dt: float):
 		if regulars != null:
 			regulars.step(dt, player.p, hush)
 	fauna.step(dt)
+	if pets != null:
+		pets.step(dt)
 	if giant != null:
 		giant.step(dt)
 	if not calm:
@@ -2162,6 +2167,10 @@ func update_near():
 		near = g.crew.beside(self, npcs)
 		if near != null:
 			prompt = g.controls.prompt("interact") + " Talk to %s  ·  %s" % [str(near.c.name), str(near.what)]
+		var pet = pets.near() if pets != null else null
+		if pet != null and (near == null or float(pet.d) < (near.p as Vector2).distance_to(p)):
+			near = pet
+			prompt = g.controls.prompt("interact") + " %s  ·  %s" % [str(pet.what), str(pet.name)]
 
 func interact():
 	if near == null:
@@ -2170,6 +2179,9 @@ func interact():
 		return
 	if str(near.kind).begins_with("mech_"):
 		mech.interact(near)
+		return
+	if near.has("pet"):
+		pets.pet(near.pet)
 		return
 	if str(near.kind) == "person":
 		CrewUI.talk_to(g, self, near)
@@ -2506,6 +2518,8 @@ func draw_room(v):
 		day.draw(v)
 	flora.draw(v)
 	fauna.draw(v)
+	if pets != null:
+		pets.draw(v)
 	if giant != null:
 		giant.draw(v)
 	if survey != null:
@@ -2668,6 +2682,8 @@ func draw_shade():
 	if day != null:
 		day.shade(shade)
 	fauna.shade()
+	if pets != null:
+		pets.shade(func(p, r): _shadow(p, r))
 	if giant != null:
 		giant.shade()
 	for o in ore_nodes:
