@@ -287,6 +287,13 @@ func _pets(sc, pets, wall: Callable, where: String):
 	var by = pets.near()
 	ok(by != null and str(by.what).begins_with("Pet the"), "%s: you can pet one" % where)
 	if by != null:
+		sc.update_near()                 # and through the use key, unless something else is nearer
+		if sc.near == null and sc.has_method("meet_near"):
+			sc.near = sc.meet_near()
+		print("%s: the use key has %s" % [where, sc.near.get("title", sc.near.get("kind", "")) if sc.near is Dictionary else sc.near])
+		if sc.near is Dictionary and sc.near.has("pet"):
+			sc.interact()
+			ok(is_same(pets.hand.get("a"), by.pet), "the use key pets it")
 		pets.pet(by.pet)
 		ok(pets.pose().begins_with("act:") and pets.near() == null, "with your hand out")
 		for i in range(40):

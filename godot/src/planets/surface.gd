@@ -2176,10 +2176,10 @@ func update_near():
 		near = g.crew.beside(self, npcs)
 		if near != null:
 			prompt = g.controls.prompt("interact") + " Talk to %s  ·  %s" % [str(near.c.name), str(near.what)]
-		var pet = pets.near() if pets != null else null
-		if pet != null and (near == null or float(pet.d) < (near.p as Vector2).distance_to(p)):
-			near = pet
-			prompt = g.controls.prompt("interact") + " %s  ·  %s" % [str(pet.what), str(pet.name)]
+	var pet = pets.near() if pets != null and modal == null and pfly == null and (near == null or near.has("p") and str(near.kind) == "person") else null
+	if pet != null and (near == null or float(pet.d) < (near.p as Vector2).distance_to(p)):
+		near = pet
+		prompt = g.controls.prompt("interact") + " %s  ·  %s" % [str(pet.what), str(pet.name)]
 
 func interact():
 	if near == null:
