@@ -394,7 +394,8 @@ def paint(key):
         i = np.argwhere(s.g > 0)
         j = i + o
         a, w = plain[tuple(j.T)], new[tuple(j.T)]
-        hit = (a == s.g[tuple(i.T)]) & (a != w)
+        roof = s.shape[2] - 1 - (s.g[:, :, ::-1] > 0).argmax(axis=2)
+        hit = (a == s.g[tuple(i.T)]) & (a != w) & (i[:, 2] < roof[i[:, 0], i[:, 1]])      # the top is never touched
         i, w = i[hit], w[hit]
         kept[s.name + ":at"] = np.ravel_multi_index(tuple(i.T), s.g.shape).astype(np.uint32)
         kept[s.name + ":was"] = s.g[tuple(i.T)].astype(np.uint8)

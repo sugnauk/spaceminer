@@ -3,7 +3,7 @@
 A row says what the ship does for a living: a bomber has bomb doors, a hauler
 its freight lift, a miner its ore doors, a carrier its drone wells. Lengths
 are hull units from the middle, x forward, y to both sides. GEAR (the feet of
-the landing gear, from landing_gear.gd) is in belly_gear.json; belly_sheet.gd
+the landing gear, from landing_gear.gd) is in belly_gear.json; tools/belly_gear.gd
 writes it again when a hull or its legs change.
 """
 from belly_plan import text as T
