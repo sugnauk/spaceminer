@@ -762,7 +762,7 @@ func effect_text(b: Dictionary) -> String:
 	for e in effects(b):
 		bits.append("%s %+d" % [e[0], int(e[1])])
 	if float(b.get("credits", 0.0)) > 0.0:
-		bits.append("+%s CR" % g.fmt(float(b.credits)))
+		bits.append("+₢%s" % g.fmt(float(b.credits)))
 	bits.append_array(promises(b))
 	return " · ".join(bits)
 

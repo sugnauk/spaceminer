@@ -381,7 +381,7 @@ func trip(r: Dictionary, convoy := false) -> Dictionary:
 		# v0.47: the port that lost the load runs short
 		if g.get("merchant") != null and g.universe.has_station(int(r.to)):
 			g.merchant.raid_shortage(g.db.system_of(int(r.to)))
-	r.last = "%s %d for %s CR, +%d %s%s" % ["Convoy sold" if convoy else "Sold", int(out.sold), g.fmt(credits), got, g.ftech.GOODS[fac].name, ", %d stolen" % stolen if stolen > 0 else ""]
+	r.last = "%s %d for ₢%s, +%d %s%s" % ["Convoy sold" if convoy else "Sold", int(out.sold), g.fmt(credits), got, g.ftech.GOODS[fac].name, ", %d stolen" % stolen if stolen > 0 else ""]
 	return out
 
 ## Freighters wait at port once this many trips are unclaimed.

@@ -69,9 +69,11 @@ func fresh():
 	g.life.rng.seed = 90210       # the animals of space: who goes where, what a body gives
 	g.life.clear()
 	g.flutter.clear()
+	g.drifter.clear()
 	g.bhunts.rng.seed = 2929      # the big hunt: who turns up in the wild, what Hedda says
 	g.runs.rng.seed = 7273        # linked runs: their contacts, places and guards
 	g.smuggling.rng.seed = 6565   # bribes and contact runs
+	g.drops.rng.seed = 7741      # mid-space drop-offs
 	g.auctions.rng.seed = 4646     # ship auctions: how long rivals think
 	g.auctions.bid = {}
 	g.people.rng.seed = 1003      # rival hunts and freight runs (10.3)
@@ -199,6 +201,7 @@ const GROUPS := {
 	"aboard": "res://src/tests/tests_aboard.gd",
 	"crime": "res://src/tests/tests_crime.gd",
 	"trade": "res://src/tests/tests_trade.gd",
+	"drops": "res://src/tests/tests_drops.gd",
 	"highs": "res://src/tests/tests_highs.gd",
 	"sraid": "res://src/tests/tests_raid_deck.gd",
 	"dens": "res://src/tests/tests_dens.gd",

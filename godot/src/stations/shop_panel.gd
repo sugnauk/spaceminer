@@ -171,7 +171,7 @@ func refresh():
 	var UI = g.ui
 	var dt := get_process_delta_time()
 	nope_t = maxf(0.0, nope_t - dt)
-	credits.text = g.fmt(float(g.S.credits)) + " CR"
+	credits.text = "₢" + g.fmt(float(g.S.credits))
 	hint.position.y = get_viewport_rect().size.y - 30
 	hint.visible = not g.touch     # on touch the stick, USE and the bar say it
 	# prompts follow the device in use (keyboard or pad)

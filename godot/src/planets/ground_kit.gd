@@ -160,7 +160,7 @@ func recover() -> String:
 			g.S.credits = float(g.S.credits) - fee
 			r.wrecked = false
 			r.hp = 1.0
-			note = ("%s · " % note if note != "" else "") + "Mech patched up (%s CR)" % g.fmt(fee)
+			note = ("%s · " % note if note != "" else "") + "Mech patched up (₢%s)" % g.fmt(fee)
 	return note
 
 # ------------------------------------------------------------------ shop
@@ -207,7 +207,7 @@ func buy(key: String) -> bool:
 		return false
 	var price := float(d.price)
 	if float(g.S.credits) < price:
-		g.notify("You need %s CR" % g.fmt(price), Color("#ff8a4a"))
+		g.notify("You need ₢%s" % g.fmt(price), Color("#ff8a4a"))
 		return false
 	g.S.credits = float(g.S.credits) - price
 	if key == "mech":

@@ -3,10 +3,10 @@ extends "res://src/tests/tests_fields.gd"
 ## the board, the ground (big_gen.gd), the Burro's work and each way through.
 
 func suites() -> Array:
-	return [test_big_board, test_big_ground, test_base_ways, test_base_burro, test_base_posts, test_base_wants, test_ship_ground, test_ship_ways, test_ship_crews, test_ship_wants]
+	return [test_big_board, test_big_ground, test_base_ways, test_base_burro, test_base_posts, test_base_wants, test_base_life, test_base_alarm, test_base_people, test_base_dogs, test_ship_ground, test_ship_ways, test_ship_crews, test_ship_wants]
 
 func _start(ty: String, sv := "", patch := {}, illegal := false) -> Variant:
-	return super(ty, sv, {"night": null}.merged(patch, true), illegal)
+	return super(ty, sv, {"night": null, "dawn": null, "storm": null}.merged(patch, true), illegal)
 
 func _hold_on(room, secs: float):
 	room.interact()
@@ -119,7 +119,8 @@ func test_base_posts():
 	var room = _start("assault", "plans")
 	var j = room.street.job
 	var nests: Array = room.enemies.filter(func(e): return e.get("nest", false))
-	ok(nests.size() == 2 and room.enemies.size() == 14, "a first base has twelve people and two gun nests (%d, %d)" % [room.enemies.size(), nests.size()])
+	var dogs: Array = room.enemies.filter(func(e): return e.has("dog"))
+	ok(nests.size() == 2 and dogs.size() == 1 and room.enemies.size() == 18, "a first base has twelve people, three more off duty, a dog and two gun nests (%d, %d)" % [room.enemies.size(), nests.size()])
 	ok(room.enemies.all(func(e): return str(e.state) == "patrol") and room.see_r() < 420.0, "and nobody has noticed you")
 	_run(room, 10.0, func(): _safe(room))
 	ok(room.enemies.all(func(e): return str(e.state) == "patrol"), "they don't see your ship land")
@@ -355,3 +356,101 @@ func test_ship_wants():
 	ok(j.mine == 5 and j.stage == "out", "five are enough")
 	p = _go_home(room)
 	ok(p[0] and p[1] >= p[2] * 0.99, "and pay in full")
+
+# --------------------------------------------------- their day (base_life.gd)
+
+func _busy(room, what := "") -> Array:
+	return _foes(room).filter(func(e): return room.life.doing(e) != "" and (what == "" or room.life.doing(e) == what))
+
+func test_base_life():
+	for when in ["dusk", "dawn", "night"]:
+		var room = _start("assault", "plans", {} if when == "dusk" else {when: true})
+		var l = room.life
+		ok(l.hour == when and _busy(room).size() >= 5, "%s: they have things to do (%d)" % [when, _busy(room).size()])
+		var asleep := _busy(room, "sleep").size()
+		ok(asleep == {"dusk": 0, "dawn": 1, "night": 3}[when], "%s: %d asleep" % [when, asleep])
+		ok(_foes(room).filter(func(e): return int(e.room) == 3 and not e.has("life") and str(e.role) != "turret").size() >= 1, "%s: the gate is still watched" % when)
+		_run(room, 70.0, func(): _safe(room))
+		ok(_foes(room).all(func(e): return str(e.state) == "patrol"), "%s: a minute goes by and nobody minds you" % when)
+	var room = _start("assault", "plans", {"night": true})
+	var e: Dictionary = _busy(room, "sleep")[0]
+	_at(room, e.p + Vector2(0, 60))
+	ok(not room.life.looks(e, room.player.p) and room.life.helpless(e), "someone asleep sees nothing")
+	room.alert_near(e.p, 10.0)
+	room._process(0.05)
+	ok(str(e.state) == "fight" and e.has("life") and float(e.life.up) > 1.0, "a noise wakes them, and they need a moment")
+	room = _start("assault", "plans", {"storm": true})
+	ok(_busy(room, "cards").is_empty() and room.life.indoors == 3, "in a storm nobody plays cards outside")
+
+func test_base_alarm():
+	var room = _start("assault", "plans")
+	var l = room.life
+	_at(room, room.street.job.f.work.radio)
+	l.wail()
+	room._process(0.05)
+	ok(l.locked() and str(room.near.get("do", "x")) == "", "the siren locks the posts (%s)" % room.prompt)
+	ok(_foes(room).filter(func(e): return str(e.state) == "fight" and str(e.role) != "turret").size() <= 5 + 1, "no more come for you than you can hold off")
+	l._cut()
+	room._process(0.05)
+	ok(not l.locked() and str(room.near.get("do", "")) == "shut", "cut it and they open again")
+	room = _start("assault", "plans")
+	l = room.life
+	var e: Dictionary = _foes(room).filter(func(o): return not o.has("life") and not o.has("dog") and str(o.role) == "")[0]
+	e.p = room.clear_spot(l.siren.p + Vector2(90, 40))
+	e.state = "fight"
+	_at(room, room.clear_spot(l.siren.p + Vector2(200, 160)))
+	_run(room, 9.0, func(): _safe(room))
+	ok(l.wailing(), "one of them runs for the siren and gets there")
+	room = _start("assault", "plans", {"night": true})
+	l = room.life
+	var lamps: int = room.terrain.lamps.size()
+	l.douse(true)
+	ok(room.terrain.lamps.size() < lamps, "the breaker puts their lamps out (%d of %d left)" % [room.terrain.lamps.size(), lamps])
+	_run(room, 60.0, func(): _safe(room))
+	ok(not bool(l.breaker.off) and room.terrain.lamps.size() == lamps, "and someone comes to put them on again")
+
+func test_base_people():
+	var room = _start("assault", "prisoners")
+	var l = room.life
+	ok(l.workers.size() == 4 and l.herd.size() in [0, 6], "four people are made to work there")
+	for e in room.enemies:
+		e.dead = true
+	var a: Dictionary = l.workers[0]
+	_at(room, room.clear_spot(a.p + Vector2(0, 20)))
+	room._process(0.05)
+	ok(str(room.near.get("do", "")) == "worker", "you can speak to one (%s)" % room.prompt)
+	room.interact()
+	_run(room, 45.0, func(): _safe(room))
+	ok(bool(l.siren.cut), "the first one cuts the siren for you")
+	l.ask(l.workers[1])
+	_run(room, 60.0, func(): _safe(room))
+	ok(bool(room.street.job._work("drag").done), "the next one shifts the turret")
+	_run(room, 40.0, func(): _safe(room))
+	ok(l.lost >= 1, "and then they are away through the wall (%d)" % l.lost)
+	for k in ["hide", "beg", "run"]:
+		var b: Dictionary = l.workers[2]
+		b.temper = k
+		l._panic(b)
+		_run(room, 4.0, func(): _safe(room))
+		ok(str(b.mood) == k, "a worker can %s" % k)
+
+func test_base_dogs():
+	var room = _start("assault", "plans")
+	var l = room.life
+	var d: Dictionary = _foes(room).filter(func(e): return e.has("dog"))[0]
+	for e in room.enemies:
+		if not is_same(e, d) and not is_same(e, d.dog.of):
+			e.dead = true
+	room.t = 10.0
+	l.blind = true
+	_at(room, room.clear_spot(d.p + Vector2(0, 110)))
+	_run(room, 0.4, func(): _safe(room))
+	ok(str(d.state) == "patrol" and float(d.dog.nose) > 0.0, "a dog smells you before anyone sees you")
+	_run(room, 4.0, func(): _safe(room))
+	ok(str(d.state) == "fight" and str(d.dog.of.state) == "fight", "stay, and it gives you away")
+	d.dog.of.dead = true
+	room._process(0.05)
+	ok(bool(d.dead) and l.loose.size() == 1, "with its handler gone it gives up the fight")
+	d = l.hound(room.player.p + Vector2(60, 0), null)
+	room.hurt_enemy(d, 9999.0, room.player.p)
+	ok(bool(d.dead) and l.loose.size() == 2 and room.acts.fallen.is_empty(), "and a beaten one runs, it doesn't die")

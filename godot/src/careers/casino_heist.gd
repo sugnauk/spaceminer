@@ -221,7 +221,7 @@ func settle(n: int):
 	drop()
 	g.orgs.change(str(g.dens.DENS[DEN].org), GAIN, "the Perihelion job")
 	g.audio.play("purchase", Vector2.ZERO)
-	g.notify("%s: +%s CR%s" % [NAME, g.fmt(float(w[0]) + float(w[1])), ", %s of it your own money back" % g.fmt(w[1]) if float(w[1]) > 0.0 else ""], Color("#8fe07a"))
+	g.notify("%s: +₢%s%s" % [NAME, g.fmt(float(w[0]) + float(w[1])), ", %s of it your own money back" % g.fmt(w[1]) if float(w[1]) > 0.0 else ""], Color("#8fe07a"))
 	g.comms.say("Lucan Fairweather", "The Last Call", "They're still counting what's left. It won't take them long. Do come and tell me everything.", COL, false)
 
 ## It went wrong: what was in the bags is back in the vault.
@@ -251,7 +251,7 @@ func objective() -> String:
 func entries(app) -> Array:
 	if stage() == "":
 		return []
-	var e: Dictionary = app._e("bigjob", "onfoot", NAME, "%s CR" % g.fmt(float(worth(BAGS)[0]) + float(worth(BAGS)[1])), "The Perihelion", true)
+	var e: Dictionary = app._e("bigjob", "onfoot", NAME, "₢%s" % g.fmt(float(worth(BAGS)[0]) + float(worth(BAGS)[1])), "The Perihelion", true)
 	e.desc = objective() + "." + ("" if stage() != "case" else "\n" + "\n".join(WAYS.keys().map(func(k): return "%s." % str(WAYS[k].find))))
 	e.tier = int(st().tier) - 1
 	e.foot = true

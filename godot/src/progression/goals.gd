@@ -332,7 +332,7 @@ func plan(key: String) -> Dictionary:
 func buy_text(res: int) -> String:
 	var v: Dictionary = g.industry.local_value(res)
 	if bool(v.local):
-		return "buy here %s CR each, or mine it" % g.fmt(float(v.cr))
+		return "buy here ₢%s each, or mine it" % g.fmt(float(v.cr))
 	return "mine it"
 
 ## A plan's raw shortfall as a {res: n} set for industry.buy_missing (which

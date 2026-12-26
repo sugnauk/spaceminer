@@ -187,7 +187,7 @@ func entries(app) -> Array:
 	if m.is_empty():
 		return []
 	var gr = g.ground
-	var e: Dictionary = app._e("hunt:" + str(m.id), "onfoot", str(m.name), g.fmt(float(m.reward)) + " CR", "A hunt from " + g.people.name_of(WHO), false)
+	var e: Dictionary = app._e("hunt:" + str(m.id), "onfoot", str(m.name), "₢" + g.fmt(float(m.reward)), "A hunt from " + g.people.name_of(WHO), false)
 	e.gm = m
 	e.sig = true
 	e.desc = str(m.desc)

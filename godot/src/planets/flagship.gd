@@ -326,7 +326,7 @@ func setup():
 			for k in sc.kiosks:
 				if k.has("hull") and int(k.hull) == i:
 					k.hull = int(small[i])
-					k.label = "%s · %s CR" % [str(hd.name), g.fmt(float(hd.price))]
+					k.label = "%s · ₢%s" % [str(hd.name), g.fmt(float(hd.price))]
 
 func _sign(model: String, p: Vector2, z: float, k: float, slot := 0):
 	sc.props.append([model, p, 0.0, k, slot, Vector2.ZERO, p.y, z])

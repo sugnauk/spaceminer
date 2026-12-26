@@ -10327,7 +10327,7 @@ func test_hud_v028():
 		room.hud.refresh()
 		room.hud.suit.refresh()
 		ok(str(room.hud.suit.place_title.text).begins_with("HOME BASE") and not room.hud.suit.weapon.visible, "home base: place chip, no combat block")
-		ok(str(room.hud.suit.credits.text).ends_with("CR"), "home base: credits top-right")
+		ok(str(room.hud.suit.credits.text).begins_with("₢"), "home base: credits top-right")
 	leave_home_base()
 	g.settings.hud_style = st0
 

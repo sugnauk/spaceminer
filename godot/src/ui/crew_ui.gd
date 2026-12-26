@@ -147,30 +147,30 @@ class Haggle extends Card:
 		who_box()
 		quote(str(h.said))
 		if str(h.end) == "deal":
-			box.add_child(para("%s joins your crew for %s CR. %s" % [str(c.name), g.fmt(float(h.price)), "They'll be at the table when you board." if g.crew.berths() > 0 else "This ship has no berth for crew, so they'll wait at your base."], Crew.GOOD))
+			box.add_child(para("%s joins your crew for ₢%s. %s" % [str(c.name), g.fmt(float(h.price)), "They'll be at the table when you board." if g.crew.berths() > 0 else "This ship has no berth for crew, so they'll wait at your base."], Crew.GOOD))
 			action("Welcome aboard", close)
 			return
 		if str(h.end) == "walk":
 			box.add_child(para("They won't talk about it again for a while.", Crew.BAD))
 			action("Leave", close, false, "", false)
 			return
-		stats([["They ask", "%s CR" % g.fmt(float(h.ask)), "", null], ["You have", "%s CR" % g.fmt(float(g.S.credits)), "", null], ["Patience", "●".repeat(int(h.left)) + "○".repeat(maxi(0, Crew.PATIENCE - int(h.left))), "", null]])
+		stats([["They ask", "₢%s" % g.fmt(float(h.ask)), "", null], ["You have", "₢%s" % g.fmt(float(g.S.credits)), "", null], ["Patience", "●".repeat(int(h.left)) + "○".repeat(maxi(0, Crew.PATIENCE - int(h.left))), "", null]])
 		var r := row([])
 		r.alignment = BoxContainer.ALIGNMENT_CENTER
 		for s in [["−10%", -0.1], ["−2%", -0.02]]:
 			r.add_child(g.ui.btn(s[0], func(): nudge(s[1]), false, "", 8))
-		var l: Label = g.ui.title_lbl("%s CR" % g.fmt(bid), 16, Color.WHITE)
+		var l: Label = g.ui.title_lbl("₢%s" % g.fmt(bid), 16, Color.WHITE)
 		l.custom_minimum_size.x = 130
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		r.add_child(l)
 		for s in [["+2%", 0.02], ["+10%", 0.1]]:
 			r.add_child(g.ui.btn(s[0], func(): nudge(s[1]), false, "", 8))
 		var poor: bool = float(g.S.credits) < bid
-		action("Offer %s CR" % g.fmt(bid), func(): offer(bid), poor, "You don't have that much" if poor else "")
+		action("Offer ₢%s" % g.fmt(bid), func(): offer(bid), poor, "You don't have that much" if poor else "")
 		var dear: bool = float(g.S.credits) < float(h.ask)
-		action("Pay what they ask: %s CR" % g.fmt(float(h.ask)), func(): offer(float(h.ask)), dear, "", false)
+		action("Pay what they ask: ₢%s" % g.fmt(float(h.ask)), func(): offer(float(h.ask)), dear, "", false)
 		if not bool(h.drank):
-			action("Buy them a drink: %d CR" % int(Crew.DRINK), func():
+			action("Buy them a drink: ₢%d" % int(Crew.DRINK), func():
 				g.crew.drink(h)
 				rebuild(), float(g.S.credits) < Crew.DRINK, "", false)
 
@@ -256,7 +256,7 @@ class Desk extends Card:
 			v.add_child(para(g.crew.where(m), Crew.BAD if float(m.pod.air) > 0.0 else g.ui.C_TEXT))
 			if float(m.pod.op) <= 0.0:
 				var fee: float = g.crew.rescue_fee(m)
-				v.add_child(g.ui.btn("Send a rescue: %s CR" % g.fmt(fee), func():
+				v.add_child(g.ui.btn("Send a rescue: ₢%s" % g.fmt(fee), func():
 					g.crew.book(int(m.id))
 					rebuild(), float(g.S.credits) < fee, "You don't have that much" if float(g.S.credits) < fee else "", 8))
 		stage.finish()

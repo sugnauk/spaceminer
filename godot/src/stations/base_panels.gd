@@ -113,7 +113,7 @@ class Planner extends CharPanels.Base:
 		box.add_child(grid)
 		if pick != "":
 			var m: Dictionary = Home.MODULES[pick]
-			box.add_child(g.ui.wrap_lbl("Placing %s (%s CR). Click a green square on the map." % [str(m.name), g.fmt(float(m.cost))], 8, g.ui.C_GOOD, 300))
+			box.add_child(g.ui.wrap_lbl("Placing %s (₢%s). Click a green square on the map." % [str(m.name), g.fmt(float(m.cost))], 8, g.ui.C_GOOD, 300))
 			if hm.free_spots(pick).is_empty():
 				box.add_child(g.ui.wrap_lbl(no_room_text(), 8, g.ui.C_BAD, 300))
 			box.add_child(g.ui.btn("Cancel", func():
@@ -126,7 +126,7 @@ class Planner extends CharPanels.Base:
 				box.add_child(g.ui.title_lbl(hm.name_of(str(c.key)).to_upper(), 16, Color.WHITE))
 				box.add_child(g.ui.wrap_lbl(str(m2.desc), 8, g.ui.C_DIM, 300))
 				var lock: String = hm.remove_lock(sel)
-				box.add_child(g.ui.btn("Sell for %s CR" % g.fmt(hm.cost_of(str(c.key)) * Home.SELL_BACK) if lock == "" else lock, func():
+				box.add_child(g.ui.btn("Sell for ₢%s" % g.fmt(hm.cost_of(str(c.key)) * Home.SELL_BACK) if lock == "" else lock, func():
 					if hm.remove(sel):
 						dirty = true
 						g.notify("Sold: " + str(m2.name), Color("#8fe07a"))
@@ -141,13 +141,13 @@ class Planner extends CharPanels.Base:
 			var util := "%+d power" % int(m3.power) if int(m3.power) != 0 else ""
 			if int(m3.life) != 0:
 				util += ("  " if util != "" else "") + "%+d life" % int(m3.life)
-			var b: Button = g.ui.btn("%s  %dx%d  ·  %s CR  ·  %s" % [str(m3.name), sz.x, sz.y, g.fmt(float(m3.cost)), util], func():
+			var b: Button = g.ui.btn("%s  %dx%d  ·  ₢%s  ·  %s" % [str(m3.name), sz.x, sz.y, g.fmt(float(m3.cost)), util], func():
 				pick = key
 				sel = -1
 				rebuild(), float(g.S.credits) < float(m3.cost), str(m3.desc), 8)
 			box.add_child(b)
 		box.add_child(HSeparator.new())
-		box.add_child(g.ui.lbl("THEME  (%s CR to repaint)" % g.fmt(Home.THEME_PRICE), 8, accent().lightened(0.4)))
+		box.add_child(g.ui.lbl("THEME  (₢%s to repaint)" % g.fmt(Home.THEME_PRICE), 8, accent().lightened(0.4)))
 		var row := HFlowContainer.new()
 		for k2 in Home.THEMES:
 			var tk: String = k2
@@ -177,7 +177,7 @@ class Planner extends CharPanels.Base:
 				box.add_child(g.ui.title_lbl(hm.name_of(str(c.key)).to_upper(), 16, Color.WHITE))
 				box.add_child(g.ui.wrap_lbl(str(m2.desc), 8, g.ui.C_DIM, 300))
 				var lock: String = hm.remove_lock(sel)
-				box.add_child(g.ui.btn("Sell for %s CR" % g.fmt(hm.cost_of(str(c.key)) * Home.SELL_BACK) if lock == "" else lock, func():
+				box.add_child(g.ui.btn("Sell for ₢%s" % g.fmt(hm.cost_of(str(c.key)) * Home.SELL_BACK) if lock == "" else lock, func():
 					if hm.remove(sel):
 						dirty = true
 						g.notify("Sold: " + hm.name_of(str(c.key)), Color("#8fe07a"))
@@ -196,7 +196,7 @@ class Planner extends CharPanels.Base:
 				var m3: Dictionary = Home.MODULES[key]
 				var lock3: String = hm.buy_lock(key)
 				var tip := str(m3.desc) + ("" if lock3 == "" else "\n" + lock3)
-				var b: Button = g.ui.btn("%s  ·  %s CR" % [hm.name_of(key), g.fmt(hm.cost_of(key))], func(): buy_room(key), lock3 != "", tip, 8)
+				var b: Button = g.ui.btn("%s  ·  ₢%s" % [hm.name_of(key), g.fmt(hm.cost_of(key))], func(): buy_room(key), lock3 != "", tip, 8)
 				row.add_child(b)
 			if w == "west":
 				# v0.180 the armoury's fittings: gun walls and suit pods
@@ -204,13 +204,13 @@ class Planner extends CharPanels.Base:
 					var fk: String = k4
 					var f: Dictionary = Home.ARM_FIT[fk]
 					var lock4: String = hm.fit_lock(fk)
-					var fb: Button = g.ui.btn("%s %d/%d  ·  %s CR" % [str(f.name), hm.arm_count(fk), int(f.max), g.fmt(float(f.cost))], func(): buy_fit(fk),
+					var fb: Button = g.ui.btn("%s %d/%d  ·  ₢%s" % [str(f.name), hm.arm_count(fk), int(f.max), g.fmt(float(f.cost))], func(): buy_fit(fk),
 						lock4 != "", str(f.desc) + ("" if lock4 == "" else "\n" + lock4), 8)
 					row.add_child(fb)
 			box.add_child(row)
 		style_rows()
 		box.add_child(HSeparator.new())
-		box.add_child(g.ui.lbl("THEME  (%s CR to repaint)" % g.fmt(Home.THEME_PRICE), 8, accent().lightened(0.4)))
+		box.add_child(g.ui.lbl("THEME  (₢%s to repaint)" % g.fmt(Home.THEME_PRICE), 8, accent().lightened(0.4)))
 		var trow := HFlowContainer.new()
 		for k2 in Home.THEMES:
 			var tk: String = k2
@@ -247,7 +247,7 @@ class Planner extends CharPanels.Base:
 			tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			tv.add_child(g.ui.lbl(str(s.name), 10, Color.WHITE))
 			tv.add_child(g.ui.wrap_lbl(str(s.desc), 8, g.ui.C_DIM, 200))
-			var word := "In use" if key == now else ("Use this style" if hm.owns_style(key) else "Buy  ·  %s CR" % g.fmt(Home.STYLE_PRICE))
+			var word := "In use" if key == now else ("Use this style" if hm.owns_style(key) else "Buy  ·  ₢%s" % g.fmt(Home.STYLE_PRICE))
 			var b: Button = g.ui.btn(word, func(): pick_style(key), key == now or (not hm.owns_style(key) and float(g.S.credits) < Home.STYLE_PRICE), "", 8)
 			b.set_meta("style", key)
 			tv.add_child(b)
@@ -268,12 +268,12 @@ class Planner extends CharPanels.Base:
 		var hm = g.home
 		box.add_child(HSeparator.new())
 		box.add_child(g.ui.lbl("RELOCATE BASE", 8, accent().lightened(0.4)))
-		box.add_child(g.ui.wrap_lbl("Move the whole base, ships, gear and every room, to another station. %s CR + 10%% of what you've put into the base + %s CR a jump." % [g.fmt(Home.RELOCATE_FEE), g.fmt(Home.RELOCATE_JUMP)], 8, g.ui.C_DIM, 300))
+		box.add_child(g.ui.wrap_lbl("Move the whole base, ships, gear and every room, to another station. ₢%s + 10%% of what you've put into the base + ₢%s a jump." % [g.fmt(Home.RELOCATE_FEE), g.fmt(Home.RELOCATE_JUMP)], 8, g.ui.C_DIM, 300))
 		if move_to >= 0:
 			var nm := str(g.db.systems[move_to].name)
 			var fee: float = hm.relocate_fee(move_to)
 			var lock: String = hm.relocate_lock(move_to)
-			box.add_child(g.ui.btn("Confirm: move to %s for %s CR" % [nm, g.fmt(fee)], func(): relocate(move_to), lock != "", lock, 8))
+			box.add_child(g.ui.btn("Confirm: move to %s for ₢%s" % [nm, g.fmt(fee)], func(): relocate(move_to), lock != "", lock, 8))
 			box.add_child(g.ui.btn("Cancel", func():
 				move_to = -1
 				rebuild(), false, "", 8))
@@ -283,7 +283,7 @@ class Planner extends CharPanels.Base:
 		for o in opts.slice(0, 10):
 			var si: int = int(o.si)
 			var lk: String = str(o.lock)
-			row.add_child(g.ui.btn("%s  ·  %d jump%s  ·  %s CR" % [str(o.name), int(o.j), "" if int(o.j) == 1 else "s", g.fmt(float(o.fee))], func():
+			row.add_child(g.ui.btn("%s  ·  %d jump%s  ·  ₢%s" % [str(o.name), int(o.j), "" if int(o.j) == 1 else "s", g.fmt(float(o.fee))], func():
 				move_to = si
 				rebuild(), lk != "", lk, 8))
 		box.add_child(row)
@@ -624,7 +624,7 @@ class Armoury extends CharPanels.Base:
 				if hm.arm_count(fk) >= int(f.max):
 					continue
 				var why: String = hm.fit_lock(fk)
-				row.add_child(g.ui.btn("Add a %s  ·  %s CR" % [str(f.name).to_lower(), g.fmt(float(f.cost))], func():
+				row.add_child(g.ui.btn("Add a %s  ·  ₢%s" % [str(f.name).to_lower(), g.fmt(float(f.cost))], func():
 					if hm.buy_fit(fk):
 						fitted = true
 						g.audio.play("upgrade", Vector2.ZERO)
@@ -753,7 +753,7 @@ class Hire extends CharPanels.Base:
 			var lock: String = rl.hire_lock()
 			if lock == "Dock at a station to hire crew":
 				lock = ""
-			box.add_child(g.ui.btn("Hire crew: %s CR" % g.fmt(float(rl.SQUAD_FEE)) if lock == "" else lock, func():
+			box.add_child(g.ui.btn("Hire crew: ₢%s" % g.fmt(float(rl.SQUAD_FEE)) if lock == "" else lock, func():
 				_hire_crew()
 				rebuild(), lock != ""))
 		box.add_child(HSeparator.new())

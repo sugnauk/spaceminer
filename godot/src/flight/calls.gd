@@ -235,7 +235,7 @@ func _rescue(mult: float, aboard: bool):
 		return
 	say("I see you! Oh, I see you. Coming over.", true)
 	_let_go()
-	te.finish("rescue", 0.0, "Pilot found: %s CR when you next dock" % g.fmt(float(r.pay)))
+	te.finish("rescue", 0.0, "Pilot found: ₢%s when you next dock" % g.fmt(float(r.pay)))
 
 ## The captain who called won't forget it.
 func _remember(what: String):
@@ -269,7 +269,7 @@ func _raid(d: float) -> bool:
 		say("You beautiful thing! Take those crates, they're yours.", true)
 		te._cue("contract")
 		te.amb.send_off(o, 6.0)
-		te.finish("won", pay, "The %s is safe: +%s CR, and they left you cargo" % [ev.name, g.fmt(pay)])
+		te.finish("won", pay, "The %s is safe: +₢%s, and they left you cargo" % [ev.name, g.fmt(pay)])
 		return true
 	o.hp = maxf(1.0, g.combat.hp_cap(o) * left() / float(ev.limit))
 	for r in foes:
@@ -414,7 +414,7 @@ func searched(m: Dictionary, died := false):
 		g.earn(pay)
 		s.earned = float(s.earned) + pay
 		g.factions.change("concord", te.RESCUE_REP, "told a crew's families what happened")
-		text = "Now somebody knows what happened to the %s: +%s CR for its log" % [te.ev.name, g.fmt(pay)]
+		text = "Now somebody knows what happened to the %s: +₢%s for its log" % [te.ev.name, g.fmt(pay)]
 		var bp: String = g.salvage.grant_bp() if te.rng.randf() < te.DERELICT_BP else ""
 		if bp != "":
 			text += ", and a blueprint"

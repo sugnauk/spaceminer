@@ -63,7 +63,7 @@ func step_arc(dt: float):
 				g.factions.change("rust", 10.0, "Broke the Vharr incursion")
 				g.factions.change("concord", 10.0, "Broke the Vharr incursion")
 				g.S.stats["arc_won"] = 1
-				g.combat.alert("The Vharr incursion is broken: +500K CR, and the other factions take notice", Color("#7be07b"), false)
+				g.combat.alert("The Vharr incursion is broken: +₢500K, and the other factions take notice", Color("#7be07b"), false)
 				return
 			a.t = 120.0
 			g.combat.alert("Wave %d of %d beaten. The Vharr regroup" % [int(a.wave), ARC_WAVES], Color("#7be07b"), false)
@@ -143,7 +143,7 @@ func step_relic(wi: int, dt: float, ship_pos: Vector2):
 			nv.frag["concord"] = int(nv.frag.get("concord", 0)) + 2
 			g.combat.check_fragments("concord")
 		g.factions.change("concord", 3.0, "Recovered a relic")
-		g.combat.alert("Relic recovered at %s: +%s CR and Concord fragments" % [g.db.planets[wi].name, g.fmt(2000.0 + 500.0 * wi)], Color("#7fd6ff"), false)
+		g.combat.alert("Relic recovered at %s: +₢%s and Concord fragments" % [g.db.planets[wi].name, g.fmt(2000.0 + 500.0 * wi)], Color("#7fd6ff"), false)
 
 # ---------------------------------------------------------------- tick
 

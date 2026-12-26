@@ -1375,6 +1375,35 @@ BOOKS = {
         ("mg_d", "#3d3f49", 0, 0),
         ("mg_e", "#282a33", 0, 0),
     ],
+    # the Chain. The last number as in "shipeater"
+    "chain": [
+        # (as there: none of the first six on a bent model)
+        ("ch_hot", "#ffd6f4", 1.45, 0.9),
+        ("ch_glow", "#e07cf0", 1.05, 0.8),
+        ("ch_gut", "#f03c98", 0.95, 0.7),
+        ("ch_gut2", "#ae2478", 0.6, 0.5),
+        ("ch_dead", "#1c1430", 0, 0.3),
+        ("ch_dead2", "#33264e", 0, 0.3),
+        ("ch_skin", "#8a78e0", 0.20, 0.10),
+        ("ch_skin2", "#6c54c8", 0.17, 0.08),
+        ("ch_skin3", "#8250cc", 0.17, 0.08),
+        ("ch_skin4", "#b48cf0", 0.22, 0.16),
+        ("ch_rib", "#cbb0ff", 0.18, 0.5),
+        ("ch_rib2", "#7f68d8", 0.06, 0.5),
+        ("ch_pale", "#cfc6da", 0.12, 0.8),
+        ("ch_bead", "#f0409c", 0.9, 0.9),
+        ("ch_tip", "#ffe6fb", 1.6, 0.9),
+        ("ch_stem", "#7a50c4", 0.22, 0.15),
+        ("ch_stem2", "#957ade", 0.30, 0.15),
+        ("ch_stem3", "#5d3aa2", 0.14, 0.15),
+        ("ch_th", "#5636a4", 0.12, 0.3),
+        ("ch_th2", "#a080ee", 0.24, 0.3),
+        ("ch_leaf", "#3c2c78", 0, 0.1),
+        ("ch_leaf2", "#53409c", 0.03, 0.1),
+        ("ch_gold", "#ffb43a", 1.35, 0.9),
+        ("ch_gold2", "#d8741c", 0.95, 0.7),
+        ("ch_gold3", "#fff0b8", 1.7, 0.9),
+    ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():
