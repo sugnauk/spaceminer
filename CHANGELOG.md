@@ -2,6 +2,37 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.365.0 (2026-12-26)
+
+- Old arcade machines stand in a few stations and cities. Walk up and play, for free: Swarm Watch, Loose Rock, Bulkhead and Long Haul
+- Each machine keeps its own list of best scores. Beat the locals to top it
+- A few places have a pool table: eight-ball against whoever is standing there, with touch, mouse or keys
+- Fixed a hidden error each time you went down to the tube
+
+## v0.364.0 (2026-12-26)
+
+- People do more with their time. In cities and on stations somebody plays a lute to a small crowd that claps along, friends play cards or take each other's picture, painters work at an easel, others do slow exercises in the morning, and repair crews have the floor open. Outposts have music in the day and evening, cards and repairs.
+- Cities have children: they kick a ball about (get in its way and you pass it back), play tag and hopscotch, sit and listen to the music and walk hand in hand with a grown-up. They go in at bedtime and nobody can harm them.
+- Late at night some travellers fall asleep in their seats on stations.
+
+## v0.363.0 (2026-12-26)
+
+- Animals live among people. Station cats sleep on shop counters and crates, wash, stretch and stroll about; some travellers and guards have a dog at their heel that sits when they stop and lies down when they stay.
+- Outposts keep pack oxen that follow the people who carry goods, a dog on the rounds with a guard, a yard dog, a cat, and hens where things are grown. City streets have dogs out with their owners, and the cats there now sit, wash and sleep.
+- Stop beside a cat, a dog or an ox and press the use key to pet it.
+- New giant to hunt from your ship: the Black hole nautilus, so big that you fly over its shell. It floats beside a black hole on the light in its rooms. Break them one by one.
+- It uses everything around it: it hides in the burning gas and bursts up under you, cracks a world open and throws the pieces, and drags the black hole's fire round like the hand of a clock.
+- With its last light out, fly in through the broken shell and stop its heart before the hole takes it.
+- The black hole pulls at you, at the rocks and at the beast. Fly too close and it throws you out, burnt.
+- The Museum has a new piece for whoever kills it.
+- A new giant to fight in your own ship: the Storm cloud ray, which lives in the eye of a storm that never moves. Hedda rings about it once you have hunted her other three
+- It flies under you, and its torn veil comes up through your height as a wall of lightning. Its wind blows you to where the next bolt falls, so fly into it
+- Shoot out its glowing wings, then its three ribbons, then its heart. Each one you break takes something away from it
+- A piece of it for the museum
+- Its lightning never holds still: it runs out along its veins, leaps from wing to wing and lights up the storm from inside. Turning off "Flashing effects" calms it
+- Its front edge is nicked and scarred by its own storms
+- Six narrow eyes along its front edge watch you come in
+
 ## v0.362.0 (2026-12-26)
 
 - Your crew keep busy, aboard and at home: they sweep, wipe down the consoles, water the plants, mend things by the engine and carry boxes to the galley. Who does what depends on their job and what they are like.

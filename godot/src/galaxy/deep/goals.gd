@@ -1,6 +1,6 @@
 extends RefCounted
 ## The swollen bands to shoot out in each stage of a fight in the deep, for
-## moon_worm.gd, leviathan.gd and ring_eel.gd. Those of the stage it is in glow
+## moon_worm.gd, leviathan.gd, ring_eel.gd and nautilus.gd. Those of the stage it is in glow
 ## gold and take a shot in full whatever it is doing. With the last of them gone
 ## it staggers: if it lies open it stays down for STAG_T, and if not the move
 ## that leaves it open (`fall`) comes next. Down, every shot counts for the most.
