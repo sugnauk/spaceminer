@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Sun moth's star as you find it from space (galaxy/deep/corona.gd is the
+"""The Sunwing's star as you find it from space (galaxy/deep/corona.gd is the
 place itself, drawn live): godot/assets/deep/sun_on.webp with the beast across
 it, dark, and sun_off.webp after it has flown in. A texel a game unit, in cells
 of the game's size.
@@ -14,8 +14,9 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "godot", "assets", "deep")
 W, H, R, CELL = 720, 560, 118.0, 2
-FORE = [(0, 6), (-46, 52), (-104, 84), (-150, 82), (-140, 44), (-112, 10), (-66, -14), (0, -14)]      # its left side, out and up
-HIND = [(0, -4), (-66, -16), (-104, -40), (-96, -72), (-70, -100), (-52, -74), (-20, -36), (0, -26)]
+FORE = [(0, 14), (-38, 58), (-88, 98), (-136, 116), (-152, 104), (-146, 76), (-128, 42), (-106, 16), (-60, -4), (0, -8)]      # its left side, out and up
+HIND = [(0, -2), (-62, -8), (-100, -20), (-112, -46), (-98, -70), (-106, -112), (-98, -124), (-86, -112), (-74, -78), (-44, -66), (-16, -36), (0, -26)]
+PANES = [((-22, 22), (-128, 100)), ((-26, 16), (-138, 78)), ((-28, 10), (-122, 48)), ((-28, 4), (-98, 18)), ((-26, -12), (-100, -30)), ((-26, -16), (-96, -58)), ((-22, -20), (-60, -66))]
 
 
 def sm(x, a, b):
@@ -62,18 +63,28 @@ def scene(alive):
         for s in (-1, 1):
             d.polygon([P(q, s) for q in FORE], fill=255)
             d.polygon([P(q, s) for q in HIND], fill=255)
-            d.line([P((-5, 20), s), P((-24, 58), s), P((-52, 74), s)], fill=255, width=1)
-        d.ellipse([*P((-15, 32), 1), *P((15, -42), 1)], fill=255)
-        d.ellipse([*P((-11, 46), 1), *P((11, 22), 1)], fill=255)
+            d.line([P((-4, 40), s), P((-16, 78), s), P((-34, 108), s)], fill=255, width=1)
+        d.ellipse([*P((-8, 32), 1), *P((8, -62), 1)], fill=255)
+        d.ellipse([*P((-9, 44), 1), *P((9, 24), 1)], fill=255)
         on = np.array(im) > 128
         rim = on & (gaussian_filter(on.astype(float), 1.6) < 0.80)
         fur = field(rng, y.shape, (1.1, 1.1))
         col[on] = np.array((.070, .034, .040)) * (0.6 + 0.9 * fur[on][:, None])
         col[rim] = np.array((.62, .20, .06)) * (0.5 + 0.8 * fur[rim][:, None])
+        glass = Image.new("L", im.size, 0)                # the light comes through its wings between the veins
+        d = ImageDraw.Draw(glass)
+        for s in (-1, 1):
+            for q0, q1 in PANES:
+                (ax, ay), (bx, by) = q0, q1
+                n = math.hypot(bx - ax, by - ay)
+                ox, oy = -(by - ay) / n * 5.5, (bx - ax) / n * 5.5
+                d.polygon([P(q0, s), P((bx + ox, by + oy), s), P((bx - ox, by - oy), s)], fill=255)
+        pane = (np.array(glass) > 128) & (gaussian_filter(on.astype(float), 1.6) > 0.90)
+        col[pane] = np.array((.74, .22, .05)) * (0.5 + 0.7 * fur[pane][:, None])
         al[on] = 1
         spots = np.zeros(y.shape)
         for s in (-1, 1):
-            for (ex, ey, er) in ((-88, 48, 15), (-68, -44, 11.5), (-6, 36, 4.2)):
+            for (ex, ey, er) in ((-88, 58, 15), (-66, -36, 11.5), (-5, 36, 3.6)):
                 q = np.hypot((x - s * ex * 0.98) / 1.25, y - 26 + ey * 0.80) / er
                 slit = np.abs(x - s * ex * 0.98) < er * 0.24 * np.clip(1.1 - np.abs(y - 26 + ey * 0.80) / er, 0, 1)
                 col[q < 1] = (1, .56, .14)

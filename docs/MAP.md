@@ -157,7 +157,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `hill_village` (Higher Ground: herding horns, stock fence, rope ladder)
 - `giant_moonworm` (the Moon worm in parts, its crystal) + `moon_hollow` (the inside of its moon as one lit picture) + `moon_outside` (the moon from space) + `giant_leviathan` (the Nebula leviathan in parts) + `nebula_places` (the bones, cloud tile and throat of its fight, and its cloud from space) + `space_giants` (designs of both giants in space, drawn as scenes)
 - `giant_nautilus` (the Black hole nautilus in parts, its rooms lit and dim, and pieces of a broken world) + `verge_outside` (its hole from space)
-- `giant_moth` (the Sun moth in parts, its torn wings; the giant butterfly) + `corona_outside` (its star from space)
+- `giant_moth` (the Sunwing in parts, its torn wings; the giant butterfly) + `corona_outside` (its star from space)
 - `giant_moondrinker` (the Moon drinker in parts: clear dome, melt, black crown, arms, fountains) + `wound_moon` (its cracked moon as one lit picture) + `wound_outside` (that moon from space)
 - `giant_shipeater` (the Ship eater in parts: clear bell, stomach, arms) + `grave_outside` (its wrecks from space)
 - `ring_eel` (designs for the Ring eel, drawn as scenes) + `ice_rocks` (the game's asteroids cast in ice) + `giant_ringeel` (the Ring eel in parts, its ice) + `ring_places` (its lane through the rings, the mountain of ice, the sky, and the planet from space)
@@ -293,7 +293,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - deep/shoal → `g.deep.shoal` (the fish beside each giant in space, which swim where it won't strike)
 - deep/cloud_ray (the Storm cloud ray's moves, its body is planets/giants/ray_body form "cloud") + eye (the eye of its storm, a sea.gd)
 - deep/nautilus (the Black hole nautilus's moves) + naut_body + verge (its black hole, live: `shaders/black_hole.gdshader`) + naut_heart (the end of the fight, inside its shell) + whorl (that place, live: `shaders/shell_inside.gdshader`)
-- deep/sun_moth (the Sun moth's moves) + moth_body + corona (its star, light and shade, live: `shaders/sun_corona.gdshader`)
+- deep/sun_moth (the Sunwing's moves) + moth_body + corona (its star, light and shade, live: `shaders/sun_corona.gdshader`)
 - deep/ship_eater (the Ship eater's moves, a giant jellyfish) + eater_body + graves (its wreck field, live: `shaders/graves.gdshader`)
 - deep/moon_drinker (the Moon drinker's moves, a jellyfish on a cracked moon) + drinker_body + wound (its moon: cracks, melt, sky, live: `shaders/cracked_moon.gdshader`, `shaders/rift.gdshader`)
 - deep/ring_eel (the Ring eel's moves: a race) + eel_body + ring (its lane, going by, and the mountain)
@@ -342,7 +342,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - watch (satellite ring round safe stations, customs cutters at the gates, scan ranges on screen)
 - ship
 - space_life → `life` (the wild animals of space: herds, giants, hunting them from your ship), with space_life_data (waters, animals, what a body gives)
-- flutter → `g.flutter` (the giant blue butterflies: harmless, at a dead Sun moth's star and some hot planets)
+- flutter → `g.flutter` (the giant blue butterflies: harmless, at a dead Sunwing's star and some hot planets)
 - fracture → `crack` (breaking a big rock by hand: the charge, green band, tempers, blowouts)
 - pilot
 - ship_roll (`g.sroll`: rolling your ship over, a dodge in a fight; pictures: `godot/tools/roll_shot.gd`)
