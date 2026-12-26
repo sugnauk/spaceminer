@@ -57,6 +57,10 @@ CRAFT = {"armourer": ("clean0", "clean1", "polish0", "polish1"), "chef": ("stir0
 KEEPERS = ("chef", "barkeep", "vendor", "armourer", "clerk", "medic", "officer", "engineer", "coat")
 WORK = ("work0", "work1", "type0", "type1", "carry", "bound")
 LABOUR = ("dig0", "dig1", "hammer0", "hammer1", "reach0", "reach1")      # an outpost's trades (planets/town_day.gd)
+# what your crew do about the ship (godot/src/stations/crew_chores.gd), in anything
+# they wear (crew_gen.gd JOBS and SPECIAL)
+CHORES = ("sweep0", "sweep1", "rub0", "rub1", "water", "carry", "cards0", "cards1")
+CREW = ("pilot", "bomber", "racer", "jacket", "dockhand", "engineer", "overalls", "medic", "coat", "chef", "flannel", "barkeep", "hoodie", "vendor", "blazer", "clerk", "poncho")
 TOWN = ("jacket", "coat", "hoodie", "bomber", "puffer", "flannel", "blazer", "racer", "poncho", "overalls", "kaftan")
 
 # ----------------------------------------------------------------- the jobs
@@ -125,7 +129,8 @@ GROUPS = {
 
 def poses(job):
     return BASE + CHAT + GROUPS.get(job, ()) + (("rifle",) if job in ARMED else ()) \
-        + (MOOD + CRAFT.get(job, ()) if job in KEEPERS else ()) + (("bag",) if job in TOWN else ()) + (("torch",) if job == "officer" else ())
+        + (MOOD + CRAFT.get(job, ()) if job in KEEPERS else ()) + (CHORES if job in CREW else ()) \
+        + (("bag",) if job in TOWN else ()) + (("torch",) if job == "officer" else ())
 
 
 # ----------------------------------------------------------------- garments
@@ -531,6 +536,33 @@ def _held(m, pose):
             m.box(ex - 3, ey - 2, ez - 1, ex + 4, ey + 2, ez + 3, "gunmetal2")
         else:
             m.box(ex - 1, ey - 2, ez - 3, ex + 3, ey + 2, ez + 4, "gunmetal2")
+    elif pose.startswith("rub"):
+        x, y, z = hand(-1)
+        m.box(int(x) - 1, int(y) - 3, int(z) - 3, int(x) + 5, int(y) + 4, int(z) - 1, "ivory")
+        m.box(int(x) - 1, int(y) - 3, int(z) - 3, int(x), int(y) + 4, int(z) - 1, "teal")
+        m.box(int(x) + 4, int(y) - 3, int(z) - 3, int(x) + 5, int(y) + 4, int(z) - 1, "teal")
+    elif pose == "water":
+        x, y, z = hand(-1)
+        x, y, z = int(x), int(y), int(z)
+        m.box(x - 1, y - 3, z - 9, x + 5, y + 3, z - 3, "teal")
+        m.box(x - 1, y - 3, z - 4, x + 5, y + 3, z - 3, "brass")
+        m.box(x, y - 1, z - 3, x + 1, y + 1, z + 1, "brass")
+        m.box(x + 4, y - 1, z - 3, x + 5, y + 1, z + 1, "brass")
+        m.box(x, y - 1, z, x + 5, y + 1, z + 1, "brass")
+        S.seg(m, (x + 4, y, z - 8), (x + 11, y, z - 4), 0.8, "teal")
+        m.box(x + 10, y - 2, z - 5, x + 12, y + 2, z - 3, "brass")
+    elif pose.startswith("cards"):
+        x, y, z = hand(1)
+        x = int(x) + 2
+        for i in range(4 if pose == "cards1" else 5):               # a fan: faces to them, backs to the rest
+            a, b = int(y) - 6 + i * 2, int(z) + 1 + (0, 1, 2, 1, 0)[i]
+            m.box(x, a, b, x + 1, a + 3, b + 6, "ivory")
+            m.box(x + 1, a, b, x + 2, a + 3, b + 6, "gold" if i % 2 else "corv_navy")
+            m.box(x + 1, a + 1, b + 1, x + 2, a + 2, b + 5, "corv_navy")
+        if pose == "cards1":
+            x, y, z = hand(-1)
+            m.box(int(x), int(y) - 2, int(z) - 2, int(x) + 6, int(y) + 2, int(z) - 1, "ivory")
+            m.box(int(x) + 3, int(y) - 1, int(z) - 1, int(x) + 5, int(y) + 1, int(z), "war_red")
     elif pose == "torch":
         x, y, z = hand(-1)
         m.box(int(x) - 1, int(y) - 1, int(z) - 1, int(x) + 5, int(y) + 1, int(z) + 1, "gunmetal2")

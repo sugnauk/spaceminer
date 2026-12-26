@@ -67,5 +67,31 @@ static func short(id: String) -> String:
 	var l: PackedStringArray = str(who(id).name).split(" ")
 	return l[1] if l[0] in ["Old", "Commander"] else l[0]
 
+## Your own crew play too (stations/crew_game.gd): "mate:<id>", made from who
+## they are. table.gd sets how to find one.
+const MATE := {"hello": "Go easy on me, captain. Or don't.", "ahead": "Is this mutiny? It feels a bit like mutiny.", "behind": "You're the captain in here too, are you?", "sink": "Sorry, captain.",
+	"big": "Extra dessert says I have it.", "won": "I'm telling everyone at breakfast.", "lost": "Fine. I'll do the washing up.", "even": "Nobody washes up, then."}
+const STYLE := {"brave": "raider", "greedy": "merchant", "easy": "miner", "cards": "legend", "grump": "officer", "neat": "officer"}
+const FACES := [9, 10, 11, 22, 23, 24, 35, 36, 37, 48, 49, 50]      # the picture cards
+static var find := Callable()    # id -> crew.gd's person, {} if they are gone
+
+static func mate(c: Dictionary) -> String:
+	return "mate:%d" % int(c.id)
+
+static func _mate(id: String) -> Dictionary:
+	var c: Dictionary = find.call(int(id.get_slice(":", 1))) if find.is_valid() else {}
+	var o := {"folk": "jacket", "name": "One of your crew", "job": "Your crew", "level": "regular", "way": "even", "face": 9, "most": 100, "about": "Plays at your table between chores."}
+	if not c.is_empty():
+		var sharp: bool = (c.traits as Array).has("cards")
+		o.name = str(c.name)
+		o.level = ["casual", "regular", "veteran", "master"][clampi(int(c.skill) - 1 + (1 if sharp else 0), 0, 3)]
+		for x in c.traits:
+			o.way = STYLE.get(x, o.way)
+		o.face = FACES[absi(hash(c.name)) % FACES.size()]
+		o.about = "One of your crew. " + ("Never seems to lose, and nobody has worked out how." if sharp else "Plays at your table between chores.")
+	return o.merged(MATE)
+
 static func who(id: String) -> Dictionary:
+	if id.begins_with("mate:"):
+		return _mate(id)
 	return LIST.get(id, CUP.get(id, LIST.pip))

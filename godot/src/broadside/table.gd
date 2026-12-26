@@ -38,6 +38,7 @@ func _init(game):
 	g = game
 	album = Album.new(g, self)
 	cup = Cup.new(g, self)
+	People.find = func(id): return game.crew.by_id(id) if is_instance_valid(game) and game.get("crew") != null else {}
 	if g.get("bus") != null:
 		album.listen()
 
