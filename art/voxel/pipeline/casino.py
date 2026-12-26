@@ -11,6 +11,7 @@ Wine and navy, brass and warm lamps, the same make as the games tables
 | vx_cas_orbit_0..2 | the Orbit wheel: a star, its rings, and the pockets round it |
 | vx_cas_bets | where you put your chips for Orbit |
 | vx_cas_redline | a Redline table, the reactor gauge at the dealer's hand |
+| vx_cas_redline_mine | the same with the middle cleared, while you play there |
 | vx_cas_dice | the Meteors table, a long tub with a moon's floor |
 | vx_cas_reel_0..2 | an Ore Reels machine, three liveries |
 | vx_cas_cage_0..1 | the cashier, behind brass bars |
@@ -135,8 +136,9 @@ def bets():
     return m
 
 
-def redline():
-    """Half a moon of cloth. The gauge climbs with your hand: over the line, and it burns."""
+def redline(mine=False):
+    """Half a moon of cloth. The gauge climbs with your hand: over the line, and it burns.
+    mine: with the middle and the house's side cleared, for the hand you play there."""
     m = new(70, 44, 34)
     x, y, z = grid(m)
     d = np.hypot(x, (y - 12) / 0.92)
@@ -147,26 +149,33 @@ def redline():
     m.fill((d < 32.4) & (d > 30) & half & (z >= 11) & (z < 11.5), "gold2")
     m.fill((d < 28) & half & (z >= 13) & (z < 13.5), "st_teal")
     m.fill((np.abs(d - 27.6) < 0.5) & half & (z >= 13) & (z < 14), "gold")
-    m.fill((np.abs(d - 13) < 0.4) & half & (z >= 13) & (z < 14) & (y < 9), "gold2")
+    if mine:
+        m.fill((np.abs(np.hypot(x, y + 10) - 3) < 0.4) & (z >= 13) & (z < 14), "gold")
+    else:
+        m.fill((np.abs(d - 13) < 0.4) & half & (z >= 13) & (z < 14) & (y < 9), "gold2")
     for i, q in enumerate((-2.72, -2.14, -1.57, -1.0, -0.42)):                      # five places
         px, py = 21 * math.cos(q), 12 + 21 * 0.92 * math.sin(q)
+        if mine and 0 < i < 4:
+            continue
         m.fill((np.abs(np.hypot(x - px, y - py) - 3.6) < 0.4) & (z >= 13) & (z < 14), "ivory2")
         if i != 3:
             chips(m, px, py, 13.5, 2 + i, CHIPS[i])
             qx, qy = 15 * math.cos(q), 12 + 15 * 0.92 * math.sin(q)
             card(m, qx - 3, qy - 2, 13.5, True, i % 2 == 0)
             card(m, qx, qy - 1, 14, True, i % 2 == 1)
-    card(m, -4, 5, 13.5, False)
-    card(m, 0.5, 5, 13.5, True, True)
-    m.box(-15, 8.5, 13, -5.5, 11.5, 15, "gunmetal2")                                # the bank
+    if not mine:
+        card(m, -4, 5, 13.5, False)
+        card(m, 0.5, 5, 13.5, True, True)
+    bank = -24 if mine else -15
+    m.box(bank, 8.5, 13, bank + 9.5, 11.5, 15, "gunmetal2")                                # the bank
     for i in range(4):
-        chips(m, -13.6 + i * 2.4, 10, 14, 4, CHIPS[i])
+        chips(m, bank + 1.4 + i * 2.4, 10, 14, 4, CHIPS[i])
     m.box(7, 7, 13, 12, 11, 17, "corv_navy2")                                       # the shoe
     m.box(7, 6.4, 13, 12, 7, 15, "ivory")
     m.block(15, 7, 11, 23, 13, 15, "gunmetal2", r=1)                                # the gauge
     m.box(16.5, 8.5, 15, 21.5, 11.5, 31, "umbra_black")
     for i in range(7):
-        m.box(17.5, 8, 16 + i * 2, 20.5, 8.6, 17.5 + i * 2, ("teal_glow", "teal_glow", "teal_glow", "lamp_amber", "lamp_amber", "gunmetal", "gunmetal")[i])
+        m.box(17.5, 8, 16 + i * 2, 20.5, 8.6, 17.5 + i * 2, "gunmetal" if mine else ("teal_glow", "teal_glow", "teal_glow", "lamp_amber", "lamp_amber", "gunmetal", "gunmetal")[i])
     m.box(16, 7.8, 28, 22, 8.6, 28.6, "neon_red")
     m.block(15.5, 7.5, 31, 22.5, 12.5, 33, "gold2", r=1)
     return m
@@ -383,7 +392,7 @@ def tile(kind):
     return m
 
 
-MODELS = {"vx_cas_orbit": (orbit, 3), "vx_cas_bets": (bets, 0), "vx_cas_redline": (redline, 0), "vx_cas_dice": (dice, 0), "vx_cas_cage": (cage, 2),
+MODELS = {"vx_cas_orbit": (orbit, 3), "vx_cas_bets": (bets, 0), "vx_cas_redline": (redline, 0), "vx_cas_redline_mine": (lambda: redline(True), 0), "vx_cas_dice": (dice, 0), "vx_cas_cage": (cage, 2),
           "vx_cas_stool": (stool, 0), "vx_cas_lamp": (lamp, 0), "vx_cas_column": (column, 0), "vx_cas_rope": (rope, 0), "vx_cas_glass": (glass, 0),
           "vx_cas_marble": (lambda: tile(4), 0), "vx_cas_runner": (lambda: tile(5), 0)}
 for _i in range(3):

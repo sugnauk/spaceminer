@@ -29,9 +29,6 @@ uniform mat3 way = mat3(1.0);                   // model axes to the viewer's: r
 uniform vec3 mid = vec3(0.0);                   // the model's point that stands in the middle
 uniform float px = 4.0;                         // picture points to a voxel there
 uniform float eye = 200.0;                      // how far away you are, voxels
-uniform float focal = 0.0;                      // over 0: one of many models before the same eye (casino/seat.gd), this many points to a step one away;
-uniform vec3 stand = vec3(0.0);                 // the eye then is here from the model's mid (right, up, towards you), voxels, and 0,0 straight ahead
-uniform vec3 air = vec3(1.0);                   // the light it stands in
 
 uniform vec3 key_dir = vec3(-0.45, 0.72, 0.62);
 uniform vec3 key_col = vec3(1.32, 1.24, 1.10);
@@ -70,10 +67,6 @@ void fragment() {
 	// the ray, in the viewer's space and then the model's
 	vec3 from = vec3(0.0, 0.0, eye);
 	vec3 dir = normalize(vec3(at.x / px, -at.y / px, -eye));
-	if (focal > 0.0) {
-		from = stand;
-		dir = normalize(vec3(at.x / focal, -at.y / focal, -1.0));
-	}
 	mat3 inv = transpose(way);
 	vec3 o = inv * from + mid;
 	vec3 r = normalize(inv * dir);
@@ -210,7 +203,7 @@ void fragment() {
 	// polished metal takes a little of the room: light above, dark below
 	col += metal * mix(vec3(0.02, 0.03, 0.05), vec3(0.30, 0.38, 0.46), smoothstep(-0.2, 0.9, reflect(-view, nv).y)) * 0.35 * ao;
 	col += (albedo * 0.35 + 0.05) * edge * (0.25 + 0.75 * key * shade);
-	col = col * air + albedo * emit;
+	col += albedo * emit;
 	col = col / (1.0 + max(max(col.r, max(col.g, col.b)) - 0.85, 0.0) * 0.55);      // bright parts keep their colour
 	float alpha = 1.0;
 	if (ghost.a > 0.0) {

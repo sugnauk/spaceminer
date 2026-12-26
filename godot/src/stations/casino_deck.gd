@@ -27,6 +27,7 @@ const SIGNS := {"bar": ["THE AFTERGLOW", "Bar · something cold beside a star"]}
 
 var tables: Array = []          # {id, p, r: where it can be played from}
 var folk: Array = []            # dealers and players: {p, who, face, sit, what}
+var piles: Array = []           # chips on the table you play at: [p, colour, how many] (casino/table.gd)
 var star: ColorRect
 var under: Node2D               # dark behind the floor, or the star shines through its joints
 
@@ -117,6 +118,9 @@ func _place(kind: String, p: Vector2, k: int):
 			for s in SEATS[kind]:
 				n += 1
 				if kind == "redline":
+					if s.x == 0.0:              # the middle stool is yours
+						add_prop("vx_cas_stool", p + s, HALL_SLOT)
+						continue
 					add_prop("vx_cas_stool", p + s, HALL_SLOT)
 				if (hash([kind, k, n]) & 7) > 1:
 					_person(p + s, p, ["coat", "jacket", "bomber", "blazer", "puffer", "racer"][absi(hash([k, n])) % 6], 40 + k * 9 + n, kind == "redline")
@@ -174,12 +178,42 @@ func interact():
 	if near is Dictionary and near.has("play"):
 		if near.play == "broadside":
 			open_modal(CardTable.Board.new(g, self, g.casino.HOST))
-		else:                            # the table draws a hall of its own: this one rests meanwhile
-			open_modal(g.casino.screen(near.play))
-			world.visible = false
-			modal.closed.connect(func(): world.visible = true)
+		else:
+			_play(near.play, near.p)
 		return
 	super()
+
+## You sit down on the free stool and play where you are: the table itself is the
+## screen (casino/table.gd), the camera only comes a little nearer.
+func _play(id: String, p: Vector2):
+	var m = g.casino.screen(id)
+	if not m.SEATS.has(id):
+		open_modal(m)
+		return
+	var was: Vector2 = player.p
+	var level: float = FootZoom.level
+	player.p = p + m.SEATS[id]
+	player.face = -PI * 0.5
+	player.moving = false
+	seated = true
+	seat_z = 5.0
+	_swap_prop(p, "vx_cas_" + id, "vx_cas_%s_mine" % id)
+	m.sit(self, p)
+	open_modal(m)
+	panel.visible = false
+	m.closed.connect(func():
+		seated = false
+		panel.visible = true
+		piles.clear()
+		gaze = null
+		FootZoom.level = level
+		player.p = was
+		_swap_prop(p, "vx_cas_%s_mine" % id, "vx_cas_" + id))
+
+func _swap_prop(p: Vector2, from: String, to: String):
+	for pr in props[fl]:
+		if pr[1] == p and pr[0] == from:
+			pr[0] = to
 
 func _process(dt: float):
 	super(dt)
@@ -200,6 +234,9 @@ func _draw_under():
 				under.draw_rect(Rect2(Vector2(x, y) * T - Vector2(0, gr.za[y * gr.w + x] * vox.view_tan), Vector2(T, T)), Color("#1b2038") if str(gr.model(x, y)) == Plans.MARBLE else Color("#430f16"))
 
 func draw_more(v):
+	for q in piles:
+		for i in range(int(q[2])):
+			v.put("vx_seat_chip_%d" % q[1], q[0], i * 0.7, 1.0, NONE, floor_z(q[0]) + 20.3 + i * 1.5, (q[0] as Vector2).y + 20.0 + i * 0.1)
 	for l in deck.lights:
 		var p := at(0, l[0], l[1])
 		if visible_at(p, float(l[3])):

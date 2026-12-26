@@ -25,12 +25,17 @@ func _initialize():
 
 func _open(what: String):
 	var id := what.get_slice("@", 0)
-	var over := CanvasLayer.new()
-	over.layer = 90
-	game.add_child(over)
-	m = game.casino.screen(id)
-	over.add_child(m)
+	var room = game.exchange.node
+	for q in room.tables:
+		if q.id == id:
+			room.player.p = q.p + Vector2(0, 52)
+			room._play(id, q.p)
+			break
+	m = room.modal
 	m.set_process(false)
+	for k in range(120):
+		m._process(DT)
+		room._process(DT)
 	m._process(DT)
 	for k in PUTS[id]:
 		m.lay_chip(k)
@@ -56,10 +61,11 @@ func _process(_dt: float) -> bool:
 		game.rebuild_all()
 		if args.has("touch"):
 			game.set_touch(true)
-	if frame < 60:
+		game.exchange._swap("res://src/stations/casino_deck.tscn", {"wi": int(game.S.current)})
+	if frame < 60 or game.exchange.busy() or game.exchange.node == null or game.exchange.node.bank.busy():
 		return false
 	if wait == 0:
-		if m != null:
+		if m != null and is_instance_valid(m):
 			root.get_texture().get_image().save_png("%s/table_%s.png" % [args[0], str(list[i]).replace("@", "_")])
 			m.close()
 		i += 1

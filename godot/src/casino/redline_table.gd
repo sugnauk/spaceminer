@@ -1,29 +1,26 @@
 extends "res://src/casino/table.gd"
-## Redline's table: the house's cards at the top, yours below, and between the
-## two a reactor that shows how hot your hand is. The rules are redline.gd.
+## Redline, on its table in the hall: the house's cards at the dealer's hand,
+## yours before you, and the reactor beside them shows how hot your hand is. All
+## places are in the table's measure, from its middle. The rules are redline.gd.
 
 const Redline := preload("res://src/casino/redline.gd")
 const Card := preload("res://src/broadside/card.gd")
 const SAFE := Color("#5fd6a0")
 const HOT := Color("#ff5a3c")
-const SHOE := Vector3(40, -46, T)
-const GAUGE := Vector3(-46, -44, T)
+const DECK := Vector2(105, -150)                 # the shoe the cards come out of
+const RING := Vector2(0, 150)                    # where your bet lies
+const CARD := Vector2(94, 140)
+const HOUSE_Y := -186.0
+const MY_Y := -38.0
+const APART := 230.0                             # two hands, from middle to middle
+const GAUGE := [26.2, 4.6, -12.0, 16.0]          # its lamps in the hall: x, width, y, and the height of the first, cells
 
 var m: Redline
 var cards: Control
 var got := {}                    # "h0:1" (hand, place in it) or "d:0" -> Card
 var show_t := 0.0                # s until the hand is counted, once it is over
 var counted := true
-var deck := Vector2.ZERO         # where cards come from
 var warm := 0.0                  # what the reactor shows, on its way to what it is
-
-func room():
-	super()
-	fore.put("shoe", "vx_seat_shoe", SHOE, {"yaw": 0.45, "k": 0.72})
-	fore.put("gauge", "vx_seat_gauge", GAUGE, {"k": 0.66})
-
-func draw_hud(ci: Control):
-	_draw_gauge(ci)
 
 func felt() -> Color:
 	return Color("#123f3a")
@@ -44,11 +41,9 @@ func begin():
 	refresh()
 
 func lay():
-	var w := area.size.x
-	deck = in_picture(SHOE + Vector3(-2, 6, 0))
 	spots.clear()
 	if m == null or m.over:
-		spots["bet"] = Rect2(Vector2(area.position.x + w * 0.5 - 62.0 * k, area.end.y - 116.0 * k), Vector2(124, 112) * k)
+		spots["bet"] = Rect2(-300, -40, 600, 250)       # anywhere on your side
 	_seat()
 
 func takes(_k: String) -> bool:
@@ -88,12 +83,10 @@ func deal(seed_ := -1):
 	_after(0.9)
 
 func hit():
-	touch(Vector3(4, -14, T + 1.5))
 	m.hit()
 	_after(0.45)
 
 func stand():
-	touch(Vector3(-6, -10, T + 3.0))
 	m.stand()
 	_after(0.2)
 
@@ -109,7 +102,6 @@ func split():
 
 ## A move is made: pay at once if it was the last, show it in its own time.
 func _after(wait_: float):
-	dealer_does = "type"
 	if m.over:
 		house.pay(id, m.paid)
 		owed = m.paid
@@ -160,7 +152,7 @@ func _count():
 	if me > Redline.TOP and m.hands.size() == 1:
 		g.audio.play("explode", Vector2.ZERO, -9.0)
 	lay()
-	result(what, put, m.paid, Vector2(seen.x * 0.5, area.get_center().y + 30.0))
+	result(what, put, m.paid, on_screen(Vector2(0, 40)))
 	refresh()
 
 func tapped(_p: Vector2):
@@ -193,7 +185,8 @@ func _deal_out(anew: bool):
 		if c == null:
 			c = Card.new(l[o[1]])
 			cards.add_child(c)
-			c.position = deck
+			c.position = DECK
+			c.size = CARD * 0.7
 			c.wait = (0.12 + n * 0.2 + (0.35 if o[0] == "d" and o[1] > 1 else 0.0)) if anew else 0.0
 			n += 1
 			got[key] = c
@@ -202,9 +195,6 @@ func _deal_out(anew: bool):
 func _seat():
 	if m == null or cards == null:
 		return
-	var mid := seen.x * 0.5
-	var y0 := area.position.y + 8.0 * k
-	var y1 := area.end.y - 122.0 * k
 	for key in got:
 		var c: Card = got[key]
 		var who: String = key.get_slice(":", 0)
@@ -212,67 +202,45 @@ func _seat():
 		var d := who == "d"
 		var hi := 0 if d else int(who.substr(1))
 		var l: Array = m.house if d else m.hands[hi].cards
-		var step := k * minf(76.0, (220.0 if m.hands.size() > 1 and not d else 400.0) / maxf(1.0, l.size()))
-		var x := mid + (0.0 if d or m.hands.size() == 1 else (hi - 0.5) * 290.0 * k)
-		c.goal = Card.FULL * k * (1.1 if d else 1.24)
-		c.to = Vector2(x + (i - l.size() * 0.5) * step, y0 if d else y1)
+		var step := _step(l.size(), d)
+		c.goal = CARD
+		c.to = Vector2((0.0 if d else _mid(hi)) + (i - (l.size() - 1) * 0.5) * step - CARD.x * 0.5, HOUSE_Y if d else MY_Y)
 		c.lean = 0.0
 		c.show_as(not d or i != 1 or m.over)
 
+## The middle of a hand, and from card to card in it.
+func _mid(hi: int) -> float:
+	return 0.0 if m.hands.size() == 1 else (hi - 0.5) * APART
+
+func _step(n: int, house_: bool) -> float:
+	return minf(100.0, (190.0 if house_ else (110.0 if m.hands.size() > 1 else 240.0)) / maxf(1.0, n - 1.0))
+
 # ------------------------------------------------------------------ drawing
 
-func draw_back(ci: Control):
-	write(ci, Vector2(seen.x * 0.5, area.get_center().y - 14.0 * k), "The house draws to 16 and stands on 17. A perfect burn pays 3 for 2.", 18, Color(GOLD, 0.75))
-	ci.draw_arc(Vector2(seen.x * 0.5, area.get_center().y - 700.0 * k), 666.0 * k, PI * 0.5 - 0.36, PI * 0.5 + 0.36, 60, Color(GOLD, 0.4), 1.5, true)
-
 func draw_live(ci: Control):
-	if counted:
-		var p: Vector2 = Vector2(seen.x * 0.5, area.end.y - 60.0 * k)
-		if m == null:
-			ci.draw_arc(p, 46.0 * k, 0, TAU, 60, GOLD, 2.0, true)
-			ci.draw_arc(p, 40.0 * k, 0, TAU, 60, Color(GOLD, 0.4), 1.0, true)
-			if bets.is_empty():
-				write(ci, p, "YOUR BET", 14, GOLD)
-	var mid := seen.x * 0.5
+	_draw_gauge(ci)
 	if m != null:
-		var hidden: bool = not m.over
-		var it := Redline.worth(m.house[0]) if hidden else Redline.heat(m.house)
-		_count_mark(ci, Vector2(mid - 220.0 * k, area.position.y + 54.0 * k), it, "House", false)
+		var it := Redline.heat(m.house) if m.over else Redline.worth(m.house[0])
+		_count_mark(ci, Vector2(-(m.house.size() - 1) * 0.5 * _step(m.house.size(), true) - 76.0, HOUSE_Y + 70.0), it, false)
 		for hi in range(m.hands.size()):
-			var h: Dictionary = m.hands[hi]
-			var x := mid + (0.0 if m.hands.size() == 1 else (hi - 0.5) * 290.0 * k)
-			var on: bool = not m.over and hi == m.at
-			var at := Vector2(mid - 220.0 * k, area.end.y - 66.0 * k) if m.hands.size() == 1 else Vector2(x + (hi - 0.5) * 300.0 * k, area.end.y - 66.0 * k)
-			_count_mark(ci, at, Redline.heat(h.cards), "You" if m.hands.size() == 1 else "Hand %d" % (hi + 1), on)
-			if not (counted and not bets.is_empty()):
-				stack(ci, Vector2(x + (210.0 * k if m.hands.size() == 1 else 0.0), area.end.y - (60.0 if m.hands.size() == 1 else 8.0) * k), h.bet, 17.0)
+			var l: Array = m.hands[hi].cards
+			var side := -1.0 if hi == 0 else 1.0
+			_count_mark(ci, Vector2(_mid(hi) + side * ((l.size() - 1) * 0.5 * _step(l.size(), false) + 76.0), MY_Y + 70.0), Redline.heat(l), not m.over and hi == m.at)
+			if not counted or bets.is_empty():
+				stack(ci, RING + Vector2(_mid(hi) * 0.4, 0), m.hands[hi].bet, 28.0)
 	for b in bets:
-		stack(ci, Vector2(mid + (210.0 * k if m != null else 0.0), area.end.y - 60.0 * k), bets[b], 18.0)
+		stack(ci, RING, bets[b], 28.0)
 
-func _count_mark(ci: CanvasItem, p: Vector2, n: int, who: String, on: bool):
-	var col := HOT if n > Redline.TOP else (GOLD if n == Redline.TOP else PALE)
-	var f := 1.3 if who == "House" else 1.0      # it lies further off
-	ci.draw_circle(p, 25.0 * f * k, Color(0.03, 0.05, 0.06, 0.85), true, -1.0, true)
-	ci.draw_arc(p, 25.0 * f * k, 0, TAU, 40, GOLD if on else Color(GOLD, 0.35), 2.0, true)
-	write(ci, p, str(n), 25.0 * f, col)
-	write(ci, p + Vector2(0, 38.0 * f * k), who, 14.0 * f, PALE)
+func _count_mark(ci: CanvasItem, p: Vector2, n: int, on: bool):
+	ci.draw_circle(p, 25.0, Color(0.03, 0.05, 0.06, 0.85), true, -1.0, true)
+	ci.draw_arc(p, 25.0, 0, TAU, 40, GOLD if on else Color(GOLD, 0.35), 3.0, true)
+	write(ci, p, str(n), 28, HOT if n > Redline.TOP else (GOLD if n == Redline.TOP else PALE))
 
-## The reactor's light, in its frame on the table: it climbs to the red line at 21.
+## The reactor on the table lights up with your hand; its last lamp is over the red line.
 func _draw_gauge(ci: CanvasItem):
-	var f := clampf(warm / 24.0, 0.0, 1.0)
-	var bar_ := func(z0: float, z1: float, w: float, col: Color):
-		var p := GAUGE + Vector3(0, 1.7, 0)
-		ci.draw_colored_polygon(PackedVector2Array([near.at(p + Vector3(-w, 0, z0)), near.at(p + Vector3(w, 0, z0)), near.at(p + Vector3(w, 0, z1)), near.at(p + Vector3(-w, 0, z1))]), col)
-	bar_.call(2.3, 18.9, 1.6, Color("#06090c"))
-	for i in range(24):
-		var col := SAFE.lerp(Color("#ffc24a"), clampf(i / 15.0, 0.0, 1.0)).lerp(HOT, smoothstep(15.0, 21.0, float(i)))
-		var lit := i / 24.0 < f - 0.01
-		if lit:
-			col *= Color(1, 1, 1) * (0.86 + 0.14 * sin(t * 6.0 + i * 0.8))
-			col.a = 1.0
-		bar_.call(2.4 + i * 0.68, 2.92 + i * 0.68, 1.45, col if lit else Color(col, 0.14))
-	var c := near.at(GAUGE + Vector3(0, 1.7, 2.4 + maxf(1.0, f * 24.0) * 0.34))
-	for i in range(4):
-		ci.draw_circle(c, near.scale_at(GAUGE) * (9.0 - i * 1.8), Color(SAFE.lerp(HOT, smoothstep(0.5, 0.9, f)), 0.045), true, -1.0, true)
-	bar_.call(2.4 + 21 * 0.68, 2.75 + 21 * 0.68, 2.6, HOT)
-	write(ci, near.at(GAUGE + Vector3(4.6, 1.7, 2.6 + 21 * 0.68)), "21", 17, HOT, HORIZONTAL_ALIGNMENT_CENTER, 0.0, 4)
+	var tan_: float = room.vox.view_tan if room != null else 0.9
+	for i in range(7):
+		var f := clampf(warm / 21.0 * 6.0 - i, 0.0, 1.0) if i < 6 else (1.0 if warm > 21.2 else 0.0)
+		var z: float = (GAUGE[3] + i * 2.0) * 1.5 - TOP
+		var col := HOT if i == 6 else SAFE.lerp(Color("#ffc24a"), clampf(i / 3.0, 0.0, 1.0)).lerp(HOT, clampf((i - 3) / 3.0, 0.0, 1.0))
+		ci.draw_rect(Rect2(Vector2(GAUGE[0], GAUGE[2] - (z + 2.2) * tan_) * FINE, Vector2(GAUGE[1], 2.2 * tan_) * FINE), Color(col, 0.12 + f * (0.8 + 0.08 * sin(t * 6.0 + i))))
