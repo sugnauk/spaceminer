@@ -1,6 +1,6 @@
 extends RefCounted
 ## The Ship eater's body: a bell of clear skin in two halves with all it has
-## swallowed between them, threads round its rim, four frilled mouth arms and six
+## swallowed between them, threads round its rim, six frilled mouth arms and six
 ## long ones that are bent models (art/bent.gd). deep/ship_eater.gd says where it
 ## is and what its arms do; this only draws it. Models:
 ## art/voxel/pipeline/giant_shipeater.py.
@@ -19,8 +19,8 @@ const KNOTS := 13
 const FULL := 2 * KNOTS - 1       # points of a long arm's line
 const LONG := {"long": 150.0, "mouth": 190.0, "thin": 170.0}
 const ARMS := 6
-const MOUTHS := 4
-const THINS := 4
+const MOUTHS := 6
+const THINS := 6
 ## Where round the rim each long arm is rooted (0 its right, PI / 2 towards you): two by two, left and right.
 const ROOTS := [2.35, 0.79, 2.85, 0.29, 3.75, -0.61]
 const KNOT := 14                  # where on an arm's line its light is
@@ -135,7 +135,7 @@ static func draw(v, o: Dictionary):
 		var L: Dictionary = lobes[i]
 		var g := 1.0 + 0.05 * sin(t * 2.6 + i * 1.7) + 0.10 * float(o.get("fat", 0.0))
 		v.gild = float(L.get("gild", 0.0)) if bool(L.on) else 0.0
-		v.put_limb(N + ("lobe_%d" % i if bool(L.on) else "lobe_x"), lobe(o, i), way, Vector3(0, 0, 27), s * g * 1.12, maxf(fl, float(L.get("hot", 0.0))), base - 30.0 + i)
+		v.put_limb(N + ("lobe_%d" % i if bool(L.on) else "lobe_x"), lobe(o, i), way, Vector3(0, 0, 27), s * g * 1.22, maxf(fl, float(L.get("hot", 0.0))), base - 30.0 + i)
 	v.gild = 0.0
 	var out: float = o.get("ship", 0.0)
 	if out >= 0.0:                                               # the last one it ate
@@ -150,10 +150,10 @@ static func draw(v, o: Dictionary):
 	_hair(v, o, t, lag, s, base - 18.0, true)
 	var L2: Array = o.get("mouths", [])
 	for i in range(L2.size()):
-		_arm(v, "mouth_%d" % (i % 2), "mouth", L2[i], s * (1.12 - 0.12 * (i % 3)), 19.0, base - 10.0 + i, fl)
+		_arm(v, "mouth_%d" % (i % 2), "mouth", L2[i], s * (1.14 - 0.10 * (i % 3)), 19.0, base - 10.0 + i, fl)
 	var L3: Array = o.get("thins", [])
 	for i in range(L3.size()):
-		_arm(v, "thin", "thin", L3[i], s * 1.2, 4.4, base - 14.0 + i)
+		_arm(v, "thin", "thin", L3[i], s * 1.3, 4.9, base - 14.0 + i)
 	for i in range(arms.size()):
 		if sin(ROOTS[i]) >= 0.0:
 			_limb(v, o, arms[i], base - 6.0 + i, s)
@@ -170,11 +170,11 @@ static func _limb(v, o: Dictionary, A: Dictionary, order: float, s: float):
 	var way := Basis(x, y, x.cross(y))
 	var near: float = maxf(order, v.near(at))
 	if bool(A.get("dead", false)):
-		v.put_limb(N + "knot_x", line[KNOTS - 1], way, Vector3(0, 0, 21), s * 0.95, 0.0, order + 0.3)
+		v.put_limb(N + "knot_x", line[KNOTS - 1], way, Vector3(0, 0, 17), s * 1.1, 0.0, order + 0.3)
 		return
 	_arm(v, "long_b", "long", line.slice(KNOTS - 1, FULL), thick, 11.0, near)
 	v.gild = float(A.get("gild", 0.0))
-	v.put_limb(N + "knot", at, way, Vector3(0, 0, 21), s * (0.98 + 0.05 * sin(float(o.t) * 5.0 + order)) * (1.18 if v.gild > 0.0 else 0.80), float(A.get("hot", 0.0)), near + 0.3)
+	v.put_limb(N + "knot", at, way, Vector3(0, 0, 17), s * (1.16 + 0.05 * sin(float(o.t) * 5.0 + order)) * (1.0 if v.gild > 0.0 else 0.88), float(A.get("hot", 0.0)), near + 0.3)
 	v.gild = 0.0
 	var h: Dictionary = A.get("hulk", {})
 	if not h.is_empty():
@@ -219,6 +219,11 @@ static func trail(o: Dictionary, a: float, r: float, length: float, lag: Vector3
 	var sq: float = o.get("sq", 0.0)
 	var to := from - w.x * L * 0.92 + out * L * (0.16 - 0.12 * sq) + lag * L * 0.75
 	return _line(from, from - w.x * L * 0.33 + out * L * 0.10, from - w.x * L * 0.66 + out * L * 0.02 + lag * L * 0.25, to, KNOTS, float(o.t), 15.0 * u(o), seed_)
+
+## All its mouth arms and thin ones, none as long as the next.
+static func hang(o: Dictionary, lag: Vector3):
+	o.mouths = range(MOUTHS).map(func(i): return trail(o, i * TAU / MOUTHS + 0.3, 0.24, [200.0, 168.0, 226.0, 182.0, 214.0, 160.0][i], lag, i * 2.1))
+	o.thins = range(THINS).map(func(i): return trail(o, [0.1, 3.04, 0.8, 2.3, 1.3, 1.8][i], 0.9, [250.0, 235.0, 300.0, 285.0, 220.0, 262.0][i], lag * 1.3, i * 1.3))
 
 static func _line(a: Vector3, b: Vector3, c: Vector3, e: Vector3, n: int, t: float, wave: float, seed_: float) -> Array:
 	var out: Array = []

@@ -1,10 +1,10 @@
 {
  "name": "vx_dp_eater_knot_x",
  "voxel": 1.5,
- "w": 60,
- "h": 69,
+ "w": 49,
+ "h": 94,
  "pad": 1,
- "depth": 47,
+ "depth": 38,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

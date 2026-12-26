@@ -194,8 +194,7 @@ func _eater(v, o: Vector2, pose: String):
 	var lag := Vector3(0.2, 0.1, 0) if pose == "lean" else Vector3.ZERO
 	q.lag = lag
 	q.lobes = [{"on": pose != "broken", "gild": 0.7 if full else 0.0}, {"on": true, "gild": 0.7 if full else 0.0}]
-	q.mouths = range(4).map(func(i): return Eater.trail(q, i * 1.571 + 0.5, 0.2, 190.0, lag, i * 2.1))
-	q.thins = range(4).map(func(i): return Eater.trail(q, [0.3, 2.84, 1.2, 1.9][i], 0.9, 170.0, lag, i * 1.3))
+	Eater.hang(q, lag)
 	q.arms = []
 	var tips := [Vector3(-470, 270, 10), Vector3(470, 270, 10), Vector3(-720, 20, 0), Vector3(720, 20, 0), Vector3(-560, -230, -50), Vector3(560, -230, -50)]
 	for i in range(6):

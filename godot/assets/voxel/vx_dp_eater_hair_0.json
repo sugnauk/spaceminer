@@ -2,7 +2,7 @@
  "name": "vx_dp_eater_hair_0",
  "voxel": 1.5,
  "w": 110,
- "h": 60,
+ "h": 74,
  "pad": 1,
  "depth": 22,
  "volume_atlas": true,

@@ -1205,12 +1205,7 @@ func draw(v, under: bool):
 	for i in range(arms.size()):
 		o.arms.append({"line": Body.arm(o, i, (arms[i].tip as Vector3) + c, float(arms[i].lift)), "dead": not arm_ok(i) or stage != "fight", "hulk": arms[i].hulk, "gild": lit.call(i) if i < HOLDS else 0.0, "hot": float(hot.get(i, 0.0))})
 	o.lobes = [{"on": alive(4), "gild": lit.call(4), "hot": hot.get(4, 0.0)}, {"on": alive(5), "gild": lit.call(5), "hot": hot.get(5, 0.0)}]
-	o.mouths = []
-	for i in range(Body.MOUTHS):
-		o.mouths.append(Body.trail(o, i * 1.571 + 0.5, 0.2, 190.0, lag, i * 2.1))
-	o.thins = []
-	for i in range(Body.THINS):
-		o.thins.append(Body.trail(o, [0.3, 2.84, 1.2, 1.9][i], 0.9, 170.0, lag * 1.3, i * 1.3))
+	Body.hang(o, lag)
 	Body.draw(v, o)
 
 ## Where the last ship it swallowed has got to.

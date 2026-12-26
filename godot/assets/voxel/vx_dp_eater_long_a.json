@@ -1,10 +1,10 @@
 {
  "name": "vx_dp_eater_long_a",
  "voxel": 1.5,
- "w": 38,
+ "w": 27,
  "h": 216,
  "pad": 1,
- "depth": 31,
+ "depth": 26,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

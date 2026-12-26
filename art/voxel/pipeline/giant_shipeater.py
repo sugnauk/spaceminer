@@ -73,7 +73,7 @@ def lobe(no, dead=False):
     n, q = noise3(m.g.shape, 16, 20 + no), noise3(m.g.shape, 5, 30 + no)
     d = np.sqrt((X / 42) ** 2 + (Y / 47) ** 2 + ((Z - 27) / 25) ** 2) + 0.30 * (n - 0.5) + 0.10 * (q - 0.5)
     fold = np.abs(np.sin(X * 0.13 + 2.6 * n + Y * 0.05) * np.cos(Y * 0.10 - 2.0 * n))
-    on = d < 0.92 - 0.10 * (fold < 0.16)
+    on = d < 0.98 - 0.06 * (fold < 0.10)
     if dead:
         on &= d > 0.60
         on &= n < 0.60
@@ -82,12 +82,12 @@ def lobe(no, dead=False):
         m.fill(on & (q < 0.30), "je_arm2")
         return m
     m.fill(on, "je_gut")
-    m.fill(on & (fold > 0.30), "je_gut2")
-    m.fill(on & (fold > 0.68), "je_glow")
-    m.fill(on & (fold < 0.10), "je_arm2")
+    m.fill(on & (fold > 0.18), "je_gut2")
+    m.fill(on & (fold > 0.46), "je_glow")
+    m.fill(on & (fold < 0.05), "je_arm2")
     for a0, cx in ((0.2, 14), (0.2, -20)):
         P = [(cx + 13 * math.cos(v) * 1.0, s * 6 + 25 * math.sin(v) * 1.0, 45 + 3 * math.cos(v)) for v in np.linspace(-2.3 + a0, 2.3 + a0, 12)]
-        tube(m, P, [3.0, 5, 6, 6.6, 7, 7, 7, 7, 6.6, 6, 5, 3.0], "je_glow", 50)
+        tube(m, P, [3.0, 5, 6, 6.6, 7, 7, 7, 7, 6.6, 6, 5, 3.0], "je_fire", 50)
         tube(m, [(a, b, c + 3.2) for a, b, c in P], [1, 2, 2.8, 3.2, 3.6, 3.6, 3.6, 3.6, 3.2, 2.8, 2, 1], "je_hot", 50)
     return m
 
@@ -109,100 +109,101 @@ def hub():
 
 
 def long(half):
-    """An arm: dark, ringed, a row of small red lights along its upper side."""
+    """An arm: slim, dark and smooth, one row of small lights along its upper side."""
     L = LONG * 2
-    m = Fine(26, LONG + 4, 24, 0.72)
+    at, rs = (0, 0.10, 0.5, 0.88, 1), (6.4, 5.2, 4.2, 2.7, 0.8)
+    m = Fine(18, LONG + 4, 24, 0.72)
     X, Y, Z = m._grid()
-    Y = Y + (half - 0.5) * LONG
+    Y = -Y + (half - 0.5) * LONG                           # (bent() lays a model down from its far end)
     t = np.clip((Y + L / 2) / L, 0, 1)
-    r = np.interp(t, (0, 0.12, 0.5, 0.88, 1), (9.6, 8.0, 6.0, 3.6, 0.9))
+    r = np.interp(t, at, rs)
     n, q = noise3(m.g.shape, 9, 40 + half), noise3(m.g.shape, 3.4, 44 + half)
-    ring = np.sin(Y * 1.15)
-    rad = np.hypot(X, Z - 11)
-    on = (np.abs(Y) < L / 2) & (rad < r + 0.55 * ring + 0.8 * (q - 0.5))
+    on = (np.abs(Y) < L / 2) & (np.hypot(X, Z - 11) < r + 0.5 * (q - 0.5))
     m.fill(on, "je_arm")
-    m.fill(on & (n > 0.58), "je_arm3")
+    m.fill(on & (n > 0.60), "je_arm3")
     m.fill(on & (n < 0.38), "je_arm2")
-    m.fill(on & (ring < -0.72), "je_arm2")
-    m.fill(on & (Z < 11) & (np.abs(X) < r * 0.62) & (ring > 0.1), "je_flesh2")          # suckers' side
-    for i in range(int(L / 17)):
-        y = -L / 2 + 14 + i * 17
+    m.fill(on & (Z < 11) & (np.abs(X) < r * 0.62) & (np.sin(Y * 1.15) > 0.3), "je_flesh2")          # suckers' side
+    for i in range(int(L / 21)):
+        y = -L / 2 + 14 + i * 21
         if abs(y - (half - 0.5) * LONG) < LONG / 2 + 3:
-            u = float(np.interp((y + L / 2) / L, (0, 0.12, 0.5, 0.88, 1), (9.6, 8.0, 6.0, 3.6, 0.9)))
-            for s in (-1, 1):
-                egg(m, (s * u * 0.52, y - (half - 0.5) * LONG, 11 + u * 0.80), (u * 0.34, u * 0.42, u * 0.36), "je_lamp" if (i + (s > 0)) % 3 else "je_bead")
+            u = float(np.interp((y + L / 2) / L, at, rs))
+            egg(m, (0, (half - 0.5) * LONG - y, 11 + u * 0.72), (u * 0.42, u * 0.52, u * 0.46), "je_lamp")
     return m
 
 
 def mouth(no):
-    """A ribbon with a thick middle and an edge that ruffles."""
+    """A long limb running out to a point, with a narrow edge that ruffles."""
     L = MOUTH
-    m = Fine(66, L + 4, 40, 0.86)
+    m = Fine(50, L + 4, 40, 0.86)
     X, Y, Z = m._grid()
+    Y = -Y
     t = np.clip((Y + L / 2) / L, 0, 1)
     n, q = noise3(m.g.shape, 10, 50 + no), noise3(m.g.shape, 3, 52 + no)
-    r = np.interp(t, (0, 0.25, 0.7, 1), (10, 9, 5.5, 1.2))
-    on = (np.abs(Y) < L / 2) & (np.hypot(X, Z - 19) < r + 1.6 * (n - 0.5))
+    r = np.interp(t, (0, 0.25, 0.7, 1), (9.5, 10, 5.4, 0.8))
+    rad = np.hypot(X, Z - 19)
+    on = (np.abs(Y) < L / 2) & (rad < r + 1.6 * (n - 0.5))
+    W = np.interp(t, (0, 0.15, 0.4, 0.75, 1), (9, 17, 19, 11, 1)) * (0.80 + 0.20 * np.sin(Y * 0.21 + 2.2 * np.sin(Y * 0.05) + no * 2 + (X > 0) * 1.4))
+    a = np.abs(X) / np.maximum(W, 1)
+    z = 19 + (a ** 1.4) * 9 * np.sin(Y * 0.30 + no * 1.7 + (X > 0) * 2.1) + a * 2 * np.sin(Y * 0.9)
+    frill = (np.abs(Y) < L / 2) & (a < 1) & (np.abs(Z - z) < 1.5 + 1.0 * (1 - a))
+    m.fill(frill, "je_flesh3")
+    m.fill(frill & (a > 0.62), "je_frill2")
+    m.fill(frill & (a > 0.88) & (q > 0.44), "je_frill")
     m.fill(on, "je_flesh")
     m.fill(on & (n > 0.58), "je_flesh2")
     m.fill(on & (n < 0.38), "je_flesh3")
-    W = np.interp(t, (0, 0.12, 0.45, 0.8, 1), (8, 24, 28, 17, 2)) * (0.86 + 0.14 * np.sin(Y * 0.41 + no * 2 + (X > 0) * 1.4))
-    a = np.abs(X) / np.maximum(W, 1)
-    z = 19 + (a ** 1.4) * 13 * np.sin(Y * 0.34 + no * 1.7 + (X > 0) * 2.1) + a * 3 * np.sin(Y * 0.9)
-    frill = (np.abs(Y) < L / 2) & (a < 1) & (np.abs(Z - z) < 1.7 + 1.0 * (1 - a))
-    m.fill(frill, "je_flesh2", only_empty=True)
-    m.fill(frill & (a > 0.45) & (np.hypot(X, Z - 19) > r), "je_frill2")
-    m.fill(frill & (a > 0.74), "je_frill")
-    m.fill(frill & (a > 0.90) & (q > 0.56), "je_bead")
     return m
 
 
 def thin():
     L = THIN
-    m = Fine(9, L + 4, 9, 0.62)
+    m = Fine(10, L + 4, 10, 0.62)
     X, Y, Z = m._grid()
+    Y = -Y
     t = np.clip((Y + L / 2) / L, 0, 1)
-    r = 2.7 - 1.9 * t + 0.35 * np.sin(Y * 0.8)
+    r = 3.6 - 2.8 * t
     on = (np.abs(Y) < L / 2) & (np.hypot(X, Z - 4.4) < r)
     m.fill(on, "je_arm3")
-    m.fill(on & (np.sin(Y * 0.27) > 0.86), "je_lamp")
+    m.fill(on & (np.sin(Y * 0.27) > 0.90) & (Z > 5) & (np.abs(X) < 1.8), "je_lamp")
     return m
 
 
 def hair(no):
     L = (74.0, 96.0, 60.0)[no]
-    m = Fine(L + 4, 42, 16, 0.72)
+    m = Fine(L + 4, 52, 16, 0.72)
     r = np.random.default_rng(70 + no)
     for i in range(6):
-        y, z, l, p = -17 + i * 6.8, 8 + r.uniform(-4, 4), L * r.uniform(0.62, 1.0), r.uniform(0, 6)
-        P = [(L / 2 - l * v, y + 3.0 * math.sin(v * 7 + p) * (0.3 + v), z + 2.4 * math.cos(v * 6 + p)) for v in np.linspace(0, 1, 12)]
+        y, z, l, p = -17 + i * 6.8, 8 + r.uniform(-4, 4), L * r.uniform(0.36, 1.0), r.uniform(0, 6)
+        P = [(L / 2 - l * v, y + 6.0 * math.sin(v * 5 + p) * (0.15 + v), z + 2.4 * math.cos(v * 6 + p)) for v in np.linspace(0, 1, 12)]
         tube(m, P, [1.5, 1.45, 1.4, 1.3, 1.25, 1.2, 1.1, 1.0, 0.95, 0.85, 0.75, 0.6], "je_thread" if i % 3 else "je_thread2", 40)
-        egg(m, P[-1], (1.5, 1.5, 1.5), "je_bead")
+        if i % 3 == 0:
+            egg(m, P[-1], (1.4, 1.4, 1.4), "je_bead")
     return m
 
 
 def knot(dead):
-    """A swelling right round an arm, lying along y."""
-    m = Fine(42, 48, 42, 0.72)
+    """Where an arm swells and its skin has split: the light in it shows through long slits. Along y."""
+    m = Fine(34, 66, 34, 0.72)
     X, Y, Z = m._grid()
     n, q = noise3(m.g.shape, 8, 80), noise3(m.g.shape, 3.4, 81)
-    z = Z - 21
-    a = np.arctan2(z, X)
+    z = Z - 17
+    a = np.arctan2(z, X) + Y * 0.022 + 0.5 * (n - 0.5)
     r = np.hypot(X, z)
-    ro = 19 * np.sqrt(np.clip(1 - (Y / 23) ** 2, 0, 1)) + 1.6 * (n - 0.5)
-    rib = np.cos(a * 5) > 0.55 - 0.012 * np.abs(Y)
+    v = np.clip(np.abs(Y) / 32, 0, 1)
+    ro = 4.5 + 9.5 * np.cos(v * math.pi / 2) ** 1.6 + 1.2 * (n - 0.5)
+    on = (r < ro) & (np.abs(Y) < 32)
     if dead:
-        on = (r < ro * 0.62) & (n < 0.62)
+        on = on & (r < ro * 0.7) & (n < 0.62)
         m.fill(on, "je_dead")
         m.fill(on & (q > 0.58), "je_dead2")
         return m
-    on = r < ro + 1.6 * rib
-    m.fill(on, "je_lamp")
-    m.fill(on & (q > 0.50), "je_fire")
-    m.fill(on & (np.abs(Y) < 11) & (np.cos(a * 5) < -0.35), "je_hot")
-    m.fill(on & rib, "je_arm")
-    m.fill(on & rib & (n > 0.56), "je_arm3")
-    m.fill(on & (np.abs(Y) > 18.5), "je_arm2")
+    m.fill(on, "je_arm")
+    m.fill(on & (n > 0.58), "je_arm3")
+    m.fill(on & (n < 0.36), "je_arm2")
+    slit = np.cos(a * 5) + 0.35 * (q - 0.5) - 1.9 * v ** 2
+    m.fill(on & (slit > -0.25), "je_lamp")
+    m.fill(on & (slit > 0.15), "je_fire")
+    m.fill(on & (slit > 0.62), "je_hot")
     return m
 
 
@@ -211,13 +212,13 @@ def grip():
     m = Fine(84, 100, 54, 0.8)
     for i in range(3):
         P = [(-26 + 24 * i + 9 * v, 43 * math.sin(v * 1.62), 46 * math.cos(v * 1.62) - 1) for v in np.linspace(-1, 1, 14)]
-        r = (7.2, 6.2, 4.8)[i]
+        r = (4.9, 4.2, 3.3)[i]
         tube(m, P, [r] * 14, "je_arm", 60)
         tube(m, [(a - r * 0.55, b, c - 1.5) for a, b, c in P], [r * 0.6] * 14, "je_arm2", 60)
         tube(m, [(a + r * 0.45, b * 1.01, c + 0.8) for a, b, c in P], [r * 0.6] * 14, "je_arm3", 60)
         for k in range(2, 12, 3):
             a, b, c = P[k]
-            egg(m, (a, b * 1.10, c * 1.10 + 1.5), (2.4, 2.6, 2.4), "je_lamp" if (k + i) % 2 else "je_bead")
+            egg(m, (a, b * 1.10, c * 1.10 + 1.5), (1.7, 2.0, 1.7), "je_lamp")
     return m
 
 
