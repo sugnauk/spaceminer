@@ -120,6 +120,7 @@ static func back(d: Vector3, head: Vector2) -> Vector3:
 ## Vector2: the height it is buried to), scale, flat (see strung). Callables of a length's number
 ## shut: the last length is domed, so its end is never an open cut.
 ## crown: how far its crown is spread, 0 laid back .. 1 a sun (else as open).
+## gild: how strongly each glows gold, 0..1 (voxel.gd gild).
 ## (-1 the head) that make it alive: swell (its size, 1 as it is), shift (moved
 ## along the body, voxels), twist (turned about its middle line, radians).
 static func draw(v, line: PackedVector3Array, o: Dictionary):
@@ -137,12 +138,14 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 	var twist: Callable = o.get("twist", Callable())
 	var first := float(o.get("first", FIRST)) * k
 	var spots := strung(line, first, gap, n, shift, face, bool(o.get("flat", false)))
+	var gild: Callable = o.get("gild", Callable())
 	if bool(o.get("mouth", true)):
 		var d: Vector3 = o.get("look", (line[0] - line[mini(3, line.size() - 1)]).normalized())
 		head(v, at, d, back(d, face) if spots.is_empty() else spots[0][2], o, k, ground, flash, INF if spots.is_empty() else (spots[0][0].y + (spots[0][0].z - floor_z) / maxf(v.view_tan, 0.05)))
 	var eye := Vector3(0, v.view_tan, 1).normalized()
 	for i in range(spots.size()):
 		var p: Vector3 = spots[i][0]
+		v.gild = float(gild.call(i)) if gild.is_valid() else 0.0
 		var last := i == spots.size() - 1 and bool(o.get("tail", false))
 		var s := k * girth(i) * (1.0 - 0.34 * smoothstep(0.45, 1.0, float(i) / maxf(1.0, n - 1)) if bool(o.get("tail", false)) else 1.0)
 		var w := Limbs.aim(spots[i][1], spots[i][2])
@@ -171,6 +174,7 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 				INF if i == 0 or ((spots[i - 1][0] as Vector3) - p).dot(eye) > 0.0 else room / s - 19.0)
 			if not broken.has(i):
 				dress(v, i, p, w, s, flash, low, bool(o.get("swim", false)))
+	v.gild = 0.0
 
 ## Neither a pipe nor a cone: slim behind the head, thick through the middle.
 static func girth(i: int) -> float:
@@ -245,6 +249,8 @@ static func head(v, at: Vector3, d: Vector3, up: Vector3, o: Dictionary, k: floa
 		var m := at + w.x * 58.0 * VOX * k
 		v.add_light(Vector2(m.x, m.y - m.z * v.view_tan), 20.0, 215.0 * k, Color(1.0, 0.55, 0.2), 0.9 * hot)
 	var sway: Callable = o.get("jaw", Callable())
+	var gild: Callable = o.get("gild", Callable())
+	v.gild = float(gild.call(-1)) if gild.is_valid() else 0.0
 	for i in range(4):
 		var a := PI * 0.25 + i * PI * 0.5 + float(o.get("roll", 0.0))
 		var out := (w.z * cos(a) + w.y * sin(a)).normalized()
@@ -261,6 +267,7 @@ static func head(v, at: Vector3, d: Vector3, up: Vector3, o: Dictionary, k: floa
 		var a := i * PI * 0.5 + float(o.get("roll", 0.0))
 		var out := (w.z * cos(a) + w.y * sin(a)).normalized()
 		_stand(v, "tusk_x" if i == 1 else "tusk", at + (w.x * 27.0 + out * 33.0) * VOX * k, Basis(w.x, out.cross(w.x), out), Vector3(-28, 0, 8), k * [1.05, 1.0, 0.7, 0.88][i], flash, low, 6.0, 28.0)
+	v.gild = float(gild.call(1)) if gild.is_valid() else 0.0
 	# its crown: laid back it is one more collar, spread it is a sun behind its head
 	var spread: float = clampf(float(o.get("crown", open)), 0.0, 1.15)
 	var torn: bool = (o.get("broken", {}) as Dictionary).has(1)
@@ -272,3 +279,4 @@ static func head(v, at: Vector3, d: Vector3, up: Vector3, o: Dictionary, k: floa
 		var jx := (out * sin(swing) - w.x * cos(swing)).normalized()
 		var jz := (out * cos(swing) + w.x * sin(swing)).normalized()
 		_stand(v, "frill_x" if torn and i % 3 != 1 else ["frill", "frill_c", "frill_b", "frill", "frill_c", "frill", "frill_b", "frill_c", "frill"][i], at + (w.x * 7.0 + out * 37.0) * VOX * k, Basis(jx, jz.cross(jx), jz), Vector3(-37, 0, 8), k * [0.8, 1.02, 0.94, 1.22, 1.04, 0.88, 1.2, 0.86, 1.0][i], flash, low, 0.0, 34.0)
+	v.gild = 0.0

@@ -2254,8 +2254,7 @@ func fx(ci: CanvasItem, vt: float):
 	if not wave.is_empty():
 		var c: Vector2 = wave.p - Vector2(0, h.ground(wave.p) * vt)
 		var f := 1.0 - float(wave.r) / float(wave.far)
-		ci.draw_arc(c, float(wave.r), 0.0, TAU, 72, Color(hot, 0.35 + 0.5 * f), 5.0)
-		ci.draw_arc(c, float(wave.r) - 9.0, 0.0, TAU, 72, Color(hot, 0.22 * f), 12.0)
+		h.after.wave(ci, c, float(wave.r), f)
 	if st == "roar" and reel <= 0.0:
 		var m := _mouth_p() - Vector2(0, h.ground(p) * vt)
 		var a := Vector2(look.x, look.y).angle()

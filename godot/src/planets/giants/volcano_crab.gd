@@ -33,7 +33,7 @@ const Body := preload("res://src/planets/giants/crab_body.gd")
 const Learned := preload("res://src/planets/giants/learned.gd")
 const N := "vx_gb_crab_"
 const V := Body.VOX
-const HP := [5600.0, 8200.0, 10400.0]
+const HP := [6500.0, 9500.0, 12000.0]
 const WARN := [1.12, 0.97, 0.79]
 const OPEN := [1.0, 0.9, 0.74]
 const BITE := [84.0, 148.0, 226.0]                   # its biggest blow, before armour (storm_ray.gd)
@@ -41,6 +41,7 @@ const PART := {"c0": 0.13, "c1": 0.11, "back": 0.13, "eyes": 0.055}      # of it
 const HALF := 0.6                                    # the lava rises
 const FLEE := 0.25
 const PARTS := [["c0", "Crusher"], ["c1", "Cutter"], ["back", "Shell"], ["eyes", "Eyes"]]
+const TARGETS := [["c0", "c1"], ["back"], ["eyes"]]      # what glows in each stage (learned.gd)
 const NEARBY := 218.0                                # from its middle to where its claws come down best
 const HIT_R := [50.0, 42.0]
 const SNIP_L := 350.0
@@ -190,6 +191,7 @@ func _init(hunt):
 	lake = h.lake
 	rng = h.rng
 	brain = Learned.new(h)
+	brain.aims = TARGETS
 	top = h.by_tier(HP) * float(h.terms.get("weak", 1.0))
 	hp = top
 	for k in PART:
@@ -229,7 +231,7 @@ func broken_parts() -> Array:
 	return PARTS.map(func(x): return x[0]).filter(func(k): return broken(k))
 
 func pieces() -> Array:
-	return PARTS.map(func(x): return {"name": x[1], "k": clampf(float(part[x[0]]) / (top * float(PART[x[0]])), 0.0, 1.0), "gone": broken(x[0])})
+	return PARTS.map(func(x): return {"key": x[0], "name": x[1], "k": clampf(float(part[x[0]]) / (top * float(PART[x[0]])), 0.0, 1.0), "gone": broken(x[0])})
 
 func warn() -> float:
 	return h.by_tier(WARN) + (0.22 if h.read("tracks") else 0.0)
@@ -1416,6 +1418,9 @@ func _bands(dt: float):
 	for x in bands:
 		var was := float(x.t)
 		x.t = was + dt
+		if was < 0.0 and was > -float(x.w) and rng.randf() < dt * 60.0 * (1.0 + was / float(x.w)):      # it smokes where it will burst
+			var at := (x.p as Vector2) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(BANDS[x.i], BANDS[int(x.i) + 1])
+			_ember(at, h.ground(at), rng.randf_range(30.0, 90.0))
 		if was < 0.0 and float(x.t) >= 0.0:
 			var c: Vector2 = x.p
 			var lo: float = BANDS[x.i]
@@ -1667,8 +1672,17 @@ func _mags():
 	sc.g.loadout.restock(false)
 	sc.g.notify("Your ship dropped you full magazines", Color("#8fe07a"))
 
+## All that glowed is broken: down it goes, wherever it is.
+func reel():
+	if st in OPENS:
+		wane = brain.long(wane)
+	elif held.is_empty() and not under and up < 20.0 and not st in ["wake", "sleep", "break", "run", "bay", "rise", "dying", "dead"]:
+		blows = []
+		brain.stop()
+		_open_up("burst")
+
 func _long(k: String) -> float:
-	return float(OPENS[k]) * h.by_tier(OPEN) * (1.25 if k == "open" and h.read("wreck") else 1.0)
+	return brain.long(float(OPENS[k]) * h.by_tier(OPEN) * (1.25 if k == "open" and h.read("wreck") else 1.0))
 
 ## Its back stands open and burning; it paws at the slabs and can't shut them.
 func _op_open(dt: float):
@@ -1971,8 +1985,7 @@ func again():
 			for k in ["c0", "c1"]:
 				if broken(k):
 					hp = minf(hp, top * maxf(HALF + 0.05, 1.0 - float(PART[k]) * 1.2))
-	brain.stop()
-	brain.recent = []
+	brain.again()
 	sc.rolls.edge = 0.0
 	p = bay_at() if h.phase == "last" else h.lair
 	vel = Vector2.ZERO
@@ -2118,10 +2131,10 @@ func on_line(a: Vector2, b: Vector2) -> bool:
 
 func _strike(x: Array, dmg: float) -> float:
 	var key: String = x[1]
-	var k := soft(key)
+	var pc := "back" if key == "core" else key
+	var k: float = brain.worth(pc, soft(key))
 	if k > 0.4:
 		sc.feel.mark("hit")
-	var pc := "back" if key == "core" else key
 	if key in ["core", "back"]:
 		heat["core"] = 1.0 if k > 0.6 else 0.5
 	elif part.has(key):
@@ -2372,6 +2385,7 @@ func draw(v):
 		_draw_jet(v)
 	if h.phase == "gone" or o.is_empty() or under or not sc.visible_at(p - Vector2(0, 40.0 + up), 420.0):
 		return
+	o.gild = brain.glows(["c0", "c1", "back", "eyes"])
 	Body.draw(v, o)
 
 ## The stream: lumps strung from its mouth to the ground, thicker as they fall.
@@ -2410,6 +2424,9 @@ func shade():
 		put.call(b[1], 30.0, 0.5)
 		for k in [0.2, 0.55, 0.9]:
 			put.call((b[2] as Vector3).lerp(Body.claw_tip(o, i), k), 40.0 - 16.0 * k, 0.6)
+	for x in bombs:
+		if float(x.t) > 0.0:
+			sc._shadow(x.p, float(x.r) * (0.4 + 0.6 * float(x.t) / float(x.w)), 0.75 * float(x.t) / float(x.w))
 	if up > 20.0:
 		sc._shadow(leap_to, 60.0 + 70.0 * clampf(mt / (warn() + 0.6), 0.0, 1.0), 0.7)
 
@@ -2444,26 +2461,7 @@ func fx(ci: CanvasItem, vt: float):
 		var l: float = 60.0 + RING_V * float(r.t)
 		var c: Vector2 = r.p - Vector2(0, h.ground(r.p) * vt)
 		var a := 0.55 * (1.0 - l / RING_R) + 0.15
-		ci.draw_arc(c, l, 0.0, TAU, 80, Color(1.0, 0.55, 0.22, a), 3.0)
-		ci.draw_arc(c, maxf(4.0, l - 9.0), 0.0, TAU, 80, Color(1.0, 0.70, 0.35, a * 0.35), 9.0)
-	for x in bands:                                      # the bands about to burst, hotter and hotter
-		if float(x.t) >= 0.0 or float(x.t) < -float(x.w):
-			continue
-		var k := 1.0 + float(x.t) / float(x.w)
-		var c: Vector2 = x.p - Vector2(0, h.site_z(x.p) * vt)
-		var lo: float = BANDS[x.i]
-		var hi: float = BANDS[int(x.i) + 1]
-		ci.draw_arc(c, (lo + hi) * 0.5, 0.0, TAU, 90, Color(1.0, 0.34, 0.08, 0.10 + 0.26 * k * k), hi - lo - 8.0)
-		for y in [lo + 5.0, hi - 5.0]:
-			ci.draw_arc(c, y, 0.0, TAU, 90, Color(1.0, 0.55, 0.2, 0.35 + 0.55 * k), 2.2)
-		for i in range(26):                              # cracks across it
-			var a := TAU * i / 26.0 + 0.8 * sin(i * 7.7)
-			var d := Vector2.from_angle(a)
-			ci.draw_polyline(PackedVector2Array([c + d * (lo + 8.0), c + d.rotated(0.05) * lerpf(lo, hi, 0.5), c + d.rotated(-0.02) * lerpf(lo + 8.0, hi - 6.0, k)]), Color(1.0, 0.72, 0.28, 0.25 + 0.6 * k), 1.8)
-	if st == "spin" and brain.told.has("way") and spun < TAU * 2.0:
-		var c := p - Vector2(0, h.ground(p) * vt)
-		var k := clampf(mt / (warn() * 1.1), 0.0, 1.0)
-		ci.draw_arc(c, REACH - 8.0, 0.0, TAU, 90, Color(1.0, 0.42, 0.16, 0.25 + 0.4 * k), 2.0)
+		h.after.wave(ci, c, l, a)
 
 ## In its claw: how nearly you are out of it, and how long you have.
 func hud(ci: Control, caps: Font):

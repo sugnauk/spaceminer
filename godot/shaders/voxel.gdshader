@@ -958,13 +958,15 @@ void fragment() {
 		vec3 at = skin_at(turn * vec3(hp - sn * 0.5, max(hz - (side ? 0.0 : 0.5), 0.0)) + shift, skin);
 		float off = at.y - float(size.y) * 0.5;
 		vec4 own = texelFetch(skins, ivec2(off < 0.0 ? 1 : 2, skin), 0);
-		float charge = texelFetch(skins, ivec2(3, skin), 0).x;
+		vec4 of_it = texelFetch(skins, ivec2(3, skin), 0);
+		float charge = of_it.x;
 		int vein = (mat - 192) / 2;
 		float lv = vein == 0 ? own.x : vein == 1 ? own.y : own.z;
 		float beat = pow(0.5 + 0.5 * sin(abs(off) * 0.045 - own.w - float(vein) * 0.9), 5.0);
 		float k2 = lv * (0.62 + 0.75 * beat) * (1.0 + charge);
 		vec3 cold = mat % 2 == 0 ? vec3(0.10, 0.09, 0.20) : vec3(0.07, 0.10, 0.22);       // gone out: a dark scar
 		albedo = mix(cold, mix(albedo, vec3(1.0), clamp(charge * 0.45, 0.0, 0.7)), clamp(lv * 1.6, 0.0, 1.0));
+		albedo = mix(albedo, vec3(1.0, 0.66, 0.12), of_it.z * step(0.02, lv));       // to shoot at: it burns gold
 		emit *= k2;
 	}
 	if (energy >= 0) {

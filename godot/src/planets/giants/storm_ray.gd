@@ -32,7 +32,7 @@ const Body := preload("res://src/planets/giants/ray_body.gd")
 const Learned := preload("res://src/planets/giants/learned.gd")
 const Energy := preload("res://src/art/energy.gd")
 const V := 1.5
-const HP := [4500.0, 7400.0, 9000.0]
+const HP := [5200.0, 8500.0, 10300.0]
 const WARN := [1.10, 0.92, 0.78]
 const OPEN := [1.0, 0.9, 0.78]
 const BITE := [84.0, 172.0, 220.0]                   # its biggest blow, before armour: at the top it goes through a full shield
@@ -40,6 +40,7 @@ const VEIN := 0.07                                   # of its health, in each ve
 const HALF := 0.6                                    # the storm breaks
 const FLEE := 0.25
 const PARTS := [["left", "Left wing"], ["right", "Right wing"], ["tail", "Sting"], ["horns", "Scoops"]]
+const TARGETS := [["tail"], ["left", "right"], ["horns"]]      # what glows in each stage (learned.gd)
 const LANES := [205.0, 140.0, 75.0]                  # how far out under it each vein's line hangs
 const LANE_R := 17.0
 const HIGH := 275.0                                 # it is a flyer: its shadow lies well clear of it
@@ -159,6 +160,7 @@ func _init(hunt):
 	sc = h.sc
 	rng = h.rng
 	brain = Learned.new(h)
+	brain.aims = TARGETS
 	top = h.by_tier(HP) * float(h.terms.get("weak", 1.0))
 	hp = top
 	for k in REST:
@@ -210,7 +212,7 @@ func pieces() -> Array:
 				k = (veins[0 if x[0] == "left" else 1] as Array).reduce(func(s, y): return s + maxf(0.0, float(y)), 0.0) / (3.0 * top * VEIN)
 			_:
 				k = maxf(0.0, float(part[x[0]])) / (top * (0.07 if x[0] == "tail" else 0.06))
-		return {"name": x[1], "k": k, "gone": broken(x[0])})
+		return {"key": x[0], "name": x[1], "k": k, "gone": broken(x[0])})
 
 func warn() -> float:
 	return h.by_tier(WARN) + (0.22 if h.read("scar") else 0.0)
@@ -1029,7 +1031,7 @@ func _open_up(k: String):
 	_to("tofeed")
 
 func _long(k: String) -> float:
-	return float(OPENS[k]) * h.by_tier(OPEN) * (1.35 if k == "feed" and h.read("roost") else 1.0) + (0.9 if k == "feed" and broken("horns") else 0.0)
+	return brain.long(float(OPENS[k]) * h.by_tier(OPEN) * (1.35 if k == "feed" and h.read("roost") else 1.0) + (0.9 if k == "feed" and broken("horns") else 0.0))
 
 func _nearest_spire() -> Dictionary:
 	var best := INF
@@ -1108,6 +1110,14 @@ func _op_drained(dt: float):
 	_sag(dt)
 	if wane <= 0.0:
 		_then()
+
+## All that glowed is broken: down it goes, wherever it is.
+func reel():
+	if st in OPENS:
+		wane = brain.long(wane)
+	elif shown and not st in ["break", "run", "bay", "rise", "dying", "dead"]:
+		brain.stop()
+		_crash("It can't hold itself up, and it's falling!")
 
 func _crash(say: String):
 	_to("crash")
@@ -1325,8 +1335,7 @@ func again():
 				gone += 1 if float(veins[s][v]) <= 0.0 else 0
 		if not changed:
 			hp = minf(hp, top * maxf(HALF + 0.05, 1.0 - VEIN * gone))
-	brain.stop()
-	brain.recent = []
+	brain.again()
 	sc.rolls.edge = 0.0
 	p = h.lair if h.phase == "last" else h.inside(h.camp + Vector2(0, -620.0), 100.0)
 	vel = Vector2.ZERO
@@ -1387,6 +1396,10 @@ func _effects(dt: float):
 	rings = rings.filter(func(r): return 30.0 + RING_V * float(r.t) < RING_R)
 	for b in hits:
 		b.t = float(b.t) + dt
+		if rng.randf() < dt * lerpf(24.0, 6.0, clampf(-float(b.t) / float(b.w), 0.0, 1.0)):      # the ground spits before it is struck
+			var a := (b.p as Vector2) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, float(b.r) * 0.8)
+			var z: float = h.ground(a)
+			_zap(Vector3(a.x, a.y, z), Vector3(a.x + rng.randf_range(-12, 12), a.y, z + rng.randf_range(16, 46)), 0.10, 0.35)
 		if float(b.t) >= 0.0 and not b.has("done"):
 			b.done = true
 			var c: Vector2 = b.p
@@ -1528,7 +1541,7 @@ func on_line(a: Vector2, b: Vector2) -> bool:
 
 func _strike(x: Array, dmg: float) -> float:
 	var key: String = x[1]
-	var k := soft(key)
+	var k: float = brain.worth({"l": "left", "r": "right"}[key[0]] if key.length() == 2 else key, soft(key))
 	if k > 0.4:
 		sc.feel.mark("hit")
 	flash = maxf(flash, 0.32 if k > 0.6 else 0.14)
@@ -1751,6 +1764,7 @@ func draw(v):
 	_draw_cage(v, sd)
 	if not shown or o.is_empty() or not sc.visible_at(p - Vector2(0, alt()), 460.0):
 		return
+	o.gild = brain.glows(["left", "right", "tail", "horns"])
 	Body.draw(v, o)
 	if line.has("lanes") and float(line.v) > 0.0:
 		var d: Vector2 = line.d

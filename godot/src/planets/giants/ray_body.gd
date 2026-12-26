@@ -153,7 +153,8 @@ static func tail(o: Dictionary) -> Array:
 
 ## o, besides what settle() made: p, wings [left, right], open (jaw 0..1),
 ## grip (scoops: 0 wide, 1 curled in), shut (eyes), veins [[3], [3]] 0..1 each,
-## beat, charge 0..1, lost {tail, horns}, flash, ground (Callable), order, t.
+## beat, charge 0..1, lost {tail, horns}, gild {left, right, tail, horns: how
+## strongly it glows gold}, flash, ground (Callable), order, t.
 static func draw(v, o: Dictionary):
 	var eye := Vector3(0, v.view_tan, 1).normalized()
 	var w: Basis = o.w
@@ -161,8 +162,10 @@ static func draw(v, o: Dictionary):
 	var low: Callable = o.ground
 	var fl: float = o.get("flash", 0.0)
 	var n := [0]
+	var gild: Dictionary = o.get("gild", {})
 	var put := func(what: String, p: Vector3, b: Basis, pivot: Vector3, s := 1.0, bent := []):
 		n[0] += 1
+		v.gild = float(gild.get("tail" if what.begins_with("tail") or what == "blade" else "horns" if what.begins_with("horn") else "", 0.0))
 		v.put_limb(N + what, p, b, pivot, s * k, fl, float(o.order) + n[0] * 0.02, low.call(Vector2(p.x, p.y)) - 3.0, INF, 0.0, bent)
 	var above := w.z.dot(eye) > 0.0
 	var facing := w.x.dot(eye) > 0.0
@@ -185,7 +188,7 @@ static func draw(v, o: Dictionary):
 		var m = v.sprite(N + "skin")
 		if m == null:
 			return
-		var bent := Bent.bend(Vector3(float(m.w), float(m.h), float(m.depth)), MID * f, sides, {"veins": o.veins, "beat": o.get("beat", 0.0), "charge": o.get("charge", 0.0)})
+		var bent := Bent.bend(Vector3(float(m.w), float(m.h), float(m.depth)), MID * f, sides, {"veins": o.veins, "beat": o.get("beat", 0.0), "charge": o.get("charge", 0.0), "gold": minf(1.0, 1.3 * maxf(float(gild.get("left", 0.0)), float(gild.get("right", 0.0))))})
 		put.call("skin", o.p, w, Vector3(-FORE, 0, MID), 1.0, bent)
 	if facing:
 		tail_.call()
@@ -202,6 +205,7 @@ static func draw(v, o: Dictionary):
 		_eyes(put, o, eye)
 	if not facing:
 		tail_.call()
+	v.gild = 0.0
 	_glow(v, o)
 
 static func _jaw(put: Callable, o: Dictionary):

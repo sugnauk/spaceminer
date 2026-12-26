@@ -320,11 +320,14 @@ func put_cloth(name: String, pos: Vector2, angle: float, scale: float, tint: Col
 ## bent: from Bent.bend(), for a model that bends as a whole (art/bent.gd).
 const LIMB_G := 0.81
 const GOLD_LIMB := 205.0 / 255.0     # green of a limb that glows gold (flash is how strongly: over 0.8 it goes white)
+var gild := 0.0                      # every limb put while this is set glows this strongly: a part of a giant to shoot at
 const GOLD_PUT := 251.0 / 255.0      # the same in put()'s tint: gold() below
 func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scale := 1.0, flash := 0.0, order = null, ground := -INF, upto := INF, livery := 0.0, bent := [], on := [], gold := 0.0):
 	var s = sprite(name)
 	if s == null:
 		return
+	if gold <= 0.0:
+		gold = gild
 	var f := float(s.get("fine", 1.0))
 	var u := VOXEL * scale * f
 	var row := Limbs.keep(Vector3(float(s.w), float(s.h), float(s.depth)), way, pivot / f, (ground - at.z) / u, upto / f, bent, on)

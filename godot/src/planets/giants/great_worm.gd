@@ -43,7 +43,7 @@ const R := Body.R                                   # half its thickness, world 
 const N := 52                                       # lengths of shell behind the head
 const LONG := N * Body.STEP * V
 const DEEP := 210.0                                 # under the sand
-const HP := [4600.0, 7400.0, 9200.0]
+const HP := [5400.0, 8700.0, 10800.0]
 const WARN := [1.12, 0.94, 0.80]
 const OPEN := [1.0, 0.9, 0.75]                      # how long openings last
 const BITE := [84.0, 165.0, 210.0]                   # its biggest blow, before armour: late on it goes through a full shield
@@ -54,6 +54,7 @@ const SHELL := 0.08                                 # what gets through whole sh
 const RAW := 0.6                                    # ... and where the shell is off
 const PARTS := [["collar", "Collar", 1, 4], ["belly", "Belly shell", 5, 9], ["back", "Tail shell", 10, N - 1], ["jaws", "Jaws", -1, -1]]
 const SW_T := 5.0                                   # s inside it before it gives you up
+const TARGETS := [["collar", "belly"], ["back"], ["jaws"]]      # what glows in each stage (learned.gd)
 const BITES := 72.0                                 # how far round it takes, coming up
 const SLAMS := 80.0                                 # ... landing on rock
 const STRIKES := 74.0                               # ... striking from its pit
@@ -206,6 +207,7 @@ func _init(hunt):
 	sc = h.sc
 	rng = h.rng
 	brain = Learned.new(h)
+	brain.aims = TARGETS
 	sand = Sand.new(self)
 	top = h.by_tier(HP) * float(h.terms.get("weak", 1.0))      # a story's can be a smaller one
 	hp = top
@@ -234,7 +236,7 @@ func broken_parts() -> Array:
 	return part.keys().filter(func(k): return broken(k))
 
 func pieces() -> Array:
-	return PARTS.map(func(q): return {"name": q[1], "k": clampf(float(part[q[0]]) / part_top(q[0]), 0.0, 1.0), "gone": broken(q[0])})
+	return PARTS.map(func(q): return {"key": q[0], "name": q[1], "k": clampf(float(part[q[0]]) / part_top(q[0]), 0.0, 1.0), "gone": broken(q[0])})
 
 func warn() -> float:
 	return h.by_tier(WARN) + (0.25 if h.read("carcass") else 0.0)
@@ -961,7 +963,7 @@ func _open(k: String):
 	if sc.spare_mags() <= 0 and int(sc.player.ammo) < int(sc.stats().mag) / 2:
 		brain.mags()
 	wary = false
-	wane = float(OPENS[k]) * h.by_tier(OPEN)
+	wane = brain.long(float(OPENS[k]) * h.by_tier(OPEN))
 	_to(k)
 	h.sound("giant_tired", 0.0)
 
@@ -1069,7 +1071,7 @@ func _landed():
 	want_gape = 0.4
 	_open("stun")
 	wary = true
-	t = -(float(OPENS.stun) + (1.0 if h.read("rock") else 0.0)) * h.by_tier(OPEN)
+	t = -(wane + (1.0 if h.read("rock") else 0.0) * h.by_tier(OPEN))
 	flash = 1.0
 
 func _st_stun(dt: float):
@@ -1447,8 +1449,17 @@ func _gasp(secs := 0.0):
 	going = false
 	_open("gasp")
 	move = ""
-	if secs > 0.0:
-		wane = secs * h.by_tier(OPEN)
+	wane = maxf(wane, secs * h.by_tier(OPEN))
+
+## All that glowed is broken: down it goes, wherever it is.
+func reel():
+	if st == "stun":
+		t = minf(t, -brain.long(0.0))
+	elif st in OPENS:
+		wane = brain.long(wane)
+	elif swallow.is_empty() and (st == "hunt" or st in ["stand", "last"] and act >= 0.0 and not going and move != "roar"):
+		brain.stop()
+		_gasp()
 
 func _st_gasp(dt: float):
 	p = base
@@ -1744,8 +1755,7 @@ func again():
 	n_len = N
 	stretch = 1.0
 	want_gape = 0.0
-	brain.stop()
-	brain.recent = []
+	brain.again()
 	sc.rolls.edge = 0.0
 	wary = false
 	heard_t = -99.0
@@ -2051,8 +2061,7 @@ func _strike(i: int, dmg: float) -> float:
 		k = maxf(SHELL * 2.0, 0.35 * gape) if not broken("jaws") else 0.5
 	else:
 		k = maxf(RAW if broken(key) else SHELL, open() * (1.0 if st in OPENS else 0.55))      # it holds itself tight, but for the openings
-	if h.phase == "wake":
-		k = minf(k, 0.05)
+	k = minf(k, 0.05) if h.phase == "wake" else brain.worth(key, k)
 	if k > 0.3:
 		sc.feel.mark("hit")
 	_wound(dmg * k, Color.WHITE)
@@ -2388,7 +2397,7 @@ func draw(v):
 		for i in range(n_len):
 			if broken(_piece(i)):
 				hurt[i] = true
-		Body.draw(v, line, {"head": _far(), "flat": st == "coil", "look": look, "open": gape, "stretch": stretch, "n": n_len, "broken": hurt, "jaws": [bad, false, bad, bad],
+		Body.draw(v, line, {"head": _far(), "flat": st == "coil", "look": look, "open": gape, "stretch": stretch, "n": n_len, "broken": hurt, "gild": func(i): return brain.glow(_piece(i)), "jaws": [bad, false, bad, bad],
 			"flash": flash * 0.24, "floor": h.floor_z, "tail": st in ["path", "arch", "coil"], "ground": low, "roll": sin(sc.t * 0.8) * 0.05, "glow": (gape if st != "dead" else 0.0) + (1.0 if gulp > 0.0 else 0.0),
 			"jaw": func(i): return ((float(jaws_at[i]) - gape) * 1.12 + sin(sc.t * 6.0 + i * 1.9) * 0.05 if st != "dead" else [0.0, 0.25, -0.05, 0.12][i]),
 			"crown": crown, "sway": _blade, "fan": clampf(flow / 400.0, 0.0, 1.0), "swell": _swell_at, "shift": _shift_at, "twist": _twist_at})
@@ -2440,11 +2449,7 @@ func fx(ci: CanvasItem, vt: float):
 	for r in rings:
 		var l := _ring_l(r)
 		var c: Vector2 = r.p - Vector2(0, h.ground(r.p) * vt)
-		var a := (1.0 - l / RING_R) * (0.35 if r.soft else 1.0)
-		a *= smoothstep(40.0, 110.0, l)
-		for i in range(3):
-			ci.draw_arc(c, l - 8.0 * i, 0.0, TAU, 72, Color(1.0, 0.80, 0.52, 0.13 * (0.4 + 0.6 * a)), 20.0 - 5.0 * i)
-		ci.draw_arc(c, l, 0.0, TAU, 72, Color(1.0, 0.92, 0.72, 0.25 + 0.4 * a), 2.0)
+		h.after.wave(ci, c, l, (1.0 - l / RING_R) * (0.35 if r.soft else 1.0) * smoothstep(40.0, 110.0, l))
 
 ## Inside it: the dark, its ribs closing, and how nearly you are through.
 func hud(ci: Control, caps: Font):
