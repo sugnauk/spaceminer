@@ -1,0 +1,12 @@
+{
+ "name": "vx_dp_chain_sting_x",
+ "voxel": 1.5,
+ "w": 141,
+ "h": 80,
+ "pad": 1,
+ "depth": 29,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.85
+}

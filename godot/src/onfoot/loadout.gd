@@ -50,6 +50,7 @@ const LOOT := {
 	"pearl": {"name": "Ember pearl", "size": 1, "stack": 4, "value": 1300.0, "col": "#ff8a4a", "icon": "gem"},
 	"geode": {"name": "Whole geode crystal", "size": 1, "stack": 3, "value": 1400.0, "col": "#c78bff", "icon": "gem"},
 	"star": {"name": "Star heart", "size": 1, "stack": 1, "value": 8000.0, "col": "#ffcf6a", "icon": "gem"},
+	"chainpearl": {"name": "Chain pearl", "size": 1, "stack": 4, "value": 1500.0, "col": "#d9a0ff", "icon": "gem"},      # what the Chain gives (flight/drifter.gd)
 	# out of crates (crate_loot.gd): only good for selling
 	"watch": {"name": "Antique clockwork", "size": 1, "stack": 4, "value": 480.0, "col": "#f6e3a6", "icon": "gear"},
 	"gold": {"name": "Gold bar", "size": 1, "stack": 4, "value": 750.0, "col": "#ffd75a", "icon": "ingot"},

@@ -12,6 +12,7 @@ const Naut := preload("res://src/galaxy/deep/nautilus.gd")
 const Moth := preload("res://src/galaxy/deep/sun_moth.gd")
 const Eater := preload("res://src/galaxy/deep/ship_eater.gd")
 const Drinker := preload("res://src/galaxy/deep/moon_drinker.gd")
+const Chain := preload("res://src/galaxy/deep/chain.gd")
 const DT := 1.0 / 60.0
 
 var t
@@ -29,7 +30,8 @@ func suites() -> Array:
 		test_naut_way_in, test_naut_moves, test_naut_wounds, test_naut_heart, test_naut_hunt,
 		test_moth_way_in, test_moth_light, test_moth_moves, test_moth_wounds, test_moth_hunt, test_flutter,
 		test_eater_way_in, test_eater_moves, test_eater_wounds, test_eater_wrecks, test_eater_hunt,
-		test_drinker_way_in, test_drinker_moves, test_drinker_wounds, test_drinker_fill, test_drinker_hunt]
+		test_drinker_way_in, test_drinker_moves, test_drinker_wounds, test_drinker_fill, test_drinker_hunt,
+		test_chain_met, test_chain_anger, test_chain_moves, test_chain_calm, test_chain_gap, test_chain_bells, test_chain_smooth]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -1200,6 +1202,233 @@ func test_drinker_hunt():
 	g.deep._go_out("won")
 	ok(int(h.st().kills.get("wound", 0)) == 1 and h.active().is_empty(), "killed, paid and counted")
 
+## In the ring of the Chain, with so many of its lights out.
+func _ring(tier := 2, broken := 0) -> Chain:
+	_fresh("sparrow")
+	g.deep.enter("chain", {"tier": tier})
+	var w: Chain = g.deep.w
+	w.rng.seed = 7
+	w.begin()
+	for c in range(broken):
+		w.pools[c] = 0.0
+	w.p = w.phase()
+	_run(12.0, func(): _safe(); w.quiet = 0.0; return w.move != "arrive")
+	return w
+
+## Beside it in open space.
+func _drifter(hull := "sparrow"):
+	_fresh(hull)
+	g.odd.loose.clear()
+	g.drifter.come("%d:test" % int(g.S.current), Vector2(2600, 300))
+	g.S.velocity = Vector2.ZERO
+	return g.drifter
+
+func test_chain_met():
+	_fresh()
+	var some := 0
+	for wi in range(g.db.planets.size()):
+		some += 0 if g.drifter.where(wi).is_empty() else 1
+	ok(some > 0 and some < g.db.planets.size() / 2, "it is by a few planets at a time (%d of %d)" % [some, g.db.planets.size()])
+	var f = _drifter()
+	ok(f.marks(int(g.S.current)).is_empty(), "not on the map until you have seen it")
+	g.S.player = f._flat(f.line[60]) + Vector2(40, 0)
+	g.S.energy = 1.0
+	var hull: float = g.S.flag_hp
+	for i in range(60 * 14):
+		g.S.velocity = Vector2.ZERO
+		f.step(DT)
+	ok(f.marks(int(g.S.current)).size() == 1, "on the map once you have")
+	ok(f.here() and not g.deep.inside() and g.S.flag_hp == hull, "it does you no harm")
+	ok(float(g.S.energy) > float(g.ship.st.capacitor) * 0.5, "its light fills your energy")
+	ok(g.odd.loose.filter(func(q): return q.k == "chainpearl").size() == 1, "one pearl for lying still by it, and no more")
+	g.odd.loose.clear()
+
+func test_chain_anger():
+	var f = _drifter()
+	var a: Vector2 = f._flat(f.line[60])
+	ok(not f.struck(a + Vector2(900, 900), a + Vector2(910, 900), 1.0), "a shot past it is nothing to it")
+	f.off = 200.0
+	for i in range(f.ANGER - 1):
+		f.struck(a - Vector2(20, 0), a + Vector2(20, 0), 1.0)
+	ok(f.hits == f.ANGER - 1 and not g.deep.inside(), "it puts up with a few")
+	for i in range(60 * 6):
+		f.step(DT)
+	ok(f.hits == 0, "and forgets them")
+	f.off = 200.0
+	a = f._flat(f.line[60])                      # (it has drifted on)
+	for i in range(f.ANGER):
+		f.struck(a - Vector2(20, 0), a + Vector2(20, 0), 1.0)
+	ok(g.deep.inside() and g.deep.kind == "chain", "go on and it closes round you")
+	g.deep._go_out("won")
+	ok(int(f.st().won) == 1 and not f.here() and f.st().gone != "", "it is gone from there afterwards")
+	ok(g.odd.loose.filter(func(q): return q.k == "chainpearl").size() == 3, "three pearls")
+	g.odd.loose.clear()
+	var big := -1
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).cls) == "L":
+			big = i
+			break
+	f = _drifter(str(g.db.hull(big).key))
+	f.off = 200.0
+	a = f._flat(f.line[60])
+	for i in range(f.ANGER):
+		f.struck(a - Vector2(20, 0), a + Vector2(20, 0), 1.0)
+	ok(f.sinking and not g.deep.inside(), "from a big ship it sinks away")
+	g.S.player = f.c
+	for i in range(60 * 6):
+		f.step(DT)
+	ok(not f.here(), "until it is gone")
+
+func test_chain_moves():
+	var stuck: Array = []
+	var seen: Array = []
+	for p in range(3):
+		var w := _ring(2, p * 2)
+		for o in Chain.SEQS[p]:
+			for k in o:
+				if "%s/%d" % [k, p] in seen:
+					continue
+				seen.append("%s/%d" % [k, p])
+				w.start(k, 1.0)
+				var s := _run(30.0, func(): _safe(); w.quiet = 0.0; g.S.player = g.deep.AT + w.me().limit_length(400.0); return w.move == "")
+				if s >= 29.9 or s < 0.7 or w.stage != "fight" or w.v2(w.hq).length() > 1100.0:
+					stuck.append("%s/%d %.1f s, ms %d, %s" % [k, p, s, w.ms, w.stage])
+				w.done(0.0)
+		g.deep._go_out("left")
+	ok(stuck.is_empty(), "%d moves begin and end in all three phases %s" % [seen.size(), stuck])
+
+## Stop shooting, and so does it.
+func test_chain_calm():
+	var w := _ring()
+	var end := {"how": ""}
+	g.deep.on_end = func(how): end.how = how
+	var s := _run(40.0, func(): _safe(); return w.stage == "calm")
+	ok(w.stage == "calm" and s > 8.0 and s < 30.0, "it lets you go after %.0f s without a shot" % s)
+	_run(20.0, func(): _safe())
+	ok(end.how == "calm" and not g.deep.inside(), "and you are out (%s)" % end.how)
+
+## Its body holds you in, but not where its threads are dead.
+func test_chain_gap():
+	var w := _ring(2, 1)
+	w.move = ""
+	w.breathe = 1.0e6
+	for bell in [Chain.LIT[0], Chain.LIT[0] + 12]:
+		var u: float = Chain.Body.bell_u(bell)
+		g.S.player = g.deep.AT + w.v2(Chain.Body.at(w.line, u)) * 0.6
+		for i in range(60 * 3):
+			_safe()
+			w.quiet = 0.0
+			if not g.deep.inside():
+				break
+			g.S.velocity = w.v2(Chain.Body.at(w.line, u)).normalized() * 380.0
+			g.sim_step(DT)
+		var out: bool = not g.deep.inside() or w.me().length() > 1000.0
+		ok(out == (bell == Chain.LIT[0]), "bell %d: %s" % [bell, "out through the gap" if out else "it holds"])
+		if not g.deep.inside():
+			w = _ring(2, 1)
+			w.move = ""
+			w.breathe = 1.0e6
+
+func test_chain_bells():
+	var w := _ring()
+	ok(w.left() == 6 and w.targets.filter(func(s): return not s.disabled).size() == 2, "five bells and a heart, two of them gold")
+	w.move = ""
+	w.breathe = 1.0e6
+	var hp: float = w.hp
+	w.shot(3, 20.0)
+	var little := hp - w.hp
+	hp = w.hp
+	w.shot(1, 20.0)
+	ok(little < 3.0 and hp - w.hp > 15.0, "a gold bell takes a shot in full, another shrugs (%.1f, %.1f)" % [hp - w.hp, little])
+	ok(w.struck(w.spot_at(1)) == 1 and w.struck(Vector2.ZERO) == -2, "a round finds the bell it hits")
+	w.wound(0, 1.0e6)
+	ok(w.dead().size() == 3, "with a bell out the threads either side are dead")
+	w.wound(1, 1.0e6)
+	ok(w.left() == 4 and w.goals.owed, "with the second out it is owed a fall")
+	w.breathe = 0.0
+	var s := _run(12.0, func(): _safe(); w.quiet = 0.0; return w.goals.down)
+	ok(w.goals.down and w.move == "draw", "it hangs slack after %.1f s" % s)
+	_run(30.0, func(): _safe(); w.quiet = 0.0; return w.p == 1 and w.move == "")
+	ok(w.p == 1 and w.goals.now().size() == 2, "and the next stage begins")
+	for c in range(6):
+		w.pools[c] = 0.0 if c < 5 else 1.0
+	w.p = 2
+	w.goals.up()
+	var end := {"how": ""}
+	g.deep.on_end = func(how): end.how = how
+	w.wound(5, 1.0e6)
+	ok(w.stage == "dying", "its last light is out")
+	_run(25.0)
+	ok(end.how == "won" and not g.deep.inside() and _deep_warships() == 0, "it comes apart, and you are out")
+
+## Stands in for the drawing: takes down where every part of it is put, and how much its way of
+## moving changes from one frame to the next (a jump is a big change).
+class Watcher:
+	const Chain := preload("res://src/galaxy/deep/chain_body.gd")
+	var glass := false
+	var gild := 0.0
+	var view_tan := 0.9
+	var real
+	var no := 0
+	var parts := {}
+	var was := {}
+	var worst := {}                   # {part: [how much, what it was doing]}
+	var doing := ""
+
+	func near(p: Vector3) -> float:
+		return p.y
+
+	func sprite(what: String):
+		return real.sprite(what)
+
+	func put_limb(what: String, at: Vector3, way: Basis, _pivot := Vector3.ZERO, scale := 1.0, _flash := 0.0, _order = null, _ground := -INF, _upto := INF, _livery := 0.0, _bent := [], _on := []):
+		var part := what.trim_prefix(Chain.N).get_slice("_", 0)
+		var tip := at + way.x * (Chain.STING * Chain.VOX * scale if part == "sting" else 60.0 if part in ["bell", "head"] else 0.0)
+		if part == "sting" or part == "tuft":        # (a bell that is out has no skin, so count by its threads)
+			no += 1
+			parts = {}
+		parts[part] = int(parts.get(part, 0)) + 1
+		var key := "%s %d %d" % [part, no, parts[part]]
+		var old: Array = was.get(key, [])
+		if old.size() == 2:
+			var much: float = (tip - (old[0] as Vector3) - (old[1] as Vector3)).length()
+			if much > float(worst.get(part, [0.0])[0]):
+				worst[part] = [much, doing]
+		was[key] = [tip, tip - (old[0] as Vector3)] if old.size() > 0 else [tip]
+
+	func frame(body: Dictionary, what: String):
+		no = 0
+		parts = {}
+		doing = what
+		Chain.draw(self, body)
+
+## Nothing of it jumps, in open space or in the ring.
+func test_chain_smooth():
+	var v := Watcher.new()
+	v.real = load("res://src/art/voxel.gd").new(null)
+	var f = _drifter()
+	for i in range(60 * 20):
+		g.S.player = f.c + Vector2(500 - i * 0.5, 120)
+		if i == 700:
+			f._hit()
+		f.step(DT)
+		v.frame(f.look(), "%.1f s" % (i * DT))
+	ok(v.worst.size() > 6 and v.worst.values().all(func(q): return q[0] < 3.0), "in open space no part of it jerks %s" % v.worst)
+	for p in range(3):
+		var w := _ring(2, p * 2)
+		v.was = {}
+		v.worst = {}
+		g.deep.auto = true
+		_run(22.0, func(): _safe(); w.quiet = 0.0; v.frame(w.look(), "%s/%d %.2f" % [w.move, w.ms, w.mt]); return false)
+		g.deep.auto = false
+		g.input_dir = Vector2.ZERO
+		var far: Array = v.worst.keys().filter(func(k): return v.worst[k][0] > (70.0 if k == "sting" else 14.0))      # (the threads lash)
+		if v.worst.get("sting", [0.0])[0] < 140.0 and w.dead().size() > p * 6:
+			far.erase("sting")                           # (a bell went out: its threads fall limp at once)
+		ok(far.is_empty(), "nor in the ring, stage %d %s" % [p + 1, v.worst])
+		if g.deep.inside():
+			g.deep._go_out("left")
+
 ## The giant butterflies: they keep together, leave a fast ship alone and come to one that lies still.
 func test_flutter():
 	_fresh("sparrow")
@@ -1229,9 +1458,9 @@ func test_flutter():
 
 ## The shoal beside each of them is out of the way of what lands.
 func test_shoal():
-	for x in [["moon", ["lunge", "scream", "fall"]], ["nebula", ["breach", "rake", "gale", "storm"]], ["ring", ["shed", "jets", "ram", "burrow"]], ["storm", ["curtain", "clap", "whip", "rise", "wheel"]], ["hole", ["rise", "grab", "sweep", "world"]], ["sun", ["dive", "dust", "clap"]], ["grave", ["hurl", "crush", "drop"]], ["wound", ["split", "vents", "stomp", "flood"]]]:
+	for x in [["moon", ["lunge", "scream", "fall"]], ["nebula", ["breach", "rake", "gale", "storm"]], ["ring", ["shed", "jets", "ram", "burrow"]], ["storm", ["curtain", "clap", "whip", "rise", "wheel"]], ["hole", ["rise", "grab", "sweep", "world"]], ["sun", ["dive", "dust", "clap"]], ["grave", ["hurl", "crush", "drop"]], ["wound", ["split", "vents", "stomp", "flood"]], ["chain", ["rain", "lunge", "squeeze", "clap"]]]:
 		for m in x[1]:
-			var w = _fight() if x[0] == "moon" else _sea() if x[0] == "nebula" else _lane() if x[0] == "ring" else _verge() if x[0] == "hole" else _eye() if x[0] == "storm" else _graves() if x[0] == "grave" else _wound() if x[0] == "wound" else _light()
+			var w = _fight() if x[0] == "moon" else _sea() if x[0] == "nebula" else _lane() if x[0] == "ring" else _verge() if x[0] == "hole" else _eye() if x[0] == "storm" else _graves() if x[0] == "grave" else _wound() if x[0] == "wound" else _ring() if x[0] == "chain" else _light()
 			w.done(0.0)
 			w.start(m, 1.0)
 			var s = g.deep.shoal
