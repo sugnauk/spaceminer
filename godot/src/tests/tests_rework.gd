@@ -6764,7 +6764,7 @@ func test_audio_mix():
 	for f in DirAccess.get_files_at("res://assets/sfx/real"):
 		if f.ends_with(".ogg"):
 			real += FileAccess.get_file_as_bytes("res://assets/sfx/real/" + f).size()
-	ok(real > 0 and real < 9500000, "engines, guns, abilities, bosses and moving parts stay under 9.5 MB (%d KB)" % (real / 1024))
+	ok(real > 0 and real < 13000000, "engines, guns, abilities, bosses and moving parts stay under 13 MB (%d KB)" % (real / 1024))
 	# v0.80 score: long composed tracks, themes by place, a web budget
 	var mus := 0
 	var long_ok := true
@@ -9749,7 +9749,7 @@ func test_departures():
 	var pt: Dictionary = g.exchange.dock_for(g.exchange.spots(wi)[0], "S", wi)
 	# (ships an event called up, purpose.gd, come and go on their own)
 	var fleet: Array = tf.agents.filter(func(a): return str(a.role) in tf.ROLES).map(func(a): return int(a.id))
-	var visitors := func(): return tf.agents.filter(func(a): return str(a.role) == "visitor")
+	var visitors := func(): return tf.agents.filter(func(a): return str(a.role) == "visitor" and not a.has("berth"))
 	dep.arrive()
 	for age in [400.0, 20.0, 4.0]:
 		dep.gone({"model": "vx_ship_mule"}, "Mule")

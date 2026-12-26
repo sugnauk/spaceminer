@@ -1,6 +1,6 @@
 extends Control
-## The album of Broadside cards at a table (album.gd holds them): every ship in
-## the game sorted five ways, an outline for the ones you lack, one card with
+## The album of Broadside cards at a table (album.gd holds them): the twelve
+## ships, an outline for the ones you lack, one card with
 ## its editions, and packs for credits.
 
 const Edition := preload("res://src/broadside/edition.gd")
@@ -12,12 +12,12 @@ const ShipArt := preload("res://src/broadside/ship_art.gd")
 const Look := preload("res://src/broadside/look.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 
-const SORTS := [["yours", "Yours"], ["maker", "Maker"], ["class", "Class"], ["deck", "Deck"], ["rarity", "Rarity"], ["looks", "Table"]]
+const SORTS := [["class", "Ships"], ["yours", "Yours"], ["looks", "Table"]]
 
 var b                            # board.gd
 var g
 var album
-var by := "yours"
+var by := "class"
 var group := ""
 var frame: PanelContainer
 var card := ""                   # the ship being looked at
@@ -48,21 +48,10 @@ func groups(way: String) -> Array:
 ["Ships you own", ids.filter(func(i): return mine.has(i))],
 				["Still missing", ids.filter(func(i): return not album.has(i))]]
 			l = l.filter(func(q): return not q[1].is_empty() or q[0] == "Your cards")
-		"maker":
-			var m := {}
-			for i in ids:
-				m.get_or_add(str(Ships.card(i).brand), []).append(i)
-			l = m.keys().map(func(k): return [k, m[k]])
 		"class":
-			for c in Ships.SIZES:
-				l.append([str(Ships.SIZES[c]), ids.filter(func(i): return Ships.card(i).cls == c)])
-		"deck":
-			for k in Ships.DECKS:
-				if k != "galactic":
-					l.append([str(Ships.DECKS[k][0]), Ships.deck(k)])
-		"rarity":
-			for n in range(Album.RARITY.size()):
-				l.append([Album.RARITY[n], ids.filter(func(i): return Album.rarity(Ships.card(i)) == n)])
+			l.append(["All twelve", ids])
+			for c in Ships.ORDER:
+				l.append([str(Ships.SIZES[c]), Ships.of(c)])
 	return l.filter(func(q): return q[0] == "Your cards" or not q[1].is_empty())
 
 func _new_frame() -> VBoxContainer:
@@ -106,7 +95,7 @@ func _grid():
 	var head := HBoxContainer.new()
 	v.add_child(head)
 	head.add_child(Look.caps(g, "YOUR CARDS", b.TINT, 16))
-	var n: Label = g.ui.lbl("%d of %d ships" % [album.count(ids), ids.size()], 8, g.ui.C_TEXT)
+	var n: Label = g.ui.lbl("%d of %d ships, %d cards" % [album.count(ids), ids.size(), album.total()], 8, g.ui.C_TEXT)
 	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head.add_child(n)
@@ -178,7 +167,7 @@ func _foot(v: VBoxContainer):
 	foot.add_child(Look.action_bar(g, "Back", b.setup, b.TINT))
 	foot.add_child(_pack_button())
 
-## Card backs and tables, opened by how many ships you have a card of.
+## Card backs and tables, opened by how many cards you have.
 func _looks(cols: HBoxContainer, w: float):
 	for q in [["back", "CARD BACKS", Album.BACKS], ["felt", "TABLES", Album.FELTS]]:
 		var col := VBoxContainer.new()
@@ -200,7 +189,7 @@ func _looks(cols: HBoxContainer, w: float):
 			pic.draw.connect(func(): _swatch(pic, q[0], i, can))
 			row.add_child(pic)
 			var on: bool = album.chosen(q[0]) == i
-			row.add_child(Look.list_row(g, str(q[2][i][0]), ("In use" if on else "Tap to use") if can else ("Every ship there is" if int(q[2][i][1]) < 0 else "With cards of %d ships" % int(q[2][i][1])), Style.GOLD if on else g.ui.C_DIM, b.TINT, on, func():
+			row.add_child(Look.list_row(g, str(q[2][i][0]), ("In use" if on else "Tap to use") if can else "With %d cards" % int(q[2][i][1]), Style.GOLD if on else g.ui.C_DIM, b.TINT, on, func():
 				album.choose(q[0], i)
 				b.dress()
 				_tick()
@@ -247,7 +236,7 @@ func _one():
 	var on: String = album.look(card) if album.has(card) else ""
 	left.add_child(Tile.new(g, d, on, minf(lw, (frame.size.y - 150.0) / 0.6)))
 	left.add_child(g.ui.wrap_lbl("%s  ·  %s  ·  %s" % [d.brand, Ships.SIZES[d.cls], d.role], 8, Tile.RARE[Album.rarity(d)], lw))
-	left.add_child(g.ui.wrap_lbl("%s. %s" % [Ships.ABILITIES[d.ab].short, d.text], 8, Style.GOLD, lw))
+	left.add_child(g.ui.wrap_lbl("%s. %s" % [d.short, d.text], 8, Style.GOLD, lw))
 	left.add_child(g.ui.wrap_lbl(str(d.words), 8, g.ui.C_DIM, lw))
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL

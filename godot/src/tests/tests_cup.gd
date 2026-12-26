@@ -42,7 +42,7 @@ func _hold(kind: String, key := "crossroads", seed_ := 14) -> int:
 ## Your match in this round, through the table as the game does it.
 func _match(w: int) -> int:
 	var cup = g.broadside.cup
-	g.broadside.open(cup.foe(), str(cup.cur().deck), 0, cup.deal_seed(), int(cup.cur().n))
+	g.broadside.open(cup.foe(), 0, cup.deal_seed(), int(cup.cur().n))
 	return g.broadside.count(w)
 
 func test_cup_calendar():
@@ -153,10 +153,10 @@ func test_cup_win():
 	# Champions come from nowhere else, and are only a look
 	for from in Album.FROM:
 		ok(not Album.FROM[from].has("cup"), "no Champion from %s" % from)
-	var a = g.broadside.open("oda", "galactic", 0, 77).save()
+	var a = g.broadside.open("oda", 0, 77).save()
 	g.S.broadside.cards = {}
 	g.S.broadside.on = false
-	ok(var_to_str(a) == var_to_str(g.broadside.open("oda", "galactic", 0, 77).save()), "owning one changes nothing in a match")
+	ok(var_to_str(a) == var_to_str(g.broadside.open("oda", 0, 77).save()), "owning one changes nothing in a match")
 	# all three
 	g.S.broadside.on = false
 	for k in ["lanes", "captains"]:
@@ -195,7 +195,7 @@ func test_cup_out():
 	# a match for its own sake is not the cup's
 	_hold("dock")
 	cup.enter()
-	g.broadside.open("oda", "galactic", 0, 5)
+	g.broadside.open("oda", 0, 5)
 	g.broadside.count(1)
 	ok(cup.round_now() == 0 and cup.foe() != "", "losing at another table leaves the cup alone")
 	# a station you can't dock at any more
@@ -213,7 +213,7 @@ func test_cup_save():
 	cup.take(2)
 	var who: String = cup.foe()
 	var seed_: int = cup.deal_seed()
-	g.broadside.open(who, str(cup.cur().deck), 0, seed_, int(cup.cur().n))
+	g.broadside.open(who, 0, seed_, int(cup.cur().n))
 	g.S.broadside = JSON.parse_string(JSON.stringify(g.S.broadside))
 	ok(cup.foe() == who and cup.deal_seed() == seed_ and g.broadside.in_cup(), "and so is the match")
 	g.broadside.drop()               # an update changed the ships
@@ -245,7 +245,7 @@ func test_cup_table():
 		ok(b.over_ is Board.CupPage and b.over_.words()[0] == "One seat is open", "%s: the board first" % k)
 		b.over_._enter()
 		ok(cup.playing() and b.over_.words()[0].contains(str(People.who(cup.foe()).name)), "%s: then who you meet" % k)
-		b.deal(cup.foe(), str(cup.cur().deck), 0, cup.deal_seed(), int(cup.cur().n))
+		b.deal(cup.foe(), 0, cup.deal_seed(), int(cup.cur().n))
 		ok(b.cup_match and b.draft != null, "%s: ships are picked as always" % k)
 		b.close()
 		b = Board.new(g, null)           # at any other table
@@ -310,9 +310,12 @@ func test_cup_ground():
 		ok(cup.gossip(si).size() >= 4 and cup.gossip(si + 1).is_empty(), "%s: people talk about it" % key)
 		var n: int = d.seats.size()
 		cup.enter()
-		var m = g.broadside.open(cup.foe(), str(cup.cur().deck), 0, cup.deal_seed(), int(cup.cur().n))
+		var m = g.broadside.open(cup.foe(), 0, cup.deal_seed(), int(cup.cur().n))
+		var ai = load("res://src/broadside/ai.gd").new()
 		while m.sunk(0) + m.sunk(1) == 0 and not m.over:
-			m.play(m.moves()[0])
+			ai.think(m.view(m.turn), "casual")
+			ai.step(10000000)
+			m.play(ai.best)
 		g.S.broadside.game = m.save()
 		d.refresh()
 		ok(d.real and (d.fleets[0] + d.fleets[1]).count({}) == m.sunk(0) + m.sunk(1), "%s: your own match hangs over the table, without the ships that were sunk" % key)

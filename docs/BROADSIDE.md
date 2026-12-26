@@ -4,46 +4,58 @@ Angus's own space card game (brief of 25 December 2026). Code: `godot/src/broads
 
 ## Rules
 
-Version 4 (25 December 2026). Angus: "i want more player input, less premade deicisons for you", "you cant discard cards, thats a good way of adding player input". He chose "Two orders a turn" from three sketches. Earlier asks still stand: one card of each suit per ship, four ships, a fair start, and "satisfying, quick simple, but addictive in the way you attack".
+Version 6 (26 December 2026): poker. Angus found the two orders a turn too much, was "worried about not having a great game mecanhic", and wanted it "more like real card games". He picked poker, played it as a small web page first ("Its pretty good. I want a limit on discards and two turns", "the ships need a different set of rules to add", "some ships felt OP", yes to moves that play around the cards), and then said "Go for it".
 
-- Two fleets of four, ship against ship.
-- Picking: ten ships from the deck lie on the table, and you see your hand. You take turns to take one for any battle you have free: against a ship of theirs, or to open a new battle. Whoever plays the first card picks 2nd, 3rd, 5th and 8th.
-- Every size hunts another and is worth 8 more against it: small hunts capital, capital hunts large, large hunts medium, medium hunts small. After a swap this is worked out again.
-- First hand: each may then change any cards of it, once.
-- One pack of 52, shared and never shuffled again. 2 to 10, jack 11, queen 12, king 13, ace 14. Five cards in hand, drawn back to five after every order.
-- A turn is two orders, any two, also the same twice. The very first turn of a match has one. You may stop after one.
-  - Play: a card, or several of one rank, on one of your ships. A ship has one place for each suit.
-  - Discard: any number of cards, and draw as many. The first of a turn costs no order and its cards go under the pack. Another costs an order and those cards are gone.
-  - Fire: a ship with all four suits, at the ship opposite, once a turn for as long as it stays full. If it is stronger, that ship is sunk and the order is not spent. If not, you choose which card of theirs is shot off.
-  - Swap: two of your ships change places, cards and all. Two a match.
-- Three ships sunk wins at once. Otherwise, when neither side can do any more: more battles won, then more ships sunk, then the power of the whole fleet.
+- A fleet is four ships, one of every size, each picked from three. The other player takes theirs from what is left.
+- Every ship takes two hits. Three of theirs sunk wins.
+- A round is dealt from a full pack of 52: three open cards that all ships share, eight in each hand. It has two turns. In each you may discard up to three cards for new ones, then put a card behind every ship: open in the first turn (both sides see them at once), face down in the second.
+- The three open cards and a ship's own two are its hand of poker, the usual kinds in the usual order. An ace is high, or low in a straight. Suits never break a tie.
+- Raising: first you, then they, may raise one battle. The loser there takes two hits instead of one. The other side may fold first, and then nobody is hit.
+- All cards turn over, left to right. The better hand hits the ship opposite; level hands both miss.
+- Ships that are left close ranks, so each faces the next of theirs, and a new round is dealt.
+- Both sank their third in the same round: whoever sank more, then whoever has more hull left; level, they play on. After 15 rounds it ends the same way, and level is a draw.
 
-Our reading where the brief left room: the ability "treat a card as another suit" became "takes any number of one suit" (Surveyor).
+A fold must cost nothing. When it cost a hit, bluffing never paid in the simulation.
 
 ## Ships
 
-180 cards: every hull you can buy, the factions' ships, pirates, police, titans, motherships, the Fermata and your fleet's units. 23 abilities, most with two strengths. The base power goes with the ability, not with the ship's size or price, so a Skiff can beat a mothership.
+Twelve, three of every size, and no two do the same. A ship is no stronger than another; it has one special move, once a match, and a side makes one of them a round. The first version gave ships standing powers, and the Vharr Titan won six battles in ten.
+
+| Size | Ship | Move | When |
+|---|---|---|---|
+| Small | Mistral | Slip away: trades places with another ship of yours, cards and all | from turn two |
+| | Flint | Bomb run: another card for the open one opposite | from turn two |
+| | Flenser | Steal: its open card and the one opposite change hands | from turn two |
+| Medium | Grapnel | Hook: drags another ship of theirs in front of it | from turn two |
+| | Headsman | Hunt: you see all their face-down cards | all cards down |
+| | Aurelia | Trade: its open card for one of the three on the table | from turn two |
+| Large | Culverin | Big gun: one hit more, and nobody can fold | any time |
+| | Gallowglass | Smuggle: two extra cards | while cards are laid |
+| | Cradle | Hatch: two more open cards, its best two count | from turn two |
+| Capital | Worldbreaker | Smash: another card for one of the three on the table | from turn two |
+| | Vharr Titan | Devour: its hand counts one kind better | any time |
+| | Claymore | Broadside: also hits the ships beside its target | any time |
 
 ## Opponents
 
-They see their own hand, what they threw away, the table and how many cards are left. A test swaps your hidden cards and checks that no level plays differently. Casual sees printed values, slips often, never swaps or discards for a better hand, and one time in five leaves it at one order; Regular knows abilities and all four orders; Veteran also weighs what is left; Master deals the unseen cards out up to 20 times and answers for you.
+They get what somebody in their seat could see, and nothing else (`broadside.test_opponents`). Casual thinks through three discards and lays its cards loosely; Master thinks through seventy and hardly slips. People differ in how often they bluff and how late they fold (`WAYS` in `ai.gd`): Sable raises on nothing, Oda hardly ever does.
 
 ## Collection
 
-Cards are looks only: every deck can be played by everybody, and `broadside.test_album` checks that owning them all changes nothing in a match. No real money anywhere; packs cost 400 credits for three cards, and one you have already pays 40 back.
+Cards are looks only: every ship can be played by everybody, and `broadside.test_album` checks that owning them all changes nothing in a match. No real money anywhere; packs cost 400 credits for three cards, and one you have already pays 40 back.
 
 | From | How often | Editions besides Standard |
 |---|---|---|
-| A match won | one card, from the deck you played | Foil 8%, Manufacturer 4, Holographic 3, Full Art 3, First 0.6, Legendary 0.4; times 1.6, 2.4 and 3.6 against Regular, Veteran and Master |
+| A match won | one card | Foil 8%, Manufacturer 4, Holographic 3, Full Art 3, First 0.6, Legendary 0.4; times 1.6, 2.4 and 3.6 against Regular, Veteran and Master |
 | First win against somebody | their signed ship | Captain's Signature |
 | Pack | three cards | about 45% are special |
 | Pirates and warships you destroy | 5%, at most one in 4 minutes of play | Battle-scarred 35% |
 | Derelicts stripped bare | 20% | Battle-scarred 60%, Blueprint 5 |
 | Contracts done | 25% | Blueprint 14%, Manufacturer 8 |
 | Landmarks and criminal bases found | 50% | Full Art 30%, Holographic 8, First 1 |
-| A mothership you brought down | always | its own card, Battle-scarred |
+| A mothership you brought down | always | a capital ship, Battle-scarred |
 
-Rarity follows the ship: small and medium ones are common, large ones uncommon, famous ones and capital ships rare, famous capital ships epic, titans, motherships, the Sixth and the Fermata legendary. Ten editions of 180 ships are 1,800 cards; the album counts ships, not editions. Collections of 10 to 150 ships open card backs and tables, all of them the gold back.
+Rarity follows the size: small ships are common, medium uncommon, large rare, capital epic, and the Vharr Titan legendary. Ten editions of twelve ships are 120 cards. 5 to 50 cards open card backs and tables, all of them the gold back.
 
 These numbers are first guesses. Nobody has collected with them yet.
 
@@ -63,44 +75,21 @@ The fees, purses and odds are first guesses, and nobody has played a cup yet.
 
 ## Measured (computer against computer, not people; December 2026)
 
-Before choosing, about 200 to 600 matches a rule, Veteran against Veteran:
+Veteran against Veteran, about 220 matches with the rules in the game, by `tools/broadside_sim.gd`:
 
-| Rule | Turns | First player wins | Cards thrown away |
-|---|---|---|---|
-| Version 1 (any number of cards, three ships, Reinforce) | 35 | 54% | 10 |
-| One of each suit, three ships, Reinforce | 34 | 57% | 17 |
-| One of each suit, four ships, Reinforce | 34 | 50% | 15 |
-| Four ships, a full ship fires | 24 | 53% | 8 |
-| The same, and go again after sinking | 24 | 58% | 8 |
-
-Then ships were picked instead of dealt, and one side of the table made to pick blindly, Regular against Regular. What picking well is worth:
-
-| Rule | Who picks well wins |
-|---|---|
-| Ten on the table, no hunting | 60% |
-| Hunting worth 5 | 61% |
-| Hunting worth 8 (in the game) | 67%, and 75% once the base powers were set again |
-
-Those are versions 1 to 3. Then came two orders a turn (version 4), Galactic deck.
-
-What a discard should cost, Veteran against a Veteran who never discards: when it always cost an order, whoever discarded lost (110 : 86 and 121 : 75). With the first one of a turn free, discarding won 145 : 53, and 132 : 67 in the final rules. So it is free once a turn, and worth learning.
-
-With the numbers in the game, Veteran against Veteran, 800 matches:
-
-- The first player wins 49%.
-- About 26 turns a match, both sides together. 14.5 broadsides, 3.5 ships sunk, 3.9 swaps, 21 discards of three cards each. 35% end with a third ship sunk.
-- 47% end level on battles and go to ships sunk, then to fleet power.
-- Each ability wins about 40 to 60% of its battles (20 to 429 battles each, so several per cent of that is chance).
+- Neither side of the table has an edge (110 : 105).
+- 3.5 rounds a match. Each side raises about nine rounds in ten, and four raises in ten are met with a fold.
+- Four to five discards a round from each side.
+- Fleets with any one ship win 40 to 58% of their matches; with this few matches several per cent of that is chance. The web page's version of the same rules, over 920 matches, had every ship between 46 and 53%.
 
 | Matches | Result |
 |---|---|
-| Regular against Casual, 200 | 148 : 50 (75%) |
-| Veteran against Casual, 200 | 176 : 24 (88%) |
-| Veteran against Regular, 200 | 122 : 76 (62%) |
-| Master against Veteran, 48 | 29 : 19 (about 60%) |
+| Regular against Casual, 190 | 136 : 54 (72%) |
+| Veteran against Regular, 140 | 88 : 52 (63%) |
+| Master against Veteran, 80 | 48 : 32 (60%) |
 
-Run `tools/broadside_sim.gd` for the same report.
+Those odds decide the other players' matches in a cup (`SKILL` in `cup.gd`).
 
 ## Still to do
 
-- Nothing has been tried by people, or on a real iPhone.
+- Angus played the web page, nobody the version in the game yet, and nobody on a real iPhone.

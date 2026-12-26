@@ -2,6 +2,18 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.360.0 (2026-12-26)
+
+- Broadside is now poker between two fleets. Three open cards count for every ship, you put two of your own behind each, and the better hand hits.
+- A fleet is four ships, one of every size, picked from twelve. Each has one special move a match.
+- You choose what to discard, which card shows, where to raise and when to fold. A bad hand can bluff.
+- Broadside has a new lesson and a new rules page, and its album holds the twelve ships.
+- Broadside's ship cards now belong to the deck: laid out like a jack, queen or king, in the dark blue and gold of the card backs. The ship's size stands where a card has its number, and its special move where it has its suit.
+- Stations are busier from space: ships come and go at every dock, wait in line outside for a free berth, and leave when they are done
+- Tugs bring freighters in and out of the big docks on a cable, and a fuel boat fills up the ships that are waiting
+- The berth for your ship is always kept free, and nobody flies through a lane you are in
+- Dax Hollow, Vesna Kroll, the Gravekeeper, Rask Malo, Orrin Vale, the Glass Marshal, Greenwing and the Brood Warden have new sounds made from real recordings: rail guns, chains and a cracked bell, saws, wings, glass, coins and living throats.
+
 ## v0.359.0 (2026-12-26)
 
 - Four more boss fights are rebuilt: Dax Hollow, Sanna "Vesna" Kroll, the Gravekeeper and Rask "Two-Coat" Malo. Nothing is drawn on the floor before a blow, and the part to shoot glows gold.
