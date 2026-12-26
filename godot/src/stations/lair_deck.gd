@@ -12,6 +12,7 @@ const Wonders := preload("res://src/stations/deck_wonders.gd")
 const LairItems := preload("res://src/stations/lair_items.gd")
 const CargoFx := preload("res://src/art/cargo_fx.gd")
 const CargoPanel := preload("res://src/stations/cargo_panel.gd")
+const BackRoom := preload("res://src/stations/back_room.gd")
 const PARK := 150.0
 const PILE := 40                # units in one of the crates that stand for your store
 const WATCH_R := 230.0          # a guard follows you with their eyes from here
@@ -46,6 +47,7 @@ var who: Dictionary = {}        # the boss, as a person (folk.gd)
 var greeted := false
 var hush := false
 var steam: Node2D
+var back                        # the back room (back_room.gd)
 var bout := 0.0
 var ring := Vector2.INF         # the middle of the fight pit
 var big: Array = []             # [model, p, order]: wider than a baked chunk's margin
@@ -114,12 +116,14 @@ func draw_statics_chunk(v, f: int, r: Rect2, pool_ := false):
 # ----------------------------------------------------------------- dressing
 
 func furnish(f: int):
+	back = BackRoom.new(self, lair)
 	for m in deck.marks:
 		_place(str(m[0]), at(f, m[1], m[2]), m[3] if m.size() > 3 else 0)
 	for q in deck.posts:
 		var p := at(f, q[0], q[1])
 		posts.append({"p": p, "z": base_z(p), "face": float(q[2]), "home": float(q[2]), "model": str(q[3])})
 		solids.append(Rect2(p - Vector2(9, 6), Vector2(18, 12)))
+	back.fill(deck)
 	for l in deck.lights:                 # what they throw on the floor
 		var c := Color(str(l[4]))
 		glow(at(f, l[0], l[1]), float(l[3]) * 0.8, Color(c, 0.3 if str(l[4]) == Plans.RED else 0.12))
@@ -178,6 +182,19 @@ func _place(kind: String, p: Vector2, k):
 			add_prop(ld("cage"), p, HALL_SLOT, 0.0, Vector2(26, 20), base_z(p) + 16.0)
 		"names":
 			add_prop(ld("names"), p, HALL_SLOT, 0.0, Vector2(100, 10))
+		"couch", "mattress", "litter", "redtube":
+			add_prop(ld(kind), p, HALL_SLOT, 0.0, {"couch": Vector2(98, 30), "mattress": Vector2(58, 30), "litter": Vector2(28, 24), "redtube": Vector2(50, 4)}[kind])
+			if kind == "redtube":
+				glow(p + Vector2(0, 34), 130.0, Color(1.0, 0.06, 0.1, 0.4))
+		"fire":
+			back.fires.append(p)
+			add_prop(ld("fire"), p, HALL_SLOT, 0.0, Vector2(20, 18))
+			glow(p, 120.0, Color(1.0, 0.45, 0.14, 0.4))
+		"strips":
+			add_static(ld("strips"), p, HALL_SLOT, 0.0, 0.0, p.y)
+		"stack":
+			back.stacks.append(p)
+			solids.append(Rect2(p - Vector2(18, 14), Vector2(36, 28)))
 		"pipes":
 			add_prop(ld("pipes"), p, HALL_SLOT, 0.0, Vector2(140, 10))
 		"drums":
@@ -267,7 +284,7 @@ func _place(kind: String, p: Vector2, k):
 			who.head = b.head            # no work hat on them
 
 func map_pois(f: int) -> Array:
-	var out: Array = []
+	var out: Array = [{"p": at(f, deck.back.at[0], deck.back.at[1]), "kind": "service", "name": str(deck.back.name), "minor": false}]
 	for m in deck.marks:
 		if BOSS.has(m[0]):
 			out.append({"p": at(f, m[1], m[2]) + Vector2(0, 1.5 * T), "kind": "desk", "name": BOSS[m[0]].name, "minor": false})
@@ -297,6 +314,7 @@ func _process(dt: float):
 			hush = true
 			break
 	super(dt)
+	back.step(dt if modal == null else 0.0)
 	for q in posts:
 		var d: Vector2 = player.p - q.p
 		q.face = lerp_angle(float(q.face), d.angle() if d.length() < WATCH_R else float(q.home), minf(1.0, dt * 2.6))
@@ -308,6 +326,7 @@ func _process(dt: float):
 
 func draw_more(v):
 	wonders.draw(v)
+	back.draw(v)
 	for i in range(deck.lights.size()):
 		var l: Array = deck.lights[i]
 		var p := at(0, l[0], l[1])
@@ -412,7 +431,14 @@ func _draw_steam():
 
 # --------------------------------------------------------------- what you do
 
+func meet_near():
+	var n: Dictionary = back.near()
+	return n.merged({"kind": "person", "back": n}, true) if not n.is_empty() else super()
+
 func interact():
+	if near is Dictionary and near.has("back"):
+		back.use(near.back)
+		return
 	if near is Dictionary and near.has("item") and str(near.item.kind) == "boss":
 		open_modal(Desk.Table.new(g, self))
 		return

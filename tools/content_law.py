@@ -28,7 +28,7 @@ Each authority:
 Acts are law.gd crime kinds, grouped as the roadmap names them:
   weapons     assault, murder, police_assault, police_kill, piracy, hunter_kill, reckless
   contraband  contraband (found on a scan), contraband_heavy (20+ units), evade_scan,
-              bribery (an official turned your bribe down and reported it, 6.5)
+              high (taking them in public, onfoot/highs.gd), bribery (an official turned your bribe down and reported it, 6.5)
   mining      illegal_mining (unlicensed plot), restricted_ore (cutting cindrite)
   salvage     salvage (stripping a hulk in someone's space), sat_theft (cutting up a
               working satellite)
@@ -40,7 +40,7 @@ Who sees a crime is law.gd witnessed(), from authority.gd coverage_at()
 GOODS = ["starsalt", "driftmoss", "burnrush", "spawnglass", "cindrite"]
 ACTS = {
     "weapons": ["assault", "murder", "police_assault", "police_kill", "piracy", "hunter_kill", "reckless"],
-    "contraband": ["contraband", "contraband_heavy", "evade_scan", "bribery"],
+    "contraband": ["contraband", "contraband_heavy", "evade_scan", "bribery", "high"],
     "mining": ["illegal_mining", "restricted_ore"],
     "salvage": ["salvage", "sat_theft"],
     "trespass": ["trespass", "prison_escape"],
@@ -53,7 +53,7 @@ LEGAL = [0, 0]
 CONCORD = {
     "assault": [1, 0], "murder": [2, 0], "police_assault": [2, 0], "police_kill": [3, 0],
     "piracy": [2, 0], "hunter_kill": [1, 0], "reckless": [0, 150],
-    "contraband": [1, 0], "contraband_heavy": [2, 0], "evade_scan": [1, 0], "bribery": [1, 0],
+    "contraband": [1, 0], "contraband_heavy": [2, 0], "evade_scan": [1, 0], "bribery": [1, 0], "high": [0, 250],
     "illegal_mining": [0, 300], "restricted_ore": [1, 0],
     "salvage": LEGAL, "sat_theft": [1, 0],
     "trespass": [0, 500], "prison_escape": [3, 0],

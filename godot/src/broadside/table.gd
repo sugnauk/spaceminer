@@ -8,9 +8,7 @@ extends RefCounted
 ## What is put on it is paid when the match starts, so leaving never wins it back.
 ##
 ## State: S.broadside (store): {game: rules.gd save(), on: a match is under way,
-## who: people.gd, stake, tally: {who: [won, lost, drawn]}, taught, fleet: the four
-## you took last}; the cards
-## you own are album.gd's part of it.
+## who: people.gd, stake, tally: {who: [won, lost, drawn]}, taught}; the cards you own are album.gd's part of it.
 
 const Rules := preload("res://src/broadside/rules.gd")
 const Ships := preload("res://src/broadside/ships.gd")
@@ -44,7 +42,7 @@ func _init(game):
 
 func store_default() -> Dictionary:
 	return {"game": {}, "on": false, "who": "pip", "stake": 0, "tally": {}, "taught": false,
-		"cards": {}, "look": {}, "fresh": [], "luck": 0, "packs": 0, "beaten": [], "next": 0.0, "back": 0, "felt": 0, "fleet": []}
+		"cards": {}, "look": {}, "fresh": [], "luck": 0, "packs": 0, "beaten": [], "next": 0.0, "back": 0, "felt": 0}
 
 func st() -> Dictionary:
 	var s: Dictionary = g.stores.section(self)
@@ -78,7 +76,8 @@ func tally(who: String) -> Array:
 
 ## What you can put on a match against somebody.
 func stakes(who: String) -> Array:
-	return STAKES.filter(func(x): return x == 0 or (x <= int(People.who(who).most) and x <= int(g.S.credits)))
+	var l: Array = STAKES.filter(func(x): return x == 0 or (x <= int(People.who(who).most) and x <= int(g.S.credits)))
+	return l + g.casino.high_stakes() if People.who(who).get("house", false) else l
 
 ## A match begins: what is put on it leaves your account.
 func open(who: String, stake: int, seed_: int, for_cup := 0) -> Rules:
@@ -87,6 +86,8 @@ func open(who: String, stake: int, seed_: int, for_cup := 0) -> Rules:
 	if not stakes(who).has(stake):
 		stake = 0
 	g.S.credits = float(g.S.credits) - stake
+	if stake > int(People.who(who).most):
+		g.casino.played_high()
 	st().merge({"on": true, "who": who, "stake": stake, "game": m.save(), "for_cup": for_cup}, true)
 	return m
 

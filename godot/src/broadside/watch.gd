@@ -175,17 +175,19 @@ func _beat():
 			if beat.who == 1 - p:
 				for i in beat.beside:
 					_hurt(p, i, 1)
-		if beat.who >= 0:
+		if shooter() >= 0:
 			_sound("explode", -13.0)
-	elif u > FIRE and beat.who >= 0 and not beat.has("shot"):
+	elif u > FIRE and shooter() >= 0 and not beat.has("shot"):
 		beat.shot = true
 		_sound("sw_laser", -15.0)
 	var long: float = BEAT if beat.who >= 0 or beat.folded >= 0 else READ + 1.4
-	if beat.who < 0 and beat.folded >= 0:
-		long = READ + 1.0
 	if u > long:
 		beat = {}
 		_wait = 0.15
+
+## Who fires: whoever won, or at a ship that folds the one it leaves.
+func shooter() -> int:
+	return beat.who if beat.folded < 0 else 1 - beat.folded
 
 func _hurt(p: int, i: int, n: int):
 	var s: Dictionary = up[p][i]
@@ -234,7 +236,7 @@ func draw(v, at: Vector2, z: float, k := 1.0):
 		for i in range(up[p].size()):
 			up[p][i].y = move_toward(float(up[p][i].get("y", i)), i, 0.03)
 			_ship(v, p, i)
-	if not beat.is_empty() and beat.who >= 0:
+	if not beat.is_empty() and shooter() >= 0:
 		_shots(v)
 	for p in range(2):
 		v.add_light(at + Vector2(side(p) * 50.0 * k, 0), z, 150.0 * k, SIDES[p], 0.7)
@@ -326,7 +328,7 @@ func _shots(v):
 	var u: float = clock - beat.t0 - FIRE
 	if u < 0.0 or u > HIT + 0.9:
 		return
-	var w: int = beat.who
+	var w := shooter()
 	var from := berth(w, beat.lane) + Vector2(-side(w) * 22.0, 0) * _k
 	var ang := 0.0 if side(w) < 0.0 else PI
 	var z := _z + 5.0 * _k
@@ -436,7 +438,7 @@ func paint(ci: CanvasItem, f: Font):
 		for p in range(2):
 			_cards(ci, beat.cards[p] if beat.folded != p else [-1, -1], _pair_x(p), top)
 		if beat.folded >= 0:
-			_text(ci, f, over_ + Vector2(0, (top - 3.5) * tall) * _s(), tall, "%s let it go" % name_(beat.folded), 9.0, INK)
+			_text(ci, f, over_ + Vector2(0, (top - 3.5) * tall) * _s(), tall, "%s folds" % name_(beat.folded), 9.0, INK)
 		elif known:
 			_text(ci, f, over_ + Vector2(0, (top - 3.5) * tall) * _s(), tall, "Level", 11.0, INK)
 	ci.draw_set_transform(Vector2.ZERO)

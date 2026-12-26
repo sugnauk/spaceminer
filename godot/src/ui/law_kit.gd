@@ -19,7 +19,7 @@ const LEVELS := ["Clean record", "Petty offender", "Wanted", "Warrant for arrest
 const CRIME_ICONS := {"assault": "combat", "murder": "backroom", "police_assault": "badge", "police_kill": "badge", "piracy": "ship",
 	"contraband": "scan", "contraband_heavy": "crate", "evade_scan": "scan", "bribery": "coin", "prison_escape": "cell",
 	"restricted_ore": "gem", "hunter_kill": "combat", "trespass": "alert", "illegal_mining": "ore", "reckless": "ship",
-	"salvage": "salvage", "sat_theft": "module"}
+	"salvage": "salvage", "sat_theft": "module", "high": "alert"}
 
 ## The hunter classes by the ship you know them as.
 const CLASS_NAMES := {"fighter": "Fighter", "interceptor": "Interceptor", "corvette": "Corvette", "gunship": "Gunship"}

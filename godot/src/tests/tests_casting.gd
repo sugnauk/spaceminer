@@ -124,7 +124,7 @@ func test_goods():
 					ca.kit(m)
 					if m.has("kit"):
 						got[str(m.kit.k)] = true
-	all_in(ca.Boosts.ITEMS.keys().filter(func(k): return str(ca.Boosts.ITEMS[k].kind) != "gift").map(func(k): return "boost:" + str(k)), got, "every stim and throwable")
+	all_in(ca.Boosts.ITEMS.keys().filter(func(k): return not str(ca.Boosts.ITEMS[k].kind) in ["gift", "drug"]).map(func(k): return "boost:" + str(k)), got, "every stim and throwable")
 	all_in(Personal.FOODS.keys().map(func(k): return "food:" + str(k)), got, "every dish")
 	all_in(g.merchant.ORDER.map(func(k): return str(g.merchant.goods_name(k)).to_lower()), got, "every trade good")
 

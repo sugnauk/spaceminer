@@ -139,8 +139,10 @@ var crowd
 var modal = null                # wardrobe / contracts panel while open
 var t := 0.0
 var seated := false            # in the barber's chair (sit_in_chair)
+var seat_z := 0.0              # and how high its seat is
 var player := {"p": Vector2(3.2 * T, 25.6 * T), "face": 0.0, "walk": 0.0, "moving": false, "down": false, "down_k": 0.0}
 var cam := Vector2.ZERO
+var gaze = null                 # what the camera looks at in your place (a Vector2 in the world), while you play at a table
 var cam_rate := 5.0             # how fast it catches up with you (faster aboard a tram)
 var fl := 0                     # the floor you are on
 var displays: Array = []        # {p, item, zone, fl, info, t, base, h, sc, spin}
@@ -1394,6 +1396,7 @@ func _process(dt: float):
 		return
 	t += dt
 	flash = maxf(0.0, flash - dt * 2.5)
+	g.boosts.step(dt, self)
 	fade = maxf(0.0, fade - dt * 2.2)
 	bank.step(dt, player, crowd.floors[fl].map(func(n): return n.p))
 	if not leaving and modal == null and not bank.busy() and not (g.get("scenes") != null and g.scenes.busy()):
@@ -1420,7 +1423,7 @@ func _process(dt: float):
 	var vs := get_viewport_rect().size
 	var sy := cos(deg_to_rad(VIEW_DEG))
 	var vt := tan(deg_to_rad(VIEW_DEG))
-	var focus: Vector2 = player.p - Vector2(0, floor_z(player.p) * vt)
+	var focus: Vector2 = player.p - Vector2(0, floor_z(player.p) * vt) if gaze == null else gaze
 	cam = cam.lerp(focus, minf(1.0, dt * cam_rate)) if dt > 0.0 and fade <= 0.0 else focus
 	var z := ZOOM * FootZoom.tick(dt)
 	var hw := vs.x * 0.5 / z
@@ -1434,7 +1437,7 @@ func _process(dt: float):
 	vox.view_tan = vt
 	vox.xray_k = FootZoom.xray(vox.xray_k, hidden_at(player.p), dt)
 	vox.xray_p = player.p
-	if FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled()):
+	if gaze == null and FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled()):
 		baked_scale = world.scale
 		for b in bakes:
 			b.bake(world.scale, vt)
@@ -1455,7 +1458,7 @@ func walk(dt: float):
 	if on_stairs(p):
 		dir.x *= 0.3
 	player.face = lerp_angle(float(player.face), dir.angle(), minf(1.0, dt * 14.0))
-	var sp := SPEED * stair_slow(p)
+	var sp: float = SPEED * stair_slow(p) * (1.0 + g.highs.pace())
 	var step: Vector2 = dir * sp * dt
 	if not blocked(p + Vector2(step.x, 0), 7.0):
 		p.x += step.x
@@ -1959,7 +1962,7 @@ func draw_room(v):
 			pose = Gait.down_pose(k) if player.down else "climb" + str(int(player.walk / 9.0) % 2)
 		pz += lerpf(bounce(player.walk, player.moving), Gait.down_lift(k), float(player.down_k))
 	else:
-		pz += bounce(player.walk, player.moving)
+		pz += bounce(player.walk, player.moving) + (seat_z if seated else 0.0)
 	if g.get("personal") != null:
 		g.personal.draw(v, player.p, player.face, pz, char_order(player.p), pose)
 	else:

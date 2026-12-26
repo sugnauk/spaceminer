@@ -276,6 +276,8 @@ func resolve_scan() -> Dictionary:
 		g.law.tell({"id": "seized", "icon": "scan", "col": Color("#ff5468"), "cap": "Scan complete", "title": "%d unit%s seized" % [n, "" if n == 1 else "s"],
 			"body": "A deep scan found your hidden cargo." if deep else "They found banned cargo in your hold.", "goods": found, "alarm": true, "secs": 5.0})
 		g.law.report("contraband_heavy" if n >= HEAVY else "contraband", wi, g.S.player, {"witnessed": true, "amount": n, "by": "the scan"})
+	elif g.highs.in_blood() and g.authority.penalty("high", si) != []:
+		g.law.report("high", wi, g.S.player, {"witnessed": true, "by": "the scan"})      # it reads you too
 	else:
 		var missed := illegal_total(si)
 		g.law.tell({"id": "clear", "icon": "scan", "col": Color("#7fe3b4"), "cap": "Scan complete", "title": "All clear",

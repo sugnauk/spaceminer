@@ -33,7 +33,7 @@ const TABLES := {
 	"plan": {"": "vx_struct_factory", "refining": "vx_refinery", "steel": "vx_rn_ingots", "electronics": "vx_find_chip", "advanced_mfg": "vx_struct_factory", "quantum_fab": "vx_find_core", "xeno": "vx_sf_relic",
 		"thermal_lance": "vx_sh_part_laser", "he3": "vx_sh_part_reactor", "zero_point": "vx_sh_part_reactor", "dark_drive": "vx_sh_part_engine", "singularity": "vx_sf_relic_core",
 		"capacitors": "vx_sh_part_fleetPower", "thermal_reg": "vx_sh_part_cooling", "fracture": "vx_sh_part_cutter", "swarm_coord": "vx_sh_part_droneTech", "logistics1": "vx_int_loader_bot",
-		"carrier": "vx_unit_carrier", "bulk": "vx_sh_part_cargo", "graviton": "vx_sh_part_tractor", "seed_swarm": "vx_sh_part_droneTech", "resonance": "vx_sh_part_range", "chrono": "vx_sf_case_spawnglass"},
+		"carrier": "vx_unit_carrier", "bulk": "vx_sh_part_cargo", "graviton": "vx_sh_part_tractor", "seed_swarm": "vx_sh_part_droneTech", "resonance": "vx_sh_part_range", "chrono": "vx_boost_spawnglass"},
 	# your own stations, by speciality
 	"colony": {"": "vx_station", "mining": "vx_lm_rockhold", "manufacturing": "vx_lm_forge", "commercial": "vx_lm_bazaar", "research": "vx_lm_megadish", "fortress": "vx_lm_bastion",
 		"logistics": "vx_lm_logihub", "balanced": "vx_lm_habring", "freeport": "vx_station"},
@@ -48,7 +48,7 @@ const TABLES := {
 	# organisations, by kind
 	"org": {"": "vx_find_tags", "customs": "vx_police_exciseman", "authority": "vx_police_magistrate", "corporation": "vx_unit_crusher", "institute": "vx_struct_lab", "guild": "vx_unit_freighter",
 		"settlement": "vx_st_home_0", "charter": "vx_station", "toll_line": "vx_sf_buoy",
-		"prospectors": "vx_unit_excavator", "wreckwrights": "vx_ship_limpet", "frontier": "vx_st_home_1", "cinder_hand": "vx_sf_case_burnrush", "shears": "vx_pirate_grapnel", "evening_set": "vx_ld_piano", "syndicate": "vx_int_black_2x2"},
+		"prospectors": "vx_unit_excavator", "wreckwrights": "vx_ship_limpet", "frontier": "vx_st_home_1", "cinder_hand": "vx_boost_burnrush", "shears": "vx_pirate_grapnel", "evening_set": "vx_ld_piano", "syndicate": "vx_int_black_2x2"},
 	# foreign technology
 	"tech": {"": "vx_find_parts", "vharr_lance": "vx_vharr_shrike", "vharr_regen": "vx_vharr_mantle", "vharr_spawn": "vx_vharr_outpost", "vharr_swarm": "vx_vharr_sliver", "rust_scrap": "vx_junk_plate_b",
 		"rust_salvage": "vx_sh_part_tractor", "rust_jury": "vx_sh_sgun_cannon", "rust_mercs": "vx_rust_raider", "concord_shield": "vx_war_pylon_concord", "concord_focus": "vx_sh_sgun_laser",
