@@ -28,8 +28,8 @@ func _open(what: String):
 	var room = game.exchange.node
 	for q in room.tables:
 		if q.id == id:
-			room.player.p = q.p + Vector2(0, 52)
-			room._play(id, q.p)
+			room.player.p = q.p + Vector2(0, 62)
+			room.play_at(q)
 			break
 	m = room.modal
 	m.set_process(false)

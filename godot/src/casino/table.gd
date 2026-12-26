@@ -1,6 +1,8 @@
 extends Control
-## A table of the casino up close: the cloth, your chips along the foot, your
-## credits at the top, and what is common to all games. orbit_table.gd is the
+## A game played at its table in the hall: your chips and credits at the foot of
+## the screen, and what is common to all games. What a game draws lies on the
+## real table (`desk`), in pixels from its middle, FINE of them to a unit of the
+## hall; real chips, dice and the like it puts there in draw_things(). orbit_table.gd is the
 ## pattern for one: it lays out its `spots` (where a chip can go), draws, and
 ## plays. Opened as a modal by the hall (stations/casino_deck.gd).
 ##
@@ -20,9 +22,7 @@ const EMBER := Color("#c4352f")
 const ICE := Color("#2c5f9e")
 const NIGHT := Color("#0d0a14")
 const CHIP_COLS := ["#d9d2c4", "#c4453a", "#3f79c9", "#3d9a63", "#8a55c0"]
-const SEATS := {"redline": Vector2(0, 40)}         # the games played at their table in the hall, and where you sit there
 const TOP := 20.3                 # how high a table is
-const CHIP_H := 1.5               # and a chip on it
 const FINE := 10.0                # what is drawn on a table: so many pixels to a unit of the hall
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const LOW := 520.0                # a screen this high (a phone) shows things at their own size, a higher one larger
@@ -44,13 +44,13 @@ var k := 1.0                     # how much larger
 var top := 44.0                  # the bar at the top
 var foot := 72.0                 # and the rail your chips lie on
 var inset := Vector3.ZERO
-var area := Rect2()              # what is left for the game itself
 var spots := {}                  # key -> Rect2
 var bets := {}                   # key -> credits put down and not yet played
 var before := {}                 # what you played last
 var chip := 0                    # which one you hold; 5: everything
 var chips: Array = []
 var owed := 0.0                  # won already, but the wheel still turns
+var pile_pics: Array = []        # a chip of each value, as it lies on the cloth
 var words := ""
 var words_col := PALE
 var words_t := 0.0
@@ -77,18 +77,19 @@ func _init(game, id_: String):
 	cloth.material.set_shader_parameter("lamp", Color("#ffb869"))
 	cloth.material.set_shader_parameter("thread", Color("#c89a54"))
 	add_child(cloth)
-	if SEATS.has(id):
-		desk = Node2D.new()
-		add_child(desk)
+	desk = Node2D.new()
+	add_child(desk)
 	back = _layer(_draw_back, desk)
 	live = _layer(_draw_live, desk)
-	hud = _layer(_draw_hud) if desk != null else live
+	hud = _layer(_draw_hud)
 	bar = HBoxContainer.new()
 	bar.alignment = BoxContainer.ALIGNMENT_END
 	bar.add_theme_constant_override("separation", 7)
 	add_child(bar)
 	out = Look.action_bar(g, "Leave", close, GOLD, "", false)
 	add_child(out)
+	for i in range(5):
+		pile_pics.append(g.vworld.thumb("vx_seat_chip_%d" % i, Vector2i(64, 64)) if g.get("vworld") != null else null)
 	chips = house.chips()
 	chip = clampi(chips.find(float(house.st().chip)), 0, 4) if chips.has(float(house.st().chip)) else mini(1, chips.size() - 1)
 
@@ -119,14 +120,15 @@ func on_screen(p: Vector2) -> Vector2:
 
 func _put_desk():
 	if room == null:                 # no hall about it (dev, tests)
-		desk.position = seen * 0.5 - Vector2(0, 20.0 * k)
-		desk.scale = Vector2(0.9, 0.9) * k
+		var s := minf(seen.x * 0.94 / span().x, (seen.y - foot * 1.5 - top) / span().y)
+		desk.position = Vector2(seen.x * 0.5, (seen.y - foot * 1.5 + top) * 0.5)
+		desk.scale = Vector2(s, s)
 		return
 	var low: float = room.floor_z(place)
-	desk.position = place - Vector2(0, (low + TOP) * room.vox.view_tan)
-	desk.scale = Vector2.ONE / FINE
-	room.gaze = place - Vector2(0, low * room.vox.view_tan - 2.0)
-	FootZoom.level = minf(seen.x * 0.48 / 94.0, (seen.y - foot) * 0.68 / 66.0) / room.ZOOM
+	desk.position = place + lies() - Vector2(0, (low + rise()) * room.vox.view_tan)
+	desk.scale = Vector2(1.0, room.vox.view_tan if upright() else 1.0) / FINE
+	room.gaze = place - Vector2(0, low * room.vox.view_tan) + Vector2(0, view().z)
+	FootZoom.level = minf(seen.x / view().x, (seen.y - foot) / view().y) / room.ZOOM
 
 func _ready():
 	Notch.ask(true)
@@ -144,14 +146,12 @@ func _place():
 	k = clampf(minf(seen.y / LOW, seen.x / 900.0), 0.8, 2.0)
 	top = 44.0 * k
 	foot = 70.0 * k
-	area = Rect2(inset.x + 14.0, top + 6.0, seen.x - inset.x - inset.y - 28.0, seen.y - inset.z - top - foot - 14.0)
 	cloth.size = seen
 	cloth.material.set_shader_parameter("px", seen * 2.0)
 	cloth.material.set_shader_parameter("rail", foot + inset.z)
 	for c in [back, live, hud]:
 		c.size = seen
-	if desk != null:
-		_put_desk()
+	_put_desk()
 	out.custom_minimum_size = Vector2(66, 34) * k
 	out.add_theme_font_size_override("font_size", int(15.0 * k))
 	out.size = out.get_combined_minimum_size()
@@ -167,20 +167,45 @@ func _process(dt: float):
 	if get_viewport_rect().size != seen:
 		_place()
 	dt = minf(dt, 0.05)
-	if room != null:
-		_put_desk()
+	_put_desk()
 	t += dt
 	words_t += dt
 	for p in pops:
 		p.t += dt
 	pops = pops.filter(func(p): return p.t < 1.6)
 	play(dt)
-	if room != null:
-		room.piles.clear()
 	live.queue_redraw()
 	hud.queue_redraw()
 
 # ------------------------------------------------------- what a game fills in
+
+## Where its cloth is from the middle of the table, and how high.
+func lies() -> Vector2:
+	return Vector2.ZERO
+
+func rise() -> float:
+	return TOP
+
+## Is it a window in a machine, not a cloth?
+func upright() -> bool:
+	return false
+
+## How large what it draws is.
+func span() -> Vector2:
+	return Vector2(900, 420)
+
+## What the camera takes in: how wide and how deep a piece of the hall, and how
+## far south of the table's middle it looks.
+func view() -> Vector3:
+	return Vector3(196, 97, 2)
+
+## Models on the table. v: the hall's voxel layer.
+func draw_things(_v):
+	pass
+
+## More of its own on the screen.
+func draw_hud(_ci: Control):
+	pass
 
 func begin():
 	pass
@@ -310,7 +335,7 @@ func _gui_input(e: InputEvent):
 			if (i == 5 or i < chips.size()) and e.position.distance_to(chip_at(i)) < 25.0 * k:
 				hold(i)
 				return
-	var p: Vector2 = on_desk(e.position) if desk != null else e.position
+	var p: Vector2 = on_desk(e.position)
 	for s in spots:
 		if (spots[s] as Rect2).has_point(p):
 			if e.button_index == MOUSE_BUTTON_RIGHT:
@@ -377,22 +402,17 @@ func draw_chip(ci: CanvasItem, p: Vector2, i: int, text: String, r := 21.0):
 func stack(ci: CanvasItem, p: Vector2, n: float, r := 12.0):
 	var e := clampi(int(log(maxf(n, 1.0)) / log(10.0) + 0.001), 0, 9)
 	var high := clampi(1 + int(n / pow(10.0, e)) / 3, 1, 4)
-	if room != null:                 # real ones, in the hall
-		room.piles.append([place + p / FINE, e % 5, high + 1])
-		write(ci, p - Vector2(0, (high + 1) * CHIP_H * 9.0 + 6.0), House.short(n), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0, 6)
-		return
+	var pic: Texture2D = pile_pics[e % 5]
 	for i in range(high):
-		Look.chip(ci, p - Vector2(0, i * 3.0 * k), Color(CHIP_COLS[e % 5]), r * k)
-	write(ci, p - Vector2(0, (high - 1) * 3.0 * k), House.short(n), int(r * 0.95), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0, 4)
+		if pic != null:              # it lies there unsquashed, as the hall's own do
+			var w := r * 3.0
+			ci.draw_texture_rect(pic, Rect2(p.x - w * 0.5, p.y - w * 0.67 - i * r * 0.3, w, w * 1.34), false)
+		else:
+			Look.chip(ci, p - Vector2(0, i * r * 0.3), Color(CHIP_COLS[e % 5]), r)
+	write(ci, p - Vector2(0, (high - 1) * r * 0.3), House.short(n), 27, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0, 9)
 
 func _draw_back():
-	if desk != null:
-		_flat(draw_back.bind(back))
-		return
-	back.draw_rect(Rect2(0, 0, seen.x, top), Color(0.03, 0.02, 0.04, 0.62))
-	back.draw_rect(Rect2(0, top - 1.0, seen.x, 1.0), Color(GOLD, 0.6))
-	write(back, Vector2(seen.x * 0.5, top * 0.5), str(house.GAMES[id].name).to_upper(), 24, GOLD)
-	draw_back(back)
+	_flat(draw_back.bind(back))
 
 ## The game's own drawing on the table, in the table's measure.
 func _flat(draw: Callable):
@@ -402,16 +422,13 @@ func _flat(draw: Callable):
 	k = was
 
 func _draw_live():
-	if desk != null:
-		_flat(draw_live.bind(live))
-		return
-	draw_live(live)
-	_draw_rail(live)
+	_flat(draw_live.bind(live))
 
 func _draw_hud():
 	var y := chip_at(5).y
 	_plate(Rect2(inset.x + 8.0, y - 60.0 * k, 316.0 * k, 93.0 * k))
 	_chips(hud)
+	draw_hud(hud)
 	write(hud, Vector2(inset.x + 22.0 * k, y - 45.0 * k), House.full(house.purse() - owed - put_down()) + " CR", 18, PALE, HORIZONTAL_ALIGNMENT_LEFT)
 	if put_down() > 0.0:
 		write(hud, Vector2(inset.x + 312.0 * k, y - 45.0 * k), "Bet: " + House.full(put_down()), 14, GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
@@ -424,24 +441,12 @@ func _draw_hud():
 func _plate(r: Rect2):
 	hud.draw_style_box(Look.box(Color(0.05, 0.03, 0.05, 0.74), Color(GOLD, 0.4), 1, 12), r)
 
-func _draw_rail(live: Control):
-	var r := seen.x - inset.y - 16.0
-	write(live, Vector2(r, top * 0.34), House.full(house.purse() - owed - put_down()) + " CR", 19, PALE, HORIZONTAL_ALIGNMENT_RIGHT)
-	var down := put_down()
-	write(live, Vector2(r, top * 0.76), "On the table: " + House.full(down) if down > 0.0 else "Your credits", 12, DIM, HORIZONTAL_ALIGNMENT_RIGHT)
-	_chips(live)
-
-func _chips(live: Control):
+func _chips(ci: Control):
 	for i in range(6):
 		if i == 5 or i < chips.size():
 			if i == chip:
-				live.draw_arc(chip_at(i), 25.0 * k, 0, TAU, 32, Color(1.0, 0.85, 0.55, 0.9), 2.0, true)
-			draw_chip(live, chip_at(i), i, "ALL" if i == 5 else House.short(chips[i]))
+				ci.draw_arc(chip_at(i), 25.0 * k, 0, TAU, 32, Color(1.0, 0.85, 0.55, 0.9), 2.0, true)
+			draw_chip(ci, chip_at(i), i, "ALL" if i == 5 else House.short(chips[i]))
 	for p in pops:
 		var f: float = p.t / 1.6
-		write(live, p.p - Vector2(0, 46.0 * k * (1.0 - pow(1.0 - f, 3.0))), p.text, 30, Color(p.col, 1.0 - f * f), HORIZONTAL_ALIGNMENT_CENTER, 0.0, 6)
-
-## The line that says what is going on.
-func draw_words(ci: CanvasItem, p: Vector2, px := 17.0):
-	if words != "":
-		write(ci, p, words, px + 3.0 * maxf(0.0, 1.0 - words_t * 5.0), words_col, HORIZONTAL_ALIGNMENT_CENTER, 0.0, 5)
+		write(ci, p.p - Vector2(0, 46.0 * k * (1.0 - pow(1.0 - f, 3.0))), p.text, 30, Color(p.col, 1.0 - f * f), HORIZONTAL_ALIGNMENT_CENTER, 0.0, 6)

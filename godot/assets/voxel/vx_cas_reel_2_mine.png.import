@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ci5wpt1mqiufs"
-path="res://.godot/imported/vx_seat_gauge.png-62aea27a53b4a8f241faff3373f5d57b.ctex"
+uid="uid://dgejp65hw7m3s"
+path="res://.godot/imported/vx_cas_reel_2_mine.png-993566f4705954cc4c3d41cb2754fea5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_seat_gauge.png"
-dest_files=["res://.godot/imported/vx_seat_gauge.png-62aea27a53b4a8f241faff3373f5d57b.ctex"]
+source_file="res://assets/voxel/vx_cas_reel_2_mine.png"
+dest_files=["res://.godot/imported/vx_cas_reel_2_mine.png-993566f4705954cc4c3d41cb2754fea5.ctex"]
 
 [params]
 

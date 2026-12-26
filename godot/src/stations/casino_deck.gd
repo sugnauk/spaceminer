@@ -20,14 +20,16 @@ const SEATS := {"redline": [Vector2(-44, 12), Vector2(-26, 31), Vector2(0, 40), 
 const DEALER := {"redline": Vector2(0, -19), "dice": Vector2(0, -32), "bets": Vector2(0, -25)}
 
 ## What you play at each kind of table (casino/casino.gd GAMES), and how far round it you can stand.
-const PLAYS := {"orbit": ["orbit", Vector2(200, 150)], "bets": ["orbit", Vector2(74, 34)], "redline": ["redline", Vector2(94, 44)], "dice": ["meteors", Vector2(120, 44)],
+const PLAYS := {"orbit": ["orbit", Vector2(200, 150)], "redline": ["redline", Vector2(94, 44)], "dice": ["meteors", Vector2(120, 44)],
 	"reel": ["reels", Vector2(8, 36)], "house": ["broadside", Vector2(50, 30)]}
 const AROUND := 30.0
+const MINE := {"orbit": Vector2(0, 152), "redline": Vector2(0, 40), "meteors": Vector2(8, 35), "reels": Vector2(0, 26)}     # your own place at each, always free
+const CLOTH := Vector2(0, 104)            # where the bets for the great wheel go down, from its middle
 const SIGNS := {"bar": ["THE AFTERGLOW", "Bar · something cold beside a star"]}
 
 var tables: Array = []          # {id, p, r: where it can be played from}
 var folk: Array = []            # dealers and players: {p, who, face, sit, what}
-var piles: Array = []           # chips on the table you play at: [p, colour, how many] (casino/table.gd)
+var at_table = null             # the game you sit at (casino/table.gd)
 var star: ColorRect
 var under: Node2D               # dark behind the floor, or the star shines through its joints
 
@@ -98,16 +100,24 @@ func map_pois(f: int) -> Array:
 func _place(kind: String, p: Vector2, k: int):
 	if PLAYS.has(kind):
 		var size: Vector2 = PLAYS[kind][1]
-		tables.append({"id": PLAYS[kind][0], "p": p, "r": Rect2(p - size * 0.5, size).grow(AROUND)})
+		var r := Rect2(p - size * 0.5, size)
+		if kind == "orbit":
+			r = r.merge(Rect2(p + CLOTH - Vector2(72, 33), Vector2(144, 66)))
+		if kind != "reel" or not _taken(p):
+			tables.append({"id": PLAYS[kind][0], "p": p, "r": r.grow(AROUND), "model": "vx_cas_reel_%d" % k if kind == "reel" else "vx_cas_" + kind})
 	match kind:
 		"orbit":
 			for i in range(3):
 				add_prop("vx_cas_orbit_%d" % i, p + Vector2((i - 1) * 54.0, 0), HALL_SLOT)
 			solids.append(Rect2(p - Vector2(80, 58), Vector2(160, 116)))
+			add_prop("vx_cas_cloth", p + CLOTH, HALL_SLOT, 0.0, Vector2(144, 60))
+			add_prop("vx_cas_stool", p + MINE.orbit, HALL_SLOT)
+			_person(p + CLOTH + Vector2(-88, -6), p + CLOTH, "barkeep", 5, false, 9)
+			glow(p + CLOTH, 110.0, Color(1.0, 0.7, 0.34, 0.24))
 			glow(p, 260.0, Color(1.0, 0.62, 0.22, 0.4))
 			for i in range(18):
 				var a := i * TAU / 18.0
-				if i % 5 != 3:
+				if i % 5 != 3 and (i < 2 or i > 7):          # your side of it is free
 					_person(p + Vector2(cos(a) * 92.0, sin(a) * 74.0), p, ["coat", "jacket", "blazer", "pilot"][i % 4], i * 7, false)
 		"redline", "dice", "bets":
 			var size: Vector2 = {"redline": Vector2(94, 44), "dice": Vector2(120, 44), "bets": Vector2(74, 34)}[kind]
@@ -118,17 +128,14 @@ func _place(kind: String, p: Vector2, k: int):
 			for s in SEATS[kind]:
 				n += 1
 				if kind == "redline":
-					if s.x == 0.0:              # the middle stool is yours
-						add_prop("vx_cas_stool", p + s, HALL_SLOT)
-						continue
 					add_prop("vx_cas_stool", p + s, HALL_SLOT)
-				if (hash([kind, k, n]) & 7) > 1:
+				if (hash([kind, k, n]) & 7) > 1 and s != MINE.get(PLAYS.get(kind, [""])[0]):
 					_person(p + s, p, ["coat", "jacket", "bomber", "blazer", "puffer", "racer"][absi(hash([k, n])) % 6], 40 + k * 9 + n, kind == "redline")
 		"reel":
 			add_prop("vx_cas_reel_%d" % k, p, HALL_SLOT, 0.0, Vector2(30, 22))
 			add_prop("vx_cas_stool", p + Vector2(0, 26), HALL_SLOT)
 			glow(p + Vector2(0, 16), 40.0, Color([Color("#ff4a4a"), Color("#4a90ff"), Color("#3fe0c8")][k], 0.26))
-			if (hash([p.x, p.y]) & 3) < 2:
+			if _taken(p):
 				_person(p + Vector2(0, 26), p, ["dockhand", "jacket", "hoodie", "engineer"][absi(hash(p)) % 4], absi(hash(p)) % 90, true)
 		"house":
 			add_prop("vx_decor_cards", p, HALL_SLOT, 0.0, Vector2(44, 18))
@@ -171,7 +178,7 @@ func update_near():
 		var d := (player.p as Vector2).distance_to(q.p)
 		if (q.r as Rect2).has_point(player.p) and d < best and absf(floor_z(q.p) - floor_z(player.p)) < STEP:
 			best = d
-			near = {"kind": "tram", "p": q.p, "play": q.id, "title": "BROADSIDE" if q.id == "broadside" else str(g.casino.GAMES[q.id].name).to_upper(),
+			near = {"kind": "tram", "p": q.p, "at": q, "play": q.id, "title": "BROADSIDE" if q.id == "broadside" else str(g.casino.GAMES[q.id].name).to_upper(),
 				"what": "Play %s for the house's money" % People.short(g.casino.HOST) if q.id == "broadside" else str(g.casino.GAMES[q.id].what)}
 
 func interact():
@@ -179,36 +186,38 @@ func interact():
 		if near.play == "broadside":
 			open_modal(CardTable.Board.new(g, self, g.casino.HOST))
 		else:
-			_play(near.play, near.p)
+			play_at(near.at)
 		return
 	super()
 
-## You sit down on the free stool and play where you are: the table itself is the
-## screen (casino/table.gd), the camera only comes a little nearer.
-func _play(id: String, p: Vector2):
-	var m = g.casino.screen(id)
-	if not m.SEATS.has(id):
-		open_modal(m)
-		return
+## You sit down at the free place and play where you are: the table itself is the
+## screen (casino/table.gd), the camera only comes nearer.
+func play_at(q: Dictionary):
+	var m = g.casino.screen(q.id)
 	var was: Vector2 = player.p
 	var level: float = FootZoom.level
-	player.p = p + m.SEATS[id]
+	player.p = q.p + MINE[q.id]
 	player.face = -PI * 0.5
 	player.moving = false
-	seated = true
+	seated = q.id != "meteors"           # they throw standing up
 	seat_z = 5.0
-	_swap_prop(p, "vx_cas_" + id, "vx_cas_%s_mine" % id)
-	m.sit(self, p)
+	at_table = m
+	_swap_prop(q.p, q.model, q.model + "_mine")
+	m.sit(self, q.p)
 	open_modal(m)
 	panel.visible = false
 	m.closed.connect(func():
 		seated = false
+		at_table = null
 		panel.visible = true
-		piles.clear()
 		gaze = null
 		FootZoom.level = level
 		player.p = was
-		_swap_prop(p, "vx_cas_%s_mine" % id, "vx_cas_" + id))
+		_swap_prop(q.p, q.model + "_mine", q.model))
+
+## Does someone sit at this machine already?
+func _taken(p: Vector2) -> bool:
+	return (hash([p.x, p.y]) & 3) < 2
 
 func _swap_prop(p: Vector2, from: String, to: String):
 	for pr in props[fl]:
@@ -234,9 +243,8 @@ func _draw_under():
 				under.draw_rect(Rect2(Vector2(x, y) * T - Vector2(0, gr.za[y * gr.w + x] * vox.view_tan), Vector2(T, T)), Color("#1b2038") if str(gr.model(x, y)) == Plans.MARBLE else Color("#430f16"))
 
 func draw_more(v):
-	for q in piles:
-		for i in range(int(q[2])):
-			v.put("vx_seat_chip_%d" % q[1], q[0], i * 0.7, 1.0, NONE, floor_z(q[0]) + 20.3 + i * 1.5, (q[0] as Vector2).y + 20.0 + i * 0.1)
+	if at_table != null:
+		at_table.draw_things(v)
 	for l in deck.lights:
 		var p := at(0, l[0], l[1])
 		if visible_at(p, float(l[3])):

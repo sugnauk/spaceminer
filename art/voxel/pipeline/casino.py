@@ -9,9 +9,10 @@ Wine and navy, brass and warm lamps, the same make as the games tables
 | model | what |
 |---|---|
 | vx_cas_orbit_0..2 | the Orbit wheel: a star, its rings, and the pockets round it |
-| vx_cas_bets | where you put your chips for Orbit |
+| vx_cas_bets | a smaller one, for the others |
 | vx_cas_redline | a Redline table, the reactor gauge at the dealer's hand |
-| vx_cas_redline_mine | the same with the middle cleared, while you play there |
+| vx_cas_redline_mine, vx_cas_dice_mine, vx_cas_reel_0_mine..2 | the same, while you play there: cleared for what the game draws |
+| vx_cas_cloth | where your chips go down for Orbit, before the wheel |
 | vx_cas_dice | the Meteors table, a long tub with a moon's floor |
 | vx_cas_reel_0..2 | an Ore Reels machine, three liveries |
 | vx_cas_cage_0..1 | the cashier, behind brass bars |
@@ -108,7 +109,6 @@ def orbit():
         c = (px / n_, py / n_, 27 + (px * tx + py * ty) / n_)
         ball(m, c, r, mat)
         m.fill(((x - c[0]) ** 2 + (y - c[1]) ** 2 + (z - c[2]) ** 2 < r * r) & (np.mod(z - c[2], 2) < 0.7), band)
-    ball(m, (36.5, -7, 11.6), 1.5, "helix_glow")              # the comet, resting
     for i in range(9):                                        # chips left on the rail
         q = rnd.random() * TAU
         chips(m, 46 * math.cos(q), 46 * k * math.sin(q), 13, rnd.randint(2, 6), rnd.choice(CHIPS))
@@ -181,8 +181,22 @@ def redline(mine=False):
     return m
 
 
-def dice():
-    """A long tub, its floor a moon with craters; the dice are two lit rocks."""
+def cloth():
+    """Where your chips go down for the great wheel; what is on it is drawn in the game."""
+    m = new(100, 46, 18)
+    for s in (-1, 1):
+        m.block(s * 32 - 8, -9, 0, s * 32 + 8, 9, 2, "gunmetal", r=2)
+        m.block(s * 32 - 6, -7, 2, s * 32 + 6, 7, 11, "bark2", r=2)
+    m.block(-48, -22, 11, 48, 22, 13, "red_dark", r=3)
+    m.block(-48.4, -22.4, 11, 48.4, 22.4, 11.5, "gold2", r=3)
+    m.block(-45.5, -19.5, 13, 45.5, 19.5, 13.5, "gold", r=2)
+    m.block(-45, -19, 13, 45, 19, 13.5, "corv_navy2", r=2)
+    return m
+
+
+def dice(mine=False):
+    """A long tub, its floor a moon with craters; the dice are two lit rocks.
+    mine: a cloth laid in at the right for your bets, and no rocks: you hold them."""
     m = new(84, 38, 22)
     x, y, z = grid(m)
     d = np.hypot(np.maximum(np.abs(x) - 24, 0), y)
@@ -202,7 +216,16 @@ def dice():
         m.fill((d < 13) & (e < r) & (z >= 10.5) & (z < 11), "steel2")
         m.fill((d < 13) & (np.abs(e - r) < 0.5) & (z >= 10.5) & (z < 11.5), "ivory2")
     m.fill((d < 13) & (np.abs(x) < 0.4) & (z >= 10.5) & (z < 11.5), "gold2")
-    for px, py, t in ((9, -2, "lamp_amber"), (15, 3, "lamp_amber")):
+    if mine:
+        m.fill((d < 13.2) & (z >= 11) & (z < 16), "ore_grey")
+        for i in range(11):
+            px, py, r = rnd.uniform(-35, -15), rnd.uniform(-10, 10), rnd.uniform(1.2, 2.8)
+            e = np.hypot(x - px, y - py)
+            m.fill((d < 13) & (e < r) & (z >= 15.5) & (z < 16), "steel2")
+            m.fill((d < 13) & (np.abs(e - r) < 0.5) & (z >= 15.5) & (z < 16), "ivory2")
+        m.fill((d < 13.2) & (x > -12.5) & (z >= 15.5) & (z < 16), "corv_navy2")
+        m.fill((d < 13.2) & (np.abs(x + 12.5) < 0.5) & (z >= 15.5) & (z < 16), "gold")
+    for px, py, t in () if mine else ((9, -2, "lamp_amber"), (15, 3, "lamp_amber")):
         m.block(px - 2, py - 2, 11, px + 2, py + 2, 15, "rock1", r=1)
         for q, w in ((-1, -1), (0.5, 0.5)):
             m.box(px + q, py + w, 15, px + q + 1, py + w + 1, 15.5, t)
@@ -215,6 +238,32 @@ def dice():
 
 REEL = (("red_dark", "red"), ("corv_navy", "blue"), ("st_teal", "teal"))
 ROCKS = (("neon_cyan", "tractor"), ("gold", "corv_gold"), ("neon_violet", "oru_lilac"), ("copper", "ochre"))
+
+
+def reel_mine(v):
+    """The one you sit at: a high window for its reels, which turn in the game, as
+    the pot above it does and the lever beside it (casino_bits.py)."""
+    a, b = REEL[v]
+    m = new(28, 24, 52)
+    m.block(-10, -8, 0, 10, 9, 3, "gunmetal", r=1.5)
+    m.block(-9, -5, 3, 9, 8, 14, a, r=1.5)
+    m.box(-6, -7.5, 9, 6, -5, 11, "gold2")
+    m.box(-5, -7, 10.5, 5, -5.5, 11.5, "gunmetal")
+    for k in range(4):
+        m.box(-9, -6 + k, 13 + k * 0.5, 9, -5 + k, 14 + k * 0.5, "umbra_black")
+    for i, c in enumerate(("lamp_amber", "neon_cyan", "neon_red")):
+        m.box(-5.5 + i * 4, -5, 14, -3 + i * 4, -3, 15, c)
+    m.block(-10, -1.5, 14, 10, 8, 38, a, r=1.5)
+    m.box(-8.5, -2, 16, 8.5, 0, 38, "gold")
+    m.box(-7.5, -2, 17, 7.5, 0, 37, "umbra_black")
+    m.block(-10.5, -2, 38, 10.5, 8, 43, "gold2", r=1.5)
+    m.box(-8.5, -2.5, 38.5, 8.5, 0, 42.5, "umbra_black")
+    m.block(-8, -0.5, 43, 8, 7, 47, b, r=2)
+    for i in range(6):
+        m.box(-7 + i * 2.5, -1, 44, -5.5 + i * 2.5, 0, 45.5, "lamp_amber")
+    ball(m, (0, 3, 48), 1.8, ("neon_red", "neon_cyan", "teal_glow")[v])
+    m.block(9.5, -2, 16.5, 12.5, 2, 19.5, "gold2", r=1)
+    return m
 
 
 def reel(v):
@@ -392,11 +441,12 @@ def tile(kind):
     return m
 
 
-MODELS = {"vx_cas_orbit": (orbit, 3), "vx_cas_bets": (bets, 0), "vx_cas_redline": (redline, 0), "vx_cas_redline_mine": (lambda: redline(True), 0), "vx_cas_dice": (dice, 0), "vx_cas_cage": (cage, 2),
+MODELS = {"vx_cas_orbit": (orbit, 3), "vx_cas_bets": (bets, 0), "vx_cas_redline": (redline, 0), "vx_cas_redline_mine": (lambda: redline(True), 0), "vx_cas_dice": (dice, 0), "vx_cas_dice_mine": (lambda: dice(True), 0), "vx_cas_cloth": (cloth, 0), "vx_cas_cage": (cage, 2),
           "vx_cas_stool": (stool, 0), "vx_cas_lamp": (lamp, 0), "vx_cas_column": (column, 0), "vx_cas_rope": (rope, 0), "vx_cas_glass": (glass, 0),
           "vx_cas_marble": (lambda: tile(4), 0), "vx_cas_runner": (lambda: tile(5), 0)}
 for _i in range(3):
     MODELS["vx_cas_reel_%d" % _i] = (lambda v=_i: reel(v), 0)
+    MODELS["vx_cas_reel_%d_mine" % _i] = (lambda v=_i: reel_mine(v), 0)
 for _i in range(4):
     MODELS["vx_cas_carpet_%d" % _i] = (lambda v=_i: tile(v), 0)
 

@@ -1436,7 +1436,7 @@ func _process(dt: float):
 	vox.view_tan = vt
 	vox.xray_k = FootZoom.xray(vox.xray_k, hidden_at(player.p), dt)
 	vox.xray_p = player.p
-	if FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled()):
+	if gaze == null and FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled()):
 		baked_scale = world.scale
 		for b in bakes:
 			b.bake(world.scale, vt)

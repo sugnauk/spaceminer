@@ -1,15 +1,23 @@
 extends "res://src/casino/table.gd"
-## Orbit's table: the wheel on the left, its star burning in the middle, the
-## numbers on the right. The rules are orbit.gd.
+## Orbit, at the great wheel in the middle of the hall: your chips go down on the
+## cloth before you, and the camera looks up at the wheel while the moon runs.
+## The rules are orbit.gd.
 
 const Orbit := preload("res://src/casino/orbit.gd")
 const SPIN := 6.2                # s until the moon lies still
 const TURNS := 7.0               # it makes, against the wheel
 
-var c := Vector2.ZERO            # the wheel's middle
-var r := 190.0
-var wheel: Control
-var turn := 0.0
+const SQUASH := 0.76             # the wheel is wider than deep (art/voxel/pipeline/casino.py orbit)
+const CELL := 1.5
+const POCKET := 30.4             # from its middle to the numbers in the pockets, to where the moon lies
+const REST := 26.4               # beside one, and to the track, cells
+const TRACK := 37.0
+const RIM := 12.0                # how high the pockets are
+const CLOTH := Rect2(-660, -270, 1320, 540)
+
+var wheel: Control               # the numbers in its pockets
+var look := 0.0                  # 1: the camera is on the wheel
+var t_moon := 0.0
 var u := 1.0                     # how far the spin is, 1: at rest
 var pocket := 0
 var from := 0.0
@@ -18,39 +26,42 @@ var put := 0.0
 var past: Array = []             # the last ones, newest first
 var ticks := 0
 
+func lies() -> Vector2:
+	return Vector2(0, 104)
+
+func span() -> Vector2:
+	return CLOTH.size
+
+func view() -> Vector3:
+	return Vector3(lerpf(218.0, 244.0, look), lerpf(114.0, 126.0, look), lerpf(76.0, 14.0, look))
+
 func begin():
-	wheel = _layer(_draw_wheel)
-	move_child(wheel, live.get_index())
-	_seat_wheel()
 	pocket = Orbit.RING[randi() % Orbit.POCKETS]
 	say("Put your chips down")
 	refresh()
 
 func lay():
-	r = minf(area.size.y * 0.5 - 4.0, area.size.x * 0.23)
-	c = Vector2(area.position.x + r + 4.0, area.get_center().y)
-	var x0 := c.x + r + 22.0
-	var w := area.end.x - x0
-	var y0 := area.position.y + 32.0 * k
-	var h := (area.size.y - 36.0 * k) / 4.0
-	var hole := 46.0 * k
-	var third := 56.0 * k
-	var cw := (w - hole - third - 4.0) / 8.0
+	if wheel == null:
+		wheel = _layer(_draw_wheel, desk)
+	wheel.visible = room != null
+	wheel.position = (-lies() + Vector2(0, rise() - RIM) * _tan()) * FINE
+	var p := CLOTH.position
+	var hole := 110.0
+	var third := 154.0
+	var cw := (CLOTH.size.x - hole - third) / 8.0
+	var h := CLOTH.size.y / 4.0
 	spots.clear()
-	spots["n0"] = Rect2(x0, y0, hole - 4.0, h * 3.0 - 4.0)
+	spots["n0"] = Rect2(p, Vector2(hole, h * 3.0)).grow(-4.0)
 	for n in range(24):
-		spots["n%d" % (n + 1)] = Rect2(x0 + hole + (n % 8) * cw, y0 + (n / 8) * h, cw - 4.0, h - 4.0)
+		spots["n%d" % (n + 1)] = Rect2(p + Vector2(hole + (n % 8) * cw, (n / 8) * h), Vector2(cw, h)).grow(-4.0)
 	for i in range(3):
-		spots["t%d" % i] = Rect2(x0 + hole + 8.0 * cw + 4.0, y0 + i * h, third - 4.0, h - 4.0)
+		spots["t%d" % i] = Rect2(p + Vector2(hole + 8.0 * cw, i * h), Vector2(third, h)).grow(-4.0)
 	for i in range(6):
-		var hw := (w - hole - 4.0) / 6.0
-		spots[Orbit.HALVES[i]] = Rect2(x0 + hole + i * hw, y0 + 4.0 + 3.0 * h, hw - 4.0, h - 4.0)
-	_seat_wheel()
+		var hw := CLOTH.size.x / 6.0
+		spots[Orbit.HALVES[i]] = Rect2(p + Vector2(i * hw, 3.0 * h), Vector2(hw, h)).grow(-4.0)
 
-func _seat_wheel():
-	if wheel != null:
-		wheel.position = c
-		wheel.queue_redraw()
+func _tan() -> float:
+	return room.vox.view_tan if room != null else 0.9
 
 func takes(_k: String) -> bool:
 	return u >= 1.0
@@ -86,9 +97,8 @@ func tapped(_p: Vector2):
 		u = 0.8                      # hurry it
 
 func play(dt: float):
-	turn = fposmod(turn + dt * (0.22 + 0.9 * sin(minf(u, 1.0) * PI)), TAU)
-	if wheel != null:
-		wheel.rotation = turn
+	t_moon += dt
+	look = move_toward(look, 1.0 if u < 1.0 or put > 0.0 and words_t < 1.6 and bets.is_empty() else 0.0, dt * 1.6)
 	if u >= 1.0:
 		return
 	u = minf(1.0, u + dt / SPIN)
@@ -102,60 +112,56 @@ func play(dt: float):
 		past = past.slice(0, 9)
 		_played = {}
 		g.audio.play("explode" if pocket == 0 else "pl_pot", Vector2.ZERO, -8.0 if pocket == 0 else 0.0)
-		result(Orbit.words(pocket), put, won, c - Vector2(0, r * 0.2))
+		result(Orbit.words(pocket), put, won, on_screen(wheel.position - Vector2(0, 380)))
 		refresh()
 
 ## How far the moon still has to go round, in radians.
 func _way() -> float:
 	return (TURNS * TAU + from) * pow(1.0 - u, 2.1)
 
+## Where the middle of a pocket is, going round from the right against the clock.
 func _slot(n: int) -> float:
-	return Orbit.RING.find(n) * TAU / Orbit.POCKETS - PI * 0.5
+	return (Orbit.RING.find(n) + 0.5) * TAU / Orbit.POCKETS
 
-func moon() -> Vector2:
-	var a := turn + _slot(pocket) - _way()
+## A place on the wheel, from its middle, in units of the hall.
+static func spot(a: float, d: float) -> Vector2:
+	return Vector2(cos(a), -sin(a) * SQUASH) * d * CELL
+
+func draw_things(v):
+	var a := _slot(pocket) - _way()
 	var fall := smoothstep(0.55, 0.93, u)
-	var hop := absf(sin(clampf((u - 0.72) / 0.28, 0.0, 1.0) * PI * 3.0)) * (1.0 - u) * 0.35
-	return c + Vector2.from_angle(a) * r * lerpf(0.905, 0.655, clampf(fall - hop, 0.0, 1.0))
+	var hop := absf(sin(clampf((u - 0.72) / 0.28, 0.0, 1.0) * PI * 3.0)) * (1.0 - u)
+	if put <= 0.0 or _behind(a):
+		return
+	var q := place + spot(a, lerpf(TRACK, REST, fall))
+	v.put("vx_seat_moon", q, t_moon * 5.0, 1.9, Color(0, 0, 0, 1), room.floor_z(place) + lerpf(15.0, RIM, fall) + hop * 14.0, place.y + 1.0)
+	v.add_light(q, room.floor_z(place) + 22.0, 40.0, Color(0.8, 0.9, 1.0), 1.2)
 
-static func ring(n: int, r0: float, r1: float, a0: float, a1: float) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in range(n + 1):
-		pts.append(Vector2.from_angle(lerpf(a0, a1, float(i) / n)) * r1)
-	for i in range(n, -1, -1):
-		pts.append(Vector2.from_angle(lerpf(a0, a1, float(i) / n)) * r0)
-	return pts
+## The star hangs before that side of the wheel.
+func _behind(a: float) -> bool:
+	return sin(a) > 0.0 and absf(cos(a)) < 0.40
 
 func draw_back(ci: Control):
-	# the bowl stands still, only the wheel in it turns
-	ci.draw_circle(c + Vector2(2, 5), r + 2.0, Color(0, 0, 0, 0.35), true, -1.0, true)
-	ci.draw_circle(c, r, Color("#4a2415"), true, -1.0, true)
-	ci.draw_circle(c, r * 0.975, Color("#6b3820"), true, -1.0, true)
-	for i in range(28):
-		ci.draw_arc(c, r * (0.955 - i * 0.001), i * 0.9, i * 0.9 + 1.6, 24, Color(0.2, 0.09, 0.04, 0.25), 1.0, true)
-	ci.draw_arc(c, r * 0.945, 0, TAU, 96, Color(GOLD, 0.9), 2.0, true)
-	ci.draw_circle(c, r * 0.935, Color("#120c18"), true, -1.0, true)
-	ci.draw_arc(c, r * 0.905, 0, TAU, 96, Color(1, 1, 1, 0.07), r * 0.05, true)
 	for s in spots:
 		var q: Rect2 = spots[s]
 		if s == "n0":
 			ci.draw_style_box(Look.box(Color("#07050c"), Color(GOLD, 0.7), 1, 9), q)
-			_hole(ci, q.get_center() - Vector2(0, 12.0 * k), q.size.x * 0.40)
-			write(ci, Vector2(q.get_center().x, q.end.y - 18.0 * k), "x24", 13, DIM)
+			_hole(ci, q.get_center() - Vector2(0, 40), 44.0)
+			write(ci, Vector2(q.get_center().x, q.end.y - 110.0), "x24", 34, DIM)
 		elif s.begins_with("n"):
 			var n := int(s.substr(1))
 			ci.draw_style_box(Look.box(EMBER.darkened(0.12) if Orbit.ember(n) else ICE.darkened(0.12), Color(GOLD, 0.45), 1, 9), q)
-			write(ci, q.get_center(), str(n), 24)
+			write(ci, q.get_center(), str(n), 62)
 		elif s.begins_with("t"):
 			var i := int(s.substr(1))
 			box(ci, q, "", 14)
-			write(ci, q.get_center() - Vector2(0, 9.0 * k), "%d-%d" % [i * 8 + 1, i * 8 + 8], 16)
-			write(ci, q.get_center() + Vector2(0, 10.0 * k), "x3", 13, DIM)
+			write(ci, q.get_center() - Vector2(0, 24), "%d-%d" % [i * 8 + 1, i * 8 + 8], 40)
+			write(ci, q.get_center() + Vector2(0, 30), "x3", 32, DIM)
 		else:
 			var fill: Color = {"ember": EMBER.darkened(0.12), "ice": ICE.darkened(0.12)}.get(s, Color(0, 0, 0, 0.16))
 			ci.draw_style_box(Look.box(fill, Color(GOLD, 0.55), 1, 9), q)
-			write(ci, q.get_center() - Vector2(0, 9.0 * k), {"low": "1-12", "high": "13-24"}.get(s, s.capitalize()), 16)
-			write(ci, q.get_center() + Vector2(0, 10.0 * k), "x2", 13, DIM)
+			write(ci, q.get_center() - Vector2(0, 24), {"low": "1-12", "high": "13-24"}.get(s, s.capitalize()), 44)
+			write(ci, q.get_center() + Vector2(0, 30), "x2", 32, DIM)
 
 func _hole(ci: CanvasItem, p: Vector2, n: float):
 	for i in range(5):
@@ -164,68 +170,30 @@ func _hole(ci: CanvasItem, p: Vector2, n: float):
 	ci.draw_arc(p, n * 0.64, 0, TAU, 30, Color("#ffe6b8"), 1.2, true)
 
 func _draw_wheel():
-	var w := wheel
-	var step := TAU / Orbit.POCKETS
-	for i in range(Orbit.POCKETS):
-		var n: int = Orbit.RING[i]
-		var a := i * step - PI * 0.5
-		var col := Color("#07050c") if n == 0 else (EMBER if Orbit.ember(n) else ICE)
-		w.draw_colored_polygon(ring(5, r * 0.735, r * 0.865, a - step * 0.5, a + step * 0.5), col)
-		w.draw_colored_polygon(ring(5, r * 0.565, r * 0.735, a - step * 0.5, a + step * 0.5), col.darkened(0.45))
-	for i in range(Orbit.POCKETS):
-		var d := Vector2.from_angle((i + 0.5) * step - PI * 0.5)
-		w.draw_line(d * r * 0.565, d * r * 0.865, GOLD, 1.6, true)
-	for q in [[0.865, 2.6], [0.735, 1.4], [0.565, 2.6]]:
-		w.draw_arc(Vector2.ZERO, r * q[0], 0, TAU, 96, GOLD, q[1], true)
-	for i in range(Orbit.POCKETS):
-		var n: int = Orbit.RING[i]
-		var a := i * step - PI * 0.5
-		w.draw_set_transform(Vector2.from_angle(a) * r * 0.80, a + PI * 0.5)
-		if n == 0:
-			_hole(w, Vector2.ZERO, r * 0.055)
-		else:
-			write(w, Vector2.ZERO, str(n), r * 0.095 / k, Color.WHITE)
-	w.draw_set_transform(Vector2.ZERO)
-	# the floor of it, sloping up to the star
-	for i in range(12):
-		w.draw_circle(Vector2.ZERO, r * (0.55 - i * 0.022), Color("#1a1024").lerp(Color("#6a3416"), i / 12.0), true, -1.0, true)
-	for i in range(10):
-		var d := Vector2.from_angle(i * TAU / 10.0)
-		w.draw_line(d * r * 0.24, d * r * 0.55, Color(GOLD, 0.28), 1.0, true)
+	_flat(func():
+		for n in Orbit.RING:
+			var a := _slot(n)
+			if n == 0:
+				_hole(wheel, spot(a, 28.7) * FINE, 52.0)
+			elif not _behind(a):
+				write(wheel, spot(a, POCKET) * FINE, str(n), 52.0, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0, 8))
 
 func draw_live(ci: Control):
-	# the star, and two planets that go round it whatever the wheel does
-	for i in range(7):
-		ci.draw_circle(c, r * (0.40 - i * 0.035), Color(1.0, 0.55 + i * 0.05, 0.2 + i * 0.07, 0.07), true, -1.0, true)
-	ci.draw_circle(c, r * (0.165 + 0.004 * sin(t * 2.2)), Color("#ffb347"), true, -1.0, true)
-	ci.draw_circle(c, r * 0.14, Color("#ffd98a"), true, -1.0, true)
-	ci.draw_circle(c, r * 0.095, Color("#fff4d6"), true, -1.0, true)
-	for q in [[0.27, 0.9, 0.022, Color("#5fbfae")], [0.40, -0.52, 0.034, Color("#d08a4e")]]:
-		ci.draw_arc(c, r * q[0], 0, TAU, 60, Color(GOLD, 0.35), 1.0, true)
-		var p: Vector2 = c + Vector2.from_angle(t * q[1]) * r * q[0]
-		ci.draw_circle(p, r * q[2], q[3], true, -1.0, true)
-		ci.draw_circle(p + (c - p).normalized() * r * q[2] * 0.3, r * q[2] * 0.6, (q[3] as Color).lightened(0.35), true, -1.0, true)
-	if put > 0.0:
-		var m := moon()
-		if u < 0.7:                      # what it trails while it flies
-			for i in range(14):
-				var a := (m - c).angle() - i * 0.045 * (1.0 - u)
-				ci.draw_circle(c + Vector2.from_angle(a) * (m - c).length(), r * 0.03 * (1.0 - i / 15.0), Color(0.8, 0.9, 1.0, 0.16), true, -1.0, true)
-		ci.draw_circle(m + Vector2(1.5, 3), r * 0.036, Color(0, 0, 0, 0.45), true, -1.0, true)
-		ci.draw_circle(m, r * 0.036, Color("#dfe3ea"), true, -1.0, true)
-		ci.draw_circle(m - Vector2(1, 1.4), r * 0.024, Color.WHITE, true, -1.0, true)
-	var x0: float = spots.n0.position.x
-	draw_words(ci, Vector2((x0 + area.end.x) * 0.5, area.position.y + 14.0 * k))
-	if u >= 1.0 and not past.is_empty() and words_t < 3.0 and spots.has("n%d" % past[0]):
-		var q: Rect2 = spots["n%d" % past[0]]
-		ci.draw_rect(q.grow(1.0), Color(1.0, 0.9, 0.6, 0.55 + 0.45 * sin(words_t * 9.0)), false, 3.0)
+	if u >= 1.0 and not past.is_empty() and words_t < 4.0 and put > 0.0:
+		ci.draw_rect((spots["n%d" % past[0]] as Rect2).grow(3.0), Color(1.0, 0.9, 0.6, 0.55 + 0.45 * sin(words_t * 9.0)), false, 9.0)
+		if not _behind(_slot(past[0])):
+			var at := wheel.position + spot(_slot(past[0]), 28.7) * FINE
+			ci.draw_arc(at, 62.0, 0, TAU, 40, Color(1.0, 0.9, 0.6, 0.55 + 0.45 * sin(words_t * 9.0)), 9.0, true)
 	for d in [bets, _played]:
 		for b in d:
 			var q: Rect2 = spots[b]
-			stack(ci, Vector2(q.get_center().x, q.end.y - 15.0 * k), d[b])
-	for i in range(past.size()):         # the last ones, up in the bar beside the name
-		var p := Vector2(inset.x + out.size.x + 30.0 + i * 27.0 * k, top * 0.5)
-		if p.x > seen.x * 0.5 - 70.0 * k:
+			stack(ci, Vector2(q.end.x - 32.0, q.end.y - 34.0), d[b], 29.0)
+
+## The last ones, beside the way out.
+func draw_hud(ci: Control):
+	for i in range(past.size()):
+		var p := Vector2(inset.x + out.size.x + 32.0 * k + i * 27.0 * k, out.position.y + out.size.y * 0.5)
+		if p.x > seen.x * 0.5 - 170.0 * k:
 			break
 		ci.draw_circle(p, 11.0 * k, NIGHT if past[i] == 0 else (EMBER if Orbit.ember(past[i]) else ICE), true, -1.0, true)
 		if past[i] == 0:

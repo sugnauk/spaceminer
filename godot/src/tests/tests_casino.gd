@@ -150,8 +150,9 @@ func test_tables():
 		var fits := true
 		for i in range(1500):
 			for s in m.spots:
-				if fits and not (Rect2(Vector2.ZERO, m.seen).encloses(m.spots[s]) and (m.spots[s] as Rect2).size.x > 15.0):
-					fits = false
+				var r: Rect2 = m.spots[s]
+				var on := Rect2(m.on_screen(r.position), Vector2.ZERO).expand(m.on_screen(r.end))
+				fits = fits and Rect2(Vector2.ZERO, m.seen).encloses(on) and on.size.x > 15.0
 			if m.main.is_valid():
 				m.main.call()
 				rounds += 1
@@ -161,12 +162,6 @@ func test_tables():
 		var l: Array = g.casino.st().tally.get(id, [0.0, 0.0, 0.0])
 		ok(rounds > 5 and absf(float(g.S.credits) - (100000.0 - l[0] + l[1])) < 0.5, "%s: %d buttons pressed, the books are right" % [id, rounds])
 		ok(fits, "%s: every spot is on the screen" % id)
-		var seen_ := true                # from your seat every spot can be seen, and a tap there finds it
-		for s in m.spots:
-			var c: Vector2 = (m.spots[s] as Rect2).get_center()
-			var p: Vector2 = m.near.at(m.in_room(c))
-			seen_ = seen_ and Rect2(Vector2.ZERO, m.scr).has_point(p) and (m.near.on_plane("cloth", p) * m.seen).distance_to(c) < 1.0
-		ok(seen_, "%s: a tap on the screen finds its spot on the table" % id)
 		m.close()
 		over.queue_free()
 	# a hand you got up from waits for you
@@ -232,7 +227,7 @@ func test_hall():
 	ok(ex.hall_scene(o) == ex.CASINO, "the lift from the hangar comes up in the hall")
 	ex._swap(ex.CASINO, o)
 	var room = ex.node
-	ok(room != null and room.tables.size() > 30, "you can walk aboard (%d tables and machines)" % (room.tables.size() if room != null else 0))
+	ok(room != null and room.tables.size() > 18, "you can walk aboard (%d tables and machines with a place free)" % (room.tables.size() if room != null else 0))
 	if room == null:
 		return
 	# from the lift you can walk to every kind of table
@@ -257,7 +252,7 @@ func test_hall():
 				got[q.id] = int(got.get(q.id, 0)) + 1
 				break
 	ok(got.size() == 5 and got.values().reduce(func(a, b): return a + b, 0) == room.tables.size(), "every table can be walked up to %s" % str(got))
-	for id in ["orbit", "broadside"]:
+	for id in ["orbit", "redline", "meteors", "reels", "broadside"]:
 		var q: Dictionary = room.tables.filter(func(x): return x.id == id)[0]
 		for b in open:
 			var p: Vector2 = (Vector2(b) + Vector2(0.5, 0.5)) * T
@@ -268,8 +263,27 @@ func test_hall():
 					break
 		room.interact()
 		ok(room.modal != null, "the use key opens %s" % id)
-		if room.modal != null:
-			room.modal.close()
-			room.modal = null
+		if room.modal == null:
+			continue
+		var m = room.modal
+		if id != "broadside":                # you sit there, and every spot is in sight and can be tapped
+			var stood: Vector2 = room.player.p
+			ok(stood.is_equal_approx((room.near.p as Vector2) + room.MINE[id]) and room.at_table == m, "%s: you have a place" % id)
+			for i in range(90):
+				room._process(DT)
+				m._process(DT)
+			var good := true
+			for s in m.spots:
+				var tap := InputEventMouseButton.new()
+				tap.button_index = MOUSE_BUTTON_LEFT
+				tap.pressed = true
+				tap.position = m.on_screen((m.spots[s] as Rect2).get_center())
+				var had: float = m.put_down()
+				m._gui_input(tap)
+				good = good and Rect2(Vector2.ZERO, m.seen).has_point(tap.position) and (m.put_down() > had or not m.takes(s))
+			ok(good, "%s: a tap on the screen finds its spot on the table" % id)
+		m.close()
+		room.modal = null
+		ok(not room.seated and room.gaze == null, "%s: and you get up again" % id)
 	ex._unmount()
 	g.S.current = 0

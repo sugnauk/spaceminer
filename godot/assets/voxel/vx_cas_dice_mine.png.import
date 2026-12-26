@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://feoqdeqsbvr2"
-path="res://.godot/imported/vx_seat_glass.png-40febe5e735689c56a8eabf38f592fda.ctex"
+uid="uid://bvcno4766ul5y"
+path="res://.godot/imported/vx_cas_dice_mine.png-e4264814a3cc924e7518cf489fda0aeb.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_seat_glass.png"
-dest_files=["res://.godot/imported/vx_seat_glass.png-40febe5e735689c56a8eabf38f592fda.ctex"]
+source_file="res://assets/voxel/vx_cas_dice_mine.png"
+dest_files=["res://.godot/imported/vx_cas_dice_mine.png-e4264814a3cc924e7518cf489fda0aeb.ctex"]
 
 [params]
 
