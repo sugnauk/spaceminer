@@ -134,6 +134,9 @@ func _cargo(out: Array):
 			continue
 		var wi: int = g.universe.station_planet(to)
 		var key := "cargo:%s" % str(j.get("id", j.get("res", "")))
+		if j.has("drop"):
+			out.append(_t(key, "Hand over %d %s in empty space" % [int(j.n), m.load_name(j)], _cat_col("backroom"), int(j.drop.wi), j.drop.p if str(j.drop.st) in ["go", "fight"] else null, "DROP-OFF"))
+			continue
 		out.append(_t(key, "Haul %d %s to %s" % [int(j.n), m.load_name(j), g.universe.station_name(to)], _cat_col("cargo"), wi, Vector2.ZERO,
 			"DELIVER: " + str(g.universe.station_name(to)).to_upper(), "station"))
 

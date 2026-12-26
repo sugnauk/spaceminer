@@ -18,6 +18,8 @@ extends RefCounted
 ##   "prisoners"  let them out of the cells: they fight beside you, and the pay
 ##                is by how many reach the ship
 ##
+## Who is awake, the siren, the lights, the workers and the dogs: base_life.gd.
+##
 ## The Burro (mech.gd) digs, shoves and drags in seconds what takes your hands
 ## most of a minute. It never fights, and they shoot at it.
 
@@ -28,6 +30,7 @@ const CROWD := 4                 # and the tier: the most who come for you at on
 const Dropships := preload("res://src/planets/dropships.gd")
 const SiteBunker := preload("res://src/stations/site_bunker.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
+const BaseLife := preload("res://src/planets/base_life.gd")
 const POSTS := ["shield", "guns", "radio"]
 const NAME := {"shield": "the shield", "guns": "the guns", "radio": "the radio"}
 const DO := {"shield": "Shut the shield down", "guns": "Cut the guns' power", "radio": "Pull the radio's core"}
@@ -83,6 +86,7 @@ func start():
 	var tier: int = s.tier_n()
 	_heavies()
 	_garrison(tier)
+	s.life = BaseLife.new(self, int(h.m.seed) ^ 0x11fe)
 	for p in [s.ramp_p + Vector2(110, 30), f.gate + Vector2(-150, -120), f.door + Vector2(150, 34), f.work.radio + Vector2(60, 30)]:
 		h.boxes.append({"p": s.clear_spot(p), "used": false})
 	if sv == "charges":
@@ -178,6 +182,7 @@ func step(dt: float):
 		jam.p = (jam.from as Vector2).lerp(jam.to, smoothstep(0.0, 1.0, float(jam.k)))
 		if float(jam.k) >= 1.0:
 			h.block(Rect2((jam.p as Vector2) - (f.jam.size as Vector2) * 0.5, f.jam.size), true)
+	s.life.step(dt)
 	door = move_toward(door, 0.0 if off.has("shield") else 1.0, dt * 1.6)
 	_radio(war, dt)
 	_hints()
@@ -421,8 +426,13 @@ func near() -> Dictionary:
 	w = h.box_near()
 	if not w.is_empty():
 		return w
+	w = s.life.near()
+	if not w.is_empty():
+		return w
 	for q in POSTS:
 		if not off.has(q) and me.distance_to(f.work[q]) < 34.0 and (q != "guns" or bool(_work("drag").done)):
+			if s.life.locked():
+				return {"do": "", "at": f.work[q], "text": "Locked down while the siren sounds"}
 			return {"do": "shut", "at": f.work[q], "ref": q, "text": "%s %s" % [k, DO[q]]}
 	if sv == "prisoners" and mates.is_empty() and me.distance_to(f.work.cells) < 40.0:
 		return {"do": "free", "at": f.work.cells, "text": "%s Cut the cells open" % k}
@@ -444,6 +454,8 @@ func by_hand() -> Dictionary:
 	return w
 
 func use(what: String, ref):
+	if s.life.use(what, ref):
+		return
 	match what:
 		"heavy":
 			h.take_on(ref)
@@ -485,7 +497,7 @@ func text() -> String:
 	return "Get back to your ship"
 
 func hud() -> Array:
-	var out: Array = []
+	var out: Array = s.life.hud()
 	if stage == "boss" and not off.has("shield"):
 		out.append(["Their shield is still up: %s takes half of every hit" % str(boss.name), h.WARN])
 	if fighting() and not off.has("radio") and calls < 1 and stage == "in":
@@ -558,6 +570,7 @@ func bot_wants(what: String) -> bool:
 func draw(v):
 	var t: float = s.t
 	h.draw_boxes(v)
+	s.life.draw_place(v)
 	_house(v, "command", blown > 1.6, t)
 	_house(v, "shield", off.has("shield"), t)
 	_house(v, "guns", off.has("guns"), t)
@@ -627,12 +640,14 @@ func _house(v, k: String, dead: bool, t: float):
 			h.lamp(v, p, 100.0, 90.0, Color(1.0, 0.2, 0.15), 1.1 if fmod(t, 1.6) < 0.5 else 0.2)
 
 func fx():
+	s.life.fx()
 	for w in works:
 		if not bool(w.done) and float(w.k) > 0.0 and s.visible_at(w.p, 40.0):
 			h.ring(w.p, float(w.k), h.TEAL, 18.0)
 
 func over_hud():
 	h.label_boxes()
+	s.life.over_hud()
 	if stage == "in":
 		for k in POSTS:
 			if not off.has(k) and s.visible_at(f.work[k], 40.0) and h.me().distance_to(f.work[k]) > 60.0:
