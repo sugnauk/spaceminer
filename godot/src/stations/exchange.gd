@@ -167,6 +167,7 @@ var day = null                  # its hours and shifts (day_shift.gd, den_day.gd
 var talk                        # what they say about you (crowd_talk.gd)
 var regulars = null             # those who are always here and know you (regulars.gd)
 var moves := RoomMoves.new()    # machines and furniture that move
+var pets = null                 # its cats and dogs (station_pets.gd)
 var npcs: Array = []            # the crowd (crowd.npcs; kept for older callers)
 var desk_p := Vector2.INF       # the rescue desk (onfoot/crew.gd), and its floor
 var desk_fl := 0
@@ -277,6 +278,8 @@ func setup(game, o := {}):
 	npcs = crowd.npcs
 	_regulars()
 	g.crew.settle(self, crowd)
+	if str(crowd.guard_model) != str(crowd.VHARR):
+		pets = load("res://src/stations/station_pets.gd").new(self, 777 + int(o.get("wi", 0)))
 	rescue_desk()
 	meet = CrewMeet.new(self)
 	var over_them := CrewUI.Signs.new(g, self)
@@ -1397,6 +1400,8 @@ func _process(dt: float):
 	if pf != fl:
 		enter_floor(pf)
 	crowd.step(dt, fl)
+	if pets != null:
+		pets.step(dt)
 	moves.step_all(dt, player.p, crowd.floors[fl].filter(func(n): return not bool(n.get("moving", false))).map(func(n): return n.p), g.settings.get("motion", false), g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	var quiet: bool = leaving or modal != null or near is Dictionary or get("hush") == true
 	talk.step(dt, player.p, crowd.floors[fl], quiet)
@@ -1502,7 +1507,12 @@ func meet_near():
 	if desk_p != Vector2.INF and fl == desk_fl and player.p.distance_to(desk_p + Vector2(0, 14)) < 30.0:
 		return {"kind": "person", "p": desk_p, "desk": true, "title": "RESCUE DESK", "what": "Send a crew out for a lost pod"}
 	var them = meet.near()
-	return them if them != null else g.crew.beside(self, crowd.floors[fl], shop_at(player.p) >= 0)
+	if them == null:
+		them = g.crew.beside(self, crowd.floors[fl], shop_at(player.p) >= 0)
+		var pet = pets.near() if pets != null else null
+		if pet != null and (them == null or float(pet.d) < (them.p as Vector2).distance_to(player.p)):
+			return pet
+	return them
 
 ## The rescue desk stands by the lift to the hangars, where there is room.
 func rescue_desk():
@@ -1597,7 +1607,9 @@ func interact():
 	var d: Dictionary = near
 	match str(d.get("kind", "")):
 		"person":
-			if d.get("desk", false):
+			if d.has("pet"):
+				pets.pet(d.pet)
+			elif d.get("desk", false):
 				open_modal(CrewUI.Desk.new(g, self))
 			elif d.get("meet", false):
 				meet.open()
@@ -1915,6 +1927,8 @@ func draw_room(v):
 	if hub != null:
 		hub.draw(v)
 	crowd.draw(v, fl)
+	if pets != null:
+		pets.draw(v)
 	if den:
 		if wonders != null and fl == 0:
 			wonders.draw(v)
@@ -1930,6 +1944,8 @@ func draw_room(v):
 	var pose := "idle" if not player.moving else Gait.pose(float(player.walk), true)
 	if seated:
 		pose = "sit"
+	elif pets != null and pose == "idle" and pets.pose() != "":
+		pose = pets.pose()
 	var pz := floor_z(player.p)
 	if on_stairs(player.p):
 		var k := _stair_k(player.p)
