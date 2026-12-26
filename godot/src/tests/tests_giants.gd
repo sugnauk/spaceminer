@@ -653,6 +653,8 @@ func test_giant_stagger():
 				w.legs[7] = 0.0
 			elif k in ["left", "right"]:
 				w.veins[0 if k == "left" else 1] = [0.0, 0.0, 0.0]
+			elif w.brain.own.has(k):
+				w.brain.own[k] = 0.0
 			else:
 				w.part[k] = 0.0
 		var s: float = _run(q, 14.0, func():

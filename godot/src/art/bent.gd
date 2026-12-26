@@ -37,7 +37,8 @@ static func commit():
 ## model, how far across it reaches now, how high it is there, height gained
 ## per cell forward, how far it is swept back (under 0)], all in cells.
 ## lit: {veins: [[3 a side], ...], beat: phase, charge, gold: 0..1, how far
-## the veins that are alight have turned gold}.
+## the veins that are alight have turned gold, mark: 0..1, the same for a
+## patch of material 203 on it}.
 ## Gives what put_limb() wants: [row, the low and the high corner it fits in].
 static func bend(size: Vector3, mid: float, sides: Array, lit: Dictionary) -> Array:
 	table()
@@ -87,7 +88,7 @@ static func bend(size: Vector3, mid: float, sides: Array, lit: Dictionary) -> Ar
 	put.call(0, [a + size.y * 0.5, 1.0 / step, float(KNOTS), size.x * 0.5])
 	for s in range(2):
 		put.call(1 + s, [ve[s][0], ve[s][1], ve[s][2], fposmod(float(lit.get("beat", 0.0)), TAU)])
-	put.call(3, [float(lit.get("charge", 0.0)), mid, float(lit.get("gold", 0.0)), 0.0])
+	put.call(3, [float(lit.get("charge", 0.0)), mid, float(lit.get("gold", 0.0)), float(lit.get("mark", 0.0))])
 	put.call(4, [lo.x + size.x * 0.5, a + size.y * 0.5, lo.z, 0.0])
 	put.call(5, [hi.x + size.x * 0.5, b + size.y * 0.5, hi.z, 0.0])
 	dirty = true

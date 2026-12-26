@@ -17,15 +17,15 @@ const CELL := 0.62                # the skin's own voxels (its "fine")
 const MID := 12.5
 const FORE := -6.0                # the skin model's middle lies this far ahead of the body's
 const OUT := 24                   # steps from its middle to a wing tip
-const TAIL := 26
-const GAP := 6.8
+const TAIL := 36
+const GAP := 9.0
 const SCOOP := 16                 # steps along a scoop
-const SCOOP_L := 64.0             # and how long it is
+const SCOOP_L := 44.0             # and how long it is
 const SCOOP_MID := 16.0            # its middle line's height in its model
 const TAIL_AT := Vector3(-78, 0, 0)
-const EYE := Vector3(50, 32.0, 6.5)
-const JAW := Vector3(24, 0, -4.5)
-const HORN := Vector3(52, 34, -1)
+const EYE := Vector3(30, 36.0, 2.0)
+const JAW := Vector3(15, 0, -4.5)
+const HORN := Vector3(40, 28.5, -1.5)
 const VEINS := [[0.12, 0.30, 0.97], [0.32, 0.56, 0.93], [0.55, 0.82, 0.86]]
 const LIGHT := Color(0.42, 0.86, 1.0)
 
@@ -99,8 +99,8 @@ static func at(o: Dictionary, q: Vector3) -> Vector3:
 	return (o.p as Vector3) + (o.w as Basis) * v * VOX * float(o.get("scale", 1.0))
 
 ## The leading and the trailing edge, y voxels out (giant_ray.py edges()).
-const LEAD := [52.0, 51.0, 45.5, 36.0, 24.0, 9.5, -7.5, -27.0, -52.0]
-const TRAIL := [-74.0, -61.0, -47.5, -38.5, -34.0, -33.0, -35.5, -41.5, -54.0]
+const LEAD := [50.0, 48.0, 43.0, 35.5, 26.0, 14.0, -1.0, -18.0, -39.0]
+const TRAIL := [-76.0, -70.0, -59.0, -49.0, -42.0, -37.5, -35.0, -35.0, -41.0]
 
 static func edges(y: float) -> Vector2:
 	var t := clampf(y / SPAN, 0.0, 1.0)
@@ -121,7 +121,7 @@ static func vein(o: Dictionary, s: int, v: int, k: float) -> Vector3:
 # --------------------------------------------------------------- its tail
 
 static func thick(u: float) -> float:
-	return lerpf(0.98, 0.34, pow(clampf(u, 0.0, 1.0), 0.8))
+	return lerpf(0.78, 0.17, pow(clampf(u, 0.0, 1.0), 0.6))
 
 ## From its body to the blade: [[place, way, up, size, how far along], ...].
 ## tail: {turn: radians it bends round by in all, late: more of it by the tip,
@@ -153,7 +153,7 @@ static func tail(o: Dictionary) -> Array:
 
 ## o, besides what settle() made: p, wings [left, right], open (jaw 0..1),
 ## grip (scoops: 0 wide, 1 curled in), shut (eyes), veins [[3], [3]] 0..1 each,
-## beat, charge 0..1, lost {tail, horns}, gild {left, right, tail, horns: how
+## beat, charge 0..1, lost {tail, horns}, gild {left, right, back (its shoulders), horns: how
 ## strongly it glows gold}, flash, ground (Callable), order, t.
 static func draw(v, o: Dictionary):
 	var eye := Vector3(0, v.view_tan, 1).normalized()
@@ -165,7 +165,7 @@ static func draw(v, o: Dictionary):
 	var gild: Dictionary = o.get("gild", {})
 	var put := func(what: String, p: Vector3, b: Basis, pivot: Vector3, s := 1.0, bent := []):
 		n[0] += 1
-		v.gild = float(gild.get("tail" if what.begins_with("tail") or what == "blade" else "horns" if what.begins_with("horn") else "", 0.0))
+		v.gild = float(gild.get("horns" if what.begins_with("horn") else "", 0.0))
 		v.put_limb(N + what, p, b, pivot, s * k, fl, float(o.order) + n[0] * 0.02, low.call(Vector2(p.x, p.y)) - 3.0, INF, 0.0, bent)
 	var above := w.z.dot(eye) > 0.0
 	var facing := w.x.dot(eye) > 0.0
@@ -177,18 +177,18 @@ static func draw(v, o: Dictionary):
 			var b := Limbs.aim(q[1], q[2])
 			var j := int(roundf(float(q[4]) * TAIL))
 			if j == TAIL:
-				put.call("blade", q[0], b, Vector3(-36, 0, 11), 0.52)
+				put.call("blade", q[0], b, Vector3(-36, 0, 11), 0.36)
 			elif cut and j == l.size() - 1:
 				put.call("tail_x", q[0], b, Vector3(0, 0, 14), q[3])
 			else:
-				put.call("tail_b" if j % 4 == 3 else "tail_a", q[0], b, Vector3(0, 0, 14), q[3])
+				put.call("tail_a", q[0], b, Vector3(0, 0, 14), q[3])
 	var skin := func():
 		var f := 1.0 / CELL
 		var sides: Array = (o.sides as Array).map(func(l): return l.map(func(q): return [q[0] * f, q[1] * f, q[2] * f, q[3], q[4] * f]))
 		var m = v.sprite(N + "skin")
 		if m == null:
 			return
-		var bent := Bent.bend(Vector3(float(m.w), float(m.h), float(m.depth)), MID * f, sides, {"veins": o.veins, "beat": o.get("beat", 0.0), "charge": o.get("charge", 0.0), "gold": minf(1.0, 1.3 * maxf(float(gild.get("left", 0.0)), float(gild.get("right", 0.0))))})
+		var bent := Bent.bend(Vector3(float(m.w), float(m.h), float(m.depth)), MID * f, sides, {"veins": o.veins, "beat": o.get("beat", 0.0), "charge": o.get("charge", 0.0), "gold": minf(1.0, 1.3 * maxf(float(gild.get("left", 0.0)), float(gild.get("right", 0.0)))), "mark": float(gild.get("back", 0.0))})
 		put.call("skin", o.p, w, Vector3(-FORE, 0, MID), 1.0, bent)
 	if facing:
 		tail_.call()
@@ -215,10 +215,10 @@ static func _jaw(put: Callable, o: Dictionary):
 static func _eyes(put: Callable, o: Dictionary, eye: Vector3):
 	var w: Basis = o.w
 	for s in [-1.0, 1.0]:
-		var up := (w * Vector3(0.20, 0.62 * s, 0.76)).normalized()
+		var up := (w * Vector3(0.24, 0.86 * s, 0.45)).normalized()
 		if up.dot(eye) < -0.15:
 			continue
-		put.call("eye_x" if float(o.get("shut", 0.0)) > 0.5 else "eye", at(o, EYE * Vector3(1, s, 1)), Limbs.aim((w * Vector3(0.95, -0.25 * s, -0.12)).normalized(), up), Vector3(0, 0, 5), 0.86)
+		put.call("eye_x" if float(o.get("shut", 0.0)) > 0.5 else "eye", at(o, EYE * Vector3(1, s, 1)), Limbs.aim((w * Vector3(0.95, -0.25 * s, -0.12)).normalized(), up), Vector3(0, 0, 5), 0.66)
 
 ## A scoop at grip g on side s (-1 left, 1 right), root at 0, in voxels of the
 ## body's own axes: SCOOP + 1 places from its root to its point. Then the way
@@ -228,7 +228,7 @@ static func scoop(g: float, s: float, t := 0.0) -> Array:
 	var out: Array = [p]
 	var turn := func(u: float) -> float:
 		var c := minf(1.0, u * 1.25)
-		return lerpf(0.20, 0.10, g) - c * c * lerpf(0.55, 1.65, g)          # ahead, and then round to its mouth
+		return lerpf(0.12, 0.04, g) - c * c * lerpf(0.10, 1.60, g)          # ahead, and then round to its mouth
 	for i in range(SCOOP):
 		var u := (i + 0.5) / SCOOP
 		var b := lerpf(0.02, 0.50, g) * (0.4 + u) + 0.06 * sin(t * 2.1 + s + u * 2.0)

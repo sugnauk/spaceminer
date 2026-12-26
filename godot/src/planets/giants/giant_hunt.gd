@@ -41,7 +41,7 @@ const DUST := {"worm": Color("#dcb88a"), "hill": Color("#a08a60"), "kraken": Col
 const AGAIN := {
 	"worm": ["Rock holds. It can't come up through it", "Its body draws back before it falls. Go sideways, not back", "Collar and belly first. Then it has nothing to spit with"],
 	"kraken": ["The ice cracks where an arm is coming. Look down", "An arm that lies flat is an arm you can cut", "It lines up before it charges. Put a hole or a ridge in the way"],
-	"ray": ["Your hair stands up before the lightning. Move then", "The sting glows first. Take it off and the lash is short", "It has to feed. Keep it from the spires"],
+	"ray": ["Your hair stands up before the lightning. Move then", "Its shoulders light up first. Put them out and it comes down", "It has to feed. Keep it from the spires"],
 	"crab": ["It lifts the claw it hits with. Watch which", "Get a rock between you when it runs", "It opens to breathe out. Save a magazine for that"],
 	"stilt": ["One knee glows: that is the leg that comes down", "It pulls its legs in before it drops. Don't stand there", "Put a dead tree between you and it"],
 }

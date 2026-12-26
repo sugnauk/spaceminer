@@ -1,10 +1,10 @@
 {
  "name": "vx_gb_ray_horn_x",
  "voxel": 1.5,
- "w": 38,
- "h": 138,
+ "w": 54,
+ "h": 102,
  "pad": 1,
- "depth": 60,
+ "depth": 56,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
