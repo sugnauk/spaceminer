@@ -41,7 +41,7 @@ const FORMS := {
 	"cloud": {"models": "vx_gb_ray_cl_", "span": 160.0, "mid": 11.0, "fore": 0.0,
 		"lead": [58.0, 55.0, 48.0, 40.0, 31.0, 20.0, 6.0, -12.0, -36.0], "trail": [-60.0, -64.0, -64.0, -62.0, -60.0, -56.0, -52.0, -46.0, -46.0],
 		"veins": [[0.27, 0.30, 0.90], [0.40, 0.46, 0.80], [0.54, 0.76, 0.52]], "tail_at": Vector3(-58, 0, 1), "tail": 38, "gap": 9.5, "thick": [0.75, 0.30, 0.7],
-		"blade": [Vector3(-40, 0, 12), 0.4], "eye": [Vector3(42, 17.0, 9.5), Vector3(0.30, 0.30, 0.90), 0.62, Vector3(0, 0, 3)], "nose": 60.0, "horn": false, "jaw": false,
+		"blade": [Vector3(-40, 0, 12), 0.4], "eye": [Vector3(43, 15.0, 11.0), Vector3(0.34, 0.24, 0.90), 0.85, Vector3(0, 0, 3), 0.75], "nose": 60.0, "horn": false, "jaw": false,
 		"strands": [[-9.0, -0.16, 1.9, 0.78], [9.0, 0.20, 3.7, 0.88]]}}
 const OUT := 24                   # steps from its middle to a wing tip
 const SCOOP := 16                 # steps along a scoop
@@ -312,7 +312,7 @@ static func _eyes(put: Callable, o: Dictionary, eye: Vector3):
 		var up := (w * ((e[1] as Vector3) * flip)).normalized()
 		if up.dot(eye) < -0.15:
 			continue
-		put.call("eye_x" if float(o.get("shut", 0.0)) > 0.5 else "eye", at(o, (e[0] as Vector3) * flip), Limbs.aim((w * Vector3(0.95, -0.25 * s, -0.12)).normalized(), up), e[3], e[2])
+		put.call("eye_x" if float(o.get("shut", 0.0)) > 0.5 else "eye", at(o, (e[0] as Vector3) * flip), Limbs.aim((w * Vector3(0.95, -(e[4] if e.size() > 4 else 0.25) * s, -0.12)).normalized(), up), e[3], e[2])
 
 ## A scoop at grip g on side s (-1 left, 1 right), root at 0, in voxels of the
 ## body's own axes: SCOOP + 1 places from its root to its point. Then the way

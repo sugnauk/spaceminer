@@ -174,16 +174,33 @@ def skin(cell=CELL):
 
 
 def eye(shut=False):
-    """A slit along its own y, looking out along its +z."""
-    m = V.Model(12, 34, 8)
-    for i in range(28):
-        f = i / 27.
-        w = math.sin(math.pi * (.10 + .82 * f))
-        p = (5.0 * (f - .5) ** 2 * 4 - 2, -12.5 + 25 * f, 3.0)
-        m.bar(p, (p[0], p[1] + .9, p[2]), 2.1 * w + .9, "rc_dark")
+    """Runs along its own x (its front end is +x), looking out along its +z."""
+    import os
+    k = os.environ.get("EYE", "A")
+    m = V.Model(40, 22, 8)
+    X, Y, Z = m._grid()
+    if k == "A":                                       # a hard slit, sharp at both ends, under a heavy brow
+        for i in range(56):
+            f = i / 55.
+            w = min(f / .7, (1 - f) / .3)
+            p = (-15 + 30 * f, -1.2 * w, 3.0)
+            m.bar(p, (p[0] + .6, p[1], p[2]), 3.4 * w + .8, "rc_heart")
+            if not shut:
+                m.bar((p[0], p[1] - .4, 5.2), (p[0] + .6, p[1] - .4, 5.0), 2.6 * w + .3, "rc_eye2")
+                m.bar((p[0], p[1] - .4, 6.0), (p[0] + .6, p[1] - .4, 6.4), 1.7 * w + .2, "rc_eye")
+    elif k == "B":                                     # a black hollow with one small cold light far inside
+        c = ((X - 2) / 1.5) ** 2 + Y ** 2
+        m.fill((c < 40) & (Z < 5), "rc_heart")
         if not shut:
-            m.bar((p[0], p[1], 4.4), (p[0], p[1] + .9, 4.4), 1.7 * w + .3, "rc_eye2")
-            m.bar((p[0], p[1], 5.4), (p[0], p[1] + .9, 5.4), .9 * w + .1, "rc_eye")
+            m.fill((c < 9) & (Z < 6), "rc_eye2")
+            m.fill((c < 4) & (Z < 7), "rc_eye")
+    elif k == "D":                                     # three small ones in a row, the front one biggest
+        for x, r in ((11, 3.6), (0.5, 2.8), (-8.5, 2.1)):
+            c = (X - x) ** 2 + Y ** 2
+            m.fill((c < (r + 1.5) ** 2) & (Z < 5), "rc_heart")
+            if not shut:
+                m.fill((c < r * r) & (Z < 6), "rc_eye2")
+                m.fill((c < (r * .62) ** 2) & (Z < 7), "rc_eye")
     return m
 
 
