@@ -523,6 +523,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - hill_walk + walking_hill (the Hillback's in Higher Ground: a village on its back; lead it home, or fight it)
 - sand_bed → `scene.giant.bed` (live sand for any beast: heaps, holes, waves, grains)
 - hillback + hill_body (the Hillback, on open plains)
+- hill_ride (you on the Hillback's back: climbing it, being shaken off, its shell, jumping clear)
 - kraken + kraken_body + ice_lake (the Ice kraken and the lake it breaks up)
 - storm_ray + ray_body (the Storm ray, on high rock)
 - stone_ray (the Stone stingray, the Storm ray of the iron scrub: its stabbing tail and its drop)

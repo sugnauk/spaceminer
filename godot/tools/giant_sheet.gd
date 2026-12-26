@@ -3,7 +3,7 @@ extends SceneTree
 ## import needed), with you beside them for scale. Run under xvfb-run:
 ##   godot --path godot -s res://tools/giant_sheet.gd -- out.png worm [pose,pose...] [zoom] [cell w x h] [columns]
 ## worm poses: rear, mouth, shut, arch, stun, broken, parts
-## hill poses: stand, walk, charge, sleep, split, stun, roar, broken, parts, each
+## hill poses: gold, plates, spine, tip, over, stand, walk, charge, sleep, split, stun, roar, broken, parts, each
 ## kraken poses (kind krak): rise, lie, haul, back, broken, up, rear, slam, sweep,
 ## throw, stump, dead, parts, props
 ## ray poses: glide, up, down, bank, dive, feed, coil, lash, crash, dead, broken,
@@ -349,6 +349,22 @@ func _hill(v, o: Vector2, pose: String, yaw: float):
 			q.lost = {"brow": true, "horns": true, "knees": true, "shell": true}
 			q.stones = [false, true, false, false, true]
 			q.trees = [true, false, false, true, false]
+		"gold":
+			q.gild = {"brow": 0.6, "plate0": 0.6, "plate1": 0.6, "plate2": 0.6}
+			q.trees = [false, false, false, false, false]
+		"plates":
+			q.lost = {"shell_f": true}
+			q.trees = [false, false, false, false, false]
+		"spine":
+			q.split = 1.0
+			q.gild = {"spine": 0.6}
+			q.trees = [false, false, false, false, false]
+		"tip", "over":
+			q.trees = [false, false, false, false, false]
+			Hill.turn_over(q, 0.45 if pose == "tip" else 1.0, 1.0, [0.2, 0.9, 0.7, 0.1])
+			q.head = Hill.point(q, Vector3(120, 0, 40))
+			q.look = f + Vector3(0, 0, 0.1)
+			q.roll = PI * (0.45 if pose == "tip" else 1.0)
 	if pose != "sleep":
 		q.tail = Hill.hang(q, 0.5)
 	else:

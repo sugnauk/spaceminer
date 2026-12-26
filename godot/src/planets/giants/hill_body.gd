@@ -19,6 +19,7 @@ const TOP := 54.0
 const STAND := 46.0               # how high its belly is when it stands
 const LIE := -37.0                # ... and asleep, the rim of the shell in the grass
 const SECT := {"r": -59.0, "m": 0.0, "f": 59.0}
+const MID := 45.0                 # its middle, up from the belly
 const HINGE := Vector3(0, 50, RIM)
 const TH := 38.0
 const SH := 38.0
@@ -32,6 +33,10 @@ const NECK := Vector3(74, 0, 46)
 const TAIL := Vector3(-84, 0, 42)
 ## Blades down the spine: [x, side].
 const FINS := [[70, 1, 1], [-74, -1, 1]]
+## The great scutes down its spine, to be broken from up there: how far forward,
+## and the length of shell each one holds together.
+const PLATES := [48.0, 0.0, -46.0]
+const HOLDS := ["shell_f", "shell_m", "shell_r"]
 ## Stones it carries, and trees: [x, side, angle off the spine, size, turn].
 const STONES := [[34, 1, 0.62, 1.0, 0.4], [-6, -1, 0.66, 0.95, 2.0], [-38, 1, 0.68, 0.85, 1.1], [16, -1, 0.72, 0.8, 3.3], [-60, -1, 0.7, 0.75, 0.2]]
 const TREES := [[10, 1, 0.36, 1.15, 0.5], [-24, -1, 0.34, 1.3, 1.9], [46, -1, 0.42, 0.95, 3.1], [-54, 1, 0.36, 1.0, 4.4], [18, -1, 0.10, 0.8, 5.2]]
@@ -87,7 +92,8 @@ static func knee(a: Vector3, b: Vector3, out: Vector3) -> Vector3:
 ##   head     Vector3: the skull's joint; look: which way it faces; roll
 ##   open     the mouth 0..1; shut: eyes shut
 ##   split    how far the two halves of the shell have parted, 0..1
-##   lost     {piece: true}: "brow", "horns", "knees", "shell"
+##   lost     {piece: true}: "brow", "horns", "knees", "shell", and a length of it alone (HOLDS)
+##   gild     {"brow", "spine", "throat", "plate0..2": how strongly it glows gold}
 ##   stones, trees  [bool]: still on it; sway
 ##   built    [[model, x, side, angle, size, turn]]: houses on it, in place of the scrub
 ##   tail     [Vector3]: the tail's curve from its root, or left out
@@ -100,12 +106,18 @@ static func draw(v, o: Dictionary):
 	var fl: float = o.get("flash", 0.0)
 	var low: Callable = o.ground
 	var n := [0]
+	var gild: Dictionary = o.get("gild", {})
 	var put := func(what: String, p: Vector3, b: Basis, pivot: Vector3, s := 1.0, full := false):
 		n[0] += 1
+		v.gild = float(gild.get({"mask": "brow", "mask_x": "brow", "core": "spine", "jaw": "throat"}.get(what, ""), 0.0)) if not gild.is_empty() else 0.0
 		v.put_limb(what if full else N + what, p, b, pivot, s, fl, float(o.order) + n[0] * 0.02, low.call(Vector2(p.x, p.y)))
+		v.gild = 0.0
 	var right := 1.0 if way.y.dot(eye) > 0.0 else -1.0             # the side nearer the camera
 	var ahead: bool = way.x.dot(eye) > 0.22
 	var behind: bool = -way.x.dot(eye) > 0.22
+	if way.z.dot(eye) < 0.0:                               # on its back: what is under it is on top
+		_over(put, o, eye, right)
+		return
 	if not behind:
 		_tail(put, o)
 	if not ahead:
@@ -121,28 +133,84 @@ static func draw(v, o: Dictionary):
 			if float(LEGS[i].y) == right:
 				_leg(put, o, i, lost.has("knees"))
 	var split: float = o.get("split", 0.0)
-	_half(put, o, -right, split, lost.has("shell"), way.x.dot(eye) < 0.0)
+	_half(put, o, -right, split, lost, way.x.dot(eye) < 0.0)
 	if split > 0.03:
 		for x in [-50.0, 0.0, 50.0]:
 			var top := shell_at(x, 0.0).y
 			put.call("core", point(o, Vector3(x, 0, top - 34.0 + 3.0 * split)), way, Vector3(0, 0, 0), 1.0 if x == 0.0 else 0.9)
 		var gl := point(o, Vector3(0, 0, 90))
 		v.add_light(Vector2(gl.x, gl.y - gl.z * v.view_tan), 20.0, 190.0, Color(0.8, 1.0, 0.35), 0.8 * split)
-	_half(put, o, right, split, lost.has("shell"), way.x.dot(eye) < 0.0)
+	_half(put, o, right, split, lost, way.x.dot(eye) < 0.0)
+	if split < 0.25:
+		for i in range(PLATES.size()):
+			var k := i if way.x.dot(eye) < 0.0 else PLATES.size() - 1 - i
+			n[0] += 1
+			v.gild = float(gild.get("plate%d" % k, 0.0))
+			v.put_limb(N + ("plate_x" if lost.has(HOLDS[k]) or lost.has("shell") else "plate"), plate_at(o, k), way, Vector3(0, 0, 5), 1.0, fl, float(o.order) + n[0] * 0.02, low.call(Vector2(o.at.x, o.at.y)))
+			v.gild = 0.0
 	_grown(put, o, v)
 	if ahead:
 		_front(put, o, eye)
 	if behind:
 		_tail(put, o)
 
+## Rolls the pose over sideways, k of the way onto its back (`side` 1: over its
+## right). It rolls on the ground, not through it, its legs coming up over it;
+## `kick` [float x 4] is how far each is stretched. Call it before the head and
+## tail are placed.
+static func turn_over(o: Dictionary, k: float, side: float, kick: Array):
+	if k <= 0.0:
+		return
+	var a := PI * k
+	var way: Basis = o.way
+	o.way = Basis(way.x.normalized(), a * side) * way
+	var high := lerpf(MID + float(o.lift), Vector2(WY * sin(a), MID * cos(a)).length(), smoothstep(0.0, 0.3, k))
+	o.at += Vector3(0, 0, high * VOX)
+	o.lift = -MID
+	var up := smoothstep(0.08, 0.5, k)
+	var feet: Array = []
+	for i in range(4):
+		var c := point(o, Vector3(LEGS[i].x * 1.08, LEGS[i].y * 34.0, -14.0 - 22.0 * float(kick[i])))
+		feet.append((o.feet[i] as Vector3).lerp(c - Vector3(0, 0, ANKLE * VOX), up))
+	o.feet = feet
+
+## Where somebody stands on its back, x forward and y out to its right.
+static func stand_at(o: Dictionary, x: float, y: float) -> Vector3:
+	var side := 1.0 if y >= 0.0 else -1.0
+	var up := lie(x, y).y
+	return point(o, Vector3(0, HINGE.y * side, HINGE.z)) + _half_way(o.way, side, float(o.get("split", 0.0))) * Vector3(x, y - HINGE.y * side, up - HINGE.z) * VOX
+
+## Where a scute on its spine sits.
+static func plate_at(o: Dictionary, i: int) -> Vector3:
+	return point(o, Vector3(PLATES[i], 0, lie(PLATES[i], 0.0).y - 1.0))
+
+## On its back: the shell first, then the belly, and the legs over that.
+static func _over(put: Callable, o: Dictionary, eye: Vector3, right: float):
+	var way: Basis = o.way
+	var lost: Dictionary = o.get("lost", {})
+	for s in [-right, right]:
+		_half(put, o, s, float(o.get("split", 0.0)), lost, way.x.dot(eye) < 0.0)
+	_tail(put, o)
+	for x in ([-41, 41] if way.x.dot(eye) < 0.0 else [41, -41]):
+		put.call("rump" if x < 0 else "chest", point(o, Vector3(x, 0, 0)), way, Vector3.ZERO)
+	for s in [-right, right]:
+		for i in range(4):
+			if float(LEGS[i].y) == s:
+				_leg(put, o, i, lost.has("knees"))
+	_front(put, o, eye)
+
 ## One half of the shell. The model is its left; the right is its mirror.
-static func _half(put: Callable, o: Dictionary, side: float, split: float, torn: bool, away: bool):
+static func _half(put: Callable, o: Dictionary, side: float, split: float, lost: Dictionary, away: bool):
 	var b := _half_way(o.way, side, split)
 	var p := point(o, Vector3(0, HINGE.y * side, HINGE.z))
+	var over: bool = (o.way as Basis).z.z < 0.0
+	if over:                                             # the ground is under the shell now
+		for s in SECT:
+			put.call("ground_" + s + ("_x" if lost.has("shell") or lost.has("shell_" + s) else ""), p, Basis(b.x, b.y * -side, b.z), Vector3(-float(SECT[s]), 27.0 - HINGE.y, RIM - 68.0))
 	for s in SECT:
-		put.call("shell_" + s + ("_x" if torn else ""), p, Basis(b.x, b.y * -side, b.z), Vector3(-float(SECT[s]), 33.0 - HINGE.y, RIM - 31.0))
-	for s in (["f", "m", "r"] if away else ["r", "m", "f"]):          # the ground on it, the far end first
-		put.call("ground_" + s + ("_x" if torn else ""), p, Basis(b.x, b.y * -side, b.z), Vector3(-float(SECT[s]), 27.0 - HINGE.y, RIM - 68.0))
+		put.call("shell_" + s + ("_x" if lost.has("shell") or lost.has("shell_" + s) else ""), p, Basis(b.x, b.y * -side, b.z), Vector3(-float(SECT[s]), 33.0 - HINGE.y, RIM - 31.0))
+	for s in ([] if over else ["f", "m", "r"] if away else ["r", "m", "f"]):          # the ground on it, the far end first
+		put.call("ground_" + s + ("_x" if lost.has("shell") or lost.has("shell_" + s) else ""), p, Basis(b.x, b.y * -side, b.z), Vector3(-float(SECT[s]), 27.0 - HINGE.y, RIM - 68.0))
 
 ## The axes of a half: swung out about its rim as it splits.
 static func _half_way(way: Basis, side: float, split: float) -> Basis:
@@ -214,7 +282,7 @@ static func _leg(put: Callable, o: Dictionary, i: int, gone: bool):
 	var t: Vector3 = q[1] - q[0]
 	var s: Vector3 = q[2] - q[1]
 	put.call("thigh", q[0], Limbs.aim(t, out), Vector3(-18, 0, 29))
-	put.call("foot", (q[2] as Vector3) - Vector3(0, 0, ANKLE * VOX), Basis(Vector3(0, 0, 1), float(o.turn[i])), Vector3.ZERO, 1.0)
+	put.call("foot", (q[2] as Vector3) - Vector3(0, 0, ANKLE * VOX) * (1.0 if way.z.z >= 0.0 else -1.0), Basis(Vector3(0, 0, 1), float(o.turn[i])) if way.z.z >= 0.0 else way, Vector3.ZERO, 1.0)
 	put.call("shin" if i > 1 else ("shin_x" if gone else "shin_f"), q[1], Limbs.aim(s, out), Vector3(-16, 0, 22))
 
 ## Neck and head, as they lie from the camera.
@@ -235,7 +303,7 @@ static func _front(put: Callable, o: Dictionary, eye: Vector3):
 	# each length laps over the one behind it: the nearest the head on top when it faces you
 	for k in range(spots.size()):
 		var i := spots.size() - 1 - k if toward or look.dot(eye) > -0.5 else k
-		put.call("neck", spots[i][0], Limbs.aim(spots[i][1], Vector3(0, 0, 1) + way.z * 0.6), Vector3(0, 0, 27), 1.14 + 0.05 * i)
+		put.call("neck", spots[i][0], Limbs.aim(spots[i][1], Vector3(0, 0, 1) + way.z * 0.6 if way.z.z >= 0.0 else way.z), Vector3(0, 0, 27), 1.14 + 0.05 * i)
 	if toward:
 		_skull(put, o, eye)
 
