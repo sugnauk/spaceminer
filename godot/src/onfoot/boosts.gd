@@ -35,6 +35,13 @@ const ITEMS := {
 	"furnace": {"name": "Furnace", "kind": "stim", "price": 300, "secs": 45.0, "dmg": 0.35, "spd": -0.15, "col": "#ff8a3a"},
 	"moult": {"name": "Moult", "kind": "stim", "price": 280, "secs": 45.0, "regen": 1.6, "col": "#d8c06a"},
 	"streak": {"name": "Lucky Streak", "kind": "stim", "price": 260, "secs": 120.0, "luck": 0.6, "col": "#ffd75a"},
+	# illegal: a dose out of your own hold (highs.gd owns the rush, the look and
+	# what they cost you). slow: how fast everything else goes
+	"starsalt": {"name": "Starsalt", "kind": "drug", "price": 0, "secs": 12.0, "slow": 0.38, "reload": 0.2, "down": {"secs": 25.0, "spread": -0.8, "reload": -0.15}, "col": "#e8f4ff"},
+	"driftmoss": {"name": "Driftmoss", "kind": "drug", "price": 0, "secs": 45.0, "cut": 0.45, "down": {"secs": 25.0, "cut": -0.25, "spd": -0.10}, "col": "#8fe07a"},
+	"burnrush": {"name": "Burnrush", "kind": "drug", "price": 0, "secs": 30.0, "dmg": 0.70, "spd": 0.15, "free_sprint": true, "stam_rate": 2.0, "down": {"secs": 25.0, "spd": -0.35, "dmg": -0.15, "stam_rate": -0.6}, "col": "#ff7a3a"},
+	"spawnglass": {"name": "Spawnglass", "kind": "drug", "price": 0, "secs": 40.0, "spread": 0.2, "down": {"secs": 20.0, "spd": -0.12, "spread": -0.3}, "col": "#c08cff"},
+	"cindrite": {"name": "Cindrite", "kind": "drug", "price": 0, "secs": 45.0, "col": "#ff4a6a"},
 	"flash": {"name": "Flash charge", "kind": "nade", "price": 170, "col": "#fff2c0"},
 	"foam": {"name": "Foam wall", "kind": "nade", "price": 180, "col": "#e8eef4"},
 	"nail": {"name": "Nail bomb", "kind": "nade", "price": 220, "col": "#e08a4a"},
@@ -48,6 +55,8 @@ const ITEMS := {
 }
 const STIMS := ["rush", "redline", "ironskin", "steady", "sidestep"]
 const COOKED := ["blackout", "hollow", "hookline", "glasseye"]
+const DRUGS := ["starsalt", "driftmoss", "burnrush", "spawnglass", "cindrite"]      # contraband.gd GOODS
+const DOSE_MAX := 3              # doses in your pocket, of any kind
 const SUPPLIES := ["shock", "smoke", "cell"]
 ## What each region's own shops add to the shelf (shop_items.gd region()).
 const LOCAL := {
@@ -97,10 +106,15 @@ func stims() -> int:
 		n += count(k)
 	return n
 
+func doses() -> int:
+	return DRUGS.reduce(func(n, k): return n + count(k), 0)
+
 ## How many more of an item you can carry.
 func room(k: String) -> int:
 	if not ITEMS.has(k) or k == "bloom":
 		return 0
+	if str(ITEMS[k].kind) == "drug":
+		return maxi(0, DOSE_MAX - doses())
 	return maxi(0, STIM_MAX - stims() if str(ITEMS[k].kind) == "stim" else EACH_MAX - count(k))
 
 func add(k: String, n: int) -> int:
@@ -150,6 +164,16 @@ static func text(k: String) -> String:
 			return "Your wounds close while you keep moving, for 45 seconds. Stand still and it stops."
 		"streak":
 			return "For two minutes, most enemies that go down have twice as much on them."
+		"starsalt":
+			return "Everything around you slows to a crawl for 12 seconds. Then your hands shake: your aim is poor for 25."
+		"driftmoss":
+			return "You feel no pain for 45 seconds: 45% less damage, and hits don't shake you. You can't tell how badly you're hurt. Then you feel all of it."
+		"burnrush":
+			return "70% more damage, 15% faster and you never tire, for 30 seconds. Then you can hardly walk for 25."
+		"spawnglass":
+			return "You see everyone through the walls for 40 seconds. Whatever is in the glass sees you too, and it tells them."
+		"cindrite":
+			return "Not for taking. Pack it in your gun: for 45 seconds your shots set people alight. Fire too long without a pause and it cooks off in your hands."
 		"flash":
 			return "Blinds every enemy in sight of it for 2.5 seconds. They stop shooting and stumble about. Doesn't hurt anyone."
 		"foam":
@@ -172,9 +196,9 @@ static func text(k: String) -> String:
 
 func card(k: String) -> String:
 	var kind := str(ITEMS[k].kind)
-	var how: String = {"stim": "One stim works at a time, on top of what you've eaten. Use it with {stim}.",
+	var how: String = {"drug": "One dose out of your hold. It is illegal in a lot of places, and guards can tell. Ready it and use it with {stim}.", "stim": "One stim works at a time, on top of what you've eaten. Use it with {stim}.",
 		"nade": "Pick it with {nade_next}, throw it with {grenade}.", "cell": "Use it with {shield_cell}."}[kind]
-	var have := "You carry %d of %d stims." % [stims(), STIM_MAX] if kind == "stim" else "You carry %d of %d." % [count(k), EACH_MAX]
+	var have := "You carry %d of %d doses." % [doses(), DOSE_MAX] if kind == "drug" else "You carry %d of %d stims." % [stims(), STIM_MAX] if kind == "stim" else "You carry %d of %d." % [count(k), EACH_MAX]
 	return g.controls.fill(text(k) + " " + how) + " " + have
 
 # ------------------------------------------------------------------ stims
@@ -187,8 +211,9 @@ func crashing() -> bool:
 	return left <= 0.0 and crash > 0.0 and scene != null and scene.get_ref() != null
 
 func buff(stat: String) -> float:
+	var k: float = g.highs.bite(on) if g.get("highs") != null else 1.0      # a dose you're used to does less
 	if active():
-		return float(ITEMS[on].get(stat, 0.0))
+		return float(ITEMS[on].get(stat, 0.0)) * k
 	return float(ITEMS[on].down.get(stat, 0.0)) if crashing() else 0.0
 
 ## The region an item is sold in ("" = everywhere, or cooked at Slake's).
@@ -203,7 +228,7 @@ func local_nades() -> Array:
 	return LOCAL.values().map(func(l): return str(l.nade)).filter(func(k): return count(k) > 0)
 
 static func is_stim(k: String) -> bool:
-	return str(ITEMS.get(k, {}).get("kind", "")) == "stim"
+	return str(ITEMS.get(k, {}).get("kind", "")) in ["stim", "drug"]
 
 func free_sprint() -> bool:
 	return active() and bool(ITEMS[on].get("free_sprint", false))
@@ -213,24 +238,33 @@ func ready_stim() -> String:
 	var want := str(g.personal.st().get("stim", ""))
 	if count(want) > 0:
 		return want
-	for k in STIMS + LOCAL_STIMS + COOKED:
+	for k in STIMS + LOCAL_STIMS + COOKED + DRUGS:
 		if count(k) > 0:
 			return k
 	return ""
 
 func use_stim(node) -> bool:
-	var k := ready_stim()
-	if k == "" or active() or crashing():
+	return take(ready_stim(), node)
+
+func take(k: String, node) -> bool:
+	if k == "" or count(k) <= 0 or active() or crashing():
 		return false
 	add(k, -1)
 	on = k
 	left = float(ITEMS[k].secs)
 	crash = float(ITEMS[k].get("down", {}).get("secs", 0.0))
 	scene = weakref(node)
+	if k in DRUGS:
+		crash = g.highs.dose(k, crash)
 	return true
 
-## The scene you're fighting in keeps the time.
-func step(dt: float):
+## The scene you're on foot in keeps the time. A drug goes with you into the
+## next one.
+func step(dt: float, node = null):
+	if node != null and on in DRUGS and left + crash > 0.0 and (scene == null or scene.get_ref() != node):
+		scene = weakref(node)
+	if g.get("highs") != null:
+		g.highs.tick(dt, node)
 	if grow > 0.0:
 		grow = maxf(0.0, grow - dt)
 		if grow <= 0.0:
@@ -245,7 +279,7 @@ func step(dt: float):
 		room.player.hp = maxf(minf(float(room.player.hp), 1.0), float(room.player.hp) - float(ITEMS[on].drain) * dt)
 	if room != null and ITEMS[on].has("regen") and not room.dead and bool(room.player.get("moving", false)):
 		room.player.hp = maxf(float(room.player.hp), minf(g.personal.max_hp(), float(room.player.hp) + float(ITEMS[on].regen) * g.needs.strength() * dt))
-	if left <= 0.0 and crash > 0.0 and room != null:
+	if left <= 0.0 and crash > 0.0 and room != null and not on in DRUGS:
 		g.notify("%s is wearing off, and it wants something back" % str(ITEMS[on].name), Color("#ff8a4a"))
 
 func clear():

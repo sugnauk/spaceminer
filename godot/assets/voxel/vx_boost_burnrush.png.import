@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b30g8hu8rtlwm"
-path="res://.godot/imported/vx_dr_driftmoss.png-393b92f41b73cea269f200ebf3b06fbe.ctex"
+uid="uid://cuufb6erabkkl"
+path="res://.godot/imported/vx_boost_burnrush.png-7fa0740ff0417aeb301cc8fcbbbcb8e5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_dr_driftmoss.png"
-dest_files=["res://.godot/imported/vx_dr_driftmoss.png-393b92f41b73cea269f200ebf3b06fbe.ctex"]
+source_file="res://assets/voxel/vx_boost_burnrush.png"
+dest_files=["res://.godot/imported/vx_boost_burnrush.png-7fa0740ff0417aeb301cc8fcbbbcb8e5.ctex"]
 
 [params]
 

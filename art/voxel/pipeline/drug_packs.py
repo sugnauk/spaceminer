@@ -2,16 +2,17 @@
 the four stims cooked at Slake's Kitchens. Fine voxels, a shape of its own for
 each, so you know a load from across a room.
 
-    python3 art/voxel/pipeline/drug_packs.py [starsalt blackout ...] [--draft]
+    python3 art/voxel/pipeline/drug_packs.py [starsalt blackout ...]
 
-  vx_dr_starsalt     pressed bricks taped up in film, one of them split
-  vx_dr_driftmoss    a cut of old hull plate it still grows on, under a lamp
-  vx_dr_burnrush     an army ammunition tin of injectors, a belt of them out
-  vx_dr_spawnglass   a cold tank with the glass alive in it
-  vx_dr_cindrite     a lead cask, a lump of it clamped in the open port
+  vx_boost_starsalt     pressed bricks taped up in film, one of them split
+  vx_boost_driftmoss    a cut of old hull plate it still grows on, under a lamp
+  vx_boost_burnrush     an army ammunition tin of injectors, a belt of them out
+  vx_boost_spawnglass   a cold tank with the glass alive in it
+  vx_boost_cindrite     a lead cask, a lump of it clamped in the open port
+  vx_coat_open_0 .. 2   a dealer's coat held open, the lining hung with doses
+                        (street_dealer.gd): stands on the person, facing +x
   vx_boost_blackout, _hollow, _hookline, _glasseye   (boosts.py draws the rest)
 
---draft writes the stims as vx_dr_<name> instead, to stand beside the old ones.
 The goods face -y; the stims -x, as in boosts.py.
 """
 import math
@@ -338,21 +339,50 @@ GOODS = {"starsalt": starsalt, "driftmoss": driftmoss, "burnrush": burnrush, "sp
 STIMS = {"blackout": blackout, "hollow": hollow, "hookline": hookline, "glasseye": glasseye}
 
 
+def coat(k):
+    """The two fronts of a long coat, swung out by k of the way, at the block
+    size of the people who wear them. Loops down the lining hold what's for sale."""
+    m, p, X, Y, Z = grid(26, 40, 32)
+    for side in (-1, 1):
+        a = math.radians(14 + 76 * k)          # from closed across the chest to wide open
+        hinge = (2.2, side * 5.2)
+        d = (math.cos(a) * 0.55, side * math.sin(a))
+        n = math.hypot(*d)
+        d = (d[0] / n, d[1] / n)
+        u = (X - hinge[0]) * d[0] + (Y - hinge[1]) * d[1]            # out along the panel
+        w = -(X - hinge[0]) * d[1] * side + (Y - hinge[1]) * d[0] * side   # towards its lining: -
+        flare = 8.2 + np.clip(24 - Z, 0, 16) * 0.10
+        on = (u >= 0) & (u <= flare) & (Z >= 7) & (Z <= 25 - u * 0.22)
+        m.fill(on & (np.abs(w) <= 0.95), "dark")
+        inner = on & (w < -0.1) & (w > -1.0)
+        m.fill(inner & (u > 0.8) & (u < flare - 0.7) & (Z > 8), "red_dark")
+        if k < 0.4:
+            continue
+        for z, mat, glow in ((20.5, "helix_white2", "helix_white2"), (15, "orange", "war_red"), (9.8, "leaf3", "leaf3")):
+            for c in (2.2, 5.4):
+                bit = (np.abs(u - c) <= 0.95) & (w < -0.9) & (w > -2.7)
+                m.fill(bit & (np.abs(Z - z) <= 1.1), mat if side > 0 else glow)
+                m.fill(bit & (np.abs(Z - z - 1.3) <= 0.4), "steel")
+            m.fill(on & (u > 0.8) & (u < flare - 0.7) & (w < -0.9) & (w > -1.9) & (np.abs(Z - z + 1.7) < 0.5), "umbra_black2")
+    return m
+
+
 def main():
-    draft = "--draft" in sys.argv
     want = [a for a in sys.argv[1:] if not a.startswith("-")]
     for k, fn in {**GOODS, **STIMS}.items():
         if want and k not in want:
             continue
         m = fn()
         m.g[..., -1] = 0
-        if k in STIMS and not draft:
-            F._finish(m, "b_" + k).export("vx_boost_" + k, blend=False, preview=False)
-        else:
-            if k in STIMS:
-                m = F._finish(m, "b_" + k)
-            m.export("vx_dr_" + k, blend=False, preview=False)
+        if k in STIMS:
+            m = F._finish(m, "b_" + k)
+        m.export("vx_boost_" + k, blend=False, preview=False)
         print(k, m.g.shape, int((m.g != 0).sum()))
+    if not want or "coat" in want:
+        for i in range(3):
+            m = coat(i / 2)
+            m.extra["facing"] = "+x"
+            m.export("vx_coat_open_%d" % i, blend=False, preview=False)
 
 
 if __name__ == "__main__":

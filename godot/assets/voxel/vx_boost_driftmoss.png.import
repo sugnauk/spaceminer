@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bp4amu67laxsr"
-path="res://.godot/imported/vx_dr_hookline.png-ee5301ab40515fd413d756ae3f46b84f.ctex"
+uid="uid://cgb065d4yovxx"
+path="res://.godot/imported/vx_boost_driftmoss.png-250998f8def4d6f0c93f0336e3801357.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_dr_hookline.png"
-dest_files=["res://.godot/imported/vx_dr_hookline.png-ee5301ab40515fd413d756ae3f46b84f.ctex"]
+source_file="res://assets/voxel/vx_boost_driftmoss.png"
+dest_files=["res://.godot/imported/vx_boost_driftmoss.png-250998f8def4d6f0c93f0336e3801357.ctex"]
 
 [params]
 

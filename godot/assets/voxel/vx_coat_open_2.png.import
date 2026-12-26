@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c1anh2wktxln1"
-path="res://.godot/imported/vx_dr_cindrite.png-0dd7ff0c7ed0ca7824f7d69218746c11.ctex"
+uid="uid://cix4re22iegct"
+path="res://.godot/imported/vx_coat_open_2.png-69ff5c84528d06fc40b53e0d4ae44064.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_dr_cindrite.png"
-dest_files=["res://.godot/imported/vx_dr_cindrite.png-0dd7ff0c7ed0ca7824f7d69218746c11.ctex"]
+source_file="res://assets/voxel/vx_coat_open_2.png"
+dest_files=["res://.godot/imported/vx_coat_open_2.png-69ff5c84528d06fc40b53e0d4ae44064.ctex"]
 
 [params]
 

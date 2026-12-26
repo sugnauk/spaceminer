@@ -399,9 +399,11 @@ func refresh():
 		hp = maxf(1.0, mh - inj)
 		ms = p.max_shield()
 		sh = ms
-	hp_bar.value = clampf(hp / mh, 0.0, 1.0)
+	var numb: bool = combat.get("numb", false)       # Driftmoss: you can't tell (highs.gd)
+	hp_bar.value = 1.0 if numb else clampf(hp / mh, 0.0, 1.0)
+	hp_bar.modulate.a = 0.3 if numb else 1.0
 	hp_bar.queue_redraw()
-	_put(hp_lbl, "%d / %d" % [int(hp), int(mh)])
+	_put(hp_lbl, "can't feel it" if numb else "%d / %d" % [int(hp), int(mh)])
 	ar_bar.get_parent().visible = ms > 0.0
 	if ms > 0.0:
 		ar_bar.value = clampf(sh / ms, 0.0, 1.0)

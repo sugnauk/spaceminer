@@ -8,7 +8,7 @@ const Page := preload("res://src/ui/page_kit.gd")
 const PageStage := preload("res://src/ui/page_stage.gd")
 
 static func case_model(k: String) -> String:
-	return "vx_sf_case_" + k
+	return "vx_boost_" + k
 
 static func build(g, body: VBoxContainer):
 	var ui = g.ui
@@ -88,7 +88,14 @@ static func _yours(g, body: VBoxContainer):
 	for k in bt.goods():
 		if have.has(k) or kept.has(k):
 			var lines: Array = (["%d aboard" % int(have[k])] if have.has(k) else []) + kept.get(k, [])
-			gr.add_child(Page.card(ui, Page.cell_w(gr), {"model": case_model(k), "spec": PageStage.THING, "col": Color(bt.goods()[k].col), "title": str(bt.goods()[k].name), "sub": ", ".join(lines)}))
+			var col := VBoxContainer.new()
+			gr.add_child(col)
+			col.add_child(Page.card(ui, Page.cell_w(gr), {"model": case_model(k), "spec": PageStage.THING, "col": Color(bt.goods()[k].col), "title": str(bt.goods()[k].name), "sub": ", ".join(lines)}))
+			if have.has(k):
+				var why: String = g.highs.pocket_lock(k)
+				col.add_child(ui.btn("Pocket one for your gun" if k == "cindrite" else "Pocket a dose", func():
+					g.highs.pocket(k)
+					ui.refresh(), why != "", why if why != "" else g.boosts.card(k), 8))
 	body.add_child(gr)
 
 ## The table: a row a market, a column a good.

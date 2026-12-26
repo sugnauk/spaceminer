@@ -1,12 +1,13 @@
 {
- "name": "vx_dr_glasseye",
+ "name": "vx_boost_burnrush",
  "voxel": 1.5,
- "w": 46,
+ "w": 52,
  "h": 46,
  "pad": 1,
- "depth": 44,
+ "depth": 36,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
- "fine": 0.25
+ "fine": 0.5,
+ "true_shade": true
 }

@@ -196,6 +196,7 @@ const GROUPS := {
 	"aboard": "res://src/tests/tests_aboard.gd",
 	"crime": "res://src/tests/tests_crime.gd",
 	"trade": "res://src/tests/tests_trade.gd",
+	"highs": "res://src/tests/tests_highs.gd",
 	"sraid": "res://src/tests/tests_raid_deck.gd",
 	"dens": "res://src/tests/tests_dens.gd",
 	"kith": "res://src/tests/tests_kith.gd",

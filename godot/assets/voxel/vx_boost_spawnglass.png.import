@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://duv7frhhai86o"
-path="res://.godot/imported/vx_dr_glasseye.png-b9c2c7d8f061eae34e959eee9d6ae589.ctex"
+uid="uid://caqma0ioo2mfd"
+path="res://.godot/imported/vx_boost_spawnglass.png-47d8cef15806290fd91a417e091dd7e5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_dr_glasseye.png"
-dest_files=["res://.godot/imported/vx_dr_glasseye.png-b9c2c7d8f061eae34e959eee9d6ae589.ctex"]
+source_file="res://assets/voxel/vx_boost_spawnglass.png"
+dest_files=["res://.godot/imported/vx_boost_spawnglass.png-47d8cef15806290fd91a417e091dd7e5.ctex"]
 
 [params]
 

@@ -468,6 +468,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - floor_items → `dropped`
 - suits (armour `SETS`, browsed by category `CATS`, a perk per set, upgrades to Mk III)
 - needs (hunger and thirst: how fast they run down, what they weaken)
+- highs → `highs` (taking what you smuggle: the rush, the screen look, the crash, habit, guards and scans noticing; stills `tools/high_shot.gd`, test group `highs`)
 - boosts (stims, grenade kinds, shield cells: what the consumables shops sell; `LOCAL`: the stim and throwable only one region sells)
 - throwables → `scene.thrown` (what those throwables do: flash, foam wall, nail bomb, resin, decoy)
 - companions
@@ -523,7 +524,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - surface + surface_gen + terrain
 - city_adverts (adverts, news and graffiti in cities and outposts; `_grand`: Meridian's giant pieces, `_giants`: the other capitals')
 - city_wear (wear and mess by how rich or poor a street is: `wealth()`)
-- street_dealer → `scene.dealer` (a city's drug dealer and the guards who watch the corner)
+- street_dealer → `scene.dealer` (a city's drug dealer, their coat, and the guards who watch the corner)
 - city_day → `scene.day` (a city's hours: keepers, dock hands, full bars, shoppers, cleaners, guards)
 - town_day → `scene.day` at an outpost (what people do there by the hour, its dusk and night)
 - town_pets → `scene.pets` in cities and at outposts (dogs with owners, cats, pack oxen, hens)

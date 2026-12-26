@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dl878urjvmju"
-path="res://.godot/imported/vx_dr_blackout.png-fb92aa5d74188c7953152ccdab377107.ctex"
+uid="uid://obw21oa68bw2"
+path="res://.godot/imported/vx_boost_starsalt.png-8194119ba7842e649cd442e938110983.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_dr_blackout.png"
-dest_files=["res://.godot/imported/vx_dr_blackout.png-fb92aa5d74188c7953152ccdab377107.ctex"]
+source_file="res://assets/voxel/vx_boost_starsalt.png"
+dest_files=["res://.godot/imported/vx_boost_starsalt.png-8194119ba7842e649cd442e938110983.ctex"]
 
 [params]
 

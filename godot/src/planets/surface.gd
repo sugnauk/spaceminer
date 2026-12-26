@@ -1535,7 +1535,7 @@ func _city_los(a: Vector2, d: Vector2, n: int, top: float) -> bool:
 func _process(dt: float):
 	if g == null or not started:
 		return
-	dt = rolls.slow(feel.slow(dt))
+	dt = g.highs.slow(rolls.slow(feel.slow(dt)), self)
 	t += dt
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()

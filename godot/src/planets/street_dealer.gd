@@ -29,6 +29,7 @@ var folk := {}
 var deal := {}                  # {k, n, t}
 var seen := 0.0
 var guards: Array = []
+var coat := 0.0                 # how far it is open, 0 to 1
 
 func _init(scene):
 	s = scene
@@ -40,6 +41,7 @@ func _init(scene):
 	if p == Vector2.INF:
 		return
 	folk = Folk.make("hoodie", si * 37 + 11)
+	folk.cloth = Folk.near(Color("#26232e"))      # nothing you would remember
 	var z := Rect2(p - BEAT * 0.5, BEAT)
 	for i in range(2):
 		var n: Dictionary = s.day._worker("guard", 300 + i, z)
@@ -118,6 +120,8 @@ func step(dt: float):
 		return
 	var d: Vector2 = s.player.p - p
 	face = lerp_angle(face, d.angle() if d.length() < 90.0 else PI * 0.5 + 0.7 * sin(s.t * 0.4), minf(1.0, dt * 4.0))
+	# the coat opens for you, and shuts the moment a guard could look in
+	coat = move_toward(coat, 1.0 if d.length() < 74.0 and not _watching() else 0.0, dt * 4.0)
 	if deal.is_empty():
 		return
 	if d.length() > STAY:
@@ -147,8 +151,11 @@ func draw(v):
 	if not on() or not s.visible_at(p, 60.0):
 		return
 	var z: float = s.ground_lift(p)
-	Folk.draw(v, folk, p, face, z, p.y + 0.1, 0.0, false, "carry" if not deal.is_empty() else Folk.doing(folk, "idle", s.t), "", 0.0)
-	v.add_light(p + Vector2(0, 14), z + 30.0, 80.0, Color(1.0, 0.72, 0.42), 0.6)
+	Folk.draw(v, folk, p, face, z, p.y + 0.1, 0.0, false, "carry" if not deal.is_empty() else "hips" if coat > 0.3 else Folk.doing(folk, "idle", s.t), "", 0.0)
+	v.add_light(p + Vector2(0, 14), z + 30.0, 80.0, Color(1.0, 0.72, 0.42), 0.6 - 0.35 * coat)
+	v.put("vx_coat_open_%d" % clampi(int(coat * 2.99), 0, 2), p, face, 1.0, Color(0, 0, 0, 1), z, p.y + 0.2)
+	if coat > 0.05:              # what's for sale hangs in the lining, by a red light sewn into it
+		v.add_light(p + Vector2.from_angle(face) * 14.0, z + 18.0, 52.0, Color(1.0, 0.25, 0.3), 1.5 * coat)
 
 func shade():
 	if on() and s.visible_at(p, 20.0):
