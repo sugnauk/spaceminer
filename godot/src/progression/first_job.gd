@@ -193,7 +193,7 @@ func _card(i: int) -> Control:
 	tx.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(tx)
 	if on:
-		v.add_child(g.ui.lbl("Pays %s CR" % g.fmt(pay(g)), 8, g.ui.C_GOLD))
+		v.add_child(g.ui.lbl("Pays ₢%s" % g.fmt(pay(g)), 8, g.ui.C_GOLD))
 		var b: Button = g.ui.btn("Take this job", func(): choose(key), false, str(d.what), 8)
 		b.set_meta("job", key)
 		b.custom_minimum_size.y = 38.0

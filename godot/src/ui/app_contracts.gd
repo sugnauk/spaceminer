@@ -85,11 +85,11 @@ func at_den() -> bool:
 
 ## A board title from a contract's one-line description: first letter up,
 ## the rest as written (String.capitalize() title-cased every word, split
-## "T8" into "T 8" and turned "CR" into "Cr"), without the pay in brackets
+## "T8" into "T 8"), without the pay in brackets
 ## at the end, which the reward column already shows.
 static func title_case(s: String) -> String:
 	var re := RegEx.new()
-	re.compile("\\s*\\([^()]*CR[^()]*\\)$")
+	re.compile("\\s*\\([^()]*₢[^()]*\\)$")
 	s = re.sub(s, "").strip_edges()
 	return s.left(1).to_upper() + s.substr(1) if s != "" else s
 
@@ -184,7 +184,7 @@ func _ground(out: Array):
 		return
 	var act: Dictionary = gr.active()
 	if not act.is_empty() and not act.has("story_job"):    # a story's landing is its board job's row
-		var e := _e("ground:" + str(act.id), "backroom" if bool(act.illegal) else "onfoot", str(act.name), "A clean record" if act.has("file") else g.fmt(float(act.reward)) + " CR", gr.place_name(act), true)
+		var e := _e("ground:" + str(act.id), "backroom" if bool(act.illegal) else "onfoot", str(act.name), "A clean record" if act.has("file") else "₢" + g.fmt(float(act.reward)), gr.place_name(act), true)
 		e.desc = str(act.desc)
 		e.where = gr.where_text(act)
 		e.log = gr.log_key(act)
@@ -200,7 +200,7 @@ func _ground(out: Array):
 			continue      # Black Market Contracts open after a few regular jobs (blackmarket.gd)
 		for m in gr.offers(key):
 			var mm: Dictionary = m
-			var e := _e("ground:" + str(mm.id), "backroom" if bool(mm.illegal) else "onfoot", str(mm.name), g.fmt(float(mm.reward)) + " CR",
+			var e := _e("ground:" + str(mm.id), "backroom" if bool(mm.illegal) else "onfoot", str(mm.name), "₢" + g.fmt(float(mm.reward)),
 				gr.place_name(mm), false)
 			e.desc = str(mm.desc) + (" Illegal: a crimestat if you're seen." if bool(mm.illegal) and not bool(mm.get("outlaws", false)) else "")
 			e.log = gr.log_key(mm)
@@ -229,7 +229,7 @@ func _cargo(out: Array):
 		var jj: Dictionary = j
 		var tl: float = m.time_left(jj)
 		var e := _e("cargo:%s" % str(jj.get("id", jj.res)), _cargo_cat(jj), "Haul %d %s to %s" % [int(jj.n), m.load_name(jj), g.universe.station_name(int(jj.to))],
-			g.fmt(m.payout(jj)) + " CR", ("%ds left" % int(tl)) if tl < INF else "No deadline", true)
+			"₢" + g.fmt(m.payout(jj)), ("%ds left" % int(tl)) if tl < INF else "No deadline", true)
 		e.src = jj
 		e.desc = "Cargo contract from the trade terminal. Deliver at the station hub."
 		if m.is_econ(jj):
@@ -253,7 +253,7 @@ func _cargo(out: Array):
 		var tw: String = str(m.TWIST_TEXT[oo.twist])
 		var sl: String = g.sruns.label(oo) if g.get("sruns") != null else ""
 		var e := _e("cargo:o%d" % int(oo.id), _cargo_cat(oo), "%s %d %s to %s" % [sl + ":" if sl != "" else "Haul", int(oo.n), m.load_name(oo), g.universe.station_name(int(oo.to))],
-			g.fmt(float(oo.pay)) + " CR", "%d jump%s%s" % [int(oo.hops), "" if int(oo.hops) == 1 else "s", ("  ·  " + tw) if tw != "" else ""], false)
+			"₢" + g.fmt(float(oo.pay)), "%d jump%s%s" % [int(oo.hops), "" if int(oo.hops) == 1 else "s", ("  ·  " + tw) if tw != "" else ""], false)
 		e.src = oo
 		e.fac = str(oo.get("fac", ""))
 		e.jumps = int(oo.hops)
@@ -298,7 +298,7 @@ func _plots(out: Array):
 	var wi := int(g.S.current)
 	for j in pp.st().jobs:
 		var jj: Dictionary = j
-		var e := _e("plot:%d" % int(jj.id), "mining", "Mine %d units in plot %d" % [int(jj.n), int(jj.k) + 1], g.fmt(float(jj.pay)) + " CR",
+		var e := _e("plot:%d" % int(jj.id), "mining", "Mine %d units in plot %d" % [int(jj.n), int(jj.k) + 1], "₢" + g.fmt(float(jj.pay)),
 			"%s  ·  %d/%d mined" % [str(g.db.planets[int(jj.wi)].name), int(jj.get("got", 0)), int(jj.n)], true)
 		e.src = jj
 		e.desc = "Mining contract: your drones and your ship may work this plot until it's done." + _miner_note()
@@ -307,7 +307,7 @@ func _plots(out: Array):
 		out.append(e)
 	for o in pp.offers(wi):
 		var oo: Dictionary = o
-		var e := _e("plot:o%d" % int(oo.id), "mining", "Mine %d units in plot %d" % [int(oo.n), int(oo.k) + 1], g.fmt(float(oo.pay)) + " CR", str(g.db.planets[wi].name), false)
+		var e := _e("plot:o%d" % int(oo.id), "mining", "Mine %d units in plot %d" % [int(oo.n), int(oo.k) + 1], "₢" + g.fmt(float(oo.pay)), str(g.db.planets[wi].name), false)
 		e.src = oo
 		e.desc = "Mining contract: comes with the rights to the plot." + ("  Claim raiders come for it once you start cutting." if pp.tier_of(oo) > 0 else "")
 		e.desc += _miner_note()
@@ -325,7 +325,7 @@ func _merc(out: Array):
 		return
 	for j in mc.st().jobs:
 		var jj: Dictionary = j
-		var e := _e("merc:%d" % int(jj.id), "backroom" if str(jj.kind) in ["heist", "prize"] else "combat", title_case(mc.describe(jj)), g.fmt(float(jj.pay)) + " CR", "Lantern Syndicate prize" if str(jj.kind) == "prize" else "Mercenary contract", true)
+		var e := _e("merc:%d" % int(jj.id), "backroom" if str(jj.kind) in ["heist", "prize"] else "combat", title_case(mc.describe(jj)), "₢" + g.fmt(float(jj.pay)), "Lantern Syndicate prize" if str(jj.kind) == "prize" else "Mercenary contract", true)
 		e.src = jj
 		e.desc = mc.blurb(jj) if mc.has_method("blurb") else "Escorts and bounties pay on completion."
 		e.log = "merc:" + str(jj.kind)
@@ -342,7 +342,7 @@ func _merc(out: Array):
 	for o in mc.offers(int(g.S.current)):
 		var oo: Dictionary = o
 		var heist := str(oo.kind) in ["heist", "prize"]
-		var e := _e("merc:o%d" % int(oo.id), "backroom" if heist else "combat", title_case(mc.describe(oo)), g.fmt(float(oo.pay)) + " CR", ("Lantern Syndicate prize" if str(oo.kind) == "prize" else "Fence's job") if heist else "Mercenary board", false)
+		var e := _e("merc:o%d" % int(oo.id), "backroom" if heist else "combat", title_case(mc.describe(oo)), "₢" + g.fmt(float(oo.pay)), ("Lantern Syndicate prize" if str(oo.kind) == "prize" else "Fence's job") if heist else "Mercenary board", false)
 		e.src = oo
 		e.desc = mc.blurb(oo) if mc.has_method("blurb") else "Escorts and bounties pay on completion."
 		e.log = "merc:" + str(oo.kind)
@@ -362,7 +362,7 @@ func _rescue(out: Array):
 		return
 	for r in rl.rescues():
 		var rr: Dictionary = r
-		var e := _e("rescue:%d" % int(rr.id), "salvage", title_case(rl.describe(rr)), g.fmt(rl.payout(rr)) + " CR", "Aboard: dock at any station" if rr.aboard else "Rescue call", true)
+		var e := _e("rescue:%d" % int(rr.id), "salvage", title_case(rl.describe(rr)), "₢" + g.fmt(rl.payout(rr)), "Aboard: dock at any station" if rr.aboard else "Rescue call", true)
 		e.desc = "Pick them up (slow down next to them), then dock at any station."
 		e.tier = rl.tier_of(rr)
 		if not rr.aboard:
@@ -372,7 +372,7 @@ func _rescue(out: Array):
 		return
 	for o in rl.offers(int(g.S.current)):
 		var oo: Dictionary = o
-		var e := _e("rescue:o%d" % int(oo.id), "salvage", title_case(rl.describe(oo)), g.fmt(float(oo.pay)) + " CR", "Station rescue board", false)
+		var e := _e("rescue:o%d" % int(oo.id), "salvage", title_case(rl.describe(oo)), "₢" + g.fmt(float(oo.pay)), "Station rescue board", false)
 		e.desc = "A ship with a med bay earns more." + ("  Raiders are circling it." if rl.tier_of(oo) > 0 else "")
 		e.tier = rl.tier_of(oo)
 		if rl.lock_text(oo) != "":
@@ -386,7 +386,7 @@ func _rescue(out: Array):
 func _extras(out: Array):
 	var rl = g.get("roles")
 	if rl != null and rl.seats() > 0:
-		var c := _e("crew", "crew", "Dropship crew wanted", g.fmt(float(rl.SQUAD_FEE)) + " CR / seat", "Crew %d/%d seats" % [rl.squad().size(), rl.seats()], false)
+		var c := _e("crew", "crew", "Dropship crew wanted", "₢" + g.fmt(float(rl.SQUAD_FEE)) + " / seat", "Crew %d/%d seats" % [rl.squad().size(), rl.seats()], false)
 		c.desc = "Hired crew join your on-foot contracts: they follow, take cover and shoot."
 		c.route = func(): g.ui.open("crew")
 		out.append(c)
@@ -638,7 +638,7 @@ func build_ladder(body: Control):
 		body.add_child(ui.wrap_lbl(hint, 8, ui.C_GOLD, 640))
 	for lr in g.ladder.board_rows():
 		var col: Color = ui.C_TEXT if lr.open else ui.C_DIM
-		var txt := "%d. %s (%s)  •  %s  •  about %s CR" % [int(lr.rung) + 1, str(lr.name), str(g.jobs.TIER_NAMES[int(lr.get("tier", lr.rung))]), str(lr.progress), g.fmt(float(lr.pay))]
+		var txt := "%d. %s (%s)  •  %s  •  about ₢%s" % [int(lr.rung) + 1, str(lr.name), str(g.jobs.TIER_NAMES[int(lr.get("tier", lr.rung))]), str(lr.progress), g.fmt(float(lr.pay))]
 		if not lr.open:
 			txt += "  •  " + str(lr.lock)
 		body.add_child(ui.lbl(txt, 8, col))
@@ -787,7 +787,7 @@ static func stripe_row(g, e: Dictionary, selected: bool, cb: Callable, st = null
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return b
 
-## "2650 CR  •  +1 standing  •  6 Silicon" -> ["2650 CR", "+1 standing", "6 Silicon"]
+## "₢2650  •  +1 standing  •  6 Silicon" -> ["₢2650", "+1 standing", "6 Silicon"]
 static func reward_parts(t: String) -> Array:
 	var out: Array = []
 	for p in t.replace("·", "•").split("•"):

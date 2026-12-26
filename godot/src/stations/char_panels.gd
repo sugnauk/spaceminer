@@ -376,7 +376,7 @@ class Missions extends Base:
 			var mm: Dictionary = m
 			box.add_child(g.ui.title_lbl(str(mm.name).to_upper(), 16, Color("#ffcf4a") if bool(mm.illegal) else Color.WHITE))
 			box.add_child(g.ui.wrap_lbl(str(mm.desc), 8, g.ui.C_DIM, 300))
-			box.add_child(g.ui.lbl("%s CR · %s · threat %s" % [g.fmt(float(mm.reward)), gr.place_name(mm), "■".repeat(int(mm.tier))], 8, g.ui.C_GOLD))
+			box.add_child(g.ui.lbl("₢%s · %s · threat %s" % [g.fmt(float(mm.reward)), gr.place_name(mm), "■".repeat(int(mm.tier))], 8, g.ui.C_GOLD))
 			box.add_child(g.ui.btn("Accept", func():
 				if gr.accept(str(mm.id)):
 					g.notify("Contract accepted: " + str(mm.name), Color("#8fe07a"))
@@ -506,7 +506,7 @@ class LawDesk extends Base:
 			var bd := Law.badges(lvl, 1)
 			bd.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			h.add_child(bd)
-		var pl: Label = g.ui.lbl(g.fmt(lw.record_cost(si)) + " CR", 8, Style.GOLD)
+		var pl: Label = g.ui.lbl("₢" + g.fmt(lw.record_cost(si)), 8, Style.GOLD)
 		pl.add_theme_font_override("font", g.ui.ui_bold)
 		pl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(pl)
@@ -521,22 +521,22 @@ class LawDesk extends Base:
 		var lw = g.law
 		var rows: Array = []
 		if lw.fines(si) > 0.0:
-			rows.append(["Fines", g.fmt(lw.fines(si)) + " CR", ""])
+			rows.append(["Fines", "₢" + g.fmt(lw.fines(si)), ""])
 		var w: int = lw.wanted(si)
 		if w > 0 and w < lw.PRISON_LEVEL:
-			rows.append(["Warrant level %d settled" % w, g.fmt(lw.settle_fee() * w) + " CR", ""])
+			rows.append(["Warrant level %d settled" % w, "₢" + g.fmt(lw.settle_fee() * w), ""])
 		var cost: float = lw.record_cost(si)
 		actions.add_child(Kiosk.caps(g, "BILL · " + str(g.galaxy.sys(si).name).to_upper(), accent().lightened(0.35)))
 		actions.add_child(Kiosk.stat_sheet(g, rows))
 		actions.add_child(Card.price_strip(g, {"price": cost}))
 		var lk: String = lw.pay_lock(si)
-		action("Pay %s: %s CR" % [str(g.galaxy.sys(si).name), g.fmt(cost)], func():
+		action("Pay %s: ₢%s" % [str(g.galaxy.sys(si).name), g.fmt(cost)], func():
 			if lw.pay_record(si):
 				g.audio.play("collect", Vector2.ZERO)
 			rebuild(), lk != "", lk)
 		if many:
 			var lk2: String = lw.pay_lock()
-			action("Pay everything: %s CR" % g.fmt(lw.record_total()), func():
+			action("Pay everything: ₢%s" % g.fmt(lw.record_total()), func():
 				if lw.pay_record():
 					g.audio.play("collect", Vector2.ZERO)
 				rebuild(), lk2 != "", lk2, false)

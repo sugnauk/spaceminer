@@ -261,15 +261,15 @@ func describe(j: Dictionary) -> String:
 	if str(j.kind) == "prize" and g.get("piracy") != null:
 		return g.piracy.describe(j)
 	if str(j.kind) == "runner":
-		return "raid %s out of %s (%s CR bounty, the contraband is yours)" % [("the bandit runner " + str(j.call)) if j.has("call") else "a bandit runner", str(j.station), g.fmt(float(j.pay))]
+		return "raid %s out of %s (₢%s bounty, the contraband is yours)" % [("the bandit runner " + str(j.call)) if j.has("call") else "a bandit runner", str(j.station), g.fmt(float(j.pay))]
 	if str(j.kind) == "heist":
 		var nm: String = ROLE_NAME.get(str(j.role), "ship")
-		return "rob %s out of %s for a fence (%s CR, illegal)" % [("the %s %s" % [nm, str(j.call)]) if j.has("call") else ("a " + nm), str(j.station), g.fmt(float(j.pay))]
+		return "rob %s out of %s for a fence (₢%s, illegal)" % [("the %s %s" % [nm, str(j.call)]) if j.has("call") else ("a " + nm), str(j.station), g.fmt(float(j.pay))]
 	if str(j.kind) == "escort" and j.has("route"):
-		return "escort your convoy to the %s (about %s CR)" % [str(j.to_name), g.fmt(float(j.pay))]
+		return "escort your convoy to the %s (about ₢%s)" % [str(j.to_name), g.fmt(float(j.pay))]
 	if str(j.kind) == "escort":
-		return "escort a freighter to %s (%s CR)" % [str(j.to_name), g.fmt(float(j.pay))]
-	return "bounty on %s at %s (%s CR)" % [str(j.name), str(g.db.planets[int(j.wi)].name), g.fmt(float(j.pay))]
+		return "escort a freighter to %s (₢%s)" % [str(j.to_name), g.fmt(float(j.pay))]
+	return "bounty on %s at %s (₢%s)" % [str(j.name), str(g.db.planets[int(j.wi)].name), g.fmt(float(j.pay))]
 
 ## Detail text for the Contracts app.
 func blurb(j: Dictionary) -> String:
@@ -300,7 +300,7 @@ func finish(j: Dictionary, ok: bool, why := ""):
 		var o: Dictionary = g.trade.convoy_done(int(j.route), ok)
 		if ok:
 			st().escorts = int(st().get("escorts", 0)) + 1
-			g.notify("Convoy delivered: +%s CR" % g.fmt(float(o.get("credits", 0.0))), Color("#8fe07a"))
+			g.notify("Convoy delivered: +₢%s" % g.fmt(float(o.get("credits", 0.0))), Color("#8fe07a"))
 		else:
 			g.notify("Convoy lost: %s" % why, Color("#ff8a4a"))
 		return
@@ -308,7 +308,7 @@ func finish(j: Dictionary, ok: bool, why := ""):
 		g.earn(float(j.pay))
 		var stat: String = {"escort": "escorts", "runner": "runners", "heist": "heists", "prize": "prizes"}.get(str(j.kind), "bounties")
 		st()[stat] = int(st().get(stat, 0)) + 1
-		g.notify("Contract complete: +%s CR" % g.fmt(float(j.pay)), Color("#8fe07a"))
+		g.notify("Contract complete: +₢%s" % g.fmt(float(j.pay)), Color("#8fe07a"))
 	else:
 		g.notify("Contract failed: %s" % why, Color("#ff8a4a"))
 		if str(j.kind) == "escort" and g.get("merchant") != null:
@@ -702,7 +702,7 @@ func _on_destroyed(info: Dictionary):
 		var pay: float = roundf(float(BOND.get(size, 300.0)) * g.pay.found_mult())
 		st().bonds = float(st().bonds) + pay
 		g.earn(pay)
-		g.notify("Combat bond: +%s CR" % g.fmt(pay), Color("#ffd27a"))
+		g.notify("Combat bond: +₢%s" % g.fmt(pay), Color("#ffd27a"))
 
 func _on_enter(info: Dictionary):
 	if str(info.get("how", "")) in ["lightspeed", "jump"]:
@@ -808,7 +808,7 @@ func hud_text() -> String:
 
 func career_lines() -> Array:
 	var s := st()
-	var out: Array = ["Mercenary and pirate", "Escorts %d  //  bounties %d (%d taken alive)  //  combat bonds %s CR  //  holds cracked %d  //  convoys raided %d  //  runners hit %d  //  heists %d" % [int(s.escorts), int(s.bounties), int(s.get("captured", 0)), g.fmt(float(s.bonds)), int(s.boarded), int(s.raids), int(s.get("runners", 0)), int(s.get("heists", 0))]]
+	var out: Array = ["Mercenary and pirate", "Escorts %d  //  bounties %d (%d taken alive)  //  combat bonds ₢%s  //  holds cracked %d  //  convoys raided %d  //  runners hit %d  //  heists %d" % [int(s.escorts), int(s.bounties), int(s.get("captured", 0)), g.fmt(float(s.bonds)), int(s.boarded), int(s.raids), int(s.get("runners", 0)), int(s.get("heists", 0))]]
 	if g.get("haul") != null:
 		out.append(g.haul.career_line())
 	if g.get("piracy") != null and g.piracy.career_line() != "":
@@ -818,7 +818,7 @@ func career_lines() -> Array:
 	for j in s.jobs:
 		out.append("Contract: " + describe(j))
 	for wm in s.wing:
-		out.append("Wingman: %s (%s CR a minute)" % [str(wm.name), g.fmt(WING_WAGE)])
+		out.append("Wingman: %s (₢%s a minute)" % [str(wm.name), g.fmt(WING_WAGE)])
 	if cz_here():
 		out.append("Conflict zone here: Vharr kills pay combat bonds")
 	return out

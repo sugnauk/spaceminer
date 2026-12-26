@@ -345,7 +345,7 @@ func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player
 			grind_tally[paying_at] = ty
 		else:
 			if revenue > 0:
-				g.float_text(pos + Vector2(0, -30), "+" + g.fmt(revenue) + " CR", Color("#ffe08a"))
+				g.float_text(pos + Vector2(0, -30), "+₢" + g.fmt(revenue), Color("#ffe08a"))
 			if kept > 0:
 				g.float_text(pos + Vector2(0, -48), "+" + str(kept) + " to stock", Color("#9fe8ff"))
 			if stocked > 0:
@@ -516,7 +516,7 @@ func sell_hold(i := -1) -> float:
 	g.progress.mastery_xp(n * 0.5)
 	g.bus.emit_event("cargo_sold", {"wi": wi, "station": str(si), "res": "ore", "amount": n, "credits": cr, "illegal": false})
 	if not g.smoke:
-		g.notify("Sold %d ore on the %s market: +%s CR%s" % [n, g.universe.station_name(si), g.fmt(cr), " (%s of it for clean breaks)" % g.fmt(extra) if extra >= 1.0 else ""], Color("#ffd27a"))
+		g.notify("Sold %d ore on the %s market: +₢%s%s" % [n, g.universe.station_name(si), g.fmt(cr), " (%s of it for clean breaks)" % g.fmt(extra) if extra >= 1.0 else ""], Color("#ffd27a"))
 		g.audio.play("deliver", Vector2.ZERO)
 	return cr
 
@@ -712,7 +712,7 @@ func pay(credits: float, mats: Dictionary) -> bool:
 func missing_text(credits: float, mats: Dictionary) -> String:
 	var parts: Array = []
 	if float(g.S.credits) < credits:
-		parts.append(g.fmt(credits - float(g.S.credits)) + " CR")
+		parts.append("₢" + g.fmt(credits - float(g.S.credits)))
 	for k in mats:
 		var have := int(g.S.stock[int(k)])
 		if have < int(mats[k]):

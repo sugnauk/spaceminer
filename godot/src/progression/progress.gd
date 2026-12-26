@@ -19,9 +19,9 @@ func discover(i: int, pos: Vector2):
 		var bounty := 150.0 * pow(r + 1, 2)
 		g.earn(bounty)
 		if r >= 2:
-			show_banner("NEW DISCOVERY: " + g.db.res(i).name.to_upper(), g.db.rarity_name(i).to_upper() + " mineral  +" + g.fmt(bounty) + " CR", g.db.rarity_color(r), r)
+			show_banner("NEW DISCOVERY: " + g.db.res(i).name.to_upper(), g.db.rarity_name(i).to_upper() + " mineral  +₢" + g.fmt(bounty), g.db.rarity_color(r), r)
 		else:
-			g.notify("New resource catalogued: " + g.db.res(i).name + " (+" + g.fmt(bounty) + " CR)", g.db.rarity_color(r))
+			g.notify("New resource catalogued: " + g.db.res(i).name + " (+₢" + g.fmt(bounty) + ")", g.db.rarity_color(r))
 		var ach := ["", "", "rare", "epic", "legendary", "mythic"]
 		if ach[r] != "":
 			unlock_achievement(ach[r])
@@ -58,7 +58,7 @@ func rare_core(w: Dictionary, r: Dictionary, vis: bool):
 			g.plans.found_unique(str(u.key))
 			break
 	if vis:
-		g.notify("Rare core recovered: +250 CR", Color("#ffce69"))
+		g.notify("Rare core recovered: +₢250", Color("#ffce69"))
 
 # ---------------------------------------------------------------- mastery
 

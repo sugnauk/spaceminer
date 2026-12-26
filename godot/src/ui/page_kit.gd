@@ -179,14 +179,14 @@ static func intro(ui, text: String) -> Label:
 ## The systems' career_lines() ("Escorts 3  //  bounties 1") as a card: every
 ## "name number" part becomes a stat, everything else stays a line.
 static func stat_card(ui, w: float, look: Dictionary, col: Color, title: String, lines: Array) -> PanelContainer:
-	var re := RegEx.create_from_string("^([^\\d]+?):? ([x+-]?\\d[\\d.,KMBT]*(?: (?:of \\d+|CR))?(?: \\([^)]*\\))?)$")
+	var re := RegEx.create_from_string("^([^\\d]+?):? ([x+-]?₢?\\d[\\d.,KMBT]*(?: of \\d+)?(?: \\([^)]*\\))?)$")
 	var chips: Array = []
 	var rest: Array = []
 	for ln in lines:
 		for part in str(ln).replace("  ·  ", "  //  ").split("  //  "):
 			var m := re.search(part.strip_edges())
 			if m != null:
-				var zero := m.get_string(2) in ["0", "0 CR"]
+				var zero := m.get_string(2) in ["0", "₢0"]
 				chips.append(["%s  %s" % [m.get_string(1).left(1).to_upper() + m.get_string(1).substr(1), m.get_string(2)], Style.DIM if zero else col])
 			elif part.strip_edges() != "":
 				rest.append([part.strip_edges(), Style.TEXT])

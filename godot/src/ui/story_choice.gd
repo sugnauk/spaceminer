@@ -106,7 +106,7 @@ func _option(q: Dictionary, i: int) -> Control:
 	for e in g.story.effects(b):
 		chips.add_child(Kit.chip(ui, "%s %+d" % [e[0], int(e[1])], e[2]))
 	if float(b.get("credits", 0.0)) > 0.0:
-		chips.add_child(Kit.chip(ui, "+%s CR" % g.fmt(float(b.credits)), Color("#f6e3a6")))
+		chips.add_child(Kit.chip(ui, "+₢%s" % g.fmt(float(b.credits)), Color("#f6e3a6")))
 	for t in g.story.promises(b):
 		chips.add_child(Kit.chip(ui, t, Color("#7fd0ff")))
 	var pick: Button = ui.btn(str(b.label), func():

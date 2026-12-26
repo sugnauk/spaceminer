@@ -569,7 +569,7 @@ func update_alerts():
 	elif not g.fuel.sells(g.db.system_of(int(S.current))):
 		list.append([Style.WARN, "NO FUEL SOLD HERE  •  %d drive fuel left" % int(g.universe.drive())])
 	if float(S.credits) < 0.0:
-		list.append([ui.C_BAD, "IN DEBT  •  %s CR\nMining and sales pay it off" % g.fmt(-float(S.credits))])
+		list.append([ui.C_BAD, "IN DEBT  •  ₢%s\nMining and sales pay it off" % g.fmt(-float(S.credits))])
 	for i in range(ui.alert_cards.size()):
 		var c: Array = ui.alert_cards[i]
 		if i < list.size():
@@ -703,10 +703,10 @@ func refresh_hud():
 	var cr := float(S.credits)
 	ui.shown_credits = lerpf(ui.shown_credits, cr, 0.6) if absf(cr - ui.shown_credits) > 1.0 else cr
 	if float(S.credits) < 0.0:
-		_put(ui.hud_left, "DEBT " + g.fmt(-ui.shown_credits) + " CR")
+		_put(ui.hud_left, "DEBT ₢" + g.fmt(-ui.shown_credits))
 		ui.font_col(ui.hud_left, ui.C_BAD)
 	else:
-		_put(ui.hud_left, g.fmt(ui.shown_credits) + " CR")
+		_put(ui.hud_left, "₢" + g.fmt(ui.shown_credits))
 		ui.font_col(ui.hud_left, ui.C_GOLD)
 	_put(ui.hud_sub, str(g.plans.owned_count()) + " plans")
 	var st: Dictionary = g.ship.st
@@ -809,7 +809,7 @@ func refresh_hud():
 	if claim:
 		_put(ui.claim_lbl, "Your cargo is lost. You are at %s.\nYour next ship is prepped in %d s." % [str(g.db.planets[int(S.current)].name), int(float(S.get("relaunch", 0.0)))])
 		ui.claim_lbl.show()
-		ui.claim_btn.text = "Expedite claim: %s CR" % g.fmt(pl.expedite_fee())
+		ui.claim_btn.text = "Expedite claim: ₢%s" % g.fmt(pl.expedite_fee())
 	var fu: float = g.fuel.frac()
 	var low: bool = float(S.fuel) < g.ship.fuel_to_home() and g.fuel.pump_dist() > g.fuel.DOCK_R * 3.0
 	var ftxt := str(int(S.fuel))
@@ -840,7 +840,7 @@ func refresh_hud():
 	ui.strand_box.visible = str_on and not title_up
 	if str_on:
 		var fee: int = g.fuel.rescue_fee()
-		ui.strand_btn.text = "Call rescue tug: " + str(fee) + " CR" + (" (on credit)" if float(S.credits) < fee else "") + ("" if g.touch else "  " + g.controls.prompt("return"))
+		ui.strand_btn.text = "Call rescue tug: ₢" + str(fee) + (" (on credit)" if float(S.credits) < fee else "") + ("" if g.touch else "  " + g.controls.prompt("return"))
 	var dr_on: bool = not str_on and g.fuel.drive_stranded()
 	drive_box.visible = dr_on and not title_up
 	if dr_on:
@@ -848,7 +848,7 @@ func refresh_hud():
 		drive_burn.visible = hv > 0.0
 		drive_burn.text = "Burn hold fuel: +%d" % int(minf(hv, g.universe.DRIVE_TANK - g.universe.drive()))
 		var cf: int = g.fuel.courier_fee()
-		drive_call.text = "Call fuel courier: %d CR" % cf + (" (on credit)" if float(S.credits) < cf else "")
+		drive_call.text = "Call fuel courier: ₢%d" % cf + (" (on credit)" if float(S.credits) < cf else "")
 	var wi := int(S.current)
 	var p: Dictionary = g.db.planets[wi]
 	var env: Dictionary = p.env
@@ -1093,13 +1093,13 @@ func open_fence():
 	card.set_text("OUTER RIM  ·  BLACK MARKET", "THE FENCE", "No names, no receipts. Contraband sells here at the fence's price; a shielded compartment hides more of it from scans.")
 	var lv_ := int(cb_.st().compartment) + 1
 	if cb_.total() > 0:
-		card.add_button("Fence %d units: %s CR" % [cb_.total(), g.fmt(cb_.sale_value())], func():
+		card.add_button("Fence %d units: ₢%s" % [cb_.total(), g.fmt(cb_.sale_value())], func():
 			cb_.sell_all()
 			open_fence(), true)
 	else:
 		card.body.text += "\n\nYou carry no contraband."
 	if lv_ < cb_.COMPARTMENT.size():
-		card.add_button("Fit shielded compartment (%d units): %s CR" % [cb_.COMPARTMENT[lv_], g.fmt(cb_.COMPARTMENT_PRICE[lv_])], func():
+		card.add_button("Fit shielded compartment (%d units): ₢%s" % [cb_.COMPARTMENT[lv_], g.fmt(cb_.COMPARTMENT_PRICE[lv_])], func():
 			cb_.buy_compartment()
 			open_fence())
 	card.add_button("Leave  " + g.controls.prompt("menu"), func(): ui.modal.hide())

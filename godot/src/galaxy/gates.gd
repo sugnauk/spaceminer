@@ -251,7 +251,7 @@ func lock(gt: Dictionary) -> String:
 		return "Not enough drive fuel (%d needed)" % int(ceil(fuel_cost(gt)))
 	var tl := toll(gt)
 	if tl > 0.0 and float(g.S.credits) + 0.001 < tl:
-		return "Can't pay the highway toll (%s CR)" % g.fmt(tl)
+		return "Can't pay the highway toll (₢%s)" % g.fmt(tl)
 	return ""
 
 ## Why a map trip through this gate can't start ("" when it can): the gate's
@@ -309,7 +309,7 @@ func note(to_si: int) -> String:
 		return ""
 	var bits: Array = ["Leaves from the %s" % str(gt.name)]
 	if toll(gt) > 0.0:
-		bits.append("toll %s CR" % g.fmt(toll(gt)))
+		bits.append("toll ₢%s" % g.fmt(toll(gt)))
 	var c := customs_chance(gt)
 	if c >= 0.99:
 		bits.append("customs scan every ship")
@@ -478,7 +478,7 @@ func fire(gt: Dictionary) -> bool:
 		return false
 	if tl > 0.0:
 		g.S.credits = float(g.S.credits) - tl
-		g.notify("Highway toll paid: %s CR" % g.fmt(tl), Color("#9fe8ff"))
+		g.notify("Highway toll paid: ₢%s" % g.fmt(tl), Color("#9fe8ff"))
 	g.universe.burn(to_wi, fuel)
 	if g.bus:
 		g.bus.emit_event("gate_jump", {"route": str(gt.route), "from": int(gt.si), "to": to_si, "toll": tl})

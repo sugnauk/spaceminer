@@ -73,7 +73,7 @@ func _yard():
 	_caps(str(g.db.hull(ship).name).to_upper())
 	if g.line.hurt(ship):
 		var why: String = g.line.mend_lock(ship)
-		action("Mend it: %s CR" % g.fmt(g.line.mend_cost(ship)), func():
+		action("Mend it: ₢%s" % g.fmt(g.line.mend_cost(ship)), func():
 			if g.line.mend(ship):
 				g.audio.play("purchase", Vector2.ZERO, -4.0)
 				g.notify("The %s is whole again" % g.db.hull(ship).name, Color("#8fe07a"))
@@ -95,7 +95,7 @@ func _yard():
 	if not need.is_empty():
 		box.add_child(para("Takes %s." % ", ".join(need.keys().map(func(r): return "%d %s" % [int(need[r]), str(g.db.res(int(r)).name)])), Style.DIM))
 	var why: String = g.line.fit_lock(ship, part)
-	action("%s, mark %d: %s CR" % [nm, g.ups.level(part, ship) + 1, g.fmt(g.line.fit_cost(ship, part))], func():
+	action("%s, mark %d: ₢%s" % [nm, g.ups.level(part, ship) + 1, g.fmt(g.line.fit_cost(ship, part))], func():
 		if g.line.fit(ship, part):
 			g.audio.play("build", Vector2.ZERO)
 			g.notify("%s fitted to the %s" % [nm, g.db.hull(ship).name], Color("#8fe07a"))
@@ -163,9 +163,9 @@ func _line():
 	_caps("%d OF %d STATIONS OPEN" % [n, g.line.COUNT])
 	box.add_child(para("A lane runs from here to your home base: one jump, no fuel, no toll, and nobody else flies it.", Style.TEXT))
 	var h: int = mini(g.line.haulers().size(), g.line.SHIPS_MAX * n)
-	box.add_child(para("%s CR a minute, waiting for you at home. %d of your own freight ships work the line. It has room for %d." % [g.fmt(g.line.rate() * 60.0), h, g.line.SHIPS_MAX * n], Style.WHITE))
+	box.add_child(para("₢%s a minute, waiting for you at home. %d of your own freight ships work the line. It has room for %d." % [g.fmt(g.line.rate() * 60.0), h, g.line.SHIPS_MAX * n], Style.WHITE))
 	if g.line.run_way() >= 0:
 		box.add_child(para("The whole line flies together now, and %s." % ("carries twice as much for everybody" if g.line.run_way() == 0 else "your own freight ships carry twice as much"), Color("#8fe07a")))
 	if h == 0:
 		box.add_child(para("Own a hauler or a freighter you aren't flying and it earns out here by itself.", Style.DIM))
-	box.add_child(para("Earned so far: %s CR." % g.fmt(float(g.line.st().earned)), Style.DIM))
+	box.add_child(para("Earned so far: ₢%s." % g.fmt(float(g.line.st().earned)), Style.DIM))

@@ -324,7 +324,7 @@ func resolve(s: Dictionary):
 	match str(s.kind):
 		"relic":
 			g.earn(600.0)
-			msg += ": +600 CR"
+			msg += ": +₢600"
 			if rng.randf() < 0.35 and g.get("salvage") != null:
 				g.salvage.grant_bp()
 		"field":
@@ -361,7 +361,7 @@ func sell_data(mult := 1.0) -> float:
 	st().data = 0.0
 	st().sold = float(st().sold) + v
 	g.earn(v)
-	g.notify("Exploration data sold: +%s CR" % g.fmt(v), Color("#ffd27a"))
+	g.notify("Exploration data sold: +₢%s" % g.fmt(v), Color("#ffd27a"))
 	return v
 
 func step(dt: float, docked: bool):
@@ -423,9 +423,9 @@ func hud_text() -> String:
 
 func career_lines() -> Array:
 	var s := st()
-	var out: Array = ["Exploration", "Systems charted %d  //  signals scanned %d  //  caves found %d  //  data sold %s CR" % [s.charted.size(), s.done.size(), s.caves.size(), g.fmt(float(s.sold))]]
+	var out: Array = ["Exploration", "Systems charted %d  //  signals scanned %d  //  caves found %d  //  data sold ₢%s" % [s.charted.size(), s.done.size(), s.caves.size(), g.fmt(float(s.sold))]]
 	if data_value() > 0.0:
-		out.append("Scanner memory: %s CR of data (sells when you dock)" % g.fmt(data_value()))
+		out.append("Scanner memory: ₢%s of data (sells when you dock)" % g.fmt(data_value()))
 	var bl: String = g.brokers.career_line() if g.get("brokers") != null else ""
 	if bl != "":
 		out.append(bl)

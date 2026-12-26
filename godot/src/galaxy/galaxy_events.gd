@@ -369,7 +369,7 @@ func close(e: Dictionary, win := ""):
 				for i in range(2 if int(e.kills) >= 4 else 1):
 					g.influence.push(str(e.ally), str(e.foe), int(e.si), int(e.tier), "Fleet battle")
 		var cut := "" if share >= 1.0 else (" (%d%%, for the ships you lost)" % int(round(share * 100.0)))
-		g.notify("%s: your side won. " % name_of(e) + (("Victory bonus +%s CR%s" % [g.fmt(bonus), cut]) if bonus > 0.0 else "You were out before the end: no victory bonus, but your %s CR stays banked" % g.fmt(float(e.bonds))), Color("#8fe07a"))
+		g.notify("%s: your side won. " % name_of(e) + (("Victory bonus +₢%s%s" % [g.fmt(bonus), cut]) if bonus > 0.0 else "You were out before the end: no victory bonus, but your ₢%s stays banked" % g.fmt(float(e.bonds))), Color("#8fe07a"))
 	else:
 		g.notify("%s: your side lost. You keep your combat bonds" % name_of(e), Color("#ff8a4a"))
 	if win != "":
@@ -421,7 +421,7 @@ func bank(e: Dictionary, pay: float, text: String):
 	g.earn(pay)
 	e.bonds = float(e.bonds) + pay
 	st().bonds = float(st().bonds) + pay
-	g.notify("%s: +%s CR" % [text, g.fmt(pay)], COL)
+	g.notify("%s: +₢%s" % [text, g.fmt(pay)], COL)
 
 ## A ship of `side` you hurt badly and your line finished: part of its bond.
 func assist(e: Dictionary, side: String, cls: String):
@@ -433,7 +433,7 @@ func assist(e: Dictionary, side: String, cls: String):
 	e.assists = int(e.get("assists", 0)) + 1
 	e.bonds = float(e.bonds) + pay
 	st().bonds = float(st().bonds) + pay
-	g.notify("Assist: +%s CR" % g.fmt(pay), COL)
+	g.notify("Assist: +₢%s" % g.fmt(pay), COL)
 
 ## A ship of `side` you finished off: your bond, and a side if you had none.
 func credit(e: Dictionary, side: String, cls: String):
@@ -448,7 +448,7 @@ func credit(e: Dictionary, side: String, cls: String):
 	e.bonds = float(e.bonds) + pay
 	st().kills = int(st().kills) + 1
 	st().bonds = float(st().bonds) + pay
-	g.notify("Event bond: +%s CR" % g.fmt(pay), COL)
+	g.notify("Event bond: +₢%s" % g.fmt(pay), COL)
 	# towards who wins the system (plan step 5)
 	if g.get("influence") != null:
 		g.influence.touch(int(e.si), str(e.ally), "" if e.has("story") and g.finale.foe_name(str(e.story)) != "" else str(e.foe), "kills in " + name_of(e))
@@ -498,7 +498,7 @@ func hud_text() -> String:
 		return ""            # the front bar says it all
 	var here := event_at(int(g.S.current))
 	if not here.is_empty():
-		return "EVENT %s  %s left  ·  %d kills  ·  %s CR in bonds" % [str(KIND.get(str(here.att), "BATTLE")).to_upper(), clock(here), int(here.kills), g.fmt(float(here.bonds))]
+		return "EVENT %s  %s left  ·  %d kills  ·  ₢%s in bonds" % [str(KIND.get(str(here.att), "BATTLE")).to_upper(), clock(here), int(here.kills), g.fmt(float(here.bonds))]
 	for e in live():
 		if e.joined:
 			return "EVENT %s: %s left" % [name_of(e).to_upper(), clock(e)]
@@ -573,7 +573,7 @@ func marks() -> Array:
 
 func career_lines() -> Array:
 	var s := st()
-	var out: Array = ["Galaxy events", "Events joined %d  //  kills %d  //  bonds %s CR  //  held %d (bonuses %s CR)" % [int(s.joined), int(s.kills), g.fmt(float(s.bonds)), int(s.wins), g.fmt(float(s.bonus))]]
+	var out: Array = ["Galaxy events", "Events joined %d  //  kills %d  //  bonds ₢%s  //  held %d (bonuses ₢%s)" % [int(s.joined), int(s.kills), g.fmt(float(s.bonds)), int(s.wins), g.fmt(float(s.bonus))]]
 	for e in live():
 		out.append("%s: %s left%s" % [name_of(e), clock(e), " (joined)" if e.joined else ""])
 	return out

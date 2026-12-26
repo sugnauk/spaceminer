@@ -201,8 +201,8 @@ func start(j: Dictionary):
 func describe(j: Dictionary) -> String:
 	var n := int(j.need)
 	if int(j.get("got", 0)) >= n and j.has("until"):
-		return "collect your prize at Gallows Rock (%s CR)" % g.fmt(float(j.pay))
-	return "take %d %s freight lot%s out of %s for the Lantern Syndicate (%s CR, piracy)" % [n, _short(str(j.fac)), "" if n == 1 else "s", str(j.station), g.fmt(float(j.pay))]
+		return "collect your prize at Gallows Rock (₢%s)" % g.fmt(float(j.pay))
+	return "take %d %s freight lot%s out of %s for the Lantern Syndicate (₢%s, piracy)" % [n, _short(str(j.fac)), "" if n == 1 else "s", str(j.station), g.fmt(float(j.pay))]
 
 func blurb(j: Dictionary) -> String:
 	var f := _short(str(j.fac))
@@ -224,7 +224,7 @@ func step(j: Dictionary):
 				j.ships.erase(sid)
 				j.got = int(j.got) + 1
 				if int(j.got) >= int(j.need):
-					g.notify("Prize taken: dock at Gallows Rock to collect %s CR" % g.fmt(float(j.pay)), Color("#ffb347"))
+					g.notify("Prize taken: dock at Gallows Rock to collect ₢%s" % g.fmt(float(j.pay)), Color("#ffb347"))
 		if g.get("traffic") != null and int(j.got) < int(j.need):
 			for a in g.traffic.agents:
 				if int(a.get("leg", {}).get("wi", -1)) == wi and not a.has("mark") and carries(a, str(j.fac)):

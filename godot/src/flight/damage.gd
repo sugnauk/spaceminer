@@ -500,7 +500,7 @@ func in_space() -> bool:
 func fix_lock(s: Dictionary) -> String:
 	var c := fix_cost(s)
 	if not in_space() and float(g.S.credits) < c:
-		return "Not enough credits for the parts (%s CR)" % g.fmt(c)
+		return "Not enough credits for the parts (₢%s)" % g.fmt(c)
 	return ""
 
 ## The holes cool and run out of air.
@@ -541,7 +541,7 @@ func fix(id: String, free := false) -> bool:
 			g.pilot.st().sub[str(s.key)] = 1.0
 	if not free:
 		var what: String = {"fire": "Fire out", "hole": "Hull breach sealed"}.get(str(s.kind), "%s back on line" % str(s.name).capitalize())
-		g.notify(what + (": -%s CR" % g.fmt(c) if c > 0.0 else ""), Color("#8fe07a"))
+		g.notify(what + (": -₢%s" % g.fmt(c) if c > 0.0 else ""), Color("#8fe07a"))
 	g.audio.play("upgrade" if str(s.kind) != "fire" else "tick", Vector2.ZERO, -4.0)
 	return true
 

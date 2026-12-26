@@ -210,6 +210,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `audio.py`
 - `sound_out.py` (engines, ship and foot guns, hits, moving parts from recordings: `sound_real.py`, `sound_ships.py`, `sound_guns.py`, `sound_special.py` (the gun houses' guns), `sound_abilities.py` (ship abilities), `sound_bosses.py` (bosses on foot), `sound_giants.py` (giant beasts), `sound_rest.py` (menus, loot, doors, mining, footwork, creatures), `sound_kit.py`; cuts and credits in `sound_src/`)
 - `score.py` + `score_epic.py` + `score_places.py` (music)
+- `credit_sign.py` (the credits sign ₢ in the text fonts)
 - `brand*.py` (icon, loading screens, logo)
 - `posters.py` + `posters_ads.py` (painted posters in the same style, no longer hung as adverts; `posters_ads.py` has the words of `ad_signs`)
 - `graffiti.py` (sprayed walls)

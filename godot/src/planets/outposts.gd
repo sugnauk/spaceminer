@@ -165,7 +165,7 @@ func claim_lock(wi := -1) -> String:
 	if g.get("progress") != null and g.progress.has_method("system_open") and not g.progress.system_open(g.db.system_of(wi)):
 		return "Chart this system first"
 	if float(g.S.credits) + 0.01 < claim_cost(wi):
-		return "Needs %s CR" % g.fmt(claim_cost(wi))
+		return "Needs ₢%s" % g.fmt(claim_cost(wi))
 	return ""
 
 func claim(wi := -1) -> bool:
@@ -358,7 +358,7 @@ func place_lock(wi: int, key: String, x: int, y: int) -> String:
 	if (u.life as Vector2i).y > (u.life as Vector2i).x:
 		return "Not enough life support: build life support first"
 	if float(g.S.credits) + 0.01 < float(m.cost):
-		return "Needs %s CR" % g.fmt(float(m.cost))
+		return "Needs ₢%s" % g.fmt(float(m.cost))
 	return ""
 
 func free_spots(wi: int, key: String) -> Array:
@@ -823,7 +823,7 @@ func repelled(wi: int):
 	st().raids_won = int(st().raids_won) + 1
 	var pay: float = g.pay.job_pay(1 + mini(3, g.pay.rank() / 2), 3.0) if g.pay.has_method("job_pay") else 2000.0
 	g.earn(pay)
-	g.notify("Raid beaten off at your outpost: +%s CR in salvage and bounties" % g.fmt(pay), Color("#8fe07a"))
+	g.notify("Raid beaten off at your outpost: +₢%s in salvage and bounties" % g.fmt(pay), Color("#8fe07a"))
 
 ## Raiders the turrets take out before you land.
 func turret_kills(wi: int) -> int:

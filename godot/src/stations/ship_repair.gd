@@ -296,7 +296,7 @@ func near_door(p: Vector2):
 
 func label(s: Dictionary) -> String:
 	var c: float = dm.fix_cost(s)
-	var cost := "  ·  %s CR" % g.fmt(c) if c > 0.0 else ""
+	var cost := "  ·  ₢%s" % g.fmt(c) if c > 0.0 else ""
 	match str(s.kind):
 		"fire":
 			return "{interact} Hold to put the fire out"

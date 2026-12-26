@@ -52,14 +52,14 @@ func build_standing(body: VBoxContainer):
 			led = "Led by %s, fleet under %s" % [pp.name_of(who), pp.name_of(pp.admiral_of(key))]
 			pic = Page.face(pp.name_of(who), pp.role(who), key, 8)
 		var lock: String = fx.gift_lock(key)
-		var gb: Button = ui.btn(("Pay tribute  " if key == "vharr" else "Send gift  ") + g.fmt(fx.gift_cost(key)) + " CR", func(): fx.gift(key), lock != "",
+		var gb: Button = ui.btn(("Pay tribute  " if key == "vharr" else "Send gift  ") + "₢" + g.fmt(fx.gift_cost(key)), func(): fx.gift(key), lock != "",
 			lock if lock != "" else ("Credit tribute calms the Vharr, but never past Unfriendly." if key == "vharr" else "Raises standing by 6."), 8)
 		gb.custom_minimum_size = Vector2(200, 30)
 		gb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		body.add_child(ui.header(str(d.name)))
 		body.add_child(Page.card(ui, ui.content_size().x - 26.0, {"pic": pic, "px": Vector2(84, 84), "col": Color(d.col).lightened(0.2), "title": led, "tag": "%s  %+d" % [fx.tier(key), int(v)],
 			"sub": str(d.desc), "bar": (v + 100.0) / 200.0, "bar_col": Color(d.col).lightened(0.15),
-			"chips": [[str(d.role), ui.C_CYAN], ["%d sector%s held" % [held, "" if held == 1 else "s"], ui.C_DIM], ["Treasury %s CR" % g.fmt(float(fx.econ(key).credits)), ui.C_GOLD]], "acts": [gb]}))
+			"chips": [[str(d.role), ui.C_CYAN], ["%d sector%s held" % [held, "" if held == 1 else "s"], ui.C_DIM], ["Treasury ₢%s" % g.fmt(float(fx.econ(key).credits)), ui.C_GOLD]], "acts": [gb]}))
 		if key == "vharr":
 			var left: float = dp.truce_left()
 			var tl: String = dp.truce_lock()
@@ -72,7 +72,7 @@ func build_standing(body: VBoxContainer):
 				tip += "\nTakes: " + ", ".join(parts)
 			var status := ("TRUCE: %dm %02ds left" % [int(left) / 60, int(left) % 60]) if left > 0.0 else "No truce: Vharr raids possible"
 			body.add_child(ui.hbox([ui.lbl(status, 8, ui.C_GOOD if left > 0.0 else ui.C_BAD),
-				ui.btn(("Extend truce" if left > 0.0 else "Buy a truce") + " with ore tribute  (" + g.fmt(dp.truce_value()) + " CR of ore)", func(): dp.pay_truce(), tl != "", tl if tl != "" else tip, 8)]))
+				ui.btn(("Extend truce" if left > 0.0 else "Buy a truce") + " with ore tribute  (₢" + g.fmt(dp.truce_value()) + " of ore)", func(): dp.pay_truce(), tl != "", tl if tl != "" else tip, 8)]))
 			continue
 		var tr := HBoxContainer.new()
 		for t in dp.TREATIES:
@@ -84,7 +84,7 @@ func build_standing(body: VBoxContainer):
 				b = ui.btn("✓ " + str(t.name) + "  (cancel)", func(): dp.cancel(key, tk), false, str(t.desc) + "\nCancelling costs 5 standing.", 8)
 				b.add_theme_color_override("font_color", ui.C_GOOD)
 			else:
-				b = ui.btn(str(t.name) + "  " + g.fmt(dp.treaty_cost(tk)) + " CR", func(): dp.sign_treaty(key, tk), tlock != "",
+				b = ui.btn(str(t.name) + "  ₢" + g.fmt(dp.treaty_cost(tk)), func(): dp.sign_treaty(key, tk), tlock != "",
 					str(t.desc) + "\nNeeds standing %+d." % int(t.min) + ("\n" + tlock if tlock != "" else ""), 8)
 			tr.add_child(b)
 		body.add_child(tr)
@@ -194,8 +194,8 @@ func build_trade(body: VBoxContainer):
 	top.add_child(Page.card(ui, cw, {"px": Vector2(110, 76), "title": "Freighters", "tag": str(int(tr.st().freighters)), "tag_col": Color.WHITE,
 		"sub": "%d idle, %d units a trip" % [tr.idle(), tr.CAP],
 		"acts": [ui.btn("Build one", func(): tr.buy_freighter(), fl != "", fl if fl != "" else "Each freighter carries %d units a trip." % tr.CAP, 8)],
-		"lines": [[g.fmt(tr.freighter_cost()) + " CR + " + g.db.mats_text(tr.FREIGHTER_MATS), ui.C_GOLD]]}.merged(Models.of("misc", "freighter"))))
-	top.add_child(Page.card(ui, cw, {"col": ui.C_GOLD, "title": "Route income", "tag": "%s CR a minute" % g.fmt(tr.income_rate() * 60.0), "sub": "Paid into each route's home station account"}.merged(Models.of("misc", "coin"))))
+		"lines": [["₢" + g.fmt(tr.freighter_cost()) + " + " + g.db.mats_text(tr.FREIGHTER_MATS), ui.C_GOLD]]}.merged(Models.of("misc", "freighter"))))
+	top.add_child(Page.card(ui, cw, {"col": ui.C_GOLD, "title": "Route income", "tag": "₢%s a minute" % g.fmt(tr.income_rate() * 60.0), "sub": "Paid into each route's home station account"}.merged(Models.of("misc", "coin"))))
 	var gd: Array = []
 	for f in g.ftech.GOODS:
 		gd.append(["%d %s" % [g.ftech.goods_of(f), g.ftech.GOODS[f].name], g.ftech.GOODS[f].col])
@@ -242,7 +242,7 @@ func _route_card(r: Dictionary, w: float) -> Control:
 	var idx: Array = [-1]
 	for i in range(g.db.res_count):
 		if int(g.S.stock[i]) > 0 or int(r.export) == i:
-			items.append("%s (%d, %s CR each)" % [g.db.res(i).name, int(g.S.stock[i]), str(snappedf(tr.unit_price(fac, i), 0.1))])
+			items.append("%s (%d, ₢%s each)" % [g.db.res(i).name, int(g.S.stock[i]), str(snappedf(tr.unit_price(fac, i), 0.1))])
 			idx.append(i)
 	var sel: OptionButton = ui.option(items, maxi(0, idx.find(int(r.export))), func(i): r.export = int(idx[i]))
 	sel.tooltip_text = "What the freighters export"
@@ -250,9 +250,9 @@ func _route_card(r: Dictionary, w: float) -> Control:
 	var merc: Button = ui.btn(("✓ Mercenaries" if bool(r.mercs) else "Hire mercenaries") + "  (%d%% of sales)" % roundi(tr.merc_share() * 100.0), func(): r.mercs = not bool(r.mercs), not mo and not bool(r.mercs),
 		"Rustbanner mercenaries escort the freighters: raids are about a third as likely." if mo else "The Clans hire out mercenaries at standing 0 or better, or with the Mercenary charter.", 8)
 	var cl: String = tr.convoy_lock(r)
-	var convoy: Button = ui.btn("Escort convoy  ~%s CR" % g.fmt(tr.convoy_value(r)), func(): tr.start_convoy(id), cl != "",
+	var convoy: Button = ui.btn("Escort convoy  ~₢%s" % g.fmt(tr.convoy_value(r)), func(): tr.start_convoy(id), cl != "",
 		cl if cl != "" else "Fly with the next freighter to the %s. Raiders will come for it. Delivered, it pays %d%% more, straight to you." % ["port" if int(r.from) == int(r.to) else "jump point", roundi(tr.CONVOY_BONUS * 100.0)], 8)
-	var chips: Array = [_risk_chip(float(rk.risk)), ["%d trips" % int(r.trips), ui.C_CYAN], ["Earned %s CR" % g.fmt(float(r.earned)), ui.C_GOLD], ["+%d %s" % [int(r.goods), g.ftech.GOODS[fac].short], g.ftech.GOODS[fac].col]]
+	var chips: Array = [_risk_chip(float(rk.risk)), ["%d trips" % int(r.trips), ui.C_CYAN], ["Earned ₢%s" % g.fmt(float(r.earned)), ui.C_GOLD], ["+%d %s" % [int(r.goods), g.ftech.GOODS[fac].short], g.ftech.GOODS[fac].col]]
 	if int(r.raids) > 0:
 		chips.append(["%d raids, %d units stolen" % [int(r.raids), int(r.stolen)], ui.C_BAD])
 	var lines: Array = []
@@ -302,8 +302,8 @@ func build_ftech(body: VBoxContainer):
 			else:
 				if fac != "vharr":
 					var bl: String = ft.buy_lock(key)
-					acts.append(ui.btn("Buy " + g.fmt(ft.price(key)) + " CR", func(): ft.buy(key), bl != "", bl if bl != "" else "Buy it outright.", 8))
+					acts.append(ui.btn("Buy ₢" + g.fmt(ft.price(key)), func(): ft.buy(key), bl != "", bl if bl != "" else "Buy it outright.", 8))
 				var rl: String = ft.reverse_lock(key)
-				acts.append(ui.btn("Reverse-engineer %s CR + %d %s" % [g.fmt(float(d.re)), int(d.goods), ft.GOODS[fac].short], func(): ft.reverse_engineer(key), rl != "", rl if rl != "" else "Reverse-engineer it from %s." % ft.GOODS[fac].name, 8))
+				acts.append(ui.btn("Reverse-engineer ₢%s + %d %s" % [g.fmt(float(d.re)), int(d.goods), ft.GOODS[fac].short], func(): ft.reverse_engineer(key), rl != "", rl if rl != "" else "Reverse-engineer it from %s." % ft.GOODS[fac].name, 8))
 			gr.add_child(Page.card(ui, Page.cell_w(gr), {"col": ui.C_GOOD if active else g.factions.color(fac).lightened(0.2), "title": str(d.name),
 				"tag": "FITTED" if active else ("NOT FITTED" if owned else ""), "tag_col": ui.C_GOOD if active else ui.C_GOLD, "sub": str(d.desc), "chips": chips, "acts": acts}.merged(Models.of("tech", key))))

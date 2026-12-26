@@ -130,7 +130,7 @@ class Overlay extends Control:
 		return l
 
 	func refresh():
-		credits.text = g.fmt(float(g.S.credits)) + " CR"
+		credits.text = "₢" + g.fmt(float(g.S.credits))
 		var rent = g.purchases.rentals
 		if rent.has_active():
 			var a: Dictionary = rent.active()
@@ -200,7 +200,7 @@ class Overlay extends Control:
 			var v: Label = UI.wrap_lbl(str(ln[1]), 8, UI.C_CYAN if str(ln[0]) == "Abilities" else UI.C_TEXT, 170)
 			card_box.add_child(UI.hbox([k, v]))
 		var st := Sheet.status(g, i)
-		var price: String = g.fmt(g.hull_cost(i)) + " CR"
+		var price: String = "₢" + g.fmt(g.hull_cost(i))
 		var line := ""
 		match st:
 			"active":
@@ -210,7 +210,7 @@ class Overlay extends Control:
 			"rented":
 				line = "Rented · %dh left" % g.purchases.rentals.hours_left()
 			_:
-				line = "%s  ·  rent %s CR/h" % [price, g.fmt(g.purchases.rentals.fee(i, 1))]
+				line = "%s  ·  rent ₢%s/h" % [price, g.fmt(g.purchases.rentals.fee(i, 1))]
 		card_box.add_child(UI.lbl(line, 8, UI.C_GOLD))
 		var strip := PanelContainer.new()
 		strip.add_theme_stylebox_override("panel", Style.button("pressed", col, 6.0))
@@ -238,7 +238,7 @@ class Overlay extends Control:
 			var col := Sheet.brand_col(g, i)
 			var nm := str(g.db.hull(i).name).to_upper()
 			var st := Sheet.status(g, i)
-			var sub: String = ("YOURS" if st in ["active", "owned"] else ("RENTED" if st == "rented" else g.fmt(g.hull_cost(i)) + " CR"))
+			var sub: String = ("YOURS" if st in ["active", "owned"] else ("RENTED" if st == "rented" else "₢" + g.fmt(g.hull_cost(i))))
 			var w := maxf(f.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, f.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x) + 16.0
 			var r := Rect2(sp - Vector2(w * 0.5, 30), Vector2(w, 28))
 			var lit: bool = room.near is Dictionary and room.near == d
@@ -327,7 +327,7 @@ class Deal extends CharPanels.Base:
 		box.add_child(UI.title_lbl(str(h.name).to_upper(), 16, Color.WHITE))
 		box.add_child(UI.wrap_lbl(str(h.get("desc", "")), 8, UI.C_DIM, 370))
 		var st := Sheet.status(g, i)
-		var st_text: String = {"active": "Your active ship", "owned": "You own this ship", "rented": "Rented: %dh left" % g.purchases.rentals.hours_left()}.get(st, "List price %s CR" % g.fmt(g.hull_cost(i)))
+		var st_text: String = {"active": "Your active ship", "owned": "You own this ship", "rented": "Rented: %dh left" % g.purchases.rentals.hours_left()}.get(st, "List price ₢%s" % g.fmt(g.hull_cost(i)))
 		if st in ["active", "owned"]:
 			var n: int = g.ownership.copies(i)
 			st_text += (" · %d owned" % n if n > 1 else "") + " · insured"
@@ -385,7 +385,7 @@ class Deal extends CharPanels.Base:
 						done("%s is now your active ship" % g.db.hull(i).name))
 			"rented":
 				note("Like it? Buy it outright and the rental ends. No refund on the hire fee.")
-				action("Buy outright · %s CR" % g.fmt(cost), func():
+				action("Buy outright · ₢%s" % g.fmt(cost), func():
 					if g.purchases.rentals.buy_out(i):
 						done("%s bought: it's yours now" % g.db.hull(i).name), not g.industry.can_pay(cost, {}))
 			_:
@@ -394,14 +394,14 @@ class Deal extends CharPanels.Base:
 				var bay: float = g.purchases.bay_fee(i)
 				if bay > 0.0:
 					# v0.177 every ship you buy gets its own bay in your base's hangar
-					note("Your base's hangar builds it a bay: %s CR more, in the price below." % g.fmt(bay))
+					note("Your base's hangar builds it a bay: ₢%s more, in the price below." % g.fmt(bay))
 					cost += bay
-				box.add_child(UI.lbl("Insurance claim if lost: %s CR, %s wait" % [g.fmt(g.purchases.insure_fee(i)), g.ownership.clock(g.ownership.wait_of(i))], 8, UI.C_DIM))
+				box.add_child(UI.lbl("Insurance claim if lost: ₢%s, %s wait" % [g.fmt(g.purchases.insure_fee(i)), g.ownership.clock(g.ownership.wait_of(i))], 8, UI.C_DIM))
 				var can: bool = g.industry.can_pay(cost, {})
-				action("Buy · %s CR" % g.fmt(cost), func():
+				action("Buy · ₢%s" % g.fmt(cost), func():
 					if g.select_hull(i):
 						done("%s purchased: it's waiting in your bay" % g.db.hull(i).name), not can, "" if can else g.industry.missing_text(cost, {}))
-				action("Rent instead · from %s CR/h" % g.fmt(g.purchases.rentals.fee(i, 1)), func(): pick_tab("rent"), false, "", false)
+				action("Rent instead · from ₢%s/h" % g.fmt(g.purchases.rentals.fee(i, 1)), func(): pick_tab("rent"), false, "", false)
 		if st in ["active", "owned"]:
 			build_spare(i)
 
@@ -413,7 +413,7 @@ class Deal extends CharPanels.Base:
 			return
 		if st == "rented":
 			note("Rented: %dh left. Extend it, or hand it back early here (no refund)." % rent.hours_left(), UI.C_GOLD)
-		note("%d%% of the price per in-game hour (%d minutes of play), 1 to 24 hours. The ship goes back on its own when the time is up: at once if you're docked, otherwise when you next dock (you get a warning and can fly home first). Rented ships can't be sold, insured or customised. Losing one costs half its price (%s CR)." % [int(rent.SHARE * 100.0), int(rent.HOUR_S / 60.0), g.fmt(rent.penalty(i))])
+		note("%d%% of the price per in-game hour (%d minutes of play), 1 to 24 hours. The ship goes back on its own when the time is up: at once if you're docked, otherwise when you next dock (you get a warning and can fly home first). Rented ships can't be sold, insured or customised. Losing one costs half its price (₢%s)." % [int(rent.SHARE * 100.0), int(rent.HOUR_S / 60.0), g.fmt(rent.penalty(i))])
 		row([UI.btn("−", func():
 				hours = maxi(rent.MIN_HOURS, hours - 1)
 				rebuild()),
@@ -432,7 +432,7 @@ class Deal extends CharPanels.Base:
 				rebuild())])
 		var lk: String = rent.lock(i, hours)
 		var label := ("Extend %dh" if st == "rented" else "Rent for %dh") % hours
-		action("%s · %s CR" % [label, g.fmt(rent.fee(i, hours))], func():
+		action("%s · ₢%s" % [label, g.fmt(rent.fee(i, hours))], func():
 			if rent.rent(i, hours):
 				room.on_deal(d)
 				rebuild(), lk != "", lk)
@@ -464,7 +464,7 @@ class Deal extends CharPanels.Base:
 		var sc: float = ow.spare_cost(i)
 		var lk: String = ow.spare_lock(i)
 		note("You own %d. Buy more to fly as spares or deck out a capital's hangar: they launch as your wingmen in a fight." % ow.copies(i))
-		action("Buy another · %s CR" % g.fmt(sc), func():
+		action("Buy another · ₢%s" % g.fmt(sc), func():
 			if ow.buy_spare(i):
 				room.on_deal(d)
 				rebuild(), lk != "" or not g.industry.can_pay(sc, {}), lk)
@@ -473,7 +473,7 @@ class Deal extends CharPanels.Base:
 		var UI = g.ui
 		var ow = g.ownership
 		var fee: float = g.purchases.insure_fee(i)
-		note("Every ship you own is insured. If one is destroyed a claim opens: %s CR (a tenth of its price) and it is back at your base in %s of play. A rush at twice the fee halves the wait." % [g.fmt(fee), ow.clock(ow.wait_of(i))])
+		note("Every ship you own is insured. If one is destroyed a claim opens: ₢%s (a tenth of its price) and it is back at your base in %s of play. A rush at twice the fee halves the wait." % [g.fmt(fee), ow.clock(ow.wait_of(i))])
 		match st:
 			"rented":
 				note("Rented ships are covered by the hire firm. Lose one and you pay half its price.", UI.C_BAD)
@@ -483,13 +483,13 @@ class Deal extends CharPanels.Base:
 				for c in ow.claims_of(i):
 					var cc: Dictionary = c
 					if not bool(cc.paid):
-						action("Pay claim · %s CR" % g.fmt(float(cc.fee)), func():
+						action("Pay claim · ₢%s" % g.fmt(float(cc.fee)), func():
 							if ow.pay(cc):
 								rebuild(), float(g.S.credits) < float(cc.fee), "Not enough credits" if float(g.S.credits) < float(cc.fee) else "")
 					else:
 						note("In a claim: back in %s" % ow.clock(float(cc.left)), UI.C_GOLD)
 						var lk: String = ow.rush_lock(cc)
-						action("Rush · %s CR" % g.fmt(ow.rush_fee(cc)), func():
+						action("Rush · ₢%s" % g.fmt(ow.rush_fee(cc)), func():
 							if ow.rush(cc):
 								rebuild(), lk != "", lk)
 				if ow.claims_of(i).is_empty():
@@ -594,7 +594,7 @@ class Desk extends CharPanels.Base:
 			for i in rows:
 				var h: Dictionary = g.db.hull(i)
 				var st := Sheet.status(g, i)
-				var tag: String = {"active": "ACTIVE", "owned": "owned", "rented": "rented"}.get(st, g.fmt(g.hull_cost(i)) + " CR")
+				var tag: String = {"active": "ACTIVE", "owned": "owned", "rented": "rented"}.get(st, "₢" + g.fmt(g.hull_cost(i)))
 				var b: Button = Kiosk.list_row(g, "%s  ·  %s %s  ·  %s" % [str(h.name), str(h.get("cls", "S")), str(h.get("role", "")), tag], "", Style.GOLD, zc, i == cur, func(): pick(i))
 				if g.touch:
 					box.add_child(b)

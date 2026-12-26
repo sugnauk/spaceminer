@@ -124,7 +124,7 @@ class House extends "res://src/stations/char_panels.gd".Base:
 		for k in back.goods():
 			var why: String = g.btrade.house_lock(k)
 			var now_: String = g.highs.lock(k)
-			var cost := "%s CR" % g.fmt(g.btrade.house_price(k))
+			var cost := "₢%s" % g.fmt(g.btrade.house_price(k))
 			var a: Button = g.ui.btn("Pocket one: %s" % cost if why == "" else why, _buy.bind(k, false), why != "", "", 8)
 			var b: Button = g.ui.btn("Take it here" if now_ == "" else now_, _buy.bind(k, true), why != "" or now_ != "", "", 8)
 			Fence.ware(self, stage, k, [str(g.boosts.ITEMS[k].desc)], [a, b])

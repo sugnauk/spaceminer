@@ -530,6 +530,6 @@ func draw_fx(ci: CanvasItem):
 	while px > 11 and font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > bw:
 		px -= 1
 	ci.draw_string(font, Vector2(-bw / 2, -hw(45.0)), nm, HORIZONTAL_ALIGNMENT_CENTER, bw, px, ink)
-	var line: String = "SOLD" if str(l.to) not in ["", "none", "back"] else "NOT SOLD" if str(l.to) != "" else g.fmt(float(bid.price) if live else g.auctions.open_price(l)) + " CR"
+	var line: String = "SOLD" if str(l.to) not in ["", "none", "back"] else "NOT SOLD" if str(l.to) != "" else "₢" + g.fmt(float(bid.price) if live else g.auctions.open_price(l))
 	ci.draw_string(font, Vector2(-bw / 2, -hw(13.0)), line, HORIZONTAL_ALIGNMENT_CENTER, bw, 28, Color(hot, 0.7 + 0.3 * absf(sin(t * 6.0))) if live and call_t < 0.5 else hot)
 	ci.draw_set_transform(Vector2.ZERO)

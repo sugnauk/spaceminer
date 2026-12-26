@@ -61,5 +61,6 @@ tools/test.sh galaxy.test_strategy   # one suite in one group
 
 ## Conventions
 
+- Amounts of credits: `"₢%s" % g.fmt(x)`, the sign before the number, never "CR" (glyph: `tools/credit_sign.py`).
 - **Every PR adds `changes/<topic>.md`** with `bump: patch` (fix, small change) or `bump: minor` (stage or feature) and one short player-facing line per change, starting with `- `. Don't touch the version or `CHANGELOG.md`: on merge, `release.yml` bumps the version, writes the changelog, tags, publishes the GitHub release and redeploys Pages.
 - Work is tracked as GitHub issues with `area:` labels (`CONTRIBUTING.md`). PR body: `Closes #<issue>`.

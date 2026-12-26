@@ -18,7 +18,7 @@ func rebuild():
 	if d == null:
 		box.add_child(g.ui.btn("Close", close))
 		return
-	box.add_child(g.ui.lbl("You have %s CR" % g.fmt(float(g.S.credits)), 8, g.ui.C_GOLD))
+	box.add_child(g.ui.lbl("You have ₢%s" % g.fmt(float(g.S.credits)), 8, g.ui.C_GOLD))
 	list_stage().begin()
 	for c in Decor.CATS:
 		box.add_child(HSeparator.new())
@@ -31,7 +31,7 @@ func rebuild():
 			name.tooltip_text = str(inf.get("desc", ""))
 			name.mouse_filter = Control.MOUSE_FILTER_PASS
 			var own := int(d.total(key))
-			var pr: Label = g.ui.lbl("%s CR%s" % [g.fmt(d.price(key)), ("  ·  own %d" % own) if own > 0 else ""], 8, g.ui.C_DIM)
+			var pr: Label = g.ui.lbl("₢%s%s" % [g.fmt(d.price(key)), ("  ·  own %d" % own) if own > 0 else ""], 8, g.ui.C_DIM)
 			pr.custom_minimum_size = Vector2(100, 0)
 			var short: bool = float(g.S.credits) < d.price(key)
 			# the piece itself

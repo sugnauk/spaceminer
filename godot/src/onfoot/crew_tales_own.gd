@@ -164,7 +164,7 @@ const OWN := {
 		"choice": [
 			{"say": "Pay them. Every envelope", "does": "Your ship is mended free at the Abandoned Works, for good", "after": ["Tock walked down the street and knocked on every door. One man read the date on his envelope and laughed until he had to sit down. They say your ship will never pay for a rivet at the Works again. Tock was on time, captain. Tock was only nineteen years late."],
 				"home": ["Tock has stopped looking for a clock that is right. Tock has one.", "A lady in Lights-On sends Tock a card every payday. It has a cat on it."]},
-			{"say": "Stop the clock. We keep it", "does": "The whole vault: {vault} CR", "after": ["Tock has stopped the clock. It says one minute past. That is the latest it has ever been. The envelopes were heavy. Tock took the names off first, and has kept them, in order."],
+			{"say": "Stop the clock. We keep it", "does": "The whole vault: ₢{vault}", "after": ["Tock has stopped the clock. It says one minute past. That is the latest it has ever been. The envelopes were heavy. Tock took the names off first, and has kept them, in order."],
 				"home": ["One minute past is also a time. Tock is getting used to it.", "Tock bought a very small clock with Tock's share. It is wrong. Tock likes it."]}],
 	},
 	"sparrow": {
@@ -209,8 +209,8 @@ const OWN := {
 		}],
 		"end": ["So. She's mine again. Haddon's man had to sign it over, and I made him use his good pen.", "Here's the thing. There's work for a small freighter out of Free Port. I could captain her. I'd fly for you, proper cut of every run, but I wouldn't be here. Or I sell her to someone who'll love her, and I stay in this seat, which I also love. I keep nearly deciding. You say."],
 		"choice": [
-			{"say": "Go and be a captain", "leaves": true, "does": "Sparrow leaves your crew, and the Little Auk pays you {haul} CR after every {every} minutes you play", "after": ["Oh, don't you dare look at me like that. I'll be on the radio every week, and you'll be sick of me. Captain Sparrow. No. Captain of the Little Auk. Thank you. Thank you for my ship."], "home": []},
-			{"say": "Stay. Sell her well", "does": "The Little Auk sells for {sale} CR, and Sparrow stays", "after": ["Good. I hoped it'd be you who said it. She's gone to a family with a girl who asked what the box was for. I told her. Budge up, that's my seat."],
+			{"say": "Go and be a captain", "leaves": true, "does": "Sparrow leaves your crew, and the Little Auk pays you ₢{haul} after every {every} minutes you play", "after": ["Oh, don't you dare look at me like that. I'll be on the radio every week, and you'll be sick of me. Captain Sparrow. No. Captain of the Little Auk. Thank you. Thank you for my ship."], "home": []},
+			{"say": "Stay. Sell her well", "does": "The Little Auk sells for ₢{sale}, and Sparrow stays", "after": ["Good. I hoped it'd be you who said it. She's gone to a family with a girl who asked what the box was for. I told her. Budge up, that's my seat."],
 				"home": ["Got a picture of the Auk. They've painted her yellow. She suits it.", "I kept the box. It's under my chair. You never know."]}],
 	},
 	"gus": {
@@ -502,7 +502,7 @@ const OWN := {
 		"choice": [
 			{"say": "A cutting for every station", "does": "Hurt crew mend twice as fast, for good", "after": ["I have a hundred and twelve little pots, and nobody can get into the mess. They will go out with anybody who has a window. When one of ours is hurt, wherever it is, somebody will have a Thursday."],
 				"home": ["Somebody at Free Port wrote to say that theirs has flowered. They sent a drawing. It is a very good drawing.", "I am never in a hurry, and still it all seems to get done. I wonder who is doing it."]},
-			{"say": "Sign with Meridian", "does": "Meridian pays you {licence} CR after every {every} minutes you play", "after": ["He had brought a pen, but I had grown one. The money is for the ship. I only asked for two things. They must talk to them, and they must call it Thursday."],
+			{"say": "Sign with Meridian", "does": "Meridian pays you ₢{licence} after every {every} minutes you play", "after": ["He had brought a pen, but I had grown one. The money is for the ship. I only asked for two things. They must talk to them, and they must call it Thursday."],
 				"home": ["There is a Thursday in every shop now. I bought one, to be polite.", "The Meridian man sends me questions about watering. I think he is becoming fond of them."]}],
 	},
 	"velvet": {
@@ -545,11 +545,11 @@ const OWN := {
 			"won": "And they've all sat down! Together! Dame Persis is pouring. I do love it when people come round to one another.",
 			"lost": "We'll call that a first viewing. They'll be back. They always come back, it's a lovely moon.",
 		}],
-		"end": ["Well, here's the thing. They like each other now, and they've been terribly decent, and it's left me feeling something. I had it looked at. Apparently it's guilt.", "I could pay them back. All three. It would cost you {repay} CR, darling, because I spent mine. But there isn't a trader anywhere who wouldn't hear that Velvet Pryce gave money back. Or, and hear me out, Felix Haddon rang. He's always wanted a moon. He's never asked a single question about it, and he's got {fourth} CR in his other hand."],
+		"end": ["Well, here's the thing. They like each other now, and they've been terribly decent, and it's left me feeling something. I had it looked at. Apparently it's guilt.", "I could pay them back. All three. It would cost you ₢{repay}, darling, because I spent mine. But there isn't a trader anywhere who wouldn't hear that Velvet Pryce gave money back. Or, and hear me out, Felix Haddon rang. He's always wanted a moon. He's never asked a single question about it, and he's got ₢{fourth} in his other hand."],
 		"choice": [
-			{"say": "Pay them all back", "does": "Costs you {repay} CR, and everything you sell fetches 4 CR more in every 100, for good", "after": ["I did it. In person. My hand shook. The Commodore cried, of course. Do you know, word had got round before I reached the lift? Somebody called me honest. I've had to sit down. They'll give you a better price now on simply anything."],
+			{"say": "Pay them all back", "does": "Costs you ₢{repay}, and everything you sell fetches ₢4 more in every 100, for good", "after": ["I did it. In person. My hand shook. The Commodore cried, of course. Do you know, word had got round before I reached the lift? Somebody called me honest. I've had to sit down. They'll give you a better price now on simply anything."],
 				"home": ["I've put the moon in my will. I haven't said whose name. Let them all be nice to me.", "I told somebody the truth about a crate of lemons today. It went very well. I may do it again."]},
-			{"say": "Sell it to Haddon", "does": "Felix Haddon pays you {fourth} CR for the moon", "after": ["Four times! Oh, he signed so beautifully. He's going to have a sign put up. The other three have gone in together to buy it from him, and I've offered to handle the sale."],
+			{"say": "Sell it to Haddon", "does": "Felix Haddon pays you ₢{fourth} for the moon", "after": ["Four times! Oh, he signed so beautifully. He's going to have a sign put up. The other three have gone in together to buy it from him, and I've offered to handle the sale."],
 				"home": ["Felix sent a picture of his moon. He's cropped out the town. I haven't the heart.", "One careful owner, darling. At a time."]}],
 	},
 	"nightshift": {

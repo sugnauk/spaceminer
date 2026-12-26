@@ -159,7 +159,7 @@ func broke(r: Dictionary, how: String):
 	if k == "wreck" and how != "blown":
 		var cr: float = g.pay.tidy(g.pay.rate(g.pay.flying_rank()) * (1.6 if how == "clean" else 0.6))
 		g.earn(cr)
-		g.notify("Out of the old ship's safe: +%s CR" % g.fmt(cr), row.col)
+		g.notify("Out of the old ship's safe: +₢%s" % g.fmt(cr), row.col)
 	if got == 0:
 		g.notify("Nothing of the %s was left whole. A clean break saves it." % str(row.name).to_lower(), Color("#ff5468"))
 	g.S.stats["odd_" + k] = int(g.S.stats.get("odd_" + k, 0)) + 1

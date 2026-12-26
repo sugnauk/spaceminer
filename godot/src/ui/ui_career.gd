@@ -33,7 +33,7 @@ func build_trade(body: VBoxContainer):
 	body.add_child(ui.header(sname))
 	var used: int = m.used()
 	body.add_child(Page.tiles(ui, [["HOLD", "%d / %d" % [used, m.hold_cap()], float(used) / maxf(1.0, float(m.hold_cap())), Style.CYAN],
-		["CARGO VALUE", g.fmt(m.hold_value()) + " CR", -1.0, Style.GOLD],
+		["CARGO VALUE", "₢" + g.fmt(m.hold_value()), -1.0, Style.GOLD],
 		["DOCKING", "Docked" if at else "Not docked", -1.0, Style.GOOD if at else Style.BAD]], 140.0))
 	if not at:
 		body.add_child(ui.lbl("Fly to the station hub to trade.", 8, Style.DIM))
@@ -56,7 +56,7 @@ func build_trade(body: VBoxContainer):
 				continue
 			var lock: String = ind.hold_lock(i) if at else "Dock to sell"
 			og.add_child(Page.card(ui, Page.cell_w(og), {"col": Color(str(g.db.res(i).get("color", "#9fb4c8"))), "title": str(g.db.res(i).name), "tag": "×%d" % n,
-				"sub": "Sell at your bay" if lock == "" else lock, "chips": ([["%s CR each" % g.fmt(ind.hold_price(i)), Style.GOLD]] if lock == "" else []) + ([["%d refined" % int(g.refinery.refined(i).n), Style.GOOD]] if int(g.refinery.refined(i).n) > 0 else []),
+				"sub": "Sell at your bay" if lock == "" else lock, "chips": ([["₢%s each" % g.fmt(ind.hold_price(i)), Style.GOLD]] if lock == "" else []) + ([["%d refined" % int(g.refinery.refined(i).n), Style.GOOD]] if int(g.refinery.refined(i).n) > 0 else []),
 				"acts": _refine_acts(i) if at else []}.merged(Models.res(g, i))))
 	_batches(body)
 	# task 8.1: goods grouped by tier, each with the station's stock
@@ -75,15 +75,15 @@ func build_trade(body: VBoxContainer):
 	var hv: float = m.hold_value()
 	if hv > 0.0:
 		var ins: float = float(m.st().insured)
-		body.add_child(ui.hbox([ui.lbl("Insured for %s CR" % g.fmt(ins) if ins > 0.0 else "Cargo not insured", 8, ui.C_TEXT),
-			ui.btn("Insure cargo: %s CR" % g.fmt(roundf(hv * m.INSURE_RATE)), func(): m.insure(), ins >= hv or m.insure_lock() != "", m.insure_lock() if m.insure_lock() != "" else "Pays out 80% of the value if your ship is destroyed", 8)]))
+		body.add_child(ui.hbox([ui.lbl("Insured for ₢%s" % g.fmt(ins) if ins > 0.0 else "Cargo not insured", 8, ui.C_TEXT),
+			ui.btn("Insure cargo: ₢%s" % g.fmt(roundf(hv * m.INSURE_RATE)), func(): m.insure(), ins >= hv or m.insure_lock() != "", m.insure_lock() if m.insure_lock() != "" else "Pays out 80% of the value if your ship is destroyed", 8)]))
 	# contracts
 	body.add_child(ui.header("Cargo contracts"))
 	var cg := Page.grid(ui, 380.0, 3)
 	var cw := Page.cell_w(cg)
 	for j in m.st().jobs:
 		var tl: float = m.time_left(j)
-		cg.add_child(Page.card(ui, cw, {"col": Style.GOOD, "title": "%d %s" % [int(j.n), m.load_name(j)], "tag": g.fmt(m.payout(j)) + " CR", "tag_col": Style.GOLD,
+		cg.add_child(Page.card(ui, cw, {"col": Style.GOOD, "title": "%d %s" % [int(j.n), m.load_name(j)], "tag": "₢" + g.fmt(m.payout(j)), "tag_col": Style.GOLD,
 			"sub": "To %s" % g.universe.station_name(int(j.to)), "chips": [["ACTIVE", Style.GOOD]] + ([["%ds left" % int(tl), Style.BAD if tl < 60.0 else Style.GOLD]] if tl < INF else [])}.merged(_load_model(j))))
 	if at:
 		for o in m.offers(si):
@@ -94,7 +94,7 @@ func build_trade(body: VBoxContainer):
 			if str(o.twist) == "smuggle" and g.get("smuggling") != null:
 				lines.append([g.smuggling.run_text(o), Style.DIM])
 			var no_room: bool = (m.smuggle_room() if str(o.twist) == "smuggle" else m.room()) < int(o.n)
-			cg.add_child(Page.card(ui, cw, {"title": "%d %s" % [int(o.n), m.load_name(o)], "tag": g.fmt(float(o.pay)) + " CR", "tag_col": Style.GOLD,
+			cg.add_child(Page.card(ui, cw, {"title": "%d %s" % [int(o.n), m.load_name(o)], "tag": "₢" + g.fmt(float(o.pay)), "tag_col": Style.GOLD,
 				"sub": "To %s" % g.universe.station_name(int(o.to)), "lines": lines,
 				"chips": [["%d jump%s" % [int(o.hops), "" if int(o.hops) == 1 else "s"], Style.CYAN]] + ([[tw, Style.GOLD]] if tw != "" else []),
 				"acts": [ui.btn("Accept", func(): m.accept(int(o.id)), no_room, "Not enough room in the hold" if no_room else "", 8)]}.merged(_load_model(o))))
@@ -139,9 +139,9 @@ func _deals(body: VBoxContainer):
 		var to: String = "here" if int(d.sell) == here else "at " + g.universe.station_name(int(d.sell))
 		var go: int = int(d.buy) if int(d.buy) != here and int(m.st().hold.get(str(d.k), 0)) <= 0 else int(d.sell)
 		var n: int = mini(m.room(), int(d.stock))
-		var c := Page.card(ui, Page.cell_w(gr), {"col": Style.GOLD, "title": m.goods_name(str(d.k)), "tag": "+%s CR each" % g.fmt(float(d.pays) - float(d.cost)), "tag_col": Style.GOOD,
+		var c := Page.card(ui, Page.cell_w(gr), {"col": Style.GOLD, "title": m.goods_name(str(d.k)), "tag": "+₢%s each" % g.fmt(float(d.pays) - float(d.cost)), "tag_col": Style.GOOD,
 			"sub": g.deals.clock(d),
-			"lines": [["Buy %s for %s CR" % [from, g.fmt(float(d.cost))], Style.CYAN], ["Sell %s for %s CR" % [to, g.fmt(float(d.pays))], Style.GOLD]],
+			"lines": [["Buy %s for ₢%s" % [from, g.fmt(float(d.cost))], Style.CYAN], ["Sell %s for ₢%s" % [to, g.fmt(float(d.pays))], Style.GOLD]],
 			"chips": [["%s: %s" % ["Too much of it" if glut else str(m.EVENT_NAMES.get(str(d.kind), str(d.kind).capitalize())), g.universe.station_name(int(d.buy if glut else d.sell))], Style.DIM], ["%d jump%s" % [int(d.hops), "" if int(d.hops) == 1 else "s"], Style.DIM]],
 			"acts": ([ui.btn("Buy %d" % n, func(): m.buy(str(d.k), n), n <= 0, "No room in the hold" if n <= 0 else "", 8)] if int(d.buy) == here and m.docked() else [])
 				+ ([ui.btn("Show on the map", func(): _show_system(go), false, "", 8)] if go != here else [])}.merged(Models.of("goods", str(d.k))))
@@ -169,7 +169,7 @@ func _refine_acts(i: int) -> Array:
 	for how in rf.WAYS:
 		var p: Dictionary = rf.plan(i, how)
 		out.append(ui.btn("%s: +%d%%, %d min" % [rf.WAYS[how].name, roundi((float(rf.WAYS[how].pay) - 1.0) * 100.0), ceili(float(p.t) / 60.0)], func(): rf.start(i, how), no != "", no if no != "" else
-			"%d raw units become %d. They sell for about %s CR here, against %s CR raw." % [int(p.raw), int(p.n), g.fmt(roundf(float(p.cr))), g.fmt(roundf(float(p.was)))], 8))
+			"%d raw units become %d. They sell for about ₢%s here, against ₢%s raw." % [int(p.raw), int(p.n), g.fmt(roundf(float(p.cr))), g.fmt(roundf(float(p.was)))], 8))
 	return out
 
 func _batches(body: VBoxContainer):
@@ -233,7 +233,7 @@ func _good_card(k: String, si: int, at: bool, w: float) -> PanelContainer:
 	return Page.card(ui, w, {"px": Vector2(92, 78), "col": col, "title": str(m.GOODS[k].name),
 		"tag": ("Sells at %s" % g.fmt(bp)) if bp > 0.0 else (("Buys at %s" % g.fmt(sp)) if sp > 0.0 else ""), "tag_col": Style.CYAN if bp > 0.0 else Style.GOLD,
 		"bar": stock / maxf(1.0, stock + float(room)), "chips": chips, "lines": lines, "acts": acts,
-		"tip": "Usual price %s CR. The bar is how full the station's store is." % g.fmt(base)}.merged(Models.of("goods", k)))
+		"tip": "Usual price ₢%s. The bar is how full the station's store is." % g.fmt(base)}.merged(Models.of("goods", k)))
 
 # ------------------------------------------------------------- pilot record
 
@@ -251,7 +251,7 @@ func build_career(body: VBoxContainer):
 	body.add_child(Page.tiles(ui, items))
 	var rc: float = pl.repair_cost()
 	if rc > 0.0:
-		body.add_child(ui.btn("Full station repair: %s CR" % g.fmt(rc), func(): pl.repair_all(), not g.fuel.at_station(), "Dock at a station to repair", 8))
+		body.add_child(ui.btn("Full station repair: ₢%s" % g.fmt(rc), func(): pl.repair_all(), not g.fuel.at_station(), "Dock at a station to repair", 8))
 		body.add_child(ui.lbl("Or fix each spot yourself aboard your ship in the hangar for 60% of its share.", 8, ui.C_DIM))
 	if not g.ship.guns(true).is_empty():
 		var idle := 0
@@ -261,7 +261,7 @@ func build_career(body: VBoxContainer):
 		if pl.rented():
 			body.add_child(ui.lbl("Robot pilots are manning your other turrets until you dock", 8, ui.C_CYAN))
 		elif idle > 0:
-			body.add_child(ui.btn("Rent robot turret pilots for %d turret%s: %s CR (until you next dock)" % [idle, "" if idle == 1 else "s", g.fmt(g.ship.crew_fee())], func(): pl.rent_crew(); ui.refresh(), not g.fuel.at_station(), "Dock at a station to hire turret pilots", 8))
+			body.add_child(ui.btn("Rent robot turret pilots for %d turret%s: ₢%s (until you next dock)" % [idle, "" if idle == 1 else "s", g.fmt(g.ship.crew_fee())], func(): pl.rent_crew(); ui.refresh(), not g.fuel.at_station(), "Dock at a station to hire turret pilots", 8))
 	body.add_child(ui.header("Career so far"))
 	var gr := Page.grid(ui, 380.0, 3)
 	for e in RECORDS:
@@ -289,7 +289,7 @@ func build_companions(body: VBoxContainer):
 		body.add_child(Page.intro(ui, "Bots follow you on foot and crew your ship for free: gunner, engineer or co-pilot. Sold at BOLT & BEEP on any station's Promenade."))
 		var bg := Page.grid(ui, 240.0, 3)
 		for k in cm.ORDER:
-			bg.add_child(Page.card(ui, Page.cell_w(bg), {"px": Vector2(84, 84), "title": str(cm.KINDS[k].get("name", str(k).capitalize())), "tag": g.fmt(cm.KINDS[k].price) + " CR", "tag_col": Style.GOLD, "sub": str(cm.KINDS[k].get("desc", ""))}.merged(Models.pic(str(cm.KINDS[k].model)))))
+			bg.add_child(Page.card(ui, Page.cell_w(bg), {"px": Vector2(84, 84), "title": str(cm.KINDS[k].get("name", str(k).capitalize())), "tag": "₢" + g.fmt(cm.KINDS[k].price), "tag_col": Style.GOLD, "sub": str(cm.KINDS[k].get("desc", ""))}.merged(Models.pic(str(cm.KINDS[k].model)))))
 		body.add_child(bg)
 		return
 	var ts: Array = g.ship.guns(true)
@@ -325,7 +325,7 @@ func build_companions(body: VBoxContainer):
 				ui.btn("Engineer", func(): cm.assign_job(bid, "engineer"); ui.refresh(), job == "engineer", "Patches damaged systems in flight", 8),
 				ui.btn("Co-pilot", func(): cm.assign_job(bid, "copilot"); ui.refresh(), job == "copilot", "Takes the helm and drops flares against missiles", 8),
 				ui.btn("Off duty", func(): cm.unassign(bid); ui.refresh(), job == "" and int(b.get("hull", -1)) < 0, "No job aboard", 8),
-				ui.btn("Chip: %s CR" % g.fmt(cp) if cp > 0.0 else "Chips maxed", func(): cm.buy_chip(bid); ui.refresh(), cp <= 0.0 or float(g.S.credits) < cp, "Better at every job: +10% aim, faster repairs, quicker flares", 8)]}.merged(Models.pic(str(cm.kind_of(b).model)))))
+				ui.btn("Chip: ₢%s" % g.fmt(cp) if cp > 0.0 else "Chips maxed", func(): cm.buy_chip(bid); ui.refresh(), cp <= 0.0 or float(g.S.credits) < cp, "Better at every job: +10% aim, faster repairs, quicker flares", 8)]}.merged(Models.pic(str(cm.kind_of(b).model)))))
 	var fn := "Nobody"
 	if not cm.active().is_empty():
 		fn = str(cm.active().name)
@@ -360,11 +360,11 @@ func build_plots(body: VBoxContainer):
 		if pp.concession(wi, k):
 			var kk := k
 			var lock: String = pp.licence_lock(wi, k)
-			d.acts = [ui.btn(("Renew" if pp.licensed(wi, k) else "Licence") + ": %s CR" % g.fmt(pp.licence_fee(wi, k)), func(): pp.buy_licence(wi, kk); ui.refresh(), lock != "", lock if lock != "" else "Mine this plot by right for %d hours" % int(pp.LIC_TIME / 3600.0), 8)]
+			d.acts = [ui.btn(("Renew" if pp.licensed(wi, k) else "Licence") + ": ₢%s" % g.fmt(pp.licence_fee(wi, k)), func(): pp.buy_licence(wi, kk); ui.refresh(), lock != "", lock if lock != "" else "Mine this plot by right for %d hours" % int(pp.LIC_TIME / 3600.0), 8)]
 		gr.add_child(Page.card(ui, Page.cell_w(gr), d))
 	body.add_child(ui.header("Mining contracts"))
 	var mg := Page.grid(ui, 300.0, 4)
 	for o in pp.offers(wi):
-		mg.add_child(Page.card(ui, Page.cell_w(mg), {"col": Color("#c78bff"), "title": "Mine %d units" % int(o.n), "tag": g.fmt(float(o.pay)) + " CR", "tag_col": Style.GOLD,
+		mg.add_child(Page.card(ui, Page.cell_w(mg), {"col": Color("#c78bff"), "title": "Mine %d units" % int(o.n), "tag": "₢" + g.fmt(float(o.pay)), "tag_col": Style.GOLD,
 			"sub": "Plot %d" % (int(o.k) + 1), "acts": [ui.btn("Accept", func(): pp.accept(int(o.id)), false, "", 8)]}.merged(Models.res(g, Models.Job._plot_ore(g, o)))))
 	body.add_child(mg)

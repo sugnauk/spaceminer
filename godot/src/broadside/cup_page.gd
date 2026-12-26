@@ -73,7 +73,7 @@ func layout():
 	if b.at_cup and bool(cu["in"]) and who != "":
 		row.add_child(Look.action_bar(g, "Play %s" % str(People.who(who).name), func(): b.deal(who, 0, cup.deal_seed(), int(cu.n)), b.TINT))
 	elif b.at_cup and not bool(cu["in"]):
-		var q = Look.action_bar(g, "Sit down: %s cr" % _num(int(cup.kind().fee)), _enter, b.TINT)
+		var q = Look.action_bar(g, "Sit down: ₢%s" % _num(int(cup.kind().fee)), _enter, b.TINT)
 		q.disabled = not cup.can_enter()
 		row.add_child(q)
 	row.add_child(Look.action_bar(g, "Get up", b.close, b.TINT, "", false))
@@ -170,7 +170,7 @@ func _table():
 	var kind: Dictionary = Cup.KINDS[cu.kind]
 	Look.shout(c, Vector2(18, 33), str(kind.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Look.col("head"), k)
 	Card.ink(c, Look.FACE, Vector2(18, 48), g.universe.station_name(int(cu.si)), HORIZONTAL_ALIGNMENT_LEFT, -1, 9.5, Look.col("dim"), k)
-	Card.ink(c, Look.FACE, Vector2(f.x - 218, 33), "%s cr to the winner" % _num(int(kind.purse)), HORIZONTAL_ALIGNMENT_RIGHT, 200, 12, Look.col("ink"), k)
+	Card.ink(c, Look.FACE, Vector2(f.x - 218, 33), "₢%s to the winner" % _num(int(kind.purse)), HORIZONTAL_ALIGNMENT_RIGHT, 200, 12, Look.col("ink"), k)
 	Card.ink(c, Look.FACE, Vector2(f.x - 218, 48), "and the card below the cup", HORIZONTAL_ALIGNMENT_RIGHT, 200, 9.5, Look.col("dim"), k)
 	for r in range(2):               # the lines first
 		var l: Array = cup.round_(r)

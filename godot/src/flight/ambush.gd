@@ -288,13 +288,13 @@ func prompt(out_: Dictionary):
 	match str(ev.stage):
 		"prompt":
 			out_.title = "SNARED  ·  %s%s" % ["" if ev.has("boss") or hunting() else "CAPTAIN ", str(ev.who).to_upper()]
-			out_.body = "%s, %d ships. They hold your drive and want %s." % [str(CREWS[ev.crew].name), left, "%s CR" % g.fmt(ev.toll) if ev.toll > 0.0 else "your ship"]
+			out_.body = "%s, %d ships. They hold your drive and want %s." % [str(CREWS[ev.crew].name), left, "₢%s" % g.fmt(ev.toll) if ev.toll > 0.0 else "your ship"]
 			if hunting():
-				out_.body = "A bounty hunter, %d ships, over %s. %s" % [left, str(te.st().debt.why), "%s CR settles it for good." % g.fmt(ev.toll) if ev.toll > 0.0 else "They want your ship."]
+				out_.body = "A bounty hunter, %d ships, over %s. %s" % [left, str(te.st().debt.why), "₢%s settles it for good." % g.fmt(ev.toll) if ev.toll > 0.0 else "They want your ship."]
 			elif ev.has("boss"):
-				out_.body = "Wanted across the sector, and it's your ship they picked: %d ships. Cripple theirs and you can board it.%s" % [left, " Or pay %s CR." % g.fmt(ev.toll) if ev.toll > 0.0 else ""]
+				out_.body = "Wanted across the sector, and it's your ship they picked: %d ships. Cripple theirs and you can board it.%s" % [left, " Or pay ₢%s." % g.fmt(ev.toll) if ev.toll > 0.0 else ""]
 			out_.yes = "Fight"
-			out_.no = "Pay %s CR" % g.fmt(ev.toll) if ev.toll > 0.0 else "Run for it"
+			out_.no = "Pay ₢%s" % g.fmt(ev.toll) if ev.toll > 0.0 else "Run for it"
 			if not bait().is_empty():
 				out_.alt = "Dump cargo"
 		"bait":
@@ -311,7 +311,7 @@ func pay():
 		te.st().debt = {}
 	say("paid", true)
 	depart()
-	te.finish("paid", -float(ev.toll), "Toll paid: -%s CR. The snare is off you" % g.fmt(ev.toll))
+	te.finish("paid", -float(ev.toll), "Toll paid: -₢%s. The snare is off you" % g.fmt(ev.toll))
 
 func dump() -> bool:
 	var load_ := bait()

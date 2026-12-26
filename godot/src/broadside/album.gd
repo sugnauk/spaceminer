@@ -241,7 +241,7 @@ func _tell(c: Dictionary):
 	var nm: String = Ships.card(c.id).name
 	if c.ed != "standard":
 		nm += ", " + str(EDITIONS[c.ed][0])
-	g.notify("Broadside card found: %s%s" % [nm, " (you had it: +%d cr)" % c.spare if c.spare > 0 else ""], GOLD)
+	g.notify("Broadside card found: %s%s" % [nm, " (you had it: +₢%d)" % c.spare if c.spare > 0 else ""], GOLD)
 
 ## The cards that fit a ship you destroyed.
 static func of_ship(i: Dictionary) -> Array:

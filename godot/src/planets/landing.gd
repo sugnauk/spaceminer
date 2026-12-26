@@ -340,7 +340,7 @@ func lock(key: String) -> String:
 	if sl != "":
 		return sl
 	if float(g.S.credits) + 0.01 < fee(s):
-		return "Landing fee %s CR" % g.fmt(fee(s))
+		return "Landing fee ₢%s" % g.fmt(fee(s))
 	return ""
 
 ## Tower pad call: L hulls get the large pad (the last one), everyone else
@@ -535,7 +535,7 @@ func touchdown(key: String, pad: int, flown := false):
 	if f > 0.0:
 		g.S.credits = float(g.S.credits) - f
 		st().fees = float(st().fees) + f
-		g.notify("Landing fee paid: %s CR" % g.fmt(f), Color("#ffd27a"))
+		g.notify("Landing fee paid: ₢%s" % g.fmt(f), Color("#ffd27a"))
 	var x := st()
 	x.site = key
 	x.pad = pad

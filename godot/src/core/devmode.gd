@@ -157,7 +157,7 @@ func _process(_dt: float):
 
 func add_credits(x: float):
 	g.earn(x)
-	g.notify("Dev: +%s CR" % g.fmt(x), COL)
+	g.notify("Dev: +₢%s" % g.fmt(x), COL)
 
 func add_materials(n: int):
 	for i in range(int(g.db.res_count)):

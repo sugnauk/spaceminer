@@ -279,7 +279,7 @@ func card(m: String, w: float) -> Control:
 	elif n > 0:
 		bt = ui.btn("Fit", func(): _fit(m, "equip"), false, "", 8)
 	elif price_k > 0.0:
-		bt = ui.btn("Buy %s CR" % g.fmt(cost), func():
+		bt = ui.btn("Buy ₢%s" % g.fmt(cost), func():
 			if g.gmods.buy(m, cost):
 				_fit(m, "purchase"), float(g.S.credits) < cost, "Not enough credits" if float(g.S.credits) < cost else "Buy it and fit it", 8)
 	if bt != null:
@@ -434,6 +434,6 @@ class Bench extends CharPanels.Base:
 
 	func rebuild():
 		clear()
-		heading("ATTACHMENTS", "%s CR" % g.fmt(float(g.S.credits)))
+		heading("ATTACHMENTS", "₢%s" % g.fmt(float(g.S.credits)))
 		var vs: Vector2 = g.get_viewport().get_visible_rect().size
 		page.build(box, rebuild, minf(1300.0, vs.x - 32.0) - 50.0, minf(860.0, vs.y - 28.0) - 130.0)

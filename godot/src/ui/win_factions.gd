@@ -35,7 +35,7 @@ func build_colonies():
 	ui.body.add_child(ui.header(g.db.planets[wi].name.to_upper() + "  •  " + str(co.STAGES[st])))
 	if st == 0:
 		var lock: String = co.found_lock(wi)
-		ui.body.add_child(ui.lbl("Station kit: %s CR + 40 Steel, 10 Electronics, 12 Fuel cells" % g.fmt(co.colony_cost(wi)), 8, ui.C_TEXT))
+		ui.body.add_child(ui.lbl("Station kit: ₢%s + 40 Steel, 10 Electronics, 12 Fuel cells" % g.fmt(co.colony_cost(wi)), 8, ui.C_TEXT))
 		var kits := Page.grid(ui, 270.0, 4)
 		ui.body.add_child(kits)
 		for t in co.ORDER:
@@ -49,9 +49,9 @@ func build_colonies():
 		var pb := ui.bar(240, 8, d.col)
 		ui.add_live(pb, func(): return float(c.pop) / maxf(1.0, co.pop_cap(wi)))
 		ui.body.add_child(ui.hbox([ui.lbl("Population %d of %d" % [int(c.pop), int(co.pop_cap(wi))], 8, ui.C_TEXT), pb]))
-		ui.body.add_child(ui.lbl("Taxes %s CR/s  •  goods supplied %d%%  •  earned %s CR in total" % [g.fmt(co.tax_rate(wi)), int(float(c.get("met", 1.0)) * 100.0), g.fmt(float(c.made))], 8, ui.C_DIM))
+		ui.body.add_child(ui.lbl("Taxes ₢%s/s  •  goods supplied %d%%  •  earned ₢%s in total" % [g.fmt(co.tax_rate(wi)), int(float(c.get("met", 1.0)) * 100.0), g.fmt(float(c.made))], 8, ui.C_DIM))
 		var acct := ui.lbl("", 8, ui.C_GOLD)
-		ui.add_live(acct, func(): return "Station account: %s CR waiting%s" % [g.fmt(g.accounts.held(wi)), " (full: dock to collect)" if g.accounts.full(wi, "tax", co.tax_rate(wi)) and co.tax_rate(wi) > 0.0 else ", dock at the station to collect"])
+		ui.add_live(acct, func(): return "Station account: ₢%s waiting%s" % [g.fmt(g.accounts.held(wi)), " (full: dock to collect)" if g.accounts.full(wi, "tax", co.tax_rate(wi)) and co.tax_rate(wi) > 0.0 else ", dock at the station to collect"])
 		acct.text = "…"
 		ui.body.add_child(acct)
 		var traffic: int = g.traffic.count_in(wi) if g.get("traffic") != null else 0
@@ -74,7 +74,7 @@ func build_colonies():
 			var hl: String = co.hub_lock(wi)
 			var mk := str(co.MEGA_OF.get(str(c.template), ""))
 			var crown: String = (" Crowned with the %s: %s" % [str(g.db.mega_by_key[mk].name), str(g.db.mega_by_key[mk].get("desc", ""))]) if mk != "" and g.db.mega_by_key.has(mk) else ""
-			ui.body.add_child(ui.btn("Raise to a Great station  %s CR + 30 Hull plating, 10 Machinery, 4 Adv components" % g.fmt(co.hub_cost(wi)), func(): co.raise_hub(wi), hl != "", hl if hl != "" else "A shipyard, room to base 4 more warships and more traffic." + crown, 8))
+			ui.body.add_child(ui.btn("Raise to a Great station  ₢%s + 30 Hull plating, 10 Machinery, 4 Adv components" % g.fmt(co.hub_cost(wi)), func(): co.raise_hub(wi), hl != "", hl if hl != "" else "A shipyard, room to base 4 more warships and more traffic." + crown, 8))
 	ui.body.add_child(ui.header("YOUR STATIONS"))
 	var any := false
 	var mine := Page.grid(ui, 330.0, 3)
@@ -85,7 +85,7 @@ func build_colonies():
 			var c2: Dictionary = co.colony(k)
 			var tm: Dictionary = co.TEMPLATES[str(c2.template)]
 			mine.add_child(Page.card(ui, Page.cell_w(mine), {"px": Vector2(100, 76), "col": tm.col, "title": str(g.db.planets[k].name), "tag": str(co.STAGES[co.stage(k)]), "sub": str(tm.name),
-				"chips": [["%d people" % int(c2.pop), ui.C_CYAN], ["%s CR/s" % g.fmt(co.tax_rate(k)), ui.C_GOLD], ["%s CR waiting" % g.fmt(g.accounts.held(k)), ui.C_GOLD]]}.merged(Models.of("colony", str(c2.template)))))
+				"chips": [["%d people" % int(c2.pop), ui.C_CYAN], ["₢%s/s" % g.fmt(co.tax_rate(k)), ui.C_GOLD], ["₢%s waiting" % g.fmt(g.accounts.held(k)), ui.C_GOLD]]}.merged(Models.of("colony", str(c2.template)))))
 	if not any:
 		ui.body.add_child(ui.lbl("None yet.", 8, ui.C_DIM))
 
@@ -133,7 +133,7 @@ func build_warships():
 		var chips: Array = [["Strong vs " + "/".join(best) if not best.is_empty() else "All-round", ui.C_CYAN]]
 		if counts.has(k):
 			chips.append(["%d based here" % int(counts[k]), ui.C_GOOD])
-		grid.add_child(Page.tile(ui, Page.cell_w(grid), 128.0, {"title": str(c.name), "tag": g.fmt(float(c.cost)) + " CR", "tag_col": ui.C_GOLD,
+		grid.add_child(Page.tile(ui, Page.cell_w(grid), 128.0, {"title": str(c.name), "tag": "₢" + g.fmt(float(c.cost)), "tag_col": ui.C_GOLD,
 			"sub": str(c.role), "chips": chips, "lines": [["Needs " + g.db.mats_text(cb.mats(k)), ui.C_DIM]],
 			"acts": [ui.btn("Build", func(): cb.order(k, wi), lock != "", lock if lock != "" else str(c.role), 8)]}.merged(Models.pic(str(FStyle.SHIPS.you.get(k, "vx_war_fighter"))))))
 	ui.body.add_child(grid)

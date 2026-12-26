@@ -181,7 +181,7 @@ class FrontBar extends Control:
 			_t(Vector2(rc.position.x, 30.0), "%d ships  ·  %s" % [int(s.ships), "last wave" if int(s.waves) <= 0 else "%d wave%s to come" % [int(s.waves), "" if int(s.waves) == 1 else "s"]], W, fsize, Style.DIM, al)
 		_t(Vector2(-MID, 11.0), "VS", MID * 2.0, fsize + 4, Style.CYAN, HORIZONTAL_ALIGNMENT_CENTER)
 		_t(Vector2(-160.0, 49.0), str(d.phase), 320.0, fsize + 1, Color("#f6e3a6"), HORIZONTAL_ALIGNMENT_CENTER)
-		_t(Vector2(-160.0, 66.0), ("%d kill%s  ·  %d assist%s  ·  %s CR banked" % [int(d.kills), "" if int(d.kills) == 1 else "s", int(d.assists), "" if int(d.assists) == 1 else "s", str(d.cr)]) if d.joined else "Fly close to a fleet and hail it to pick a side", 320.0, fsize, Style.CYAN, HORIZONTAL_ALIGNMENT_CENTER)
+		_t(Vector2(-160.0, 66.0), ("%d kill%s  ·  %d assist%s  ·  ₢%s banked" % [int(d.kills), "" if int(d.kills) == 1 else "s", int(d.assists), "" if int(d.assists) == 1 else "s", str(d.cr)]) if d.joined else "Fly close to a fleet and hail it to pick a side", 320.0, fsize, Style.CYAN, HORIZONTAL_ALIGNMENT_CENTER)
 
 		if d.joined:
 			var b := int(d.bonus)

@@ -761,7 +761,7 @@ func set_down(i: int):
 	deed(i, "rescued")
 	st().saved = int(st().saved) + 1
 	g.earn(thanks())
-	g.notify("%s is safe: +%s CR, and they won't forget it" % [str(who(i).name), g.fmt(thanks())], GOOD)
+	g.notify("%s is safe: +₢%s, and they won't forget it" % [str(who(i).name), g.fmt(thanks())], GOOD)
 
 func sell(i: int):
 	var p := pod_of(i)
@@ -773,7 +773,7 @@ func sell(i: int):
 	st().sold = int(st().sold) + 1
 	g.earn(price())
 	g.factions.change("concord", -4.0, "sold somebody at the outlaw port")
-	g.notify("You sold %s: +%s CR" % [str(who(i).name), g.fmt(price())], BAD)
+	g.notify("You sold %s: +₢%s" % [str(who(i).name), g.fmt(price())], BAD)
 
 ## Marks on the map and in flight (ui/mission_marks.gd).
 func marks() -> Array:

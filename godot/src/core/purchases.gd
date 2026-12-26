@@ -265,7 +265,7 @@ func bay_fee(i: int) -> float:
 ## "+ 12,000 CR bay" for the dealer's price lines ("" when free).
 func bay_text(i: int) -> String:
 	var f := bay_fee(i)
-	return "" if f <= 0.0 else "  + %s CR bay" % g.fmt(f)
+	return "" if f <= 0.0 else "  + ₢%s bay" % g.fmt(f)
 
 func select_hull(i: int) -> bool:
 	var h: Dictionary = g.db.hull(i)

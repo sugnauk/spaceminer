@@ -45,7 +45,7 @@ static func _slake(g) -> String:
 	if int(g.S.stats.get("ships_destroyed", 0)) >= 40:
 		return "%d ships, they say. We count too. Sit where I can see your hands." % int(g.S.stats.ships_destroyed)
 	if float(cb.get("earned", 0.0)) > 0.0:
-		return "You've sold %s CR of other people's cooking. Now try mine." % g.fmt(float(cb.earned))
+		return "You've sold ₢%s of other people's cooking. Now try mine." % g.fmt(float(cb.earned))
 	return "Nobody finds this place by accident. So. Who talked?"
 
 static func _cutler(g) -> String:
@@ -151,7 +151,7 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 			var rid := int(o.id)
 			box.add_child(para("%d %s to %s. %s" % [int(o.n), str(g.contraband.GOODS[o.res].name), g.universe.station_name(int(o.to)), g.smuggling.run_text(o)], Style.WHITE))
 			var why: String = g.merchant.lock_text(o)
-			action("Run it to %s: %s CR" % [str(g.db.systems[int(o.to)].name), g.fmt(float(o.pay))], func():
+			action("Run it to %s: ₢%s" % [str(g.db.systems[int(o.to)].name), g.fmt(float(o.pay))], func():
 				if g.merchant.accept(rid):
 					g.audio.play("collect", Vector2.ZERO)
 				rebuild(), why != "", why, false)
@@ -168,7 +168,7 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 		_caps("THE JOB")
 		for i in range(list.size()):
 			var o: Dictionary = list[i]
-			_row(str(o.name), "%s · %s CR" % [g.db.systems[g.db.system_of(int(o.wi))].name, g.fmt(float(o.full))], i == pick, func(): pick = i)
+			_row(str(o.name), "%s · ₢%s" % [g.db.systems[g.db.system_of(int(o.wi))].name, g.fmt(float(o.full))], i == pick, func(): pick = i)
 		var m: Dictionary = list[pick]
 		box.add_child(para(str(m.desc), Style.WHITE))
 		_caps("YOUR WAY IN")
@@ -185,7 +185,7 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 					if crew.size() > h.hands():
 						crew.pop_front())
 		var why: String = h.lock(m, crew)
-		action("Take it: %s CR for you, %d%%" % [g.fmt(h.pay(m, way, crew)), roundi(h.share(way, crew) * 100.0)], func():
+		action("Take it: ₢%s for you, %d%%" % [g.fmt(h.pay(m, way, crew)), roundi(h.share(way, crew) * 100.0)], func():
 			if h.take(m, way, crew):
 				g.audio.play("collect", Vector2.ZERO)
 				g.notify("%s. The way is on your map" % str(m.name), Color("#e07aa8"))
@@ -214,7 +214,7 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 			var why: String = g.dens.cook_lock(id, k)
 			var n: int = g.dens.can_cook(id, k)
 			var fee: float = g.dens.cook_fee(id, k) * maxi(1, n)
-			action("Cook %d %s: %s CR to the house" % [maxi(1, n), str(g.contraband.GOODS[k].name), g.fmt(fee)], func():
+			action("Cook %d %s: ₢%s to the house" % [maxi(1, n), str(g.contraband.GOODS[k].name), g.fmt(fee)], func():
 				var made: int = g.dens.cook(id, k)
 				if made > 0:
 					g.audio.play("purchase", Vector2.ZERO, -4.0)
@@ -231,10 +231,10 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 			var y: Dictionary = yard[i]
 			_caps(str(y.name).to_upper())
 			box.add_child(para("%s. %s" % [str(g.combat.cls(str(y.cls)).name), "Taken from people who will look for it. She pays more for those." if y.lawful else "Nobody will come asking."], Style.WHITE))
-			action("Sell it whole: %s CR" % g.fmt(g.chop.price(i)), func():
+			action("Sell it whole: ₢%s" % g.fmt(g.chop.price(i)), func():
 				var v: float = g.chop.sell(i)
 				g.audio.play("purchase", Vector2.ZERO, -4.0)
-				g.notify("Sold to the Shears: +%s CR" % g.fmt(v), Color("#ffd27a"))
+				g.notify("Sold to the Shears: +₢%s" % g.fmt(v), Color("#ffd27a"))
 				rebuild())
 			action("Have it cut, keep the parts: %s" % g.crafting.apart.text(g.chop.parts(i)), func():
 				g.notify("In your stores: %s" % g.crafting.apart.text(g.chop.cut_up(i)), Color("#8fe07a"))
@@ -295,7 +295,7 @@ class Pit extends "res://src/stations/char_panels.gd".Base:
 		for b in range(p.BACK.size()):
 			var stake: float = p.stake_of(who, b)
 			var why: String = p.lock(who, stake)
-			var text := "Fight: %s CR if you win" % g.fmt(pay) if b == 0 else "Put %s CR on yourself: %s CR if you win" % [g.fmt(stake), g.fmt(pay + stake)]
+			var text := "Fight: ₢%s if you win" % g.fmt(pay) if b == 0 else "Put ₢%s on yourself: ₢%s if you win" % [g.fmt(stake), g.fmt(pay + stake)]
 			action(text, func():
 				if p.enter(who, stake):
 					g.audio.play("clamp", Vector2.ZERO)
@@ -304,6 +304,6 @@ class Pit extends "res://src/stations/char_panels.gd".Base:
 			box.add_child(Kiosk.caps(g, "ON THE CARD", accent().lightened(0.35)))
 		for i in card if card.size() > 1 else []:
 			var left: float = p.rest_left(i)
-			box.add_child(Kiosk.list_row(g, "%d. %s" % [i + 1, str(p.FIGHTERS[i].name)], "Next" if not p.again(i) else ("Beaten · back in %d min" % maxi(1, ceili(left / 60.0)) if left > 0.0 else "Beaten · %s CR for a rematch" % g.fmt(p.purse(i))), Style.DIM, accent(), i == who, func():
+			box.add_child(Kiosk.list_row(g, "%d. %s" % [i + 1, str(p.FIGHTERS[i].name)], "Next" if not p.again(i) else ("Beaten · back in %d min" % maxi(1, ceili(left / 60.0)) if left > 0.0 else "Beaten · ₢%s for a rematch" % g.fmt(p.purse(i))), Style.DIM, accent(), i == who, func():
 				who = i
 				rebuild()))

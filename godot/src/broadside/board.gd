@@ -1023,7 +1023,7 @@ func end_page(winner: int, gave_up := false):
 		v.add_child(g.ui.wrap_lbl("You sank %d, they sank %d, in %d rounds.%s" % [r.sunk[0], r.sunk[1], r.rounds, " Level on ships, so the hull that was left decided it." if r.sunk[0] == r.sunk[1] and winner >= 0 else ""], 8, g.ui.C_TEXT, s[2]))
 		v.add_child(g.ui.wrap_lbl("%s: \"%s\"" % [o.name, o[["lost", "won", "even"][winner]]], 8, g.ui.C_DIM, s[2]))
 	if paid > 0:
-		v.add_child(g.ui.wrap_lbl("%s cr paid to you" % g.ui.fmt(paid) if g.ui.has_method("fmt") else "%d cr paid to you" % paid, 8, Style.GOLD, s[2]))
+		v.add_child(g.ui.wrap_lbl("₢%s paid to you" % g.ui.fmt(paid) if g.ui.has_method("fmt") else "₢%d paid to you" % paid, 8, Style.GOLD, s[2]))
 	var ta: Array = table.tally(who)
 	if not won.is_empty():
 		v.add_child(Tile.row(g, won))
@@ -1367,7 +1367,7 @@ func _draw_table():
 		for e in [[-15.0, 4], [13.0, 3], [0.0, 6]]:
 			for i in range(e[1]):
 				Look.chip(c, p + Vector2(e[0], (8.0 if e[0] == 0.0 else 0.0) - i * 3.2), Color("#d9a441") if e[0] == 0.0 else Color("#4f8f86"), 11.0)
-		Card.ink(c, f, p + Vector2(-45, 30), "%d cr each" % stake, HORIZONTAL_ALIGNMENT_CENTER, 90, 8.5, Look.col("head"), k)
+		Card.ink(c, f, p + Vector2(-45, 30), "₢%d each" % stake, HORIZONTAL_ALIGNMENT_CENTER, 90, 8.5, Look.col("head"), k)
 
 ## The other player's name card, stood on the far side.
 func _draw_name(c: Control, f: Font):

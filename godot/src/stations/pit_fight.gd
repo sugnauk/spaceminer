@@ -432,11 +432,11 @@ func draw_hud():
 			small = "Fight %d of %d" % [fi + 1, g.pit.FIGHTERS.size()] if bout_t < CALL_T - 1.0 else ""
 		"won":
 			big = "CHAMPION OF THE PIT" if bool(paid.get("first", false)) and g.pit.champion() else "YOU WIN"
-			small = "+%s CR" % g.fmt(float(paid.get("cr", 0.0)))
+			small = "+₢%s" % g.fmt(float(paid.get("cr", 0.0)))
 			col = Color("#8fe0c0")
 		"lost":
 			big = "YOU LOSE"
-			small = "Their doctor will see you now" + ("" if float(opts.get("stake", 0.0)) <= 0.0 else ". %s CR to the house" % g.fmt(float(opts.stake)))
+			small = "Their doctor will see you now" + ("" if float(opts.get("stake", 0.0)) <= 0.0 else ". ₢%s to the house" % g.fmt(float(opts.stake)))
 			col = Color("#ff8a96")
 	if big == "":
 		return

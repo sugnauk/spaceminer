@@ -52,7 +52,7 @@ func _upgrade_card(u: Dictionary, remote: bool, w: float) -> PanelContainer:
 	var cost: int = g.ups.cost(u.key)
 	var maxed := lvl >= mx
 	var um: Dictionary = g.ups.mats(u.key)
-	var ptxt: String = g.fmt(cost) + " CR" + ("" if um.is_empty() else " + " + g.db.mats_text(um))
+	var ptxt: String = "₢" + g.fmt(cost) + ("" if um.is_empty() else " + " + g.db.mats_text(um))
 	var col: Color = ui.C_GOOD if maxed else (ui.C_ACC if lvl > 0 else ui.C_CYAN)
 	var card := PanelContainer.new()
 	card.custom_minimum_size.x = w
@@ -166,7 +166,7 @@ func yard_tag(i: int) -> String:
 		return tag + (" · in claim" if g.ownership.ready_copies(i) <= 0 else "")
 	if g.laurels.earned_only(i):
 		return "earned"
-	return g.fmt(g.hull_cost(i)) + " CR"
+	return "₢" + g.fmt(g.hull_cost(i))
 
 func build_shipyard():
 	var remote := ui.remote_shop()
@@ -278,7 +278,7 @@ func build_shipyard():
 	var fee: float = g.purchases.insure_fee(sel)
 	var ins: bool = g.purchases.insured(sel)
 	var hrs := float(h.get("hours", 0.0))
-	var price_t: String = (("Owned ×%d" % g.ownership.copies(sel)) if owned2 else "Not for sale" if g.laurels.earned_only(sel) else "Price " + g.fmt(g.hull_cost(sel)) + " CR" + g.purchases.bay_text(sel) + ("  (about %s h of play)" % str(hrs) if hrs > 0.0 else "")) + "  •  Insured: claim " + (g.fmt(fee) + " CR" if fee > 0.0 else "free")
+	var price_t: String = (("Owned ×%d" % g.ownership.copies(sel)) if owned2 else "Not for sale" if g.laurels.earned_only(sel) else "Price ₢" + g.fmt(g.hull_cost(sel)) + g.purchases.bay_text(sel) + ("  (about %s h of play)" % str(hrs) if hrs > 0.0 else "")) + "  •  Insured: claim " + ("₢" + g.fmt(fee) if fee > 0.0 else "free")
 	mid.add_child(ui.lbl(price_t, 8, ui.C_GOLD))
 	var acts := HBoxContainer.new()
 	if not owned2 and g.hull_lock(sel) != "":
@@ -289,12 +289,12 @@ func build_shipyard():
 		if owned2 and g.harbour.open():
 			acts.add_child(moor_btn(sel))
 		var all_in: float = g.purchases.buy_cost(sel)
-		var label: String = "Fly this hull" if owned2 else "Buy " + g.fmt(all_in) + " CR"
+		var label: String = "Fly this hull" if owned2 else "Buy ₢" + g.fmt(all_in)
 		acts.add_child(ui.shop_gate(ui.btn(label, func(): g.select_hull(sel), not owned2 and not g.industry.can_pay(all_in, {}), g.industry.missing_text(all_in, {})), "yard", not owned2, label))
 	if owned2 and g.ownership.multi(sel) and g.purchases.hull_sold_here(sel):
 		var sc: float = g.ownership.spare_cost(sel)
 		var lk: String = g.ownership.spare_lock(sel)
-		acts.add_child(ui.btn("Buy another " + g.fmt(sc) + " CR", func(): g.ownership.buy_spare(sel), lk != "" or float(g.S.credits) < sc, lk if lk != "" else "Another copy for your fleet: fly it or stow it in a capital's hangar as a wingman", 8))
+		acts.add_child(ui.btn("Buy another ₢" + g.fmt(sc), func(): g.ownership.buy_spare(sel), lk != "" or float(g.S.credits) < sc, lk if lk != "" else "Another copy for your fleet: fly it or stow it in a capital's hangar as a wingman", 8))
 	if acts.get_child_count() > 0:
 		mid.add_child(acts)
 	if owned2 and g.ownership.claim_note(sel) != "":
@@ -343,7 +343,7 @@ func build_refit(box: VBoxContainer, i: int):
 		var sw: Control = rf.swatch(p, Vector2(10, 10))
 		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var txt: String = ("> " if key == cur else "") + str(p.name) + ("" if have else "  " + g.fmt(cost))
-		var tip: String = (why + ". " if why != "" else "") + ("House colour of " + str(p.brand) + ": half price. " if rf.house_paint(i, key) else "") + ("Owned: re-apply free." if have else "Buy and apply for " + g.fmt(cost) + " CR. Kept with this ship.")
+		var tip: String = (why + ". " if why != "" else "") + ("House colour of " + str(p.brand) + ": half price. " if rf.house_paint(i, key) else "") + ("Owned: re-apply free." if have else "Buy and apply for ₢" + g.fmt(cost) + ". Kept with this ship.")
 		var pb := ui.btn(txt, func(): rf.apply_paint(i, key), key == cur or why != "" or (not have and float(g.S.credits) < cost), tip, 8)
 		pb.custom_minimum_size.x = 104
 		pb.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -410,7 +410,7 @@ func build_equipment(cols: HBoxContainer, remote: bool):
 			continue
 		var lk: String = g.equip_lock(ui.sel_slot, i)
 		var mats2: Dictionary = e.get("mats", {})
-		var price_t = "ACTIVE" if i == curi else ("Fit" if owned3 else g.fmt(float(e.cost)) + " CR" + ("" if mats2.is_empty() else " + mats"))
+		var price_t = "ACTIVE" if i == curi else ("Fit" if owned3 else "₢" + g.fmt(float(e.cost)) + ("" if mats2.is_empty() else " + mats"))
 		var tip2: String = e.desc + "\n" + ui.eq_summary(ui.sel_slot, e) + ("\nCost: " + g.db.mats_text(mats2) if not mats2.is_empty() else "") + ("\n" + lk if lk != "" else "")
 		var eb := ui.shop_gate(ui.btn(price_t, func(): g.equip(ui.sel_slot, i), i == curi or lk != "" or (not owned3 and not g.industry.can_pay(float(e.cost), mats2)), tip2, 8), "gear", not owned3 and lk == "", str(price_t))
 		eb.custom_minimum_size.x = 92
@@ -528,7 +528,7 @@ func build_fleet_tab():
 		var cost: int = g.unit_cost(k)
 		var lock: String = g.unit_lock(k)
 		var mats: Dictionary = u.get("mats", {})
-		var b := ui.shop_gate(ui.btn(g.fmt(cost) + " CR" + ("" if mats.is_empty() else " + mats"), func(): g.buy_unit(k, ui.build_fleet), lock != "" or not g.industry.can_pay(cost, mats), lock if lock != "" else g.industry.missing_text(cost, mats), 8), "fleet", lock == "", g.fmt(cost) + " CR")
+		var b := ui.shop_gate(ui.btn("₢" + g.fmt(cost) + ("" if mats.is_empty() else " + mats"), func(): g.buy_unit(k, ui.build_fleet), lock != "" or not g.industry.can_pay(cost, mats), lock if lock != "" else g.industry.missing_text(cost, mats), 8), "fleet", lock == "", "₢" + g.fmt(cost))
 		b.custom_minimum_size.x = 120
 		var stats := str(u.role).to_upper() + " • power " + str(u.get("power", 0)) + " • speed " + str(u.spd) + (" • dmg " + str(u.dmg) if float(u.dmg) > 0 else "") + (" • cargo " + str(u.cap) if int(u.cap) > 0 else "")
 		ug.add_child(Page.tile(ui, Page.cell_w(ug), 120.0, {"title": str(u.name), "tag": "×%d" % int(counts.get(k, 0)), "tag_col": Color.WHITE, "dim": lock != "", "sub": str(u.desc),
