@@ -224,7 +224,7 @@ static func _foot(g, m: Dictionary) -> Dictionary:
 	if g.ground.DEEP_TYPES.has(ty):
 		var d := _ship(g.ground.deep_model(m))
 		return d
-	if ty == "rob":
+	if ty in ["rob", "store"]:
 		var best := ""
 		for k in m.get("stash", {}):
 			if best == "" or int(m.stash[k]) > int(m.stash[best]):

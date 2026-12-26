@@ -785,7 +785,7 @@ func _think(dt: float):
 			"read":
 				want = true
 			"cargo":
-				want = str(ob.kind) == "rob" and room.near.cg.has("stash") and not room.near.cg.tagged and not bool(ob.done) and room.tag_room(room.near.cg) > 0
+				want = str(ob.kind) in ["rob", "store"] and room.near.cg.has("stash") and not room.near.cg.tagged and not bool(ob.done) and room.tag_room(room.near.cg) > 0
 			"use":
 				want = is_same(room.near.u, room.bot_use) and not bool(room.near.u.on)
 			"street":
