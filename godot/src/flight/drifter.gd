@@ -110,10 +110,10 @@ func come(id: String, p: Vector2):
 func _lay():
 	var o := {"c": c, "rx": RX, "ry": RY, "a0": a0, "way": WAY, "gap": 1.05, "curl": 880.0, "t": t, "high": 34.0}
 	line = Body.lie(o)
-	var a := a0 - WAY * 0.12
+	var a := a0 - WAY * 0.16
 	var from := c + Vector2(cos(a) * RX, sin(a) * RY)
 	var inn := (c - from).normalized()
-	hq = Vector3(from.x + inn.x * 60.0, from.y + inn.y * 60.0, 20.0)
+	hq = Vector3(from.x + inn.x * 210.0, from.y + inn.y * 210.0, 20.0)
 	Body.lead(line, hq, face, SIZE)
 	var down := Vector3(0, 0, DEPTH - 900.0 * sink * sink)
 	hq += down

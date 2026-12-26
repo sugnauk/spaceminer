@@ -79,14 +79,14 @@ static func lead(line: Array, p: Vector3, face: Vector3, s: float):
 	var from := p - face * (TALL + 26.0) * VOX * s * GREAT
 	# as far down it as it takes to come round without a kink
 	var n := 24
-	while n < 44 and from.distance_to(line[n]) < 560.0 * s:
+	while n < 44 and from.distance_to(line[n]) < 560.0 * maxf(s, 0.85):
 		n += 2
 	var to: Vector3 = line[n]
 	var on := ((line[n + 1] as Vector3) - (line[n - 1] as Vector3)).normalized()
 	var far := from.distance_to(to)
 	var curve := Curve3D.new()                       # (even steps, or its lengths bunch up in the bend)
 	curve.bake_interval = 12.0
-	curve.add_point(from, Vector3.ZERO, -face * minf(far * 0.75, 420.0 * s))
+	curve.add_point(from, Vector3.ZERO, -face * minf(far * 0.75, 420.0 * maxf(s, 0.85)))
 	curve.add_point(to, -on * far * 0.42, Vector3.ZERO)
 	var long := curve.get_baked_length()
 	for i in range(n):

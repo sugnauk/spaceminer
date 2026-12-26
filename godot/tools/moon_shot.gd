@@ -73,9 +73,9 @@ func _process(_dt: float) -> bool:
 			return false
 		if beast == "chain" and jobs[0].begins_with("outside"):
 			g.drifter.st().met = true
-			g.drifter.come("%d:shot" % int(g.S.current), Vector2(-2600, 2200))
+			g.drifter.come("%d:shot" % int(g.S.current), Vector2(2700, 1500))
 			g.drifter.run = 0.2
-			g.S.player = Vector2(-2500, 2330)
+			g.S.player = Vector2(2700, 1560)
 			return false
 		if "outside" in jobs:
 			g.dhunts.st().open = g.dhunts.make(1, beast)
