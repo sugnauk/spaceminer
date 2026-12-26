@@ -6,7 +6,8 @@ extends RefCounted
 ## (planets/after_hours.gd) in the nearest city under that law, never above what
 ## you can take on, and it pays nothing: the Concord's records office, where you
 ## delete your file, or a Clan counting house, where you burn your page in the
-## debt book. Done, the record is gone (law.wipe_file()). Arrested again, the
+## debt book. The Swarm keeps your scent in a nest instead (stations/vharr_nest.gd,
+## `sv` "scent"): that one is in space, near the closest world it doesn't rule. Done, the record is gone (law.wipe_file()). Arrested again, the
 ## job lapses.
 ##
 ## A contract of it carries m.file, the law whose file it is (a key of JOBS).
@@ -15,7 +16,9 @@ const JOBS := {
 	"concord": {"sv": "records", "foe": "guard", "name": "Delete your file: %s",
 		"desc": "Your file sits on one terminal on the top floor of the records office in %s. While it's there you're wanted in all Concord space, whatever you pay. Go in at night by any of three ways and delete it. If the alarm goes, the police are there in a minute and a half."},
 	"clans": {"sv": "tally", "foe": "rust", "name": "Burn your page: %s",
-		"desc": "What you still owe is written in the debt book on the top floor of the counting house in %s. While that page is there you're wanted in all Clan space, whatever you pay. Go in at night by any of three ways and burn it. If the alarm goes, more of them are there in a minute and a half."}}
+		"desc": "What you still owe is written in the debt book on the top floor of the counting house in %s. While that page is there you're wanted in all Clan space, whatever you pay. Go in at night by any of three ways and burn it. If the alarm goes, more of them are there in a minute and a half."},
+	"swarm": {"sv": "scent", "foe": "husk", "name": "Lose your scent: %s",
+		"desc": "A nest remembers in glass. The one in %s has your scent in it, and while it does every Vharr alive will hunt you. Go in, smash the glass in its royal chamber and get back to your ship. They'll all hear it break."}}
 const KEEP := ["id", "type", "illegal", "tier", "wi", "seed", "site", "site_key"]
 
 var g
@@ -39,6 +42,8 @@ func offer(k: String) -> Dictionary:
 	var slip: Dictionary = slips.get(k, {})
 	if not slip.is_empty() and is_same(slip.S, g.S) and int(slip.n) == n:
 		return slip.m
+	if k == "swarm":
+		return _nest(n)
 	var best := -1
 	var bd := 999
 	for si in g.law.wide_systems(k):
@@ -54,9 +59,29 @@ func offer(k: String) -> Dictionary:
 	var was: Dictionary = g.ground.street_offer(best, n, "afterhours")
 	if was.is_empty():
 		return {}
+	return _slip(k, n, was)
+
+## The nest that remembers you.
+func _nest(n: int) -> Dictionary:
+	var best := -1
+	var bd := 999
+	for si in range(g.db.systems.size()):
+		if g.authority.key_of(si) != "swarm" and g.universe.station_planet(si) >= 0:
+			var d: int = g.jobs.jumps(int(g.S.current), g.universe.station_planet(si))
+			if d < bd:
+				bd = d
+				best = si
+	if best < 0:
+		return {}
+	var was: Dictionary = g.ground.deep_offer(best, n, "nest", false, "heart")
+	was.wi = g.universe.station_planet(best)
+	return _slip("swarm", n, was)
+
+func _slip(k: String, n: int, was: Dictionary) -> Dictionary:
 	var m := {}
 	for f in KEEP:
-		m[f] = was[f]
+		if was.has(f):
+			m[f] = was[f]
 	var j: Dictionary = JOBS[k]
 	m.sv = str(j.sv)
 	m.foe = str(j.foe)

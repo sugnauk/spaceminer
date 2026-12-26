@@ -34,6 +34,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `breach`
 - `prison`
 - `deadweight` (the Clans' mine prison: headframe, cage, rails, carts, timber, rock, scale, debt book; `vx_dw_*`, beside the old wreck pieces of that name)
+- `vharr_larder` (the Vharr prison: wax cells, feeder, scent glands, vat, the creature `vx_vl_double*`, tendons, scent glass; `vx_vl_*`, goes with `vharr_nest`)
 - `cargo` (all crates that move, cargo pods, cargo and loader drones, loader robot)
 - `freight` (the towed containers and the freight yard)
 - `base_depth` (base, hangar and claim depth)
@@ -402,7 +403,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - museum → `g.museum` (what the museum at your base has a record of, the leviathan's bones and the hunts that bring them, what visitors pay)
 - pit (fights at the Last Call: the ladder, purses, stakes; the fight is `stations/pit_fight`)
 - heists (break-ins planned there: way in, crew, the bank)
-- records_job → `records` (after a prison break: the job that deletes your Concord file or burns your page in the Clans' debt book)
+- records_job → `records` (after a prison break: the job that deletes your Concord file or burns your page in the Clans' debt book, or smashes the glass that keeps your scent)
 - special_cargo → `special` (unstable ore, live animals, reactor cores: `KINDS`, cargo contract twists that ask for careful flying)
 - refinery (refining ore at a station: `WAYS`, batches)
 - deals (timed deals within two jumps, from the market's own events)
@@ -627,6 +628,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - site_depth (what sites are cut into, platforms, channels, pillars, shadows; kit `site_depth.py`)
 - prison (Gravelock from the inside: the day, jobs, guards, code, door, vent) + prison_shafts (the maze of air shafts). Outside it: `planets/prison_run`; stills `prison_shot.gd`
 - mine_site (shared base of the Clans' prison) + mine_prison (Deadweight: ring, cage, workings, cutting ore) + mine_drift (the flooding old tunnel) + mine_ride (the ore cart and the dock). Stills `mine_shot.gd`
+- larder_site (shared base of the Vharr prison, on `vharr_nest`: what hunts you, seizing, light) + larder (cells, comb, glands, sleeping hall, vats) + larder_gullet (the chase through the doors) + larder_split (leaps through open space, your ship). Stills `larder_shot.gd`
 - station_crowd
 - deck_wonders (the great piece and small finds of a station, criminal base, mothership or war base)
 - deck_courts (the round court each station's landmark stands in, the walk round it and the paths to it)
