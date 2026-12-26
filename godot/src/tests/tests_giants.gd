@@ -27,7 +27,7 @@ func _init(tests):
 	bot = Probe.new(g, tests)
 
 func suites() -> Array:
-	return [test_giant_table, test_giant_offers, test_giant_signs, test_worm_moves, test_worm_long, test_worm_flow, test_worm_sand, test_worm_soft, test_worm_orders, test_worm_dodges, test_worm_openings, test_worm_again, test_worm_swallow, test_giant_tries, test_giant_end,
+	return [test_giant_table, test_giant_offers, test_giant_signs, test_worm_moves, test_worm_long, test_worm_flow, test_worm_sand, test_worm_soft, test_worm_orders, test_worm_dodges, test_worm_openings, test_worm_tail, test_worm_again, test_worm_swallow, test_giant_tries, test_giant_end,
 		test_hill_sleeps, test_hill_charge, test_hill_orders, test_hill_dodges, test_hill_openings, test_hill_again, test_hill_moves, test_hill_soft, test_hill_end,
 		test_ice_lake, test_kraken_orders, test_kraken_dodges, test_kraken_openings, test_kraken_again, test_kraken_arms, test_kraken_head, test_kraken_soft, test_kraken_end,
 		test_ray_moves, test_ray_dodges, test_ray_openings, test_ray_veins, test_ray_tries, test_ray_end,
@@ -666,6 +666,27 @@ func test_giant_stagger():
 		ok(not w.brain.down and not w.brain.due(), "%s: once a stage" % kind)
 		w.again()
 		ok(w.brain.due(), "%s: on another try what is broken still pays" % kind)
+	_leave()
+
+## Its tail only strikes while the rest of it lies still, and from its side.
+func test_worm_tail():
+	var q := _worm(["breach", "tail"])
+	var w = q[2]
+	var both := false
+	var came := false
+	for i in range(1500):
+		q[0].player.roll = 0.2
+		_run(q, 0.02)
+		both = both or not w.tail.is_empty() and not bool(w.tail.done) and w.st != "hunt"
+		if not w.tail.is_empty():
+			came = true
+			break
+	ok(came and not both, "worm: its tail waits until the leap is over (%s)" % w.st)
+	var at: Vector2 = w.p
+	var base: Vector2 = w.tail.base
+	ok(base.distance_to(at) < 620.0, "worm: and comes up where its body can reach (%d)" % int(base.distance_to(at)))
+	_run(q, 6.0, func(): return bool(w.tail.get("done", false)))
+	ok(w.p == at and w.st == "hunt", "worm: the rest of it hasn't moved when it comes down")
 	_leave()
 
 func test_worm_again():

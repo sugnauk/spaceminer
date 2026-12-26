@@ -526,10 +526,13 @@ func _st_hunt(dt: float):
 	stretch = move_toward(stretch, 1.0, dt)
 	want_gape = 0.0
 	calm_t += dt
+	if not tail.is_empty():                             # its other end is up: the rest of it lies still under there
+		show_wake = move_toward(show_wake, 0.0, dt * 3.0)
+		return
 	var fresh: float = sc.t - heard_t
 	var goal: Vector2 = h.sand_near(h.inside(heard if fresh < 5.0 else _prowl(), 20.0), 14.0)
 	var l := _swim(dt, goal, h.by_tier(PACE) * (2.0 if fresh < 1.5 else 1.0))
-	if not tail.is_empty() or not swallow.is_empty():
+	if not swallow.is_empty():
 		return
 	cd -= dt
 	if cd > 0.0 or sc.dead or h.phase != "fight" or l > 260.0 and calm_t < 2.4:
@@ -932,8 +935,6 @@ func _st_path(dt: float):
 			brain.ending = ""                              # it is stuck in its own leap
 			_open("arch")
 			return
-		if brain.si < brain.seq.size() and str(brain.seq[brain.si]) in TAILS and not broken("back") and tail.is_empty():
-			_tail(sc.player.p, LATE if brain.next([], 0.0, rng) == "tail_late" else 0.0)      # its other end is out already
 	if s - LONG * 1.05 > plen[-1] - 760.0:                # all of it is well under
 		_under()
 
@@ -1545,8 +1546,10 @@ func _st_pit(dt: float):
 
 # ----------------------------------------------------------------- the tail
 
+## It comes up on the side of you where the worm lies, no further off than it is
+## long, and the rest of it keeps still until it is back down.
 func _tail(at: Vector2, hold := 0.0):
-	var a := rng.randf() * TAU
+	var a: float = (p - at).angle() + rng.randf_range(-0.5, 0.5)
 	var b: Vector2 = h.sand_near(h.inside(at + Vector2(cos(a), sin(a) * 0.8) * 205.0, 30.0), 34.0)
 	tail = {"base": b, "d": (at - b).normalized(), "t": 0.0, "w": warn() + 0.3, "hold": hold, "held": 0.0, "id": "tail%d" % rng.randi(), "done": false, "at": at}
 	_erupt(b, 0.55)
@@ -1554,6 +1557,9 @@ func _tail(at: Vector2, hold := 0.0):
 func _tail_step(dt: float):
 	if tail.is_empty():
 		return
+	if st != "hunt" and not tail.done:                  # the rest of it went off somewhere: this end goes with it
+		tail.done = true
+		tail.t = maxf(tail.t, tail.w + 0.7)
 	tail_curve = _tail_line()
 	tail_flow = 260.0 if tail.t < tail.w * 0.45 else (-190.0 if tail.t > tail.w + 0.9 else 0.0)
 	tail_curve.reverse()
