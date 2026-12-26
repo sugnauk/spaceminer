@@ -7,13 +7,15 @@ extends RefCounted
 ## Told NOTICE ahead by the news, a call and the galaxy map, then LAST long. Once
 ## you have paid your way in it waits for you, however long you take.
 ##
-## The other matches of a round are decided when you have played yours, by how
+## The other matches of a round are decided when you have played yours: the one
+## you watched to the end (cup_deck.gd) went as you saw it, the rest go by how
 ## well the two play (chance()), from a number kept in the save. Everybody you
 ## beat lets you take one of three of their cards.
 ##
 ## State: S.broadside.cup = {n, cur: {n, si, kind, t0, t1, told, field:
 ## [ids, "you" one of them], rounds: [[who came through]...], champ, prize: a
-## ship id, seed, in: you paid, spoils: [{id, ed}] to choose from, from: whose},
+## ship id, seed, in: you paid, spoils: [{id, ed}] to choose from, from: whose,
+## seen: {round:player -> who won the match you watched}},
 ## won: {kind: times}, past: [systems], next: s of play time}.
 ## S.broadside.for_cup: the match under way is one of cup n (0: it isn't).
 
@@ -344,6 +346,21 @@ func played(w: int) -> int:
 	c.from = who
 	return _won() if last else 0
 
+## A match of this round was played out before your eyes.
+func watched(a: String, b: String, won: String):
+	var l := round_(round_now())
+	var i := l.find(a)
+	if winner() == "" and i >= 0 and l.size() > 1 and l[i ^ 1] == b and seen(a) == "" and won in [a, b]:
+		if not cur().has("seen"):
+			cur().seen = {}
+		cur().seen["%d:%s" % [round_now(), l[i - i % 2]]] = won
+
+## Who came out of a's match this round, if it has been seen.
+func seen(a: String) -> String:
+	var l := round_(round_now())
+	var i := l.find(a)
+	return str(cur().get("seen", {}).get("%d:%s" % [round_now(), l[i - i % 2]], "")) if i >= 0 else ""
+
 func _round(you_won: bool):
 	var c := cur()
 	var r := RandomNumberGenerator.new()
@@ -357,7 +374,7 @@ func _round(you_won: bool):
 		if a == YOU or b == YOU:
 			on.append(YOU if you_won else (b if a == YOU else a))
 		else:
-			on.append(a if u < chance(a, b) else b)
+			on.append(seen(a) if seen(a) != "" else (a if u < chance(a, b) else b))
 	c.rounds.append(on)
 
 ## The rest of it, once you are out.

@@ -1318,6 +1318,8 @@ func draw_more(v):
 		fest.draw(v)
 	if cup != null:
 		cup.draw(v)
+	if court != null:
+		court.draw(v)
 	for b in bigs:
 		var q: Vector2 = b[1]
 		if view_rect.position.x < b[6] + 40.0 and view_rect.end.x > b[5] - 40.0 and view_rect.position.y < q.y + 190.0 and view_rect.end.y > q.y - 190.0 - float(b[7]):

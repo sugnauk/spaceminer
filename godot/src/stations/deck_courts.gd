@@ -12,8 +12,8 @@ extends RefCounted
 const Wonders := preload("res://src/stations/deck_wonders.gd")
 const Players := preload("res://src/broadside/people.gd")
 const Layouts := preload("res://src/stations/station_layouts.gd")
+const Watch := preload("res://src/broadside/watch.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
-const SEAT := Vector2(-33, 3)      # from the games table to whoever plays there
 const R := 9.0                  # tiles from the middle to the court's edge
 const TILE := 24.0
 const LANE := 2.1               # half the width of a path
@@ -244,6 +244,11 @@ var c := Vector2.INF
 
 var cards_at := Vector2.INF      # the Broadside table
 var host := ""                   # who plays at it
+var guest := ""                  # and who sits on your side until you do
+var watch: Watch                 # their match, and the ships over it
+var yours := false               # it is your own that is up, which you got up from
+var games := 0                   # started here
+var seats: Array = []            # {p, face, who}: host, guest
 
 func _init(r):
 	room = r
@@ -314,18 +319,46 @@ func _card_table():
 		room.add_prop("vx_decor_cards", p, 0, 0.0, Vector2(44, 18))
 		room.lamp(p + Vector2(0, -10))
 		room.glow(p, 70.0, Color(1.0, 0.72, 0.36, 0.2))
-		room.solids.append(Rect2(p + SEAT - Vector2(7, 5), Vector2(14, 10)))
 		room.doorways.append(Rect2(p - Vector2(56, 40), Vector2(112, 130)))     # nothing else goes there
 		return
 
-## Whoever plays there takes their place, once the shops' own people have theirs
-## (day_shift.gd counts only those).
+## Who plays the host until you sit down: one of the others you meet at a table,
+## another every couple of station days.
+func _guest() -> String:
+	var l: Array = Players.LIST.keys().filter(func(k): return k != host)
+	return str(l[posmod(hash([host, floori(float(room.g.S.get("play_time", 0.0)) / 2880.0)]), l.size())])
+
+## The two of them sit down.
 func sit():
 	if cards_at == Vector2.INF:
 		return
-	var at := cards_at + SEAT
-	room.keepers.append({"p": at, "zone": -1, "fl": 0, "room": Rect2(cards_at - Vector2(60, 40), Vector2(120, 110)), "face": 0.25, "state": "idle", "st": 0.0, "inside": false,
-		"z": room.floor_z(at), "folk": Folk.make(str(Players.who(host).folk), 7 + host.hash() % 50)})
+	watch = Watch.new(room, true)
+	guest = _guest()
+	for q in range(2):
+		var id: String = [host, guest][q]
+		seats.append({"p": cards_at + Vector2([-17.0, 17.0][q], 1.0), "face": [0.0, PI][q], "who": Folk.make(str(Players.who(id).folk), 7 + absi(id.hash()) % 50)})
+
+## The match at the table and its ships, small (station_deck.gd draw_more). One
+## you got up from waits there, your chair empty.
+func draw(v):
+	if watch == null or not room.visible_at(cards_at, 90.0):
+		return
+	var s: Dictionary = room.g.broadside.st()
+	var mine: bool = bool(s.on) and str(s.who) == host and not room.g.broadside.in_cup()
+	if mine != yours or watch.m == null or watch.ended() and not mine:
+		yours = mine
+		watch.flip = mine                # you sit on the right
+		var m = room.g.broadside.Rules.new()
+		if mine and m.load_(s.game) and not m.fleets[0].is_empty() and not m.fleets[1].is_empty():
+			watch.still(m)
+		else:
+			games += 1
+			watch.start(host, guest, hash([host, guest, int(room.g.S.get("play_time", 0.0)), games]) & 0x7fffffff)
+			watch.flip = false
+	var z: float = room.floor_z(cards_at)
+	for q in range(1 if yours else 2):
+		Folk.draw(v, seats[q].who, seats[q].p, seats[q].face + 0.05 * sin(room.t * 0.9 + q), z + 5.0, seats[q].p.y + 0.6, 0.0, false, "", "sit")
+	watch.draw(v, cards_at + Vector2(0, -6), z + 44.0, 0.5)
 
 ## The table as a thing to use, if you stand at it (station_deck.gd near).
 func table_near(p: Vector2):

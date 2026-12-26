@@ -3,6 +3,8 @@ extends SceneTree
 ##   xvfb-run -a godot --path godot --fixed-fps 20 -s res://tools/cup_shot.gd -- out_dir stop ...
 ## Stops: board (before you sit down), next (your second match), take (choose a
 ## card), top (the last match), won, out, match (at the table), deck, map.
+## With deck: watch=<n>, a match goes on over the table until its nth ship is lost
+## and a still is taken of each part of that battle; table: the station's own table.
 ## cup=dock|lanes|captains, at=<system key>, rounds=<won before the deck is drawn>.
 
 var game: Node
@@ -15,6 +17,10 @@ var stops: Array = []
 var i := -1
 var since := 0
 var over: CanvasLayer
+var lost := 0                    # watch=
+var part := 0
+var shots := 0
+const PARTS := [0.9, 2.05, 2.6, 3.3]     # s into it
 
 func _initialize():
 	var args := OS.get_cmdline_user_args()
@@ -24,6 +30,8 @@ func _initialize():
 			key = a.substr(3)
 		elif a.begins_with("cup="):
 			kind = a.substr(4)
+		elif a.begins_with("watch="):
+			lost = int(a.substr(6))
 		elif a.begins_with("rounds="):
 			rounds = int(a.substr(7))
 		elif not a.begins_with("--"):
@@ -70,12 +78,15 @@ func _go(s: String):
 	_win(n, s == "take")
 	if s == "out":
 		cup.played(1)
-	if s == "deck":
+	if s in ["deck", "table"]:
 		if g.exchange.node != null:
 			g.exchange._unmount()
 		var wi := int(g.S.current)
 		g.exchange._swap(g.exchange.SCENE, {"wi": wi, "label": g.exchange.label(wi).to_upper(), "region": g.exchange.FStyle.station_key(g, g.db.system_of(wi))})
 		var room = g.exchange.node
+		if s == "table":
+			room.player.p = room.court.cards_at + Vector2(6, 40)
+			return
 		room.player.p = room.cup.c + Vector2(0, 66)
 		room.player.face = -PI * 0.5
 		return
@@ -90,7 +101,7 @@ func _go(s: String):
 	b.at_cup = true
 	over.add_child(b)
 	if s == "match":
-		b.deal(cup.foe(), str(cup.cur().deck), 0, cup.deal_seed(), int(cup.cur().n))
+		b.deal(cup.foe(), 0, cup.deal_seed(), int(cup.cur().n))
 
 func _process(_dt: float) -> bool:
 	frame += 1
@@ -102,10 +113,30 @@ func _process(_dt: float) -> bool:
 		RenderingServer.render_loop_enabled = false      # slow without a graphics card
 		return false
 	since += 1
-	var end := 90 if i >= 0 and i < stops.size() and stops[i] == "match" else 14
+	var end := 90 if i >= 0 and i < stops.size() and stops[i] == "match" else (60 if lost > 0 else 14)
 	RenderingServer.render_loop_enabled = since >= end - 6
-	if i >= 0 and i < stops.size() and stops[i] == "deck":
-		game.exchange.node.cam = game.exchange.node.cup.c + Vector2(0, -14)
+	var deck: bool = i >= 0 and i < stops.size() and stops[i] in ["deck", "table"]
+	if deck:
+		var room = game.exchange.node
+		var w = room.cup.watch if stops[i] == "deck" else room.court.watch
+		room.cam = room.cup.c + Vector2(0, -14) if stops[i] == "deck" else room.court.cards_at + Vector2(0, -20)
+		if lost > 0 and since >= 40:
+			while w.beat.is_empty() or w.sunk(0) + w.sunk(1) < lost - 1 or not w.up.any(func(l): return l[w.beat.lane].hull <= w.beat.hits[w.up.find(l)]):
+				w.step(0.05)
+				if w.ended() or w.m == null:
+					room.cup.draw(room.vox) if stops[i] == "deck" else room.court.draw(room.vox)
+			if part < PARTS.size():
+				while not w.beat.is_empty() and w.clock - w.beat.t0 < PARTS[part]:
+					w.step(0.02)
+				RenderingServer.render_loop_enabled = true
+				shots += 1
+				if shots % 4 == 0:
+					root.get_texture().get_image().save_png("%s/%s_%s_%d.png" % [out, kind, stops[i], part])
+					print("saved part ", part)
+					part += 1
+				return false
+			part = 0
+			since = end + 1
 	if i >= 0 and since == end:
 		root.get_texture().get_image().save_png("%s/%s_%s.png" % [out, kind, stops[i]])
 		print("saved ", stops[i])
