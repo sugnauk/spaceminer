@@ -165,6 +165,10 @@ func _begin(q: String):
 		return
 	if beast in ["ring", "hole", "sun"] and what == "dying":
 		w.stage = "fight"
+		if beast == "sun":
+			w.begin()
+			w.hid = false
+			w.pools = w.pools.map(func(_k): return 0.0)
 		w._die()
 		g.deep.auto = true
 		cur = [what, sec]
