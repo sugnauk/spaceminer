@@ -172,10 +172,10 @@ func fx():
 			while r < LOOK_R and s.los(n.p, (n.p as Vector2) + Vector2.from_angle(a) * r):
 				r += 14.0
 			pts.append(c + Vector2.from_angle(a) * r)
-		s.fx_node.draw_colored_polygon(pts, Color(1.0, 0.85, 0.5, 0.12).lerp(Color(1.0, 0.35, 0.2, 0.26), k if sees(n) else 0.0))
+		s.fx_node.draw_colored_polygon(pts, Color(1.0, 0.85, 0.5, 0.17).lerp(Color(1.0, 0.35, 0.2, 0.26), k if sees(n) else 0.0))
 	if not deal.is_empty():
-		var you: Vector2 = s.player.p      # over your head: the prompt is over theirs
-		var top := you - Vector2(0, (58.0 + s.ground_lift(you)) * vt)
+		var you: Vector2 = s.player.p      # beside your head, clear of the prompt
+		var top := you + Vector2(28, -(30.0 + s.ground_lift(you)) * vt)
 		s.fx_node.draw_arc(top, 7.0, 0.0, TAU, 28, Color(0, 0, 0, 0.45), 3.0)
 		s.fx_node.draw_arc(top, 7.0, -PI / 2, -PI / 2 + TAU * minf(1.0, float(deal.t) / HAND), 28, Color("#8fe07a").lerp(Color("#ff6a55"), k), 3.0)
 

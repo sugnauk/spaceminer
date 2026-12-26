@@ -99,9 +99,9 @@ func _process(_dt: float) -> bool:
 		var d = sc.dealer
 		if k != "talk":                 # the pair come by; at a deal they look the other way
 			for i in range(2):
-				d.guards[i].p = d.p + Vector2(118 + 20 * i, 30 + 10 * i)
+				d.guards[i].p = d.p + Vector2(130 + 22 * i, -14 + 10 * i)
 				d.guards[i].to = d.guards[i].p
-				d.guards[i].face = 2.75 if k == "corner" else 0.35
+				d.guards[i].face = 2.95 if k == "corner" else 0.35
 		if k == "deal" and since == 2:
 			d.start(str(g.btrade.wants(d.si)[0]), 6)
 	since += 1
