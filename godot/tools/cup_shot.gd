@@ -4,7 +4,8 @@ extends SceneTree
 ## Stops: board (before you sit down), next (your second match), take (choose a
 ## card), top (the last match), won, out, match (at the table), deck, map.
 ## With deck: watch=<n>, a match goes on over the table until its nth ship is lost
-## and a still is taken of each part of that battle; table: the station's own table.
+## and a still is taken of each part of that battle; table: one of the station's own
+## tables, table=<n>.
 ## cup=dock|lanes|captains, at=<system key>, rounds=<won before the deck is drawn>.
 
 var game: Node
@@ -19,6 +20,7 @@ var since := 0
 var over: CanvasLayer
 var lost := 0                    # watch=
 var part := 0
+var nth := 0                     # table=: which of the station's tables
 var shots := 0
 const PARTS := [0.9, 2.05, 2.6, 3.3]     # s into it
 
@@ -30,6 +32,8 @@ func _initialize():
 			key = a.substr(3)
 		elif a.begins_with("cup="):
 			kind = a.substr(4)
+		elif a.begins_with("table="):
+			nth = int(a.substr(6))
 		elif a.begins_with("watch="):
 			lost = int(a.substr(6))
 		elif a.begins_with("rounds="):
@@ -78,6 +82,8 @@ func _go(s: String):
 	_win(n, s == "take")
 	if s == "out":
 		cup.played(1)
+	if s == "table":
+		cup.st().cur = {}
 	if s in ["deck", "table"]:
 		if g.exchange.node != null:
 			g.exchange._unmount()
@@ -85,7 +91,7 @@ func _go(s: String):
 		g.exchange._swap(g.exchange.SCENE, {"wi": wi, "label": g.exchange.label(wi).to_upper(), "region": g.exchange.FStyle.station_key(g, g.db.system_of(wi))})
 		var room = g.exchange.node
 		if s == "table":
-			room.player.p = room.court.cards_at + Vector2(6, 40)
+			room.player.p = room.corners.groups[mini(nth, room.corners.groups.size() - 1)].at + Vector2(6, 40)
 			return
 		room.player.p = room.cup.c + Vector2(0, 66)
 		room.player.face = -PI * 0.5
@@ -118,13 +124,16 @@ func _process(_dt: float) -> bool:
 	var deck: bool = i >= 0 and i < stops.size() and stops[i] in ["deck", "table"]
 	if deck:
 		var room = game.exchange.node
-		var w = room.cup.watch if stops[i] == "deck" else room.court.watch
-		room.cam = room.cup.c + Vector2(0, -14) if stops[i] == "deck" else room.court.cards_at + Vector2(0, -20)
+		var w = room.cup.watch if stops[i] == "deck" else room.corners.groups[mini(nth, room.corners.groups.size() - 1)].watch
+		room.cam = room.cup.c + Vector2(0, -14) if stops[i] == "deck" else room.corners.groups[mini(nth, room.corners.groups.size() - 1)].at + Vector2(0, -20)
+		if stops[i] == "table":
+			room.player.p = room.corners.groups[mini(nth, room.corners.groups.size() - 1)].at + Vector2(16, 46)
+			room.player.face = -PI * 0.5
 		if lost > 0 and since >= 40:
 			while w.beat.is_empty() or w.sunk(0) + w.sunk(1) < lost - 1 or not w.up.any(func(l): return l[w.beat.lane].hull <= w.beat.hits[w.up.find(l)]):
 				w.step(0.05)
 				if w.ended() or w.m == null:
-					room.cup.draw(room.vox) if stops[i] == "deck" else room.court.draw(room.vox)
+					room.cup.draw(room.vox) if stops[i] == "deck" else room.corners.draw(room.vox)
 			if part < PARTS.size():
 				while not w.beat.is_empty() and w.clock - w.beat.t0 < PARTS[part]:
 					w.step(0.02)

@@ -164,7 +164,7 @@ func _flash(p: int, i: int):
 		up[p][i].lit = clock
 
 func name_(p: int) -> String:
-	return str(People.who(who[p]).name).get_slice(" ", 0) if who[p] != "" else ""
+	return People.short(who[p]) if who[p] != "" else ""
 
 func _beat():
 	var u: float = clock - beat.t0

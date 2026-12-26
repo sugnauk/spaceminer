@@ -640,7 +640,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - watch (a match other people play, over a cup's or a station's table: small ships that fire and break apart, the winning hand); models `art/voxel/pipeline/table_ships.py`, stills `godot/tools/cup_shot.gd` (`deck watch=2`, `table watch=1`)
 - album (`g.broadside.album`: the cards you own, editions, where they come from, backs and tables) + album_page, album_tile (the album on the screen) + edition (how each edition is drawn) + ship_art (the ships' pictures)
 - draft (picking ships from ten at the start of a match), board (the screen), card (a command card), ship_view (a ship card) + stock (the card it is printed on, drawn pixel by pixel), setup (before a match), lesson (the tutorial), notch (the whole screen on a phone)
-- the tables in stations' courts: `stations/deck_courts`; the cards' art: `tools/broadside_cards.py`; design and balance: `docs/BROADSIDE.md`
+- group (the people round a station's games table, and your free seat); where those tables are: `stations/deck_courts` (the court), `stations/card_corners` (two more); the cards' art: `tools/broadside_cards.py`; design and balance: `docs/BROADSIDE.md`
 
 ## `progression/` (test groups: core, goals, rework)
 

@@ -371,6 +371,12 @@ func test_watch():
 		cup.enter()
 		_match(0)
 		ok(cup.round_(1).has(w.who[w.over]) and not cup.round_(1).has(w.who[1 - w.over]), "and that is who comes through")
-	var ct = room.court
-	if ct.cards_at != Vector2.INF:
-		ok(ct.watch != null and ct.guest != "" and ct.guest != ct.host and ct.seats.size() == 2, "two people sit at the station's own table")
+	var l: Array = room.corners.groups
+	ok(l.size() >= 1 and l.all(func(q): return q.others.size() >= 2 and q.who[0] != q.who[1]), "people sit round the station's own tables (%d)" % l.size())
+	var all: Array = []
+	for q in l:
+		all += q.who
+		var p: Vector2 = q.at + Vector2(0, 24)
+		var x = q.near(p)
+		ok(not room.blocked(p, 6.0) and x != null and x.who == q.who, "and you can always sit down with them")
+	ok(all.all(func(k): return all.count(k) == 1), "nobody sits at two of them")

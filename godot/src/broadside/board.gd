@@ -48,6 +48,7 @@ var m: Rules                     # the match, or null before one
 var ai := AI.new()
 var who := "pip"
 var host := ""                   # who sits here; nobody: you ask anyone to your own table
+var hosts: Array = []            # everybody here you can play (group.gd)
 var at_cup := false              # this is the table a cup is played at
 var cup_match := false           # the match under way is one of the cup (cup.gd)
 var felt: Control
@@ -93,11 +94,12 @@ var t := 0.0
 var bolts: Array = []            # {a, b, t, col}
 var pops: Array = []             # {p, text, col, t}
 
-func _init(game, r, host_ := ""):
+func _init(game, r, host_ := "", hosts_ := []):
 	g = game
 	room = r
 	table = g.broadside
 	host = host_
+	hosts = hosts_ if not hosts_.is_empty() else [host_]
 	ai.rng.randomize()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
