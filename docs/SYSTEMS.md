@@ -656,6 +656,16 @@ The second peaceful people: broad, green, leaves for hair (stage 2 of 4: people,
 - Touch goes through `_input` with real finger numbers; both screens are in the group `pad_surface`, which keeps the walking pad off them.
 - Suites can't `await`: the runner doesn't wait for them.
 
+### The casino
+
+`godot/src/casino/`, `g.casino`, save `S.casino {pot, hand, rocks, tally, chip, high}`. One in the galaxy, in Ember Verge (Angus: "There's only one", no bet limit).
+
+- **Money**: `take()` when a bet is played, `pay()` in the same breath; the table shows it once the wheel stops (`owed`), so getting up never gains or loses a credit. An open hand of Redline and bets on the Meteors table are kept in the save.
+- **Odds**: every game keeps 1 to 10 in 100, worked out in `tests_casino.gd`; with no highest bet, a game that gives back more than it takes is a money machine. Change a payout or a reel strip only with that suite. The pot of the reels is fed by your own spins (`FEED`) over the house's `SEED`.
+- **Broadside** for any stake: `people.gd HOUSE` (Corvina Vane), `casino.high_stakes()`, one match over `HIGH` in `AGAIN` seconds of play, since a good player beats her. The rules are Broadside's own.
+- **A new game**: a rules file with no scene, a `*_table.gd` over `table.gd` (`lay()` fills `spots`, `refresh()` the buttons, `play(dt)`, `draw_back()`, `draw_live()`; sizes times `k`), a row in `GAMES`, its table in `casino_plans.gd` marks and `casino_deck.gd PLAYS`.
+- The model from space may be at most 134 layers high: a piece's sheet is 122 pixels wide a layer and wider than 16384 isn't drawn.
+
 ### Broadside cups
 
 - `broadside/cup.gd` (`g.broadside.cup`, saved in `S.broadside.cup`): one cup at a time, `KINDS` dock, lanes, captains (2, 3, 4 wins in a row; winning one opens the next). The calendar works like the festivals' (`NOTICE`, `LAST`, `GAP`, `place()`, `fits()`), and a cup and a festival never share a deck. Once you have paid (`cur().in`) it stays until you are out or have taken your last card; nothing is cleared away while you stand on the deck (`here()`).

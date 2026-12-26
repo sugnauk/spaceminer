@@ -4,7 +4,7 @@
  "w": 122,
  "h": 442,
  "pad": 1,
- "depth": 70,
+ "depth": 1,
  "volume_atlas": true,
  "fine": 2.0,
  "piece": 0,

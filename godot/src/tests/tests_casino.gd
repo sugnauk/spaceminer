@@ -16,7 +16,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_orbit, test_redline, test_meteors, test_reels, test_money, test_tables, test_high]
+	return [test_orbit, test_redline, test_meteors, test_reels, test_money, test_tables, test_high, test_place, test_hall]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -188,3 +188,82 @@ func test_high():
 	ok(g.S.credits == 160000.0 and g.broadside.stakes("vane")[-1] == 2500, "it pays double, and then she wants a rest")
 	g.S.play_time = 5000.0 + g.casino.AGAIN
 	ok(g.broadside.stakes("vane")[-1] == 160000, "half an hour later she is back")
+
+## Where it hangs, its dock, and walking in and out.
+func test_place():
+	rich()
+	var c = g.casino.space
+	var w: int = c.wi()
+	ok(w >= 0 and int(g.db.system_of(w)) == c.si(), "it hangs in Ember Verge")
+	var p: Vector2 = c.pos()
+	var rg: Dictionary = g.rocks.ring(w)
+	ok(p.distance_to(rg.c) > float(rg.out) + c.HALF.y, "clear of the belt")
+	for x in g.exchange.spots(w):
+		ok(p.distance_to(x) > 2200.0, "and of the station")
+	ok(c.ports(0).is_empty() and c.bodies(0).is_empty() and c.sprite_names(0).is_empty(), "there is only the one")
+	var ps: Array = g.exchange.ports(w).filter(func(q): return str(q.kind) == "casino")
+	ok(ps.size() == 1 and g.exchange.port_label(ps[0]) == c.NAME, "it has a dock")
+	var pt: Dictionary = ps[0]
+	var clear := true
+	for i in range(12):                  # the lane and the way over the quay are free
+		var q: Vector2 = (pt.entry as Vector2).lerp(pt.bay, i / 11.0)
+		for b in g.casino.space.bodies(w):
+			clear = clear and q.distance_to(b[0]) > float(b[1]) + 20.0
+	ok(clear, "nothing solid stands in its lane")
+	ok(c.clear_spot(w, p + Vector2(100, 60)).distance_to(p) > 700.0, "jobs are put elsewhere")
+	for q in c.sprite_names(w):
+		if not ResourceLoader.exists("res://assets/voxel/%s.png" % q) or load("res://assets/voxel/%s.png" % q).get_width() > 16384:
+			ok(false, "%s is there and a phone can hold it" % q)
+
+func test_hall():
+	rich()
+	var ex = g.exchange
+	var o: Dictionary = g.casino.space.dock_opts()
+	o.wi = g.casino.space.wi()
+	if ex.node != null:
+		ex._unmount()
+	g.S.current = o.wi
+	ok(ex.hall_scene(o) == ex.CASINO, "the lift from the hangar comes up in the hall")
+	ex._swap(ex.CASINO, o)
+	var room = ex.node
+	ok(room != null and room.tables.size() > 30, "you can walk aboard (%d tables and machines)" % (room.tables.size() if room != null else 0))
+	if room == null:
+		return
+	# from the lift you can walk to every kind of table
+	var gr = room.FLOORS[0].grid
+	var T: float = room.T
+	var start: Vector2 = room.player.p
+	var open := {Vector2i(floori(start.x / T), floori(start.y / T)): true}
+	var todo: Array = open.keys()
+	while not todo.is_empty():
+		var a: Vector2i = todo.pop_back()
+		for d in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var b: Vector2i = a + d
+			if open.has(b) or gr.at(b.x, b.y) == room.Grid.VOID or room.blocked((Vector2(b) + Vector2(0.5, 0.5)) * T, 5.0):
+				continue
+			open[b] = true
+			todo.append(b)
+	var got := {}
+	for q in room.tables:
+		for b in open:
+			var p: Vector2 = (Vector2(b) + Vector2(0.5, 0.5)) * T
+			if (q.r as Rect2).has_point(p) and absf(room.floor_z(p) - room.floor_z(q.p)) < room.STEP:
+				got[q.id] = int(got.get(q.id, 0)) + 1
+				break
+	ok(got.size() == 5 and got.values().reduce(func(a, b): return a + b, 0) == room.tables.size(), "every table can be walked up to %s" % str(got))
+	for id in ["orbit", "broadside"]:
+		var q: Dictionary = room.tables.filter(func(x): return x.id == id)[0]
+		for b in open:
+			var p: Vector2 = (Vector2(b) + Vector2(0.5, 0.5)) * T
+			if (q.r as Rect2).has_point(p) and absf(room.floor_z(p) - room.floor_z(q.p)) < room.STEP:
+				room.player.p = p
+				room.update_near()
+				if room.near is Dictionary and str(room.near.get("play", "")) == id:
+					break
+		room.interact()
+		ok(room.modal != null, "the use key opens %s" % id)
+		if room.modal != null:
+			room.modal.close()
+			room.modal = null
+	ex._unmount()
+	g.S.current = 0

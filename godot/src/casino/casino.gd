@@ -23,15 +23,18 @@ const GAMES := {
 	"meteors": {"name": "Meteors", "what": "Throw the rocks, bring the ship home", "script": "res://src/casino/meteors_table.gd"},
 	"reels": {"name": "Ore Reels", "what": "Three alike on a line pay", "script": "res://src/casino/reels_table.gd"}}
 const Reels := preload("res://src/casino/reels.gd")
+const Space := preload("res://src/casino/space.gd")
 const HOST := "vane"             # who plays Broadside for the house (broadside/people.gd HOUSE)
 const HIGH := 2500               # a match for more than this is a high one
 const AGAIN := 1800.0            # s of play between two of those
 
 var g
 var store_key := "casino"
+var space                        # space.gd: the place itself, and its dock
 
 func _init(game):
 	g = game
+	space = Space.new(game)
 
 func store_default() -> Dictionary:
 	return {"pot": Reels.SEED, "hand": {}, "rocks": {}, "tally": {}, "chip": 0.0, "high": -AGAIN}

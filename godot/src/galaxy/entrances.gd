@@ -164,6 +164,9 @@ func due() -> Dictionary:
 			return {"id": str(m.id), "name": str(m.name), "sub": str(m.sub), "col": g.factions.color(str(m.fac)), "snd": str(m.fac), "at": func(): return p, "r": g.mothers.REACH}
 	if g.fermata.here(wi) and not seen("fermata") and not g.pilot.engaged() and _near(g.fermata.pos(), g.fermata.REACH):
 		return {"id": "fermata", "name": "The " + g.fermata.NAME, "sub": g.fermata.SUB, "col": g.fermata.COL, "snd": "concord", "at": func(): return g.fermata.pos(), "r": g.fermata.REACH}
+	var cas = g.casino.space
+	if cas.here(wi) and not seen("casino") and not g.pilot.engaged() and _near(cas.pos(), cas.REACH):
+		return {"id": "casino", "name": cas.NAME, "sub": cas.SUB, "col": cas.COL, "snd": "concord", "at": func(): return cas.pos(), "r": cas.REACH}
 	for m in g.yards.here(wi):
 		if m.open and not seen("line:" + str(m.id)) and not g.pilot.engaged() and _near(m.p, g.yards.REACH):
 			var y: Vector2 = m.p
