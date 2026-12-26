@@ -292,8 +292,10 @@ int limb_vox(sampler2D tex, ivec2 c, int z, ivec4 size, int depth, mat3 turn, ve
 	return vox(tex, q.xy, q.z, size);
 }
 
-// is column c liquid at height z?
+// is column c liquid at height z? Past the model's own edge it goes on: a tile
+// of water laid beside another has no bank between them
 bool liquid_at(sampler2D tex, ivec2 c, int z, ivec4 size, bool atlas) {
+	if (c.x < 0 || c.y < 0 || c.x >= size.x || c.y >= size.y) return true;
 	int m = atlas ? vox(tex, c, z, size) : int(cell(tex, c, size).g * 255.0 + 0.5);
 	return m >= LIQ0 && m < LIQ0 + LIQ_N;
 }
@@ -958,7 +960,8 @@ void fragment() {
 	if (skin >= 0 && mat == 203) {                  // the Storm ray's shoulders, gold when they are what to shoot at
 		float k3 = texelFetch(skins, ivec2(3, skin), 0).w;
 		vec3 at = skin_at(turn * vec3(hp - sn * 0.5, max(hz - (side ? 0.0 : 0.5), 0.0)) + shift, skin);
-		vec2 d3 = (vec2(at.x, abs(at.y - float(size.y) * 0.5)) - vec2(float(size.x) * 0.5 + 42.0, 35.0)) / vec2(19.0, 40.0);
+		vec2 d3 = vec2(at.x - float(size.x) * 0.5, abs(at.y - float(size.y) * 0.5));
+		d3 = size.y == 532 ? (d3 - vec2(42.0, 35.0)) / vec2(19.0, 40.0) : (d3 - vec2(-6.0, 22.0)) / vec2(66.0, 62.0);      // its cousins have it further back, and their skins are not as wide
 		float core = clamp(1.0 - dot(d3, d3) + 0.16 * sin(at.y * 0.55 + at.x * 0.25), 0.0, 1.0);        // hot in the middle, embers at the rim
 		albedo = mix(albedo, mix(vec3(0.80, 0.24, 0.03), vec3(1.0, 0.80, 0.46), core), min(1.0, k3 * 1.4));
 		emit = max(emit, k3 * mix(0.45, 1.05, core));
@@ -976,7 +979,7 @@ void fragment() {
 		float k2 = lv * (0.62 + 0.75 * beat) * (1.0 + charge);
 		vec3 cold = mat % 2 == 0 ? vec3(0.10, 0.09, 0.20) : vec3(0.07, 0.10, 0.22);       // gone out: a dark scar
 		albedo = mix(cold, mix(albedo, vec3(1.0), clamp(charge * 0.45, 0.0, 0.7)), clamp(lv * 1.6, 0.0, 1.0));
-		albedo = mix(albedo, vec3(1.0, 0.66, 0.12), of_it.z * step(0.02, lv));       // to shoot at: it burns gold
+		albedo = mix(albedo, vec3(1.0, 0.66, 0.12), texelFetch(skins, ivec2(off < 0.0 ? 4 : 5, skin), 0).w * step(0.02, lv));       // to shoot at: it burns gold
 		emit *= k2;
 	}
 	if (energy >= 0) {

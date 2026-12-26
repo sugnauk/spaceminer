@@ -102,7 +102,7 @@ func ray(v):
 		var at: Vector3 = Ray.at(o, Vector3(0, m, 0))
 		var x := (Ray.at(o, Vector3(20, m, 0)) - Ray.at(o, Vector3(-20, m, 0))) / 40.0
 		var d := (Ray.at(o, Vector3(0, minf(m + 1.0, 164.0), 0)) - Ray.at(o, Vector3(0, m - 1.0, 0))) / 2.0
-		v.note("vx_gb_ray_skin", at, Basis(x, d, x.cross(d).normalized() * Ray.VOX), Vector3(-Ray.FORE, m, Ray.MID), [m - w * 0.7, m + w * 0.7])
+		v.note("vx_gb_ray_skin", at, Basis(x, d, x.cross(d).normalized() * Ray.VOX), Vector3(-Ray.FORMS.storm.fore, m, Ray.FORMS.storm.mid), [m - w * 0.7, m + w * 0.7])
 		y += w
 	for s in [-1.0, 1.0]:
 		var l: Array = Ray.scoop(o.grip, s)[0]

@@ -50,7 +50,7 @@ const SITES := {
 	"ride": ["vx_cv_corp_haul", SHIP], "survey": ["vx_an_antler", BEAST]}
 ## Jobs on foot about somebody: their work clothes (folk.gd JOBS).
 const PEOPLE := {"rescue": "pilot", "hostage": "medic", "escort": "engineer", "tail": "coat", "chase": "racer", "witness": "clerk", "assassin": "blazer"}
-const GIANTS := {"worm": "vx_gb_worm_head", "hill": "vx_gb_hill_head", "kraken": "vx_gb_krak_carcass", "ray": "vx_gb_ray_bust"}
+const GIANTS := {"worm": "vx_gb_worm_head", "hill": "vx_gb_hill_head", "kraken": "vx_gb_krak_carcass", "ray": "vx_gb_ray_bust", "stone": "vx_gb_ray_st_bust", "spotted": "vx_gb_ray_sp_bust"}
 const SATS := ["vx_junk_sat_comms", "vx_junk_sat_eye", "vx_junk_sat_weather", "vx_junk_sat_probe", "vx_junk_sat_power"]
 const ESCORT := ["fighter", "interceptor"]
 
@@ -244,7 +244,7 @@ static func _beast(h: Dictionary) -> Dictionary:
 	var kind := str(h.get("kind", "stalker"))
 	var nm := "vx_an_" + kind
 	if str(h.get("mode", "")) == "giant":
-		nm = str(GIANTS.get(kind, GIANTS.worm))
+		nm = str(GIANTS.get(str(h.get("form", kind)), GIANTS.get(kind, GIANTS.worm)))
 	elif str(h.get("mode", "")) == "alpha":
 		nm = "vx_an_" + kind.trim_suffix("_v2") + str(Hunting.ALPHA_SKIN.get(kind.trim_suffix("_v2"), ""))
 	return {"model": nm, "spec": BEAST.duplicate(), "extra": []}

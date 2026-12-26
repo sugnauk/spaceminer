@@ -6,19 +6,20 @@
 
 Writes godot/assets/sfx/real/*.ogg from sound_real.py (recordings),
 sound_guns.py (energy guns), sound_ships.py (engines), sound_special.py (special
-guns on foot), sound_abilities.py (ship abilities)
-and sound_bosses.py (bosses on foot). audio.gd says which
+guns on foot), sound_abilities.py (ship abilities), sound_bosses.py (bosses on
+foot), sound_giants.py (giant beasts) and sound_rest.py (everything else). audio.gd says which
 sound of the game plays which file, in how many takes, and how loud (REAL).
 Needs numpy, scipy and ffmpeg.
 """
 import os, subprocess, sys, tempfile
 from concurrent.futures import ProcessPoolExecutor
-import sound_abilities, sound_bosses, sound_guns, sound_real, sound_ships, sound_special
+import sound_abilities, sound_bosses, sound_giants, sound_guns, sound_real, sound_rest, sound_ships, sound_special
 from sound_kit import SR, fades, np, save
 
 DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "godot", "assets", "sfx", "real")
-LOOPS = ("_idle", "_thrust", "_boost", "eng_mass", "eng_rush")
-ALL = {**sound_guns.OUT, **sound_ships.OUT, **sound_real.OUT, **sound_special.OUT, **sound_abilities.OUT, **sound_bosses.OUT}
+LOOPS = ("_idle", "_thrust", "_boost", "eng_mass", "eng_rush", "_loop")
+ALL = {**sound_guns.OUT, **sound_ships.OUT, **sound_real.OUT, **sound_special.OUT, **sound_abilities.OUT, **sound_bosses.OUT, **sound_rest.OUT, **sound_giants.OUT}
+LIGHT = {**sound_bosses.OUT, **sound_rest.OUT, **sound_giants.OUT}   # smaller files: there are many of these
 
 
 def one(name):
@@ -32,7 +33,7 @@ def one(name):
         wav = os.path.join(d, "x.wav")
         save(wav, x)
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", wav, "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact",
-                        "-c:a", "libvorbis", "-q:a", "2" if name in sound_bosses.OUT else "4", os.path.join(DIR, name + ".ogg")], check=True)
+                        "-c:a", "libvorbis", "-q:a", "2" if name in LIGHT else "4", os.path.join(DIR, name + ".ogg")], check=True)
     return "%-24s %5.2f s" % (name, len(x) / SR)
 
 

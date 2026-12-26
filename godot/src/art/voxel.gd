@@ -329,6 +329,10 @@ func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scal
 	var s = sprite(name)
 	if s == null:
 		return
+	if not spun.is_empty():
+		at = _over(at)
+		way = (spun[1] as Basis) * way
+		order = _spun_order(at)
 	var big := gold <= 0.0 and gild > 0.0
 	if big:
 		gold = gild
@@ -341,6 +345,33 @@ func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scal
 	var box: Rect2 = row[1]
 	box.position += ts * 0.5
 	queue.append([float(order) if order != null else near(at), s.tex, Vector2(at.x, at.y - (at.z + up - row[2] * u) * view_tan), 0.0, scale * f, Color(livery, GOLD_BIG if big else GOLD_LIMB, gold, 1) if gold > 0.0 else Color(livery, GLASS if glass else LIMB_G, flash, 1), float(row[3]), float(s.w), null, row[0], box])
+
+## While this is set everything put is turned about one line as a whole: [a
+## point on it, the turn]. A ship rolling over, with all that is bolted to it
+## (flight/ship_roll.gd). Flames and other energy move with it but stay upright.
+var spun: Array = []
+
+func _over(at: Vector3) -> Vector3:
+	return (spun[0] as Vector3) + (spun[1] as Basis) * (at - (spun[0] as Vector3))
+
+## Parts in front of the middle of what is turning go over it, the rest under.
+func _spun_order(at: Vector3) -> float:
+	var mid: Vector3 = spun[0]
+	return mid.y + clampf((near(at) - near(mid)) * 0.02, -0.9, 0.9)
+
+## The middle of a model at pos, turned; and the model itself, as a limb, when it can be.
+func _put_spun(t: Texture2D, mid: Vector3, angle: float, scale: float, tint: Color, zmax: float, map_w: float) -> bool:
+	if map_w <= 0.0 or tint.a < 0.999 or int(round(tint.r * 255.0)) >= 192:
+		return false
+	var size := Vector3(map_w, Packed.height(t), zmax)
+	var row := Limbs.keep(size, (spun[1] as Basis) * Basis(Vector3(0, 0, 1), angle), Vector3(0, 0, zmax * 0.5), -INF, INF, [], [Vector3.ZERO, 1.0, size])
+	if row.is_empty():
+		return false
+	var u := VOXEL * scale
+	var box: Rect2 = row[1]
+	box.position += Vector2(size.x, size.y) * 0.5
+	queue.append([_spun_order(mid), t, Vector2(mid.x, mid.y - (mid.z + up - float(row[2]) * u) * view_tan), 0.0, scale, Color(tint.r, LIMB_G, tint.b, 1), float(row[3]), map_w, null, row[0], box])
+	return true
 
 ## put()'s tint for a model that glows gold, k 0..1: something to shoot at.
 static func gold(k: float) -> Color:
@@ -373,6 +404,14 @@ const SHADE_G := 254.0 / 255.0
 func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), zmax := 32.0, lift := 0.0, order = null, map_w := -1.0, disc = null):
 	if pos.y < gone_y:
 		return
+	if not spun.is_empty():
+		var half := zmax * VOXEL * scale * 0.5
+		var mid := _over(Vector3(pos.x, pos.y, lift + half))
+		if _put_spun(t, mid, angle, scale, tint, zmax, map_w):
+			return
+		pos = Vector2(mid.x, mid.y)
+		lift = mid.z - half
+		order = _spun_order(mid)
 	lift += up
 	var p := pos - Vector2(0, lift * view_tan)
 	queue.append([float(order) if order != null else pos.y, t, p, angle, scale, tint, zmax, map_w, disc, lift])

@@ -290,4 +290,4 @@ func test_elite_head():
 	var moving := ["snow", "sand", "ember", "leaf", "firefly", "bird0", "bird1", "bolt0", "bolt1", "smoke0", "smoke1", "smoke2", "mist0", "mist1", "mist2"].filter(func(k): return not _model("vx_gb_toy_" + k))
 	ok(moving.is_empty(), "and what drifts through their scenes has its models: missing %s" % str(moving))
 	ok(str(g.mlog.type_name("surface:hunt")) == "Big hunt" and g.mlog.TYPES.has("foot:beam") and g.mlog.TYPES.has("surface:survey"), "and your mission record knows hunts by name")
-	ok(g.devmode.jump.list("wild").size() == Giants.KINDS.size(), "a dev jump to each of them")
+	ok(g.devmode.jump.list("wild").size() == Giants.KINDS.size() - 1 + Giants.FORMS.size(), "a dev jump to each of them, and their cousins, which have taken the Storm ray's places")

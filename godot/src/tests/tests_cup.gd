@@ -18,7 +18,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_cup_calendar, test_cup_rounds, test_cup_win, test_cup_out, test_cup_save, test_cup_table, test_cup_ground]
+	return [test_cup_calendar, test_cup_rounds, test_cup_win, test_cup_out, test_cup_save, test_cup_table, test_cup_ground, test_watch]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -42,7 +42,7 @@ func _hold(kind: String, key := "crossroads", seed_ := 14) -> int:
 ## Your match in this round, through the table as the game does it.
 func _match(w: int) -> int:
 	var cup = g.broadside.cup
-	g.broadside.open(cup.foe(), str(cup.cur().deck), 0, cup.deal_seed(), int(cup.cur().n))
+	g.broadside.open(cup.foe(), 0, cup.deal_seed(), int(cup.cur().n))
 	return g.broadside.count(w)
 
 func test_cup_calendar():
@@ -153,10 +153,10 @@ func test_cup_win():
 	# Champions come from nowhere else, and are only a look
 	for from in Album.FROM:
 		ok(not Album.FROM[from].has("cup"), "no Champion from %s" % from)
-	var a = g.broadside.open("oda", "galactic", 0, 77).save()
+	var a = g.broadside.open("oda", 0, 77).save()
 	g.S.broadside.cards = {}
 	g.S.broadside.on = false
-	ok(var_to_str(a) == var_to_str(g.broadside.open("oda", "galactic", 0, 77).save()), "owning one changes nothing in a match")
+	ok(var_to_str(a) == var_to_str(g.broadside.open("oda", 0, 77).save()), "owning one changes nothing in a match")
 	# all three
 	g.S.broadside.on = false
 	for k in ["lanes", "captains"]:
@@ -195,7 +195,7 @@ func test_cup_out():
 	# a match for its own sake is not the cup's
 	_hold("dock")
 	cup.enter()
-	g.broadside.open("oda", "galactic", 0, 5)
+	g.broadside.open("oda", 0, 5)
 	g.broadside.count(1)
 	ok(cup.round_now() == 0 and cup.foe() != "", "losing at another table leaves the cup alone")
 	# a station you can't dock at any more
@@ -213,7 +213,7 @@ func test_cup_save():
 	cup.take(2)
 	var who: String = cup.foe()
 	var seed_: int = cup.deal_seed()
-	g.broadside.open(who, str(cup.cur().deck), 0, seed_, int(cup.cur().n))
+	g.broadside.open(who, 0, seed_, int(cup.cur().n))
 	g.S.broadside = JSON.parse_string(JSON.stringify(g.S.broadside))
 	ok(cup.foe() == who and cup.deal_seed() == seed_ and g.broadside.in_cup(), "and so is the match")
 	g.broadside.drop()               # an update changed the ships
@@ -245,7 +245,7 @@ func test_cup_table():
 		ok(b.over_ is Board.CupPage and b.over_.words()[0] == "One seat is open", "%s: the board first" % k)
 		b.over_._enter()
 		ok(cup.playing() and b.over_.words()[0].contains(str(People.who(cup.foe()).name)), "%s: then who you meet" % k)
-		b.deal(cup.foe(), str(cup.cur().deck), 0, cup.deal_seed(), int(cup.cur().n))
+		b.deal(cup.foe(), 0, cup.deal_seed(), int(cup.cur().n))
 		ok(b.cup_match and b.draft != null, "%s: ships are picked as always" % k)
 		b.close()
 		b = Board.new(g, null)           # at any other table
@@ -299,8 +299,7 @@ func test_cup_ground():
 		if d == null or d.c == Vector2.INF:
 			continue
 		ok(d.tables.size() >= 2 and d.places.size() >= 6, "%s: with tables and places to look on (%d, %d)" % [key, d.tables.size(), d.places.size()])
-		ok(d.fleets[0].size() == 4 and d.fleets[1].size() == 4, "%s: two fleets in the air" % key)
-		ok((d.fleets[0] + d.fleets[1]).all(func(f): return d._weight(f.m) <= d.HEAVY), "%s: light enough for a phone" % key)
+		ok(not d.real and d.watch.m != null and d.seats.size() >= 3, "%s: two of them play over the middle" % key)
 		var q: Vector2 = d.c + Vector2(0, 58)
 		ok(not room.blocked(q, 6.0) and d.near(q) != null, "%s: you can stand at the table" % key)
 		var way: AStar2D = room.crowd.way(0)[0]
@@ -310,13 +309,15 @@ func test_cup_ground():
 		ok(cup.gossip(si).size() >= 4 and cup.gossip(si + 1).is_empty(), "%s: people talk about it" % key)
 		var n: int = d.seats.size()
 		cup.enter()
-		var m = g.broadside.open(cup.foe(), str(cup.cur().deck), 0, cup.deal_seed(), int(cup.cur().n))
+		var m = g.broadside.open(cup.foe(), 0, cup.deal_seed(), int(cup.cur().n))
+		var ai = load("res://src/broadside/ai.gd").new()
 		while m.sunk(0) + m.sunk(1) == 0 and not m.over:
-			m.play(m.moves()[0])
+			ai.think(m.view(m.turn), "casual")
+			ai.step(10000000)
+			m.play(ai.best)
 		g.S.broadside.game = m.save()
 		d.refresh()
-		ok(d.real and (d.fleets[0] + d.fleets[1]).count({}) == m.sunk(0) + m.sunk(1), "%s: your own match hangs over the table, without the ships that were sunk" % key)
-		ok(d._weight("vx_mother_concord") == INF and d._weight("vx_ship_skiff") < 99.0, "%s: a ship that comes in pieces gets a stand-in" % key)
+		ok(d.real and d.watch.up[0].size() == 4 and d.watch.sunk(0) == m.sunk(0) and d.watch.sunk(1) == m.sunk(1), "%s: your own match hangs over the table, without the ships that were sunk" % key)
 		_match(0)
 		d.refresh()
 		ok(d.seats.size() <= n and d.faces.any(func(f): return f[0] == "you"), "%s: the board follows the cup" % key)
@@ -329,3 +330,53 @@ func test_cup_ground():
 	_tick(1.0)
 	ok(cup.cur().is_empty(), "but it is once you leave")
 	g.S.current = 0
+
+## The matches you can look on at (watch.gd): real ones, and the cup goes by them.
+func test_watch():
+	_setup()
+	var cup = g.broadside.cup
+	_hold("lanes", "kepler")
+	var wi: int = g.universe.station_planet(int(cup.cur().si))
+	g.S.current = wi
+	g.rocks.ensure(wi)
+	var room = _enter(wi)
+	var d = room.cup
+	var w = d.watch
+	for id in g.broadside.Ships.ids():
+		var s = room.vox.sprite(w.model(id))
+		ok(s != null and float(s.w) * float(s.h) * float(s.depth) * 4e-6 < 0.7, "%s: a small model, light enough for a phone" % id)
+	ok(w.cut(room.vox, w.model("claymore")).all(func(n): return room.vox.has_sprite(n)), "a lost ship comes in two halves")
+	var a: String = w.who[0]
+	var b: String = w.who[1]
+	ok(d.pairs.size() == 3 or d.tables.size() < 4, "the round's other matches are at the other tables")
+	var fired := 0
+	var names := {}
+	var n := 0
+	while w.over == -2 and n < 60000:
+		n += 1
+		var was: bool = w.beat.is_empty()
+		w.step(0.1)
+		if was and not w.beat.is_empty():
+			fired += 1
+			ok(w.beat.board.size() == 3 and w.beat.cards[0].size() == 2, "a battle is shown with its five cards")
+			if w.beat.who >= 0:
+				names[w.Rules.KINDS[w.Rules.kind_of(w.beat.sc[w.beat.who])]] = true
+	ok(w.over != -2 and w.m.over and fired >= 4 and not names.is_empty(), "it is played to its end (%d battles, %.0f s)" % [fired, w.clock])
+	ok(w.sunk(0) == w.m.sunk(0) and w.sunk(1) == w.m.sunk(1), "and what is seen to sink is what was sunk")
+	if w.over >= 0:
+		cup.watched(a, b, w.who[w.over])
+		ok(cup.seen(a) == w.who[w.over] and cup.seen(b) == w.who[w.over], "the cup keeps who won it")
+		cup.watched(a, b, w.who[1 - w.over])
+		ok(cup.seen(a) == w.who[w.over], "a second match between them is for fun")
+		cup.enter()
+		_match(0)
+		ok(cup.round_(1).has(w.who[w.over]) and not cup.round_(1).has(w.who[1 - w.over]), "and that is who comes through")
+	var l: Array = room.corners.groups
+	ok(l.size() >= 1 and l.all(func(q): return q.others.size() >= 2 and q.who[0] != q.who[1]), "people sit round the station's own tables (%d)" % l.size())
+	var all: Array = []
+	for q in l:
+		all += q.who
+		var p: Vector2 = q.at + Vector2(0, 24)
+		var x = q.near(p)
+		ok(not room.blocked(p, 6.0) and x != null and x.who == q.who, "and you can always sit down with them")
+	ok(all.all(func(k): return all.count(k) == 1), "nobody sits at two of them")

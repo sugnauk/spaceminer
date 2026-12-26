@@ -31,6 +31,13 @@ uniform vec4 splash[28];
 uniform vec2 splash_m[28];
 uniform int splash_n = 0;
 
+// an outpost's evening (planets/town_day.gd): the colour of the light on the baked
+// ground, and the pools of its lamps, one texel a tile
+uniform vec3 tone = vec3(1.0);
+uniform float pools_k = 0.0;
+uniform sampler2D pools : filter_linear, repeat_disable, hint_default_black;
+uniform vec2 pools_size = vec2(1.0);         // world units
+
 varying vec2 wp;
 
 void vertex() {
@@ -46,6 +53,7 @@ float bile_in(vec2 p) {
 
 void fragment() {
 	vec4 px = texture(TEXTURE, UV);
+	bool glows = false;                          // lava and hot spills light themselves
 	float a = px.a * 255.0;
 	vec2 per = vec2(dFdx(UV.x) / dFdx(wp.x), dFdy(UV.y) / dFdy(wp.y));     // UV per world unit
 	if (a > 251.4 && a < 252.6) {
@@ -56,6 +64,7 @@ void fragment() {
 		float lum = (mod(d.b, 16.0) - 1.0) / 13.0;
 		lum = lum * lum * 2.0;
 		vec2 w = floor(wp / 0.75);
+		glows = kind == 5;
 		vec4 wv = liq_wave(kind, w, TIME);
 		float ring = 0.0;
 		vec2 at = (w + 0.5) * 0.75;
@@ -127,6 +136,7 @@ void fragment() {
 		vec3 base = px.rgb / px.a;
 		vec2 w = floor(wp / 0.75);
 		bool hot = base.r > base.b * 1.6 && base.r > base.g * 1.4;
+		glows = hot;
 		vec4 wv = liq_wave(hot ? 5 : 8, w, TIME);
 		float hi = floor(wv.z * 6.0) / 6.0;
 		vec3 col = base * (hot ? 0.45 + 1.5 * hi * hi * 1.6 : 0.6 + 0.8 * hi);
@@ -150,4 +160,5 @@ void fragment() {
 			if (web > 0.0) COLOR.rgb += px.rgb * liq_caustic(floor(wp / 0.75) * 1.3, TIME) * web * dance;
 		}
 	}
+	if (tone != vec3(1.0) && !glows) COLOR.rgb *= tone + (pools_k > 0.0 ? texture(pools, wp / pools_size).rgb * pools_k : vec3(0.0));
 }

@@ -8,5 +8,6 @@
  "name": "vx_wk_nightjar_fold_r",
  "w": 84,
  "h": 42,
- "depth": 13
+ "depth": 13,
+ "belly": true
 }

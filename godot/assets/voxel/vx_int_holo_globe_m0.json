@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_holo_globe_m0",
+ "voxel": 1.5,
+ "w": 22,
+ "h": 22,
+ "pad": 1,
+ "depth": 22,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

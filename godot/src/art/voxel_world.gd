@@ -276,6 +276,7 @@ func draw_me(v):
 		var tint: Color = v.energy(ab.def("cloak").col, -0.2, 0.93 * veil) if veil > 0.0 else paint_tint()
 		var down: float = g.base_hull.landed()        # sinking through your bay's roof door
 		fit.parts.step()
+		v.spun = g.sroll.spin(v)
 		fit.parts.put_hull(v, hull_name(), g.S.player, float(g.S.facing), hull_scale() * (1.0 - 0.12 * down), tint, -g.base_hull.LAND_SINK * down, null, fit.parts.me)
 		if veil <= 0.0:
 			Thrusters.work(v, "me", hull_name(), g.S.player, float(g.S.facing), hull_scale() * (1.0 - 0.12 * down), -g.base_hull.LAND_SINK * down,
@@ -287,6 +288,7 @@ func draw_me(v):
 		if veil <= 0.0:
 			draw_cargo_pods(v)
 			fit.draw_voxel(v)
+		v.spun = []
 		g.mfx.draw_voxel(v)
 		g.odd.draw_voxel(v)
 		if g.get("damage") != null:
@@ -1624,7 +1626,7 @@ func _my_plumes():
 	var ang := float(g.S.facing)
 	var hsc := clampf(layer.size_of(hull_name()).x * hull_scale() / 78.0, 0.8, 2.4)
 	for p in fit.parts.spots(layer, hull_name(), "engine", fit.parts.me, g.S.player, ang, hull_scale()):
-		plume(p, Vector2.from_angle(ang + PI), g.strikes.burning(), Color(0.3, 0.6, 1.0), hsc)
+		plume(g.sroll.carry(layer, p), Vector2.from_angle(ang + PI), g.strikes.burning(), Color(0.3, 0.6, 1.0), hsc)
 
 func draw_over():
 	if g.deep.inside():

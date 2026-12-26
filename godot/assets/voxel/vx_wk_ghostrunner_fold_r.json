@@ -8,5 +8,6 @@
  "name": "vx_wk_ghostrunner_fold_r",
  "w": 52,
  "h": 32,
- "depth": 12
+ "depth": 12,
+ "belly": true
 }

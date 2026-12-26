@@ -121,6 +121,8 @@ static func put(v, who: Dictionary, pose_: String, p: Vector2, face: float, z: f
 		v.put("vx_chr_arms_%s_%s" % [w.torso, pose_], p, face, 1.0, col, z, order + 0.0012)
 		v.put(own + "hands_%s_%s" % [who.tone, pose_], p, face, 1.0, none, z, order + 0.0014)
 	else:
+		if Folk.STAND_IN.has(arms) and not v.has_sprite(own + "%s_%s" % [who.role, arms]):
+			arms = Folk.STAND_IN[arms]
 		var robe := own + "%s_%s" % [who.role, arms if pose_ == "idle" and arms != "" else pose_]
 		v.put(robe if v.has_sprite(robe) else own + "%s_%s" % [who.role, pose_], p, face, 1.0, none, z, order)
 	v.put(own + "head_" + str(who.head), p, face + turn, 1.0, none, up, order + 0.002)

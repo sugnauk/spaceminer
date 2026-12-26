@@ -25,6 +25,7 @@ uniform sampler2D lie : filter_linear;
 uniform ivec2 origin = ivec2(0);      // global texel of this image's top-left
 uniform ivec2 map_tiles = ivec2(112, 80);
 uniform float seed = 0.0;
+uniform float pits = 1.0;              // how deep the craters of a lunar ground are, 0 = none
 uniform int biome = 0;                // 0 temperate (Terra), 1 lunar (Selka)
 uniform float base_h = 4.0;           // voxels under level 0
 uniform float level_h = 10.0;         // voxels per terrace level
@@ -242,7 +243,7 @@ float surf_relief(vec2 gt, float surf, out float rimk) {
 	float n = fbm(gt * 0.06);
 	if (biome == 1) {
 		float r = (n - 0.5) * 3.0 + (fbm(gt * 0.2) - 0.5) * 1.2;
-		if (surf < 0.5 || surf > 3.5) r += craters(gt, rimk);
+		if (pits > 0.0 && (surf < 0.5 || surf > 3.5)) r += craters(gt, rimk) * pits;
 		return r;
 	}
 	return ((n - 0.5) * 1.8 + (fbm(gt * 0.25) - 0.5) * 0.4) * (1.0 - 0.6 * field_at(soft, gt).g);      // a path is flatter
