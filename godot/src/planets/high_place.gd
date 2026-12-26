@@ -48,6 +48,8 @@ var no_edge := {}                # tiles without a wall on their edges (stairs, 
 class Quilt extends Node2D:
 	const N := 16                # tiles a side
 	const KEEP := 16
+	const KEEP_LEAN := 11        # on a phone, which also paints LAY_LEAN a frame:
+	const LAY_LEAN := 3          # each needs twice its memory until it is done
 	var s
 	var calm := false
 	var live
@@ -88,11 +90,13 @@ class Quilt extends Node2D:
 			return
 		var a := ((view.position / (N * T)) - Vector2(0.4, 0.4)).floor()
 		var z := ((view.end / (N * T)) + Vector2(0.4, 0.4)).floor()
+		var lean := Voxel.Packed.lean()
+		var before := parts.size()
 		for y in range(int(a.y), int(z.y) + 1):
 			for x in range(int(a.x), int(z.x) + 1):
-				if not parts.has(Vector2i(x, y)):
+				if not parts.has(Vector2i(x, y)) and not (lean and parts.size() - before >= LAY_LEAN):
 					_part(Vector2i(x, y))
-		if parts.size() > KEEP:
+		if parts.size() > (KEEP_LEAN if lean else KEEP):
 			for c in parts.keys():
 				if not Rect2i(Vector2i(a) - Vector2i.ONE, Vector2i(z - a) + Vector2i(3, 3)).has_point(c):
 					parts[c].queue_free()
