@@ -233,7 +233,7 @@ func take(k: String) -> bool:
 
 # ------------------------------------------------------------------ on show
 
-const SHOWN := ["amber", "stormglass", "pearl", "geode", "star"]
+const SHOWN := ["amber", "stormglass", "pearl", "geode", "star", "chainpearl"]
 
 ## The decor rows of the finds you can stand in your base or ship (decor.gd).
 static func rows() -> Dictionary:
@@ -242,7 +242,8 @@ static func rows() -> Dictionary:
 			["stormglass", "Storm glass", Color(0.4, 0.8, 1.0), "The bolt is still in there."],
 			["pearl", "Ember pearl", Color(1.0, 0.5, 0.2), "Warm to the hand, a year out of the rock."],
 			["geode", "Whole geode crystal", Color(0.75, 0.5, 1.0), "One in a hundred comes out in one piece."],
-			["star", "Star heart", Color(1.0, 0.8, 0.4), "Nobody can say what it is. It keeps the room warm."]]:
+			["star", "Star heart", Color(1.0, 0.8, 0.4), "Nobody can say what it is. It keeps the room warm."],
+			["chainpearl", "Chain pearl", Color(0.85, 0.6, 1.0), "It brightens when somebody lies still beside it."]]:
 		out["find_" + str(e[0])] = {"name": e[1], "model": "vx_find_" + str(e[0]), "price": 0, "cat": "find", "layer": "main", "size": [1, 1], "sway": false,
 			"glow": e[2], "desc": e[3]}
 	return out

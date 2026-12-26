@@ -244,6 +244,9 @@ func _cargo(out: Array):
 		e.log = "cargo:" + (str(jj.twist) if str(jj.get("twist", "")) != "" else "plain")
 		e.tier = m.tier_of(jj)
 		e.route = func(): _route_system(int(jj.to))
+		if jj.has("drop"):
+			_drop(e, jj)
+			e.route = func(): _route(int(jj.drop.wi), jj.drop.p)
 		out.append(e)
 	if not m.docked():
 		return
@@ -271,6 +274,8 @@ func _cargo(out: Array):
 		e.where = "Deliver to " + g.universe.station_name(int(oo.to))
 		e.dest_si = int(oo.to)
 		_sig(e, oo)
+		if oo.has("drop"):
+			_drop(e, oo)
 		if m.lock_text(oo) != "":
 			e.lock = m.lock_text(oo)
 		elif str(oo.twist) == "smuggle" and m.smuggle_room() < int(oo.n):
@@ -280,6 +285,16 @@ func _cargo(out: Array):
 		else:
 			e.accept = func(): m.accept(int(oo.id))
 		out.append(e)
+
+## A load handed over in empty space (careers/dead_drop.gd).
+func _drop(e: Dictionary, o: Dictionary):
+	e.title = "Drop %d %s in empty space" % [int(o.n), g.merchant.load_name(o)]
+	e.desc = g.drops.text(o)
+	e.where = g.merchant.drop_name(o).left(1).to_upper() + g.merchant.drop_name(o).substr(1)
+	e.log = "cargo:drop"
+	e.erase("dest_si")
+	if not e.active:
+		e.sub = "%d jump%s  ·  Lights off, no questions" % [int(o.hops), "" if int(o.hops) == 1 else "s"]
 
 ## A system's signature contract (galaxy/landmarks.gd) keeps its own title
 ## and story; the plain line it replaces stays in the detail text.

@@ -1230,7 +1230,7 @@ func _fire_guns(wi: int, best: Dictionary, dt: float):
 		return
 	if g.get("abilities") != null and g.abilities.guns_jammed():
 		return               # your own EMP jolted them
-	if best.is_empty() and not g.pilot.engaged() and not g.deep.inside() and not g.tjobs.guns_free():
+	if best.is_empty() and not g.pilot.engaged() and not g.deep.inside() and not g.tjobs.guns_free() and not g.drifter.takes():
 		return
 	var cls_k := str(best.get("cls", "fighter"))
 	var dmg: float = g.ship.gun_dps(g.ship.guns(), cls_k)
