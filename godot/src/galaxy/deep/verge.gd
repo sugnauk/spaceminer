@@ -23,6 +23,8 @@ const BIG := [["vx_dp_naut_world_0", 1240.0, 2.45, -330.0, 1.9], ["vx_dp_naut_wo
 	["vx_dp_naut_world_2", 860.0, 2.36, -210.0, 0.7], ["vx_ww_war_bow", 900.0, 0.75, -190.0, 1.0], ["vx_ww_war_stern_p0", 1130.0, 0.52, -230.0, 1.0], ["vx_ww_war_mid_p0", 1010.0, 1.05, -210.0, 0.9],
 	["vx_dp_naut_world_0", 1180.0, -2.05, -340.0, 1.3], ["vx_dp_naut_world_2", 940.0, -1.75, -230.0, 0.8], ["vx_ww_haul_mid", 1290.0, -1.25, -220.0, 1.0]]
 
+var deep_ := 0.0                  # something is down in the gas: it is drawn over that too
+var parts: Array = []             # Vector4(x, y, radius, 0..1): where it stands out of it, once a frame
 var big: Array = []
 var belt: Array = []              # {r, a, z, k, s, turn}
 
@@ -46,10 +48,14 @@ func along(p: Vector2) -> Array:
 	return [0.0, p.distance_to(way[0])]
 
 func nodes(_name: String) -> Dictionary:
-	made = [_sheet(preload("res://shaders/black_hole.gdshader"), func(q): q.draw_rect(Rect2(-2300, -1900, 4600, 3800), Color.WHITE))]
-	made[0].material.set_shader_parameter("puff", preload("res://assets/deep/cloud_puff.webp"))
-	made[0].material.set_shader_parameter("sy", cos(deg_to_rad(float(d.tilt))))
-	return {"low": [made[0]], "mid": [], "top": []}
+	made = [0, 1].map(func(k):
+		var n := _sheet(preload("res://shaders/black_hole.gdshader"), func(q): q.draw_rect(Rect2(-4200, -3400, 8400, 6800), Color.WHITE))
+		n.material.set_shader_parameter("mode", k)
+		return n)
+	for n in made:
+		n.material.set_shader_parameter("puff", preload("res://assets/deep/cloud_puff.webp"))
+		n.material.set_shader_parameter("sy", cos(deg_to_rad(float(d.tilt))))
+	return {"low": [made[0]], "mid": [made[1]], "top": []}
 
 ## Only the loose stones are in your way.
 func rock(p: Vector2) -> float:
@@ -83,8 +89,8 @@ func gulp(k := 1.0):
 	flare = maxf(flare, k)
 
 func draw_belt(v):
-	if not made.is_empty():                 # however low the camera sits, the hole stays round
-		made[0].material.set_shader_parameter("sy", cos(atan(v.view_tan)))
+	for n in made:                          # however low the camera sits, the hole stays round
+		n.material.set_shader_parameter("sy", cos(atan(v.view_tan)))
 	for b in big:
 		var o := Vector2.from_angle(float(b.a)) * float(b.r) * far + mid
 		# its broken side towards the hole
@@ -105,7 +111,16 @@ static func lump(v, k: int, p: Vector3, r: float, turn: float):
 
 func light():
 	super()
-	var m: ShaderMaterial = made[0].material
+	made[1].visible = deep_ > 0.01
+	for n in made:
+		_tell(n.material)
+	parts.clear()
+
+func _tell(m: ShaderMaterial):
+	var a := PackedVector4Array(parts.slice(0, 8))
+	m.set_shader_parameter("parts", a.size())
+	a.resize(8)
+	m.set_shader_parameter("part", a)
 	m.set_shader_parameter("mid", mid)
 	m.set_shader_parameter("far", far)
 	m.set_shader_parameter("flare", flare)

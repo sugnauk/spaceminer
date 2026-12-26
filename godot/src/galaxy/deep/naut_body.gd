@@ -155,6 +155,16 @@ static func draw(v, o: Dictionary):
 	var ahead := w.x.y > 0.12                                    # it looks towards you: its head is in front of its shell
 	var face := base + (60.0 if ahead else -60.0)
 	var order := func(i: int): return face + (4.0 + i * 0.1) * (1.0 if ahead else -1.0)
+	var what := str(o.get("only", ""))                          # "shell" or "limbs": the one may be down in the gas, the other out of it
+	if what != "shell":
+		_limbs(v, o, base, face, order, flash)
+	if what != "limbs":
+		_shell(v, o, base, flash)
+
+static func _limbs(v, o: Dictionary, base: float, face: float, order: Callable, flash: float):
+	var p: Vector3 = o.p
+	var w: Basis = o.way
+	var s: float = o.get("scale", 1.0)
 	var arms: Array = o.get("arms", [])
 	for i in range(arms.size() if float(o.get("tuck", 0.0)) < 0.85 else 0):
 		_arm(v, "arm_%d" % (i % 3), "arm", arms[i], s * (1.15 + 0.40 * fposmod(i * 0.41, 1.0)), 7.0, order.call(i), flash)
@@ -165,6 +175,11 @@ static func draw(v, o: Dictionary):
 			var part := L.slice(h * (KNOTS - 1), (h + 1) * (KNOTS - 1) + 1)
 			_arm(v, "long_a" if h == 0 else "long_b", "long", part, s * 1.45, 12.0, base + 90.0 + h if bool((o.get("cocked", [false, false]) as Array)[i]) else order.call(24 + i * 2 + h), flash)
 	v.put_limb(N + ("head_shut" if o.get("shut", false) else "head"), mouth(o), w, Vector3(-30, 0, 54), s, flash, face)
+
+static func _shell(v, o: Dictionary, base: float, flash: float):
+	var p: Vector3 = o.p
+	var w: Basis = o.way
+	var s: float = o.get("scale", 1.0)
 	for i in range(8):
 		var a := i % 2
 		var b := (i % 4) / 2

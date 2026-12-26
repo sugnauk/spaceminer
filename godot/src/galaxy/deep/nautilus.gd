@@ -124,6 +124,7 @@ var pull := 0.0                   # how much harder than usual the hole pulls
 var held := 0.0                   # s it still has hold of you
 var lane: Array = []              # a strip about to be hit: [from, to, 0..1]
 var marks: Array = []             # {p, r, t, of}: a round about to be hit
+var stage_shot := ""
 var chips: Array = []             # {p: Vector3, v: Vector3, k, s, t, a}: bits of shell
 var flares: Array = []            # {p, r, k, t, of, col}
 var motes: Array = []             # rooms that spill: {c, t}
@@ -335,6 +336,7 @@ func _swim(dt: float):
 		return
 	var was := stroke
 	stroke += dt
+	if stage_shot != "": return
 	if was < 0.46 and stroke >= 0.46:                 # out it goes
 		qv += far.limit_length(270.0) * clampf(pace / 250.0, 0.3, 1.5)
 		for i in range(3):
@@ -1138,8 +1140,7 @@ func gone() -> bool:
 func draw(v, under: bool):
 	if under:
 		h.draw_belt(v)
-		return
-	if gone():
+	if gone() or under and stage_shot != "under" and stage_shot != "rise":
 		return
 	var o := _pose()
 	var c := v3(h.at)
@@ -1163,6 +1164,28 @@ func draw(v, under: bool):
 		lit.append(-1.0 if float(pools[i]) <= 0.0 or stage == "dying" else (0.2 if goals.now().has(i) and open_t <= 0.0 else glow) if stage == "fight" else 1.0)
 		gild[i] = float(gold.get(int(CLUSTERS[i]), 0.0))
 	o.merge({"lit": lit, "gild": gild, "heart": 1.0 if stage != "dying" else 1.0 - mt if sin(mt * 40.0) > 0.0 else 0.0, "flash": flash * 0.5, "hot": hot, "cocked": arms.map(func(x): return float(x.back) > 0.25), "shut": wince > 0.0 or blink < 0.0 or tuck > 0.6})
+	if stage_shot == "under":
+		h.deep_ = 1.0
+		if not under: return
+		for i in range(ROOMS):
+			h.lamp(v3(room_at(i), 0.0), 330.0, BLUE if i > 2 else Color(1.0, 0.85, 0.4), 0.85)
+	if stage_shot == "rise":
+		h.deep_ = 1.0
+		o["only"] = "shell" if under else "limbs"
+		if under:
+			for k in [0.0, 0.7, -0.7, 1.4]:
+				h.parts.append(Vector4(q.x + 330.0 * cos(a + 0.9 + k), q.y + 330.0 * sin(a + 0.9 + k) - 120.0, 420.0, 1.0))
+	if stage_shot == "world":
+		var e: Vector2 = mouth() + Vector2.from_angle(a) * 560.0 + Vector2(-40, -60)
+		for k: float in [-1.0, 1.0]:
+			var side := Vector2.from_angle(a).orthogonal() * k
+			var at_ := e + side * 170.0
+			v.put_limb("vx_dp_naut_world_0", v3(at_, 40.0) + c, Limbs.aim(v3(side, 0.15), Vector3(0.2, 0.3, 1.0)), Vector3(0, 0, 40), 2.5, 0.0, -1.0e6 + k)
+		g.fx_spark(e + h.at, FIRE, 9.0)
+		for j in range(9):
+			h.lump(v, j % 4, v3(e + Vector2.from_angle(j * 2.4 + 0.5) * (90.0 + 55.0 * j), 60.0) + c, 26.0 + 9.0 * (j % 4), j)
+		h.lamp(v3(e, 60), 900.0, FIRE, 2.0)
+		v.add_light(e + h.at, 120.0, 700.0, FIRE, 1.6)
 	Body.draw(v, o)
 
 func draw_rest(v):

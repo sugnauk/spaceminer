@@ -7,6 +7,9 @@ shader_type canvas_item;
 // the side. Drawn in cells of the game's size, under everything else. Units are the world's, y down; what lies flat round the hole
 // is squashed by the camera, the hole itself is round on the screen.
 uniform sampler2D puff : filter_linear, repeat_enable;
+uniform int mode = 0;                       // 0: all of it; 1: only the gas, over what is down in it
+uniform vec4 part[8];                       // where something stands out of the gas: x, y, radius, 0..1
+uniform int parts = 0;
 uniform float t = 0.0;
 uniform float dim = 1.0;
 uniform vec2 mid = vec2(0.0);               // where the hole is ...
@@ -81,6 +84,9 @@ void fragment() {
 		col = heat(0.13 + 0.27 * z + (c - 0.45) * 0.62 + 0.30 * pow(1.0 - z, 3.0));
 	}
 
+	float full = 0.0;                              // how much gas there is, for mode 1
+	if (mode == 1) col = vec3(0.0);
+
 	// gas further out: arms of it, cold and violet far off, lit by the fire further in
 	vec2 dir = w / max(r, 1.0);
 	vec2 cam = vec2(-dir.x, dir.y);                // how much round, and out, face the camera
@@ -97,6 +103,7 @@ void fragment() {
 	float starlit = exp(-length(w - star.xy) / 420.0);
 	body += vec3(0.85, 0.20, 0.08) * starlit * (0.3 + 0.8 * rise);
 	col = mix(col, body, there * 0.92);
+	full = mix(full, 1.0, there * 0.92);
 
 	// the river of fire out of the star, down to the hole
 	float sa = atan(star.y, star.x), sl = log(length(star.xy));
@@ -106,6 +113,7 @@ void fragment() {
 	float mean = off / wide + (small.x - 0.5) * 1.3;
 	float river = exp(-mean * mean * 1.5) * smoothstep(0.02, 0.20, down) * smoothstep(300.0, 420.0, r);
 	col = mix(col, heat(0.20 + 0.36 * river + 0.55 * (small.x - 0.40) + 0.22 * small.y), clamp(river * 1.9 - 0.12, 0.0, 1.0));
+	full = mix(full, 1.0, clamp(river * 1.9 - 0.12, 0.0, 1.0));
 
 	// what burns, close in: heaps drawn out by the pull, with dark lanes in them
 	vec3 f1 = gas(l, a, 0.95, 3.0, 1.15, 0.045, cam), f2 = gas(l + f1.x * 0.07, a, 2.3, 8.0, 3.0, 0.080, cam);
@@ -116,6 +124,23 @@ void fragment() {
 	float k = (0.09 + 0.54 * hot + 0.95 * (fire - 0.46) + 0.26 * f2.y + 0.16 * f1.y) * side * (1.0 + 0.2 * surge) + 0.35 * flare * hot;
 	float cover = in_ * smoothstep(0.02, 0.34, hot + 0.35 * (fire - 0.5) * smoothstep(0.0, 0.2, hot));
 	col = mix(col, heat(k), cover);
+	full = mix(full, 1.0, cover);
+	if (mode == 1) {
+		float open_ = 0.0, rim = 0.0;
+		for (int i = 0; i < parts; i++) {
+			float d = length(p - part[i].xy) / part[i].z + 0.55 * (small.x - 0.5) + 0.25 * (big.x - 0.5);
+			open_ = max(open_, (1.0 - smoothstep(0.80, 1.06, d)) * part[i].w);
+			rim = max(rim, exp(-pow((d - 1.05) / 0.11, 2.0)) * part[i].w);
+		}
+		vec3 lit = vec3(0.0);
+		for (int i = 0; i < lamps; i++) {
+			float z = clamp(1.0 - length(p - lamp[i].xy) / (lamp[i].w * 1.2), 0.0, 1.0);
+			lit += lamp_col[i].rgb * lamp_col[i].a * z * z;
+		}
+		float veil = clamp(full * (0.35 + 1.05 * rise), 0.0, 0.97) * (1.0 - open_);
+		col = col / max(full, 0.05) + rim * vec3(0.75, 0.34, 0.16) * (0.3 + rise) + lit * (0.10 + 0.35 * rise);
+		COLOR = vec4(col * dim, veil);
+	} else {
 	col += vec3(0.42, 0.13, 0.05) * exp(-max(r - 230.0, 0.0) / 260.0) * (0.22 + 0.5 * flare) * in_ * (1.0 - cover);
 
 	// the hole, and the light it bends round itself: the far side of the disc, seen over its top
@@ -143,4 +168,5 @@ void fragment() {
 	}
 	col += add * (0.03 + 0.30 * there * rise) * (1.0 - dark);
 	COLOR = vec4(col * dim, 1.0);
+	}
 }
