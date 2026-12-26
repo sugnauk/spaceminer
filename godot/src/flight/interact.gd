@@ -11,6 +11,7 @@ extends RefCounted
 ##   deep     over the split in a giant's moon: fly in (careers/deep_hunts.gd)
 ##   dock     an exchange's docking lane or entry beacon, or your base pad
 ##            (exchange_dock.port_here(): keyed off ports(), not offsets)
+##   drop     at a drop-off in empty space: cut the lights, blink back (careers/dead_drop.gd)
 ##   recover  beside your parked capital ship: land aboard (flagship.gd)
 ##   board    alongside a disabled cargo ship (boarding.gd)
 ##   tow      near a disabled ship: hand it to the Shears whole (careers/chop.gd)
@@ -73,6 +74,8 @@ func _find() -> Dictionary:
 		o = _dock()
 	if o.is_empty():
 		o = g.sraid.prompt()
+	if o.is_empty():
+		o = g.drops.prompt()
 	if o.is_empty():
 		o = _recover()
 	if o.is_empty():
@@ -230,7 +233,7 @@ func draw_fx(fx: Node2D):
 	if L != null and not g.title_up():
 		L.beacons.draw_fx(fx)
 	var o := current()
-	if o.is_empty() or not str(o.kind) in ["dock", "recover", "board", "tow", "land", "haul"]:
+	if o.is_empty() or not str(o.kind) in ["dock", "recover", "board", "tow", "land", "haul", "drop"]:
 		return
 	# the chip rides under your ship, the same size at every zoom, so it
 	# never hides behind the station or the flight rings

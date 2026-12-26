@@ -1105,7 +1105,7 @@ func step_response(dt1: float, wi: int, si: int, w: Dictionary):
 		if lvl < 2:
 			# stand down: police leave once you are no longer worth chasing
 			for o in w.get("warships", []).duplicate():
-				if o.get("police", false) and not o.get("prison_guard", false) and not o.has("react"):      # (react: helping you, flight/reactions.gd)
+				if o.get("police", false) and not o.get("prison_guard", false) and not o.has("react") and not o.has("drop"):      # (react: helping you, flight/reactions.gd)
 					w.warships.erase(o)
 		return
 	if g.pilot.claim_pending():
@@ -1128,7 +1128,7 @@ func step_response(dt1: float, wi: int, si: int, w: Dictionary):
 func police_here(w: Dictionary) -> int:
 	var n := 0
 	for o in w.get("warships", []):
-		if o.get("police", false) and not o.has("react"):
+		if o.get("police", false) and not o.has("react") and not o.has("drop"):
 			n += 1
 	return n
 
