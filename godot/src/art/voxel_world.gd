@@ -202,6 +202,7 @@ func draw_layer(v):
 	g.universe.draw_voxel(v, wi)
 	g.salvage.draw_voxel(v, wi)
 	g.watch.draw_voxel(v, wi)
+	g.drops.draw_voxel(v, wi)
 	g.sraid.draw_voxel(v, wi)
 	g.life.draw_voxel(v)
 	g.flutter.draw_voxel(v)
@@ -297,7 +298,7 @@ func draw_me(v):
 	for b in g.beams:
 		v.add_light(b[1], 10.0, 70.0 + float(b[3]) * 10.0, b[2], 1.4)
 	if ship_shown():
-		var lit: float = 0.35 + 0.65 * g.strikes.burning()
+		var lit: float = (0.35 + 0.65 * g.strikes.burning()) * g.drops.my_lights()
 		for p in fit.parts.spots(v, hull_name(), "engine", fit.parts.me, g.S.player, float(g.S.facing), hull_scale()):
 			v.add_light(p - Vector2.from_angle(float(g.S.facing)) * 8.0, 6.0, 45.0, Color(0.35, 0.65, 1.0), lit)
 

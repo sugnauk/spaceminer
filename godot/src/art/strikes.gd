@@ -472,7 +472,7 @@ func burning() -> float:
 func _engines(v, _t: float):
 	var vw = g.vworld
 	var L = vw.layer
-	if vw.ship_shown():
+	if vw.ship_shown() and not g.drops.dark():
 		var th: float = burning() + float(g.dogfight.dash_vis) * 0.9
 		var back := Vector2.from_angle(float(g.S.facing) + PI)
 		var k: float = clampf(L.size_of(vw.hull_name()).x * vw.hull_scale() / 78.0, 0.8, 2.4)

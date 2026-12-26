@@ -151,7 +151,7 @@ func evade() -> float:
 const STEALTH_SIGNATURE := 0.55
 
 func signature() -> float:
-	return STEALTH_SIGNATURE if bool(g.db.hull(int(g.S.hull_id)).get("stealth", false)) else 1.0
+	return (STEALTH_SIGNATURE if bool(g.db.hull(int(g.S.hull_id)).get("stealth", false)) else 1.0) * g.drops.sig_k()      # (lights off at a drop-off)
 
 ## Which face an attacker at `from` hits: "f" if it is ahead of the nose.
 func face_towards(from: Vector2) -> String:

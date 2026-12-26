@@ -50,7 +50,8 @@ const HUNT_N := {"core": 2, "frontier": 2, "outer": 3}
 const HUNT_WAIT := 600.0         # s of flight before anyone is hired, and between tries
 const HUNT_PURSE := 0.4          # settling never takes more of your credits than this
 const HUNT_MAX := 8.0            # payscale minutes a debt can grow to
-const WRONGS := {"piracy": [3.0, "the ship you robbed"], "murder": [4.0, "the crew you killed"], "sat_theft": [2.0, "the satellite you stole"]}
+const WRONGS := {"piracy": [3.0, "the ship you robbed"], "murder": [4.0, "the crew you killed"], "sat_theft": [2.0, "the satellite you stole"],
+	"drop_theft": [3.0, "the load you kept"]}
 const BOSS := {"core": 0.0, "frontier": 0.07, "outer": 0.12}     # chance an ambush is led by a named boss
 const BOSS_CAP := "frigate"      # what they fly: always big enough to board
 const PEOPLE := ["ivy", "dax", "tinman", "vesna", "keeper", "malo", "vale", "marshal", "greenwing"]    # the ones who fly with a crew

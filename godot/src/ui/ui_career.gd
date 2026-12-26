@@ -84,7 +84,7 @@ func build_trade(body: VBoxContainer):
 	for j in m.st().jobs:
 		var tl: float = m.time_left(j)
 		cg.add_child(Page.card(ui, cw, {"col": Style.GOOD, "title": "%d %s" % [int(j.n), m.load_name(j)], "tag": g.fmt(m.payout(j)) + " CR", "tag_col": Style.GOLD,
-			"sub": "To %s" % g.universe.station_name(int(j.to)), "chips": [["ACTIVE", Style.GOOD]] + ([["%ds left" % int(tl), Style.BAD if tl < 60.0 else Style.GOLD]] if tl < INF else [])}.merged(_load_model(j))))
+			"sub": "To %s" % m.drop_name(j), "chips": [["ACTIVE", Style.GOOD]] + ([["%ds left" % int(tl), Style.BAD if tl < 60.0 else Style.GOLD]] if tl < INF else [])}.merged(_load_model(j))))
 	if at:
 		for o in m.offers(si):
 			var tw: String = str(m.TWIST_TEXT[o.twist])
@@ -92,10 +92,10 @@ func build_trade(body: VBoxContainer):
 			if m.need_text(o) != "":
 				lines.append([m.need_text(o), Style.DIM])
 			if str(o.twist) == "smuggle" and g.get("smuggling") != null:
-				lines.append([g.smuggling.run_text(o), Style.DIM])
+				lines.append([g.drops.text(o) if o.has("drop") else g.smuggling.run_text(o), Style.DIM])
 			var no_room: bool = (m.smuggle_room() if str(o.twist) == "smuggle" else m.room()) < int(o.n)
 			cg.add_child(Page.card(ui, cw, {"title": "%d %s" % [int(o.n), m.load_name(o)], "tag": g.fmt(float(o.pay)) + " CR", "tag_col": Style.GOLD,
-				"sub": "To %s" % g.universe.station_name(int(o.to)), "lines": lines,
+				"sub": "To %s" % m.drop_name(o), "lines": lines,
 				"chips": [["%d jump%s" % [int(o.hops), "" if int(o.hops) == 1 else "s"], Style.CYAN]] + ([[tw, Style.GOLD]] if tw != "" else []),
 				"acts": [ui.btn("Accept", func(): m.accept(int(o.id)), no_room, "Not enough room in the hold" if no_room else "", 8)]}.merged(_load_model(o))))
 	if cg.get_child_count() > 0:
