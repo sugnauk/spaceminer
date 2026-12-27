@@ -35,6 +35,7 @@ const AdGiants := preload("res://src/art/ad_giants.gd")
 const Wonders := preload("res://src/art/wonders.gd")
 const SmallFinds := preload("res://src/art/small_finds.gd")
 const Spots := preload("res://src/arcade/spots.gd")
+const Discs := preload("res://src/core/discs.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
 	"walk": preload("res://src/planets/giants/hill_walk.gd"), "stand": preload("res://src/planets/giants/old_stand.gd")}      # a story's own, or a home's (hunt.scene)
@@ -395,6 +396,9 @@ func _small_finds():
 	small = SmallFinds.seat(g, str(site.get("key", "")), map.lamps, free, str(site.get("faction", "")) == "vharr")
 	for a in small:
 		solids.append(SmallFinds.solid(a))
+	record = g.discs.seat(str(site.get("key", "")), map.lamps, free, small)
+	if not record.is_empty():
+		solids.append(Discs.solid(record))
 	if Spots.AT.has(str(site.get("key", ""))):
 		games = Spots.new(g, str(site.key))
 		games.level = ground_lift
@@ -1468,6 +1472,7 @@ var dusk_k := 1.0
 var small: Array = []            # small finds (art/small_finds.gd)
 const Everyday := preload("res://src/onfoot/everyday.gd")
 var everyday                     # vending machines, food stalls and seats in the street, or null
+var record := {}                 # one left lying here (core/discs.gd): {key, p}
 var games: Spots                 # old machines and pool tables (arcade/spots.gd), or null
 func _dusk(dt: float):
 	var k: float = duel.b.dusk() if duel.b != null and (duel.box as Rect2).grow(T * 4.0).has_point(player.p) else 1.0
@@ -2188,6 +2193,10 @@ func update_near():
 		near = {"kind": "machine", "m": m, "at": m.p}
 		prompt = g.controls.prompt("interact") + " Play %s" % g.arcade.title(m.kind)
 		return
+	if Discs.close_to(record, p):
+		near = {"kind": "record", "at": record.p}
+		prompt = g.controls.prompt("interact") + " Take the record"
+		return
 	for st in stands:
 		if p.distance_to(st.p + Vector2(0, 10)) < STAND_R:
 			var si := stand_info(st)
@@ -2303,6 +2312,8 @@ func interact():
 			everyday.use(near.thing)
 		"seat":
 			everyday.sit(near.seat)
+		"record":
+			g.discs.take(record)
 		"street":
 			street.use(near)
 		"life":
@@ -2569,6 +2580,8 @@ func draw_room(v):
 	SmallFinds.draw(v, small, view_rect, ground_lift)
 	if games != null:
 		games.draw(v, view_rect, ground_lift, 0.0 if still else t)
+	if not record.is_empty() and visible_at(record.p, 60.0):
+		Discs.draw(v, record, ground_lift(record.p), 0.0 if still else t)
 	for a in map.get("wonders", []):
 		if Wonders.seen(a, view_rect):
 			Wonders.draw(v, a, ground_lift(a.p), 0.0 if still else t)
