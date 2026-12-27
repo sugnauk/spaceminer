@@ -54,6 +54,8 @@ class Build(V.Model):
         self.np = np.random.default_rng(seed)
         self.extra["fine"] = round(FINE, 6)
         self.cuts = []
+        self.most = 253                      # layers to a slab; lower saves room in something that leans or steps back
+        self.hollow = False                  # parts of it hang free over others: a slab goes by its own tops
 
     def m(self, name):
         return mid(self.names.get(name, name))
@@ -817,7 +819,7 @@ class Build(V.Model):
                 n = np.cumsum(s.sum((0, 1)))
                 zs = zs[zs >= np.searchsorted(n, n[-1] * 0.03)]
             box = [int(q) for q in (xs[0], xs[-1] + 1, y0 + js[0], y0 + js[-1] + 1, max(0, zs[0] - 2), zs[-1] + 1)]
-            most = min(253, 16384 // (box[1] - box[0] + 2) - 2)
+            most = min(self.most, 16384 // (box[1] - box[0] + 2) - 2)
             while box[5] - box[4] > most:                         # too tall: more than one, parted where least shows
                 n = s.sum((0, 1))
                 low, high = max(box[4] + 8, box[5] - most + 1), min(box[5] - 8, box[4] + most - 1)
@@ -827,6 +829,12 @@ class Build(V.Model):
                 slabs.append((*box[:4], z, box[5]))
                 box[5] = z
             slabs.append(tuple(box))
+        if self.most < 253:                                       # each cut down to what is seen of it
+            for i, (x0, x1, y0, y1, z0, z1) in enumerate(slabs):
+                s = see[x0:x1, y0:y1, z0:z1]
+                js, ks = np.nonzero(s.any((0, 2)))[0], np.nonzero(s.any((1, 2)))[0]
+                if len(js):
+                    slabs[i] = (x0 + int(ks[0]), x0 + int(ks[-1]) + 1, y0 + int(js[0]), y0 + int(js[-1]) + 1, z0, z1)
         cuts = []
         for n, (x0, x1, y0, y1, z0, z1) in enumerate(slabs):
             w, d, h = x1 - x0, y1 - y0, z1 - z0 + 1               # an empty layer on top, or it draws dark
@@ -834,6 +842,9 @@ class Build(V.Model):
                 raise SystemExit("%s: slab %d is %d x %d x %d: cut it, or step the front back" % (name, n, w, d, h))
             g = np.pad(self.g, ((1, 1), (1, 1), (0, 1)))[x0:x1 + 2, y0:y1 + 2, z0:z0 + h]
             H = np.clip(np.pad(heights, 1)[x0:x1 + 2, y0:y1 + 2].astype(int) - z0, 0, h - 1)
+            if self.hollow:
+                f = g[:, :, :h - 1] > 0
+                H = np.where(f.any(2), h - 1 - f[:, :, ::-1].argmax(2), 0)
             L = np.pad(light, 1)[x0:x1 + 2, y0:y1 + 2]
             I, J = np.indices(H.shape)
             top = np.where(H > 0, g[I, J, np.maximum(H - 1, 0)], 0)

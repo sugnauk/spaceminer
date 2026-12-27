@@ -1,12 +1,1 @@
-{
- "name": "vx_wo_rink_stag",
- "voxel": 1.5,
- "w": 76,
- "h": 42,
- "pad": 1,
- "depth": 116,
- "volume_atlas": true,
- "anchors": {},
- "parts": {},
- "true_shade": true
-}
+{"name": "vx_wo_rink_stag", "voxel": 1.5, "w": 150, "h": 82, "pad": 1, "depth": 84, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.5, "cuts": [["vx_wo_rink_stag", 0.0, 0.0, 109.5], ["vx_wo_rink_stag_s1", 0.0, 0.0, 57.0], ["vx_wo_rink_stag_s2", 0.0, 0.0, 0.0]], "reach": 196}

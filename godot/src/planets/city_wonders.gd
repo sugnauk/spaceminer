@@ -12,7 +12,7 @@ const T := 24.0
 const OF_CITY := {
 	"city_gibbet": [["moon", "market", Vector2(90, 106.4)], ["boats", "market", Vector2(77.6, 111.2), Vector2(102.0, 111.2)]],     # in the pool of the Sink (city_lowtown.gd)
 	"city_boreal": [["rink", "show", Vector2(64, 34)], ["snowbots", "show", Vector2(50, 40)]],
-	"city_sovereign": [["wheel", "market", Vector2(26, 106.4)]],
+	"city_sovereign": [["wheel", "market", Vector2(104, 166)]],
 	"city_steadfast": [["lift", "port", Vector2(64, 60)], ["canary", "market", Vector2(40, 60)]],
 	"city_lumen": [["harp", "show", Vector2(64, 40)]],
 	"city_terminus": [["beacon", "show", Vector2(64, 40)]],
@@ -61,7 +61,7 @@ static func city(m: Dictionary, ar: Array, W: int, site: Dictionary):
 			if row.size() > 3:
 				a.to = (Vector2(r.position) + row[3]) * T
 			else:                            # no giant advert near it: two big things side by side spoil both
-				m.giants = (m.get("giants", []) as Array).filter(func(q): return absf(q.p.x - a.p.x) > 40.0 * T)
+				m.giants = (m.get("giants", []) as Array).filter(func(q): return (q.p as Vector2).distance_to(a.p) > 40.0 * T)
 		else:
 			var size: Vector2i = Vector2i(((Wonders.KINDS[row[0]].room as Vector2) / T).ceil())
 			var q := _spot(m, full, W, Vector2i(at), size, r)
