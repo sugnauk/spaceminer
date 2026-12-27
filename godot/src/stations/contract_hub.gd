@@ -39,7 +39,9 @@ func build(z: int, items: Array):
 	var fz: float = room.shop_z(z)
 	var slot: int = room.ZONE_SLOT + int(room.Items.ZONES[z].sector)
 	var r: Rect2 = room.shop_rect(z)
-	var at := func(lx: float, ly: float) -> Vector2: return r.position + Vector2(lx, ly) * room.T
+	# with more room, what stands on the floor moves out from the wall together
+	var out := Vector2(room.shop_size(z) - Vector2i(room.SHOP_W, room.SHOP_D)) * 0.5
+	var at := func(lx: float, ly: float) -> Vector2: return r.position + Vector2(lx + out.x, ly if ly < 2.0 else ly + out.y) * room.T
 	var prop := func(nm: String, lx: float, ly: float, solid: Vector2):
 		var p: Vector2 = at.call(lx, ly)
 		room.add_prop("vx_ch_" + nm, p, slot, 0.0, solid, fz, p.y)
@@ -95,7 +97,9 @@ func build(z: int, items: Array):
 ## the tall tables, and muscle by the wall.
 func back_room(z: int):
 	var r: Rect2 = room.shop_rect(z)
-	var at := func(lx: float, ly: float) -> Vector2: return r.position + Vector2(lx, ly) * room.T
+	# with more room, what stands on the floor moves out from the wall together
+	var out := Vector2(room.shop_size(z) - Vector2i(room.SHOP_W, room.SHOP_D)) * 0.5
+	var at := func(lx: float, ly: float) -> Vector2: return r.position + Vector2(lx + out.x, ly if ly < 2.0 else ly + out.y) * room.T
 	for lx in [1.45, 6.55]:
 		var p: Vector2 = at.call(lx, 2.75)
 		room.add_prop("vx_ch_stand", p, room.ZONE_SLOT + int(room.Items.ZONES[z].sector), 0.0, Vector2(20, 16), room.shop_z(z), p.y)

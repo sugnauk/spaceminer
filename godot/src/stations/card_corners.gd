@@ -27,7 +27,7 @@ func _init(room, court):
 	var spots: Array = []
 	for k in BY:
 		if room.plan.shops.has(k):
-			spots.append(Vector2(room.plan.shops[k][0] + 4.0, room.plan.shops[k][1] + 10.0))
+			spots.append(room.shop_centre(room.Items.zone_index(k)) / room.T + Vector2(0, 7.5))
 	for s in room.plan.squares:
 		spots.append(Vector2(s[0] + s[2] * 0.5, s[1] + s[3] * 0.5))
 	for c in spots:
@@ -64,7 +64,7 @@ func _open(room, q: Vector2) -> bool:
 				return false
 	var clear := Rect2(q - Vector2(3.0, 5.0), Vector2(6.0, 11.0))
 	for id in room.plan.shops:
-		if Rect2(room.plan.shops[id][0], room.plan.shops[id][1], room.SHOP_W, room.SHOP_D).intersects(clear):
+		if Rect2(Vector2(room.plan.shops[id][0], room.plan.shops[id][1]), Vector2(room.shop_size(room.Items.zone_index(id)))).intersects(clear):
 			return false
 	return [Vector2(0, -48), Vector2(-40, -48), Vector2(40, -48), Vector2(0, -90)].all(func(o): return not room.blocked(room.at(0, q.x, q.y) + o, 8.0))
 

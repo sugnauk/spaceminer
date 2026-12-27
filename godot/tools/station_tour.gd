@@ -103,6 +103,8 @@ func _process(_dt: float) -> bool:
 		t0 = Time.get_ticks_usec()
 	# needs --fixed-fps, and must go if the game gets GPU particles
 	RenderingServer.render_loop_enabled = at < 0 or bench or stops[at][3] >= 0.0 or since >= 33
+	if at >= 0 and stops[at][3] > 0.0 and "lean" in room:
+		room.lean.reset()              # these show the place, not what you stand at
 	if at >= 0 and since < (26 if bench else 45 if stops[at][3] < 0.0 else 8):
 		return false
 	if at >= 0:

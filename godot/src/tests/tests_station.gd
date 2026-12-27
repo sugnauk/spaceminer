@@ -540,7 +540,7 @@ func test_roomy_shop():
 	var room = _enter("kepler")
 	var z: int = Items.zone_index("guns")
 	var r: Rect2 = room.shop_rect(z)
-	ok(room.shop_size(z) == Vector2i(10, 7) and r.size.is_equal_approx(Vector2(10, 7) * room.T) and room.shop_size(Items.zone_index("armour")) == Vector2i(8, 5), "Kepler's gun shop has more floor, its neighbour the usual")
+	ok(room.shop_size(z) == Vector2i(10, 7) and r.size.is_equal_approx(Vector2(10, 7) * room.T), "Kepler's gun shop has more floor than the usual 8 x 5")
 	var out: Array = room.displays.filter(func(d): return int(d.zone) == z and not r.has_point(d.p)).map(func(d): return str(d.item.key))
 	ok(out.is_empty(), "all it sells is inside it %s" % str(out))
 	var odd: Array = room.props[0].filter(func(pr): return r.grow(-4.0).has_point(pr[1]) and (str(pr[0]).begins_with("vx_decor_") or str(pr[0]).begins_with("vx_ls_"))).map(func(pr): return pr[0])

@@ -1258,7 +1258,7 @@ func build_shop(z: int):
 	for i in range(stock.size()):
 		var row := i / 3
 		var col := i % 3
-		var dyy: float = (2.3 + row * 1.5) if north else (SHOP_D - 2.3 - row * 1.5)
+		var dyy: float = (2.3 + row * 1.5) if north else (shop_size(z).y - 2.3 - row * 1.5)
 		var p := Vector2(r.position.x + (1.6 + col * 2.4) * T, r.position.y + dyy * T)
 		var it: Dictionary = stock[i]
 		var big := str(it.kind) in ["hull", "insure", "spare", "shipdir"]

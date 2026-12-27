@@ -23,7 +23,7 @@ const TRENCH_LIFT := -18.0
 const HANG_LIFT := 33.0         # the low end of what hangs overhead
 const WALL := Vector2(6.0, 51.0)  # a dividing wall: beside the counters only, the shop floors join in front of it
 const WALL_Y := 25.5            # its centre from the back wall (mezzanine shops)
-const WALL_Y_S := 90.5          # and in a front-row shop, whose counter is at the south end
+const WALL_Y_S := 29.5          # and from the south end in a front-row shop, whose counter is there
 
 ## What each trade's floor, trench and rail look like.
 const TRADE := {
@@ -72,6 +72,7 @@ func stage(z: int) -> Rect2:
 	if str(Items.ZONES[z].row) == "n":
 		return Rect2(r.position, Vector2(r.size.x, STAGES.get(id, STAGE_D)))
 	var rows := SOUTH_ROWS_FOOD if room.Showroom.FOOD_SHOPS.has(id) else SOUTH_ROWS
+	rows += room.shop_size(z).y - room.SHOP_D
 	return Rect2(r.position + Vector2(0, SOUTH_Y), Vector2(r.size.x, rows * room.T))
 
 func lounge(f: int) -> Rect2:
@@ -125,7 +126,7 @@ func build(z: int):
 		room.add_static("vx_sd_riser", Vector2(r.position.x + (x + 0.5) * T, s.end.y), slot, 0.0, fz, -7600.0)
 	# neighbours share the wall between them
 	for wx in [r.position.x, r.end.x]:
-		var c := Vector2(wx, r.position.y + (WALL_Y if north else WALL_Y_S))
+		var c := Vector2(wx, r.position.y + (WALL_Y if north else r.size.y - WALL_Y_S))
 		var rect := Rect2(c - WALL * 0.5, WALL)
 		if room.solids.has(rect):
 			continue
@@ -136,7 +137,7 @@ func build(z: int):
 			room.depth.shades[f].append([c + Vector2(0, -12.5 + k * 25.5), Vector2(6, 25), h * room.V, fz])
 	if north:
 		# the kitchens' menu boards fill their wall: lanterns hang over the tables instead
-		var hy := r.position.y + (112.0 if room.Showroom.FOOD_SHOPS.has(str(zd.id)) else 14.0)
+		var hy := r.position.y + (r.size.y - 8.0 if room.Showroom.FOOD_SHOPS.has(str(zd.id)) else 14.0)
 		room.add_prop("vx_sd_hang_" + tr, Vector2(r.get_center().x, hy), slot, 0.0, Vector2.ZERO, fz + HANG_LIFT, hy)
 	else:
 		for x in range(room.shop_size(z).x):
