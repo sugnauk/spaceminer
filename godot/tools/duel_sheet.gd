@@ -86,6 +86,8 @@ class Stub:
 		return true
 	func glows() -> Dictionary:
 		return {}
+	func aim_of(_id) -> Dictionary:
+		return {}
 
 func _men(v):
 	for i in range(men.size()):

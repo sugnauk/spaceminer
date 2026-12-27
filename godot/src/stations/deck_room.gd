@@ -26,6 +26,7 @@ const Slant := preload("res://src/art/slant.gd")
 const DeckSlants := preload("res://src/stations/deck_slants.gd")
 const WallBays := preload("res://src/stations/wall_bays.gd")
 const DeckDay := preload("res://src/stations/deck_day.gd")
+const Discs := preload("res://src/core/discs.gd")
 
 const CELL := 14                # tiles in a baked piece of floor, each way
 const KEEP := 700.0             # a baked piece is let go this far outside the view
@@ -44,6 +45,7 @@ var hit := {}                   # Vector3i(floor, x, y) -> blockers touching tha
 var hits := 0                   # blockers in it so far
 var sky: Node2D
 var stars: Array = []
+var record := {}                # one left lying here (core/discs.gd): {key, p}
 
 func make_plan() -> Dictionary:
 	return {}
@@ -395,6 +397,15 @@ func update_near():
 		for l in lifts:
 			if l.p == near.p:
 				near.to = l.to
+	if near == null and Discs.close_to(record, player.p) and floor_of(record.p) == fl:
+		near = {"kind": "tram", "p": record.p, "record": record, "title": "A RECORD", "what": "Take it home with you"}
+
+func interact():
+	if near is Dictionary and near.has("record"):
+		g.discs.take(near.record)
+		near = null
+		return
+	super()
 
 func lift_dests() -> Array:
 	var out: Array = []
@@ -455,6 +466,11 @@ func near_props() -> Array:
 func near_lamps(p: Vector2) -> Array:
 	var l := _near(2, Rect2(p - Vector2(330, 330), Vector2(660, 660)))
 	return l if day == null else l.filter(func(q): return not day.unlit(q))
+
+func lay_record(a: Dictionary):
+	record = a
+	if not a.is_empty():
+		solids.append(Discs.solid(a))
 
 ## Put down the machines and pool tables this place has (arcade/spots.gd AT), and
 ## its animal shelter (pet_shelter.gd):
@@ -580,4 +596,6 @@ func draw_room(v):
 	super(v)
 	if day is DeckDay:
 		day.draw(v)
+	if not record.is_empty() and floor_of(record.p) == fl and view_rect.grow(60.0).has_point(record.p):
+		Discs.draw(v, record, floor_z(record.p), t)
 	draw_more(v)

@@ -53,6 +53,10 @@ var watch                       # the heist, up here (casino_watch.gd)
 var star: ColorRect
 var under: Node2D               # dark behind the floor, or the star shines through its joints
 
+## The house band plays here.
+func takes_jukebox() -> bool:
+	return false
+
 func pick_region(o: Dictionary, args: Array):
 	super(o, args)
 	rs = rs.duplicate()
@@ -150,6 +154,9 @@ func furnish(f: int):
 	if gala:
 		_dress(f)
 	seat_games("casino")
+	if g.discs.lying("casino") != "":
+		var rp: Vector2 = Discs.FIXED.casino
+		lay_record({"key": g.discs.lying("casino"), "p": at(f, rp.x, rp.y)})
 
 func _dress(f: int):
 	for q in STRINGS:
