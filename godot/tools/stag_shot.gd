@@ -68,7 +68,7 @@ func _process(_dt: float) -> bool:
 		var p: Vector2 = sc.player.p
 		var nm: String = names[clampi(i, 0, names.size() - 1)]
 		var f: Array = Array(str(POSES.get(nm, nm)).split("/")).map(func(x): return float(x))
-		stag.o = {"at": Vector3(p.x + 150.0, p.y + 15.0, 0), "yaw": f[0], "gait": f[1], "stride": f[2], "charge": f[3], "rake": f[4], "lit": f[5], "turn": f[6], "spots": 0.0 if nm == "dark" else 1.0}
+		stag.o = {"at": Vector3(p.x + 60.0, p.y + 5.0, 0), "yaw": f[0], "gait": f[1], "stride": f[2], "charge": f[3], "rake": f[4], "lit": f[5], "turn": f[6], "spots": 0.0 if nm == "dark" else 1.0}
 		if u == 11 and frame >= START:
 			root.get_texture().get_image().save_png(out + nm.replace("/", "_") + ".png")
 			if OS.get_environment("BARE") != "":
