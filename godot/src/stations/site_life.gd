@@ -162,6 +162,8 @@ func _keep(i: int) -> Array:
 	for q in [s.objective.get("p", Vector2.INF), s.pod_p, (s.twist.get("sos", {}) as Dictionary).get("p", Vector2.INF)] + s.hostages.map(func(h): return h.p) + s.objective.get("charges", []).map(func(c): return c.p) + s.crates.map(func(c): return c.p) + s.cargo.map(func(c): return c.p):
 		if q != Vector2.INF:
 			keep.append(Rect2(q - Vector2(24, 20), Vector2(48, 44)))
+	if (s.plan.get("spots", {}) as Dictionary).has(i):      # where somebody is to stand in it (site_art.gd)
+		keep.append(Rect2(s.room_centre(i), Vector2.ZERO).grow(12.0))
 	for pk in s.dark.get("pockets", []):
 		keep.append(Rect2((pk.end as Vector2) - Vector2(T, T) * 1.5, Vector2(T, T) * 3.0))
 	if s.fauna != null and s.fauna.get("den") is Dictionary and not s.fauna.den.is_empty():
