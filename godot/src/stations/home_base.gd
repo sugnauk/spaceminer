@@ -397,7 +397,7 @@ func relight(th: Dictionary):
 		var rr: Rect2i = r.rect
 		var col: Color = cols.get(ROOM_LIGHT.get(str(r.key), ""), InteriorLight.WARM)
 		if str(r.key) == "museum":
-			lm.pool(rc_mid(rr), T * 18.0, museum.AIR[museum.look][0], museum.AIR[museum.look][1])
+			lm.pool(rc_mid(rr), T * 32.0, museum.AIR[museum.look][0], museum.AIR[museum.look][1])
 			continue
 		var nx := maxi(1, roundi(rr.size.x / 5.0))
 		var ny := maxi(1, roundi(rr.size.y / 5.0))
@@ -1408,6 +1408,8 @@ func floor_tile(r: Dictionary, q: Vector2i):
 		slot = int(r.slot)
 	if key == "museum":
 		nm = hall(r).tile(lx, ly)
+		if nm == "":
+			return
 	elif nm == "vx_int_floor_dark" and wood_room(r):
 		nm = "vx_at_floor_wood"         # v0.184 the south wing's wooden boards
 	r.statics.append([nm if key == "museum" else Vary.tile(nm, q.x, q.y), p, 0.0, slot, 0.0, -10000.0 + p.y])

@@ -82,7 +82,7 @@ const MODULES := {
 		"desc": "Your bunk, a wardrobe mirror and a locker. Rest to heal up."},
 	"common": {"name": "Common room", "size": [2, 1], "cost": 0, "power": 0, "life": 0, "col": "#d03a8a", "hub": true,
 		"desc": "The hearth, the books and a long table, next door to your quarters."},
-	"museum": {"name": "Museum", "size": [3, 3], "cost": 60000, "power": 0, "life": 0, "col": "#d6a03a", "hub": true,
+	"museum": {"name": "Museum", "size": [5, 5], "cost": 60000, "power": 0, "life": 0, "col": "#d6a03a", "hub": true,
 		"desc": "A great hall for everything you have found, beaten and flown, with your giants in the middle and a place on the shelves for every ship."},
 	"reactor": {"name": "Reactor", "size": [1, 1], "cost": 5000, "power": 8, "life": 0, "col": "#ffb347",
 		"desc": "+8 power."},
@@ -367,7 +367,7 @@ static func relayout(h: Dictionary):
 		if str(c.key) == "common":
 			p = Vector2i(-2, 1)
 		elif str(c.key) == "museum":
-			p = Vector2i(-5, 1)
+			p = Vector2i(-7, 1)
 		elif str(c.key) != "quarters":
 			p = SOUTH_SLOTS[n] if n < SOUTH_SLOTS.size() else Vector2i(0, 2 + n)
 			n += 1

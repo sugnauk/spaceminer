@@ -33,39 +33,44 @@ const RACK_Z := [5.0, 10.0, 15.0, 20.0, 25.0]
 const RACK_V := 18.0
 const END_V := 3.0
 const WALL_Y := 1.5
-const RACKS := [[0.0, 4], [34.0, 9]]                # west of the door from its left end, east of it from its right: up to which shelf
+const RACKS := [[0.0, 4], [58.0, 9]]                # west of the door from its left end, east of it from its right: up to which shelf
 const SHIP_FACE := -0.2
 const STAGE := Vector2(17, 11.2)
 const ROW := 3.125                                  # tiles from one step of the stage to the next (museum.py DAIS_D)
 const ROW_Z := [27.0, 15.0, 3.0]                     # back to front
 const APART := 3.2
-const SCREEN_Y := 18.7
-const GROUPS_AT := {"line": 0.05, "war": 6.94, "main": 12.13, "people": 19.2, "kin": 29.4}      # the west end of each group of stories
+const SCREEN_Y := 40.4
+const GROUPS_AT := {"line": 9.05, "war": 16.94, "main": 23.13, "people": 31.2, "kin": 42.4}      # the west end of each group of stories
 const PANEL_V := 20.0
 const MAIN_V := 22.0
 const POST_V := 4.0
-const SOUTH := 25.9
-const ORE := Vector2(3.4, SOUTH)
-const WORK := Vector2(17, SOUTH)
-const CASES := [[Vector2(8.6, SOUTH), "deep"], [Vector2(11.5, SOUTH), "relics"], [Vector2(22.5, SOUTH), "oruun"], [Vector2(25.4, SOUTH), "thessil"]]
-const BOARD := Vector2(30.5, SOUTH)
+const SOUTH := 45.9
+const ORE := Vector2(6.4, SOUTH)
+const WORK := Vector2(29, SOUTH)
+const CASES := [[Vector2(14.5, SOUTH), "deep"], [Vector2(19.5, SOUTH), "relics"], [Vector2(38.5, SOUTH), "oruun"], [Vector2(43.5, SOUTH), "thessil"]]
+const BOARD := Vector2(51.6, SOUTH)
 const CARDS_V := -25.5
 const FLAGS_V := [14.0, 30.0, 46.0]
-const DESK := Vector2(30.7, 8.0)
-const TREASURES := [Vector2(1.2, 7.2), Vector2(3.9, 7.2), Vector2(1.2, 9.6), Vector2(3.9, 9.6), Vector2(1.2, 12.0), Vector2(3.9, 12.0), Vector2(1.2, 14.4), Vector2(3.9, 14.4),
-	Vector2(29.4, 12.4), Vector2(31.8, 12.4), Vector2(30.6, 15.2)]      # Data.SPECIALS, then PLACES
-const BENCHES := [Vector2(10, 22.9), Vector2(24, 22.9)]
-const PLANTS := [Vector2(14.0, 0.8), Vector2(18.7, 0.8), Vector2(6.2, 26.0), Vector2(28.0, 23.2), Vector2(33.3, 17.6), Vector2(0.7, 23.2)]
-const RING := Rect2i(6, 5, 22, 12)
-const WALK := Rect2(5.9, 4.7, 22.2, 16.6)
+const DESK := Vector2(50.6, 32.6)
+const TREASURES := [Vector2(1.7, 31), Vector2(4.3, 31), Vector2(6.9, 31), Vector2(9.5, 31), Vector2(1.7, 34.6), Vector2(4.3, 34.6), Vector2(6.9, 34.6), Vector2(9.5, 34.6),
+	Vector2(56, 29.6), Vector2(56, 32.8), Vector2(56, 36)]      # Data.SPECIALS, then PLACES
+const BENCHES := [Vector2(22, 43.2), Vector2(36, 43.2)]
+const PLANTS := [Vector2(14.2, 0.9), Vector2(17.4, 0.9), Vector2(40.6, 0.9), Vector2(42.9, 0.9), Vector2(13.4, 38), Vector2(44.6, 38), Vector2(0.8, 27.5), Vector2(57.2, 25.4), Vector2(0.8, 42), Vector2(57.2, 42), Vector2(22.3, 5.6), Vector2(35.7, 5.6)]
+const RING := Rect2i(14, 9, 32, 21)
+const WALK := Rect2(13.2, 7.6, 31.6, 23.0)
 ## Where a visitor stops: [spot, what it looks at, the point on the way there or null].
-const SPOTS := [[Vector2(2.4, 4.1), Vector2(2.4, 1.5), null], [Vector2(7, 4.2), Vector2(7, 1.5), null], [Vector2(11.4, 4.2), Vector2(11.4, 1.5), null],
-	[Vector2(21.6, 4.2), Vector2(21.6, 1.5), null], [Vector2(26, 4.2), Vector2(26, 1.5), null], [Vector2(30.6, 4.1), Vector2(30.6, 1.5), null],
-	[Vector2(6.4, 8.4), Vector2(9, 8.4), null], [Vector2(6.4, 13.2), Vector2(9, 13.2), null], [Vector2(27.6, 8.4), Vector2(25, 8.4), null], [Vector2(27.6, 13.2), Vector2(25, 13.2), null],
-	[Vector2(11, 17.0), Vector2(11, 14.0), Vector2(5.9, 17.0)], [Vector2(15.4, 17.0), Vector2(15.4, 14.0), Vector2(5.9, 17.0)], [Vector2(22, 17.0), Vector2(22, 14.0), Vector2(28.1, 17.0)],
-	[Vector2(2.2, 20.4), Vector2(2.2, 18.7), null], [Vector2(9.4, 20.4), Vector2(9.4, 18.7), null], [Vector2(14, 20.4), Vector2(14, 18.7), null], [Vector2(17.8, 20.4), Vector2(17.8, 18.7), null], [Vector2(23, 20.4), Vector2(23, 18.7), null], [Vector2(30.8, 20.4), Vector2(30.8, 18.7), null],
-	[Vector2(15.4, 24.2), Vector2(15.4, 25.9), null], [Vector2(18.6, 24.2), Vector2(18.6, 25.9), null], [Vector2(8.6, 24.4), Vector2(8.6, 25.9), null], [Vector2(25.4, 24.4), Vector2(25.4, 25.9), null], [Vector2(3.4, 24.0), Vector2(3.4, 25.9), null],
-	[Vector2(2.55, 8.4), Vector2(1.2, 7.2), null], [Vector2(2.55, 13.2), Vector2(3.9, 14.4), null], [Vector2(30.6, 13.8), Vector2(30.6, 15.2), null]]
+const SPOTS := [[Vector2(6, 4.2), Vector2(6, 1.5), null], [Vector2(11, 4.2), Vector2(11, 1.5), null], [Vector2(47, 4.2), Vector2(47, 1.5), null], [Vector2(54, 4.2), Vector2(54, 1.5), null],
+	[Vector2(24.6, 7.6), Vector2(29, 5), null], [Vector2(20.4, 16.4), Vector2(29, 20), null], [Vector2(38.4, 24.6), Vector2(29, 20), null], [Vector2(5.0, 14.4), Vector2(6.8, 12), null], [Vector2(9.4, 24.2), Vector2(10.8, 21.6), null],
+	[Vector2(49.4, 14.2), Vector2(47.2, 12), null], [Vector2(53.2, 24.2), Vector2(55.2, 21.6), null], [Vector2(24.3, 38.4), Vector2(24.3, 36), null], [Vector2(33.6, 38.6), Vector2(33.6, 36), null], [Vector2(17.6, 36.4), Vector2(17.6, 34), null],
+	[Vector2(6.5, 32.8), Vector2(5, 31), null], [Vector2(27, 42.2), Vector2(27, 40.4), null], [Vector2(35, 42.2), Vector2(35, 40.4), null], [Vector2(12.6, 42.2), Vector2(12.6, 40.4), null],
+	[Vector2(29, 44.2), Vector2(29, 45.9), null], [Vector2(48, 44.0), Vector2(50, 45.9), null], [Vector2(44.9, 28.4), Vector2(40, 26), null], [Vector2(56, 34.4), Vector2(56, 36), null], [Vector2(8, 44), Vector2(6.4, 45.9), null], [Vector2(41, 44.2), Vector2(38.5, 45.9), null]]
+## Draft of the full hall: [kind of pedestal, who, place], ped: model, its scale, its height (voxels), the figure's scale.
+const PEDS := {"space": ["vx_mu_ped_space", 1.0, 17.0, 0.95], "planet": ["vx_gb_trophy_stand", 0.72, 17.3, 0.72], "outlaw": ["vx_mu_ped_outlaw", 1.0, 21.0, 1.0], "concord": ["vx_mu_ped_concord", 1.0, 21.0, 1.0]}
+const MID := Vector2(29, 20.5)
+const GLASS := Vector2(9.2, 6.4)
+const ROUND := ["hole", "sun", "RAM", "moon", "nebula", "ring", "wound", "SQUATTER", "grave", "storm"]
+const FRONT := ["kraken", "worm", "hill", "ray", "spotted", "crab", "stilt", "STAG"]
+const OUTS := ["king", "ivy", "dax", "keeper", "vale", "greenwing", "marshal", "malo", "thorn", "vesna", "warden", "TINMAN"]
 const SPEED := 1.5                       # tiles a second
 const STAY := [5.0, 14.0]
 
@@ -96,6 +101,11 @@ func at(x: float, y: float) -> Vector2:
 
 ## The floor tile lx, ly tiles from the room's corner.
 func tile(lx: int, ly: int) -> String:
+	var near := Vector2(clampf(MID.x, lx, lx + 1), clampf(MID.y, ly, ly + 1))
+	if ((near - MID) / (GLASS + Vector2(0.15, 0.15))).length() < 1.0:
+		return ""                  # the glass, and what its rim covers
+	if lx > 0:
+		return nm(["floor", "floor", "floor_v2", "floor", "floor_v3"][posmod(lx * 7 + ly * 13, 5)])
 	var e := RING.end - Vector2i.ONE
 	var on_x := lx >= RING.position.x and lx <= e.x
 	var on_y := ly >= RING.position.y and ly <= e.y
@@ -144,7 +154,8 @@ func build():
 		room.add_prop(nm("stand"), at(q.x, q.y), 0, 0.0, Vector2(28, 22))
 		_exhibit("specials" if i < Data.SPECIALS.size() else "places", at(q.x, q.y + 1.0), room.solids[-1])
 		room.cosy.append([at(q.x, q.y), T * 1.4, Color(1.0, 0.9, 0.75), 0.9])
-	_let_in(room.g.museum.visitors())
+	if not OS.has_environment("LINEUP"):
+		_let_in(room.g.museum.visitors() + 6)
 
 ## The north wall: a bay for each maker, as many columns wide as it needs.
 func _build_shelves():
@@ -176,25 +187,33 @@ func _build_shelves():
 			room.add_prop(nm("rack_end"), Vector2(x - END_V * 0.5 * V, y), 0)
 		first = int(run[1])
 
-## The middle: three steps, fewest giants at the back.
+## The middle: the round glass floor, the giants of space about it, those of planets in front, outlaws in the side bays.
 func _build_stage():
-	var kinds: Array = room.g.museum.ids("giants")
-	var n := kinds.size()
-	var rows := [n / 3, (n + 1) / 3, (n + 2) / 3]
-	var i := n
-	for row in range(3):
-		var p := at(STAGE.x, STAGE.y + (row - 1) * ROW)
-		for k in range(3):
-			room.add_prop(nm("dais_%d_%s" % [row, "wme"[k]]), p + Vector2((k - 1) * 104.0 * V, 0), 0, 0.0, Vector2.ZERO, 0.0, p.y - 34.0, 1.006)      # a touch over each other: no seam
-		i -= int(rows[row])                               # the first of them stand in front
-		for k in range(rows[row]):
-			figures.append([kinds[i + k], p + Vector2((k - (rows[row] - 1) * 0.5) * APART * T, -2.0), ROW_Z[row] * V])
-			room.cosy.append([figures[-1][1], T * 1.8, Color(1.0, 0.92, 0.8), 0.9])
-	var c := at(STAGE.x, STAGE.y)
-	var half := Vector2(156.0, 75.0) * V
-	room.solids.append(Rect2(c - half, half * 2.0))
-	for q in [Vector2(-0.6, 1.0), Vector2(0.0, 1.0), Vector2(0.6, 1.0), Vector2(-0.5, -1.0), Vector2(0.5, -1.0), Vector2(-1.0, -0.5), Vector2(-1.0, 0.5), Vector2(1.0, -0.5), Vector2(1.0, 0.5)]:
-		_exhibit("giants", c + Vector2(q.x * half.x, q.y * half.y) + Vector2(signf(q.x) if absf(q.x) == 1.0 else 0.0, signf(q.y) if absf(q.y) == 1.0 else 0.0) * 15.0, room.solids[-1])
+	var c := at(MID.x, MID.y)
+	r.statics.append(["vx_mu_ped_well", c, 0.0, 0, 0.0, -9500.0 + c.y])
+	room.obs_views.append(Rect2(c - GLASS * T, GLASS * T * 2.0).grow(T * 1.2))
+	for i in range(10):
+		var a := (i + 0.5) * TAU / 10.0
+		figures.append(["space", ROUND[i], at(MID.x + 12.2 * sin(a), MID.y - 9.4 * cos(a))])
+	for i in range(8):
+		figures.append(["planet", FRONT[i], at(29 + (i - 3.5) * 4.3, 37.0 - pow(absf(i - 3.5), 2.0) * 0.2)])
+	for i in range(12):
+		figures.append(["outlaw", OUTS[i], at((3.0 if i < 6 else 46.5) + 4.25 * (i % 3), 12.6 if i % 6 < 3 else 22.2)])
+	for x in [3.0, 7.25, 11.5, 46.5, 50.75, 55.0]:
+		for y in [11.0, 20.6]:
+			room.add_prop("vx_mu_ped_alcove", at(x, y), 0, 0.0, Vector2(102, 14))
+	figures.append(["concord", "holt", at(29, 5.0)])
+	if OS.has_environment("LINEUP"):
+		figures = [["space", "nebula", at(23.0, 36.4)], ["planet", "worm", at(27.2, 36.4)], ["outlaw", "ivy", at(30.0, 36.4)], ["concord", "holt", at(34.0, 36.4)], ["outlaw", "greenwing", at(39.8, 36.4)]]
+	for e in figures:
+		var hot := {"space": [2.4, Color(0.75, 0.88, 1.0), 1.0], "planet": [1.8, Color(1.0, 0.92, 0.8), 0.9], "outlaw": [1.7, Color(1.0, 0.82, 0.58), 1.1], "concord": [3.4, Color(1.0, 0.95, 0.86), 1.2]}
+		room.cosy.append([e[2], T * hot[e[0]][0], hot[e[0]][1], hot[e[0]][2]])
+		if e[0] != "outlaw":
+			room.add_prop("vx_at_fx_none", e[2], 0, 0.0, Vector2(60, 40))
+	for x in [13.4, 44.6]:
+		for y in [8.6, 15.8, 23.0, 30.2]:
+			room.add_prop(nm("pillar"), at(x, y), 0, 0.0, Vector2(20, 16))
+			room.cosy.append([at(x, y + 0.6), T * 1.7, Color(1.0, 0.8, 0.5), 0.9])
 
 ## The long screen: every story has its niche.
 func _build_stories():
@@ -415,11 +434,21 @@ func draw(v):
 		if own:
 			Keepsakes.put_part(v, m, q, 0.0, k, INK, 9.0 * V, q.y + 0.3, t)
 	for e in figures:
-		if room.visible_at(e[1], 90.0, 110.0):
-			if has("giants", e[0]):
-				g.giants.draw_figure(v, e[1], e[2], str(e[0]), e[1].y, false, false, t)
-			else:
-				v.put(g.giants.TROPHY + "stand", e[1], 0.0, g.giants.TROPHY_K, INK, e[2], e[1].y)      # it waits
+		var d: Array = PEDS[e[0]]
+		var p: Vector2 = e[2]
+		v.put(d[0], p, 0.0, d[1], INK, 0.0, p.y)
+		var top: float = float(d[2]) * V
+		if e[1] == e[1].to_upper():
+			continue
+		var trophy: bool = e[0] in ["space", "planet"]
+		v.put(("vx_gb_trophy_" if trophy else "vx_mu_out_") + e[1], p, 0.0, d[3], INK, top, p.y + 0.02)
+		v.add_light(p + Vector2(0, 30), top + 40.0, 84.0 if e[0] != "space" else 110.0, Color(1.0, 0.92, 0.8), 1.0)
+		if trophy:
+			g.giants._figure_air(v, p, top, V * float(d[3]), e[1], p.y, t)
+	for x in [24.9, 33.1]:
+		var p := at(x, 1.1)
+		v.put("vx_mu_flag_concord", p, 0.0, 2.0, INK, 8.0, p.y)
+		v.add_light(p + Vector2(0, 20), 40.0, 70.0, Color(1.0, 0.9, 0.75), 1.0)
 	# cards you won, and the flags
 	var board := at(BOARD.x, BOARD.y)
 	if room.visible_at(board, 100.0, 60.0):

@@ -17,10 +17,10 @@ func _initialize():
 
 func _process(_dt: float) -> bool:
 	frame += 1
-	RenderingServer.render_loop_enabled = frame > 100
+	RenderingServer.render_loop_enabled = frame > 104
 	var g = game
 	if frame == 38:
-		root.size = Vector2i(2560, 1440)
+		root.size = Vector2i(int(OS.get_environment("W")), int(OS.get_environment("H"))) if OS.has_environment("W") else Vector2i(2560, 1440)
 	if frame == 40:
 		if g.ui.get("front") != null and g.ui.front != null:
 			g.ui.front.visible = false
@@ -80,8 +80,14 @@ func _process(_dt: float) -> bool:
 			node.decor_ui.deco_btn.modulate.a = 0.0
 	if frame >= 60:
 		var r: Dictionary = node.first_room("museum")
-		node.player.p = node.at(r, float(a[3]) + 1.5, clampf(float(a[4]) + 4.0, 5.0, 24.0))
+		node.player.p = node.at(r, float(a[3]) + 1.5, clampf(float(a[4]) + 4.0, 5.0, 44.0))
 		node.player.face = PI
+		if OS.has_environment("ME"):
+			node.player.p = node.at(r, float(OS.get_environment("ME").get_slice(",", 0)), float(OS.get_environment("ME").get_slice(",", 1)))
+			node.player.face = PI * 0.5
+		if OS.has_environment("LINEUP"):
+			node.player.p = node.at(r, 25.2, 37.6)
+			node.player.face = PI * 0.5
 		node.ZOOM = 2.9 * float(a[2])
 		node.cam = node.at(r, float(a[3]), float(a[4]))
 	if frame == 112:
