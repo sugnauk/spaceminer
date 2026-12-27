@@ -80,7 +80,6 @@ func build():
 		_one()
 	else:
 		_grid()
-	Look.dress(self)
 
 func _pack_button() -> Button:
 	return Look.action_bar(g, "Buy a pack: ₢%d" % Album.PACK, func():

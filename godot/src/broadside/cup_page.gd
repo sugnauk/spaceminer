@@ -12,8 +12,8 @@ const Tile := preload("res://src/broadside/album_tile.gd")
 const Cup := preload("res://src/broadside/cup.gd")
 const Album := preload("res://src/broadside/album.gd")
 const Stage3D := preload("res://src/ui/stage3d.gd")
-const PAPER := Color("#e9dcc3")
-const LIT := Color("#ffc46a")
+const LIT := Color("#dff2fa")
+const WIRE := Color("#54b4c4")
 
 var b                            # board.gd
 var g
@@ -76,12 +76,10 @@ func layout():
 		var q = Look.action_bar(g, "Sit down: ₢%s" % _num(cup.stake("fee")), _enter, b.TINT)
 		q.disabled = not cup.can_enter()
 		row.add_child(q)
-	row.add_child(Look.action_bar(g, "Get up", b.close, b.TINT, "", false))
 	row.size = Vector2(272.0, 40.0) * k
 	row.position = Vector2(f.x - 286.0, f.y - 54.0) * k
 	for q in row.get_children():
 		q.add_theme_font_size_override("font_size", int(11.0 * k))
-	row.get_child(0).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if not cu.spoils.is_empty():
 		_lay_out(cu)
 	felt.queue_redraw()
@@ -105,7 +103,7 @@ func _lay_out(cu: Dictionary):
 	var r := Rect2((f.x - w) * 0.5, f.y * 0.5 - 104.0, w, 186.0)
 	sp.draw.connect(func():
 		sp.draw_rect(Rect2(Vector2.ZERO, sp.size), Color(0.01, 0.015, 0.03, 0.66))
-		Look.slab(sp, r, Color("#2a2320"), 3.0, 12, Color("#8a6430"))
+		Look.pane(sp, r)
 		Card.ink(sp, Look.FACE, r.position + Vector2(0, 28), "Take one of %s's cards" % People.who(str(cu["from"])).name, HORIZONTAL_ALIGNMENT_CENTER, w, 16, Look.col("head"), k))
 	add_child(sp)
 	for i in range(cu.spoils.size()):
@@ -170,8 +168,8 @@ func _table():
 	var kind: Dictionary = Cup.KINDS[cu.kind]
 	Look.shout(c, Vector2(18, 33), str(kind.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Look.col("head"), k)
 	Card.ink(c, Look.FACE, Vector2(18, 48), g.universe.station_name(int(cu.si)), HORIZONTAL_ALIGNMENT_LEFT, -1, 9.5, Look.col("dim"), k)
-	Card.ink(c, Look.FACE, Vector2(f.x - 218, 33), "₢%s to the winner" % _num(cup.stake("purse")), HORIZONTAL_ALIGNMENT_RIGHT, 200, 12, Look.col("ink"), k)
-	Card.ink(c, Look.FACE, Vector2(f.x - 218, 48), "and the card below the cup", HORIZONTAL_ALIGNMENT_RIGHT, 200, 9.5, Look.col("dim"), k)
+	Card.ink(c, Look.FACE, Vector2(f.x - 322, 25), "₢%s to the winner" % _num(cup.stake("purse")), HORIZONTAL_ALIGNMENT_RIGHT, 200, 12, Look.col("ink"), k)
+	Card.ink(c, Look.FACE, Vector2(f.x - 322, 40), "and the card below the cup", HORIZONTAL_ALIGNMENT_RIGHT, 200, 9.5, Look.col("dim"), k)
 	for r in range(2):               # the lines first
 		var l: Array = cup.round_(r)
 		for i in range(_seats() >> r):
@@ -184,8 +182,8 @@ func _table():
 	var word := "Final" if cup.round_now() < fin else "Final: %s" % _short(str(cu.rounds[fin - 1][0]))
 	var pw := 60.0 if word == "Final" else 104.0
 	var pl := Rect2(f.x * 0.5 - pw * 0.5, _top() + (f.y - 136.0) * 0.5 - 8.0, pw, 16.0)      # where the lines meet
-	Look.slab(c, pl, Color("#8a6430"), 1.5, 6, Color("#d9ac5c"))
-	Card.ink(c, Look.FACE, pl.position + Vector2(0, 11.6), word, HORIZONTAL_ALIGNMENT_CENTER, pl.size.x, 10, Color("#fff0cf"), k)
+	Look.pane(c, pl, "normal")
+	Card.ink(c, Look.FACE, pl.position + Vector2(0, 11.6), word, HORIZONTAL_ALIGNMENT_CENTER, pl.size.x, 10, Look.col("ink"), k)
 	if str(cu.champ) != "":          # who waits at the top
 		var top := Rect2(f.x * 0.5 - SLIP.x * 0.5, 11.0, SLIP.x, SLIP.y - 3.0)
 		var r_now: int = cup.round_now()
@@ -193,14 +191,11 @@ func _table():
 		if r_now == int(kind.wins) - 1 and cup.foe() == str(cu.champ):
 			Look.plate(c, top.grow(3.0), Color(LIT, 0.9), Color(0, 0, 0, 0), 0, 11)
 		_slip(c, top, str(cu.champ), 0, -1, out)
-	var l := words()                  # on paper
+	var l := words()
 	var w := f.x - 330.0
-	c.draw_set_transform(Vector2(18, f.y - 58.0), -0.008)
-	Look.plate(c, Rect2(1, 3, w, 46), Color(0, 0, 0, 0.3), Color(0, 0, 0, 0), 0, 5)
-	Look.plate(c, Rect2(0, 0, w, 46), Color("#efe3cb"), Color("#fff8e6"), 1, 5)
-	c.draw_set_transform(Vector2.ZERO)
-	Card.ink(c, Look.FACE, Vector2(28, f.y - 40.0), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#7a3d1c"), k)
-	Card.ink(c, Look.FACE, Vector2(28, f.y - 24.0), l[1], HORIZONTAL_ALIGNMENT_LEFT, w - 20.0, 9.5, Color("#3d3022"), k)
+	Look.pane(c, Rect2(18, f.y - 58.0, w, 46))
+	Card.ink(c, Look.FACE, Vector2(28, f.y - 40.0), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Look.col("ink"), k)
+	Card.ink(c, Look.FACE, Vector2(28, f.y - 24.0), l[1], HORIZONTAL_ALIGNMENT_LEFT, w - 20.0, 9.5, Look.col("dim"), k)
 
 ## Did the one on slip i of round r win that match?
 func _through(r: int, i: int) -> bool:
@@ -220,9 +215,9 @@ func _wire(c: Control, r: int, i: int, q: Rect2, on: bool):
 	c.draw_polyline(Transform2D(0, Vector2(0.5, 1.5)) * pts, Color(0, 0, 0, 0.5), 3.5)
 	if on:
 		c.draw_polyline(pts, Color(LIT, 0.22), 8.0, true)
-	c.draw_polyline(pts, LIT if on else Color("#8a6430"), 2.4 if on else 1.6, true)
+	c.draw_polyline(pts, LIT if on else Color(WIRE, 0.6), 2.4 if on else 1.6, true)
 	for p in [pts[1], pts[2]]:
-		c.draw_circle(p, 2.4 if on else 1.8, LIT if on else Color("#b08a4c"), true, -1.0, true)
+		c.draw_circle(p, 2.4 if on else 1.8, LIT if on else WIRE, true, -1.0, true)
 
 static func _short(id: String) -> String:
 	return "You" if id == Cup.YOU else str(People.who(id).name).get_slice(" ", 1 if id in ["halloran", "mother"] else 0)
@@ -233,19 +228,17 @@ func _slip(c: Control, r: Rect2, id: String, rnd: int, i: int, lost := false):
 		Card.ink(c, Look.FACE, r.position + Vector2(0, r.size.y * 0.5 + 3.0), cup.round_name(rnd), HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 9, Color(Look.col("dim"), 0.7), k)
 		return
 	var you := id == Cup.YOU
-	var o: Dictionary = People.who(id) if not you else {"name": "You" if bool(cup.cur()["in"]) else "Your seat", "face": Cup.FACE, "level": ""}
+	var o: Dictionary = People.who(id) if not you else {"name": "You" if bool(cup.cur()["in"]) else "Your seat", "level": ""}
 	var out: bool = lost or (i >= 0 and cup.round_now() > rnd and not _through(rnd, i))
-	var paper := PAPER if not out else Color("#5b5a60")
 	if you and not out:
 		Look.plate(c, r.grow(3.0), Color(Look.col("mine"), 0.9), Color(0, 0, 0, 0), 0, 11)
-	Look.slab(c, r, paper, 2.5, 8)
+	Look.pane(c, r, "disabled" if out else "normal")
 	var n := r.size.y - 8.0
 	var q := Rect2(r.position + Vector2(4, 4), Vector2(n, n))
-	var face := int(o.face)
-	c.draw_texture_rect_region(Card.ART, q, Rect2((face % 13) * Card.W + 17, (face / 13) * (Card.H + Card.SIDE) + 30, 42, 42), Color.WHITE if not out else Color(0.5, 0.5, 0.55))
-	Look.corners(c, q, paper, 7.0)
+	var pic: Texture2D = People.picture(id) if not you else b.your_face()
+	Look.put_face(c, pic, q, Color.WHITE if not out else Color(0.5, 0.5, 0.55))
 	var w := r.size.x - n - 14.0
 	var nm := str(o.name) if rnd == 0 or you else _short(id)
-	Card.ink(c, Look.FACE, r.position + Vector2(n + 9.0, r.size.y * 0.5 - (1.0 if rnd == 0 else -4.0)), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.fit(Look.FACE, nm, w, 12.0 if rnd == 0 else 11.5), Color("#3a2a1c") if not out else Color("#c3beb6"), k)
+	Card.ink(c, Look.FACE, r.position + Vector2(n + 9.0, r.size.y * 0.5 - (1.0 if rnd == 0 else -4.0)), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, Look.fit(Look.FACE, nm, w, 12.0 if rnd == 0 else 11.5), Look.col("ink") if not out else Look.col("dim"), k)
 	if rnd == 0:
-		Card.ink(c, Look.FACE, r.position + Vector2(n + 9.0, r.size.y * 0.5 + 12.0), "Out" if out else ("Champion" if i < 0 else (AI.LEVELS[o.level].name if not you else "Captain")), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#8a5a34") if not out else Color("#9d99a0"), k)
+		Card.ink(c, Look.FACE, r.position + Vector2(n + 9.0, r.size.y * 0.5 + 12.0), "Out" if out else ("Champion" if i < 0 else (AI.LEVELS[o.level].name if not you else "Captain")), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Look.col("head") if not out else Look.col("dim"), k)

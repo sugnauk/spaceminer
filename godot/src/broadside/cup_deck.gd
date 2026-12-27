@@ -10,8 +10,8 @@ extends RefCounted
 const Fest := preload("res://src/stations/festival_deck.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const People := preload("res://src/broadside/people.gd")
+const Portrait := preload("res://src/ui/portrait.gd")
 const Watch := preload("res://src/broadside/watch.gd")
-const Card := preload("res://src/broadside/card.gd")
 const V := 1.5
 const CELL := 1.5                # world units in one of the board's measures (cup.py)
 const NONE := Color(0, 0, 0, 1)
@@ -169,7 +169,7 @@ func _sit(who: String, at: int, q: int):
 		return                           # your chair is empty until you take it
 	var tb: Dictionary = tables[at]
 	seats.append({"p": tb.p + Vector2(-17.0 if q == 0 else 17.0, 1.0), "z": tb.z, "face": 0.0 if q == 0 else PI,
-		"who": Folk.make(str(People.who(who).folk), 7 + absi(who.hash()) % 50)})
+		"who": People.folk(who)})
 
 func _faces():
 	faces = []
@@ -237,10 +237,12 @@ func draw(v):
 	var z: float = room.floor_z(c)
 	var tan_ := float(v.view_tan)
 	for q in faces:
-		var n: int = 3 * 13 + 10 if q[0] == "you" else int(People.who(q[0]).face)
+		var pic: Texture2D = Portrait.you(room.g) if q[0] == "you" else People.picture(q[0])
+		if pic == null:
+			continue
 		var s := Vector2(q[3], q[3] * tan_) * CELL
 		var p := c + Vector2(q[1] * CELL, -83.4)
-		v.put_picture(Card.ART, Rect2(p - Vector2(s.x * 0.5, (z + (q[2] - q[3] * 0.5) * CELL) * tan_ + s.y), s), Rect2((n % 13) * Card.W + 17, (n / 13) * (Card.H + Card.SIDE) + 30, 42, 42), c.y - 87.0)
+		v.put_picture(pic, Rect2(p - Vector2(s.x * 0.5, (z + (q[2] - q[3] * 0.5) * CELL) * tan_ + s.y), s), Rect2(pic.get_size() * 0.05, pic.get_size() * 0.9), c.y - 87.0)
 	for s in seats:
 		Folk.draw(v, s.who, s.p, s.face + 0.05 * sin(t * 0.9 + s.p.x), float(s.z) + 5.0, s.p.y + 0.6, 0.0, false, "", "sit")
 	for l in lights:

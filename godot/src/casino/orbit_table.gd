@@ -189,10 +189,10 @@ func draw_live(ci: Control):
 			var q: Rect2 = spots[b]
 			stack(ci, Vector2(q.end.x - 32.0, q.end.y - 34.0), d[b], 29.0)
 
-## The last ones, beside the way out.
+## The last ones, at the top.
 func draw_hud(ci: Control):
 	for i in range(past.size()):
-		var p := Vector2(inset.x + out.size.x + 32.0 * k + i * 27.0 * k, out.position.y + out.size.y * 0.5)
+		var p := Vector2(inset.x + 24.0 * k + i * 27.0 * k, out.position.y + out.size.y * 0.5)
 		if p.x > seen.x * 0.5 - 170.0 * k:
 			break
 		ci.draw_circle(p, 11.0 * k, NIGHT if past[i] == 0 else (EMBER if Orbit.ember(past[i]) else ICE), true, -1.0, true)

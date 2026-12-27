@@ -26,7 +26,6 @@ const Courts := preload("res://src/stations/deck_courts.gd")
 const Fest := preload("res://src/stations/festival_deck.gd")
 
 const YOU := "you"
-const FACE := 3 * 13 + 10        # yours, among the picture cards
 const COL := Color("#7fb4ff")
 const KEEPER := "Odile Fenn"     # who runs it
 const FIRST := 2400.0            # s of play before the first is announced
