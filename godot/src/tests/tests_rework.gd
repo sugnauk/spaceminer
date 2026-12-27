@@ -1730,7 +1730,7 @@ func test_salvage():
 	var bl: Dictionary = sv.blocks(str(h.model))
 	ok(bl.img != null and bl.list.size() >= 20, "a hulk is made of voxel blocks you can scrape (%d)" % bl.list.size())
 	# park at the hulk's east end: the beam takes the nearest block first
-	g.S.player = hulk.p + Vector2(float(bl.w) * 0.75 + 60.0, 0)
+	g.S.player = hulk.p + Vector2(float(bl.w) * 0.75 * float(bl.fine) + 60.0, 0)
 	ok(sv.target_hulk().get("id", "") == hid, "a hulk in beam range is the salvage target")
 	var first: int = sv.nearest_block(h, g.S.player)
 	ok(sv.block_pos(h, first).x > hulk.p.x, "the beam bites the side you're on")
@@ -1781,7 +1781,7 @@ func _wash(sv, h: Dictionary, hulk: Dictionary):
 		ok(g.audio.streams.has(k), "%s is there" % k)
 	g.S.cargo.fill(0)
 	sv.strip_reset(hid)
-	g.S.player = hulk.p + Vector2(0, float(bl.h) * 0.75 + 80.0)
+	g.S.player = hulk.p + Vector2(0, float(bl.h) * 0.75 * float(bl.fine) + 80.0)
 	g.S.facing = -PI / 2.0
 	# by itself: no jumps, no snapping round
 	var jump := 0.0
@@ -1813,8 +1813,8 @@ func _wash(sv, h: Dictionary, hulk: Dictionary):
 	ok(J.heat.has(hid) and not J.heat[hid].is_empty(), "the metal glows under the beam")
 	ok(J.kick_id == hid and J.shove(hid).length() <= J.JOLT and J.shove("other") == Vector2.ZERO, "a patch going jolts its own hulk")
 	var gone := int(sv.hulk_state(hid).cut[0])
-	var still: int = J.blocks_left(h).filter(func(i): return not J.wear[hid].has(i))[0]
-	ok(sv.height_at(h, sv.block_pos(h, still)) > 0.0 and sv.height_at(h, sv.block_pos(h, gone)) < float(bl.depth) * 1.5, "the metal has a height to hit")
+	var still: int = J.blocks_left(h).filter(func(i): return not J.wear[hid].has(i) and float(bl.list[i].vol) > float(bl.total) / bl.list.size())[0]      # a solid one
+	ok(sv.height_at(h, sv.block_pos(h, still)) > 0.0 and sv.height_at(h, sv.block_pos(h, gone)) < float(bl.depth) * 1.5 * float(bl.fine), "the metal has a height to hit")
 	ok(sv.height_at(h, h.p + Vector2(2000, 0)) == 0.0, "and none off the hulk")
 	# pointing behind you, the head takes its time
 	var a0: float = J.ang
@@ -1824,7 +1824,7 @@ func _wash(sv, h: Dictionary, hulk: Dictionary):
 	for i in range(int(J.COOL * 60.0) + 5):
 		sv.step(dt, false, false)
 	ok(J.heat.is_empty() and J.shove(hid) == Vector2.ZERO, "and it all cools and settles once the beam is off")
-	g.S.player = hulk.p + Vector2(float(bl.w) * 0.75 + 60.0, 0)
+	g.S.player = hulk.p + Vector2(float(bl.w) * 0.75 * float(bl.fine) + 60.0, 0)
 	g.S.facing = PI
 
 ## The ship's nose follows the salvage laser, as ship.gd turns it in flight.
