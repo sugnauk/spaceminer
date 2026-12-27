@@ -1,11 +1,12 @@
 {
  "name": "vx_bd_arch",
  "voxel": 1.5,
- "w": 76,
- "h": 11,
+ "w": 150,
+ "h": 20,
  "pad": 1,
- "depth": 46,
+ "depth": 89,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

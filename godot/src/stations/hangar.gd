@@ -45,6 +45,7 @@ extends Node2D
 ##
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu.
 
+const Skid := preload("res://src/onfoot/skid.gd")
 const Gangway := preload("res://src/art/gangway.gd")
 const KithShips := preload("res://src/factions/kith_ships.gd")
 const CrewLife := preload("res://src/stations/crew_life.gd")
@@ -130,6 +131,7 @@ var hud
 var t := 0.0
 var zoom := 3.6
 var zoom_now := 1.4             # eases from the wide landing view to zoom
+var skid = Skid.new(self)          # the slide (skid.gd)
 var player := {"p": Vector2.ZERO, "face": -PI * 0.5, "walk": 0.0, "moving": false, "seated": false}
 var cam := Vector2.ZERO
 var solids: Array = []
@@ -1225,7 +1227,7 @@ func in_ship() -> bool:
 
 func walk(dt: float):
 	# v0.57 eased steps: the input ramps up and down over a beat (Gait)
-	var dir: Vector2 = Gait.ease_move(player, g.controls.move_vector() if g != null else Vector2.ZERO, dt)
+	var dir: Vector2 = skid.lead(Gait.ease_move(player, g.controls.move_vector() if g != null else Vector2.ZERO, dt), dt)
 	player.moving = dir.length() > 0.02
 	if not player.moving:
 		return
@@ -1358,6 +1360,8 @@ func _unhandled_input(e: InputEvent):
 		return
 	if g.controls.hit(e, "interact"):
 		interact()
+		get_viewport().set_input_as_handled()
+	elif not player.seated and not (repair != null and repair.busy()) and skid.key(e):
 		get_viewport().set_input_as_handled()
 	elif not player.seated and g.controls.by_id.has("drop") and g.controls.hit(e, "drop"):
 		g.dropped.drop_drawn()
@@ -2098,7 +2102,7 @@ func draw_room(v):
 			order = player.p.y - 1.0
 			pz += 3.0
 		if g != null and g.get("personal") != null:
-			g.personal.draw(v, player.p, player.face, pz, order, pm.trim_prefix("vx_chr_player_"))
+			skid.draw(v, pz, order, pm.trim_prefix("vx_chr_player_"))
 		else:
 			v.put(pm, player.p, player.face, 1.0, Color(0, 0, 0, 1), pz, order)
 	var ls := lamps.duplicate()

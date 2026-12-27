@@ -70,6 +70,7 @@ func fresh():
 	g.life.clear()
 	g.flutter.clear()
 	g.drifter.clear()
+	g.haunts.clear()
 	g.gentle.clear()
 	g.gentle.rng.seed = 5533
 	g.bhunts.rng.seed = 2929      # the big hunt: who turns up in the wild, what Hedda says
@@ -91,6 +92,8 @@ func fresh():
 		g.battle.gone.clear()
 		g.bgoals.rng.seed = 6666   # battle objectives
 		g.bgoals.clear()
+		g.bmoves.clear()
+		g.bfields.clear()
 		g.titans.rng.seed = 7171
 		g.titans.clear()
 		g.msiege.clear()
@@ -152,6 +155,7 @@ const GROUPS := {
 	"harbour": "res://src/tests/tests_harbour.gd",
 	"line": "res://src/tests/tests_line.gd",
 	"bighunt": "res://src/tests/tests_bighunt.gd",
+	"haunts": "res://src/tests/tests_haunts.gd",
 	"hollow": "res://src/tests/tests_hollow.gd",
 	"relay": "res://src/tests/tests_relay.gd",
 	"lake": "res://src/tests/tests_lake.gd",
@@ -201,6 +205,7 @@ const GROUPS := {
 	"broadside": "res://src/tests/tests_broadside.gd",
 	"cups": "res://src/tests/tests_cup.gd",
 	"arcade": "res://src/tests/tests_arcade.gd",
+	"records": "res://src/tests/tests_records.gd",
 	"casino": "res://src/tests/tests_casino.gd",
 	"finale": "res://src/tests/tests_finale.gd",
 	"aboard": "res://src/tests/tests_aboard.gd",

@@ -1,15 +1,15 @@
 extends SceneTree
-## The dodge roll (onfoot/tumble.gd) moment by moment on a plain floor: a row
+## The slide (onfoot/tumble.gd) moment by moment on a plain floor: a row
 ## a direction, a column a moment, left to right.
 ##   godot --path godot -s res://tools/tumble_sheet.gd -- out.png [armour set] [zoom] [pack] [apart] [turn]
 ## apart: world units between moments.
-## turn: degrees added to the two directions.
+## turn: degrees added to the directions.
 
 const Voxel = preload("res://src/art/voxel.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 const Tumble = preload("res://src/onfoot/tumble.gd")
 const AT := [-1.0, 0.05, 0.2, 0.34, 0.48, 0.62, 0.76, 0.92, 2.0]       # of the roll; under 0 before, over 1 after
-const WAYS := [0.0, 90.0]
+const WAYS := [[0.0, ""], [90.0, ""], [180.0, "rifle"], [-90.0, "low"], [35.0, "rifle"]]      # degrees, and what your hands do
 const H := 50.0
 
 func _initialize():
@@ -40,7 +40,7 @@ func _initialize():
 				var p := Vector2((k + 0.5) * w, ((i + 1) * H - 14.0) / sq)
 				var on := u >= 0.0 and u <= 1.0
 				per.cloth = {}          # each their own cape
-				per.draw(v, p, deg_to_rad(WAYS[i] + turn), Tumble.lift(u) if on else 0.0, p.y + 0.1, Tumble.pose(u) if on else "aim", look, 0.0, Tumble.angle(u) if on else 0.0)
+				per.draw(v, p, deg_to_rad(float(WAYS[i][0]) + turn), Tumble.lift(u) if on else 0.0, p.y + 0.1, Tumble.pose(u, str(WAYS[i][1])) if on else "aim", look, 0.0, Tumble.angle(u) if on else 0.0)
 	root.add_child(l)
 	for i in range(3):
 		await process_frame

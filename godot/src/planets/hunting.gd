@@ -41,13 +41,39 @@ const GAME := {
 	"frog": ["Bog frog", 14.0, "shy", 0.0, [["gland", 1, 1, 0.55]]],
 	"fox": ["Dusk fox", 22.0, "shy", 0.0, [["pelt", 1, 1, 0.85]]],
 	"waddler": ["Waddler", 20.0, "shy", 0.0, [["pelt", 1, 1, 0.7], ["meat", 1, 1, 0.5]]],
+	"hedgehog": ["Hedgehog", 10.0, "shy", 0.0, [["pelt", 1, 1, 0.4], ["meat", 1, 1, 0.4]]],
+	"squirrel": ["Squirrel", 8.0, "shy", 0.0, [["pelt", 1, 1, 0.4], ["meat", 1, 1, 0.3]]],
+	"raccoon": ["Raccoon", 18.0, "shy", 0.0, [["pelt", 1, 1, 0.7]]],
+	"meerkat": ["Meerkat", 10.0, "shy", 0.0, [["pelt", 1, 1, 0.4]]],
+	"tortoise": ["Tortoise", 45.0, "shy", 0.0, [["chitin", 1, 1, 0.8], ["meat", 1, 1, 0.6]]],
+	"turtle": ["Turtle", 50.0, "shy", 0.0, [["chitin", 1, 1, 0.8], ["meat", 1, 1, 0.8]]],
+	"ibex": ["Ibex", 60.0, "shy", 0.0, [["hide", 1, 2, 1.0], ["horn", 1, 2, 0.7], ["meat", 1, 2, 0.9]]],
+	"monkey": ["Monkey", 20.0, "shy", 0.0, [["pelt", 1, 1, 0.5]]],
+	"pangolin": ["Pangolin", 40.0, "shy", 0.0, [["chitin", 1, 2, 0.9]]],
+	"salamander": ["Glow salamander", 12.0, "shy", 0.0, [["gland", 1, 1, 0.5], ["lumen", 1, 1, 0.08]]],
+	"pillbug": ["Pill bug", 18.0, "shy", 0.0, [["chitin", 1, 1, 0.6]]],
+	"capybara": ["Capybara", 50.0, "shy", 0.0, [["hide", 1, 1, 0.9], ["meat", 1, 2, 0.9]]],
+	"otter": ["Otter", 22.0, "shy", 0.0, [["pelt", 1, 1, 0.8]]],
+	"duck": ["Duck", 8.0, "shy", 0.0, [["meat", 1, 1, 0.8]]],
+	"heron": ["Heron", 14.0, "shy", 0.0, [["meat", 1, 1, 0.6]]],
+	"flamingo": ["Flamingo", 14.0, "shy", 0.0, [["meat", 1, 1, 0.6]]],
+	"bird": ["Bird", 6.0, "shy", 0.0, [["meat", 1, 1, 0.5]]],
+	"rat": ["Rat", 6.0, "shy", 0.0, [["meat", 1, 1, 0.2]]],
+	"cat": ["Cat", 16.0, "shy", 0.0, [["pelt", 1, 1, 0.3]]],
+	"dog": ["Dog", 30.0, "shy", 0.0, [["pelt", 1, 1, 0.3]]],
+	"terrier": ["Terrier", 18.0, "shy", 0.0, [["pelt", 1, 1, 0.3]]],
+	"ox": ["Pack ox", 170.0, "shy", 0.0, [["hide", 1, 2, 1.0], ["horn", 1, 2, 0.8], ["meat", 2, 3, 1.0]]],
+	"hen": ["Hen", 6.0, "shy", 0.0, [["meat", 1, 1, 0.9]]],
+	"goat": ["Goat", 45.0, "shy", 0.0, [["hide", 1, 1, 0.9], ["horn", 1, 1, 0.4], ["meat", 1, 2, 0.9]]],
+	"pig": ["Pig", 60.0, "shy", 0.0, [["hide", 1, 1, 0.7], ["meat", 2, 3, 1.0]]],
+	"piglet": ["Piglet", 14.0, "shy", 0.0, [["meat", 1, 1, 0.9]]],
 	"stalker": ["Stalker", 80.0, "hunter", 15.0, [["pelt", 1, 2, 1.0], ["horn", 1, 2, 0.7], ["gland", 1, 1, 0.3]]],
 	"ravager": ["Ravager", 260.0, "hunter", 24.0, [["chitin", 2, 3, 1.0], ["horn", 2, 3, 1.0], ["gland", 1, 2, 0.8], ["lumen", 1, 1, 0.15]]],
 	"burrower": ["Burrower", 250.0, "hunter", 25.0, [["scute", 1, 2, 1.0], ["horn", 1, 3, 0.9], ["gland", 1, 2, 0.6]]],
 	"rimeclaw": ["Rimeclaw", 260.0, "hunter", 23.0, [["rimepelt", 1, 2, 1.0], ["horn", 1, 3, 0.9], ["meat", 2, 3, 0.8]]],
 	"mirejaw": ["Mirejaw", 240.0, "hunter", 26.0, [["barkhide", 1, 2, 1.0], ["horn", 1, 2, 0.8], ["meat", 2, 3, 0.8]]],
 	"razorwing": ["Razorwing", 150.0, "hunter", 22.0, [["wingskin", 1, 2, 1.0], ["horn", 1, 2, 0.7], ["gland", 1, 1, 0.4]]]}
-const ON_BACK := ["crab", "beetle", "snail"]      # these die on their backs; the rest on either side
+const ON_BACK := ["crab", "beetle", "snail", "tortoise", "turtle", "pillbug"]      # these die on their backs; the rest on either side
 const HIDES := ["hide", "pelt", "chitin", "scute", "rimepelt", "barkhide", "wingskin"]
 ## The hunter of each biome: [animal, skin] (none on the beach). Alphas wear
 ## their own skin.
@@ -118,7 +144,7 @@ func _init(f, stocked := true):
 func works() -> bool:
 	return str(sc.contract.get("type", "")) in JOBS and sc.tier_n() >= JOB_TIER and not sc.contract.has("story_job") and _hunter()[0] != ""
 
-## Give a beast its health and temper (birds and cats are left alone).
+## Give an animal its health and temper.
 func arm(a: Dictionary):
 	if not GAME.has(a.kind):
 		return
@@ -126,6 +152,19 @@ func arm(a: Dictionary):
 	var k: float = 1.0 + 0.22 * float(sc.tier_n() - 1)
 	a.merge({"hp": gm[1] * k, "max": gm[1] * k, "temper": gm[2], "dmg": gm[3] * (1.0 + 0.12 * float(sc.tier_n() - 1)), "name": gm[0], "st": "calm", "t": 0.0, "cd": 0.0, "mad": 0.0,
 		"hits": 0, "blast": false, "alpha": false, "flash": 0.0, "dash": Vector2.ZERO, "bit": false}, true)
+
+## The animals people keep can be killed too, where weapons are free. What
+## they are called and what they were doing stays theirs.
+func arm_kept(a: Dictionary):
+	var own := a.duplicate()
+	arm(a)
+	a.merge(own, true)
+	a["kept"] = true
+
+## Everything here that can be hit: the wild ones, and those people keep.
+func game() -> Array:
+	var kept = sc.get("pets")
+	return fauna.beasts if kept == null else fauna.beasts + kept.list.filter(func(a): return a.has("hp") and bool(a.in))
 
 ## The pack's alpha, or a herd's old bull.
 func crown(a: Dictionary, nm := ""):
@@ -282,17 +321,26 @@ func wide(a: Dictionary, to: Vector2) -> float:
 	var h := HitShape.beast(a, reach(a))
 	return maxf(reach(a), HitShape.edge(h[1], h[2], to - (a.p as Vector2)))
 
+## Where you see it is where you hit it: up in the air or on a boulder it is
+## drawn further up the screen.
+func _shape(a: Dictionary) -> Array:
+	var h := HitShape.beast(a, reach(a))
+	if a.kind != "razorwing" and float(a.z) > sc.GUN_H:
+		h[0] -= Vector2(0, (float(a.z) - sc.GUN_H) * sc.vox.view_tan)
+	return h
+
 func on_line(p: Vector2, q: Vector2) -> Dictionary:
 	var best := INF
 	var out := {}
-	for a in fauna.beasts:
-		if a.has("hp") and not Beasts.safe(a) and a.p.distance_squared_to(p) < best and HitShape.on_line(HitShape.beast(a, reach(a)), p, q):
+	for a in game():
+		if a.has("hp") and not Beasts.safe(a) and a.p.distance_squared_to(p) < best and HitShape.on_line(_shape(a), p, q):
 			best = a.p.distance_squared_to(p)
 			out = a
 	return out
 
 ## A shot of yours crossing from p to q this frame.
 func shot(b: Dictionary, q: Vector2):
+	fauna.swat(b.p, q, 7.0)
 	var a := on_line(b.p, q)
 	if a.is_empty() or (b.get("wild", []) as Array).any(func(o): return is_same(o, a)):
 		return
@@ -309,7 +357,8 @@ func shot(b: Dictionary, q: Vector2):
 
 func swing(r: float, arc: float, dmg: float) -> bool:
 	var hit := false
-	for a in fauna.beasts.duplicate():
+	fauna.swat(sc.player.p, sc.player.p + sc.aim.normalized() * r, 9.0)
+	for a in game().duplicate():
 		if not a.has("hp") or Beasts.safe(a):
 			continue
 		var d: Vector2 = a.p - sc.player.p
@@ -319,7 +368,8 @@ func swing(r: float, arc: float, dmg: float) -> bool:
 	return hit
 
 func blast(p: Vector2, r: float, dmg: float):
-	for a in fauna.beasts.duplicate():
+	fauna.swat(p, p, r)
+	for a in game().duplicate():
 		if a.has("hp") and a.p.distance_to(p) < r and sc.los(p, a.p) and not (Beasts.safe(a) and a.kind == "razorwing"):
 			a.blast = true
 			hurt(a, dmg * (0.4 if Beasts.safe(a) else 1.0) * (1.0 - 0.6 * a.p.distance_to(p) / r), p)
@@ -351,6 +401,9 @@ func hurt(a: Dictionary, dmg: float, from: Vector2, mine := true):
 		_die(a, from)
 		return
 	sc.g.audio.play("beast_hurt" if a.temper != "hunter" else "beast_growl", Vector2.ZERO, -6.0)
+	if a.has("kept"):
+		sc.pets.bolt(a, from)
+		return
 	match a.temper:
 		"hunter":
 			for b in fauna.beasts:                  # the pack hears it
@@ -402,18 +455,20 @@ func _rouse(a: Dictionary):
 	sc.g.audio.play("beast_growl", Vector2.ZERO, -4.0)
 	if not warned.has(a.kind) and sc.player.p.distance_to(a.p) < GIVE_UP:
 		warned[a.kind] = true
-		sc.g.notify(str(Beasts.WARN.get(a.kind, "Something is hunting you. Roll aside when it crouches")), Color("#ff8a4a"))
+		sc.g.notify(str(Beasts.WARN.get(a.kind, "Something is hunting you. Slide aside when it crouches")), Color("#ff8a4a"))
 	if a.kind in Beasts.KINDS:
 		beasts.roused(a)
 
 func _die(a: Dictionary, from: Vector2):
 	fauna.beasts = fauna.beasts.filter(func(o): return not is_same(o, a))
+	if a.has("kept"):
+		sc.pets.gone(a)
 	if fauna.has_method("lost"):
 		fauna.lost(a)
 	sc.g.audio.play("beast_hurt", Vector2.ZERO)
 	sc.acts.smoke(a.p, 4.0, 0.7, true)
 	lay_down(a)
-	if fauna.get("life") != null:
+	if fauna.get("life") != null and not a.has("kept"):
 		fauna.life.lost(a)
 	var stats: Dictionary = sc.g.S.stats
 	stats["hunted"] = int(stats.get("hunted", 0)) + 1
@@ -430,9 +485,11 @@ func _die(a: Dictionary, from: Vector2):
 ## Its body lies where it fell, to be searched.
 func lay_down(a: Dictionary, hint := ""):
 	var clean := is_clean(a)
-	sc.drops.append({"p": a.p, "items": CrateLoot.cover(body(a)), "kind": "body", "name": a.name, "hint": hint if hint != "" else ("A clean kill: the hide is whole." if clean else "The blast tore the hide up." if a.blast else "Too many holes for a good hide.") if a.kind not in ["frog"] else "Not much of it.",
-		"who": a.name if a.alpha and not str(a.name).begins_with("Alpha") else "the " + str(a.name).to_lower(),
-		"an": {"nm": a.nm + ("_d2" if cos(a.face) < 0.0 and not a.kind in ON_BACK else "_d"), "live": a.nm, "face": a.face, "k": a.k, "t0": sc.t, "alpha": a.alpha}})
+	var at: Vector2 = a.p if a.has("kept") else fauna.shore(a.p)
+	var kept := a.has("kept")
+	sc.drops.append({"p": at, "items": CrateLoot.cover(body(a)), "kind": "body", "name": a.name, "hint": hint if hint != "" else ("A clean kill: the hide is whole." if clean else "The blast tore the hide up." if a.blast else "Too many holes for a good hide.") if a.kind not in ["frog"] else "Not much of it.",
+		"who": a.name if kept or a.alpha and not str(a.name).begins_with("Alpha") else "the " + str(a.name).to_lower(),
+		"an": {"nm": a.nm + ("_d2" if cos(a.face) < 0.0 and not a.kind in ON_BACK else "_d"), "live": a.nm, "face": a.face, "k": a.k * (float(sc.pets.KINDS[a.kind][7]) if kept else 1.0), "t0": sc.t, "alpha": a.alpha}})
 	var spent: Array = sc.drops.filter(func(d): return d.has("an") and (d.items as Array).is_empty())
 	if spent.size() > MAX_BODIES:
 		sc.drops.erase(spent[0])
@@ -644,7 +701,7 @@ static func draw_body(s, v, d: Dictionary, lit: bool):
 ## Health over the ones you have hurt, a name over alphas near you.
 func bars(ci: CanvasItem, vt: float):
 	beasts.fx(ci, vt)
-	for a in fauna.beasts:
+	for a in game():
 		if a.has("hp") and (a.hp < a.max or (a.alpha and a.st != "calm")) and not a.get("deep", false) and sc.visible_at(a.p, 20.0):
 			var w := 20.0 * clampf(a.k * float(fauna.SPEC[a.kind][6]) / 8.0, 0.7, 2.0)
 			var top: Vector2 = a.p + Vector2(-w * 0.5, -(30.0 * a.k + 10.0 + a.z + sc.ground_lift(a.p)) * vt - 6.0)

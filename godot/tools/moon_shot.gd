@@ -14,7 +14,7 @@ extends SceneTree
 ## its shell (turns in, how far across), "inside:heart@4" before its heart. sun: the Sun moth,
 ## "fall" as for the nautilus. grave: the Ship eater, wound: the Moon drinker
 ## (flood@s: its dome runs over), the same. chain: the Chain ("calm@s" as it lets
-## you go), and with outside it as you meet it in open space, "outside@s". Run under xvfb-run.
+## you go; ram: the Old Ram, in a Warhammer), and with outside it as you meet it in open space, "outside@s". Run under xvfb-run.
 
 var g
 var frame := 0
@@ -43,7 +43,7 @@ func _initialize():
 			plain = true
 		elif q == "follow":
 			follow = true
-		elif q in ["nebula", "moon", "ring", "storm", "hole", "sun", "grave", "wound", "chain"]:
+		elif q in ["nebula", "moon", "ring", "storm", "hole", "sun", "grave", "wound", "chain", "ram"]:
 			beast = q
 		else:
 			jobs.append(q)
@@ -63,7 +63,7 @@ func _process(_dt: float) -> bool:
 		g.ui.menu = false
 		g.S = g.new_state(true)
 		for i in range(g.db.data.HULLS.size()):
-			if str(g.db.hull(i).key) == (hull if hull != "" else "sparrow"):
+			if str(g.db.hull(i).key) == (hull if hull != "" else "warhammer" if beast == "ram" else "sparrow"):
 				g.S.hull_id = i
 		g.rebuild_all()
 		g.ship.compute()
@@ -207,7 +207,7 @@ func _begin(q: String):
 		g.deep.auto = true
 		cur = [what, 1.6]
 		return
-	if beast in ["ring", "hole", "sun", "grave", "wound", "chain"] and what in ["dying", "calm"]:
+	if beast in ["ring", "hole", "sun", "grave", "wound", "chain", "ram"] and what in ["dying", "calm"]:
 		w.stage = "fight"
 		if beast == "chain":
 			w.begin()
@@ -232,6 +232,11 @@ func _begin(q: String):
 			for c in range(6):
 				w.wound(c, 1.0e6) if c < 5 else null
 			w.pools = w.pools.map(func(_k): return 0.0)
+		elif beast == "ram":
+			w.begin()
+			w.p = 2
+			w.lay(Vector3(420, -170, 0), Vector3(1, 0.12, 0))
+			w.pools = w.pools.map(func(_k): return 0.0)
 		w._die()
 		g.deep.auto = true
 		cur = [what, sec]
@@ -245,7 +250,7 @@ func _begin(q: String):
 		cur = [what, sec]
 		return
 	if w.stage == "tunnel":
-		g.S.player = g.deep.AT + (Vector2(-330, 250) if beast == "moon" else Vector2(60, 120) if beast == "ring" else Vector2(-160, 190) if beast == "storm" else Vector2(0, 520) if beast == "hole" else Vector2(60, 300) if beast in ["sun", "grave", "wound"] else Vector2(120, 90) if beast == "chain" else Vector2(-380, 200))
+		g.S.player = g.deep.AT + (Vector2(-330, 250) if beast == "moon" else Vector2(60, 120) if beast == "ring" else Vector2(-160, 190) if beast == "storm" else Vector2(0, 520) if beast == "hole" else Vector2(60, 300) if beast in ["sun", "grave", "wound", "ram"] else Vector2(120, 90) if beast == "chain" else Vector2(-380, 200))
 		w.size_up(2)
 		w.begin()
 		g.zoom_target = 0.8
@@ -267,6 +272,10 @@ func _begin(q: String):
 			for c in range(w.p * 2):
 				w.wound(c, 1.0e6)
 			w.goals.owed = false
+		elif beast == "ram":
+			for i in range(w.p):
+				for c in w.SETS[i]:
+					w.pools[c] = 0.0
 		elif beast == "chain":
 			for c in range(w.p * 2):
 				w.pools[c] = 0.0
@@ -313,6 +322,13 @@ func _begin(q: String):
 		elif beast == "wound":
 			w.fill = 1.0 if what == "flood" else [0.45, 0.6, 0.7][w.p]
 			g.S.player = g.deep.AT + Vector2(120, 360)
+		elif beast == "ram":
+			w.lay(Vector3(-520, -330, 0), Vector3(1, 0.15, 0))
+			w.spd = 400.0
+			g.S.player = g.deep.AT + Vector2(330, 250)
+			g.S.facing = PI
+			g.zoom = 0.62
+			g.zoom_target = 0.62
 		else:
 			if beast == "storm":
 				w.at = Vector2(360, -220)
@@ -320,6 +336,6 @@ func _begin(q: String):
 			else:
 				w.body.lay(range(30).map(func(i): return Vector3(1500.0 + i * 90.0, 900.0, -100)))
 		w.start(what, 1.0)
-		w.seq = ["bite"] if beast == "moon" else ["flat"] if beast == "ring" else ["rest"] if beast == "storm" else ["fill"] if beast == "hole" else ["bask"] if beast == "sun" else ["gulp"] if beast == "grave" else ["drink"] if beast == "wound" else ["draw"] if beast == "chain" else ["flop"]
+		w.seq = ["bite"] if beast == "moon" else ["flat"] if beast == "ring" else ["rest"] if beast == "storm" else ["fill"] if beast == "hole" else ["bask"] if beast == "sun" else ["gulp"] if beast == "grave" else ["drink"] if beast == "wound" else ["draw"] if beast == "chain" else ["spent"] if beast == "ram" else ["flop"]
 		w.si = 0
 	cur = [what, sec]

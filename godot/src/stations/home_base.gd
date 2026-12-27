@@ -34,6 +34,7 @@ extends Node2D
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu;
 ## base tile (x, y) is grid cell (x / CW, y / CH).
 
+const Skid := preload("res://src/onfoot/skid.gd")
 const CrewLife := preload("res://src/stations/crew_life.gd")
 const CrewUI := preload("res://src/ui/crew_ui.gd")
 const Adverts := preload("res://src/art/adverts.gd")
@@ -69,6 +70,7 @@ const Museum := preload("res://src/stations/museum_hall.gd")
 const MuseumUI := preload("res://src/stations/museum_ui.gd")
 const Bots := preload("res://src/stations/service_bots.gd")
 const FishTank := preload("res://src/stations/fish_tank.gd")
+const RecordPlayer := preload("res://src/stations/record_player.gd")
 const CardTable := preload("res://src/broadside/table.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
@@ -159,6 +161,7 @@ var editor_holo                 # your ships over it (holo_ship.gd Hologram)
 var paint_spot: Array = []      # v0.181 paint bays: [booth centre, west arm, east arm]
 var obs_views: Array = []       # v0.182 observation decks' glass floors (world rects)
 var under: Node2D               # draws what you see through the glass (draw_under)
+var skid = Skid.new(self)          # the slide (skid.gd)
 var player := {"p": Vector2.ZERO, "face": PI * 0.5, "walk": 0.0, "moving": false, "cool": 0.0, "seated": false}
 var cam := Vector2.ZERO
 var near = null
@@ -192,9 +195,10 @@ var ship_room := -1
 var cargo = null                # v0.190 the cargo bay's crates and drones (cargo_scene.gd)
 var cosy: Array = []           # v0.178 warm lamp pools: [pos, radius, colour, k]
 var museum = null               # the museum's hall (museum.gd)
+var players: Array = []         # its record players (record_player.gd)
 var tank = null                 # the fish tank in the armoury (fish_tank.gd)
 var tank_glow: Array = []       # its light on the room: an entry of cosy
-var close_up := 0.0            # 0..1: the camera leans in while you set the tank up
+var close_up := 0.0            # 0..1: the camera leans in while you set the tank up or choose a record
 var bed: Array = []            # the quarters bed: [prop index, where you stand, bed centre]
 var sleep_t := -1.0            # 0..1 while you sleep in it
 const SLEEP_T := 4.0
@@ -1101,6 +1105,22 @@ func add_tank(p: Vector2, r: Dictionary):
 	tank_glow = [p + Vector2(0, 10), T * 2.2, tank.colour("water"), 0.55]
 	cosy.append(tank_glow)
 
+## What the camera leans in to while its panel is open, or null.
+func _leaning_at():
+	if modal is FishTank.TankPanel:
+		return tank.p
+	if modal is RecordPlayer.Shelf:
+		var l := players.duplicate()
+		l.sort_custom(func(a, b): return a.p.distance_squared_to(player.p) < b.p.distance_squared_to(player.p))
+		return l[0].p if not l.is_empty() and l[0].p.distance_to(player.p) < 90.0 else null      # not from the base menu, rooms away
+	return null
+
+## A record player (record_player.gd): it faces south.
+func add_player(p: Vector2, r: Dictionary):
+	players.append(RecordPlayer.new(self, p))
+	add_prop(RecordPlayer.model(g.discs.mine().size()), p, int(r.slot), 0.0, RecordPlayer.SIZE)
+	add_station("records", p + Vector2(0, RecordPlayer.SIZE.y * 0.5 + 12.0), r, "Record player: choose what plays at home")
+
 ## The water changed colour, and so does the light it throws on the room.
 func tank_lit():
 	tank_glow[2] = tank.colour("water")
@@ -1209,7 +1229,7 @@ func build_lounge(r: Dictionary):
 	add_prop("vx_at_chair_w", at(r, 9.4, 3.1), rs, 0.0, Vector2(24, 22))
 	add_piece("vx_at_side", at(r, 9.5, 2.1), rs)
 	add_prop("vx_at_sofa_n", at(r, 7.7, 5.15), rs, 0.0, Vector2(70, 24))
-	add_prop("vx_at_music", at(r, 7.7, 6.05), rs, 0.0, Vector2(50, 10))
+	add_player(at(r, 7.7, 5.94), r)
 	dress(r)
 	cosy.append([at(r, 8.6, 3.0), T * 2.4, InteriorLight.WARM, 0.9])
 
@@ -1350,7 +1370,7 @@ func build_common(r: Dictionary):
 	add_prop("vx_at_chair_e", at(r, 8.5, 3.2), rs, 0.0, Vector2(24, 22))
 	add_prop("vx_at_chair_w", at(r, 12.5, 3.2), rs, 0.0, Vector2(24, 22))
 	add_prop("vx_at_sofa_n", at(r, 10.5, 4.8), rs, 0.0, Vector2(70, 24))
-	add_prop("vx_at_music", at(r, 10.5, 5.6), rs, 0.0, Vector2(50, 10))
+	add_player(at(r, 10.5, 5.57), r)
 	add_piece("vx_at_side", at(r, 12.4, 4.7), rs)
 	cosy.append([at(r, 10.5, 4.0), T * 2.8, InteriorLight.WARM, 0.9])
 	# a game and a drink
@@ -1651,6 +1671,9 @@ func _process(dt: float):
 	step_armoury()
 	if tank != null and visible_at(tank.p, 120.0):
 		tank.step(minf(dt, 0.1))
+	for q in players:
+		if visible_at(q.p, 120.0):
+			q.step(minf(dt, 0.1))
 	if museum != null:
 		museum.step(minf(dt, 0.1))
 	if pod_flash is Array:
@@ -1692,15 +1715,16 @@ func _process(dt: float):
 	var fb = flown_bay()
 	if fb != null and (arrive >= 0.0 or launch >= 0.0):
 		focus = (fb.p as Vector2) - Vector2(0, 30.0 * vt)
-	if not modal is FishTank.TankPanel:
+	var lean_at = _leaning_at()
+	if lean_at == null:
 		cam = cam.lerp(focus, minf(1.0, dt * 5.0)) if dt > 0.0 else focus
-	# setting up the fish tank: the camera leans in, clear of the panel
-	var lean := 1.0 if modal is FishTank.TankPanel else 0.0
+	# setting up the fish tank or choosing a record: the camera leans in, clear of the panel
+	var lean := 0.0 if lean_at == null else 1.0
 	close_up = move_toward(close_up, lean, dt * 2.2)
 	var z := ZOOM * lerpf(FootZoom.tick(dt), 1.75, smoothstep(0.0, 1.0, close_up))
 	if lean > 0.0:
 		var clear: float = modal.panel_w(vs) * 0.5 / z
-		cam = cam.lerp(tank.p + Vector2(clear, 14.0 - 26.0 * vt), minf(1.0, dt * 5.0))
+		cam = cam.lerp(lean_at + Vector2(clear, 14.0 - 26.0 * vt), minf(1.0, dt * 5.0))
 	# keep the base on screen: no wide margins of empty space
 	var hw := vs.x * 0.5 / z
 	var hh := vs.y * 0.5 / (z * sy)
@@ -1739,7 +1763,7 @@ func walk(dt: float):
 	var dir: Vector2 = reach.steer(g.controls.move_vector(), dt)
 	if modal != null:
 		return                    # walked up to something and opened it
-	var mv: Vector2 = Gait.ease_move(player, dir, dt)    # v0.57 eased steps
+	var mv: Vector2 = skid.lead(Gait.ease_move(player, dir, dt), dt)    # v0.57 eased steps
 	player.moving = mv.length() > 0.02
 	if in_range():
 		var stick: Vector2 = g.controls.aim_vector()
@@ -1879,6 +1903,8 @@ func _unhandled_input(e: InputEvent):
 	elif g.controls.hit(e, "interact") or g.controls.hit(e, "interact_alt"):
 		interact()
 		get_viewport().set_input_as_handled()
+	elif not bool(player.seated) and skid.key(e):
+		get_viewport().set_input_as_handled()
 	elif not bool(player.seated) and g.controls.by_id.has("drop") and g.controls.hit(e, "drop"):
 		g.dropped.drop_drawn()
 		get_viewport().set_input_as_handled()
@@ -2000,6 +2026,8 @@ func interact():
 			open_modal(preload("res://src/stations/armour_bench.gd").new(g, self))
 		"tank":
 			open_modal(FishTank.TankPanel.new(g, self))
+		"records":
+			open_modal(RecordPlayer.Shelf.new(g, self))
 		"play":
 			open_modal(g.arcade.at_home(str(s.game)))
 		"cards":
@@ -2334,6 +2362,9 @@ func draw_room(v):
 		cargo.draw(v, t)
 	if tank != null and visible_at(tank.p, 120.0):
 		tank.draw(v)
+	for q in players:
+		if visible_at(q.p, 120.0):
+			q.draw(v)
 	if museum != null:
 		museum.draw(v)
 	draw_armoury(v)
@@ -2378,7 +2409,7 @@ func draw_room(v):
 			pose = "idle"
 			pz = floor_z(player.p) + 3.0
 			order = player.p.y - 1.0
-		g.personal.draw(v, player.p, player.face, pz, order, pose)
+		skid.draw(v, pz, order, pose)
 	bank.draw(v, view_rect)
 	bank.light(v, player.p)
 	# lights: the nearest lamps, the spot you're at, the lift, the holo tables
@@ -2555,8 +2586,8 @@ func draw_spray(ps: Array, vt: float):
 			fx.draw_circle(a.lerp(c, u * 0.8) + sp, 1.0 + u * 2.2, Color(col, 0.45 * (1.0 - u)))
 
 ## v0.179 the roof over your ship's bay opens for a launch or a landing:
-## two leaves slide back into a rectangular frame (vx_bd_roof_*, a voxel
-## model) high over the bay, and the hull goes up or comes down through it.
+## two leaves slide back into a rectangular frame (vx_bd_roof_*, voxel
+## models) high over the bay, and the hull goes up or comes down through it.
 const ROOF_Z := 96.0
 const ROOF_OPEN := Vector2(81.0, 108.0)   # half its opening at scale 1, world units (docking.py ROOF)
 func draw_roof(v):
@@ -2569,7 +2600,8 @@ func draw_roof(v):
 	var away := 1.0 - smoothstep(0.0, 0.07, launch) if launch >= 0.0 else smoothstep(0.88, 1.0, arrive)
 	var sz: Vector2 = v.size_of(str(b.model)) * float(b.scale)
 	var sc := maxf(sz.x / ROOF_OPEN.y, sz.y / ROOF_OPEN.x) * 0.5 * 1.12      # she stands nose north, with room to spare
-	v.put("vx_bd_roof_%d" % clampi(int(round(open * 9.0)), 0, 9), b.p, 0.0, sc, tint(TRIM_SLOT), ROOF_Z + 700.0 * away, 1.0e6)
+	v.put("vx_bd_roof_%d" % clampi(int(round(open * 9.0)), 0, 9), b.p, 0.0, sc, tint(TRIM_SLOT), ROOF_Z + 700.0 * away, 1.0e6 - 1.0)
+	v.put("vx_bd_roof_rim", b.p, 0.0, sc, tint(TRIM_SLOT), ROOF_Z + 700.0 * away, 1.0e6)
 	for i in range(2):
 		v.add_light((b.p as Vector2) + Vector2.from_angle(t * 3.0 + i * PI) * ROOF_OPEN * sc, 50.0, 130.0, Color(1.0, 0.7, 0.25), 1.1)
 

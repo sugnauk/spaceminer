@@ -37,7 +37,7 @@ func _at_finale(k := K, deep := true) -> Dictionary:
 		return {}
 	var e: Dictionary = g.finale.begin(k)
 	g.S.current = int(e.wi)
-	g.S.player = g.battle.FIELD + Vector2(400, 0)
+	g.S.player = e.p + Vector2(400, 0)
 	g.S.velocity = Vector2.ZERO
 	g.gevents.step(0.1)
 	e.bt.ph = 2
@@ -81,7 +81,7 @@ func test_finale_battle():
 	_at_finale(K, false)
 	var e: Dictionary = g.finale.begin(K)
 	g.S.current = int(e.wi)
-	g.S.player = g.battle.FIELD + Vector2(400, 0)
+	g.S.player = e.p + Vector2(400, 0)
 	g.gevents.step(0.1)
 	var f: Dictionary = g.bgoals.flagship_of(e, "rust")
 	ok(str(f.get("cls", "")) == "dreadnought", "their flagship is the biggest there is")
@@ -238,7 +238,7 @@ func test_finale_retry():
 	s.die()
 	ok(not g.scenes.in_mode() and not g.battle.pod_on() and not bool(e.get("done", false)), "go down aboard and the battle holds")
 	g.S.current = int(e.wi)
-	g.S.player = g.battle.FIELD + Vector2(400, 0)
+	g.S.player = e.p + Vector2(400, 0)
 	g.gevents.step(0.1)
 	g.gevents.step(0.1)
 	ok(g.finale.window(e), "fly back and it is still open")

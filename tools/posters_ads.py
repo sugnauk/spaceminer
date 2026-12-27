@@ -8,7 +8,7 @@ by name:
   shop_<zone>    a shop you can walk to, by its zone (shop_items.gd ZONES)
   vote_<ruler>_<n>   the campaigns of whoever rules (ad_copy.gd CAMPAIGNS)
   after_<deed>   put up after something you did (art/aftermath.gd;
-                 the pictures are made by murals.py)
+                 their boards come from mural_boards.py)
   way_<0..7>     the small plate under a shop's banner that points at it
 
 No prices and no places here: those change from game to game.
@@ -332,11 +332,8 @@ VOTES = [
     ("syndicate", 0, "lamplighter", ["PAY", "ON TIME"], "A FRIENDLY REMINDER", "HE KNOWS WHERE YOU PARK", "", "violet"),
 ]
 
-# ------------------------------------------------- after your deeds (aftermath.gd)
 
 
-# painted by murals.py: the mood of each one's light
-AFTER = {"home": "violet", "bells": "deep", "nolight": "blood", "light": "gold"}
 
 
 def way(n):
