@@ -173,9 +173,9 @@ func stops(b: Dictionary, to: Vector2) -> bool:
 func pose() -> String:
 	if s.slide_arms() == "":
 		return "idle"
-	return "aim" if out > 0.45 else "low"
+	return "aim" if low or out > 0.45 else "low"      # bowed over it, a gun held level points down as it is
 
-const DOWN := {"hip": Vector3(-2.0, 0, 6.6), "lean": 0.12, "clean": 0.06, "nod": -0.12, "fl": Vector3(6, -4, 0), "fr": Vector3(-6, 3.6, 0.6), "pr": 1.15, "kl": 0.25, "kr": 0.35}
+const DOWN := {"hip": Vector3(-3.0, 0, 5.2), "lean": 0.34, "clean": 0.62, "nod": -0.46, "cturn": 0.75, "look": -0.6, "fl": Vector3(6, -4, 0), "fr": Vector3(-6, 3.6, 0.6), "pr": 1.15, "kl": 0.25, "kr": 0.35}
 const OVER := {"hip": Vector3(-0.5, 0, 12.2), "lean": 0.08, "clean": 0.16, "nod": -0.04, "fl": Vector3(5, -4, 0), "fr": Vector3(-4.5, 4.2, 0), "pr": 0.25, "kl": 0.2, "kr": 0.3}
 const BACK := {"hip": Vector3(-1.6, 0, 12.3), "lean": -0.08, "clean": -0.14, "nod": 0.02, "fl": Vector3(3.5, -4.4, 0), "fr": Vector3(1.8, 4.6, 0), "kl": 0.3, "kr": 0.35}
 const STEP := 13.0                             # world units a pair of steps along it covers
