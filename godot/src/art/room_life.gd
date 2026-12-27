@@ -128,7 +128,7 @@ const OF := {
 	"vx_ch_servers": [[SCREEN, Vector3(0, 12, 0), Vector2(30, 24), Color(0.5, 0.7, 1.0), 0.35]],
 	"vx_ch_wall_map": [[SCREEN, Vector3(0, 26, 0), Vector2(60, 36), CYAN, 0.4]],
 	"vx_sm_pond": [[WATER, Vector3(0, 10, 0), Vector2(80, 60), CYAN, 0.55]],
-	"vx_sm_vat": [[HOLO, Vector3(0, 14, 0), Vector2(56, 40), Color(0.5, 1.0, 0.6), 0.4]],
+	"vx_sm_vat_l": [[HOLO, Vector3(31, 14, 0), Vector2(56, 40), Color(0.5, 1.0, 0.6), 0.4]],
 	# rough places: criminal bases, the refinery, the prison ship, bunkers
 	"vx_ld_still": [[STEAM, Vector3(4, 0, 30), Vector2(8, 28), VAPOUR, 0.8], [HEAT, Vector3(0, 0, 18), Vector2(14, 20), Color.WHITE, 0.7]],
 	"vx_ld_vat": [[HOLO, Vector3(0, 14, 0), Vector2(62, 46), Color(0.55, 1.0, 0.45), 0.5], [STEAM, Vector3(0, 0, 22), Vector2(12, 26), Color(0.75, 1.0, 0.7), 0.6]],
