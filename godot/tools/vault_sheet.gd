@@ -53,7 +53,7 @@ func _initialize():
 					var q: Dictionary = [Tuck.DOWN, Rig.mix(Tuck.DOWN, Tuck.OVER, 0.5), Tuck.OVER, Tuck.BACK, Rig.mix(Tuck.BACK, Tuck.OVER, 0.5), Tuck.OVER, Tuck.DOWN, Tuck.OVER][k].duplicate()
 					var face: float = w.angle() if k != 3 else (-w).angle()
 					var p := mid - w * (14.7 if turned else 12.0)
-					per.draw(v, p, face, 0.0, p.y + 0.1, "aim" if k in [2, 5, 7] and gun != "none" else hold, look, 0.0, 0.0, q)
+					per.draw(v, p, face, 0.0, p.y + 0.1, "aim" if not k in [3, 4] and gun != "none" else hold, look, 0.0, 0.0, q)
 					continue
 				var s := Stub.new()
 				var x = Vault.new(s)
