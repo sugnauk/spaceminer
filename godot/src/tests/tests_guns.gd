@@ -186,6 +186,7 @@ func _run(s: float, hold := false):
 		room.t += STEP
 		room.player.cool = maxf(0.0, float(room.player.cool) - STEP)
 		if hold:
+			room.player.sights = 1.0
 			room.fire()
 		room.step_gun(room.stats(), STEP)
 		room.step_bullets(STEP)
@@ -198,6 +199,7 @@ func _shot(e: Dictionary) -> float:
 	room.player.cool = 0.0
 	room.player.bloom = 0.0
 	room.player.pull_t = -99.0
+	room.player.sights = 1.0
 	room.fire()
 	room.player.reload = 0.0
 	_run(0.35)
@@ -329,6 +331,7 @@ func test_abilities():
 	_run(1.0)
 	ok(h0 < 1.0e5 and float(e.hp) < h0, "the Ribcage's spikes burst a moment later")
 	e = _with("brood", 100.0)
+	room.player.sights = 1.0
 	room.fire()
 	ok(room.bullets.size() == 1 and room.bullets[0].get("nade", false), "the Broodcaster lets a grub go")
 	_run(2.0)
@@ -404,6 +407,7 @@ func test_abilities():
 	ok(int(room.player.ammo) == int(room.stats().mag), "three hits from the Wasp make the burst free")
 	# WarTech
 	e = _with("knuckle", 60.0)
+	room.player.sights = 1.0
 	room.fire()
 	_run(0.15)
 	ok(float(e.get("stagger", 0.0)) > 0.0, "the Knuckle staggers up close")
@@ -418,6 +422,7 @@ func test_abilities():
 	room.player.aim = false
 	ok(tr.guard(_spot + _dir * 100.0) == 1.0, "and only while you aim")
 	e = _with("cerberus", 150.0)
+	room.player.sights = 1.0
 	room.fire()
 	ok(room.bullets.size() == 3 and absf(angle_difference((room.bullets[0].v as Vector2).angle(), (room.bullets[2].v as Vector2).angle())) > 0.8, "the Cerberus sends three rockets, fanned out")
 	for b in room.bullets:
@@ -501,6 +506,7 @@ func test_abilities():
 	# drawing them all runs clean
 	for k in ["spitter", "dragonmouth", "flywheel", "harrow", "hex", "brood", "gazer", "goliath", "cinderjaw", "cerberus", "sapper", "frostline", "coilstorm", "piledriver", "arcwelder"]:
 		e = _with(k, 90.0)
+		room.player.sights = 1.0
 		room.fire()
 		_run(0.12)
 		room.queue_redraw()

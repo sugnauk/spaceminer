@@ -1545,7 +1545,7 @@ func fire() -> bool:
 
 ## How far a shot may stray from your aim now, radians either way: wide at the
 ## hip (hipfire), tight down the sights, wider the longer you hold the trigger.
-func scatter(gs: Dictionary) -> float:
+func shot_spread(gs: Dictionary) -> float:
 	return GunMods.scatter(gs, player, t) * SiteOffer.grip(self, gs, true)
 
 ## One round leaves the gun (all its pellets): bullets in the gun's own
@@ -1555,7 +1555,7 @@ func shoot(gs: Dictionary):
 		return
 	tricks.ready(gs)
 	player.ammo = int(player.ammo) - 1
-	var spread := scatter(gs)
+	var spread := shot_spread(gs)
 	player.bloom = minf(1.8, float(player.get("bloom", 0.0)) + float(gs.get("kick", 0.1)))
 	# v0.26 crafted guns: a charge rifle's capacitor fills between shots
 	var dmg := float(gs.dmg)
@@ -4706,7 +4706,7 @@ func draw_hud():
 func draw_scatter(m: Vector2):
 	if dead or pair.out or might.busy():
 		return
-	var r := clampf((mouse_room() - player.p).length() * tan(scatter(stats())) * world.scale.x, 9.0, 160.0)
+	var r := clampf((mouse_room() - player.p).length() * tan(shot_spread(stats())) * world.scale.x, 9.0, 160.0)
 	for i in range(4):
 		var d := Vector2.from_angle(PI * 0.5 * i)
 		hud.draw_line(m + d * r, m + d * (r + 8.0), Color(0, 0, 0, 0.5), 4.0)
@@ -4716,7 +4716,7 @@ func draw_scatter(m: Vector2):
 func draw_cone(lift: Vector2):
 	if dead or pair.out or might.busy() or not player.get("stance", false) or not (g.controls.device == "pad" or g.touch):
 		return
-	var a := scatter(stats())
+	var a := shot_spread(stats())
 	for side in [-a, a]:
 		var d := aim.rotated(side)
 		fx_node.draw_line(player.p + lift + d * 34.0, player.p + lift + d * 90.0, Color(1, 1, 1, 0.45), 1.0)

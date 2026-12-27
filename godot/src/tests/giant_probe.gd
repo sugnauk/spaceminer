@@ -824,6 +824,7 @@ func shoot():
 func fire(d: Vector2):
 	aim_dir = d
 	sc.aim = d
+	ads = true                       # from the hip it would go wide
 	var pl: Dictionary = sc.player
 	if int(pl.ammo) <= 0:
 		if float(pl.reload) <= 0.0:

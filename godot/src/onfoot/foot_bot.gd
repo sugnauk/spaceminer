@@ -836,6 +836,7 @@ func _duel(dt: float):
 		see.sort_custom(func(a, b): return (a.p as Vector2).distance_to(p) < (b.p as Vector2).distance_to(p))
 		aim_dir = (see[0].p as Vector2) - p
 		open = true
+	ads = open or dist > 150.0        # an opening is worth slowing down for
 	strafe_t -= dt
 	if strafe_t <= 0.0:
 		strafe_t = rng.randf_range(0.9, 2.2)
