@@ -2,8 +2,8 @@ extends RefCounted
 ## The slide in a fight (scene.rolls; it was a dodge roll, and the code still
 ## says roll). You drop and go in hard, lose speed as you go and can lean it
 ## round a little; nothing touches you while you're down (player.roll), then you
-## have to get up before you can do anything else (getting_up()), and a blow in
-## that moment lands. One asked for a little early comes as soon as it can.
+## have to get up (getting_up()), and a blow in that moment lands. You can shoot
+## all through it, turned to your aim, but not strike or throw. One asked for a little early comes as soon as it can.
 ## Where nobody is after you (at_ease()) it costs nothing and you are up at once,
 ## as in stations and hangars, which have skid.gd instead.
 ##  * KINDS: what you wear says how. Light suits go far and are up at once;
@@ -30,6 +30,8 @@ const RUN := 0.75                # of a walk: how fast you come up if you mean t
 const PUSH := 1.45               # how much faster than its average it sets off
 const DIE := 0.55                # and how slow it is by the end
 const KEEP := 0.25               # a slide asked for this much too early still comes
+const TURN := 26.0               # how fast you come round to your aim in one
+const SHOT_T := 0.35             # s after a shot you stay turned to it
 const KNEE := 0.86               # of the pose is over by then: the rest is getting up
 
 const FRESH_T := 0.2             # a blow this soon after you set off was dodged clean
@@ -59,6 +61,7 @@ var landed := true
 var on := false                  # this one came straight out of another: you never got up
 var over_t := -9.0               # when the last one ended
 var trail := 0.0
+var face := 0.0                  # which way you are turned in it
 var met: Array = []              # who this slide has knocked down
 var spark := 0.0
 
@@ -83,7 +86,7 @@ func going() -> bool:
 func getting_up() -> bool:
 	return not going() and float(s.player.roll_cd) > 0.0
 
-## In a slide or getting up from one: your hands are busy.
+## In a slide or getting up from one: no strikes, throws or blades, only your gun.
 func busy() -> bool:
 	return float(s.player.roll) > 0.0 or float(s.player.roll_cd) > 0.0
 
@@ -106,6 +109,7 @@ func begin(dir: Vector2):
 	met = []
 	landed = false
 	s.player.roll_dir = dir
+	face = dir.angle()
 	s.player.roll = float(kind.t)
 	s.player.roll_cd = whole()
 	s.feel.sound("foot_slide", float(kind.db) * 0.4 - 1.0, float(kind.pitch))
@@ -119,6 +123,11 @@ func speed() -> float:
 		return v * lerpf(PUSH, DIE, 1.0 - float(s.player.roll) / float(kind.t))
 	var out := v * DIE * clampf(float(s.player.roll_cd) / float(kind.up), 0.0, 1.0) * 0.6
 	return maxf(out, s.SPEED * RUN) if stick().length() > 0.3 else out
+
+## Your gun is up and firing: you turn to your aim and slide on, sideways or
+## backwards if need be.
+func shooting() -> bool:
+	return s.slide_arms() != "" and (s.player.aim or float(s.t) - float(s.player.get("last_shot", -99.0)) < SHOT_T)
 
 func stick() -> Vector2:
 	return s.g.controls.move_vector() if s.bot == null else Vector2.ZERO
@@ -135,6 +144,8 @@ func move(p: Vector2, dt: float) -> Vector2:
 	if to.length() > 0.3:
 		var d: Vector2 = s.player.roll_dir
 		s.player.roll_dir = d.rotated(clampf(d.angle_to(to), -STEER * dt, STEER * dt))
+	face = Gait.turn(face, s.aim.angle() if shooting() else s.player.roll_dir.angle(), dt, TURN)
+	s.player.face = face             # and that is how you come up
 	p = s.move(p, s.player.roll_dir * speed() * dt, 7.0)
 	over_t = float(s.t)
 	if going():

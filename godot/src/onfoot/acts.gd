@@ -117,7 +117,7 @@ func at() -> Vector2:
 ## Which way you face while you do it.
 func face(was: float) -> float:
 	if s.rolls.busy():
-		return (s.player.get("roll_dir", Vector2.RIGHT) as Vector2).angle()
+		return s.rolls.face
 	var k := doing()
 	if k == "" or k in ["heal", "eat"]:
 		return was

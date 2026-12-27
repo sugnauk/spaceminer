@@ -1179,6 +1179,9 @@ func step_player(dt: float):
 	player.stick_aim = stick.length() > 0.2
 	if rolls.busy():
 		p = rolls.move(p, dt)
+		# as below: with no aim of your own, you aim the way you go
+		if bot == null and (g.controls.device == "pad" or g.touch) and stick.length() <= 0.2:
+			aim = player.roll_dir
 	else:
 		player.moving = dir.length() > 0.02
 		if player.moving:
@@ -1203,8 +1206,8 @@ func step_player(dt: float):
 				aim = raw.normalized()
 		player.stance = in_stance()
 		player.face = face_toward(float(player.face), dir, dt)
-		if g.ui.touch_ctrl.fire_held() and not g.smoke and not g.controls.ui_captures_any():
-			fire()
+	if g.ui.touch_ctrl.fire_held() and not g.smoke and not g.controls.ui_captures_any():
+		fire()
 	player.p = p
 	step_stamina(dt)
 	g.boosts.step(dt, self)
@@ -1523,12 +1526,10 @@ func step_gun(gs: Dictionary, dt: float):
 ## rounds burst_gap apart then waits; the LMG spins up from rate0 to rate
 ## over spin_t of held fire; a charge gun's capacitor fills between shots.
 func fire() -> bool:
-	if rolls.busy():
-		return false
 	if pair.out:
-		return pair.attack()
+		return not rolls.busy() and pair.attack()
 	if might.busy():
-		return might.attack()
+		return not rolls.busy() and might.attack()
 	var may: bool = tricks.pull(stats())
 	player.pull_t = t
 	if float(player.cool) > 0.0 or float(player.reload) > 0.0 or int(player.get("burst_left", 0)) > 0 or not may:
@@ -1567,6 +1568,8 @@ func shoot(gs: Dictionary):
 		charged = clampf(idle / float(gs.charge), 0.0, 1.0)
 		dmg *= 1.0 + float(gs.get("charge_k", 1.0)) * charged
 	player.last_shot = t
+	if rolls.busy():
+		rolls.face = aim.angle()      # round at once: the shot leaves your gun, not your back
 	# up against a wall or a crate the muzzle is inside it: fire from the body
 	var reach := 22.0 if str(gs.get("hold", "rifle")) == "rifle" else 14.0
 	var muzzle: Vector2 = player.p + aim * reach

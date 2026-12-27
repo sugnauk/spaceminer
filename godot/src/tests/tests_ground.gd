@@ -385,7 +385,19 @@ func test_rolls():
 	room.hurt_player(20.0, from, true)
 	ok(life.call() == hp and r.cleans == 1, "an early one only keeps you safe")
 	room.player.roll = 0.0
-	ok(r.getting_up() and not room.fire() and not room.melee(), "getting up, your hands are busy")
+	ok(r.getting_up() and not room.melee(), "getting up, you can't strike")
+	room.player.reload = 0.0
+	room.player.ammo = 5
+	r.begin(dir)
+	var shots: int = room.bullets.size()
+	ok(room.shoot_at(home - dir * 90.0) and room.bullets.size() > shots and int(room.player.ammo) == 4, "you can shoot in a slide")
+	for i in range(10):
+		r.move(home, 0.02)
+	ok(absf(angle_difference(r.face, (-dir).angle())) < 0.3 and room.player.roll_dir == dir, "turned to your aim, sliding on the way you went")
+	ok(not room.melee() and not room.grenade(), "but not strike or throw")
+	room.player.last_shot = -99.0
+	room.player.roll = 0.0
+	room.player.roll_cd = 0.1
 	room.roll()
 	ok(float(room.player.roll) == 0.0 and r.keep > 0.0, "a roll asked for early waits")
 	room.hurt_player(20.0, from, true)
