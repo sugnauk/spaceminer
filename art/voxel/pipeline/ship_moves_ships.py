@@ -74,7 +74,7 @@ def rattle(cut, pv, t=1.7, ax="y", a=8, **k):
 def steam(x, y, z, n=3, mat="ivory2"):
     """Puffs over a mug or a pot."""
     def puff():
-        m = model(4, 4, 3)
+        m = model(4, 4, 4)
         m.ellipsoid((0, 0, 1.4), (1.5, 1.5, 1.3), mat)
         return m
     return [dict(make=puff, pos=(x, y, z), pv=(x, y, z), drive="loop", time=2.4 + 0.5 * i, ord=0.3, keys=[[0.0, 0, 0, 0, 0, 0, -1.5], [0.5, 0, 0, 0, 1.5 - i, 0, 3], [1.0, 0, 0, 0, -0.5 + i, 0, 8]]) for i in range(n)]
@@ -450,3 +450,78 @@ SHIPS["drover"] = {"oven": steam(-5, 10, 46, 3, "steel2")}
 SHIPS["consul"] = {"bar": [sway([(Z, 1, -42, 0, 4.4, 19, 31)], "x", 12, (1, -42, 25), 0.5, drive="work", ord=0.2, reach=[-44, -70, 24, -14])]}
 SHIPS["strix"] = {"game": steam(-27, 10, 20, 2)}
 SHIPS["samara"] = {"study": [sway([(9, -9, 17, 23, 2.5, 31)], Z, 14, (18, -2, 17), 9.0, only=["th_copper", "th_eye"])], "nest": [sway([(-4, 15, 30, 6, 26, 40)], "y", 9, (0, 23, 38), 4.4, only=["th_petal", "th_bloom"])]}
+
+
+# ------------------------------------------------------------ two pilots, a post office, a painter
+
+
+def drawer(x0, x1, z0, z1, face, deep, t, mats):
+    """A front that slides out with its box and what is in it."""
+    def box():
+        m = model(int(x1 - x0) - 2, deep + 2, int(z1 - z0))
+        w, d = (x1 - x0) / 2.0 - 1, deep / 2.0
+        m.box(-w, -d, 0, w, d, 1, "bark2")
+        for x in (-w, w - 1):
+            m.box(x, -d, 0, x + 1, d, 5, "bark2")
+        m.box(-w, d - 1, 0, w, d, 5, "bark2")
+        for i, c in enumerate(mats):
+            u = -w + 2 + i * (2 * w - 3) / len(mats)
+            m.box(u, -d + 1, 1, u + 4, d - 2, 3 + i % 2 * 2, c)
+        return m
+    out = [[0.0], [1.0, 0, 0, 0, 0, deep - 2]]
+    k = dict(keys=out, drive="near", time=t, reach=[x0 - 4, face - 44, x1 + 4, face + 4])
+    return [dict(cut=[(x0, face - 1, z0, x1, face + 2, z1)], fill=[(x0 + 1, face + 2, z0 + 1, x1 - 1, face + 2 + deep, z1 - 1, "empty")], ord=0.2, snd="drawer", **k),
+            dict(make=box, pos=((x0 + x1) / 2.0, face + 2 + deep / 2.0, z0 + 1), ord=0.15, **k)]
+
+
+SHIPS["gemini"] = {
+    # hers: everything has its drawer, and the convoy sails along the shelf by clockwork
+    "tidy": [goes([(-30, -8, 29, 30, 4.9, 38)], (6, 0, 0), 14.0, 0.06, ord=0.2),
+             dict(cut=[(14, -4, 17, 25, 5, 27)], pv=(22, 1, 17), time=0.7, drive="near", keys=[[0.0], [0.85, 0, -76], [1.0, 0, -70]], ord=0.2)]
+    + drawer(-28, -1, 2, 12, -7, 10, 0.4, ("ivory2", "corv_gold", "ivory2", "teal2")) + drawer(1, 28, 2, 12, -7, 10, 0.5, ("fabric_oat", "blue2", "ivory2", "blue2")),
+    # his: the tape machine, one reel fuller than the other, and supper
+    "mess": [spin([(Z, x, 6, 0, 3.7, 18, 20)], Z, v, (x, 6, 18), ord=0.2) for x, v in ((-4, 80), (2, 110))] + steam(-18, 4, 25, 3),
+}
+
+
+def sorting():
+    """The Halyard's sorter: across, up or down, letter in, and on to the next."""
+    stops = ((1, 1), (4, 3), (2, 4), (0, 2), (3, 1), (1, 3))          # slot from the west, row from the bottom
+    n = float(len(stops))
+    over, lift, push = [], [], []
+    for i in range(len(stops) + 1):
+        col, row = stops[i % len(stops)]
+        x, z = -11.5 + col * 6, 6 + row * 8 - 23
+        for t in ((0.0, 0.5) if i < n else (0.0,)):                     # half the time there, half on the way
+            over.append([(i + t) / n, 0, 0, 0, x])
+            lift.append([(i + t) / n, 0, 0, 0, 0, 0, z])
+        if i < n:
+            push += [[i / n], [(i + 0.2) / n, 0, 0, 0, 0, -4], [(i + 0.3) / n, 0, 0, 0, 0, -4], [(i + 0.48) / n]]
+    k = dict(drive="loop", time=15.0)
+    return [dict(cut=[(-1, 32, 5, 1, 34, 21.9), (-1, 32, 27.1, 1, 34, 46)], pv=(0, 33, 5), keys=over, ord=0.2, **k),
+            dict(cut=[(-3, 30, 22, 3, 34, 24), (-3, 32, 24, 3, 34, 27)], pv=(0, 32, 22), keys=lift, on=0, ord=0.25, **k),
+            dict(cut=[(-2, 30, 24, 2, 32, 28)], pv=(0, 31, 24), keys=push + [[1.0]], on=1, ord=0.3, **k)]
+
+
+SHIPS["halyard"] = {
+    "holes": sorting() + [dict(cut=[(1, 2, 15, 9, 10, 19.5)], drive="loop", time=6.0, ord=0.2,
+                               keys=[[0.0], [0.4], [0.46, 0, 0, 0, 0, 0, -1.6], [0.52, 0, 0, 0, 0, 0, -0.6], [0.58, 0, 0, 0, 0, 0, -1.2], [0.9, 0, 0, 0, 0, 0, -1.2], [1.0]])],
+}
+
+
+def house(x, z, things):
+    """One of the two real houses: the shield is a door, and keeps something."""
+    back = [(x - 5, 8, z - 5, x + 5, 9.9, z + 6, "dark"), (x - 5, 8, z, x + 5, 9.9, z + 1, "bark2")]
+    back += [(x - 4 + i * 3, 8, z - 5 + (i % 2) * 6, x - 2 + i * 3, 9.9, z - 2 + (i % 2) * 6, c) for i, c in enumerate(things)]
+    p = shut([(x - 7.4, 4.9, z - 10, x + 7.4, 8, z + 8.6)], Z, 0, (x - 6.5, 7, z - 10), 0.6, snd="cupboard", ord=0.3, fill=back)
+    p["keys"] = [[0.0], [0.85, 0, -112], [1.0, 0, -104]]
+    return p
+
+
+SHIPS["buckler"] = {
+    "shields": [house(-17, 42, ("gold", "ivory", "gold")), house(17, 18, ("ivory2", "red2", "gold"))],
+    # the arm draws the chevron down its right side; its elbow does most of it
+    "easel": [dict(cut=[(6, -3, 21.1, 17, 2, 43)], skip=["steel2"], pv=(8, -1, 21), drive="loop", time=7.0, ord=0.25, keys=[[0.0, 0, 0, -5], [0.45, 0, 0, 5], [0.6, 0, 0, 5], [1.0, 0, 0, -5]]),
+              dict(cut=[(-7, -4, 29, 14, 0.9, 42)], pv=(13, -2, 40), on=0, drive="loop", time=7.0, ord=0.3, keys=[[0.0, 0, 0, 9], [0.45, 0, 0, -9], [0.6, 0, 0, -9], [1.0, 0, 0, 9]])]
+    + [spin([(x - 1, y - 1.5, 17.7, x + 2.6, y + 1.5, 26)], Z, v, (x, y, 17), ord=0.2) for x, y, v in ((25.6, 11, 160), (31.2, 17, -130))],
+}
