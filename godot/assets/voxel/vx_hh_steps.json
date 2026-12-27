@@ -1,0 +1,25 @@
+{
+ "name": "vx_hh_steps",
+ "voxel": 1.5,
+ "w": 66,
+ "h": 66,
+ "pad": 1,
+ "depth": 57,
+ "volume_atlas": true,
+ "anchors": {
+  "bottom": [
+   [
+    0.0,
+    24.0
+   ]
+  ],
+  "top": [
+   [
+    0.0,
+    -24.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

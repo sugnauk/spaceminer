@@ -7,6 +7,8 @@ extends RefCounted
 ## business: boards in blocks (art/banners.gd) for what is sold, on the fronts of the houses, real goods, the shops of this floor with the way to them, whoever
 ## rules here. Every old wall screen becomes a television with the news on.
 ##
+## The Swarm hangs nothing up ("nest"): its walls are alive. Only what your deeds
+## put there stays.
 ## Aboard a fleet's own ship nobody sells anything on the walls: its campaigns,
 ## its orders and its news. Criminals get paint, warnings and stolen posters.
 
@@ -26,6 +28,7 @@ const NEAR := 110.0              # and in a small station, between those that mu
 const RULE := {"concord": "concord", "rust": "clans", "vharr": "swarm"}
 ## What hangs on the walls, by the kind of place: [frame, what].
 const HANG := {
+	"nest": [],
 	"station": [["poster", "wanted"], ["tag", "tag"], ["tv", "news"], ["poster", "paper"], ["tag", "tag"]],
 	"fleet": [["tv", "news"], ["poster", "notice"]],
 	"den": [["tag", "tag"], ["art", "deeds"], ["tag", "tag"], ["wall", "notice"], ["tag", "tag"], ["tv", "news"]]}
@@ -55,6 +58,8 @@ func build():
 	elif room.den or room.get("lair") != null:
 		kind = "den"
 		o = {"rule": "syndicate"}
+	if room.kit == "hive":
+		kind = "nest"
 	rng.seed = 6100 + int(room.opts.get("wi", 0)) + hash(fac)
 	turn = rng.randi() % 8
 	for f in range(room.FLOORS.size()):
@@ -63,7 +68,8 @@ func build():
 		picks[f].sprayed = picks[0].sprayed
 		if kind == "den" and f == 0:
 			deeds = picks[0].after.murals.slice(0, 4)      # on whichever deck has a wall for them
-		_screens(f)
+		if kind != "nest":
+			_screens(f)
 		if room.is_quarter(f):
 			continue                      # the Oruun don't advertise
 		if room.FLOORS[f].has("grid"):
@@ -248,7 +254,7 @@ func _walls(f: int):
 		room.props[0].append([b.name, h.p + Vector2(0, 4), 0.0, room.HALL_SLOT, room.WALK_Z + 5.0, h.p.y + 4.0, 1.0])
 		room.lamps[0].append(h.p + Vector2(0, 26))
 	for h in room.house_fronts:          # {p: its foot's middle, up: storeys, wide}
-		if hung.any(func(q): return (q as Vector2).distance_to(h.p) < 60.0):
+		if kind == "nest" or hung.any(func(q): return (q as Vector2).distance_to(h.p) < 60.0):
 			continue
 		if big.has(h) and not hung.any(func(q): return (q as Vector2).distance_to(h.p) < APART):
 			hung.append(h.p)
@@ -273,6 +279,8 @@ func _floors(f: int):
 			continue
 		if spots_.any(func(q): return (q as Vector2).distance_to(p) < 13.0 * T):
 			continue
+		if kind == "nest" and dead.is_empty():
+			return
 		var news: bool = spots_.size() % 4 == 0 and _clear(f, p, Vector2(66, 34))
 		spots_.append(p)
 		if not news and not dead.is_empty():

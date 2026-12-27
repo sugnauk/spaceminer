@@ -18,7 +18,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_cup_calendar, test_cup_rounds, test_cup_win, test_cup_out, test_cup_save, test_cup_table, test_cup_ground, test_watch]
+	return [test_cup_calendar, test_cup_rounds, test_cup_stakes, test_cup_win, test_cup_out, test_cup_save, test_cup_table, test_cup_ground, test_watch]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -117,6 +117,25 @@ func test_cup_rounds():
 				ok(c.rounds[wins - 1].size() == maxi(1, int(kind.seats) >> wins), "%s: half of them are left" % k)
 			ok(wins == int(kind.wins) and met.size() == wins and cup.winner() == "you", "%s: %d wins in a row take it" % [k, wins])
 	ok([Cup.KINDS.dock.wins, Cup.KINDS.lanes.wins, Cup.KINDS.captains.wins] == [2, 3, 4], "two, three and four")
+
+func test_cup_stakes():
+	_setup()
+	var cup = g.broadside.cup
+	for k in Cup.KINDS:
+		_hold(k)
+		ok(cup.stake("fee") == int(Cup.KINDS[k].fee) and cup.stake("purse") == int(Cup.KINDS[k].purse), "%s: a new pilot plays for what it says" % k)
+		for r in range(5):
+			ok(cup.stake_at("purse", r) <= cup.stake_at("fee", r) * int(Cup.KINDS[k].seats), "%s: nobody is paid more than was put in, at rank %d" % [k, r])
+			ok(r == 0 or cup.stake_at("purse", r) > cup.stake_at("purse", r - 1), "%s: and a better ship plays for more" % k)
+	_hold("dock")
+	cup.enter()
+	var big := -1
+	for i in range(g.db.data.HULLS.size()):
+		if g.pay.hull_rank(i) == 4:
+			big = i
+	g.S.hull_owned.append(big)
+	ok(g.pay.rank() == 4 and cup.stake("purse") == 800, "what you paid for is what you win, whatever you buy meanwhile")
+	g.S.hull_owned.erase(big)
 
 func test_cup_win():
 	_setup()

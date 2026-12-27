@@ -182,7 +182,8 @@ func sk(nm: String) -> String:
 	return nm + "_" + str(bs.kit) if vox.has_sprite(nm + "_" + str(bs.kit)) else nm
 
 func md(nm: String) -> String:
-	return "vx_md_%s_%s" % [side, nm]
+	var own := "vx_hh_md_" + nm
+	return own if side == "vharr" and vox.has_sprite(own) else "vx_md_%s_%s" % [side, nm]
 
 ## A piece at height z (from the deck's zero), whatever the floor under it does.
 func stand(nm: String, p: Vector2, z: float, order: float):

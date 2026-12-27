@@ -72,6 +72,8 @@ Angus, 25 December 2026: "Series of tournaments for a different number of wins i
 
 Winning one opens the next. After every match won you take one of three cards from whoever you beat, in place of the usual card for a win; first wins still bring their signed ship. In a cup's cards about 46%, 66% and 86% are special (Foil 14, Holographic 6, Full Art 5, Manufacturer 6, First 1.2, Legendary 0.8, times 1.4, 2.0 and 2.6). The other players' matches follow the odds measured below, by level.
 
+Fees and prizes are for a pilot in the first ship. They grow with the best ship you own as job pay does (`payscale.gd grown()`), ten times these with a capital ship, and stay as they were once you have paid in.
+
 The fees, purses and odds are first guesses, and nobody has played a cup yet.
 
 ## Measured (computer against computer, not people; December 2026)

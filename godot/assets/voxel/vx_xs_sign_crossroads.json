@@ -1,0 +1,25 @@
+{
+ "name": "vx_xs_sign_crossroads",
+ "voxel": 1.5,
+ "w": 136,
+ "h": 20,
+ "pad": 1,
+ "depth": 81,
+ "volume_atlas": true,
+ "fine": 0.61538,
+ "anchors": {
+  "blink": [
+   [
+    -58.15,
+    -1.38,
+    74.31
+   ],
+   [
+    58.15,
+    -1.38,
+    74.31
+   ]
+  ]
+ },
+ "parts": {}
+}

@@ -17,8 +17,8 @@ func make_quarter(f: int):
 	return HomeGarden.new(self, f)
 
 ## Her terraces are plated, where the quarter's are paved.
-func sk(nm: String) -> String:
-	return super(nm.replace("vx_int_dp_isle", "vx_fm_isle"))
+func sk(nm: String, p := Vector2.ZERO) -> String:
+	return super(nm.replace("vx_int_dp_isle", "vx_fm_isle"), p)
 
 func zone_open(_z: int) -> bool:
 	return false
