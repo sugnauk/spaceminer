@@ -216,19 +216,20 @@ func _lay():
 			row[i + 1] = mi
 		patches.append(row)
 
-func _walk(key: Variant, p: Vector2, r: float, feet: PackedVector4Array):
+func _walk(key: Variant, p: Vector2, r: float, feet: PackedVector4Array, here := 2.0):
 	if feet.size() < FEET:
-		feet.append(Vector4(p.x, p.y, r, 2.0))
+		feet.append(Vector4(p.x, p.y, r, here))
 	if not last.has(key) or (last[key] as Vector2).distance_to(p) > r * 0.5:
 		last[key] = p
 		trail.append([p, r, sc.t])
 		if trail.size() > FEET:
 			trail.pop_front()
 
-## tread(key, where, how wide): feet the scene doesn't know of (the stag's).
+## tread(key, where, how wide, far): feet the scene doesn't know of (the stag's). Nothing but what
+## grows right before a foot stands in front of it; behind (far): not even that.
 var others: Array = []
-func tread(key: Variant, p: Vector2, r: float):
-	others.append([key, p, r])
+func tread(key: Variant, p: Vector2, r: float, far := false):
+	others.append([key, p, r, far])
 
 func draw(_v):
 	over.queue_redraw()
@@ -243,7 +244,7 @@ func draw(_v):
 	if not sc.dead and sc.pfly == null:
 		_walk("you", sc.player.p, 17.0, feet)
 	for x in others:
-		_walk(x[0], x[1], x[2], feet)
+		_walk(x[0], x[1], x[2], feet, 1.0 if x[3] else 3.0)
 	others.clear()
 	for l in [sc.npcs, sc.enemies, sc.allies]:
 		for n in l:

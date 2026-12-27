@@ -1506,15 +1506,15 @@ BOOKS["suitspotted"] = recoloured("ray", "up", dict(
     ry_edge="#5f7a92", ry_belly="#a9bcc6", ry_belly2="#a9bcc6", ry_glow=("#f2fdff", 1.2, 0), ry_glow2=("#5cc8f0", 0.8, 0), ry_glow3="#35506a"))
 BOOKS["gentle"] = BOOKS.pop("gentle")      # after the rest, so that no other book changes its number
 # New books go below here, at the end.
-BOOKS["stag"] = [      # the giant stag (giant_stag.py): its coat, its bone, its light
-    ("st_c0", "#0b1018", 0, 0), ("st_c1", "#101924", 0, 0), ("st_c2", "#162230", 0, 0), ("st_c3", "#1d2d3e", 0, 0),
-    ("st_c4", "#253a4d", 0, 0), ("st_c5", "#334b5e", 0, 0), ("st_c6", "#476073", 0, 0), ("st_c7", "#617a8a", 0, 0),
-    ("st_c8", "#8da0a8", 0, 0), ("st_c9", "#b9c6c6", 0, 0), ("st_b0", "#3f3b34", 0, 0), ("st_b1", "#5f594d", 0, 0),
-    ("st_b2", "#7f7766", 0, 0), ("st_b3", "#9e9580", 0, 0), ("st_b4", "#bbb39c", 0, 0), ("st_b5", "#d8d0b8", 0, 0),
-    ("st_g0", "#15303f", 0.05, 0), ("st_g1", "#174b66", 0.16, 0), ("st_g2", "#12688f", 0.34, 0), ("st_g3", "#1588bb", 0.6, 0),
-    ("st_g4", "#1aa8e2", 0.9, 0), ("st_g5", "#33c0f4", 1.1, 0), ("st_g6", "#66d6ff", 1.28, 0), ("st_g7", "#97e6ff", 1.42, 0),
-    ("st_g8", "#caf4ff", 1.55, 0), ("st_g9", "#f4feff", 1.7, 0), ("st_hoof", "#15131a", 0, 0), ("st_hoof2", "#24212b", 0, 0),
-    ("st_eye", "#050508", 0, 0), ("st_glint", "#f4fbff", 0.9, 0), ("st_nose", "#0d0c12", 0, 0), ("st_ear", "#6d6672", 0, 0),
+BOOKS["stag"] = [      # the giant stag (giant_stag.py): coat, clouds in it, a star, bone, its light, its spots
+    ("st_c0", "#141944", 0.03, 0), ("st_c1", "#1f266a", 0.03, 0), ("st_c2", "#2e3a8c", 0.03, 0), ("st_c3", "#3f51aa", 0.03, 0),
+    ("st_c4", "#5468c6", 0.03, 0), ("st_c5", "#6b82dc", 0.03, 0), ("st_c6", "#8699ec", 0.03, 0), ("st_c7", "#a7b0f6", 0.03, 0),
+    ("st_c8", "#cfc8ff", 0.03, 0), ("st_v0", "#2a2468", 0.06, 0), ("st_v1", "#3f378e", 0.06, 0), ("st_v2", "#5a4eb2", 0.06, 0),
+    ("st_v3", "#7a6acc", 0.06, 0), ("st_rose", "#7a52b0", 0.08, 0), ("st_star", "#eceaff", 0.9, 0), ("st_b0", "#5a5cb8", 0.06, 0),
+    ("st_b1", "#7f7cd6", 0.06, 0), ("st_b2", "#a99cec", 0.06, 0), ("st_b3", "#cfc0fb", 0.06, 0), ("st_b4", "#ece4ff", 0.06, 0),
+    ("st_g0", "#8090ec", 0.05, 0), ("st_g1", "#a2a2f4", 0.11, 0), ("st_g2", "#c2bafc", 0.2, 0), ("st_g3", "#ded4ff", 0.32, 0),
+    ("st_g4", "#f1eaff", 0.46, 0), ("st_g5", "#fcf8fc", 0.62, 0), ("st_g6", "#fffaf0", 0.85, 0), ("st_p0", "#6478dc", 0.05, 0),
+    ("st_p1", "#93a6f4", 0.16, 0), ("st_p2", "#cfd6ff", 0.42, 0), ("st_p3", "#fff9f0", 0.85, 0), ("st_eye", "#06060c", 0, 0),
 ]
 BOOKS["meadow"] = [      # the flowers it lives among (stag_meadow.py)
     ("mg1", "#2f6f8a", 0, 0), ("mg2", "#3d8a9c", 0, 0), ("mg3", "#2a5278", 0, 0), ("mg4", "#74b8c8", 0, 0),

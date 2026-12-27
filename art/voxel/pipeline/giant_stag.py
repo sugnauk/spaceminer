@@ -1,14 +1,16 @@
 """The giant stag of the glow meadow, in parts for the game to pose (godot/src/planets/giants/stag_body.gd).
 
-    trunk_r _m _f   its body in three lengths, back to front; `_l`: its spots burning
+    trunk_r _m _f   its body in three lengths, back to front
     neck, head      the elk's ruff hangs from the neck
-    beam, palm      one antler, its left: the short beam with the brow points, and the broad palm; `_1` waking, `_2` burning
+    horn_in, _out   one antler, its left, in two lengths: the beam with the tines by its face, and the palm
     arm, cannon     a foreleg; thigh, shank, hock a hind leg; hoof all four
 
 Everything is in its own directions: x forward, y to its left, z up, U cells to the
-shoulder. A right-hand part is its left one turned over by the game. The palm lies flat
-(x outward, y up its face, z forward) to keep its sheet under 16384 pixels.
-Colours are a book of their own (voxlib.py BOOKS "stag"). Needs numba, as scene3d.py does.
+shoulder. A right-hand part is its left one turned over by the game. The antler lies flat
+(x outward, y up its face, z forward) to keep its sheets under 16384 pixels. "root" in a
+part's manifest is where that space begins, as put_limb() wants it. Colours are a book of
+their own (voxlib.py BOOKS "stag"); the game turns its light up and down there: g the
+antlers', p the spots'. Needs numba, as scene3d.py does.
 
     python3 art/voxel/pipeline/giant_stag.py [part ...]
 """
@@ -25,9 +27,8 @@ U = 220.0
 FINE = 0.5
 BOOK = "stag"
 NO = {n: V.BOOK0 + i for i, (n, *_r) in enumerate(V.BOOKS[BOOK])}
-COAT = np.array([NO["st_c%d" % i] for i in range(10)], np.uint8)
-BONE = np.array([NO["st_b%d" % i] for i in range(6)], np.uint8)
-GLOW = np.array([NO["st_g%d" % i] for i in range(10)], np.uint8)
+COAT, CLOUD, BONE, GLOW, SPOT = (np.array([NO["st_%s%d" % (c, i)] for i in range(n)], np.uint8) for c, n in (("c", 9), ("v", 4), ("b", 5), ("g", 7), ("p", 4)))
+ROSE, STAR, EYE = NO["st_rose"], NO["st_star"], NO["st_eye"]
 
 
 def unit(v):
@@ -36,8 +37,8 @@ def unit(v):
 
 
 @nb.njit(cache=True, parallel=True)
-def _sculpt(g, pr, col, seed, sc):
-    """Round cones melted together. A row: a, b, ra, rb, across (unit), how flat across, tone a, tone b, melt."""
+def _sculpt(g, pr, col, seed, sc, cloud, rose, star, ox, oy, oz):
+    """Round cones melted together, coloured like a night with bluebell clouds in it. A row: a, b, ra, rb, across (unit), how flat across, tone a, tone b, melt."""
     n = len(pr)
     for x in nb.prange(g.shape[0]):
         for y in range(g.shape[1]):
@@ -61,11 +62,21 @@ def _sculpt(g, pr, col, seed, sc):
                 if s < 1.0:
                     continue
                 q = tn / max(w, 1e-9) + (vn(x / sc, y / sc, z / (sc * 1.6), seed) - .5) * .17 + (_h(x, y, z, seed + 4) - .5) * .10
-                g[x, y, z] = col[min(len(col) - 1, max(0, int(q * len(col))))]
+                X, Y, Z = x + ox + 900, y + oy + 900, z + oz + 900
+                w1 = vn(X / 44., Y / 44., Z / 44., 25) - .5
+                far = vn(X / 58. + w1, Y / 58., Z / 58. - w1, 11) + .22 * (vn(X / 15., Y / 15., Z / 15., 12) - .5) + .10 * (_h(x, y, z, 6) - .5)
+                if _h(int(X) // 2, int(Y) // 2, int(Z) // 2, 31) > .9975:
+                    g[x, y, z] = star
+                elif far > .80 and q > .1:
+                    g[x, y, z] = rose
+                elif far > .57:
+                    g[x, y, z] = cloud[min(len(cloud) - 1, max(0, int(q * 1.5 * len(cloud))))]
+                else:
+                    g[x, y, z] = col[min(len(col) - 1, max(0, int(q * len(col))))]
 
 
 @nb.njit(cache=True)
-def _horn(G, P, R, T, N, W, tt, k, tw, deep, lit, hot, old, seed):
+def _horn(G, P, R, T, N, W, tt, k, tw, deep, hot, old, seed):
     """A length of antler: gutters along it with the light down in them, bone on the ridges, burning through at the points."""
     for i in range(len(P)):
         r = R[i] * 1.2 + 1
@@ -87,10 +98,6 @@ def _horn(G, P, R, T, N, W, tt, k, tw, deep, lit, hot, old, seed):
                     e2 = min(1., max(0., (t - .42) / .58))
                     e2 = e2 * e2 * (3 - 2 * e2)
                     g = e1 * (.12 + .62 * gut) + e2 * (.62 + .2 * gut) + (n - .5) * .10
-                    if lit == 1:
-                        g *= .62
-                    elif lit == 0:
-                        g = max(0., t - .74) * 1.4 * (.4 + gut)
                     if g > .17:
                         G[x, y, z] = hot[min(len(hot) - 1, int(g * (len(hot) - 1) + .5))]
                     else:
@@ -115,7 +122,7 @@ class Part:
         s.pr.append([*s.p(a), *s.p(b), ra * U, rb * U, 0, 1, 0, flat, ta, ta if tb is None else tb, melt])
 
     def melt(s):
-        _sculpt(s.g, np.array(s.pr, float), COAT, 3, 13.0)
+        _sculpt(s.g, np.array(s.pr, float), COAT, 3, 13.0, CLOUD, ROSE, STAR, *(float(v) for v in s.lo))
 
     def bar(s, a, b, r, m, r2=None):
         _bar(s.g, np.asarray(a, float), np.asarray(b, float), float(r), float(r if r2 is None else r2), np.array(m, s.g.dtype), 4.0, 3, 0.0, 0, 1.0)
@@ -148,7 +155,7 @@ class Part:
             b = a + d * L * .55
             s.tube([a, b, b + unit(d + np.array((0, 0, -.5))) * L * .45], [r, r * .8, .5], m, 7)
 
-    def horn(s, pts, rs, t0, t1, lit, k=5, tw=.012, deep=.17):
+    def horn(s, pts, rs, t0, t1, k=5, tw=.012, deep=.17):
         L = [s.p(p) for p in pts]
         n = int(sum(np.linalg.norm(b - a) for a, b in zip(L, L[1:])) / .7) + 8
         P, R = smooth(L, np.array(rs) * U, n)
@@ -159,18 +166,18 @@ class Part:
         for i in range(n):
             v = unit(v - T[i] * (v @ T[i]))
             N[i] = v
-        _horn(s.g, P, R, T, N, np.cross(T, N), np.linspace(t0, t1, n), k, tw, deep, lit, GLOW, BONE, 3)
+        _horn(s.g, P, R, T, N, np.cross(T, N), np.linspace(t0, t1, n), k, tw, deep, GLOW, BONE, 3)
 
     def export(s, name):
         m = V.Model(*s.g.shape)
         m.g[:] = s.g
         m.book, m.soft = BOOK, False
         m.extra["fine"] = FINE
+        a, b = s.lo * FINE, (s.lo + s.g.shape) * FINE
+        m.extra["root"] = [float(-(a[0] + b[0]) / 2), float((a[1] + b[1]) / 2), float(-a[2])]
         m.export("vx_gb_stag_" + name, blend=False, preview=False)
-        a = s.lo * FINE
-        b = (s.lo + s.g.shape) * FINE
         wide = (s.g.shape[0] + 2) * (s.g.shape[2] + 1)
-        print("%-10s %s sheet %d  middle and foot at (%.1f, %.1f, %.1f)" % (name, s.g.shape, wide, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, a[2]), flush=True)
+        print("%-10s %s sheet %d" % (name, s.g.shape, wide), flush=True)
         assert wide <= 16384, name
 
 
@@ -179,7 +186,7 @@ def spine(x):
     return float(np.interp(x, (-.56, -.44, -.2, .05, .28, .4), (.88, .965, .93, .945, 1.02, .96)))
 
 
-def trunk(lit):
+def trunk():
     s = Part((-.62, -.26, .42), (.50, .26, 1.13))
     h, f = spine, 1.42
     s.c((.26, 0, h(.28) - .215), (.02, 0, h(.02) - .20), .200, .184, .36, .33, f, 9)          # the barrel of the ribs
@@ -212,9 +219,9 @@ def trunk(lit):
     R = np.random.default_rng(12)
     for g in (-1, 1):
         got = []
-        for _ in range(2600):
+        for _ in range(4200):
             x, th = R.uniform(-.47, .33), R.uniform(9, 104)
-            r = np.interp(th, (9, 60, 104), (7.6, 5.6, 2.8)) * R.uniform(.72, 1.2)
+            r = np.interp(th, (9, 60, 104), (6.0, 4.6, 2.5)) * R.uniform(.72, 1.2)
             if th > 80 and not -.42 < x < .28:
                 continue
             a = math.radians(th)
@@ -222,7 +229,7 @@ def trunk(lit):
             if q is None or any(np.linalg.norm(q - p) < (r + e) * 1.55 + 4.5 for p, e in got):
                 continue
             got.append((q, r))
-            spot(s.g, q, r * (1 if lit else .8), 1.0 if lit else .52)
+            spot(s.g, q, r)
     out = []
     n = s.g.shape[0]
     for k, name in enumerate(("r", "m", "f")):
@@ -230,15 +237,14 @@ def trunk(lit):
         b -= (b - a) % 2
         q = Part((0, 0, 0), (.01, .01, .01))
         q.g, q.lo = s.g[a:b].copy(), s.lo + np.array((a, 0, 0))
-        out.append(("trunk_" + name + ("_l" if lit else ""), q))
+        out.append(("trunk_" + name, q))
     return out
 
 
-def spot(G, q, R, most):
+def spot(G, q, R):
     """One spot, burning in the middle and dying away into the hide."""
     r = int(R * 1.9) + 2
-    lo = np.maximum(q.astype(int) - r, 0)
-    hi = np.minimum(q.astype(int) + r + 1, G.shape)
+    lo, hi = np.maximum(q.astype(int) - r, 0), np.minimum(q.astype(int) + r + 1, G.shape)
     for x in range(lo[0], hi[0]):
         for y in range(lo[1], hi[1]):
             for z in range(lo[2], hi[2]):
@@ -246,11 +252,10 @@ def spot(G, q, R, most):
                 if not old:
                     continue
                 a, b, c = x + .5 - q[0], y + .5 - q[1], z + .5 - q[2]
-                d = math.sqrt((a / 1.25) ** 2 + b * b + c * c) / R + (vn(x / 4., y / 4., z / 4., 5) - .5) * .5
-                g = min(1.32 - d * 1.05, 1.0) * most
-                if g > .10:
-                    m = GLOW[min(9, int(g * 9.99))]
-                    if not (GLOW[0] <= old <= GLOW[9] and old > m):
+                g = 1.32 - (math.sqrt((a / 1.25) ** 2 + b * b + c * c) / R + (vn(x / 4., y / 4., z / 4., 5) - .5) * .5) * 1.05
+                if g > .14:
+                    m = SPOT[min(3, int(min(g, 1.) * 3.99))]
+                    if not (SPOT[0] <= old <= SPOT[3] and old > m):
                         G[x, y, z] = m
 
 
@@ -259,7 +264,7 @@ NECK = .56                                                  # from its root to b
 
 def neck():
     """Along x, its back up; the ruff hangs under and behind."""
-    s = Part((-.17, -.17, -.29), (.60, .17, .15))
+    s = Part((-.15, -.17, -.27), (.585, .17, .145))
     s.c((0, 0, 0), (.27, 0, -.01), .150, .100, .24, .2, 1.25, 8)
     s.c((.27, 0, -.01), (NECK, 0, 0), .100, .072, .2, .2, 1.2, 7)
     s.c((-.03, 0, -.115), (.25, 0, -.062), .115, .078, .30, .36, 1.1, 8)
@@ -290,7 +295,7 @@ def head():
         s.c((.055, g * .038, .024), (.12, g * .042, .012), .022, .017, .1, .13, 1, 3)
         s.c((.05, g * .036, -.045), (.09, g * .034, -.05), .037, .028, .27, .27, 1, 4)
     s.melt()
-    dark, eye = [NO["st_nose"]] * 3, [NO["st_eye"]] * 3
+    dark, eye = [COAT[0]] * 3, [EYE] * 3
     s.blob(s.p((.358, 0, -.048)), (4.5, 7.6, 6.2), dark, pw=2.4)
     F, N = np.array((1., 0, 0)), np.array((0, 0, 1.))
     for g in (-1, 1):
@@ -298,7 +303,7 @@ def head():
         s.tube([s.p((.350, g * .030, -.082)), s.p((.29, g * .038, -.076)), s.p((.24, g * .038, -.068))], 1.1 * np.ones(3), dark)
         e = s.p((.105, g * .059, .004))
         s.blob(e, (6.4, 3.8, 5.0), eye)
-        s.blob(e + np.array((1.4, g * 3.2, 2.2)), 1.3, [NO["st_glint"]] * 3)
+        s.blob(e + np.array((1.4, g * 3.2, 2.2)), 1.3, [STAR] * 3)
         er = unit((-.45, g * .9, .12))
         r0, L = s.p((-.012, g * .058, .0)), .165 * U
         A = np.column_stack([er, unit(np.cross(N, er)), N])
@@ -307,79 +312,95 @@ def head():
             c = r0 + er * L * t + N * 4 * math.sin(t * 2.4)
             s.blob(c, (3, wd, 3.2), COAT[[2, 3, 2]], A)
             if .12 < t < .86:
-                s.blob(c + unit(F * .8 - N * .1) * 2.2, (2.4, wd * .55, 2.6), [NO["st_ear"]] * 3, A)
+                s.blob(c + unit(F * .8 - N * .1) * 2.2, (2.4, wd * .55, 2.6), [CLOUD[3]] * 3, A)
     return s
 
 
-def beam(lit):
-    """The antler's foot, in the head's own space, on its left."""
-    s = Part((-.13, .0, -.0), (.37, .40, .32))
-    s.blob(s.p((-.005, .04, .055)), (4.5, 10, 10), BONE[[1, 2, 0]], aim((-.2, .5, .8)))
-    s.horn([(0, .038, .04), (-.045, .13, .10), (-.06, .24, .145), (-.055, .33, .185)], [.050, .046, .046, .052], 0, .42, lit, 7)
-    s.horn([(-.02, .07, .075), (.09, .115, .075), (.21, .145, .12), (.30, .13, .225)], [.030, .027, .020, .003], .08, 1, lit, 4)
-    s.horn([(-.04, .13, .12), (.06, .20, .14), (.17, .255, .20), (.235, .255, .31)], [.028, .024, .017, .003], .16, 1, lit, 4)
-    s.horn([(.05, .20, .14), (.12, .27, .15), (.19, .33, .20), (.215, .345, .28)], [.022, .019, .014, .003], .26, 1, lit, 4)
-    return s
+# along beam and palm: out, up, half its width, half its thickness, forward (all in shoulder heights)
+PALM = np.array([(.045, .0, .050, .047, .0), (.17, .080, .047, .043, -.02), (.30, .145, .062, .039, -.035), (.42, .190, .092, .033, -.04), (.55, .245, .126, .028, -.03), (.68, .315, .156, .025, -.005), (.80, .385, .172, .023, .035), (.91, .455, .172, .021, .08)])
+ROOTS = np.array([-.92, -.25, .32, .86])      # where across the palm's end the four big tines leave it
 
 
-PALM = dict(at=(.29, .165), th=(-.42, 1.92), points=11)
+@nb.njit(cache=True)
+def _palm(G, P, T, W, N, hw, th, cup, L, roots, hot, old, seed):
+    """One broad sheet that grows out of the beam, its grain and its light running with the bone."""
+    n = len(P)
+    for i in range(n):
+        t = i / (n - 1)
+        r = hw[i] + cup[i] + 4
+        for x in range(max(0, int(P[i, 0] - r)), min(G.shape[0], int(P[i, 0] + r) + 2)):
+            for y in range(max(0, int(P[i, 1] - r)), min(G.shape[1], int(P[i, 1] + r) + 2)):
+                for z in range(max(0, int(P[i, 2] - r)), min(G.shape[2], int(P[i, 2] + r) + 2)):
+                    a, b, c = x + .5 - P[i, 0], y + .5 - P[i, 1], z + .5 - P[i, 2]
+                    if abs(a * T[i, 0] + b * T[i, 1] + c * T[i, 2]) > .9:
+                        continue
+                    v = (a * W[i, 0] + b * W[i, 1] + c * W[i, 2]) / hw[i]
+                    if abs(v) >= 1.12:
+                        continue
+                    j = 0
+                    while j < 2 and v > roots[j + 1]:
+                        j += 1
+                    q = min(1., max(0., (v - roots[j]) / (roots[j + 1] - roots[j])))
+                    end = 1 - .10 * math.sin(math.pi * q) ** 1.5 - .16 * max(0., v - .25)
+                    if t > end:
+                        continue
+                    u = a * N[i, 0] + b * N[i, 1] + c * N[i, 2] - cup[i] * (v * v - .3)
+                    big = vn(x / 30., y / 30., z / 30., seed + 2) - .5
+                    w = v * hw[i] + big * 9
+                    f2 = vn(t * L / 34., w / 1.7 + 200, 7.5, seed + 1)
+                    ridge = .65 * vn(t * L / 70., w / 3.4 + 200, 1.5, seed) + .35 * f2
+                    e = 1 - abs(v / (1 + big * .10)) ** 2.6
+                    if e <= 0 or abs(u) > th[i] * (.42 + .58 * math.sqrt(e)) * (.80 + .42 * ridge):
+                        continue
+                    gut = min(1., max(0., (.50 - ridge) / .17))
+                    rim = max(0., (abs(v) - .80) / .2)
+                    lip = max(0., 1 - (end - t) / .05)
+                    e1 = min(1., max(0., (t - .03) / .42))
+                    g = (e1 * gut * (.42 + .50 * t) + (.10 + .16 * lip) * e1 * t + .10 * (f2 - .5)) * (1 - .75 * rim * (1 - lip))
+                    if g > .19:
+                        G[x, y, z] = hot[min(len(hot) - 1, int(g * (len(hot) - 1) + .5))]
+                    else:
+                        G[x, y, z] = old[min(len(old) - 1, max(0, int((.30 + 1.27 * (ridge - .5) + .34 * (1 - gut) + .10 * rim - (.25 if t < .05 else 0)) * len(old))))]
 
 
-def palm(lit):
-    """A moose's palm: one broad sheet, hollow to the front, with short strong points all along its edge.
-    Made lying flat: x outward from the head, y up its face, z forward."""
-    s = Part((.20, -.23, -.11), (1.115, 1.005, .165))
-    c0 = np.array(PALM["at"])
-    a0, a1 = PALM["th"]
-    n = PALM["points"]
-    TH = np.linspace(a0, a1, n)
-    lean = .62                                                      # it is longest this way: out and up
-    web = lambda th: .60 * (1 - .40 * abs((th - lean) / 1.32) ** 2.3)     # noqa: E731
-    long = lambda i: (.155 if i % 2 == 0 else .115) * (1 - .25 * abs((TH[i] - lean) / 1.32))     # noqa: E731
+def horn():
+    """Its left antler, a giant Irish elk's: very wide, a thick beam that grows into one long cupped
+    palm, uneven tines curving up from the end of it, one great hook forward, and small ones by its face."""
+    s = Part((-.01, -.30, -.12), (1.09, 1.03, .37))
+    C, D = smooth([s.p((q[0], q[1], q[4])) for q in PALM], PALM[:, 2] * U, 420)
+    k = np.linspace(0, 1, 420)
+    T = np.gradient(C, axis=0)
+    T /= np.linalg.norm(T, axis=1)[:, None]
+    W = np.cross((0, 0, 1.), T)
+    W /= np.linalg.norm(W, axis=1)[:, None]
+    N = np.cross(T, W)
+    s.blob(s.p((.05, .0, -.0)), (13, 13, 9), BONE[[1, 2, 1]])                                         # the burr
+    _palm(s.g, C, T, W, N * np.sign(N[:, 2])[:, None], D, np.interp(k, np.linspace(0, 1, len(PALM)), PALM[:, 3]) * U, np.interp(k, (0, .3, .6, 1), (0, 0, .06, .085)) * U,
+          float(np.linalg.norm(np.diff(C, axis=0), axis=1).sum()), ROOTS, GLOW, BONE, 3)
 
-    def at(th, r):
-        """The hollow face: how far out, up and forward."""
-        return np.array((c0[0] + math.cos(th) * r, c0[1] + math.sin(th) * r, -.055 + .30 * r * r + .035 * math.sin(th * 2.2) * r))
-    na, nr = 760, 250
-    for i in range(na):
-        th = a0 + (a1 - a0) * i / (na - 1)
-        j = (th - a0) / (a1 - a0) * (n - 1)
-        near = abs(j - round(j))
-        e = web(th) * (1 - .115 * math.sin(math.pi * near) ** 1.3)
-        for u in np.linspace(.01, 1, nr):
-            v = vn(i / 26., u * 9, 3., 2)
-            w = near * u * e * U * (a1 - a0) / (n - 1)
-            # ribs run in to where the palm leaves the beam, two and two together
-            j2 = j / 2
-            deepr = max(0, 1 - abs(j2 - round(j2)) * 2 * u * e * U * (a1 - a0) / (n - 1) / 6.5)
-            rib = max(max(0, 1 - w / 5.0) * min(1, max(0, (u - .34) / .25)), deepr * (1 - .35 * u))
-            y2 = (u * 8.5 + w * .045 + v * .5) % 1
-            fine = max(0, 1 - min(y2, 1 - y2) * 6.5) * (1 - rib) * min(1, u * 1.6)
-            edge = max(0, (u - .90) / .10)
-            p = s.p(at(th, e * u))
-            q = (.12 + .60 * rib * (.55 + .45 * u) + .24 * fine + .34 * edge + .12 * (u - .4) + (v - .5) * .18) * min(1, .25 + u * 2.2)
-            if lit == 2:
-                m = GLOW[int(np.clip(q, 0, .999) * 10)]
-            elif lit == 1 and q > .42:
-                m = GLOW[int(np.clip(q * .62, 0, .999) * 10)]
-            else:
-                m = BONE[int(np.clip(.80 - .50 * rib - .30 * fine + (v - .5) * .45 - .12 * edge, 0, .99) * 6)]
-            r = 2.1 + 2.6 * rib * (1.25 - .5 * u) + 1.2 * edge + 2.6 * max(0, .25 - u) * 4
-            lo = np.maximum(np.floor(p - r).astype(int), 0)
-            hi = np.ceil(p + r).astype(int) + 1
-            gx, gy, gz = np.ogrid[lo[0]:hi[0], lo[1]:hi[1], lo[2]:hi[2]]
-            box = s.g[lo[0]:hi[0], lo[1]:hi[1], lo[2]:hi[2]]
-            on = (gx + .5 - p[0]) ** 2 + (gy + .5 - p[1]) ** 2 + (gz + .5 - p[2]) ** 2 <= r * r
-            box[on[:box.shape[0], :box.shape[1], :box.shape[2]]] = m
-    for i, th in enumerate(TH):
-        r0, L = web(th), long(i)
-        turn = .10 if th > lean else -.05                             # they bend up, away from the middle
-        s.horn([at(th, r0 * .80), at(th, r0 * .98), at(th + turn * .3, r0 + L * .55) + (0, .006, .010), at(th + turn, r0 + L) + (0, .025, .035)],
-               [.016, .027, .019, .003], .10, 1, lit, 3)
-    return s
+    def tine(L, R, t0):
+        s.horn(L, R, t0, 1, 4, .010, .15)
+    tine([(.74, .385, .015), (.865, .53, .075), (.93, .73, .04), (.865 - .02, 1.0 - .09, -.05)], [.016, .043, .029, .003], .36)
+    tine([(.78, .375, .03), (.955, .47, .10), (1.06, .68, .06), (1.0, .90 + .04, .0)], [.016, .041, .027, .003], .36)
+    tine([(.74, .29, .02), (.92, .325, .16), (1.05, .46, .25), (.995, .69 - .05, .23)], [.016, .045, .033, .003], .36)
+    tine([(.66, .38, .01), (.735, .505, .065), (.755, .61, .07), (.72, .70 + .03, .04)], [.016, .034, .022, .003], .38)
+    tine([(.58, .32, .0), (.62, .435, .04), (.63, .50, .045), (.605, .56, .03)], [.014, .025, .015, .003], .38)
+    tine([(.50, .19, -.03), (.62, .165, .04), (.73, .125, .15), (.745, .20, .27), (.655, .30, .33)], [.018, .040, .046, .032, .003], .30)      # the great hook, forward off the lower edge
+    tine([(.29, .135, -.04), (.375, .085, .01), (.43, .0, .09), (.455, -.06, .20)], [.020, .034, .022, .003], .24)      # along the beam: one down and forward, one up
+    tine([(.27, .15, -.04), (.325, .245, -.05), (.32, .335, -.055), (.29, .42 - .04, -.04)], [.020, .028, .017, .003], .24)
+    s.horn([(.055, -.005, .01), (.095, -.05, .05), (.125, -.115, .085)], [.034, .032, .036], .05, .4, 4, .01, .15)      # the brow tine, forked, beside the face
+    tine([(.12, -.10, .08), (.155, -.145, .10), (.215, -.165, .135)], [.034, .022, .003], .35)
+    tine([(.12, -.10, .08), (.118, -.17, .10), (.10, -.245, .13)], [.032, .021, .003], .35)
+    cut = int(.52 * U - s.lo[0]) & ~1
+    out = []
+    for name, x0, x1 in (("horn_in", 0, cut + 4), ("horn_out", cut - 4, s.g.shape[0])):
+        q = Part((0, 0, 0), (.01, .01, .01))
+        q.g, q.lo = s.g[x0:x1].copy(), s.lo + np.array((x0, 0, 0))
+        out.append((name, q))
+    return out
 
 
-def leg(L, rs, tones, back=.0, extra=None):
+def leg(L, rs, tones, back=.0, extra=None, flat=1.1):
     """A bone of a leg: z up from its lower joint to its upper one, L long."""
     top, bot = rs[0], rs[-1]
     w = max(rs) + .03
@@ -387,7 +408,7 @@ def leg(L, rs, tones, back=.0, extra=None):
     n = len(rs) - 1
     for i in range(n):
         a, b = 1 - i / n, 1 - (i + 1) / n
-        s.c((-back * math.sin(math.pi * a), 0, L * a), (-back * math.sin(math.pi * b), 0, L * b), rs[i], rs[i + 1], tones[i], tones[i + 1], 1.1, 3.5)
+        s.c((-back * math.sin(math.pi * a), 0, L * a), (-back * math.sin(math.pi * b), 0, L * b), rs[i], rs[i + 1], tones[i], tones[i + 1], flat, 3.5)
     if extra:
         extra(s)
     s.melt()
@@ -400,26 +421,39 @@ ARM, CANNON, THIGH, SHANK, HOCK, PASTERN = .27, .21, .235, .325, .247, .05
 def hoof():
     """From the fetlock down, toes forward: two of them, and two dew claws."""
     s = Part((-.07, -.075, -.085), (.13, .075, .04))
-    s.c((0, 0, 0), (.030, 0, -.045), .030, .028, .10, .10, 1.0, 3)
+    s.c((0, 0, 0), (.026, 0, -.040), .029, .026, .10, .10, 1.0, 3)
     s.melt()
-    m = [NO["st_hoof"], NO["st_hoof2"], NO["st_hoof"]]
+    m = [COAT[0], COAT[1], COAT[0]]
     for g in (-1, 1):
-        a = s.p((.030, g * .020, -.042))
-        s.bar(a, a + (9, g * 2.0, -4), 7.4, m, 5.4)
-        s.bar(a + (8, g * 2, -5), a + (16, g * 2.6, -6), 5.2, m, 2.6)
-        b = s.p((-.028, g * .02, -.018))
-        s.bar(b, b - (1, 0, 5), 2.6, m, 1.4)
+        a = s.p((.024, g * .013, -.036))
+        s.bar(a, a + (6, g * .8, -5), 5.6, m, 5.2)
+        s.bar(a + (5, g * .8, -5), a + (12, g * .9, -7), 5.0, m, 2.4)
+        b = s.p((-.024, g * .013, -.016))
+        s.bar(b, b - (1, 0, 3), 1.9, m, 1.2)
     s.g[:, :, :2] = 0
     return s
 
 
+def thigh():
+    """Flat against the haunch, and spotted like it, so that it reads as one with it."""
+    s = leg(THIGH, [.112, .106, .078], [.36, .37, .34], flat=1.55)
+    R, got = np.random.default_rng(4), []
+    for _ in range(400):
+        z, x = R.uniform(.04, .27), R.uniform(-.08, .08)
+        for g in (-1, 1):
+            q = s.march((x, 0, z), (0, g, 0), .14)
+            k = R.uniform(2.0, 3.6)
+            if q is not None and all(np.linalg.norm(q - p) > (k + e) * 1.7 + 5 for p, e in got):
+                got.append((q, k))
+                spot(s.g, q, k)
+    return s
+
+
 PARTS = {
-    "trunk": lambda: trunk(False), "trunk_l": lambda: trunk(True), "neck": neck, "head": head,
-    "beam": lambda: beam(0), "beam_1": lambda: beam(1), "beam_2": lambda: beam(2),
-    "palm": lambda: palm(0), "palm_1": lambda: palm(1), "palm_2": lambda: palm(2),
+    "trunk": trunk, "neck": neck, "head": head, "horn": horn,
     "arm": lambda: leg(ARM, [.062, .050, .034, .031], [.34, .30, .22, .18]),
     "cannon": lambda: leg(CANNON, [.034, .021, .020, .029], [.18, .13, .11, .10]),
-    "thigh": lambda: leg(THIGH, [.115, .112, .082], [.36, .37, .34]),
+    "thigh": thigh,
     "shank": lambda: leg(SHANK, [.082, .068, .044, .031], [.34, .32, .26, .19], .012),
     "hock": lambda: leg(HOCK, [.035, .024, .022, .030], [.18, .13, .11, .10], extra=lambda s: s.c((-.024, 0, HOCK + .012), (-.012, 0, HOCK - .05), .017, .012, .16, .14, 1, 3)),
     "hoof": hoof,

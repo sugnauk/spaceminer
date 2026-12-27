@@ -13,7 +13,7 @@ uniform float t = 0.0;
 uniform float sway = 1.0;
 uniform bool front = false;         // only what stands before somebody's legs, drawn over them
 uniform int feet_n = 0;
-uniform vec4 feet[FEET];            // where, how wide, how fresh (over 1: standing there now)
+uniform vec4 feet[FEET];            // where, how wide, how fresh (over 1: standing there now; over 2: something big)
 uniform int lamp_n = 0;
 uniform vec4 lamps[LAMPS];          // where on the ground, radius, strength
 uniform vec4 lamp_cols[LAMPS];
@@ -37,7 +37,7 @@ void vertex() {
 	for (int i = 0; i < feet_n; i++) {
 		vec2 d = foot - feet[i].xy;
 		float r = feet[i].z;
-		if (feet[i].w > 1.0 && d.y > 1.0 && d.y < 44.0 && abs(d.x) < r + 16.0) shown = true;
+		if (feet[i].w > 1.0 && d.y > 1.0 && d.y < (feet[i].w > 2.5 ? 10.0 : 44.0) && abs(d.x) < (feet[i].w > 2.5 ? 15.0 : r + 16.0)) shown = true;
 		float k = clamp(1.4 * (1.0 - length(d * vec2(1.0, 1.25)) / r), 0.0, 1.0) * min(feet[i].w, 1.0);
 		if (k > 0.0) {
 			lean += k * 0.95 * (abs(d.x) > 1.5 ? sign(d.x) : 0.4);
