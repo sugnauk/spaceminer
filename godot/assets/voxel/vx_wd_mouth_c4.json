@@ -1,0 +1,12 @@
+{
+ "name": "vx_wd_mouth_c4",
+ "voxel": 1.5,
+ "w": 86,
+ "h": 67,
+ "pad": 1,
+ "depth": 59,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.37037
+}

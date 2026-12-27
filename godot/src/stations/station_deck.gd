@@ -1068,10 +1068,20 @@ func base_z(p: Vector2) -> float:
 	var fx := q.x - floorf(q.x)
 	var fy := q.y - floorf(q.y)
 	var out := 1.0
-	for e in [[fx, -1, 0], [1.0 - fx, 1, 0], [fy, 0, -1], [1.0 - fy, 0, 1]]:
-		if float(e[0]) < 0.2 and gr.at(floori(q.x) + int(e[1]), floori(q.y) + int(e[2])) != Grid.VOID and gr.height(q + Vector2(e[1], e[2])) < z - 3.0:
-			out = minf(out, float(e[0]) / 0.2)
+	if fx < 0.2:
+		out = _kerb(gr, q, -1, 0, z, fx, out)
+	elif 1.0 - fx < 0.2:
+		out = _kerb(gr, q, 1, 0, z, 1.0 - fx, out)
+	if fy < 0.2:
+		out = _kerb(gr, q, 0, -1, z, fy, out)
+	elif 1.0 - fy < 0.2:
+		out = _kerb(gr, q, 0, 1, z, 1.0 - fy, out)
 	return z * out
+
+func _kerb(gr, q: Vector2, dx: int, dy: int, z: float, k: float, out: float) -> float:
+	if gr.at(floori(q.x) + dx, floori(q.y) + dy) != Grid.VOID and gr.height(q + Vector2(dx, dy)) < z - 3.0:
+		return minf(out, k / 0.2)
+	return out
 
 func is_up(_p: Vector2) -> bool:
 	return false

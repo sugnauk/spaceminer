@@ -84,6 +84,8 @@ func lounge(f: int) -> Rect2:
 ## How far a point stands above the floor round it.
 func rise(f: int, p: Vector2) -> float:
 	for r: Rect2 in stages[f]:
+		if not r.grow(RAMP).has_point(p):
+			continue
 		var out := maxf(maxf(r.position.x - p.x, p.x - r.end.x), maxf(r.position.y - p.y, p.y - r.end.y))
 		if out < RAMP:
 			return STAGE_Z * clampf(1.0 - out / RAMP, 0.0, 1.0)

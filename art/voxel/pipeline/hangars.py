@@ -35,6 +35,7 @@ opening, open to the south), rescue (the board behind a rescue desk).
 A floor tile is 16 x 16 world voxels, two cells each (manifest "fine": 0.5).
 x = east, +y = NORTH, z = up; the camera sees tops and SOUTH (-y) faces.
 """
+import glob
 import os
 import sys
 
@@ -698,10 +699,12 @@ def main():
                     continue
                 m = build(s)
                 nm = "vx_%s_%s_%s" % (pre, st, p)
-                man = m.export(nm, blend=False, preview=False)
+                man = DK.put(m, nm)
                 if st != "yard":                         # the shapes are the same: keep one style's .vox
-                    os.remove(os.path.join(SOURCE, nm + ".vox"))
-                print(st, p, "%dx%dx%d" % (m.sx, m.sy, m.sz), "img", man["w"] * (1 + man["depth"]), man["h"])
+                    for f in glob.glob(os.path.join(SOURCE, nm + ".vox")) + glob.glob(os.path.join(SOURCE, nm + "_c[0-9]*.vox")):
+                        os.remove(f)
+                if isinstance(man, dict):                # (a door's wide pieces print their own line)
+                    print(st, p, "%dx%dx%d" % (m.sx, m.sy, m.sz), "img", man["w"] * (1 + man["depth"]), man["h"])
 
 
 if __name__ == "__main__":

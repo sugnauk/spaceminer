@@ -14,6 +14,7 @@ const Kraken := preload("res://src/planets/giants/kraken_body.gd")
 const Ray := preload("res://src/planets/giants/ray_body.gd")
 const Crab := preload("res://src/planets/giants/crab_body.gd")
 const Stilt := preload("res://src/planets/giants/stilt_body.gd")
+const Stag := preload("res://src/planets/giants/stag_body.gd")
 const Moon := preload("res://src/galaxy/deep/moon_body.gd")
 const Levi := preload("res://src/galaxy/deep/levi_body.gd")
 const Eel := preload("res://src/galaxy/deep/eel_body.gd")
@@ -21,6 +22,7 @@ const Naut := preload("res://src/galaxy/deep/naut_body.gd")
 const Moth := preload("res://src/galaxy/deep/moth_body.gd")
 const Eater := preload("res://src/galaxy/deep/eater_body.gd")
 const Drinker := preload("res://src/galaxy/deep/drinker_body.gd")
+const Ram := preload("res://src/galaxy/deep/ram_body.gd")
 const Limbs := preload("res://src/art/limbs.gd")
 const Bent := preload("res://src/art/bent.gd")
 const DOWN := -100000.0
@@ -32,6 +34,7 @@ class Notes:
 	var parts: Array = []
 	var gild := 0.0
 	var glass := false
+	var starry := false
 	var thick := 1.0                                       # bent models this much thicker: a wing is no thicker than a toy's cell
 	var bends := false                                     # its bent models too (the ray cuts its own)
 	var seen := {}
@@ -47,7 +50,7 @@ class Notes:
 		pass
 	func put(_a, _b = 0, _c = 0, _d = 0, _e = 0, _f = 0, _g = 0, _h = 0):
 		pass
-	func put_limb(nm: String, at: Vector3, b: Basis, pivot: Vector3, k := 1.0, _flash := 0.0, _order = null, low := -INF, upto := INF, _x = 0, bent = []):
+	func put_limb(nm: String, at: Vector3, b: Basis, pivot: Vector3, k := 1.0, _flash := 0.0, _order = null, low := -INF, upto := INF, _x = 0, bent = [], _on = []):
 		if not bent.is_empty():
 			return slices(nm, at, b, pivot, k * VOXEL, int(bent[0]))
 		note(nm, at, Basis(b.x * k * VOXEL, b.y * k * VOXEL, b.z * k * VOXEL), pivot, null, low, upto)
@@ -78,7 +81,7 @@ class Notes:
 func _initialize():
 	var a := OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute(a[0])
-	for kind in (a[1].split(",") if a.size() > 1 else PackedStringArray(["worm", "hill", "kraken", "ray", "spotted", "crab", "stilt", "moon", "nebula", "ring", "storm", "hole", "sun", "grave", "wound"])):
+	for kind in (a[1].split(",") if a.size() > 1 else PackedStringArray(["worm", "hill", "kraken", "ray", "spotted", "crab", "stilt", "stag", "moon", "nebula", "ring", "storm", "hole", "sun", "grave", "wound", "ram"])):
 		var v := Notes.new()
 		call(kind, v)
 		var f := FileAccess.open(a[0].path_join(kind + ".json"), FileAccess.WRITE)
@@ -190,6 +193,15 @@ func stilt(v):
 			for a in [2, 3, 4]:
 				p[a] = p[a].map(func(q): return q * 1.4)
 
+## Standing in its flowers, head up and turned to you, a forefoot lifted.
+func stag(v):
+	var o := {"at": Vector3.ZERO, "yaw": deg_to_rad(14.0), "turn": 0.95, "rake": 0.55, "t": 0.3, "nod": -0.22, "tilt": 0.12}
+	var way := Stag.axes(float(o.yaw))
+	for x in Stag.pose(o).parts:
+		var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voxel/%s.json" % (Stag.N + str(x[0]))))
+		var big := 1.25 if x[0] in ["cannon", "hock", "hoof"] else 1.0         # a toy's legs are no thinner than its cells
+		v.put_limb(Stag.N + str(x[0]), Stag.world(o, x[1]), way * (x[2] as Basis), Vector3(m.root[0], m.root[1], m.root[2]), big)
+
 # ------------------------------------------------- the eight giants of space
 
 ## Up out of its moon, over and round to look at you, its tail out behind it.
@@ -289,3 +301,17 @@ func wound(v):
 	for i in range(Drinker.ARMS):
 		o.arms.append({"line": Drinker.arm(o, i, feet[i] + Vector3(0, 0, -30), 0.8), "gulps": [0.35 + 0.1 * i] if i < 4 else []})
 	Drinker.draw(v, o)
+
+## Over the wrecks in one long leap, its back and its stars to you, its brow to the front and its flukes round behind.
+func ram(v):
+	var c := Curve3D.new()
+	c.bake_interval = 6.0
+	var pts := [Vector3(345, 190, 165), Vector3(262, 100, 225), Vector3(115, 15, 285), Vector3(-60, -45, 280), Vector3(-210, -45, 190), Vector3(-305, -5, 150), Vector3(-355, 85, 125)]
+	for i in range(pts.size()):
+		var t: Vector3 = ((pts[mini(i + 1, pts.size() - 1)] as Vector3) - pts[maxi(i - 1, 0)]) / 6.0
+		c.add_point(pts[i], -t, t)
+	var line := PackedVector3Array()
+	for i in range(80):
+		line.append(c.sample_baked(minf(i * 20.0, c.get_baked_length() - 0.1)) + ((pts[-1] - pts[-2]) as Vector3).normalized() * maxf(i * 20.0 - c.get_baked_length(), 0.0))
+	var f := Ram.frames(line, 20.0, Vector2(-0.30, -0.25))
+	Ram.draw(v, f, {"jaw": 0.25, "veins": range(6).map(func(_i): return {"on": true}), "fins": [0.15, 0.15], "sweep": 0.35, "tail": 0.0, "lines": []})

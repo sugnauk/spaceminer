@@ -199,9 +199,10 @@ func test_town_day():
 ## up with their owners, and can be petted.
 func test_pets():
 	var Pets = preload("res://src/onfoot/pets.gd")
-	for a in Pets.CATS.map(func(n): return [n, "cat"]) + [["dog_shep", "dog"], ["dog_guard", "dog"], ["dog_terrier", "terrier"], ["packer", "ox"], ["hen", "hen"], ["hen_v2", "hen"], ["goat", "goat"], ["pig", "pig"], ["piglet", "piglet"], ["ferret", "ferret"], ["tortoise", "tortoise"]]:
-		var poses: Array = ["", "_w0", "_w1", "_w2", "_w3"] + Pets.REST["dog" if a[1] == "terrier" else a[1]].map(func(q): return q[0])
-		var gone := poses.filter(func(q): return not ResourceLoader.exists("res://assets/voxel/vx_%s_%s%s.png" % ["pet" if ResourceLoader.exists("res://assets/voxel/vx_pet_%s.png" % a[0]) else "an", a[0], q]))
+	for a in Pets.BREEDS.keys().map(func(n): return [n, Pets.BREEDS[n]]) + [["packer", "ox"], ["hen", "hen"], ["hen_v2", "hen"], ["goat", "goat"], ["pig", "pig"], ["piglet", "piglet"], ["ferret", "ferret"], ["tortoise", "tortoise"]]:
+		var pre: String = "vx_own_" if Pets.BREEDS.has(a[0]) else ("vx_pet_" if ResourceLoader.exists("res://assets/voxel/vx_pet_%s.png" % a[0]) else "vx_an_")
+		var poses: Array = ["", "_w0", "_w1", "_w2", "_w3"] + Pets.REST["dog" if a[1] == "terrier" else a[1]].map(func(q): return q[0]) + (["_d"] if a[1] == "tortoise" else ["_d", "_d2"])
+		var gone := poses.filter(func(q): return not ResourceLoader.exists("res://assets/voxel/%s%s%s.png" % [pre, a[0], q]))
 		ok(gone.is_empty(), "%s has every pose it takes %s" % [a[0], gone])
 	g.S.play_time = 3.0 * Routines.HOUR
 	var only := OS.get_environment("PETS")           # PETS=concord: that place alone

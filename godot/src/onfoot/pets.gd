@@ -10,9 +10,12 @@ extends RefCounted
 ## stations/station_pets.gd and planets/town_pets.gd fill `list` and say how
 ## to walk there (`way`, `open`, `lift`, `order`, `seen`).
 ##
-## Models: art/voxel/pipeline/pets.py (vx_pet_<name>, _w0.._w3 walking, _s
-## sitting, _g washing, _l lying, _z asleep, _t stretching, _e head down), and
-## small_animals.py (vx_an_goat, pig, ferret, tortoise).
+## Models: the ox and the hens are art/voxel/pipeline/pets.py (vx_pet_<name>);
+## cats and dogs are own_pets.py, dressed as they are drawn (art/pet_coats.gd):
+## "short@ginger.bell.navy" is a breed, its coat, and a collar if it wears one.
+## Endings: _w0.._w3 walking, _s sitting, _g washing, _l lying, _z asleep, _t
+## stretching, _e head down. The goat, pig, ferret and tortoise are
+## small_animals.py (vx_an_*).
 
 const Lively := preload("res://src/art/lively.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
@@ -27,7 +30,12 @@ const SITS := ["cat", "dog", "terrier", "ferret"]             # up on their haun
 const YARD := ["hen", "piglet"]                               # these keep round one spot
 const NIGHT := {"ox": "_l", "pig": "_l", "piglet": "_l", "goat": ""}      # asleep, where that isn't _z
 const FLEE := 3.5                # s one runs that was hurt or heard it happen
-const CATS := ["cat_ginger", "cat_grey", "cat_black", "cat_patch"]
+## Every breed there is, and which of KINDS it moves like.
+const BREEDS := {"short": "cat", "long": "cat", "slim": "cat", "shep": "dog", "retr": "dog", "husk": "dog", "hound": "dog", "mast": "dog", "terr": "terrier"}
+## Those that live out in the world. A place has two sorts of cat and three of dog.
+const CATS := ["short@ginger", "short@silver", "slim@black", "short@calico", "long@tuxedo", "long@brown", "slim@points", "short@blue", "long@white.bell.navy"]
+const DOGS := ["terr@tanpatch.band.red", "terr@piebald", "shep@saddle.band.teal", "retr@golden", "retr@choc.kerchief.green", "husk@wolf", "hound@brindle.band.navy", "terr@red.kerchief.rust", "husk@red"]
+const GUARDS := ["shep@saddle.studs.black", "mast@fawn.studs.black", "mast@brindle.studs.black"]      # at the heel of a guard
 ## What each does with its time where it is: pose, how likely, seconds.
 const REST := {
 	"cat": [["_l", 3.0, 14.0, 40.0], ["_z", 3.0, 30.0, 90.0], ["_s", 2.0, 6.0, 16.0], ["_g", 1.6, 5.0, 11.0], ["_t", 0.5, 1.6, 2.2]],
@@ -50,7 +58,9 @@ var g
 var rng := RandomNumberGenerator.new()
 var list: Array = []
 var coats: Array = []            # the two sorts of cat here: every sort is graphics memory
+var packs: Array = []            # and the three of dog
 var hand := {}                   # who you are petting: {a, t}
+static var told := false         # that you could have one: once is enough
 
 func _init(scene):
 	s = scene
@@ -73,6 +83,10 @@ func order(p: Vector2) -> float:
 func seen(_a: Dictionary, _r: float) -> bool:
 	return true
 
+## Does it get on with its life now? Far from the camera nobody would know.
+func awake(a: Dictionary) -> bool:
+	return seen(a, 160.0)
+
 ## Is the owner about (not gone up in a lift, or home in bed)?
 func about(_n: Dictionary) -> bool:
 	return true
@@ -86,15 +100,25 @@ func night() -> bool:
 func pick_coats():
 	var i := rng.randi() % CATS.size()
 	coats = [CATS[i], CATS[(i + 1 + rng.randi() % (CATS.size() - 1)) % CATS.size()]]
+	var all := DOGS.duplicate()
+	packs = range(3).map(func(_i): return all.pop_at(rng.randi() % all.size()))
 
+func a_dog() -> String:
+	return packs[rng.randi() % packs.size()]
+
+static func kind_of(nm: String) -> String:
+	return BREEDS.get(nm.get_slice("@", 0), nm)
+
+## nm: "breed@coat.collar.colour", or a model of pets.py (kind: which of KINDS).
 ## places: where it goes when left alone, each {p, z, foot, face}: z above the
 ## floor and the foot it jumps up from, for a place on top of something.
 func add(nm: String, kind: String, p: Vector2, o := {}) -> Dictionary:
-	var a := {"nm": "vx_pet_" + nm, "kind": kind, "p": p, "z": 0.0, "face": rng.randf() * TAU, "walk": rng.randf() * 4.0, "pose": "", "t": rng.randf_range(0.0, 6.0), "going": false,
+	var breed := nm.get_slice("@", 0)
+	var a := {"nm": ("vx_own_" if BREEDS.has(breed) else "vx_pet_") + breed, "wear": nm.trim_prefix(breed), "kind": kind if kind != "" else kind_of(nm), "p": p, "z": 0.0, "face": rng.randf() * TAU, "walk": rng.randf() * 4.0, "pose": "", "t": rng.randf_range(0.0, 6.0), "going": false,
 		"path": [], "places": [], "at": {}, "owner": null, "trail": [], "still": 0.0, "hop": {}, "petted": 0.0, "moved": false, "k": rng.randf_range(0.95, 1.05), "name": NAMES[rng.randi() % NAMES.size()], "whose": "", "in": true}
 	a.merge(o, true)
 	if a.owner != null:
-		a.p = _side(a.owner.p, float(KINDS[kind][3]))
+		a.p = _side(a.owner.p, float(KINDS[a.kind][3]))
 		a.still = rng.randf() * 60.0
 	elif not a.places.is_empty():
 		_sit_at(a, a.places[rng.randi() % a.places.size()])
@@ -151,7 +175,7 @@ func step(dt: float):
 			_flee(a, dt)
 		elif a.owner != null:
 			_heel(a, dt)
-		elif seen(a, 160.0):
+		elif awake(a):
 			_alone(a, dt)
 		if a.going:
 			a.walk = float(a.walk) + was.distance_to(a.p) / float(KINDS[a.kind][2])
@@ -215,7 +239,8 @@ func _alone(a: Dictionary, dt: float):
 	var k: Array = KINDS[a.kind]
 	var you: Vector2 = a.p - s.player.p
 	var on := float(a.z) > 0.0
-	if not on and you.length() < (26.0 if a.kind == "hen" and s.player.get("moving", false) else 9.0) and not a.kind in ["ox", "tortoise"]:       # out from under your feet
+	var stirred := bool(s.player.get("moving", false))
+	if not on and (stirred or a.path.is_empty()) and you.length() < (26.0 if a.kind == "hen" and stirred else 9.0) and not a.kind in ["ox", "tortoise"]:       # out from under your feet
 		var to: Vector2 = a.p + (you.normalized() if you != Vector2.ZERO else Vector2.RIGHT) * float(k[1]) * 0.8 * dt
 		a.pose = "" if a.kind == "hen" else str(a.pose)
 		if open(to, 4.0):
@@ -305,7 +330,7 @@ func _heel(a: Dictionary, dt: float):
 	var here := about(n)
 	if not here or not bool(a.in) or (a.p as Vector2).distance_to(n.p) > 260.0:
 		a.in = here
-		a.p = _side(n.p, float(k[3]))
+		a.p = _side(n.p, float(a.get("gap", k[3])))
 		a.trail = [n.p]
 		return
 	if float(a.petted) > 0.0:
@@ -317,7 +342,7 @@ func _heel(a: Dictionary, dt: float):
 	var left: float = (a.trail[-1] as Vector2).distance_to(n.p) + (a.p as Vector2).distance_to(a.trail[0])
 	for i in range(a.trail.size() - 1):
 		left += (a.trail[i] as Vector2).distance_to(a.trail[i + 1])
-	var gap := float(k[3])
+	var gap := float(a.get("gap", k[3]))
 	if left > gap + (3.0 if a.moved else 9.0):
 		a.moved = true
 		a.still = 0.0
@@ -336,7 +361,7 @@ func _heel(a: Dictionary, dt: float):
 	a.moved = false
 	a.still = float(a.still) + dt
 	# to one side of them, so you see both
-	var beside: Vector2 = n.p + Vector2(gap if (a.p as Vector2).x >= (n.p as Vector2).x else -gap, 6.0)
+	var beside: Vector2 = n.p + Vector2(gap * float(a.side) if a.has("side") else (gap if (a.p as Vector2).x >= (n.p as Vector2).x else -gap), 6.0)
 	if float(a.still) < 2.5 and (a.p as Vector2).distance_to(beside) > 3.0:
 		var to: Vector2 = (a.p as Vector2).move_toward(beside, float(k[0]) * dt)
 		if open(to, 4.0) and absf(lift(to) - lift(n.p)) < 4.0:
@@ -383,7 +408,7 @@ func near():
 	var bd := INF
 	for a in list:
 		var d: float = (a.p as Vector2).distance_to(s.player.p)
-		if d < float(KINDS[a.kind][5]) and d < bd and bool(a.in) and not a.going and a.hop.is_empty() and absf(lift(a.p) - lift(s.player.p)) < 8.0:
+		if d < float(KINDS[a.kind][5]) + (float(a.at.get("reach", 0.0)) if float(a.z) > 0.0 else 0.0) and d < bd and bool(a.in) and not a.going and a.hop.is_empty() and absf(lift(a.p) - lift(s.player.p)) < 8.0:
 			bd = d
 			best = a
 	if best == null:
@@ -399,6 +424,9 @@ func pet(a: Dictionary):
 	s.player.face = ((a.p as Vector2) - s.player.p).angle()
 	if a.kind == "cat":
 		g.audio.play("cat_purr", Vector2.ZERO, -8.0)
+	if not told and (g.home.st().get("pets", {}) as Dictionary).is_empty():
+		told = true
+		g.notify("Want one of your own? Kepler, Haven and other big stations have an animal shelter.", Color("#8fe07a"))
 
 ## Your pose while you do, or "".
 func pose() -> String:
@@ -411,8 +439,8 @@ func pose() -> String:
 
 func frame(a: Dictionary) -> String:
 	if a.going:
-		return "%s_w%d" % [a.nm, posmod(int(a.walk), 4)]
-	return str(a.nm) + str(a.pose)
+		return "%s_w%d%s" % [a.nm, posmod(int(a.walk), 4), a.wear]
+	return str(a.nm) + str(a.pose) + str(a.wear)
 
 func draw(v):
 	for a in list:
@@ -427,7 +455,7 @@ func draw(v):
 		if float(a.petted) > 0.0 and a.kind in SITS:             # leans into it
 			face += sin(float(a.petted) * (13.0 if a.kind != "cat" else 4.0)) * 0.09
 		var breath := 1.0 + (0.014 * sin(float(s.t) * 1.7 + float(a.k) * 50.0) if str(a.pose) in ["_z", "_l"] and not a.going else 0.0)
-		v.put(a.last, a.p, face, float(a.k) * float(KINDS[a.kind][7]) * breath, Color(0, 0, 0.45 * float(a.get("flash", 0.0)), 1), lift(a.p) + float(a.z), order(a.p) + (6.0 if float(a.z) > 0.0 else 0.0))
+		v.put(a.last, a.p, face, float(a.k) * float(KINDS[a.kind][7]) * breath, Color(0, 0, 0.45 * float(a.get("flash", 0.0)), 1), lift(a.p) + float(a.z), order(a.p) + (float(a.at.get("front", 6.0)) if float(a.z) > 0.0 else 0.0))
 
 ## blob(point, radius) lays one shadow.
 func shade(blob: Callable):

@@ -102,7 +102,12 @@ func _process(_dt: float) -> bool:
 		g.home.take_new()
 		g.home.cells()
 		if what in ["armoury_full", "trophies_left", "trophies_right"]:
-			for k in g.giants.KINDS:
+			var kinds: Array = g.giants.KINDS.keys()
+			var first := OS.get_environment("FIRST")               # FIRST=stag: that figure in the first place (the newest)
+			if kinds.has(first):
+				kinds.erase(first)
+				kinds.push_back(first)
+			for k in kinds:
 				g.giants.st().heads.append({"kind": k, "name": g.giants.KINDS[k].names[0], "t": 0, "tier": 5 if k in ["worm", "ray"] else 4, "wi": 0})
 			# every wall and pod fitted, guns on the walls, the range bought
 			g.S.credits = 1e6

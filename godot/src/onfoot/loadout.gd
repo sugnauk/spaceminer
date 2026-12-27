@@ -101,6 +101,11 @@ const LOOT := {
 	"sw_point": {"name": "Stiltwalker leg point", "size": 2, "stack": 2, "value": 2600.0, "col": "#5e4732", "icon": "horn"},
 	"sw_burl": {"name": "Stiltwalker eye burl", "size": 2, "stack": 2, "value": 2900.0, "col": "#7b5a3c", "icon": "gem"},
 	"sw_amber": {"name": "Living amber", "size": 1, "stack": 2, "value": 1700.0, "col": "#f0a21e", "icon": "drop"},
+	"gs_brow": {"name": "Lantern stag brow bone", "size": 2, "stack": 2, "value": 2300.0, "col": "#a99cec", "icon": "shield"},
+	"gs_hide": {"name": "Lantern stag star hide", "size": 2, "stack": 2, "value": 2500.0, "col": "#5468c6", "icon": "hide"},
+	"gs_ruff": {"name": "Lantern stag ruff", "size": 2, "stack": 2, "value": 2100.0, "col": "#a7b0f6", "icon": "hide"},
+	"gs_palm": {"name": "Lantern stag antler", "size": 2, "stack": 2, "value": 3100.0, "col": "#ece4ff", "icon": "horn"},
+	"gs_light": {"name": "Cold lantern gland", "size": 1, "stack": 2, "value": 1700.0, "col": "#cfd6ff", "icon": "drop"},
 	"sr_spark": {"name": "Storm gland", "size": 1, "stack": 2, "value": 1900.0, "col": "#36bdea", "icon": "drop"},
 	"trophy": {"name": "Alpha trophy", "size": 2, "stack": 1, "value": 1500.0, "col": "#ffb347", "icon": "horn"},
 }
@@ -805,7 +810,7 @@ func boxes_for(mid: String) -> Array:
 ## losses.gd BOX_TIME. key: the place (derelict.gd body_key()). Returns the box.
 func make_box(key: String, name: String, wi: int, at: Vector2) -> Dictionary:
 	var mk: Dictionary = p().marks().duplicate()
-	var items: Array = g.losses.strip()
+	var items: Array = g.losses.strip(key == "")
 	var kept := {}
 	for it in items:
 		var id := str(it.k).trim_prefix("suit:")
@@ -816,7 +821,7 @@ func make_box(key: String, name: String, wi: int, at: Vector2) -> Dictionary:
 		return box
 	boxes().append(box)
 	while boxes().size() > MAX_BOXES:
-		boxes().pop_front()
+		g.once.rescue(boxes().pop_front().items)
 	return box
 
 ## Put a body box's gear back on: armour pieces you aren't wearing now are

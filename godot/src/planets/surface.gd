@@ -30,14 +30,16 @@ const Carriage := preload("res://src/stations/carriage.gd")
 const WildDepth := preload("res://src/planets/wild_depth.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
 const Flora := preload("res://src/planets/flora.gd")
+const Meadow := preload("res://src/planets/meadow.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
 const AdGiants := preload("res://src/art/ad_giants.gd")
 const Wonders := preload("res://src/art/wonders.gd")
 const SmallFinds := preload("res://src/art/small_finds.gd")
 const Spots := preload("res://src/arcade/spots.gd")
+const Discs := preload("res://src/core/discs.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
-	"walk": preload("res://src/planets/giants/hill_walk.gd")}      # a story's own (hunt.scene)
+	"walk": preload("res://src/planets/giants/hill_walk.gd"), "stand": preload("res://src/planets/giants/old_stand.gd")}      # a story's own, or a home's (hunt.scene)
 const Hunting := preload("res://src/planets/hunting.gd")
 const Daylight := preload("res://src/planets/daylight.gd")
 const Tracks := preload("res://src/planets/tracks.gd")
@@ -128,6 +130,7 @@ var traffic: Array = []           # v0.94 city spaceport: ships landing, parked,
 var depth = null                  # cast shadows and what moves: city streets (city_depth.gd), every other site (wild_depth.gd)
 var flora = null                  # what grows here (flora.gd)
 var duel_zoom := 1.0
+var meadow = null                 # a field of flowers in the wind (meadow.gd)
 var giant = null                  # a giant beast's hunt (giants/giant_hunt.gd)
 var survey = null                 # a field survey's marks (survey.gd)
 var water = null                  # rivers, streams and puddles: what they mirror, who wades in them (art/liquid.gd)
@@ -174,7 +177,9 @@ func setup(game, o := {}):
 		contract = act
 		mission = act
 	else:
-		var wild: Dictionary = g.bhunts.stray_for(site)      # a giant with no contract on it
+		var wild: Dictionary = g.haunts.visit(site)          # a boss lives here (haunts.gd)
+		if wild.is_empty():
+			wild = g.bhunts.stray_for(site)      # a giant with no contract on it
 		if not wild.is_empty():
 			contract = wild
 			mission = wild
@@ -182,6 +187,9 @@ func setup(game, o := {}):
 		gsite = site.duplicate()
 		gsite.kind = "den"
 		gsite.beast = str(contract.hunt.get("kind", ""))
+		if str(contract.hunt.get("scene", "")) == "stand":
+			gsite.clear = HuntScenes.stand.clear(contract.hunt)
+			gsite.yard = HuntScenes.stand.YARD
 	if FieldJobs.wants(self):
 		gsite = FieldJobs.ground_for(self)      # a settlement or a gorge road, for this contract alone
 		site = site.duplicate()
@@ -272,6 +280,8 @@ func setup(game, o := {}):
 	if bool(map.get("whole", false)):
 		_file_props()
 	flora.build()
+	if map.has("meadow"):
+		meadow = Meadow.new(self, low)
 	water = Liquid.new(self)
 	terrain.liquid = water.mat
 	if str(map.kind) != "city" and not giant_job():
@@ -317,6 +327,8 @@ func setup(game, o := {}):
 		_small_finds()
 	floor_layer = terrain           # the parent's bake hook is ours now
 	world.add_child(vox)
+	if meadow != null:
+		world.add_child(meadow.over)
 	fx_node = Node2D.new()
 	fx_node.draw.connect(draw_fx)
 	world.add_child(fx_node)
@@ -390,6 +402,9 @@ func _small_finds():
 	small = SmallFinds.seat(g, str(site.get("key", "")), map.lamps, free, str(site.get("faction", "")) == "vharr")
 	for a in small:
 		solids.append(SmallFinds.solid(a))
+	record = g.discs.seat(str(site.get("key", "")), map.lamps, free, small)
+	if not record.is_empty():
+		solids.append(Discs.solid(record))
 	if Spots.AT.has(str(site.get("key", ""))):
 		games = Spots.new(g, str(site.key))
 		games.level = ground_lift
@@ -776,6 +791,10 @@ const MISSION_LOOKS := {
 	"den_wood": {"sun_dir": Vector3(-0.66, 0.34, 0.67), "sun_col": Color(1.0, 0.88, 0.62), "sun_power": 0.86, "amb_col": Color(0.17, 0.22, 0.20),
 		"fill_col": Color(0.26, 0.34, 0.30), "rim_col": Color(1.0, 0.86, 0.5), "zenith": Color(0.12, 0.22, 0.24), "haze": Color(0.62, 0.72, 0.5),
 		"ranges": Color(0.16, 0.26, 0.2), "fog": Color(0.55, 0.68, 0.48, 0.5), "lamp": Color(1.0, 0.68, 0.34), "lamp_k": 0.95, "lamp_r": 150.0},
+	# ... and the giant stag's: the last blue of the evening, so its own light is the brightest thing there
+	"den_meadow": {"sun_dir": Vector3(-0.62, 0.30, 0.72), "sun_col": Color(0.96, 0.88, 1.0), "sun_power": 0.72, "amb_col": Color(0.20, 0.20, 0.29),
+		"fill_col": Color(0.31, 0.29, 0.42), "rim_col": Color(0.74, 0.70, 1.0), "zenith": Color(0.07, 0.07, 0.2), "haze": Color(0.40, 0.33, 0.62),
+		"ranges": Color(0.15, 0.13, 0.28), "fog": Color(0.38, 0.32, 0.62, 0.5), "lamp": Color(1.0, 0.68, 0.40), "lamp_k": 1.0, "lamp_r": 150.0},
 	"camp": {"sun_dir": Vector3(-0.86, 0.12, 0.5), "sun_col": Color(1.0, 0.56, 0.32), "sun_power": 0.55, "amb_col": Color(0.12, 0.1, 0.16),
 		"fill_col": Color(0.25, 0.2, 0.28), "rim_col": Color(1.0, 0.5, 0.25), "zenith": Color(0.16, 0.12, 0.3), "haze": Color(0.95, 0.52, 0.3),
 		"ranges": Color(0.3, 0.2, 0.25), "fog": Color(0.9, 0.5, 0.3, 0.4), "lamp": Color(1.0, 0.55, 0.2), "lamp_k": 1.0, "lamp_r": 170.0},
@@ -823,6 +842,8 @@ func mission_look(lk: Dictionary):
 		kind = "den_lava"
 	elif kind == "den" and str(map.get("beast", "")) == "stilt":
 		kind = "den_wood"
+	elif kind == "den" and str(map.get("beast", "")) == "stag":
+		kind = "den_meadow"
 	var ml: Dictionary = MISSION_LOOKS.get(kind, {})
 	if ml.is_empty():
 		return
@@ -1463,6 +1484,7 @@ var dusk_k := 1.0
 var small: Array = []            # small finds (art/small_finds.gd)
 const Everyday := preload("res://src/onfoot/everyday.gd")
 var everyday                     # vending machines, food stalls and seats in the street, or null
+var record := {}                 # one left lying here (core/discs.gd): {key, p}
 var games: Spots                 # old machines and pool tables (arcade/spots.gd), or null
 func _dusk(dt: float):
 	var k: float = duel.b.dusk() if duel.b != null and (duel.box as Rect2).grow(T * 4.0).has_point(player.p) else 1.0
@@ -1625,6 +1647,8 @@ func _process(dt: float):
 		fun.step(dt)
 	if tracks != null:
 		tracks.step(dt)
+	if meadow != null:
+		meadow.step()
 	if giant != null:
 		giant.step(dt)
 	if not calm:
@@ -1703,7 +1727,7 @@ func _process(dt: float):
 	sm.set_shader_parameter("t", t)
 	vox.view_tan = vt
 	# a crown between you and the camera thins out
-	vox.xray_k = FootZoom.xray(vox.xray_k, flora.hiding, dt)
+	vox.xray_k = FootZoom.xray(vox.xray_k, flora.hiding or giant != null and giant.hides(player.p), dt)
 	vox.xray_p = player.p - Vector2(0, ground_lift(player.p) * vt)
 	_weather_step()
 	if giant != null:
@@ -1824,6 +1848,8 @@ func wild_melee(r := float(MELEE.r), arc := float(MELEE.arc), dmg := float(MELEE
 	return super(r, arc, dmg)
 
 func wild_blast(p: Vector2, r: float, dmg: float):
+	if meadow != null:
+		meadow.struck(p, r)
 	if giant != null:
 		giant.blast(p, r, dmg)
 	super(p, r, dmg)
@@ -2183,6 +2209,10 @@ func update_near():
 		near = {"kind": "machine", "m": m, "at": m.p}
 		prompt = g.controls.prompt("interact") + " Play %s" % g.arcade.title(m.kind)
 		return
+	if Discs.close_to(record, p):
+		near = {"kind": "record", "at": record.p}
+		prompt = g.controls.prompt("interact") + " Take the record"
+		return
 	for st in stands:
 		if p.distance_to(st.p + Vector2(0, 10)) < STAND_R:
 			var si := stand_info(st)
@@ -2298,6 +2328,8 @@ func interact():
 			everyday.use(near.thing)
 		"seat":
 			everyday.sit(near.seat)
+		"record":
+			g.discs.take(record)
 		"street":
 			street.use(near)
 		"life":
@@ -2564,6 +2596,8 @@ func draw_room(v):
 	SmallFinds.draw(v, small, view_rect, ground_lift)
 	if games != null:
 		games.draw(v, view_rect, ground_lift, 0.0 if still else t)
+	if not record.is_empty() and visible_at(record.p, 60.0):
+		Discs.draw(v, record, ground_lift(record.p), 0.0 if still else t)
 	for a in map.get("wonders", []):
 		if Wonders.seen(a, view_rect):
 			Wonders.draw(v, a, ground_lift(a.p), 0.0 if still else t)
@@ -2633,6 +2667,8 @@ func draw_room(v):
 	if dealer != null:
 		dealer.draw(v)
 	flora.draw(v)
+	if meadow != null:
+		meadow.draw(v)
 	fauna.draw(v)
 	if pets != null:
 		pets.draw(v)
@@ -2699,7 +2735,7 @@ func draw_room(v):
 		if everyday != null:
 			lift += everyday.up()
 			everyday.draw(v, lift, ord)
-		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, player_look(), feel.your_kick(), acts.spin())
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, player_look(), feel.your_kick(), acts.spin(), rolls.joints(pose))
 	if not driving() and pfly == null:
 		pair.draw(v)
 		might.draw(v)
@@ -2844,15 +2880,14 @@ func draw_shade():
 func draw_fx():
 	var vt: float = vox.view_tan
 	draw_combat_fx(func(p): return Vector2(0, -(GUN_H + ground_lift(p)) * vt))
+	draw_cone(Vector2(0, -(GUN_H + ground_lift(player.p)) * vt))
 	Dropships.fx(self, vt)
 	if depth != null:
 		depth.fx(fx_node, vt)
 	NightOps.fx(self, vt)
 	if mech != null:
 		mech.draw_fx(fx_node, vt)
-	if player.aim and not dead:
-		var pl := Vector2(0, -(GUN_H + ground_lift(player.p)) * vt)
-		fx_node.draw_line(player.p + pl + aim * 14.0, player.p + pl + aim * 140.0, Color(1.0, 0.3, 0.2, 0.35), 1.0)
+	draw_aim(Vector2(0, -(GUN_H + ground_lift(player.p)) * vt))
 	for e in enemies:
 		if not e.dead and not e.has("duel") and (e.boss or float(e.hp) < float(e.max_hp)) and visible_at(e.p, 20.0):
 			var top: Vector2 = e.p + Vector2(-10, -(40.0 + ground_lift(e.p)) * vt - 6.0)

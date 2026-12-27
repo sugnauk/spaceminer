@@ -104,6 +104,9 @@ func list(cat: String) -> Array:
 				out.append(["mother:" + str(m.id), "%s: %s" % ["Mothership" if str(m.kind) == "ship" else "War base", str(m.name)]])
 			if g.fermata.wi() >= 0:
 				out.append(["fermata", "Home ship: the Fermata"])
+			for k in g.haunts.HOMES:
+				out.append(["boss_home:" + k, "Where a boss lives: %s" % str(g.haunts.HOMES[k].name)])
+				out.append(["boss_home:%s:after" % k, "... and once it is dead: %s" % str(g.haunts.HOMES[k].name)])
 			out.append(["casino", "Casino: the Perihelion"])
 			for w in g.bigjob.WAYS:
 				out.append(["bigjob:" + w, "The heist on the casino: %s" % str(g.bigjob.WAYS[w].name).to_lower()])
@@ -437,6 +440,17 @@ func _place(key: String) -> bool:
 				return false
 			_travel(hw)
 			return _inside(ex.BASE, {"wi": hw, "home": true, "bay": 1, "label": "HOME BASE", "sub": ""}, "base")
+		"boss_home":
+			var k := id.get_slice(":", 0)
+			g.haunts.st().beaten.erase(k)
+			if id.ends_with(":after"):
+				g.haunts.beat(k)
+			if g.haunts.on_ground(k):
+				_drop()
+				return _land(str(g.haunts.HOMES[k].site))
+			_travel(g.haunts.planet(k))
+			_stand(g.haunts.spot(k) + Vector2(0, 260))
+			return true
 		"station":
 			var wi: int = g.universe.station_planet(int(id))
 			if wi < 0:

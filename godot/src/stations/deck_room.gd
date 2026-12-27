@@ -28,6 +28,7 @@ const DeckSlants := preload("res://src/stations/deck_slants.gd")
 const WallBays := preload("res://src/stations/wall_bays.gd")
 const DeckDay := preload("res://src/stations/deck_day.gd")
 const ShopDress := preload("res://src/stations/shop_dress.gd")
+const Discs := preload("res://src/core/discs.gd")
 
 const CELL := 14                # tiles in a baked piece of floor, each way
 const KEEP := 700.0             # a baked piece is let go this far outside the view
@@ -47,6 +48,7 @@ var hit := {}                   # Vector3i(floor, x, y) -> blockers touching tha
 var hits := 0                   # blockers in it so far
 var sky: Node2D
 var stars: Array = []
+var record := {}                # one left lying here (core/discs.gd): {key, p}
 
 func make_plan() -> Dictionary:
 	return {}
@@ -405,6 +407,15 @@ func update_near():
 		for l in lifts:
 			if l.p == near.p:
 				near.to = l.to
+	if near == null and Discs.close_to(record, player.p) and floor_of(record.p) == fl:
+		near = {"kind": "tram", "p": record.p, "record": record, "title": "A RECORD", "what": "Take it home with you"}
+
+func interact():
+	if near is Dictionary and near.has("record"):
+		g.discs.take(near.record)
+		near = null
+		return
+	super()
 
 func lift_dests() -> Array:
 	var out: Array = []
@@ -464,15 +475,22 @@ func near_props() -> Array:
 
 func near_lamps(p: Vector2) -> Array:
 	var l := _near(2, Rect2(p - Vector2(330, 330), Vector2(660, 660)))
-	return l if day == null else l.filter(func(q): return not day.unlit(q))
+	var dark: Array = day.dark_shops() if day != null else []
+	return l if dark.is_empty() else l.filter(func(q): return not dark.any(func(r): return r.has_point(q)))
 
-## Put down the machines and pool tables this place has (arcade/spots.gd AT):
+func lay_record(a: Dictionary):
+	record = a
+	if not a.is_empty():
+		solids.append(Discs.solid(a))
+
+## Put down the machines and pool tables this place has (arcade/spots.gd AT), and
+## its animal shelter (pet_shelter.gd):
 ## on floor 0, clear of shops, lifts, seats and whatever `off`(point) says is
 ## taken, as near `by` as there is room.
 func seat_games(place: String, by := Vector2.ZERO, off := Callable(), corner := Vector2.ZERO):
 	games = Spots.new(g, place)
 	games.level = floor_z
-	if not Spots.AT.has(place):
+	if not Spots.AT.has(place) and not place in Shelter.AT:
 		return
 	var from: Vector2 = lift_front(hangar_lift())
 	var ground: Dictionary = FLOORS[0].grid.reach(floori(from.x / T), floori((from.y - oy(0)) / T))
@@ -488,6 +506,7 @@ func seat_games(place: String, by := Vector2.ZERO, off := Callable(), corner := 
 	var l: Array = lamps[0].duplicate()
 	l.sort_custom(func(a, b): return a.distance_squared_to(by) < b.distance_squared_to(by))
 	solids.append_array(games.seat(l, free, corner))
+	shelter = Shelter.seat(self, place, free)
 
 func rebake_floor():
 	for k in shown:
@@ -588,4 +607,6 @@ func draw_room(v):
 	super(v)
 	if day is DeckDay:
 		day.draw(v)
+	if not record.is_empty() and floor_of(record.p) == fl and view_rect.grow(60.0).has_point(record.p):
+		Discs.draw(v, record, floor_z(record.p), t)
 	draw_more(v)

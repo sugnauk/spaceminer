@@ -71,6 +71,7 @@ const OruunQuarter := preload("res://src/stations/oruun_quarter.gd")
 const POOL := "vx_or_basin"     # the Oruun quarter's pool, baked apart from the floor
 const Folk := preload("res://src/onfoot/folk.gd")
 const Spots := preload("res://src/arcade/spots.gd")
+const Shelter := preload("res://src/stations/pet_shelter.gd")
 
 const T := 24.0                 # tile size (wu)
 const V := 1.5                  # wu per voxel
@@ -144,9 +145,11 @@ var panel
 var items
 var crowd
 const Everyday := preload("res://src/onfoot/everyday.gd")
+const Jukebox := preload("res://src/stations/jukebox.gd")
 var games: Spots                # the old machines and the pool table, where there are any
 var modal = null                # wardrobe / contracts panel while open
 var t := 0.0
+var jukebox: Jukebox            # in the bar, where there is one
 var everyday                    # vending machines, food stalls and seats (onfoot/everyday.gd)
 var seated := false            # in the barber's chair (sit_in_chair)
 var seat_z := 0.0              # and how high its seat is
@@ -182,6 +185,7 @@ var roster = null               # who works here, by name (roster.gd)
 var regulars = null             # those who are always here and know you (regulars.gd)
 var moves := RoomMoves.new()    # machines and furniture that move
 var pets = null                 # its cats and dogs (station_pets.gd)
+var shelter = null              # where you adopt one, in some stations (pet_shelter.gd)
 var fun = null                  # music, cards, repairs on the deck (station_pastimes.gd)
 var npcs: Array = []            # the crowd (crowd.npcs; kept for older callers)
 var desk_p := Vector2.INF       # the rescue desk (onfoot/crew.gd), and its floor
@@ -1445,12 +1449,16 @@ func _process(dt: float):
 	if not leaving and modal == null and not bank.busy() and not (g.get("scenes") != null and g.scenes.busy()):
 		walk(dt)
 	everyday.step(dt)
+	if jukebox != null:
+		jukebox.step(dt)
 	var pf := floor_of(player.p)
 	if pf != fl:
 		enter_floor(pf)
 	crowd.step(dt, fl)
 	if pets != null:
 		pets.step(dt)
+	if shelter != null:
+		shelter.step(dt)
 	if fun != null:
 		fun.step(dt)
 	moves.step_all(dt, player.p, crowd.floors[fl].filter(func(n): return not bool(n.get("moving", false))).map(func(n): return n.p), g.settings.get("motion", false), g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
@@ -1569,11 +1577,19 @@ func update_near():
 	if near == null and games != null and not games.near(player.p).is_empty():
 		var m: Dictionary = games.near(player.p)
 		near = {"kind": "tram", "p": m.p, "machine": m, "title": g.arcade.title(m.kind).to_upper(), "what": "Have a go"}
+	if near == null and shelter != null and fl == 0:
+		near = shelter.near(player.p)
+	if near == null and jukebox != null and jukebox.close():
+		near = {"kind": "tram", "p": jukebox.p, "jukebox": true, "title": "JUKEBOX", "what": "Choose what the bar hears"}
 	if fl == 0 and player.p.distance_to(gate_point()) < 34.0 and has_hall():
 		near = {"kind": "lift", "p": gate_point() - Vector2(0, 0.9 * T), "to": -2, "label": hall_name()}
 		if house() != "":
 			near["title"] = hall_name()
 			near["what"] = "Ship auctions: %s" % str(g.auctions.HOUSES[house()].motto).to_lower()
+
+## Does the bar have a jukebox? The Vharr have no use for one.
+func takes_jukebox() -> bool:
+	return kit != "hive" or lent
 
 ## What is there for anybody: a machine, a stall, a free seat.
 func _everyday_near():
@@ -1692,6 +1708,9 @@ func interact():
 	if near is Dictionary and near.has("thing"):
 		everyday.use(near.thing)
 		return
+	if near is Dictionary and near.has("jukebox"):
+		open_modal(Jukebox.Songs.new(g, self))
+		return
 	if near is Dictionary and near.has("seat"):
 		everyday.sit(near.seat)
 		return
@@ -1701,6 +1720,9 @@ func interact():
 	var d: Dictionary = near
 	if d.has("machine"):
 		games.open(self, d.machine)
+		return
+	if d.has("shelter"):
+		shelter.open()
 		return
 	match str(d.get("kind", "")):
 		"person":
@@ -1956,6 +1978,10 @@ func draw_room(v):
 	moves.draw_seen(v)
 	if games != null:
 		games.draw(v, view_rect, floor_z, t)
+	if shelter != null and fl == 0:
+		shelter.draw(v)
+	if jukebox != null:
+		jukebox.draw(v)
 	shop_signs.draw(v, t0, still)
 	if ads != null:
 		ads.draw(v)

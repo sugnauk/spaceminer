@@ -158,6 +158,9 @@ func _payer():
 ## (law.gd) come first when you are badly wanted.
 func hunted() -> bool:
 	var d: Dictionary = te.st().get("debt", {})
+	if g.once.dead(str(d.get("by", ""))):      # whoever wanted you dead is dead
+		te.st().debt = {}
+		return false
 	if (d.get("casino", false) or d.get("lantern", false)) and _payer() == null:
 		te.st().debt = {}        # they have stopped paying
 		return false
@@ -165,7 +168,7 @@ func hunted() -> bool:
 
 ## The named boss who might lead a crew in system si, or "".
 func boss_for(si: int) -> String:
-	var l: Array = g.bosses.here(si).filter(func(k): return k in PEOPLE and int(g.ground.st().done) >= int(g.bosses.TABLE[k].need) and str(g.ground.active().get("named", "")) != k)
+	var l: Array = g.bosses.here(si).filter(func(k): return k in PEOPLE and not g.once.dead(k) and int(g.ground.st().done) >= int(g.bosses.TABLE[k].need) and str(g.ground.active().get("named", "")) != k)
 	return "" if l.is_empty() else str(_pick(l))
 
 func toll(sec: String) -> float:
@@ -270,7 +273,7 @@ func begin():
 	cap.ace = str(ev.who).get_slice(" ", 1) if " " in str(ev.who) else str(ev.who)
 	if ev.has("boss"):
 		cap.boss_key = str(ev.boss)
-	cap.captain = str(ev.who)
+	cap.captain = str(ev.who) if not ev.has("boss") else "%s %s" % [_pick(g.outlaws.FIRST), _pick(g.outlaws.LAST)]      # they give the orders from somewhere safer
 	cap.goods = {str(_pick(LOOT)): te.rng.randi_range(4, 8) + 3 * tier}
 	cap.cripple = g.boarding.walkable(cap)
 	ev.cap = cap
@@ -304,7 +307,7 @@ func prompt(out_: Dictionary):
 			if hunting():
 				out_.body = "A bounty hunter, %d ships, over %s. %s" % [left, str(te.st().debt.why), "₢%s settles it for good." % g.fmt(ev.toll) if ev.toll > 0.0 else "They want your ship."]
 			elif ev.has("boss"):
-				out_.body = "Wanted across the sector, and it's your ship they picked: %d ships. Cripple theirs and you can board it.%s" % [left, " Or pay ₢%s." % g.fmt(ev.toll) if ev.toll > 0.0 else ""]
+				out_.body = "They sent %d ships and a captain of theirs, and talk to you from somewhere safer. Cripple the big one and you can board it.%s" % [left, " Or pay ₢%s." % g.fmt(ev.toll) if ev.toll > 0.0 else ""]
 			out_.yes = "Fight"
 			out_.no = "Pay ₢%s" % g.fmt(ev.toll) if ev.toll > 0.0 else "Run for it"
 			if not bait().is_empty():

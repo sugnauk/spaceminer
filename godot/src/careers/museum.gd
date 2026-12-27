@@ -18,6 +18,7 @@ const Giants := preload("res://src/planets/giants/giants.gd")
 const Keepsakes := preload("res://src/stations/keepsakes.gd")
 const Kith := preload("res://src/factions/kith.gd")
 const Rivals := preload("res://src/broadside/people.gd")
+const Bosses := preload("res://src/onfoot/bosses.gd")
 
 const COL := Color("#d6a03a")
 const CURATOR := "Ambrose"
@@ -25,12 +26,21 @@ const SWEEP := 4.0                 # s between looks at what you own
 const RAW := 32                    # raw ores come first in RES
 const SHIP_PAY := 30               # hulls that fill the ships' share of the pay
 const FULL_PAY := 24000.0          # CR an hour of play, with every wing full
+## The hall's expansions, bought in order at the curator's desk (grow()). How
+## many a hall has is kept on its cell of the base (home.gd, `step`); where
+## things then stand: stations/museum_plans.gd. pay: times the visitors' money. fee:
+## the builders' charge for moving your rooms round the hall (you don't get it back when you sell).
+const STEPS := [
+	{"name": "The outlaws' wings", "cost": 300000.0, "fee": 50000.0, "pay": 1.25, "model": "vx_pd_boss_dax", "text": "A wing on each side, with an alcove and a stand for each of the twelve outlaws."},
+	{"name": "The great hall", "cost": 900000.0, "pay": 1.6, "model": "vx_gb_trophy_nebula", "text": "Every giant on a pedestal of its own, ship shelves with models almost twice as big, and a plinth for the captain you beat in the last war."},
+	{"name": "The window", "cost": 1500000.0, "pay": 2.0, "model": "vx_bh_globe", "text": "The floor in the middle becomes a round window with open space under it."},
+]
 const TILL_HOURS := 2.0            # and how long the till fills for
 const VISITORS := [2, 11]          # with next to nothing on show, and with everything
 const LOOKS := {"day": "Pale stone", "night": "Black stone and brass", "old": "Parquet and green"}
 
 const WINGS := {"stories": "Your stories", "works": "Your missions", "deep": "From the giants of space", "ships": "Ships you have flown", "ores": "Raw ores", "giants": "Giant beasts",
-	"relics": "Relics", "oruun": "Gifts of the Oruun", "thessil": "Gifts of the Thessil", "flags": "Flags of the war", "specials": "Station treasures", "cards": "Broadside rivals", "places": "Places you have been"}
+	"relics": "Relics", "oruun": "Gifts of the Oruun", "thessil": "Gifts of the Thessil", "flags": "Flags of the war", "outlaws": "Outlaws", "captains": "Captains of the last war", "specials": "Station treasures", "cards": "Broadside rivals", "places": "Places you have been"}
 
 ## The makers' shelves, in the order they stand along the wall. "": ships two
 ## makers built together, and those no shop sells.
@@ -82,6 +92,7 @@ const DEEP := {
 	"sun": {"name": "Eye of the Sunwing", "model": "vx_mu_deep_sun", "text": "A scale of its wing with the eye still on it. People say it follows them round the room. It is only paint, of a kind.", "how": "Kill the Sunwing for Hedda"},
 	"grave": {"name": "Light of the Ship eater", "model": "vx_mu_deep_grave", "text": "One of the red lights from its arms, on a piece of the hull it was wrapped round. From far off it looks exactly like a ship.", "how": "Kill the Ship eater for Hedda"},
 	"wound": {"name": "Crown of the Moon drinker", "model": "vx_mu_deep_wound", "text": "A black plate from its crown, stuck in a piece of the moon it was drinking. The seam in it still glows when the room is dark.", "how": "Kill the Moon drinker for Hedda"},
+	"ram": {"name": "Brow of the Old Ram", "model": "vx_mu_deep_ram", "text": "A lump of the bone it grew over its brow, with a whaler's iron still in it. The iron has a ship's name on it. The ship is not in any register.", "how": "Kill the Old Ram for Hedda"},
 }
 const RELICS := {
 	"first": {"name": "Living core", "model": "vx_sf_relic_core", "text": "From the first relic you recovered. It is warm, and gets warmer when somebody stands close.", "how": "Recover a relic"},
@@ -99,6 +110,15 @@ const PLACES := {
 ## Sold at one great station and nowhere else (keepsakes.gd).
 const SPECIALS := ["kepler", "concord_prime", "vharr_gate", "haven", "keth", "aurora", "silith", "ember"]
 
+## Wings with no place in the hall until it is this big.
+const FROM := {"outlaws": 1, "captains": 2}
+## Who led the other side in the last battle of the war you chose, by the story that ends in it.
+const CAPTAINS := {
+	"sketh": {"name": "Brood-Marshal Sketh", "fac": "vharr", "story": "sixth_ship", "text": "They held the heart of the Broodcrown until the last. They knelt, and you let them."},
+	"holt": {"name": "Admiral Holt", "fac": "concord", "story": "patient_light", "text": "She guarded the vault herself, with the lights out. She lowered her sword when there was nobody left to protect."},
+	"kell": {"name": "Forgemistress Kell", "fac": "rust", "story": "first_hands", "text": "She fought you in her own foundry, in front of the names of every crew the Clans have lost."},
+}
+
 const BOOK := {
 	"": ["Large room. Good floor. I will come back when there is more in it.", "The empty places have name plates. I read them all."],
 	"stories": ["I read the long screen from left to right. Then I sat down for a while.", "Some lamps are still dark. I will come back when they are lit."],
@@ -110,6 +130,7 @@ const BOOK := {
 	"oruun": ["The Oruun case hums. I hummed back."],
 	"thessil": ["Something in the Thessil case is growing. Please water it."],
 	"flags": ["That is a real war flag. There is a burn along one side."],
+	"outlaws": ["I read what is on the stands. Then I read it again, further away.", "One of them owed me a crate."],
 	"specials": ["I have been to that station. The model has fewer adverts."],
 	"cards": ["Seven players, seven cards. I play too. I lose politely."],
 	"deep": ["The lamp is still lit. I asked it to blink and it did not."],
@@ -142,6 +163,35 @@ func st() -> Dictionary:
 
 func open() -> bool:
 	return g.home.has_module("museum")
+
+# ------------------------------------------------------------ how big it is
+
+## How many of STEPS the hall has.
+func size() -> int:
+	return int(g.home.cells_of("museum")[0].get("step", 0)) if open() else 0
+
+## What expansion i costs, builders' fee and all.
+func price(i: int) -> float:
+	return float(STEPS[i].cost) + (0.0 if bool(g.home.lay().get("hall", false)) else float(STEPS[i].get("fee", 0.0)))
+
+## Why the next expansion can't be bought, or "".
+func grow_lock() -> String:
+	if not open():
+		return "You have no museum"
+	if size() >= STEPS.size():
+		return "It has every expansion"
+	return "" if float(g.S.credits) >= price(size()) else "Not enough credits"
+
+func grow() -> bool:
+	if grow_lock() != "":
+		return false
+	g.S.credits = float(g.S.credits) - price(size())
+	g.home.grow_museum()
+	return true
+
+## The wings there is room for: they are what share() counts.
+func wings() -> Array:
+	return WINGS.keys().filter(func(w): return size() >= int(FROM.get(w, 0)))
 
 # ---------------------------------------------------------------- the record
 
@@ -219,6 +269,12 @@ func _sweep(quiet: bool):
 	for k in SPECIALS:
 		if g.decor.total("keep_" + k) > 0:
 			add("specials", k, -1, quiet)
+	for k in Bosses.TABLE:
+		if g.bosses.wins(k) > 0:
+			add("outlaws", k, -1, quiet)
+	for k in CAPTAINS:
+		if bool(tale(str(CAPTAINS[k].story)).get("closed", false)):
+			add("captains", k, -1, quiet)
 	for who in Rivals.LIST:
 		if int(g.broadside.tally(who)[0]) > 0:
 			add("cards", who, -1, quiet)
@@ -238,7 +294,11 @@ func ids(wing: String) -> Array:
 		return shelves()[int(wing.get_slice(":", 1))].hulls
 	if wing.begins_with("stories:"):
 		return STORY_GROUPS[wing.get_slice(":", 1)].keys
+	if ":" in wing:                                   # one stand: "outlaws:ivy"
+		return [wing.get_slice(":", 1)]
 	match wing:
+		"outlaws": return Bosses.TABLE.keys()
+		"captains": return CAPTAINS.keys()
 		"stories": return STORY_GROUPS.values().reduce(func(a, b): return a + b.keys, [])
 		"works": return WORKS.keys()
 		"deep": return DEEP.keys()
@@ -263,7 +323,7 @@ func title(wing: String) -> String:
 		return str(shelves()[int(wing.get_slice(":", 1))].name)
 	if wing.begins_with("stories:"):
 		return str(STORY_GROUPS[wing.get_slice(":", 1)].name)
-	return str(WINGS[wing])
+	return name_of(wing.get_slice(":", 0), wing.get_slice(":", 1)) if ":" in wing else str(WINGS[wing])
 
 var _shelves: Array = []
 
@@ -342,6 +402,13 @@ func about(wing: String, id: String) -> Dictionary:
 				if Giants.figure(h) == id:
 					tale = "%s. %s" % [str(h.name), g.giants.about(h)]
 			return {"name": str(kd.name), "text": tale, "model": Giants.TROPHY + id, "how": "Win a big hunt for one"}
+		"outlaws":
+			var o: Dictionary = Bosses.TABLE[id]
+			var n: int = g.bosses.wins(id)
+			return {"name": str(o.name), "text": "\"%s\" Beaten %s." % [str(o.line), "once" if n <= 1 else "%d times" % n], "model": "vx_pd_boss_" + id,
+				"how": "Beat them. Their contract turns up once you have finished %d jobs on foot" % int(o.need)}
+		"captains":
+			return CAPTAINS[id].merged({"model": "vx_pd_boss_" + id, "how": "Win the last battle of the war against %s" % FLAGS[CAPTAINS[id].fac].replace("The ", "the ")})
 		"relics":
 			return RELICS[id]
 		"oruun", "thessil":
@@ -378,25 +445,25 @@ func when(wing: String, id: String) -> String:
 ## 0..1: every wing counts the same.
 func share() -> float:
 	var sum := 0.0
-	for w in WINGS:
+	for w in wings():
 		sum += wing_share(w)
-	return sum / WINGS.size()
+	return sum / wings().size()
 
 func wing_share(w: String) -> float:
 	return minf(1.0, mine(w).size() / float(SHIP_PAY if w == "ships" else goal(w)))
 
 func goal(w: String) -> int:
-	return ids(w).size() - (STORY_ENDS - 1 if w == "stories" else 0)
+	return ids(w).size() - (STORY_ENDS - 1 if w in ["stories", "captains"] else 0)
 
 ## CR an hour of play.
 func rate() -> float:
-	return FULL_PAY * share()
+	return FULL_PAY * share() * (float(STEPS[size() - 1].pay) if size() > 0 else 1.0)
 
 func till_room() -> float:
 	return rate() * TILL_HOURS
 
 func visitors() -> int:
-	return roundi(lerpf(VISITORS[0], VISITORS[1], sqrt(share())))
+	return roundi(lerpf(VISITORS[0], VISITORS[1] + 3 * mini(size(), 2), sqrt(share())))
 
 func collect() -> float:
 	var n := floorf(float(st().till))
@@ -431,7 +498,7 @@ func guest_book(n := 4) -> Array:
 ## The giant of space you still miss that Hedda could find you, or "".
 func next_giant() -> String:
 	for k in DEEP:
-		if not has("giants", k):
+		if not has("giants", k) and not g.once.dead(k):
 			return k
 	return ""
 

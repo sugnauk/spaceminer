@@ -61,7 +61,9 @@ func focus() -> Vector2:
 	return Vector2(g.S.player)
 
 func to_map(p: Vector2) -> Vector2:
-	return size * 0.5 + (p - focus()) * scale_f()
+	return size * 0.5 + (p - focus()) * (sc if sc > 0.0 else scale_f())
+
+var sc := 0.0          # scale_f() while the map draws: every rock in the system asks
 
 func _gui_input(e):
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -84,6 +86,11 @@ func _draw():
 ## The map itself, clipped to the disc: smooth planet and ring band, a soft
 ## asteroid heat map, and anti-aliased markers.
 func _draw_inner():
+	sc = scale_f()
+	_draw_map()
+	sc = 0.0
+
+func _draw_map():
 	var ci: Control = inner
 	var wi := int(g.S.current)
 	var w: Dictionary = g.S.worlds[wi]
@@ -200,6 +207,12 @@ func _draw_inner():
 		var dq := to_map(p)
 		if inside(dq):
 			ci.draw_arc(dq, 3.2, 0.6, TAU, 14, g.drifter.COL, 1.4, true)
+	# giants whose homes in space you have found (careers/haunts.gd): a ring round a dot
+	for h in g.haunts.marks(wi):
+		var hq := to_map(h.p)
+		if inside(hq):
+			ci.draw_arc(hq, 3.8, 0.0, TAU, 18, h.col, 1.3, true)
+			ci.draw_circle(hq, 1.3, h.col, true, -1.0, true)
 	# gentle animals you have seen (flight/gentle.gd): a small open ring
 	for f in g.gentle.marks(wi):
 		var gq := to_map(f.p)

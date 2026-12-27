@@ -12,6 +12,7 @@ extends RefCounted
 
 const Packed := preload("res://src/art/packed_tex.gd")
 const Limbs := preload("res://src/art/limbs.gd")
+const Cloth := preload("res://src/onfoot/cloth.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
 const PX := 0.75                  # a fine voxel in world units
 const HIPS := Vector3(-1, 0, 8)   # what you lean back about: voxels ahead of and above your feet
@@ -49,12 +50,14 @@ static func rest(a: float) -> float:
 
 ## The chest with its cape or coat as it was modelled: cloth.gd's own swings
 ## from upright shoulders.
-static func torso(v, key: String, p: Vector2, face: float, tint: Color, z: float, order: float, pack: bool):
+static func torso(v, key: String, p: Vector2, face: float, tint: Color, z: float, order: float, pack: bool, bare := false):
 	var cut := "vx_packed_chr_torso_" + key
 	if pack and v.has_sprite(cut):
 		v.put(cut, p, face, 1.0, tint, z, order + 0.001)
 	else:
-		v.put("vx_chr_torso_" + key, p, face, 1.0, tint, z, order + 0.001)
+		v.put(Cloth.bare(v, "vx_chr_torso_" + key, key) if bare else "vx_chr_torso_" + key, p, face, 1.0, tint, z, order + 0.001)
+	if bare:
+		return                             # what hangs from it swings by itself
 	for part in Suits.HANGING.get(key, []):
 		v.put("vx_chr_%s_%s" % [part, key], p, face, 1.0, tint, z, order + 0.0011)
 

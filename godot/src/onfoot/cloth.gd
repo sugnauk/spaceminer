@@ -135,8 +135,9 @@ static func torso(v, owner: Dictionary, key: String, p: Vector2, face: float, ti
 	wear(v, owner, key, p, face, 1.0, tint, lift, order, legs, hold, floor_z)
 
 ## Move and draw everything loose on someone. legs: their leg pose; hold: see
-## held(); floor_z: the height they stand at, when lift isn't it (seated).
-static func wear(v, owner: Dictionary, who: String, p: Vector2, face: float, scale: float, tint: Color, lift: float, order: float, legs := "idle", hold := FREE, floor_z := INF):
+## held(); floor_z: the height they stand at, when lift isn't it (seated). low: how
+## far coat tails, sewn on at the waist, are from where p and lift have them.
+static func wear(v, owner: Dictionary, who: String, p: Vector2, face: float, scale: float, tint: Color, lift: float, order: float, legs := "idle", hold := FREE, floor_z := INF, low := Vector3.ZERO):
 	var ps := pieces(who)
 	if ps.is_empty():
 		return
@@ -149,6 +150,9 @@ static func wear(v, owner: Dictionary, who: String, p: Vector2, face: float, sca
 	var now := clock if clock >= 0.0 else Time.get_ticks_usec() * 1e-6
 	var toward := sin(face)                 # > 0: facing the camera
 	for h in all.hang:
+		if low != Vector3.ZERO and str(h.c.kind) == "tails":
+			p += Vector2(low.x, low.y)
+			lift += low.z
 		h.move(now, p, face, FINE * scale, lift, legs, hold, lift if floor_z == INF else floor_z)
 		var o := order
 		match str(h.c.kind):

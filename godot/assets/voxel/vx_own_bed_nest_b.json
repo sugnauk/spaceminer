@@ -1,0 +1,14 @@
+{
+ "name": "vx_own_bed_nest_b",
+ "voxel": 1.5,
+ "w": 54,
+ "h": 54,
+ "pad": 1,
+ "depth": 8,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5,
+ "lie": 1.5,
+ "true_shade": true
+}

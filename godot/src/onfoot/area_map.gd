@@ -432,6 +432,8 @@ func _play(n, within := Rect2()) -> Array:
 			out.append({"p": q.at + Vector2(0, 14), "kind": "game", "name": "Broadside table", "sub": "Play a match against either of them"})
 	for poi in out:
 		poi.group = "Games"
+	if n.get("shelter") != null:
+		out.append_array(n.shelter.on_map(within))
 	return out
 
 ## One floor of a deck_room.gd scene, from its tile grid.

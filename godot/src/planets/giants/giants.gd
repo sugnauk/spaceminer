@@ -3,9 +3,9 @@ extends RefCounted
 ## you have killed. The hunt itself is giant_hunt.gd, each beast its own file.
 ##
 ## Once you have killed NEED named animals (hunting.gd) somebody brings you
-## hunts (careers/big_hunts.gd), in or near the country the beast lives in. The next of
-## its kind is one tier harder, and none is seen until you have done REST other
-## jobs. The terms go in the contract's m.hunt, mode "giant".
+## hunts (careers/big_hunts.gd), in or near the country the beast lives in. Each is
+## killed once (careers/once.gd); after a ray its cousin waits until you have done
+## REST other jobs. The terms go in the contract's m.hunt, mode "giant".
 ##
 ## Store: kills {kind: n}, heads [{kind, name, t, tier, wi}] (what hangs in the
 ## base armoury), rest {kind: ground jobs done before the next}, seen.
@@ -114,6 +114,22 @@ const KINDS := {
 			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.46, 0.80], "say": ""}],
 		"bait": "vx_gb_stilt_knock", "bait_say": "The knocker beats like another one walking. Get clear of it, and watch the trees",
 		"parts": {"legs": "sw_shank", "points": "sw_point", "face": "sw_burl"}, "always": "sw_amber", "trophy": "vx_gb_stilt_point"},
+	"stag": {"name": "Lantern stag", "biomes": ["glowwild"], "tier": 3, "cuts": [0.6, 0.25], "den": "meadow", "zoom": 0.55, "pan": 380.0, "lair": [0.5, 0.17],
+		"names": ["The Pale Lantern", "Old Evensong", "The Meadow King", "Candlewick", "Grandfather Dusk", "The Last Light", "Long Vesper"],
+		"desc": "%s, a Lantern stag, has run down everyone who set foot in the flowers at %s on %s. It is three times your height and faster than your buggy. Track it, call it out and kill it",
+		"slabs": [[0.15, 0.48], [0.32, 0.74], [0.35, 0.36], [0.65, 0.40], [0.70, 0.76], [0.87, 0.50]],
+		"rumour": "People go to %s on %s to see the flowers, and some of them come back in a hurry. They talk about a light between the trees that turns to look at you. They call it %s. It's a wide open field with nowhere to hide",
+		"tip": "Its antlers light up before it runs, and a great old tree will catch them",
+		"signs": [
+			{"key": "run", "label": "Look at the hoofprints", "at": [0.24, 0.60], "model": "vx_gb_stag_tracks", "k": 1.0, "a": 0.1, "say": "Four strides between here and the trees, and dug in deep before the first. You know how it stands before it runs now: more warning"},
+			{"key": "rub", "label": "Look at the scraped tree", "at": [0.80, 0.62], "model": "vx_gb_stag_rub", "k": 1.0, "a": 0.0, "say": "It has rubbed its brow on this until both of them bled. That brow is half open already"},
+			{"key": "tree", "label": "Look at the broken trunk", "at": [0.5, 0.27], "model": "vx_gb_stag_snag", "k": 1.0, "a": 0.0, "say": "The end of an antler is still in it, and the ground is trodden to mud all round. It pulled for a long time: a tree will hold it for longer than you'd think"}],
+		"baits": [
+			{"key": "trees", "label": "Between the old trees: something to put behind you", "at": [0.5, 0.52], "say": ""},
+			{"key": "open", "label": "Out in the flowers: room to run", "at": [0.24, 0.42], "say": ""},
+			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.46, 0.80], "say": ""}],
+		"bait": "vx_gb_stag_rattle", "bait_say": "The antlers knock like a rival's. Get clear of them, and listen",
+		"parts": {"brow": "gs_brow", "flank": "gs_hide", "ruff": "gs_ruff", "antler": "gs_palm"}, "always": "gs_light", "trophy": "vx_gb_stag_horn_out"},
 }
 ## Cousins of a kind: what is not the same as in its row. A hunt says which it
 ## has in terms.form; about() is what to ask, never KINDS, once there is a hunt.
@@ -168,15 +184,32 @@ static func on(m: Dictionary) -> bool:
 
 # --------------------------------------------------------------- contracts
 
-## Wild sites in its country, the nearest system first.
-func places(kind: String, si: int) -> Array:
+## Which of its cousins a kind is at a site ("" for the kind itself).
+static func form_at(kind: String, s: Dictionary) -> String:
+	return str((KINDS[kind].get("forms", {}) as Dictionary).get(Biomes.key_of(s), ""))
+
+## It is this one's country, nobody has killed it yet (careers/once.gd), and it
+## has no home of its own that it never leaves (careers/haunts.gd).
+func lives(kind: String, s: Dictionary) -> bool:
+	return Biomes.key_of(s) in KINDS[kind].biomes and not g.once.dead(id_at(kind, s)) and not g.haunts.HOMES.has(id_at(kind, s))
+
+static func id_at(kind: String, s: Dictionary) -> String:
+	var f := form_at(kind, s)
+	return f if f != "" else kind
+
+## Wild sites in its country, the nearest system first; or its home, if it has one.
+func places(kind: String, si: int, form := "") -> Array:
+	if g.haunts.HOMES.has(kind):
+		return [g.haunts.site(kind)] if g.haunts.waits(kind, si) else []
 	var best := JUMPS + 1
 	var out: Array = []
 	for x in [si] + range(g.db.systems.size()).filter(func(i): return i != si):
 		if x != si and g.galaxy.jump_lock(x) != "":
 			continue
 		var mine: Array = g.sites.sites_in_system(x).filter(func(s): return bool(s.get("wild", false)) and not s.get("story", false) \
-			and g.progress.planet_open(g.sites.planet_of(s)) and Biomes.key_of(s) in KINDS[kind].biomes)
+			and g.progress.planet_open(g.sites.planet_of(s)) and lives(kind, s))
+		if form != "":
+			mine = mine.filter(func(s): return form_at(kind, s) == form)
 		if mine.is_empty():
 			continue
 		var d: int = g.legacy.jumps_to(si, x)
@@ -193,10 +226,20 @@ func offer(si: int) -> Dictionary:
 		return {}
 	var done := int(g.ground.st().done)
 	var kinds: Array = KINDS.keys().filter(func(k): return done >= int(st().rest.get(k, 0)))
-	kinds = kinds.filter(func(k): return kills(k) == 0 or rng.randf() < ODDS)
+	kinds = kinds.filter(func(k): return not places(k, si).is_empty() and (kills(k) == 0 or rng.randf() < ODDS))
 	if kinds.is_empty():
 		return {}
 	return make(kinds[rng.randi() % kinds.size()], si)
+
+## The contract for one of them by its id (once.gd), or {} when it is dead or too far off.
+func make_id(id: String, si: int) -> Dictionary:
+	if not FORMS.has(id):
+		return make(id, si)
+	for k in KINDS:
+		if id in (KINDS[k].get("forms", {}) as Dictionary).values():
+			var l := places(k, si, id)
+			return {} if l.is_empty() else make(k, si, l[rng.randi() % l.size()])
+	return {}
 
 func make(kind: String, si: int, at := {}) -> Dictionary:
 	var d: Dictionary = KINDS[kind]
@@ -204,11 +247,11 @@ func make(kind: String, si: int, at := {}) -> Dictionary:
 	if picks.is_empty():
 		return {}
 	var s: Dictionary = picks[rng.randi() % picks.size()]
-	var form := str((d.get("forms", {}) as Dictionary).get(Biomes.key_of(s), ""))
+	var form := form_at(kind, s)
 	if form != "":
 		d = row({"kind": kind, "form": form})
 	var gr = g.ground
-	var tier := mini(gr.MAX_TIER, int(d.tier) + kills(kind))
+	var tier := mini(gr.MAX_TIER, int(d.tier))
 	var heads: Array = st().heads.map(func(h): return str(h.name))
 	var names: Array = (d.names as Array).filter(func(n): return not heads.has(n))
 	if names.is_empty():
@@ -218,10 +261,14 @@ func make(kind: String, si: int, at := {}) -> Dictionary:
 	var hunt := {"mode": "giant", "kind": kind, "name": nm, "read": [], "tries": 0, "broken": []}
 	if form != "":
 		hunt.form = form
-	return {"id": "g%d" % int(gr.st().seq), "type": "hunt", "from": "averill", "illegal": false, "foe": str(s.get("foe", "bandit")) if str(s.get("foe", "")) != "" else "bandit", "tier": tier, "seed": rng.randi(),
+	var m := {"id": "g%d" % int(gr.st().seq), "type": "hunt", "from": "averill", "illegal": false, "foe": str(s.get("foe", "bandit")) if str(s.get("foe", "")) != "" else "bandit", "tier": tier, "seed": rng.randi(),
 		"wi": g.sites.planet_of(s), "site": str(s.name), "site_key": str(s.key), "reward": gr.surface_pay(tier, PAY),
-		"name": "Big hunt: %s" % nm, "desc": _brief(hunt, str(s.name), g.sites.body_name(s)),
 		"hunt": hunt}
+	if str(s.get("home", "")) == kind:
+		g.haunts.terms(kind, m)
+	m.name = "Big hunt: %s" % str(hunt.name)
+	m.desc = _brief(hunt, str(s.name), g.sites.body_name(s))
+	return m
 
 ## What the contract says: the country and what people tell of it, until you
 ## have met one (big_hunts.gd knows()); then what it is, and what you learned.
@@ -242,7 +289,8 @@ func on_kill(m: Dictionary, terms: Dictionary):
 	var k := str(terms.kind)
 	if not m.has("story_job"):                               # a story's giant leaves the contracts as they were
 		st().kills[k] = kills(k) + 1
-		st().rest[k] = int(g.ground.st().done) + 1 + REST       # this one counts too
+		st().rest[k] = int(g.ground.st().done) + 1 + REST       # this one counts too (the rays: before a cousin)
+		g.once.kill(g.once.giant(terms))
 	g.bhunts.learn(k)
 	st().heads.append({"kind": k, "name": str(terms.name), "t": Time.get_unix_time_from_system(), "tier": int(m.get("tier", 4)), "wi": int(m.get("wi", 0))})
 	if terms.has("form"):
@@ -252,14 +300,9 @@ func on_kill(m: Dictionary, terms: Dictionary):
 	g.legacy.on_giant(str(terms.name), wi)
 	g.news.report("discovery", "%s is dead: one hunter brought the %s down at %s" % [str(terms.name), str(row(terms).name).to_lower(), str(m.get("site", ""))], [g.db.system_of(wi)], {"hist": true})
 
-## A part for every piece you broke, and one it always gives.
+## All the parts its armour set takes: there is no second one to go back to.
 func loot(terms: Dictionary) -> Array:
-	var d := row(terms)
-	var out: Array = [{"k": str(d.always), "n": 1}] if str(terms.get("mix", "")) != "bitter" else []      # big_hunts.gd BAITS
-	for b in terms.get("broken", []):
-		if (d.parts as Dictionary).has(b):
-			out.append({"k": str(d.parts[b]), "n": 1})
-	return out
+	return g.once.part_items(g.once.giant(terms))
 
 static func date(t: float) -> String:
 	var d := Time.get_datetime_dict_from_unix_time(int(t))
@@ -351,6 +394,14 @@ func _figure_air(v, p: Vector2, top: float, u: float, kind: String, order: float
 				var a := t * (0.35 + 0.2 * _toss(i, 7)) + i * 1.9
 				if sin(t * 1.3 + i * 2.3) > -0.35:
 					bit.call("firefly", Vector3(8 + 10 * sin(a), 10 + 4 * cos(a * 1.3), 10 + 3 * sin(a * 0.7 + i)), 0.6)
+		"stag":                                            # petals on the wind, and small lights among the flowers
+			for i in range(9):
+				var k := fposmod(t * (0.06 + 0.03 * _toss(i, 1)) + _toss(i, 2), 1.0)
+				bit.call("snow", Vector3(lerpf(-22, 22, k), -13 + 27 * _toss(i, 4), 12 + 16 * _toss(i, 5) + 3.0 * sin(t * 0.9 + i)), 0.55 * sin(k * PI))
+			for i in range(6):
+				var a := t * (0.25 + 0.15 * _toss(i, 7)) + i * 1.9
+				if sin(t * 1.3 + i * 2.3) > -0.3:
+					bit.call("firefly", Vector3(18 * sin(a), 11 * cos(a * 1.3), 11 + 3 * sin(a * 0.7 + i)), 0.6)
 		"moon":                                            # dust off the plain, that takes its time to come down
 			for i in range(12):
 				var k := fposmod(t * (0.05 + 0.03 * _toss(i, 1)) + _toss(i, 2), 1.0)
