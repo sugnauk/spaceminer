@@ -191,6 +191,13 @@ func keepsake() -> String:
 ## A shop's name and line on its sign, wherever you are now: the gun shop
 ## trades under its house's name.
 static func title(game, z: int) -> Array:
+	var room = game.scenes.mode_node if game != null and game.get("scenes") != null else null
+	if room == null and game != null and game.get("exchange") != null:
+		room = game.exchange.node
+	return room.shop_sign(z) if room != null and room.has_method("shop_sign") else chain(game, z)
+
+## The name it has everywhere else; the gun shop goes by its house.
+static func chain(game, z: int) -> Array:
 	var zd: Dictionary = ZONES[z]
 	if str(zd.id) != "guns" or game == null or game.get("db") == null:
 		return [str(zd.name), str(zd.sub)]

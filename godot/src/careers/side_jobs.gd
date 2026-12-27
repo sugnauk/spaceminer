@@ -813,9 +813,9 @@ func draw(d, o: Dictionary, col: Color, k: float):
 			r = 46.0
 		if str(o.kind) == "lift" and str(sp.st) == "wait":
 			r = CLAMP_R * 0.5
-		d.ci.draw_arc(sp.p, r, 0, TAU, 40, Color(c, 0.4), 1.5 * k)
+		g.jrings.ring(sp.p, r, Color(c, 0.4))
 		if full > 0.0 and not run and float(sp.t) > 0.0:
-			d.ci.draw_arc(sp.p, r, -PI / 2, -PI / 2 + TAU * clampf(float(sp.t) / full, 0.0, 1.0), 40, c, 3.5 * k)
+			g.jrings.fill(sp.p, r, clampf(float(sp.t) / full, 0.0, 1.0), c)
 		var tx := ""
 		match str(o.kind):
 			"patrol":

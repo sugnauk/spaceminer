@@ -171,7 +171,7 @@ func draw(d, wi: int):
 		ci.draw_line(p + Vector2.from_angle(a) * 18.0, p + Vector2.from_angle(a) * 30.0, Color(col, 0.6), 3.0)
 	if not solid:
 		ci.draw_circle(p, 10.0 + pulse * 4.0, Color(col, 0.5))
-	ci.draw_arc(p, RELIC_RANGE, 0.0, TAU, 48, Color(col, 0.18 + 0.1 * pulse), 1.5)
+	g.jrings.ring(p, RELIC_RANGE, Color(col, 0.18 + 0.1 * pulse))
 	if float(r.prog) > 0.0 and not solid:
 		ci.draw_arc(p, 40.0, -PI / 2.0, -PI / 2.0 + TAU * float(r.prog), 32, col, 4.0)
 	d.label(p + Vector2(0, -132 if solid else -50), "RELIC SITE" + ("  %d%%" % int(float(r.prog) * 100.0) if float(r.prog) > 0.0 else ""), col, 8)

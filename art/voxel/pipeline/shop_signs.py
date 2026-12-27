@@ -5,13 +5,14 @@ letters cut from the game's own fonts:
   vx_sg_<slug>        the big sign on the wall at the shop's far edge: its
                       trade's emblem as a solid object, the name in raised
                       letters, what it sells on a lit strip below
-  vx_sg_<slug>_mat    the name set in the floor before the door, lit from
-                      below, so it reads from the street and hides nothing
+  vx_sg_<slug>_mat    what you can buy, in lit letters in the floor before the
+                      door (GOODS, not the name: the board above says that)
   vx_sg_gantry        what holds a sign up over an entrance seen from behind
   vx_sg_<slug>_off    a neon sign with its tubes dark, for the odd flicker
 
 <slug> is the name in lower case with everything but letters and digits as
-"_" (shop_signs.gd slug()). A shop with a new name needs a row in SIGNS here.
+"_" (shop_signs.gd slug()). A shop with a new name needs a row in SIGNS here;
+a great station's own shops (local_shops.gd) have theirs in LOCAL.
 
 Run from the repo root:
     python3 art/voxel/pipeline/shop_signs.py [slugs...] [--fast]
@@ -615,6 +616,76 @@ def e_leafdish(m, x, z):
     m.g[m.g == V.M["red2"]] = V.M["oru_plum2"]
 
 
+def e_fish(m, x, z):
+    X, Y, Z = m._grid()
+    m.fill((((X - x + 1.5) / 9.5) ** 2 + ((Z - z - 12) / 5.6) ** 2 < 1) & (np.abs(Y) < 2.2), "helix_cyan")
+    m.fill((((X - x + 1.5) / 9.5) ** 2 + ((Z - z - 10.4) / 4.4) ** 2 < 0.8) & (np.abs(Y) < 2.6) & (Z < z + 11), "helix_white")
+    _poly(m, [(x + 6, z + 12), (x + 12.5, z + 18.5), (x + 10.5, z + 12), (x + 12.5, z + 5.5)], -1.6, 1.6, "teal2")
+    _poly(m, [(x - 4, z + 17), (x + 3, z + 21), (x + 3.5, z + 16)], -1.2, 1.2, "teal2")
+    m.box(x - 5.4, -3, z + 8, x - 4.6, -2, z + 15.5, "teal2", only_solid=False)
+    m.dot(x - 7.6, -2.6, z + 13, "fire_white", 1.3)
+    m.dot(x - 7.6, -3.4, z + 13, "umbra_black", 0.7)
+
+
+def e_lantern(m, x, z):
+    m.ellipsoid((x, 0, z + 12), (9.5, 4, 8.5), "neon_red2")
+    for q in (-6, -2, 2, 6):
+        m.box(x + q - 0.3, -4.4, z + 4, x + q + 0.3, 0, z + 20, "neon_amber", only_solid=True)
+    m.block(x - 4.5, -2.6, z + 19.5, x + 4.5, 2.6, z + 21.5, "bark2", 0.4)
+    m.block(x - 4.5, -2.6, z + 2.6, x + 4.5, 2.6, z + 4.6, "bark2", 0.4)
+    m.box(x - 0.6, -0.8, z + 21.5, x + 0.6, 0.8, z + 24, "brass")
+    for q in (-2, 0, 2):
+        m.box(x + q - 0.4, -1, z - 1, x + q + 0.4, 0, z + 2.6, "fire_yellow")
+
+
+def e_flake(m, x, z):
+    c = z + 12
+    for k in range(6):
+        a = k * math.pi / 3 + math.pi / 6
+        dx, dz = math.cos(a), math.sin(a)
+        m.bar((x, 0, c), (x + dx * 11, 0, c + dz * 11), 1.2, "helix_white")
+        for s in (-1, 1):
+            b = a + s * 0.8
+            m.bar((x + dx * 6, 0, c + dz * 6), (x + dx * 6 + math.cos(b) * 4, 0, c + dz * 6 + math.sin(b) * 4), 0.9, "neon_cyan")
+    m.dot(x, -1.4, c, "fire_white", 2.2)
+
+
+def e_loaf(m, x, z):
+    X, Y, Z = m._grid()
+    m.fill((((X - x) / 11.5) ** 2 + ((Z - z - 5) / 11.0) ** 2 < 1) & (Z > z + 4) & (np.abs(Y) < 3), "ochre2")
+    m.fill((((X - x) / 10.5) ** 2 + ((Z - z - 5) / 10.0) ** 2 < 1) & (Z > z + 6) & (Y > -3.6) & (Y < 0), "ochre")
+    for q in (-5.5, 0, 5.5):
+        m.bar((x + q - 1.5, -3.8, z + 7.5), (x + q + 1.5, -3.8, z + 13), 0.9, "fabric_oat")
+    m.box(x - 12, -3.4, z + 2, x + 12, 3, z + 4, "bark2")
+
+
+def e_bottle(m, x, z):
+    for q, r, t, c in ((-5.5, 3.6, 13, "leaf1"), (2.2, 3.2, 16, "war_red2"), (8.6, 2.6, 10.5, "neon_amber")):
+        m.cylinder((x + q, 0, z), r, t * 0.68, "z", c)
+        m.cylinder((x + q, 0, z + t * 0.68), r * 0.42, t * 0.36, "z", c)
+        m.cylinder((x + q, 0, z + t * 1.04), r * 0.55, 1.4, "z", "brass")
+        m.box(x + q - r * 0.8, -r - 0.4, z + 2, x + q + r * 0.8, -r + 0.9, z + t * 0.45, "fabric_oat")
+
+
+def e_bell(m, x, z):
+    X, Y, Z = m._grid()
+    t = np.clip((Z - z - 5) / 15.0, 0, 1)
+    r = 9.6 - 5.4 * t ** 0.6
+    m.fill((np.abs(X - x) < r) & (Z > z + 5) & (Z < z + 20) & (np.abs(Y) < 2.8), "brass")
+    m.block(x - 11, -3.4, z + 3.6, x + 11, 3.4, z + 6, "gold2", 0.8)
+    m.dot(x, -1, z + 2.6, "bare_metal", 2)
+    m.box(x - 1.2, -1, z + 20, x + 1.2, 1, z + 23.5, "gold2")
+
+
+def e_rivet(m, x, z):
+    _disc(m, x, z + 12, 11, -1, 2, "war_gun")
+    _disc(m, x, z + 12, 7.4, -3, 1, "rusty")
+    _disc(m, x, z + 12, 4.4, -4, 1, "copper")
+    for k in range(6):
+        a = k * math.pi / 3
+        m.dot(x + 9.2 * math.cos(a), -1.6, z + 12 + 9.2 * math.sin(a), "bare_metal", 0.9)
+
+
 # =================================================================== bodies
 
 
@@ -784,7 +855,55 @@ def body_oruun(m, w, h, c):
             m.dot(s * (w / 2 - 3.5), -2.2, FOOT + 5 + k * 5, "oru_glow", 0.9)
 
 
-BODY = {"neon": body_neon, "wood": body_wood, "bulbs": body_bulbs, "steel": body_steel, "clean": body_clean, "deco": body_deco,
+def body_slate(m, w, h, c):
+    """A slate in a timber frame, its corners rubbed, chalk on a ledge."""
+    _legs(m, w, h, "bark2")
+    m.block(-w / 2, -1.6, FOOT, w / 2, 2.4, h, c["body"], 0.8)
+    m.box(-w / 2 + 2.2, -2, FOOT + 1.6, w / 2 - 2.2, -1.2, h - 1.8, "opt_iron2")
+    rnd = random.Random(int(w * 5))
+    for _ in range(8):                                                       # where it was wiped
+        x, z = rnd.uniform(-w / 2 + 4, w / 2 - 14), rnd.uniform(FOOT + 3, h - 4)
+        m.box(x, -2.1, z, x + rnd.uniform(5, 11), -1.6, z + 0.5, "opt_iron", only_solid=True)
+    m.block(-w / 2 + 1, -4, FOOT, w / 2 - 1, -1.6, FOOT + 1, c["body"], 0.3)
+    for k, t in enumerate(("fire_white", "fire_yellow", "neon_pink")):
+        m.box(w / 2 - 14 + k * 3.5, -3.4, FOOT + 1, w / 2 - 12 + k * 3.5, -2.6, FOOT + 1.6, t)
+    _lamps(m, w, h, "fire_white", 2)
+
+
+def body_tin(m, w, h, c):
+    """Corrugated sheet, painted by hand and flaking at the edges."""
+    _legs(m, w, h)
+    X, Y, Z = m._grid()
+    ends = 0.8 * np.sin(X * 0.7) + 0.6 * np.sin(X * 0.23 + 2)
+    on = (np.abs(X) < w / 2) & (Z > FOOT) & (Z < h - 0.6 + ends * 0.5)
+    m.fill(on & (Y > -1.5 - 0.5 * (np.floor(X) % 3 == 0)) & (Y < 1.2), c["body"])
+    m.fill(on & (np.floor(X) % 3 == 0) & (Y > -2) & (Y < 0), c.get("body2", c["body"]))
+    flake = np.sin(X * 0.9 + Z * 1.3) * np.sin(Z * 0.8 - X * 0.31) > 0.5
+    m.fill(on & flake & ((np.abs(X) > w / 2 - 5) | (Z > h - 4)) & (Y > -2) & (Y < 1.2), "rusty")
+    m.box(-w / 2 + 3.5, -2, FOOT + 1.4, w / 2 - 3.5, -1, h - 2.4, c["body"])    # beaten flat where the letters go
+    for s in (-1, 1):
+        for z in (FOOT + 3, h - 4):
+            m.dot(s * (w / 2 - 2), -2.4, z, "bare_metal", 0.8)
+    _lamps(m, w, h, c["glow"], 2)
+
+
+def body_paper(m, w, h, c):
+    """A long paper lantern in a dark frame, lit from inside."""
+    _legs(m, w, h, "bark2")
+    m.block(-w / 2, -1.4, FOOT, w / 2, 3, h, c["body"], 1.0)
+    m.box(-w / 2 + 1.5, -1.9, FOOT + 1.4, w / 2 - 1.5, -1, h - 1.4, "window_dim")
+    for x in np.arange(-w / 2 + 1.5, w / 2, (w - 3) / 9.0):                  # its ribs
+        m.box(x - 0.25, -2.1, FOOT + 1.4, x + 0.25, -1.6, h - 1.4, "ochre2")
+    for z in (FOOT + 0.2, h - 1.4):
+        m.box(-w / 2 - 1, -2.8, z, w / 2 + 1, 3, z + 1.3, c["body"])
+    for s in (-1, 1):                                                        # tassels
+        x = s * (w / 2 - 1)
+        m.dot(x, -3, FOOT + 1, "fire_yellow", 0.9)
+        m.box(x - 0.5, -3.3, 0.4, x + 0.5, -2.6, FOOT + 1, "red")
+
+
+BODY = {"slate": body_slate, "tin": body_tin, "paper": body_paper,
+        "neon": body_neon, "wood": body_wood, "bulbs": body_bulbs, "steel": body_steel, "clean": body_clean, "deco": body_deco,
         "scrap": body_scrap, "brood": body_brood, "oruun": body_oruun}
 
 # what a style's letters, trade strip and floor plate are made of, unless its row says so
@@ -799,6 +918,11 @@ LOOK = {
     "brood": {"ink": "neon_red", "side": "red_dark", "glow": "neon_red", "strip": "red_dark", "trade": "fire_white", "slab": "red_dark", "edge": "st_tooth"},
     "oruun": {"ink": "oru_glow", "side": "oru_plum3", "glow": "oru_glow", "strip": "oru_plum3", "trade": "fire_white", "slab": "oru_plum3", "edge": "oru_glow2"},
 }
+LOOK.update({
+    "slate": {"body": "bark", "ink": "fire_white", "side": "opt_iron", "glow": "fire_yellow", "strip": "opt_iron2", "trade": "fire_yellow", "slab": "opt_iron2", "edge": "bark"},
+    "tin": {"body": "teal2", "ink": "fire_white", "side": "soot", "glow": "fire_yellow", "strip": "soot", "trade": "fire_yellow", "slab": "gunmetal2", "edge": "steel2"},
+    "paper": {"body": "bark2", "ink": "red_dark", "side": "bark2", "glow": "fire_yellow", "strip": "bark2", "trade": "fire_yellow", "slab": "bark2", "edge": "red_dark", "plain": True, "mat": "fire_yellow"},
+})
 UNLIT = {"neon_pink": "neon_pink2", "neon_cyan": "neon_cyan2", "neon_red": "neon_red2", "neon_amber": "neon_amber2", "neon_violet": "umbra_violet"}
 
 # name (a "|" breaks the line), what it sells, style, emblem, changes to LOOK
@@ -934,12 +1058,105 @@ SIGNS = [
 ]
 
 
+# --- the great stations' own shops (stations/local_shops.gd): two or three a
+# station, kept by people who live there. The last entry is the floor plate.
+LOCAL = [
+    # the Concord
+    ("FIRST|SHIFT", "COFFEE", "slate", e_cup, {}, "COFFEE, TEA AND BUNS"),
+    ("THE OLD|DOCK", "BAR", "wood", e_bottle, {"body": "blue2", "body2": "corv_navy2", "ink": "fire_white"}, "STOUT, FIZZ AND SOURS"),
+    ("DOCK|DOCTOR", "MEDPENS", "tin", e_med, {"body": "helix_white2", "body2": "vapour", "ink": "red2", "plain": True, "mat": "neon_red"}, "MEDPENS"),
+    ("OVER|THE CUT", "GRILL", "tin", e_flame, {"body": "red_dark", "body2": "red2", "ink": "fire_yellow"}, "SKEWERS OFF THE COALS"),
+    ("THE WARM|SEAM", "BAR", "wood", e_mug, {"ink": "fire_orange"}, "STOUT, FIZZ AND SOURS"),
+    ("MINERS'|STORES", "FIELD SUPPLIES", "steel", e_crates, {"body": "ochre2", "rim": "bark2", "side": "bark2", "strip": "bark2", "slab": "bark2"}, "GRENADES, SHIELD CELLS"),
+    ("THE|THAW", "COFFEE", "clean", e_flake, {"ink": "blue2"}, "HOT DRINKS AND CAKE"),
+    ("SHELF|SOUP", "NOODLES", "tin", e_bowl, {"body": "blue2", "body2": "corv_navy2"}, "NOODLES IN DEEP BOWLS"),
+    ("WOOL &|WADDING", "CLOTHES", "wood", e_spool, {"body": "fabric_oat2", "body2": "fabric_oat", "ink": "red2", "plain": True}, "COATS, HATS, BOOTS"),
+    ("LIGHTFALL|TEA ROOMS", "TEA AND COFFEE", "deco", e_tea, {"body": "teal2", "slab": "teal2", "strip": "corv_navy2"}, "TEA, COFFEE AND CAKE"),
+    ("THE LONG|DUSK", "BAR", "neon", e_bottle, {"glow": "neon_violet", "ink": "neon_amber"}, "COCKTAILS AND STOUT"),
+    ("SILK &|SLIPPERS", "CLOTHES", "deco", e_spool, {"body": "umbra_violet", "slab": "umbra_violet"}, "ROBES AND EVENING WEAR"),
+    ("SPIRES|TEA HOUSE", "TEA AND COFFEE", "clean", e_tea, {"body": "ivory2", "ink": "corv_navy", "glow": "fire_yellow", "strip": "corv_navy"}, "ORBIT TEA AND CAKE"),
+    ("THE SENATE|GRILL", "GRILL", "deco", e_fish, {}, "FISH, CUTLETS, SKEWERS"),
+    ("SEVEN|STARS", "BAR", "wood", e_bell, {"body": "corv_navy", "body2": "corv_navy2", "ink": "fire_yellow"}, "STOUT AND SPRITZ"),
+    ("THE COUNTING|HOUSE", "COFFEE", "deco", e_cup, {"body": "atlas_green2", "slab": "atlas_green2", "strip": "bark2"}, "COFFEE AND STAR CAKE"),
+    ("THE GOLD|RESERVE", "BAR", "bulbs", e_bottle, {"body": "gold2", "panel": "umbra_black", "ink": "fire_yellow", "plain": False, "side": "bark2"}, "VERMOUTH AND STOUT"),
+    ("CLOSE|MARGINS", "BARBER", "clean", e_shears, {"ink": "corv_navy"}, "CUTS, SHAVES, COLOUR"),
+    # the Free Port and Crossroads
+    ("BROKERS'|BOWLS", "NOODLES", "paper", e_bowl, {}, "NOODLES AND DUMPLINGS"),
+    ("LUCKY|BROKER", "BAR", "bulbs", e_dice, {"body": "gold2", "panel": "umbra_black", "ink": "fire_yellow", "plain": False, "side": "red_dark"}, "STOUT, FIZZ AND RUM"),
+    ("THE SILK|EXCHANGE", "CLOTHES", "paper", e_spool, {"body": "red_dark"}, "COATS, SILKS, HATS"),
+    ("FOUR LANES|NOODLES", "NOODLES", "neon", e_bowl, {"glow": "neon_cyan", "ink": "neon_amber"}, "BOWLS AND DUMPLINGS"),
+    ("THE|HALFWAY", "BAR", "slate", e_mug, {"ink": "fire_yellow"}, "STOUT, FIZZ AND RUM"),
+    ("LAYOVER|COFFEE", "COFFEE", "tin", e_cup, {"body": "atlas_green2", "body2": "atlas_green"}, "COFFEE TO TAKE ABOARD"),
+    # the Rustbanner Clans
+    ("THE WAR|CUP", "BAR", "wood", e_mug, {"body": "red2", "body2": "red_dark", "ink": "fire_yellow"}, "STOUT, ALE AND SHOTS"),
+    ("BANNER|ROAST", "GRILL", "tin", e_grill, {"body": "olive2", "body2": "olive", "ink": "fire_yellow"}, "WHOLE ROASTS, SKEWERS"),
+    ("BRAIDS &|BLADES", "BARBER", "scrap", e_shears, {}, "BRAIDS, BEARDS, SHAVES"),
+    ("SMELTERS'|CANTEEN", "NOODLES", "slate", e_bowl, {"ink": "fire_yellow"}, "STEW, NOODLES, SECONDS"),
+    ("THE|QUENCH", "BAR", "steel", e_anvil, {"ink": "neon_cyan", "glow": "neon_cyan"}, "STOUT, ALE AND SHOTS"),
+    ("BURNS &|BREAKS", "MEDPENS", "scrap", e_med, {}, "MEDPENS"),
+    ("FIELD|KITCHEN", "GRILL", "scrap", e_flame, {"ink": "fire_yellow"}, "SAUSAGE AND SKEWERS"),
+    ("THE FIRE|DEVIL", "BAR", "neon", e_flame, {"glow": "neon_red", "ink": "neon_amber"}, "STOUT AND BANNER ALE"),
+    ("THE ASH|LOCKER", "FIELD SUPPLIES", "steel", e_grenade, {"body": "opt_iron2", "rim": "rusty", "side": "soot", "strip": "soot", "slab": "soot"}, "GRENADES, SHIELD CELLS"),
+    ("THE|GRINDSTONE", "BAR", "scrap", e_gear, {"ink": "fire_yellow"}, "STOUT AND BANNER ALE"),
+    ("LOOSE|PLATES", "COFFEE", "scrap", e_loaf, {}, "COFFEE AND SLAB BREAD"),
+    ("KNOCKS|& SCRAPES", "MEDPENS", "tin", e_med, {"body": "olive2", "body2": "olive"}, "MEDPENS"),
+    ("WELDERS'|REST", "COFFEE", "steel", e_cup, {"body": "rusty", "rim": "war_gun2", "side": "soot"}, "BOILER TEA AND COFFEE"),
+    ("HULL|AND SPIT", "GRILL", "tin", e_grill, {"body": "gunmetal", "body2": "war_gun2", "ink": "fire_orange"}, "SAUSAGE AND SKEWERS"),
+    ("THE SPARE|RIVET", "BAR", "scrap", e_rivet, {"ink": "fire_yellow"}, "STOUT AND SHOTS"),
+    # the open lanes, and nobody's space
+    ("THE|PITHEAD", "COFFEE", "wood", e_loaf, {}, "COFFEE AND FRESH BREAD"),
+    ("BOTH|ENDS", "GRILL", "slate", e_grill, {"ink": "fire_orange"}, "SKEWERS, BURGERS, RIBS"),
+    ("THE DEEP|END", "BAR", "tin", e_lantern, {"body": "bark2", "body2": "bark", "ink": "fire_yellow"}, "STOUT, FIZZ AND SOURS"),
+    ("SMALL|CHANGE", "COFFEE", "tin", e_loaf, {"body": "ochre2", "body2": "ochre", "ink": "fire_white"}, "COFFEE, TEA AND BUNS"),
+    ("THE TOLL|KEEPER", "BAR", "wood", e_bell, {}, "STOUT, FIZZ AND SOURS"),
+    ("QUEUE|NOODLES", "NOODLES", "paper", e_bowl, {"body": "bark"}, "NOODLES AND HOTPOT"),
+    ("STAFF|CANTEEN", "COFFEE", "clean", e_cup, {"ink": "opt_iron2", "glow": "neon_amber", "strip": "opt_iron2", "trade": "fire_yellow"}, "COFFEE, TEA AND BUNS"),
+    ("SEVERANCE", "BAR", "tin", e_mug, {"body": "opt_iron", "body2": "opt_iron2", "ink": "fire_yellow"}, "STOUT, FIZZ AND SOURS"),
+    ("FIRST AID|ROOM", "MEDPENS", "clean", e_med, {"ink": "red2", "glow": "neon_amber", "strip": "opt_iron2"}, "MEDPENS"),
+    ("SECOND|HELPING", "COFFEE", "wood", e_loaf, {"body": "umbra_violet", "body2": "corv_navy2"}, "COFFEE, TEA AND BUNS"),
+    ("LOOP|NOODLES", "NOODLES", "neon", e_bowl, {"glow": "neon_violet", "ink": "neon_cyan"}, "NOODLES AND HOTPOT"),
+    ("YESTERDAY'S", "BAR", "slate", e_mug, {}, "STOUT, FIZZ AND SOURS"),
+    ("UNDER|THE ARCH", "COFFEE", "slate", e_cup, {}, "COFFEE, TEA AND BUNS"),
+    ("THE PALE|GLASS", "BAR", "clean", e_bottle, {"ink": "umbra_violet", "glow": "neon_violet"}, "STOUT, FIZZ AND SOURS"),
+    ("DIGGERS'|POT", "NOODLES", "wood", e_bowl, {}, "HOTPOT AND NOODLES"),
+    ("NIGHT|WATCH", "COFFEE", "steel", e_cup, {"body": "corv_navy2", "rim": "war_gun", "side": "umbra_black", "strip": "umbra_black", "slab": "umbra_black"}, "COFFEE, TEA AND BUNS"),
+    ("LONG NIGHT|NOODLES", "NOODLES", "paper", e_lantern, {}, "NOODLES AND HOTPOT"),
+    ("STATIC", "BAR", "neon", e_eye, {"glow": "neon_cyan"}, "STOUT, FIZZ AND SOURS"),
+    # Gallows Rock
+    ("THE LOW|LANTERN", "BAR", "paper", e_lantern, {"body": "umbra_black"}, "STOUT AND RUM"),
+    ("STRING LIGHT|NOODLES", "NOODLES", "bulbs", e_bowl, {"body": "umbra_black", "panel": "umbra_black2", "ink": "neon_amber", "plain": False, "side": "bark2"}, "NOODLES AND STEW"),
+    ("NO FORMS|CLINIC", "MEDPENS", "tin", e_med, {"body": "opt_iron2", "body2": "opt_iron", "ink": "neon_red", "glow": "neon_red"}, "MEDPENS"),
+]
+SIGNS += [r[:5] for r in LOCAL]
+
+# What the plate in the floor says: what is sold, by the board's trade line,
+# or for one shop by its name.
+GOODS = {
+    "JOBS AND BOUNTIES": "HUNTS, RESCUES, RAIDS", "NO QUESTIONS": "BUYING AND SELLING", "SMALL SHIPS": "SHIPS AND INSURANCE", "FINES AND WARRANTS": "PAY A FINE HERE",
+    "COFFEE": "COFFEE AND LOCAL BAKES", "NOODLES": "NOODLES, LOCAL BOWLS", "GRILL": "SKEWERS, LOCAL GRILLS", "BAR": "STOUT AND LOCAL POURS",
+    "COMBAT STIMS": "SPEED, FOCUS, STRENGTH", "GRENADES AND SHIELD CELLS": "FIELD SUPPLIES", "BARBER": "HAIR, BEARDS, COLOUR", "CLOTHES": "COATS, BOOTS, HATS",
+    "HELMETS": "VISORS, SEALED HELMS", "ARMOUR": "LIGHT TO HEAVY PLATE", "MEDPENS": "HEALTH IN A PEN", "FLIGHT UPGRADES": "ENGINES, HOLDS, GUNS",
+    "MINING UPGRADES": "BEAMS, OPTICS, DRONES", "DRILLS AND SCANNERS": "LASERS AND TRACTORS", "ENGINES AND REACTORS": "HOLDS, COOLING, BAYS", "SHIP GUNS": "MISSILES AND FLARES",
+    "DRONES": "MINERS AND FLEET CRAFT", "BASE KITS": "ROOMS AND MACHINES", "HAULERS AND CREWS": "HIRE BY THE RUN", "COMPANION BOTS": "PETS AND HELPERS",
+    "BOTS": "COMPANION BOTS", "PLANTS AND FURNITURE": "FOR SHIP AND BASE", "SHIP PAINT": "COLOURS AND LIVERIES", "PAINT": "NEW COLOURS FOR HULLS", "EVERY HULL": "SHIPS FULL SIZE",
+    "SHIP AUCTIONS": "BID IN PERSON", "GUNS": "PISTOLS, RIFLES, AMMO", "LIVING GUNS": "SPITTERS AND SPINES", "QUIET GUNS": "SILENCED, LONG RANGE", "ENERGY GUNS": "BEAMS AND CELLS",
+    "PRECISION GUNS": "LONG RIFLES, OPTICS", "GUNS MADE HERE": "PISTOLS AND RIFLES", "NO NUMBERS": "GUNS AND AMMO", "WHAT THE COOKS EAT": "STEW AND NOODLES", "NO TICKETS": "BUYING AND SELLING",
+    "THINGS FOR YOUR BASE": "FURNITURE, BARELY USED", "TEA AND BUNS": "ORBIT TEA, COFFEE, CAKE", "GRENADES": "AND SHIELD CELLS", "FOOD": "JELLY AND SKEWERS",
+    "DIG AND SCOOP": "DRILLS AND ORE BAYS", "GUNS FIRST": "TURRETS AND ARMOUR", "BIG HOLDS": "FREIGHT AND TOWING", "LONG RANGE": "TANKS AND SCANNERS",
+    "SALVAGE AND RESCUE": "CUTTERS AND CLAWS", "SMALL AND FAST": "GUNS AND ENGINES", "BOARD FROM THE GATES": "DESTROYERS AND UP",
+    "ORUUN FOOD": "REED BROTH, WARM BREAD", "INSTRUMENTS": "MADE AND MENDED", "CONTRACTS": "WORK FOR THE KITH", "STORIES": "SIT AND LISTEN",
+    "JOBS FOR OUTSIDERS": "HUNTS, RESCUES, RAIDS", "JELLY AND SOUP": "BOWLS AND JELLY", "CARAPACE AND GRUBS": "CHARRED OR RAW", "GLOW SAP": "BITTERS AND SAP",
+}
+GOODS.update({"THE GREAT|CHIME": "THE GREAT CHIME", "THE|LAMP": "THE LAMP"})      # places with no board: the floor names them
+GOODS.update({r[0]: r[5] for r in LOCAL})
+
+
 # ==================================================================== build
 
 
 def full_name(name):
     """The name as the game spells it, for the slug."""
-    return {"THE QUARTER|MASTER": "THE QUARTERMASTER", "GRAV|GRILL": "GRAV-GRILL", "MEDI|SPARK": "MEDI-SPARK"}.get(name, name.replace("|", " "))
+    return {"THE QUARTER|MASTER": "THE QUARTERMASTER", "GRAV|GRILL": "GRAV-GRILL", "MEDI|SPARK": "MEDI-SPARK", "THE TOLL|KEEPER": "THE TOLLKEEPER"}.get(name, name.replace("|", " "))
 
 
 def build_sign(name, trade, style, emblem, change, lit=True):
@@ -1026,15 +1243,19 @@ def _rainbow(m, s, a, tx, z, y, mats, n, face, cap):
         m.g[i0 + q, j, k0 + a.shape[0] - 1 - r] = V.M[mats[(ink[q] + n) % len(mats)]]
 
 
+def goods(name, trade):
+    """What the plate in the floor says: never the name on the board."""
+    return GOODS.get(name, GOODS.get(trade, trade))
+
+
 def build_mat(name, trade, style, emblem, change):
-    """The name in the floor: a low plate with lit letters under glass."""
+    """What is sold, in the floor: a low plate with lit letters under glass."""
     c = dict(LOOK[style], **change)
     c.setdefault("ink", c["glow"])
     face = c.get("face", "bold")
     ink = c["ink"] if c["ink"] not in ("corv_navy", "red2", "teal2", "opt_iron2", "blue2") else c["glow"]
     ink = c.get("mat", ink)
-    whole = full_name(name)
-    a, cap = fit(whole, WIDE - 10, 9.5, face)
+    a, cap = fit(goods(name, trade), WIDE - 10, 7.0, face)
     w = math.ceil(a.shape[1] / 2.0) + 12
     w += w % 2
     d = 15

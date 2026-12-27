@@ -253,6 +253,16 @@ func test_finale_retry():
 	ok(s != null and str(s.captain.name) == g.people.name_of("sorrel") and str(s.mission.foe) == "guard", "the Archivist waits aboard the Reliquary")
 	s.SiteFinale.special(s, s.captain)
 	ok(str(s.fin.haz[0].kind) == "lance", "with a relic lance")
+	s.fin.phase = "bridge"
+	s.captain.stagger = 0.0
+	var was: Vector2 = s.captain.p
+	ok(s.SiteFinale.boss(s, s.captain, 0.1) and s.captain.p == was and is_equal_approx(float(s.captain.face), float(s.fin.face)), "they stand still behind it, turned to where it goes")
+	s.captain.p = s.player.p + Vector2(60, 0)
+	s.fin.haz.clear()
+	s.SiteFinale.special(s, s.captain)
+	for i in range(12):
+		s.SiteFinale._hazards(s, 0.1)
+	ok(s.fin.haz.is_empty() and s.fin.scars.marks.scars.size() > 0, "the mark on the floor comes after it")
 	s.leave()
 
 ## Every frame of the 3D explosions is there, and each fleet's flagship has

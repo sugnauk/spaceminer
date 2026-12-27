@@ -6,6 +6,7 @@ const Plans := preload("res://src/stations/station_plans.gd")
 const Shapes := preload("res://src/stations/station_shapes.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
+const LocalShops := preload("res://src/stations/local_shops.gd")
 const Signs := preload("res://src/stations/shop_signs.gd")
 const LairDeck := preload("res://src/stations/lair_deck.gd")
 const MotherDeck := preload("res://src/stations/mother_deck.gd")
@@ -24,7 +25,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
+	return [test_plans, test_decks, test_slants, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -53,6 +54,40 @@ func _tube(more := {}):
 	o.merge(more, true)
 	ex._swap(ex.hall_scene(o), o)
 	return ex.node
+
+## Round decks have slanted walls: nobody gets through one, and you slide along it.
+func test_slants():
+	for key in ["kepler", "clan_hold", "vharr_hive", "free_port"]:
+		var room = _enter(key)
+		var l: Array = room.cuts[0]
+		ok(l.size() > 8 and l.any(func(s): return s.back) and l.any(func(s): return not s.back), "%s: slanted walls at the back and the front" % key)
+		var gr = room.FLOORS[0].grid
+		ok(range(room.row_of.size()).all(func(y): return range(room.row_of[y].length()).all(func(x): return room.row_of[y][x] in [" ", "#"] or gr.at(x, y) != 0)), "%s: they leave nothing of the plan outside" % key)
+		ok(l.all(func(s): return not s.props.is_empty() and s.props.all(func(pr): return room.vox.has_sprite(pr[0].get_slice("#", 2)))), "%s: every one of them stands" % key)
+		var held := true
+		var slid := 0
+		var tried := 0
+		for s in l:
+			var x: float = s.x + s.n * 0.5
+			var up := -1.0 if s.back else 1.0
+			var p: Vector2 = room.at(0, x, room.DeckSlants.line(s, x)) - Vector2(0, up * (6.0 + 7.0 * absf(s.slope)))
+			held = held and room.blocked(p + Vector2(0, up * 14.0), 7.0) and room.blocked(p + Vector2(0, up * 24.0), 7.0)
+			if room.blocked(p, 7.0):
+				continue                       # something stands there
+			tried += 1
+			room.player.p = p
+			var q := p
+			for i in range(30):
+				var step: Vector2 = room.slide(q, Vector2(0, up * 1.5))
+				if room.blocked(q + step, 7.0):
+					break
+				q += step
+				held = held and (q.x < s.x * T or q.x > (s.x + s.n) * T or (q.y - room.at(0, 0, room.DeckSlants.line(s, q.x / T)).y) * up < 0.0)
+			if absf(q.x - p.x) > 4.0:
+				slid += 1
+		ok(held, "%s: nobody gets through a slanted wall" % key)
+		ok(tried > 3 and slid * 10 >= tried * 7, "%s: walking into one takes you along it (%d of %d)" % [key, slid, tried])
+	_off()
 
 func _off():
 	g.exchange._unmount()
@@ -492,6 +527,9 @@ func test_shop_signs():
 			names.append(str(z.name))
 	for h in Items.GunData.HOUSES:
 		names.append(str(Items.GunData.HOUSES[h].name))
+	for key in LocalShops.SHOPS:
+		for k in LocalShops.SHOPS[key]:
+			names.append(str(LocalShops.SHOPS[key][k][0]))
 	for fac in MotherDeck.SIGNS:
 		for k in MotherDeck.SIGNS[fac]:
 			names.append(str(MotherDeck.SIGNS[fac][k][0]))
@@ -526,6 +564,33 @@ func test_shop_signs():
 	var before := {"p": Vector2(med.get_center().x, med.end.y + 6.0), "z": room.shop_z(z0) + 30.0, "fl": room.zone_floor(z0)}
 	before["covers"] = room.shop_signs._covers(before)
 	ok(room.shop_signs.aside(before, med.get_center()) and not room.shop_signs.aside(before, before.p + Vector2(0, 60)), "a sign steps aside while you are in the shop behind it")
+	_off()
+
+## Each great station has two or three shops of its own among the chains, on
+## their own floor, and its own stalls; the Swarm's and your own stations don't.
+func test_local_shops():
+	var bad: Array = []
+	var seen := {}
+	for key in LocalShops.SHOPS:
+		var own: Dictionary = LocalShops.SHOPS[key]
+		if g.db.system_by_key(key) < 0 or own.size() < 2 or own.size() > 3 or not FileAccess.file_exists("res://assets/voxel/%s.json" % LocalShops.stall(key)):
+			bad.append(key)
+		for z in own:
+			if Items.zone_index(z) < 0 or seen.has(own[z][0]):
+				bad.append(own[z][0])
+			seen[own[z][0]] = true
+	ok(bad.is_empty(), "%d shops only one station has %s" % [seen.size(), str(bad)])
+	var chains := Items.ZONES.map(func(z): return str(z.name))
+	for key in ["clan_hold", "narrows"]:
+		var room = _enter(key)
+		var shut: Array = LocalShops.SHOPS[key].keys().filter(func(z): return not room.zone_open(Items.zone_index(z)))
+		var wrong: Array = LocalShops.SHOPS[key].keys().filter(func(z): return room.shop_sign(Items.zone_index(z))[0] != LocalShops.SHOPS[key][z][0] or Items.title(g, Items.zone_index(z))[0] != LocalShops.SHOPS[key][z][0] or room.depth.shops.laid(Items.zone_index(z)) != LocalShops.floor_of(room.kit))
+		ok(shut.is_empty() and wrong.is_empty(), "%s: its own shops are open under their own names %s %s" % [key, str(shut), str(wrong)])
+		var kept := range(Items.ZONES.size()).filter(func(z): return room.zone_open(z) and chains.has(str(room.shop_sign(z)[0]))).size()
+		ok(kept >= 8, "%s: the chains are still there (%d)" % [key, kept])
+		ok(not room.props[0].any(func(q): return str(q[0]) == "vx_city_stall"), "%s: no striped stall from elsewhere" % key)
+	var hive = _enter("vharr_hive")
+	ok(hive.local_key() == "", "the Swarm keeps its own names")
 	_off()
 
 # ----------------------------------------------------------- people's days

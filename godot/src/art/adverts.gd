@@ -436,7 +436,7 @@ static func arrow(c: Dictionary, x: int, y: int, d: Vector2, r: int, col: String
 static func paint(spec: Dictionary, w: int, h: int) -> Dictionary:
 	match str(spec.t):
 		"ship": return _product(spec, w, h, "ship:" + str(spec.key), Copy.MAKERS.get(spec.maker, Copy.MAKERS.Optimus), str(spec.maker))
-		"food": return _product(spec, w, h, "food:" + str(spec.key), Copy.FOOD_COL.get(spec.zone, Copy.FOOD_COL.cafe), str(Copy.FOOD_SHOPS.get(spec.zone, "")))
+		"food": return _product(spec, w, h, "food:" + str(spec.key), Copy.FOOD_COL.get(spec.zone, Copy.FOOD_COL.cafe), str(spec.get("shop", Copy.FOOD_SHOPS.get(spec.zone, ""))))
 		"gun": return _product(spec, w, h, "gun:" + str(spec.key), Copy.HOUSE_COL.get(spec.house, Copy.HOUSE_COL.kessler), str(spec.maker))
 		"shop": return _shop(spec, w, h)
 		"vote": return _vote(spec, w, h)

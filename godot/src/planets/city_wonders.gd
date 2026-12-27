@@ -23,7 +23,7 @@ const OF_CITY := {
 	"city_grindstone": [["gears", "show", Vector2(64, 60)]],
 	"city_keelhaven": [["yacht", "show", Vector2(64, 40)]],
 	"city_terra": [["bells", "show", Vector2(64, 60)]],
-	"city_prime": [["hover", "show", Vector2(64, 60)]],
+	"city_prime": [["hover", "show", Vector2(64, 60)], ["leviathan", "show", Vector2(94, 118)]],
 	"city_tollgate": [["tune", "show", Vector2(64, 60)]],
 	"city_lastshift": [["plot", "show", Vector2(64, 60)]],
 	"city_hollowlight": [["dig", "port", Vector2(64, 60)]],

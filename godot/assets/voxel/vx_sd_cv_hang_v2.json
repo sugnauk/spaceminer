@@ -1,11 +1,12 @@
 {
  "name": "vx_sd_cv_hang_v2",
  "voxel": 1.5,
- "w": 22,
- "h": 7,
+ "w": 42,
+ "h": 12,
  "pad": 1,
- "depth": 16,
+ "depth": 30,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

@@ -13,6 +13,7 @@ extends "res://src/stations/deck_room.gd"
 ## Gallows Rock is a hollowed rock, not one of these: it keeps exchange.gd.
 
 const Plans := preload("res://src/stations/station_plans.gd")
+const Outline := preload("res://src/stations/station_outline.gd")
 const Courts := preload("res://src/stations/deck_courts.gd")
 const Corners := preload("res://src/stations/card_corners.gd")
 const Marks := preload("res://src/stations/station_marks.gd")
@@ -346,7 +347,7 @@ func _lay_floor(f: int):
 	for y in range(gr.h):
 		for x in range(gr.w):
 			if gr.at(x, y) == Grid.VOID:
-				if ch(x, y) == "#":       # the hull's own rim, outside the walls
+				if ch(x, y) == "#" and not DeckSlants.beside(gr, x, y):       # the hull's own rim, outside the walls
 					add_static("vx_sm_roof" + ("_v2" if Vary.cell_hash(x, y, 8) % 9 == 0 else ""), at(f, x + 0.5, y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + y * T)
 				continue
 			if gr.model(x, y).begins_with("channel"):
@@ -453,6 +454,9 @@ func on_track(p: Vector2) -> bool:
 
 func wall_bays() -> bool:
 	return true
+
+func outline() -> Array:
+	return Outline.CORNERS.get(str(plan.get("shape", shape)), [])
 
 ## The wall a shop that opens south backs onto; the others have a ledge.
 func _shell(z: int):
@@ -945,6 +949,10 @@ func _fill():
 				continue              # a crown there would hide the shop
 			_thing(kind, p)
 
+## Its own shops (local_shops.gd); the Swarm's have names of their own.
+func local_key() -> String:
+	return great_key()
+
 ## Something grown: a tree, or what the station grows instead.
 func _tree(p: Vector2):
 	match kit:
@@ -971,7 +979,7 @@ func _thing(kind: String, p: Vector2):
 		"tree":
 			_tree(p)
 		"stall", "cart_food":
-			add_prop("vx_city_stall" if kind == "stall" else "vx_city_foodcart", p, ZONE_SLOT + int(p.x) % 6, 0.0, Vector2(44, 24))
+			add_prop(LocalShops.stall(local_key()) if kind == "stall" else "vx_city_foodcart", p, ZONE_SLOT + int(p.x) % 6, 0.0, Vector2(44, 24))
 			lamp(p + Vector2(0, 16))
 			for s in [-10.0, 12.0]:
 				add_spot("watch", p + Vector2(s, 24), -PI * 0.5, 0)

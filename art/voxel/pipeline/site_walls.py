@@ -14,6 +14,8 @@ vx_sw_ds_hall, vx_sw_fc_hall  bays for sites whose walls are the station's
                               (+ _v2, _v3, each also in _white)
 Stations (deck_room.gd), and in every region kit (_white, _clan, ...):
 vx_sw_hall_bay, _v2, _v3, _v4 three tiles of the 24 high back wall
+vx_sw_hall_pair, vx_sw_hall_nook  two tiles and one, for walls that go in steps
+                              (+ _v2 .. _v5 each)
 """
 import math
 import os
@@ -672,6 +674,163 @@ def build_hall(v):
     return m
 
 
+# Walls that go in steps, on stations with round decks, are one or two tiles
+# wide. h: half the opening, 11 or 26.
+
+
+def step_shell(n):
+    m = model(n * 32, 28, 55)
+    for i in range(n):
+        put(m, W._wall_back(), i * 32 - (n - 1) * 16)
+    e, p = n * 16, 4 if n == 1 else 5
+    for x0 in (-e, e - p):
+        m.box(x0, -8, 0, x0 + p, 4, 49, "gunmetal")
+        m.box(x0, -9, 0, x0 + p, -8, 7, "gunmetal2")
+        m.box(x0 + p // 2, -9, 12, x0 + p // 2 + 1, -8, 40, "cyan_dim")
+        m.box(x0, -9, 42, x0 + p, -8, 45, "orange")
+    m.box(-e, -7, 46, e, 4, 52, "gunmetal2")
+    m.box(-e, -8, 47, e, -7, 50, "orange")
+    m.box(-e, -7, 52, e, 4, 53, "steel2")
+    m.box(2 - e, -2, 53, e - 2, 0, 54, "copper")
+    return m
+
+
+def step_green(m, rnd, h):
+    opening(m, -h, h, 8, 44, "gunmetal2", 7)
+    frame(m, -h, h, 8, 44, "white2", F)
+    m.box(-h, F - 3, 6, h, F + 5, 13, "wood_warm2")                     # a trough that stands out a little
+    m.box(-h, F - 3, 11, h, F - 2, 13, "wood_warm")
+    for x in range(-h + 3, h, 6):
+        rod(m, x, 0, 13, 43, 0.6, "wood_warm2")
+    blobs = []
+    for k in range(h):
+        x = rnd.uniform(-h + 2, h - 2)
+        blobs.append(((x, rnd.uniform(-5, -1), 15 + abs(rnd.gauss(0, 12)) % 25), (rnd.uniform(2.6, 5), 3, rnd.uniform(2.4, 4.6))))
+    for x in (-h * 0.6, h * 0.5):                                       # and over its edge
+        blobs.append(((x, F - 2, 11), (3, 2, 4)))
+    leaves(m, blobs, 40 + h)
+    for _ in range(h):
+        x, z = rnd.uniform(-h + 2, h - 3), rnd.uniform(15, 36)
+        m.box(x, -8, z, x + 1.4, -6.6, z + 1.4, rnd.choice(("ivory", "solar_line", "fabric_rust")))
+    m.box(2 - h, -4, 42, h - 2, -2, 44, "window_dim")
+
+
+def step_window(m, rnd, h):
+    X, Y, Z = m._grid()
+    if h < 20:                                                          # a porthole, bolted in
+        d = np.hypot(X, (Z - 27) / 1.3)                                 # taller than wide: one looks down on it
+        m.fill((d < 13) & (Y < F + 3), 0)
+        m.fill((d < 13) & (Y > F + 1) & (Y < F + 3), "umbra_black2")
+        m.fill((d >= 11) & (d < 14) & (Y > F - 2) & (Y < F + 1), "white2")
+        m.fill((d >= 13) & (d < 14) & (Y > F - 2) & (Y < F + 1), "steel")
+        for k in range(8):
+            a = k * math.tau / 8 + 0.39
+            m.ellipsoid((12.3 * math.cos(a), F - 2, 27 + 16 * math.sin(a)), (0.9, 0.9, 0.9), "gunmetal")
+        pane = (d < 11) & (Y > F + 1) & (Y < F + 2)
+        q = np.hypot(X + 9, Z - 10)
+        r, z0, z1 = 16, 14, 40
+        m.box(-9, F - 4, 6, 9, F + 2, 8, "steel")                       # a ledge under it
+    else:
+        opening(m, -h, h, 11, 44, "dark", 8)
+        pane = (Y > 1) & (Y < 2) & (np.abs(X) < h) & (Z > 11) & (Z < 44)
+        m.fill(pane, "umbra_black2")
+        q = np.hypot(X + 12, Z + 4)
+        r, z0, z1 = 31, 13, 43
+    m.fill(pane & (q < r), "blue2")
+    m.fill(pane & (q < r) & (q > r - 1.6), "vapour")
+    m.fill(pane & (q < r - 3) & (np.sin(Z * 0.7 + np.sin(X * 0.2) * 2) > 0.7), "solar_line")
+    m.fill(pane & (q < r - 3) & (np.sin(X * 0.3 + 1) + np.cos(Z * 0.4) > 1.2), "teal2")
+    y0 = F + 1 if h < 20 else 1
+    i0 = m.sy // 2 + y0
+    for _ in range(h * 2):
+        x, z = rnd.randint(-h, h - 1), rnd.randint(z0, z1 - 1)
+        if m.g[m.sx // 2 + x, i0, z] == M["umbra_black2"]:
+            m.box(x, y0, z, x + 1, y0 + 1, z + 1, rnd.choice(("lamp_white", "solar_line")))
+    if h >= 20:
+        frame(m, -h, h, 11, 44, "white2", F)
+        m.box(-1, -3, 11, 1, 2, 44, "gunmetal")
+        m.box(-h - 2, F - 3, 9, h + 2, F + 6, 12, "steel")              # a sill to sit on
+        for x, mat in ((-h + 3, "fabric_oat"), (h - 17, "fabric_rust")):
+            m.box(x, F - 2, 12, x + 14, F + 3, 14, mat)
+
+
+def step_works(m, rnd, h):
+    opening(m, -h, h, 8, 44, "dark", 8)
+    X, Y, Z = m._grid()
+    for z, mat, r in ((38, "steel", 2.6), (31, "copper", 1.8)):
+        bar(m, -h - 1, h + 1, -1, z, r, mat)
+        for x in range(-h + 5, h, 14):
+            m.fill((X > x) & (X < x + 2) & (np.hypot(Y + 1, Z - z) < r + 1), "gunmetal")
+    for x in ((4,) if h < 20 else (-6, 19)):                            # a riser and its wheel
+        rod(m, x, -1, 8, 31, 1.8, "copper")
+        ring(m, x, 22, 2.6, 4.6, -6.5, -5, "war_red")
+        m.box(x - 0.7, -6.5, 18, x + 0.7, -4, 26, "war_red")
+    for x in ((-9,) if h < 20 else (-22, 4)):                           # a pump with its dial
+        m.box(x, -4, 8, x + 9, 1, 27, "gunmetal")
+        m.box(x + 1, -5, 10, x + 8, -4, 13, "gunmetal2")
+        ring(m, x + 4.5, 21, 0, 3.2, -5, -4, "ivory")
+        line3(m, (x + 4.5, -5.4, 21), (x + 6, -5.4, 23), "war_red")
+        m.box(x + 1, -5, 15, x + 2, -4, 16, "lamp_green")
+        m.box(x + 3, -5, 15, x + 4, -4, 16, "lamp_amber")
+    frame(m, -h, h, 8, 44, "gunmetal", F)
+    m.box(2 - h, -3, 42, h - 2, -1, 44, "window_dim")
+
+
+def step_seat(m, rnd, h):
+    opening(m, -h, h, 0, 42, "wood_warm2", 9)
+    for x in range(-h, h, 4):
+        m.box(x, 3, 13, x + 1, 4, 42, "bark")
+    m.box(-h, -5, 0, h, 3, 9, "wood_warm2")
+    m.box(1 - h, -6, 9, h - 1, 3, 12, "fabric_rust")
+    for x, mat in (((-4, "fabric_oat"),) if h < 20 else ((-19, "fabric_oat"), (-3, "fabric_sage"), (18, "teal2"))):
+        m.box(x - 4, -2, 12, x + 5, 1, 19, mat)
+    X, Y, Z = m._grid()
+    for x, w, t, a, b in (((-9, 11, 11, "corv_navy", "gold2"),) if h < 20 else ((-21, 14, 12, "teal2", "ivory2"), (-2, 11, 14, "rust2", "ochre"))):
+        m.box(x - 1, 1, 21, x + w + 1, 3, 23 + t, "brass")
+        m.box(x, 0, 22, x + w, 2, 22 + t, a)
+        m.fill((Y > 0) & (Y < 1) & (np.hypot(X - x - w * 0.6, Z - 22 - t * 0.55) < t * 0.28), b)
+        m.fill((Y > 0) & (Y < 1) & (X > x) & (X < x + w) & (Z > 22) & (Z < 24.5 + np.sin(X * 0.6) * 1.2), b)
+    frame(m, -h, h, 2, 42, "wood_warm", F)
+    m.box(-h, F, 0, h, F + 1, 2, "gunmetal")
+    rod(m, h - 5, -2, 34, 42, 0.6, "brass")
+    m.ellipsoid((h - 5, -2, 33), (3.2, 3, 3), "lamp_amber")
+    m.box(2 - h, 0, 40, h - 2, 2, 42, "window_dim")
+
+
+def step_stores(m, rnd, h):
+    """Shelves behind a half open shutter: what a deck needs to hand."""
+    opening(m, -h, h, 4, 44, "gunmetal2", 9)
+    for z in (4, 16, 28):
+        m.box(-h, -4, z, h, 3, z + 1, "steel")
+        x = 1 - h
+        while x < h - 4:
+            w = min(rnd.randint(4, 8), h - 1 - x)
+            t = rnd.randint(5, 9)
+            mat = rnd.choice(("ochre", "teal2", "rust2", "ivory2", "steel2", "wood_warm"))
+            if rnd.random() < 0.3:                                      # a bottle
+                rod(m, x + 2, -1, z + 1, z + t + 1, 1.8, mat)
+                m.box(x + 1, -2, z + t + 1, x + 3, 0, z + t + 2, "steel")
+            else:
+                m.box(x, -3, z + 1, x + w, 2, z + 1 + t, mat)
+                m.box(x, -3.9, z + t - 1, x + w, -3, z + t, "gunmetal")
+                m.box(x + 1, -4, z + 2, x + 3, -3, z + 4, "ivory")
+            x += w + 1
+    for z in range(39, 45):                                             # the shutter, rolled up
+        m.box(-h, -5 if z % 2 else -4, z, h, -2, z + 1, "steel2" if z % 2 else "gunmetal")
+    m.box(-h, -6, 38, h, -3, 39, "orange")
+    frame(m, -h, h, 4, 44, "gunmetal", F)
+    m.box(-h, 1, 36, h, 2, 37, "lamp_amber")
+
+
+STEPS = (step_green, step_window, step_works, step_seat, step_stores)
+
+
+def build_step(v, n):
+    m = step_shell(n)
+    STEPS[v](m, random.Random(400 + v * 7 + n), 11 if n == 1 else 26)
+    return lights(m, *(((0, -8),) if n == 1 else ((-16, -8), (16, -8))))
+
+
 def build_site_hall(st, v):
     """A mission site's bay on the 24 high wall some hand-drawn sites have."""
     m = hall_shell()
@@ -890,12 +1049,16 @@ for _st in LOOK:
         MODELS["vx_sw_%s_crown%s" % (_st, suf(_v))] = lambda s=_st, v=_v: build_crown(s, v)
 for _v in range(3):
     MODELS["vx_sw_cv_bay" + suf(_v)] = lambda v=_v: build_cave_bay(v)
-for _v in range(4):
-    _n = "vx_sw_hall_bay" + suf(_v)
-    MODELS[_n] = lambda v=_v: build_hall(v)
+_HALL = {"vx_sw_hall_bay" + suf(_v): (lambda v=_v: build_hall(v)) for _v in range(4)}
+for _w, _t in (("pair", 2), ("nook", 1)):
+    for _v in range(5):
+        _HALL["vx_sw_hall_%s%s" % (_w, suf(_v))] = lambda v=_v, n=_t: build_step(v, n)
+for _n in _HALL:
+    MODELS[_n] = _HALL[_n]
     MODELS[_n + "_white"] = I.whiten(MODELS[_n], {"umbra_black": "ivory2"})
     for _kit, _swap in I.REGION_KITS.items():
-        MODELS["%s_%s" % (_n, _kit)] = I.recolour(MODELS[_n], _swap)
+        if _kit != "hive" or "bay" in _n:                               # the Vharr have walls of their own
+            MODELS["%s_%s" % (_n, _kit)] = I.recolour(MODELS[_n], _swap)
 for _st in ("ds", "fc"):
     for _v in range(3):
         _n = "vx_sw_%s_hall%s" % (_st, suf(_v))
