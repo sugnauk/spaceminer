@@ -688,7 +688,9 @@ The second peaceful people: broad, green, leaves for hair (stage 2 of 4: people,
 `godot/src/arcade/`, `g.arcade`, save `S.arcade {best, tried, pool: [won, lost]}`. For fun: free, and they pay nothing.
 
 - **A new game**: one file like `swarm.gd` (`NAME, HOW, LAP, SIZE, GUN`, `score, wave, lives, over, heard`, `start(seed)`, `step(dt, stick, fire)`, `demo()` that plays it, `draw(ci)`) and a row in `arcade.gd` `GAMES`; its model in `art/voxel/pipeline/arcade.py`, its lamp colour in `spots.gd` `GLOW`. `heard` names play as `ar_<name>` (`tools/sound_arcade.py`, `audio.gd` `REAL`). Our own names and creatures only, never those of a real game.
-- **A new place**: a row in `spots.gd` `AT`, few and far between. It finds its own spot by the bar or the lamps; give tiles from the bar's corner if that looks wrong, and look at it with `sign_shot.gd`.
+- **On the maps**: `area_map.gd _play()` lists a scene's `games` (`spots.gd on_map()`) and a station's Broadside tables (`corners`) as points of kind `game`, in the list "Games". A new thing to play belongs there too.
+- **Fixed ones**: `spots.gd put()`, for a scene that knows the spot: the row at Gallows Rock (`exchange.gd build_food()`) and an `ar_KIND` piece in `deck_south.gd`.
+- **A new place**: a row in `spots.gd` `AT` (station, `city_`, `outpost_`), few and far between. It finds its own spot by the bar or the lamps; give tiles from the bar's corner if that looks wrong, and look at it with `sign_shot.gd`.
 - `start()` counts the wave up, so make a new instance for each game. Lamp colours on the models are dim on purpose: bright ones wash out to white.
 - Touch goes through `_input` with real finger numbers; both screens are in the group `pad_surface`, which keeps the walking pad off them.
 - Suites can't `await`: the runner doesn't wait for them.

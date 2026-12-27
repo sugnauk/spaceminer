@@ -10,6 +10,7 @@ extends "res://src/stations/site_art.gd"
 ## middle), y down from the walkway's south edge, one function a style.
 ## Not at your base or on an outside mooring.
 
+const Spots := preload("res://src/arcade/spots.gd")
 const DRAWN := 94
 const NAMES := {"white": "Arrivals hall", "clan": "Breakers' yard", "hive": "Brood chambers", "gilt": "Bazaar", "yard": "Garage and canteen", "dark": "Container alleys"}
 
@@ -175,7 +176,7 @@ func yard():
 	for c in range(2): p(["fr_box_cold", "fr_box_dry"][c], 39.8 + c * 2.7, 2.6, 0, 1, 25, 20)
 	ps([["fr_box_ore", 52.4, 2.6], ["fr_box_dry", 55.2, 2.6], ["fr_box_frame", 52.4, 4.4], ["int_loader_bot", 49, 4], ["dw_sled", 55.4, 5]])
 	ps([["fs_hearth", 66, 2.6], ["fs_larder", 72, 1.8], ["at_dining", 66, 6.6], ["at_dining", 70.4, 6.6], ["at_dining", 74.6, 6.6], ["at_sofa_n", 70.4, 13],
-		["at_coffee", 70.4, 11.6], ["at_plant", 67.4, 12.6], ["int_arcade", 73.6, 11.2]])
+		["at_coffee", 70.4, 11.6], ["at_plant", 67.4, 12.6], ["ar_rock", 73.6, 11.2]])
 	for r in range(3): ps([["wo_plot_lights", 80, 3.8 + r * 2.2], ["at_planter", 80, 4 + r * 2.2], ["at_planter", 82.4, 4 + r * 2.2], ["at_planter", 85.6, 4 + r * 2.2]])
 	for x in [11, 20, 28]: light(x, 6, L.WHITE, 1.0, 6.0)
 	light(41, 3, L.WARM, 1.0, 7.0); light(48, 5, L.WARM, 0.8, 6.0); light(54, 3, L.WARM, 0.9, 5.0); light(66, 4, L.WARM, 1.1, 6.0)
@@ -199,7 +200,7 @@ func dark():
 		n += 1
 	# the den
 	ps([["ch_table", 74, 6.2], ["int_bar", 74, 2.2], ["ch_guns", 69, 1.8], ["rf_safe", 79.6, 2.2], ["at_sofa_n", 74, 10.2], ["at_plant", 68.4, 9.6],
-		["int_black_2x2", 79.4, 9.2], ["int_black_2x2", 79.4, 7.6], ["int_arcade", 68, 5.6]])
+		["int_black_2x2", 79.4, 9.2], ["int_black_2x2", 79.4, 7.6], ["ar_hull", 68, 5.6]])
 	ps([["int_black_2x2", 5.6, 7.4], ["int_black_2x2", 7.4, 7.4], ["ch_servers", 10, 6.8], ["at_workbench", 7, 10.6]])
 	light(74, 6, Color(1.0, 0.35, 0.3), 1.1, 7.0); light(74, 2, L.WARM, 0.9, 4.0); light(8, 8, L.TEAL, 1.0, 4.5)
 	for x in [15, 27, 39, 52]: light(x, 3.4, L.WARM, 0.9, 4.5)
@@ -230,6 +231,11 @@ func build():
 			_built(q)
 	for i in pcs:
 		var q := Vector2(i[1], r.H + i[2]) * T
+		if str(i[0]).begins_with("vx_ar_"):      # an old machine: it can be played (arcade/spots.gd)
+			if r.games == null:
+				r.games = Spots.new(r.g, "hangar:" + style)
+			r.solids.append(r.games.put(str(i[0]).trim_prefix("vx_ar_"), q))
+			continue
 		r.props.append([i[0], q, i[3], r.SLOT, i[5], q.y + i[6], i[4]])
 		if float(i[5]) > 0.0 or float(i[6]) < -1000.0 or _has(i[0], SOFT + ["vn_lip", "fest", "cd_rope"]):
 			continue
