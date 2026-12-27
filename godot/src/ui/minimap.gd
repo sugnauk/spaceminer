@@ -200,6 +200,12 @@ func _draw_inner():
 		var dq := to_map(p)
 		if inside(dq):
 			ci.draw_arc(dq, 3.2, 0.6, TAU, 14, g.drifter.COL, 1.4, true)
+	# giants whose homes in space you have found (careers/haunts.gd): a ring round a dot
+	for h in g.haunts.marks(wi):
+		var hq := to_map(h.p)
+		if inside(hq):
+			ci.draw_arc(hq, 3.8, 0.0, TAU, 18, h.col, 1.3, true)
+			ci.draw_circle(hq, 1.3, h.col, true, -1.0, true)
 	# gentle animals you have seen (flight/gentle.gd): a small open ring
 	for f in g.gentle.marks(wi):
 		var gq := to_map(f.p)

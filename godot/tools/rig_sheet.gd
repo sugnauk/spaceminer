@@ -17,7 +17,7 @@ func _initialize():
 	var key := str(a[2]) if a.size() > 2 else "marine"
 	var zoom := float(a[3]) if a.size() > 3 else 4.0
 	var pack := str(a[4]) if a.size() > 4 else ""
-	var at := [0.0, 0.0625, 0.125, 0.1875, 0.25, 0.3125, 0.375, 0.4375]
+	var at := [0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875]
 	if what == "slide":
 		at = [0.0, 0.1, 0.16, 0.22, 0.45, 0.7, 0.8, 0.9, 1.0]
 	elif what == "kick":

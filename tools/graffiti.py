@@ -9,7 +9,7 @@ PIECES says who sprays what: any, concord (against the Concord, in its own
 streets), rust (Clan country), outlaw. The wall and the cans are in spray.py,
 letters and shading in letters.py. A new piece is a function here and a place
 at the end of a list in PIECES. Needs pillow, numpy and scipy.
-font(), flat(), noise(), drips() and CAN serve tools/murals.py too.
+font(), flat(), noise(), drips() and CAN serve mural_boards.py too.
 """
 
 import math

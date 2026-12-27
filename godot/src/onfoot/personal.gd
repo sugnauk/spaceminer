@@ -1059,7 +1059,10 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		guns = Tumble.slung(guns, drawn)
 		drawn = -1
 	var guns_at: int = v.queue.size()
-	Carry.put_guns(v, p, face, lift, order, guns, drawn, tor, pk, legs, arms if act.is_empty() else str(act.arms), 1.0, Color(0, 0, 0, 1), kick)
+	var backs := []
+	Carry.put_guns(v, p, face, lift, order, guns, drawn, tor, pk, legs, arms if act.is_empty() else str(act.arms), 1.0, Color(0, 0, 0, 1), kick, backs)
+	for i in backs:
+		marks[i] = "sling"
 	var guns_to: int = v.queue.size()
 	if not held.is_empty():
 		Carry.put_guns(v, p, face, lift, order, held, 0, tor, pk, legs, str(act.get("arms", "")), 1.0, Color(0, 0, 0, 1), kick)

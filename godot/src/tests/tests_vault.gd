@@ -11,7 +11,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_vault, test_no_way_round, test_tuck, test_low_sites]
+	return [test_vault, test_no_way_round, test_tuck, test_low_sites, test_out_there]
 
 func ok(c: bool, m: String):
 	t.ok(c, m)
@@ -79,11 +79,13 @@ func test_vault():
 	var n := 0
 	while v.going() and n < 100:
 		room.player.p = v.move(0.02)
-		high = maxf(high, v.lift())
-		if v.going() and room.covers[0].has_point(room.player.p):
-			over = over and v.lift() > v.top * 0.6
+		if v.going() and room.covers[0].grow(-4.0).has_point(room.player.p):
+			var j: Dictionary = v.joints()
+			var hips: float = v.lift() + float(j.hip.z) * 0.75
+			over = over and hips > v.top and v.lift() + minf(j.fl.z, j.fr.z) * 0.75 > v.top - 3.0
+			high = maxf(high, hips)
 		n += 1
-	ok(high > v.top and over, "clear of the top (%.1f over %.1f)" % [high, v.top])
+	ok(over and high < v.top + 5.0, "hips and boots just clear the top (hips %.1f over %.1f)" % [high, v.top])
 	ok(n * 0.02 <= v.T_MAX + 0.03 and room.player.p.y < mid.y and not room.blocked(room.player.p, 7.0), "down in %.2f s" % (n * 0.02))
 	# sprinting into it, and walking into it
 	room.player.p = mid + Vector2(0, 14)
@@ -200,3 +202,43 @@ func test_low_sites():
 		for i in range(room.rooms.size()):
 			ok(not room.foot_path(room.exit_p, room.clear_spot(room.room_centre(i))).is_empty(), "%s: a way to room %d" % [kind, i])
 		_leave()
+
+## On a planet things are written down another way (planets/surface.gd props).
+func test_out_there():
+	g.S.worlds[0].warships = []
+	var found := 0
+	var can := 0
+	for at in ["camp", "crash"]:
+		var st = null
+		for si in range(g.db.systems.size()):
+			for q in g.sites.sites_in_system(si):
+				if st == null and str(q.kind) == at and str(q.foe) in ["bandit", "rust", "wrecker"]:
+					st = q
+		if st == null:
+			continue
+		var wi: int = g.sites.planet_of(st)
+		g.S.current = wi
+		g.ground.st().active = {"id": "gv", "type": "clear", "illegal": false, "foe": str(st.foe), "tier": 2, "wi": wi, "reward": 1000, "seed": 900 + wi,
+			"site": str(st.name), "site_key": str(st.key), "name": "A test", "desc": "", "boss": "Somebody"}
+		g.sites.enter(str(st.key), 0, {})
+		var room = g.sites.scene()
+		room.set_process(false)
+		var v = room.vaults
+		found += room.covers.filter(func(c): return v.tall(c) > 0.0).size()
+		for c: Rect2 in room.covers:
+			v.no.clear()
+			for d in [Vector2.RIGHT, Vector2.DOWN]:
+				if v.tall(c) <= v.HIGH and not v.ahead(c.get_center() - d * ((c.size.x if d.x > 0.0 else c.size.y) * 0.5 + 12.0), d, 14.0).is_empty():
+					can += 1
+		# one put down where you stand
+		var mid: Vector2 = room.player.p
+		room.solids.clear()
+		room.covers = [Rect2(mid - Vector2(18, 7.5), Vector2(36, 15))]
+		room.props = [["vx_int_low_facility_0", mid, 0.0, 1.0, 0, Vector2(36, 15)]]
+		room.player.p = mid + Vector2(0, 24)
+		v.no.clear()
+		ok(is_equal_approx(v.tall(room.covers[0]), 11.25), "%s: how high it is (%s)" % [at, v.tall(room.covers[0])])
+		ok(v.press(Vector2.UP) or v.press(Vector2.DOWN), "%s: over a low crate" % at)
+		g.ground.st().active = {}
+		g.scenes.exit({})
+	ok(found > 0, "cover out there has a height (%d, %d ways over)" % [found, can])

@@ -28,7 +28,7 @@ func _init(scene):
 
 ## Wild country with nothing going on.
 static func fits(scene) -> bool:
-	return scene.contract.is_empty() and scene.giant == null and scene.street == null and scene.day == null and not scene.outpost_day \
+	return (scene.contract.is_empty() and scene.giant == null or at_home(scene)) and scene.street == null and scene.day == null and not scene.outpost_day \
 		and not str(scene.map.kind) in ["city", "lair"] and str(scene.site.get("kind", "")) != "claim" and not scene.opts.has("site") and scene.g.get("routines") != null
 
 func step(dt: float):
@@ -55,7 +55,13 @@ static func sun_at(h: float) -> float:
 static func low_at(h: float) -> float:
 	return 1.0 - absf(sun_at(h) * 2.0 - 1.0)
 
+## A boss's home (careers/haunts.gd) has the real hour, whoever sent you.
+static func at_home(scene) -> bool:
+	return scene.get("contract") != null and scene.contract.get("hunt") is Dictionary and scene.contract.hunt.has("home")
+
 static func hour_at(scene) -> float:
+	if at_home(scene) and scene.g.get("routines") != null:
+		return scene.g.routines.hour()
 	if scene.get("contract") == null or (scene.contract as Dictionary).is_empty():
 		# the animals ask before the scene has its `hours` or `day`
 		return scene.g.routines.hour() if scene.site.get("wild", false) or scene.site.get("shops", false) else 10.0

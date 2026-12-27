@@ -349,6 +349,9 @@ def only():
     return m
 
 
+MURALS = ("mural_", "you_", "after_", "mem_", "tube_spoiled_", "relief_spoiled_")      # mural_boards.py puts these in the same list
+
+
 def main():
     want = sys.argv[1:]
     listed = {}
@@ -367,7 +370,9 @@ def main():
                 build(kind, shape, g(), is_, word, maker, st, ch).export("vx_as_%s_%s" % (kind, name), blend=False, preview=False)
     if not want or "only" in want:
         only().export("vx_as_only", blend=False, preview=False)
-    with open(os.path.join(L.REPO, "godot", "assets", "ad_boards.json"), "w") as f:      # name: wide, high (voxels), the colour of its tubes
+    path = os.path.join(L.REPO, "godot", "assets", "ad_boards.json")      # name: wide, high (voxels), the colour of its tubes
+    listed.update({k: v for k, v in json.load(open(path)).items() if k.startswith(MURALS)})
+    with open(path, "w") as f:
         f.write("{\n" + ",\n".join('"%s": %s' % (k, json.dumps(v)) for k, v in listed.items()) + "\n}\n")
 
 

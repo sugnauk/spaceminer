@@ -1,8 +1,9 @@
 extends SceneTree
-## Dev tool: the mural of you (src/art/aftermath.gd) as the game paints it, in
-## any armour, without going to look for it in a city.
+## Dev tool: you as the blocks your own murals are given (src/art/aftermath.gd),
+## in any armour, without going to look for one in a city.
 ##   xvfb-run -a godot --path godot -s res://tools/mural_shot.gd -- out_dir set [set ...]
-## Writes out_dir/you_<n>_<set>.png for every mural in aftermath.gd YOU.
+## Writes out_dir/you_<n>_<set>.png for every mural in aftermath.gd YOU. The
+## whole mural in its place: DEEDS=song_home tools/sign_shot.gd, stop is_you_home.
 const Banners := preload("res://src/art/banners.gd")
 var game: Node
 var frame := 0
@@ -27,7 +28,7 @@ func _process(_dt: float) -> bool:
 			game.personal.look()[slot] = jobs[0][1]
 		game.aftermath.you(jobs[0][0])
 	elif k == 18 and frame > 24:
-		Banners.kept["you_" + str(jobs[0][0].n)].get_image().save_png(jobs[0][2])
+		(Banners.who["you_" + str(jobs[0][0].n)] as Texture2D).get_image().save_png(jobs[0][2])
 		jobs.pop_front()
 		if jobs.is_empty():
 			quit()
