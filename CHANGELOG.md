@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.378.1 (2026-12-27)
+
+- The Redline stim is now Fury, and the Broadside ship ability is now Full Salvo.
+- Six armour sets that shared a ship's name are renamed: Nightjar is Lurker, Vesper is Duskcoat, Kestrel is Falconer, Bastion is Siegebreaker, Talon is Thornback and Drover is Wayfarer. Anything you own is unchanged.
+
 ## v0.378.0 (2026-12-27)
 
 - The Perihelion's guests now sit down, play, go to the bar and move on to the next table, and the hall is quiet by day and full at night.
