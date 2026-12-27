@@ -111,7 +111,7 @@ static func model(v, nm: String):
 		return {"name": nm, "w": size / v.VOXEL, "h": size / v.VOXEL, "depth": 40, "clear": true, "hang": "show", "model": nm.get_slice("#", 2), "wide": size, "up": float(nm.get_slice("#", 4)), "col": Color(nm.get_slice("#", 5)), "tex": null}
 	if frame_of(nm) == "shrine":
 		return {"name": nm, "w": 54.0 / v.VOXEL, "h": 26.0 / v.VOXEL, "depth": 36, "clear": true, "hang": "shrine", "who": nm.get_slice("#", 2), "tex": null}
-	if frame_of(nm) in ["house", "course", "hand", "ground"]:
+	if frame_of(nm) in ["house", "skin", "hand", "ground"]:
 		return WallPaint.model(nm)
 	if frame_of(nm) == "art":
 		var wide := float(nm.get_slice("#", 3))

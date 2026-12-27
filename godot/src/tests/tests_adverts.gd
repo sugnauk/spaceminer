@@ -245,7 +245,7 @@ func test_advert_station():
 	ok(mixes.all(func(l): return l.size() >= 3) and not mixes[0].any(func(n): return mixes[1].has(n)) and mixes[0].filter(func(n): return mixes[2].has(n)).size() < 3, "each place has graffiti of its own %s" % str(mixes))
 	g.S.current = g.db.capital_planet(g.db.system_by_key("outlaw_port"))
 	room = _dock(ex.DEN, {"wi": g.S.current, "label": "X", "region": "den", "style": "den"})
-	ok(room.props.any(func(f): return f.any(func(pr): return str(pr[0]).contains("#course#"))), "somebody has been at Gallows Rock with a can")
+	ok(room.props.any(func(f): return f.any(func(pr): return str(pr[0]).contains("#skin#"))), "somebody has been at Gallows Rock with a can")
 	ex._unmount()
 	g.S.current = 0
 
