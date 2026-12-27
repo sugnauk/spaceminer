@@ -561,7 +561,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - night_ops
 - dropships
 - wilds
-- wild_plans (35 hand-drawn layouts of the wild sites, `wildsites/`, and which site gets which; `wildsites/story.gd` the 13 hand-placed sites, a plan each)
+- wild_plans (35 hand-drawn layouts of the wild sites, `wildsites/`, and which site gets which; `wildsites/story.gd` the 15 hand-placed sites, a plan each)
 - outposts
 - towns + `towns/` (planet outposts, a plan each: `TOWNS`, paving `PAVES`; tools in `kit.gd`, bridges, tracks and walls in `bridges.gd`, a file per region)
 - wild_depth (open ground: outcrops, gullies, landforms, camps, bunkers, caves)
