@@ -540,7 +540,11 @@ def flaps_frame():
             limb(m, (x + 3 * math.cos(t), 3 * math.sin(t), 85), (x + 3 * math.cos(t), 3 * math.sin(t), 90.5), 0.35, 0.35, "corv_gold2")
         m.fill((np.hypot(X - x, Y) < 3.4) & (np.abs(Z - 90.8) < 0.5), "corv_gold2")
     m.box(-56, -7, 74, 56, 7, 82, "corv_gold2")
-    m.box(-56.5, -7.5, 81, 56.5, 7.5, 82.5, "corv_gold")
+    m.box(-56.5, -7.5, 81, 56.5, 7.5, 82.5, "corv_gold2")
+    m.box(-50, -6, 82, 50, 6, 82.5, "opt_iron2")                 # its lid: dark plates and a louvre in each
+    for x in range(-40, 41, 20):
+        m.fill((np.abs(X - x - 10) < 0.4) & (np.abs(Y) < 6) & (Z > 82) & (Z < 82.5), "umbra_black")
+        m.fill((np.abs(X - x) < 5) & (np.abs(Y) < 3) & (Z > 82) & (Z < 82.5) & (Y % 1.5 < 0.8), "umbra_black")
     m.box(-56.5, -7.5, 73.5, 56.5, 7.5, 74.5, "corv_gold")
     for f in (-1, 1):
         m.box(-52, min(f * 6, f * 7.6), 75.5, 52, max(f * 6, f * 7.6), 80.5, "ad_maroon")
@@ -556,7 +560,7 @@ def _flap(f):
     """A column of the board at one height of the wave, two flaps wide: sky
     over, foam at the crest, deeper blues below, every flap split across the
     middle; the ones about to turn stand half open."""
-    m = Fine(6, 6, 64)
+    m = Fine(6, 6, 64, "ads")                                    # the bright book: a board is lit from inside
     for i in (0, 1):
         ph = f / FLAP_F - i * 0.026
         crest, rise = 5.0 + 2.6 * math.sin(ph * TAU), math.cos(ph * TAU)
@@ -564,18 +568,18 @@ def _flap(f):
         for r in range(FLAP_R * 2):
             z = 1 + r * 2.6
             d = crest - r / 2.0
-            c = "ad_maroon" if d < -1.7 else ("ad_rust" if d < -1.2 else ("ad_orange" if d < -0.7 else ("ad_white" if d < 0.1 else ("ad_ice" if d < 0.6 else (
+            c = "ad_maroon" if d < -1.7 else ("ad_rust" if d < -1.2 else ("ad_orange" if d < -0.7 else ("ad_cream" if d < 0.1 else ("ad_ice" if d < 0.6 else (
                 "ad_cyan" if d < 1.3 else ("ad_sky" if d < 2.4 else ("ad_teal" if d < 3.4 else ("ad_blue" if d < 5.2 else "ad_navy"))))))))
             m.box(x0, 0, z, x1, 1, z + 2.1, c)
             m.box(x0, -0.1, z + 0.9, x1, 0.6, z + 1.1, "umbra_black")
             if abs(d) < 0.8 and abs(rise) > 0.35 and (r + i) % 2:
-                m.box(x0, -1.6, z + 1, x1, 0, z + 1.5, "ad_white")
+                m.box(x0, -1.6, z + 1, x1, 0, z + 1.5, "ad_cream")
     return m
 
 
 def flaps_ship():
     """The little gold ship that rides the wave, made of flaps too."""
-    m = Fine(24, 6, 24)
+    m = Fine(24, 6, 24, "ads")
     for z, x0, x1, c in ((0, -6.5, 5.5, "ad_rust"), (1.5, -8, 7.5, "ad_brown"), (3, -9, 9, "ad_orange"), (4.5, -9.5, 10, "ad_yellow")):
         m.box(x0, -1, z, x1, 1, z + 1.4, c)
     m.box(-0.4, -1, 6, 0.4, 1, 21, "ad_bark")
