@@ -160,55 +160,9 @@ for _s0, _a, _l in COLONIES:
         BARNS.append((_s0 + r * math.cos(th), _a + r * math.sin(th) / 78.0, RNG.uniform(1.6, 5.4) * (1.15 - 0.4 * min(1, r / _l))))
 
 
-# The stars on its back: s, A, how big. Loose, thick in some places and thin in
-# others like a night sky (Angus's pick, 2026-12-27).
-STAR, STAR2, STAR3, STAR4 = "om_star", "om_star2", "om_star3", "om_star4"
-
-def star_list():
-    r = np.random.default_rng(77)
-    out = []
-    n, top = 620, 4.8
-    knots = [(r.uniform(90, 600), r.normal(0, 0.55), r.uniform(18, 46)) for _ in range(15)]
-    while n > 0:
-        if r.random() < 0.62:                              # in a cloud of them
-            s0, a0, l = knots[r.integers(len(knots))]
-            s, a = r.normal(s0, l), a0 + r.normal(0, l / 85.0)
-        else:
-            s, a = r.uniform(62, 622), r.uniform(-1.5, 1.5)
-        n -= 1
-        if 58 < s < 625 and abs(a) < 1.55:
-            out.append((s, a, 0.8 + (top - 0.8) * r.random() ** 5))
-    return out
-
-
-STAR_LIST = star_list()
-
-
-def stars(m, S, A, w, deep, free):
-    """free: where there is room for them (not among the clusters to shoot)."""
-    skin_ = free & (deep < 3.2)
-    for s0, a0, r in STAR_LIST:
-        if s0 + 14 < m.s.min() or s0 - 14 > m.s.max():
-            continue
-        x, y = S - s0, (A - a0) * w * 0.9
-        d = np.hypot(x, y)
-        if r > 1.7:
-            m.tint(skin_ & (d < r + 1.6), STAR4)
-            glint = np.minimum(np.abs(x), np.abs(y))
-            m.tint(skin_ & (glint < 0.7) & (d < r * 2.3), STAR3)
-            m.tint(skin_ & (d < r), STAR2)
-            m.tint(skin_ & (d < r * 0.66), STAR)
-        else:
-            m.tint(skin_ & (d < r), STAR2 if r > 1.05 else STAR3)
-
-
-def groove(S, A, w, s0, a0, a1, L=62.0, thick=11.5):
-    """1 down the middle of a groove to 0 at its lips: from (s0, a1) back to (s0 + L, a0), widest before its middle."""
-    t = np.clip((S - s0) / L, 0, 1)
-    mid = a1 + (a0 - a1) * t ** 0.8
-    half = thick * np.sin(np.pi * np.clip(t, 0, 1) ** 0.80) ** 1.25
-    d = np.abs(np.abs(A) - mid) * w * 0.86
-    return np.where((S > s0) & (S < s0 + L), 1 - d / np.maximum(half, 0.01), -1.0)
+# Its back is a night sky under a clear skin: NIGHT cells, whose stars the game draws
+# at their own depths (godot/shaders/voxel.gdshader night_sky()).
+STAR, STAR2, STAR3, NIGHT = "om_star", "om_star2", "om_star3", "om_night"
 
 
 def vein_s(k):
@@ -268,11 +222,8 @@ def skin(m, lift=0.0):
             m.tint((k < r + 1.8) & (deep < 4), SCAR2)
             m.g[np.broadcast_to((k < r) & (deep < 1.8), m.g.shape)] = 0
             m.tint((k < r * 0.7) & (deep < 5), RAW2)
-    # the stars, which leave room for the clusters you shoot
-    free = np.ones(1, bool)
-    for k, (seg, a0, a1) in enumerate(VEINS):
-        free = free & (groove(S, A, w, vein_s(k), a0, a1) < -0.55)
-    stars(m, S, A, w, deep, free)
+    night = np.broadcast_to(np.abs(A) + (mid_ - 0.5) * 0.9 + (fine - 0.5) * 0.35 < 1.66, m.g.shape)
+    m.g[night & np.isin(m.g, [V.M[q] for q in (HIDE, HIDE2, HIDE3, PALE)])] = V.M[NIGHT]
     for s0, a0, r in BARNS:
         w0, t0 = (float(x) for x in girth(s0))
         if s0 + r < m.s.min() or s0 - r > m.s.max():
@@ -328,7 +279,7 @@ def vein(k, burst=False, gold=False):
     n = m.noise(4, 40 + k, 2)
     core, disc, ray1, ray2 = ("fire_yellow", "om_lamp", "om_lamp", "om_paint") if gold else (STAR, STAR2, STAR2, STAR3)
     for ds, da, r in CLUSTERS[k]:
-        r *= 0.88
+        r *= 0.82 if gold else 0.31                        # until they open they are stars among the others
         x, y = m.S - s0 - ds, (A - (a0 + a1) / 2) * w * 0.9 - da
         d = np.hypot(x, y)
         if burst:                                          # burnt out: a scorched pit where each was

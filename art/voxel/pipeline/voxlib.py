@@ -1484,7 +1484,7 @@ BOOKS = {
         ("om_star", "#f4f8ff", 1.7, 0.2),      # the stars on its back
         ("om_star2", "#a9c8ff", 1.2, 0.2),
         ("om_star3", "#4f74c8", 0.7, 0.1),
-        ("om_star4", "#2b4684", 0.4, 0.1),
+        ("om_night", "#131f3a", 0, 0.25),      # its back: stars under a clear skin (NIGHT)
     ],
 }
 def recoloured(book, mark, other):
@@ -1505,6 +1505,8 @@ BOOKS["suitstone"] = recoloured("ray", "ut", dict(
 BOOKS["suitspotted"] = recoloured("ray", "up", dict(
     ry_blue="#192737", ry_blue2="#101a27", ry_hide="#223447", ry_hide2="#192737", ry_hide3="#0b1119", ry_rim="#07090d", ry_line="#35506a",
     ry_edge="#5f7a92", ry_belly="#a9bcc6", ry_belly2="#a9bcc6", ry_glow=("#f2fdff", 1.2, 0), ry_glow2=("#5cc8f0", 0.8, 0), ry_glow3="#35506a"))
+# seen into, on a limb: voxel.gdshader night_sky()
+NIGHT = {"om_night"}
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():
     assert len(_rows) <= BOOK_N and not any(q[0] in M for q in _rows)
@@ -1528,7 +1530,7 @@ def write_palette():
     for y, i, (name, col, emit, metal) in rows:
         img[y, i, :3] = hex_rgb(col)
         img[y, i, 3] = 255
-        img[y + 1, i] = (int(min(emit / 4.0, 1) * 255), int(metal * 255), 0, 255)
+        img[y + 1, i] = (int(min(emit / 4.0, 1) * 255), int(metal * 255), 255 if name in NIGHT else 0, 255)
     os.makedirs(OUT, exist_ok=True)
     Image.fromarray(img, "RGBA").save(os.path.join(OUT, "palette.png"))
 

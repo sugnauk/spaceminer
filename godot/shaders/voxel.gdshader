@@ -36,7 +36,7 @@ render_mode unshaded;
 #include "res://shaders/liquid.gdshaderinc"
 #include "res://shaders/ship_pattern.gdshaderinc"
 
-uniform sampler2D palette : filter_nearest;     // 256 wide: colour; (emit/4, metal); then the same two rows for each book (book_row)
+uniform sampler2D palette : filter_nearest;     // 256 wide: colour; (emit/4, metal, a night sky shows through it); then the same two rows for each book (book_row)
 uniform sampler2D tints : filter_nearest;       // 64 x 9: mineral colours; livery trim; energy colours; wardrobe (2 rows); a patterned paint's other colours (4 rows)
 uniform sampler2D coats : filter_nearest;       // ship paint: what a coat covers on each hull, a row a hull (art/voxel/pipeline/coats.py)
 uniform sampler2D cloths : filter_nearest;      // capes and coat tails, a row each (onfoot/cloth.gd)
@@ -520,6 +520,47 @@ int house_front(float gx, float z, float dz, int cap, out float shade) {
 	float lit = hash(vec2(gx - x, id.y));
 	if (lit < 0.32) return z >= 21.0 || x < 4.0 || x >= 10.0 ? 149 : 46;      // someone in, curtains drawn back
 	return x + z > 24.0 && x + z < 27.0 ? 209 : 10;
+}
+
+// A night sky under a clear skin (the Old Ram's back): stars at four depths, each
+// further one sliding more as the body turns under you, and lit gas behind them.
+// uv: the place on the skin in voxels; slide: how far the look goes along the skin
+// for each voxel it goes down.
+float soft_hash(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+vec3 night_sky(vec2 uv, vec2 slide, float seed) {
+	vec2 far = floor(uv + slide * 46.0) + seed;
+	float gas = soft_hash(far / 34.0) * 0.6 + soft_hash(far / 13.0 + 7.0) * 0.4;
+	float veil = smoothstep(0.42, 0.78, gas);
+	vec3 col = mix(vec3(0.006, 0.012, 0.045), mix(vec3(0.05, 0.10, 0.34), vec3(0.15, 0.08, 0.32), smoothstep(0.35, 0.8, soft_hash(far / 52.0 + 3.0))), veil);
+	col += vec3(0.0, 0.10, 0.13) * smoothstep(0.55, 0.9, soft_hash(far / 24.0 + 11.0));
+	for (int i = 0; i < 4; i++) {
+		float fi = float(i);
+		float g = 9.0 - fi * 1.5;                          // further off they are smaller and closer together
+		vec2 p = floor(uv + slide * (2.0 + 5.0 * fi + 3.5 * fi * fi)) + seed + fi * 37.0;
+		p.x += floor(hash(vec2(floor(p.y / g), 4.0 + fi)) * g);              // no row lines up with the next
+		vec2 id = floor(p / g);
+		float big = hash(id + 3.1);
+		if (big > 0.62 + 0.09 * fi + 0.35 * veil) continue;                   // more of them where the gas is
+		bool great = i < 2 && big < 0.26 - 0.12 * fi;        // a few near ones, with rays
+		float edge = great ? 3.0 : 0.0;
+		vec2 d = abs(p - ceil(id * g) - floor(edge + vec2(hash(id + 5.7), hash(id + 9.3)) * (g - 2.0 * edge)));
+		float far_k = (1.0 - 0.21 * fi) * (great ? 1.0 : 0.35 + 0.75 * hash(id + 6.6));
+		float lum = d.x + d.y < 0.5 ? 1.0 : 0.0;
+		if (great) {
+			float r = big < 0.09 ? 3.5 : 1.5;
+			lum = max(d.x, d.y) < r * 0.45 ? 1.0 : min(d.x, d.y) < 0.5 && max(d.x, d.y) < r ? 0.6 : 0.0;
+		}
+		float beat = 0.8 + 0.2 * sin(TIME * (0.8 + 2.0 * hash(id)) + 40.0 * hash(id + 1.0));
+		vec3 hue = mix(vec3(0.42, 0.62, 1.0), vec3(1.0, 0.98, 0.95), hash(id + 2.0) * far_k + 0.15);
+		col += hue * lum * far_k * beat * 1.25;
+	}
+	return col;
 }
 
 void fragment() {
@@ -1122,6 +1163,13 @@ void fragment() {
 	float unlit = dot(albedo, vec3(0.3, 0.55, 0.15));
 	float lum = dot(col, vec3(0.3, 0.55, 0.15)) / max(unlit, 0.02);      // how bright the light is here
 	col += albedo * emit;
+	if (limb && prow.b > 0.5 && k > 1e-3) {      // voxlib.py NIGHT
+		vec3 at = turn * vec3(hp - sn * 0.5, max(hz - (side ? 0.0 : 0.5), 0.0)) + shift;
+		vec3 look = normalize(turn * vec3(0.0, -1.0, -1.0 / k));
+		vec2 out_ = normalize(at.yz - vec2(float(size.y) * 0.5, float(depth) * 0.45));
+		vec2 slide = vec2(look.x, dot(look.yz, vec2(out_.y, -out_.x))) / max(-dot(look.yz, out_), 0.4);
+		col = col * 0.55 + night_sky(vec2(at.x, atan(out_.x, out_.y) * float(size.y) * 0.5), slide * 0.8, float(depth * 13 + size.y));
+	}
 	float alpha = holo;
 	if (mat >= LIQ0 && mat < LIQ0 + LIQ_N) {
 		int kind = mat - LIQ0;

@@ -763,6 +763,11 @@ def ram(pose):
     f = Figure(0.076, (100, 92, 84), (10, 30), 7.4)
     f.pose(pose)
     X, Y, Z = f.grid()
+    night = f.on("om_night")                             # a toy's stars are painted on
+    glitter = np.random.default_rng(5).random(f.g.shape)
+    f.g[night & (glitter < 0.10)] = V.M["om_star3"]
+    f.g[night & (glitter < 0.05)] = V.M["om_star2"]
+    f.g[night & (glitter < 0.022)] = V.M["om_star"]
     puff = lumps(f, 7.0, 151)
     f.land(lambda x, y, n, q: 4.4 + 4.2 * puff + bump(x, y, (-19, -13), 5, 7) * (0.4 + puff) + bump(x, y, (19, -14), 4, 6) * (0.4 + puff),
            ("om_dead2", "om_dead2", "om_dead"), ((2.0, "om_dead2", "om_dead"), (4.4, "om_dead", "om_dead2"), (99, "umbra_black2", "om_dead")), 152)
