@@ -1647,6 +1647,7 @@ func _process(dt: float):
 		fun.step(dt)
 	if tracks != null:
 		tracks.step(dt)
+	flora.shots()
 	if meadow != null:
 		meadow.step()
 	if giant != null:
@@ -1850,6 +1851,7 @@ func wild_melee(r := float(MELEE.r), arc := float(MELEE.arc), dmg := float(MELEE
 func wild_blast(p: Vector2, r: float, dmg: float):
 	if meadow != null:
 		meadow.struck(p, r)
+	flora.struck(p, r)
 	if giant != null:
 		giant.blast(p, r, dmg)
 	super(p, r, dmg)
@@ -2887,9 +2889,7 @@ func draw_fx():
 	NightOps.fx(self, vt)
 	if mech != null:
 		mech.draw_fx(fx_node, vt)
-	if player.aim and not dead:
-		var pl := Vector2(0, -(GUN_H + ground_lift(player.p)) * vt)
-		fx_node.draw_line(player.p + pl + aim * 14.0, player.p + pl + aim * 140.0, Color(1.0, 0.3, 0.2, 0.35), 1.0)
+	draw_aim(Vector2(0, -(GUN_H + ground_lift(player.p)) * vt))
 	for e in enemies:
 		if not e.dead and not e.has("duel") and (e.boss or float(e.hp) < float(e.max_hp)) and visible_at(e.p, 20.0):
 			var top: Vector2 = e.p + Vector2(-10, -(40.0 + ground_lift(e.p)) * vt - 6.0)

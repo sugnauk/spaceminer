@@ -1,0 +1,13 @@
+{
+ "name": "vx_cb_post_crystal_c1",
+ "voxel": 1.5,
+ "w": 114,
+ "h": 71,
+ "pad": 1,
+ "depth": 65,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.3125,
+ "true_shade": true
+}

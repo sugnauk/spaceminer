@@ -1,11 +1,12 @@
 {
  "name": "vx_wd_spire_moon",
  "voxel": 1.5,
- "w": 32,
- "h": 26,
+ "w": 73,
+ "h": 59,
  "pad": 1,
- "depth": 54,
+ "depth": 123,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.434783
 }

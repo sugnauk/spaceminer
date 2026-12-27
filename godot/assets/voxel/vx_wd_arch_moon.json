@@ -1,11 +1,47 @@
 {
  "name": "vx_wd_arch_moon",
  "voxel": 1.5,
- "w": 84,
- "h": 26,
+ "w": 80,
+ "h": 65,
  "pad": 1,
- "depth": 54,
+ "depth": 63,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.384615,
+ "cuts": [
+  [
+   "vx_wd_arch_moon",
+   -39.808,
+   0.577,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_wd_arch_moon_c1",
+   40.962,
+   1.154,
+   0.0,
+   0.0005
+  ],
+  [
+   "vx_wd_arch_moon_c2",
+   0.577,
+   -0.865,
+   34.615,
+   0.001
+  ],
+  [
+   "vx_wd_arch_moon_c3",
+   -0.288,
+   0.288,
+   48.462,
+   0.0015
+  ]
+ ],
+ "whole": [
+  218,
+  67,
+  119
+ ]
 }
