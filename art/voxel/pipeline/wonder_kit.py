@@ -5,6 +5,8 @@ import math
 
 import numpy as np
 
+import buildkit
+
 TAU = math.tau
 GREENS = ("ad_pine", "ad_teal", "ad_green", "ad_lime")
 
@@ -15,6 +17,9 @@ def grid(m):
 
 def limb(m, a, b, r0, r1, mat):
     """A round bar from a to b, r0 thick to r1."""
+    if hasattr(m, "bar"):                                        # a finer.Model has a quick one
+        m.bar(a, b, r0, mat, r1)
+        return
     X, Y, Z = m._grid()
     a, b = np.asarray(a, float), np.asarray(b, float)
     v = b - a
@@ -68,3 +73,20 @@ def slab(m, x0, y0, z0, x1, y1, z1, mat, r=1.0):
     X, Y, Z = m._grid()
     d = np.hypot(X - np.clip(X, x0 + r, x1 - r), Y - np.clip(Y, y0 + r, y1 - r))
     m.fill((d <= r) & (Z >= z0) & (Z <= z1), mat)
+
+
+def finish(m, name):
+    """Write a finer.Model of a wonder. One too big for a single sheet goes out
+    in slabs the way a house does (buildkit.py save()): voxel.gd put() draws
+    them as one, as long as it is not turned."""
+    m.book = m.book or "ads"
+    top = int(m.heights().max()) + 1
+    if (m.sx + 2) * (top + 1) <= 16384 and top < 254:
+        m.extra["true_shade"] = True
+        return m.export(name, blend=False, preview=False)
+    m.soften()
+    b = buildkit.Build(m.sx, m.sy, top, m.book)
+    b.g[:] = m.g[:, :, :top]
+    b.extra["fine"] = m.extra["fine"]
+    b.hollow = True
+    b.save(name)

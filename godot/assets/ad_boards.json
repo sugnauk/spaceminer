@@ -157,5 +157,8 @@
 "relief_keep_vharr_hive": [80, 44, 0, 0, 0],
 "relief_keep_eidolon": [80, 44, 0, 0, 0],
 "relief_keep_pale_reach": [80, 44, 0, 0, 0],
-"relief_keep_farwatch": [80, 44, 0, 0, 0]
+"relief_keep_farwatch": [80, 44, 0, 0, 0],
+"mural_ivy": [78, 62, 255, 48, 56],
+"mural_king": [78, 62, 154, 92, 255],
+"mural_worm": [78, 62, 255, 174, 46]
 }

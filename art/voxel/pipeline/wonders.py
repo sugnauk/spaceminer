@@ -34,7 +34,7 @@ import voxlib as V  # noqa: E402
 import wonders_cities  # noqa: E402
 import wonders_stations  # noqa: E402
 import wonders_decks
-from wonder_kit import grid, limb, water_flower  # noqa: E402
+from wonder_kit import finish, grid, limb, water_flower  # noqa: E402
 
 TAU = math.tau
 
@@ -948,6 +948,10 @@ def main():
         sys.exit("unknown model (choose from %s)" % ", ".join(MODELS))
     for n in names:
         m = MODELS[n]()
+        if isinstance(m, F.Model) and m.sx * m.sz > 7000:        # may want slabs
+            finish(m, n)
+            print(n, "%dx%dx%d, fine" % (m.sx, m.sy, m.sz))
+            continue
         m.extra["true_shade"] = True
         m.book = m.book or "ads"
         m.g[:, :, -1] = 0                                        # a full top layer would draw dark
