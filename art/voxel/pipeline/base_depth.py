@@ -37,6 +37,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
 
+import finer  # noqa: E402
 from finer import K, KI, KL, V, noise3  # noqa: E402
 
 line3 = KL.line3
@@ -85,13 +86,13 @@ def dais():
     annulus(m, 0, 49.5, 0, 0.5, "rock4")
     annulus(m, 0, 50, 0.5, 1.5, "rock4")
     annulus(m, 48.4, 49.6, 1.5, 2, "ivory2")                 # the lower step's nosing
-    annulus(m, 0, 48.4, 1.5, 2, "rock3", ~joint(36, 48))
+    annulus(m, 0, 48.4, 1.5, 2, "ivory2", ~joint(36, 48))
     annulus(m, 0, 46.4, 2, 3, "cyan_dim")                    # the light under the top step
     annulus(m, 0, 45.4, 2, 3, "rock3")
     annulus(m, 0, 46.6, 3, 3.5, "rock4")
     annulus(m, 0, 47, 3, 3.5, "ivory2", r > 45.2)
     annulus(m, 45.6, 46.6, 3.5, 4, "gold2")
-    annulus(m, 0, 44.9, 3.5, 4, "rock3")
+    annulus(m, 0, 44.9, 3.5, 4, "ivory2")
     for r0, r1, n, mat in ((33, 45, 24, "rock4"), (20, 32, 16, "ore_grey")):
         ring = (r > r0) & (r < r1)
         m.col(ring & (np.floor((a + math.pi) / math.tau * n) % 2 == 0), 3.5, 4, mat)
@@ -128,9 +129,9 @@ def arch():
     m.box(-37, -3.5, 40.5, 37, 3.5, 41.5, "rock4")
     m.box(-37, -4, 41.5, 37, 4, 43.5, "ivory2")
     m.paint_top(K.ring_of_rect(m, -36, -3, 36, 3, w=0.5), "gold2", depth=0.5)
-    m.box(-30, -1, 43, 30, 1, 43.5, "rock3")
     for x in range(-30, 31, 10):                             # joints across the lintel
         m.box(x - 0.25, -4, 41.5, x + 0.25, 4, 43.5, "rock4", only_solid=True)
+    m.box(-30.5, -1.5, 42.5, 30.5, 1.5, 43.5, "rock3")       # the dark inlay along its top
     m.box(-28, -3.5, 38.8, 28, -2.5, 39.6, "window_dim")
     for x in range(-24, 25, 12):                             # downlights
         m.cylinder((x, 0, 36.5), 1.9, 1.5, "z", "gunmetal")
@@ -139,9 +140,9 @@ def arch():
     rnd = random.Random(5)
     for x in (-33, 33):                                      # a trailing plant on each shoulder
         m.block(x - 3, -4, 40.5, x + 3, -2, 43, "bark2", r=0.5)
-        for k in range(7):                                   # tails of leaf, each to its own length
-            sx = x - 2.6 + k * 0.87
-            z, end = 42.5, rnd.uniform(24, 37)
+        for k in range(4):                                   # tails of leaf, each to its own length
+            sx = x - 2.4 + k * 1.6
+            z, end = 42.5, rnd.uniform(27, 38)
             while z > end:
                 m.dot(sx, -4.0, z, "leaf3", 0.45)
                 for side in (-1, 1):
@@ -182,9 +183,6 @@ def beam():
         z = (29, 25, 29)[i]
         m.bar((x + 0.5, 0.5, z + 2), (x + 0.5, 0.5, 42), 0.4, "bark2")
         m.ellipsoid((x + 0.5, 0.5, z), (4.2, 4.0, 3.4), "fabric_oat")
-        for q in range(12):                                  # the shade's ribs
-            t = q / 12 * math.tau
-            m.bar((x + 0.5 + math.cos(t) * 4.1, 0.5 + math.sin(t) * 3.9, z), (x + 0.5 + math.cos(t) * 1.4, 0.5 + math.sin(t) * 1.4, z + 3.2), 0.36, "bark2")
         m.fill((Z < z - 1.5) & (Z > z - 6) & (np.abs(X - x) < 6) & (np.abs(Y) < 6), 0)
         m.cylinder((x + 0.5, 0.5, z - 2), 3.9, 0.5, "z", "brass")
         m.cylinder((x + 0.5, 0.5, z - 3), 2.6, 1, "z", "lamp_amber")
@@ -249,9 +247,9 @@ def skirt(v):
     else:                                                    # a vent
         m.box(-6, -2, 19, 6, 0, 33, "gunmetal")
         m.box(-5, -2, 20.5, 5, -1, 31.5, 0)
-        m.box(-5, -1, 20.5, 5, -0.5, 31.5, "ember")
+        m.box(-5, -1.5, 20.5, 5, -0.5, 31.5, "ember")
         for z in np.arange(21, 31.5, 1.5):                   # slats over the glow
-            m.box(-5, -1.5, z, 5, -1, z + 0.75, "gunmetal2")
+            m.box(-5, -2, z, 5, -1.5, z + 0.5, "gunmetal2")
         studs(m, ((-5.5, 19.7), (5.5, 19.7), (-5.5, 32.3), (5.5, 32.3)), -2, "steel2", 0.45)
     for x in (-6, 2):                                        # lower ribs
         m.box(x, -2, 0, x + 3, 0, 14, "gunmetal")
@@ -562,6 +560,9 @@ def main():
         sys.exit("unknown model (choose from %s)" % ", ".join(MODELS))
     for n in names:
         m = MODELS[n]()
+        if n == "vx_bd_beam":                                # its posts, the lamps and the timber
+            finer.export_cut(m, n, boxes=[(None, -58, None, None, None, 43), (58, None, None, None, None, 43), (-46, 46, None, None, 20, 43), (None, None, None, None, 41, None)])
+            continue
         man = m.export(n, blend=not fast, preview=not fast)
         print(n, "%dx%dx%d" % (m.sx, m.sy, m.sz), "img", man["w"], man["h"])
 
