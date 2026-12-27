@@ -238,7 +238,7 @@ func pack(m: ShaderMaterial, list: Array, spots: Dictionary, tilt: float, radius
 		var up: Vector3 = pose * g.landing.beacons.out_of(off)
 		var side: Vector3 = pose * Vector3.RIGHT
 		side = (side - up * side.dot(up)).normalized()
-		at.append(Vector4(up.x, up.y, up.z, width(list[i], radius) / p.w))
+		at.append(Vector4(up.x, up.y, up.z, width(list[i], radius) / p.w * g.planet_view.FACE_K))
 		east.append(Vector4(side.x, side.y, side.z, p.top))
 		part.append(Vector4(r.position.x, r.position.y, p.w, p.h))
 	while at.size() < MAX:

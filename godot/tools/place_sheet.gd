@@ -114,13 +114,14 @@ func _view(f: Array):
 		if str(s.kind) == f[1]:
 			c = spots[str(s.key)]
 			var up: Vector3 = Basis(Vector3.RIGHT, tilt - PLAY) * game.landing.beacons.out_of(c)
-			c = Vector2(up.x, up.y)
+			c = Vector2(up.x, up.y) / game.planet_view.FACE_K
 	var view := Vector2(root.get_visible_rect().size)
 	var k := view.y / 900.0
 	rect.size = Vector2.ONE * r * k / 0.88 * 2.0
 	rect.position = view * 0.5 - c * r * k - rect.size * 0.5
 	m.set_shader_parameter("body", 0.88)
 	m.set_shader_parameter("tilt", tilt)
+	m.set_shader_parameter("face_k", game.planet_view.FACE_K)
 	m.set_shader_parameter("light_dir", Vector3(0.75, 0.5, -0.42) if f.size() > 4 and f[4] == "night" else Vector3(-0.55, -0.6, 0.58))
 	# a sixth part, "hot", picks the site out as when you aim for it
 	var hot := PackedVector4Array()

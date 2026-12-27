@@ -17,6 +17,7 @@ uniform sampler2D misc : filter_linear_mipmap, repeat_disable;
 uniform sampler2D hmax : filter_nearest, repeat_disable;       // max height per 16x16 misc texels (+ neighbours)
 uniform sampler2D detail_tex : filter_linear_mipmap, repeat_enable;   // tiling bump noise for close-ups
 uniform sampler2D grain_tex : filter_linear_mipmap, repeat_enable;    // tiling smooth noise: albedo and cloud detail
+uniform sampler2D fine_tex : filter_linear_mipmap, repeat_enable, hint_default_white;    // four tiling noises: see fine_at()
 uniform float F = 512.0;          // atlas texels per face edge
 uniform float G = 8.0;            // gutter texels around each face
 uniform float ready = 0.0;        // 0 until the atlas is baked
@@ -50,6 +51,10 @@ uniform int quality = 2;          // 0 web-lite, 1 web, 2 desktop: close-up deta
 uniform float voxel_on = 1.0;
 uniform float vox_amp = 0.07;     // relief height, fraction of the radius
 uniform float vox_px = 5.0;
+// Less than 1 for the planet you fly beside: the disc then shows only the
+// middle of the globe, out to this share of its radius. At the true limb you
+// look along the ground, and every coast and cloud is squeezed into a streak.
+uniform float face_k : hint_range(0.5, 1.0) = 1.0;
 uniform float vox_relief_px = 90.0;   // tallest relief on screen, in pixels
 
 // The real places on this world (planets/ground_places.gd): each a plan of
@@ -122,6 +127,19 @@ vec2 atlas_uv(vec3 d) {
 	return (cell * S + local) / (vec2(3.0, 2.0) * S);
 }
 
+// Close by, a texel of the atlas is several blocks wide. This fills in what it
+// can't hold: xy pull the atlas about, so shores and clouds fray instead of
+// running smooth, z is rough ground, w its colour (each -0.5..0.5). fuv: where
+// on its cube face (0..1). All zero while the globe is small.
+const float ROUGH = 0.26;
+const float WARP = 7.0;           // how far, in texels (the gutter is 8)
+const float FINE = 16.0;          // tiles of it along a face
+vec4 fine_at(vec2 fuv, float face, float nf) {
+	float k = smoothstep(500.0, 1500.0, nf);
+	if (k <= 0.0) return vec4(0.0);
+	return (textureLod(fine_tex, fuv * FINE + face * 0.37, max(log2(FINE * 256.0 / nf), 0.0)) - 0.5) * k;
+}
+
 // Voxel terrain columns on the cube-sphere: each cube face is cut into
 // nf x nf columns, and a column of land stands up in whole blocks (about as
 // tall as they are wide) by its terrain height. Sea level stays a smooth HD
@@ -140,12 +158,23 @@ vec3 col_id(vec3 p, float nf, out vec2 f, out vec2 auv) {
 	return vec3(c.z, gi);
 }
 
+// fine_at() for that column, and pulls its place in the atlas about by it.
+vec4 col_fine(vec3 id, float nf, inout vec2 auv) {
+	vec4 fine = fine_at((id.yz + 0.5) / nf, id.x, nf);
+	auv += fine.xy * WARP / (vec2(3.0, 2.0) * (F + 2.0 * G));
+	return fine;
+}
+
 vec3 col_dir(vec3 id, float nf) {
 	return normalize(cube_dir(id.x, (id.yz + 0.5) / nf * 2.0 - 1.0));
 }
 
-float col_top(vec2 auv, float k, float levels, float hl) {
-	float h = textureLod(misc, auv, hl).a;
+float rough(float h, vec4 fine) {
+	return h <= 0.004 ? h : max(h + fine.z * ROUGH * (0.45 + h), 0.01);
+}
+
+float col_top(vec2 auv, float k, float levels, float hl, vec4 fine) {
+	float h = rough(textureLod(misc, auv, hl).a, fine);
 	float q = floor(h * levels + 0.5);
 	return q < 0.5 ? 0.0 : 1.0 + k * q / levels;
 }
@@ -168,6 +197,7 @@ int vox_march(vec3 ro, vec3 rd, float nf, float k, float hl, out vec3 cdir, out 
 	float cellw = 12.0 / F;                 // a bit under half an hmax cell, in radii
 	float eps = 0.03 / nf;
 	vec3 pid = vec3(-1.0);
+	float fine_top = 0.5 * ROUGH * smoothstep(500.0, 1500.0, nf);
 	for (int i = 0; i < 48; i++) {
 		if (t >= ts) {
 			if (hs <= 0.0) return 0;
@@ -184,13 +214,15 @@ int vox_march(vec3 ro, vec3 rd, float nf, float k, float hl, out vec3 cdir, out 
 		vec3 id = col_id(p, nf, f, auv);
 		// above the highest ground nearby: stride down to it, at most half a cell
 		float hm = textureLod(hmax, auv, 0.0).r;
+		hm += fine_top * (0.45 + hm);
 		float tmax = 1.0 + k * (ceil(hm * levels + 0.5) / levels) + 1.0 / nf;
 		if (r > tmax + eps) {
 			t += max(min((r - tmax) / max(down, 0.02), cellw), eps);
 			pid = vec3(-1.0);
 			continue;
 		}
-		float top = col_top(auv, k, levels, hl);
+		vec4 fine = col_fine(id, nf, auv);
+		float top = col_top(auv, k, levels, hl, fine);
 		if (r < top) {
 			cdir = col_dir(id, nf);
 			hp = p;
@@ -244,7 +276,8 @@ float vox_shadow(vec3 p, vec3 L, float nf, float k, float hl) {
 		vec2 f;
 		vec2 auv;
 		vec3 id = col_id(s, nf, f, auv);
-		if (r < col_top(auv, k, levels, hl)) return 0.55;
+		vec4 fine = col_fine(id, nf, auv);
+		if (r < col_top(auv, k, levels, hl, fine)) return 0.55;
 		vec3 c1 = cube_uv(s + L * (0.25 / nf));
 		float st = 0.25 / nf;
 		if (c1.z == id.x) {
@@ -361,7 +394,9 @@ float block_rand(vec3 id) {
 vec2 cloud_col(vec3 p, float nf, float hl, out vec2 f) {
 	vec2 auv;
 	vec3 id = col_id(p, nf, f, auv);
+	vec4 fine = col_fine(id, nf, auv);
 	float d = textureLod(misc, auv, hl).r;
+	d = clamp(d + fine.z * 1.1 * smoothstep(0.0, 0.3, d), 0.0, 1.0);
 	return vec2(d < 0.06 ? 0.0 : 1.0 + step(0.4, d) + step(0.7, d) + step(0.92, d), d);
 }
 
@@ -394,15 +429,18 @@ void fragment() {
 	// planet radius in screen pixels. Close in (the planet under your ship at
 	// play zoom), full relief would stand hundreds of pixels tall at the limb
 	// and the march could not cross it, so relief is capped in pixels
-	float rpx = body / max(length(fwidth(q)) * 0.7071, 1e-5);
+	float rpx = body / (max(length(fwidth(q)) * 0.7071, 1e-5) * face_k);
 	vamp = min(vamp, vox_relief_px / rpx);
 	// on a planet that fills the screen, ground at the very edge is seen so
 	// flat that the march runs out of steps and leaves peaks hanging in space:
 	// ease the relief down to a low, even horizon there
-	vamp *= mix(1.0, 0.14, smoothstep(0.86, 0.985, r) * smoothstep(350.0, 1100.0, rpx));
-	float rcap = 1.0 + aa + (vox ? vamp * 1.15 + 0.01 : 0.0);
+	float whole = smoothstep(0.9, 1.0, face_k);       // 1: the disc ends at the true limb
+	vamp *= mix(1.0, 0.14, smoothstep(0.86, 0.985, r) * smoothstep(350.0, 1100.0, rpx) * whole);
+	float rcap = 1.0 + aa + (vox ? (vamp * 1.15 + 0.01) * whole : 0.0);
 	if (r < rcap) {
-		vec3 nv = vec3(q / body, sqrt(max(0.0, 1.0 - min(r * r, 1.0))));
+		vec2 qk = q / body * face_k;
+		vec3 nv = vec3(qk, sqrt(max(0.0, 1.0 - min(r * r, 1.0) * face_k * face_k)));
+		float edge = sqrt(max(0.0, 1.0 - min(r * r, 1.0)));      // 0 at the edge of the disc
 		vec3 n = vec3(nv.x, nv.y * ct + nv.z * st, -nv.y * st + nv.z * ct);
 		float ang = TIME * spin * turning;
 		vec3 s = to_planet(n, ang);
@@ -418,6 +456,7 @@ void fragment() {
 		float vbev = 0.0;
 		float vside = 0.0;                  // 1 on the side face of a block
 		float nblk = 64.0;
+		vec4 fine = vec4(0.0);
 		// a city, base or camp stands here: then the land under it needs no march
 		vec3 place_glow = vec3(0.0);
 		vec2 place = vec2(0.0);
@@ -430,14 +469,14 @@ void fragment() {
 		vec4 halo = vec4(0.0);
 		float over = 0.0;                   // how much of the ground is built over
 		if (place_n > 0 && vox && r < 1.0) {
-			vec3 po = vec3(q / body, 2.0);
+			vec3 po = vec3(qk, 2.0);
 			place = place_hit(to_planet(vec3(po.x, po.y * ct + po.z * st, -po.y * st + po.z * ct), ang), to_planet(vec3(0.0, -st, -ct), ang), to_planet(L, ang), vamp, rpx, puv, pfn, php, psh, plod, storey, halo);
 		}
 		if (vox) {
 			// blocks per radius: about vox_px screen pixels a block, in powers of two
 			// (a small far-off globe gets finer ones, or its lands turn to noise)
 			float nb_ = exp2(floor(log2(max(rpx / mix(2.6, vox_px, smoothstep(250.0, 900.0, rpx)), 16.0)) + 0.5));
-			vec3 o = vec3(q / body, 2.0);
+			vec3 o = vec3(qk, 2.0);
 			vec3 ot = vec3(o.x, o.y * ct + o.z * st, -o.y * st + o.z * ct);
 			vec3 dt = vec3(0.0, -st, -ct);
 			vec3 cdir;
@@ -485,8 +524,9 @@ void fragment() {
 					// blocks beside it, so no line shows where they stop
 					vec2 fuv;
 					vec3 fid = col_id(hpp, nf, vf2, fuv);
+					vec4 fine_ = col_fine(fid, nf, fuv);
 					float lv = max(floor(vamp * nf + 0.5), 1.0);
-					vhk = floor(textureLod(misc, fuv, hl).a * lv + 0.5) / lv;
+					vhk = floor(rough(textureLod(misc, fuv, hl).a, fine_) * lv + 0.5) / lv;
 					if (vhk > 0.0) {
 						s = col_dir(fid, nf);
 						vfn = to_view(s, ang);
@@ -497,6 +537,11 @@ void fragment() {
 			}
 		}
 		vec2 auv = atlas_uv(s);
+		if (vhit && kind != 3) {
+			vec3 fc = cube_uv(s);
+			fine = fine_at(fc.xy * 0.5 + 0.5, fc.z, nblk * 1.5);
+			auv += fine.xy * WARP / (vec2(3.0, 2.0) * (F + 2.0 * G));
+		}
 		vec4 A = textureLod(surf, auv, lod);
 		vec4 N = textureLod(nrm, auv, lod);
 		vec4 M = textureLod(misc, auv, lod);
@@ -508,6 +553,17 @@ void fragment() {
 			// a block top leans with the slope it stands on, so ranges and
 			// valleys catch the light as whole shapes and not only at the steps
 			vec3 slope = to_view(normalize(textureLod(nrm, auv, lod + 0.7).xyz * 2.0 - 1.0), ang);
+			if (fine != vec4(0.0) && water < 0.5) {
+				// ... and the small knolls between them
+				vec3 fc = cube_uv(s);
+				vec2 fu = fc.xy * 0.5 + 0.5;
+				float st_ = 1.5 / (nblk * 1.5);
+				vec2 dh = vec2(fine_at(fu + vec2(st_, 0.0), fc.z, nblk * 1.5).z, fine_at(fu + vec2(0.0, st_), fc.z, nblk * 1.5).z) - fine.z;
+				vec3 tx = cube_dir(fc.z, fc.xy + vec2(0.01, 0.0)) - s;
+				vec3 ty = cube_dir(fc.z, fc.xy + vec2(0.0, 0.01)) - s;
+				slope = normalize(slope - to_view(tx * dh.x + ty * dh.y, ang) * 100.0 * 3.0);
+				col *= 1.0 + fine.w * 0.4 + fine.z * 0.3;
+			}
 			nb = vside > 0.5 ? vfn : normalize(mix(vfn, slope, 0.8));
 			// hollows sit in shade and crests stand clear: height against the
 			// ground around it
@@ -530,7 +586,7 @@ void fragment() {
 			if (vside > 0.5) {
 				float grey = dot(col, vec3(0.3, 0.5, 0.2));
 				vec3 cut = kind == 0 ? vec3(grey) * vec3(1.35, 1.02, 0.74) : (kind == 2 ? vec3(0.25, 0.55, 0.78) : col * 0.8);
-				col = mix(col, cut, 0.55) * (vf2.y > 0.8 ? 1.2 : 0.95);
+				col = mix(col, cut, 0.55 - 0.3 * smoothstep(500.0, 1500.0, nblk * 1.5)) * (vf2.y > 0.8 ? 1.2 : 0.95);
 			}
 			// cities show by day as well: pale streets and roofs
 			float built = smoothstep(0.35, 0.75, M.g) * clamp(lights + base_lights, 0.0, 1.0);
@@ -584,7 +640,7 @@ void fragment() {
 		float term = smoothstep(-0.18, 0.12, ndl_s);
 		float dif = clamp(dot(nb, L) * 0.85 + 0.15, 0.0, 1.0) * term;
 		// open sky lights a bank that faces away from the sun
-		dif = mix(dif, max(dif, 0.42 * term), vside);
+		dif = mix(dif, max(dif, 0.58 * term), vside);
 		vsh = mix(vsh, max(vsh, 0.75), vside);
 		// clouds: a deck floating above the ground (parallax), with shadows
 		float cl = 0.0;
@@ -621,7 +677,7 @@ void fragment() {
 			if (vox) {
 				// clouds are built of blocks too: banks up to three deep, found from
 				// the top layer down, with lit tops, shaded sides and thin edges
-				float cn = nblk * 1.0;
+				float cn = nblk * mix(1.0, 1.5, smoothstep(600.0, 1200.0, nblk));
 				float chl = clamp(log2(max(F / cn, 1.0)), 0.0, 6.0);
 				vec2 cf;
 				// clear sky all round: nothing to look for
@@ -637,6 +693,8 @@ void fragment() {
 					float dn = textureLod(misc, atlas_uv(normalize(cp + Lc * 0.016)), chl + 0.8).r;
 					float df = textureLod(misc, atlas_uv(normalize(cp + Lc * 0.05)), chl + 2.0).r;
 					cl_lit = clamp(0.9 + (lv.y - dn) * 0.5 + (lv.y - df) * 0.35, 0.55, 1.12);
+					vec3 cu = cube_uv(cp);
+					cl_lit += fine_at(cu.xy * 0.5 + 0.5, cu.z, cn).z * 0.5;       // billows on billows
 					if (lv.x > float(k) + 0.5) cl_lit *= 0.86;       // the side of a taller block
 					float ce = min(min(cf.x, 1.0 - cf.x), min(cf.y, 1.0 - cf.y));
 					cl_lit *= 1.0 - (1.0 - smoothstep(0.0, 0.12, ce)) * 0.04;
@@ -704,12 +762,12 @@ void fragment() {
 		lit += (place_glow * mix(0.12, 1.2, dusk) + col * vec3(0.3, 0.23, 0.2) * dusk * over) * (1.0 - cl * 0.85);
 		// atmosphere seen through the limb: blue haze on the day side
 		// the same haze over sea and blocks, or coasts near the limb look torn
-		float limb = pow(1.0 - nv.z, 2.2) * (vox ? 0.5 : 1.0);
+		float limb = pow(1.0 - edge, 2.2) * (vox ? 0.5 : 1.0);
 		float day = smoothstep(-0.2, 0.45, ndl_s);
 		lit = mix(lit, rim.rgb * mix(0.25, 1.0, day), clamp(limb * (0.15 + 0.6 * day) * atmo, 0.0, 0.8));
-		lit += rim.rgb * pow(1.0 - nv.z, 5.0) * day * 0.35 * atmo * (vox ? 0.35 : 1.0);
+		lit += rim.rgb * pow(1.0 - edge, 5.0) * day * 0.35 * atmo * (vox ? 0.35 : 1.0);
 		float body_a = vox && kind != 3 ? (vhit ? 1.0 : 0.0) : 1.0 - smoothstep(1.0 - aa, 1.0 + aa, r);
-		body_a *= ready;
+		body_a *= ready * mix(1.0 - smoothstep(1.0 - aa, 1.0 + aa, r), 1.0, whole);
 		float oa = outc.a * (1.0 - body_a);
 		float ta = body_a + oa;
 		outc = vec4((lit * body_a + outc.rgb * oa) / max(ta, 1e-4), ta);
