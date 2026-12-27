@@ -218,7 +218,7 @@ func near(p: Vector2):
 		return null
 	var what := "See who took it" if cup.winner() != "you" else "It is yours. See the board"
 	if cup.winner() == "":
-		what = "One seat is open: ₢%s" % g.fmt(cup.stake("fee")) if not bool(cup.cur()["in"]) else "Play %s, %s" % [People.who(cup.foe()).name, cup.round_name(cup.round_now()).to_lower()]
+		what = "One seat is open: ₢%s" % cup.g.fmt(cup.stake("fee")) if not bool(cup.cur()["in"]) else "Play %s, %s" % [People.who(cup.foe()).name, cup.round_name(cup.round_now()).to_lower()]
 	return {"kind": "tram", "p": c + Vector2(0, 14), "cup": true, "title": str(cup.kind().name).to_upper(), "what": what}
 
 # ------------------------------------------------------------------ drawing
