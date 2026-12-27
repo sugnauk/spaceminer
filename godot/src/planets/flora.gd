@@ -94,6 +94,8 @@ static func _ground(m: Dictionary) -> PackedByteArray:
 		mark.call(m.arena, 2)         # a boss fights here: nothing over the marks on the floor
 	for r in m.get("bare", []):
 		mark.call(r, 1)               # a village: nothing tall inside its wall
+	for r in m.get("clear", []):
+		mark.call(r, 2)               # trodden down to the grass
 	if m.has("plot"):
 		mark.call((m.plot as Rect2i).grow(1), 2)
 	for r in m.solids + m.covers:

@@ -351,8 +351,8 @@ static func _houses(m: Dictionary, ar: Array, street: PackedByteArray, W: int, r
 
 # ----------------------------------------------------------- what they show
 
-## A hoarding that stands at p: an advert on its own legs, or paintings on the
-## old iron frame.
+## A hoarding that stands at p: an advert on its own legs, or murals on the old
+## iron frame.
 static func _hoard(sc, picks, p: Vector2, order: float, z: float, what := "goods"):
 	if what == "any" and not picks.after.murals.is_empty() and sc.map.get("fronts", []).is_empty():     # an outpost has no tall front: two murals side by side
 		var two: Array = picks.after.murals.slice(0, 2)
@@ -365,10 +365,7 @@ static func _hoard(sc, picks, p: Vector2, order: float, z: float, what := "goods
 	var b: Dictionary = picks.art(p, what, Vector2(122, 110), true)
 	if b.is_empty():
 		return
-	if not b.board:
-		sc.props.append(["vx_ad_board", p, 0.0, 1.0, 0, Vector2.ZERO, order, z])
-		b = picks.fit(b.n, p, Vector2(116, 70))
-	sc.props.append([b.name, p + Vector2(0, 0 if b.board else 10), 0.0, 1.0, 0, Vector2.ZERO, order + 0.3, z + (0.0 if b.board else 15.0 + (70.0 - float(b.tall)) * 0.5)])
+	sc.props.append([b.name, p, 0.0, 1.0, 0, Vector2.ZERO, order + 0.3, z])
 
 const MURALS := 4                # at most, in one city
 const MURAL := Vector2(116, 134)

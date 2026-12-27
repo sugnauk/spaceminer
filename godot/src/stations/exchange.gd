@@ -143,9 +143,11 @@ var panel
 var items
 var crowd
 const Everyday := preload("res://src/onfoot/everyday.gd")
+const Jukebox := preload("res://src/stations/jukebox.gd")
 var games: Spots                # the old machines and the pool table, where there are any
 var modal = null                # wardrobe / contracts panel while open
 var t := 0.0
+var jukebox: Jukebox            # in the bar, where there is one
 var everyday                    # vending machines, food stalls and seats (onfoot/everyday.gd)
 var seated := false            # in the barber's chair (sit_in_chair)
 var seat_z := 0.0              # and how high its seat is
@@ -1441,6 +1443,8 @@ func _process(dt: float):
 	if not leaving and modal == null and not bank.busy() and not (g.get("scenes") != null and g.scenes.busy()):
 		walk(dt)
 	everyday.step(dt)
+	if jukebox != null:
+		jukebox.step(dt)
 	var pf := floor_of(player.p)
 	if pf != fl:
 		enter_floor(pf)
@@ -1565,11 +1569,17 @@ func update_near():
 		near = {"kind": "tram", "p": m.p, "machine": m, "title": g.arcade.title(m.kind).to_upper(), "what": "Have a go"}
 	if near == null and shelter != null and fl == 0:
 		near = shelter.near(player.p)
+	if near == null and jukebox != null and jukebox.close():
+		near = {"kind": "tram", "p": jukebox.p, "jukebox": true, "title": "JUKEBOX", "what": "Choose what the bar hears"}
 	if fl == 0 and player.p.distance_to(gate_point()) < 34.0 and has_hall():
 		near = {"kind": "lift", "p": gate_point() - Vector2(0, 0.9 * T), "to": -2, "label": hall_name()}
 		if house() != "":
 			near["title"] = hall_name()
 			near["what"] = "Ship auctions: %s" % str(g.auctions.HOUSES[house()].motto).to_lower()
+
+## Does the bar have a jukebox? The Vharr have no use for one.
+func takes_jukebox() -> bool:
+	return kit != "hive" or lent
 
 ## What is there for anybody: a machine, a stall, a free seat.
 func _everyday_near():
@@ -1687,6 +1697,9 @@ func interact():
 		return
 	if near is Dictionary and near.has("thing"):
 		everyday.use(near.thing)
+		return
+	if near is Dictionary and near.has("jukebox"):
+		open_modal(Jukebox.Songs.new(g, self))
 		return
 	if near is Dictionary and near.has("seat"):
 		everyday.sit(near.seat)
@@ -1957,6 +1970,8 @@ func draw_room(v):
 		games.draw(v, view_rect, floor_z, t)
 	if shelter != null and fl == 0:
 		shelter.draw(v)
+	if jukebox != null:
+		jukebox.draw(v)
 	shop_signs.draw(v, t0, still)
 	if ads != null:
 		ads.draw(v)

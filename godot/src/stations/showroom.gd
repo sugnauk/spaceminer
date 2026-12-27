@@ -63,6 +63,7 @@ const Refit := preload("res://src/core/refit.gd")
 
 const ContractHub := preload("res://src/stations/contract_hub.gd")
 
+const Jukebox := preload("res://src/stations/jukebox.gd")
 const V := 1.5
 ## Kept in step with showroom.py.
 const BAYS := [-10.5, 0.0, 10.5]
@@ -437,6 +438,8 @@ static func _food(room, z: int, items: Array, at: Callable, slot: int, fz: float
 	room.queues[room.zone_floor(z)].append(q)
 	for lx in [1.35, 4.0]:
 		_table(room, at.call(lx, 4.0), fz, lane)
+	if zid == "bar" and room.takes_jukebox():
+		room.jukebox = Jukebox.new(room, at.call(7.05, 3.8 if north else 4.3))
 
 ## The stim shop and field supplies: a stand for each thing they sell, with
 ## stocked cabinets or open crates either side of the counter.
