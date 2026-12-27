@@ -388,7 +388,7 @@ func _strike(e: Dictionary, s: Dictionary):
 	var a: Vector2 = s.a
 	var b: Vector2 = s.b
 	if not g.smoke:
-		g.audio.play("emp_burst", (a + b) * 0.5, -4.0)
+		g.audio.play("ray_clap", (a + b) * 0.5, -4.0)
 	var me: Vector2 = g.S.player
 	if not g.combat.flag_down() and not g.battle.pod_on() and not (not e.is_empty() and g.battle.in_safe(e)) and Geometry2D.get_closest_point_to_segment(me, a, b).distance_to(me) < BOLT_R:
 		hits += 1
