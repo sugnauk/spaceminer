@@ -100,6 +100,7 @@ var size := "S_pad"
 var spec: Dictionary = {}
 var W := 46                     # deck width (tiles)
 var H := 35                     # deck depth (tiles)
+var games = null                # the old machine out there, in two of the styles (arcade/spots.gd)
 var south = null                # the open area past the walkway, an own one per style (deck_south.gd)
 var BAYS := 4
 var BAY_D := 26                 # bays run rows 0..BAY_D-1; walkway below
@@ -1337,6 +1338,9 @@ func update_near():
 	if (near == null or str(near.kind) == "cards") and not player.seated and mates != null:
 		var m = mates.near(player.p)
 		near = m if near == null or m != null and m.has("who") else near
+	if near == null and games != null and not player.seated and not games.near(player.p).is_empty():
+		var m: Dictionary = games.near(player.p)
+		near = {"kind": "play", "p": m.p, "game": m.kind, "place": games.place, "label": "Play " + g.arcade.title(m.kind)}
 	if not player.seated and g != null and g.get("dropped") != null:
 		var fl: Dictionary = g.dropped.in_reach()
 		if not fl.is_empty():
@@ -1416,7 +1420,7 @@ func interact():
 			add_child(modal)
 			modal.closed.connect(func(): modal = null)
 		"play":
-			modal = g.arcade.at_home(str(near.game))
+			modal = g.arcade.screen(str(near.game), str(near.place)) if near.has("place") else g.arcade.at_home(str(near.game))
 			add_child(modal)
 			modal.closed.connect(func(): modal = null)
 		"terminal":
@@ -2013,6 +2017,8 @@ func draw_room(v):
 			var sc := float(pr[6]) if pr.size() > 6 else 1.0
 			v.put(moves.skin_at(pr[0], pr[1], pr[2], sc, tint(pr[3]), pr[4], pr[5]), pr[1], pr[2], sc, tint(pr[3]), pr[4], pr[5])
 	moves.draw_seen(v)
+	if games != null:
+		games.draw(v, view_rect, floor_z, t)
 	if g != null and g.get("dropped") != null:
 		var hl = near.get("it") if near is Dictionary else null
 		for a in floor_areas():
