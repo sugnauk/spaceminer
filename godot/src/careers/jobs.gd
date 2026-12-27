@@ -1574,15 +1574,12 @@ func draw(d, wi: int):
 				var r := prize_rock(o)
 				var rad: float = (float(r.size) if not r.is_empty() else 30.0) + 14.0
 				var pulse := 0.5 + 0.5 * sin(g.time * 3.0 + float(o.id))
-				ci.draw_arc(p, rad + pulse * 4.0, 0, TAU, 40, Color(col, 0.75), 2.0 * k)
-				for j in range(4):
-					var a2: float = j * PI / 2 + PI / 4
-					ci.draw_line(p + Vector2.from_angle(a2) * (rad + 4.0), p + Vector2.from_angle(a2) * (rad + 14.0 * k + 6.0), col, 2.0 * k)
+				g.jrings.ring(p, rad + pulse * 4.0, Color(col, 0.75))
 				d.label(p + Vector2(0, -rad - 16.0 * k), str(t.label), col, 12)
 				continue
 			"blockade":
 				var pulse2 := 0.5 + 0.5 * sin(g.time * 2.5)
-				ci.draw_arc(p, DOCK_R, 0, TAU, 48, Color(col, 0.35 + 0.3 * pulse2), 2.0 * k)
+				g.jrings.ring(p, DOCK_R, Color(col, 0.35 + 0.3 * pulse2), true)
 				d.label(p + Vector2(0, -DOCK_R - 12.0 * k), str(t.label), col, 12)
 				continue
 			"salvage" when not o.has("sweep"):
@@ -1595,8 +1592,8 @@ func draw(d, wi: int):
 					ci.draw_line(q, q + Vector2.from_angle(a + rng.randf_range(-1, 1)) * rng.randf_range(5.0, 12.0), Color(0.5, 0.48, 0.44), 3.0)
 				var f := progress_of(o)
 				if f > 0.0:
-					ci.draw_arc(p, SALVAGE_R * 0.5, -PI / 2, -PI / 2 + TAU * f, 40, col, 3.0 * k)
-				ci.draw_arc(p, SALVAGE_R, 0, TAU, 48, Color(col, 0.25), 1.5 * k)
+					g.jrings.fill(p, SALVAGE_R, f, col)
+				g.jrings.ring(p, SALVAGE_R, Color(col, 0.3), true)
 			"jumpers", "bounty", "combat":
 				if not target_ship(o).is_empty() or (str(o.kind) == "combat" and not group(o).is_empty()):
 					var r2 := 26.0 * k + 26.0

@@ -1,11 +1,12 @@
 {
  "name": "vx_sd_sh_stand",
  "voxel": 1.5,
- "w": 38,
- "h": 24,
+ "w": 74,
+ "h": 46,
  "pad": 1,
- "depth": 34,
+ "depth": 61,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

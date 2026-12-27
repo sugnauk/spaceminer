@@ -2,6 +2,15 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.382.0 (2026-12-27)
+
+- Captains and leaders at the end of long missions no longer mark the floor before they strike. Watch their stance and listen; dust and cracks show what they hit.
+- Space jobs, festivals and jobs for the peaceful aliens now use rings of small lights and survey buoys instead of flat circles.
+- Signals from deep space now come from something you can see: each kind has its own sender.
+- After your first two giants of space, Hedda offers two to choose from.
+- The rock, plating, pillars, platforms, floor channels and tall pieces at mission sites are rebuilt in blocks half the size.
+- The great leviathan's skeleton now lies on the mall below the Senate in Concordia, on its bed of sand behind a brass rope.
+
 ## v0.381.1 (2026-12-27)
 
 - Splitrock, Slake's Kitchens and the Last Call have a little more light on their edges and dim work lamps along their hulls, still dark and moody.

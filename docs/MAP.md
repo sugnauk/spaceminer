@@ -655,6 +655,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - deep_site (shared base of the three big places in space, on `planets/high_place`: rooms, alarm squads, things you use) + prison_ship (scene "hulk": wings, cells, gates, watch post) + refinery (channels, steam, red tanks, crucible) + vharr_nest (scene "nest": a map drawn as a smooth outline, doors on a heartbeat, noise and eggs, sleepers, acid, vats, the heart)
 - offers in `ground.DEEP_TYPES`
 - site_finale (the flagship boarding)
+- `onfoot/floor_scars.gd` (dust, cracks and falling shadows for the leaders who fight outside `duel`)
 - warbase_raid (on foot inside a war base: rounds, sight cones, alarm; on `derelict`)
 - dead_ship (the ship nobody answered from: logs, its hull's clock)
 - pit_fight (a pit fight, on `warbase_raid`)
@@ -793,6 +794,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - layers (a person's layers settled so nothing shows through)
 - limbs (a model turned any way in 3D, for bodies posed live)
 - bent (a model bent over a surface, for wings and skin)
+- job_rings → `jrings` (rings of small lights, survey buoys and pulses that show where a job in space wants you)
 - scorch (dust and cracks over just what a giant's blow hurt, after it: no marks before)
 - fish_body (draws an animal of space, bending as it swims)
 - cargo_fx (crates, loader robots, set-down dust)
