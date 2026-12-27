@@ -146,8 +146,7 @@ func _place(kind: String, p: Vector2, k: int):
 		"house":
 			add_prop("vx_decor_cards", p, HALL_SLOT, 0.0, Vector2(44, 18))
 			glow(p, 80.0, Color(1.0, 0.72, 0.36, 0.3))
-			var who: Dictionary = People.who(g.casino.HOST)
-			folk.append({"p": p + Vector2(0, -20), "face": PI * 0.5, "who": Folk.make(str(who.folk), 21, 9), "sit": false, "deal": true})
+			folk.append({"p": p + Vector2(0, -20), "face": PI * 0.5, "who": People.folk(g.casino.HOST), "sit": false, "deal": true})
 			solids.append(Rect2(p - Vector2(8, 26), Vector2(16, 12)))
 			add_prop("vx_cas_stool", p + Vector2(0, 24), HALL_SLOT)
 			for s in [-1.0, 1.0]:

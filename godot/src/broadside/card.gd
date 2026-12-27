@@ -75,7 +75,7 @@ func snap():
 ## letters are made at their real size. `base` is where that surface's own
 ## drawing is moved to.
 static func ink(ci: CanvasItem, f: Font, at: Vector2, text: String, align: int, w: float, px: float, col: Color, k := 1.0, base := Vector2.ZERO, line := 0):
-	ci.draw_set_transform(base + at, 0.0, Vector2.ONE / k)
+	ci.draw_set_transform(base + (at * k).round() / k, 0.0, Vector2.ONE / k)      # on whole pixels, or letters lose a column
 	var ww := w * k if w > 0.0 else -1.0
 	if line > 0:
 		ci.draw_string_outline(f, Vector2.ZERO, text, align, ww, roundi(px * k), roundi(line * k), Color(0.04, 0.05, 0.08, 0.85 * col.a))

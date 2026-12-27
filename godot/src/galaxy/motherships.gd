@@ -24,6 +24,7 @@ extends RefCounted
 ## Models: art/voxel/pipeline/motherships.py and warbases.py, eight pieces each,
 ## with a json that says where the harbour, engines, lights and solid parts are.
 
+const Portrait := preload("res://src/ui/portrait.gd")
 const FStyle := preload("res://src/factions/faction_style.gd")
 
 const FLEETS := ["concord", "vharr", "rust"]
@@ -462,7 +463,7 @@ func step(dt: float):
 			hailed[id] = true
 			# in the last battle everyone knows whose side you are on
 			if not (m.war and g.battle.cur.has("last")):
-				g.comms.say(str(m.name), str(m.sub).to_upper(), str((WARNS if foe else HAILS)[m.fac]), g.factions.color(str(m.fac)), foe)
+				g.comms.say(str(m.name), str(m.sub).to_upper(), str((WARNS if foe else HAILS)[m.fac]), g.factions.color(str(m.fac)), foe, false, "", Portrait.officer(str(m.fac), str(m.name)))
 		if foe and d < GUN_R and not m.war and not g.wjobs.quiet(id) and not g.wjobs.blind(m, pl):
 			close = true
 			warm += dt

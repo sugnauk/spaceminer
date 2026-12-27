@@ -27,6 +27,7 @@ extends RefCounted
 var g
 var store_key := "warjobs"
 
+const Portrait := preload("res://src/ui/portrait.gd")
 const KINDS := ["supply", "scout", "warbase"]
 const NAMES := {"supply": "Mothership supply", "scout": "Find their mothership", "warbase": "War base sabotage"}
 const MINUTES := {"supply": 6.0, "scout": 9.0, "warbase": 11.0}
@@ -356,7 +357,7 @@ func _cover(o: Dictionary, wi: int, dt: float):
 			cover_t = COVER_GAP
 			if not o.get("covered", false):
 				o.covered = true
-				g.comms.say(str(m.name), str(m.sub).to_upper(), "We see you, pilot. Keep coming. Our guns have the rest.", g.factions.color(str(m.fac)))
+				g.comms.say(str(m.name), str(m.sub).to_upper(), "We see you, pilot. Keep coming. Our guns have the rest.", g.factions.color(str(m.fac)), false, false, "", Portrait.officer(str(m.fac), str(m.name)))
 			g.mothers.shell(m, s.p + Vector2.from_angle(float(s.a)) * 40.0, int(s.id), COVER_HIT)
 			return
 

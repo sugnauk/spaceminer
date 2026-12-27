@@ -5,7 +5,6 @@ const People := preload("res://src/broadside/people.gd")
 const Ships := preload("res://src/broadside/ships.gd")
 const AI := preload("res://src/broadside/ai.gd")
 const Tile := preload("res://src/broadside/album_tile.gd")
-const Card := preload("res://src/broadside/card.gd")
 const Look := preload("res://src/broadside/look.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 
@@ -84,7 +83,7 @@ func build():
 		l1.add_child(Look.list_row(g, str(o.name), "%s  ·  %s" % [AI.LEVELS[o.level].name, o.job], g.ui.C_DIM, b.TINT, k == who, func(): pick(k)))
 	var two := VBoxContainer.new()
 	cols.add_child(two)
-	two.add_child(Look.caps(g, "THE SHIPS: YOU EACH TAKE ONE OF EVERY SIZE", b.TINT))
+	two.add_child(Look.caps(g, "THE SHIPS: ONE OF EVERY SIZE EACH", b.TINT))
 	var sw := w * 0.38
 	var l2 := _list(two, sw)
 	var tile := floorf((sw - 22.0) / 3.0)
@@ -106,23 +105,23 @@ func build():
 	cols.add_child(three)
 	var tw := w * 0.37 - 28.0
 	var o: Dictionary = People.who(who)
-	three.add_child(Look.caps(g, "BROADSIDE", b.TINT, 16))
+	var head := HBoxContainer.new()
+	three.add_child(head)
+	var title := Look.caps(g, "BROADSIDE", b.TINT, 16)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(Look.leave(g, b.close))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	three.add_child(row)
-	var face := Control.new()
-	face.custom_minimum_size = Vector2(46, 80)
-	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	face.draw.connect(func():
-		face.draw_texture_rect_region(Card.ART, Rect2(0, 0, 44, 83), Rect2((int(o.face) % 13) * Card.W + 17, (int(o.face) / 13) * (Card.H + Card.SIDE) + 4, 42, 79))
-		Look.corners(face, Rect2(0, 0, 44, 83), Look.col("page"), 7.0))
+	var face := Look.face(People.picture(who), 72.0)
 	row.add_child(face)
 	var ab := VBoxContainer.new()
 	row.add_child(ab)
-	ab.add_child(g.ui.wrap_lbl(str(o.name), 16, Color.WHITE, tw - 60.0))
-	ab.add_child(g.ui.wrap_lbl(str(o.about), 8, g.ui.C_TEXT, tw - 60.0))
+	ab.add_child(g.ui.wrap_lbl(str(o.name), 16, Color.WHITE, tw - 86.0))
+	ab.add_child(g.ui.wrap_lbl(str(o.about), 8, g.ui.C_TEXT, tw - 86.0))
 	var ta: Array = b.table.tally(who)
-	ab.add_child(g.ui.wrap_lbl("Won %d, lost %d, drawn %d" % ta if ta != [0, 0, 0] else "You haven't played yet", 8, g.ui.C_DIM, tw - 60.0))
+	ab.add_child(g.ui.wrap_lbl("Won %d, lost %d, drawn %d" % ta if ta != [0, 0, 0] else "You haven't played yet", 8, g.ui.C_DIM, tw - 86.0))
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	three.add_child(gap)
@@ -139,11 +138,7 @@ func build():
 		g.audio.play("tick", Vector2.ZERO)
 		build(), b.TINT, "", false, can.size() < 2, "Tap to change what you both put in"))
 	three.add_child(Look.action_bar(g, "Deal", func(): b.deal(who, stake), b.TINT))
-	var last := HBoxContainer.new()
-	last.add_child(Look.action_bar(g, "Rules", b.rules_page, b.TINT, "", false))
-	last.add_child(Look.action_bar(g, "Leave", b.close, b.TINT, "", false))
-	three.add_child(last)
-	Look.dress(self)
+	three.add_child(Look.action_bar(g, "Rules", b.rules_page, b.TINT, "", false))
 	var i := 0
 	for sc in [l1.get_parent(), l2.get_parent()]:
 		var at: int = keep[i]

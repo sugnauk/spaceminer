@@ -56,7 +56,7 @@ func _init(game_, id_: String, place_: String):
 	cab = _layer(_draw_cab)
 	glass = _layer(_draw_glass)
 	top = _layer(_draw_top)
-	out = Look.action_bar(g, "Leave", close, TINT, "", false)
+	out = Look.leave(g, close)
 	add_child(out)
 	_new(false)
 
@@ -95,8 +95,7 @@ func _place():
 	glass.scale = Vector2(u, u)
 	glass.size = game.SIZE
 	glass.clip_contents = true
-	out.position = Vector2(inset.x + 12.0, 10.0)
-	out.size = out.get_combined_minimum_size()
+	Look.corner(out, seen, inset)
 
 func _process(dt: float):
 	if get_viewport_rect().size != seen:
@@ -202,7 +201,7 @@ func _draw_cab():
 			var pts := PackedVector2Array([Vector2(x0, seen.y), Vector2(x0 + way * 10.0, seen.y), Vector2(x0 + way * (w * 0.42 + 10.0), 0), Vector2(x0 + way * w * 0.42, 0)])
 			cab.draw_colored_polygon(pts, Color([trim, trim.lerp(row.other, 0.5), row.other][k], 0.42))
 	for side in [[inset.x + 8.0, l - 6.0, 162.0], [r + 6.0, seen.x - inset.y - 8.0, 200.0]]:      # what the numbers stand on
-		cab.draw_rect(Rect2(side[0], 58.0, side[1] - side[0], side[2] - 58.0), Color(0.03, 0.035, 0.06, 0.82))
+		Look.pane(cab, Rect2(side[0], 58.0, side[1] - side[0], side[2] - 58.0))
 	# the sign
 	var s := Rect2(l, 0, r - l, HEAD)
 	cab.draw_rect(s.grow_individual(4, 0, 4, 4), body.darkened(0.75))
@@ -232,17 +231,17 @@ func _draw_top():
 	var l := inset.x + 16.0
 	var r := field.end.x + EDGE + 14.0
 	var list: Array = arcade.board(id, place)
-	Blocks.text(top, "SCORE", Vector2(l, 66), 2.4, Color("#9fb0cc"))
-	Blocks.text(top, str(game.score if live else 0), Vector2(l, 84), 4.4, Color("#ffffff"))
-	Blocks.text(top, "%s %d" % [game.LAP, game.wave], Vector2(l, 118), 2.4, Color("#9fb0cc"))
+	_word("SCORE", Vector2(l, 78), 12, Look.col("head"), g.ui.ui_caps)
+	_word(str(game.score if live else 0), Vector2(l, 107), 28, Color.WHITE)
+	_word("%s %d" % [game.LAP, game.wave], Vector2(l, 128), 12, Look.col("head"), g.ui.ui_caps)
 	for i in range(maxi(0, game.lives)):
 		Blocks.put(top, game.GUN, Vector2(l + 13.0 + i * 32.0, 146), 2.4)
-	Blocks.text(top, "BEST HERE", Vector2(r, 66), 2.4, Color("#9fb0cc"))
+	_word("BEST HERE", Vector2(r, 78), 12, Look.col("head"), g.ui.ui_caps)
 	var w: float = minf(seen.x - inset.y - 16.0 - r, 190.0)
 	for i in range(list.size()):
-		var c := Color("#ffce5c") if list[i].you else Color("#e6ecf8")
-		Blocks.text(top, str(list[i].name), Vector2(r, 88 + i * 18), 2.2, c)
-		Blocks.text(top, str(list[i].score), Vector2(r + w, 88 + i * 18), 2.2, c, 2)
+		var c := Look.Style.GOLD if list[i].you else Look.col("ink")
+		_word(str(list[i].name), Vector2(r, 101 + i * 18), 15, c)
+		_word(str(list[i].score), Vector2(r, 101 + i * 18), 15, c, null, w)
 	# the stick leans, the button goes in
 	var a := Vector2(inset.x + (field.position.x - EDGE - inset.x) * 0.5, seen.y - inset.z - 92.0)
 	var b := Vector2((field.end.x + EDGE + seen.x - inset.y) * 0.5, a.y)
@@ -266,6 +265,10 @@ func _draw_top():
 		_plate(mid, 96.0)
 		_ask(mid - Vector2(0, 24), "START")
 		top.draw_string(Look.FACE, mid + Vector2(-field.size.x * 0.5, 27), game.HOW, HORIZONTAL_ALIGNMENT_CENTER, field.size.x, 15, Color("#dfe7f6"))
+
+## Lettering on the glass panes at the sides. w: set to the right of so wide a column.
+func _word(s: String, p: Vector2, px: int, c: Color, f: Font = null, w := 0.0):
+	top.draw_string(f if f != null else Look.FACE, p, s, HORIZONTAL_ALIGNMENT_RIGHT if w > 0.0 else HORIZONTAL_ALIGNMENT_LEFT, w if w > 0.0 else -1.0, px, c)
 
 func _plate(mid: Vector2, h: float):
 	top.draw_rect(Rect2(field.position.x, mid.y - h * 0.5, field.size.x, h), Color(0.02, 0.025, 0.05, 0.82))

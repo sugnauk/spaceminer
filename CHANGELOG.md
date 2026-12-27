@@ -2,6 +2,22 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.375.0 (2026-12-27)
+
+- Camps, bunkers, caves and ore fields on planets: the crews there eat round their fires, play cards, sleep, mend their gear and keep guard dogs until they notice you
+- Most have a siren somebody runs for, and a breaker for the lamps at night. Cut the one, pull the other, or talk to the people they make dig and haul: they will do it for you and wait aboard your ship
+- Crash sites: looters kneel along the wreck and take it apart. Survivors hide away from them and call to you when you come near
+- Fires and lamps light up the ground at night, and animals you startle make the guards look round
+- Hold the settlement: until the first wave the villagers carry sacks into the hall, board up its front, hoe their beds and worry together. Then they down tools and run inside
+- The village has a dog. Shortly before the attack it runs out and barks at a road they really come by, also when a scout got it wrong
+- Ride with the convoy: the crew load crates, hammer at a drive and chat until you give the word, then climb back into their cabs
+- Defend the outpost: miners patch the walls, take cover in every wave and go back to work after it. Speak to them: they have some magazines for you
+- Deserted stations: the squatters inside have moved in. They cook, play cards and sleep in the beds that are there, and when the power comes back they wake up and go to see who did it
+- They make people strip the wrecks for them. Speak to them and they pull the fuse of the sentry guns or put the power on for you
+- Company facilities have staff at work: clerks at their desks, engineers at the machines, cooks in the canteen. Come at one from in front and their hands go up. Speak to them for a keycard or looped cameras; leave them alone and they run for the alarm
+- Guards eat lunch, play cards in the control room and sleep on the night shift
+- Pull a company's breaker: the cameras go blind and the security doors push open, until somebody puts the lights back on
+
 ## v0.374.0 (2026-12-26)
 
 - Freight crews now smuggle for you: send contraband between your base, Gallows Rock and your stores at the crews' bases from the Elsewhere tab of cargo control.
