@@ -1540,6 +1540,7 @@ BOOKS["suitspotted"] = recoloured("ray", "up", dict(
     ry_blue="#192737", ry_blue2="#101a27", ry_hide="#223447", ry_hide2="#192737", ry_hide3="#0b1119", ry_rim="#07090d", ry_line="#35506a",
     ry_edge="#5f7a92", ry_belly="#a9bcc6", ry_belly2="#a9bcc6", ry_glow=("#f2fdff", 1.2, 0), ry_glow2=("#5cc8f0", 0.8, 0), ry_glow3="#35506a"))
 BOOKS["gentle"] = BOOKS.pop("gentle")      # last, so that no other book changes its number
+BOOKS["pets"] = BOOKS.pop("pets")
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():
     assert len(_rows) <= BOOK_N and not any(q[0] in M for q in _rows)

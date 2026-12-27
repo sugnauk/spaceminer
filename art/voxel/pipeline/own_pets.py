@@ -1,14 +1,22 @@
-"""Your own cat or dog (vx_own_*): closer looked at than the animals of
-pets.py, so on a finer grid and drawn as one smooth body.
+"""Cats and dogs (vx_own_<build>*): your own, and those of stations, outposts
+and cities, in blocks the size of a suit's (0.75 world units, block()).
 
 A pose is a list of limbs (`Body.limb`) melted together. Every cell also
 knows where on the animal it is (along the spine, how high, which side), so a
-coat's stripes and patches stay put from pose to pose. `ZONES` x `MARKS` is
-what a cell can be; a coat (`COATS`) is only a table from those to colours.
+coat's stripes and patches stay put from pose to pose.
+
+A model holds no colours. Its cells are codes: which part of the animal
+(`ZONES`), and whether it lies in a stripe, a patch or a streak of second tone,
+or an eye, a nose, the inside of an ear (`SPECIAL`). Every collar's cells are
+in its manifest. The game colours them as it needs them (godot/src/art/
+pet_coats.gd) from the tables written here to pet_coats.json, so a new coat
+(`COATS`), collar colour or bed colour needs no new models.
 
 Run from the repo root:
     python3 art/voxel/pipeline/own_pets.py [names...] [--fast]
 """
+import base64
+import json
 import math
 import os
 import sys
@@ -19,9 +27,10 @@ import numpy as np  # noqa: E402
 
 from finer import V, noise3  # noqa: E402
 
-S = 1.5                          # cells to a fine voxel (set before drawing: see block())
+S = 1.0                          # cells to a drawn half voxel: the size the game draws it at (block())
 ZONES = ("back", "flank", "belly", "face", "muzzle", "ear", "sock", "tip")
-MARKS = ("plain", "stripe", "patch", "patch2")
+# after the 128 codes of the coat
+SPECIAL = {"eye": 129, "nose": 130, "ear_in": 131, "shut": 132}
 TAU = math.tau
 _NOISE = {}
 
@@ -112,9 +121,9 @@ class Body(V.Model):
     def ball(self, p, r, mat):
         if r < 0.42 / S:                               # smaller than a cell: the one it is in
             k = [int(np.clip(math.floor(p[i] * 2 * S + (self.g.shape[i] / 2 if i < 2 else 0)), 0, self.g.shape[i] - 1)) for i in range(3)]
-            self.after.append(lambda _on: self.g.__setitem__(tuple(k), V.M[mat]))
+            self.after.append(lambda _on: self.g.__setitem__(tuple(k), SPECIAL[mat]))
         else:
-            self.after.append((p, r, mat))
+            self.after.append((p, r, SPECIAL[mat]))
 
     def skin(self, a, b, mat):
         """Colour the outermost cell of the body on the way from a through b."""
@@ -126,43 +135,35 @@ class Body(V.Model):
                 if all(0 <= k[i] < self.g.shape[i] for i in range(3)) and self.g[k]:
                     best = k
             if best:
-                self.g[best] = V.M[mat]
+                self.g[best] = SPECIAL[mat]
         self.after.append(put)
 
-    def paint(self, coat, shag=0.0, seed=3):
-        """Turn the melted body into cells, coloured by a coat's table."""
+    def paint(self, kind, shag=0.0):
+        """Turn the melted body into cells: a code each (see lut())."""
         d = self.d
         if shag:                                       # tufts, not fuzz
             d = d - shag * (field(self.u, self.a, self.h, 2.6, 71) - 0.45) * 2.0 * (self.zone != 4) * (self.zone != 3)
         on = d < 0
-        c = COATS[coat]
-        mark = np.zeros(self.g.shape, np.uint8)
         wob = field(self.u, self.a, self.h, 1.1, 5)
-        if c.get("stripes"):
-            f, w = c["stripes"]
-            wave = np.mod(self.u * f + (wob - 0.5) * 0.8 + 0.22 * np.abs(self.a), 1.0)
-            mark[(wave < np.where(self.u > 1, w * 0.62, w)) & (self.zone != 4) & (self.zone != 2)] = 1
-            spine = (self.zone == 0) & (np.abs(self.a) < 0.2) & (self.h > 0)
-            mark[spine] = 1
-        if c.get("patches"):
-            lo, hi = c["patches"]
-            n = field(self.u, self.a, self.h, 0.75, c.get("seed", 11))
-            mark[n > hi] = 2
-            mark[n < lo] = 3
-        for zi, z in enumerate(ZONES):
-            row = c["zones"].get(z) or c["zones"].get(c.get("like", {}).get(z, "flank"))
-            row = row if isinstance(row, tuple) else (row,)
-            for mi in range(4):
-                mat = row[mi] if mi < len(row) and row[mi] else row[0]
-                self.g[on & (self.zone == zi) & (mark == mi)] = V.M[mat]
-        # hair is never one flat colour: a second tone, in streaks
-        fine = field(self.u, self.a, self.h, 3.1, 29)
-        for a_, b_ in TONES.items():
-            self.g[on & (self.g == V.M[a_]) & (fine > (0.78 if c.get("stripes") else 0.74))] = V.M[b_]
+        f, w = STRIPES[kind]
+        wave = np.mod(self.u * f + (wob - 0.5) * 0.8 + 0.22 * np.abs(self.a), 1.0)
+        stripe = (wave < np.where(self.u > 1, w * 0.62, w)) & (self.zone != 4) & (self.zone != 2)
+        stripe |= (self.zone == 0) & (np.abs(self.a) < 0.2) & (self.h > 0)
+        one, two = (field(self.u, self.a, self.h, 0.75, q[0]) for q in PATCHES[kind])
+        patch = np.where(one > PATCHES[kind][0][1], 1, 0) + np.where(two * PATCHES[kind][1][2] > PATCHES[kind][1][1], 2, 0)
+        tone = field(self.u, self.a, self.h, 3.1, 29) > 0.76       # hair is never one flat colour
+        code = 1 + self.zone.astype(int) + 8 * stripe + 16 * patch + 64 * tone
+        self.g[on] = code[on].astype(np.uint8)
         X, Y, Z = self.P
         for f in self.after:
             f(on) if callable(f) else self.fill((X - f[0][0]) ** 2 + (Y - f[0][1]) ** 2 + (Z - f[0][2]) ** 2 <= f[1] ** 2, f[2])
         return self
+
+
+# how stripes run (how many to a body, how wide), and two sorts of patches
+# (seed, from where on, 1 or -1: the high or the low places)
+STRIPES = {"cat": (6.0, 0.36), "dog": (13.0, 0.4)}
+PATCHES = {"cat": ((11, 0.56, 1), (11, -0.40, -1)), "dog": ((37, 0.52, 1), (11, 0.54, 1))}
 
 
 # ------------------------------------------------------------------- coats
@@ -172,18 +173,38 @@ def coat(back, flank=None, belly=None, face=None, muzzle=None, ear=None, sock=No
     return dict(zones=z, **kw)
 
 
+def lut(c):
+    """What colour each code is in this coat: 256 material rows."""
+    out = [0] * 256
+    for k in range(128):
+        row = c["zones"][ZONES[k % 8]]
+        row = row if isinstance(row, tuple) else (row,)
+        patch = k >> 4 & 3
+        has = patch & c.get("patches", 0)                          # plain, stripe, patch, the other patch
+        mi = (3 if has == 2 and c["patches"] == 3 else 2) if has else (k >> 3 & 1) if c.get("stripes") else 0
+        mat = row[mi] if mi < len(row) and row[mi] else row[0]
+        out[k + 1] = V.M[TONES.get(mat, mat) if k >> 6 & 1 else mat]
+    iris = c["eye"]
+    out[SPECIAL["eye"]] = V.M["pt_pupil" if iris == "pt_eye_brown" else iris]
+    out[SPECIAL["nose"]] = V.M[c.get("nose", "pt_pink")]
+    ear = c["zones"]["ear"]
+    out[SPECIAL["ear_in"]] = V.M["pt_pink2" if c.get("pink", True) else ear if isinstance(ear, str) else ear[0]]
+    out[SPECIAL["shut"]] = V.M["pt_ink2"]
+    return out
+
+
 _g, _s, _b = ("pt_ginger", "pt_ginger3"), ("pt_silver", "pt_slate"), ("pt_tan", "pt_brown2")
 _c = ("pt_white", None, "pt_ginger", "pt_ink")
 _w = ("pt_white", None, "pt_white", "pt_white")
 _h = ("pt_white", None, "pt_ink", "pt_white")
 COATS = {
     # cats
-    "ginger": coat(_g, belly="pt_cream", muzzle="pt_cream", sock="pt_cream", stripes=(6.0, 0.36), eye="pt_eye_amber"),
-    "silver": coat(_s, belly="pt_white", muzzle="pt_white", stripes=(6.0, 0.36), eye="pt_eye_green"),
-    "brown": coat(_b, belly="pt_cream2", muzzle="pt_cream", stripes=(6.0, 0.38), tip="pt_ink", eye="pt_eye_green"),
-    "black": coat("pt_ink", eye="pt_eye_amber", nose="pt_nose"),
+    "ginger": coat(_g, belly="pt_cream", muzzle="pt_cream", sock="pt_cream", stripes=True, eye="pt_eye_amber"),
+    "silver": coat(_s, belly="pt_white", muzzle="pt_white", stripes=True, eye="pt_eye_green"),
+    "brown": coat(_b, belly="pt_cream2", muzzle="pt_cream", stripes=True, tip="pt_ink", eye="pt_eye_green"),
+    "black": coat("pt_ink", pink=False, eye="pt_eye_amber", nose="pt_nose"),
     "tuxedo": coat("pt_ink", belly="pt_white", muzzle="pt_white", sock="pt_white", eye="pt_eye_green"),
-    "calico": coat(_c, belly=_w, muzzle="pt_white", sock="pt_white", ear=("pt_ginger", None, "pt_ink", "pt_ginger"), tip="pt_ink", patches=(0.40, 0.56), eye="pt_eye_amber"),
+    "calico": coat(_c, belly=_w, muzzle="pt_white", sock="pt_white", ear=("pt_ginger", None, "pt_ink", "pt_ginger"), tip="pt_ink", patches=3, eye="pt_eye_amber"),
     "points": coat("pt_cream", belly="pt_cream", face="pt_choc", muzzle="pt_brown2", ear="pt_brown2", sock="pt_brown2", tip="pt_brown2", eye="pt_eye_blue", nose="pt_nose"),
     "blue": coat("pt_slate2", eye="pt_eye_amber", nose="pt_nose"),
     "white": coat("pt_white", eye="pt_eye_blue"),
@@ -194,9 +215,9 @@ COATS = {
     "choc": coat("pt_choc", ear="pt_brown2", eye="pt_eye_brown", nose="pt_brown2"),
     "fawn": coat("pt_tan2", "pt_tan", "pt_tan", muzzle="pt_ink", ear="pt_ink", eye="pt_eye_brown", nose="pt_nose"),
     "wolf": coat("pt_slate", "pt_silver", "pt_white", face="pt_slate", muzzle="pt_white", ear="pt_slate", sock="pt_white", tip="pt_ink", eye="pt_eye_blue", nose="pt_nose"),
-    "piebald": coat(_h, _h, "pt_white", face=("pt_white", None, "pt_ink", "pt_white"), muzzle="pt_white", ear="pt_ink", sock="pt_white", patches=(0.0, 0.52), seed=37, eye="pt_eye_brown", nose="pt_nose"),
-    "tanpatch": coat(("pt_white", None, "pt_tan2"), ("pt_white", None, "pt_tan2"), "pt_white", face="pt_tan2", muzzle="pt_white", ear="pt_brown2", sock="pt_white", tip="pt_white", patches=(0.0, 0.54), seed=11, eye="pt_eye_brown", nose="pt_nose"),
-    "brindle": coat(("pt_brown", "pt_ink"), belly="pt_white", muzzle="pt_ink", sock="pt_brown", stripes=(13.0, 0.4), eye="pt_eye_brown", nose="pt_nose"),
+    "piebald": coat(_h, _h, "pt_white", face=("pt_white", None, "pt_ink", "pt_white"), muzzle="pt_white", ear="pt_ink", sock="pt_white", patches=1, eye="pt_eye_brown", nose="pt_nose"),
+    "tanpatch": coat(("pt_white", None, "pt_tan2"), ("pt_white", None, "pt_tan2"), "pt_white", face="pt_tan2", muzzle="pt_white", ear="pt_brown2", sock="pt_white", tip="pt_white", patches=2, eye="pt_eye_brown", nose="pt_nose"),
+    "brindle": coat(("pt_brown", "pt_ink"), belly="pt_white", muzzle="pt_ink", sock="pt_brown", stripes=True, eye="pt_eye_brown", nose="pt_nose"),
     "inkdog": coat("pt_ink", belly="pt_ink", eye="pt_eye_brown", nose="pt_nose"),
 }
 TONES = {"pt_ginger": "pt_ginger2", "pt_silver": "pt_silver2", "pt_tan": "pt_tan3", "pt_tan2": "pt_tan4", "pt_ink": "pt_ink2", "pt_white": "pt_white2", "pt_gold": "pt_gold3", "pt_gold3": "pt_tan3",
@@ -217,20 +238,14 @@ class At:
         return self.p + (self.f * x + self.l * y + self.t * z) * self.k
 
 
-def eye(m, h, x, y, z, r, iris, shut):
-    """An eye on the side of the face: the iris, a slit or round pupil, a glint."""
+def eye(m, h, x, y, z, shut):
+    """An eye on the side of the face: one block, in the face and not on it."""
     if shut:
         for k in (-1, 0, 1):
-            m.ball(h(x + 0.05 - 0.28 * abs(k) * 0.4, y + 0.3 * k * (1 if y > 0 else -1), z - 0.12), 0.2 * h.k, "pt_ink2")
+            m.ball(h(x + 0.05 - 0.28 * abs(k) * 0.4, y + 0.3 * k * (1 if y > 0 else -1), z - 0.12), 0.2 * h.k, "shut")
         return
     sd = 1 if y > 0 else -1
-    if S < 1:                                          # big blocks: one for the eye, in the face and not on it
-        m.skin(h(0, y * 0.35, z), h(x + 0.2, y + sd * 0.1, z), "pt_pupil" if iris == "pt_eye_brown" else iris)
-        return
-    m.ball(h(x - 0.05, y, z), r * 1.02 * h.k, "pt_ink2")
-    m.ball(h(x + r * 0.5, y + sd * r * 0.42, z), r * 1.02 * h.k, iris)
-    for k in (-0.35, 0.35):
-        m.ball(h(x + r * 1.05, y + sd * r * 0.6, z + r * k), r * 0.5 * h.k, "pt_pupil")
+    m.skin(h(0, y * 0.35, z), h(x + 0.2, y + sd * 0.1, z), "eye")
 
 
 # -------------------------------------------------------------------- cats
@@ -241,8 +256,8 @@ CATS = {
 }
 
 
-def cat_head(m, b, h, coat_, shut=False):
-    f, c = b["face"], COATS[coat_]
+def cat_head(m, b, h, shut=False):
+    f = b["face"]
     m.limb(h(-0.25, 0, 0.1), h(0.35, 0, 0.0), 1.72 * f, 1.6 * f, "face", (0.02, 0.12), 0.9)
     for sd in (-1, 1):
         m.limb(h(0.55, sd * 0.8 * f, -0.6), h(0.9, sd * 0.6 * f, -0.65), 0.95 * f, 0.8, "face", (0.1, 0.14), 0.7)
@@ -250,21 +265,16 @@ def cat_head(m, b, h, coat_, shut=False):
         e = b["ear"]
         a, tip = h(-0.25, sd * 0.98 * f, 1.0), h(-0.35, sd * (1.35 + 0.2 * e) * f, 1.3 + 1.75 * e)
         m.limb(a, tip, 0.98 * (0.6 + 0.4 * e), 0.12, "ear", k=0.4, flat=(h.f, 1.9))
-        if c is not COATS["black"]:
-            inn = [a + (tip - a) * q + h.f * (0.42 - 0.22 * q) * h.k for q in (0.25, 0.42, 0.58)]
-            for q, r in zip(inn[1:2] if S < 1 else inn, (0.36, 0.3, 0.2)):
-                m.ball(q, r, "pt_pink2")
+        m.ball(a + (tip - a) * 0.42 + h.f * 0.33 * h.k, 0.36, "ear_in")
         if b["fur"]:                                   # lynx tips
             m.limb(tip, h(-0.4, sd * 1.75, 1.9 + 1.95 * e), 0.2, 0.1, "ear", k=0.1)
-        eye(m, h, 1.12, sd * 0.86 * f, 0.18, 0.44, c["eye"], shut)
+        eye(m, h, 1.12, sd * 0.86 * f, 0.18, shut)
     m.limb(h(1.0, 0, 0.1), h(1.95, 0, -0.35), 0.62, 0.42, "face", (0.12, 0.16), 0.5)
     m.limb(h(1.5, 0, -1.05), h(1.7, 0, -1.1), 0.5, 0.4, "muzzle", k=0.4)
-    m.ball(h(2.38, 0, -0.28), 0.27, c.get("nose", "pt_pink"))
-    if S > 1:
-        m.ball(h(2.32, 0, -0.62), 0.16, "pt_ink2")
+    m.ball(h(2.38, 0, -0.28), 0.27, "nose")
 
 
-def cat(pose, build, coat_, collar=None):
+def cat(pose, build):
     b = CATS[build]
     m = Body(36, 18, 20)
     F, Lg, T = b["fat"], b["leg"], b["tail"]
@@ -293,17 +303,36 @@ def cat(pose, build, coat_, collar=None):
         head = At(hd, 0.0, -0.05)
         tl = [(-6.0 - 2.2 * math.sin(q * 2.1), (0.4 if ph is None else 0.5 * math.sin(ph)) * q * q * 1.6, z + 0.8 + 8.2 * q ** 1.25) for q in np.linspace(0, 1, 8)]
         tl[-1] = (tl[-1][0] + 0.7, tl[-1][1], tl[-1][2])
-    elif pose == "sit":
+    elif pose in ("sit", "wash"):
         m.limb((-2.3, 0, 2.5), (-0.7, 0, 4.9), 2.45 * F, 2.15 * F, "body", (0.85, 0.5), 1.4)
         m.limb((-0.7, 0, 4.9), (1.2, 0, 7.0 + Lg - 1), 2.1 * F, 1.7 * F, "body", (0.5, 0.2), 1.4)
         for sd in (-1, 1):
             m.limb((-1.9, sd * 1.5 * F, 2.1), (-0.3, sd * 1.85 * F, 1.7), 1.85 * F, 1.3, "flank", (1.0, 1.3), 0.7)
             m.limb((-0.3, sd * 1.9 * F, 0.6), (1.5, sd * 1.95 * F, 0.55), 0.62, 0.62, "sock", k=0.4)
+            if pose == "wash" and sd > 0:              # a paw up to its cheek
+                m.chain([(1.3, 0.95, 5.8), (2.9, 1.7, 5.2), (4.3, 1.5, 6.6), (4.9, 1.1, 7.6)], (1.1 * F, 0.8, 0.62, 0.66), "leg", (1.0, 1.85), 0.5)
+                continue
             m.chain([(1.3, sd * 0.85, 5.6), (1.9, sd * 0.95, 3.4), (2.3, sd * 0.8, 1.3), (2.6, sd * 0.78, 0.62)], (1.1 * F, 0.78, 0.56, 0.58), "leg", (1.0, 1.85), 0.6)
             m.limb((2.6, sd * 0.78, 0.6), (3.15, sd * 0.78, 0.55), 0.62, 0.55, "sock", k=0.3)
         n0, hd = (1.3, 0, 7.3), (2.7, 0, 10.0 + (Lg - 1) * 5)
         head = At(hd, 0.0, -0.08)
+        if pose == "wash":
+            hd = (2.9, 0, 9.4 + (Lg - 1) * 5)
+            head = At(hd, 0.5, -0.5, -0.3)
         tl = [(-4.2 + 7.0 * q, 1.6 + 2.2 * math.sin(q * 2.6), 0.7 + 0.2 * T) for q in np.linspace(0, 1, 8)]
+    elif pose == "stretch":                            # chest to the floor, rump in the air
+        z = 6.6 * Lg
+        m.limb((-4.0, 0, z), (-0.6, 0, z - 1.5), 2.0 * F, 1.9 * F, "body", (0.85, 0.5), 1.4)
+        m.limb((-0.6, 0, z - 1.5), (3.0, 0, 3.1), 1.9 * F, 1.85 * F, "body", (0.5, 0.2), 1.4)
+        for sd in (-1, 1):
+            y = sd * (1.0 * F + 0.05)
+            m.chain([(-3.9, y, z - 0.5), (-3.0, y * 1.2, z * 0.56), (-4.9, y * 1.1, z * 0.32), (-4.4, y * 1.1, 0.7)], (1.7 * F, 1.12, 0.6, 0.52), "leg", (1.0, 1.85), 0.7)
+            m.limb((-4.4, y * 1.1, 0.6), (-3.6, y * 1.1, 0.55), 0.6, 0.55, "sock", k=0.3)
+            m.chain([(3.0, y, 2.4), (5.0, y * 1.1, 1.0), (7.4, y * 1.1, 0.62)], (1.15 * F, 0.72, 0.6), "leg", (1.0, 1.75), 0.6)
+            m.limb((7.4, y * 1.1, 0.6), (8.1, y * 1.1, 0.55), 0.64, 0.58, "sock", k=0.3)
+        n0, hd = (3.4, 0, 3.6), (5.7, 0, 5.4)
+        head = At(hd, 0.0, 0.1)
+        tl = [(-5.4 - 2.4 * math.sin(q * 2.0), 0.5 * q, z + 0.6 + 7.0 * q) for q in np.linspace(0, 1, 8)]
     elif pose == "loaf":
         m.limb((-3.5, 0, 2.5), (0, 0, 2.7), 2.45 * F, 2.5 * F, "body", (0.85, 0.5), 1.4)
         m.limb((0, 0, 2.7), (2.9, 0, 2.7), 2.4 * F, 2.05 * F, "body", (0.5, 0.2), 1.4)
@@ -327,10 +356,9 @@ def cat(pose, build, coat_, collar=None):
         m.limb(nn, nn + unit(vec(hd[0] - n0[0], hd[1] - n0[1], 0) + 1e-6) * 0.9 - vec(0, 0, 1.3), 1.95, 1.35, "belly" if pose != "curl" else "body", (0.2, 0.1), 0.8)
     r = [T * q for q in ((0.9, 1.0, 1.0, 1.0, 1.0, 0.95, 0.9, 0.7) if not b["fur"] else (0.55, 0.8, 0.95, 1.05, 1.05, 1.0, 0.85, 0.35))]
     m.chain(tl, r, "tail", (0.0, 1.0), 0.45)
-    cat_head(m, b, head, coat_, shut)
-    if collar:
-        band(m, n0, hd, 0.52 if not b["fur"] else 0.6, 1.0, collar, 2.7 * max(F, 1.0))
-    return m.paint(coat_, b["fur"])
+    cat_head(m, b, head, shut)
+    m.neck = (n0, hd, 0.52 if not b["fur"] else 0.6, 1.0, 2.7 * max(F, 1.0))
+    return m.paint("cat", b["fur"])
 
 
 # -------------------------------------------------------------------- dogs
@@ -345,16 +373,15 @@ DOGS = {
 }
 
 
-def dog_head(m, d, h, coat_, shut=False):
-    r, z, q, c = d["head"], d["muz"], d["thick"], COATS[coat_]
+def dog_head(m, d, h, shut=False):
+    r, z, q = d["head"], d["muz"], d["thick"]
     m.limb(h(-0.3 * r, 0, 0.1), h(0.25 * r, 0, 0.0), r * 0.95, r * 0.85, "face", (0.02, 0.1), 0.9)
     for sd in (-1, 1):
         m.limb(h(0.25 * r, sd * 0.42 * r, -0.42 * r), h(0.9 * r, sd * 0.25 * r, -0.45 * r), r * 0.5, r * 0.38, "face", (0.1, 0.13), 0.6)
         x, y, t = -0.3 * r, sd * r * 0.62, r * 0.55
         if d["ear"] == "up":
             m.limb(h(x, y, t), h(x - 0.05, y + sd * 0.55, t + 2.5), 0.95, 0.16, "ear", k=0.4, flat=(h.f, 1.8))
-            for w, s in ((0.45, 0.2),) if S < 1 else ((0.3, 0.36), (0.5, 0.28), (0.66, 0.2)):
-                m.ball(h(x + 0.42 - 0.2 * w, y + sd * 0.55 * w, t + 2.5 * w), s, "pt_pink2")
+            m.ball(h(x + 0.33, y + sd * 0.25, t + 1.12), 0.2, "ear_in")
         elif d["ear"] == "fold":
             m.limb(h(x, y, t), h(x, y + sd * 0.4, t + 1.15), 0.8, 0.62, "ear", k=0.4, flat=(h.f, 1.6))
             m.limb(h(x, y + sd * 0.4, t + 1.2), h(x + 1.25, y + sd * 0.7, t + 0.55), 0.6, 0.25, "ear", k=0.25)
@@ -363,24 +390,21 @@ def dog_head(m, d, h, coat_, shut=False):
         else:
             m.limb(h(x + 0.1, y * 1.0, t - 0.25), h(x + 0.25, y + sd * 0.95, t - 0.9), 0.6, 0.85, "ear", k=0.3)
             m.limb(h(x + 0.25, y + sd * 0.95, t - 0.9), h(x + 0.55, y + sd * 1.0, t - 0.5 - 1.05 * r), 0.95, 0.6, "ear", k=0.2, flat=(h.l, 1.7))
-        eye(m, h, 0.72 * r, sd * 0.47 * r, 0.24 * r, 0.33 + 0.03 * r, c["eye"], shut)
+        eye(m, h, 0.72 * r, sd * 0.47 * r, 0.24 * r, shut)
     a, b = h(0.75 * r, 0, -0.22 * r), h(0.75 * r + z, 0, -0.34 * r)
     m.limb(a, b, r * 0.5, q * 0.95, "muzzle", (0.1, 0.0), 0.7)
     m.limb(h(0.7 * r, 0, -0.6 * r), h(0.6 * r + z * 0.9, 0, -0.34 * r - q * 0.75), r * 0.32, q * 0.6, "muzzle", k=0.4)
-    m.ball(h(0.75 * r + z + q * 0.75, 0, -0.34 * r + q * 0.5), (0.2 + 0.42 * q) * (0.8 if S < 1 else 1.0), c.get("nose", "pt_nose"))
-    for k in np.linspace(0.35, 1.0, 6) if S > 1 else ():                # the line of its mouth
-        for sd in (-1, 1):
-            m.ball(h(0.75 * r + z * k, sd * (r * 0.42 * (1 - k) + q * 0.9 * k), -0.34 * r - q * 0.52), 0.17, "pt_ink2")
+    m.ball(h(0.75 * r + z + q * 0.75, 0, -0.34 * r + q * 0.5), (0.2 + 0.42 * q) * 0.8, "nose")
 
 
-def dog(pose, build, coat_, collar=None):
+def dog(pose, build):
     d = DOGS[build]
     L, G, C, W, r, T = d["L"], d["leg"], d["chest"], d["waist"], d["r"], d["T"]
     m = Body(int(L * 2 + 24), 20, int(G + C * 2 + 14))
     side = C * 0.52
     shut = pose == "curl"
-    if pose == "stand" or pose.startswith("walk"):
-        ph = None if pose == "stand" else int(pose[4:]) * TAU / 4
+    if pose in ("stand", "nose") or pose.startswith("walk"):
+        ph = int(pose[4:]) * TAU / 4 if pose.startswith("walk") else None
         z = G + C * 0.45
         m.limb((-L * 0.78, 0, z + 0.35), (-L * 0.1, 0, z + 0.3), W, W * 0.97, "body", (0.85, 0.5), 1.6)
         m.limb((-L * 0.1, 0, z + 0.25), (L * 0.5, 0, z - 0.1), W * 1.03, C, "body", (0.5, 0.2), 1.6)
@@ -402,6 +426,10 @@ def dog(pose, build, coat_, collar=None):
         n0 = (L * 0.72, 0, z + C * 0.3)
         hd = (n0[0] + d["neck"][0], 0, n0[2] + d["neck"][1])
         head = At(hd, 0.0, -0.1)
+        if pose == "nose":                             # a smell worth stopping for
+            n0 = (L * 0.8, 0, z - C * 0.1)
+            hd = (n0[0] + d["neck"][0] * 0.95, 0, max(d["head"] + 1.6, n0[2] - 1.25 * float(np.hypot(*d["neck"]))))
+            head = At(hd, 0.0, -0.75)
         s0 = (-L * 0.78 - W * 0.75, 0, z + W * 0.45)
         w = 0.0 if ph is None else math.sin(ph) * 0.7
         q = np.linspace(0, 1, 8)
@@ -454,26 +482,27 @@ def dog(pose, build, coat_, collar=None):
         m.limb(nn, nn + vec(0.5, 0, -2.6), C * 0.72, C * 0.6, "belly", (0.2, 0.1), 1.0)
     prof = {"low": (0.8, 0.95, 1.05, 1.1, 1.05, 0.95, 0.75, 0.4), "flag": (0.6, 0.75, 0.95, 1.1, 1.1, 1.0, 0.8, 0.3), "short": (1, 1, 1, 1, 0.95, 0.9, 0.85, 0.7), "curl": (0.7, 0.9, 1.0, 1.05, 1.05, 1.0, 0.85, 0.5)}[d["tail"]]
     m.chain(tl, [T * p for p in prof], "tail", (0.0, 1.0), 0.5)
-    dog_head(m, d, head, coat_, shut)
-    if collar:
-        band(m, n0, hd, 0.5, 1.15 if build != "terr" else 0.95, collar, C * 1.35)
-    return m.paint(coat_, d["fur"])
+    dog_head(m, d, head, shut)
+    m.neck = (n0, hd, 0.5, 1.15 if build != "terr" else 0.95, C * 1.35)
+    return m.paint("dog", d["fur"])
 
 
 # ----------------------------------------------------------------- collars
-COLLARS = {
-    "band": ("war_red", "brass"), "teal": ("teal2", "steel2"), "bell": ("corv_navy", "gold"), "studs": ("umbra_black", "steel2"),
-    "lit": ("teal2", "helix_cyan"), "kerchief": ("fabric_rust", "fabric_oat"), "kerchief_g": ("atlas_green", "atlas_cream"),
-}
+COLLARS = {                                            # what is on it, in what
+    "band": "brass", "bell": "gold", "studs": "steel2", "lit": "helix_cyan", "kerchief": "fabric_oat"}
+COLLAR_COLOURS = {"red": "war_red", "teal": "teal2", "navy": "corv_navy", "black": "umbra_black", "rust": "fabric_rust", "green": "atlas_green", "violet": "umbra_violet", "cream": "ivory2"}
+MAIN, METAL = 250, 251                                 # a collar's own colour, and what is on it
 
 
-def band(m, a, b, at, wide, style, reach):
-    """What goes round its neck, where the neck runs from a to b."""
+def band(m, style):
+    """The cells of what goes round its neck: [[x, y, z, which]]."""
+    a, b, at, wide, reach = m.neck
     a, b = vec(*a), vec(*b)
     n = unit(b - a)
     q = a + (b - a) * at
     X, Y, Z = m.P
-    main, metal = (V.M[k] for k in COLLARS[style])
+    main, metal = MAIN, METAL
+    was = m.g.copy()
     s = (X - q[0]) * n[0] + (Y - q[1]) * n[1] + (Z - q[2]) * n[2]
     far = np.sqrt(np.maximum((X - q[0]) ** 2 + (Y - q[1]) ** 2 + (Z - q[2]) ** 2 - s * s, 0))
     down = unit(vec(0, 0, -1) + n * n[2]) if abs(n[2]) < 0.95 else unit(vec(1, 0, 0) - n * n[0])
@@ -481,31 +510,31 @@ def band(m, a, b, at, wide, style, reach):
         down = -down
     front = ((X - q[0]) * down[0] + (Y - q[1]) * down[1] + (Z - q[2]) * down[2]) / np.maximum(far, 0.01)
 
-    def put(on):
-        near = (far < reach) & (m.near < 1.4)
-        shell = near & (m.d < 0.36) & ((m.zone < 3) | (m.zone == 3) & (m.d < 0.2))
-        w = 0.42 * wide
-        if style.startswith("kerchief"):
-            tri = shell & (front > 0.35) & (s < w) & (s > -w - 3.4 * wide * np.clip((front - 0.35) / 0.65, 0, 1) ** 1.5)
-            m.g[tri] = main
-            m.g[tri & (s < -w - 2.9 * wide * np.clip((front - 0.35) / 0.65, 0, 1) ** 1.5)] = metal
-            m.g[tri & (np.mod(np.floor(s * 1.2) + np.floor(np.arctan2(Y - q[1], 1.0) * 5), 4) == 0) & (np.mod(np.floor(s * 2.4), 2) == 0)] = metal
-        ring = shell & (np.abs(s) < w)
-        m.g[ring] = main
-        if style == "studs":
-            ang = np.arctan2(Y - q[1], front * far)
-            m.g[ring & (np.abs(s) < 0.2 * wide) & (np.mod(ang * 14 / TAU, 1.0) < 0.42)] = metal
-        if style == "lit":
-            m.g[ring & (np.abs(s) < 0.2 * wide)] = metal
-        if not style.startswith("kerchief"):           # what hangs from it
-            on_ = ring & (front > 0.9)
-            if on_.any():
-                k = np.argwhere(on_)[np.argmax(far[on_])]
-                p = vec(*(axis[tuple(k)] for axis in m.P)) + down * 0.35 - n * 0.45
-                m.fill((X - p[0]) ** 2 + (Y - p[1]) ** 2 + (Z - p[2]) ** 2 <= (0.55 * wide) ** 2, metal)
-                if style == "bell":
-                    m.fill((np.abs(Y - p[1]) < 0.18) & ((X - p[0]) ** 2 + (Z - p[2]) ** 2 < 0.4) & (m.g == metal) & (Z < p[2]), "dark")
-    m.after.append(put)
+    near = (far < reach) & (m.near < 1.4)
+    shell = near & (m.d < 0.36) & ((m.zone < 3) | (m.zone == 3) & (m.d < 0.2))
+    w = 0.42 * wide
+    if style.startswith("kerchief"):
+        tri = shell & (front > 0.35) & (s < w) & (s > -w - 3.4 * wide * np.clip((front - 0.35) / 0.65, 0, 1) ** 1.5)
+        m.g[tri] = main
+        m.g[tri & (s < -w - 2.9 * wide * np.clip((front - 0.35) / 0.65, 0, 1) ** 1.5)] = metal
+        m.g[tri & (np.mod(np.floor(s * 1.2) + np.floor(np.arctan2(Y - q[1], 1.0) * 5), 4) == 0) & (np.mod(np.floor(s * 2.4), 2) == 0)] = metal
+    ring = shell & (np.abs(s) < w)
+    m.g[ring] = main
+    if style == "studs":
+        ang = np.arctan2(Y - q[1], front * far)
+        m.g[ring & (np.abs(s) < 0.2 * wide) & (np.mod(ang * 14 / TAU, 1.0) < 0.42)] = metal
+    if style == "lit":
+        m.g[ring & (np.abs(s) < 0.2 * wide)] = metal
+    if not style.startswith("kerchief"):           # what hangs from it
+        on_ = ring & (front > 0.9)
+        if on_.any():
+            k = np.argwhere(on_)[np.argmax(far[on_])]
+            p = vec(*(axis[tuple(k)] for axis in m.P)) + down * 0.35 - n * 0.45
+            m.fill((X - p[0]) ** 2 + (Y - p[1]) ** 2 + (Z - p[2]) ** 2 <= ((0.8 if style == "bell" else 0.55) * wide) ** 2, metal)
+    cells = np.argwhere((m.g != was) & (m.g >= MAIN))
+    out = [[*map(int, k), int(m.g[tuple(k)])] for k in cells]
+    m.g[:] = was
+    return out
 
 
 # -------------------------------------------------------------------- beds
@@ -534,7 +563,7 @@ def bed(kind, big):
         lip = (np.abs(far - (R - 0.5)) < 0.8) & (Z > rim - 0.5) & (Z < rim + 0.6)
         m.fill(lip, "wood_warm")
         m.fill(lip & (np.floor(ang * 44 / TAU) % 2 == 0), "ochre2")
-        m.fill((far < R - 1.0) & (Z < 1.7 - 0.5 * (far / R) ** 6), "fabric_rust")
+        m.fill((far < R - 1.0) & (Z < 1.7 - 0.5 * (far / R) ** 6), "fabric_sage")
         m.fill((far < R - 1.0) & (Z < 1.8) & (np.mod(X + Y, 4.0) < 0.6), "fabric_oat")
         m.soft = False
         lie = 1.6
@@ -553,9 +582,9 @@ def bed(kind, big):
         m.fill((m.g == V.M["ochre"]) & (n > 0.72), "rusty")
         m.fill((Y < -d + 0.51) & (Y > -d) & (np.abs(X) < 2.6) & (np.mod(X + Z, 1.6) < 0.8) & (Z > 0.6) & (Z < 1.9), "hazard_k")
         soft = (np.abs(X) < w - 1) & (np.abs(Y) < d - 1) & (Z < 1.6 + 0.9 * n)
-        m.fill(soft, "blue2")
+        m.fill(soft, "fabric_sage")
         m.fill(soft & (np.mod(X, 3.5) < 0.7), "fabric_oat")
-        m.fill((np.abs(X - 1.2) < 3.2) & (Y < -d + 1.0) & (Y > -d - 0.5) & (Z > 0.9) & (Z < 3.0), "blue2")      # a corner hung over the side
+        m.fill((np.abs(X - 1.2) < 3.2) & (Y < -d + 1.0) & (Y > -d - 0.5) & (Z > 0.9) & (Z < 3.0), "fabric_sage")      # a corner hung over the side
         m.fill((np.abs(X - 1.2) < 3.2) & (Y < -d + 1.0) & (Y > -d - 0.5) & (Z > 0.9) & (Z < 1.5), "fabric_oat")
         lie = 1.9
     elif kind == "cot":                                # canvas slung in a steel frame
@@ -566,7 +595,7 @@ def bed(kind, big):
                 m.dot(sx * w, sy * d, 0.4, "dark", 0.75)
         sag = 0.9 * (1 - (X / w) ** 2) * (1 - (Y / d) ** 2)
         cloth = (np.abs(X) < w) & (np.abs(Y) < d) & (Z > z - 0.5 - sag) & (Z < z + 0.1 - sag)
-        m.fill(cloth, "olive")
+        m.fill(cloth, "fabric_sage")
         m.fill(cloth & (np.abs(np.abs(X) - w + 1.6) < 0.4), "ochre2")
         for sy in (-1, 1):
             m.bar((-w, sy * d, z), (w, sy * d, z), 0.5, "steel2")
@@ -599,3 +628,70 @@ def bed(kind, big):
 
 
 BEDS = {"nest": "ab", "basket": "ab", "crate": "ab", "cot": "ab", "tree": "a"}      # a small, b large
+CLOTH = ("fabric_sage", "olive")                       # what a bed's colour takes the place of
+BED_COLOURS = {"sage": CLOTH, "rust": ("fabric_rust", "rusty"), "blue": ("blue2", "corv_navy"), "olive": ("olive", "olive2"), "oat": ("fabric_oat2", "ochre2"),
+               "red": ("war_red2", "umbra_black"), "violet": ("oru_plum2", "oru_plum3"), "black": ("smoke", "smoke_dark")}
+
+
+# ------------------------------------------------------------------ export
+def block(build):
+    """Sets the cells to the size a suit's are once the game draws the animal
+    at its scale (onfoot/pets.gd KINDS)."""
+    global S
+    S = 0.62 if build in CATS else 0.72 if build == "terr" else 0.78
+
+
+# the endings pets.gd knows them by
+WALKS = {"": "stand", "_w0": "walk0", "_w1": "walk1", "_w2": "walk2", "_w3": "walk3"}
+CAT_POSES = {**WALKS, "_s": "sit", "_g": "wash", "_l": "loaf", "_z": "curl", "_t": "stretch"}
+DOG_POSES = {**WALKS, "_s": "sit", "_l": "lie", "_z": "curl", "_e": "nose"}
+
+
+def snug(m):
+    """The model in the smallest box round its middle, with its collars' cells
+    written small: x, y, z and which of the two, a byte each."""
+    worn = {k: band(m, k) for k in COLLARS}
+    k = np.concatenate([np.argwhere(m.g > 0)] + [np.array(q)[:, :3] for q in worn.values()])
+    c = np.array(m.g.shape[:2]) // 2
+    hx, hy = (int(max(c[i] - k[:, i].min(), k[:, i].max() + 1 - c[i])) for i in (0, 1))
+    assert k[:, :2].min() > 0, "it stands out of its box"
+    x, y = c[0] - hx, c[1] - hy
+    out = V.Model(hx, hy, (int(k[:, 2].max()) + 3) // 2)
+    body = m.g[x:x + 2 * hx, y:y + 2 * hy, :out.g.shape[2]]
+    out.g[:, :, :body.shape[2]] = body
+    out.soft = False
+    out.extra = {**m.extra, "coded": True, "collars": {n: base64.b64encode(bytes(b for q in l for b in (q[0] - x, q[1] - y, q[2], q[3] - MAIN))).decode() for n, l in worn.items()}}
+    out.book = m.book
+    return out
+
+
+def tables():
+    """pet_coats.json: a colour for each code, coat by coat; collars and beds."""
+    rows = {"coats": {k: base64.b64encode(bytes(lut(c))).decode() for k, c in COATS.items()},
+            "collars": {k: V.M[m] for k, m in COLLARS.items()},
+            "collar_colours": {k: V.M[m] for k, m in COLLAR_COLOURS.items()},
+            "cloth": [V.M[k] for k in CLOTH], "bed_colours": {k: [V.M[m] for m in q] for k, q in BED_COLOURS.items()}}
+    with open(os.path.join(V.OUT, "pet_coats.json"), "w") as f:
+        json.dump(rows, f, indent=1)
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    kw = dict(blend="--fast" not in sys.argv, preview="--fast" not in sys.argv)
+    tables()
+    for make, builds, poses in ((cat, CATS, CAT_POSES), (dog, DOGS, DOG_POSES)):
+        for b in builds:
+            if args and b not in args:
+                continue
+            block(b)
+            for end, pose in poses.items():
+                snug(make(pose, b)).export("vx_own_" + b + end, **kw)
+            print(b)
+    if not args or "bed" in args:
+        for kind, sizes in BEDS.items():
+            for q in sizes:
+                bed(kind, q == "b").export("vx_own_bed_%s_%s" % (kind, q), **kw)
+
+
+if __name__ == "__main__":
+    main()

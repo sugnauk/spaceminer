@@ -69,6 +69,8 @@ const Museum := preload("res://src/stations/museum_hall.gd")
 const MuseumUI := preload("res://src/stations/museum_ui.gd")
 const Bots := preload("res://src/stations/service_bots.gd")
 const FishTank := preload("res://src/stations/fish_tank.gd")
+const HomePets := preload("res://src/stations/home_pets.gd")
+const PetPanel := preload("res://src/stations/pet_panel.gd")
 const CardTable := preload("res://src/broadside/table.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
@@ -194,7 +196,8 @@ var cosy: Array = []           # v0.178 warm lamp pools: [pos, radius, colour, k
 var museum = null               # the museum's hall (museum.gd)
 var tank = null                 # the fish tank in the armoury (fish_tank.gd)
 var tank_glow: Array = []       # its light on the room: an entry of cosy
-var close_up := 0.0            # 0..1: the camera leans in while you set the tank up
+var pets = null                 # your cat and dog (home_pets.gd)
+var close_up := 0.0            # 0..1: the camera leans in while you set up the tank or a pet
 var bed: Array = []            # the quarters bed: [prop index, where you stand, bed centre]
 var sleep_t := -1.0            # 0..1 while you sleep in it
 const SLEEP_T := 4.0
@@ -350,6 +353,8 @@ func setup(game, o := {}):
 		var lc = bank.nearest(player.p)
 		if lc != null and lc.front().distance_to(player.p) < 40.0:
 			bank.arrive(player, lc)
+	if g.home.site < 0:
+		pets = HomePets.new(self)
 	cam = player.p
 	var refund := float(g.home.st().get("refund", 0.0))
 	if g.home.site < 0 and refund > 0.0:
@@ -1692,15 +1697,16 @@ func _process(dt: float):
 	var fb = flown_bay()
 	if fb != null and (arrive >= 0.0 or launch >= 0.0):
 		focus = (fb.p as Vector2) - Vector2(0, 30.0 * vt)
-	if not modal is FishTank.TankPanel:
+	var on = lean_at()
+	if on == null:
 		cam = cam.lerp(focus, minf(1.0, dt * 5.0)) if dt > 0.0 else focus
-	# setting up the fish tank: the camera leans in, clear of the panel
-	var lean := 1.0 if modal is FishTank.TankPanel else 0.0
+	# setting up the fish tank or a pet: the camera leans in, clear of the panel
+	var lean := 1.0 if on != null else 0.0
 	close_up = move_toward(close_up, lean, dt * 2.2)
 	var z := ZOOM * lerpf(FootZoom.tick(dt), 1.75, smoothstep(0.0, 1.0, close_up))
 	if lean > 0.0:
 		var clear: float = modal.panel_w(vs) * 0.5 / z
-		cam = cam.lerp(tank.p + Vector2(clear, 14.0 - 26.0 * vt), minf(1.0, dt * 5.0))
+		cam = cam.lerp(on + Vector2(clear, 14.0 - 26.0 * vt), minf(1.0, dt * 5.0))
 	# keep the base on screen: no wide margins of empty space
 	var hw := vs.x * 0.5 / z
 	var hh := vs.y * 0.5 / (z * sy)
@@ -1733,7 +1739,17 @@ func _process(dt: float):
 		mates = CrewLife.new(g, self, false)
 	if mates != null:
 		mates.step(dt)
+	if pets != null:
+		pets.step(dt)
 	hud.refresh()
+
+## What the camera leans in to while its panel is open, or null.
+func lean_at():
+	if modal is FishTank.TankPanel:
+		return tank.p
+	if modal is PetPanel.PetPanel and pets.beds.has(modal.sort):
+		return pets.beds[modal.sort].p
+	return null
 
 func walk(dt: float):
 	var dir: Vector2 = reach.steer(g.controls.move_vector(), dt)
@@ -1864,6 +1880,8 @@ func update_near():
 		var m = mates.near(player.p)
 		if m != null and (near == null or m.has("who") and str(near.kind) == "cards" or (m.p as Vector2).distance_to(player.p) < (near.p as Vector2).distance_to(player.p)):
 			near = m
+	if near == null and pets != null:
+		near = pets.near()
 
 func _unhandled_input(e: InputEvent):
 	if g == null or leaving or bank.busy() or modal != null or arrive >= 0.0 or launch >= 0.0 or sleep_t >= 0.0:
@@ -1930,6 +1948,9 @@ func interact():
 		return
 	if str(s.kind) == "mate":
 		open_modal(CrewUI.talk(g, self, s.c))
+		return
+	if str(s.kind) == "own_pet":
+		pets.pet(s.pet)
 		return
 	if s.has("who"):                 # two of your crew at cards
 		open_modal(CardTable.Board.new(g, self, s.who[0], s.who))
@@ -2000,6 +2021,8 @@ func interact():
 			open_modal(preload("res://src/stations/armour_bench.gd").new(g, self))
 		"tank":
 			open_modal(FishTank.TankPanel.new(g, self))
+		"pet_bed":
+			open_modal(PetPanel.PetPanel.new(g, self, HomePets.SORTS[int(s.i)]))
 		"play":
 			open_modal(g.arcade.at_home(str(s.game)))
 		"cards":
@@ -2363,11 +2386,15 @@ func draw_room(v):
 		v.put(m2, n.p, face, 1.0, tint(int(n.slot)), bob + floor_z(n.p), n.p.y + 0.1)
 	if mates != null:
 		mates.draw(v)
+	if pets != null:
+		pets.draw(v)
 	if buddy != null:
 		buddy.draw(v)
 	if g.get("guided") != null:
 		g.guided.draw_bot(v, self)
 	var pose := "idle" if not player.moving else Gait.pose(float(player.walk), true)
+	if pets != null and pose == "idle" and pets.pose() != "":
+		pose = pets.pose()
 	if in_range():
 		pose = "aim" if pose == "idle" else "aim_" + pose
 	var bz := Gait.bounce(float(player.walk), player.moving)

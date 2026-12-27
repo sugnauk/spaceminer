@@ -26,11 +26,11 @@ func _lead(from: Array, many: int, nm: Callable):
 		var n: Dictionary = from.pop_at(rng.randi() % from.size())
 		n["dog"] = true
 		var m: String = nm.call()
-		add(m, "ox" if m == "packer" else ("terrier" if m == "dog_terrier" else "dog"), n.p, {"owner": n})
+		add(m, "ox" if m == "packer" else "", n.p, {"owner": n})
 
 func _city():
 	var whole := bool(s.map.get("whole", false))
-	_lead(_folk(func(n): return n.has("zone") and not n.has("rt")), 9 if whole else 3, func(): return ["dog_terrier", "dog_shep", "dog_terrier", "dog_guard"][rng.randi() % 4])
+	_lead(_folk(func(n): return n.has("zone") and not n.has("rt")), 9 if whole else 3, a_dog)
 	var cats: Array = s.fauna.beasts.filter(func(b): return b.kind == "cat")        # wildlife.gd's, who only ever walk
 	s.fauna.beasts = s.fauna.beasts.filter(func(b): return b.kind != "cat")
 	for b in cats:
@@ -49,7 +49,7 @@ func _cat(by: Vector2):
 
 func _outpost():
 	var all: Array = day.folk
-	_lead(all.filter(func(n): return str(n.rt.kind) == "watch"), 1, func(): return "dog_guard" if rng.randf() < 0.5 else "dog_shep")
+	_lead(all.filter(func(n): return str(n.rt.kind) == "watch"), 1, func(): return GUARDS[rng.randi() % GUARDS.size()])
 	if day.goods.size() > 1:                # who carries here has an ox to carry more
 		_lead(all.filter(func(n): return str(n.rt.kind) == "work" and not n.has("dog")), 2, func(): return "packer")
 	var doors: Array = day.squares + day.drops
@@ -63,7 +63,7 @@ func _outpost():
 					break
 		if l.size() > 1:
 			if i == 0:
-				add("dog_shep", "dog", l[0].p, {"places": l})
+				add(a_dog(), "", l[0].p, {"places": l})
 			else:
 				add(coats[rng.randi() % coats.size()], "cat", l[0].p, {"places": l})
 	var grown: Array = day.spots.filter(func(q): return q.act == "tend")

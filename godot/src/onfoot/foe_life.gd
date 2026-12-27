@@ -19,7 +19,7 @@ extends RefCounted
 ## no help, distance and rain are.
 ##
 ## On an enemy: e.life = {seat, there, t, up}; e.dog = {of, nose, bark, ...}.
-## Models: art/voxel/pipeline/camp_life.py, dogs from pets.gd.
+## Models: art/voxel/pipeline/camp_life.py, dogs from own_pets.py.
 
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
@@ -556,7 +556,7 @@ func _pose(e: Dictionary, what: String) -> String:
 	return what
 
 func _put_dog(v, ps: String, p: Vector2, face: float, tn: Color, z: float):
-	v.put("vx_pet_dog_guard" + ps, p, face, DOG.k, tn, z, p.y)
+	v.put("vx_own_mast" + ps + "@brindle.studs.black", p, face, DOG.k, tn, z, p.y)
 
 func draw_loose(v):
 	for d in loose:

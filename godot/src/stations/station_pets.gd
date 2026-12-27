@@ -3,7 +3,6 @@ extends "res://src/onfoot/pets.gd"
 ## crates and shop counters and stroll between them, and dogs at the heel of a
 ## few of the crowd. No birds. The Swarm keeps none.
 
-const DOGS := ["dog_terrier", "dog_shep", "dog_terrier"]
 ## Things a cat gets up on: where on it (its own x and y) and how high, in
 ## world units; the last is whether somebody serves there.
 const PERCH := {"vx_int_crate_2x2": [Vector2.ZERO, 15.7, false], "vx_int_counter": [Vector2(8.0, -4.0), 15.7, true], "vx_sh_counter": [Vector2(-15.0, -3.0), 13.5, true],
@@ -27,9 +26,7 @@ func _dogs(f: int):
 	for i in range(mini(most, from.size())):
 		var n: Dictionary = from.pop_at(rng.randi() % from.size())
 		n["dog"] = true
-		var officer := str(n.style) == "guard"
-		var nm: String = "dog_shep" if officer else DOGS[rng.randi() % DOGS.size()]
-		add(nm, "terrier" if nm == "dog_terrier" else "dog", n.p, {"owner": n, "fl": f})
+		add(GUARDS[0] if str(n.style) == "guard" else a_dog(), "", n.p, {"owner": n, "fl": f})
 
 func room_people(f: int) -> Array:
 	return s.crowd.floors[f].filter(func(n): return (str(n.style) == "human" and str(n.look.helmet) == "" or str(n.style) == "guard" and int(n.id) % 5 >= 2 and s.crowd.guard_model == "") and str(n.bot) == "" and not n.has("regular") and not n.has("mate") and not n.has("duty") and not n.has("rt"))
