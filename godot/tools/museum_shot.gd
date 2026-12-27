@@ -55,7 +55,7 @@ func _process(_dt: float) -> bool:
 			g.story.st().chains[k] = {"step": n if mu.has("stories", k) else rnd.randi() % n, "branch": 0, "opened": true, "closed": mu.has("stories", k)}
 		for k in mu.WORKS:
 			if mu.has("works", k):
-				g.mlog.tally(str(mu.WORKS[k].keys[0]) + ("plain" if k == "cargo" else "")).done = [1, 4, 12, 30, 55, 80][rnd.randi() % 6]
+				g.mlog.tally(str(mu.WORKS[k].keys[0]) + ("plain" if k == "cargo" else "")).done = [1, 4, 12, 30, 55, 80][rnd.randi() % 6] if part < 1.0 else 60
 		mu.st().till = mu.till_room() * 0.7
 		g.home.buy("museum")
 		var wi: int = g.base.base_wi()
