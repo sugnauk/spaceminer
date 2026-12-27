@@ -33,8 +33,6 @@ static func board(nm: String) -> bool:
 ## The board of an advert for a city or for anywhere else, the painting of that
 ## name if it has none, "" if there is neither.
 static func look(nm: String, city: bool) -> String:
-	if board(nm):                          # a mural is the same everywhere
-		return nm
 	var b := ("tube_" if city else "relief_") + nm
 	return b if board(b) else (nm if picture(nm) != null else "")
 

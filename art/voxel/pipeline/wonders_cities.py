@@ -33,7 +33,7 @@ import numpy as np
 
 import finer as F
 import voxlib as V
-from wonder_kit import GREENS, TAU, bloom, cut8, grid, limb, slab, trail, tuft, water_flower
+from wonder_kit import GREENS, TAU, Fine, bloom, crown, cut8, grid, limb, noise, slab, trail, tuft, water_flower
 
 
 # ------------------------------------------------- Anvilgate: the quench
@@ -42,7 +42,7 @@ from wonder_kit import GREENS, TAU, bloom, cut8, grid, limb, slab, trail, tuft, 
 def quench_floor():
     """An eight-sided pool behind a kerb of brass and rust, as round the
     turntables near it, warm enough that things grow along it."""
-    m = V.Model(156, 124, 30)
+    m = Fine(156, 124, 30)
     X, Y, Z = grid(m)
     rnd = random.Random(3)
     m.fill(cut8(X, Y, 76, 60, 32) & (Z < 1), "opt_iron2")
@@ -51,11 +51,12 @@ def quench_floor():
     m.fill(cut8(X, Y, 68, 52, 29) & ~cut8(X, Y, 67, 51, 28.6) & (Z >= 3) & (Z < 4), "ad_orange")
     m.fill(cut8(X, Y, 69, 53, 29.4) & (Z >= 7) & (Z < 10), "rusty")
     m.fill(cut8(X, Y, 65, 49, 27.6) & (Z >= 9) & (Z < 10), "corv_gold2")
+    m.fill(cut8(X, Y, 69, 53, 29.4) & (Z >= 1) & (Z < 9) & (np.abs(X % 23) < 0.5) & (Y < 0), "umbra_black")      # its plates
     m.fill(cut8(X, Y, 61, 45, 26) & (Z >= 5), 0)
     m.fill(cut8(X, Y, 61, 45, 26) & (Z >= 4) & (Z < 7), "liq_lit")
     for a in range(24):                                          # rivets down the kerb
-        t = a * TAU / 24
-        m.box(math.cos(t) * 62, -53.6, 5, math.cos(t) * 62 + 1, -52, 6, "corv_gold2")
+        x = (a - 11.5) * 3.2
+        m.dot(x, -52.2, 6, "corv_gold2", 0.7)
     m.fill(((X / 15) ** 2 + (Y / 12) ** 2 < 1) & (Z < 11), "opt_iron2")          # the foot of the post
     m.fill(((X / 15) ** 2 + (Y / 12) ** 2 < 1) & (Z >= 10) & (Z < 11), "corv_gold2")
     for s in (-1, 1):                                            # beds in the four cut corners
@@ -74,12 +75,13 @@ def quench_floor():
 
 def quench_kiln():
     """The little kiln at the back, its mouth to you, a pipe going up."""
-    m = V.Model(54, 34, 70)
+    m = Fine(54, 34, 70)
     X, Y, Z = grid(m)
     slab(m, -24, -14, 0, 24, 14, 8, "opt_iron2", 3)
     body = (np.hypot(X / 22.0, (Z - 8) / 30.0) < 1) & (np.abs(Y) < 12) & (Z >= 8)
     m.fill(body, "rusty")
     m.fill(body & ((np.floor(Z / 5) + np.floor((X + 3 * (np.floor(Z / 5) % 2)) / 7)) % 2 == 0), "ad_rust")
+    m.fill(body & (((Z % 5) < 0.5) | (((X + 3 * (np.floor(Z / 5) % 2)) % 7) < 0.5)), "ad_maroon")      # its courses
     for y in (-11, 0, 10):
         m.fill((np.abs(np.hypot(X / 22.0, (Z - 8) / 30.0) - 1) < 0.05) & (np.abs(Y - y) < 1.5) & (Z >= 8), "corv_gold2")
     mouth = np.hypot(X / 12.0, (Z - 9) / 17.0) < 1
@@ -94,7 +96,7 @@ def quench_kiln():
 
 def quench_arms():
     """The carousel: a post with a crown of gears and four arms."""
-    m = V.Model(104, 104, 62)
+    m = Fine(104, 104, 62)
     X, Y, Z = grid(m)
     r = np.hypot(X, Y)
     m.fill((r < 6) & (Z < 52), "opt_iron2")
@@ -113,12 +115,14 @@ def quench_arms():
         m.fill((u > 6) & (u < 40) & (v < 1) & (np.abs(Z - (56 - (u - 6) * 0.2)) < 0.8), "opt_iron")
         m.fill((np.hypot(u - 45, v) < 5) & (Z >= 44) & (Z < 51), "opt_iron2")
         m.fill((np.hypot(u - 45, v) < 5.4) & (Z >= 49) & (Z < 50), "corv_gold2")
+        m.fill((u > 8) & (u < 38) & (v > 1.9) & (v < 2.9) & (Z >= 47) & (Z < 48) & (u % 5 < 1), "corv_gold2")       # rivets, and lightening holes
+        m.fill((u > 8) & (u < 38) & (np.hypot(u % 8 - 4, (Z - 47.5) * 1.6) < 1.6) & (v > 1.4) & (v < 2.5), "umbra_black")
     return m
 
 
 def _bar(c1, c2):
     """A rod out of an arm's head, tongs, and the iron in them."""
-    m = V.Model(26, 12, 58)
+    m = Fine(26, 12, 58)
     m.box(-1, -1, 16, 1, 1, 56, "corv_gold2")
     m.box(-5, -2, 14, 5, 2, 17, "opt_iron2")
     for s in (-1, 1):
@@ -141,9 +145,9 @@ def quench_bar_cool():
 
 
 def quench_puff():
-    m = V.Model(16, 16, 13)
+    m = Fine(16, 16, 13)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 3, 5)
+    n = noise(m, 3, 5)
     q = np.sqrt((X / 6.5) ** 2 + (Y / 6.5) ** 2 + ((Z - 6) / 5.0) ** 2) + (n - 0.5) * 0.8
     m.fill(q < 1, "ad_silver")
     m.fill((q < 1) & (Z > 6), "ad_ice")
@@ -160,10 +164,10 @@ def _eight(X, Y, w, h):
 def lift_shaft():
     """The mouth of the first shaft: you look down its north wall, planted in
     terraces with a lamp at each, into the dark."""
-    m = V.Model(172, 122, 9)
+    m = Fine(172, 122, 9)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 6, 3)[:, :, :1]
-    n1 = F.noise3(m.g.shape, 1.6, 4)[:, :, :1]
+    n = noise(m, 6, 3)[:, :, :1]
+    n1 = noise(m, 1.6, 4)[:, :, :1]
     rnd = random.Random(6)
     rim = _eight(X, Y, 84, 58)
     m.fill((rim < 1) & (Z < 1), "deck2")
@@ -178,12 +182,18 @@ def lift_shaft():
     for a, b, c in ((0, 14, "opt_iron"), (14, 17, "corv_gold2"), (17, 33, "opt_iron2"), (33, 35, "rusty"), (35, 50, "umbra_black2")):
         m.fill(hole & (Z < 1) & (d >= a) & (d < b), c)
     m.fill(hole & (Z < 1) & (d < 50) & (np.floor(X) % 13 == 0) & (n1 > 0.2), "umbra_black")
+    m.fill(hole & (Z < 1) & (d > 1) & (d < 14) & (np.abs((X % 13) - 6.5) < 3.5) & (np.abs(d - 7.5) < 4) & ((np.abs((X % 13) - 6.5) > 3) | (np.abs(d - 7.5) > 3.5)), "opt_iron2")      # its panels
+    for x in (-40, 38):                                          # a ladder and a run of pipe down it
+        m.fill(hole & (Z < 1) & (d < 40) & ((np.abs(X - x) < 0.5) | (np.abs(X - x - 4) < 0.5) | ((X > x) & (X < x + 4) & (d % 3 < 0.6))), "rusty")
+        m.fill(hole & (Z < 1) & (d < 46) & (np.abs(X - x - 9) < 1), "copper")
     for row, y in enumerate((27, 9)):                            # what hangs off each ledge, and its lamps
         w = 60 - row * 12
         for _ in range(60 - row * 18):
             x = rnd.uniform(-w, w)
             for q in range(rnd.randint(3, 13 - row * 4)):
-                m.box(x + rnd.randint(-1, 1), y - q, 0, x + 1, y - q + 1, 1, GREENS[rnd.randint(0, 2 - row)])
+                e = x + 0.8 * math.sin(q * 0.9 + x)
+                for s in (-1, 1):
+                    m.bar((e, y - q, 0.5), (e + s * 1.3, y - q - 0.8, 0.5), 0.4, GREENS[rnd.randint(0, 2 - row)])
         for i in range(-3, 4):
             if row == 0 or abs(i) < 3:
                 m.box(i * 17 - 1, y + 1, 0, i * 17 + 1, y + 3, 1, "neon_amber" if row == 0 else "neon_amber2")
@@ -196,7 +206,7 @@ def lift_shaft():
 
 def lift_front():
     """The planted kerb round it: all but the middle of the front."""
-    m = V.Model(164, 112, 26)
+    m = Fine(164, 112, 26)
     X, Y, Z = grid(m)
     rnd = random.Random(16)
     for i in range(74):
@@ -216,7 +226,7 @@ def lift_front():
 
 def lift_frame():
     """The headframe: two lattice legs on the kerb and a deck for the wheel."""
-    m = V.Model(146, 34, 109)
+    m = Fine(146, 34, 109)
     X, Y, Z = grid(m)
     rnd = random.Random(9)
     for s in (-1, 1):
@@ -233,7 +243,8 @@ def lift_frame():
         for k in range(26):                                      # it has grown up the legs
             t = rnd.random() ** 1.6 * 0.8
             x = s * (69 - 48 * t) + rnd.uniform(-2, 2)
-            m.ellipsoid((x, -(13.2 - 6.6 * t) - 1.5, 94 * t + 3), (rnd.uniform(2, 3.6), 1.8, rnd.uniform(2, 3.6)), GREENS[rnd.randint(0, 2)])
+            for _ in range(9):
+                m.ellipsoid((x + rnd.gauss(0, 1.7), -(13.2 - 6.6 * t) - 1.5 + rnd.uniform(-1, 1), 94 * t + 3 + rnd.gauss(0, 1.9)), (0.9, 0.8, 0.7), GREENS[rnd.randint(0, 2)])
             if k % 5 == 0:
                 m.ellipsoid((x, -(13.2 - 6.6 * t) - 3.4, 94 * t + 4), (1.3, 1, 1.3), "ad_pink")
     for y in (-7, 7):
@@ -248,7 +259,7 @@ def lift_frame():
 
 
 def _sheave(f):
-    m = V.Model(36, 6, 36)
+    m = Fine(36, 6, 36)
     X, Y, Z = grid(m)
     r, a = np.hypot(X, Z - 18), np.arctan2(Z - 18, X) + f * TAU / 18
     m.fill((r < 17) & (r > 13.6) & (np.abs(Y) < 2.4), "corv_gold2")
@@ -273,9 +284,9 @@ def lift_sheave_f2():
 
 def lift_cage():
     """The cage. Somebody has planted a tree in it, and hung a lamp."""
-    m = V.Model(44, 34, 60)
+    m = Fine(44, 34, 60)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 2.6, 7)
+    n = noise(m, 2.6, 7)
     rnd = random.Random(2)
     m.box(-20, -13, 0, 20, 13, 3, "opt_iron2")
     m.box(-20, -14, 2, 20, -13, 3, "corv_gold2")
@@ -290,13 +301,7 @@ def lift_cage():
     limb(m, (3, 2, 6), (-1, 2, 18), 2.2, 1.7, "bark")
     limb(m, (-1, 2, 18), (4, 1, 30), 1.7, 1.0, "bark")
     limb(m, (-1, 2, 18), (-9, 0, 26), 1.3, 0.8, "bark")
-    for c, r in (((5, 0, 34), 9), ((-9, -1, 30), 7), ((12, 2, 28), 6.5), ((-1, 2, 41), 7.5)):
-        dz = (Z - c[2]) / (r * 0.7)
-        q = ((X - c[0]) / r) ** 2 + ((Y - c[1]) / r) ** 2 + dz ** 2 + (n - 0.5) * 1.2
-        m.fill(q < 1, "ad_teal")
-        m.fill((q < 1) & (dz < -0.2), "ad_pine")
-        m.fill((q < 1) & (dz > 0.2) & (n > 0.4), "ad_green")
-        m.fill((q < 1) & (dz > 0.3) & (n > 0.66), "ad_pink")
+    crown(m, rnd, ((5, 0, 34, 8), (-9, -1, 30, 6.5), (12, 2, 28, 6), (-1, 2, 41, 7)), ("ad_pine", "ad_pine", "ad_green", "ad_green", "ad_lime"))
     for _ in range(9):
         tuft(m, rnd, rnd.uniform(-15, 15), rnd.uniform(-10, 6), 6, rnd.uniform(4, 8), 4)
     for x in (-13, -4, 9, 15):
@@ -307,7 +312,7 @@ def lift_cage():
 
 
 def lift_rope():
-    m = V.Model(4, 4, 8)
+    m = Fine(4, 4, 8)
     m.box(-1, -1, 0, 1, 1, 6, "opt_iron")
     return m
 
@@ -320,7 +325,7 @@ CHUTE_R, CHUTE_TURNS, CHUTE_LOW, CHUTE_HIGH = 44, 2, 8, 74       # art/wonders.g
 def chute_base():
     """The round of deck it stands on, in the plaza's own tile, a bed of
     grass inside it."""
-    m = V.Model(156, 124, 22)
+    m = Fine(156, 124, 22)
     X, Y, Z = grid(m)
     rnd = random.Random(5)
     r = np.hypot(X, Y)
@@ -350,7 +355,7 @@ def chute_base():
 def _chute(front):
     """Half of the spiral, so that a crate can pass behind one and before the
     other."""
-    m = V.Model(112, 112, 88)
+    m = Fine(112, 112, 88)
     X, Y, Z = grid(m)
     r, a = np.hypot(X, Y), np.arctan2(-Y, X) % TAU               # clockwise from the east, as on the screen
     half = (Y < 0) if front else (Y >= 0)
@@ -363,8 +368,9 @@ def _chute(front):
         m.fill(on & (np.abs(r - CHUTE_R) < 1) & (Z > bed - 1) & (Z <= bed) & (np.floor(a * 14) % 2 == 0), "ad_cyan")
         for q in (CHUTE_R - 8.5, CHUTE_R + 8.5):
             wall = half & (np.abs(r - q) < 1) & (Z > bed - 3) & (Z <= bed + 4)
-            m.fill(wall, "ad_orange")
-            m.fill(wall & (np.floor(a * 9) % 4 == 0), "ad_cream")
+            m.fill(wall, "ad_rust")
+            m.fill(wall & ((a * 9) % 2 < 0.12), "ad_maroon")     # sheet by sheet
+            m.fill(wall & (np.floor(a * 9) % 8 == 0) & (Z > bed) & (Z < bed + 2.5), "ad_cream")
             m.fill(wall & (Z > bed + 3), "corv_gold2")
     for k in range(6):                                           # what holds it up
         t = (k + 0.5) * TAU / 6
@@ -387,7 +393,7 @@ def chute_front():
 
 def chute_tower():
     """The lift in the middle: open sides, a lit shaft, a bell on the roof."""
-    m = V.Model(36, 36, 112)
+    m = Fine(36, 36, 112)
     X, Y, Z = grid(m)
     slab(m, -12, -12, 0, 12, 12, 8, "oru_indigo", 2)
     for x in (-10, 10):
@@ -397,8 +403,9 @@ def chute_tower():
         m.fill((np.abs(X) < 12) & (np.abs(Y) < 12) & ((np.abs(X) > 9) | (np.abs(Y) > 9)) & (np.abs(Z - z) < 1), "ad_orange")
     m.box(-8, 9, 8, 8, 10, 92, "ad_navy")                        # its back wall, a light down it
     m.box(-1, 8, 10, 1, 9, 90, "neon_amber")
-    slab(m, -15, -15, 92, 15, 15, 95, "ad_orange", 3)
-    slab(m, -13, -13, 95, 13, 13, 97, "ad_silver", 3)
+    slab(m, -15, -15, 92, 15, 15, 95, "ad_rust", 3)
+    slab(m, -13, -13, 95, 13, 13, 97, "steel2", 3)
+    m.fill((np.abs(X) < 13) & (np.abs(Y) < 13) & (Z >= 96) & (Z < 97) & ((np.abs(X) % 6 < 0.5) | (np.abs(Y) % 6 < 0.5)), "opt_iron2")
     r = np.hypot(X, Y)
     m.fill((r < 7 - (Z - 97) * 0.25) & (Z >= 97) & (Z < 106), "corv_gold2")
     m.fill((r < 8) & (Z >= 97) & (Z < 99), "corv_gold")
@@ -532,9 +539,9 @@ def _string(k, lit):
 def beacon_pool():
     """A round black pool with the sky in it, a jetty, and the rock the
     lighthouse stands on."""
-    m = V.Model(156, 124, 24)
+    m = Fine(156, 124, 24)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 6, 13)
+    n = noise(m, 6, 13)
     rnd = random.Random(13)
     o = np.hypot(X / 74.0, Y / 58.0)
     a = np.arctan2(Y / 58.0, X / 74.0)
@@ -553,6 +560,8 @@ def beacon_pool():
         tuft(m, rnd, math.cos(t) * 19, 8 + math.sin(t) * 15, 8, rnd.uniform(4, 8), 4)
     for y in range(-54, -10, 3):                                 # the jetty from the front of the pool to its door
         m.box(-5, y, 7, 5, y + 2, 8, "wood_warm")
+        for x in (-4, 4):
+            m.box(x - 0.2, y + 0.6, 7.5, x + 0.2, y + 1.2, 8.4, "opt_iron")
     for y in (-50, -34, -18):
         for x in (-6, 5):
             m.box(x, y, 2, x + 1, y + 1, 13, "wood_warm2")
@@ -561,13 +570,15 @@ def beacon_pool():
 
 
 def beacon_tower():
-    m = V.Model(44, 44, 120)
+    m = Fine(44, 44, 120)
     X, Y, Z = grid(m)
     r, a = np.hypot(X, Y), np.arctan2(Y, X)
     w = 13.5 - 5.0 * np.clip(Z / 84.0, 0, 1) ** 0.8
     body = (r < w) & (Z < 84)
     m.fill(body, "ad_cream")
     m.fill(body & (((Z + a / TAU * 30) % 30) < 13), "ad_teal")
+    m.fill(body & (r > w - 1) & ((Z % 5 < 0.5) | (((a / TAU * 12 + 0.5 * (np.floor(Z / 5) % 2)) % 1) < 0.03)), "ad_sand")
+    m.fill(body & (r > w - 1) & (((Z + a / TAU * 30) % 30) < 13) & (Z % 5 < 0.5), "ad_navy")
     m.fill((r < 15) & (Z < 4), "oru_stone3")
     m.box(-4, -15, 3, 4, -9, 16, "wood_warm2")
     m.box(-3, -16, 4, 3, -14, 14, "neon_amber")
@@ -586,13 +597,13 @@ def beacon_tower():
 
 
 def beacon_star():
-    m = V.Model(6, 6, 3)
+    m = Fine(6, 6, 3)
     m.box(-1, -1, 0, 1, 1, 1, "ad_white")
     return m
 
 
 def beacon_star_f1():
-    m = V.Model(6, 6, 3)
+    m = Fine(6, 6, 3)
     m.box(-1, -1, 0, 1, 1, 1, "ad_white")
     m.box(-2, 0, 0, 2, 0.6, 1, "ad_ice")
     m.box(0, -2, 0, 0.6, 2, 1, "ad_ice")
@@ -607,7 +618,7 @@ SCALE_ARM, SCALE_Z, SCALE_F = 46, 88, 7                          # half the beam
 def scales_pool():
     """A merchants' well: tiled in the market's blue and cream, coins on the
     bottom, a standpipe at each end."""
-    m = V.Model(172, 108, 92)
+    m = Fine(172, 108, 92)
     X, Y, Z = grid(m)
     rnd = random.Random(15)
     m.fill(cut8(X, Y, 78, 48, 22) & (Z < 2), "oru_indigo")
@@ -615,7 +626,9 @@ def scales_pool():
     m.fill(wall, "ad_navy")
     tile = (np.floor(X / 5) + np.floor(Y / 5) + np.floor(Z / 4)) % 2 == 0
     m.fill(wall & tile & (Z >= 2) & (Z < 8), "ad_blue")
+    m.fill(wall & (Z >= 2) & (Z < 7) & ((X % 5 < 0.5) | (Y % 5 < 0.5) | (Z % 4 < 0.5)), "ad_night")       # grout
     m.fill(wall & (Z >= 7), "ter_rego1")
+    m.fill(wall & (Z >= 8) & ((X % 11 < 0.5) & (np.abs(X) < 58) | (Y % 11 < 0.5) & (np.abs(X) >= 58)), "oru_stone3")
     m.fill(cut8(X, Y, 74, 44, 20) & ~cut8(X, Y, 72, 42, 19.4) & (Z >= 7) & (Z < 9), "corv_gold2")
     m.fill(cut8(X, Y, 67, 37, 17) & (Z >= 4), 0)
     m.fill(cut8(X, Y, 67, 37, 17) & (Z >= 3) & (Z < 6), "liq_lit")
@@ -641,7 +654,7 @@ def scales_pool():
 
 
 def scales_post():
-    m = V.Model(28, 24, 112)
+    m = Fine(28, 24, 112)
     X, Y, Z = grid(m)
     r = np.hypot(X, Y)
     m.fill((r < 5.5 - Z * 0.022) & (Z < 90), "ad_navy")
@@ -655,7 +668,7 @@ def scales_post():
 
 
 def _scales_beam(f):
-    m = V.Model(108, 8, 40)
+    m = Fine(108, 8, 40)
     a = (f - (SCALE_F - 1) / 2.0) / ((SCALE_F - 1) / 2.0) * 0.26
     e = np.array((math.cos(a) * SCALE_ARM, math.sin(a) * SCALE_ARM))
     limb(m, (-e[0], 0, 20 - e[1]), (0, 0, 20), 1.7, 3.0, "corv_gold2")
@@ -669,7 +682,7 @@ def _scales_beam(f):
 
 
 def _scales_pan(full):
-    m = V.Model(44, 36, 40)
+    m = Fine(44, 36, 40)
     X, Y, Z = grid(m)
     r = np.hypot(X / 19.0, Y / 15.0)
     bowl = (r < 1) & (Z < 8) & (Z > 8 * r ** 3 - 1)
@@ -693,7 +706,7 @@ def scales_pan_full():
 
 
 def scales_stream():
-    m = V.Model(8, 8, 40)
+    m = Fine(8, 8, 40)
     X, Y, Z = grid(m)
     m.fill((np.hypot(X, Y) < 1.9) & (Z < 38), "liq_coolant")
     return m
@@ -701,10 +714,12 @@ def scales_stream():
 
 def scales_spill():
     """What runs over the low pan's lip into the pool."""
-    m = V.Model(40, 8, 26)
+    m = Fine(40, 8, 26)
     X, Y, Z = grid(m)
-    m.fill((np.abs(Y) < 1.2) & (np.abs(X) < 15) & ((np.floor(X / 3) % 3) != 0) & (Z < 24), "liq_coolant")
-    m.fill((np.abs(Y + 1.5) < 1.6) & (np.abs(X) < 16) & ((np.floor(X / 2) % 3) != 0) & (Z < 1), "ad_sky")
+    m.fill((np.abs(Y) < 1.2) & (np.abs(X) < 15) & (np.sin(X * 1.3 + 0.7 * np.sin(Z * 0.35)) > -0.35) & (Z < 24), "liq_coolant")
+    for k in range(26):                                          # where it lands
+        t = k * 2.4
+        m.dot(math.cos(t) * (4 + k * 0.5), -1.2 + math.sin(t) * 1.6, 0.4, "ad_ice" if k % 3 else "ad_sky", 0.6)
     return m
 
 
@@ -714,9 +729,9 @@ def scales_spill():
 def hearth_bell():
     """The bell of a warship's engine, turned up to the sky for a fire, and
     benches of hull plate round it."""
-    m = V.Model(160, 124, 36)
+    m = Fine(160, 124, 36)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 5, 17)
+    n = noise(m, 5, 17)
     o = np.hypot(X / 76.0, Y / 59.0)
     a = np.arctan2(Y, X)
     m.fill((o < 1) & (Z < 1), "deck2")
@@ -727,6 +742,7 @@ def hearth_bell():
     w = 14 + 14 * (np.clip(Z, 0, 30) / 30.0) ** 0.6
     bell = (r < w) & (Z < 30)
     m.fill(bell, "steel2")
+    m.fill(bell & (r > w - 1) & (np.abs(np.sin(a * 24)) < 0.16), "opt_iron2")            # the pipes it was cooled by
     m.fill(bell & (Z > 8) & (Z < 14), "ad_rust")                 # colours the heat left in the metal
     m.fill(bell & (Z >= 14) & (Z < 18), "corv_gold2")
     m.fill(bell & (Z >= 18) & (Z < 22), "ad_violet")
@@ -753,7 +769,7 @@ def hearth_bell():
 
 def _flames(f):
     """Tongues of fire, each on its own clock, red at the edge."""
-    m = V.Model(50, 42, 56)
+    m = Fine(50, 42, 56)
     X, Y, Z = grid(m)
     rnd = random.Random(30)
     heart = []
@@ -777,14 +793,14 @@ def _flames(f):
 
 def _hearth_banner(f):
     """A war banner on a pole, the wind in it."""
-    m = V.Model(40, 14, 92)
+    m = Fine(40, 14, 92)
     X, Y, Z = grid(m)
     m.fill((np.hypot(X + 15, Y) < 1.5) & (Z < 88), "corv_gold2")
     m.fill((np.hypot(X + 15, Y) < 4.5) & (Z < 4), "opt_iron2")
     m.ellipsoid((-15, 0, 89), (2.4, 2.4, 2.4), "neon_amber")
     m.box(-15, -1, 82, 14, 1, 84, "corv_gold2")
-    y = np.sin((82 - Z) * 0.13 - f * TAU / 4) * 3.4 * np.clip((82 - Z) / 40.0, 0, 1)
-    cloth = (np.abs(Y - y) < 1.0) & (X > -13) & (X < 13) & (Z < 82) & (Z > 34 + 10 * np.abs(X) / 13.0 * -1 + 10)
+    y = np.sin((82 - Z) * 0.13 - f * TAU / 4) * 2.0 * np.clip((82 - Z) / 40.0, 0, 1)
+    cloth = (np.abs(Y - y) < 1.6) & (X > -13) & (X < 13) & (Z < 82) & (Z > 34 + 10 * np.abs(X) / 13.0 * -1 + 10)
     m.fill(cloth, "ad_red")
     m.fill(cloth & (np.abs(X) > 10.5), "ad_yellow")
     m.fill(cloth & (np.abs(Z - 62 - np.abs(X) * 0.9) < 2.6) & (np.abs(X) < 9), "ad_cream")
@@ -793,7 +809,7 @@ def _hearth_banner(f):
 
 
 def hearth_spark():
-    m = V.Model(4, 4, 4)
+    m = Fine(4, 4, 4)
     m.box(-0.5, -0.5, 1, 0.5, 0.5, 2, "fire_yellow")
     return m
 
@@ -872,13 +888,14 @@ STACKS = [(-32, 5, 62, 9), (-17, -13, 44, 9), (0, 8, 104, 14), (32, 5, 74, 10), 
 def stacks_plinth():
     """Three eight-sided steps of dark stone, brass on each edge, soot and
     flowers on the top one: open all round."""
-    m = V.Model(148, 112, 34)
+    m = Fine(148, 112, 34)
     X, Y, Z = grid(m)
     rnd = random.Random(44)
     for w, h, z0, z1, c in ((70, 52, 0, 5, "steel2"), (60, 43, 5, 11, "opt_iron2"), (50, 34, 11, 18, "steel2")):
         q = _eight(X, Y, w, h)
         here = (Z >= z0) & (Z < z1)
         m.fill((q < 1) & here, c)
+        m.fill((q < 1) & (q > 0.9) & here & (((np.abs(X) + 0.45 * np.abs(Y)) % 9) < 0.5), "umbra_black")       # cut in blocks
         m.fill((q < 1) & here & (Z < z0 + 1), "umbra_black")
         m.fill((q < 1) & (q > 0.94) & (Z >= z1 - 1) & (Z < z1), "corv_gold2")
     top = _eight(X, Y, 44, 29) < 1
@@ -899,7 +916,7 @@ def stacks_plinth():
 
 def _stack(k):
     _x, _y, h, r0 = STACKS[k]
-    m = V.Model(2 * r0 + 8, 2 * r0 + 8, h + 4)
+    m = Fine(2 * r0 + 8, 2 * r0 + 8, h + 4)
     X, Y, Z = grid(m)
     a = np.arctan2(Y, X)
     r = np.hypot(X, Y) if k % 2 == 0 else np.maximum(np.maximum(np.abs(X), np.abs(Y)), (np.abs(X) + np.abs(Y)) * 0.72)
@@ -908,7 +925,7 @@ def _stack(k):
     row = np.floor(Z / 4)
     m.fill(body, ("ad_rust", "ad_maroon", "ad_rust", "ad_brown", "ad_maroon")[k])
     m.fill(body & (((a / TAU * 14 + row * 0.5) % 1) < 0.5) & (row % 3 != 0), ("ad_maroon", "ad_rust", "ad_brown", "ad_rust", "ad_brown")[k])
-    m.fill(body & ((Z % 12) < 0.9), "ad_maroon")
+    m.fill(body & (((Z % 4) < 0.5) | (((a / TAU * 14 + row * 0.5) % 0.5) < 0.035)), "ad_bark")
     band = ("ad_teal", "ad_cream", "corv_gold2", "ad_blue", "ad_yellow")[k]
     for z in (h * 0.3, h * 0.62, h - 9):
         m.fill((r < w + 1) & (np.abs(Z - z) < 2), band)
@@ -923,9 +940,9 @@ def _stack(k):
 def _smoke(k):
     """A ring of smoke, wider and thinner as it goes up."""
     R, w = ((7, 2.8), (10, 2.6), (13, 2.0), (16, 1.4))[k]
-    m = V.Model(38, 38, 9)
+    m = Fine(38, 38, 9)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 4, 45 + k)
+    n = noise(m, 4, 45 + k)
     d = np.hypot(np.hypot(X, Y) - R, Z - 4)
     m.fill(d < w * (0.7 + 0.6 * n), "ad_silver")
     m.fill((d < w * (0.7 + 0.6 * n)) & (Z > 4.4), "ad_white" if k < 2 else "ad_silver")
@@ -941,9 +958,9 @@ GEARS = ((54, 18), (36, 12), (24, 8))                            # radius and te
 def _gear(k):
     """A wheel out of the old mill, flat on the floor, planted."""
     R, teeth = GEARS[k]
-    m = V.Model(2 * R + 14, 2 * R + 14, 54 if k == 0 else 26)
+    m = Fine(2 * R + 14, 2 * R + 14, 54 if k == 0 else 26)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 3, 50 + k)
+    n = noise(m, 3, 50 + k)
     rnd = random.Random(50 + k)
     r, a = np.hypot(X, Y), np.arctan2(Y, X)
     tooth = np.cos(a * teeth)
@@ -951,6 +968,7 @@ def _gear(k):
     m.fill((r < rim) & (Z < 7), ("rusty", "corv_gold2", "steel2")[k])
     m.fill((r < rim) & (Z < 7) & (Z > 5) & (r > R - 5), ("corv_gold2", "rusty", "corv_gold2")[k])
     m.fill((r < rim) & (Z < 2), "umbra_black")
+    m.fill((r < rim) & (r > R - 6) & (Z >= 6.5) & (Z < 7) & ((r < R - 5) | (np.abs(tooth) < 0.12)), "umbra_black")      # a worn groove, and the roots of its teeth
     m.fill((r < R - 8) & (Z >= 5), 0)
     m.fill((r < R - 8) & (r > R * 0.26) & (Z >= 4) & (Z < 6), "ad_bark" if k != 1 else "liq_lit")
     for i in range((6, 5, 4)[k]):
@@ -976,12 +994,7 @@ def _gear(k):
             bloom(m, math.cos(q) * u, math.sin(q) * u, 5, rnd.randint(9, 14), rnd.choice(("ad_yellow", "ad_cream", "ad_sky", "ad_coral")))
     if k == 0:                                                   # and one has the tree
         limb(m, (0, 0, 8), (2, 1, 26), 3.4, 2.4, "bark")
-        for c, rr in (((3, 0, 36), 12), ((-10, 4, 32), 9), ((13, -4, 31), 8.5), ((0, -9, 30), 8)):
-            dz = (Z - c[2]) / (rr * 0.8)
-            q = ((X - c[0]) / rr) ** 2 + ((Y - c[1]) / rr) ** 2 + dz ** 2 + (n - 0.5) * 1.1
-            m.fill(q < 1, "ad_orange")
-            m.fill((q < 1) & (dz < 0), "ad_rust")
-            m.fill((q < 1) & (dz > 0.35) & (n > 0.5), "ad_yellow")
+        crown(m, rnd, ((3, 0, 37, 11), (-10, 4, 33, 8.5), (13, -4, 32, 8), (0, -9, 31, 7.5)), ("ad_maroon", "ad_rust", "ad_rust", "ad_coral", "ad_orange"))
     return m
 
 
@@ -991,7 +1004,7 @@ def _gear(k):
 def yacht_pond():
     """A pond shaped like a bean, a kerb of ship's plank round it, a small
     harbour in the bay and buoys to race about."""
-    m = V.Model(184, 118, 26)
+    m = Fine(184, 118, 26)
     X, Y, Z = grid(m)
     rnd = random.Random(61)
 
@@ -1003,7 +1016,7 @@ def yacht_pond():
     m.fill(bean(6) & (Z < 2), "oru_indigo")
     m.fill(bean(3) & (Z < 7), "wood_warm2")
     m.fill(bean(4) & (Z >= 5) & (Z < 7), "wood_warm")
-    m.fill(bean(4) & (Z >= 5) & (Z < 7) & (np.floor(X) % 9 == 0), "wood_warm2")
+    m.fill(bean(4) & (Z >= 5) & (Z < 7) & ((np.arctan2(Y, X) * 14) % 1 < 0.06), "umbra_black")
     m.fill(bean(4) & ~bean(3) & (Z >= 3) & (Z < 4), "corv_gold2")
     m.fill(bean(-2) & (Z >= 3), 0)
     m.fill(bean(-2) & (Z >= 2) & (Z < 5), "liq_lit")
@@ -1016,6 +1029,14 @@ def yacht_pond():
     limb(m, (7, -34, 8), (7, -34, 20), 1.2, 1.2, "ad_red")
     limb(m, (7, -34, 20), (-5, -32, 24), 1.0, 0.8, "ad_red")
     m.box(-5, -32, 14, -4.4, -31.4, 23, "steel")
+    for k in range(44):                                          # a brass pin in each plank
+        t = (k + 0.5) / 14.0 - math.pi / 2 - 1.57
+        for g in np.arange(30.0, 100.0, 0.5):
+            x, y = math.cos(t) * g, math.sin(t) * g
+            q = min(math.hypot((x + 34) / 49, (y + 4) / 45), math.hypot((x - 38) / 47, (y - 6) / 43), math.hypot(x / 47, (y - 12) / 33))
+            if q >= 1:
+                m.dot(x, y, 6.9, "corv_gold2", 0.6)
+                break
     for x, y in ((-52, 2), (58, 6), (2, 16)):                    # the marks they turn at
         m.ellipsoid((x, y, 6), (3, 3, 2.4), "ad_red")
         m.box(x - 0.5, y - 0.5, 8, x + 0.5, y + 0.5, 13, "ad_cream")
@@ -1159,7 +1180,7 @@ def _bell(k, f):
 
 def hover_pool():
     """The ring of water under it, in white stone, and four small lamps."""
-    m = V.Model(148, 118, 16)
+    m = Fine(148, 118, 16)
     X, Y, Z = grid(m)
     o = np.hypot(X / 70.0, Y / 55.0)
     a = np.arctan2(Y / 55.0, X / 70.0)
@@ -1169,7 +1190,9 @@ def hover_pool():
     m.fill((o < 0.97) & (o > 0.95) & (Z >= 2) & (Z < 4) & (np.floor(a / TAU * 60) % 2 == 0), "ad_cyan")
     m.fill((o < 0.86) & (Z >= 3), 0)
     m.fill((o < 0.86) & (Z >= 2) & (Z < 5), "liq_lit")
-    m.fill((np.abs(o - 0.44) < 0.02) & (Z >= 4) & (Z < 5), "ad_ice")
+    m.fill((np.abs(o - 0.44) < 0.008) & (Z >= 4) & (Z < 5) & (np.sin(a * 23) > -0.3), "ad_ice")
+    m.fill((np.abs(o - 0.56) < 0.006) & (Z >= 4) & (Z < 5) & (np.sin(a * 17) > 0.2), "ad_sky")
+    m.fill((o < 0.97) & (o > 0.86) & (Z >= 5) & (Z < 6) & (((a / TAU * 36) % 1) < 0.05), "opt_iron2")
     for t in (0.6, 2.54, 3.74, 5.68):
         x, y = math.cos(t) * 65, math.sin(t) * 51
         m.fill((np.hypot(X - x, Y - y) < 3) & (Z < 12), "ad_navy")
@@ -1179,10 +1202,10 @@ def hover_pool():
 
 def hover_isle():
     """An acre of somebody's home, or as much of it as four rotors can lift."""
-    m = V.Model(112, 92, 92)
+    m = Fine(112, 92, 92)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 8, 71)
-    n1 = F.noise3(m.g.shape, 2.8, 72)
+    n = noise(m, 8, 71)
+    n1 = noise(m, 2.8, 72)
     rnd = random.Random(72)
     top = 34
     w = np.clip(Z / top, 0, 1) ** 0.55
@@ -1192,7 +1215,7 @@ def hover_isle():
     m.fill(body & (n1 > 0.58), "oru_stone")
     m.fill(body & (Z > top - 7), "ad_bark")
     m.fill(body & (Z > top - 3.5 - 4 * n), "ad_green")
-    m.fill(body & (Z > top - 2) & (n1 > 0.55), "ad_teal")
+    m.fill(body & (Z > top - 2) & (n1 > 0.60), "ad_pine")
     pond = np.hypot((X + 4) / 13.0, (Y + 12) / 9.0) < 1
     m.fill(pond & (Z >= top - 2), 0)
     m.fill(pond & (Z >= top - 4) & (Z < top - 1), "liq_lit")
@@ -1200,15 +1223,12 @@ def hover_isle():
     m.fill((np.abs(X + 4) < 4) & (Y < -14) & (Z >= top - 4) & (Z < top - 1) & (d < 1.0), "liq_lit")
     limb(m, (12, 6, top), (16, 6, top + 14), 2.8, 2.2, "bark")
     limb(m, (16, 6, top + 14), (11, 5, top + 26), 2.2, 1.4, "bark")
-    for c, r in (((11, 4, top + 34), 12), ((23, 8, top + 28), 10), ((0, 7, top + 29), 9), ((14, -4, top + 27), 8)):
-        dz = (Z - c[2]) / (r * 0.75)
-        q = ((X - c[0]) / r) ** 2 + ((Y - c[1]) / r) ** 2 + dz ** 2 + (n1 - 0.5) * 1.1
-        m.fill(q < 1, "ad_lilac")
-        m.fill((q < 1) & (dz < -0.1), "ad_violet")
-        m.fill((q < 1) & (dz > 0.3) & (n1 > 0.45), "ad_cream")
+    crown(m, rnd, ((11, 4, top + 34, 11), (23, 8, top + 28, 9), (0, 7, top + 29, 8.5), (14, -4, top + 27, 7.5)), ("ad_plum", "ad_violet", "ad_lilac", "ad_lilac", "ad_cream"))
     m.box(-30, 2, top, -18, 12, top + 9, "ad_cream")             # a hut with its light on
     for k in range(7):
-        m.box(-32 + k, 0, top + 9 + k, -16 - k, 14, top + 10 + k, "ad_coral")
+        m.box(-32 + k, 0, top + 9 + k, -16 - k, 14, top + 10 + k, "ad_rust")
+        for y in range(0, 14, 2):                                # shingles
+            m.box(-32 + k, y + (k % 2), top + 9.5 + k, -16 - k, y + (k % 2) + 0.4, top + 10 + k, "ad_maroon")
     m.box(-26, 1, top, -22, 2, top + 6, "wood_warm2")
     m.box(-21, 1, top + 3, -19, 2, top + 6, "neon_amber")
     for _ in range(26):
@@ -1230,17 +1250,18 @@ def hover_isle():
 
 
 def hover_rotor():
-    m = V.Model(34, 34, 5)
+    m = Fine(34, 34, 5)
     X, Y, Z = grid(m)
     r, a = np.hypot(X, Y), np.arctan2(Y, X)
-    m.fill((np.abs(r - 15) < 1.2) & (Z < 3), "ad_orange")
-    m.fill((r < 14) & (np.abs(np.sin(a * 1.5)) * r < 1.8) & (Z >= 1) & (Z < 2), "ad_silver")
+    m.fill((np.abs(r - 15) < 0.9) & (Z < 3), "ad_rust")
+    m.fill((np.abs(r - 15) < 0.9) & (Z >= 1) & (Z < 2) & (np.floor(a / TAU * 24) % 2 == 0), "ad_cream")
+    m.fill((r < 14) & (np.abs(np.sin(a * 1.5)) * r < 1.5 - r * 0.05) & (Z >= 1) & (Z < 2), "steel")
     m.fill((r < 3) & (Z < 3), "corv_gold2")
     return m
 
 
 def hover_fall():
-    m = V.Model(12, 6, 46)
+    m = Fine(12, 6, 46)
     X, Y, Z = grid(m)
     m.fill((np.abs(X) < 3.6 + 0.6 * np.sin(Z * 0.4)) & (np.abs(Y) < 1.4) & (Z < 44), "liq_coolant")
     m.fill((np.abs(X) < 5) & (Z < 1) & (np.floor(X) % 2 == 0), "ad_ice")
@@ -1253,26 +1274,35 @@ def hover_fall():
 def tune_case():
     """The case of a music box as long as a cart, its front let down, organ
     pipes behind."""
-    m = V.Model(152, 68, 92)
+    m = Fine(152, 68, 92)
     X, Y, Z = grid(m)
     m.box(-72, -30, 0, 72, 26, 5, "ad_bark")
     m.box(-73, -31, 4, 73, 27, 6, "corv_gold2")
+    m.box(-71, -29, 5, 71, 25, 6, "wood_warm2")
+    for x in range(-68, 72, 6):
+        m.box(x, -29, 5, x + 0.5, 25, 6, "ad_bark")
     m.box(-66, 8, 6, 66, 24, 34, "ad_maroon")
     m.box(-67, 7, 33, 67, 25, 36, "corv_gold2")
     for x in range(-60, 60, 20):                                 # panels, a small gold flower in each
         m.box(x + 2, 7, 10, x + 18, 8, 30, "ad_red")
+        m.fill((np.abs(np.hypot((X - x - 10) / 7.0, (Z - 20) / 8.5) - 1) < 0.07) & (Y > 6) & (Y < 8), "corv_gold2")
     for s in (-1, 1):
         m.box(s * 62 - 5, -16, 6, s * 62 + 5, 24, 40, "ad_maroon")
         m.box(s * 62 - 6, -17, 38, s * 62 + 6, 25, 41, "corv_gold2")
+        m.box(s * 62 - 4.5, -15.5, 40, s * 62 + 4.5, 23.5, 41, "ad_maroon")
         m.fill((np.hypot(Y + 4, Z - 27) < 8) & (np.abs(X - s * 62) < 6), "corv_gold2")
         m.ellipsoid((s * 62, -18, 34), (2.6, 2.6, 3), "neon_amber")
+        for z in range(9, 37, 3):                                # fluted
+            m.box(s * 62 - 4, -16.6, z, s * 62 + 4, -15.5, z + 0.5, "ad_brown")
     for k in range(17):                                          # the pipes, tall in the middle
         x = (k - 8) * 7.2
         h = 84 - abs(k - 8) ** 1.25 * 3.4
         p = np.hypot(X - x, Y - 16) < 3
         m.fill(p & (Z >= 36) & (Z < h), "corv_gold2" if k % 2 else "copper")
         m.fill(p & (Z >= h - 3) & (Z < h), "corv_gold")
-        m.box(x - 1.5, 12.4, 42, x + 1.5, 13.4, 46, "umbra_black")
+        z = 42 if h > 52 else h - 8
+        m.box(x - 1.3, 12.4, z, x + 1.3, 13.6, z + 3, "umbra_black")
+        m.box(x - 1.3, 12.2, z - 0.6, x + 1.3, 13.4, z, "corv_gold")
     m.box(-54, -26, 6, 54, -20, 10, "steel2")                    # the comb
     for x in range(-52, 53, 3):
         m.box(x, -21, 9, x + 2, -13, 11, "steel")
@@ -1284,15 +1314,16 @@ TUNE_F = 4
 
 def _tune_drum(f):
     """The drum with the tune on it: pins in rows, brass hoops."""
-    m = V.Model(112, 46, 46)
+    m = Fine(112, 46, 46)
     X, Y, Z = grid(m)
     r, a = np.hypot(Y, Z - 23), np.arctan2(Z - 23, Y) + f / TUNE_F * TAU / 20
     m.fill((r < 18) & (np.abs(X) < 54), "corv_gold2")
-    m.fill((r < 18) & (np.abs(X) < 54) & (np.floor(a / TAU * 20) % 2 == 0), "copper")
+    m.fill((r < 18) & (np.abs(X) < 54) & (np.floor(a / TAU * 20) % 2 == 0), "ad_brown")
     col = np.floor((X + 54) / 3)
     row = np.floor(a / TAU * 20) % 20
     pin = ((col * 7 + row * 5) % 11 == 0) & (np.abs((X + 54) % 3 - 1.5) < 1) & (np.abs((a / TAU * 20) % 1 - 0.5) < 0.22)
     m.fill((r < 20.5) & (r >= 17) & (np.abs(X) < 53) & pin, "ad_cream")
+    m.fill((r < 18) & (r > 17) & (np.abs(X) < 54) & (((a / TAU * 20) % 1) < 0.07), "ad_brown")
     for x in (-53, -18, 18, 53):
         m.fill((r < 20) & (np.abs(X - x) < 1.4), "copper")
     return m
@@ -1304,7 +1335,7 @@ def _tune_drum(f):
 def plot_beds():
     """A dry fountain, three square basins one on another, and what the
     street grows in it now."""
-    m = V.Model(136, 112, 56)
+    m = Fine(136, 112, 56)
     X, Y, Z = grid(m)
     rnd = random.Random(80)
     tiers = ((62, 50, 0, 10), (42, 33, 10, 22), (22, 17, 22, 36))
@@ -1312,18 +1343,23 @@ def plot_beds():
         on = (np.abs(X) < w) & (np.abs(Y) < h) & (Z >= z0) & (Z < z1)
         m.fill(on, "oru_stone3")
         m.fill(on & (Z >= z1 - 3), "ter_rego1")
-        m.fill(on & ((np.floor(X) % 14 == 0) | (np.floor(Y) % 14 == 0)) & (Z < z1 - 3) & (Z > z0), "oru_indigo")
+        c = np.floor((Z - z0) / 3.5) % 2 * 5
+        m.fill(on & ((((X + c) % 10) < 0.5) | (((Y + c) % 10) < 0.5) | (((Z - z0) % 3.5) < 0.5)) & (Z < z1 - 3) & (Z > z0), "oru_indigo")
         m.fill((np.abs(X) < w - 3) & (np.abs(Y) < h - 3) & (Z >= z1 - 3) & (Z < z1 + 1), 0)
         m.fill((np.abs(X) < w - 3) & (np.abs(Y) < h - 3) & (Z >= z1 - 4) & (Z < z1 - 1), "ad_bark")
         m.fill((np.abs(X) < w - 3) & (np.abs(Y) < h - 3) & (Z >= z1 - 2) & (Z < z1 - 1) & (np.floor(Y / 2) % 2 == 0), "ad_brown")
 
     def cabbage(x, y, z):
-        m.ellipsoid((x, y, z + 2), (3.6, 3.4, 2.8), "ad_green")
-        m.ellipsoid((x, y, z + 3), (2.2, 2.0, 2.6), "ad_lime")
+        m.ellipsoid((x, y, z + 1.6), (2.4, 2.3, 2.4), "ad_pine")
+        for q in range(16):                                      # leaf over leaf
+            a, w = q * 2.4, 3.3 - q * 0.17
+            m.bar((x + math.cos(a) * w * 0.5, y + math.sin(a) * w * 0.5, z + 1 + q * 0.2), (x + math.cos(a) * w, y + math.sin(a) * w, z + 1.8 + q * 0.17), 1.1, "ad_green", 0.8)
+        m.ellipsoid((x, y, z + 3.6), (1.9, 1.8, 1.5), "ad_lime")
 
     def pumpkin(x, y, z):
         m.ellipsoid((x, y, z + 2.6), (4, 3.6, 3.2), "ad_orange")
-        m.fill((np.hypot(X - x, Y - y) < 4) & (np.floor(X) % 3 == 0) & (m.g > 0) & (Z > z) & (Z < z + 5), "ad_rust")
+        th = np.arctan2(Y - y, X - x)
+        m.fill((np.hypot((X - x) / 4.2, (Y - y) / 3.8) < 1) & (m.g == V.M["ad_orange"]) & (np.abs(np.sin(th * 4)) < 0.25), "ad_rust")
         m.box(x - 0.5, y - 0.5, z + 5, x + 0.5, y + 0.5, z + 7, "ad_green")
 
     def tomato(x, y, z):
@@ -1350,7 +1386,9 @@ def plot_beds():
             (pumpkin if y % 2 else tomato)(s * 32, y, 21)
     for x in (-14, -5, 5, 14):                                   # sunflowers on top
         m.box(x, 6, 34, x + 1, 7, 50, "ad_green")
-        m.ellipsoid((x + 0.5, 4.6, 50), (4, 1.2, 4), "ad_yellow")
+        for q in range(12):
+            t = q * TAU / 12
+            m.bar((x + 0.5, 4.8, 50), (x + 0.5 + math.cos(t) * 3.8, 4.6, 50 + math.sin(t) * 3.8), 0.8, "ad_yellow" if q % 2 else "ad_orange", 0.4)
         m.ellipsoid((x + 0.5, 3.6, 50), (1.8, 1, 1.8), "ad_brown")
     for x in range(-14, 15, 7):
         cabbage(x, -8, 35)
@@ -1360,7 +1398,7 @@ def plot_beds():
 
 def plot_spray():
     """The arm that waters it all, its fall of drops with it."""
-    m = V.Model(120, 12, 30)
+    m = Fine(120, 12, 30)
     X, Y, Z = grid(m)
     rnd = random.Random(82)
     m.fill((np.hypot(X, Y) < 2) & (Z >= 14) & (Z < 24), "copper")
@@ -1377,7 +1415,7 @@ def plot_spray():
 
 def plot_lights():
     """Bulbs strung between two poles."""
-    m = V.Model(148, 10, 74)
+    m = Fine(148, 10, 74)
     for s in (-1, 1):
         m.box(s * 70 - 1, -1, 0, s * 70 + 1, 1, 70, "ad_navy")
         m.box(s * 70 - 3, -3, 0, s * 70 + 3, 3, 3, "steel2")
@@ -1397,10 +1435,10 @@ def plot_lights():
 
 def dig_pit():
     """The paving taken up, the sand under it, boards, a tent and string."""
-    m = V.Model(172, 118, 34)
+    m = Fine(172, 118, 34)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 10, 90)[:, :, :1]
-    n1 = F.noise3(m.g.shape, 3, 91)[:, :, :1]
+    n = noise(m, 10, 90)[:, :, :1]
+    n1 = noise(m, 3, 91)[:, :, :1]
     rnd = random.Random(90)
     d = np.hypot(X / 82.0, Y / 56.0) + (n - 0.5) * 0.3
     flat = Z < 1
@@ -1444,9 +1482,9 @@ def dig_pit():
 
 def dig_arch():
     """A gate older than the city, a third of it still in the ground."""
-    m = V.Model(118, 30, 92)
+    m = Fine(118, 30, 92)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 5, 92)
+    n = noise(m, 5, 92)
     a0 = 0.07
     U, W = X * math.cos(a0) + (Z - 30) * math.sin(a0), -X * math.sin(a0) + (Z - 30) * math.cos(a0)
     r, a = np.hypot(U, W), np.arctan2(W, U)
@@ -1458,6 +1496,8 @@ def dig_arch():
     m.fill(ring & (np.abs(r - 46) < 5) & (Y < -7.5), 0)
     m.fill(ring & (np.abs(r - 46) < 5) & (Y < -6) & (seg >= 0.07), "oru_indigo")
     m.fill(ring & (np.abs(r - 39.6) < 1.4), "corv_gold2")
+    m.fill(ring & (np.abs(r - 46) < 4.4) & (Y < -6) & (np.abs(np.sin(a * 72) * 2 - (r - 46)) < 0.35), "ad_navy")       # a line of cutting along it
+    m.fill(ring & (r > 52) & ((seg * 4) % 1 < 0.08), "oru_stone3")
     m.fill((r < 54) & (r > 49) & (np.abs(a - 1.1) < 0.12), 0)    # a piece it has lost
     solid = m.g > 0
     top = solid & ~np.roll(solid, -1, 2)
@@ -1471,7 +1511,7 @@ DIG_RUNES = 9
 
 def _rune(k):
     """One sign out of its groove, lit."""
-    m = V.Model(12, 4, 12)
+    m = Fine(12, 4, 12)
     rnd = random.Random(300 + k)
     p = [(rnd.choice((-3, 0, 3)), rnd.choice((2, 5, 8))) for _ in range(4)]
     for a, b in zip(p, p[1:]):
@@ -1486,9 +1526,9 @@ def _rune(k):
 def dish_deck():
     """The listening garden: a floor of cable runs under grating, moss where
     nobody walks, a bench to hear it from."""
-    m = V.Model(156, 118, 20)
+    m = Fine(156, 118, 20)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 7, 95)[:, :, :1]
+    n = noise(m, 7, 95)[:, :, :1]
     rnd = random.Random(95)
     on = cut8(X, Y, 74, 55, 26)
     m.fill(on & (Z < 3), "oru_indigo")
@@ -1496,13 +1536,17 @@ def dish_deck():
     m.fill(cut8(X, Y, 72, 53, 25.2) & ~cut8(X, Y, 70, 51, 24.4) & (Z >= 2) & (Z < 4), "corv_gold2")
     moss = cut8(X, Y, 66, 47, 23) & (n > 0.5)
     m.fill(moss & (Z >= 3) & (Z < 5), "ad_pine")
-    m.fill(moss & (Z >= 4) & (Z < 5) & (n > 0.72), "ad_teal")
+    f = noise(m, 1.6, 96)
+    m.fill(moss & (Z >= 4) & (Z < 5) & (n + f * 0.5 > 0.92), "ad_green")
+    slat = cut8(X, Y, 70, 51, 24.4) & (Z >= 3) & (Z < 4) & ~moss
+    m.fill(slat & ((X % 12 < 0.5) | (Y % 12 < 0.5)), "umbra_black")
+    m.fill(slat & (np.floor(X / 12) % 3 == 1) & (np.floor(Y / 12) % 2 == 0) & (Y % 2 < 1), "opt_iron2")       # some of it grating
     for (x0, y0), (x1, y1) in (((-46, 8), (0, 14)), ((44, 10), (0, 14)), ((-28, -26), (0, 14)), ((32, -28), (0, 14))):
         for q in (-2, 0, 2):
             limb(m, (x0, y0 + q, 4), (x1, y1 + q, 4), 0.9, 0.9, ("ad_orange", "ad_silver", "ad_teal")[(q + 2) // 2])
     for _ in range(30):
         x, y = rnd.uniform(-60, 60), rnd.uniform(-40, 42)
-        i, j = int(x + 78), int(y + 59)
+        i, j = int((x + 78) * 2), int((y + 59) * 2)
         if n[i, j, 0] > 0.53:
             tuft(m, rnd, x, y, 4, rnd.uniform(4, 8), 4)
     m.box(-14, -46, 7, 14, -39, 9, "wood_warm")
@@ -1513,7 +1557,7 @@ def dish_deck():
 
 def _dish(r, h, c):
     """A dish on its mast, looking east and up."""
-    m = V.Model(2 * r + 22, 2 * r + 8, h + 2 * r + 4)
+    m = Fine(2 * r + 22, 2 * r + 8, h + 2 * r + 4)
     X, Y, Z = grid(m)
     m.fill((np.hypot(X, Y) < 2.6) & (Z < h), "steel2")
     m.fill((np.hypot(X, Y) < 4.6) & (Z < 5), "oru_indigo")
@@ -1523,7 +1567,9 @@ def _dish(r, h, c):
     W = -X * math.sin(e) + (Z - h - 4) * math.cos(e)
     d = np.hypot(W, Y)
     s = 0.42 * d * d / r
-    m.fill((d < r) & (U > s - 1.6) & (U < s + 0.8), "ad_silver")
+    turn = np.arctan2(W, Y)
+    m.fill((d < r) & (U > s - 1.6) & (U < s + 0.8), "steel")
+    m.fill((d < r) & (U > s - 0.6) & (U < s + 0.8) & ((np.abs(np.sin(turn * 6)) * d < 0.5) | (np.abs(d - r * 0.8) < 0.3) | (np.abs(d - r * 0.3) < 0.3)), "steel2")
     m.fill((d < r) & (U > s - 1.6) & (U < s - 0.4), c)
     m.fill((d < r) & (d > r - 1.8) & (U > s - 1.8) & (U < s + 1.2), c)
     m.fill((d < r) & (np.abs(np.hypot(W, Y) - r * 0.55) < 0.6) & (U > s - 0.6) & (U < s + 0.8), "steel2")
@@ -1555,16 +1601,15 @@ CHOIR = ((0, 14, 84, 12), (-32, 6, 66, 10), (31, 8, 72, 10), (-56, -10, 46, 9), 
 
 def choir_floor():
     """Shell grown over the paving in plates, veins between them."""
-    m = V.Model(164, 112, 12)
-    m.book = "nest"
+    m = Fine(164, 112, 12, "nest")
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 9, 101)[:, :, :1]
+    n = noise(m, 9, 101)[:, :, :1]
     cells = [(math.cos(k * 2.399) * 76 * math.sqrt((k + 0.5) / 60), math.sin(k * 2.399) * 50 * math.sqrt((k + 0.5) / 60)) for k in range(60)]
     ds = np.sort(np.stack([np.hypot(X - x, (Y - y) * 1.2) for x, y in cells]), axis=0)
     o = np.hypot(X / 78.0, Y / 52.0) + (n - 0.5) * 0.2
     gap = ds[1] - ds[0]
     m.fill((o < 1) & (Z < 1), "vn_deep")
-    m.fill((o < 1) & (gap < 1.6) & (Z < 1), "vn_vein2")
+    m.fill((o < 1) & (gap < 0.7) & (Z < 1), "vn_vein2")
     high = np.clip(gap * 0.5, 0, 4) * np.clip((1.05 - o) * 4, 0, 1)
     plate = (o < 0.98) & (gap >= 1.6) & (Z < 1 + high)
     m.fill(plate, "vn_shell2")
@@ -1577,18 +1622,18 @@ def _choir(k, lit):
     """A pillar of resin held in claws of shell, the voice inside it dim or
     singing."""
     _x, _y, h, r0 = CHOIR[k]
-    m = V.Model(2 * r0 + 20, 2 * r0 + 20, h + 6)
-    m.book = "nest"
+    m = Fine(2 * r0 + 20, 2 * r0 + 20, h + 6, "nest")
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 5, 110 + k)
+    n = noise(m, 5, 110 + k)
     a, r = np.arctan2(Y, X), np.hypot(X, Y)
     t = Z / h
     w = r0 * (0.62 + 0.38 * np.cos(t * math.pi * 1.5) ** 2) * (1 - 0.18 * t) + 0.8 * np.cos(a * 5 + Z * 0.16)
     body = (r < w) & (Z < h)
-    m.fill(body, "vn_resin3" if lit else "vn_resin")
-    m.fill(body & (n > 0.54), "vn_resin" if lit else "vn_resin2")
+    m.fill(body, "vn_resin" if lit else "vn_resin2")
+    m.fill(body & (n > 0.60), "vn_resin2" if lit else "vn_slime")
+    m.fill(body & (np.abs((n * 9) % 1 - 0.5) < 0.05), "vn_resin3" if lit else "vn_resin")            # rings, as amber has
     m.fill(body & (np.abs(np.sin(a * 2.5 + Z * 0.08)) < 0.14), "vn_resin2")
-    core = body & (r > w - 2.5) & (np.abs(np.sin(Z * 0.21 + a * 1.5)) < 0.3) & (t > 0.2) & (t < 0.86)
+    core = body & (r > w - 2.5) & (np.abs(np.sin(Z * 0.21 + a * 1.5)) < 0.14) & (t > 0.2) & (t < 0.86)
     m.fill(core, "vn_yolk" if lit else "vn_resin3")
     m.fill((r < w - 3) & (Z > h - 5), 0)
     m.fill((r < w - 3) & (Z > h - 7) & (Z <= h - 5), "vn_yolk" if lit else "vn_vein2")
@@ -1609,11 +1654,10 @@ def _choir(k, lit):
 
 def mire_pool():
     """A pool of the mire in a lip of root and shell."""
-    m = V.Model(172, 120, 22)
-    m.book = "nest"
+    m = Fine(172, 120, 22, "nest")
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 8, 121)[:, :, :1]
-    n1 = F.noise3(m.g.shape, 3, 122)
+    n = noise(m, 8, 121)[:, :, :1]
+    n1 = noise(m, 3, 122)
     a = np.arctan2(Y / 54.0, X / 80.0)
     o = np.hypot(X / 80.0, Y / 54.0) + (n - 0.5) * 0.16 + 0.03 * np.cos(a * 7)
     lip = 9 * np.clip(1 - np.abs(o - 0.88) / 0.13, 0, 1) ** 0.5
@@ -1635,10 +1679,10 @@ def mire_pool():
 def _mire_plant(f):
     """The plant itself, at one moment of its sway: a bulb with its mouth to
     the sky and arms with a light at the end of each."""
-    m = V.Model(122, 90, 110)
-    m.book = "nest"
+    m = Fine(122, 90, 110, "nest")
+    m.most = 30
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 5, 125)
+    n = noise(m, 5, 125)
     ph = f * TAU / 6
     r, a = np.hypot(X, Y), np.arctan2(Y, X)
     w = 18 * np.sin(np.clip((Z + 6) / 46.0, 0, 1) * math.pi) ** 0.7
@@ -1664,7 +1708,10 @@ def _mire_plant(f):
             sway = 6.5 * t * t * math.sin(ph + i * 1.3 - t * 2.2)
             e = np.array((c * (13 + L * t ** 0.8) + sway, s * (13 + L * t ** 0.8) + sway * 0.3, 14 + top * math.sin(t * 2.2) / 1.0))
             e[2] = max(4.0, min(100.0, e[2]))
-            limb(m, p, e, 3.4 - 2.2 * t + 0.2, 3.3 - 2.2 * t, "vn_shell2" if k % 3 else "vn_vat")
+            limb(m, p, e, 3.4 - 2.2 * t + 0.2, 3.3 - 2.2 * t, "vn_shell2")
+            m.dot(e[0], e[1], e[2], "vn_edge", 3.7 - 2.2 * t)
+            if k % 2 == 0:
+                m.dot(e[0], e[1] - 2.6 + 1.6 * t, e[2] - 0.4, "vn_vat", 1.1 - 0.4 * t)
             p = e
         m.ellipsoid(tuple(p - (0, 0, 4)), (3.6, 3.6, 5), "vn_yolk")
         m.ellipsoid(tuple(p + (0, 0, 0)), (3.0, 3.0, 2), "vn_shell2")
@@ -1678,16 +1725,19 @@ PANES, PANE_R = 8, 56
 
 def maze_floor():
     """A round of dark polished stone with a rose let into it in glass."""
-    m = V.Model(152, 152, 4)
+    m = Fine(152, 152, 4)
     X, Y, Z = grid(m)
     r, a = np.hypot(X, Y), np.arctan2(Y, X)
     m.fill((r < 72) & (Z < 2), "ad_night")
     m.fill((r < 72) & (r > 70) & (Z < 3), "corv_gold2")
-    m.fill((r < 48) & (r > 46.6) & (Z < 2), "ad_silver")
+    m.fill((r < 70) & (r > 48) & (Z >= 1) & (Z < 2) & ((np.abs((r - 48) % 7.4) < 0.5) | (((a / TAU * 40 + 0.5 * (np.floor((r - 48) / 7.4) % 2)) % 1) < 0.03)), "ad_navy")
+    m.fill((r < 48) & (r > 47) & (Z < 2), "steel2")
     petal = np.abs(np.sin(a * 4)) ** 0.6 * 40
     m.fill((r < petal) & (r > 4) & (Z >= 1) & (Z < 2), "ad_violet")
     m.fill((r < petal - 4) & (r > 6) & (Z >= 1) & (Z < 2) & (np.floor(a / TAU * 8) % 2 == 0), "ad_blue")
     m.fill((r < petal * 0.55) & (r > 6) & (Z >= 1) & (Z < 2), "ad_teal")
+    lead = (r > 4) & (r < 47) & (Z >= 1) & (Z < 2)
+    m.fill(lead & ((np.abs(r - petal) < 0.5) | (np.abs(r - petal * 0.55) < 0.4) | ((r < petal) & (np.abs(np.sin(a * 4 + math.pi / 2)) * r < 1.2))), "steel2")
     m.fill((r < 5) & (Z < 3), "corv_gold2")
     for k in range(PANES):
         t = k * TAU / PANES
@@ -1698,14 +1748,18 @@ def maze_floor():
 
 def maze_pane():
     """One tall mirror on its pivot, faces east and west."""
-    m = V.Model(8, 26, 60)
+    m = Fine(8, 26, 60)
     X, Y, Z = grid(m)
     top = 54 - np.abs(Y) * 0.9
     on = (np.abs(X) < 1.6) & (np.abs(Y) < 11) & (Z > 4) & (Z < top)
     m.fill(on, "corv_gold2")
     glass = (np.abs(X) < 1.7) & (np.abs(Y) < 9.4) & (Z > 6) & (Z < top - 2)
-    m.fill(glass, "ad_sky")
-    m.fill(glass & (np.abs((Y + Z * 0.6) % 26 - 13) < 3), "ad_ice")
+    m.fill(glass, "ad_blue")
+    m.fill(glass & (Z > 24 + 2 * np.sin(Y * 0.6)), "ad_sky")
+    m.fill(glass & (np.abs((Y + Z * 0.6) % 26 - 13) < 1.6), "ad_ice")
+    m.fill(glass & (np.abs((Y + Z * 0.6) % 26 - 16.5) < 0.5), "ad_ice")
+    m.fill(on & ~glass & (np.abs(Z % 6 - 3) < 0.5), "ad_brown")
+    m.dot(0, 0, 54.5, "corv_gold2", 1.4)
     m.fill(glass & (Z < 16), "ad_blue")
     m.fill((np.hypot(X, Y) < 1.6) & (Z < 6), "steel2")
     return m
@@ -1714,9 +1768,9 @@ def maze_pane():
 def _beam(k):
     """A length of light from one mirror to the next, in one of its colours."""
     L = int(2 * PANE_R * math.sin(3 * math.pi / PANES)) - 4
-    m = V.Model(L, 6, 6)
+    m = Fine(L, 6, 6)
     c = ("ad_red", "ad_orange", "ad_yellow", "ad_lime", "ad_cyan", "ad_sky", "ad_violet", "ad_pink")[k]
-    m.fill((np.abs(grid(m)[1]) < 1.1) & (np.abs(grid(m)[2] - 3) < 1.1), c)
+    m.fill((np.abs(grid(m)[1]) < 0.7) & (np.abs(grid(m)[2] - 3) < 0.7), c)
     return m
 
 
@@ -1725,21 +1779,22 @@ def _beam(k):
 
 def bath_pool():
     """Warm water in a ring of comb, the cells round it lit."""
-    m = V.Model(164, 118, 12)
-    m.book = "nest"
+    m = Fine(164, 118, 12, "nest")
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 7, 131)[:, :, :1]
+    n = noise(m, 7, 131)[:, :, :1]
     o = np.hypot(X / 77.0, Y / 54.0)
     m.fill((o < 1) & (Z < 1), "vn_deep")
     q, p = Y / 7.0, X / 8.0 + (np.floor(Y / 7.0) % 2) * 0.5
     cell = np.maximum(np.abs(p % 1 - 0.5), np.abs(q % 1 - 0.5) * 0.9)
     ring = (o < 0.98) & (o > 0.7)
-    m.fill(ring & (Z < 7), "vn_resin")
-    m.fill(ring & (cell > 0.36) & (Z < 8), "vn_resin2")
+    m.fill(ring & (Z < 7), "vn_resin2")
+    m.fill(ring & (cell > 0.36) & (Z < 8), "vn_shell2")
+    m.fill(ring & (cell > 0.36) & (Z >= 7.5) & (Z < 8), "vn_edge")
     m.fill(ring & (cell <= 0.36) & (Z >= 5), 0)
-    m.fill(ring & (cell <= 0.36) & (Z >= 4) & (Z < 5) & (n > 0.48), "vn_yolk")
+    m.fill(ring & (cell <= 0.36) & (Z >= 4) & (Z < 5) & (n > 0.60), "vn_resin3")
     m.fill((o < 0.7) & (Z >= 1) & (Z < 5), "liq_lit")
-    m.fill((np.abs(o - 0.7) < 0.02) & (Z < 9), "vn_bone")
+    m.fill((np.abs(o - 0.7) < 0.02) & (Z < 9), "vn_bone2")
+    m.fill((np.abs(o - 0.7) < 0.02) & (Z < 9) & (((np.arctan2(Y / 54.0, X / 77.0) / TAU * 70) % 1) < 0.45), "vn_bone")
     return m
 
 
@@ -1749,8 +1804,8 @@ BATH_F = 4
 def _bath_shell(f):
     """A great ribbed shell over the back of the pool; it lifts a little and
     settles, as if it were still breathing."""
-    m = V.Model(148, 74, 104)
-    m.book = "nest"
+    m = Fine(148, 74, 104, "nest")
+    m.most = 40
     X, Y, Z = grid(m)
     lift = 5.0 * f / (BATH_F - 1)
     # a fan: ribs out of the hinge at the back, curling over to the front
@@ -1780,7 +1835,7 @@ def _half_arch(X, Z):
 
 def pact_steel():
     """The west half, laid in blocks by people."""
-    m = V.Model(66, 30, 90)
+    m = Fine(66, 30, 90)
     X, Y, Z = grid(m)
     X = X - 31
     on, r, a = _half_arch(X, Z)
@@ -1804,10 +1859,9 @@ def pact_steel():
 
 def pact_shell():
     """The east half, grown to meet it by the Vharr."""
-    m = V.Model(66, 34, 92)
-    m.book = "nest"
+    m = Fine(66, 34, 92, "nest")
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 5, 141)
+    n = noise(m, 5, 141)
     X = X + 31
     r = np.hypot(X / 60.0, Z / 84.0)
     a = np.arctan2(Z / 84.0, X / 60.0)
@@ -1833,7 +1887,7 @@ def pact_shell():
 def pact_table():
     """A round table under it, one kettle, two kinds of cup, two kinds of
     seat."""
-    m = V.Model(72, 46, 26)
+    m = Fine(72, 46, 26)
     X, Y, Z = grid(m)
     r = np.hypot(X, Y * 1.1)
     m.fill((np.hypot(X, Y) < 3) & (Z < 9), "corv_gold2")

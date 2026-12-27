@@ -1448,7 +1448,8 @@ BOOKS = {
     ],
     # the "ads" colours row for row, for things that stand among houses (wonder_kit.py
     # finish()): quieter, and lit by the street more than from inside
-    "calm": [("ca_" + n, _calm(c), 0.42 if n in ("teal", "green", "lime", "pine") else 0.24, 0) for n, c in AD_COLOURS],
+    "calm": [("ca_" + n, _calm(c), 0.42 if n in ("green", "lime", "pine") else 0.24, 0) for n, c in AD_COLOURS[:30]]
+        + [("ca_brass", "#a07a3a", 0.05, 0.3), ("ca_brass2", "#86632f", 0.03, 0.2)],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

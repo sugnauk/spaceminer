@@ -12,7 +12,7 @@ const T := 24.0
 const OF_CITY := {
 	"city_gibbet": [["moon", "market", Vector2(90, 106.4)], ["boats", "market", Vector2(77.6, 111.2), Vector2(102.0, 111.2)]],     # in the pool of the Sink (city_lowtown.gd)
 	"city_boreal": [["rink", "show", Vector2(64, 34)], ["snowbots", "show", Vector2(50, 40)]],
-	"city_sovereign": [["wheel", "market", Vector2(26, 106.4)]],
+	"city_sovereign": [["wheel", "market", Vector2(104, 166)]],
 	"city_steadfast": [["lift", "port", Vector2(64, 60)], ["canary", "market", Vector2(40, 60)]],
 	"city_lumen": [["harp", "show", Vector2(64, 40)]],
 	"city_terminus": [["beacon", "show", Vector2(64, 40)]],

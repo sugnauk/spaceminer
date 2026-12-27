@@ -1,12 +1,1 @@
-{
- "name": "vx_wo_chute_front",
- "voxel": 1.5,
- "w": 114,
- "h": 114,
- "pad": 1,
- "depth": 88,
- "volume_atlas": true,
- "anchors": {},
- "parts": {},
- "true_shade": true
-}
+{"name": "vx_wo_chute_front", "voxel": 1.5, "w": 216, "h": 113, "pad": 1, "depth": 66, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.5, "cuts": [["vx_wo_chute_front", 0.0, 41.6, 68.25], ["vx_wo_chute_front_s1", 0.0, 41.6, 32.25], ["vx_wo_chute_front_s2", 0.0, 41.6, 0.0]], "reach": 28}
