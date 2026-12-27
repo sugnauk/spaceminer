@@ -1647,6 +1647,7 @@ func _process(dt: float):
 		fun.step(dt)
 	if tracks != null:
 		tracks.step(dt)
+	flora.shots()
 	if meadow != null:
 		meadow.step()
 	if giant != null:
@@ -1850,6 +1851,7 @@ func wild_melee(r := float(MELEE.r), arc := float(MELEE.arc), dmg := float(MELEE
 func wild_blast(p: Vector2, r: float, dmg: float):
 	if meadow != null:
 		meadow.struck(p, r)
+	flora.struck(p, r)
 	if giant != null:
 		giant.blast(p, r, dmg)
 	super(p, r, dmg)
