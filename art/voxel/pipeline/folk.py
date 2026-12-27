@@ -65,9 +65,9 @@ CREW = ("pilot", "bomber", "racer", "jacket", "dockhand", "engineer", "overalls"
 _CLAP = ("clap0", "clap1", "cheer", "hup")
 PASTIMES = {"hoodie": ("strum0", "strum1") + _CLAP, "poncho": ("strum0", "strum1", "brush0", "brush1"), "racer": ("ease0", "ease1", "ease2") + _CLAP,
             "bomber": ("ease0", "ease1", "ease2", "photo"), "flannel": _CLAP, "jacket": ("photo", "wave0", "wave1") + _CLAP, "coat": ("brush0", "brush1")}
-# at the dartboard and the arm wrestling table (godot/src/arcade/): the regulars who play
-BAR = F.WREST + ("swing0", "swing1")
-PLAYERS = ("dockhand", "flannel")
+# a dart drawn back and thrown (godot/src/arcade/darts.gd WEAR): the regulars who play
+BAR = ("swing0", "swing1")
+PLAYERS = ("dockhand", "flannel", "jacket", "pilot")
 TOWN = ("jacket", "coat", "hoodie", "bomber", "puffer", "flannel", "blazer", "racer", "poncho", "overalls", "kaftan")
 
 # ----------------------------------------------------------------- the jobs

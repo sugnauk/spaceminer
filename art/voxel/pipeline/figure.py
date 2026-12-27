@@ -60,9 +60,7 @@ DOWN_LEGS = {                                    # (leading leg, the other)
 # a magazine (a long gun, then a pistol).
 ACT_LEGS = ("kneel", "slide")
 LOW_ARMS = ("work0", "work1", "bound", "up")
-# Arm wrestling: the right hand from pinned (0) over level (2) to pinning them (4).
-WREST = ("wrest0", "wrest1", "wrest2", "wrest3", "wrest4")
-ACT_ARMS = LOW_ARMS + ("type0", "type1", "swing0", "swing1", "heal", "load", "loadp") + WREST
+ACT_ARMS = LOW_ARMS + ("type0", "type1", "swing0", "swing1", "heal", "load", "loadp")
 # How people who aren't fighting stand about (folk.py builds them,
 # onfoot/folk.gd plays them): talking with the hands, arms folded, hands on
 # hips, a mug in the right hand, a slate in the left, a wave, showing you
@@ -255,11 +253,6 @@ class Figure:
             return arm((4, 8, 20), (11, 3, 23)) if side > 0 else arm((-4, 9.5, 29), (-3, 8.5, 38))
         if pose == "swing1":
             return arm((-3, 8, 19), (-5, 7.5, 12)) if side > 0 else arm((5, 6.5, 24), (15, 1.5, 21))
-        if pose in WREST:                                  # elbow on the table, the hand over its middle
-            if side > 0:
-                return arm((1, 10, 19.5), (6.5, 11, 25))
-            y, z = {"0": (8, 22.5), "1": (4.5, 26.5), "2": (0, 28.5), "3": (-4.5, 26.5), "4": (-8, 22.5)}[pose[-1]]
-            return arm((10, 4, 20.5), (15, y, z))
         if pose == "heal":
             return arm((0, 7.5, 19), (2, 7.5, 10)) if side > 0 else arm((4, 9.5, 21), (6, 3.5, 28))
         rest = arm((-0.4, 7.5, 19), (1.0, 7.5, 10))
