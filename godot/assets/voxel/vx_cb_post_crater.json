@@ -1,12 +1,48 @@
 {
  "name": "vx_cb_post_crater",
  "voxel": 1.5,
- "w": 32,
- "h": 32,
+ "w": 82,
+ "h": 48,
  "pad": 1,
- "depth": 70,
+ "depth": 53,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
- "true_shade": true
+ "fine": 0.3125,
+ "true_shade": true,
+ "cuts": [
+  [
+   "vx_cb_post_crater",
+   0.0,
+   -7.969,
+   37.969,
+   0.0
+  ],
+  [
+   "vx_cb_post_crater_c1",
+   0.0,
+   -7.969,
+   80.156,
+   0.0005
+  ],
+  [
+   "vx_cb_post_crater_c2",
+   0.0,
+   17.812,
+   0.0,
+   0.001
+  ],
+  [
+   "vx_cb_post_crater_c3",
+   0.0,
+   10.781,
+   16.875,
+   0.0015
+  ]
+ ],
+ "whole": [
+  98,
+  98,
+  223
+ ]
 }

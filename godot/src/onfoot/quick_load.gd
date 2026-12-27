@@ -9,6 +9,7 @@ extends RefCounted
 ##   draw()    the ring round your sights, or over your head on a pad or touch
 
 const Hits := preload("res://src/onfoot/hit_moves.gd")
+const Glide := preload("res://src/onfoot/glide.gd")
 
 const FROM := 0.46
 const WIDE := 0.15
@@ -73,7 +74,15 @@ func slap() -> float:
 func shows() -> bool:
 	return not s.dead and (going() or slap() < Hits.SLAP_T)
 
-## Your chest and arms through it, over whatever the rest of you does (hit_moves.gd).
+## Loaded one round after another?
+func rounds() -> bool:
+	return str(s.gfx.MOVES.get(str(s.g.personal.gun().get("key", "")), {}).get("load", "")) == "rounds"
+
+## Your gun and hands through it (glide.gd).
+func hands() -> Dictionary:
+	return Glide.refill(u() if going() else 1.0, slap() if slap() < Hits.SLAP_T else -1.0, rounds())
+
+## Your chest and arms through it, with your arms busy otherwise, over whatever the rest of you does (hit_moves.gd).
 func over(q: Dictionary) -> Dictionary:
 	return Hits.load_up(q, u() if going() else 1.0, slap() if slap() < Hits.SLAP_T else -1.0)
 
