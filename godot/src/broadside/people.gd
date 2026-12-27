@@ -1,6 +1,28 @@
 extends RefCounted
 ## Who sits across a Broadside table: how well and in what way they play (ai.gd
-## LEVELS, WAYS), the most they will put on a match, and the little they say. `face` is a picture card of the command deck.
+## LEVELS, WAYS), the most they will put on a match, and the little they say. `face` is a picture card of the command
+## deck; they themselves have a head of their own (LOOKS), the same at the table and in
+## their picture (folk(), picture()).
+
+const CrewLook := preload("res://src/onfoot/crew_look.gd")
+const Portrait := preload("res://src/ui/portrait.gd")
+
+## Clothes (folk.gd), their colour, and a head put together (personal.gd HEADS).
+const LOOKS := {
+	"pip": {"out": "dockhand", "cloth": 1, "lk": {"head": "round", "hair": "shag", "beard": "short", "mouth": "smile", "extra": "goggles", "skin": 1, "hair_col": 1}},
+	"oda": {"out": "engineer", "cloth": 6, "lk": {"head": "broad", "lid": "lashes", "nose": "button", "hair": "braids", "detail": "lines", "mouth": "level", "skin": 8, "hair_col": 5}},
+	"sable": {"out": "jacket", "cloth": 16, "lk": {"head": "slim", "hair": "undercut", "brow": "stern", "mark": "scar", "extra": "patch", "mouth": "smirk", "skin": 4, "hair_col": 1}},
+	"tamsin": {"out": "coat", "cloth": 2, "lk": {"head": "slim", "lid": "lashes", "nose": "button", "hair": "bob", "extra": "headset", "jewel": "hoops", "skin": 6, "hair_col": 0}},
+	"halloran": {"out": "officer", "cloth": 7, "head": "peak2"},
+	"scan": {"out": "pilot", "cloth": 13, "lk": {"head": "slim", "lid": "lashes", "nose": "button", "hair": "curls", "mark": "freckles", "mouth": "smile", "skin": 9, "hair_col": 0}},
+	"mother": {"out": "coat", "cloth": 14, "lk": {"head": "broad", "hair": "tonsure", "beard": "long", "brow": "heavy", "detail": "lines", "skin": 7, "hair_col": 5}},
+	"ines": {"out": "pilot", "cloth": 0, "lk": {"head": "round", "lid": "lashes", "nose": "button", "hair": "long", "detail": "lines", "skin": 6, "hair_col": 5}},
+	"benno": {"out": "jacket", "cloth": 0, "lk": {"head": "broad", "hair": "pomp", "beard": "stubble", "brow": "heavy", "mouth": "goldtooth", "skin": 3, "hair_col": 0}},
+	"auric": {"out": "coat", "cloth": 9, "lk": {"head": "slim", "hair": "slick", "beard": "goatee", "jewel": "stud", "skin": 9, "hair_col": 0}},
+	"vesper": {"out": "officer", "cloth": 14, "lk": {"head": "slim", "lid": "lashes", "nose": "button", "hair": "hime", "eyes": "ice", "brow": "stern", "skin": 5, "hair_col": 1}},
+	"vane": {"out": "blazer", "cloth": 9, "lk": {"head": "slim", "lid": "lashes", "nose": "button", "hair": "captain", "eyes": "amber", "jewel": "hoops", "mouth": "smirk", "skin": 2, "hair_col": 6}},
+}
+static var _made := {}
 
 const LIST := {
 	"pip": {"folk": "dockhand", "name": "Pip Arlo", "job": "Dock hand", "level": "casual", "way": "even", "face": 9, "most": 100,
@@ -97,6 +119,24 @@ static func _mate(id: String) -> Dictionary:
 		o.face = FACES[absi(hash(c.name)) % FACES.size()]
 		o.about = "One of your crew. " + ("Never seems to lose, and nobody has worked out how." if sharp else "Plays at your table between chores.")
 	return o.merged(MATE)
+
+## Them as a crew_look.gd person: your crew are themselves.
+static func person(id: String) -> Dictionary:
+	if id.begins_with("mate:"):
+		var c: Dictionary = find.call(int(id.get_slice(":", 1))) if find.is_valid() else {}
+		if not c.is_empty():
+			return c
+	if not _made.has(id):
+		var o := who(id)
+		_made[id] = Portrait.make((LOOKS.get(id, {"out": str(o.folk), "cloth": 11}) as Dictionary).merged({"name": str(o.name)}))
+	return _made[id]
+
+## And as folk.gd draws them, at a table.
+static func folk(id: String) -> Dictionary:
+	return CrewLook.who(person(id))
+
+static func picture(id: String) -> Texture2D:
+	return Portrait.of(person(id))
 
 static func who(id: String) -> Dictionary:
 	if id.begins_with("mate:"):

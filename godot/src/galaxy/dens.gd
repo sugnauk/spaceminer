@@ -457,7 +457,7 @@ func step(dt: float):
 		var foe := hostile(id)
 		if d < HAIL_R and not hailed.has(id):
 			hailed[id] = true
-			g.comms.say(str(m.name) if found(id) else "Unknown caller", "NO TRANSPONDER", str(DENS[id].warn if foe else DENS[id].hail), Color("#ff4a4a") if foe else (DENS[id].glow as Color), foe)
+			g.comms.say(g.people.name_of(str(DENS[id].boss)) if found(id) else "Unknown caller", str(m.name).to_upper() if found(id) else "NO TRANSPONDER", str(DENS[id].warn if foe else DENS[id].hail), Color("#ff4a4a") if foe else (DENS[id].glow as Color), foe)
 		if foe and d < GUN_R:
 			close = true
 			warm += dt

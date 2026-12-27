@@ -41,7 +41,7 @@ var out: Button
 var bar: HBoxContainer
 var seen := Vector2.ZERO
 var k := 1.0                     # how much larger
-var top := 44.0                  # the bar at the top
+var top := 44.0                  # the bar at the top: what came of it, the way out
 var foot := 72.0                 # and the rail your chips lie on
 var inset := Vector3.ZERO
 var spots := {}                  # key -> Rect2
@@ -86,7 +86,7 @@ func _init(game, id_: String):
 	bar.alignment = BoxContainer.ALIGNMENT_END
 	bar.add_theme_constant_override("separation", 7)
 	add_child(bar)
-	out = Look.action_bar(g, "Leave", close, GOLD, "", false)
+	out = Look.leave(g, close)
 	add_child(out)
 	for i in range(5):
 		pile_pics.append(g.vworld.thumb("vx_seat_chip_%d" % i, Vector2i(64, 64)) if g.get("vworld") != null else null)
@@ -152,10 +152,8 @@ func _place():
 	for c in [back, live, hud]:
 		c.size = seen
 	_put_desk()
-	out.custom_minimum_size = Vector2(66, 34) * k
-	out.add_theme_font_size_override("font_size", int(15.0 * k))
-	out.size = out.get_combined_minimum_size()
-	out.position = Vector2(inset.x + 12.0, (top - out.size.y) * 0.5)
+	Look.corner(out, seen, inset)
+	top = maxf(top, out.size.y + 14.0)
 	bar.position = Vector2(chip_at(5).x + 34.0 * k, seen.y - inset.z - foot + 14.0 * k)
 	bar.size = Vector2(seen.x - inset.y - 14.0 - bar.position.x, 44.0 * k)
 	_last = []
@@ -316,8 +314,7 @@ func buttons(list: Array):
 	for b in list:
 		var w: Button = Look.action_bar(g, b[0], b[1], GOLD, "", b.size() > 2 and b[2], b.size() > 3 and b[3])
 		w.size_flags_horizontal = Control.SIZE_SHRINK_END
-		w.custom_minimum_size = Vector2(116.0 if b.size() > 2 and b[2] else 74.0, 44.0) * k
-		w.add_theme_font_size_override("font_size", int(15.0 * k))
+		w.custom_minimum_size = Vector2(116.0 if b.size() > 2 and b[2] else 74.0, 40.0) * k
 		w.focus_mode = Control.FOCUS_NONE
 		bar.add_child(w)
 
@@ -439,13 +436,13 @@ func _draw_hud():
 		write(hud, p, words, 18.0 + 2.0 * maxf(0.0, 1.0 - words_t * 5.0), words_col)
 
 func _plate(r: Rect2):
-	hud.draw_style_box(Look.box(Color(0.05, 0.03, 0.05, 0.74), Color(GOLD, 0.4), 1, 12), r)
+	Look.pane(hud, r)
 
 func _chips(ci: Control):
 	for i in range(6):
 		if i == 5 or i < chips.size():
 			if i == chip:
-				ci.draw_arc(chip_at(i), 25.0 * k, 0, TAU, 32, Color(1.0, 0.85, 0.55, 0.9), 2.0, true)
+				ci.draw_arc(chip_at(i), 25.0 * k, 0, TAU, 32, Look.col("go"), 2.0, true)
 			draw_chip(ci, chip_at(i), i, "ALL" if i == 5 else House.short(chips[i]))
 	for p in pops:
 		var f: float = p.t / 1.6

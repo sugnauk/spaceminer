@@ -10,6 +10,7 @@ extends RefCounted
 ##   Page.face("vosk", "leader", "rust", 5)         # a drawn portrait
 
 const Cast := preload("res://src/onfoot/cast.gd")
+const Portrait := preload("res://src/ui/portrait.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const PageStage := preload("res://src/ui/page_stage.gd")
 const GAP := 8
@@ -228,6 +229,8 @@ static func face_pic(who: String, role: String, side: String, scale := 5) -> Tex
 	if not _faces.has(key):
 		var px := FACE_N * scale / 2
 		var pic := Cast.portrait(who if Cast.has(who) else Cast.key_of(who))      # the stories' own people
+		if pic == null:
+			pic = Portrait.of(Portrait.person(who))
 		_faces[key] = pic if pic != null else DPITexture.create_from_string(_face_svg(who, role, side, px))
 	return _faces[key]
 
