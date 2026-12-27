@@ -16,7 +16,8 @@ extends SceneTree
 ## a system: engine, guns, mods; a sixth turns that many ships on).
 ## "holoN" there instead runs the workshop's hologram on by N seconds
 ## (workshop:7:6:.9:holo4).
-## Add "bench" to print frame times.
+## The first few stops still show the loading screen: put some to spare first.
+## Prints the models' graphics memory at the end. Add "bench" to print frame times.
 
 const SHIPS := ["nomad", "forge", "kestrel", "packhorse"]
 
@@ -156,6 +157,13 @@ func _process(_dt: float) -> bool:
 		return false
 	if at >= 0:
 		var n: String = "%s_%s" % [mode if mode != "claim" else what.replace("+", "_"), "_".join(stops[at])]
+		if bench or at == stops.size() - 1:
+			var mb := 0.0
+			for nm in node.vox.sprites:
+				var s0 = node.vox.sprites[nm]
+				if s0 is Dictionary and s0.has("tex"):
+					mb += float(s0.w) * float(s0.h) * (float(s0.get("depth", 0)) + 1.0) / 1.0e6
+			print("%s  models loaded: %.0f MB of graphics memory in the desktop game, %.0f in a browser" % [n, mb * 4.0, mb])
 		if bench:
 			print("%s  %.1f ms a frame once settled, %.1f while the ground bakes, %d quads" % [n, (Time.get_ticks_usec() - t1) / 23000.0, (t1 - t0) / 23000.0, node.vox.drawn])
 		root.get_texture().get_image().save_png("%s/%s.png" % [out, n])
