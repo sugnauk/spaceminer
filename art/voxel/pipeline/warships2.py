@@ -1,7 +1,7 @@
 """Beltbreaker player-faction warships, line 2 (concept sheet factions_a,
 same style as warships.py): white / light-grey armour over gunmetal
 structure, orange livery, blue thruster bells, blue and amber lit ports.
-Also the player shipyard construction set and a neutral wreck debris set.
+Also the player shipyard construction set. Neutral wrecks are in wrecks.py.
 Run from the repo root:
 
     python3 art/voxel/pipeline/warships2.py [name ...] [--fast]
@@ -11,8 +11,6 @@ Run from the repo root:
 
   vx_build_scaffold    70 x 40   shipyard gantry (open centre)
   vx_build_hull_0..2   60 x 26   generic hull at 30 / 60 / 90 % built
-  vx_wreck_small/medium/large    neutral scorched hull wrecks
-  vx_wreck_chunk_0..2            loose plates / girders
 
 The ships themselves are in fine_war.py.
 
@@ -22,7 +20,6 @@ Manifest anchors (game px, sprite-local):
   lights   nav lamps: port red, starboard green, white tail
   repair   (repair tender) crane tips
   sparks   (scaffold) weld points;  berth  (scaffold) hull centre
-  fire     (wrecks) ember points
 """
 import os
 import sys
@@ -38,7 +35,6 @@ import kit_hulls as H  # noqa: E402
 import kit_hulls_t45 as C  # noqa: E402
 import kit_war as W  # noqa: E402
 import kit_war2 as X  # noqa: E402
-import kit_fleet as F  # noqa: E402
 from kit_hulls import blk, rect  # noqa: E402
 from hulls import sym  # noqa: E402
 
@@ -228,225 +224,11 @@ def build_hull(stage):
     return m
 
 
-# ---------------------------------------------------------------- wrecks
-
-
-def wreck_hull(L, Wd, Ht, seed=0, bells=2, turret=True):
-    """Neutral (any faction) hull for the wreck set: gunmetal keel, steel /
-    light-grey plates with dark seams, dead ports, a turret stub, cold
-    engine bells. Size L x (2 Wd) x Ht + margins."""
-    m = V.Model(L + 8, 2 * Wd + 6, Ht + 6)
-    hx = L / 2.0
-    m.polygon([(-hx, -Wd + 1), (hx - 6, -Wd + 1), (hx, -2), (hx, 2), (hx - 6, Wd - 1), (-hx, Wd - 1)], 0, 1.9, "gunmetal")
-    m.polygon([(-hx, -Wd), (hx - 7, -Wd), (hx - 1, -2), (hx - 1, 2), (hx - 7, Wd), (-hx, Wd)], 1, Ht - 2.1, "gunmetal2")
-    rng = np.random.default_rng(seed)
-    nseg = max(int(L / 10), 2)
-    segs = []
-    edges = np.linspace(-hx, hx - 2, nseg + 1)
-    for k in range(nseg):
-        mat = ("radiator", "steel", "rock_metal", "radiator", "steel2")[int(rng.integers(5))]
-        segs.append((edges[k] + 0.5, edges[k + 1] - 0.5, mat))
-    for (a, b, mat) in segs:
-        H.armour(m, a, b, -Wd, Wd, 1, Ht, mat=mat, trim="steel2" if mat != "steel2" else "gunmetal", under=None)
-    x, y = m.xy()
-    K.cut_above(m, (x > hx - 7) & (np.abs(y) > Wd - (x - hx + 7) * 0.9), 0)
-    W.plate_detail(m, m.heights() >= Ht - 1, seed=seed + 1, density=0.07,
-                   mats=("dark", "gunmetal", "steel2", "gunmetal2", "pipe"))
-    H.walls(m, -hx, hx, lambda xx, z: "dark" if z == Ht - 3 and int(np.floor(xx)) % 2 == 0 else
-            ("gunmetal" if z == 2 else ("steel2" if int(np.floor(xx)) % 5 == 0 else None)),
-            only=("radiator", "steel", "rock_metal", "steel2", "gunmetal2"))
-    if turret:
-        tx = hx * 0.35
-        m.cylinder((tx, 0, Ht), 3.2, 1.0, "z", "gunmetal")
-        blk(m, tx - 2.5, tx + 2.5, -2, 2, Ht + 1, Ht + 3, "steel2")
-        K.line(m, [(tx + 2, 0.8), (tx + 7, 1.6)], Ht + 2, "steel")          # bent barrel
-    # cold engine block
-    blk(m, -hx - 2, -hx + 3, -Wd + 1, Wd - 1, 0, Ht - 1, "gunmetal")
-    for k in range(bells):
-        yy = (k - (bells - 1) / 2.0) * (2 * Wd - 4) / max(bells, 1)
-        H.bell(m, -hx - 3, yy, Ht * 0.4, min(Ht * 0.35, Wd * 0.45), length=2)
-    cold_engines(m)
-    m.g[m.g == V.M["engine_rim"]] = V.M["gunmetal2"]
-    return m
-
-
-def wreck_finish(m, seed, n_craters=2, crater_r=2.5, fire=None, amount=0.5):
-    """Scorch the top and walls, punch craters, record ember anchors."""
-    hm = m.heights() > 0
-    X.scorch(m, hm, seed=seed, scale=6.0, amount=amount)
-    X.scorch_walls(m, -m.cx, m.cx, seed=seed + 5, amount=amount * 0.8)
-    rng = np.random.default_rng(seed)
-    ii, jj = np.nonzero(m.heights() > 2)
-    for k in range(n_craters):
-        q = int(rng.integers(len(ii)))
-        cx, cy = ii[q] + 0.5 - m.cx, jj[q] + 0.5 - m.cy
-        X.crater(m, cx, cy, crater_r * (0.7 + 0.6 * rng.random()), depth=2 + int(rng.integers(2)), ember=k < 2)
-        if k < 2:
-            m.anchor("fire", cx, cy)
-    for (fx, fy) in (fire or []):
-        K.glow(m, fx, fy, "furnace", "ember")
-        m.anchor("fire", fx, fy)
-    X.settle(m)
-    return m
-
-
-def ember_break(m, near, seed, n=3):
-    """A few ember voxels on the broken edge (on top of the break zone)."""
-    rng = np.random.default_rng(seed)
-    h = m.heights()
-    cols = near.any(axis=2) & (h > 0)
-    ii, jj = np.nonzero(cols)
-    pts = []
-    for _ in range(min(n, len(ii))):
-        q = int(rng.integers(len(ii)))
-        px, py = ii[q] + 0.5 - m.cx, jj[q] + 0.5 - m.cy
-        K.glow(m, px, py, "furnace", "ember")
-        pts.append((px, py))
-    return pts
-
-
-def wreck_small():
-    m = V.Model(24, 18, 10)
-    part = wreck_hull(17, 3, 5, seed=201, bells=1, turret=False)
-    # stub wing still attached on the port side
-    part.polygon([(1, 2.5), (-3, 7.5), (-6, 7.5), (-5, 2.5)], 1, 1.9, "steel")
-    px_, py_ = part.xy()
-    part.paint_top((py_ > 5.5) & (py_ < 6.5) & (px_ < -2), "steel2")
-    xg, yg, zg = np.broadcast_arrays(*part._grid())
-    near = X.jagged_cut(part, 5.0, keep_lt=True, amp=1.2, seed=3, width=4.0)
-    X.ribs_open(part, near & (zg > 0), step=2, rib_depth=1, stringer_z=(2,), floor=1)
-    pts = ember_break(part, near, 4, n=1)
-    tf = X.paste(m, part, -2, 1, ang=0.3, roll=0.2)
-    # torn starboard wing, lying askew
-    wing = V.Model(12, 8, 3)
-    wing.polygon([(-4, -3), (2, -3), (4, 2), (0, 3), (-4, 1)], 0, 0.9, "steel")
-    wx, wy = wing.xy()
-    wing.paint_top((np.abs(wx + 1) < 0.6), "steel2")
-    wing.paint_top((wx > 1.5) & (wy > 0), "dark")
-    X.paste(m, wing, 5, -5.5, ang=-0.8, dz=0, roll=0.35)
-    F.seg(m, (7, 4, 0.5), (10.5, 6.5, 1.5), 0.6, "gunmetal")
-    wreck_finish(m, 211, n_craters=1, crater_r=1.3, amount=0.35)
-    for (px, py) in pts:
-        m.anchor("fire", *tf(px, py))
-    return m
-
-
-def wreck_medium():
-    m = V.Model(48, 30, 16)
-    part = wreck_hull(40, 8, 10, seed=301, bells=2, turret=True)
-    H.armour(part, -12, -2, -4, 4, 10, 12, mat="steel", trim="steel2", under=None)   # deckhouse stub
-    xg, yg, zg = np.broadcast_arrays(*part._grid())
-    near = X.jagged_cut(part, 11.0, keep_lt=True, amp=2.0, seed=4, slope=0.3, width=8.0)
-    X.ribs_open(part, near & (zg > 1), step=3, rib_depth=1, stringer_z=(4, 7), floor=2)
-    # a gash torn into the port side
-    gash = (xg > -6) & (xg < 3) & (yg > 4) & (zg > 3)
-    X.ribs_open(part, gash, step=3, rib_depth=1, stringer_z=(6,))
-    pts = ember_break(part, near, 5, n=3)
-    tf = X.paste(m, part, 0, 1.5, ang=0.1, roll=0.1)
-    # torn plate and girders drifting off the break
-    plate = V.Model(10, 8, 2)
-    plate.box(-4, -3, 0, 4, 3, 0.9, "radiator")
-    px_, py_ = plate.xy()
-    plate.paint_top(np.abs(px_) < 0.6, "steel2")
-    plate.paint_top((px_ > 2) & (py_ < -1), "dark")
-    X.paste(m, plate, 18, -9, ang=0.9, dz=0, roll=0.3, pitch=0.15)
-    F.seg(m, (17, 6, 1), (22, 10, 2.5), 0.6, "gunmetal")
-    F.seg(m, (18, 1, 1), (21, -2, 3), 0.5, "steel2")
-    wreck_finish(m, 311, n_craters=2, crater_r=1.8, amount=0.38)
-    for (px, py) in pts:
-        m.anchor("fire", *tf(px, py))
-    return m
-
-
-def wreck_large():
-    m = V.Model(90, 46, 22)
-    # one long hull broken in two: aft half (engines, deckhouse) and the bow
-    # half, drifting apart with debris between
-    def hull(seed):
-        h = wreck_hull(72, 11, 13, seed=seed, bells=3, turret=True)
-        H.armour(h, -24, -8, -6, 6, 13, 16, mat="steel", trim="steel2", under=None)
-        blk(h, -20, -12, -4, 4, 16, 17, "gunmetal")
-        K.line(h, [(-16, 2), (-16, 8)], 17, "steel2")
-        for s in (1, -1):
-            H.armour(h, -6, 14, *sym(s, 11, 14), 1, 8, mat="rock_metal", trim="steel2")
-        return h
-    aft = hull(401)
-    xg, yg, zg = np.broadcast_arrays(*aft._grid())
-    near_a = X.jagged_cut(aft, 4.0, keep_lt=True, amp=2.5, seed=6, slope=-0.25, width=9.0)
-    X.ribs_open(aft, near_a & (zg > 1), step=3, rib_depth=1, stringer_z=(4, 8), floor=2)
-    pa = ember_break(aft, near_a, 7, n=3)
-    tfa = X.paste(m, aft, -4, -4, ang=0.06, roll=0.08)
-    bow = hull(402)
-    xg, yg, zg = np.broadcast_arrays(*bow._grid())
-    near_b = X.jagged_cut(bow, 4.0, keep_lt=False, amp=2.5, seed=8, slope=-0.25, width=9.0)
-    X.ribs_open(bow, near_b & (zg > 1), step=3, rib_depth=1, stringer_z=(4, 8), floor=2)
-    pb = ember_break(bow, near_b, 9, n=2)
-    tfb = X.paste(m, bow, 4, 9, ang=-0.3, roll=-0.15)
-    # debris between the halves
-    for (p0, p1, r, mat) in (((4, -2, 1), (9, -8, 2), 0.7, "gunmetal"), ((1, 6, 1), (6, 9, 4), 0.6, "steel2"),
-                             ((8, -14, 1), (13, -17, 1), 0.8, "gunmetal2")):
-        F.seg(m, p0, p1, r, mat)
-    plate = V.Model(10, 8, 2)
-    plate.box(-4, -3, 0, 4, 3, 0.9, "steel")
-    X.paste(m, plate, 2, -15, ang=0.5, roll=0.3, pitch=0.1)
-    wreck_finish(m, 411, n_craters=3, crater_r=2.2, amount=0.38)
-    for (px, py) in pa:
-        m.anchor("fire", *tfa(px, py))
-    for (px, py) in pb:
-        m.anchor("fire", *tfb(px, py))
-    return m
-
-
-def wreck_chunk(k):
-    m = V.Model(14, 12, 6)
-    if k == 0:
-        # bent armour plate with a seam and a scorch hole
-        p = V.Model(12, 8, 3)
-        p.box(-5, -3.5, 0, 5, 3.5, 0.9, "radiator")
-        px, py = p.xy()
-        p.paint_top((np.abs(px) < 0.6) | (np.abs(py) > 3), "steel2")
-        p.carve((np.hypot(px - 2.5, py - 1) < 1.3)[:, :, None] & np.ones(p.g.shape, bool))
-        X.paste(m, p, 0, 0, ang=0.4, roll=0.25, pitch=0.12)
-        X.scorch(m, m.heights() > 0, seed=501, scale=3.0, amount=0.5)
-    elif k == 1:
-        # snapped I-beam girder with lightening holes
-        g = V.Model(14, 5, 4)
-        blk(g, -6, 6, -2, 2, 0, 1, "gunmetal")
-        blk(g, -6, 6, -0.5, 0.5, 1, 3, "steel2")
-        blk(g, -6, 6, -2, 2, 3, 4, "gunmetal")
-        gx, gy, gz = g._grid()
-        g.g[(np.mod(np.floor(gx + g.cx), 3) == 1) & (np.abs(gy) < 0.6) & (gz > 1) & (gz < 2)] = 0
-        g.g[(gx > 3) & (gy < -0.2) & (gz > 2)] = 0
-        X.paste(m, g, 0, 0, ang=-0.55, pitch=0.12)
-        X.scorch(m, m.heights() > 0, seed=502, scale=3.0, amount=0.4)
-    else:
-        # torn rib frame section with a hot edge
-        r = V.Model(12, 12, 5)
-        rx, ry, rz = r._grid()
-        rr = np.hypot(rx, ry)
-        r.fill((rr > 3.2) & (rr < 5.2) & (rz < 2) & (ry > -1.5), "steel2")
-        r.fill((rr > 4.2) & (rr < 5.2) & (rz < 3) & (ry > -1.5), "gunmetal")
-        r.fill((np.abs(rx) < 0.8) & (rr < 5.0) & (ry > 0) & (rz < 1), "gunmetal2")
-        X.paste(m, r, 0, 1, ang=0.3, roll=0.15)
-        X.scorch(m, m.heights() > 0, seed=503, scale=3.0, amount=0.5)
-        K.paint(m, -4.2, -0.8, "ember")
-        K.paint(m, 4.8, 1.8, "ember")
-        m.anchor("fire", -4.2, -0.8)
-    X.settle(m)
-    return m
-
-
 MODELS = {
     "vx_build_scaffold": scaffold,
     "vx_build_hull_0": lambda: build_hull(0),
     "vx_build_hull_1": lambda: build_hull(1),
     "vx_build_hull_2": lambda: build_hull(2),
-    "vx_wreck_small": wreck_small,
-    "vx_wreck_medium": wreck_medium,
-    "vx_wreck_large": wreck_large,
-    "vx_wreck_chunk_0": lambda: wreck_chunk(0),
-    "vx_wreck_chunk_1": lambda: wreck_chunk(1),
-    "vx_wreck_chunk_2": lambda: wreck_chunk(2),
 }
 
 

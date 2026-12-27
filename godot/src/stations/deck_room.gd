@@ -22,6 +22,8 @@ extends "res://src/stations/exchange.gd"
 const Grid := preload("res://src/stations/deck_grid.gd")
 const DeckCrowd := preload("res://src/stations/deck_crowd.gd")
 const DeckShade := preload("res://src/stations/deck_shade.gd")
+const Slant := preload("res://src/art/slant.gd")
+const DeckSlants := preload("res://src/stations/deck_slants.gd")
 const WallBays := preload("res://src/stations/wall_bays.gd")
 const DeckDay := preload("res://src/stations/deck_day.gd")
 const Spots := preload("res://src/arcade/spots.gd")
@@ -35,6 +37,7 @@ var lift_hint := "other floors and your ship; press M for the map"
 var deck: Dictionary = {}       # make_plan()'s answer
 var span := 60                  # tiles from one floor's origin to the next
 var edge_of: Array = []         # per floor: its grid's edges
+var cuts: Array = []            # and its slanted walls (deck_slants.gd)
 var cells := {}                 # Vector3i(floor, column, row) -> [statics, props, lamps]
 var shown := {}                 # Vector2i(column, row) -> Voxel.Baked
 var bake_at := Vector2.ZERO     # the scale the pieces were baked at
@@ -64,6 +67,10 @@ func adverts() -> bool:
 ## Do its back walls get the wide pieces (wall_bays.gd)?
 func wall_bays() -> bool:
 	return false
+
+## The corners its deck runs between, where that has slanted walls (station_outline.gd).
+func outline() -> Array:
+	return []
 
 ## Where the parcel drones cross floor f.
 func flyway(f: int) -> Vector2:
@@ -106,7 +113,9 @@ func make_depth():
 	return DeckShade.new(self)
 
 func build():
+	Slant.made.clear()
 	for f in range(FLOORS.size()):
+		cuts.append(DeckSlants.cut(FLOORS[f].grid, outline()) if f == 0 and not outline().is_empty() else [])
 		edge_of.append(FLOORS[f].grid.edges())
 	depth = make_depth()
 	for f in range(FLOORS.size()):
@@ -120,6 +129,7 @@ func build():
 		bf = f
 		_lay_floor(f)
 		_raise_walls(f)
+		DeckSlants.raise(self, f, cuts[f])
 	for l in deck.lifts:
 		_add_lift(l)
 	for z in range(Items.ZONES.size()):
@@ -185,6 +195,9 @@ func _lay_floor(f: int):
 				var nm := str(gr.model(x, y))
 				if nm != "":
 					add_static(Vary.tile(nm, x, y, f), at(f, x + 0.5, y + 0.5), HALL_SLOT, 0.0, z, ord)
+					if gr.slant.has(Vector2i(x, y)):
+						var st: Array = statics[f].back()
+						st[0] = DeckSlants.tile(gr, x, y, st[0])
 
 func _stair_col(gr, x: int, y: int) -> int:
 	var n := 0
@@ -337,7 +350,29 @@ func blocked(p: Vector2, r: float) -> bool:
 			for s in hit.get(Vector3i(f, x, y), []):
 				if (s as Rect2).intersects(box):
 					return true
-	return false
+	return _slant_at(p, r) != null
+
+## Walking into a slanted wall takes you along it.
+func slide(p: Vector2, step: Vector2) -> Vector2:
+	var s = _slant_at(p + step, 7.0)
+	if s == null:
+		return step
+	var on := step.project(Vector2(1.0, float(s.slope)).normalized())
+	return step if blocked(p + on, 7.0) else on
+
+## The slanted wall that is in the way there, or null.
+func _slant_at(p: Vector2, r: float):
+	var f := floor_of(p)
+	var gr = FLOORS[f].grid
+	if gr.slant.is_empty():
+		return null
+	var box := Rect2((p - Vector2(r, r * 0.6) - Vector2(0, oy(f))) / T, Vector2(r * 2.0, r * 1.2) / T)
+	for y in range(floori(box.position.y), floori(box.end.y) + 1):
+		for x in range(floori(box.position.x), floori(box.end.x) + 1):
+			var s = gr.slant.get(Vector2i(x, y))
+			if s != null and DeckSlants.hits(s, box):
+				return s
+	return null
 
 func rand_spot(_up, f := -1) -> Vector2:
 	return crowd._anywhere(fl if f < 0 else f)

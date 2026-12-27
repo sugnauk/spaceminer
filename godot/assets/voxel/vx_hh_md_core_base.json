@@ -1,10 +1,10 @@
 {
  "name": "vx_hh_md_core_base",
  "voxel": 1.5,
- "w": 134,
- "h": 98,
+ "w": 130,
+ "h": 94,
  "pad": 1,
- "depth": 69,
+ "depth": 68,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

@@ -5,7 +5,7 @@
     python3 art/voxel/pipeline/trophies.py /tmp/poses [names...] [--fast]
 
   vx_gb_trophy_stand, _gold   the stand, and the one for an Elite kill
-  vx_gb_trophy_<kind>         the whole beast in small, in a scene of its country
+  vx_gb_trophy_<kind>         (six of the planets, nine of space) the whole beast in small, in a scene of its country
                               that fills the stand's top; its water and lava move
   vx_gb_toy_<bit>             what drifts through the scenes (BITS)
 
@@ -91,6 +91,7 @@ class Figure:
         self.mid = np.array([mid[0], mid[1], 0.0])
         self.book = 0
         self.beast = None                                      # what the beast itself fills
+        self.clear = {}                                        # {model: materials of it that are glass: left out, so you see in}
 
     def axes(self):
         return [(np.arange(n) + 0.5) * CELL - h for n, h in zip(self.g.shape, self.half)]
@@ -136,6 +137,8 @@ class Figure:
         ok = ((i >= 0) & (i < src.shape)).all(-1) & ((q >= lo) & (q < hi)).all(-1) & (P[..., 2] >= (low - 1e-6) * self.k + self.ground)
         v = np.zeros(ok.shape, np.uint8)
         v[ok] = src[tuple(i[ok].T)]
+        if name in self.clear:
+            v[np.isin(v, [V.M[q] for q in self.clear[name]])] = 0
         w = np.stack(np.nonzero(v), 1)
         if len(w) == 0:
             return
@@ -382,6 +385,42 @@ def ray(pose):
     return f.done()
 
 
+def prism(f, x, y, h, r, lean, seed, foot=4.5):
+    """A six-sided crystal with a cut point, a tone to each face."""
+    X, Y, Z = f.grid()
+    u = (Z - foot) / h
+    dx, dy = X - x - lean[0] * u * h, Y - y - lean[1] * u * h
+    faces = np.stack(np.broadcast_arrays(*[dx * math.cos(a) + dy * math.sin(a) for a in seed + np.arange(6) * math.tau / 6]))
+    k, far = faces.argmax(0), faces.max(0)
+    on = (far < r * np.clip((1 - u) / 0.24, 0, 1)) & (u >= 0) & (u < 1) & (f.edge < -0.2) & (f.g == 0)
+    for i, mat in enumerate(("oru_lilac", "oru_lilac2", "oru_plum", "oru_plum2", "oru_plum", "oru_lilac2")):
+        f.g[on & (k == i)] = V.M[mat]
+    f.g[on & (u > 0.76) & (far > r * np.clip((1 - u) / 0.24, 0, 1) - 0.45)] = V.M["oru_pale"]
+
+
+def spotted(pose):
+    """The spotted eagle ray over the crystal gardens: violet crystals in black
+    glass, and a still pool with its own stars lying in it."""
+    f = Figure(0.158, (92, 86, 72), (0, 0), 11.0)
+    f.pose(pose)
+    X, Y, Z = f.grid()
+
+    def glass(x, y, n, q):
+        return 5.2 + 1.7 * n + 0.5 * (q > 0.6) + bump(x, y, (-18, -11), 3.6, 6) + bump(x, y, (19, -11), 3.0, 6) + bump(x, y, (-19, 11), 1.8, 5)
+    f.land(glass, ("oru_indigo2", "oru_plum3", "oru_indigo"), ((1.8, "oru_plum3", "oru_plum2"), (4.0, "oru_indigo2", "oru_indigo"), (99, "umbra_black", "oru_plum3")), 91)
+    pool = np.hypot((X - 7.5) / 1.5, Y - 10.5) + 2.2 * f.flat_noise(5, 94)
+    f.pour(pool < 6.0, 5.2, "rp_black", "oru_plum")
+    rng = np.random.default_rng(95)
+    for x, y in zip(rng.uniform(0, 15, 14), rng.uniform(6.5, 15, 14)):
+        f.g[f.on("rp_black") & (np.hypot(X - x, Y - y) < 0.32) & (Z > 4.6)] = V.M["rp_star2"]
+    for i, (x, y, h, r, lx, ly) in enumerate(((-18.5, -11.0, 24, 2.7, 0.06, 0), (-14.6, -12.8, 15, 2.0, 0.16, 0), (-21.0, -6.6, 12, 1.8, -0.06, 0.12), (-17.4, -7.2, 7, 1.4, 0.2, 0.3),
+                                                (18.8, -11.8, 18, 2.4, -0.05, 0), (14.8, -13.2, 11, 1.7, -0.2, 0), (21.2, -7.4, 9, 1.6, 0.02, 0.15), (-19.6, 11.2, 9, 1.8, 0.05, 0.05), (-16.4, 13.2, 5.5, 1.3, 0.28, 0.1),
+                                                (-21.4, 7.4, 4.5, 1.1, -0.05, -0.2), (20.6, 3.6, 5.5, 1.3, 0.05, 0.1), (-6.5, 13.8, 3.6, 1.0, -0.25, 0.1), (20.6, 13.6, 4.5, 1.2, -0.1, 0.0), (2.5, -13.4, 5.0, 1.3, 0.2, 0.0))):
+        prism(f, x, y, h, r, (lx, ly), i * 0.7)
+    f.fill((np.hypot(X, Y) < 0.75) & (Z < 27), "rp_black")                               # the rod it flies on
+    return f.done()
+
+
 def crab(pose):
     """Home: basalt steps, a vent that pours a river of lava round it and over the front."""
     f = Figure(0.142, (92, 80, 68), (4, 22), 7.4)
@@ -463,6 +502,290 @@ def stilt(pose):
     return f.done()
 
 
+# the giants of space (godot/src/careers/deep_hunts.gd BEASTS): each over a piece of where it lives
+
+
+def foot_of(f, x, y):
+    return float(f.top[int((x + f.half[0]) / CELL), int((y + f.half[1]) / CELL), 0])
+
+
+def moon(pose):
+    """The Moon worm out of its own moon: a grey plain of craters, the hole it
+    broke, and the blue crystals it eats, that go on down in the cut sides."""
+    f = Figure(0.120, (108, 88, 84), (62, 22), 7.2)
+    f.pose(pose)
+    X, Y, Z = f.grid()
+    craters = ((9.0, 10.5, 4.6), (19.0, 12.6, 2.6), (-18.6, 11.0, 3.4), (-6.5, 13.6, 2.2), (0.5, 3.0, 2.4))
+
+    def plain(x, y, n, q):
+        h = 6.2 + 0.9 * n + 0.5 * (q > 0.62)
+        for cx, cy, r in craters:
+            d = np.hypot(x - cx, y - cy) / r
+            h = h + 1.5 * np.exp(-((d - 1) / 0.28) ** 2) - 1.8 * (d < 0.86)
+        for cx, cy, r in ((-11.6, -5.4, 7.4), (8.0, -9.0, 6.6)):                         # where it came up and where it went in
+            d = np.hypot(x - cx, y - cy) / r
+            h = h + 3.4 * np.exp(-((d - 1) / 0.24) ** 2) * (0.6 + 0.8 * q)
+        return h + bump(x, y, (-22, -14), 6, 6)
+    f.land(plain, ("mr_d", "mr_e", "mr_c"), ((1.6, "mr_c", "mr_d"), (3.4, "mr_a", "mr_c"), (99, "mr_b", "mr_f")), 71)
+    f.g[f.on("mr_d", "mr_e", "mr_c") & ~f.beast & (Z < f.top - 1.3) & (f.edge < -1.3)] = V.M["mr_a"]
+    for i, (x, y, h, r, l) in enumerate(((-20.8, -13.4, 14, 3.6, 0.10), (-15.4, -14.6, 8.0, 2.8, 0.0), (21.0, -13.0, 9.0, 3.0, -0.08), (-21.8, 2.2, 4.5, 2.0, 0.1), (21.6, 5.0, 3.6, 1.9, 0.0))):
+        f.spike(x, y, h, r, ("mr_c", "mr_e", "mr_a"), 230 + i, (l, 0), 5.0, 2.4)
+    for i, (x, y, h, r, a, b) in enumerate(((16.6, 5.4, 9.5, 1.5, 0.15, 0.0), (18.4, 6.6, 6.5, 1.2, 0.55, 0.2), (14.8, 6.6, 5.6, 1.1, -0.5, 0.25), (-20.6, 6.2, 6.5, 1.2, 0.2, 0.0), (-19.0, 7.0, 4.4, 1.0, 0.6, 0.3), (-1.8, 14.4, 4.2, 1.0, 0.3, 0.2))):
+        f.spike(x, y, h, r, ("cx_a", "cx_c", "cx_b"), 240 + i, (a, b), 5.6, 1.6)
+    front = (f.edge > -1.2) & (Z < 4.8) & (f.g > 0) & ~f.beast                              # a seam of it runs through the rock below
+    seam = np.abs(Z - 2.6 - 1.1 * np.sin(X * 0.16 + 1) - 0.8 * np.sin(Y * 0.3)) - 0.9 * f.flat_noise(4, 75)
+    f.g[front & (seam < 0.12)] = V.M["cx_a"]
+    f.g[front & (seam < -0.28)] = V.M["cx_c"]
+    return f.done()
+
+
+def lumps(f, scale, seed):
+    """Cloud piled up: rounded heaps, not hills."""
+    a, b = f.flat_noise(scale, seed), f.flat_noise(scale * 0.42, seed + 1)
+    return np.sqrt(np.clip(1 - (np.abs(a - 0.5) * 2.6) ** 2, 0, 1)) * 0.65 + np.sqrt(np.clip(1 - (np.abs(b - 0.5) * 2.6) ** 2, 0, 1)) * 0.35
+
+
+def nebula(pose):
+    """The leviathan up out of its cloud: heaps of it, violet below and lit gold
+    where they stand up, and in the cut sides the lights of others down there."""
+    f = Figure(0.112, (108, 92, 84), (62, 22), 9.4)
+    f.pose(pose)
+    X, Y, Z = f.grid()
+    puff = lumps(f, 8.0, 81)
+
+    def cloud(x, y, n, q):
+        return 4.6 + 5.6 * puff + bump(x, y, (-19, -12), 9, 7) * (0.4 + puff) + bump(x, y, (18, -14), 6, 6) * (0.4 + puff) + bump(x, y, (-19, 13), 4, 5) * puff
+    f.land(cloud, ("le_cloud3", "le_cloud3", "le_cloud"), ((2.4, "le_cloud3", "le_cloud"), (5.2, "le_cloud", "le_cloud2"), (99, "le_cloud2", "le_cloud")), 82)
+    sky = f.on("le_cloud3", "le_cloud", "le_cloud2") & ~f.beast
+    high = Z + 1.2 * f.flat_noise(3, 84)
+    top = sky & (Z > f.top - 1.1)
+    f.g[top & (high < 7.6)] = V.M["le_cloud"]
+    f.g[top & (high > 10.8)] = V.M["le_veil3"]
+    f.g[top & (high > 12.6)] = V.M["le_veil4"]
+    f.g[top & (high > 14.6)] = V.M["le_veil5"]
+    side = sky & (f.edge > -1.0) & (Z < 6)
+    spot = noise3(f.g.shape, 2.2, 85)
+    f.g[side & (spot > 0.83)] = V.M["le_dim"]
+    f.g[side & (spot > 0.88)] = V.M["le_gold"]
+    return f.done()
+
+
+def ring(pose):
+    """The Ring eel wound through the ice of its ring: bergs big and small that
+    hang over the pale face of the world they go round."""
+    f = Figure(0.120, (100, 88, 84), (0, 34), 6.0)
+    f.pose(pose)
+    X, Y, Z = f.grid()
+    band = np.sin(Y * 0.62 + 0.10 * X + 2.2 * f.flat_noise(14, 91))
+
+    def world(x, y, n, q):
+        return 4.4 + 0.5 * (band > 0)
+    f.land(world, ("re_ice3", "re_ice3", "re_ice3"), ((1.2, "re_ice2", "re_ice"), (2.6, "re_ice5", "re_ice2"), (99, "re_cfin2", "re_ice5")), 92)
+    face = f.on("re_ice3") & ~f.beast & (Z > f.top - 1.0)
+    f.g[face & (band > 0.35)] = V.M["re_ice4"]
+    f.g[face & (band < -0.30)] = V.M["re_ice"]
+    f.g[face & (band < -0.78)] = V.M["re_ice2"]
+    rng = np.random.default_rng(9)
+    for i, (x, y, z, r) in enumerate(((-19.5, -12.0, 15.0, 5.2), (19.0, -12.5, 21.0, 4.6), (20.0, 9.5, 10.0, 4.0), (-20.0, 10.5, 9.5, 3.6), (0.0, 1.0, 10.0, 4.4), (8.5, 13.6, 8.0, 2.4), (-9.0, -13.0, 10.0, 3.0), (10.0, -14.2, 10.0, 2.6), (-22.0, -1.0, 12.0, 2.0), (22.4, -2.0, 13.0, 2.2), (-13.5, 14.6, 7.6, 1.6), (15.0, 14.6, 12.0, 1.4), (13.0, -9.0, 27.0, 1.6))):
+        d = [rng.normal(size=3) for _ in range(13)]
+        far = np.max([np.broadcast_to((X - x) * a[0] + (Y - y) * a[1] + (Z - z) * a[2], f.g.shape) / np.linalg.norm(a) / rng.uniform(0.55, 0.9) for a in d]
+                     + [np.sqrt((X - x) ** 2 + (Y - y) ** 2 + (Z - z) ** 2)], 0) / r
+        n = noise3(f.g.shape, 3.0, 300 + i)
+        on = (far < 1) & (f.g == 0)
+        f.g[on] = V.M["re_ice3"]
+        f.g[on & (n > 0.6)] = V.M["re_ice4"]
+        f.g[on & (n < 0.36)] = V.M["re_ice"]
+        f.g[on & (far > 0.9) & (Z > z + r * 0.35)] = V.M["re_ice4"]
+        post = (np.hypot(X - x, Y - y) < 0.4) & (Z < z) & (Z > 4) & (f.g == 0)              # the rod it hangs on
+        f.g[post] = V.M["re_ice5"]
+    return f.done()
+
+
+def storm(pose):
+    """The Storm cloud ray over the storm that never moves: walls of cloud wound
+    round an eye you can see down, and lightning in the cut sides."""
+    f = Figure(0.140, (100, 88, 72), (0, -20), 9.0)
+    f.pose(pose)
+    X, Y, Z = f.grid()
+    r, a = np.hypot(X / 1.35, Y) + 1e-6, np.arctan2(Y, X / 1.35)
+    arm = 0.5 + 0.5 * np.sin(a * 3 + 5.2 * np.log(r + 2.0) + 1.6 * f.flat_noise(9, 101))
+    puff = lumps(f, 5.0, 102)
+    eye = np.clip((r - 4.6) / 3.0, 0, 1)
+
+    def wall(x, y, n, q):
+        return 1.4 + eye * (4.0 + 2.6 * arm + 2.0 * puff + 4.2 * np.exp(-((r - 7.5) / 3.0) ** 2))
+    f.land(wall, ("rc_dark", "rc_dark", "rc_heart"), ((2.2, "rc_dark", "rc_cloud"), (4.4, "rc_heart", "rc_dark"), (99, "rc_heart", "rc_dark")), 103)
+    top = f.on("rc_dark", "rc_heart") & ~f.beast & (Z > f.top - 1.0) & (f.edge < -0.4)
+    f.g[top & (arm + 0.5 * puff > 0.95)] = V.M["rc_cloud"]
+    f.g[top & (np.abs(arm - 0.62) < 0.06) & (puff > 0.5)] = V.M["rc_cloud2"]
+    f.g[top & (arm < 0.25)] = V.M["rc_heart"]
+    f.g[top & (r < 5.4)] = V.M["rc_eye2"]
+    side = (f.edge > -1.0) & (f.g > 0) & ~f.beast & (Z < f.top - 1.6)
+    along = np.where(np.abs(X) > np.abs(Y) * 1.3, Y, X)
+    fork = np.min([np.abs(along - c - 1.4 * np.sin(Z * 1.5 + c) - 0.9 * np.sin(Z * 3.7 + c * 2)) for c in (-15.0, 3.5, 17.0)], 0)
+    f.g[side & (fork < 0.7)] = V.M["rc_eye2"]
+    f.g[side & (fork < 0.3)] = V.M["rc_eye"]
+    f.fill((np.hypot(X, Y + 4.0) < 0.6) & (Z < 25) & (Z > 1), "rc_eye2")                  # the bolt it flies on
+    return f.done()
+
+
+def hole(pose):
+    """The nautilus over its black hole: rings of light that wind down into a
+    dark with no floor, and the broken world it lives off."""
+    f = Figure(0.150, (92, 88, 92), (0, 24), 7.0)
+    f.pose(pose)
+    X, Y, Z = f.grid()
+    r, a = np.hypot(X / 1.36, Y - 1.0) + 1e-6, np.arctan2(Y - 1.0, X / 1.36)
+
+    def well(x, y, n, q):
+        return 1.0 + 5.6 * np.clip((r - 4.0) / 11.0, 0, 1) ** 0.6 * (r > 4.0) + 0.5 * n
+    f.land(well, ("nt_dead", "nt_dead", "nt_dead2"), ((99, "nt_dead", "nt_dead2"),), 111)
+    wind = np.sin(r * 2.1 - a * 2 + 2.4 * f.flat_noise(6, 112))
+    face = f.on("nt_dead", "nt_dead2") & ~f.beast & (Z > f.top - 1.1)
+    near_ = np.clip(1 - (r - 4.4) / 12.0, 0, 1)
+    f.g[face & (wind > 0.5 - 0.9 * near_)] = V.M["nt_dim"]
+    f.g[face & (wind > 0.9 - 0.8 * near_)] = V.M["nt_dim2"]
+    f.g[face & (wind > 1.25 - 1.0 * near_)] = V.M["nt_glow"]
+    f.g[face & (r < 5.6)] = V.M["nt_hot"]
+    f.g[face & (r < 4.4)] = V.M["ink" if "ink" in V.M else "nt_eye"]
+    side = f.on("nt_dead", "nt_dead2") & ~f.beast & (f.edge > -1.0) & (Z < f.top - 1.0)
+    f.g[side & (noise3(f.g.shape, 1.3, 113) > 0.90)] = V.M["nt_hot"]                           # stars
+    for i, (x, y, z, q) in enumerate(((-18.5, -10.5, 13.0, 5.4), (19.5, 10.5, 10.5, 3.6), (-20.0, 11.5, 9.0, 2.4), (20.5, -12.0, 12.0, 2.8), (12.5, 14.0, 8.0, 1.6), (-12.0, 14.5, 8.4, 1.3))):
+        n = noise3(f.g.shape, 3.0, 320 + i)
+        d = np.sqrt((X - x) ** 2 + (Y - y) ** 2 + (Z - z) ** 2) / q
+        bite = (Y - y) * 0.75 + (Z - z) * 0.45 - (X - x) * 0.45 > q * 0.62
+        on = (d + 0.5 * n < 1.15) & ~bite & (f.g == 0)
+        f.g[on] = V.M["nt_rock"]
+        f.g[on & (n > 0.55)] = V.M["nt_crust"]
+        f.g[on & (n < 0.38)] = V.M["nt_rock2"]
+        vein = np.abs(noise3(f.g.shape, 4.5, 330 + i) - 0.5)                             # still molten down its cracks
+        f.g[on & (vein < 0.035) & (n < 0.7)] = V.M["nt_lava"]
+        f.g[on & (d < 0.50)] = V.M["nt_lava"]
+        f.fill((np.hypot(X - x, Y - y) < 0.4) & (Z < z) & (Z > 3), "nt_dim")
+    return f.done()
+
+
+def sun(pose):
+    """The Sunwing low over its star: fire in grains with dark lanes between
+    them, a spot, and arches of it that stand up at the back."""
+    f = Figure(0.108, (108, 84, 72), (0, 30), 9.5)
+    f.pose(pose)
+    X, Y, Z = f.grid()
+    puff = lumps(f, 6.5, 121)
+    big = f.flat_noise(13, 123)
+    spot = np.hypot((X - 14.5) / 1.3, Y - 10.0) + 2.2 * f.flat_noise(4, 124)
+
+    def face_(x, y, n, q):
+        return 4.8 + 1.7 * puff + 1.2 * big - 1.2 * (spot < 4.4)
+    f.land(face_, ("su_gold", "su_gold", "su_gold"), ((1.8, "su_gold", "su_pale"), (3.6, "su_ember", "su_gold"), (99, "su_rose", "su_ember")), 125)
+    top = f.on("su_gold") & ~f.beast & (Z > f.top - 1.2) & (f.edge < -0.3)
+    f.g[top & (puff > np.quantile(puff, 0.62))] = V.M["su_pale"]
+    f.g[top & (puff < np.quantile(puff, 0.16))] = V.M["su_ember"]
+    f.g[top & (spot < 5.4)] = V.M["su_ember"]
+    f.g[top & (spot < 4.2)] = V.M["su_rose"]
+    f.g[top & (spot < 2.6)] = V.M["su_plum"]
+    for i, (x, y, w, h, t) in enumerate(((-15.0, -12.5, 6.4, 15.0, 1.15), (16.0, -13.0, 5.0, 11.0, 1.0), (-18.6, 12.6, 3.0, 6.0, 0.8))):      # arches
+        u, z = (X - x) / w, (Z - 5.0) / h
+        d = np.abs(np.sqrt(u ** 2 + np.maximum(z, 0) ** 2) - 1) * min(w, h)
+        off = np.hypot(d, Y - y - 1.2 * np.sin(u * 2))
+        n = noise3(f.g.shape, 2.2, 340 + i)
+        on = (off < t * (0.65 + 0.8 * n)) & (Z > 5.0) & (f.g == 0) & (f.edge < 0)
+        f.g[on] = V.M["su_gold"]
+        f.g[on & (off < t * 0.55)] = V.M["su_pale"]
+        f.g[on & (n < 0.4)] = V.M["su_ember"]
+    f.fill((np.hypot(X, Y + 3.0) < 0.6) & (Z < 24) & (Z > 4), "su_ember")
+    return f.done()
+
+
+def grave(pose):
+    """The Ship eater over its graveyard: broken hulls that lie across each
+    other, a keel with its ribs up, and everything it has sucked dry."""
+    f = Figure(0.106, (100, 84, 84), (0, 24), 7.0)
+    f.clear = {"vx_dp_eater_bell_f": ("je_skin", "je_skin2", "je_skin3", "je_skin4")}
+    f.pose(pose)
+    X, Y, Z = f.grid()
+    f.land(lambda x, y, n, q: 4.4 + 1.8 * n + 0.8 * (q > 0.55) + bump(x, y, (-18, -12), 5, 7) + bump(x, y, (18, -13), 4, 6),
+           ("gunmetal", "gunmetal", "gunmetal2"), ((1.8, "gunmetal2", "rust"), (3.4, "gunmetal", "steel2"), (99, "umbra_black2", "gunmetal")), 131)
+    for i, (x, y, z, r, tx, ty, m) in enumerate(((-13, 9, 8.6, 5.0, 0.25, 0.25, "steel2"), (12, 11.5, 8.4, 4.6, -0.3, 0.2, "rust"), (17, 1, 9.0, 4.4, -0.25, -0.2, "steel"), (-19, 1.5, 9.0, 3.8, 0.35, -0.1, "rust"), (0.5, 14, 7.4, 3.0, 0.05, 0.4, "steel"))):
+        f.slab((x, y, z), r, 1.0, (tx, ty), (m, "gunmetal2"), 350 + i)
+    along, u = track(X, Y, ((-21, -10), (-2, -14)))                                       # a keel, and the ribs it still has
+    f.g[(along < 0.9) & (np.abs(Z - 7.6) < 1.0) & (f.g == 0) & (f.edge < 0)] = V.M["steel2"]
+    for k in range(7):
+        x, y = -20 + k * 2.9, -10.2 - k * 0.6
+        h = 9.0 * math.sin(0.5 + k * 0.36)
+        arc = np.abs(np.hypot((Y - y) / 3.6, np.maximum(Z - 7.0, 0) / h) - 1) * 3.6
+        f.g[(np.abs(X - x) < 0.5) & (arc < 0.7) & (Z > 7.0) & (Z < 7.0 + h * (0.85 + 0.15 * math.sin(k * 2.1))) & (f.g == 0)] = V.M["steel" if k % 2 else "rust"]
+    for i, (x, y, h, l) in enumerate(((19.5, -12.5, 14, -0.14), (14.2, -14.0, 9, 0.16), (21.2, 12.0, 7, -0.2))):      # masts
+        cx = X - x - l * (Z - 5)
+        f.g[(np.abs(cx) < 0.6) & (np.abs(Y - y) < 0.6) & (Z > 5) & (Z < 5 + h) & (f.g == 0)] = V.M["steel2"]
+        f.g[(np.abs(cx) < 2.2 - 0.5 * i) & (np.abs(Y - y) < 0.35) & (np.abs(Z - 3 - h) < 0.5) & (f.g == 0)] = V.M["rust"]
+    dots = f.flat_noise(1.3, 137)
+    deck = f.on("gunmetal", "gunmetal2") & ~f.beast & (Z > f.top - 1.0) & (Z < f.top) & (f.edge < -1)
+    f.g[deck & (dots > 0.93)] = V.M["lamp_red"]                                           # a light or two still on
+    f.g[deck & (f.flat_noise(5, 138) > 0.62)] = V.M["steel2"]
+    return f.done()
+
+
+def wound(pose):
+    """The Moon drinker over the moon it has opened: grey crust in plates, the
+    melt in the cracks between them, and more of it the deeper you look."""
+    f = Figure(0.120, (92, 84, 88), (0, 18), 7.2)
+    f.clear = {"vx_dp_drinker_dome_f": ("md_skin", "md_skin2", "md_skin3")}
+    f.pose(pose)
+    X, Y, Z = f.grid()
+    rng = np.random.default_rng(14)
+    px, py = rng.uniform(-26, 26, 26), rng.uniform(-19, 19, 26)
+    x, y = (np.broadcast_to(q[..., 0], f.g.shape[:2]) for q in (X, Y))
+    d = np.sort(np.hypot(x[..., None] - px + 2 * (f.flat_noise(5, 141) - 0.5), y[..., None] - py), -1)
+    k = np.argmin(np.hypot(x[..., None] - px, y[..., None] - py), -1)
+    crack = (d[..., 1] - d[..., 0])[..., None]
+    wide = 0.9 + 2.4 * np.exp(-(np.hypot(X / 1.3, Y) / 9.0) ** 2)
+    tall = rng.uniform(-0.9, 1.1, 26)[k][..., None]
+
+    def crust(x_, y_, n, q):
+        return 6.0 + tall + 0.6 * n + bump(x_, y_, (-20, -13), 3.4, 6) + bump(x_, y_, (20, -12), 2.4, 6)
+    f.land(crust, ("mg_a", "mg_c", "mg_b"), ((1.6, "mg_b", "mg_a"), (3.0, "mg_d", "mg_b"), (99, "mg_e", "mg_d")), 142)
+    land = f.on("mg_a", "mg_b", "mg_c", "mg_d", "mg_e") & ~f.beast
+    f.g[land & (crack < wide) & (Z > 4.6)] = 0
+    bed = land & (crack < wide) & (Z <= 4.6)
+    f.g[bed & (Z > 1.2)] = V.M["md_fire"]
+    f.g[bed & (Z > 3.0)] = V.M["md_glow"]
+    f.g[bed & (Z > 3.4) & (crack < wide * 0.4)] = V.M["md_hot"]
+    f.g[land & (crack >= wide) & (crack < wide + 0.6) & (Z > 4.0)] = V.M["md_crust"]
+    for i, (x0, y0, h, r, l) in enumerate(((-20.5, -13.0, 10, 3.4, 0.12), (20.6, -12.6, 8, 3.0, -0.1), (-21.4, 12.4, 5, 2.2, 0.15), (21.6, 9.0, 4, 1.8, -0.1))):
+        f.spike(x0, y0, h, r, ("mg_b", "mg_c", "mg_d"), 360 + i, (l, 0), 5.0, 2.2)
+    return f.done()
+
+
+def ram(pose):
+    """The Old Ram in a leap over its whaling ground: the fleet it holed lies in
+    green fog, with their floats still up and a mast or two."""
+    f = Figure(0.080, (92, 84, 84), (10, 30), 7.4)
+    f.pose(pose)
+    X, Y, Z = f.grid()
+    puff = lumps(f, 7.0, 151)
+    f.land(lambda x, y, n, q: 4.4 + 4.2 * puff + bump(x, y, (-19, -13), 5, 7) * (0.4 + puff) + bump(x, y, (19, -14), 4, 6) * (0.4 + puff),
+           ("om_dead2", "om_dead2", "om_dead"), ((2.0, "om_dead2", "om_dead"), (4.4, "om_dead", "om_dead2"), (99, "umbra_black2", "om_dead")), 152)
+    fog = f.on("om_dead", "om_dead2") & ~f.beast & (Z > f.top - 1.1)
+    high = Z + 1.2 * f.flat_noise(3, 153)
+    f.g[fog] = V.M["om_dead"]
+    f.g[fog & (high > 8.6)] = V.M["om_dead2"]
+    f.g[fog & (f.flat_noise(1.4, 154) > 0.93)] = V.M["om_dim"]
+    for i, (x, y, z, r, tx, ty, m) in enumerate(((13, 10.5, 9.4, 5.2, -0.30, 0.25, "om_iron2"), (18, 3, 9.6, 4.4, -0.25, -0.2, "om_rust"), (-14, 11.5, 8.8, 4.6, 0.30, 0.25, "om_rust2"), (0, 13.5, 8.0, 3.2, 0.05, 0.4, "om_iron"), (-19, 2, 9.0, 3.6, 0.3, -0.1, "om_iron2"))):
+        f.slab((x, y, z), r, 1.1, (tx, ty), (m, "gunmetal2"), 370 + i)
+    for i, (x, y, h, l) in enumerate(((-19.5, -12.5, 12, 0.12), (17.0, -14.0, 11, -0.16))):                  # masts
+        cx = X - x - l * (Z - 5)
+        f.g[(np.abs(cx) < 0.55) & (np.abs(Y - y) < 0.55) & (Z > 5) & (Z < 5 + h) & (f.g == 0)] = V.M["om_rust2"]
+        f.g[(np.abs(cx) < 2.4 - 0.6 * i) & (np.abs(Y - y) < 0.35) & (np.abs(Z - 2.6 - h) < 0.5) & (f.g == 0)] = V.M["om_rust"]
+    for x, y, z in ((-6, 14.0, 10.0), (21.0, 12.5, 9.6), (-21, 9.5, 10.2)):                                   # whalers' floats, a lamp on each
+        d = np.hypot(X - x, Y - y)
+        drum = (d < 1.5) & (np.abs(Z - z) < 1.7) & ((f.g == 0) | ~f.beast)
+        f.g[drum] = V.M["om_paint"]
+        f.g[drum & (np.abs(Z - z) < 0.5)] = V.M["om_bone"]
+        f.g[(d < 0.6) & (Z > z + 1.6) & (Z < z + 2.7) & (f.g == 0)] = V.M["om_lamp"]
+    return f.done()
+
+
 # ------------------------------------------------------------------ the stand
 
 
@@ -521,7 +844,8 @@ def bits(name):
 
 
 BITS = ["snow", "sand", "ember", "leaf", "firefly", "smoke0", "smoke1", "smoke2", "mist0", "mist1", "mist2", "bird0", "bird1", "bolt0", "bolt1"]
-FIGURES = {"kraken": kraken, "worm": worm, "hill": hill, "ray": ray, "crab": crab, "stilt": stilt}
+FIGURES = {"kraken": kraken, "worm": worm, "hill": hill, "ray": ray, "spotted": spotted, "crab": crab, "stilt": stilt,
+           "moon": moon, "nebula": nebula, "ring": ring, "storm": storm, "hole": hole, "sun": sun, "grave": grave, "wound": wound, "ram": ram}
 
 
 def make(n, poses):

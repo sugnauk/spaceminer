@@ -19,10 +19,13 @@ extends RefCounted
 ##
 ## Job fields: beast (a key of deep.gd PLACES), went (times you have been in).
 ## Store dhunts: {met, open {} (the one she has for you), other {} (the one you can have instead), next (play time she
-## may ring again), done (killed so far), kills {beast: n}, husk {wi, p, beast}
+## may ring again), done (killed so far), kills {beast: n}, heads [{kind, t, wi, tier}] (what stands
+## in your museum, heads()), husk {wi, p, beast}
 ## (its dead place, drawn until you leave)}.
 
 const Hunts := preload("res://src/careers/big_hunts.gd")
+
+const Giants := preload("res://src/planets/giants/giants.gd")
 
 const KIND := "deep"
 const MINUTES := 14.0
@@ -120,6 +123,8 @@ const BEASTS := {
 		"done": "Down among them, is it? With their irons still in it. My mother would have wanted to know. I think I'll let the buoys burn a while."},
 }
 
+const NAMES := {"moon": "Moon worm", "nebula": "Nebula leviathan", "ring": "Ring eel", "storm": "Storm cloud ray", "hole": "Black hole nautilus", "sun": "Sunwing", "grave": "Ship eater", "wound": "Moon drinker", "ram": "Old Ram"}
+
 var g
 var store_key := "dhunts"
 var auto := true                  # she rings by herself (off in tests)
@@ -133,7 +138,7 @@ func _init(game):
 	rng.randomize()
 
 func store_default() -> Dictionary:
-	return {"met": false, "open": {}, "other": {}, "next": 0.0, "done": 0, "kills": {}, "husk": {}}
+	return {"met": false, "open": {}, "other": {}, "next": 0.0, "done": 0, "kills": {}, "heads": [], "husk": {}}
 
 func store_migrate(s: Dictionary, _from_version: int):
 	s.merge(store_default())
@@ -344,11 +349,38 @@ func came_out(how: String):
 	st().done = int(st().done) + 1
 	st().next = g.bhunts.now() + GAP
 	st().kills[str(o.beast)] = int(st().kills.get(str(o.beast), 0)) + 1
+	st().heads = (st().heads as Array).filter(func(h): return str(h.kind) != str(o.beast)) + [{"kind": str(o.beast), "t": Time.get_unix_time_from_system(), "wi": int(o.planet), "tier": int(o.get("tier", 4))}]
 	var si: int = g.db.system_of(int(o.planet))
 	g.news.report("discovery", "The %s off %s is dead. A pilot in a %s ship is said to have done it" % [NEWS_NAMES[str(o.beast)], str(g.db.planets[int(o.planet)].name), "big" if big(str(o.beast)) else "small"], [si], {"hist": true})
 	st().husk = {"wi": int(o.planet), "p": o.site, "beast": str(o.beast)}
 	g.economy.complete(o)
 	g.bhunts.say(str(about(o).done))
+
+# ----------------------------------------------------- the trophies at home
+
+func kills(beast: String) -> int:
+	return int((st().kills as Dictionary).get(beast, 0))
+
+## One toy figure for each kind you have killed, newest first (giants.gd draw_figure(), the museum at your base).
+## Killed before this was written down: it stands there without a date.
+func heads() -> Array:
+	next_beast()                      # (as in came_out())
+	var out: Array = []
+	for b in BEASTS:
+		if kills(b) > 0 and not (st().heads as Array).any(func(h): return str(h.kind) == b):
+			out.append({"kind": b})
+	for h in st().heads:
+		out = out.filter(func(o): return str(o.kind) != str(h.kind))
+		out.push_front(h)
+	return out
+
+static func name_of(beast: String) -> String:
+	return str(NAMES[beast])
+
+func about_head(h: Dictionary) -> String:
+	if not h.has("t"):
+		return "Killed for Hedda Averill, before you kept a log of it"
+	return "Killed on %s off %s" % [Giants.date(float(h.t)), str(g.db.planets[int(h.wi)].name)]
 
 # -------------------------------------------------------- where, what, looks
 

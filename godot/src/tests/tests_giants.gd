@@ -804,8 +804,10 @@ func test_giant_armour():
 		if not Giants.KINDS.has(kind):
 			continue
 		_armour(kind, ARMOUR[kind])
+	_armour("ray", "stoneray", "stone")                    # and its cousins' colours
+	_armour("ray", "eagleray", "eagle")
 
-func _armour(kind: String, key: String):
+func _armour(kind: String, key: String, word := kind):
 	var cr = g.crafting
 	var lo = g.loadout
 	var drops: Array = Giants.KINDS[kind].parts.values() + [Giants.KINDS[kind].always]
@@ -815,7 +817,7 @@ func _armour(kind: String, key: String):
 	lo.locker().clear()
 	cr.st().queue.clear()
 	for sl in Suits.SLOTS:
-		var bk := "hide_%s_%s" % [kind, sl]
+		var bk := "hide_%s_%s" % [word, sl]
 		var b: Dictionary = cr.bp(bk)
 		ok(cr.has(bk) and "Needs" in cr.lock(bk, "workshop") and cr.shop_price(b) == 0.0, "%s: everyone knows how, and it takes parts (%s)" % [sl, cr.lock(bk, "workshop")])
 		for k in b.loot:

@@ -3,4 +3,5 @@ bump: minor
 - It is the first giant that needs a big ship of your own (L class or up). Hedda sends you after it once you own one.
 - Against it you fight broadside: hold fire and your ship turns her side to it, and every gun goes off from bow to stern. Guns that have rested two seconds hit twice as hard.
 - It charges, sings, slaps, throws wrecks and comes up from under you. Hide behind a wreck and it knocks itself silly.
-- A piece of its brow goes on show in your museum.
+- Glowing stars run along its back.
+- A piece of its brow and a figure of it leaping over its wrecks go on show in your museum.

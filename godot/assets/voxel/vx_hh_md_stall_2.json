@@ -1,10 +1,10 @@
 {
  "name": "vx_hh_md_stall_2",
  "voxel": 1.5,
- "w": 86,
- "h": 50,
+ "w": 76,
+ "h": 44,
  "pad": 1,
- "depth": 63,
+ "depth": 61,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
