@@ -1,0 +1,17 @@
+{
+ "name": "vx_gb_stag_horn_in",
+ "voxel": 1.5,
+ "w": 64,
+ "h": 150,
+ "pad": 1,
+ "depth": 56,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 1.0,
+ "root": [
+  -29.0,
+  41.0,
+  14.0
+ ]
+}

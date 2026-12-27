@@ -258,6 +258,48 @@ def r_museum(p):
             p.slab(p.ngon(x, y, 9, 8, 0.39), 22, 31, "hull", rim="trim", bevel=True); p.g[p.rim(p.ngon(x, y, 9, 8, 0.39)), 25:28] = p.c("lit"); p.dome(x, y, 7, 31, 5, "alt", 8, "trim2")
     p.windows(15, 21, 4, share=0.8)
 
+def r_wings(p):
+    """The museum with a wing each side: its long hall between two courts, three little domes along each."""
+    side = p.W - 1.5 * CW + 4
+    hall(p, 22, "hull", "trim"); b = p.H - 27
+    vault(p, -p.W + side + 12, p.W - side - 12, b)
+    for sx in (-1, 1):
+        x = sx * (p.W - side / 2 - 2)
+        p.slab(p.rect(x - 17, x + 17, 8 - p.H, p.H - 8), 22, 27, "alt", rim="trim2", bevel=True)
+        for k in (-1, 0, 1):
+            lantern(p, x, k * (p.H - 24), 27)
+    p.windows(15, 21, 4, share=0.8)
+
+def r_great(p, eye=False):
+    """The great hall: a dome as wide as its ring of giants, lanterns round it. With the window, the dome is open at the top."""
+    hall(p, 22, "hull", "trim"); q = p.rect(-p.W + 12, p.W - 12, -p.H + 12, p.H - 12); p.slab(q, 22, 27, "alt", rim="trim2", bevel=True)
+    a, b = 74, 58; d = np.hypot(p.x / a, p.y / b)
+    p.slab(d < 1.08, 27, 31, "dark", rim="trim"); p.g[p.rim(d < 1.08), 28:30] = p.c("lit")
+    z = (31 + 20 * np.sqrt(np.clip(1 - d ** 2, 0, 1))).astype(int); i, j = np.nonzero(d < 1)
+    p.g[i, j, z[i, j]] = p.c("glass"); p.g[i, j, z[i, j] - 1] = p.c("glow2")
+    t = np.arctan2(p.y / b, p.x / a); ribs = (d < 1) & ((np.abs(np.sin(t * 5)) * d * 60 < 5) | (np.abs(d - 0.62) < 0.014)); i, j = np.nonzero(ribs)
+    p.g[i, j, z[i, j]] = p.c("trim"); p.g[i, j, z[i, j] - 1] = p.c("metal")
+    m = d < (0.34 if eye else 0.14); p.slab(m, 27, 53, "dark", rim="trim2")
+    if eye:
+        p.top(d < 0.3, "glow"); p.top((d < 0.3) & ((np.abs(np.sin(t * 2.5)) * d * 60 < 1.2) | (np.abs(d - 0.16) < 0.012)), "trim2")
+    else:
+        p.dome(0, 0, 8, 53, 5, "alt", 8, "trim2")
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            lantern(p, sx * (p.W - 22), sy * (p.H - 21), 27)
+        lantern(p, sx * (p.W - 22), 0, 27)
+    p.windows(15, 21, 4, share=0.8)
+
+def lantern(p, x, y, z):
+    q = p.ngon(x, y, 9, 8, 0.39); p.slab(q, z, z + 9, "hull", rim="trim", bevel=True); p.g[p.rim(q), z + 3:z + 6] = p.c("lit"); p.dome(x, y, 7, z + 9, 5, "alt", 8, "trim2")
+
+def vault(p, x0, x1, b):
+    q = p.rect(x0, x1, -b, b); p.slab(q, 22, 28, "alt", rim="trim2", bevel=True); q = p.rect(x0 + 4, x1 - 4, 5 - b, b - 5); p.slab(q, 28, 30, "dark", rim="trim")
+    q = p.inset(q, 1); d = np.abs(p.y) / (b - 5.5); z = (30 + 15 * np.sqrt(np.clip(1 - d ** 2, 0, 1))).astype(int); i, j = np.nonzero(q)
+    p.g[i, j, z[i, j]] = p.c("glass"); p.g[i, j, z[i, j] - 1] = p.c("glow2")
+    r = q & ((np.mod(np.floor(p.x + 60), 12) < 1.5) | (np.abs(p.y) < 1) | (np.abs(np.abs(p.y) - (b - 5) * 0.6) < 0.6)); i, j = np.nonzero(r)
+    p.g[i, j, z[i, j]] = p.c("trim"); p.g[i, j, z[i, j] - 1] = p.c("metal")
+
 def r_hire(p):
     hall(p, 24, "hull", "trim"); hall(p, 38, "alt", "trim", 0, (-18, 4, -14, 14), 24); hall(p, 48, "hull", "trim", 0, (-15, 0, -4, 12), 38)
     p.boxes(7, 19, -14, 14, 24, 2, 8, 4); p.mast(-8, 4, 12); p.windows(15, 48, 4, share=0.8)
@@ -343,6 +385,7 @@ ROOMS = {
     "yard1": (r_yard, 1, 1), "yard2": (r_yard, 1, 1),
     "hangar_s": (lambda p: r_bay(p, "s"), 1, 2), "hangar_m": (lambda p: r_bay(p, "m"), 2, 4),
     "hangar_l": (lambda p: r_bay(p, "l"), 3, 6), "hangar_xl": (lambda p: r_bay(p, "xl"), 5, 9),
+    "museum_1": (r_wings, 5, 3), "museum_2": (r_great, 5, 5), "museum_3": (lambda p: r_great(p, True), 5, 5),      # with its expansions
 }
 
 

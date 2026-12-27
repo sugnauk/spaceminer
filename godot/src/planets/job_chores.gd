@@ -13,7 +13,7 @@ extends RefCounted
 const PACE := 58.0
 const DOG_PACE := 150.0
 const DOG_T := 28.0              # s before the first wave
-const DOG_K := 1.0
+const DOG_K := 0.78
 
 var h
 var s
@@ -109,4 +109,4 @@ func dog_draw(v):
 	if dog.is_empty() or not s.visible_at(dog.p, 30.0):
 		return
 	var ps := "_w%d" % posmod(int(float(dog.walk) / 7.0), 4) if bool(dog.moving) else ("_l" if str(dog.st) == "lie" else "")
-	v.put("vx_pet_dog_shep" + ps, dog.p, float(dog.face), DOG_K, Color(0, 0, 0, 1), s.ground_lift(dog.p), dog.p.y)
+	v.put("vx_own_shep" + ps + "@saddle.band.rust", dog.p, float(dog.face), DOG_K, Color(0, 0, 0, 1), s.ground_lift(dog.p), dog.p.y)

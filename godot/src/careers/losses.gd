@@ -18,6 +18,9 @@ extends RefCounted
 ##     safe `safe()`, and armour you left there) and station storage lots. The
 ##     ship itself is insured for a tenth of its price (ownership.gd).
 ##
+## What only a boss you killed for good had is never lost: it turns up at your
+## base (once.gd rescue()).
+##
 ## With a capital parked somewhere, the walls and lockers are the capital's:
 ## losing the small ship you launched from it costs only what is on you and in
 ## the small ship's hold.
@@ -194,6 +197,7 @@ func step(dt: float):
 
 func drop(b: Dictionary):
 	g.loadout.boxes().erase(b)
+	g.once.rescue(b.items)
 	if not (b.items as Array).is_empty():
 		g.combat.alert("Your gear at %s is gone" % str(b.site), COL)
 
@@ -239,9 +243,11 @@ func hud_text() -> String:
 # -------------------------------------------------------------------- losing
 
 ## Everything on you is gone, and the med bay's kit is what you wake with.
-## Returns what was lost.
-func strip() -> Array:
+## Returns what was lost. gone: nothing waits for you anywhere (else in a body box).
+func strip(gone := true) -> Array:
 	var lost := carried()
+	if gone:
+		g.once.rescue(lost)
 	var p = g.personal
 	for e in _worn():
 		p.ungrant(e[0], e[1])
@@ -277,6 +283,7 @@ func sink() -> Array:
 ## parked one is lost).
 func clear_ship(hull := -1) -> Array:
 	var lost := stowed_aboard()
+	g.once.rescue(lost)
 	g.gear.rack().clear()
 	for e in (st().aboard as Array).duplicate():
 		var s := str(e).split(":")

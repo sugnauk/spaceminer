@@ -118,13 +118,7 @@ func load_gun(hits: int):
 func floor_(e: Dictionary, t: float, from: Vector2):
 	if not loose(e):
 		return
-	e.stagger = maxf(float(e.get("stagger", 0.0)), t)
-	e.shield_down = maxf(float(e.get("shield_down", 0.0)), s.SHIELD_DOWN)
-	if s.flies(e) or e.dead:
-		return
-	e.floored = t
-	e.floored_t = t
-	e.floored_a = (from - e.p).angle() if from.distance_to(e.p) > 1.0 else float(e.face)
+	s.tackles.fell(e, e.p - from if from.distance_to(e.p) > 1.0 else -Vector2.from_angle(float(e.face)), t)
 
 func push(e: Dictionary, by: Vector2):
 	if loose(e):
