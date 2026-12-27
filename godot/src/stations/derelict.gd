@@ -1292,6 +1292,8 @@ func eat_food() -> bool:
 func in_stance() -> bool:
 	if player.aim or pair.out or might.busy() or player.get("stick_aim", false):
 		return true
+	if rolls.runs() and t - float(player.get("last_shot", -99.0)) > 0.3:
+		return false                   # sprinting: the gun comes down
 	if t - float(player.get("last_shot", -99.0)) < STANCE_T:
 		return true
 	for e in enemies:
@@ -1338,6 +1340,8 @@ func player_pose() -> String:
 	if up:
 		player.out_till = t + OUT_T
 	var hold := "aim" if up else ("low" if float(player.roll) <= 0.0 and gun_out() else "")
+	if rolls.motion.on():                 # your legs are its
+		return "idle" if hold == "" else hold
 	if player.moving and float(player.roll) <= 0.0:
 		var ps := Gait.pose(float(player.walk), true)
 		# gun overhaul: weapon up, you walk with it raised
@@ -1345,6 +1349,8 @@ func player_pose() -> String:
 	return "idle" if hold == "" else hold
 
 func player_bob(pose: String) -> float:
+	if rolls.motion.on() and not pose.begins_with("act:"):
+		return 0.0
 	if rolls.busy():
 		return acts.Tumble.lift(acts.rolled(), rolls.on)
 	if pose.begins_with("act:"):
@@ -4324,7 +4330,7 @@ func draw_room(v):
 		var pose := player_pose()
 		var lift := deck_z + player_bob(pose)
 		rolls.draw(v)
-		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, player_look(), feel.your_kick(), acts.spin())
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, player_look(), feel.your_kick(), acts.spin(), rolls.joints(pose))
 	else:
 		g.personal.draw(v, player.p, float(player.face), deck_z, player.p.y + 0.1, "act:work1:kneel", player_look())
 	pair.draw(v)
@@ -4373,10 +4379,7 @@ func ground_lift(_p: Vector2) -> float:
 func draw_enemy(v, e: Dictionary):
 	if duel.owns(e):
 		return                             # duel.gd draws it
-	var over: float = rolls.fallen(e)
-	if over > 0.0:
-		rolls.lay(v, e, over, draw_up.bind(v, e))
-	else:
+	if not tackles.draw(v, e, draw_up.bind(v, e)):
 		draw_up(v, e)
 
 func draw_up(v, e: Dictionary):
@@ -4397,8 +4400,6 @@ func draw_up(v, e: Dictionary):
 	if Cast.fight(v, e, z):              # someone out of the stories, as they always look
 		return
 	if acts.gave_up(v, e, tn, z):
-		return
-	if might.drawn_down(v, e, tn, z):
 		return
 	if brood.draw(v, e, z, tn) or robots.draw(v, e, z, tn) or wreckers.draw(v, e, z, tn) or company.draw(v, e, z, tn):
 		return

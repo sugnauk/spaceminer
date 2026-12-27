@@ -50,6 +50,14 @@ static func put_pack(v, pack: String, who: String, p: Vector2, face: float, tint
 	# facing the camera the pack is behind you: draw it under the body
 	Cloth.topped(v, own, "vx_chr_pack_" + pack, "pack_" + pack, q, face, tint, lift, order + (0.0015 if sin(face) <= 0.15 else -0.0003), sc)
 
+## One gun in a right hand hanging at your side, for rig.gd to take wherever
+## that hand goes. The low models' grips (guns.py HOLDS) are brought to it.
+const GRIP := {true: Vector3(-6.5, 2.5, -6.0), false: Vector3(-8.5, 7.5, -4.0)}      # a long gun or not: ahead, right, up
+static func put_one(v, gun: Dictionary, p: Vector2, face: float, lift: float, order: float):
+	var key := str(gun.get("key", "pistol"))
+	var by: Vector3 = GRIP[long_gun(v, key)] * FINE
+	v.put(HELD.low + key + GunMods.tag(gun), p + Vector2(by.x, by.y).rotated(face), face, 1.0, Color(0, 0, 0, 1), lift + by.z, order + 0.0036)
+
 ## Every gun on someone. guns: [{key}], drawn: index in their hands (-1: weapon
 ## down), who: what they wear (a torso, or "foe_<look>"), legs and arms: the pose, kick: the shot just
 ## fired: 0..1 (gun_feel.gd), or for you gun_fx.gd pose().

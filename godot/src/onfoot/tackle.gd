@@ -1,7 +1,8 @@
 extends RefCounted
 ## Sliding into somebody (scene.tackles): their legs go from under them and
 ## they lie there long enough for you to finish it. rolls.gd move() calls
-## step() all through a slide; rolls.gd fallen() and lay() draw them down.
+## step() all through a slide. Whatever puts somebody on their back (a slide, a
+## door in the face, an armour's power) does it with fell(), and draw() shows it.
 ##  * KINDS: your armour's weight says how many a slide takes and how long they
 ##    stay down. Light and medium armour stops at a riot shield (it is knocked
 ##    aside) and does nothing to a boss; heavy goes through.
@@ -12,6 +13,7 @@ extends RefCounted
 const REACH := 13.0              # from you to the edge of them
 const FIRM_T := 3.0              # s after getting up
 const DOWN_K := 1.5              # what your hits on somebody down are worth
+const OVER_T := 0.3              # s to go over, and to get up again
 const HOLD := 0.05               # s the moment of the hit hangs
 const KINDS := {
 	"Light": {"people": 1, "dmg": 6.0, "push": 14.0, "down": 1.2, "shake": 0.3},
@@ -52,9 +54,31 @@ func worth(e: Dictionary) -> float:
 func fell(e: Dictionary, way: Vector2, secs: float):
 	e.stagger = maxf(float(e.get("stagger", 0.0)), secs)
 	e.shield_down = maxf(float(e.get("shield_down", 0.0)), s.SHIELD_DOWN)
+	if s.flies(e) or e.dead:
+		return
 	e.down_t = float(s.t)
 	e.down_for = secs
 	e.face = (-way).angle()
+
+## Somebody down, in the models made for it, or their own laid over when there
+## are none. False: they stand.
+func draw(v, e: Dictionary, up: Callable) -> bool:
+	if not down(e):
+		return false
+	var gone := float(s.t) - float(e.down_t)
+	var u := minf(gone, float(e.down_for) - gone) / OVER_T
+	if u < 0.12:
+		return false
+	var m: Array = s.acts.fallen_model(e)
+	if m.is_empty() or not v.has_sprite(str(m[0]) + "_down"):
+		if not ordinary(e):
+			return false
+		s.rolls.lay(v, e, s.rolls.fallen(e), up)
+		return true
+	var tn: Color = m[1]
+	tn.b = 0.6 * float(e.hit)
+	s.acts.lying(v, str(m[0]) + ("_fall0" if u < 0.4 else "_fall1" if u < 1.0 else "_down"), e.p, float(e.face), s.Acts.size_of(e), s.ground_lift(e.p), (e.p as Vector2).y + 0.1, tn)
+	return true
 
 func step(p: Vector2):
 	var k := kind()
@@ -86,6 +110,7 @@ func _hit(e: Dictionary, p: Vector2, way: Vector2, k: Dictionary, heavy: bool):
 		e.shield_down = maxf(float(e.get("shield_down", 0.0)), s.SHIELD_DOWN)
 		e.stagger = maxf(float(e.get("stagger", 0.0)), s.STAGGER * (1.0 if heavy or warded else 0.5))
 	s.hurt_enemy(e, float(k.dmg) * s.g.personal.dmg_mult(), p, true)
+	s.rolls.motion.struck(1.3 if heavy else 1.0)
 	s.shake = maxf(s.shake, float(k.shake))
 	s.feel.hold = maxf(s.feel.hold, HOLD)
 	if not s.feel.calm():

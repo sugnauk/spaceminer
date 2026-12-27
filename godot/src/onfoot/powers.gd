@@ -25,7 +25,6 @@ const KITS := {
 	"greatworm": preload("res://src/onfoot/powers/greatworm.gd"),
 }
 const FULL := 100.0
-const DOWN_T := 0.3               # s to go over, and to get up again
 
 var s                            # the scene
 var g
@@ -63,9 +62,6 @@ func step(dt: float):
 		kit = KITS[key].new(self) if key != "" else null
 		if kit != null and s.pair.key == "" and was == "" and s.t < 5.0 and not g.smoke and not s.enemies.is_empty():
 			g.notify("Whole %s set on: %s for its %s" % [str(g.personal.Suits.SETS[key].name), g.controls.label("melee"), title(key)], col())
-	for e in s.enemies:
-		if float(e.get("floored", 0.0)) > 0.0:
-			e.floored = maxf(0.0, float(e.floored) - dt)
 	if kit == null:
 		return
 	charge = minf(FULL, charge + float(kit.REGROW) * dt)
@@ -144,24 +140,6 @@ func under() -> bool:
 func draw(v):
 	if kit != null and not s.dead:
 		kit.draw(v)
-
-## An enemy somebody knocked flat (power.gd floor_()), until they are up again.
-func drawn_down(v, e: Dictionary, tint: Color, z: float) -> bool:
-	var left := float(e.get("floored", 0.0))
-	if left <= 0.0:
-		return false
-	var m: Array = s.acts.fallen_model(e)
-	if m.is_empty() or not v.has_sprite(str(m[0]) + "_down"):
-		return false
-	var gone := float(e.floored_t) - left
-	var u := minf(gone / DOWN_T, left / DOWN_T)          # going over, or getting up
-	if u < 0.12:
-		return false
-	var n := str(m[0]) + ("_fall0" if u < 0.4 else "_fall1" if u < 1.0 else "_down")
-	var tn: Color = m[1]
-	tn.b = tint.b
-	s.acts.lying(v, n, e.p, float(e.floored_a), s.Acts.size_of(e), z, e.p.y + 0.1, tn)
-	return true
 
 # --------------------------------------------------------------------- hud
 

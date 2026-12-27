@@ -8,6 +8,8 @@ extends RefCounted
 ##   window()  [from, to] of the reload, 0..1
 ##   draw()    the ring round your sights, or over your head on a pad or touch
 
+const Hits := preload("res://src/onfoot/hit_moves.gd")
+
 const FROM := 0.46
 const WIDE := 0.15
 const LEAST := 0.24              # s
@@ -62,6 +64,13 @@ func tap() -> bool:
 	if not s.feel.calm():
 		s.feel.punch -= (s.aim as Vector2) * 3.0
 	return true
+
+## Your chest and arms through it, over whatever your legs do (hit_moves.gd).
+func joints() -> Dictionary:
+	var slap := float(s.t) - float(said.get("t", -99.0)) if said.get("good", false) else 9.0
+	if s.dead or not going() and slap >= Hits.SLAP_T or slap < 0.0:
+		return {}
+	return Hits.load_up({}, u() if going() else 1.0, slap if slap < Hits.SLAP_T else -1.0)
 
 func draw(ci: CanvasItem, mouse: Vector2):
 	var age := float(s.t) - float(said.get("t", -99.0))

@@ -2699,7 +2699,7 @@ func draw_room(v):
 		if everyday != null:
 			lift += everyday.up()
 			everyday.draw(v, lift, ord)
-		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, player_look(), feel.your_kick(), acts.spin())
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, player_look(), feel.your_kick(), acts.spin(), rolls.joints(pose))
 	if not driving() and pfly == null:
 		pair.draw(v)
 		might.draw(v)

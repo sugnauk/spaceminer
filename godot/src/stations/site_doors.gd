@@ -5,9 +5,13 @@ extends RefCounted
 ## behind them. Go through hard instead, in a slide or with a kick (the strike
 ## key, standing at one), and they burst: whoever is close behind is stunned
 ## for a second, whoever stood right at them is knocked flat, and everybody in
-## earshot knows. So walking in is quiet and breaching is loud.
-## Doors with a lock of their own (site_stealth.gd, site_power.gd,
-## site_bunker.gd, site_breach.gd) are not these and never burst.
+## earshot knows. So walking in is quiet and kicking it in is loud.
+## This is the plain end of one ladder. Doors you must earn keep their own ways
+## in, and no boot opens them: a keycard or a hack (site_stealth.gd), power
+## (site_power.gd), your torch on a sealed ship's pressure doors
+## (site_breach.gd), a breach charge on armour (site_bunker.gd). What a forced
+## door does to whoever is behind it is shock() for all of them; the bigger the
+## door, the longer.
 ##
 ##   setup()        after everything else in derelict.gd setup() is in place
 ##   stops(a, b)    los(): a shut door between two points
@@ -16,6 +20,7 @@ extends RefCounted
 ##   blast(p, r)    explode(): they burst, but stun nobody
 ## It keeps dice of its own, so a site's guards and loot fall as they did.
 
+const Hits := preload("res://src/onfoot/hit_moves.gd")
 const T := 24.0                  # derelict.gd tile size
 const LOOK := {"derelict": "steel", "facility": "office", "topfloor": "office", "outpost": "hut"}
 const SHARE := 0.75              # of the doorways that could have one
@@ -42,6 +47,7 @@ const LOUD := 0.75               # of how far a shot carries
 
 var s                            # the scene
 var list: Array = []             # {i, p, u (along it), n (through it), half, rect, k 0..1, sd (which way it swings), hold, burst, tn}
+var booted := -9.0               # when you last put your boot to something
 var boot := {}                   # a kick on its way: {d, t}
 var bursts := 0                  # breached here so far
 var look := "steel"
@@ -172,7 +178,16 @@ func prompt() -> String:
 		return ""
 	return s.g.controls.prompt("melee") + " Kick the door in"
 
-# ------------------------------------------------------------------ breaching
+# ------------------------------------------------------------------ kicking in
+
+## Your legs, for motion.gd: how far through a kick you are, or under 0. Once
+## the boot has landed, walking on cuts the rest short.
+func booting() -> float:
+	var u := (float(s.t) - booted) / Hits.KICK_T
+	return u if u < 1.0 and (u < 0.55 or not s.player.moving) else -1.0
+
+func put_boot():
+	booted = float(s.t)
 
 func kick() -> bool:
 	if list.is_empty() or s.dead or s.rolls.busy() or s.melee_cd > 0.0 or not boot.is_empty():
@@ -182,6 +197,7 @@ func kick() -> bool:
 		return false
 	s.melee_cd = KICK_CD
 	boot = {"d": d, "t": KICK_T, "from": s.player.p}
+	put_boot()
 	s.acts.play("kick", s.player.p + (d.n as Vector2) * -signf(over(d, s.player.p).x) * 30.0)
 	return true
 
@@ -208,22 +224,32 @@ func burst(d: Dictionary, from: Vector2, loud := true):
 	bursts += 1
 	s.shake = maxf(s.shake, 0.6)
 	s.feel.hold = maxf(s.feel.hold, 0.05)
+	shock(p, way, float(d.half), STUN_T, from)
+	s.alert_near(p, s.hear_r() * LOUD)
+
+## A door at p, half as wide as half, has just gone in along way: whoever is
+## behind it is stunned for secs, whoever stood right at it is on their back.
+## Returns how many it caught.
+func shock(p: Vector2, way: Vector2, half: float, secs: float, from: Vector2) -> int:
+	var n := 0
 	for e in s.enemies:
 		if e.dead or e.get("surrendered", false) or s.duel.owns(e) or str(e.get("role", "")) == "turret":
 			continue
-		var q := over(d, e.p) * Vector2(side, 1.0)
-		if q.x < -4.0 or q.x > STUN_R or absf(q.y) > float(d.half) + q.x * 0.6 + 8.0 or not s.los(p + way * 8.0, e.p):
+		var off: Vector2 = (e.p as Vector2) - p
+		var q := Vector2(off.dot(way), off.dot(way.orthogonal()))
+		if q.x < -4.0 or q.x > STUN_R or absf(q.y) > half + q.x * 0.6 + 8.0 or not s.los(p + way * 8.0, e.p):
 			continue
-		if q.x < FLAT_R and absf(q.y) < float(d.half) and s.Tackle.ordinary(e) and not s.flies(e) and not s.tackles.firm(e):
-			s.tackles.fell(e, way, STUN_T + 0.4)
+		n += 1
+		if q.x < FLAT_R and absf(q.y) < half and s.Tackle.ordinary(e) and not s.flies(e) and not s.tackles.firm(e):
+			s.tackles.fell(e, way, secs + 0.4)
 			e.p = s.move(e.p, way * 14.0, 6.0)
 			s.hurt_enemy(e, FLAT_DMG * s.g.personal.dmg_mult(), from, true)
 		else:
-			e.stagger = maxf(float(e.get("stagger", 0.0)), STUN_T * (0.4 if e.boss else 1.0))
-			e.shield_down = maxf(float(e.get("shield_down", 0.0)), STUN_T)
+			e.stagger = maxf(float(e.get("stagger", 0.0)), secs * (0.4 if e.boss else 1.0))
+			e.shield_down = maxf(float(e.get("shield_down", 0.0)), secs)
 		if str(e.state) == "patrol":
 			e.state = "fight"
-	s.alert_near(p, s.hear_r() * LOUD)
+	return n
 
 func blast(p: Vector2, r: float):
 	for d in list:

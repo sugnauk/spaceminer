@@ -130,9 +130,7 @@ func rolled() -> float:
 
 ## How far back you lean in one, radians: personal.gd draw() turns you.
 func spin() -> float:
-	if str(cur.get("kind", "")) == "kick" and held.is_empty() and not s.rolls.busy():
-		return -0.3 * sin(clampf((t() - float(cur.t0)) / 0.34, 0.0, 1.0) * PI) - 0.001
-	return Tumble.angle(rolled(), s.rolls.on) if s.rolls.busy() else 0.0
+	return Tumble.angle(rolled(), s.rolls.on) if s.rolls.busy() and not s.rolls.motion.on() else 0.0
 
 ## Your pose, or "" to leave it to the walk and the aim.
 func pose() -> String:
@@ -141,7 +139,7 @@ func pose() -> String:
 	if pl.moving:
 		legs = Gait.pose(float(pl.walk), true)
 	if s.rolls.busy():
-		return Tumble.pose(rolled(), s.slide_arms(), s.rolls.on)
+		return s.rolls.Motion.arms(s.slide_arms()) if s.rolls.motion.on() else Tumble.pose(rolled(), s.slide_arms(), s.rolls.on)
 	var hand := int(t() * 6.0) % 2
 	if not held.is_empty():
 		match str(held.kind):
@@ -170,9 +168,8 @@ func pose() -> String:
 				return "act:heal:%s:medpen" % legs
 			"eat":
 				return "act:heal:%s:snack" % legs
-			"kick":                    # a boot at a door (site_doors.gd)
-				var arms: String = s.slide_arms()
-				return "act:%s:slide%s" % ["swing1" if arms == "" else arms, "" if arms == "" else ":gun"]
+			"kick":                    # a boot at a door: your legs are motion.gd's
+				return ""
 			"swing":
 				var k := 0 if u < 0.3 else 1
 				return "act:swing%d:%s:baton_%d" % [k, legs, k]

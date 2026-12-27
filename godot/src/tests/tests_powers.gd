@@ -168,10 +168,10 @@ func test_slam():
 	ok(room.might.lift() > 10.0, "you leave the floor")
 	_run(0.5)
 	for e in es:
-		ok(float(e.hp) < 1.0e5 and float(e.get("floored", 0.0)) > 0.0 and float(e.stagger) > 0.0, "they go down")
+		ok(float(e.hp) < 1.0e5 and room.tackles.down(e) and float(e.stagger) > 0.0, "they go down")
 		ok(room.vox.has_sprite(str(room.acts.fallen_model(e)[0]) + "_down"), "with a model for it")
 	_run(3.0)
-	ok(float(es[0].floored) == 0.0, "and get up again")
+	ok(not room.tackles.down(es[0]), "and get up again")
 	_shut()
 
 func test_charge():
@@ -194,7 +194,7 @@ func test_charge():
 	ok(room.might.kit.run.get("on") != null, "the first one in the way is carried")
 	_run(1.0)
 	ok(not room.might.busy() and room.player.p.distance_to(from) > 60.0, "you end up over there")
-	ok(1.0e5 - float(a.hp) > 150.0 and float(a.floored) > 0.0, "and they went into the wall (%.0f)" % (1.0e5 - float(a.hp)))
+	ok(1.0e5 - float(a.hp) > 150.0 and room.tackles.down(a), "and they went into the wall (%.0f)" % (1.0e5 - float(a.hp)))
 	ok(not room.blocked(a.p, 5.0) and not room.blocked(room.player.p, 6.0), "neither of you is inside it")
 	# nobody there: it still ends, and a roll stops it
 	room.enemies.clear()
@@ -264,7 +264,7 @@ func test_hawk():
 	room.melee()
 	ok(room.might.charge < 60.0, "sending it takes half the meter")
 	_run(0.7)
-	ok(1.0e5 - float(es[1].hp) > 100.0 and float(es[1].floored) > 0.0, "it knocks down the one you look at")
+	ok(1.0e5 - float(es[1].hp) > 100.0 and room.tackles.down(es[1]), "it knocks down the one you look at")
 	ok(float(es[2].hp) < 1.0e5 and float(es[2].hp) > float(es[1].hp), "and hurts the one beside a little")
 	var was: float = room.might.charge
 	room.melee()
@@ -325,7 +325,7 @@ func test_second_life():
 	room.player.hp = 5.0
 	room.hurt_player(500.0, spot + dir * 90.0)
 	ok(not room.dead and float(room.player.hp) > 20.0, "you get up again")
-	ok(float(e.get("floored", 0.0)) > 0.0, "and they go down")
+	ok(room.tackles.down(e), "and they go down")
 	var hp := float(room.player.hp)
 	room.hurt_player(500.0, spot + dir * 90.0)
 	ok(float(room.player.hp) == hp and not room.dead, "nothing hurts you for a moment")
@@ -470,7 +470,7 @@ func test_burrow():
 	ok(float(room.player.hp) == hp and not room.dead, "nothing hurts you there")
 	ok(not room.fire(), "and you can't shoot")
 	_run(0.6)
-	ok(not room.might.under() and float(e.hp) < 1.0e5 and float(e.floored) > 0.0, "you come up under them and down they go")
+	ok(not room.might.under() and float(e.hp) < 1.0e5 and room.tackles.down(e), "you come up under them and down they go")
 	ok(not room.blocked(room.player.p, 6.0) and room.pair.out, "on your feet, blade in hand")
 	room.might.charge = 1.0
 	room.reload()
