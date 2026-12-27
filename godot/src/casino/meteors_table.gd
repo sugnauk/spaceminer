@@ -162,7 +162,7 @@ func draw_live(ci: Control):
 
 func draw_hud(ci: Control):
 	var course := m.course if u >= 1.0 else was
-	write(ci, Vector2(inset.x + out.size.x + 26.0 * k, out.position.y + out.size.y * 0.5), "Course %d" % course if course > 0 else "The launch", 17, GOLD if course > 0 else PALE, HORIZONTAL_ALIGNMENT_LEFT, 0.0, 4)
+	write(ci, Vector2(inset.x + 18.0 * k, out.position.y + out.size.y * 0.5), "Course %d" % course if course > 0 else "The launch", 17, GOLD if course > 0 else PALE, HORIZONTAL_ALIGNMENT_LEFT, 0.0, 4)
 
 # ---------------------------------------------------------------- the rocks
 

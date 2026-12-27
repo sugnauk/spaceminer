@@ -38,7 +38,7 @@ func _init(r, p: Vector2, a: String, b: String):
 	room.doorways.append(Rect2(p - Vector2(56, 40), Vector2(112, 130)))     # nothing else goes there
 	watch = Watch.new(r, true)
 	for q in range(2):
-		seats.append({"p": p + SEATS[q], "face": [0.0, PI][q], "who": Folk.make(str(People.who(who[q]).folk), 7 + absi(str(who[q]).hash()) % 50)})
+		seats.append({"p": p + SEATS[q], "face": [0.0, PI][q], "who": People.folk(str(who[q]))})
 
 ## Is there ground for one at p?
 static func fits(r, p: Vector2) -> bool:

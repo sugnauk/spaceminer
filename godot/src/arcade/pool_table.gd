@@ -16,7 +16,7 @@ const Look := preload("res://src/broadside/look.gd")
 const Notch := preload("res://src/broadside/notch.gd")
 const TINT := Color("#9fe0b4")
 const RIM := 15.0                # the wooden edge, in the table's own lengths
-const PANEL := 104.0
+const PANEL := 126.0
 const PULL := 130.0              # px of pull for the hardest shot
 const NEAR := 11.0               # a finger this near the white, when you may move it, moves it
 const COLS := {1: "#f2c230", 2: "#3f6fe0", 3: "#e0483c", 4: "#8a55d0", 5: "#ee8a35", 6: "#3da765", 7: "#a03a3a", 8: "#20232e"}
@@ -73,7 +73,7 @@ func _init(game_, place_: String, seed_ := -1):
 	bed = get_child(0)
 	play = get_child(1)
 	top = get_child(2)
-	out = Look.action_bar(g, "Leave", close, TINT, "", false)
+	out = Look.leave(g, close)
 	more = Look.action_bar(g, "Rack them again", func(): rack(randi()), TINT)
 	add_child(out)
 	add_child(more)
@@ -114,8 +114,7 @@ func _place():
 		c.queue_redraw()
 	play.position = at
 	play.scale = Vector2(u, u)
-	out.position = Vector2(inset.x + 12.0, 10.0)
-	out.size = out.get_combined_minimum_size()
+	Look.corner(out, seen, inset)
 	more.size = more.get_combined_minimum_size()
 	more.position = Vector2(at.x + Pool.L * u * 0.5 - more.size.x * 0.5, at.y + Pool.W * u * 0.5 + 26.0)
 
@@ -369,7 +368,7 @@ func _draw_bed():
 					_block(bed, q, Color("#c89548"))
 	# what the words stand on
 	for x in [inset.x + 8.0, seen.x - inset.y - PANEL + 2.0]:
-		bed.draw_rect(Rect2(x, 58.0, PANEL - 10.0, seen.y - inset.z - 58.0 - 62.0), Color(0.05, 0.04, 0.04, 0.72))
+		Look.pane(bed, Rect2(x, 58.0, PANEL - 10.0, seen.y - inset.z - 58.0 - 62.0))
 
 func _block(ci: CanvasItem, r: Rect2, c: Color):
 	ci.draw_rect(r, c.darkened(0.3))
@@ -492,9 +491,9 @@ func _draw_top():
 	for p in range(2):
 		var on: bool = game.turn == p and game.winner < 0
 		if on:
-			top.draw_rect(Rect2(x0[p], 58.0, w, 3.0), Color("#ffce5c"))
-		_words(["You", who.name][p], Vector2(x0[p], 82), w, 17, Color.WHITE if on else Color("#a9b2c2"))
-		_words("any ball" if game.kind[p] < 0 else ["plain", "stripes"][game.kind[p]], Vector2(x0[p], 99), w, 13, Color("#a9b2c2"))
+			top.draw_rect(Rect2(x0[p], 58.0, w, 3.0), Look.col("go"))
+		_words(["You", who.name][p], Vector2(x0[p], 82), w, 17, Color.WHITE if on else Look.col("dim"))
+		_words("any ball" if game.kind[p] < 0 else ["plain", "stripes"][game.kind[p]], Vector2(x0[p], 99), w, 13, Look.col("head") if on else Look.col("dim"))
 		if game.kind[p] >= 0:            # what is left to pot
 			var l := game.left_of(p)
 			if l.is_empty():
@@ -503,7 +502,7 @@ func _draw_top():
 				_ball(top, l[i], Vector2(x0[p] + w * (0.3 + 0.4 * (i % 2)), 122.0 + 24.0 * (i / 2)), Basis(Vector3(1, 0, 0), 0.5) , 9.0)
 	if say_t > 0.0:
 		var f := Look.FACE
-		top.draw_multiline_string(f, Vector2(x0[1] + 6.0, seen.y - inset.z - 124.0), "\"%s\"" % say, HORIZONTAL_ALIGNMENT_LEFT, w - 10.0, 13, 4, Color(1.0, 0.86, 0.6, clampf(say_t * 2.0, 0.0, 1.0)))
+		top.draw_multiline_string(f, Vector2(x0[1] + 6.0, seen.y - inset.z - 124.0), "\"%s\"" % say, HORIZONTAL_ALIGNMENT_LEFT, w - 10.0, 13, 4, Color(Look.col("ink"), clampf(say_t * 2.0, 0.0, 1.0)))
 	var line := ""
 	if game.winner >= 0:
 		line = game.said
@@ -515,7 +514,7 @@ func _draw_top():
 		line = who.name + " is lining up"
 	if game.said != "" and game.winner < 0 and not game.moving:
 		line = game.said + ".  " + line
-	_words(line, Vector2(inset.x, seen.y - inset.z - 22.0), seen.x - inset.x - inset.y, 15, Color("#f3eee4"))
+	_words(line, Vector2(inset.x, seen.y - inset.z - 22.0), seen.x - inset.x - inset.y, 15, Look.col("ink"))
 	if pull > 0.0 and yours():           # how hard
 		var r := Rect2(x0[0] + w * 0.5 - 8.0, seen.y - inset.z - 210.0, 16.0, 80.0)
 		top.draw_rect(r.grow(2.0), Color(0, 0, 0, 0.6))

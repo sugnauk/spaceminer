@@ -122,7 +122,7 @@ func pal(n: Dictionary) -> String:
 
 func _keepers() -> Array:
 	var store = s.get("store")
-	return s.keepers + (store.staff if store != null and store.get("staff") is Array else [])
+	return s.keepers + (store.staff if store is Object and store.get("staff") is Array else [])
 
 ## The day's shopkeepers, whether or not they are at work.
 func _staff() -> Array:

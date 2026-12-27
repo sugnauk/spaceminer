@@ -587,6 +587,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 - `hud`,
 - `hud_kit`,
 - `ui_kit`,
+- `broadside/look.gd` (the panels, buttons and drawn panes of Broadside, the casino and the arcade: ice glass through `kiosk.gd`. `leave()` + `corner()`: the one Leave button of everything you sit down at, top right, on the menu key),
 - `page_kit` (v0.218: `grid()`, `card()`, `tiles()`, `stat_card()` and `face()`, the picture cards every Wristlink list page is built from; `face()` draws the same portrait for the same name, role and side; `stat_card()` turns a system's `career_lines()` into chips),
 - `ui_style` (the ice glass look: every colour, `glass()`, `panel()`, `button()`, `icon()`, `gun_pic()`; no orange in menus, `cool()` turns a warm text colour into the set, `ink_on()` picks dark text for lit buttons),
 - `slot_grid` (the grid inventory every store shares; tiles drag and drop via spec `drag`/`can_drop`/`drop`),
@@ -602,6 +603,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 - `loading_screen` (shows one of `assets/brand/splash.json` at random, never the last one; the web page picks its own in `shell.html` and passes it on as `window.bbSplash`),
 - `kiosk`,
 - `visor`,
+- `portrait` (`Portrait.of(person)`: head and shoulders of anybody `crew_look.gd` can draw, from their own model, taken once and kept. Used for Broadside's players (`People.picture(id)`, looks in `people.gd LOOKS`, the same head sits at the table through `People.folk(id)`), your crew, `you()`, and callers on the radio: `comms.say(..., person)` or a row in `WHO`; `OFFICERS` answer for a faction's motherships and war bases, one a ship),
 - `comms` (`g.comms.say()`: queued radio voice cards, over space and on-foot scenes),
 - `suit_hud`
 
