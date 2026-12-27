@@ -65,7 +65,7 @@ func catch(p: Vector2, d: Vector2) -> bool:
 		on = true
 		out = 0.0
 		walk = 0.0
-		shown = Moves.slide(0.62)
+		shown = s.rolls.motion.now.duplicate() if s.rolls.motion.on() else Moves.slide(0.62)
 		home = p
 		s.player.p = p
 		s.player.roll = 0.0
@@ -195,8 +195,8 @@ func settle(dt: float):
 		var to: float = clampf(angle_difference(float(s.player.face), s.aim.angle()), -1.1, 1.1)
 		q.look = to * (1.0 - out)              # your eyes on where you would come out
 		var right := signf((along() * side).dot(Vector2(-s.aim.y, s.aim.x)))
-		q.tip = 0.12 * right * out             # and out from the hips, chest after
-		q.ctip = 0.24 * right * out
+		q.tip = -0.12 * right * out             # and out from the hips, chest after
+		q.ctip = -0.24 * right * out
 	if s.player.moving:                        # one foot, then the other up to it, still low
 		var w: float = float(s.player.walk) / STEP * TAU
 		var d: Vector2 = (along() * going).rotated(-float(s.player.face))

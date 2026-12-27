@@ -124,7 +124,7 @@ func lesson(id: String) -> String:
 		"roll":
 			return "%s slides. Right under a blow, if you time it. In a fight it costs stamina, the yellow bar. Anywhere else it's free, so go on, try it on the station floor." % c.label("roll")
 		"sprint":
-			return "Hold %s to run. That's stamina as well: stand still for a moment and it comes back." % c.label("sprint")
+			return "Hold %s to run. In a fight that's stamina as well: stand still for a moment and it comes back. Anywhere else, run all you like, and slide out of it." % c.label("sprint")
 		"heal":
 			return "You're hurt! %s takes a health shot." % c.label("medpen")
 		"stim":

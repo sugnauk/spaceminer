@@ -3,8 +3,10 @@ extends SceneTree
 ## moments cut out round you, two slides on end.
 ##   xvfb-run godot --path godot --fixed-fps 60 -s res://tools/slide_shot.gd -- out.png [hangar|ship|station|hall|base] [dx dy] [armour set] [x y]
 ## dx dy: which way (1 0 is right). x y: tiles from where you would stand.
+## Last of all "run": a sprint that ends in a slide; "wall": one slide, on into whatever is there.
 
-const AT := [0.02, 0.12, 0.26, 0.42, 0.62, 0.9]
+var at := [0.02, 0.12, 0.26, 0.42, 0.62, 0.9]
+var what := ""
 
 var game: Node
 var frame := 0
@@ -19,6 +21,13 @@ var from := Vector2.ZERO
 
 func _initialize():
 	a = OS.get_cmdline_user_args()
+	if a[-1] in ["run", "wall"]:
+		what = a[-1]
+		a.remove_at(a.size() - 1)
+		if what == "run":
+			at = [0.3, 0.35, 0.4, 0.45, 0.62, 0.72, 0.85, 1.0, 1.12]
+		else:
+			at = [0.1, 0.2, 0.3, 0.36, 0.42, 0.48, 0.54, 0.6, 0.7]
 	if a.size() > 1:
 		where = a[1]
 	if a.size() > 3:
@@ -65,11 +74,16 @@ func _process(_dt: float) -> bool:
 	if t0 < 0.0:
 		room.player.face = way.angle()
 		t0 = room.t
-		room.skid.press()
-	if not second and room.t - t0 > 0.4:
+		if what == "run":
+			Input.action_press("sprint")
+			Input.action_press("move_right" if way.x > 0.4 else "move_left" if way.x < -0.4 else "move_down" if way.y > 0.0 else "move_up")
+		else:
+			room.skid.press()
+	if not second and room.t - t0 > (0.55 if what == "run" else 0.4):
 		second = true
-		room.skid.press()
-	if strip.size() < AT.size() and room.t - t0 >= float(AT[strip.size()]):
+		if what != "wall":
+			room.skid.press()
+	if strip.size() < at.size() and room.t - t0 >= float(at[strip.size()]):
 		RenderingServer.render_loop_enabled = true
 		RenderingServer.force_draw(false)
 		var im := root.get_texture().get_image()
@@ -77,8 +91,8 @@ func _process(_dt: float) -> bool:
 		im = im.get_region(Rect2i(clampi(int(c.x) - 160, 0, 960), clampi(int(c.y) - 130, 0, 540), 320, 260))
 		im.resize(640, 520, Image.INTERPOLATE_NEAREST)
 		strip.append(im)
-	if strip.size() == AT.size():
-		var sheet := Image.create(640 * 3, 520 * 2, false, strip[0].get_format())
+	if strip.size() == at.size():
+		var sheet := Image.create(640 * 3, 520 * ((at.size() + 2) / 3), false, strip[0].get_format())
 		for i in range(strip.size()):
 			sheet.blit_rect(strip[i], Rect2i(0, 0, 640, 520), Vector2i(640 * (i % 3), 520 * (i / 3)))
 		sheet.save_png(a[0])

@@ -22,6 +22,7 @@ const TOUCH := 5.0               # sprinting, this near and you go
 const REACH := 26.0              # and this near on the key
 const SQUARE := 0.6              # how squarely you have to come at it (cosine)
 const FAST := 150.0              # world units a second, at least, across it
+const EASE_T := 0.07              # s from however you ran into its first pose
 const T_MIN := 0.3
 const T_MAX := 0.55
 const OVER := 3.0                # your boots clear the top by this
@@ -44,6 +45,7 @@ var out_u := 1.0                 # and past the far one at this
 var ran := false                 # you came at it sprinting
 var planted := false
 var count := 0
+var before := {}                # your joints as you set off (motion.gd)
 var no := {}                     # Rect2 -> when it was refused
 
 func _init(scene):
@@ -241,6 +243,7 @@ func _start(o: Dictionary, d: Vector2, sprinting: bool) -> bool:
 	out_u = float(o.far) / far
 	u = 0.0
 	count += 1
+	before = s.rolls.motion.now.duplicate()
 	s.g.audio.play("foot_whizz", Vector2.ZERO, -10.0)
 	return true
 
@@ -285,9 +288,9 @@ func lift() -> float:
 ## was planted while the rest of you goes by (hand()).
 const KEYS := [
 	{"hip": Vector3(1, 0, 11.6), "lean": 0.28, "clean": 0.46, "nod": 0.05, "fl": Vector3(-7, -3, 1.5), "pl": 0.8, "fr": Vector3(6, 3, 3.5), "hr": Vector3(-4, 8, 16), "hl": Vector3(8, -6, 19)},
-	{"hip": Vector3(0, 0.8, 11), "lean": 0.24, "tip": -0.18, "clean": 0.42, "ctip": -0.3, "nod": 0.05, "fl": Vector3(-9, -2, -4), "pl": 1.1, "fr": Vector3(9, 5, 6), "pr": -0.1, "kr": 0.3, "hr": Vector3(4, 11, 20)},
-	{"hip": Vector3(0, 2.2, 7.6), "turn": -0.15, "lean": -0.4, "tip": -0.5, "clean": -0.02, "ctip": -0.55, "cturn": 0.12, "nod": 0.1, "fl": Vector3(9, 4, 4), "pl": 0.4, "fr": Vector3(13, 7.5, 6.5), "pr": 0.1, "kl": 0.0, "kr": 0.3, "hr": Vector3(2, 13, 21)},
-	{"hip": Vector3(1.5, 1, 10), "lean": 0.1, "tip": -0.15, "clean": 0.36, "ctip": -0.2, "nod": 0.0, "fl": Vector3(-1, -1.5, 6), "pl": 0.9, "kl": 0.5, "fr": Vector3(8, 3.4, -1), "pr": -0.2, "hr": Vector3(5, 9, 19)},
+	{"hip": Vector3(0, 0.8, 11), "lean": 0.24, "tip": 0.18, "clean": 0.42, "ctip": 0.3, "nod": 0.05, "fl": Vector3(-9, -2, -4), "pl": 1.1, "fr": Vector3(9, 5, 6), "pr": -0.1, "kr": 0.3, "hr": Vector3(4, 11, 20)},
+	{"hip": Vector3(0, 2.2, 7.6), "turn": -0.15, "lean": -0.4, "tip": 0.5, "clean": -0.02, "ctip": 0.55, "cturn": 0.12, "nod": 0.1, "fl": Vector3(9, 4, 4), "pl": 0.4, "fr": Vector3(13, 7.5, 6.5), "pr": 0.1, "kl": 0.0, "kr": 0.3, "hr": Vector3(2, 13, 21)},
+	{"hip": Vector3(1.5, 1, 10), "lean": 0.1, "tip": 0.15, "clean": 0.36, "ctip": 0.2, "nod": 0.0, "fl": Vector3(-1, -1.5, 6), "pl": 0.9, "kl": 0.5, "fr": Vector3(8, 3.4, -1), "pr": -0.2, "hr": Vector3(5, 9, 19)},
 	{"hip": Vector3(1.5, 0, 10.2), "lean": 0.3, "clean": 0.5, "nod": 0.0, "fl": Vector3(-7, -3, 4.5), "pl": 1.0, "fr": Vector3(4.5, 3.2, 0), "hr": Vector3(-4, 8, 16), "hl": Vector3(7, -7, 18)}]
 
 func joints() -> Dictionary:
@@ -297,9 +300,11 @@ func joints() -> Dictionary:
 		if u <= at[i + 1]:
 			q = Rig.mix(KEYS[i], KEYS[i + 1], smoothstep(0.0, 1.0, (u - at[i]) / maxf(at[i + 1] - at[i], 0.01)))
 			break
-	q["one"] = true                            # the gun in your right hand alone (personal.gd draw())
 	var k := smoothstep(in_u - 0.14, in_u, u) * (1.0 - smoothstep(out_u - 0.08, out_u + 0.08, u))
 	q["hl"] = (q.hl as Vector3).lerp(hand(q), k)
+	if u * dur < EASE_T and not before.is_empty():        # out of the run you came in
+		q = Rig.mix(before, q, smoothstep(0.0, 1.0, u * dur / EASE_T))
+	q["one"] = true                            # the gun in your right hand alone (personal.gd draw())
 	return q
 
 ## Where the left hand is on it, as rig.gd counts hands: off to your left, a

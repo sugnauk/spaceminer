@@ -4,14 +4,14 @@ extends SceneTree
 ## Run under xvfb-run with --fixed-fps 60:
 ##   godot --path godot --fixed-fps 60 -s res://tools/act_shot.gd -- out.png <what> [armour set] [zoom]
 ## what: hostage, crate, body, hack, cut, relay, breaker, revive, heal, eat,
-## strike, throw, reload, slide, slideshot (firing back the way you came), barge (one in heavy armour into two guards: colossus), clean (one a round goes through), dash (the blade and shield's charge or lunge: give a set that has them, dread or mantis), plant, prisoner, fight, foes, tag,
+## strike, throw, reload, slide, sprint, slideshot (firing back the way you came), barge (one in heavy armour into two guards: colossus), clean (one a round goes through), dash (the blade and shield's charge or lunge: give a set that has them, dread or mantis), plant, prisoner, fight, foes, tag,
 ## shock, smoke, flash, foam, nail, resin, decoy, stim, salvage, drill (every pose in a row, no site)
 
 const KIND := {"hostage": "hostage", "hack": "vault", "relay": "raid", "plant": "raid", "breaker": "clear", "crate": "vault"}
 const TIMES := {
 	"hostage": [0.1, 0.35, 0.6, 1.3], "crate": [0.04, 0.12, 0.3, 0.42], "body": [0.1, 0.3, 0.6, 0.8], "hack": [0.5, 2.0, 4.0, 5.4], "cut": [0.6, 2.0, 3.5, 4.2], "relay": [0.4, 1.4, 2.6, 3.2],
 	"breaker": [0.1, 0.3, 0.6, 1.0], "revive": [0.1, 0.3, 0.6, 1.1], "heal": [0.05, 0.2, 0.4, 0.7], "eat": [0.05, 0.2, 0.5, 0.9], "strike": [0.03, 0.1, 0.16, 0.28], "throw": [0.08, 0.2, 0.3, 0.6],
-	"reload": [0.1, 0.5, 1.0, 1.4], "slide": [0.03, 0.14, 0.26, 0.42], "slideshot": [0.03, 0.1, 0.18, 0.3], "clean": [0.04, 0.12, 0.2, 0.5], "barge": [0.04, 0.16, 0.34, 0.9], "dash": [0.03, 0.1, 0.16, 0.21], "plant": [0.1, 0.4, 1.0, 3.2], "prisoner": [0.0, 0.2, 0.5, 1.2], "fight": [0.1, 0.25, 0.3, 0.8], "foes": [0.05, 0.2, 0.4, 1.2], "tag": [0.1, 0.3, 0.6, 1.0],
+	"reload": [0.1, 0.5, 1.0, 1.4], "slide": [0.03, 0.14, 0.26, 0.42], "slideshot": [0.03, 0.1, 0.18, 0.3], "sprint": [0.25, 0.32, 0.39, 0.46], "clean": [0.04, 0.12, 0.2, 0.5], "barge": [0.04, 0.16, 0.34, 0.9], "dash": [0.03, 0.1, 0.16, 0.21], "plant": [0.1, 0.4, 1.0, 3.2], "prisoner": [0.0, 0.2, 0.5, 1.2], "fight": [0.1, 0.25, 0.3, 0.8], "foes": [0.05, 0.2, 0.4, 1.2], "tag": [0.1, 0.3, 0.6, 1.0],
 	"shock": [0.3, 1.25, 1.4, 2.2], "smoke": [0.3, 1.4, 2.4, 5.0], "flash": [0.3, 1.24, 1.34, 2.4], "foam": [0.3, 1.3, 1.7, 3.0], "nail": [0.3, 1.25, 1.4, 2.6], "resin": [0.3, 1.3, 1.8, 3.0], "decoy": [0.3, 1.4, 2.4, 3.6], "stim": [0.05, 0.2, 0.4, 0.7],
 	"salvage": [0.5, 1.5, 2.5, 4.2], "drill": [0.3, 0.6, 1.0, 1.5]}
 
@@ -133,6 +133,10 @@ func start():
 			return
 		"slide":
 			s.roll()
+			return
+		"sprint":                    # and into a slide
+			Input.action_press("sprint")
+			Input.action_press("move_right")
 			return
 		"slideshot":                 # shooting back the way you came
 			s.rolls.begin(Vector2.RIGHT)

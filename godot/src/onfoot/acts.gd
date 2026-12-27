@@ -134,14 +134,19 @@ func rolled() -> float:
 func spin() -> float:
 	if s.vaults.going():
 		return 0.0                             # rig.gd has you
-	return Tumble.angle(rolled(), s.rolls.on) if s.rolls.busy() else 0.0
+	return Tumble.angle(rolled(), s.rolls.on) if s.rolls.busy() and not s.rolls.motion.on() else 0.0
 
 ## In cover, with nothing else in your hands.
 func tucked() -> bool:
 	return s.tuck.on and held.is_empty() and cur.is_empty()
 
-## Where every joint of you is (rig.gd), or {} to go by the pose.
-func joints() -> Dictionary:
+## Where every joint of you is (rig.gd), or {} to go by the pose: over
+## something, in cover, or running and sliding (motion.gd).
+func joints(like: String) -> Dictionary:
+	var held_: Dictionary = held_joints()
+	return s.rolls.joints(like) if held_.is_empty() else held_
+
+func held_joints() -> Dictionary:
 	if s.vaults.going():
 		return s.vaults.joints()
 	return s.tuck.joints() if tucked() else {}
@@ -157,7 +162,7 @@ func pose() -> String:
 	if pl.moving:
 		legs = Gait.pose(float(pl.walk), true)
 	if s.rolls.busy():
-		return Tumble.pose(rolled(), s.slide_arms(), s.rolls.on)
+		return s.rolls.Motion.arms(s.slide_arms()) if s.rolls.motion.on() else Tumble.pose(rolled(), s.slide_arms(), s.rolls.on)
 	var hand := int(t() * 6.0) % 2
 	if not held.is_empty():
 		match str(held.kind):

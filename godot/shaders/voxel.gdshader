@@ -249,9 +249,11 @@ int cloth_vox(sampler2D tex, ivec2 c, int z, ivec4 size, int row, vec4 h0, vec4 
 	int s = int(b.x);
 	if (sy < 0 || sy >= size.y) return 0;
 	int m = 0;
-	for (int i = 0; i < 3 && m == 0; i++) {      // flying out: fill in down to the next row
-		m = vox(tex, ivec2(c.x - int(floor(dx + b.z * 0.5 * float(i) + 0.5)), sy), s, size);
-		if (abs(b.z) < 0.6) break;
+	float reach = abs(b.z);
+	for (int i = 0; i < 16 && m == 0; i++) {     // flying out: fill in down to the next row, voxel by voxel, or it tears
+		float on = min(float(i) * max(1.0, reach / 15.0), reach);
+		m = vox(tex, ivec2(c.x - int(floor(dx + sign(b.z) * on + 0.5)), sy), s, size);
+		if (reach < 0.6 || on >= reach) break;
 	}
 	return m;
 }
@@ -293,13 +295,14 @@ vec3 skin_at(vec3 p, int skin) {
 // the world: each one looks up which voxel of the model has turned to there.
 // Row: 0 = (height of the box it turns in, the model's own depth, the ground: nothing
 // under this height shows, nor the model past this x);
-// 1-3 = the turn and shift from the box back into the model.
-int limb_vox(sampler2D tex, ivec2 c, int z, ivec4 size, int depth, mat3 turn, vec3 shift, ivec2 cut, int skin) {
+// 1-3 = the turn and shift from the box back into the model; 6-7 = the corners of
+// the only part of the model it shows (7.x 0: all of it).
+int limb_vox(sampler2D tex, ivec2 c, int z, ivec4 size, int depth, mat3 turn, vec3 shift, ivec2 cut, int skin, ivec3 from, ivec3 upto) {
 	if (z < cut.x) return 0;
 	vec3 at = turn * (vec3(vec2(c), float(z)) + 0.5) + shift;
 	if (skin >= 0) at = skin_at(at, skin);
 	ivec3 q = ivec3(floor(at));
-	if (q.x < 0) return 0;
+	if (any(lessThan(q, from)) || any(greaterThanEqual(q, upto))) return 0;
 	if (q.z >= depth || q.x >= cut.y) return 0;
 	return vox(tex, q.xy, q.z, size);
 }
@@ -561,7 +564,9 @@ void fragment() {
 	vec3 shift = vec3(0.0);
 	int ldepth = 0;
 	ivec2 lcut = ivec2(0);
+	ivec3 lfrom = ivec3(0), lupto = ivec3(4096);     // the part of its model it shows (a joint of a person, onfoot/rig.gd)
 	int skin = -1;
+	bool joint = false;                         // such a part: lit voxel by voxel, just like the whole suit it was cut from
 	if (limb) {
 		int row = int(zmax + 0.5) - 1;
 		vec4 l0 = texelFetch(limbs, ivec2(0, row), 0);
@@ -574,6 +579,12 @@ void fragment() {
 		ldepth = int(l0.y + 0.5) % 1000;            // and over that, its row of skins + 1
 		skin = int(l0.y + 0.5) / 1000 - 1;
 		lcut = ivec2(l0.zw);
+		vec4 part = texelFetch(limbs, ivec2(7, row), 0);
+		joint = part.x > 0.0;
+		if (joint) {
+			lfrom = ivec3(texelFetch(limbs, ivec2(6, row), 0).xyz);
+			lupto = ivec3(part.xyz);
+		}
 	}
 	float cutz = 1e6;
 	if (vcol.a < 0.495) {
@@ -642,7 +653,7 @@ void fragment() {
 	// ---- ray through the height field ---------------------------------
 	// A point at height z seen at this pixel lies on the ground at p0 + dn * z * tan.
 	vec2 dn = normalize(J * vec2(0.0, 1.0));    // texel direction of "toward the camera"
-	if (limb) dn = vec2(0.0, 1.0);              // never drawn turned
+	if (limb && !joint) dn = vec2(0.0, 1.0);    // never drawn turned; a joint is, the way it faces
 	if (cloth) dn = c1.zw;                      // it knows: at the very corners of a turning quad the derivatives stray
 	float k = view_tan;
 	bool hit = false;
@@ -667,8 +678,8 @@ void fragment() {
 			vec3 o = turn * vec3(a, zmax) + shift;
 			vec3 r = turn * vec3(dir, -1.0 / k);
 			vec3 iv = 1.0 / mix(r, vec3(1e-5), lessThan(abs(r), vec3(1e-5)));
-			vec3 b0 = skin < 0 ? vec3(0.0) : texelFetch(skins, ivec2(4, skin), 0).xyz;
-			vec3 b1 = skin < 0 ? vec3(vec2(size.xy), float(depth)) : texelFetch(skins, ivec2(5, skin), 0).xyz;
+			vec3 b0 = skin < 0 ? vec3(lfrom) : texelFetch(skins, ivec2(4, skin), 0).xyz;
+			vec3 b1 = skin < 0 ? min(vec3(lupto), vec3(vec2(size.xy), float(depth))) : texelFetch(skins, ivec2(5, skin), 0).xyz;
 			vec3 u0 = (b0 - o) * iv;
 			vec3 u1 = (b1 - o) * iv;
 			vec3 lo = min(u0, u1);
@@ -715,7 +726,7 @@ void fragment() {
 				for (int zz = 0; zz < 4; zz++) {
 					int z = z0 - zz;
 					if (over || z < z1 || z < 0) break;
-					int m = cloth ? cloth_vox(TEXTURE, c, z, size, crow, c0, c1) : limb ? limb_vox(TEXTURE, c, z, size, depth, turn, shift, lcut, skin) : vox(TEXTURE, c, z, size);
+					int m = cloth ? cloth_vox(TEXTURE, c, z, size, crow, c0, c1) : limb ? limb_vox(TEXTURE, c, z, size, depth, turn, shift, lcut, skin, lfrom, lupto) : vox(TEXTURE, c, z, size);
 					if (melt > 0.0 && m > 0 && hash(vec2(c) + float(z) * 7.31) < melt) m = 0;
 					if (cutting) {
 						if (w > 0 && float(z) < wall_z) m = m > 0 ? m : int(cell(TEXTURE, c, size).g * 255.0 + 0.5);
@@ -882,21 +893,38 @@ void fragment() {
 
 	if (limb) {
 		// the lie of the surface round here, felt out both near and further off,
-		// so a round body is lit round and its ridges and hollows show
+		// so a round body is lit round and its ridges and hollows show. A joint
+		// feels its four neighbours instead (beside it, then a voxel up), for the
+		// crisp edges every standing model has.
 		vec3 at = vec3(hp, hz) - vec3(sn, 0.0) * 0.5 - vec3(0.0, 0.0, side ? 0.0 : 0.5);
 		vec3 away = vec3(0.0);
 		float full = 0.0;
+		vec4 near = vec4(-4.0);                 // how much higher each neighbour stands
 		for (int i = 0; i < 14; i++) {
 			vec3 o = i < 6 ? vec3(i / 2 == 0 ? 1.0 : 0.0, i / 2 == 1 ? 1.0 : 0.0, i / 2 == 2 ? 1.0 : 0.0) * (i % 2 == 0 ? 2.2 : -2.2)
 				: vec3(i % 2 == 0 ? 1.0 : -1.0, (i / 2) % 2 == 0 ? 1.0 : -1.0, i < 10 ? 1.0 : -1.0) * 3.1;
+			if (joint && i < 8) o = vec3(vec2(AROUND[i % 4]), i < 4 ? 0.0 : 1.0);
 			vec3 s = at + o;
-			if (s.z > 0.0 && limb_vox(TEXTURE, ivec2(floor(s.xy)), int(floor(s.z)), size, depth, turn, shift, lcut, skin) > 0) {
+			if (s.z > 0.0 && limb_vox(TEXTURE, ivec2(floor(s.xy)), int(floor(s.z)), size, depth, turn, shift, lcut, skin, lfrom, lupto) > 0) {
 				away -= o;
 				full += 1.0;
+				if (i < 8) near[i % 4] = i < 4 ? max(near[i % 4], 0.0) : 4.0;
 			}
 		}
 		ao = clamp(1.35 - full / 14.0, 0.25, 1.0);
-		if (dot(away, away) > 0.5) n = normalize(mix(n, normalize(away), 0.72));
+		if (joint) {
+			ao = (side ? mix(ao, 1.0, 0.3) * 0.75 : ao) * (0.5 + 0.5 * clamp((turn * vec3(hp, hz) + shift).z / 10.0, 0.0, 1.0));     // darker toward its foot
+			if (!side) {
+				float e = clamp(1.6 * px, 0.12, 0.3);
+				vec2 tilt = vec2(0.0);
+				if (f.x < e) tilt.x -= near.y < 0.0 ? 1.0 : grid_k;
+				if (f.x > 1.0 - e) tilt.x += near.x < 0.0 ? 1.0 : grid_k;
+				if (f.y < e) tilt.y -= near.w < 0.0 ? 1.0 : grid_k;
+				if (f.y > 1.0 - e) tilt.y += near.z < 0.0 ? 1.0 : grid_k;
+				grad = clamp(vec2(near.x - near.y, near.z - near.w) * 0.5, vec2(-3.0), vec2(3.0));
+				n = normalize(vec3(tilt * 1.1 * smoothstep(0.55, 0.3, px) - grad * 0.55, 1.0));
+			}
+		} else if (dot(away, away) > 0.5) n = normalize(mix(n, normalize(away), 0.72));
 	}
 
 	// albedo
@@ -1056,11 +1084,11 @@ void fragment() {
 	float shadow = 1.0;
 	vec2 q = hp + (side ? sn * 0.05 : vec2(0.0));
 	if (limb) {
-		vec3 s = vec3(hp, hz) + n * 1.6;
-		vec3 to = normalize(vec3(sun_dir.xy * vec2(1.0, 1.0), sun_dir.z));
+		vec3 s = vec3(hp, hz) + (joint ? vec3(sn * 0.05, 0.05) : n * 1.6);
+		vec3 to = normalize(vec3(lt * length(sun_dir.xy), sun_dir.z));
 		for (int i = 1; i <= 16; i++) {
-			s += to * (1.0 + 0.16 * float(i));
-			if (limb_vox(TEXTURE, ivec2(floor(s.xy)), int(floor(s.z)), size, depth, turn, shift, lcut, skin) > 0) { shadow = mix(shade_min, 0.7, float(i) / 16.0); break; }
+			s += to * (1.0 + 0.16 * float(i)) * (joint ? 0.75 : 1.0);
+			if (limb_vox(TEXTURE, ivec2(floor(s.xy)), int(floor(s.z)), size, depth, turn, shift, lcut, skin, lfrom, lupto) > 0) { shadow = joint ? shade_min : mix(shade_min, 0.7, float(i) / 16.0); break; }
 		}
 	}
 	bool unsunned = side && n.z == 0.0 && diff <= 0.0 && dot(sn, lt) <= 0.0;      // a wall facing away from the sun is as dark with a shadow on it as without

@@ -473,7 +473,10 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - personal (gun carry; ready-made heads `HEADS`; face, hair and hat models come from `faces.py` in the voxel pipeline)
 - ground
 - gait
-- tumble (how a slide looks: a person's whole stack of models leant back; also people knocked flat)
+- rig (your suit cut into hips, chest, head, arms and legs and posed by numbers, any armour; sheet: `godot/tools/rig_sheet.gd`)
+- moves (the poses themselves, moment by moment: run, slide, pulling up at a wall)
+- motion (which move is playing, and the blend from one to the next)
+- tumble (people knocked flat: a person's whole stack of models leant back)
 - skid (the slide wherever nobody fights: stations, shops, hangars, base, aboard; pictures: `godot/tools/slide_shot.gd`)
 - rolls (the slide in a fight, once a dodge roll: safe time, getting up, armour weight, clean slides that pay, heavy ones that knock people down)
 - vault (over low things without stopping: sprint into one, or the slide key right in front of it)

@@ -5,8 +5,8 @@ extends RefCounted
 ## draw one; the turns go to the shader in a small table, a row a part
 ## (voxel.gdshader limb_vox).
 
-const ROWS := 230                 # parts on screen at once
-const WIDE := 6
+const ROWS := 340                 # parts on screen at once
+const WIDE := 8
 static var data := PackedFloat32Array()
 static var tex: ImageTexture
 static var n := 0
@@ -36,7 +36,9 @@ static func commit():
 ## box it fits in then, from the model's middle and foot. on: [corner, scale,
 ## box] of the painted hull this is a wing of, so that its pattern runs on over
 ## the wing (shaders/ship_pattern.gdshaderinc), all in the hull's voxels.
-static func keep(size: Vector3, way: Basis, pivot: Vector3, ground := -INF, upto := INF, bent := [], on := []) -> Array:
+## part: [low corner, high corner], from the model's middle and foot: only this
+## much of it is drawn (a joint cut out of a standing person, onfoot/rig.gd).
+static func keep(size: Vector3, way: Basis, pivot: Vector3, ground := -INF, upto := INF, bent := [], on := [], part := []) -> Array:
 	table()
 	var now := Engine.get_process_frames()
 	if now != frame:
@@ -46,6 +48,9 @@ static func keep(size: Vector3, way: Basis, pivot: Vector3, ground := -INF, upto
 		return []
 	var lo := Vector3(-size.x * 0.5, -size.y * 0.5, 0.0) if bent.is_empty() else bent[1] as Vector3
 	var hi := Vector3(size.x * 0.5, size.y * 0.5, size.z) if bent.is_empty() else bent[2] as Vector3
+	if not part.is_empty():
+		lo = part[0]
+		hi = part[1]
 	var big := hi - lo
 	var mid := way * ((lo + hi) * 0.5 - pivot)                  # the model's middle, from the pivot
 	var half := way.x.abs() * big.x * 0.5 + way.y.abs() * big.y * 0.5 + way.z.abs() * big.z * 0.5 + Vector3.ONE
@@ -75,6 +80,9 @@ static func keep(size: Vector3, way: Basis, pivot: Vector3, ground := -INF, upto
 	for i in range(3):
 		data[e + 16 + i] = c[i]
 		data[e + 20 + i] = b[i]
+	for i in range(3):
+		data[e + 24 + i] = lo[i] + (size[i] * 0.5 if i < 2 else 0.0) if not part.is_empty() else 0.0
+		data[e + 28 + i] = hi[i] + (size[i] * 0.5 if i < 2 else 0.0) if not part.is_empty() else 0.0
 	data[e + 19] = float(on[1]) if not on.is_empty() else 0.0
 	dirty = true
 	n += 1
