@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.381.1 (2026-12-27)
+
+- Splitrock, Slake's Kitchens and the Last Call have a little more light on their edges and dim work lamps along their hulls, still dark and moody.
+
 ## v0.381.0 (2026-12-27)
 
 - Your home base has real walls from space: storeys of lit windows under every roof and floors of rooms below the deck.
