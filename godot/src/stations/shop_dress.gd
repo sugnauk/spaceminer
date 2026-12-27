@@ -100,7 +100,7 @@ const SETS := {
 	"guns": [[["smith", "workbench"], 0.14, 0.4], [["rifles", "gunstand"], 0.9, 0.5], [["gunstand"], 0.4, 1.0], [["cases"], 0.98, 1.0], [["cases"], 0.02, 1.0]],
 	"armour": [[["fitter", "workbench"], 0.1, 0.95], [["plates", "lockers"], 0.95, 1.0], [["anvil"], 0.0, 0.3], [["mirror"], 1.0, 0.2], [["cases"], 0.5, 1.0]],
 	"helmets": [[["mirror"], 0.1, 0.3], [["workbench"], 0.95, 0.4], [["armchair"], 0.05, 0.95], [["lockers"], 0.9, 1.0], [["plant"], 1.0, 0.0]],
-	"threads": [[["lounge", "armchair"], 0.9, 0.95], [["mirrors", "mirror"], 0.5, 1.0], [["capes"], 0.1, 0.5], [["plant"], 1.0, 0.3], [["plant"], 0.0, 0.5]],
+	"threads": [[["lounge", "armchair"], 0.9, 0.95], [["mirror"], 1.0, 0.0], [["capes"], 0.1, 0.5], [["plant"], 1.0, 0.3], [["plant"], 0.0, 0.5]],
 	"barber": [[["lounge", "armchair"], 0.75, 0.75], [["shelves", "shelf"], 0.1, 0.35], [["plant"], 0.5, 1.0], [["mirror"], 1.0, 0.1]],
 	"pharmacy": [[["bed"], 0.05, 0.55], [["herbs", "hydro"], 0.95, 0.35], [["waiting"], 0.9, 1.0], [["station"], 0.5, 0.95], [["plant"], 0.0, 1.0], [["bottles"], 0.6, 0.1]],
 	"cafe": [[["lounge", "armchair"], 0.85, 0.5], [["round"], 0.25, 0.35], [["round"], 0.5, 0.95], [["shelf"], 1.0, 0.1], [["plant"], 0.0, 0.2]],
@@ -112,8 +112,8 @@ const SETS := {
 	"outfit": [[["engine", "lathe"], 0.05, 1.0], [["workbench"], 0.95, 0.9], [["worklight"], 0.5, 1.0], [["jack"], 0.0, 0.2], [["chest"], 1.0, 0.2]],
 	"outfit2": [[["drill", "lathe"], 0.9, 1.0], [["ore", "crates"], 0.05, 0.9], [["chest"], 0.0, 0.2], [["worklight"], 1.0, 0.2]],
 	"gear": [[["lathe", "workbench"], 0.05, 0.9], [["power", "chest"], 0.95, 0.95], [["loader"], 1.0, 0.2], [["chest"], 0.0, 0.2], [["crates"], 0.5, 1.0]],
-	"systems": [[["probe", "workbench"], 0.1, 1.0], [["servers"], 1.0, 0.3], [["workbench"], 0.9, 1.0], [["servers"], 0.0, 0.2]],
-	"ordnance": [[["missiles"], 0.05, 0.9], [["cases"], 1.0, 0.2], [["wing", "cases"], 0.9, 1.0], [["barrels"], 0.0, 0.2], [["cases"], 0.5, 1.0]],
+	"systems": [[["probe", "workbench"], 0.1, 1.0], [["servers"], 1.0, 0.3], [["workbench"], 0.9, 1.0], [["chest"], 0.0, 0.2]],
+	"ordnance": [[["missiles"], 0.05, 0.9], [["cases"], 1.0, 0.2], [["wing", "cases"], 0.9, 1.0], [["barrels"], 0.0, 0.2], [["crates"], 0.5, 1.0]],
 	"paint": [[["wing", "bottles"], 0.1, 1.0], [["swatch"], 0.95, 0.9], [["bottles"], 0.0, 0.2], [["worklight"], 1.0, 0.2], [["barrels"], 0.55, 1.0]],
 	"fleet": [[["lounge", "armchair"], 0.05, 0.9], [["model"], 0.95, 0.9], [["shelves", "shelf"], 1.0, 0.1], [["plant"], 0.0, 0.1], [["plant"], 0.6, 1.0]],
 	"modules": [[["lounge", "armchair"], 0.95, 0.9], [["servers"], 0.0, 0.2], [["shelves", "shelf"], 0.05, 0.9], [["plant"], 1.0, 0.1], [["plant"], 0.45, 1.0]],
@@ -151,6 +151,7 @@ static func dress(room, z: int):
 	var taken := _taken(room, z, area)
 	var goods: Array = room.displays.filter(func(d): return int(d.zone) == z).map(func(d): return Rect2(d.p - Vector2(14, 12), Vector2(28, 20)))
 	var n := 0
+	var listed: int = HIVE.size() if own else SETS[id].size()
 	for e in (HIVE if own else SETS[id]) + _small(own, _rug_kind(id)):
 		n += 1
 		if n > ENOUGH + 1 and room.dressed.get(z, []).size() >= ENOUGH:
@@ -158,6 +159,8 @@ static func dress(room, z: int):
 		var fx: float = 1.0 - float(e[1]) if dice % 2 == 1 else float(e[1])
 		var fy: float = float(e[2]) if north else 1.0 - float(e[2])
 		for nm in e[0]:
+			if n > listed and nm != "plant" and nm in room.dressed.get(z, []):
+				continue                  # one of a kind among what fills in
 			var piece: Dictionary = PIECES[nm]
 			var foot := footprint(piece)
 			var p := _place(area, taken, foot, Vector2(fx, fy), goods if piece.has("tall") else [])
@@ -170,7 +173,7 @@ static func dress(room, z: int):
 
 ## For a floor full of goods, where nothing much of its own fitted.
 static func _small(own: bool, kind: String) -> Array:
-	var l: Array = ["growth", "cocoons"] if own else {"mat": ["crates", "chest", "bottles"], "weave": ["plant", "trophy"], "tile": ["plant", "bottles"]}[kind]
+	var l: Array = ["growth", "cocoons", "pantry"] if own else {"mat": ["crates", "chest", "bottles", "barrels", "jack", "cases"], "weave": ["plant", "trophy", "model"], "tile": ["plant", "bottles", "station"]}[kind]
 	var out: Array = []
 	for q in [[0.0, 0.0], [1.0, 1.0], [0.0, 1.0], [1.0, 0.0], [0.3, 1.0], [0.7, 0.0]]:
 		var k := out.size() % l.size()
