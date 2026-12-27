@@ -376,6 +376,10 @@ func _regulars():
 			continue
 		crowd.settle_in(n, by[int(n.regular.nr) % by.size()] if not by.is_empty() else n.p)
 
+## The captains (galaxy/captains.gd) who are about in here.
+func captains_here() -> Array:
+	return g.captains.docked_at(int(g.S.current))
+
 func make_crowd(seed_: int):
 	if den and g.get("routines") != null:      # the outlaw port lives by night (den_day.gd)
 		day = load("res://src/stations/den_day.gd").new(self)

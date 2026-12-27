@@ -7,6 +7,7 @@ extends "res://src/onfoot/pastimes.gd"
 const PLANS := ["ease", "music", "cards", "photo", "fix", "paint", "cards", "fix"]
 const ROUGH := ["cards", "fix"]          # where nobody is on holiday
 const TOWN := ["cards", "music", "fix"]  # and Gallows Rock
+const DeckDay := preload("res://src/stations/deck_day.gd")
 const TILES := 700                       # floor a scene has to itself
 const MOST := 14
 
@@ -19,6 +20,10 @@ func _init(room, seed_: int):
 	if not room.crowd.has_method("path"):
 		return
 	var plan: Array = TOWN if room.den else (PLANS if room.day != null else ROUGH)
+	if room.day is DeckDay:
+		plan = ROUGH if not room.day.way.has("own") else []
+	if plan.is_empty():
+		return
 	grid = room.crowd.has_method("way")
 	for f in range(room.FLOORS.size()):
 		if room.crowd.floors[f].size() < 6:
