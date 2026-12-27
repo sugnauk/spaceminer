@@ -1,11 +1,12 @@
 {
  "name": "vx_gate_ring",
  "voxel": 1.5,
- "w": 178,
- "h": 178,
+ "w": 266,
+ "h": 266,
  "pad": 1,
- "depth": 22,
+ "depth": 26,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

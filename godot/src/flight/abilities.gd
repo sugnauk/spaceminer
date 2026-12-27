@@ -6,7 +6,7 @@ extends RefCounted
 ## Stage 1 built Arc Wave, EMP Burst, Swarm Rockets, Lance Shot, Shield
 ## Overcharge and Vector Dash. Stage 2 (the attack pack) adds Plasma Torpedo,
 ## Gravity Well, Thermal Lance, Ion Net, Shield Ram, Hunter Drones, Nova
-## Burst, Broadside, Overdrive, Mine Trail and Seismic Pulse, plus the combo
+## Burst, Full Salvo, Overdrive, Mine Trail and Seismic Pulse, plus the combo
 ## meter. Stage 3 adds the defence and utility set: Repair Drones, Flak
 ## Screen, Cloak, Decoy Holo, Grav Hook, Drone Wing and Target Painter, and
 ## the ability cards in ship shops (kiosk.gd ability_box()). An ability with
@@ -78,7 +78,7 @@ const DEFS := {
 		"desc": "Three kamikaze drones seek the nearest hostiles and explode."},
 	"nova_burst": {"name": "Nova Burst", "short": "NOV", "kind": "attack", "cd": 60.0, "cost": 0.6, "wind": 1.2, "col": Color("#fff2c0"), "built": true,
 		"desc": "Overload the reactor: a huge blast all round you. Costs 15% hull and all your energy. A last stand."},
-	"broadside": {"name": "Broadside", "short": "BRD", "kind": "attack", "cd": 25.0, "cost": 0.35, "wind": 0.5, "col": Color("#ffd27a"), "built": true,
+	"broadside": {"name": "Full Salvo", "short": "SLV", "kind": "attack", "cd": 25.0, "cost": 0.35, "wind": 0.5, "col": Color("#ffd27a"), "built": true,
 		"desc": "Every turret fires one massive volley to the side with the most hostiles."},
 	"overdrive": {"name": "Overdrive", "short": "OVR", "kind": "attack", "cd": 20.0, "cost": 0.15, "wind": 0.0, "col": Color("#ff5a3a"), "built": true,
 		"desc": "Guns fire 60% faster for 5 s, but weapon heat builds twice as fast."},
@@ -1272,7 +1272,7 @@ func _land(e: Dictionary, s: Dictionary, at: Vector2):
 		"mine":
 			_mine_blast(e)
 
-## Your turrets' damage a second against s (Broadside fires them all).
+## Your turrets' damage a second against s (Full Salvo fires them all).
 func turret_power(s := {}) -> float:
 	return g.ship.gun_dps(g.ship.guns(true), str(s.get("cls", "fighter"))) * g.pilot.weapon_mult()
 

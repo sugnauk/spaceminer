@@ -1,11 +1,12 @@
 {
  "name": "vx_sl_floor_halcyon",
  "voxel": 1.5,
- "w": 50,
- "h": 50,
+ "w": 98,
+ "h": 98,
  "pad": 1,
- "depth": 4,
+ "depth": 5,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }
