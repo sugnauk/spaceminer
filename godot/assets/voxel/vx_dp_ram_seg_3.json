@@ -1,0 +1,13 @@
+{
+ "name": "vx_dp_ram_seg_3",
+ "voxel": 1.5,
+ "w": 82,
+ "h": 168,
+ "pad": 1,
+ "depth": 146,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "mid": 63,
+ "true_shade": true
+}

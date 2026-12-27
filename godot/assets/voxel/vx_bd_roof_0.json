@@ -1,11 +1,13 @@
 {
  "name": "vx_bd_roof_0",
  "voxel": 1.5,
- "w": 134,
- "h": 170,
+ "w": 226,
+ "h": 298,
  "pad": 1,
- "depth": 9,
+ "depth": 6,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "base": 2
 }
