@@ -1,5 +1,5 @@
 extends "res://src/onfoot/powers/power.gd"
-## Kestrel: a hawk of light that hunts with you. It circles over your head and
+## Falconer (key `kestrel`): a hawk of light that hunts with you. It circles over your head and
 ## marks up to three enemies it can see near you (your gun does more to those,
 ## gun_tricks.gd MARK_K). The melee key sends it down on the one nearest your
 ## aim; your hands stay on the gun all the while.

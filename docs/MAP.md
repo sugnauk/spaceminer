@@ -469,7 +469,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - gun_fx → `scene.gfx` (each gun's own muzzle blast, round, hit, recoil and reload; `MOVES`, models `gun_fx.py`)
 - gun_feel → `scene.feel` (recoil, flinches, hit marks, bullet holes, near misses, foes' gun reports; looks and sound only)
 - arc_pairs → `scene.pair` (the energy blade and shield a whole set of Relic armour wakes: `PAIRS`, blocking, cuts, throws, how they feed your gun) + giant_arts → `scene.pair.arts` (what the giants' sets do with theirs: dome, arms, leap, eruption, roots)
-- powers → `scene.might` + `powers/` (what the other whole Relic sets can do, a file a set on `power.gd`: Colossus, Minotaur (`bull`), Vector, Kestrel, Revenant, Oni, Talon, Hive carapace, Great worm)
+- powers → `scene.might` + `powers/` (what the other whole Relic sets can do, a file a set on `power.gd`: Colossus, Minotaur (`bull`), Vector, Falconer, Revenant, Oni, Thornback, Hive carapace, Great worm)
 - foe_tactics → `scene.tactics` (soldiers' bursts, reloads, pinning, flanking, falling back, shouts)
 - gear
 - crate_loot (what mission crates hold: bands, odds per tier)
