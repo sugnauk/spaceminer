@@ -18,7 +18,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models, test_gun_feel, test_rolls, test_skid, test_foe_tactics]
+	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models, test_gun_feel, test_rolls, test_skid, test_motion, test_foe_tactics]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -428,8 +428,24 @@ func test_rolls():
 	room.player.roll_cd = 0.0
 	room.player.since_hit = 99.0
 	ok(not r.at_ease(), "with hostiles about, a slide costs")
+	var run := func() -> Array:        # what half a second of sprinting costs, and how far it takes you
+		room.player.p = home
+		room.player.stam = 50.0
+		room.player.stam_t = room.t
+		Input.action_press("sprint")
+		Input.action_press("move_right" if dir.x > 0.0 else "move_left" if dir.x < 0.0 else "move_down" if dir.y > 0.0 else "move_up")
+		for i in range(25):
+			room.player.since_hit = 99.0
+			room.step_player(0.02)
+		for a in ["sprint", "move_right", "move_left", "move_down", "move_up"]:
+			Input.action_release(a)
+		return [50.0 - float(room.player.stam), room.player.p.distance_to(home)]
+	var hard: Array = run.call()
+	ok(hard[0] > 5.0 and hard[1] > 50.0, "and so does a sprint (%.1f stamina, %.0f units)" % hard)
 	for x in room.enemies:
 		x.dead = true
+	var easy: Array = run.call()
+	ok(easy[0] <= 0.0 and easy[1] > 50.0, "with nobody left you run for free (%.1f, %.0f)" % easy)
 	room.player.stam = 50.0
 	room.roll()
 	ok(r.at_ease() and r.going() and float(room.player.stam) == 50.0 and r.whole() < 0.6, "with nobody after you it is free and quick")
@@ -463,7 +479,44 @@ func test_skid():
 	for i in range(6):
 		sk.lead(Vector2.ZERO, 0.02)
 	ok(not sk.going() and sk.lead(Vector2.RIGHT, 0.02) == Vector2.RIGHT, "a wall stops you, and you walk on")
+	Input.action_press("sprint")
+	for i in range(12):
+		sk.lead(Vector2.RIGHT, 0.02)
+	ok(is_equal_approx(sk.lead(Vector2.RIGHT, 0.02).x, g.personal.SPRINT_MULT), "sprint held: you run")
+	sk.press()
+	ok(sk.lead(Vector2.RIGHT, 0.02).x > sk.FAST, "a slide out of a run is faster")
+	Input.action_release("sprint")
+	for i in range(12):
+		sk.lead(Vector2.RIGHT, 0.02)
+	sk.stop()
+	ok(sk.lead(Vector2.RIGHT, 0.02) == Vector2.RIGHT, "let go, and you walk again")
 	g.exchange._unmount()
+
+## Your joints (rig.gd) and the moves they play (motion.gd): never a jump
+## from one frame to the next, whatever follows what.
+func test_motion():
+	var Rig = load("res://src/onfoot/rig.gd")
+	var o: Dictionary = Rig.joints({})
+	var stands := true
+	for k in o:
+		stands = stands and ((o[k][0] as Vector3) - (o[k][1] as Vector3)).length() < 0.6
+	ok(stands, "with nothing asked, every joint is where it stands")
+	var m = load("res://src/onfoot/motion.gd").new()
+	var was := {}
+	var worst := 0.0
+	var i := 0
+	for step in [["", 0], ["run", 30], ["slide", 21], ["slide", 21], ["run", 20], ["", 20]]:
+		for n in range(int(step[1])):
+			i += 1
+			m.play(step[0], i * 2.6 if step[0] == "run" else float(n) / 21.0, 0.0, 1.0 / 60.0)
+			var q: Dictionary = m.pose()
+			var j: Dictionary = Rig.joints(q)
+			for k in j:
+				if was.has(k):
+					worst = maxf(worst, (j[k][1] as Vector3).distance_to(was[k][1]))
+			was = j
+	ok(worst > 0.5 and worst < 10.0, "run, slide, slide, run, walk without a jump (%.1f)" % worst)
+	ok(m.pose().is_empty(), "and then you stand as ever")
 
 ## Recoil, hits, near misses and their sounds (gun_feel.gd): they answer
 ## what happens and never touch the site's dice.

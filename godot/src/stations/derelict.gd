@@ -1187,9 +1187,10 @@ func step_player(dt: float):
 		if player.moving:
 			var sp: float = SPEED * g.personal.speed_mult() * (0.6 if player.aim else 1.0)
 			# shops stage 3: sprint while you have the stamina for it
-			if not player.aim and want_sprint(raw) and (float(player.get("stam", 0.0)) > 0.0 or g.boosts.free_sprint()):
+			var free: bool = g.boosts.free_sprint() or rolls.at_ease()      # as the slide: it costs only in a fight
+			if not player.aim and want_sprint(raw) and (float(player.get("stam", 0.0)) > 0.0 or free):
 				sp *= g.personal.SPRINT_MULT
-				if not g.boosts.free_sprint():
+				if not free:
 					player.stam = maxf(0.0, float(player.stam) - g.personal.SPRINT_DRAIN * dt)
 					player.stam_t = t
 				player.sprint = true
@@ -1223,11 +1224,7 @@ func want_sprint(raw: Vector2) -> bool:
 		return false
 	if bot != null:
 		return bool(bot.get("sprint"))
-	if g.controls.ui_captures_any():
-		return false
-	if g.controls.by_id.has("sprint") and Input.is_action_pressed("sprint"):
-		return true
-	return (g.controls.device == "pad" or g.touch) and raw.length() > 0.97
+	return g.controls.sprinting(raw)
 
 ## Pay for a dodge out of your stamina. False, and you're told, when there
 ## isn't enough. Somebody without stamina (no "stam") dodges free.
@@ -1285,6 +1282,8 @@ func eat_food() -> bool:
 func in_stance() -> bool:
 	if player.aim or pair.out or might.busy() or player.get("stick_aim", false):
 		return true
+	if rolls.runs() and t - float(player.get("last_shot", -99.0)) > 0.3:
+		return false                   # sprinting: the gun comes down
 	if t - float(player.get("last_shot", -99.0)) < STANCE_T:
 		return true
 	for e in enemies:
@@ -1331,6 +1330,8 @@ func player_pose() -> String:
 	if up:
 		player.out_till = t + OUT_T
 	var hold := "aim" if up else ("low" if float(player.roll) <= 0.0 and gun_out() else "")
+	if rolls.motion.on():                 # your legs are its
+		return "idle" if hold == "" else hold
 	if player.moving and float(player.roll) <= 0.0:
 		var ps := Gait.pose(float(player.walk), true)
 		# gun overhaul: weapon up, you walk with it raised
@@ -1338,6 +1339,8 @@ func player_pose() -> String:
 	return "idle" if hold == "" else hold
 
 func player_bob(pose: String) -> float:
+	if rolls.motion.on() and not pose.begins_with("act:"):
+		return 0.0
 	if rolls.busy():
 		return acts.Tumble.lift(acts.rolled(), rolls.on)
 	if pose.begins_with("act:"):
@@ -4309,7 +4312,7 @@ func draw_room(v):
 		var pose := player_pose()
 		var lift := deck_z + player_bob(pose)
 		rolls.draw(v)
-		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, player_look(), feel.your_kick(), acts.spin())
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, player_look(), feel.your_kick(), acts.spin(), rolls.joints(pose))
 	else:
 		g.personal.draw(v, player.p, float(player.face), deck_z, player.p.y + 0.1, "act:work1:kneel", player_look())
 	pair.draw(v)
