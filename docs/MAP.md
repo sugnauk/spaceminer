@@ -62,7 +62,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `docking` (thruster flames, dust, space door, roof door, entry fire)
 - `titans` + `warbases` + `motherships` + `mother_wrecks` (giant warships, asteroid war bases, motherships)
 - `war_raid` (nerve knots, the hatch into a war base)
-- `sixth_ship` (Act 3: the Oruun ship in the Broodcrown, its roots, lane spires)
+- `sixth_ship` (Act 3: the Oruun ship in the Broodcrown, its roots, lane spires; the ship herself is five lengths drawn as one, `slabs()`)
 - `line_stations` (the old freight line's stations from space, shut and open) + `line_decks` (aboard them: forge, cranes, presses, the line's board, `vx_lw_*`)
 - `dens` (the criminal bases from space) + `lair_decks` (aboard them: vats, stills, drying racks, the boss's table; the hall kit in rust and soot, `_den`) + `lair_yard` (Splitrock: half-cut ships, parts, paint bays, the mooring a job steals from) + `lair_club` (the Last Call: pool, chandelier, piano, the pit's gate, seats and blocks, the bank vault) + `back_room` (couch, speakers, mattress, burning drum)
 - `mother_decks` + `mother_cuts` (aboard them: furniture per fleet; the hull round the decks)
@@ -70,6 +70,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `shield_pylon`
 - `orbital` (satellites and orbital debris)
 - `wreckage` (fireballs, flames, broken flagships)
+- `wrecks` (`vx_wreck_*`: neutral wrecks adrift in space, whole ships drawn and torn)
 - `asteroids` + `kit_rocks` (minable asteroids)
 - `asteroids_rare` (the six odd ones: geode, star heart, swallowed ship, gas, storm, molten; then import and `tools/bake_volumes.gd`)
 - `ores` (loose ore crystals)

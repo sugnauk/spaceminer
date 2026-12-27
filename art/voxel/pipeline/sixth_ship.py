@@ -8,6 +8,7 @@ Run from the repo root, then a Godot import:
 |---|---|
 | vx_sixth_ship | the lost Oruun choir ship, free: a long hull that ends in two tines |
 | vx_sixth_ship_grown | the same hull with four hundred years of the Broodcrown grown over it |
+| ..._c1 to _c4 | the other lengths of those two: slabs() |
 | vx_sixth_binding | the root that holds a singer's vault shut; you cut three |
 | vx_sixth_binding_cut | what is left of one |
 | vx_sixth_veil | a curtain of living hull across the way to the heart |
@@ -27,7 +28,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import finer  # noqa: E402
-import kit_rough as KR  # noqa: E402
 import voxlib as V  # noqa: E402
 
 L = 146.0                                    # half the ship's length
@@ -60,8 +60,53 @@ def tube(m, pts, r, mat, r1=None, only_empty=False):
         g[sel & (g == 0) if only_empty else sel] = V.M[mat]
 
 
+def aged(m, seed, dark=0.3, light=0.3):
+    """Four hundred years on the shell: soft clouds a shade up or down, never specks."""
+    n = finer.noise3(m.g.shape, 22, seed) * 0.7 + finer.noise3(m.g.shape, 6, seed + 1) * 0.3
+    face = m.g != 0
+    p = np.pad(face, 1)
+    face &= ~(p[2:, 1:-1, 1:-1] & p[:-2, 1:-1, 1:-1] & p[1:-1, 2:, 1:-1] & p[1:-1, :-2, 1:-1] & p[1:-1, 1:-1, 2:])
+    lo, hi = np.quantile(n[face], (light, 1 - dark))
+    was = m.g.copy()
+    for a, up, down in (("oru_pale", "ivory", "ivory2"), ("oru_lilac", "oru_lilac2", "oru_plum"), ("oru_lilac2", "oru_pale", "oru_lilac"), ("oru_plum", "oru_lilac", "oru_plum2"), ("gold2", "gold", "ca_brass"),
+                        ("umbra_black", "umbra_black2", "umbra_black"), ("umbra_black2", "umbra_violet", "umbra_black"), ("umbra_violet", "umbra_violet", "umbra_black2")):
+        on = face & (was == V.M[a])
+        m.g[on & (n < lo)] = V.M[up]
+        m.g[on & (n > hi)] = V.M[down]
+    return m
+
+
+def slabs(m, name, n=5):
+    """The ship is too long for one sheet: lengths of her, each no bigger than
+    what is in it. The first is `name` and lists them all ("cuts"), and
+    voxel.gd put() draws them as one."""
+    m.g[:, :, -1] = 0
+    out = []
+    ends = np.linspace(0, m.sx, n + 1).astype(int)
+    for i, (a, b) in enumerate(zip(ends, ends[1:])):
+        b = min(m.sx, b + 2)                                    # laps under the next: end to end shows a dark seam
+        on = m.g[a:b] != 0
+        x, y, z = (np.nonzero(on.any(axis=q))[0] for q in ((1, 2), (0, 2), (0, 1)))
+        x0, x1, y0, y1, z0, z1 = a + x[0], a + x[-1] + 1, y[0], y[-1] + 1, z[0], z[-1] + 1
+        c = V.Model(int(x1 - x0), int(y1 - y0), int(z1 - z0) + 1)
+        c.g = m.g[x0:x1, y0:y1, z0:z1 + 1].copy()
+        c.g[:, :, -1] = 0
+        c.extra = {"fine": 0.5, "true_shade": True}
+        u = V.VOXEL * 0.5
+        out.append((c, [name if i == 0 else "%s_c%d" % (name, i), round(float((x0 + x1 - m.sx) / 2) * u, 2), round(float(m.sy - y0 - y1) / 2 * u, 2), round(float(z0) * u, 2)]))
+    out[0][0].extra["cuts"] = [at for _c, at in out]
+    out[0][0].extra["whole"] = [m.sx + 2, m.sy + 2]              # voxel.gd dims(): the size of all of them
+    out[0][0].anchors = m.anchors
+    size = 0.0
+    for c, at in out:
+        man = c.export(at[0], blend=False, preview=False)
+        size += man["w"] * man["h"] * (man["depth"] + 1) * 4 / 1e6
+    V.write_vox(m.g[::2, ::2, ::2], os.path.join(V.SOURCE, name + ".vox"))       # the whole of her, small, for pictures
+    print(name, "%d lengths, %.1f MB" % (n, size))
+
+
 def hull():
-    m = V.Model(300, 104, 46)
+    m = finer.Model(300, 104, 46)
     x, y, z = np.broadcast_arrays(*m._grid())
     ay = np.abs(y)
     # the belly: one long shell, fullest a third of the way back
@@ -123,14 +168,14 @@ def hull():
 
 
 def ship():
-    return KR.finish(hull(), seed=6, dapple=0.1, light=0.5, keep=("oru_glow", "oru_glow2", "gold"))
+    return aged(hull(), 6, 0.16, 0.2)
 
 
 def grown():
     m = hull()
     x, y, z = np.broadcast_arrays(*m._grid())
     # its lights are nearly out, its shell has gone dark
-    n = finer.noise3(m.g.shape, 26, 11)
+    n = finer.noise3(m.g.shape, 52, 11)
     dark = (m.g != 0) & (n > 0.5)
     glow = np.isin(m.g, [V.M["oru_glow"], V.M["oru_glow2"]])
     m.fill(dark & ~glow, "umbra_violet")
@@ -155,7 +200,7 @@ def grown():
         pts = [(-140 + k * 23, q * (24 + 7 * math.sin(k * 1.1)), 9 + 4 * math.sin(k * 0.8 + q)) for k in range(11)]
         tube(m, pts, 6.5, "umbra_black", 3.5)
         tube(m, [(a, b + q * 4.5, c + 4) for a, b, c in pts], 1.2, "red_glow_dim")
-    return KR.finish(m, seed=7, dapple=0.16, light=0.35, keep=("oru_glow", "oru_glow2", "red_glow", "red_glow_dim"))
+    return aged(m, 7, 0.3, 0.2)
 
 
 def binding(cut=False):
@@ -278,6 +323,9 @@ def main():
     for n, fn in PIECES.items():
         if not want or n in want or n[3:] in want:
             m = fn()
+            if n in ("vx_sixth_ship", "vx_sixth_ship_grown"):
+                slabs(m, n)
+                continue
             man = m.export(n, blend=False, preview=False)
             print(n, "%dx%dx%d" % (m.sx, m.sy, m.sz), man["w"], man["h"])
 
