@@ -70,6 +70,7 @@ const FactionStyle := preload("res://src/factions/faction_style.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const Parts := preload("res://src/art/ship_parts.gd")
 const StreetJobs := preload("res://src/planets/street_jobs.gd")
+const FieldLife := preload("res://src/planets/field_life.gd")
 const FieldJobs := preload("res://src/planets/field_jobs.gd")
 var way_k := 1.0                 # your ship's ramp or stairs: 1 down (you have just come out), 0 away
 var pfly = null                  # v0.181 the flown final approach or lift-off here (pad_fly.gd)
@@ -310,6 +311,8 @@ func setup(game, o := {}):
 			terrain.lamps.append([l, 20.0, 230.0, Color(1.0, 0.42, 0.12), 1.8])
 		if str(map.kind) == "outpost" and contract.is_empty() and giant == null and street == null and bool(site.get("shops", false)) and g.get("routines") != null:
 			outpost_day = true
+	if life == null:
+		life = FieldLife.make(self)      # what they do until you turn up
 	if contract.is_empty() and giant == null and street == null:
 		_small_finds()
 	floor_layer = terrain           # the parent's bake hook is ours now
@@ -1598,6 +1601,8 @@ func _process(dt: float):
 		dealer.step(dt)
 	if street != null and pfly == null:
 		street.step(dt)
+	if life is FieldLife and pfly == null:
+		life.step(dt)
 	if talk != null:
 		var hush: bool = leaving or modal != null or pfly != null or driving()
 		talk.step(dt, player.p, npcs, hush or near is Dictionary)
@@ -1833,9 +1838,9 @@ func pace_mult() -> float:
 
 ## A street job's people know the whole city's streets (street_nav.gd).
 func path_to(a: Vector2, b: Vector2) -> Array:
-	if street == null:
+	if street == null and not life is FieldLife:
 		return super(a, b)
-	var r: Array = street.nav.route(a, b)
+	var r: Array = (street if street != null else life).nav.route(a, b)
 	return r if not r.is_empty() else [b]
 
 func grenade() -> bool:
@@ -2140,6 +2145,8 @@ func update_near():
 		return
 	if street != null and street.near():
 		return
+	if life is FieldLife and life.near():
+		return
 	if dealer != null and dealer.near():
 		return
 	if SiteTwist.near(self):
@@ -2255,6 +2262,8 @@ func interact():
 			games.open(self, near.m)
 		"street":
 			street.use(near)
+		"life":
+			life.use(near)
 		"dealer":
 			dealer.use()
 		"sf_mech":
@@ -2599,6 +2608,8 @@ func draw_room(v):
 		mech.draw(v)
 	if street != null:
 		street.draw(v)
+	if life is FieldLife:
+		life.draw_place(v)
 	for e in enemies:
 		if not e.dead and visible_at(e.p, 30.0):
 			draw_enemy(v, e)
@@ -2813,6 +2824,8 @@ func draw_fx():
 		fauna.hunt.bars(fx_node, vt)
 	if street != null:
 		street.fx()
+	if life is FieldLife:
+		life.fx()
 	if dealer != null:
 		dealer.fx()
 	if survey != null:
@@ -2853,6 +2866,8 @@ func feed_suit():
 		lines.append([objective_text(), Style.GOLD if objective.done else Color("#a7e2d6")])
 		if street != null:
 			lines.append_array(street.hud())
+		if life is FieldLife:
+			lines.append_array(life.hud())
 		lines.append_array(SiteOffer.hud(self))
 		lines.append_array(SiteTwist.hud(self))
 		lines.append_array(SiteRun.hud(self))

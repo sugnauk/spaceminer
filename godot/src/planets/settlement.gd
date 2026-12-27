@@ -23,11 +23,13 @@ extends RefCounted
 ## three shuttles come for them, one after another; each loads only while
 ## nobody hostile stands near it.
 
+const Chores := preload("res://src/planets/job_chores.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Blasts := preload("res://src/art/blasts.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const Dropships := preload("res://src/planets/dropships.gd")
 const T := 24.0
+const HOME_T := 11.0             # s before the first wave they down tools and run in
 const PREP_T := 120.0
 const EVAC_PREP := 45.0
 const LULL_T := 22.0
@@ -97,6 +99,7 @@ var ships: Array = []            # evac: the three shuttles
 var kills := 0
 var boss = null
 var look_t := 0.0
+var chores: Chores               # what they do until then
 var fed := 0                     # top-ups of magazines you have had off the cart
 
 func _init(hub):
@@ -117,8 +120,11 @@ func start():
 	told = roads.duplicate()
 	heavy = "brute" if str(h.m.foe) == "husk" else ("herd" if rng.randf() < 0.45 else "captain")
 	_scouts(tier)
+	chores = Chores.new(h)
 	for i in range(MANY):
 		_settler(i)
+	if not evac:
+		_chores()
 	if evac:
 		for i in range(3):
 			ships.append({"p": tn.shuttles[i], "st": "due", "t": left - 8.0 if i == 0 else 9.0, "k": 0.0, "z": 0.0, "solid": Rect2()})
@@ -164,6 +170,41 @@ func _settler(i: int):
 	m.merge(a, true)
 	folk.append(m)
 
+## Two minutes to go: sacks into the hall, boards on its front, the beds hoed one
+## last time, somebody on the lookout and somebody who has to talk about it.
+func _chores():
+	var d: Vector2 = tn.door
+	var put := func(names: Array) -> Array:
+		var l: Array = s.map.props.filter(func(q): return str(q[0]) in names and (q[1] as Vector2).distance_to(d) < 380.0).map(func(q): return q[1])
+		l.sort_custom(func(a, b): return a.distance_to(d) < b.distance_to(d))
+		return l
+	var piles: Array = put.call(["vx_int_clut_sacks", "vx_int_crates", "vx_int_clut_barrels", "vx_st_logs"])
+	var beds: Array = put.call(["vx_st_beds"])
+	for i in range(3):
+		var from: Vector2 = piles[i] + Vector2(0, 22) if i < piles.size() else d + Vector2(-150.0 + 150.0 * i, 110.0)
+		chores.give(folk[i], "haul", from, d, d + Vector2(-26.0 + 26.0 * i, 16.0))
+	for i in range(2):
+		var at := d + Vector2(-66.0 + 104.0 * i, 6.0)
+		chores.give(folk[3 + i], "fix", at, at + Vector2(0, -30))
+	if beds.is_empty():
+		chores.give(folk[5], "watch", d + Vector2(-40, 70), tn.gates.w)
+	else:
+		chores.give(folk[5], "dig", beds[0] + Vector2(0, 28), beds[0])
+	chores.give(folk[6], "watch", _bell() + Vector2(24, 14), tn.gates.e)
+	chores.give(folk[7], "talk", d + Vector2(-112, 48), d + Vector2(-86, 48))
+	chores.give(folk[8], "talk", d + Vector2(-86, 48), d + Vector2(-112, 48))
+	for a in folk:
+		a.st = "chore"
+		a.home = a.p
+	chores.dog_at(d + Vector2(38, 34))
+
+## Tools down and into the hall.
+func _inside():
+	for a in folk:
+		if str(a.st) in ["idle", "chore"]:
+			chores.drop(a)
+			a.st = "back"
+
 func living() -> int:
 	return folk.reduce(func(n, a): return n + (0 if str(a.st) == "dead" else 1), 0)
 
@@ -180,12 +221,20 @@ func step(dt: float):
 	_send(dt)
 	_turrets(dt)
 	_folk(dt)
+	chores.dog_step(dt)
 	_herd(dt)
 	if evac:
 		_evac(dt)
 	else:
 		match stage:
 			"prep", "lull":
+				if stage == "prep" and left < Chores.DOG_T and str(chores.dog.st) == "lie":
+					# a dog doesn't guess: when a scout got it wrong it barks at the road he missed
+					var k: String = roads[1] if told != roads else roads[0]
+					chores.dog_warn((tn.door as Vector2).lerp(tn.gates[k], 0.45), tn.gates[k])
+					g.notify("The dog runs out and barks at the %s road" % NAMES[k], h.TEAL)
+				if stage == "prep" and left < HOME_T:
+					_inside()
 				if left <= 0.0:
 					_next()
 			"wave":
@@ -206,9 +255,8 @@ func _next():
 	stage = "wave"
 	left = 0.0
 	var tier: int = s.tier_n()
-	for a in folk:
-		if str(a.st) == "idle":
-			a.st = "back"
+	_inside()
+	chores.dog_home()
 	var n := int(SIZE[clampi(tier - 1, 0, 4)]) + wave - 1
 	var last := wave >= waves
 	if last:
@@ -359,6 +407,8 @@ func _folk(dt: float):
 		match str(a.st):
 			"idle":
 				a.moving = false
+			"chore":
+				chores.step(a, dt)
 			"back":
 				if h.walk(a, tn.door, 96.0, dt):
 					a.st = "in"
@@ -960,6 +1010,7 @@ func draw(v):
 			v.put(nm, b.p, float(b.face), float(b.sc), Color(0, 0, 0.6 * float(b.hit), 1), s.ground_lift(b.p) + (absf(sin(float(b.walk) * 0.1)) * 3.0 if float(b.down) < 0.0 else 0.0), b.p.y)
 	for d in ships:
 		_draw_ship(v, d)
+	chores.dog_draw(v)
 	if carry != "":
 		_draw_carried(v)
 
