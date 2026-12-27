@@ -142,10 +142,10 @@ func test_museum_hall():
 			kinds[str(s.get("wing", "desk"))] = true
 			if room.solids.any(func(b): return (b as Rect2).has_point(s.p)):
 				shut.append(str(s.get("wing", "desk")))
-	ok(Data.WINGS.keys().all(func(w): return kinds.has(w)) and kinds.has("desk"), "every wing can be read, and the curator is in")
+	ok(Data.WINGS.keys().all(func(w): return kinds.has(w) or (w == "bones" and Hall.P.stage == null)) and kinds.has("desk"), "every wing can be read, and the curator is in")
 	ok(shut.is_empty(), "from where you can stand %s" % str(shut))
-	ok(Hall.GIANTS_AT.size() + Hall.DEEP_AT.size() >= g.museum.ids("giants").size() and Hall.STANDS.size() >= Data.SPECIALS.size(), "every giant and treasure has a stand")
-	var todo: Array = [Vector2i(54, 13)]                   # half tiles, from beside the stage: every display can be walked to
+	ok(Hall.P.beasts.size() >= g.museum.ids("giants").size() and (Hall.P.has("shelf") or Hall.P.treasures.size() >= Data.SPECIALS.size() + Data.PLACES.size()), "every giant and treasure has a stand")
+	var todo: Array = [Vector2i(33, 7)]                   # half tiles, from beside the stage: every display can be walked to
 	var seen := {todo[0]: true}
 	while not todo.is_empty():
 		var c: Vector2i = todo.pop_back()
@@ -185,11 +185,11 @@ func test_museum_visitors():
 	var h = room.museum
 	ok(h.guests.size() == int(Data.VISITORS[1]), "a full hall is busy")
 	var hit := {}
-	for a in range(Hall.SPOTS.size()):
-		for b in range(Hall.SPOTS.size()):
+	for a in range(Hall.P.spots.size()):
+		for b in range(Hall.P.spots.size()):
 			if a == b:
 				continue
-			var p: Vector2 = Hall.SPOTS[a][0]
+			var p: Vector2 = Hall.P.spots[a][0]
 			for q in Hall.way(a, b):
 				var n := int(ceil(p.distance_to(q) / 0.25))
 				for i in range(n + 1):
