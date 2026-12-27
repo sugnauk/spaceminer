@@ -7,6 +7,7 @@ const Weather := preload("res://src/planets/weather.gd")
 const Kit := preload("res://src/planets/ground_kit.gd")
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
+const Glide := preload("res://src/onfoot/glide.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
 const Personal := preload("res://src/onfoot/personal.gd")
 
@@ -18,7 +19,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models, test_gun_feel, test_rolls, test_tackle, test_quick_reload, test_site_doors, test_skid, test_motion, test_foe_tactics]
+	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models, test_gun_feel, test_rolls, test_tackle, test_quick_reload, test_site_doors, test_skid, test_motion, test_glide, test_foe_tactics]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -316,6 +317,44 @@ func test_foe_looks():
 
 ## The slide in a fight (onfoot/rolls.gd): safe while you're down, not while you get
 ## up; a late one pays; armour says how far, and heavy armour bowls people over.
+## The assault walk: planted feet stay put, legs reach no further than they
+## can and never cross, at every speed and in every direction.
+func test_glide():
+	const DT := 1.0 / 60.0
+	for speed in [30.0, 67.0, 112.0]:
+		for deg in [0, 45, 90, 135, 180, 270]:
+			var w := Glide.new()
+			var p := Vector2(50, 50)
+			var skate := 0.0
+			var far := 0.0
+			var apart := 99.0
+			var steps := 0
+			w.step(p, 0.0, DT)
+			for i in range(150):
+				var at := [w.feet[0].at, w.feet[1].at]
+				var down := [w.feet[0].down, w.feet[1].down]
+				p += Vector2.from_angle(deg_to_rad(deg)) * speed * DT
+				w.step(p, 0.0, DT)
+				for k in range(2):
+					if down[k] and w.feet[k].down:
+						skate = maxf(skate, w.feet[k].at.distance_to(at[k]))
+					steps += int(w.feet[k].down and not down[k])
+					far = maxf(far, w.feet[k].at.distance_to(p) / Glide.PX)
+				var f := Vector2.from_angle(w.hips)
+				apart = minf(apart, (w.feet[0].at - w.feet[1].at).dot(Vector2(f.y, -f.x)))
+			var how := " at %d, %d degrees" % [int(speed), deg]
+			ok(steps > 5 and skate < 0.01, "a planted foot stays put" + how)
+			ok(far < 14.0 and apart > 0.0, "the feet stay within reach and never cross" + how)
+			ok(absf(w.hips) <= Glide.TWIST + 0.01, "the waist twists no further than it can" + how)
+			for i in range(60):
+				w.step(p, 0.0, DT)
+			ok(w.feet[0].down and w.feet[1].down and not w.going, "you come to a stop on both feet" + how)
+	var still := Glide.new()
+	still.step(Vector2.ZERO, 0.0, DT)
+	for i in range(90):
+		still.step(Vector2.ZERO, PI * 0.5, DT)
+	ok(absf(angle_difference(still.feet[0].turn, PI * 0.5)) < Glide.LATE, "turn on the spot and your feet step round after you")
+
 func test_rolls():
 	const Rolls := preload("res://src/onfoot/rolls.gd")
 	var gr = g.ground

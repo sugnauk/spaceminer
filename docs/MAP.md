@@ -490,6 +490,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - moves (the poses themselves, moment by moment: run, slide, pulling up at a wall)
 - motion (which move is playing, and the blend from one to the next)
 - tumble (people knocked flat: a person's whole stack of models leant back)
+- glide (the assault walk with the gun up: where the feet and hips go, no drawing)
 - skid (the slide wherever nobody fights: stations, shops, hangars, base, aboard; pictures: `godot/tools/slide_shot.gd`)
 - rolls (the slide in a fight, once a dodge roll: safe time, getting up, armour weight, clean slides that pay)
 - acts (action poses and voxel effects on foot: loot, free, hack, cut, mine, heal, fight)

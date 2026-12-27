@@ -110,6 +110,7 @@ const NAV_FINE := 8.0                 # ship mode: nav cell size, centred on til
 const ZOOM := 3.4
 const SPEED := 112.0
 const STANCE_T := 2.0            # v0.83.1 the weapon stays up this long after a shot
+const SIGHTS_T := 0.15           # hipfire to aimed: bringing the sights to your eye
 const OUT_T := 6.0               # and in your hands, muzzle down, this long after that
 const FIGHT_R := 460.0           # a hostile this close who has seen you keeps it up
 const STANCE_TURN := 22.0        # turn rate towards your aim with the weapon up
@@ -1182,6 +1183,7 @@ func step_player(dt: float):
 	player.aim = might.held(pair.held(player.aim))
 	if player.aim and not aimed:
 		player.aim_t0 = t
+	player.sights = move_toward(float(player.get("sights", 0.0)), 1.0 if player.aim else 0.0, dt / SIGHTS_T)
 	var raw: Vector2 = g.controls.move_vector() if bot == null else bot.move_dir
 	# v0.83.1 the station walk (Gait, as in the exchange and hangar): steps
 	# ease in and out over a beat instead of snapping to full speed, and
@@ -1570,6 +1572,11 @@ func fire() -> bool:
 	shoot(gs)
 	return true
 
+## How far a shot may stray from your aim now, radians either way: wide at the
+## hip (hipfire), tight down the sights, wider the longer you hold the trigger.
+func shot_spread(gs: Dictionary) -> float:
+	return GunMods.scatter(gs, player, t) * SiteOffer.grip(self, gs, true)
+
 ## One round leaves the gun (all its pellets): bullets in the gun's own
 ## style, a muzzle flash, a spent casing, recoil bloom and a screen kick.
 func shoot(gs: Dictionary):
@@ -1577,7 +1584,7 @@ func shoot(gs: Dictionary):
 		return
 	tricks.ready(gs)
 	player.ammo = int(player.ammo) - 1
-	var spread: float = float(gs.spread) * (1.0 + float(player.get("bloom", 0.0))) * GunMods.steady(gs, player, t) * SiteOffer.grip(self, gs, true)
+	var spread := shot_spread(gs)
 	player.bloom = minf(1.8, float(player.get("bloom", 0.0)) + float(gs.get("kick", 0.1)))
 	# v0.26 crafted guns: a charge rifle's capacitor fills between shots
 	var dmg := float(gs.dmg)
@@ -4545,6 +4552,7 @@ func draw_fx():
 	draw_ally_fx()
 	draw_combat_fx(func(_p): return lift)
 	draw_captain_fx()
+	draw_cone(lift)
 	SiteBeam.draw_fx(self)
 	SiteFinale.draw_fx(self)
 	if life is SiteLife:
@@ -4736,6 +4744,8 @@ func draw_hud():
 	# crosshair
 	var m := get_viewport().get_mouse_position()
 	hud.draw_arc(m, 8.0, 0.0, TAU, 20, Color(1, 1, 1, 0.8), 1.5)
+	if g.controls.device != "pad" and not g.touch:
+		draw_scatter(m)
 	feel.draw_hud(hud, m)
 	loader.draw(hud, m)
 	tactics.draw_hud(hud)
@@ -4743,8 +4753,29 @@ func draw_hud():
 	if hurt_flash > 0.0:
 		hud.draw_rect(Rect2(Vector2.ZERO, vs), Color(1, 0, 0, 0.18 * hurt_flash))
 
-## For tests: aim at a point and fire one shot.
+## A broken ring round the crosshair, as far out as your shots may stray at that
+## range: wide at the hip, closing as you aim.
+func draw_scatter(m: Vector2):
+	if dead or pair.out or might.busy():
+		return
+	var r := clampf((mouse_room() - player.p).length() * tan(shot_spread(stats())) * world.scale.x, 9.0, 160.0)
+	for i in range(4):
+		var c := PI * 0.5 * i
+		hud.draw_arc(m, r, c - 0.42, c + 0.42, 16, Color(0, 0, 0, 0.45), 5.0)
+		hud.draw_arc(m, r, c - 0.4, c + 0.4, 16, Color(1, 1, 1, 0.85), 2.5)
+
+## On a pad or touch, with no crosshair: the edges of that spread, from the gun.
+func draw_cone(lift: Vector2):
+	if dead or pair.out or might.busy() or not player.get("stance", false) or not (g.controls.device == "pad" or g.touch):
+		return
+	var a := shot_spread(stats())
+	for side in [-a, a]:
+		var d := aim.rotated(side)
+		fx_node.draw_line(player.p + lift + d * 34.0, player.p + lift + d * 90.0, Color(1, 1, 1, 0.45), 1.0)
+
+## For tests: aim at a point, down the sights, and fire one shot.
 func shoot_at(p: Vector2) -> bool:
+	player.sights = 1.0
 	aim = (p - player.p).normalized()
 	player.cool = 0.0
 	return fire()
