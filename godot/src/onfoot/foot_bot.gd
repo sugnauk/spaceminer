@@ -705,7 +705,7 @@ func _think(dt: float):
 			aim_err = rng.randf_range(-0.06, 0.06)
 		aim_dir = Vector2.from_angle(d.angle() + aim_err)
 		var melee: bool = float(room.foe.rate) <= 0.0 and not e.get("ranged", false) or e.has("beast")
-		ads = dist > 150.0 and not melee
+		ads = dist > 70.0 and not melee
 		if dry and use_kit and dist > 26.0:
 			move_dir = _go(e.p, dt)          # nothing left to shoot: fists
 		elif melee and dist < 90.0:

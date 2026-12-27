@@ -788,6 +788,9 @@ func gun_stats(gd: Dictionary) -> Dictionary:
 		base.range = float(base.range) * LM.mult(mk, "range")
 		base.spread = float(base.spread) * LM.mult(mk, "spread")
 	GunMods.apply(base, gd)
+	# whatever steadies the gun steadies it at the hip too
+	var plain := float(WEAPONS.get(str(gd.key), WEAPONS.pistol).spread)
+	base.hip = GunMods.hip_of(WEAPONS.get(str(gd.key), WEAPONS.pistol)) * (clampf(float(base.spread) / plain, 0.4, 1.5) if plain > 0.0 else 1.0)
 	if int(base.mag) >= 5:               # a couple of rounds a load stays a couple
 		base.mag = ceili(float(base.mag) * (1.0 + perk("mag")))
 	return base

@@ -676,6 +676,8 @@ func test_mod_fight():
 	GunMods.put_on(gd, "farglass")
 	s = room.stats()
 	ok(GunMods.steady(s, {"aim": true, "aim_t0": 10.0}, 10.0) > GunMods.steady(s, {"aim": true, "aim_t0": 10.0}, 11.0) * 2.0, "the Farglass takes a moment to settle")
+	var hip := GunMods.scatter(s, {}, 0.0)
+	ok(hip > GunMods.scatter(s, {"aim": true}, 0.0) * 5.0 and hip > 0.12, "hipfire goes wide, the sights bring it in (%.2f)" % hip)
 	GunMods.put_on(gd, "lamp")
 	ok(room.SiteDark.reach(room) > room.SiteDark.BEAM_LEN * 1.4 and bool(room.stats().laser), "the lamp reaches further and has a laser")
 	gd.erase("mods")

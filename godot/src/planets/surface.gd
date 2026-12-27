@@ -2844,6 +2844,7 @@ func draw_shade():
 func draw_fx():
 	var vt: float = vox.view_tan
 	draw_combat_fx(func(p): return Vector2(0, -(GUN_H + ground_lift(p)) * vt))
+	draw_cone(Vector2(0, -(GUN_H + ground_lift(player.p)) * vt))
 	Dropships.fx(self, vt)
 	if depth != null:
 		depth.fx(fx_node, vt)
