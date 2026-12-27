@@ -1,11 +1,12 @@
 {
  "name": "vx_sd_sh_rib_v2",
  "voxel": 1.5,
- "w": 36,
- "h": 10,
+ "w": 70,
+ "h": 18,
  "pad": 1,
- "depth": 40,
+ "depth": 76,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }
