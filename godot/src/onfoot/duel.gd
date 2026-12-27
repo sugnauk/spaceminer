@@ -177,6 +177,11 @@ func setup():
 			e = x
 	if e.is_empty():
 		return
+	if s.mission.has("spoils"):              # dead already, and you went down before you got out
+		s.enemies.erase(e)
+		e = {}
+		s.objective.done = true
+		return
 	# a planet or a war base says where its arena is: {r, holes: the tiles that
 	# shut, up}. A derelict's is its goal room.
 	var own: Dictionary = s.duel_ground() if s.has_method("duel_ground") else {}

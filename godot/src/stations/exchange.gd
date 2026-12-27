@@ -70,6 +70,7 @@ const OruunQuarter := preload("res://src/stations/oruun_quarter.gd")
 const POOL := "vx_or_basin"     # the Oruun quarter's pool, baked apart from the floor
 const Folk := preload("res://src/onfoot/folk.gd")
 const Spots := preload("res://src/arcade/spots.gd")
+const Shelter := preload("res://src/stations/pet_shelter.gd")
 
 const T := 24.0                 # tile size (wu)
 const V := 1.5                  # wu per voxel
@@ -182,6 +183,7 @@ var roster = null               # who works here, by name (roster.gd)
 var regulars = null             # those who are always here and know you (regulars.gd)
 var moves := RoomMoves.new()    # machines and furniture that move
 var pets = null                 # its cats and dogs (station_pets.gd)
+var shelter = null              # where you adopt one, in some stations (pet_shelter.gd)
 var fun = null                  # music, cards, repairs on the deck (station_pastimes.gd)
 var npcs: Array = []            # the crowd (crowd.npcs; kept for older callers)
 var desk_p := Vector2.INF       # the rescue desk (onfoot/crew.gd), and its floor
@@ -1449,6 +1451,8 @@ func _process(dt: float):
 	crowd.step(dt, fl)
 	if pets != null:
 		pets.step(dt)
+	if shelter != null:
+		shelter.step(dt)
 	if fun != null:
 		fun.step(dt)
 	moves.step_all(dt, player.p, crowd.floors[fl].filter(func(n): return not bool(n.get("moving", false))).map(func(n): return n.p), g.settings.get("motion", false), g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
@@ -1563,6 +1567,8 @@ func update_near():
 	if near == null and games != null and not games.near(player.p).is_empty():
 		var m: Dictionary = games.near(player.p)
 		near = {"kind": "tram", "p": m.p, "machine": m, "title": g.arcade.title(m.kind).to_upper(), "what": "Have a go"}
+	if near == null and shelter != null and fl == 0:
+		near = shelter.near(player.p)
 	if near == null and jukebox != null and jukebox.close():
 		near = {"kind": "tram", "p": jukebox.p, "jukebox": true, "title": "JUKEBOX", "what": "Choose what the bar hears"}
 	if fl == 0 and player.p.distance_to(gate_point()) < 34.0 and has_hall():
@@ -1704,6 +1710,9 @@ func interact():
 	var d: Dictionary = near
 	if d.has("machine"):
 		games.open(self, d.machine)
+		return
+	if d.has("shelter"):
+		shelter.open()
 		return
 	match str(d.get("kind", "")):
 		"person":
@@ -1959,6 +1968,8 @@ func draw_room(v):
 	moves.draw_seen(v)
 	if games != null:
 		games.draw(v, view_rect, floor_z, t)
+	if shelter != null and fl == 0:
+		shelter.draw(v)
 	if jukebox != null:
 		jukebox.draw(v)
 	shop_signs.draw(v, t0, still)

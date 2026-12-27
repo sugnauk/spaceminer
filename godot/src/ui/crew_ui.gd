@@ -272,6 +272,7 @@ class Signs extends Control:
 	var g
 	var room
 	var desk: Control
+	var shelter: Control
 	var them: Control
 	var tags: Array = []
 
@@ -281,6 +282,7 @@ class Signs extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 		desk = _tag("RESCUE DESK", Crew.GOOD)
+		shelter = _tag("ANIMAL SHELTER", Color("#e0a060"))
 		them = _tag(str(room.meet.who.get("name", "")).to_upper(), Color("#ffce69"))
 		for i in range(4):
 			tags.append(_tag("Looking for a ship", Crew.COL))
@@ -303,6 +305,10 @@ class Signs extends Control:
 		desk.visible = false
 		if not busy and room.desk_p != Vector2.INF and int(room.desk_fl) == int(room.fl) and (room.desk_p as Vector2).distance_to(room.player.p) < SEEN * 1.6:
 			_put(desk, room.desk_p, 34.0)
+		var sh = room.get("shelter")
+		shelter.visible = false
+		if not busy and sh != null and int(room.fl) == 0 and (sh.p as Vector2).distance_to(room.player.p) < SEEN * 1.6 and not (room.near is Dictionary and room.near.has("shelter")):
+			_put(shelter, sh.p, 34.0)
 		them.visible = false
 		if not busy and room.meet.here() and (room.meet.p as Vector2).distance_to(room.player.p) < SEEN * 2.0:
 			_put(them, room.meet.p, 46.0)

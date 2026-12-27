@@ -44,7 +44,7 @@ func test_boss_table():
 		if not Tactics.GUNS.has(str(d.gun)):
 			missing.append(str(d.gun))
 	ok(missing.is_empty(), "every boss has a real set, gun, region and a fall %s" % str(missing))
-	ok(Bosses.odds(2) == [0.4, 0.15] and Bosses.odds(5) == [0.5, 0.25], "40% armour and 15% gun, up to 50% and 25% on Elite")
+	ok(Bosses.TABLE.keys().all(func(k): return k in g.once.ORDER), "and each is on the list of those you kill once")
 
 ## Everything personal.gd asks of the voxel layer, the boss's pen answers too:
 ## one missing name and a named boss isn't drawn at all.
@@ -58,6 +58,11 @@ func test_boss_pen():
 	ok(seen.has("put") and seen.has("begin_group"), "the person drawing code was read")
 	for k in seen:
 		ok(pen.has_method(k) or k in ["length"], "a boss's pen can %s" % k)
+	re = RegEx.create_from_string("[^\\w.]v\\.([a-z_]+)[^\\w(]")      # and what it reads
+	for m in re.search_all(src.substr(src.find("\nfunc draw("))):
+		if not seen.has(m.get_string(1)):
+			seen[m.get_string(1)] = true
+			ok(pen.get_property_list().any(func(q): return str(q.name) == m.get_string(1)), "a boss's pen has %s" % m.get_string(1))
 
 func test_boss_contracts():
 	var b = g.bosses
@@ -83,18 +88,13 @@ func test_boss_contracts():
 	ok(pic != null and str(pic.look.torso) == "oni", "the contract carries their picture")
 	pic.free()
 	ok(b.portrait({"type": "bounty"}, Vector2(200, 200)) == null, "an ordinary bounty has none")
-	# after a win it comes back now and then, never while you're on it
-	b.st().wins = {"ivy": 1}
-	var n := 0
-	for i in range(200):
-		n += 0 if b.offer(si).is_empty() else 1
-	ok(n > 60 and n < 140, "after a win the contract is back about half the time (%d of 200)" % n)
+	# dead is dead: tests_once.gd
 	g.ground.st().active = got[0]
 	ok(range(40).all(func(_i): return b.offer(si).is_empty()), "not while you're on it")
 	g.ground.st().active = {}
 	var pay0: float = b.make("ivy", si).reward
 	own_all("ivy")
-	ok(b.all_won("ivy") and float(b.make("ivy", si).reward) > pay0 * 1.6, "with all of it yours, the job pays far more instead")
+	ok(b.all_won("ivy") and float(b.make("ivy", si).reward) > pay0 * 1.6, "with all of it yours already, the job pays far more instead")
 
 func own_all(key: String):
 	for sl in Suits.SLOTS:
@@ -104,31 +104,19 @@ func own_all(key: String):
 func test_boss_drops():
 	var b = g.bosses
 	open_all()
-	var si := system_of("king")
 	var e := {"named": "king"}
-	var tally := {"suit": 0, "gun": 0, "none": 0}
-	for i in range(1200):
-		var its: Array = b.spoils(e, {"tier": 5})
-		tally.none += 1 if its.is_empty() else 0
-		for it in its:
-			tally[str(it.k).split(":")[0]] += 1
-	ok(absi(int(tally.suit) - 600) < 70 and absi(int(tally.gun) - 300) < 60 and int(tally.none) > 350, "drops are luck: %s of 1200 wins" % str(tally))
-	# one roll a contract, whatever you do
 	var m := {"tier": 5}
-	var w0: int = b.wins("king")
 	var first: Array = b.spoils(e, m)
-	ok(range(20).all(func(_i): return b.spoils(e, m) == first) and b.wins("king") == w0 + 1, "a second trip can't roll again")
+	ok(first.size() == 4 and ["helmet", "torso", "legs"].all(func(sl): return first.any(func(it): return str(it.k) == "suit:%s:dread" % sl)) and first.any(func(it): return str(it.k).begins_with("gun:energy")), "the whole set and the gun, every time %s" % str(first))
+	ok(b.spoils(e, m) == first and b.wins("king") == 1, "a second trip finds what you left")
 	# never a piece you have
 	g.personal.grant("helmet", "dread")
 	g.loadout.locker()["suit:legs:dread"] = 1
-	var seen := {}
-	for i in range(200):
-		for it in b.spoils(e, {"tier": 5}):
-			seen[str(it.k)] = true
-	ok(seen.has("suit:torso:dread") and not seen.has("suit:helmet:dread") and not seen.has("suit:legs:dread"), "only pieces you don't have drop %s" % str(seen.keys()))
+	var some: Array = b.spoils(e, {"tier": 5}).map(func(it): return str(it.k))
+	ok(some.has("suit:torso:dread") and not some.has("suit:helmet:dread") and not some.has("suit:legs:dread"), "only what you don't have %s" % str(some))
 	g.loadout.locker().erase("suit:legs:dread")
 	own_all("king")
-	ok(range(60).all(func(_i): return b.spoils(e, {"tier": 5}).is_empty()), "nothing twice")
+	ok(b.spoils(e, {"tier": 5}).is_empty(), "nothing twice")
 	ok(b.spoils({}, {"tier": 5}).is_empty(), "nobody else drops any of it")
 
 ## Each boss on their own ground, fought in armour with their own gun.
