@@ -1,13 +1,13 @@
 extends SceneTree
 ## Dev tool: several screenshots of one station in one run, much quicker
 ## than station_shot.gd once each.
-##   xvfb-run godot --path godot -s res://tools/station_tour.gd -- out_dir SYSTEM_KEY floor:x:y[:zoom[:secs]] ... (secs: how long the place has been running, for things that move)
+##   xvfb-run godot --fixed-fps 60 --path godot -s res://tools/station_tour.gd -- out_dir SYSTEM_KEY floor:x:y[:zoom[:secs]] ... (secs: how long the place has been running, for things that move)
 ## x and y are tiles on that floor (a station has one, 0); zoom 1 is what you see in
 ## the game, 0.3 takes in
 ## most of a station; floor:busy stands you in its thickest crowd,
 ## floor:mixed[:zoom] by humans, Oruun and Thessil who are together,
 ## floor:fest[:zoom[:secs[:south]]] at a festival's ground (TOUR_FEST=song or bloom),
-## floor:shop:<zone>[:zoom] on that shop's floor (guns, armour, ...) or before the first prop of a model (vx_int_vending). Add "bench" to print frame times too. NOHUD=1 hides the
+## floor:shop:<zone>[:zoom] on that shop's floor (guns, armour, ...) before the first prop of a model (vx_int_vending) or the great piece (wonder). Add "bench" to print frame times too. NOHUD=1 hides the
 ## screen furniture.
 
 var game: Node
@@ -19,6 +19,7 @@ var at := -1
 var since := 0
 var t0 := 0
 var bench := false
+var hold := Vector2.INF           # the camera stays here (before a great piece, its top would be off the screen)
 var zoom0 := 0.0                # the station's own zoom
 
 func _initialize():
@@ -35,6 +36,9 @@ func _initialize():
 			var z := float(q[3]) if q.size() > 3 else 1.0
 			stops.append([int(q[0]), -1.0, -1.0, 1.0] if q[1] == "busy" else [int(q[0]), -2.0, 0.0, float(q[2]) if q.size() > 2 else 1.0] if q[1] == "mixed" else [int(q[0]), -3.0, float(q[4]) if q.size() > 4 else 0.0, float(q[2]) if q.size() > 2 else 1.0] if q[1] == "fest" else [int(q[0]), q[2], 0.0, z] if q[1] == "shop" else [int(q[0]), float(q[1]), float(q[2]), z])
 			stops[-1].append(float(q[4]) if q.size() > 4 else -1.0)
+	# nothing is drawn but the last frames before each picture: many times quicker without a graphics card.
+	# Run with --fixed-fps 60, or the undrawn frames take no time in the game
+	RenderingServer.render_loop_enabled = bench
 	root.size = Vector2i(320, 180)      # small until the first stop: docking is slow to draw
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -93,6 +97,9 @@ func _process(_dt: float) -> bool:
 		g.exchange.to_concourse()
 		return false
 	since += 1
+	if hold != Vector2.INF:
+		room.cam = hold
+	RenderingServer.render_loop_enabled = bench or (at >= 0 and since >= 3)
 	if at >= 0 and since == 6:
 		t0 = Time.get_ticks_usec()
 	if at >= 0 and since < (26 if bench else 8):
@@ -114,6 +121,7 @@ func _process(_dt: float) -> bool:
 		OS.kill(OS.get_process_id())
 		return true
 	var n: Array = stops[at]
+	hold = Vector2.INF
 	if n[0] != room.fl:
 		room.enter_floor(n[0])
 	if n[1] is String and n[1].begins_with("vx_"):          # floor:shop:<model>: before the first of that prop
@@ -121,6 +129,11 @@ func _process(_dt: float) -> bool:
 		print("%s: %d of them" % [n[1], l.size()])
 		room.player.p = l[0][1] + Vector2(0, 30.0) if not l.is_empty() else room.player.p
 		n[1] = hash(n[1]) % 1000
+		n[2] = 0
+	elif n[1] is String and n[1] == "wonder":               # floor:shop:wonder: before the station's great piece
+		room.player.p = room.wonders.list[0].p + Vector2(0, 118.0)
+		hold = room.player.p - Vector2(0, 130.0)
+		n[1] = 7
 		n[2] = 0
 	elif n[1] is String:
 		var r: Rect2 = room.shop_rect(preload("res://src/stations/shop_items.gd").zone_index(n[1]))

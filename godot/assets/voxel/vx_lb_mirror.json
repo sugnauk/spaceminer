@@ -1,18 +1,19 @@
 {
  "name": "vx_lb_mirror",
  "voxel": 1.5,
- "w": 30,
- "h": 30,
+ "w": 58,
+ "h": 58,
  "pad": 1,
- "depth": 22,
+ "depth": 43,
  "volume_atlas": true,
  "anchors": {
   "lights": [
    [
     0.0,
-    17.25
+    15.75
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }
