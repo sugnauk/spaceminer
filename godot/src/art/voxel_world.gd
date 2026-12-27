@@ -200,6 +200,7 @@ func draw_layer(v):
 			else:
 				draw_struct(v, b)
 	g.universe.draw_voxel(v, wi)
+	g.explore.draw_voxel(v, wi)
 	g.salvage.draw_voxel(v, wi)
 	g.watch.draw_voxel(v, wi)
 	g.drops.draw_voxel(v, wi)
@@ -211,6 +212,7 @@ func draw_layer(v):
 	g.combat_view.draw_voxel(v, wi)
 	g.trade.draw_voxel(v, wi)
 	g.ffx.draw_voxel(v, wi)
+	g.jrings.draw_voxel(v)
 	if g.exchange != null:
 		g.exchange.draw_voxel(v, wi)
 	if g.get("traffic") != null:

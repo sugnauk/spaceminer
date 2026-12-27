@@ -320,7 +320,6 @@ func debrief(o: Dictionary) -> String:
 
 ## The distress beacon on the planet view.
 func draw(d, wi: int):
-	var ci = d.ci
 	var k := 1.0 / maxf(0.3, g.zoom)
 	for o in g.S.contracts.active:
 		if str(o.get("mtwist", "")) != "distress" or not bool(o.get("tw_on", false)) or str(o.get("tw_end", "")) != "" or int(o.get("planet", -1)) != wi:
@@ -330,9 +329,9 @@ func draw(d, wi: int):
 			continue
 		var col := Color("#ffd27a")
 		var pulse := fmod(g.time * 0.8, 1.0)
-		ci.draw_arc(p, DISTRESS_R * pulse, 0, TAU, 40, Color(col, 0.7 * (1.0 - pulse)), 2.0 * k)
-		ci.draw_arc(p, DISTRESS_R, 0, TAU, 48, Color(col, 0.25), 1.5 * k)
-		ci.draw_circle(p, 3.0 * k, col)
+		g.jrings.pulse(p, DISTRESS_R, pulse, col)
+		g.jrings.ring(p, DISTRESS_R, Color(col, 0.25))
+		g.jrings.buoy(p, col, 1.0)
 		d.label(p + Vector2(0, -DISTRESS_R - 10.0 * k), "DISTRESS CALL", col, 12)
 
 ## The on-foot debrief line ("" when nothing happened).
