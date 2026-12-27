@@ -1,6 +1,6 @@
 """Galaxy at Large: the LANDMARKS on the stations' decks, in half-size blocks
 (stations/station_marks.gd lays them out): the dry dock's crane and staging,
-the clans' breaker's yard and the hive's brewing vats. The same pieces, sizes
+the clans' breaker's yard, the gardens, the hive's brewing vats, hatchery and cradle. The same pieces, sizes
 and places as the coarse ones station_marks.py used to draw, with their real
 parts: lattice, plates, chain links, planks, hoses.
 
@@ -21,6 +21,12 @@ z = up; the camera sees top and SOUTH faces), kept in cells of half a voxel
 | vx_sm_scaffold_l, _r | 32x22x104 | staging along a hull, its two halves |
 | vx_sm_scrap, _v2 | 56x42x28 | scrap heap |
 | vx_sm_claw | 56x26x68 | the yard's grab crane |
+| vx_sm_clamp, vx_sm_clamp_top | 72x40x51 each | the cradle's grown arm, leans to +x, its lower and upper half |
+| vx_sm_eggs, _v2 | 46x40x30 | a clutch of eggs |
+| vx_sm_rib, vx_sm_pane | 10x30x60, 32x4x34 | greenhouse rib and glazed wall |
+| vx_sm_bed, _v2.._v4 | 52x28x30 | growing beds: vegetables, fruit trees, flowers, palms |
+| vx_sm_lawn, _v2, _v3 | 16x16x5 | grass, a tile |
+| vx_sm_pond | 60x44x11 | lily pond |
 | vx_sm_vat_l, _r, vx_sm_vat_v2_l, _r | 43 and 42 x84x94 | brewing vat, red and green, its two halves |
 
 A sheet is at most 16384 wide, (2 x width + 2) x (2 x height + 2): hence the
@@ -37,7 +43,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import finer  # noqa: E402
-from wonder_kit import Fine  # noqa: E402
+from wonder_kit import Fine, crown  # noqa: E402
 
 M = finer.M
 TAU = math.tau
@@ -660,13 +666,328 @@ def build_vat(v):
     return m
 
 
+def build_eggs(v):
+    """A clutch: veined shells in a nest of woven root, one of them opened."""
+    m = model(46, 40, 32)
+    X, Y, Z = m._grid()
+    rnd = random.Random(80 + v)
+    m.fill((np.hypot(X / 21, Y / 18) < 1) & (Z < 1.5), "umbra_black2")
+    for ring, (rx, ry, z) in enumerate(((20, 17, 1.6), (20.5, 17.4, 3.6), (19.4, 16.4, 5.2))):       # three turns of the nest
+        for t in range(2):
+            old = None
+            for k in range(49):
+                a = k * TAU / 48
+                w = 0.9 * math.sin(a * 7 + t * math.pi + ring)
+                q = ((rx + w) * math.cos(a), (ry + w) * math.sin(a), z + 0.9 * math.cos(a * 7 + t * math.pi + ring))
+                if old:
+                    m.bar(old, q, 1.35 - ring * 0.2, ("umbra_black", "umbra_violet")[(ring + t) % 2])
+                old = q
+    m.fill(Z < 0.5, "umbra_black2", only_solid=True)
+    spots = [(-10, 6, 1.0), (2, 9, 1.25), (12, 5, 0.95), (-3, -2, 1.1), (9, -6, 0.9), (-13, -6, 0.85)]
+    for i, (x, y, q) in enumerate(spots):
+        q *= rnd.uniform(0.9, 1.1)
+        shell = ((X - x) / (6 * q)) ** 2 + ((Y - y) / (5.6 * q)) ** 2 + ((Z - 10 * q) / (10 * q)) ** 2
+        a = np.arctan2(Y - y, X - x)
+        m.fill(shell < 1, "red2" if (i + v) % 3 else "st_wine")
+        net = np.abs(np.sin(a * 2.5 + 0.9 * np.sin(Z * 0.45 + i))) < 0.10
+        m.fill((shell < 1) & (shell > 0.72) & net, "red_dark")
+        m.fill((shell < 1) & (shell > 0.72) & net & (Z < 9 * q) & (Z > 4 * q), "red_glow_dim")
+        if (i + v) % 4 == 1:                                 # this one has hatched: petals of shell round the wet inside
+            m.fill((shell < 1) & (Z > (14.5 + 1.6 * np.sin(a * 5)) * q), 0)
+            m.fill((shell < 0.62) & (Z > 9 * q), 0)
+            m.fill((shell < 0.62) & (Z > 8 * q) & (Z < 9 * q), "red_glow_dim")
+            m.ellipsoid((x, y, 9 * q), (1.8, 1.6, 1.0), "red_glow")
+        else:
+            m.dot(x, y, 19.6 * q, "red_glow", 0.7)
+    m.soft = False
+    return m
+
+
+def build_clamp():
+    """The cradle's grown arm: ringed like a spine, sinews up its back, three
+    claws that close on the hull. It leans to +x."""
+    m = model(72, 40, 102)
+    X, Y, Z = m._grid()
+    n = 1.8
+    t = np.clip(Z / 94.0, 0, 1)
+    cx = (-12 + 26 * t ** 2.2 - 3 * np.sin(t * math.pi)) * n
+    ring = (Z % 11.5) / 11.5
+    w = (6.6 - 4.2 * t) * n + 1.5 * np.sin(ring * math.pi) ** 0.6
+    d = np.hypot((X - cx) / w, (Y / (w * 0.82)))
+    m.fill(np.hypot(X + 18, Y * 1.05) < 17.5 - Z * 1.2, "umbra_black2")
+    m.fill((d < 1) & (Z < 95), "umbra_black")
+    m.fill((d < 1) & (Z < 95) & (ring < 0.14), "umbra_violet")
+    m.fill((d < 1) & (d > 0.86) & (Z < 90) & (ring > 0.3) & (ring < 0.8) & (np.abs(Y) < 1.6) & (X > cx), "red_glow_dim")
+    m.fill((d < 1) & (d > 0.86) & (ring > 0.45) & (ring < 0.6) & (np.abs(np.abs(Y) - w * 0.45) < 1.2), "red_dark")
+
+    def spine(z):
+        q = z / 94.0
+        return (-12 + 26 * q ** 2.2 - 3 * math.sin(q * math.pi)) * n, (6.6 - 4.2 * q) * n
+    for s in (-1, 1):                                        # sinews
+        old = None
+        for z in range(3, 90, 4):
+            c, r = spine(z)
+            q = (c - r * 0.75, s * r * 0.62, z)
+            if old:
+                m.bar(old, q, 1.3, "st_wine")
+            old = q
+    for k in range(7):                                       # toes
+        a = k * TAU / 7
+        m.bar((-18 + math.cos(a) * 12, math.sin(a) * 12, 4), (-18 + math.cos(a) * 17, math.sin(a) * 17.5, 1), 2.2, "umbra_violet", 0.9)
+    c, r = spine(92)
+    m.ellipsoid((c + 1, 0, 93), (7, 7, 5), "st_wine")
+    for s in (-1, 0, 1):
+        old = (c + 2, s * 4, 94)
+        for k in range(1, 8):
+            u = k / 7.0
+            q = (c + 2 + 10.5 * math.sin(u * 1.9), s * (4 + 4 * u), 94 - 13 * u * u)
+            m.bar(old, q, 2.0 - 1.4 * u, "umbra_violet" if k < 5 else "st_tooth")
+            old = q
+    m.dot(c + 1, 0, 98, "red_glow", 1.0)
+    m.soft = False
+    return m
+
+
+# ================================================================== gardens
+
+
+LEAFY = ("leaf2", "leaf1", "leaf3")
+
+
+def leaf_on(m, x, y, z, a, long, mat, droop=0.5, wide=0.8):
+    """A leaf out from (x, y, z), arching over."""
+    old = (x, y, z)
+    for k in range(1, 4):
+        u = k / 3.0
+        q = (x + math.cos(a) * long * u, y + math.sin(a) * long * u, z + long * (0.55 * u - droop * u * u))
+        m.bar(old, q, wide * (1.1 - 0.55 * u), mat)
+        old = q
+
+
+def build_rib():
+    """A greenhouse rib: laminated timber in a steel shoe, leaning in over the
+    beds (to -y), a vine up it and a lit line under it."""
+    m = model(10, 30, 60)
+    rnd = random.Random(2)
+    m.block(-4.5, 4, 0, 4.5, 15, 2, "rock2", r=1.0)
+    m.block(-3.2, 5.5, 2, 3.2, 14, 7, "opt_iron", r=0.5)
+    for x in (-3.4, 3):
+        for y in (7, 12):
+            m.box(x, y, 3.5, x + 0.5, y + 1, 4.5, "steel")
+
+    def at(z):
+        return 11 - 22 * (1 - math.cos(z / 57.0 * math.pi / 2))
+    X, Y, Z = m._grid()
+    c = 11 - 22 * (1 - np.cos(np.clip(Z, 0, 57) / 57.0 * math.pi / 2))
+    slope = 1.0 + 0.9 * np.clip(Z / 57.0, 0, 1) ** 2
+    on = (np.abs(X) < 1.8) & (np.abs(Y - c) < 2.0 * slope) & (Z > 4) & (Z < 58)
+    m.fill(on, "ivory2")
+    m.fill(on & (np.abs(np.abs(X) - 0.9) < 0.3), "ter_path")
+    m.fill((np.abs(X) < 0.6) & (Y < c - 1.8 * slope) & (Y > c - 2.4 * slope) & (Z > 14) & (Z < 56), "neon_amber2")
+    for z in (17, 30, 43, 55):
+        y = at(z)
+        m.box(-2.3, y - 3.2, z, 2.3, y + 3.2, z + 1.5, "gold2")
+    old = None
+    for k in range(40):                                      # the vine
+        z = 6 + k
+        q = (2.0 * math.cos(k * 0.42), at(z) - 2.2 * math.sin(k * 0.42) * 0.9, z)
+        if old:
+            m.bar(old, q, 0.45, "bark2")
+        if k % 2 and k < 38 - rnd.random() * 6:
+            leaf_on(m, q[0], q[1], z, rnd.uniform(0, TAU), rnd.uniform(1.8, 3), LEAFY[k % 3], 0.8)
+        if k % 9 == 4:
+            m.dot(q[0], q[1] - 1, z, "fabric_oat", 0.9)
+        old = q
+    m.soft = False
+    return m
+
+
+def build_pane():
+    m = model(32, 4, 34)
+    m.soft = False
+    rnd = random.Random(4)
+    X, Y, Z = m._grid()
+    m.box(-16, -2, 0, 16, 2, 4.5, "rock2")
+    m.box(-16, -2, 4, 16, 2, 5, "ivory2")
+    for x in range(-14, 16, 7):
+        m.box(x, -2.1, 1, x + 5, -1.5, 3.2, "rock3")
+    m.box(-16, -0.5, 5, 16, 0.5, 33, "glass")
+    m.fill((np.abs(Y) < 0.5) & (Z > 5) & (Z < 33) & ((X + Z * 0.8) % 21 < 2.2), "blue2")
+    for x in (-16, -5.6, 4.8, 15):                           # slim frames, a transom, a vent ajar
+        m.box(x, -1, 5, x + 1, 1, 33.5, "ivory2")
+    for z in (14.5, 32.5):
+        m.box(-16, -1, z, 16, 1, z + 1, "ivory2")
+    m.box(-16, -0.9, 23.5, 16, 0.9, 24, "ter_path")
+    m.box(-4, -1.8, 25, 4, -1, 25.5, "gold2")
+    m.box(-0.5, -1.9, 26, 0.5, -1, 28, "gold2")
+    for x in np.arange(-14.5, 15, 1.7):                      # what grows against it
+        h = rnd.uniform(3, 9)
+        m.bar((x, -1.2, 5), (x + rnd.uniform(-1, 1), -1.2, 5 + h), 0.4, "leaf2")
+        for k in range(int(h)):
+            leaf_on(m, x, -1.2, 5.5 + k, rnd.uniform(math.pi, TAU), rnd.uniform(1, 2.0), LEAFY[rnd.randrange(3)], 0.7, 0.6)
+    return m
+
+
+def build_lawn(v):
+    """A tile of grass, mown short; clover and daisies, a few."""
+    m = model(16, 16, 5)
+    m.soft = False
+    rnd = np.random.default_rng(410 + v)
+    m.box(-8, -8, 0, 8, 8, 1.5, "ter_grass3")
+    n = m.g.shape[0]
+    q = rnd.random((n, n))
+    m.g[:, :, 2] = np.where(q < 0.42, M["ter_grass1"], M["ter_grass3"])
+    tall = (rnd.random((n, n)) < 0.30)
+    m.g[tall, 3] = M["ter_grass1"]
+    tip = tall & (rnd.random((n, n)) < 0.35)
+    m.g[tip, 4] = M["ter_grass2"]
+    r = random.Random(v)
+    for _ in range(v * 2):
+        x, y = r.uniform(-7, 7), r.uniform(-7, 7)
+        c = r.choice(("fabric_oat", "fabric_oat", "ter_flower"))
+        for dx, dy in ((0.5, 0), (-0.5, 0), (0, 0.5), (0, -0.5)):
+            m.box(x + dx - 0.25, y + dy - 0.25, 2.5, x + dx + 0.25, y + dy + 0.25, 3, c)
+        m.box(x - 0.25, y - 0.25, 2.5, x + 0.25, y + 0.25, 3, "ochre")
+    return m
+
+
+def build_bed(v):
+    m = model(52, 28, 30)
+    rnd = random.Random(60 + v)
+    for z, c in ((0, "wood_warm2"), (3.5, "wood_warm")):     # two boards high, corner posts
+        m.box(-26, -14, z, 26, 14, z + 3, c)
+        m.box(-26, -14, z + 3, 26, 14, z + 3.5, "bark")
+    m.box(-24.5, -12.5, 4.5, 24.5, 12.5, 7, 0)
+    m.box(-24.5, -12.5, 4, 24.5, 12.5, 5.5, "ter_soil")
+    for x in (-26, 24):
+        for y in (-14, 12):
+            m.box(x, y, 0, x + 2, y + 2, 8, "bark")
+    for x in (-9, 9):
+        m.box(x - 0.8, -14, 0, x + 0.8, -13.4, 7, "bark")
+    m.bar((-24, 0, 6), (24, 0, 6), 0.45, "war_gun2")         # its drip line
+    if v == 0:                                               # lettuces in front, tomatoes on canes behind
+        for y in (-9, -3.6):
+            for x in range(-21, 22, 6):
+                c = ("leaf3", "leaf1") if (x // 6 + (y > -5)) % 3 else ("umbra_violet", "st_wine")
+                for k in range(9):
+                    leaf_on(m, x, y, 5.5, k * TAU / 9, 2.7, c[k % 2], 0.35, 1.0)
+                m.dot(x, y, 7, c[0], 1.1)
+        for y in (3.4, 9.4):
+            for x in range(-21, 22, 7):
+                h = rnd.uniform(11, 15)
+                m.bar((x, y, 5), (x, y, 7 + h), 0.45, "wood_warm")
+                for k in range(int(h)):
+                    leaf_on(m, x, y, 6 + k, k * 2.4 + x, rnd.uniform(2.0, 3.2), LEAFY[k % 3], 0.75, 0.7)
+                for k in range(3):
+                    a = rnd.uniform(math.pi * 1.1, math.pi * 1.9)
+                    m.dot(x + math.cos(a) * 1.9, y + math.sin(a) * 2.2, 8 + rnd.uniform(0, h - 3), "war_red2" if k else "ochre", 1.05)
+    elif v == 1:                                             # two fruit trees, strawberries under them
+        for x in (-13, 12):
+            m.bar((x, 1, 5), (x + 0.8, 1, 15), 1.5, "bark", 1.0)
+            balls = []
+            for k in range(6):
+                a = k * TAU / 6 + 0.3
+                e = (x + 0.8 + math.cos(a) * 6.2, 1 + math.sin(a) * 5.4, 20 + (k % 2) * 2)
+                m.bar((x + 0.8, 1, 14), e, 0.8, "bark2", 0.4)
+                balls.append((*e, 4.4))
+            balls.append((x + 0.8, 1, 23.5, 4.8))
+            crown(m, rnd, balls, ("leaf2", "leaf2", "leaf1", "leaf3"))
+            for k in range(11):
+                a = k * 2.4
+                m.dot(x + 0.8 + math.cos(a) * rnd.uniform(5, 10), 1 + math.sin(a) * rnd.uniform(4, 8.5), rnd.uniform(16.5, 23), "ochre" if k % 3 else "fabric_rust", 1.15)
+        for k in range(17):
+            x, y = -22 + k * 2.75, -9.5 + 2 * math.sin(k * 2.0)
+            for q in range(5):
+                leaf_on(m, x, y, 5.5, q * TAU / 5 + k, 1.9, LEAFY[(q + k) % 3], 0.5, 0.7)
+            if k % 2:
+                m.dot(x + 0.8, y - 1.6, 6.2, "war_red2", 0.7)
+    elif v == 2:                                             # flowers, in drifts of one kind
+        kinds = (("st_wine", 6, 1.0), ("fabric_oat", 4, 0.9), ("ochre", 5, 0.8), ("umbra_violet", 7, 0.9), ("fabric_rust", 5, 1.0))
+        for k in range(150):
+            x, y = -23 + (k * 0.618 % 1.0) * 46, -11 + (k + 0.5) / 150 * 22
+            c, h, w = kinds[int((x + 24 + y * 0.7 + 2.5 * math.sin(y * 0.5)) / 10) % 5]
+            h = h * rnd.uniform(0.7, 1.1) + max(y, 0) * 0.3
+            m.bar((x, y, 5), (x + 0.4, y, 5.5 + h), 0.4, "leaf2")
+            leaf_on(m, x, y, 6, rnd.uniform(0, TAU), 2.0, LEAFY[k % 3], 0.4, 0.6)
+            for q in range(5):
+                a = q * TAU / 5 + k
+                m.dot(x + 0.4 + math.cos(a) * w, y + math.sin(a) * w, 6 + h, c, 0.55)
+            m.dot(x + 0.4, y, 6.4 + h, "ter_flower" if c != "ochre" else "bark", 0.45)
+    else:                                                    # palms, and broad leaves at their feet
+        for x, h in ((-16, 17), (0, 21), (15, 15)):
+            old = (x, 2, 5)
+            for k in range(1, 7):
+                q = (x + 2 * (k / 6.0) ** 2, 2, 5 + (h - 5) * k / 6.0)
+                m.bar(old, q, 1.25 - 0.08 * k, "bark" if k % 2 else "wood_warm2")
+                old = q
+            for k in range(10):
+                a = k * TAU / 10 + x
+                old = (x + 2, 2, h)
+                for q in range(1, 10):
+                    u = q / 9.0
+                    e = (x + 2 + math.cos(a) * 9 * u, 2 + math.sin(a) * 9 * u, h + 3.6 * math.sin(u * 2.5) - 2.5 * u * u)
+                    m.bar(old, e, 0.45, "leaf2")
+                    for s in (-1, 1):
+                        g = 1.9 * math.sin(u * 2.9) + 0.3
+                        m.bar(e, (e[0] - math.sin(a) * s * g + math.cos(a) * 0.8, e[1] + math.cos(a) * s * g + math.sin(a) * 0.8, e[2] - 0.9), 0.45, LEAFY[1 + (k % 2)])
+                    old = e
+        for x in range(-21, 22, 7):
+            for k in range(8):
+                leaf_on(m, x, -8, 5.5, k * TAU / 8 + x, 4.0, LEAFY[k % 3], 0.35, 1.2)
+            m.bar((x, -8, 6), (x, -8.5, 11), 0.5, "leaf3")
+            m.dot(x, -8.6, 11.4, "fabric_rust", 0.9)
+    m.soft = False
+    return m
+
+
+def build_pond():
+    """A lily pond in a ring of field stones: water that moves, pads, koi."""
+    m = model(60, 44, 11)
+    rnd = random.Random(8)
+    X, Y, Z = m._grid()
+    r = np.hypot(X / 25, Y / 17) * (1 + 0.03 * np.sin(np.arctan2(Y, X) * 5))
+    m.fill((np.hypot(X / 28.6, Y / 20.6) < 1) & (Z < 2.5), "rock3")
+    m.fill((r < 1) & (Z < 4), 0)
+    m.fill((r < 1) & (Z < 1.5), "liq_water")
+    for k in range(38):                                      # the stones, laid close
+        a = k * TAU / 38
+        q = rnd.uniform(0.98, 1.04)
+        m.ellipsoid((math.cos(a) * 26.8 * q, math.sin(a) * 18.8 * q, 2.2), (rnd.uniform(2.2, 2.9), rnd.uniform(1.9, 2.5), rnd.uniform(1.8, 2.8)), ("rock1", "rock4", "rock2", "ore_grey")[k * 7 % 4])
+        if k % 5 == 0:
+            m.ellipsoid((math.cos(a) * 25.2, math.sin(a) * 17.2, 3.2), (2.2, 1.6, 0.9), "ter_moss")
+    for x, y, w in ((-15, 6, 3.4), (-10, 9, 2.4), (-17, -1, 2.6), (13, -7, 3.3), (17, -2, 2.5), (9, -10, 2.2), (6, 9, 3.0), (12, 8, 2.1), (-4, -10, 2.6)):
+        cut = np.cos(np.arctan2(Y - y, X - x) - x) > 0.93      # a pad has a notch
+        m.fill((np.hypot(X - x, Y - y) < w) & ~cut & (Z > 1.5) & (Z < 2), "leaf1")
+        m.fill((np.hypot(X - x, Y - y) < w) & (np.hypot(X - x, Y - y) > w - 0.6) & ~cut & (Z > 1.5) & (Z < 2), "leaf3")
+    for x, y, c in ((-14, 6.4, "fabric_oat"), (13.4, -6.4, "oru_orchid"), (6, 9.2, "fabric_oat")):
+        for ring, (n, w, up) in enumerate(((7, 1.9, 1.0), (5, 1.1, 1.8))):
+            for k in range(n):
+                a = k * TAU / n + ring
+                m.bar((x, y, 2.2), (x + math.cos(a) * w, y + math.sin(a) * w, 2.4 + up), 0.6, c, 0.4)
+        m.dot(x, y, 3.6, "ochre", 0.6)
+    for x, y, a, c in ((-6, 3, 0.4, "fabric_rust"), (7, -3, 2.6, "fabric_oat"), (0, -6, -0.5, "fabric_rust"), (2, 5, 3.4, "ochre")):    # koi, just under
+        for k in range(8):
+            u = k / 7.0
+            q = (x + math.cos(a) * u * 5 - math.sin(a) * math.sin(u * 5) * 0.5, y + math.sin(a) * u * 5 + math.cos(a) * math.sin(u * 5) * 0.5)
+            m.fill((np.hypot(X - q[0], Y - q[1]) < 0.95 * math.sin(u * 2.6 + 0.35)) & (Z > 1) & (Z < 1.5), c if k % 4 != 2 else "fabric_oat2")
+    for x, y in ((-20, 9), (-18.5, 10.4), (20, 8.5)):        # reeds
+        for k in range(5):
+            m.bar((x + k * 0.8, y, 1), (x + k * 1.1 - 0.6, y + 0.4, 6.5 + k % 3 * 1.4), 0.4, LEAFY[k % 3])
+    m.soft = False
+    return m
+
+
 MODELS = {"vx_sm_pit": build_pit, "vx_sm_block": build_block, "vx_sm_leg": build_leg, "vx_sm_girder": build_girder, "vx_sm_hoist": build_hoist,
           "vx_sm_scaffold_l": lambda: build_scaffold(-1), "vx_sm_scaffold_r": lambda: build_scaffold(1),
           "vx_sm_scrap": lambda: build_scrap(0), "vx_sm_scrap_v2": lambda: build_scrap(1), "vx_sm_claw": build_claw,
-          "vx_sm_vat": lambda: build_vat(0), "vx_sm_vat_v2": lambda: build_vat(1)}
-TALL = ("vx_sm_leg",)
+          "vx_sm_vat": lambda: build_vat(0), "vx_sm_vat_v2": lambda: build_vat(1),
+          "vx_sm_clamp": build_clamp, "vx_sm_rib": build_rib, "vx_sm_pane": build_pane, "vx_sm_pond": build_pond}
+for _n, _b, _c in (("eggs", build_eggs, 2), ("lawn", build_lawn, 3), ("bed", build_bed, 4)):
+    for _v in range(_c):
+        MODELS["vx_sm_%s%s" % (_n, "_v%d" % (_v + 1) if _v else "")] = lambda b=_b, v=_v: b(v)
+TALL = {"vx_sm_leg": 150, "vx_sm_clamp": 102}     # the layer it is cut at
 HALVES = ("vx_sm_vat", "vx_sm_vat_v2")
-FLAT = ("vx_sm_pit", "vx_sm_block")
+FLAT = ("vx_sm_pit", "vx_sm_block", "vx_sm_lawn")
 
 
 def halves(m, name):
@@ -681,8 +1002,8 @@ def halves(m, name):
 
 
 def storeys(m, name):
-    """Cut across at half its height, the upper one stood on the lower."""
-    cut = 150
+    """Cut across, the upper part stood on the lower."""
+    cut = TALL[name]
     for nm, g in ((name, m.g[:, :, :cut]), (name + "_top", m.g[:, :, cut:])):
         q = model(m.sx / 2.0, m.sy / 2.0, g.shape[2] / 2.0)
         q.g[:] = g
@@ -700,7 +1021,7 @@ def main():
     for n in names:
         m = MODELS[n]()
         for nm, q in (halves(m, n) if n in HALVES else storeys(m, n) if n in TALL else ((n, m),)):
-            if n not in FLAT:
+            if not n.startswith(FLAT):
                 q.extra["true_shade"] = True                 # light passes under arms and beams
             man = q.export(nm, blend=not fast, preview=not fast)
             print(nm, "%dx%dx%d" % (q.sx, q.sy, q.sz), "sheet %dx%d" % (man["w"] * (man["depth"] + 1), man["h"]))

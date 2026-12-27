@@ -153,7 +153,10 @@ func _cradle(r: Rect2, salt: int):
 	_hull("vx_vharr_cruiser", c, -PI * 0.5, z0 - PIT + 14.0, Vector2(pit.size.y * 0.92, pit.size.x * 0.7))
 	for s in [-1.0, 1.0]:
 		for k in range(4):
-			room.add_prop("vx_sm_clamp", Vector2(c.x + s * (pit.size.x * 0.5 - 34.0), pit.position.y + (k + 0.6) * pit.size.y / 4.2), room.HALL_SLOT, 0.0 if s < 0.0 else PI, Vector2.ZERO, z0 - PIT)
+			var p := Vector2(c.x + s * (pit.size.x * 0.5 - 34.0), pit.position.y + (k + 0.6) * pit.size.y / 4.2)
+			var ang := 0.0 if s < 0.0 else PI
+			room.add_prop("vx_sm_clamp", p, room.HALL_SLOT, ang, Vector2.ZERO, z0 - PIT)
+			room.add_prop("vx_sm_clamp_top", p, room.HALL_SLOT, ang, Vector2.ZERO, z0 - PIT + 51.0 * V, p.y + 0.1)
 	for k in [-0.3, 0.0, 0.3]:
 		var p := c + Vector2(0, pit.size.y * k)
 		room.lamp(p)

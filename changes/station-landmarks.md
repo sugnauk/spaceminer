@@ -1,2 +1,5 @@
 bump: patch
-- The dry docks, the Clans' breaker's yard and the Vharr brewing vats inside stations are rebuilt in finer blocks and calmer colours.
+
+- Dry docks, the breaker's yard, brewing vats, gardens, egg clutches and the warship cradle inside stations are drawn in finer detail, in calmer colours
+- Housing, trams, tracks and stops inside stations are finer too: curtains, balconies, washing lines, roof gardens and seats in the trams
+- Station towers and the great listening dish have calmer colours and softer lights
