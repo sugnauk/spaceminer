@@ -20,6 +20,8 @@ extends SceneTree
 ## In the environment: DEEDS=song_home,boss:ivy,giant:stilt story flags, beaten
 ## bosses and giants, to see what they put on the walls (art/aftermath.gd); DRESS=ronin
 ## the armour you wear.
+## us_vend_N, us_stall_N, us_sit_N: you at the Nth vending machine, food stall or seat (onfoot/everyday.gd),
+## with what you bought there at your mouth; SIPS=0 for between two sips, HOLD=can what you have in a seat.
 ## NOHUD=1 hides the screen furniture, UP=3 looks three tiles further up on a deck and BENCH=1 prints how long a
 ## frame takes at each stop.
 
@@ -35,6 +37,8 @@ var places: PackedStringArray
 var at := -1
 var since := 0
 var zoom0 := 0.0
+var last_seat := {}
+var hold_t := 0.0
 
 func _initialize():
 	var args := OS.get_cmdline_user_args()
@@ -135,6 +139,8 @@ func _process(_dt: float) -> bool:
 					stops.append(str(z.id))
 	else:
 		since += 1
+		if str(stops[at]).begins_with("us_"):
+			room.everyday.have_t = hold_t
 		if surface() and not room.terrain.ready_for(room.view_rect, room.vox.view_tan):
 			since = 0
 		if since < 8:
@@ -192,6 +198,21 @@ func _process(_dt: float) -> bool:
 		room.pets.hand.t = 99.0
 		a.petted = 99.0
 	room.cam = room.player.p
+	if s.begins_with("us_"):
+		var e = room.everyday
+		e.rise()
+		e.have = ""
+		if s.begins_with("us_sit"):
+			e.sit({"p": r.position, "face": PI * 0.5 if last_seat.is_empty() else last_seat.face, "up": 0.0 if last_seat.is_empty() else last_seat.get("up", 0.0)})
+			e.have = "vx_act_" + OS.get_environment("HOLD") if OS.has_environment("HOLD") else ""
+		else:
+			game.S.credits = 1e6
+			room.player.p = r.position
+			var th: Dictionary = e.near()
+			print("%s: %s, %s" % [s, e.title(th), e.what(th)])
+			e.use(th)
+		hold_t = e.BEAT * 2.0 - (2.4 if OS.get_environment("SIPS") == "0" else 0.6)
+		room.cam = room.player.p
 	if s.begins_with("fn_"):
 		room.view_rect = Rect2(room.cam - Vector2(300, 200), Vector2(600, 400))
 		for i in range(int(float(OS.get_environment("PLAY")) * 30.0) if OS.has_environment("PLAY") else 90):
@@ -220,6 +241,18 @@ func spot(room, s: String) -> Array:
 			if a.kind == s.trim_prefix("ar_"):
 				return [0, Rect2(a.p + (Vector2(-18, 34) if a.kind == "pool" else Vector2(34, 0) if a.kind == "haul" else Vector2(26, 14)), Vector2.ZERO)]
 		return []
+	if s.begins_with("us_"):
+		if room.everyday.things.is_empty() and room.everyday.benches.is_empty():
+			room.everyday._look()
+		var l: Array = room.everyday.things.filter(func(a): return a.what == s.get_slice("_", 1))
+		if s.begins_with("us_sit"):
+			l = room.everyday.benches if surface() else room.spots[0].filter(func(a): return a.kind == "sit" and a.taken == null)
+		print("%s: %d" % [s, l.size()])
+		if l.is_empty():
+			return []
+		var a: Dictionary = l[int(s.get_slice("_", 2)) % l.size()]
+		last_seat = a
+		return [0, Rect2(a.get("at", a.p), Vector2.ZERO)]
 	if s.begins_with("do_"):
 		var l: Array = room.npcs.filter(func(n): return n.has("rt") and str(n.rt.act) == s.get_slice("_", 1) and str(n.rt.at) != "home")
 		print("%s: %d people, %s" % [s, l.size(), room.npcs.filter(func(n): return n.has("rt")).map(func(n): return n.rt.act)])

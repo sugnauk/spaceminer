@@ -688,6 +688,14 @@ The second peaceful people: broad, green, leaves for hair (stage 2 of 4: people,
 - Tests: group `thessil`. Stills: `kith_shot.gd -- out_dir sow rounds herd blight glasshouse glasshouse:gifts sprig bloom`, the last four one per run.
 - Quarter test: `tools/test.sh rework.test_oruun_quarter`. Shots of every kind of dress with `looks_sheet.gd -- out.png oruun`.
 
+### Vending machines, food stalls and seats
+
+`godot/src/onfoot/everyday.gd`, `scene.everyday` in `exchange.gd` (every station deck) and `surface.gd` (cities, outposts, sites with nobody left to fight). No save data.
+
+- It finds the props that stand there anyway by model: `VENDING`, `STALLS` (what each sells, `[]` for the region's dishes) and, in the streets, `SEATS`. A station's seats are its crowd's `add_spot("sit", ...)` spots; yours is taken out of the crowd's reach while you sit. **A new stall or bench**: one row.
+- Dishes and prices are `personal.gd` `FOODS`; it counts like a meal bought in a shop. The can falls through `room_moves.gd` `sell()`; machines drop nothing for you unpaid.
+- Held things: `actions.py` `vx_act_<can|cup|snack>[_low|_lap]`. Sipping is `act:heal:<legs>:<thing>`, seated too (`vx_act_body_heal_sit`).
+
 ### Arcade machines and pool tables
 
 `godot/src/arcade/`, `g.arcade`, save `S.arcade {best, tried, pool: [won, lost]}`. For fun: free, and they pay nothing.
