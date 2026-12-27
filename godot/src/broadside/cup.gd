@@ -15,7 +15,8 @@ extends RefCounted
 ## State: S.broadside.cup = {n, cur: {n, si, kind, t0, t1, told, field:
 ## [ids, "you" one of them], rounds: [[who came through]...], champ, prize: a
 ## ship id, seed, in: you paid, spoils: [{id, ed}] to choose from, from: whose,
-## seen: {round:player -> who won the match you watched}},
+## seen: {round:player -> who won the match you watched}, rank: yours when
+## you paid, which the prizes keep to},
 ## won: {kind: times}, past: [systems], next: s of play time}.
 ## S.broadside.for_cup: the match under way is one of cup n (0: it isn't).
 
@@ -37,7 +38,8 @@ const TURNS := 4                 # stations that must have had one since
 
 ## wins: in a row, to take it; seats: how many are drawn, the rest is the
 ## champion's match; fee, purse: what you pay, what the winner is paid (the
-## fees together); second: for losing the last match; rare: how rare the ship on
+## fees together); second: for losing the last match (these three for a new
+## pilot; stake() is what they are at your rank); rare: how rare the ship on
 ## the winner's card is (album.gd RARITY); who: they come from these.
 const KINDS := {
 	"dock": {"name": "The Dockside Cup", "wins": 2, "seats": 4, "fee": 200, "purse": 800, "second": 200, "rare": [1, 2], "trophy": "vx_cup_orbit", "luck": 1.4,
@@ -93,6 +95,14 @@ func now() -> float:
 
 func kind() -> Dictionary:
 	return KINDS[cur().kind]
+
+## "fee", "purse" or "second" of this cup: worth the same minutes of work at
+## every rank, as jobs are (payscale.gd). Once you have paid it stays as it was.
+func stake(what: String) -> int:
+	return stake_at(what, int(cur().get("rank", 0)) if bool(cur().in) else g.pay.rank())
+
+func stake_at(what: String, rank: int) -> int:
+	return int(g.pay.grown(float(kind()[what]), 0, rank))
 
 static func chance(a: String, b: String) -> float:
 	return 1.0 / (1.0 + exp(SKILL[People.who(b).level] - SKILL[People.who(a).level]))
@@ -246,7 +256,7 @@ func _over():
 func _call_off():
 	var s := st()
 	if foe() != "":
-		g.S.credits = float(g.S.credits) + int(kind().fee)
+		g.S.credits = float(g.S.credits) + stake("fee")
 		_news("%s at %s is called off. Everybody gets their money back." % [kind().name, where()])
 	s.cur = {}
 	s.next = now() + GAP
@@ -309,12 +319,13 @@ func foe() -> String:
 	return str(l[i ^ 1]) if i >= 0 and l.size() > 1 else ""
 
 func can_enter() -> bool:
-	return phase() == "on" and not bool(cur().in) and round_now() == 0 and int(g.S.credits) >= int(kind().fee)
+	return phase() == "on" and not bool(cur().in) and round_now() == 0 and int(g.S.credits) >= stake("fee")
 
 func enter() -> bool:
 	if not can_enter():
 		return false
-	g.S.credits = float(g.S.credits) - int(kind().fee)
+	g.S.credits = float(g.S.credits) - stake("fee")
+	cur()["rank"] = g.pay.rank()
 	cur().in = true
 	return true
 
@@ -339,8 +350,8 @@ func played(w: int) -> int:
 		_play_out()
 		_news("%s took %s at %s." % [_name(winner()), _low(str(kind().name)), where()])
 		if last:
-			g.S.credits = float(g.S.credits) + int(kind().second)
-		return int(kind().second) if last else 0
+			g.S.credits = float(g.S.credits) + stake("second")
+		return stake("second") if last else 0
 	c.spoils = table.album.spoils(float(kind().luck))
 	c.from = who
 	return _won() if last else 0
@@ -384,13 +395,13 @@ func _play_out():
 func _won() -> int:
 	var c := cur()
 	st().won[c.kind] = int(st().won.get(c.kind, 0)) + 1
-	g.S.credits = float(g.S.credits) + int(kind().purse)
+	g.S.credits = float(g.S.credits) + stake("purse")
 	table.album.give(str(c.prize), "cup")
 	g.decor.grant("cup_" + str(c.kind))
 	_news("A new name on %s: %s wins in a row at %s, and the whole deck on its feet." % [_low(str(kind().name)), _word(int(kind().wins)), where()])
 	_call("won")
 	g.notify("%s is yours. Place the trophy in your ship or your base" % kind().name, COL)
-	return int(kind().purse)
+	return stake("purse")
 
 ## Take one of the three they laid out.
 func take(i: int) -> Dictionary:

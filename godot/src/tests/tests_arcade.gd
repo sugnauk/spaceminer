@@ -17,7 +17,7 @@ func _init(tests):
 	st = preload("res://src/tests/tests_station.gd").new(tests)
 
 func suites() -> Array:
-	return [test_games, test_board, test_pool_rules, test_pool_match, test_touch, test_stations, test_cities]
+	return [test_games, test_board, test_pool_rules, test_pool_match, test_touch, test_stations, test_dens, test_home, test_cities]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -188,9 +188,56 @@ func _spots(room, key: String, what: Callable):
 		var q: Vector2 = a.p + Vector2(0, 28 if a.kind == "pool" else 22)
 		ok(what.call(q) and is_same(room.games.near(q), a), "%s: you can stand at the %s" % [key, a.kind])
 
+## A pool table at every criminal base, and a corner of machines at the casino.
+func test_dens():
+	var ex = g.exchange
+	var all: Array = g.dens.DENS.keys().map(func(k): return [ex.LAIR, g.dens.dock_opts(k), "lair:" + k])
+	for o in all + [[ex.CASINO, g.casino.space.dock_opts(), "casino"]]:
+		if ex.node != null:
+			ex._unmount()
+		g.S.current = int(g.dens.one(str(o[1].get("lair", ""))).get("wi", g.casino.space.wi()))
+		ex._swap(o[0], (o[1] as Dictionary).merged({"wi": g.S.current}, true))
+		_spots(ex.node, o[2], func(q): return not ex.node.blocked(q, 5.0))
+	ex._unmount()
+
+## The ones you buy: placed in your base, they can be played.
+func test_home():
+	var d = g.decor
+	d.st().placed = []
+	d.st().inv = {}
+	var wi: int = g.base.base_wi()
+	g.travel(wi)
+	g.exchange._swap(g.exchange.BASE, {"wi": wi, "home": true, "label": "HOME BASE", "sub": ""})
+	var node = g.exchange.node
+	var ui = node.decor_ui
+	for k in Arcade.PIECES:
+		var id := -1
+		d.grant(k)
+		for r in node.rooms:
+			ui.hroom = int(r.id)
+			for y in range(r.rect.size.y):
+				for x in range(r.rect.size.x):
+					if id < 0:
+						id = d.place(k, ui.space(), x, y, 0, ui.ok_tile)
+			if id >= 0:
+				break
+		ok(id >= 0, "%s goes in your base" % k)
+		var e: Dictionary = d.entry(id)
+		var box: Rect2 = d.solid(e, ui.tiles_of(e))
+		var n = g.arcade.near(ui, box.get_center() + Vector2(0, box.size.y * 0.5 + 8.0))
+		ok(n != null and str(n.game) == Arcade.PIECES[k], "beside it you are asked to play")
+		node.near = n
+		node.interact()
+		ok(node.modal != null, "and it opens")
+		if node.modal != null:
+			node.modal.close()
+		d.st().placed = []
+	d.st().inv = {}
+	g.exchange._unmount()
+
 func test_stations():
 	for key in Spots.AT:
-		if key.begins_with("city_"):
+		if key.begins_with("city_") or key.begins_with("lair:") or key == "casino":
 			continue
 		var room = st._enter(key)
 		_spots(room, key, func(q): return not room.blocked(q, 5.0))

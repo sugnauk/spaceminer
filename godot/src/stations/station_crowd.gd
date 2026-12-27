@@ -980,6 +980,9 @@ func draw(v, f: int):
 		var order: float = room.char_order(p)
 		var mv: bool = n.moving and str(n.state) == "walk"
 		var sit: bool = str(n.state) == "act" and not n.spot.is_empty() and str(n.spot.kind) == "sit"
+		if sit and n.spot.has("up"):         # a stool or a booth, and drawn over what they sit in
+			z += float(n.spot.up)
+			order = maxf(order, float(n.spot.get("over", order)))
 		var walk := float(n.walk)
 		var k: float = room._stair_k(p) if mv and sin(float(n.face)) > 0.3 else -1.0
 		if k >= 0.0:                    # down a flight: feet on its treads
@@ -1039,7 +1042,7 @@ func _plate(n: Dictionary, key: String) -> Dictionary:
 
 ## Asleep in their seat, late at night (one in three of those who sit about).
 func dozes(n: Dictionary) -> bool:
-	return room.day != null and str(n.state) == "act" and not n.spot.is_empty() and str(n.spot.kind) == "sit" and not n.spot.has("food") and not n.has("regular") and not n.has("rt") and not n.has("hail") \
+	return room.day != null and str(n.state) == "act" and not n.spot.is_empty() and str(n.spot.kind) == "sit" and not n.spot.has("food") and not n.spot.has("play") and not n.has("regular") and not n.has("rt") and not n.has("hail") \
 		and int(n.id) % 3 == 0 and Routines.night(room.day.hour()) > 0.6
 
 ## What someone's hands are doing: their spot or queue, who they are talking
@@ -1070,7 +1073,7 @@ func _hands(n: Dictionary, mv: bool) -> String:
 		if not n.q.is_empty():
 			return Folk.doing(who, "talk" if int(n.qi) == 0 else "queue", room.t)
 		if not n.spot.is_empty():
-			return Folk.doing(who, "eat" if n.spot.has("food") else str(n.spot.kind), room.t)
+			return Folk.doing(who, "eat" if n.spot.has("food") else str(n.spot.get("play", n.spot.kind)), room.t)
 	return Folk.doing(who, "idle", room.t)
 
 ## Where they look: at you for a moment as you come by, else about them.

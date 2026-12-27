@@ -165,8 +165,8 @@ func test_traders():
 		for i in range(20):
 			k["st"] = i * 0.1
 			room.t = i * 0.7
-			if not FileAccess.file_exists("res://assets/voxel/vx_vh_trader%s.json" % room.trader_pose(k)):
-				bad.append([st, room.trader_pose(k)])
+			if not FileAccess.file_exists("res://assets/voxel/%s.json" % (room.HiveLook.KEEPER + room.HiveLook.pose(k, room.t))):
+				bad.append([st, room.HiveLook.pose(k, room.t)])
 	ok(bad.is_empty(), "a Vharr trader has a frame for everything it does %s" % [bad])
 	ok(room.roster == null, "and doesn't give a name")
 	var looks: Array = []

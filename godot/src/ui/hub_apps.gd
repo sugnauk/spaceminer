@@ -446,14 +446,14 @@ func build_crew(body: VBoxContainer):
 		var lock: String = rl.hire_lock()
 		var n: int = rl.squad().size()
 		gr.add_child(Page.card(ui, cw, {"px": Vector2(84, 112), "col": Style.ACCENT, "title": "Dropship crew", "tag": "%d/%d" % [n, rl.seats()], "dim": lock != "" and n == 0,
-			"sub": "Fight beside you on foot. ₢%s each per mission." % g.fmt(rl.SQUAD_FEE), "lines": [[lock, Style.DIM]] if lock != "" else [],
-			"acts": [ui.btn("Hire: ₢%s" % g.fmt(rl.SQUAD_FEE), func(): rl.hire(), lock != "", lock, 8)]}.merged(Models.Job._folk(g, "pilot", 7, "rifle"))))
+			"sub": "Fight beside you on foot. ₢%s each per mission." % g.fmt(rl.squad_fee()), "lines": [[lock, Style.DIM]] if lock != "" else [],
+			"acts": [ui.btn("Hire: ₢%s" % g.fmt(rl.squad_fee()), func(): rl.hire(), lock != "", lock, 8)]}.merged(Models.Job._folk(g, "pilot", 7, "rifle"))))
 	var mc = g.get("merc")
 	if mc != null:
 		var wn: int = mc.st().wing.size()
 		gr.add_child(Page.card(ui, cw, {"px": Vector2(110, 80), "col": Style.CYAN, "title": "Wingmen", "tag": "%d/%d" % [wn, mc.WING_MAX], "bar": float(wn) / float(mc.WING_MAX),
-			"sub": "Fighters that fly with you. ₢%s a minute each." % g.fmt(mc.WING_WAGE),
-			"acts": [ui.btn("Hire: ₢%s" % g.fmt(mc.WING_HIRE), func(): mc.hire_wingman(), wn >= mc.WING_MAX or float(g.S.credits) < mc.WING_HIRE, "", 8),
+			"sub": "Fighters that fly with you. ₢%s a minute each." % g.fmt(mc.wing_wage()),
+			"acts": [ui.btn("Hire: ₢%s" % g.fmt(mc.wing_hire()), func(): mc.hire_wingman(), wn >= mc.WING_MAX or float(g.S.credits) < mc.wing_hire(), "", 8),
 				ui.btn("Dismiss", func(): mc.dismiss_wingmen(), wn == 0, "", 8)]}.merged(Models.of("misc", "wing"))))
 	var bs = g.get("base")
 	if bs != null:

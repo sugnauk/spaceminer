@@ -106,6 +106,7 @@ const BASE_FLOORS := [
 ]
 ## Stand-in models for seating and plants. Every spot is also listed in
 ## DECOR_SPOTS so the decor pass can swap in new chairs, tables and plants.
+const HiveLook := preload("res://src/stations/hive_look.gd")
 const DECOR_MODEL := {"table": "vx_decor_table_round", "bench": "vx_decor_bench", "plant": "vx_decor_fern", "planter": "vx_int_planter_big", "seat": "vx_decor_chair_cafe"}
 var decor_model := DECOR_MODEL.duplicate()   # this station's (DECOR_MODEL + its style's decor)
 var VIEW_DEG := FootZoom.VIEW_DEG   # fixed on-foot camera, degrees from straight down
@@ -192,6 +193,7 @@ var white := false           # bright Concord showroom variant
 var region := "colony"
 var rs: Dictionary = {}
 var kit := ""
+var lent := false               # building the one shop on a Swarm station that is let to outsiders (hive_look.gd)
 var lamp_col := LAMP_COL
 var lamp_k := 1.0
 var pool_col := Color(1.0, 0.62, 0.3, 0.24)
@@ -374,6 +376,10 @@ func _regulars():
 			continue
 		crowd.settle_in(n, by[int(n.regular.nr) % by.size()] if not by.is_empty() else n.p)
 
+## The captains (galaxy/captains.gd) who are about in here.
+func captains_here() -> Array:
+	return g.captains.docked_at(int(g.S.current))
+
 func make_crowd(seed_: int):
 	if den and g.get("routines") != null:      # the outlaw port lives by night (den_day.gd)
 		day = load("res://src/stations/den_day.gd").new(self)
@@ -394,6 +400,8 @@ func shop_z(z: int) -> float:
 
 ## Its name and line on the sign.
 func shop_sign(z: int) -> Array:
+	if kit == "hive" and HiveLook.SIGNS.has(str(Items.ZONES[z].id)):
+		return HiveLook.SIGNS[str(Items.ZONES[z].id)]
 	return Items.title(g, z)
 
 ## Floor height without the shops' stages or the terraces.
@@ -403,6 +411,9 @@ func base_z(p: Vector2) -> float:
 func draw_keeper(v, k: Dictionary):
 	if k.has("oruun"):
 		OruunQuarter.draw_keeper(self, v, k)
+	elif kit == "hive" and str(Items.ZONES[k.zone].id) != HiveLook.TRADER:
+		keeper_who(k)
+		HiveLook.draw_keeper(v, k, t, tint(HALL_SLOT))
 	else:
 		keeper_who(k)
 		Folk.keeper(v, k, float(k.z), k.p.y + 0.1, t, player.p)
@@ -518,7 +529,11 @@ func on_stairs(p: Vector2) -> bool:
 ## The hall kit model to use: its regional twin (white in a Concord
 ## showroom, rusted iron in a Clan hold, resin in a Swarm station, gilt in a
 ## free port) where the kit has one.
-func sk(nm: String) -> String:
+func sk(nm: String, p := Vector2.ZERO) -> String:
+	if kit == "hive" and not lent:
+		var own := HiveLook.swap(nm, p, oy(bf))
+		if own != "" and vox.has_sprite(own):
+			return own
 	if is_quarter(bf) and vox.has_sprite(nm + "_" + OruunQuarter.KIT):
 		return nm + "_" + OruunQuarter.KIT
 	if kit != "" and vox.has_sprite(nm + "_" + kit):
@@ -566,13 +581,13 @@ func floor_name(f: int) -> String:
 
 func add_prop(nm: String, p: Vector2, slot: int, ang := 0.0, solid := Vector2.ZERO, lift := -1.0, order = null):
 	var z := floor_z(p) if lift < 0.0 else lift
-	props[bf].append([sk(nm), p, ang, slot, z, p.y if order == null else float(order)])
+	props[bf].append([sk(nm, p), p, ang, slot, z, p.y if order == null else float(order)])
 	if solid != Vector2.ZERO:
 		solids.append(Rect2(p - solid * 0.5, solid))
-		depth.cast(bf, sk(nm), p, solid, z)
+		depth.cast(bf, sk(nm, p), p, solid, z)
 
 func add_static(nm: String, p: Vector2, slot: int, ang := 0.0, lift := 0.0, order := 0.0):
-	statics[bf].append([sk(nm), p, ang, slot, lift, order])
+	statics[bf].append([sk(nm, p), p, ang, slot, lift, order])
 
 func lamp(p: Vector2):
 	lamps[bf].append(p)

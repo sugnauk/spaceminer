@@ -18,6 +18,10 @@ Wine and navy, brass and warm lamps, the same make as the games tables
 | vx_cas_cage_0..1 | the cashier, behind brass bars |
 | vx_cas_stool, vx_cas_lamp, vx_cas_column, vx_cas_rope | what stands about |
 | vx_cas_glass | a tile of the great window |
+| vx_cas_drop_0..3, vx_cas_wall_0..3 | panelling: the face of a step, the outer wall |
+| vx_cas_kerb, vx_cas_rail (and _side), vx_cas_stairs | the edge of the floor, the rails, a flight |
+| vx_cas_booth, vx_cas_planter, vx_cas_house | a booth, a palm, the house's Broadside table |
+| vx_cas_reel_home | the reels to take home (stations/decor.gd) |
 | vx_cas_carpet_0..3, vx_cas_marble, vx_cas_runner | floor tiles |
 """
 import math
@@ -408,6 +412,207 @@ def glass():
     return m
 
 
+# ================================================== the hall's own bones
+# dark wood, brass and velvet, where every other station has plating. Each has
+# the place and the size of the piece of exchange.gd's kit it stands in for.
+
+VELVET = ("st_wine", "red_dark")
+
+
+def panel(m, y, z0, z1, kind):
+    """One bay of panelling with its face at y: a brass bead round velvet (0),
+    the same with buttons (1), a lamp on it (2), or a star let into lacquer (3)."""
+    a, b = VELVET
+    m.box(-8, y, z0, 8, y + 5, z1, "bark2")
+    for x0, x1 in ((-8, -6.5), (6.5, 8)):                     # the stiles, half of one at each side
+        m.box(x0, y - 0.5, z0, x1, y, z1, "wood_warm2")
+    m.box(-8, y - 0.5, z1 - 1, 8, y, z1, "wood_warm2")
+    m.box(-5.5, y - 0.5, z0 + 1, 5.5, y, z1 - 2, "gold2")
+    m.box(-5, y - 0.5, z0 + 1.5, 5, y, z1 - 2.5, a if kind < 3 else "corv_navy2")
+    mid = (z0 + z1) / 2
+    if kind == 1:
+        for i in range(-1, 2):
+            for j in range(-1, 2):
+                if (i + j) % 2 == 0:
+                    m.box(i * 3 - 0.5, y - 1, mid + j * 3.5 - 0.5, i * 3 + 0.5, y - 0.5, mid + j * 3.5, "gold2")
+        for i in (-3, 3):
+            m.box(i - 0.25, y - 0.5, z0 + 2, i + 0.25, y, z1 - 3, b)
+    elif kind == 2:                                           # a shell of brass with the light behind it
+        m.box(-0.5, y - 1.5, mid - 4, 0.5, y - 0.5, mid + 1, "gold2")
+        m.box(-1.5, y - 2, mid, 1.5, y - 0.5, mid + 1, "gold")
+        m.box(-2, y - 2, mid + 1, 2, y - 0.5, mid + 3.5, "lamp_amber")
+        m.box(-2.5, y - 2, mid + 3.5, 2.5, y - 0.5, mid + 4, "gold2")
+    elif kind == 3:
+        x, yy, z = grid(m)
+        face = (yy > y - 0.5) & (yy < y)
+        s = np.sqrt(np.abs(x)) + np.sqrt(np.abs(z - mid) * 0.7)
+        m.fill(face & (s < 1.9), "gold")
+        m.fill(face & (np.abs(np.hypot(x, z - mid) - 3.8) < 0.3), "gold2")
+
+
+def skirt(m, y):
+    m.box(-8, y - 1, 0, 8, y + 5, 2.5, "umbra_black")
+    m.box(-8, y - 1, 2.5, 8, y, 3, "gold2")
+
+
+def drop(kind):
+    """The face of a step in the hall: the panel, and the marble lip of the floor above."""
+    m = new(16, 10, 26)
+    skirt(m, -2.5)
+    panel(m, -2.5, 3, 22, kind)
+    m.box(-8, -3.5, 21.5, 8, 4, 23.5, "corv_navy2")
+    m.box(-8, -4, 22, 8, -3.5, 23, "gold")
+    m.box(-8, -3, 21, 8, -2.5, 21.5, "gold2")
+    return m
+
+
+def wall(kind):
+    """The hall's outer wall, taller, a cornice with a lit line under it."""
+    m = new(16, 10, 34)
+    skirt(m, -2.5)
+    panel(m, -2.5, 3, 27, kind)
+    m.box(-8, -3, 27, 8, 3, 28, "lamp_amber")
+    m.box(-8, -4, 28, 8, 3, 30, "bark2")
+    m.box(-8, -4.5, 30, 8, 3, 31, "gold2")
+    m.box(-8, -4, 31, 8, 3, 32, "umbra_black")
+    return m
+
+
+def kerb(side=False):
+    """Where the floor ends and nothing is beyond it: low, so that you see in."""
+    m = new(6, 16, 6) if side else new(16, 6, 6)
+    a = (lambda u0, w0, z0, u1, w1, z1, c: m.box(w0, u0, z0, w1, u1, z1, c)) if side else (lambda u0, w0, z0, u1, w1, z1, c: m.box(u0, w0, z0, u1, w1, z1, c))
+    a(-8, -2, 0, 8, 2, 3.5, "bark2")
+    a(-8, -2.5, 3.5, 8, 2.5, 4.5, "umbra_black")
+    a(-8, -0.5, 4.5, 8, 0.5, 5, "gold2")
+    return m
+
+
+def rail(side=False):
+    """Brass balusters and a padded rail, as low as the old one."""
+    m = new(6, 16, 10) if side else new(16, 6, 10)
+    a = (lambda u0, w0, z0, u1, w1, z1, c: m.box(w0, u0, z0, w1, u1, z1, c)) if side else (lambda u0, w0, z0, u1, w1, z1, c: m.box(u0, w0, z0, u1, w1, z1, c))
+    a(-8, -1, 0, 8, 1, 0.5, "gold2")
+    for i in range(4):
+        a(-6.5 + i * 4, -0.5, 0.5, -5.5 + i * 4, 0.5, 6, "gold")
+        a(-7 + i * 4, -1, 2.5, -5 + i * 4, 1, 3.5, "gold2")
+    a(-8, -1.5, 6, 8, 1.5, 7.5, "red_dark")
+    a(-8, -1.5, 6, 8, 1.5, 6.5, "gold2")
+    return m
+
+
+def stairs():
+    """Two tiles of a flight: carpet, a brass rod in every step. As steep as vx_int_stairs_wide."""
+    m = new(32, 32, 26)
+    n = 12
+    for i in range(n):
+        y0, z1 = -16 + i * 32 / n, (i + 1) * 2
+        m.box(-16, y0, 0, 16, 16, z1 - 0.5, "bark2")
+        m.box(-16, y0, max(0, z1 - 2), 16, y0 + 0.5, z1 - 0.5, "red_dark")
+        m.box(-16, y0, z1 - 0.5, 16, y0 + 32 / n + 0.5, z1, "st_wine")
+        m.box(-16, y0, z1 - 0.5, 16, y0 + 0.5, z1, "gold2")
+    return m
+
+
+def booth():
+    """A round booth for four: a horseshoe of buttoned velvet, a marble table, a small lamp."""
+    m = new(50, 36, 26)
+    x, y, z = grid(m)
+    d = np.hypot(x, (y - 1) / 0.72)
+    open_ = (y < -3) & (np.abs(x) < -y * 1.3 + 4)             # you slide in from the front
+    a = np.arctan2((y - 1) / 0.72, x)
+    m.fill((d < 23) & (d > 11.5) & ~open_ & (z < 1.5), "gold2")
+    m.fill((d < 23) & (d > 11.5) & ~open_ & (z >= 1.5) & (z < 7), "corv_navy")
+    m.fill((d < 19) & (d > 11) & ~open_ & (z >= 7) & (z < 8.5), "red_dark")
+    m.fill((d < 23) & (d > 18.5) & ~open_ & (z >= 7) & (z < 15 + 2 * (y > 6)), "st_wine")
+    m.fill((d < 19.1) & (d > 18.4) & ~open_ & (z >= 8.5) & (z < 15) & (np.abs(np.mod(a * 6, 1) - 0.5) < 0.08), "red_dark")
+    m.fill((d < 23.4) & (d > 18.2) & ~open_ & (z >= 15 + 2 * (y > 6)) & (z < 16 + 2 * (y > 6)), "gold2")
+    t = np.hypot(x, (y - 0) / 0.72)
+    m.fill((t < 4) & (z < 1.5), "gold2")
+    m.fill((t < 1.2) & (z < 11), "gold")
+    m.fill((t < 8.5) & (z >= 11) & (z < 12), "corv_navy2")
+    m.fill((t < 9) & (t > 8.2) & (z >= 11) & (z < 12), "gold2")
+    m.box(-0.5, 0.5, 12, 0.5, 1.5, 14.5, "gold2")
+    ball(m, (0, 1, 16), 1.8, "lamp_amber")
+    for px, py, c in ((-4, -2, "teal"), (4, -1.5, "copper"), (3, 3, "ivory2")):
+        m.box(px - 0.5, py - 0.5, 12, px + 0.5, py + 0.5, 14, c)
+    chips(m, -3.5, 2.5, 12, 4, "gold")
+    return m
+
+
+def planter():
+    """A palm in a lacquered tub with a brass collar."""
+    m = new(30, 30, 46)
+    x, y, z = grid(m)
+    d = np.hypot(x, y)
+    lathe(m, [0, 2, 10, 13], [5.5, 6, 7.6, 7.8], "corv_navy")
+    for zz in (2, 11.5):
+        m.fill((d < 6.6 + zz * 0.13) & (z >= zz) & (z < zz + 1), "gold2")
+    m.fill((d < 6.8) & (z >= 12) & (z < 13.5), "bark2")
+    rnd = random.Random(3)
+    for k, (px, py, top) in enumerate(((-1.5, 0.5, 33), (1.8, -0.8, 27), (0.2, 2, 23))):
+        m.bar((px, py, 13), (px * 1.6, py * 1.6, top), 0.9, "wood_warm2")
+        for i in range(9):
+            q = i * TAU / 9 + k * 0.5
+            r, pts = rnd.uniform(9, 11.5), []
+            for j in range(7):
+                u = j / 6
+                pts.append((px * 1.6 + math.cos(q) * r * u, py * 1.6 + math.sin(q) * r * u, top + 5.5 * math.sin(u * 2.5) - 5 * u * u))
+            for p, w in zip(pts, pts[1:]):
+                m.bar(p, w, 0.8, "leaf3" if (i + k) % 3 else "leaf2")
+    return m
+
+
+def house():
+    """The house's own Broadside table: two fleets of cards on navy, a brass line between them."""
+    m = new(44, 26, 20)
+    x, y, z = grid(m)
+    d = np.hypot(np.maximum(np.abs(x) - 10, 0), y)
+    for s in (-1, 1):
+        m.block(s * 9 - 4, -5, 0, s * 9 + 4, 5, 2, "gold2", r=2)
+        m.block(s * 9 - 2.5, -3.5, 2, s * 9 + 2.5, 3.5, 11, "bark2", r=1.5)
+    m.fill((d < 11) & (z >= 10) & (z < 11), "gold2")
+    m.fill((d < 11.5) & (z >= 11) & (z < 13), "red_dark")
+    m.fill((d < 9.3) & (z >= 12) & (z < 13.5), "gold")
+    m.fill((d < 8.8) & (z >= 13) & (z < 13.5), "corv_navy")
+    m.box(-15, -0.2, 13, 15, 0.3, 14, "gold2")
+    for i in range(5):                                        # her five lanes, and yours
+        card(m, -13 + i * 5.4, 2, 13.5, i != 3, i % 2 == 0)
+        card(m, -13 + i * 5.4, -6.5, 13.5, i not in (1, 4), i % 2 == 1)
+    chips(m, 17, 2.5, 13.5, 7, "gold")
+    chips(m, 17.5, -2.5, 13.5, 5, "teal")
+    chips(m, -17.5, 1, 13.5, 6, "red")
+    return m
+
+
+def reel_home():
+    """The reels for a captain's own room: narrower, on a brass foot."""
+    m = new(20, 18, 46)
+    foot(m, 5.5, 0)
+    m.bar((0, 1, 3), (0, 1, 13), 1.4, "gold2")
+    m.block(-7, -5, 12, 7, 6, 15, "umbra_black", r=1.5)
+    m.box(-5, -6, 14, 5, -4.5, 15.5, "gold2")
+    chips(m, -1.5, -5.4, 15.5, 2, "gold")
+    m.block(-6.5, -2, 15, 6.5, 6, 33, "red_dark", r=1.5)
+    m.box(-6, -2.5, 19, 6, 0, 29, "gold")
+    m.box(-5.5, -3, 19.5, 5.5, 0, 28.5, "umbra_black")
+    for i in range(3):
+        x0 = -5 + i * 3.5
+        m.box(x0, -3.5, 20, x0 + 3, -2, 28, "ivory")
+        for r in range(3):
+            hot, dim = ROCKS[(i * 2 + r) % 4] if r != 1 else ROCKS[1]
+            m.box(x0 + 0.5, -4, 20.5 + r * 2.7, x0 + 2.5, -3, 22.5 + r * 2.7, hot)
+            m.box(x0 + 0.5, -4, 20.5 + r * 2.7, x0 + 1, -3, 21.5 + r * 2.7, dim)
+    m.box(-5.5, -4.1, 23.9, 5.5, -3.5, 24.3, "neon_red")
+    m.block(-7, -3, 33, 7, 6, 35, "gold2", r=1.5)
+    m.block(-5.5, -1.5, 35, 5.5, 5, 38.5, "red", r=2)
+    m.box(-4, -2, 36, 4, -1, 37.5, "lamp_amber")
+    ball(m, (0, 2, 39.5), 1.6, "neon_red")
+    m.bar((6.5, 1, 20), (8.5, -0.5, 27), 0.6, "steel")
+    ball(m, (8.5, -0.5, 28), 1.4, "red")
+    return m
+
+
 # ================================================================ the floors
 
 
@@ -444,6 +649,11 @@ def tile(kind):
 MODELS = {"vx_cas_orbit": (orbit, 3), "vx_cas_bets": (bets, 0), "vx_cas_redline": (redline, 0), "vx_cas_redline_mine": (lambda: redline(True), 0), "vx_cas_dice": (dice, 0), "vx_cas_dice_mine": (lambda: dice(True), 0), "vx_cas_cloth": (cloth, 0), "vx_cas_cage": (cage, 2),
           "vx_cas_stool": (stool, 0), "vx_cas_lamp": (lamp, 0), "vx_cas_column": (column, 0), "vx_cas_rope": (rope, 0), "vx_cas_glass": (glass, 0),
           "vx_cas_marble": (lambda: tile(4), 0), "vx_cas_runner": (lambda: tile(5), 0)}
+MODELS.update({"vx_cas_kerb": (kerb, 0), "vx_cas_kerb_side": (lambda: kerb(True), 0), "vx_cas_rail": (rail, 0), "vx_cas_rail_side": (lambda: rail(True), 0),
+               "vx_cas_stairs": (stairs, 0), "vx_cas_booth": (booth, 0), "vx_cas_planter": (planter, 0), "vx_cas_house": (house, 0), "vx_cas_reel_home": (reel_home, 0)})
+for _i in range(4):
+    MODELS["vx_cas_drop_%d" % _i] = (lambda v=_i: drop(v), 0)
+    MODELS["vx_cas_wall_%d" % _i] = (lambda v=_i: wall(v), 0)
 for _i in range(3):
     MODELS["vx_cas_reel_%d" % _i] = (lambda v=_i: reel(v), 0)
     MODELS["vx_cas_reel_%d_mine" % _i] = (lambda v=_i: reel_mine(v), 0)

@@ -425,9 +425,10 @@ func _component_loose(h: Dictionary):
 	var msg := "Came loose: %s" % str(part_def(part).name)
 	if rng.randf() < RARE_CHANCE:
 		s.rare = int(s.rare) + 1
-		g.earn(750.0)
+		var tech: float = 750.0 * g.pay.found_mult()
+		g.earn(tech)
 		grant_bp()
-		msg += ". Rare tech inside! +₢750"
+		msg += ". Rare tech inside! +₢%s" % g.fmt(tech)
 	g.notify(msg, Color("#ffd27a"))
 	var cr = g.get("crafting")
 	if cr != null:

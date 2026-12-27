@@ -59,9 +59,10 @@ const STORY := {
 	"kell": ["kell_hammer", "kell_pour", "kell_names"],           # her three phases
 	"helm": ["helm"],
 	"shares": ["shares"],
+	"house": ["house_0", "house_1"],                              # the casino's band; stage 1: you won big (casino_deck.gd)
 }
-const ADD := ["lanes", "heart", "sketh", "lanes_light", "vault", "holt", "lanes_hands", "dock", "kell"]      # stage n plays parts 0 to n together; the others change from one to the next
-const STAGED := ["lanes", "eve", "crown", "heart", "sketh", "held", "home", "trap", "breakaway", "homecoming", "lanes_light", "accord", "vault", "holt", "file", "beacon", "lanes_hands", "round", "thunder", "dock", "kell", "helm", "shares"]
+const ADD := ["lanes", "heart", "sketh", "lanes_light", "vault", "holt", "lanes_hands", "dock", "kell", "house"]      # stage n plays parts 0 to n together; the others change from one to the next
+const STAGED := ["lanes", "eve", "crown", "heart", "sketh", "held", "home", "trap", "breakaway", "homecoming", "lanes_light", "accord", "vault", "holt", "file", "beacon", "lanes_hands", "round", "thunder", "dock", "kell", "helm", "shares", "house"]
 const ONCE := ["home", "trap", "breakaway", "homecoming", "beacon", "shares"]     # played through once, then silence
 const NO_REST := ["brood", "escape", "choice", "hunters"]
 ## Three locked loops each, like THEMES.
