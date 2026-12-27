@@ -2,6 +2,14 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.383.0 (2026-12-27)
+
+- Wrecks in space are rebuilt in finer blocks: torn hulls with decks and frames showing, a freighter with her load drifting out, a courier with one wing.
+- The shield pylons of flagships, motherships and war bases, the moon Selka, the foundry landmark and the sixth ship are in finer blocks too.
+- The great stations have long straight and slanted walls instead of stepped edges, in every station style, and a little more floor along them.
+- You slide along a slanted wall instead of catching on its corners.
+- Posters and graffiti follow the slant.
+
 ## v0.382.0 (2026-12-27)
 
 - Captains and leaders at the end of long missions no longer mark the floor before they strike. Watch their stance and listen; dust and cracks show what they hit.
