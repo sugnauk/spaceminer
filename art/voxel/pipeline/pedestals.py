@@ -1,16 +1,21 @@
-"""The museum's pedestals, one kind for each kind of boss (stations/museum_hall.gd),
-and the outlaws' toy figures (made like trophies.py, from godot/tools/outlaw_pose.gd).
+"""What the museum at your base (stations/museum_hall.gd) needs for its expansions:
+a stand for each kind of boss, the outlaws and captains as toys (made like
+trophies.py, from godot/tools/outlaw_pose.gd), the alcoves, the round floor and
+the big ship shelves of the great hall.
 
-    python3 art/voxel/pipeline/pedestals.py [names...] [--fast]
-    python3 art/voxel/pipeline/pedestals.py --poses /tmp/poses king ... [--fast]
+    python3 art/voxel/pipeline/pedestals.py [models...] [--fast]
+    python3 art/voxel/pipeline/pedestals.py --poses /tmp/poses [who...] [--fast]
 
-  vx_mu_ped_space, _gold     giants of space: the widest, a two-step oval of dark metal, light in its rims
-  vx_mu_ped_outlaw, _gold    outlaws: a slim column, waist high
-  vx_mu_ped_<concord rust vharr>  story bosses: a stepped plinth in their faction's colours
-  vx_mu_out_<who>            an outlaw or story boss as a toy
+  vx_pd_space                giants of space: the widest, a two-step oval of dark metal, light in its rims
+  vx_pd_outlaw               outlaws: a slim column, waist high
+  vx_pd_<concord rust vharr> captains of the last war: a stepped plinth in their faction's colours
+  vx_pd_boss_<who>           an outlaw or captain as a toy, on a piece of their lair (SCENE)
+  vx_mu_<look>_<piece>       as in museum.py, once per look: alcove, bigrack, bigrack_end, rose
+                             (the round floor of the great hall), window (the same with glass)
 
 The giants of planets keep trophies.py's stand. y here is a model's own: front is -y.
 """
+import json
 import os
 import sys
 
@@ -19,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import finer  # noqa: E402
+import museum  # noqa: E402
 import trophies  # noqa: E402
 import voxlib as V  # noqa: E402
 
@@ -30,9 +36,9 @@ def oval(m, w, d, p=2.6):
     return lambda g=0.0: (np.abs(X) / (w / 2 - g)) ** p + (np.abs(Y) / (d / 2 - g)) ** p < 1
 
 
-def plate(m, y, z, w, h, gold):
-    m.box(-w, y - 0.5, z, w, y + 2.5, z + h, "umbra_black" if gold else "steel2")
-    m.box(-w + 0.8, y - 1, z + 0.8, w - 0.8, y, z + h - 0.8, "gold" if not gold else "gold2")
+def plate(m, y, z, w, h):
+    m.box(-w, y - 0.5, z, w, y + 2.5, z + h, "steel2")
+    m.box(-w + 0.8, y - 1, z + 0.8, w - 0.8, y, z + h - 0.8, "gold")
     for k, q in enumerate((0.62, 0.4)):
         m.box(-w * q, y - 1.5, z + h * (0.62 - 0.3 * k) - 0.3, w * q, y - 1, z + h * (0.62 - 0.3 * k) + 0.4, "bark2")
 
@@ -40,12 +46,12 @@ def plate(m, y, z, w, h, gold):
 SPACE = (68, 52, 17)                                     # how wide and deep it is, and how high its top
 
 
-def space(gold=False):
+def space():
     w, d, h = SPACE
     m = finer.Model(w + 4, d + 4, h + 2)
     m.soft = False
     X, Y = K.xy(m)
-    a, b, lip, glow = ("umbra_black", "umbra_black2", "gold2", "lamp_amber") if gold else ("gunmetal2", "gunmetal", "steel2", "lamp_blue")
+    a, b, lip, glow = "gunmetal2", "gunmetal", "steel2", "lamp_blue"
     lo = oval(m, w, d)
     hw, hd = 26.0, 19.0                                  # the upper step is cut to the scene that stands on it
 
@@ -65,18 +71,18 @@ def space(gold=False):
     m.col(hi(0), h - 3, h - 0.5, lip)
     m.col(hi(0.8), h - 1, h, glow)
     m.col(hi(1.6), h - 1, h, "smoke_dark")
-    plate(m, -hd + 0.6, 7.2, 11, 6, gold)
+    plate(m, -hd + 0.6, 7.2, 11, 6)
     return m
 
 
 OUT_H = 21
 
 
-def outlaw(gold=False):
+def outlaw():
     h = OUT_H
     m = finer.Model(30, 30, h + 2)
     m.soft = False
-    a, b, lip, glow = ("umbra_black", "umbra_black2", "gold2", "lamp_amber") if gold else ("bark2", "bark", "brass", "lamp_amber")
+    a, b, lip, glow = "bark2", "bark", "brass", "lamp_amber"
     m.block(-13, -13, 0, 13, 13, 1.5, "gunmetal2", 2)
     m.block(-12, -12, 1.5, 12, 12, 3, lip, 2)
     m.block(-9.5, -9.5, 3, 9.5, 9.5, h - 4, a, 1.5)
@@ -87,10 +93,10 @@ def outlaw(gold=False):
         for t in (-1, 1):
             m.block(s * 9.4 - 0.9, t * 9.4 - 0.9, 3, s * 9.4 + 0.9, t * 9.4 + 0.9, h - 4, lip, 0.8)
     m.block(-11, -11, h - 4, 11, 11, h - 3.5, glow, 2)
-    m.block(-12.5, -12.5, h - 3.5, 12.5, 12.5, h - 0.5, "gunmetal2" if not gold else "gold", 2.5)
+    m.block(-12.5, -12.5, h - 3.5, 12.5, 12.5, h - 0.5, "gunmetal2", 2.5)
     m.block(-12.5, -12.5, h - 1, 12.5, 12.5, h, lip, 2.5)
     m.block(-11.7, -11.7, h - 1, 11.7, 11.7, h, "smoke_dark", 2.2)
-    plate(m, -9.4, 8, 6.2, 5.5, gold)
+    plate(m, -9.4, 8, 6.2, 5.5)
     return m
 
 
@@ -119,17 +125,17 @@ def story(fac):
         for s in (-7, 6.5):
             m.box(s, -d / 2 - 1, top, s + 0.5, -STORY[i + 1][1] / 2, top + 0.5, "gold2")
             m.box(s, -d / 2 - 1.2, 0 if i == 0 else STORY[0][2], s + 0.5, -d / 2 + 0.2, top + 0.5, "gold2")
-    plate(m, -STORY[2][1] / 2 + 0.2, STORY[1][2] + 1.4, 9, 5.5, False)
+    plate(m, -STORY[2][1] / 2 + 0.2, STORY[1][2] + 1.4, 9, 5.5)
     return m
 
 
-DAY = dict(wall="helix_white", wall2="helix_white2", foot="wood_warm", rail="wood_warm2", edge="brass", floor="ivory", floor2="atlas_cream", bed="corv_navy", bed2="corv_navy2")
+BEDS = {"day": ("corv_navy", "corv_navy2"), "night": ("teal2", "corv_navy"), "old": ("red2", "bark2")}      # the lining of the alcoves, the dark of the round floor
 WELL = (9.2, 6.4)                                        # half the round glass floor, in tiles
 
 
-def alcove():
-    """The wall behind one outlaw: an arch lined in deep blue, lit from below, half a column at each side."""
-    s, w = DAY, 68
+def alcove(look):
+    """The wall behind one outlaw: an arch lined in a deep colour, lit from below, half a column at each side."""
+    s, w, (bed, bed2) = museum.STYLES[look], 68, BEDS[look]
     m = finer.Model(w, 14, 46)
     m.soft = False
     a = w / 2
@@ -140,12 +146,12 @@ def alcove():
     m.box(-a, -5, 42, a, 5, 43, s["edge"])
     X, Y, Z = np.broadcast_arrays(*m._grid())
     for c in (0,):
-        for grow, mat, front, back in ((2.0, s["edge"], -4, -2.5), (0.0, 0, -9, 3.5), (0.0, s["bed"], 3.5, 4.5)):
+        for grow, mat, front, back in ((2.0, s["edge"], -4, -2.5), (0.0, 0, -9, 3.5), (0.0, bed, 3.5, 4.5)):
             r = 22.0 + grow
             on = (np.abs(X - c) < r) & (Z > 4.5 - grow) & ((Z < 26) | (np.hypot(X - c, (Z - 26) * r / (12 + grow)) < r)) & (Y > front) & (Y < back)
             m.fill(on, mat)
-        ray = (np.abs((X - c) % 5.5 - 2.75) < 0.4) & (m.g == V.M[s["bed"]])
-        m.fill(ray, s["bed2"])
+        ray = (np.abs((X - c) % 5.5 - 2.75) < 0.4) & (m.g == V.M[bed])
+        m.fill(ray, bed2)
         m.box(c - 20, 2.5, 4.5, c + 20, 3.5, 5, "lamp_amber")
         m.box(c - 3, -5, 36.5, c + 3, -3, 39.5, "gold")
         m.box(c - 2, -5.5, 37.2, c + 2, -5, 38.8, "gold2")
@@ -157,8 +163,9 @@ def alcove():
     return m
 
 
-def well():
-    """The rim of the glass floor and its brass bars; space shows between them."""
+def well(look, glass):
+    """The round floor of the great hall. glass: brass bars with space between them, else a compass rose let into the stone."""
+    s, (bed, bed2) = museum.STYLES[look], BEDS[look]
     a, b = WELL[0] * 16, WELL[1] * 16
     m = finer.Model(2 * a + 212, 2 * b + 212, 4)
     m.soft = False
@@ -167,12 +174,12 @@ def well():
     far = (q - 1) * q / np.maximum(np.hypot(X / a ** 2, Y / b ** 2), 1e-9)      # voxels out from the edge
     ang = np.arctan2(Y / b, X / a)
     band = lambda lo, hi: (far > lo) & (far < hi)
-    m.col(band(0, 25), 0, 1.5, DAY["floor2"])
+    m.col(band(0, 25), 0, 1.5, s["floor2"])
     blocks = np.abs((ang * 40 / np.pi) % 1 - 0.5) > 0.47
-    m.col(band(9, 25) & blocks, 1, 1.5, DAY["floor"])
+    m.col(band(9, 25) & blocks, 1, 1.5, s["floor"])
     stars = np.random.default_rng(4)
     m.col(band(24, 104), 0, 1, "umbra_black2")             # the dark round the giants of space stand on
-    m.col(band(24, 104) & ~blocks, 0.5, 1, "corv_navy2")
+    m.col(band(24, 104) & ~blocks, 0.5, 1, bed2 if look != "night" else bed)
     m.col((band(63.6, 64.4) | band(99, 100)), 0.5, 1, "brass")
     m.col(band(103, 105), 0, 1.5, "brass")
     for _ in range(420):                                 # brass stars let into it
@@ -184,6 +191,14 @@ def well():
     m.col(band(0.8, 2.2), 2.5, 3, "gold2")
     m.col(band(4, 5.5), 1, 1.5, "lamp_blue")
     m.col(band(7.5, 8.5) | band(24, 25), 1, 1.5, "brass")
+    if not glass:
+        eight = np.minimum(np.abs(((ang * 4 / np.pi + 1) % 2) - 1), 1)              # 0 along each of eight points, 1 between them
+        far8 = 0.86 * (1 - eight * 0.72) * np.where(np.abs(((ang * 2 / np.pi + 1) % 2) - 1) < 0.5, 1.0, 0.72)
+        m.col(q < far8, 0, 1, bed2 if look != "night" else bed)
+        m.col((q < far8) & (np.sin(ang * 8) > 0), 0, 1, "brass")
+        m.col(np.abs(q - 0.93) * min(a, b) < 0.8, 0, 1, "brass")
+        m.col(q < 0.1, 0, 1, "gold")
+        return m
     for r in (0.34, 0.70):                               # rings and spokes
         m.col(np.abs(q - r) * min(a, b) < 0.8, 0, 1.5, "brass")
     spoke = np.abs(np.sin(ang * 5)) * q * min(a, b) / 5 < 0.75
@@ -192,88 +207,164 @@ def well():
     return m
 
 
-RACK = [(-42.5 + 17 * i, 4.5 + 4.5 * i) for i in range(6)]     # the great hall's ship shelves, front to back: middle, height
+RACK = [(-48 + 16 * i, 4 + 4 * i) for i in range(7)]     # the great hall's ship shelves, front to back: middle, height
 RACK_W = 34
 
 
-def rack(end=False):
-    """museum.py's rack for toys nearly twice as long: six places deep."""
-    import museum
-    s, w = museum.STYLES["day"], 3 if end else RACK_W
-    m = finer.Model(w, 108, 36 if end else 29)
+def rack(look, end=False):
+    """museum.py's rack for toys nearly twice as long: seven places deep."""
+    s, w = museum.STYLES[look], 3 if end else RACK_W
+    m = finer.Model(w, 116, 37 if end else 30)
     m.soft = False
-    back = 53
+    back = 57
     for y, z in RACK:
-        f = y - 8.5
+        f = y - 8
         if end:
             m.box(-1.5, f - 0.5, 0, 1.5, back, z + 3, s["case2"])
-            m.box(-1.5, f - 0.5, z + 2.5, 1.5, f + 17, z + 3, s["edge"])
+            m.box(-1.5, f - 0.5, z + 2.5, 1.5, f + 16, z + 3, s["edge"])
             m.box(-0.5, f - 1, z - 1, 0.5, f - 0.5, z + 1.5, s["lamp"])
             continue
         m.box(-w / 2, f, 0, w / 2, back, z, s["case"])
         m.box(-w / 2, f, z - 0.5, w / 2, back, z, s["top"])
         m.box(-w / 2, f, z - 0.5, w / 2, f + 1, z, s["edge"])
         m.box(-w / 2, f - 0.5, z - 2, w / 2, f, z - 1.5, s["lamp"])
-        m.box(-w / 2 + 1, f + 2, z - 0.5, w / 2 - 1, f + 15.5, z, s["bed"])
+        m.box(-w / 2 + 1, f + 2, z - 0.5, w / 2 - 1, f + 14.5, z, s["bed"])
     if end:
-        m.box(-1.5, 48, 28, 1.5, back, 34, s["case2"])
-        m.dot(0, 50, 34, "gold", 1.4)
+        m.box(-1.5, 52, 29, 1.5, back, 35, s["case2"])
+        m.dot(0, 54, 35, "gold", 1.4)
     return m
 
 
-MODELS = {"rack": rack, "rack_end": lambda: rack(True), "alcove": alcove, "well": well, "space": space, "space_gold": lambda: space(True), "outlaw": outlaw, "outlaw_gold": lambda: outlaw(True)}
-MODELS.update({f: (lambda f=f: story(f)) for f in FACTIONS})
+MODELS = {"vx_pd_space": space, "vx_pd_outlaw": outlaw}
+MODELS.update({"vx_pd_" + f: (lambda f=f: story(f)) for f in FACTIONS})
+for _k in museum.STYLES:
+    MODELS.update({"vx_mu_%s_%s" % (_k, n): fn for n, fn in {"alcove": lambda k=_k: alcove(k), "rose": lambda k=_k: well(k, False), "window": lambda k=_k: well(k, True),
+                                                            "bigrack": lambda k=_k: rack(k), "bigrack_end": lambda k=_k: rack(k, True)}.items()})
 
 # ------------------------------------------------------------- the outlaws
 
 HALF = (11.0, 11.0)
+U = 1.5                                                  # units of the game to a voxel, as poses are written
 
 
-def ground(f, base, tones, cut, seed, half=HALF):
-    """A round-cornered slab of their own floor on the column's top."""
+def ground(f, base, tones, cut, seed, half=HALF, seam=5.6):
+    """A round-cornered slab of their own floor on the stand's top; seam: how wide its plates are (0: bare earth)."""
     X, Y, Z = f.grid()
     f.top, f.edge = None, trophies.rim(X, Y, half, 2.0)
     n, fine = f.flat_noise(6, seed), f.flat_noise(1.6, seed + 1)
     on = (f.edge < 0) & (Z < 3.0) & (f.g == 0)
     f.g[on] = V.M[base]
     t = np.broadcast_to(0.55 * n + 0.45 * fine, on.shape)
-    seam = np.broadcast_to((np.abs(X % 5.6 - 2.8) < 0.22) | (np.abs((Y + 1) % 5.6 - 2.8) < 0.22), on.shape)
-    f.g[on & (Z > 2.2) & (t > 0.72)] = V.M[tones[0]]
-    f.g[on & (Z > 2.2) & seam] = V.M[tones[1]]
+    f.g[on & (Z > 2.2) & (t > (0.72 if seam else 0.58))] = V.M[tones[0]]
+    line = (np.abs(X % seam - seam / 2) < 0.22) | (np.abs((Y + 1) % seam - seam / 2) < 0.22) if seam else t < 0.36
+    f.g[on & (Z > 2.2) & np.broadcast_to(line, on.shape)] = V.M[tones[1]]
     f.g[on & (Z < 1.8) & (f.edge > -0.8)] = V.M[cut]
 
 
-def king(pose):
-    """The Crownless King, his keel in the deck of the hall that kneels, two fires by him."""
-    f = trophies.Figure(0.72, (36, 34, 52), (0, 2), 3.0)
-    f.pose(pose)
+# floor (base, two tones, cut sides, seam), how much of life size, and what stands
+# about them: [model, x, y from the middle (front is +y), size, degrees, how high]
+SCENE = {
+    "ivy": (("bark2", ("bark", "umbra_black2"), "rock2", 0), 0.82, (("vx_ivy_stone_0", -8.2, -7.5, 0.62, -8), ("vx_ivy_stone_2", 0.8, -9.2, 0.62, 5), ("vx_ivy_stone_1", 8.6, -7.0, 0.62, 10), ("vx_ivy_mound", -6.4, 5.8, 0.42, 20), ("vx_ivy_lantern", 8.6, 6.0, 0.44, 0))),
+    "dax": (("steel2", ("gunmetal", "rust2"), "rust2", 5.6), 0.80, (("vx_dax_crate_0", -6.2, -7.0, 0.40, 8), ("vx_dax_crate_1", 6.8, -7.4, 0.40, -6), ("vx_dax_crate_2", -5.8, -7.2, 0.32, -14, 10.4), ("vx_dax_toll", 7.8, 6.6, 0.44, 20))),
+    "keeper": (("ter_rego2", ("rock2", "rock3"), "rock3", 0), 0.72, (("vx_keep_coffin", 0.0, -8.0, 0.60, 4), ("vx_keep_candles_0", -7.8, 5.8, 0.46, 0), ("vx_keep_candles_1", 8.2, 5.2, 0.46, 60))),
+    "vale": (("wood_warm2", ("wood_warm", "bark"), "bark", 4.0), 0.80, (("vx_vale_safe_0", -6.6, -6.8, 0.46, 12), ("vx_vale_lamp_0", 8.0, -7.4, 0.52, 0), ("vx_vale_coin", 7.4, 6.4, 0.42, 0), ("vx_vale_coin", 5.0, 8.4, 0.30, 0))),
+    "greenwing": (("rock2", ("atlas_green", "rock3"), "rock3", 0), 0.68, (("vx_green_cocoon", 7.6, -7.2, 0.56, 0), ("vx_green_lure_1", -8.0, -6.6, 0.56, 0), ("vx_green_cocoon", -8.2, 6.4, 0.30, 40))),
+    "marshal": (("helix_white2", ("ivory2", "steel"), "steel", 5.6), 0.80, (("vx_marsh_pane_0", -8.6, -5.0, 0.44, 25), ("vx_marsh_pane_0", 8.8, -5.4, 0.44, -25), ("vx_marsh_pane_1", 0.0, -9.6, 0.44, 90), ("vx_marsh_shard", 7.6, 7.2, 0.6, 30))),
+    "malo": (("ter_sand", ("ochre2", "bark"), "bark2", 0), 0.74, (("vx_rm_heap", 0.0, -7.6, 0.54, 0), ("vx_rm_drum_1", -8.2, 4.6, 0.36, 0), ("vx_rm_motor", 7.6, 6.4, 0.42, 30))),
+    "thorn": (("atlas_green", ("bark", "umbra_black2"), "bark2", 0), 0.80, (("vx_tt_briar", -4.4, -7.8, 0.52, 0), ("vx_tt_trophy", 8.2, -6.6, 0.56, 0), ("vx_tt_briar", 6.6, 7.6, 0.24, 160))),
+    "vesna": (("corv_navy", ("corv_navy2", "steel2"), "gunmetal2", 5.6), 0.80, (("vx_vk_post", -8.0, -7.0, 0.52, 0), ("vx_vk_post", 8.2, -7.0, 0.52, 0), ("vx_vk_mine", -7.4, 6.8, 0.5, 0), ("vx_vk_mine", 8.0, 5.6, 0.5, 0))),
+    "warden": (("ter_basalt", ("umbra_black", "red2"), "red2", 0), 0.62, (("vx_hw_egg_0", -7.4, -6.4, 0.40, 0), ("vx_hw_egg_1", 7.6, -6.8, 0.40, 40), ("vx_hw_egg_0", 7.8, 5.8, 0.26, 90))),
+    "tinman": (("gunmetal2", ("gunmetal", "rust2"), "rust2", 5.6), 0.66, (("vx_tin_anvil", -6.8, -7.6, 0.52, 10), ("vx_tin_scrap_0", 7.6, -7.4, 0.70, 0), ("vx_tin_scrap_1", 5.2, -9.0, 0.60, 50), ("vx_tin_scrap_3", 8.4, 5.8, 0.52, 80))),
+    "king": (("steel", ("ivory2", "steel2"), "ck_iron", 5.6), 0.72, (("vx_king_brazier_1", -8.8, -5.4, 0.42, 0), ("vx_king_brazier_1", 8.8, -5.4, 0.42, 0))),
+    "holt": (("helix_white2", ("steel", "corv_navy"), "corv_navy", 5.6), 0.92, (("vx_holt_flag", -15.0, -10.0, 0.76, 0), ("vx_holt_flag", 15.0, -10.0, 0.76, 0), ("vx_holt_slate_0", 14.6, 7.4, 0.6, 15), ("vx_holt_slate_1", -14.6, 8.0, 0.6, -10))),
+    "kell": (("gunmetal", ("rust2", "bark2"), "bark2", 5.6), 0.66, (("vx_kell_mould", -13.4, -6.0, 0.36, 90), ("vx_kell_ingot", 14.4, 7.0, 0.44, 20), ("vx_kell_ingot", 13.8, 4.6, 0.44, 5), ("vx_kell_ingot", 14.0, 5.8, 0.44, 100, 2.9), ("vx_kell_puddle_1", 13.6, -7.0, 0.26, 0))),
+    "sketh": (("ter_basalt", ("umbra_black", "red2"), "red2", 0), 0.80, (("vx_hw_egg_0", -13.6, -8.2, 0.42, 0), ("vx_hw_egg_1", 13.8, -8.4, 0.42, 40), ("vx_hw_egg_0", 14.4, 7.4, 0.28, 90), ("vx_hw_egg_1", -14.6, 7.0, 0.26, 10))),
+}
+
+
+def lay(f, name, x, y, size, turn=0.0, up=0.0):
+    """A thing out of their lair on the slab, size times as big as in the fight."""
+    a, q = np.radians(turn), U * size / (f.k * U)
+    c, s = np.cos(a) * q, np.sin(a) * q
+    f.put(name, (x / f.k, y / f.k, up / f.k), [c, s, 0], [-s, c, 0], [0, 0, q], (0, 0, 0), None, -1e5, 1e5)
+
+
+def boss(who, poses):
+    (base, tones, cut, seam), k, things = SCENE[who]
+    big = who in ("holt", "kell", "sketh")
+    f = trophies.Figure(k, (56, 46, 68) if big else (50, 46, 62), (0, 0), 3.0)
+    if who == "sketh":                                   # one model: they never had a fight body of parts
+        a = np.radians(70)
+        c, s = np.cos(a) * U, np.sin(a) * U
+        f.put("vx_vh_sketh", (0, 0, 0), [c, s, 0], [-s, c, 0], [0, 0, U], (0, 0, 0), None, -1e5, 1e5)
+        f.beast = f.g > 0
+    elif who in PLANTED:
+        planted(f, os.path.join(poses, who + ".json"), *PLANTED[who])
+    else:
+        f.pose(os.path.join(poses, who + ".json"))
+    if who == "king":
+        court(f)
+    for t in things:
+        lay(f, *t)
+    ground(f, base, tones, cut, 21 + len(who), (18.5, 14.0) if big else HALF, seam)
+    return f.done()
+
+
+PLANTED = {"king": ("vx_king_sword", (-0.06, -0.10, -0.99)), "kell": ("vx_kell_hammer", (-0.16, -0.06, 0.98))}
+
+
+def planted(f, path, thing, way):
+    """What they hold is longer than the slab is deep: it stands on the stone, the way it points given, instead of
+    out over the edge."""
+    with open(path) as src:
+        parts = json.load(src)["parts"]
+    way = np.array(way) / np.linalg.norm(way)
+    flat = np.array([0.94, 0.34, 0.0])
+    flat -= way * (flat @ way)
+    flat /= np.linalg.norm(flat)
+    for p in parts:
+        if p[0].startswith(thing):
+            p[2], p[3], p[4] = way * U, flat * U, np.cross(way, flat) * U
+            if way[2] < 0:
+                p[8] = p[1][2] / U + 0.5                 # the rest of it is in the stone
+        was = f.g.copy()
+        f.put(*p)
+        if p[0].endswith("_head"):
+            f.head = f.g != was
+    f.beast = f.g > 0
+
+
+def court(f):
+    """The Crownless King is black iron all over, in tones that turn to noise at this size: his toy keeps two, each
+    in one piece, with pale horns and a redder cape, and stands before a broken arch of grey stone that shows them."""
     X, Y, Z = f.grid()
-    k = 0.95
-    for s in (-1, 1):
-        f.put("vx_king_brazier_1", (s * 18.5, -12, 0), [k, 0, 0], [0, k, 0], [0, 0, k], (0, 0, 0), None, -1e5, 1e5)
-    n = f.flat_noise(4, 5)
-    ground(f, "steel", ("steel2", "steel2"), "ck_iron", 11)                 # pale ash: he is all black
-    strip = (np.abs(X) < 4.2) & (Y > -3) & (f.edge < -0.4) & (Z > 2.4) & (Z < 3.0)
-    f.g[np.broadcast_to(strip, f.g.shape) & (f.g > 0)] = V.M["ck_cape"]
-    seam = (np.abs(((X * 0.8 + Y) % 5.2) - 2.6) < 0.22) | (np.abs(((X * 0.9 - Y * 0.7) % 7.0) - 3.5) < 0.2)
-    crack = np.broadcast_to(seam & (n > 0.56) & (Z > 2.2) & (Z < 3.0) & (f.edge < 0) & (np.abs(X) > 4.4), f.g.shape)
-    f.g[crack & (f.g > 0)] = V.M["ck_ember"]
-    return f.done()
-
-
-FLOORS = {"ivy": ("wood_warm2", "bark", "bark2"), "dax": ("steel2", "gunmetal", "rust2"), "keeper": ("ter_rego2", "rock2", "rock3"), "vale": ("ivory2", "atlas_cream", "steel2"), "greenwing": ("atlas_green2", "atlas_green", "bark2"),
-          "marshal": ("helix_white2", "ivory2", "steel"), "malo": ("red2", "bark", "bark2"), "thorn": ("atlas_green", "bark", "bark2"), "vesna": ("corv_navy", "corv_navy2", "gunmetal2"), "warden": ("ter_basalt", "umbra_black", "red2"),
-          "holt": ("helix_white2", "steel", "corv_navy"), "kell": ("gunmetal", "rust2", "bark2")}
-
-
-def plain(who, pose):
-    """A first draft: the boss on a patch of floor, its scene still to come."""
-    big = who in ("holt", "kell")
-    f = trophies.Figure({"kell": 0.66, "holt": 1.0, "warden": 0.6, "keeper": 0.72, "greenwing": 0.7, "malo": 0.76}.get(who, 0.82), (44, 34, 60) if big else (34, 32, 48), (0, 0), 3.0)
-    f.pose(pose)
-    a, b, c = FLOORS[who]
-    ground(f, a, (b, c), c, 21, (18.5, 14.0) if big else HALF)
-    return f.done()
+    was = f.g.copy()
+    iron = f.on("ck_iron", "ck_iron2", "ck_edge")
+    lit = np.pad((was == V.M["ck_edge"]) * 1.0 + (was == V.M["ck_iron"]) * 0.5, 2)
+    many = np.pad(iron * 1.0, 2)
+    for a in range(3):                                   # what most of the iron about a cell is
+        lit, many = (sum(np.roll(q, k, a) for k in (-2, -1, 0, 1, 2)) for q in (lit, many))
+    share = (lit / np.maximum(many, 1))[2:-2, 2:-2, 2:-2]
+    f.g[iron] = V.M["ck_iron2"]
+    f.g[iron & (share > 0.40)] = V.M["ck_iron"]
+    top = iron & (np.pad(was, ((0, 0), (0, 0), (0, 1)))[:, :, 1:] == 0)                    # light on what faces up
+    f.g[top & (share > 0.34)] = V.M["ck_edge"]
+    hot = f.on("ck_ember", "ck_ember2")
+    near = np.pad(hot * 1, 1)
+    for a in range(3):
+        near = sum(np.roll(near, k, a) for k in (-1, 0, 1))
+    hot &= (near[1:-1, 1:-1, 1:-1] < 11) & ~f.head                                                   # sparks: only whole cracks glow
+    f.g[hot] = V.M["ck_iron2"]
+    for a, b in (("ck_horn", "ivory"), ("ck_cape", "red2"), ("ck_ember2", "ck_ember")):
+        f.g[was == V.M[a]] = V.M[b]
+    n = f.flat_noise(3, 8)
+    r = np.hypot(X, np.maximum(Z - 31.0, 0))
+    wall = (np.abs(Y + 9.4) < 1.2) & (r < 10.8) & (Z > 2.5) & (Z < 42 - 7 * (X > 5.5) - 2.5 * n) & (f.g == 0)
+    f.g[wall] = V.M["steel2"]
+    row = np.floor(Z / 4.6)
+    joint = (Z % 4.6 < 0.4) | ((X + 3.1 * (row % 2)) % 6.2 < 0.4)
+    f.g[wall & joint] = V.M["gunmetal"]
+    f.g[wall & (r > 9.6)] = V.M["steel"]
 
 
 def main():
@@ -283,12 +374,8 @@ def main():
         poses = args[i + 1]
         del args[i:i + 2]
     want = [a for a in args if not a.startswith("--")]
-    for n in want or MODELS:
-        if poses:
-            p = os.path.join(poses, n + ".json")
-            m, name = (king(p) if n == "king" else plain(n, p)), "vx_mu_out_" + n
-        else:
-            m, name = MODELS[n](), "vx_mu_ped_" + n
+    for n in want or (SCENE if poses else MODELS):
+        m, name = (boss(n, poses), "vx_pd_boss_" + n) if poses else (MODELS[n](), n)
         man = m.export(name, blend=not fast, preview=not fast)
         print(name, m.g.shape, "img", man["w"] * (1 + man["depth"]), man["h"])
 

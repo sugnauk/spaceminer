@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dev tool: your home base from space (stations/base_hull.gd).
 ##   godot --path godot -s res://tools/base_space_shot.gd -- out.png "museum,hydro,hire" [zoom]
-## The second argument names the rooms to buy first.
+## The second argument names the rooms to buy first (museum+2: with two of its expansions).
 var game
 var frame := 0
 var a: PackedStringArray
@@ -30,7 +30,9 @@ func _process(_dt: float) -> bool:
 		if a.size() > 3:
 			g.S.worlds[g.base.base_wi()].structures = [{"key": a[3], "p": Vector2.ZERO, "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0}, {"key": a[3], "p": Vector2.ZERO, "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0}]
 		for k in a[1].split(",", false):
-			g.home.buy(k)
+			g.home.buy(k.get_slice("+", 0))
+			for i in range(int(k.get_slice("+", 1)) if "+" in k else 0):
+				g.home.grow_museum()
 		g.travel(g.base.base_wi())
 	if frame > 40:
 		var box: Rect2 = g.base_hull.plan().box

@@ -13,7 +13,7 @@ const LINES := {"stories": "A lamp for every mission. When a story is over, some
 	"ships": "One model for every hull you have owned, small to large.", "ores": "A specimen of everything that comes out of rock.",
 	"giants": "The last of each kind you beat, as a figure.", "cards": "You keep the card of everyone you beat at Broadside.", "places": "One thing from the casino, a prison and the freight line.",
 	"specials": "Each is sold at one great station and nowhere else.", "deep": "One thing from each giant you killed in space.", "relics": "Things nobody has fully explained.",
-	"oruun": "Given, not bought.", "thessil": "Given, not bought. Some of it is alive.", "flags": "From motherships you helped to bring down."}
+	"outlaws": "One stand for each of the twelve with a name.", "captains": "Who led the other side when your war ended.", "oruun": "Given, not bought.", "thessil": "Given, not bought. Some of it is alive.", "flags": "From motherships you helped to bring down."}
 
 class Exhibit extends CharPanels.Base:
 	var wing := ""                 # "ships:2" and "stories:line": one shelf or group
@@ -84,7 +84,7 @@ class Desk extends CharPanels.Base:
 		return "Back to the hall"
 
 	func kiosk_tabs() -> Array:
-		return [["next", "What next"], ["hall", "Collection"], ["looks", "The hall"], ["book", "Guest book"]]
+		return [["next", "What next"], ["hall", "Collection"], ["grow", "Expand"], ["looks", "The hall"], ["book", "Guest book"]]
 
 	func kiosk_tab() -> String:
 		return tab
@@ -104,6 +104,8 @@ class Desk extends CharPanels.Base:
 				_next(mu)
 			"hall":
 				_wings(mu)
+			"grow":
+				_grow(mu)
 			"looks":
 				_looks(mu)
 			"book":
@@ -127,9 +129,11 @@ class Desk extends CharPanels.Base:
 			var c: Array = mu.chapters(tale)
 			_goal("Story: %s, %d of %d missions" % [mu.name_of("stories", tale), c[0], c[1]], str(Data.STORY_MODEL[tale]), str(mu.about("stories", tale).text))
 		var beast: String = mu.next_giant()
+		if shelf.is_empty() and tale == "" and beast == "":
+			box.add_child(para("I can't, as it happens. Every ship, story and giant I know the way to is in its place.", g.ui.C_TEXT))
 		if beast != "":
 			var why: String = mu.hunt_lock()
-			_goal("Empty stand on the stage: %s" % mu.name_of("giants", beast), str(Data.DEEP[beast].model), "Hedda knows where to find it.")
+			_goal("Empty stand: %s" % mu.name_of("giants", beast), str(Data.DEEP[beast].model), "Hedda knows where to find it.")
 			action("Ask Hedda for the hunt" if why == "" else why, func():
 				if mu.ask_hedda():
 					g.audio.play("contract", Vector2.ZERO)
@@ -148,7 +152,7 @@ class Desk extends CharPanels.Base:
 		list_stage().show_item(head, pic, model, THING)
 
 	func _wings(mu):
-		for w in Data.WINGS:
+		for w in mu.wings():
 			var n: int = mu.mine(w).size()
 			var goal: int = mu.goal(w)
 			var full: bool = n >= goal
@@ -172,6 +176,22 @@ class Desk extends CharPanels.Base:
 			if mu.collect() >= 1.0:
 				g.audio.play("purchase", Vector2.ZERO)
 			rebuild(), n < 1.0)
+
+	## The hall's expansions, in the order they are bought.
+	func _grow(mu):
+		var n: int = mu.size()
+		say("There is nothing left to build. I walk round it in the evenings." if n >= Data.STEPS.size() else "The builders say everything goes back where it was. I have asked them twice.")
+		for i in range(Data.STEPS.size()):
+			var e: Dictionary = Data.STEPS[i]
+			_goal("%s, %s" % [str(e.name), "built" if i < n else "₢%s" % g.fmt(float(e.cost))], str(e.model), "%s Visitors pay %d%% more than in the first hall." % [str(e.text), roundi((float(e.pay) - 1.0) * 100.0)])
+			if i == n:
+				var why: String = mu.grow_lock()
+				action("Build it for ₢%s" % g.fmt(float(e.cost)) if why == "" else why, func():
+					if mu.grow():
+						g.audio.play("upgrade", Vector2.ZERO)
+						g.notify("Your museum has grown: %s" % str(e.name), accent())
+						close()
+						room.museum_grown.call_deferred(), why != "")
 
 	func _looks(mu):
 		say("I can have the painters in and out before the next group arrives.")

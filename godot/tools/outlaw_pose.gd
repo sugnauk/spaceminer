@@ -3,9 +3,10 @@ extends "res://tools/trophy_pose.gd"
 ## stands each in a pose of its fight, with what it carries and its cloth hanging.
 ##   godot --headless --path godot -s res://tools/outlaw_pose.gd -- out_dir [name,name...]
 
+const Tin := preload("res://src/onfoot/duels/tinman_body.gd")
 const Body := preload("res://src/onfoot/duels/body.gd")
 ## Who, in which pose, which way they face (degrees, 90: at you).
-const WHO := {"king": ["plant", 72.0], "ivy": ["rest", 65.0], "dax": ["rest", 65.0], "keeper": ["rest", 70.0], "vale": ["rest", 70.0], "greenwing": ["rest", 65.0],
+const WHO := {"king": ["rest", 74.0], "ivy": ["rest", 65.0], "dax": ["rest", 65.0], "keeper": ["rest", 70.0], "vale": ["rest", 70.0], "greenwing": ["rest", 65.0],
 	"marshal": ["rest", 68.0], "malo": ["rest", 70.0], "thorn": ["rest", 60.0], "vesna": ["rest", 68.0], "warden": ["rest", 66.0], "holt": ["rest", 72.0], "kell": ["rest", 75.0]}
 
 class Hand extends Notes:
@@ -47,7 +48,17 @@ class Room:
 func _initialize():
 	var a := OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute(a[0])
-	for k in (a[1].split(",") if a.size() > 1 else PackedStringArray(WHO.keys())):
+	var who := a[1].split(",") if a.size() > 1 else PackedStringArray(WHO.keys() + ["tinman"])
+	if "tinman" in who:                                    # his body is his own
+		var v := Hand.new()
+		var yaw := deg_to_rad(66.0)
+		var q: Dictionary = Tin.mix({"lean": 0.10, "turn": 0.10, "open": 0.8}, {}, 0.0)
+		var o: Dictionary = Tin.rig(Vector3.ZERO, yaw, q, Tin.home(Vector2.ZERO, yaw, q, 0.0))
+		o.merge({"order": 0.0, "ground": -INF, "toes": [yaw - 0.18, yaw + 0.18]})
+		Tin.draw(v, o)
+		save(a[0], "tinman", v)
+		who.remove_at(who.find("tinman"))
+	for k in who:
 		var v := Hand.new()
 		var d := Duel.new()
 		d.s = Room.new()
@@ -60,7 +71,10 @@ func _initialize():
 			f._cloth(0.033)
 		f.o.merge({"order": 0.0, "ground": -INF, "toes": [d.yaw - 0.18, d.yaw + 0.18], "torso": f.torso(), "head": f.head(), "sleeves": f.sleeves(), "gold": {}}, true)
 		Body.draw(v, f.spec, f.o, f.parts() + f._cloth_parts())
-		var out := FileAccess.open(a[0].path_join(k + ".json"), FileAccess.WRITE)
-		out.store_string(JSON.stringify({"parts": v.parts}))
-		print(k, " ", v.parts.size(), " parts ", v.parts.map(func(p): return p[0]).filter(func(n): return not n.contains("thigh")).slice(-6))
+		save(a[0], k, v)
 	quit()
+
+func save(dir: String, k: String, v):
+	var out := FileAccess.open(dir.path_join(k + ".json"), FileAccess.WRITE)
+	out.store_string(JSON.stringify({"parts": v.parts}))
+	print(k, " ", v.parts.size(), " parts")
