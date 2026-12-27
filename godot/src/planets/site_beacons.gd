@@ -50,7 +50,7 @@ func on_disc(body_key: String) -> Dictionary:
 		return _spots[body_key]
 	var moon: bool = not g.landing.moon(body_key).is_empty()
 	var out := {}
-	for s in g.landing.sites_on(body_key):
+	for s in _homes_last(g.landing.sites_on(body_key)):
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(s.get("seed", 1)) * 7 + 3
 		var best := Vector2.ZERO
@@ -70,6 +70,11 @@ func on_disc(body_key: String) -> Dictionary:
 		out[str(s.key)] = ashore(best, out.values(), _dry[body_key]) if _dry.has(body_key) else best
 	_spots[body_key] = out
 	return out
+
+## Each site keeps clear of those before it, so a boss's home (haunts.gd) goes
+## after the towns and camps: none of them moves for it.
+static func _homes_last(all: Array) -> Array:
+	return all.filter(func(s): return not s.has("home")) + all.filter(func(s): return s.has("home"))
 
 ## The nearest dry spot to `at` that keeps clear of the sites in `taken`; on
 ## a world of small islands a smaller one, or one closer to a neighbour.

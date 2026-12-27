@@ -129,7 +129,7 @@ var g
 var store_key := "dhunts"
 var auto := true                  # she rings by herself (off in tests)
 var wait := EVERY
-var moon: Node2D                 # how it looks from space
+var pics := {}                   # how the places look from space: key -> node
 var rng := RandomNumberGenerator.new()
 
 func _init(game):
@@ -255,10 +255,13 @@ func make(tier := -1, beast := "") -> Dictionary:
 		beast = next_beast()
 	if tier < 0:
 		tier = clampi(1 + int(st().done), 1, jb.TOP)
-	var wi: int = jb.site_for_tier(tier)
+	var home: bool = g.haunts.waits(beast, g.db.system_of(int(g.S.current)))      # it is still where it lives (haunts.gd)
+	var wi: int = g.haunts.planet(beast) if home else jb.site_for_tier(tier)
 	var c: Dictionary = g.S.contracts
 	var o := {"id": int(c.get("next", 1)), "faction": "", "kind": KIND, "beast": beast, "res": -1, "n": 0, "planet": wi, "sector": -1, "key": "", "tier": tier,
-		"site": g.mothers.clear_spot(wi, jb.rim_pos(wi)), "who": Hunts.WHO, "went": 0}
+		"site": g.haunts.spot(beast) if home else g.mothers.clear_spot(wi, jb.rim_pos(wi)), "who": Hunts.WHO, "went": 0}
+	if home:
+		o.home = beast
 	c.next = int(o.id) + 1
 	o.text = str(BEASTS[beast].job) % jb.place_name(wi)
 	var top := mini(int(g.S.unlocked), g.db.planets.size()) - 1
@@ -345,6 +348,12 @@ func came_out(how: String):
 	if how != "won":
 		g.bhunts.say(str(about(o).back))
 		return
+	killed(o)
+	g.economy.complete(o)
+	g.bhunts.say(str(about(o).done))
+
+## What there is to remember of it, whoever sent you (haunts.gd: nobody).
+func killed(o: Dictionary):
 	next_beast()                      # (counts what you killed before kills were kept)
 	st().done = int(st().done) + 1
 	st().next = g.bhunts.now() + GAP
@@ -353,8 +362,7 @@ func came_out(how: String):
 	var si: int = g.db.system_of(int(o.planet))
 	g.news.report("discovery", "The %s off %s is dead. A pilot in a %s ship is said to have done it" % [NEWS_NAMES[str(o.beast)], str(g.db.planets[int(o.planet)].name), "big" if big(str(o.beast)) else "small"], [si], {"hist": true})
 	st().husk = {"wi": int(o.planet), "p": o.site, "beast": str(o.beast)}
-	g.economy.complete(o)
-	g.bhunts.say(str(about(o).done))
+	g.haunts.beat(str(o.get("home", "")))
 
 # ----------------------------------------------------- the trophies at home
 
@@ -390,37 +398,57 @@ func target(o: Dictionary) -> Dictionary:
 func steps(o: Dictionary, here: bool, go: String) -> Array:
 	return [[go, here]] + (about(o).steps as Array).map(func(q): return [q, false])
 
+## The places to be seen round planet wi: your hunt's, the last one's, and those
+## that are always there (haunts.gd): [{key, p, look, alive}].
+func places(wi: int) -> Array:
+	var out: Array = []
+	var o := active()
+	var husk: Dictionary = st().husk
+	if not o.is_empty() and int(o.planet) == wi:
+		out.append({"p": o.site, "look": str(about(o).look), "alive": true})
+	for k in BEASTS:
+		if g.haunts.HOMES.has(k) and g.haunts.planet(k) == wi:
+			out.append({"p": g.haunts.spot(k), "look": str(BEASTS[k].look), "alive": not g.haunts.beaten(k)})
+	if not husk.is_empty() and int(husk.wi) == wi:
+		out.append({"p": husk.p, "look": str(about(husk).look), "alive": false})
+	var at := {}                      # one picture to a place
+	return out.filter(func(q):
+		var k := Vector2i((q.p as Vector2) / 100.0)
+		q.key = "%s %s" % [q.look, k]
+		if at.has(k):
+			return false
+		at[k] = true
+		return true)
+
 ## The moon itself, or the cloud, a picture under the ships; the light in it comes and goes
 ## slowly, as if it breathed, until what makes it is dead.
 func look():
-	var o := active()
-	var husk: Dictionary = st().husk
-	var wi := int(g.S.current)
-	var alive: bool = not o.is_empty() and int(o.planet) == wi
-	var on: bool = (alive or not husk.is_empty() and int(husk.wi) == wi) and not g.deep.inside()
-	if not on:
-		if moon != null:
-			moon.visible = false
-		return
-	var what := str(about(o if alive else husk).look)
-	if moon != null and str(moon.get_meta("look")) != what:
-		moon.queue_free()
-		moon = null
-	if moon == null and not g.smoke:
-		moon = Node2D.new()
-		moon.set_meta("look", what)
-		moon.show_behind_parent = true
-		for k in ["off", "on"]:
-			var q := Sprite2D.new()
-			q.texture = load("res://assets/deep/%s_%s.webp" % [what, k])
-			q.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			moon.add_child(q)
-		g.add_child(moon)
-		g.move_child(moon, g.vworld.layer.get_index())
-	if moon == null:
-		return
-	moon.visible = true
-	moon.position = o.site if alive else husk.p
-	moon.scale = Vector2(SCALE, SCALE / g.tilt_sy())     # the camera squashes the world
-	moon.get_child(1).visible = alive
-	moon.get_child(1).modulate.a = 1.0 if what in ["sun", "grave", "wound", "ram"] else 0.62 + 0.38 * sin(g.time * 1.1)     # (the beast itself is in its picture)
+	var want := {}
+	if not g.deep.inside() and not g.smoke:
+		for q in places(int(g.S.current)):
+			want[q.key] = q
+	for k in pics.keys():
+		if not want.has(k):
+			pics[k].queue_free()
+			pics.erase(k)
+	for k in want:
+		var q: Dictionary = want[k]
+		if not pics.has(k):
+			pics[k] = _picture(str(q.look))
+		var m: Node2D = pics[k]
+		m.position = q.p
+		m.scale = Vector2(SCALE, SCALE / g.tilt_sy())     # the camera squashes the world
+		m.get_child(1).visible = q.alive
+		m.get_child(1).modulate.a = 1.0 if str(q.look) in ["sun", "grave", "wound", "ram"] else 0.62 + 0.38 * sin(g.time * 1.1)     # (the beast itself is in its picture)
+
+func _picture(what: String) -> Node2D:
+	var m := Node2D.new()
+	m.show_behind_parent = true
+	for k in ["off", "on"]:
+		var q := Sprite2D.new()
+		q.texture = load("res://assets/deep/%s_%s.webp" % [what, k])
+		q.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		m.add_child(q)
+	g.add_child(m)
+	g.move_child(m, g.vworld.layer.get_index())
+	return m

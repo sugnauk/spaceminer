@@ -13268,6 +13268,26 @@
     ]
    ],
    "desc": "A Thessil garden ship that never got off the ground, on the bare plain of the world the Vharr call Maw."
+  },
+  {
+   "key": "old_stand",
+   "story": true,
+   "home": "stilt",
+   "name": "The Old Stand",
+   "body": "terra",
+   "planet": "terra",
+   "kind": "camp",
+   "seed": 41902,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "meadow",
+   "ptype": "temperate",
+   "ore": 0,
+   "foe": "bandit",
+   "faction": "",
+   "desc": "The oldest wood on Terra. Three crews have come here to cut it, and three have walked out."
   }
  ],
  "MOONS": [
