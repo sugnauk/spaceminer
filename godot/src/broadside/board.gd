@@ -28,11 +28,12 @@ const Setup := preload("res://src/broadside/setup.gd")
 const CupPage := preload("res://src/broadside/cup_page.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Look := preload("res://src/broadside/look.gd")
+const Portrait := preload("res://src/ui/portrait.gd")
 const Notch := preload("res://src/broadside/notch.gd")
 
-const TINT := Color("#e0a24a")   # lamp light and brass
+const TINT := Style.ACCENT
 const MINE := Color("#7fe3b4")
-const THEIRS := Color("#ff8a5c")
+const THEIRS := Style.BAD
 const SIDE_W := 132.0
 const FLY := 0.26                # s a missile takes to cross
 const AWAY := 0.92               # the size of the far side's ships, for yours
@@ -93,6 +94,7 @@ var draft = null                 # draft.gd while the ships are picked
 var lesson = null                # lesson.gd while the tutorial runs
 var labels := {}
 var btns := {}
+var out: Button                  # the way out, top right
 var t := 0.0
 var bolts: Array = []            # {a, b, t, col}
 var pops: Array = []             # {p, text, col, t}
@@ -277,7 +279,7 @@ func layout():
 	_lay_cloth()
 	stage.size = fits
 	sh = clampf(floorf((hand_y() - 10.0 - BET - STRIP - 4.0 - far_y()) * 0.5), 88.0, 150.0)
-	labels.gap.custom_minimum_size.y = 219.0 * k
+	labels.gap.custom_minimum_size.y = (219.0 + top_()) * k
 	_side_size()
 	_lay_orders()
 	for n in [felt, ships, strip, hand_, fx]:
@@ -287,7 +289,7 @@ func layout():
 		over_.size = seen
 		if over_.has_method("layout"):
 			over_.layout()
-			Look.dress(over_)
+	Look.corner(out, seen, inset)
 
 func _lay_cloth():
 	cloth.size = seen
@@ -318,7 +320,7 @@ func _lay_orders():
 		btns["bet%d" % i].size = Vector2(x.y - 4.0, BET + 1.0) * k
 
 func pack_at() -> Vector2:
-	return Vector2(fits.x - SIDE_W + 9.0, 62.0)
+	return Vector2(fits.x - SIDE_W + 9.0, 62.0 + top_())
 
 ## Where battle i lies: [left, width]. `far`: how far away, 0 to 1; what is on
 ## the other side of the table looks a little smaller.
@@ -971,12 +973,24 @@ func _page(p: Control):
 	p.size = seen
 	if p.has_method("layout"):
 		p.layout()
-	Look.dress(p)
+	_show_out()
+
+## Room for the way out, over the side: a thumb's button is taller.
+func top_() -> float:
+	return 48.0 if g.touch else 30.0
+
+## The way out shows when no page has a Back or a Leave of its own.
+## The cards stay off the names of a cup.
+func _show_out():
+	hand_.visible = not over_ is CupPage
+	out.visible = over_ == null or over_ is CupPage or ended and m != null and over_.has_meta("end")
+	out.move_to_front()
 
 func _close_page():
 	if over_ != null and is_instance_valid(over_):
 		over_.queue_free()
 	over_ = null
+	_show_out()
 
 ## The card backs you chose, on every card.
 func dress():
@@ -1045,7 +1059,7 @@ func end_page(winner: int, gave_up := false):
 		row.add_child(Look.action_bar(g, "Another opponent" if lesson == null else "Choose an opponent", func():
 			lesson = null
 			setup(), TINT, "", lesson != null))
-	row.add_child(Look.action_bar(g, "Leave the table", close, TINT, "", false))
+	s[0].set_meta("end", true)
 	for q in row.get_children():
 		q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_page(s[0])
@@ -1144,7 +1158,7 @@ func leave_page():
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	s[1].add_child(gap)
-	s[1].add_child(Look.action_bar(g, "Get up, keep the match" if lesson == null else "Get up", close, TINT))
+	s[1].add_child(Look.action_bar(g, "Leave, and keep the match" if lesson == null else "Leave", close, TINT))
 	if lesson == null:
 		s[1].add_child(Look.action_bar(g, "Resign" if not cup_match else "Resign, and be out of the cup", resign, TINT, "", false))
 	s[1].add_child(Look.action_bar(g, "Play on", done_page, TINT, "", false))
@@ -1179,18 +1193,12 @@ func _buttons():
 	fill_.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side.add_child(fill_)
 	btns.rules = Look.action_bar(g, "Rules", rules_page, TINT, "", false)
-	btns.leave = Look.action_bar(g, "Leave", func(): (leave_page() if m != null and not m.over else close()), TINT, "", false)
-	_thing(btns.rules, _draw_book)
-	_thing(btns.leave, _draw_key)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	side.add_child(row)
-	for b in [btns.rules, btns.leave]:
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(b)
+	side.add_child(btns.rules)
+	out = Look.leave(g, func(): (leave_page() if m != null and not m.over else close()))
+	add_child(out)
 
-## A button that is a thing on the table: it draws itself, in the table's own
-## measures, and its words with it.
+## A button on the table: it draws itself, in the table's own measures, and its
+## words with it.
 func _thing(b: Button, draw_: Callable):
 	b.set_meta("words", b.text)
 	b.text = ""
@@ -1216,8 +1224,7 @@ func _draw_tile(b: Control, z: Vector2, hot: bool, low: float, what: String):
 		return
 	var on := what == "go"
 	_on(b, Vector2(0, low))
-	var face := Look.col("go").lightened(0.15 if hot else 0.0) if on else (Color("#3b3240") if not hot else Color("#4c3f4c"))
-	Look.slab(b, Rect2(0, 0, z.x, z.y - 5.0), face, 3.0 - low, 11, Look.col("go") if not on else Color(0, 0, 0, 0))
+	Look.pane(b, Rect2(1, 1, z.x - 2.0, z.y - 6.0), "lit" if on else ("hover" if hot else "normal"))
 	var ink: Color = Look.col("go_ink") if on else Look.col("ink")
 	var y := z.y * 0.5 + (2.0 if a[1] == "" else -2.0) + low
 	_tag(b, a[0], Vector2(4.0, y), z.x - 8.0, Look.fit(Look.FACE, a[0], z.x - 12.0, 14.0), ink)
@@ -1231,25 +1238,9 @@ func _draw_bet(b: Control, z: Vector2, hot: bool, low: float, i: int):
 	var raise: bool = m.phase == "raise"
 	var lit := up == raise           # raised, or staying in
 	_on(b, Vector2(0, low))
-	Look.slab(b, Rect2(0, 0, z.x, z.y - 4.0), Look.col("go").lightened(0.15 if hot else 0.0) if lit else (Color("#3b3240") if not hot else Color("#4c3f4c")), 2.5 - low, 9, Color(0, 0, 0, 0) if lit else Look.col("go"))
+	Look.pane(b, Rect2(1, 1, z.x - 2.0, z.y - 6.0), "lit" if lit else ("hover" if hot else "normal"))
 	var words_ := ("Raised to %d" if up else "Raise to %d") % (m.stake(i) + 1) if raise else ("Fold, one hit" if up else "Stay for %d" % m.stake(i))
 	_tag(b, words_, Vector2(4.0, z.y * 0.5 + 1.8 + low), z.x - 8.0, Look.fit(Look.FACE, words_, z.x - 12.0, 11.0), Look.col("go_ink") if lit else Look.col("ink"))
-
-## The rule book.
-func _draw_book(b: Control, z: Vector2, hot: bool, low: float):
-	_on(b, Vector2(0, low), -0.03)
-	Look.slab(b, Rect2(3, 1, z.x - 6.0, z.y - 6.0), Color("#35507a").lightened(0.12 if hot else 0.0), 3.0 - low, 5)
-	Look.plate(b, Rect2(3, 1, 7, z.y - 6.0), Color("#22365a"), Color(0, 0, 0, 0), 0, 4)
-	b.draw_line(Vector2(14, z.y - 13.0), Vector2(z.x - 8.0, z.y - 13.0), Color(1, 0.85, 0.6, 0.5), 1.0)
-	_tag(b, str(b.get_meta("words")), Vector2(10, z.y * 0.5 + 1.0 + low), z.x - 14.0, 11, Color("#ffe6bd"))
-
-## Your cabin key: take it and go.
-func _draw_key(b: Control, z: Vector2, hot: bool, low: float):
-	_on(b, Vector2(0, low), 0.025)
-	Look.slab(b, Rect2(2, 1, z.x - 5.0, z.y - 6.0), Color("#8d6a3e").lightened(0.12 if hot else 0.0), 3.0 - low, 13)
-	b.draw_circle(Vector2(12, (z.y - 4.0) * 0.5), 3.4, Color("#141a28"))
-	b.draw_arc(Vector2(12, (z.y - 4.0) * 0.5), 4.4, 0, TAU, 20, Color("#d9b47c"), 1.2, true)
-	_tag(b, str(b.get_meta("words")), Vector2(17, z.y * 0.5 + 2.0 + low), z.x - 22.0, 11, Color("#fff0d6"))
 
 ## Everything that is written, and which buttons there are.
 func _words():
@@ -1347,40 +1338,34 @@ func _draw_table():
 	var l := words()
 	var ww := (w - 350.0) * 0.5 - 14.0
 	var y := desk_y() + 14.0
-	if l[0] != "" or l[1] != "":     # a slip of paper
+	if l[0] != "" or l[1] != "":
 		var h := 27.0 + (f.get_multiline_string_size(l[1], HORIZONTAL_ALIGNMENT_LEFT, (ww - 14.0) * k, roundi(8.5 * k)).y / k if l[1] != "" else -4.0)
-		c.draw_set_transform(Vector2(11, y - 12.0), -0.02)
-		Look.plate(c, Rect2(1, 3, ww + 2.0, h), Color(0, 0, 0, 0.3), Color(0, 0, 0, 0), 0, 5)
-		Look.plate(c, Rect2(0, 0, ww + 2.0, h), Color("#efe3cb"), Color("#fff8e6"), 1, 5)
-		c.draw_set_transform(Vector2.ZERO)
-		Card.ink(c, f, Vector2(19, y + 3.0), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, Look.fit(f, l[0], ww - 14.0, 13.5), Color("#7a3d1c"), k)
-		Card.ink(c, f, Vector2(19, y + 14.0), l[1], HORIZONTAL_ALIGNMENT_LEFT, ww - 14.0, 8.5, Color("#a3301c") if note_t > 0.0 else Color("#3d3022"), k)
-	if cup_match and not ended and not table.cup.cur().is_empty():      # a brass plate in the table's edge
+		Look.pane(c, Rect2(11, y - 12.0, ww + 2.0, h))
+		Card.ink(c, f, Vector2(19, y + 3.0), l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, Look.fit(f, l[0], ww - 14.0, 13.5), Look.col("ink"), k)
+		Card.ink(c, f, Vector2(19, y + 14.0), l[1], HORIZONTAL_ALIGNMENT_LEFT, ww - 14.0, 8.5, Look.col("theirs").lightened(0.2) if note_t > 0.0 else Look.col("dim").lightened(0.25), k)
+	if cup_match and not ended and not table.cup.cur().is_empty():      # which cup this is
 		var kind: Dictionary = table.cup.kind()
 		var q := Rect2(fits.x - SIDE_W + 5.0, fits.y - 92.0, 116.0, 34.0)
-		Look.slab(c, q, Color("#8a6430"), 1.5, 7, Color("#d9ac5c"))
-		Card.ink(c, f, q.position + Vector2(0, 14), str(kind.name), HORIZONTAL_ALIGNMENT_CENTER, q.size.x, Look.fit(f, str(kind.name), q.size.x - 12.0, 11.0), Color("#fff0cf"), k)
-		Card.ink(c, f, q.position + Vector2(0, 27), table.cup.round_name(table.cup.round_now()), HORIZONTAL_ALIGNMENT_CENTER, q.size.x, 9, Color("#f2d9a4"), k)
+		Look.pane(c, q, "normal")
+		Card.ink(c, f, q.position + Vector2(0, 14), str(kind.name), HORIZONTAL_ALIGNMENT_CENTER, q.size.x, Look.fit(f, str(kind.name), q.size.x - 12.0, 11.0), Look.col("ink"), k)
+		Card.ink(c, f, q.position + Vector2(0, 27), table.cup.round_name(table.cup.round_now()), HORIZONTAL_ALIGNMENT_CENTER, q.size.x, 9, Look.col("head"), k)
 	var stake := int(table.st().stake)
 	if stake > 0 and lesson == null:  # what is played for, in the middle of the table's edge
 		var p := Vector2(fits.x - SIDE_W + 63.0, fits.y - 92.0)
 		for e in [[-15.0, 4], [13.0, 3], [0.0, 6]]:
 			for i in range(e[1]):
 				Look.chip(c, p + Vector2(e[0], (8.0 if e[0] == 0.0 else 0.0) - i * 3.2), Color("#d9a441") if e[0] == 0.0 else Color("#4f8f86"), 11.0)
-		Card.ink(c, f, p + Vector2(-45, 30), "₢%d each" % stake, HORIZONTAL_ALIGNMENT_CENTER, 90, 8.5, Look.col("head"), k)
+		Card.ink(c, f, p + Vector2(-45, 30), "₢%d each" % stake, HORIZONTAL_ALIGNMENT_CENTER, 90, 8.5, Style.GOLD, k)
 
-## The other player's name card, stood on the far side.
+## The other player: their face, their name.
 func _draw_name(c: Control, f: Font):
 	var o: Dictionary = People.who(who)
-	var r := Rect2(fits.x - SIDE_W + 3.0, 10.0, SIDE_W - 14.0, 48.0)
-	Look.slab(c, r, Color("#e9dcc3"), 2.5, 8)
-	var face := int(o.face)
-	var q := Rect2(r.position + Vector2(4, 4), Vector2(40, 40))
-	c.draw_texture_rect_region(Card.ART, q, Rect2((face % 13) * Card.W + 17, (face / 13) * (Card.H + Card.SIDE) + 30, 42, 42))
-	Look.corners(c, q, Color("#e9dcc3"), 7.0)
+	var r := Rect2(fits.x - SIDE_W + 3.0, 10.0 + top_(), SIDE_W - 14.0, 48.0)
+	Look.pane(c, r)
+	Look.put_face(c, People.picture(who if lesson == null else "pip"), Rect2(r.position + Vector2(4, 4), Vector2(40, 40)))
 	var w := r.size.x - 54.0
-	Card.ink(c, f, r.position + Vector2(49, 20), str(o.name), HORIZONTAL_ALIGNMENT_LEFT, -1, Look.fit(f, str(o.name), w, 10.5), Color("#3a2a1c"), k)
-	Card.ink(c, f, r.position + Vector2(49, 33), AI.LEVELS[o.level].name if lesson == null else "Teaching you", HORIZONTAL_ALIGNMENT_LEFT, -1, 8.5, Color("#8a5a34"), k)
+	Card.ink(c, f, r.position + Vector2(49, 20), str(o.name), HORIZONTAL_ALIGNMENT_LEFT, -1, Look.fit(f, str(o.name), w, 10.5), Look.col("ink"), k)
+	Card.ink(c, f, r.position + Vector2(49, 33), AI.LEVELS[o.level].name if lesson == null else "Teaching you", HORIZONTAL_ALIGNMENT_LEFT, -1, 8.5, Look.col("head"), k)
 
 ## Lamps let into the table: one lights for every ship you sink, three win.
 func _draw_lamps(c: Control, f: Font):
@@ -1403,11 +1388,9 @@ func _draw_lamps(c: Control, f: Font):
 
 func _bubble(c: Control, f: Font):
 	var tw := f.get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + 20.0
-	var r := Rect2(board_w() - tw - 2.0, 12.0, tw, 20.0)
-	Look.plate(c, Rect2(r.position + Vector2(0, 3), r.size), Color(0, 0, 0, 0.3), Color(0, 0, 0, 0), 0, 10)
-	c.draw_colored_polygon(PackedVector2Array([Vector2(r.end.x - 3, 17), Vector2(r.end.x + 9, 24), Vector2(r.end.x - 3, 27)]), Color("#f1e6d2"))
-	Look.plate(c, r, Color("#f1e6d2"), Color(0, 0, 0, 0), 0, 10)
-	Card.ink(c, f, r.position + Vector2(10, 13.5), say, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#33291f"), k)
+	var r := Rect2(board_w() - tw - 2.0, 12.0 + top_(), tw, 20.0)
+	Look.pane(c, r)
+	Card.ink(c, f, r.position + Vector2(10, 13.5), say, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Look.col("ink"), k)
 
 ## Beside the open cards: what they are, and what the other side just did.
 func _draw_strip():
@@ -1420,7 +1403,8 @@ func _draw_strip():
 	if news != "":
 		var w := a - 22.0
 		var h: float = f.get_multiline_string_size(news, HORIZONTAL_ALIGNMENT_LEFT, w * k, roundi(10.0 * k)).y / k
-		Look.plate(strip, Rect2(10.0, y - h * 0.5 - 7.0, w + 14.0, h + 10.0), Color(Look.col("theirs"), 0.16), Color(Look.col("theirs"), 0.7), 1, 9)
+		Look.pane(strip, Rect2(10.0, y - h * 0.5 - 7.0, w + 14.0, h + 10.0))
+		strip.draw_rect(Rect2(10.0, y - h * 0.5 - 7.0, 2.5, h + 10.0), Look.col("theirs"))
 		Card.ink(strip, f, Vector2(17.0, y - h * 0.5 + 7.0), news, HORIZONTAL_ALIGNMENT_LEFT, w, 10.0, Look.col("ink"), k)
 	Card.ink(strip, f, Vector2(b, y - 2.0), "Shared by all ships.", HORIZONTAL_ALIGNMENT_LEFT, -1, 9.5, Look.col("head"), k)
 	Card.ink(strip, f, Vector2(b, y + 10.0), "Each hand is these three and the ship's own two.", HORIZONTAL_ALIGNMENT_LEFT, board_w() - b - 6.0, 8.5, Color(1, 1, 1, 0.75), k)
@@ -1489,6 +1473,10 @@ func _unhandled_input(e: InputEvent):
 			bet(i)
 		elif i < Rules.FLEET:
 			tap_ship(views[1 if aim_at() == "foe" else 0][i])
+
+## You, as you look now (cup_page.gd).
+func your_face() -> Texture2D:
+	return Portrait.you(g)
 
 func close():
 	if is_queued_for_deletion():

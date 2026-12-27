@@ -7,6 +7,7 @@ extends CanvasLayer
 ## `foe`: the other side is on your channel, so the card is broken up by static.
 
 const Cast := preload("res://src/onfoot/cast.gd")
+const Portrait := preload("res://src/ui/portrait.gd")
 const PageKit := preload("res://src/ui/page_kit.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const CPS := 38.0              # letters a second
@@ -44,8 +45,9 @@ func hush():
 	view.visible = false
 
 ## Say a line. `now` cuts off whoever is talking; `model` is a voxel model
-## to show as the speaker (Glim, the tutorial's guide).
-func say(who: String, from: String, text: String, col: Color, foe := false, now := false, model := ""):
+## to show as the speaker (Glim, the tutorial's guide), `person` somebody to
+## picture (ui/portrait.gd).
+func say(who: String, from: String, text: String, col: Color, foe := false, now := false, model := "", person := {}):
 	if text == "":
 		return
 	said.append(text)
@@ -53,7 +55,7 @@ func say(who: String, from: String, text: String, col: Color, foe := false, now 
 		said.pop_front()
 	if g.smoke:
 		return
-	var l := {"who": who, "from": from, "text": text, "col": col, "foe": foe, "model": model}
+	var l := {"who": who, "from": from, "text": text, "col": col, "foe": foe, "model": model, "person": person}
 	if now:
 		queue.clear()
 		_start(l)
@@ -79,7 +81,7 @@ func _start(l: Dictionary):
 		face = crop
 	else:
 		_crew_face(str(l.who))
-	l.pic = picture(str(l.who))
+	l.pic = Portrait.of(l.person) if not (l.person as Dictionary).is_empty() else picture(str(l.who))
 	g.audio.play("discover", Vector2.ZERO, -14.0)
 
 ## One of your own crew, or a captain (galaxy/captains.gd): themselves, head and shoulders.
@@ -109,6 +111,8 @@ func _crew_face(who: String):
 ## there. null (the helmeted bust) for the rest.
 func picture(who: String) -> Texture2D:
 	var pic := Cast.portrait(Cast.key_of(who))
+	if pic == null:
+		pic = Portrait.of(Portrait.person(who))
 	if pic == null and g.get("people") != null:
 		for k in g.people.keys():
 			if g.people.name_of(k) == who:

@@ -770,6 +770,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - item_view (a voxel model turning in a menu)
 - visor
 - suit_hud
+- portrait (anybody's picture from their own model: card players, crew, who calls you on the radio; `WHO`, `OFFICERS`)
 - comms (voice cards)
 
 ## `art/` (test groups: core, air)

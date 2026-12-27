@@ -30,6 +30,7 @@ extends RefCounted
 ## how it went.
 
 const Blasts := preload("res://src/art/blasts.gd")
+const Portrait := preload("res://src/ui/portrait.gd")
 const Energy := preload("res://src/art/energy.gd")
 
 const PARTS := ["mgun", "mshd", "mvent"]
@@ -516,7 +517,7 @@ func fail(e: Dictionary, side: String, _yours: bool):
 		jolt = 1.4
 		g.audio.play("alert", Vector2.ZERO, 0.0)
 		g.audio.play("break_big", Vector2.ZERO)
-		g.comms.say(nm, "ALL DECKS", "Reactor containment is gone. Abandon ship! All hands to your berths, you have ninety seconds!", RED, true, true)
+		g.comms.say(nm, "ALL DECKS", "Reactor containment is gone. Abandon ship! All hands to your berths, you have ninety seconds!", RED, true, true, "", _voice(e, side))
 		return
 	for i in range(3):
 		var p := seat(e, side, "mvent", i)
@@ -680,7 +681,7 @@ func aboard(dt: float):
 		var o: Dictionary = giants(e)[foe]
 		o.crit = float(o.crit) + dt
 		if float(o.crit) >= float(o.t):
-			g.comms.say(g.mothers.name_of(str(giants(e)[side].id)), "BRIDGE", "%s is breaking up! They are finished!" % g.mothers.name_of(str(o.id)), COL)
+			g.comms.say(g.mothers.name_of(str(giants(e)[side].id)), "BRIDGE", "%s is breaking up! They are finished!" % g.mothers.name_of(str(o.id)), COL, false, false, "", _voice(e, side))
 			kill(e, foe, true)
 			g.battle.rout(e, foe)
 		return
@@ -718,7 +719,11 @@ func _thuds(e: Dictionary, side: String, dt: float):
 	var i := rng.randi() % flags.size()
 	if int(flags[i]) == 1 and rng.randf() < 0.45:
 		flags[i] = 0
-		g.comms.say(g.mothers.name_of(str(giants(e)[side].id)), "DAMAGE CONTROL", "Battery out! Seal that deck." if k == "g" else "We have lost a shield projector!", Color("#ff8a4a"), true)
+		g.comms.say(g.mothers.name_of(str(giants(e)[side].id)), "DAMAGE CONTROL", "Battery out! Seal that deck." if k == "g" else "We have lost a shield projector!", Color("#ff8a4a"), true, false, "", _voice(e, side))
+
+## Whoever speaks for her on the radio.
+func _voice(e: Dictionary, side: String) -> Dictionary:
+	return Portrait.officer(side, g.mothers.name_of(str(giants(e)[side].id)))
 
 func _alarm(t: float, _dt: float):
 	var n := ceili(t)
