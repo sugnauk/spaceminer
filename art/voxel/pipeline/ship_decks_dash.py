@@ -370,15 +370,23 @@ def tidy():
 
 
 def mess():
-    """His: a guitar with four strings, a crate of tapes, socks, noodles."""
+    """His: a guitar with four strings, a tape machine that never stops, socks, noodles."""
     m = model(64, 34, 40)
     X, Y = K.xy(m)
     m.box(-29, -2, 0, 4, 12, 12, "wood_warm2")
     for z in (3, 8):
         front(m, -29, 4, z, z + 3, "wood_warm")
     m.box(-30, -3, 12, 5, 13, 14, "bark2")
-    for i, (x, y, c) in enumerate(((-24, 6, "red2"), (-17, 3, "ivory2"), (-10, 7, "teal"), (-3, 4, "ochre"))):
+    for i, (x, y, c) in enumerate(((-24, 6, "red2"), (-17, 3, "ivory2"), (-12, 7, "teal"))):
         m.box(x - 3, y - 3, 14, x + 3, y + 3, 17 + i % 3 * 2, c)
+    m.box(-8, 0, 14, 6, 10, 18, "steel2")                                      # the tapes are for this
+    m.box(-7, 1, 17, 5, 9, 18, "war_gun")
+    for x in (-4, 2):
+        rod(m, x, 6, 3, 18, 20, "ivory2")
+        m.box(x - 3, 5, 19, x + 3, 7, 20, "red2")
+        rod(m, x, 6, 1, 19, 20, "dark")
+    m.box(-6, 0, 15, -4, 1, 16, "lamp_green")
+    m.box(-2, 0, 15, 4, 1, 16, "ivory")
     rod(m, -18, 4, 3, 17, 22, "ivory")
     for i in range(3):
         line3(m, (-19 + i, 4, 22), (-21 + i * 2, 3, 26), "ochre", r=0.6)
