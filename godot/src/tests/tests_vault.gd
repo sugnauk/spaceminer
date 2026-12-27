@@ -176,6 +176,11 @@ func test_tuck():
 	for i in range(30):
 		room.player.p = k.move(room.player.p, Vector2.ZERO, 0.02)
 	ok(room.player.p.distance_to(home) < 1.0, "and back")
+	room.player.ammo = 0
+	room.reload()
+	room.player.reload = float(room.stats().reload) * 0.5
+	ok(room.loader.shows() and room.acts.pose().begins_with("act:load") and not room.acts.joints(room.acts.pose()).is_empty(), "a magazine goes in while you are down (%s)" % room.acts.pose())
+	room.player.reload = 0.0
 	k.leave()
 	for e in room.enemies:
 		e.dead = true

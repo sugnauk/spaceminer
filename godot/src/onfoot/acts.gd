@@ -144,7 +144,9 @@ func tucked() -> bool:
 ## something, in cover, or running and sliding (motion.gd).
 func joints(like: String) -> Dictionary:
 	var held_: Dictionary = held_joints()
-	return s.rolls.joints(like) if held_.is_empty() else held_
+	if held_.is_empty():
+		return s.rolls.joints(like)
+	return s.loader.over(held_) if s.loader.shows() and not s.vaults.going() else held_
 
 func held_joints() -> Dictionary:
 	if s.vaults.going():
@@ -155,7 +157,7 @@ func held_joints() -> Dictionary:
 func pose() -> String:
 	if s.vaults.going():
 		return "low" if s.slide_arms() != "" else "idle"
-	if tucked():
+	if tucked() and not s.loader.shows():      # a fresh magazine goes in down there too
 		return s.tuck.pose()
 	var pl: Dictionary = s.player
 	var legs := "idle"
