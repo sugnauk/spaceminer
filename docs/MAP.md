@@ -29,6 +29,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `outpost_homes` (two houses for every planet outpost with its own plan) + `outpost_marks` (their landmarks) + `outpost_bridges` (their bridges, piece by piece) + `outpost_second` (houses, landmarks, tracks and walls of the second nine) + `outpost_third` (the third nine, with mirrors, grain, lamp posts and the gas pipe) + `outpost_fourth` (the fourth nine, with pool lips, deck skirts, the company wall, lightning rods, bottle kilns, lift nets and reed) + `outpost_fifth` (seven working towns: kiln, planes and hangars, peat, dye vats, growing tunnels, palms, fences, and the staircases every town can use) + `outpost_sixth` (seven more: derricks and cut stone, wells and cooling towers, charcoal clamps, anchors and chain, a freight crane with container stacks and trucks, masts and dishes, vines and barrels) + `outpost_seventh` (the last six: settling ponds and trommels, market stalls and lanterns, tracked ice trains, a rope walk, tapped trees, mushroom beds)
 - `wild_story` (wrecks of one story each: the overturned hunters' ship, the overgrown one at Choir Fall, `vx_wy_*`)
 - `wild_wrecks` (broken ships for the crash sites, `vx_ww_*`) + `wild_marks` (landmarks of the wild camps, mines, caves and forts, `vx_wm_*`)
+- `site_doors` (the swing doors of mission sites, a look per kind of site, whole and buckled `vx_kd_*`)
 - `deserted`
 - `facility`
 - `bunker`
@@ -196,6 +197,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
   - `parts_sheet.gd` for ships' moving parts at rest and at work, `gear_sheet.gd` for ships on their landing legs, `room_moves_sheet.gd` for what moves in rooms, `paint_sheet.gd` for ships in the paint shop's schemes, `wound_shot.gd` for holes and patches in a hull, `repair_shot.gd` for mending them aboard, `spread_shot.gd` for fires, the reactor alarm and the loss screen, `siege_shot.gd` for a mothership siege, `fight_film.gd` for frames of an on-foot gunfight, `air_shot.gd` for many places in one run with the atmosphere off and on, `keep_sheet.gd` for the station specials, `foe_film.gd` for a Vharr soldier, security robot or hunting animal in a real site, `beast_sheet.gd` for their models, `giant_film.gd` for a giant beast's moves in its real den, `trophy_pose.gd` to pose one for its trophy figure, `giant_sheet.gd` for its parts, `relay_shot.gd` for the worm's story scene, `lake_shot.gd` for the kraken's, `moon_shot.gd` for the Moon worm, the Nebula leviathan and the Ring eel, `hunt_shot.gd` for the big hunt's camp, card and giants met in the wild, `walk_shot.gd` for the Hillback's, `ambush_shot.gd` for a pirate ambush, `call_shot.gd` for distress calls, dead ships and storms, `crack_shot.gd` for breaking a big rock, `blade_sheet.gd` + `blade_shot.gd` for the energy blades and shields (every pose
   - in a real site), `power_sheet.gd` + `power_shot.gd` for the other sets' powers, `gunmod_shot.gd` for gun attachments in every screen, `gunmod_sheet.gd` for them on every gun side by side, `fish_shot.gd` for the wild animals of space, `tank_shot.gd` for the fish tank (stills and film), `cast_sheet.gd` + `cast_portraits.gd` + `cast_shot.gd` for the story characters (models, their pictures, in the game), `offer_shot.gd` for choices during a job, `street_shot.gd` for the city street jobs, `tutorial_film.gd` to play the tutorial through by itself, `field_shot.gd` for the settlement and convoy jobs, `big_shot.gd` for the base assault and the fallen ship, `day_shot.gd` for a station at any hour, `store_shot.gd` for a storage deck being robbed, `deep_shot.gd` for the prison ship, refinery and Vharr nest, `roof_shot.gd` for the rooftops and the after-hours floor, `boss_shot.gd` for the named bosses, `duel_shot.gd` for a boss fight's moves in the real fight and `duel_sheet.gd` for its poses from every side, `sign_shot.gd` for shop signs in any place, and with `DEEDS=` what your deeds put on its walls, `mural_shot.gd` for the murals of you, `pose_dump.gd` for a boss's pose as data, `run_shot.gd` for linked runs, `pit_shot.gd` for pit fights and the bank break-in, `captain_shot.gd` for the captains, `crew_shot.gd` + `crew_sheet.gd` for your crew (in the game; the people side by side), `crew_story_shot.gd` + `crew_site_shot.gd` + `crew_things_sheet.gd` for their stories (somebody who wants a word, the talk, their card; beside you on their mission; their lockers side by side), `crew_tale_shot.gd` for any mission of the big crew stories, `dev_jump_probe.gd` to try every F8 jump, `lag_probe.gd` + `lag_top.py` for the time a frame takes at any of those places, `*_sheet.gd`, `ui_sweep.gd`, `plan_sheet.gd`)
 - `alive_shot.gd` for tracks, parted grass, dens and the animals out at any hour
+- `act_shot.gd` with `tackle`, `kick`, `slidein`, `door`, `quickload` for sliding into people, breaching doors and the quick reload
 - `dead_shot.gd` for the hand-drawn deserted stations, whole or close, dark or lit
 - `way_sheet.gd` for every maker's ramp and inner doors from shut to open, `way_shot.gd` for them in a hangar, at home, on the next stand or on a landing pad
 - `inner_shot.gd` (a door between rooms in the running game, shut, moving and open; `way_sheet.gd ... ways` has them all on a plain floor)
@@ -468,9 +470,11 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - personal (gun carry; ready-made heads `HEADS`; face, hair and hat models come from `faces.py` in the voxel pipeline)
 - ground
 - gait
+- tackle → `scene.tackles` (sliding into people: who falls, how long they stay down, hits on them)
+- quick_load → `scene.loader` (reload again at the right moment: the window, the ring)
 - tumble (how a slide looks: a person's whole stack of models leant back; also people knocked flat)
 - skid (the slide wherever nobody fights: stations, shops, hangars, base, aboard; pictures: `godot/tools/slide_shot.gd`)
-- rolls (the slide in a fight, once a dodge roll: safe time, getting up, armour weight, clean slides that pay, heavy ones that knock people down)
+- rolls (the slide in a fight, once a dodge roll: safe time, getting up, armour weight, clean slides that pay)
 - acts (action poses and voxel effects on foot: loot, free, hack, cut, mine, heal, fight)
 - gun_data (`WEAPONS`: every gun; `HOUSES`: which gun shop sells which)
 - gun_mods → `gmods` (attachments: `MODS`, what they do, fitting, putting them on a gun's model)
@@ -658,6 +662,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - site_beasts (animals in derelicts and caves: dens, what lives where)
 - site_dark
 - site_power
+- site_doors → `scene.doorways` (doors of side rooms: pushed open quietly, kicked or slid through loudly)
 - site_stealth
 - site_bunker
 - site_breach

@@ -18,7 +18,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models, test_gun_feel, test_rolls, test_skid, test_foe_tactics]
+	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models, test_gun_feel, test_rolls, test_tackle, test_quick_reload, test_site_doors, test_skid, test_foe_tactics]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -406,23 +406,6 @@ func test_rolls():
 	room.player.stam = 60.0
 	r.step(0.01)
 	ok(r.going(), "then it comes")
-	# in heavy armour
-	var e: Dictionary = room.enemies.filter(func(x): return str(x.role) == "" and not x.boss)[0]
-	for k in ["co", "bot", "wr", "brood"]:      # a plain guard
-		e.erase(k)
-	for k in ["marine", "colossus"]:
-		wear.call(k)
-		e.hp = 500.0
-		e.p = home + dir * 12.0
-		e.stagger = 0.0
-		room.player.p = home
-		r.begin(dir)
-		r.move(home, 0.02)
-		ok((float(e.stagger) >= r.DOWN_T) == (k == "colossus"), "%s: %s" % [k, "bowls them over" if k == "colossus" else "goes past"])
-	room.t += 0.4
-	ok(r.fallen(e) == 1.0, "flat on their back")
-	room.t += 2.0
-	ok(r.fallen(e) == 0.0, "and up again")
 	# nobody left to fight
 	room.player.roll = 0.0
 	room.player.roll_cd = 0.0
@@ -435,6 +418,188 @@ func test_rolls():
 	ok(r.at_ease() and r.going() and float(room.player.stam) == 50.0 and r.whole() < 0.6, "with nobody after you it is free and quick")
 	look.clear()
 	look.merge(was)
+	g.scenes.exit()
+
+## A site of this type with your slide's armour on, and a way to go in it.
+func _site(type: String, foe := "guard", sd := 77) -> Array:
+	var gr = g.ground
+	gr.st().active = {}
+	var m: Dictionary = gr.make_offer(false)
+	m.merge({"type": type, "foe": foe, "tier": 2, "seed": sd, "wi": int(g.S.current)}, true)
+	m.erase("theme")
+	gr.st().active = m
+	ok(gr.board(), "board a site")
+	return [g.scenes.mode_node, m]
+
+## Sliding into people (tackle.gd): down they go, once.
+func test_tackle():
+	var room = _site("clear")[0]
+	var tk = room.tackles
+	var home: Vector2 = room.room_centre(room.start_room)
+	var dir := Vector2.RIGHT
+	for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
+		if not room.blocked(home + d * 60.0, 7.0) and room.los(home, home + d * 60.0):
+			dir = d
+	var plain: Array = room.enemies.filter(func(x): return str(x.role) == "" and not x.boss)
+	ok(plain.size() >= 3, "three plain guards to slide into")
+	if plain.size() < 3:
+		g.scenes.exit()
+		return
+	for e in room.enemies:
+		e.p = Vector2(-900, -900)
+	for e in plain:
+		for k in ["co", "bot", "wr", "brood"]:
+			e.erase(k)
+	var look: Dictionary = g.personal.look()
+	var was := look.duplicate()
+	var falls := {}
+	for w in [["light", "nightblade"], ["medium", "marine"], ["heavy", "colossus"]]:
+		for sl in ["torso", "legs", "helmet"]:
+			look[sl] = w[1]
+		for i in range(3):
+			plain[i].merge({"hp": 500.0, "p": home + dir * (10.0 + 4.0 * i), "stagger": 0.0, "shield_down": 0.0, "face": (-dir).angle()}, true)
+			plain[i].erase("down_t")
+		room.player.p = home
+		room.rolls.begin(dir)
+		room.rolls.move(home, 0.02)
+		falls[w[0]] = plain.slice(0, 3).filter(func(e): return tk.down(e)).size()
+	ok(falls.light == 1 and falls.medium == 2 and falls.heavy == 3, "heavier armour takes more of them down (%s)" % str(falls))
+	var e: Dictionary = plain[0]
+	room.t += 0.4
+	ok(room.rolls.fallen(e) == 1.0, "flat on their back")
+	var hp := float(e.hp)
+	room.hurt_enemy(e, 10.0, e.p - dir * 40.0, true)
+	ok(is_equal_approx(hp - float(e.hp), 10.0 * tk.DOWN_K), "a hit on somebody down is worth more")
+	room.t += 2.0
+	e.stagger = 0.0
+	e.p = home + dir * 12.0
+	ok(room.rolls.fallen(e) == 0.0, "and up again")
+	room.rolls.begin(dir)
+	room.rolls.move(home, 0.02)
+	ok(float(e.stagger) == 0.0 and not tk.down(e), "with their feet planted: no second time so soon")
+	# a riot shield, met from the front in light armour
+	for sl in ["torso", "legs", "helmet"]:
+		look[sl] = "nightblade"
+	e.erase("down_t")
+	e.merge({"role": "heavy", "p": home + dir * 12.0, "face": (-dir).angle(), "stagger": 0.0, "shield_down": 0.0}, true)
+	for q in plain.slice(1):
+		q.p = Vector2(-900, -900)
+	room.rolls.begin(dir)
+	room.rolls.move(home, 0.02)
+	ok(not tk.down(e) and float(e.shield_down) > 0.0, "a riot shield stops you, and swings aside")
+	look.clear()
+	look.merge(was)
+	g.scenes.exit()
+
+## Reload again at the right moment (quick_load.gd).
+func test_quick_reload():
+	var room = _site("clear")[0]
+	for e in room.enemies:
+		e.dead = true
+	var ld = room.loader
+	var full: float = ld.full()
+	var begin := func():
+		room.player.ammo = 1
+		room.player.reload = 0.0
+		room.reload()
+		ok(ld.going(), "a reload begins")
+	begin.call()
+	room.reload()
+	ok(not ld.tried, "a nervous second press doesn't count")
+	room.player.reload = full * (1.0 - float(ld.window()[0]) - 0.03)
+	ok(ld.now(), "the moment comes")
+	room.reload()
+	ok(ld.got == 1 and float(room.player.reload) <= ld.REST, "and it is as good as done")
+	room.step_player(ld.REST + 0.01)
+	ok(int(room.player.ammo) == int(room.stats().mag), "loaded")
+	begin.call()
+	room.player.reload = full * 0.7
+	room.reload()
+	ok(ld.got == 1 and is_equal_approx(float(room.player.reload), full * 0.7), "too early costs you nothing")
+	room.player.reload = full * (1.0 - float(ld.window()[0]) - 0.03)
+	room.reload()
+	ok(ld.got == 1 and float(room.player.reload) > ld.REST, "but the chance")
+	for k in Personal.WEAPONS:
+		var secs := maxf(0.05, float(Personal.WEAPONS[k].get("reload", 1.0)))
+		var w := clampf(ld.LEAST / secs, ld.WIDE, ld.MOST)
+		ok(ld.FROM + w < 0.8, "%s leaves something to gain" % k)
+	g.scenes.exit()
+
+## Doors you push open or kick in (stations/site_doors.gd).
+func test_site_doors():
+	var had := 0
+	for q in [["clear", "bandit"], ["vault", "guard"], ["defend", "bandit"], ["bounty", "bandit"]]:
+		for sd in [5, 77]:
+			var room = _site(q[0], q[1], sd)[0]
+			var dw = room.doorways
+			var cave: bool = str(room.plan.get("theme", "")) == "cave"
+			ok(not cave or dw.list.is_empty(), "no doors in a cave")
+			had += 0 if dw.list.is_empty() else 1
+			var locked: Dictionary = dw._locked()
+			for d in dw.list:
+				var tile := Vector2i(((d.p as Vector2) / 24.0).floor())
+				ok(not locked.has(tile), "never where there is a lock")
+				ok(room.vox.has_sprite("vx_kd_%s_%d" % [dw.look, int(round(float(d.half) / 12.0))]), "with a leaf that fits")
+			g.scenes.exit()
+	ok(had >= 4, "most sites with rooms have some (%d of 6)" % had)
+	var room = null
+	for sd in [5, 77, 78, 79, 80]:
+		room = _site("clear", "bandit", sd)[0]
+		if not room.doorways.list.is_empty():
+			break
+		g.scenes.exit()
+	var dw = room.doorways
+	var d: Dictionary = dw.list[0]
+	var p: Vector2 = d.p
+	var n: Vector2 = d.n
+	var foes: Array = room.enemies.filter(func(x): return str(x.role) == "" and not x.boss)
+	for e in room.enemies:
+		e.p = Vector2(-900, -900)
+		e.state = "patrol"
+	var a := p - n * 20.0
+	var b := p + n * 20.0
+	ok(not room.los(a, b) and dw.at(p), "shut, you can't see through")
+	ok(not room.blocked(p, 6.0), "but it bars nobody's way")
+	# walking in is quiet
+	room.player.p = p - n * 40.0
+	dw.step(0.02)
+	for i in range(30):
+		room.player.p += n * 2.0
+		dw.step(0.02)
+	ok(float(d.k) > 0.5 and float(d.burst) < 0.0 and room.los(a, b), "walk up and it opens")
+	ok(foes[0].state == "patrol", "and nobody hears")
+	room.player.p = p - n * 200.0
+	for i in range(120):
+		dw.step(0.02)
+	ok(float(d.k) == 0.0 and not room.los(a, b), "then it swings shut")
+	# a kick
+	var near: Dictionary = foes[0]
+	var far: Dictionary = foes[1]
+	for k in ["co", "bot", "wr", "brood", "dog"]:
+		near.erase(k)
+		far.erase(k)
+	near.merge({"p": p + n * 14.0, "hp": 500.0, "stagger": 0.0}, true)
+	far.merge({"p": p + n * 52.0, "hp": 500.0, "stagger": 0.0}, true)
+	room.player.p = p - n * 26.0
+	room.aim = -n
+	ok(not dw.kick(), "not with your back to it")
+	room.aim = n
+	room.melee_cd = 0.0
+	room.melee()
+	ok(not dw.boot.is_empty(), "the strike key kicks it")
+	for i in range(6):
+		dw.step(0.02)
+	ok(float(d.burst) >= 0.0 and room.los(a, b), "and it bursts")
+	ok(room.tackles.down(near), "whoever stood behind it is flat")
+	ok(is_equal_approx(float(far.stagger), dw.STUN_T) or not room.los(p + n * 8.0, far.p), "whoever is further in is stunned for a second")
+	ok(near.state == "fight", "and knows about you")
+	# a slide
+	if dw.list.size() > 1:
+		var d2: Dictionary = dw.list[1]
+		room.player.p = (d2.p as Vector2) - (d2.n as Vector2) * 12.0
+		room.rolls.begin(d2.n)
+		dw.step(0.02)
+		ok(float(d2.burst) >= 0.0, "a slide goes through one")
 	g.scenes.exit()
 
 ## The slide in a station (skid.gd): faster than walking, one into the next,

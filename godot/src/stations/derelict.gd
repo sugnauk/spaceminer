@@ -80,6 +80,9 @@ const FoeWreckers := preload("res://src/onfoot/foe_wreckers.gd")
 const FoeCompany := preload("res://src/onfoot/foe_company.gd")
 const Duel := preload("res://src/onfoot/duel.gd")
 const Rolls := preload("res://src/onfoot/rolls.gd")
+const Tackle := preload("res://src/onfoot/tackle.gd")
+const QuickLoad := preload("res://src/onfoot/quick_load.gd")
+const SiteDoors := preload("res://src/stations/site_doors.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const ArcPairs := preload("res://src/onfoot/arc_pairs.gd")
 const Powers := preload("res://src/onfoot/powers.gd")
@@ -287,6 +290,9 @@ var robots = FoeRobots.new(self)     # old security machines (foe_robots.gd)
 var wreckers = FoeWreckers.new(self)   # the Wreckers' specialists (foe_wreckers.gd)
 var company = FoeCompany.new(self)   # company security's specialists (foe_company.gd)
 var rolls = Rolls.new(self)          # the slide: how far, how safe, what a close one pays (rolls.gd)
+var tackles = Tackle.new(self)      # who a slide knocks down (tackle.gd)
+var loader = QuickLoad.new(self)     # reload again at the right moment (quick_load.gd)
+var doorways = SiteDoors.new(self)   # doors you push open or kick in (site_doors.gd)
 var duel = Duel.new(self)            # a boss you have to learn (duel.gd)
 var gfx = GunFx.new(self)   # each gun's own blast, round, hit and handling (gun_fx.gd)
 var tricks = GunTricks.new(self)   # what each gun of yours can do (gun_tricks.gd)
@@ -387,6 +393,7 @@ func setup(game, o := {}):
 	SiteDark.setup(self)
 	SiteBeasts.settle(self)
 	SiteOffer.setup(self)
+	doorways.setup()
 	if life == null:
 		life = SiteLife.make(self)      # what they do until you turn up
 	g.casting.hand_kit(mission)
@@ -964,6 +971,8 @@ func blocked(p: Vector2, r: float) -> bool:
 
 ## Clear line between two points (walls and big props block it; cover does not).
 func los(a: Vector2, b: Vector2) -> bool:
+	if doorways.stops(a, b):
+		return false
 	var d := b - a
 	var n := int(d.length() / 8.0) + 1
 	for i in range(1, n):
@@ -1023,6 +1032,7 @@ func _process(dt: float):
 	wreckers.step(dt)
 	company.step(dt)
 	rolls.step(dt)
+	doorways.step(dt)
 	duel.step(dt)
 	tricks.step(dt)
 	pair.step(dt)
@@ -1438,7 +1448,10 @@ func reload():
 		might.special()
 		return
 	tricks.reload()
-	if float(player.reload) > 0.0 or int(player.ammo) >= int(stats().mag) or stats().has("regrow"):
+	if float(player.reload) > 0.0:
+		loader.tap()
+		return
+	if int(player.ammo) >= int(stats().mag) or stats().has("regrow"):
 		return
 	var gk := str(g.personal.gun().get("key", ""))
 	var lo = g.get("loadout")
@@ -1448,6 +1461,7 @@ func reload():
 			g.notify("Out of magazines for the %s: swap guns, loot spares or restock at your ship" % g.personal.gun_name(g.personal.gun()), Color("#ffb347"))
 		return
 	player.reload = float(stats().reload)
+	loader.start()
 
 ## The reload is done: the gun is topped up from your spare magazines.
 func finish_reload():
@@ -1771,6 +1785,7 @@ func smoked(a: Vector2, b: Vector2) -> bool:
 
 func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.dmg, gun := ""):
 	blasts.append({"p": p, "t": 0.45, "r": r, "gun": gun})
+	doorways.blast(p, r)
 	for k in range(10):
 		sparks.append({"p": p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, r * 0.7), "t": rng.randf_range(0.3, 0.6), "col": Color(1.0, rng.randf_range(0.4, 0.8), 0.2)})
 	g.audio.play("explode", Vector2.ZERO, -3.0)
@@ -1837,6 +1852,8 @@ func _move(p: Vector2, step: Vector2, r: float) -> Vector2:
 ## A quick strike in front of you; in a whole set that has one, its blade and
 ## shield come out instead, or the set does what it can (powers.gd).
 func melee() -> bool:
+	if doorways.kick():
+		return false
 	if pair.toggle() or might.press():
 		return false
 	if melee_cd > 0.0 or dead or rolls.busy():
@@ -2425,7 +2442,7 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 			return
 		blast = true                           # its own plate decides, not what it stands behind
 	elif mine:
-		dmg *= rolls.bonus()
+		dmg *= rolls.bonus() * tackles.worth(e)
 	var full := dmg
 	if not blast and shielded(e, from):
 		dmg *= SHIELD_PASS
@@ -4282,6 +4299,7 @@ func draw_room(v):
 	DeadShip.draw(self, v)
 	SiteFinale.draw(self, v)
 	SiteStealth.draw(self, v)
+	doorways.draw(v)
 	SiteBunker.draw(self, v)
 	SiteOffer.draw(self, v)
 	if life is SiteLife:
@@ -4687,7 +4705,7 @@ func feed_suit():
 	if not acts.held.is_empty():
 		# clear of the work itself: under your feet
 		at = world.position + (player.p + Vector2(0, 46.0 - ground_lift(player.p) * vox.view_tan)) * world.scale
-	suit.set_prompt(prompt, at)
+	suit.set_prompt(prompt if prompt != "" else doorways.prompt(), at)
 
 ## World-space marks only: the crosshair and the hurt flash. Every readout
 ## is on the Suit HUD (feed_suit).
@@ -4698,6 +4716,7 @@ func draw_hud():
 	var m := get_viewport().get_mouse_position()
 	hud.draw_arc(m, 8.0, 0.0, TAU, 20, Color(1, 1, 1, 0.8), 1.5)
 	feel.draw_hud(hud, m)
+	loader.draw(hud, m)
 	tactics.draw_hud(hud)
 	duel.draw_hud(hud, vs)
 	if hurt_flash > 0.0:
