@@ -6,13 +6,16 @@ extends SceneTree
 ## key. HOUR: 0 to 24. Stops:
 ##   walk    you, with your own tracks behind you, on open ground
 ##   grass   you, on your way through the thickest grass
+##   plants_walk, _run, _slide, _shots, _blast, _mech   what each leaves in the thickest of what grows
 ##   fox, herd, rest   the animals: a fox, the biggest herd, one lying down
 ##   den_burrow, den_mound, den_nest, den_lair   a home, with who lives there
 ##   trail   the animals' own path
 ##   bats    where they fly
 ##   see_KIND   the most of a kind together, wild (planets/quiet_life.gd) or kept
 ## WAIT=200: frames before each picture (a city lays its ground as you come).
-## "bench" prints what a frame costs in scripts, with and without tracks and parting.
+## "bench" prints what a frame costs in scripts, with and without tracks and parting; "bench_plants"
+## what the plants cost where most of them stand: nobody about, people walking, a blast. "bench_ground":
+## what drawing the picture takes with nothing laid flat, and with nearly all of it.
 
 var game: Node
 var frame := 0
@@ -115,6 +118,36 @@ func stage(s: String):
 					most = n
 					best = e[1]
 			_walk(best - Vector2(90, 20), best)
+		"plants":
+			var p := _thick()
+			var fl = node.flora
+			var a := p - Vector2(150, 30)
+			var b := p + Vector2(120, 20)
+			_go(p + Vector2(0, 60))
+			node.t += 30.0                   # what the last picture left has stood up
+			match s.get_slice("_", 1):
+				"walk", "run", "slide", "mech":
+					var fast: float = {"walk": 100.0, "run": 200.0, "slide": 300.0, "mech": 120.0}[s.get_slice("_", 1)]
+					var who := {"roll": 0.2 if "slide" in s else 0.0}
+					for i in range(int(a.distance_to(b) / 5.0) + 1):
+						node.t += 5.0 / fast
+						node.player.p = a.lerp(b, i * 5.0 / a.distance_to(b))
+						fl.tread(who, node.player.p, 1.0, "mech" in s)
+					node.player.walk = 7.0
+					node.player.moving = true
+					node.player.face = (b - a).angle()
+				"shots":
+					node.player.p = a
+					node.player.face = (b - a).angle()
+					for i in range(3):
+						var to := b + Vector2(60, (i - 1) * 60.0)
+						node.bullets.append({"p": to, "o": a, "v": Vector2.ZERO, "life": 0.01, "dmg": 0.0, "player": true})
+					node.view_rect = Rect2(a, b - a).abs().grow(300.0)
+					fl.shots()
+				"blast":
+					node.player.p = p + Vector2(-130, 40)
+					node.explode(p, true)
+			look = p
 		"den":
 			var kind := s.get_slice("_", 1)
 			if kind == "lair" and not f.homes.list.any(func(o): return o.kind == kind):
@@ -204,8 +237,13 @@ func _process(_dt: float) -> bool:
 		RenderingServer.render_loop_enabled = false
 	at += 1
 	since = 0
-	if at < stops.size() and str(stops[at]) == "bench":
-		bench()
+	if at < stops.size() and str(stops[at]).begins_with("bench"):
+		if str(stops[at]) == "bench":
+			bench()
+		elif str(stops[at]) == "bench_ground":
+			bench_ground()
+		else:
+			bench_plants()
 		at += 1
 	if at >= stops.size():
 		OS.kill(OS.get_process_id())
@@ -214,6 +252,72 @@ func _process(_dt: float) -> bool:
 	node.zoom = z0 * (float(s.get_slice("@", 1)) if "@" in s else 1.0)
 	stage(s.get_slice("@", 0))
 	return false
+
+## Where most of what bends stands together, on ground you can walk.
+func _thick() -> Vector2:
+	var best: Vector2 = node.player.p
+	var most := -1
+	var soft: Array = node.map.flora.filter(func(e): return node.flora.kind_of(node.flora.SOFT, e[0]) != null)
+	for e in soft:
+		var n: int = soft.filter(func(q): return (q[1] as Vector2).distance_to(e[1]) < 110.0).size()
+		if n > most and node.fauna._ok(e[1], 12.0):
+			most = n
+			best = e[1]
+	return best
+
+func bench_ground():
+	RenderingServer.render_loop_enabled = true
+	for turn in range(3):
+		for flat in [false, true]:
+			node.t += 40.0
+			if flat:
+				node.flora.lay(look, look, 700.0, 0.95)
+			node.flora.draw(node.vox)
+			node.vox.queue.clear()
+			RenderingServer.force_draw()
+			var t0 := Time.get_ticks_usec()
+			for i in range(12):
+				RenderingServer.force_draw()
+				root.get_texture().get_image()
+			print("%s: %.1f ms to draw (laid_k %s)" % ["flat" if flat else "standing", (Time.get_ticks_usec() - t0) / 12000.0, node.water.mat.get_shader_parameter("laid_k")])
+
+func bench_plants():
+	var p := _thick()
+	_go(p)
+	node.view_rect = Rect2(p - Vector2(480, 270), Vector2(960, 540))
+	var fl = node.flora
+	fl.draw(node.vox)
+	var seen: Array = node.map.flora.filter(func(e): return node.view_rect.has_point(e[1]))
+	print("plants in view %d, of them soft %d, on the map %d" % [seen.size(), seen.filter(func(e): return fl.kind_of(fl.SOFT, e[0]) != null).size(), node.map.flora.size()])
+	var crowd: Array = []
+	for i in range(12):
+		crowd.append({"p": p, "dead": false})
+	for part in ["nobody", "walkers", "blasts"]:
+		node.npcs = [] if part == "nobody" else crowd
+		var best := INF
+		for turn in range(5):
+			var spent := 0
+			for i in range(200):
+				node.t += 0.016
+				for k in range(crowd.size()):
+					crowd[k].p = p + Vector2.from_angle(k + node.t * 0.7) * (60.0 + 14.0 * k)
+				if part == "nobody":
+					node.player.p = p + Vector2(0, 900)
+				else:
+					node.player.p = p + Vector2.from_angle(node.t * 2.0) * 70.0
+				var t0 := Time.get_ticks_usec()
+				if part == "blasts" and i % 60 == 0 and fl.has_method("struck"):
+					fl.struck(p, 90.0)
+				fl.draw(node.vox)
+				spent += Time.get_ticks_usec() - t0
+				node.vox.queue.clear()
+			best = minf(best, spent / 200000.0)
+		print("%s: %.3f ms a frame" % [part, best])
+	if fl.has_method("struck"):
+		for r in [90.0, 200.0]:
+			var t0 := Time.get_ticks_usec()
+			fl.struck(p, r)
+			print("a blast %d wide, once: %.2f ms" % [r, (Time.get_ticks_usec() - t0) / 1000.0])
 
 func bench():
 	var l := _open_line(230.0)
