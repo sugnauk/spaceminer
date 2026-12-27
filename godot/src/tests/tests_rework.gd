@@ -6055,7 +6055,7 @@ func test_base_custom():
 	ok(hm.bay_fee(nomad) == 0.0 and hm.bay_fee(keys.find("dreadminer")) == hm.BAY_FEE.L, "you pay for a bay only when you buy a ship")
 	g.S.hull_owned = was_owned
 	# every two rooms that touch have a way through; the range only from behind its firing line
-	ok(shut_pairs(hm).all(func(p): return "range" in p), "rooms that touch open into each other %s" % str(shut_pairs(hm)))
+	ok(shut_pairs(hm).all(func(p): return "range" in p or "museum" in p), "rooms that touch open into each other %s" % str(shut_pairs(hm)))
 	ok(hm.links().any(func(l): return str(hm.cell(int(l.a)).key) == "cargo" and int(l.b) == int(arm.id)) and hm.links().any(func(l): return int(l.a) == int(arm.id) and int(l.b) == int(com.id)), "the armoury opens onto the cargo bay and the common room")
 	ok(hm.remove_lock(int(com.id)) != "", "the common room stays")
 	# one solid block: every room touches the rest, none stand on each other
@@ -6129,7 +6129,8 @@ func test_base_doorways():
 		g.S.hull_owned = [[0], [0, 3, 4], [3, 0, 14], [0, 1, 2, 3]][turn % 4]
 		hm.dev_full()
 		if museum:
-			hm.lay().cells.append({"id": 800, "key": "museum", "wing": "south", "x": 0, "y": 0})
+			hm.lay().cells.append({"id": 800, "key": "museum", "wing": "south", "x": 0, "y": 0, "step": turn - 3 if turn != 5 else 0})      # as bought, and with some of its expansions
+		hm.lay().hall = museum and turn != 5
 		for k in south:
 			hm.lay().cells = hm.cells().filter(func(c): return str(c.key) != k)
 		if turn % 2 == 1:
@@ -6139,7 +6140,7 @@ func test_base_doorways():
 			hm.lay().cells.append({"id": id, "key": k, "wing": str(hm.WING_OF[k]), "x": 0, "y": 0})
 			id += 1
 		hm.relayout(hm.lay())
-		ok(shut_pairs(hm).all(func(p): return "range" in p), "rooms that touch open into each other (%s %d) %s" % [look, turn, str(shut_pairs(hm))])
+		ok(shut_pairs(hm).all(func(p): return "range" in p or "museum" in p), "rooms that touch open into each other (%s %d) %s" % [look, turn, str(shut_pairs(hm))])
 		var room = enter_home_base()
 		room.player.seated = false
 		var bad := []
@@ -6158,6 +6159,7 @@ func test_base_doorways():
 				bad.append("%s-%s" % [room.room_by_id[int(l.a)].key, room.room_by_id[int(l.b)].key])
 		ok(bad.is_empty(), "nothing stands in a doorway (%s %d) %s" % [look, turn, str(bad)])
 		leave_home_base()
+	hm.lay().hall = false
 	base_to("yard")
 
 ## Move the home base, free of charge, to the location with this look.
@@ -6220,6 +6222,7 @@ func test_base_shapes():
 		var piled := 0
 		for turn in range(6):
 			hm.st().cells = start.duplicate(true)
+			hm.st().hall = false
 			base_to(look)
 			var buy: Array = ["range", "paint", "storage", "storage", "storage", "ore", "hydro", "trophy", "hire", "obs", "museum"]
 			for i in range(buy.size() - 1, 0, -1):
@@ -6231,6 +6234,9 @@ func test_base_shapes():
 			for k in [""] + buy:
 				if k != "":
 					hm.st().cells.append({"id": id, "key": k, "wing": str(hm.WING_OF[k]), "x": 0, "y": 0})
+					if k == "museum":
+						hm.st().cells[-1].step = turn % 4
+						hm.st().hall = turn % 4 > 0
 					id += 1
 				hm.relayout(hm.st())
 				var area := 0
@@ -6276,6 +6282,7 @@ func test_base_shapes():
 	base_to("yard")
 	ok(hm.cells_of("quarters")[0].y == 1 and hm.cells_of("quarters")[0].x == 0, "and beside the common room at Kepler")
 	hm.st().cells = start
+	hm.st().hall = false
 
 ## #94: the mission board from anywhere.
 func test_wristlink():

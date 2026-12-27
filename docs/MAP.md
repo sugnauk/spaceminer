@@ -109,7 +109,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `workbench` (the crafting bench, its three robot arms frame by frame)
 - `line_stations` (the old freight line's stations from space, shut and open)
 - `harbour` (the ring round your home base: quays, towers, berth arms, the tram; for `stations/harbour_view`)
-- `museum` (the museum at your base: three looks of the hall, shelves, the giants' stage, story niches, ore specimens; the leviathan's skeleton in parts, for a city square) + `museum_ships` (every hull as a toy for its shelves: run it after a hull changes) + `service_bots` (the robots who staff your base and visit it)
+- `museum` (the museum at your base: three looks of the hall, shelves, the giants' stage, story niches, ore specimens; the leviathan's skeleton in parts, for a city square) + `museum_ships` (every hull as a toy for its shelves, small and `--big`: run it after a hull changes) + `pedestals` (the grown hall's stands, alcoves, window, and a figure of every outlaw and war captain from `tools/outlaw_pose.gd`) + `service_bots` (the robots who staff your base and visit it)
 - `fish_tank` (the base's fish tank: fish, plants, pieces, water)
 - `records` (the base's record player and the sleeve of every record)
 - `space_fish` (the twenty wild animals of space, most in three hinged lengths)
@@ -220,7 +220,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `card_shot.gd` for Broadside: a match, its pages, its tables (in stations, bases, ships); `broadside_sim.gd` plays it against itself many times and prints the balance; `broadside_ships.gd` photographs every ship for its card, each from its own angle (`POSES`, `OWN`); `tools/broadside_places.py` paints the places behind them, `tools/broadside_pack.py` packs both for the game
 - `belly_sheet.gd` for the undersides of ships at any roll, `belly_gear.gd` to note where their landing legs come out
 - `paving_sheet.gd` for the ground of every capital side by side, in seconds
-- `harbour_shot.gd` for the ring of moored ships and the collection page, `museum_shot.gd` for the museum at your base (look, how full, a panel open), `base_space_shot.gd` for your base from space
+- `harbour_shot.gd` for the ring of moored ships and the collection page, `museum_shot.gd` for the museum at your base (look and size, how full, a panel open), `outlaw_pose.gd` poses each outlaw for their figure, `base_space_shot.gd` for your base from space
 - `sky_shot.gd` for the sky of any system, its eclipses, flares and auroras
 - `freight_shot.gd` for a train of containers, `cargo_shot.gd` for the market's deals, the refinery and special cargo
 - usage in `docs/SYSTEMS.md`
@@ -440,7 +440,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - mission_log → `mlog`
 - chop (the Shears' tug: hand over a crippled ship whole, what Splitrock pays)
 - harbour → `g.harbour` (which ships moor outside your base, the collection by maker and what its rows pay)
-- museum → `g.museum` (what the museum at your base has a record of, its shelves by maker, how far your stories and kinds of work are, what visitors pay)
+- museum → `g.museum` (what the museum at your base has a record of, its shelves by maker, how far your stories and kinds of work are, its expansions, what visitors pay)
 - pit (fights at the Last Call: the ladder, purses, stakes; the fight is `stations/pit_fight`)
 - heists (break-ins planned there: way in, crew, the bank)
 - casino_heist (`g.bigjob`: the heist on the Perihelion, planned at the Last Call; its money, stages, stills `godot/tools/heist_shot.gd`); below: `stations/casino_vault`, up in the hall: `stations/casino_watch`; models `art/voxel/pipeline/casino_vault.py` (vx_cav_*)
@@ -643,7 +643,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - craft_bench → `bench` (the workshop bench at work: arms, the piece growing on the bed)
 - base_look (each base location's walls and dressing)
 - harbour_view → `g.harbour.view` (the ring round your base and the ships at its berths, seen from space)
-- museum_hall → `room.museum` (the museum at your base: the hall, its displays, its visitors) + museum_ui (reading them, the curator's desk) + service_bots (robots who staff the base)
+- museum_hall → `room.museum` (the museum at your base: the hall, its displays, its visitors) + museum_plans (where everything stands in each size of it) + museum_ui (reading them, the curator's desk) + service_bots (robots who staff the base)
 - fish_tank → `room.tank` (the living, customisable fish tank in the armoury and its screen)
 - record_player → `room.players` (the record player at the base and its screen; stills `godot/tools/record_shot.gd`, a record where it lies `sign_shot.gd PLACE record`)
 - jukebox → `room.jukebox` (the jukebox in a station's bar and its song list; tests in group records, stills `sign_shot.gd PLACE jb jbplay jbmenu`)

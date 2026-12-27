@@ -62,7 +62,10 @@ def skin(name):
     return _skins[name]
 
 
-def rim(x, y, half=(23.6, 16.6), r=3.6):
+TOP = (23.6, 16.6)                                             # half the stand's top
+
+
+def rim(x, y, half=TOP, r=3.6):
     """How far outside the stand's top a place is (less than 0: on it)."""
     a, b = np.abs(x) - half[0] + r, np.abs(y) - half[1] + r
     return np.hypot(np.maximum(a, 0), np.maximum(b, 0)) + np.minimum(np.maximum(a, b), 0) - r
@@ -114,10 +117,34 @@ class Figure:
         x, y, z = self.axes()
         return x[:, None, None], y[None, :, None], z[None, None, :]
 
-    def pose(self, path):
+    def pose(self, path, half=TOP, feet=7.0, change=None):
         with open(path) as f:
-            for p in json.load(f)["parts"]:
-                self.put(*p)
+            parts = json.load(f)["parts"]
+        if change:
+            change(parts)
+        self.fitted(lambda: [self.put(*p) for p in parts], half, feet)
+
+    def fitted(self, draw, half=TOP, feet=7.0):
+        """Let draw() put the beast down so that nothing hangs off its stand (Angus): moved over the middle, and
+        smaller where that is not enough. Only what is well up in the air (over feet) may reach out at the back, where you
+        see it above the scene, not beside it."""
+        draw()
+        on = self.g > 0
+        x, y, z = self.axes()
+        low = on[:, :, z < self.ground + feet].any((0, 2))
+        wide, deep = x[on.any((1, 2))], y[on.any((0, 2))]
+        back = y[low][0] if low.any() else deep[0]
+        room = [2 * (h - 0.6) for h in half]
+        s = min(1.0, room[0] / (wide[-1] - wide[0]), room[1] / (deep[-1] - back))
+        move = []
+        for lo, hi, h in ((wide[0] * s, wide[-1] * s, half[0] - 0.6), (back * s, deep[-1] * s, half[1] - 0.6)):
+            move.append(max(-h - lo, 0) + min(h - hi, 0))
+        if s < 1 or any(move):
+            self.k *= s
+            self.mid[:2] -= np.array(move) / self.k
+            self.g[:] = 0
+            draw()
+            print("  %.2f as big, moved %.1f, %.1f" % (s, *move))
         self.beast = self.g > 0
 
     def put(self, name, at, bx, by, bz, pivot, only, low, upto):
@@ -259,8 +286,11 @@ class Figure:
         self.g[on & seam] = V.M[mats[2]]
         self.g[on & ~seam & (Z > top - 0.5)] = V.M[mats[3]]
 
-    def done(self):
+    def done(self, half=TOP):
         g = self.g
+        X, Y, _ = self.grid()
+        out = (np.abs(X) > half[0] + 0.2) | (np.abs(Y) > half[1] + 0.2)
+        g[np.broadcast_to(out, g.shape) & ~(self.beast if self.beast is not None else False)] = 0      # its scene ends where the stand does
         x, y, z = (np.nonzero((g > 0).any(tuple(q for q in range(3) if q != a)))[0] for a in range(3))
         if g[0].any() or g[-1].any() or g[:, 0].any() or g[:, -1].any() or g[:, :, -1].any():
             print("  cut off at the edge of its box")
@@ -334,11 +364,22 @@ def worm(pose):
     return f.done()
 
 
+def tuck(parts):
+    """Its tail trails far behind it on a walk: here it is held up and short, or the stand would have to be twice as deep."""
+    tail = [p for p in parts if "_tail" in p[0] or "_tuft" in p[0]]
+    root = np.array(tail[0][1])
+    for p in tail:
+        d = (np.array(p[1]) - root) * 0.62
+        p[1] = list(root + d * (1, 1, 0.1))
+        for i in (2, 3, 4):
+            p[i] = list(np.array(p[i]) * 0.72)
+
+
 def hill(pose):
     """Out for a walk in its own valley: a rock step behind it, a stream that
     falls off the step and runs round to the front, pines, and roots below."""
     f = Figure(0.18, (90, 80, 72), (30, 22), 7.4)
-    f.pose(pose)
+    f.pose(pose, feet=2.5, change=tuck)
     X, Y, Z = f.grid()
     line = ((17.5, -17), (17.5, -9.5), (20.5, -1), (19.5, 6), (13, 10.5), (10, 18))
     d, u = track(X, Y, line)
