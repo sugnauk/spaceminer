@@ -44,6 +44,10 @@ var watch                       # the heist, up here (casino_watch.gd)
 var star: ColorRect
 var under: Node2D               # dark behind the floor, or the star shines through its joints
 
+## The house band plays here.
+func takes_jukebox() -> bool:
+	return false
+
 func pick_region(o: Dictionary, args: Array):
 	super(o, args)
 	rs = rs.duplicate()

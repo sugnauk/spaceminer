@@ -126,7 +126,7 @@ var stage_n := 0.0             # which of its parts, gliding to stage_to
 var stage_to := 0
 var stage_at := 0.0            # where in it to start
 var stage_in: Array = []       # the game, place and rooms it belongs to
-var disc := {}                 # what your record player plays (discs.gd DISCS), {} away from home
+var disc := {}                 # what your record player or a bar's jukebox plays (discs.gd DISCS), or {}
 var duck := 1.0                # the themes stand back for a sting
 
 func _init(audio):
@@ -453,6 +453,9 @@ func place_theme() -> String:
 	if ex.inside():
 		if ex.node == null:
 			return home
+		var chosen: Dictionary = g.discs.on_air()
+		if not chosen.is_empty():
+			return str(chosen.piece)      # your record player, or a bar's jukebox
 		var o: Dictionary = ex.node.opts if "opts" in ex.node else {}
 		if str(o.get("mother", "")) != "":
 			return faction_theme(g.reputation.aboard())
@@ -461,7 +464,7 @@ func place_theme() -> String:
 		if ex.node.scene_file_path in [ex.QUARTER, ex.FERMATA]:
 			return "oruun"
 		if bool(o.get("home", false)):
-			return str(g.discs.on_air().get("piece", "you"))      # your record player
+			return "you"
 		if si == g.universe.outlaw_si():
 			return "outlaw"
 		var f := faction_theme(g.reputation.station_faction(si))

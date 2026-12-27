@@ -618,6 +618,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - museum_hall → `room.museum` (the museum at your base: the hall, its displays, its visitors) + museum_ui (reading them, the curator's desk) + service_bots (robots who staff the base)
 - fish_tank → `room.tank` (the living, customisable fish tank in the armoury and its screen)
 - record_player → `room.players` (the record player at the base and its screen; stills `godot/tools/record_shot.gd`, a record where it lies `sign_shot.gd PLACE record`)
+- jukebox → `room.jukebox` (the jukebox in a station's bar and its song list; tests in group records, stills `sign_shot.gd PLACE jb jbplay jbmenu`)
 - ship_editor (workshop: your ships in 3D, fit parts) + holo_ship (the hologram: a live hull on a turntable, the show over the workshop table)
 - cargo_scene + cargo_panel (base cargo bay)
 - showroom (physical shops)

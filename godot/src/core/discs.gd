@@ -91,16 +91,25 @@ func next():
 func keep_going(yes: bool):
 	st().all = yes
 
-## Its row while you are at your base and it plays, or {} (score.gd asks).
+## The row of what you hear where you are: your record player's at your base,
+## the jukebox's by a bar (stations/jukebox.gd), or {} (score.gd asks).
 func on_air() -> Dictionary:
 	var room = g.exchange.node if g.exchange.inside() else null
-	if room == null or not "opts" in room or not bool(room.opts.get("home", false)) or on() == "":
+	if room == null or not "opts" in room:
 		return {}
-	return DISCS[on()]
+	var k: String = on() if bool(room.opts.get("home", false)) else jukebox().heard() if jukebox() != null else ""
+	return DISCS[k] if k != "" else {}
+
+## The one in the station you are in, or null.
+func jukebox():
+	var room = g.exchange.node if g.exchange.inside() else null
+	return room.jukebox if room != null and "jukebox" in room else null
 
 ## It has been heard to the end.
 func ended():
-	if st().all:
+	if jukebox() != null:
+		jukebox().stop()
+	elif st().all:
 		next()
 
 # ----------------------------------------------------------------- finding

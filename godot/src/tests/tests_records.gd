@@ -5,6 +5,8 @@ extends RefCounted
 
 const Discs := preload("res://src/core/discs.gd")
 const RecordPlayer := preload("res://src/stations/record_player.gd")
+const Jukebox := preload("res://src/stations/jukebox.gd")
+const Items := preload("res://src/stations/shop_items.gd")
 const Gen := preload("res://src/planets/surface_gen.gd")
 
 var t
@@ -18,7 +20,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_records_list, test_records_places, test_records_streets, test_record_player]
+	return [test_records_list, test_records_places, test_records_streets, test_record_player, test_jukebox]
 
 func run_all():
 	for s in suites():
@@ -109,6 +111,43 @@ func test_records_streets(keys := ["city_terra", "city_gibbet"]):
 			sc.interact()
 		ok(there and g.discs.lying(key) == "", "%s: and taken" % key)
 		g.scenes.exit()
+
+## The bar's jukebox: its own songs, a coin each, heard near the bar only.
+func test_jukebox():
+	var rw = load("res://src/tests/tests_rework.gd").new(g, t)
+	var sc = g.audio.score
+	sc.reset()
+	var seen := {}
+	for key in ["kepler", "crossroads", "foundry", "anvil", "pale_reach", "free_port"]:
+		var room = rw._station_at(key)
+		var jb = room.jukebox
+		if jb == null:
+			ok(room.zone_open(Items.zone_index("bar")) == false, "%s: a bar has a jukebox" % key)
+			continue
+		seen[str(jb.songs)] = true
+		ok(jb.songs.size() == Jukebox.SONGS and jb.songs.all(func(k): return Discs.DISCS.has(k)) and jb.songs == Jukebox.pick(key), "%s: it has its songs, always the same" % key)
+		room.player.p = jb.p + Vector2(0, 17)
+		room.update_near()
+		ok(not room.blocked(room.player.p, 6.0) and room.near is Dictionary and room.near.has("jukebox"), "%s: you can walk up to it" % key)
+		if key != "kepler":
+			rw._leave_station()
+			continue
+		var own: String = sc.place_theme()
+		room.interact()
+		ok(room.modal is Jukebox.Songs, "using it opens its songs")
+		g.S.credits = 2.0
+		room.modal.choose(jb.songs[1])
+		ok(jb.on == "" and g.S.credits == 2.0, "no coin, no song")
+		g.S.credits = 100.0
+		room.modal.choose(jb.songs[1])
+		ok(jb.on == jb.songs[1] and g.S.credits == 100.0 - Jukebox.PRICE and sc.place_theme() == str(Discs.DISCS[jb.on].piece), "a coin plays the one you choose")
+		room.player.p.x += Jukebox.EARSHOT + 10.0
+		ok(sc.place_theme() == own, "far from the bar the station has its own music")
+		room.player.p.x -= Jukebox.EARSHOT + 10.0
+		g.discs.ended()
+		ok(jb.on == "" and sc.place_theme() == own, "and it stops at the end of the song")
+		rw._leave_station()
+	ok(seen.size() > 2, "bars differ in what they play")
 
 func test_record_player():
 	var rw = load("res://src/tests/tests_rework.gd").new(g, t)

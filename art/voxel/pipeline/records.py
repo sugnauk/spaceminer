@@ -9,6 +9,9 @@ godot/src/stations/record_player.gd):
     vx_rp_deck_0..4   the player on its console, with none to a full shelf of records
     vx_rp_disc        the disc that floats and turns over it (paint = its label)
     vx_rp_arm_0, _1   its reading arm, parked and over the disc
+    vx_jb_body        a bar's jukebox (stations/jukebox.gd): the same disc turns
+                      on its bed (paint = the inner arch, the song's colour)
+    vx_jb_bubble      what rises in its two tubes while it plays
 
 Run from the repo root:  python3 art/voxel/pipeline/records.py [names...] [--fast]
 
@@ -595,7 +598,61 @@ def arm(on):
     return m
 
 
-MODELS = {**{"vx_rec_" + k: f for k, f in SLEEVES.items()}, "vx_rec_blank": blank, "vx_rec_crate": crate,
+def jukebox():
+    """A wooden cabinet with a bed for the disc on top, and behind it a lit
+    arch with the cards of what it plays. Two glass tubes up the sides."""
+    m = model(48, 30, 66)
+    x, y, z = m._grid()
+    m.fill(rr(x, y, 20, 12, 3) & (z < 3), "umbra_black")
+    m.fill(rr(x, y, 21, 13, 4) & (z >= 3) & (z < 28), "war_red2")
+    for a in (-16.6, 16.6):                                                        # lit pilasters down the front
+        m.fill((np.abs(x - a) < 1.6) & (y < -11) & (z >= 6) & (z < 25), "orange")
+    m.fill(rr(x, y, 21.6, 13.6, 4) & (((z >= 3) & (z < 5)) | ((z >= 26) & (z < 28))), "brass")
+    front = y < -11.4
+    m.fill((np.abs(x) < 12.4) & front & (z >= 6) & (z < 24), "umbra_black")            # the speaker, brass bars before cloth
+    m.fill((np.abs(x) < 11.4) & front & (z >= 7) & (z < 23) & ((np.floor(x) + np.floor(z)) % 2 == 0), "wood_warm")
+    for k, a in enumerate((0, 4.5, 9)):
+        m.fill((np.abs(np.abs(x) - a) < 0.8) & (y < -12.4) & (z >= 7) & (z < 23 - k * 3), "brass")
+    m.fill((np.hypot(x, (z - 14)) < 4) & (y < -12.4) & (z >= 7), "ca_red")
+    m.fill((np.hypot(x, (z - 14)) < 2) & (y < -12.4), "ca_cream")
+    # the bed the disc turns on, a little rim round it
+    q = np.hypot(x, y + 3)
+    m.fill((q < 13) & (y < 5) & (z >= 26) & (z < 28), "umbra_black")
+    m.fill((q < 11.4) & (q > 10.2) & (z >= 27) & (z < 29), "lamp_amber")
+    m.fill((q < 2) & (z >= 27) & (z < 30), "brass")
+    m.fill((np.hypot(x - 15.5, y + 6) < 2) & (z >= 28) & (z < 32), "brass")            # where the coin goes
+    m.fill((np.abs(x + 15.5) < 2.6) & (np.abs(y + 7) < 3.4) & (z >= 28) & (z < 29.5), "ca_cream")      # and its keys
+    m.fill((np.abs(np.abs(x + 15.5) - 1.2) < 0.7) & (np.abs(np.abs(y + 7) - 1.6) < 0.9) & (z >= 29) & (z < 30.5), "ca_red")
+    # the arch behind it
+    e = np.where(z > 42, np.hypot(x, z - 42), np.abs(x))
+    arch = (z >= 28) & (y > 4) & (y < 13)
+    m.fill(arch & (e < 21), "war_red2")
+    m.fill(arch & (e < 21.6) & (e > 20) & (y < 6), "brass")
+    m.fill(arch & (e < 15) & (y < 6), "empty")
+    m.fill(arch & (e < 15) & (y >= 6) & (y < 7), "umbra_black")
+    m.fill(arch & (e < 15) & (e > 13) & (y > 4.5) & (y < 7), "orange")
+    m.fill(arch & (e < 12.4) & (e > 11.4) & (y > 5.5) & (y < 7), "lamp_amber")
+    for i in range(3):                                                             # the cards: what it has
+        for sx in (-1, 1):
+            c = (np.abs(x - sx * 4.6) < 3.8) & (np.abs(z - (47 - i * 5)) < 1.8) & (y > 5) & (y < 7)
+            m.fill(c, "ca_cream")
+            m.fill(c & (np.abs(x - sx * 4.6 + 2.6) < 1.1) & (y < 6), ("ca_red", "ca_teal", "ca_yellow", "ca_navy", "ca_pink", "ca_pine")[i * 2 + (sx > 0)])
+    # the tubes: dark glass, a lit foot and cap
+    for a in (-17.6, 17.6):
+        t = np.hypot(x - a, y - 4)
+        m.fill((t < 2.4) & (z >= 28) & (z < 46), "teal")
+        m.fill((t < 3) & (((z >= 28) & (z < 30)) | ((z >= 44) & (z < 46))), "brass")
+    return m
+
+
+def bubble():
+    m = model(8, 6, 4)
+    x, y, z = m._grid()
+    m.fill(np.hypot(np.hypot(x, y), z - 2) < 2, "lamp_white")
+    return m
+
+
+MODELS = {"vx_jb_body": jukebox, "vx_jb_bubble": bubble, **{"vx_rec_" + k: f for k, f in SLEEVES.items()}, "vx_rec_blank": blank, "vx_rec_crate": crate,
           **{"vx_rp_deck_%d" % n: (lambda n=n: deck(n)) for n in range(5)},
           "vx_rp_disc": disc, "vx_rp_arm_0": lambda: arm(False), "vx_rp_arm_1": lambda: arm(True)}
 
