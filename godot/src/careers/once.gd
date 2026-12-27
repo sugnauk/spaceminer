@@ -27,7 +27,7 @@ const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const Deep := preload("res://src/careers/deep_hunts.gd")
 const COL := Color("#ffcf4a")
 const EVERY := 1.0
-const ORDER := ["ivy", "malo", "hill", "stilt", "dax", "worm", "keeper", "tinman", "moon", "vale", "kraken", "stone", "nebula", "vesna", "crab", "ring",
+const ORDER := ["ivy", "malo", "hill", "stilt", "dax", "worm", "keeper", "tinman", "moon", "vale", "kraken", "stone", "nebula", "vesna", "crab", "stag", "ring",
 	"greenwing", "spotted", "storm", "marshal", "hole", "thorn", "sun", "grave", "king", "wound", "ram", "warden"]
 ## The armour made of a giant's parts. The three rays share theirs.
 const MAKES := {"worm": "greatworm", "hill": "hillback", "kraken": "kraken", "crab": "crab", "stilt": "stilt", "stone": "stoneray", "spotted": "eagleray", "storm": "stormray"}
@@ -53,6 +53,7 @@ const CLUES := {
 	"spotted": "A star chart with one patch crossed out. \"These ones move\", somebody has written.",
 	"crab": "Three survey maps of one lava field. The small volcano is somewhere else on each.",
 	"stilt": "A logger's tally of the trees in one clearing. It is a different number every morning.",
+	"stag": "A tracker's book with a flower pressed in it. The last page says a light came on between the trees, and then it ran.",
 	"moon": "A recording from a dead moon: a slow scraping, and it is coming from the inside.",
 	"nebula": "A pilot's sketch of lamps in a cloud, far too many and far too even to be ships.",
 	"ring": "A long scratch down a hull plate, and ice in it that never melts.",
