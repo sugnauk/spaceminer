@@ -321,6 +321,8 @@ int book_row(float corner, int m, bool atlas) {
 	return a < 128.0 ? int(a + 0.5) * 2 : 0;
 }
 
+const ivec2 AROUND[4] = ivec2[](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
+
 bool in_rect(ivec2 c, vec4 r) {
 	return float(c.x) >= r.x && float(c.y) >= r.y && float(c.x) < r.z && float(c.y) < r.w;
 }
@@ -352,35 +354,38 @@ bool in_hole(ivec2 c) {
 // real side; 2 = where the hull runs on past the deck, raised to wall_z.
 // 0 = hollow: over the deck itself nothing of the hull is left, or its
 // ribs and nacelles would stand about in the rooms (or the way in).
-int wall(sampler2D tex, ivec2 c, ivec4 size) {
-	if (hgt(tex, c, size) <= 0.0 || in_rect(c, door_rect)) return 0;
-	if (in_nose(c)) {
-		for (int d = 1; d <= int(nose_w.y); d++) {
-			if (hgt(tex, c + ivec2(d, 0), size) <= 0.0 || hgt(tex, c + ivec2(0, d), size) <= 0.0 || hgt(tex, c - ivec2(0, d), size) <= 0.0) return 2;
+int wall(sampler2D tex, ivec2 c, ivec4 size, float h) {
+	if (h <= 0.0 || in_rect(c, door_rect)) return 0;
+	bool nose = in_nose(c);
+	if (!nose) {
+		if (float(c.x) < stern_x || float(c.x) >= bow_x) return 2;
+		vec4 band = vec4(1.0, 1.0, -1.0, -1.0) * float(wall_w);
+		if (holes_n > 0) {
+			for (int i = 0; i < holes_n; i++) if (in_rect(c, holes[i] + band)) return 0;
+			return 2;
 		}
-		return 0;
+		if (in_rect(c, vec4(max(hole_rect.x + band.x, stern_x), hole_rect.yzw + band.yzw)) || in_rect(c, vec4(hole_rect2.xy + band.xy, min(hole_rect2.z + band.z, bow_x), hole_rect2.w + band.w))) return 0;
 	}
-	if (float(c.x) < stern_x || float(c.x) >= bow_x) return 2;
-	vec4 band = vec4(1.0, 1.0, -1.0, -1.0) * float(wall_w);
-	if (holes_n > 0) {
-		for (int i = 0; i < holes_n; i++) if (in_rect(c, holes[i] + band)) return 0;
-		return 2;
-	} else if (in_rect(c, vec4(max(hole_rect.x + band.x, stern_x), hole_rect.yzw + band.yzw)) || in_rect(c, vec4(hole_rect2.xy + band.xy, min(hole_rect2.z + band.z, bow_x), hole_rect2.w + band.w))) return 0;
-	for (int d = 1; d <= wall_w; d++) {
-		if (hgt(tex, c + ivec2(d, 0), size) <= 0.0 || hgt(tex, c - ivec2(d, 0), size) <= 0.0
-			|| hgt(tex, c + ivec2(0, d), size) <= 0.0 || hgt(tex, c - ivec2(0, d), size) <= 0.0) return 1;
+	int far = nose ? int(nose_w.y) : wall_w;
+	for (int i = 0; i < far * 4; i++) {
+		int s = i % 4;
+		if (nose && s == 1) continue;              // the nose is open aft
+		if (hgt(tex, c + AROUND[s] * (i / 4 + 1), size) <= 0.0) return nose ? 2 : 1;
 	}
-	return 2;
+	return nose ? 0 : 2;
 }
 
-// a column's top under the cut: in the hole its wall or what the slice
+// a column's top (h) under the cut: in the hole its wall or what the slice
 // leaves; outside it whole on the cut-hull layer
-float hgt_cut(sampler2D tex, ivec2 c, ivec4 size, float cutz) {
-	float h = hgt(tex, c, size);
+float cut_top(float h, bool inside, int w, float cutz) {
 	if (!hole_on) return min(h, cutz);
-	if (!in_hole(c)) return h;
-	int w = wall(tex, c, size);
+	if (!inside) return h;
 	return w == 1 ? max(wall_z, h) : (w == 2 ? max(wall_z, min(h, cutz)) : min(h, cutz));
+}
+
+float hgt_cut(sampler2D tex, ivec2 c, ivec4 size, float cutz, float h) {
+	bool inside = in_hole(c);
+	return cut_top(h, inside, inside ? wall(tex, c, size, h) : 0, cutz);
 }
 
 // What the walls of a city's fronts are built of, four kinds a look (wall,
@@ -651,9 +656,7 @@ void fragment() {
 	if (casting) {
 		hit = true;                             // settled above
 	} else if (k < 1e-3) {
-		float h0 = cutting ? hgt_cut(TEXTURE, c, size, cutz) : hgt(TEXTURE, c, size);
-		hit = h0 > 0.0;
-		hz = h0;
+		hit = true;                             // or not: once its height is known, below
 	} else {
 		vec2 a = p0 + dn * zmax * k;            // ray start (top of the bound)
 		vec2 dir = -dn;                         // ground travel per unit of t
@@ -690,6 +693,14 @@ void fragment() {
 			float tout = min(tmax.x, tmax.y);
 			float tend = min(tout, len);
 			float zout = ztop - tend / k;
+			bool ih = false;
+			int w = 0;
+			float hc = 0.0;
+			if (cutting) {
+				hc = hgt(TEXTURE, c, size);
+				ih = in_hole(c);
+				if (ih) w = wall(TEXTURE, c, size, hc);
+			}
 			if (atlas && !cloth && !limb && ((c.x < 0 && stp.x <= 0.0) || (c.y < 0 && stp.y <= 0.0) || (c.x >= size.x && stp.x >= 0.0) || (c.y >= size.y && stp.y >= 0.0))) {
 				break;                          // past the model and heading away: nothing left to hit
 			} else if (atlas) {
@@ -707,8 +718,6 @@ void fragment() {
 					int m = cloth ? cloth_vox(TEXTURE, c, z, size, crow, c0, c1) : limb ? limb_vox(TEXTURE, c, z, size, depth, turn, shift, lcut, skin) : vox(TEXTURE, c, z, size);
 					if (melt > 0.0 && m > 0 && hash(vec2(c) + float(z) * 7.31) < melt) m = 0;
 					if (cutting) {
-						bool ih = in_hole(c);
-						int w = ih ? wall(TEXTURE, c, size) : 0;
 						if (w > 0 && float(z) < wall_z) m = m > 0 ? m : int(cell(TEXTURE, c, size).g * 255.0 + 0.5);
 						else if (w != 1 && float(z) >= cutz && (ih || !hole_on)) m = 0;
 					}
@@ -729,7 +738,7 @@ void fragment() {
 			} else {
 				vec4 dd = cell(TEXTURE, c, size);
 				float h = dd.a > 0.5 ? dd.r * 255.0 : 0.0;
-				if (cutting) h = hgt_cut(TEXTURE, c, size, cutz);
+				if (cutting) h = cut_top(hc, ih, w, cutz);
 				float b = (1.0 - dd.a) * 255.0;          // column bottom
 				if (h > 0.0 && zout <= h && zin >= b) {
 					if (blocky && dd.g > 0.94) {
@@ -769,8 +778,26 @@ void fragment() {
 	if (front_on && rp.y + lift * view_tan < front_y) discard;
 
 	vec4 d = cell(TEXTURE, c, size);
+	// This column's top and its neighbours' (AROUND), all from one place: the
+	// functions are copied in wherever they are called, and a shader too long
+	// takes some computers so long to compile that the browser gives up on it
+	// ("Shaders and start-up" in docs/SYSTEMS.md).
 	float h = d.r * 255.0;
-	if (cutting) h = hgt_cut(TEXTURE, c, size, cutz);
+	vec4 hn = vec4(0.0);
+	vec4 hn_whole = vec4(0.0);                  // before any cut
+	for (int i = side ? 4 : 0; i < 5; i++) {
+		ivec2 at = i < 4 ? c + AROUND[i] : c;
+		float top = hgt(TEXTURE, at, size);
+		if (i < 4) hn_whole[i] = top;
+		if (cutting) top = hgt_cut(TEXTURE, at, size, cutz, top);
+		if (cloth && i < 4) top = float(cloth_vox(TEXTURE, at, int(hz + 0.01) - 1, size, crow, c0, c1));
+		if (i < 4) hn[i] = top;
+		else if (cutting || k < 1e-3) h = top;
+	}
+	if (k < 1e-3 && !casting) {
+		if (h <= 0.0) discard;
+		hz = h;
+	}
 	int mat = int(d.g * 255.0 + 0.5);
 	float ao = d.b;
 	if (under.a > 0.0) {                        // an asteroid's column topped with ore
@@ -823,20 +850,9 @@ void fragment() {
 		ao = mix(ao, 1.0, 0.3) * (0.75 + 0.25 * clamp(hz / max(h, 1.0), 0.0, 1.0));
 	} else {
 		// top face: crisp bevels when voxels are big on screen, smooth slope otherwise
-		float hl = hgt(TEXTURE, c + ivec2(-1, 0), size), hr = hgt(TEXTURE, c + ivec2(1, 0), size);
-		float hu = hgt(TEXTURE, c + ivec2(0, -1), size), hd = hgt(TEXTURE, c + ivec2(0, 1), size);
-		if (cloth) {
-			int zt = int(hz + 0.01) - 1;
-			hl = cloth_vox(TEXTURE, c + ivec2(-1, 0), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
-			hr = cloth_vox(TEXTURE, c + ivec2(1, 0), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
-			hu = cloth_vox(TEXTURE, c + ivec2(0, -1), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
-			hd = cloth_vox(TEXTURE, c + ivec2(0, 1), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
-		}
-		if (limb) { hl = h; hr = h; hu = h; hd = h; }
-		if (cutting) {
-			hl = hgt_cut(TEXTURE, c + ivec2(-1, 0), size, cutz); hr = hgt_cut(TEXTURE, c + ivec2(1, 0), size, cutz);
-			hu = hgt_cut(TEXTURE, c + ivec2(0, -1), size, cutz); hd = hgt_cut(TEXTURE, c + ivec2(0, 1), size, cutz);
-		}
+		if (cloth) hn = mix(vec4(h - 1.0), vec4(h), greaterThan(hn, vec4(0.0)));
+		if (limb) hn = vec4(h);
+		float hl = hn.y, hr = hn.x, hu = hn.w, hd = hn.z;
 		if (flush_edges) {
 			hl = hl > 0.0 ? hl : h; hr = hr > 0.0 ? hr : h;
 			hu = hu > 0.0 ? hu : h; hd = hd > 0.0 ? hd : h;
@@ -884,7 +900,8 @@ void fragment() {
 
 	// albedo
 	vec3 albedo;
-	int book = book_row(cell(TEXTURE, ivec2(0), size).a, mat, atlas);
+	vec4 first = cell(TEXTURE, ivec2(0), size);      // the empty corner, where a model says things about itself
+	int book = book_row(first.a, mat, atlas);
 	vec4 prow = texelFetch(palette, ivec2(mat, book + 1), 0);
 	float emit = prow.r * 4.0;
 	float metal = prow.g;
@@ -937,7 +954,7 @@ void fragment() {
 						}
 						bool rim = side && !limb && d.r * 255.0 - hz < 1.0 && (pat == 4 || pat == 5) && d.r * 255.0 - hgt(TEXTURE, c + ivec2(sn), size) >= 4.0;
 						if (!side && !limb && (pat == 4 || pat == 5))
-							rim = h - min(min(hgt(TEXTURE, c + ivec2(-1, 0), size), hgt(TEXTURE, c + ivec2(1, 0), size)), min(hgt(TEXTURE, c + ivec2(0, -1), size), hgt(TEXTURE, c + ivec2(0, 1), size))) >= 4.0;
+							rim = h - min(min(hn_whole.x, hn_whole.y), min(hn_whole.z, hn_whole.w)) >= 4.0;
 						paint.rgb = ship_pattern(pat, tints, li, at, box, coat.r > 0.6, rim, px, paint.rgb);
 					}
 					float s = coat.g * 255.0 / 128.0;
@@ -970,9 +987,11 @@ void fragment() {
 			}
 		}
 	}
+	vec3 on_skin = vec3(0.0);
+	if (skin >= 0 && mat >= 192 && mat <= 203) on_skin = skin_at(turn * vec3(hp - sn * 0.5, max(hz - (side ? 0.0 : 0.5), 0.0)) + shift, skin);
 	if (skin >= 0 && mat == 203) {                  // the Storm ray's shoulders, gold when they are what to shoot at
 		float k3 = texelFetch(skins, ivec2(3, skin), 0).w;
-		vec3 at = skin_at(turn * vec3(hp - sn * 0.5, max(hz - (side ? 0.0 : 0.5), 0.0)) + shift, skin);
+		vec3 at = on_skin;
 		vec2 d3 = vec2(at.x - float(size.x) * 0.5, abs(at.y - float(size.y) * 0.5));
 		d3 = size.y == 532 ? (d3 - vec2(42.0, 35.0)) / vec2(19.0, 40.0) : (d3 - vec2(-6.0, 22.0)) / vec2(66.0, 62.0);      // its cousins have it further back, and their skins are not as wide
 		bool one = size.x > 312;                    // the storm cloud ray's is one heart, deep in its dark middle
@@ -983,7 +1002,7 @@ void fragment() {
 	}
 	if (skin >= 0 && mat >= 192 && mat < 198) {
 		// a vein: as bright as its wing's, the beat running out along it
-		vec3 at = skin_at(turn * vec3(hp - sn * 0.5, max(hz - (side ? 0.0 : 0.5), 0.0)) + shift, skin);
+		vec3 at = on_skin;
 		float off = at.y - float(size.y) * 0.5;
 		vec4 own = texelFetch(skins, ivec2(off < 0.0 ? 1 : 2, skin), 0);
 		vec4 of_it = texelFetch(skins, ivec2(3, skin), 0);
@@ -1048,12 +1067,13 @@ void fragment() {
 		q += lt * 0.6;
 		float rise = hz + slope * 0.6 * float(i);
 		if (casting || cloth || limb || unsunned || rise > zmax || 0.6 * float(i) > shade_reach) break;
-		float hq = cutting ? hgt_cut(TEXTURE, ivec2(floor(q)), size, cutz) : hgt(TEXTURE, ivec2(floor(q)), size);
+		float hq = hgt(TEXTURE, ivec2(floor(q)), size);
+		if (cutting) hq = hgt_cut(TEXTURE, ivec2(floor(q)), size, cutz, hq);
 		if (hq > rise + 0.05) {
 			// a model that asks for it (voxlib "true_shade": red in its empty
 			// corner texel) is only shaded where a voxel really is in the way,
 			// so a nose or a hat brim doesn't grey out everything below it
-			if (atlas && !cutting && cell(TEXTURE, ivec2(0), size).r > 0.5) {
+			if (atlas && !cutting && first.r > 0.5) {
 				int sv = vox(TEXTURE, ivec2(floor(q)), int(floor(rise)), size);
 				if (sv == 0 || sv == 238) continue;
 			}
@@ -1155,7 +1175,7 @@ void fragment() {
 						float s = float(i) * 1.25;
 						int m = vox(TEXTURE, ivec2(floor(q2 - dn * s)), int(floor(hz + s / k)), size);
 						if (m > 0 && (m < LIQ0 || m >= LIQ0 + LIQ_N)) {
-							int mb = book_row(cell(TEXTURE, ivec2(0), size).a, m, atlas);
+							int mb = book_row(first.a, m, atlas);
 							vec4 e = texelFetch(palette, ivec2(m, mb + 1), 0);
 							refl = vec4(texelFetch(palette, ivec2(m, mb), 0).rgb * (0.7 * min(lum, 1.2) + e.r * 3.0), 1.0);
 							break;
