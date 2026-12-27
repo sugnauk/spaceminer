@@ -34,7 +34,7 @@ func suites() -> Array:
 		test_ray_moves, test_ray_dodges, test_ray_openings, test_ray_veins, test_ray_tries, test_ray_end,
 		test_stone_ray, test_stone_dodges, test_stone_sting, test_stone_end, test_spotted_ray, test_spotted_end,
 		test_stilt_wakes, test_stilt_moves, test_stilt_dodges, test_stilt_answers, test_stilt_openings, test_stilt_legs, test_stilt_tree, test_stilt_grab, test_stilt_tries, test_stilt_end,
-		test_stag_wakes, test_stag_moves, test_stag_dodges, test_stag_tree, test_stag_openings, test_stag_parts, test_stag_tries, test_stag_end,
+		test_stag_wakes, test_stag_moves, test_stag_dodges, test_stag_tree, test_stag_openings, test_stag_parts, test_stag_tries, test_stag_flowers, test_stag_end,
 		test_crab_wakes, test_crab_lava, test_crab_moves, test_crab_dodges, test_crab_answers, test_crab_openings, test_crab_parts, test_crab_flow, test_crab_grab, test_crab_tries, test_crab_end, test_lookouts, test_giant_armour, test_scorch, test_giant_stagger]
 
 func ok(c: bool, what: String):
@@ -2937,6 +2937,40 @@ func test_stag_parts():
 				return x[2].st in x[2].OPENS)
 			reach[side] = _life() < life
 	ok(not reach[-1.0] and reach[1.0], "stay on the side the antler is gone from and its hook misses " + str(reach))
+	_leave()
+
+## What the fight does to the field, and what you do.
+func test_stag_flowers():
+	var q := _stag("run")
+	var sc = q[0]
+	var w = q[2]
+	var pr = sc.meadow.pressed
+	var from: Vector2 = w.p
+	_run(q, 6.0, func():
+		sc.player.roll = 0.2
+		return w.st in w.OPENS)
+	var on: Vector2 = from.lerp(w.p, 0.5)
+	ok(pr.flat(sc.t, on) > 0.6 and pr.flat(sc.t, on + Vector2(0, 190)) < 0.05, "a charge leaves a road of flat flowers (%.2f), and the rest stands" % pr.flat(sc.t, on))
+	ok(pr.flat(sc.t + 7.0, on) < pr.flat(sc.t, on) and pr.flat(sc.t + 20.0, on) == 0.0, "which slowly stand up again")
+	q = _stag("leap")
+	sc = q[0]
+	pr = sc.meadow.pressed
+	_run(q, 6.0, func(): return q[2].brain.told.has("landed"))
+	ok(pr.flat(sc.t, q[2].hop.b) > 0.6 and pr.gusts.size() > 0, "where it lands they lie flat, in a wave of wind")
+	q = _stag()
+	sc = q[0]
+	pr = sc.meadow.pressed
+	var at: Vector2 = sc.player.p + Vector2(0, 90)
+	sc.player.p = at
+	sc.meadow.step()
+	for i in range(40):
+		sc.t += STEP
+		sc.player.p += Vector2(100.0 * STEP, 0)
+		sc.meadow.step()
+	var walked: float = pr.flat(sc.t, at + Vector2(30, 0))
+	ok(walked > 0.4 and walked < 0.8 and pr.flat(sc.t, at + Vector2(30, 60)) == 0.0, "you leave a thin trail as you walk (%.2f)" % walked)
+	sc.explode(at + Vector2(0, 160), true)
+	ok(pr.flat(sc.t, at + Vector2(0, 160)) > 0.7, "a grenade flattens a circle")
 	_leave()
 
 func test_stag_tries():

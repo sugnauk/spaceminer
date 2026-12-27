@@ -12,6 +12,7 @@ const Gen := preload("res://src/planets/surface_gen.gd")
 const Packed := preload("res://src/art/packed_tex.gd")
 const LOOK := preload("res://shaders/meadow.gdshader")
 const PETALS := preload("res://shaders/petals.gdshader")
+const Pressed := preload("res://src/planets/pressed.gd")
 const PRE := "vx_fl_st_"
 const T := 24.0
 const STEP := 10.5                # one plant to a square this wide
@@ -104,11 +105,13 @@ var painted := -1                 # the sheet they were laid out from (flora.tur
 var trail: Array = []             # [where, how wide, when]: where somebody has just been
 var last := {}
 var rows := 0
+var pressed: Pressed            # what the stag, or a blast, has laid flat
 var petals := MultiMeshInstance2D.new()
 
 func _init(scene, low: Node):
 	sc = scene
 	low.add_child(under)
+	pressed = Pressed.new(Rect2(Vector2(sc.map.field.position) * T, Vector2(sc.map.field.size) * T).grow(200.0))
 	over.draw.connect(func(): light(sc.vox.lights))
 	for e in sc.map.meadow:
 		sc.flora.kinds[e[0]] = true
@@ -225,6 +228,60 @@ func _walk(key: Variant, p: Vector2, r: float, feet: PackedVector4Array, here :=
 		if trail.size() > FEET:
 			trail.pop_front()
 
+## Who walks here leaves a faint trail, who runs or rolls a clear one, with petals off it.
+func step():
+	if not sc.dead and sc.pfly == null:
+		_track("you", sc.player)
+	var all := [sc.npcs, sc.enemies, sc.allies]
+	for k in range(3):
+		var l: Array = all[k]
+		for i in range(l.size()):
+			if not l[i].get("dead", false) and sc.visible_at(l[i].p, 30.0):
+				_track("%d.%d" % [k, i], l[i])
+	_shots()
+
+var paces := {}                   # who -> [where they were, when]
+func _track(key: Variant, who: Dictionary):
+	var p: Vector2 = who.p
+	var was: Array = paces.get(key, [p, sc.t])
+	var on := p.distance_to(was[0])
+	if on < 7.0:
+		if not paces.has(key):
+			paces[key] = was
+		return
+	paces[key] = [p, sc.t]
+	if on > 80.0:                             # put there, not walked
+		return
+	var hurry: bool = float(who.get("roll", 0.0)) > 0.0
+	var fast: bool = hurry or on / maxf(0.001, sc.t - float(was[1])) > 135.0
+	pressed.press(sc.t, was[0], p, 38.0 if hurry else 32.0 if fast else 27.0, 0.95 if hurry else 0.85 if fast else 0.70, (p - (was[0] as Vector2)) if hurry else Vector2.ZERO)
+	if fast and (hurry or randf() < 0.3):
+		petals_up(p, 2 if hurry else 1, 0.5, (p - (was[0] as Vector2)).normalized() * 50.0)
+
+func petals_up(p: Vector2, n: int, force := 1.0, push := Vector2.ZERO):
+	for i in range(n):
+		var v := Vector2.from_angle(randf() * TAU) * randf_range(20.0, 130.0) * force + push * randf_range(0.3, 1.0)
+		sc.acts.bit("", p + v * 0.1, sc.ground_lift(p) + randf_range(6.0, 26.0), v, randf_range(90.0, 210.0) * force, randf_range(0.9, 1.6), randf_range(0.4, 0.8), "vx_gb_stag_chip_%d" % (2 + i % 2))
+
+## A shot goes through at the height of the flower heads: it clips them, and leaves a thin line.
+func _shots():
+	for b in sc.bullets:
+		var to: Vector2 = b.p
+		var from: Vector2 = b.get("mown", b.get("o", to))
+		if to.distance_to(from) < 14.0:
+			continue
+		b.mown = to
+		if sc.visible_at(to, 60.0):
+			pressed.press(sc.t, from if to.distance_to(from) < 160.0 else to - (to - from).limit_length(160.0), to, 11.0, 0.5, to - from)
+			if randf() < 0.22:
+				petals_up(from.lerp(to, randf()), 1, 0.45, (to - from).normalized() * 60.0)
+
+## Something went off.
+func struck(p: Vector2, r: float):
+	pressed.press(sc.t, p, p, r * 1.15, 0.95)
+	pressed.gust(sc.t, p, r * 2.2, 0.7)
+	petals_up(p, 10, 1.2)
+
 ## tread(key, where, how wide, far): feet the scene doesn't know of (the stag's). Nothing but what
 ## grows right before a foot stands in front of it; behind (far): not even that.
 var others: Array = []
@@ -268,6 +325,7 @@ func draw(_v):
 		x[2].visible = on and _near(x[0], feet)
 		rows += int(on)
 	var tex := _tex()
+	pressed.give(sc.t, mats)
 	for mt in mats:
 		mt.set_shader_parameter("sheet", tex)
 		mt.set_shader_parameter("t", sc.t)

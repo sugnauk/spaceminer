@@ -10,7 +10,7 @@ extends RefCounted
 ## full gallop), charge (0..1: antlers down), rake (0..1 a forefoot scraping), nod, turn (its
 ## head to its right, radians), lit (antlers 0..1), spots (0..1), lie (0..1: legs folded under
 ## it), tilt (its face up, radians), lost (1 or -1: the palm of that antler is gone), up (how far off the
-## ground it is), gold {part of PARTS: 0..1, how strongly it glows as something to shoot at}.
+## ground it is), gold {part of WEAK: 0..1, how strongly it shows as something to shoot at}.
 
 const Limbs := preload("res://src/art/limbs.gd")
 const Voxel := preload("res://src/art/voxel.gd")
@@ -29,12 +29,16 @@ const BLOCK := 1.5                # one of its blocks, world units
 const LEAN := 0.9076              # the antlers lie back this far from its brow (52 degrees)
 const PHASE := [0.0, 0.14, 0.52, 0.64]       # when each foot lands at a gallop: fore right, fore left, hind right, hind left
 const WALK := [0.0, 0.5, 0.75, 0.25]
-const PARTS := {"head": "brow", "horn_in": "brow", "neck": "ruff", "trunk_f": "ruff", "trunk_r": "flank", "trunk_m": "flank", "thigh": "flank"}
+## Where each thing to shoot at lies: [the part it is on, where on it, how wide in world units]
+const WEAK := {"brow": [["head", Vector3(0.05, 0, 0.0), 34.0], ["horn_in", Vector3(0.12, -0.08, 0.04), 30.0]],
+	"ruff": [["neck", Vector3(0.20, 0, -0.03), 46.0], ["trunk_f", Vector3(0.34, 0, 0.72), 42.0]],
+	"flank": [["trunk_r", Vector3(-0.42, 0, 0.74), 54.0], ["trunk_m", Vector3(-0.12, 0, 0.76), 46.0]]}
 const GROUND := 0.075             # its fetlock over the ground, standing
 const COL0 := 192                 # the first of a book's colours in the palette
 const GLOW := 20                  # its antlers' rows in the "stag" book, 7; then the spots', 4
 const PALE := Color(0.80, 0.78, 1.0)
 
+static var style := 0             # how what to shoot at shows (stag_light.gdshader)
 static var roots := {}
 
 var sc
@@ -224,7 +228,6 @@ const MIDS := {"trunk_r": Vector3(-0.42, 0, 0.78), "trunk_m": Vector3(-0.05, 0, 
 func _paint(v):
 	var j := pose(o)
 	var way := axes(float(o.yaw))
-	var gold: Dictionary = o.get("gold", {})
 	for x in j.parts:
 		var n: String = x[0]
 		if n == "horn_out" and float(x[3]) == float(o.get("lost", 0.0)):
@@ -240,7 +243,6 @@ func _paint(v):
 		var order: float = m.y * v.view_tan + m.z                          # how near the camera
 		if n in ["arm", "thigh"]:
 			order += (way * Vector3(0, float(x[3]), 0)).y * 60.0 - 14.0      # outside the ribs, or behind them
-		v.gild = float(gold.get(PARTS.get(n, ""), 0.0))
 		v.put_limb(N + n, at, w, roots[n], 1.0, float(o.get("flash", 0.0)), order, 0.0)
 
 ## Nobody sees it: its pictures wait.
@@ -281,6 +283,17 @@ func draw(v):
 	var mid := way * Vector3(0, 0, 0.75) * S
 	mt.set_shader_parameter("mid", FOOT + Vector2(mid.x, mid.y * cs - mid.z * tall))
 	mt.set_shader_parameter("t", sc.t)
+	var weak := PackedVector4Array()
+	var gold: Dictionary = o.get("gold", {})
+	for key in gold:
+		for spot in WEAK[key]:
+			for x in j.parts:
+				if x[0] == spot[0] and weak.size() < 8:
+					var w: Vector3 = way * ((x[1] as Vector3) + (x[2] as Basis) * (spot[1] as Vector3)) * S
+					weak.append(Vector4(FOOT.x + w.x, FOOT.y + w.y * cs - w.z * tall, spot[2], float(gold[key])))
+	mt.set_shader_parameter("weak", weak)
+	mt.set_shader_parameter("weak_n", weak.size())
+	mt.set_shader_parameter("style", style)
 	mt.set_shader_parameter("lit", lit)
 	mt.set_shader_parameter("dark", 1.0 - maxf(lit, spots))
 	var r := Rect2(at.x - FOOT.x, at.y - at.z * v.view_tan - FOOT.y / cs, ROOM.x, ROOM.y / cs)

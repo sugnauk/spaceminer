@@ -120,6 +120,32 @@ func begin(n: String) -> Callable:
 			fight(open, open + Vector2(330, -120), 1)
 			w._begin("dark")
 			return func(): return w.speed > 440.0
+		"trail":                                          # what a charge leaves behind it
+			fight(open + Vector2(-60, 130), open + Vector2(330, -60), 0)
+			w._begin("run")
+			return func(): return w.st != "run"
+		"walked", "grenade":                              # what you do to them yourself
+			h.phase = "signs"
+			w.p = open + Vector2(420, -230)
+			w.to = w.p
+			sc.player.p = open + Vector2(-170, 60)
+			var from: Vector2 = sc.player.p
+			return func():
+				if since < 100:
+					sc.player.p = from + Vector2(since * 2.6, 40.0 * sin(since * 0.05))
+				if n == "grenade" and since == 100:
+					sc.explode(from + Vector2(330, 95), true)
+				if n == "grenade" and since > 100 and since < 160:
+					sc.bullets.append({"p": sc.player.p, "o": sc.player.p, "v": Vector2(-900, -260), "dmg": 1.0, "player": true, "from": sc.player.p, "life": 0.5, "life0": 0.5, "col": Color("#ffd27a"), "shot": "tracer", "gun": ""})
+				return since > (108 if n == "walked" else 165)
+		"landed":
+			fight(open, open + Vector2(330, -110), 0)
+			w._begin("leap")
+			return func(): return w.brain.told.has("landed") and w.mt > w._wind() + 1.0
+		"swept":
+			fight(open, open + Vector2(150, -70), 0)
+			w._begin("sweep")
+			return func(): return w.brain.told.has("swung")
 	var move: String = {"paw": "run", "coming": "dark"}.get(n, n)
 	var two := 1 if n == "coming" else 2 if n in ["hook", "wild"] else 0
 	var near: Vector2 = Vector2(150, -70) if n in ["sweep", "hook"] else Vector2(330, -110)
@@ -158,6 +184,7 @@ func _process(_dt: float) -> bool:
 		sc.pfly = null
 	h = sc.giant
 	w = h.beast
+	w.Body.style = int(OS.get_environment("WEAK"))     # 0, 1, 2
 	if OS.get_environment("NOUI") != "":
 		sc.hud.visible = false
 		for c in game.ui.find_children("*", "Control", true, false):

@@ -545,6 +545,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - stiltwalker + stilt_body (the Stiltwalker, in the woods: asleep it is a tree)
 - stag + stag_body (the Lantern stag, in the glowing wilds); stills `godot/tools/stag_shot.gd` (the animal), `stag_fight_shot.gd` (moments of the fight)
 - `planets/meadow` (its field of flowers, blown by one wind; shaders `meadow`, `petals`, `stag_light`); stills `godot/tools/meadow_shot.gd`
+- `planets/pressed` (plants laid flat by something big or by you, and waves of wind; shader part `pressed.gdshaderinc`)
 - volcano_crab + crab_body + lava_lake (the Volcano crab and the lava it lives in)
 - learned (attack orders, dodges and openings for giants, as in the boss fights)
 - survey (field surveys: record plants, animals, clues)

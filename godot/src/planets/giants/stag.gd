@@ -282,9 +282,19 @@ func _halt(dt: float, hard := 1500.0):
 	speed = move_toward(speed, 0.0, dt * hard)
 
 var turned := 0.0
+var torn := 0.0                               # how far it has run since petals last flew
 func _walk(dt: float):
 	if up <= 0.0:
+		var from := p
 		p = h.inside(p + fwd() * speed * dt, 74.0)
+		if speed > 260.0:                              # a road through the flowers behind it, and its wind on both sides
+			var hard := 0.95 if st in ["run", "run_late", "dark", "dark_late", "wild", "brake"] else 0.6
+			h.flatten(from, p, 118.0, 0.24, fwd())
+			h.flatten(from, p + fwd() * 20.0, 62.0, hard, fwd())
+			torn += speed * dt
+			if torn > 34.0:
+				torn = 0.0
+				h.petals_fly(p + fwd() * 40.0 + fwd().orthogonal() * rng.randf_range(-40.0, 40.0), 2, 0.9, fwd() * 120.0)
 	var s := _stride()
 	var long := (0.30 + 0.55 * s) / lerpf(0.62, 0.34, s) * minf(1.0, s * 5.0) * S
 	var by := absf(angle_difference(turned, yaw))
@@ -386,6 +396,7 @@ func _st_wake(dt: float):
 		h.title()
 		h.sound("hill_roar", 2.0, 1.45)
 		h.quake(0.6, sc.player.p, 1200.0)
+		h.gale(p, 420.0, 0.7)                       # its call bends the field
 	_halt(dt)
 	_turn(dt, _face(sc.player.p), 2.6)
 	_pose({"nod": -0.30, "lit": 1.0, "tilt": 0.25}, dt, 4.0)
@@ -519,6 +530,7 @@ func _catch(s: Dictionary):
 	h.sound("sw_crash", 2.0)
 	h.sound("hill_hurt", 0.0, 1.4)
 	h.quake(1.3, nose(), 900.0)
+	h.gale(nose(), 260.0, 0.6)
 	sc.feel.hold = maxf(float(sc.feel.hold), 0.10)
 	flash = 1.0
 	_wound(top * 0.012)
@@ -583,6 +595,9 @@ func _swing(dt: float):
 		q.turn = lerpf(-1.15, 1.2, v)
 		_pose({"charge": 1.0, "lit": 1.0, "turn": q.turn, "nod": 0.22}, dt, 9.0)
 		var now := yaw + lerpf(a[0], a[1], v)
+		var out := Vector2.from_angle(now)
+		h.flatten(p + out * 60.0, p + out * (SWEEP_R - 16.0), 34.0, 0.85, out.orthogonal())      # it mows
+		h.petals_fly(p + out * rng.randf_range(80.0, SWEEP_R), 1, 0.8, out.orthogonal() * 200.0)
 		brain.land("swing", func(x): return x.distance_to(p) < SWEEP_R and absf(angle_difference(now, (x - p).angle())) < 0.42, bite() * 0.62, p, 70.0)
 		return
 	if brain.once("swung"):
@@ -611,6 +626,7 @@ func _st_leap(dt: float):
 			gait = 0.42
 			h.sound("ray_pass", -3.0, 1.3)
 			h.burst_turf(p, 8, 1.1)
+			h.flatten(p, p, 70.0, 0.7)
 		p = (hop.a as Vector2).lerp(hop.b, u)
 		if (hop.b as Vector2).distance_to(hop.a) > 30.0:
 			_turn(dt, ((hop.b as Vector2) - (hop.a as Vector2)).angle(), 6.0)
@@ -624,6 +640,9 @@ func _st_leap(dt: float):
 		h.quake(1.0, c, 700.0)
 		h.sound("hill_crash", -2.0, 1.35)
 		h.burst_turf(c, 22, 1.5)
+		h.flatten(c, c, LAND_R, 0.95)
+		h.gale(c, 300.0, 0.8)
+		h.petals_fly(c, 14, 1.4)
 		_scar(c, 74.0)
 	_pose({"lie": 0.22 if mt < w + FLY + 0.18 else 0.0, "nod": 0.12}, dt, 12.0)
 	if u > 1.0 + 0.45 / FLY:
@@ -651,6 +670,8 @@ func _st_throw(dt: float):
 			count += 1
 			clods.append({"a": nose(), "b": h.inside(b, 20.0), "t": -0.05 * absf(k), "v": i, "id": count})
 		h.burst_turf(nose(), 16, 1.6)
+		h.flatten(nose(), nose(), 58.0, 0.9)
+		h.petals_fly(nose(), 8, 1.2, out * 120.0)
 		h.sound("giant_sand", 0.0, 1.2)
 		h.sound("sw_sweep", -2.0, 0.9)
 		_scar(nose(), 46.0)
@@ -665,6 +686,8 @@ func _earth(dt: float):
 			var c: Vector2 = x.b
 			brain.land("clod%d" % int(x.id), func(y): return y.distance_to(c) < CLOD_R, bite() * 0.42, c, 24.0)
 			h.burst_turf(c, 7, 0.9)
+			h.flatten(c, c, CLOD_R + 6.0, 0.8)
+			h.petals_fly(c, 3, 1.0)
 			h.quake(0.3, c, 260.0)
 			h.sound("giant_stone", -7.0, 1.1)
 	clods = clods.filter(func(x): return float(x.t) < CLOD_T)
@@ -741,9 +764,16 @@ func _op_down(dt: float):
 		h.quake(1.0, p, 800.0)
 		h.sound("hill_crash", 0.0, 1.2)
 		h.burst_turf(p, 20, 1.4)
+		_flop()
 	_pose({"lie": 1.0, "nod": 0.45 + 0.10 * sin(mt * 4.0), "turn": 0.4 * sin(mt * 1.7), "lit": 0.05}, dt, 8.0)
 	if wane <= 0.0:
 		_to("rise")
+
+## All of it comes down on its side.
+func _flop():
+	h.flatten(p - fwd() * 0.45 * S, p + fwd() * 0.5 * S, 74.0, 0.95)
+	h.gale(p, 320.0, 0.8)
+	h.petals_fly(p, 12, 1.4)
 
 func _st_rise(dt: float):
 	_halt(dt)
@@ -772,6 +802,7 @@ func _st_break(dt: float):
 	if brain.once("cry"):
 		h.sound("hill_roar", 4.0, 1.4)
 		h.quake(0.9, sc.player.p, 1200.0)
+		h.gale(p, 420.0, 0.7)
 	if mt > 1.3 and brain.once("out"):
 		h.sound("ray_breath", 0.0, 0.8)
 		sc.g.notify("Its lights are out", h.RED)
@@ -816,6 +847,7 @@ func _st_bay(dt: float):
 	if mt > 2.0 and brain.once("cry"):
 		h.sound("hill_roar", 4.0, 1.55)
 		h.quake(0.9, sc.player.p, 900.0)
+		h.gale(p, 420.0, 0.7)
 	if mt > 3.0:
 		brain.stop()
 		brain.recent = []
@@ -855,6 +887,7 @@ func _st_dying(dt: float):
 		h.quake(1.0, p, 900.0)
 		h.sound("hill_crash", 0.0, 1.2)
 		h.burst_turf(p, 24, 1.5)
+		_flop()
 	_pose(_laid(), dt, 2.6)
 	if mt > 5.0:
 		_lie_dead()

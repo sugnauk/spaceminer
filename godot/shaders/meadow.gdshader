@@ -4,6 +4,7 @@ render_mode unshaded;
 // here, so the wind costs the processor nothing. INSTANCE_CUSTOM: which picture, when the wind
 // reaches it, how easily it bends, the slower wind. COLOR: its foot, in 64s and what is left. The gusts cross the field in
 // long waves; feet push the flowers aside, and lamps (an antler, a shot) shine on them.
+#include "res://shaders/pressed.gdshaderinc"
 const int CELLS = 96;
 const int FEET = 40;
 const int LAMPS = 12;
@@ -21,6 +22,7 @@ uniform vec3 tone = vec3(1.0);
 uniform vec2 boxes[CELLS];          // how high the picture is, and how much of that is over its foot
 varying flat vec4 src;
 varying vec3 glow;
+varying flat float lying;
 
 void vertex() {
 	vec4 c = INSTANCE_CUSTOM;
@@ -44,8 +46,12 @@ void vertex() {
 			down *= 1.0 - 0.42 * k;
 		}
 	}
+	vec3 laid = pressed_at(foot, c.y);
+	lying = laid.z;
+	lean = lean * (1.0 - 0.8 * laid.z) + laid.x * 0.85;
+	down *= 1.0 - 0.62 * laid.z;
 	float h = box.y - unit.y * box.x;    // over its foot
-	vec2 off = vec2(h * lean, h * (1.0 - down) + abs(h) * lean * 0.10);
+	vec2 off = vec2(h * lean, h * (1.0 - down) + abs(h) * lean * 0.10 + h * laid.y * 0.55);
 	VERTEX += off / vec2(length(MODEL_MATRIX[0].xy), length(MODEL_MATRIX[1].xy));
 	glow = vec3(0.0);
 	for (int i = 0; i < lamp_n; i++) {
@@ -57,5 +63,5 @@ void vertex() {
 void fragment() {
 	vec4 p = texture(sheet, src.xy + UV * src.zw);
 	if (p.a < 0.5) discard;
-	COLOR = vec4(p.rgb * max(tone + glow * 1.5, vec3(0.12)) + max(glow, vec3(0.0)) * 0.05, 1.0);
+	COLOR = vec4(p.rgb * (1.0 - 0.27 * lying) * max(tone + glow * 1.5, vec3(0.12)) + max(glow, vec3(0.0)) * 0.05, 1.0);
 }

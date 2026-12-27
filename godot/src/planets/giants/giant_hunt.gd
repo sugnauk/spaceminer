@@ -149,6 +149,7 @@ func _init(scene, at: Node):
 	lookouts = Lookouts.new(self)
 	after = Scorch.new(DUST[str(terms.kind)], func(p): return sc.ground_lift(p) * sc.vox.view_tan)
 	after.near = sc.visible_at
+	after.thin = flowery                                 # flowers lie flat there: no bare ground to crack
 	if wild(sc.contract):
 		loose = Wild.new(self)
 	if bool(terms.get("gone", false)):
@@ -396,6 +397,20 @@ func burst_turf(p: Vector2, n: int, force := 1.0):
 		sc.acts.bit("", p + v * 0.12, z + 6.0, v, rng.randf_range(80.0, 230.0) * force, rng.randf_range(0.7, 1.4), rng.randf_range(0.5, 1.3) * (0.42 if flowery else 1.0), ("vx_gb_stag_clod_%d" % (i % 2) if i % 3 else "vx_gb_stag_chip_%d" % (2 + i % 2)) if flowery else "vx_gb_hill_turf_%d" % (rng.randi() % 4))
 	for i in range(maxi(2, n / 5)):
 		dust(p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(6.0, 46.0) * force, 4.0, rng.randf_range(0.8, 1.5) * force, 22.0 * force)
+
+## What grows here is laid flat along a line, or bends in a wave of wind (planets/pressed.gd).
+func flatten(a: Vector2, b: Vector2, r: float, hard: float, way := Vector2.ZERO):
+	if sc.meadow != null:
+		sc.meadow.pressed.press(sc.t, a, b, r, hard, way)
+
+func gale(p: Vector2, r: float, hard: float):
+	if sc.meadow != null:
+		sc.meadow.pressed.gust(sc.t, p, r, hard)
+
+## Torn petals, thrown up and along.
+func petals_fly(p: Vector2, n: int, force := 1.0, push := Vector2.ZERO):
+	if sc.meadow != null:
+		sc.meadow.petals_up(p, n, force, push)
 
 ## How far the ground at p stands over the site's own: up on rock or a heap
 ## of sand, down in the pit.
