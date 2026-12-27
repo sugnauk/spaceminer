@@ -13,6 +13,7 @@ const Limbs := preload("res://src/art/limbs.gd")
 const Bent := preload("res://src/art/bent.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const Adverts := preload("res://src/art/adverts.gd")
+const Slant := preload("res://src/art/slant.gd")
 const VOXEL := 1.5
 const DIR := "res://assets/voxel/"
 const MAX_LIGHTS := 12
@@ -171,6 +172,8 @@ func sprite(name: String):
 		s = GunMods.model(self, name)            # a gun with attachments on it
 	elif name.begins_with(Adverts.PRE):
 		s = Adverts.model(self, name)            # an advert, poster or news screen
+	elif name.begins_with(Slant.PRE):
+		s = Slant.model(self, name)              # a wall at a slant, or the floor cut along it
 	elif ResourceLoader.exists(DIR + name + ".png"):
 		var f := FileAccess.open(DIR + name + ".json", FileAccess.READ)
 		if f != null:

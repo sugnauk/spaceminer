@@ -346,7 +346,7 @@ func _lay_floor(f: int):
 	for y in range(gr.h):
 		for x in range(gr.w):
 			if gr.at(x, y) == Grid.VOID:
-				if ch(x, y) == "#":       # the hull's own rim, outside the walls
+				if ch(x, y) == "#" and not DeckSlants.beside(gr, x, y):       # the hull's own rim, outside the walls
 					add_static("vx_sm_roof" + ("_v2" if Vary.cell_hash(x, y, 8) % 9 == 0 else ""), at(f, x + 0.5, y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + y * T)
 				continue
 			if gr.model(x, y).begins_with("channel"):

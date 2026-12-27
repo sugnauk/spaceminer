@@ -14,6 +14,7 @@ extends RefCounted
 const Vary := preload("res://src/art/vx_vary.gd")
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const SiteDark := preload("res://src/stations/site_dark.gd")
+const DeckSlants := preload("res://src/stations/deck_slants.gd")
 const T := 24.0
 const V := 1.5
 const LOOKS := ["ds", "fc", "bk", "op", "cv"]
@@ -164,6 +165,7 @@ static func hall(room):
 				next = x + WIDE + 2 + Vary.cell_hash(x, key.x, 71) % 3
 		for key: Vector2i in row:
 			_steps(room, others, key, row[key], gone, put)
+		_slants(room, f, others, put)
 		room.props[f] = room.props[f].filter(func(pr): return not gone.has(pr))
 		room.bf = f
 		for q in put:
@@ -195,6 +197,30 @@ static func _steps(room, others: Array, key: Vector2i, l: Dictionary, gone: Dict
 			gone[l[x + i]] = true
 		put.append(["vx_sw_hall_%s%s" % ["nook" if n == 1 else "pair", _suf(k)], p, z, l[x][3], k])
 
+## The same on slanted walls (deck_slants.gd). The Vharr's keep their own skin.
+static func _slants(room, f: int, others: Array, put: Array):
+	var near: Array = put.map(func(q): return [q[1], int(q[4])])
+	for s in room.cuts[f]:
+		if not s.back or room.kit == "hive" or absf(float(s.slope)) > 1.0 or Vary.cell_hash(s.x, s.y, 87) % 100 < (20 if s.n == 2 else 40):
+			continue
+		var x: float = s.x + s.n * 0.5
+		var p: Vector2 = room.at(f, x, DeckSlants.line(s, x)) + Vector2(0, -4.5)
+		if not _clear(room, others.filter(func(pr): return not s.props.has(pr)), p, s.z, s.n):
+			continue
+		var k := Vary.cell_hash(s.x, s.y, 89) % STEPS
+		if s.props.any(func(pr): return str(pr[0]).contains("_window")):
+			k = WINDOW
+		else:
+			for i in range(STEPS):
+				if k != WINDOW and not near.any(func(q): return q[1] == k and p.distance_to(q[0]) < 4.5 * T):
+					break
+				k = (k + 1) % STEPS
+		near.append([p, k])
+		var old: Array = s.props
+		room.props[f] = room.props[f].filter(func(pr): return not old.has(pr))
+		s.props = []
+		DeckSlants.put(room, f, s, "vx_sw_hall_%s%s" % ["nook" if s.n == 1 else "pair", _suf(k)], p, s.n)
+
 ## Nothing tall stands or hangs before a stretch of wall, `n` tiles of it.
 static func _clear(room, others: Array, p: Vector2, z: float, n := WIDE) -> bool:
 	var box := Rect2(p - Vector2(n * T * 0.5 - 3.0, 10), Vector2(n * T - 6.0, 34))
@@ -209,8 +235,8 @@ static func _clear(room, others: Array, p: Vector2, z: float, n := WIDE) -> bool
 		if float(pr[4]) + float(sp.depth) * by < z + 14.0:
 			continue
 		var half := Vector2(float(sp.w), float(sp.h)) * by * 0.5
-		if absf(sin(float(pr[2]))) > 0.7:
-			half = Vector2(half.y, half.x)
+		var on := Vector2.from_angle(float(pr[2])).abs()
+		half = Vector2(half.x * on.x + half.y * on.y, half.x * on.y + half.y * on.x)
 		if box.intersects(Rect2(q - half, half * 2.0)):
 			return false
 	return true

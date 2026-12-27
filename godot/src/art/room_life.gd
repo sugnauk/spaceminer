@@ -19,6 +19,7 @@ extends RefCounted
 
 enum {POOL, SUN, WATER, FAN, LEAVES, SHAFT, HOLO, FIRE, DARK, STEAM, EMBERS, GLINT, COLD, SCREEN, BEAT, HEAT, THROB}
 
+const Slant := preload("res://src/art/slant.gd")
 const WARM := Color(1.0, 0.72, 0.42)
 const FLAME := Color(1.0, 0.62, 0.28)
 const CYAN := Color(0.32, 0.85, 1.0)
@@ -234,6 +235,9 @@ static var _tail: RegEx
 ## variant (_v3), a swaying step (_w1) or a station's own version (_white)
 ## does what the plain model does.
 static func find(name: String) -> Array:
+	if name.begins_with(Slant.PRE):
+		_rows[name] = find(Slant.host(name))
+		return _rows[name]
 	if _tail == null:
 		_tail = RegEx.create_from_string("(_v[0-9]+|_w[0-9]|_[0-9]|_bare|_white|_gilt|_dark|_hive|_clan|_den)+$")
 	var r = table().get(name)
