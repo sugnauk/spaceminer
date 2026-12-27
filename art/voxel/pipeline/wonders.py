@@ -34,7 +34,8 @@ import voxlib as V  # noqa: E402
 import wonders_cities  # noqa: E402
 import wonders_stations  # noqa: E402
 import wonders_decks
-from wonder_kit import grid, limb, water_flower  # noqa: E402
+import wonder_kit as kit  # noqa: E402
+from wonder_kit import Fine, crown, finish, grid, limb, noise, water_flower  # noqa: E402
 
 TAU = math.tau
 
@@ -43,10 +44,10 @@ TAU = math.tau
 
 def moon_base():
     """An island of moon rock and moss, open to the sky, water running off it."""
-    m = V.Model(176, 96, 30)
+    m = Fine(176, 96, 30)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 9, 5)
-    n2 = F.noise3(m.g.shape, 3.4, 8)
+    n = noise(m, 9, 5)
+    n2 = noise(m, 3.4, 8)
     d = np.hypot(X / 82.0, Y / 43.0)
     top = 20 * np.clip(1.25 - d, 0, 1) ** 0.75 + (n - 0.5) * 13
     on = (d + (n - 0.5) * 0.24 < 0.97) & (Z < np.minimum(top + 3, 21))
@@ -54,7 +55,7 @@ def moon_base():
     m.fill(on & (n2 > 0.6), "ter_rego1")
     m.fill(on & (n2 < 0.33), "oru_stone")
     m.fill(on & (Z < 3), "oru_indigo")
-    h = m.heights()[:, :, None]
+    h = m.heights()[:, :, None] * 0.5
     crust = on & (Z > h - 2)
     m.fill(crust & (n > 0.44), "leaf2")
     m.fill(crust & (n > 0.44) & (n2 > 0.52), "ter_grass2")
@@ -62,19 +63,20 @@ def moon_base():
     rnd = random.Random(4)
     for s in (-1, 1):                                          # two rills down the front
         x0 = s * 60
-        for y in range(-46, -8):
+        for y in np.arange(-46, -8, 0.5):
             w = 4 + 1.6 * math.sin(y * 0.3)
             xc = x0 + 4 * math.sin(y * 0.19 + s)
-            col = (np.abs(X - xc) < w) & (np.abs(Y - y) < 0.6)
+            col = (np.abs(X - xc) < w) & (np.abs(Y - y) < 0.3)
             zt = max(2.0, 15 * (1 - ((-8 - y) / 38.0) ** 1.4))
             m.g[col & (Z > zt)] = 0
             m.fill(col & (Z <= zt) & (Z > zt - 2), "liq_lit")
     for _ in range(26):                                        # flowers and glow caps
         a, k = rnd.uniform(0, TAU), rnd.uniform(0.72, 0.92)
         x, y = math.cos(a) * 82 * k, math.sin(a) * 43 * k
-        i, j = int(x + 88), int(y + 48)
-        hh = int(m.heights()[i, j])
-        if hh < 4 or V.LIQ0 <= int(m.g[i, j, hh - 1]) < V.LIQ0 + 12:
+        i, j = int((x + 88) * 2), int((y + 48) * 2)
+        k = int(m.heights()[i, j])
+        hh = k * 0.5
+        if hh < 4 or V.LIQ0 <= int(m.g[i, j, k - 1]) < V.LIQ0 + 12:
             continue
         c = rnd.choice(("neon_pink", "oru_glow", "helix_glow", "oru_lilac"))
         m.box(x - 0.5, y - 0.5, hh, x + 0.5, y + 0.5, hh + 3, "ter_grass3")
@@ -85,10 +87,10 @@ def moon_base():
 def moon_tree():
     """An old tree on a mound, leaning out over the water in tiers of blossom
     that hangs in strings, and little lanterns somebody has tied in it."""
-    m = V.Model(148, 88, 104)
+    m = Fine(148, 88, 104)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 7, 3)
-    n1 = F.noise3(m.g.shape, 2.3, 9)
+    n = noise(m, 7, 3)
+    n1 = noise(m, 2.3, 9)
     d = np.hypot(X / 40.0, Y / 34.0)
     mound = Z < 13 * np.clip(1.05 - d, 0, 1) ** 0.7 + (n - 0.5) * 5
     m.fill(mound & (d < 1), "ter_grass3")
@@ -127,15 +129,7 @@ def moon_tree():
         for j in range(4):
             c = (p[0] + rnd.uniform(-7, 7), p[1] + rnd.uniform(-6, 6), p[2] + rnd.uniform(-3, 4))
             r = rnd.uniform(7.0, 10.5)
-            dx, dy, dz = (X - c[0]) / r, (Y - c[1]) / r, (Z - c[2]) / (r * 0.55)
-            q = dx * dx + dy * dy + dz * dz + (n1 - 0.5) * 1.05
-            on = q < 1
-            lit = ("oru_pale", "ad_lilac", "fabric_oat")[(k + j) % 3]
-            m.fill(on, "oru_lilac2" if k % 2 else "oru_orchid")
-            m.fill(on & (dz < -0.1), "oru_plum")
-            m.fill(on & (dz < -0.5), "oru_plum2")
-            m.fill(on & (dz > 0.25) & (n1 > 0.36), "oru_lilac" if k % 2 else "ad_pink")
-            m.fill(on & (dz > 0.5) & (n1 > 0.46), lit)
+            crown(m, rnd, ((*c, r),), ("oru_plum2", "oru_plum", "oru_lilac2" if k % 2 else "oru_orchid", "oru_lilac" if k % 2 else "ad_lilac", ("oru_pale", "ad_lilac", "ad_cream")[(k + j) % 3]), 0.8)
     for k in range(46):                                        # strings of it
         a, q = k * 2.399, math.sqrt(rnd.uniform(0.15, 1))
         x, y = math.cos(a) * 58 * q - 5, math.sin(a) * 22 * q
@@ -146,7 +140,8 @@ def moon_tree():
         for z in range(int(z1 - L), int(z1)):
             u = (z1 - z) / L
             if rnd.random() < 0.82:
-                m.box(x + rnd.randint(-1, 0), y, z, x + 1, y + 1, z + 1, "oru_pale" if u > 0.75 else ("ad_lilac" if u > 0.4 else "oru_orchid"))
+                for q in (-0.7, 0.7):
+                    m.dot(x + q * (1.2 - u) + rnd.uniform(-0.2, 0.2), y + 0.4, z + 0.5 + q * 0.4, "oru_pale" if u > 0.75 else ("ad_lilac" if u > 0.4 else "oru_orchid"), 0.62)
     for x, y, z in ((-30, -16, 38), (16, -16, 48), (38, -14, 38), (-14, -18, 48), (-55, -6, 28)):
         m.box(x, y, z + 5, x, y, z + 14, "corv_gold2")
         m.ellipsoid((x, y, z), (3.6, 3.6, 4.4), "neon_amber")
@@ -158,9 +153,9 @@ def moon_tree():
 def moon_statue():
     """The gardener who planted it, in stone: an old suit sitting with its
     helmet off beside it, a lamp in its lap that is still lit."""
-    m = V.Model(46, 40, 58)
+    m = Fine(46, 40, 58)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 3, 21)
+    n = noise(m, 3, 21)
     st = "ter_rego1"
     m.ellipsoid((0, 4, 5), (17, 13, 9), "oru_stone")                # the boulder it sits on
     limb(m, (0, 4, 13), (0, 3, 29), 7.5, 8.5, st)                    # body, bent a little forward
@@ -376,10 +371,9 @@ def rink_floor():
     """A sheet of ice frozen over the show floor: pale and hard, scored by
     skates, a low navy board round it, swept snow along the board and a
     little frost on the paving."""
-    m = V.Model(272, 192, 11)
-    m.book = "wonders"
+    m = Fine(272, 192, 11, "wonders")
     X, Y, Z = grid(m)
-    big, mid, fine = (F.noise3(m.g.shape, c, s)[:, :, :1] for c, s in ((24, 4), (8, 11), (1.6, 8)))
+    big, mid, fine = (noise(m, c, s)[:, :, :1] for c, s in ((24, 4), (8, 11), (1.6, 8)))
     q = ((np.abs(X) / 108.0) ** 3.6 + (np.abs(Y) / 66.0) ** 3.6) ** (1 / 3.6)     # a rounded oblong: 1 on its edge
     e = 0.5                                                              # how far outside the ice, in voxels, evenly all round
     out = (q - 1) / np.maximum(np.hypot(np.gradient(q, axis=0), np.gradient(q, axis=1)), 1e-6)
@@ -398,7 +392,7 @@ def rink_floor():
     for x0, y0, a, n in ((-60, -30, 0.3, 26), (30, 44, -0.2, 30), (62, 14, 1.1, 20), (-88, 6, 1.4, 18), (4, -48, 0.1, 34)):
         for k in range(n):
             x, y = x0 + k * math.cos(a), y0 + k * math.sin(a) + 0.02 * (k - n / 2) ** 2
-            m.fill(flat & ice & (np.abs(X - x) < 0.6) & (np.abs(Y - y) < 0.6), "ri_line")
+            m.fill(flat & ice & (np.abs(X - x) < 0.5) & (np.abs(Y - y) < 0.3), "ri_line")
     m.fill(flat & ice & (out > -1.6), "ri_edge")                            # shadow under the board
     m.fill((out >= 0) & (out < 3) & (Z < 4), "corv_navy")
     m.fill((out >= 1) & (out < 2) & (Z < 5), "corv_gold")
@@ -417,11 +411,10 @@ def rink_floor():
 def rink_stag():
     """Carved out of one block of ice and lit from below: the antlered beast
     of the forests outside, head up, one foreleg lifted."""
-    m = V.Model(74, 40, 116)
-    m.book = "wonders"
+    m = Fine(74, 40, 116, "wonders")
     X, Y, Z = grid(m)
     ice, pale = "ri_stag", "ri_stag2"
-    drift = F.noise3(m.g.shape, 6, 15)
+    drift = noise(m, 6, 15)
     m.fill(Z < 9 * np.clip(1.5 - np.hypot(X / 24.0, Y / 13.0), 0, 1) + 2.4 * drift - 0.9, "ri_snow")   # snow banked up round its foot
     k = np.clip((Z - 9) / 12.0, 0, 1)
     m.fill((Z >= 3) & (Z < 18) & _cut(X, Y, 27 - 3 * k, 13 - 2 * k, 6), ice)     # what is left of the block
@@ -447,7 +440,7 @@ def rink_stag():
             limb(m, a, b, 1.6, 0.7, pale)
     limb(m, (-26, 0, 55), (-31, 0, 50), 3.0, 1.4, pale)
     m.box(27, -6.5, 79, 28, -5, 80, "corv_navy")                             # an eye
-    n = F.noise3(m.g.shape, 5, 41)
+    n = noise(m, 5, 41)
     solid = m.g == V.M[ice]
     top = solid & (np.roll(m.g, -1, 2) == 0)
     m.fill(solid & (np.roll(m.g, 1, 2) == 0) & (Z > 18), "ri_stag3")            # under its belly and jaw
@@ -459,23 +452,24 @@ def rink_stag():
 
 def rink_lights():
     """Three slim masts and a string of lamps between them."""
-    m = V.Model(216, 10, 62)
+    m = Fine(216, 10, 62)
     for x in (-104, 0, 104):
         m.box(x - 3, -3, 0, x + 3, 3, 3, "corv_navy")
         m.box(x - 1, -1, 3, x + 1, 1, 56, "corv_navy2")
         m.box(x - 2, -2, 54, x + 2, 2, 57, "corv_gold")
-    for i in range(-103, 104):
+    for i in np.arange(-103, 104, 0.5):
         u = (abs(i) % 104) / 104.0
         z = 54 - 14 * math.sin(math.pi * u)
-        m.box(i, 0, z, i + 1, 1, z + 1, "st_ink2")
+        m.box(i, 0, z, i + 0.5, 0.5, z + 0.5, "st_ink2")
         if abs(i) % 13 == 6:
-            m.box(i - 1, -1, z - 5, i + 2, 2, z - 1, ("neon_amber", "fire_white", "helix_glow")[(abs(i) // 13) % 3])
+            m.box(i, 0, z - 1.5, i + 0.5, 0.5, z, "corv_gold")
+            m.ellipsoid((i + 0.25, 0.25, z - 3), (1.5, 1.5, 1.9), ("neon_amber", "fire_white", "helix_glow")[int(abs(i) // 13) % 3])
     return m
 
 
 def rink_bench():
     """A bench by the way in, and a rack of skates in every size."""
-    m = V.Model(66, 20, 24)
+    m = Fine(66, 20, 24)
     m.box(-30, -4, 5, -4, 4, 7, "corv_navy")
     m.box(-30, -4, 7, -4, 4, 8, "corv_gold2")
     for x in (-27, -9):
@@ -696,11 +690,11 @@ BASINS = ((-6, 6, 25, 20, 44), (36, 0, 27, 22, 29), (76, -7, 27, 22, 14))      #
 def wheel_garden():
     """Three stone basins stepping down out of the river, each spilling into
     the next, planted all round: what the wheel lifts runs back through them."""
-    m = V.Model(214, 78, 66)
+    m = Fine(214, 78, 66)
     X, Y, Z = grid(m)
     X, Y = X + 0.0, Y + 0.0
-    n = F.noise3(m.g.shape, 8, 31)
-    n1 = F.noise3(m.g.shape, 2.6, 32)
+    n = noise(m, 8, 31)
+    n1 = noise(m, 2.6, 32)
     rnd = random.Random(8)
     for k, (cx, cy, rx, ry, h) in enumerate(BASINS):
         d = ((np.abs(X - cx) / rx) ** 2.6 + (np.abs(Y - cy) / ry) ** 2.6) ** (1 / 2.6)
@@ -762,10 +756,7 @@ def wheel_garden():
         for _ in range(9):                                      # tails of leaf over the front lip
             a = rnd.uniform(math.pi + 0.35, TAU - 0.25)
             x, y = cx + math.cos(a) * rx * 1.03, cy + math.sin(a) * ry * 1.03
-            for z in range(int(h - rnd.uniform(6, 16)), h + 1):
-                if z >= 0 and rnd.random() < 0.85:
-                    m.box(x + rnd.randint(-1, 0), y - 1, z, x + 1, y, z + 1, rnd.choice(G[:3]))
-            m.ellipsoid((x, y, h), (2.6, 2.2, 1.8), rnd.choice(G[:3]))
+            kit.trail(m, rnd, x, y, h, h - rnd.uniform(6, 16))
         for _ in range(6):
             a, q = rnd.uniform(0, TAU), rnd.uniform(0.25, 0.68)
             x, y = cx + math.cos(a) * rx * q, cy + math.sin(a) * ry * q
@@ -779,13 +770,13 @@ def wheel_garden():
 
 
 def lotus():
-    m = V.Model(14, 14, 10)
+    m = Fine(14, 14, 10)
     water_flower(m, 0, 0, 1, "ad_pink", 1.15)
     return m
 
 
 def lotus_v2():
-    m = V.Model(14, 14, 10)
+    m = Fine(14, 14, 10)
     water_flower(m, 0, 0, 1, "ad_cream", 1.15)
     return m
 
@@ -796,7 +787,7 @@ WHEEL_R, WHEEL_N, WHEEL_F, AXLE = 40, 12, 4, 38         # its foot is under wate
 def _wheel(f):
     """The wheel, standing east to west: two brass rims, a bucket with a
     lantern under it at every spoke. f: how far it is on to the next bucket."""
-    m = V.Model(100, 18, 100)
+    m = Fine(100, 18, 100)
     X, Y, Z = grid(m)
     c = 50.0
     r, a = np.hypot(X, Z - c), np.arctan2(Z - c, X)
@@ -813,13 +804,15 @@ def _wheel(f):
         m.fill((off < 1.0) & (along > 6) & (along < WHEEL_R - 1) & (np.abs(np.abs(Y) - 6) < 0.8), "wood_warm2")
         bx, bz = u * (WHEEL_R + 1), c + w * (WHEEL_R + 1)
         m.fill((np.abs(X - bx) < 5) & (np.abs(Y) < 7) & (Z > bz - 3) & (Z < bz + 3), "wood_warm")          # the bucket hangs level
+        m.fill((np.abs(X - bx) < 5) & (np.abs(Y) < 7) & (Z > bz - 3) & (Z < bz + 2) & (np.abs((X - bx) % 2.5) < 0.5), "wood_warm2")       # its staves
+        m.fill((np.abs(X - bx) < 5.2) & (np.abs(Y) < 7.2) & (np.abs(Z - bz + 1.5) < 0.4), "opt_iron")
         m.fill((np.abs(X - bx) < 5.6) & (np.abs(Y) < 7.6) & (Z > bz + 2) & (Z < bz + 3.2), "corv_gold2")
         full = u < 0.35 and w > -0.95 and not (w < 0 and u > -0.2)
         m.fill((np.abs(X - bx) < 4) & (np.abs(Y) < 6) & (Z > bz + 1.2) & (Z < bz + 3.2), "liq_coolant" if full else 0)
         lx, lz = u * (WHEEL_R - 9), c + w * (WHEEL_R - 9)
         m.ellipsoid((lx, -7, lz), (3.0, 2.0, 3.4), ("neon_amber", "ad_coral")[i % 2])
         m.fill((np.abs(X - lx) < 1.6) & (np.abs(Y + 7) < 1.6) & (np.abs(np.abs(Z - lz) - 3.2) < 0.7), "oru_indigo")
-    m.g[:, :, :50 - AXLE] = 0
+    m.g[:, :, :(50 - AXLE) * 2] = 0
     return m
 
 
@@ -841,7 +834,7 @@ def wheel_f3():
 
 def wheel_stand():
     """What holds it up in front: two legs out of a stone foot to the axle."""
-    m = V.Model(66, 8, AXLE + 8)
+    m = Fine(66, 8, AXLE + 8)
     m.box(-31, -4, 0, -17, 4, 5, "oru_stone3")
     m.box(17, -4, 0, 31, 4, 5, "oru_stone3")
     for s in (-1, 1):
@@ -948,6 +941,12 @@ def main():
         sys.exit("unknown model (choose from %s)" % ", ".join(MODELS))
     for n in names:
         m = MODELS[n]()
+        if type(m) is kit.Fine:
+            kit.aged(m)
+        if isinstance(m, F.Model) and m.sx * m.sz > 7000:        # may want slabs
+            finish(m, n)
+            print(n, "%dx%dx%d, fine" % (m.sx, m.sy, m.sz))
+            continue
         m.extra["true_shade"] = True
         m.book = m.book or "ads"
         m.g[:, :, -1] = 0                                        # a full top layer would draw dark

@@ -1,12 +1,1 @@
-{
- "name": "vx_wo_stacks_plinth",
- "voxel": 1.5,
- "w": 150,
- "h": 114,
- "pad": 1,
- "depth": 34,
- "volume_atlas": true,
- "anchors": {},
- "parts": {},
- "true_shade": true
-}
+{"name": "vx_wo_stacks_plinth", "voxel": 1.5, "w": 282, "h": 210, "pad": 1, "depth": 35, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.5, "cuts": [["vx_wo_stacks_plinth", 0.0, 0.0, 17.25], ["vx_wo_stacks_plinth_s1", 0.0, 0.0, 0.0]], "reach": 0}

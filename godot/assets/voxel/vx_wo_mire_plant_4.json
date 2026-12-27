@@ -1,12 +1,1 @@
-{
- "name": "vx_wo_mire_plant_4",
- "voxel": 1.5,
- "w": 124,
- "h": 92,
- "pad": 1,
- "depth": 110,
- "volume_atlas": true,
- "anchors": {},
- "parts": {},
- "true_shade": true
-}
+{"name": "vx_wo_mire_plant_4", "voxel": 1.5, "w": 182, "h": 119, "pad": 1, "depth": 12, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.5, "cuts": [["vx_wo_mire_plant_4", 1.5, -12.4, 145.5], ["vx_wo_mire_plant_4_s1", 1.9, -12.0, 141.0], ["vx_wo_mire_plant_4_s2", 2.2, -4.1, 119.25], ["vx_wo_mire_plant_4_s3", 0.0, 7.5, 102.75], ["vx_wo_mire_plant_4_s4", 14.6, 5.2, 81.0], ["vx_wo_mire_plant_4_s5", -0.4, 1.1, 76.5], ["vx_wo_mire_plant_4_s6", -0.4, 1.5, 72.0], ["vx_wo_mire_plant_4_s7", -0.4, 0.8, 67.5], ["vx_wo_mire_plant_4_s8", -0.4, 1.9, 47.25], ["vx_wo_mire_plant_4_s9", 0.0, 2.2, 33.75], ["vx_wo_mire_plant_4_s10", 0.0, 5.6, 12.0], ["vx_wo_mire_plant_4_s11", 0.0, 13.5, 0.0]], "reach": 165}

@@ -20,7 +20,7 @@ class Notes:
 		return real.sprite(m)
 	func near(p: Vector3) -> float:
 		return p.y + p.z / view_tan
-	func put_limb(m: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, k := 1.0, _f := 0.0, _o = null, _g := 0.0, _u := 0.0, _l := 0.0, b := []):
+	func put_limb(m: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, k := 1.0, _f := 0.0, _o = null, _g := 0.0, _u := 0.0, _l := 0.0, b := [], _on := [], _gold := 0.0):
 		var row := [m, v3(at), [v3(way.x), v3(way.y), v3(way.z)], v3(pivot), k]
 		if not b.is_empty():
 			var e: int = int(b[0]) * Bent.WIDE * 4
