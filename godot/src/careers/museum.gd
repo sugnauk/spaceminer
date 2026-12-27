@@ -34,7 +34,7 @@ const VISITORS := [2, 11]          # with next to nothing on show, and with ever
 const LOOKS := {"day": "Pale stone", "night": "Black stone and brass", "old": "Parquet and green"}
 
 const WINGS := {"bones": "The leviathan", "deep": "From the giants of space", "ships": "Ships you have flown", "ores": "Raw ores", "giants": "Giant beasts",
-	"relics": "Relics", "oruun": "Gifts of the Oruun", "thessil": "Gifts of the Thessil", "flags": "Flags of the war", "specials": "Station treasures", "cards": "Broadside rivals"}
+	"relics": "Relics", "oruun": "Gifts of the Oruun", "thessil": "Gifts of the Thessil", "flags": "Flags of the war", "specials": "Station treasures", "cards": "Broadside rivals", "places": "Places you have been"}
 
 ## The skeleton's parts, in the order they come home.
 const BONES := {
@@ -77,6 +77,12 @@ const RELICS := {
 }
 const GIFTS := {"oruun": ["glimmer", "cutter", "chorus"], "thessil": ["sprig", "bloom", "graft"]}
 const FLAGS := {"concord": "The Concord", "rust": "The Rustbanner Clans", "vharr": "The Vharr Swarm"}
+## One thing from each of three newer places: [where the model stands, ...].
+const PLACES := {
+	"casino": {"name": "Ore Reel", "model": "vx_cas_reel_0", "text": "Retired from the floor of the Perihelion. The house says it never paid out. The house would.", "how": "Play at the Perihelion"},
+	"prison": {"name": "Debt scale", "model": "vx_dw_scale", "text": "From the Clans' mine prison, where every load was weighed against what you owed.", "how": "Break out of a prison"},
+	"line": {"name": "Lane gate", "model": "vx_gate_ring", "text": "The ring of a freight lane, from the old line you opened again.", "how": "Open a station of the old freight line"},
+}
 ## Sold at one great station and nowhere else (keepsakes.gd).
 const SPECIALS := ["kepler", "concord_prime", "vharr_gate", "haven", "keth", "aurora", "silith", "ember"]
 
@@ -199,6 +205,12 @@ func _sweep(quiet: bool):
 	for who in Rivals.LIST:
 		if int(g.broadside.tally(who)[0]) > 0:
 			add("cards", who, -1, quiet)
+	if not g.casino.st().tally.is_empty() or int(g.bigjob.st().done) > 0:
+		add("places", "casino", -1, quiet)
+	if int(g.law.st().escapes) > 0:
+		add("places", "prison", -1, quiet)
+	if not g.line.opened().is_empty():
+		add("places", "line", -1, quiet)
 
 # ------------------------------------------------------------- the exhibits
 
@@ -215,6 +227,7 @@ func ids(wing: String) -> Array:
 		"flags": return FLAGS.keys()
 		"specials": return SPECIALS
 		"cards": return Rivals.LIST.keys()
+		"places": return PLACES.keys()
 	return []
 
 func mine(wing: String) -> Array:
@@ -258,6 +271,8 @@ func about(wing: String, id: String) -> Dictionary:
 		"specials":
 			var it: Dictionary = Keepsakes.ITEMS[id]
 			return {"name": str(it.name), "text": str(it.desc), "model": Keepsakes.MODEL + id, "how": "Sold at one great station and nowhere else"}
+		"places":
+			return PLACES[id]
 		"cards":
 			var p: Dictionary = Rivals.LIST[id]
 			return {"name": str(p.name), "text": "%s. %s You won their card." % [str(p.job), str(p.about)], "model": "vx_mu_card_" + id, "how": "Beat them at Broadside"}

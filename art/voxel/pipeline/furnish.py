@@ -869,21 +869,20 @@ def poster_belt():
     X, Z, f = face(m)
     f = f & (np.abs(X) < 14) & (Z > 1) & (Z < 37)
     m.fill(f & (Z < 28), "corv_navy2")
-    q = np.hypot(X, Z - 24)
+    q = np.hypot(X, Z - 25)
     for r, mat in ((13, "ember"), (10.5, "orange"), (8, "ter_flower")):
-        m.fill(f & (q < r) & (Z > 23), mat)
+        m.fill(f & (q < r) & (Z > 24), mat)
     rnd = random.Random(3)
     for _ in range(20):                                               # the belt
-        x, z = rnd.uniform(-13, 13), rnd.uniform(13, 23)
+        x, z = rnd.uniform(-13, 13), rnd.uniform(18, 24)
         m.ellipsoid((x, -1, z), (rnd.uniform(1, 2.8), 1.2, rnd.uniform(0.8, 1.9)), rnd.choice(("rock1", "rock3", "rock4")))
-    m.ellipsoid((1, -1.4, 19), (6, 1.8, 2.4), "white")                 # the miner, standing off the print
-    m.box(-7, -2.4, 18, -3, -1, 20, "orange")
-    m.box(4, -2.8, 19, 6, -1, 20.5, "cyan")
-    line3(m, (6, -2, 17.5), (11, -2, 14), "lamp_amber")
-    m.fill(f & (Z < 11), "dark")
-    rows(m, -11, 8, -2, ["oo..ooo.o...ooo", "o.o.o...o....o.", "oo..oo..o....o.", "o.o.o...o....o.", "oo..ooo.ooo..o."], {"o": "orange"})
-    m.box(6, -2, 5, 11, -1, 6, "white2")
-    m.box(6, -2, 7, 9, -1, 8, "white2")
+    m.ellipsoid((1, -1.4, 22), (6, 1.8, 2.4), "white")                 # the miner, standing off the print
+    m.box(-7, -2.4, 21, -3, -1, 23, "orange")
+    m.box(4, -2.8, 22, 6, -1, 23.5, "cyan")
+    line3(m, (6, -2, 20.5), (11, -2, 17), "lamp_amber")
+    m.fill(f & (Z < 16), "dark")
+    rows(m, -7, 14, -2, ["ooo.ooo.oo.", "o...o.o.o.o", "oo..o.o.oo.", "o...o.o.o.o", "o...ooo.o.o"], {"o": "white"})
+    rows(m, -7, 7, -2, ["o.o.ooo.oo..ooo", "o.o..o..o.o.o..", "ooo..o..oo..oo.", "o.o..o..o.o.o..", "o.o.ooo.o.o.ooo"], {"o": "orange"})
     return m
 
 
