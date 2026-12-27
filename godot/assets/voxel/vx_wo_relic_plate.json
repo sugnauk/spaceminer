@@ -1,12 +1,13 @@
 {
  "name": "vx_wo_relic_plate",
  "voxel": 1.5,
- "w": 126,
- "h": 98,
+ "w": 250,
+ "h": 194,
  "pad": 1,
- "depth": 26,
+ "depth": 41,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
+ "fine": 0.5,
  "true_shade": true
 }

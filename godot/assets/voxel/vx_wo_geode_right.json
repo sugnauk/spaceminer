@@ -1,12 +1,1 @@
-{
- "name": "vx_wo_geode_right",
- "voxel": 1.5,
- "w": 64,
- "h": 68,
- "pad": 1,
- "depth": 84,
- "volume_atlas": true,
- "anchors": {},
- "parts": {},
- "true_shade": true
-}
+{"name": "vx_wo_geode_right", "voxel": 1.5, "w": 92, "h": 120, "pad": 1, "depth": 157, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.5, "cuts": [["vx_wo_geode_right", -0.8, 0.0, 0.0]], "reach": 93}
