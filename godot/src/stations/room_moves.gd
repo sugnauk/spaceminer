@@ -20,6 +20,7 @@ var known := {}                  # Vector3(place, height) -> piece
 var seen: Array = []             # drawn this frame, their parts still to come
 var drawn := {}                  # in view since the last step: piece place -> piece
 var you := Vector2.INF
+var sold := {}                   # vending machines you have paid at (onfoot/everyday.gd): place -> true
 
 static func rows_of(model: String):
 	if ours.is_empty():
@@ -74,8 +75,17 @@ func put_whole(v, model: String, p: Vector2, ang: float, sc: float, tint: Color,
 
 ## Pieces turn with the wall they stand at, and are drawn at any size.
 func reached(q: Dictionary, a: Array, p: Vector2) -> bool:
+	if p == you and str(q.model) == "vx_int_vending" and not sold.has(q.p):
+		return false                 # nothing falls for nothing
 	var at: Vector2 = (p - q.p).rotated(-float(q.ang)) / (Voxel.VOXEL * float(q.fine) * float(q.sc))
 	return at.x >= a[0] and at.x < a[2] and at.y >= a[1] and at.y < a[3]
+
+## You paid at the machine at p: its can falls, again if there was one.
+func sell(p: Vector2):
+	sold[p] = true
+	for q in known.values():
+		if q.p == p:
+			(q.k as Array).fill(0.0)
 
 func heard(q: Dictionary) -> bool:
 	return you.distance_to(q.p) < HEAR

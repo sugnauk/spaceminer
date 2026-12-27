@@ -1,22 +1,19 @@
 {
  "name": "vx_pr_rock_wall_v3",
  "voxel": 1.5,
- "w": 18,
- "h": 8,
+ "w": 34,
+ "h": 14,
  "pad": 1,
- "depth": 13,
+ "depth": 28,
  "volume_atlas": true,
  "anchors": {
   "lights": [
    [
-    0.75,
-    3.75
-   ],
-   [
-    -0.75,
-    3.75
+    0.0,
+    3.0
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

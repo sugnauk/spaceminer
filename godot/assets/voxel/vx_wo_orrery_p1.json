@@ -1,12 +1,13 @@
 {
  "name": "vx_wo_orrery_p1",
  "voxel": 1.5,
- "w": 24,
- "h": 24,
+ "w": 46,
+ "h": 46,
  "pad": 1,
- "depth": 22,
+ "depth": 41,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
+ "fine": 0.5,
  "true_shade": true
 }
