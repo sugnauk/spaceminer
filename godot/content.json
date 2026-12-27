@@ -12668,6 +12668,13 @@
    "hint": "Bring one down in a big hunt."
   },
   {
+   "key": "thr_giant_stag",
+   "cat": "threats",
+   "title": "Lantern stag",
+   "text": "It grazes alone in the flower meadows of the glowing wilds. When its antlers light up, it has already chosen you.",
+   "hint": "Bring one down in a big hunt."
+  },
+  {
    "key": "thr_deep_moon",
    "cat": "threats",
    "title": "Moon worm",
