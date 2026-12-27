@@ -26,7 +26,6 @@ const Slant := preload("res://src/art/slant.gd")
 const DeckSlants := preload("res://src/stations/deck_slants.gd")
 const WallBays := preload("res://src/stations/wall_bays.gd")
 const DeckDay := preload("res://src/stations/deck_day.gd")
-const Spots := preload("res://src/arcade/spots.gd")
 const Discs := preload("res://src/core/discs.gd")
 
 const CELL := 14                # tiles in a baked piece of floor, each way
@@ -47,7 +46,6 @@ var hits := 0                   # blockers in it so far
 var sky: Node2D
 var stars: Array = []
 var record := {}                # one left lying here (core/discs.gd): {key, p}
-var games: Spots                # the old machines and the pool table, where there are any (arcade/spots.gd)
 
 func make_plan() -> Dictionary:
 	return {}
@@ -399,9 +397,6 @@ func update_near():
 		for l in lifts:
 			if l.p == near.p:
 				near.to = l.to
-	if near == null and games != null and not games.near(player.p).is_empty():
-		var m: Dictionary = games.near(player.p)
-		near = {"kind": "tram", "p": m.p, "machine": m, "title": g.arcade.title(m.kind).to_upper(), "what": "Have a go"}
 	if near == null and Discs.close_to(record, player.p) and floor_of(record.p) == fl:
 		near = {"kind": "tram", "p": record.p, "record": record, "title": "A RECORD", "what": "Take it home with you"}
 
@@ -409,9 +404,6 @@ func interact():
 	if near is Dictionary and near.has("record"):
 		g.discs.take(near.record)
 		near = null
-		return
-	if near is Dictionary and near.has("machine"):
-		games.open(self, near.machine)
 		return
 	super()
 
@@ -485,6 +477,7 @@ func lay_record(a: Dictionary):
 ## taken, as near `by` as there is room.
 func seat_games(place: String, by := Vector2.ZERO, off := Callable(), corner := Vector2.ZERO):
 	games = Spots.new(g, place)
+	games.level = floor_z
 	if not Spots.AT.has(place):
 		return
 	var from: Vector2 = lift_front(hangar_lift())
@@ -496,6 +489,8 @@ func seat_games(place: String, by := Vector2.ZERO, off := Callable(), corner := 
 		return ground.has(Vector2i(floori(p.x / T), floori((p.y - oy(0)) / T))) and not blocked(p, r) and not (off.is_valid() and off.call(p)) \
 			and not shops.any(func(q): return q.has_point(p)) and not fronts.any(func(q): return p.distance_to(q) < 84.0) and not lifts.any(func(l): return p.distance_to(l.p) < 90.0) \
 			and not spots[0].any(func(q): return p.distance_to(q.p) < 16.0)
+	if by != Vector2.ZERO:
+		games.at_z = floor_z(by)       # the bar's
 	var l: Array = lamps[0].duplicate()
 	l.sort_custom(func(a, b): return a.distance_squared_to(by) < b.distance_squared_to(by))
 	solids.append_array(games.seat(l, free, corner))
@@ -599,8 +594,6 @@ func draw_room(v):
 	super(v)
 	if day is DeckDay:
 		day.draw(v)
-	if games != null:
-		games.draw(v, view_rect, floor_z, t)
 	if not record.is_empty() and floor_of(record.p) == fl and view_rect.grow(60.0).has_point(record.p):
 		Discs.draw(v, record, floor_z(record.p), t)
 	draw_more(v)
