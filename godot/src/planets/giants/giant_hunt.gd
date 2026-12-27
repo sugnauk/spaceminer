@@ -713,7 +713,7 @@ func text() -> String:
 		"bait":
 			return "Choose your ground: set bait in one of three places" + ("  ·  %d %s left" % [tries_left(), "try" if tries_left() == 1 else "tries"] if int(terms.get("tries", 0)) > 0 else "")
 		"wake":
-			return "%s is coming. Get clear of the bait" % terms.name
+			return ("%s is coming" if baits.is_empty() else "%s is coming. Get clear of the bait") % terms.name
 		"gone":
 			return "It has gone for good. Collect your gear and lift off" if loose != null else "%s has gone for good. Collect your gear and lift off" % terms.name
 		"dead":
