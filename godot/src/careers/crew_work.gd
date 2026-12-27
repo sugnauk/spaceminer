@@ -243,6 +243,8 @@ func _over(id: String, how: String):
 	g.orgs.change(c, BIG_GAIN if big else GAIN, "work for %s" % str(LADDER[c].who))
 	if big:
 		st().big[c] = int(st().big.get(c, 0)) + 1
+		var si: int = g.db.system_of(int(g.S.current))
+		g.news.report("crime", "Word in %s is that %s have pulled off something big" % [str(g.db.systems[si].name), g.orgs.name_of(c)], [si])
 		st().next[c] = now() + AGAIN
 	g.comms.say(str(LADDER[c].who), g.orgs.name_of(c), "That was the one I wanted. Give it an hour, and there'll be another like it." if big else ("Good. Come and see me. I have a big one, and it's yours." if step(c) == 3 else "Good. Come and see me when you want the next."), COL, false)
 

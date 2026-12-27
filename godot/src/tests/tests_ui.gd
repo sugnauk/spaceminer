@@ -198,7 +198,7 @@ func test_codex_models():
 		var d: Dictionary = CM.of(g, str(e.key))
 		if d.has("world"):
 			continue
-		if d.is_empty() or (st._lay(d.spec.figure, d.spec.draw) if d.spec.has("figure") else st.volume(str(d.model))).is_empty():
+		if d.is_empty() or (st.person(d.spec.look) if d.spec.has("look") else (st._lay(d.spec.figure, d.spec.draw) if d.spec.has("figure") else st.volume(str(d.model)))).is_empty():
 			bad.append(str(e.key))
 	ok(bad.is_empty(), "every Codex entry has a model (without: %s)" % [bad])
 	st.free()
