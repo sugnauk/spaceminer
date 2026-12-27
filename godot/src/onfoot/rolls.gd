@@ -182,6 +182,7 @@ func animate(dt: float):
 	motion.walk = float(pl.walk)
 	motion.moving = bool(pl.moving)
 	motion.gun = s.slide_arms() != ""
+	motion.heft = Motion.Heft.KINDS[key_for(s.g.personal.suit_weight())]
 	var gone: Vector2 = pl.p - was_p if was_p != Vector2.INF else Vector2.ZERO
 	was_p = pl.p
 	if gone.length() > 0.05 and gone.length() < 40.0:
@@ -191,11 +192,10 @@ func animate(dt: float):
 	elif s.doorways.booting() >= 0.0:
 		motion.play("kick", s.doorways.booting(), float(pl.face), dt)
 	elif runs():
-		var before := int(ran / Motion.Moves.RUN_STRIDE * 2.0)
 		ran += minf(gone.length(), 12.0)
 		motion.play("run", ran, go, dt, float(pl.face))
-		if int(ran / Motion.Moves.RUN_STRIDE * 2.0) != before:       # a foot lands
-			s.acts.smoke(pl.p - Vector2.from_angle(go) * 5.0, s.ground_lift(pl.p) - 6.0, 0.24, true)
+		if motion.landed():
+			s.acts.smoke(pl.p - Vector2.from_angle(go) * 5.0, s.ground_lift(pl.p) - 6.0, float(motion.heft.dust) + 0.02, true)
 	else:
 		motion.play("", 0.0, float(pl.face), dt)
 

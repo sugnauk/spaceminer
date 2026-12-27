@@ -489,6 +489,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - quick_load → `scene.loader` (reload again at the right moment: the window, the ring)
 - rig (your suit cut into hips, chest, head, arms and legs and posed by numbers, any armour; sheet: `godot/tools/rig_sheet.gd`)
 - moves (the poses themselves, moment by moment: run, slide, pulling up at a wall)
+- heft (light, medium and heavy: stride, lean, stance, swing, dust and shake, read by every move)
 - motion (which move is playing, and the blend from one to the next)
 - tumble (people knocked flat: a person's whole stack of models leant back)
 - glide (the assault walk with the gun up: where the feet and hips go, no drawing)

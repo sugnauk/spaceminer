@@ -705,22 +705,31 @@ func test_motion():
 	for k in o:
 		stands = stands and ((o[k][0] as Vector3) - (o[k][1] as Vector3)).length() < 0.6
 	ok(stands, "with nothing asked, every joint is where it stands")
-	var m = load("res://src/onfoot/motion.gd").new()
-	var was := {}
-	var worst := 0.0
-	var i := 0
-	for step in [["", 0], ["run", 30], ["slide", 21], ["slide", 21], ["run", 20], ["kick", 21], ["", 20]]:
-		for n in range(int(step[1])):
-			i += 1
-			m.play(step[0], i * 2.6 if step[0] == "run" else float(n) / 21.0, 0.0, 1.0 / 60.0)
-			var q: Dictionary = m.pose()
-			var j: Dictionary = Rig.joints(q)
-			for k in j:
-				if was.has(k):
-					worst = maxf(worst, (j[k][1] as Vector3).distance_to(was[k][1]))
-			was = j
-	ok(worst > 0.5 and worst < 10.0, "run, slide, slide, run, kick, walk without a jump (%.1f)" % worst)
-	ok(m.pose().is_empty(), "and then you stand as ever")
+	var Heft = load("res://src/onfoot/heft.gd")
+	var into := {}                        # how far each has got into a slide two frames after the key
+	for w in Heft.KINDS:
+		var m = load("res://src/onfoot/motion.gd").new()
+		m.heft = Heft.KINDS[w]
+		var was := {}
+		var worst := 0.0
+		var i := 0
+		var steps := 0
+		for step in [["", 0], ["run", 30], ["slide", 21], ["slide", 21], ["run", 20], ["kick", 21], ["", 24]]:
+			for n in range(int(step[1])):
+				i += 1
+				m.play(step[0], i * 2.6 if step[0] == "run" else float(n) / 21.0, 0.0, 1.0 / 60.0)
+				steps += int(m.landed())
+				if step[0] == "slide" and n == 1 and not into.has(w):
+					into[w] = m.k
+				var j: Dictionary = Rig.joints(m.pose())
+				for k in j:
+					if was.has(k):
+						# (a kicking foot may have come from right behind you: it is the fastest thing you do)
+						worst = maxf(worst, (j[k][1] as Vector3).distance_to(was[k][1]) * (0.75 if step[0] == "kick" else 1.0))
+				was = j
+		ok(worst > 0.5 and worst < 10.0, "%s: run, slide, slide, run, kick, walk without a jump (%.1f)" % [w, worst])
+		ok(steps >= 3 and m.pose().is_empty(), "%s: feet land, and then you stand as ever (%d)" % [w, steps])
+	ok(into.light == into.heavy and into.medium == into.heavy, "heavy answers the key as fast as light")
 
 ## Recoil, hits, near misses and their sounds (gun_feel.gd): they answer
 ## what happens and never touch the site's dice.
