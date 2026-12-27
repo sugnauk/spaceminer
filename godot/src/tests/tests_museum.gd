@@ -18,7 +18,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_museum_record, test_museum_pay, test_museum_leviathan, test_museum_hall, test_museum_visitors, test_museum_outside, test_base_robots]
+	return [test_museum_record, test_museum_pay, test_museum_progress, test_museum_hall, test_museum_visitors, test_museum_outside, test_base_robots]
 
 func _setup():
 	g.S = g.new_state(true)
@@ -44,7 +44,9 @@ func test_museum_record():
 				lost.append("%s:%s" % [w, k])
 	ok(lost.is_empty(), "every exhibit has a name, a way to get it and a model %s" % str(lost.slice(0, 6)))
 	mu._sweep(true)
-	ok(mu.has("bones", Data.GIVEN) and mu.mine("bones").size() == 1, "the ribs come with the hall")
+	mu.st().got["bones:ribs"] = {"t": 0, "wi": -1}
+	mu._sweep(true)
+	ok(not mu.st().got.has("bones:ribs"), "an older save's skeleton leaves the record")
 	ok(not mu.mine("ships").is_empty() and mu.when("ships", mu.mine("ships")[0]).begins_with("From before"), "the ship you had already has no date")
 	var n: int = mu.mine("ores").size()
 	g.effects.on_collect(18, 3, Vector2.ZERO)
@@ -57,6 +59,12 @@ func test_museum_record():
 	g.giants.st().heads.append({"kind": "crab", "name": "Kettle", "t": 1700000000, "tier": 4, "wi": 2})
 	mu._sweep(false)
 	ok(mu.has("giants", "crab") and mu.when("giants", "crab").begins_with("14 Nov 2023"), "a giant keeps the day you beat it: %s" % mu.when("giants", "crab"))
+	g.giants.st().heads.append_array([{"kind": "ray", "form": "spotted", "name": "Old Lanterns", "t": 1700000000, "tier": 4, "wi": 2}])
+	mu._sweep(false)
+	ok(mu.has("giants", "spotted") and not mu.has("giants", "ray") and str(mu.about("giants", "spotted").name) == "Spotted eagle ray", "the spotted ray has a stand of its own")
+	g.giants.st().heads.append({"kind": "ray", "form": "stone", "name": "Old Millstone", "t": 1700000000, "tier": 4, "wi": 2})
+	mu._sweep(false)
+	ok(mu.has("giants", "ray") and str(mu.about("giants", "spotted").text).begins_with("Old Lanterns") and g.giants.heads().filter(func(h): return str(h.kind) == "ray").size() == 1, "and keeps it when you kill the stone one after")
 	g.bus.emit_event("mothership_lost", {"id": "ship:rust", "name": "Test", "fac": "rust", "by": "concord", "wi": 1, "you": false})
 	ok(not mu.has("flags", "rust"), "no flag for a fight you were not in")
 	g.bus.emit_event("mothership_lost", {"id": "ship:rust", "name": "Test", "fac": "rust", "by": "concord", "wi": 1, "you": true})
@@ -92,43 +100,48 @@ func test_museum_pay():
 	ok(mu.guest_book().size() == 4, "the guest book has lines in it")
 	t.fresh()
 
-## The bones come out of the leviathan hunts Hedda already has (careers/deep_hunts.gd).
-func test_museum_leviathan():
+## Every hull, story and kind of work has its place, and they show how far you are.
+func test_museum_progress():
 	_setup()
 	var mu = g.museum
-	g.home.buy("museum")
-	mu.look_round()
-	ok(mu.next_haul() == 0 and mu.hunt_lock() != "" and not mu.ask_hedda(), "nobody knows whose ribs they are: %s" % mu.hunt_lock())
+	var on: Array = mu.shelves().reduce(func(a, b): return a + b.hulls, [])
+	ok(on.size() == g.db.data.HULLS.size() and g.db.data.HULLS.all(func(h): return on.has(str(h.key))), "every hull has one place on the shelves")
+	ok(mu.shelves().all(func(b): return not b.hulls.is_empty()), "and no maker's shelf is empty")
+	var bare: Array = g.db.data.HULLS.filter(func(h): return not ResourceLoader.exists("res://assets/voxel/vx_mu_ship_%s.png" % h.key)).map(func(h): return h.key)
+	ok(bare.is_empty(), "each has its toy (museum_ships.py) %s" % str(bare))
+	var told: Array = mu.ids("stories")
+	ok(told.size() == g.story.keys().size() and g.story.keys().all(func(k): return told.has(k) and Data.STORY_MODEL.has(k)), "every story has a niche")
+	var odd: Array = g.mlog.TYPES.keys().filter(func(k): return not Data.WORKS.values().any(func(w): return (w.keys as Array).any(func(q): return k == q or (str(q).ends_with(":") and str(k).begins_with(str(q))))))
+	ok(odd.is_empty(), "every kind of mission counts for a plaque %s" % str(odd))
+	ok(mu.next_story() == "" and mu.plaque("cargo") == 0, "nothing to show yet")
+	g.story.rec("dead_air").merge({"opened": true, "step": 2}, true)
+	ok(mu.chapters("dead_air")[0] == 2 and mu.next_story() == "dead_air", "two lamps are lit in a story's niche")
+	g.story.rec("dead_air").closed = true
+	mu._sweep(false)
+	ok(mu.has("stories", "dead_air") and mu.chapters("dead_air")[0] == mu.chapters("dead_air")[1] and mu.next_story() == "", "over, all are, and it is on show")
+	for n in [[1, 1], [10, 2], [50, 3]]:
+		g.mlog.tally("cargo:rush").done = n[0]
+		ok(mu.plaque("cargo") == n[1], "%d cargo jobs: %s" % [n[0], Data.PLAQUE_NAMES[n[1]]])
+	mu._sweep(false)
+	ok(mu.has("works", "cargo"), "and the crate is on the steps")
+	var w := "ships:%d" % Data.SHELVES.find("Halcyon Coachworks")
+	for k in mu.ids(w).slice(1):
+		mu.add("ships", k)
+	ok("ships:%d" % mu.next_shelf()[0] == w and mu.next_shelf()[1] == 1, "the curator knows the shelf you have nearly filled")
+	ok(g.codex.feats.metric("shelves") == 0.0, "nearly is not full")
+	mu.add("ships", mu.ids(w)[0])
+	g.codex.feats.cache.clear()
+	ok(g.codex.feats.metric("shelves") == 1.0 and "ships:%d" % mu.next_shelf()[0] != w, "now it is")
+	# Hedda finds you the giants whose stands are empty
+	ok(mu.hunt_lock() != "" and not mu.ask_hedda(), "not before you hunt giants: %s" % mu.hunt_lock())
 	g.bhunts.st().met = true
 	g.giants.st().kills["worm"] = 1
-	g.dhunts.auto = true
-	mu.step(Data.SWEEP + 0.01)
-	ok(bool(mu.st().told), "once you hunt giants for her, Hedda rings about them")
 	g.dhunts.auto = false
-	g.dhunts.st().open = g.dhunts.make(-1, "moon")
-	ok(mu.ask_hedda() and str(g.dhunts.st().open.beast) == Data.BEAST, "ask, and the leviathan is the hunt she has")
+	g.dhunts.st().kills = {"moon": 1}
+	g.dhunts.st().heads = [{"kind": "moon", "t": 1700000000, "wi": 1}]
+	mu._sweep(false)
+	ok(mu.next_giant() == "nebula" and mu.ask_hedda() and str(g.dhunts.st().open.beast) == "nebula", "ask for the next, and she has it")
 	ok(not mu.ask_hedda() and mu.hunt_lock() != "", "once is enough: %s" % mu.hunt_lock())
-	ok(not mu.christen(Data.NAMES[0]), "no name before it is whole")
-	for i in range(Data.HAULS.size()):
-		if i > 0:
-			ok(mu.ask_hedda(), "she finds another cloud")
-		ok(g.dhunts.take(), "you take it")
-		ok("already" in mu.hunt_lock(), "one hunt at a time")
-		g.dhunts.came_out("lost")
-		mu._sweep(false)
-		ok(mu.next_haul() == i, "thrown out, you bring nothing home")
-		g.dhunts.came_out("won")
-		mu._sweep(false)
-		ok(Data.HAULS[i].all(func(k): return mu.has("bones", k)) and mu.when("bones", Data.HAULS[i][0]) != "Came with the hall", "haul %d is on the stage" % (i + 1))
-	ok(mu.whole() and mu.mine("bones").size() == Data.BONES.size(), "three hunts, and it is whole")
-	ok(mu.has("deep", "nebula") and not mu.has("deep", "ring"), "with a lamp of the living one in the case")
-	ok(mu.christen(Data.NAMES[1]) and mu.beast_name() == Data.NAMES[1], "you name it")
-	# somebody who hunted before they had a hall
-	_setup()
-	g.dhunts.st().kills = {"nebula": 2, "moon": 1}
-	g.home.buy("museum")
-	mu.look_round()
-	ok(mu.next_haul() == 2 and mu.has("deep", "moon"), "hunts from before the hall count")
 	t.fresh()
 
 func test_museum_hall():
@@ -139,18 +152,33 @@ func test_museum_hall():
 	var shut: Array = []
 	for s in room.stations:
 		if str(s.kind) in ["exhibit", "curator"]:
-			kinds[str(s.get("wing", "desk"))] = true
+			kinds[str(s.get("wing", "desk")).get_slice(":", 0)] = true
 			if room.solids.any(func(b): return (b as Rect2).has_point(s.p)):
 				shut.append(str(s.get("wing", "desk")))
 	ok(Data.WINGS.keys().all(func(w): return kinds.has(w)) and kinds.has("desk"), "every wing can be read, and the curator is in")
 	ok(shut.is_empty(), "from where you can stand %s" % str(shut))
-	for w in Data.WINGS:
+	var h = room.museum
+	ok(h.places.size() == g.db.data.HULLS.size() and h.tales.size() == g.museum.ids("stories").size() and h.figures.size() == g.museum.ids("giants").size(), "every ship, story and giant has its place")
+	ok(h.figures.all(func(e): return room.solids.any(func(b): return (b as Rect2).has_point(e[1]))) and h.places.all(func(e): return e[1].x > h.at(0, 0).x and e[1].x < h.at(34, 0).x), "the giants on the stage, the ships between the walls")
+	ok(Hall.TREASURES.size() == Data.SPECIALS.size() + Data.PLACES.size() and Data.FLAGS.size() == Hall.FLAGS_V.size(), "so have treasures and flags")
+	var todo: Array = [Vector2i(33, 9)]                   # half tiles, from beside the stage: every display can be walked to
+	var seen := {todo[0]: true}
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if n.x >= 0 and n.y >= 0 and n.x <= 68 and n.y <= 56 and not seen.has(n) and not room.blocked(room.museum.at(n.x * 0.5, n.y * 0.5), 5.0):
+				seen[n] = true
+				todo.append(n)
+	var lost: Array = room.stations.filter(func(s): return str(s.kind) == "exhibit" and not seen.keys().any(func(c): return room.museum.at(c.x * 0.5, c.y * 0.5).distance_to(s.p) < 20.0)).map(func(s): return [s.wing, (s.p - room.museum.at(0, 0)) / T])
+	ok(lost.is_empty(), "and all of it can be walked up to %s" % str(lost))
+	for w in Data.WINGS.keys() + ["ships:0", "stories:main"]:
 		room.open_modal(UI.Exhibit.new(g, room, w))
 		if room.modal.box.get_child_count() < 2:
 			ok(false, "%s has something to say" % w)
 		room.modal.close()
 	room.open_modal(UI.Desk.new(g, room))
-	for tab in ["hall", "looks", "book", "beast"]:
+	for tab in ["hall", "looks", "book", "next"]:
 		room.modal.pick_tab(tab)
 		ok(room.modal.box.get_child_count() >= 2, "the curator's page: %s" % tab)
 	room.modal.close()
@@ -210,7 +238,7 @@ func test_museum_outside():
 		w.structures.append({"key": k, "p": Vector2.ZERO, "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
 	var pl: Dictionary = bh.plan()
 	var r: Dictionary = pl.rooms.filter(func(x): return x.key == "museum")[0]
-	var roof := Rect2(r.at - Vector2(3, 2) * bh.CELL * 0.5, Vector2(3, 2) * bh.CELL)
+	var roof := Rect2(r.at - Vector2(3, 3) * bh.CELL * 0.5, Vector2(3, 3) * bh.CELL)
 	ok(ResourceLoader.exists("res://assets/voxel/%s.png" % bh.model("museum")), "it has a roof")
 	ok(pl.plots.all(func(p): return not roof.grow(20.0).has_point(p)), "the yard's buildings stand clear of it")
 	ok(not roof.has_point(g.industry.crusher_pos(Vector2.ZERO)), "so does the crusher")

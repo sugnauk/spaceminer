@@ -11,7 +11,8 @@ extends RefCounted
 ##   car.carry(player)             # every frame of the ride, after moving p
 ##   car.arrive()                  # it has stopped: doors, out, stage "" again
 ##
-## Models: station_marks.py (vx_sm_tram, vx_sm_tramdoor), street.py
+## Models: deck_homes.py (vx_sm_tram_l and _r, its two halves: put_car();
+## vx_sm_tramdoor), street.py
 ## (vx_city_train, _nose, vx_city_traindoor).
 
 const Voxel := preload("res://src/art/voxel.gd")
@@ -28,6 +29,7 @@ const KINDS := {
 	"train": {"at": [0.0], "slide": 9.5, "leaf": 4.75, "out": 17.6, "half": 16.6, "len": 64.0, "floor": 8.5, "sill": 19.5, "tall": 46.0,
 		"seats": [[-51, 11], [-29, -11], [-18, 11], [29, 11], [40, -11], [51, 11]]},
 }
+const HALF_AT := 38.5 * V       # a tram's half from the middle of the car
 const OPEN_T := 0.45            # the leaves' stroke, as a lift's
 const ROOF_T := 0.4
 const WALK := 92.0
@@ -174,10 +176,22 @@ func order() -> float:
 func your_order(q: Vector2) -> float:
 	return order() + 0.6 + (q.y - p.y) * 0.002 if stage != "" and inside(q) > 0.0 else q.y + 0.1
 
+## The car itself. A tram is two halves (one sheet can't hold it), each a voxel
+## past the middle. The southern one hides the other's open end; on a level
+## track the eastern one goes on top, or a line shows.
+static func put_car(v, nm: String, at: Vector2, ang: float, tint: Color, high: float, o: float):
+	if not nm.contains("tram_l"):
+		v.put(nm, at, ang, 1.0, tint, high, o)
+		return
+	var f := Vector2.from_angle(ang)
+	var east := 0.1 if (f.y > 0.0 if absf(f.y) > 0.02 else f.x > 0.0) else 0.0
+	v.put(nm, at - f * HALF_AT, ang, 1.0, tint, high, o + 0.1 - east)
+	v.put(nm.replace("tram_l", "tram_r"), at + f * HALF_AT, ang, 1.0, tint, high, o + east)
+
 func draw(v, tint := Color(0, 0, 0, 1)):
 	var o := order()
 	var part := lerpf(float(d.sill) / float(d.tall), 1.0, smoothstep(0.0, 1.0, roof))
-	v.put(model, p, a, 1.0, Voxel.cut(tint, part) if part < 0.999 else tint, z, o)
+	put_car(v, model, p, a, Voxel.cut(tint, part) if part < 0.999 else tint, z, o)
 	# the leaves, hung outside and slid apart along the car
 	var f := along()
 	var open := smoothstep(0.0, 1.0, k)

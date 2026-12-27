@@ -512,8 +512,11 @@ def shields():
     return m
 
 
+STIRRED = ((25.6, 11), (31.2, 17))
+
+
 def easel():
-    """The next one, half painted, and the stool she paints it from."""
+    """The next one, half painted, the arm that helps, and the stool she paints it from."""
     m = model(80, 56, 62)
     for x in (-24, 6):
         line3(m, (x, 6, 0), (-9, 10, 52), "wood_warm", r=1.6)
@@ -532,6 +535,15 @@ def easel():
     for k, c in enumerate(("red", "blue", "gold", "leaf2", "ivory", "umbra_violet")):
         rod(m, 20 + (k % 3) * 5.6, 11 + (k // 3) * 6, 2.3, 13, 17, "steel")
         rod(m, 20 + (k % 3) * 5.6, 11 + (k // 3) * 6, 1.6, 16, 17.6, c)
+    for x, y in STIRRED:                                                      # paint that must not settle
+        line3(m, (x, y, 17), (x + 1.4, y, 25), "wood_warm", r=0.6)
+    # the arm she built for the long lines, clamped to the ledge
+    m.box(5, -2, 15, 11, 2, 21, "gunmetal2")
+    line3(m, (8, -1, 21), (14, -1, 40), "steel", r=1.2)
+    m.cylinder((14, -1, 40), 2.4, 3, "y", "gold2")
+    line3(m, (13, -2, 40), (-3, -2, 34), "steel2", r=1)
+    line3(m, (-3, -2, 34), (-5, 0, 32), "bark2", r=0.8)
+    m.box(-6, -1, 30, -4, 1, 32, "gold")
     return m
 
 

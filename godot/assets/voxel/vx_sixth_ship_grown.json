@@ -1,10 +1,10 @@
 {
  "name": "vx_sixth_ship_grown",
  "voxel": 1.5,
- "w": 302,
- "h": 106,
+ "w": 122,
+ "h": 182,
  "pad": 1,
- "depth": 46,
+ "depth": 89,
  "volume_atlas": true,
  "anchors": {
   "engine": [
@@ -14,5 +14,43 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true,
+ "cuts": [
+  [
+   "vx_sixth_ship_grown",
+   -178.5,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_sixth_ship_grown_c1",
+   -89.25,
+   0.38,
+   0.0
+  ],
+  [
+   "vx_sixth_ship_grown_c2",
+   0.75,
+   0.75,
+   0.0
+  ],
+  [
+   "vx_sixth_ship_grown_c3",
+   90.75,
+   1.88,
+   0.0
+  ],
+  [
+   "vx_sixth_ship_grown_c4",
+   177.0,
+   0.75,
+   0.0
+  ]
+ ],
+ "whole": [
+  602,
+  210
+ ]
 }

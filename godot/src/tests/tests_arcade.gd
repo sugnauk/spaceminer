@@ -17,7 +17,7 @@ func _init(tests):
 	st = preload("res://src/tests/tests_station.gd").new(tests)
 
 func suites() -> Array:
-	return [test_games, test_board, test_pool_rules, test_pool_match, test_touch, test_stations, test_dens, test_home, test_cities]
+	return [test_games, test_board, test_pool_rules, test_pool_match, test_touch, test_stations, test_dens, test_cabinets, test_home, test_cities]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -187,6 +187,15 @@ func _spots(room, key: String, what: Callable):
 	for a in room.games.list:
 		var q: Vector2 = a.p + Vector2(0, 28 if a.kind == "pool" else 22)
 		ok(what.call(q) and is_same(room.games.near(q), a), "%s: you can stand at the %s" % [key, a.kind])
+	_mapped(key, want.size())
+
+## They are on the map of the place, in a list of their own.
+func _mapped(key: String, n: int):
+	var info: Dictionary = g.area_map.current()
+	var on := 0
+	for f in range(info.floors.size()):
+		on += g.area_map.places(info, f).filter(func(p): return p.group == "Games" and p.name != "Broadside table").size()
+	ok(on == n, "%s: the map shows %d of %d" % [key, on, n])
 
 ## A pool table at every criminal base, and a corner of machines at the casino.
 func test_dens():
@@ -198,6 +207,46 @@ func test_dens():
 		g.S.current = int(g.dens.one(str(o[1].get("lair", ""))).get("wi", g.casino.space.wi()))
 		ex._swap(o[0], (o[1] as Dictionary).merged({"wi": g.S.current}, true))
 		_spots(ex.node, o[2], func(q): return not ex.node.blocked(q, 5.0))
+	ex._unmount()
+
+## The row at Gallows Rock, and those past the walkway of two styles of hangar.
+func test_cabinets():
+	var ex = g.exchange
+	if ex.node != null:
+		ex._unmount()
+	g.S.current = g.db.capital_planet(g.db.system_by_key("outlaw_port"))
+	ex._swap(ex.DEN, {"wi": g.S.current, "style": "den", "label": "GALLOWS ROCK"})
+	var room = ex.node
+	ok(room.games != null and room.games.list.size() == 4, "Gallows Rock has its row of four")
+	for a in room.games.list:
+		room.fl = room.floor_of(a.p)
+		room.player.p = Spots.stand(a)
+		room.update_near()
+		ok(room.near is Dictionary and is_same(room.near.get("machine"), a), "you are asked to play %s" % a.kind)
+		room.interact()
+		ok(room.modal != null, "and it opens")
+		if room.modal != null:
+			room.modal.close()
+	_mapped("outlaw_port", 4)
+	ok(not room.props.any(func(p): return str(p[0]) == "vx_int_arcade"), "no dead cabinet is left")
+	for style in ["colony", "syndicate"]:
+		ex._unmount()
+		ex._swap(ex.HANGAR, {"wi": g.S.current, "bay": 0, "label": "TEST", "region": style})
+		room = ex.node
+		ok(room.games != null and room.games.list.size() == 1, "the %s hangar has its machine" % style)
+		if room.games == null:
+			continue
+		var a: Dictionary = room.games.list[0]
+		ok(not room.blocked(Spots.stand(a) + Vector2(0, 4), 5.0), "you can stand at it")
+		room.arrive = -1.0
+		room.player.seated = false
+		room.player.p = Spots.stand(a) + Vector2(0, 4)
+		room.update_near()
+		ok(room.near is Dictionary and str(room.near.kind) == "play", "and are asked to play")
+		room.interact()
+		ok(room.modal != null, "it opens")
+		if room.modal != null:
+			room.modal.close()
 	ex._unmount()
 
 ## The ones you buy: placed in your base, they can be played.
@@ -237,7 +286,7 @@ func test_home():
 
 func test_stations():
 	for key in Spots.AT:
-		if key.begins_with("city_") or key.begins_with("lair:") or key == "casino":
+		if key.begins_with("city_") or key.begins_with("outpost_") or key.begins_with("lair:") or key == "casino":
 			continue
 		var room = st._enter(key)
 		_spots(room, key, func(q): return not room.blocked(q, 5.0))
@@ -246,7 +295,7 @@ func test_stations():
 
 func test_cities():
 	for key in Spots.AT:
-		if not key.begins_with("city_"):
+		if not key.begins_with("city_") and not key.begins_with("outpost_"):
 			continue
 		if g.scenes.in_mode():
 			g.scenes.exit({})

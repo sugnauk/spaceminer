@@ -37,7 +37,7 @@ const ROWS := {
 	"lore_charter": ["vx_lm_statue", THING], "lore_people": ["vx_bh_globe", THING], "lore_relics": ["vx_sf_relic", THING], "lore_lights": ["vx_lane_spire_concord", THING],
 	"lore_probes": ["vx_junk_sat_probe", THING], "lore_spawnglass": ["vx_boost_spawnglass", THING], "lore_makers": ["vx_ship_paragon", SHIP], "lore_vats": ["vx_den_lab", THING],
 	"lore_scent": ["vx_vh_officer", BEAST], "lore_workers": ["vx_vh_worker", BEAST], "lore_taken": ["vx_ship_arbour", SHIP],
-	"lore_sixth": ["vx_sixth_ship", SHIP], "lore_first_hands": ["vx_hands_helm", THING], "lore_glass_memory": ["vx_sf_relic_core", THING],
+	"lore_first_hands": ["vx_hands_helm", THING], "lore_glass_memory": ["vx_sf_relic_core", THING],
 	"guide_records": ["vx_fc_terminal", THING], "guide_mining": ["vx_unit_excavator", SHIP], "guide_drive": ["vx_gate_ring", THING], "guide_ladder": ["vx_war_fighter", SHIP],
 	"guide_law": ["vx_police_bailiff", SHIP], "guide_reputation": ["vx_find_tags", THING], "guide_war": ["vx_war_battleship", SHIP], "guide_trade": ["vx_unit_freighter", SHIP],
 	"guide_smuggling": ["vx_ship_ghostrunner", SHIP], "guide_salvage": ["vx_ship_limpet", SHIP], "guide_explore": ["vx_ship_tern", SHIP], "guide_crafting": ["vx_at_workbench", THING],
@@ -62,6 +62,23 @@ static func pieces(name: String) -> Dictionary:
 			var nm := "%s_%d" % [name, k]
 			d.spec.extra.append({"model": nm, "p": Vector3((k - mid) * float(m.piece), 0.0, (float(_about(nm).get("depth", high)) - high) * 0.5 * Voxel.VOXEL * float(m.fine))})
 	return d
+
+## A ship drawn in lengths (its manifest's "cuts", voxel.gd put()): the middle
+## one, with the rest where they belong.
+static func lengths(name: String) -> Dictionary:
+	var cuts: Array = _about(name).cuts
+	var mid: Array = cuts[cuts.size() / 2]
+	var d := Job._ship(mid[0])
+	var high := _mid_z(mid)
+	d.spec.extra = []
+	for c in cuts:
+		if c != mid:
+			d.spec.extra.append({"model": c[0], "p": Vector3(float(c[1]) - float(mid[1]), float(mid[2]) - float(c[2]), _mid_z(c) - high)})
+	return d
+
+static func _mid_z(c: Array) -> float:
+	var m := _about(c[0])
+	return float(c[3]) + float(m.depth) * 0.5 * Voxel.VOXEL * float(m.fine)
 
 ## An animal of space, or the one that stands for its herd: three lengths
 ## (art/fish_body.gd) laid nose to tail, or one whole.
@@ -118,6 +135,8 @@ static func of(g, key: String) -> Dictionary:
 		return Job._ship(FStyle.ship("rust", ["destroyer", "cruiser", "battleship", "carrier", "frigate"][int(key.trim_prefix("thr_warlord_")) % 5]))
 	if key.begins_with("lore_box_"):
 		return Job._thing("vx_dw_recorder")
+	if key == "lore_sixth":
+		return lengths("vx_sixth_ship")
 	if ROWS.has(key):
 		return {"model": ROWS[key][0], "spec": ROWS[key][1].duplicate(), "extra": []}
 	return {}

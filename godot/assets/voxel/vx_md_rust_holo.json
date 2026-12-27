@@ -1,11 +1,12 @@
 {
  "name": "vx_md_rust_holo",
  "voxel": 1.5,
- "w": 58,
- "h": 32,
+ "w": 108,
+ "h": 54,
  "pad": 1,
- "depth": 18,
+ "depth": 32,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

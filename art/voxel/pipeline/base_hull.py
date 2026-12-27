@@ -245,12 +245,12 @@ def r_trophy(p):
 def r_museum(p):
     """A long hall under a glass vault, a lantern dome on each corner."""
     hall(p, 22, "hull", "trim")
-    q = p.rect(-p.W + 24, p.W - 24, -27, 27); p.slab(q, 22, 28, "alt", rim="trim2", bevel=True)
-    q = p.rect(-p.W + 28, p.W - 28, -22, 22); p.slab(q, 28, 30, "dark", rim="trim")
-    q = p.inset(q, 1); d = np.abs(p.y) / 21.5
+    b = p.H - 27; q = p.rect(-p.W + 24, p.W - 24, -b, b); p.slab(q, 22, 28, "alt", rim="trim2", bevel=True)
+    q = p.rect(-p.W + 28, p.W - 28, 5 - b, b - 5); p.slab(q, 28, 30, "dark", rim="trim")
+    q = p.inset(q, 1); d = np.abs(p.y) / (b - 5.5)
     z = (30 + 15 * np.sqrt(np.clip(1 - d ** 2, 0, 1))).astype(int); i, j = np.nonzero(q)
     p.g[i, j, z[i, j]] = p.c("glass"); p.g[i, j, z[i, j] - 1] = p.c("glow2")
-    r = q & ((np.mod(np.floor(p.x + 60), 12) < 1.5) | (np.abs(p.y) < 1) | (np.abs(np.abs(p.y) - 13) < 0.6)); i, j = np.nonzero(r)
+    r = q & ((np.mod(np.floor(p.x + 60), 12) < 1.5) | (np.abs(p.y) < 1) | (np.abs(np.abs(p.y) - (b - 5) * 0.6) < 0.6)); i, j = np.nonzero(r)
     p.g[i, j, z[i, j]] = p.c("trim"); p.g[i, j, z[i, j] - 1] = p.c("metal")
     for sx in (-1, 1):
         for sy in (-1, 1):
@@ -339,7 +339,7 @@ def deck(style, mask, n=0):
 ROOMS = {
     "core": (r_core, 1, 1), "armoury": (r_armoury, 2, 1), "range": (r_range, 2, 1), "workshop": (r_workshop, 2, 1), "paint": (r_paint, 1, 1),
     "storage": (r_storage, 1, 1), "ore": (r_ore, 2, 1), "quarters": (r_quarters, 2, 1), "common": (r_common, 2, 1), "hydro": (r_hydro, 1, 1),
-    "trophy": (r_trophy, 1, 1), "museum": (r_museum, 3, 2), "hire": (r_hire, 1, 1), "obs": (r_obs, 1, 1), "cargo": (r_cargo, 2, 2), "yard0": (r_yard, 1, 1),
+    "trophy": (r_trophy, 1, 1), "museum": (r_museum, 3, 3), "hire": (r_hire, 1, 1), "obs": (r_obs, 1, 1), "cargo": (r_cargo, 2, 2), "yard0": (r_yard, 1, 1),
     "yard1": (r_yard, 1, 1), "yard2": (r_yard, 1, 1),
     "hangar_s": (lambda p: r_bay(p, "s"), 1, 2), "hangar_m": (lambda p: r_bay(p, "m"), 2, 4),
     "hangar_l": (lambda p: r_bay(p, "l"), 3, 6), "hangar_xl": (lambda p: r_bay(p, "xl"), 5, 9),
