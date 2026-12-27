@@ -294,6 +294,9 @@ def take(name, m, parts):
         nm = "%s_m%d" % (name, n)
         if "make" in p:
             q = p["make"]()
+            if q.g[:, :, -1].any():              # air on top, as in tight()
+                q.g = np.pad(q.g, ((0, 0), (0, 0), (0, 1)))
+                q.sz += 1
             write(q, nm, m)
             mx, my, mz = p["pos"]
         else:

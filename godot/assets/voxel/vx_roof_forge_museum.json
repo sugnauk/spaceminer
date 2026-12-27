@@ -2,7 +2,7 @@
  "name": "vx_roof_forge_museum",
  "voxel": 1.5,
  "w": 140,
- "h": 78,
+ "h": 116,
  "pad": 1,
  "depth": 48,
  "volume_atlas": true,

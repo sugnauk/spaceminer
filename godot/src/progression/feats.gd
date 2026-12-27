@@ -30,7 +30,7 @@ const METRICS := ["warlords", "kills", "sites_cleared", "ground", "ground_illega
 	"base_modules", "base_kinds", "decor_placed", "companions", "rep_best", "rep_friends", "tev_rescues", "tev_won", "tev_escaped",
 	"tev_derelicts", "tev_storms", "tev_kinds", "ships", "ship_large", "ship_capital", "makers",
 	"bosses", "giants", "deep", "cards_won", "cups", "cups_captains", "casino_wins", "arcade", "festivals", "heists",
-	"casino_heist", "hands", "captains", "captains_saved", "exhibits", "bones", "full_sets"]
+	"casino_heist", "hands", "captains", "captains_saved", "exhibits", "shelves", "full_sets"]
 
 var g
 var cache := {}        # metric -> value, rebuilt each check
@@ -179,7 +179,7 @@ func _metric(m: String) -> float:
 		"captains": return float(_dict(_store("captains"), "met").values().filter(func(r): return int(r.get("met", 0)) > 0).size())
 		"captains_saved": return _n(_store("captains"), "saved")
 		"exhibits": return _n(_store("museum"), "got")
-		"bones": return float(_dict(_store("museum"), "got").keys().filter(func(k): return str(k).begins_with("bones:")).size())
+		"shelves": return float(range(g.museum.shelves().size()).filter(func(i): return g.museum.mine("ships:%d" % i).size() == g.museum.ids("ships:%d" % i).size()).size())
 		"full_sets":
 			var owned := _dict(_store("personal"), "owned")
 			return float(Suits.SETS.keys().filter(func(k): return Suits.SLOTS.all(func(s): return (owned.get(s, []) as Array).has(k))).size())
