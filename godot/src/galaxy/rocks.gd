@@ -255,6 +255,20 @@ func remaining(w: Dictionary) -> int:
 		n += int(o.n)
 	return n
 
+## Is more than this much ore left? Asked of every open world once a second, and
+## the first few dozen rocks nearly always settle it.
+func more_than(w: Dictionary, much: float) -> bool:
+	var n := 0
+	for r in w.rocks:
+		n += int(r.amount)
+		for l in r.get("layers", []):
+			n += int(l.amount)
+		if n > much:
+			return true
+	for o in w.ore:
+		n += int(o.n)
+	return n > much
+
 var clear_memo := {}
 
 ## How built-up a planet looks (0..1): a fixed default per planet, not tied

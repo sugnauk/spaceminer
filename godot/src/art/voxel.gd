@@ -157,8 +157,19 @@ func bare(tint: Color) -> Color:
 		tint.r8 -= tint.r8 % 64
 	return tint
 
+## Is there such a model? Only looks for its file, so asking about many
+## (which ship calls here next?) loads none of them.
 func has_sprite(name: String) -> bool:
-	return sprite(name) != null
+	var n: String = stands.get(name, name)
+	if sprites.has(n) or n.contains("+") or n.begins_with("vx_gmod_") or n.begins_with(Adverts.PRE) or n.begins_with(Slant.PRE):
+		return sprite(name) != null
+	return has_file(n)
+
+static var _files := {}          # model name -> is there a file
+static func has_file(name: String) -> bool:
+	if not _files.has(name):
+		_files[name] = ResourceLoader.exists(DIR + name + ".png") and FileAccess.file_exists(DIR + name + ".json")
+	return _files[name]
 
 func sprite(name: String):
 	if stands.has(name):
@@ -236,6 +247,13 @@ static func dims(s: Dictionary) -> Vector2:
 	if s.has("whole"):                        # one drawn in lengths: all of them
 		return Vector2(float(s.whole[0]), float(s.whole[1])) * float(s.get("fine", 1.0))
 	return Vector2(float(s.w), float(s.h)) * float(s.get("fine", 1.0))
+
+## The same by name, without loading the model. Zero if there is none.
+static func dims_of(name: String) -> Vector2:
+	if not _dims.has(name):
+		_dims[name] = dims(JSON.parse_string(FileAccess.get_file_as_string(DIR + name + ".json"))) if has_file(name) else Vector2.ZERO
+	return _dims[name]
+static var _dims := {}
 
 ## Queue a voxel sprite centred at pos (ground plane). tint: r/g = mineral
 ## tint indices (/255), b = heat flash (0..1). lift raises it (world units)
