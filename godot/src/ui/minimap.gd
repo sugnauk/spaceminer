@@ -61,7 +61,9 @@ func focus() -> Vector2:
 	return Vector2(g.S.player)
 
 func to_map(p: Vector2) -> Vector2:
-	return size * 0.5 + (p - focus()) * scale_f()
+	return size * 0.5 + (p - focus()) * (sc if sc > 0.0 else scale_f())
+
+var sc := 0.0          # scale_f() while the map draws: every rock in the system asks
 
 func _gui_input(e):
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -84,6 +86,11 @@ func _draw():
 ## The map itself, clipped to the disc: smooth planet and ring band, a soft
 ## asteroid heat map, and anti-aliased markers.
 func _draw_inner():
+	sc = scale_f()
+	_draw_map()
+	sc = 0.0
+
+func _draw_map():
 	var ci: Control = inner
 	var wi := int(g.S.current)
 	var w: Dictionary = g.S.worlds[wi]

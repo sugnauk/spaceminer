@@ -855,6 +855,10 @@ func arms(n: Dictionary, mv: bool) -> String:
 
 # -------------------------------------------------------------------- drawing
 
+## Where the shops that are shut stand, for asking about many lamps.
+func dark_shops() -> Array:
+	return shops.filter(func(s): return bool(s.shut)).map(func(s): return room.shop_rect(int(s.z)))
+
 ## Is a lamp in a shop that is shut?
 func unlit(p: Vector2) -> bool:
 	for s in shops:

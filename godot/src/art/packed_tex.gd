@@ -34,15 +34,16 @@ static func open(name: String, s: Dictionary) -> Texture2D:
 	if old != null:
 		return old
 	var im := read_file(path)
-	var t: Texture2D = of(im, int(s.w), int(s.h), int(s.depth)) if im != null else load(path)
+	var t: Texture2D = of(im, int(s.w), int(s.h), int(s.depth), true) if im != null else load(path)
 	if t is ImageTexture and "file" in t:
 		t.file = path
 		_open[name] = weakref(t)
 	return t
 
-## A texture of an RGBA volume atlas made in play.
-static func of(im: Image, w_: int, h_: int, d_: int) -> Texture2D:
-	var made: Image = pack(im, w_, h_, d_) if on else null
+## A texture of an RGBA volume atlas made in play. clean: for pack(), which
+## may then use the picture up.
+static func of(im: Image, w_: int, h_: int, d_: int, clean := false) -> Texture2D:
+	var made: Image = pack(im, w_, h_, d_, clean) if on else null
 	if made == null:
 		return ImageTexture.create_from_image(im)
 	var t = new()
@@ -52,7 +53,10 @@ static func of(im: Image, w_: int, h_: int, d_: int) -> Texture2D:
 	t.set_image(made)
 	return t
 
-static func pack(im: Image, w_: int, h_: int, d_: int) -> Image:
+## clean: im's empty texels hold nothing in red, and im may be changed. The
+## models' files are like that (tools/voxel_imports.py), and packing one then
+## takes a fraction of the time.
+static func pack(im: Image, w_: int, h_: int, d_: int, clean := false) -> Image:
 	if im.get_width() != w_ * (1 + d_) or im.get_height() != h_ or d_ < 1:
 		return null
 	if im.is_compressed() or im.has_mipmaps() or im.get_format() != Image.FORMAT_RGBA8:
@@ -63,9 +67,11 @@ static func pack(im: Image, w_: int, h_: int, d_: int) -> Image:
 		im.convert(Image.FORMAT_RGBA8)
 	var whole := Rect2i(0, 0, w_ * (1 + d_), h_)
 	var map := im.get_region(Rect2i(0, 0, w_, h_))
-	# only the solid: the import leaves the colour of what is near in empty texels
-	var red := Image.create_empty(whole.size.x, h_, false, Image.FORMAT_RGBA8)
-	red.blit_rect_mask(im, im, whole, Vector2i.ZERO)
+	var red := im
+	if not clean:
+		# only the solid: the import left the colour of what is near in empty texels
+		red = Image.create_empty(whole.size.x, h_, false, Image.FORMAT_RGBA8)
+		red.blit_rect_mask(im, im, whole, Vector2i.ZERO)
 	red.convert(Image.FORMAT_R8)
 	var n := 4 + d_
 	var bytes := Image.create_from_data(w_ * 4, h_, false, Image.FORMAT_R8, map.get_data())
@@ -159,10 +165,9 @@ func bytes_used() -> int:
 ## The picture in an imported file, without a trip over the graphics card
 ## (load() puts it there whole first). null if it is not the lossless kind.
 static func read_file(path: String) -> Image:
-	var cfg := ConfigFile.new()
-	if cfg.load(path + ".import") != OK:
-		return null
-	var f := FileAccess.open(str(cfg.get_value("remap", "path", "")), FileAccess.READ)
+	# (as text: a ConfigFile takes ten times as long)
+	var txt := FileAccess.get_file_as_string(path + ".import")
+	var f := FileAccess.open(txt.get_slice("\npath=\"", 1).get_slice("\"", 0), FileAccess.READ) if txt.contains("\npath=\"") else null
 	if f == null or f.get_buffer(4).get_string_from_ascii() != "GST2":
 		return null
 	f.seek(36)

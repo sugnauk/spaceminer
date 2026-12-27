@@ -223,10 +223,20 @@ const OUTLAW_NAME := "Gallows Rock"
 const OUTLAW_HOME := 1            # home cluster index of Ember Verge
 
 func outlaw_si() -> int:
+	var now := Vector2i(g.db.galaxy_seed, g.db.systems.size())
+	if _outlaw_of != now:
+		_outlaw_of = now
+		_outlaw = _find_outlaw()
+	return _outlaw
+
+func _find_outlaw() -> int:
 	for si in range(g.db.systems.size()):
 		if bool(g.db.systems[si].get("outlaw_port", false)):
 			return si
 	return OUTLAW_HOME if g.db.systems.size() > OUTLAW_HOME else 0
+
+var _outlaw := 0
+var _outlaw_of := Vector2i(-1, -1)      # the galaxy it was looked for in
 
 ## The planet whose space holds the outlaw port.
 func outlaw_wi() -> int:

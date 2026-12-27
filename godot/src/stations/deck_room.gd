@@ -454,7 +454,8 @@ func near_props() -> Array:
 
 func near_lamps(p: Vector2) -> Array:
 	var l := _near(2, Rect2(p - Vector2(330, 330), Vector2(660, 660)))
-	return l if day == null else l.filter(func(q): return not day.unlit(q))
+	var dark: Array = day.dark_shops() if day != null else []
+	return l if dark.is_empty() else l.filter(func(q): return not dark.any(func(r): return r.has_point(q)))
 
 ## Put down the machines and pool tables this place has (arcade/spots.gd AT):
 ## on floor 0, clear of shops, lifts, seats and whatever `off`(point) says is

@@ -101,13 +101,23 @@ func docks(k: String) -> Array:
 func systems(k: String) -> Array:
 	return _sis(def(k).get("docks", [])) + _sis(def(k).get("reach", []))
 
-## Organisations that work in system si.
+## Organisations that work in system si (read-only: the list is kept, since the
+## gates' customs cutters ask this several times a frame).
 func present(si: int) -> Array:
-	var out: Array = []
-	for k in keys():
-		if systems(k).has(si):
-			out.append(k)
-	return out
+	if not is_same(_at_defs, defs()) or _at_galaxy != Vector2i(g.db.galaxy_seed, g.db.systems.size()):
+		_at_defs = defs()
+		_at_galaxy = Vector2i(g.db.galaxy_seed, g.db.systems.size())
+		_at = {}
+		for k in keys():
+			for s in systems(k):
+				var l: Array = _at.get_or_add(s, [])
+				if not k in l:
+					l.append(k)
+	return _at.get(si, [])
+
+var _at := {}                  # system -> who works there
+var _at_defs = null            # and what that was worked out from
+var _at_galaxy := Vector2i(-1, -1)
 
 ## The organisation that runs the station dock in system si ("" for none).
 func dock_org(si: int) -> String:
