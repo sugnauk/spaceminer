@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ceq2fxepk3dfv"
-path="res://.godot/imported/vx_sm_scaffold.png-8a014e506ea018cda3c14e21e0528990.ctex"
+uid="uid://i2vbr3stm63x"
+path="res://.godot/imported/vx_sm_scaffold_r.png-eda5e556cf94d26d1b14761656cf0ab1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_sm_scaffold.png"
-dest_files=["res://.godot/imported/vx_sm_scaffold.png-8a014e506ea018cda3c14e21e0528990.ctex"]
+source_file="res://assets/voxel/vx_sm_scaffold_r.png"
+dest_files=["res://.godot/imported/vx_sm_scaffold_r.png-eda5e556cf94d26d1b14761656cf0ab1.ctex"]
 
 [params]
 

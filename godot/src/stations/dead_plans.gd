@@ -144,7 +144,7 @@ func yard():
 	p("xs_concord_gantry_xl", 33.4, 23.2, 0, 1.45, 30.0, 90.0); p("xs_concord_gantry_xl", 58.4, 23.2, 0, 1.45, 30.0, 90.0)
 	light(39, 28, L.HAZARD, 1.0, 5.0); light(50, 23, L.WHITE, 1.0, 6.0); light(66, 29, L.HAZARD, 0.9, 5.0); light(28, 18, L.WHITE, 0.8, 5.0); light(58, 17, L.WHITE, 0.8, 5.0)
 	# tools round the slip
-	p("sm_scaffold", 42, 17.6); p("sm_scaffold", 50, 17.6); p("dw_engine", 27, 23.4, 90); p("dw_rib", 62, 23.4); p("dw_rib", 64.4, 23.4); p("dw_rib", 66.8, 23.4)
+	p("sm_scaffold_l", 41, 17.6); p("sm_scaffold_r", 43, 17.6); p("sm_scaffold_l", 49, 17.6); p("sm_scaffold_r", 51, 17.6); p("dw_engine", 27, 23.4, 90); p("dw_rib", 62, 23.4); p("dw_rib", 64.4, 23.4); p("dw_rib", 66.8, 23.4)
 	p("fs_welder" , 53, 18.4); p("bd_rack", 23, 14.6); p("bd_tanks", 33.6, 15); p("bd_tanks", 72, 32)
 	p("dw_hull_0", 44, 31.8); p("dw_hull_1", 47, 32); p("dw_hull_2", 50.2, 31.6); p("int_ship_engine", 40, 31.6, 0, 1.4)
 	p("int_loader_bot", 56.6, 31.6); p("sm_hoist", 36, 31.4); p("dw_sled", 62.4, 15); p("int_crate_2x2", 65.6, 14.6); p("int_crate_2x2", 67.2, 14.6)

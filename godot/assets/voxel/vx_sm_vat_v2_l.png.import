@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://p4oclq4pikqt"
-path="res://.godot/imported/vx_sm_vat_v2.png-060fced90be51b83208a5aaa12da17a3.ctex"
+uid="uid://bsqrqwu6l2dl3"
+path="res://.godot/imported/vx_sm_vat_v2_l.png-78593c86fec3427896ecb520f1493ebf.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_sm_vat_v2.png"
-dest_files=["res://.godot/imported/vx_sm_vat_v2.png-060fced90be51b83208a5aaa12da17a3.ctex"]
+source_file="res://assets/voxel/vx_sm_vat_v2_l.png"
+dest_files=["res://.godot/imported/vx_sm_vat_v2_l.png-78593c86fec3427896ecb520f1493ebf.ctex"]
 
 [params]
 

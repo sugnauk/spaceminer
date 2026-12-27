@@ -1,9 +1,9 @@
 """Galaxy at Large: LANDMARK kit for the stations' decks
 (stations/station_plans.gd says where each landmark stands). The set pieces
-you see on a station's roof from space, as you meet them on foot: dry docks,
-gardens under glass, listening dishes, domed courts, the clans' breaker's
-yard, the hive's hatcheries, brewing vats and warship cradle, plus the
-tower's foot, the docks' gates, housing and the street trams.
+you see on a station's roof from space, as you meet them on foot: gardens
+under glass, listening dishes, domed courts, the hive's hatcheries and warship
+cradle, plus the tower's foot, the docks' gates, housing and the street trams. The dry docks, the breaker's yard and the
+brewing vats are in deck_marks.py, in half-size blocks.
 
 Run from the repo root:
     python3 art/voxel/pipeline/station_marks.py [names...] [--fast]
@@ -26,21 +26,12 @@ stations and have one.
 | vx_sm_railend | 44x46x22 | the end of a track: round kerb and buffer, track to -x |
 | vx_sm_stop, vx_sm_stopend, vx_sm_stopendw | 16x26x4 | a tile of platform, track to +y; its east and west ends |
 | vx_sm_stoppost | 22x8x58 | the stop's sign |
-| vx_sm_pit | 16x4x18 | wall of a sunken floor, faces south |
-| vx_sm_block | 22x34x12 | keel block a hull rests on |
-| vx_sm_leg | 34x48x150 | portal crane leg |
-| vx_sm_girder | 118x22x34 | portal crane beam |
-| vx_sm_hoist | 34x30x70 | its trolley, chain and hook |
-| vx_sm_scaffold | 64x22x104 | staging along a hull |
 | vx_sm_arch | 9x110x64 | a ring of the tube over two tracks, which run along x |
 | vx_sm_rib, vx_sm_pane | | greenhouse rib and glazed wall |
 | vx_sm_bed, _v2.._v4 | 52x28x22 | growing beds |
 | vx_sm_lawn, _v2, _v3 | 16x16x6 | grass, a tile |
 | vx_sm_pond | 60x44x8 | lily pond |
 | vx_sm_dish_l, _r | 102x182x118 each | listening dish on its mount |
-| vx_sm_scrap, _v2 | 56x42x26 | scrap heap |
-| vx_sm_claw | 44x26x66 | the yard's grab crane |
-| vx_sm_vat, _v2 | 84x84x94 | brewing vat |
 | vx_sm_eggs, _v2 | 46x40x30 | a clutch of eggs |
 | vx_sm_clamp | 72x40x102 | the cradle's grown arm, leans to +x |
 """
@@ -564,123 +555,6 @@ def build_stoppost(st):
     return m
 
 
-# ================================================================ dry docks
-
-
-def build_pit():
-    m = V.Model(16, 4, 18)
-    m.box(-8, 0, 0, 8, 2, 17, "gunmetal2")
-    m.box(-8, -1, 14, 8, 2, 17, "steel2")
-    KI.stripes(m, K.rect_mask(m, -8, -1, 8, 0), "hazard", "hazard_k")
-    m.box(-8, -1, 2, -5, 0, 14, "gunmetal")
-    m.box(3, -1, 2, 4, 0, 14, "copper")
-    m.box(-3, 0, 9, 1, 1, 10, "lamp_amber")
-    m.box(-4, 0, 3, 2, 1, 7, "dark")
-    return KR.finish(m, seed=4, dapple=0.2, light=0.3)
-
-
-def build_block():
-    m = V.Model(22, 34, 13)
-    KI.round_box(m, -10, -16, 0, 10, 16, 4, "gunmetal", r=0)
-    m.box(-7, -14, 4, 7, 14, 8, "wood_warm2")
-    m.box(-8, -15, 8, 8, 15, 10, "rusty")
-    m.box(-6, -13, 10, 6, 13, 12, "dark")
-    K.hazard(m, K.ring_of_rect(m, -10, -16, 10, 16))
-    return KR.finish(m, seed=5, dapple=0.25, light=0.3, grain=0.4)
-
-
-def build_leg():
-    m = V.Model(34, 48, 150)
-    KI.round_box(m, -15, -23, 0, 15, 23, 13, "opt_yellow2")
-    for y in (-17, 0, 17):
-        m.cylinder((-16, y, 5), 5, 32, "x", "dark")
-        m.cylinder((-16.5, y, 5), 2, 33, "x", "steel")
-    K.hazard(m, K.ring_of_rect(m, -15, -23, 15, 23))
-    for z in range(13, 138):
-        t = (z - 13) / 125.0
-        for sy in (-1, 1):
-            c = sy * (18 - 8 * t)
-            m.box(-8, c - 4, z, 8, c + 4, z + 1, "opt_yellow" if (z // 16) % 4 else "opt_iron")
-            if z % 16 == 0:
-                m.box(-8, c - 4, z, 8, c + 4, z + 1, "gunmetal")
-    for z in range(20, 128, 22):
-        line3(m, (0, -16, z), (0, 13, z + 20), "opt_iron", r=1.6)
-        line3(m, (0, 16, z), (0, -13, z + 20), "opt_iron", r=1.6)
-        m.box(-5, -16, z, 5, 16, z + 2.5, "opt_iron")
-    KI.round_box(m, -15, -17, 134, 15, 17, 146, "opt_iron")
-    for z in range(14, 134, 3):                              # a ladder a person can climb
-        m.box(-12, -23, z, -5, -21, z + 1, "steel")
-    KI.round_box(m, -2, -23, 108, 12, -11, 128, "opt_yellow2")
-    m.box(-1, -23.9, 113, 11, -22, 124, "window_dim")
-    vox(m, 0, 0, 146, "lamp_red")
-    return KR.finish(m, seed=7, dapple=0.2, light=0.35, livery=0.1)
-
-
-def build_girder():
-    m = V.Model(118, 22, 34)
-    for y in (-8.5, 8.5):
-        for z in (1, 27):
-            m.box(-59, y - 2.5, z, 59, y + 2.5, z + 5, "opt_yellow")
-        for k in range(5):
-            x = -59 + k * 23.6
-            line3(m, (x, y, 5), (x + 11.8, y, 27), "opt_iron", r=1.6)
-            line3(m, (x + 11.8, y, 27), (x + 23.6, y, 5), "opt_iron", r=1.6)
-    m.box(-59, -7, 27, 59, 7, 29, "gunmetal")
-    for x in range(-56, 58, 5):
-        m.box(x, -7, 28, x + 1, 7, 29, "gunmetal2")
-    for x in range(-52, 58, 26):
-        m.box(x - 3, -11, 0, x + 3, -8, 3, "lamp_amber")
-    for x in (-40, 40):
-        m.box(x - 10, -11, 9, x + 10, -10, 22, "hazard_k")
-        KI.disc_xz(m, x, 15.5, 4.6, -11, -10, "opt_yellow")
-    return KR.finish(m, seed=8, dapple=0.2, light=0.35, livery=0.1)
-
-
-def build_hoist():
-    m = V.Model(34, 30, 70)
-    KI.round_box(m, -15, -13, 54, 15, 13, 68, "opt_iron")
-    m.box(-9, -14, 57, 9, -12, 65, "window_dim")
-    for x in (-6, 6):
-        for z in range(22, 54):
-            m.box(x - 1 + (z % 4 < 2), -1, z, x + 1 + (z % 4 < 2), 1, z + 1, "steel" if z % 4 < 2 else "steel2")
-    KI.round_box(m, -10, -6, 14, 10, 6, 23, "opt_yellow", r=0)
-    m.box(-10, -6.5, 17, 10, -5, 19, "hazard_k")
-    KI.ring_xz(m, 0, 7, 4, 7.4, -2.5, 2.5, "steel")
-    m.box(-9, -3, 7, -3, 3, 12, "empty")
-    m.box(-1, -14.9, 53, 1, -12, 55, "lamp_red")
-    return KR.finish(m, seed=9, dapple=0.15, light=0.4)
-
-
-def build_scaffold():
-    m = V.Model(64, 22, 104)
-    for x in (-30, -10, 10, 30):
-        for y in (-9, 9):
-            m.box(x - 1, y - 1, 0, x + 1, y + 1, 102, "steel")
-    for z in (32, 64, 96):                                   # a lift is a person's height and a bit
-        m.box(-31, -10, z, 31, 10, z + 2, "ter_path")
-        for x in range(-30, 31, 5):
-            m.box(x, -10, z + 1, x + 0.9, 10, z + 1.9, "bark")
-        if z < 90:
-            for q in (9, 14):
-                m.box(-31, -10, z + q, 31, -9, z + q + 1, "steel2")
-    for k, z in enumerate((0, 33, 65)):
-        x0 = -29 if k % 2 else 11
-        line3(m, (x0, -9, z), (x0 + 18, -9, z + 30), "steel2", r=0.8)
-        line3(m, (-x0 - 18, 9, z), (-x0, 9, z + 30), "steel2", r=0.8)
-        for q in range(0, 31, 3):                            # ladders
-            m.box(-3, 7, z + q, 3, 8, z + q + 1, "ochre")
-        for x in (-3, 3):
-            m.box(x - 0.6, 7, z, x + 0.6, 8, z + 32, "ochre")
-    KI.round_box(m, 14, -6, 34, 25, 4, 44, "opt_yellow2")
-    KI.round_box(m, -26, -5, 66, -15, 5, 74, "war_red2")
-    KI.disc_slab(m, -4, 1, 4, 66, 77, "blue2")
-    for x, z in ((-20, 84), (20, 52), (-20, 20)):
-        m.box(x - 2, -11, z, x + 2, -9, z + 3, "lamp_amber")
-    m.box(6, -11, 38, 22, -10, 62, "fabric_oat")             # dust sheets
-    m.box(-28, -11, 70, -16, -10, 92, "fabric_rust")
-    return KR.finish(m, seed=10, dapple=0.2, light=0.4)
-
-
 # ================================================================== gardens
 
 
@@ -908,100 +782,7 @@ def build_dish():
     return KR.finish(m, seed=12, dapple=0.1, light=0.45)
 
 
-# =========================================================== breaker's yard
-
-
-def build_scrap(v):
-    m = V.Model(56, 42, 28)
-    rnd = random.Random(30 + v)
-    mats = ("rusty", "steel2", "olive2", "opt_iron", "rust_streak", "ochre2", "red2", "gunmetal", "rust2")
-    m.ellipsoid((0, 0, 0), (26, 19, 13), "soot")
-    for k in range(64):
-        a, r = rnd.uniform(0, math.tau), math.sqrt(rnd.random())
-        x, y = math.cos(a) * 24 * r, math.sin(a) * 17 * r
-        z = 15 * (1 - r * r) + rnd.uniform(-2, 2)
-        w, d, h = rnd.uniform(2, 6), rnd.uniform(1.5, 4), rnd.uniform(1, 4)
-        q = rnd.random()
-        c = rnd.choice(mats)
-        if q < 0.55:
-            m.box(x - w, y - d, max(z - h, 0), x + w, y + d, z + h * 0.5, c)
-        elif q < 0.8:
-            line3(m, (x - w * 1.6, y, max(z - 3, 0)), (x + w * 1.6, y + d, z + rnd.uniform(0, 7)), c, r=1.2)
-        else:
-            KI.ring_xz(m, x, z + 2, 2.4, 4.8, y - 2, y + 1, c)
-    if v == 0:                                               # a nozzle and a cockpit sticking out
-        m.cylinder((-10, -8, 12), 7, 11, "z", "gunmetal", r2=4)
-        m.cylinder((-10, -8, 19), 4, 4, "z", "engine_dim")
-        m.ellipsoid((12, -6, 11), (8, 5, 5), "glass")
-        m.box(4, -7, 11, 20, -6, 12, "steel2")
-    else:
-        for q in range(4):
-            line3(m, (-16 + q * 5, 2, 6), (-20 + q * 5, -3, 25 - q * 3), "red_dark", r=1.6)
-        KI.disc_xz(m, 10, 13, 7, -14, -11, "olive")
-        KI.ring_xz(m, 10, 13, 4, 5, -15, -11, "ochre")
-    return KR.finish(m, seed=v, dapple=0.3, light=0.35)
-
-
-def build_claw():
-    m = V.Model(56, 26, 68)
-    KI.round_box(m, -26, -12, 0, 2, 12, 6, "dark")
-    for y in (-10, 10):
-        m.box(-27, y - 3, 0, 3, y + 3, 7, "opt_iron")
-    KI.round_box(m, -24, -9, 7, 0, 9, 24, "ochre2")
-    m.box(-12, -10, 12, -1, -8, 22, "window_dim")
-    m.box(-24, -10, 9, -14, -8, 20, "rusty")
-    KI.disc_xz(m, -19, 15, 3, -11, -8, "green_glow_dim")
-    line3(m, (-10, 0, 22), (2, 0, 62), "ochre", r=2.6)
-    line3(m, (2, 0, 62), (19, 0, 46), "ochre", r=2.2)
-    line3(m, (-4, 0, 26), (4, 0, 54), "steel", r=1.2)
-    for z in range(30, 46, 1):
-        vox(m, 19, 0, z, "steel2")
-    m.ellipsoid((19, 0, 29), (4, 4, 3), "opt_iron")
-    for k in range(5):                                       # grab
-        a = k * math.tau / 5
-        p = (19 + math.cos(a) * 8, math.sin(a) * 8, 22)
-        line3(m, (19, 0, 29), p, "steel2", r=1.3)
-        line3(m, p, (19 + math.cos(a) * 3, math.sin(a) * 3, 13), "steel", r=1.1)
-    vox(m, 2, 0, 65, "lamp_red")
-    return KR.finish(m, seed=14, dapple=0.3, light=0.35)
-
-
 # ================================================================ the hive
-
-
-def build_vat(v):
-    F = 1.8
-    m = V.Model(84, 84, 94)
-    b = Big(m, F)
-    rnd = random.Random(70 + v)
-    b.slab(0, 0, 22, 0, 4, "umbra_black2")
-    for zz in range(int(4 * F), int(44 * F)):
-        z = zz / F
-        t = (z - 4) / 40.0
-        r = 14 + 6 * math.sin(t * math.pi * (0.9 if v else 0.75) + 0.2) + (1.2 if z % 8 < 2 else 0)
-        KI.disc_slab(m, 0, 0, r * F, zz, zz + 1, "umbra_violet" if z % 8 < 1.4 else "umbra_black")
-    b.slab(0, 0, 12.5, 40, 46, 0)
-    glow, dim = ("red_glow", "red_glow_dim") if v == 0 else ("green_glow", "green_glow_dim")
-    b.slab(0, 0, 12.5, 38, 41, dim)
-    for _ in range(14):
-        a, r = rnd.uniform(0, math.tau), rnd.uniform(0, 11)
-        b.ball((math.cos(a) * r, math.sin(a) * r, 41), (2.2, 2, 1.8), dim if rnd.random() < 0.7 else glow)
-    X, Y = K.xy(m)
-    for zz in range(int(12 * F), int(34 * F)):                                  # a slot that shows the brew
-        z = zz / F
-        occ = m.g[:, :, zz] != 0
-        skin = occ & ~K.erode(occ, 2)
-        w = 5 * math.sin((z - 11) / 23.0 * math.pi)
-        m.g[skin & (Y < 0) & (np.abs(X) < w * F), zz] = M[dim]
-    for k in range(6):
-        a = k * math.tau / 6 + 0.3
-        b.line((math.cos(a) * 21, math.sin(a) * 21, 2), (math.cos(a) * 17, math.sin(a) * 17, 44), "red_dark", r=1.6)
-    for z in range(3, 44, 2):                                # rungs up the side
-        b.box(13, -21, z, 17, -20, z + 0.6, "umbra_violet")
-    for sx in (-1, 1):
-        b.line((sx * 20, -6, 4), (sx * 21, -8, 26), "red2", r=1.4)
-        b.line((sx * 21, -8, 26), (sx * 12, -10, 42), "red2", r=1.4)
-    return KR.finish(m, seed=v + 15, dapple=0.15, light=0.35)
 
 
 def build_eggs(v):
@@ -1056,11 +837,10 @@ for _st in STYLES:
     MODELS["vx_sm_parapet%s" % _x] = lambda s=_st: build_parapet(s)
     for _v in range(5):
         MODELS["vx_sm_roof%s%s" % ("_v%d" % (_v + 1) if _v else "", _x)] = lambda s=_st, v=_v: build_roof(s, v)
-for _n, _b in (("pit", build_pit), ("block", build_block), ("leg", build_leg), ("girder", build_girder), ("hoist", build_hoist),
-               ("scaffold", build_scaffold), ("rib", build_rib), ("pane", build_pane), ("loop", build_loop), ("train", build_train), ("pond", build_pond), ("dish", build_dish),
-               ("claw", build_claw), ("clamp", build_clamp)):
+for _n, _b in (("rib", build_rib), ("pane", build_pane), ("loop", build_loop), ("train", build_train), ("pond", build_pond), ("dish", build_dish),
+               ("clamp", build_clamp)):
     MODELS["vx_sm_" + _n] = _b
-for _n, _b, _c in (("bed", build_bed, 4), ("lawn", build_lawn, 3), ("scrap", build_scrap, 2), ("vat", build_vat, 2), ("eggs", build_eggs, 2)):
+for _n, _b, _c in (("bed", build_bed, 4), ("lawn", build_lawn, 3), ("eggs", build_eggs, 2)):
     for _v in range(_c):
         MODELS["vx_sm_%s%s" % (_n, "_v%d" % (_v + 1) if _v else "")] = lambda b=_b, v=_v: b(v)
 
@@ -1088,7 +868,7 @@ def main():
         sys.exit("unknown model (choose from %s)" % ", ".join(MODELS))
     for n in names:
         m = MODELS[n]()
-        if not n.startswith(("vx_sm_roof", "vx_sm_house", "vx_sm_pit", "vx_sm_rail", "vx_sm_stop", "vx_sm_block", "vx_sm_lawn", "vx_sm_parapet")):
+        if not n.startswith(("vx_sm_roof", "vx_sm_house", "vx_sm_rail", "vx_sm_stop", "vx_sm_lawn", "vx_sm_parapet")):
             m.extra["true_shade"] = True                     # arms, crowns and arches: light passes under them
         if n.startswith(("vx_sm_core", "vx_sm_dish")):
             strips(m, n, "lmr" if "core" in n else "lr", fast)

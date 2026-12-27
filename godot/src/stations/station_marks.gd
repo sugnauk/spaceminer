@@ -1,7 +1,7 @@
 extends RefCounted
 ## The landmarks of a station's deck: what the big set pieces on its roof are
 ## when you walk through them. station_plans.gd says where each stands; the
-## models are art/voxel/pipeline/station_marks.py (vx_sm_*).
+## models are art/voxel/pipeline/deck_marks.py and station_marks.py (vx_sm_*).
 ##
 ## Built through the room's own add_prop / add_static / lamp / glow, so any
 ## room made on exchange.gd can hold them. Rects are room space (world units).
@@ -93,13 +93,19 @@ func _crane(r: Rect2, upright: bool, along: float):
 	for e in ends:
 		_solid(Rect2(e - (Vector2(24, 35) if upright else Vector2(35, 24)), Vector2(48, 70) if upright else Vector2(70, 48)))
 		room.add_big(["vx_sm_leg"], e, ang, z0, 40.0, 150.0, (e as Vector2).y + 24.0)
+		room.add_big(["vx_sm_leg_top"], e, ang, z0 + 75.0 * V, 40.0, 150.0, (e as Vector2).y + 24.1)
 	var L: float = (ends[0] as Vector2).distance_to(ends[1])
-	var n := int(ceil(L / 177.0))
+	var n := int(ceil(L / 175.0))
 	for i in range(n):
 		var u := (i + 0.5) / n
 		var p: Vector2 = (ends[0] as Vector2).lerp(ends[1], u)
 		room.add_big(["vx_sm_girder"], p, ang, z0 + RAIL_Z, 90.0, RAIL_Z / V + 34.0, maxf(ends[0].y, ends[1].y) if upright else p.y + L / n * 0.5)
 	hoists.append({"p0": (ends[0] as Vector2).lerp(ends[1], 0.2), "p1": (ends[0] as Vector2).lerp(ends[1], 0.8), "z": z0 + RAIL_Z - 56.0, "at": c.x * 0.01, "o": 2.0})
+
+## Staging at p, in its two halves (one sheet can't hold it whole).
+static func staging(on, p: Vector2, ang: float, z: float):
+	for e in [["vx_sm_scaffold_l", -24.0], ["vx_sm_scaffold_r", 24.0]]:
+		on.add_prop(e[0], p + Vector2.from_angle(ang) * float(e[1]), on.HALL_SLOT, ang, Vector2.ZERO, z)
 
 func _drydock(r: Rect2, salt: int):
 	var T: float = room.T
@@ -117,9 +123,9 @@ func _drydock(r: Rect2, salt: int):
 	for s in [-1.0, 1.0]:
 		for k in [-1.0, 1.0]:
 			if up:
-				room.add_prop("vx_sm_scaffold", Vector2(c.x + s * (pit.size.x * 0.5 - 18.0), c.y + k * 7.0 * T), room.HALL_SLOT, PI * 0.5, Vector2.ZERO, z0 - PIT)
+				staging(room, Vector2(c.x + s * (pit.size.x * 0.5 - 18.0), c.y + k * 7.0 * T), PI * 0.5, z0 - PIT)
 			elif s < 0.0:
-				room.add_prop("vx_sm_scaffold", Vector2(c.x + k * 7.5 * T, pit.position.y + 18.0), room.HALL_SLOT, 0.0, Vector2.ZERO, z0 - PIT)
+				staging(room, Vector2(c.x + k * 7.5 * T, pit.position.y + 18.0), 0.0, z0 - PIT)
 	var span := pit.size.y if up else pit.size.x
 	for k in [-0.36, 0.3]:
 		_crane(pit, up, (c.y if up else c.x) + span * k)
@@ -315,7 +321,8 @@ func _vats(r: Rect2, salt: int):
 	for q in [Vector2(-0.27, -0.27), Vector2(0.27, -0.27), Vector2(-0.27, 0.27), Vector2(0.27, 0.27)]:
 		n += 1
 		var p: Vector2 = r.get_center() + q * r.size
-		room.add_prop("vx_sm_vat" + ("_v2" if n % 3 == 0 else ""), p, room.HALL_SLOT, 0.0, Vector2(112, 98), z0)
+		for e in [["_l", -30.75, 0.0], ["_r", 31.5, 0.1]]:
+			room.add_prop("vx_sm_vat" + ("_v2" if n % 3 == 0 else "") + str(e[0]), p + Vector2(e[1], 0), room.HALL_SLOT, 0.0, Vector2(56, 98), z0, p.y + float(e[2]))
 		stirs.append([p, 140.0, Color(0.25, 1.0, 0.5, 0.26) if n % 3 == 0 else Color(1.0, 0.12, 0.22, 0.3), n * 1.3])
 		room.lamp(p + Vector2(0, 74))
 		_watch(p + Vector2(0, 76), -PI * 0.5)
