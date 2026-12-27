@@ -160,10 +160,9 @@ func works():
 	# two lines: frames come in on the left and leave as finished loaders
 	for ln in range(2):
 		var y: float = [19.6, 30.2][ln]
-		for k in range(27):
-			p("refinery_conveyor_%d" % (k % 4), 10 + k, y); p("refinery_conveyor_%d" % (k % 4), 40 + k, y)
-		for k in range(4): p("fs_frame" if k == 0 else "int_loader_bot", 13 + k * 7.0, y - 0.1, 0, [0.7, 1.4, 1.5, 1.6][k], 5.0, 8.0)
-		for k in range(4): p("int_loader_bot", 43 + k * 7.0, y - 0.1, 0, 1.6, 5.0, 8.0)
+		run(10, 34, y, [["vx_fs_frame", 0.42], ["vx_int_loader_bot", 1.4], ["vx_int_loader_bot", 1.5]])
+		run(43, 67, y, [["vx_int_loader_bot", 1.6]])
+	p("rn_console", 30.4, 25.0); desk = Vector2(30.4, 25.0)
 	for x in [16, 24, 46, 54]:
 		p("sm_claw", x, 18.0, 0, 1.0); p("fs_welder", x + 3.4, 21.8)
 	for x in [18, 50]:

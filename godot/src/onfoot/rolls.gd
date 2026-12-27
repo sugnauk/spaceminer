@@ -298,16 +298,20 @@ func _barge(p: Vector2):
 			continue
 		met.append(e.n)
 		var way: Vector2 = (s.player.roll_dir + d.normalized() * 0.6).normalized()
-		e.p = s.move(e.p, way * BARGE_PUSH, 6.0)
-		e.shield_down = s.SHIELD_DOWN
-		var falls: bool = not e.boss and float(e.get("r", 10.0)) <= 10.0 and str(e.get("bot", "")) == "" and str(e.get("co", "")) == "" and str(e.get("brood", "")) == ""
-		e.stagger = maxf(float(e.get("stagger", 0.0)), DOWN_T if falls else s.STAGGER)
-		if falls:
-			e.down_t = float(s.t)
-			e.face = (-way).angle()
+		floor_him(e, way)
 		s.hurt_enemy(e, BARGE_DMG * s.g.personal.dmg_mult(), p, true)
 		s.shake = maxf(s.shake, 0.5)
 		s.g.audio.play("break", Vector2.ZERO, -4.0)
+
+## Shoved that way, and off their feet if they are the size for it.
+func floor_him(e: Dictionary, way: Vector2):
+	e.p = s.move(e.p, way * BARGE_PUSH, 6.0)
+	e.shield_down = s.SHIELD_DOWN
+	var falls: bool = not e.boss and float(e.get("r", 10.0)) <= 10.0 and str(e.get("bot", "")) == "" and str(e.get("co", "")) == "" and str(e.get("brood", "")) == ""
+	e.stagger = maxf(float(e.get("stagger", 0.0)), DOWN_T if falls else s.STAGGER)
+	if falls:
+		e.down_t = float(s.t)
+		e.face = (-way).angle()
 
 ## How far over somebody you knocked down is: 0 standing, 1 flat on their back.
 func fallen(e: Dictionary) -> float:

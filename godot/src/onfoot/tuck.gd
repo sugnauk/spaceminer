@@ -77,6 +77,13 @@ func catch(p: Vector2, d: Vector2) -> bool:
 		return true
 	return false
 
+## What you are behind moves off, and you with it (stations/site_rides.gd).
+func carry(by: Vector2):
+	var q: Vector2 = s.move(s.player.p, by, 7.0)
+	home += q - s.player.p
+	s.player.walk = float(s.player.walk) + by.length()
+	s.player.p = q
+
 func _thing(q: Vector2) -> bool:
 	for l: Array in [s.covers, s.solids]:
 		for r: Rect2 in l:

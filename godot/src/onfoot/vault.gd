@@ -14,7 +14,7 @@ extends RefCounted
 
 const Rig := preload("res://src/onfoot/rig.gd")
 
-const HIGH := 18.0               # world units: chest high; anything taller you go round
+const HIGH := 19.0               # world units: chest high; anything taller you go round
 const FLAT := 4.0                # lower than this and it is only clutter
 const DEEP := 62.0               # the most you clear in one
 const BODY := Vector2(7.0, 4.2)  # half of what blocked() keeps clear round you
@@ -28,7 +28,7 @@ const T_MAX := 0.55
 const OVER := 3.0                # your boots clear the top by this
 const HAND_OUT := -9.0           # your left hand, this far to your side (world units)
 const STEP := 8.0                # ground that differs more than this is a climb
-const NEAR := 13                 # tiles looked at for a way round
+const NEAR := 18                 # tiles looked at for a way round
 const CELL := 8.0
 const NO_T := 0.4                # s before a refusal is looked at again
 
@@ -63,7 +63,9 @@ func able() -> bool:
 
 ## How high what stands in r is, or -1 where no model says.
 func tall(r: Rect2) -> float:
-	var out := -1.0
+	var out: float = s.rides.tall(r) if s.get("rides") != null else -1.0
+	if out >= 0.0:
+		return out
 	var box := r.grow(2.0)
 	for pr in s.props:
 		if not box.has_point(pr[1]) or float(pr[5]) < -5000.0:

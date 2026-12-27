@@ -82,6 +82,8 @@ const Duel := preload("res://src/onfoot/duel.gd")
 const Rolls := preload("res://src/onfoot/rolls.gd")
 const Vault := preload("res://src/onfoot/vault.gd")
 const Tuck := preload("res://src/onfoot/tuck.gd")
+const SiteRides := preload("res://src/stations/site_rides.gd")
+const SiteGlass := preload("res://src/stations/site_glass.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const ArcPairs := preload("res://src/onfoot/arc_pairs.gd")
 const Powers := preload("res://src/onfoot/powers.gd")
@@ -291,6 +293,8 @@ var company = FoeCompany.new(self)   # company security's specialists (foe_compa
 var rolls = Rolls.new(self)          # the slide: how far, how safe, what a close one pays (rolls.gd)
 var vaults = Vault.new(self)         # over low things without stopping (vault.gd)
 var tuck = Tuck.new(self)            # tucked in behind cover (tuck.gd)
+var rides = SiteRides.new(self)      # a factory's belts, a mine's carts: cover that moves (site_rides.gd)
+var glass = SiteGlass.new(self)      # the panes on office desks (site_glass.gd)
 var duel = Duel.new(self)            # a boss you have to learn (duel.gd)
 var gfx = GunFx.new(self)   # each gun's own blast, round, hit and handling (gun_fx.gd)
 var tricks = GunTricks.new(self)   # what each gun of yours can do (gun_tricks.gd)
@@ -400,6 +404,7 @@ func setup(game, o := {}):
 		for e in enemies:
 			if str(e.get("role", "")) != "turret" and blocked(e.p, 8.0):
 				e.p = clear_spot(e.p)
+	rides.settle()
 	relight()
 	floor_layer = make_floor()
 	floor_layer.calm = true
@@ -1041,6 +1046,7 @@ func _process(dt: float):
 	SiteStealth.step(self, dt)
 	if not duel.shut_in():
 		SiteBunker.step(self, dt)
+	rides.step(dt)
 	SiteBreach.step(self, dt)
 	DeadShip.step(self, dt)
 	SiteFinale.step(self, dt)
@@ -1795,6 +1801,7 @@ func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.d
 	for k in range(10):
 		sparks.append({"p": p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, r * 0.7), "t": rng.randf_range(0.3, 0.6), "col": Color(1.0, rng.randf_range(0.4, 0.8), 0.2)})
 	g.audio.play("explode", Vector2.ZERO, -3.0)
+	glass.blast(p, r)
 	if player.p.distance_to(p) < 260.0:
 		shake = maxf(shake, 1.0 - player.p.distance_to(p) / 300.0)
 	for e in enemies:
@@ -2630,7 +2637,7 @@ func step_bullets(dt: float):
 				b.life = -1.0
 				b.p = np
 				continue
-			if thrown.stops(b, np) or pair.stops(b, np) or tuck.stops(b, np):
+			if thrown.stops(b, np) or pair.stops(b, np) or tuck.stops(b, np) or glass.stops(b, np):
 				b.life = -1.0
 				b.p = np
 				continue
@@ -3158,6 +3165,8 @@ func update_near():
 			else:
 				prompt = g.controls.prompt("interact") + " Tag %d %s for your loader robots" % [mini(int(cg.n), tag_room(cg)) if cg.has("stash") else int(cg.n), nm]
 			return
+	if rides.near():
+		return
 	SiteOffer.last(self)
 
 func interact():
@@ -3208,6 +3217,8 @@ func interact():
 			SiteStealth.use(self, near.term)
 		"breach", "bk_locker", "bk_relay":
 			SiteBunker.use(self, near)
+		"belts", "cart":
+			rides.use(near)
 		"life":
 			life.use(near)
 		"fin_take":
@@ -4304,6 +4315,7 @@ func draw_room(v):
 	SiteFinale.draw(self, v)
 	SiteStealth.draw(self, v)
 	SiteBunker.draw(self, v)
+	rides.draw(v)
 	SiteOffer.draw(self, v)
 	if life is SiteLife:
 		life.draw_place(v)
