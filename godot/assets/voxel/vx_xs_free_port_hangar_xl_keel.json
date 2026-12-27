@@ -1,0 +1,13 @@
+{
+ "name": "vx_xs_free_port_hangar_xl_keel",
+ "voxel": 1.5,
+ "w": 310,
+ "h": 252,
+ "pad": 1,
+ "depth": 49,
+ "volume_atlas": true,
+ "fine": 0.51282,
+ "anchors": {},
+ "parts": {},
+ "keel": 96.0
+}

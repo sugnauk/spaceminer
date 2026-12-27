@@ -167,7 +167,10 @@ func zone_name(zone: String) -> String:
 	var Items := preload("res://src/stations/shop_items.gd")
 	var z: int = Items.zone_index(zone)
 	if z >= 0:
-		return str(Items.title(g, z)[0]).capitalize()
+		var own: Array = []
+		if not inside() and not (g.get("scenes") != null and g.scenes.in_mode()) and g.get("db") != null:      # out in space: the station here
+			own = preload("res://src/stations/local_shops.gd").at(str(g.db.systems[g.db.system_of(int(g.S.current))].key), zone)
+		return str((own if not own.is_empty() else Items.title(g, z))[0]).capitalize()
 	return "the exchange"
 
 ## Buyer's guide for away from the exchange: up to 6 recommendations, best
@@ -1027,9 +1030,21 @@ func tower_name(wi: int) -> String:
 	return _towers[wi]
 var _towers := {}
 
+## The station's name in lights on its highest roof (art/voxel/pipeline/
+## station_walls.py SIGNS), or "" where none is drawn yet.
+func sign_name(wi: int) -> String:
+	if not _signs.has(wi):
+		var nm := "vx_xs_sign_" + str(g.db.systems[g.db.system_of(wi)].key)
+		_signs[wi] = nm if ResourceLoader.exists("res://assets/voxel/" + nm + ".png") else ""
+	return _signs[wi]
+var _signs := {}
+
 ## Models to have ready before the ship gets near (core/loader.gd).
 func sprite_names(wi: int) -> Array:
-	return [] if spots(wi).is_empty() else PIECES.map(func(p): return tower_name(wi) if p == "tower" else piece_name(wi, p)) + body_names(wi)
+	if spots(wi).is_empty():
+		return []
+	var keels: Array = ["hangar_m", "hangar_xl", "pads"].map(func(p): return piece_name(wi, p) + "_keel")
+	return keels.filter(func(n): return ResourceLoader.exists("res://assets/voxel/" + n + ".png")) + PIECES.map(func(p): return tower_name(wi) if p == "tower" else piece_name(wi, p)) + body_names(wi) + ([] if sign_name(wi) == "" else [sign_name(wi)])
 
 func draw_voxel(v, wi: int):
 	_draw_den(v, wi)
@@ -1045,12 +1060,16 @@ func draw_voxel(v, wi: int):
 			continue
 		var sh: Dictionary = Shapes.SHAPES[shape(wi)]
 		var tiles := body_names(wi)
+		var keel: float = sh.get("keel", 0.0)
 		for i in range(tiles.size()):
 			var tp: Vector2 = c + Vector2(sh.tiles[i][0], sh.tiles[i][1])
-			if g.drawer.visible(tp, 300.0):
-				v.put(tiles[i], tp, 0.0, CORE_K, tint, 0.0, UNDER * 0.5 + tp.y)
+			if g.drawer.visible(tp, 300.0 + keel):
+				v.put(tiles[i], tp, 0.0, CORE_K, tint, -keel, UNDER * 0.5 + sh.tiles[i][1])
 				for l in v.anchor(tiles[i], "lights", tp, 0.0, CORE_K).slice(0, 2):
 					v.add_light(l, 70.0, 150.0, lamp, 0.4)
+		var sn := sign_name(wi)
+		if sn != "" and sh.has("sign"):
+			v.put(sn, c + Vector2(sh.sign[0], sh.sign[1]), 0.0, CORE_K, tint, sh.sign[2], UNDER * 0.52)      # behind the body
 		var tube: String = TubeDeck.plan_of(g, wi)
 		if tube == "":
 			_draw_trams(v, c, sh, tint, shape(wi))
@@ -1077,12 +1096,14 @@ func draw_voxel(v, wi: int):
 			if not g.drawer.visible(pt.piece, 400.0):
 				continue
 			var nm := piece_name(wi, str(pt.model))
-			v.put(nm, pt.piece, float(pt.a), float(pt.k), tint, 0.0, UNDER * 0.25 + i)
+			if v.has_sprite(nm + "_keel"):                # its decks below, behind the body and the docks
+				v.put(nm + "_keel", pt.piece, float(pt.a), float(pt.k), tint, -float(v.sprite(nm + "_keel").keel), UNDER * 0.55 + i)
+			v.put(nm, pt.piece, float(pt.a), float(pt.k), tint, 0.0, floor_order(pt, wi))
 			var lts: Array = v.anchor(nm, "lights", pt.piece, float(pt.a), float(pt.k))
 			for li in range(0, lts.size(), maxi(1, ceili(lts.size() / 3.0))):
 				v.add_light(lts[li], 40.0, 170.0, lamp, 0.55)
 			_draw_parked(v, wi, pt)
-			_draw_gate(v, pre + "gate", pt, tint)
+			_draw_gate(v, pre + "gate", pt, tint, wi)
 			var gn := nm.replace("hangar", "gantry")
 			if gn != nm:
 				# two cranes work the deck, slowly, out of step
@@ -1091,7 +1112,13 @@ func draw_voxel(v, wi: int):
 					var f := lerpf(-0.12, 0.08, 0.5 + 0.5 * sin(g.time * 0.11 + i * 2.0 + q * 2.6)) + q * 0.3
 					var gp: Vector2 = pt.piece + dir * float(DOCKS[i].len) * f
 					v.put(gn, gp, float(pt.a), float(pt.k), tint, GANTRY_LIFT, pt.piece.y + 700.0 + q)
-					v.shadow(gn, gp, float(pt.a), float(pt.k), UNDER * 0.25 + i + 0.5, BAY_LIFT, GANTRY_LIFT - BAY_LIFT, true)
+					v.shadow(gn, gp, float(pt.a), float(pt.k), floor_order(pt, wi) + 0.5, BAY_LIFT, GANTRY_LIFT - BAY_LIFT, true)
+
+## Where a dock's floor sorts: over the body, but behind it on the far side
+## of a station with walls, whose buildings stand in front.
+func floor_order(pt: Dictionary, wi: int) -> float:
+	var far: bool = (pt.dir as Vector2).y < -0.3 and Shapes.SHAPES[shape(wi)].has("keel")
+	return UNDER * (0.53 if far else 0.25) + int(pt.i)
 
 ## A station with a tube: its ring over the hull, just as it runs inside
 ## (tube_plans.gd), trains of three going round both ways.
@@ -1148,7 +1175,7 @@ func _welding(q: int) -> bool:
 ## each other behind the pylons as the gate opens (gate_k: 0 shut, 1 open).
 const GATE_IN := 26.0         # how far inside the mouth it stands
 
-func _draw_gate(v, nm: String, pt: Dictionary, tint: Color):
+func _draw_gate(v, nm: String, pt: Dictionary, tint: Color, wi: int):
 	if not str(pt.model).begins_with("vx_xs_hangar") or not v.has_sprite(nm):
 		return
 	var open: float = gate_k(pt)
@@ -1163,9 +1190,9 @@ func _draw_gate(v, nm: String, pt: Dictionary, tint: Color):
 			var shut := half * (q + 0.5) / 3.0
 			var off := lerpf(shut, half * 0.985 + 2.0 * (2 - q), smoothstep(0.0, 1.0, open))
 			var p: Vector2 = at + side * sx * off - dir * (q * 5.0)
-			v.put(nm, p, float(pt.a), XS_K * sz, tint, 8.0, UNDER * 0.25 + 100.0 + (p.y - pt.piece.y) * 0.01)
+			v.put(nm, p, float(pt.a), XS_K * sz, tint, 8.0, floor_order(pt, wi) + 100.0 + (p.y - pt.piece.y) * 0.01)
 			if dir.dot(Vector2(v.SUN.x, v.SUN.y)) > 0.0:      # onto the deck, not out of the mouth
-				v.shadow(nm, p, float(pt.a), XS_K * sz, UNDER * 0.25 + int(pt.i) + 0.5, BAY_LIFT, 0.0, true)
+				v.shadow(nm, p, float(pt.a), XS_K * sz, floor_order(pt, wi) + 0.5, BAY_LIFT, 0.0, true)
 
 ## Half the width a gate closes, wall to wall.
 const GATE_HALF := {"vx_xs_hangar_m": 140.0, "vx_xs_hangar_xl": 228.0}
@@ -1185,7 +1212,7 @@ func _draw_blinks(wi: int):
 		for i in range(tiles.size()):
 			var tp: Vector2 = c + Vector2(sh.tiles[i][0], sh.tiles[i][1])
 			if g.drawer.visible(tp, 300.0):
-				_blink(vw, tiles[i], tp, 0.0, CORE_K, 0.0, i * 3)
+				_blink(vw, tiles[i], tp, 0.0, CORE_K, -float(sh.get("keel", 0.0)), i * 3)
 		for q in range(sh.weld.size()):
 			var wp: Vector2 = c + Vector2(sh.weld[q][0], sh.weld[q][1])
 			if _welding(q) and g.drawer.visible(wp, 60.0):
@@ -1237,7 +1264,7 @@ func _draw_parked(v, wi: int, pt: Dictionary):
 			continue
 		var sc: float = g.traffic.dockside.SIZE[b.cls]
 		v.put(str(b.model), sp, float(b.face), sc, Color(0, 0, 0, 1), BAY_LIFT)
-		v.shadow(str(b.model), sp, float(b.face), sc, UNDER * 0.25 + int(pt.i) + 0.6, BAY_LIFT, 6.0)
+		v.shadow(str(b.model), sp, float(b.face), sc, floor_order(pt, wi) + 0.6, BAY_LIFT, 6.0)
 
 ## The exchange's colours follow the system's culture (v0.23).
 func livery(wi: int) -> Color:

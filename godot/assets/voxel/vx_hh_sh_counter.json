@@ -1,0 +1,19 @@
+{
+ "name": "vx_hh_sh_counter",
+ "voxel": 1.5,
+ "w": 74,
+ "h": 30,
+ "pad": 1,
+ "depth": 29,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    18.75,
+    -6.75
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

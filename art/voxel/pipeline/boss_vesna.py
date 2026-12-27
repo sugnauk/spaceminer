@@ -1,6 +1,6 @@
 """Vesna Kroll, in loose parts (boss_kit.py), and the drill yard she waits in.
 
-A scout in a Kestrel suit, all legs and edges: a falcon's helmet, a bar of
+A scout in a Falconer suit, all legs and edges: a falcon's helmet, a bar of
 visor, and folded on her back two wings of gold blades that open when she
 leaves the ground. A Caromel in one hand, whose rounds turn on walls, and a
 talon down the other forearm.

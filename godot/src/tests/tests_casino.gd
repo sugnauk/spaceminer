@@ -16,7 +16,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_orbit, test_redline, test_meteors, test_reels, test_money, test_tables, test_high, test_place, test_hall, test_heist_plan, test_heist_below, test_heist_out]
+	return [test_orbit, test_redline, test_meteors, test_reels, test_money, test_tables, test_high, test_place, test_hall, test_night, test_guests, test_company, test_home_reels, test_heist_plan, test_heist_below, test_heist_out]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -253,7 +253,7 @@ func test_hall():
 				break
 	ok(got.size() == 5 and got.values().reduce(func(a, b): return a + b, 0) == room.tables.size(), "every table can be walked up to %s" % str(got))
 	for id in ["orbit", "redline", "meteors", "reels", "broadside"]:
-		var q: Dictionary = room.tables.filter(func(x): return x.id == id)[0]
+		var q: Dictionary = room.tables.filter(func(x): return x.id == id and (not x.has("seat") or x.seat.taken == null))[0]
 		for b in open:
 			var p: Vector2 = (Vector2(b) + Vector2(0.5, 0.5)) * T
 			if (q.r as Rect2).has_point(p) and absf(room.floor_z(p) - room.floor_z(q.p)) < room.STEP:
@@ -287,6 +287,83 @@ func test_hall():
 		ok(not room.seated and room.gaze == null, "%s: and you get up again" % id)
 	ex._unmount()
 	g.S.current = 0
+
+## How many guests are about at an hour of the stations' clock.
+func _about(room, h: float) -> int:
+	g.S.play_time = fposmod(h - g.routines.FIRST, 24.0) * g.routines.HOUR
+	room.day.settle()
+	return room.crowd.npcs.filter(func(n): return str(n.state) != "gone").size()
+
+func test_night():
+	rich()
+	var room = _hall()
+	var noon := _about(room, 12.0)
+	var late := _about(room, 23.0)
+	ok(noon > 15 and late > noon * 2, "a few guests at noon (%d), a full house at eleven at night (%d)" % [noon, late])
+	var plain: Array = room.props[0].map(func(p): return str(p[0])).filter(func(n): return n.begins_with("vx_int_wall") or n.begins_with("vx_int_rail") or n.begins_with("vx_int_deck") or n.begins_with("vx_int_stairs"))
+	ok(plain.is_empty(), "none of its walls, rails and stairs is a station's %s" % str(plain.slice(0, 3)))
+	room._music(DT)
+	ok(g.audio.score.on_stage == "house" or g.audio.score == null, "the house band plays")
+	g.casino.take("orbit", 10.0)
+	g.casino.pay("orbit", 20.0)
+	room._music(DT)
+	ok(room.band == 0.0, "twice your bet is no big win")
+	g.casino.take("orbit", 10.0)
+	g.casino.pay("orbit", 360.0)
+	room._music(DT)
+	ok(room.band > 0.0 and int(g.audio.score.stage_to) == 1, "the band gets up when you win big")
+	g.exchange._unmount()
+
+func test_guests():
+	rich()
+	var room = _hall()
+	_about(room, 23.0)
+	var at: Array = room.spots[0].filter(func(s): return s.has("play") and s.taken != null)
+	ok(at.size() > 20, "they play and look on (%d places taken)" % at.size())
+	var mine := true
+	for q in room.tables:
+		mine = mine and (q.has("seat") or not room.spots[0].any(func(s): return (s.p as Vector2).distance_to(q.p + room.MINE.get(q.id, Vector2(0, 24))) < 4.0))
+	ok(mine, "your own place at every table stays free")
+	var was := {}
+	for n in room.crowd.npcs:
+		was[n.id] = n.p
+		n.t = minf(float(n.t), 2.0)
+	for i in range(900):
+		room.crowd.step(DT, 0)
+	var moved: Array = room.crowd.npcs.filter(func(n): return not n.has("rt") and (n.p as Vector2).distance_to(was[n.id]) > 60.0)
+	ok(moved.size() > 8, "and go from one game to the next (%d moved)" % moved.size())
+	g.exchange._unmount()
+
+func test_company():
+	rich()
+	var i: int = g.casino.night.captain(g.captains.now())
+	var a: Dictionary = g.captains.at(i)
+	ok(str(a.event) == "play" and g.captains.doing(i) == "play", "one captain spends the day at the casino")
+	ok(not g.captains.docked_at(g.casino.space.wi()).has(i), "and not at the station beside it as well")
+	var c: Dictionary = g.crew.hire(g.crew.Gen.roll("casino:test"), 0.0)
+	c.duty = true
+	c.ride = true                    # the first ship has no bunk to spare
+	c.bond = 80.0
+	ok(g.crew.aboard().has(c), "somebody flies with you")
+	g.casino.night.st().next = 0.0
+	g.casino.night.step(true)
+	ok(int(g.casino.night.st().who) == 0, "nobody asks while you are docked")
+	g.casino.night.step(false)
+	ok(int(g.casino.night.st().who) == int(c.id), "they ask to go to the casino")
+	var room = _hall()
+	ok(room.crew.size() == 1 and is_same(room.crew[0].spot.taken, c) and float(c.bond) == 80.0 + g.casino.night.BOND, "take them, and they sit down at a table and like you for it")
+	ok(room.regulars.captains.size() == 1 and int(room.regulars.captains[0].regular.captain) == i, "the captain of the day is in the hall")
+	g.exchange._unmount()
+
+func test_home_reels():
+	rich(5000.0)
+	var m = g.arcade.at_home("reels")
+	g.add_child(m)
+	m.house.take("reels", 100.0)
+	m.house.pay("reels", 700.0)
+	ok(float(g.S.credits) == 5000.0 and m.house.purse() == m.house.DRAWER + 600.0 and g.casino.st().tally.is_empty(), "the machine at home runs on tokens, not money")
+	ok(m.house.money(40.0) == "40 tokens", "and says so")
+	m.close()
 
 # ---------------------------------------------------- the heist (careers/casino_heist.gd)
 

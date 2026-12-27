@@ -54,6 +54,10 @@ func make_plan() -> Dictionary:
 		p.floors[0].crowd = 0           # yours alone: only its robots
 	return p
 
+func make_crowd(seed_: int):
+	var c = super(seed_)
+	return keep_hours(c, "line") if int(FLOORS[0].crowd) > 0 else c
+
 func setup(game, o := {}):
 	super(game, o)
 	hot = Node2D.new()

@@ -29,7 +29,7 @@ static func plan() -> Dictionary:
 	_floor(a)
 	_marks(p)
 	p["lifts"] = [{"id": "berth", "fl": 0, "x": 52.0, "y": 44.4, "to": -1, "label": "YOUR BERTH", "sign": "▼ YOUR BERTH"}]
-	p["floors"] = [{"id": "deck", "name": "THE PERIHELION", "lv": 1, "crowd": 58, "sub": "Orbit · Redline · Meteors · Ore Reels", "grid": a}]
+	p["floors"] = [{"id": "deck", "name": "THE PERIHELION", "lv": 1, "crowd": 108, "sub": "Orbit · Redline · Meteors · Ore Reels", "grid": a}]
 	return p
 
 static func _carpet(x: int, y: int) -> String:

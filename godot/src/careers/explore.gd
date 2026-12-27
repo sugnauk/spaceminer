@@ -324,8 +324,9 @@ func resolve(s: Dictionary):
 	var msg := "%s scanned" % str(s.get("name", d.name))
 	match str(s.kind):
 		"relic":
-			g.earn(600.0)
-			msg += ": +₢600"
+			var cr: float = 600.0 * g.pay.found_mult()
+			g.earn(cr)
+			msg += ": +₢%s" % g.fmt(cr)
 			if rng.randf() < 0.35 and g.get("salvage") != null:
 				g.salvage.grant_bp()
 		"field":

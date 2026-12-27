@@ -6,6 +6,7 @@ const Plans := preload("res://src/stations/station_plans.gd")
 const Shapes := preload("res://src/stations/station_shapes.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
+const LocalShops := preload("res://src/stations/local_shops.gd")
 const Signs := preload("res://src/stations/shop_signs.gd")
 const LairDeck := preload("res://src/stations/lair_deck.gd")
 const MotherDeck := preload("res://src/stations/mother_deck.gd")
@@ -24,7 +25,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
+	return [test_plans, test_decks, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -492,6 +493,9 @@ func test_shop_signs():
 			names.append(str(z.name))
 	for h in Items.GunData.HOUSES:
 		names.append(str(Items.GunData.HOUSES[h].name))
+	for key in LocalShops.SHOPS:
+		for k in LocalShops.SHOPS[key]:
+			names.append(str(LocalShops.SHOPS[key][k][0]))
 	for fac in MotherDeck.SIGNS:
 		for k in MotherDeck.SIGNS[fac]:
 			names.append(str(MotherDeck.SIGNS[fac][k][0]))
@@ -526,6 +530,33 @@ func test_shop_signs():
 	var before := {"p": Vector2(med.get_center().x, med.end.y + 6.0), "z": room.shop_z(z0) + 30.0, "fl": room.zone_floor(z0)}
 	before["covers"] = room.shop_signs._covers(before)
 	ok(room.shop_signs.aside(before, med.get_center()) and not room.shop_signs.aside(before, before.p + Vector2(0, 60)), "a sign steps aside while you are in the shop behind it")
+	_off()
+
+## Each great station has two or three shops of its own among the chains, on
+## their own floor, and its own stalls; the Swarm's and your own stations don't.
+func test_local_shops():
+	var bad: Array = []
+	var seen := {}
+	for key in LocalShops.SHOPS:
+		var own: Dictionary = LocalShops.SHOPS[key]
+		if g.db.system_by_key(key) < 0 or own.size() < 2 or own.size() > 3 or not FileAccess.file_exists("res://assets/voxel/%s.json" % LocalShops.stall(key)):
+			bad.append(key)
+		for z in own:
+			if Items.zone_index(z) < 0 or seen.has(own[z][0]):
+				bad.append(own[z][0])
+			seen[own[z][0]] = true
+	ok(bad.is_empty(), "%d shops only one station has %s" % [seen.size(), str(bad)])
+	var chains := Items.ZONES.map(func(z): return str(z.name))
+	for key in ["clan_hold", "narrows"]:
+		var room = _enter(key)
+		var shut: Array = LocalShops.SHOPS[key].keys().filter(func(z): return not room.zone_open(Items.zone_index(z)))
+		var wrong: Array = LocalShops.SHOPS[key].keys().filter(func(z): return room.shop_sign(Items.zone_index(z))[0] != LocalShops.SHOPS[key][z][0] or Items.title(g, Items.zone_index(z))[0] != LocalShops.SHOPS[key][z][0] or room.depth.shops.laid(Items.zone_index(z)) != LocalShops.floor_of(room.kit))
+		ok(shut.is_empty() and wrong.is_empty(), "%s: its own shops are open under their own names %s %s" % [key, str(shut), str(wrong)])
+		var kept := range(Items.ZONES.size()).filter(func(z): return room.zone_open(z) and chains.has(str(room.shop_sign(z)[0]))).size()
+		ok(kept >= 8, "%s: the chains are still there (%d)" % [key, kept])
+		ok(not room.props[0].any(func(q): return str(q[0]) == "vx_city_stall"), "%s: no striped stall from elsewhere" % key)
+	var hive = _enter("vharr_hive")
+	ok(hive.local_key() == "", "the Swarm keeps its own names")
 	_off()
 
 # ----------------------------------------------------------- people's days

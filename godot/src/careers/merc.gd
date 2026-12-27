@@ -56,6 +56,7 @@ const INTERDICT_RANGE := 600.0
 const WING_MAX := 2
 const WING_HIRE := 2500.0
 const WING_WAGE := 60.0          # per minute each
+const WING_RANK := 1             # the rank these two were set for (wing_hire(), wing_wage())
 ## v0.38 raid contracts
 const RUNNER_MIN := 4.0
 const HEIST_MIN := 5.0
@@ -566,10 +567,16 @@ func board(o: Dictionary) -> bool:
 
 # ------------------------------------------------------------------ wingmen
 
+func wing_hire() -> float:
+	return g.pay.grown(WING_HIRE, WING_RANK)
+
+func wing_wage() -> float:
+	return g.pay.grown(WING_WAGE, WING_RANK)
+
 func hire_wingman() -> bool:
-	if st().wing.size() >= WING_MAX or float(g.S.credits) < WING_HIRE:
+	if st().wing.size() >= WING_MAX or float(g.S.credits) < wing_hire():
 		return false
-	g.S.credits = float(g.S.credits) - WING_HIRE
+	g.S.credits = float(g.S.credits) - wing_hire()
 	var name: String = NAMES[rng.randi() % NAMES.size()]
 	st().wing.append({"name": name, "cls": "interceptor"})
 	_spawn_wing(int(g.S.current))
@@ -757,7 +764,7 @@ func step(dt: float):
 	tick = 0.0
 	if not s.wing.is_empty():
 		_spawn_wing(wi)
-		var wage: float = WING_WAGE * float(s.wing.size()) * dt1 / 60.0
+		var wage: float = wing_wage() * float(s.wing.size()) * dt1 / 60.0
 		g.S.credits = float(g.S.credits) - wage
 	# conflict zones come and go across the home cluster
 	s.cz_t = float(s.cz_t) - dt1
@@ -818,7 +825,7 @@ func career_lines() -> Array:
 	for j in s.jobs:
 		out.append("Contract: " + describe(j))
 	for wm in s.wing:
-		out.append("Wingman: %s (₢%s a minute)" % [str(wm.name), g.fmt(WING_WAGE)])
+		out.append("Wingman: %s (₢%s a minute)" % [str(wm.name), g.fmt(wing_wage())])
 	if cz_here():
 		out.append("Conflict zone here: Vharr kills pay combat bonds")
 	return out

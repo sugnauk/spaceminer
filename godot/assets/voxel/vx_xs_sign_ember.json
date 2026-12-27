@@ -1,0 +1,25 @@
+{
+ "name": "vx_xs_sign_ember",
+ "voxel": 1.5,
+ "w": 102,
+ "h": 20,
+ "pad": 1,
+ "depth": 111,
+ "volume_atlas": true,
+ "fine": 0.61538,
+ "anchors": {
+  "blink": [
+   [
+    -42.46,
+    -1.38,
+    102.0
+   ],
+   [
+    42.46,
+    -1.38,
+    102.0
+   ]
+  ]
+ },
+ "parts": {}
+}

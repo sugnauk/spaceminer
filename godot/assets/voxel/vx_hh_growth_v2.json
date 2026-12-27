@@ -1,0 +1,19 @@
+{
+ "name": "vx_hh_growth_v2",
+ "voxel": 1.5,
+ "w": 62,
+ "h": 62,
+ "pad": 1,
+ "depth": 60,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.0,
+    6.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

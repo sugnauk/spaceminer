@@ -71,6 +71,8 @@ func test_captain_rounds():
 	var bad := 0
 	for i in range(cp.COUNT):
 		var x: Dictionary = cp.at(i, 5000.0)
+		if x.has("event"):            # today's guest of the casino is off their round
+			continue
 		if str(x.k) == "dock":
 			docked += 1
 		elif str(x.k) != "jump":

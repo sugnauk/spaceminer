@@ -236,7 +236,7 @@ func _at_work(v, d: Dictionary, c: Vector2, deck: float, h: Dictionary, t: float
 	var q: Array = d.berthed
 	var bp := c + Vector2(float(q[1]), row)
 	if g.drawer.visible(bp, 200.0):
-		v.put(str(q[0]), bp, PI, 1.0, v.engines(Color(0, 0, 0, 1), v.ENGINES_OFF), float(q[2]), ORDER + 100.0)
+		v.put(str(q[0]), bp, PI, g.traffic.scale_of(str(q[0])), v.engines(Color(0, 0, 0, 1), v.ENGINES_OFF), float(q[2]), ORDER + 100.0)
 	for j in range(d.get("sparks", []).size()):
 		var s: Array = d.sparks[j]
 		var p := c + Vector2(s[0], s[1])
@@ -259,7 +259,7 @@ func _at_work(v, d: Dictionary, c: Vector2, deck: float, h: Dictionary, t: float
 		var s: Array = d.moored
 		var p := c + Vector2(s[1], s[2])
 		if g.drawer.visible(p, 160.0):
-			v.put(str(s[0]), p, PI, 0.7, v.engines(Color(0, 0, 0, 1), v.ENGINES_OFF), float(s[3]) - deck, ORDER + 100.0)
+			v.put(str(s[0]), p, PI, g.traffic.scale_of(str(s[0])), v.engines(Color(0, 0, 0, 1), v.ENGINES_OFF), float(s[3]) - deck, ORDER + 100.0)
 	if d.has("lamp"):
 		var s: Array = d.lamp
 		var p := c + Vector2(s[0], s[1])

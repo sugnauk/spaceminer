@@ -36,11 +36,13 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `prison`
 - `deadweight` (the Clans' mine prison: headframe, cage, rails, carts, timber, rock, scale, debt book; `vx_dw_*`, beside the old wreck pieces of that name)
 - `vharr_larder` (the Vharr prison: wax cells, feeder, scent glands, vat, the creature `vx_vl_double*`, tendons, scent glass; `vx_vl_*`, goes with `vharr_nest`)
+- `hive_halls` (what the Vharr's own halls are made of: walls, floors, shops, food, seats `vx_hh_*`; their fleet's pieces without the purple `vx_hh_md_*`, lift doors `vx_hh_lf_*`; goes with `hive_look.gd`)
 - `cargo` (all crates that move, cargo pods, cargo and loader drones, loader robot)
 - `freight` (the towed containers and the freight yard)
 - `base_depth` (base, hangar and claim depth)
 - `hangars` (hangar floors, bays and doors, and lifts, per station style)
 - `walls` (base walls per location, shared station, hangar and ship walls)
+- `site_walls` (wide pieces of back wall for mission sites and stations, crowns, big things on the mass round dungeon rooms)
 - `street_jobs` (spilled stalls, bag, case and marks of the city jobs)
 - `roofs` (rooftops over a city, planks, cable car, water towers, and the penthouse floor)
 - `prison_ship` (the prison ship: cells, gates, watch post, hull from space) + `refinery_site` (the refinery over molten ore: islands, valves, tanks, crucible, hull from space) + `vharr_nest` (the Vharr nest: floor, walls, muscle doors, eggs, vats, heart, people in resin, the nest from space)
@@ -79,11 +81,13 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `day_shift` (the CLOSED board, dock crates and pallet)
 - `contract_hub` (contract hub screens, hologram table, consoles)
 - `spacedock` + `station_bodies` (stations from space)
+- `station_walls` (raises those bodies: storeys, terraces, deep hulls, dock keels, name signs; all of them)
 - `station_towers` (towers of single stations, on deck and from space)
 - `station_plans` (the decks inside, cut from those bodies) + `station_layouts` (each station's own layout, by hand) + `station_marks` (landmarks, trams and housing inside)
 - `station_stores` (the big gun and armour halls of a station: floors, walls, the rifle in pieces, track, robot arms)
 - `tube_plans` (stations of separate areas on a ring tube: where each area, stop and sight is; writes `stations/tube_plans.gd`)
 - `shop_signs` (every shop's sign and floor plate)
+- `local_stalls` (a market stall for each great station, `vx_ls_<system key>`)
 - `auction` (both ship auction rooms: seats, stage, boards, stands, cab, doors, paddles) + `lots` (the six one-off ships, made from the game's hulls)
 - `wear` (litter, bags, skips, split pipes, washing, food stalls, tubs and sweepers of the city streets)
 - `memorials` (the shrine for the dead)
@@ -232,7 +236,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `stations/kith_desk.gd` (stills: `tools/kith_shot.gd`)
 - crowd life in `station_crowd.gd`
 - what crowds say about you in `crowd_talk.gd`
-- their days in `routines.gd` + `day_shift.gd`
+- their days in `routines.gd` + `day_shift.gd`; decks that are no station (casino, criminal bases, freight line, motherships): `deck_day.gd`
 - `art/voxel/pipeline/fine_oruun.py` (their ships Cantor and Chorale), `ship_decks_oruun.py` + `stations/ship_decks_oruun.gd` (inside them); in traffic through `factions/kith_ships.gd`
 
 ## The Thessil
@@ -466,7 +470,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - gun_fx → `scene.gfx` (each gun's own muzzle blast, round, hit, recoil and reload; `MOVES`, models `gun_fx.py`)
 - gun_feel → `scene.feel` (recoil, flinches, hit marks, bullet holes, near misses, foes' gun reports; looks and sound only)
 - arc_pairs → `scene.pair` (the energy blade and shield a whole set of Relic armour wakes: `PAIRS`, blocking, cuts, throws, how they feed your gun) + giant_arts → `scene.pair.arts` (what the giants' sets do with theirs: dome, arms, leap, eruption, roots)
-- powers → `scene.might` + `powers/` (what the other whole Relic sets can do, a file a set on `power.gd`: Colossus, Minotaur (`bull`), Vector, Kestrel, Revenant, Oni, Talon, Hive carapace, Great worm)
+- powers → `scene.might` + `powers/` (what the other whole Relic sets can do, a file a set on `power.gd`: Colossus, Minotaur (`bull`), Vector, Falconer, Revenant, Oni, Thornback, Hive carapace, Great worm)
 - foe_tactics → `scene.tactics` (soldiers' bursts, reloads, pinning, flanking, falling back, shouts)
 - gear
 - crate_loot (what mission crates hold: bands, odds per tier)
@@ -583,6 +587,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - shopkeep → `scene.shopkeep` (what shopkeepers and sales reps do about you: greetings, sales, no sale, regulars, the wanted, a drawn gun)
 - exchange (halls with shops; Gallows Rock) + station_deck (inside each great station: one deck in its outside shape) + station_plans (generated) + station_layouts (each station's own, `layouts/*.json`, generated) + station_marks (landmarks, models `station_marks.py`) + shop_signs (the shops' real signs, in stations, motherships, cities and outposts; models `shop_signs.py`) + tube_deck (Concord Prime: five areas joined by a ring tube; on `station_deck`) + tube_plans (generated) + tube_rooms (what fills each area) + tube_sights (what you see on the way) + routines → `g.routines` (the stations' clock, shop hours, shifts, travellers, who you know) + day_shift → `room.day` (seen happening: keepers come and go, dock hands work, drink and go home, cleaners and guards on their rounds, streets thin out at night) + den_day + den_crowd (the same at Gallows Rock, which lives by night) + circle (two to four people who stop to talk) + neighbours (whose people somebody is: human, Oruun, Thessil) + regulars → `room.regulars` (a place's familiar faces, who say hello) + station_stores → `room.stores` (its big gun hall and armour hall: floors, moving parts, staff) + tube_map (stop picker) + tube_crowd + oruun_deck (Oruun quarter up a tower) + exchange_dock + station_shapes (generated) + base_hull (your home base from space, a roof per room; models `base_hull.py`) + base_deck (stations you own from space) + hall_depth (terraces, channels, columns, shadows)
 - shop_depth (shop stages, trenches, walls, rails)
+- local_shops (the shops, floors and stalls only one great station has)
+- wall_bays (puts the wide wall pieces and the big things outside the rooms into mission sites and stations)
 - ship_repair → `room.repair` (mending your ship by hand aboard: holes in the deck, fires, fuses, air per room, bulkhead doors) + hangar (+ sizes, hangar_kit (floor, bays, lanes per station style), bay_door, flight_deck, bay_fly)
 - lift_car (a lift you walk into) + lift_bank (a room's lifts) + lift_ride (the ride) + lift_panel (floor picker)
 - dock_lift → `room.bays` (the cargo lift in each dock's loading bay on a station deck, worked by the dock hands; your own dock's post moves your cargo)
@@ -628,6 +634,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - decor + decor_mode (decorating your ship) + base_decor (the same in your home base)
 - keepsakes (the special only one station sells: `ITEMS`, a row per system) + station_ads → `room.ads` (its painted banners on the house fronts)
 - hall_adverts (adverts, news and graffiti under a roof and along the tube)
+- hive_look (Vharr places: which grown piece stands in for each hall piece, shop names, the one human shop, the Vharr trader)
 - ship_layout
 - site_layout + site_furnish
 - site_art + dead_plans (mission sites drawn by hand: the kit, and the six deserted stations)
@@ -716,6 +723,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - orbit (roulette), redline (blackjack), meteors (craps), reels (slots): the rules alone, no scene
 - table (what every game has: the room, the cloth, dealer, your hand, chips, credits, buttons, touch) + orbit_table, redline_table, meteors_table, reels_table
 - the games are played at their tables in the hall (`stations/casino_deck` `play_at()`); chips, dice, ball, lever: `art/voxel/pipeline/casino_bits.py`
+- night_out (`g.casino.night`: the captain at the tables today, crew who ask to go); home_reels (the reel machine you can buy, on tokens)
+- its guests `stations/casino_crowd`, their hours `stations/deck_day` (kind `casino`), music `house` in `tools/score_places.py`
 - space (`g.casino.space`: where the Perihelion hangs in Ember Verge, its dock, lights and guests)
 - aboard: `stations/casino_deck` + `casino_plans`; models `art/voxel/pipeline/casino.py` (hall), `casino_out.py` (from space); stills `godot/tools/casino_table_shot.gd` (tables), `casino_shot.gd` (hall), `space_tour.gd` stops `casino`, `casino_quay`
 
