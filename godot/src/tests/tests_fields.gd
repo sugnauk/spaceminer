@@ -17,7 +17,7 @@ func _init(tests):
 	h = preload("res://src/tests/tests_missions.gd").new(tests)
 
 func suites() -> Array:
-	return [test_field_board, test_field_ground, test_settle, test_settle_defences, test_settle_people, test_settle_evac, test_settle_heavies, test_convoy_rocks, test_convoy_charge, test_convoy_ridge, test_convoy_medicine, test_convoy_missed, test_ride, test_specialists]
+	return [test_field_board, test_field_ground, test_settle, test_settle_defences, test_settle_people, test_settle_chores, test_settle_evac, test_settle_heavies, test_convoy_rocks, test_convoy_charge, test_convoy_ridge, test_convoy_medicine, test_convoy_missed, test_ride, test_specialists]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -176,6 +176,29 @@ func test_settle_defences():
 	room.interact()
 	_run(room, 4.2, func(): pass)
 	ok(float(tu.hp) == float(tu.max), "stand still by it and it works again")
+
+func test_settle_chores():
+	for sd in [0, 1]:
+		var room = _start("settle", "", {"tier": 3} if sd == 1 else {})
+		var job = room.street.job
+		var lost: Array = job.folk.filter(func(a): return room.street.nav.route(a.p, job.tn.door).is_empty() and a.p.distance_to(job.tn.door) > 30.0)
+		ok(job.folk.all(func(a): return a.has("chore")) and lost.is_empty(), "everybody has something to do before they come (%d cut off)" % lost.size())
+		var was: Array = job.folk.map(func(a): return a.p)
+		_run(room, 12.0, func(): room.player.hp = 500.0)
+		ok(range(3).any(func(i): return (job.folk[i].p as Vector2).distance_to(was[i]) > 40.0), "sacks are carried into the hall")
+		job.left = job.Chores.DOG_T - 0.1
+		_run(room, 9.0, func(): room.player.hp = 500.0)
+		ok(str(job.chores.dog.st) == "bark" and job.roads.any(func(k): return str(job.NAMES[k]) != "" and job.chores.dog.gate == job.tn.gates[k]), "the dog barks at a road they really use")
+		job.left = job.HOME_T - 0.1
+		_run(room, 10.0, func(): room.player.hp = 500.0)
+		ok(job.stage == "prep" and job.folk.filter(func(a): return str(a.st) == "in").size() >= 8, "and they are all inside before the first shot (%d)" % job.folk.filter(func(a): return str(a.st) == "in").size())
+	var room = _start("ride")
+	var job = room.street.job
+	ok(job.drivers.size() == 6, "the convoy's crew are out of their cabs")
+	_run(room, 5.0, func(): room.player.hp = 500.0)
+	job.left = 0.0
+	_run(room, 6.0, func(): room.player.hp = 500.0)
+	ok(job.drivers.is_empty() and job.stage != "set", "and climb back in when it rolls")
 
 func test_settle_people():
 	var room = _start("settle", "", {"tier": 2})
