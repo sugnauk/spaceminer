@@ -36,7 +36,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `prison`
 - `deadweight` (the Clans' mine prison: headframe, cage, rails, carts, timber, rock, scale, debt book; `vx_dw_*`, beside the old wreck pieces of that name)
 - `vharr_larder` (the Vharr prison: wax cells, feeder, scent glands, vat, the creature `vx_vl_double*`, tendons, scent glass; `vx_vl_*`, goes with `vharr_nest`)
-- `hive_halls` (what the Vharr's own halls are made of: walls, floors, shops, food, seats `vx_hh_*`; their fleet's pieces without the purple `vx_hh_md_*`, lift doors `vx_hh_lf_*`; dark plates round a deck `vx_rim_*`; goes with `hive_look.gd`)
+- `hive_halls` (what the Vharr's own halls are made of: walls, floors, shops, food, seats `vx_hh_*`; their fleet's pieces without the purple `vx_hh_md_*`, lift doors `vx_hh_lf_*`; goes with `hive_look.gd`)
 - `cargo` (all crates that move, cargo pods, cargo and loader drones, loader robot)
 - `freight` (the towed containers and the freight yard)
 - `base_depth` (base, hangar and claim depth)

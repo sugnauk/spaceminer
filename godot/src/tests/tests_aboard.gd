@@ -110,9 +110,7 @@ func test_decks():
 		for m in room.deck.marks:
 			if str(m[0]) in ["home", "stall", "pod"]:
 				ok(ResourceLoader.exists("res://assets/voxel/%s.png" % room.md("%s_%d" % [m[0], int(m[4])])), "%s: %s %d is there" % [id, m[0], int(m[4])])
-		if room.deck.outside.has("rim"):
-			ok(ResourceLoader.exists("res://assets/voxel/%s.png" % room.deck.outside.plate), "%s: its hull plate is there" % id)
-		for k in range(int(room.deck.outside.get("pieces", 0))):
+		for k in range(int(room.deck.outside.pieces)):
 			ok(ResourceLoader.exists("res://assets/voxel/%s_%d.png" % [room.deck.outside.model, k]), "%s: hull piece %d is there" % [id, k])
 		ok(room.crowd.npcs.size() > 10, "%s: there are people about" % id)
 	_off()

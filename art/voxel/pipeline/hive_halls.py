@@ -933,41 +933,6 @@ def bar():
     return lit(m, (-20, 3), (0, 3), (20, 3))
 
 
-# -------------------------------------------------------- what lies round a deck
-
-
-def hull(k):
-    """Shell plates three tiles by three, at the scale of the rooms."""
-    n_ = 48
-    m = new(n_, n_, 9)
-    X, Y, Z = grid(m)
-    n = loop(m, 16, 221, 48.0)
-    v = _wrap(n_ * 2, 26, 222)[:, :, None]
-    a = np.mod(X / 12.0 + 0.5 * np.mod(np.floor((Y + 24) / 8.0), 2), 1.0) - 0.5
-    row = np.mod(Y + 24 + 7.0 * a * a * 2, 8.0) / 8.0
-    h = 2.0 + 2.6 * (1 - row) + 2.0 * v
-    on = Z < h
-    m.fill(on, "umbra_black")
-    m.fill(on & (n > 0.56), "vn_shell")
-    m.fill(on & (row < 0.10) & (Z > h - 1), "vn_shell2")
-    m.fill(on & (row > 0.92) & (Z > h - 1) & (v > 0.52), "vn_deep")
-    rnd = random.Random(230 + k)
-    if k == 1:
-        for _ in range(3):
-            x, y = rnd.uniform(-16, 16), rnd.uniform(-16, 16)
-            blob(m, (x, y, 3), (4.4, 4.4, 4.2), "vn_flesh2", 0.3, 231)
-            blob(m, (x, y, 5.6), (2.0, 2.0, 2.0), "vn_deep")
-    elif k == 2:
-        tube(m, curve((-21, -8, 3), (0, 14, 7), (21, -6, 3), 14), 2.2, "vn_flesh2", 1.4)
-    elif k == 3:
-        for i in range(4):
-            tube(m, curve((-15 + i * 10, 6, 2), (-14 + i * 10, 2, 8), (-12 + i * 10, -8, 5)), 1.8, "vn_shell2", 0.6)
-    return m
-
-
-also("hull", hull, 4)
-
-
 # ------------------------------------------------ what holds goods, overgrown
 
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../godot/assets/voxel")
@@ -1086,45 +1051,6 @@ for _s in FLEET:
 
 for _s in ["back", "front"] + ["door_%d" % i for i in range(6)]:
     MODELS["vx_hh_lf_" + _s] = lambda s=_s: dyed("lf_hive_" + s)
-
-
-def dim(nm, k=0.42):
-    """A roof plate for what lies outside a deck (deck_room.gd _lay_rim): near black, its lamps out."""
-    if nm.startswith("vx_hh_"):
-        m = MODELS[nm]()
-        m.anchors, m.parts = {}, {}
-        s = m.g
-    else:
-        with open(os.path.join(SRC, nm + ".json")) as f:
-            man = json.load(f)
-        a = np.asarray(Image.open(os.path.join(SRC, nm + ".png")).convert("RGBA"))
-        w, d, p = man["w"], man["depth"], man["pad"]
-        s = np.stack([np.where(a[:, w * (1 + z):w * (2 + z), 3] > 0, a[:, w * (1 + z):w * (2 + z), 0], 0) for z in range(d)], axis=2)
-        s = s[p:-p, p:-p][::-1].transpose(1, 0, 2)
-        if float(man.get("fine", 1.0)) >= 1.0:
-            s = s.repeat(2, 0).repeat(2, 1).repeat(2, 2)
-        m = new(s.shape[0] / 2, s.shape[1] / 2, s.shape[2] / 2)
-    from voxlib import BOOK0, BOOK_NO
-    pal = np.asarray(Image.open(os.path.join(SRC, "palette.png")).convert("RGB")).astype(float)
-    row = BOOK_NO["nest"] * 2
-    free = [i for i in range(1, BOOK0) if pal[1, i, 0] <= 8 and pal[0, i].sum() > 0 and np.ptp(pal[0, i]) < 26]      # greys: no colour out there
-    out = np.zeros(s.shape, np.uint8)
-    for i in np.unique(s):
-        if i:
-            own = BOOK0 <= i < BOOK0 + 32
-            c = pal[row if own else 0, i]
-            if pal[row + 1 if own else 1, i, 0] > 24:
-                c = c * 0.45
-            c = (c * 0.5 + c.mean() * 0.5) * k
-            out[s == i] = min(free, key=lambda j: ((pal[0, j] - c) ** 2).sum())
-    m.g[:] = out
-    return m
-
-
-for _k in range(5):
-    _v = "" if _k == 0 else "_v%d" % (_k + 1)
-    MODELS["vx_rim_hive" + _v] = lambda v=_v: dim("vx_hh_dome" + v)
-    MODELS["vx_rim_clan" + _v] = lambda v=_v: dim("vx_sm_roof" + v + "_clan")
 
 
 @model("gantry")
