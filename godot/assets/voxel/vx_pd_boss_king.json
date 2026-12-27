@@ -1,10 +1,10 @@
 {
  "name": "vx_pd_boss_king",
  "voxel": 1.5,
- "w": 86,
- "h": 64,
+ "w": 72,
+ "h": 72,
  "pad": 1,
- "depth": 114,
+ "depth": 111,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

@@ -1,8 +1,8 @@
 {
  "name": "vx_pd_outlaw",
  "voxel": 1.5,
- "w": 62,
- "h": 62,
+ "w": 72,
+ "h": 72,
  "pad": 1,
  "depth": 43,
  "volume_atlas": true,

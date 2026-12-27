@@ -1,10 +1,10 @@
 {
  "name": "vx_gb_trophy_nebula",
  "voxel": 1.5,
- "w": 144,
- "h": 132,
+ "w": 122,
+ "h": 130,
  "pad": 1,
- "depth": 96,
+ "depth": 87,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

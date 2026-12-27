@@ -52,7 +52,7 @@ const FLAGS_V := [14.0, 30.0, 46.0]
 ## The stands: model, its scale, how high its top is (voxels), the figure's scale, what stops you (units), its light: tiles, colour, strength.
 const STANDS := {"space": ["vx_pd_space", 1.0, 17.0, 0.95, Vector2(96, 56), 2.4, Color(0.75, 0.88, 1.0), 1.0],
 	"planet": ["vx_gb_trophy_stand", 0.95, 22.8, 0.95, Vector2(76, 50), 2.3, Color(1.0, 0.92, 0.8), 0.9],
-	"outlaw": ["vx_pd_outlaw", 1.0, 21.0, 1.0, Vector2(36, 32), 1.7, Color(1.0, 0.82, 0.58), 1.1],
+	"outlaw": ["vx_pd_outlaw", 1.0, 21.0, 1.0, Vector2(44, 40), 1.7, Color(1.0, 0.82, 0.58), 1.1],
 	"captain": ["vx_pd_", 1.0, 21.0, 1.0, Vector2(108, 82), 3.4, Color(1.0, 0.95, 0.86), 1.2]}
 const GLASS := Vector2(9.2, 6.4)                    # half the round middle, in tiles (pedestals.py WELL)
 const RING := Vector2(12.2, 9.4)                    # where the giants of space stand round it

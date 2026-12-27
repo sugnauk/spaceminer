@@ -2,7 +2,7 @@
  "name": "vx_pd_boss_dax",
  "voxel": 1.5,
  "w": 72,
- "h": 70,
+ "h": 72,
  "pad": 1,
  "depth": 92,
  "volume_atlas": true,

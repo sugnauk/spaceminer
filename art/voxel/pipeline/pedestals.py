@@ -80,23 +80,23 @@ OUT_H = 21
 
 def outlaw():
     h = OUT_H
-    m = finer.Model(30, 30, h + 2)
+    m = finer.Model(35, 35, h + 2)
     m.soft = False
     a, b, lip, glow = "bark2", "bark", "brass", "lamp_amber"
-    m.block(-13, -13, 0, 13, 13, 1.5, "gunmetal2", 2)
-    m.block(-12, -12, 1.5, 12, 12, 3, lip, 2)
-    m.block(-9.5, -9.5, 3, 9.5, 9.5, h - 4, a, 1.5)
+    m.block(-15.6, -15.6, 0, 15.6, 15.6, 1.5, "gunmetal2", 2)
+    m.block(-14.6, -14.6, 1.5, 14.6, 14.6, 3, lip, 2)
+    m.block(-12.1, -12.1, 3, 12.1, 12.1, h - 4, a, 1.5)
     n = finer.noise3(m.g.shape, 14, 5)
     X, Y, Z = m._grid()
     m.fill((m.g == V.M[a]) & (np.sin(X * 1.6 + n * 5) > 0.45), b)           # upright grain
     for s in (-1, 1):                                    # a brass strip up each corner
         for t in (-1, 1):
-            m.block(s * 9.4 - 0.9, t * 9.4 - 0.9, 3, s * 9.4 + 0.9, t * 9.4 + 0.9, h - 4, lip, 0.8)
-    m.block(-11, -11, h - 4, 11, 11, h - 3.5, glow, 2)
-    m.block(-12.5, -12.5, h - 3.5, 12.5, 12.5, h - 0.5, "gunmetal2", 2.5)
-    m.block(-12.5, -12.5, h - 1, 12.5, 12.5, h, lip, 2.5)
-    m.block(-11.7, -11.7, h - 1, 11.7, 11.7, h, "smoke_dark", 2.2)
-    plate(m, -9.4, 8, 6.2, 5.5)
+            m.block(s * 12 - 0.9, t * 12 - 0.9, 3, s * 12 + 0.9, t * 12 + 0.9, h - 4, lip, 0.8)
+    m.block(-13.6, -13.6, h - 4, 13.6, 13.6, h - 3.5, glow, 2)
+    m.block(-15.1, -15.1, h - 3.5, 15.1, 15.1, h - 0.5, "gunmetal2", 2.5)
+    m.block(-15.1, -15.1, h - 1, 15.1, 15.1, h, lip, 2.5)
+    m.block(-14.3, -14.3, h - 1, 14.3, 14.3, h, "smoke_dark", 2.2)
+    plate(m, -12, 8, 6.2, 5.5)
     return m
 
 
@@ -243,7 +243,7 @@ for _k in museum.STYLES:
 
 # ------------------------------------------------------------- the outlaws
 
-HALF = (11.0, 11.0)
+HALF = (13.6, 13.6)
 U = 1.5                                                  # units of the game to a voxel, as poses are written
 
 
@@ -282,32 +282,45 @@ SCENE = {
 }
 
 
-def lay(f, name, x, y, size, turn=0.0, up=0.0):
-    """A thing out of their lair on the slab, size times as big as in the fight."""
+def lay(f, half, name, x, y, size, turn=0.0, up=0.0):
+    """A thing out of their lair on the slab, size times as big as in the fight, and all of it on the slab."""
+    if half == HALF:
+        x, y = x * 1.24, y * 1.24
     a, q = np.radians(turn), U * size / (f.k * U)
     c, s = np.cos(a) * q, np.sin(a) * q
-    f.put(name, (x / f.k, y / f.k, up / f.k), [c, s, 0], [-s, c, 0], [0, 0, q], (0, 0, 0), None, -1e5, 1e5)
+    f.mid[:] = 0
+    was = f.g.copy()
+    for _ in range(2):
+        f.g[:] = 0
+        f.put(name, (x / f.k, y / f.k, up / f.k), [c, s, 0], [-s, c, 0], [0, 0, q], (0, 0, 0), None, -1e5, 1e5)
+        at = []
+        for on, ax, h in zip(((f.g > 0).any((1, 2)), (f.g > 0).any((0, 2))), f.axes(), half):
+            ax = ax[on]
+            at.append(max(0.4 - h - ax[0], 0) + min(h - 0.4 - ax[-1], 0))
+        x, y = x + at[0], y + at[1]
+    f.g[:] = np.where(was > 0, was, f.g)
 
 
 def boss(who, poses):
     (base, tones, cut, seam), k, things = SCENE[who]
     big = who in ("holt", "kell", "sketh")
-    f = trophies.Figure(k, (56, 46, 68) if big else (50, 46, 62), (0, 0), 3.0)
+    half = (18.5, 14.0) if big else HALF
+    f = trophies.Figure(k, (60, 60, 68) if big else (56, 60, 62), (0, 0), 3.0)
+    path = os.path.join(poses, who + ".json")
     if who == "sketh":                                   # one model: they never had a fight body of parts
         a = np.radians(70)
         c, s = np.cos(a) * U, np.sin(a) * U
-        f.put("vx_vh_sketh", (0, 0, 0), [c, s, 0], [-s, c, 0], [0, 0, U], (0, 0, 0), None, -1e5, 1e5)
-        f.beast = f.g > 0
+        f.fitted(lambda: f.put("vx_vh_sketh", (0, 0, 0), [c, s, 0], [-s, c, 0], [0, 0, U], (0, 0, 0), None, -1e5, 1e5), half)
     elif who in PLANTED:
-        planted(f, os.path.join(poses, who + ".json"), *PLANTED[who])
+        f.fitted(lambda: planted(f, path, *PLANTED[who]), half)
     else:
-        f.pose(os.path.join(poses, who + ".json"))
+        f.pose(path, half)
     if who == "king":
         court(f)
     for t in things:
-        lay(f, *t)
-    ground(f, base, tones, cut, 21 + len(who), (18.5, 14.0) if big else HALF, seam)
-    return f.done()
+        lay(f, half, *t)
+    ground(f, base, tones, cut, 21 + len(who), half, seam)
+    return f.done(half)
 
 
 PLANTED = {"king": ("vx_king_sword", (-0.06, -0.10, -0.99)), "kell": ("vx_kell_hammer", (-0.16, -0.06, 0.98))}

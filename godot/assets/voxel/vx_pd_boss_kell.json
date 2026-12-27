@@ -1,8 +1,8 @@
 {
  "name": "vx_pd_boss_kell",
  "voxel": 1.5,
- "w": 108,
- "h": 80,
+ "w": 96,
+ "h": 74,
  "pad": 1,
  "depth": 107,
  "volume_atlas": true,

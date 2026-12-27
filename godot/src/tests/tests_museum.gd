@@ -19,7 +19,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_museum_record, test_museum_pay, test_museum_steps, test_museum_outlaws, test_museum_progress, test_museum_hall, test_museum_visitors, test_museum_outside, test_base_robots]
+	return [test_museum_record, test_museum_pay, test_museum_steps, test_museum_outlaws, test_museum_stands, test_museum_progress, test_museum_hall, test_museum_visitors, test_museum_outside, test_base_robots]
 
 func _setup():
 	g.S = g.new_state(true)
@@ -199,6 +199,27 @@ func test_museum_outlaws():
 	ok(room.museum.stands.filter(func(e): return e[0] == "captains").map(func(e): return e[1]) == ["holt"], "the one you beat has the place at the top")
 	g.exchange._unmount()
 	t.fresh()
+
+## Nothing hangs off its pedestal: a figure stays over the slab it stands on, but for what is up in the air at the back.
+func test_museum_stands():
+	var off: Array = []
+	for m in g.museum.ids("giants").map(func(k): return str(g.museum.about("giants", k).model)) + g.museum.ids("outlaws").map(func(k): return "vx_pd_boss_" + k) + g.museum.ids("captains").map(func(k): return "vx_pd_boss_" + k):
+		var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voxel/%s.json" % m))
+		var sheet := Image.load_from_file(ProjectSettings.globalize_path("res://assets/voxel/%s.png" % m))
+		var w := int(info.w)
+		var slab := Rect2i()
+		var all := Rect2i()
+		for z in range(int(info.depth)):
+			var r := sheet.get_region(Rect2i(w * (z + 1), 0, w, int(info.h))).get_used_rect()
+			if not r.has_area():
+				continue
+			if not slab.has_area():
+				slab = r
+				all = r
+			all = all.merge(r)
+		if all.position.x < slab.position.x - 2 or all.end.x > slab.end.x + 2 or all.end.y > slab.end.y + 2:
+			off.append(m)
+	ok(off.is_empty(), "every figure stays on its stand %s" % str(off))
 
 ## Every hull, story and kind of work has its place, and they show how far you are.
 func test_museum_progress():
