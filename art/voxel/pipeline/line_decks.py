@@ -1511,11 +1511,10 @@ def sickbed(blanket="blue2", full=False):
     m.block(-15, -29, 11, 15, 27, 15, BODY, 1.5)
     m.block(-11.5, 14, 15, 11.5, 25, 18.5, "ivory2", 2)                      # the pillow, slept in
     m.ellipsoid((0, 19.5, 19), (7.5, 3.6, 1.4), 0)
-    n = F.noise3((m.sx, m.sy, 2), 26, 5 if full else 9)[:, :, 0]
-    fold = np.abs(np.sin(X * 0.3 + Y * 0.12 + 4 * n))
     lie = 1.9 * np.exp(-((X + 1) / 7) ** 2) * (np.clip((Y + 28) / 8, 0, 1) if full else 0)      # somebody under it
-    m.col((np.abs(X) < 16) & (Y > -30) & (Y < 6), 12, 16 + 0.9 * (fold > 0.35) + lie, blanket)
-    m.col((np.abs(X) < 15.5) & (Y > -29.5) & (Y < 5) & (fold < 0.09), 15, 16.2 + lie, dark_)
+    m.col((np.abs(X) < 16) & (Y > -30) & (Y < 6), 12, 16.5 + lie, blanket)
+    for crease in (np.abs(X + 5.25) < 0.3, np.abs(X - 5.25) < 0.3, np.abs(Y + 9.25) < 0.3):       # it came folded in six
+        m.paint_top(crease & (np.abs(X) < 15.5) & (Y > -29.5) & (Y < 5), dark_, 0.5)
     m.col((np.abs(X) < 16) & (Y > 5) & (Y < 9.5), 12, 17.5 + lie, "ivory2")                      # the sheet, turned down
     m.col((np.abs(X) < 16) & (Y > 5) & (Y < 5.7), 12, 17.5 + lie, BODY2)
     for y in (-22, -20):

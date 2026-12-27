@@ -172,7 +172,7 @@ class Model(voxlib.Model):
         if self.soft:
             self.soften()
         top = max(2, int(self.heights().max())) + 1                  # one empty layer over the roof, or it draws dark
-        self.g = np.pad(self.g, ((0, 0), (0, 0), (0, 1)))[:, :, :top]
+        self.g = np.pad(self.g, ((0, 0), (0, 0), (0, 2)))[:, :, :top]
         self.sz = top
         if (self.sx + 2 * pad) * (top + 1) > MAX_SHEET:
             raise SystemExit("%s: %d x %d layers is wider than %d" % (name, self.sx, top, MAX_SHEET))

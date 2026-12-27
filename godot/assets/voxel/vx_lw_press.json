@@ -1,11 +1,32 @@
 {
  "name": "vx_lw_press",
  "voxel": 1.5,
- "w": 66,
- "h": 46,
+ "w": 128,
+ "h": 78,
  "pad": 1,
- "depth": 92,
+ "depth": 77,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_lw_press",
+   0.75,
+   1.5,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_lw_press_c1",
+   2.625,
+   -2.25,
+   55.5,
+   0.0005
+  ]
+ ],
+ "whole": [
+  130,
+  82
+ ]
 }
