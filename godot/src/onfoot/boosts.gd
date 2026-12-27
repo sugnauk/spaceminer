@@ -17,7 +17,7 @@ extends RefCounted
 
 const ITEMS := {
 	"rush": {"name": "Rush", "kind": "stim", "price": 180, "secs": 60.0, "spd": 0.20, "free_sprint": true, "col": "#5fe0ff"},
-	"redline": {"name": "Redline", "kind": "stim", "price": 260, "secs": 45.0, "dmg": 0.20, "col": "#ff5a4a"},
+	"redline": {"name": "Fury", "kind": "stim", "price": 260, "secs": 45.0, "dmg": 0.20, "col": "#ff5a4a"},
 	"ironskin": {"name": "Ironskin", "kind": "stim", "price": 260, "secs": 45.0, "cut": 0.25, "col": "#ffcf4a"},
 	"steady": {"name": "Steadyhand", "kind": "stim", "price": 200, "secs": 60.0, "reload": 0.30, "spread": 0.30, "col": "#8fe07a"},
 	"sidestep": {"name": "Sidestep", "kind": "stim", "price": 160, "secs": 120.0, "stam_rate": 1.0, "col": "#c9a6ff"},
