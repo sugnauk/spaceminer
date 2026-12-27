@@ -89,7 +89,6 @@ const OWN_TOUGH := 2.2         # and what those find a line ship's toughness to 
 ## The sim counts strength, not whose hulls: this evens out the Vharr's heavier
 ## guns and Concord shields between line ships, so equal strengths fight even.
 const QUAL := {"vharr": 0.7, "concord": 0.95}
-const FIELD := Vector2(-2800.0, -600.0)   # the middle, from the station (0, 0)
 const OUT := Vector2(-1.0, 0.0)        # the attackers' side
 const NEAR := 2600.0                   # this close to the middle, the battle is live
 const FAR := 4200.0                    # further out than this, you have left it
@@ -669,6 +668,8 @@ func may_missile(s: Dictionary) -> bool:
 	if msl_t > 0.0:
 		return false
 	var d: float = (s.p as Vector2).distance_to(g.S.player)
+	if d > DUEL_R * g.bfields.sight():
+		return false
 	if msl_id < 0 or g.combat.find(g.world(), msl_id).is_empty():
 		msl_id = int(s.id) if d < DUEL_R else -1
 	elif int(s.id) == msl_id and d > DUEL_R:

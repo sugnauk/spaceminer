@@ -31,6 +31,7 @@ const Blasts := preload("res://src/art/blasts.gd")
 
 const PARTS := ["tgun", "tbay"]
 const FLEETS := ["concord", "vharr", "rust"]
+const FAR_HULKS := [Vector2(-820.0, -430.0), Vector2(820.0, 430.0)]     # a ship graveyard has these as well
 const ALONG := [560.0, 450.0, 360.0]   # how far its own side of the middle, by phase
 const ASIDE := 590.0                   # and out on its flank
 const CREEP := 9.0
@@ -504,8 +505,7 @@ func hulks(e: Dictionary) -> Array:
 	var r := RandomNumberGenerator.new()
 	r.seed = 400 + int(e.id) * 31
 	var out: Array = []
-	if not str(e.get("field", "graves")) == "graves":
-		return out
+	var graves: bool = g.bfields.has(e, "graves") or not e.has("land")
 	var flip := 1.0 if r.randf() < 0.5 else -1.0
 	var siege := big(e)
 	for i in range(1 if siege else 2):
@@ -513,6 +513,11 @@ func hulks(e: Dictionary) -> Array:
 		var side := -1.0 if i == 1 else 1.0
 		var q := Vector2(-1250.0, 640.0 * g.msiege.flank(e)) if siege else Vector2(r.randf_range(-260.0, 260.0), side * flip * r.randf_range(560.0, 680.0))
 		out.append({"name": ["vx_warhulk", "vx_warhulk_b"][(i + r.randi()) % 2], "p": (e.p as Vector2) + q, "a": r.randf_range(-0.7, 0.7) + (PI if r.randf() < 0.5 else 0.0)})
+	if not siege and not graves:
+		return []
+	if not siege and e.has("land"):
+		for q in FAR_HULKS:
+			out.append({"name": ["vx_warhulk", "vx_warhulk_b"][r.randi() % 2], "p": (e.p as Vector2) + q + Vector2(r.randf_range(-90.0, 90.0), r.randf_range(-70.0, 70.0)), "a": r.randf() * TAU})
 	return out
 
 ## You are over a dead hull: hits are halved and nothing gets a missile lock.

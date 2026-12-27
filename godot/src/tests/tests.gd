@@ -92,6 +92,7 @@ func fresh():
 		g.bgoals.rng.seed = 6666   # battle objectives
 		g.bgoals.clear()
 		g.bmoves.clear()
+		g.bfields.clear()
 		g.titans.rng.seed = 7171
 		g.titans.clear()
 		g.msiege.clear()

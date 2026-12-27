@@ -156,6 +156,7 @@ func open(si: int) -> Dictionary:
 	var tier: int = g.universe.fit_tier(clampi(Tiers.for_rank(g.pay.flying_rank()) + 1, 1, Tiers.COUNT - 1), si)
 	var e := {"id": id, "si": si, "wi": wi, "p": p, "att": att, "def": def, "foe": foe, "ally": def if foe == att else att,
 		"tier": tier, "until": now() + EVENT_TIME, "start": now(), "kills": 0, "bonds": 0.0, "joined": false}
+	g.bfields.give(e)
 	c.pace = PACE
 	c.ev = id
 	st().list.append(e)
@@ -176,9 +177,11 @@ func open_arc(wi: int, str_v: float, str_c: float, att := "vharr", def := "conco
 	var id := int(st().next_id)
 	st().next_id = id + 1
 	var si: int = g.db.system_of(wi)
-	var e := {"id": id, "si": si, "wi": wi, "p": g.battle.FIELD, "att": att, "def": def, "foe": att, "ally": def,
+	var e := {"id": id, "si": si, "wi": wi, "p": Vector2.ZERO, "att": att, "def": def, "foe": att, "ally": def,
 		"tier": clampi(Tiers.for_rank(g.pay.flying_rank()) + 1, 1, Tiers.COUNT - 1), "until": now() + EVENT_TIME, "start": now(), "kills": 0, "bonds": 0.0,
 		"joined": true, "arc": {att: str_v, def: str_c}}
+	g.bfields.give(e)
+	e.p = e.spot
 	st().list.append(e)
 	return e
 
@@ -328,6 +331,8 @@ func close(e: Dictionary, win := ""):
 	g.battle.pause(e)
 	g.msiege.on_close(e, win)
 	e.done = true
+	if e.has("bt") and not e.has("arc"):
+		g.bfields.moved_on(int(e.si))
 	var k := str(e.si)
 	var c: Dictionary = gs().contested.get(k, {})
 	if not c.is_empty() and int(c.get("ev", -1)) == int(e.id):
@@ -460,6 +465,7 @@ func step(dt: float):
 	var here := event_at(wi)
 	if not here.is_empty():
 		g.battle.step(here, dt)
+	g.bfields.step(here, dt)
 	tick += dt
 	if tick < 1.0:
 		return
@@ -538,7 +544,7 @@ func entries(app) -> Array:
 				name_of(ee) if ee.joined else "%s: join the %s" % [name_of(ee), side_name(ee, sd)], "%sx bonds + victory bonus" % str(EVENT_MULT),
 				"Fleet battle · %s" % ("waiting for you" if ee.has("arc") else clock(ee) + " left"), bool(ee.joined))
 			en.tier = int(ee.tier)
-			_battle_entry(en, int(ee.wi), sd, foe)
+			_battle_entry(en, int(ee.wi), sd, foe, ee)
 			en.desc = "The %s are attacking the %s at %s, fleet against fleet. You fight in the %s line. Every ship you finish off pays %sx a combat bond and weakens the %s; break them for a victory bonus and standing with the %s. %d kills so far." % [
 				side_name(ee, str(ee.att)), side_name(ee, str(ee.def)), g.battle.place(ee), side_name(ee, sd), str(EVENT_MULT), side_name(ee, foe), side_name(ee, sd), int(ee.kills)] + g.msiege.note(ee)
 			var w := int(ee.wi)
@@ -551,9 +557,9 @@ func entries(app) -> Array:
 			out.append(en)
 	return out
 
-func _battle_entry(en: Dictionary, wi: int, side: String, foe: String):
+func _battle_entry(en: Dictionary, wi: int, side: String, foe: String, e := {}):
 	en.log = "event"
-	en.where = "%s, at the battle line off the station" % g.jobs.place(wi)
+	en.where = "%s, at the battle line out in %s" % [g.jobs.place(wi), g.bfields.title(e) if e.has("land") else g.bfields.title_at(wi, e.has("story"))]
 	en.fac = side
 	en.jumps = g.jobs.jumps(int(g.S.current), wi)
 	en.sway = "Helps %s · Hurts %s" % [fac_short(side), fac_short(foe)]

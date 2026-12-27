@@ -11,7 +11,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_roster, test_roam, test_encounter_and_flee, test_wingman_and_hideout, test_capture, test_trail_and_tips, test_laurels,
-		test_event_from_battle, test_event_fight, test_battle_lost, test_battle_pay, test_battle_safe_line, test_battle_pod, test_battle_pod_home, test_battle_call, test_battle_goals, test_capital_duel, test_battle_moves, test_titans, test_trench_run, test_wreck_field, test_war_ranks, test_war_charge, test_ultimates, test_commander_lance, test_ult_chord, test_event_pace, test_board_entries]
+		test_event_from_battle, test_event_fight, test_battle_lost, test_battle_pay, test_battle_safe_line, test_battle_pod, test_battle_pod_home, test_battle_call, test_battle_goals, test_capital_duel, test_battlefields, test_battle_moves, test_titans, test_trench_run, test_wreck_field, test_war_ranks, test_war_charge, test_ultimates, test_commander_lance, test_ult_chord, test_event_pace, test_board_entries]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -645,12 +645,80 @@ func test_wreck_field():
 	var q = g.titans
 	g.battle.step(e, 0.05)
 	ok(not q.has(e) and g.titans.hud(e).is_empty(), "wrecks: no titans in a border clash")
+	e.land = ["storm"]
+	ok(q.hulks(e).is_empty(), "wrecks: none in a plain storm")
+	e.land = ["graves"]
 	var hs: Array = q.hulks(e)
-	ok(hs.size() == 2 and str(hs) == str(q.hulks(e)), "wrecks: two dead hulls, always the same")
+	ok(hs.size() == 4 and str(hs) == str(q.hulks(e)), "wrecks: a graveyard's dead hulls, always the same")
 	g.S.player = hs[0].p
 	ok(q.cover() and g.battle.hit_k() < g.battle.HIT_K[clampi(g.pay.flying_rank(), 0, g.battle.HIT_K.size() - 1)], "wrecks: cover over a hull halves hits")
-	g.S.player = e.p
+	g.S.player = e.p + Vector2(1900, 0)
 	ok(not q.cover(), "wrecks: none in the open")
+
+func test_battlefields():
+	t.fresh()
+	var f = g.bfields
+	# a place for every system's battles, clear of what is there
+	var near := INF
+	var tight: Array = []
+	var few: Array = []
+	for si in range(g.db.systems.size()):
+		var wi: int = g.gevents.battle_planet(si)
+		if wi < 0:
+			continue
+		var all: Array = []
+		for n in range(8):
+			if not f.spot(wi, n) in all:
+				all.append(f.spot(wi, n))
+		if all.size() < 3:
+			few.append(str(g.db.systems[si].name))
+		var rg: Dictionary = g.rocks.ring(wi)
+		for p in all:
+			near = minf(near, (p as Vector2).length())
+			var d: float = p.distance_to(rg.c)
+			if d > float(rg["in"]) - 1500.0 and d < float(rg.out) + 1500.0 or g.universe.sites(wi).any(func(x): return (x.p as Vector2).distance_to(p) < 2900.0):
+				tight.append([str(g.db.systems[si].name), p])
+	ok(near > 5400.0, "battlefields: far from the station (nearest %d)" % int(near))
+	ok(tight.is_empty(), "battlefields: clear of belts and sites %s" % str(tight.slice(0, 3)))
+	ok(few.is_empty(), "battlefields: a few in every system %s" % str(few))
+	ok(f.land(0, 0) != f.land(0, 1) and f.spot(0, 0) != f.spot(0, 1), "battlefields: the next battle is somewhere else")
+	# among asteroids
+	var e := _at_line(false)
+	var w: Dictionary = g.S.worlds[int(e.wi)]
+	f.clear()
+	e.land = ["rocks"]
+	g.gevents.step(0.05)
+	g.gevents.step(0.05)
+	var rocks: Array = w.rocks.filter(func(r): return r.has("bf"))
+	ok(rocks.size() > 15, "battlefields: rocks (%d)" % rocks.size())
+	var r: Dictionary = rocks[0]
+	var side := Vector2(float(r.size) + 60.0, 0.0)
+	ok(f.stop(r.p - side, r.p + side) != Vector2.INF and f.stop(r.p + side, r.p + side * 1.05) == Vector2.INF, "battlefields: a rock stops shots")
+	ok(f.round_rocks(r.p - side * 1.5, r.p + side * 2.0, 20.0) != r.p + side * 2.0, "battlefields: ships steer round")
+	var was: Vector2 = r.p
+	var inside := 0
+	for i in range(300):
+		g.sim_step(0.05, false)
+		g.S.flag_hp = g.combat.flag_max()
+		for s in g.battle.ships(e):
+			if not s.has("goal") and not s.has("inb") and not s.has("duel"):
+				for k in rocks:
+					if (k.p as Vector2).distance_to(s.p) < float(k.size) * 0.7:
+						inside += 1
+	ok((r.p as Vector2).distance_to(was) < 1.0, "battlefields: the rocks stay put")
+	ok(inside < 20, "battlefields: nobody flies through them (%d)" % inside)
+	# the storm
+	f.clear()
+	ok(not w.rocks.any(func(x): return x.has("bf")), "battlefields: gone with the battle")
+	e.land = ["storm"]
+	g.S.player = e.p
+	for i in range(1200):
+		f.step(e, 0.05)
+	ok(f.hits > 0, "battlefields: lightning strikes ships (%d in a minute)" % f.hits)
+	ok(f.sight() < 1.0, "battlefields: locks are short in a storm")
+	g.S.player = e.p + Vector2(9000, 0)
+	f.step(e, 0.05)
+	ok(f.cur.is_empty(), "battlefields: left behind when you fly off")
 
 func test_battle_moves():
 	var e := _at_line()

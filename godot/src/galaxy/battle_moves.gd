@@ -43,6 +43,7 @@ const SHELL_REACH := 1.45              # of a big ship's gun range
 const SHELL_V := 330.0
 const RELOAD := {"medium": 2.2, "heavy": 3.4, "capital": 4.2}
 const ROUNDS := {"medium": 1, "heavy": 2, "capital": 3}
+const SEE_T := 0.25                    # seconds between looks for a rock in the line of fire
 const SPREAD := 26.0                   # a gunner's error at full range
 const SHELLS := 40                     # in the air at once
 const BOW := 0.45                      # a heavy ship's guns don't bear this near bow or stern
@@ -152,12 +153,15 @@ func fly(e: Dictionary, w: Dictionary, s: Dictionary, at: Vector2, dt: float) ->
 func glide(s: Dictionary, m: Dictionary, to: Vector2, dt: float, k: float, nimble := 1.0):
 	var size: String = g.dogfight.size_of(s)
 	var turn: float = nimble * float(g.dogfight.TURN.get(size, 2.0)) * float(NIMBLE.get(size, 1.0))
+	var hull: Vector2 = g.dogfight.half(s)
+	var r := minf(hull.x, hull.y) * 0.9 if int(s.get("row", 0)) == 0 else (hull.x + hull.y) * 0.5
+	to = g.bfields.round_rocks(s.p, to, r)
 	var a := float(s.a)
 	a += clampf(wrapf((to - s.p).angle() - a, -PI, PI), -turn * dt, turn * dt)
 	s.a = a
 	var spd: float = float(g.combat.cls(str(s.cls)).spd) * k * lerpf(0.35, 1.0, g.combat.esub(s, "engines"))
 	m.v = (m.v as Vector2).lerp(Vector2.from_angle(a) * spd, minf(1.0, dt * float(DRIFT.get(size, 2.0))))
-	s.p = (s.p as Vector2) + (m.v as Vector2) * dt
+	s.p = g.bfields.keep_out((s.p as Vector2) + (m.v as Vector2) * dt, r)
 
 func way(o: Dictionary) -> Vector2:
 	return st[int(o.id)].v if st.has(int(o.id)) else g.dogfight.vel(o)
@@ -395,13 +399,22 @@ func beam_k(s: Dictionary, t: Dictionary) -> float:
 		return 1.0
 	if _shells_at(s, t):
 		return 0.0
+	var m: Dictionary = state(s)
 	if int(s.row) > 0:
-		return 1.0                 # its small turrets reach all round
-	var m: Dictionary = st.get(int(s.id), {})
+		return 1.0 if _open(s, t, m) else 0.0      # its small turrets reach all round
 	if str(m.get("m", "")) == "break":
 		return 0.0
 	var off := absf(wrapf(((t.p as Vector2) - (s.p as Vector2)).angle() - float(s.a), -PI, PI))
-	return BEAM_K if off < (RAKE if str(m.get("m", "")) == "strafe" else CONE) else 0.0
+	return BEAM_K if off < (RAKE if str(m.get("m", "")) == "strafe" else CONE) and _open(s, t, m) else 0.0
+
+## No rock between s and t: looked at a few times a second.
+func _open(s: Dictionary, t: Dictionary, m: Dictionary) -> bool:
+	if not g.bfields.rocky():
+		return true
+	if float(g.time) - float(m.get("saw", -9.0)) > SEE_T:
+		m.saw = float(g.time)
+		m.clear_to = g.bfields.stop(s.p, t.p) == Vector2.INF
+	return bool(m.clear_to)
 
 ## Its heavy guns, once they are loaded and bear (fleet_battle.ai).
 func volley(w: Dictionary, s: Dictionary, dt: float):
@@ -429,8 +442,13 @@ func volley(w: Dictionary, s: Dictionary, dt: float):
 	for i in range(n):
 		var a: Vector2 = (s.p as Vector2) + fwd * h.x * (0.5 * (i - (n - 1) * 0.5)) + to.normalized() * h.y * 0.6
 		var dur := maxf(0.35, a.distance_to(t.p) / SHELL_V)
-		var b: Vector2 = (t.p as Vector2) + way(t) * dur + Vector2.from_angle(rng.randf() * TAU) * SPREAD * rng.randf() * d / maxf(1.0, r) + fwd * 14.0 * (i - (n - 1) * 0.5)
-		shells.append({"a": a, "b": b, "t": -0.14 * i, "dur": dur, "side": str(s.ev_side), "to": int(t.id), "by": int(s.id), "dmg": dmg, "k": 1.25 if heavy else 0.85})
+		var b: Vector2 = (t.p as Vector2) + way(t) * dur + Vector2.from_angle(rng.randf() * TAU) * SPREAD * g.bfields.stray() * rng.randf() * d / maxf(1.0, r) + fwd * 14.0 * (i - (n - 1) * 0.5)
+		# a rock in the way takes it
+		var wall: Vector2 = g.bfields.stop(a, b)
+		if wall != Vector2.INF:
+			b = wall
+			dur = maxf(0.2, a.distance_to(b) / SHELL_V)
+		shells.append({"wall": wall != Vector2.INF, "a": a, "b": b, "t": -0.14 * i, "dur": dur, "side": str(s.ev_side), "to": int(t.id), "by": int(s.id), "dmg": dmg, "k": 1.25 if heavy else 0.85})
 		stats.shells += 1
 	s.fx_to = t.p                 # its turrets are on it (combat_view.war_parts)
 	if not g.smoke:
@@ -461,7 +479,7 @@ func _shells(e: Dictionary, dt: float):
 			keep.append(x)
 			continue
 		var t: Dictionary = g.combat.find(w, int(x.to))
-		var on: bool = not t.is_empty() and g.dogfight.in_reach(t, x.b, 5.0)
+		var on: bool = not t.is_empty() and not bool(x.wall) and g.dogfight.in_reach(t, x.b, 5.0)
 		stats["hit" if on else "miss"] += 1
 		if not g.smoke:
 			g.blasts.add(x.b, (17.0 if on else 11.0) * float(x.k), 0.0, 8.0)
