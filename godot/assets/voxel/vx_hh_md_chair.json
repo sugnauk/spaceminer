@@ -1,10 +1,10 @@
 {
  "name": "vx_hh_md_chair",
  "voxel": 1.5,
- "w": 50,
- "h": 50,
+ "w": 46,
+ "h": 48,
  "pad": 1,
- "depth": 73,
+ "depth": 71,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

@@ -128,7 +128,7 @@ const OF := {
 	"vx_ch_servers": [[SCREEN, Vector3(0, 12, 0), Vector2(30, 24), Color(0.5, 0.7, 1.0), 0.35]],
 	"vx_ch_wall_map": [[SCREEN, Vector3(0, 26, 0), Vector2(60, 36), CYAN, 0.4]],
 	"vx_sm_pond": [[WATER, Vector3(0, 10, 0), Vector2(80, 60), CYAN, 0.55]],
-	"vx_sm_vat": [[HOLO, Vector3(0, 14, 0), Vector2(56, 40), Color(0.5, 1.0, 0.6), 0.4]],
+	"vx_sm_vat_l": [[HOLO, Vector3(31, 14, 0), Vector2(56, 40), Color(0.5, 1.0, 0.6), 0.4]],
 	# rough places: criminal bases, the refinery, the prison ship, bunkers
 	"vx_ld_still": [[STEAM, Vector3(4, 0, 30), Vector2(8, 28), VAPOUR, 0.8], [HEAT, Vector3(0, 0, 18), Vector2(14, 20), Color.WHITE, 0.7]],
 	"vx_ld_vat": [[HOLO, Vector3(0, 14, 0), Vector2(62, 46), Color(0.55, 1.0, 0.45), 0.5], [STEAM, Vector3(0, 0, 22), Vector2(12, 26), Color(0.75, 1.0, 0.7), 0.6]],
@@ -194,7 +194,7 @@ const CABIN := {
 	"bunk": [[POOL, Vector3(0, 14, 0), Vector2(34, 26), WARM, 0.3]],
 	"engine": [[THROB, Vector3(0, 12, 0), Vector2(70, 48), Color(0.45, 0.8, 1.0), 0.55], [HEAT, Vector3(0, 0, 16), Vector2(18, 24), Color.WHITE, 1.0]],
 }
-## The same for the decks of the motherships (vx_md_<fleet>_<piece>).
+## The same for the decks of the motherships (vx_md_<fleet>_<piece>, the Vharr's vx_hh_md_<piece>).
 const MOTHER := {
 	"holo": [[HOLO, Vector3(0, 20, 0), Vector2(110, 84), CYAN, 0.42]],
 	"war_table": [[HOLO, Vector3(0, 26, 0), Vector2(120, 92), CYAN, 0.42]],
@@ -261,12 +261,11 @@ static func table() -> Dictionary:
 		for w in load("res://src/stations/ship_layout.gd").MAKERS.values():
 			for k in CABIN:
 				_table["vx_sc_%s_%s" % [w, k]] = CABIN[k]
-		for w in ["concord", "rust", "vharr"]:
+		for w in ["concord", "rust"]:
 			for k in MOTHER:
 				_table["vx_md_%s_%s" % [w, k]] = MOTHER[k]
 		for k in MOTHER:
-			if k != "core":               # the Vharr's core has no twin in hive_halls.py
-				_table["vx_hh_md_" + k] = MOTHER[k]
+			_table["vx_hh_md_" + k] = MOTHER[k]
 		for k in WILD:
 			_table["vx_fl_" + k] = WILD[k]
 		for k in HOT:

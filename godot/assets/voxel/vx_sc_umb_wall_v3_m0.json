@@ -4,7 +4,7 @@
  "w": 14,
  "h": 4,
  "pad": 1,
- "depth": 14,
+ "depth": 15,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

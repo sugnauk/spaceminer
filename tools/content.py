@@ -838,6 +838,19 @@ CRAFT_HIDES = [
       desc="Never sold. The strongest shield of any helmet you can make, built round an alpha's skull."),
  dict(key="weave", item="suit:torso:stealth", name="Shade weave", ref=0, tier=3, time=60, loot={"lumen":2, "prime":2, "gland":4},
       desc="Never sold. A cloth that drinks light, spun from luminous organs: light, tough and quick on its feet."),
+ # the Storm ray's armour in its cousins' colours, from the same parts
+ dict(key="stone_helmet", item="suit:helmet:stoneray", name="Stone stingray helmet", ref=0, tier=3, time=60, loot={"sr_scoop":1, "sr_spark":1, "wingskin":2},
+      desc="Never sold. A light Mk III helm, grey as the rock a Stone stingray lies under."),
+ dict(key="stone_torso", item="suit:torso:stoneray", name="Stone stingray core", ref=0, tier=3, time=90, loot={"sr_vein":2, "sr_spark":1, "wingskin":4},
+      desc="Never sold. A light Mk III coat with a Stone stingray's wings for a cloak. Break both its wings for the veins."),
+ dict(key="stone_legs", item="suit:legs:stoneray", name="Stone stingray legs", ref=0, tier=3, time=60, loot={"sr_sting":1, "wingskin":2},
+      desc="Never sold. Light Mk III leggings, strung with a Stone stingray's sting."),
+ dict(key="eagle_helmet", item="suit:helmet:eagleray", name="Spotted eagle ray helmet", ref=0, tier=3, time=60, loot={"sr_scoop":1, "sr_spark":1, "wingskin":2},
+      desc="Never sold. A light Mk III helm, near black, with a pale edge to it."),
+ dict(key="eagle_torso", item="suit:torso:eagleray", name="Spotted eagle ray core", ref=0, tier=3, time=90, loot={"sr_vein":2, "sr_spark":1, "wingskin":4},
+      desc="Never sold. A light Mk III coat with a Spotted eagle ray's wings for a cloak. Break both its wings for the veins."),
+ dict(key="eagle_legs", item="suit:legs:eagleray", name="Spotted eagle ray legs", ref=0, tier=3, time=60, loot={"sr_sting":1, "wingskin":2},
+      desc="Never sold. Light Mk III leggings, strung with a Spotted eagle ray's sting."),
 ]
 CRAFT_ROASTS = [
  dict(food="huntroast", name="Hunter's roast", tier=1, time=12, loot={"meat":3}, ing={}),

@@ -103,7 +103,7 @@ func clan():
 	p("dw_roof_1", 21.6, 5.8, 90, 1, 0, -20)
 	p("dw_bow", 36.5, 7.2, 90)
 	p("fs_gantry", 24.6, 7.4, 0, 1.6, 34, 60)
-	ps([["sm_scaffold", 33, 11.2], ["sm_scaffold", 35.2, 11.2], ["fs_welder", 29, 11.0], ["dw_heap_0", 46.6, 12.6],
+	ps([["sm_scaffold_l", 32, 11.2], ["sm_scaffold_r", 34, 11.2], ["sm_scaffold_l", 36, 11.2], ["fs_welder", 29, 11.0], ["dw_heap_0", 46.6, 12.6],
 		["dw_heap_1", 47.4, 9.4], ["dw_hull_0", 25, 17.0], ["dw_hull_1", 28.4, 17.2], ["dw_hull_2", 31.8, 17], ["dw_heap_1", 38.6, 17.4],
 		["sm_hoist", 42, 16.6], ["dw_sled", 8, 12.9], ["bd_rack", 7.4, 4], ["bd_tanks", 47, 4], ["int_loader_bot", 15.6, 13.6], ["junk_container", 35.2, 17.4]])
 	# forge
