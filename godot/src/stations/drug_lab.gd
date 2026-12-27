@@ -159,14 +159,68 @@ func _room_at(p: Vector2) -> int:
 			return i
 	return 0
 
-func wall_kit() -> Array:
-	return ["", "", "vx_hr_top", 1]
+## No wall is a row of square blocks: long panels under one coloured edge, or
+## boulders that lap over each other. Behind them there is nothing to see.
+func _wall_art():
+	var edges := {}                       # [side, tall, low or on a face] -> the tiles that have one
+	for q: Vector2i in mass:
+		if not _round(q):
+			continue
+		var hides: bool = _open(q + Vector2i(0, -1)) or _open(q + Vector2i(0, -2))
+		if str(lab.wall) == "rock":
+			_crags(q, hides)
+		else:
+			_panels(q, hides, edges)
+	for k in edges:
+		_girders(k[0], k[1], edges[k])
 
-func wall_at(q: Vector2i, _kit: Array) -> Array:
-	var nm := "vx_lab_wall_" + str(lab.wall)
-	if str(lab.wall) == "rock":
-		nm += str(absi(hash(q)) % 3)
-	return [nm, nm + "_low", "vx_dw_top" if str(lab.wall) == "rock" else "vx_hr_top", 3 if str(lab.wall) == "rock" else 1]
+func _open(q: Vector2i) -> bool:
+	return not mass.has(q) and gr.at(q.x, q.y) != Grid.VOID
+
+## Floor on any side of it, or at a corner.
+func _round(q: Vector2i) -> bool:
+	for y in range(-1, 2):
+		for x in range(-1, 2):
+			if _open(q + Vector2i(x, y)):
+				return true
+	return false
+
+func _panels(q: Vector2i, hides: bool, edges: Dictionary):
+	var c := (Vector2(q) + Vector2(0.5, 0.5)) * T
+	var how := "_low" if hides else ""
+	if _open(q + Vector2i(0, 1)) and not hides:
+		props.append(["vx_lab_face_%s_%d" % [lab.wall, posmod(q.x, 3)], c, 0.0, RUST_SLOT, 0.0, c.y + T * 0.4])
+	for d in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+		if _open(q + d):
+			edges.get_or_add([d, how], {})[q] = true
+	for d in [Vector2i(1, 1), Vector2i(-1, 1), Vector2i(1, -1), Vector2i(-1, -1)]:
+		if _open(q + d) and not _open(q + Vector2i(d.x, 0)) and not _open(q + Vector2i(0, d.y)):
+			var p := c + Vector2(d) * 7.5
+			props.append(["vx_lab_beam_%s_c%s" % [lab.wall, how], p, 0.0, RUST_SLOT, 0.0, p.y + 4.6])
+
+## One side of the walls, in as few lengths as will do.
+func _girders(d: Vector2i, how: String, at: Dictionary):
+	var along := Vector2i(1, 0) if d.x == 0 else Vector2i(0, 1)
+	for q: Vector2i in at:
+		if at.has(q - along):
+			continue
+		var n := 0
+		while at.has(q + along * n):
+			n += 1
+		var i := 0
+		while i < n:
+			var w := 4 if n - i >= 4 else 2 if n - i >= 2 else 1
+			var p := (Vector2(q) + Vector2(0.5, 0.5) + Vector2(along) * (i + (w - 1) * 0.5)) * T + Vector2(d) * 7.5
+			var nm := "vx_lab_beam_%s_" % str(lab.wall) + ("h%d" % w if d.x == 0 else "v%d%s" % [w, how])
+			props.append([nm, p, 0.0, RUST_SLOT, WALL_HI - 9.0 if d.x == 0 and how == "" else 0.0, p.y + (4.6 if d.x == 0 else w * T * 0.5 + 0.1)])
+			i += w
+
+## Pushed back a little into the wall, and never in a straight line.
+func _crags(q: Vector2i, hides: bool):
+	var h := absi(hash(q))
+	var c := (Vector2(q) + Vector2(0.5, 0.5)) * T + Vector2(h % 7 - 3, h / 7 % 5 - 2)
+	var kind := "low_" if hides else "" if _open(q + Vector2i(0, 1)) else "side_"
+	props.append(["vx_lab_crag_%s%d" % [kind, h / 35 % 4], c - Vector2(0, 3), 0.0, RUST_SLOT, 0.0, (q.y + 0.9) * T + float(h % 5) * 0.1])
 
 func lay_floors(_kinds: Dictionary):
 	for q: Vector2i in tiles:

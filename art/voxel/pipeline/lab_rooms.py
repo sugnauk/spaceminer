@@ -35,7 +35,9 @@ packed as heist_rooms.py has them. A name with (n) is cut in n strips,
 | vx_lab_guns | a board of guns |
 | vx_lab_skull_pink, _red, vx_lab_leaf | neon for the wall |
 | vx_lab_window (4) | the bridge's window on space |
-| vx_lab_wall_rock0..2, _hull, _clean, _works (_low) | walls |
+| vx_lab_face_hull, _clean, _works_0..2 | a wall you look at, three tiles of it |
+| vx_lab_beam_hull, _clean, _works_h1, 2, 4, _v1, 2, 4, _c (_low) | a wall seen from above |
+| vx_lab_crag_0..3, vx_lab_crag_side_, vx_lab_crag_low_ | the mine's walls: boulders |
 | vx_lab_floor_hull, _clean, _works, _white (_0, _1), vx_lab_boards | floors |
 | vx_lab_door, vx_lab_door_side | the bosses' own door |
 | vx_lab_cage_back, vx_lab_cage, vx_lab_cage_open | a prisoner's cage: what is behind them, and in front shut or open |
@@ -787,28 +789,61 @@ def window():
 # --------------------------------------------------- walls, floors and doors
 
 
-def wall(kind, high):
-    """A tile of wall. rock: rough, one of three."""
-    k = Kit(34, 40, 60, 40 + sum(map(ord, kind)))
-    if kind.startswith("rock"):
-        k.box(1, 4, 0, 33, 36, high, "rock2")
-        for i in range(12 if high > 20 else 4):
-            k.blob((k.r.uniform(4, 30), 5, k.r.uniform(2, max(6, high - 6))), (k.r.uniform(5, 10), 4, k.r.uniform(5, 9)), ("rock2", "bark", "rock1", "rock2")[i % 4], pw=2)
-        k.g[:, :, high:] = 0
-        k.g[:1] = k.g[33:] = 0
-        k.box(1, 4, high - 1, 33, 36, high, "bark")
-        for i in range(70):                              # broken rock, no two tiles the same
-            x, y, n = k.r.integers(1, 30), k.r.integers(4, 33), k.r.integers(2, 6)
-            k.box(x, y, high - 1, min(x + n, 33), y + int(k.r.integers(1, 4)), high, ("rock2", "umbra_black2", "bark", "rock2")[i % 4])
-        return k
-    a, trim, rib = {"hull": ("steel2", "rust", "gunmetal2"), "clean": ("ivory", "teal", "steel2"), "works": ("rust", "hazard", "gunmetal2")}[kind]
-    k.box(1, 4, 0, 33, 36, high, a)
-    if high > 20:
-        k.box(1, 2, 0, 33, 4, 5, trim)
-        k.box(3, 2, 0, 8, 4, high, rib)
-        k.box(8, 3, 22, 33, 4, 23, rib)
-    k.box(1, 4, high - 2, 33, 36, high, "umbra_black")
-    k.box(1, 2, high - 3, 33, 4, high, trim)
+LOOK = {"hull": ("steel2", "gunmetal2", "steel", "rust"), "clean": ("slt2", "steel2", "white2", "teal"), "works": ("rust", "gunmetal2", "steel2", "hazard")}
+
+
+def face(kind):
+    """The wall you look at, three tiles of it: long panels, pipes, a vent."""
+    a, rib, pale, trim = LOOK[kind]
+    k = Kit(96, 40, 60, 50 + len(kind))
+    k.box(0, 6, 0, 96, 36, 46, a)
+    k.box(0, 4, 0, 96, 36, 5, rib)                      # the skirting
+    k.box(0, 5, 5, 96, 6, 6, trim)
+    k.box(0, 4, 40, 96, 36, 46, rib)
+    for x in (0, 58):                                   # posts, not evenly spaced
+        k.box(x, 3, 0, x + 7, 8, 46, rib)
+        k.box(x + 1, 2, 0, x + 2, 4, 44, pale)
+    k.box(12, 5, 11, 53, 6, 12, rib)                    # a panel's edge
+    k.box(12, 5, 34, 53, 6, 35, rib)
+    for x in (14, 50):
+        for z in (14, 31):
+            k.box(x, 5, z, x + 2, 6, z + 2, pale)
+    for z in range(12, 26, 3):                          # the vent
+        k.box(70, 5, z, 90, 6, z + 1, "umbra_black")
+    k.box(68, 5, 10, 92, 6, 11, pale)
+    k.box(68, 5, 27, 92, 6, 28, pale)
+    for z, r, m in ((37, 2.2, "steel"), (32, 1.4, trim)):
+        k.bar((-4, 4, z), (100, 4, z), r, m)
+    for i in range(26):                                 # wear
+        x, z = int(k.r.integers(8, 90)), int(k.r.integers(6, 34))
+        k.g[x:x + int(k.r.integers(1, 5)), 6, z] = S.M[rib if i % 3 else pale]
+    k.g[:, 16:] = 0
+    return k
+
+
+def beam(kind, w, d, high):
+    """A wall seen from above: its coloured edge, and nothing behind it."""
+    k = Kit(w, d, high + 4)
+    k.box(0, 0, 0, w, d, high, LOOK[kind][1])
+    k.box(0, 0, high, w, d, high + 3, LOOK[kind][3])
+    if d > w or high > 20:                              # and its end, down to the floor
+        k.box(0, 0, 0, w, 1, high, LOOK[kind][3])
+    return k
+
+
+def crag(n, w, d, high, rows):
+    """Boulders piled up: they lap over the next pile's, so no tile shows."""
+    k = Kit(w, d, high + 14, 70 + n * 7 + high)
+    for j in range(rows):
+        z = high * (j + 0.2) / rows
+        for i in range(3 if rows > 1 else 2):
+            r = k.r.uniform(7, 15)
+            x = w * (0.22 + 0.28 * i if rows > 1 else 0.32 + 0.36 * i) + k.r.uniform(-4, 4) + (4 if j % 2 else -3)
+            y = d * (0.42 + 0.14 * j) + k.r.uniform(-3, 3)
+            x, y = min(max(x, r), w - r), min(max(y, r * 0.8), d - r * 0.8)
+            c = ("rock1", "rock4", "bark", "rock2", "rust")[int(k.r.integers(5))]
+            k.blob((x, y, z), (r, r * k.r.uniform(0.7, 0.85), r * k.r.uniform(0.7, 0.95)), ("rock2", c, "rock2"), rough=0.12, sc=7, pw=2.4)
+    k.g[:, :, high + 12:] = 0
     return k
 
 
@@ -904,9 +939,18 @@ MODELS = {
     "window": (window, 4), "door": (door, 0), "door_side": (lambda: turned(door()), 0), "boards": (boards, 0),
     "cage_back": (lambda: cage("back"), 0), "cage": (lambda: cage("front"), 0), "cage_open": (lambda: cage("open"), 0),
 }
-for _k in ("rock0", "rock1", "rock2", "hull", "clean", "works"):
-    MODELS["wall_" + _k] = (lambda k=_k: wall(k, 46), 0)
-    MODELS["wall_%s_low" % _k] = (lambda k=_k: wall(k, 12), 0)
+for _k in LOOK:
+    MODELS["face_" + _k] = (lambda k=_k: face(k), 3)
+    for _j in (1, 2, 4):                                # in lengths: a long wall is a few girders
+        MODELS["beam_%s_h%d" % (_k, _j)] = (lambda k=_k, j=_j: beam(k, 32 * j, 12, 12), 0)
+    for _n, _z in (("", 46), ("_low", 12)):
+        for _j in (1, 2, 4):
+            MODELS["beam_%s_v%d%s" % (_k, _j, _n)] = (lambda k=_k, z=_z, j=_j: beam(k, 12, 32 * j, z), 0)
+        MODELS["beam_%s_c%s" % (_k, _n)] = (lambda k=_k, z=_z: beam(k, 12, 12, z), 0)
+for _k in range(4):
+    MODELS["crag_%d" % _k] = (lambda k=_k: crag(k, 60, 44, 38, 3), 0)
+    MODELS["crag_side_%d" % _k] = (lambda k=_k: crag(k, 52, 44, 24, 2), 0)
+    MODELS["crag_low_%d" % _k] = (lambda k=_k: crag(k, 48, 34, 6, 1), 0)
 for _k, _t in {"hull": ("gunmetal2", "steel2", "gunmetal", "rust"), "clean": ("hdeck3", "hdeck2", "gunmetal2", "slt2"), "works": ("gunmetal2", "umbra_black2", "gunmetal", "pow2"), "white": ("slt2", "white2", "steel", "steel")}.items():
     for _i in range(2):
         MODELS["floor_%s_%d" % (_k, _i)] = (lambda t=_t, i=_i: tile(t[i], t[3], t[2], 3 + i * 2), 0)
