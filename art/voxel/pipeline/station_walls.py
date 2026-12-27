@@ -214,7 +214,7 @@ class Tall:
             z = K + DECK - 1
             for n, (d0, d1, wide, top) in enumerate(steps):
                 q = part & (self.back > d0) & (self.back < d1) & (off < wide)
-                q &= (np.abs(self.X) > 182) | (self.cap > top + 8)      # clear of the north dock, which is drawn over it
+                q &= self.cap > top + 4                  # low enough before the north dock to show its bays
                 z1 = K + DECK + top + 1
                 self.solid(q, z, z1, ("ivory2", "ivory", "ivory")[n % 3], floor="fabric_oat2")
                 nxt = steps[n + 1] if n + 1 < len(steps) else None
@@ -233,7 +233,7 @@ class Tall:
                     if big:                          # the name stands on the highest roof
                         # just behind the roof's far corner, so it covers none of the building
                         x0, y0 = self.on_shell((a0 + a1) / 2 - (a1 - a0) / 2 * wide, 0)
-                        self.sign_spot = [round(x0 + 105, 1), round(y0 - 6, 1), round((z1 - K - LEG - 8) * U, 1)]
+                        self.sign_spot = [round(max(x0 + 105, 340.0), 1), round(y0 - 6, 1), round((z1 - K - LEG - 8) * U, 1)]
                 z = z1 - 1
 
     @staticmethod
@@ -294,7 +294,8 @@ class Tall:
                 v = (-(p.X - ax) * (by - ay) + (p.Y - ay) * (bx - ax)) / L
                 k |= (u > -9) & (u < L + 9) & (np.abs(v) < 20)
             u, v = p.along(x, y, deg)
-            k |= (u > -20) & (np.abs(v) < w + 12)
+            back = math.sin(math.radians(deg)) < -0.3      # the body is drawn in front: its rear offices may be hidden
+            k |= (u > ((70 if w == S.DOCK_W[1] else 10) if back else -20)) & (np.abs(v) < w + 12)
         self.avenues |= k
         for x, y, r in self.tube():
             k |= p.wdisc(x, y, r)
