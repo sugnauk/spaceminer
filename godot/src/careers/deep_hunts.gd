@@ -18,7 +18,7 @@ extends RefCounted
 ## Job fields: beast (a key of deep.gd PLACES), went (times you have been in).
 ## Store dhunts: {met, open {} (the one she has for you), next (play time she
 ## may ring again), done (killed so far), kills {beast: n}, heads [{kind, t, wi, tier}] (what stands
-## in your common room, heads()), husk {wi, p, beast}
+## in your museum, heads()), husk {wi, p, beast}
 ## (its dead place, drawn until you leave)}.
 
 const Hunts := preload("res://src/careers/big_hunts.gd")
@@ -306,7 +306,7 @@ func came_out(how: String):
 func kills(beast: String) -> int:
 	return int((st().kills as Dictionary).get(beast, 0))
 
-## One toy figure for each kind you have killed, newest first (giants.gd draw_figure(), the base's common room).
+## One toy figure for each kind you have killed, newest first (giants.gd draw_figure(), the museum at your base).
 ## Killed before this was written down: it stands there without a date.
 func heads() -> Array:
 	next_beast()                      # (as in came_out())

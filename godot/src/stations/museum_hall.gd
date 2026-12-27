@@ -8,9 +8,10 @@ extends RefCounted
 ##                 stand in light
 ##   north wall    the ships you have flown, as models on steps; Broadside cards;
 ##                 flags of the war behind the curator's desk
-##   west side     the giant beasts (giants.gd's toy figures)
+##   west side     the giant beasts (giants.gd's toy figures), those of space
+##                 in a second row and behind the stage
 ##   south side    raw ore on steps, cases with what the giants of space left, relics and gifts
-##   stands        what great stations sell and nobody else
+##   stands        what great stations sell and nobody else (between the cases too)
 ##
 ## Its visitors are robots (service_bots.gd). They keep to the walk round the
 ## stage (WALK) and leave it for one of SPOTS at a time.
@@ -35,8 +36,10 @@ const FRAMES_AT := [Vector2(21.5, 0.15)]
 const BONES := ["rods_w", "rods_e", "far_fin", "fluke", "tail", "back", "ribs", "neck", "jaw", "skull", "antlers", "near_fin"]
 const GHOST := Color(0.35, 0.85, 1.0)
 ## Station treasures, each on a stand (Data.SPECIALS, in order).
-const STANDS := [Vector2(31.7, 7.2), Vector2(31.7, 9.4), Vector2(31.7, 11.6), Vector2(31.7, 13.8), Vector2(5.4, 4.7), Vector2(5.4, 6.9), Vector2(5.4, 9.1), Vector2(5.4, 11.3)]
+const STANDS := [Vector2(31.7, 7.2), Vector2(31.7, 9.4), Vector2(31.7, 11.6), Vector2(31.7, 13.8), Vector2(14.3, 15.0), Vector2(18.4, 15.0), Vector2(22.4, 15.0), Vector2(26.4, 15.0)]
 const GIANTS_AT := [Vector2(1.9, 3.4), Vector2(1.9, 5.9), Vector2(1.9, 8.4), Vector2(1.9, 10.9), Vector2(1.9, 13.4), Vector2(1.9, 15.9)]
+## The giants of space (Data.DEEP, in order).
+const DEEP_AT := [Vector2(5.3, 4.2), Vector2(5.3, 6.7), Vector2(5.3, 9.2), Vector2(5.3, 11.7), Vector2(16.5, 3.9), Vector2(19.3, 3.9), Vector2(22.1, 3.9), Vector2(24.9, 3.9)]
 const CASES := [[Vector2(16.4, 15.0), "deep"], [Vector2(20.4, 15.0), "relics"], [Vector2(24.4, 15.0), "oruun"], [Vector2(28.4, 15.0), "thessil"]]
 const FLAGS_AT := [Vector2(28.7, 0.2), Vector2(30.4, 0.2), Vector2(32.1, 0.2)]
 const PLACES_AT := [Vector2(28.0, 6.9), Vector2(28.0, 9.45), Vector2(29.8, 5.7)]      # Data.PLACES, in order
@@ -45,11 +48,11 @@ const DESK := Vector2(30.2, 2.6)
 const WALK := Rect2(8.8, 5.6, 17.0, 6.8)
 ## Where a visitor stops: [spot, where it looks, the point on the way there or null].
 const SPOTS := [
-	[Vector2(5.2, 3.3), Vector2(6.0, 1.0), Vector2(8.8, 3.3)], [Vector2(11.4, 3.3), Vector2(12.4, 1.0), null], [Vector2(13.6, 3.3), Vector2(12.4, 1.0), null],
-	[Vector2(16.8, 2.7), Vector2(18.8, 0.2), null], [Vector2(21.5, 2.7), Vector2(21.5, 0.2), null],
+	[Vector2(5.2, 2.7), Vector2(6.0, 1.0), Vector2(8.8, 2.7)], [Vector2(11.4, 3.3), Vector2(12.4, 1.0), null], [Vector2(13.6, 3.3), Vector2(12.4, 1.0), null],
+	[Vector2(17.4, 2.4), Vector2(18.8, 0.2), Vector2(14.0, 2.4)], [Vector2(21.5, 2.4), Vector2(21.5, 0.2), Vector2(14.0, 2.4)],
 	[Vector2(12.0, 12.5), STAGE_AT, null], [Vector2(15.0, 12.7), STAGE_AT, null], [Vector2(19.0, 12.6), STAGE_AT, null], [Vector2(23.0, 12.5), STAGE_AT, null],
 	[Vector2(13.4, 5.5), STAGE_AT, null], [Vector2(20.6, 5.5), STAGE_AT, null],
-	[Vector2(3.7, 5.8), Vector2(1.9, 5.8), null], [Vector2(3.7, 8.0), Vector2(1.9, 8.2), null], [Vector2(3.7, 10.2), Vector2(1.9, 10.6), null], [Vector2(4.0, 12.8), Vector2(1.9, 13.2), Vector2(6.0, 12.4)],
+	[Vector2(3.65, 5.45), Vector2(1.9, 5.8), null], [Vector2(3.65, 7.95), Vector2(1.9, 8.2), null], [Vector2(3.65, 10.45), Vector2(1.9, 10.6), null], [Vector2(3.8, 12.75), Vector2(1.9, 13.2), Vector2(6.4, 12.7)],
 	[Vector2(9.2, 13.7), Vector2(9.8, 15.0), null], [Vector2(12.0, 13.8), Vector2(11.0, 15.0), null],
 	[Vector2(16.4, 13.7), Vector2(16.4, 15.0), null], [Vector2(20.4, 13.7), Vector2(20.4, 15.0), null], [Vector2(24.4, 13.7), Vector2(24.4, 15.0), null],
 	[Vector2(29.0, 13.7), Vector2(28.6, 15.0), Vector2(29.0, 11.8)], [Vector2(30.2, 8.3), Vector2(31.7, 8.3), null], [Vector2(30.2, 10.6), Vector2(31.7, 10.6), null]]
@@ -119,8 +122,6 @@ func build():
 	for c in CASES:
 		room.add_prop(nm("case"), at(c[0].x, c[0].y), 0, 0.0, Vector2(50, 26))
 		_exhibit(str(c[1]), at(c[0].x, c[0].y + 1.1), room.solids[-1])
-	room.add_prop(nm("bench"), at(18.8, 2.9), 0, 0.0, Vector2(50, 14))
-	room.add_prop(nm("bench"), at(24.2, 2.9), 0, 0.0, Vector2(50, 14))
 	room.add_prop(nm("desk"), at(DESK.x, DESK.y), 0, 0.0, Vector2(74, 22))
 	room.add_station("curator", at(DESK.x, DESK.y + 1.0), r, "%s, the curator" % Data.CURATOR)
 	_exhibit("flags", at(27.6, 1.4))
@@ -130,7 +131,7 @@ func build():
 		room.add_prop("vx_at_plant", at(q.x, q.y), int(r.slot), 0.0, Vector2(14, 12))
 	for q in STANDS:
 		room.add_prop(nm("stand"), at(q.x, q.y), 0, 0.0, Vector2(28, 22))
-		_exhibit("specials", at(q.x - (1.0 if q.x > 17.0 else -1.0), q.y), room.solids[-1])
+		_exhibit("specials", at(q.x - 1.0, q.y) if q.x > 30.0 else at(q.x, q.y + 1.0), room.solids[-1])
 		room.cosy.append([at(q.x, q.y), T * 1.3, Color(1.0, 0.9, 0.75), 0.9])
 	for q in PLACES_AT:
 		room.add_prop(nm("stand"), at(q.x, q.y), 0, 0.0, Vector2(28, 22))
@@ -139,8 +140,9 @@ func build():
 	for q in GIANTS_AT:
 		room.solids.append(Rect2(at(q.x, q.y) - Vector2(28, 19), Vector2(56, 38)))
 		_exhibit("giants", at(q.x + 1.6, q.y), room.solids[-1])
-	for x in [18.4, 22.4, 26.4]:
-		room.add_prop("vx_at_plant", at(x, 14.8), int(r.slot), 0.0, Vector2(14, 12))
+	for q in DEEP_AT:
+		room.solids.append(Rect2(at(q.x, q.y) - Vector2(28, 19), Vector2(56, 38)))
+		_exhibit("giants", at(q.x + 1.6, q.y) if q.x < 8.0 else at(q.x, q.y + 1.1), room.solids[-1])
 	room.add_prop("vx_at_rug", at(30.2, 4.3), room.FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(30.2, 4.3).y)
 	room.npcs.append({"p": at(DESK.x, 1.5), "bot": "ambrose", "busy": true, "face": PI * 0.5, "t": 0.0})
 	_let_in(room.g.museum.visitors())
@@ -153,7 +155,7 @@ func build():
 	for c in CASES:
 		room.cosy.append([at(c[0].x, c[0].y), T * 1.9, warm, 1.0])
 	room.cosy.append([at(ORE_X + 0.6, 15.0), T * 3.0, warm, 1.0])
-	for q in GIANTS_AT:
+	for q in GIANTS_AT + DEEP_AT:
 		room.cosy.append([at(q.x, q.y), T * 1.8, warm, 0.9])
 	room.cosy.append([at(30.2, 2.8), T * 2.2, Color(1.0, 0.75, 0.45), 1.0])
 
@@ -313,7 +315,11 @@ func draw(v):
 			var d := Voxel.dims(s)
 			var top: float = float(s.get("depth", 16)) * float(s.get("fine", 1.0))
 			var k := minf(minf(9.0 / maxf(d.x, d.y), 11.0 / top), 1.0)
-			v.put(m, p + Vector2((i - 1) * 10.0 * V, 0), PI * 0.5 if m.begins_with("vx_bot") else 0.0, k, Color(0, 0, 0.05, 1), 10.5 * V, p.y + 0.3)
+			var on := p + Vector2((i - 1) * 10.0 * V, 0)
+			if list.size() > 3:                             # two rows of small things
+				k *= 0.72
+				on = p + Vector2(((i % 4) - 1.5) * 7.6, -3.0 if i < 4 else 3.6) * V
+			v.put(m, on, PI * 0.5 if m.begins_with("vx_bot") else 0.0, k, Color(0, 0, 0.05, 1), 10.5 * V, p.y + 0.3 + (0.1 if i >= 4 else 0.0))
 		v.add_light(p + Vector2(0, 14), 34.0, 70.0, Color(1.0, 0.92, 0.8), 0.8)
 	for i in range(STANDS.size()):
 		var p := at(STANDS[i].x, STANDS[i].y)
@@ -332,9 +338,10 @@ func draw(v):
 			continue
 		var d := Voxel.dims(s)
 		v.put(m, p, 0.0, minf(26.0 / maxf(d.x, d.y), 1.0), Color(0, 0, 0, 1), 9.0 * V, p.y + 0.3)
-	var kinds: Array = g.giants.KINDS.keys()
-	for n in range(mini(kinds.size(), GIANTS_AT.size())):
-		var p := at(GIANTS_AT[n].x, GIANTS_AT[n].y)
+	var kinds: Array = g.museum.ids("giants")
+	var spots: Array = GIANTS_AT + DEEP_AT
+	for n in range(mini(kinds.size(), spots.size())):
+		var p := at(spots[n].x, spots[n].y)
 		if room.visible_at(p, 90.0, 90.0):
 			if has("giants", kinds[n]):
 				g.giants.draw_figure(v, p, 0.0, str(kinds[n]), p.y, false, false, t)

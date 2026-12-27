@@ -305,32 +305,7 @@ func test_deep_trophies():
 	ok(h.take(), "a hunt is taken")
 	h.came_out("won")
 	var hd: Array = h.heads()
-	ok(hd.size() == 2 and str(hd[0].kind) == "ring" and h.about_head(hd[0]).begins_with("Killed on ") and str(g.home.trophies()[0].name) in ["Ring eel", "Moon worm"], "a kill stands first, with its day and place: " + h.about_head(hd[0]))
-	for k in h.BEASTS:
-		h.st().kills[k] = 1
-	var wi: int = g.base.base_wi()
-	g.travel(wi)
-	g.exchange._swap(g.exchange.BASE, {"wi": wi, "home": true, "label": "HOME BASE", "sub": ""})
-	var node = g.exchange.node
-	var r: Dictionary = node.first_room("common")
-	ok(node.deep_spots.size() == h.BEASTS.size(), "all eight have a place")
-	var clear: Array = []                                  # no figure in the way of an arch, wherever the base's shape puts them
-	for ds in node.deep_spots:
-		var q: Rect2 = Rect2((ds[0] - node.at(r, 0, 0)) / node.T, Vector2.ZERO).grow_individual(28 / node.T, 19 / node.T, 28 / node.T, 19 / node.T)
-		for a in [Rect2(0, 2, 1, 4), Rect2(21, 2, 1, 4), Rect2(3, 7, 4, 1), Rect2(15, 7, 4, 1), Rect2(15, 0, 4, 1)]:
-			if q.intersects(a):
-				clear.append([ds[2].kind, q])
-	ok(clear.is_empty(), "none of them stands in a doorway: %s" % str(clear))
-	var todo: Array = [Vector2i(28, 8)]                    # half tiles, from in front of the fire
-	var seen := {todo[0]: true}
-	while not todo.is_empty():
-		var c: Vector2i = todo.pop_back()
-		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-			var n: Vector2i = c + d
-			if n.x >= 0 and n.y >= 0 and n.x <= 44 and n.y <= 16 and not seen.has(n) and not node.blocked(node.at(r, n.x * 0.5, n.y * 0.5), 5.0):
-				seen[n] = true
-				todo.append(n)
-	var lost: Array = node.stations.filter(func(s): return int(s.room) == int(r.id)).filter(func(s): return not seen.keys().any(func(c): return node.at(r, c.x * 0.5, c.y * 0.5).distance_to(s.p) < 26.0)).map(func(s): return str(s.label) if s.has("label") else str(s.kind))
-	ok(lost.is_empty() and seen.has(Vector2i(2, 7)) and seen.has(Vector2i(42, 7)), "and you can walk up to each of them, and to both ends: %s" % str(lost))
-	g.scenes.exit({})
+	ok(hd.size() == 2 and str(hd[0].kind) == "ring" and h.about_head(hd[0]).begins_with("Killed on "), "a kill stands first, with its day and place: " + h.about_head(hd[0]))
+	g.museum._sweep(false)
+	ok(g.museum.has("giants", "ring") and g.museum.has("giants", "moon") and not g.museum.has("giants", "sun") and g.museum.when("giants", "ring").contains(","), "both are in the museum, with a date where there is one: %s" % g.museum.when("giants", "ring"))
 	h.st().merge(was, true)

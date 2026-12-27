@@ -144,6 +144,18 @@ func test_museum_hall():
 				shut.append(str(s.get("wing", "desk")))
 	ok(Data.WINGS.keys().all(func(w): return kinds.has(w)) and kinds.has("desk"), "every wing can be read, and the curator is in")
 	ok(shut.is_empty(), "from where you can stand %s" % str(shut))
+	ok(Hall.GIANTS_AT.size() + Hall.DEEP_AT.size() >= g.museum.ids("giants").size() and Hall.STANDS.size() >= Data.SPECIALS.size(), "every giant and treasure has a stand")
+	var todo: Array = [Vector2i(54, 13)]                   # half tiles, from beside the stage: every display can be walked to
+	var seen := {todo[0]: true}
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if n.x >= 0 and n.y >= 0 and n.x <= 68 and n.y <= 35 and not seen.has(n) and not room.blocked(room.museum.at(n.x * 0.5, n.y * 0.5), 5.0):
+				seen[n] = true
+				todo.append(n)
+	var lost: Array = room.stations.filter(func(s): return str(s.kind) == "exhibit" and not seen.keys().any(func(c): return room.museum.at(c.x * 0.5, c.y * 0.5).distance_to(s.p) < 20.0)).map(func(s): return [s.wing, (s.p - room.museum.at(0, 0)) / T])
+	ok(lost.is_empty(), "and all of it can be walked up to %s" % str(lost))
 	for w in Data.WINGS:
 		room.open_modal(UI.Exhibit.new(g, room, w))
 		if room.modal.box.get_child_count() < 2:

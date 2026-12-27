@@ -182,7 +182,7 @@ func _sweep(quiet: bool):
 	for k in g.S.get("discovered", {}):
 		if int(k) < RAW:
 			add("ores", int(k), -1, quiet)
-	for h in g.giants.heads():
+	for h in g.giants.heads() + g.dhunts.heads():
 		if add("giants", str(h.kind), int(h.get("wi", 0)), true):
 			st().got["giants:" + str(h.kind)].t = int(h.get("t", 0))
 	var relics := int(g.S.stats.get("relics", 0))
@@ -221,7 +221,7 @@ func ids(wing: String) -> Array:
 		"deep": return DEEP.keys()
 		"ships": return g.db.data.HULLS.map(func(h): return str(h.key))
 		"ores": return range(RAW).map(func(i): return str(i))
-		"giants": return Giants.KINDS.keys()
+		"giants": return Giants.KINDS.keys() + DEEP.keys()
 		"relics": return RELICS.keys()
 		"oruun", "thessil": return GIFTS[wing]
 		"flags": return FLAGS.keys()
@@ -254,6 +254,9 @@ func about(wing: String, id: String) -> Dictionary:
 			return {"name": str(r.name), "text": "%s. %s." % [g.db.rarity_name(int(id)).capitalize(), "Money ore: it sells at any station" if g.db.is_money(int(id)) else "Used for crafting"],
 				"model": "vx_mu_ore_" + id, "how": "Mine some"}
 		"giants":
+			if DEEP.has(id):
+				var tales: Array = g.dhunts.heads().filter(func(h): return str(h.kind) == id)
+				return {"name": g.dhunts.name_of(id), "text": g.dhunts.about_head(tales[0]) if not tales.is_empty() else "", "model": Giants.TROPHY + id, "how": str(DEEP[id].how)}
 			var kd: Dictionary = Giants.KINDS[id]
 			var tale := ""
 			for h in g.giants.heads():
