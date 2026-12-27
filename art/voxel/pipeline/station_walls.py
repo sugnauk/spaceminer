@@ -33,8 +33,23 @@ DEPTH = {"": 52}        # voxels of hull below the old one
 TOP = 104               # the tallest a roof may stand over the deck
 
 # wall, pier, band, roof edge, terrace floor, lit panes, dark pane
-WALLS = {"concord": dict(walls=("ivory", "ivory2", "ivory"), pier="ivory2", band="gold2", rim="gold", floor="ter_conc2", dark="glass",
-                         lit=("window", "lamp_amber", "window", "window_dim", "window"), share=0.62, step=6, col=5, keel="ivory2", under="gunmetal")}
+# plant: what stands along a terrace; rib: uprights down the hull
+WALLS = {
+    "concord": dict(walls=("ivory", "ivory2", "ivory"), pier="ivory2", band="gold2", rim="gold", floor="ter_conc2", dark="glass", terrace=("ivory2", "ivory", "ivory"),
+                    walk="fabric_oat2", lit=("window", "lamp_amber", "window", "window_dim", "window"), share=0.62, step=6, col=5, keel="ivory2", under="gunmetal", plant="trees", dome="teal_glow_dim"),
+    "free_port": dict(walls=("corv_navy", "corv_navy2", "umbra_black"), pier="corv_navy2", band="corv_gold2", rim="corv_gold", floor="war_gun2", dark="glass", terrace=("corv_navy2", "corv_navy", "umbra_black"),
+                      walk="fabric_oat2", lit=("window", "lamp_amber", "window", "umbra_seam", "window_dim", "window"), share=0.62, step=6, col=5, keel="corv_navy2", under="gunmetal", plant="trees", dome="cyan_dim"),
+    "colony": dict(walls=("white", "white2", "steel"), pier="white2", band="orange2", rim="orange", floor="hdeck2", dark="glass", terrace=("white2", "white", "white2"),
+                   walk="hdeck3", lit=("window", "lamp_amber", "window", "window_dim"), share=0.55, step=6, col=6, keel="white2", under="gunmetal", plant="trees", dome="cyan_dim"),
+    "clans": dict(walls=("rusty", "olive", "opt_iron", "olive2"), pier="opt_iron2", band="ochre2", rim="ochre", floor="opt_iron2", dark="dark", terrace=("olive2", "rusty", "olive"),
+                  walk="opt_iron", lit=("lamp_amber", "window", "window_dim", "lamp_amber", "ember"), share=0.46, step=7, col=7, keel="rusty", under="opt_iron2", plant="tanks", dome="ember"),
+    "swarm": dict(walls=("umbra_black", "red_dark", "umbra_black"), pier="umbra_black", band="red_dark", rim="red", floor="red_dark", dark="dark", terrace=("umbra_black", "red_dark", "umbra_black"),
+                  walk="umbra_black", lit=("red_glow", "red_glow_dim", "red_glow_dim"), share=0.42, step=9, col=9, keel="umbra_black", under="dark", plant="spines", dome="red_glow", hive=True),
+}
+
+
+def share_of(W, share):
+    return W["share"] if share is None else share
 
 
 def facade(p, g, W, mask, z0, z1, share=None, wall="ivory"):
@@ -43,6 +58,22 @@ def facade(p, g, W, mask, z0, z1, share=None, wall="ivory"):
         return
     e = p.rim(mask)
     step, col = W["step"], W["col"]
+    if W.get("hive"):                                # cells that glow between ribs of bone, no panes
+        run = p.x + p.y + 4000
+        g[e, z0:z1] = p.c(wall)
+        for z in range(z0, z1):
+            n = (z - z0) // step
+            u = np.mod(run + n % 2 * col / 2.0, col) - col / 2.0
+            v = (z - z0) % step - step / 2.0
+            c = np.floor((run + n % 2 * col / 2.0) / col)
+            h = (np.sin(c * 12.9898 + n * 78.233 + z0 * 1.7) * 43758.5453) % 1
+            cell = e & (np.abs(u) + np.abs(v) * 0.7 < 3.1)
+            g[cell, z] = p.c(W["dark"])
+            g[cell & (h < share_of(W, share)), z] = p.c("red_glow_dim")
+            g[cell & (h < share_of(W, share) * 0.5) & (np.abs(u) + np.abs(v) * 0.7 < 2), z] = p.c("red_glow")
+        g[e & (np.mod(run, 36) < 2.2), z0:z1] = p.c("ivory2")
+        g[e, z1 - 1] = p.c(W["band"])
+        return
     run = p.x + p.y + 4000
     c = np.floor(run / col).astype(int)
     pane = np.mod(run, col) >= 1.4
@@ -188,7 +219,7 @@ class Tall:
         p = self.p
         X, Y = self.X, self.Y
         if p.shape != "concord":
-            return np.zeros(X.shape, bool)
+            return self.back_street(keep)
         t = np.mod(np.degrees(np.arctan2(Y, X)) - 45, 360) / 360.0
         self.back = 300 + 320 * t - np.hypot(X, Y)
         self.back = np.minimum(self.back, (700 - X - Y) / 1.414)
@@ -198,43 +229,113 @@ class Tall:
                 wide |= p.box(x - a / 2 - 12, x + a / 2 + 12, y - b / 2 - 12, y + b / 2 + 12)
         return p.inset(self.m, 5) & (self.back > 14) & (self.back < 112) & (Y < -120) & ~wide
 
+    def back_street(self, keep):
+        """The same along the far edge of any other shape."""
+        p = self.p
+        depth = np.zeros(self.m.shape)
+        q = np.pad(self.m, 1)
+        for k in range(50):                          # in from the edge, by turns square and diamond
+            r = q.copy()
+            for ax in (0, 1):
+                r &= np.roll(q, 1, ax) & np.roll(q, -1, ax)
+            if k % 2:
+                for a in (1, -1):
+                    for b in (1, -1):
+                        r &= np.roll(np.roll(q, a, 0), b, 1)
+            q = r
+            depth += q[1:-1, 1:-1]
+        self.back = depth * U
+        run = np.zeros(self.m.shape[0])
+        far = np.zeros(self.m.shape)
+        for j in range(self.m.shape[1] - 1, -1, -1):
+            run = np.where(self.m[:, j], run + 1, 0)
+            far[:, j] = run * U
+        wide = ~p.inset(~keep, 5)
+        for kind, i, x, y, a, b in p.placed:
+            if kind in "defghij":
+                wide |= p.box(x - a / 2 - 10, x + a / 2 + 10, y - b / 2 - 10, y + b / 2 + 10)
+        row = (self.back > 14) & (self.back < 100) & (far < 175) & ~wide
+        # the gaps make separate houses of it
+        self.part = np.zeros(row.shape, int)
+        n = 0
+        for i, j in np.argwhere(row)[::7]:
+            if self.part[i, j]:
+                continue
+            n += 1
+            todo = [(i, j)]
+            self.part[i, j] = n
+            size = 0
+            while todo:
+                a, b = todo.pop()
+                size += 1
+                for c, d in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
+                    if row[c, d] and not self.part[c, d]:
+                        self.part[c, d] = n
+                        todo.append((c, d))
+            if size < 900:
+                self.part[self.part == n] = 0
+                row &= ~((self.part == 0) & (self.back < 0))
+        return self.part > 0
+
     def terrace(self, row):
         """It climbs in steps toward the middle of each stretch, gardens on every one."""
         p, K, W = self.p, self.K, self.W
         self.g[row, K + DECK:] = 0
-        for lo, hi in ((-900, 0), (0, 900)):
-            part = row & (self.X > lo) & (self.X < hi)
+        if p.shape == "concord":
+            stretches = [row & (self.X > lo) & (self.X < hi) for lo, hi in ((-900, 0), (0, 900))]
+        else:
+            stretches = [self.part == n for n in range(1, int(self.part.max()) + 1) if (self.part == n).any()]
+        crown = min(stretches, key=lambda q: self.Y[q].min() if q.sum() >= 1500 else 1e9)     # the farthest carries the name
+        if p.shape == "clans":                        # a dock stands before the farthest: the old warship's bow has room
+            crown = min(stretches, key=lambda q: self.X[q].min())
+        most = max([q.sum() for q in stretches] + [0])
+        for part in stretches:
             if part.sum() < 500:
                 continue
-            a = np.degrees(np.arctan2(self.Y, self.X))
+            if p.shape == "concord":
+                a = np.degrees(np.arctan2(self.Y, self.X))
+                big = self.X[part].max() > 0
+            else:
+                a = self.X
+                big = part.sum() == most
             a0, a1 = a[part].min(), a[part].max()
             off = np.abs(a - (a0 + a1) / 2) / max((a1 - a0) / 2, 1)
-            big = hi > 0 and a1 - a0 > 30
             steps = ((14, 112, 1.1, 24), (14, 98, .84, 48), (14, 86, .64, 72), (14, 74, .52, 96)) if big else ((14, 112, 1.1, 24), (14, 98, .74, 42), (14, 84, .46, 66))
             z = K + DECK - 1
             for n, (d0, d1, wide, top) in enumerate(steps):
                 q = part & (self.back > d0) & (self.back < d1) & (off < wide)
                 q &= self.cap > top + 4                  # low enough before the north dock to show its bays
                 z1 = K + DECK + top + 1
-                self.solid(q, z, z1, ("ivory2", "ivory", "ivory")[n % 3], floor="fabric_oat2")
+                self.solid(q, z, z1, W["terrace"][n % 3], floor=W["walk"])
                 nxt = steps[n + 1] if n + 1 < len(steps) else None
                 open_ = p.inset(q, 2)
                 if nxt:
                     open_ = open_ & ~((self.back < nxt[1] + 5) & (off < nxt[2] + .03))
                     self.green(open_, z1)
                 else:
-                    self.g[open_ & (np.abs(self.back - 44) < 9) & (np.mod(self.x, 16) < 10), z1 - 1] = self.c("window_dim")
-                    for k in np.arange(a0 + 6, a1 - 4, 9):       # low glass domes along the roof
-                        cx, cy = p.vox(*self.on_shell(k, 46))
+                    self.g[open_ & (np.abs(self.back - 44) < 9) & (np.mod(self.x, 16) < 10), z1 - 1] = self.c("red_glow_dim" if W.get("hive") else "window_dim")
+                    if not q.any():
+                        continue
+                    for cx, cy in self.along_roof(q, a0, a1):    # low glass domes along the roof
                         d = np.hypot(self.x - cx, self.y - cy)
                         if q[d < 9].all() and (d < 9).any():
                             for u in range(6):
-                                self.g[d < 9 * math.sqrt(max(1 - (u / 6.0) ** 2, 0)), z1 + u] = self.c("gold2" if u % 3 == 0 else "teal_glow_dim")
-                    if big:                          # the name stands on the highest roof
+                                self.g[d < 9 * math.sqrt(max(1 - (u / 6.0) ** 2, 0)), z1 + u] = self.c(W["band"] if u % 3 == 0 else W["dome"])
+                    if part is crown if p.shape != "concord" else big:       # the name stands on the highest roof
                         # just behind the roof's far corner, so it covers none of the building
-                        x0, y0 = self.on_shell((a0 + a1) / 2 - (a1 - a0) / 2 * wide, 0)
-                        self.sign_spot = [round(max(x0 + 105, 340.0), 1), round(y0 - 6, 1), round((z1 - K - LEG - 8) * U, 1)]
+                        x0, y0 = self.on_shell((a0 + a1) / 2 - (a1 - a0) / 2 * wide, 0) if p.shape == "concord" else (self.X[q].min(), self.Y[q].min() - 14)
+                        self.sign_spot = [round(max(x0 + 105, 340.0) if p.shape == "concord" else float(self.X[q].mean()) + {"colony_b": 55, "clans": -25}.get(p.shape, 0), 1), round(y0 - 6, 1), round((z1 - K - LEG - 8) * U, 1)]
                 z = z1 - 1
+
+    def along_roof(self, q, a0, a1):
+        if self.p.shape == "concord":
+            return [self.p.vox(*self.on_shell(k, 46)) for k in np.arange(a0 + 6, a1 - 4, 9)]
+        out = []
+        for x in np.arange(self.X[q].min() + 40, self.X[q].max() - 20, 72):
+            s = q & (np.abs(self.X - x) < 3)
+            if s.any():
+                out.append(self.p.vox(x, float(self.Y[s].mean())))
+        return out
 
     @staticmethod
     def on_shell(deg, back):
@@ -252,7 +353,7 @@ class Tall:
         flat[:] = False
         flat[i[ok], j[ok]] = True
         flat = p.inset(flat, 1)
-        for k in range(9):                       # ponds in the widest lawns
+        for k in range(9 if self.W["plant"] == "trees" else 0):      # ponds in the widest lawns
             q = np.argwhere(p.inset(flat, 13))
             if not len(q):
                 break
@@ -268,10 +369,31 @@ class Tall:
         for z in np.unique(h[flat]):
             q = flat & (h == z)
             self.green(q, int(z))
-            self.g[q & (np.mod(self.x + self.y, 23) < 2), z - 1] = self.c("fabric_oat2")
+            if self.W["plant"] == "trees":
+                self.g[q & (np.mod(self.x + self.y, 23) < 2), z - 1] = self.c("fabric_oat2")
 
     def green(self, mask, z):
-        """A hedge and small trees along a terrace."""
+        """What stands along a terrace: hedges and small trees, or the style's own."""
+        plant = self.W["plant"]
+        if plant != "trees":
+            q = np.argwhere(self.p.inset(mask, 1))
+            for k in range(len(q) // (150 if plant == "tanks" else 90)):
+                i, j = q[self.rng.integers(len(q))]
+                d = np.hypot(self.x - self.x[i, j], self.y - self.y[i, j])
+                if plant == "tanks":
+                    if k % 3 == 0:
+                        self.g[(d < 4) & mask, z:z + 9] = self.c(("rusty", "ochre2", "olive")[k // 3 % 3])
+                        self.g[(d < 4) & mask, z + 8] = self.c("ochre")
+                    else:
+                        s = np.s_[i:i + 9, j:j + 4]
+                        m = np.zeros(mask.shape, bool)
+                        m[s] = True
+                        self.g[m & mask, z:z + 4 * (1 + k % 2)] = self.c(self.p.L["box"][k % len(self.p.L["box"])])
+                else:
+                    tall = int(self.rng.integers(6, 15))
+                    for u in range(tall):
+                        self.g[(d < 2.6 * (1 - u / tall)) & mask, z + u] = self.c("ivory2" if k % 4 else "red_glow_dim")
+            return
         self.g[mask, z - 1] = self.c("leaf1")
         q = np.argwhere(mask)
         for k in range(len(q) // 26):
@@ -303,10 +425,11 @@ class Tall:
 
     def tube(self):
         import re
-        if self.p.shape != "concord":
+        key = {"concord": "concord_prime"}.get(self.p.shape)
+        if not key:
             return []
         t = open(os.path.join(V.REPO, "godot", "src", "stations", "tube_plans.gd")).read()
-        pl = re.search(r'"concord_prime": \{.*?"at": (\[[^\]]*\]).*?"line": (\[\[.*?\]\])', t, re.S)
+        pl = re.search(r'"' + key + r'": \{.*?"at": (\[[^\]]*\]).*?"line": (\[\[.*?\]\])', t, re.S)
         at, line = json.loads(pl.group(1)), json.loads(pl.group(2))
         return [(at[0] + q[0] * 2.2, at[1] + q[1] * 2.2 + 10, 20) for q in line[::4]]
 
@@ -344,8 +467,17 @@ FONT = {"A": "010,101,111,101,101", "B": "110,101,110,101,110", "C": "111,100,10
         "O": "111,101,101,101,111", "P": "111,101,111,100,100", "Q": "1110,1010,1010,1110,0001", "R": "111,101,110,101,101", "S": "111,100,111,001,111",
         "T": "111,010,010,010,010", "U": "101,101,101,101,111", "V": "101,101,101,101,010", "W": "10001,10001,10101,11011,10001", "X": "101,101,010,101,101",
         "Y": "101,101,010,010,010", "Z": "111,001,010,100,111", "'": "1,1,0,0,0", "-": "00,00,11,00,00", " ": "0,0,0,0,0"}
-SIGNS = {"concord_prime": ("concord", ("CONCORD", "PRIME"))}
-INK = {"concord": ("teal_glow", "gunmetal2", "gold", "ivory2")}      # letters, board, frame, legs
+# station: (style, the lines of its name)
+SIGNS = {"concord_prime": ("concord", ("CONCORD", "PRIME")), "ember": ("concord", ("EMBER", "VERGE")), "glacier": ("concord", ("GLACIER", "DRIFT")),
+         "aurora": ("concord", ("AURORA", "EXPANSE")), "highbank": ("concord", ("HIGHBANK",)), "free_port": ("free_port", ("CENTRAL", "FREE PORT")),
+         "clan_hold": ("clans", ("CLAN", "HOLD")), "anvil": ("clans", ("ANVIL",)), "cinder": ("clans", ("CINDER",)), "ironwake": ("clans", ("IRONWAKE",)),
+         "foundry": ("clans", ("FOUNDRY",)), "vharr_hive": ("swarm", ("VHARR", "HIVE")), "keth": ("swarm", ("KETH",)), "silith": ("swarm", ("SILITH",)),
+         "broodfall": ("swarm", ("BROODFALL",)), "vharr_gate": ("swarm", ("VHARR", "GATE")), "kepler": ("colony", ("KEPLER", "REACH")),
+         "eidolon": ("colony", ("EIDOLON", "RIFT")), "haven": ("colony", ("HAVEN",)), "crossroads": ("colony", ("CROSSROADS",)), "outlaw_port": ("colony", ("GALLOWS", "ROCK")),
+         "narrows": ("colony", ("THE", "NARROWS")), "abandoned_works": ("colony", ("ABANDONED", "WORKS")), "pale_reach": ("colony", ("PALE", "REACH")), "farwatch": ("colony", ("FARWATCH",))}
+# letters, board, frame, legs
+INK = {"concord": ("teal_glow", "gunmetal2", "gold", "ivory2"), "free_port": ("cyan", "umbra_black", "corv_gold", "corv_navy2"), "colony": ("window", "gunmetal2", "orange", "steel"),
+       "clans": ("lamp_amber", "opt_iron2", "rusty", "opt_iron"), "swarm": ("red_glow", "umbra_black", "ivory2", "ivory2")}
 
 
 LEG = 40                # how far under the board its posts reach
@@ -356,7 +488,9 @@ def sign(key, cw=4, ch=5):
     style, lines = SIGNS[key]
     ink, board, frame, legs = INK[style]
     cells = [sum(len(FONT[c].split(",")[0]) + 1 for c in w) - 1 for w in lines]
-    wide = max(cells) * cw + 12
+    if max(cells) > 30:
+        cw = 3
+    wide = (max(cells) * cw + 13) // 2 * 2           # even: a letter's edges fall between voxels
     leg = LEG
     high = leg + len(lines) * (5 * ch + ch) + ch + 2
     p = S.Piece(style, wide + 4, 18, high + 8, S.K, 7, U)
@@ -375,7 +509,7 @@ def sign(key, cw=4, ch=5):
     for z in range(8, leg - 4, 12):
         p.g[p.rect(ends[0], ends[2], 1, 3), z:z + 2] = p.c(legs)
     for n, w in enumerate(lines):
-        pen, z0 = -(cells[n] * cw) / 2, high - 2 - (n + 1) * (5 * ch + ch) + 1
+        pen, z0 = -(cells[n] * cw // 2), high - 2 - (n + 1) * (5 * ch + ch) + 1
         for c in w:
             rows = FONT[c].split(",")
             for j, row in enumerate(rows):
@@ -426,7 +560,7 @@ def dock_keel(style, piece, deep):
 def main():
     V.write_palette()
     new = {}
-    for s in [q for q in sys.argv[1:] if q in WALLS] or ([] if sys.argv[1:] else list(WALLS)):
+    for s in [q for q in sys.argv[1:] if q in S.SHAPES] or ([] if sys.argv[1:] else list(S.SHAPES)):
         t = build(s)
         solid = S.entry(s, t.p, t.m, t.trams, [])
         for q in t.p.m.anchors.get("blink", []):
@@ -436,7 +570,7 @@ def main():
         solid["keel"] = round(t.K * U, 1)
         solid["sign"] = t.sign_spot
         new[s] = solid
-        for piece, deep in KEELS.items():
+        for piece, deep in (() if s == "colony_b" else KEELS.items()):
             dock_keel(t.p.st, piece, deep)
     S.save(new)
     for k in SIGNS:

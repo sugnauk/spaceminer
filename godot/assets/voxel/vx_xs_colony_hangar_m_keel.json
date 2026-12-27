@@ -1,0 +1,13 @@
+{
+ "name": "vx_xs_colony_hangar_m_keel",
+ "voxel": 1.5,
+ "w": 179,
+ "h": 164,
+ "pad": 1,
+ "depth": 43,
+ "volume_atlas": true,
+ "fine": 0.66667,
+ "anchors": {},
+ "parts": {},
+ "keel": 84.0
+}
