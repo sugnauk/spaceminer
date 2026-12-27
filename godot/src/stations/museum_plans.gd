@@ -12,7 +12,8 @@ extends RefCounted
 ## end of the first run, the shelves in it], [the east end of the second, up to
 ## which shelf]. groups: the west end of each group of stories. A spot is where
 ## a visitor stops: [spot, what it looks at, points on its way out to the walk].
-## The way in is through the middle of the north wall (home.gd hub_door()).
+## The way in: the middle of the north wall, and for the first hall also the east,
+## in the first ten rows (home.gd hub_door()).
 
 const S0 := 25.9
 const S2 := 45.9

@@ -6129,7 +6129,8 @@ func test_base_doorways():
 		g.S.hull_owned = [[0], [0, 3, 4], [3, 0, 14], [0, 1, 2, 3]][turn % 4]
 		hm.dev_full()
 		if museum:
-			hm.lay().cells.append({"id": 800, "key": "museum", "wing": "south", "x": 0, "y": 0, "step": turn - 3})      # with one, two and all of its expansions
+			hm.lay().cells.append({"id": 800, "key": "museum", "wing": "south", "x": 0, "y": 0, "step": turn - 3 if turn != 5 else 0})      # as bought, and with some of its expansions
+		hm.lay().hall = museum and turn != 5
 		for k in south:
 			hm.lay().cells = hm.cells().filter(func(c): return str(c.key) != k)
 		if turn % 2 == 1:
@@ -6158,6 +6159,7 @@ func test_base_doorways():
 				bad.append("%s-%s" % [room.room_by_id[int(l.a)].key, room.room_by_id[int(l.b)].key])
 		ok(bad.is_empty(), "nothing stands in a doorway (%s %d) %s" % [look, turn, str(bad)])
 		leave_home_base()
+	hm.lay().hall = false
 	base_to("yard")
 
 ## Move the home base, free of charge, to the location with this look.
@@ -6220,6 +6222,7 @@ func test_base_shapes():
 		var piled := 0
 		for turn in range(6):
 			hm.st().cells = start.duplicate(true)
+			hm.st().hall = false
 			base_to(look)
 			var buy: Array = ["range", "paint", "storage", "storage", "storage", "ore", "hydro", "trophy", "hire", "obs", "museum"]
 			for i in range(buy.size() - 1, 0, -1):
@@ -6233,6 +6236,7 @@ func test_base_shapes():
 					hm.st().cells.append({"id": id, "key": k, "wing": str(hm.WING_OF[k]), "x": 0, "y": 0})
 					if k == "museum":
 						hm.st().cells[-1].step = turn % 4
+						hm.st().hall = turn % 4 > 0
 					id += 1
 				hm.relayout(hm.st())
 				var area := 0
@@ -6278,6 +6282,7 @@ func test_base_shapes():
 	base_to("yard")
 	ok(hm.cells_of("quarters")[0].y == 1 and hm.cells_of("quarters")[0].x == 0, "and beside the common room at Kepler")
 	hm.st().cells = start
+	hm.st().hall = false
 
 ## #94: the mission board from anywhere.
 func test_wristlink():

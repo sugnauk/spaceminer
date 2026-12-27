@@ -114,6 +114,7 @@ func test_museum_steps():
 	hm.buy("hydro")
 	ok(mu.size() == 0 and not hm.cells_of("museum")[0].has("step"), "an older save's hall has no expansions")
 	var id := int(hm.cells_of("museum")[0].id)
+	ok(is_equal_approx(mu.price(0), float(Data.STEPS[0].cost) + float(Data.STEPS[0].fee)), "the first has the builders' fee for moving your rooms")
 	for w in Data.WINGS:
 		for k in mu.ids(w):
 			mu.add(w, str(k), -1, true)
@@ -121,9 +122,10 @@ func test_museum_steps():
 	var was := Vector2i(3, 3)
 	for i in range(Data.STEPS.size()):
 		var s: Dictionary = Data.STEPS[i]
-		g.S.credits = float(s.cost) - 1.0
-		ok(not mu.grow() and mu.size() == i, "%s costs %s" % [s.name, "₢%s" % g.fmt(s.cost)])
-		g.S.credits = float(s.cost) + 7.0
+		var price: float = mu.price(i)
+		g.S.credits = price - 1.0
+		ok(not mu.grow() and mu.size() == i, "%s costs %s" % [s.name, "₢%s" % g.fmt(price)])
+		g.S.credits = price + 7.0
 		ok(mu.grow() and mu.size() == i + 1 and is_equal_approx(float(g.S.credits), 7.0), "and is yours for that")
 		paid += float(s.cost)
 		var c: Dictionary = hm.cells_of("museum")[0]
@@ -136,6 +138,30 @@ func test_museum_steps():
 	ok(not mu.grow() and mu.grow_lock() != "", "then it is done: %s" % mu.grow_lock())
 	var back: Dictionary = JSON.parse_string(JSON.stringify(hm.cells_of("museum")[0]))
 	ok(int(back.step) == 3 and hm.cell_size(back) == was, "its size goes in the save")
+	ok(mu.price(0) == float(Data.STEPS[0].cost), "the fee is charged once")
+	# nothing you have built moves, but for that fee
+	for look in ["yard", "ice", "forge", "den"]:
+		_setup()
+		hm.st().styles = ["ice", "forge", "den"]
+		hm.set_style(look)
+		for k in ["range", "hydro", "storage", "trophy", "obs"]:
+			hm.buy(k)
+		var stood := {}
+		for c in hm.cells():
+			stood[int(c.id)] = Vector2i(int(c.x), int(c.y))
+		hm.buy("museum")
+		ok(hm.cells().all(func(c): return not stood.has(int(c.id)) or stood[int(c.id)] == Vector2i(int(c.x), int(c.y))), "%s: buying a museum moves no room" % look)
+		var there: Vector2i = Vector2i(int(hm.cells_of("museum")[0].x), int(hm.cells_of("museum")[0].y))
+		mu.grow()
+		ok(Vector2i(int(hm.cells_of("museum")[0].x), int(hm.cells_of("museum")[0].y)) != there, "its first expansion moves it to the middle")
+		stood = {}
+		for c in hm.cells():
+			if str(c.key) != "museum":
+				stood[int(c.id)] = Vector2i(int(c.x), int(c.y))
+		mu.grow()
+		mu.grow()
+		hm.remove(int(hm.cells_of("museum")[0].id))
+		ok(hm.cells().size() == stood.size() and hm.cells().all(func(c): return stood[int(c.id)] == Vector2i(int(c.x), int(c.y))), "and after that they stay, even if you sell it")
 	# decor on its floor is on its floor after
 	_setup()
 	hm.buy("museum")

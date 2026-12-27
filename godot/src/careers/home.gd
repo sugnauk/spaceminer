@@ -291,17 +291,20 @@ const SOUTH_SLOTS := [Vector2i(0, 2), Vector2i(1, 2), Vector2i(0, 3), Vector2i(1
 ## room every base has, or the place before it in its list. The firing range
 ## needs its first square under a room, or one west of it (hub_door()). The
 ## square west of the armoury is the ore crusher's (base_hull.gd).
-## With a museum the base stands round it (the _hall shapes): it is the middle
-## of the south side, entered from above through its middle square and grown
-## both ways at once, with the smaller rooms beside it. Its other walls are full.
+## The museum is entered from the east, or from above through its middle
+## square: its other walls are full, so no room but the range touches them.
+## Rooms never move by themselves (Angus). Only with the museum's first
+## expansion, whose price has a fee for it, is the base built round the hall
+## (h.hall, the _hall shapes): the museum is then the middle of the south side
+## and grows both ways at once, with the smaller rooms beside it.
 const SHAPES := {
-	"ice": {"common": Vector2i(0, 1), "quarters": Vector2i(0, 2), "range": Vector2i(-2, 1),
+	"ice": {"common": Vector2i(0, 1), "quarters": Vector2i(0, 2), "range": Vector2i(-2, 1), "museum": Vector2i(-3, 2),
 		"storage": [Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1)],
 		"south": [Vector2i(0, 3), Vector2i(1, 3), Vector2i(0, 4), Vector2i(1, 4)]},
-	"forge": {"common": Vector2i(0, 1), "quarters": Vector2i(2, 1), "range": Vector2i(4, 1),
+	"forge": {"common": Vector2i(0, 1), "quarters": Vector2i(2, 1), "range": Vector2i(4, 1), "museum": Vector2i(2, 2),
 		"storage": [Vector2i(-1, 1), Vector2i(-2, 1), Vector2i(-3, 1)],
 		"south": [Vector2i(0, 2), Vector2i(-1, 2), Vector2i(-2, 2), Vector2i(-3, 2)]},
-	"den": {"common": Vector2i(-3, 1), "quarters": Vector2i(-1, 1), "range": Vector2i(1, 1),
+	"den": {"common": Vector2i(-3, 1), "quarters": Vector2i(-1, 1), "range": Vector2i(1, 1), "museum": Vector2i(-6, 1),
 		"chain": [Vector2i(0, 2), Vector2i(0, 3), Vector2i(-1, 3), Vector2i(-2, 3), Vector2i(-3, 3), Vector2i(-3, 2), Vector2i(1, 2)]},
 	"yard_hall": {"common": Vector2i(-2, 1), "quarters": Vector2i(0, 1), "range": Vector2i(2, 1), "museum": Vector2i(-1, 2),
 		"chain": [Vector2i(-3, 1), Vector2i(-4, 1), Vector2i(-3, 2), Vector2i(-4, 2), Vector2i(-3, 3), Vector2i(-4, 3), Vector2i(-3, 4)]},
@@ -317,7 +320,7 @@ const SHAPES := {
 ## Move the rooms relayout() has packed to their places in this shape.
 static func reshape(h: Dictionary):
 	var shape := str(h.get("shape", "yard"))
-	if (h.cells as Array).any(func(c): return str(c.key) == "museum"):
+	if bool(h.get("hall", false)):
 		shape = ("yard" if shape == "" else shape) + "_hall"
 	var s: Dictionary = SHAPES.get(shape, {})
 	if s.is_empty():
@@ -381,7 +384,9 @@ static func relayout(h: Dictionary):
 		var p := Vector2i(0, 1)
 		if str(c.key) == "common":
 			p = Vector2i(-2, 1)
-		elif str(c.key) not in ["quarters", "museum"]:      # the museum: reshape()
+		elif str(c.key) == "museum":
+			p = Vector2i(-5, 1)
+		elif str(c.key) != "quarters":
 			p = SOUTH_SLOTS[n] if n < SOUTH_SLOTS.size() else Vector2i(0, 2 + n)
 			n += 1
 		c.x = p.x
@@ -852,11 +857,13 @@ func buy(key: String) -> int:
 	return id
 
 ## The museum's next expansion, already paid for (careers/museum.gd grow()).
-## Decor on its floor keeps its corner, or its place along the south wall.
+## The first has the base built round it. Decor on its floor keeps its corner,
+## or its place along the south wall.
 func grow_museum():
 	var c: Dictionary = cells_of("museum")[0]
 	var was := decor_spots(int(c.id))
 	c.step = int(c.get("step", 0)) + 1
+	lay().hall = true
 	relayout(lay())
 	var now := decor_spots(int(c.id))
 	for d in decor_in(int(c.id)):
@@ -1006,7 +1013,7 @@ static func hub_door(a: Dictionary, b: Dictionary, q: Vector2i, d: Vector2i) -> 
 	if kb == "museum":                       # shelves and trophies all along its walls, but for the middle of the north one
 		return d.y == 1 and q.x == int(b.x) + cell_size(b).x / 2
 	if ka == "museum":
-		return false
+		return d.x == 1
 	if kb == "range":
 		return d.x == 1 or q.x == int(b.x)   # behind the firing line
 	return true

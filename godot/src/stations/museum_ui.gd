@@ -180,13 +180,16 @@ class Desk extends CharPanels.Base:
 	## The hall's expansions, in the order they are bought.
 	func _grow(mu):
 		var n: int = mu.size()
-		say("There is nothing left to build. I walk round it in the evenings." if n >= Data.STEPS.size() else "The builders say everything goes back where it was. I have asked them twice.")
+		say("There is nothing left to build. I walk round it in the evenings." if n >= Data.STEPS.size() else "The builders say nothing on the shelves gets broken. I have asked them twice.")
 		for i in range(Data.STEPS.size()):
 			var e: Dictionary = Data.STEPS[i]
 			_goal("%s, %s" % [str(e.name), "built" if i < n else "₢%s" % g.fmt(float(e.cost))], str(e.model), "%s Visitors pay %d%% more than in the first hall." % [str(e.text), roundi((float(e.pay) - 1.0) * 100.0)])
 			if i == n:
+				var fee: float = mu.price(i) - float(e.cost)
+				if fee > 0.0:
+					box.add_child(para("The hall moves to the middle of the base and your other rooms move round it. The builders charge ₢%s for that, once." % g.fmt(fee), accent()))
 				var why: String = mu.grow_lock()
-				action("Build it for ₢%s" % g.fmt(float(e.cost)) if why == "" else why, func():
+				action("Build it for ₢%s" % g.fmt(mu.price(i)) if why == "" else why, func():
 					if mu.grow():
 						g.audio.play("upgrade", Vector2.ZERO)
 						g.notify("Your museum has grown: %s" % str(e.name), accent())

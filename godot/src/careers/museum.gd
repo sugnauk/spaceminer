@@ -28,9 +28,10 @@ const SHIP_PAY := 30               # hulls that fill the ships' share of the pay
 const FULL_PAY := 24000.0          # CR an hour of play, with every wing full
 ## The hall's expansions, bought in order at the curator's desk (grow()). How
 ## many a hall has is kept on its cell of the base (home.gd, `step`); where
-## things then stand: stations/museum_plans.gd. pay: times the visitors' money.
+## things then stand: stations/museum_plans.gd. pay: times the visitors' money. fee:
+## the builders' charge for moving your rooms round the hall (you don't get it back when you sell).
 const STEPS := [
-	{"name": "The outlaws' wings", "cost": 300000.0, "pay": 1.25, "model": "vx_pd_boss_dax", "text": "A wing on each side, with an alcove and a stand for each of the twelve outlaws."},
+	{"name": "The outlaws' wings", "cost": 300000.0, "fee": 50000.0, "pay": 1.25, "model": "vx_pd_boss_dax", "text": "A wing on each side, with an alcove and a stand for each of the twelve outlaws."},
 	{"name": "The great hall", "cost": 900000.0, "pay": 1.6, "model": "vx_gb_trophy_nebula", "text": "Every giant on a pedestal of its own, ship shelves with models almost twice as big, and a plinth for the captain you beat in the last war."},
 	{"name": "The window", "cost": 1500000.0, "pay": 2.0, "model": "vx_bh_globe", "text": "The floor in the middle becomes a round window with open space under it."},
 ]
@@ -168,18 +169,22 @@ func open() -> bool:
 func size() -> int:
 	return int(g.home.cells_of("museum")[0].get("step", 0)) if open() else 0
 
+## What expansion i costs, builders' fee and all.
+func price(i: int) -> float:
+	return float(STEPS[i].cost) + (0.0 if bool(g.home.lay().get("hall", false)) else float(STEPS[i].get("fee", 0.0)))
+
 ## Why the next expansion can't be bought, or "".
 func grow_lock() -> String:
 	if not open():
 		return "You have no museum"
 	if size() >= STEPS.size():
 		return "It has every expansion"
-	return "" if float(g.S.credits) >= float(STEPS[size()].cost) else "Not enough credits"
+	return "" if float(g.S.credits) >= price(size()) else "Not enough credits"
 
 func grow() -> bool:
 	if grow_lock() != "":
 		return false
-	g.S.credits = float(g.S.credits) - float(STEPS[size()].cost)
+	g.S.credits = float(g.S.credits) - price(size())
 	g.home.grow_museum()
 	return true
 
