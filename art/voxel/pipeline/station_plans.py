@@ -443,6 +443,8 @@ def roomy(q, keep=()):
     for x, y, w, h in [s[:4] for s in q["squares"]] + list(keep):
         ground[y:y + h, x:x + w] = False
         way[y:y + h, x:x + w] = False
+        if w >= 12 and h >= 8:                 # a festival spills out over its square's edge
+            ground[max(0, y - 3):y + h + 4, max(0, x - 3):x + w + 3] = False
     box = {z: [s[0], s[1], SW, SD] for z, s in q["shops"].items()}
     side = {z: s[2] for z, s in q["shops"].items()}
 
