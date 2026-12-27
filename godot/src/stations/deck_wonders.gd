@@ -102,6 +102,8 @@ func settle():
 	small = SmallFinds.seat(room.g, key, room.lamps[0], free)
 	for a in small:
 		room.solids.append(SmallFinds.solid(a))
+	if "record" in room:
+		room.lay_record(room.g.discs.seat(key, room.lamps[0], free, small))
 	for a in list:
 		a["turn"] = SmallFinds.times(room.g, key) - 1
 

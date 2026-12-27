@@ -27,6 +27,7 @@ const DeckSlants := preload("res://src/stations/deck_slants.gd")
 const WallBays := preload("res://src/stations/wall_bays.gd")
 const DeckDay := preload("res://src/stations/deck_day.gd")
 const Spots := preload("res://src/arcade/spots.gd")
+const Discs := preload("res://src/core/discs.gd")
 
 const CELL := 14                # tiles in a baked piece of floor, each way
 const KEEP := 700.0             # a baked piece is let go this far outside the view
@@ -45,6 +46,7 @@ var hit := {}                   # Vector3i(floor, x, y) -> blockers touching tha
 var hits := 0                   # blockers in it so far
 var sky: Node2D
 var stars: Array = []
+var record := {}                # one left lying here (core/discs.gd): {key, p}
 var games: Spots                # the old machines and the pool table, where there are any (arcade/spots.gd)
 
 func make_plan() -> Dictionary:
@@ -400,8 +402,14 @@ func update_near():
 	if near == null and games != null and not games.near(player.p).is_empty():
 		var m: Dictionary = games.near(player.p)
 		near = {"kind": "tram", "p": m.p, "machine": m, "title": g.arcade.title(m.kind).to_upper(), "what": "Have a go"}
+	if near == null and Discs.close_to(record, player.p) and floor_of(record.p) == fl:
+		near = {"kind": "tram", "p": record.p, "record": record, "title": "A RECORD", "what": "Take it home with you"}
 
 func interact():
+	if near is Dictionary and near.has("record"):
+		g.discs.take(near.record)
+		near = null
+		return
 	if near is Dictionary and near.has("machine"):
 		games.open(self, near.machine)
 		return
@@ -466,6 +474,11 @@ func near_props() -> Array:
 func near_lamps(p: Vector2) -> Array:
 	var l := _near(2, Rect2(p - Vector2(330, 330), Vector2(660, 660)))
 	return l if day == null else l.filter(func(q): return not day.unlit(q))
+
+func lay_record(a: Dictionary):
+	record = a
+	if not a.is_empty():
+		solids.append(Discs.solid(a))
 
 ## Put down the machines and pool tables this place has (arcade/spots.gd AT):
 ## on floor 0, clear of shops, lifts, seats and whatever `off`(point) says is
@@ -588,4 +601,6 @@ func draw_room(v):
 		day.draw(v)
 	if games != null:
 		games.draw(v, view_rect, floor_z, t)
+	if not record.is_empty() and floor_of(record.p) == fl and view_rect.grow(60.0).has_point(record.p):
+		Discs.draw(v, record, floor_z(record.p), t)
 	draw_more(v)
