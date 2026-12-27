@@ -303,4 +303,4 @@ func ram(v):
 	for i in range(80):
 		line.append(c.sample_baked(minf(i * 20.0, c.get_baked_length() - 0.1)) + ((pts[-1] - pts[-2]) as Vector3).normalized() * maxf(i * 20.0 - c.get_baked_length(), 0.0))
 	var f := Ram.frames(line, 20.0, Vector2(-0.30, -0.25))
-	Ram.draw(v, f, {"jaw": 0.25, "veins": range(6).map(func(_i): return {"on": true}), "fins": [0.35, 0.35], "sweep": 0.25, "tail": 0.0, "lines": []})
+	Ram.draw(v, f, {"jaw": 0.25, "veins": range(6).map(func(_i): return {"on": true}), "fins": [0.15, 0.15], "sweep": 0.35, "tail": 0.0, "lines": []})

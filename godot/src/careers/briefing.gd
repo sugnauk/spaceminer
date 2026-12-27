@@ -187,7 +187,7 @@ const LINES := {
 		"Off {place}: a moon that's coming apart. The thing on top of it does all its fighting with the ground, so when a crack runs at you, get off the line before it blows. When it settles down to drink it can't do much else, and that's when you cut.",
 	],
 	"deep_ram": [
-		"There's an old whaling ground off {place}, and the one they never got is still in it. Bring something big, L class at least: it goes through anything smaller. Your nose guns won't reach what matters. Hold fire and your ship turns her side to it, and then every gun goes off at once. Shoot the gold grooves, one on each side of it.",
+		"There's an old whaling ground off {place}, and the one they never got is still in it. Bring something big, L class at least: it goes through anything smaller. Your nose guns won't reach what matters. Hold fire and your ship turns her side to it, and then every gun goes off at once. Shoot the stars that turn gold, one cluster on each side of it.",
 		"Off {place}: whalers, all of them holed from the side, and what holed them. It charges straight, so be beside it when it does. Get a wreck between you and that brow and it will knock itself silly. That's your moment.",
 	],
 	"rivallab": [

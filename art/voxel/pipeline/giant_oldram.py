@@ -7,8 +7,8 @@ grown over its brow from all it has run down.
                the one before it, so where it bends none gapes either.
     head, jaw  its head; the jaw's hinge is at its rear end
     ram_0..2   the bone: whole, cracked, broken
-    vein_0..2  the light in the three great grooves of its left side (the right is
-               the same, mirrored); vein_<n>_x burst
+    vein_0..2  the three clusters of great stars on its left side, the ones to
+               shoot (the right is the same, mirrored); vein_<n>_x burnt out, _g gold: open
     fin, fluke its flipper (left, mirrored for the right) and its tail
     spear, cord, float   a harpoon, a length of its line, and what the line ends in
     rock_0..2  stone adrift
@@ -21,7 +21,6 @@ sketches (Angus, 2026-12-27).
     python3 art/voxel/pipeline/giant_oldram.py [part ...] [--fast]
 """
 import math
-import os
 import sys
 
 import numba as nb
@@ -43,7 +42,7 @@ SEG = 66                       # a length of its trunk
 TUCK = 12                      # how far each reaches in under the one before
 SEGS = 8
 MID = 76                       # the middle line above a part's foot
-# the grooves to shoot: which length each is in, and where round it its rear and front ends are
+# the star clusters to shoot: which length each is in, and where round it its rear and front ends are
 VEINS = ((0, 0.70, 0.90), (2, 0.66, 0.88), (4, 0.62, 0.86))
 
 
@@ -161,31 +160,14 @@ for _s0, _a, _l in COLONIES:
         BARNS.append((_s0 + r * math.cos(th), _a + r * math.sin(th) / 78.0, RNG.uniform(1.6, 5.4) * (1.15 - 0.4 * min(1, r / _l))))
 
 
-# The stars on its back: s, A, how big. "sky" is loose, thick in some places and
-# thin in others like a night sky; "signs" are fewer and bigger, joined by lines.
-STARS = os.environ.get("RAM_STARS", "sky")
+# The stars on its back: s, A, how big. Loose, thick in some places and thin in
+# others like a night sky (Angus's pick, 2026-12-27).
 STAR, STAR2, STAR3, STAR4 = "om_star", "om_star2", "om_star3", "om_star4"
-# (s, A) of each star in a sign, then which are joined
-SIGNS = [
-    (((112, 0.42), (138, 0.10), (160, -0.22), (188, -0.08), (196, 0.34), (164, 0.50)), ((0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 1))),
-    (((120, -0.95), (142, -0.62), (172, -0.66), (204, -0.44), (222, -0.70)), ((0, 1), (1, 2), (2, 3), (3, 4))),
-    (((236, 0.10), (262, 0.36), (296, 0.22), (322, 0.44), (292, 0.66), (268, -0.16)), ((0, 1), (1, 2), (2, 3), (3, 4), (0, 5))),
-    (((262, -0.60), (290, -0.34), (318, -0.52), (346, -0.22), (378, -0.40), (330, -0.86)), ((0, 1), (1, 2), (2, 3), (3, 4), (2, 5))),
-    (((352, 0.20), (384, 0.02), (410, 0.34), (446, 0.20), (424, 0.62)), ((0, 1), (1, 2), (2, 3), (2, 4))),
-    (((430, -0.30), (462, -0.06), (490, -0.36), (524, -0.14), (556, -0.34)), ((0, 1), (1, 2), (2, 3), (3, 4))),
-    (((484, 0.42), (512, 0.18), (548, 0.30), (578, 0.06)), ((0, 1), (1, 2), (2, 3))),
-]
-
 
 def star_list():
     r = np.random.default_rng(77)
     out = []
-    if STARS == "signs":
-        for pts, _ in SIGNS:
-            out += [(s, a, r.uniform(2.6, 4.6)) for s, a in pts]
-        n, top = 130, 1.5
-    else:
-        n, top = 620, 4.8
+    n, top = 620, 4.8
     knots = [(r.uniform(90, 600), r.normal(0, 0.55), r.uniform(18, 46)) for _ in range(15)]
     while n > 0:
         if r.random() < 0.62:                              # in a cloud of them
@@ -203,18 +185,8 @@ STAR_LIST = star_list()
 
 
 def stars(m, S, A, w, deep, free):
-    """free: where there is room for them (not on the grooves to shoot)."""
+    """free: where there is room for them (not among the clusters to shoot)."""
     skin_ = free & (deep < 3.2)
-    if STARS == "signs":
-        for pts, lines in SIGNS:
-            for i, j in lines:
-                (s0, a0), (s1, a1) = pts[i], pts[j]
-                if max(s0, s1) < m.s.min() or min(s0, s1) > m.s.max():
-                    continue
-                L = math.hypot(s1 - s0, (a1 - a0) * 72)
-                t = np.clip(((S - s0) * (s1 - s0) + (A - a0) * (a1 - a0) * 72 ** 2) / L ** 2, 0, 1)
-                d = np.hypot(S - s0 - t * (s1 - s0), (A - a0 - t * (a1 - a0)) * w * 0.9)
-                m.tint(skin_ & (d < 0.95) & (t * L > 7) & ((1 - t) * L > 7), STAR3)
     for s0, a0, r in STAR_LIST:
         if s0 + 14 < m.s.min() or s0 - 14 > m.s.max():
             continue
@@ -243,7 +215,7 @@ def vein_s(k):
     return HEAD + VEINS[k][0] * SEG + 2.0
 
 
-def skin(m, lift=0.0, slots=True):
+def skin(m, lift=0.0):
     """The whale itself in the box m, with all that has happened to it."""
     q, A, w = round_(m)
     big, mid_, fine = m.noise(46, 3, 2), m.noise(15, 11, 2), m.noise(3.2, 23)
@@ -296,16 +268,7 @@ def skin(m, lift=0.0, slots=True):
             m.tint((k < r + 1.8) & (deep < 4), SCAR2)
             m.g[np.broadcast_to((k < r) & (deep < 1.8), m.g.shape)] = 0
             m.tint((k < r * 0.7) & (deep < 5), RAW2)
-    # slots for the grooves you shoot, and the stars round them
-    for k, (seg, a0, a1) in enumerate(VEINS):
-        for sd in (-1, 1):
-            side = A * sd > 0
-            if slots:
-                v = groove(S, A, w, vein_s(k), a0, a1)
-                m.tint(side & (v > -0.42) & (deep < 6), HIDE2)
-                m.tint(side & (v > -0.20) & (deep < 6), FOLD)
-                m.g[np.broadcast_to(side & (v > 0) & (deep < 5.0), m.g.shape)] = 0
-                m.put(side & (v > 0) & (deep >= 5.0) & (deep < 10), RAW2)
+    # the stars, which leave room for the clusters you shoot
     free = np.ones(1, bool)
     for k, (seg, a0, a1) in enumerate(VEINS):
         free = free & (groove(S, A, w, vein_s(k), a0, a1) < -0.55)
@@ -339,8 +302,16 @@ def seg(i):
     return m
 
 
-def vein(k, burst=False):
-    """The light that lies in a great groove of its left side. Its middle is the box's."""
+# The stars of a cluster to shoot: cells back from its front, cells across, how big.
+CLUSTERS = (
+    ((31, 1, 8.6), (13, -8, 4.6), (49, 9, 5.4), (17, 12, 3.4), (44, -11, 3.8), (57, -3, 2.6), (6, 3, 2.4), (32, 17, 2.4)),
+    ((27, -3, 8.2), (46, 6, 5.6), (10, 6, 4.4), (41, -13, 3.6), (56, -5, 3.4), (22, 13, 3.0), (8, -10, 2.4), (57, 14, 2.2)),
+    ((34, 2, 7.4), (15, 8, 4.8), (50, -7, 4.4), (18, -10, 3.4), (48, 12, 3.0), (6, -2, 2.6), (31, -15, 2.2)),
+)
+
+
+def vein(k, burst=False, gold=False):
+    """A cluster of great stars on its left side, the ones to shoot. Its middle is the box's."""
     seg_, a0, a1 = VEINS[k]
     s0 = vein_s(k)
     ss = np.linspace(s0, s0 + 62, 30)
@@ -354,20 +325,25 @@ def vein(k, burst=False):
     m.Y = m.y[None, :, None]
     q, A, w = round_(m)
     deep = (1.0 - q) * w
-    v = groove(m.S, A, w, s0, a0, a1)
-    n = m.noise(5, 40 + k, 2)
-    swell = 3.4 * np.sqrt(np.clip(v, 0, 1)) + 1.5 * (n - 0.5)
-    on = (v > 0) & (A > 0) & (deep < 7)
-    if burst:
-        m.put(on & (deep > 4.2 + 3 * (n - 0.5)), DEAD)
-        m.tint(n > 0.58, RAW2)
-        m.tint(n < 0.36, DEAD2)
-        m.tint((v < 0.22) & (deep < 7), SCAR2)
-    else:
-        m.put(on & (deep > -swell), GLOW)
-        m.tint(v < 0.24, DIM)
-        m.tint((v > 0.46) & (n > 0.34), HOT)
-        m.tint((np.sin((m.S - s0) * 0.62) > 0.90) & (deep < 1.5), DIM)         # it is ribbed, like a gill
+    n = m.noise(4, 40 + k, 2)
+    core, disc, ray1, ray2 = ("fire_yellow", "om_lamp", "om_lamp", "om_paint") if gold else (STAR, STAR2, STAR2, STAR3)
+    for ds, da, r in CLUSTERS[k]:
+        r *= 0.88
+        x, y = m.S - s0 - ds, (A - (a0 + a1) / 2) * w * 0.9 - da
+        d = np.hypot(x, y)
+        if burst:                                          # burnt out: a scorched pit where each was
+            on = (d < r * (0.85 + 0.5 * n)) & (deep > -2.2) & (deep < 3)
+            m.put(on, DEAD2)
+            m.tint(on & (d < r * (0.45 + 0.5 * n)), DEAD)
+            m.tint(on & (d < r * 0.35), RAW2)
+            continue
+        rise = 2.6 + 0.45 * r * np.sqrt(np.clip(1 - (d / r) ** 2, 0, 1))
+        thin = np.minimum(np.abs(x), np.abs(y))            # its rays, drawn out to points
+        ray = thin < 1.5 * np.clip(1 - d / (r * 2.1), 0, 1) + 0.25
+        m.put(ray & (d < r * 2.0) & (deep > -2.6) & (deep < 3) & (m.g == 0), ray2)
+        m.put(ray & (d < r * 1.5) & (deep > -2.8) & (deep < 3), ray1)
+        m.put((d < r) & (deep > -rise) & (deep < 3), disc)
+        m.tint((d < r * 0.5) & (r > 2.4), core)
     print("    vein_%d stands at s %.0f, y %.0f, foot z %.0f" % (k, c[0], c[1], lo[2]))
     return m
 
@@ -535,22 +511,23 @@ def blade(m, u, half, thick, seed, tone=0.0):
 
 def fin():
     """Its left flipper: the root at the middle of the box's near end, out along y, swept back."""
-    m = Part(108, 168, 20, 0.0, 9)
-    u = (m.Y + 80) / 158.0
+    m = Part(158, 268, 28, 0.0, 12)
+    S, Y, Z = m.S / 1.45, m.Y / 1.6, m.Z / 1.3            # long and broad, for something that turns this much whale
+    u = (Y + 80) / 158.0
     v = np.clip(u, 0, 1)
     mid = -20 + 52 * v ** 1.5
-    ch = 31 * (1 - 0.72 * v ** 1.7) * np.clip((1.02 - u) * 9, 0, 1) ** 0.5 + 0.8 * np.sin(m.Y * 0.23) * (v > 0.2)
-    h = (m.S - mid) / np.maximum(ch, 0.5)
-    ch2 = np.where(h < 0, 1 + 0.10 * np.sin(m.Y * 0.36) * v, 1 - 0.10 * (m.noise(7, 80, 2) > 0.60) * (v > 0.25))       # knuckled in front, torn behind
+    ch = 31 * (1 - 0.72 * v ** 1.7) * np.clip((1.02 - u) * 9, 0, 1) ** 0.5 + 0.8 * np.sin(Y * 0.23) * (v > 0.2)
+    h = (S - mid) / np.maximum(ch, 0.5)
+    ch2 = np.where(h < 0, 1 + 0.10 * np.sin(Y * 0.36) * v, 1 - 0.10 * (m.noise(7, 80, 2) > 0.60) * (v > 0.25))       # knuckled in front, torn behind
     th = (7.6 - 5.0 * v) * np.sqrt(np.clip(1 - np.abs(h / ch2) ** 2.4, 0, 1)) + 0.2
-    z = m.Z - 2.0 * np.sin(v * 2.6)
+    z = Z - 2.0 * np.sin(v * 2.6)
     m.put((u > 0) & (u < 1) & (np.abs(h) < ch2) & (np.abs(z) < th), HIDE)
     blade(m, u, h, z, 81)
     r = np.random.default_rng(3)
-    for _ in range(16):
+    for _ in range(30):
         y = r.uniform(-60, 60)
         q = (y + 80) / 158
-        m.egg((-20 + 52 * q ** 1.5 - 28 * (1 - 0.72 * q ** 1.7), y, 3), (r.uniform(2, 4.4),) * 3, BARN if r.random() < 0.6 else BARN2)
+        m.egg((1.45 * (-20 + 52 * q ** 1.5 - 28 * (1 - 0.72 * q ** 1.7)), 1.6 * y, 4), (r.uniform(2, 4.8),) * 3, BARN if r.random() < 0.6 else BARN2)
     return m
 
 
@@ -658,6 +635,7 @@ PARTS.update({"head": head, "jaw": jaw, "fin": fin, "fluke": fluke, "spear": spe
 PARTS.update({"ram_%d" % k: (lambda k=k: ram(k)) for k in range(3)})
 PARTS.update({"vein_%d" % k: (lambda k=k: vein(k)) for k in range(3)})
 PARTS.update({"vein_%d_x" % k: (lambda k=k: vein(k, True)) for k in range(3)})
+PARTS.update({"vein_%d_g" % k: (lambda k=k: vein(k, gold=True)) for k in range(3)})
 PARTS.update({"rock_%d" % k: (lambda k=k: rock(k)) for k in range(3)})
 PARTS.update({"bit_%d" % k: (lambda k=k: bit(k)) for k in range(2)})
 PARTS.update({"rag_%d" % k: (lambda k=k: rag(k)) for k in range(2)})

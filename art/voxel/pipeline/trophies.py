@@ -760,7 +760,7 @@ def wound(pose):
 def ram(pose):
     """The Old Ram in a leap over its whaling ground: the fleet it holed lies in
     green fog, with their floats still up and a mast or two."""
-    f = Figure(0.080, (92, 84, 84), (10, 30), 7.4)
+    f = Figure(0.076, (100, 92, 84), (10, 30), 7.4)
     f.pose(pose)
     X, Y, Z = f.grid()
     puff = lumps(f, 7.0, 151)

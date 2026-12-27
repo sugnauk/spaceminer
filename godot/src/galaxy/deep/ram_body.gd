@@ -1,7 +1,7 @@
 extends RefCounted
 ## The Old Ram's body: a whale's trunk in eight lengths strung along a line, a
 ## head that is one piece with the slab of bone on its brow, a jaw, two flippers,
-## a tail, the light in its six great grooves, and what whalers left stuck in it.
+## a tail, the six clusters of great stars on its back, and what whalers left stuck in it.
 ## deep/old_ram.gd says where the line runs; this only draws it. Models:
 ## art/voxel/pipeline/giant_oldram.py. Positions are (x, y, height), world units.
 ##
@@ -22,10 +22,11 @@ const END := HEAD + SEG * SEGS    # where its tail is hinged
 const SNOUT := -44.0              # the front of the bone
 const LONG := (END + 100.0) * U
 const WIDE := 85.0 * U            # half as wide as it is
-## Its grooves, three a side from the front: which length each is in, and where its model stands (s, y, foot).
+## Its star clusters, three a side from the front: which length each is in, and where its model stands (s, y, foot).
 const VEINS := [[0, Vector3(133, 59, 31)], [2, Vector3(265, 52, 31)], [4, Vector3(397, 36, 22)]]
-const VEIN_UP := 14.0             # the middle of a groove over its model's foot
+const VEIN_UP := 14.0             # the middle of a cluster over its model's foot
 const TEAL := Color(0.13, 0.95, 0.80)
+const STARS := Color(0.66, 0.80, 1.0)
 ## Harpoons in it: s, the angle from its spine, how far each leans back. The first LINES still have their line.
 const SPEARS := [[196.0, -0.55, 0.5], [318.0, 0.50, 0.7], [452.0, -0.25, 0.9], [150.0, 0.28, 0.4], [372.0, -0.62, 0.6], [250.0, -0.16, 0.8], [500.0, 0.4, 0.7]]
 const LINES := 3
@@ -77,12 +78,12 @@ static func spot(f: Array, s: float, y: float, z: float) -> Vector3:
 static func way(f: Array, s: float) -> Basis:
 	return f[(clampi(int((s - HEAD) / SEG), 0, SEGS - 1) if s >= HEAD else -1) + 1][1]
 
-## Groove i (0 to 2 on one side, 3 to 5 on the other, from the front): its middle.
+## Cluster i (0 to 2 on one side, 3 to 5 on the other, from the front): its middle.
 static func vein(f: Array, i: int) -> Vector3:
 	var q: Vector3 = VEINS[i % 3][1]
 	return spot(f, q.x, q.y * (1.0 if i < 3 else -1.0), q.z + VEIN_UP)
 
-## Which way groove i looks.
+## Which way cluster i looks.
 static func vein_out(f: Array, i: int) -> Vector3:
 	var w: Basis = f[int(VEINS[i % 3][0]) + 1][1]
 	return (w.y * (0.72 if i < 3 else -0.72) + w.z * 0.69).normalized()
@@ -127,10 +128,8 @@ static func draw(v, f: Array, o: Dictionary):
 		var n: int = VEINS[k][0]
 		var q: Vector3 = VEINS[k][1]
 		var w: Basis = f[n + 1][1]
-		v.gild = float(g.get("gild", 0.0)) if bool(g.on) else 0.0
-		v.put_limb(N + "vein_%d" % k + ("" if bool(g.on) else "_x"), spot(f, q.x, q.y * sd, q.z), Basis(w.x, w.y * -sd, w.z), Vector3.ZERO, SIZE, maxf(fl, float(g.get("hot", 0.0))),
+		v.put_limb(N + "vein_%d" % k + ("_x" if not bool(g.on) else "_g" if float(g.get("gild", 0.0)) > 0.0 else ""), spot(f, q.x, q.y * sd, q.z), Basis(w.x, w.y * -sd, w.z), Vector3.ZERO, SIZE, maxf(fl, float(g.get("hot", 0.0))),
 			_order(v, f[n + 1][0]) + (0.5 if _facing(v, vein_out(f, i)) > 0.05 else -0.5))
-	v.gild = 0.0
 	_head(v, f, o, fl)
 	_fins(v, f, o, fl)
 	var w8: Basis = f[SEGS][1]
@@ -160,7 +159,7 @@ static func _fins(v, f: Array, o: Dictionary, fl: float):
 		var sd := 1.0 if i == 0 else -1.0
 		var at := spot(f, 160.0, 74.0 * sd, -22.0)
 		var b := Basis(w.x, float(up[i]) * sd) * Basis(w.z, -back * sd) * w
-		v.put_limb(N + "fin", at, Basis(b.x, b.y * -sd, b.z), Vector3(20, 80, 9), SIZE, fl, _order(v, f[1][0]) + (-1.0 if w.y.y * sd < 0.25 else 1.0))
+		v.put_limb(N + "fin", at, Basis(b.x, b.y * -sd, b.z), Vector3(29, 128, 12), SIZE, fl, _order(v, f[1][0]) + (-1.0 if w.y.y * sd < 0.25 else 1.0))
 
 ## What is stuck in it, and the lines that still trail from it.
 static func _left(v, f: Array, o: Dictionary):

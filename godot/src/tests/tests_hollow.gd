@@ -1207,7 +1207,7 @@ func test_ram_wounds():
 	w.move = ""
 	w.breathe = 1.0e6
 	var gold: Array = w.goals.now()
-	ok(w.left() == 6 and gold == Ram.SETS[0] and int(gold[1]) - int(gold[0]) == 3, "six grooves, two of them gold, one on each side")
+	ok(w.left() == 6 and gold == Ram.SETS[0] and int(gold[1]) - int(gold[0]) == 3, "six star clusters, two of them gold, one on each side")
 	ok(w.targets.filter(func(s): return not s.disabled).size() <= 1, "and only the one on your side to aim at")
 	var hp: float = w.hp
 	w.shot(5, 20.0)

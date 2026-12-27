@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## It swims: `head`, `dir` and `spd` are where its snout is going, and its trunk
 ## follows over the same ground (`trail`), bent by what it is doing (_line).
-## `pools` are its six light grooves, one on each side a stage, so it has to be
+## `pools` are its six star clusters, one on each side a stage, so it has to be
 ## met on both. While you hold fire your ship turns her nearer side to where you
 ## aim (helm(), from dogfight.gd) and all her guns on it go off from bow to stern
 ## (battery(), from combat.gd): guns that have waited CHARGE seconds hit twice as
@@ -73,7 +73,7 @@ const HINTS := {
 	"breach": "It has gone under you. Don't stay over that light",
 	"butt": "It wants that wreck. It means to throw it at you",
 	"gore": "It won't stop at one charge",
-	"spent": "It is out of breath. Lay your side to the gold groove and fire",
+	"spent": "It is out of breath. Lay your side to the gold stars and fire",
 }
 ## Said as you go in again.
 const AGAIN := ["Hold fire and your ship turns her side to it by herself", "Guns that have waited two seconds hit twice as hard", "Put a wreck between you and its brow, and let it charge"]
@@ -174,7 +174,7 @@ func armed(_i: int, s: Dictionary):
 	targets.append(s)
 
 func spot_name(_i: int) -> String:
-	return "LIGHT GROOVE"
+	return "STAR CLUSTER"
 
 func spot_left(i: int) -> float:
 	return clampf(float(pools[i]) / maxf(1.0, top / SPOTS), 0.0, 1.0)
@@ -264,7 +264,7 @@ func keel() -> Array:
 	var f := Vector2.from_angle(float(g.S.facing)) * maxf(half() * 0.72 - beam() * 0.6, 4.0)
 	return [me() + f, me() - f]
 
-## Where you aim: the pointer, or the gold groove you can see, or all of it.
+## Where you aim: the pointer, or the gold cluster you can see, or all of it.
 func aim_at() -> Vector2:
 	if g.dogfight.face_at != null:
 		return (g.dogfight.face_at as Vector2) - h.at
@@ -847,7 +847,7 @@ func _m_dazed(dt: float):
 	elif mt > 0.4:
 		done(0.4)
 
-## Lying open: slow, leaning over, the grooves wide.
+## Lying open: slow, leaning over, the clusters bright.
 func _adrift(dt: float):
 	swim(dt, Vector3(dir.x, dir.y, clampf(-head.z * 0.004, -0.5, 0.5)), 80.0, 0.25, 500.0)
 	jaw_to = 0.45 + 0.35 * sin(mt * 4.0)
@@ -1104,7 +1104,7 @@ func _touch():
 		d.hurt(0.02, (q[1] as Vector2) + h.at)
 	d.shove(n * minf(deep, 14.0), n)
 
-## Which part of it a round at `at` meets: -2 none, a groove, SPOTS for its hide, HEAD for its brow.
+## Which part of it a round at `at` meets: -2 none, a cluster, SPOTS for its hide, HEAD for its brow.
 func struck(at: Vector2) -> int:
 	if stage in ["tunnel", "dead"] or line.is_empty():
 		return -2
@@ -1175,16 +1175,16 @@ func wound(c: int, amt: float):
 	if left() == 0:
 		_die()
 
-## A groove goes dark.
+## A cluster goes dark.
 func _burst(c: int):
 	flash = 1.0
 	shiver = 1.0
 	var at := Body.vein(fr, c)
 	var out := Body.vein_out(fr, c)
 	for k in range(18):
-		g.fx_spark(v2(at) + h.at + Vector2.from_angle(k * 2.4) * (10.0 + k * 3.0), TEAL, 9.0)
+		g.fx_spark(v2(at) + h.at + Vector2.from_angle(k * 2.4) * (10.0 + k * 3.0), Body.STARS, 9.0)
 	g.blasts.add(v2(at) + h.at, 60.0)
-	g.blasts.shock(v2(at) + h.at, 320.0, 0.7, TEAL)
+	g.blasts.shock(v2(at) + h.at, 320.0, 0.7, Body.STARS)
 	light(at, 700.0, 2.0, 0.9)
 	for i in range(8):
 		chip(at, out * rng.randf_range(120, 380) + Vector3(rng.randf_range(-160, 160), rng.randf_range(-160, 160), 60), rng.randf_range(0.6, 1.1), i % 2)
@@ -1192,9 +1192,9 @@ func _burst(c: int):
 	d.roar(0.9)
 	g.audio.play("hill_call", h.at + v2(at), 3.0, 0.7)
 	if left() > 0:
-		d.say("GROOVE BROKEN", v2(at))
+		d.say("STARS OUT", v2(at))
 		if goals.now().size() == 1 and once_ever("other"):
-			d.hint("That side is dark. The other gold groove is on its far side", "far")
+			d.hint("That side is dark. The other gold stars are on its far side", "far")
 	goals.broke(c)
 
 func spot_at(i: int) -> Vector2:
@@ -1319,7 +1319,7 @@ func lamps(v):
 		if not alive(i):
 			continue
 		var at := Body.vein(fr, i) + Body.vein_out(fr, i) * 34.0
-		var col := Color(1.0, 0.78, 0.30) if stage == "fight" and (goals.now().has(i) or goals.down) else TEAL
+		var col := Color(1.0, 0.78, 0.30) if stage == "fight" and (goals.now().has(i) or goals.down) else Body.STARS
 		h.lamp(at, 300.0, col, 0.5 + 0.3 * coil)
 		if v != null:
 			v.add_light(v2(at) + h.at, at.z + 20.0, 170.0, col, 0.7 + 0.6 * coil)

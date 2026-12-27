@@ -167,7 +167,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `giant_moth` (the Sunwing in parts, its torn wings; the giant butterfly) + `corona_outside` (its star from space)
 - `giant_moondrinker` (the Moon drinker in parts: clear dome, melt, black crown, arms, fountains) + `wound_moon` (its cracked moon as one lit picture) + `wound_outside` (that moon from space)
 - `giant_chain` (the Chain in parts: small bells, threads, stem, tail, great bell; its pearl)
-- `giant_oldram` (the Old Ram in parts: trunk in eight lengths, head, bone brow, jaw, grooves, fins, harpoons, floats, rocks) + `ram_outside` (its whaling ground from space)
+- `giant_oldram` (the Old Ram in parts: trunk in eight lengths, head, bone brow, jaw, star clusters, fins, harpoons, floats, rocks) + `ram_outside` (its whaling ground from space)
 - `giant_shipeater` (the Ship eater in parts: clear bell, stomach, arms) + `grave_outside` (its wrecks from space)
 - `ring_eel` (designs for the Ring eel, drawn as scenes) + `ice_rocks` (the game's asteroids cast in ice) + `giant_ringeel` (the Ring eel in parts, its ice) + `ring_places` (its lane through the rings, the mountain of ice, the sky, and the planet from space)
 - `giant_ray_cloud` (the Storm cloud ray in parts) + `storm_eye` (the maps of its storm) + `storm_outside` (the storm from space)
