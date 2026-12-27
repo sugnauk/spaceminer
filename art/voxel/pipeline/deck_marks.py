@@ -26,7 +26,7 @@ z = up; the camera sees top and SOUTH faces), kept in cells of half a voxel
 | vx_sm_rib, vx_sm_pane | 10x30x60, 32x4x34 | greenhouse rib and glazed wall |
 | vx_sm_bed, _v2.._v4 | 52x28x30 | growing beds: vegetables, fruit trees, flowers, palms |
 | vx_sm_lawn, _v2, _v3 | 16x16x5 | grass, a tile |
-| vx_sm_edge, _v2, _v3, _corner | 16x9x6, 20x20x6 | field stones round a lawn; its rounded corner, with the grass |
+| vx_sm_edge, _v2, _v3, _corner | 16x9x6, 20x20x6 | low boards round a lawn; its rounded corner, with the grass |
 | vx_sm_pond | 60x44x11 | lily pond |
 | vx_sm_vat_l, _r, vx_sm_vat_v2_l, _r | 43 and 42 x84x94 | brewing vat, red and green, its two halves |
 
@@ -853,21 +853,15 @@ def build_lawn(v):
 
 
 def _edging(m, line, r):
-    """What holds a lawn in: field stones laid close, along a line of
-    points (x, y, way it runs); the grass hangs over it here and there."""
-    k = 0
-    d = 0.0
-    while d < len(line) - 1:
-        w = r.uniform(2.1, 3.1)
-        x, y, a = line[min(int(d + w * 4), len(line) - 1)]
-        c = ("rock1", "rock4", "rock3", "ore_grey")[r.randrange(4)]
-        b = r.uniform(2.1, 2.7)
-        t = abs(math.cos(a))
-        m.ellipsoid((x, y, 1.6), (w * t + b * (1 - t), b * t + w * (1 - t), r.uniform(2.0, 3.0)), c)
-        if k % 4 == 1:
-            m.ellipsoid((x, y, 3.6), (1.6, 1.3, 0.9), "ter_moss")
-        d += w * 7.6
-        k += 1
+    """What holds a lawn in: low boards between posts, along a line of points
+    (x, y, way it runs); the grass hangs over them here and there."""
+    for x, y, a in line:
+        m.box(x - 1.5, y - 1.5, 0, x + 1.5, y + 1.5, 3, "bark")
+    for x, y, a in line:
+        m.box(x - 1, y - 1, 2.5, x + 1, y + 1, 3.5, "wood_warm")
+    for i in (6, len(line) - 7):
+        x, y, a = line[i]
+        m.box(x - 2, y - 2, 0, x + 2, y + 2, 4.5, "wood_warm2")
     for i in range(2, len(line) - 2, 3):                     # blades leaning out over it
         x, y, a = line[i]
         nx, ny = -math.sin(a), math.cos(a)                   # toward the grass

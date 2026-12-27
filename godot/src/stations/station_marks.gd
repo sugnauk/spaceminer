@@ -162,7 +162,7 @@ func _cradle(r: Rect2, salt: int):
 		room.lamp(p)
 		stirs.append([p, 130.0, Color(1.0, 0.12, 0.22, 0.3), k * 5.0 + salt])
 
-## What holds the grass in where it meets the floor: field stones along each
+## What holds the grass in where it meets the floor: low boards along each
 ## open side of a lawn's tile, a rounded piece on a corner (then true: the tile
 ## itself is floor).
 func _lawn_edge(grass: Callable, x: int, y: int, p: Vector2) -> bool:
