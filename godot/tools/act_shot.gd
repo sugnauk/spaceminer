@@ -12,7 +12,7 @@ const KIND := {"hostage": "hostage", "hack": "vault", "relay": "raid", "plant": 
 const TIMES := {
 	"hostage": [0.1, 0.35, 0.6, 1.3], "crate": [0.04, 0.12, 0.3, 0.42], "body": [0.1, 0.3, 0.6, 0.8], "hack": [0.5, 2.0, 4.0, 5.4], "cut": [0.6, 2.0, 3.5, 4.2], "relay": [0.4, 1.4, 2.6, 3.2],
 	"breaker": [0.1, 0.3, 0.6, 1.0], "revive": [0.1, 0.3, 0.6, 1.1], "heal": [0.05, 0.2, 0.4, 0.7], "eat": [0.05, 0.2, 0.5, 0.9], "strike": [0.03, 0.1, 0.16, 0.28], "throw": [0.08, 0.2, 0.3, 0.6],
-	"reload": [0.1, 0.5, 1.0, 1.4], "slide": [0.03, 0.14, 0.26, 0.42], "slideshot": [0.03, 0.1, 0.18, 0.3], "sprint": [0.25, 0.32, 0.39, 0.46], "clean": [0.04, 0.12, 0.2, 0.5], "barge": [0.04, 0.16, 0.34, 0.9], "tackle": [0.05, 0.16, 0.3, 0.8], "kick": [0.04, 0.1, 0.24, 0.7], "slidein": [0.03, 0.12, 0.26, 0.7], "door": [0.02, 0.1, 0.2, 0.4], "quickload": [0.5, 0.85, 1.0, 1.1], "dash": [0.03, 0.1, 0.16, 0.21], "plant": [0.1, 0.4, 1.0, 3.2], "prisoner": [0.0, 0.2, 0.5, 1.2], "fight": [0.1, 0.25, 0.3, 0.8], "foes": [0.05, 0.2, 0.4, 1.2], "tag": [0.1, 0.3, 0.6, 1.0],
+	"reload": [0.1, 0.5, 1.0, 1.4], "slide": [0.03, 0.14, 0.26, 0.42], "slideshot": [0.03, 0.1, 0.18, 0.3], "sprint": [0.25, 0.32, 0.39, 0.46], "clean": [0.04, 0.12, 0.2, 0.5], "barge": [0.04, 0.16, 0.34, 0.9], "tackle": [0.05, 0.16, 0.3, 0.8], "kick": [0.04, 0.085, 0.15, 0.3], "slidein": [0.03, 0.12, 0.26, 0.7], "door": [0.02, 0.1, 0.2, 0.4], "quickload": [0.5, 0.85, 1.0, 1.1], "dash": [0.03, 0.1, 0.16, 0.21], "plant": [0.1, 0.4, 1.0, 3.2], "prisoner": [0.0, 0.2, 0.5, 1.2], "fight": [0.1, 0.25, 0.3, 0.8], "foes": [0.05, 0.2, 0.4, 1.2], "tag": [0.1, 0.3, 0.6, 1.0],
 	"shock": [0.3, 1.25, 1.4, 2.2], "smoke": [0.3, 1.4, 2.4, 5.0], "flash": [0.3, 1.24, 1.34, 2.4], "foam": [0.3, 1.3, 1.7, 3.0], "nail": [0.3, 1.25, 1.4, 2.6], "resin": [0.3, 1.3, 1.8, 3.0], "decoy": [0.3, 1.4, 2.4, 3.6], "stim": [0.05, 0.2, 0.4, 0.7],
 	"salvage": [0.5, 1.5, 2.5, 4.2], "drill": [0.3, 0.6, 1.0, 1.5]}
 
@@ -76,7 +76,7 @@ func board():
 	m.tier = 3
 	m.seed = 4242
 	m.wi = int(g.S.current)
-	if what in ["kick", "slidein", "door", "tackle"]:
+	if what in ["kick", "slidein", "door", "tackle", "quickload"]:
 		m.theme = "facility"          # the lamps are on there
 	gr.st().active = m
 	gr.board()
@@ -158,6 +158,13 @@ func start():
 				s.player.p = d.p - n * 12.0
 			return
 		"quickload":
+			var most := -1.0
+			for i in range(s.rooms.size()):
+				var c: Vector2 = s.room_centre(i)
+				if not s.blocked(c, 12.0) and _open(c, 90.0) > most:
+					most = _open(c, 90.0)
+					s.player.p = c
+			s.cam = s.player.p
 			s.player.ammo = 1
 			s.reload()
 			return
@@ -297,7 +304,8 @@ func _process(_dt: float) -> bool:
 				if e.hp <= 5.0 and str(e.role) != "turret":
 					room.hurt_enemy(e, 99.0, room.player.p, true)
 	if what == "quickload":
-		root.warp_mouse(room.world.position + (room.player.p + Vector2(50, -12)) * room.world.scale)
+		room.hud.visible = true
+		room.g.controls.device = "pad"       # over your head, not at a mouse nobody holds
 	if what == "quickload" and next == 2 and room.loader.now():
 		room.reload()
 	var ts: Array = TIMES[what]

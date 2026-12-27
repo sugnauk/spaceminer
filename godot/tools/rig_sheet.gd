@@ -1,10 +1,11 @@
 extends SceneTree
 ## Your joints (onfoot/rig.gd) moment by moment on a plain floor: a row a
 ## direction, a column a moment.
-##   godot --path godot -s res://tools/rig_sheet.gd -- out.png run|slide|stand [armour set] [zoom] [pack] [one row]
+##   godot --path godot -s res://tools/rig_sheet.gd -- out.png run|slide|kick|tackle|load|loadp|stand [armour set] [zoom] [pack] [one row]
 
 const Voxel = preload("res://src/art/voxel.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
+const Hits = preload("res://src/onfoot/hit_moves.gd")
 const Moves = preload("res://src/onfoot/moves.gd")
 const WAYS := [[0.0, "idle"], [90.0, "low"], [180.0, "aim"], [-90.0, "idle"], [35.0, "aim"]]
 const H := 46.0
@@ -19,6 +20,12 @@ func _initialize():
 	var at := [0.0, 0.0625, 0.125, 0.1875, 0.25, 0.3125, 0.375, 0.4375]
 	if what == "slide":
 		at = [0.0, 0.1, 0.16, 0.22, 0.45, 0.7, 0.8, 0.9, 1.0]
+	elif what == "kick":
+		at = [0.0, 0.07, 0.12, 0.16, 0.3, 0.45, 0.6, 0.8, 1.0]
+	elif what == "tackle":
+		at = [0.0, 0.015, 0.03, 0.06, 0.09, 0.13, 0.18, 0.24]
+	elif what.begins_with("load"):
+		at = [0.0, 0.14, 0.2, 0.3, 0.5, 0.58, 0.75, 0.9]
 	elif what == "stand":
 		at = [0.0, 1.0]
 	var per = Personal.new(null)
@@ -50,9 +57,15 @@ func _initialize():
 					q = Moves.run(u, w[1] != "idle")
 				elif what == "slide":
 					q = Moves.slide(u)
+				elif what == "kick":
+					q = Hits.kick(u)
+				elif what == "tackle":
+					q = Hits.jolt(Moves.slide(0.42 + u), u, 1.0)
+				elif what.begins_with("load"):         # walking on all the while; the sixth is a quick one going home
+					q = Hits.load_up(Moves.walk(u * 30.0, true), u, 0.02 if k == 5 else -1.0)
 				elif k == 1:
 					q = {"hip": Vector3(0, 0, 14)}
-				per.draw(v, p, deg_to_rad(float(w[0])), 0.0, p.y + 0.1, str(w[1]), look, 0.0, 0.0, q)
+				per.draw(v, p, deg_to_rad(float(w[0])), 0.0, p.y + 0.1, "act:%s:idle:gun" % what if what.begins_with("load") and k in [1, 2, 3, 4, 6] else str(w[1]), look, 0.0, 0.0, q)
 		l.queue_redraw()
 		for n in range(3):
 			await process_frame

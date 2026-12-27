@@ -1340,7 +1340,7 @@ func player_pose() -> String:
 	if up:
 		player.out_till = t + OUT_T
 	var hold := "aim" if up else ("low" if float(player.roll) <= 0.0 and gun_out() else "")
-	if rolls.motion.on():                 # your legs are its
+	if rolls.jointed():                   # your legs are its
 		return "idle" if hold == "" else hold
 	if player.moving and float(player.roll) <= 0.0:
 		var ps := Gait.pose(float(player.walk), true)
@@ -1349,7 +1349,7 @@ func player_pose() -> String:
 	return "idle" if hold == "" else hold
 
 func player_bob(pose: String) -> float:
-	if rolls.motion.on() and not pose.begins_with("act:"):
+	if rolls.jointed() and (pose.begins_with("act:load") or not pose.begins_with("act:")):
 		return 0.0
 	if rolls.busy():
 		return acts.Tumble.lift(acts.rolled(), rolls.on)

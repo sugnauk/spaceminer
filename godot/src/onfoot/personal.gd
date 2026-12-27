@@ -962,6 +962,8 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	var legs := pose
 	var act: Dictionary = Acts.parse(pose)      # something you are doing (acts.gd)
 	if not act.is_empty():
+		if not joints.is_empty():
+			act.legs = "idle"             # they go where the joints have them
 		legs = str(act.legs)
 		if str(act.tool) != "gun":
 			drawn = -1
@@ -1031,8 +1033,8 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 			cloth[ck] = {}
 		var at: Vector3 = Rig.shoulders(joints, face)       # what hangs from them hangs there
 		Cloth.wear(v, cloth[ck], tor, p + Vector2(at.x, at.y), face + float(joints.get("cturn", 0.0)), 1.0, slot_tint(SLOT_TORSO), lift + at.z, order, "idle", Cloth.held(str(lk.get("pack", "")), Carry.slung(v, guns, drawn)), low, Rig.shoulders(joints, face, true) - at)
-		if not act.is_empty():
-			v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0012)
+		if not act.is_empty():             # hands busy: at a magazine
+			v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), hands, order + 0.0012)
 		else:
 			if arms == "":
 				marks[v.queue.size()] = "arms"

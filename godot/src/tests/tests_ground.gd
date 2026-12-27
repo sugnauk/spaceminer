@@ -670,7 +670,7 @@ func test_motion():
 	var was := {}
 	var worst := 0.0
 	var i := 0
-	for step in [["", 0], ["run", 30], ["slide", 21], ["slide", 21], ["run", 20], ["", 20]]:
+	for step in [["", 0], ["run", 30], ["slide", 21], ["slide", 21], ["run", 20], ["kick", 21], ["", 20]]:
 		for n in range(int(step[1])):
 			i += 1
 			m.play(step[0], i * 2.6 if step[0] == "run" else float(n) / 21.0, 0.0, 1.0 / 60.0)
@@ -680,7 +680,7 @@ func test_motion():
 				if was.has(k):
 					worst = maxf(worst, (j[k][1] as Vector3).distance_to(was[k][1]))
 			was = j
-	ok(worst > 0.5 and worst < 10.0, "run, slide, slide, run, walk without a jump (%.1f)" % worst)
+	ok(worst > 0.5 and worst < 10.0, "run, slide, slide, run, kick, walk without a jump (%.1f)" % worst)
 	ok(m.pose().is_empty(), "and then you stand as ever")
 
 ## Recoil, hits, near misses and their sounds (gun_feel.gd): they answer

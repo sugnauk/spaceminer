@@ -41,6 +41,7 @@ func _open(k: String):
 	room.swapped()
 	room.enemies.clear()
 	room.covers.clear()
+	room.doorways.list.clear()               # (a shut one stops a spear)
 	spot = room.player.p
 	# the longest clear line from the door
 	var best := 0.0

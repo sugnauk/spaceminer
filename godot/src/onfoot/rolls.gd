@@ -205,9 +205,14 @@ func runs() -> bool:
 
 ## Your joints for personal.gd draw(), when that is what your pose leaves to them.
 func joints(pose: String) -> Dictionary:
-	if pose in ["aim", "low", "idle"] and motion.on():
-		return motion.pose()
-	return s.loader.joints() if pose.begins_with("act:load") or pose.begins_with("aim") or pose.begins_with("low") else {}
+	if not jointed() or not pose in ["aim", "low", "idle"] and not pose.begins_with("act:load"):
+		return {}
+	var q: Dictionary = motion.pose() if motion.on() else Motion.Moves.walk(float(s.player.walk), bool(s.player.moving))
+	return s.loader.over(q) if s.loader.shows() else q
+
+## Your joints have you: moving, or with a magazine in your hand.
+func jointed() -> bool:
+	return motion.on() or s.loader.shows() and not s.pair.out and not s.might.busy()
 
 func step(dt: float):
 	animate(dt)
