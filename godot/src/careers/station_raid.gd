@@ -76,9 +76,13 @@ func _find_ports(wi: int, c: Vector2) -> Dictionary:
 			d = minf(d, absf(angle_difference(a, b)))
 		return d
 	var got: Array = []
+	# a station with walls (station_walls.py) hides its far side: keep to the near one
+	var walls: bool = g.exchange.Shapes.SHAPES[g.exchange.shape(wi)].has("keel")
 	for i in range(2):
 		var best := 0.0
 		for k in range(72):
+			if walls and sin(k * TAU / 72.0) < -0.05:
+				continue
 			if free.call(k * TAU / 72.0, got) > free.call(best, got) + 0.001:
 				best = k * TAU / 72.0
 		got.append(best)
