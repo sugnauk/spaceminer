@@ -29,6 +29,7 @@ const DOOR_T := 1.0
 const LIGHT_T := 2.4
 const CAGE_T := 2.0
 const BURN_T := 45.0
+const OUT_HERE := 4             # guards who always walk their rounds
 const FREE_PAY := 0.15
 const MORE_T := 14.0             # s from the last boss to the first of the others
 const HEAT_R := 20.0
@@ -118,6 +119,8 @@ var fires: Array = []            # {room, p, at, t0}: what burns
 var lit := {}                    # room: when it was set alight
 var gone := {}                   # rooms burned down
 var cages: Array = []            # {p, who, open, walker}
+var mess: Array = []             # the guards' table and their stove
+var watch := ""                  # late: half of the off-duty ones are asleep
 var tubes: Array = []            # what glows by itself: [p, lift, r, colour, k]
 
 func plan_of() -> Dictionary:
@@ -143,6 +146,7 @@ func generate():
 	objective = {"kind": "warbase", "p": prize_p, "done": false, "taken": false}
 	life = LabLife.new(self, int(mission.seed))
 	_bosses()
+	_off_duty()
 	for q in lab.hounds:
 		var h: Dictionary = life.hound(Vector2(q[0], q[1]) * T, null)
 		h.room = _room_at(h.p)
@@ -479,7 +483,8 @@ func _tins(x: float, y: float):
 func _quarters(bunks: Array, table: Array, stove: Array):
 	for q in bunks:
 		fix("vx_dw_bunks", q[0], q[1], Vector2(60, 32), false)
-	fix("vx_ld_table", table[0], table[1], Vector2(40, 26), false)
+	fix("vx_pt_table", table[0], table[1], Vector2(18, 16), false)
+	mess = [Vector2(table[0], table[1]) * T, Vector2(stove[0], stove[1]) * T]
 	fix("vx_dw_stove", stove[0], stove[1], Vector2(26, 22), false)
 
 ## The bosses' room: couches on a rug, what they smoke, cash, gold and guns.
@@ -563,6 +568,66 @@ func _bosses():
 		e.max_hp = e.hp
 		life.settle(e, nk.seats[k])
 
+## Guards with nothing to do until they notice you: cards, the stove, a cot, and
+## two who talk among the workers. Late in the watch most of them sleep.
+func _off_duty():
+	watch = str(mission.get("watch", ["late", "idle"][life.rng.randi() % 2]))
+	var i := rooms.size() - 2
+	var want: Array = []
+	if not mess.is_empty():
+		var seats: Array = [[Vector2(-20, 0), 0.0, "cards"], [Vector2(20, 0), PI, "cards"]]
+		for q in seats:
+			props.append(["vx_pt_stool", mess[0] + (q[0] as Vector2), 0.0, RUST_SLOT, 0.0, (mess[0] as Vector2).y - 0.3])
+		want.append(life.nook("cards", mess[0], seats))
+		want.append(life.nook("fire", mess[1], [[Vector2(28, 6), PI, "warm"]]))
+	if watch == "late":
+		for k in range(2):
+			var c := _bare(i, Vector2(24, 13))
+			if c != Vector2.INF:
+				props.append(["vx_cl_cot", c, 0.0, RUST_SLOT, 0.0, c.y - 2.0])
+				covers.append(Rect2(c - Vector2(18, 7), Vector2(36, 14)))
+				want.push_front(life.nook("cots", c, [[Vector2.ZERO, 0.0, "sleep", 4.6]]))
+	for k in [2] if not mess.is_empty() else [2, i]:
+		var c := _bare(k, Vector2(26, 14))
+		if c != Vector2.INF:
+			var n: Dictionary = life.nook("talk", c, [[Vector2(-13, 0), 0.0, "talk"], [Vector2(13, 0), PI, "talk"]])
+			n.seats[0].nr = 0
+			n.seats[1].nr = 1
+			want.append(n)
+	build_nav()
+	for n in want:
+		var room := _room_at(n.p)
+		for seat in n.seats:
+			var l: Array = enemies.filter(func(e): return not e.has("life") and int(e.room) != goal_room and life.fits(e))
+			if l.size() <= OUT_HERE:             # the rest walk their rounds
+				return
+			l.sort_custom(func(a, b): return a.p.distance_to(seat.p) < b.p.distance_to(seat.p))
+			life.settle(l[0], seat)
+			l[0].room = room
+
+## Open floor in a room, clear of what stands there and of where you have to be.
+func _bare(i: int, half: Vector2) -> Vector2:
+	var r: Rect2 = Rect2(Vector2(rooms[i].position) * T, Vector2(rooms[i].size) * T).grow(-14.0)
+	var best := Vector2.INF
+	var far := 0.0
+	for y in range(int(r.position.y + half.y), int(r.end.y - half.y), 12):
+		for x in range(int(r.position.x + half.x), int(r.end.x - half.x), 12):
+			var p := Vector2(x, y)
+			var ok := true
+			for d in [Vector2.ZERO, half, -half, Vector2(half.x, -half.y), Vector2(-half.x, half.y), Vector2(half.x, 0), Vector2(-half.x, 0)]:
+				ok = ok and not blocked(p + d, 7.0)
+			if not ok:
+				continue
+			var near := 90.0
+			for o in goals + staff + cargo + cages:
+				near = minf(near, p.distance_to(o.p))
+			for n in life.nooks:
+				near = minf(near, p.distance_to(n.p))
+			if near > 34.0 and near > far:
+				far = near
+				best = p
+	return best
+
 func bosses_left() -> int:
 	return enemies.filter(func(e): return e.get("lead", false) and not e.dead and not e.get("surrendered", false)).size()
 
@@ -616,8 +681,11 @@ func _free(c: Dictionary):
 	c.open = true
 	c.walker = {"p": (c.p as Vector2) + Vector2(0, 30), "face": PI * 0.5, "walk": 0.0, "moving": false}
 	mission.freed = int(mission.get("freed", 0)) + 1
+	var eyes: bool = not sec.is_empty() and not sec.cams.is_empty() and not sec.get("cut", false) and not alarm
+	if eyes:
+		sec.cut = true
 	mission.reward = g.pay.tidy(float(mission.reward) * (1.0 + FREE_PAY))
-	g.notify("\"Thank you. I know the way out.\" ₢%s for the job now" % g.fmt(mission.reward), Color("#8fe07a"))
+	g.notify(("\"Thank you. I had a wire of their cameras in here: they're blind now.\"" if eyes else "\"Thank you. I know the way out.\"") + " ₢%s for the job now" % g.fmt(mission.reward), Color("#8fe07a"))
 
 ## The bosses are beaten: robots in, the rest of the crew behind them.
 func _beaten():

@@ -15,7 +15,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_lab_offer, test_lab_rooms, test_lab_run]
+	return [test_lab_offer, test_lab_rooms, test_lab_life, test_lab_run]
 
 func test_lab_offer():
 	t.fresh()
@@ -75,6 +75,15 @@ func test_lab_rooms():
 			if e.get("lead", false):
 				ok(not r.blocked(e.p, 7.0) and _walks(r, e.p), "%s: a boss can get up from the couch" % k)
 
+func test_lab_life():
+	for k in ["tunnels", "farm", "kitchen", "works"]:
+		var r = _lab(k)
+		var off: Array = r.enemies.filter(func(e): return e.has("life") and not e.get("lead", false))
+		ok(off.size() >= 2, "%s: %d guards busy with something else (%s)" % [k, off.size(), r.watch])
+		for e in off:
+			ok(r.vox.has_sprite("vx_off_bandit_" + r.life._pose(e, r.life.doing(e))) and _walks(r, r.clear_spot(e.p)), "%s: %s" % [k, r.life.doing(e)])
+		ok(r.enemies.filter(func(e): return not e.has("life") and not e.has("dog")).size() >= 3, "%s: and some on their rounds" % k)
+
 func test_lab_run():
 	var r = _lab("kitchen")
 	ok(not r.tag_cargo(r.cargo[0]), "no robots while the bosses are standing")
@@ -91,6 +100,7 @@ func test_lab_run():
 	var pay := float(r.mission.reward)
 	r._finish(_goal(r, "free"))
 	ok(float(r.mission.reward) > pay and not r.cages[0].walker.is_empty(), "a prisoner out, and more pay")
+	ok(r.sec.is_empty() or r.sec.cams.is_empty() or r.alarm or r.sec.get("cut", false), "who blinds the cameras")
 	for e in r.enemies:
 		if e.get("lead", false):
 			r.hurt_enemy(e, 1.0e6, e.p + Vector2(20, 0))
