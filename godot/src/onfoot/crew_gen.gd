@@ -46,7 +46,7 @@ const TRAITS := {
 	"tea": {"name": "Tea drinker", "text": "always has a cup on the go", "lines": ["Proper tea. Not that powder.", "There's a fresh pot on, if you want one."]},
 	"owl": {"name": "Night owl", "text": "up when everyone sleeps", "lines": ["It's quiet at three in the morning. You can hear the hull tick."]},
 	"snorer": {"name": "Snorer", "text": "you can hear it from the bridge", "lines": ["I do not snore. Ask anyone. Actually, don't."]},
-	"cards": {"name": "Card sharp", "text": "never seems to lose", "lines": ["Fancy a hand? Small stakes.", "They owe me four weeks of washing up now."]},
+	"cards": {"name": "Card sharp", "text": "never seems to lose", "lines": ["Fancy a hand? Small stakes.", "They owe me four weeks of washing up now.", "If we pass the Perihelion, I'm going ashore. Just for an hour.", "I had a system for Orbit. Had."]},
 	"stories": {"name": "Storyteller", "text": "has been everywhere, twice", "lines": ["Did I tell you about the moon with the singing sand? I did? I'll tell you again."]},
 	"neat": {"name": "Tidy", "text": "everything has a place", "lines": ["Whoever left boots in the galley will find them outside."]},
 	"grump": {"name": "Grumpy", "text": "means well, mostly", "lines": ["What. Oh. It's you. Sit down, then.", "Coffee's cold. Everything is always cold."]},

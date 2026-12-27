@@ -58,7 +58,8 @@ const TABLES := {
 		"Mining": ["vx_unit_excavator", "vx_sf_deposit", "vx_unit_crusher", "vx_sf_vein"], "Trade & hauling": ["vx_unit_hauler", "vx_int_crate_2x2", "vx_find_cr", "vx_unit_freighter"],
 		"Salvage & exploration": ["vx_junk_sat_eye", "vx_ship_limpet", "vx_junk_sat_probe", "vx_dw_recorder"], "Underworld": ["vx_int_black_2x2", "vx_find_codes", "vx_rf_safe"],
 		"Crew & rescue": ["vx_sf_pod_on", "vx_bot_tink", "vx_find_meds"], "Crafting & home": ["vx_at_workbench", "vx_decor_ship_model", "vx_at_kitchen", "vx_at_hearth"],
-		"Reputation": ["vx_find_tags", "vx_decor_trophy"], "Travel": ["vx_gate_ring", "vx_sf_buoy", "vx_station"], "Ships": ["vx_ship_tern", "vx_ship_worldbreaker", "vx_ship_nocturne"]},
+		"Reputation": ["vx_find_tags", "vx_decor_trophy"],
+		"Bosses & giants": ["vx_mu_bone_skull", "vx_dp_worm_head"], "Games & nights out": ["vx_ar_swarm", "vx_cup_orbit"], "Travel": ["vx_gate_ring", "vx_sf_buoy", "vx_station"], "Ships": ["vx_ship_tern", "vx_ship_worldbreaker", "vx_ship_nocturne"]},
 	# your record, by the system that keeps it (ui_career.gd RECORDS)
 	"record": {"": "vx_find_tags", "base": "vx_base_yard", "home": "vx_at_hearth", "plots": "vx_unit_excavator", "salvage": "vx_ship_limpet", "explore": "vx_junk_sat_probe",
 		"merc": "vx_war_gunship", "outlaws": "vx_pirate_grapnel", "gevents": "vx_war_battleship", "wranks": "vx_find_tags", "finale": "vx_vharr_capital", "roles": "vx_sf_pod_on",

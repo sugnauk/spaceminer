@@ -1750,6 +1750,8 @@ func looks() -> Dictionary:
 func draw(v, under: bool):
 	if inside:
 		return
+	if not under:
+		h.draw_motes(v)
 	var c := v3(h.at)
 	var o := looks()
 	o.under = under
