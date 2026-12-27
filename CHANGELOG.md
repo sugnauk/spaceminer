@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.376.0 (2026-12-27)
+
+- Broadside, the casino tables, the arcade machines and the pool table now have the same ice glass panels and buttons as the rest of the game. Cards, felt, chips and cloth look as they did.
+- One Leave button for all of them, always top right, on the menu key.
+- The people you play Broadside against have voxel faces, the same ones you see sitting at the table.
+- Motherships, war bases, criminal bases and the casino show a real face when they call you.
+
 ## v0.375.0 (2026-12-27)
 
 - Camps, bunkers, caves and ore fields on planets: the crews there eat round their fires, play cards, sleep, mend their gear and keep guard dogs until they notice you
