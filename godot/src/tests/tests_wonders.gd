@@ -104,8 +104,8 @@ func _at(pl: Dictionary, q: Vector2) -> String:
 func _cut_off(pl: Dictionary) -> Array:
 	var shut := {}
 	for s in pl.shops.values():
-		for y in range(5):
-			for x in range(8):
+		for y in range(s[4] if s.size() > 4 else 5):
+			for x in range(s[3] if s.size() > 4 else 8):
 				shut[Vector2i(s[0] + x, s[1] + y)] = true
 	var at := Vector2i(int(pl.tower[0]), int(pl.tower[1]) + 12)
 	var seen := {at: true}
@@ -117,7 +117,7 @@ func _cut_off(pl: Dictionary) -> Array:
 			if not seen.has(q) and not shut.has(q) and not (pl.rows[q.y][q.x] in [" ", "#", "B", "x", "M"]):
 				seen[q] = true
 				next.append(q)
-	var out: Array = pl.shops.keys().filter(func(k): return not seen.has(Vector2i(pl.shops[k][0] + 4, pl.shops[k][1] + (5 if pl.shops[k][2] == "n" else -1))))
+	var out: Array = pl.shops.keys().filter(func(k): return not seen.has(Vector2i(pl.shops[k][0] + 4, pl.shops[k][1] + ((pl.shops[k][4] if pl.shops[k].size() > 4 else 5) if pl.shops[k][2] == "n" else -1))))
 	return out + range(pl.docks.size()).filter(func(i):
 		var q := Vector2(pl.docks[i][0], pl.docks[i][1]) - Vector2.from_angle(deg_to_rad(float(pl.docks[i][2]))) * 4.0
 		return not seen.has(Vector2i(q)))
