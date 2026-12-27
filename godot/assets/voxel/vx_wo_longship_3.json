@@ -1,12 +1,1 @@
-{
- "name": "vx_wo_longship_3",
- "voxel": 1.5,
- "w": 94,
- "h": 28,
- "pad": 1,
- "depth": 78,
- "volume_atlas": true,
- "anchors": {},
- "parts": {},
- "true_shade": true
-}
+{"name": "vx_wo_longship_3", "voxel": 1.5, "w": 169, "h": 46, "pad": 1, "depth": 77, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.5, "cuts": [["vx_wo_longship_3", 1.1, 1.5, 49.5], ["vx_wo_longship_3_s1", 1.1, 1.5, 16.5]], "reach": 103}

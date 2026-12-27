@@ -1,11 +1,32 @@
 {
  "name": "vx_lw_crane_n",
  "voxel": 1.5,
- "w": 46,
- "h": 26,
+ "w": 82,
+ "h": 39,
  "pad": 1,
- "depth": 104,
+ "depth": 27,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_lw_crane_n",
+   0.0,
+   1.875,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_lw_crane_n_c1",
+   1.5,
+   1.125,
+   18.0,
+   0.0005
+  ]
+ ],
+ "whole": [
+  82,
+  44
+ ]
 }

@@ -1,11 +1,39 @@
 {
  "name": "vx_lw_reels",
  "voxel": 1.5,
- "w": 90,
- "h": 26,
+ "w": 166,
+ "h": 32,
  "pad": 1,
- "depth": 66,
+ "depth": 55,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_lw_reels",
+   0.0,
+   -3.75,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_lw_reels_c1",
+   0.0,
+   -5.625,
+   39.0,
+   0.0005
+  ],
+  [
+   "vx_lw_reels_c2",
+   0.0,
+   10.125,
+   25.5,
+   0.001
+  ]
+ ],
+ "whole": [
+  166,
+  44
+ ]
 }
