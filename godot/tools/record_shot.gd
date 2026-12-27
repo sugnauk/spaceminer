@@ -67,7 +67,7 @@ func _sheet():
 	sheet.add_child(st)
 	st.begin()
 	var i := 0
-	var c: Vector2 = sheet.size / Vector2(5, 4)
+	var c: Vector2 = (sheet.size - Vector2(0, 14)) / Vector2(5, 4)
 	for k in Discs.DISCS:
 		var at := Control.new()
 		at.position = Vector2(i % 5, i / 5) * c + Vector2(6, 2)
