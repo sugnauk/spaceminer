@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.380.0 (2026-12-27)
+
+- The great landmarks of all 25 capital cities are rebuilt in finer blocks with calmer, weathered colours, to match the streets around them.
+- Bankside's lantern water wheel stands in the canal again instead of on the street.
+
 ## v0.379.0 (2026-12-27)
 
 - Jump gates are rebuilt in blocks half the size: separate hull plates, pipes round the crown, open service bays, emitter houses with sunk lenses and rounded coils.

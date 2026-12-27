@@ -258,8 +258,8 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 		var cuts: Array = s.cuts
 		for i in range(1, cuts.size()):
 			var c: Array = cuts[i]
-			put(c[0], pos + Vector2(c[1], c[2]) * scale, angle, scale, tint, lift + float(c[3]) * scale, first - 0.01 * i)
-		pos += Vector2(cuts[0][1], cuts[0][2]) * scale
+			put(c[0], pos + Vector2(c[1], c[2]).rotated(angle) * scale, angle, scale, tint, lift + float(c[3]) * scale, first - 0.01 * i)
+		pos += Vector2(cuts[0][1], cuts[0][2]).rotated(angle) * scale
 		lift += float(cuts[0][3]) * scale
 		order = first
 	if rise.is_valid():
