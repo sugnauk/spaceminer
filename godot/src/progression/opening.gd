@@ -122,7 +122,7 @@ func lesson(id: String) -> String:
 		"ability":
 			return "Use the big one! %s sets off your ship's own ability." % c.label("ability_1")
 		"roll":
-			return "%s rolls. Right through a blow, if you time it. It costs stamina, the yellow bar, so don't roll for nothing." % c.label("roll")
+			return "%s slides. Right under a blow, if you time it. In a fight it costs stamina, the yellow bar. Anywhere else it's free, so go on, try it on the station floor." % c.label("roll")
 		"sprint":
 			return "Hold %s to run. That's stamina as well: stand still for a moment and it comes back." % c.label("sprint")
 		"heal":

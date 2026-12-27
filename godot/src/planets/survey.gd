@@ -10,6 +10,7 @@ extends RefCounted
 ## and leaves. m.got keeps the labels already recorded.
 
 const Hunting := preload("res://src/planets/hunting.gd")
+const Quiet := preload("res://src/planets/quiet_life.gd")
 const T := 24.0
 const NEAR := 46.0
 const NEAR_BEAST := 185.0          # further off than any animal bolts
@@ -89,7 +90,7 @@ func _plants(n: int):
 		marks.append({"label": "Ground sample %d" % (i + 1), "p": _spread(260.0), "kind": "plant", "note": ""})
 
 func _animals(n: int):
-	var pool: Array = sc.fauna.beasts.filter(func(a): return Hunting.GAME.has(a.kind))
+	var pool: Array = sc.fauna.beasts.filter(func(a): return Hunting.GAME.has(a.kind) and not a.kind in sc.fauna.FLIERS and not a.has("float") and Quiet.WAY.get(a.kind, "") != "climb")      # one you can walk up to
 	var seen := {}
 	for a in pool:
 		if n <= 0:

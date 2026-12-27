@@ -376,7 +376,7 @@ func objective_text() -> String:
 func hint() -> String:
 	if not riding:
 		return ""
-	return "Up and down change track at the points. Roll to duck under a beam"
+	return "Up and down change track at the points. Slide to duck under a beam"
 
 func mood_line() -> String:
 	return "on the run"

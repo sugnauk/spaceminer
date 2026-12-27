@@ -463,7 +463,7 @@ func entries(app) -> Array:
 			"₢%s + the target's own gun, livery and a title" % g.fmt(g.pay.job_pay(TIER, float(PAY[0]))), "Story finale · fleet battle and boarding", false)
 		en.tier = TIER
 		en.foot = true
-		g.gevents._battle_entry(en, wi, side(k), str(d.foe))
+		g.gevents._battle_entry(en, wi, side(k), str(d.foe), {"story": true})
 		if foe_name(k) != "":
 			en.sway = "Helps %s · Hurts %s" % [g.gevents.fac_short(side(k)), foe_name(k)]
 		en.desc = "%s: \"%s\" Fight in the line until the flagships meet, break the %s's three pylons, then cross in a boarding pod and take %s on the bridge. Bring a gun, armour and medpens. If you go down, you can try again." % [
@@ -491,7 +491,7 @@ func dev_start(k: String, at: String):
 	var e := begin(k)
 	if e.is_empty():
 		return
-	g.S.player = g.battle.FIELD + g.battle.OUT * g.battle.sgn(e, str(e.ally)) * 900.0
+	g.S.player = e.p + g.battle.OUT * g.battle.sgn(e, str(e.ally)) * 900.0
 	g.gevents.step(0.1)
 	if at == "":
 		return

@@ -346,7 +346,7 @@ class Foot extends Control:
 	const SiteOffer := preload("res://src/stations/site_offer.gd")
 	const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 	## The buttons' own names for the actions they send.
-	const WORDS := {"interact": "USE", "reload": "RELOAD", "roll": "ROLL", "medpen": "HEAL", "grenade": "GRENADE",
+	const WORDS := {"interact": "USE", "reload": "RELOAD", "roll": "SLIDE", "medpen": "HEAL", "grenade": "GRENADE",
 		"melee": "STRIKE", "gun_next": "SWAP", "ads": "AIM", "stim": "STIM", "eat": "EAT", "shield_cell": "CELL", "offer_keep": "KEEP TO THE JOB", "offer_take": "TAKE IT"}
 
 	var g
@@ -428,7 +428,7 @@ class Foot extends Control:
 		if combat():
 			var gd: Dictionary = g.personal.gun()
 			Pad.trigger(list, {"id": "fire", "label": "FIRE", "tex": Style.gun_view(g, gd), "hold": true}, size)
-			Pad.place(list, {"id": "roll", "label": "ROLL", "icon": "roll"}, size, 0)
+			Pad.place(list, {"id": "roll", "label": "SLIDE", "icon": "slide"}, size, 0)
 			Pad.place(list, {"id": "reload", "label": "RELOAD", "icon": "mag"}, size, 1)
 			Pad.place(list, {"id": "grenade", "label": "GRENADE", "icon": "grenade", "col": Style.GOOD, "count": r.grenades() if r.has_method("grenades") else 0}, size, 2)
 			var pens := int(g.personal.st().medpens)
@@ -465,6 +465,8 @@ class Foot extends Control:
 				Pad.place(list, {"id": "reload", "label": "TURN", "icon": "roll", "col": Style.CYAN}, size, 0)
 			if r != null and "player" in r and r.player is Dictionary and bool(r.player.get("seated", false)):
 				Pad.place(list, {"id": "launch", "label": "LAUNCH", "icon": "ship", "lit": true}, size, 0)
+			elif not chamber() and r != null and "skid" in r:
+				Pad.place(list, {"id": "roll", "label": "SLIDE", "icon": "slide"}, size, 0)
 			if shop:
 				Pad.place(list, shop_b, size, 1)
 		list.append_array(Pad.top_row([["menu", "menu"], ["wrist", "wrist"], ["map", "map"], ["quick", "gear"]], size.x - 138.0))

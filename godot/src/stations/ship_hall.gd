@@ -1236,7 +1236,7 @@ func draw_room(v):
 	if buddy != null:
 		buddy.draw(v)
 	var pose := "idle" if not player.moving else Gait.pose(float(player.walk), true)
-	g.personal.draw(v, player.p, player.face, floor_z(player.p) + bounce(player.walk, player.moving), player.p.y + 0.1, pose)
+	skid.draw(v, floor_z(player.p) + bounce(player.walk, player.moving), player.p.y + 0.1, pose)
 	if near is Dictionary:
 		v.add_light(near.get("term", near.p), 40.0, 140.0, HOLO, 0.6 + flash)
 

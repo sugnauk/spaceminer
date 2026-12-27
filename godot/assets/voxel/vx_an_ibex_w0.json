@@ -1,0 +1,13 @@
+{
+ "name": "vx_an_ibex_w0",
+ "voxel": 1.5,
+ "w": 54,
+ "h": 18,
+ "pad": 1,
+ "depth": 40,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5434782608695652,
+ "true_shade": true
+}

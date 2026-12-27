@@ -371,6 +371,8 @@ func battle(tier: int) -> Dictionary:
 	var e: Dictionary = g.gevents.open(si)
 	e.siege = "--mb-siege" in OS.get_cmdline_user_args() or "--mb-giants" in OS.get_cmdline_user_args()
 	e.giants = "--mb-giants" in OS.get_cmdline_user_args()
+	if _arg("--mb-land", "") != "":
+		e.land = Array(_arg("--mb-land", "").split("+"))       # which battlefield (battlefields.gd)
 	e.tier = mini(tier + 1, 4)       # what a battle in open space offers this ship
 	seed(9000 + tier * 13 + int(_arg("--mb-seed", "0")) * 77)      # setup() starts every run on the same seed
 	g.battle.rng.seed = randi()
@@ -680,7 +682,7 @@ func _act3_battle(k: String, pick: int):
 		print("  STOPPED: the battle does not start")
 		return
 	g.S.current = int(e.wi)
-	g.S.player = g.battle.FIELD + g.battle.OUT * g.battle.sgn(e, str(e.ally)) * 900.0
+	g.S.player = e.p + g.battle.OUT * g.battle.sgn(e, str(e.ally)) * 900.0
 	tt = 0.0
 	while not g.wfinale.window(e) and not e.get("done", false) and tt < 1200.0:
 		_refit(tt)

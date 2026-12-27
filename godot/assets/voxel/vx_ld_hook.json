@@ -1,11 +1,39 @@
 {
  "name": "vx_ld_hook",
  "voxel": 1.5,
- "w": 50,
- "h": 42,
+ "w": 94,
+ "h": 49,
  "pad": 1,
- "depth": 88,
+ "depth": 75,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_ld_hook",
+   -0.75,
+   0.375,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_ld_hook_c1",
+   0.0,
+   -2.25,
+   54.0,
+   0.0005
+  ],
+  [
+   "vx_ld_hook_c2",
+   0.0,
+   -3.0,
+   72.0,
+   0.001
+  ]
+ ],
+ "whole": [
+  96,
+  50
+ ]
 }
