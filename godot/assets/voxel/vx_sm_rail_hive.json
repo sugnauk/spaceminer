@@ -1,11 +1,12 @@
 {
  "name": "vx_sm_rail_hive",
  "voxel": 1.5,
- "w": 18,
- "h": 46,
+ "w": 34,
+ "h": 90,
  "pad": 1,
- "depth": 3,
+ "depth": 5,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

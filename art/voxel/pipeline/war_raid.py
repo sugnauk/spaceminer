@@ -19,7 +19,7 @@ import numpy as np  # noqa: E402
 import kit_int as KI  # noqa: E402
 import kit_station as K  # noqa: E402
 import voxlib as V  # noqa: E402
-from mother_decks import done, line3, tube  # noqa: E402
+from deck_kit import done, line3, tube  # noqa: E402
 
 
 def knot():

@@ -1,22 +1,24 @@
 {
  "name": "vx_wreck_small",
  "voxel": 1.5,
- "w": 26,
- "h": 20,
+ "w": 50,
+ "h": 38,
  "pad": 1,
- "depth": 10,
+ "depth": 15,
  "volume_atlas": true,
  "anchors": {
   "fire": [
    [
-    -14.25,
-    -0.75
+    -10.12,
+    1.12
    ],
    [
-    -1.24,
-    -5.97
+    -0.38,
+    1.12
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true
 }
