@@ -277,7 +277,7 @@ func _make(c: Vector2i) -> Dictionary:
 	mt.set_shader_parameter("base_h", Gen.BASE_H)
 	mt.set_shader_parameter("level_h", Gen.LEVEL_H)
 	mt.set_shader_parameter("tile_tx", 16)
-	if str(map.get("kind", "")) == "den" and not str(map.get("beast", "")) in ["hill", "kraken", "ray", "stilt", "crab"]:      # swept sand
+	if str(map.get("kind", "")) == "den" and not str(map.get("beast", "")) in ["hill", "kraken", "ray", "stilt", "crab", "stag"]:      # swept sand
 		var f := Rect2(map.field)
 		mt.set_shader_parameter("dune", Vector4(f.get_center().x, f.get_center().y, f.size.x * 0.5 + 1.0, f.size.y * 0.5 + 1.0) * 16.0)
 	mt.set_shader_parameter("pits", 0.0 if str(map.get("kind", "")) == "den" else 1.0)      # a giant's blows leave the only marks there

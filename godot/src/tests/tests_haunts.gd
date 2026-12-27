@@ -245,8 +245,7 @@ func test_stand_contract():
 	h.killed()
 	ok(g.haunts.beaten("stilt") and h.check(), "win, and it counts as both")
 	_leave()
-	var n: Dictionary = g.giants.make("stilt", si)
-	ok(n.is_empty() or str(n.site_key) != "old_stand" and not n.hunt.has("home"), "the next contract is for another one, somewhere else")
+	ok(g.once.dead("stilt") and range(g.db.systems.size()).all(func(x): return g.giants.make("stilt", x).is_empty()), "and there is never another one")
 
 func test_moon_home():
 	_fresh()
@@ -308,8 +307,7 @@ func test_moon_contract():
 	g.dhunts.go_in()
 	g.deep._go_out("won")
 	ok(h.beaten("moon") and g.S.credits > cash, "won for pay, and it is beaten at home")
-	var n: Dictionary = g.dhunts.make(-1, "moon")
-	ok(not n.has("home") and n.site != h.spot("moon"), "the next Moon worm is somewhere else")
+	ok(g.once.dead("moon") and g.dhunts.next_beast() != "moon", "and she never has another Moon worm")
 	_fresh()
 	g.dhunts.st().open = g.dhunts.make(-1, "moon")
 	g.bhunts.st().open = g.giants.make("stilt", g.ground.system_here())

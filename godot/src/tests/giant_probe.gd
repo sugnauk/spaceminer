@@ -1,7 +1,7 @@
 extends RefCounted
 ## Dev probe: a bot hunts a giant beast from its bait to its end, and says how
 ## it went. Run:
-##   godot --headless --path godot -- --smoke --giant-bot [--gb-kind worm|hill|kraken|ray|stilt|crab] [--gb-tier 3-5] [--gb-kit mid|late|elite] [--gb-reps 3] [--gb-care 0..1] [--gb-trace]
+##   godot --headless --path godot -- --smoke --giant-bot [--gb-kind worm|hill|kraken|ray|stilt|crab|stag] [--gb-tier 3-5] [--gb-kit mid|late|elite] [--gb-reps 3] [--gb-care 0..1] [--gb-trace]
 ## care: how well it plays (0 stands about, 1 heeds every warning in time).
 
 const G := preload("res://src/planets/giants/giants.gd")
@@ -108,7 +108,7 @@ func one(tier: int, kit: String, seed_v: int) -> String:
 			shots += before - int(sc.player.ammo)
 		var now: float = float(sc.player.hp) + float(sc.player.shield)
 		if now < last_hp - 1.0:
-			hits.append(["ride" if kind == "hill" and w.holds() else "held" if w.has_method("holds") and w.holds() else w.st if kind in ["ray", "stilt", "crab"] else (w.move if w.move != "" else w.st) if kind in ["hill", "kraken"] else "swallowed" if kind == "worm" and not w.swallow.is_empty() else w.move if kind == "worm" and w.st != "path" else w.st, int(last_hp - now)])
+			hits.append(["ride" if kind == "hill" and w.holds() else "held" if w.has_method("holds") and w.holds() else w.st if kind in ["ray", "stilt", "crab", "stag"] else (w.move if w.move != "" else w.st) if kind in ["hill", "kraken"] else "swallowed" if kind == "worm" and not w.swallow.is_empty() else w.move if kind == "worm" and w.st != "path" else w.st, int(last_hp - now)])
 			if trace:
 				print("   %5.1f hit %d by %s, left %d+%d" % [time, int(last_hp - now), w.st, int(sc.player.hp), int(sc.player.shield)] + (" arms %s wet %s" % [str(w.arms.map(func(a): return a.st + "%.1f" % a.t)), str(h.lake.wet.get("t", -1.0)).left(4)] if kind == "kraken" else ""))
 		last_hp = now
@@ -607,6 +607,52 @@ func _think_stilt(p: Vector2):
 	if int(pl.ammo) < int(sc.stats().mag) * 0.5 and float(pl.reload) <= 0.0 and not down:
 		sc.reload()
 
+## The Lantern stag: a great tree at your back when it runs, and round to its bare side at the end.
+func _think_stag(p: Vector2):
+	var pl: Dictionary = sc.player
+	if h.phase == "wake":
+		if p.distance_to(h.bait_at) < 260.0:
+			move_dir = (p - Vector2(h.bait_at)).normalized()
+			sprint = true
+		return
+	if h.phase == "run":
+		if int(pl.ammo) < int(sc.stats().mag):
+			sc.reload()
+		go(w.p, 300.0)
+		return
+	var busy := _dodge_moves(p)
+	if float(pl.roll) > 0.0:
+		return
+	var on: bool = w.st in w.OPENS
+	if not busy:
+		if on and p.distance_to(w.p) > 230.0:
+			go(w.p, 170.0)
+		elif not on and p.distance_to(w.p) < 200.0:
+			move_dir = (p - w.p).normalized()
+		elif w.st in ["stalk", "run", "run_late", "dark", "dark_late"]:
+			var best := INF
+			var at := p
+			for s in h.slabs:
+				if int(s.state) < 2:
+					var c: Vector2 = (s.p as Vector2) + ((w.p as Vector2) - (s.p as Vector2)).normalized() * 60.0
+					if p.distance_to(c) < best:
+						best = p.distance_to(c)
+						at = c
+			if best < 420.0 and best > 18.0:
+				go(at, 10.0)
+	var far := INF
+	var to := Vector2.INF
+	for x in w.spots:
+		var c: Vector2 = Geometry2D.get_closest_point_to_segment(p, x[0], x[1])
+		var d := p.distance_to(c) - (200.0 if w.brain.left().has(x[2]) else 0.0)
+		if d < far:
+			far = d
+			to = c
+	if to != Vector2.INF and p.distance_to(to) < 420.0:
+		fire((to - p).normalized().rotated(rng.randfn(0.0, 0.04)))
+	if int(pl.ammo) < int(sc.stats().mag) * 0.5 and float(pl.reload) <= 0.0 and not on:
+		sc.reload()
+
 ## The Volcano crab: off the marks, off the lava, and into its back when it opens.
 func _dodge_crab(p: Vector2) -> bool:
 	var to := Vector2.ZERO
@@ -824,6 +870,7 @@ func shoot():
 func fire(d: Vector2):
 	aim_dir = d
 	sc.aim = d
+	ads = true                       # from the hip it would go wide
 	var pl: Dictionary = sc.player
 	if int(pl.ammo) <= 0:
 		if float(pl.reload) <= 0.0:

@@ -290,9 +290,13 @@ const SOUTH_SLOTS := [Vector2i(0, 2), Vector2i(1, 2), Vector2i(0, 3), Vector2i(1
 ## the racks and the south wing's bought rooms share. Each place must touch a
 ## room every base has, or the place before it in its list. The firing range
 ## needs its first square under a room, or one west of it (hub_door()). The
-## museum is entered from the east, or from above through its second square:
-## its other walls are full, so no room but the range touches them. The
 ## square west of the armoury is the ore crusher's (base_hull.gd).
+## The museum is entered from the east, or from above through its middle
+## square: its other walls are full, so no room but the range touches them.
+## Rooms never move by themselves (Angus). Only with the museum's first
+## expansion, whose price has a fee for it, is the base built round the hall
+## (h.hall, the _hall shapes): the museum is then the middle of the south side
+## and grows both ways at once, with the smaller rooms beside it.
 const SHAPES := {
 	"ice": {"common": Vector2i(0, 1), "quarters": Vector2i(0, 2), "range": Vector2i(-2, 1), "museum": Vector2i(-3, 2),
 		"storage": [Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1)],
@@ -302,11 +306,23 @@ const SHAPES := {
 		"south": [Vector2i(0, 2), Vector2i(-1, 2), Vector2i(-2, 2), Vector2i(-3, 2)]},
 	"den": {"common": Vector2i(-3, 1), "quarters": Vector2i(-1, 1), "range": Vector2i(1, 1), "museum": Vector2i(-6, 1),
 		"chain": [Vector2i(0, 2), Vector2i(0, 3), Vector2i(-1, 3), Vector2i(-2, 3), Vector2i(-3, 3), Vector2i(-3, 2), Vector2i(1, 2)]},
+	"yard_hall": {"common": Vector2i(-2, 1), "quarters": Vector2i(0, 1), "range": Vector2i(2, 1), "museum": Vector2i(-1, 2),
+		"chain": [Vector2i(-3, 1), Vector2i(-4, 1), Vector2i(-3, 2), Vector2i(-4, 2), Vector2i(-3, 3), Vector2i(-4, 3), Vector2i(-3, 4)]},
+	"ice_hall": {"common": Vector2i(0, 1), "quarters": Vector2i(0, 2), "range": Vector2i(-2, 1), "museum": Vector2i(-1, 3),
+		"storage": [Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1)],
+		"south": [Vector2i(2, 2), Vector2i(-1, 2), Vector2i(3, 2), Vector2i(-2, 2)]},
+	"forge_hall": {"common": Vector2i(0, 1), "quarters": Vector2i(2, 1), "range": Vector2i(4, 1), "museum": Vector2i(0, 2),
+		"chain": [Vector2i(-1, 1), Vector2i(-2, 1), Vector2i(-3, 1), Vector2i(-2, 2), Vector2i(-3, 2), Vector2i(-2, 3), Vector2i(-3, 3)]},
+	"den_hall": {"common": Vector2i(-3, 1), "quarters": Vector2i(-1, 1), "range": Vector2i(1, 1), "museum": Vector2i(-2, 2),
+		"chain": [Vector2i(-4, 1), Vector2i(-5, 1), Vector2i(-4, 2), Vector2i(-4, 3), Vector2i(-4, 4), Vector2i(-5, 2), Vector2i(-5, 3)]},
 }
 
 ## Move the rooms relayout() has packed to their places in this shape.
 static func reshape(h: Dictionary):
-	var s: Dictionary = SHAPES.get(str(h.get("shape", "")), {})
+	var shape := str(h.get("shape", "yard"))
+	if bool(h.get("hall", false)):
+		shape = ("yard" if shape == "" else shape) + "_hall"
+	var s: Dictionary = SHAPES.get(shape, {})
 	if s.is_empty():
 		return
 	var used := {"storage": 0, "south": 0, "chain": 0}
@@ -317,6 +333,8 @@ static func reshape(h: Dictionary):
 		var p := Vector2i(int(c.x), int(c.y))       # the row by the hub keeps its place
 		if k != "storage" and s.has(k):
 			p = s[k]
+			if k == "museum":                      # it grows as much to either side
+				p.x -= (cell_size(c).x - 3) / 2
 		elif k == "storage" or str(c.wing) == "south":
 			var list := "chain" if s.has("chain") else ("storage" if k == "storage" else "south")
 			p = s[list][used[list]] if used[list] < (s[list] as Array).size() else Vector2i(6 + used[list], 0)
@@ -441,7 +459,7 @@ func base_spend() -> float:
 	for c in st().cells:
 		var k := str(c.key)
 		if k != "core" and str(c.get("wing", "")) != "north" and MODULES.has(k):
-			out += float(HUB_PRICE.get(k, MODULES[k].cost))
+			out += worth(c)
 	for k in ARM_FIT:
 		out += float(arm_count(k) - 1) * float(ARM_FIT[k].cost)
 	return out
@@ -653,9 +671,15 @@ static func size_of(key: String) -> Vector2i:
 ## which is drawn smaller to fit an XL bay.
 const GALLERY_SIZE := {"hangar_s": [1, 2], "hangar_m": [2, 4], "hangar_l": [3, 6], "hangar_xl": [5, 9]}
 
+## The museum with each of its expansions (careers/museum.gd STEPS; how many it
+## has is `step` on its cell).
+const MUSEUM_SIZE := [Vector2i(3, 3), Vector2i(5, 3), Vector2i(5, 5), Vector2i(5, 5)]
+
 ## A cell's size in grid squares: a gallery bay's own, else its module's.
 static func cell_size(c: Dictionary) -> Vector2i:
 	var key := str(c.get("key", ""))
+	if key == "museum":
+		return MUSEUM_SIZE[int(c.get("step", 0))]
 	if str(c.get("wing", "")) == "north" and c.has("hull") and GALLERY_SIZE.has(key):
 		var s: Array = GALLERY_SIZE[key]
 		return Vector2i(int(s[0]), int(s[1]))
@@ -832,6 +856,29 @@ func buy(key: String) -> int:
 	relayout(h)
 	return id
 
+## The museum's next expansion, already paid for (careers/museum.gd grow()).
+## The first has the base built round it. Decor on its floor keeps its corner,
+## or its place along the south wall.
+func grow_museum():
+	var c: Dictionary = cells_of("museum")[0]
+	var was := decor_spots(int(c.id))
+	c.step = int(c.get("step", 0)) + 1
+	lay().hall = true
+	relayout(lay())
+	var now := decor_spots(int(c.id))
+	for d in decor_in(int(c.id)):
+		var i := was.find(Vector2i(int(d.x), int(d.y)))
+		if i >= 0:
+			d.x = now[i].x
+			d.y = now[i].y
+
+## What a room of yours cost, expansions and all.
+func worth(c: Dictionary) -> float:
+	var out := cost_of(str(c.key))
+	for i in range(int(c.get("step", 0))):
+		out += float(g.museum.STEPS[i].cost)
+	return out
+
 ## A hub base's rooms in one wing, in their order out from the hub.
 func wing_cells(w: String) -> Array:
 	var out: Array = cells().filter(func(c): return str(c.get("wing", "")) == w)
@@ -910,7 +957,7 @@ func remove(id: int) -> bool:
 	if remove_lock(id) != "":
 		return false
 	var c := cell(id)
-	g.S.credits = float(g.S.credits) + cost_of(str(c.key)) * SELL_BACK
+	g.S.credits = float(g.S.credits) + worth(c) * SELL_BACK
 	cells().erase(c)
 	if is_hub():
 		relayout(lay())
@@ -963,6 +1010,10 @@ static func hub_door(a: Dictionary, b: Dictionary, q: Vector2i, d: Vector2i) -> 
 	var kb := str(b.key)
 	if ka == "range":
 		return false                         # its far wall, behind the targets
+	if kb == "museum":                       # shelves and trophies all along its walls, but for the middle of the north one
+		return d.y == 1 and q.x == int(b.x) + cell_size(b).x / 2
+	if ka == "museum":
+		return d.x == 1
 	if kb == "range":
 		return d.x == 1 or q.x == int(b.x)   # behind the firing line
 	return true
@@ -979,7 +1030,7 @@ static func one_door(a: Dictionary, b: Dictionary, d: Vector2i) -> bool:
 ## between its ships and its flags; anywhere else the first square does.
 static func door_first(a: Dictionary, b: Dictionary, q: Vector2i, was: Vector2i) -> bool:
 	if str(b.key) == "museum":
-		return q.x == int(b.x) + 1
+		return q.x == int(b.x) + cell_size(b).x / 2
 	return (str(a.key) == "armoury" or str(b.key) == "armoury") and q.x > was.x
 
 # ----------------------------------------------------------------- themes

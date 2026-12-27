@@ -204,7 +204,7 @@ func step(dt: float, f: int):
 	var list: Array = floors[f]
 	for i in range(list.size()):
 		var n: Dictionary = list[i]
-		n.vis = not str(n.state) == "gone" and room.visible_at(n.p, 40.0, room.floor_z(n.p))
+		n.vis = not str(n.state) == "gone" and _in_view(n.p)
 		if n.vis:
 			step_npc(n, dt)
 			stepped += 1
@@ -213,10 +213,13 @@ func step(dt: float, f: int):
 			stepped += 1
 	_bump(list)
 
+func _in_view(p: Vector2) -> bool:
+	return room.visible_at(p, 40.0, room.floor_z(p))
+
 ## Personal space: walkers steer away from anyone close (n.sep, used on
 ## their next step) and nobody overlaps. A walker gives way to someone
-## standing or sitting; two walkers both shuffle aside. One pass over the
-## floor's 20 to 40 people, so it's a few hundred distance checks a frame.
+## standing or sitting; two walkers both shuffle aside. Two people who are
+## both settled never move each other, so those pairs are not looked at.
 func _bump(list: Array):
 	var cnt := list.size()
 	var ps := PackedVector2Array()
@@ -233,15 +236,20 @@ func _bump(list: Array):
 	push.resize(cnt)
 	var sp2 := SPACE * SPACE
 	var mind := RADIUS * 2.0
+	var here := PackedInt32Array()         # everyone who is about, and those walking
+	var walkers := PackedInt32Array()
 	for i in range(cnt):
+		if ws[i] >= 0.0:
+			here.append(i)
+		if ws[i] > 0.0:
+			walkers.append(i)
+	for i in here:
 		var aw := ws[i]
-		if aw < 0.0:
-			continue
 		var pa := ps[i]
-		for j in range(i + 1, cnt):
-			var bw := ws[j]
-			if bw < 0.0 or aw + bw == 0.0:
+		for j in (here if aw > 0.0 else walkers):
+			if j <= i:
 				continue
+			var bw := ws[j]
 			var d := ps[j] - pa
 			if absf(d.x) >= SPACE or absf(d.y) >= SPACE:
 				continue

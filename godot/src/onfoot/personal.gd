@@ -789,6 +789,9 @@ func gun_stats(gd: Dictionary) -> Dictionary:
 		base.range = float(base.range) * LM.mult(mk, "range")
 		base.spread = float(base.spread) * LM.mult(mk, "spread")
 	GunMods.apply(base, gd)
+	# whatever steadies the gun steadies it at the hip too
+	var plain := float(WEAPONS.get(str(gd.key), WEAPONS.pistol).spread)
+	base.hip = GunMods.hip_of(WEAPONS.get(str(gd.key), WEAPONS.pistol)) * (clampf(float(base.spread) / plain, 0.4, 1.5) if plain > 0.0 else 1.0)
 	if int(base.mag) >= 5:               # a couple of rounds a load stays a couple
 		base.mag = ceili(float(base.mag) * (1.0 + perk("mag")))
 	return base
@@ -962,6 +965,8 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	var legs := pose
 	var act: Dictionary = Acts.parse(pose)      # something you are doing (acts.gd)
 	if not act.is_empty():
+		if not joints.is_empty():
+			act.legs = "idle"             # they go where the joints have them
 		legs = str(act.legs)
 		if str(act.tool) != "gun":
 			drawn = -1
@@ -1004,7 +1009,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		v.begin_group()
 	if not bladed:
 		v.put(bname, p, face, 1.0, slot_tint(SLOT_SUIT), lift, order)
-	var marks := {from: "bodyup" if arms != "" else "body"}
+	var marks := {from: "bodyup" if arms != "" or not act.is_empty() else "body"}
 	var low := lift             # legs and arms are posed with the body
 	if legs == "sit" or act.get("low", false):
 		lift -= SIT_DROP
@@ -1031,9 +1036,12 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 			cloth[ck] = {}
 		var at: Vector3 = Rig.shoulders(joints, face)       # what hangs from them hangs there
 		Cloth.wear(v, cloth[ck], tor, p + Vector2(at.x, at.y), face + float(joints.get("cturn", 0.0)), 1.0, slot_tint(SLOT_TORSO), lift + at.z, order, "idle", Cloth.held(str(lk.get("pack", "")), Carry.slung(v, guns, drawn)), low, Rig.shoulders(joints, face, true) - at)
-		if arms == "":
-			marks[v.queue.size()] = "arms"
-		put_arms(v, tor, arms if arms != "" else "idle", p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
+		if not act.is_empty():             # hands busy: at a magazine
+			v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), hands, order + 0.0012)
+		else:
+			if arms == "":
+				marks[v.queue.size()] = "arms"
+			put_arms(v, tor, arms if arms != "" else "idle", p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
 	elif tor != "":
 		var ck := [v.get_instance_id(), tor]      # its cape or coat tails, swinging in this view
 		if not cloth.has(ck):

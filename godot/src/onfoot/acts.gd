@@ -34,7 +34,7 @@ const LOW := ["work0", "work1", "bound", "up"]
 const QUICK := {
 	"search": [0.9, true], "take": [0.35, true], "free": [0.75, true], "patch": [0.9, true], "plant": [0.7, true], "cuff": [0.7, true],
 	"use": [0.6, false], "tag": [0.6, false], "breaker": [0.9, false], "heal": [0.6, false], "eat": [0.8, false],
-	"swing": [0.3, false], "throw": [0.34, false],
+	"swing": [0.3, false], "kick": [0.34, false], "throw": [0.34, false],
 }
 const RISE_T := 0.55             # s to get up off the floor
 const MAX_BITS := 150
@@ -144,7 +144,9 @@ func tucked() -> bool:
 ## something, in cover, or running and sliding (motion.gd).
 func joints(like: String) -> Dictionary:
 	var held_: Dictionary = held_joints()
-	return s.rolls.joints(like) if held_.is_empty() else held_
+	if held_.is_empty():
+		return s.rolls.joints(like)
+	return s.loader.over(held_) if s.loader.shows() and not s.vaults.going() else held_
 
 func held_joints() -> Dictionary:
 	if s.vaults.going():
@@ -155,7 +157,7 @@ func held_joints() -> Dictionary:
 func pose() -> String:
 	if s.vaults.going():
 		return "low" if s.slide_arms() != "" else "idle"
-	if tucked():
+	if tucked() and not s.loader.shows():      # a fresh magazine goes in down there too
 		return s.tuck.pose()
 	var pl: Dictionary = s.player
 	var legs := "idle"
@@ -191,6 +193,8 @@ func pose() -> String:
 				return "act:heal:%s:medpen" % legs
 			"eat":
 				return "act:heal:%s:snack" % legs
+			"kick":                    # a boot at a door: your legs are motion.gd's
+				return ""
 			"swing":
 				var k := 0 if u < 0.3 else 1
 				return "act:swing%d:%s:baton_%d" % [k, legs, k]

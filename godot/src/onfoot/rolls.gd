@@ -7,8 +7,8 @@ extends RefCounted
 ## Where nobody is after you (at_ease()) it costs nothing and you are up at once,
 ## as in stations and hangars, which have skid.gd instead.
 ##  * KINDS: what you wear says how. Light suits go far and are up at once;
-##    heavy ones go a short way and take their time, but knock down whoever
-##    is in the way (_barge()).
+##    heavy ones go a short way and take their time. Whoever is in the way is
+##    knocked off their feet (tackle.gd).
 ##  * A clean slide is one begun so late that the blow was already on you:
 ##    fresh() says so and clean() pays, in every fight. duel.gd, learned.gd
 ##    and hurt_player() all come here, so there is one reward: some stamina
@@ -44,11 +44,7 @@ const SLOW_K := 0.35
 const SLOW_GAP := 4.0            # s between two of those, outside a boss fight
 const SCRATCH := 3.0             # less than this is standing in something, not a blow
 
-const BARGE_R := 13.0            # a heavy slide meets whoever is this near, and their own width
-const BARGE_DMG := 25.0
-const BARGE_PUSH := 26.0
-const DOWN_T := 1.4              # s they stay down
-const FALL_T := 0.16
+const FALL_T := 0.16             # s somebody takes to go down (tackle.gd says for how long)
 const RISE_T := 0.35
 
 var s                            # the scene
@@ -67,7 +63,6 @@ var ran := 0.0                   # how far you have run, for your steps
 var was_p := Vector2.INF
 var go := 0.0                    # and which way
 var face := 0.0                  # which way you are turned in it
-var met: Array = []              # who this slide has knocked down
 var spark := 0.0
 
 func _init(scene):
@@ -111,7 +106,7 @@ func begin(dir: Vector2):
 	on = float(s.t) - over_t < 0.05
 	trail = 0.0
 	keep = 0.0
-	met = []
+	s.tackles.begin()
 	landed = false
 	s.player.roll_dir = dir
 	face = dir.angle()
@@ -166,8 +161,7 @@ func move(p: Vector2, dt: float) -> Vector2:
 			trail = 0.07
 			s.acts.smoke(p + s.player.roll_dir * 9.0, s.ground_lift(p) - 5.0, 0.36, true)
 		s.player.roll = maxf(0.0, float(s.player.roll) - dt)
-		if str(kind.name) == "Heavy":
-			_barge(p)
+		s.tackles.step(p)
 	if s.bot == null and (going() and p.distance_to(was) < far * 0.5 or not going() and not landed) and s.tuck.catch(p, s.player.roll_dir):
 		landed = true                # into cover (tuck.gd)
 		return s.player.p
@@ -205,6 +199,8 @@ func animate(dt: float):
 		go = gone.angle()
 	if busy():
 		motion.play("slide", maxf(through(), 0.14 if on else 0.0), pl.roll_dir.angle(), dt, face)
+	elif s.doorways.booting() >= 0.0:
+		motion.play("kick", s.doorways.booting(), float(pl.face), dt)
 	elif runs():
 		var before := int(ran / Motion.Moves.RUN_STRIDE * 2.0)
 		ran += minf(gone.length(), 12.0)
@@ -220,7 +216,14 @@ func runs() -> bool:
 
 ## Your joints for personal.gd draw(), when that is what your pose leaves to them.
 func joints(pose: String) -> Dictionary:
-	return motion.pose() if pose in ["aim", "low", "idle"] and motion.on() else {}
+	if not jointed() or not pose in ["aim", "low", "idle"] and not pose.begins_with("act:load"):
+		return {}
+	var q: Dictionary = motion.pose() if motion.on() else Motion.Moves.walk(float(s.player.walk), bool(s.player.moving))
+	return s.loader.over(q) if s.loader.shows() else q
+
+## Your joints have you: moving, or with a magazine in your hand.
+func jointed() -> bool:
+	return motion.on() or s.loader.shows() and not s.pair.out and not s.might.busy()
 
 func step(dt: float):
 	animate(dt)
@@ -287,36 +290,17 @@ func draw(v):
 		var k := minf(1.0, edge)
 		v.add_light(s.player.p, s.ground_lift(s.player.p) + 16.0, 46.0 + 40.0 * maxf(0.0, edge - EDGE_T + 0.4), Color(1.0, 0.78, 0.35), 2.0 * k)
 
-# ------------------------------------------------------------------- heavy ones
-
-func _barge(p: Vector2):
-	for e in s.enemies:
-		if e.dead or met.has(e.n) or e.get("surrendered", false) or s.flies(e) or s.duel.owns(e) or str(e.get("role", "")) == "turret":
-			continue
-		var d: Vector2 = (e.p as Vector2) - p
-		if d.length() > BARGE_R + float(e.get("r", 10.0)):
-			continue
-		met.append(e.n)
-		var way: Vector2 = (s.player.roll_dir + d.normalized() * 0.6).normalized()
-		e.p = s.move(e.p, way * BARGE_PUSH, 6.0)
-		e.shield_down = s.SHIELD_DOWN
-		var falls: bool = not e.boss and float(e.get("r", 10.0)) <= 10.0 and str(e.get("bot", "")) == "" and str(e.get("co", "")) == "" and str(e.get("brood", "")) == ""
-		e.stagger = maxf(float(e.get("stagger", 0.0)), DOWN_T if falls else s.STAGGER)
-		if falls:
-			e.down_t = float(s.t)
-			e.face = (-way).angle()
-		s.hurt_enemy(e, BARGE_DMG * s.g.personal.dmg_mult(), p, true)
-		s.shake = maxf(s.shake, 0.5)
-		s.g.audio.play("break", Vector2.ZERO, -4.0)
+# ------------------------------------------------------------------ knocked down
 
 ## How far over somebody you knocked down is: 0 standing, 1 flat on their back.
 func fallen(e: Dictionary) -> float:
 	if not e.has("down_t") or e.dead:
 		return 0.0
 	var d := float(s.t) - float(e.down_t)
-	if d >= DOWN_T or d < 0.0:
+	var whole_t := float(e.get("down_for", 1.4))
+	if d >= whole_t or d < 0.0:
 		return 0.0
-	return minf(smoothstep(0.0, FALL_T, d), 1.0 - smoothstep(DOWN_T - RISE_T, DOWN_T, d))
+	return minf(smoothstep(0.0, FALL_T, d), 1.0 - smoothstep(whole_t - RISE_T, whole_t, d))
 
 ## They go down as they are, whatever they wear: draws put their models in
 ## the queue, and those are laid over.
