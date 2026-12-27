@@ -71,6 +71,8 @@ func _find() -> Dictionary:
 	if o.is_empty():
 		o = g.dhunts.prompt()
 	if o.is_empty():
+		o = g.haunts.prompt()
+	if o.is_empty():
 		o = _dock()
 	if o.is_empty():
 		o = g.sraid.prompt()

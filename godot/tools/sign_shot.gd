@@ -10,6 +10,8 @@ extends SceneTree
 ## model or banner is called that (is_mural_ivy, is_shrine), wo_KIND a wonder
 ## (wo_orrery: art/wonders.gd; wo_ its first; PLACE,PLACE goes through several), sf_KIND a small find (art/small_finds.gd; BACK=5 in
 ## the environment is your fifth visit), ad0 or ad1 for a hung keepsake banner, or
+## record the record that lies there (core/discs.gd), jb, jbplay or jbmenu the bar's jukebox
+## at rest, playing or with its songs open (stations/jukebox.gd),
 ## ar_KIND an old machine or pool table (ar_swarm, ar_pool: arcade/spots.gd), x:y in tiles; add @0.5 to look from
 ## further away (or 1.6 from nearer), and ^ or v before it to stand north or south of the shop.
 ## At an outpost do_ACT_N is the Nth of those busy with that (dig, hammer, tend, reach, type,
@@ -47,6 +49,7 @@ func _initialize():
 	place = places[0]
 	stops = Array(args.slice(2))
 	root.size = Vector2i(320, 180)
+	RenderingServer.render_loop_enabled = false       # nothing to see until the first stop
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	game = main if main.get("S") != null else main.get_child(0)
@@ -130,6 +133,7 @@ func _process(_dt: float) -> bool:
 	if g.entrances.on():
 		g.entrances.stop()             # a city's first sight would hold the camera
 	if at < 0:
+		RenderingServer.render_loop_enabled = true
 		root.size = Vector2i(1600, 900) if OS.get_environment("TOUR_SMALL") in ["", "0"] else Vector2i(800, 520)
 		zoom0 = float(room.zoom if surface() else room.ZOOM)
 		if stops.has("all"):
@@ -198,6 +202,16 @@ func _process(_dt: float) -> bool:
 		room.pets.hand.t = 99.0
 		a.petted = 99.0
 	room.cam = room.player.p
+	if s.begins_with("jb"):
+		room.player.p = room.jukebox.p + Vector2(0 if s.begins_with("jbmenu") else -24, 17)
+		room.player.face = -PI * 0.3
+		game.S.credits = 1e6
+		room.jukebox.stop()
+		if s.begins_with("jbplay") or s.begins_with("jbmenu"):
+			room.jukebox.play(room.jukebox.songs[0])
+		if s.begins_with("jbmenu"):
+			room.update_near()
+			room.interact()
 	if s.begins_with("us_"):
 		var e = room.everyday
 		e.rise()
@@ -241,6 +255,8 @@ func spot(room, s: String) -> Array:
 			if a.kind == s.trim_prefix("ar_"):
 				return [0, Rect2(a.p + (Vector2(-18, 34) if a.kind == "pool" else Vector2(34, 0) if a.kind == "haul" else Vector2(26, 14)), Vector2.ZERO)]
 		return []
+	if s.begins_with("jb"):
+		return [0, Rect2(room.jukebox.p + (Vector2(0, 17) if s.begins_with("jbmenu") else Vector2(-40, -30)), Vector2.ZERO)] if room.jukebox != null else []
 	if s.begins_with("us_"):
 		if room.everyday.things.is_empty() and room.everyday.benches.is_empty():
 			room.everyday._look()
@@ -285,6 +301,8 @@ func spot(room, s: String) -> Array:
 				print("%s at tile %s" % [a.kind, (a.p as Vector2) / room.T])
 				return [0, Rect2(a.p - Vector2(30, out_), Vector2(0, out_ * 2.0))]
 		return []
+	if s == "record":                 # the one lying here (core/discs.gd)
+		return [0, Rect2(room.record.p + Vector2(-26, 14), Vector2.ZERO)] if not room.record.is_empty() else []
 	if s.begins_with("sf_"):
 		for a in room.small if surface() else room.wonders.small:
 			if str(a.kind) == s.trim_prefix("sf_"):

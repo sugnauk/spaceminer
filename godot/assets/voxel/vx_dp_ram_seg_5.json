@@ -1,0 +1,13 @@
+{
+ "name": "vx_dp_ram_seg_5",
+ "voxel": 1.5,
+ "w": 82,
+ "h": 120,
+ "pad": 1,
+ "depth": 107,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "mid": 46,
+ "true_shade": true
+}
