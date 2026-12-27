@@ -35,7 +35,7 @@ import numpy as np
 
 import finer as F
 import voxlib as V
-from wonder_kit import GREENS, TAU, Fine, bloom, grid, limb, noise, slab, trail, tuft
+from wonder_kit import GREENS, TAU, Fine, bloom, bricks, grid, joints, limb, noise, slab, studs, trail, tuft
 
 
 # --------------------------------------------- Kepler Reach: the first shuttle
@@ -219,7 +219,7 @@ def shuttle_hull():
 def spire_kiln():
     """A round furnace let into the deck, brick inside a brass ring, a rail
     round it for the arm, offcuts of glass in a gutter."""
-    m = V.Model(124, 104, 22)
+    m = Fine(124, 104, 22)
     X, Y, Z = grid(m)
     rnd = random.Random(12)
     r = np.hypot(X, Y / 0.84)
@@ -228,28 +228,34 @@ def spire_kiln():
     m.fill((r < 59) & (r > 56) & (Z < 5), "corv_gold2")
     m.fill((np.abs(r - 50) < 1.6) & (Z >= 3) & (Z < 6), "steel")
     m.fill((np.abs(r - 50) < 4) & (Z >= 3) & (Z < 4) & (np.floor(a * 26) % 3 == 0), "opt_iron2")
-    m.fill((r < 34) & (Z < 12), "ad_rust")
-    m.fill((r < 34) & (Z < 12) & ((np.floor(Z / 3) + np.floor(a * 16 + (np.floor(Z / 3) % 2) * .5)) % 2 == 0), "ad_maroon")
+    bricks(m, (r < 34) & (Z < 12), a * 34, Z - 4, 2, 5, ("ad_rust", "ad_maroon", "umbra_black"))
     m.fill((r < 36) & (Z >= 10) & (Z < 14), "corv_gold2")
     m.fill((r < 31) & (Z >= 12), 0)
     m.fill((r < 31) & (Z >= 11) & (Z < 13), "fire_dark")
     m.fill((r < 28) & (Z >= 11) & (Z < 13), "fire_red")
-    m.fill((r < 31) & (Z >= 12) & (Z < 13) & (F.noise3(m.g.shape, 3, 9) > 0.58), "fire_deep")
-    for k in range(70):
+    m.fill((r < 31) & (Z >= 12) & (Z < 13) & (noise(m, 3, 9) > 0.58), "fire_deep")
+    for k in range(150):
         t = rnd.uniform(0, TAU)
         q = rnd.uniform(39, 44)
         x, y = q * math.cos(t), q * 0.84 * math.sin(t)
-        m.box(x, y, 4, x + rnd.randint(1, 3), y + rnd.randint(1, 3), 5 + rnd.randint(0, 2), rnd.choice(("ad_rust", "ad_red", "ad_maroon", "ad_teal", "ad_blue")))
+        m.box(x, y, 4, x + rnd.uniform(0.5, 2), y + rnd.uniform(0.5, 2), 4.5 + rnd.uniform(0, 1.5), rnd.choice(("ad_rust", "ad_red", "ad_maroon", "ad_teal", "ad_blue")))
     for k in range(8):                                           # doors to the fire, on the side you see
         t = -math.pi + (k + 0.5) * math.pi / 8
         x, y = 34 * math.cos(t), 34 * 0.84 * math.sin(t)
-        m.box(x - 2.4, y - 1.6, 4, x + 2.4, y + 2, 9, "fire_orange")
+        m.box(x - 3, y - 1.6, 4, x + 3, y + 2, 9.6, "opt_iron2")
+        m.box(x - 2, y - 2, 5, x + 2, y + 1.6, 8.6, "fire_orange")
+        for q in (-1.2, 0, 1.2):
+            m.box(x + q - 0.2, y - 2.2, 5, x + q + 0.2, y - 1.5, 8.6, "umbra_black")
+    studs(m, 57.5, 48.3, 5, 48, "corv_gold")
+    studs(m, 35, 29.4, 14, 40, "bare_metal")
+    joints(m, (r < 59) & (r > 58) & (Z < 4), 59, 49.6, 36)
+    m.fill((np.abs(r - 32) < 0.5) & (Z >= 13.5) & (Z < 14), "umbra_black")
     return m
 
 
 def spire_glass():
     """Horns of blown glass, each with a twist, crowded up into a flame."""
-    m = V.Model(74, 66, 92)
+    m = Fine(74, 66, 92)
     rnd = random.Random(21)
     ink = (("ad_maroon", "ad_red", "ad_orange"), ("ad_maroon", "ad_rust", "ad_coral"), ("ad_plum", "ad_maroon", "ad_red"), ("ad_navy", "ad_teal", "ad_cyan"))
     limb(m, (0, 0, 0), (0, 0, 70), 5, 2, "ad_maroon")
@@ -267,6 +273,8 @@ def spire_glass():
             b = a + 1.5 * t * t
             e = (math.cos(b) * reach * t, math.sin(b) * reach * 0.88 * t, z0 + up * t ** 2.2 - 3 * math.sin(t * 3.1))
             limb(m, p, e, 3.0 * (1 - t) + 1.0, 3.0 * (1 - t) + 0.75, c[0 if t < 0.4 else (1 if t < 0.8 else 2)])
+            if q > 1:                                            # the light runs along the top of it
+                limb(m, (p[0], p[1] - 0.6, p[2] + 2.2 * (1 - t) + 0.5), (e[0], e[1] - 0.6, e[2] + 2.0 * (1 - t) + 0.3), 0.7, 0.4, c[2])
             p = e
     for k in range(5):
         a = k * TAU / 5
@@ -278,7 +286,7 @@ def spire_glass():
 def spire_arm():
     """The arm, out on its rail to +x, leaning in with a gather of hot glass
     on its pipe."""
-    m = V.Model(118, 22, 58)
+    m = Fine(118, 22, 58)
     slab(m, 41, -8, 0, 57, 8, 7, "opt_iron2", 2)
     m.box(42, -8, 5, 56, 8, 6, "ad_orange")
     m.cylinder((49, 0, 11), 5.5, 9, "z", "steel2")
@@ -290,6 +298,16 @@ def spire_arm():
     m.ellipsoid((22, 0, 41), (4, 4, 3.6), "fire_orange")
     m.ellipsoid((21, 0, 41), (2.6, 2.8, 2.6), "fire_yellow")
     m.ellipsoid((49, -7, 9), (1.6, 1.2, 1.6), "neon_amber")
+    for x in (-5, 5):
+        for y in (-6, 6):
+            m.dot(49 + x, y, 7, "bare_metal", 0.8)
+    for z in (17, 24, 31):                                       # clamps on the arm, a gas hose through them
+        x = 49 + (z - 13) * 4 / 23.0
+        m.cylinder((x, 0, z), 4.0, 1, "z", "opt_iron2")
+    m.sag((50, -5, 12), (52, -5, 36), 0, 0.7, "umbra_black")
+    m.sag((52, -4.6, 37), (37, -3.6, 48), 3, 0.7, "umbra_black")
+    m.cylinder((53, 0, 36), 2.2, 10, "y", "corv_gold2")
+    m.cylinder((36, 0, 48), 1.8, 8, "y", "corv_gold2")
     return m
 
 
@@ -299,9 +317,9 @@ def spire_arm():
 def berg_drum():
     """The cold drum it stands in: ribbed steel, a pipe going round, frost
     on the lip, lamps set in the foot."""
-    m = V.Model(104, 84, 22)
+    m = Fine(104, 84, 22)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 4, 3)
+    n = noise(m, 4, 3)
     r = np.hypot(X, Y / 0.8)
     a = np.arctan2(Y, X)
     m.fill((r < 49) & (Z < 4), "ad_navy")
@@ -319,16 +337,26 @@ def berg_drum():
         t = -math.pi + (k + 0.5) * math.pi / 9
         x, y = 40.5 * math.cos(t), 32.4 * math.sin(t)
         m.box(x - 1.5, y - 1.5, 8, x + 1.5, y + 1, 11, "neon_cyan")
+    studs(m, 47.5, 38, 5, 40)
+    joints(m, (r < 49) & (r > 48) & (Z < 4), 49, 39.2, 32)
+    for k in range(18):                                          # brackets that hold the pipe
+        t = k * TAU / 18 + 0.1
+        m.box(42.5 * math.cos(t) - 0.8, 34 * math.sin(t) - 0.8, 4, 42.5 * math.cos(t) + 0.8, 34 * math.sin(t) + 0.8, 14.5, "opt_iron2")
+    rnd = random.Random(5)
+    for k in range(46):                                          # icicles off the lip
+        t = rnd.uniform(0, TAU)
+        x, y = 41.6 * math.cos(t), 33.3 * math.sin(t)
+        limb(m, (x, y, 17), (x, y, 17 - rnd.uniform(1.5, 6)), 0.8, 0.3, rnd.choice(("ad_ice", "rock_ice")))
     return m
 
 
 def berg_ice():
     """A pillar of ice, cut in long faces, clear in front, where a long
     swimmer with a crest hangs as it stopped."""
-    m = V.Model(70, 58, 104)
+    m = Fine(70, 58, 104)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 9, 5)
-    f = F.noise3(m.g.shape, 2.4, 6)
+    n = noise(m, 9, 5)
+    f = noise(m, 2.4, 6)
     a = np.arctan2(Y / 0.82, X + 2 * np.sin(Z / 17.0))
     r = np.hypot(X + 2 * np.sin(Z / 17.0), Y / 0.82)
     face = 9
@@ -341,7 +369,8 @@ def berg_ice():
     m.fill(ice & (k == 1), "rock_ice")
     m.fill(ice & (f > 0.7), "ad_ice")
     m.fill(ice & (np.abs(b) > 0.46), "ad_ice")
-    m.fill(ice & (np.abs(n - 0.5) < 0.01), "ad_blue")
+    m.fill(ice & (np.abs(n - 0.5) < 0.006), "ad_blue")
+    m.fill(ice & (np.abs(n - 0.38 - 0.1 * (f - 0.5)) < 0.006), "ad_white")
     m.fill(ice & (Z > top - 3), "ad_ice")
     # the clear window: everything on the south side of the pillar
     south = ice & (Y < 0)
@@ -367,6 +396,13 @@ def berg_ice():
     m.fill(win & body & (np.abs(p - 12 + 0.12 * h * h) < 0.8), "ad_night")
     m.fill(win & (np.hypot(p - 17, h - 1.5) < 2.4), "neon_amber")
     m.fill(win & (np.hypot(p - 17, h - 1.5) < 1.1), "ad_night")
+    m.fill(win & body & (np.abs(p) < 12) & (h < 3) & ((((p * 0.9 + h) % 2.4) < 0.4) | (((p * 0.9 - h) % 2.4) < 0.4)), "ad_grey")      # its scales
+    rnd = random.Random(6)
+    for _ in range(40):                                          # air caught as it froze
+        x, z = rnd.uniform(-20, 20), rnd.uniform(16, 74)
+        js = np.nonzero(m.g[int((x + 35) * 2), :, int(z * 2)])[0]
+        if len(js):
+            m.dot(x, js[0] / 2.0 - 29 + 0.2, z, "ad_ice", rnd.uniform(0.4, 0.9))
     return m
 
 
@@ -378,7 +414,7 @@ VEIL_F = 8
 def veil_basin():
     """A round of black glass with stars in it, in a rim of pale steel: the
     light stands on it."""
-    m = V.Model(132, 88, 9)
+    m = Fine(132, 88, 9)
     X, Y, Z = grid(m)
     rnd = random.Random(31)
     r = np.hypot(X / 63.0, Y / 41.0)
@@ -388,14 +424,16 @@ def veil_basin():
     m.fill((r < 0.93) & (Z >= 5), 0)
     m.fill((r < 0.93) & (Z >= 3) & (Z < 5), "ad_night")
     m.fill((r < 0.93) & (r > 0.9) & (Z >= 4) & (Z < 5), "neon_cyan2")
-    for _ in range(90):
+    for _ in range(260):
         t, q = rnd.uniform(0, TAU), rnd.random() ** 0.5 * 0.86
         x, y = 63 * q * math.cos(t), 41 * q * math.sin(t)
-        m.box(x, y, 4, x + 1, y + 1, 5, rnd.choice(("ad_white", "ad_ice", "ad_lilac", "ad_teal")))
+        m.box(x, y, 4, x + 0.4, y + 0.4, 5, rnd.choice(("ad_white", "ad_ice", "ad_lilac", "ad_teal")))
     for k in range(121):                                         # the slot it rises from
         x = -54 + k * 0.9
         for s in (0, 1):
             m.box(x, _fold(x, s, 0) - 1.6, 4, x + 1.2, _fold(x, s, 0) + 1.6, 5, "ad_green" if s == 0 else "ad_violet")
+    joints(m, (r < 1) & (r > 0.97) & (Z < 6), 63, 41, 44)
+    studs(m, 60.6, 39.4, 6, 44, "opt_iron2")
     return m
 
 
@@ -439,14 +477,18 @@ PEND_L = 78
 def pendulum_sand():
     """Its bed of pale sand, raked in the rounds it has drawn: they don't
     share a middle."""
-    m = V.Model(124, 96, 12)
+    m = Fine(124, 96, 12)
     X, Y, Z = grid(m)
     r = np.hypot(X / 59.0, Y / 45.0)
     m.fill((r < 1) & (Z < 6), "ad_coal")
     m.fill((r < 1) & (r > 0.95) & (Z >= 5) & (Z < 7), "corv_gold2")
     m.fill((r < 0.88) & (Z >= 5) & (Z < 7), "ter_sand")
     m.fill((r < 0.88) & (r > 0.84) & (Z >= 5) & (Z < 7), "ad_brown")
-    for k in range(6):
+    for k in range(3):                                           # three sets of rounds, each raked over the last
+        cx, cy = 5 * math.cos(k * 1.9), 4 * math.sin(k * 1.9)
+        q = np.hypot((X - cx) / 1.25, Y - cy)
+        m.fill((q > 6 + k * 11) & (q < 17 + k * 11) & (q % 1.9 < 0.55) & (r < 0.84) & (Z >= 6.5) & (Z < 7), "ter_dirt")
+    for k in range(0):
         cx, cy = 5 * math.cos(k * 1.9), 4 * math.sin(k * 1.9)
         q = np.hypot((X - cx) / 1.25, Y - cy)
         m.fill((np.abs(q - 5 - k * 5.4) < 0.7) & (r < 0.84) & (Z >= 6) & (Z < 7), "ter_dirt")
@@ -454,12 +496,19 @@ def pendulum_sand():
     for k in range(12):                                          # an hour stone at each hour, one out of line
         t = k * TAU / 12 + (0.2 if k == 10 else 0)
         x, y = 54 * math.cos(t), 41 * math.sin(t)
-        m.box(x - 2, y - 1.6, 5, x + 2, y + 1.6, 9, "neon_violet" if k == 10 else "ad_silver")
+        slab(m, x - 2.2, y - 1.8, 5, x + 2.2, y + 1.8, 8, "ter_conc2", 1)
+        m.box(x - 0.9, y - 0.7, 8, x + 0.9, y + 0.7, 8.6, "neon_violet" if k == 10 else "corv_gold")
+    joints(m, (r < 1) & (r > 0.98) & (Z < 5), 59, 45, 36)
+    studs(m, 57.5, 43.8, 7, 48, "corv_gold", 0.6)
+    rnd = random.Random(2)
+    for _ in range(26):                                          # pebbles where the rake turns
+        t, e = rnd.uniform(0, TAU), rnd.uniform(0.78, 0.83)
+        m.ellipsoid((59 * e * math.cos(t), 45 * e * math.sin(t), 7), (rnd.uniform(0.6, 1.5), rnd.uniform(0.6, 1.2), 0.8), rnd.choice(("rock1", "ter_conc", "rock4")))
     return m
 
 
 def _pend_leg(front):
-    m = V.Model(124, 96, 104)
+    m = Fine(124, 96, 104)
     s = -1 if front else 1
     for x in (-1, 1):
         limb(m, (x * 44, s * 31, 6), (x * 6, s * 4, 96), 2.8, 2.0, "steel2")
@@ -469,6 +518,16 @@ def _pend_leg(front):
         slab(m, -9, -7, 94, 9, 7, 99, "corv_gold2", 2)
         m.ellipsoid((0, 0, 99), (5, 5, 4), "opt_iron")
         m.ellipsoid((0, -7, 96), (2.2, 1.4, 2.2), "neon_violet")
+    for x in (-1, 1):
+        for t in (0.12, 0.3, 0.46, 0.66, 0.84):                  # a collar at each joint of the leg
+            p = [a + (b - a) * t for a, b in zip((x * 44, s * 31, 6), (x * 6, s * 4, 96))]
+            q = [a + (b - a) * (t + 0.012) for a, b in zip((x * 44, s * 31, 6), (x * 6, s * 4, 96))]
+            limb(m, p, q, 3.7 - t, 3.7 - t, "opt_iron2")
+        m.ellipsoid((x * 44, s * 31, 6), (5, 4.4, 1.6), "opt_iron2")
+        for k in range(6):
+            m.dot(x * 44 + 4.2 * math.cos(k * TAU / 6), s * 31 + 3.6 * math.sin(k * TAU / 6), 7, "bare_metal", 0.6)
+    limb(m, (-34, s * 24, 30), (34, s * 24, 30), 0.9, 0.9, "steel")      # a tie between them, and a turnbuckle on it
+    limb(m, (-3, s * 24, 30), (3, s * 24, 30), 1.7, 1.7, "corv_gold2")
     return m
 
 
@@ -482,17 +541,22 @@ def pendulum_front():
 
 def _pend(f):
     """The rod and its bob at one of thirteen angles."""
-    m = V.Model(74, 24, 92)
+    m = Fine(74, 24, 92)
     a = (f - (PEND_F - 1) / 2) / ((PEND_F - 1) / 2) * 0.33
     top = (0, 0, 86)
     x, z = PEND_L * math.sin(a), 86 - PEND_L * math.cos(a) + 5
-    limb(m, top, (x, 0, z), 0.9, 0.9, "corv_gold")
+    limb(m, top, (x, 0, z), 0.7, 0.7, "steel")
     X, Y, Z = grid(m)
     q = np.sqrt((X - x) ** 2 + Y ** 2 + ((Z - z - 2) * 1.1) ** 2)
     m.fill(q < 10, "corv_gold")
     m.fill((q < 10) & (np.abs(Z - z - 2) < 1.4), "opt_iron2")
     m.fill((q < 10.6) & (np.abs(Z - z - 2) < 0.7) & (np.floor(X - x) % 3 == 0), "neon_violet")
     limb(m, (x, 0, z - 6), (x + 3 * math.sin(a), 0, z - 12), 2.0, 0.6, "corv_gold2")
+    m.fill((q < 10.4) & (np.abs(np.abs(Z - z - 2) - 3.2) < 0.4), "corv_gold2")
+    m.fill((q < 10) & (np.abs(Z - z - 2) > 4) & (np.abs(Z - z - 2) < 7.5) & (((X - x + 40) % 2.6) < 0.5), "corv_gold2")
+    for k in range(1, 6):
+        e = k / 6.0
+        limb(m, (x * e, 0, 86 + (z - 86) * e), (x * (e + 0.012), 0, 86 + (z - 86) * (e + 0.012)), 1.3, 1.3, "corv_gold2")
     return m
 
 
@@ -700,17 +764,17 @@ def _vault_wheel(f):
 
 def anchor_foot():
     """Deck plate cut and bent up where it came down, chain heaped on it."""
-    m = V.Model(130, 92, 26)
+    m = Fine(130, 92, 26)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 5, 8)
+    n = noise(m, 5, 8)
     rnd = random.Random(77)
     r = np.hypot(X / 61.0, Y / 42.0)
     a = np.arctan2(Y / 42.0, X / 61.0)
     m.fill((r < 1) & (Z < 4), "opt_iron2")
     m.fill((r < 1) & (r > 0.955) & (Z < 6), "rusty")
-    m.fill((r < 0.95) & (Z >= 3) & (Z < 4) & ((np.floor(X) % 18 == 0) | (np.floor(Y) % 14 == 0)), "umbra_black")
+    m.fill((r < 0.95) & (Z >= 3) & (Z < 4) & ((X % 18 < 0.5) | (Y % 14 < 0.5)), "umbra_black")
     m.fill((r < 0.95) & (Z >= 3) & (Z < 4) & (n > 0.64), "rust_streak")
-    for k in range(20):                                          # rivets
+    for k in range(0):
         t = k * TAU / 20
         m.box(57 * math.cos(t) - 1, 38.5 * math.sin(t) - 1, 4, 57 * math.cos(t) + 1, 38.5 * math.sin(t) + 1, 7, "steel")
     path = [(48 * math.cos(t) * (1 - 0.055 * t), 30 * math.sin(t) * (1 - 0.055 * t)) for t in np.linspace(3.4, 9.6, 30)]
@@ -726,19 +790,23 @@ def anchor_foot():
                 limb(m, (x0 + nx * s, y0 + ny * s, z), (x1 + nx * s, y1 + ny * s, z), 1.5, 1.5, "steel")
             limb(m, (x0 - nx, y0 - ny, z), (x0 + nx, y0 + ny, z), 1.5, 1.5, "steel")
             limb(m, (x1 - nx, y1 - ny, z), (x1 + nx, y1 + ny, z), 1.5, 1.5, "steel")
-    for k in range(40):                                          # what grows through the plate
+    for k in range(80):                                          # what grows through the plate
         t = rnd.uniform(0, TAU)
         q = rnd.uniform(0.2, 0.36)
-        tuft(m, rnd, 61 * q * math.cos(t), 42 * q * math.sin(t), 4, rnd.uniform(4, 9), 4)
+        tuft(m, rnd, 61 * q * math.cos(t), 42 * q * math.sin(t), 4, rnd.uniform(3, 7), 3)
+    studs(m, 58.5, 40.2, 6, 44, "steel", 0.9)
+    f = noise(m, 1.8, 9)
+    m.fill((r < 0.95) & (Z >= 3.5) & (Z < 4) & (np.hypot(X / 40, Y / 26) < 1) & (np.abs(n - 0.5) < 0.012), "umbra_black")      # it cracked where it came down
+    m.fill((m.g == V.M["opt_iron2"]) & (f > 0.72), "opt_iron")
     return m
 
 
 def anchor_iron():
     """The anchor of the clans' first ship, set on its crown, leaning a
     little, clan cloth tied to it."""
-    m = V.Model(104, 30, 112)
+    m = Fine(104, 30, 112)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 4, 18)
+    n = noise(m, 4, 18)
     lean = 0.09
     U = X - (Z - 10) * lean
     W = Z
@@ -757,24 +825,33 @@ def anchor_iron():
         m.fill((np.abs(W - 84) < 4.2) & (np.abs(U - u) < 1.8) & (np.abs(Y) < 4.6), "corv_gold2")
     ring = np.hypot(U, W - 101)
     m.fill((np.abs(ring - 7.5) < 1.9) & (np.abs(Y) < 2), "steel")
-    m.fill((m.g > 0) & (n > 0.7), "rusty")
+    f = noise(m, 1.4, 19)
+    m.fill((m.g > 0) & (n * 0.7 + f * 0.3 > 0.6), "rusty")
+    m.fill((m.g > 0) & (n * 0.7 + f * 0.3 > 0.67), "rust_streak")
     for z, c in ((30, "ad_red"), (34, "ad_maroon"), (62, "ad_orange")):
         m.fill((np.abs(U) < 7) & (np.abs(Y) < 5.4) & (np.abs(W - z - U * 0.25) < 2), c)
     for x0, z0, c in ((-7, 60, "ad_orange"), (8, 30, "ad_red")):
-        for k in range(12):
-            m.box(x0 + z0 * lean + 1.4 * math.sin(k * 0.7), -6, z0 - k * 1.4, x0 + z0 * lean + 4 + 1.4 * math.sin(k * 0.7), -5, z0 - k * 1.4 + 1.6, c)
+        for k in range(24):
+            m.box(x0 + z0 * lean + 1.4 * math.sin(k * 0.35), -6, z0 - k * 0.7, x0 + z0 * lean + 4 + 1.4 * math.sin(k * 0.35), -5, z0 - k * 0.7 + 0.9, c)
+    m.fill((np.abs(W - 84) < 3.3) & (np.abs(U) < 27) & (np.abs(Y) < 3.7) & (m.g == V.M["ad_bark"]) & (((W + 0.3 * np.sin(U * 0.4)) % 1.7) < 0.5), "umbra_black")      # the grain
+    for u in (-24, -9, 9, 24):
+        for w in (-3, 3):
+            m.dot(u + (84 + w - 10) * lean, -4.6, 84 + w, "bare_metal", 0.6)
+    m.fill((np.abs(U) < 2.4) & (Y < -3.4) & (np.abs(W - 72) < 4) & ((np.abs(U) < 0.5) | (np.abs(W - 72) > 3.3)) & (m.g > 0), "corv_gold2")      # her mark
     return m
 
 
 def anchor_lamp():
     """A ship's lantern on a hook."""
-    m = V.Model(12, 12, 24)
+    m = Fine(12, 12, 24)
     m.box(-0.5, -0.5, 14, 0.5, 0.5, 23, "opt_iron")
     m.box(-3.5, -3.5, 12, 3.5, 3.5, 14, "corv_gold2")
-    m.box(-2.6, -2.6, 4, 2.6, 2.6, 12, "neon_amber")
+    m.cylinder((0, 0, 4), 2.2, 8, "z", "neon_amber")
+    for z in (6, 8, 10):
+        m.fill((np.abs(np.hypot(*grid(m)[:2]) - 3) < 0.4) & (np.abs(grid(m)[2] - z) < 0.3), "opt_iron")
     for x in (-3, 3):
         for y in (-3, 3):
-            m.box(x - 0.5, y - 0.5, 3, x + 0.5, y + 0.5, 13, "opt_iron")
+            m.box(x - 0.25, y - 0.25, 3, x + 0.25, y + 0.25, 13, "opt_iron")
     m.box(-3.5, -3.5, 2, 3.5, 3.5, 4, "corv_gold2")
     return m
 
@@ -787,7 +864,7 @@ TURB_F = 6
 def turbine_case():
     """An engine off a hauler, polished and set down facing you: copper lip,
     bands of heat-blued steel, pipes over its back."""
-    m = V.Model(112, 92, 90)
+    m = Fine(112, 92, 90)
     X, Y, Z = grid(m)
     slab(m, -52, -40, 0, 52, 40, 5, "opt_iron2", 6)
     m.fill((np.abs(X) < 52) & (np.abs(Y) < 40) & (Z >= 4) & (Z < 5) & ((np.abs(X) > 49.5) | (np.abs(Y) > 37.5)) & (np.floor((X + Y) / 5) % 2 == 0), "ad_orange")
@@ -801,7 +878,7 @@ def turbine_case():
     m.fill(body & (np.abs(Y - 6) < 4), "heat_blue")
     m.fill(body & (np.abs(Y - 14) < 4), "heat_gold")
     m.fill(body & (np.abs(Y - 22) < 3), "copper")
-    m.fill(body & (np.floor(Y) % 11 == 0), "opt_iron2")
+    m.fill(body & (Y % 11 < 0.5), "opt_iron2")
     m.fill((np.hypot(q - 38.5, Y + 22) < 3.6), "copper")
     m.fill((q < 35) & (Y < -8), 0)
     m.fill((q < 35) & (Y >= -9) & (Y < -7), "umbra_black")
@@ -814,19 +891,34 @@ def turbine_case():
         for y in (-32, 32):
             m.cylinder((x, y, 9), 3, 8, "z", "opt_iron")
             m.ellipsoid((x, y, 14), (2.6, 2.6, 2.6), "neon_amber")
+    skin = (q < R + 0.1) & (q > R - 1) & (Y > -18) & (Y < 34)
+    m.fill(skin & (np.abs((a / TAU * 24) % 1 - 0.5) < 0.03), "opt_iron2")                             # panels round it
+    m.fill((q < R + 0.4) & (q > R - 1) & (Y > -18) & (Y < 34) & (np.abs((Y % 11) - 1.6) < 0.35) & (np.abs((a / TAU * 96) % 1 - 0.5) < 0.14), "bare_metal")
+    m.fill((np.abs(q - 38.5) < 4.2) & (np.abs(Y + 22) < 0.5) & (q > 38.5), "corv_gold2")
+    for k in range(7):                                           # clamps on the pipes
+        t = 0.35 + k * 0.4
+        x, z = math.cos(t), math.sin(t)
+        for e in (0.25, 0.7):
+            limb(m, ((39 - 6 * e) * x, -14 + 36 * e, 47 + (39 - 6 * e) * z), ((39 - 6 * e) * x, -12.6 + 36 * e, 47 + (39 - 6 * e) * z), 2.4, 2.4, "opt_iron2")
+    top = (np.abs(X) < 49) & (np.abs(Y) < 37) & (Z >= 4.5) & (Z < 5) & (m.g == V.M["opt_iron2"])
+    m.fill(top & (((X + Y) % 4 < 0.5) & ((X - Y) % 4 < 2)), "opt_iron")                              # tread
+    for x in (-34, -17, 0, 17, 34):
+        m.dot(x, -19, 13, "bare_metal", 0.9)
     return m
 
 
 def _turbine_fan(f):
     """Its fan, eighteen blades, and the white curl on the hub."""
-    m = V.Model(74, 14, 74)
+    m = Fine(74, 14, 74)
     X, Y, Z = grid(m)
     q, a = np.hypot(X, Z - 36), np.arctan2(Z - 36, X)
     w = (a - f * TAU / 18 / TURB_F + q * 0.012 + (Y + 4) * 0.028) / TAU * 18 % 1
     b = (q < 34) & (q > 8) & (np.abs(Y - 1) < 4)
     m.fill(b & (w < 0.55), "bare_metal")
     m.fill(b & (w < 0.55) & (q > 31), "corv_gold")
-    m.fill(b & (w < 0.55) & (w > 0.4), "steel2")
+    m.fill(b & (w < 0.55) & (w > 0.42), "steel2")
+    m.fill(b & (w < 0.08), "white2")
+    m.fill(b & (w < 0.55) & (np.abs(q - 22) < 0.5), "steel2")
     hub = (q < 9.5 - np.maximum(-Y, 0) * 0.9) & (Y > -7) & (Y < 5)
     m.fill(hub, "ad_coal")
     m.fill(hub & (np.abs(((a - f * TAU / TURB_F) / TAU - q * 0.09) % 1 - 0.5) < 0.16), "ad_white")
@@ -838,41 +930,45 @@ def _turbine_fan(f):
 
 def cascade_pool():
     """A round pool in slag brick; three beds rise out of it in steps."""
-    m = V.Model(132, 100, 44)
+    m = Fine(132, 100, 44)
     X, Y, Z = grid(m)
     rnd = random.Random(14)
     r = np.hypot(X / 62.0, Y / 46.0)
     a = np.arctan2(Y, X)
-    m.fill((r < 1) & (Z < 8), "ad_maroon")
-    m.fill((r < 1) & (Z < 8) & (np.floor(Z / 3) % 2 == 0) & (np.floor(a * 24) % 2 == 0), "rusty")
+    bricks(m, (r < 1) & (Z < 8), a * 54, Z, 2, 5, ("ad_maroon", "rusty", "umbra_black"))
     m.fill((r < 1.01) & (r > 0.93) & (Z >= 7) & (Z < 9), "steel2")
     m.fill((r < 0.93) & (Z >= 5), 0)
     m.fill((r < 0.93) & (Z >= 4) & (Z < 5), "liq_water")
     for x, y, w, h, c in ((-6, 14, 30, 34, "rusty"), (-24, -4, 20, 22, "steel2"), (14, -10, 22, 14, "rusty")):
         q = np.hypot(X - x, (Y - y) / 0.8)
         m.fill((q < w * (0.8 + 0.2 * Z / h)) & (Z < h), c)
+        b = (np.arctan2((Y - y) / 0.8, X - x) * w / 7) % 1
+        m.fill((q < w * (0.8 + 0.2 * Z / h) + 0.1) & (q > w * 0.7) & (Z < h) & ((b < 0.07) | (Z % 9 < 0.5)), "umbra_black")      # plates, and a rivet in the corner of each
+        m.fill((q < w * (0.8 + 0.2 * Z / h) + 0.5) & (q > w * 0.7) & (Z < h) & (np.abs(b - 0.18) < 0.05) & (np.abs(Z % 9 - 1.8) < 0.5), "steel")
         m.fill((q < w + 0.8) & (Z >= h - 3) & (Z < h), "corv_gold2")
         m.fill((q < w - 3) & (Z >= h - 2), 0)
         m.fill((q < w - 3) & (Z >= h - 4) & (Z < h - 2), "ad_bark")
-        for _ in range(int(w * 1.7)):
+        for _ in range(int(w * 3)):
             t, e = rnd.uniform(0, TAU), rnd.random() ** 0.5 * (w - 4)
-            tuft(m, rnd, x + e * math.cos(t), y + e * 0.8 * math.sin(t), h - 2, rnd.uniform(5, 10), 5)
-            if rnd.random() < 0.35:
+            tuft(m, rnd, x + e * math.cos(t), y + e * 0.8 * math.sin(t), h - 2, rnd.uniform(4, 9), 3.6)
+            if rnd.random() < 0.22:
                 bloom(m, x + e * math.cos(t), y + e * 0.8 * math.sin(t), h - 2, h + rnd.randint(3, 7), rnd.choice(("ad_pink", "ad_coral", "ad_lilac")))
         for k in range(int(w)):
             t = -math.pi * (k + 0.5) / int(w)
             trail(m, rnd, x + (w + 1) * math.cos(t), y + (w + 1) * 0.8 * math.sin(t), h, h - rnd.uniform(4, h * 0.8))
+    studs(m, 60, 44.5, 9, 48, "bare_metal", 0.6)
+    m.most = 40
     return m
 
 
 def cascade_crane():
     """The smelter's old ladle crane, its jib over the beds."""
-    m = V.Model(112, 24, 116)
+    m = Fine(112, 24, 116)
     for y in (-7, 7):
         limb(m, (44, y, 0), (44, y, 88), 2.2, 2.0, "ad_orange")
         limb(m, (32, y, 0), (36, y, 88), 2.2, 2.0, "ad_orange")
-        for k in range(7):
-            limb(m, (32 + (k % 2) * 12, y, k * 12.5), (44 - (k % 2) * 12, y, (k + 1) * 12.5), 1.0, 1.0, "opt_iron")
+        for k in range(14):
+            limb(m, (32 + (k % 2) * 12, y, k * 6.25), (44 - (k % 2) * 12, y, (k + 1) * 6.25), 0.6, 0.6, "opt_iron")
         limb(m, (46, y, 88), (-28, y * 0.5, 100), 2.0, 1.6, "ad_orange")
         limb(m, (40, y, 90), (30, y * .5, 110), 1.4, 1.2, "opt_iron")
         limb(m, (30, y * 0.5, 110), (-22, y * .5, 100), 0.8, 0.8, "steel")
@@ -882,12 +978,26 @@ def cascade_crane():
     m.box(40, -10, 86, 50, -8, 92, "neon_amber")
     m.box(-30, -4, 97, -20, 4, 103, "opt_iron2")
     m.box(-26, -0.7, 78, -24, 0.7, 98, "opt_iron")
+    for y in (-7, 7):                                            # lattice along the jib
+        for k in range(12):
+            x0, x1 = 34 - k * 5, 34 - (k + 1) * 5
+            f = lambda x: (y * (0.5 + 0.5 * (x + 28) / 74.0), 88 + 12 * (46 - x) / 74.0)
+            up = 3 if k % 2 else 0
+            limb(m, (x0, f(x0)[0], f(x0)[1] + up), (x1, f(x1)[0], f(x1)[1] + 3 - up), 0.45, 0.45, "opt_iron")
+        limb(m, (34, y, 93), (-26, y * 0.5, 102.5), 0.8, 0.7, "ad_orange")
+    for x in (-10, 0, 10):
+        for y in (-8, 8):
+            m.dot(39 + x, y, 6, "bare_metal", 0.9)
+    m.fill((np.hypot(grid(m)[0] - 46, grid(m)[2] - 91) < 5) & (grid(m)[1] > 8.4) & (grid(m)[1] < 9.4), "opt_iron2")
+    for z in range(70, 97, 2):                                   # the chain it hangs by
+        m.dot(-25, 0, z, "steel", 0.9 if z % 4 else 0.6)
+    m.most = 40
     return m
 
 
 def cascade_ladle():
     """The ladle, tipped, water in it now."""
-    m = V.Model(40, 34, 32)
+    m = Fine(40, 34, 32)
     X, Y, Z = grid(m)
     c, s = math.cos(0.42), math.sin(0.42)
     U, W = X * c + (Z - 13) * s, -X * s + (Z - 13) * c
@@ -900,6 +1010,9 @@ def cascade_ladle():
     m.fill((q < 10 + W * 0.2) & (W > 3) & (W < 5.4), "ad_cyan")
     for y in (-13, 13):
         limb(m, (0, y, 13), (0, 0, 30), 1.0, 1.0, "steel")
+    b = np.arctan2(Y, U)
+    m.fill((q < 11.5 + W * 0.2) & (q > 10) & (W > -9) & (W < 7) & (np.abs(W - 3) < 0.4) & (np.sin(b * 22) > 0.3), "steel")
+    m.fill(shell & (q > 10.4 + W * 0.2) & (np.abs((b / TAU * 8) % 1 - 0.5) < 0.03), "umbra_black")
     return m
 
 
@@ -923,11 +1036,11 @@ LONG_F = 9
 
 def longship_case():
     """A long case of clan iron, open along the top, a wheel at one end."""
-    m = V.Model(132, 60, 40)
+    m = Fine(132, 60, 40)
     X, Y, Z = grid(m)
     slab(m, -60, -26, 0, 60, 26, 5, "opt_iron2", 4)
     slab(m, -55, -20, 5, 55, 20, 24, "rusty", 3)
-    m.fill((np.abs(X) < 55) & (np.abs(Y) < 20) & (Z >= 5) & (Z < 24) & (np.floor(X) % 22 == 0), "opt_iron")
+    m.fill((np.abs(X) < 55) & (np.abs(Y) < 20) & (Z >= 5) & (Z < 24) & (X % 22 < 0.5), "opt_iron")
     m.fill((np.abs(X) < 55.6) & (np.abs(Y) < 20.6) & (Z >= 21) & (Z < 25) & ((np.abs(X) > 53) | (np.abs(Y) > 18)), "corv_gold2")
     m.fill((np.abs(X) < 53) & (np.abs(Y) < 18) & (Z >= 14), 0)
     m.fill((np.abs(X) < 53) & (np.abs(Y) < 18) & (Z >= 13) & (Z < 14), "umbra_black")
@@ -937,25 +1050,36 @@ def longship_case():
         m.fill((Y < -19) & (Y > -21.5) & (q < 6), "wood_warm2")
         m.fill((Y < -19) & (Y > -21.5) & (q < 4), "umbra_black")
         m.fill((Y < -19) & (Y > -21.5) & ((q < 1.6) | ((q < 4) & (np.abs(X - x) < 0.6))), "ad_orange")
+    front = (np.abs(X) < 55) & (np.abs(Y) > 19) & (np.abs(Y) < 20.1) & (Z >= 5) & (Z < 21) & (m.g == V.M["rusty"])
+    m.fill(front & (Z % 5 < 0.5), "umbra_black")                 # planks of iron, a nail each side of the joint
+    m.fill(front & (np.abs(X % 22 - 2.2) < 0.5) & (np.abs(Z % 5 - 2.7) < 0.5), "steel")
+    m.fill(front & (np.abs(X % 22 - 19.8) < 0.5) & (np.abs(Z % 5 - 2.7) < 0.5), "steel")
+    for x in range(-52, 53, 8):
+        for y in (-19.5, 19.5):
+            m.dot(x, y, 25, "corv_gold", 0.6)
+    for x in range(-56, 57, 14):
+        m.dot(x, -23.5, 5, "bare_metal", 0.8)
     return m
 
 
 def _long_wave(k):
     """One plate of the sea: riveted steel cut in waves, foam welded on."""
-    m = V.Model(150, 4, 34)
+    m = Fine(150, 4, 34)
     X, Y, Z = grid(m)
     top = 17 - k * 2.5 + 5.5 * np.sin(X * TAU / 36.0) + 1.6 * np.sin(X * TAU / 18.0 + 1)
     c = ("ad_navy", "ad_blue", "ad_teal")[k]
     m.fill((np.abs(Y) < 1) & (Z < top), c)
     m.fill((np.abs(Y) < 1.6) & (Z < top) & (Z > top - 2.4), ("ad_sky", "ad_cyan", "ad_ice")[k])
-    m.fill((np.abs(Y) < 1.4) & (np.floor(X) % 9 == 0) & (np.floor(Z) % 7 == 2) & (Z < top - 3), "steel")
+    m.fill((np.abs(Y) < 1.4) & (X % 9 < 0.8) & (np.abs(Z % 7 - 2) < 0.4) & (Z < top - 3), "steel")
+    m.fill((np.abs(Y) < 1.2) & (np.abs(Z - top + 5 + 0.6 * np.sin(X * 0.9)) < 0.4) & (X % 14 < 9), ("ad_blue", "ad_sky", "ad_cyan")[k])      # a second line of swell under the foam
+    m.fill((np.abs(Y) < 1.8) & (Z < top + 0.3) & (Z > top - 1.0) & (np.sin(X * 2.1 + k) > 0.2), "ad_white")
     return m
 
 
 def _longship(f):
     """The ship at one of nine leans: lapped planks, shields, a striped
     sail, a beak at each end."""
-    m = V.Model(92, 26, 78)
+    m = Fine(92, 26, 78)
     X, Y, Z = grid(m)
     t = (f - (LONG_F - 1) / 2) * 0.045
     c, s = math.cos(t), math.sin(t)
@@ -965,7 +1089,7 @@ def _longship(f):
     half = 9 * np.sqrt(np.clip(1 - (U / 38.0) ** 2, 0, 1)) + 0.8
     hull = (np.abs(U) < 38) & (W > keel) & (W < rail) & (np.abs(Y) < half * np.clip((W - keel) / 7 + 0.3, 0, 1))
     m.fill(hull, "wood_warm")
-    m.fill(hull & (np.floor(W - keel) % 4 == 0), "wood_warm2")
+    m.fill(hull & ((W - keel) % 2.4 < 0.5), "wood_warm2")
     m.fill(hull & (W > rail - 1.6), "corv_gold2")
     m.fill((np.abs(U) < 30) & (W > keel + 5) & (W >= 1) & (np.abs(Y) < half - 2), 0)
     for e in (-1, 1):
@@ -983,18 +1107,28 @@ def _longship(f):
     sail = (W > 18) & (W < 51) & (np.abs(U) < 20 + (51 - W) * 0.08) & (np.abs(Y + 1.5 + belly) < 0.9)
     m.fill(sail, "ad_cream")
     m.fill(sail & (np.floor((U + 100) / 5) % 2 == 0), "ad_red")
+    m.fill((np.abs(U) < 20) & (W >= 0.5) & (W < 1.2) & (np.abs(Y) < half - 2) & (U % 5 < 1.4), "wood_warm2")      # benches
+    for u0, w0 in ((-33, 6), (33, 6), (-12, 3), (12, 3)):        # rigging
+        for y in ((-0.8, 0.8) if abs(u0) == 33 else (-7, 7)):
+            a, b = (u0, w0), (0, 54)
+            limb(m, (a[0] * c - a[1] * s, y, 16 + a[0] * s + a[1] * c), (b[0] * c - b[1] * s, 0, 16 + b[0] * s + b[1] * c), 0.3, 0.3, "ad_sand")
+    m.fill(sail & (np.abs((W - 18) % 8) < 0.4), "ad_sand")       # its reef lines
+    m.fill((np.hypot(U, W - 35) < 6) & (np.hypot(U, W - 35) > 4.6) & sail, "ad_coal")
+    m.fill((np.abs(np.hypot(U, W - 35)) < 2) & sail, "ad_coal")
     return m
 
 
 def longship_crank():
     """The wheel on the end of the case (spun by yaw it would lie flat, so it
     stands and only its light moves)."""
-    m = V.Model(10, 30, 32)
+    m = Fine(10, 30, 32)
     X, Y, Z = grid(m)
     q, a = np.hypot(Y, Z - 15), np.arctan2(Z - 15, Y)
     m.fill((q < 12.5 + 1.8 * (np.sin(a * 12) > 0)) & (q > 9) & (np.abs(X) < 2), "corv_gold2")
     m.fill((q < 10) & (np.abs(np.sin(a * 2)) * q < 1.5) & (np.abs(X) < 1.4), "steel2")
     m.fill((q < 3) & (np.abs(X) < 3), "steel")
+    m.fill((np.abs(q - 7) < 1.1) & (np.abs(np.sin(a * 2)) < 0.12) & (np.abs(X) < 1.6), "corv_gold")
+    m.fill((q < 1.4) & (np.abs(X) < 3.5), "corv_gold")
     return m
 
 
@@ -1006,30 +1140,43 @@ PRINT_F = 9
 def printer_table():
     """A round of clean steel with a lit bed, and a hoop over it that the
     head runs along."""
-    m = V.Model(118, 92, 96)
+    m = Fine(118, 92, 96)
     X, Y, Z = grid(m)
     r = np.hypot(X / 55.0, Y / 42.0)
     a = np.arctan2(Y / 42.0, X / 55.0)
     m.fill((r < 1) & (Z < 6), "steel2")
-    m.fill((r < 1) & (r > 0.95) & (Z >= 5) & (Z < 7), "ad_orange")
+    m.fill((r < 1) & (r > 0.95) & (Z >= 5) & (Z < 6.5), "opt_iron2")
+    m.fill((r < 0.985) & (r > 0.965) & (Z >= 6) & (Z < 6.5), "ad_orange")
     m.fill((r < 0.95) & (r > 0.86) & (Z >= 5) & (Z < 6) & (np.floor(a / TAU * 40) % 2 == 0), "ad_coal")
     m.fill((r < 0.74) & (Z < 16), "opt_iron")
     m.fill((r < 0.745) & (Z >= 9) & (Z < 11), "neon_amber")
     m.fill((r < 0.76) & (Z >= 14) & (Z < 17), "bare_metal")
     m.fill((r < 0.7) & (Z >= 16), 0)
     m.fill((r < 0.7) & (Z >= 15) & (Z < 16), "ad_night")
-    m.fill((r < 0.7) & (Z >= 15) & (Z < 16) & ((np.floor(X) % 8 == 0) | (np.floor(Y) % 8 == 0)), "ad_teal")
+    m.fill((r < 0.7) & (Z >= 15) & (Z < 16) & ((X % 8 < 0.5) | (Y % 8 < 0.5)), "ad_teal")
     q = np.hypot(X, (Z - 16) * 0.72)
     m.fill((np.abs(q - 50) < 2.6) & (np.abs(Y - 24) < 3) & (Z > 4), "bare_metal")
     m.fill((np.abs(q - 50) < 1.0) & (np.abs(Y - 20.6) < 1) & (Z > 8), "ad_orange")
     for s in (-1, 1):
         m.box(s * 50 - 6, 17, 4, s * 50 + 6, 31, 12, "opt_iron2")
+    joints(m, (r < 1) & (r > 0.98) & (Z < 6), 55, 42, 36)
+    m.fill((r < 0.745) & (r > 0.72) & (Z >= 9) & (Z < 11) & ((a / TAU * 48) % 1 < 0.25), "umbra_black")      # the light comes in windows
+    m.fill((r < 0.76) & (r > 0.71) & (Z >= 16.5) & (Z < 17) & ((a / TAU * 90) % 1 < 0.2), "umbra_black")
+    m.fill((r < 0.7) & (Z >= 15.5) & (Z < 16) & ((X % 2 < 0.4) & (Y % 2 < 0.4)), "ad_teal")
+    hoop = np.arctan2((Z - 16) * 0.72, X)
+    m.fill((np.abs(q - 50) < 2.7) & (np.abs(Y - 24) < 3.1) & (Z > 12) & (np.abs((hoop / TAU * 28) % 1 - 0.5) < 0.04), "opt_iron2")
+    m.fill((np.abs(q - 50) < 1.6) & (Y < 21.4) & (Y > 20) & (Z > 14) & ((hoop / TAU * 160) % 1 < 0.4), "opt_iron")      # the rack the head climbs along
+    for s in (-1, 1):
+        for x in (-4.5, 4.5):
+            for y in (19, 29):
+                m.dot(s * 50 + x, y, 12, "bare_metal", 0.8)
+    m.most = 40
     return m
 
 
 def _printer_ship(f):
     """A courier ship, nose to the left, as far up as it has been printed."""
-    m = V.Model(76, 46, 40)
+    m = Fine(76, 46, 40)
     X, Y, Z = grid(m)
     u = (X + 32) / 64.0
     w = 11 * np.clip(u * 2.6, 0, 1) ** 0.6 * np.clip((1.06 - u) * 5, 0.5, 1)
@@ -1037,7 +1184,7 @@ def _printer_ship(f):
     body = (u > 0) & (u < 1) & ((Y / np.maximum(w, .1)) ** 2 + ((Z - 11) / np.maximum(h, .1)) ** 2 < 1)
     m.fill(body, "ad_silver")
     m.fill(body & (np.abs(Z - 11) < 1.6), "ad_red")
-    m.fill(body & (np.floor(X) % 10 == 0), "ad_grey")
+    m.fill(body & (X % 10 < 0.5), "ad_grey")
     wing = (X > 4) & (X < 28) & (np.abs(Y) < 8 + (X - 4) * 0.55) & (Z >= 8) & (Z < 11)
     m.fill(wing, "ad_coal")
     m.fill(wing & (np.abs(Y) > 6 + (X - 4) * 0.55), "ad_red")
@@ -1047,6 +1194,12 @@ def _printer_ship(f):
         q = np.hypot(Y - y, Z - 11)
         m.fill((X > 28) & (X < 36) & (q < 4.6), "opt_iron")
         m.fill((X > 34.5) & (X < 36) & (q < 3), "neon_cyan")
+    m.fill(body & (X % 5 < 0.5) & (Z > 13), "ter_conc")
+    m.fill(body & (np.abs(X + 13) < 5.6) & (Z > 13.6) & ((np.abs(Y) < 0.4) | (np.abs(np.abs(X + 13) - 5.2) < 0.4)), "ad_coal")
+    m.fill(wing & (X % 6 < 0.5), "ad_grey")
+    m.fill(wing & (np.abs(X - 24) < 0.4), "umbra_black")
+    for y in (-6, 6):
+        m.fill((X > 28) & (X < 36) & (np.hypot(Y - y, Z - 11) < 4.9) & (np.hypot(Y - y, Z - 11) > 4) & (X % 2 < 0.7), "copper")
     top = 2 + f * 38.0 / (PRINT_F - 1)
     m.g[np.broadcast_to(Z >= top, m.g.shape)] = 0
     if f < PRINT_F - 1:                                          # the layer it is laying glows
@@ -1055,20 +1208,27 @@ def _printer_ship(f):
 
 
 def printer_head():
-    m = V.Model(20, 34, 22)
+    m = Fine(20, 34, 22)
     m.box(-6, -6, 9, 6, 6, 18, "ad_orange")
     m.box(-6.5, -6.5, 12, 6.5, 6.5, 13.5, "opt_iron2")
     m.box(-2, 4, 13, 2, 15, 16, "bare_metal")
     limb(m, (0, 0, 9), (0, 0, 3), 3.0, 1.2, "bare_metal")
     m.box(-1, -1, 0, 1, 1, 3, "fire_yellow")
+    for z in (10, 14.5, 16.5):
+        m.box(-4.5, -6.3, z, 4.5, -5.8, z + 0.6, "umbra_black")
+    for x in (-5, 5):
+        for z in (10, 17):
+            m.dot(x, -6, z, "bare_metal", 0.6)
+    m.sag((3, 5, 17), (3, 15, 20), 3, 0.6, "umbra_black")
+    m.sag((-3, 5, 17), (-3, 15, 20), 4, 0.6, "copper")
     return m
 
 
 # ---------------------------------------------- the Vharr's: grown, not built
 
 
-def _nest(sx, sy, sz):
-    m = V.Model(sx, sy, sz)
+def _nest(sx, sy, sz, fine=True):
+    m = Fine(sx, sy, sz) if fine else V.Model(sx, sy, sz)
     m.book = "nest"
     return m
 
@@ -1076,13 +1236,22 @@ def _nest(sx, sy, sz):
 def _grown_foot(m, rx, ry, h, seed):
     """A round of shell the floor has grown, ridged, a resin light in it."""
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 6, seed)
+    n = noise(m, 6, seed)
     a = np.arctan2(Y / ry, X / rx)
     r = np.hypot(X / rx, Y / ry) + 0.05 * np.sin(a * 9 + seed) + (n - 0.5) * 0.05
     m.fill((r < 1 - 0.16 * Z / h) & (Z < h), "vn_shell2")
-    m.fill((r < 1 - 0.16 * Z / h) & (Z < h) & (np.abs(np.sin(a * 13 + r * 5)) < 0.22), "vn_edge")
+    m.fill((r < 1 - 0.16 * Z / h) & (Z < h) & (np.abs(np.sin(a * 13 + r * 5 + n * 3)) < 0.14), "vn_edge")
     m.fill((r < 0.99) & (Z >= h - 1) & (Z < h) & (n > 0.6), "vn_flesh")
-    m.fill((r < 1 - 0.16 * Z / h) & (r > 0.72) & (Z >= h - 1) & (Z < h) & (np.abs(np.sin(a * 4.5 + r * 9)) < 0.12), "vn_resin3")
+    m.fill((r < 1 - 0.16 * Z / h) & (r > 0.72) & (Z >= h - 1) & (Z < h) & (np.abs(np.sin(a * 4.5 + r * 9 + n * 2)) < 0.06), "vn_resin3")
+    f = noise(m, 1.6, seed + 40)
+    m.fill((m.g == V.M["vn_shell2"]) & (Z < h) & (f > 0.7), "vn_shell")                               # pores
+    m.fill((m.g == V.M["vn_flesh"]) & (f > 0.6), "vn_flesh2")
+    m.fill((r < 1.0) & (r > 0.93) & (Z < 2) & (np.abs(np.sin(a * 40)) < 0.4), "vn_edge")
+    rnd = random.Random(seed)
+    for _ in range(24):                                          # little spurs along its edge
+        t = rnd.uniform(0, TAU)
+        x, y = rx * 0.86 * math.cos(t), ry * 0.86 * math.sin(t)
+        limb(m, (x, y, h * 0.4), (x * 1.07, y * 1.07, h + rnd.uniform(0, 3)), 1.3, 0.4, "vn_edge")
     return r
 
 
@@ -1103,7 +1272,7 @@ def comb_wall():
     m = _nest(118, 66, 116)
     _grown_foot(m, 55, 30, 9, 3)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 5, 9)
+    n = noise(m, 5, 9)
     for c, r in COMB:
         x, z = comb_at(c, r)
         m.fill(_hexagon(X, Z, x, z + 2, 6.6) & (np.abs(Y) < 8 + 2 * n), "vn_resin2")
@@ -1115,6 +1284,15 @@ def comb_wall():
     for s in (-1, 1):
         limb(m, (s * 40, 2, 5), (s * 47, 0, 38), 6, 4, "vn_shell2")
         limb(m, (s * 47, 0, 38), (s * 40, 0, 62), 4, 1.6, "vn_edge")
+    for c, r in COMB:                                            # a lip of wax to each cell, a drop in some
+        x, z = comb_at(c, r)
+        lip = _hexagon(X, Z, x, z + 2, 5.0) & ~_hexagon(X, Z, x, z + 2, 4.3)
+        m.fill(lip & (Y < -6) & (m.g > 0), "vn_resin")
+        m.fill(_hexagon(X, Z, x, z + 2, 4.3) & ~_hexagon(X, Z, x, z + 2, 3.6) & (Y > -4.5) & (Y < -1), "vn_resin2")
+        if (c * 5 + r * 3) % 7 == 0:
+            limb(m, (x + 1, -8, z - 3), (x + 1, -8.4, z - 8), 0.8, 0.4, "vn_resin3")
+            m.dot(x + 1, -8.6, z - 8.4, "vn_resin3", 0.9)
+    m.most = 40
     return m
 
 
@@ -1124,6 +1302,7 @@ def comb_lit():
     X, Y, Z = grid(m)
     m.fill(_hexagon(X, Z, 0, 5, 4.2) & (np.abs(Y) < 2), "vn_resin3")
     m.fill(_hexagon(X, Z, 0, 5, 2.8) & (np.abs(Y) < 2), "vn_acid")
+    m.fill(_hexagon(X, Z, 0, 5, 4.2) & ~_hexagon(X, Z, 0, 5, 3.7) & (np.abs(Y) < 2.1), "vn_resin")
     return m
 
 
@@ -1150,9 +1329,25 @@ def loom_frame():
             m.cylinder((x, -20, 17), 4.4, 1.4, "z", "vn_bone2")
     limb(m, (-40, 0, 86), (40, 0, 86), 2.6, 2.6, "vn_bone")
     limb(m, (-43, 0, 16), (43, 0, 16), 3.0, 3.0, "vn_bone")
-    for k in range(32):
-        x = -34 + k * 2.2
-        m.box(x, -0.5, 17, x + 1, 0.5, 86, "vn_tendon")
+    for k in range(58):
+        x = -34 + k * 1.2
+        m.box(x, -0.3, 17, x + 0.4, 0.3, 86, "vn_tendon")
+    for s in (-1, 1):
+        for k in range(1, 12):                                   # rings of growth on the horns, a thorn on every third
+            t = k / 12.0
+            p = (s * (47 + 6 * math.sin(t * 3.0) - 21 * t ** 3), 0, 4 + 92 * t)
+            m.cylinder((p[0], 0, p[2]), 6.9 - 4 * t, 0.8, "z", "vn_edge")
+            if k % 3 == 1:
+                limb(m, (p[0] + s * 4, 0, p[2]), (p[0] + s * (10 - 4 * t), 0, p[2] + 4), 1.5, 0.3, "vn_edge")
+        for k in range(3):                                       # thread wound on the spools
+            x = s * (24 + k * 9)
+            for z in range(4):
+                m.cylinder((x, -20, 9.8 + z * 2), 3.9, 0.6, "z", ("vn_vat2", "vn_resin", "vn_heart")[k])
+            m.sag((x, -20, 18.5), (s * (20 + k * 5), -1, 84), 6, 0.3, ("vn_vat2", "vn_resin3", "vn_heart3")[k])
+    for k in range(-13, 14):                                     # lashings along the beams
+        for z, r in ((86, 3.0), (16, 3.4)):
+            limb(m, (k * 3, 0, z), (k * 3 + 0.7, 0, z), r, r, "vn_bone2")
+    m.most = 40
     return m
 
 
@@ -1169,6 +1364,11 @@ def _loom_cloth(f):
     m.fill(k & (np.abs(X) < 35) & (Z < 52) & (np.abs(z - 12) + np.abs((X + 1400) % 28 - 14) < 2.4), "vn_heart3")
     m.fill(k & (np.abs(np.abs(X) - 34) < 1.6) & (Z < 52), "vn_heart")
     m.fill((np.abs(Y) < 2) & (np.abs(X) < 35) & (Z >= 51) & (Z < 53), "vn_resin3")
+    on = k & (np.abs(X) < 32.4) & (Z < 51)
+    for u in (4.4, 7.4):                                         # two finer lines that follow the big wave
+        m.fill(on & (np.abs(d - u) < 0.4), "vn_heart3" if u < 5 else "vn_vat2")
+    m.fill(on & (Y < -0.8) & ((np.floor(X * 2) + np.floor((Z + f * 24.0 / LOOM_F) * 2)) % 6 == 0) & (d > 8.5), "vn_vat2")
+    m.fill((np.abs(Y) < 1) & (np.abs(X) < 34) & (Z < 1.5) & (X % 1.4 < 0.7), 0)      # a fringe
     return m
 
 
@@ -1176,6 +1376,7 @@ def loom_shuttle():
     m = _nest(18, 8, 8)
     m.ellipsoid((0, 0, 3), (7, 2.6, 2.6), "vn_bone")
     m.ellipsoid((0, -1.4, 3), (3, 2, 1.8), "vn_vat2")
+    limb(m, (-3, -2.4, 3), (3, -2.4, 3), 0.7, 0.7, "vn_heart3")
     return m
 
 
@@ -1183,26 +1384,29 @@ def _geode(s):
     """Half of a split stone: rough shell outside, bands, then crystal."""
     m = _nest(62, 66, 84)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 7, 20 + s)
-    f = F.noise3(m.g.shape, 3, 30 + s)
+    n = noise(m, 7, 20 + s)
+    f = noise(m, 3, 30 + s)
     U = X * s
     q = np.sqrt(((U + 24) / 46.0) ** 2 + (Y / 29.0) ** 2 + ((Z - 36) / 41.0) ** 2) + (n - 0.5) * 0.14
     half = (q < 1) & (U > -20 + 3 * np.sin(Z * 0.22))
     m.fill(half, "vn_shell2")
     m.fill(half & (f > 0.62), "vn_edge")
     m.fill(half & (q < 0.9), "vn_bone2")
+    m.fill(half & (np.abs(q - 0.88) < 0.008), "vn_bone")
     m.fill(half & (q < 0.86), "vn_vat")
+    m.fill(half & (q < 0.82) & (q > 0.8), "vn_vat2")
     m.fill((q < 0.72) & (U < 60), 0)
     rnd = random.Random(60 + s)
-    for _ in range(70):                                          # points of crystal growing in from the wall
+    for _ in range(190):                                          # points of crystal growing in from the wall
         t, e = rnd.uniform(-1.3, 1.3), rnd.uniform(-1.2, 1.2)
         d = np.array([math.cos(t) * math.cos(e), math.sin(t) * math.cos(e), math.sin(e)])
         p0 = np.array([-24, 0, 36]) + d * np.array([46, 29, 41]) * 0.78
-        p1 = p0 - d * rnd.uniform(7, 15)
+        p1 = p0 - d * rnd.uniform(4, 15)
         if p0[0] < -18:
             continue
-        limb(m, (p0[0] * s, p0[1], p0[2]), (p1[0] * s, p1[1], p1[2]), 2.6, 0.7, rnd.choice(("vn_vat", "vn_vat", "vn_vat2")))
+        limb(m, (p0[0] * s, p0[1], p0[2]), (p1[0] * s, p1[1], p1[2]), 2.0, 0.5, rnd.choice(("vn_vat", "vn_vat", "vn_vat2")))
     m.g[np.broadcast_to(Z < 1, m.g.shape)] = 0
+    m.fill(half & (q > 0.93) & (np.abs(n - 0.5) < 0.012), "vn_char")      # cracks in the shell
     return m
 
 
@@ -1210,7 +1414,7 @@ def geode_foot():
     m = _nest(128, 84, 10)
     _grown_foot(m, 60, 38, 7, 11)
     rnd = random.Random(9)
-    for _ in range(26):
+    for _ in range(60):
         x, y = rnd.uniform(-44, 44), rnd.uniform(-28, -14)
         limb(m, (x, y, 6), (x + rnd.uniform(-2, 2), y, 9), 1.2, 0.6, "vn_vat2")
     return m
@@ -1233,6 +1437,8 @@ def geode_heart():
     w = np.clip(np.minimum(Z / 14.0, (48 - Z) / 20.0), 0, 1) * 9
     m.fill(d < w, "vn_vat2")
     m.fill((d < w) & (np.round(np.arctan2(Y, X) / (TAU / 6)) % 2 == 0), "vn_vat")
+    e = np.abs(((np.arctan2(Y, X) / (TAU / 6)) + 0.5) % 1 - 0.5)
+    m.fill((d < w) & (d > w - 0.8) & (e > 0.44), "vn_bone")      # a bright line where two faces meet
     return m
 
 
@@ -1258,17 +1464,27 @@ def honey_bowls():
         rim = R * (1 + 0.05 * np.sin(a * 8))
         h = (Z - z) / 9.0
         m.fill((q < rim * np.sqrt(np.clip(h, 0, 1))) & (h > 0) & (h < 1), "vn_shell2")
-        m.fill((q < rim * np.sqrt(np.clip(h, 0, 1))) & (h > 0) & (h < 1) & (np.abs(np.sin(a * 8)) < 0.3), "vn_edge")
+        m.fill((q < rim * np.sqrt(np.clip(h, 0, 1))) & (h > 0) & (h < 1) & (np.abs(np.sin(a * 16 + h * 2)) < 0.22), "vn_edge")
         m.fill((np.abs(q - rim) < 1.6) & (Z >= z + 7) & (Z < z + 10), "vn_bone")
         m.fill((q < rim * 0.74) & (Z >= z + 7) & (Z < z + 9), "vn_resin")
         m.fill((q < rim * 0.74) & (Z >= z + 8) & (Z < z + 9) & (np.abs(np.sin(q * 0.35 + a)) < 0.2), "vn_resin3")
     m.ellipsoid((0, 0, 93), (4, 4, 6), "vn_acid")
+    for z, R in ((28, 35), (56, 25), (81, 15)):
+        q = np.hypot(X, Y / 0.8)
+        a = np.arctan2(Y, X)
+        rim = R * (1 + 0.05 * np.sin(a * 8))
+        m.fill((np.abs(q - rim) < 1.2) & (Z >= z + 9.5) & (Z < z + 10) & (np.sin(a * 48) > 0.5), "vn_bone2")      # teeth of the lip
+        m.fill((np.abs(q - rim * 0.76) < 0.6) & (Z >= z + 8.5) & (Z < z + 9), "vn_resin3")
+        for k in range(14):                                      # beads hanging under it
+            t = k * TAU / 14 + z
+            limb(m, (R * 0.9 * math.cos(t), R * 0.72 * math.sin(t), z + 6), (R * 0.9 * math.cos(t), R * 0.72 * math.sin(t), z + 2 - k % 3), 0.8, 0.4, "vn_resin3")
+    m.most = 40
     return m
 
 
 def _honey_fall(f):
     """The strands that run from lip to lip, thick and slow."""
-    m = _nest(100, 82, 94)
+    m = _nest(100, 82, 94, False)
     rnd = random.Random(13)
     for z1, z0, R, n in ((36, 6, 36, 5), (64, 37, 26, 3), (89, 65, 16, 2)):
         for k in range(n):
@@ -1296,7 +1512,7 @@ def nautilus_shell():
     m = _nest(124, 66, 104)
     _grown_foot(m, 56, 30, 9, 23)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 4, 2)
+    n = noise(m, 4, 2)
     for y in (-10, 10):
         limb(m, (-26, y * 1.6, 6), (-18, y * 0.6, 26), 5, 3, "vn_edge")
         limb(m, (26, y * 1.6, 6), (20, y * 0.6, 26), 5, 3, "vn_edge")
@@ -1318,6 +1534,12 @@ def nautilus_shell():
         d = -(X - x0) * math.sin(t) + (Z - z0) * math.cos(t)
         e = (X - x0) * math.cos(t) + (Z - z0) * math.sin(t)
         m.fill((np.abs(d - 0.05 * (w0 * w0 - e * e) / max(w0, 1)) < 0.9) & (np.abs(e) < w0) & (Y > -4) & (Y < 1), "vn_bone")
+    for i, (x, z, w) in enumerate(ch):                           # growth lines over the outside, thin and close
+        q = np.hypot(X - x, Z - z)
+        t = np.arctan2(Z - 47, X - 2)
+        m.fill((q < w + 2.7) & (q > w + 1.4) & (np.abs(Y) > 1) & (m.g == V.M["vn_bone"]) & ((t * 26 / TAU + np.abs(Y) * 0.05) % 1 < 0.12), "vn_tendon2")
+    m.fill((m.g == V.M["vn_vat"]) & (noise(m, 1.6, 7) > 0.66), "vn_vat2")
+    m.most = 40
     return m
 
 
@@ -1337,24 +1559,29 @@ def _naut_lit(k):
 def lantern_foot():
     """Sleepers and a loop of rail round a round of rock-steel; the last
     cart out of the first shaft, full of flowers."""
-    m = V.Model(128, 98, 34)
+    m = Fine(128, 98, 34)
     X, Y, Z = grid(m)
     rnd = random.Random(19)
     r = np.hypot(X / 60.0, Y / 45.0)
     a = np.arctan2(Y / 45.0, X / 60.0)
     m.fill((r < 1) & (Z < 3), "opt_iron2")
     m.fill((r < 1) & (r > 0.96) & (Z < 5), "corv_gold2")
-    m.fill((r < 0.94) & (r > 0.62) & (Z >= 3) & (Z < 5) & (np.floor(a / TAU * 44) % 2 == 0), "wood_warm2")
+    m.fill((r < 0.94) & (r > 0.62) & (Z >= 3) & (Z < 3.5 + noise(m, 1.4, 3) * 1.6), "rock1")
+    m.fill((r < 0.94) & (r > 0.62) & (Z >= 3) & (Z < 4.5) & (noise(m, 1.2, 4) > 0.66), "ter_conc2")
+    m.fill((r < 0.94) & (r > 0.62) & (Z >= 3) & (Z < 5) & ((a / TAU * 34) % 1 < 0.42), "wood_warm2")
     for q in (0.7, 0.86):
-        m.fill((np.abs(r - q) < 0.02) & (Z >= 5) & (Z < 8), "bare_metal")
+        m.fill((np.abs(r - q) < 0.013) & (Z >= 5) & (Z < 8), "bare_metal")
     m.fill((r < 0.56) & (Z < 12), "steel2")
     m.fill((r < 0.57) & (Z >= 10) & (Z < 13), "corv_gold2")
     m.fill((r < 0.5) & (Z >= 11) & (Z < 14), "opt_iron")
+    joints(m, (r < 0.56) & (r > 0.54) & (Z < 10), 33.6, 25.2, 20)
+    studs(m, 32.6, 24.4, 13, 28, "corv_gold")
+    joints(m, (r < 1) & (r > 0.98) & (Z < 5), 60, 45, 40)
     return m
 
 
 def lantern_cart():
-    m = V.Model(30, 24, 26)
+    m = Fine(30, 24, 26)
     rnd = random.Random(2)
     for x in (-7, 7):
         for y in (-7, 7):
@@ -1363,17 +1590,24 @@ def lantern_cart():
     m.box(-11, -8, 6, 11, 8, 14, "rusty")
     m.box(-12, -9, 13, 12, 9, 15, "corv_gold2")
     m.box(-9, -6, 13, 9, 6, 15, "ad_bark")
+    for _ in range(34):
+        tuft(m, rnd, rnd.uniform(-8, 8), rnd.uniform(-5, 5), 14, rnd.uniform(3, 6), 2.6)
     for _ in range(14):
-        tuft(m, rnd, rnd.uniform(-8, 8), rnd.uniform(-5, 5), 14, rnd.uniform(4, 7), 4)
-    for _ in range(9):
         bloom(m, rnd.uniform(-8, 8), rnd.uniform(-6, 4), 14, rnd.randint(17, 21), rnd.choice(("ad_yellow", "ad_coral", "ad_cream")))
+    X, Y, Z = grid(m)
+    m.fill((np.abs(X) < 11) & (np.abs(Y) < 8) & (Z > 6) & (Z < 13) & (m.g == V.M["rusty"]) & (Z % 2.4 < 0.5), "umbra_black")
+    for x in (-10, 0, 10):
+        for y in (-8, 8):
+            m.box(x - 0.8, y - 0.5, 6, x + 0.8, y + 0.5, 13, "opt_iron2")
+            for z in (8, 11):
+                m.dot(x, y * 1.06, z, "bare_metal", 0.6)
     return m
 
 
 def lantern_lamp():
     """A miner's flame lamp, higher than a door: brass, a glass, a gauze
     crown and a hook."""
-    m = V.Model(58, 58, 110)
+    m = Fine(58, 58, 110)
     X, Y, Z = grid(m)
     r = np.hypot(X, Y)
     for z0, z1, R0, R1, c in ((0, 5, 25, 25, "corv_gold2"), (5, 20, 23, 21, "corv_gold"), (20, 24, 24, 24, "corv_gold2"),
@@ -1381,7 +1615,7 @@ def lantern_lamp():
         R = R0 + (R1 - R0) * np.clip((Z - z0) / float(z1 - z0), 0, 1)
         m.fill((r < R) & (Z >= z0) & (Z < z1), c)
     a = np.arctan2(Y, X)
-    m.fill((r < 17.2) & (r > 12) & (Z >= 58) & (Z < 78) & (np.floor(Z) % 3 == 0) & (np.floor(a / TAU * 40) % 2 == 0), "umbra_black")
+    m.fill((r < 17.2) & (r > 12) & (Z >= 58) & (Z < 78) & (Z % 1.5 < 0.8) & ((a / TAU * 60) % 1 < 0.6), "umbra_black")
     for k in range(6):
         t = (k + 0.5) * TAU / 6
         limb(m, (21.5 * math.cos(t), 21.5 * math.sin(t), 22), (21.5 * math.cos(t), 21.5 * math.sin(t), 56), 1.4, 1.4, "corv_gold2")
@@ -1390,6 +1624,17 @@ def lantern_lamp():
     m.fill((np.abs(q - 8) < 1.6) & (np.abs(Y) < 1.6), "steel")
     m.box(-6, -24, 9, 6, -21, 16, "opt_iron")
     m.box(-4, -25, 11, 4, -23, 14, "neon_amber")
+    m.fill((r < 25.4) & (r > 23.5) & (Z >= 1) & (Z < 4) & ((a / TAU * 90) % 1 < 0.4), "opt_iron2")      # knurled, to be turned by hand
+    m.fill((r < 24.4) & (r > 22.5) & (Z >= 20.5) & (Z < 23.5) & ((a / TAU * 70) % 1 < 0.3), "opt_iron2")
+    for z in (7.5, 17.5):
+        m.fill((r < 23.4 - (z - 5) * 0.13) & (r > 20) & (np.abs(Z - z) < 0.4), "corv_gold2")
+    for z, R in ((56, 24.2), (80, 20.2)):
+        studs(m, R, R, z, 24, "corv_gold")
+    for t in range(12):                                          # vents in the bonnet
+        x, y = 12 * math.cos(t * TAU / 12), 12 * math.sin(t * TAU / 12)
+        m.ellipsoid((x, y, 85.4), (1.2, 1.2, 1.2), "umbra_black")
+    m.box(-6.5, -24.4, 8.5, 6.5, -23.4, 9.2, "corv_gold")
+    m.most = 40
     return m
 
 
@@ -1410,7 +1655,7 @@ def _lantern_fire(f):
 
 def reeds_pool():
     """An Oruun pool: plum stone in petals, still water, moss."""
-    m = V.Model(134, 100, 12)
+    m = Fine(134, 100, 12)
     X, Y, Z = grid(m)
     rnd = random.Random(29)
     a = np.arctan2(Y / 47.0, X / 63.0)
@@ -1421,22 +1666,30 @@ def reeds_pool():
     m.fill((r < 0.95) & (r > 0.86) & (Z >= 6) & (Z < 7) & (np.abs(np.sin(a * 16)) < 0.3), "oru_lilac")
     m.fill((r < 0.86) & (Z >= 4), 0)
     m.fill((r < 0.86) & (Z >= 3) & (Z < 4), "liq_water")
-    for k in range(30):
-        t = k * TAU / 30
+    for k in range(60):
+        t = k * TAU / 60
         if k % 5 != 2:
-            m.ellipsoid((51 * math.cos(t), 38 * math.sin(t), 4), (4, 3, 2.4), rnd.choice(("ad_teal", "ad_pine")))
+            m.ellipsoid((51 * math.cos(t), 38 * math.sin(t), 4), (rnd.uniform(1.4, 3), rnd.uniform(1.2, 2.4), 2), rnd.choice(("ad_teal", "ad_pine")))
+    m.fill((r < 1) & (Z >= 3) & (Z < 3.5) & (r > 0.97), "oru_lilac")
+    joints(m, (r < 0.95) & (r > 0.86) & (Z >= 6), 63, 47, 40, "oru_plum3")
+    for k in range(18):                                          # leaves lying on the water
+        t, q = k * 2.4, 0.3 + 0.45 * ((k * 0.37) % 1)
+        x, y = 63 * q * math.cos(t), 47 * q * math.sin(t)
+        w = 1.8 + (k % 3) * 0.7
+        g, b = np.hypot(X - x, (Y - y) / 0.85), np.arctan2(Y - y, X - x)
+        m.fill((g < w) & (np.abs(b - 1 + k % 3) > 0.3) & (Z >= 4) & (Z < 4.5), "ad_green" if k % 2 else "ad_teal")
     return m
 
 
 def _reed(k, lit):
     """A reed of light: a stem with a long head; its head wakes up."""
     h = (46, 60, 74)[k]
-    m = V.Model(14, 14, h + 8)
+    m = Fine(14, 14, h + 8)
     p = (0, 0, 0)
-    for q in range(1, 9):
-        t = q / 8.0
+    for q in range(1, 17):
+        t = q / 16.0
         e = (3.5 * t * t, 0, h * t)
-        limb(m, p, e, 1.2 - 0.4 * t, 1.1 - 0.4 * t, "oru_plum" if q < 4 else "oru_lilac2")
+        limb(m, p, e, 1.2 - 0.4 * t, 1.1 - 0.4 * t, "oru_plum" if q < 7 else "oru_lilac2")
         p = e
     c = (("oru_lilac", "oru_glow"), ("oru_orchid", "neon_pink"), ("oru_lilac", "neon_violet"))[k]
     m.ellipsoid((3.0, 0, h - 7), (2.4, 2.4, 9), c[1] if lit else c[0])
@@ -1444,6 +1697,13 @@ def _reed(k, lit):
         m.ellipsoid((3.0, -1.4, h - 7), (1.4, 1.6, 6), "ad_cream")
     limb(m, (0, 0, 2), (-4, 0, 16), 1.0, 0.6, "ad_teal")
     limb(m, (0, 0, 2), (4, 1, 20), 1.0, 0.6, "ad_green")
+    X, Y, Z = grid(m)
+    head = np.abs(Z - (h - 7)) < 8.6
+    if not lit:                                                  # asleep: closed scales, a dim seam between them
+        m.fill((m.g > 0) & head & ((Z + np.arctan2(Y, X - 3) * 0.5) % 2.2 < 0.5), "oru_plum")
+    limb(m, (3.4, 0, h), (3.8, 0, h + 5), 0.5, 0.3, "oru_lilac2")
+    limb(m, (0.5, 0, h * 0.3), (5, -1, h * 0.45), 0.6, 0.3, "ad_green")
+    limb(m, (1, 0, h * 0.45), (-3.5, 1, h * 0.6), 0.6, 0.3, "ad_teal")
     return m
 
 
@@ -1452,27 +1712,36 @@ def _reed(k, lit):
 
 def lens_foot():
     """A clockwork table for it: three steps, brass gearing in the open."""
-    m = V.Model(116, 94, 34)
+    m = Fine(116, 94, 34)
     X, Y, Z = grid(m)
     for w, h, z0, z1, c in ((55, 43, 0, 5, "steel2"), (45, 34, 5, 11, "ad_navy")):
         q = np.maximum(np.maximum(np.abs(X) / w, np.abs(Y) / h), (np.abs(X) / w + np.abs(Y) / h) / 1.5)
         m.fill((q < 1) & (Z >= z0) & (Z < z1), c)
         m.fill((q < 1) & (q > 0.95) & (Z >= z1 - 1) & (Z < z1), "corv_gold2")
     r, a = np.hypot(X, Y), np.arctan2(Y, X)
-    m.fill((r < 27 + 2 * (np.sin(a * 30) > 0)) & (Z >= 14) & (Z < 18), "corv_gold")
+    m.fill((r < 27 + 1.8 * (np.sin(a * 48) > 0)) & (Z >= 14) & (Z < 18), "corv_gold")
     m.fill((r < 21) & (Z >= 11) & (Z < 24), "opt_iron")
     m.fill((r < 25) & (Z >= 23) & (Z < 27), "corv_gold2")
     for x, y in ((-34, -8), (34, -8)):
         q, b = np.hypot(X - x, Y - y), np.arctan2(Y - y, X - x)
-        m.fill((q < 8 + 1.6 * (np.sin(b * 9) > 0)) & (Z >= 14) & (Z < 18), "copper")
+        m.fill((q < 8 + 1.6 * (np.sin(b * 14) > 0)) & (Z >= 14) & (Z < 18), "copper")
         m.fill((q < 2.5) & (Z >= 11) & (Z < 21), "steel")
+    q0 = np.maximum(np.maximum(np.abs(X) / 55, np.abs(Y) / 43), (np.abs(X) / 55 + np.abs(Y) / 43) / 1.5)
+    m.fill((q0 < 1) & (Z < 4) & ((X % 11 < 0.4) | (Y % 11 < 0.4)), "umbra_black")
+    m.fill((np.abs(r - 24.5) < 0.4) & (Z >= 17.5) & (Z < 18), "umbra_black")
+    m.fill((r < 25.2) & (r > 24) & (Z >= 23.5) & (Z < 26.5) & ((a / TAU * 40) % 1 < 0.2), "umbra_black")
+    for x, y in ((-34, -8), (34, -8)):
+        q, b = np.hypot(X - x, Y - y), np.arctan2(Y - y, X - x)
+        m.fill((q < 6.4) & (q > 3.4) & (np.abs(np.sin(b * 2.5)) > 0.35) & (Z >= 14) & (Z < 18), 0)
+        m.fill((q < 6.4) & (Z >= 11) & (Z < 12), "umbra_black")
+        m.dot(x, y, 21, "corv_gold", 1.2)
     return m
 
 
 def lens_glass():
     """The lens: four bull's-eyes ringed with ribs of glass in a brass cage,
     a light inside."""
-    m = V.Model(66, 66, 92)
+    m = Fine(66, 66, 92)
     X, Y, Z = grid(m)
     cz = 34
     R = 24 * np.clip(1 - np.abs((Z - cz) / 34.0) ** 5 * 0.45, 0, 1)
@@ -1482,8 +1751,8 @@ def lens_glass():
     body = (k < R) & (Z >= 2) & (Z < 67)
     q = np.hypot(o, Z - cz)
     m.fill(body, "ad_sky")
-    m.fill(body & (np.floor(q / 2.6) % 3 == 0), "ad_ice")
-    m.fill(body & (np.floor(q / 2.6) % 3 == 1), "ad_blue")
+    m.fill(body & ((q / 1.7) % 2 < 0.55), "ad_ice")
+    m.fill(body & (((q / 1.7) % 2 > 1.3)), "ad_blue")
     m.fill(body & (q < 7), "ad_cream")
     m.fill(body & (q < 4), "neon_amber")
     m.fill((k < R + 1.2) & (k > R - 1.5) & (Z >= 2) & (Z < 67) & (np.abs(np.abs(X) - np.abs(Y)) < 3.2), "corv_gold2")
@@ -1493,6 +1762,13 @@ def lens_glass():
     m.fill((k < 23 - (Z - 66) * 1.7) & (Z >= 66) & (Z < 78) & (np.abs(np.abs(X) - np.abs(Y)) < 2), "corv_gold2")
     m.cylinder((0, 0, 80), 3.4, 6, "z", "corv_gold2")
     m.ellipsoid((0, 0, 85), (3.6, 3.6, 3.6), "corv_gold")
+    m.fill(body & (np.abs(q - 7) < 0.5), "corv_gold2")
+    m.fill((k < 23.4 - (Z - 66) * 1.7) & (Z >= 66) & (Z < 78) & (Z % 3 < 0.5), "ad_night")
+    for z in range(6, 64, 7):
+        for s in (-1, 1):
+            for t in (-1, 1):
+                rr = 24 * min(1, max(0, 1 - abs((z - cz) / 34.0) ** 5 * 0.45))
+                m.dot(s * rr * 0.69, t * rr * 0.69, z, "bare_metal", 0.8)
     return m
 
 
@@ -1502,17 +1778,17 @@ def lens_glass():
 def toys_line():
     """A ring of belt round a drum of old machinery, a packing shed on one
     side, lamps that still work."""
-    m = V.Model(134, 104, 66)
+    m = Fine(134, 104, 66)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 4, 40)
+    n = noise(m, 4, 40)
     r = np.hypot(X / 63.0, Y / 48.0)
     a = np.arctan2(Y / 48.0, X / 63.0)
     m.fill((r < 1) & (Z < 4), "opt_iron2")
     ring = (r < 0.95) & (r > 0.62)
     m.fill(ring & (Z < 13), "rusty")
-    m.fill(ring & (Z < 13) & (np.floor(a / TAU * 32) % 4 == 0), "opt_yellow2")
+    m.fill(ring & (Z < 13) & ((a / TAU * 16) % 1 < 0.2), "opt_yellow2")
     m.fill(ring & (Z >= 12) & (Z < 14), "umbra_black")
-    m.fill(ring & (Z >= 13) & (Z < 14) & (np.floor(a / TAU * 80) % 2 == 0), "ad_coal")
+    m.fill(ring & (Z >= 13) & (Z < 14) & ((a / TAU * 110) % 1 < 0.2), "ad_coal")
     m.fill((r < 0.96) & (r > 0.92) & (Z >= 12) & (Z < 16), "steel2")
     m.fill((r < 0.65) & (r > 0.61) & (Z >= 12) & (Z < 16), "steel2")
     m.fill((r < 0.5) & (Z < 26), "ad_teal")
@@ -1533,22 +1809,47 @@ def toys_line():
     m.box(38, -14.6, 30, 62, -12, 36, "ad_coral")
     slab(m, -66, -8, 0, -59, 8, 50, "steel2", 0)                 # the press's post, on the west
     m.box(-66, -7, 46, -42, 7, 52, "steel2")
+    joints(m, ring & (r > 0.93) & (Z < 12), 63, 48, 32)
+    m.fill(ring & (r > 0.94) & (np.abs(Z - 2) < 0.4), "umbra_black")
+    studs(m, 59.5, 45.4, 16, 60, "bare_metal", 0.5)
+    drum = (r < 0.5) & (r > 0.485) & (Z < 23)
+    joints(m, drum, 31.5, 24, 14)
+    m.fill((r < 0.5) & (Z >= 25) & (Z < 27) & ((X % 7 < 0.4) | (Y % 7 < 0.4)), "umbra_black")
+    for k in range(5):                                           # needles and a rim on the gauges
+        x = -22 + k * 11
+        q = np.hypot(X - x, Z - 16)
+        m.fill((np.abs(q - 3) < 0.4) & (Y < -14) & (r < 0.53), "corv_gold2")
+        m.fill((q < 2) & (np.abs((X - x) - (Z - 16) * (k - 2) * 0.5) < 0.35) & (Z > 16) & (Y < -14) & (r < 0.51), "umbra_black")
+    for x in range(35, 66, 3):                                   # the shed: tin sheet, a sign, a stripe curtain
+        m.box(x, -14, 43.6, x + 0.5, 14, 44.4, "ad_maroon")
+    m.fill((X > 38) & (X < 62) & (Y < -11.8) & (Y > -14.8) & (Z > 30) & (Z < 36) & (X % 3 < 0.5), "ad_maroon")
+    m.fill((X > 38) & (X < 62) & (np.abs(Z - 40) < 1) & (Y < -14) & (X % 4 < 2.4) & (m.g > 0), "ad_maroon")
+    for z in range(16, 50, 6):
+        m.dot(-62.5, -8, z, "bare_metal", 0.8)
+    for z in (40, 46, 60):
+        m.cylinder((12, 8, z), 5.6, 0.8, "z", "opt_iron2")
+    m.most = 40
     return m
 
 
 def toys_press():
-    m = V.Model(26, 26, 26)
+    m = Fine(26, 26, 26)
     m.box(-9, -9, 0, 9, 9, 7, "opt_yellow")
     m.box(-9.6, -9.6, 0, 9.6, 9.6, 2, "opt_iron2")
     for k in range(4):
         m.box(-8 + k * 5, -9.6, 3, -5.6 + k * 5, -9, 6, "umbra_black")
     m.box(-3, -3, 7, 3, 3, 24, "bare_metal")
+    for x in (-8, 8):
+        for z in (4.4, 6):
+            m.dot(x, -9, z, "bare_metal", 0.6)
+    for z in range(9, 24, 2):
+        m.box(-3.2, -3.2, z, 3.2, 3.2, z + 0.5, "steel2")
     return m
 
 
 def _toy(k):
     """What it makes: a plain block, then a duck, a robot, a rocket."""
-    m = V.Model(18, 16, 24)
+    m = Fine(18, 16, 24)
     if k == 0:
         slab(m, -5, -4, 0, 5, 4, 8, "ad_grey", 1)
     elif k == 1:
@@ -1575,6 +1876,15 @@ def _toy(k):
         for s in (-1, 1):
             limb(m, (s * 3, 0, 6), (s * 6.4, 0, 0), 1.4, 1.2, "ad_red")
         limb(m, (0, -3, 6), (0, -6, 0), 1.4, 1.2, "ad_red")
+    if k == 1:                                                   # a wing each side
+        for s in (-1, 1):
+            m.ellipsoid((-2, s * 3.8, 5), (3.4, 1, 2), "ad_orange")
+    elif k == 2:
+        for x in (-1.2, 1.2):
+            m.dot(x, -3.2, 7.5, "ad_red", 0.6)
+        m.box(-2, -3.4, 12.6, 2, -2.9, 13.2, "ad_coal")
+        m.dot(0, 0, 21.6, "ad_red", 1.1)
+        limb(m, (3.6, 2.4, 7), (3.6, 4.6, 7), 0.5, 0.5, "corv_gold2")      # its key
     return m
 
 
@@ -1584,7 +1894,7 @@ def _toy(k):
 def relic_plate():
     """What they put under it: a dark plate with instruments all pointing
     in, and the ring on the floor it won't let anybody cover."""
-    m = V.Model(124, 96, 26)
+    m = Fine(124, 96, 26)
     X, Y, Z = grid(m)
     r = np.hypot(X / 59.0, Y / 45.0)
     a = np.arctan2(Y / 45.0, X / 59.0)
@@ -1592,8 +1902,8 @@ def relic_plate():
     m.fill((r < 1) & (r > 0.95) & (Z >= 4) & (Z < 6), "steel")
     m.fill((r < 0.95) & (Z >= 4) & (Z < 5) & (np.floor(a / TAU * 24 + 0.5) % 2 == 0) & (r > 0.7), "opt_iron2")
     m.fill((r < 0.6) & (Z >= 4) & (Z < 6), "ter_rego2")
-    m.fill((np.abs(r - 0.5) < 0.03) & (Z >= 5) & (Z < 6), "teal_glow_dim")
-    m.fill((np.abs(r - 0.34) < 0.025) & (Z >= 5) & (Z < 6) & (np.floor(a / TAU * 18) % 3 != 0), "teal_glow_dim")
+    m.fill((np.abs(r - 0.5) < 0.012) & (Z >= 5) & (Z < 6), "teal_glow_dim")
+    m.fill((np.abs(r - 0.34) < 0.025) & (Z >= 5) & (Z < 6) & ((a / TAU * 36) % 1 > 0.25), "teal_glow_dim")
     for k in range(6):
         t = (k + 0.5) * TAU / 6
         x, y = 48 * math.cos(t), 36 * math.sin(t)
@@ -1601,22 +1911,38 @@ def relic_plate():
             limb(m, (x + s * 3, y + (1 - abs(s)) * 3, 5), (x, y, 15), 0.8, 0.8, "opt_iron")
         m.ellipsoid((x, y, 17), (3.2, 3.2, 3), "ad_orange")
         m.ellipsoid((x - 3 * math.cos(t), y - 3 * math.sin(t), 18), (1.6, 1.6, 1.6), "teal_glow")
+    joints(m, (r < 1) & (r > 0.98) & (Z < 5), 59, 45, 32)
+    studs(m, 57.4, 43.8, 6, 40, "bare_metal", 0.6)
+    m.fill((r < 0.6) & (r > 0.58) & (Z >= 5.5) & (Z < 6.5), "opt_iron2")
+    m.fill((r < 0.47) & (r > 0.38) & (Z >= 5.5) & (Z < 6) & (np.abs((a / TAU * 24) % 1 - 0.5) < 0.12 + 0.2 * (np.floor(a / TAU * 24) % 3 == 0)), "teal_glow_dim")      # its signs, copied
+    m.fill((r < 0.58) & (Z >= 5.5) & (Z < 6) & (noise(m, 3, 9) > 0.64) & (r > 0.52), "ter_rego1")
+    for k in range(6):                                           # a cable from each instrument to its neighbour
+        t, u = (k + 0.5) * TAU / 6, (k + 1.5) * TAU / 6
+        p = None
+        for i in range(13):
+            w = t + (u - t) * i / 12.0
+            e = ((51 + math.sin(i * 1.3)) * math.cos(w), (38.6 + math.sin(i * 1.3)) * math.sin(w), 5.4)
+            if p:
+                limb(m, p, e, 0.6, 0.6, "umbra_black" if k % 2 else "ad_rust")
+            p = e
+        m.cylinder((48 * math.cos(t), 36 * math.sin(t), 14), 2, 1, "z", "steel")
     return m
 
 
 def relic_stone():
     """A tall wedge of pale stone nobody here cut, writing down two faces."""
-    m = V.Model(46, 36, 74)
+    m = Fine(46, 36, 74)
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 7, 50)
-    f = F.noise3(m.g.shape, 2.5, 51)
+    n = noise(m, 7, 50)
+    f = noise(m, 2.5, 51)
     w = np.interp(Z, (0, 14, 52, 72), (3, 14, 18, 9))
     d = np.interp(Z, (0, 14, 52, 72), (3, 9, 12, 7))
     q = np.maximum(np.maximum(np.abs(X - (Z - 36) * 0.06) / w, np.abs(Y) / d), (np.abs(X) / w + np.abs(Y) / d) / 1.5) + (n - 0.5) * 0.18
     st = (q < 1) & (Z < 72 - np.abs(X) * 0.3)
     m.fill(st, "ter_rego1")
     m.fill(st & (f > 0.6), "ter_rego3")
-    m.fill(st & (np.abs(n - 0.5) < 0.012), "ter_rego2")
+    m.fill(st & (np.abs(n - 0.5) < 0.008), "rock3")
+    m.fill(st & (f < 0.3), "ter_rego2")
     rnd = random.Random(8)
     for face in (-1, 1):
         for row in range(9):
@@ -1627,14 +1953,14 @@ def relic_stone():
                 for _ in range(3):
                     dx, dz = rnd.choice(((0, 3), (3, 0), (2, 2), (-2, 2)))
                     x0, z0 = x + rnd.randint(-2, 0), z + rnd.randint(-1, 1)
-                    for s in range(4):
-                        px, pz = x0 + dx * s / 3.0, z0 + dz * s / 3.0
-                        m.fill(st & (np.abs(X - px) < 0.6) & (np.abs(Z - pz) < 0.6) & (Y * face > 0) & ((q > 0.72)), "teal_glow_dim")
+                    for s in range(7):
+                        px, pz = x0 + dx * s / 6.0, z0 + dz * s / 6.0
+                        m.fill(st & (np.abs(X - px) < 0.45) & (np.abs(Z - pz) < 0.45) & (Y * face > 0) & ((q > 0.72)), "teal_glow_dim")
     return m
 
 
 def relic_chip():
-    m = V.Model(12, 12, 14)
+    m = Fine(12, 12, 14)
     X, Y, Z = grid(m)
     m.fill((np.abs(X) + np.abs(Y) * 1.2 < 5 - np.abs(Z - 6) * 0.7), "ter_rego1")
     m.fill((np.abs(X) + np.abs(Y) * 1.2 < 5 - np.abs(Z - 6) * 0.7) & (np.abs(Z - 6) < 0.8), "teal_glow_dim")
@@ -1647,7 +1973,7 @@ def relic_chip():
 def scope_floor():
     """A round of night-blue tile with the sky inlaid, two steps up, a brass
     rail behind."""
-    m = V.Model(130, 100, 30)
+    m = Fine(130, 100, 30)
     X, Y, Z = grid(m)
     rnd = random.Random(88)
     r = np.hypot(X / 62.0, Y / 47.0)
@@ -1660,9 +1986,9 @@ def scope_floor():
     stars = [(rnd.uniform(0, TAU), rnd.uniform(0.3, 0.82)) for _ in range(34)]
     pts = [(62 * q * math.cos(t), 47 * q * math.sin(t)) for t, q in stars]
     for i, (x, y) in enumerate(pts):
-        m.box(x - 0.6, y - 0.6, 7, x + 1.2, y + 1.2, 8, "ad_cream" if i % 3 else "ad_ice")
+        m.box(x - 0.6, y - 0.6, 7, x + 0.6, y + 0.6, 8, "ad_cream" if i % 3 else "ad_ice")
         if i % 3 and i:
-            limb(m, (x, y, 7.5), (pts[i - 1][0] if math.dist(pts[i - 1], (x, y)) < 30 else x, pts[i - 1][1] if math.dist(pts[i - 1], (x, y)) < 30 else y, 7.5), 0.5, 0.5, "ad_sky")
+            limb(m, (x, y, 7.5), (pts[i - 1][0] if math.dist(pts[i - 1], (x, y)) < 30 else x, pts[i - 1][1] if math.dist(pts[i - 1], (x, y)) < 30 else y, 7.5), 0.32, 0.32, "solar_line")
     for k in range(13):
         t = 0.35 + k * (math.pi - 0.7) / 12
         x, y = 58.5 * math.cos(t), 44 * math.sin(t)
@@ -1670,24 +1996,40 @@ def scope_floor():
         if k:
             limb(m, (x0, y0, 20), (x, y, 20), 1, 1, "corv_gold")
         x0, y0 = x, y
+    joints(m, (r < 1) & (r > 0.985) & (Z < 4), 62, 47, 40)
+    m.fill((r < 0.86) & (r > 0.835) & (Z >= 7.5) & (Z < 8) & ((a / TAU * 144) % 1 < 0.3), "corv_gold2")
+    m.fill((r < 0.86) & (r > 0.8) & (Z >= 7.5) & (Z < 8) & ((a / TAU * 24) % 1 < 0.07), "corv_gold")
+    m.fill((r < 0.84) & (Z >= 7.5) & (Z < 8) & (noise(m, 0.8, 5) > 0.86), "solar_line")
+    studs(m, 58.8, 44.5, 4, 40, "corv_gold2", 0.6)
+    p = None
+    for k in range(25):                                          # a second rail lower down
+        t = 0.35 + k * (math.pi - 0.7) / 24
+        e = (58.5 * math.cos(t), 44 * math.sin(t), 12)
+        if p:
+            limb(m, p, e, 0.5, 0.5, "corv_gold2")
+        p = e
     return m
 
 
 def scope_mount():
-    m = V.Model(44, 44, 52)
+    m = Fine(44, 44, 52)
     X, Y, Z = grid(m)
     r = np.hypot(X, Y)
     a = np.arctan2(Y, X)
-    m.fill((r < 19 + 1.6 * (np.sin(a * 24) > 0)) & (Z < 5), "corv_gold2")
+    m.fill((r < 19 + 1.6 * (np.sin(a * 40) > 0)) & (Z < 5), "corv_gold2")
     m.fill((r < 13 - Z * 0.12) & (Z < 34), "ad_silver")
     m.fill((r < 13.4 - Z * 0.12) & ((np.floor(Z) % 11) < 1) & (Z < 34), "ad_orange")
     m.fill((r < 12) & (Z >= 33) & (Z < 37), "opt_iron")
+    m.fill((r < 13.1 - Z * 0.12) & (r > 11 - Z * 0.12) & (Z > 6) & (Z < 32) & (np.abs((a / TAU * 8) % 1 - 0.5) < 0.03), "ad_grey")
+    m.fill((np.abs(X) < 4) & (Y < -8) & (Z > 13) & (Z < 20) & (m.g > 0), "opt_iron2")
+    m.fill((np.abs(X) < 3) & (Y < -8) & (Z > 16) & (Z < 19) & (m.g > 0), "window_dim")
+    m.fill((r < 12.4) & (r > 11) & (Z >= 34) & (Z < 36) & ((a / TAU * 30) % 1 < 0.3), "corv_gold2")
     return m
 
 
 def scope_tube():
     """The telescope in its fork, nose up to +x; turned by yaw."""
-    m = V.Model(118, 34, 84)
+    m = Fine(118, 34, 84)
     X, Y, Z = grid(m)
     for s in (-1, 1):
         limb(m, (0, s * 10, 0), (0, s * 12, 22), 3.6, 3.2, "ad_orange")
@@ -1708,6 +2050,13 @@ def scope_tube():
     m.fill((U > -20) & (U < 18) & (q2 < 2.6), "corv_gold")
     m.fill((np.abs(np.abs(U) - 12) < 1) & (np.abs(Y) < 1) & (W > 6) & (W < 13), "opt_iron")
     m.fill((U > -14) & (U < -6) & (W < -7) & (W > -15) & (np.abs(Y) < 5), "opt_iron2")
+    m.fill((U > -28) & (U < 28) & (q < 8.5) & (q > 7.6) & (np.abs(U % 9) < 0.4) & (m.g == V.M["ad_silver"]), "ad_grey")
+    b = np.arctan2(Y, W)
+    for u in (-29, 7, 28, 55):
+        m.fill((np.abs(U - u) < 0.6) & (q < (9.9 if u < 28 else 12)) & (q > 8.6) & (np.abs((b / TAU * 16) % 1 - 0.5) < 0.12), "bare_metal")
+    m.fill((np.abs(U + 34) < 3) & (q < 5.5) & (q > 4) & ((b / TAU * 30) % 1 < 0.4), "opt_iron2")
+    for s in (-1, 1):
+        m.cylinder((0, s * 14.6, 24), 2.4, 1.6, "y", "corv_gold")
     return m
 
 

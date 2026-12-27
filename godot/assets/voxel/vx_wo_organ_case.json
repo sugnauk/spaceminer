@@ -1,12 +1,1 @@
-{
- "name": "vx_wo_organ_case",
- "voxel": 1.5,
- "w": 98,
- "h": 60,
- "pad": 1,
- "depth": 96,
- "volume_atlas": true,
- "anchors": {},
- "parts": {},
- "true_shade": true
-}
+{"name": "vx_wo_organ_case", "voxel": 1.5, "w": 68, "h": 25, "pad": 1, "depth": 23, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.5, "cuts": [["vx_wo_organ_case", 0.0, -11.6, 118.5], ["vx_wo_organ_case_s1", 0.0, -11.2, 103.5], ["vx_wo_organ_case_s2", 0.0, -11.2, 89.25], ["vx_wo_organ_case_s3", 0.0, -10.5, 77.25], ["vx_wo_organ_case_s4", 0.0, -10.9, 64.5], ["vx_wo_organ_case_s5", 0.0, -10.1, 41.25], ["vx_wo_organ_case_s6", 0.0, -2.2, 24.75], ["vx_wo_organ_case_s7", 0.0, 4.9, 0.0]], "reach": 131}
