@@ -256,6 +256,7 @@ func name_of(it: Dictionary) -> String:
 ## A transient area's things go when its scene closes.
 func left(area: String):
 	if area != "" and not kept(area):
+		g.once.rescue(areas.get(area, []))
 		areas.erase(area)
 
 # ---------------------------------------------------------------- drawing

@@ -14,6 +14,7 @@ const Kraken := preload("res://src/planets/giants/kraken_body.gd")
 const Ray := preload("res://src/planets/giants/ray_body.gd")
 const Crab := preload("res://src/planets/giants/crab_body.gd")
 const Stilt := preload("res://src/planets/giants/stilt_body.gd")
+const Stag := preload("res://src/planets/giants/stag_body.gd")
 const Moon := preload("res://src/galaxy/deep/moon_body.gd")
 const Levi := preload("res://src/galaxy/deep/levi_body.gd")
 const Eel := preload("res://src/galaxy/deep/eel_body.gd")
@@ -81,7 +82,7 @@ class Notes:
 func _initialize():
 	var a := OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute(a[0])
-	for kind in (a[1].split(",") if a.size() > 1 else PackedStringArray(["worm", "hill", "kraken", "ray", "spotted", "crab", "stilt", "moon", "nebula", "ring", "storm", "hole", "sun", "grave", "wound", "ram", "squat"])):
+	for kind in (a[1].split(",") if a.size() > 1 else PackedStringArray(["worm", "hill", "kraken", "ray", "spotted", "crab", "stilt", "stag", "moon", "nebula", "ring", "storm", "hole", "sun", "grave", "wound", "ram", "squat"])):
 		var v := Notes.new()
 		call(kind, v)
 		var f := FileAccess.open(a[0].path_join(kind + ".json"), FileAccess.WRITE)
@@ -192,6 +193,15 @@ func stilt(v):
 		if str(p[0]).ends_with("_head"):
 			for a in [2, 3, 4]:
 				p[a] = p[a].map(func(q): return q * 1.4)
+
+## Standing in its flowers, head up and turned to you, a forefoot lifted.
+func stag(v):
+	var o := {"at": Vector3.ZERO, "yaw": deg_to_rad(14.0), "turn": 0.95, "rake": 0.55, "t": 0.3, "nod": -0.22, "tilt": 0.12}
+	var way := Stag.axes(float(o.yaw))
+	for x in Stag.pose(o).parts:
+		var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voxel/%s.json" % (Stag.N + str(x[0]))))
+		var big := 1.25 if x[0] in ["cannon", "hock", "hoof"] else 1.0         # a toy's legs are no thinner than its cells
+		v.put_limb(Stag.N + str(x[0]), Stag.world(o, x[1]), way * (x[2] as Basis), Vector3(m.root[0], m.root[1], m.root[2]), big)
 
 # ------------------------------------------------- the eight giants of space
 

@@ -1,0 +1,17 @@
+{
+ "name": "vx_gb_stag_neck",
+ "voxel": 1.5,
+ "w": 84,
+ "h": 42,
+ "pad": 1,
+ "depth": 47,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 1.0,
+ "root": [
+  -24.0,
+  1.0,
+  30.0
+ ]
+}

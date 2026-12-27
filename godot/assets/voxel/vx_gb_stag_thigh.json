@@ -1,0 +1,17 @@
+{
+ "name": "vx_gb_stag_thigh",
+ "voxel": 1.5,
+ "w": 36,
+ "h": 36,
+ "pad": 1,
+ "depth": 52,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 1.0,
+ "root": [
+  -1.0,
+  1.0,
+  11.0
+ ]
+}

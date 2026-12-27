@@ -1,0 +1,17 @@
+{
+ "name": "vx_gb_stag_hoof",
+ "voxel": 1.5,
+ "w": 26,
+ "h": 20,
+ "pad": 1,
+ "depth": 15,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 1.0,
+ "root": [
+  -4.0,
+  0.0,
+  10.0
+ ]
+}

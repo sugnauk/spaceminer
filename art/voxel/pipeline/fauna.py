@@ -37,6 +37,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 from finer import V  # noqa: E402
+import armour_blocks as blocks  # noqa: E402
 from nature import noise, tops  # noqa: E402
 
 TAU = math.tau
@@ -234,7 +235,7 @@ def beetle(pose):
     m.fill(on, "opt_iron")
     m.fill(on & (n > 0.55), "opt_iron2")
     m.fill(on & (np.mod(X + np.abs(Y) * 0.6 + 20, 3.4) < 0.7), "rusty")
-    m.fill(on & (np.abs(Y) < 0.4), "ember")
+    m.fill(on & (np.abs(Y) < 0.5), "ember")
     m.ellipsoid((9.0, 0, 3.4), (2.6, 3.0, 2.0), "opt_iron2")
     dz = -1.0 if pose == "_e" else 0.0
     m.bar((10.6, 0, 3.6), (13, 0, 7.0 + dz * 3), 0.7, "copper", r2=0.4)
@@ -267,7 +268,7 @@ def snail(pose):
     a = np.arctan2(Z - 6.8, X + 1.6)
     on = (r < 6.0) & (np.abs(Y) < 3.9 * np.sqrt(np.clip(1 - (r / 6.2) ** 2, 0, 1)) + 0.4) & (Z > 1.2)
     m.fill(on, "umbra_violet")
-    m.fill(on & (np.mod(r - a * 0.75, 2.4) < 0.8), "helix_cyan")
+    m.fill(on & (np.mod(r - a * 0.95, 3.0) < 1.1), "helix_cyan")
     for k in range(6):                                      # crystals grown on its shell
         b = 0.5 + k * 0.42
         p = np.array((-1.6 + math.cos(b) * 5.4, (-1) ** k * 1.1, 6.8 + math.sin(b) * 5.4))
@@ -775,6 +776,9 @@ REST = POSES + ("_r",)
 WING = FLAP + ("_g",)
 ON_BACK = ("crab", "beetle", "snail")
 ALIVE = ("cat", "cat_v2", "dog", "dog_v2", "rat", "bird", "bird_v2", "bird_v3")           # in towns: small_animals.py makes their dead
+# drawn smaller than modelled, as SIZE in wildlife.gd: made in bigger cells (armour_blocks.py)
+SIZE = {"beetle": 0.62, "frog": 0.6, "crab": 0.62, "waddler": 0.7, "lizard": 0.8, "snail": 0.7, "hopper": 0.85, "hopper_v2": 0.85, "moth": 0.7, "moth_v2": 0.7, "jelly": 0.85, "fish": 0.75, "bat": 0.62}
+SIZE.update({f + "bird" + t: 0.6 for f in ("", "fly_") for t in ("", "_v2", "_v3")})
 MODELS = {
     "antler": (antler, REST), "loper": (loper, REST), "woolback": (woolback, REST), "tapir": (tapir, REST),
     "hopper": (hopper, WALK), "hopper_v2": (lambda p: hopper(p, True), WALK),
@@ -798,8 +802,9 @@ def main():
     for n, (make, poses) in MODELS.items():
         if args and n not in args:
             continue
+        blocks.S = SIZE.get(n, 1.0)
         for pose in poses + (() if poses not in (WALK, REST) or n in ALIVE else ("_d",) if n.split("_")[0] in ON_BACK else ("_d", "_d2")):
-            m = lying(make(""), n.split("_")[0] in ON_BACK, pose == "_d2") if pose[:2] == "_d" else make(pose)
+            m = blocks.whole(lying, make(""), n.split("_")[0] in ON_BACK, pose == "_d2") if pose[:2] == "_d" else make(pose)
             m.extra["true_shade"] = True
             m.export("vx_an_" + n + pose, **kw)
         print(n, m.g.shape)

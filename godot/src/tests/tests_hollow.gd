@@ -135,7 +135,7 @@ func test_deep_contract():
 	h.st().kills["grave"] = 1
 	ok(str(h.make().beast) == "wound", "then the Moon drinker")
 	h.st().kills["wound"] = 1
-	ok(str(h.make().beast) == "moon", "then turn about")
+	ok(str(h.make().beast) == "nebula", "then turn about, but never the dead Moon worm")
 
 ## After a few she offers two, from both ends of her list, and you take one.
 func test_deep_pick():
@@ -1486,8 +1486,11 @@ func test_squat_hunt():
 	g.S.current = int(o.planet)
 	g.S.player = o.site
 	ok(h.fits(o) and h.go_in() != false and g.deep.kind == "squat", "in you go, in your own ship")
+	var had := float(g.S.credits)
 	g.deep._go_out("won")
-	ok(int(h.st().kills.get("squat", 0)) == 1 and h.active().is_empty(), "killed, paid and counted")
+	ok(int(h.st().kills.get("squat", 0)) == 1 and h.active().is_empty() and float(g.S.credits) >= had + float(o.reward.credits) * 0.9, "killed, paid and counted")
+	g.museum._sweep(false)
+	ok(g.once.dead("squat") and g.museum.has("giants", "squat") and h.next_beast() != "squat", "dead for good, its figure and keepsake in the museum, and she never sends you after it again")
 
 # -------------------------------------------------------- the Moon drinker
 

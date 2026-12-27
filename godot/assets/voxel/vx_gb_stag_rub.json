@@ -1,0 +1,12 @@
+{
+ "name": "vx_gb_stag_rub",
+ "voxel": 1.5,
+ "w": 46,
+ "h": 46,
+ "pad": 1,
+ "depth": 84,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 1.0
+}
