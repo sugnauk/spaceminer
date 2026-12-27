@@ -202,13 +202,40 @@ func nebula(v):
 ## In a coil through the ice of its ring, half its crust broken off.
 func ring(v):
 	var pts: Array = [Vector3(-150, 176, 176), Vector3(-60, 170, 200)]
-	for i in range(8):
+	for i in range(6):
 		var a := 1.0 - i * 0.62
-		pts.append(Vector3(cos(a) * 205, sin(a) * 150, 206 - i * 6 + 90.0 * smoothstep(2.0, 5.0, i) * (1.0 - 0.6 * smoothstep(5.0, 7.0, i))))
-	var skin := PackedStringArray()
-	for i in range(46):
-		skin.append("c" if i in [11, 12, 13, 17, 18] else "o" if i in [2, 5, 8, 15, 20] else "p")
-	Eel.draw(v, Worm.curve(pts), {"look": Vector3(-0.80, 0.58, -0.12).normalized(), "open": 0.9, "flare": 0.8, "skin": skin, "t": 0.6, "up": Vector3(0, -0.25, 1), "n": 24})
+		pts.append(Vector3(cos(a) * 205, sin(a) * 150, 206 - i * 6 + 78.0 * smoothstep(1.5, 4.0, i)))
+	pts.append_array([Vector3(-150, -62, 226), Vector3(-176, -10, 178), Vector3(-168, 28, 172), Vector3(-140, 40, 214), Vector3(-128, 30, 262)])
+	var line: PackedVector3Array = Worm.curve(pts)
+	var front := 8                                         # lengths as thick as in its fight; the rest thin out to the tail
+	Eel.draw(v, line, {"look": Vector3(-0.80, 0.58, -0.12).normalized(), "open": 0.9, "flare": 0.8, "skin": PackedStringArray(["p", "p", "o", "p", "p", "o", "p", "p"]), "t": 0.6, "up": Vector3(0, -0.25, 1), "n": front})
+	eel_end(v, line, front, Vector3(0, -0.25, 1))
+
+## The rest of the eel, thinner with every length: whole, it is forty-six
+## lengths long, and a stand has room for half of them.
+func eel_end(v, line: PackedVector3Array, from: int, up: Vector3):
+	var far := PackedFloat32Array([0.0])
+	for i in range(1, line.size()):
+		far.append(far[-1] + line[i - 1].distance_to(line[i]))
+	var x := Eel.along(from)
+	var start := x
+	var i := from
+	while x < far[-1]:
+		var k := clampi(far.bsearch(x), 1, line.size() - 1)
+		var p := line[k - 1].lerp(line[k], (x - far[k - 1]) / maxf(0.01, far[k] - far[k - 1]))
+		var w := Limbs.aim((line[maxi(k - 2, 0)] - line[mini(k + 1, line.size() - 1)]).normalized(), up)
+		var g := lerpf(Eel.girth(from), 0.30, pow((x - start) / (far[-1] - start), 0.85))
+		var s := Eel.SIZE * g
+		var ice := i in [11, 12, 13, 17, 18]
+		x += Eel.GAP * g * 0.92
+		if x >= far[-1]:
+			v.put_limb(Eel.N + "tail_h", p, w, Vector3(38, 0, 35), s * 2.1)
+			break
+		v.put_limb(Eel.N + "ring_%s%d" % ["c" if ice else "o" if i in [9, 15] else "p", i % 2], p, w, Vector3(0, 0, Eel.AXIS), s)
+		for sd: float in [1.0, -1.0]:
+			var b := w if sd > 0.0 else Basis(w.x, -w.y, -w.z)
+			v.put_limb(Eel.N + "sail_%s%d" % ["c" if ice else "h", i % 2], p + b.z * 29.0 * Eel.VOX * s, b, Vector3(0, 0, 3), s * (1.1 if sd > 0.0 else 0.8))
+		i += 1
 
 ## Banking over the eye of its storm.
 func storm(v):

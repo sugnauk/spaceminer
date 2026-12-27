@@ -7,6 +7,7 @@ render_mode unshaded, blend_premul_alpha;
 
 uniform float body = 0.7;                       // planet radius / quad half-size
 uniform float tilt = 0.0;                       // as in planet_hd.gdshader
+uniform float face_k = 1.0;                     // as in planet_hd.gdshader
 uniform mat3 pose = mat3(1.0);
 uniform vec3 light_dir = vec3(-0.55, -0.6, 0.58);
 uniform vec4 low : source_color = vec4(0.3, 1.0, 0.65, 1.0);
@@ -34,11 +35,13 @@ float ring(float a, float n, float t) {
 
 void fragment() {
 	vec2 q = (UV * 2.0 - 1.0) / body;
+	float edge = length(q);
+	q *= face_k;
 	float r = length(q);
 	float tall = 0.10 + 0.07 * storm;
 	vec3 sum = vec3(0.0);
 	float cover = 0.0;
-	if (r < 1.0 + tall && power > 0.01) {
+	if (edge < 1.0 + tall && power > 0.01) {
 		float ct = cos(tilt);
 		float st = sin(tilt);
 		vec3 L0 = normalize(light_dir);
@@ -80,5 +83,7 @@ void fragment() {
 	float gain = power * 11.0 / float(shells);
 	vec3 col = sum * gain * 0.62;
 	col = col / (1.0 + max(col.r, max(col.g, col.b)) * 0.35);
-	COLOR = vec4(col, clamp(cover * gain * 0.28, 0.0, 0.6));
+	// where the disc ends short of the true limb they thin out past its edge
+	float out_ = mix(1.0 - smoothstep(1.0, 1.0 + tall * 0.6, edge), 1.0, smoothstep(0.9, 1.0, face_k));
+	COLOR = vec4(col, clamp(cover * gain * 0.28, 0.0, 0.6)) * out_;
 }

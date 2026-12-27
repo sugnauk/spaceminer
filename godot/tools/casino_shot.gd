@@ -1,8 +1,9 @@
 extends SceneTree
 ## Dev tool: stills of the casino.
-##   xvfb-run godot --path godot -s res://tools/casino_shot.gd -- out_dir stop ...
+##   xvfb-run godot --path godot --fixed-fps 60 -s res://tools/casino_shot.gd -- out_dir stop ...
 ## stop: x:y[:zoom] stands you on that tile of its deck; "out" is the whole
-## place from space, with the star behind it.
+## place from space, with the star behind it. HOUR=23 sets the stations' clock,
+## DEN=kitchens (split, liner) goes to that criminal base instead.
 
 const Voxel := preload("res://src/art/voxel.gd")
 const DECK := "res://src/stations/casino_deck.tscn"
@@ -27,6 +28,8 @@ func _initialize():
 func _process(_dt: float) -> bool:
 	frame += 1
 	var g = game
+	if frame == 1:
+		RenderingServer.render_loop_enabled = false
 	if frame == 20:
 		if g.ui.get("front") != null:
 			g.ui.front.visible = false
@@ -35,12 +38,21 @@ func _process(_dt: float) -> bool:
 		g.S = g.new_state(true)
 		g.rebuild_all()
 		g.S.credits = 250000.0
-		g.exchange._swap(DECK, {"wi": int(g.S.current)})
+		if OS.get_environment("HOUR") != "":
+			g.S.play_time = fposmod(float(OS.get_environment("HOUR")) - g.routines.FIRST, 24.0) * g.routines.HOUR
+		var den := OS.get_environment("DEN")
+		g.exchange._swap(DECK if den == "" else g.exchange.LAIR, {"wi": int(g.S.current)} if den == "" else g.dens.dock_opts(den))
 	if frame < 100 or g.exchange.busy() or g.exchange.node == null:
 		return false
 	var room = g.exchange.node
+	g.ui.modal.hide()
+	g.wristlink.chip.modulate.a = 0.0
+	room.talk.visible = false
 	since += 1
-	if at >= 0 and since < (70 if str(stops[at]).begins_with("out") else 14):
+	var wait := 70 if at >= 0 and str(stops[at]).begins_with("out") else 14
+	# only the last frames before a picture are drawn: run it with --fixed-fps 60
+	RenderingServer.render_loop_enabled = at >= 0 and since > wait - 5
+	if at >= 0 and since < wait:
 		return false
 	if at >= 0:
 		root.get_texture().get_image().save_png("%s/casino_%s.png" % [out, str(stops[at]).replace(":", "_")])

@@ -27,11 +27,11 @@ const SIGNS := {"kitchens": {
 	"liner": {"bar": ["LAST ORDERS", "Bar · the good bottles are gone"], "hidden": ["THE CLOAKROOM", "Leave it with us, no ticket"], "armour": ["EVENING WEAR", "Suits for not being seen in"], "guns": ["THE QUIET ROOM", "Umbra guns, by appointment"],
 		"decor": ["LEFT BEHIND", "What the passengers forgot"], "rations": ["PARTY FAVOURS", "Grenades · shield cells"], "pharmacy": ["SHIP'S DOCTOR", "Medpens, no charge sheet"]}}
 const LOOK := {"kitchens": {"bg": "#030504", "amb": "#262c26", "lamp": "#d9e2b0", "lamp_k": 0.62, "pool": "#b9e06a1c", "hall": "#4a4038", "sun": 0.34, "grain": 0.2,
-	"crowd": {"plate": "scav", "guard": 0.0, "crew": 0.5, "helmet": 0.3, "bot": 0.0, "size": 1.0, "oruun": 0.0}},
+	"crowd": {"plate": "scav", "guard": 0.0, "crew": 0.5, "helmet": 0.3, "bot": 0.0, "size": 1.35, "oruun": 0.0}},
 	"split": {"bg": "#050305", "amb": "#2b2428", "lamp": "#ffd9b0", "lamp_k": 0.62, "pool": "#ff7a3a1c", "hall": "#443a3a", "sun": 0.34, "grain": 0.2,
-		"crowd": {"plate": "scav", "guard": 0.0, "crew": 0.6, "helmet": 0.35, "bot": 0.0, "size": 1.0, "oruun": 0.0}},
+		"crowd": {"plate": "scav", "guard": 0.0, "crew": 0.6, "helmet": 0.35, "bot": 0.0, "size": 1.35, "oruun": 0.0}},
 	"liner": {"bg": "#050207", "amb": "#2a2029", "lamp": "#ffd2a8", "lamp_k": 0.62, "pool": "#ff4a6a1c", "hall": "#3a3040", "sun": 0.34, "grain": 0.18,
-		"crowd": {"plate": "nightblade", "guard": 0.0, "crew": 0.12, "helmet": 0.2, "bot": 0.0, "size": 1.0, "oruun": 0.06}}}
+		"crowd": {"plate": "nightblade", "guard": 0.0, "crew": 0.12, "helmet": 0.2, "bot": 0.0, "size": 1.35, "oruun": 0.06}}}
 ## Who is behind the table: their seat, table, clothes and head (folk.gd), and
 ## the room the table takes.
 const BOSS := {"slake": {"chair": "chair", "table": "table", "job": "chef", "seed": 11, "cloth": 5, "head": "7", "name": "Slake's table", "up": 7.0, "size": Vector2(98, 36)},
@@ -68,6 +68,9 @@ func pick_region(o: Dictionary, args: Array):
 	lamp_k = float(rs.lamp_k)
 	pool_col = Color(str(rs.pool))
 	kit = "den"
+
+func make_crowd(seed_: int):
+	return keep_hours(super(seed_), "lair")
 
 func make_plan() -> Dictionary:
 	var p: Dictionary = Plans.plan(lair)
@@ -133,6 +136,7 @@ func furnish(f: int):
 	wonders = Wonders.new(self, "lair:" + lair)
 	wonders.build()
 	_rail_spots(f)
+	seat_games("lair:" + lair)
 
 func _rail_spots(f: int):
 	var gr = FLOORS[f].grid

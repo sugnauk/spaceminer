@@ -1,17 +1,19 @@
 extends RefCounted
 ## Where the old machines and the pool tables stand: a few places in a few
 ## stations and cities (AT), one or two each, so that coming across one is a
-## find. They are put down once everything else is, off to one side: a machine
+## find; a pool table at each criminal base, and a corner of machines at the casino. They are put down once everything else is, off to one side: a machine
 ## with its back to a wall, a pool table where there is room to walk round it.
 ##
-## Used by station_deck.gd and planets/surface.gd: seat(), draw(), near(), use().
+## Used by deck_room.gd (seat_games()) and planets/surface.gd: seat(), draw(), near(), use().
 
 const Folk := preload("res://src/onfoot/folk.gd")
 const T := 24.0
-## [kind, where]: just there, in tiles from the corner of the station's bar.
+## [kind, where]: just there, in tiles from the corner of the station's bar (criminal bases and the casino: of its plan).
 const AT := {
 	"concord_prime": ["pool"], "kepler": [["rock", Vector2(8.5, 5.5)]], "crossroads": [["swarm", Vector2(8.5, 5.5)], "pool"], "free_port": ["pool", "haul"], "anvil": [["hull", Vector2(8.7, 3.4)]],
-	"city_gibbet": ["swarm", "pool"], "city_terra": ["rock"], "city_mercato": ["haul"], "city_keelhaven": ["hull"], "city_waymark": ["pool"]}
+	"city_gibbet": ["swarm", "pool"], "city_terra": ["rock"], "city_mercato": ["haul"], "city_keelhaven": ["hull"], "city_waymark": ["pool"],
+	"lair:kitchens": [["pool", Vector2(75.9, 20.7)]], "lair:split": [["pool", Vector2(40.8, 24.4)]], "lair:liner": [["pool", Vector2(91.6, 19.6)]],
+	"casino": [["swarm", Vector2(22.6, 30.1)], ["rock", Vector2(24.3, 30.1)], ["hull", Vector2(26.0, 30.1)]]}
 const APART := 14.0              # tiles from one to the next, at least
 const SOLID := {"pool": Vector2(56, 30), "haul": Vector2(26, 34), "": Vector2(17, 14)}
 const GLOW := {"swarm": Color(0.62, 0.45, 1.0), "rock": Color(0.5, 0.68, 1.0), "hull": Color(1.0, 0.45, 0.36), "haul": Color(0.4, 0.95, 0.88)}

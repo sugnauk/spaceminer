@@ -1,0 +1,12 @@
+{
+ "name": "vx_lab_press",
+ "voxel": 1.5,
+ "w": 112,
+ "h": 78,
+ "pad": 1,
+ "depth": 141,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

@@ -231,7 +231,7 @@ static func walk(room_, gr, place: String):
 	var same := on.keys().filter(func(t): return open.call(t.x, t.y) and gr.model(t.x, t.y) == "vx_int_dp_isle").size()
 	var stone := "vx_int_floor_walk" if same * 2 > on.size() else "vx_int_dp_isle"
 	if room_.kit == "hive":
-		stone = "vx_int_floor_walk_clan"
+		stone = "vx_int_floor_shop"      # hive_look.gd FLOORS
 	for t in on:
 		if open.call(t.x, t.y):
 			gr.tile[t.y * gr.w + t.x] = stone
@@ -260,7 +260,7 @@ func lay(gr, foot: Rect2):
 		return
 	var half: Vector2 = foot.size * 0.5 / room.T + Vector2(1.0, 1.0)
 	var mid: Vector2 = c + foot.get_center() / room.T
-	var stone := "vx_int_floor_walk_clan" if room.kit == "hive" else "vx_int_dp_isle"
+	var stone := "vx_int_floor_walk" if room.kit == "hive" else "vx_int_dp_isle"
 	for y in range(gr.h):
 		for x in range(gr.w):
 			var q := Vector2(x + 0.5, y + 0.5)

@@ -209,7 +209,7 @@ func test_station_identity():
 		var rs: Dictionary = FS.station(want)
 		ok(room.region == want and str(room.opts.get("sub", "")) == str(rs.sub), "%s's station wears the %s style" % [sys_key, want])
 		var k: String = str(rs.kit)
-		ok(room.sk("vx_int_floor_dark") == ("vx_int_floor_dark" + ("_" + k if k != "" else "")), "%s: its hall kit is %s" % [sys_key, k if k != "" else "plain steel"])
+		ok(room.sk("vx_int_floor_dark") == ("vx_hh_deck_00" if k == "hive" else "vx_int_floor_dark" + ("_" + k if k != "" else "")), "%s: its hall kit is %s" % [sys_key, k if k != "" else "plain steel"])
 		ok(room.place_name("a") != room.DISTRICTS.a.name or k == "white", "%s: its districts go by its own names (%s)" % [sys_key, room.place_name("a")])
 		var closed_ok := true
 		for z in range(I.ZONES.size()):

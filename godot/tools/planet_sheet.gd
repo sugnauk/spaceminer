@@ -45,6 +45,7 @@ func _initialize():
 		var m: ShaderMaterial = hd.material
 		m.set_shader_parameter("body", 0.86)
 		m.set_shader_parameter("tilt", tilt)
+		m.set_shader_parameter("face_k", 0.8 if close else 1.0)     # planet_view.gd FACE_K
 		m.set_shader_parameter("lights", 0.8)
 		m.set_shader_parameter("ring_in", 50.0)
 		m.set_shader_parameter("ring_out", 51.0)

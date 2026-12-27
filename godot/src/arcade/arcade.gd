@@ -14,6 +14,8 @@ const Hull := preload("res://src/arcade/hull.gd")
 const Haul := preload("res://src/arcade/haul.gd")
 const PoolTable := preload("res://src/arcade/pool_table.gd")
 const Machine := preload("res://src/arcade/machine.gd")
+const HomeReels := preload("res://src/casino/home_reels.gd")
+const Decor := preload("res://src/stations/decor.gd")
 const GAMES := {
 	"swarm": {"script": Swarm, "name": "Swarm Watch", "model": "vx_ar_swarm", "body": Color("#2a2148"), "trim": Color("#a07cff"), "other": Color("#5fe08a"), "dark": Color("#070812"),
 		"badge": Swarm.PICS.mite[0], "par": 3600},
@@ -24,6 +26,8 @@ const GAMES := {
 	"haul": {"script": Haul, "name": "Long Haul", "model": "vx_ar_haul", "body": Color("#4a3324"), "trim": Color("#3fb8b0"), "other": Color("#ffce5c"), "dark": Color("#080b14"),
 		"badge": Haul.HEAD, "par": 2400}}
 const NAMES := ["DAG", "ROOK", "MIRA", "TOVE", "OSK", "PELL", "JUNO", "HOB", "SELA", "KIT", "VEX", "BRAM", "NIX", "ODA", "FINN", "LUX"]
+const PIECES := {"reel_home": "reels", "arcade_home": "swarm", "pool_home": "pool"}      # what you can put in your base or ship (stations/decor.gd) -> what you play at it
+const REACH := 20.0              # from its edge
 const KEEP := 6                  # how many a list holds
 
 var g
@@ -82,6 +86,23 @@ func title(kind: String) -> String:
 
 func screen(kind: String, place: String) -> Control:
 	return PoolTable.new(g, place) if kind == "pool" else Machine.new(g, kind, place)
+
+## The piece you placed that you stand at, as a thing to use, or null (as broadside/table.gd near()).
+func near(ui, p: Vector2):
+	if ui == null or ui.active or not ui.here():
+		return null
+	for e in g.decor.st().placed:
+		if not PIECES.has(str(e.key)) or not ui.mine(e):
+			continue
+		var r := Decor.solid(e, ui.tiles_of(e))
+		if r.grow(REACH).has_point(p):
+			var k: String = PIECES[e.key]
+			return {"kind": "play", "p": r.get_center(), "game": k, "label": "Play " + (str(g.casino.GAMES.reels.name) if k == "reels" else title(k).to_lower() if k == "pool" else title(k))}
+	return null
+
+## The screen of a piece at home. The reels there run on tokens, not money.
+func at_home(k: String) -> Control:
+	return HomeReels.table(g) if k == "reels" else screen(k, "home")
 
 ## Dev: straight to a machine or a table (-- --demo --arcade [game or pool]).
 func dev_open(args: PackedStringArray):

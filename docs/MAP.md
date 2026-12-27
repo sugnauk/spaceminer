@@ -36,6 +36,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `prison`
 - `deadweight` (the Clans' mine prison: headframe, cage, rails, carts, timber, rock, scale, debt book; `vx_dw_*`, beside the old wreck pieces of that name)
 - `vharr_larder` (the Vharr prison: wax cells, feeder, scent glands, vat, the creature `vx_vl_double*`, tendons, scent glass; `vx_vl_*`, goes with `vharr_nest`)
+- `hive_halls` (what the Vharr's own halls are made of: walls, floors, shops, food, seats `vx_hh_*`; their fleet's pieces without the purple `vx_hh_md_*`, lift doors `vx_hh_lf_*`; goes with `hive_look.gd`)
 - `cargo` (all crates that move, cargo pods, cargo and loader drones, loader robot)
 - `freight` (the towed containers and the freight yard)
 - `base_depth` (base, hangar and claim depth)
@@ -79,6 +80,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `day_shift` (the CLOSED board, dock crates and pallet)
 - `contract_hub` (contract hub screens, hologram table, consoles)
 - `spacedock` + `station_bodies` (stations from space)
+- `station_walls` (raises those bodies: storeys, terraces, deep hulls, dock keels, name signs; all of them)
 - `station_towers` (towers of single stations, on deck and from space)
 - `station_plans` (the decks inside, cut from those bodies) + `station_layouts` (each station's own layout, by hand) + `station_marks` (landmarks, trams and housing inside)
 - `station_stores` (the big gun and armour halls of a station: floors, walls, the rifle in pieces, track, robot arms)
@@ -233,7 +235,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `stations/kith_desk.gd` (stills: `tools/kith_shot.gd`)
 - crowd life in `station_crowd.gd`
 - what crowds say about you in `crowd_talk.gd`
-- their days in `routines.gd` + `day_shift.gd`
+- their days in `routines.gd` + `day_shift.gd`; decks that are no station (casino, criminal bases, freight line, motherships): `deck_day.gd`
 - `art/voxel/pipeline/fine_oruun.py` (their ships Cantor and Chorale), `ship_decks_oruun.py` + `stations/ship_decks_oruun.gd` (inside them); in traffic through `factions/kith_ships.gd`
 
 ## The Thessil
@@ -420,6 +422,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - heists (break-ins planned there: way in, crew, the bank)
 - casino_heist (`g.bigjob`: the heist on the Perihelion, planned at the Last Call; its money, stages, stills `godot/tools/heist_shot.gd`); below: `stations/casino_vault`, up in the hall: `stations/casino_watch`; models `art/voxel/pipeline/casino_vault.py` (vx_cav_*)
 - crew_work (`g.crewwork`: four jobs for each crew, the last a big one; Lantern hunting you; stills `godot/tools/ladder_shot.gd`); its two big places on foot: `stations/drug_vault`, `stations/burn_room`, over `stations/pallet_job` (goods on pallets, robots, the dock) and `stations/inside_job` (staff, passes; the casino's too); models `art/voxel/pipeline/heist_rooms.py` (vx_hr_*)
+- drug_lab (`stations/drug_lab`: "Hit the lab", four drug labs of six rooms: grow tunnels, dead freighter farm, salt kitchen, rush works; key, bosses, prisoners, robots, burning it; the job is `hit_lab` in `careers/blackmarket`); models `art/voxel/pipeline/lab_rooms.py` (vx_lab_*), stills `godot/tools/lab_shot.gd`, tests `labs`
 - records_job → `records` (after a prison break: the job that deletes your Concord file or burns your page in the Clans' debt book, or smashes the glass that keeps your scent)
 - special_cargo → `special` (unstable ore, live animals, reactor cores: `KINDS`, cargo contract twists that ask for careful flying)
 - refinery (refining ore at a station: `WAYS`, batches)
@@ -628,6 +631,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - decor + decor_mode (decorating your ship) + base_decor (the same in your home base)
 - keepsakes (the special only one station sells: `ITEMS`, a row per system) + station_ads → `room.ads` (its painted banners on the house fronts)
 - hall_adverts (adverts, news and graffiti under a roof and along the tube)
+- hive_look (Vharr places: which grown piece stands in for each hall piece, shop names, the one human shop, the Vharr trader)
 - ship_layout
 - site_layout + site_furnish
 - site_art + dead_plans (mission sites drawn by hand: the kit, and the six deserted stations)
@@ -715,6 +719,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - orbit (roulette), redline (blackjack), meteors (craps), reels (slots): the rules alone, no scene
 - table (what every game has: the room, the cloth, dealer, your hand, chips, credits, buttons, touch) + orbit_table, redline_table, meteors_table, reels_table
 - the games are played at their tables in the hall (`stations/casino_deck` `play_at()`); chips, dice, ball, lever: `art/voxel/pipeline/casino_bits.py`
+- night_out (`g.casino.night`: the captain at the tables today, crew who ask to go); home_reels (the reel machine you can buy, on tokens)
+- its guests `stations/casino_crowd`, their hours `stations/deck_day` (kind `casino`), music `house` in `tools/score_places.py`
 - space (`g.casino.space`: where the Perihelion hangs in Ember Verge, its dock, lights and guests)
 - aboard: `stations/casino_deck` + `casino_plans`; models `art/voxel/pipeline/casino.py` (hall), `casino_out.py` (from space); stills `godot/tools/casino_table_shot.gd` (tables), `casino_shot.gd` (hall), `space_tour.gd` stops `casino`, `casino_quay`
 

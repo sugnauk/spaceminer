@@ -111,6 +111,8 @@ func list(cat: String) -> Array:
 				var job: Dictionary = g.crewwork.LADDER[c].jobs[3]
 				for w in g.crewwork.WAYS[job.k]:
 					out.append(["%s:%s" % [job.k, w], "%s: %s" % [job.name, str(g.crewwork.WAYS[job.k][w].name).to_lower()]])
+			for k in g.bmarket.LABS:
+				out.append(["druglab:" + k, "Hit the lab: %s" % str(g.bmarket.LABS[k][0])])
 			for id in g.yards.PLACES:
 				out.append(["line:" + id, "Old freight line: %s" % str(g.line.STATIONS[id].name)])
 			for id in g.dens.DENS:
@@ -456,6 +458,13 @@ func _place(key: String) -> bool:
 			var c := "cinder_hand" if kind == "drug_vault" else "lantern"
 			g.crewwork.st().step[c] = maxi(3, g.crewwork.step(c))
 			var m: Dictionary = g.crewwork.make(c, id)
+			g.ground.st().active = m
+			_travel(int(m.wi))
+			return g.ground.board()
+		"druglab":
+			var r := RandomNumberGenerator.new()
+			r.randomize()
+			var m: Dictionary = g.bmarket.offer(r, "hit_lab", true, {"lab": id})
 			g.ground.st().active = m
 			_travel(int(m.wi))
 			return g.ground.board()

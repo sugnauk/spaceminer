@@ -39,6 +39,7 @@ const STANDS := [Vector2(31.7, 7.2), Vector2(31.7, 9.4), Vector2(31.7, 11.6), Ve
 const GIANTS_AT := [Vector2(1.9, 3.4), Vector2(1.9, 5.9), Vector2(1.9, 8.4), Vector2(1.9, 10.9), Vector2(1.9, 13.4), Vector2(1.9, 15.9)]
 const CASES := [[Vector2(16.4, 15.0), "deep"], [Vector2(20.4, 15.0), "relics"], [Vector2(24.4, 15.0), "oruun"], [Vector2(28.4, 15.0), "thessil"]]
 const FLAGS_AT := [Vector2(28.7, 0.2), Vector2(30.4, 0.2), Vector2(32.1, 0.2)]
+const PLACES_AT := [Vector2(28.0, 6.9), Vector2(28.0, 9.45), Vector2(29.8, 5.7)]      # Data.PLACES, in order
 const DESK := Vector2(30.2, 2.6)
 ## The walk: once round the stage.
 const WALK := Rect2(8.8, 5.6, 17.0, 6.8)
@@ -131,6 +132,10 @@ func build():
 		room.add_prop(nm("stand"), at(q.x, q.y), 0, 0.0, Vector2(28, 22))
 		_exhibit("specials", at(q.x - (1.0 if q.x > 17.0 else -1.0), q.y), room.solids[-1])
 		room.cosy.append([at(q.x, q.y), T * 1.3, Color(1.0, 0.9, 0.75), 0.9])
+	for q in PLACES_AT:
+		room.add_prop(nm("stand"), at(q.x, q.y), 0, 0.0, Vector2(28, 22))
+		_exhibit("places", at(q.x - 1.0, q.y), room.solids[-1])
+		room.cosy.append([at(q.x, q.y), T * 1.5, Color(1.0, 0.9, 0.75), 0.9])
 	for q in GIANTS_AT:
 		room.solids.append(Rect2(at(q.x, q.y) - Vector2(28, 19), Vector2(56, 38)))
 		_exhibit("giants", at(q.x + 1.6, q.y), room.solids[-1])
@@ -316,6 +321,17 @@ func draw(v):
 		if room.visible_at(p, 50.0, 40.0) and has("specials", Data.SPECIALS[i]):
 			v.put(m, p, 0.0, 1.0, Color(0, 0, 0, 1), 9.0 * V, p.y + 0.3)
 			Keepsakes.put_part(v, m, p, 0.0, 1.0, Color(0, 0, 0, 1), 9.0 * V, p.y + 0.3, t)
+	var places: Array = Data.PLACES.keys()
+	for i in range(places.size()):
+		var p := at(PLACES_AT[i].x, PLACES_AT[i].y)
+		if not room.visible_at(p, 50.0, 40.0) or not has("places", places[i]):
+			continue
+		var m := str(Data.PLACES[places[i]].model)
+		var s = v.sprite(m)
+		if s == null:
+			continue
+		var d := Voxel.dims(s)
+		v.put(m, p, 0.0, minf(26.0 / maxf(d.x, d.y), 1.0), Color(0, 0, 0, 1), 9.0 * V, p.y + 0.3)
 	var kinds: Array = g.giants.KINDS.keys()
 	for n in range(mini(kinds.size(), GIANTS_AT.size())):
 		var p := at(GIANTS_AT[n].x, GIANTS_AT[n].y)

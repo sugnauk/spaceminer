@@ -1870,6 +1870,8 @@ func update_near():
 	near = reach.nearest(player.p, float(player.face))
 	if near == null:
 		near = g.broadside.near(decor_ui, player.p)
+	if near == null:
+		near = g.arcade.near(decor_ui, player.p)
 	if mates != null and not bool(player.get("moving", false)):      # somebody closer than the thing beside them
 		var m = mates.near(player.p)
 		if m != null and (near == null or m.has("who") and str(near.kind) == "cards" or (m.p as Vector2).distance_to(player.p) < (near.p as Vector2).distance_to(player.p)):
@@ -2010,6 +2012,8 @@ func interact():
 			open_modal(preload("res://src/stations/armour_bench.gd").new(g, self))
 		"tank":
 			open_modal(FishTank.TankPanel.new(g, self))
+		"play":
+			open_modal(g.arcade.at_home(str(s.game)))
 		"cards":
 			open_modal(CardTable.Board.new(g, self))
 		"curator":
