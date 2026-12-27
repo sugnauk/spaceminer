@@ -27,10 +27,39 @@ static func plan() -> Dictionary:
 	var a := Grid.new(W, H)
 	var p := {"shops": {"bar": [0, 92, 31]}, "marks": [], "lights": [], "lamps": []}
 	_floor(a)
+	_edges(a)
 	_marks(p)
 	p["lifts"] = [{"id": "berth", "fl": 0, "x": 52.0, "y": 44.4, "to": -1, "label": "YOUR BERTH", "sign": "▼ YOUR BERTH"}]
 	p["floors"] = [{"id": "deck", "name": "THE PERIHELION", "lv": 1, "crowd": 108, "sub": "Orbit · Redline · Meteors · Ore Reels", "grid": a}]
 	return p
+
+const EDGE := "vx_cas_edge_"
+const AROUND := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, 1), Vector2i(-1, -1)]
+
+static func marble(model: String) -> bool:
+	return model == MARBLE or model.begins_with(EDGE)
+
+## Where the marble meets carpet on the same level, it takes a dressed edge: a
+## bit for each side (north, east, south, west: 1 2 4 8) and each corner that
+## only touches (16 32 64 128).
+static func _edges(a):
+	var soft := func(x: int, y: int, lv: float) -> bool:
+		if x < 0 or y < 0 or x >= W or y >= H or a.at(x, y) == Grid.VOID:
+			return false
+		var m := str(a.model(x, y))
+		return (m.begins_with(CARPET) or m == RUNNER) and is_equal_approx(a.za[y * W + x], lv)
+	for y in range(H):
+		for x in range(W):
+			if a.at(x, y) == Grid.VOID or str(a.model(x, y)) != MARBLE:
+				continue
+			var lv: float = a.za[y * W + x]
+			var mask := 0
+			for i in range(8):
+				var d: Vector2i = AROUND[i]
+				if soft.call(x + d.x, y + d.y, lv) and (i < 4 or (mask & ((1 if d.y < 0 else 4) | (2 if d.x > 0 else 8))) == 0):
+					mask |= 1 << i
+			if mask > 0:
+				a.tile[y * W + x] = EDGE + str(mask)
 
 static func _carpet(x: int, y: int) -> String:
 	return CARPET + str((x + y) % 2)

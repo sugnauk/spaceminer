@@ -291,25 +291,25 @@ func text() -> String:
 		"line", "ram":
 			return "Get off its line. Sometimes it only pretends to go" if hold > 0.0 else "It's coming up under you. Get off its line!"
 		"leap":
-			return "It's right under you: keep moving, and roll as it comes up"
+			return "It's right under you: keep moving, and slide as it comes up"
 		"spit":
 			return "Its beak is open: shoot its eyes, or feed it a grenade"
 		"frost":
-			return "Roll through the cold as it comes round. Its beak is open"
+			return "Slide through the cold as it comes round. Its beak is open"
 		"snap":
-			return "Its beak: roll as it strikes"
+			return "Its beak: slide as it strikes"
 		"slap":
 			return "One arm, the other, then both"
 		"crush":
-			return "It's coming down on you: get away, then roll through the ring"
+			return "It's coming down on you: get away, then slide through the ring"
 		"arms":
 			match move:
 				"burst":
 					return "They come up under you to a beat: keep moving, and learn it"
 				"pound":
-					return "Roll through each ring as it reaches you, or stand on a thick floe"
+					return "Slide through each ring as it reaches you, or stand on a thick floe"
 				"sweep", "sweep_back":
-					return "Roll through the arm as it comes round" + (". It comes back" if move == "sweep_back" else "")
+					return "Slide through the arm as it comes round" + (". It comes back" if move == "sweep_back" else "")
 				"cage":
 					return "They fall one after another: keep off the middle"
 	if h.phase == "last":

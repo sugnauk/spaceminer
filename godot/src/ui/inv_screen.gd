@@ -493,7 +493,7 @@ func stats_block(v: VBoxContainer, w: float):
 		["Armour", "%d%%" % int(round(p.armour_cut() * 100.0)), p.armour_cut() / 0.6, Color("#4aa8ff")],
 		["Shield", "%d" % int(p.max_shield()), p.max_shield() / 100.0, ui.C_CYAN],
 		["Speed", "%d%%" % int(round(p.suit_speed() * 100.0)), p.suit_speed() / 1.2, ui.C_ACC],
-		["Roll", str(roll.name), float(roll.far) / float(Rolls.KINDS.light.far), ui.C_ACC],
+		["Slide", str(roll.name), float(roll.far) / float(Rolls.KINDS.light.far), ui.C_ACC],
 		["Backpack", "%d / %d" % [lo.used(), lo.capacity()], float(lo.used()) / float(maxi(1, lo.capacity())), ui.C_DIM if lo.free_slots() >= 0 else ui.C_BAD]]
 	var strip := HBoxContainer.new()
 	strip.custom_minimum_size = Vector2(w, 0)

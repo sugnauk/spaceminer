@@ -26,6 +26,7 @@ const DEALER := {"redline": Vector2(0, -19), "dice": Vector2(0, -32), "bets": Ve
 const PLAYS := {"orbit": ["orbit", Vector2(200, 150)], "redline": ["redline", Vector2(94, 44)], "dice": ["meteors", Vector2(120, 44)],
 	"reel": ["reels", Vector2(8, 36)], "house": ["broadside", Vector2(50, 30)]}
 const AROUND := 30.0
+const UP_GLASS := 72.0             # how high the balcony stands (casino_plans.gd UP * 2)
 const MINE := {"orbit": Vector2(0, 152), "redline": Vector2(0, 40), "meteors": Vector2(8, 35), "reels": Vector2(0, 26)}     # your own place at each, always free
 const CLOTH := Vector2(0, 104)            # where the bets for the great wheel go down, from its middle
 const SIGNS := {"bar": ["THE AFTERGLOW", "Bar · something cold beside a star"]}
@@ -34,12 +35,20 @@ const STOOL := 5.0                # how much higher than a chair one sits on a s
 const BOOTH := [[Vector2(-22, -1), 0.0], [Vector2(22, -1), PI], [Vector2(-11, -15), 1.0], [Vector2(11, -15), PI - 1.0]]
 const LIFT := 24.0                # s the band is on its feet after a big win
 const TALK_R := 90.0
+## Gala night (casino/night_out.gd): what goes up, in tiles, and the fireworks past the window.
+const STRINGS := [Vector2(60, 37.2), Vector2(60, 46.6), Vector2(36.5, 31.0), Vector2(83.5, 31.0), Vector2(60, 6.6), Vector2(41.0, 20.0), Vector2(79.0, 20.0)]
+const BANNERS := [Vector2(56.6, 42.6), Vector2(63.4, 42.6), Vector2(51.6, 4.0), Vector2(68.4, 4.0), Vector2(33.8, 29.6), Vector2(86.2, 29.6), Vector2(50.0, 14.0), Vector2(70.0, 14.0)]
+const BURSTS := ["#e8203c", "#c0309a", "#0f9c8c", "#2f62e0", "#e8660f"]      # deep, to show against the star
+const EVERY_BURST := 0.45          # s between two of them
+const BURNS := 2.2                 # s one lasts
 
 var tables: Array = []          # {id, p, r: where it can be played from, seat: the spot at it, for one player only}
 var folk: Array = []            # those who work here: {p, who, face}
 var crew: Array = []            # yours, at the tables: {c, line, spot, said}
 var band := 0.0                 # s the band goes on celebrating
 var at_table = null             # the game you sit at (casino/table.gd)
+var gala := false               # tonight is gala night
+var sparks: Node2D              # its fireworks, under the floor and over the star
 var watch                       # the heist, up here (casino_watch.gd)
 var star: ColorRect
 var under: Node2D               # dark behind the floor, or the star shines through its joints
@@ -48,7 +57,7 @@ func pick_region(o: Dictionary, args: Array):
 	super(o, args)
 	rs = rs.duplicate()
 	rs.merge(LOOK, true)
-	rs["sub"] = "Under the star · credits only"
+	rs["sub"] = "Gala night · credits only" if gala else "Under the star · credits only"
 	lamp_col = Color(str(rs.lamp))
 	lamp_k = float(rs.lamp_k)
 	pool_col = Color(str(rs.pool))
@@ -58,6 +67,7 @@ func make_plan() -> Dictionary:
 	return Plans.plan()
 
 func setup(game, o := {}):
+	gala = game.casino.night.gala(game.captains.now())
 	super(game, o)
 	star = ColorRect.new()
 	star.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -73,6 +83,12 @@ func setup(game, o := {}):
 	world.move_child(under, 0)
 	add_child(star)
 	move_child(star, sky.get_index() + 1)
+	if gala:
+		sparks = Node2D.new()
+		sparks.show_behind_parent = true
+		sparks.draw.connect(_draw_sparks)
+		world.add_child(sparks)
+		world.move_child(sparks, 0)
 	watch = Watch.new(self)
 	_seat_crew()
 
@@ -131,7 +147,22 @@ func furnish(f: int):
 		_place(str(m[0]), at(f, m[1], m[2]), int(m[3]) if m.size() > 3 else 0)
 	for l in deck.lamps:
 		lamp(at(f, l[0], l[1]))
+	if gala:
+		_dress(f)
 	seat_games("casino")
+
+func _dress(f: int):
+	for q in STRINGS:
+		var p := at(f, q.x, q.y)
+		add_prop("vx_cas_gala_string", p, HALL_SLOT, 0.0, Vector2(72, 8))
+		for s in [-32.0, 32.0]:
+			solids.append(Rect2(p + Vector2(s - 3, -3), Vector2(6, 6)))
+		glow(p, 70.0, Color(1.0, 0.74, 0.4, 0.34))
+	for q in BANNERS:
+		var p := at(f, q.x, q.y)
+		add_prop("vx_cas_gala_banner", p, HALL_SLOT, 0.0, Vector2(22, 8))
+		solids.append(Rect2(p - Vector2(5, 4), Vector2(10, 8)))
+		glow(p, 36.0, Color(1.0, 0.4, 0.36, 0.3))
 
 func shop_sign(z: int) -> Array:
 	return SIGNS.get(str(Items.ZONES[z].id), super(z))
@@ -299,6 +330,8 @@ func _process(dt: float):
 		return
 	watch.step(dt)
 	_music(dt)
+	if sparks != null:
+		sparks.queue_redraw()
 	for q in crew:
 		if not q.said and modal == null and (player.p as Vector2).distance_to(q.spot.p) < TALK_R:
 			q.said = true
@@ -323,14 +356,35 @@ func _music(dt: float):
 	if str(sc.on_stage) == "":
 		sc.stage("house")
 	if str(sc.on_stage) == "house":
-		sc.stage_to = 1 if band > 0.0 else 0
+		sc.stage_to = 1 if band > 0.0 or gala else 0
 
 func _draw_under():
 	var gr = FLOORS[0].grid
 	for y in range(gr.h):
 		for x in range(gr.w):
 			if gr.at(x, y) != Grid.VOID:
-				under.draw_rect(Rect2(Vector2(x, y) * T - Vector2(0, gr.za[y * gr.w + x] * vox.view_tan), Vector2(T, T)), Color("#1b2038") if str(gr.model(x, y)) == Plans.MARBLE else Color("#430f16"))
+				under.draw_rect(Rect2(Vector2(x, y) * T - Vector2(0, gr.za[y * gr.w + x] * vox.view_tan), Vector2(T, T)), Color("#1b2038") if Plans.marble(str(gr.model(x, y))) else Color("#430f16"))
+
+## Bursts past the great window: each worked out from its number, so none is kept.
+func _draw_sparks():
+	var high: float = UP_GLASS * vox.view_tan
+	var last := int(t / EVERY_BURST)
+	for k in range(maxi(0, last - int(BURNS / EVERY_BURST)), last + 1):
+		var age := t - k * EVERY_BURST
+		if age > BURNS:
+			continue
+		var h := hash(["burst", k])
+		var c := at(0, 34.0 + float(h % 53), -2.2 + float((h >> 8) % 25) * 0.1) - Vector2(0, high)
+		var col := Color(str(BURSTS[(h >> 16) % BURSTS.size()]))
+		var fade := 1.0 - age / BURNS
+		var far := 26.0 + float((h >> 20) % 30)
+		for i in range(30):
+			var dir := Vector2.from_angle(i * TAU / 30.0 + float(h % 7) * 0.1)
+			var reach := far * (1.0 - 0.28 * float(i % 3))
+			var p := c + dir * reach * (1.0 - exp(-age * 3.2)) + Vector2(0, 9.0 * age * age)
+			var tail := c + dir * reach * (1.0 - exp(-maxf(0.0, age - 0.14) * 3.2)) + Vector2(0, 9.0 * age * age)
+			sparks.draw_line(tail, p, Color(col, fade * 0.8), 2.0)
+			sparks.draw_rect(Rect2(p - Vector2(1.6, 1.6), Vector2(3.2, 3.2)), Color(col, minf(1.0, fade * 1.6)))
 
 func draw_more(v):
 	if watch != null:

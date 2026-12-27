@@ -273,7 +273,7 @@ func text() -> String:
 	if ride.going():
 		match ride.act_:
 			"shake", "shake_two":
-				return "It's about to shake itself: roll, or get to the spine"
+				return "It's about to shake itself: slide, or get to the spine"
 			"lean":
 				return "It's leaning over: walk uphill"
 			"spit":
@@ -299,19 +299,19 @@ func text() -> String:
 		"charge":
 			return "Get out of its line!"
 		"stamp":
-			return "Roll through the ring as it reaches you"
+			return "Slide through the ring as it reaches you"
 		"tread":
 			return "It stamps to a beat: keep moving, and learn it"
 		"hook":
-			return "Its horns come round, and then back: roll through them"
+			return "Its horns come round, and then back: slide through them"
 		"whip":
-			return "Its tail is coming right round: roll through it"
+			return "Its tail is coming right round: slide through it"
 		"rake":
 			return "Stand between the cracks, or behind a rock"
 		"shake", "sap":
 			return "Its back is open while it spits: shoot the glowing spine" if st == "sap" else "Stones off its back: keep moving. They're cover later"
 		"drop":
-			return "It's coming down on you: get out from under it, then roll through the ring"
+			return "It's coming down on you: get out from under it, then slide through the ring"
 		"roar":
 			return "It's roaring: aim for its open mouth, or get behind a rock"
 	if open() > 0.4:

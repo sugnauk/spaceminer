@@ -1,11 +1,12 @@
 {
  "name": "vx_ld_fairweather_chair",
  "voxel": 1.5,
- "w": 34,
- "h": 28,
+ "w": 54,
+ "h": 42,
  "pad": 1,
- "depth": 54,
+ "depth": 105,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

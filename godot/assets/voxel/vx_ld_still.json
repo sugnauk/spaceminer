@@ -1,11 +1,39 @@
 {
  "name": "vx_ld_still",
  "voxel": 1.5,
- "w": 64,
- "h": 36,
+ "w": 120,
+ "h": 47,
  "pad": 1,
- "depth": 50,
+ "depth": 56,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_ld_still",
+   0.0,
+   -3.375,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_ld_still_c1",
+   -13.125,
+   -4.5,
+   39.75,
+   0.0005
+  ],
+  [
+   "vx_ld_still_c2",
+   22.5,
+   -4.5,
+   39.75,
+   0.001
+  ]
+ ],
+ "whole": [
+  120,
+  56
+ ]
 }
