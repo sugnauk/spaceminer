@@ -38,6 +38,8 @@ const ELBOW := 18.5
 const HAND := 11.5
 const LEG_Y := 3.5
 const ARM_Y := 7.5
+const SLING := Vector3(-7.0, 0.0, 21.0)       # the middle of a gun on your back
+const SLING_TURN := -1.0
 const BIG := 40.0
 const STRETCH := 1.32             # how much longer a leg or an arm may get to reach: the joints overlap that far
 
@@ -88,6 +90,10 @@ static func joints(q: Dictionary) -> Dictionary:
 	var neck := waist + cb * Vector3(0, 0, NECK - WAIST)
 	var o := {"hips": [Vector3(0, 0, HIP), hip, hb], "chest": [Vector3(0, 0, WAIST), waist, cb],
 		"head": [Vector3(0, 0, NECK), neck, euler(g.call("look"), g.call("nod"), 0.0)]}
+	# a long gun on your back swings flat across it as you lie back, or its
+	# barrel would go through the floor
+	var flat := smoothstep(0.05, 0.45, -float(g.call("clean")))
+	o.sling = [SLING, waist + cb * (SLING + Vector3(2.5, 0, 5) * flat - Vector3(0, 0, WAIST)), cb * Basis(Vector3(1, 0, 0), SLING_TURN * flat)]
 	for s in [-1, 1]:
 		var k := "r" if s > 0 else "l"
 		var pitch: float = g.call("p" + k)
@@ -162,6 +168,7 @@ static func joint(v, from: int, marks: Dictionary, p: Vector2, face: float, z: f
 		elif k != "hips":
 			mid = at - (o[k][2] as Basis).z * 3.0
 		near[k] = v.near(world * mid)
+	near.sling = near.chest
 	near.head = maxf(near.head, near.chest + 0.01) if near.head > near.chest - 6.0 else near.head
 	var keep: Array = v.queue.slice(from)
 	v.queue.resize(from)
