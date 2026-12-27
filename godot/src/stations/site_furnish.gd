@@ -52,6 +52,7 @@ const KINDS := {
 	"workings": [[["vx_int_clut_pipes", 34, 9], ["vx_int_clut_canisters", 14, 12]], [["vx_pr_ore_cart", 18, 12, true], ["vx_int_clut_sacks", 18, 14]], 1.4],
 	"shaft": [[["vx_int_clut_pipes", 34, 9], ["vx_int_clut_cables", 16, 14], ["vx_int_clut_pipes", 34, 9]], [["vx_pr_floodlight", 10, 10]], 1.0],
 	"command": [[["vx_int_screen", 66, 5], ["vx_int_terminal", 8, 8], ["vx_int_screen", 66, 5]], [["vx_int_holo_globe", 24, 24]], 1.1],
+	"field": [[], [], 0.0],           # in front of a gun nest: _field()
 }
 
 ## Low things to vault and tuck in behind, a long one and a square one in each
@@ -107,6 +108,8 @@ static func clear(d, p: Vector2, sz: Vector2, keep: Array, gap := -1.0, wall := 
 	if gap < 0.0:
 		gap = T * 1.1
 	var box := Rect2(p - sz * 0.5, sz)
+	if d.get("rides") != null and d.rides.crosses(box):
+		return false
 	for c in [box.position, box.end, Vector2(box.position.x, box.end.y), Vector2(box.end.x, box.position.y), box.get_center()]:
 		if not d.floor_at(c):
 			return false
@@ -164,6 +167,10 @@ static func room(d, i: int, theme: String, rng: RandomNumberGenerator):
 	var keep := keep_out(d, i)
 	var lk := look(theme)
 	var area := r.size.x * r.size.y
+	if kind == "field":
+		_field(d, r)
+		return
+	var rails: bool = theme == "cave" and i == tram_room(d) and _tram(d, i, keep)
 	# along the back (north) wall, left to right with gaps
 	var x := float(r.position.x) * T + T * rng.randf_range(0.8, 2.0)
 	var wall: Array = spec[0]
@@ -219,6 +226,10 @@ static func room(d, i: int, theme: String, rng: RandomNumberGenerator):
 					xb += T * 2.4
 	# floor pieces scattered (away from walls)
 	var floor_pcs: Array = spec[1]
+	if rails:
+		floor_pcs = floor_pcs.filter(func(q): return q[0] != "vx_pr_ore_cart")
+	elif kind == "office" and theme == "facility" and _desks(d, r, keep):
+		floor_pcs = []
 	for k in range(floor_pcs.size() + (area / 120 if not floor_pcs.is_empty() else 0)):
 		var pc: Array = floor_pcs[k % floor_pcs.size()]
 		var sz := Vector2(float(pc[1]), float(pc[2])) * V
@@ -246,6 +257,111 @@ static func room(d, i: int, theme: String, rng: RandomNumberGenerator):
 		var cx := (k % cols + 0.5) / float(cols)
 		var cy := (k / cols + 0.5) / float(maxi(1, r.size.y / 9))
 		d.lamps.append(Vector2((r.position.x + r.size.x * cx) * T, (r.position.y + r.size.y * cy) * T))
+
+# --------------------------------------- rooms you cross by going over things
+
+## Own dice, so the rest of a site stays where it was.
+static func _dice(d, what: String) -> RandomNumberGenerator:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([int(d.mission.get("seed", 0)), what])
+	return dice
+
+## A gun nest's ground: rows of sandbags a dash apart, each across the gaps of
+## the one before, and a few posts tall enough to stand behind. The gun is at
+## the north end, its sides left open (site_bunker.gd).
+static func _field(d, r: Rect2i):
+	var T: float = d.T
+	var dice := _dice(d, "field")
+	var mid := (r.position.x + r.size.x * 0.5) * T
+	var y := (r.position.y + 2.9) * T
+	var row := 0
+	while y < (r.end.y - 0.9) * T:
+		var x := (r.position.x + (1.6 if row % 2 == 0 else 3.3)) * T
+		while x < (r.end.x - 1.4) * T:
+			var p := Vector2(x + dice.randf_range(-5, 5), y + dice.randf_range(-4, 4))
+			if dice.randf() < 0.2 and absf(p.x - mid) > T * 1.5:       # none in front of the gun
+				put(d, "vx_vr_post", p, Vector2(18, 14), 1)
+			else:
+				put(d, "vx_int_low_bunker_0", p, LOW[0], 2)
+			x += T * 3.4
+		y += T * 2.4
+		row += 1
+	d.lamps.append(Vector2(r.position.x + r.size.x * 0.25, r.position.y + r.size.y * 0.6) * T)
+	d.lamps.append(Vector2(r.position.x + r.size.x * 0.75, r.position.y + r.size.y * 0.6) * T)
+
+## The room of a hideout its ore carts run through: the biggest of its
+## diggings, or of the rest where it has none.
+static func tram_room(d) -> int:
+	var best := -1
+	var most := 0
+	for i in range(d.rooms.size()):
+		if i == d.start_room or i == d.goal_room:
+			continue
+		var a: int = (d.rooms[i] as Rect2i).get_area() + (10000 if d.site_kind(i) == "mine" else 0)
+		if a > most:
+			most = a
+			best = i
+	return best
+
+## Rails across room i where the floor runs furthest, clear of its doorways and
+## its middle. One cart rolls, the others stand till somebody shoves them.
+static func _tram(d, i: int, keep: Array) -> bool:
+	var T: float = d.T
+	var r: Rect2i = d.rooms[i]
+	var best := Rect2()
+	for k in range(4, r.size.y * 2 - 3):
+		var y := (r.position.y + k * 0.5) * T
+		var from := INF
+		for x in range(r.position.x - 4, r.end.x + 5):
+			var c := Vector2((x + 0.5) * T, y)
+			var ok := x < r.end.x + 4
+			for dy in [-1.3, 0.0, 1.3]:
+				ok = ok and d.floor_at(c + Vector2(0, dy * T))
+			for q in keep:
+				ok = ok and not (q as Rect2).grow(-T * 0.9).intersects(Rect2(c - Vector2(T * 0.5, 14), Vector2(T, 28)))
+			if ok and from == INF:
+				from = x * T
+			elif not ok and from != INF:
+				if x * T - from > best.size.x:
+					best = Rect2(from, y - 14.0, x * T - from, 28.0)
+				from = INF
+	if best.size.x < T * 7.0:
+		return false
+	if best.size.x > T * 18.0:
+		best = Rect2(best.get_center().x - T * 9.0, best.position.y, T * 18.0, best.size.y)
+	d.rides.track(best.position.x, best.end.x, best.get_center().y, 2 if best.size.x > T * 10.0 else 1)
+	keep.append(best)
+	for f in [0.2, 0.8]:                  # the way the carts go is lit
+		d.lamps.append(Vector2(lerpf(best.position.x, best.end.x, f), best.get_center().y - 12.0))
+	return true
+
+## An office floor: rows of low desks in pairs with walkways between, glass on
+## some, and a chair at each. False where there is no room for them.
+const DESK := Vector2(37, 17)
+static func _desks(d, r: Rect2i, keep: Array) -> bool:
+	var T: float = d.T
+	var dice := _dice(d, "desks%s" % r.position)
+	var n := 0
+	var y := (r.position.y + 3.3) * T
+	while y < (r.end.y - 2.2) * T:
+		var x := (r.position.x + 1.5) * T
+		while x < (r.end.x - 1.5) * T - DESK.x:
+			var two: bool = x + DESK.x * 2.0 < (r.end.x - 1.3) * T
+			var sz := Vector2(DESK.x * (2.0 if two else 1.0), DESK.y)
+			var p := Vector2(x + sz.x * 0.5, y)
+			if not clear(d, p, sz, keep, T * 0.8):
+				x += T * 0.5
+				continue
+			for k in range(2 if two else 1):
+				var q := Vector2(x + DESK.x * (k + 0.5), y)
+				put(d, "vx_vr_desk_%d" % (dice.randi() % 2), q, DESK, 2)
+				if dice.randf() < 0.4:
+					d.glass.add(q)
+				d.props.append(["vx_sc_atl_seat", q + Vector2(dice.randf_range(-4, 4), 23), 0.0, d.RUST_SLOT, 0.0, q.y + 23.0])
+				n += 1
+			x += sz.x + T * 1.5
+		y += T * 2.9
+	return n > 0
 
 ## nc barricades and stacks of cases about room r.
 static func cover(d, r: Rect2i, nc: int, keep: Array, rng: RandomNumberGenerator):

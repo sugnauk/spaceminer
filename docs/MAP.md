@@ -69,6 +69,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `mother_decks` + `mother_hive` + `mother_cuts` (aboard them, in half-size blocks: Concord and Rustbanner furniture `vx_md_*`; the Vharr's `vx_hh_md_*`; the hull round the decks)
 - `deck_kit` (old coarse helpers the line and war raid kits still build on)
 - `low_cover` (sandbags, transit cases, timber and ore boxes low enough to vault; `site_furnish.gd low()` puts them in)
+- `vault_rooms` (belt and its booths, rails, buffer, trench post, low desk, glass: the rooms you cross by vaulting)
 - `gates`
 - `shield_pylon`
 - `orbital` (satellites and orbital debris)
@@ -596,6 +597,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - foe_life (`onfoot/foe_life.gd`) → `scene.life` (what enemies do until they notice you, guard dogs) + base_life (`planets/base_life.gd`: a day at the walled base, workers, siren, lights, prisoners); models `camp_life.py`, stills `big_shot.gd`
 - site_life (`stations/site_life.gd`) → the same in cave hideouts and bunkers (bounty, hostage, raid, strike): supper, cards, beds, workers, siren, breaker; stills `life_shot.gd`, test group `hideout`
 - site_shift (`stations/site_shift.gd`) → the same in deserted stations (clear, rescue, escort) and company facilities (core, vault, assassin, rob): beds, tables and desks in use, staff who put their hands up, squatters, lights out; stills `life_shot.gd`, test group `shift`
+- site_rides → `scene.rides` (cover that moves: the belts of the loader factory, the ore carts of cave hideouts)
+- site_glass → `scene.glass` (panes on office desks that shatter)
 - field_life (`planets/field_life.gd`) → the same on open ground: camps, bunkers, caves, ore fields and crash sites on planets (clear, bounty, rescue, salvage), looters at the wreck, workers at the ore; stills `life_shot.gd` (`planet:<kind>:<job>`), test group `camps`
 - job_chores (`planets/job_chores.gd`) → what settlers and convoy drivers do before the job starts, the settlement's dog (settle, ride); site_miners (`stations/site_miners.gd`) → the miners of the outpost you hold (defend); stills `field_shot.gd` (chores, dog, wait), `life_shot.gd` (defend)
 - prison_run (the last of the way out of Gravelock, job `icebreak` of that hub: towers, crawlers, your ship) + crawler (an ice crawler you drive, on `mech`)

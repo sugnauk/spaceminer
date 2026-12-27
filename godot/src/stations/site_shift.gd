@@ -31,7 +31,7 @@ const USE := {
 	"vx_decor_bed": ["bed", 9.0], "vx_int_bunk": ["bed", 9.0], "vx_sc_tid_bunk": ["bed", 9.0], "vx_sc_umb_bunk": ["bed", 9.0],
 	"vx_decor_sofa": ["sofa", 5.0], "vx_at_sofa_n": ["sofa", 5.0], "vx_decor_bench": ["sofa", 4.0], "vx_int_bench": ["sofa", 4.0]}
 ## Where staff work, who does it, how far in front they stand, and what with.
-const POSTS := {"vx_ph_desk": ["clerk", 28.0, "type"], "vx_ch_desk": ["blazer", 28.0, "type"], "vx_rn_console": ["engineer", 30.0, "type"], "vx_sc_atl_console": ["engineer", 20.0, "type"],
+const POSTS := {"vx_vr_desk_0": ["clerk", 23.0, "type"], "vx_vr_desk_1": ["clerk", 23.0, "type"], "vx_ph_desk": ["clerk", 28.0, "type"], "vx_ch_desk": ["blazer", 28.0, "type"], "vx_rn_console": ["engineer", 30.0, "type"], "vx_sc_atl_console": ["engineer", 20.0, "type"],
 	"vx_ch_bench": ["medic", 24.0, "mix"], "vx_at_workbench": ["engineer", 20.0, "tinker"], "vx_at_kitchen": ["chef", 28.0, "stir"], "vx_int_galley": ["chef", 28.0, "stir"],
 	"vx_ch_servers": ["engineer", 20.0, "slate"], "vx_rf_drawing": ["blazer", 20.0, "slate"], "vx_fs_lathe": ["dockhand", 24.0, "tinker"], "vx_fs_press": ["dockhand", 24.0, "tinker"],
 	"vx_fc_desk": ["clerk", 24.0, "type"], "vx_int_desk": ["clerk", 24.0, "type"], "vx_int_terminal": ["clerk", 20.0, "type"],

@@ -188,7 +188,7 @@ func _in_the_way(p: Vector2, half: Vector2, keep: Array, loose_: Array) -> int:
 			if not s.floor_at(p + Vector2(x, y) * (half + Vector2(10, 10))):
 				return -1
 	var box := Rect2(p - half, half * 2.0).grow(8.0)
-	if keep.any(func(r): return (r as Rect2).intersects(box)) or nooks.any(func(n): return box.grow(8.0).intersects(Rect2(n.p - n.half, n.half * 2.0))):
+	if s.rides.crosses(box) or keep.any(func(r): return (r as Rect2).intersects(box)) or nooks.any(func(n): return box.grow(8.0).intersects(Rect2(n.p - n.half, n.half * 2.0))):
 		return -1
 	var n: int = loose_.filter(func(q): return box.intersects(q[0])).size()
 	return n if (s.solids + s.covers).filter(func(r): return box.intersects(r)).size() <= n else -1

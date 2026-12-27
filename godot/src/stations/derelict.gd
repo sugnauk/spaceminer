@@ -518,7 +518,13 @@ func generate():
 ## pipeline/prison.py) instead of station plating: rock floors and faces,
 ## ore carts for cover, a floodlight in the old diggings.
 func cave_reskin():
+	var digs := Rect2()                       # where carts run on rails: none stand about beside them
+	if not rides.tracks.is_empty():
+		var dr: Rect2i = rooms[SiteFurnish.tram_room(self)]
+		digs = Rect2(Vector2(dr.position) * T, Vector2(dr.size) * T).grow(T * 4.0)
 	for st in statics:
+		if st[0] == "vx_vr_rail":
+			continue
 		var key := Vector2i((st[1] as Vector2) / T)
 		st[0] = Vary.tile("vx_pr_rock_floor", key.x, key.y)
 	for pr in props:
@@ -532,7 +538,7 @@ func cave_reskin():
 		elif nm == "vx_int_hull_ns":
 			pr[0] = "vx_pr_rock_side"
 		elif nm == "vx_int_cover_cases":
-			pr[0] = "vx_pr_ore_cart"
+			pr[0] = "vx_pr_ore_cart" if not digs.has_point(p) else "vx_int_low_cave_1"
 		elif nm == "vx_pr_floodlight":
 			lamps.append(p)
 

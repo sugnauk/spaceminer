@@ -64,7 +64,7 @@ func track(x0: float, x1: float, y: float, parked: int):
 	var T: float = s.T
 	var n := int((x1 - x0) / T)
 	for k in range(n):
-		s.statics.append(["vx_vr_rail", Vector2(x0 + (k + 0.5) * T, y), 0.0, 0, 0.1, -9000.0 + y])
+		s.statics.append(["vx_vr_rail", Vector2(x0 + (k + 0.5) * T, y), 0.0, 0, 1.0, -9000.0 + y])
 	x1 = x0 + n * T
 	for x in [x0 + 2.0, x1 - 2.0]:
 		s.props.append(["vx_vr_stop", Vector2(x, y), 0.0, 0, 0.0, y])
@@ -74,6 +74,10 @@ func track(x0: float, x1: float, y: float, parked: int):
 		var x := lerpf(t.x0, t.x1, float(k) / maxf(1.0, parked))
 		t.carts.append({"x": x, "v": 0.0, "dir": 1.0, "wait": WAIT_T, "auto": k == 0, "rect": Rect2(), "met": []})
 	tracks.append(t)
+
+## Would something set down here stand on the rails?
+func crosses(r: Rect2) -> bool:
+	return tracks.any(func(t): return Rect2(t.x0 - 30.0, t.y - 18.0, t.x1 - t.x0 + 60.0, 36.0).intersects(r))
 
 func _at(t: Dictionary, x: float) -> Rect2:
 	return Rect2(x - CART.x * 0.5, float(t.y) - CART.y * 0.5, CART.x, CART.y)

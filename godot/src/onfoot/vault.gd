@@ -68,7 +68,7 @@ func tall(r: Rect2) -> float:
 		return out
 	var box := r.grow(2.0)
 	for pr in s.props:
-		if not box.has_point(pr[1]) or float(pr[5]) < -5000.0:
+		if not box.has_point(pr[1]) or float(pr[5]) < -5000.0 or pr[0] == "vx_vr_glass_cut":
 			continue
 		var m = s.vox.sprite(pr[0])
 		if m == null or not m.has("depth"):

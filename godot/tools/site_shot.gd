@@ -15,7 +15,8 @@ extends SceneTree
 ## station or a cave (clear, bounty) takes den (an animal den, site_beasts.gd;
 ## a seventh argument picks the animal, DEN_AT the frame it notices you).
 ## SITE_PLACE=works (work_plans.gd) in the environment asks for one drawn place,
-## SITE_AT="x,y" stands you on that tile.
+## SITE_AT="x,y" stands you on that tile, SITE_ROOM=office in the first room of
+## that kind (tram: the one with the ore carts).
 const DEN_AT := 262
 var game: Node
 var frame := 0
@@ -118,6 +119,14 @@ func _process(_dt: float) -> bool:
 		if OS.get_environment("SITE_AT") != "":
 			var at := OS.get_environment("SITE_AT").split_floats(",")
 			room.player.p = room.clear_spot(Vector2(at[0], at[1]) * room.T)
+		if OS.get_environment("SITE_ROOM") != "":
+			for i in range(room.rooms.size()):
+				if room.site_kind(i) == OS.get_environment("SITE_ROOM") or (OS.get_environment("SITE_ROOM") == "tram" and i == load("res://src/stations/site_furnish.gd").tram_room(room)):
+					room.player.p = room.clear_spot(room.room_centre(i) + Vector2(0, 30))
+					break
+			if OS.get_environment("SITE_ROOM") == "tram" and not room.rides.tracks.is_empty():
+				var tr: Dictionary = room.rides.tracks[0]
+				room.player.p = room.clear_spot(Vector2(tr.carts[1].x, float(tr.y) + 18.0))
 	if frame > 200 and frame < 290 and spot == "terminal" and g.scenes.mode_node != null:
 		var rm = g.scenes.mode_node
 		if not rm.sec.is_empty() and not (rm.sec.hack as Dictionary).is_empty():
