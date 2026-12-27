@@ -271,7 +271,8 @@ def halyard_deck():
 
 def holes():
     """A slot for every port on the route. Two have cobwebs, one has a key.
-    Below it, along the wall, the parcels too big for any of them."""
+    A brass carriage does the sorting. Below it, along the wall, the parcels
+    too big for any of them, and a scale."""
     m = model(34, 100, 58)
     m.box(-15, 36, 0, 15, 46, 48, "wood_warm2")
     m.box(-16, 35, 48, 16, 47, 51, "wood_warm")
@@ -290,6 +291,21 @@ def holes():
         m.box(-14 + w * 0.7, y - l / 2 - 0.4, z, -11 + w * 0.7, y + l / 2, h + 0.4, t)
         m.box(-14, y - 1, h, -14 + w * 1.7, y + 1.4, h + 0.4, t)
         m.box(-10 + w * 0.9, y - l / 2 - 0.6, z + 2, -7 + w * 0.9, y - l / 2 + 1, z + 6, "ivory")
+    # the sorter: two brass rails across the slots, a mast, a carriage that puts a letter in each
+    m.box(-16, 31, 46, 16, 35, 48, "corv_gold2")
+    m.box(-16, 31, 3, 16, 35, 5, "corv_gold2")
+    m.box(-1, 32, 5, 1, 34, 46, "corv_gold")
+    m.box(-3, 30, 22, 3, 34, 24, "gunmetal")
+    m.box(-3, 32, 24, 3, 34, 27, "gunmetal")
+    m.box(-2, 30, 24, 2, 32, 28, "ivory")
+    m.box(-1, 30, 26, 1, 31, 27, "red2")
+    # and the scale: what it weighs is what it costs
+    m.box(2, 2, 9, 8, 9, 13, "steel2")
+    front(m, 3, 7, 10, 12, "ivory")
+    m.box(4, 5, 13, 6, 7, 15, "gunmetal")
+    m.box(1, 2, 15, 9, 10, 16, "corv_gold")
+    m.box(3, 4, 16, 7, 8, 19, "fabric_oat")
+    m.box(4, 4, 19, 6, 8, 19.4, "red2")
     return m
 
 

@@ -20,7 +20,7 @@ import kit_int as KI  # noqa: E402
 import kit_station as K  # noqa: E402
 import voxlib as V  # noqa: E402
 from lair_decks import chain  # noqa: E402
-from mother_decks import crate, done, line3, tube  # noqa: E402
+from deck_kit import crate, done, line3, tube  # noqa: E402
 
 M = V.M
 BODY, BODY2, TRIM, PIPE, MOVES = "ter_conc", "ter_conc2", "blue", "copper", "ochre2"
