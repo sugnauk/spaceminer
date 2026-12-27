@@ -259,7 +259,8 @@ static func table() -> Dictionary:
 			for k in MOTHER:
 				_table["vx_md_%s_%s" % [w, k]] = MOTHER[k]
 		for k in MOTHER:
-			_table["vx_hh_md_" + k] = MOTHER[k]
+			if k != "core":               # the Vharr's core has no twin in hive_halls.py
+				_table["vx_hh_md_" + k] = MOTHER[k]
 		for k in WILD:
 			_table["vx_fl_" + k] = WILD[k]
 		for k in HOT:
