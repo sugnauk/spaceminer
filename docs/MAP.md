@@ -19,6 +19,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `nature` (trees, bushes, boulders, ore)
 - `flora` (plants of every biome, city planting)
 - `fauna` (animals)
+- `small_animals` (`vx_an_*`: the 19 small peaceful animals of every place, a pig's wallow, and the dead of cats, dogs, hens and birds)
 - `burrows` (`vx_bu_*`: where the wild animals live: burrows, clay mounds, nests, lairs of rock)
 - `terrain` (landing-zone buildings)
 - `city_depth` (street depth)
@@ -64,9 +65,9 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `war_raid` (nerve knots, the hatch into a war base)
 - `sixth_ship` (Act 3: the Oruun ship in the Broodcrown, its roots, lane spires; the ship herself is five lengths drawn as one, `slabs()`)
 - `line_stations` (the old freight line's stations from space, shut and open) + `line_decks` (aboard them: forge, cranes, presses, the line's board, `vx_lw_*`)
-- `dens` (the criminal bases from space) + `lair_decks` (aboard them: vats, stills, drying racks, the boss's table; the hall kit in rust and soot, `_den`) + `lair_yard` (Splitrock: half-cut ships, parts, paint bays, the mooring a job steals from) + `lair_club` (the Last Call: pool, chandelier, piano, the pit's gate, seats and blocks, the bank vault) + `back_room` (couch, speakers, mattress, burning drum)
+- `dens` (the criminal bases from space) + `lair_decks` (aboard them: vats, stills, drying racks, the boss's table; the hall kit in rust and soot, `_den`) + `lair_yard` (Splitrock: half-cut ships, parts, paint bays, the mooring a job steals from) + `lair_club` (the Last Call: pool, chandelier, piano, the pit's gate, seats and blocks, the bank vault) + `back_room` (couch, speakers, mattress, burning drum) + `lair_kit` (what all of them are drawn with, in half-size blocks: quick Model, worn iron, chains, rivets, small letters)
 - `mother_decks` + `mother_hive` + `mother_cuts` (aboard them, in half-size blocks: Concord and Rustbanner furniture `vx_md_*`; the Vharr's `vx_hh_md_*`; the hull round the decks)
-- `deck_kit` (old coarse helpers the lair, line and war raid kits still build on)
+- `deck_kit` (old coarse helpers the line and war raid kits still build on)
 - `gates`
 - `shield_pylon`
 - `orbital` (satellites and orbital debris)
@@ -92,7 +93,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `local_stalls` (a market stall for each great station, `vx_ls_<system key>`)
 - `auction` (both ship auction rooms: seats, stage, boards, stands, cab, doors, paddles) + `lots` (the six one-off ships, made from the game's hulls)
 - `wear` (litter, bags, skips, split pipes, washing, food stalls, tubs and sweepers of the city streets)
-- `memorials` (the shrine for the dead)
+- `memorials` (the shrine for the dead) + `mural_boards` (murals, posters and memorial pictures that go up after your deeds, and adverts sprayed over)
 - `adverts` (empty frames of hoardings, bills, news walls and televisions, and the sheet of pictures and letters they are filled from)
 - `ad_signs` (every advert as a board in blocks or in neon, like the shop signs)
 - `ad_giants` (the giant adverts of the capitals, a design per shape of city)
@@ -107,6 +108,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `harbour` (the ring round your home base: quays, towers, berth arms, the tram; for `stations/harbour_view`)
 - `museum` (the museum at your base: three looks of the hall, shelves, the giants' stage, story niches, ore specimens; the leviathan's skeleton in parts, for a city square) + `museum_ships` (every hull as a toy for its shelves: run it after a hull changes) + `service_bots` (the robots who staff your base and visit it)
 - `fish_tank` (the base's fish tank: fish, plants, pieces, water)
+- `records` (the base's record player and the sleeve of every record)
 - `space_fish` (the twenty wild animals of space, most in three hinged lengths)
 - `lab` (field engineering puzzles)
 - `site_depth` (mission sites and puzzle chambers)
@@ -156,6 +158,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `giant_ray` (the Storm ray: its bending body and wings, tail, scoops, storm spires, lightning rod)
 - `giant_ray_stone` (the Stone stingray: its body with and without its crust, barbed tail, plates)
 - `giant_ray_spotted` (the Spotted eagle ray: its body, whip tail, falling star)
+- `old_stand` (the Stiltwalker's wood: the wall of trunks and its gate, the loggers' crawler, saw shed, log road, lamp)
 - `giant_stilt` (the Stiltwalker: a spider of wound roots in loose parts, the boughs and leaves of its crown, the great trees of its wood)
 - `giant_crab` (the Volcano crab: shell, slabs of its volcano, legs, two claws, basalt columns, lava bombs)
 - `voxlib` `BOOKS` (32 own colours per giant beast, and for the nest and the bosses)
@@ -167,6 +170,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `giant_moth` (the Sunwing in parts, its torn wings; the giant butterfly) + `corona_outside` (its star from space)
 - `giant_moondrinker` (the Moon drinker in parts: clear dome, melt, black crown, arms, fountains) + `wound_moon` (its cracked moon as one lit picture) + `wound_outside` (that moon from space)
 - `giant_chain` (the Chain in parts: small bells, threads, stem, tail, great bell; its pearl)
+- `giant_oldram` (the Old Ram in parts: trunk in eight lengths, head, bone brow, jaw, star clusters, fins, harpoons, floats, rocks) + `ram_outside` (its whaling ground from space)
 - `giant_shipeater` (the Ship eater in parts: clear bell, stomach, arms) + `grave_outside` (its wrecks from space)
 - `space_gentle` (the gentle animals of open space, in parts; stills: `godot/tools/gentle_shot.gd`)
 - `ring_eel` (designs for the Ring eel, drawn as scenes) + `ice_rocks` (the game's asteroids cast in ice) + `giant_ringeel` (the Ring eel in parts, its ice) + `ring_places` (its lane through the rings, the mountain of ice, the sky, and the planet from space)
@@ -197,12 +201,14 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
   - in a real site), `power_sheet.gd` + `power_shot.gd` for the other sets' powers, `leader_shot.gd` for the mini bosses, `gunmod_shot.gd` for gun attachments in every screen, `gunmod_sheet.gd` for them on every gun side by side, `fish_shot.gd` for the wild animals of space, `tank_shot.gd` for the fish tank (stills and film), `cast_sheet.gd` + `cast_portraits.gd` + `cast_shot.gd` for the story characters (models, their pictures, in the game), `offer_shot.gd` for choices during a job, `street_shot.gd` for the city street jobs, `tutorial_film.gd` to play the tutorial through by itself, `field_shot.gd` for the settlement and convoy jobs, `big_shot.gd` for the base assault and the fallen ship, `day_shot.gd` for a station at any hour, `store_shot.gd` for a storage deck being robbed, `deep_shot.gd` for the prison ship, refinery and Vharr nest, `roof_shot.gd` for the rooftops and the after-hours floor, `boss_shot.gd` for the named bosses, `duel_shot.gd` for a boss fight's moves in the real fight and `duel_sheet.gd` for its poses from every side, `sign_shot.gd` for shop signs in any place, and with `DEEDS=` what your deeds put on its walls, `mural_shot.gd` for the murals of you, `pose_dump.gd` for a boss's pose as data, `run_shot.gd` for linked runs, `pit_shot.gd` for pit fights and the bank break-in, `captain_shot.gd` for the captains, `crew_shot.gd` + `crew_sheet.gd` for your crew (in the game; the people side by side), `crew_story_shot.gd` + `crew_site_shot.gd` + `crew_things_sheet.gd` for their stories (somebody who wants a word, the talk, their card; beside you on their mission; their lockers side by side), `crew_tale_shot.gd` for any mission of the big crew stories, `dev_jump_probe.gd` to try every F8 jump, `lag_probe.gd` + `lag_top.py` for the time a frame takes at any of those places, `*_sheet.gd`, `ui_sweep.gd`, `plan_sheet.gd`)
 - `alive_shot.gd` for tracks, parted grass, dens and the animals out at any hour
 - `dead_shot.gd` for the hand-drawn deserted stations, whole or close, dark or lit
+- `hangar_sheet.gd` for any models side by side, whole space doors and the roof door of a base
 - `way_sheet.gd` for every maker's ramp and inner doors from shut to open, `way_shot.gd` for them in a hangar, at home, on the next stand or on a landing pad
 - `inner_shot.gd` (a door between rooms in the running game, shut, moving and open; `way_sheet.gd ... ways` has them all on a plain floor)
 - `auction_shot.gd` (the ship auctions in the running game: both rooms, the catalogue, selling, bidding, their doors)
 - `bay_shot.gd` for a dock's loading bay: its cargo lift up, sinking, down, with your cargo, and the rescue desk
 - `town_sheet.gd` for the outposts' plans as flat maps
 - `battle_paths.gd` + `battle_paths.py` for where every ship of a fleet battle flies: measured and drawn from above, headless
+- `battlefield_shot.gd` for a fleet battle in each kind of battlefield
 - `plan_shot.gd` for the capitals' street plans from the air, headless, and what doesn't fit in them
 - `wonder_sheet.gd` for the great pieces of each place
 - `card_shot.gd` for Broadside: a match, its pages, its tables (in stations, bases, ships); `broadside_sim.gd` plays it against itself many times and prints the balance; `broadside_ships.gd` photographs every ship for its card, each from its own angle (`POSES`, `OWN`); `tools/broadside_places.py` paints the places behind them, `tools/broadside_pack.py` packs both for the game
@@ -224,9 +230,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `brand*.py` (icon, loading screens, logo)
 - `posters.py` + `posters_ads.py` (painted posters in the same style, no longer hung as adverts; `posters_ads.py` has the words of `ad_signs`)
 - `graffiti.py` (sprayed walls)
-- `murals.py` + `mural_scenes.py` (murals, posters and memorials that go up after your deeds)
 - `graffiti.py` + `spray.py` + `letters.py` (sprayed walls: designs, wall and cans, writing) + `blocks.py` (turns them into blocks: `assets/graffiti.json`)
-- `murals.py` + `mural_scenes.py` (murals, posters and memorials that go up after your deeds)
 - `test.sh`
 
 ## The Oruun
@@ -290,6 +294,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - cameras → `g.cams` (how low the camera stands: stations, cruise, arrivals, bosses, missions; the Camera height setting; pictures: `godot/tools/cam_shot.gd`)
 - controls
 - audio + score (the clans' music: themes that swell with the action, short calls; music of missions, planets, cities and bosses) + music_files (the web build fetches its music as you play) + ship_sound (your engine and your ship's moving parts)
+- discs → `g.discs` (the records: the list of songs with a name, which you have found, where the rest lie, what plays at your base; test group `records`)
 - perf
 - photo
 - render_scale (browser drawing resolution; `phone()`: is this a phone's browser)
@@ -308,7 +313,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - deep/sun_moth (the Sunwing's moves) + moth_body + corona (its star, light and shade, live: `shaders/sun_corona.gdshader`)
 - deep/ship_eater (the Ship eater's moves, a giant jellyfish) + eater_body + graves (its wreck field, live: `shaders/graves.gdshader`)
 - deep/moon_drinker (the Moon drinker's moves, a jellyfish on a cracked moon) + drinker_body + wound (its moon: cracks, melt, sky, live: `shaders/cracked_moon.gdshader`, `shaders/rift.gdshader`)
-- deep/chain (the Chain's moves, once you have shot at it) + chain_body (its shape, also in open space: `flight/drifter`) + haze (its violet cloud, `shaders/graves.gdshader` in other colours)
+- deep/chain (the Chain's moves, once you have shot at it) + chain_body (its shape, also in open space: `flight/drifter`) + haze (its violet cloud, `shaders/graves.gdshader` in other colours; the stars on its back: `shaders/starry.gdshader`)
+- deep/old_ram (the Old Ram's moves and your broadside: the giant for big ships) + ram_body (its shape) + whaling (its ground: teal gas, wrecks, buoys, `shaders/graves.gdshader` in other colours)
 - deep/ring_eel (the Ring eel's moves: a race) + eel_body + ring (its lane, going by, and the mountain)
 - universe
 - galaxy (fog, jumps, ownership, `identity()`, `showcase()`)
@@ -318,6 +324,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - galaxy_map
 - galaxy_events → `gevents`
 - fleet_battle → `battle` (sieges as fleet battles)
+- battlefields → `bfields` (where fleet battles are fought: asteroid fields, ship graveyards, storm clouds and mixes)
+- battle_moves → `bmoves` (how the ships of a fleet battle fly: chases, strafing runs, broadsides, heavy shells)
 - battle_goals → `bgoals` (their objectives, capital duel)
 - titans (giant warships of a full siege: parts to shoot off, trench run; wreck fields and cover; models `art/voxel/pipeline/titans.py`)
 - motherships → `mothers` (each war faction's mothership and asteroid war base: where they stand, docking, hostile guns; models `motherships.py`, `warbases.py`)
@@ -391,6 +399,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - auctions (ship auctions: `HOUSES`, lots, `RIVALS`, bidding, selling yours, who flies what they won)
 - once (bosses you kill once: who is dead, the clue to the next, what must never be lost)
 - runs (linked runs: `RUNS`, three jobs from a contact and then a named boss, what each job changes, `PERKS` after)
+- haunts → `haunts` (bosses that live somewhere: their homes in `HOMES`, clues, finding them, winning with no contract, what is left there)
 - deep_hunts → `dhunts` (her giants in space, a `BEASTS` row each: texts, the ship she lends you, the place from space)
 - big_hunts → `bhunts` (Hedda Averill, who rings with giant beast hunts: her card, her bait `BAITS`, giants met in the wild with no contract)
 - dilemmas (choices during a job: the offers in `TABLE`, what an answer pays and costs later, your word)
@@ -469,8 +478,9 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - personal (gun carry; ready-made heads `HEADS`; face, hair and hat models come from `faces.py` in the voxel pipeline)
 - ground
 - gait
-- tumble (the dodge roll: a person's whole stack of models turned over)
-- rolls (what the dodge roll does: safe time, getting up, armour weight, clean rolls that pay, heavy rolls that knock people down)
+- tumble (how a slide looks: a person's whole stack of models leant back; also people knocked flat)
+- skid (the slide wherever nobody fights: stations, shops, hangars, base, aboard; pictures: `godot/tools/slide_shot.gd`)
+- rolls (the slide in a fight, once a dodge roll: safe time, getting up, armour weight, clean slides that pay, heavy ones that knock people down)
 - acts (action poses and voxel effects on foot: loot, free, hack, cut, mine, heal, fight)
 - gun_data (`WEAPONS`: every gun; `HOUSES`: which gun shop sells which)
 - gun_mods → `gmods` (attachments: `MODS`, what they do, fitting, putting them on a gun's model)
@@ -519,6 +529,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - biomes (what grows and lives where)
 - flora (planting, how plants are drawn)
 - wildlife (herds, birds, fish)
+- quiet_life → `fauna.quiet` (the small peaceful animals of each country and city: roll up, climb trees, swim, wade, stand on boulders)
 - homes → `fauna.homes` (the wild animals' dens and the hours they keep; foxes, bats)
 - tracks → `scene.tracks` (footprints of everybody, the animals' worn paths)
 - daylight → `scene.hours` in wild country (morning, evening and night light; outposts use it too)
@@ -528,6 +539,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `giants/`: giants (the big hunt's contracts, kills, parts, trophy heads)
 - giant_hunt → `scene.giant` (one hunt on the ground: signs, bait, tries, camp and Hedda, pits)
 - lookouts → `scene.giant.lookouts` (the small animals round each giant, which feel its blows coming: lizards, lopers, waddlers, jellies, crabs, birds)
+- old_stand → `scene.giant` (the Stiltwalker's home on Terra: loggers, their dog, camp and crawler; afterwards the log road and saw shed)
 - wild_giant → `scene.giant.loose` (one nobody sent you to, before you shoot it)
 - great_worm (its moves)
 - worm_body (how its parts are strung)
@@ -563,14 +575,14 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - street_dealer → `scene.dealer` (a city's drug dealer, their coat, their customers, the lookout, and the guards who watch the corner)
 - city_day → `scene.day` (a city's hours: keepers, dock hands, full bars, shoppers, cleaners, guards)
 - town_day → `scene.day` at an outpost (what people do there by the hour, its dusk and night)
-- town_pets → `scene.pets` in cities and at outposts (dogs with owners, cats, pack oxen, hens)
+- town_pets → `scene.pets` in cities and at outposts (dogs with owners, cats, pack oxen, hens, goats on the crates, pigs in their mud)
 - street_play → `scene.fun` (music, cards, painters, repairs in cities and outposts, and a city's children; base class `onfoot/pastimes.gd`)
 - city_company → `scene.mingle` (people who stop to talk in the streets)
 - lair_gen (the walled ground of the three bosses fought on planets)
 - night_ops
 - dropships
 - wilds
-- wild_plans (35 hand-drawn layouts of the wild sites, `wildsites/`, and which site gets which; `wildsites/story.gd` the 13 hand-placed sites, a plan each)
+- wild_plans (35 hand-drawn layouts of the wild sites, `wildsites/`, and which site gets which; `wildsites/story.gd` the 15 hand-placed sites, a plan each)
 - outposts
 - towns + `towns/` (planet outposts, a plan each: `TOWNS`, paving `PAVES`; tools in `kit.gd`, bridges, tracks and walls in `bridges.gd`, a file per region)
 - wild_depth (open ground: outcrops, gullies, landforms, camps, bunkers, caves)
@@ -617,6 +629,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - harbour_view → `g.harbour.view` (the ring round your base and the ships at its berths, seen from space)
 - museum_hall → `room.museum` (the museum at your base: the hall, its displays, its visitors) + museum_ui (reading them, the curator's desk) + service_bots (robots who staff the base)
 - fish_tank → `room.tank` (the living, customisable fish tank in the armoury and its screen)
+- record_player → `room.players` (the record player at the base and its screen; stills `godot/tools/record_shot.gd`, a record where it lies `sign_shot.gd PLACE record`)
+- jukebox → `room.jukebox` (the jukebox in a station's bar and its song list; tests in group records, stills `sign_shot.gd PLACE jb jbplay jbmenu`)
 - ship_editor (workshop: your ships in 3D, fit parts) + holo_ship (the hologram: a live hull on a turntable, the show over the workshop table)
 - cargo_scene + cargo_panel (base cargo bay)
 - showroom (physical shops)
@@ -834,7 +848,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - landing_gear (each maker's legs, clamps and jets fitted to any hull)
 - ship_moves → `ship.moves` (what moves inside a ship besides her ramp and doors: cupboards, screens, seats, fans, machines; table `godot/ship_moves.json`)
 - room_moves → `room.moves`, `scene.moves` (what moves in rooms and streets: vending machines, lockers, kitchens, stalls, dishes, drills; table `godot/room_moves.json`)
-- station_pets → `room.pets` (station cats on counters and crates, dogs at heel; base class `onfoot/pets.gd`)
+- station_pets → `room.pets` (station cats on counters and crates, dogs at heel, ferrets, tortoises; base class `onfoot/pets.gd`)
 - station_pastimes → `room.fun` (the same on station decks; base class `onfoot/pastimes.gd`)
 - gangway → `ship.way` (a ship's ramp or stairs unfolding, and her inner doors: when they open, what they block) + gangway_kits (`KITS` and `IN`: how each maker's parts move)
 - thrusters (small steering jets that fire the way a ship is really pushed)

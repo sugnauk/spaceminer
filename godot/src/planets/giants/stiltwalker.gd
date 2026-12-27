@@ -219,10 +219,6 @@ func _init(hunt):
 		elif str(k).length() == 2:
 			legs[int(str(k)[1])] = 0.0
 	fell_once = gone_legs() >= 3
-	if h.read("wreck") and (h.terms.get("broken", []) as Array).is_empty():
-		legs[1] *= 0.5                                   # the crawler's saw was in it
-	if h.read("rub"):
-		legs[0] *= 0.5                                   # and it broke the point of the other off in a tree
 	for k in REST:
 		q[k] = [REST[k], 0.0]
 	want = REST.duplicate()
@@ -335,17 +331,17 @@ func text() -> String:
 		"march":
 			return "Let it walk over you: stay between its feet"
 		"sweep", "scythe":
-			return "Roll over its leg, or get under its belly"
+			return "Slide under its leg, or get under its belly"
 		"drop", "cage":
-			return "Get out from under it, and roll through the wave"
+			return "Get out from under it, and slide through the wave"
 		"grab":
-			return "Those two legs will shut on you. Roll, or put a great tree in the way"
+			return "Those two legs will shut on you. Slide, or put a great tree in the way"
 		"fell":
 			return "That tree is coming down. Get off its line"
 		"lunge":
 			return "Get off its line, or put a great tree on it"
 		"snap":
-			return "Roll away as those two legs shut"
+			return "Slide away as those two legs shut"
 		"roots":
 			return "It's a tree again: stand between the lines, then move onto them"
 	if h.phase == "run":
@@ -656,16 +652,25 @@ func _sleep(dt: float):
 		_leaves(1, 90.0, 220.0)
 
 func wake(b: Dictionary):
+	_old_wounds()
 	bait = b
 	t = 0.0
 	_to("wake")
 	h.sound("sw_creak", -2.0)
+
+## What the signs told you, once you have read them.
+func _old_wounds():
+	if h.read("wreck") and (h.terms.get("broken", []) as Array).is_empty():
+		legs[1] *= 0.5                                   # the crawler's saw was in it
+	if h.read("rub"):
+		legs[0] *= 0.5                                   # and it broke the point of the other off in a tree
 
 ## Shot in its sleep: no bait, no warning.
 func poke(b: Dictionary, to: Vector2):
 	if st != "sleep" or not _tree_hit(b.p, to):
 		return
 	b.life = -1.0
+	_old_wounds()
 	early = true
 	bitten = true
 	h.bait_at = sc.player.p
@@ -2014,7 +2019,7 @@ func again():
 	brain.again()
 	sc.rolls.edge = 0.0
 	under_t = 0.0
-	p = h.lair if h.phase == "last" else h.inside(h.camp + Vector2(0, -560.0), 110.0)
+	p = h.lair if h.phase == "last" else h.inside(Vector2(h.camp.x, h.field.end.y - 618.0), 110.0)
 	vel = Vector2.ZERO
 	yaw = _face()
 	for i in range(Body.LEGS):

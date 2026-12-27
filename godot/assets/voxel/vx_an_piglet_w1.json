@@ -1,0 +1,13 @@
+{
+ "name": "vx_an_piglet_w1",
+ "voxel": 1.5,
+ "w": 30,
+ "h": 10,
+ "pad": 1,
+ "depth": 11,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 1.0,
+ "true_shade": true
+}

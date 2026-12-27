@@ -28,7 +28,7 @@ const Deep := preload("res://src/careers/deep_hunts.gd")
 const COL := Color("#ffcf4a")
 const EVERY := 1.0
 const ORDER := ["ivy", "malo", "hill", "stilt", "dax", "worm", "keeper", "tinman", "moon", "vale", "kraken", "stone", "nebula", "vesna", "crab", "ring",
-	"greenwing", "spotted", "storm", "marshal", "hole", "thorn", "sun", "grave", "king", "wound", "warden"]
+	"greenwing", "spotted", "storm", "marshal", "hole", "thorn", "sun", "grave", "king", "wound", "ram", "warden"]
 ## The armour made of a giant's parts. The three rays share theirs.
 const MAKES := {"worm": "greatworm", "hill": "hillback", "kraken": "kraken", "crab": "crab", "stilt": "stilt", "stone": "stoneray", "spotted": "eagleray", "storm": "stormray"}
 const RAYS := ["stone", "spotted", "storm"]
@@ -61,6 +61,7 @@ const CLUES := {
 	"sun": "Sunglasses, melted. In the pocket there is a drawing of a moth in front of a star.",
 	"grave": "A distress call that has been answered by eleven ships. None of them has called back.",
 	"wound": "A miner's letter home. The moon has gone soft underfoot, and there is a lamp on the horizon that gets brighter.",
+	"ram": "A whaler's iron, bent double. The log it was wrapped in says it never came to them. They were in its way.",
 }
 
 var g
@@ -82,7 +83,7 @@ func st() -> Dictionary:
 # ------------------------------------------------------------ dead or alive
 
 func dead(id: String) -> bool:
-	return st().dead.has(id)
+	return st().dead.has(id) or g.haunts.beaten(id)      # (beaten at home before this was kept)
 
 static func outlaw(id: String) -> bool:
 	return preload("res://src/onfoot/bosses.gd").TABLE.has(id)
@@ -111,6 +112,7 @@ func kill(id: String) -> bool:
 	st().dead[id] = float(g.S.get("play_time", 0.0))
 	st().trail.erase(id)
 	forget(id)
+	g.haunts.beat(id)
 	_clue(id)
 	return true
 
@@ -139,7 +141,7 @@ func led(id: String) -> bool:
 func _open(id: String) -> bool:
 	if outlaw(id):
 		return true
-	return g.dhunts.unlocked() if space(id) else g.giants.unlocked()
+	return g.dhunts.unlocked() and (not g.dhunts.big(id) or g.dhunts.sends(id)) if space(id) else g.giants.unlocked()
 
 ## The next one a clue would lead to: a little harder than the last, or
 ## failing that whoever is left. "" when nobody is.
@@ -165,6 +167,8 @@ func _the(id: String) -> String:
 
 ## Where to look for somebody a clue names.
 func where(id: String) -> String:
+	if g.haunts.HOMES.has(id):
+		return "It lives somewhere around %s, and people there talk about it" % str(g.db.planets[g.haunts.planet(id)].name)
 	if not outlaw(id):
 		return "Hedda Averill will find its tracks"
 	var d: Dictionary = g.bosses.TABLE[id]

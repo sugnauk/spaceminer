@@ -1141,6 +1141,10 @@ SITES = [
          law="lawless", biome="temperate", ground="sand", ptype="metallic", ore=0, foe="husk", faction="",
          props=[["vx_fm_sick", -8.0, 7.5, 1.0, 100, 24], ["vx_fm_sick", 1.0, 9.0, 1.0, 100, 24], ["vx_fm_shoot", 9.0, 5.5, 1.0, 24, 14]],
          desc="A Thessil garden ship that never got off the ground, on the bare plain of the world the Vharr call Maw."),
+    # where bosses live (godot/src/careers/haunts.gd, HOMES). home: its row there
+    dict(key="old_stand", story=True, home="stilt", name="The Old Stand", body="terra", planet="terra", kind="camp", seed=41902, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="meadow", ptype="temperate", ore=0, foe="bandit", faction="",
+         desc="The oldest wood on Terra. Three crews have come here to cut it, and three have walked out."),
 ]
 
 def main():

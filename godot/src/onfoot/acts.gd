@@ -117,20 +117,20 @@ func at() -> Vector2:
 ## Which way you face while you do it.
 func face(was: float) -> float:
 	if s.rolls.busy():
-		return (s.player.get("roll_dir", Vector2.RIGHT) as Vector2).angle()
+		return s.rolls.face
 	var k := doing()
 	if k == "" or k in ["heal", "eat"]:
 		return was
 	var d: Vector2 = at() - s.player.p
 	return d.angle() if d.length() > 2.0 else was
 
-## How far through a dodge roll you are, 0..1.
+## How far through a slide you are, 0..1.
 func rolled() -> float:
 	return s.rolls.through()
 
-## How far you have gone over in one, radians: personal.gd draw() turns you.
+## How far back you lean in one, radians: personal.gd draw() turns you.
 func spin() -> float:
-	return Tumble.angle(rolled()) if s.rolls.busy() else 0.0
+	return Tumble.angle(rolled(), s.rolls.on) if s.rolls.busy() else 0.0
 
 ## Your pose, or "" to leave it to the walk and the aim.
 func pose() -> String:
@@ -139,7 +139,7 @@ func pose() -> String:
 	if pl.moving:
 		legs = Gait.pose(float(pl.walk), true)
 	if s.rolls.busy():
-		return Tumble.pose(rolled())
+		return Tumble.pose(rolled(), s.slide_arms(), s.rolls.on)
 	var hand := int(t() * 6.0) % 2
 	if not held.is_empty():
 		match str(held.kind):
@@ -180,22 +180,27 @@ func pose() -> String:
 			return "act:%s:%s:gun" % ["load" if str(s.stats().get("hold", "rifle")) == "rifle" else "loadp", legs]
 	return ""
 
-## On one knee, tucked up: how pose() is worn. {} if it isn't one of ours.
+## On one knee, in a slide: how pose() is worn. {} if it isn't one of ours.
 static func parse(ps: String) -> Dictionary:
 	if not ps.begins_with("act:"):
 		return {}
 	var w := ps.split(":")
-	return {"arms": w[1], "legs": w[2], "tool": w[3] if w.size() > 3 else "", "low": w[2] in ["kneel", "tuck"]}
+	return {"arms": w[1], "legs": w[2], "tool": w[3] if w.size() > 3 else "", "low": w[2] in ["kneel", "slide"]}
+
+## Arms made for somebody standing: they come down with you (figure.py LOW_ARMS
+## are made for one knee).
+static func standing(a: Dictionary) -> bool:
+	return bool(a.low) and not str(a.arms) in ["work0", "work1", "bound", "up"]
 
 static func body_model(a: Dictionary) -> String:
 	var n := str(a.arms) + ("" if str(a.legs) == "idle" else "_" + str(a.legs))
-	return ("vx_chr_body_" if str(a.arms) in ["rifle", "aim"] else "vx_act_body_") + n
+	return ("vx_chr_body_" if str(a.arms) in ["rifle", "aim"] and not a.low else "vx_act_body_") + n
 
 static func legs_model(a: Dictionary, lg: String) -> String:
 	return ("vx_act_legs_%s_%s" if bool(a.low) else "vx_chr_legs_%s_%s") % [lg, str(a.legs)]
 
 static func arms_model(a: Dictionary, tor: String) -> String:
-	return ("vx_chr_arms_%s_%s" if str(a.arms) in ["rifle", "aim", "sit", "idle"] else "vx_act_arms_%s_%s") % [tor, str(a.arms)]
+	return ("vx_chr_arms_%s_%s" if str(a.arms) in ["rifle", "aim", "low", "lowp", "sit", "idle"] else "vx_act_arms_%s_%s") % [tor, str(a.arms)]
 
 ## What is in the hands of someone at p, drawn like the gun would be.
 static func put_tool(v, a: Dictionary, p: Vector2, fc: float, lift: float, order: float):

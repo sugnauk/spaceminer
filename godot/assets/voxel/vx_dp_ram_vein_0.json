@@ -1,0 +1,11 @@
+{
+ "name": "vx_dp_ram_vein_0",
+ "voxel": 1.5,
+ "w": 68,
+ "h": 37,
+ "pad": 1,
+ "depth": 35,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

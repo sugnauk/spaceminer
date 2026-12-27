@@ -1,0 +1,12 @@
+{
+ "name": "vx_dp_ram_stock",
+ "voxel": 1.5,
+ "w": 90,
+ "h": 48,
+ "pad": 1,
+ "depth": 50,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

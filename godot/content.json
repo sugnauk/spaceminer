@@ -10521,11 +10521,11 @@
   {
    "key": "deep_all",
    "name": "Nothing left out there",
-   "desc": "Kill all eight giants of space.",
+   "desc": "Kill all nine giants of space.",
    "cat": "Bosses & giants",
    "tier": "gold",
    "metric": "deep",
-   "goal": 8
+   "goal": 9
   },
   {
    "key": "cards1",
@@ -12724,6 +12724,13 @@
    "hint": "Kill it for Hedda."
   },
   {
+   "key": "thr_deep_ram",
+   "cat": "threats",
+   "title": "Old Ram",
+   "text": "A whale that outlived the whalers. It breaks ships with its brow, so give it your side and never your nose.",
+   "hint": "Kill it for Hedda, in a big ship of your own."
+  },
+  {
    "key": "thr_boss_ivy",
    "cat": "threats",
    "title": "Ivy Sorrow",
@@ -12838,8 +12845,8 @@
   {
    "key": "guide_roll",
    "cat": "guide",
-   "title": "Rolling",
-   "text": "On foot, a dodge roll carries you out of the way and nothing can touch you for the first part of it. It costs stamina. Set off just as a blow lands for a clean roll, which pays some back and gives your next shots an edge. Heavy armour rolls shorter and knocks people over.",
+   "title": "Sliding",
+   "text": "You can slide anywhere on foot, and where nobody is after you it costs nothing. In a fight it spends stamina, and nothing can touch you for the first part of it. Set off just as a blow lands for a clean slide, which pays some back and gives your next shots an edge. Heavy armour slides shorter and knocks people over.",
    "hint": "Go on foot somewhere dangerous."
   },
   {
@@ -13261,6 +13268,26 @@
     ]
    ],
    "desc": "A Thessil garden ship that never got off the ground, on the bare plain of the world the Vharr call Maw."
+  },
+  {
+   "key": "old_stand",
+   "story": true,
+   "home": "stilt",
+   "name": "The Old Stand",
+   "body": "terra",
+   "planet": "terra",
+   "kind": "camp",
+   "seed": 41902,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "meadow",
+   "ptype": "temperate",
+   "ore": 0,
+   "foe": "bandit",
+   "faction": "",
+   "desc": "The oldest wood on Terra. Three crews have come here to cut it, and three have walked out."
   }
  ],
  "MOONS": [
@@ -23963,7 +23990,7 @@
       [
        "merriweather",
        "Pale Reach",
-       "When it crouches, roll. My husband used to say that. He was right every time but one."
+       "When it crouches, slide. My husband used to say that. He was right every time but one."
       ]
      ],
      "done": [

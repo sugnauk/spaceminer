@@ -243,6 +243,7 @@ func art(p: Vector2, what: String, room: Vector2, stand := false) -> Dictionary:
 	return fit(best, p, room, stand) if best != "" else {}
 
 const LEAST := 0.78              # a board is never shown smaller than this: its blocks are the game's
+const LEAST_DEED := 0.24         # but a mural or poster of your deeds (aftermath.gd) goes on small walls too, in finer blocks
 
 ## How wide this hangs in the room, 0 if it doesn't fit.
 func _wide(n: String, room: Vector2) -> float:
@@ -250,10 +251,9 @@ func _wide(n: String, room: Vector2) -> float:
 	if one <= 0.0:
 		return 0.0
 	var w := minf(room.x, room.y / one)
-	if not Banners.board(n):
-		return w
 	var full := Banners.natural(n)
-	return minf(w, full) if w >= full * LEAST else 0.0
+	var deed: bool = ["mural_", "you_", "after_"].any(func(k): return n.begins_with(k))
+	return minf(w, full) if w >= full * (LEAST_DEED if deed else LEAST) else 0.0
 
 ## The memorial of somebody who died (aftermath.gd), as a model name.
 func shrine(who: String) -> String:
@@ -267,7 +267,7 @@ func fit(n: String, p: Vector2, room: Vector2, stand := false) -> Dictionary:
 		return {}
 	_near.append([n, p])
 	_shown[n] = int(_shown.get(n, 0)) + 1
-	return {"name": Adverts.art(how, w, stand), "wide": w, "tall": Banners.height(how, w), "n": n, "tone": Banners.tube(how), "board": Banners.board(how)}
+	return {"name": Adverts.art(how, w, stand), "wide": w, "tall": Banners.height(how, w), "n": n, "tone": Banners.tube(how)}
 
 func _is_near(n: String, p: Vector2) -> bool:
 	return _near.any(func(q): return q[0] == n and (q[1] as Vector2).distance_to(p) < SAME)

@@ -901,6 +901,14 @@ class WetScene extends Node2D:
 	var map: Dictionary
 	var look := {"zenith": Color(0.3, 0.4, 0.6), "haze": Color(0.6, 0.7, 0.8)}
 
+## The middle of a stream on a hand-drawn site, which lists no gullies: a tile
+## with stream all round it and dry land two tiles up.
+func _drawn_stream(m: Dictionary) -> Array:
+	for i in range(Gen.W * 2 + 1, Gen.W * (Gen.H - 1) - 1):
+		if m.nat[i - Gen.W * 2] != Gen.NAT_GULLY and [0, 1, -1, Gen.W, -Gen.W].all(func(d): return m.nat[i + d] == Gen.NAT_GULLY):
+			return [Vector2i(i % Gen.W, i / Gen.W)]
+	return []
+
 func test_liquids():
 	# rows the shaders count on (voxlib.LIQUIDS, liquid.gdshaderinc)
 	var pal: Image = load("res://assets/voxel/palette.png").get_image()
@@ -916,12 +924,14 @@ func test_liquids():
 			continue
 		var m: Dictionary = Gen.generate(s)
 		var k := Liquid.stream_kind(m)
-		if kinds.has(k) or m.get("gullies", []).is_empty():
+		if kinds.has(k):
+			continue
+		var run: Array = m.gullies[0] if not m.get("gullies", []).is_empty() else _drawn_stream(m)
+		if run.is_empty():
 			continue
 		kinds[k] = true
 		sc.map = m
 		var w = Liquid.new(sc)
-		var run: Array = m.gullies[0]
 		var mid := (Vector2(run[run.size() / 2]) + Vector2(0.5, 0.5)) * Gen.T
 		ok(w.at(mid) == (k >= 0), "%s: its streams are %s" % [str(s.key), "liquid" if k >= 0 else "dry"])
 		if k < 0:
@@ -998,7 +1008,8 @@ func test_wild_plans():
 	for pl in first:
 		var m: Dictionary = Gen.generate(first[pl])
 		var bad: Array = Plans.lost(m) + Plans.lost(m, Plans.BIGGEST) + Plans.adrift(m)
-		ok(bad.is_empty() and m.foes.size() >= 4 and m.crates.size() >= 2, "%s: all of it can be walked to, whatever ship you came in %s" % [pl, str(bad)])
+		var calm: bool = pl == "first_garden"             # a quiet place: a few husks, nothing to loot
+		ok(bad.is_empty() and m.foes.size() >= (3 if calm else 4) and (calm or m.crates.size() >= 2), "%s: all of it can be walked to, whatever ship you came in %s" % [pl, str(bad)])
 		match str(first[pl].kind):
 			"crash":
 				ok(m.salvage.size() == 5 and m.survivors.size() == 3 and m.has("wreck"), "%s: parts, a black box and survivors" % pl)

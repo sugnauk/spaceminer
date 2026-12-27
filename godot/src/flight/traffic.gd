@@ -1207,7 +1207,7 @@ func draw_voxel(v, wi: int):
 ## The beams local ships are using: [from, to, width, colour, kind]. A patrol
 ## scanning you, salvage crews' torches and mining teams' cutters.
 func beams_now(now: float) -> Array:
-	var out: Array = reactions.beams(now)
+	var out: Array = reactions.beams(now) + g.haunts.beams(now)
 	var wi := int(g.S.current)
 	var cb = g.get("contraband")
 	if cb != null and float(cb.scan_t) >= 0.0 and str(cb.scan_by) == "police":

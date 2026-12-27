@@ -269,8 +269,14 @@ func on_stray() -> bool:
 
 ## You lift off from one. seen: it showed itself; roused: you woke it.
 func left_stray(m: Dictionary, seen: bool, roused: bool):
+	var home: bool = m.hunt.has("home")          # one that lives there (haunts.gd)
+	if home:
+		g.haunts.left(m)
+		if bool(m.hunt.get("after", false)):
+			return
 	if bool(m.hunt.get("done", false)) or bool(m.hunt.get("gone", false)):
-		st().stray = {}
+		if not home:
+			st().stray = {}
 		if bool(m.hunt.get("done", false)) and bool(st().met):
 			over(m, true)
 		return

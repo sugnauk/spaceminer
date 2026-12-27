@@ -62,20 +62,26 @@ static func seat(g, place: String, near: Array, free: Callable, hive := false) -
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(place)
 	for k in kinds:
-		for i in range(3000):
-			var p: Vector2 = near[rng.randi() % near.size()] + Vector2(rng.randi_range(-8, 8), rng.randi_range(-8, 8)) * T
-			p = (p / T).floor() * T + Vector2(0.5, 0.6) * T
-			if out.any(func(q): return p.distance_to(q.p) < 12.0 * T):
-				continue
-			if not (free.call(p, 15.0) and free.call(p + Vector2(-18, 0), 6.0) and free.call(p + Vector2(18, 0), 6.0)):
-				continue
-			if i < 2400 and free.call(p - Vector2(0, 1.5 * T), 8.0):
-				continue             # out in the open
-			if not (free.call(p + Vector2(0, 1.4 * T), 11.0) and free.call(p + Vector2(0, 2.4 * T), 11.0) and free.call(p + Vector2(0, 3.4 * T), 8.0)):
-				continue
+		var p := spot(rng, near, free, out)
+		if p != Vector2.INF:
 			out.append({"kind": k, "p": p, "stage": s})
-			break
 	return out
+
+## A quiet corner well away from those `taken` ({p}), or INF.
+static func spot(rng: RandomNumberGenerator, near: Array, free: Callable, taken: Array) -> Vector2:
+	for i in range(3000):
+		var p: Vector2 = near[rng.randi() % near.size()] + Vector2(rng.randi_range(-8, 8), rng.randi_range(-8, 8)) * T
+		p = (p / T).floor() * T + Vector2(0.5, 0.6) * T
+		if taken.any(func(q): return p.distance_to(q.p) < 12.0 * T):
+			continue
+		if not (free.call(p, 15.0) and free.call(p + Vector2(-18, 0), 6.0) and free.call(p + Vector2(18, 0), 6.0)):
+			continue
+		if i < 2400 and free.call(p - Vector2(0, 1.5 * T), 8.0):
+			continue             # out in the open
+		if not (free.call(p + Vector2(0, 1.4 * T), 11.0) and free.call(p + Vector2(0, 2.4 * T), 11.0) and free.call(p + Vector2(0, 3.4 * T), 8.0)):
+			continue
+		return p
+	return Vector2.INF
 
 static func solid(a: Dictionary) -> Rect2:
 	return Rect2((a.p as Vector2) - SOLID * 0.5, SOLID)

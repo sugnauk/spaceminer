@@ -17,7 +17,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_once_list, test_once_outlaw, test_once_giants, test_once_space, test_once_trail, test_once_kept, test_leader_table, test_leader_tricks]
+	return [test_once_list, test_once_outlaw, test_once_giants, test_once_space, test_once_homes, test_once_trail, test_once_kept, test_leader_table, test_leader_tricks]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -101,6 +101,10 @@ func test_once_space():
 	g.giants.st().kills["worm"] = 1
 	var h = g.dhunts
 	h.auto = false
+	ok(not h.sends("ram") and g.once._open("moon") and not g.once._open("ram"), "nobody leads you to the Old Ram before you own a big ship")
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).cls) == "L" and not h.sends("ram"):
+			g.S.hull_owned.append(i)
 	var seen: Array = []
 	for i in range(h.BEASTS.size()):
 		ok(h.ring(), "she has another (%d)" % i)
@@ -111,6 +115,21 @@ func test_once_space():
 		h.came_out("won")
 	ok(h.next_beast() == "" and not h.ring() and h.entries(null).is_empty(), "and when all are dead she has none")
 	ok((g.once.st().owed as Array).any(func(it): return str(it.k) == "sr_vein"), "the Storm cloud ray gave its parts")
+
+## The two that have a home of their own (careers/haunts.gd).
+func test_once_homes():
+	open_all()
+	var h = g.haunts
+	var si: int = g.db.system_of(h.planet("stilt"))
+	ok(range(g.db.systems.size()).all(func(x): return g.giants.places("stilt", x).all(func(s): return str(s.key) == "old_stand")) and not g.giants.places("stilt", si).is_empty(), "a boss with a home is nowhere else")
+	ok(g.once.where("stilt").contains(str(g.db.planets[h.planet("stilt")].name)), "a clue names its planet")
+	h.beat("stilt")
+	ok(h.beaten("stilt") and g.once.dead("stilt") and g.once.st().trail.size() == 1, "killed at home, it is dead for good, and leads you on")
+	g.once.kill("moon")
+	ok(h.beaten("moon") and h.found("moon"), "and the other way round: its place has changed")
+	open_all()
+	h.st().beaten["stilt"] = 1.0
+	ok(g.once.dead("stilt"), "one beaten at home in an older save stays dead")
 
 func test_once_trail():
 	open_all()

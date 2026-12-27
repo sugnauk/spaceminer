@@ -507,6 +507,10 @@ func step(dt: float):
 		_drag(dt)
 	sc.objective.p = _next()
 
+## Does something of its den stand between the camera and you at p?
+func hides(_p: Vector2) -> bool:
+	return false
+
 ## How far back the camera stands, 0..1.
 func _wide() -> float:
 	if awake() and beast.has_method("close_by"):
@@ -673,7 +677,11 @@ func lost():
 	terms.tries = int(terms.get("tries", 0)) + 1
 	terms.broken = beast.broken_parts()
 	if int(terms.tries) >= TRIES:
-		terms.gone = true
+		if terms.has("home"):            # it lives here: it heals, and waits (careers/haunts.gd)
+			terms.tries = 0
+			terms.broken = []
+		else:
+			terms.gone = true
 
 func tries_left() -> int:
 	return TRIES - int(terms.get("tries", 0))
@@ -709,7 +717,7 @@ func text() -> String:
 		"bait":
 			return "Choose your ground: set bait in one of three places" + ("  ·  %d %s left" % [tries_left(), "try" if tries_left() == 1 else "tries"] if int(terms.get("tries", 0)) > 0 else "")
 		"wake":
-			return "%s is coming. Get clear of the bait" % terms.name
+			return ("%s is coming" if baits.is_empty() else "%s is coming. Get clear of the bait") % terms.name
 		"gone":
 			return "It has gone for good. Collect your gear and lift off" if loose != null else "%s has gone for good. Collect your gear and lift off" % terms.name
 		"dead":

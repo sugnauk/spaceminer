@@ -207,9 +207,12 @@ func caves(wi: int) -> Array:
 				out.append(s)
 	return out
 
-## Can you find your way into this site? Only hidden caves say no, until a
-## ping sweeps their planet or a contract sends you there.
+## Can you find your way into this site? Hidden caves say no, until a ping
+## sweeps their planet or a contract sends you there, and a boss's home until
+## you have found it (haunts.gd).
 func cave_known(s: Dictionary) -> bool:
+	if s.has("home"):
+		return g.haunts.known(s)
 	if str(s.get("kind", "")) != "cave" or not s.get("wild", false):
 		return true
 	var key := str(s.get("key", ""))
@@ -291,7 +294,7 @@ func ping() -> int:
 		st().ratings[str(wi)] = rating(wi)
 		st().data = float(st().data) + RATING_VALUE * rating(wi) * g.pay.found_mult()
 		g.notify("Colony rating for %s: %d of 5" % [str(g.db.planets[wi].name), rating(wi)], Color("#8fe07a"))
-	var cv := sweep_caves(wi)
+	var cv := sweep_caves(wi) + int(g.haunts.swept(wi, me, reach))
 	# 7.2: a ping past the belt can find a hidden passage; one in range finds hidden places
 	if g.get("finds") != null:
 		g.finds.on_ping(wi, me)

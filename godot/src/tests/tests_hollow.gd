@@ -13,6 +13,7 @@ const Moth := preload("res://src/galaxy/deep/sun_moth.gd")
 const Eater := preload("res://src/galaxy/deep/ship_eater.gd")
 const Drinker := preload("res://src/galaxy/deep/moon_drinker.gd")
 const Chain := preload("res://src/galaxy/deep/chain.gd")
+const Ram := preload("res://src/galaxy/deep/old_ram.gd")
 const DT := 1.0 / 60.0
 
 var t
@@ -31,6 +32,7 @@ func suites() -> Array:
 		test_moth_way_in, test_moth_light, test_moth_moves, test_moth_wounds, test_moth_hunt, test_flutter, test_gentle, test_gentle_company, test_gentle_killed, test_gentle_gifts,
 		test_eater_way_in, test_eater_moves, test_eater_wounds, test_eater_wrecks, test_eater_hunt,
 		test_drinker_way_in, test_drinker_moves, test_drinker_wounds, test_drinker_fill, test_drinker_hunt,
+		test_ram_way_in, test_ram_moves, test_ram_broadside, test_ram_wrecks, test_ram_wounds, test_ram_hunt,
 		test_chain_met, test_chain_anger, test_chain_moves, test_chain_calm, test_chain_gap, test_chain_bells, test_chain_smooth]
 
 func ok(c: bool, what: String):
@@ -163,7 +165,7 @@ func test_deep_loan():
 	var mine: int = g.S.hull_id
 	g.S.flag_hp = g.combat.flag_max() * 0.6
 	var hp: float = g.S.flag_hp
-	ok(not h.fits() and str(h.prompt().text).contains(h.loan_name(o)), "too big: Hedda has one for you")
+	ok(not h.fits(o) and str(h.prompt().text).contains(h.loan_name(o)), "too big: Hedda has one for you")
 	h.go_in()
 	ok(int(g.S.hull_id) == h.loan(o) and str(g.db.hull(int(g.S.hull_id)).cls) == g.deep.CLS, "you fly hers")
 	ok(is_equal_approx(g.combat.flag_hp(), g.combat.flag_max()), "whole and charged")
@@ -1090,6 +1092,192 @@ func test_eater_hunt():
 	g.deep._go_out("won")
 	ok(int(h.st().kills.get("grave", 0)) == 1 and h.active().is_empty(), "killed, paid and counted")
 
+# --------------------------------------------------------- the Old Ram
+
+## On its ground with it awake, in a big ship, so many of its stages behind you.
+func _whaling(tier := 3, stage := 0, hull := "warhammer") -> Ram:
+	_fresh(hull)
+	g.deep.enter("ram", {"tier": tier})
+	var w: Ram = g.deep.w
+	w.rng.seed = 7
+	w.size_up(tier)
+	w.begin()
+	for i in range(stage):
+		for c in Ram.SETS[i]:
+			w.pools[c] = 0.0
+	w.p = w.phase()
+	_run(12.0, func(): _safe(); return w.move != "arrive")
+	return w
+
+func test_ram_way_in():
+	_fresh("warhammer")
+	g.deep.enter("ram", {"tier": 1})
+	var w: Ram = g.deep.w
+	g.deep.auto = true
+	var s := _run(60.0, func(): return w.stage == "fight")
+	ok(g.deep.inside() and w.stage == "fight" and s > 12.0, "through the broken whalers in %.0f s" % s)
+	ok(g.deep.tries == g.deep.TRIES, "alive")
+	g.deep.auto = false
+	g.input_dir = Vector2.ZERO
+
+func test_ram_moves():
+	var stuck: Array = []
+	var seen: Array = []
+	for p in range(3):
+		var w := _whaling(3, p)
+		for q in Ram.SEQS[p]:
+			for k in q:
+				if "%s/%d" % [k, p] in seen:
+					continue
+				seen.append("%s/%d" % [k, p])
+				w.start(k, 1.0)
+				var s := _run(45.0, func(): _safe(); return w.move == "")
+				if s >= 44.9 or s < 0.7 or w.stage != "fight" or w.v2(w.head).length() > 3200.0:
+					stuck.append("%s/%d %.1f s, ms %d, %s" % [k, p, s, w.ms, w.head])
+				w.done(0.0)
+		g.deep._go_out("left")
+	ok(stuck.is_empty(), "%d moves begin and end in all three stages %s" % [seen.size(), stuck])
+
+## Fire held, she turns her side to it and all her guns go off.
+func test_ram_broadside():
+	for hull in ["warhammer", "margrave", "worldbreaker"]:
+		var w := _whaling(3, 0, hull)
+		w.move = "still"
+		w.lay(Vector3(500, -330, 0), Vector3(1, 0, 0))
+		w._shape(0.0)
+		w._targets()
+		g.S.player = g.deep.AT + Vector2(80, 90)
+		g.S.velocity = Vector2.ZERO
+		g.S.facing = -PI / 2                             # nose on
+		w.charge = Ram.CHARGE
+		w.fired = 0
+		var hp: float = w.hp
+		var most := 0
+		var s := 0.0
+		while s < 5.0 and w.fired == 0:
+			w.move = ""
+			w.breathe = 1.0e6
+			w.lay(Vector3(500, -330, 0), Vector3(1, 0, 0))
+			g.S.velocity = Vector2.ZERO
+			g.combat.step_player(int(g.S.current), DT, true)
+			g.dogfight.trigger_held = true
+			g.ship.fly(Vector2.ZERO, DT)
+			w._guns(DT)
+			s += DT
+		var off := absf(wrapf(float(g.S.facing), -PI, PI))
+		ok(w.fired == 1 and minf(off, PI - off) < 0.9, "%s: her side is round to it after %.1f s" % [hull, s])
+		ok(w.volley.size() + g.dogfight.b_pos.size() >= int(Ram.GUNS[w.cls()]) and is_equal_approx(float(w.volley[0].k), 2.0) if not w.volley.is_empty() else false, "rested guns, a full broadside")
+		g.dogfight.trigger_held = false
+		for i in range(90):
+			w.lay(Vector3(500, -330, 0), Vector3(1, 0, 0))
+			w._shape(0.0)
+			most = maxi(most, g.dogfight.b_pos.size())
+			w._guns(DT)
+			g.dogfight.step(int(g.S.current), DT) if g.dogfight.has_method("step") else null
+			g.deep._shots()
+		ok(hp - w.hp > 1.0, "which it feels (%.0f of %.0f)" % [hp - w.hp, w.top])
+		g.deep._go_out("left")
+
+## A wreck in the way of its charge.
+func test_ram_wrecks():
+	var w := _whaling()
+	w.lay(Vector3(-900, 0, 0), Vector3(1, 0, 0))
+	w.h.stones = [w.h.wreck(Vector2(-150, 0), Vector2.ZERO, 0)]
+	g.S.player = g.deep.AT + Vector2(260, 0)
+	w.start("ram", 1.0)
+	_run(12.0, func():
+		_safe()
+		g.S.player = g.deep.AT + Vector2(260, 0)
+		return w.move == "dazed")
+	ok(w.move == "dazed" and not w.h.stones.any(func(s): return (s.p as Vector2).distance_to(Vector2(-150, 0)) < 60.0), "it runs into the wreck you are behind")
+	_run(1.0, func(): _safe(); return w.open_t > 0.0)
+	ok(w.open_t > 3.0, "and lies open for %.1f s" % w.open_t)
+	w = _whaling(3, 1)
+	w.lay(Vector3(-700, 0, 0), Vector3(1, 0, 0))
+	w.h.stones = []
+	g.S.player = g.deep.AT + Vector2(200, 0)
+	w.start("ram", 1.0)
+	_run(10.0, func(): _safe(); return w.ms == 1)
+	ok(w.struck(w.v2(w.line[1])) == Ram.HEAD and w.tender(Ram.HEAD), "its cracked brow is bare as it winds up")
+	w.shot(Ram.HEAD, w.dps * 3.0)
+	ok(w.move == "dazed", "and enough guns on it turn the charge")
+
+func test_ram_wounds():
+	var w := _whaling()
+	w.move = ""
+	w.breathe = 1.0e6
+	var gold: Array = w.goals.now()
+	ok(w.left() == 6 and gold == Ram.SETS[0] and int(gold[1]) - int(gold[0]) == 3, "six star clusters, two of them gold, one on each side")
+	ok(w.targets.filter(func(s): return not s.disabled).size() <= 1, "and only the one on your side to aim at")
+	var hp: float = w.hp
+	w.shot(5, 20.0)
+	var little := hp - w.hp
+	hp = w.hp
+	w.shot(int(gold[0]), 20.0)
+	ok(little < 3.0 and hp - w.hp > 15.0, "a gold groove takes a shot in full, another shrugs (%.1f, %.1f)" % [hp - w.hp, little])
+	w.lay(Vector3(300, 0, 0), Vector3(1, 0, 0))
+	for i in range(30):
+		w._shape(0.1)
+	for c in gold:
+		ok(w.struck(w.spot_at(c)) == c, "a round finds groove %d" % c)
+	ok(w.struck(Vector2(0, 640)) == -2, "and misses past it")
+	for c in gold:
+		w.wound(c, 1.0e6)
+	ok(w.left() == 4 and w.goals.owed, "with the second gone it is owed a fall")
+	w.breathe = 0.0
+	var s := _run(12.0, func(): _safe(); return w.goals.down)
+	ok(w.goals.down and w.move == "spent", "it lies open after %.1f s" % s)
+	for i in range(40):
+		w.shot(Ram.SPOTS, 1.0e6)
+	ok(w.left() == 3, "where any shot counts, one groove ahead at most (%d left)" % w.left())
+	_run(20.0, func(): _safe(); return w.p == 1 and w.move == "")
+	ok(w.p == 1 and w.goals.now().size() == 1, "and the next stage begins")
+	for c in range(6):
+		w.pools[c] = 0.0 if c < 5 else 1.0
+	w.p = 2
+	w.goals.up()
+	var end := {"how": ""}
+	g.deep.on_end = func(how): end.how = how
+	w.wound(5, 1.0e6)
+	ok(w.stage == "dying", "its last light goes")
+	_run(25.0)
+	ok(end.how == "won" and not g.deep.inside() and _deep_warships() == 0, "it goes down, and you are out")
+
+## It takes a big ship, and she lends none.
+func test_ram_hunt():
+	_fresh("sparrow")
+	var h = g.dhunts
+	g.S.hull_owned = [_hull("sparrow")]
+	for k in h.BEASTS:
+		h.st().kills[k] = 1 if k != "ram" else 0
+	h.st().done = 8
+	ok(h.next_beast() != "ram", "she doesn't send you after it while you own nothing big")
+	g.S.hull_owned.append(_hull("warhammer"))
+	ok(h.next_beast() == "ram", "and does once you do")
+	h.st().open = h.make(-1, "moon")
+	h._second()
+	ok(str(h.st().other.beast) == "ram" and h._offer().contains("one for a big one"), "next to a small ship's hunt she says which is which")
+	g.S.hull_owned = [_hull("sparrow")]
+	h._second()
+	ok(str(h.st().other.beast) != "ram", "and it is never the second one without a big ship")
+	g.S.hull_owned.append(_hull("warhammer"))
+	h.st().other = {}
+	h.st().open = h.make()
+	h.take()
+	var o: Dictionary = h.active()
+	ok(str(o.beast) == "ram" and str(g.brief.briefing(o).text).contains("whal"), "a briefing of its own")
+	g.S.current = int(o.planet)
+	g.S.player = o.site
+	ok(not h.fits(o) and str(h.prompt().held) != "" and not h.go_in() and not g.deep.inside(), "a small ship is turned back at the edge")
+	g.S.hull_id = _hull("warhammer")
+	g.rebuild_all()
+	g.ship.compute()
+	ok(h.fits(o) and str(h.prompt().held) == "", "a big one is not")
+	h.go_in()
+	ok(g.deep.kind == "ram" and g.deep.own.is_empty(), "in you go, in your own ship")
+	g.deep._go_out("won")
+	ok(int(h.st().kills.get("ram", 0)) == 1 and h.active().is_empty(), "killed, paid and counted")
+
 # -------------------------------------------------------- the Moon drinker
 
 ## On its moon with it awake, so many of its arms cut.
@@ -1401,6 +1589,7 @@ class Watcher:
 	func sprite(what: String):
 		return real.sprite(what)
 
+	var starry := false
 	func put_limb(what: String, at: Vector3, way: Basis, _pivot := Vector3.ZERO, scale := 1.0, _flash := 0.0, _order = null, _ground := -INF, _upto := INF, _livery := 0.0, _bent := [], _on := []):
 		var part := what.trim_prefix(Chain.N).get_slice("_", 0)
 		var tip := at + way.x * (Chain.STING * Chain.VOX * scale if part == "sting" else 60.0 if part in ["bell", "head"] else 0.0)
@@ -1478,9 +1667,9 @@ func test_flutter():
 
 ## The shoal beside each of them is out of the way of what lands.
 func test_shoal():
-	for x in [["moon", ["lunge", "scream", "fall"]], ["nebula", ["breach", "rake", "gale", "storm"]], ["ring", ["shed", "jets", "ram", "burrow"]], ["storm", ["curtain", "clap", "whip", "rise", "wheel"]], ["hole", ["rise", "grab", "sweep", "world"]], ["sun", ["dive", "dust", "clap"]], ["grave", ["hurl", "crush", "drop"]], ["wound", ["split", "vents", "stomp", "flood"]], ["chain", ["rain", "lunge", "squeeze", "clap"]]]:
+	for x in [["moon", ["lunge", "scream", "fall"]], ["nebula", ["breach", "rake", "gale", "storm"]], ["ring", ["shed", "jets", "ram", "burrow"]], ["storm", ["curtain", "clap", "whip", "rise", "wheel"]], ["hole", ["rise", "grab", "sweep", "world"]], ["sun", ["dive", "dust", "clap"]], ["grave", ["hurl", "crush", "drop"]], ["wound", ["split", "vents", "stomp", "flood"]], ["chain", ["rain", "lunge", "squeeze", "clap"]], ["ram", ["ram", "slap", "song", "breach"]]]:
 		for m in x[1]:
-			var w = _fight() if x[0] == "moon" else _sea() if x[0] == "nebula" else _lane() if x[0] == "ring" else _verge() if x[0] == "hole" else _eye() if x[0] == "storm" else _graves() if x[0] == "grave" else _wound() if x[0] == "wound" else _ring() if x[0] == "chain" else _light()
+			var w = _fight() if x[0] == "moon" else _sea() if x[0] == "nebula" else _lane() if x[0] == "ring" else _verge() if x[0] == "hole" else _eye() if x[0] == "storm" else _graves() if x[0] == "grave" else _wound() if x[0] == "wound" else _ring() if x[0] == "chain" else _whaling() if x[0] == "ram" else _light()
 			w.done(0.0)
 			w.start(m, 1.0)
 			var s = g.deep.shoal

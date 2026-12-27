@@ -1,11 +1,12 @@
 {
  "name": "vx_bd_pilaster",
  "voxel": 1.5,
- "w": 14,
- "h": 9,
+ "w": 26,
+ "h": 16,
  "pad": 1,
- "depth": 34,
+ "depth": 64,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

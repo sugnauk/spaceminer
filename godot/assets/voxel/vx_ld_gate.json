@@ -1,11 +1,32 @@
 {
  "name": "vx_ld_gate",
  "voxel": 1.5,
- "w": 86,
- "h": 26,
+ "w": 166,
+ "h": 38,
  "pad": 1,
- "depth": 76,
+ "depth": 80,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_ld_gate",
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_ld_gate_c1",
+   0.0,
+   2.25,
+   57.75,
+   0.0005
+  ]
+ ],
+ "whole": [
+  166,
+  48
+ ]
 }

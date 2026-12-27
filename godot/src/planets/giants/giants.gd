@@ -172,16 +172,19 @@ static func on(m: Dictionary) -> bool:
 static func form_at(kind: String, s: Dictionary) -> String:
 	return str((KINDS[kind].get("forms", {}) as Dictionary).get(Biomes.key_of(s), ""))
 
-## It is this one's country, and nobody has killed it yet (careers/once.gd).
+## It is this one's country, nobody has killed it yet (careers/once.gd), and it
+## has no home of its own that it never leaves (careers/haunts.gd).
 func lives(kind: String, s: Dictionary) -> bool:
-	return Biomes.key_of(s) in KINDS[kind].biomes and not g.once.dead(id_at(kind, s))
+	return Biomes.key_of(s) in KINDS[kind].biomes and not g.once.dead(id_at(kind, s)) and not g.haunts.HOMES.has(id_at(kind, s))
 
 static func id_at(kind: String, s: Dictionary) -> String:
 	var f := form_at(kind, s)
 	return f if f != "" else kind
 
-## Wild sites in its country, the nearest system first.
+## Wild sites in its country, the nearest system first; or its home, if it has one.
 func places(kind: String, si: int, form := "") -> Array:
+	if g.haunts.HOMES.has(kind):
+		return [g.haunts.site(kind)] if g.haunts.waits(kind, si) else []
 	var best := JUMPS + 1
 	var out: Array = []
 	for x in [si] + range(g.db.systems.size()).filter(func(i): return i != si):
@@ -242,10 +245,14 @@ func make(kind: String, si: int, at := {}) -> Dictionary:
 	var hunt := {"mode": "giant", "kind": kind, "name": nm, "read": [], "tries": 0, "broken": []}
 	if form != "":
 		hunt.form = form
-	return {"id": "g%d" % int(gr.st().seq), "type": "hunt", "from": "averill", "illegal": false, "foe": str(s.get("foe", "bandit")) if str(s.get("foe", "")) != "" else "bandit", "tier": tier, "seed": rng.randi(),
+	var m := {"id": "g%d" % int(gr.st().seq), "type": "hunt", "from": "averill", "illegal": false, "foe": str(s.get("foe", "bandit")) if str(s.get("foe", "")) != "" else "bandit", "tier": tier, "seed": rng.randi(),
 		"wi": g.sites.planet_of(s), "site": str(s.name), "site_key": str(s.key), "reward": gr.surface_pay(tier, PAY),
-		"name": "Big hunt: %s" % nm, "desc": _brief(hunt, str(s.name), g.sites.body_name(s)),
 		"hunt": hunt}
+	if str(s.get("home", "")) == kind:
+		g.haunts.terms(kind, m)
+	m.name = "Big hunt: %s" % str(hunt.name)
+	m.desc = _brief(hunt, str(s.name), g.sites.body_name(s))
+	return m
 
 ## What the contract says: the country and what people tell of it, until you
 ## have met one (big_hunts.gd knows()); then what it is, and what you learned.

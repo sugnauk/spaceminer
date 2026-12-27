@@ -46,7 +46,7 @@ func test_wreck_fields():
 		_kill(at)
 	ok(int(L.fields(0)[0].n) == 8, "ships lost far from you are not your fight")
 	# a battle's wrecks outlast a small fight's
-	var b: Dictionary = L.leave(0, g.battle.FIELD, "battle", "BATTLE OF TEST", 40, "vharr", "concord")
+	var b: Dictionary = L.leave(0, g.bfields.spot(int(g.S.current)), "battle", "BATTLE OF TEST", 40, "vharr", "concord")
 	g.S.play_time = float(g.S.play_time) + L.FADE + 10.0
 	L._trim(0)
 	ok(L.fields(0) == [b], "a small fight is cleared away in time, a battlefield stays")
@@ -242,7 +242,7 @@ func test_relief():
 	gs.contested[str(si)] = {"att": "vharr", "def": "concord", "s": 110.0, "from": si, "t": 0.0}
 	var e: Dictionary = g.gevents.open(si)
 	g.gevents.join(int(e.id), "concord")
-	g.S.player = g.battle.FIELD + Vector2(300, 0)
+	g.S.player = g.bfields.spot(int(g.S.current)) + Vector2(300, 0)
 	g.battle.step(e, 0.1)
 	ok(g.battle.live(e), "a fleet battle is on")
 	g.battle.set_strength(e, "concord", float(e.bt.s0.concord) * 0.4)
