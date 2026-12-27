@@ -293,13 +293,14 @@ vec3 skin_at(vec3 p, int skin) {
 // the world: each one looks up which voxel of the model has turned to there.
 // Row: 0 = (height of the box it turns in, the model's own depth, the ground: nothing
 // under this height shows, nor the model past this x);
-// 1-3 = the turn and shift from the box back into the model.
-int limb_vox(sampler2D tex, ivec2 c, int z, ivec4 size, int depth, mat3 turn, vec3 shift, ivec2 cut, int skin) {
+// 1-3 = the turn and shift from the box back into the model; 6-7 = the corners of
+// the only part of the model it shows (7.x 0: all of it).
+int limb_vox(sampler2D tex, ivec2 c, int z, ivec4 size, int depth, mat3 turn, vec3 shift, ivec2 cut, int skin, ivec3 from, ivec3 upto) {
 	if (z < cut.x) return 0;
 	vec3 at = turn * (vec3(vec2(c), float(z)) + 0.5) + shift;
 	if (skin >= 0) at = skin_at(at, skin);
 	ivec3 q = ivec3(floor(at));
-	if (q.x < 0) return 0;
+	if (any(lessThan(q, from)) || any(greaterThanEqual(q, upto))) return 0;
 	if (q.z >= depth || q.x >= cut.y) return 0;
 	return vox(tex, q.xy, q.z, size);
 }
@@ -561,6 +562,7 @@ void fragment() {
 	vec3 shift = vec3(0.0);
 	int ldepth = 0;
 	ivec2 lcut = ivec2(0);
+	ivec3 lfrom = ivec3(0), lupto = ivec3(4096);     // the part of its model it shows (a joint of a person, onfoot/rig.gd)
 	int skin = -1;
 	if (limb) {
 		int row = int(zmax + 0.5) - 1;
@@ -574,6 +576,11 @@ void fragment() {
 		ldepth = int(l0.y + 0.5) % 1000;            // and over that, its row of skins + 1
 		skin = int(l0.y + 0.5) / 1000 - 1;
 		lcut = ivec2(l0.zw);
+		vec4 part = texelFetch(limbs, ivec2(7, row), 0);
+		if (part.x > 0.0) {
+			lfrom = ivec3(texelFetch(limbs, ivec2(6, row), 0).xyz);
+			lupto = ivec3(part.xyz);
+		}
 	}
 	float cutz = 1e6;
 	if (vcol.a < 0.495) {
@@ -667,8 +674,8 @@ void fragment() {
 			vec3 o = turn * vec3(a, zmax) + shift;
 			vec3 r = turn * vec3(dir, -1.0 / k);
 			vec3 iv = 1.0 / mix(r, vec3(1e-5), lessThan(abs(r), vec3(1e-5)));
-			vec3 b0 = skin < 0 ? vec3(0.0) : texelFetch(skins, ivec2(4, skin), 0).xyz;
-			vec3 b1 = skin < 0 ? vec3(vec2(size.xy), float(depth)) : texelFetch(skins, ivec2(5, skin), 0).xyz;
+			vec3 b0 = skin < 0 ? vec3(lfrom) : texelFetch(skins, ivec2(4, skin), 0).xyz;
+			vec3 b1 = skin < 0 ? min(vec3(lupto), vec3(vec2(size.xy), float(depth))) : texelFetch(skins, ivec2(5, skin), 0).xyz;
 			vec3 u0 = (b0 - o) * iv;
 			vec3 u1 = (b1 - o) * iv;
 			vec3 lo = min(u0, u1);
@@ -715,7 +722,7 @@ void fragment() {
 				for (int zz = 0; zz < 4; zz++) {
 					int z = z0 - zz;
 					if (over || z < z1 || z < 0) break;
-					int m = cloth ? cloth_vox(TEXTURE, c, z, size, crow, c0, c1) : limb ? limb_vox(TEXTURE, c, z, size, depth, turn, shift, lcut, skin) : vox(TEXTURE, c, z, size);
+					int m = cloth ? cloth_vox(TEXTURE, c, z, size, crow, c0, c1) : limb ? limb_vox(TEXTURE, c, z, size, depth, turn, shift, lcut, skin, lfrom, lupto) : vox(TEXTURE, c, z, size);
 					if (melt > 0.0 && m > 0 && hash(vec2(c) + float(z) * 7.31) < melt) m = 0;
 					if (cutting) {
 						if (w > 0 && float(z) < wall_z) m = m > 0 ? m : int(cell(TEXTURE, c, size).g * 255.0 + 0.5);
@@ -890,7 +897,7 @@ void fragment() {
 			vec3 o = i < 6 ? vec3(i / 2 == 0 ? 1.0 : 0.0, i / 2 == 1 ? 1.0 : 0.0, i / 2 == 2 ? 1.0 : 0.0) * (i % 2 == 0 ? 2.2 : -2.2)
 				: vec3(i % 2 == 0 ? 1.0 : -1.0, (i / 2) % 2 == 0 ? 1.0 : -1.0, i < 10 ? 1.0 : -1.0) * 3.1;
 			vec3 s = at + o;
-			if (s.z > 0.0 && limb_vox(TEXTURE, ivec2(floor(s.xy)), int(floor(s.z)), size, depth, turn, shift, lcut, skin) > 0) {
+			if (s.z > 0.0 && limb_vox(TEXTURE, ivec2(floor(s.xy)), int(floor(s.z)), size, depth, turn, shift, lcut, skin, lfrom, lupto) > 0) {
 				away -= o;
 				full += 1.0;
 			}
@@ -1060,7 +1067,7 @@ void fragment() {
 		vec3 to = normalize(vec3(sun_dir.xy * vec2(1.0, 1.0), sun_dir.z));
 		for (int i = 1; i <= 16; i++) {
 			s += to * (1.0 + 0.16 * float(i));
-			if (limb_vox(TEXTURE, ivec2(floor(s.xy)), int(floor(s.z)), size, depth, turn, shift, lcut, skin) > 0) { shadow = mix(shade_min, 0.7, float(i) / 16.0); break; }
+			if (limb_vox(TEXTURE, ivec2(floor(s.xy)), int(floor(s.z)), size, depth, turn, shift, lcut, skin, lfrom, lupto) > 0) { shadow = mix(shade_min, 0.7, float(i) / 16.0); break; }
 		}
 	}
 	bool unsunned = side && n.z == 0.0 && diff <= 0.0 && dot(sn, lt) <= 0.0;      // a wall facing away from the sun is as dark with a shadow on it as without
