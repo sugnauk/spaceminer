@@ -1504,7 +1504,27 @@ BOOKS["suitstone"] = recoloured("ray", "ut", dict(
 BOOKS["suitspotted"] = recoloured("ray", "up", dict(
     ry_blue="#192737", ry_blue2="#101a27", ry_hide="#223447", ry_hide2="#192737", ry_hide3="#0b1119", ry_rim="#07090d", ry_line="#35506a",
     ry_edge="#5f7a92", ry_belly="#a9bcc6", ry_belly2="#a9bcc6", ry_glow=("#f2fdff", 1.2, 0), ry_glow2=("#5cc8f0", 0.8, 0), ry_glow3="#35506a"))
-BOOKS["gentle"] = BOOKS.pop("gentle")      # last, so that no other book changes its number
+BOOKS["gentle"] = BOOKS.pop("gentle")      # after the rest, so that no other book changes its number
+# New books go below here, at the end.
+BOOKS["stag"] = [      # the giant stag (giant_stag.py): its coat, its bone, its light
+    ("st_c0", "#0b1018", 0, 0), ("st_c1", "#101924", 0, 0), ("st_c2", "#162230", 0, 0), ("st_c3", "#1d2d3e", 0, 0),
+    ("st_c4", "#253a4d", 0, 0), ("st_c5", "#334b5e", 0, 0), ("st_c6", "#476073", 0, 0), ("st_c7", "#617a8a", 0, 0),
+    ("st_c8", "#8da0a8", 0, 0), ("st_c9", "#b9c6c6", 0, 0), ("st_b0", "#3f3b34", 0, 0), ("st_b1", "#5f594d", 0, 0),
+    ("st_b2", "#7f7766", 0, 0), ("st_b3", "#9e9580", 0, 0), ("st_b4", "#bbb39c", 0, 0), ("st_b5", "#d8d0b8", 0, 0),
+    ("st_g0", "#15303f", 0.05, 0), ("st_g1", "#174b66", 0.16, 0), ("st_g2", "#12688f", 0.34, 0), ("st_g3", "#1588bb", 0.6, 0),
+    ("st_g4", "#1aa8e2", 0.9, 0), ("st_g5", "#33c0f4", 1.1, 0), ("st_g6", "#66d6ff", 1.28, 0), ("st_g7", "#97e6ff", 1.42, 0),
+    ("st_g8", "#caf4ff", 1.55, 0), ("st_g9", "#f4feff", 1.7, 0), ("st_hoof", "#15131a", 0, 0), ("st_hoof2", "#24212b", 0, 0),
+    ("st_eye", "#050508", 0, 0), ("st_glint", "#f4fbff", 0.9, 0), ("st_nose", "#0d0c12", 0, 0), ("st_ear", "#6d6672", 0, 0),
+]
+BOOKS["meadow"] = [      # the flowers it lives among (stag_meadow.py)
+    ("mg1", "#357478", 0, 0), ("mg2", "#46908c", 0, 0), ("mg3", "#2b5c68", 0, 0), ("mg4", "#7cc0b0", 0, 0),
+    ("mg5", "#35305a", 0, 0), ("ml1", "#fbf7ff", 0.26, 0), ("ml2", "#dccfff", 0.14, 0), ("ml3", "#9d86dc", 0, 0),
+    ("ml4", "#ffd98c", 0.55, 0), ("mr1", "#ff86bd", 0.12, 0), ("mr2", "#ea4f96", 0.03, 0), ("mr3", "#ffd3e4", 0.28, 0),
+    ("mr4", "#7e2a5c", 0, 0), ("mb1", "#7f9cf5", 0.1, 0), ("mb2", "#5671d8", 0, 0), ("mb3", "#c9dcff", 0.45, 0),
+    ("mv1", "#7a55c8", 0, 0), ("mv2", "#9f7ce6", 0, 0), ("mv3", "#5c3da2", 0, 0), ("mv4", "#c6aef6", 0.05, 0),
+    ("mw1", "#f7f4ec", 0.06, 0), ("mw2", "#d9d6e4", 0, 0), ("mw3", "#ffe9a8", 0.3, 0), ("ms1", "#e9e6ff", 0.25, 0),
+    ("ms2", "#b9b2e0", 0.08, 0),
+]
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():
     assert len(_rows) <= BOOK_N and not any(q[0] in M for q in _rows)

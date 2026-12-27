@@ -18,6 +18,7 @@ const Gen := preload("res://src/planets/surface_gen.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
 const Lively := preload("res://src/art/lively.gd")
 const Packed := preload("res://src/art/packed_tex.gd")
+const Meadow := preload("res://src/planets/meadow.gd")
 const T := 24.0
 const CHUNK := 16
 ## Undergrowth low enough to bake into the ground with the cover.
@@ -60,7 +61,7 @@ static func native(land: Dictionary, nm: String, p: Vector2) -> String:
 		return Biomes.model(str(land.cover[int(u * land.cover.size())]))
 	return Biomes.model(str(Biomes.pick(land.trees if nm != "vx_ter_bush" else land.under, u)[0]))
 
-## Where plants may go: 0 anything, 1 low cover only, 2 nothing.
+## Where plants may go: 0 anything, 1 low cover only, 2 nothing, 3 only the flowers of a meadow.
 static func _ground(m: Dictionary) -> PackedByteArray:
 	var W: int = Gen.W
 	var H: int = Gen.H
@@ -89,7 +90,7 @@ static func _ground(m: Dictionary) -> PackedByteArray:
 	for pd in m.pads:
 		mark.call((pd.r as Rect2i).grow(4), 2)
 	if str(m.kind) == "den":
-		mark.call(m.field, 1 if str(m.get("beast", "")) in ["hill", "stilt"] else 2)        # bare: the beast keeps it so
+		mark.call(m.field, 1 if str(m.get("beast", "")) in ["hill", "stilt"] else 3 if Meadow.fits(m) else 2)        # bare: the beast keeps it so, or there are flowers (3)
 	if m.has("arena"):
 		mark.call(m.arena, 2)         # a boss fights here: nothing over the marks on the floor
 	for r in m.get("bare", []):
@@ -141,7 +142,7 @@ static func grow(m: Dictionary, site: Dictionary):
 		for x in range(1, W - 1):
 			var i := y * W + x
 			var k := b[i]
-			if k == 2:
+			if k >= 2:
 				if wet and gullies.has(Vector2i(x, y)) and rng.randf() < 0.13:
 					m.cover.append(["vx_fl_c_pads" if rng.randf() < 0.5 else "vx_fl_c_pads_v2", _in(rng, x, y), rng.randf() * TAU, rng.randf_range(0.8, 1.2)])
 				continue
@@ -170,6 +171,8 @@ static func grow(m: Dictionary, site: Dictionary):
 
 	if str(m.kind) == "den" and str(m.get("beast", "")) == "hill":
 		_long_grass(m, land, rng, nz)
+	if Meadow.fits(m):
+		Meadow.grow(m, b, int(site.get("seed", 1)))
 
 ## Long grass in drifts over a Hillback's plain. It goes flat where it runs.
 static func _long_grass(m: Dictionary, land: Dictionary, rng: RandomNumberGenerator, nz: FastNoiseLite):
@@ -390,6 +393,9 @@ func _paint(scale: Vector2, vt: float):
 	painter.material.set_shader_parameter("room_lights", false)
 	load("res://src/planets/daylight.gd").full(painter.material, sc.look)       # lit for the day: the hour goes over it
 	painter.material.set_shader_parameter("picture_tone", Vector3.ONE)
+	if sc.map.has("meadow"):               # petals, not blocks
+		for k in [["grid_k", 0.05], ["grain", 0.05], ["shade_min", 0.45]]:
+			painter.material.set_shader_parameter(k[0], k[1])
 	painter.view_tan = vt
 	painter.scale = px
 	painter.draw_fn = func(v):
@@ -413,7 +419,7 @@ func _thin_down(mine: int):
 		sheet.size = Vector2i(2, 2)
 
 func draw(v):
-	if by.is_empty():
+	if by.is_empty() and kinds.is_empty():
 		return
 	# once the picture's size has settled (the camera pulls in on landing)
 	var scale: Vector2 = sc.world.scale
