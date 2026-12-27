@@ -157,6 +157,8 @@ static func joint(v, from: int, marks: Dictionary, p: Vector2, face: float, z: f
 			mid = at + (o[k][2] as Basis) * Vector3(0, 0, 5)
 		elif k == "head":
 			mid = at + (o[k][2] as Basis) * Vector3(0, 0, 5)
+		elif k.begins_with("arm"):       # (a shoulder plate stands above it)
+			mid = at + (o[k][2] as Basis).z * 3.0
 		elif k != "hips":
 			mid = at - (o[k][2] as Basis).z * 3.0
 		near[k] = v.near(world * mid)
@@ -186,9 +188,13 @@ static func joint(v, from: int, marks: Dictionary, p: Vector2, face: float, z: f
 		var own := world.inverse() * (foot - Vector3(p.x, p.y, floor_z)) / PX
 		var spun := world.inverse() * Basis(Vector3(0, 0, 1), float(e[3]))
 		var way: Basis = world * (jt[2] as Basis) * spun
+		# the picture turns with the joint and only what is left is done voxel by
+		# voxel, so one that stands straight is as crisp as the model it came from
+		var yaw := Vector2(way.x.x + way.y.y, way.x.y - way.y.x).angle()
+		way = Basis(Vector3(0, 0, 1), -yaw) * way
 		var pivot := spun.inverse() * ((jt[0] as Vector3) - own) * (PX / u)
 		var size := Vector3(e[7], Packed.height(e[1]), e[6])
-		var box: Array = []
+		var box: Array = [Vector3(-size.x * 0.5, -size.y * 0.5, 0.0), Vector3(size.x * 0.5, size.y * 0.5, size.z)]      # (always one: the shader knows a joint by it)
 		if not a[4].is_empty():
 			var lo: Vector3 = a[4][0] - own
 			var hi: Vector3 = a[4][1] - own
@@ -201,5 +207,5 @@ static func joint(v, from: int, marks: Dictionary, p: Vector2, face: float, z: f
 		var r: Rect2 = row[1]
 		r.position += Vector2(size.x, size.y) * 0.5
 		var tint: Color = e[5]
-		v.queue.append([order + 0.004 * float(i) / parts.size(), e[1], Vector2(at.x, at.y - (at.z - float(row[2]) * u) * v.view_tan), 0.0, e[4], Color(tint.r, v.LIMB_G, tint.b, 1), float(row[3]), size.x, null, row[0], r])
+		v.queue.append([order + 0.004 * float(i) / parts.size(), e[1], Vector2(at.x, at.y - (at.z - float(row[2]) * u) * v.view_tan), yaw, e[4], Color(tint.r, v.LIMB_G, tint.b, 1), float(row[3]), size.x, null, row[0], r])
 	v.queue.append_array(cloth)
