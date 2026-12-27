@@ -19,7 +19,7 @@ import numpy as np  # noqa: E402
 
 from finer import V, noise3  # noqa: E402
 
-S = 1.5                          # cells to a fine voxel
+S = 1.5                          # cells to a fine voxel (set before drawing: see block())
 ZONES = ("back", "flank", "belly", "face", "muzzle", "ear", "sock", "tip")
 MARKS = ("plain", "stripe", "patch", "patch2")
 TAU = math.tau
@@ -47,7 +47,7 @@ def field(u, a, h, scale, seed):
 
 class Body(V.Model):
     def __init__(self, sx, sy, sz):
-        super().__init__(sx * S, sy * S, sz * S)
+        super().__init__(*(2 * math.ceil(q * S / 2) for q in (sx, sy, sz)))
         self.extra["fine"] = 0.5 / S
         self.extra["true_shade"] = True
         self.soft = False
@@ -69,6 +69,7 @@ class Body(V.Model):
         flat: (direction, how much thinner that way)."""
         a, b = vec(*a), vec(*b)
         rb = ra if rb is None else rb
+        ra, rb = max(ra, 0.38 / S), max(rb, 0.38 / S)      # never thinner than a cell
         X, Y, Z = self.P
         v = b - a
         L = max(float(v @ v), 1e-9)
@@ -109,7 +110,24 @@ class Body(V.Model):
             self.limb(pts[i], pts[i + 1], radii[i], radii[i + 1], zone, (u[0] + (u[1] - u[0]) * i / n, u[0] + (u[1] - u[0]) * (i + 1) / n), k, **kw)
 
     def ball(self, p, r, mat):
-        self.after.append((p, r, mat))
+        if r < 0.42 / S:                               # smaller than a cell: the one it is in
+            k = [int(np.clip(math.floor(p[i] * 2 * S + (self.g.shape[i] / 2 if i < 2 else 0)), 0, self.g.shape[i] - 1)) for i in range(3)]
+            self.after.append(lambda _on: self.g.__setitem__(tuple(k), V.M[mat]))
+        else:
+            self.after.append((p, r, mat))
+
+    def skin(self, a, b, mat):
+        """Colour the outermost cell of the body on the way from a through b."""
+        def put(on):
+            best = None
+            for t in np.linspace(0, 2.5, 60):
+                p = a + (b - a) * t
+                k = tuple(int(math.floor(p[i] * 2 * S + (self.g.shape[i] / 2 if i < 2 else 0))) for i in range(3))
+                if all(0 <= k[i] < self.g.shape[i] for i in range(3)) and self.g[k]:
+                    best = k
+            if best:
+                self.g[best] = V.M[mat]
+        self.after.append(put)
 
     def paint(self, coat, shag=0.0, seed=3):
         """Turn the melted body into cells, coloured by a coat's table."""
@@ -206,6 +224,9 @@ def eye(m, h, x, y, z, r, iris, shut):
             m.ball(h(x + 0.05 - 0.28 * abs(k) * 0.4, y + 0.3 * k * (1 if y > 0 else -1), z - 0.12), 0.2 * h.k, "pt_ink2")
         return
     sd = 1 if y > 0 else -1
+    if S < 1:                                          # big blocks: one for the eye, in the face and not on it
+        m.skin(h(0, y * 0.35, z), h(x + 0.2, y + sd * 0.1, z), "pt_pupil" if iris == "pt_eye_brown" else iris)
+        return
     m.ball(h(x - 0.05, y, z), r * 1.02 * h.k, "pt_ink2")
     m.ball(h(x + r * 0.5, y + sd * r * 0.42, z), r * 1.02 * h.k, iris)
     for k in (-0.35, 0.35):
@@ -231,7 +252,7 @@ def cat_head(m, b, h, coat_, shut=False):
         m.limb(a, tip, 0.98 * (0.6 + 0.4 * e), 0.12, "ear", k=0.4, flat=(h.f, 1.9))
         if c is not COATS["black"]:
             inn = [a + (tip - a) * q + h.f * (0.42 - 0.22 * q) * h.k for q in (0.25, 0.42, 0.58)]
-            for q, r in zip(inn, (0.36, 0.3, 0.2)):
+            for q, r in zip(inn[1:2] if S < 1 else inn, (0.36, 0.3, 0.2)):
                 m.ball(q, r, "pt_pink2")
         if b["fur"]:                                   # lynx tips
             m.limb(tip, h(-0.4, sd * 1.75, 1.9 + 1.95 * e), 0.2, 0.1, "ear", k=0.1)
@@ -239,7 +260,8 @@ def cat_head(m, b, h, coat_, shut=False):
     m.limb(h(1.0, 0, 0.1), h(1.95, 0, -0.35), 0.62, 0.42, "face", (0.12, 0.16), 0.5)
     m.limb(h(1.5, 0, -1.05), h(1.7, 0, -1.1), 0.5, 0.4, "muzzle", k=0.4)
     m.ball(h(2.38, 0, -0.28), 0.27, c.get("nose", "pt_pink"))
-    m.ball(h(2.32, 0, -0.62), 0.16, "pt_ink2")
+    if S > 1:
+        m.ball(h(2.32, 0, -0.62), 0.16, "pt_ink2")
 
 
 def cat(pose, build, coat_, collar=None):
@@ -331,7 +353,7 @@ def dog_head(m, d, h, coat_, shut=False):
         x, y, t = -0.3 * r, sd * r * 0.62, r * 0.55
         if d["ear"] == "up":
             m.limb(h(x, y, t), h(x - 0.05, y + sd * 0.55, t + 2.5), 0.95, 0.16, "ear", k=0.4, flat=(h.f, 1.8))
-            for w, s in ((0.3, 0.36), (0.5, 0.28), (0.66, 0.2)):
+            for w, s in ((0.45, 0.2),) if S < 1 else ((0.3, 0.36), (0.5, 0.28), (0.66, 0.2)):
                 m.ball(h(x + 0.42 - 0.2 * w, y + sd * 0.55 * w, t + 2.5 * w), s, "pt_pink2")
         elif d["ear"] == "fold":
             m.limb(h(x, y, t), h(x, y + sd * 0.4, t + 1.15), 0.8, 0.62, "ear", k=0.4, flat=(h.f, 1.6))
@@ -345,8 +367,8 @@ def dog_head(m, d, h, coat_, shut=False):
     a, b = h(0.75 * r, 0, -0.22 * r), h(0.75 * r + z, 0, -0.34 * r)
     m.limb(a, b, r * 0.5, q * 0.95, "muzzle", (0.1, 0.0), 0.7)
     m.limb(h(0.7 * r, 0, -0.6 * r), h(0.6 * r + z * 0.9, 0, -0.34 * r - q * 0.75), r * 0.32, q * 0.6, "muzzle", k=0.4)
-    m.ball(h(0.75 * r + z + q * 0.75, 0, -0.34 * r + q * 0.5), 0.2 + 0.42 * q, c.get("nose", "pt_nose"))
-    for k in np.linspace(0.35, 1.0, 6):                # the line of its mouth
+    m.ball(h(0.75 * r + z + q * 0.75, 0, -0.34 * r + q * 0.5), (0.2 + 0.42 * q) * (0.8 if S < 1 else 1.0), c.get("nose", "pt_nose"))
+    for k in np.linspace(0.35, 1.0, 6) if S > 1 else ():                # the line of its mouth
         for sd in (-1, 1):
             m.ball(h(0.75 * r + z * k, sd * (r * 0.42 * (1 - k) + q * 0.9 * k), -0.34 * r - q * 0.52), 0.17, "pt_ink2")
 
