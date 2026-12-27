@@ -1,11 +1,12 @@
 {
  "name": "vx_lw_cradle",
  "voxel": 1.5,
- "w": 42,
- "h": 28,
+ "w": 74,
+ "h": 44,
  "pad": 1,
- "depth": 18,
+ "depth": 29,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

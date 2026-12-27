@@ -21,9 +21,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import food as F  # noqa: E402
-import kit_int as KI  # noqa: E402
-import kit_station as K  # noqa: E402
 import voxlib as V  # noqa: E402
+from foot_combat import blank  # noqa: E402
+from foot_combat import lever as spoon  # noqa: E402
 from food import R, TH, X, Y, Z, box, disc, put, rod  # noqa: E402
 
 
@@ -141,18 +141,35 @@ def b_cell():
     return m
 
 
-def small(body, band, cap):
-    m = V.Model(4, 4, 6)
-    KI.round_box(m, -2, -2, 0, 2, 2, 5, body)
-    m.box(-2, -2, 2, 2, 2, 3, band)
-    m.box(-1, -1, 5, 1, 1, 6, "gunmetal2")
-    K.vox(m, 0.5, 0.5, 5, cap)
+# the same in the air, small (foot_combat.py)
+
+
+def fly_shock():
+    m, X, Y, Z, r, a = blank()
+    m.cylinder((0, 0, 0), 2.2, 1.9, "z", "gunmetal")
+    m.cylinder((0, 0, 1.9), 1.6, 1.3, "z", "helix_cyan")
+    m.fill((r < 1.7) & (Z > 1.9) & (Z < 3.2) & (np.mod(a * 3 + Z * 0.5, 1) < 0.4), "helix_white", only_solid=True)
+    m.cylinder((0, 0, 3.1), 2.2, 1.9, "z", "gunmetal")
+    m.fill((r < 2.3) & (r > 1.6) & ((np.abs(Z - 0.75) < 0.3) | (np.abs(Z - 4.25) < 0.3)), "blue", only_solid=True)
+    m.fill((r < 2.3) & (r > 1.7) & (np.mod(a * 6, 1) < 0.3) & (Z > 1.4) & (Z < 3.6), "brass")
+    spoon(m, 5, mat="steel2")
+    return m
+
+
+def fly_smoke():
+    m, X, Y, Z, r, a = blank()
+    m.cylinder((0, 0, 0), 1.9, 5.5, "z", "helix_white2")
+    m.fill((r < 2) & (Z > 1.4) & (Z < 2.6), "teal", only_solid=True)
+    m.fill((r < 2) & (r > 1.2) & (Z > 3.9) & (Z < 4.6) & (np.mod(a * 6, 1) < 0.5), "dark", only_solid=True)
+    m.cylinder((0, 0, 0), 2.1, 0.5, "z", "steel2")
+    m.cylinder((0, 0, 5), 2.1, 0.5, "z", "steel2")
+    spoon(m, 5.5)
     return m
 
 
 MODELS = {"vx_boost_" + k[2:]: (lambda k=k, f=f: F._finish(f(), k)) for k, f in list(globals().items()) if k.startswith("b_")}
-MODELS["vx_foot_nade_shock"] = lambda: small("gunmetal", "helix_cyan", "helix_white")
-MODELS["vx_foot_nade_smoke"] = lambda: small("helix_white2", "teal", "helix_white")
+MODELS["vx_foot_nade_shock"] = fly_shock
+MODELS["vx_foot_nade_smoke"] = fly_smoke
 
 
 def main():

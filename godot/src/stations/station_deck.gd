@@ -1303,7 +1303,7 @@ func interact():
 		if g.get("exchange") != null:
 			leaving = g.exchange.to_concourse({"quarter": true, "zone": ""})
 		return
-	if near is Dictionary and str(near.get("kind", "")) == "tram" and not near.has("machine"):
+	if near is Dictionary and near.has("line"):
 		ride_tram(int(near.line), int(near.end))
 		return
 	super()

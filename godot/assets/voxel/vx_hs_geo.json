@@ -1,11 +1,12 @@
 {
  "name": "vx_hs_geo",
  "voxel": 1.5,
- "w": 40,
- "h": 32,
+ "w": 78,
+ "h": 62,
  "pad": 1,
- "depth": 44,
+ "depth": 68,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

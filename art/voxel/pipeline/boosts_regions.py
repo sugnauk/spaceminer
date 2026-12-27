@@ -24,10 +24,10 @@ import numpy as np  # noqa: E402
 import food as F  # noqa: E402
 
 F.use_grid(F.FOOD_GRID, food=False)
-import kit_int as KI  # noqa: E402
-import kit_station as K  # noqa: E402
 import voxlib as V  # noqa: E402
 from actions import fine  # noqa: E402
+from foot_combat import blank  # noqa: E402
+from foot_combat import lever as spoon  # noqa: E402
 from food import R, TH, X, Y, Z, ball, box, disc, put, rad, rod  # noqa: E402
 from wreckage import fbm, points  # noqa: E402
 
@@ -339,12 +339,70 @@ def b_decoy():
     return m
 
 
-def small(body, band, cap):
-    m = V.Model(4, 4, 6)
-    KI.round_box(m, -2, -2, 0, 2, 2, 5, body)
-    m.box(-2, -2, 2, 2, 2, 3, band)
-    m.box(-1, -1, 5, 1, 1, 6, "gunmetal2")
-    K.vox(m, 0.5, 0.5, 5, cap)
+# the throwables in the air, small (foot_combat.py)
+
+
+def fly_flash():
+    m, X, Y, Z, r, a = blank()
+    hx = np.maximum(np.abs(Y), np.abs(Y) * 0.5 + np.abs(X) * 0.866)
+    m.cylinder((0, 0, 0), 1.6, 5.5, "z", "white")
+    for i, z in enumerate((1.75, 2.75, 3.75)):
+        m.fill((r < 1.7) & (r > 0.8) & (np.abs(Z - z) < 0.3) & (np.mod(a * 4 + 0.5 * (i % 2), 1) < 0.45), "fire_white", only_solid=True)
+    for z in (0, 4.5):
+        m.fill((hx < 2.3) & (Z > z) & (Z < z + 1), "gunmetal")
+        m.fill((hx < 2.3) & (hx > 1.7) & (Z > z + 0.5) & (Z < z + 1), "hazard")
+    spoon(m, 5.5)
+    return m
+
+
+def fly_foam():
+    m, X, Y, Z, r, a = blank()
+    m.cylinder((0, 0, 0), 2, 4.5, "z", "white")
+    m.fill((r < 2.1) & (Z > 1) & (Z < 3.5), "corv_navy", only_solid=True)
+    m.fill((r < 2.1) & (np.abs(Z - 3.75) < 0.3), "corv_gold", only_solid=True)
+    m.fill((r < 2.1) & (np.abs(np.mod(a * 2 + 0.5, 1) - 0.5) < 0.12) & (Z > 1.5) & (Z < 3), "white", only_solid=True)
+    m.cylinder((0, 0, 4.5), 1.4, 0.5, "z", "steel2")
+    for x, y, z, q in ((0, 0, 5.8, 1.4), (1.2, 0.8, 5.2, 1), (-1, -0.9, 5.3, 1)):
+        m.ellipsoid((x, y, z), (q, q, q), "helix_white")
+    return m
+
+
+def fly_nail():
+    m, X, Y, Z, r, a = blank()
+    m.cylinder((0, 0, 0), 1.9, 5, "z", "rusty")
+    m.fill((r < 2) & (np.abs(np.mod(Z, 1.5) - 0.75) < 0.3), "rust", only_solid=True)
+    m.fill((r < 2) & (Z > 2) & (Z < 3), "war_red", only_solid=True)
+    for row, z in enumerate((1.25, 3.75)):
+        for k in range(5):
+            t = (k + row * 0.5) * math.tau / 5
+            m.bar((math.cos(t) * 1.6, math.sin(t) * 1.6, z), (math.cos(t) * 2.8, math.sin(t) * 2.8, z), 0.36, "white")
+    m.cylinder((0, 0, 4.5), 2.1, 0.5, "z", "steel2")
+    m.bar((0, 0, 5), (0.8, 0, 6.2), 0.36, "fabric_oat")
+    m.dot(1, 0, 6.6, "fire_yellow", 0.6)
+    return m
+
+
+def fly_resin():
+    m, X, Y, Z, r, a = blank()
+    m.ellipsoid((0, 0, 3), (2.1, 2.1, 2.7), "gold")
+    m.fill((r < 2.2) & (Z < 2.2 + np.sin(a * 4 * math.tau) * 0.4), "ochre2", only_solid=True)
+    m.dot(-0.9, -1.4, 4, "ivory", 0.5)
+    for k in range(4):
+        c, s = math.cos((k + 0.5) * math.tau / 4), math.sin((k + 0.5) * math.tau / 4)
+        m.bar((c * 1.6, s * 1.6, 0.4), (c * 2.4, s * 2.4, 2.6), 0.5, "umbra_black2")
+        m.bar((c * 2.4, s * 2.4, 2.6), (c * 0.8, s * 0.8, 5.8), 0.45, "oru_plum2")
+    return m
+
+
+def fly_decoy():
+    """The puck, which also stands on the ground while your double is up."""
+    m, X, Y, Z, r, a = blank()
+    m.cylinder((0, 0, 0), 2.9, 0.5, "z", "gunmetal2")
+    m.cylinder((0, 0, 0.5), 2.6, 1, "z", "gunmetal")
+    m.fill((r < 2.7) & (r > 2.05) & (Z > 1) & (Z < 1.5), "gold", only_solid=True)
+    m.fill((r < 2.7) & (r > 2.05) & (np.mod(a * 4 + 0.5, 1) < 0.25) & (Z > 1) & (Z < 1.5), "neon_red", only_solid=True)
+    m.cylinder((0, 0, 1.5), 1.6, 0.5, "z", "neon_cyan2")
+    m.cylinder((0, 0, 1.5), 0.9, 1, "z", "neon_cyan")
     return m
 
 
@@ -385,9 +443,7 @@ def resin(k):
 
 
 MODELS = {"vx_boost_" + k[2:]: (lambda k=k, f=f: F._finish(f(), k)) for k, f in list(globals().items()) if k.startswith("b_")}
-for _k, _c in {"flash": ("steel2", "helix_white", "hazard"), "foam": ("white", "corv_navy", "corv_gold"), "nail": ("rust", "hazard", "fire_yellow"),
-               "resin": ("gold", "umbra_black2", "ivory"), "decoy": ("gunmetal", "gold", "neon_cyan")}.items():
-    MODELS["vx_foot_nade_" + _k] = lambda c=_c: small(*c)
+MODELS.update({"vx_foot_nade_" + k[4:]: f for k, f in list(globals().items()) if k.startswith("fly_")})
 
 MODELS["vx_act_foam_0"] = lambda: foam(0)
 MODELS["vx_act_foam_1"] = lambda: foam(1)

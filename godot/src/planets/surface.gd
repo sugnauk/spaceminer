@@ -1010,6 +1010,7 @@ func generate():
 	_place_ship()
 	exit_p = ramp_p
 	player.p = ramp_p + Vector2(18, 10)
+	everyday = Everyday.new(g, self)
 	if (map.pads as Array).is_empty() and map.has("train_p"):
 		player.p = map.train_p
 	elif map.has("stops"):
@@ -1460,6 +1461,8 @@ func site_lift(p: Vector2) -> float:
 ## A boss's ground gets darker as they do away with the light.
 var dusk_k := 1.0
 var small: Array = []            # small finds (art/small_finds.gd)
+const Everyday := preload("res://src/onfoot/everyday.gd")
+var everyday                     # vending machines, food stalls and seats in the street, or null
 var games: Spots                 # old machines and pool tables (arcade/spots.gd), or null
 func _dusk(dt: float):
 	var k: float = duel.b.dusk() if duel.b != null and (duel.box as Rect2).grow(T * 4.0).has_point(player.p) else 1.0
@@ -1582,6 +1585,8 @@ func _process(dt: float):
 			_ride_step(dt)
 		elif driving():
 			mech.drive(dt)
+		elif everyday != null and alive() == 0 and everyday.hold(g.controls.move_vector()):
+			pass
 		elif street == null or not street.leaping(dt):
 			step_player(dt)
 	for e in enemies:
@@ -1652,6 +1657,8 @@ func _process(dt: float):
 	SiteRun.step(self, dt)
 	if not duel.shut_in():
 		SiteTwist.step(self, dt)      # the bonus objective's record (missions play item 1)
+	if everyday != null:
+		everyday.step(dt)
 	update_near()
 	stand_card_update()
 	term_update()
@@ -2242,8 +2249,32 @@ func update_near():
 	if pet != null and (near == null or float(pet.d) < (near.p as Vector2).distance_to(p)):
 		near = pet
 		prompt = g.controls.prompt("interact") + " %s  ·  %s" % [str(pet.what), str(pet.name)]
+	if near == null:
+		_everyday_near()
+
+## What is there for anybody: a machine, a stall, a free seat (onfoot/everyday.gd).
+func _everyday_near():
+	if everyday == null or modal != null or pfly != null or driving() or alive() > 0:
+		return
+	var a: Dictionary = everyday.near()
+	if not a.is_empty():
+		near = {"kind": "thing", "at": a.p, "thing": a}
+		prompt = "%s %s  ·  %s" % [g.controls.prompt("interact"), everyday.title(a), everyday.what(a)]
+		return
+	var s: Dictionary = everyday.near_seat([], npcs.filter(func(n): return (n.p as Vector2).distance_to(player.p) < 80.0).map(func(n): return n.p))
+	if not s.is_empty():
+		near = {"kind": "seat", "at": s.p, "seat": s}
+		prompt = g.controls.prompt("interact") + " Sit down"
+
+func player_pose() -> String:
+	var ps := super()
+	var mine: String = everyday.pose(ps) if everyday != null else ""
+	return ps if mine == "" else mine
 
 func interact():
+	if everyday != null and everyday.sat():
+		everyday.rise()
+		return
 	if near == null:
 		open_terminal()
 	if near == null or leaving or modal != null:
@@ -2263,6 +2294,10 @@ func interact():
 			giant.use(near)
 		"machine":
 			games.open(self, near.m)
+		"thing":
+			everyday.use(near.thing)
+		"seat":
+			everyday.sit(near.seat)
 		"street":
 			street.use(near)
 		"life":
@@ -2661,6 +2696,9 @@ func draw_room(v):
 			lift += car.lift(player.p) - car.z
 			ord = car.your_order(player.p)
 		rolls.draw(v)
+		if everyday != null:
+			lift += everyday.up()
+			everyday.draw(v, lift, ord)
 		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, player_look(), feel.your_kick(), acts.spin())
 	if not driving() and pfly == null:
 		pair.draw(v)
