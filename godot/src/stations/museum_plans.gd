@@ -12,8 +12,7 @@ extends RefCounted
 ## end of the first run, the shelves in it], [the east end of the second, up to
 ## which shelf]. groups: the west end of each group of stories. A spot is where
 ## a visitor stops: [spot, what it looks at, points on its way out to the walk].
-## The doors: east, in the first ten rows, or north in the middle; other rooms
-## may join the east side at rows 12 to 15 and 22 to 25 (home.gd SHAPES).
+## The way in is through the middle of the north wall (home.gd hub_door()).
 
 const S0 := 25.9
 const S2 := 45.9
@@ -30,7 +29,7 @@ const HALL := {"size": Vector2(34, 28), "racks": [[0.0, 4], [34.0, 9]], "stage":
 	"treasures": [Vector2(1.2, 7.2), Vector2(3.9, 7.2), Vector2(1.2, 9.6), Vector2(3.9, 9.6), Vector2(1.2, 12.0), Vector2(3.9, 12.0), Vector2(1.2, 14.4), Vector2(3.9, 14.4),
 		Vector2(29.4, 12.4), Vector2(31.8, 12.4), Vector2(30.6, 15.2)],
 	"benches": [Vector2(10, 22.9), Vector2(24, 22.9)],
-	"plants": [Vector2(14.0, 0.8), Vector2(18.7, 0.8), Vector2(6.2, 26.0), Vector2(28.0, 23.2), Vector2(33.3, 17.6), Vector2(0.7, 23.2)],
+	"plants": [Vector2(14.0, 0.8), Vector2(19.8, 0.8), Vector2(6.2, 26.0), Vector2(28.0, 23.2), Vector2(33.3, 17.6), Vector2(0.7, 23.2)],
 	"ring": Rect2i(6, 5, 22, 12), "walk": Rect2(5.9, 4.7, 22.2, 16.6), "stand": Vector2(16.5, 4.5),
 	"spots": [[Vector2(2.4, 4.1), Vector2(2.4, 1.5), []], [Vector2(7, 4.2), Vector2(7, 1.5), []], [Vector2(11.4, 4.2), Vector2(11.4, 1.5), []],
 		[Vector2(21.6, 4.2), Vector2(21.6, 1.5), []], [Vector2(26, 4.2), Vector2(26, 1.5), []], [Vector2(30.6, 4.1), Vector2(30.6, 1.5), []],
@@ -59,14 +58,14 @@ const WINGS := {"size": Vector2(58, 28), "racks": [[0.0, 4], [58.0, 9]], "stage"
 		[Vector2(27.4, 24.2), Vector2(27.4, S0), []], [Vector2(30.6, 24.2), Vector2(30.6, S0), []], [Vector2(15.4, 24.0), Vector2(15.4, S0), []], [Vector2(42.0, 24.2), Vector2(42.0, S0), []],
 		[Vector2(5.2, 24.0), Vector2(6.5, 25.6), [Vector2(10.8, 24.0)]]]}
 
-const GREAT := {"size": Vector2(58, 48), "racks": [[4.9, 4], [54.4, 9]], "big": true, "middle": Vector2(29, 20.5), "captain": Vector2(29, 4.6), "row": Vector2(29, 37.6), "screen": 41.4,
+const GREAT := {"size": Vector2(58, 48), "racks": [[4.9, 4], [54.4, 9]], "big": true, "middle": Vector2(29, 20.5), "captain": Vector2(29, 5.3), "row": Vector2(29, 37.6), "screen": 41.4,
 	"groups": {"line": 12.2, "war": 18.6, "main": 25.0, "people": 33.3, "kin": 42.2},
 	"ore": Vector2(6.4, S2), "work": Vector2(29, S2), "board": Vector2(51.6, S2), "desk": Vector2(51.6, 32.2),
 	"cases": [Vector2(14.5, S2), Vector2(19.5, S2), Vector2(38.5, S2), Vector2(43.5, S2)],
 	"treasures": [Vector2(1.3, 30.6), Vector2(3.7, 30.6), Vector2(6.1, 30.6), Vector2(8.5, 30.6), Vector2(1.3, 34.2), Vector2(3.7, 34.2), Vector2(6.1, 34.2), Vector2(8.5, 34.2),
 		Vector2(56, 29.0), Vector2(56, 32.2), Vector2(56, 35.4)],
 	"benches": [Vector2(22, 44.3), Vector2(36, 44.3)],
-	"plants": [Vector2(1.2, 0.9), Vector2(3.6, 0.9), Vector2(1.2, 5.4), Vector2(25.4, 6.6), Vector2(32.6, 6.6), Vector2(8.4, 40.8), Vector2(49.8, 40.8), Vector2(0.8, 27.0), Vector2(57.2, 26.6), Vector2(0.8, 41.6), Vector2(57.2, 41.6)],
+	"plants": [Vector2(1.2, 0.9), Vector2(3.6, 0.9), Vector2(1.2, 5.4), Vector2(8.4, 40.8), Vector2(49.8, 40.8), Vector2(0.8, 27.0), Vector2(57.2, 26.6), Vector2(0.8, 41.6), Vector2(57.2, 41.6)],
 	"walk": Rect2(14.15, 8.4, 29.7, 24.0), "stand": Vector2(29, 8.5),
 	"outlaws": {"x": [2.6, 6.85, 11.1, 46.9, 51.15, 55.4], "wall": [12.2, 21.6], "y": [13.8, 23.2]}, "pillars": [[13.2, 44.8], [12.7, 17.4, 22.1, 26.8]],
 	"spots": [[Vector2(7, 8.6), Vector2(7, 5), []], [Vector2(12, 8.6), Vector2(12, 5), []], [Vector2(38, 8.6), Vector2(38, 5), []], [Vector2(47, 8.6), Vector2(47, 5), []], [Vector2(52, 8.6), Vector2(52, 5), []],

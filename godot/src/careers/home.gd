@@ -290,23 +290,36 @@ const SOUTH_SLOTS := [Vector2i(0, 2), Vector2i(1, 2), Vector2i(0, 3), Vector2i(1
 ## the racks and the south wing's bought rooms share. Each place must touch a
 ## room every base has, or the place before it in its list. The firing range
 ## needs its first square under a room, or one west of it (hub_door()). The
-## museum is entered from the east, or from above through its middle square:
-## its other walls are full, so no room but the range touches them. The
 ## square west of the armoury is the ore crusher's (base_hull.gd).
+## With a museum the base stands round it (the _hall shapes): it is the middle
+## of the south side, entered from above through its middle square and grown
+## both ways at once, with the smaller rooms beside it. Its other walls are full.
 const SHAPES := {
-	"ice": {"common": Vector2i(0, 1), "quarters": Vector2i(0, 2), "range": Vector2i(-2, 1), "museum": Vector2i(-3, 2),
+	"ice": {"common": Vector2i(0, 1), "quarters": Vector2i(0, 2), "range": Vector2i(-2, 1),
 		"storage": [Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1)],
 		"south": [Vector2i(0, 3), Vector2i(1, 3), Vector2i(0, 4), Vector2i(1, 4)]},
-	"forge": {"common": Vector2i(0, 1), "quarters": Vector2i(2, 1), "range": Vector2i(4, 1), "museum": Vector2i(2, 2),
+	"forge": {"common": Vector2i(0, 1), "quarters": Vector2i(2, 1), "range": Vector2i(4, 1),
 		"storage": [Vector2i(-1, 1), Vector2i(-2, 1), Vector2i(-3, 1)],
 		"south": [Vector2i(0, 2), Vector2i(-1, 2), Vector2i(-2, 2), Vector2i(-3, 2)]},
-	"den": {"common": Vector2i(-3, 1), "quarters": Vector2i(-1, 1), "range": Vector2i(1, 1), "museum": Vector2i(-6, 1),
+	"den": {"common": Vector2i(-3, 1), "quarters": Vector2i(-1, 1), "range": Vector2i(1, 1),
 		"chain": [Vector2i(0, 2), Vector2i(0, 3), Vector2i(-1, 3), Vector2i(-2, 3), Vector2i(-3, 3), Vector2i(-3, 2), Vector2i(1, 2)]},
+	"yard_hall": {"common": Vector2i(-2, 1), "quarters": Vector2i(0, 1), "range": Vector2i(2, 1), "museum": Vector2i(-1, 2),
+		"chain": [Vector2i(-3, 1), Vector2i(-4, 1), Vector2i(-3, 2), Vector2i(-4, 2), Vector2i(-3, 3), Vector2i(-4, 3), Vector2i(-3, 4)]},
+	"ice_hall": {"common": Vector2i(0, 1), "quarters": Vector2i(0, 2), "range": Vector2i(-2, 1), "museum": Vector2i(-1, 3),
+		"storage": [Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1)],
+		"south": [Vector2i(2, 2), Vector2i(-1, 2), Vector2i(3, 2), Vector2i(-2, 2)]},
+	"forge_hall": {"common": Vector2i(0, 1), "quarters": Vector2i(2, 1), "range": Vector2i(4, 1), "museum": Vector2i(0, 2),
+		"chain": [Vector2i(-1, 1), Vector2i(-2, 1), Vector2i(-3, 1), Vector2i(-2, 2), Vector2i(-3, 2), Vector2i(-2, 3), Vector2i(-3, 3)]},
+	"den_hall": {"common": Vector2i(-3, 1), "quarters": Vector2i(-1, 1), "range": Vector2i(1, 1), "museum": Vector2i(-2, 2),
+		"chain": [Vector2i(-4, 1), Vector2i(-5, 1), Vector2i(-4, 2), Vector2i(-4, 3), Vector2i(-4, 4), Vector2i(-5, 2), Vector2i(-5, 3)]},
 }
 
 ## Move the rooms relayout() has packed to their places in this shape.
 static func reshape(h: Dictionary):
-	var s: Dictionary = SHAPES.get(str(h.get("shape", "")), {})
+	var shape := str(h.get("shape", "yard"))
+	if (h.cells as Array).any(func(c): return str(c.key) == "museum"):
+		shape = ("yard" if shape == "" else shape) + "_hall"
+	var s: Dictionary = SHAPES.get(shape, {})
 	if s.is_empty():
 		return
 	var used := {"storage": 0, "south": 0, "chain": 0}
@@ -317,8 +330,8 @@ static func reshape(h: Dictionary):
 		var p := Vector2i(int(c.x), int(c.y))       # the row by the hub keeps its place
 		if k != "storage" and s.has(k):
 			p = s[k]
-			if k == "museum":                      # it grows away from the room you come in by
-				p.x -= (cell_size(c).x - 3) / (2 if str(h.shape) == "forge" else 1)
+			if k == "museum":                      # it grows as much to either side
+				p.x -= (cell_size(c).x - 3) / 2
 		elif k == "storage" or str(c.wing) == "south":
 			var list := "chain" if s.has("chain") else ("storage" if k == "storage" else "south")
 			p = s[list][used[list]] if used[list] < (s[list] as Array).size() else Vector2i(6 + used[list], 0)
@@ -368,9 +381,7 @@ static func relayout(h: Dictionary):
 		var p := Vector2i(0, 1)
 		if str(c.key) == "common":
 			p = Vector2i(-2, 1)
-		elif str(c.key) == "museum":
-			p = Vector2i(-2 - cell_size(c).x, 1)
-		elif str(c.key) != "quarters":
+		elif str(c.key) not in ["quarters", "museum"]:      # the museum: reshape()
 			p = SOUTH_SLOTS[n] if n < SOUTH_SLOTS.size() else Vector2i(0, 2 + n)
 			n += 1
 		c.x = p.x
@@ -992,8 +1003,10 @@ static func hub_door(a: Dictionary, b: Dictionary, q: Vector2i, d: Vector2i) -> 
 	var kb := str(b.key)
 	if ka == "range":
 		return false                         # its far wall, behind the targets
-	if kb == "museum" and d.x == 1:
-		return false                         # shelves and trophies all along it
+	if kb == "museum":                       # shelves and trophies all along its walls, but for the middle of the north one
+		return d.y == 1 and q.x == int(b.x) + cell_size(b).x / 2
+	if ka == "museum":
+		return false
 	if kb == "range":
 		return d.x == 1 or q.x == int(b.x)   # behind the firing line
 	return true

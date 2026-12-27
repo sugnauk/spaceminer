@@ -257,6 +257,7 @@ func _hall_of(n: int):
 				seen[q] = true
 				todo.append(q)
 	var lost: Array = room.stations.filter(func(s): return str(s.kind) == "exhibit" and not seen.keys().any(func(c): return room.museum.at(c.x * 0.5, c.y * 0.5).distance_to(s.p) < 20.0)).map(func(s): return [s.wing, (s.p - room.museum.at(0, 0)) / T])
+	ok(seen.has(Vector2i(int(pl.size.x), 2)) and range(-3, 4).all(func(i): return not room.blocked(h.at(pl.size.x * 0.5 + i * 0.4, 1.0), 7.0)), "from the way in, which is clear")
 	ok(lost.is_empty(), "and all of it can be walked up to %s" % str(lost))
 	for w in g.museum.wings() + ["ships:0", "stories:main", "outlaws:dax", "giants:worm"]:
 		room.open_modal(UI.Exhibit.new(g, room, w))

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Dev tool: your home base from space (stations/base_hull.gd).
-##   godot --path godot -s res://tools/base_space_shot.gd -- out.png "museum,hydro,hire" [zoom]
+##   godot --path godot -s res://tools/base_space_shot.gd -- out.png "museum,hydro,hire" [zoom] [building] [yard, ice, forge or den]
 ## The second argument names the rooms to buy first (museum+2: with two of its expansions).
 var game
 var frame := 0
@@ -27,8 +27,10 @@ func _process(_dt: float) -> bool:
 		g.S.credits = 1e7
 		g.S.hull_owned = [0, 3, 6]
 		g.rebuild_all()
-		if a.size() > 3:
+		if a.size() > 3 and a[3] != "":
 			g.S.worlds[g.base.base_wi()].structures = [{"key": a[3], "p": Vector2.ZERO, "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0}, {"key": a[3], "p": Vector2.ZERO, "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0}]
+		if a.size() > 4:
+			g.home.set_style(a[4])
 		for k in a[1].split(",", false):
 			g.home.buy(k.get_slice("+", 0))
 			for i in range(int(k.get_slice("+", 1)) if "+" in k else 0):
