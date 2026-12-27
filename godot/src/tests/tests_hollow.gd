@@ -1589,6 +1589,7 @@ class Watcher:
 	func sprite(what: String):
 		return real.sprite(what)
 
+	var starry := false
 	func put_limb(what: String, at: Vector3, way: Basis, _pivot := Vector3.ZERO, scale := 1.0, _flash := 0.0, _order = null, _ground := -INF, _upto := INF, _livery := 0.0, _bent := [], _on := []):
 		var part := what.trim_prefix(Chain.N).get_slice("_", 0)
 		var tip := at + way.x * (Chain.STING * Chain.VOX * scale if part == "sting" else 60.0 if part in ["bell", "head"] else 0.0)

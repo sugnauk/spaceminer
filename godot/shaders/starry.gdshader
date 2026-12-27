@@ -149,9 +149,16 @@ void fragment() {
 	vec2 sn = side ? vec2(0.0, 1.0) : vec2(0.0);
 	vec3 at = turn * vec3(hp - sn * 0.5, max(hz - (side ? 0.0 : 0.5), 0.0)) + shift;
 	vec3 look = normalize(turn * vec3(0.0, -1.0, -1.0 / k));
-	vec2 out_ = normalize(at.yz - vec2(float(size.y) * 0.5, float(depth) * 0.45));
-	vec2 slide = vec2(look.x, dot(look.yz, vec2(out_.y, -out_.x))) / max(-dot(look.yz, out_), 0.4);
-	vec3 sky = night_sky(vec2(at.x, atan(out_.x, out_.y) * float(size.y) * 0.5), slide * 0.8, float(depth * 13 + size.y));
+	vec4 on = texelFetch(limbs, ivec2(4, row), 0);          // ram_body.gd round_(): where along a body it is, how high its middle line, 1
+	vec2 uv = at.xy;                                        // a fin: flat
+	vec2 slide = look.xy / max(abs(look.z), 0.4);
+	if (on.w > 0.5) {                                       // a length of the body: one sky runs on through all of them
+		vec4 wide = texelFetch(limbs, ivec2(5, row), 0);    // half as wide as it is at its rear and front end
+		vec2 out_ = normalize(at.yz - vec2(float(size.y) * 0.5, on.y));
+		uv = vec2(at.x + on.x, atan(out_.x, out_.y) * mix(wide.x, wide.y, at.x / float(size.x)));
+		slide = vec2(look.x, dot(look.yz, vec2(out_.y, -out_.x))) / max(-dot(look.yz, out_), 0.4);
+	}
+	vec3 sky = night_sky(uv, slide * 0.8, 500.0);
 	// over the hide as it is lit, which shows through at a little over half; and a hit
 	// flashes over both alike
 	float flash = (1.0 - vcol.a) * 1.2;

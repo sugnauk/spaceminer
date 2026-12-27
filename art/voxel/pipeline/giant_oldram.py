@@ -247,7 +247,13 @@ def seg(i):
     m = Part(s1 - s0 + 2, 2 * int(max(w) * 1.07 + 5), mid + top, (s0 + s1) / 2.0, mid)
     # what lies in under the part before it is a little thinner
     tuck = np.clip((s0 + TUCK - m.S) / TUCK, 0, 1) ** 0.6 * 0.045
-    skin(m, tuck)
+    # and its own last cells round down to meet the next one, so no lip catches the light
+    tuck = np.maximum(tuck, np.clip((m.S - s1 + 7) / 7, 0, 1) ** 1.5 * 0.045)
+    deep = skin(m, tuck)
+    # where two lengths bend apart you see their cut ends: dark there, as a crease is
+    end = ((m.S < s0 + 3) | (m.S > s1 - 3)) & (deep > 1.2)
+    m.tint(end & (np.abs(round_(m)[1]) < 1.8), FOLD)
+    m.tint(deep > 5, FOLD)                                    # and its hollow inside
     m.g[np.broadcast_to((m.S > s1) | (m.S < s0), m.g.shape)] = 0
     m.extra["mid"] = mid
     return m
@@ -455,30 +461,36 @@ def blade(m, u, half, thick, seed, tone=0.0):
     m.tint(k > 0.60, HIDE3)
     m.tint(k > 0.72, PALE)
     m.tint(k < 0.41, HIDE2)
-    m.tint(half < -0.82, HIDE3)
+    # the same sky in it as in its back, to a rim of bare hide: worn in front, pale and frayed behind
+    m.tint((half > -0.86 + 0.16 * (f - 0.5)) & (half < 0.90 + 0.2 * (n - 0.5)), NIGHT)
+    m.tint(half <= -0.86 + 0.16 * (f - 0.5), HIDE3)
     m.tint((half > 0.86) & (f > 0.35), PALE)
     m.tint((np.abs(m.noise(17, seed + 2) - 0.5) < 0.012) & (n > 0.55), SCAR2)
 
 
 def fin():
-    """Its left flipper: the root at the middle of the box's near end, out along y, swept back."""
-    m = Part(158, 268, 28, 0.0, 12)
-    S, Y, Z = m.S / 1.45, m.Y / 1.6, m.Z / 1.3            # long and broad, for something that turns this much whale
+    """Its left flipper: out along y, swept back. The joint is 106 cells to the near side of the
+    box's middle; short of it a round shoulder runs in under the hide of its flank."""
+    m = Part(158, 312, 40, 0.0, 18)
+    S, Y, Z = m.S / 1.45, (m.Y - 22) / 1.6, m.Z / 1.3     # long and broad, for something that turns this much whale
     u = (Y + 80) / 158.0
     v = np.clip(u, 0, 1)
+    sh = np.sqrt(np.clip(1 - (np.clip(-u, 0, 1) / 0.17) ** 2, 0, 1))           # the shoulder, rounded off inwards
+    neck = 0.70 + 0.30 * np.clip(u / 0.26, 0, 1) ** 1.3
     mid = -20 + 52 * v ** 1.5
-    ch = 31 * (1 - 0.72 * v ** 1.7) * np.clip((1.02 - u) * 9, 0, 1) ** 0.5 + 0.8 * np.sin(Y * 0.23) * (v > 0.2)
+    ch = 31 * neck * sh * (1 - 0.72 * v ** 1.7) * np.clip((1.02 - u) * 9, 0, 1) ** 0.5 + 0.8 * np.sin(Y * 0.23) * (v > 0.2)
     h = (S - mid) / np.maximum(ch, 0.5)
     ch2 = np.where(h < 0, 1 + 0.10 * np.sin(Y * 0.36) * v, 1 - 0.10 * (m.noise(7, 80, 2) > 0.60) * (v > 0.25))       # knuckled in front, torn behind
-    th = (7.6 - 5.0 * v) * np.sqrt(np.clip(1 - np.abs(h / ch2) ** 2.4, 0, 1)) + 0.2
+    th = (7.6 - 5.0 * v + 4.6 * np.exp(-(v / 0.17) ** 2)) * sh * np.sqrt(np.clip(1 - np.abs(h / ch2) ** 2.4, 0, 1)) + 0.2
     z = Z - 2.0 * np.sin(v * 2.6)
-    m.put((u > 0) & (u < 1) & (np.abs(h) < ch2) & (np.abs(z) < th), HIDE)
+    m.put((u > -0.17) & (u < 1) & (np.abs(h) < ch2) & (np.abs(z) < th), HIDE)
     blade(m, u, h, z, 81)
+    m.tint(u < 0.16 + 0.10 * (m.noise(9, 84, 2) - 0.5), NIGHT)               # no rim on the shoulder: it is one skin with the flank
     r = np.random.default_rng(3)
     for _ in range(30):
-        y = r.uniform(-60, 60)
+        y = r.uniform(-44, 60)
         q = (y + 80) / 158
-        m.egg((1.45 * (-20 + 52 * q ** 1.5 - 28 * (1 - 0.72 * q ** 1.7)), 1.6 * y, 4), (r.uniform(2, 4.8),) * 3, BARN if r.random() < 0.6 else BARN2)
+        m.egg((1.45 * (-20 + 52 * q ** 1.5 - 28 * (1 - 0.72 * q ** 1.7)), 1.6 * y + 22, 4), (r.uniform(2, 4.8),) * 3, BARN if r.random() < 0.6 else BARN2)
     return m
 
 

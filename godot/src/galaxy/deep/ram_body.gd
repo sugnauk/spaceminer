@@ -121,7 +121,7 @@ static func draw(v, f: Array, o: Dictionary):
 	for i in range(SEGS):
 		var p: Vector3 = f[i + 1][0]
 		var w: Basis = f[i + 1][1]
-		v.put_limb(N + "seg_%d" % i, p, w, Vector3(0, 0, MIDS[i]), SIZE, fl, _order(v, p))
+		v.put_limb(N + "seg_%d" % i, p, w, Vector3(0, 0, MIDS[i]), SIZE, fl, _order(v, p), -INF, INF, 0.0, [], _round(v, "seg_%d" % i, HEAD + SEG * i + (SEG - TUCK) * 0.5, MIDS[i]))
 	v.starry = false
 	for i in range(veins.size()):
 		var g: Dictionary = veins[i]
@@ -133,20 +133,29 @@ static func draw(v, f: Array, o: Dictionary):
 		v.put_limb(N + "vein_%d" % k + ("_x" if not bool(g.on) else "_g" if float(g.get("gild", 0.0)) > 0.0 else ""), spot(f, q.x, q.y * sd, q.z), Basis(w.x, w.y * -sd, w.z), Vector3.ZERO, SIZE, maxf(fl, float(g.get("hot", 0.0))),
 			_order(v, f[n + 1][0]) + (0.5 if _facing(v, vein_out(f, i)) > 0.05 else -0.5))
 	_head(v, f, o, fl)
+	v.starry = true
 	_fins(v, f, o, fl)
 	var w8: Basis = f[SEGS][1]
 	var lift: float = o.get("tail", 0.0)
 	var b := Basis(w8.z, float(o.get("curl", 0.0))) * Basis(w8.y, lift) * w8
 	var at := spot(f, END - 6.0, 0, 0)
 	v.put_limb(N + "fluke", at, b, Vector3(53, 0, 14), SIZE, fl, _order(v, at - b.x * 60.0 * U) - 2.0)
+	v.starry = false
 	_left(v, f, o)
+
+## What starry.gdshader has to know for one sky to run on from part to part: how far
+## back its middle is (s), how high its middle line stands in it, how wide it is at its ends.
+static func _round(v, part: String, s: float, mid: float) -> Array:
+	var q = v.sprite(N + part)
+	var half := float(q.w) * 0.5 if q != null else 0.0
+	return [Vector3(-s - half, mid, 0), 1.0, Vector3(girth(s + half).x, girth(maxf(s - half, 0.0)).x, 0)]
 
 static func _head(v, f: Array, o: Dictionary, fl: float):
 	var w: Basis = f[0][1]
 	var p: Vector3 = f[0][0]
 	var base := _order(v, p)
 	v.starry = true
-	v.put_limb(N + "head", p, w, Vector3(0, 0, 68), SIZE, fl, base)
+	v.put_limb(N + "head", p, w, Vector3(0, 0, 68), SIZE, fl, base, -INF, INF, 0.0, [], _round(v, "head", HEAD * 0.5, 68))
 	v.starry = false
 	var open: float = o.get("jaw", 0.0)
 	var low := Basis(w.y, open * 0.55) * w
@@ -163,7 +172,7 @@ static func _fins(v, f: Array, o: Dictionary, fl: float):
 		var sd := 1.0 if i == 0 else -1.0
 		var at := spot(f, 160.0, 74.0 * sd, -22.0)
 		var b := Basis(w.x, float(up[i]) * sd) * Basis(w.z, -back * sd) * w
-		v.put_limb(N + "fin", at, Basis(b.x, b.y * -sd, b.z), Vector3(29, 128, 12), SIZE, fl, _order(v, f[1][0]) + (-1.0 if w.y.y * sd < 0.25 else 1.0))
+		v.put_limb(N + "fin", at, Basis(b.x, b.y * -sd, b.z), Vector3(29, 106, 18), SIZE, fl, _order(v, f[1][0]) + (-1.0 if w.y.y * sd < 0.25 else 1.0))
 
 ## What is stuck in it, and the lines that still trail from it.
 static func _left(v, f: Array, o: Dictionary):

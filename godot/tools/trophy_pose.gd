@@ -33,6 +33,7 @@ class Notes:
 	var parts: Array = []
 	var gild := 0.0
 	var glass := false
+	var starry := false
 	var thick := 1.0                                       # bent models this much thicker: a wing is no thicker than a toy's cell
 	var bends := false                                     # its bent models too (the ray cuts its own)
 	var seen := {}
@@ -48,7 +49,7 @@ class Notes:
 		pass
 	func put(_a, _b = 0, _c = 0, _d = 0, _e = 0, _f = 0, _g = 0, _h = 0):
 		pass
-	func put_limb(nm: String, at: Vector3, b: Basis, pivot: Vector3, k := 1.0, _flash := 0.0, _order = null, low := -INF, upto := INF, _x = 0, bent = []):
+	func put_limb(nm: String, at: Vector3, b: Basis, pivot: Vector3, k := 1.0, _flash := 0.0, _order = null, low := -INF, upto := INF, _x = 0, bent = [], _on = []):
 		if not bent.is_empty():
 			return slices(nm, at, b, pivot, k * VOXEL, int(bent[0]))
 		note(nm, at, Basis(b.x * k * VOXEL, b.y * k * VOXEL, b.z * k * VOXEL), pivot, null, low, upto)
