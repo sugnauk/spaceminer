@@ -210,10 +210,11 @@ class Tall:
             a0, a1 = a[part].min(), a[part].max()
             off = np.abs(a - (a0 + a1) / 2) / max((a1 - a0) / 2, 1)
             big = hi > 0 and a1 - a0 > 30
-            steps = ((14, 112, 1.1, 24), (14, 98, .84, 48), (14, 86, .64, 72), (14, 74, .44, 96)) if big else ((14, 112, 1.1, 24), (14, 98, .74, 42), (14, 84, .46, 66))
+            steps = ((14, 112, 1.1, 24), (14, 98, .84, 48), (14, 86, .64, 72), (14, 74, .52, 96)) if big else ((14, 112, 1.1, 24), (14, 98, .74, 42), (14, 84, .46, 66))
             z = K + DECK - 1
             for n, (d0, d1, wide, top) in enumerate(steps):
                 q = part & (self.back > d0) & (self.back < d1) & (off < wide)
+                q &= (np.abs(self.X) > 182) | (self.cap > top + 8)      # clear of the north dock, which is drawn over it
                 z1 = K + DECK + top + 1
                 self.solid(q, z, z1, ("ivory2", "ivory", "ivory")[n % 3], floor="fabric_oat2")
                 nxt = steps[n + 1] if n + 1 < len(steps) else None
@@ -224,16 +225,22 @@ class Tall:
                 else:
                     self.g[open_ & (np.abs(self.back - 44) < 9) & (np.mod(self.x, 16) < 10), z1 - 1] = self.c("window_dim")
                     for k in np.arange(a0 + 6, a1 - 4, 9):       # low glass domes along the roof
-                        r = 300 + 320 * (np.mod(k - 45, 360) / 360.0) - 44
-                        X, Y = r * math.cos(math.radians(k)), r * math.sin(math.radians(k))
-                        cx, cy = p.vox(X, Y)
+                        cx, cy = p.vox(*self.on_shell(k, 46))
                         d = np.hypot(self.x - cx, self.y - cy)
                         if q[d < 9].all() and (d < 9).any():
                             for u in range(6):
                                 self.g[d < 9 * math.sqrt(max(1 - (u / 6.0) ** 2, 0)), z1 + u] = self.c("gold2" if u % 3 == 0 else "teal_glow_dim")
                     if big:                          # the name stands on the highest roof
-                        self.sign_spot = [round(float(self.X[q].mean()) + 10, 1), round(float(self.Y[q].mean()), 1), round((z1 - K) * U, 1)]
+                        # just behind the roof's far corner, so it covers none of the building
+                        x0, y0 = self.on_shell((a0 + a1) / 2 - (a1 - a0) / 2 * wide, 0)
+                        self.sign_spot = [round(x0 + 105, 1), round(y0 - 6, 1), round((z1 - K - LEG - 8) * U, 1)]
                 z = z1 - 1
+
+    @staticmethod
+    def on_shell(deg, back):
+        """The point so far in from the shell's back wall, on a bearing."""
+        r = 300 + 320 * ((deg - 45) % 360 / 360.0) - back
+        return r * math.cos(math.radians(deg)), r * math.sin(math.radians(deg))
 
     def parks(self):
         """Lawns and trees on the open deck, clear of the avenues."""
@@ -287,7 +294,7 @@ class Tall:
                 v = (-(p.X - ax) * (by - ay) + (p.Y - ay) * (bx - ax)) / L
                 k |= (u > -9) & (u < L + 9) & (np.abs(v) < 20)
             u, v = p.along(x, y, deg)
-            k |= (u > -20) & (np.abs(v) < w)
+            k |= (u > -20) & (np.abs(v) < w + 12)
         self.avenues |= k
         for x, y, r in self.tube():
             k |= p.wdisc(x, y, r)
@@ -340,13 +347,16 @@ SIGNS = {"concord_prime": ("concord", ("CONCORD", "PRIME"))}
 INK = {"concord": ("teal_glow", "gunmetal2", "gold", "ivory2")}      # letters, board, frame, legs
 
 
+LEG = 40                # how far under the board its posts reach
+
+
 def sign(key, cw=4, ch=5):
     """The station's name in lights on a board that stands on a roof and faces south: vx_xs_sign_<key>."""
     style, lines = SIGNS[key]
     ink, board, frame, legs = INK[style]
     cells = [sum(len(FONT[c].split(",")[0]) + 1 for c in w) - 1 for w in lines]
     wide = max(cells) * cw + 12
-    leg = 8
+    leg = LEG
     high = leg + len(lines) * (5 * ch + ch) + ch + 2
     p = S.Piece(style, wide + 4, 18, high + 8, S.K, 7, U)
     x, y = p.x, p.y
@@ -354,11 +364,15 @@ def sign(key, cw=4, ch=5):
     p.slab(m, leg, high, board)
     p.g[m & (np.abs(x) > wide / 2 - 1.6), leg:high] = p.c(frame)
     p.g[m, leg:leg + 2] = p.g[m, high - 2:high] = p.c(frame)
-    for q in np.linspace(-wide / 2 + 6, wide / 2 - 6, 5):
-        p.slab(p.rect(q - 1.5, q + 1.5, 0, 3), 0, leg, legs)
-        for z in range(0, high - 8, 2):                      # stays leaning on it from behind
-            d = 3 + (high - 8 - z) * 0.12
-            p.slab(p.rect(q - 1, q + 1, d, d + 2), z, z + 2, legs)
+    ends = (-wide * 0.42, -wide * 0.2, wide * 0.02)       # it stands on the west half, the rest is held by a brace
+    for q in ends:
+        p.slab(p.rect(q - 2, q + 2, 0, 4), 0, leg, legs)
+        p.g[p.rect(q - 2, q + 2, 3, 5), leg:high - 6] = p.c(legs)
+    for z in range(4, leg, 1):
+        q = ends[2] + (z - 4) / (leg - 4.0) * (wide * 0.46 - ends[2])
+        p.g[p.rect(q - 2, q + 2, 1, 4), z] = p.c(frame)
+    for z in range(8, leg - 4, 12):
+        p.g[p.rect(ends[0], ends[2], 1, 3), z:z + 2] = p.c(legs)
     for n, w in enumerate(lines):
         pen, z0 = -(cells[n] * cw) / 2, high - 2 - (n + 1) * (5 * ch + ch) + 1
         for c in w:

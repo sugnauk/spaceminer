@@ -1066,7 +1066,7 @@ func draw_voxel(v, wi: int):
 					v.add_light(l, 70.0, 150.0, lamp, 0.4)
 		var sn := sign_name(wi)
 		if sn != "" and sh.has("sign"):
-			v.put(sn, c + Vector2(sh.sign[0], sh.sign[1]), 0.0, CORE_K, tint, sh.sign[2], UNDER * 0.5 + c.y + 900.0)
+			v.put(sn, c + Vector2(sh.sign[0], sh.sign[1]), 0.0, CORE_K, tint, sh.sign[2], UNDER * 0.52)      # behind the body
 		var tube: String = TubeDeck.plan_of(g, wi)
 		if tube == "":
 			_draw_trams(v, c, sh, tint, shape(wi))
