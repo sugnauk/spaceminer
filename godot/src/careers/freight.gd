@@ -512,8 +512,8 @@ func draw_marks(ci: CanvasItem, wi: int):
 			continue
 		var left: bool = o.get("left", false)
 		if wi == int(o.to if left else o.from):
-			ci.draw_arc(o.site, DROP_R if left else LOAD_R, 0, TAU, 80, Color(COL, 0.35), 2.0)
+			g.jrings.ring(o.site, DROP_R if left else LOAD_R, Color(COL, 0.4), true)
 	for k in cuts:
 		var p: Vector2 = k[1]
-		ci.draw_arc(p, 30.0, 0, TAU, 40, Color(BAD, 0.3), 4.0)
-		ci.draw_arc(p, 30.0, -PI / 2, -PI / 2 + TAU * float(k[2]), 40, BAD, 4.0)
+		g.jrings.ring(p, 30.0, Color(BAD, 0.3))
+		g.jrings.fill(p, 30.0, float(k[2]), BAD)
