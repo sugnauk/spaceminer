@@ -4,7 +4,7 @@ extends SceneTree
 ## Run under xvfb-run with --fixed-fps 60:
 ##   godot --path godot --fixed-fps 60 -s res://tools/act_shot.gd -- out.png <what> [armour set] [zoom]
 ## what: hostage, crate, body, hack, cut, relay, breaker, revive, heal, eat,
-## strike, throw, reload, slide (the dodge roll), barge (one in heavy armour into two guards: colossus), clean (one a round goes through), dash (the blade and shield's charge or lunge: give a set that has them, dread or mantis), plant, prisoner, fight, foes, tag,
+## strike, throw, reload, slide, barge (one in heavy armour into two guards: colossus), clean (one a round goes through), dash (the blade and shield's charge or lunge: give a set that has them, dread or mantis), plant, prisoner, fight, foes, tag,
 ## shock, smoke, flash, foam, nail, resin, decoy, stim, salvage, drill (every pose in a row, no site)
 
 const KIND := {"hostage": "hostage", "hack": "vault", "relay": "raid", "plant": "raid", "breaker": "clear", "crate": "vault"}

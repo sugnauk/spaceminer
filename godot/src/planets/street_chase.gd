@@ -416,7 +416,7 @@ func hud() -> Array:
 	var d := gap()
 	var out: Array = [["%d m ahead of you  ·  %d m to %s" % [int(d / 12.0), int(left() / 12.0), str(RIDES[end_kind])], h.GOOD if d < 160.0 else (h.WARN if d < 380.0 else h.BAD)]]
 	if pace() < 1.0:
-		out.append(["Roll to get clear of the wreckage", h.WARN])
+		out.append(["Slide to get clear of the wreckage", h.WARN])
 	return out
 
 # ----------------------------------------------------------------- drawing

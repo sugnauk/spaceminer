@@ -1,13 +1,15 @@
 extends RefCounted
-## The dodge roll (scene.rolls): a throw of your whole weight you can't take
-## back. You push off hard and lose speed as you go; nothing touches you while
-## you're over (player.roll), then your boots come down and you have to get up
-## before you can do anything else (getting_up()), and a blow in that moment
-## lands. A roll asked for a little early comes as soon as it can.
+## The slide in a fight (scene.rolls; it was a dodge roll, and the code still
+## says roll). You drop and go in hard, lose speed as you go and can lean it
+## round a little; nothing touches you while you're down (player.roll), then you
+## have to get up before you can do anything else (getting_up()), and a blow in
+## that moment lands. One asked for a little early comes as soon as it can.
+## Where nobody is after you (at_ease()) it costs nothing and you are up at once,
+## as in stations and hangars, which have skid.gd instead.
 ##  * KINDS: what you wear says how. Light suits go far and are up at once;
 ##    heavy ones go a short way and take their time, but knock down whoever
 ##    is in the way (_barge()).
-##  * A clean roll is one begun so late that the blow was already on you:
+##  * A clean slide is one begun so late that the blow was already on you:
 ##    fresh() says so and clean() pays, in every fight. duel.gd, learned.gd
 ##    and hurt_player() all come here, so there is one reward: some stamina
 ##    back, a moment of slower time, and EDGE_T seconds of stronger shots.
@@ -22,13 +24,16 @@ const KINDS := {
 	"light": {"name": "Light", "at": 0.0, "t": 0.36, "far": 104.0, "up": 0.13, "thud": 0.0, "db": -9.0, "pitch": 1.25, "dust": 2},
 	"medium": {"name": "Medium", "at": 1.3, "t": 0.34, "far": 86.0, "up": 0.2, "thud": 0.3, "db": -5.0, "pitch": 1.0, "dust": 4},
 	"heavy": {"name": "Heavy", "at": 3.0, "t": 0.32, "far": 60.0, "up": 0.36, "thud": 0.55, "db": 0.0, "pitch": 0.8, "dust": 5}}
+const EASY := {"name": "Easy", "t": 0.42, "far": 104.0, "up": 0.1, "thud": 0.0, "db": -9.0, "pitch": 1.1, "dust": 1}      # nobody after you
+const STEER := 2.6               # radians a second you can lean it round
+const RUN := 0.75                # of a walk: how fast you come up if you mean to go on
 const PUSH := 1.45               # how much faster than its average it sets off
-const DIE := 0.55                # and how slow it is by the time you land
-const KEEP := 0.25               # a roll asked for this much too early still comes
-const KNEE := 0.86               # of the tumble is over when you land: the rest is getting up
+const DIE := 0.55                # and how slow it is by the end
+const KEEP := 0.25               # a slide asked for this much too early still comes
+const KNEE := 0.86               # of the pose is over by then: the rest is getting up
 
 const FRESH_T := 0.2             # a blow this soon after you set off was dodged clean
-const BACK := 14.0               # stamina a clean roll gives back
+const BACK := 14.0               # stamina a clean slide gives back
 const EDGE_T := 2.0              # s your shots bite harder after one
 const EDGE_K := 1.35
 const SLOW_T := 0.28             # s time holds back
@@ -36,7 +41,7 @@ const SLOW_K := 0.35
 const SLOW_GAP := 4.0            # s between two of those, outside a boss fight
 const SCRATCH := 3.0             # less than this is standing in something, not a blow
 
-const BARGE_R := 13.0            # a heavy roll meets whoever is this near, and their own width
+const BARGE_R := 13.0            # a heavy slide meets whoever is this near, and their own width
 const BARGE_DMG := 25.0
 const BARGE_PUSH := 26.0
 const DOWN_T := 1.4              # s they stay down
@@ -49,15 +54,18 @@ var keep := 0.0
 var edge := 0.0
 var slow_t := 0.0
 var slowed := -99.0
-var cleans := 0                  # clean rolls here so far
+var cleans := 0                  # clean slides here so far
 var landed := true
-var met: Array = []              # who this roll has knocked down
+var on := false                  # this one came straight out of another: you never got up
+var over_t := -9.0               # when the last one ended
+var trail := 0.0
+var met: Array = []              # who this slide has knocked down
 var spark := 0.0
 
 func _init(scene):
 	s = scene
 
-## The roll your armour gives you, by its weight.
+## The slide your armour gives you, by its weight.
 static func key_for(weight: float) -> String:
 	var out := "light"
 	for k in KINDS:
@@ -75,22 +83,32 @@ func going() -> bool:
 func getting_up() -> bool:
 	return not going() and float(s.player.roll_cd) > 0.0
 
-## In a roll or getting up from one: your hands are busy.
+## In a slide or getting up from one: your hands are busy.
 func busy() -> bool:
 	return float(s.player.roll) > 0.0 or float(s.player.roll_cd) > 0.0
 
-# -------------------------------------------------------------------- the roll
+# -------------------------------------------------------------------- the slide
+
+## Nobody is after you: slide as much as you like.
+func at_ease() -> bool:
+	if s.get("nofire") == true:
+		return true
+	if s.duel.live() or s.get("giant") != null or float(s.player.since_hit) < 6.0:
+		return false
+	return not s.enemies.any(func(e): return not e.dead and not e.get("surrendered", false))
 
 ## Set off along dir (derelict.gd roll() has checked that you can).
 func begin(dir: Vector2):
-	kind = KINDS[key_for(s.g.personal.suit_weight())]
+	kind = EASY if at_ease() else KINDS[key_for(s.g.personal.suit_weight())]
+	on = float(s.t) - over_t < 0.05
+	trail = 0.0
 	keep = 0.0
 	met = []
 	landed = false
 	s.player.roll_dir = dir
 	s.player.roll = float(kind.t)
 	s.player.roll_cd = whole()
-	s.feel.sound("foot_roll", float(kind.db) * 0.5 - 4.0, float(kind.pitch))
+	s.feel.sound("foot_slide", float(kind.db) * 0.4 - 1.0, float(kind.pitch))
 	if not s.feel.calm():
 		s.feel.punch -= dir * 3.0
 
@@ -99,9 +117,13 @@ func speed() -> float:
 	var v := float(kind.far) / float(kind.t)
 	if going():
 		return v * lerpf(PUSH, DIE, 1.0 - float(s.player.roll) / float(kind.t))
-	return v * DIE * clampf(float(s.player.roll_cd) / float(kind.up), 0.0, 1.0) * 0.6
+	var out := v * DIE * clampf(float(s.player.roll_cd) / float(kind.up), 0.0, 1.0) * 0.6
+	return maxf(out, s.SPEED * RUN) if stick().length() > 0.3 else out
 
-## How far through the tumble you are, 0..1.
+func stick() -> Vector2:
+	return s.g.controls.move_vector() if s.bot == null else Vector2.ZERO
+
+## How far through the slide you are, 0..1.
 func through() -> float:
 	if going():
 		return clampf(1.0 - float(s.player.roll) / float(kind.t), 0.0, 1.0) * KNEE
@@ -109,8 +131,17 @@ func through() -> float:
 
 ## step_player(), while busy(): where you are after dt of it.
 func move(p: Vector2, dt: float) -> Vector2:
+	var to := stick()
+	if to.length() > 0.3:
+		var d: Vector2 = s.player.roll_dir
+		s.player.roll_dir = d.rotated(clampf(d.angle_to(to), -STEER * dt, STEER * dt))
 	p = s.move(p, s.player.roll_dir * speed() * dt, 7.0)
+	over_t = float(s.t)
 	if going():
+		trail -= dt
+		if trail <= 0.0:             # dust off your heel all the way along
+			trail = 0.07
+			s.acts.smoke(p + s.player.roll_dir * 9.0, s.ground_lift(p) - 5.0, 0.36, true)
 		s.player.roll = maxf(0.0, float(s.player.roll) - dt)
 		if str(kind.name) == "Heavy":
 			_barge(p)
@@ -118,7 +149,7 @@ func move(p: Vector2, dt: float) -> Vector2:
 		_land(p)
 	return p
 
-## Your boots come down.
+## The end of it: your boots bite.
 func _land(p: Vector2):
 	landed = true
 	s.feel.sound("foot_land", float(kind.db), float(kind.pitch))
@@ -141,18 +172,18 @@ func step(dt: float):
 			spark = 0.14
 			s.acts.glitter(s.player.p, "spark", 1, 14.0)
 
-# ------------------------------------------------------------------ clean rolls
+# ------------------------------------------------------------------ clean slides
 
-## A blow that lands now meets you at the start of a roll: you waited for it.
+## A blow that lands now meets you at the start of a slide: you waited for it.
 func fresh() -> bool:
 	return going() and float(kind.t) - float(s.player.roll) <= FRESH_T
 
-## hurt_player() while you're over: dmg from there went through you.
+## hurt_player() while you're down: dmg from there went through you.
 func missed(dmg: float, from: Vector2):
 	if dmg >= SCRATCH and from.distance_to(s.player.p) > 4.0:
 		clean()
 
-## For whoever checks where you are before hurting you: are you rolling through
+## For whoever checks where you are before hurting you: are you sliding through
 ## it? Ask last, once the blow has reached you.
 func dodged() -> bool:
 	if going():
@@ -160,7 +191,7 @@ func dodged() -> bool:
 		return true
 	return false
 
-## You rolled through something. Pays if it was close; true if it did.
+## You slid through something. Pays if it was close; true if it did.
 func clean() -> bool:
 	if not fresh() or edge > EDGE_T - 0.3:
 		return false

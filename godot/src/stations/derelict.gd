@@ -286,7 +286,7 @@ var brood = Brood.new(self)          # the Vharr's own soldiers (brood.gd)
 var robots = FoeRobots.new(self)     # old security machines (foe_robots.gd)
 var wreckers = FoeWreckers.new(self)   # the Wreckers' specialists (foe_wreckers.gd)
 var company = FoeCompany.new(self)   # company security's specialists (foe_company.gd)
-var rolls = Rolls.new(self)          # the dodge roll: how far, how safe, what a close one pays (rolls.gd)
+var rolls = Rolls.new(self)          # the slide: how far, how safe, what a close one pays (rolls.gd)
 var duel = Duel.new(self)            # a boss you have to learn (duel.gd)
 var gfx = GunFx.new(self)   # each gun's own blast, round, hit and handling (gun_fx.gd)
 var tricks = GunTricks.new(self)   # what each gun of yours can do (gun_tricks.gd)
@@ -1234,7 +1234,7 @@ func spend_dodge(cost: float) -> bool:
 	if float(player.stam) < cost:
 		if t - float(player.get("stam_warn", -9.0)) > 1.5:
 			player.stam_warn = t
-			g.notify("Too winded to roll: let your stamina come back", Color("#ffb347"))
+			g.notify("Too winded to slide: let your stamina come back", Color("#ffb347"))
 		return false
 	player.stam = float(player.stam) - cost
 	player.stam_t = t
@@ -1336,7 +1336,7 @@ func player_pose() -> String:
 
 func player_bob(pose: String) -> float:
 	if rolls.busy():
-		return acts.Tumble.lift(acts.rolled())
+		return acts.Tumble.lift(acts.rolled(), rolls.on)
 	if pose.begins_with("act:"):
 		return (Gait.bounce(float(player.walk), true, 0.5) if player.moving and not pair.flying_high() else 0.0) + might.lift() + pair.lift()
 	if pose in ["aim", "low", "idle"]:
@@ -1398,6 +1398,15 @@ func _unhandled_input(e: InputEvent):
 					swapped()
 				break
 
+## How your hands are in a slide: your gun up or low, or "" with none out.
+func slide_arms() -> String:
+	if pair.out or might.busy():
+		return ""
+	var big := str(stats().get("hold", "rifle")) == "rifle"
+	if in_stance():
+		return "rifle" if big else "aim"
+	return ("low" if big else "lowp") if gun_out() else ""
+
 ## A fight you learn, where every close dodge slows time.
 func quick_rolls() -> bool:
 	return duel.live()
@@ -1410,7 +1419,7 @@ func roll():
 		return
 	if SiteOffer.laden(self):
 		return
-	if not spend_dodge(g.personal.ROLL_STAMINA):
+	if not rolls.at_ease() and not spend_dodge(g.personal.ROLL_STAMINA):
 		return
 	var dir: Vector2 = g.controls.move_vector() if bot == null or not quick_rolls() else bot.move_dir
 	rolls.begin(dir.normalized() if dir.length() > 0.1 else aim)
@@ -4576,7 +4585,7 @@ func hud_tiles() -> Array:
 	var out: Array = [
 		{"icon": "grenade", "name": "Grenade" if g.boosts.nade() == "frag" else g.boosts.nade_name(g.boosts.nade()).get_slice(" ", 0), "col": Color("#8fe07a") if g.boosts.nade() == "frag" else Color(str(g.boosts.ITEMS[g.boosts.nade()].col)), "key": c.label("grenade"), "count": str(n), "dim": n <= 0},
 		{"icon": "melee", "name": "Strike", "col": Style.CYAN, "key": c.label("melee"), "cd": snappedf(melee_cd / float(MELEE.cd), 0.1)},
-		{"icon": "roll", "name": "Roll", "col": Style.CYAN, "key": c.label("roll"), "cd": snappedf(clampf(float(player.roll_cd) / rolls.whole(), 0.0, 1.0), 0.1), "dim": stam < g.personal.ROLL_STAMINA}]
+		{"icon": "slide", "name": "Slide", "col": Style.CYAN, "key": c.label("roll"), "cd": snappedf(clampf(float(player.roll_cd) / rolls.whole(), 0.0, 1.0), 0.1), "dim": stam < g.personal.ROLL_STAMINA}]
 	if pair.key != "":
 		out.remove_at(1)
 		out.append_array(pair.tiles())

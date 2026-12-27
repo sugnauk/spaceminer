@@ -18,7 +18,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models, test_gun_feel, test_rolls, test_foe_tactics]
+	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models, test_gun_feel, test_rolls, test_skid, test_foe_tactics]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -314,7 +314,7 @@ func test_foe_looks():
 	ok(FoeLook.look_of({"role": "", "n": 1}, "bandit") == "b" and FoeLook.look_of({"role": "", "n": 2}, "bandit") == "", "troopers alternate between two looks")
 	ok(FoeLook.look_of({"role": "sniper"}, "husk") == "", "a look the crew lacks falls back to the trooper")
 
-## The dodge roll (onfoot/rolls.gd): safe while you're over, not while you get
+## The slide in a fight (onfoot/rolls.gd): safe while you're down, not while you get
 ## up; a late one pays; armour says how far, and heavy armour bowls people over.
 func test_rolls():
 	const Rolls := preload("res://src/onfoot/rolls.gd")
@@ -411,9 +411,47 @@ func test_rolls():
 	ok(r.fallen(e) == 1.0, "flat on their back")
 	room.t += 2.0
 	ok(r.fallen(e) == 0.0, "and up again")
+	# nobody left to fight
+	room.player.roll = 0.0
+	room.player.roll_cd = 0.0
+	room.player.since_hit = 99.0
+	ok(not r.at_ease(), "with hostiles about, a slide costs")
+	for x in room.enemies:
+		x.dead = true
+	room.player.stam = 50.0
+	room.roll()
+	ok(r.at_ease() and r.going() and float(room.player.stam) == 50.0 and r.whole() < 0.6, "with nobody after you it is free and quick")
 	look.clear()
 	look.merge(was)
 	g.scenes.exit()
+
+## The slide in a station (skid.gd): faster than walking, one into the next,
+## up again at a wall.
+func test_skid():
+	g.exchange._swap(g.exchange.HANGAR, {"wi": int(g.S.current), "bay": 1, "label": "TEST", "sub": ""})
+	var x = g.exchange.node
+	ok(x != null and "skid" in x, "aboard a station")
+	if x == null:
+		return
+	var sk = x.skid
+	x.player.seated = false
+	x.player.face = 0.0
+	sk.press()
+	ok(sk.going() and sk.dir.is_equal_approx(Vector2.RIGHT), "you slide the way you face")
+	ok(sk.lead(Vector2.ZERO, 0.02).length() > 2.0, "twice as fast as a walk")
+	for i in range(12):
+		x.player.p += Vector2(20, 0)
+		sk.lead(Vector2.ZERO, 0.02)
+	sk.press()
+	ok(sk.count == 1 and sk.keep > 0.0, "asked for early, the next waits")
+	for i in range(10):
+		x.player.p += Vector2(20, 0)
+		sk.lead(Vector2.ZERO, 0.02)
+	ok(sk.count == 2 and sk.on and sk.going(), "and follows straight on")
+	for i in range(6):
+		sk.lead(Vector2.ZERO, 0.02)
+	ok(not sk.going() and sk.lead(Vector2.RIGHT, 0.02) == Vector2.RIGHT, "a wall stops you, and you walk on")
+	g.exchange._unmount()
 
 ## Recoil, hits, near misses and their sounds (gun_feel.gd): they answer
 ## what happens and never touch the site's dice.
@@ -566,7 +604,7 @@ func test_act_models():
 			trousers.append(n.trim_prefix("vx_chr_legs_").trim_suffix("_idle.png"))
 	ok(torsos.size() > 20 and trousers.size() > 20, "found the suits to check")
 	var steps := ["idle", "walk0", "walk0h", "walk1", "walk1h"]
-	var poses: Array = ["act:sit:tuck", "act:work0:kneel:low_torch_0", "act:work1:kneel:low_torch_1", "act:work0:kneel:low_blade_0", "act:work1:kneel:low_blade_1"]
+	var poses: Array = ["act:swing1:slide", "act:swing1:kneel", "act:rifle:slide:gun", "act:aim:slide:gun", "act:low:slide:gun", "act:lowp:slide:gun", "act:rifle:kneel:gun", "act:work0:kneel:low_torch_0", "act:work1:kneel:low_torch_1", "act:work0:kneel:low_blade_0", "act:work1:kneel:low_blade_1"]
 	for legs in steps:
 		for a in ["type0", "type1", "swing0:baton_0", "swing1:baton_1", "heal:medpen", "heal:snack", "load:gun", "loadp:gun", "rifle:tool_cutter", "rifle:tool_drill_0", "rifle:tool_drill_1", "type1:slate"]:
 			var w: PackedStringArray = a.split(":")
@@ -585,13 +623,20 @@ func test_act_models():
 			for k in ["fall0", "fall1", "down"]:
 				art.call("vx_act_foe_%s%s_%s" % [crew, "" if look == "" else "_" + str(look), k])
 	ok(missing.is_empty(), "every action pose and fall has its models (%d missing: %s)" % [missing.size(), str(missing.slice(0, 5))])
-	# the dodge roll: once right over, feet on the floor at both ends, all of you
+	# the slide: on your feet at both ends, leaning back between them, all of you, and your gun with you
 	var Tumble := Acts.Tumble
-	ok(is_zero_approx(Tumble.angle(0.0)) and is_equal_approx(Tumble.angle(1.0), TAU) and absf(Tumble.lift(0.0)) < 0.01 and absf(Tumble.lift(1.0)) < 0.01, "a dodge roll goes once round and ends on your feet")
+	ok(absf(Tumble.angle(0.0)) < 0.01 and absf(Tumble.angle(1.0)) < 0.01 and Tumble.angle(0.5) < -0.4 and absf(Tumble.lift(0.0)) < 0.01 and absf(Tumble.lift(1.0)) < 0.01, "a slide leans you back and ends on your feet")
 	var vox = preload("res://src/art/voxel.gd").new(g)
 	vox.view_tan = 1.6
 	var look := {"torso": "oni", "legs": "oni", "helmet": "oni", "pack": "fieldpack", "guns": [{"key": "rifle"}, {"key": "pistol"}], "gun": 0}
 	g.personal.draw(vox, Vector2.ZERO, 0.0, 0.0, 0.0, Tumble.pose(0.5), look, 0.0, Tumble.angle(0.5))
-	ok(vox.queue.size() > 6 and vox.queue.all(func(q): return q.size() > 10 and absf(q[5].g - vox.LIMB_G) < 0.001), "every piece you wear turns over with you")
+	ok(vox.queue.size() > 6 and vox.queue.all(func(q): return q.size() > 10 and absf(q[5].g - vox.LIMB_G) < 0.001), "every piece you wear leans back with you")
+	var had: Array = []
+	for hands in ["", "rifle"]:
+		vox.queue.clear()
+		look.guns = [] if hands == "" else [{"key": "rifle"}]
+		g.personal.draw(vox, Vector2.ZERO, 0.0, 0.0, 0.0, Tumble.pose(0.5, hands), look, 0.0, Tumble.angle(0.5))
+		had.append(vox.queue.size())
+	ok(had[1] == had[0] + 1, "and the gun in your hands (%s)" % str(had))
 	vox.free()
 	ok(Acts.parse("rifle_walk0").is_empty(), "an ordinary pose is left alone")

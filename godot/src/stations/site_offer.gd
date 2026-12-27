@@ -744,7 +744,7 @@ static func hud(s) -> Array:
 	if str(o.stage) != "done":
 		return []
 	if o.has("who") and bool(o.who.get("lame", false)):
-		return [["Carrying them: slow, no rolling, pistol only" if laden(s) else "They can't walk: pick them up  %s" % s.g.controls.prompt("interact"), warm]]
+		return [["Carrying them: slow, no sliding, pistol only" if laden(s) else "They can't walk: pick them up  %s" % s.g.controls.prompt("interact"), warm]]
 	if o.has("fuse"):
 		var free: int = o.cells.filter(func(h): return h.following).size()
 		return [["Fuse: %d s" % ceili(float(o.fuse)), Color("#ff6b4a")],
