@@ -411,8 +411,24 @@ func test_rolls():
 	room.player.roll_cd = 0.0
 	room.player.since_hit = 99.0
 	ok(not r.at_ease(), "with hostiles about, a slide costs")
+	var run := func() -> Array:        # what half a second of sprinting costs, and how far it takes you
+		room.player.p = home
+		room.player.stam = 50.0
+		room.player.stam_t = room.t
+		Input.action_press("sprint")
+		Input.action_press("move_right" if dir.x > 0.0 else "move_left" if dir.x < 0.0 else "move_down" if dir.y > 0.0 else "move_up")
+		for i in range(25):
+			room.player.since_hit = 99.0
+			room.step_player(0.02)
+		for a in ["sprint", "move_right", "move_left", "move_down", "move_up"]:
+			Input.action_release(a)
+		return [50.0 - float(room.player.stam), room.player.p.distance_to(home)]
+	var hard: Array = run.call()
+	ok(hard[0] > 5.0 and hard[1] > 50.0, "and so does a sprint (%.1f stamina, %.0f units)" % hard)
 	for x in room.enemies:
 		x.dead = true
+	var easy: Array = run.call()
+	ok(easy[0] <= 0.0 and easy[1] > 50.0, "with nobody left you run for free (%.1f, %.0f)" % easy)
 	room.player.stam = 50.0
 	room.roll()
 	ok(r.at_ease() and r.going() and float(room.player.stam) == 50.0 and r.whole() < 0.6, "with nobody after you it is free and quick")
@@ -628,6 +644,17 @@ func test_skid():
 	for i in range(6):
 		sk.lead(Vector2.ZERO, 0.02)
 	ok(not sk.going() and sk.lead(Vector2.RIGHT, 0.02) == Vector2.RIGHT, "a wall stops you, and you walk on")
+	Input.action_press("sprint")
+	for i in range(12):
+		sk.lead(Vector2.RIGHT, 0.02)
+	ok(is_equal_approx(sk.lead(Vector2.RIGHT, 0.02).x, g.personal.SPRINT_MULT), "sprint held: you run")
+	sk.press()
+	ok(sk.lead(Vector2.RIGHT, 0.02).x > sk.FAST, "a slide out of a run is faster")
+	Input.action_release("sprint")
+	for i in range(12):
+		sk.lead(Vector2.RIGHT, 0.02)
+	sk.stop()
+	ok(sk.lead(Vector2.RIGHT, 0.02) == Vector2.RIGHT, "let go, and you walk again")
 	g.exchange._unmount()
 
 ## Recoil, hits, near misses and their sounds (gun_feel.gd): they answer

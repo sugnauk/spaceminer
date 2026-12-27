@@ -116,6 +116,8 @@ func speed() -> float:
 	var v := float(kind.far) / float(kind.t)
 	if going():
 		return v * lerpf(PUSH, DIE, 1.0 - float(s.player.roll) / float(kind.t))
+	if at_ease() and s.want_sprint(stick()):      # up and running
+		return s.SPEED * s.g.personal.speed_mult() * s.g.personal.SPRINT_MULT
 	var out := v * DIE * clampf(float(s.player.roll_cd) / float(kind.up), 0.0, 1.0) * 0.6
 	return maxf(out, s.SPEED * RUN) if stick().length() > 0.3 else out
 

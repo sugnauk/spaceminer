@@ -602,8 +602,9 @@ func step_world(wi: int, dt: float, vis: bool):
 			s.p = p_was
 		# fire at the current target
 		var t: Dictionary = find(w, int(s.tid))
-		if not t.is_empty() and s.p.distance_to(t.p) <= reach(s):
-			var mult: float = COUNTER[str(s.cls)][SIZE[str(t.cls)]]
+		var bear: float = g.bmoves.beam_k(s, t) if s.has("row") and not t.is_empty() else 1.0
+		if bear > 0.0 and not t.is_empty() and s.p.distance_to(t.p) <= reach(s):
+			var mult: float = bear * COUNTER[str(s.cls)][SIZE[str(t.cls)]]
 			if s.has("row") or t.has("row"):
 				mult *= g.battle.vs_mult(s, t)      # a fleet battle's line (fleet_battle.gd)
 			if hit(wi, t, dps(s) * mult * dt):

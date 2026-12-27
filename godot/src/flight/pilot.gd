@@ -519,7 +519,7 @@ func update_lock(dt: float):
 	var w: Dictionary = g.S.worlds[int(g.S.current)]
 	var fwd := Vector2.from_angle(float(g.S.facing))
 	var best := -1
-	var bd := MISSILE_RANGE
+	var bd: float = MISSILE_RANGE * g.bfields.sight()      # a storm hides them
 	for o in w.get("warships", []):
 		if not targetable(o):
 			continue
@@ -552,6 +552,8 @@ func step_missiles(dt: float):
 	while i >= 0:
 		m_life[i] -= dt
 		var tp := Vector2.INF
+		if m_tgt[i] != -2 and g.bfields.loses(dt):
+			m_tgt[i] = -2      # lost in the storm
 		var t: Dictionary = {}
 		if m_tgt[i] == -1:
 			tp = g.S.player
@@ -572,6 +574,12 @@ func step_missiles(dt: float):
 		m_vel[i] = v
 		var was: Vector2 = m_pos[i]
 		m_pos[i] += v * dt
+		var wall: Vector2 = g.bfields.stop(was, m_pos[i])
+		if wall != Vector2.INF:
+			g.fx_explosion(wall, 9.0, -1)
+			_remove_missile(i)
+			i -= 1
+			continue
 		# stage 3: a heavy ship's point defence can shoot your missile down
 		# and your own line's stops theirs behind it (fleet_battle.gd)
 		if (m_tgt[i] >= 0 and g.get("tactics") != null and g.tactics.intercept(w, m_pos[i], dt)) \

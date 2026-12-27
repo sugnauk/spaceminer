@@ -1197,9 +1197,10 @@ func step_player(dt: float):
 		if player.moving:
 			var sp: float = SPEED * g.personal.speed_mult() * (0.6 if player.aim else 1.0)
 			# shops stage 3: sprint while you have the stamina for it
-			if not player.aim and want_sprint(raw) and (float(player.get("stam", 0.0)) > 0.0 or g.boosts.free_sprint()):
+			var free: bool = g.boosts.free_sprint() or rolls.at_ease()      # as the slide: it costs only in a fight
+			if not player.aim and want_sprint(raw) and (float(player.get("stam", 0.0)) > 0.0 or free):
 				sp *= g.personal.SPRINT_MULT
-				if not g.boosts.free_sprint():
+				if not free:
 					player.stam = maxf(0.0, float(player.stam) - g.personal.SPRINT_DRAIN * dt)
 					player.stam_t = t
 				player.sprint = true
@@ -1233,11 +1234,7 @@ func want_sprint(raw: Vector2) -> bool:
 		return false
 	if bot != null:
 		return bool(bot.get("sprint"))
-	if g.controls.ui_captures_any():
-		return false
-	if g.controls.by_id.has("sprint") and Input.is_action_pressed("sprint"):
-		return true
-	return (g.controls.device == "pad" or g.touch) and raw.length() > 0.97
+	return g.controls.sprinting(raw)
 
 ## Pay for a dodge out of your stamina. False, and you're told, when there
 ## isn't enough. Somebody without stamina (no "stam") dodges free.

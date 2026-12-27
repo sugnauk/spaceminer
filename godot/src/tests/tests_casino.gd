@@ -16,7 +16,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_orbit, test_redline, test_meteors, test_reels, test_money, test_tables, test_high, test_place, test_hall, test_night, test_guests, test_company, test_home_reels, test_heist_plan, test_heist_below, test_heist_out]
+	return [test_orbit, test_redline, test_meteors, test_reels, test_money, test_tables, test_high, test_place, test_hall, test_night, test_gala, test_guests, test_company, test_home_reels, test_heist_plan, test_heist_below, test_heist_out]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -312,6 +312,35 @@ func test_night():
 	g.casino.pay("orbit", 360.0)
 	room._music(DT)
 	ok(room.band > 0.0 and int(g.audio.score.stage_to) == 1, "the band gets up when you win big")
+	g.exchange._unmount()
+
+func test_gala():
+	rich()
+	var n = g.casino.night
+	var si: int = g.db.system_of(g.casino.space.wi())
+	var days: Array = range(12).filter(func(d): return n.gala(d * n.DAY + 1.0))
+	ok(days == [n.GALA, n.GALA + n.EVERY], "one day in %d is gala night %s" % [n.EVERY, str(days)])
+	g.S.play_time = 100.0
+	ok(n.gala_text(si) == "" and n.here().size() <= 1, "an ordinary day: no word of it and one captain")
+	g.S.play_time = (n.GALA - 1) * n.DAY + 100.0
+	ok(n.gala_text(si) != "" and n.gala_text(si + 1) == "", "the galaxy map tells of it a day ahead, at its own system (%s)" % n.gala_text(si))
+	var told := func(): return g.news.st().items.filter(func(e): return str(e.text).begins_with("Gala night")).size()
+	n.step(true)
+	n.step(true)
+	g.S.play_time = n.GALA * n.DAY + 100.0
+	n.step(true)
+	ok(told.call() == 1, "the news has it once (%d)" % told.call())
+	var l: Array = n.invited(g.S.play_time)
+	ok(l.size() > 1 and n.here().size() > 1, "more captains come (%d)" % n.here().size())
+	var room = _hall()
+	var up: Array = room.props[0].map(func(p): return str(p[0]))
+	ok(up.count("vx_cas_gala_string") == room.STRINGS.size() and up.count("vx_cas_gala_banner") == room.BANNERS.size() and room.sparks != null, "the hall is dressed")
+	room._music(DT)
+	ok(g.audio.score == null or int(g.audio.score.stage_to) == 1, "the band plays flat out")
+	g.exchange._unmount()
+	g.S.play_time = 100.0
+	room = _hall()
+	ok(room.sparks == null and not room.props[0].any(func(p): return str(p[0]).begins_with("vx_cas_gala")), "and it is all taken down after")
 	g.exchange._unmount()
 
 func test_guests():

@@ -16,6 +16,7 @@ uniform vec3 gas_a = vec3(0.022, 0.040, 0.075);
 uniform vec3 gas_b = vec3(0.060, 0.105, 0.170);
 uniform vec3 gas_c = vec3(0.165, 0.225, 0.320);
 uniform vec3 glow = vec3(1.25, 0.13, 0.09);
+uniform vec4 edge = vec4(0.0);               // it thins out from xy to zw (battlefields.gd); 0: it has no end
 uniform float clear_r = 0.0;                 // no gas nearer the middle than about this
 uniform vec4 lamp[24];
 uniform vec4 lamp_col[24];
@@ -64,5 +65,7 @@ void fragment() {
 		col += lamp_col[i].rgb * lamp_col[i].a * m * m * (0.03 + 0.26 * h * (0.5 + 0.5 * lit));
 	}
 	col *= dim;
-	COLOR = vec4(floor(col * 72.0 + hash(p) * 0.6) / 72.0, 1.0);
+	float there = 1.0;
+	if (edge.z > 0.0) there = 1.0 - smoothstep(0.0, 1.0, (length(p / edge.zw) - edge.x / edge.z) / (1.0 - edge.x / edge.z) + (0.5 - h) * 0.35);
+	COLOR = vec4(floor(col * 72.0 + hash(p) * 0.6) / 72.0, there);
 }
