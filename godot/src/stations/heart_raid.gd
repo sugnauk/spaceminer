@@ -582,7 +582,7 @@ func objective_text() -> String:
 					q = x
 			return "Cut her loose: %d of 3. Nearest: %s, %d m" % [cuts(), str(q.name), int((q.p as Vector2).distance_to(player.p) / 10.0)]
 		"boss":
-			return "Beat %s%s" % [str(sketh.get("name", "their captain")), ". Roll through the rings" if stage >= 2 else ". Keep moving: the floor strikes where you stand"]
+			return "Beat %s%s" % [str(sketh.get("name", "their captain")), ". Slide through the rings" if stage >= 2 else ". Keep moving: the floor strikes where you stand"]
 		"kneel":
 			return "Cut the last roots"
 		"ask":

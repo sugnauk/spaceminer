@@ -1,0 +1,12 @@
+{
+ "name": "vx_ld_wreck_2_c1",
+ "voxel": 1.5,
+ "w": 175,
+ "h": 157,
+ "pad": 1,
+ "depth": 81,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

@@ -38,6 +38,7 @@ extends Node2D
 ## Room space: world units, +x east, +y south (toward the camera). Tiles are
 ## T = 24 wu; voxels V = 1.5 wu.
 
+const Skid := preload("res://src/onfoot/skid.gd")
 const Shopkeep := preload("res://src/stations/shopkeep.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const LiftPanel := preload("res://src/stations/lift_panel.gd")
@@ -139,6 +140,7 @@ var zoom_to := 1.5
 var fz_seen := FootZoom.level     # pinches arrive through FootZoom (touch, trackpad)
 var sy := cos(deg_to_rad(VIEW_DEG))
 var vt := tan(deg_to_rad(VIEW_DEG))
+var skid = Skid.new(self)          # the slide (skid.gd)
 var player := {"p": Vector2.ZERO, "face": -PI * 0.5, "walk": 0.0, "moving": false, "down": false, "down_k": 0.0}
 var cam := Vector2.ZERO
 var displays: Array = []        # {kind: ship/holo/capital, hull, model, p, ang, sc, lift, ...}
@@ -934,7 +936,7 @@ func clamp_cam(hw: float, hh: float):
 
 func walk(dt: float):
 	# v0.57 eased steps: the input ramps up and down over a beat (Gait)
-	var dir: Vector2 = Gait.ease_move(player, g.controls.move_vector(), dt)
+	var dir: Vector2 = skid.lead(Gait.ease_move(player, g.controls.move_vector(), dt), dt)
 	player.moving = dir.length() > 0.02
 	Gait.heading(player, dir, dt)
 	if not player.moving:
@@ -1107,6 +1109,8 @@ func _unhandled_input(e: InputEvent):
 	if g.controls.hit(e, "interact") or g.controls.hit(e, "interact_alt"):
 		interact()
 		get_viewport().set_input_as_handled()
+	elif skid.key(e):
+		get_viewport().set_input_as_handled()
 	elif g.controls.hit(e, "shop_terminal") and open_terminal():
 		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and near != null:
@@ -1258,7 +1262,7 @@ func draw_room(v):
 	else:
 		pz += bounce(player.walk, player.moving)
 	if g.get("personal") != null:
-		g.personal.draw(v, player.p, player.face, pz, char_order(player.p), pose)
+		skid.draw(v, pz, char_order(player.p), pose)
 	else:
 		v.put("vx_chr_player_idle", player.p, player.face, 1.0, Color(0, 0, 0, 1), pz, char_order(player.p))
 	add_lights(v, 11)

@@ -1,11 +1,12 @@
 {
  "name": "vx_ld_names",
  "voxel": 1.5,
- "w": 72,
- "h": 10,
+ "w": 142,
+ "h": 18,
  "pad": 1,
- "depth": 40,
+ "depth": 78,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

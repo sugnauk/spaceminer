@@ -510,7 +510,7 @@ func _beacon(e: Dictionary, x: Dictionary, dt: float):
 	if str(x.st) == "tear":
 		return
 	# out of the wreck and up over the field, where it will stay
-	x.p = (x.p as Vector2).lerp(g.battle.FIELD + Vector2(0, -300), minf(1.0, dt * 0.16))
+	x.p = (x.p as Vector2).lerp(g.bfields.spot(int(g.S.current)) + Vector2(0, -300), minf(1.0, dt * 0.16))
 	var all: Array = g.battle.ships(e, str(e.foe))
 	var due := clampf((t - 3.0) / (STOP - 3.0), 0.0, 1.0) * all.size()
 	var n: int = all.filter(func(s): return down(s)).size()
@@ -655,11 +655,11 @@ func entries(app) -> Array:
 			"Final mission · mothership battle and boarding", false)
 		en.tier = TIER
 		en.foot = true
-		g.gevents._battle_entry(en, wi, str(d.ally), str(d.foe))
+		g.gevents._battle_entry(en, wi, str(d.ally), str(d.foe), {"story": true})
 		var with: Array = friends(k).map(func(f): return g.jobs.help_name(str(f)))
 		en.desc = "The %s is at %s and so is everyone you could bring. %sBreak its three shield projectors, fly into its harbour mouth, and finish it on foot at its heart. Bring a gun, armour and medpens. If you go down, you can try again." % [
 			str(d.ship), str(g.db.systems[g.db.system_of(wi)].name), ("With you: %s. " % ", ".join(with)) if not with.is_empty() else ""]
-		en.route = func(): app._route(wi, g.battle.FIELD)
+		en.route = func(): app._route(wi, g.bfields.spot(wi))
 		en.accept = func(): begin(k)
 		out.append(en)
 	return out
@@ -858,7 +858,7 @@ func _lit_ship(v, p: Vector2, k: float):
 func berth_at() -> Vector2:
 	if not g.story.flag("hands_home"):
 		return Vector2.INF
-	return g.battle.FIELD + Vector2(0, -300) if int(g.gevents.battle_planet(g.story._si("crossroads"))) == int(g.S.current) else Vector2.INF
+	return g.bfields.spot(int(g.S.current)) + Vector2(0, -300) if int(g.gevents.battle_planet(g.story._si("crossroads"))) == int(g.S.current) else Vector2.INF
 
 ## Where it hangs once the war is over.
 func beacon_at() -> Vector2:
@@ -866,7 +866,7 @@ func beacon_at() -> Vector2:
 	if not g.story.flag("light_all") or not bool(g.story.rec(k).closed):
 		return Vector2.INF
 	var wi := world(k)
-	return g.battle.FIELD + Vector2(0, -300) if wi == int(g.S.current) else Vector2.INF
+	return g.bfields.spot(int(g.S.current)) + Vector2(0, -300) if wi == int(g.S.current) else Vector2.INF
 
 func draw(d):
 	var e: Dictionary = g.battle.cur
@@ -924,7 +924,7 @@ func dev_start(k: String, at: String):
 	var e := begin(k)
 	if e.is_empty():
 		return
-	g.S.player = g.battle.FIELD + g.battle.OUT * g.battle.sgn(e, str(e.ally)) * 900.0
+	g.S.player = e.p + g.battle.OUT * g.battle.sgn(e, str(e.ally)) * 900.0
 	for i in range(30 if at != "battle" else 1):
 		g.gevents.step(0.1)
 	if at == "battle":

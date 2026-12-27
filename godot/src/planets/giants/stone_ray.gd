@@ -67,7 +67,7 @@ func _init(hunt):
 func text() -> String:
 	match st:
 		"sting":
-			return "Its tail is over you: keep moving, and roll as it comes down"
+			return "Its tail is over you: keep moving, and slide as it comes down"
 		"drop":
 			return "It's above you. Get out from under it" if mt < 0.2 or not brain.told.has("down") else "It's flat on the ground"
 		"stuck":

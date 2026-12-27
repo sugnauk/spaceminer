@@ -284,13 +284,13 @@ func text() -> String:
 		"spent":
 			return "It's getting its breath back. Shoot!"
 		"smash", "hammer":
-			return "Watch the claw, and roll away as it falls"
+			return "Watch the claw, and slide away as it falls"
 		"late":
 			return "It's holding that claw up. Wait for it"
 		"snip":
 			return "Step off the line. It comes twice"
 		"sweep":
-			return "Roll through the claw as it comes round"
+			return "Slide through the claw as it comes round"
 		"scuttle":
 			return "It runs sideways. Get off its line, or put a column on it"
 		"bombs":
@@ -300,17 +300,17 @@ func text() -> String:
 		"dive":
 			return "It's gone under. Get away from the lava"
 		"tide":
-			return "Behind a column, or roll through the wave"
+			return "Behind a column, or slide through the wave"
 		"spray":
-			return "Roll through the stream as it comes round"
+			return "Slide through the stream as it comes round"
 		"rings":
 			return "Stand on the dark ground, then on the ground that has burst"
 		"grab":
 			return "It's reaching for you. Get out of its reach"
 		"leap":
-			return "Get out from under it, and roll through the wave"
+			return "Get out from under it, and slide through the wave"
 		"spin":
-			return "Keep out of reach, or roll through the claws"
+			return "Keep out of reach, or slide through the claws"
 	if h.phase == "run":
 		return "It's gone back into the lava. Follow it, and reload"
 	return "Its shell is hard. Crack a claw, or wait until it erupts" if h.phase != "last" else "Half its shell is gone. Shoot into the fire"

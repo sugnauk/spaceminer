@@ -34,6 +34,7 @@ extends Node2D
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu;
 ## base tile (x, y) is grid cell (x / CW, y / CH).
 
+const Skid := preload("res://src/onfoot/skid.gd")
 const CrewLife := preload("res://src/stations/crew_life.gd")
 const CrewUI := preload("res://src/ui/crew_ui.gd")
 const Adverts := preload("res://src/art/adverts.gd")
@@ -160,6 +161,7 @@ var editor_holo                 # your ships over it (holo_ship.gd Hologram)
 var paint_spot: Array = []      # v0.181 paint bays: [booth centre, west arm, east arm]
 var obs_views: Array = []       # v0.182 observation decks' glass floors (world rects)
 var under: Node2D               # draws what you see through the glass (draw_under)
+var skid = Skid.new(self)          # the slide (skid.gd)
 var player := {"p": Vector2.ZERO, "face": PI * 0.5, "walk": 0.0, "moving": false, "cool": 0.0, "seated": false}
 var cam := Vector2.ZERO
 var near = null
@@ -1761,7 +1763,7 @@ func walk(dt: float):
 	var dir: Vector2 = reach.steer(g.controls.move_vector(), dt)
 	if modal != null:
 		return                    # walked up to something and opened it
-	var mv: Vector2 = Gait.ease_move(player, dir, dt)    # v0.57 eased steps
+	var mv: Vector2 = skid.lead(Gait.ease_move(player, dir, dt), dt)    # v0.57 eased steps
 	player.moving = mv.length() > 0.02
 	if in_range():
 		var stick: Vector2 = g.controls.aim_vector()
@@ -1900,6 +1902,8 @@ func _unhandled_input(e: InputEvent):
 		get_viewport().set_input_as_handled()
 	elif g.controls.hit(e, "interact") or g.controls.hit(e, "interact_alt"):
 		interact()
+		get_viewport().set_input_as_handled()
+	elif not bool(player.seated) and skid.key(e):
 		get_viewport().set_input_as_handled()
 	elif not bool(player.seated) and g.controls.by_id.has("drop") and g.controls.hit(e, "drop"):
 		g.dropped.drop_drawn()
@@ -2405,7 +2409,7 @@ func draw_room(v):
 			pose = "idle"
 			pz = floor_z(player.p) + 3.0
 			order = player.p.y - 1.0
-		g.personal.draw(v, player.p, player.face, pz, order, pose)
+		skid.draw(v, pz, order, pose)
 	bank.draw(v, view_rect)
 	bank.light(v, player.p)
 	# lights: the nearest lamps, the spot you're at, the lift, the holo tables

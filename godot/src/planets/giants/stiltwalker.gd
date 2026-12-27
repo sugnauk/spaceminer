@@ -331,17 +331,17 @@ func text() -> String:
 		"march":
 			return "Let it walk over you: stay between its feet"
 		"sweep", "scythe":
-			return "Roll over its leg, or get under its belly"
+			return "Slide under its leg, or get under its belly"
 		"drop", "cage":
-			return "Get out from under it, and roll through the wave"
+			return "Get out from under it, and slide through the wave"
 		"grab":
-			return "Those two legs will shut on you. Roll, or put a great tree in the way"
+			return "Those two legs will shut on you. Slide, or put a great tree in the way"
 		"fell":
 			return "That tree is coming down. Get off its line"
 		"lunge":
 			return "Get off its line, or put a great tree on it"
 		"snap":
-			return "Roll away as those two legs shut"
+			return "Slide away as those two legs shut"
 		"roots":
 			return "It's a tree again: stand between the lines, then move onto them"
 	if h.phase == "run":

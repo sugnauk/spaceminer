@@ -31,6 +31,7 @@ extends Node2D
 ## 16 voxels = 24 wu. Floor-local rows: 0..8 mezzanine (DECK_Z up), 9..10
 ## the mezzanine edge and stairs, 11..33 the atrium.
 
+const Skid := preload("res://src/onfoot/skid.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
@@ -149,6 +150,7 @@ var jukebox: Jukebox            # in the bar, where there is one
 var everyday                    # vending machines, food stalls and seats (onfoot/everyday.gd)
 var seated := false            # in the barber's chair (sit_in_chair)
 var seat_z := 0.0              # and how high its seat is
+var skid = Skid.new(self)          # the slide (skid.gd)
 var player := {"p": Vector2(3.2 * T, 25.6 * T), "face": 0.0, "walk": 0.0, "moving": false, "down": false, "down_k": 0.0}
 var cam := Vector2.ZERO
 var gaze = null                 # what the camera looks at in your place (a Vector2 in the world), while you play at a table
@@ -1498,7 +1500,7 @@ func walk(dt: float):
 	if everyday.hold(g.controls.move_vector()):
 		return
 	# v0.57 eased steps: the input ramps up and down over a beat (Gait)
-	var dir: Vector2 = Gait.ease_move(player, g.controls.move_vector(), dt)
+	var dir: Vector2 = skid.lead(Gait.ease_move(player, g.controls.move_vector(), dt), dt)
 	player.moving = dir.length() > 0.02
 	Gait.heading(player, dir, dt)
 	if not player.moving:
@@ -1638,6 +1640,8 @@ func _unhandled_input(e: InputEvent):
 		return
 	if g.controls.hit(e, "interact") or g.controls.hit(e, "interact_alt"):
 		interact()
+		get_viewport().set_input_as_handled()
+	elif not everyday.sat() and skid.key(e):
 		get_viewport().set_input_as_handled()
 	elif g.controls.hit(e, "shop_dest") and near is Dictionary and near.has("item") and items.dest_applies(near.item):
 		# UI overhaul stage 3: keep it on you, or send it to your ship
@@ -2060,7 +2064,7 @@ func draw_room(v):
 		pz += bounce(player.walk, player.moving) + (seat_z if seated else everyday.up())
 		everyday.draw(v, pz, char_order(player.p))
 	if g.get("personal") != null:
-		g.personal.draw(v, player.p, player.face, pz, char_order(player.p), pose)
+		skid.draw(v, pz, char_order(player.p), pose)
 	else:
 		v.put("vx_chr_player_idle", player.p, player.face, 1.0, Color(0, 0, 0, 1), pz, char_order(player.p))
 	# lights: the nearest lamps, the lifts, the display you're at
