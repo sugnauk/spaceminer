@@ -30,7 +30,7 @@ const LEAN := 0.9076              # the antlers lie back this far from its brow 
 const PHASE := [0.0, 0.14, 0.52, 0.64]       # when each foot lands at a gallop: fore right, fore left, hind right, hind left
 const WALK := [0.0, 0.5, 0.75, 0.25]
 ## Where each thing to shoot at lies: [the part it is on, where on it, how wide in world units]
-const WEAK := {"brow": [["head", Vector3(0.05, 0, 0.0), 34.0], ["horn_in", Vector3(0.12, -0.08, 0.04), 30.0]],
+const WEAK := {"brow": [["head", Vector3(0.05, 0, 0.0), 30.0], ["horn_in", Vector3(0.10, -0.06, 0.04), 34.0], ["horn_in", Vector3(0.30, -0.17, 0.05), 40.0]],
 	"ruff": [["neck", Vector3(0.20, 0, -0.03), 46.0], ["trunk_f", Vector3(0.34, 0, 0.72), 42.0]],
 	"flank": [["trunk_r", Vector3(-0.42, 0, 0.74), 54.0], ["trunk_m", Vector3(-0.12, 0, 0.76), 46.0]]}
 const GROUND := 0.075             # its fetlock over the ground, standing
@@ -38,7 +38,6 @@ const COL0 := 192                 # the first of a book's colours in the palette
 const GLOW := 20                  # its antlers' rows in the "stag" book, 7; then the spots', 4
 const PALE := Color(0.80, 0.78, 1.0)
 
-static var style := 0             # how what to shoot at shows (stag_light.gdshader)
 static var roots := {}
 
 var sc
@@ -288,12 +287,11 @@ func draw(v):
 	for key in gold:
 		for spot in WEAK[key]:
 			for x in j.parts:
-				if x[0] == spot[0] and weak.size() < 8:
+				if x[0] == spot[0] and weak.size() < 10:
 					var w: Vector3 = way * ((x[1] as Vector3) + (x[2] as Basis) * (spot[1] as Vector3)) * S
 					weak.append(Vector4(FOOT.x + w.x, FOOT.y + w.y * cs - w.z * tall, spot[2], float(gold[key])))
 	mt.set_shader_parameter("weak", weak)
 	mt.set_shader_parameter("weak_n", weak.size())
-	mt.set_shader_parameter("style", style)
 	mt.set_shader_parameter("lit", lit)
 	mt.set_shader_parameter("dark", 1.0 - maxf(lit, spots))
 	var r := Rect2(at.x - FOOT.x, at.y - at.z * v.view_tan - FOOT.y / cs, ROOM.x, ROOM.y / cs)

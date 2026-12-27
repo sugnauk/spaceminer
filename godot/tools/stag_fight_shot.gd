@@ -184,7 +184,6 @@ func _process(_dt: float) -> bool:
 		sc.pfly = null
 	h = sc.giant
 	w = h.beast
-	w.Body.style = int(OS.get_environment("WEAK"))     # 0, 1, 2
 	if OS.get_environment("NOUI") != "":
 		sc.hud.visible = false
 		for c in game.ui.find_children("*", "Control", true, false):
