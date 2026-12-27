@@ -1,10 +1,10 @@
 {
  "name": "vx_gb_trophy_stag",
  "voxel": 1.5,
- "w": 122,
+ "w": 132,
  "h": 88,
  "pad": 1,
- "depth": 106,
+ "depth": 119,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

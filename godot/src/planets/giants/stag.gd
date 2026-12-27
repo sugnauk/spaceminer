@@ -920,7 +920,7 @@ func _settle():
 	var body_at := func(x: float, z: float) -> Vector3: return Body.world(o, Vector3(x, 0, z - 0.43 * float(q.lie)))
 	var head: Vector3 = Body.world(o, m.poll)
 	_spot(head, head + (Vector3(fwd().x, fwd().y, -0.5)) * 24.0, "brow", 36.0)
-	for z in [0.78, 0.45]:                              # its trunk, and its legs below: they count as what stands over them
+	for z in [0.78, 0.45, 0.18]:                              # its trunk, and its legs below: they count as what stands over them
 		_spot(body_at.call(0.10, z), body_at.call(0.36, z), "ruff", 34.0)
 		_spot(body_at.call(-0.42, z), body_at.call(0.06, z), "flank", 34.0)
 

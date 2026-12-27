@@ -193,7 +193,7 @@ func stilt(v):
 
 ## Standing in its flowers, head up and turned to you, a forefoot lifted.
 func stag(v):
-	var o := {"at": Vector3.ZERO, "yaw": deg_to_rad(28.0), "turn": 0.62, "rake": 0.55, "t": 0.3, "nod": -0.05}
+	var o := {"at": Vector3.ZERO, "yaw": deg_to_rad(14.0), "turn": 0.95, "rake": 0.55, "t": 0.3, "nod": -0.22, "tilt": 0.12}
 	var way := Stag.axes(float(o.yaw))
 	for x in Stag.pose(o).parts:
 		var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voxel/%s.json" % (Stag.N + str(x[0]))))

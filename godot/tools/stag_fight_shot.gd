@@ -74,8 +74,8 @@ func begin(n: String) -> Callable:
 			w.wait = 9.0
 			w.yaw = 0.5
 			w.t = 3.0
-			sc.player.p = c + Vector2(-200, -60)
-			return func(): return since > 60
+			sc.player.p = c + Vector2(-190, 20)
+			return func(): return since > 150
 		"sign", "sign0", "sign2":
 			h.phase = "signs"
 			sc.player.p = h.signs[{"sign": 1, "sign0": 0, "sign2": 2}[n]].p + Vector2(-50, 40)

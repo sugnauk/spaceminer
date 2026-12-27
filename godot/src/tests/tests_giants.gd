@@ -14,6 +14,7 @@ const Worm := preload("res://src/planets/giants/great_worm.gd")
 const Hill := preload("res://src/planets/giants/hillback.gd")
 const Kraken := preload("res://src/planets/giants/kraken.gd")
 const Crab := preload("res://src/planets/giants/volcano_crab.gd")
+const Stag := preload("res://src/planets/giants/stag.gd")
 const STEP := 1.0 / 60.0
 const RAY_SOUNDS := ["breath", "call", "charge", "clap", "crash", "cut", "feed", "hurt", "lash", "nova", "orb", "pass", "scream", "strike", "tell", "tired", "wing"]
 
@@ -33,6 +34,7 @@ func suites() -> Array:
 		test_ray_moves, test_ray_dodges, test_ray_openings, test_ray_veins, test_ray_tries, test_ray_end,
 		test_stone_ray, test_stone_dodges, test_stone_sting, test_stone_end, test_spotted_ray, test_spotted_end,
 		test_stilt_wakes, test_stilt_moves, test_stilt_dodges, test_stilt_answers, test_stilt_openings, test_stilt_legs, test_stilt_tree, test_stilt_grab, test_stilt_tries, test_stilt_end,
+		test_stag_wakes, test_stag_moves, test_stag_dodges, test_stag_tree, test_stag_openings, test_stag_parts, test_stag_tries, test_stag_end,
 		test_crab_wakes, test_crab_lava, test_crab_moves, test_crab_dodges, test_crab_answers, test_crab_openings, test_crab_parts, test_crab_flow, test_crab_grab, test_crab_tries, test_crab_end, test_lookouts, test_giant_armour, test_scorch, test_giant_stagger]
 
 func ok(c: bool, what: String):
@@ -53,8 +55,9 @@ func _model(n: String) -> bool:
 func test_lookouts():
 	var asks := [["worm", func(): return _worm(["breach"])], ["worm", func(): return _worm(["plough"])], ["hill", func(): return _hill_order(["tread"])], ["hill", func(): return _hill_order(["rake"], "stuck")],
 		["kraken", func(): return _krak_order(["slam"])], ["kraken", func(): return _krak_order(["burst"])], ["kraken", func(): return _krak_order(["ram"])], ["ray", func(): return _ray("skim")],
-		["crab", func(): return _crab("smash")], ["crab", func(): return _crab("scuttle")]]
-	var names := ["breach", "plough", "tread", "rake", "slam", "burst", "ram", "skim", "smash", "scuttle"]
+		["crab", func(): return _crab("smash")], ["crab", func(): return _crab("scuttle")],
+		["stag", func(): return _stag("run")], ["stag", func(): return _stag("leap")]]
+	var names := ["breach", "plough", "tread", "rake", "slam", "burst", "ram", "skim", "smash", "scuttle", "run", "leap"]
 	for n in range(asks.size()):
 		var x: Array = asks[n]
 		var q: Array = x[1].call()
@@ -138,6 +141,9 @@ func test_giant_table():
 	for n in ["creak", "step", "raise", "tell", "spear", "sweep", "drop", "click", "grab", "roar", "wake", "hurt", "tired", "crack", "fell", "roots", "snap", "crash"]:
 		if not g.audio.streams.has("sw_" + n):
 			bad.append("sw_" + n)
+	for m in ["horn_out", "tree_0", "tree_1", "tree_0_c", "tree_1_r", "crown_0", "crown_1", "rattle", "rattle_x", "tracks", "rub", "snag", "chip_0", "chip_3", "clod_0", "clod_1"]:
+		if not _model("vx_gb_stag_" + m):
+			bad.append("stag_" + m)
 	for m in ["skin", "horn", "horn_x", "jaw", "eye", "eye_x", "blade", "bust", "rod", "rod_x", "scar", "roost", "wreck", "tail_a", "tail_b", "tail_x", "spire_1", "spire_0", "spire_0_c", "spire_0_ch", "scorch_0", "scorch_2", "shard_0", "shard_3"]:
 		if not _model("vx_gb_ray_" + m):
 			bad.append(m)
@@ -2754,4 +2760,217 @@ func test_stilt_end():
 	g.sites.enter(str(m.site_key), 0, {})
 	var b = g.sites.scene().giant.beast
 	ok(b.st == "dead" and b.taken, "come back and it still lies there")
+	_leave()
+
+# ------------------------------------------------------------ the Lantern stag
+
+const STAG_MOVES := ["run", "run_late", "throw", "sweep", "leap", "dark", "dark_late", "wild", "hook"]
+
+## The fight, with you in front of it and clear of the trees, about to do that move and nothing after it.
+func _stag(move := "", tier := 4) -> Array:
+	var q := _site(tier, "stag")
+	var h = q[1]
+	var w = q[2]
+	h.bait_at = h.baits[0].p
+	w.bitten = true
+	h.phase = "last" if move in ["wild", "hook"] else "fight"
+	w.changed = move in ["dark", "dark_late", "wild", "hook"]
+	w.hp = w.top * (w.FLEE if h.phase == "last" else w.HALF if w.changed else 1.0)
+	if h.phase == "last":
+		w.horn = {"p": h.lair, "a": 0.0, "u": 1.0}
+	h.slabs.clear()
+	var at: Vector2 = h.field.get_center() + Vector2(0, 60)
+	q[0].player.p = at
+	w.p = at + Vector2(-130 if move in ["sweep", "hook"] else -250, 0)
+	w.yaw = 0.0
+	w._to("rise")
+	if move != "":
+		_order(w, [move], "winded")
+		if w.st == "stalk":                             # no walk round you first
+			w._begin(move)
+	return q
+
+func test_stag_wakes():
+	var q := _site(4, "stag")
+	var h = q[1]
+	var w = q[2]
+	var bad: Array = []
+	for s in h.signs + h.baits + [{"p": h.camp, "key": "camp"}]:
+		if q[0].blocked(s.p, 5.0) or not h.field.has_point(s.p):
+			bad.append(s.key)
+	ok(bad.is_empty() and h.slabs.size() >= 5, "a meadow with its great trees, and every sign, bait and the camp free to walk to " + str(bad))
+	_run(q, 3.0)
+	ok(w.st == "graze" and w.marks().is_empty(), "it grazes, and does nothing to you")
+	var from: Vector2 = w.p
+	q[0].player.p = h.inside(w.p + Vector2(0, 200), 40.0)
+	_run(q, 4.0)
+	ok(w.st == "graze" and w.p.distance_to(from) > 60.0, "come close and it walks off")
+	h.phase = "bait"
+	q[0].player.p = h.baits[0].p + Vector2(0, 90)
+	h._baited(h.baits[0])
+	_run(q, 16.0, func(): return h.phase == "fight")
+	ok(h.phase == "fight" and w.ate(), "a rival's antlers knocked together bring it at a run")
+	q = _site(4, "stag")
+	w = q[2]
+	w.poke({"p": w.p + Vector2(0, 260), "life": 1.0}, w.p)
+	ok(w.st == "wake" and w.ate() and q[1].phase == "wake", "shot as it feeds it comes with no bait at all")
+	_leave()
+
+func test_stag_moves():
+	var known := {}
+	for list in Stag.SEQS:
+		for x in list:
+			ok(x.end in Stag.OPENS and (x.moves as Array).size() >= 2, "%s: more than one attack, then an opening" % x.k)
+			for m in x.moves:
+				known[m] = true
+	ok(known.size() == STAG_MOVES.size() and STAG_MOVES.all(func(m): return known.has(m)), "every attack is used in some sequence")
+	for m in STAG_MOVES:
+		var q := _stag(m)
+		var w = q[2]
+		var life := _life()
+		var first := [-1.0, -1.0]                      # when its antlers came on, and when it hurt
+		var time := [0.0]
+		_run(q, 12.0, func():
+			time[0] += STEP
+			if first[0] < 0.0 and w.brain.told.has("tell"):
+				first[0] = time[0]
+			if first[1] < 0.0 and _life() < life:
+				first[1] = time[0]
+			return first[1] >= 0.0 or w.st in w.OPENS and w.clods.is_empty())
+		ok(first[1] > 0.0 and first[0] >= 0.0 and first[1] - first[0] > 0.45, "%s: its antlers light %.1f s before it hurts" % [m, first[1] - first[0]])
+		ok(not q[0].dead and life - _life() < life * 0.85, "%s: no single blow kills (%d of %d)" % [m, int(life - _life()), int(life)])
+	_leave()
+
+func test_stag_dodges():
+	for m in STAG_MOVES:                                # a roll at the right moment goes through any of them
+		var q := _stag(m)
+		var w = q[2]
+		var life := _life()
+		_run(q, 12.0, func():
+			q[0].player.roll = 0.2
+			return w.st in w.OPENS and w.clods.is_empty())
+		ok(_life() == life and w.st in w.OPENS, "%s: a roll goes through it" % m)
+	for m in ["run", "dark", "wild"]:                   # ... and three steps aside, once it is coming, get you out of a charge
+		var q := _stag(m)
+		var w = q[2]
+		var life := _life()
+		_run(q, 9.0, func():
+			if w.brain.told.has("go"):
+				q[0].player.p += w.fwd().orthogonal() * 150.0 * STEP * 2.2
+			return w.st in w.OPENS)
+		ok(_life() == life, "%s: quick feet get you out of its way" % m)
+	_leave()
+
+## Stand with a great tree behind you.
+func test_stag_tree():
+	var q := _site(4, "stag")
+	var h = q[1]
+	var w = q[2]
+	h.bait_at = h.baits[0].p
+	w.bitten = true
+	h.phase = "fight"
+	var s: Dictionary = h.slabs[0]
+	for n in range(2):
+		q[0].player.p = s.p + Vector2(-90, 0)
+		w.p = s.p + Vector2(-400, 0)
+		w.yaw = 0.0
+		w.wane = 0.0
+		_order(w, ["run", "run", "run"], "winded")
+		w._begin("run")
+		_run(q, 5.0, func():
+			q[0].player.roll = 0.2
+			return w.st == "stuck")
+		ok(w.st == "stuck" and int(s.state) == n + 1 and w.brain.seq.is_empty(), "it runs its antlers into the tree, and forgets what it was at (%d)" % int(s.state))
+		ok(w.soft("brow") > 1.2, "its brow is there to be shot")
+		_run(q, 14.0, func(): return w.st != "stuck")
+		ok(w.st != "stuck", "then it hauls them out")
+	ok(h.crag(s.p, 20.0).is_empty(), "two of those and the tree is down: you need another one")
+	_leave()
+
+func test_stag_openings():
+	for k in Stag.OPENS:
+		var q := _stag()
+		var w = q[2]
+		var hard: float = w.soft("flank")
+		w._open(k)
+		_run(q, 1.0)
+		ok(w.st == k and w.soft("flank") > hard * 2.0 and w.open() == 1.0, "%s: every shot tells now (%.2f, was %.2f)" % [k, w.soft("flank"), hard])
+		for key in w.PART:
+			ok(w.spots.any(func(x): return x[2] == key), "%s: you can hit its %s" % [k, key])
+		_run(q, 14.0, func(): return not w.st in w.OPENS)
+		ok(not w.st in w.OPENS and w.soft("flank") < 0.5, "%s: and it's over" % k)
+	_leave()
+
+func test_stag_parts():
+	var q := _stag()
+	var h = q[1]
+	var w = q[2]
+	_run(q, 0.1)
+	ok(w.k_open("brow") and not w.k_open("flank") and not w.k_open("ruff"), "one part glows at a time: its brow first")
+	w.part.brow = 1.0
+	w._strike("brow", 40.0)
+	ok(w.broken("brow") and w.hp >= w.top * w.HALF - 1.0, "break it, and one half of the fight never runs into the next")
+	_run(q, 3.0, func(): return w.st in w.OPENS)
+	ok(w.st in w.OPENS, "all that glowed is broken, so it goes down (%s)" % w.st)
+	w.wane = 0.0
+	w.hp = w.top * w.HALF
+	var seen := _run(q, 14.0, func(): return w.changed)
+	ok(w.changed and seen.has("break") and w.phase_n() == 1 and w.k_open("flank"), "at 60% its lights go out, and its flank is what counts")
+	_run(q, 1.0)
+	ok(float(w.q.spots) < 0.2 and float(w.q.lit) < 0.2, "it's dark until it comes at you")
+	w.hp = w.top * (w.FLEE - 0.01)
+	w._next()
+	ok(h.phase == "run", "nearly beaten, it runs for the old trees")
+	_run(q, 40.0, func():
+		q[0].player.p = h.inside(h.lair + Vector2(0, 230), 40.0)
+		return h.phase == "last" and w.st != "bay")
+	ok(h.phase == "last" and w.phase_n() == 2 and w.broken("antler") and not w.horn.is_empty() and w.k_open("ruff"), "there it tears off one of its antlers")
+	_leave()
+	var reach := {}
+	for m in ["hook"]:                                  # with one antler there is a side it can't reach
+		for side in [-1.0, 1.0]:
+			var x := _stag(m)
+			var life := _life()
+			_run(x, 5.0, func():
+				if x[2].brain.told.has("swing") or x[2].mt > x[2]._wind() * 0.8:
+					x[0].player.p = x[2].p + x[2].fwd().rotated(side * 1.2) * 120.0
+				return x[2].st in x[2].OPENS)
+			reach[side] = _life() < life
+	ok(not reach[-1.0] and reach[1.0], "stay on the side the antler is gone from and its hook misses " + str(reach))
+	_leave()
+
+func test_stag_tries():
+	var q := _stag("leap")
+	var sc = q[0]
+	var h = q[1]
+	var w = q[2]
+	w.part.brow = 0.0
+	w.hp = w.top * 0.8
+	sc.die()
+	ok(not sc.dead and h.down > 0.0 and h.tries_left() == h.TRIES - 1, "going down costs one try, not the hunt")
+	for i in range(int(h.DOWN_T / STEP) + 4):
+		h.step(STEP)
+	ok(h.down <= 0.0 and sc.player.p.distance_to(h.camp) < 160.0 and sc.player.hp == g.personal.max_hp(), "you wake at the camp with your health back")
+	ok(w.broken("brow") and w.up == 0.0 and w.hp == w.top, "what you broke stays broken, and it has its breath back")
+	ok(w.p.distance_to(sc.player.p) > 200.0, "and it isn't standing on you")
+	_leave()
+
+func test_stag_end():
+	bot.kind = "stag"
+	var say: String = bot.one(3, "mid", 11)
+	ok(say.contains("KILLED IT"), "a careful hunter brings one down: " + say)
+	var sc = bot.sc
+	var h = bot.h
+	var m: Dictionary = g.ground.active()
+	_run([sc, h, h.beast], 5.0)
+	var l: Dictionary = h.beast.loot_at()
+	ok(not l.is_empty() and not sc.blocked(l.p, 6.0), "it lies where you can reach it")
+	var parts: Array = h.beast.loot()
+	ok(parts.size() >= 2 and str(parts[0].k) == "gs_light", "parts for what you broke (%d)" % parts.size())
+	var hd: Array = g.giants.heads()
+	ok(hd.size() == 1 and str(hd[0].kind) == "stag" and _model("vx_gb_trophy_stag"), "its figure is yours: " + g.giants.about(hd[0]))
+	g.scenes.exit({})
+	g.sites.enter(str(m.site_key), 0, {})
+	var b = g.sites.scene().giant.beast
+	ok(b.st == "dead" and b.taken and not b.horn.is_empty(), "come back and it still lies there, its antler beside it")
 	_leave()
