@@ -14,6 +14,7 @@ extends RefCounted
 ## whatever stands on a stage, so it needs to know nothing about them.
 
 const Items := preload("res://src/stations/shop_items.gd")
+const LocalShops := preload("res://src/stations/local_shops.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 
 const STAGE_Z := 6.0            # stage height (4 voxels)
@@ -49,6 +50,11 @@ var stages: Array = []          # per floor: raised Rect2s (room space)
 
 static func trade(zone_id: String) -> String:
 	return str(TRADE.get(zone_id, "works"))
+
+## What shop z's floor is laid with: its trade's, or the local one.
+func laid(z: int) -> String:
+	var id := str(Items.ZONES[z].id)
+	return LocalShops.floor_of(room.kit) if not LocalShops.at(room.local_key(), id).is_empty() else trade(id)
 
 func _init(r):
 	room = r
@@ -87,7 +93,7 @@ func rise(f: int, p: Vector2) -> float:
 
 ## The floor tile at (x, y) of floor f, in shop z.
 func floor_tile(z: int, f: int, x: int, y: int, lift: float, order: float):
-	var tr := trade(str(Items.ZONES[z].id))
+	var tr := laid(z)
 	var p: Vector2 = room.at(f, x + 0.5, y + 0.5)
 	var slot: int = room.ZONE_SLOT + int(Items.ZONES[z].sector)
 	var col := int(floor((p.x - room.shop_rect(z).position.x) / room.T))
@@ -107,7 +113,7 @@ func build(z: int):
 	var north := str(zd.row) == "n"
 	var fz: float = room.shop_z(z)
 	var slot: int = room.ZONE_SLOT + int(zd.sector)
-	var tr := trade(str(zd.id))
+	var tr := laid(z)
 	var r: Rect2 = room.shop_rect(z)
 	var s := stage(z)
 	var rows := ceili(s.size.y / T)

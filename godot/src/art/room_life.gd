@@ -31,6 +31,8 @@ const GOLD := Color(1.0, 0.9, 0.62)
 const _HEARTH := [[FIRE, Vector3(0, 40, 0), Vector2(120, 80), FLAME, 1.35], [FIRE, Vector3(0, 18, 0), Vector2(40, 26), Color(1.0, 0.62, 0.28), 0.9],
 	[EMBERS, Vector3(0, 6, 12), Vector2(15, 38), Color(1.0, 0.55, 0.2), 0.9, 20.0], [HEAT, Vector3(0, 6, 14), Vector2(18, 26), Color.WHITE, 1.0]]
 const _WINDOW := [[SUN, Vector3(0, 0, 0), Vector2(22, 46), DAY, 0.8], [SHAFT, Vector3(0, 4, 34), Vector2(26, 0), DAY, 0.1, 1.0]]
+const _PANE2 := [[SUN, Vector3(0, 0, 0), Vector2(42, 50), DAY, 0.8], [SHAFT, Vector3(0, 4, 34), Vector2(46, 0), DAY, 0.1, 1.0]]      # stations/wall_bays.gd, two and three tiles
+const _PANE3 := [[SUN, Vector3(0, 0, 0), Vector2(62, 52), DAY, 0.8], [SHAFT, Vector3(0, 4, 34), Vector2(68, 0), DAY, 0.1, 1.0]]
 const _CUP := [[STEAM, Vector3(0, 0, 0), Vector2(4.5, 14), VAPOUR, 0.9]]
 const _DISH := [[STEAM, Vector3(0, 0, 0), Vector2(6.5, 15), VAPOUR, 0.7]]
 
@@ -270,4 +272,8 @@ static func table() -> Dictionary:
 		for k in load("res://src/stations/keepsakes.gd").ITEMS:
 			if not _table.has("vx_keep_" + k):
 				_table["vx_keep_" + k] = _KEEP
+		for k in ["", "_white", "_gilt", "_clan", "_oruun"]:      # only the _v2 are windows, so find() can't drop the kit
+			_table["vx_sw_hall_nook_v2" + k] = _WINDOW
+			_table["vx_sw_hall_pair_v2" + k] = _PANE2
+			_table["vx_sw_hall_bay_v2" + k] = _PANE3
 	return _table

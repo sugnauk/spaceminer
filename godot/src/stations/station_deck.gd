@@ -945,6 +945,10 @@ func _fill():
 				continue              # a crown there would hide the shop
 			_thing(kind, p)
 
+## Its own shops (local_shops.gd); the Swarm's have names of their own.
+func local_key() -> String:
+	return great_key()
+
 ## Something grown: a tree, or what the station grows instead.
 func _tree(p: Vector2):
 	match kit:
@@ -971,7 +975,7 @@ func _thing(kind: String, p: Vector2):
 		"tree":
 			_tree(p)
 		"stall", "cart_food":
-			add_prop("vx_city_stall" if kind == "stall" else "vx_city_foodcart", p, ZONE_SLOT + int(p.x) % 6, 0.0, Vector2(44, 24))
+			add_prop(LocalShops.stall(local_key()) if kind == "stall" else "vx_city_foodcart", p, ZONE_SLOT + int(p.x) % 6, 0.0, Vector2(44, 24))
 			lamp(p + Vector2(0, 16))
 			for s in [-10.0, 12.0]:
 				add_spot("watch", p + Vector2(s, 24), -PI * 0.5, 0)

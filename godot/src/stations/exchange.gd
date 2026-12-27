@@ -107,6 +107,7 @@ const BASE_FLOORS := [
 ## Stand-in models for seating and plants. Every spot is also listed in
 ## DECOR_SPOTS so the decor pass can swap in new chairs, tables and plants.
 const HiveLook := preload("res://src/stations/hive_look.gd")
+const LocalShops := preload("res://src/stations/local_shops.gd")
 const DECOR_MODEL := {"table": "vx_decor_table_round", "bench": "vx_decor_bench", "plant": "vx_decor_fern", "planter": "vx_int_planter_big", "seat": "vx_decor_chair_cafe"}
 var decor_model := DECOR_MODEL.duplicate()   # this station's (DECOR_MODEL + its style's decor)
 var VIEW_DEG := FootZoom.VIEW_DEG   # fixed on-foot camera, degrees from straight down
@@ -402,7 +403,16 @@ func shop_z(z: int) -> float:
 func shop_sign(z: int) -> Array:
 	if kit == "hive" and HiveLook.SIGNS.has(str(Items.ZONES[z].id)):
 		return HiveLook.SIGNS[str(Items.ZONES[z].id)]
-	return Items.title(g, z)
+	var own := LocalShops.at(local_key(), str(Items.ZONES[z].id))
+	return own if not own.is_empty() else Items.chain(g, z)
+
+## The system whose own shops trade here (local_shops.gd), "" where only the
+## chains do: your own stations, and any place that is not a great station.
+func local_key() -> String:
+	return great_key()
+
+func great_key() -> String:
+	return "" if g == null or g.get("db") == null or bool(opts.get("home", false)) or kit == "hive" else str(g.db.systems[g.db.system_of(int(opts.get("wi", g.S.current)))].key)
 
 ## Floor height without the shops' stages or the terraces.
 func base_z(p: Vector2) -> float:
