@@ -2493,13 +2493,13 @@ func test_shop_depth(room):
 		if absf(room.floor_z(s.get_center()) - base - sd.STAGE_Z) > 0.01 or absf(room.floor_z(Vector2(s.get_center().x, s.end.y + sd.RAMP + 1.0)) - base) > 0.01:
 			flat.append(id)
 		var r: Rect2 = room.shop_rect(z)
-		if not room.props[f].any(func(pr): return str(pr[0]).begins_with("vx_sd_wall") and absf(pr[1].x - r.position.x) < 1.0 and r.grow(8.0).has_point(pr[1])):
+		if not room.props[f].any(func(pr): return (str(pr[0]).begins_with("vx_sd_wall") or str(pr[0]).begins_with("vx_hh_part")) and absf(pr[1].x - r.position.x) < 1.0 and r.grow(8.0).has_point(pr[1])):
 			flat.append(id + " wall")
 		for k in room.keepers:
 			if int(k.zone) == z and absf(float(k.z) - room.floor_z(k.p)) > 0.01:
 				sunk.append(id + " keeper")
 		for pr in room.props[f]:
-			if s.grow(-sd.RAMP).has_point(pr[1]) and absf(float(pr[4]) - base) < 0.01 and not str(pr[0]).begins_with("vx_sd_wall"):
+			if s.grow(-sd.RAMP).has_point(pr[1]) and absf(float(pr[4]) - base) < 0.01 and not str(pr[0]).begins_with("vx_sd_wall") and not str(pr[0]).begins_with("vx_hh_part"):
 				sunk.append("%s %s" % [id, pr[0]])
 	ok(flat.is_empty(), "every shop has a raised stage and walls %s" % str(flat))
 	ok(sunk.is_empty(), "keepers and fittings stand on it, not in it %s" % str(sunk))

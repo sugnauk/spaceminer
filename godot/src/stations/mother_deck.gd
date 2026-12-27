@@ -29,10 +29,6 @@ const SIGNS := {
 	"rust": {"guns": ["BANG & SONS", "Guns, mostly safe"], "bar": ["THE BILGE", "Stout, ale and shots"], "armour": ["PLATES FROM PLATES", "Armour off old hulls"], "noodles": ["BOILER NOODLES", "Stew and noodles"],
 		"bots": ["SPARE HANDS", "Companion bots"], "yard": ["CLAN SLIPWAY", "Small ships · insurance"], "haulers": ["TOW & HAUL", "Haulers and crews"]}}
 const KEEPERS := {"concord": "", "vharr": "vx_vh_trader", "rust": ""}
-## The Vharr trader's frames (vharr_brood.py) for what a shopkeeper does
-## (shopkeep.gd): [frames, frames a second], or one that stays.
-const TRADER := {"wave": [["_a", "_u"], 1.6], "open": [["_u"], 1.0], "nod": [["_n", ""], 3.0], "bow": [["_n"], 1.0], "clap": [["_k0", "_k1"], 6.0], "pump": [["_u", "_k1"], 4.0],
-	"cheer": [["_u", "_a"], 4.5], "shrug": [["_h"], 1.0], "sigh": [["_n"], 1.0], "point": [["_g"], 1.0], "lean": [["", "_a"], 0.4]}
 const GUARDS := {"concord": "", "vharr": "vharr", "rust": "vx_chr_rust"}
 ## Who is about: mostly crew of the fleet, with some traders.
 const MIX := {"concord": {"guard": 0.34, "crew": 0.3, "helmet": 0.05, "bot": 0.1, "size": 1.0, "plate": "warden"},
@@ -94,24 +90,15 @@ func draw_keeper(v, k: Dictionary):
 	if KEEPERS[fac] == "":
 		super(v, k)
 	else:
-		var hop := 1.6 * absf(sin(float(k.st) * 7.0)) if str(k.state) == "cheer" else 0.0
-		v.put(KEEPERS[fac] + trader_pose(k), k.p, float(k.face), 1.0, tint(HALL_SLOT), float(k.z) + hop, k.p.y + 0.1)
-
-## The frame a Vharr trader is in; with nobody there it looks over its jars.
-func trader_pose(k: Dictionary) -> String:
-	if TRADER.has(str(k.state)):
-		var m: Array = TRADER[str(k.state)]
-		return m[0][int(float(k.st) * float(m[1])) % m[0].size()]
-	if k.get("inside", false) or fmod(t + k.p.x, 9.0) > 6.5:
-		return ""
-	return "_t%d" % (int(t * 1.2) % 2)
+		HiveLook.draw_keeper(v, k, t, tint(HALL_SLOT))
 
 func flyway(f: int) -> Vector2:
 	return pads[0].p if f == 0 and not pads.is_empty() else super(f)
 
 ## A model of this fleet's.
 func md(nm: String) -> String:
-	return "vx_md_%s_%s" % [fac, nm]
+	var own := "vx_hh_md_" + nm          # the Swarm's are grown like its walls (hive_halls.py)
+	return own if fac == "vharr" and vox.has_sprite(own) else "vx_md_%s_%s" % [fac, nm]
 
 func wall_model(what: String, x: int, y: int) -> String:
 	# the bridge and the war room look out over the hull

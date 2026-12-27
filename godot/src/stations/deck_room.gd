@@ -110,10 +110,12 @@ func build():
 	for z in range(Items.ZONES.size()):
 		if zone_open(z):
 			var from: Dictionary = depth.shops.marks(zone_floor(z))
+			lent = str(Items.ZONES[z].id) == HiveLook.TRADER
 			build_shop(z)
 			depth.shops.settle(z, from)
 			staff(z, int(from.keepers))
 			depth.shops.build(z)
+			lent = false
 	for f in range(FLOORS.size()):
 		bf = f
 		furnish(f)
@@ -155,7 +157,9 @@ func _lay_floor(f: int):
 			var z: float = gr.za[y * gr.w + x]
 			var ord := -9000.0 + z * 10.0 + y * T
 			if shop.has(Vector2i(x, y)):
+				lent = str(Items.ZONES[int(shop[Vector2i(x, y)])].id) == HiveLook.TRADER
 				depth.shops.floor_tile(int(shop[Vector2i(x, y)]), f, x, y, z, ord)
+				lent = false
 			elif k == Grid.STAIR:
 				# a flight is two tiles wide and two deep, drawn from its north-west tile
 				if gr.at(x, y - 1) != Grid.STAIR and _stair_col(gr, x, y) % 2 == 0:
