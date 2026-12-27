@@ -140,11 +140,43 @@ func _process(_dt: float) -> bool:
 	if frame > 200 and frame < 290 and spot == "breach" and g.scenes.mode_node != null:
 		for c in g.scenes.mode_node.bunker.get("armed", []):
 			c.t = maxf(float(c.t), 1.6)          # keep the charge burning for the shot
+	if OS.get_environment("SITE_DO") != "" and g.scenes.mode_node != null:
+		_moment(g.scenes.mode_node)
 	if frame == 290:
 		root.get_texture().get_image().save_png(out)
 		OS.kill(OS.get_process_id())
 		return true
 	return false
+
+## SITE_DO=vault: caught halfway over the low thing nearest you (SITE_ON, a part
+## of its model's name, picks one). SITE_DO=shove: a cart just sent off.
+func _moment(room):
+	if OS.get_environment("SITE_DO") == "shove" and not room.rides.tracks.is_empty():
+		var tr: Dictionary = room.rides.tracks[0]
+		var c: Dictionary = tr.carts[1]
+		if frame == 270:
+			room.player.p = Vector2(float(c.x) + 26.0, float(tr.y) + 3.0)
+			room.aim = Vector2.LEFT
+			room.rides.shove(tr, c)
+	elif OS.get_environment("SITE_DO") == "vault" and frame == 277:
+		var best := Rect2()
+		var bd := INF
+		for r: Rect2 in room.covers:
+			var on := OS.get_environment("SITE_ON")
+			if on != "" and not room.props.any(func(q): return on in str(q[0]) and r.has_point(q[1])):
+				continue
+			var x := clampf(room.player.p.x, r.position.x + 9.0, r.end.x - 9.0)
+			var from := Vector2(x, r.end.y + 9.0)
+			var o: Dictionary = room.vaults.ahead(from, Vector2.UP, 30.0)
+			if not o.is_empty() and from.distance_to(room.player.p) < bd:
+				bd = from.distance_to(room.player.p)
+				best = Rect2(from, r.size)
+		if bd < INF:
+			room.player.p = best.position
+			room.cam = best.position
+			room.aim = Vector2.UP
+			room.vaults.no.clear()
+			print("vault ", room.vaults.press(Vector2.UP))
 
 ## Facility stealth (site_stealth.gd) spots.
 func _facility(room):
