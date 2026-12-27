@@ -144,7 +144,7 @@ func step(dt: float):
 	still = still + dt if pace < 45.0 else 0.0
 	for h in hs:
 		if not groups.has(h.id):
-			if me.distance_to(now(h)) > SEE:
+			if me.distance_to(now(h)) > SEE or _chain_by(h):
 				continue
 			groups[h.id] = _come(h)
 		var q: Dictionary = groups[h.id]
@@ -162,6 +162,11 @@ func step(dt: float):
 			"turtle": _turtle(q, me, dt)
 			"dragon": _dragons(q, me, pace, near, dt)
 			"cuttle": _cuttles(q, me, pace, dt)
+
+## The Chain is by its home now: it stays away until that has moved on.
+func _chain_by(h: Dictionary) -> bool:
+	var c: Dictionary = g.drifter.where(int(g.S.current))
+	return not c.is_empty() and (c.p as Vector2).distance_to(now(h)) < 1600.0
 
 ## Swim towards a place, turning no faster than such a body can.
 func _go(b: Dictionary, to: Vector2, speed: float, nimble: float, dt: float):

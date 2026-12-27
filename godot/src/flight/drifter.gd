@@ -100,12 +100,8 @@ func where(wi: int) -> Dictionary:
 	var id := "%d:%d" % [wi, slot]
 	if id == str(st().gone):
 		return {}
-	var p: Vector2 = g.mothers.clear_spot(wi, Vector2.from_angle(r.randf() * TAU) * r.randf_range(2100.0, 3000.0))
-	for i in range(8):                          # not on top of the other animals (gentle.gd)
-		if g.gentle.homes(wi).all(func(h): return h.k == "whale" or p.distance_to(h.p) > 1600.0):
-			break
-		p = g.mothers.clear_spot(wi, Vector2.from_angle(r.randf() * TAU) * r.randf_range(2100.0, 3000.0))
-	return {"id": id, "p": p}
+	var p := Vector2.from_angle(r.randf() * TAU) * r.randf_range(2100.0, 3000.0)
+	return {"id": id, "p": g.mothers.clear_spot(wi, p)}
 
 ## For the maps: where it is, once you know of it.
 func marks(wi: int) -> Array:

@@ -1504,6 +1504,7 @@ func _gentle(k: String) -> Dictionary:
 	f.clear()
 	var wi := int(g.S.current)
 	f.homes_of["%d:%d" % [int(g.db.galaxy_seed), wi]] = [{"id": "%d:%s" % [wi, k], "k": k, "p": Vector2(2300, 500)}]
+	g.drifter.st().gone = str(g.drifter.where(wi).get("id", ""))       # the Chain is elsewhere
 	g.S.player = f.now(f.homes(wi)[0]) + Vector2(260, 60)
 	g.S.velocity = Vector2.ZERO
 	f.step(DT)
