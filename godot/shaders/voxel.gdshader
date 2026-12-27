@@ -784,20 +784,21 @@ void fragment() {
 	// ("Shaders and start-up" in docs/SYSTEMS.md).
 	float h = d.r * 255.0;
 	vec4 hn = vec4(0.0);
+	bool flat_down = k < 1e-3 && !casting;
 	vec4 hn_whole = vec4(0.0);                  // before any cut
-	for (int i = side ? 4 : 0; i < 5; i++) {
+	for (int i = 4; i >= (side ? 4 : 0); i--) {
 		ivec2 at = i < 4 ? c + AROUND[i] : c;
 		float top = hgt(TEXTURE, at, size);
 		if (i < 4) hn_whole[i] = top;
 		if (cutting) top = hgt_cut(TEXTURE, at, size, cutz, top);
-		if (cloth && i < 4) top = float(cloth_vox(TEXTURE, at, int(hz + 0.01) - 1, size, crow, c0, c1));
+		else if (cloth && i < 4) top = float(cloth_vox(TEXTURE, at, int(hz + 0.01) - 1, size, crow, c0, c1));
 		if (i < 4) hn[i] = top;
-		else if (cutting || k < 1e-3) h = top;
+		else {
+			if (cutting) h = top;
+			if (flat_down) hz = top;
+		}
 	}
-	if (k < 1e-3 && !casting) {
-		if (h <= 0.0) discard;
-		hz = h;
-	}
+	if (flat_down && hz <= 0.0) discard;
 	int mat = int(d.g * 255.0 + 0.5);
 	float ao = d.b;
 	if (under.a > 0.0) {                        // an asteroid's column topped with ore
@@ -850,8 +851,8 @@ void fragment() {
 		ao = mix(ao, 1.0, 0.3) * (0.75 + 0.25 * clamp(hz / max(h, 1.0), 0.0, 1.0));
 	} else {
 		// top face: crisp bevels when voxels are big on screen, smooth slope otherwise
-		if (cloth) hn = mix(vec4(h - 1.0), vec4(h), greaterThan(hn, vec4(0.0)));
-		if (limb) hn = vec4(h);
+		if (cloth && !cutting) hn = mix(vec4(h - 1.0), vec4(h), greaterThan(hn, vec4(0.0)));
+		if (limb && !cutting) hn = vec4(h);
 		float hl = hn.y, hr = hn.x, hu = hn.w, hd = hn.z;
 		if (flush_edges) {
 			hl = hl > 0.0 ? hl : h; hr = hr > 0.0 ? hr : h;
