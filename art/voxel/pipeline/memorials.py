@@ -6,7 +6,7 @@ stories (godot/src/art/aftermath.gd). Run from the repo root, then import:
   vx_mem_shrine        a street shrine: a dark slab with a garland, on steps
   vx_mem_lights_0..2   the candles, jars and flowers on those steps, drawn over
                        it; the three differ only in their flames
-The picture between the two is a painted one (tools/murals.py MEMORIALS).
+The picture between the two is a board of its own (mural_boards.py DEAD).
 """
 import math
 import os
