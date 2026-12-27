@@ -270,6 +270,7 @@ var player := {"p": Vector2.ZERO, "face": 0.0, "walk": 0.0, "moving": false, "hp
 var aim := Vector2.RIGHT
 var cam := Vector2.ZERO
 var view_rect := Rect2()
+var blackout := 0.0                # s a mini boss keeps the lights out (ringleaders.gd)
 var baked_scale := Vector2.ZERO
 var dead := false
 var leaving := false
@@ -1024,6 +1025,7 @@ func _process(dt: float):
 	company.step(dt)
 	rolls.step(dt)
 	duel.step(dt)
+	g.leaders.step(self, dt)
 	tricks.step(dt)
 	pair.step(dt)
 	might.step(dt)
@@ -1992,6 +1994,8 @@ func step_enemy(e: Dictionary, dt: float):
 	e.hit = maxf(0.0, float(e.hit) - dt * 4.0)
 	if duel.owns(e):
 		duel.act(dt)
+		return
+	if e.has("leader") and g.leaders.act(self, e, dt):
 		return
 	if life != null and life.first(e, dt):
 		return
@@ -3270,6 +3274,8 @@ func loot_mag_gun() -> String:
 ## A downed enemy's gear: often their gun, sometimes a suit piece, gang
 ## tags or data chips, and a few credits.
 func body_loot(e: Dictionary) -> Array:
+	if e.has("leader"):
+		return g.leaders.loot(self, e)
 	var tier := tier_n()
 	var fk := str(mission.foe)
 	if str(e.get("bot", "")) != "" or str(e.get("co", "")) == "hound":
@@ -3887,6 +3893,19 @@ func floor_area() -> String:
 func _exit_tree():
 	if g != null and g.get("dropped") != null:
 		g.dropped.left(floor_area())
+	_keep_won()
+
+## What a boss you can't fight again had and you left lying goes to your base (careers/once.gd).
+func _keep_won():
+	if g == null or g.get("once") == null:
+		return
+	for d in drops:
+		if not d.has("box"):
+			g.once.rescue(d.items)
+	var h = get("giant")                  # a giant beast nobody cut up (surface.gd)
+	if h != null and bool(h.terms.get("done", false)) and not bool(h.terms.get("taken", false)):
+		h.terms.taken = true
+		g.once.rescue(g.giants.loot(h.terms))
 
 func leave():
 	if leaving:
@@ -3939,7 +3958,7 @@ func relight():
 					if not lc.is_empty():
 						lm.pool(p, T * 2.8, lc[0], float(lc[1]) * 0.7)
 	var dirs := [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]
-	var dark_now: bool = life is SiteLife and life.out()      # somebody pulled the breaker
+	var dark_now: bool = blackout > 0.0 or life is SiteLife and life.out()      # somebody pulled the breaker
 	for q in tiles if not dark_now else {}:
 		var ec: Array = edge_light(q)
 		if ec.is_empty():
@@ -3996,6 +4015,8 @@ func air_mood() -> Dictionary:
 	return AIRS.get(light_mood(), {})
 
 func light_mood() -> String:
+	if blackout > 0.0:
+		return "deserted"        # a mini boss put the lights out (ringleaders.gd)
 	if CrewSite.mood(self) != "":
 		return CrewSite.mood(self)
 	if theme() == "facility" and life is SiteLife and life.out():
@@ -4020,6 +4041,8 @@ func _dying(p: Vector2) -> bool:
 
 ## [colour, strength, radius in tiles] of lamp i ([] = dark).
 func lamp_light(i: int, p: Vector2) -> Array:
+	if blackout > 0.0:
+		return [InteriorLight.RED, 0.45, 2.4] if i % 3 == 0 else []      # ringleaders.gd
 	return life.lamp(_lamp_light(i, p), p) if life is SiteLife else _lamp_light(i, p)
 
 func _lamp_light(i: int, p: Vector2) -> Array:

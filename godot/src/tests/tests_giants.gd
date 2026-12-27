@@ -174,14 +174,8 @@ func test_giant_offers():
 				far = 99
 	ok(far <= Giants.JUMPS, "in its own country, and close by (%d jumps at most)" % far)
 	g.giants.on_kill(m, m.hunt)
-	ok(g.giants.offer(si).is_empty(), "once killed, that kind is gone for a while")
 	g.ground.st().done = int(g.ground.st().done) + Giants.REST + 1
-	var again := {}
-	for i in range(40):
-		again = g.giants.offer(si)
-		if not again.is_empty():
-			break
-	ok(int(again.get("tier", 0)) == int(m.tier) + 1 and str(again.hunt.name) != str(m.hunt.name), "the next is another one, a step harder")
+	ok(range(40).all(func(_i): return str(g.giants.offer(si).get("hunt", {}).get("kind", "")) != "worm") and g.giants.places("worm", si).is_empty(), "once killed, there is never another")
 	g.ground.st().active = m
 	ok(g.giants.offer(si).is_empty(), "one big hunt at a time")
 	g.ground.st().active = {}
@@ -782,7 +776,7 @@ func test_giant_end():
 	var parts: Array = sc.drops[-1].items
 	ok(sc.loot_ui != null and parts.all(func(i): return i.has("hid")) and h.beast.loot_at().is_empty(), "its parts are searched, and what you leave lies there")
 	sc.close_loot()
-	ok(parts.size() >= 1 + (m.hunt.broken as Array).size() and parts.any(func(i): return str(i.k) == "gw_ember"), "a part for every piece you broke (%d)" % parts.size())
+	ok(parts.size() == g.once.part_items(g.once.giant(m.hunt)).size() and parts.any(func(i): return str(i.k) == "gw_ember"), "all its armour takes (%d)" % parts.size())
 	var heads: Array = g.giants.heads()
 	ok(heads.size() == 1 and str(heads[0].name) == str(m.hunt.name) and g.giants.about(heads[0]).contains("Veteran"), "its head is yours: " + g.giants.about(heads[0]))
 	ok(str(g.home.trophies()[0]).contains(str(m.hunt.name)), "first on the trophy wall")
@@ -1361,7 +1355,7 @@ func test_hill_end():
 	var l: Dictionary = h.beast.loot_at()
 	ok(not l.is_empty() and not sc.blocked(l.p, 6.0), "it lies where you can reach it")
 	var parts: Array = h.beast.loot()
-	ok(parts.size() == 1 + (m.hunt.broken as Array).size() and str(parts[0].k) == "hb_amber", "a part for every piece you broke (%d)" % parts.size())
+	ok(parts.size() == g.once.part_items(g.once.giant(m.hunt)).size() and parts.any(func(i): return str(i.k) == "hb_amber"), "all its armour takes (%d)" % parts.size())
 	var hd: Array = g.giants.heads()
 	ok(hd.size() == 1 and str(hd[0].kind) == "hill" and g.giants.about(hd[0]).contains("Hard") and str(g.home.trophies()[0].model) == "vx_gb_hill_horn", "its head is yours: " + g.giants.about(hd[0]))
 	g.scenes.exit({})
@@ -1722,7 +1716,7 @@ func test_kraken_end():
 	ok(not sc.blocked(l.p, 6.0) and h.lake.firm(l.p, 12.0), "also with the ice gone all round its head")
 	h.beast.hp3 = hp3
 	var parts: Array = h.beast.loot()
-	ok(parts.size() == 1 + (m.hunt.broken as Array).size() and str(parts[0].k) == "kr_ink", "a part for every piece you broke (%d)" % parts.size())
+	ok(parts.size() == g.once.part_items(g.once.giant(m.hunt)).size() and parts.any(func(i): return str(i.k) == "kr_ink"), "all its armour takes (%d)" % parts.size())
 	var hd: Array = g.giants.heads()
 	ok(hd.size() == 1 and str(hd[0].kind) == "kraken" and str(g.home.trophies()[0].model) == "vx_gb_krak_hook", "its head is yours: " + g.giants.about(hd[0]))
 	g.scenes.exit({})
@@ -1924,7 +1918,7 @@ func test_ray_end():
 	var l: Dictionary = h.beast.loot_at()
 	ok(not l.is_empty() and not sc.blocked(l.p, 6.0), "it lies where you can reach it")
 	var parts: Array = h.beast.loot()
-	ok(parts.size() >= 3 and str(parts[0].k) == "sr_spark", "parts for what you cut (%d)" % parts.size())
+	ok(parts.size() >= 3 and parts.any(func(i): return str(i.k) == "sr_spark"), "parts for what you cut (%d)" % parts.size())
 	var hd: Array = g.giants.heads()
 	ok(hd.size() == 1 and str(hd[0].kind) == "ray" and str(g.home.trophies()[0].model) == "vx_gb_ray_blade", "its head is yours: " + g.giants.about(hd[0]))
 	_leave()
@@ -2028,7 +2022,7 @@ func test_stone_end():
 	_run([bot.sc, h, h.beast], 5.0)
 	var broken: Array = h.beast.broken_parts().filter(func(k): return str(k).length() > 2)
 	var loot: Array = h.beast.loot()
-	ok(loot.size() >= 3 and str(loot[0].k) == "sr_spark", "parts for what you broke (%s: %d)" % [str(broken), loot.size()])
+	ok(loot.size() >= 3 and loot.any(func(i): return str(i.k) == "sr_spark"), "parts for what you broke (%s: %d)" % [str(broken), loot.size()])
 	ok(g.giants.about(g.giants.heads()[0]).begins_with("Stone stingray") and str(g.home.trophies()[0].model) == "vx_gb_ray_st_blade", "its barb is yours: " + g.giants.about(g.giants.heads()[0]))
 	_leave()
 
@@ -2393,7 +2387,7 @@ func test_crab_end():
 	var l: Dictionary = h.beast.loot_at()
 	ok(not l.is_empty() and not sc.blocked(l.p, 6.0) and not h.lake.on(l.p), "it lies where you can reach it")
 	var parts: Array = h.beast.loot()
-	ok(parts.size() >= 2 and str(parts[0].k) == "vc_heart", "parts for what you broke (%d)" % parts.size())
+	ok(parts.size() >= 2 and parts.any(func(i): return str(i.k) == "vc_heart"), "parts for what you broke (%d)" % parts.size())
 	var hd: Array = g.giants.heads()
 	ok(hd.size() == 1 and str(hd[0].kind) == "crab" and str(g.home.trophies()[0].model) == "vx_gb_crab_tip", "its head is yours: " + g.giants.about(hd[0]))
 	g.scenes.exit({})
@@ -2747,7 +2741,7 @@ func test_stilt_end():
 	var l: Dictionary = h.beast.loot_at()
 	ok(not l.is_empty() and not sc.blocked(l.p, 6.0), "it lies where you can reach it")
 	var parts: Array = h.beast.loot()
-	ok(parts.size() >= 3 and str(parts[0].k) == "sw_amber", "parts for what you broke (%d)" % parts.size())
+	ok(parts.size() >= 3 and parts.any(func(i): return str(i.k) == "sw_amber"), "parts for what you broke (%d)" % parts.size())
 	var hd: Array = g.giants.heads()
 	ok(hd.size() == 1 and str(hd[0].kind) == "stilt" and str(g.home.trophies()[0].model) == "vx_gb_stilt_point", "its head is yours: " + g.giants.about(hd[0]))
 	g.scenes.exit({})

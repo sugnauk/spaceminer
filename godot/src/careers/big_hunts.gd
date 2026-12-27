@@ -15,7 +15,7 @@ extends RefCounted
 ##    off, and she rings: the next hunt is for that one's kind.
 ##
 ## Store bhunts: {met, open {} (the hunt she has for you), next (play time she
-## may ring again), tip (a kind you saw), stray {site, m, t}, rolled {site:
+## may ring again), tip (a kind you saw, or an id of once.gd you have a clue to), stray {site, m, t}, rolled {site:
 ## the visit that was looked at}, last (play time of the last sighting)}.
 
 const WHO := "averill"
@@ -29,7 +29,7 @@ const STAYS := 2400.0            # how long one stays where you met it
 ## key: {name, need [pack item, how many], what it does}. "" is her own.
 const BAITS := {
 	"meat": {"name": "Fresh meat", "need": ["meat", 3], "gives": "It gorges itself, and is a little slower all through the fight"},
-	"bitter": {"name": "Bitter bait", "need": ["gland", 2], "gives": "It starts with a tenth of its health gone, but the poison spoils its rarest part"},
+	"bitter": {"name": "Bitter bait", "need": ["gland", 4], "gives": "It starts with a tenth of its health gone"},
 }
 const FED := 0.92                # how fast a gorged giant is
 const POISON := 0.9              # and what a poisoned one has left
@@ -67,8 +67,6 @@ const KNOW := {
 	"stilt": ["When a leg goes in deep, it's stuck. Joint's right in front of you. Three legs and the head comes down to say hello.", "Everyone runs from it. Don't. Get under it, and keep your feet moving."],
 	"ray": ["It has to hang still to feed. That's when the veins light up, and that's when you shoot.", "Watch the shadow. The rest of it is only there to frighten you."],
 }
-
-const Biomes := preload("res://src/planets/biomes.gd")
 
 var g
 var store_key := "bhunts"
@@ -142,14 +140,15 @@ func ring() -> bool:
 	var tip := str(st().tip)
 	var m: Dictionary = {}
 	if tip != "" and int(g.ground.st().done) >= int(g.giants.st().rest.get(tip, 0)):
-		m = g.giants.make(tip, g.ground.system_here())
+		m = g.giants.make_id(tip, g.ground.system_here())
 	if m.is_empty() or g.ground.tier_lock(m) != "":
 		tip = ""
 		m = g.giants.offer(g.ground.system_here())
 	if m.is_empty() or g.ground.tier_lock(m) != "":        # only what you're ready for
 		st().next = now() + 60.0
 		return false
-	st().tip = ""
+	if tip != "":
+		st().tip = ""                                      # (one too far off waits until you are nearer)
 	st().open = m
 	var nm := str(g.giants.row(m.hunt).name)
 	if tip != "":
@@ -230,8 +229,7 @@ func bait_name(terms: Dictionary) -> String:
 func kinds_at(site: Dictionary) -> Array:
 	if not bool(site.get("wild", false)) or site.get("story", false):
 		return []
-	var land: String = Biomes.key_of(site)
-	return g.giants.KINDS.keys().filter(func(k): return land in g.giants.KINDS[k].biomes and int(g.ground.st().done) >= int(g.giants.st().rest.get(k, 0)))
+	return g.giants.KINDS.keys().filter(func(k): return g.giants.lives(k, site) and int(g.ground.st().done) >= int(g.giants.st().rest.get(k, 0)))
 
 ## You land at a wild site with no job there: the giant that is about, as a
 ## contract's worth of terms (nobody pays for it), or {}. The same answer for

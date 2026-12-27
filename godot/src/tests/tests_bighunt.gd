@@ -184,7 +184,7 @@ func test_hunt_bait():
 	h.near()
 	h.use(sc.near)
 	ok(m.hunt.mix == "meat" and g.loadout.pack_count("meat") == 0, "and she makes it up")
-	g.loadout.pack_add("gland", 2)
+	g.loadout.pack_add("gland", 4)
 	sc.player.p = h.pots[1].p + Vector2(0, 8)
 	h.near()
 	h.use(sc.near)
@@ -196,10 +196,7 @@ func test_hunt_bait():
 	sc.player.p = h.slabs[0].p
 	_run(sc, h.WAKE_T + 6.0, func(): return h.phase == "fight")
 	ok(h.phase == "fight" and h.beast.hp <= h.beast.top * Hunts.POISON + 1.0, "bitter bait costs it a tenth of its health")
-	var always := str(Giants.KINDS.worm.always)
-	ok(not g.giants.loot(m.hunt).any(func(x): return str(x.k) == always), "and spoils its rarest part")
-	m.hunt.mix = "meat"
-	ok(g.giants.loot(m.hunt).any(func(x): return str(x.k) == always), "which fresh meat doesn't")
+	ok(g.giants.loot(m.hunt).any(func(x): return str(x.k) == str(Giants.KINDS.worm.always)), "and none of its parts")
 	_leave()
 
 func test_stray_roll():

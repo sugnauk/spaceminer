@@ -823,7 +823,7 @@ func use(n: Dictionary):
 func open_parts(at: Vector2):
 	if beast.loot_at().is_empty():
 		return                          # taken already: the key pressed twice
-	var d := {"p": at, "items": CrateLoot.cover(beast.loot()), "kind": "body", "name": str(terms.name), "hint": "Every piece you broke gave up its own part"}
+	var d := {"p": at, "items": CrateLoot.cover(beast.loot()), "kind": "body", "name": str(terms.name), "hint": "Enough for a whole set of armour, on your own bench"}
 	sc.drops.append(d)
 	sc.open_drop(d)
 

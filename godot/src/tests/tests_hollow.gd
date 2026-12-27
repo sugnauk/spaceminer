@@ -131,7 +131,7 @@ func test_deep_contract():
 	h.st().kills["grave"] = 1
 	ok(str(h.make().beast) == "wound", "then the Moon drinker")
 	h.st().kills["wound"] = 1
-	ok(str(h.make().beast) == "moon", "then turn about")
+	ok(str(h.make().beast) == "nebula", "then turn about, but never the dead Moon worm")
 
 ## After a few she offers two, from both ends of her list, and you take one.
 func test_deep_pick():

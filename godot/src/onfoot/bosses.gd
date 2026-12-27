@@ -2,7 +2,8 @@ extends RefCounted
 ## Named outlaws who carry the rare gear (g.bosses). Each wears one armour
 ## set and holds one gun that no shop sells: you take them off the body.
 ## Their contracts turn up on the boards of their own region once you have
-## finished enough on-foot work, and keep turning up after a win.
+## finished enough on-foot work, until they are dead: each can be killed once
+## (careers/once.gd).
 ##
 ##  * A contract is an ordinary on-foot bounty (ground.gd) with `named` (a
 ##    TABLE key), `theme` (the kind of place, site_layout.gd) and `boss`.
@@ -14,9 +15,9 @@ extends RefCounted
 ##    how the gun shoots (foe_tactics.gd GUNS) and `outfit`, the look they
 ##    are drawn in, standing (draw) and fallen (lie, models vx_act_set_*
 ##    from art/voxel/pipeline/actions.py BOSS_SETS).
-##  * Drops are pure luck (Angus's pick): each win rolls one armour piece you
-##    don't have and, separately, the gun. Both rolls can miss. They are kept
-##    on the contract, so a second trip can't roll again.
+##  * They drop everything they carry that you don't have: the whole set and
+##    the gun. It is written on the contract, and what you leave there is
+##    brought to your base.
 ##
 ## A set or gun in TABLE is `earned()`: shops, crates and other enemies leave
 ## it alone (shop_items.gd, creator.gd, derelict.gd, crafting.gd).
@@ -80,11 +81,7 @@ const TABLE := {
 		"desc": "The Brood Warden was bred never to sleep, and tends the hatchery inside %s, the Vharr war base. Come at it from behind, where its guns can't turn, and board at the tail. Nobody will know you're there until you fire. Hive carapace, and Lullaby, the biggest Maw ever grown.",
 		"line": "Hush. You'll wake them."},
 }
-const PIECE := [0.40, 0.50]      # chance of an armour piece a win, from the easiest boss to Elite
-const GUN := [0.15, 0.25]        # and of the gun
 const GUN_R := 3                 # a named gun is Relic grade
-const AGAIN := 0.5               # chance the contract is back when the board changes, after a win
-const AGAIN_ALL := 0.2           # and once you have all they carry
 const PAY := 1.5                 # times an ordinary bounty
 const PAY_ALL := 3.0             # nothing left to win but money: it pays like it
 const SIZE := 1.25               # how big a boss stands (acts.gd size_of)
@@ -157,11 +154,11 @@ func missing(key: String) -> Array:
 
 func _carried(k: String) -> bool:
 	var lo = g.loadout
-	return lo.pack_count(k) > 0 or int(lo.locker().get(k, 0)) > 0 or int(g.losses.safe().get(k, 0)) > 0 or lo.boxes().any(func(b): return (b.items as Array).any(func(it): return str(it.k) == k))
+	return g.once.owes(k) or lo.pack_count(k) > 0 or int(lo.locker().get(k, 0)) > 0 or int(g.losses.safe().get(k, 0)) > 0 or lo.boxes().any(func(b): return (b.items as Array).any(func(it): return str(it.k) == k))
 
 func has_gun(key: String) -> bool:
 	var gun := str(TABLE[key].gun)
-	return g.crafting.owns_gun(gun) or g.loadout.boxes().any(func(b): return (b.items as Array).any(func(it): return str(it.k).begins_with("gun:%s:" % gun)))
+	return g.once.owes("gun:%s" % gun) or g.crafting.owns_gun(gun) or g.loadout.boxes().any(func(b): return (b.items as Array).any(func(it): return str(it.k).begins_with("gun:%s:" % gun)))
 
 func all_won(key: String) -> bool:
 	return missing(key).is_empty() and has_gun(key)
@@ -190,12 +187,13 @@ func homes(key: String) -> Array:
 
 ## The board in system si has changed: a named boss's contract, or {}.
 func offer(si: int) -> Dictionary:
-	var keys := here(si).filter(func(k): return int(g.ground.st().done) >= int(TABLE[k].need) and str(g.ground.active().get("named", "")) != k and g.runs.current() != k)
+	var keys := here(si).filter(func(k): return not g.once.dead(k) and (g.once.led(k) or int(g.ground.st().done) >= int(TABLE[k].need)) and str(g.ground.active().get("named", "")) != k and g.runs.current() != k)
 	if keys.is_empty():
 		return {}
+	var sure := keys.filter(g.once.led)       # you hold a clue to them
+	if not sure.is_empty():
+		keys = sure
 	var key: String = keys[rng.randi() % keys.size()]
-	if wins(key) > 0 and rng.randf() >= (AGAIN_ALL if all_won(key) else AGAIN):
-		return {}
 	return make(key, si)
 
 ## A contract for this boss in system si: a new place, new guards and a new
@@ -203,8 +201,7 @@ func offer(si: int) -> Dictionary:
 func make(key: String, si: int) -> Dictionary:
 	var d: Dictionary = TABLE[key]
 	var gr = g.ground
-	# after a win the hunt gets a step harder, when you can take it
-	var tier: int = int(d.tier) + (1 if wins(key) > 0 and int(d.tier) < gr.top_tier() else 0)
+	var tier := int(d.tier)
 	var foe := str(d.foes[rng.randi() % d.foes.size()])
 	var pay := (PAY_ALL if all_won(key) else PAY)
 	gr.st().seq = int(gr.st().seq) + 1
@@ -246,6 +243,7 @@ func make(key: String, si: int) -> Dictionary:
 func fit(e: Dictionary, m: Dictionary):
 	var key := str(m.get("named", ""))
 	if not TABLE.has(key):
+		g.leaders.fit(e, m)
 		return
 	var d: Dictionary = TABLE[key]
 	e.named = key
@@ -258,26 +256,19 @@ func fit(e: Dictionary, m: Dictionary):
 	for k in ["rate", "range", "speed"]:
 		e[k] = float(d[k])
 
-## Chances of [an armour piece, the gun] on a contract of this tier.
-static func odds(tier: int) -> Array:
-	var k := clampf(float(tier - 2) / 3.0, 0.0, 1.0)
-	return [lerpf(PIECE[0], PIECE[1], k), lerpf(GUN[0], GUN[1], k)]
-
-## They are down: what lies on the body, rolled once for the contract.
+## They are down, for good: everything of theirs you don't have lies on the
+## body, settled once for the contract.
 func spoils(e: Dictionary, m: Dictionary) -> Array:
 	var key := str(e.get("named", ""))
 	if not TABLE.has(key):
 		return []
 	if not m.has("spoils"):
 		st().wins[key] = wins(key) + 1
-		var o := odds(int(m.get("tier", 1)))
-		var out: Array = []
-		var left := missing(key)
-		if rng.randf() < float(o[0]) and not left.is_empty():
-			out.append("suit:%s:%s" % [left[rng.randi() % left.size()], str(TABLE[key].set)])
-		if rng.randf() < float(o[1]) and not has_gun(key):
+		var out: Array = missing(key).map(func(sl): return "suit:%s:%s" % [sl, str(TABLE[key].set)])
+		if not has_gun(key):
 			out.append("gun:%s:%d" % [str(TABLE[key].gun), GUN_R])
 		m.spoils = out
+		g.once.kill(key)
 	# a second trip finds what you left there
 	return (m.spoils as Array).filter(func(k): return not has_gun(key) if str(k).begins_with("gun:") else missing(key).has(str(k).split(":")[1])) \
 		.map(func(k): return {"k": str(k), "n": 1})
@@ -291,6 +282,8 @@ class Pen:
 	var at := Vector2.ZERO
 	var base := 0.0
 	var flash := 0.0
+	var queue: Array:
+		get: return v.queue
 
 	func has_sprite(n: String) -> bool:
 		return v.has_sprite(n)
@@ -338,7 +331,7 @@ func draw(v, e: Dictionary, lift: float):
 
 ## Their name over the health bar, once the fight is on.
 func name_tag(ci: CanvasItem, e: Dictionary, top: Vector2, now: float):
-	if not e.has("named") or str(e.state) != "fight" or now < float(e.get("quiet_t", 0.0)):
+	if not (e.has("named") or e.has("leader")) or str(e.state) != "fight" or now < float(e.get("quiet_t", 0.0)):
 		return
 	var f: Font = g.ui.ui_bold if g.get("ui") != null and g.ui.get("ui_bold") != null else ThemeDB.fallback_font
 	# set four times the size and drawn small, so it stays sharp zoomed in

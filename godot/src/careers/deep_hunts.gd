@@ -171,7 +171,7 @@ func can_ring() -> bool:
 
 ## You asked for one of them by name (careers/museum.gd): it is the one she has for you now.
 func call_for(beast: String) -> bool:
-	if not unlocked() or not active().is_empty() or not BEASTS.has(beast):
+	if not unlocked() or not active().is_empty() or not BEASTS.has(beast) or g.once.dead(beast):
 		return false
 	if str(st().open.get("beast", "")) != beast:
 		st().open = st().other if str(st().other.get("beast", "")) == beast else make(-1, beast)
@@ -180,7 +180,7 @@ func call_for(beast: String) -> bool:
 	return true
 
 func ring() -> bool:
-	if not unlocked() or not (st().open as Dictionary).is_empty() or not active().is_empty():
+	if not unlocked() or not (st().open as Dictionary).is_empty() or not active().is_empty() or next_beast() == "":
 		return false
 	st().open = make()
 	_second()
@@ -194,17 +194,31 @@ func ring() -> bool:
 static func about(o: Dictionary) -> Dictionary:
 	return BEASTS.get(str(o.get("beast", "moon")), BEASTS.moon)
 
-## The one you have killed least, in the order of BEASTS. (Before there were
-## two, every kill was a Moon worm.)
+## The one you have a clue to, or the first alive in the order of BEASTS that
+## you have beaten least (an older save may have beaten some). "" when all are
+## dead. (Before there were two, every kill was a Moon worm.)
 func next_beast() -> String:
 	var n: Dictionary = st().kills
 	if n.is_empty() and int(st().done) > 0:
 		n["moon"] = int(st().done)
 	var best := ""
 	for k in BEASTS:
+		if g.once.dead(k):
+			continue
+		if g.once.led(k):
+			return k
 		if best == "" or int(n.get(k, 0)) < int(n.get(best, 0)):
 			best = k
 	return best
+
+## It is dead (once.gd): she takes it off her list.
+func forget(beast: String):
+	for k in ["open", "other"]:
+		if str(st()[k].get("beast", "")) == beast:
+			st()[k] = {}
+	if (st().open as Dictionary).is_empty():
+		st().open = st().other
+		st().other = {}
 
 ## What she offers next to `open` once you have killed PICK of them: the last in
 ## the list of those you have killed least, so the newest don't wait for all
@@ -216,9 +230,10 @@ func _second():
 	var n: Dictionary = st().kills
 	var best := ""
 	for k in BEASTS:
-		if k != str(st().open.beast) and (best == "" or int(n.get(k, 0)) <= int(n.get(best, 0))):
+		if k != str(st().open.beast) and not g.once.dead(k) and (best == "" or int(n.get(k, 0)) <= int(n.get(best, 0))):
 			best = k
-	st().other = make(int(st().open.tier), best)
+	if best != "":
+		st().other = make(int(st().open.tier), best)
 
 ## Each one is older than the last: Standard first, Elite from the fourth.
 func make(tier := -1, beast := "") -> Dictionary:
@@ -326,6 +341,11 @@ func came_out(how: String):
 	g.news.report("discovery", "The %s off %s is dead. A pilot in a small ship is said to have done it" % [NEWS_NAMES[str(o.beast)], str(g.db.planets[int(o.planet)].name)], [si], {"hist": true})
 	st().husk = {"wi": int(o.planet), "p": o.site, "beast": str(o.beast)}
 	g.economy.complete(o)
+	g.once.kill(str(o.beast))
+	var got: Array = g.once.part_items(str(o.beast))
+	if not got.is_empty():             # the Storm cloud ray: what a set of its armour takes
+		g.once.rescue(got)
+		g.notify("Its parts are on their way to your base", COL)
 	g.bhunts.say(str(about(o).done))
 
 # ----------------------------------------------------- the trophies at home

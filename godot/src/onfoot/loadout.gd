@@ -805,7 +805,7 @@ func boxes_for(mid: String) -> Array:
 ## losses.gd BOX_TIME. key: the place (derelict.gd body_key()). Returns the box.
 func make_box(key: String, name: String, wi: int, at: Vector2) -> Dictionary:
 	var mk: Dictionary = p().marks().duplicate()
-	var items: Array = g.losses.strip()
+	var items: Array = g.losses.strip(key == "")
 	var kept := {}
 	for it in items:
 		var id := str(it.k).trim_prefix("suit:")
@@ -816,7 +816,7 @@ func make_box(key: String, name: String, wi: int, at: Vector2) -> Dictionary:
 		return box
 	boxes().append(box)
 	while boxes().size() > MAX_BOXES:
-		boxes().pop_front()
+		g.once.rescue(boxes().pop_front().items)
 	return box
 
 ## Put a body box's gear back on: armour pieces you aren't wearing now are

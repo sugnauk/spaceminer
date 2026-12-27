@@ -431,7 +431,7 @@ func guest_book(n := 4) -> Array:
 ## The giant of space you still miss that Hedda could find you, or "".
 func next_giant() -> String:
 	for k in DEEP:
-		if not has("giants", k):
+		if not has("giants", k) and not g.once.dead(k):
 			return k
 	return ""
 
