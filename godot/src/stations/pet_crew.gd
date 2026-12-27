@@ -22,6 +22,8 @@ const STAY := {"stroke": [6.0, 11.0], "feed": [2.5, 4.0], "play": [22.0, 34.0]}
 const EAT := 9.0                 # s at the bowl
 const HUNGRY := 150.0            # s before anybody fills it again
 const CALLS := [22.0, 50.0]      # s between somebody at the table calling one over
+const TURNS := [30.0, 60.0]      # s between somebody getting up for one of them
+const LAP := 7.5                 # how high a cat lies on one
 const REACH := 14.0              # how near they kneel
 const THROW := {"dog": [70.0, 130.0], "cat": [34.0, 60.0]}
 const PACE := 150.0              # the ball, world units a second
@@ -53,6 +55,7 @@ var full := {}                   # cat | dog -> is there anything in it
 var t := 0.0
 var call_t := 12.0
 var pal_t := 0.0
+var turn_t := 15.0
 
 func _init(p):
 	pets = p
@@ -144,7 +147,7 @@ func bowl(sort: String) -> Vector2:
 func stops(b: Dictionary, kind: String) -> Array:
 	if not hands(b.c):
 		return []
-	var l: Array = pets.list.filter(func(a): return _free(a) and (kind != "feed" or t - float(fed.get(a.sort, -INF)) > HUNGRY and bowl(a.sort) != Vector2.INF))
+	var l: Array = pets.list.filter(func(a): return _free(a) and (kind != "feed" or t - float(fed.get(a.sort, -INF)) > HUNGRY and bowl(a.sort) != Vector2.INF and bowl(a.sort).distance_to(pets.s.player.p) < pets.LEFT[a.sort] * 1.4))
 	l.sort_custom(func(x, y): return _likes(b, x) > _likes(b, y))
 	for a in l:
 		match kind:
@@ -240,6 +243,8 @@ func step(dt: float):
 		else:
 			call("_" + str(j.kind), j, dt)
 	_call_over(dt)
+	_get_up(dt)
+	_laps(dt)
 
 func _goes_on(j: Dictionary) -> bool:
 	var b: Dictionary = j.b
@@ -398,6 +403,52 @@ func _run(a: Dictionary, to: Vector2, dt: float) -> bool:
 
 # ------------------------------------------------------------ by their side
 
+## Who sits where this place on the furniture is, {} for nobody.
+func sitter(q: Dictionary) -> Dictionary:
+	if life != null and float(q.get("z", 0.0)) > 0.0 and not q.get("own", false):
+		for b in life.folk:
+			if bool(b.sit) and not bool(b.moving) and (b.p as Vector2).distance_to(q.p) < 13.0:
+				return b
+	return {}
+
+## Room for it there? A cat takes a lap for a place, most of all its favourite's.
+func fits(a: Dictionary, q: Dictionary) -> int:
+	var b := sitter(q)
+	if b.is_empty():
+		return 1
+	return 0 if a.sort == "dog" or not hands(b.c) else (6 if is_pal(pets.mine()[a.sort], b.c) else 1)
+
+## Somebody sat down where one lay, or it jumped up to them: a cat is on their
+## lap from then on, a dog makes room.
+func _laps(dt: float):
+	for a in pets.list:
+		if float(a.z) <= 0.0 or not a.hop.is_empty() or not a.path.is_empty() or str(a.mode) != "rest":
+			continue
+		var b := sitter(a.at)
+		if b.is_empty():
+			if a.get("lap", false):
+				a.lap = false
+				a.p = a.at.p
+				a.z = a.at.z
+				a.at["front"] = a.front
+		elif fits(a, a.at) > 0:
+			if not a.get("lap", false):
+				a["front"] = float(a.at.get("front", 6.0))
+			a["lap"] = true
+			var ax := Vector2.from_angle(float(b.face))
+			a.p = (b.p as Vector2) + ax * 7.0
+			a.z = LAP
+			a.at["front"] = a.front if ax.y > -0.3 else 7.5       # their back to you: it is behind them
+			if str(a.pose) in ["_g", "_t", ""]:
+				a.pose = "_l"
+			if str(a.pose) != "_s":
+				a.face = rotate_toward(float(a.face), float(b.face) + PI * 0.5, dt * 3.0)
+		else:
+			var q := _side_of(a, b)
+			if not q.is_empty():
+				pets._set_off(a, q)
+
+
 ## Places on the floor by whoever is sitting about: [{p, foot, by}].
 func sides(a: Dictionary) -> Array:
 	var out: Array = []
@@ -414,12 +465,29 @@ func sides(a: Dictionary) -> Array:
 	return out
 
 func _side_of(a: Dictionary, b: Dictionary) -> Dictionary:
-	for r in [15.0, 20.0, 26.0, 33.0]:
-		for d: Vector2 in [Vector2(1, 0.3), Vector2(-1, 0.3), Vector2(0, 1), Vector2(0.6, 0.8), Vector2(-0.6, 0.8), Vector2(0, -1)]:
+	for r in ([24.0, 29.0, 35.0] if a.kind == "dog" else [16.0, 21.0, 27.0, 33.0]):
+		for d: Vector2 in [Vector2(1, 0.3), Vector2(-1, 0.3), Vector2(0.6, 0.8), Vector2(-0.6, 0.8), Vector2(0, 1), Vector2(1, -0.4), Vector2(-1, -0.4)]:
 			var p: Vector2 = b.p + d.normalized() * r
 			if pets.open(p, 6.0) and life.open(life.cell(p)) and not pets.list.any(func(x): return not is_same(x, a) and (x.p as Vector2).distance_to(p) < 14.0):
 				return {"p": p, "foot": p, "face": ((b.p as Vector2) - p).angle(), "by": int(b.c.id)}
 	return {}
+
+## Somebody at the table puts their cup down to see to one of them.
+func _get_up(dt: float):
+	turn_t -= dt
+	if turn_t > 0.0:
+		return
+	turn_t = life.rng.randf_range(TURNS[0], TURNS[1])
+	if life.alarm or not jobs.is_empty():
+		return
+	var l: Array = life.folk.filter(func(b): return hands(b.c) and b.next == null and b.chore.is_empty() and b.place != null and not life.game.plays(b) and not pets.g.bonds.wants(b.c))
+	if l.is_empty():
+		return
+	var b: Dictionary = l[life.rng.randi() % l.size()]
+	var from: int = life.rng.randi() % KINDS.size()
+	for i in range(KINDS.size()):              # whichever of them can be done
+		if life.chores.give(b, KINDS[(from + i) % KINDS.size()]):
+			return
 
 func _call_over(dt: float):
 	call_t -= dt

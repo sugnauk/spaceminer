@@ -256,6 +256,19 @@ func test_with_crew():
 			ok(str(a.mode) != "busy", "and then it is let go")
 			for o in pets.list:
 				o.mode = "rest"
+	# on a lap, or making room
+	var man: Dictionary = who[0]
+	for a in pets.list:
+		var up: Array = pets.perches(a.sort)
+		pets._sit_at(a, up[0])
+		a.mode = "rest"
+		man.merge({"p": up[0].p, "sit": true, "moving": false, "next": null, "path": [], "chore": {}, "face": 0.0}, true)
+		f.jobs = []
+		f._laps(0.05)
+		ok(bool(a.get("lap", false)) if a.sort == "cat" else a.has("next"), "somebody sits down where the %s lies" % a.sort)
+		a.merge({"mode": "rest", "path": [], "hop": {}, "z": 0.0, "at": {}}, true)
+		a.erase("next")
+	man.sit = false
 	# by somebody's side
 	for a in pets.list:
 		var all: Array = f.sides(a)

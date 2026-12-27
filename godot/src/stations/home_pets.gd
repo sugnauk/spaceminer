@@ -237,7 +237,7 @@ func step(dt: float):
 
 ## Have you gone off, so that it comes after you?
 func wants_you(a: Dictionary) -> bool:
-	return (a.p as Vector2).distance_to(s.player.p) > float(LEFT[a.sort]) * (1.0 if str(a.mode) != "busy" else 1.6) and not away() and s.get("mates") != null
+	return (a.p as Vector2).distance_to(s.player.p) > float(LEFT[a.sort]) * (1.0 if friends.job_of(a).is_empty() else 1.6) and not away() and s.get("mates") != null
 
 ## Under a hand: yours, or one of the crew's.
 func _greet(a: Dictionary, dt: float):
@@ -313,6 +313,11 @@ func _settle(a: Dictionary):
 func places_near(a: Dictionary) -> Array:
 	var other: Array = list.filter(func(b): return not is_same(a, b)).map(func(b): return b.p)
 	var all: Array = perches(a.sort).filter(func(q): return (q.p as Vector2).distance_to(s.player.p) < NEARBY and not other.any(func(p): return (p as Vector2).distance_to(q.p) < 14.0))
+	var free: Array = []
+	for q in all:                            # not where somebody sits, unless it goes on a lap
+		for i in range(friends.fits(a, q)):
+			free.append(q)
+	all = free
 	for i in range(2):                       # or the floor by your feet
 		var p: Vector2 = s.player.p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(26.0, 60.0)
 		if open(p, 9.0):

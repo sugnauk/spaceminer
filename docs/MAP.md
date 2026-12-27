@@ -631,6 +631,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - record_player → `room.players` (the record player at the base and its screen; stills `godot/tools/record_shot.gd`, a record where it lies `sign_shot.gd PLACE record`)
 - jukebox → `room.jukebox` (the jukebox in a station's bar and its song list; tests in group records, stills `sign_shot.gd PLACE jb jbplay jbmenu`)
 - home_pets → `room.pets` (your own cat and dog at home: following, where they lie, their beds, what is saved)
+- pet_crew → `room.pets.friends` (your crew and your cat and dog: stroking, feeding, a ball, laps, favourites, what they say)
 - pet_panel (choosing collar, bed and name at a pet's bed, and the window on a pet)
 - ship_editor (workshop: your ships in 3D, fit parts) + holo_ship (the hologram: a live hull on a turntable, the show over the workshop table)
 - cargo_scene + cargo_panel (base cargo bay)
