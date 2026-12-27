@@ -42,6 +42,7 @@ const RUN_R := 620.0             # they run for the siren from this far
 const CRANK := 1.2
 const FIX_T := 3.0
 const SCARE := 340.0             # a fight this near is a worker's business
+const LOOK_T := 5.0
 const PLEAS := ["Don't shoot! I only dig!", "Please, I'm not one of them!", "They make us work here!"]
 const TEMPER := ["run", "hide", "beg", "hide", "run"]
 const TEAL := Color("#a7e2d6")
@@ -61,6 +62,8 @@ var asked := 0
 var lost := 0                    # got out
 var beep := 0.0
 var roam := INF                  # how far they go for something else to do
+var look_p := Vector2.INF        # what just bolted past
+var look_t := 0.0
 var on := true                   # nobody goes back to their cards once the alarm has gone
 
 func _init(scene, seed_: int):
@@ -139,6 +142,10 @@ func first(e: Dictionary, dt: float) -> bool:
 func idle(e: Dictionary, sp: float, dt: float) -> bool:
 	if is_same(e, breaker.get("fixer")):
 		return _see_about_it(e, sp, dt)
+	if look_t > 0.0 and not e.has("life") and e.p.distance_to(look_p) < 420.0:
+		e.moving = false             # what frightened them?
+		e.face = s.turn(float(e.face), (look_p - e.p).angle(), dt, 5.0)
+		return true
 	if not e.has("life"):
 		return false
 	var l: Dictionary = e.life
@@ -173,6 +180,15 @@ func idle(e: Dictionary, sp: float, dt: float) -> bool:
 		if on and not to.is_empty():
 			settle(e, to[rng.randi() % to.size()], false)
 	return true
+
+## Animals bolting past make them look that way.
+func startled(herd: Array, dt: float):
+	look_t = maxf(0.0, look_t - dt)
+	for a in herd:
+		if look_t <= 0.0 and float(a.get("run", 0.0)) > 0.0 and s.enemies.any(func(e): return not e.dead and str(e.state) == "patrol" and e.p.distance_to(a.p) < 330.0):
+			look_p = a.p
+			look_t = LOOK_T
+			return
 
 ## Could they see somebody at p at all, busy as they are?
 func looks(e: Dictionary, p: Vector2) -> bool:

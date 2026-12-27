@@ -1,8 +1,9 @@
 extends "res://src/onfoot/foe_life.gd"
-## Life in a cave hideout (bounty, hostage rescue) and in a bunker (raid,
+## Life in a cave hideout (bounty, hostage rescue, robbing a crew) and in a bunker (raid,
 ## strike): what its crew are at when you walk in, the people they make work for
 ## them, a dog, a siren in the caves and the lights everywhere. The generic half
-## is onfoot/foe_life.gd; a walled base has planets/base_life.gd.
+## is onfoot/foe_life.gd; a walled base has planets/base_life.gd, a deserted
+## station and a company's floors build on this one (stations/site_shift.gd).
 ##
 ##   watch     "late" (half of them asleep), "supper" (round the fire) or "idle"
 ##             (cards, talk, repairs). The seed picks one
@@ -44,7 +45,7 @@ const PLACES := {
 	"bunker": {"cots": ["barracks"], "cards": ["store", "barracks", "armory"], "fire": ["barracks", "store", "relay"], "breaker": ["relay", "store"],
 		"mend": ["armory", "store"], "talk": ["relay", "store", "barracks"], "kennel": ["store", "armory"]}}
 const HALF := {"fire": Vector2(50, 44), "cards": Vector2(34, 32), "cots": Vector2(52, 30), "talk": Vector2(24, 14), "mend": Vector2(40, 24), "kennel": Vector2(32, 22), "siren": Vector2(14, 14), "breaker": Vector2(14, 16)}
-const TWO := Vector2(26, 30)     # two cots where three won't go
+const TIGHT := {"cots": Vector2(26, 30), "fire": Vector2(46, 25)}      # where the whole of it won't go: two cots, a log on either side
 const LEAST := {"cards": 2, "talk": 2, "fire": 2, "cots": 2, "mend": 1}
 const PLAN := {"late": [["cots", 3], ["fire", 2], ["cards", 2]], "supper": [["fire", 4], ["cards", 2], ["mend", 1], ["talk", 2]], "idle": [["cards", 4], ["talk", 2], ["fire", 2], ["mend", 1], ["cots", 1]]}
 const TELLS := {"late": "Quiet in there: most of them are asleep", "supper": "You can smell soup: they are sitting down to eat", "idle": "Voices and laughter further in: nobody is expecting you"}
@@ -63,9 +64,13 @@ var called := {}
 
 static func make(s):
 	var m: Dictionary = s.mission
-	if str(s.get_script().resource_path) != "res://src/stations/derelict.gd" or s.enemies.is_empty() or s.ship_mode or s.plan.is_empty() or s.art() != null or m.has("deck") or m.has("warbase") or m.has("tutorial") or m.has("item"):
+	if str(s.get_script().resource_path) != "res://src/stations/derelict.gd" or s.enemies.is_empty() and str(m.get("type", "")) != "defend" or s.ship_mode or s.plan.is_empty() or m.has("deck") or m.has("warbase") or m.has("tutorial") or m.has("item"):
 		return null
-	if not s.site_theme() in THEMES or not str(m.get("type", "")) in ["bounty", "hostage", "raid", "strike"] or not str(m.foe) in CREWS:
+	if str(m.get("type", "")) == "defend":
+		return load("res://src/stations/site_miners.gd").new(s, int(m.get("seed", 7)) ^ 0x51fd) if s.site_theme() == "outpost" else null
+	if s.site_theme() in ["derelict", "facility"]:
+		return load("res://src/stations/site_shift.gd").new(s, int(m.get("seed", 7)) ^ 0x51f7) if str(m.get("type", "")) in ["clear", "rescue", "escort", "core", "vault", "assassin", "rob"] and str(m.foe) in CREWS else null
+	if s.art() != null or not s.site_theme() in THEMES or not str(m.get("type", "")) in ["bounty", "hostage", "raid", "strike", "rob"] or not str(m.foe) in CREWS:
 		return null
 	return load("res://src/stations/site_life.gd").new(s, int(m.get("seed", 7)) ^ 0x51fe)
 
@@ -75,9 +80,10 @@ func _init(scene, seed_: int):
 	watch = str(s.mission.get("watch", ["late", "supper", "idle"][rng.randi() % 3]))
 	roam = ROAM
 	_workers()
-	var first_: Array = PLAN[watch].map(func(q): return q[0])      # what this hour needs most
-	for k in first_ + PLACES[theme].keys().filter(func(q): return not q in first_):
-		_place(k, PLACES[theme][k])
+	var first_: Array = plan_().map(func(q): return q[0])      # what this hour needs most
+	var all := places()
+	for k in first_.filter(func(q): return all.has(q)) + all.keys().filter(func(q): return not q in first_):
+		_place(k, all[k])
 	s.build_nav()
 	if s.fauna != null and s.fauna.get("beasts") is Array:
 		for b in s.fauna.beasts:         # nor is one shut in behind a table
@@ -86,6 +92,12 @@ func _init(scene, seed_: int):
 	_people()
 
 # ------------------------------------------------------------------- places
+
+func places() -> Dictionary:
+	return PLACES[theme]
+
+func plan_() -> Array:
+	return PLAN[watch]
 
 func open_room(i: int) -> bool:
 	if i == s.start_room or i == s.goal_room and (Duel.arena(s.mission) != Vector2i.ZERO or theme == "bunker"):
@@ -147,7 +159,7 @@ func _keep(i: int) -> Array:
 		var q: Vector2 = (Vector2(dc) + Vector2(0.5, 0.5)) * T
 		if rr.has_point(q):
 			keep.append(Rect2(q - Vector2(40, 40), Vector2(80, 80)))
-	for q in [s.objective.get("p", Vector2.INF), s.pod_p, (s.twist.get("sos", {}) as Dictionary).get("p", Vector2.INF)] + s.hostages.map(func(h): return h.p) + s.objective.get("charges", []).map(func(c): return c.p) + s.crates.map(func(c): return c.p):
+	for q in [s.objective.get("p", Vector2.INF), s.pod_p, (s.twist.get("sos", {}) as Dictionary).get("p", Vector2.INF)] + s.hostages.map(func(h): return h.p) + s.objective.get("charges", []).map(func(c): return c.p) + s.crates.map(func(c): return c.p) + s.cargo.map(func(c): return c.p):
 		if q != Vector2.INF:
 			keep.append(Rect2(q - Vector2(24, 20), Vector2(48, 44)))
 	for pk in s.dark.get("pockets", []):
@@ -187,13 +199,13 @@ func _put(model: String, p: Vector2, face := 0.0, solid := Vector2.ZERO, order :
 		s.covers.append(Rect2(p - solid * 0.5, solid))
 
 func _place(k: String, kinds: Array):
-	for half: Vector2 in [HALF[k]] + ([TWO] if k == "cots" else []):
+	for half: Vector2 in [HALF[k]] + ([TIGHT[k]] if TIGHT.has(k) else []):
 		for i in _rooms_for(kinds):
 			var p := _spot(i, half)
 			if p == Vector2.INF:
 				continue
 			used[i] = int(used.get(i, 0)) + 1
-			var n := _build(k, p, half == TWO)
+			var n := _build(k, p, half == TIGHT.get(k))
 			n.half = half
 			n.room = i
 			return
@@ -203,9 +215,9 @@ func _build(k: String, p: Vector2, small := false) -> Dictionary:
 	match k:
 		"fire":
 			fire = p
-			seats = [[Vector2(-33, 2), 0.0, "eat"], [Vector2(33, 2), PI, "eat"], [Vector2(-12, -30), PI * 0.5, "warm"], [Vector2(13, -30), PI * 0.5, "eat"]]
+			seats = [[Vector2(-33, 2), 0.0, "eat"], [Vector2(33, 2), PI, "eat"], [Vector2(-12, -30), PI * 0.5, "warm"], [Vector2(13, -30), PI * 0.5, "eat"]].slice(0, 2 if small else 4)
 			_put("vx_cl_fire", p, 0.0, Vector2(22, 18))
-			for q in [[Vector2(-33, 2), 0.0], [Vector2(33, 2), 0.0], [Vector2(0, -31), PI * 0.5]]:
+			for q in [[Vector2(-33, 2), 0.0], [Vector2(33, 2), 0.0], [Vector2(0, -31), PI * 0.5]].slice(0, 2 if small else 3):
 				_put("vx_cl_log", p + (q[0] as Vector2), q[1], Vector2.ZERO, -3.0)
 			lamps.append(p)
 		"cards":
@@ -261,9 +273,9 @@ func _people():
 	var most := spare.size() + int((guards.size() - spare.size()) * (1.0 - ON_FEET))
 	var by: Array = []               # enough at each place to make sense, then the rest
 	var more: Array = []
-	for q in PLAN[watch]:
+	for q in plan_():
 		var free := free_seats(str(q[0]))
-		var least := int(q[1]) if by.is_empty() else mini(int(LEAST[str(q[0])]), int(q[1]))      # what this hour is for fills up first
+		var least := int(q[1]) if by.is_empty() else mini(int(LEAST.get(str(q[0]), 1)), int(q[1]))      # what this hour is for fills up first
 		by.append(free.slice(0, least))
 		more.append_array(free.slice(least, int(q[1])) if free.size() > least else [])
 	for l in by:
@@ -438,6 +450,9 @@ func _help(a: Dictionary, dt: float):
 
 # ---------------------------------------------------------------- each frame
 
+func tell() -> String:
+	return str(TELLS[watch])
+
 func fighting() -> bool:
 	return s.alarm or s.enemies.any(func(e): return not e.dead and str(e.state) == "fight" and str(e.role) != "turret" and not e.get("surrendered", false))
 
@@ -450,7 +465,7 @@ func step(dt: float):
 		on = false
 	elif not told and s.t > 4.5:
 		told = true
-		g.notify(str(TELLS[watch]), TEAL)
+		g.notify(tell(), TEAL)
 	_siren(war, dt)
 	_breaker(dt)
 	for a in workers:

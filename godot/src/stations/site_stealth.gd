@@ -20,7 +20,8 @@ extends RefCounted
 ## guards its goal suite with keycard doors that block movement, sight and
 ## shots. Two ways in: hack the access terminal in another office (stand at
 ## it for HACK_T s) to print a card, or take one off the security officer's
-## body. Wall cameras sweep the rooms; one that holds you in view for CAM_T s
+## body; with the lights out (site_shift.gd) the cameras are blind and the locks
+## have no power. Wall cameras sweep the rooms; one that holds you in view for CAM_T s
 ## sounds the alarm. Shoot them out (the gunfire is still heard) or hack the
 ## security console to loop the feeds, which also takes the alarm panels
 ## offline. A guard who spots you, or finds a body, runs for the nearest
@@ -271,7 +272,7 @@ static func _cams(s, dt: float):
 	var reach: float = CAM_R * float(s.dark.get("sight", 1.0))
 	var any := false
 	for c in sc.cams:
-		if bool(c.dead) or bool(sc.looped):
+		if bool(c.dead) or bool(sc.looped) or bool(sc.get("cut", false)):
 			c.sus = 0.0
 			c.see = false
 			continue
@@ -302,8 +303,8 @@ static func _watch(s, dt: float):
 		return
 	# a patrolling guard who comes across a body
 	for e in s.enemies:
-		if e.dead or str(e.state) != "patrol" or str(e.get("role", "")) == "turret":
-			continue
+		if e.dead or str(e.state) != "patrol" or str(e.get("role", "")) == "turret" or s.life != null and s.life.doing(e) != "":
+			continue          # (busy with something, or asleep)
 		for b in s.enemies:
 			if not b.dead or b.get("escaped", false) or str(b.get("role", "")) == "turret" or (sc.found as Array).has(b):
 				continue
@@ -325,7 +326,7 @@ static func _watch(s, dt: float):
 		var bd := 1e9
 		for e in s.enemies:
 			if e.dead or str(e.state) != "fight" or e.get("vip", false) or e.get("surrendered", false) \
-					or str(e.get("role", "")) in ["turret", "drone"]:
+					or str(e.get("role", "")) in ["turret", "drone"] or e.has("dog"):
 				continue
 			if float(e.get("seen_t", -1.0)) < 0.0:
 				e.seen_t = s.t
@@ -498,7 +499,10 @@ static func _doors(s):
 	for lk in sc.locks:
 		for rc in lk.rects:
 			if (rc as Rect2).grow(DOOR_R).has_point(p):
-				if bool(sc.card):
+				if bool(sc.get("cut", false)):
+					open(s)
+					s.g.notify("No power on the lock: the security doors push open", Color("#8fe07a"))
+				elif bool(sc.card):
 					open(s)
 					s.g.notify("Keycard accepted: security doors open", Color("#8fe07a"))
 				elif not bool(sc.told):
@@ -605,7 +609,7 @@ static func draw(s, v):
 		if not s.visible_at(c.p, 40.0):
 			continue
 		v.put("vx_fc_cam_mount", c.p + Vector2(0, -T * 0.2), 0.0, 1.0, s.tint(s.SITE_SLOT), 0.0, c.p.y)
-		var dead: bool = bool(c.dead) or bool(sc.looped)
+		var dead: bool = bool(c.dead) or bool(sc.looped) or bool(sc.get("cut", false))
 		v.put("vx_fc_cam_dead" if dead else "vx_fc_cam_head", c.p, float(c.a), 1.0, Color(0, 0, 0, 1), CAM_Z, c.p.y + 0.1)
 		if not dead:
 			v.add_light(c.p + Vector2.from_angle(float(c.a)) * 6.0, CAM_Z, 22.0, Color(1.0, 0.2, 0.15), 0.4 + 0.6 * float(c.sus))

@@ -14,7 +14,7 @@ func _init(tests):
 	dens = preload("res://src/tests/tests_dens.gd").new(tests)
 
 func suites() -> Array:
-	return [test_market_prices, test_buying, test_boss, test_store, test_dealers, test_corner, test_street_prices]
+	return [test_market_prices, test_buying, test_boss, test_store, test_crew_runs, test_dealers, test_corner, test_street_prices]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -85,9 +85,42 @@ func test_store():
 	g.contraband.st().hold = {"starsalt": 30}
 	ok(cb.store("den:kitchens", "illicit:starsalt", 30) == 30 and g.contraband.count("hold") == 0, "it goes in")
 	ok(cb.units_at("den:kitchens") == 30, "and is there")
-	ok(cb.send_lock("den:kitchens", "base", "illicit:starsalt", 10) != "", "no freight crew carries it")
 	ok(cb.take("den:kitchens", "illicit:starsalt", 30) == 30, "it comes out again")
 	dens._off()
+
+## Crews carry contraband between your places for a share, and may be stopped.
+func test_crew_runs():
+	_open()
+	var cb = g.cbay
+	var salt := "illicit:starsalt"
+	var den := "den:kitchens"
+	for i in range(g.db.systems.size()):
+		g.progress.open_system(i)
+	g.dens.find("kitchens")
+	cb.items("base")[salt] = 100
+	ok(cb.send_lock("base", den, salt, cb.RUN_MIN - 1) != "", "not for a handful")
+	ok(cb.send_lock("base", cb.sta(0), salt, 50) != "", "never to a lawful station")
+	var risk: float = cb.run_risk("base", den, salt, 40)
+	ok(risk > 0.0 and risk <= cb.RUN_CAP and cb.run_risk("base", den, salt, 300) > risk, "a bigger load is a bigger risk (%.2f)" % risk)
+	g.S.credits = 0.0
+	ok(cb.send("base", den, salt, 40), "a crew takes it without credits up front: " + cb.send_lock("base", den, salt, 40))
+	ok(int(cb.items("base")[salt]) == 60 and int(cb.inbound(den)[0].items[salt]) == 34, "they keep 6 of 40")
+	ok(cb.send_lock("base", den, salt, 40) != "", "one run at a time")
+	cb.st().ship[0].run = -1
+	cb.st().ship[0].eta = cb.now() - 1.0
+	ok(int(cb.items(den).get(salt, 0)) == 34, "and the rest arrives")
+	ok(cb.send("base", den, salt, 40), "out again")
+	cb.st().ship[0].run = 0
+	cb.st().ship[0].eta = cb.now() - 1.0
+	var wanted: int = g.law.max_wanted()
+	ok(int(cb.items(den).get(salt, 0)) == 34 and cb.inbound(den).is_empty(), "a crew that is caught delivers nothing")
+	ok(g.law.max_wanted() == wanted, "nobody comes after you")
+	ok(cb.run_shy() > 0.0 and cb.send_lock("base", den, salt, 20) != "", "and nobody runs for you for a while")
+	g.S.credits = 50000.0
+	cb.items("base")["ore:0"] = 10
+	ok(cb.send_lock("base", cb.sta(0), "ore:0", 10) == "", "ordinary freight still goes")
+	cb.st().shy = 0.0
+	ok(cb.send_lock("base", den, salt, 20) == "", "until it has blown over")
 
 func _city() -> int:
 	return int(g.btrade.cities()[0])

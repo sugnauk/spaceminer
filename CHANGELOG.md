@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.374.0 (2026-12-26)
+
+- Freight crews now smuggle for you: send contraband between your base, Gallows Rock and your stores at the crews' bases from the Elsewhere tab of cargo control.
+- They keep 15% of the crates instead of charging a fee, and take one load at a time.
+- You see the chance of losing the load before you send it. Policed systems on the way and bigger loads make it worse.
+- If a crew is caught they go to jail, the load is gone and nobody runs for you for 20 minutes, but they don't name you.
+
 ## v0.373.0 (2026-12-26)
 
 - Climb the Hillback: when it is down, run up one of its legs and fight on its back. Keep your footing while it shakes and leans, and break the shell along its spine.
