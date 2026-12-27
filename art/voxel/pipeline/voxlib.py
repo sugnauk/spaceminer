@@ -1517,7 +1517,7 @@ BOOKS["stag"] = [      # the giant stag (giant_stag.py): its coat, its bone, its
     ("st_eye", "#050508", 0, 0), ("st_glint", "#f4fbff", 0.9, 0), ("st_nose", "#0d0c12", 0, 0), ("st_ear", "#6d6672", 0, 0),
 ]
 BOOKS["meadow"] = [      # the flowers it lives among (stag_meadow.py)
-    ("mg1", "#357478", 0, 0), ("mg2", "#46908c", 0, 0), ("mg3", "#2b5c68", 0, 0), ("mg4", "#7cc0b0", 0, 0),
+    ("mg1", "#2f6f8a", 0, 0), ("mg2", "#3d8a9c", 0, 0), ("mg3", "#2a5278", 0, 0), ("mg4", "#74b8c8", 0, 0),
     ("mg5", "#35305a", 0, 0), ("ml1", "#fbf7ff", 0.26, 0), ("ml2", "#dccfff", 0.14, 0), ("ml3", "#9d86dc", 0, 0),
     ("ml4", "#ffd98c", 0.55, 0), ("mr1", "#ff86bd", 0.12, 0), ("mr2", "#ea4f96", 0.03, 0), ("mr3", "#ffd3e4", 0.28, 0),
     ("mr4", "#7e2a5c", 0, 0), ("mb1", "#7f9cf5", 0.1, 0), ("mb2", "#5671d8", 0, 0), ("mb3", "#c9dcff", 0.45, 0),

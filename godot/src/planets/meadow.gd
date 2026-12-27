@@ -41,7 +41,7 @@ static func _noise(sd: int, wide: float) -> FastNoiseLite:
 static func grow(m: Dictionary, ground: PackedByteArray, sd: int):
 	m.land = (m.land as Dictionary).duplicate(true)      # dark earth under it, or every gap shows
 	m.land.name = "Flower meadow"
-	(m.land.pal as Dictionary).merge({"ter_rego1": "#1f2c3c", "ter_rego2": "#253544", "ter_rego3": "#241f3e", "ter_basalt": "#171c2c", "ter_dust": "#3a4a66"}, true)
+	(m.land.pal as Dictionary).merge({"ter_rego1": "#1f2740", "ter_rego2": "#242f4a", "ter_rego3": "#251f42", "ter_basalt": "#171c2c", "ter_dust": "#3a4a66"}, true)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = sd ^ 0x57a6
 	var f := Rect2(Vector2(m.field.position) * T, Vector2(m.field.size) * T)
