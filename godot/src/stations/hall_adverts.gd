@@ -123,10 +123,7 @@ func _board(p: Vector2, turn_: float, what: String):
 	var b: Dictionary = picks[0].art(p, what, Vector2(122, 110), true)
 	if b.is_empty():
 		return
-	if not b.board:
-		room.props[0].append(["vx_ad_board", p, turn_, room.HALL_SLOT, 0.0, p.y, 1.0])
-		b = picks[0].fit(b.n, p, Vector2(112, 72))
-	room.props[0].append([b.name, p if b.board else p + n * 10.0, turn_, room.HALL_SLOT, 0.0 if b.board else 15.0 + (72.0 - float(b.tall)) * 0.5, p.y + 0.4, 1.0])
+	room.props[0].append([b.name, p, turn_, room.HALL_SLOT, 0.0, p.y + 0.4, 1.0])
 	room.glow(p + n * 40.0, 120.0, Color(b.get("tone", Color(0.4, 0.85, 1.0)), 0.3))
 
 func _shops(f: int) -> Array:
