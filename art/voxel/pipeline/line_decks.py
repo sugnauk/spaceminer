@@ -902,7 +902,7 @@ def heap():
         m.dot(r * math.cos(q), r * math.sin(q) / 1.1, 1.8, rnd.choice(ORE["iron"][:2]), rnd.uniform(0.5, 1.3))
     ring_ = np.clip(1 - np.abs(d - 46) / 30, 0, 1)
     end = np.clip((math.pi - np.abs(np.angle(np.exp(1j * (a - 1.9)))) - 0.5) * 1.7, 0, 1)
-    pile = ring_ * end * 38
+    pile = ring_ * end * 33
     heaped(m, (d < 75) & (pile > 1.5), pile, ORE["iron"], 31, 4.2)
     # the post, and two arms: the short one throws ore on, the long one digs it off
     round_can(m, 0, 0, 15, 1, 8, "gunmetal", "steel2")
@@ -1798,7 +1798,7 @@ def main():
     for n, fn in PIECES.items():
         if want and n not in want:
             continue
-        F.export_cut(fn(), "vx_lw_" + n)
+        F.export_cut(fn(), "vx_lw_" + n, 10)
 
 
 if __name__ == "__main__":
