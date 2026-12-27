@@ -26,10 +26,9 @@ const VARIANTS := {
 	"vx_bw_den_wall": [0, 7], "vx_bw_den_low": [1, 1], "vx_bw_den_side": [1, 0],
 	"vx_bw_flank": [0, 2],          # its outer hull
 	"vx_at_wall_wood": [0, 2],
-	"vx_pr_rock_floor": [3, 1],     # Gravelock prison (art/voxel/pipeline/prison.py): cave floor
+	"vx_pr_rock_floor": [3, 1],     # caves and mines (art/voxel/pipeline/prison.py): cave floor
 	"vx_pr_conc": [0, 3],           # cell block concrete
 	"vx_pr_rock_wall": [0, 5],      # rock face walls (mine prop, lamp, pipe, ore, level mark)
-	"vx_pr_wall": [0, 4],           # cell block walls (camera, speaker, floodlight, rules board)
 }
 ## per-tile share of plain cells where the default PLAIN is wrong
 const PLAIN_OF := {
@@ -42,7 +41,6 @@ const PLAIN_OF := {
 	"vx_pr_rock_floor": 85,
 	"vx_pr_conc": 92,
 	"vx_pr_rock_wall": 60,
-	"vx_pr_wall": 60,
 }
 ## share of cells (out of 100) that get a plain tile
 const PLAIN := 90

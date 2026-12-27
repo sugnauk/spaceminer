@@ -267,7 +267,7 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 			var off := Vector2(c[1], c[2]).rotated(angle) * scale
 			# a ship cut into lengths (sixth_ship.py) turns: the nearer length over the farther, and
 			# side by side each over the one before it, which laps under
-			var at_order := first + off.y * 0.001 + i * 0.0005 if s.has("whole") else first - 0.01 * i
+			var at_order := first + float(c[4]) if c.size() > 4 else (first + off.y * 0.001 + i * 0.0005 if s.has("whole") else first - 0.01 * i)   # finer.py export_cut() gives its own order
 			if i > 0:
 				put(c[0], pos + off, angle, scale, tint, lift + float(c[3]) * scale, at_order)
 			else:

@@ -1,11 +1,46 @@
 {
  "name": "vx_lw_lens_cold",
  "voxel": 1.5,
- "w": 88,
- "h": 84,
+ "w": 152,
+ "h": 144,
  "pad": 1,
- "depth": 92,
+ "depth": 44,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_lw_lens_cold",
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_lw_lens_cold_c1",
+   0.0,
+   0.0,
+   30.75,
+   0.0005
+  ],
+  [
+   "vx_lw_lens_cold_c2",
+   0.0,
+   0.0,
+   114.75,
+   0.001
+  ],
+  [
+   "vx_lw_lens_cold_c3",
+   0.0,
+   0.0,
+   124.5,
+   0.0015
+  ]
+ ],
+ "whole": [
+  152,
+  144
+ ]
 }

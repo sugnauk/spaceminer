@@ -1,11 +1,39 @@
 {
  "name": "vx_lw_ledgers",
  "voxel": 1.5,
- "w": 66,
+ "w": 71,
  "h": 24,
  "pad": 1,
- "depth": 66,
+ "depth": 114,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_lw_ledgers",
+   -16.875,
+   -5.25,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_lw_ledgers_c1",
+   -18.0,
+   -4.125,
+   83.25,
+   0.0005
+  ],
+  [
+   "vx_lw_ledgers_c2",
+   26.25,
+   0.75,
+   0.0,
+   0.001
+  ]
+ ],
+ "whole": [
+  122,
+  44
+ ]
 }
