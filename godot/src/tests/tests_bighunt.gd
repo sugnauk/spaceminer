@@ -18,7 +18,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_hedda_rings, test_hunt_card, test_hunt_camp, test_hunt_bait, test_stray_roll, test_stray_asleep, test_stray_shot, test_elite_head]
+	return [test_hedda_rings, test_hunt_card, test_hunt_camp, test_hunt_bait, test_stray_roll, test_stray_asleep, test_stray_shot, test_elite_head, test_deep_trophies]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -291,3 +291,21 @@ func test_elite_head():
 	ok(moving.is_empty(), "and what drifts through their scenes has its models: missing %s" % str(moving))
 	ok(str(g.mlog.type_name("surface:hunt")) == "Big hunt" and g.mlog.TYPES.has("foot:beam") and g.mlog.TYPES.has("surface:survey"), "and your mission record knows hunts by name")
 	ok(g.devmode.jump.list("wild").size() == Giants.KINDS.size() - 1 + Giants.FORMS.size(), "a dev jump to each of them, and their cousins, which have taken the Storm ray's places")
+
+## Each giant of space you kill leaves its figure in the base's common room, and you can still get about in there.
+func test_deep_trophies():
+	var h = g.dhunts
+	var bare: Array = h.BEASTS.keys().filter(func(k): return not _model("vx_gb_trophy_" + str(k)) or not h.NAMES.has(k))
+	ok(bare.is_empty(), "every giant of space has its figure: missing %s" % str(bare))
+	var was: Dictionary = h.st().duplicate(true)
+	h.st().merge(h.store_default(), true)
+	h.st().kills = {"moon": 2}
+	ok(h.heads().size() == 1 and h.about_head(h.heads()[0]).begins_with("Killed for Hedda"), "one killed before they were kept count of has its figure too")
+	h.st().open = h.make(-1, "ring")
+	ok(h.take(), "a hunt is taken")
+	h.came_out("won")
+	var hd: Array = h.heads()
+	ok(hd.size() == 2 and str(hd[0].kind) == "ring" and h.about_head(hd[0]).begins_with("Killed on "), "a kill stands first, with its day and place: " + h.about_head(hd[0]))
+	g.museum._sweep(false)
+	ok(g.museum.has("giants", "ring") and g.museum.has("giants", "moon") and not g.museum.has("giants", "sun") and g.museum.when("giants", "ring").contains(","), "both are in the museum, with a date where there is one: %s" % g.museum.when("giants", "ring"))
+	h.st().merge(was, true)

@@ -392,12 +392,15 @@ func _small_finds():
 		solids.append(SmallFinds.solid(a))
 	if Spots.AT.has(str(site.get("key", ""))):
 		games = Spots.new(g, str(site.key))
+		games.level = ground_lift
 		var by: Array = map.lamps.duplicate()
 		var r := RandomNumberGenerator.new()
 		r.seed = hash(games.place)
 		var c: Vector2 = by[r.randi() % by.size()]
 		by.sort_custom(func(a, b): return a.distance_squared_to(c) < b.distance_squared_to(c))
-		solids.append_array(games.seat(by, free))
+		var out := func(p: Vector2, r: float) -> bool:      # in the street, not in a shop or among the ships for sale
+			return free.call(p, r) and not map.kiosks.any(func(k): return k.has("room") and (k.room as Rect2).grow(T).has_point(p))
+		solids.append_array(games.seat(by, out))
 
 ## Your ship's ramp or stairs on the pad (art/gangway.gd): down while you are
 ## near, away as you walk off, and up before she lifts.

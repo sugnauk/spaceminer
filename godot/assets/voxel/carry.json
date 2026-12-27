@@ -131,6 +131,12 @@
   "sling": 3,
   "sling2": 3
  },
+ "eagleray": {
+  "hip": 0,
+  "pack": 1,
+  "sling": 3,
+  "sling2": 3
+ },
  "flannel": {
   "hip": 0,
   "pack": 0,
@@ -527,6 +533,12 @@
   "pack": 1,
   "sling": 5,
   "sling2": 5
+ },
+ "stoneray": {
+  "hip": 0,
+  "pack": 1,
+  "sling": 3,
+  "sling2": 3
  },
  "stormray": {
   "hip": 0,

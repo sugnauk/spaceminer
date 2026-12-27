@@ -140,7 +140,7 @@ ACHIEVEMENTS_V27 = [
  _a("captains10", "Familiar faces", "Get to know ten of the captains.", "Crew & rescue", "silver", "captains", 10),
  _a("captain_saved", "Pod in the dark", "Pick up a captain's escape pod.", "Crew & rescue", "bronze", "captains_saved", 1),
  _a("museum25", "Worth the ticket", "Get 25 things on record for your museum.", "Crafting & home", "silver", "exhibits", 25),
- _a("bones", "All in one piece", "Bring home the whole leviathan skeleton.", "Crafting & home", "gold", "bones", 10),
+ _a("shelf", "The whole range", "Fill one maker's shelves in your museum: own every ship they build.", "Crafting & home", "gold", "shelves", 1),
  _a("full_set", "Matching", "Own all three pieces of an armour set.", "Crafting & home", "bronze", "full_sets", 1),
 ]
 
