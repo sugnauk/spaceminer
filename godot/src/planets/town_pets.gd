@@ -36,17 +36,17 @@ func _lead(from: Array, many: int, nm: Callable):
 		var n: Dictionary = from.pop_at(rng.randi() % from.size())
 		n["dog"] = true
 		var m: String = nm.call()
-		add(m, "ox" if m == "packer" else ("terrier" if m == "dog_terrier" else "dog"), n.p, {"owner": n})
+		add(m, "ox" if m == "packer" else "", n.p, {"owner": n})
 
 func _city():
 	var whole := bool(s.map.get("whole", false))
-	_lead(_folk(func(n): return n.has("zone") and not n.has("rt")), 9 if whole else 3, func(): return ["dog_terrier", "dog_shep", "dog_terrier", "dog_guard"][rng.randi() % 4])
-	var cats: Array = s.fauna.beasts.filter(func(b): return b.kind == "cat")        # wildlife.gd's, who only ever walk
-	s.fauna.beasts = s.fauna.beasts.filter(func(b): return b.kind != "cat")
-	for b in cats:
-		_cat(b.home)
+	_lead(_folk(func(n): return n.has("zone") and not n.has("rt")), 9 if whole else 3, a_dog)
+	var strays: Array = s.fauna.beasts.filter(func(b): return b.kind in ["cat", "dog"])        # wildlife.gd's, who only ever walk
+	s.fauna.beasts = s.fauna.beasts.filter(func(b): return not b.kind in ["cat", "dog"])
+	for b in strays:
+		_stray(b.home, coats[rng.randi() % coats.size()] if b.kind == "cat" else a_dog().get_slice(".", 0))
 
-func _cat(by: Vector2):
+func _stray(by: Vector2, nm: String):
 	var l: Array = []
 	for k in range(60):
 		var p: Vector2 = by + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(20.0, 170.0)
@@ -55,11 +55,11 @@ func _cat(by: Vector2):
 			if l.size() > 4:
 				break
 	if not l.is_empty():
-		add(coats[rng.randi() % coats.size()], "cat", l[0].p, {"places": l})
+		add(nm, "", l[0].p, {"places": l})
 
 func _outpost():
 	var all: Array = day.folk
-	_lead(all.filter(func(n): return str(n.rt.kind) == "watch"), 1, func(): return "dog_guard" if rng.randf() < 0.5 else "dog_shep")
+	_lead(all.filter(func(n): return str(n.rt.kind) == "watch"), 1, func(): return GUARDS[rng.randi() % GUARDS.size()])
 	if day.goods.size() > 1:                # who carries here has an ox to carry more
 		_lead(all.filter(func(n): return str(n.rt.kind) == "work" and not n.has("dog")), 2, func(): return "packer")
 	var doors: Array = day.squares + day.drops
@@ -73,7 +73,7 @@ func _outpost():
 					break
 		if l.size() > 1:
 			if i == 0:
-				add("dog_shep", "dog", l[0].p, {"places": l})
+				add(a_dog(), "", l[0].p, {"places": l})
 			else:
 				add(coats[rng.randi() % coats.size()], "cat", l[0].p, {"places": l})
 	var grown: Array = day.spots.filter(func(q): return q.act == "tend")
@@ -97,13 +97,14 @@ func _goats():
 			continue
 		var sz: Vector2 = q[5] if q.size() > 5 else Vector2(28, 24)
 		for d: Vector2 in [Vector2(0, sz.y * 0.5 + 12.0), Vector2(sz.x * 0.5 + 12.0, 3.0), Vector2(-sz.x * 0.5 - 12.0, 3.0)]:
-			if open(q[1] + d, 6.0) and absf(lift(q[1] + d) - lift(q[1])) < 1.0:
+			var on: Vector2 = day._by(q[1] + d, 2)          # the first tile it walks to: not round a corner of the thing
+			if on != Vector2.INF and _straight(q[1] + d, on, 3.0) and open(q[1] + d, 6.0) and absf(lift(q[1] + d) - lift(q[1])) < 1.0:
 				all.append({"p": q[1] + (top[0] as Vector2).rotated(float(q[2])) * float(q[3]), "z": float(top[1]) * float(q[3]), "foot": q[1] + d, "face": rng.randf_range(0.2, PI - 0.2)})
 				break
 	if all.is_empty():
 		return
 	var first: Dictionary = all[rng.randi() % all.size()]
-	var l: Array = all.filter(func(q): return (q.p as Vector2).distance_to(first.p) < ROAM and not way({"p": first.foot}, q.foot).is_empty()).slice(0, 6)
+	var l: Array = all.filter(func(q): return is_same(q, first) or (q.p as Vector2).distance_to(first.p) < ROAM and not way({"p": first.foot}, q.foot).is_empty()).slice(0, 6)
 	for k in range(20):
 		var p: Vector2 = first.foot + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(20.0, 130.0)
 		if l.size() < 11 and open(p, 7.0) and not way({"p": first.foot}, p).is_empty():

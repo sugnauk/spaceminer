@@ -281,6 +281,32 @@ class Base extends Control:
 		box.add_child(h)
 		return h
 
+	## A titled row of buttons, one of them chosen. names: {key: words};
+	## colours: {key: "#hex"} for a swatch on each.
+	func choice_row(title: String, names: Dictionary, chosen: String, colours: Dictionary, cb: Callable):
+		box.add_child(Kiosk.caps(g, title, accent().lightened(0.35)))
+		var flow := HFlowContainer.new()
+		flow.add_theme_constant_override("h_separation", 6)
+		flow.add_theme_constant_override("v_separation", 6)
+		for key in names:
+			var on := chosen == str(key)
+			var b: Button = g.ui.btn(str(names[key]), func(): cb.call(key))
+			b.add_theme_stylebox_override("normal", Kiosk.bar("sel" if on else "off", accent()))
+			if on:
+				b.add_theme_color_override("font_color", Color.WHITE)
+			if colours.has(key):
+				b.icon = swatch(Color(str(colours[key])))
+			if g.touch:
+				b.custom_minimum_size.y = 44
+			flow.add_child(b)
+		box.add_child(flow)
+
+	static func swatch(c: Color) -> Texture2D:
+		var img := Image.create(14, 14, false, Image.FORMAT_RGBA8)
+		img.fill(c.lightened(0.35))
+		img.fill_rect(Rect2i(1, 1, 12, 12), c)
+		return ImageTexture.create_from_image(img)
+
 	## A big action bar under the list. The first lit one carries the accept
 	## key (Enter); lit false is the outlined secondary bar.
 	func action(text: String, cb: Callable, disabled := false, tip := "", lit := true) -> Button:

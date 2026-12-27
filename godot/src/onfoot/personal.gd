@@ -16,6 +16,7 @@ const GunFeel := preload("res://src/onfoot/gun_feel.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
 const Cloth := preload("res://src/onfoot/cloth.gd")
 const Carry := preload("res://src/onfoot/carry.gd")
+const Rig := preload("res://src/onfoot/rig.gd")
 const Tumble := preload("res://src/onfoot/tumble.gd")
 
 var g
@@ -788,6 +789,9 @@ func gun_stats(gd: Dictionary) -> Dictionary:
 		base.range = float(base.range) * LM.mult(mk, "range")
 		base.spread = float(base.spread) * LM.mult(mk, "spread")
 	GunMods.apply(base, gd)
+	# whatever steadies the gun steadies it at the hip too
+	var plain := float(WEAPONS.get(str(gd.key), WEAPONS.pistol).spread)
+	base.hip = GunMods.hip_of(WEAPONS.get(str(gd.key), WEAPONS.pistol)) * (clampf(float(base.spread) / plain, 0.4, 1.5) if plain > 0.0 else 1.0)
 	if int(base.mag) >= 5:               # a couple of rounds a load stays a couple
 		base.mag = ceili(float(base.mag) * (1.0 + perk("mag")))
 	return base
@@ -938,8 +942,9 @@ func food_tex(key: String) -> Texture2D:
 ## "guns": [{key}] and "gun" (the drawn index, -1 for none). kick: how far
 ## the drawn gun has jumped back in your hands (gun_feel.gd), 0..1. spin: how
 ## far you have gone over, radians (tumble.gd: under 0 leaning back in a slide);
-## cloth is held still then.
-func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle", lk := {}, kick = 0.0, spin := 0.0):
+## cloth is held still then. joints: where every joint of you is (rig.gd), over the
+## arms of pose (a gun up, a gun low, or "idle") standing; {} to go by the pose.
+func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle", lk := {}, kick = 0.0, spin := 0.0, joints := {}):
 	if lk.is_empty() and g != null and g.get("photo") != null and g.photo.hiding_self():
 		return    # photo mode: hide yourself
 	var guns: Array = []
@@ -960,6 +965,8 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	var legs := pose
 	var act: Dictionary = Acts.parse(pose)      # something you are doing (acts.gd)
 	if not act.is_empty():
+		if not joints.is_empty():
+			act.legs = "idle"             # they go where the joints have them
 		legs = str(act.legs)
 		if str(act.tool) != "gun":
 			drawn = -1
@@ -979,6 +986,13 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		arms = ("lowp" if low_gun else "aim") if arms == "pistol" else ("low" if low_gun else "rifle")
 	else:
 		drawn = -1            # weapon down: everything on its strap
+	var one: Dictionary = {}                  # a gun in your right hand alone (rig.gd)
+	if joints.get("one", false) and act.is_empty() and arms != "" and drawn >= 0 and drawn < guns.size():
+		one = guns[drawn]
+		guns = Tumble.slung(guns, drawn)
+		drawn = -1
+		arms = ""
+		pose = "idle"
 	var bname := "vx_chr_body_" + (arms + ("" if legs == "idle" else "_" + legs) if arms != "" else pose)
 	if arms != "" and not v.has_sprite(bname):
 		bname = "vx_chr_body_" + arms
@@ -991,9 +1005,11 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		v.put("vx_chr_player_idle", p, face, 1.0, Color(0, 0, 0, 1), lift, order)
 		return
 	var from: int = v.queue.size()
-	v.begin_group()
+	if joints.is_empty():              # (joints sort themselves out)
+		v.begin_group()
 	if not bladed:
 		v.put(bname, p, face, 1.0, slot_tint(SLOT_SUIT), lift, order)
+	var marks := {from: "bodyup" if arms != "" or not act.is_empty() else "body"}
 	var low := lift             # legs and arms are posed with the body
 	if legs == "sit" or act.get("low", false):
 		lift -= SIT_DROP
@@ -1003,6 +1019,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	if lg != "":
 		var lname: String = "vx_chr_legs_%s_%s" % [lg, legs] if act.is_empty() else Acts.legs_model(act, lg)
 		if v.has_sprite(lname):
+			marks[v.queue.size()] = "legs"
 			v.put(lname, p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0005)
 	var tor := str(lk.get("torso", ""))
 	var tk := [v.get_instance_id(), "tops"]        # the feathers on your hat, the flag on your pack
@@ -1012,6 +1029,19 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	if tor != "" and spin != 0.0:
 		Tumble.torso(v, tor, p, face, slot_tint(SLOT_TORSO), lift, order, str(lk.get("pack", "")) != "")
 		v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), hands, order + 0.0012)
+	elif tor != "" and not joints.is_empty():
+		Tumble.torso(v, tor, p, face, slot_tint(SLOT_TORSO), lift, order, str(lk.get("pack", "")) != "", true)
+		var ck := [v.get_instance_id(), tor]
+		if not cloth.has(ck):
+			cloth[ck] = {}
+		var at: Vector3 = Rig.shoulders(joints, face)       # what hangs from them hangs there
+		Cloth.wear(v, cloth[ck], tor, p + Vector2(at.x, at.y), face + float(joints.get("cturn", 0.0)), 1.0, slot_tint(SLOT_TORSO), lift + at.z, order, "idle", Cloth.held(str(lk.get("pack", "")), Carry.slung(v, guns, drawn)), low, Rig.shoulders(joints, face, true) - at)
+		if not act.is_empty():             # hands busy: at a magazine
+			v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), hands, order + 0.0012)
+		else:
+			if arms == "":
+				marks[v.queue.size()] = "arms"
+			put_arms(v, tor, arms if arms != "" else "idle", p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
 	elif tor != "":
 		var ck := [v.get_instance_id(), tor]      # its cape or coat tails, swinging in this view
 		if not cloth.has(ck):
@@ -1032,14 +1062,25 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		guns = Tumble.slung(guns, drawn)
 		drawn = -1
 	var guns_at: int = v.queue.size()
-	Carry.put_guns(v, p, face, lift, order, guns, drawn, tor, pk, legs, arms if act.is_empty() else str(act.arms), 1.0, Color(0, 0, 0, 1), kick)
+	var backs := []
+	Carry.put_guns(v, p, face, lift, order, guns, drawn, tor, pk, legs, arms if act.is_empty() else str(act.arms), 1.0, Color(0, 0, 0, 1), kick, backs)
+	for i in backs:
+		marks[i] = "sling"
 	var guns_to: int = v.queue.size()
 	if not held.is_empty():
 		Carry.put_guns(v, p, face, lift, order, held, 0, tor, pk, legs, str(act.get("arms", "")), 1.0, Color(0, 0, 0, 1), kick)
+	if not one.is_empty():
+		marks[v.queue.size()] = "forer"
+		Carry.put_one(v, one, p, face, lift, order)
 	if not act.is_empty():
 		Acts.put_tool(v, act, p, face, hands, order)
-	draw_head(v, p, face, lift, order, lk, bare, own)
+	var top: int = v.queue.size()
+	draw_head(v, p, face, lift, order, lk, bare, own if joints.is_empty() else {})
+	for i in range(top, v.queue.size()):
+		marks[i] = "head"
 	v.end_group()
+	if not joints.is_empty():
+		Rig.joint(v, from, marks, p, face, low, order, joints)
 	if spin != 0.0:
 		Tumble.over(v, from, guns_at, guns_to, p, face, low, order, spin, Tumble.HIPS)
 

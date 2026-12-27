@@ -12,8 +12,8 @@ extends RefCounted
 ## at a home on the ground, prompt() is the way in at one in space. The first win
 ## there gives what the boss always drops, but nobody pays for it. From then on
 ## it is beaten: the boss stays dead and the place has changed (`after`). A
-## contract for a boss that is still at home sends you there (giants.gd make(),
-## deep_hunts.gd make()); once it is beaten they find you another, elsewhere.
+## contract for one sends you to its home (giants.gd places(), deep_hunts.gd
+## make()), and there is none once it is beaten: each dies once (once.gd).
 ## Leave it alive and it has healed when you come back. It never moves away.
 ##
 ## A row: planet (its key), and for a home on the ground `site` (a story site in
@@ -225,18 +225,19 @@ func gossip(si: int) -> Array:
 func beat(key: String):
 	if not HOMES.has(key) or beaten(key):
 		return
+	if g.once.kill(key):                          # (which comes back here)
+		return
 	find(key)
 	st().beaten[key] = float(g.S.play_time)
 	g.notify(str(HOMES[key].beaten), HOMES[key].col)
-	for hunts in [g.bhunts, g.dhunts]:            # Hedda still had it on her list
-		var o: Dictionary = hunts.st().open
-		if str(o.get("home", (o.get("hunt", {}) as Dictionary).get("home", ""))) == key:
-			hunts.st().open = {}
 
-## Where a contract for this boss, given out in system si, sends you while it is
-## still at home: true if that is where it lives.
+## It is alive, at home, and you can go there.
+func stands(key: String) -> bool:
+	return HOMES.has(key) and not beaten(key) and g.progress.planet_open(planet(key))
+
+## ... and near enough to system si for a contract on foot given out there.
 func waits(key: String, si: int) -> bool:
-	return HOMES.has(key) and not beaten(key) and g.progress.planet_open(planet(key)) and g.legacy.jumps_to(si, g.db.system_of(planet(key))) <= JUMPS
+	return stands(key) and g.legacy.jumps_to(si, g.db.system_of(planet(key))) <= JUMPS
 
 ## Terms for a giant's contract at its home (giants.gd make()).
 func terms(key: String, m: Dictionary):
