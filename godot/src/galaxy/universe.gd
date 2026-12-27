@@ -236,7 +236,7 @@ func _find_outlaw() -> int:
 	return OUTLAW_HOME if g.db.systems.size() > OUTLAW_HOME else 0
 
 var _outlaw := 0
-var _outlaw_of := Vector2i(-1, -1)      # the galaxy it was looked for in
+var _outlaw_of := Vector2i(-1, -1)      # the galaxy it was looked for in: reset it after moving the tag
 
 ## The planet whose space holds the outlaw port.
 func outlaw_wi() -> int:
