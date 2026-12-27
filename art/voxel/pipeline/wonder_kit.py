@@ -171,6 +171,32 @@ def slab(m, x0, y0, z0, x1, y1, z1, mat, r=1.0):
     m.fill((d <= r) & (Z >= z0) & (Z <= z1), mat)
 
 
+def studs(m, rx, ry, z, n, mat="bare_metal", r=0.7, off=0.0):
+    """Rivet heads in a round, rx by ry."""
+    for k in range(n):
+        t = (k + off) * TAU / n
+        m.dot(rx * math.cos(t), ry * math.sin(t), z, mat, r)
+
+
+def joints(m, on, rx, ry, n, mat="umbra_black", w=0.25, off=0.0):
+    """Upright joints in the side of something round: where its n plates or
+    stones meet."""
+    X, Y, _ = grid(m)
+    a = (np.arctan2(Y / ry, X / rx) * n / TAU + off + 0.5) % 1 - 0.5
+    m.fill(on & (np.abs(a) * TAU / n * np.hypot(X, Y) < w), mat)
+
+
+def bricks(m, on, along, rows, h, w, mats, seed=1):
+    """Courses of brick over `on`: `along` runs round or along the face, `rows`
+    up it; each brick its own tone of `mats`, the last of them the mortar."""
+    row = np.floor(rows / h)
+    c = along / w + 0.5 * (row % 2)
+    tone = (np.floor(c) * 7 + row * 13 + seed) % 11
+    m.fill(on, mats[0])
+    m.fill(on & (tone > 6), mats[1])
+    m.fill(on & ((rows % h < 0.5) | ((c % 1) * w < 0.5)), mats[-1])
+
+
 def finish(m, name):
     """Write a finer.Model of a wonder. One too big for a single sheet goes out
     in slabs the way a house does (buildkit.py save()): voxel.gd put() draws

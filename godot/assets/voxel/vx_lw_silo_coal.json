@@ -1,11 +1,12 @@
 {
  "name": "vx_lw_silo_coal",
  "voxel": 1.5,
- "w": 90,
- "h": 86,
+ "w": 160,
+ "h": 158,
  "pad": 1,
- "depth": 40,
+ "depth": 76,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

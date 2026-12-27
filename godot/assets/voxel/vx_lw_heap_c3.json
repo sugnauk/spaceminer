@@ -1,0 +1,12 @@
+{
+ "name": "vx_lw_heap_c3",
+ "voxel": 1.5,
+ "w": 44,
+ "h": 44,
+ "pad": 1,
+ "depth": 58,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

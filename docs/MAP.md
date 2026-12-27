@@ -466,6 +466,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 
 ## `onfoot/` (test groups: rework, suits, area, ground, boosts, bosses, duels, guns, blades, powers, beasts, robots, wreckers, company, crew, mates, tales)
 
+- everyday (`room.everyday`: a can from a vending machine, a bite at a food stall or cart, a seat on any bench, chair or stool; test group everyday, stills `sign_shot.gd PLACE us_vend_N us_stall_N us_sit_N`)
 - personal (gun carry; ready-made heads `HEADS`; face, hair and hat models come from `faces.py` in the voxel pipeline)
 - ground
 - gait
