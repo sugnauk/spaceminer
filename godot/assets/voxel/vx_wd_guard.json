@@ -1,11 +1,12 @@
 {
  "name": "vx_wd_guard",
  "voxel": 1.5,
- "w": 36,
- "h": 32,
+ "w": 70,
+ "h": 62,
  "pad": 1,
- "depth": 66,
+ "depth": 133,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }
