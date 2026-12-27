@@ -249,9 +249,11 @@ int cloth_vox(sampler2D tex, ivec2 c, int z, ivec4 size, int row, vec4 h0, vec4 
 	int s = int(b.x);
 	if (sy < 0 || sy >= size.y) return 0;
 	int m = 0;
-	for (int i = 0; i < 3 && m == 0; i++) {      // flying out: fill in down to the next row
-		m = vox(tex, ivec2(c.x - int(floor(dx + b.z * 0.5 * float(i) + 0.5)), sy), s, size);
-		if (abs(b.z) < 0.6) break;
+	float reach = abs(b.z);
+	for (int i = 0; i < 16 && m == 0; i++) {     // flying out: fill in down to the next row, voxel by voxel, or it tears
+		float on = min(float(i) * max(1.0, reach / 15.0), reach);
+		m = vox(tex, ivec2(c.x - int(floor(dx + sign(b.z) * on + 0.5)), sy), s, size);
+		if (reach < 0.6 || on >= reach) break;
 	}
 	return m;
 }
