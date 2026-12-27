@@ -715,7 +715,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 ## `arcade/` (test group: arcade)
 
 - arcade (`g.arcade`: the games, best scores on each machine, who plays pool where, `--arcade`)
-- spots (where machines and pool tables stand in stations and cities, `AT`)
+- spots (where machines and pool tables stand in stations, cities, outposts and hangars, `AT`, `put()`; their points on the maps)
 - machine (a machine up close: cabinet, stick and button, keys and touch)
 - swarm (Swarm Watch, shoot the bugs), rock (Loose Rock, split the asteroids), hull (Bulkhead, bat and wall), haul (Long Haul, the growing convoy)
 - pool (eight-ball: balls, rules, the opponent's shots) + pool_table (the table on the screen, pull back to shoot)
