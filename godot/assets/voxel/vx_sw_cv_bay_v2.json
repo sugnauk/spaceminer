@@ -1,0 +1,27 @@
+{
+ "name": "vx_sw_cv_bay_v2",
+ "voxel": 1.5,
+ "w": 98,
+ "h": 30,
+ "pad": 1,
+ "depth": 50,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -18.0,
+    6.75
+   ],
+   [
+    4.5,
+    6.75
+   ],
+   [
+    22.5,
+    6.75
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

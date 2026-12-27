@@ -2,11 +2,11 @@ extends RefCounted
 ## Graffiti in the walls' own blocks. The pieces (assets/graffiti.json, made by
 ## tools/blocks.py) are inks a cell, in two layers; no picture is hung. The
 ## picture goes into a copy of a house's own voxels, on a stretch of blind wall
-## that takes the place of the windows there, and on a terrace or hall wall
-## into a course of painted blockwork. The writing, runs and overspray lie over
-## it in cells half as wide, a skin one cell thick with nothing between. So the
-## paint is as coarse as the wall, follows its corners and joints, and takes
-## the light and the shadows of the place.
+## that takes the place of the windows there. On a terrace or hall wall there is
+## nothing but paint: a skin one cell thick that lies on the wall that is there,
+## in and out with its panels and frames. The writing, runs and overspray lie
+## over it in cells half as wide. So the paint is as coarse as the wall, follows
+## its corners and joints, and takes the light and the shadows of the place.
 ##
 ## house() and wall() give what to put where; art/adverts.gd model() comes here
 ## for the models.
@@ -17,7 +17,12 @@ const FILE := "res://assets/graffiti.json"
 const INK := 192                 # voxlib.py BOOK0
 const BOOK := 18                 # voxlib.py BOOK_NO["spray"]
 const FINE := 0.5                # blocks of a terrace or hall wall, in voxels
-const RIM := Vector2i(6, 5)      # what a wall's blockwork is wider and taller than its piece
+const U := FINE * 1.5            # and in world units
+const RIM := Vector2i(4, 4)      # bare wall round a piece
+const RELIEF := 4                # blocks a wall may stand out or in under a piece
+const LIGHT := 0.53              # a wall paler than this gets dark writing
+const PALE := [69, 70, 71, 72, 79, 80, 83, 86, 87, 90, 94, 95]      # tools/blocks.py: letters of the inks too light for that
+const STRONG := [76, 88, 91, 85]      # and of red, blue, violet and teal
 const FRONT := Vector2(76, 56)     # the room on a house, cells
 const ALONG := Vector2(106, 41)    # and on a wall one level high
 const FOOT := 4                  # cells between a house's foot and the piece on it
@@ -76,9 +81,81 @@ static func _over(pic: String, fine: float, y: float, lift: float) -> Array:
 	var x := size(pic).x * fine * 0.75            # half of a half: it has twice the cells
 	return [0, 1].map(func(i): return {"name": "vx_ad#hand#%s#%s#%d" % [pic, fine, i], "off": Vector2((i * 2 - 1) * x, y), "lift": lift})
 
-## The same on a stretch of blockwork: [{name, off, lift}, ...].
-static func wall(pic: String, of := "stone") -> Array:
-	return [{"name": "vx_ad#course#%s#%s" % [pic, of], "off": Vector2.ZERO, "lift": 0.0}] + _over(pic, FINE * 0.5, 2.4, 2.0 * FINE * 1.5)
+static var walls := {}           # key -> what a wall is made of behind a piece: [[model, its left, its foot, its middle's depth], ...], from the piece's lower left corner
+
+## The same on a wall that is there: [{name, off, lift, over (drawn after
+## the wall)}, ...]. behind: what
+## stands there, as in `walls`; none: a flat wall.
+static func wall(pic: String, behind := []) -> Array:
+	var key := "flat"
+	if not behind.is_empty():
+		key = str(hash([size(pic), behind]))
+		if not walls.has(key):
+			walls[key] = _relief(size(pic), behind)
+	var on: Dictionary = walls.get(key, {})
+	var c := size(pic)
+	return range(2, -1, -1).map(func(i):         # the picture, then the writing's halves
+		var f := FINE if i == 2 else FINE * 0.5
+		var deep: float = float(on.get("y", 0.0)) + (float(on.get("most", 0)) * U + f * 1.5) * 0.5
+		return {"name": "vx_ad#skin#%s#%s#%d" % [pic, key, i], "off": Vector2(0.0 if i == 2 else (i * 2 - 1) * c.x * U * 0.25, deep), "lift": U * 2.0, "over": 0.0 if i == 2 else 0.1})
+
+## How far each place of a wall stands out, in blocks: {out (a byte a cell, rows
+## from the foot up), y (of nought, world units), most, light (a pale
+## wall)}; {} if it can't be read
+## (headless).
+static func _relief(n: Vector2i, behind: Array) -> Dictionary:
+	var far := PackedFloat32Array()
+	far.resize(n.x * n.y)
+	far.fill(-999.0)
+	var made := {}
+	var all_ := 0
+	var tones: Image = null
+	for b in behind:
+		var f := FileAccess.open(DIR + str(b[0]) + ".json", FileAccess.READ)
+		var im: Image = Packed.source(DIR + str(b[0]) + ".png") if f != null else null
+		if im == null or im.is_empty():
+			return {}
+		var man: Dictionary = JSON.parse_string(f.get_as_text())
+		im.convert(Image.FORMAT_RGBA8)
+		var px := im.get_data()
+		var w := int(man.w)
+		var h := int(man.h)
+		var tw := im.get_width()
+		var u := 1.5 * float(man.get("fine", 1.0))
+		for x in range(n.x):
+			var cx := floori(((x + 0.5) * U - float(b[1])) / u + w * 0.5)
+			if cx < 0 or cx >= w:
+				continue
+			for up in range(n.y):
+				var cz := floori(((up + 0.5) * U - float(b[2])) / u)
+				if cz < 0 or cz >= int(man.depth):
+					continue
+				for y in range(h - 1, -1, -1):
+					if px[(y * tw + cx + w * (1 + cz)) * 4 + 3] > 127:
+						made[px[(y * tw + cx + w * (1 + cz)) * 4]] = int(made.get(px[(y * tw + cx + w * (1 + cz)) * 4], 0)) + 1
+						far[up * n.x + x] = maxf(far[up * n.x + x], float(b[3]) + (y + 1 - h * 0.5) * u)
+						break
+		if tones == null:
+			tones = Packed.source(DIR + "palette.png").get_region(Rect2i(0, 0, 256, 1))
+	var count := {}
+	var light := 0.0
+	for i in made:
+		light += tones.get_pixel(i, 0).get_luminance() * int(made[i])
+		all_ += int(made[i])
+	for v in far:
+		if v > -900.0:
+			count[v] = int(count.get(v, 0)) + 1
+	if count.is_empty():
+		return {}
+	var face: float = _most_of(count)
+	var out := PackedByteArray()
+	out.resize(far.size())
+	for i in range(far.size()):
+		out[i] = clampi(roundi((far[i] - face) / U), -RELIEF, RELIEF) + RELIEF if far[i] > -900.0 else RELIEF
+	return {"out": out, "y": face - RELIEF * U, "most": RELIEF * 2, "light": light / maxi(all_, 1) > LIGHT}
+
+static func _most_of(count: Dictionary) -> float:
+	return count.keys().reduce(func(a, b): return a if count[a] > count[b] else b, count.keys()[0])
 
 static func model(nm: String):
 	var pic := nm.get_slice("#", 2)
@@ -87,7 +164,7 @@ static func model(nm: String):
 	var s = null
 	match nm.get_slice("#", 1):
 		"house": s = fronts.get(nm)
-		"course": s = _sheet(pic, nm.get_slice("#", 3))
+		"skin": s = _hand(pic, FINE if nm.ends_with("#2") else FINE * 0.5, int(nm.get_slice("#", 4)), walls.get(nm.get_slice("#", 3), {}))
 		"ground": s = _flat(pic)
 		"hand": s = _hand(pic, float(nm.get_slice("#", 3)), int(nm.get_slice("#", 4)))
 	if s != null:
@@ -100,11 +177,6 @@ static func _ink(rows: Array, x: int, up: int) -> int:
 		return -1
 	var c := str(rows[y]).unicode_at(x)
 	return INK + c - 65 if c != 46 else -1
-
-## A bare cell of blockwork: courses of long blocks, each course shifted.
-static func _brick(look: String, x: int, z: int) -> int:
-	var c: Array = WALLS.get(look, WALLS.stone)
-	return c[1] if z % JOINT == 0 or (x + (z / JOINT % 2) * 9) % 18 == 0 else c[0]
 
 static func _most(count: Dictionary) -> int:
 	return count.keys().reduce(func(a, b): return a if count[a] > count[b] else b, count.keys()[0]) if not count.is_empty() else 0
@@ -194,42 +266,18 @@ static func _house(host: String, pic: String) -> Dictionary:
 	from.tex = Packed.of(Image.create_from_data(tw, h, false, Image.FORMAT_RGBA8, px), w, h, d)
 	return from
 
-static func _sheet(pic: String, look: String) -> Dictionary:
-	var rows: Array = all()[pic][0]
-	var n := size(pic)
-	var w := n.x + RIM.x
-	var h := 5
-	var d := n.y + RIM.y
-	var tw := w * (1 + d)
-	var px := PackedByteArray()
-	px.resize(tw * h * 4)
-	for x in range(1, w - 1):
-		var edge: bool = x == 1 or x == w - 2
-		for y in range(1, 4):
-			for z in range(d):
-				var rim: bool = edge or z == 0 or z >= d - 1
-				if y == 3 and not rim:
-					continue
-				var ink := _ink(rows, x - 3, z - 2) if not rim else -1
-				var i := (y * tw + x + w * (1 + z)) * 4
-				px[i] = ink if ink >= 0 else (WALLS.get(look, WALLS.stone)[1] if rim else _brick(look, x, z))
-				px[i + 3] = 255
-			var t := (y * tw + x) * 4
-			px[t] = d
-			px[t + 1] = WALLS.get(look, WALLS.stone)[1]
-			px[t + 3] = 255
-	px[3] = BOOK
-	return {"w": w, "h": h, "depth": d, "pad": 1, "fine": FINE, "voxel": 1.5, "volume_atlas": true, "anchors": {}, "parts": {},
-		"tex": Packed.of(Image.create_from_data(tw, h, false, Image.FORMAT_RGBA8, px), w, h, d)}
-
 ## One layer as a skin a cell thick, open between: part 0 or 1 is half of the
-## writing, 2 the picture.
-static func _hand(pic: String, fine: float, part: int) -> Dictionary:
+## writing, 2 the picture. on: the wall it follows (_relief()).
+static func _hand(pic: String, fine: float, part: int, on := {}) -> Dictionary:
 	var rows: Array = all()[pic][1 if part < 2 else 0]
-	var n := str(rows[0]).length() / (2 if part < 2 else 1)
+	if part < 2 and on.get("light", false):
+		rows = _dark(rows, all()[pic][0])
+	var k := 2 if part < 2 else 1       # its cells to one of the wall's
+	var n := str(rows[0]).length() / k
+	var across := size(pic).x
 	var from := n * (part % 2)
 	var w := n + 2
-	var h := 3
+	var h := 3 + int(on.get("most", 0)) * k
 	var d := rows.size()
 	var tw := w * (1 + d)
 	var px := PackedByteArray()
@@ -239,16 +287,34 @@ static func _hand(pic: String, fine: float, part: int) -> Dictionary:
 			var ink := _ink(rows, x - 1 + from, up)
 			if ink < 0:
 				continue
-			var i := (tw + x + w * (1 + up)) * 4
-			px[i] = ink
-			px[i + 3] = 255
-			var t := (tw + x) * 4
-			px[t] = up + 1
-			px[t + 1] = ink
-			px[t + 3] = 255
+			var c := (up / k) * across + (x - 1 + from) / k
+			var y0 := 1 + (int(on.out[c]) * k if not on.is_empty() else 0)
+			var y1 := y0
+			if not on.is_empty() and up % k == 0 and up > 0:      # and on top of a ledge below it
+				y1 = maxi(y0, int(on.out[c - across]) * k)
+			for y in range(y0, y1 + 1):
+				var i := (y * tw + x + w * (1 + up)) * 4
+				px[i] = ink
+				px[i + 3] = 255
+				var t := (y * tw + x) * 4
+				px[t] = up + 1
+				px[t + 1] = ink
+				px[t + 3] = 255
 	px[3] = BOOK
 	return {"w": w, "h": h, "depth": d, "pad": 1, "fine": fine, "voxel": 1.5, "volume_atlas": true, "clear": true, "anchors": {}, "parts": {},
 		"tex": Packed.of(Image.create_from_data(tw, h, false, Image.FORMAT_RGBA8, px), w, h, d)}
+
+## Writing for a pale wall: what is too light to read on it is in a strong
+## colour, the one the piece has least of.
+static func _dark(rows: Array, picture: Array) -> Array:
+	var all_ := "".join(picture) + "".join(rows)
+	var ink: int = STRONG.reduce(func(a, b): return b if all_.count(String.chr(b)) < all_.count(String.chr(a)) else a)
+	return rows.map(func(r):
+		var row: PackedByteArray = str(r).to_ascii_buffer()
+		for x in range(row.size()):
+			if PALE.has(row[x]):
+				row[x] = ink
+		return row.get_string_from_ascii())
 
 ## Both layers flat on the ground, one cell thick.
 static func _flat(pic: String) -> Dictionary:
