@@ -5,7 +5,8 @@ extends RefCounted
 ## Models: art/voxel/pipeline/site_walls.py (vx_sw_*).
 ##
 ##   site(s, look)  a mission site (site_depth.gd, before its pillars)
-##   hall(room)     a station deck (deck_room.gd, once everything is in)
+##   hall(room)     a station deck (deck_room.gd, once everything is in); walls
+##                  of one or two tiles have pieces of their own (_steps())
 ##
 ## A wall only grows where no floor lies close behind it, and a bay only goes
 ## where nothing tall stands or hangs in front of it.
@@ -18,6 +19,8 @@ const V := 1.5
 const LOOKS := ["ds", "fc", "bk", "op", "cv"]
 const BAYS := 3
 const HALLS := 4
+const WINDOW := 1               # which of them is a window (art/room_life.gd has the sun through it)
+const STEPS := 5                # pieces for walls of one and two tiles (the first four are the bays' subjects)
 const WIDE := 3                 # tiles
 const BEHIND := 3               # rows behind a wall that must be free of floor
 const CROWN_Z := 13.0 * V       # a plain site wall's height
@@ -157,16 +160,44 @@ static func hall(room):
 				last = k
 				for i in range(WIDE):
 					gone[l[x + i]] = true
-				put.append(["vx_sw_hall_bay" + _suf(k), p, z, l[x][3]])
+				put.append(["vx_sw_hall_bay" + _suf(k), p, z, l[x][3], k])
 				next = x + WIDE + 2 + Vary.cell_hash(x, key.x, 71) % 3
+		for key: Vector2i in row:
+			_steps(room, others, key, row[key], gone, put)
 		room.props[f] = room.props[f].filter(func(pr): return not gone.has(pr))
 		room.bf = f
 		for q in put:
 			room.add_prop(q[0], q[1], q[3], 0.0, Vector2.ZERO, q[2])
 
-## Nothing tall stands or hangs before a stretch of wall.
-static func _clear(room, others: Array, p: Vector2, z: float) -> bool:
-	var box := Rect2(p - Vector2(WIDE * T * 0.5 - 3.0, 10), Vector2(WIDE * T - 6.0, 34))
+## Walls of one or two tiles, where a round deck goes in steps: a piece of their
+## own width on most, no two alike side by side.
+static func _steps(room, others: Array, key: Vector2i, l: Dictionary, gone: Dictionary, put: Array):
+	for x: int in l:
+		if l.has(x - 1) or l.has(x + 2):
+			continue
+		var n := 2 if l.has(x + 1) else 1
+		if Vary.cell_hash(x, key.x, 87) % 100 < (20 if n == 2 else 40):
+			continue
+		var p := Vector2((x + n * 0.5) * T, key.x * 0.5)
+		var z := key.y * 0.5
+		if not _clear(room, others, p, z, n):
+			continue
+		var k := Vary.cell_hash(x, key.x, 89) % STEPS
+		var near: Array = put.filter(func(q): return (q[1] as Vector2).distance_to(p) < 4.5 * T).map(func(q): return int(q[4]))
+		if range(n).any(func(i): return str(l[x + i][0]).contains("_window")):
+			k = WINDOW               # the sun still falls in where it did
+		else:
+			for i in range(STEPS):
+				if not near.has(k) and k != WINDOW:
+					break
+				k = (k + 1) % STEPS
+		for i in range(n):
+			gone[l[x + i]] = true
+		put.append(["vx_sw_hall_%s%s" % ["nook" if n == 1 else "pair", _suf(k)], p, z, l[x][3], k])
+
+## Nothing tall stands or hangs before a stretch of wall, `n` tiles of it.
+static func _clear(room, others: Array, p: Vector2, z: float, n := WIDE) -> bool:
+	var box := Rect2(p - Vector2(n * T * 0.5 - 3.0, 10), Vector2(n * T - 6.0, 34))
 	for pr in others:
 		var q: Vector2 = pr[1]
 		if absf(q.x - p.x) > 160.0 or absf(q.y - p.y) > 160.0:
