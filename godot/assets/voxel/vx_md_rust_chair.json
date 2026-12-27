@@ -1,11 +1,12 @@
 {
  "name": "vx_md_rust_chair",
  "voxel": 1.5,
- "w": 26,
- "h": 26,
+ "w": 42,
+ "h": 48,
  "pad": 1,
- "depth": 36,
+ "depth": 72,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

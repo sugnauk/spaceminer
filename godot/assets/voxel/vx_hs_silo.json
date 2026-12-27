@@ -1,11 +1,12 @@
 {
  "name": "vx_hs_silo",
  "voxel": 1.5,
- "w": 36,
- "h": 36,
+ "w": 70,
+ "h": 70,
  "pad": 1,
- "depth": 50,
+ "depth": 98,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

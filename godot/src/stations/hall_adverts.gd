@@ -16,6 +16,8 @@ const Picks := preload("res://src/art/ad_picks.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const WallPaint := preload("res://src/art/wall_paint.gd")
 const Grid := preload("res://src/stations/deck_grid.gd")
+const DeckSlants := preload("res://src/stations/deck_slants.gd")
+const Slant := preload("res://src/art/slant.gd")
 const T := 24.0
 const HALF := {"wall": 35.0, "banner": 19.0, "tag": 43.0, "poster": 15.0, "tv": 31.0, "art": 31.0}
 const SCREEN := "vx_int_screen"
@@ -45,6 +47,7 @@ var rng := RandomNumberGenerator.new()
 var turn := 0
 var deeds: Array = []            # murals still to hang in a criminal base
 var gone := 0                   # the dead who have their candles
+var lean := Vector3.ZERO        # the slanted wall being hung: its west end (world units) and slope; all else counts as if it ran straight
 var track: Array = []            # points along the tube
 
 func _init(r):
@@ -164,7 +167,7 @@ func _pick(w: float) -> Array:
 func _taken(f: int, x0: float, x1: float, y: float) -> Array:
 	var out: Array = []
 	for pr in room.props[f]:
-		var p: Vector2 = pr[1]
+		var p := _straight(pr[1])
 		if p.x > x0 - 60.0 and p.x < x1 + 60.0 and p.y > y - 14.0 and p.y < y + 34.0 and not (str(pr[0]).contains("wall") or str(pr[0]).contains("rail") or str(pr[0]).contains("deck_front")):
 			var half: float = 34.0 if not str(pr[0]).contains("#skin#") else HALF.tag
 			out.append(Vector2(p.x - half, p.x + half))
@@ -172,11 +175,11 @@ func _taken(f: int, x0: float, x1: float, y: float) -> Array:
 		if track.is_empty():
 			for i in range(int(float(room.loop) / 30.0)):
 				track.append(room.along(i * 30.0, 0.0)[0])
-		for q: Vector2 in track:
+		for q: Vector2 in track.map(_straight):
 			if q.x > x0 - 60.0 and q.x < x1 + 60.0 and absf(q.y - y) < 150.0:
 				out.append(Vector2(q.x - 45.0, q.x + 45.0))
 	for l in room.lifts:
-		if int(l.fl) == f and absf(l.p.y - y) < 130.0:
+		if int(l.fl) == f and absf(_straight(l.p).y - y) < 130.0:
 			out.append(Vector2(l.p.x - 60.0, l.p.x + 60.0))
 	for z in range(Items.ZONES.size()):
 		if room.zone_open(z) and room.zone_floor(z) == f:
@@ -230,8 +233,8 @@ func _spray(f: int, p: Vector2, z: float, space: Vector2):
 	var tiles := {}                  # x -> its prop
 	for l in [room.props[f], room.statics[f]]:
 		for pr in l:
-			var q: Vector2 = pr[1]
-			if absf(q.x - p.x) < ASIDE and q.y <= p.y and q.y > p.y - 10.0 and float(pr[4]) < z + 1.0 and float(pr[4]) > z - 6.0 and _paintable(str(pr[0])):
+			var q := _straight(pr[1])
+			if absf(q.x - p.x) < ASIDE and q.y <= p.y and q.y > p.y - 10.0 and float(pr[4]) < z + 1.0 and float(pr[4]) > z - 6.0 and _paintable(Slant.host(str(pr[0]))) and (lean == Vector3.ZERO or str(pr[0]).begins_with(Slant.PRE)):
 				tiles[roundi(q.x)] = pr
 	var at := _bare(f, tiles, p, wide)
 	if at == INF:
@@ -243,11 +246,12 @@ func _spray(f: int, p: Vector2, z: float, space: Vector2):
 		if absf(x - p.x) >= (wide + T) * 0.5:
 			continue
 		var pr: Array = tiles[x]
-		var nm := str(pr[0])
+		var nm := Slant.host(str(pr[0]))
 		if nm.begins_with(BACK):
 			var kit := nm.get_slice("_", nm.get_slice_count("_") - 1)
-			pr[0] = BACK + "_" + kit if kit != "window" and kit != "back" and not kit.begins_with("v") else BACK
-		behind.append([str(pr[0]), pr[1].x - left, float(pr[4]) - z - WallPaint.U * 2.0, pr[1].y - p.y])
+			nm = BACK + "_" + kit if kit != "window" and kit != "back" and not kit.begins_with("v") else BACK
+			pr[0] = nm if lean == Vector3.ZERO else Slant.lean(nm, lean.z)
+		behind.append([nm, pr[1].x - left, float(pr[4]) - z - WallPaint.U * 2.0, _straight(pr[1]).y - p.y])
 	for w in WallPaint.wall(b.pic, behind):
 		room.props[f].append([w.name, p + w.off, 0.0, room.HALL_SLOT, z + w.lift, p.y + w.over, 1.0])
 
@@ -277,6 +281,48 @@ func _bare(f: int, tiles: Dictionary, p: Vector2, wide: float) -> float:
 				best = c
 	return best
 
+func _straight(p: Vector2) -> Vector2:
+	return p - Vector2(0, (p.x - lean.x) * lean.z)
+
+## Along slanted walls that run on in one line: hung as on a straight one, then
+## turned the way the wall runs. Paint leans with it, a tile at a time, so that
+## who stands before the wall stands before the paint too.
+func _slanted(f: int, run: Array):
+	var n: int = run.back().x + run.back().n - run[0].x
+	if n < 2:
+		return
+	var a: Vector2 = room.at(f, run[0].x, run[0].y0)
+	lean = Vector3(a.x, a.y, run[0].slope)
+	var from: int = room.props[f].size()
+	var lit: int = room.lamps[f].size()
+	_along(f, a.x + 4.0, a.x + n * T - 4.0, a.y + FACE - 4.5, run[0].z, GAP if kind != "den" else 90.0)
+	var new: Array = room.props[f].slice(from)
+	room.props[f].resize(from)
+	for pr in new:
+		if str(pr[0]).begins_with("vx_ad#skin#"):
+			_lean_paint(f, pr, a)
+			continue
+		pr[1].y += (pr[1].x - lean.x) * lean.z
+		pr[2] = atan(lean.z)
+		pr[5] = pr[1].y
+		room.props[f].append(pr)
+	for i in range(lit, room.lamps[f].size()):
+		room.lamps[f][i].y += (room.lamps[f][i].x - lean.x) * lean.z
+	lean = Vector3.ZERO
+
+func _lean_paint(f: int, pr: Array, a: Vector2):
+	var s = room.vox.sprite(pr[0])
+	if s == null:
+		return
+	var u: float = 1.5 * float(s.get("fine", 1.0))
+	var x0: float = pr[1].x - float(s.w) * u * 0.5
+	var n := roundi(T / u)
+	for i in range(floori((x0 - a.x) / T), ceili((x0 + float(s.w) * u - a.x) / T)):
+		var c := roundi((a.x + i * T - x0) / u)
+		var mid := x0 + (c + n * 0.5) * u
+		var p := Vector2(mid, pr[1].y + (mid - lean.x) * lean.z)
+		room.props[f].append([Slant.lean(pr[0], lean.z, c, n), p, 0.0, pr[3], pr[4], a.y - 4.5 + minf(i * lean.z, (i + 1) * lean.z) * T + 0.2 + (float(pr[5]) - float(pr[1].y)), 1.0])
+
 ## The back walls of a deck of any shape, and the fronts of the houses on it.
 func _walls(f: int):
 	var runs := {}
@@ -292,6 +338,9 @@ func _walls(f: int):
 		if n >= 2:
 			var a: Vector2 = room.at(f, c.x, c.y)
 			_along(f, a.x + 4.0, a.x + n * T - 4.0, a.y + FACE - 4.5, float(runs[c]), GAP if kind != "den" else 90.0)
+	if room.get("cuts") != null and f < room.cuts.size():
+		for r in DeckSlants.runs(room.cuts[f]):
+			_slanted(f, r)
 	if f != 0 or room.get("house_fronts") == null:
 		return
 	var big: Array = room.ads.fronts() if room.ads != null else []

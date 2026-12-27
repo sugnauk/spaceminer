@@ -405,7 +405,9 @@ func _live(h: Dictionary, f: Dictionary, me: Vector2, fast: bool, dt: float):
 		f.from = me
 	if float(f.scare) > 0.0:
 		var from: Vector2 = f.get("from", me)
-		var hole := _hole(f, from)
+		var hole: Vector2 = g.gentle.shelter(f, from)      # behind a turtle, if one is near
+		if hole == Vector2.INF:
+			hole = _hole(f, from)
 		if hole != Vector2.INF:
 			# round the back of a rock, and still until it is quiet
 			_swim(f, hole, 3.0 if (f.p as Vector2).distance_to(hole) > 22.0 else 0.3, dt)
@@ -413,7 +415,7 @@ func _live(h: Dictionary, f: Dictionary, me: Vector2, fast: bool, dt: float):
 		var away: Vector2 = (f.p as Vector2) - from
 		_swim(f, (f.p as Vector2) + (away.normalized() if away.length() > 1.0 else Vector2.RIGHT) * 200.0, 3.0 if tm != "old" else 1.0, dt)
 		return
-	if tm == "hunter" and off < 150.0 and not (str(d.water) == "veil" and g.bonds.deeds.sung()):
+	if tm == "hunter" and off < 150.0 and not (str(d.water) == "veil" and g.bonds.deeds.sung()) and not g.gentle.calm(f.p):
 		f.near = float(f.near) + dt
 		if float(f.near) > LINGER:
 			f.near = 0.0
@@ -426,10 +428,13 @@ func _live(h: Dictionary, f: Dictionary, me: Vector2, fast: bool, dt: float):
 		f.t = rng.randf_range(2.0, 6.0)
 		f.erase("prey")
 		f.erase("graze")
+		f.erase("friend")
 		f.goal = (h.p as Vector2) + Vector2.from_angle(rng.randf() * TAU) * HERD_R * sqrt(rng.randf()) * (1.6 if tm == "old" else 1.0)
 		if still > 3.0 and off < 420.0 and tm in ["shy", "stout"] and rng.randf() < 0.45:
 			f.goal = me + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(60.0, 100.0)      # a look at you
 			f.t = 9.0
+		elif int(d.rank) < 2 and tm == "shy" and g.gentle.join(f, h.p):
+			f.t = rng.randf_range(8.0, 16.0)
 		elif int(d.rank) == 2 and not d.has("still") and rng.randf() < 0.4:
 			var small: Array = h.list.filter(func(q): return int(Data.KINDS[q.k].rank) == 0)
 			if not small.is_empty():
@@ -452,7 +457,10 @@ func _live(h: Dictionary, f: Dictionary, me: Vector2, fast: bool, dt: float):
 			f.scare = 0.0
 			f.t = 1.5
 			f.goal = (f.p as Vector2) + Vector2.from_angle(f.a) * 200.0
-	if f.has("graze"):
+	if f.has("friend"):
+		f.goal = g.gentle.beside(f)
+		pace = clampf((f.p as Vector2).distance_to(f.goal) / 50.0, 0.3, 2.4)
+	elif f.has("graze"):
 		var r: Dictionary = f.graze        # nose to the stone, picking at it
 		f.goal = r.p
 		if (f.p as Vector2).distance_to(r.p) < float(r.size) + half(f).x + 10.0:
@@ -922,7 +930,7 @@ func take(b: Dictionary):
 			got.append("%d %s" % [a + p, str(lo.LOOT[k].name).to_lower()])
 	g.audio.play("collect", Vector2.ZERO)
 	if not got.is_empty():
-		g.notify("%s: %s%s" % [str(Data.KINDS[b.k].name), ", ".join(got), ". A clean kill" if b.clean and int(Data.KINDS[b.k].rank) > 0 else ""], Color("#8fe07a"))
+		g.notify("%s: %s%s" % [str(b.name) if b.has("name") else str(Data.KINDS[b.k].name), ", ".join(got), ". A clean kill" if b.clean and int(Data.KINDS[b.k].rank) > 0 else ""], Color("#8fe07a"))
 	if lost > 0:
 		g.notify("Your lockers are full: %d left behind. Sell or craft with what you have" % lost, Color("#ffb347"))
 

@@ -1,0 +1,12 @@
+{
+ "name": "vx_lw_engine_c1",
+ "voxel": 1.5,
+ "w": 42,
+ "h": 92,
+ "pad": 1,
+ "depth": 91,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}
