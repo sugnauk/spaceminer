@@ -490,6 +490,7 @@ func step(dt: float, docked: bool):
 		for c in on:
 			g.bonds.flew(c, d)
 	g.bonds.step()
+	g.casino.night.step(docked)
 	for c in list().duplicate():
 		if (c.pod as Dictionary).is_empty():
 			if float(c.hurt) > 0.0:

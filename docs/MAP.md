@@ -232,7 +232,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `stations/kith_desk.gd` (stills: `tools/kith_shot.gd`)
 - crowd life in `station_crowd.gd`
 - what crowds say about you in `crowd_talk.gd`
-- their days in `routines.gd` + `day_shift.gd`
+- their days in `routines.gd` + `day_shift.gd`; decks that are no station (casino, criminal bases, freight line, motherships): `deck_day.gd`
 - `art/voxel/pipeline/fine_oruun.py` (their ships Cantor and Chorale), `ship_decks_oruun.py` + `stations/ship_decks_oruun.gd` (inside them); in traffic through `factions/kith_ships.gd`
 
 ## The Thessil
@@ -714,6 +714,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - orbit (roulette), redline (blackjack), meteors (craps), reels (slots): the rules alone, no scene
 - table (what every game has: the room, the cloth, dealer, your hand, chips, credits, buttons, touch) + orbit_table, redline_table, meteors_table, reels_table
 - the games are played at their tables in the hall (`stations/casino_deck` `play_at()`); chips, dice, ball, lever: `art/voxel/pipeline/casino_bits.py`
+- night_out (`g.casino.night`: the captain at the tables today, crew who ask to go); home_reels (the reel machine you can buy, on tokens)
+- its guests `stations/casino_crowd`, their hours `stations/deck_day` (kind `casino`), music `house` in `tools/score_places.py`
 - space (`g.casino.space`: where the Perihelion hangs in Ember Verge, its dock, lights and guests)
 - aboard: `stations/casino_deck` + `casino_plans`; models `art/voxel/pipeline/casino.py` (hall), `casino_out.py` (from space); stills `godot/tools/casino_table_shot.gd` (tables), `casino_shot.gd` (hall), `space_tour.gd` stops `casino`, `casino_quay`
 

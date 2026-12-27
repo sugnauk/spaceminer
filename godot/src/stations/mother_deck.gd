@@ -75,7 +75,7 @@ func make_plan() -> Dictionary:
 func make_crowd(seed_: int):
 	var c = super(seed_)
 	c.guard_model = GUARDS[fac]
-	return c
+	return keep_hours(c, "mother") if fac != "vharr" else c        # the Swarm never sleeps
 
 func shop_sign(z: int) -> Array:
 	return SIGNS[fac].get(str(Items.ZONES[z].id), super(z))
