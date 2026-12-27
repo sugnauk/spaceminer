@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.384.1 (2026-12-27)
+
+- Arcade machines, pool tables and Broadside tables are on the map of every place that has them, in a list called Games. Pick one and the route takes you there
+- The four arcade cabinets at Gallows Rock work now, and so do the ones in colony and Syndicate hangars
+- Seven more stations and five more cities have an arcade machine or a pool table, and two outposts have their first
+
 ## v0.384.0 (2026-12-27)
 
 - Small moving parts inside ships and rooms, such as steam, seats and machine heads, are lit like the things around them again instead of nearly black.
