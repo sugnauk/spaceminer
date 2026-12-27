@@ -9,7 +9,7 @@ grown over its brow from all it has run down.
     ram_0..2   the bone: whole, cracked, broken
     vein_0..2  the three clusters of great stars on its left side, the ones to
                shoot (the right is the same, mirrored); vein_<n>_x burnt out, _g gold: open
-    fin, fluke its flipper (left, mirrored for the right) and its tail
+    fin, fluke its flipper (left, mirrored for the right) and its tail; stock joins that to the trunk
     spear, cord, float   a harpoon, a length of its line, and what the line ends in
     rock_0..2  stone adrift
     bit_0..1   chips of bone; rag_0..1 of hide
@@ -117,6 +117,9 @@ class Part(V.Model):
         d = (self.S - a[0] - t * v[0]) ** 2 + (self.Y - a[1] - t * v[1]) ** 2 + (self.Z - a[2] - t * v[2]) ** 2
         rr = r if r2 is None else r + (r2 - r) * t
         self.put(d < rr * rr, mat)
+
+
+END = HEAD + SEG * 8                                   # where its tail is hinged
 
 
 def girth(s):
@@ -507,10 +510,31 @@ def fluke():
     th = (8.0 - 5.6 * v) * np.sqrt(np.clip(1 - np.abs(half) ** 2.6, 0, 1)) + 0.5
     z = m.Z - 3 * np.sin(v * 3.0)
     m.put((u < 1) & (np.abs(half) < 1) & (np.abs(z) < th), HIDE)
-    # the stock that runs into it
-    r_ = np.clip((60 - m.S) / 60, 0, 1) ** 0.6
-    m.put((m.S > 1) & (m.S < 58) & ((m.Y / (15 * r_ + 0.1)) ** 2 + (m.Z / (12 * r_ + 0.1)) ** 2 < 1), HIDE)
     blade(m, u, half, z, 91)
+    return m
+
+
+def stock():
+    """What joins its tail to its trunk: as thick as the trunk ends, thinning into the middle of
+    the flukes. S 0 is their hinge; short of it a round end turns inside the trunk."""
+    m = Part(88, 46, 50, 25.0, 23)
+    w0, t0 = (float(x) for x in girth(END - 6.0))
+    f = np.clip(m.S / 60.0, 0, 1)
+    ease = f * f * (3 - 2 * f)
+    inside = np.sqrt(np.clip(1 - (np.clip(-m.S, 0, 99) / 17.0) ** 2, 0, 1))
+    tip = np.sqrt(np.clip((66 - m.S) / 30.0, 0, 1))
+    wy = (w0 * (1 - 0.42 * ease) + 0.6 * np.sin(m.S * 0.4) * f) * inside * tip
+    wz = (t0 * (1 - 0.66 * ease)) * inside * tip
+    z = np.where(m.Z > 0, m.Z, m.Z / 0.90)
+    q = np.abs(m.Y / np.maximum(wy, 0.3)) ** 2.25 + np.abs(z / np.maximum(wz, 0.3)) ** 2.25
+    m.put((q < 1) & (m.S > -17) & (m.S < 66), HIDE)
+    A = np.abs(np.arctan2(m.Y / w0, z / t0))
+    n, fine = m.noise(12, 95, 2), m.noise(3.0, 96)
+    m.tint(n < 0.42, HIDE2)
+    under = A + (n - 0.5) * 0.7 - 0.9 * f                            # its pale underside runs out here
+    m.tint(under > 1.92, BELLY2)
+    m.tint(under > 2.08, BELLY)
+    m.tint(A + (n - 0.5) * 0.9 + (fine - 0.5) * 0.35 - 1.2 * f < 1.66, NIGHT)
     return m
 
 
@@ -594,7 +618,7 @@ def rag(k):
 
 
 PARTS = {"seg_%d" % i: (lambda i=i: seg(i)) for i in range(SEGS)}
-PARTS.update({"head": head, "jaw": jaw, "fin": fin, "fluke": fluke, "spear": spear, "cord": cord, "float": float_})
+PARTS.update({"head": head, "jaw": jaw, "fin": fin, "fluke": fluke, "stock": stock, "spear": spear, "cord": cord, "float": float_})
 PARTS.update({"ram_%d" % k: (lambda k=k: ram(k)) for k in range(3)})
 PARTS.update({"vein_%d" % k: (lambda k=k: vein(k)) for k in range(3)})
 PARTS.update({"vein_%d_x" % k: (lambda k=k: vein(k, True)) for k in range(3)})
@@ -623,7 +647,7 @@ def main():
         m = make()
         drop_scraps(m.g)
         m.book = "oldram"
-        if n.split("_")[0] in ("seg", "head", "ram", "jaw", "fin", "fluke"):
+        if n.split("_")[0] in ("seg", "head", "ram", "jaw", "fin", "fluke", "stock"):
             m.extra["true_shade"] = True
         for ax in range(3):
             for side in (0, -1):

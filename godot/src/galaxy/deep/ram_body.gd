@@ -1,7 +1,7 @@
 extends RefCounted
 ## The Old Ram's body: a whale's trunk in eight lengths strung along a line, a
 ## head that is one piece with the slab of bone on its brow, a jaw, two flippers,
-## a tail, the six clusters of great stars on its back, and what whalers left stuck in it.
+## a tail and the stock that joins it on, the six clusters of great stars on its back, and what whalers left stuck in it.
 ## deep/old_ram.gd says where the line runs; this only draws it. Models:
 ## art/voxel/pipeline/giant_oldram.py. Positions are (x, y, height), world units.
 ##
@@ -139,7 +139,9 @@ static func draw(v, f: Array, o: Dictionary):
 	var lift: float = o.get("tail", 0.0)
 	var b := Basis(w8.z, float(o.get("curl", 0.0))) * Basis(w8.y, lift) * w8
 	var at := spot(f, END - 6.0, 0, 0)
-	v.put_limb(N + "fluke", at, b, Vector3(53, 0, 14), SIZE, fl, _order(v, at - b.x * 60.0 * U) - 2.0)
+	var last := _order(v, at - b.x * 30.0 * U)
+	v.put_limb(N + "fluke", at, b, Vector3(53, 0, 14), SIZE, fl, last - 0.2)
+	v.put_limb(N + "stock", at, b, Vector3(25, 0, 23), SIZE, fl, last, -INF, INF, 0.0, [], _round(v, "stock", END - 6.0 + 25.0, 23))
 	v.starry = false
 	_left(v, f, o)
 
