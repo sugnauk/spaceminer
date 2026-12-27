@@ -250,6 +250,10 @@ func floor_of(p: Vector2) -> int:
 func _tiles(p: Vector2) -> Vector2:
 	return Vector2(p.x, p.y - oy(floor_of(p))) / T
 
+## Only a great station has local shops (station_deck.gd).
+func local_key() -> String:
+	return ""
+
 func zone_open(z: int) -> bool:
 	return (deck.shops as Dictionary).has(str(Items.ZONES[z].id))
 
