@@ -10,6 +10,7 @@ const Wreckers := preload("res://src/onfoot/foe_wreckers.gd")
 const Company := preload("res://src/onfoot/foe_company.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
+const Quiet := preload("res://src/planets/quiet_life.gd")
 const Giants := preload("res://src/planets/giants/giants.gd")
 const Derelict := preload("res://src/stations/derelict.gd")
 const Loot := preload("res://src/onfoot/crate_loot.gd")
@@ -93,9 +94,15 @@ func test_animals():
 					wild[hu[0]] = true
 				for e in Biomes.of(s).herds:
 					wild[str(e[0]).trim_suffix("_v2")] = true
+				for e in Quiet.LAND.get(Biomes.key_of(s), []):
+					wild[str(e[0])] = true
+				if int(Biomes.of(s).birds) >= 0:
+					wild["bird"] = true
 				if load("res://src/planets/homes.gd").FOXES.has(Biomes.key_of(s)):
 					wild["fox"] = true
-	all_in(Hunting.GAME.keys(), wild, "every animal")
+	# not in the country: these live among people, in towns and cities
+	var town := ["raccoon", "rat", "cat", "dog", "terrier", "ox", "hen", "goat", "pig", "piglet"]
+	all_in(Hunting.GAME.keys().filter(func(k): return not k in town), wild, "every wild animal")
 	all_in(Biomes.LANDS.keys(), lands, "every kind of country")
 	var big := {}
 	for k in Giants.KINDS:
