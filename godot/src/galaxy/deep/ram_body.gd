@@ -117,10 +117,12 @@ static func _facing(v, n: Vector3) -> float:
 static func draw(v, f: Array, o: Dictionary):
 	var fl: float = o.get("flash", 0.0)
 	var veins: Array = o.get("veins", [])
+	v.starry = true
 	for i in range(SEGS):
 		var p: Vector3 = f[i + 1][0]
 		var w: Basis = f[i + 1][1]
 		v.put_limb(N + "seg_%d" % i, p, w, Vector3(0, 0, MIDS[i]), SIZE, fl, _order(v, p))
+	v.starry = false
 	for i in range(veins.size()):
 		var g: Dictionary = veins[i]
 		var k := i % 3
@@ -143,7 +145,9 @@ static func _head(v, f: Array, o: Dictionary, fl: float):
 	var w: Basis = f[0][1]
 	var p: Vector3 = f[0][0]
 	var base := _order(v, p)
+	v.starry = true
 	v.put_limb(N + "head", p, w, Vector3(0, 0, 68), SIZE, fl, base)
+	v.starry = false
 	var open: float = o.get("jaw", 0.0)
 	var low := Basis(w.y, open * 0.55) * w
 	var hinge := spot(f, 88.0, 0, -30.0)

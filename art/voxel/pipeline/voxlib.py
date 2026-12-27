@@ -1541,7 +1541,7 @@ BOOKS["oldram"] = [
     ("om_star3", "#4f74c8", 0.7, 0.1),
     ("om_night", "#131f3a", 0, 0.25),      # its back: stars under a clear skin (NIGHT)
 ]
-# seen into, on a limb: voxel.gdshader night_sky()
+# seen into, on a limb: starry.gdshader
 NIGHT = {"om_night"}
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

@@ -310,7 +310,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - deep/sun_moth (the Sunwing's moves) + moth_body + corona (its star, light and shade, live: `shaders/sun_corona.gdshader`)
 - deep/ship_eater (the Ship eater's moves, a giant jellyfish) + eater_body + graves (its wreck field, live: `shaders/graves.gdshader`)
 - deep/moon_drinker (the Moon drinker's moves, a jellyfish on a cracked moon) + drinker_body + wound (its moon: cracks, melt, sky, live: `shaders/cracked_moon.gdshader`, `shaders/rift.gdshader`)
-- deep/chain (the Chain's moves, once you have shot at it) + chain_body (its shape, also in open space: `flight/drifter`) + haze (its violet cloud, `shaders/graves.gdshader` in other colours)
+- deep/chain (the Chain's moves, once you have shot at it) + chain_body (its shape, also in open space: `flight/drifter`) + haze (its violet cloud, `shaders/graves.gdshader` in other colours; the stars on its back: `shaders/starry.gdshader`)
 - deep/old_ram (the Old Ram's moves and your broadside: the giant for big ships) + ram_body (its shape) + whaling (its ground: teal gas, wrecks, buoys, `shaders/graves.gdshader` in other colours)
 - deep/ring_eel (the Ring eel's moves: a race) + eel_body + ring (its lane, going by, and the mountain)
 - universe

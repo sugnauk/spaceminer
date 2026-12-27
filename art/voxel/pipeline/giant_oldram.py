@@ -161,7 +161,7 @@ for _s0, _a, _l in COLONIES:
 
 
 # Its back is a night sky under a clear skin: NIGHT cells, whose stars the game draws
-# at their own depths (godot/shaders/voxel.gdshader night_sky()).
+# at their own depths (godot/shaders/starry.gdshader).
 STAR, STAR2, STAR3, NIGHT = "om_star", "om_star2", "om_star3", "om_night"
 
 
