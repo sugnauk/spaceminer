@@ -110,7 +110,9 @@ func test_decks():
 		for m in room.deck.marks:
 			if str(m[0]) in ["home", "stall", "pod"]:
 				ok(ResourceLoader.exists("res://assets/voxel/%s.png" % room.md("%s_%d" % [m[0], int(m[4])])), "%s: %s %d is there" % [id, m[0], int(m[4])])
-		for k in range(int(room.deck.outside.pieces)):
+		if room.deck.outside.has("rim"):
+			ok(ResourceLoader.exists("res://assets/voxel/%s.png" % room.deck.outside.plate), "%s: its hull plate is there" % id)
+		for k in range(int(room.deck.outside.get("pieces", 0))):
 			ok(ResourceLoader.exists("res://assets/voxel/%s_%d.png" % [room.deck.outside.model, k]), "%s: hull piece %d is there" % [id, k])
 		ok(room.crowd.npcs.size() > 10, "%s: there are people about" % id)
 	_off()
@@ -165,8 +167,8 @@ func test_traders():
 		for i in range(20):
 			k["st"] = i * 0.1
 			room.t = i * 0.7
-			if not FileAccess.file_exists("res://assets/voxel/vx_vh_trader%s.json" % room.trader_pose(k)):
-				bad.append([st, room.trader_pose(k)])
+			if not FileAccess.file_exists("res://assets/voxel/%s.json" % (room.HiveLook.KEEPER + room.HiveLook.pose(k, room.t))):
+				bad.append([st, room.HiveLook.pose(k, room.t)])
 	ok(bad.is_empty(), "a Vharr trader has a frame for everything it does %s" % [bad])
 	ok(room.roster == null, "and doesn't give a name")
 	var looks: Array = []

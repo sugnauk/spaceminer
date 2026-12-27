@@ -11,7 +11,8 @@ extends "res://src/stations/exchange.gd"
 ##              shop stands at the height of the tiles under it
 ##     lifts    [{fl, x, y, to: -1 out | a floor, label, sign}], x and y in tiles; the
 ##              first way out is where you arrive
-##     outside  {model, pieces, piece, at: Vector2 (its middle, tiles), lift: [per floor], scale}
+##     outside  {model, pieces, piece, at: Vector2 (its middle, tiles), lift: [per floor], scale}, or
+##              {rim: tiles of hull round the deck, plate: their model}
 ##   func furnish(f)    what stands on floor f (add_prop, add_static, lamp, glow, add_spot)
 ##   func draw_more(v)  whatever moves
 ##   func map_pois(f)   places to name on the map (onfoot/area_map.gd)
@@ -24,6 +25,7 @@ const DeckCrowd := preload("res://src/stations/deck_crowd.gd")
 const DeckShade := preload("res://src/stations/deck_shade.gd")
 
 const CELL := 14                # tiles in a baked piece of floor, each way
+const RIM_Z := -12.0            # the hull plates lie this far under the floor
 const KEEP := 700.0             # a baked piece is let go this far outside the view
 const UP := 90.0                # room over a piece for what stands on its north edge
 const STARS := 170
@@ -104,16 +106,19 @@ func build():
 	for f in range(FLOORS.size()):
 		bf = f
 		_lay_floor(f)
+		_lay_rim(f)
 		_raise_walls(f)
 	for l in deck.lifts:
 		_add_lift(l)
 	for z in range(Items.ZONES.size()):
 		if zone_open(z):
 			var from: Dictionary = depth.shops.marks(zone_floor(z))
+			lent = str(Items.ZONES[z].id) == HiveLook.TRADER
 			build_shop(z)
 			depth.shops.settle(z, from)
 			staff(z, int(from.keepers))
 			depth.shops.build(z)
+			lent = false
 	for f in range(FLOORS.size()):
 		bf = f
 		furnish(f)
@@ -155,7 +160,9 @@ func _lay_floor(f: int):
 			var z: float = gr.za[y * gr.w + x]
 			var ord := -9000.0 + z * 10.0 + y * T
 			if shop.has(Vector2i(x, y)):
+				lent = str(Items.ZONES[int(shop[Vector2i(x, y)])].id) == HiveLook.TRADER
 				depth.shops.floor_tile(int(shop[Vector2i(x, y)]), f, x, y, z, ord)
+				lent = false
 			elif k == Grid.STAIR:
 				# a flight is two tiles wide and two deep, drawn from its north-west tile
 				if gr.at(x, y - 1) != Grid.STAIR and _stair_col(gr, x, y) % 2 == 0:
@@ -164,6 +171,38 @@ func _lay_floor(f: int):
 				var nm := str(gr.model(x, y))
 				if nm != "":
 					add_static(Vary.tile(nm, x, y, f), at(f, x + 0.5, y + 0.5), HALL_SLOT, 0.0, z, ord)
+
+## The hull round a deck, in plates of the rooms' own size: `rim` tiles of them
+## beyond the floor, ragged at the edge, then space. A place without a rim has
+## the whole outside model lying under it (_draw_outside).
+func _lay_rim(f: int):
+	var o: Dictionary = deck.get("outside", {})
+	if not o.has("rim"):
+		return
+	var gr = FLOORS[f].grid
+	var n := int(o.rim)
+	var far := {}                   # void tile -> how many steps from the floor
+	var front: Array = []
+	for y in range(gr.h):
+		for x in range(gr.w):
+			if gr.at(x, y) != Grid.VOID:
+				far[Vector2i(x, y)] = 0
+				front.append(Vector2i(x, y))
+	for d in range(1, n + 1):
+		var next: Array = []
+		for c: Vector2i in front:
+			for w in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				var q: Vector2i = c + w
+				if far.has(q) or (d > n - 2 and Vary.cell_hash(q.x, q.y, 57) % 3 == 0):
+					continue
+				far[q] = d
+				next.append(q)
+				var nm := Vary.tile(str(o.plate), q.x, q.y, 8)
+				var h := Vary.cell_hash(q.x, q.y, 58) % 34
+				if h < 4 and d < n - 1:     # what stands on it
+					nm = str(o.plate) + "_v%d" % (2 + h)
+				add_static(nm, at(f, q.x + 0.5, q.y + 0.5), HALL_SLOT, 0.0, RIM_Z, -9900.0 + q.y * T)
+		front = next
 
 func _stair_col(gr, x: int, y: int) -> int:
 	var n := 0
@@ -461,7 +500,7 @@ func draw_statics_chunk(v, f: int, r: Rect2, _pool := false):
 
 func _draw_outside(v, f: int, r: Rect2):
 	var o: Dictionary = deck.get("outside", {})
-	if o.is_empty():
+	if o.is_empty() or o.has("rim"):
 		return
 	var n := int(o.pieces)
 	var w := float(o.piece) * float(o.scale)

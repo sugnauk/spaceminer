@@ -53,6 +53,8 @@ static func plan(id: String) -> Dictionary:
 		{"id": "command", "name": "COMMAND DECK", "lv": 2, "crowd": 12, "sub": "War room · bridge", "grid": b}]
 	p["outside"] = {"model": ("vx_cut_mother_" if id.begins_with("ship") else "vx_cut_warbase_") + fac, "pieces": 8, "piece": 360.0,
 		"at": Vector2(W, H) * 0.5, "lift": [-27.0, COMMAND_LIFT], "scale": 1.0}
+	if fac == "vharr":                  # its hull is one voxel to the rooms' three: plates of their own size instead
+		p["outside"] = {"rim": 7, "plate": "vx_rim_hive"}
 	return p
 
 ## The clans mend their floors with whatever plate is about.

@@ -186,6 +186,8 @@ func _pave(gr):
 func _ground(k: String, what: String) -> String:
 	if kit == "clan" and k in ["a", "c"] or kit == "" and k == "a":
 		what = "lane" if what == "floor" else "floor"
+	if kit == "hive":                     # wax is for inside the shops: hide where they trade, ribs where they work
+		return ("vx_int_dp_isle" if what == "floor" else "vx_int_floor_walk") if k in ["a", "b", "c", "q"] else ("vx_int_floor_dark" if what == "floor" else "vx_int_dp_isle")
 	return DISTRICTS[k][what]
 
 func _raised(x: int, y: int) -> bool:

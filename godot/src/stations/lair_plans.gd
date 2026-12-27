@@ -40,6 +40,8 @@ static func plan(id: String) -> Dictionary:
 			_kitchens(a, p)
 	p["floors"] = [{"id": "deck", "name": str(p.deck), "lv": 1, "crowd": int(p.crowd), "sub": str(p.deck_sub), "grid": a}]
 	p["outside"] = {"model": "vx_cut_den_" + id, "pieces": 8, "piece": 360.0, "at": Vector2(W, H) * 0.5, "lift": [-27.0], "scale": 1.0}
+	if id == "kitchens":                # plates of the rooms' own size, not the blown-up hull
+		p["outside"] = {"rim": 6, "plate": "vx_rim_clan"}
 	return p
 
 ## Whatever plate was to hand.
