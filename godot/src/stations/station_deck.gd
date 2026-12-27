@@ -455,6 +455,9 @@ func near_lamps(p: Vector2) -> Array:
 	var l: Array = super(p)
 	return l if day == null else l.filter(func(q): return not day.unlit(q))
 
+func wall_bays() -> bool:
+	return true
+
 ## The wall a shop that opens south backs onto; the others have a ledge.
 func _shell(z: int):
 	if Items.ZONES[z].row != "n":

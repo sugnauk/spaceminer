@@ -22,6 +22,7 @@ extends "res://src/stations/exchange.gd"
 const Grid := preload("res://src/stations/deck_grid.gd")
 const DeckCrowd := preload("res://src/stations/deck_crowd.gd")
 const DeckShade := preload("res://src/stations/deck_shade.gd")
+const WallBays := preload("res://src/stations/wall_bays.gd")
 
 const CELL := 14                # tiles in a baked piece of floor, each way
 const KEEP := 700.0             # a baked piece is let go this far outside the view
@@ -56,6 +57,10 @@ func map_pois(_f: int) -> Array:
 ## Do the makers advertise here?
 func adverts() -> bool:
 	return true
+
+## Do its back walls get the wide pieces (wall_bays.gd)?
+func wall_bays() -> bool:
+	return false
 
 ## Where the parcel drones cross floor f.
 func flyway(f: int) -> Vector2:
@@ -123,6 +128,8 @@ func build():
 	ads.build()
 	if adverts():
 		HallAdverts.new(self).build()
+	if wall_bays():
+		WallBays.hall(self)
 	door = hangar_lift().p
 	_sort_cells()
 
