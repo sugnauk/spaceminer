@@ -1,11 +1,12 @@
 {
  "name": "vx_sl_crest_halcyon",
  "voxel": 1.5,
- "w": 36,
- "h": 7,
+ "w": 70,
+ "h": 14,
  "pad": 1,
- "depth": 38,
+ "depth": 77,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

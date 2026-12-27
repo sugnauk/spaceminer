@@ -451,6 +451,9 @@ func on_track(p: Vector2) -> bool:
 				return true
 	return _on_platform(p)
 
+func wall_bays() -> bool:
+	return true
+
 ## The wall a shop that opens south backs onto; the others have a ledge.
 func _shell(z: int):
 	if Items.ZONES[z].row != "n":
