@@ -197,10 +197,14 @@ func entries(app) -> Array:
 
 # ------------------------------------------------- what can't be won again
 
-## How many of each part this giant gives: all that its armour set takes.
+## How many of each part this giant gives: all that its armour set takes, or
+## one of each where nobody has made a set of it yet (the Lantern stag).
 func parts(id: String) -> Dictionary:
 	var out := {}
 	if not MAKES.has(id):
+		if g.giants.KINDS.has(id):
+			for k in _part_keys(id):
+				out[str(k)] = 1
 		return out
 	var mine := _part_keys(id)
 	for b in g.crafting.bps():
@@ -215,7 +219,7 @@ func parts(id: String) -> Dictionary:
 func _part_keys(id: String) -> Array:
 	var kind := "ray" if id in RAYS else id
 	var d: Dictionary = g.giants.KINDS[kind]
-	return (d.parts as Dictionary).values() + [d.always]
+	return [d.always] + (d.parts as Dictionary).values()
 
 func part_items(id: String) -> Array:
 	var p := parts(id)
@@ -230,7 +234,7 @@ func special(k: String) -> bool:
 		if q[2] in RAYS.map(func(b): return MAKES[b]):      # any ray's parts make any of the three
 			return RAYS.any(dead)
 		return g.bosses.TABLE.keys().any(func(b): return dead(b) and str(g.bosses.TABLE[b].set) == q[2]) or MAKES.keys().any(func(b): return dead(b) and str(MAKES[b]) == q[2])
-	return MAKES.keys().any(func(b): return dead(b) and k in _part_keys(b))
+	return ORDER.any(func(b): return (MAKES.has(b) or g.giants.KINDS.has(b)) and dead(b) and k in _part_keys(b))
 
 func owes(k: String) -> bool:
 	return (st().owed as Array).any(func(it): return _same(str(it.k), k))

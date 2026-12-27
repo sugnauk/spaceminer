@@ -2994,7 +2994,7 @@ func test_stag_end():
 	var l: Dictionary = h.beast.loot_at()
 	ok(not l.is_empty() and not sc.blocked(l.p, 6.0), "it lies where you can reach it")
 	var parts: Array = h.beast.loot()
-	ok(parts.size() >= 2 and str(parts[0].k) == "gs_light", "parts for what you broke (%d)" % parts.size())
+	ok(parts.size() == 5 and str(parts[0].k) == "gs_light" and parts.all(func(i): return g.once.special(str(i.k))), "one of every part, and none of them can be lost for good (%d)" % parts.size())
 	var hd: Array = g.giants.heads()
 	ok(hd.size() == 1 and str(hd[0].kind) == "stag" and _model("vx_gb_trophy_stag"), "its figure is yours: " + g.giants.about(hd[0]))
 	g.scenes.exit({})
