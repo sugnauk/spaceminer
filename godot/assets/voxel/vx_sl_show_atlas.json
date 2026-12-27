@@ -1,11 +1,12 @@
 {
  "name": "vx_sl_show_atlas",
  "voxel": 1.5,
- "w": 50,
- "h": 34,
+ "w": 98,
+ "h": 66,
  "pad": 1,
- "depth": 42,
+ "depth": 64,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }
