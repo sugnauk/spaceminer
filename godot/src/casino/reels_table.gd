@@ -128,7 +128,7 @@ func _bet() -> float:
 func draw_hud(ci: Control):
 	var w := 236.0 * k
 	var h := 36.0 * k
-	var r := Rect2(seen.x - inset.y - 12.0 - w, 8.0 * k, w, h * 5.0 + 58.0 * k)
+	var r := Rect2(seen.x - inset.y - 12.0 - w, top + 4.0, w, h * 5.0 + 58.0 * k)
 	_plate(r)
 	write(ci, r.position + Vector2(12, 14) * k, "Three on a line pay, times a fifth of your bet", 10.5, DIM, HORIZONTAL_ALIGNMENT_LEFT)
 	var list := [[Reels.HOLE, "THE POT", "middle line"], [Reels.STAR, "x%d" % Reels.PAY[6], "any ore"]]
