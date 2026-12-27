@@ -309,6 +309,7 @@ func warm_shaders():
 		jobs.append(func():
 			if not is_instance_valid(warm_vp):
 				return
+			_settle_shader()
 			for c in warm_vp.get_children():
 				c.queue_free()
 			var m := ShaderMaterial.new()
@@ -328,10 +329,19 @@ func warm_shaders():
 			stats.shaders += 1)
 	# drop the viewport once the last one has drawn
 	jobs.append(func():
+		_settle_shader()
 		get_tree().create_timer(0.5, true, false, true).timeout.connect(func():
 			if is_instance_valid(warm_vp):
 				warm_vp.queue_free()
 				warm_vp = null))
+
+## In a browser, wait until the last shader is really through before the next
+## one goes out. Otherwise they pile up in the browser's graphics process, which
+## the browser restarts when it has not answered for some seconds, and the page
+## loses its graphics. Reading a picture back is the one wait WebGL has.
+func _settle_shader():
+	if OS.has_feature("web") and stats.shaders > 0 and is_instance_valid(warm_vp):
+		warm_vp.get_texture().get_image()
 
 # ------------------------------------------------------------- per frame
 
