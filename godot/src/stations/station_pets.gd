@@ -1,13 +1,15 @@
 extends "res://src/onfoot/pets.gd"
 ## A station's animals (onfoot/pets.gd): a cat or two a floor, who sleep on the
 ## crates and shop counters and stroll between them, and dogs at the heel of a
-## few of the crowd. No birds. The Swarm keeps none.
+## few of the crowd; ferrets in crew collars about the crates, a tortoise by the
+## planting. No birds. The Swarm keeps none.
 
 const DOGS := ["dog_terrier", "dog_shep", "dog_terrier"]
 ## Things a cat gets up on: where on it (its own x and y) and how high, in
 ## world units; the last is whether somebody serves there.
 const PERCH := {"vx_int_crate_2x2": [Vector2.ZERO, 15.7, false], "vx_int_counter": [Vector2(8.0, -4.0), 15.7, true], "vx_sh_counter": [Vector2(-15.0, -3.0), 13.5, true],
 	"vx_ch_bench": [Vector2(-2.0, 5.0), 14.2, false]}
+const GREEN := ["vx_decor_tree_big", "vx_at_tree", "vx_at_planter", "vx_at_plant", "vx_int_planter_big", "vx_int_plant", "vx_cd_planter", "vx_cd_planter_v2", "vx_cd_tree", "vx_cd_tree_v2", "vx_fs_planter"]
 const PLACES := 7                # as many as one cat has
 const STROLL := 420.0            # and how far apart
 
@@ -20,6 +22,7 @@ func _init(room, seed_: int):
 			continue
 		_dogs(f)
 		_cats(f)
+		_tortoise(f)
 
 func _dogs(f: int):
 	var from: Array = room_people(f)
@@ -54,7 +57,8 @@ func _cats(f: int):
 				break
 	var first: Array = all.filter(func(q): return q.till)
 	var cats := clampi(roundi(s.crowd.floors[f].size() / 22.0), 1, 5)
-	for i in range(cats):
+	var ferrets := clampi(roundi(s.crowd.floors[f].size() / 30.0), 1, 3)
+	for i in range(cats + ferrets):
 		var pool: Array = first if i == 0 and not first.is_empty() else all
 		if pool.is_empty():
 			return
@@ -70,7 +74,26 @@ func _cats(f: int):
 			if not way({"p": home.foot, "fl": f}, q.get("foot", q.p)).is_empty():
 				mine.append(q)
 		all.erase(home)
-		add(coats[rng.randi() % coats.size()], "cat", home.p, {"places": mine, "fl": f})
+		if i < cats:
+			add(coats[rng.randi() % coats.size()], "cat", home.p, {"places": mine, "fl": f})
+		else:
+			add("ferret", "ferret", home.p, {"nm": "vx_an_ferret", "places": mine, "fl": f})
+
+## One goes round the planting, at its own pace.
+func _tortoise(f: int):
+	if not s.crowd.has_method("path"):
+		return
+	var beds: Array = s.props[f].filter(func(q): return str(q[0]) in GREEN)
+	for tries in range(mini(8, beds.size())):
+		var bed: Vector2 = beds.pop_at(rng.randi() % beds.size())[1]
+		var l: Array = []
+		for k in range(24):
+			var p := bed + Vector2.from_angle(TAU * k / 24.0) * rng.randf_range(26.0, 100.0)
+			if open(p, 7.0) and absf(s.floor_z(p) - s.floor_z(bed)) < 1.0 and (l.is_empty() or not way({"p": l[0].p, "fl": f}, p).is_empty()):
+				l.append({"p": p})
+		if l.size() > 5:
+			add("tortoise", "tortoise", l[0].p, {"nm": "vx_an_tortoise", "places": l, "fl": f})
+			return
 
 func way(a: Dictionary, to: Vector2) -> Array:
 	var l: Array = s.crowd.path(int(a.fl), a.p, to)

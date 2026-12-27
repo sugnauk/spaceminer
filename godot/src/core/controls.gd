@@ -55,6 +55,7 @@ const OVERLAP := {
 	"flight": ["flight", "windows", "global"],
 	"windows": ["windows", "flight", "global", "map"],
 	"map": ["map", "windows", "global"],   # the galaxy map window (a pad drives the menu, not the ship)
+	"slide": ["slide", "foot", "combat", "hangar", "shop", "global"],      # not while you decorate: a pad's B ends that
 	"foot": ["foot", "combat", "hangar", "shop", "decor", "global"],
 	"combat": ["combat", "foot", "global"],
 	"offer": ["offer", "global"],      # an offer on a job (site_offer.gd): its keys come first while one is up
@@ -123,7 +124,7 @@ const DEFS := [
 	["fire", "Fire weapon", "Combat on foot", "combat", ["m1"], ["a5+"], {}],
 	["ads", "Aim down sights (slower, steadier)", "Combat on foot", "combat", ["m2"], ["a4+"], {}],
 	["reload", "Reload", "Combat on foot", "combat", [KEY_R], [JOY_BUTTON_X], {}],
-	["roll", "Dodge roll", "Combat on foot", "combat", [KEY_SPACE], [JOY_BUTTON_B], {}],
+	["roll", "Slide (anywhere on foot; dodges in a fight)", "On foot", "slide", [KEY_SPACE], [JOY_BUTTON_B], {}],
 	["medpen", "Health shot", "Combat on foot", "combat", [KEY_C], [JOY_BUTTON_LEFT_SHOULDER], {}],
 	["grenade", "Throw grenade (at the cursor)", "Combat on foot", "combat", [KEY_Q], [JOY_BUTTON_RIGHT_SHOULDER], {}],
 	["nade_next", "Change grenade (frag, shock, smoke)", "Combat on foot", "combat", [KEY_Y], [], {"pad": "quick"}],

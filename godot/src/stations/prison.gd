@@ -97,7 +97,7 @@ const SOLES := 0.5                 # what soft soles do to how fast you are noti
 const NAMES := ["Rook", "Benny Sall", "Ma Teague", "Ozzie Venn", "Kit Darrow", "Juno Pike", "Old Fenn", "Dax Orlo", "Sister Vey", "Pim", "Harl Coster", "Nadia Roe", "Tully", "Big Ansel", "Wren Aker", "Mox"]
 const SAY := ["Short stretch? Then work it off. Nobody ever ran and came out ahead on a short stretch.", "The one at the console walks over to intake every so often. Leaves the door code up on his screen.",
 	"They send us in to mop the guard station too. Eyes open while you're there.", "The door behind the laundry goes down to the air plant.", "That vent in the air plant is rusted right through.",
-	"Fans in the shafts slow down every few seconds. That's when you roll across.", "Guards leave a crawler up on the ice with the key in. Lazy.", "Run and your name stays in the records. Somebody has to go in and wipe it.",
+	"Fans in the shafts slow down every few seconds. That's when you slide across.", "Guards leave a crawler up on the ice with the key in. Lazy.", "Run and your name stays in the records. Somebody has to go in and wipe it.",
 	"Stand on your mark at roll call. They count it for you.", "Wash a load, fold a load. Day goes quicker.", "Sleep if you like. Work's faster.", "He sells soft soles at that counter. Guards never ask why.",
 	"Hit a guard and the whole place comes down on you.", "Lights out means in your cell. They do look.", "I've got nine years. What have you got?", "The watch tower can't see into the laundry."]
 

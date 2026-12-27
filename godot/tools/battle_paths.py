@@ -5,7 +5,7 @@
 
 Prints, per row of ships: the share of the time a ship's hull lies over
 another ship's, the share it stands still, its mean speed, how much it turns,
-and the share of the time a fighter sits on an enemy's tail. The picture shows
+and the share of the time fighters spend on one enemy's tail for 2 s or more. The picture shows
 the paths flown between from_s and to_s with the hulls at the end.
 """
 import json, math, sys
@@ -41,12 +41,13 @@ def wrap(a):
 
 def measure(d):
     info = {int(k): v for k, v in d["info"].items()}
-    n, lap, still, dist, turn, tail = (defaultdict(float) for _ in range(6))
+    n, lap, still, dist, turn = (defaultdict(float) for _ in range(5))
+    run, chases = {}, []           # (chaser, chased) -> samples so far; those that ended
     big_pairs = frames = 0
     last = {}
     for row in d["rows"]:
         frames += 1
-        hit = set()
+        hit, now = set(), set()
         for i, a in enumerate(row):
             for b in row[i + 1:]:
                 ia, ib = info[a[0]], info[b[0]]
@@ -71,15 +72,20 @@ def measure(d):
                 if t[0] == a[0] or info[t[0]]["side"] == info[a[0]]["side"] or info[t[0]]["row"] != 0 or r != 0:
                     continue
                 to = math.atan2(t[2] - a[2], t[1] - a[1])
-                if math.hypot(t[1] - a[1], t[2] - a[2]) < 260 and abs(wrap(to - a[3])) < 0.5 and abs(wrap(t[3] - a[3])) < 0.9:
-                    tail[r] += 1
-                    break
+                if math.hypot(t[1] - a[1], t[2] - a[2]) < 330 and abs(wrap(to - a[3])) < 0.7 and abs(wrap(t[3] - a[3])) < 1.4:
+                    now.add((a[0], t[0]))
+        for k in [k for k in run if k not in now]:
+            chases.append(run.pop(k))
+        for k in now:
+            run[k] = run.get(k, 0) + 1
         last = by
+    long = [c for c in chases + list(run.values()) if c * d["dt"] >= 2.0]
     for r in sorted(n):
         k = n[r]
         print("%-24s %4.0f in the air  over another %4.0f%%  still %4.0f%%  speed %4.0f  turning %.2f rad/s%s" % (
             ROW[r], k / frames, 100 * lap[r] / k, 100 * still[r] / k, dist[r] / k, turn[r] / k,
-            "  on a tail %.0f%%" % (100 * tail[r] / k) if r == 0 else ""))
+            "  in a chase of 2 s or more %.0f%%" % (100 * sum(long) / k) if r == 0 else ""))
+    print("strength left: attackers %.2f, defenders %.2f  %s" % (*d.get("left", [0, 0]), d.get("stats", "")))
     print("pairs of big ships over each other at any moment: %.1f" % (big_pairs / frames))
 
 

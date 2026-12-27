@@ -80,8 +80,6 @@ func pos() -> Vector2:
 	var lm: Dictionary = g.landmarks.of_system(si())
 	if not lm.is_empty() and int(lm.wi) == at:
 		taken.append(lm.p)
-	if at == int(g.gevents.battle_planet(si())):
-		taken.append(g.battle.FIELD)
 	var bd := -INF
 	for i in range(48):
 		var p := c + Vector2.from_angle(i * TAU / 48.0) * (float(rg.out) + OFF)
