@@ -455,7 +455,7 @@ func _rouse(a: Dictionary):
 	sc.g.audio.play("beast_growl", Vector2.ZERO, -4.0)
 	if not warned.has(a.kind) and sc.player.p.distance_to(a.p) < GIVE_UP:
 		warned[a.kind] = true
-		sc.g.notify(str(Beasts.WARN.get(a.kind, "Something is hunting you. Roll aside when it crouches")), Color("#ff8a4a"))
+		sc.g.notify(str(Beasts.WARN.get(a.kind, "Something is hunting you. Slide aside when it crouches")), Color("#ff8a4a"))
 	if a.kind in Beasts.KINDS:
 		beasts.roused(a)
 

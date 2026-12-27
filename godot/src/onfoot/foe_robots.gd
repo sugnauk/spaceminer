@@ -337,7 +337,7 @@ func _move(e: Dictionary, tg: Dictionary, d: Vector2, dt: float):
 				e.fuse = FUSE
 				if not told:
 					told = true
-					s.g.notify("A tick is on you: roll to throw it off", Color("#ffb45a"))
+					s.g.notify("A tick is on you: slide to throw it off", Color("#ffb45a"))
 			else:
 				e.fuse = MISSED
 			_sound("ab_mine", e.p)

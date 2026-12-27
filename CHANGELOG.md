@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.386.1 (2026-12-27)
+
+- The game starts more reliably in a browser: the graphics it prepares while loading, and again as you enter the game, take about a third of the time and no longer pile up. This should stop the crashes at start on Macs.
+
 ## v0.386.0 (2026-12-27)
 
 - Vending machines work: buy a cold can or a hot cup and drink it as you walk
