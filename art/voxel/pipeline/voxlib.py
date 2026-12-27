@@ -1450,6 +1450,41 @@ BOOKS = {
     # finish()): quieter, and lit by the street more than from inside
     "calm": [("ca_" + n, _calm(c), 0.42 if n in ("green", "lime", "pine") else 0.24, 0) for n, c in AD_COLOURS[:30]]
         + [("ca_brass", "#a07a3a", 0.05, 0.3), ("ca_brass2", "#86632f", 0.03, 0.2)],
+    # the gentle animals of open space (space_gentle.py): whales, a turtle, leaf dragons, cuttlefish
+    "gentle": [
+        ("gn_back", "#1f2c3d", 0, 0.12),
+        ("gn_back2", "#2f4256", 0, 0.12),
+        ("gn_back3", "#435a70", 0, 0.12),
+        ("gn_dark", "#141b27", 0, 0.1),
+        ("gn_pale", "#d3dcd4", 0, 0),
+        ("gn_pale2", "#93adb2", 0, 0),
+        ("gn_star", "#7fe9ff", 1.2, 0),
+        ("gn_barn", "#b9b3a0", 0, 0),
+        ("gt_skin", "#3b4a2e", 0, 0.05),
+        ("gt_skin2", "#59623a", 0, 0.05),
+        ("gt_seam", "#c0a566", 0, 0),
+        ("gt_rock", "#6f5b48", 0, 0),
+        ("gt_rock2", "#8d745b", 0, 0),
+        ("gt_dark", "#33291f", 0, 0),
+        ("gt_rim", "#c9a05a", 0, 0.05),
+        ("gt_moss", "#4c6b30", 0, 0),
+        ("gt_moss2", "#6f8f3c", 0, 0),
+        ("gt_leaf", "#dd9440", 0, 0),
+        ("gt_leaf2", "#b5652a", 0, 0),
+        ("gt_cx", "#6cc8f8", 0.5, 0.2),
+        ("gt_cx2", "#2d7cc0", 0.25, 0.2),
+        ("gd_hide", "#4f4c26", 0, 0.05),
+        ("gd_hide2", "#7d6c30", 0, 0.05),
+        ("gd_band", "#d0a650", 0.05, 0.1),
+        ("gd_leaf", "#26603c", 0, 0),
+        ("gd_leaf2", "#5f863a", 0, 0),
+        ("gd_vein", "#e9ffb0", 0.6, 0),
+        ("gc_dark", "#5a3030", 0, 0.08),
+        ("gc_mid", "#94603f", 0, 0.08),
+        ("gc_tan", "#cda873", 0, 0.08),
+        ("gc_rim", "#4fe0ff", 1.1, 0),
+        ("g_eye", "#0a0c12", 0, 0.4),
+    ],
 }
 def recoloured(book, mark, other):
     """A book line for line, some of its colours changed: the same models in another coat (ray_colours.py)."""
@@ -1469,6 +1504,7 @@ BOOKS["suitstone"] = recoloured("ray", "ut", dict(
 BOOKS["suitspotted"] = recoloured("ray", "up", dict(
     ry_blue="#192737", ry_blue2="#101a27", ry_hide="#223447", ry_hide2="#192737", ry_hide3="#0b1119", ry_rim="#07090d", ry_line="#35506a",
     ry_edge="#5f7a92", ry_belly="#a9bcc6", ry_belly2="#a9bcc6", ry_glow=("#f2fdff", 1.2, 0), ry_glow2=("#5cc8f0", 0.8, 0), ry_glow3="#35506a"))
+BOOKS["gentle"] = BOOKS.pop("gentle")      # last, so that no other book changes its number
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():
     assert len(_rows) <= BOOK_N and not any(q[0] in M for q in _rows)

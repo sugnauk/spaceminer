@@ -206,6 +206,11 @@ func _draw_inner():
 		if inside(hq):
 			ci.draw_arc(hq, 3.8, 0.0, TAU, 18, h.col, 1.3, true)
 			ci.draw_circle(hq, 1.3, h.col, true, -1.0, true)
+	# gentle animals you have seen (flight/gentle.gd): a small open ring
+	for f in g.gentle.marks(wi):
+		var gq := to_map(f.p)
+		if inside(gq):
+			ci.draw_arc(gq, 2.4, 0, TAU, 12, f.col, 1.2, true)
 	# active jobs (every board): diamonds, edge pips when off the map; the
 	# tracked one is bigger, pulses and has a line from you (mission_marks.gd)
 	var MM = preload("res://src/ui/mission_marks.gd")

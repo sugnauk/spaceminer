@@ -209,6 +209,7 @@ func draw_layer(v):
 	g.flutter.draw_voxel(v)
 	g.drifter.draw_voxel(v)
 	g.haunts.draw_voxel(v)
+	g.gentle.draw_voxel(v)
 	g.factions.draw_voxel(v, wi)
 	g.combat_view.draw_voxel(v, wi)
 	g.trade.draw_voxel(v, wi)
