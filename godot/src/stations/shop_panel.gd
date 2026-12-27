@@ -265,6 +265,10 @@ func refresh():
 		card.position = (at - Vector2(card.size.x * 0.5, card.size.y + 10.0)).round()
 		card.position.x = clampf(card.position.x, 6.0, vs.x - card.size.x - 6.0)
 		card.position.y = maxf(card.position.y, 6.0)
+		if not key.begins_with("door") and "lean" in room:
+			# looking closer (browse_zoom.gd): beside the thing, not over it, clear of the buttons
+			var side := Vector2(vs.x - card.size.x - 202.0, clampf((vs.y - card.size.y) * 0.5, 6.0, 50.0))
+			card.position = card.position.lerp(side, room.lean.k).round()
 	else:
 		# v0.28: the display card is a kiosk on the right (world on the left)
 		# v0.85: from the top, clear of the minimap in the bottom corner

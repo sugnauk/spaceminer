@@ -8,7 +8,8 @@ extends "res://src/stations/exchange.gd"
 ##   func make_plan() -> Dictionary:
 ##     floors   [{id, name, lv, sub, crowd, grid: DeckGrid}], all in the same tile grid
 ##     shops    zone id (shop_items.gd ZONES) -> [floor, first column, first row]; a
-##              shop stands at the height of the tiles under it
+##              shop stands at the height of the tiles under it; then its width and
+##              depth in tiles, if not the usual ones
 ##     lifts    [{fl, x, y, to: -1 out | a floor, label, sign}], x and y in tiles; the
 ##              first way out is where you arrive
 ##     outside  {model, pieces, piece, at: Vector2 (its middle, tiles), lift: [per floor], scale}
@@ -163,8 +164,9 @@ func _lay_floor(f: int):
 	for z in range(Items.ZONES.size()):
 		if zone_open(z) and zone_floor(z) == f and not big_store(z):
 			var s: Array = deck.shops[str(Items.ZONES[z].id)]
-			for y in range(SHOP_D):
-				for x in range(SHOP_W):
+			var sz := shop_size(z)
+			for y in range(sz.y):
+				for x in range(sz.x):
 					shop[Vector2i(int(s[1]) + x, int(s[2]) + y)] = z
 	for y in range(gr.h):
 		for x in range(gr.w):
@@ -267,11 +269,16 @@ func zone_open(z: int) -> bool:
 func zone_floor(z: int) -> int:
 	return int(deck.shops[str(Items.ZONES[z].id)][0]) if zone_open(z) else -1
 
+## A shop is as big as the plan says, after its place: [floor, column, row, wide, deep].
+func shop_size(z: int) -> Vector2i:
+	var s: Array = deck.shops.get(str(Items.ZONES[z].id), [])
+	return Vector2i(int(s[3]), int(s[4])) if s.size() > 4 else super(z)
+
 func shop_rect(z: int) -> Rect2:
 	if not zone_open(z):
 		return Rect2(-1e6, -1e6, SHOP_W * T, SHOP_D * T)
 	var s: Array = deck.shops[str(Items.ZONES[z].id)]
-	return Rect2(at(int(s[0]), float(s[1]), float(s[2])), Vector2(SHOP_W, SHOP_D) * T)
+	return Rect2(at(int(s[0]), float(s[1]), float(s[2])), Vector2(shop_size(z)) * T)
 
 func shop_z(z: int) -> float:
 	return base_z(shop_rect(z).get_center()) if zone_open(z) else 0.0

@@ -7,7 +7,11 @@ extends SceneTree
 ## most of a station; floor:busy stands you in its thickest crowd,
 ## floor:mixed[:zoom] by humans, Oruun and Thessil who are together,
 ## floor:fest[:zoom[:secs[:south]]] at a festival's ground (TOUR_FEST=song or bloom),
-## floor:shop:<zone>[:zoom] on that shop's floor (guns, armour, ...) or before the first prop of a model (vx_int_vending). Add "bench" to print frame times too. NOHUD=1 hides the
+## floor:at:<zone>:<n> at the n-th thing on sale in that shop, once the camera has
+## leaned in (use --fixed-fps 10),
+## floor:shop:<zone>[:zoom] on that shop's floor (guns, armour, ...) or before the first prop of a model (vx_int_vending). Add "bench" to print frame times too. TOUR_PHONE=1: an
+## iPhone's shape with the touch controls. TOUR_HOUR=12: the
+## time of day there. NOHUD=1 hides the
 ## screen furniture.
 
 var game: Node
@@ -33,7 +37,7 @@ func _initialize():
 		else:
 			var q := a.split(":")
 			var z := float(q[3]) if q.size() > 3 else 1.0
-			stops.append([int(q[0]), -1.0, -1.0, 1.0] if q[1] == "busy" else [int(q[0]), -2.0, 0.0, float(q[2]) if q.size() > 2 else 1.0] if q[1] == "mixed" else [int(q[0]), -3.0, float(q[4]) if q.size() > 4 else 0.0, float(q[2]) if q.size() > 2 else 1.0] if q[1] == "fest" else [int(q[0]), q[2], 0.0, z] if q[1] == "shop" else [int(q[0]), float(q[1]), float(q[2]), z])
+			stops.append([int(q[0]), -1.0, -1.0, 1.0] if q[1] == "busy" else [int(q[0]), -2.0, 0.0, float(q[2]) if q.size() > 2 else 1.0] if q[1] == "mixed" else [int(q[0]), -3.0, float(q[4]) if q.size() > 4 else 0.0, float(q[2]) if q.size() > 2 else 1.0] if q[1] == "fest" else [int(q[0]), q[2], float(q[3]), -1.0] if q[1] == "at" else [int(q[0]), q[2], 0.0, z] if q[1] == "shop" else [int(q[0]), float(q[1]), float(q[2]), z])
 			stops[-1].append(float(q[4]) if q.size() > 4 else -1.0)
 	root.size = Vector2i(320, 180)      # small until the first stop: docking is slow to draw
 	var main: Node = load("res://main.tscn").instantiate()
@@ -71,6 +75,8 @@ func _process(_dt: float) -> bool:
 		g.ui.menu = false
 		g.ui.visible = false
 		g.S = g.new_state(true)
+		if OS.has_environment("TOUR_HOUR"):        # the station's clock: shops keep hours
+			g.S.play_time = (float(OS.get_environment("TOUR_HOUR")) - 9.0) * 60.0
 		g.rebuild_all()
 		var wi: int = g.db.capital_planet(g.db.system_by_key(sys_key))
 		g.S.current = wi
@@ -95,7 +101,9 @@ func _process(_dt: float) -> bool:
 	since += 1
 	if at >= 0 and since == 6:
 		t0 = Time.get_ticks_usec()
-	if at >= 0 and since < (26 if bench else 8):
+	# needs --fixed-fps, and must go if the game gets GPU particles
+	RenderingServer.render_loop_enabled = at < 0 or bench or stops[at][3] >= 0.0 or since >= 33
+	if at >= 0 and since < (26 if bench else 45 if stops[at][3] < 0.0 else 8):
 		return false
 	if at >= 0:
 		var s: Array = stops[at]
@@ -104,6 +112,9 @@ func _process(_dt: float) -> bool:
 		root.get_texture().get_image().save_png("%s/%s_%d_%d_%d.png" % [out, sys_key, s[0], int(s[1]), int(s[2])])
 	if at < 0:
 		root.size = Vector2i(1600, 900) if not OS.has_environment("TOUR_SMALL") else Vector2i(960, 540)
+		if OS.has_environment("TOUR_PHONE"):
+			root.size = Vector2i(1704, 786)
+			g.set_touch(true)
 	if OS.has_environment("NOHUD"):
 		room.panel.visible = false
 		g.ui.visible = false
@@ -122,6 +133,14 @@ func _process(_dt: float) -> bool:
 		room.player.p = l[0][1] + Vector2(0, 30.0) if not l.is_empty() else room.player.p
 		n[1] = hash(n[1]) % 1000
 		n[2] = 0
+	elif n[1] is String and n[3] < 0.0:
+		var z: int = preload("res://src/stations/shop_items.gd").zone_index(n[1])
+		var l: Array = room.displays.filter(func(d): return int(d.zone) == z)
+		var d: Dictionary = l[int(n[2]) % l.size()]
+		print("%s %d of %d: %s" % [n[1], n[2], l.size(), str(d.item)])
+		room.player.p = d.get("ap", d.p + Vector2(0, 19))
+		room.player.face = -PI * 0.5
+		n[1] = 900 + int(n[2])
 	elif n[1] is String:
 		var r: Rect2 = room.shop_rect(preload("res://src/stations/shop_items.gd").zone_index(n[1]))
 		n[1] = (r.position.x + r.size.x * 0.5) / room.T
@@ -141,7 +160,7 @@ func _process(_dt: float) -> bool:
 				q.visible = false
 	if zoom0 == 0.0:
 		zoom0 = room.ZOOM
-	room.ZOOM = zoom0 * float(n[3])
+	room.ZOOM = zoom0 * (float(n[3]) if n[3] > 0.0 else 1.0)
 	if n[4] >= 0.0:
 		room.t = n[4]
 	return false

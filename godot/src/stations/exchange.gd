@@ -33,6 +33,7 @@ extends Node2D
 
 const Voxel := preload("res://src/art/voxel.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
+const BrowseZoom := preload("res://src/stations/browse_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 const Lively := preload("res://src/art/lively.gd")
 const RoomMoves := preload("res://src/stations/room_moves.gd")
@@ -128,6 +129,7 @@ const DEN_LAMP := Color(1.0, 0.45, 0.3)
 
 var g
 var opts := {}
+var lean := BrowseZoom.new()      # the camera at a display you stop at
 var FLOORS: Array = BASE_FLOORS   # this station's floors (deck_room.gd makes its own)
 var quarter                     # its Oruun deck (oruun_quarter.gd), or null
 var vox
@@ -484,6 +486,10 @@ func zone_floor(z: int) -> int:
 	return floor_index(str(Items.ZONES[z].floor))
 
 ## A shop's floor rectangle (world units).
+## Shop z in tiles: most are the same, a deck may give one more room.
+func shop_size(_z: int) -> Vector2i:
+	return Vector2i(SHOP_W, SHOP_D)
+
 func shop_rect(z: int) -> Rect2:
 	var zd: Dictionary = Items.ZONES[z]
 	var r0: int = ROW_N if zd.row == "n" else ROW_S
@@ -1455,10 +1461,14 @@ func _process(dt: float):
 	var sy := cos(deg_to_rad(VIEW_DEG))
 	var vt := tan(deg_to_rad(VIEW_DEG))
 	var focus: Vector2 = player.p - Vector2(0, floor_z(player.p) * vt) if gaze == null else gaze
-	cam = cam.lerp(focus, minf(1.0, dt * cam_rate)) if dt > 0.0 and fade <= 0.0 else focus
-	var z := ZOOM * FootZoom.tick(dt)
+	var look: Dictionary = near if near is Dictionary and near.has("item") and near.has("zone") else {}
+	lean.step(dt, look, look.p - Vector2(0, display_z(look) * vt) if not look.is_empty() else Vector2.ZERO, player.moving,
+		not leaving and not seated and gaze == null and not g.settings.get("motion", false), modal != null)
+	var z := ZOOM * FootZoom.tick(dt) * lean.factor()
 	var hw := vs.x * 0.5 / z
 	var hh := vs.y * 0.5 / (z * sy)
+	focus = lean.focus(focus, Vector2(hw, hh), g.touch)
+	cam = cam.lerp(focus, minf(1.0, dt * cam_rate)) if dt > 0.0 and fade <= 0.0 else focus
 	clamp_cam(hw, hh)
 	world.scale = Vector2(z, z * sy)
 	world.position = (vs * 0.5 - cam * world.scale).round()
@@ -1468,7 +1478,7 @@ func _process(dt: float):
 	vox.view_tan = vt
 	vox.xray_k = FootZoom.xray(vox.xray_k, hidden_at(player.p), dt)
 	vox.xray_p = player.p
-	if gaze == null and FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled()):
+	if gaze == null and lean.settled() and FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled()):
 		baked_scale = world.scale
 		for b in bakes:
 			b.bake(world.scale, vt)

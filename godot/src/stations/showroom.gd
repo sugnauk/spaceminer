@@ -72,6 +72,7 @@ const COUNTER_BED := 9.0
 ## Centre of each barrier beside a counter, out from its middle (shop_depth.py
 ## build_bar, 45 voxels long: from the counter's end to the shop's wall).
 const BAR_X := 59.25
+const BAR_PANEL := 15.75        # from one of its panels to the next
 const MANNEQUIN_LIFT := 3.0
 ## Shops laid out here, and the bases this file draws.
 const SHOPS := ["guns", "armour"]
@@ -140,7 +141,8 @@ static func _slot(room, z: int) -> int:
 static func _counter(room, z: int, model: String, ly: float) -> Vector2:
 	var f: int = room.zone_floor(z)
 	var r: Rect2 = room.shop_rect(z)
-	var till := _at(room, z, 4.0, ly)
+	var half: float = r.size.x * 0.5
+	var till := _at(room, z, half / room.T, ly)
 	room.add_prop(model, till, _slot(room, z), 0.0, Vector2(52, 18), room.shop_z(z), till.y)
 	var kp := till + Vector2(0, -0.95 * room.T)
 	room.keepers.append({"p": kp, "zone": z, "fl": f, "room": r.grow(-2.0), "face": PI * 0.5, "state": "idle", "st": 0.0, "inside": false, "z": room.shop_z(z)})
@@ -150,8 +152,13 @@ static func _counter(room, z: int, model: String, ly: float) -> Vector2:
 	room.solids.append(Rect2(till.x + 26.0, till.y - 9.0, r.end.x - till.x - 26.0, 18.0))
 	# and it shows: a barrier as high as the counter across each gap
 	for k in [-1.0, 1.0]:
-		var bp := till + Vector2(k * BAR_X, 0)
-		room.add_prop("vx_sd_bar", bp, room.HALL_SLOT, 0.0, Vector2.ZERO, room.shop_z(z), bp.y)
+		var out := BAR_X
+		while true:                   # a second one in a wide shop, on by whole panels
+			var bp := till + Vector2(k * out, 0)
+			room.add_prop("vx_sd_bar", bp, room.HALL_SLOT, 0.0, Vector2.ZERO, room.shop_z(z), bp.y)
+			if out + BAR_X - 26.0 >= half:
+				break
+			out += ceilf((half - out - BAR_X + 26.0) / BAR_PANEL) * BAR_PANEL
 	var q := {"slots": [], "occ": [], "face": -PI * 0.5, "lane": 0, "zone": z}
 	for k in range(3):
 		q.slots.append(till + Vector2(0.8 * room.T, 17.0 + 13.0 * k))
@@ -186,10 +193,12 @@ static func _guns(room, z: int, stock: Array):
 	# back wall: the rack (west), the counter (middle), the ammo wall (east).
 	# The counter closes the wall off, so you ask for those across it
 	var ask: float = _at(room, z, 0.0, 1.6).y + 16.0
-	var rack := _at(room, z, 1.4, 0.0) + Vector2(0, 4.5)
+	var w := float(room.shop_size(z).x)
+	var deep: float = room.shop_size(z).y - room.SHOP_D      # rows more than the usual shop
+	var rack := _at(room, z, 1.4 if w <= room.SHOP_W else 1.8, 0.0) + Vector2(0, 4.5)
 	room.add_prop("vx_sh_gunrack", rack, slot, 0.0, Vector2.ZERO, room.shop_z(z), rack.y)
 	room.solids.append(Rect2(rack.x - 24.0, rack.y - 5.0, 48.0, 10.0))
-	var ammo := _at(room, z, 6.6, 0.0) + Vector2(0, 4.5)
+	var ammo := _at(room, z, w - (1.4 if w <= room.SHOP_W else 1.8), 0.0) + Vector2(0, 4.5)
 	room.add_prop("vx_sh_ammo_wall", ammo, slot, 0.0, Vector2.ZERO, room.shop_z(z), ammo.y)
 	room.solids.append(Rect2(ammo.x - 24.0, ammo.y - 5.0, 48.0, 10.0))
 	for i in range(mini(3, mags.size())):
@@ -210,6 +219,8 @@ static func _guns(room, z: int, stock: Array):
 		room.add_display(p, in_rack[i], z, "rack", RACK_LIFT + 14.0, 0.0, false, Vector2.ZERO)["ap"] = Vector2(p.x, ask)
 		_browse(room, p)
 	var spots := [Vector2(1.6, 2.9), Vector2(6.4, 2.9), Vector2(4.0, 3.9)]
+	if deep >= 2.0:                          # room to walk right round each of them
+		spots = [[Vector2(w * 0.5, 4.3)], [Vector2(w * 0.3, 4.3), Vector2(w * 0.7, 4.3)], [Vector2(2.7, 3.9), Vector2(w - 2.7, 3.9), Vector2(w * 0.5, 5.1)]][clampi(in_case.size() - 1, 0, 2)]
 	for i in range(mini(3, in_case.size())):
 		var p := _at(room, z, spots[i].x, spots[i].y)
 		room.add_prop("vx_sh_case", p, slot, 0.0, Vector2(40, 20), room.shop_z(z), p.y)
@@ -218,17 +229,17 @@ static func _guns(room, z: int, stock: Array):
 		room.lamp(p)
 		_browse(room, p)
 	if not bench.is_empty():                 # attachments (ui/gun_fit.gd)
-		var tp := _at(room, z, 0.7, 4.3)
+		var tp := _at(room, z, 0.7, 4.3 if deep < 2.0 else deep + 3.4)
 		room.add_prop("vx_int_terminal", tp, slot, 0.0, Vector2(14, 8), room.shop_z(z))
 		room.add_display(tp + Vector2(0, 6), bench, z, "none", 0.0, 0.0, false, Vector2.ZERO)
 		_browse(room, tp)
 	for i in range(other.size()):
-		var p := _at(room, z, 2.7 + i * 2.6, 4.3)
+		var p := _at(room, z, 2.7 + i * 2.6, 4.3) if deep < 2.0 else _at(room, z, w - 0.8, 3.2 + i * 2.0)
 		room.add_display(p, other[i], z, "pedestal", 9.0, 0.0, true, Vector2(16, 12))
 	room.lamp(_at(room, z, 2.0, 1.4))
-	room.lamp(_at(room, z, 6.0, 1.4))
+	room.lamp(_at(room, z, w - 2.0, 1.4))
 	var lc: Color = Items.livery(z)
-	room.glow(_at(room, z, 4.0, 3.4), 120.0, Color(lc.r, lc.g, lc.b, 0.14))
+	room.glow(_at(room, z, w * 0.5, 3.4), 120.0, Color(lc.r, lc.g, lc.b, 0.14))
 
 # ----------------------------------------------------------------- armour
 

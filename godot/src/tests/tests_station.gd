@@ -25,7 +25,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
+	return [test_plans, test_decks, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_browse_zoom, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -534,6 +534,44 @@ func test_shop_signs():
 
 ## Each great station has two or three shops of its own among the chains, on
 ## their own floor, and its own stalls; the Swarm's and your own stations don't.
+## A shop with more room (layouts/kepler.json): wider lanes, and nothing of the
+## deck's own standing on its floor.
+func test_roomy_shop():
+	var room = _enter("kepler")
+	var z: int = Items.zone_index("guns")
+	var r: Rect2 = room.shop_rect(z)
+	ok(room.shop_size(z) == Vector2i(10, 7) and r.size.is_equal_approx(Vector2(10, 7) * room.T) and room.shop_size(Items.zone_index("armour")) == Vector2i(8, 5), "Kepler's gun shop has more floor, its neighbour the usual")
+	var out: Array = room.displays.filter(func(d): return int(d.zone) == z and not r.has_point(d.p)).map(func(d): return str(d.item.key))
+	ok(out.is_empty(), "all it sells is inside it %s" % str(out))
+	var odd: Array = room.props[0].filter(func(pr): return r.grow(-4.0).has_point(pr[1]) and (str(pr[0]).begins_with("vx_decor_") or str(pr[0]).begins_with("vx_ls_"))).map(func(pr): return pr[0])
+	ok(odd.is_empty(), "no trees or stalls grow in it %s" % str(odd))
+	var c: Dictionary = room.displays.filter(func(d): return int(d.zone) == z and str(d.base) == "case")[0]
+	var tight := 0
+	for k in range(16):                    # right round the glass case, with room to spare
+		if room.blocked(c.p + Vector2.from_angle(k * TAU / 16.0) * Vector2(38, 26), 9.0):
+			tight += 1
+	ok(tight == 0, "you can walk right round the glass case (%d places blocked)" % tight)
+
+## The camera leans in when you stop at something, not when you walk by.
+func test_browse_zoom():
+	var b = preload("res://src/stations/browse_zoom.gd").new()
+	var d := {"item": {}}
+	for i in range(60):
+		b.step(0.05, d, Vector2(50, 50), true, true, false)
+	ok(b.factor() == 1.0 and b.focus(Vector2.ZERO, Vector2(100, 60), true) == Vector2.ZERO, "walking past a display moves nothing")
+	for i in range(60):
+		b.step(0.05, d, Vector2(50, 50), false, true, false)
+	ok(b.settled() and b.factor() > 1.3, "standing at one brings the camera in (%.2f)" % b.factor())
+	for i in range(8):
+		b.step(0.05, {}, Vector2.ZERO, true, true, false)
+	ok(b.on, "it stays while you step to the next one")
+	for i in range(80):
+		b.step(0.05, {}, Vector2.ZERO, true, true, false)
+	ok(b.settled() and b.factor() == 1.0, "and goes back out when you walk on")
+	for i in range(60):
+		b.step(0.05, d, Vector2(50, 50), false, false, false)
+	ok(b.factor() == 1.0, "reduced motion keeps it still")
+
 func test_local_shops():
 	var bad: Array = []
 	var seen := {}
