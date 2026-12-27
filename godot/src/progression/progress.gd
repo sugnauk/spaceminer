@@ -43,7 +43,7 @@ func show_banner(text: String, sub: String, col: Color, r: int):
 
 ## A rare core: credits and a chance at a unique blueprint.
 func rare_core(w: Dictionary, r: Dictionary, vis: bool):
-	g.earn(250.0)
+	g.earn(250.0 * g.pay.found_mult())
 	var luck: float = (1.0 + float(g.ship.st.get("rare", 0.0)) if int(w.planet) == int(g.S.current) else 1.0) * g.galaxy.relic_luck(int(w.planet))
 	if randf() < 0.18 * luck:
 		var t := 13 if randf() < 0.05 * luck else 12

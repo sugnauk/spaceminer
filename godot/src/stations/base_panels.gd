@@ -753,7 +753,7 @@ class Hire extends CharPanels.Base:
 			var lock: String = rl.hire_lock()
 			if lock == "Dock at a station to hire crew":
 				lock = ""
-			box.add_child(g.ui.btn("Hire crew: ₢%s" % g.fmt(float(rl.SQUAD_FEE)) if lock == "" else lock, func():
+			box.add_child(g.ui.btn("Hire crew: ₢%s" % g.fmt(rl.squad_fee()) if lock == "" else lock, func():
 				_hire_crew()
 				rebuild(), lock != ""))
 		box.add_child(HSeparator.new())
@@ -777,7 +777,7 @@ class Hire extends CharPanels.Base:
 	## Your hire hall counts as a station for signing on crew.
 	func _hire_crew():
 		var rl = g.roles
-		if rl.seats() <= 0 or rl.squad().size() >= rl.seats() or float(g.S.credits) < float(rl.SQUAD_FEE):
+		if rl.seats() <= 0 or rl.squad().size() >= rl.seats() or float(g.S.credits) < rl.squad_fee():
 			return
 		var keep: Vector2 = g.S.player
 		if not g.fuel.at_station():
