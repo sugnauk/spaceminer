@@ -363,7 +363,7 @@ func _draw_under():
 	for y in range(gr.h):
 		for x in range(gr.w):
 			if gr.at(x, y) != Grid.VOID:
-				under.draw_rect(Rect2(Vector2(x, y) * T - Vector2(0, gr.za[y * gr.w + x] * vox.view_tan), Vector2(T, T)), Color("#1b2038") if str(gr.model(x, y)) == Plans.MARBLE else Color("#430f16"))
+				under.draw_rect(Rect2(Vector2(x, y) * T - Vector2(0, gr.za[y * gr.w + x] * vox.view_tan), Vector2(T, T)), Color("#1b2038") if Plans.marble(str(gr.model(x, y))) else Color("#430f16"))
 
 ## Bursts past the great window: each worked out from its number, so none is kept.
 func _draw_sparks():
