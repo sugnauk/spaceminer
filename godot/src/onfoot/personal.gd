@@ -994,8 +994,9 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	if not bladed:
 		v.put(bname, p, face, 1.0, slot_tint(SLOT_SUIT), lift, order)
 	var low := lift             # legs and arms are posed with the body
-	if pose == "sit" or act.get("low", false):
+	if legs == "sit" or act.get("low", false):
 		lift -= SIT_DROP
+	var hands := lift if legs == "sit" and not act.is_empty() else low      # posed for standing, on a seat
 	# v0.35 suit legs follow the body's legs
 	var lg := str(lk.get("legs", ""))
 	if lg != "":
@@ -1020,7 +1021,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		if act.is_empty():
 			put_arms(v, tor, arms if arms != "" else Gait.arms_of(legs), p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
 		elif not bladed:
-			v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0012)
+			v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), hands, order + 0.0012)
 	var pk := str(lk.get("pack", ""))
 	if pk != "":
 		Carry.put_pack(v, pk, tor, p, face, slot_tint(SLOT_TORSO), lift, order, 1.0, own)
@@ -1030,7 +1031,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	Carry.put_guns(v, p, face, lift, order, guns, drawn, tor, pk, legs, arms if act.is_empty() else str(act.arms), 1.0, Color(0, 0, 0, 1), kick)
 	var guns_to: int = v.queue.size()
 	if not act.is_empty():
-		Acts.put_tool(v, act, p, face, low, order)
+		Acts.put_tool(v, act, p, face, hands, order)
 	draw_head(v, p, face, lift, order, lk, bare, own)
 	v.end_group()
 	if spin != 0.0:

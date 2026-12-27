@@ -9,9 +9,15 @@ east, +y = NORTH, z = up; the camera sees tops and SOUTH faces.
 
 Every room piece is built once per look (STYLES), as vx_mu_<look>_<piece>:
 floor, inlay (a brass line's crossing), wall (north, 30 high), wall_pic (with
-a picture lamp), low (south), side; stage (the skeleton's), case (a table
-case), steps_ore and steps_ship (stepped displays against a wall), pillar,
-bench, desk (the curator's), frames (cards on the wall), stand.
+a picture lamp), low (south), side; case (a table case), steps (a stepped display against a wall), rack and
+rack_end (the ships' shelves: one column of five, and what stands between two
+makers), dais_<n>_<w m e> (the giants' stage, back row first), story and
+story_main (a niche for one story), post, screen (cards and flags hang on
+it), bench, desk (the curator's), frames (cards), stand; stage (the
+skeleton's, not in the hall any more).
+
+vx_mu_ship_<hull>  a hull at the size of a toy (museum_ships.py)
+vx_mu_cradle, vx_mu_lamp_<on off>, vx_mu_medal_<0..3>  a story's chapters; none, bronze, silver, gold
 
 vx_mu_bone_<part>  the leviathan's skeleton in PARTS, each cut down to what it
                  fills; "mid" is where its middle is from the whole's, voxels
@@ -243,6 +249,151 @@ def steps(s, w):
     for x in (-w / 2, w / 2 - 1.5):
         for (y, z) in zip(STEP_Y, STEP_Z):
             m.box(x, y - 4, 0, x + 1.5, y + 4, z + 1, s["case2"])
+    return m
+
+
+RACK_Y = (-16, -8, 0, 8, 16)
+RACK_Z = (5, 10, 15, 20, 25)
+RACK_W = 18
+
+
+def rack(s, w=RACK_W, end=False):
+    """The ships' shelves: a column of five places; or the upright between two makers."""
+    m = finer.Model(3 if end else w, 44, 34 if end else 27)
+    m.soft = False
+    w = 3 if end else w
+    for i, (y, z) in enumerate(zip(RACK_Y, RACK_Z)):
+        if end:
+            m.box(-1.5, y - 5, 0, 1.5, 22, z + 3, s["case2"])
+            m.box(-1.5, y - 5, z + 2.5, 1.5, y + 4, z + 3, s["edge"])
+            m.box(-0.5, y - 5.5, z - 1, 0.5, y - 5, z + 1.5, s["lamp"])
+            continue
+        m.box(-w / 2, y - 4, 0, w / 2, 22, z, s["case"])
+        m.box(-w / 2, y - 4, z - 0.5, w / 2, 22, z, s["top"])
+        m.box(-w / 2, y - 4, z - 0.5, w / 2, y - 3.5, z, s["edge"])
+        m.box(-w / 2, y - 4.5, z - 2, w / 2, y - 4, z - 1.5, s["lamp"])
+        m.box(-w / 2 + 0.5, y - 3, z - 0.5, w / 2 - 0.5, y + 3.5, z, s["bed"])
+    if end:
+        m.box(-1.5, 18, 28, 1.5, 22, 33, s["case2"])
+        m.dot(0, 19, 33, "gold", 1.2)
+    return m
+
+
+DAIS_D, DAIS_W, DAIS_Z = 50, 104, (27, 15, 3)
+
+
+def dais(s, row, part):
+    """A third of one row of the giants' stage, 0 at the back and highest."""
+    m = finer.Model(DAIS_W, DAIS_D + 2, 29)
+    m.soft = False
+    X, Y = K.xy(m)
+    h = DAIS_Z[row]
+    e = {"w": -1, "m": 0, "e": 1}[part]
+    out = X * e if e else X * 0 - 99
+    r = 12.0                                             # its outer corners are round
+    sy = {0: 1, 2: -1}.get(row, 0)
+    cut = (out > DAIS_W / 2 - r) & (Y * sy > DAIS_D / 2 - r) & (np.hypot(out - DAIS_W / 2 + r, Y * sy - DAIS_D / 2 + r) > r) if sy else np.zeros(X.shape, bool)
+
+    def on(g):
+        q = (Y > -DAIS_D / 2 + g) & (Y < DAIS_D / 2 - (g if row == 0 else 0)) & (out < DAIS_W / 2 - g)
+        c = (out > DAIS_W / 2 - r) & (Y * sy > DAIS_D / 2 - r) & (np.hypot(out - DAIS_W / 2 + r, Y * sy - DAIS_D / 2 + r) > r - g) if sy else cut
+        return q & ~c
+    m.col(on(1), 0, h - 0.5, s["stage"])
+    m.col(on(1) & ~on(1.5), h - 2, h - 1.2, s["lamp"])
+    m.col(on(0.5), h - 1, h, s["stage2"])
+    m.col(on(0.5) & ~on(1.2), h - 1, h, s["edge"])
+    m.col(on(3) & ~on(3.8), h - 0.5, h, s["edge"])
+    m.col(on(3.8), h - 0.5, h, s["sand"])                # dark, so the figures stand out
+    if h > 5:                                            # panels along the riser
+        for x in np.arange(-DAIS_W / 2 + 6.5, DAIS_W / 2, 13):
+            if abs(x) < DAIS_W / 2 - 8 or not e:
+                m.box(x - 5, -DAIS_D / 2 + 0.5, 1.5, x + 5, -DAIS_D / 2 + 1, h - 3, s["case2"])
+    return m
+
+
+def story(s, w=20, main=False):
+    """A niche in the long screen for one story: a ledge for what is left of
+    it, a brass plate, and a rail under it for a lamp a chapter."""
+    top = 30 if main else 26
+    m = finer.Model(w, 10, top + 2)
+    m.soft = False
+    a = w / 2.0
+    m.box(-a, -3, 0, a, 4, top, s["wall2"])
+    m.box(-a, -4, 0, a, 4, 7, s["foot"])
+    m.box(-a, -4.5, 6.5, a, -3, 7.5, s["edge"] if main else s["rail"])
+    m.box(-a, -4, top - 2, a, 4, top, s["foot"])
+    m.box(-a, -4.5, top - 0.5, a, 4, top, s["edge"])
+    X, Y, Z = np.broadcast_arrays(*m._grid())
+    arch = (np.abs(X) < a - 2.5) & (Z > 10) & (Z < top - 8) | (np.hypot(X, (Z - (top - 8)) * (a - 2.5) / 4.5) < a - 2.5) & (Z >= top - 8)
+    rim = (np.abs(X) < a - 1.5) & (Z > 9) & (Z < top - 8) | (np.hypot(X, (Z - (top - 8)) * (a - 1.5) / 5.5) < a - 1.5) & (Z >= top - 8)
+    m.fill(rim & (Y < -3) & (Y > -4), s["edge"])
+    m.fill(arch & (Y < 2.5), 0)
+    m.fill(arch & (Y > 2) & (Y < 3), s["bed"])
+    m.box(-a + 3, 1.5, 10, a - 3, 2, 10.5, s["lamp"])
+    m.box(-a + 2.5, -4, 9, a - 2.5, 2.5, 10, s["top"])
+    m.box(-4.5, -4.5, 1.5, 4.5, -4, 4.5, "brass")
+    m.box(-4, -5, 2, 4, -4.5, 4, "gold2")
+    return m
+
+
+def post(s):
+    m = finer.Model(4, 11, 36)
+    m.soft = False
+    m.box(-1.5, -4.5, 0, 1.5, 4.5, 32, s["case2"])
+    m.box(-2, -5, 0, 2, 5, 3, s["foot"])
+    m.box(-2, -5, 31, 2, 5, 32.5, s["edge"])
+    m.dot(0, 0, 33.6, "lamp_amber", 1.6)
+    return m
+
+
+def screen(s):
+    """Where the cards and the flags hang."""
+    m = finer.Model(112, 10, 34)
+    m.soft = False
+    m.box(-55, -2, 0, 55, 2, 32, s["wall"])
+    m.box(-56, -3, 0, 56, 3, 5, s["foot"])
+    m.box(-56, -3, 5, 56, 3, 5.5, s["edge"])
+    m.box(-56, -2.5, 30, 56, 2.5, 32, s["foot"])
+    m.box(-56, -3, 31.5, 56, 3, 32, s["edge"])
+    for x in (-56, 4, 54.5):
+        m.box(x, -2.5, 0, x + 1.5, 2.5, 32, s["case2"])
+    return m
+
+
+def cradle():
+    """Every hull has one, with its name plate, and waits in it or not."""
+    m = finer.Model(8, 8, 3)
+    m.soft = False
+    for x in (-3, 3):
+        m.box(x - 0.5, -1.5, 0, x + 0.5, 2.5, 1, "brass")
+        m.box(x - 0.5, -1.5, 1, x + 0.5, -1, 1.5, "gold2")
+        m.box(x - 0.5, 2, 1, x + 0.5, 2.5, 1.5, "gold2")
+    m.box(-3, 0, 0, 3, 1, 0.5, "brass")
+    m.box(-2.5, -3.5, 0, 2.5, -2.5, 1, "gold2")
+    return m
+
+
+def lamp(on):
+    m = finer.Model(3, 3, 3)
+    m.soft = False
+    m.box(-1.5, -1, 0, 1.5, 1, 3, "brass")
+    m.box(-1, -1.5, 0.5, 1, -0.5, 2.5, "lamp_amber" if on else "umbra_black")
+    return m
+
+
+def medal(n):
+    """A plaque: nothing yet, bronze, silver, gold."""
+    a, b = (("gunmetal", "gunmetal2"), ("copper", "rust2"), ("steel", "helix_white2"), ("gold", "gold2"))[n]
+    m = finer.Model(8, 3, 6)
+    m.soft = False
+    m.box(-4, -0.5, 0, 4, 1, 4.5, "umbra_black")
+    X, Y, Z = np.broadcast_arrays(*m._grid())
+    r = np.hypot(X, Z - 2.7)
+    m.fill((r < 2.2) & (Y < 0), a)
+    if n:
+        m.fill((r < 1.2) & (Y < -0.5), b)
+    for x in (-3.2, 3.2):
+        m.dot(x, -0.5, 2.7, a, 0.5)
     return m
 
 
@@ -722,11 +873,19 @@ for _n, _s in STYLES.items():
     MODELS.update({_p + "floor": lambda s=_s: floor(s), _p + "floor_v2": lambda s=_s: floor(s, 1), _p + "floor_v3": lambda s=_s: floor(s, 2)})
     for _k in ("h", "v", "ne", "nw", "se", "sw"):
         MODELS[_p + "inlay_" + _k] = lambda s=_s, k=_k: inlay(s, k)
-    for _i in range(3):
+    for _i in range(3 if _n == "day" else 0):           # with the skeleton, in a city square now
         MODELS[_p + "stage_%d" % _i] = lambda s=_s, i=_i: stage(s, i)
     MODELS.update({_p + "wall": lambda s=_s: wall(s), _p + "wall_pic": lambda s=_s: wall(s, True), _p + "low": lambda s=_s: low(s), _p + "side": lambda s=_s: side(s),
                    _p + "case": lambda s=_s: case(s), _p + "steps": lambda s=_s: steps(s, 96), _p + "bench": lambda s=_s: bench(s), _p + "desk": lambda s=_s: desk(s),
                    _p + "stand": lambda s=_s: stand(s), _p + "pillar": lambda s=_s: pillar(s), _p + "frames": lambda s=_s: frames(s)})
+    MODELS.update({_p + "rack": lambda s=_s: rack(s), _p + "rack_end": lambda s=_s: rack(s, end=True), _p + "story": lambda s=_s: story(s), _p + "story_main": lambda s=_s: story(s, 22, True),
+                   _p + "post": lambda s=_s: post(s), _p + "screen": lambda s=_s: screen(s)})
+    for _i in range(3):
+        for _k in "wme":
+            MODELS[_p + "dais_%d_%s" % (_i, _k)] = lambda s=_s, i=_i, k=_k: dais(s, i, k)
+MODELS.update({"vx_mu_cradle": cradle, "vx_mu_lamp_on": lambda: lamp(True), "vx_mu_lamp_off": lambda: lamp(False)})
+for _i in range(4):
+    MODELS["vx_mu_medal_%d" % _i] = lambda i=_i: medal(i)
 for _k in PARTS + ("rods_w", "rods_e"):
     MODELS["vx_mu_bone_" + _k] = lambda k=_k: bone(k)
 for _k in ("moon", "nebula", "ring", "storm", "hole", "sun", "grave", "wound"):

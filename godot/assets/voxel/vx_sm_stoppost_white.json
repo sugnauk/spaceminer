@@ -1,11 +1,12 @@
 {
  "name": "vx_sm_stoppost_white",
  "voxel": 1.5,
- "w": 24,
- "h": 10,
+ "w": 46,
+ "h": 18,
  "pad": 1,
- "depth": 58,
+ "depth": 114,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

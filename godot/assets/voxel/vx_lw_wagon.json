@@ -1,11 +1,12 @@
 {
  "name": "vx_lw_wagon",
  "voxel": 1.5,
- "w": 86,
- "h": 48,
+ "w": 166,
+ "h": 92,
  "pad": 1,
- "depth": 34,
+ "depth": 62,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

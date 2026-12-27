@@ -19,6 +19,7 @@ extends "res://src/stations/derelict.gd"
 ## and give cover but not sight.
 
 const Plans := preload("res://src/stations/mother_plans.gd")
+const MotherDeck := preload("res://src/stations/mother_deck.gd")
 const Grid := preload("res://src/stations/deck_grid.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 
@@ -182,8 +183,7 @@ func sk(nm: String) -> String:
 	return nm + "_" + str(bs.kit) if vox.has_sprite(nm + "_" + str(bs.kit)) else nm
 
 func md(nm: String) -> String:
-	var own := "vx_hh_md_" + nm
-	return own if side == "vharr" and vox.has_sprite(own) else "vx_md_%s_%s" % [side, nm]
+	return MotherDeck.model_of(side, nm)
 
 ## A piece at height z (from the deck's zero), whatever the floor under it does.
 func stand(nm: String, p: Vector2, z: float, order: float):
@@ -255,8 +255,8 @@ func _edges():
 		if tiles.has(Vector2i(floori(m.x - 0.3), floori(m.y - 0.3))) and tiles.has(Vector2i(floori(m.x + 0.3), floori(m.y + 0.3))):
 			covers.append(box)
 
-func _add(nm: String, kind: String, p: Vector2, lift := 0.0):
-	props.append([nm, p, 0.0, RUST_SLOT, lift, p.y])
+func _add(nm: String, kind: String, p: Vector2, lift := 0.0, off_by := Vector2.ZERO):
+	props.append([nm, p + off_by, 0.0, RUST_SLOT, lift, p.y])
 	var d: Array = STANDS.get(kind, [Vector2(32, 24), false])
 	var box := Rect2(p - (d[0] as Vector2) * 0.5, d[0])
 	if bool(d[1]):
@@ -278,7 +278,10 @@ func _dress():
 				hearts.append(p)
 				lamps.append(p + Vector2(0, 40))
 			"engine", "column", "garden", "banner", "crane", "ribs":
-				_add(md(str(m[0])), str(m[0]), p)
+				var js: Array = MotherDeck.JOINS.get(m[0], [[m[0], Vector2.ZERO, 0.0]])
+				_add(md(js[0][0]), str(m[0]), p, 0.0, js[0][1])
+				for j in js.slice(1):
+					props.append([md(j[0]), p + j[1], 0.0, RUST_SLOT, float(j[2]), p.y])
 				if str(m[0]) in ["column", "engine"]:
 					lamps.append(p + Vector2(0, 20))
 			"rail_gun":

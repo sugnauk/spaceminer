@@ -1,10 +1,10 @@
 {
  "name": "vx_hh_md_holo",
  "voxel": 1.5,
- "w": 114,
- "h": 62,
+ "w": 108,
+ "h": 54,
  "pad": 1,
- "depth": 33,
+ "depth": 32,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

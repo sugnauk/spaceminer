@@ -1,12 +1,1 @@
-{
- "name": "vx_wo_lens_glass",
- "voxel": 1.5,
- "w": 68,
- "h": 68,
- "pad": 1,
- "depth": 92,
- "volume_atlas": true,
- "anchors": {},
- "parts": {},
- "true_shade": true
-}
+{"name": "vx_wo_lens_glass", "voxel": 1.5, "w": 98, "h": 96, "pad": 1, "depth": 50, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.5, "cuts": [["vx_wo_lens_glass", 0.0, 0.8, 96.0], ["vx_wo_lens_glass_s1", 0.0, 0.8, 1.5]], "reach": 99}

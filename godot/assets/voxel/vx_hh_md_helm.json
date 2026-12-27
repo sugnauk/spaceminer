@@ -1,10 +1,10 @@
 {
  "name": "vx_hh_md_helm",
  "voxel": 1.5,
- "w": 58,
- "h": 82,
+ "w": 60,
+ "h": 72,
  "pad": 1,
- "depth": 53,
+ "depth": 51,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

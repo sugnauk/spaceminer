@@ -1,11 +1,12 @@
 {
  "name": "vx_lw_stretcher",
  "voxel": 1.5,
- "w": 68,
- "h": 30,
+ "w": 130,
+ "h": 46,
  "pad": 1,
- "depth": 26,
+ "depth": 41,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

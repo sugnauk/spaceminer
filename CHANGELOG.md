@@ -2,6 +2,68 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.386.1 (2026-12-27)
+
+- The game starts more reliably in a browser: the graphics it prepares while loading, and again as you enter the game, take about a third of the time and no longer pile up. This should stop the crashes at start on Macs.
+
+## v0.386.0 (2026-12-27)
+
+- Vending machines work: buy a cold can or a hot cup and drink it as you walk
+- Food stalls and carts in stations and cities serve you a bite on the spot
+- Sit down on benches, chairs and stools, with your drink if you have one
+- The great centrepieces of the stations, criminal bases, motherships and war bases are rebuilt with twice the detail and calmer colours, from Concord Prime's planet clock and Highbank's vault door to the Vharr resin fountain and the Last Call's carousel
+- The buildings on your planet claim are rebuilt in finer blocks, from the ore drill and silo to the refinery, garage and drug lab.
+- Every thrown grenade now looks like the one you bought, in finer blocks.
+- The mirrors, cubes, crystals and consoles of the laser puzzles are finer and easier to read.
+- The Fermata's garden has real leaves and petals, and her great lamp is leaded glass in a gold frame.
+- The Works, the Trade House and the Gatehouse are rebuilt in finer blocks: the forge, cranes, silos, ore heap, hospital, harbour light and everything around them, open or shut down.
+- Caves, open pits, bunkers and the prison mine have finer rock floors and walls, concrete, cells, ore carts and floodlights.
+
+## v0.385.0 (2026-12-27)
+
+- Peaceful animals now live in open space, each where it belongs: star whales, garden turtles, leaf dragons and painted cuttlefish.
+- Fly close behind a whale and its wake makes you faster for a while.
+- Hold your mining laser on a garden turtle's shell to take the ore off it.
+- Lie still near drifting leaves: a leaf dragon may come out and lead you to a find.
+- Painted cuttlefish take on your ship's paint, and hide you in their ink when pirates or hunting animals are after you.
+- They live with the animals already there: small fish travel with the whales and clean the turtle, and nothing hunts near a whale.
+- All four are peaceful, but they can be hunted: they flee, and leave meat and hides.
+
+## v0.384.1 (2026-12-27)
+
+- Arcade machines, pool tables and Broadside tables are on the map of every place that has them, in a list called Games. Pick one and the route takes you there
+- The four arcade cabinets at Gallows Rock work now, and so do the ones in colony and Syndicate hangars
+- Seven more stations and five more cities have an arcade machine or a pool table, and two outposts have their first
+
+## v0.384.0 (2026-12-27)
+
+- Small moving parts inside ships and rooms, such as steam, seats and machine heads, are lit like the things around them again instead of nearly black.
+- Every giant of space you kill now adds a small figure of it, in a piece of the place it lived, to the museum at your base. The ones you have already killed count too. So does the Spotted eagle ray, in its crystal garden.
+- Two new sets of armour to make at your bench from a ray's parts: Stone stingray in grey stone, and Spotted eagle ray in near-black with pale edges.
+- The Storm ray helmet is narrower, and its side pieces are thicker and as tall as the whole helmet.
+- The museum at your base is rebuilt and half as big again: your giants stand on a stepped stage in the middle, and the old skeleton has moved out.
+- The museum has a place on its shelves for every ship in the game, sorted by maker. A cradle waits for each one you have not owned yet.
+- A long screen in the museum shows every story, with a lamp for each mission you have done. Your work earns bronze, silver and gold plaques.
+- The curator tells you what you are closest to filling. New achievement: The whole range.
+
+## v0.383.1 (2026-12-27)
+
+- War battles: frigates, destroyers, cruisers and flagships keep their own space and no longer sit on top of each other.
+- Everything inside the motherships and war bases is rebuilt in finer blocks: reactors, engines, great guns, war tables, bridges, stalls and homes, for the Concord, the Rustbanner Clans and the Vharr.
+- The Gemini, Halyard and Buckler have moving machinery inside at last: a clockwork convoy and a tape machine, a brass letter sorter and scale, a painting arm, paint stirrers and two shields that open.
+- Dry docks, the breaker's yard, brewing vats, gardens, egg clutches and the warship cradle inside stations are drawn in finer detail, in calmer colours
+- The gardens' grass has a rounded edge of timber boards where it meets the floor
+- Housing, trams, tracks and stops inside stations are finer too: curtains, balconies, washing lines, roof gardens and seats in the trams
+- Station towers and the great listening dish have calmer colours and softer lights
+
+## v0.383.0 (2026-12-27)
+
+- Wrecks in space are rebuilt in finer blocks: torn hulls with decks and frames showing, a freighter with her load drifting out, a courier with one wing.
+- The shield pylons of flagships, motherships and war bases, the moon Selka, the foundry landmark and the sixth ship are in finer blocks too.
+- The great stations have long straight and slanted walls instead of stepped edges, in every station style, and a little more floor along them.
+- You slide along a slanted wall instead of catching on its corners.
+- Posters and graffiti follow the slant.
+
 ## v0.382.0 (2026-12-27)
 
 - Captains and leaders at the end of long missions no longer mark the floor before they strike. Watch their stance and listen; dust and cracks show what they hit.

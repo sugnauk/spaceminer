@@ -64,12 +64,12 @@ def body(pose):
     if not f.sit:
         S.bandolier(m, f, 0)
     F.put(m, f.torso(26, 27, g=0), "gunmetal")
+    sink = f.drop - fa.drop if lp == "sit" else 0                     # arms posed for standing, on a seat
     for l in fa.arms:
-        F.put(m, l.band(9.9, 26.1), "orange")
-        F.put(m, l.band(17, 18.2), "orange2")
-        F.put(m, l.band(9.9, 13), "gunmetal2")
-        F.put(m, l.band(12.5, 14.4, g=1), "wood_warm2")               # cuffed gloves
-        F.put(m, l.band(24.8, 26.1), "gunmetal")
+        for q0, q1, g, mat in ((9.9, 26.1, 0, "orange"), (17, 18.2, 0, "orange2"), (9.9, 13, 0, "gunmetal2"),
+                               (12.5, 14.4, 1, "wood_warm2"),         # cuffed gloves
+                               (24.8, 26.1, 0, "gunmetal")):
+            F.put(m, np.roll(l.band(q0, q1, g=g), -sink, axis=2), mat)
     return S._finish(m, "body")
 
 

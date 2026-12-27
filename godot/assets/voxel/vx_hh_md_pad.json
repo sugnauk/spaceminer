@@ -1,10 +1,10 @@
 {
  "name": "vx_hh_md_pad",
  "voxel": 1.5,
- "w": 218,
- "h": 118,
+ "w": 212,
+ "h": 114,
  "pad": 1,
- "depth": 7,
+ "depth": 9,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
