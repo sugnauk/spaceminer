@@ -33,6 +33,7 @@ const COL := Hunts.COL
 
 ## What each is about: the ship she lends, the picture of the place from space
 ## (assets/deep/<look>_on, _off.webp), and what is said of it.
+const NEWS_NAMES := {"moon": "Moon worm", "nebula": "Nebula leviathan", "ring": "Ring eel", "storm": "Storm cloud ray", "hole": "Black hole nautilus", "sun": "Sunwing", "grave": "Ship eater", "wound": "Moon drinker", "ram": "Old Ram"}
 const BEASTS := {
 	"moon": {"loan": "partisan", "look": "moon", "model": "vx_dp_worm_head",
 		"job": "Kill what lives inside the split moon off %s. Small ships only", "into": "the split", "enter": "Fly into the split", "label": "THE SPLIT MOON",
@@ -306,6 +307,8 @@ func came_out(how: String):
 	st().done = int(st().done) + 1
 	st().next = g.bhunts.now() + GAP
 	st().kills[str(o.beast)] = int(st().kills.get(str(o.beast), 0)) + 1
+	var si: int = g.db.system_of(int(o.planet))
+	g.news.report("discovery", "The %s off %s is dead. A pilot in a %s ship is said to have done it" % [NEWS_NAMES[str(o.beast)], str(g.db.planets[int(o.planet)].name), "big" if big(str(o.beast)) else "small"], [si], {"hist": true})
 	st().husk = {"wi": int(o.planet), "p": o.site, "beast": str(o.beast)}
 	g.economy.complete(o)
 	g.bhunts.say(str(about(o).done))

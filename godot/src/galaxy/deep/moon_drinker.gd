@@ -200,7 +200,7 @@ func bright() -> float:
 
 ## The camera keeps its dome in the picture.
 func eye() -> Vector2:
-	return Vector2(0, -860.0) if stage in ["fight", "dying"] else Vector2(0, -700.0) if stage == "tunnel" else Vector2.INF
+	return Vector2(0, -1040.0) if stage in ["fight", "dying"] else Vector2(0, -700.0) if stage == "tunnel" else Vector2.INF
 
 func frac() -> float:
 	return clampf(hp / maxf(top, 1.0), 0.0, 1.0)

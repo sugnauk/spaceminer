@@ -10042,7 +10042,7 @@
   },
   {
    "key": "codex_all",
-   "name": "Encyclopaedia Beltica",
+   "name": "The Complete Contractor",
    "desc": "Fill in every codex entry.",
    "cat": "Salvage & exploration",
    "tier": "gold",
@@ -10354,6 +10354,186 @@
    "tier": "gold",
    "metric": "makers",
    "goal": 6
+  },
+  {
+   "key": "boss1",
+   "name": "Wanted no longer",
+   "desc": "Beat one of the named bosses.",
+   "cat": "Bosses & giants",
+   "tier": "bronze",
+   "metric": "bosses",
+   "goal": 1
+  },
+  {
+   "key": "boss_all",
+   "name": "Every name crossed off",
+   "desc": "Beat all twelve named bosses.",
+   "cat": "Bosses & giants",
+   "tier": "gold",
+   "metric": "bosses",
+   "goal": 12
+  },
+  {
+   "key": "giant1",
+   "name": "Bigger than it looked",
+   "desc": "Bring down a giant beast.",
+   "cat": "Bosses & giants",
+   "tier": "silver",
+   "metric": "giants",
+   "goal": 1
+  },
+  {
+   "key": "giant_all",
+   "name": "Six of the biggest",
+   "desc": "Bring down all six kinds of giant beast.",
+   "cat": "Bosses & giants",
+   "tier": "gold",
+   "metric": "giants",
+   "goal": 6
+  },
+  {
+   "key": "deep1",
+   "name": "Small ship, large animal",
+   "desc": "Kill one of the giants of space for Hedda.",
+   "cat": "Bosses & giants",
+   "tier": "silver",
+   "metric": "deep",
+   "goal": 1
+  },
+  {
+   "key": "deep_all",
+   "name": "Nothing left out there",
+   "desc": "Kill all nine giants of space.",
+   "cat": "Bosses & giants",
+   "tier": "gold",
+   "metric": "deep",
+   "goal": 9
+  },
+  {
+   "key": "cards1",
+   "name": "Dealt in",
+   "desc": "Win a match of Broadside.",
+   "cat": "Games & nights out",
+   "tier": "bronze",
+   "metric": "cards_won",
+   "goal": 1
+  },
+  {
+   "key": "cup1",
+   "name": "Silverware",
+   "desc": "Win a Broadside cup.",
+   "cat": "Games & nights out",
+   "tier": "silver",
+   "metric": "cups",
+   "goal": 1
+  },
+  {
+   "key": "cup_top",
+   "name": "Champion's table",
+   "desc": "Win the Captains' Cup.",
+   "cat": "Games & nights out",
+   "tier": "gold",
+   "metric": "cups_captains",
+   "goal": 1
+  },
+  {
+   "key": "casino1",
+   "name": "Beginner's luck",
+   "desc": "Win a bet at the Perihelion.",
+   "cat": "Games & nights out",
+   "tier": "bronze",
+   "metric": "casino_wins",
+   "goal": 1
+  },
+  {
+   "key": "arcade4",
+   "name": "Pocket full of nothing",
+   "desc": "Try all four of the old arcade machines.",
+   "cat": "Games & nights out",
+   "tier": "bronze",
+   "metric": "arcade",
+   "goal": 4
+  },
+  {
+   "key": "fest1",
+   "name": "One of the crowd",
+   "desc": "Make a festival grow.",
+   "cat": "Games & nights out",
+   "tier": "bronze",
+   "metric": "festivals",
+   "goal": 1
+  },
+  {
+   "key": "vault1",
+   "name": "Inside job",
+   "desc": "Finish a break-in planned at the Last Call.",
+   "cat": "Underworld",
+   "tier": "silver",
+   "metric": "heists",
+   "goal": 1
+  },
+  {
+   "key": "casino_job",
+   "name": "The house always loses once",
+   "desc": "Pull off the heist on the Perihelion.",
+   "cat": "Underworld",
+   "tier": "gold",
+   "metric": "casino_heist",
+   "goal": 1
+  },
+  {
+   "key": "crew3",
+   "name": "Not flying alone",
+   "desc": "Have three crew of your own.",
+   "cat": "Crew & rescue",
+   "tier": "bronze",
+   "metric": "hands",
+   "goal": 3
+  },
+  {
+   "key": "captains10",
+   "name": "Familiar faces",
+   "desc": "Get to know ten of the captains.",
+   "cat": "Crew & rescue",
+   "tier": "silver",
+   "metric": "captains",
+   "goal": 10
+  },
+  {
+   "key": "captain_saved",
+   "name": "Pod in the dark",
+   "desc": "Pick up a captain's escape pod.",
+   "cat": "Crew & rescue",
+   "tier": "bronze",
+   "metric": "captains_saved",
+   "goal": 1
+  },
+  {
+   "key": "museum25",
+   "name": "Worth the ticket",
+   "desc": "Get 25 things on record for your museum.",
+   "cat": "Crafting & home",
+   "tier": "silver",
+   "metric": "exhibits",
+   "goal": 25
+  },
+  {
+   "key": "bones",
+   "name": "All in one piece",
+   "desc": "Bring home the whole leviathan skeleton.",
+   "cat": "Crafting & home",
+   "tier": "gold",
+   "metric": "bones",
+   "goal": 10
+  },
+  {
+   "key": "full_set",
+   "name": "Matching",
+   "desc": "Own all three pieces of an armour set.",
+   "cat": "Crafting & home",
+   "tier": "bronze",
+   "metric": "full_sets",
+   "goal": 1
   }
  ],
  "MASTERY": [
@@ -12270,6 +12450,307 @@
    "title": "Insurance and the med bay",
    "text": "Lose your ship and the insurer replaces it for a tenth of its price, after a wait. It does not replace anything else: the cargo, what was in the lockers and what you were wearing are gone for good. Your credits and everything at your base are safe. You wake up in the med bay, or in Gravelock if you were wanted enough.",
    "hint": "Lose a ship."
+  },
+  {
+   "key": "place_casino",
+   "cat": "places",
+   "title": "The Perihelion",
+   "text": "The only casino in the galaxy, hung in Ember Verge with its own dock. The house runs Orbit, Redline, Meteors and the Ore Reels, and a Broadside table for high stakes. The lights never go down, and nobody can find a clock.",
+   "hint": "Dock at the casino."
+  },
+  {
+   "key": "place_line_works",
+   "cat": "places",
+   "title": "The Works",
+   "text": "The first stop on the old freight line, left behind by a dead company. Opened again under Posy Lund, it mends and upgrades any ship you own, wherever it lies.",
+   "hint": "Open the old line's works."
+  },
+  {
+   "key": "place_line_trade",
+   "cat": "places",
+   "title": "The Trade House",
+   "text": "The freight line's counting room. With Ida Penrose running it, boats fetch your ore home from any station while you get on with something else.",
+   "hint": "Open the old line's trade house."
+  },
+  {
+   "key": "place_line_gate",
+   "cat": "places",
+   "title": "The Gatehouse",
+   "text": "The last lamp on the old line. Dr. Winifred Sloane answers a call for help in a fight, patches you up and passes on word of rare finds.",
+   "hint": "Open the old line's gatehouse."
+  },
+  {
+   "key": "place_arcade",
+   "cat": "places",
+   "title": "Arcade machines",
+   "text": "Old cabinets and pool tables that stand about in stations and cities: Swarm Watch, Loose Rock, Bulkhead and Long Haul. They cost nothing, pay nothing and keep your best score.",
+   "hint": "Play an arcade machine."
+  },
+  {
+   "key": "place_song",
+   "cat": "places",
+   "title": "Song Night",
+   "text": "An Oruun festival held on the great stations in turn. A choir sings on the steps, lanterns go up, and the more you do for it the bigger it grows.",
+   "hint": "Help at Song Night."
+  },
+  {
+   "key": "place_bloom",
+   "cat": "places",
+   "title": "The Bloom",
+   "text": "A Thessil festival held on the great stations in turn, built round one great flower. It opens further the more people help it along.",
+   "hint": "Help at The Bloom."
+  },
+  {
+   "key": "place_cups",
+   "cat": "places",
+   "title": "The Broadside cups",
+   "text": "Three cups go from station to station: Dockside, Lanes and Captains'. Odile Fenn runs them. Pay your way in and the cup waits for you; everybody you beat lets you take one of their cards.",
+   "hint": "Enter a Broadside cup."
+  },
+  {
+   "key": "thr_giant_worm",
+   "cat": "threats",
+   "title": "Great worm",
+   "text": "It lives under desert and badland sand and hears you walking on it. Hunters lay bait and stand very still.",
+   "hint": "Bring one down in a big hunt."
+  },
+  {
+   "key": "thr_giant_hill",
+   "cat": "threats",
+   "title": "Hillback",
+   "text": "It sleeps on the savanna with grass on its back and passes for a hill until it gets up. The way to its weak spot is over the top of it.",
+   "hint": "Bring one down in a big hunt."
+  },
+  {
+   "key": "thr_giant_kraken",
+   "cat": "threats",
+   "title": "Ice kraken",
+   "text": "It lives under frozen lakes in the cold country, and the ice you stand on is its roof.",
+   "hint": "Bring one down in a big hunt."
+  },
+  {
+   "key": "thr_giant_ray",
+   "cat": "threats",
+   "title": "Storm ray",
+   "text": "It never lands. It drinks lightning and hangs more under itself. Hunters have also met stone and spotted cousins of it.",
+   "hint": "Bring one down in a big hunt."
+  },
+  {
+   "key": "thr_giant_crab",
+   "cat": "threats",
+   "title": "Volcano crab",
+   "text": "A small volcano that was not on last year's map. It sleeps in the lava until somebody wakes it.",
+   "hint": "Bring one down in a big hunt."
+  },
+  {
+   "key": "thr_giant_stilt",
+   "cat": "threats",
+   "title": "Stiltwalker",
+   "text": "It walks the woods at night, taller than the trees, and by day nobody can say where it went.",
+   "hint": "Bring one down in a big hunt."
+  },
+  {
+   "key": "thr_deep_moon",
+   "cat": "threats",
+   "title": "Moon worm",
+   "text": "It hollows out a dead moon and lights it from inside. Watch the walls: they glow before it comes through.",
+   "hint": "Kill it for Hedda."
+  },
+  {
+   "key": "thr_deep_nebula",
+   "cat": "threats",
+   "title": "Nebula leviathan",
+   "text": "It swims in a cloud among the bones of older ones, with its lamps on.",
+   "hint": "Kill it for Hedda."
+  },
+  {
+   "key": "thr_deep_ring",
+   "cat": "threats",
+   "title": "Ring eel",
+   "text": "It goes round inside a gap in a planet's rings and never stops. Only a small, fast ship can stay in its wake.",
+   "hint": "Kill it for Hedda."
+  },
+  {
+   "key": "thr_deep_storm",
+   "cat": "threats",
+   "title": "Storm cloud ray",
+   "text": "A wing as wide as a dock, in the eye of a storm that has not moved in sixty years.",
+   "hint": "Kill it for Hedda."
+  },
+  {
+   "key": "thr_deep_hole",
+   "cat": "threats",
+   "title": "Black hole nautilus",
+   "text": "It floats closer to a black hole than anything should, with lamps lit in its shell.",
+   "hint": "Kill it for Hedda."
+  },
+  {
+   "key": "thr_deep_sun",
+   "cat": "threats",
+   "title": "Sunwing",
+   "text": "A moth at a drifting star, with eyes on its wings. The only shade out there is behind it.",
+   "hint": "Kill it for Hedda."
+  },
+  {
+   "key": "thr_deep_grave",
+   "cat": "threats",
+   "title": "Ship eater",
+   "text": "A red light among wrecks that looks exactly like a ship in trouble.",
+   "hint": "Kill it for Hedda."
+  },
+  {
+   "key": "thr_deep_wound",
+   "cat": "threats",
+   "title": "Moon drinker",
+   "text": "It sits on a moon and drinks it soft. Its dome gets brighter as the moon gets colder.",
+   "hint": "Kill it for Hedda."
+  },
+  {
+   "key": "thr_deep_ram",
+   "cat": "threats",
+   "title": "Old Ram",
+   "text": "A whale that outlived the whalers. It breaks ships with its brow, so give it your side and never your nose.",
+   "hint": "Kill it for Hedda, in a big ship of your own."
+  },
+  {
+   "key": "thr_boss_ivy",
+   "cat": "threats",
+   "title": "Ivy Sorrow",
+   "text": "A grave robber who robs the diggers too. Red demon mask, and an Umbra Leech that drinks from whoever it hits.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_dax",
+   "cat": "threats",
+   "title": "Dax Hollow",
+   "text": "He takes ships in the Narrows and never pays the toll. Fights with the lights out.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_tinman",
+   "cat": "threats",
+   "title": "The Tinman",
+   "text": "Nobody has seen him out of his Colossus plate. He runs scrap and guns out of a bunker.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_vesna",
+   "cat": "threats",
+   "title": "Sanna Kroll",
+   "text": "A scout who sold out three armies. Moves fast and bounces rounds off the walls.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_king",
+   "cat": "threats",
+   "title": "The Crownless King",
+   "text": "Something in black iron and six horns that the husks kneel to.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_keeper",
+   "cat": "threats",
+   "title": "The Gravekeeper",
+   "text": "He buries the Graveyard's dead a second time, and salvagers with them.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_malo",
+   "cat": "threats",
+   "title": "Rask \"Two-Coat\" Malo",
+   "text": "Sold the Clans to the Concord and back, twice each. His saw blades come back.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_vale",
+   "cat": "threats",
+   "title": "Orrin Vale",
+   "text": "A fixer who buys judges, prices and people, behind hired guards.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_marshal",
+   "cat": "threats",
+   "title": "The Glass Marshal",
+   "text": "A Concord marshal who kept the badge and stopped answering calls.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_greenwing",
+   "cat": "threats",
+   "title": "Greenwing",
+   "text": "Leaves a light on, and the crews who follow it do not come out.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_thorn",
+   "cat": "threats",
+   "title": "Thornmother",
+   "text": "Stole the scent the Swarm's hunting animals obey, and wears it.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_warden",
+   "cat": "threats",
+   "title": "The Brood Warden",
+   "text": "Bred never to sleep, it tends the hatchery of a Vharr war base.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "lore_captains",
+   "cat": "lore",
+   "title": "The captains",
+   "text": "Two hundred captains fly these lanes, each with a ship, a home and a timetable of their own. They eat, shop and turn up at festivals, and they remember what you did to them.",
+   "hint": "Get to know a captain."
+  },
+  {
+   "key": "guide_pod",
+   "cat": "guide",
+   "title": "Escape pods",
+   "text": "When a ship is lost the seat fires you clear in a pod you can steer a little. A station, a friendly ship or a rescue tug can take you in. Pirates and the Swarm may find you first.",
+   "hint": "Leave a ship in a pod."
+  },
+  {
+   "key": "guide_crew",
+   "cat": "guide",
+   "title": "Crew",
+   "text": "Anyone looking for a ship in a station or city can be talked to and hired. Each has a job: pilot, gunner, engineer, medic, cook and more. Larger ships hold more of them, and the rest live at your base. Losing a ship never kills them outright: collect their pod or pay for a rescue.",
+   "hint": "Hire somebody."
+  },
+  {
+   "key": "guide_needs",
+   "cat": "guide",
+   "title": "Food and water",
+   "text": "Hunger and thirst run down as you play. Nothing happens until a bar is half empty; below that, health and stamina come back more slowly. They never kill you. Eat and drink from your pouch, a galley or a stall.",
+   "hint": "Get a little hungry."
+  },
+  {
+   "key": "guide_roll",
+   "cat": "guide",
+   "title": "Rolling",
+   "text": "On foot, a dodge roll carries you out of the way and nothing can touch you for the first part of it. It costs stamina. Set off just as a blow lands for a clean roll, which pays some back and gives your next shots an edge. Heavy armour rolls shorter and knocks people over.",
+   "hint": "Go on foot somewhere dangerous."
+  },
+  {
+   "key": "guide_street",
+   "cat": "guide",
+   "title": "Street prices",
+   "text": "Every back market pays its own price for contraband, and it changes over the hours. A crew boss takes the lot for a low flat price. City dealers pay best for the two goods they are short of, but watch the guards.",
+   "hint": "Carry or sell contraband."
+  },
+  {
+   "key": "guide_broadside",
+   "cat": "guide",
+   "title": "Broadside",
+   "text": "Two fleets of three ships and a pack of cards. Each ship makes a hand of poker with the cards in the middle, and the better hand hits the ship opposite. Raise the battles you fancy, fold the ones you don't. Three of theirs sunk wins.",
+   "hint": "Play a match."
+  },
+  {
+   "key": "guide_casino",
+   "cat": "guide",
+   "title": "The casino",
+   "text": "Orbit, Redline, Meteors and the Ore Reels, all at the Perihelion. A bet leaves your account when it is played and winnings are paid at once. There is no highest bet, and every game favours the house a little.",
+   "hint": "Visit the casino."
   }
  ],
  "CODEX_CATS": [

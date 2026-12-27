@@ -113,6 +113,7 @@ func look_of(body_key: String) -> ShaderMaterial:
 		return null
 	var m: ShaderMaterial = _hd.material.duplicate()
 	m.set_shader_parameter("tilt", g.planet_view.look_tilt(0.0))
+	m.set_shader_parameter("face_k", SpaceP.FACE_K)
 	m.set_shader_parameter("body", 0.86)
 	return m
 
@@ -187,11 +188,13 @@ func foot(key: String) -> Vector2:
 	var off: Vector2 = on_disc(bk).get(key, Vector2.ZERO)
 	# the ground rolls as the view tilts from play into orbit
 	var up: Vector3 = Basis(Vector3.RIGHT, pv.look_tilt() - pv.look_tilt(0.0)) * out_of(off)
-	off = Vector2(up.x, up.y)
+	off = Vector2(up.x, up.y) / pv.face_k()
 	return pv.centre() + Vector2(off.x, off.y / g.tilt_sy()) * float(pv.radius)
 
-## The view direction (x right, y down, z toward you) of a disc offset.
+## The view direction (x right, y down, z toward you) of a disc offset, on the
+## globe as it is drawn in flight (planet_view.gd FACE_K).
 static func out_of(off: Vector2) -> Vector3:
+	off *= SpaceP.FACE_K
 	return Vector3(off.x, off.y, sqrt(maxf(0.0, 1.0 - off.length_squared())))
 
 func known(s: Dictionary) -> bool:

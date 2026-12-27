@@ -29,6 +29,10 @@ const BODY := 0.88          # planet radius / planet quad half-size
 const SIZE := 0.5           # planet radius as a fraction of the ring's centre-line radius
 const PARALLAX := 0.15      # fraction of camera motion the planet follows (its depth)
 const PLAY_SY := 0.8829     # cos(28 deg): the world's squash at the default play zoom
+## How much of the globe the disc shows in flight (planet_hd.gdshader face_k): its
+## middle, out to this share of its radius. By a station you only ever see the
+## edge of the disc, and at the true limb everything there is a streak.
+const FACE_K := 0.8
 const RING_H := 1.2         # ring plane height above the planet centre, in planet radii
 ## Depth layers of decorative ring debris between the planet and the play
 ## plane: [parallax, count, brightness]. Deeper = slower, smaller, hazier.
@@ -109,6 +113,10 @@ func look_tilt(t := -1.0) -> float:
 		t = g.tilt
 	return acos(lerpf(PLAY_SY if g.voxel else 1.0, g.TILT_K, t))
 
+## face_k at orbital tilt t: seen whole from orbit, the globe has its true limb.
+func face_k(t := -1.0) -> float:
+	return lerpf(FACE_K, 1.0, smoothstep(0.0, 1.0, g.tilt if t < 0.0 else t))
+
 func motion() -> float:
 	return 0.5 if g.settings.get("motion", false) else 1.0
 
@@ -163,6 +171,7 @@ func step():
 	planet_rect.position = Vector2(c.x - planet_rect.size.x / 2.0, c.y - planet_rect.size.y / 2.0 / sy)
 	var pm0: ShaderMaterial = planet_rect.material
 	pm0.set_shader_parameter("tilt", look_tilt())
+	pm0.set_shader_parameter("face_k", face_k())
 	step_aurora(c, sy)
 	var rm0: ShaderMaterial = ring_rect.material
 	rm0.set_shader_parameter("sy", sy)
@@ -195,6 +204,7 @@ func step_aurora(c: Vector2, sy: float):
 	am.set_shader_parameter("storm", storm)
 	am.set_shader_parameter("clock", g.time if not g.settings.get("motion", false) else g.time * 0.2)
 	am.set_shader_parameter("tilt", look_tilt())
+	am.set_shader_parameter("face_k", face_k())
 	am.set_shader_parameter("light_dir", hd.material.get_shader_parameter("light_dir") if hd.material.get_shader_parameter("light_dir") != null else Vector3(-0.55, -0.6, 0.58))
 
 ## Orbital habitat ring (planet cleared) and the industrial ring megastructure,

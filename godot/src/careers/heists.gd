@@ -137,4 +137,6 @@ func _on_contract(info: Dictionary):
 	if str(info.get("state", "")) == "done":
 		st().done = int(st().done) + 1
 		g.orgs.change(str(g.dens.DENS[DEN].org), GAIN, "a break-in brought home")
+		var si: int = g.db.system_of(int(g.S.current))
+		g.news.report("crime", "A strongroom in %s has been emptied overnight. Nobody has been named" % str(g.db.systems[si].name), [si])
 	st().live = ""
