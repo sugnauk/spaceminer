@@ -24,6 +24,7 @@ const Vary := preload("res://src/art/vx_vary.gd")
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const SiteDark := preload("res://src/stations/site_dark.gd")
 const SiteFurnish := preload("res://src/stations/site_furnish.gd")
+const WallBays := preload("res://src/stations/wall_bays.gd")
 const T := 24.0
 const V := 1.5
 const LOOKS := {"derelict": "ds", "facility": "fc", "bunker": "bk", "cave": "cv", "prison": "cv", "outpost": "op", "lab": "lb", "citadel": "fc", "hive": "cv", "pit": "cv"}
@@ -61,6 +62,9 @@ var away := {}                  # mass tile -> tiles from the nearest floor
 var isles: Array = []           # platform rects, world units
 var chans: Array = []           # channel rects, world units
 var strung: Array = []          # points under a lit span
+var hulks: Array = []           # the middles of the big things on the mass
+var plain := {}                 # mass tiles round them, darkened less
+var bays: Array = []            # the wide pieces of back wall (wall_bays.gd)
 var casts: Array = []           # [ground point, footprint, height] of what stands here
 var shade: Node2D               # fixed shadows, over the baked floor
 var live: Node2D                # moving shadows and channel light
@@ -144,8 +148,19 @@ func _mass():
 		high[q] = h
 		var p := (Vector2(q) + Vector2(0.5, 0.5)) * T
 		mass.append([variant("top", _top_kind(q, k)), p, 0.0, float(h - TOP) * V, -12000.0 + p.y])
-	# things that stand on it, where they hide no floor
+	# things that stand on it, where they hide no floor: the big ones first
 	var taken: Array = []
+	if not s.raised and str(s.plan.get("theme", "")) != "prison":
+		for h in WallBays.hulks(s, look, high, away):
+			var c: Vector2i = h[1]
+			hulks.append(Vector2(c.x + 0.5, c.y) * T)
+			mass.append([h[0], Vector2(c.x + 0.5, c.y) * T, 0.0, float(h[2]) * V, -12000.0 + (c.y + 1.5) * T])
+			for y in range(-1, 1):
+				for x in range(-1, 2):
+					taken.append(c + Vector2i(x, y))
+			for y in range(-3, 2):
+				for x in range(-2, 3):
+					plain[c + Vector2i(x, y)] = true
 	for q: Vector2i in high:
 		if away[q] < 2 or Vary.cell_hash(q.x, q.y, 9) % 100 >= 16:
 			continue
@@ -168,10 +183,11 @@ func _mass():
 ## Which top tile: rock at random, plating with its conduits in long runs.
 func _top_kind(q: Vector2i, k: int) -> int:
 	if look in EARTH:
-		return k / 100 % 2 if prison or k % 100 < 88 else 2
+		return [0, 1, 3, 4][k / 100 % 4] if prison or k % 100 < 90 else 2
 	if Vary.cell_hash(q.y, 0, 23) % 3 == 0:
 		return 2
-	return 1 if k / 100 % 6 == 0 else 0
+	var n := k / 100 % 12         # mostly plain plates, now and then a grille, a hatch or lapped sheets
+	return 1 if n < 2 else (3 if n == 2 else (4 if n < 6 else 0))
 
 # ---------------------------------------------------------- boarded ships
 
@@ -193,7 +209,8 @@ func _frames():
 			continue
 		var sp = s.vox.sprite(nm)
 		if sp != null:
-			feet.append(Rect2(pr[1] - Vector2(sp.w, sp.h) * V * 0.5, Vector2(sp.w, sp.h) * V))
+			var sz: Vector2 = s.vox.dims(sp) * V
+			feet.append(Rect2(pr[1] - sz * 0.5, sz))
 	for b in L.bay_ships:
 		feet.append(Rect2(b[1] - Vector2(b[3], b[2]) * 0.5, Vector2(b[3], b[2])))
 	for l in [s.breach.get("doors", []), s.crates, s.cargo]:
@@ -253,7 +270,7 @@ func _feet() -> Array:
 	return out
 
 func _is_wall(nm: String) -> bool:
-	for w in ["vx_int_hull_", "vx_int_wall_", "vx_pr_rock_wall", "vx_pr_rock_low", "vx_pr_rock_side", "vx_pr_wall", "vx_int_bulkhead", "vx_sd_", "vx_sc_", "vx_rf_para", "vx_rf_glass", "vx_rf_wall", "vx_rf_plank", "vx_ph_", "vx_rn_"]:
+	for w in ["vx_sw_", "vx_int_hull_", "vx_int_wall_", "vx_pr_rock_wall", "vx_pr_rock_low", "vx_pr_rock_side", "vx_pr_wall", "vx_int_bulkhead", "vx_sd_", "vx_sc_", "vx_rf_para", "vx_rf_glass", "vx_rf_wall", "vx_rf_plank", "vx_ph_", "vx_rn_"]:
 		if nm.begins_with(w):
 			return true
 	return false
@@ -406,6 +423,9 @@ func _pillars():
 			things.append([Rect2(s.SiteBeam.at(s.beam_st.c.recv[k].q) - Vector2(24, 40), Vector2(48, 80)), 40.0])
 	for st in s.duel.b.stand if s.duel.on() else []:
 		things.append([Rect2((st[1] as Vector2) - Vector2(42, 30), Vector2(84, 60)), 60.0])
+	if not prison:
+		bays = WallBays.site(s, look, things, fix, _free)
+		things.append_array(bays)
 	var odds: float = {"cv": 0.45, "ds": 0.6, "op": 0.75}.get(look, 0.9)
 	for y in range(1, int(s.mh)):
 		var x := 0
@@ -524,6 +544,13 @@ func paint(lm):
 	for q: Vector2i in high:
 		if int(away[q]) == 1 and (q.x + q.y) % 2 == 0:
 			lm.pool((Vector2(q) + Vector2(0.5, 0.2)) * T, T * 2.4, sp[0], float(sp[1]))
+	for q: Vector2 in hulks:
+		if look != "cv" or SiteDark.lit(s, q):
+			lm.pool(q, T * 3.4, WallBays.LAMP[look][0], float(WallBays.LAMP[look][1]))
+	for b in bays:
+		var q: Vector2 = b[2]
+		if look != "cv" or SiteDark.lit(s, q + Vector2(0, T)):
+			lm.pool(q + Vector2(0, T * 0.7), T * 2.8, WallBays.LAMP[look][0], float(WallBays.LAMP[look][1]))
 	if STRUNG.has(look):
 		for p in strung:
 			lm.pool(p, T * 2.6, STRUNG[look][0], float(STRUNG[look][1]))
@@ -613,11 +640,13 @@ func _mesh() -> Array:
 func _fade(q: Vector2i, x: int, y: int) -> float:
 	var last := float((RISE[look] as Array).size())
 	var d := 0.0
+	var see := 0.0
 	for o in [Vector2i(x - 1, y - 1), Vector2i(x, y - 1), Vector2i(x - 1, y), Vector2i(x, y)]:
 		d += float(away.get(q + o, last + 1.0)) * 0.25
+		see += 0.25 if plain.has(q + o) else 0.0
 	var k := clampf((d - 0.6) / (last - 0.4), 0.0, 1.0)
 	k *= 0.6 if look in SPACE else 1.0
-	return lerpf(float(SHADY[look]), 1.0, k)
+	return lerpf(float(SHADY[look]), 1.0, k) * (1.0 - 0.48 * see)
 
 func _quad(b: Array, pts: Array, a: Array):
 	var i: int = b[0].size()

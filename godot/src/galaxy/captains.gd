@@ -113,7 +113,7 @@ const TRADE := {
 ## way round, and what they say about it. An event comes before all of it.
 const DAY := ["eat", "shop", "watch"]
 const DOING := {"eat": "Having something to eat", "shop": "Looking round the shops", "watch": "Watching the station go by",
-	"song": "Here for Song Night", "bloom": "Here for The Bloom", "cup": "Here for the Broadside cup"}
+	"song": "Here for Song Night", "bloom": "Here for The Bloom", "cup": "Here for the Broadside cup", "play": "At the tables"}
 const SAY_DAY := {
 	"eat": ["Two days of ration bars. You have no idea how good this is.", "I plan my whole route round where the food is.", "Always eat before you fly. Then you only have to worry about the flying."],
 	"shop": ["I said I'd only look.", "Everything's cheaper two jumps from here. It always is.", "I need one coupling. I've been here an hour.", "Saving up. The Perihelion had the last of it."],
@@ -121,6 +121,7 @@ const SAY_DAY := {
 	"song": ["I came all this way for Song Night. I can't sing. I sing anyway.", "Turned down a good load to be here. Listen to that. Worth it."],
 	"bloom": ["They let me water it. Me! I've killed every plant I ever owned.", "I flew in just to see it open. I'll be late everywhere this week."],
 	"cup": ["I've got money on the quiet one at the end.", "I play a bit myself. Not like that, though."],
+	"play": ["I only came in for a drink. That was this morning.", "I'm up. I think I'm up. Don't ask me to count it.", "One more hand and I go. I have a hold full of fruit out there."],
 }
 const EVENT_GO := 4              # one captain in this many goes to an event within NEAR_HOPS of home
 const EVENT_STAY := 0.4          # for this much of the time it is on
@@ -362,6 +363,9 @@ func _goes(i: int, e: Dictionary) -> bool:
 
 ## The part of their leg an event changes, {} when they aren't at one at `t`.
 func _event_for(i: int, t: float) -> Dictionary:
+	if g.casino.night.captain(t) == i and g.casino.space.wi() >= 0:      # all day at the casino, which is off that station
+		var c: Dictionary = g.casino.night.event(t)
+		return {"k": "dock", "wi": int(c.wi), "t": t - float(c.t0), "dur": float(c.t1) - float(c.t0), "event": c.kind}
 	for e in events():
 		var all := float(e.t1) - float(e.t0)
 		var from := float(e.t0) + all * (1.0 - EVENT_STAY) * posmod(hash([e.kind, i]), 100) / 100.0
@@ -394,7 +398,7 @@ func round_of(wi: int) -> Array:
 func docked_at(wi: int) -> Array:
 	var l: Array = round_of(wi).filter(func(i):
 		var a := at(i)
-		return str(a.k) == "dock" and int(a.wi) == wi and about(i, a))
+		return str(a.k) == "dock" and int(a.wi) == wi and str(a.get("event", "")) != "play" and about(i, a))
 	l.sort_custom(func(a, b): return feel(a) > feel(b) or (feel(a) == feel(b) and a < b))
 	return l
 
@@ -411,7 +415,7 @@ func whereabouts(i: int) -> String:
 	var a := at(i)
 	match str(a.k):
 		"dock":
-			return "%s, at %s for %d min more" % [DOING[doing(i)], g.traffic.station_label(int(a.wi)), ceili((float(a.dur) - float(a.t)) / 60.0)]
+			return "%s, at %s for %d min more" % [DOING[doing(i)], g.traffic.station_label(int(a.wi)) if doing(i) != "play" else g.casino.space.NAME, ceili((float(a.dur) - float(a.t)) / 60.0)]
 		"work":
 			return "Out at the belt off %s" % str(g.db.planets[int(a.wi)].name)
 		"in":
@@ -785,7 +789,7 @@ func draw(dr, wi: int):
 		if bool(p.aboard) or int(p.wi) != wi or not dr.visible(p.p, 60):
 			continue
 		var pulse := 0.5 + 0.5 * sin(g.time * 4.0)
-		dr.ci.draw_arc(p.p, g.roles.PICKUP_R, 0, TAU, 32, Color(COL, 0.15 + 0.25 * pulse), 1.5 / maxf(0.25, g.zoom))
+		g.jrings.ring(p.p, g.roles.PICKUP_R, Color(COL, 0.15 + 0.25 * pulse))
 
 # ------------------------------------------------------------- distress calls
 

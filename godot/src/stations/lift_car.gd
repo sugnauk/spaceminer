@@ -139,7 +139,7 @@ func carries(q: Vector2) -> bool:
 	return absf(q.x - p.x) < 24.0 and q.y < p.y + 4.0 and q.y > p.y - DEEP
 
 func draw(v, tint := Color(0, 0, 0, 1)):
-	var m := "vx_lf_%s_" % kit
+	var m := "vx_lf_%s_" % kit if kit != "hive" else "vx_hh_lf_"      # hive_halls.py
 	v.put(m + "back", p + Vector2(0, -20), 0.0, 1.0, tint, z, p.y - 44.0)
 	v.put(m + "door_%d" % clampi(roundi(smoothstep(0.0, 1.0, k) * (FRAMES - 1)), 0, FRAMES - 1), p + Vector2(0, -2.5), 0.0, 1.0, tint, z, p.y - 2.0)
 	v.put(m + "front", p, 0.0, 1.0, tint, z, p.y + 4.0)

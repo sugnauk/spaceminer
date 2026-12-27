@@ -21,6 +21,8 @@ extends RefCounted
 ## goods, stripped components) pay FOUND by the rank of the ship you fly:
 ## less than RATE, because a better ship also finds and cuts them faster.
 ## Costs that grow with the ship (repairs, drive fuel) use cost_mult.
+## Prices and prizes set as a plain figure (hired hands, Broadside cups) go
+## through grown(), so they stay worth the same minutes of work.
 ## Mining is paid by ore value and the ship's mining power (economy.gd).
 
 var g
@@ -56,6 +58,12 @@ func rate(tier: int) -> float:
 ## A contract's pay: tier rate x minutes, rounded to a tidy figure.
 func job_pay(tier: int, minutes: float) -> float:
 	return tidy(rate(tier) * minutes)
+
+## A figure that was set for a pilot of rank `base`, at your own rank: the
+## same minutes of work, and never less than the figure itself.
+func grown(x: float, base := 0, at := -1) -> float:
+	var r := rank() if at < 0 else at
+	return x if r <= base else tidy(x * rate(r) / rate(base))
 
 ## Multiplier for found goods, by the rank of the ship you fly.
 func found_mult() -> float:

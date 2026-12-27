@@ -1,11 +1,12 @@
 {
  "name": "vx_sd_ds_pil",
  "voxel": 1.5,
- "w": 14,
- "h": 10,
+ "w": 26,
+ "h": 18,
  "pad": 1,
- "depth": 27,
+ "depth": 53,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

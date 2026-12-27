@@ -2918,7 +2918,8 @@ func test_role_crew():
 	ok(g.fuel.at_station() and rl.hire_lock() == "", "crew are hired at a station")
 	for i in range(4):
 		rl.hire()
-	ok(rl.squad().size() == 4 and not rl.hire() and is_equal_approx(float(g.S.credits), 50000.0 - 4.0 * rl.SQUAD_FEE), "four crew hired for a fee each; the bay is then full")
+	ok(rl.squad_fee() == rl.SQUAD_FEE and g.pay.grown(rl.SQUAD_FEE, rl.MID, 4) == 1050.0, "crew ask more of a pilot in a capital ship")
+	ok(rl.squad().size() == 4 and not rl.hire() and is_equal_approx(float(g.S.credits), 50000.0 - 4.0 * rl.squad_fee()), "four crew hired for a fee each; the bay is then full")
 	var m: Dictionary = t.wreck_job()
 	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"

@@ -111,7 +111,7 @@ static func model(v, nm: String):
 		return {"name": nm, "w": size / v.VOXEL, "h": size / v.VOXEL, "depth": 40, "clear": true, "hang": "show", "model": nm.get_slice("#", 2), "wide": size, "up": float(nm.get_slice("#", 4)), "col": Color(nm.get_slice("#", 5)), "tex": null}
 	if frame_of(nm) == "shrine":
 		return {"name": nm, "w": 54.0 / v.VOXEL, "h": 26.0 / v.VOXEL, "depth": 36, "clear": true, "hang": "shrine", "who": nm.get_slice("#", 2), "tex": null}
-	if frame_of(nm) in ["house", "course", "hand", "ground"]:
+	if frame_of(nm) in ["house", "skin", "hand", "ground"]:
 		return WallPaint.model(nm)
 	if frame_of(nm) == "art":
 		var wide := float(nm.get_slice("#", 3))
@@ -436,7 +436,7 @@ static func arrow(c: Dictionary, x: int, y: int, d: Vector2, r: int, col: String
 static func paint(spec: Dictionary, w: int, h: int) -> Dictionary:
 	match str(spec.t):
 		"ship": return _product(spec, w, h, "ship:" + str(spec.key), Copy.MAKERS.get(spec.maker, Copy.MAKERS.Optimus), str(spec.maker))
-		"food": return _product(spec, w, h, "food:" + str(spec.key), Copy.FOOD_COL.get(spec.zone, Copy.FOOD_COL.cafe), str(Copy.FOOD_SHOPS.get(spec.zone, "")))
+		"food": return _product(spec, w, h, "food:" + str(spec.key), Copy.FOOD_COL.get(spec.zone, Copy.FOOD_COL.cafe), str(spec.get("shop", Copy.FOOD_SHOPS.get(spec.zone, ""))))
 		"gun": return _product(spec, w, h, "gun:" + str(spec.key), Copy.HOUSE_COL.get(spec.house, Copy.HOUSE_COL.kessler), str(spec.maker))
 		"shop": return _shop(spec, w, h)
 		"vote": return _vote(spec, w, h)

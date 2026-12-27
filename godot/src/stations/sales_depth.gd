@@ -95,6 +95,15 @@ func build():
 		hall.add_prop("vx_sd_hang_office", Vector2(c.x, r.position.y + 4.0), hall.BRAND_SLOT + k, 0.0, 1.0, Vector2.ZERO, hall.DECK_Z + 30.0, r.position.y + 4.0)
 		hall.add_prop("vx_sl_crest_" + maker(k), Vector2(c.x, r.position.y - 6.0), hall.BRAND_SLOT + k, 0.0, 1.0, Vector2.ZERO, hall.DECK_Z + 66.0, r.position.y + 5.0)
 
+## A maker's sign is two models side by side, west and east: one sheet can't
+## hold it. Put each half sign_half() apart, the pair centred on the sign.
+static func sign_parts(who: String) -> Array:
+	return ["vx_sl_sign_" + who, "vx_sl_name_" + who]
+
+## Width of one half in voxels, without its sheet's empty border.
+static func sign_half(s: Dictionary) -> float:
+	return (float(s.w) - 2.0 * float(s.get("pad", 1))) * float(s.get("fine", 1.0))
+
 func maker(z: int) -> String:
 	return str(hall.ZONES[z].short).to_lower()
 
@@ -107,13 +116,16 @@ func _zone(z: int):
 	var slot: int = hall.BRAND_SLOT + z
 	var west: bool = int(hall.ZONES[z].side) < 0
 	var y := r.position.y + 5.0
-	var sign_w: float = hall.Voxel.dims(hall.vox.sprite("vx_sl_sign_" + who)).x * hall.V
+	var halves := sign_parts(who)
+	var half_w: float = sign_half(hall.vox.sprite(halves[0])) * hall.V
+	var sign_w := half_w * 2.0
 	var mid := r.position.x + (33.5 if west else 29.5) * T
 	for k in range(int(r.size.x / WALL_L)):
 		if k in WALL_GAPS or absf(r.position.x + (k + 0.5) * WALL_L - mid) < sign_w * 0.5 - 37.0:      # a way through, or behind the sign
 			continue
 		hall.add_prop("vx_sl_wall_" + who, Vector2(r.position.x + (k + 0.5) * WALL_L, y), slot, 0.0, 1.0, Vector2(WALL_L, 8))
-	hall.add_prop("vx_sl_sign_" + who, Vector2(mid, y + 9.0), slot, 0.0, 1.0, Vector2(sign_w, 14))
+	for i in range(2):
+		hall.add_prop(halves[i], Vector2(mid + (i - 0.5) * half_w, y + 9.0), slot, 0.0, 1.0, Vector2(half_w, 14))
 	hall.add_lamp(Vector2(mid, y + 50.0), 60.0, 170.0, Color(str(hall.ZONES[z].light)), 0.8)
 	# the showpiece: in front of the gap between the two ships
 	var show := Vector2(mid, r.position.y + 19.6 * T)

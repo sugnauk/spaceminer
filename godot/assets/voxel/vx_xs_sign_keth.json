@@ -1,0 +1,25 @@
+{
+ "name": "vx_xs_sign_keth",
+ "voxel": 1.5,
+ "w": 78,
+ "h": 20,
+ "pad": 1,
+ "depth": 81,
+ "volume_atlas": true,
+ "fine": 0.61538,
+ "anchors": {
+  "blink": [
+   [
+    -31.38,
+    -1.38,
+    74.31
+   ],
+   [
+    31.38,
+    -1.38,
+    74.31
+   ]
+  ]
+ },
+ "parts": {}
+}

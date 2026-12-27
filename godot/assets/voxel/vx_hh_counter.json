@@ -1,0 +1,35 @@
+{
+ "name": "vx_hh_counter",
+ "voxel": 1.5,
+ "w": 70,
+ "h": 28,
+ "pad": 1,
+ "depth": 27,
+ "volume_atlas": true,
+ "anchors": {
+  "keeper": [
+   [
+    0.0,
+    -12.0
+   ]
+  ],
+  "customer": [
+   [
+    0.0,
+    12.0
+   ]
+  ],
+  "lights": [
+   [
+    0.0,
+    6.0
+   ],
+   [
+    16.5,
+    1.5
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

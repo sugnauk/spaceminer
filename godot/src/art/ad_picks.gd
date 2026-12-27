@@ -86,7 +86,7 @@ func _goods():
 		for k in Items.menu(z, items.region()):
 			if Adverts.has("food:" + str(k)):
 				var d: Dictionary = items.info({"kind": "food", "key": k})
-				foods.append({"t": "food", "key": k, "name": str(d.name), "zone": z, "line": Copy.FOODS.get(k, _one(Copy.FOOD_LINES[z])), "price": g.fmt(float(d.price))})
+				foods.append({"t": "food", "key": k, "name": str(d.name), "zone": z, "line": Copy.FOODS.get(k, _one(Copy.FOOD_LINES[z])), "price": g.fmt(float(d.price)), "shop": _shop_name(z)})
 	var guns: Array = []
 	var house: String = items.house()
 	for k in _some(items.GunData.guns_of(house), 4):
@@ -101,6 +101,13 @@ func _goods():
 				goods.append(l.pop_back())
 
 	_painted()
+
+## Who sells food of this kind here.
+func _shop_name(z: String) -> String:
+	for s in shops:
+		if str(s.zone) == z:
+			return str(s.name)
+	return str(Copy.FOOD_SHOPS[z])
 
 ## The way an advert looks here: in neon in a city, in blocks anywhere else
 ## (banners.gd), or a painting for what your deeds put up.
@@ -118,6 +125,8 @@ func _painted():
 			(own if here.has(mk) else rest).append("ship_" + str(k))
 	var eat: Array = []
 	for z in Items.STAPLE:
+		if _shop_name(z) != str(Copy.FOOD_SHOPS[z]):
+			continue                 # these boards name the chain, and a local shop has its place here
 		for k in Items.menu(z, items.region()):
 			if DISHES.has(k):
 				eat.append("food_" + str(k))
@@ -340,15 +349,15 @@ func graf_cells(room: Vector2) -> String:
 		sprayed[best] = int(sprayed.get(best, 0)) + 1
 	return best
 
-## The same as a painted stretch of blockwork for a wall `room` (world units):
-## {parts (WallPaint.wall()), wide, tall}, {} if none fits.
+## The same for a wall `room` (world units): {pic (WallPaint.wall() paints it),
+## wide, tall}, {} if none fits.
 func graf_wall(room: Vector2) -> Dictionary:
 	var u: float = WallPaint.FINE * 1.5
 	var pic := graf_cells(room / u - Vector2(WallPaint.RIM))
 	if pic == "":
 		return {}
 	var c := Vector2(WallPaint.size(pic) + WallPaint.RIM) * u
-	return {"parts": WallPaint.wall(pic), "wide": c.x, "tall": c.y}
+	return {"pic": pic, "wide": c.x, "tall": c.y}
 
 ## The graffiti of one kind (any, concord, rust, outlaw) this place has for a
 ## room: a few in a row of those that fit, other ones in the system next door
