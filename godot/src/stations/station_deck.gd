@@ -13,6 +13,7 @@ extends "res://src/stations/deck_room.gd"
 ## Gallows Rock is a hollowed rock, not one of these: it keeps exchange.gd.
 
 const Plans := preload("res://src/stations/station_plans.gd")
+const Outline := preload("res://src/stations/station_outline.gd")
 const Courts := preload("res://src/stations/deck_courts.gd")
 const Corners := preload("res://src/stations/card_corners.gd")
 const Marks := preload("res://src/stations/station_marks.gd")
@@ -346,7 +347,7 @@ func _lay_floor(f: int):
 	for y in range(gr.h):
 		for x in range(gr.w):
 			if gr.at(x, y) == Grid.VOID:
-				if ch(x, y) == "#":       # the hull's own rim, outside the walls
+				if ch(x, y) == "#" and not DeckSlants.beside(gr, x, y):       # the hull's own rim, outside the walls
 					add_static("vx_sm_roof" + ("_v2" if Vary.cell_hash(x, y, 8) % 9 == 0 else ""), at(f, x + 0.5, y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + y * T)
 				continue
 			if gr.model(x, y).begins_with("channel"):
@@ -453,6 +454,9 @@ func on_track(p: Vector2) -> bool:
 
 func wall_bays() -> bool:
 	return true
+
+func outline() -> Array:
+	return Outline.CORNERS.get(str(plan.get("shape", shape)), [])
 
 ## The wall a shop that opens south backs onto; the others have a ledge.
 func _shell(z: int):
