@@ -1,11 +1,47 @@
 {
  "name": "vx_wd_arch_stone",
  "voxel": 1.5,
- "w": 84,
- "h": 26,
+ "w": 66,
+ "h": 61,
  "pad": 1,
- "depth": 54,
+ "depth": 43,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.384615,
+ "cuts": [
+  [
+   "vx_wd_arch_stone",
+   -43.846,
+   1.731,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_wd_arch_stone_c1",
+   44.712,
+   1.442,
+   0.0,
+   0.0005
+  ],
+  [
+   "vx_wd_arch_stone_c2",
+   -0.288,
+   0.865,
+   23.077,
+   0.001
+  ],
+  [
+   "vx_wd_arch_stone_c3",
+   1.442,
+   0.577,
+   47.885,
+   0.0015
+  ]
+ ],
+ "whole": [
+  218,
+  67,
+  118
+ ]
 }
