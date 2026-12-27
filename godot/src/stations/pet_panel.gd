@@ -102,7 +102,8 @@ class PetPanel extends CharPanels.Base:
 		var keep := scroll.scroll_vertical
 		clear()
 		var a := pet()
-		heading(str(a.name).to_upper(), "%s, %s" % [HomePets.BREED_NAMES[sort][a.breed], str(HomePets.COAT_NAMES[sort][a.coat]).to_lower()])
+		var pal: String = HomePets.PetCrew.pal_name(g, a)
+		heading(str(a.name).to_upper(), "%s, %s" % [HomePets.BREED_NAMES[sort][a.breed], str(HomePets.COAT_NAMES[sort][a.coat]).to_lower()] + ("" if pal == "" else ". Follows %s about" % pal))
 		box.add_child(Pic.new(pet, tab == "bed"))
 		match tab:
 			"collar":

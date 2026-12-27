@@ -9,6 +9,7 @@ extends "res://src/onfoot/pets.gd"
 ## How they look: art/pet_coats.gd. Petting, hopping and walking: onfoot/pets.gd.
 
 const Decor := preload("res://src/stations/decor.gd")
+const PetCrew := preload("res://src/stations/pet_crew.gd")
 
 const SORTS := ["cat", "dog"]
 const BREED_NAMES := {
@@ -47,10 +48,12 @@ const BORED := {"cat": [4.0, 10.0], "dog": [7.0, 16.0]}    # s beside you before
 
 var beds := {}                   # cat | dog -> {p, z, size, model, rect, foot}
 var routed := false              # one way worked out a frame
+var friends: PetCrew             # what they and your crew do together
 
 func _init(home_base):
 	super(home_base)
 	rng.seed = 7741
+	friends = PetCrew.new(self)
 	for k in SORTS:
 		if mine().has(k):
 			_bed(k)
@@ -136,9 +139,17 @@ func _bed(sort: String):
 	var model := bed_model(a)
 	var man = s.vox.sprite(model)
 	var b := {"p": p, "size": size, "model": model, "z": float(man.lie) * 1.5 if man != null else 2.0, "on": Vector2(2.1, -3.0) if str(a.bed) == "tree" else Vector2.ZERO, "rect": Rect2(p - Vector2(rad, rad * 0.8), Vector2(rad * 2.0, rad * 1.6))}
+	b["bowl"] = _bowl(p, rad)
 	beds[sort] = b
 	s.solids.append(b.rect)
 	s.add_station("pet_bed", p + Vector2(0, rad + 11.0), r, "%s's bed: name, collar and bed" % str(a.name), SORTS.find(sort))
+
+## Its bowl stands to one side of the bed.
+func _bowl(p: Vector2, rad: float) -> Vector2:
+	for d: Vector2 in [Vector2(rad + 8.0, 4.0), Vector2(-rad - 8.0, 4.0), Vector2(rad + 8.0, 12.0), Vector2(-rad - 8.0, 12.0)]:
+		if open(p + d, 5.0) and absf(lift(p + d) - lift(p)) < 0.1:
+			return p + d
+	return Vector2.INF
 
 func _unbed(sort: String):
 	if not beds.has(sort):
@@ -221,7 +232,19 @@ func awake(_a: Dictionary) -> bool:
 
 func step(dt: float):
 	routed = false
+	friends.step(minf(dt, 0.1))
 	super(dt)
+
+## Have you gone off, so that it comes after you?
+func wants_you(a: Dictionary) -> bool:
+	return (a.p as Vector2).distance_to(s.player.p) > float(LEFT[a.sort]) * (1.0 if str(a.mode) != "busy" else 1.6) and not away() and s.get("mates") != null
+
+## Under a hand: yours, or one of the crew's.
+func _greet(a: Dictionary, dt: float):
+	super(a, dt)
+	var j := friends.job_of(a)
+	if not j.is_empty() and (hand.is_empty() or not is_same(hand.a, a)):
+		a.face = rotate_toward(float(a.face), ((j.b.p as Vector2) - a.p).angle(), dt * 10.0)
 
 func away() -> bool:
 	return s.in_ship() or s.arrive >= 0.0 or s.launch >= 0.0 or s.asleep()
@@ -232,6 +255,8 @@ func _alone(a: Dictionary, dt: float):
 		return
 	var far: float = (a.p as Vector2).distance_to(s.player.p)
 	match str(a.mode):
+		"busy":
+			pass                         # friends moves it
 		"heel":
 			if away():
 				a.mode = "rest"
@@ -255,7 +280,7 @@ func _alone(a: Dictionary, dt: float):
 				a.erase("next")
 				a.t = 0.0
 		_:
-			if far > float(LEFT[a.sort]) and not away() and a.path.is_empty() and s.get("mates") != null:
+			if wants_you(a) and a.path.is_empty():
 				a.mode = "come"
 				a.t = 0.0 if a.sort == "dog" else rng.randf_range(0.3, 1.6)
 				return
@@ -292,6 +317,7 @@ func places_near(a: Dictionary) -> Array:
 		var p: Vector2 = s.player.p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(26.0, 60.0)
 		if open(p, 9.0):
 			all.append({"p": p, "foot": p})
+	all.append_array(friends.sides(a).filter(func(q): return (q.p as Vector2).distance_to(s.player.p) < NEARBY))
 	var own := _own(a.sort)
 	if (own.p as Vector2).distance_to(s.player.p) < NEARBY:
 		for i in range(maxi(1, roundi(all.size() * 0.6))):
@@ -337,4 +363,5 @@ func draw(v):
 		var b: Dictionary = beds[k]
 		if s.visible_at(b.p, 40.0):
 			v.put(b.model, b.p, 0.0, 1.0, Color(0, 0, 0, 1), lift(b.p), (b.p as Vector2).y)
+	friends.draw(v)
 	super(v)
