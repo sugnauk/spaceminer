@@ -16,6 +16,7 @@ extends RefCounted
 ## Looks: tumble.gd. Numbers follow Elden Ring's: about 0.4 s safe, 0.2 s to
 ## get up, twice that when heavy.
 
+const Motion := preload("res://src/onfoot/motion.gd")
 const Tumble := preload("res://src/onfoot/tumble.gd")
 
 ## t: s nothing can touch you. far: world units covered in it. up: s to get
@@ -61,6 +62,10 @@ var landed := true
 var on := false                  # this one came straight out of another: you never got up
 var over_t := -9.0               # when the last one ended
 var trail := 0.0
+var motion = Motion.new()         # how you look, running and sliding
+var ran := 0.0                   # how far you have run, for your steps
+var was_p := Vector2.INF
+var go := 0.0                    # and which way
 var face := 0.0                  # which way you are turned in it
 var met: Array = []              # who this slide has knocked down
 var spark := 0.0
@@ -115,6 +120,7 @@ func begin(dir: Vector2):
 	s.feel.sound("foot_slide", float(kind.db) * 0.4 - 1.0, float(kind.pitch))
 	if not s.feel.calm():
 		s.feel.punch -= dir * 3.0
+	animate(0.0)
 
 ## How fast you are going, world units a second.
 func speed() -> float:
@@ -148,7 +154,10 @@ func move(p: Vector2, dt: float) -> Vector2:
 		s.player.roll_dir = d.rotated(clampf(d.angle_to(to), -STEER * dt, STEER * dt))
 	face = Gait.turn(face, s.aim.angle() if shooting() else s.player.roll_dir.angle(), dt, TURN)
 	s.player.face = face             # and that is how you come up
+	var was := p
 	p = s.move(p, s.player.roll_dir * speed() * dt, 7.0)
+	if going() and not on and p.distance_to(was) < speed() * dt * 0.2 and through() > 0.15 and motion.wall_t <= 0.0:
+		motion.hit()                 # a wall: you are held there till it is over
 	over_t = float(s.t)
 	if going():
 		trail -= dt
@@ -173,7 +182,37 @@ func _land(p: Vector2):
 	for i in range(int(kind.dust)):
 		s.acts.smoke(p + d.rotated(s.acts.rng.randf_range(-1.6, 1.6)) * s.acts.rng.randf_range(4.0, 18.0), s.ground_lift(p) - 5.0, 0.45 + 0.2 * float(kind.thud), true)
 
+## What motion.gd is to play: a slide, a run, or neither.
+func animate(dt: float):
+	var pl: Dictionary = s.player
+	motion.walk = float(pl.walk)
+	motion.moving = bool(pl.moving)
+	motion.gun = s.slide_arms() != ""
+	var gone: Vector2 = pl.p - was_p if was_p != Vector2.INF else Vector2.ZERO
+	was_p = pl.p
+	if gone.length() > 0.05 and gone.length() < 40.0:
+		go = gone.angle()
+	if busy():
+		motion.play("slide", maxf(through(), 0.14 if on else 0.0), pl.roll_dir.angle(), dt, face)
+	elif runs():
+		var before := int(ran / Motion.Moves.RUN_STRIDE * 2.0)
+		ran += minf(gone.length(), 12.0)
+		motion.play("run", ran, go, dt, float(pl.face))
+		if int(ran / Motion.Moves.RUN_STRIDE * 2.0) != before:       # a foot lands
+			s.acts.smoke(pl.p - Vector2.from_angle(go) * 5.0, s.ground_lift(pl.p) - 6.0, 0.24, true)
+	else:
+		motion.play("", 0.0, float(pl.face), dt)
+
+## Sprinting with your legs free for it.
+func runs() -> bool:
+	return bool(s.player.get("sprint", false)) and bool(s.player.moving) and not s.dead and not s.pair.out and not s.might.busy()
+
+## Your joints for personal.gd draw(), when that is what your pose leaves to them.
+func joints(pose: String) -> Dictionary:
+	return motion.pose() if pose in ["aim", "low", "idle"] and motion.on() else {}
+
 func step(dt: float):
+	animate(dt)
 	edge = maxf(0.0, edge - dt)
 	keep = maxf(0.0, keep - dt)
 	if keep > 0.0 and not busy() and not s.dead:

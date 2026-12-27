@@ -29,8 +29,8 @@ static func run(w: float, gun := false) -> Dictionary:
 	var r: Vector3 = keyed(STEP, b)
 	var beat := cos(w * TAU * 2.0 - 0.9)                  # lowest just after a foot lands
 	var sway := cos(w * TAU)                              # 1 as the left foot lands
-	var q := {"hip": Vector3(0.0, -0.4 * sin(w * TAU), 13.2 - 1.6 * beat), "lean": 0.2, "turn": -0.22 * sway, "tip": 0.05 * sin(w * TAU),
-		"clean": 0.44 + 0.04 * beat, "cturn": (0.12 if gun else 0.3) * cos(w * TAU - 0.25), "nod": 0.1,
+	var q := {"hip": Vector3(0.0, -0.4 * sin(w * TAU), 13.0 - 1.4 * beat), "lean": 0.24, "turn": -0.34 * sway, "air": 2.6 * maxf(0.0, -beat), "tip": 0.05 * sin(w * TAU),
+		"clean": 0.52 + 0.04 * beat, "cturn": (0.12 if gun else 0.3) * cos(w * TAU - 0.25), "nod": 0.1,
 		"fl": l + Vector3(0, -2.6, 0), "fr": r + Vector3(0, 2.6, 0), "pl": keyed(TOES, a), "pr": keyed(TOES, b)}
 	if not gun:
 		var s := cos(w * TAU - 0.3)
@@ -55,8 +55,61 @@ const SLIDE := [
 	[1.0, {"hip": Vector3(1.0, 0, 12.6), "lean": 0.2, "clean": 0.34, "nod": 0.08, "fl": Vector3(-5, -3, 1), "pl": 0.6, "fr": Vector3(4.5, 3, 5)}]]
 
 static func slide(u: float) -> Dictionary:
-	for i in range(SLIDE.size() - 1):
-		if u <= float(SLIDE[i + 1][0]):
-			var k := (u - float(SLIDE[i][0])) / (float(SLIDE[i + 1][0]) - float(SLIDE[i][0]))
-			return Rig.mix(SLIDE[i][1], SLIDE[i + 1][1], smoothstep(0.0, 1.0, clampf(k, 0.0, 1.0)))
-	return SLIDE[-1][1]
+	return along(SLIDE, u)
+
+## A pose from a list of [moment, pose], eased from each to the next.
+static func along(keys: Array, u: float) -> Dictionary:
+	for i in range(keys.size() - 1):
+		if u <= float(keys[i + 1][0]):
+			var k := (u - float(keys[i][0])) / (float(keys[i + 1][0]) - float(keys[i][0]))
+			return Rig.mix(keys[i][1], keys[i + 1][1], smoothstep(0.0, 1.0, clampf(k, 0.0, 1.0)))
+	return keys[-1][1]
+
+## Into a wall: a boot goes up against it, the knee takes it and your weight
+## rolls on over it, hands out; then you push off and stand.
+const WALL := [
+	[0.0, {"hip": Vector3(0, 0, 8), "lean": -0.3, "clean": -0.2, "fl": Vector3(7.5, -3, 4), "pl": -1.0, "fr": Vector3(-1, 3, 0), "hl": Vector3(8, -8, 21), "hr": Vector3(6, 9, 20)}],
+	[0.24, {"hip": Vector3(2.0, 0, 8), "lean": 0.25, "clean": 0.5, "nod": 0.25, "fl": Vector3(7.5, -3, 4), "pl": -0.9, "fr": Vector3(-4, 3, 0.5), "pr": 0.5, "hl": Vector3(10, -6, 23), "hr": Vector3(10, 6, 23)}],
+	[0.6, {"hip": Vector3(-1.5, 0, 12.5), "lean": -0.05, "clean": -0.1, "nod": 0.05, "fl": Vector3(3, -3, 0.5), "fr": Vector3(-4, 3.2, 0), "hl": Vector3(5, -8, 15), "hr": Vector3(5, 8, 15)}],
+	[1.0, {}]]
+
+static func wall(u: float) -> Dictionary:
+	return along(WALL, u)
+
+## The ordinary walk (figure.py's legs and arms), for the way between it and
+## these. dist: as gait.gd pose().
+static func walk(dist: float, moving: bool) -> Dictionary:
+	if not moving:
+		return {}
+	var f := cos(dist / 18.0 * TAU)
+	return {"hip": Vector3(0, 0, 14.0 + 0.6 * (1.0 - absf(f))), "fl": Vector3(4.0 * f, -3.5, maxf(-f, 0.0)), "fr": Vector3(-4.0 * f, 3.5, maxf(f, 0.0)),
+		"hl": Vector3(1.0 - 3.7 * f, -7.5, 11.5), "hr": Vector3(1.0 + 3.7 * f, 7.5, 11.5)}
+
+## The same with left for right.
+static func mirror(q: Dictionary) -> Dictionary:
+	var out := {}
+	for n: String in q:
+		var x = q[n]
+		if x is Vector3:
+			x = Vector3(x.x, -x.y, x.z)
+		elif n in ["turn", "tip", "cturn", "ctip", "look", "tl", "tr"]:
+			x = -x
+		var to := n
+		if n.length() == 2:
+			to = n[0] + ("r" if n[1] == "l" else "l")
+		out[to] = x
+	return out
+
+## All but your chest, head and arms turned by a: you go one way and aim another.
+## You still lean the way you did.
+static func turned(q: Dictionary, a: float) -> Dictionary:
+	var out := q.duplicate()
+	for n in ["hip", "fl", "fr"]:
+		out[n] = (q.get(n, Rig.REST[n]) as Vector3).rotated(Vector3(0, 0, 1), a)
+	out["turn"] = float(q.get("turn", 0.0)) + a
+	for n in ["tl", "tr"]:
+		out[n] = float(q.get(n, 0.0)) + a * 0.4          # rig.gd gives them the rest
+	var lean := Vector2(float(q.get("clean", 0.0)), float(q.get("ctip", 0.0))).rotated(a)
+	out["clean"] = lean.x
+	out["ctip"] = lean.y
+	return out

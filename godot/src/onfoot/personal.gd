@@ -1019,10 +1019,11 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), hands, order + 0.0012)
 	elif tor != "" and not joints.is_empty():
 		Tumble.torso(v, tor, p, face, slot_tint(SLOT_TORSO), lift, order, str(lk.get("pack", "")) != "", true)
-		if not cloth.has("rig"):
-			cloth["rig"] = {}
+		var ck := [v.get_instance_id(), tor]
+		if not cloth.has(ck):
+			cloth[ck] = {}
 		var at: Vector3 = Rig.shoulders(joints, face)       # what hangs from them hangs there
-		Cloth.wear(v, cloth["rig"], tor, p + Vector2(at.x, at.y), face + float(joints.get("cturn", 0.0)), 1.0, slot_tint(SLOT_TORSO), lift + at.z, order, "idle", Cloth.held(str(lk.get("pack", "")), Carry.slung(v, guns, drawn)), low)
+		Cloth.wear(v, cloth[ck], tor, p + Vector2(at.x, at.y), face + float(joints.get("cturn", 0.0)), 1.0, slot_tint(SLOT_TORSO), lift + at.z, order, "idle", Cloth.held(str(lk.get("pack", "")), Carry.slung(v, guns, drawn)), low, Rig.shoulders(joints, face, true) - at)
 		if arms == "":
 			marks[v.queue.size()] = "arms"
 		put_arms(v, tor, arms if arms != "" else "idle", p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)

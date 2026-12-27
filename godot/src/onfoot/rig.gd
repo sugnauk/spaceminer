@@ -14,6 +14,7 @@ extends RefCounted
 ##   nod, look    the head, down and to the right, on its own too
 ##   fl, fr       where the soles of your feet are (left, right)
 ##   pl, pr       the feet: toes down
+##   tl, tr       and turned out to the right, on their own
 ##   kl, kr       how far out to the side each knee points
 ##   hl, hr       your hands, from the middle of your chest standing upright; only
 ##                with nothing in them: a gun is held as its arms are drawn
@@ -24,7 +25,7 @@ const Limbs := preload("res://src/art/limbs.gd")
 const Packed := preload("res://src/art/packed_tex.gd")
 const PX := 0.75
 const REST := {"hip": Vector3(0, 0, 14), "turn": 0.0, "lean": 0.0, "tip": 0.0, "cturn": 0.0, "clean": 0.0, "ctip": 0.0, "nod": 0.0, "look": 0.0,
-	"fl": Vector3(0, -3.5, 0), "fr": Vector3(0, 3.5, 0), "pl": 0.0, "pr": 0.0, "kl": 0.12, "kr": 0.12,
+	"fl": Vector3(0, -3.5, 0), "fr": Vector3(0, 3.5, 0), "pl": 0.0, "pr": 0.0, "tl": 0.0, "tr": 0.0, "kl": 0.12, "kr": 0.12,
 	"hl": Vector3(1, -7.5, 11.5), "hr": Vector3(1, 7.5, 11.5), "air": 0.0}
 
 const HIP := 14.0                 # heights of the joints of somebody standing
@@ -66,7 +67,7 @@ static func bend(a: Vector3, b: Vector3, l0: float, l1: float, out: Vector3) -> 
 	return [a + x * u + side * sqrt(maxf(l0 * l0 - u * u, 0.0)), b]
 
 static func euler(turn: float, lean: float, tip: float) -> Basis:
-	return Basis(Vector3(0, 0, 1), turn) * Basis(Vector3(0, 1, 0), lean) * Basis(Vector3(1, 0, 0), tip)
+	return Basis(Vector3(0, 0, 1), turn) * Basis(Vector3(0, 1, 0), lean) * Basis(Vector3(1, 0, 0), -tip)
 
 ## A bone that hung straight down, now pointing along d; front: where its front was.
 static func along(d: Vector3, front: Vector3) -> Basis:
@@ -91,7 +92,7 @@ static func joints(q: Dictionary) -> Dictionary:
 		var k := "r" if s > 0 else "l"
 		var pitch: float = g.call("p" + k)
 		var sole: Vector3 = (g.call("f" + k) as Vector3) + up
-		var fb := euler(float(g.call("turn")) * 0.6, pitch, 0.0)
+		var fb := euler(float(g.call("turn")) * 0.6 + float(g.call("t" + k)), pitch, 0.0)
 		var an := sole + fb * Vector3(0, 0, ANKLE)
 		var hj := hip + hb * Vector3(0, LEG_Y * s, 0)
 		var out := hb * Vector3(1.0, s * float(g.call("k" + k)), 0.25)
@@ -108,9 +109,11 @@ static func joints(q: Dictionary) -> Dictionary:
 	return o
 
 ## How far your shoulders are from where they are standing, world units: for a cape.
-static func shoulders(q: Dictionary, face: float) -> Vector3:
-	var j: Array = joints(q).chest
-	var at: Vector3 = (j[1] as Vector3) + (j[2] as Basis) * Vector3(0, 0, 9) - Vector3(0, 0, WAIST + 9)
+## seat: how far the back of your belt is, for coat tails.
+static func shoulders(q: Dictionary, face: float, seat := false) -> Vector3:
+	var j: Array = joints(q)["hips" if seat else "chest"]
+	var up := 0.0 if seat else 9.0
+	var at: Vector3 = (j[1] as Vector3) + (j[2] as Basis) * Vector3(-4, 0, up) - Vector3(-4, 0, (j[0] as Vector3).z + up)
 	var out := Vector2(at.x, at.y).rotated(face) * PX
 	return Vector3(out.x, out.y, at.z * PX)
 
