@@ -1467,7 +1467,6 @@ BOOKS = {
         ("om_bone3", "#81785f", 0, 0),
         ("om_bone4", "#4b4538", 0, 0),         # down its cracks
         ("om_barn", "#c4bda9", 0, 0),
-        ("om_barn2", "#8d8873", 0, 0),
         ("om_glow", "#22e6c8", 1.05, 0.2),
         ("om_hot", "#d2fff2", 1.6, 0.2),
         ("om_dim", "#0f7f76", 0.55, 0.1),
@@ -1482,7 +1481,10 @@ BOOKS = {
         ("om_paint", "#c8642a", 0, 0.1),
         ("om_paint2", "#d8cdb8", 0, 0.1),
         ("om_lamp", "#ffb347", 1.5, 0.2),
-        ("om_eye", "#0a1016", 0, 0.5),
+        ("om_star", "#f4f8ff", 1.7, 0.2),      # the stars on its back
+        ("om_star2", "#a9c8ff", 1.2, 0.2),
+        ("om_star3", "#4f74c8", 0.7, 0.1),
+        ("om_star4", "#2b4684", 0.4, 0.1),
     ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}

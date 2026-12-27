@@ -21,6 +21,7 @@ sketches (Angus, 2026-12-27).
     python3 art/voxel/pipeline/giant_oldram.py [part ...] [--fast]
 """
 import math
+import os
 import sys
 
 import numba as nb
@@ -30,7 +31,7 @@ import voxlib as V
 
 HIDE, HIDE2, HIDE3, FOLD, PALE = "om_hide", "om_hide2", "om_hide3", "om_hide4", "om_pale"
 BELLY, BELLY2, SCAR, SCAR2 = "om_belly", "om_belly2", "om_scar", "om_scar2"
-BONE, BONE2, BONE3, BONE4, BARN, BARN2 = "om_bone", "om_bone2", "om_bone3", "om_bone4", "om_barn", "om_barn2"
+BONE, BONE2, BONE3, BONE4, BARN, BARN2 = "om_bone", "om_bone2", "om_bone3", "om_bone4", "om_barn", "om_bone3"
 GLOW, HOT, DIM, DEAD, DEAD2, RAW, RAW2 = "om_glow", "om_hot", "om_dim", "om_dead", "om_dead2", "om_raw", "om_raw2"
 
 # half as wide, and half as tall, as it is s cells behind its snout
@@ -160,6 +161,75 @@ for _s0, _a, _l in COLONIES:
         BARNS.append((_s0 + r * math.cos(th), _a + r * math.sin(th) / 78.0, RNG.uniform(1.6, 5.4) * (1.15 - 0.4 * min(1, r / _l))))
 
 
+# The stars on its back: s, A, how big. "sky" is loose, thick in some places and
+# thin in others like a night sky; "signs" are fewer and bigger, joined by lines.
+STARS = os.environ.get("RAM_STARS", "sky")
+STAR, STAR2, STAR3, STAR4 = "om_star", "om_star2", "om_star3", "om_star4"
+# (s, A) of each star in a sign, then which are joined
+SIGNS = [
+    (((112, 0.42), (138, 0.10), (160, -0.22), (188, -0.08), (196, 0.34), (164, 0.50)), ((0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 1))),
+    (((120, -0.95), (142, -0.62), (172, -0.66), (204, -0.44), (222, -0.70)), ((0, 1), (1, 2), (2, 3), (3, 4))),
+    (((236, 0.10), (262, 0.36), (296, 0.22), (322, 0.44), (292, 0.66), (268, -0.16)), ((0, 1), (1, 2), (2, 3), (3, 4), (0, 5))),
+    (((262, -0.60), (290, -0.34), (318, -0.52), (346, -0.22), (378, -0.40), (330, -0.86)), ((0, 1), (1, 2), (2, 3), (3, 4), (2, 5))),
+    (((352, 0.20), (384, 0.02), (410, 0.34), (446, 0.20), (424, 0.62)), ((0, 1), (1, 2), (2, 3), (2, 4))),
+    (((430, -0.30), (462, -0.06), (490, -0.36), (524, -0.14), (556, -0.34)), ((0, 1), (1, 2), (2, 3), (3, 4))),
+    (((484, 0.42), (512, 0.18), (548, 0.30), (578, 0.06)), ((0, 1), (1, 2), (2, 3))),
+]
+
+
+def star_list():
+    r = np.random.default_rng(77)
+    out = []
+    if STARS == "signs":
+        for pts, _ in SIGNS:
+            out += [(s, a, r.uniform(2.6, 4.6)) for s, a in pts]
+        n, top = 130, 1.5
+    else:
+        n, top = 620, 4.8
+    knots = [(r.uniform(90, 600), r.normal(0, 0.55), r.uniform(18, 46)) for _ in range(15)]
+    while n > 0:
+        if r.random() < 0.62:                              # in a cloud of them
+            s0, a0, l = knots[r.integers(len(knots))]
+            s, a = r.normal(s0, l), a0 + r.normal(0, l / 85.0)
+        else:
+            s, a = r.uniform(62, 622), r.uniform(-1.5, 1.5)
+        n -= 1
+        if 58 < s < 625 and abs(a) < 1.55:
+            out.append((s, a, 0.8 + (top - 0.8) * r.random() ** 5))
+    return out
+
+
+STAR_LIST = star_list()
+
+
+def stars(m, S, A, w, deep, free):
+    """free: where there is room for them (not on the grooves to shoot)."""
+    skin_ = free & (deep < 3.2)
+    if STARS == "signs":
+        for pts, lines in SIGNS:
+            for i, j in lines:
+                (s0, a0), (s1, a1) = pts[i], pts[j]
+                if max(s0, s1) < m.s.min() or min(s0, s1) > m.s.max():
+                    continue
+                L = math.hypot(s1 - s0, (a1 - a0) * 72)
+                t = np.clip(((S - s0) * (s1 - s0) + (A - a0) * (a1 - a0) * 72 ** 2) / L ** 2, 0, 1)
+                d = np.hypot(S - s0 - t * (s1 - s0), (A - a0 - t * (a1 - a0)) * w * 0.9)
+                m.tint(skin_ & (d < 0.95) & (t * L > 7) & ((1 - t) * L > 7), STAR3)
+    for s0, a0, r in STAR_LIST:
+        if s0 + 14 < m.s.min() or s0 - 14 > m.s.max():
+            continue
+        x, y = S - s0, (A - a0) * w * 0.9
+        d = np.hypot(x, y)
+        if r > 1.7:
+            m.tint(skin_ & (d < r + 1.6), STAR4)
+            glint = np.minimum(np.abs(x), np.abs(y))
+            m.tint(skin_ & (glint < 0.7) & (d < r * 2.3), STAR3)
+            m.tint(skin_ & (d < r), STAR2)
+            m.tint(skin_ & (d < r * 0.66), STAR)
+        else:
+            m.tint(skin_ & (d < r), STAR2 if r > 1.05 else STAR3)
+
+
 def groove(S, A, w, s0, a0, a1, L=62.0, thick=11.5):
     """1 down the middle of a groove to 0 at its lips: from (s0, a1) back to (s0 + L, a0), widest before its middle."""
     t = np.clip((S - s0) / L, 0, 1)
@@ -226,7 +296,7 @@ def skin(m, lift=0.0, slots=True):
             m.tint((k < r + 1.8) & (deep < 4), SCAR2)
             m.g[np.broadcast_to((k < r) & (deep < 1.8), m.g.shape)] = 0
             m.tint((k < r * 0.7) & (deep < 5), RAW2)
-    # the small grooves between those you shoot: light deep in a slit
+    # slots for the grooves you shoot, and the stars round them
     for k, (seg, a0, a1) in enumerate(VEINS):
         for sd in (-1, 1):
             side = A * sd > 0
@@ -236,12 +306,10 @@ def skin(m, lift=0.0, slots=True):
                 m.tint(side & (v > -0.20) & (deep < 6), FOLD)
                 m.g[np.broadcast_to(side & (v > 0) & (deep < 5.0), m.g.shape)] = 0
                 m.put(side & (v > 0) & (deep >= 5.0) & (deep < 10), RAW2)
-            for off, L, th, up in ((60, 52, 4.6, 0.02), (14, 40, 3.4, -0.27), (62, 36, 2.8, -0.24)):
-                v = groove(S, A, w, vein_s(k) + off, a0 + up, a1 + up, L, th)
-                m.tint(side & (v > -0.7) & (deep < 5), HIDE2)
-                m.g[np.broadcast_to(side & (v > 0.1) & (deep < 1.6), m.g.shape)] = 0
-                m.tint(side & (v > 0.1) & (deep < 6), DIM)
-                m.tint(side & (v > 0.62) & (deep < 6), GLOW)
+    free = np.ones(1, bool)
+    for k, (seg, a0, a1) in enumerate(VEINS):
+        free = free & (groove(S, A, w, vein_s(k), a0, a1) < -0.55)
+    stars(m, S, A, w, deep, free)
     for s0, a0, r in BARNS:
         w0, t0 = (float(x) for x in girth(s0))
         if s0 + r < m.s.min() or s0 - r > m.s.max():
