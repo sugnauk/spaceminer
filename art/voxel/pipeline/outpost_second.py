@@ -421,8 +421,9 @@ def tanker(v=0):
     return m
 
 
-def sawmill(step=0):
-    """Rime Depot: open along the front, a log on the carriage and the great blade in it."""
+def sawmill(step=0, mild=False):
+    """Rime Depot: open along the front, a log on the carriage and the great blade in it.
+    mild: where it never snows, with moss on bark shingles and no board (old_stand.py)."""
     m = Model(100, 46, 40)
     m.box(-46, -19, 0, 46, 20, 2.4, "wood_warm2")
     planks(m, -46, 46, -19, 0, 2.4)
@@ -433,11 +434,12 @@ def sawmill(step=0):
         m.bar((x, -9, 2), (x, -9, 27), 1.6, "bark")
         m.bar((x, -9, 20), (x + (5 if x < 45 else -5), -9, 26), 1.0, "bark")
     for i in range(11):                                       # high in front, low behind: you see in
-        m.box(-49, -12 + i * 3.1, 31 - i * 0.7, 49, -8.6 + i * 3.1, 32.2 - i * 0.7, "atlas_green2" if i % 3 else "banner")
-    m.box(-12, -14, 31, 12, -11, 37, "bark2")                      # its board
-    m.box(-11, -14.4, 32, 11, -13.8, 36, "ivory")
-    for x in (-8, -3, 2, 7):
-        m.box(x - 1.4, -14.8, 32.8, x + 1, -14.2, 35.2, "war_red2")
+        m.box(-49, -12 + i * 3.1, 31 - i * 0.7, 49, -8.6 + i * 3.1, 32.2 - i * 0.7, ("bark" if i % 2 else "wood_warm2") if mild else "atlas_green2" if i % 3 else "banner")
+    if not mild:
+        m.box(-12, -14, 31, 12, -11, 37, "bark2")                  # its board
+        m.box(-11, -14.4, 32, 11, -13.8, 36, "ivory")
+        for x in (-8, -3, 2, 7):
+            m.box(x - 1.4, -14.8, 32.8, x + 1, -14.2, 35.2, "war_red2")
     for y in (-8, -2):                                        # the bed the log rides on
         m.box(-44, y - 0.8, 2, 44, y + 0.8, 5, "opt_iron2")
     k = step * 1.4
@@ -468,7 +470,10 @@ def sawmill(step=0):
         m.box(x - 2.2, -18, 2.4 + z, x + 2.2, -11, 6 + z, "wood_warm")
     for x in (-30, 0, 34):
         m.dot(x, -10, 24, "lamp_amber", 1.5)
-    snow(m, 25, 72, 0.36)
+    if mild:
+        snow(m, 22, 72, 0.60, ("leaf2", "leaf1"))
+    else:
+        snow(m, 25, 72, 0.36)
     return m
 
 

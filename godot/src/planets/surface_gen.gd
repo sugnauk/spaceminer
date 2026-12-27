@@ -113,7 +113,7 @@ static func generate(site: Dictionary) -> Dictionary:
 		return load("res://src/planets/city_form.gd").generate(site)      # the whole city
 	var dm: Vector2i = city_gen().dims(site) if str(site.get("kind", "")) == "city" else towns().of(site).get("size", Vector2i(MAP_W, MAP_H))
 	W = dm.x
-	H = dm.y
+	H = dm.y + int(site.get("yard", 0))
 	# a city is as tall as the ground can be: terrain heights cap at 250 texels
 	# (BASE_H + 5 levels, times RES 2), so 24 is the most a level can take
 	LEVEL_H = 24.0 if str(site.get("kind", "")) == "city" else (LEVEL_WILD if towns().of(site).is_empty() and wild_plans().plan_of(site) == "" else towns().LEVEL)
@@ -304,9 +304,12 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 		"den":
 			# where a giant beast lives: one wide floor under the back cliffs, with
 			# the landing patch out of its way to the south (giants/giant_hunt.gd)
-			m.field = Rect2i(cx - 50, 21, 100, 40)
+			# (yard: rows of the same ground outside a beast's own, giants/old_stand.gd)
+			var yard := int(site.get("yard", 0))
+			m.field = Rect2i(cx - 50, 21, 100, 40 + yard)
+			m.clear = (site.get("clear", []) as Array).map(func(r): return Rect2i(m.field.position + r.position, r.size))
 			_stamp(m, m.field, 2, SURF_GROUND)
-			_landing_patch(m, Rect2i(cx - 12, 68, 24, 20), 1)
+			_landing_patch(m, Rect2i(cx - 12, 68 + yard, 24, 20), 1)
 		"settlement", "gorge", "fortress", "fallen":
 			field_gen().plan(m, site, rng)
 		"lair":

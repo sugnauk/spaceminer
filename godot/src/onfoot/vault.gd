@@ -21,11 +21,11 @@ const BODY := Vector2(7.0, 4.2)  # half of what blocked() keeps clear round you
 const TOUCH := 5.0               # sprinting, this near and you go
 const REACH := 26.0              # and this near on the key
 const SQUARE := 0.6              # how squarely you have to come at it (cosine)
-const FAST := 150.0              # world units a second, at least, across it
+const FAST := 175.0              # world units a second, at least, across it
 const EASE_T := 0.07              # s from however you ran into its first pose
-const T_MIN := 0.3
+const T_MIN := 0.26
 const T_MAX := 0.55
-const OVER := 3.0                # your boots clear the top by this
+const OVER := -4.0               # what you rise by, over its height: your hips only just clear it, legs out beside them
 const HAND_OUT := -9.0           # your left hand, this far to your side (world units)
 const STEP := 8.0                # ground that differs more than this is a climb
 const NEAR := 18                 # tiles looked at for a way round
@@ -277,8 +277,8 @@ func move(dt: float) -> Vector2:
 func up() -> float:
 	if not going():
 		return 0.0
-	var a := smoothstep(maxf(0.0, in_u - 0.16), in_u + 0.14, u)
-	return a * (1.0 - smoothstep(minf(out_u - 0.1, 0.86), 1.0, u))
+	var a := smoothstep(maxf(0.0, in_u - 0.2), in_u + 0.06, u)
+	return a * (1.0 - smoothstep(lerpf(in_u, out_u, 0.6), 1.0, u))        # no floating at the top
 
 func lift() -> float:
 	return up() * (top + OVER)
@@ -290,9 +290,9 @@ func lift() -> float:
 ## was planted while the rest of you goes by (hand()).
 const KEYS := [
 	{"hip": Vector3(1, 0, 11.6), "lean": 0.28, "clean": 0.46, "nod": 0.05, "fl": Vector3(-7, -3, 1.5), "pl": 0.8, "fr": Vector3(6, 3, 3.5), "hr": Vector3(-4, 8, 16), "hl": Vector3(8, -6, 19)},
-	{"hip": Vector3(0, 0.8, 11), "lean": 0.24, "tip": 0.18, "clean": 0.42, "ctip": 0.3, "nod": 0.05, "fl": Vector3(-9, -2, -4), "pl": 1.1, "fr": Vector3(9, 5, 6), "pr": -0.1, "kr": 0.3, "hr": Vector3(4, 11, 20)},
-	{"hip": Vector3(0, 2.2, 7.6), "turn": -0.15, "lean": -0.4, "tip": 0.5, "clean": -0.02, "ctip": 0.55, "cturn": 0.12, "nod": 0.1, "fl": Vector3(9, 4, 4), "pl": 0.4, "fr": Vector3(13, 7.5, 6.5), "pr": 0.1, "kl": 0.0, "kr": 0.3, "hr": Vector3(2, 13, 21)},
-	{"hip": Vector3(1.5, 1, 10), "lean": 0.1, "tip": 0.15, "clean": 0.36, "ctip": 0.2, "nod": 0.0, "fl": Vector3(-1, -1.5, 6), "pl": 0.9, "kl": 0.5, "fr": Vector3(8, 3.4, -1), "pr": -0.2, "hr": Vector3(5, 9, 19)},
+	{"hip": Vector3(1, 0.5, 10.4), "lean": 0.42, "tip": 0.3, "clean": 0.5, "ctip": 0.2, "nod": -0.25, "fl": Vector3(-10, 3, 1), "pl": 1.2, "fr": Vector3(2, 11, 7), "pr": 0.2, "kr": 0.6, "hr": Vector3(6, 11, 19)},
+	{"hip": Vector3(0, 3.5, 9.2), "turn": 0.15, "lean": 0.3, "tip": 0.95, "clean": 0.5, "ctip": 0.35, "cturn": -0.2, "nod": -0.3, "fl": Vector3(5, 16, 8), "pl": 0.6, "fr": Vector3(10, 16.5, 10), "pr": 0.2, "kl": 0.2, "kr": 0.3, "hr": Vector3(8, 12, 18)},
+	{"hip": Vector3(2, 1.5, 9.4), "lean": 0.26, "tip": 0.28, "clean": 0.44, "ctip": 0.2, "nod": -0.15, "fl": Vector3(-2, 11, 7), "pl": 0.9, "kl": 0.5, "fr": Vector3(11, 6, 1), "pr": -0.2, "hr": Vector3(5, 9, 18)},
 	{"hip": Vector3(1.5, 0, 10.2), "lean": 0.3, "clean": 0.5, "nod": 0.0, "fl": Vector3(-7, -3, 4.5), "pl": 1.0, "fr": Vector3(4.5, 3.2, 0), "hr": Vector3(-4, 8, 16), "hl": Vector3(7, -7, 18)}]
 
 func joints() -> Dictionary:

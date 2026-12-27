@@ -89,11 +89,13 @@ func test_vault():
 	var n := 0
 	while v.going() and n < 100:
 		room.player.p = v.move(0.02)
-		high = maxf(high, v.lift())
-		if v.going() and room.covers[0].has_point(room.player.p):
-			over = over and v.lift() > v.top * 0.6
+		if v.going() and room.covers[0].grow(-4.0).has_point(room.player.p):
+			var j: Dictionary = v.joints()
+			var hips: float = v.lift() + float(j.hip.z) * 0.75
+			over = over and hips > v.top and v.lift() + minf(j.fl.z, j.fr.z) * 0.75 > v.top - 3.0
+			high = maxf(high, hips)
 		n += 1
-	ok(high > v.top and over, "clear of the top (%.1f over %.1f)" % [high, v.top])
+	ok(over and high < v.top + 5.0, "hips and boots just clear the top (hips %.1f over %.1f)" % [high, v.top])
 	ok(n * 0.02 <= v.T_MAX + 0.03 and room.player.p.y < mid.y and not room.blocked(room.player.p, 7.0), "down in %.2f s" % (n * 0.02))
 	# sprinting into it, and walking into it
 	room.player.p = mid + Vector2(0, 14)

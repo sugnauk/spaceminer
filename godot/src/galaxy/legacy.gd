@@ -587,6 +587,8 @@ func gossip(si: int) -> Array:
 	out.append_array(g.festivals.gossip(si))
 	out.append_array(g.broadside.cup.gossip(si))
 	out.append_array(g.casino.gossip(si))
+	if g.haunts.auto:
+		out.append_array(g.haunts.gossip(si))
 	out.append_array(g.bonds.deeds.gossip())
 	out.sort_custom(func(a, b): return float(a.v) > float(b.v))
 	return out
