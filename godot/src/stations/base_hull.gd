@@ -9,14 +9,16 @@ extends RefCounted
 var g
 const CELL := Vector2(92, 76)        # a room square, world units
 const HALF := CELL * 0.5             # the body is laid in half squares
-const THICK := 26.0                  # its top is level with the flight plane
+const THICK := 110.0                 # its top is level with the flight plane, rooms with lit windows under that
+const DECK := 26.0                   # how much of it a roof's own heights count
+const RISE := 30.0                   # storeys under every room's roof
 const ORDER := -1.0e6                # under every ship
 const ROOFS := ORDER + 5.0e5
 const SHIP_SHADE := ORDER + 8.0e5
 const CORE_R := 50.0                 # the hub's tower is solid; you fly over the rest
 const DOOR_R := {"hangar_s": 31.0, "hangar_m": 68.0, "hangar_l": 108.0, "hangar_xl": 168.0}
 const DOOR_L := {"hangar_s": 44.0, "hangar_m": 96.0, "hangar_l": 156.0, "hangar_xl": 236.0}      # half its length; DOOR_R is half its width
-const DOOR_LIFT := {"hangar_s": 20.0, "hangar_m": 30.0, "hangar_l": 40.0, "hangar_xl": 48.0}
+const DOOR_LIFT := {"hangar_s": 20.0 + RISE, "hangar_m": 30.0 + RISE, "hangar_l": 40.0 + RISE, "hangar_xl": 48.0 + RISE}
 const DIRS := [Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 1)]   # east, north, west, south: the bits of a mask
 ## The works yard: plots of PLOT half squares, west of every room south of the
 ## hangar row. The crusher has the corner by the armoury, where no room ever
@@ -221,7 +223,7 @@ func reach() -> float:
 func ground(p: Vector2) -> float:
 	var pl := plan()
 	if pl.sq.has(Vector2i((p / CELL).round())):
-		return 24.0
+		return 24.0 + RISE
 	return 0.0 if pl.on.has(Vector2i(((p + HALF) / HALF).floor())) else -1.0
 
 # ------------------------------------------------------------- landing
@@ -276,13 +278,13 @@ func draw(v, liv: Color):
 			if f < 4:
 				v.put(pre + "door_%s%d" % [str(r.key).trim_prefix("hangar_"), f], at, 0.0, 1.0, liv, DOOR_LIFT[r.key], ROOFS + float(r.foot) + 0.1)
 			if k > 0.0:
-				v.add_light(at, 30.0, float(mine.r) * 2.2, Color(1.0, 0.85, 0.6), 0.7 * k)
+				v.add_light(at, 30.0 + RISE, float(mine.r) * 2.2, Color(1.0, 0.85, 0.6), 0.7 * k)
 	for b in g.world().structures:
 		var vw = g.vworld
 		if not g.db.struct_by_key[b.key].has("field") and vw.has_struct(b) and g.drawer.visible(b.p, 180.0):
 			v.shadow(vw.struct_name(b), b.p, 0.0, 1.0, ORDER + 2.5e5)
 	v.shadow("vx_crusher", crusher(), 0.0, 1.0, ORDER + 2.5e5)
-	v.add_light(Vector2(0, -20), 90.0, 170.0, Color(1.0, 0.85, 0.6), 0.5)
+	v.add_light(Vector2(0, -20), 90.0 + RISE, 170.0, Color(1.0, 0.85, 0.6), 0.5)
 	v.add_light(crusher() + Vector2(0, 30), 40.0, 120.0, Color(1.0, 0.8, 0.5), 0.4)
 
 ## Aircraft warning lights on the masts.
@@ -292,4 +294,4 @@ func draw_fx(vw):
 	for r in plan().rooms:
 		n += 3
 		if g.drawer.visible(r.at, 300.0):
-			g.exchange._blink(vw, model(str(r.key)), r.at, 0.0, 1.0, -THICK, n)
+			g.exchange._blink(vw, model(str(r.key)), r.at, 0.0, 1.0, -DECK, n)

@@ -49,6 +49,9 @@ M = V.M
 line3 = KL.line3
 vox = D.vox
 TRADES = ("timber", "tile", "steel", "works", "stone", "office", "ops")
+# what the stations' own shops (stations/local_shops.gd) stand on instead: one a
+# culture (shop_depth.gd LOCAL): the Concord, the Clans, the free ports, the rest
+LOCAL = ("terrazzo", "brick", "mosaic", "decking")
 CH, BED = D.CH, D.BED
 
 
@@ -116,6 +119,39 @@ def build_floor(trade, v):
                 for y in (-5.5, 6.5):
                     vox(m, x, y, 1, "neon_cyan2")
             m.g[(np.abs(X) < 4) & (np.floor(Y) % 3 == 0) & (np.abs(Y) < 4), 1] = M["umbra_black"]
+    elif trade == "terrazzo":                                  # pale stone full of chips, thin brass between the slabs
+        m.g[:, :, 1] = M["rock3"]
+        for _ in range(9):                                     # chips no brighter than the slab needs
+            x, y = rnd.randint(-7, 6), rnd.randint(-7, 6)
+            c = M[rnd.choice(("rock4", "rock2", "rock4", "fabric_rust", "teal2"))]
+            m.g[(np.floor(X) >= x) & (np.floor(X) <= x + rnd.randint(0, 1)) & (np.floor(Y) >= y) & (np.floor(Y) <= y + 1), 1] = c
+        m.g[edge, 1] = M["brass"]
+    elif trade == "brick":                                     # firebricks, sooty where the feet go
+        row = np.floor((Y + 8) / 4).astype(int)
+        x = X + 8 + np.where(row % 2 == 0, 0, 4)
+        n = (np.floor(x / 8).astype(int) * 5 + row * 3 + v * 2) % 4
+        for i, t in enumerate(("fabric_rust", "rust", "fabric_rust", "rusty")):
+            m.g[n == i, 1] = M[t]
+        m.g[(np.floor(x) % 8 == 0) | (np.floor(Y + 8) % 4 == 0), 1] = M["soot"]
+    elif trade == "mosaic":                                    # small tiles laid as an eight-pointed star
+        a, b = np.abs(X), np.abs(Y)
+        star = np.minimum(np.maximum(a, b), (a + b) / 1.414)
+        m.g[:, :, 1] = M["floor3"]
+        m.g[star < 6.6, 1] = M["corv_navy2" if v else "teal2"]
+        m.g[star < 5.0, 1] = M["bark"]
+        m.g[star < 2.4, 1] = M["gold2"]
+        m.g[edge, 1] = M["bark2"]
+    elif trade == "decking":                                   # old deck plates, patched and painted over
+        m.g[:, :, 1] = M["gunmetal"]
+        m.g[(np.floor(X) % 8 == 0) | (np.floor(Y) % 8 == 0), 1] = M["gunmetal2"]
+        for x in (-6.5, 1.5):
+            for y in (-6.5, 1.5):
+                vox(m, x, y, 1, "steel2")
+        if v:
+            m.g[(np.abs(X - 1) < 5) & (np.abs(Y) < 4), 1] = M["ochre2"]
+            m.g[(np.abs(X - 1) < 4) & (np.abs(Y) < 3), 1] = M["rusty"]
+        else:
+            m.g[(np.sin(X * 0.7 + 1) * np.sin(Y * 0.5) > 0.6), 1] = M["steel2"]
     else:
         m.g[:, :, 1] = M["floor3"]
         m.g[edge, 1] = M["floor2"]
@@ -148,6 +184,18 @@ def build_stage(trade):
         m.g[:, :, 1] = M["umbra_black"]
         m.g[(np.floor(X) % 4 == 0) | (np.floor(Y) % 8 == 0), 1] = M["gunmetal"]
         m.g[(np.floor(X) % 4 == 2) & (np.floor(Y) % 8 == 4), 1] = M["neon_pink2"]
+    elif trade == "terrazzo":                                  # pale boards
+        _planks(m, rnd, ("fabric_oat2", "wood_warm"), "bark", w=8)
+    elif trade == "brick":                                     # tread plate with a worn edge
+        m.g[:, :, 1] = M["war_gun"]
+        m.g[((np.floor(X) + np.floor(Y)) % 4 == 0) & (np.floor(X) % 2 == 0), 1] = M["bare_metal"]
+        m.g[Y < -6, 1] = M["orange2"]
+    elif trade == "mosaic":                                    # a carpet, gold along its lines
+        m.g[:, :, 1] = M["red2"]
+        m.g[np.abs(np.abs(X) + np.abs(Y) - 6) < 0.8, 1] = M["gold2"]
+        m.g[np.abs(X) + np.abs(Y) < 2.4, 1] = M["orange2"]
+    elif trade == "decking":                                   # pallet boards, gaps and all
+        _planks(m, rnd, ("wood_warm2", "bark", "ochre2"), "soot")
     else:
         m.g[:, :, 1] = M["hdeck2" if trade == "works" else "floor3"]
         m.g[(X < -7) | (Y < -7), 1] = M["dark"]
@@ -177,6 +225,8 @@ def build_trench(trade, v):
     rnd = random.Random(D.name_seed(trade) + 41 + v)
     m.box(-8, -8, 0, 8, 8, CH, "gunmetal2")
     X, Y = K.xy(m)
+    if trade in LOCAL:
+        trade = {"terrazzo": "stone", "mosaic": "tile", "decking": "works"}.get(trade, trade)
     pit = K.rect_mask(m, -8, -6, 8, 6)
     m.g[pit, BED:] = 0
     j = K.idx(m, 0, 6.5)[1]
@@ -224,6 +274,11 @@ def build_trench(trade, v):
             m.cylinder((-8, y, BED + 1.5), r, 16, "x", c)
         for x in (-5 + 8 * v, 4 - 8 * v):
             m.box(x, -5.6, BED, x + 1.4, 5.6, BED + 3, "steel2")
+    elif trade == "brick":                                     # a bed of coals, still going
+        m.g[pit, 1:BED + 1] = M["soot"]
+        for _ in range(46):
+            x, y = rnd.uniform(-7.5, 7.5), rnd.uniform(-5, 5)
+            m.ellipsoid((x, y, BED + 0.6), (1.3, 1.2, 1.0), rnd.choice(("soot", "fire_deep", "soot", "fire_orange", "opt_iron2")))
     else:                                                      # cable runs and blinking racks
         m.g[pit, 1:BED + 1] = M["dark"]
         for k, c in enumerate(("blue2", "war_red2", "olive", "ochre2")):
@@ -250,7 +305,7 @@ def build_hang(trade):
     m = V.Model(HANG_L, 7, 24)
     rnd = random.Random(D.name_seed(trade) + 71)
     h = HANG_L // 2
-    rail = {"timber": "wood_warm2", "stone": "bark", "tile": "wood_warm2"}.get(trade, "steel2")
+    rail = {"timber": "wood_warm2", "stone": "bark", "tile": "wood_warm2", "terrazzo": "brass", "mosaic": "bark"}.get(trade, "steel2")
     m.box(-h, 0, 21, h, 2, 23, rail)
     for x in (-h, h - 2):
         m.box(x, -1, 19, x + 2, 3, 24, "gunmetal")
@@ -336,6 +391,49 @@ def build_hang(trade):
             m.box(x + 13, -1, 15, x + 14, 1, 18, "steel2")
             for i in range(10):
                 vox(m, x + 9 + i, 0.5, int(16 - 4 * (1 - ((i - 4.5) / 4.5) ** 2)), "dark")
+    elif trade == "terrazzo":                                  # milk-glass globes on brass stems
+        for k in range(8):
+            x = -h + 9 + k * 14.6
+            z = 12 + 3 * (k % 2)
+            m.box(x, 0, z, x + 1, 1, 21, "brass")
+            m.ellipsoid((x + 0.5, 0.5, z - 3), (3.2, 3.0, 3.2), "lamp_white")
+            m.box(x - 1, -1, z - 0.5, x + 2, 2, z + 1, "gold2")
+    elif trade == "brick":                                     # small banners, and lamps in cages
+        for k in range(8):
+            x = -h + 9 + k * 14.6
+            if k % 2 == 0:
+                c = ("war_red2", "olive2")[(k // 2) % 2]
+                for i in range(9):
+                    m.box(x - 4 + i, 0, 8 + abs(i - 4) * 0.8, x - 3 + i, 1, 21, c)
+                m.box(x - 1, -1, 12, x + 2, 0, 17, "ochre")
+            else:
+                for z in range(14, 21):
+                    vox(m, x + (0.5 if z % 2 else 0), 0, z, "steel")
+                m.box(x - 2, -2, 7, x + 3, 2, 14, "war_gun2")
+                m.box(x - 1, -3, 8, x + 2, 1, 13, "lamp_amber")
+    elif trade == "mosaic":                                    # lanterns of coloured glass at every height
+        for k in range(11):
+            x = -h + 8 + k * 10.4
+            z = 10 + (k * 5) % 8
+            m.box(x, 0, z + 3, x + 1, 1, 21, "brass")
+            m.ellipsoid((x + 0.5, 0, z), (2.6, 2.4, 3.2), ("lamp_amber", "neon_red2", "teal_glow", "lamp_white")[k % 4])
+            m.box(x - 1, -1, z + 2.5, x + 2, 1, z + 4, "gold2")
+            m.box(x, 0, z - 5, x + 1, 1, z - 3, "gold2")
+    elif trade == "decking":                                   # bare bulbs on one long cable, and things kept out of the way
+        for k in range(5):
+            x0 = -h + 3 + k * 23
+            for i in range(23):
+                vox(m, x0 + i, 0, int(20 - 5 * (1 - ((i - 11) / 11.0) ** 2)), "dark")
+            for i in (5, 11, 17):
+                z = int(20 - 5 * (1 - ((i - 11) / 11.0) ** 2))
+                m.ellipsoid((x0 + i, 0, z - 2), (1.5, 1.5, 1.9), "lamp_amber")
+        for k in (0, 1, 2, 3):
+            x = -h + 25 + k * 23
+            if k % 2:
+                KI.ring_xz(m, x, 14, 2.4, 4.2, -1, 1, "ochre2")
+            else:
+                m.box(x - 4, -1, 11, x + 4, 1, 19, "teal2")
+                m.box(x - 3, -2, 14, x + 3, -1, 16, "stencil")
     else:                                                      # brass lamps and hung notice boards
         for k in range(7):
             x = -h + 11 + k * 16.3
@@ -458,13 +556,14 @@ def build_room(trade):
 
 
 MODELS = {"vx_sd_riser": build_riser}
-for _t in TRADES:
+for _t in TRADES + LOCAL:
     for _v in range(2):
         _x = "_v2" if _v else ""
         MODELS["vx_sd_floor_%s%s" % (_t, _x)] = KR.floor_tile(lambda t=_t, v=_v: build_floor(t, v), seed=7 + _v, grit=0)
         MODELS["vx_sd_trench_%s%s" % (_t, _x)] = lambda t=_t, v=_v: build_trench(t, v)
     MODELS["vx_sd_stage_%s" % _t] = KR.floor_tile(lambda t=_t: build_stage(t), seed=9, grit=0)
-    MODELS["vx_sd_room_%s" % _t] = lambda t=_t: build_room(t)
+    if _t in TRADES:
+        MODELS["vx_sd_room_%s" % _t] = lambda t=_t: build_room(t)
     MODELS["vx_sd_hang_%s" % _t] = lambda t=_t: build_hang(t)
 for _s in D.STYLES:
     for _n, _b in (("wall", build_wall), ("wall_low", build_wall_low), ("ledge", build_ledge), ("bar", build_bar)):

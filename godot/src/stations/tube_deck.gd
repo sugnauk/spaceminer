@@ -334,7 +334,7 @@ func _stop(i: int):
 			add_spot("watch", q[0] + n * (PLAT_AT + 6.0) + f * s * (84.0 + k * 26.0), (-n).angle(), 0)
 	stops.append({"p": q[0] + n * PLAT_AT, "line": 0, "end": i, "f": f, "name": str(AREAS[i].name) + " stop"})
 	if i == 0:
-		var car := Carriage.new("tram", sk("vx_sm_tram"), sk("vx_sm_tramdoor"), 5)
+		var car := Carriage.new("tram", sk("vx_sm_tram_l"), sk("vx_sm_tramdoor"), 5)
 		car.side = float(tr.side)
 		trams.append({"len": loop, "at": stop_at(0), "car": car, "wait": STAND, "sides": [float(tr.side)], "pts": pts, "dock": my_dock()})
 
@@ -603,7 +603,7 @@ func _draw_car(v, s: float, off: float):
 	if not visible_at(q[0], 180.0):
 		return
 	var o: float = (q[0] as Vector2).y + 25.0
-	v.put(sk("vx_sm_tram"), q[0], q[1], 1.0, tint(HALL_SLOT), 0.0, o)
+	Carriage.put_car(v, sk("vx_sm_tram_l"), q[0], q[1], tint(HALL_SLOT), 0.0, o)
 	var f := Vector2.from_angle(q[1])
 	for sd in [-1.0, 1.0]:
 		var n: Vector2 = f.orthogonal() * -sd

@@ -13,6 +13,7 @@ const Limbs := preload("res://src/art/limbs.gd")
 const Bent := preload("res://src/art/bent.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const Adverts := preload("res://src/art/adverts.gd")
+const Slant := preload("res://src/art/slant.gd")
 const VOXEL := 1.5
 const DIR := "res://assets/voxel/"
 const MAX_LIGHTS := 12
@@ -171,6 +172,8 @@ func sprite(name: String):
 		s = GunMods.model(self, name)            # a gun with attachments on it
 	elif name.begins_with(Adverts.PRE):
 		s = Adverts.model(self, name)            # an advert, poster or news screen
+	elif name.begins_with(Slant.PRE):
+		s = Slant.model(self, name)              # a wall at a slant, or the floor cut along it
 	elif ResourceLoader.exists(DIR + name + ".png"):
 		var f := FileAccess.open(DIR + name + ".json", FileAccess.READ)
 		if f != null:
@@ -227,6 +230,8 @@ func size_of(name: String) -> Vector2:
 ## (or sprite()): a finer-voxel model counts at the size it is drawn. Use this
 ## rather than s.w / s.h for anything about how big a model is.
 static func dims(s: Dictionary) -> Vector2:
+	if s.has("whole"):                        # one drawn in lengths: all of them
+		return Vector2(float(s.whole[0]), float(s.whole[1])) * float(s.get("fine", 1.0))
 	return Vector2(float(s.w), float(s.h)) * float(s.get("fine", 1.0))
 
 ## Queue a voxel sprite centred at pos (ground plane). tint: r/g = mineral
@@ -256,12 +261,20 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 		# a building in slabs, south to north (art/voxel/pipeline/buildkit.py)
 		var first: float = float(order) if order != null else pos.y
 		var cuts: Array = s.cuts
-		for i in range(1, cuts.size()):
+		var mine := first
+		for i in range(cuts.size()):
 			var c: Array = cuts[i]
-			put(c[0], pos + Vector2(c[1], c[2]) * scale, angle, scale, tint, lift + float(c[3]) * scale, first - 0.01 * i)
-		pos += Vector2(cuts[0][1], cuts[0][2]) * scale
+			var off := Vector2(c[1], c[2]).rotated(angle) * scale
+			# a ship cut into lengths (sixth_ship.py) turns: the nearer length over the farther, and
+			# side by side each over the one before it, which laps under
+			var at_order := first + off.y * 0.001 + i * 0.0005 if s.has("whole") else first - 0.01 * i
+			if i > 0:
+				put(c[0], pos + off, angle, scale, tint, lift + float(c[3]) * scale, at_order)
+			else:
+				mine = at_order
+		pos += Vector2(cuts[0][1], cuts[0][2]).rotated(angle) * scale
 		lift += float(cuts[0][3]) * scale
-		order = first
+		order = mine
 	if rise.is_valid():
 		lift += rise.call(pos)
 	if life != null:

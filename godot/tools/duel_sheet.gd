@@ -84,6 +84,8 @@ class Stub:
 	var bullets: Array = []
 	func visible_at(_p, _r) -> bool:
 		return true
+	func glows() -> Dictionary:
+		return {}
 
 func _men(v):
 	for i in range(men.size()):

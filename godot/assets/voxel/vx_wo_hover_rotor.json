@@ -1,12 +1,13 @@
 {
  "name": "vx_wo_hover_rotor",
  "voxel": 1.5,
- "w": 36,
- "h": 36,
+ "w": 70,
+ "h": 70,
  "pad": 1,
- "depth": 5,
+ "depth": 7,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
+ "fine": 0.5,
  "true_shade": true
 }

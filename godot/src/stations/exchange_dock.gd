@@ -167,7 +167,10 @@ func zone_name(zone: String) -> String:
 	var Items := preload("res://src/stations/shop_items.gd")
 	var z: int = Items.zone_index(zone)
 	if z >= 0:
-		return str(Items.title(g, z)[0]).capitalize()
+		var own: Array = []
+		if not inside() and not (g.get("scenes") != null and g.scenes.in_mode()) and g.get("db") != null:      # out in space: the station here
+			own = preload("res://src/stations/local_shops.gd").at(str(g.db.systems[g.db.system_of(int(g.S.current))].key), zone)
+		return str((own if not own.is_empty() else Items.title(g, z))[0]).capitalize()
 	return "the exchange"
 
 ## Buyer's guide for away from the exchange: up to 6 recommendations, best

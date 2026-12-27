@@ -40,6 +40,12 @@ def main():
             with open(os.path.join(voxlib.OUT, to + ".json"), "w") as f:
                 json.dump(man, f, indent=1)
         print(key, len(names), "models")
+    path = os.path.join(voxlib.OUT, "carry.json")      # and they carry guns and packs the same way (carry.py)
+    with open(path) as f:
+        table = json.load(f)
+    table.update({key: table["stormray"] for key in SETS})
+    with open(path, "w") as f:
+        json.dump(table, f, indent=1, sort_keys=True)
 
 
 if __name__ == "__main__":

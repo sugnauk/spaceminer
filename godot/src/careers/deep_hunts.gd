@@ -9,14 +9,15 @@ extends RefCounted
 ## glowing split in it stands off its planet, or a bank of cloud with old bones
 ## in it, a black gap in ice rings, a storm that never moves, a black hole, a small lost star, a field of wrecks, or a cracked moon that glows (BEASTS: the Moon
 ## worm first, then the Nebula leviathan, the Ring eel, the Storm cloud ray, the Black hole
-## nautilus, the Sunwing, the Ship eater and the Moon drinker, then whichever you have killed least). [Use] over it takes you in
+## nautilus, the Sunwing, the Ship eater and the Moon drinker, then whichever you have killed least). Once you
+## have killed two she has a second one too, from the other end of the list, and you pick. [Use] over it takes you in
 ## (galaxy/deep/deep.gd). Fly something bigger than an S hull and she lends
 ## you that beast's `loan` for as long as you are inside; your own ship waits
 ## at the mouth.
 ## Thrown out or gone out, the job stays and it has healed when you return.
 ##
 ## Job fields: beast (a key of deep.gd PLACES), went (times you have been in).
-## Store dhunts: {met, open {} (the one she has for you), next (play time she
+## Store dhunts: {met, open {} (the one she has for you), other {} (the one you can have instead), next (play time she
 ## may ring again), done (killed so far), kills {beast: n}, heads [{kind, t, wi, tier}] (what stands
 ## in your museum, heads()), husk {wi, p, beast}
 ## (its dead place, drawn until you leave)}.
@@ -28,6 +29,7 @@ const Giants := preload("res://src/planets/giants/giants.gd")
 const KIND := "deep"
 const MINUTES := 14.0
 const EVERY := 3.0
+const PICK := 2                   # kills before she lets you choose between two
 const GAP := 600.0                # play-time s from one hunt to the next call
 const REACH := 210.0              # this close to the split you can go in
 const SCALE := 1.25               # units a texel of the moon's pictures (art/voxel/pipeline/moon_outside.py)
@@ -126,7 +128,7 @@ func _init(game):
 	rng.randomize()
 
 func store_default() -> Dictionary:
-	return {"met": false, "open": {}, "next": 0.0, "done": 0, "kills": {}, "heads": [], "husk": {}}
+	return {"met": false, "open": {}, "other": {}, "next": 0.0, "done": 0, "kills": {}, "heads": [], "husk": {}}
 
 func store_migrate(s: Dictionary, _from_version: int):
 	s.merge(store_default())
@@ -158,6 +160,8 @@ func step(dt: float):
 	var husk: Dictionary = st().husk
 	if not husk.is_empty() and int(husk.wi) != int(g.S.current):
 		st().husk = {}
+	if auto and (st().other as Dictionary).is_empty():      # (a save from before there were two)
+		_second()
 	if auto and g.bhunts.now() >= float(st().next) and can_ring():
 		ring()
 
@@ -170,7 +174,8 @@ func call_for(beast: String) -> bool:
 	if not unlocked() or not active().is_empty() or not BEASTS.has(beast):
 		return false
 	if str(st().open.get("beast", "")) != beast:
-		st().open = make(-1, beast)
+		st().open = st().other if str(st().other.get("beast", "")) == beast else make(-1, beast)
+		_second()
 	st().met = true
 	return true
 
@@ -178,11 +183,12 @@ func ring() -> bool:
 	if not unlocked() or not (st().open as Dictionary).is_empty() or not active().is_empty():
 		return false
 	st().open = make()
+	_second()
 	var of := about(st().open)
 	var lines: Array = of.found if int(st().kills.get(str(st().open.beast), 0)) > 0 else of.hello
 	g.bhunts.say(lines[rng.randi() % lines.size()])
 	st().met = true
-	g.notify("%s has a hunt for a small ship. See Contracts" % g.people.name_of(Hunts.WHO), COL)
+	g.notify("%s has %s. See Contracts" % [g.people.name_of(Hunts.WHO), "a hunt for a small ship" if st().other.is_empty() else "two hunts for a small ship: pick one"], COL)
 	return true
 
 static func about(o: Dictionary) -> Dictionary:
@@ -199,6 +205,20 @@ func next_beast() -> String:
 		if best == "" or int(n.get(k, 0)) < int(n.get(best, 0)):
 			best = k
 	return best
+
+## What she offers next to `open` once you have killed PICK of them: the last in
+## the list of those you have killed least, so the newest don't wait for all
+## the rest.
+func _second():
+	st().other = {}
+	if int(st().done) < PICK or (st().open as Dictionary).is_empty():
+		return
+	var n: Dictionary = st().kills
+	var best := ""
+	for k in BEASTS:
+		if k != str(st().open.beast) and (best == "" or int(n.get(k, 0)) <= int(n.get(best, 0))):
+			best = k
+	st().other = make(int(st().open.tier), best)
 
 ## Each one is older than the last: Standard first, Elite from the fourth.
 func make(tier := -1, beast := "") -> Dictionary:
@@ -219,11 +239,13 @@ func make(tier := -1, beast := "") -> Dictionary:
 	o.reward = reward
 	return o
 
-func take() -> bool:
-	var o: Dictionary = st().open
+## Take the one she has for you, or the other; the one you leave she drops.
+func take(second := false) -> bool:
+	var o: Dictionary = st().other if second else st().open
 	if o.is_empty() or g.S.contracts.active.size() >= g.jobs.MAX_ACTIVE:
 		return false
 	st().open = {}
+	st().other = {}
 	g.S.contracts.active.append(o)
 	g.jobs.record(o, "taken")
 	g.jobs.on_accept(o)
@@ -233,16 +255,21 @@ func take() -> bool:
 ## You dropped it (jobs.on_abandon): she keeps it for you.
 func put_back(o: Dictionary):
 	st().open = o
+	_second()
 
 ## Her card for the Contracts app and the boards (app_contracts.gd).
 func entries(app) -> Array:
-	var o: Dictionary = st().open
-	if o.is_empty():
+	if (st().open as Dictionary).is_empty():
 		return []
+	return [st().open, st().other].filter(func(o): return not o.is_empty()).map(func(o): return _entry(app, o))
+
+func _entry(app, o: Dictionary) -> Dictionary:
 	var e: Dictionary = app._e("deep:" + str(o.id), "combat", str(o.text), g.ui.job_reward_text(o, true), g.people.name_of(Hunts.WHO), false)
 	e.job = o
 	e.sig = true
 	e.desc = "%s  ·  %s" % [g.jobs.KIND_NAMES[KIND], "Your ship fits" if fits() else "She lends you a %s: yours is too big" % loan_name(o)]
+	if not (st().other as Dictionary).is_empty():
+		e.desc += "  ·  One of two: she drops the one you leave"
 	e.log = g.jobs.log_key(o)
 	e.tier = int(o.tier)
 	e.where = "Around " + str(g.db.planets[int(o.planet)].name)
@@ -250,8 +277,8 @@ func entries(app) -> Array:
 	if g.S.contracts.active.size() >= g.jobs.MAX_ACTIVE:
 		e.lock = "You already have %d space missions" % g.jobs.MAX_ACTIVE
 	else:
-		e.accept = func(): take()
-	return [e]
+		e.accept = func(): take(is_same(o, st().other))
+	return e
 
 # -------------------------------------------------------------- at the moon
 

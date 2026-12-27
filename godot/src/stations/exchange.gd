@@ -68,6 +68,7 @@ const Thessil := preload("res://src/stations/thessil.gd")
 const OruunQuarter := preload("res://src/stations/oruun_quarter.gd")
 const POOL := "vx_or_basin"     # the Oruun quarter's pool, baked apart from the floor
 const Folk := preload("res://src/onfoot/folk.gd")
+const Spots := preload("res://src/arcade/spots.gd")
 
 const T := 24.0                 # tile size (wu)
 const V := 1.5                  # wu per voxel
@@ -107,6 +108,7 @@ const BASE_FLOORS := [
 ## Stand-in models for seating and plants. Every spot is also listed in
 ## DECOR_SPOTS so the decor pass can swap in new chairs, tables and plants.
 const HiveLook := preload("res://src/stations/hive_look.gd")
+const LocalShops := preload("res://src/stations/local_shops.gd")
 const DECOR_MODEL := {"table": "vx_decor_table_round", "bench": "vx_decor_bench", "plant": "vx_decor_fern", "planter": "vx_int_planter_big", "seat": "vx_decor_chair_cafe"}
 var decor_model := DECOR_MODEL.duplicate()   # this station's (DECOR_MODEL + its style's decor)
 var VIEW_DEG := FootZoom.VIEW_DEG   # fixed on-foot camera, degrees from straight down
@@ -138,6 +140,7 @@ var bg: ColorRect
 var panel
 var items
 var crowd
+var games: Spots                # the old machines and the pool table, where there are any
 var modal = null                # wardrobe / contracts panel while open
 var t := 0.0
 var seated := false            # in the barber's chair (sit_in_chair)
@@ -402,7 +405,16 @@ func shop_z(z: int) -> float:
 func shop_sign(z: int) -> Array:
 	if kit == "hive" and HiveLook.SIGNS.has(str(Items.ZONES[z].id)):
 		return HiveLook.SIGNS[str(Items.ZONES[z].id)]
-	return Items.title(g, z)
+	var own := LocalShops.at(local_key(), str(Items.ZONES[z].id))
+	return own if not own.is_empty() else Items.chain(g, z)
+
+## The system whose own shops trade here (local_shops.gd), "" where only the
+## chains do: your own stations, and any place that is not a great station.
+func local_key() -> String:
+	return great_key()
+
+func great_key() -> String:
+	return "" if g == null or g.get("db") == null or bool(opts.get("home", false)) or kit == "hive" else str(g.db.systems[g.db.system_of(int(opts.get("wi", g.S.current)))].key)
 
 ## Floor height without the shops' stages or the terraces.
 func base_z(p: Vector2) -> float:
@@ -1052,11 +1064,12 @@ func build_lounge(f: int):
 	add_prop("vx_int_pillar", at(f, 10.6, DECK_D + 1.4), HALL_SLOT, 0.0, Vector2(16, 16))
 	add_prop("vx_int_pillar", at(f, 7.2, ROW_S - 0.4), HALL_SLOT, 0.0, Vector2(16, 16))
 
-## The consumables floor: the arcade corner (decor cabinets) and the dining terrace.
+## The consumables floor: the arcade corner (arcade/spots.gd) and the dining terrace.
 func build_food(f: int):
+	games = Spots.new(g, "den")
 	for i in range(4):
 		var ap := at(f, 25.2 + i * 1.9, ROW_S + 3.4)
-		add_prop("vx_int_arcade", ap, HALL_SLOT, 0.0, Vector2(16, 12))
+		solids.append(games.put(["swarm", "rock", "hull", "swarm"][i], ap))
 		add_spot("watch", ap + Vector2(0, 1.2 * T), -PI * 0.5, 3, ap.x + 0.95 * T, [ap + Vector2(0.95 * T, 1.2 * T)])
 	lamp(at(f, 28.0, ROW_S + 2.5))
 	glow(at(f, 28.0, ROW_S + 3.5), 120.0, Color(0.7, 0.35, 1.0, 0.24))
@@ -1481,12 +1494,20 @@ func walk(dt: float):
 	player.face = lerp_angle(float(player.face), dir.angle(), minf(1.0, dt * 14.0))
 	var sp: float = SPEED * stair_slow(p) * (1.0 + g.highs.pace())
 	var step: Vector2 = dir * sp * dt
-	if not blocked(p + Vector2(step.x, 0), 7.0):
-		p.x += step.x
-	if not blocked(p + Vector2(0, step.y), 7.0):
-		p.y += step.y
+	step = slide(p, step)
+	if not blocked(p + step, 7.0):
+		p += step
+	else:
+		if not blocked(p + Vector2(step.x, 0), 7.0):
+			p.x += step.x
+		if not blocked(p + Vector2(0, step.y), 7.0):
+			p.y += step.y
 	player.p = p
 	player.walk = float(player.walk) + step.length()
+
+## A step as the walls let you take it (deck_room.gd: along a slanted one).
+func slide(_p: Vector2, step: Vector2) -> Vector2:
+	return step
 
 ## Who keeps this shop (folk.gd), dressed for the job in the sector's colour.
 func keeper_who(k: Dictionary) -> Dictionary:
@@ -1522,6 +1543,9 @@ func update_near():
 		var q: Vector2 = (l.p as Vector2) + Vector2(0, 1.2 * T)
 		if player.p.distance_to(q) < 26.0 and absf(floor_z(q) - pz) < STEP:
 			near = {"kind": "lift", "p": l.p, "to": LIFT_ANY, "label": l.label}
+	if near == null and games != null and not games.near(player.p).is_empty():
+		var m: Dictionary = games.near(player.p)
+		near = {"kind": "tram", "p": m.p, "machine": m, "title": g.arcade.title(m.kind).to_upper(), "what": "Have a go"}
 	if fl == 0 and player.p.distance_to(gate_point()) < 34.0 and has_hall():
 		near = {"kind": "lift", "p": gate_point() - Vector2(0, 0.9 * T), "to": -2, "label": hall_name()}
 		if house() != "":
@@ -1633,6 +1657,9 @@ func interact():
 		open_terminal()
 		return
 	var d: Dictionary = near
+	if d.has("machine"):
+		games.open(self, d.machine)
+		return
 	match str(d.get("kind", "")):
 		"person":
 			if d.has("pet"):
@@ -1885,6 +1912,8 @@ func draw_room(v):
 			var nm := moves.skin_at(pr[0], pr[1], pr[2], sc, tint(pr[3]), pr[4], pr[5])
 			v.put(nm if still else Lively.pose(v, nm, pr[1], t), pr[1], pr[2], sc, tint(pr[3]), pr[4], pr[5])
 	moves.draw_seen(v)
+	if games != null:
+		games.draw(v, view_rect, floor_z, t)
 	shop_signs.draw(v, t0, still)
 	if ads != null:
 		ads.draw(v)

@@ -19,6 +19,7 @@ extends RefCounted
 
 enum {POOL, SUN, WATER, FAN, LEAVES, SHAFT, HOLO, FIRE, DARK, STEAM, EMBERS, GLINT, COLD, SCREEN, BEAT, HEAT, THROB}
 
+const Slant := preload("res://src/art/slant.gd")
 const WARM := Color(1.0, 0.72, 0.42)
 const FLAME := Color(1.0, 0.62, 0.28)
 const CYAN := Color(0.32, 0.85, 1.0)
@@ -31,6 +32,8 @@ const GOLD := Color(1.0, 0.9, 0.62)
 const _HEARTH := [[FIRE, Vector3(0, 40, 0), Vector2(120, 80), FLAME, 1.35], [FIRE, Vector3(0, 18, 0), Vector2(40, 26), Color(1.0, 0.62, 0.28), 0.9],
 	[EMBERS, Vector3(0, 6, 12), Vector2(15, 38), Color(1.0, 0.55, 0.2), 0.9, 20.0], [HEAT, Vector3(0, 6, 14), Vector2(18, 26), Color.WHITE, 1.0]]
 const _WINDOW := [[SUN, Vector3(0, 0, 0), Vector2(22, 46), DAY, 0.8], [SHAFT, Vector3(0, 4, 34), Vector2(26, 0), DAY, 0.1, 1.0]]
+const _PANE2 := [[SUN, Vector3(0, 0, 0), Vector2(42, 50), DAY, 0.8], [SHAFT, Vector3(0, 4, 34), Vector2(46, 0), DAY, 0.1, 1.0]]      # stations/wall_bays.gd, two and three tiles
+const _PANE3 := [[SUN, Vector3(0, 0, 0), Vector2(62, 52), DAY, 0.8], [SHAFT, Vector3(0, 4, 34), Vector2(68, 0), DAY, 0.1, 1.0]]
 const _CUP := [[STEAM, Vector3(0, 0, 0), Vector2(4.5, 14), VAPOUR, 0.9]]
 const _DISH := [[STEAM, Vector3(0, 0, 0), Vector2(6.5, 15), VAPOUR, 0.7]]
 
@@ -125,7 +128,7 @@ const OF := {
 	"vx_ch_servers": [[SCREEN, Vector3(0, 12, 0), Vector2(30, 24), Color(0.5, 0.7, 1.0), 0.35]],
 	"vx_ch_wall_map": [[SCREEN, Vector3(0, 26, 0), Vector2(60, 36), CYAN, 0.4]],
 	"vx_sm_pond": [[WATER, Vector3(0, 10, 0), Vector2(80, 60), CYAN, 0.55]],
-	"vx_sm_vat": [[HOLO, Vector3(0, 14, 0), Vector2(56, 40), Color(0.5, 1.0, 0.6), 0.4]],
+	"vx_sm_vat_l": [[HOLO, Vector3(31, 14, 0), Vector2(56, 40), Color(0.5, 1.0, 0.6), 0.4]],
 	# rough places: criminal bases, the refinery, the prison ship, bunkers
 	"vx_ld_still": [[STEAM, Vector3(4, 0, 30), Vector2(8, 28), VAPOUR, 0.8], [HEAT, Vector3(0, 0, 18), Vector2(14, 20), Color.WHITE, 0.7]],
 	"vx_ld_vat": [[HOLO, Vector3(0, 14, 0), Vector2(62, 46), Color(0.55, 1.0, 0.45), 0.5], [STEAM, Vector3(0, 0, 22), Vector2(12, 26), Color(0.75, 1.0, 0.7), 0.6]],
@@ -191,7 +194,7 @@ const CABIN := {
 	"bunk": [[POOL, Vector3(0, 14, 0), Vector2(34, 26), WARM, 0.3]],
 	"engine": [[THROB, Vector3(0, 12, 0), Vector2(70, 48), Color(0.45, 0.8, 1.0), 0.55], [HEAT, Vector3(0, 0, 16), Vector2(18, 24), Color.WHITE, 1.0]],
 }
-## The same for the decks of the motherships (vx_md_<fleet>_<piece>).
+## The same for the decks of the motherships (vx_md_<fleet>_<piece>, the Vharr's vx_hh_md_<piece>).
 const MOTHER := {
 	"holo": [[HOLO, Vector3(0, 20, 0), Vector2(110, 84), CYAN, 0.42]],
 	"war_table": [[HOLO, Vector3(0, 26, 0), Vector2(120, 92), CYAN, 0.42]],
@@ -232,6 +235,9 @@ static var _tail: RegEx
 ## variant (_v3), a swaying step (_w1) or a station's own version (_white)
 ## does what the plain model does.
 static func find(name: String) -> Array:
+	if name.begins_with(Slant.PRE):
+		_rows[name] = find(Slant.host(name)) if not Slant.part(name) else []
+		return _rows[name]
 	if _tail == null:
 		_tail = RegEx.create_from_string("(_v[0-9]+|_w[0-9]|_[0-9]|_bare|_white|_gilt|_dark|_hive|_clan|_den)+$")
 	var r = table().get(name)
@@ -255,12 +261,11 @@ static func table() -> Dictionary:
 		for w in load("res://src/stations/ship_layout.gd").MAKERS.values():
 			for k in CABIN:
 				_table["vx_sc_%s_%s" % [w, k]] = CABIN[k]
-		for w in ["concord", "rust", "vharr"]:
+		for w in ["concord", "rust"]:
 			for k in MOTHER:
 				_table["vx_md_%s_%s" % [w, k]] = MOTHER[k]
 		for k in MOTHER:
-			if k != "core":               # the Vharr's core has no twin in hive_halls.py
-				_table["vx_hh_md_" + k] = MOTHER[k]
+			_table["vx_hh_md_" + k] = MOTHER[k]
 		for k in WILD:
 			_table["vx_fl_" + k] = WILD[k]
 		for k in HOT:
@@ -270,4 +275,8 @@ static func table() -> Dictionary:
 		for k in load("res://src/stations/keepsakes.gd").ITEMS:
 			if not _table.has("vx_keep_" + k):
 				_table["vx_keep_" + k] = _KEEP
+		for k in ["", "_white", "_gilt", "_clan", "_oruun"]:      # only the _v2 are windows, so find() can't drop the kit
+			_table["vx_sw_hall_nook_v2" + k] = _WINDOW
+			_table["vx_sw_hall_pair_v2" + k] = _PANE2
+			_table["vx_sw_hall_bay_v2" + k] = _PANE3
 	return _table

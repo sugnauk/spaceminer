@@ -22,6 +22,7 @@ extends "res://src/stations/warbase_raid.gd"
 
 const Oruun := preload("res://src/stations/oruun.gd")
 const Finale := preload("res://src/stations/site_finale.gd")
+const Scars := preload("res://src/onfoot/floor_scars.gd")
 
 const DECKS := {
 	"vharr": {"theme": "hive", "kit": "hive", "x0": 14, "x1": 108, "y0": 7, "y1": 46, "in": Vector2(100.5, 27.8), "from": Vector2(24.0, 27.0),
@@ -37,6 +38,7 @@ const SING := [24.0, 13.0]       # s between the singers' notes: before the capt
 const NOTE := 2.6                # s a note holds them
 const WAVE := [5, 7]             # who comes after each binding
 const HP := [1150.0, 230.0]      # the captain's health: base, per tier
+const SCAR_DUST := Color("#9a7f78")
 const CALM := 1.4
 const SPEC := [4.2, 3.4, 2.8]    # s between the captain's strikes, by stage
 const ROOT_T := 0.9
@@ -72,6 +74,7 @@ var ship_z := 0.0
 var work := {}                   # what your hands are on (acts.gd _held)
 var half_said := false
 var ran := 0.0
+var scars: Scars                 # the floor after a blow
 var spikes: Array = []           # {p, t} standing for a moment after a strike
 
 # ------------------------------------------------------------------- build
@@ -303,6 +306,9 @@ func step_mission(dt: float):
 	note_t = maxf(0.0, note_t - dt)
 	if cuts() >= 2 and not veils.is_empty():
 		veil_k = maxf(0.0, veil_k - dt * 0.8)
+	if scars == null:
+		scars = Scars.on(self, SCAR_DUST, true)
+	scars.step(dt)
 	super(dt)
 	for s in spikes:
 		s.t = float(s.t) + dt
@@ -438,6 +444,7 @@ func _fight(dt: float):
 		elif float(h.t) >= 0.0 and not bool(h.hit):
 			h.hit = true
 			spikes.append({"p": h.p, "t": 0.0})
+			scars.disc(h.p, ROOT_R + 6.0)
 			shake = maxf(shake, 0.4)
 			g.audio.play("break", Vector2.ZERO, -3.0)
 			if d < ROOT_R + 6.0:
@@ -661,7 +668,12 @@ func draw_room(v):
 		v.add_light(player.p, 30.0, 420.0, SONG_L, note_t * 0.8)
 	for h in hazards:
 		if str(h.k) == "root":
-			v.add_light(h.p, 4.0, 60.0, RED_L, 0.8 + 1.2 * clampf(1.0 + float(h.t) / ROOT_T, 0.0, 1.0))
+			# the floor stirs: the tip of it comes through first
+			var k := clampf(1.0 + float(h.t) / ROOT_T, 0.0, 1.0)
+			v.add_light(h.p, 4.0, 60.0, RED_L, 0.8 + 1.2 * k)
+			if k > 0.0 and visible_at(h.p, 40.0):
+				var q: Vector2 = (h.p as Vector2) + Vector2(sin(t * 47.0), cos(t * 39.0)) * 1.3 * k
+				v.put("vx_sixth_spike", q, fposmod((h.p as Vector2).x, TAU), 0.11 + 0.21 * k, none, 0.0, q.y + 2.0)
 		elif float(h.t) > 0.0:
 			for i in range(18):
 				var p: Vector2 = (h.p as Vector2) + Vector2.from_angle(TAU * i / 18.0 + float(h.t)) * float(h.r)
@@ -710,16 +722,6 @@ func draw_goal(v, q: Dictionary):
 	var b := pow(maxf(0.0, sin(t * (3.0 + 5.0 * k))), 4.0)
 	v.put("vx_sixth_binding", p, 0.0, 1.0 + 0.03 * b, none, 0.0, p.y + 8.0)
 	v.add_light(p + Vector2(0, 18), 34.0, 150.0, RED_L.lerp(SONG_L, k), 0.7 + 0.9 * b)
-
-func draw_fx():
-	super()
-	for h in hazards:
-		if str(h.k) != "root":
-			continue
-		var c: Vector2 = (h.p as Vector2) - Vector2(0, floor_rise(h.p) * vox.view_tan)
-		var k := clampf(1.0 + float(h.t) / ROOT_T, 0.0, 1.0)
-		fx_node.draw_circle(c, ROOT_R * k, Color(1.0, 0.2, 0.25, 0.22))
-		fx_node.draw_arc(c, ROOT_R, 0.0, TAU, 28, Color(1.0, 0.3, 0.3, 0.9), 1.6)
 
 func feed_suit():
 	super()

@@ -232,8 +232,8 @@ func draw(d, o: Dictionary, _col: Color, k: float):
 	if str(o.way) == "slip":
 		if str(o.st) == "wait" and not s.is_empty() and d.visible(s.p, 400.0):
 			var on: bool = o.get("reading", false)
-			d.ci.draw_arc(s.p, PICK_R, 0, TAU, 56, Color(GOLD, 0.45), 1.5 * k)
-			d.ci.draw_arc(s.p, PICK_R - 8.0, -PI / 2, -PI / 2 + TAU * float(o.ran) / PICK_T, 56, GOLD, 4.0 * k)
+			g.jrings.ring(s.p, PICK_R, Color(GOLD, 0.45))
+			g.jrings.fill(s.p, PICK_R, float(o.ran) / PICK_T, GOLD)
 			d.label((s.p as Vector2) + Vector2(0, -PICK_R - 10.0 * k), "SHE'S SAYING HER GOODBYES" if on else "HOLD STILL HERE", GOLD, 11)
 		return
 	if s.is_empty() or not d.visible(s.p, 1200.0):
@@ -246,14 +246,14 @@ func draw(d, o: Dictionary, _col: Color, k: float):
 	var away := float(o.away) > 0.5
 	if str(o.way) == "chase":
 		var on: bool = o.get("reading", false)
-		d.ci.draw_arc(at, READ_R, 0, TAU, 72, Color(GOLD if on else SOFT, 0.4 if on else 0.22), 1.5 * k)
-		d.ci.draw_arc(at, 62.0, -PI / 2, -PI / 2 + TAU * u, 48, GOLD, 3.5 * k)
+		g.jrings.ring(at, READ_R, Color(GOLD if on else SOFT, 0.4 if on else 0.22))
+		g.jrings.fill(at, 62.0, u, GOLD)
 		d.label(at + Vector2(0, -78.0 * k), "LOSING IT" if away else ("READING  %d%%" % int(u * 100.0) if on else "GET CLOSER"), HARD if away else (GOLD if on else SOFT), 11)
 		return
 	var w := float(o.wary)
 	var col := GOLD.lerp(HARD, w)
-	d.ci.draw_arc(at, NEAR, 0, TAU, 72, Color(HARD if o.get("seen", false) else SOFT, 0.3), 1.5 * k)
+	g.jrings.ring(at, NEAR, Color(HARD if o.get("seen", false) else SOFT, 0.3))
 	if w > 0.02:
-		d.ci.draw_arc(at, 62.0, -PI / 2, -PI / 2 + TAU * w, 48, col, 3.5 * k)
+		g.jrings.fill(at, 62.0, w, col)
 	var words := "LOSING IT" if away else ("IT HEARS YOU" if o.get("seen", false) else ("LISTENING: SLOW DOWN" if listening(o) else "FOLLOWING  %d%%" % int(u * 100.0)))
 	d.label(at + Vector2(0, -78.0 * k), words, col, 11)

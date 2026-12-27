@@ -2,6 +2,87 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.385.0 (2026-12-27)
+
+- Peaceful animals now live in open space, each where it belongs: star whales, garden turtles, leaf dragons and painted cuttlefish.
+- Fly close behind a whale and its wake makes you faster for a while.
+- Hold your mining laser on a garden turtle's shell to take the ore off it.
+- Lie still near drifting leaves: a leaf dragon may come out and lead you to a find.
+- Painted cuttlefish take on your ship's paint, and hide you in their ink when pirates or hunting animals are after you.
+- They live with the animals already there: small fish travel with the whales and clean the turtle, and nothing hunts near a whale.
+- All four are peaceful, but they can be hunted: they flee, and leave meat and hides.
+
+## v0.384.1 (2026-12-27)
+
+- Arcade machines, pool tables and Broadside tables are on the map of every place that has them, in a list called Games. Pick one and the route takes you there
+- The four arcade cabinets at Gallows Rock work now, and so do the ones in colony and Syndicate hangars
+- Seven more stations and five more cities have an arcade machine or a pool table, and two outposts have their first
+
+## v0.384.0 (2026-12-27)
+
+- Small moving parts inside ships and rooms, such as steam, seats and machine heads, are lit like the things around them again instead of nearly black.
+- Every giant of space you kill now adds a small figure of it, in a piece of the place it lived, to the museum at your base. The ones you have already killed count too. So does the Spotted eagle ray, in its crystal garden.
+- Two new sets of armour to make at your bench from a ray's parts: Stone stingray in grey stone, and Spotted eagle ray in near-black with pale edges.
+- The Storm ray helmet is narrower, and its side pieces are thicker and as tall as the whole helmet.
+- The museum at your base is rebuilt and half as big again: your giants stand on a stepped stage in the middle, and the old skeleton has moved out.
+- The museum has a place on its shelves for every ship in the game, sorted by maker. A cradle waits for each one you have not owned yet.
+- A long screen in the museum shows every story, with a lamp for each mission you have done. Your work earns bronze, silver and gold plaques.
+- The curator tells you what you are closest to filling. New achievement: The whole range.
+
+## v0.383.1 (2026-12-27)
+
+- War battles: frigates, destroyers, cruisers and flagships keep their own space and no longer sit on top of each other.
+- Everything inside the motherships and war bases is rebuilt in finer blocks: reactors, engines, great guns, war tables, bridges, stalls and homes, for the Concord, the Rustbanner Clans and the Vharr.
+- The Gemini, Halyard and Buckler have moving machinery inside at last: a clockwork convoy and a tape machine, a brass letter sorter and scale, a painting arm, paint stirrers and two shields that open.
+- Dry docks, the breaker's yard, brewing vats, gardens, egg clutches and the warship cradle inside stations are drawn in finer detail, in calmer colours
+- The gardens' grass has a rounded edge of timber boards where it meets the floor
+- Housing, trams, tracks and stops inside stations are finer too: curtains, balconies, washing lines, roof gardens and seats in the trams
+- Station towers and the great listening dish have calmer colours and softer lights
+
+## v0.383.0 (2026-12-27)
+
+- Wrecks in space are rebuilt in finer blocks: torn hulls with decks and frames showing, a freighter with her load drifting out, a courier with one wing.
+- The shield pylons of flagships, motherships and war bases, the moon Selka, the foundry landmark and the sixth ship are in finer blocks too.
+- The great stations have long straight and slanted walls instead of stepped edges, in every station style, and a little more floor along them.
+- You slide along a slanted wall instead of catching on its corners.
+- Posters and graffiti follow the slant.
+
+## v0.382.0 (2026-12-27)
+
+- Captains and leaders at the end of long missions no longer mark the floor before they strike. Watch their stance and listen; dust and cracks show what they hit.
+- Space jobs, festivals and jobs for the peaceful aliens now use rings of small lights and survey buoys instead of flat circles.
+- Signals from deep space now come from something you can see: each kind has its own sender.
+- After your first two giants of space, Hedda offers two to choose from.
+- The rock, plating, pillars, platforms, floor channels and tall pieces at mission sites are rebuilt in blocks half the size.
+- The great leviathan's skeleton now lies on the mall below the Senate in Concordia, on its bed of sand behind a brass rope.
+
+## v0.381.1 (2026-12-27)
+
+- Splitrock, Slake's Kitchens and the Last Call have a little more light on their edges and dim work lamps along their hulls, still dark and moody.
+
+## v0.381.0 (2026-12-27)
+
+- Your home base has real walls from space: storeys of lit windows under every roof and floors of rooms below the deck.
+- Every station outside Vharr space now has three shops of its own among the big chains, from Seven Stars at Concord Prime to The War Cup at Clan Hold, each with its own sign and floor.
+- Each of these stations also has its own market stall instead of the red striped one.
+- The lights in the floor before a shop now say what it sells instead of repeating its name.
+- The stepped walls of round stations have pieces of their own now: portholes, planted nooks, seats, pumps and store shelves.
+- Sunlight falls in through the big new windows on station walls.
+
+## v0.380.0 (2026-12-27)
+
+- The great landmarks of all 25 capital cities are rebuilt in finer blocks with calmer, weathered colours, to match the streets around them.
+- Bankside's lantern water wheel stands in the canal again instead of on the street.
+
+## v0.379.0 (2026-12-27)
+
+- Jump gates are rebuilt in blocks half the size: separate hull plates, pipes round the crown, open service bays, emitter houses with sunk lenses and rounded coils.
+- The Ship Sales Hall is rebuilt the same way: every maker's floor, walls, sign and showpiece, the ship stands, the lecterns and the lamps.
+- Dungeon walls have far more to them: server racks and coolant columns in facilities, torn plating and jammed shutters in deserted stations, stores and signal posts in bunkers, boarded drifts and crystal veins in mines.
+- Machinery, tanks, gun pits and rock formations now stand on the dark ground round dungeon rooms.
+- Station walls gain planted alcoves, wide windows, pump rooms and cosy benches between the plain panels.
+- Graffiti is sprayed straight onto the wall it is on, over its panels and joints, instead of on a dark slab of its own.
+
 ## v0.378.1 (2026-12-27)
 
 - The Redline stim is now Fury, and the Broadside ship ability is now Full Salvo.
