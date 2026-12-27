@@ -14,6 +14,7 @@ const STEP := 10.0              # a bigger height difference than this is a drop
 enum {N, E, S, W}
 const DIRS := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 
+var slant := {}                  # tiles a slanted wall runs across (deck_slants.gd)
 var w := 1
 var h := 1
 var kind := PackedByteArray()
@@ -170,6 +171,8 @@ func edges() -> Array:
 				if open(x, y, d):
 					continue
 				var q: Vector2i = Vector2i(x, y) + DIRS[d]
+				if slant.has(Vector2i(x, y)) and d != S:
+					continue
 				out.append([x, y, d, za[y * w + x], INF if at(q.x, q.y) == VOID else drop(x, y, d)])
 	return out
 

@@ -831,6 +831,28 @@ def build_step(v, n):
     return lights(m, *(((0, -8),) if n == 1 else ((-16, -8), (16, -8))))
 
 
+def slanted(build, n, way):
+    """The same piece on a slant: every column of it moved back as far as it
+    lies along the wall, one tile over its n tiles. way: 1 back to the east."""
+    src = build()
+    m = model(n * 32, 28 + 32, src.sz)
+    i0 = (m.sx - src.sx) // 2
+    for i in range(src.sx):
+        x = i + i0 - m.sx // 2 + 0.5
+        dy = int(round(way * x / n + (16 if m.sy >= src.sy + 32 else 0) - 0.5)) if 0 <= i + i0 < m.sx else None
+        if dy is not None:
+            dy = max(0, min(m.sy - src.sy, dy))
+            m.g[i + i0, dy:dy + src.sy, :src.sz] = src.g[i]
+    return m
+
+
+def plain_step(n):
+    m = model(n * 32, 28, 50)
+    for i in range(n):
+        put(m, W._wall_back(), i * 32 - (n - 1) * 16)
+    return m
+
+
 def build_site_hall(st, v):
     """A mission site's bay on the 24 high wall some hand-drawn sites have."""
     m = hall_shell()
@@ -1053,6 +1075,11 @@ _HALL = {"vx_sw_hall_bay" + suf(_v): (lambda v=_v: build_hall(v)) for _v in rang
 for _w, _t in (("pair", 2), ("nook", 1)):
     for _v in range(5):
         _HALL["vx_sw_hall_%s%s" % (_w, suf(_v))] = lambda v=_v, n=_t: build_step(v, n)
+for _w, _t in (("pair", 2), ("nook", 1)):
+    for _way, _d in (("e", 1), ("w", -1)):
+        _HALL["vx_sw_hall_%s_plain_%s" % (_w, _way)] = lambda n=_t, d=_d: slanted(lambda: plain_step(n), n, d)
+        for _v in range(5):
+            _HALL["vx_sw_hall_%s%s_%s" % (_w, suf(_v), _way)] = lambda v=_v, n=_t, d=_d: slanted(lambda: build_step(v, n), n, d)
 for _n in _HALL:
     MODELS[_n] = _HALL[_n]
     MODELS[_n + "_white"] = I.whiten(MODELS[_n], {"umbra_black": "ivory2"})

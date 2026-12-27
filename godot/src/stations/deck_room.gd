@@ -22,6 +22,7 @@ extends "res://src/stations/exchange.gd"
 const Grid := preload("res://src/stations/deck_grid.gd")
 const DeckCrowd := preload("res://src/stations/deck_crowd.gd")
 const DeckShade := preload("res://src/stations/deck_shade.gd")
+const DeckSlants := preload("res://src/stations/deck_slants.gd")
 const WallBays := preload("res://src/stations/wall_bays.gd")
 const DeckDay := preload("res://src/stations/deck_day.gd")
 const Spots := preload("res://src/arcade/spots.gd")
@@ -106,7 +107,9 @@ func make_depth():
 	return DeckShade.new(self)
 
 func build():
+	var cuts: Array = []
 	for f in range(FLOORS.size()):
+		cuts.append(DeckSlants.cut(FLOORS[f].grid) if wall_bays() else [])
 		edge_of.append(FLOORS[f].grid.edges())
 	depth = make_depth()
 	for f in range(FLOORS.size()):
@@ -120,6 +123,7 @@ func build():
 		bf = f
 		_lay_floor(f)
 		_raise_walls(f)
+		DeckSlants.raise(self, f, cuts[f])
 	for l in deck.lifts:
 		_add_lift(l)
 	for z in range(Items.ZONES.size()):
