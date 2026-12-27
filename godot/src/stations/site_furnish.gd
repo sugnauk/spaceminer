@@ -60,7 +60,20 @@ const KINDS := {
 const LOW := [Vector2(36, 15), Vector2(26, 19)]
 const LOW_SHARE := 0.45           # of the cover in a room
 const LOW_MORE := 0.35            # and this much more of it, all low
-const LOW_IN := ["facility", "bunker", "cave"]      # the example; the others follow map by map
+const LOW_IN := ["derelict", "facility", "bunker", "cave", "outpost"]
+## Along the ways through a site (rows()): what else stands there, already part
+## of these places and as low. [model, footprint w, h (voxels)]
+const ROW := 118.0                # world units from one to the next: a slide
+const ROW_ROOM := 34.0            # clear before and behind each: to run up and to land
+const ROW_BY := 32.0              # and past one end of it, for whoever walks (the other may touch a wall)
+const ROW_FLOOR := 80             # tiles of floor for each
+const ROW_ALSO := {
+	"derelict": [["vx_int_crate_1x2", 10, 18], ["vx_int_crate_2x2", 18, 18], ["vx_int_bench", 16, 8], ["vx_int_fuel_cart", 18, 12]],
+	"facility": [["vx_int_bench", 16, 8], ["vx_int_table", 16, 12], ["vx_int_crate_1x2", 10, 18]],
+	"bunker": [["vx_int_crate_1x2", 10, 18], ["vx_int_crate_2x2", 18, 18]],
+	"cave": [["vx_int_crate_1x2", 10, 18], ["vx_int_crate_2x2", 18, 18]],
+	"outpost": [["vx_int_crate_2x2", 18, 18], ["vx_int_fuel_cart", 18, 12], ["vx_int_crate_1x2", 10, 18]],
+}
 
 static func look(theme: String) -> Dictionary:
 	return LOOK.get(theme, LOOK.derelict)
@@ -148,8 +161,15 @@ static func keep_out(d, i: int) -> Array:
 		out.append(Rect2(c - hs * d.T, hs * 2.0 * d.T))
 	return out
 
+## Does this model stand low enough to vault (onfoot/vault.gd)?
+static func is_low(d, nm: String) -> bool:
+	var m = d.vox.sprite(nm)
+	return m != null and m.has("depth") and float(m.depth) * float(m.get("fine", 1.0)) * V <= d.Vault.HIGH
+
 static func put(d, nm: String, p: Vector2, sz: Vector2, solid: int):
 	d.props.append([nm, p, 0.0, d.RUST_SLOT, 0.0, p.y])
+	if solid == 1 and is_low(d, nm):
+		solid = 2                     # a table, a bench: shot over, and gone over
 	if solid == 1:
 		d.solids.append(Rect2(p - sz * 0.5, sz))
 	elif solid == 2:
@@ -289,6 +309,115 @@ static func low(d, r: Rect2i, from: int, nc: int, keep: Array):
 			if clear(d, p, sz, keep):
 				d.covers.append(_set_low(d, theme, p, kind, turned))
 				break
+
+## Low cover along every way through the site, once its rooms are furnished:
+## broadside to where you are going, a slide apart, left and right of the way by
+## turns, and in a wide place one further out for whoever goes round. The way to
+## the goal gets its share first.
+static func rows(d):
+	var theme := str(d.plan.get("theme", ""))
+	if d.plan.is_empty() or d.ship_mode or not LOW_IN.has(theme):
+		return
+	var T: float = d.T
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([int(d.mission.get("seed", 0)), "rows"])
+	var keep: Array = []
+	for q in d.plan.get("doors", []):
+		keep.append(Rect2((Vector2(q) + Vector2(0.5, 0.5)) * T, Vector2.ZERO).grow(T * 2.2))
+	for i in range(d.rooms.size()):
+		var hs := Vector2(2.5, 2.0) if i == d.goal_room or i == d.start_room else Vector2(1.5, 1.0)
+		keep.append(Rect2(d.room_centre(i) - hs * T, hs * 2.0 * T))
+		if i == d.goal_room and d.Duel.arena(d.mission) != Vector2i.ZERO:
+			keep.append(Rect2(Vector2(d.rooms[i].position) * T, Vector2(d.rooms[i].size) * T))      # duels/ dress their own
+	keep.append(Rect2(d.exit_p, Vector2.ZERO).grow(T * 2.5))
+	for e in d.enemies:
+		keep.append(Rect2(e.p, Vector2.ZERO).grow(12.0))
+	var way := AStarGrid2D.new()
+	way.region = Rect2i(0, 0, d.mw, d.mh)
+	way.cell_size = Vector2(T, T)
+	way.offset = Vector2(T, T) * 0.5
+	way.update()
+	for x in range(d.mw):
+		for y in range(d.mh):
+			var c := Vector2i(x, y)
+			if not d.tiles.has(c):
+				way.set_point_solid(c, true)
+			elif not (d.tiles.has(c + Vector2i.LEFT) and d.tiles.has(c + Vector2i.RIGHT) and d.tiles.has(c + Vector2i.UP) and d.tiles.has(c + Vector2i.DOWN)):
+				way.set_point_weight_scale(c, 3.0)          # down the middle, not along the walls
+	for w: Rect2 in d.solids:
+		for x in range(maxi(0, floori(w.position.x / T)), mini(d.mw, floori(w.end.x / T) + 1)):
+			for y in range(maxi(0, floori(w.position.y / T)), mini(d.mh, floori(w.end.y / T) + 1)):
+				way.set_point_weight_scale(Vector2i(x, y), 12.0)
+	var order: Array = range(d.rooms.size())
+	order.erase(d.start_room)
+	order.erase(d.goal_room)
+	order.push_front(d.goal_room)
+	var left := int(d.tiles.size() / ROW_FLOOR)
+	var laid: Array = []
+	var from := Vector2i((d.exit_p / T).floor())
+	for i in order:
+		var to := Vector2i((d.room_centre(i) / T).floor())
+		if not way.is_in_boundsv(from) or not way.is_in_boundsv(to) or way.is_point_solid(from) or way.is_point_solid(to):
+			continue
+		var pts := way.get_point_path(from, to)
+		var sg := 1.0 if dice.randf() < 0.5 else -1.0
+		for k in range(3, pts.size() - 2):
+			if left <= 0:
+				return
+			var at := pts[k]
+			if laid.any(func(q): return at.distance_to(q) < ROW):
+				continue
+			var u := pts[mini(k + 2, pts.size() - 1)] - pts[k - 2]
+			var tall := absf(u.y) >= absf(u.x)
+			var side := Vector2(1, 0) if tall else Vector2(0, 1)
+			for off in [sg * 38.0, -sg * 38.0, sg * 56.0, -sg * 56.0, sg * 20.0, -sg * 20.0]:
+				if _row(d, theme, at + side * float(off), tall, keep, dice):
+					laid.append(at)
+					left -= 1
+					sg = -signf(off)
+					if left > 0 and dice.randf() < 0.6 and _row(d, theme, at + side * -signf(off) * dice.randf_range(100, 150), tall, keep, dice):
+						left -= 1
+					break
+
+## Room for it: floor under it, a run up and a landing, a way past one end, and
+## nothing else close.
+static func _fits(d, p: Vector2, sz: Vector2, keep: Array, tall: bool) -> bool:
+	if not clear(d, p, sz, keep, 2.0):
+		return false
+	var u := Vector2(0, 1) if tall else Vector2(1, 0)
+	var side := Vector2(u.y, u.x)
+	var near := Rect2(p - sz * 0.5, sz).grow(14.0)
+	near = near.expand(p + u * (sz.dot(u) * 0.5 + ROW_ROOM)).expand(p - u * (sz.dot(u) * 0.5 + ROW_ROOM))
+	if (d.solids + d.covers).any(func(q): return (q as Rect2).intersects(near)):
+		return false
+	for sg in [-1.0, 1.0]:
+		if d.blocked(p + u * sg * (sz.dot(u) * 0.5 + ROW_ROOM), 7.0):
+			return false
+	for sg in [-1.0, 1.0]:
+		var open := true
+		for f in [0.3, 0.65, 1.0]:
+			open = open and not d.blocked(p + side * sg * (sz.dot(side) * 0.5 + ROW_BY * f - 4.0), 4.0)
+		if open:
+			return true
+	return false
+
+## One low thing at p, broadside to who goes north or south (`tall`) or across.
+static func _row(d, theme: String, p: Vector2, tall: bool, keep: Array, dice: RandomNumberGenerator) -> bool:
+	if dice.randf() < 0.4:
+		var some: Array = ROW_ALSO[theme]
+		var pc: Array = some[dice.randi() % some.size()]
+		var sz := Vector2(float(pc[1]), float(pc[2])) * V
+		if _fits(d, p, sz, keep, tall):
+			put(d, str(pc[0]), p, sz, 2)
+			return true
+		return false
+	var kind := 0 if dice.randf() < 0.7 else 1
+	var turned: bool = kind == 0 and not tall
+	var sz: Vector2 = LOW[kind] if not turned else Vector2(LOW[kind].y, LOW[kind].x)
+	if not _fits(d, p, sz, keep, tall):
+		return false
+	d.covers.append(_set_low(d, theme, p, kind, turned))
+	return true
 
 static func _set_low(d, theme: String, p: Vector2, kind: int, turned: bool) -> Rect2:
 	var sz: Vector2 = LOW[kind] if not turned else Vector2(LOW[kind].y, LOW[kind].x)

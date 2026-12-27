@@ -484,6 +484,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - tumble (people knocked flat: a person's whole stack of models leant back)
 - skid (the slide wherever nobody fights: stations, shops, hangars, base, aboard; pictures: `godot/tools/slide_shot.gd`)
 - rolls (the slide in a fight, once a dodge roll: safe time, getting up, armour weight, clean slides that pay)
+- moves_probe (`src/tests/`: how much every mission map gives the moves, in numbers and plans: `-- --smoke --moves`)
 - vault (over low things without stopping: sprint into one, or the slide key right in front of it)
 - tuck (snap to cover: a slide that ends against something tucks you in; stills of both: `godot/tools/vault_shot.gd` in the game, `vault_sheet.gd` on a plain floor)
 - acts (action poses and voxel effects on foot: loot, free, hack, cut, mine, heal, fight)

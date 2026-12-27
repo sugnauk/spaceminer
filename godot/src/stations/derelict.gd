@@ -381,6 +381,7 @@ func setup(game, o := {}):
 		generate_ship()
 	else:
 		generate()
+		SiteFurnish.rows(self)
 		SiteFurnish.open_up(self)
 	SiteBeam.setup(self)
 	SitePower.setup(self)
