@@ -186,6 +186,7 @@ func setup(game, o := {}):
 		gsite.beast = str(contract.hunt.get("kind", ""))
 		if str(contract.hunt.get("scene", "")) == "stand":
 			gsite.clear = HuntScenes.stand.clear(contract.hunt)
+			gsite.yard = HuntScenes.stand.YARD
 	if FieldJobs.wants(self):
 		gsite = FieldJobs.ground_for(self)      # a settlement or a gorge road, for this contract alone
 		site = site.duplicate()
@@ -1697,7 +1698,7 @@ func _process(dt: float):
 	sm.set_shader_parameter("t", t)
 	vox.view_tan = vt
 	# a crown between you and the camera thins out
-	vox.xray_k = FootZoom.xray(vox.xray_k, flora.hiding, dt)
+	vox.xray_k = FootZoom.xray(vox.xray_k, flora.hiding or giant != null and giant.hides(player.p), dt)
 	vox.xray_p = player.p - Vector2(0, ground_lift(player.p) * vt)
 	_weather_step()
 	if giant != null:

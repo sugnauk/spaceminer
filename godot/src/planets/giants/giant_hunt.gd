@@ -507,6 +507,10 @@ func step(dt: float):
 		_drag(dt)
 	sc.objective.p = _next()
 
+## Does something of its den stand between the camera and you at p?
+func hides(_p: Vector2) -> bool:
+	return false
+
 ## How far back the camera stands, 0..1.
 func _wide() -> float:
 	if awake() and beast.has_method("close_by"):

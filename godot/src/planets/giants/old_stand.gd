@@ -11,6 +11,10 @@ extends "res://src/planets/giants/giant_hunt.gd"
 ##   after   (terms.after) it never comes back. The dead trees are being cut, a
 ##           log road with lamps goes right through the wood and out at the back,
 ##           a saw shed runs by day, and one of its legs lies beside the road
+## The clearing is shut in: a wall of great dead trunks right across, and one dark
+## gap under two that lean together (gate()), which is the only way to it. The
+## camp and the ship are outside, in the yard (YARD rows more ground than other
+## hunts have). Afterwards the gap is sawn open and the road goes through it.
 ## By night all but one of them sleep, in a storm they go inside. The models are
 ## old_stand.py, on top of what the other hunts in a wood have (giant_stilt.py).
 
@@ -18,6 +22,10 @@ const Folk := preload("res://src/onfoot/folk.gd")
 const Portrait := preload("res://src/ui/portrait.gd")
 const Chores := preload("res://src/planets/job_chores.gd")
 const RUN := 122.0
+const YARD := 14                 # rows of ground outside the wall (surface_gen.gd "den")
+const DEEP := 0.35               # ... as a share of the field, plus a little: see _spot()
+const WAY := 33.0                # half the gap you can walk through
+const TRUNK := 196.0             # from one length of the wall to the next
 const HEAR := 170.0              # she speaks first when you come this near
 const TALK := 36.0
 const AMBER := Color(1.0, 0.72, 0.34)
@@ -62,6 +70,7 @@ var road: Array = []
 var lamps: Array = []
 var asleep_n := 0
 var hail := false                # she has spoken to you
+var trunks: Array = []           # the wall round the clearing: [place, model, how big]
 var state := ""                  # work | night | storm | hide | look
 
 func _init(scene, at: Node):
@@ -88,23 +97,35 @@ func _init(scene, at: Node):
 ## Nothing grows where they camp and work: rectangles of the field, in tiles
 ## (surface.gd asks before the ground is made).
 static func clear(terms: Dictionary) -> Array:
-	var out := [Rect2i(23, 31, 18, 9)]
+	var out := [Rect2i(23, 31 + YARD, 18, 9), Rect2i(-14, 39, 128, 5), Rect2i(44, 43, 12, 11)]
 	if bool(terms.get("after", false)):
-		out += [Rect2i(47, -4, 6, 52), Rect2i(53, 30, 28, 9), Rect2i(34, 23, 13, 4)]
+		out += [Rect2i(47, -4, 6, 52 + YARD), Rect2i(53, 30 + YARD, 28, 9), Rect2i(34, 23, 13, 4)]
 	return out
 
 func _make_beast():
 	return Nothing.new(self) if after_it else super()
 
+## A place in the clearing; from 0.77 down it is outside the wall.
 func _spot(x: float, y: float) -> Vector2:
-	return field.position + field.size * Vector2(x, y)
+	return field.position + field.size * Vector2(x, y + (DEEP if y > 0.77 else 0.0))
+
+## The gap in the wall: the middle of it.
+func gate() -> Vector2:
+	return Vector2(field.get_center().x, field.end.y + 34.0)
+
+func hides(p: Vector2) -> bool:
+	var d: float = gate().y - p.y
+	return d > -6.0 and d < 170.0
 
 ## The signs again, which a giant nobody sent you to doesn't have.
 func _marks() -> Array:
 	return info.signs.map(func(x): return {"p": _spot(x.at[0], x.at[1]), "key": x.key, "label": x.label, "say": x.say, "t": 0.0, "model": x.model, "a": x.get("a", 0.0), "k": x.get("k", 1.0)})
 
 func _lay():
+	field.size.y -= YARD * T                           # the clearing itself is as big as any
 	super()
+	camp = _spot(0.5, 0.94)
+	_wall()
 	if after_it:
 		_clear_way()
 	var rows: Array = WORKS if after_it else CAMP
@@ -121,6 +142,30 @@ func _lay():
 	sc.map.lamps.append(_spot(0.335, 0.915))
 	var keep: Array = props.map(func(x): return x[1]) + [c, shed(), shed() + Vector2(-90, 0), shed() + Vector2(90, 0), camp + Vector2(-380, 0)]
 	_fell(func(q: Vector2) -> bool: return keep.any(func(k): return (k as Vector2).distance_to(q) < 105.0))
+
+## Great trunks across the whole country, and the gap.
+func _wall():
+	var mid := gate()
+	var wide: float = float(sc.map.w) * T
+	for sd in [-1.0, 1.0]:
+		var x := 190.0
+		var i := 0
+		while absf(x) < wide:
+			var p := mid + Vector2(sd * x, -8.0 + 7.0 * sin(i * 2.3 + sd))
+			if p.x > -TRUNK and p.x < wide + TRUNK:
+				trunks.append([p, (i * 2 + (1 if sd > 0.0 else 0)) % 3, 1.0 + 0.06 * sin(i * 1.7 + sd)])
+			x += TRUNK
+			i += 1
+		var far: float = mid.x + 40.0 if sd < 0.0 else wide - mid.x + 40.0
+		sc.solids.append(Rect2(mid.x + WAY if sd > 0.0 else mid.x - far, mid.y - 24.0, far - (WAY if sd < 0.0 else 0.0), 40.0))
+	if not after_it:
+		var q := barrier()
+		sc.solids.append(Rect2(q - Vector2(32, 5), Vector2(64, 9)))
+	_fell(func(q: Vector2) -> bool: return absf(q.y - mid.y) < 74.0)
+
+## What the loggers put up beside the way in. It stops nobody.
+func barrier() -> Vector2:
+	return gate() + Vector2(-98, 58)
 
 ## No living tree where they work.
 func _fell(gone: Callable):
@@ -142,22 +187,23 @@ func _clear_way():
 		slabs[i].state = 2
 		sc.solids.erase(slabs[i].box)
 	for q in wall.duplicate():
-		if absf(q[0].x - x) < 135.0:
+		if absf(q[0].x - x) < 135.0:                      # (at the back: the road goes out there too)
 			wall.erase(q)
 			sc.solids.erase(Rect2(q[0] - Vector2(26, 20), Vector2(52, 34)))
 	var y := field.position.y - 70.0
 	var i := 0
-	while y < field.end.y + 120.0:
+	while y < field.end.y + YARD * T + 120.0:
 		road.append([Vector2(x + 5.0 * sin(i * 0.9), y), i % 2])
 		y += ROAD_GAP
 		i += 1
 	y = field.position.y + 10.0
 	i = 0
-	while y < field.end.y + 60.0:
+	while y < field.end.y + YARD * T + 60.0:
 		var p := Vector2(x + (52.0 if i % 2 else -52.0), y)
-		lamps.append(p)
-		sc.map.lamps.append(p)
-		sc.solids.append(Rect2(p - Vector2(4, 3), Vector2(8, 6)))
+		if absf(y - gate().y) > 56.0:                   # not in the gap
+			lamps.append(p)
+			sc.map.lamps.append(p)
+			sc.solids.append(Rect2(p - Vector2(4, 3), Vector2(8, 6)))
 		y += LAMP_GAP
 		i += 1
 	var a := _spot(0.375, 0.375)
@@ -239,6 +285,17 @@ func _job(a: Dictionary, i: int):
 
 ## (job_chores.gd asks for these two)
 func walk(a: Dictionary, to: Vector2, pace: float, dt: float, _quiet := false) -> bool:
+	var mid := gate()                                  # through the gap, if the wall lies between
+	var north: bool = a.p.y < mid.y
+	var goes: bool = to.y < mid.y
+	var under: bool = absf(a.p.y - mid.y) < 30.0 and absf(a.p.x - mid.x) < 30.0
+	if north != goes or under:
+		var first: bool = not under and absf(a.p.x - mid.x) > 14.0
+		_pace(a, mid + Vector2(0, -36.0 if (north if first else goes) else 36.0), pace, dt)
+		return false
+	return _pace(a, to, pace, dt)
+
+func _pace(a: Dictionary, to: Vector2, pace: float, dt: float) -> bool:
 	var d: Vector2 = to - a.p
 	var l := pace * dt
 	if d.length() <= maxf(l, 2.0):
@@ -273,6 +330,7 @@ func _folk(dt: float):
 				if a.to == Vector2.INF:
 					var mid: Vector2 = beast.marker()
 					a.to = mid + (camp + Vector2(-260, 0) - mid).normalized().rotated(-0.36 + 0.2 * int(a.i)) * (190.0 + 22.0 * (int(a.i) % 2))
+					a.to = inside(a.to, 40.0)
 				if walk(a, a.to, 72.0, dt):
 					a.doing = "watch"
 					face_to(a, beast.p, dt)
@@ -392,6 +450,7 @@ func draw(v):
 	for r in road:
 		if sc.visible_at(r[0], 60.0):
 			v.put("vx_os_road_%d" % int(r[1]), r[0], PI * 0.5, 1.0, none, sc.ground_lift(r[0]) - 0.6, r[0].y - 90.0)
+	_draw_wall(v, none)
 	for p in lamps:
 		if sc.visible_at(p, 90.0):
 			var gz: float = sc.ground_lift(p)
@@ -425,6 +484,22 @@ func draw(v):
 		v.end_group()
 	chores.dog_draw(v)
 
+func _draw_wall(v, none: Color):
+	for x in trunks:
+		if sc.visible_at(x[0], 190.0):
+			v.put("vx_os_wall_%d" % int(x[1]), x[0], 0.0, x[2], none, sc.ground_lift(x[0]) - 2.0, x[0].y + 10.0)
+	var q := gate()
+	if not sc.visible_at(q, 260.0):
+		return
+	var gz: float = sc.ground_lift(q)
+	v.put("vx_os_gate_x" if after_it else "vx_os_gate", q, 0.0, 1.0, none, gz - 1.0, q.y + 12.0)
+	if after_it:
+		return
+	v.add_light(q + Vector2(0, 26), gz + 60.0, 95.0, Color(1.0, 0.62, 0.2), 0.42 + 0.1 * sin(sc.t * 0.9))
+	var b := barrier()
+	v.put("vx_os_keepout", b, 0.04, 1.0, none, sc.ground_lift(b), b.y)
+	v.add_light(b + Vector2(33, 10), sc.ground_lift(b) + 40.0, 90.0, AMBER, 0.5 if state != "night" else 1.0)
+
 func _draw_works(v, none: Color):
 	var q := shed()
 	if sc.visible_at(q, 200.0):
@@ -443,6 +518,9 @@ func shade():
 	for a in folk:
 		if a.st != "in":
 			sc._shadow(a.p, 11.0, 0.6)
+	for x in trunks:
+		for i in range(3):
+			sc._shadow(x[0] + Vector2(-66 + i * 66, 16), 50.0, 0.8)
 	sc._shadow(crawler() + Vector2(-26, 4), 46.0, 0.7)
 	sc._shadow(crawler() + Vector2(26, 4), 46.0, 0.7)
 

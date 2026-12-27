@@ -14,7 +14,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_home_rows, test_home_found, test_home_talk, test_stand_asleep, test_stand_run, test_stand_won, test_stand_after, test_stand_contract, test_moon_home, test_moon_contract, test_home_old_save]
+	return [test_home_rows, test_home_found, test_home_talk, test_stand_asleep, test_stand_gate, test_stand_run, test_stand_won, test_stand_after, test_stand_contract, test_moon_home, test_moon_contract, test_home_old_save]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -70,7 +70,7 @@ func test_home_rows():
 		if s.has("home") and not h.HOMES.has(str(s.home)):
 			bad.append(str(s.key))
 	ok(bad.is_empty(), "every home has its place, its boss and something said about it: %s" % str(bad))
-	ok(["vx_os_crawler", "vx_os_lamp", "vx_os_saw_0", "vx_os_saw_1", "vx_os_saw_2", "vx_os_road_0", "vx_os_road_1"].all(func(n): return FileAccess.file_exists("res://assets/voxel/%s.json" % n)), "the loggers' things have their models")
+	ok(["vx_os_crawler", "vx_os_lamp", "vx_os_saw_0", "vx_os_saw_1", "vx_os_saw_2", "vx_os_road_0", "vx_os_road_1", "vx_os_wall_0", "vx_os_wall_1", "vx_os_wall_2", "vx_os_gate", "vx_os_gate_x", "vx_os_keepout"].all(func(n): return FileAccess.file_exists("res://assets/voxel/%s.json" % n)), "the loggers' things have their models")
 
 func test_home_found():
 	_fresh()
@@ -131,6 +131,42 @@ func test_stand_asleep():
 	g.S.play_time = float(g.S.play_time) + fposmod(23.0 - g.routines.hour(), 24.0) * g.routines.HOUR
 	_run(sc, 12.0)
 	ok(h.folk.filter(func(a): return a.st == "in").size() == 2, "at night one of them sits up")
+	_leave()
+
+## Walk him from a to b as a player would, and say where he ends up.
+func _walk(sc, a: Vector2, b: Vector2) -> Vector2:
+	var p := a
+	for i in range(400):
+		p = sc._move(p, (b - p).limit_length(3.0), 6.0)
+	return p
+
+func test_stand_gate():
+	_fresh()
+	var sc = _land()
+	var h = sc.giant
+	var mid: Vector2 = h.gate()
+	ok(sc.map.spawn.y > mid.y and h.folk.all(func(a): return a.p.y > mid.y) and h.camp.y > mid.y and h.beast.p.y < mid.y - 300.0, "your ship and the loggers are outside the wall, and it is inside")
+	ok(h.field.size.is_equal_approx(Vector2(100, 40) * 24.0) and (h.signs + h.slabs).all(func(x): return x.p.y < h.field.end.y), "with as much ground as in any other wood")
+	ok(_walk(sc, mid + Vector2(0, 90), mid + Vector2(0, -90)).distance_to(mid + Vector2(0, -90)) < 4.0 and _walk(sc, mid + Vector2(0, -90), mid + Vector2(0, 90)).distance_to(mid + Vector2(0, 90)) < 4.0, "you can walk in through the gap, and out again")
+	var shut := true
+	for x in range(80, int(sc.map.w * 24.0) - 80, 60):
+		if absf(x - mid.x) > 60.0 and _walk(sc, Vector2(x, mid.y + 60.0), Vector2(x, mid.y - 60.0)).y < mid.y - 20.0:
+			shut = false
+	ok(shut, "and nowhere else")
+	ok(h.hides(mid + Vector2(0, -60)) and not h.hides(mid + Vector2(0, 60)), "the trunks thin out while you stand behind them")
+	_wake(sc)
+	_run(sc, 14.0, func(): return h.phase == "fight")
+	ok(h.beast.p.y < h.field.end.y, "it stays inside")
+	h.beast.hp = 0.0
+	h.beast._lie_dead()
+	h.killed()
+	var worst := 0.0
+	for i in range(900):
+		_run(sc, STEP)
+		for a in h.folk:
+			if absf(a.p.y - mid.y) < 20.0:
+				worst = maxf(worst, absf(a.p.x - mid.x))
+	ok(worst < 33.0 and h.folk.any(func(a): return a.p.y < mid.y), "the loggers come in through the gap too (%.0f)" % worst)
 	_leave()
 
 func test_stand_run():
