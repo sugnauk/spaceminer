@@ -331,6 +331,13 @@ def _ad_book(pre, emit):
     return [(pre + n, c, emit, 0) for n, c in AD_COLOURS]
 
 
+def _calm(h, keep=0.70, dim=0.92):
+    """A colour with some of its strength taken out."""
+    c = [int(h[i:i + 2], 16) for i in (1, 3, 5)]
+    g = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+    return "#%02x%02x%02x" % tuple(int(round((g + (q - g) * keep) * dim)) for q in c)
+
+
 # Books: colours that belong to one kit alone. A model that says
 # `m.book = "kraken"` reads rows BOOK0 .. BOOK0 + 31 from its book instead of
 # from MATERIALS; everything below BOOK0, the liquids and the tints stay
@@ -1439,6 +1446,10 @@ BOOKS = {
         ("rug3", "#2a1030", 0, 0),
         ("night", "#3a1f5c", 0.35, 0),
     ],
+    # the "ads" colours row for row, for things that stand among houses (wonder_kit.py
+    # finish()): quieter, and lit by the street more than from inside
+    "calm": [("ca_" + n, _calm(c), 0.42 if n in ("green", "lime", "pine") else 0.24, 0) for n, c in AD_COLOURS[:30]]
+        + [("ca_brass", "#a07a3a", 0.05, 0.3), ("ca_brass2", "#86632f", 0.03, 0.2)],
 }
 def recoloured(book, mark, other):
     """A book line for line, some of its colours changed: the same models in another coat (ray_colours.py)."""

@@ -1,12 +1,13 @@
 {
  "name": "vx_wo_chute_tower",
  "voxel": 1.5,
- "w": 38,
- "h": 38,
+ "w": 74,
+ "h": 74,
  "pad": 1,
- "depth": 112,
+ "depth": 219,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
+ "fine": 0.5,
  "true_shade": true
 }

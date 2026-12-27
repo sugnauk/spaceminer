@@ -1,8 +1,8 @@
 extends RefCounted
 ## The shops' signs as things you can walk round, not labels on the screen
 ## (models: art/voxel/pipeline/shop_signs.py, vx_sg_*). A shop you enter from
-## the south has its sign standing on its back wall and its name in the floor
-## before the door, so both can be read and neither hides the stock. A shop you
+## the south has its sign standing on its back wall and what it sells in lights in
+## the floor before the door, so neither hides the stock. A shop you
 ## enter from the north, seen from behind, has its sign on posts over the
 ## entrance. Neon flickers now and then.
 ##
@@ -24,7 +24,8 @@ const BIG_K := 1.4
 const GANTRY := 18.0            # a sign over an entrance
 const VIEW := 0.9               # tan of the camera's 42 degrees: how far north height reaches
 const STEP := 15.0              # from a shop's edge to the middle of its floor plate
-const NEON := ["back_room", "grav_grill", "the_slag_pit", "kickstart", "fade_flux", "nebula_threads", "drone_fleets", "chroma_works", "umbra"]
+const NEON := ["back_room", "grav_grill", "the_slag_pit", "kickstart", "fade_flux", "nebula_threads", "drone_fleets", "chroma_works", "umbra",
+	"the_long_dusk", "four_lanes_noodles", "the_fire_devil", "loop_noodles", "static"]
 
 var room
 var all: Array = []             # {nm, p, z, fl, seed, neon, covers (floors of shops behind it)}
@@ -71,8 +72,7 @@ func _covers(s: Dictionary) -> Array:
 				out.append(r.grow(6.0))
 	return out
 
-## A sign gets out of the way while you are in a shop it covers; its name is
-## still in the floor before its own door.
+## A sign gets out of the way while you are in a shop it covers.
 func aside(s: Dictionary, p: Vector2) -> bool:
 	return s.covers.any(func(r): return r.has_point(p))
 

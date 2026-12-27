@@ -1,12 +1,1 @@
-{
- "name": "vx_wo_bath_shell_2",
- "voxel": 1.5,
- "w": 150,
- "h": 76,
- "pad": 1,
- "depth": 104,
- "volume_atlas": true,
- "anchors": {},
- "parts": {},
- "true_shade": true
-}
+{"name": "vx_wo_bath_shell_2", "voxel": 1.5, "w": 88, "h": 36, "pad": 1, "depth": 19, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.5, "cuts": [["vx_wo_bath_shell_2", 6.0, 37.5, 128.25], ["vx_wo_bath_shell_2_s1", 4.1, 21.0, 100.5], ["vx_wo_bath_shell_2_s2", -3.8, 13.5, 79.5], ["vx_wo_bath_shell_2_s3", 2.6, 10.5, 67.5], ["vx_wo_bath_shell_2_s4", 3.0, 8.2, 55.5], ["vx_wo_bath_shell_2_s5", -2.2, 4.5, 26.25], ["vx_wo_bath_shell_2_s6", 1.5, 3.8, 0.0]], "reach": 59}

@@ -7,6 +7,7 @@ ships you board (godot/src/stations/site_depth.gd).
 Run from the repo root:
     python3 art/voxel/pipeline/ship_depth.py [names...] [--fast]
 
+Half-size voxels (finer.py), coordinates in world voxels.
 x = east, +y voxel = NORTH, z = up; the camera sees top and SOUTH (-y) faces.
 
 | Model | Size | What |
@@ -25,97 +26,151 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
 
-import kit_int as KI  # noqa: E402
-import kit_lm as KL  # noqa: E402
-import kit_rough as KR  # noqa: E402
-import kit_station as K  # noqa: E402
-import voxlib as V  # noqa: E402
-
-line3 = KL.line3
-vox = K.vox
+from finer import V  # noqa: E402
+from site_depth import collar, grid  # noqa: E402
 
 
 def chan(v):
     m = V.Model(16, 16, 6)
+    m.soft = False
     m.box(-8, -8, 0, 8, 8, 1, "dark")
-    for x in (-8, 6):
+    for x, lip in ((-8, -6.5), (6, 6)):
         m.box(x, -8, 0, x + 2, 8, 6, "gunmetal")
-        m.box(x + (1 if x < 0 else 0), -8, 5, x + (2 if x < 0 else 1), 8, 6, "steel2")
-    m.cylinder((-3, -8, 2), 1.4, 16, "y", "copper" if v == 0 else "teal2")
-    m.cylinder((0.6, -8, 2), 1.0, 16, "y", "steel2")
-    m.box(3, -8, 1, 4, 8, 2, "orange2")
+        m.box(lip, -8, 5.5, lip + 0.5, 8, 6, "steel2")
+        for y in (-6, -2, 2, 6):
+            m.box(x + 0.75, y - 0.25, 5.5, x + 1.25, y + 0.25, 6, "steel2")
+    m.bar((-3.4, -9, 2.4), (-3.4, 9, 2.4), 1.4, "copper" if v == 0 else "teal2")
+    m.bar((0.4, -9, 2), (0.4, 9, 2), 0.9, "steel2")
+    for y in (-4.5, 3.5):                        # clamps over both pipes
+        collar(m, (-3.4, y, 2.4), (0, 1, 0), 1.9, "gunmetal2")
+        collar(m, (0.4, y, 2), (0, 1, 0), 1.4, "gunmetal2")
+    for x, mat in ((2.6, "orange2"), (3.5, "gunmetal2")):
+        m.bar((x, -9, 1.4), (x, 9, 1.4), 0.4, mat)
     if v:                                        # a junction box and its light
-        m.box(-5, -3, 1, 2, 3, 4, "opt_iron")
-        vox(m, -1.5, -0.5, 4, "lamp_green")
+        m.block(-5, -3, 1, 2, 3, 4, "opt_iron", r=0.5)
+        m.block(-4.5, -2.5, 4, 1.5, 2.5, 4.5, "gunmetal", r=0.5)
+        m.dot(-3, 0, 4.7, "lamp_green", 0.5)
+        m.box(-1, -1, 4.5, 0.5, 1, 5, "steel2")
     else:
-        m.box(4.5, -6, 1, 5.5, 5, 2, "window_dim")
-    for y in range(-8, 8, 8):
-        m.box(-6, y, 5, 6, y + 1, 6, "steel2")
+        m.box(4.75, -6, 1, 5.5, 5, 2, "window_dim")
+        for y in (-6, -0.75, 4.5):
+            m.box(4.5, y, 1, 5.75, y + 0.5, 2.5, "gunmetal")
+    for y in (-8, 0):                            # bearers
+        m.box(-6, y, 5, 6, y + 1, 5.5, "steel2")
+        m.box(-6, y + 0.5, 5, 6, y + 1, 5.5, "gunmetal")
     return m
 
 
 def rib(v):
     m = V.Model(34, 8, 40)
+    m.soft = False
     x0 = -17
-    m.box(x0, -4, 0, x0 + 6, 4, 4, "gunmetal2")
-    m.box(x0, -2, 4, x0 + 4, 2, 30, "war_gun")
-    m.box(x0 + 4, -3, 4, x0 + 5, 3, 28, "steel2")
-    p = None
-    for k in range(13):
-        a = k / 12 * math.pi / 2
-        q = (x0 + 3 + 25 * (1 - math.cos(a)), 0, 25 + 11 * math.sin(a))
-        if p:
-            for y in (-2, 1):
-                line3(m, (p[0], y, p[2]), (q[0], y, q[2]), "war_gun", r=1.2)
-            line3(m, (p[0], -3.4, p[2] + 1), (q[0], -3.4, q[2] + 1), "steel2")
-        p = q
-    m.box(10, -3, 33, 14, 3, 37, "gunmetal")     # the arm's end: a lamp, or a hook
+    m.block(x0, -4, 0, x0 + 6, 4, 2.5, "gunmetal2", r=0.5)
+    m.block(x0, -3, 2.5, x0 + 5.5, 3, 4, "gunmetal", r=0.5)
+    m.box(x0, -2, 4, x0 + 4, 2, 28, "war_gun")
+    m.box(x0 + 4, -3, 4, x0 + 4.5, 3, 28, "steel2")
+    for z in (7, 12, 21.5, 26):                  # lightening holes and rivets
+        m.box(x0 + 1.5, -2, z - 1, x0 + 3, -1, z + 1, 0)
+        m.box(x0 + 1.5, -1, z - 1, x0 + 3, -0.5, z + 1, "dark", only_solid=True)
+        m.box(x0 + 4, -3.5, z, x0 + 4.5, -3, z + 0.5, "gunmetal")
+    X, Y, Z = grid(m)
+    cx, cz = x0 + 28, 25                         # the arm: a quarter of an ellipse
+    for (rx, rz, half, mat) in ((25, 11, 2, "war_gun"), (23.6, 9.8, 2.8, "steel2"), (26.4, 12.2, 2.8, "steel2")):
+        q = np.hypot((X - cx) / rx, (Z - cz) / rz)
+        w = 0.055 if mat == "war_gun" else 0.024
+        m.fill((np.abs(q - 1) < w) & (X < cx + 0.5) & (Z > cz - 0.5) & (np.abs(Y) < half) & (X > x0), mat)
+    for k in range(1, 7):                        # stiffeners across its web
+        a = k / 7 * math.pi / 2
+        p = np.array((math.cos(a), math.sin(a)))
+        m.bar((cx - 23.6 * p[0], -2.2, cz + 9.8 * p[1]), (cx - 26.4 * p[0], -2.2, cz + 12.2 * p[1]), 0.4, "gunmetal")
+    m.sag((x0 + 4.5, -3, 24), (10, -3, 33), -5, 0.35, "orange2")
+    m.block(10, -3, 33, 14, 3, 37.5, "gunmetal", r=0.5)   # the arm's end: a lamp, or a hook
+    m.box(10, -3.5, 35, 14, -3, 35.5, "steel2")
     if v == 0:
-        m.box(10, -4, 31, 14, 2, 33, "lamp_amber")
+        m.box(10.5, -3.5, 30.5, 13.5, 1.5, 33, "lamp_amber")
+        for x in (10, 13.5):
+            m.box(x, -4, 30.5, x + 0.5, 2, 33.5, "steel2")
+        m.box(11.75, -4, 30.5, 12.25, -3.5, 33.5, "steel2")
     else:
-        line3(m, (12, 0, 33), (12, 0, 25), "steel2")
-        KI.ring_xz(m, 12, 23, 1.0, 2.4, -1, 1, "opt_yellow2")
-    m.box(x0 + 1, -4, 14, x0 + 5, -3, 20, "orange2")
+        for z in np.arange(25, 33, 1.5):         # chain
+            m.box(11.5, -0.25, z, 12.5, 0.25, z + 1, "steel2")
+            m.box(11.75, -0.5, z + 0.75, 12.25, 0.5, z + 1.5, "gunmetal")
+        q = np.hypot(X - 12, Z - 22.8)
+        m.fill((q < 2.4) & (q > 1.3) & (np.abs(Y) < 0.8) & ~((X < 12) & (Z > 22.8)), "opt_yellow2")
+        m.box(11.25, -0.8, 24, 12.75, 0.8, 26, "opt_yellow2")
+    m.box(x0 + 1, -3, 14, x0 + 5, -2, 19.5, "orange2")
+    m.box(x0 + 1.5, -3.5, 14.5, x0 + 4.5, -3, 19, "gunmetal2")
+    m.box(x0 + 2, -4, 16.5, x0 + 4, -3.5, 18.5, "orange2")
+    m.box(x0 + 2, -4, 15, x0 + 2.5, -3.5, 15.5, "lamp_green")
     for z in (9, 24):
-        m.box(x0, -4, z, x0 + 6, 4, z + 1, "steel2")
-    return KR.finish(m, seed=v + 5, dapple=0.15, light=0.35)
+        m.box(x0, -3.5, z, x0 + 5.5, 3.5, z + 0.5, "steel2")
+        m.box(x0, -3.5, z + 0.5, x0 + 5.5, 3.5, z + 1, "gunmetal")
+    return m
+
+
+def pallet(m, w, d, mat):
+    """A freight pallet with a striped rim and fork holes."""
+    X, Y, Z = grid(m)
+    m.block(-w, -d, 0, w, d, 2.5, mat, r=0.5)
+    rim = (Z > 2) & (Z < 2.5) & ((np.abs(X) > w - 1) | (np.abs(Y) > d - 1))
+    m.fill(rim, "hazard_k", only_solid=True)
+    m.fill(rim & (np.mod(X + Y, 4) < 2), "hazard", only_solid=True)
+    for x in (-w * 0.55, w * 0.55 - 5):
+        m.sink(x, x + 5, 0.5, 1.5, -d, 1, "dark")
 
 
 def net():
     m = V.Model(36, 22, 34)
-    m.box(-17, -10, 0, 17, 10, 3, "opt_iron")
-    K.hazard(m, K.ring_of_rect(m, -17, -10, 17, 10))
+    pallet(m, 17, 10, "opt_iron")
     rnd = random.Random(12)
     mats = ("orange2", "steel2", "olive2", "teal2", "gunmetal", "ochre2")
     n = 0
-    for z0, z1, xs in ((3, 14, (-16, -5, 6, 16)), (14, 24, (-14, -1, 12)), (24, 31, (-9, 5))):
+    for z0, z1, xs in ((2.5, 14, (-16, -5, 6, 16)), (14, 24, (-14, -1, 12)), (24, 31, (-9, 5))):
         for i in range(len(xs) - 1):
-            d = 9 - (z0 > 13) - rnd.randint(0, 1)
-            m.box(xs[i], -d, z0, xs[i + 1] - 1, d, z1 - rnd.randint(0, 1), mats[n % 6])
-            m.box(xs[i] + 1, -d - 0.6, z0 + 3, xs[i] + 4, -d, z0 + 5, "white2")
+            d, x, w, mat = 9 - (z0 > 13) - rnd.randint(0, 1), xs[i], xs[i + 1] - 0.5, mats[n % 6]
+            z = z1 - rnd.choice((0, 0.5, 1))
+            m.block(x, -d, z0, w, d, z, mat, r=0.5)
+            for q in (x + 0.5, w - 1):                      # corner posts and a lid line
+                m.box(q, -d - 0.5, z0, q + 0.5, -d, z, "gunmetal2")
+            m.box(x, -d, z - 1.5, w, -d + 0.5, z - 1, "gunmetal2", only_solid=True)
+            m.box(x + 2, -d - 0.5, z0 + 3, x + 5, -d, z0 + 5, "white2")
+            m.box(x + 2.5, -d - 0.5, z0 + 3.5, x + 4.5, -d, z0 + 4, "gunmetal")
+            m.box(w - 4, -d - 0.5, z0 + 3, w - 2.5, -d, z0 + 3.5, "steel2")
             n += 1
-    x, y, z = m._grid()
-    solid = m.g > 0
-    top = np.where(solid, z, 0).max(axis=2, keepdims=True)
-    skin = solid & (z > 3) & ((z >= top - 0.1) | ~np.roll(solid, 1, axis=1))
-    m.fill(skin & ((np.floor(x + z) % 6 == 0) | (np.floor(x - z) % 6 == 0) & (y < 0) | ((z >= top - 0.1) & (np.floor(x - y) % 6 == 0))), "fabric_oat2")
+    X, Y, Z = grid(m)
+    g = m.g > 0
+    up = g & ~np.concatenate([g[:, :, 1:], np.zeros_like(g[:, :, :1])], axis=2)
+    out = g & (up | ~np.roll(g, 1, axis=1) | ~np.roll(g, 1, axis=0) | ~np.roll(g, -1, axis=0)) & (Z > 3)
+    a, b = np.where(up, X + Y, X + Z + Y), np.where(up, X - Y, X - Z + Y)
+    m.fill(out & ((np.mod(a, 5) < 0.5) | (np.mod(b, 5) < 0.5)), "fabric_oat2")
+    for x in (-15, -5, 5, 15):                              # straps down to the pallet's rings
+        m.bar((x * 0.93, -9.2, 10), (x, -9.8, 2.8), 0.4, "orange2")
+        m.box(x - 0.5, -10.5, 2, x + 0.5, -9.5, 3, "steel2")
     return m
 
 
 def tank():
     m = V.Model(34, 22, 34)
-    m.box(-16, -10, 0, 16, 10, 3, "gunmetal2")
-    K.hazard(m, K.ring_of_rect(m, -16, -10, 16, 10))
-    for x, mat in ((-8, "white2"), (8, "teal2")):
-        m.cylinder((x, 0, 3), 6.6, 22, "z", mat)
-        m.ellipsoid((x, 0, 25), (6.6, 6.6, 4.2), mat)
+    pallet(m, 16, 10, "gunmetal2")
+    for x, mat in ((-8, "hdeck3"), (8, "teal2")):
+        m.cylinder((x, 0, 2.5), 7, 1.5, "z", "gunmetal")
+        m.cylinder((x, 0, 4), 6.5, 21, "z", mat)
+        m.ellipsoid((x, 0, 25), (6.5, 6.5, 4), mat)
         for z in (7, 19):
-            m.cylinder((x, 0, z), 7.3, 1.6, "z", "opt_iron")
-        m.box(x - 2, -8, 11, x + 2, -6, 16, "gunmetal")
-        m.box(x - 1, -8, 12, x + 1, -7, 15, "green_glow_dim" if x < 0 else "window_dim")
-        m.cylinder((x, 0, 29), 1.8, 2, "z", "steel2")
-    line3(m, (-8, 0, 30), (8, 0, 30), "copper", r=1.0)
-    return KR.finish(m, seed=8, dapple=0.14, light=0.35)
+            m.cylinder((x, 0, z), 7, 1.5, "z", "opt_iron")
+            m.box(x + 3, -7.5, z, x + 4.5, -5, z + 1.5, "steel2")
+        m.block(x - 2, -8, 10.5, x + 2, -5.5, 16.5, "gunmetal", r=0.5)
+        m.box(x - 1.5, -8.5, 13, x + 1.5, -8, 15.5, "green_glow_dim" if x < 0 else "window_dim")
+        m.box(x - 1.5, -8.5, 11.5, x - 1, -8, 12, "lamp_green" if x < 0 else "lamp_amber")
+        m.box(x, -8.5, 11.5, x + 1.5, -8, 12, "steel2")
+        m.cylinder((x, 0, 28.5), 1.9, 1.5, "z", "gunmetal")
+        m.cylinder((x, 0, 30), 1.2, 1, "z", "steel2")
+        for q in (-6.2, 6.2):                               # the cage's uprights
+            m.bar((x + q, -5.2, 2.5), (x + q, -5.2, 26), 0.4, "steel2")
+        m.bar((x - 6.2, -5.2, 26), (x + 6.2, -5.2, 26), 0.4, "steel2")
+    m.bar((-8, 0, 30.2), (8, 0, 30.2), 0.8, "copper")
+    collar(m, (0, 0, 30.2), (1, 0, 0), 1.4, "gunmetal")
+    return m
 
 
 MODELS = {"vx_sd_sh_stand": net, "vx_sd_sh_stand_v2": tank}

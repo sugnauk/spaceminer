@@ -445,7 +445,7 @@ func hunt_lock() -> String:
 	var o: Dictionary = g.dhunts.active()
 	if not o.is_empty():
 		return "You are on this hunt already" if str(o.beast) == k else "Finish your other hunt in space first"
-	if str(g.dhunts.st().open.get("beast", "")) == k:
+	if k in [str(g.dhunts.st().open.get("beast", "")), str(g.dhunts.st().other.get("beast", ""))]:
 		return "The hunt is in your Contracts"
 	return ""
 

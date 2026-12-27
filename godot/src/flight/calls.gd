@@ -433,11 +433,11 @@ func draw(dr, lw: float, pulse: float):
 	var p: Vector2 = ev.p
 	var c := col()
 	if str(ev.stage) == "blow":
-		dr.ci.draw_arc(p, BLOW_R, 0, TAU, 64, Color("#ff5a4a", 0.35 + 0.4 * pulse), lw * 2.0)
+		g.jrings.ring(p, BLOW_R, Color("#ff5a4a", 0.35 + 0.4 * pulse))
 	elif ev.call in ["air", "core", "fake"]:
-		dr.ci.draw_arc(p, NEAR_R, 0, TAU, 40, Color(c, 0.2 + 0.3 * pulse), lw)
+		g.jrings.ring(p, NEAR_R, Color(c, 0.2 + 0.3 * pulse))
 	if str(ev.stage) == "cross":
-		dr.ci.draw_arc(p, NEAR_R * 0.8, -PI / 2, -PI / 2 + TAU * float(ev.cross) / CROSS_T, 40, Color("#8fe07a"), lw * 3.0)
+		g.jrings.fill(p, NEAR_R * 0.8, float(ev.cross) / CROSS_T, Color("#8fe07a"))
 	dr.label(p + Vector2(0, -52), "DISTRESS BEACON" if ev.call == "fake" else str(ev.name).to_upper(), c, 9)
 	if ev.call == "raid" or str(ev.stage) == "fight":
 		for r in te.pirates_left():

@@ -2,6 +2,42 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.382.0 (2026-12-27)
+
+- Captains and leaders at the end of long missions no longer mark the floor before they strike. Watch their stance and listen; dust and cracks show what they hit.
+- Space jobs, festivals and jobs for the peaceful aliens now use rings of small lights and survey buoys instead of flat circles.
+- Signals from deep space now come from something you can see: each kind has its own sender.
+- After your first two giants of space, Hedda offers two to choose from.
+- The rock, plating, pillars, platforms, floor channels and tall pieces at mission sites are rebuilt in blocks half the size.
+- The great leviathan's skeleton now lies on the mall below the Senate in Concordia, on its bed of sand behind a brass rope.
+
+## v0.381.1 (2026-12-27)
+
+- Splitrock, Slake's Kitchens and the Last Call have a little more light on their edges and dim work lamps along their hulls, still dark and moody.
+
+## v0.381.0 (2026-12-27)
+
+- Your home base has real walls from space: storeys of lit windows under every roof and floors of rooms below the deck.
+- Every station outside Vharr space now has three shops of its own among the big chains, from Seven Stars at Concord Prime to The War Cup at Clan Hold, each with its own sign and floor.
+- Each of these stations also has its own market stall instead of the red striped one.
+- The lights in the floor before a shop now say what it sells instead of repeating its name.
+- The stepped walls of round stations have pieces of their own now: portholes, planted nooks, seats, pumps and store shelves.
+- Sunlight falls in through the big new windows on station walls.
+
+## v0.380.0 (2026-12-27)
+
+- The great landmarks of all 25 capital cities are rebuilt in finer blocks with calmer, weathered colours, to match the streets around them.
+- Bankside's lantern water wheel stands in the canal again instead of on the street.
+
+## v0.379.0 (2026-12-27)
+
+- Jump gates are rebuilt in blocks half the size: separate hull plates, pipes round the crown, open service bays, emitter houses with sunk lenses and rounded coils.
+- The Ship Sales Hall is rebuilt the same way: every maker's floor, walls, sign and showpiece, the ship stands, the lecterns and the lamps.
+- Dungeon walls have far more to them: server racks and coolant columns in facilities, torn plating and jammed shutters in deserted stations, stores and signal posts in bunkers, boarded drifts and crystal veins in mines.
+- Machinery, tanks, gun pits and rock formations now stand on the dark ground round dungeon rooms.
+- Station walls gain planted alcoves, wide windows, pump rooms and cosy benches between the plain panels.
+- Graffiti is sprayed straight onto the wall it is on, over its panels and joints, instead of on a dark slab of its own.
+
 ## v0.378.1 (2026-12-27)
 
 - The Redline stim is now Fury, and the Broadside ship ability is now Full Salvo.
