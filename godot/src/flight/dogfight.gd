@@ -198,6 +198,9 @@ func in_fight() -> bool:
 func want_face():
 	if not in_fight() and not g.life.hunting() and not g.drifter.takes():
 		return null
+	var broad = g.deep.helm() if g.get("deep") != null else null
+	if broad != null:
+		return broad               # she lies side on (galaxy/deep/old_ram.gd)
 	if face_at != null:
 		return ((face_at as Vector2) - g.S.player).angle()
 	if trigger_held:

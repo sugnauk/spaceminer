@@ -1240,6 +1240,8 @@ func _fire_guns(wi: int, best: Dictionary, dt: float):
 		dmg *= g.pilot.weapon_mult()
 	if g.get("crafting") != null and not best.is_empty():
 		dmg = g.crafting.round_damage(wi, best, dmg, dt)
+	if g.deep.battery(dmg, dt):
+		return               # a broadside (galaxy/deep/old_ram.gd)
 	var df = g.get("dogfight")
 	if df != null and g.get("sguns") != null:
 		g.sguns.fire(best, dmg, dt)       # stage 2: each hardpoint fires its own gun type

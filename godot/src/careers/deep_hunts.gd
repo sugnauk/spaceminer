@@ -12,7 +12,8 @@ extends RefCounted
 ## nautilus, the Sunwing, the Ship eater and the Moon drinker, then whichever you have killed least). [Use] over it takes you in
 ## (galaxy/deep/deep.gd). Fly something bigger than an S hull and she lends
 ## you that beast's `loan` for as long as you are inside; your own ship waits
-## at the mouth.
+## at the mouth. The Old Ram is the other way round (deep.gd BIG): only a big
+## ship of your own will do, and she doesn't send you after it before you own one.
 ## Thrown out or gone out, the job stays and it has healed when you return.
 ##
 ## Job fields: beast (a key of deep.gd PLACES), went (times you have been in).
@@ -105,6 +106,15 @@ const BEASTS := {
 		"take": "Cut its arms before its dome fills, that's all I can tell you. If yours is too big I'll have a %s waiting. If it does fill, the last crew said go under it. They were very sure about that.",
 		"back": "You got off it, good. It will have healed its arms by the time you go back, and there's less moon to stand on.",
 		"done": "It all ran back in? The miners say the shaking has stopped. One of them asked me who to thank. I said somebody with a small ship and no sense."},
+	"ram": {"look": "ram", "model": "vx_dp_ram_ram_0",
+		"job": "Kill the Old Ram on the whaling ground off %s. Big ships only", "into": "the whaling ground", "enter": "Fly in among the whalers", "label": "THE OLD WHALING GROUND",
+		"steps": ["Fly in among the broken whalers", "Kill the Old Ram"],
+		"hello": ["Hedda. I hear you've a proper ship now, pilot, a big one. Good. There's an animal I never sent anybody small after. Whalers hunted it when my mother was young. Then it hunted them. The last fleet is still out there, holed from the side, every one."],
+		"found": ["The old bull's not the only one. Another ground's gone quiet, and there are fresh holes in old ships. Bring the big one.",
+			"Somebody's buoys are lit again on a whaling ground nobody works. Something's towing them. Bring all the guns you have."],
+		"take": "It has a head like a dock wall and it only knows one trick, but it's a good one. Don't meet it nose to nose. Be beside it when it comes past, and give it your whole side.",
+		"back": "You're still in one piece, and that's more than the whalers managed. It'll have healed over by the time you go back. It does that. That's the trouble with it.",
+		"done": "Down among them, is it? With their irons still in it. My mother would have wanted to know. I think I'll let the buoys burn a while."},
 }
 
 var g
@@ -176,7 +186,7 @@ func ring() -> bool:
 	var lines: Array = of.found if int(st().kills.get(str(st().open.beast), 0)) > 0 else of.hello
 	g.bhunts.say(lines[rng.randi() % lines.size()])
 	st().met = true
-	g.notify("%s has a hunt for a small ship. See Contracts" % g.people.name_of(Hunts.WHO), COL)
+	g.notify("%s has a hunt for a %s ship. See Contracts" % [g.people.name_of(Hunts.WHO), "big" if big(str(st().open.beast)) else "small"], COL)
 	return true
 
 static func about(o: Dictionary) -> Dictionary:
@@ -190,9 +200,17 @@ func next_beast() -> String:
 		n["moon"] = int(st().done)
 	var best := ""
 	for k in BEASTS:
-		if best == "" or int(n.get(k, 0)) < int(n.get(best, 0)):
+		if sends(k) and (best == "" or int(n.get(k, 0)) < int(n.get(best, 0))):
 			best = k
 	return best
+
+## It takes a big ship of your own.
+func big(beast: String) -> bool:
+	return g.deep.BIG.has(beast)
+
+## She would send you after it: not after what needs a ship you don't have.
+func sends(beast: String) -> bool:
+	return not big(beast) or g.S.hull_owned.any(func(i): return str(g.db.hull(int(i)).cls) in g.deep.fits(beast))
 
 ## Each one is older than the last: Standard first, Elite from the fourth.
 func make(tier := -1, beast := "") -> Dictionary:
@@ -221,7 +239,7 @@ func take() -> bool:
 	g.S.contracts.active.append(o)
 	g.jobs.record(o, "taken")
 	g.jobs.on_accept(o)
-	g.bhunts.say(str(about(o).take) % loan_name(o))
+	g.bhunts.say(str(about(o).take) if big(str(o.beast)) else str(about(o).take) % loan_name(o))
 	return true
 
 ## You dropped it (jobs.on_abandon): she keeps it for you.
@@ -236,7 +254,7 @@ func entries(app) -> Array:
 	var e: Dictionary = app._e("deep:" + str(o.id), "combat", str(o.text), g.ui.job_reward_text(o, true), g.people.name_of(Hunts.WHO), false)
 	e.job = o
 	e.sig = true
-	e.desc = "%s  ·  %s" % [g.jobs.KIND_NAMES[KIND], "Your ship fits" if fits() else "She lends you a %s: yours is too big" % loan_name(o)]
+	e.desc = "%s  ·  %s" % [g.jobs.KIND_NAMES[KIND], "Your ship fits" if fits(o) else "Needs a big ship of your own: L class or up" if big(str(o.beast)) else "She lends you a %s: yours is too big" % loan_name(o)]
 	e.log = g.jobs.log_key(o)
 	e.tier = int(o.tier)
 	e.where = "Around " + str(g.db.planets[int(o.planet)].name)
@@ -249,12 +267,12 @@ func entries(app) -> Array:
 
 # -------------------------------------------------------------- at the moon
 
-func fits() -> bool:
-	return str(g.db.hull(int(g.S.hull_id)).cls) == g.deep.CLS
+func fits(o: Dictionary) -> bool:
+	return str(g.db.hull(int(g.S.hull_id)).cls) in g.deep.fits(str(o.beast))
 
 func loan(o: Dictionary) -> int:
 	for i in range(g.db.data.HULLS.size()):
-		if str(g.db.hull(i).key) == str(about(o).loan):
+		if str(g.db.hull(i).key) == str(about(o).get("loan", "")):
 			return i
 	return int(g.S.hull_id)
 
@@ -266,15 +284,15 @@ func prompt() -> Dictionary:
 	var o := active()
 	if o.is_empty() or int(o.planet) != int(g.S.current) or (g.S.player as Vector2).distance_to(o.site) > REACH:
 		return {}
-	return {"kind": "deep", "text": str(about(o).enter) if fits() else "Take Hedda's %s into %s" % [loan_name(o), about(o).into], "short": "GO IN", "pos": o.site,
-		"held": "Lose whoever is after you first" if g.pilot.engaged() else "", "run": func(): return go_in()}
+	return {"kind": "deep", "text": str(about(o).enter) if fits(o) or big(str(o.beast)) else "Take Hedda's %s into %s" % [loan_name(o), about(o).into], "short": "GO IN", "pos": o.site,
+		"held": "Too small for this. Bring a ship of L class or up" if big(str(o.beast)) and not fits(o) else "Lose whoever is after you first" if g.pilot.engaged() else "", "run": func(): return go_in()}
 
 func go_in() -> bool:
 	var o := active()
-	if o.is_empty() or g.deep.inside():
+	if o.is_empty() or g.deep.inside() or big(str(o.beast)) and not fits(o):
 		return false
 	o.went = int(o.get("went", 0)) + 1
-	g.deep.enter(str(o.beast), {"tier": int(o.tier) + 1, "hull": -1 if fits() else loan(o), "on_end": func(how: String): came_out(how)})
+	g.deep.enter(str(o.beast), {"tier": int(o.tier) + 1, "hull": -1 if fits(o) else loan(o), "on_end": func(how: String): came_out(how)})
 	return true
 
 func came_out(how: String):
@@ -333,4 +351,4 @@ func look():
 	moon.position = o.site if alive else husk.p
 	moon.scale = Vector2(SCALE, SCALE / g.tilt_sy())     # the camera squashes the world
 	moon.get_child(1).visible = alive
-	moon.get_child(1).modulate.a = 1.0 if what in ["sun", "grave", "wound"] else 0.62 + 0.38 * sin(g.time * 1.1)     # (the beast itself is in its picture)
+	moon.get_child(1).modulate.a = 1.0 if what in ["sun", "grave", "wound", "ram"] else 0.62 + 0.38 * sin(g.time * 1.1)     # (the beast itself is in its picture)

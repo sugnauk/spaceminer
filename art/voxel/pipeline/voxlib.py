@@ -1404,6 +1404,40 @@ BOOKS = {
         ("ch_gold2", "#d8741c", 0.95, 0.7),
         ("ch_gold3", "#fff0b8", 1.7, 0.9),
     ],
+    # the Old Ram (giant_oldram.py): scarred blue-black hide, old bone, its
+    # cold light, and what whalers left in it
+    "oldram": [
+        ("om_hide", "#26354a", 0, 0.10),
+        ("om_hide2", "#1b2738", 0, 0.10),
+        ("om_hide3", "#33465e", 0, 0.12),
+        ("om_hide4", "#121a28", 0, 0.05),      # the bottom of a fold
+        ("om_pale", "#587087", 0, 0.10),
+        ("om_belly", "#7f909c", 0, 0),
+        ("om_belly2", "#5d6e7c", 0, 0),
+        ("om_scar", "#9fb0bc", 0, 0),
+        ("om_scar2", "#74879a", 0, 0),
+        ("om_bone", "#d6cdb6", 0.05, 0),
+        ("om_bone2", "#b1a78e", 0.03, 0),
+        ("om_bone3", "#81785f", 0, 0),
+        ("om_bone4", "#4b4538", 0, 0),         # down its cracks
+        ("om_barn", "#c4bda9", 0, 0),
+        ("om_barn2", "#8d8873", 0, 0),
+        ("om_glow", "#22e6c8", 1.05, 0.2),
+        ("om_hot", "#d2fff2", 1.6, 0.2),
+        ("om_dim", "#0f7f76", 0.55, 0.1),
+        ("om_dead", "#16232a", 0, 0.2),
+        ("om_dead2", "#2c3a40", 0, 0.1),
+        ("om_raw", "#5a2a38", 0.05, 0),
+        ("om_raw2", "#3a1a28", 0, 0),
+        ("om_iron", "#7b828c", 0, 0.5),
+        ("om_iron2", "#4c525c", 0, 0.5),
+        ("om_rust", "#8a4a2a", 0, 0.1),
+        ("om_rust2", "#5f3220", 0, 0.1),
+        ("om_paint", "#c8642a", 0, 0.1),
+        ("om_paint2", "#d8cdb8", 0, 0.1),
+        ("om_lamp", "#ffb347", 1.5, 0.2),
+        ("om_eye", "#0a1016", 0, 0.5),
+    ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

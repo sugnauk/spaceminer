@@ -186,6 +186,10 @@ const LINES := {
 		"There's a small moon off {place} with its crust split open, and a jellyfish sitting in the hole, drinking what's inside. Cut its glowing arms before its dome is full. If it does fill up, it runs over, and then the only safe place is right in under it.",
 		"Off {place}: a moon that's coming apart. The thing on top of it does all its fighting with the ground, so when a crack runs at you, get off the line before it blows. When it settles down to drink it can't do much else, and that's when you cut.",
 	],
+	"deep_ram": [
+		"There's an old whaling ground off {place}, and the one they never got is still in it. Bring something big, L class at least: it goes through anything smaller. Your nose guns won't reach what matters. Hold fire and your ship turns her side to it, and then every gun goes off at once. Shoot the gold grooves, one on each side of it.",
+		"Off {place}: whalers, all of them holed from the side, and what holed them. It charges straight, so be beside it when it does. Get a wreck between you and that brow and it will knock itself silly. That's your moment.",
+	],
 	"rivallab": [
 		"Somebody is cooking our recipes off {place}, badly, and calling it ours. {n} labs, a few hired guns. Burn all of it.",
 		"There's a kitchen off {place} that isn't mine. {n} rigs tied to a tank. I would like it to stop existing.",

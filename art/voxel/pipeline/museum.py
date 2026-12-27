@@ -513,7 +513,7 @@ def deep(k):
      tails, a room of the nautilus's shell. Each in its beast's own colours."""
     m = finer.Model(13, 11, 14)
     m.soft = False
-    m.book = {"moon": "moonworm", "nebula": "leviathan", "ring": "ringeel", "storm": "raycloud", "hole": "nautilus", "sun": "sunmoth", "grave": "shipeater", "wound": "moondrinker"}[k]
+    m.book = {"moon": "moonworm", "nebula": "leviathan", "ring": "ringeel", "storm": "raycloud", "hole": "nautilus", "sun": "sunmoth", "grave": "shipeater", "wound": "moondrinker", "ram": "oldram"}[k]
     m.block(-6, -4, 0, 6, 4, 2, "umbra_black", 0.5)
     m.box(-2.5, -4.5, 0.5, 2.5, -4, 1.5, "brass")
     X, Y, Z = m._grid()
@@ -572,6 +572,20 @@ def deep(k):
             q = lambda v: (4.4 * math.cos(1.2 + v * 11), 3.0 * math.sin(1.2 + v * 11), 2.6 + 3.2 * v)  # noqa: E731
             m.bar(q(u), q(min(u + 0.04, 1.0)), 0.9 - 0.35 * u, "je_arm3" if i % 5 else "je_bead", 0.9 - 0.35 * u)
         m.bar((0.4, 0, 12.0), (1.4, 0, 13.4), 1.1, "je_arm3", 0.5)
+    elif k == "ram":                                                            # a lump of its brow, a whaler's iron still through it
+        n = finer.noise3(m.g.shape, 4, 31)
+        q = finer.noise3(m.g.shape, 2, 32)
+        r = (np.abs(X / 5.4) ** 2.6 + np.abs(Y / 3.2) ** 2.6 + np.abs((Z - 6.6) / 4.7) ** 2.6) ** (1 / 2.6)
+        on = (r < 0.94 + 0.45 * (n - 0.5) + 0.14 * (q - 0.5)) & (Z > 2)
+        m.fill(on, "om_bone")
+        m.fill(on & (n < 0.44), "om_bone2")
+        m.fill(on & (q > 0.68), "om_bone3")
+        c = np.abs(X - 1.3 * np.sin(Z * 0.9) + 0.6 * np.sin(Z * 2.7) - 0.8)
+        m.fill(on & (Y < 0.5) & (c < 0.75), "om_bone4")
+        m.fill(on & (Y < 0.5) & (c < 0.42), "om_glow")
+        m.bar((-5.8, 0.6, 12.8), (2.0, -0.8, 6.0), 0.55, "om_iron", 0.55)
+        m.bar((-3.9, 0.3, 11.2), (-2.9, 0.1, 10.3), 0.95, "om_rust", 0.95)
+        m.bar((-6.3, 0.7, 13.2), (-5.6, 0.6, 12.6), 0.9, "om_paint", 0.9)
     elif k == "wound":                                                          # a plate of its crown, stuck in a lump of the moon
         n = finer.noise3(m.g.shape, 4, 14)
         q = finer.noise3(m.g.shape, 2, 15)
@@ -729,7 +743,7 @@ for _n, _s in STYLES.items():
                    _p + "stand": lambda s=_s: stand(s), _p + "pillar": lambda s=_s: pillar(s), _p + "frames": lambda s=_s: frames(s)})
 for _k in PARTS + ("rods_w", "rods_e"):
     MODELS["vx_mu_bone_" + _k] = lambda k=_k: bone(k)
-for _k in ("moon", "nebula", "ring", "storm", "hole", "sun", "grave", "wound"):
+for _k in ("moon", "nebula", "ring", "storm", "hole", "sun", "grave", "wound", "ram"):
     MODELS["vx_mu_deep_" + _k] = lambda k=_k: deep(k)
 for _k in FLAGS:
     MODELS["vx_mu_flag_" + _k] = lambda k=_k: flag(k)

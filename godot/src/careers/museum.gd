@@ -69,6 +69,7 @@ const DEEP := {
 	"sun": {"name": "Eye of the Sunwing", "model": "vx_mu_deep_sun", "text": "A scale of its wing with the eye still on it. People say it follows them round the room. It is only paint, of a kind.", "how": "Kill the Sunwing for Hedda"},
 	"grave": {"name": "Light of the Ship eater", "model": "vx_mu_deep_grave", "text": "One of the red lights from its arms, on a piece of the hull it was wrapped round. From far off it looks exactly like a ship.", "how": "Kill the Ship eater for Hedda"},
 	"wound": {"name": "Crown of the Moon drinker", "model": "vx_mu_deep_wound", "text": "A black plate from its crown, stuck in a piece of the moon it was drinking. The seam in it still glows when the room is dark.", "how": "Kill the Moon drinker for Hedda"},
+	"ram": {"name": "Brow of the Old Ram", "model": "vx_mu_deep_ram", "text": "A lump of the bone it grew over its brow, with a whaler's iron still in it. The iron has a ship's name on it. The ship is not in any register.", "how": "Kill the Old Ram for Hedda"},
 }
 const RELICS := {
 	"first": {"name": "Living core", "model": "vx_sf_relic_core", "text": "From the first relic you recovered. It is warm, and gets warmer when somebody stands close.", "how": "Recover a relic"},
