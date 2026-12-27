@@ -172,7 +172,7 @@ static func joint(v, from: int, marks: Dictionary, p: Vector2, face: float, z: f
 			cloth.append(e)
 			continue
 		var what := str(marks.get(from + i, "chest"))
-		if what in ["head", "chest"]:
+		if o.has(what):               # all of it one joint's
 			parts.append([near[what], e[0], what, e, []])
 		else:
 			for c in cuts(what):

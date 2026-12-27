@@ -981,6 +981,13 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		arms = ("lowp" if low_gun else "aim") if arms == "pistol" else ("low" if low_gun else "rifle")
 	else:
 		drawn = -1            # weapon down: everything on its strap
+	var one: Dictionary = {}                  # a gun in your right hand alone (rig.gd)
+	if joints.get("one", false) and act.is_empty() and arms != "" and drawn >= 0 and drawn < guns.size():
+		one = guns[drawn]
+		guns = Tumble.slung(guns, drawn)
+		drawn = -1
+		arms = ""
+		pose = "idle"
 	var bname := "vx_chr_body_" + (arms + ("" if legs == "idle" else "_" + legs) if arms != "" else pose)
 	if arms != "" and not v.has_sprite(bname):
 		bname = "vx_chr_body_" + arms
@@ -1051,6 +1058,9 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	var guns_to: int = v.queue.size()
 	if not held.is_empty():
 		Carry.put_guns(v, p, face, lift, order, held, 0, tor, pk, legs, str(act.get("arms", "")), 1.0, Color(0, 0, 0, 1), kick)
+	if not one.is_empty():
+		marks[v.queue.size()] = "forer"
+		Carry.put_one(v, one, p, face, lift, order)
 	if not act.is_empty():
 		Acts.put_tool(v, act, p, face, hands, order)
 	var top: int = v.queue.size()
