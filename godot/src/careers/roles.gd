@@ -309,7 +309,7 @@ func draw(dr, wi: int):
 		var pulse := 0.5 + 0.5 * sin(g.time * 4.0)
 		if not g.ffx.near():
 			dr.ci.draw_rect(Rect2(r.p - Vector2(5, 5), Vector2(10, 10)), Color(1.0, 1.0, 1.0, 0.9))
-		dr.ci.draw_arc(r.p, PICKUP_R, 0, TAU, 32, Color(1.0, 0.35, 0.3, 0.15 + 0.25 * pulse), 1.5 / maxf(0.25, g.zoom))
+		g.jrings.ring(r.p, PICKUP_R, Color(1.0, 0.35, 0.3, 0.15 + 0.25 * pulse))
 		dr.label(r.p + Vector2(0, 40 if g.ffx.near() else 24), "ESCAPE POD" if r.pod else "STRANDED PILOT", Color("#ff8a7a"), 8)
 
 func hud_text() -> String:

@@ -193,14 +193,14 @@ func draw(d, o: Dictionary, _col: Color, k: float):
 		if str(o.st) == "run" and far > LISTEN_R * 1.6:      # which way it comes from
 			var a := (p - me).angle()
 			for i in range(3):
-				d.ci.draw_arc(me, (70.0 + 16.0 * i) * maxf(1.0, k), a - 0.22, a + 0.22, 12, Color(COL, 0.6 * (0.35 + 0.65 * absf(sin(float(g.time) * 2.0 - i * 0.7)))), 2.0 * k)
+				g.jrings.arc(me, (70.0 + 16.0 * i) * maxf(1.0, k), a - 0.22, a + 0.22, Color(COL, 0.6 * (0.35 + 0.65 * absf(sin(float(g.time) * 2.0 - i * 0.7)))))
 		if not d.visible(p, 500.0):
 			return
 		var u := fmod(float(g.time) / 3.0, 1.0)
-		d.ci.draw_arc(p, 40.0 + 420.0 * u, 0, TAU, 72, Color(COL, 0.45 * (1.0 - u)), 1.6 * k)
-		d.ci.draw_arc(p, LISTEN_R, 0, TAU, 56, Color(COL, 0.4), 1.5 * k)
+		g.jrings.pulse(p, 460.0, u, COL)
+		g.jrings.ring(p, LISTEN_R, Color(COL, 0.4), true)
 		if float(sp.t) > 0.0:
-			d.ci.draw_arc(p, LISTEN_R - 8.0, -PI / 2, -PI / 2 + TAU * float(sp.t) / LISTEN_T, 56, COL, 4.0 * k)
+			g.jrings.fill(p, LISTEN_R, float(sp.t) / LISTEN_T, COL)
 		d.label(p + Vector2(0, -LISTEN_R - 10.0 * k), "LISTENING" if o.get("hears", false) else ("LIE STILL" if far < LISTEN_R else "A STONE THAT SINGS"), COL, 11)
 		return
 	var c: Vector2 = o.site
@@ -220,7 +220,7 @@ func draw(d, o: Dictionary, _col: Color, k: float):
 	d.label(c + Vector2(0, -130.0 - 10.0 * k), words, COL if off > IN_R and off < OUT_R else GOLD, 11)
 	for i in range(RINGS):
 		var lit: bool = int(o.get("n", 0)) % RINGS > i
-		d.ci.draw_circle(c + Vector2((i - 1) * 14.0, -118.0), 3.5, Color(COL, 0.95 if lit else 0.25))
+		g.jrings.line(c + Vector2((i - 1) * 16.0, -118.0), c + Vector2((i - 1) * 16.0, -118.0), COL, 1.6 if lit else 0.5)
 	if ring.is_empty():
 		return
 	var gap := float(ring.gap)
@@ -228,7 +228,7 @@ func draw(d, o: Dictionary, _col: Color, k: float):
 	var at := clampf(off, IN_R, OUT_R)
 	for s in [-1.0, 1.0]:                 # the way through
 		var way := Vector2.from_angle(gap + GAP * s)
-		d.ci.draw_line(c + way * 110.0, c + way * OUT_R, Color(COL, 0.45 * glow), 2.0 * k)
-	d.ci.draw_arc(c, at, gap - GAP, gap + GAP, 24, Color(GOLD, 0.75 * glow), 2.5 * k)      # stand here
+		g.jrings.line(c + way * 110.0, c + way * OUT_R, Color(COL, 0.45 * glow), glow)
+	g.jrings.arc(c, at, gap - GAP, gap + GAP, Color(GOLD, 0.75 * glow), 1.2 * glow)      # stand here
 	if float(ring.r) > 0.0:
-		d.ci.draw_arc(c, float(ring.r), gap + GAP, gap + TAU - GAP, 96, Color(COL, 0.85), 4.0 * k)
+		g.jrings.arc(c, float(ring.r), gap + GAP, gap + TAU - GAP, Color(COL, 0.85), 1.5)

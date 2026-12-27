@@ -233,5 +233,5 @@ func draw(dr, lw: float):
 	if now.is_empty() or int(now.wi) != int(g.S.current):
 		return
 	var secs := int(left())
-	dr.ci.draw_arc(now.p, USE_R, 0, TAU, 40, Color(COL, 0.22), lw)
+	g.jrings.ring(now.p, USE_R, Color(COL, 0.22))
 	dr.label((now.p as Vector2) + Vector2(0, -58), "%s  ·  TRADER  %d:%02d" % [str(now.name).to_upper(), secs / 60, secs % 60], COL, 9)

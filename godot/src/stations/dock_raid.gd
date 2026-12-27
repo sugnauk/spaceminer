@@ -163,6 +163,8 @@ func _drops(dt: float):
 			g.audio.play("kell_ladle", Vector2.ZERO, -8.0)
 	for b in boxes:
 		b.t = float(b.t) + dt
+		if scars != null and float(b.t) < DROP_T:
+			scars.shadow(b.p, DROP_BOX.x * 0.5, float(b.t) / DROP_T, DROP_BOX.y * 0.5)
 		if not b.down and float(b.t) >= DROP_T:
 			b.down = true
 			_crash(b)
@@ -363,17 +365,6 @@ func draw_goal(v, q: Dictionary):
 	v.put(m, p, 0.0 if last else PI * 0.5, 1.0, none, 0.0, p.y + 8.0)
 	var k := float(q.t) / work_t()
 	v.add_light(p + Vector2(0, 22), 30.0 + floor_rise(p), 120.0, Color(0.6, 0.95, 1.0) if q.done else FORGE_L, 0.8 + 0.3 * sin(t * (3.0 + 6.0 * k)))
-
-func draw_fx():
-	super()
-	for b in boxes:
-		if float(b.t) >= DROP_T:
-			continue
-		var u := float(b.t) / DROP_T
-		var c: Vector2 = (b.p as Vector2) - Vector2(0, floor_rise(b.p) * vox.view_tan)
-		var r := Rect2(c - DROP_BOX * 0.5 * (0.5 + 0.5 * u), DROP_BOX * (0.5 + 0.5 * u))
-		fx_node.draw_rect(r, Color(0.02, 0.01, 0.0, 0.25 + 0.4 * u))
-		fx_node.draw_rect(Rect2(c - DROP_BOX * 0.5, DROP_BOX), Color(1.0, 0.45, 0.2, 0.25 + 0.5 * u), false, 1.4)
 
 func place_word(on_the_way: bool) -> String:
 	return "the chained ship" if on_the_way else "the foundry"
