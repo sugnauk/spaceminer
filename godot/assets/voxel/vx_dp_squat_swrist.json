@@ -1,0 +1,17 @@
+{
+ "name": "vx_dp_squat_swrist",
+ "voxel": 1.5,
+ "w": 72,
+ "h": 58,
+ "pad": 1,
+ "depth": 51,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  -20.0,
+  1.0,
+  21.0
+ ],
+ "true_shade": true
+}

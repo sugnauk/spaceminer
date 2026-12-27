@@ -1,10 +1,10 @@
 extends RefCounted
 ## Fights in your ship against something giant, in a place of its own that
-## only a small hull gets into (the Old Ram's takes only a big one: BIG). Reached as g.deep. You are still flying: the
+## only a small hull gets into (the Old Ram's and the Squatter's take only a big one: BIG). Reached as g.deep. You are still flying: the
 ## same guns, missiles, abilities and shields, but the place is far off the
 ## chart (AT) and nothing else runs while you are in it (game.gd sim_step
-## hands each step over here). The place is hollow.gd or a script on it (sea.gd, ring.gd, verge.gd, corona.gd, graves.gd, wound.gd, haze.gd, whaling.gd),
-## the beast one file (moon_worm.gd, leviathan.gd, ring_eel.gd, nautilus.gd, sun_moth.gd, ship_eater.gd, moon_drinker.gd, chain.gd, old_ram.gd) with step(), shot(), draw(),
+## hands each step over here). The place is hollow.gd or a script on it (sea.gd, ring.gd, verge.gd, corona.gd, graves.gd, wound.gd, haze.gd, whaling.gd, yard.gd),
+## the beast one file (moon_worm.gd, leviathan.gd, ring_eel.gd, nautilus.gd, sun_moth.gd, ship_eater.gd, moon_drinker.gd, chain.gd, old_ram.gd, squatter.gd) with step(), shot(), draw(),
 ## bot() and the rest that moon_worm.gd lists.
 ##
 ## Nothing here costs you your ship: you get TRIES, the beast keeps its wounds
@@ -22,6 +22,7 @@ const Graves := preload("res://src/galaxy/deep/graves.gd")
 const Wound := preload("res://src/galaxy/deep/wound.gd")
 const Haze := preload("res://src/galaxy/deep/haze.gd")
 const Whaling := preload("res://src/galaxy/deep/whaling.gd")
+const Yard := preload("res://src/galaxy/deep/yard.gd")
 const Shoal := preload("res://src/galaxy/deep/shoal.gd")
 const Scorch := preload("res://src/art/scorch.gd")
 const PLACES := {
@@ -35,11 +36,12 @@ const PLACES := {
 	"wound": {"name": "Moon drinker", "rock": "wound", "place": Wound, "beast": preload("res://src/galaxy/deep/moon_drinker.gd"), "start": Vector2(0, 430), "face": -PI / 2},
 	"chain": {"name": "The Chain", "rock": "chain", "place": Haze, "beast": preload("res://src/galaxy/deep/chain.gd"), "start": Vector2(0, 160), "face": -PI / 2},
 	"ram": {"name": "Old Ram", "rock": "whaling", "place": Whaling, "beast": preload("res://src/galaxy/deep/old_ram.gd"), "start": Vector2(0, 430), "face": -PI / 2},
+	"squat": {"name": "Squatter", "rock": "yard", "place": Yard, "beast": preload("res://src/galaxy/deep/squatter.gd"), "start": Vector2(0, 470), "face": -PI / 2},
 }
 const AT := Vector2(90000, -90000)
 const TRIES := 3
 const CLS := "S"                  # the only hulls that fit
-const BIG := {"ram": ["L", "XL", "X"]}      # ... but for these, which take no other
+const BIG := {"ram": ["L", "XL", "X"], "squat": ["L", "XL", "X"]}      # ... but for these, which take no other
 const DASH_SAFE := 0.36           # seconds of a dash nothing touches you
 const BACK := 20.0                 # energy a clean dash gives back
 const WALL_HURT := 0.03
@@ -159,7 +161,7 @@ func _go_in(what: String, o: Dictionary):
 	_heal()
 	w = pl.beast.new(self)
 	shoal = Shoal.new(self, what)
-	after = Scorch.new({"moon": Color("#8a90b0"), "nebula": Color("#e8c890"), "ring": Color("#cfe6f4"), "storm": Color("#a8c4d4"), "hole": Color("#d8b48c"), "sun": Color("#e0a070"), "grave": Color("#8fa4c4"), "wound": Color("#a59a94"), "chain": Color("#b8a0e0"), "ram": Color("#8fc4c0")}.get(what, Color("#b0b0c0")))
+	after = Scorch.new({"moon": Color("#8a90b0"), "nebula": Color("#e8c890"), "ring": Color("#cfe6f4"), "storm": Color("#a8c4d4"), "hole": Color("#d8b48c"), "sun": Color("#e0a070"), "grave": Color("#8fa4c4"), "wound": Color("#a59a94"), "chain": Color("#b8a0e0"), "ram": Color("#8fc4c0"), "squat": Color("#c49a78")}.get(what, Color("#b0b0c0")))
 	after.thin = true
 	_arm()
 	if g.vworld != null and not g.smoke:

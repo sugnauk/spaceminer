@@ -13,8 +13,8 @@ extends RefCounted
 ## have killed two she has a second one too, from the other end of the list, and you pick. [Use] over it takes you in
 ## (galaxy/deep/deep.gd). Fly something bigger than an S hull and she lends
 ## you that beast's `loan` for as long as you are inside; your own ship waits
-## at the mouth. The Old Ram is the other way round (deep.gd BIG): only a big
-## ship of your own will do, and she doesn't send you after it before you own one.
+## at the mouth. The Old Ram and the Squatter are the other way round (deep.gd BIG): only a big
+## ship of your own will do, and she doesn't send you after them before you own one.
 ## Thrown out or gone out, the job stays and it has healed when you return.
 ##
 ## Job fields: beast (a key of deep.gd PLACES), went (times you have been in).
@@ -38,7 +38,7 @@ const COL := Hunts.COL
 
 ## What each is about: the ship she lends, the picture of the place from space
 ## (assets/deep/<look>_on, _off.webp), and what is said of it.
-const NEWS_NAMES := {"moon": "Moon worm", "nebula": "Nebula leviathan", "ring": "Ring eel", "storm": "Storm cloud ray", "hole": "Black hole nautilus", "sun": "Sunwing", "grave": "Ship eater", "wound": "Moon drinker", "ram": "Old Ram"}
+const NEWS_NAMES := {"moon": "Moon worm", "nebula": "Nebula leviathan", "ring": "Ring eel", "storm": "Storm cloud ray", "hole": "Black hole nautilus", "sun": "Sunwing", "grave": "Ship eater", "wound": "Moon drinker", "ram": "Old Ram", "squat": "Squatter"}
 const BEASTS := {
 	"moon": {"loan": "partisan", "look": "moon", "model": "vx_dp_worm_head",
 		"job": "Kill what lives inside the split moon off %s. Small ships only", "into": "the split", "enter": "Fly into the split", "label": "THE SPLIT MOON",
@@ -121,9 +121,18 @@ const BEASTS := {
 		"take": "It has a head like a dock wall and it only knows one trick, but it's a good one. Don't meet it nose to nose. Be beside it when it comes past, and give it your whole side.",
 		"back": "You're still in one piece, and that's more than the whalers managed. It'll have healed over by the time you go back. It does that. That's the trouble with it.",
 		"done": "Down among them, is it? With their irons still in it. My mother would have wanted to know. I think I'll let the buoys burn a while."},
+	"squat": {"look": "squat", "model": "vx_dp_squat_hand",
+		"job": "Kill the Squatter in the breakers' yard off %s. Big ships only", "into": "the yard", "enter": "Fly in over the girders", "label": "THE BREAKERS' YARD",
+		"steps": ["Fly in over the breakers' yard", "Kill the Squatter"],
+		"hello": ["Hedda. There's a yard where they used to cut up warships, pilot. The breakers left in a hurry. One of the hulls had moved in the night, they said, and the next night it moved again. I've seen a picture. The hull has legs."],
+		"found": ["Another breakers' yard has lost a ship. Not sold, not stolen. Walked. Bring the big one.",
+			"There are drag marks across a yard out there, and a hull at the end of them that nobody parked. You know what's in it."],
+		"take": "It's soft at the back, that's why it wears a ship. There are holes burned in the deck, and it bulges out of them. Its claws always face you and its sides never do, so go round. If it ever comes out, mind your own ship. It'll be house hunting.",
+		"back": "It let go of you, then. It'll have settled back in by the time you return. They're very fond of a good hull.",
+		"done": "It was crawling back to it? To that old wreck? Well. I've known people like that. The breakers want to know if they can have their ship back."},
 }
 
-const NAMES := {"moon": "Moon worm", "nebula": "Nebula leviathan", "ring": "Ring eel", "storm": "Storm cloud ray", "hole": "Black hole nautilus", "sun": "Sunwing", "grave": "Ship eater", "wound": "Moon drinker", "ram": "Old Ram"}
+const NAMES := {"moon": "Moon worm", "nebula": "Nebula leviathan", "ring": "Ring eel", "storm": "Storm cloud ray", "hole": "Black hole nautilus", "sun": "Sunwing", "grave": "Ship eater", "wound": "Moon drinker", "ram": "Old Ram", "squat": "Squatter"}
 
 var g
 var store_key := "dhunts"
@@ -439,7 +448,7 @@ func look():
 		m.position = q.p
 		m.scale = Vector2(SCALE, SCALE / g.tilt_sy())     # the camera squashes the world
 		m.get_child(1).visible = q.alive
-		m.get_child(1).modulate.a = 1.0 if str(q.look) in ["sun", "grave", "wound", "ram"] else 0.62 + 0.38 * sin(g.time * 1.1)     # (the beast itself is in its picture)
+		m.get_child(1).modulate.a = 1.0 if str(q.look) in ["sun", "grave", "wound", "ram", "squat"] else 0.62 + 0.38 * sin(g.time * 1.1)     # (the beast itself is in its picture)
 
 func _picture(what: String) -> Node2D:
 	var m := Node2D.new()

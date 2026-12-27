@@ -25,6 +25,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
+from scipy.ndimage import uniform_filter  # noqa: E402
 from PIL import Image  # noqa: E402
 
 import voxlib  # noqa: E402
@@ -791,6 +792,39 @@ def ram(pose):
     return f.done()
 
 
+def squat(pose):
+    """The Squatter with its ship reared up behind it, on the girders of its
+    yard: plate and scrap under them, a cradle's arm, a work lamp still lit."""
+    f = Figure(0.081, (84, 72, 100), (75, 30), 9.6)
+    f.pose(pose)
+    for a, b in (("sq_hull2", "sq_hull"), ("sq_steel", "sq_hull"), ("sq_steel2", "sq_hull3"), ("sq_dark", "sq_hull3"), ("sq_rust2", "sq_rust")):
+        f.g[f.g == V.M[a]] = V.M[b]                      # a toy's plates are painted in fewer tones ...
+    ship = [f.on(q) for q in ("sq_hull", "sq_hull3", "sq_rust")]
+    share = np.stack([uniform_filter(q.astype(np.float32), 7) * w for q, w in zip(ship, (1.0, 0.9, 2.0))])
+    for q, m in enumerate(("sq_hull", "sq_hull3", "sq_rust")):
+        f.g[(ship[0] | ship[1] | ship[2]) & (share.argmax(0) == q)] = V.M[m]      # ... and in patches, not specks
+    X, Y, Z = f.grid()
+    f.land(lambda x, y, n, q: 3.4 + 1.6 * n + 1.0 * (q > 0.6) + bump(x, y, (19, -13), 4, 6),
+           ("sq_dark", "sq_hull3", "sq_dark"), ((1.4, "sq_dark", "sq_hull3"), (2.8, "sq_hull3", "sq_dark"), (99, "sq_dark", "sq_rust2")), 171)
+    deck = f.edge < -0.8
+    free = (f.g == 0) | ~f.beast
+    for at, along in ((-11.0, X), (11.0, X), (-9.5, Y), (9.0, Y)):                        # the frame: two flanges and a web of struts
+        side, run = (X - at, Y) if along is X else (Y - at, X)
+        rail = (np.abs(np.abs(side) - 1.7) < 0.55) & (np.abs(Z - 8.0) < 1.3)
+        web = (np.abs(side) < 1.5) & (np.abs(Z - 7.6) < 0.5) & (np.abs(np.mod(run + side * 1.0, 4.0) - 2.0) < 0.55)
+        f.g[np.broadcast_to(rail, f.g.shape) & deck & free] = V.M["sq_steel"]
+        f.g[np.broadcast_to(web, f.g.shape) & deck & free] = V.M["sq_steel2"]
+    top = f.on("sq_steel", "sq_steel2") & ~f.beast
+    f.g[top & (f.flat_noise(3, 172) > 0.62)] = V.M["sq_rust"]
+    cx = X - 19.5 + 0.16 * (Z - 6)
+    f.g[(np.abs(cx) < 0.9) & (np.abs(Y + 12.5) < 0.9) & (Z > 5) & (Z < 19) & (f.g == 0)] = V.M["sq_stripe"]      # the cradle's arm
+    f.g[(np.abs(cx) < 0.9) & (np.abs(Y + 12.5) < 0.9) & (np.mod(Z, 4) < 1.6) & (Z < 19) & f.on("sq_stripe")] = V.M["sq_dark"]
+    lamp = (np.hypot(X + 20.0, Y - 12.0) < 1.0) & (Z > 8) & (Z < 11.5) & (f.g == 0)
+    f.g[lamp] = V.M["sq_steel2"]
+    f.g[lamp & (Z > 9.8)] = V.M["sq_win"]
+    return f.done()
+
+
 # ------------------------------------------------------------------ the stand
 
 
@@ -850,7 +884,7 @@ def bits(name):
 
 BITS = ["snow", "sand", "ember", "leaf", "firefly", "smoke0", "smoke1", "smoke2", "mist0", "mist1", "mist2", "bird0", "bird1", "bolt0", "bolt1"]
 FIGURES = {"kraken": kraken, "worm": worm, "hill": hill, "ray": ray, "spotted": spotted, "crab": crab, "stilt": stilt,
-           "moon": moon, "nebula": nebula, "ring": ring, "storm": storm, "hole": hole, "sun": sun, "grave": grave, "wound": wound, "ram": ram}
+           "moon": moon, "nebula": nebula, "ring": ring, "storm": storm, "hole": hole, "sun": sun, "grave": grave, "wound": wound, "ram": ram, "squat": squat}
 
 
 def make(n, poses):

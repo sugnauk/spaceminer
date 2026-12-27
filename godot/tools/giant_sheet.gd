@@ -15,6 +15,7 @@ extends SceneTree
 ## field and wrecks are what art/voxel/pipeline/grave_outside.py makes its pictures of
 ## drinker poses (the Moon drinker): sit, full, low, shut, whirl, broken, empty, parts
 ## chain poses (the Chain): ring, lit, broken, parts
+## squat poses (the Squatter): walk, hide, bare, field, wrecks (its yard from space: ram_outside.py squat)
 ## ram poses (the Old Ram): swim, turn, charge, call, cracked, broken, parts, field, wrecks (its ground from space, with it and without: ram_outside.py)
 ## levi poses (the Nebula leviathan): swim, roar, breach, broken, turn, parts, heart
 ## stilt poses: stand, walk, spear, stuck, sleep, grab, held, crawl, crash, broken,
@@ -34,6 +35,7 @@ const Eater = preload("res://src/galaxy/deep/eater_body.gd")
 const Drinker = preload("res://src/galaxy/deep/drinker_body.gd")
 const Chain = preload("res://src/galaxy/deep/chain_body.gd")
 const Ram = preload("res://src/galaxy/deep/ram_body.gd")
+const Squat = preload("res://src/galaxy/deep/squat_body.gd")
 const Levi = preload("res://src/galaxy/deep/levi_body.gd")
 const Eel = preload("res://src/galaxy/deep/eel_body.gd")
 const Crab = preload("res://src/planets/giants/crab_body.gd")
@@ -68,7 +70,7 @@ func _initialize():
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vp)
 	var bg := ColorRect.new()
-	bg.color = Color("#b79b69") if kind == "worm" else Color("#9fb8ca") if kind == "krak" else Color("#10162a") if kind == "moon" else Color("#2a2748") if kind == "levi" else Color("#5a2415") if kind == "moth" else Color("#101c2e") if kind == "eater" else Color("#3a3d48") if kind == "drinker" else Color("#0f2027") if kind == "ram" else Color("#120c26") if kind == "chain" else Color("#22385a") if kind == "eel" else Color("#6d6862") if kind == "ray" else Color("#4b7038") if kind == "stilt" else Color("#6b6360") if kind == "crab" else Color("#8f8040")
+	bg.color = Color("#b79b69") if kind == "worm" else Color("#9fb8ca") if kind == "krak" else Color("#10162a") if kind == "moon" else Color("#2a2748") if kind == "levi" else Color("#5a2415") if kind == "moth" else Color("#101c2e") if kind == "eater" else Color("#3a3d48") if kind == "drinker" else Color("#0f2027") if kind == "ram" else Color("#1a1210") if kind == "squat" else Color("#120c26") if kind == "chain" else Color("#22385a") if kind == "eel" else Color("#6d6862") if kind == "ray" else Color("#4b7038") if kind == "stilt" else Color("#6b6360") if kind == "crab" else Color("#8f8040")
 	bg.size = Vector2(20000, 20000)
 	bg.position = Vector2(-10000, -10000)
 	var w := Node2D.new()
@@ -82,7 +84,7 @@ func _initialize():
 	w.add_child(layer)
 	var dir := ProjectSettings.globalize_path("res://assets/voxel/")
 	for f in DirAccess.get_files_at(dir):
-		if f.ends_with(".png") and (f.begins_with("vx_dp_worm_" if kind == "moon" else "vx_dp_levi_" if kind == "levi" else "vx_dp_eel_" if kind == "eel" else "vx_dp_moth_" if kind == "moth" else "vx_dp_eater_" if kind == "eater" else "vx_dp_drinker_" if kind == "drinker" else "vx_dp_ram_" if kind == "ram" else "vx_dp_chain_" if kind == "chain" else "vx_gb_" + kind) or kind == "ram" and (f.begins_with("vx_ww_") or f.begins_with("vx_wreck_chunk")) or kind == "eater" and (f.begins_with("vx_ww_") or f == "vx_ship_halberd.png") or f.begins_with("vx_fx_bolt_") or f in ["vx_fl_acacia.png", "vx_ter_tree_0.png", "vx_chr_legs_marine_idle.png", "vx_chr_torso_marine.png", "vx_chr_helmet_marine.png"]):
+		if f.ends_with(".png") and (f.begins_with("vx_dp_worm_" if kind == "moon" else "vx_dp_levi_" if kind == "levi" else "vx_dp_eel_" if kind == "eel" else "vx_dp_moth_" if kind == "moth" else "vx_dp_eater_" if kind == "eater" else "vx_dp_drinker_" if kind == "drinker" else "vx_dp_ram_" if kind == "ram" else "vx_dp_squat_" if kind == "squat" else "vx_dp_chain_" if kind == "chain" else "vx_gb_" + kind) or kind in ["ram", "squat"] and (f.begins_with("vx_ww_") or f.begins_with("vx_wreck_chunk")) or kind == "eater" and (f.begins_with("vx_ww_") or f == "vx_ship_halberd.png") or f.begins_with("vx_fx_bolt_") or f in ["vx_fl_acacia.png", "vx_ter_tree_0.png", "vx_chr_legs_marine_idle.png", "vx_chr_torso_marine.png", "vx_chr_helmet_marine.png"]):
 			layer.adopt(f.get_basename(), ImageTexture.create_from_image(Image.load_from_file(dir + f)))
 	layer.material.set_shader_parameter("palette", ImageTexture.create_from_image(Image.load_from_file(dir + "palette.png")))
 	layer.set_tint(57, Color("#3b4049"))
@@ -237,6 +239,38 @@ func _ram(v, o: Vector2, pose: String, face: float):
 			L.append(a - d * 26.0 * i + side * (18.0 * sin(i * 0.6 + k) + (k - 1) * 9.0 * i) - Vector3(0, 0, 3.0 * i))
 		lines.append(L)
 	Ram.draw(v, f, {"jaw": 1.0 if pose == "call" else 0.15 if pose == "charge" else 0.0, "ram": 1 if pose == "cracked" else 2 if pose == "broken" else 0, "veins": veins, "fins": [0.2, 0.2], "sweep": 0.7 if pose == "charge" else 0.1, "tail": 0.3, "lines": lines})
+
+func _squat(v, o: Vector2, pose: String, face: float):
+	if pose in ["field", "wrecks"]:
+		face = 32.0
+		for x in range(-2, 3):
+			for y in range(-3, 2):
+				if absi(x) + absi(y + 1) > 3:
+					continue
+				v.put("vx_dp_squat_node", o + Vector2(x, y) * 300.0, 0.0, 1.0, Color(0, 0, 0, 1), -174.0, -2.5e6)
+				if (x * 5 + y * 3) % 7 != 0 and x < 2 and absi(x + 1) + absi(y + 1) < 4:
+					v.put("vx_dp_squat_beam", o + Vector2(x + 0.5, y) * 300.0, 0.0, 1.0, Color(0, 0, 0, 1), -172.0, -3.0e6)
+				if (x * 3 + y * 5) % 8 != 0 and y < 1 and absi(x) + absi(y + 2) < 4:
+					v.put("vx_dp_squat_beam", o + Vector2(x, y + 0.5) * 300.0, PI / 2, 1.0, Color(0, 0, 0, 1), -172.0, -3.0e6)
+		for q in [["vx_ww_haul_bow_p0", Vector2(-480, 230), 1.4, 0.4], ["vx_ww_war_mid_p1", Vector2(470, -480), 1.4, 1.9], ["vx_ww_old_p1", Vector2(-420, -640), 1.5, 2.6], ["vx_ww_haul_stern_p0", Vector2(620, 60), 1.2, 3.5]]:
+			Eater.hulk(v, {"m": q[0], "s": q[2], "turn": q[3], "roll": 0.0}, Vector3(o.x + q[1].x, o.y + q[1].y, -110.0))
+		if pose == "wrecks":
+			return
+	var yaw := deg_to_rad(face)
+	var f := Vector3(cos(yaw), sin(yaw), 0)
+	var w := Limbs.aim(f)
+	var out := 1.0 if pose != "hide" else 0.0
+	var mouth := Vector3(o.x, o.y, -20)
+	var at := mouth + f * (Squat.NECK if pose != "hide" else Squat.IN) * Squat.U - Vector3(0, 0, 6)
+	var p := func(q: Vector3) -> Vector3: return at + w.x * q.x + w.y * q.y + w.z * q.z
+	var feet: Array = range(4).map(func(i):
+		var h := Squat.home(Vector2(at.x, at.y), yaw, i)
+		return Vector3(h.x, h.y, -150) if out > 0.0 else p.call(Vector3(142.0 - 10.0 * (i % 2), (-22.0 if i < 2 else 22.0) * (1.0 + 0.9 * (i % 2)), -26.0) * Squat.U * Vector3(1, -1, 1)))
+	var claws := [[p.call(Vector3(232, 122, -18)), w * Vector3(1, -0.26, -0.06).normalized(), w.z, 0.4], [p.call(Vector3(200, -104, -34)), w * Vector3(1, 0.34, -0.10).normalized(), w.z, 0.3]]
+	if pose == "hide":
+		claws = [[p.call(Vector3(236, 122, -14)), w * Vector3(0.06, -1, 0).normalized(), w.x, 0.0], [p.call(Vector3(196, -92, -30)), w * Vector3(0.75, 0.65, -0.1).normalized(), w.z, 0.0]]
+	Squat.draw(v, {"at": at, "way": w, "hull": [mouth, w] if pose != "bare" else [], "in": pose == "hide", "tail": Squat.tail(at, w, 0.5, 0.0) if pose == "bare" else [], "feet": feet, "claws": claws,
+		"spots": [1, 0, 0, 1, 1, 1], "swell": 1.0 - 0.6 * out, "hot": [0, 0, 0, 0, 0, 0], "feel": [Squat.feeler(at, w, 1.0, 0.4), Squat.feeler(at, w, -1.0, -0.3)], "shut": 1.0 - out})
 
 func _chain(v, o: Vector2, pose: String):
 	if pose == "parts":
@@ -568,6 +602,8 @@ func _sheet(v):
 			_drinker(v, o, poses[i])
 		elif kind == "ram":
 			_ram(v, o, poses[i].get_slice(":", 0), float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 0.0)
+		elif kind == "squat":
+			_squat(v, o, poses[i].get_slice(":", 0), float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 0.0)
 		elif kind == "chain":
 			_chain(v, o, poses[i])
 		elif kind == "moth":

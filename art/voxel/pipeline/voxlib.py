@@ -1541,6 +1541,42 @@ BOOKS["oldram"] = [
     ("om_star3", "#4f74c8", 0.7, 0.1),
     ("om_night", "#131f3a", 0, 0.25),      # its back: stars under a clear skin (NIGHT)
 ]
+# the Squatter (giant_squatter.py): a hermit crab's reds, its soft back and the light
+# in it, and the old warship it lives in; and the breakers' yard it walks on
+BOOKS["squatter"] = [
+    ("sq_red", "#8c2620", 0, 0.05),
+    ("sq_red2", "#6a191b", 0, 0.05),
+    ("sq_red3", "#ab3a29", 0, 0.05),
+    ("sq_red4", "#3c0f14", 0, 0),          # the bottom of a groove
+    ("sq_red5", "#c95636", 0, 0.05),       # where it is worn
+    ("sq_peach", "#d98f68", 0, 0),         # its joints
+    ("sq_peach2", "#b06a4c", 0, 0),
+    ("sq_knob", "#e6b88c", 0, 0),
+    ("sq_knob2", "#f4dfba", 0, 0),
+    ("sq_soft", "#c08468", 0, 0),          # its back, that never sees the light
+    ("sq_soft2", "#a0654f", 0, 0),
+    ("sq_soft3", "#dba98a", 0, 0),
+    ("sq_soft4", "#6e3a34", 0, 0),
+    ("sq_eye", "#120a0d", 0, 0.4),
+    ("sq_iris", "#ffb04a", 1.3, 0),
+    ("sq_lit", "#e8602e", 0.50, 0),        # light in the thin of its skin
+    ("sq_lit2", "#ff8a48", 0.80, 0),
+    ("sq_lit3", "#a83420", 0.32, 0),
+    ("sq_dead", "#2a1d20", 0, 0),
+    ("sq_dead2", "#4b3437", 0, 0),
+    ("sq_hull", "#a7afb4", 0, 0.25),       # the ship
+    ("sq_hull2", "#868f96", 0, 0.3),
+    ("sq_hull3", "#656d75", 0, 0.35),
+    ("sq_steel", "#474e57", 0, 0.5),
+    ("sq_steel2", "#30363e", 0, 0.5),
+    ("sq_dark", "#171a20", 0, 0.1),
+    ("sq_rust", "#91502c", 0, 0.1),
+    ("sq_rust2", "#633420", 0, 0.1),
+    ("sq_stripe", "#c9652a", 0, 0.1),
+    ("sq_win", "#ffb85a", 1.2, 0),
+    ("sq_arc", "#8fdcff", 1.2, 0),         # power, in the yard's old lines
+    ("sq_arc2", "#2f7cc0", 0.6, 0),
+]
 # seen into, on a limb: starry.gdshader
 NIGHT = {"om_night"}
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}

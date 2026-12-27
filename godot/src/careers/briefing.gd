@@ -190,6 +190,10 @@ const LINES := {
 		"There's an old whaling ground off {place}, and the one they never got is still in it. Bring something big, L class at least: it goes through anything smaller. Your nose guns won't reach what matters. Hold fire and your ship turns her side to it, and then every gun goes off at once. Shoot the stars that turn gold, one cluster on each side of it.",
 		"Off {place}: whalers, all of them holed from the side, and what holed them. It charges straight, so be beside it when it does. Get a wreck between you and that brow and it will knock itself silly. That's your moment.",
 	],
+	"deep_squat": [
+		"There's a breakers' yard off {place}, and one of the warships in it gets up and walks. A hermit crab wears it, a very big one. Bring L class or bigger. Its claws always face you, so go round to its side, hold fire, and put your guns into the holes in the deck where its back shows. There are two on each side.",
+		"Off {place}: a yard full of dead ships, and something that lives in one. When its big claw comes at you, be off the line, and it gets stuck in the girders. When it digs its legs in, get well away, because it's about to swing that ship.",
+	],
 	"rivallab": [
 		"Somebody is cooking our recipes off {place}, badly, and calling it ours. {n} labs, a few hired guns. Burn all of it.",
 		"There's a kitchen off {place} that isn't mine. {n} rigs tied to a tank. I would like it to stop existing.",

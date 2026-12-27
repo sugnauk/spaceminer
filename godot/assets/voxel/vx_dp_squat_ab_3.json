@@ -1,0 +1,17 @@
+{
+ "name": "vx_dp_squat_ab_3",
+ "voxel": 1.5,
+ "w": 72,
+ "h": 58,
+ "pad": 1,
+ "depth": 44,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  22.0,
+  0.0,
+  22.0
+ ],
+ "true_shade": true
+}

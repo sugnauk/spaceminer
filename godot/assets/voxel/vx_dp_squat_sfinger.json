@@ -1,0 +1,17 @@
+{
+ "name": "vx_dp_squat_sfinger",
+ "voxel": 1.5,
+ "w": 72,
+ "h": 38,
+ "pad": 1,
+ "depth": 30,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  -21.0,
+  4.0,
+  15.0
+ ],
+ "true_shade": true
+}

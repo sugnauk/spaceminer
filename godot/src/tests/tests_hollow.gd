@@ -14,6 +14,7 @@ const Eater := preload("res://src/galaxy/deep/ship_eater.gd")
 const Drinker := preload("res://src/galaxy/deep/moon_drinker.gd")
 const Chain := preload("res://src/galaxy/deep/chain.gd")
 const Ram := preload("res://src/galaxy/deep/old_ram.gd")
+const Squat := preload("res://src/galaxy/deep/squatter.gd")
 const DT := 1.0 / 60.0
 
 var t
@@ -33,6 +34,7 @@ func suites() -> Array:
 		test_eater_way_in, test_eater_moves, test_eater_wounds, test_eater_wrecks, test_eater_hunt,
 		test_drinker_way_in, test_drinker_moves, test_drinker_wounds, test_drinker_fill, test_drinker_hunt,
 		test_ram_way_in, test_ram_moves, test_ram_broadside, test_ram_wrecks, test_ram_wounds, test_ram_hunt,
+		test_squat_way_in, test_squat_moves, test_squat_walk, test_squat_yard, test_squat_clutch, test_squat_wounds, test_squat_hunt,
 		test_chain_met, test_chain_anger, test_chain_moves, test_chain_calm, test_chain_gap, test_chain_bells, test_chain_smooth]
 
 func ok(c: bool, what: String):
@@ -1278,6 +1280,215 @@ func test_ram_hunt():
 	g.deep._go_out("won")
 	ok(int(h.st().kills.get("ram", 0)) == 1 and h.active().is_empty(), "killed, paid and counted")
 
+# ------------------------------------------------------- the Squatter
+
+## In its yard with it awake, in a big ship, so many of its stages behind you.
+func _yard(tier := 3, stage := 0) -> Squat:
+	_fresh("warhammer")
+	g.deep.enter("squat", {"tier": tier})
+	var w: Squat = g.deep.w
+	w.rng.seed = 7
+	w.size_up(tier)
+	w.begin()
+	for i in range(stage):
+		for c in Squat.SETS[i]:
+			w.pools[c] = 0.0
+	w.p = w.phase()
+	_run(12.0, func(): _safe(); return w.move != "arrive")
+	if stage == 2:
+		w.start("reel")
+		_run(6.0, func(): _safe(); return w.move == "")
+	return w
+
+func test_squat_way_in():
+	_fresh("warhammer")
+	g.deep.enter("squat", {"tier": 1})
+	var w: Squat = g.deep.w
+	g.deep.auto = true
+	var s := _run(60.0, func(): return w.stage == "fight")
+	ok(g.deep.inside() and w.stage == "fight" and s > 12.0, "over the breakers' yard in %.0f s" % s)
+	ok(g.deep.tries == g.deep.TRIES and w.pull > 0.9, "alive, and it lies there like one more wreck")
+	g.deep.auto = false
+	g.input_dir = Vector2.ZERO
+	_run(8.0, func(): _safe(); return w.move != "arrive")
+	ok(w.pull < 0.1, "until it comes out")
+
+func test_squat_moves():
+	var stuck: Array = []
+	var seen: Array = []
+	for p in range(3):
+		var w := _yard(3, p)
+		for q in Squat.SEQS[p] + [["stuck"]]:
+			for k in q:
+				if "%s/%d" % [k, p] in seen:
+					continue
+				seen.append("%s/%d" % [k, p])
+				w.start(k, 1.0)
+				var s := _run(45.0, func(): _safe(); return w.move == "")
+				if s >= 44.9 or s < 0.7 or w.stage != "fight" or w.at.length() > 1400.0 or w.pull > 0.99 and not w.naked:
+					stuck.append("%s/%d %.1f s, ms %d, %s" % [k, p, s, w.ms, w.at])
+				w.done(0.0)
+				_run(0.6, func(): _safe(); return false)
+		g.deep._go_out("left")
+	ok(stuck.is_empty(), "%d moves begin and end in all three stages %s" % [seen.size(), stuck])
+
+## Its feet stay where they are put, its ship trails behind it, and its hands stay on their arms.
+func test_squat_walk():
+	var w := _yard()
+	w.move = ""
+	w.breathe = 1.0e6
+	w.put_down(Vector2(-300, -200), 0.0, 0.0)
+	var slid := 0.0
+	var steps := 0
+	var turned := 0.0
+	for i in range(600):
+		var was: Array = w.feet.map(func(f): return [f.p, f.u])
+		var a: float = w.way
+		_safe()
+		g.S.player = g.deep.AT + Vector2(500, 420)
+		_run(DT * 0.5)
+		for k in range(4):
+			if float(was[k][1]) >= 1.0 and float(w.feet[k].u) >= 1.0:
+				slid = maxf(slid, (w.feet[k].p as Vector3).distance_to(was[k][0]))
+			elif float(was[k][1]) >= 1.0:
+				steps += 1
+		turned = maxf(turned, absf(wrapf(w.way - a, -PI, PI)))
+	ok(slid < 0.01 and steps > 8, "it walks: %d steps, and no foot slides (%.2f)" % [steps, slid])
+	ok(w.way > 0.15 and turned < 0.05, "its ship comes round behind it, slowly (%.2f)" % w.way)
+	ok(w.mouth.distance_to(w.at - w.ahead() * w.gap()) < 1.0, "and stays on its back")
+	var far := 0.0
+	for i in range(2):
+		var q: Dictionary = w.hands[i]
+		var hand: Vector3 = w.out_of(q.p)
+		var L: Array = Squat.Body.arm(w.v3(w.at, w.high), w.axes(), i, hand)
+		far = maxf(far, (L[2] as Vector3).distance_to(hand))
+	ok(far < 1.0, "both hands are within its arms' reach (%.1f off)" % far)
+
+## What its fight does to the yard, and the yard to you.
+func test_squat_yard():
+	var w := _yard()
+	w.put_down(Vector2(-200, -150), 0.6, 0.0)
+	var n: int = w.h.broken.size()
+	g.S.player = g.deep.AT + Vector2(250, 150)
+	w.start("snap", 1.0)
+	_run(10.0, func(): _safe(); return w.move == "stuck")
+	ok(w.move == "stuck", "a claw that misses you sticks in the frame")
+	_run(0.5, func(): _safe(); return false)
+	ok(w.h.broken.size() >= n and w.open_t > 2.0, "and it lies open for %.1f s" % w.open_t)
+	w.done(1.0e6)
+	w.h.stones = []
+	w.h.live = []
+	var e: Array = w.h.ends(0, 1)
+	for at in [[Vector2(0, (e[0] as Vector2).y), true], [Vector2(0, (e[0] as Vector2).y + 150.0), false]]:
+		w.at = Vector2(-650, -400)
+		w.mouth = Vector2(-1200, -400)
+		g.deep.landed = {}
+		g.deep.hurts = []
+		g.deep.safe_t = 0.0
+		g.S.player = g.deep.AT + (at[0] as Vector2)
+		g.S.facing = 0.0
+		g.S.velocity = Vector2.ZERO
+		w.wake(0, 1, 0.05, "arc")
+		w._lines(0.1)
+		ok(g.deep.hurts.is_empty() != bool(at[1]), "a live line %s" % ("shocks a ship across it" if at[1] else "lets one between two of them be"))
+	# its ship knocks wrecks about
+	w.put_down(Vector2(0, -100), 0.0, 0.0)
+	w.h.stones = [w.h.wreck(Vector2(-150, -420), Vector2.ZERO, 0)]
+	g.S.player = g.deep.AT + Vector2(230, 260)
+	w.start("swing", 1.0)
+	_run(12.0, func(): _safe(); return w.h.stones.any(func(s): return s.has("id")) or w.move == "")
+	ok(w.h.stones.any(func(s): return s.has("id")), "its ship swings round and throws a wreck")
+
+## On your ship: broadsides or a dash make it let go.
+func test_squat_clutch():
+	for how in ["fire", "dash"]:
+		var w := _yard(3, 2)
+		ok(w.naked and not w.husk.is_empty() and w.husk.down, "out of its ship, which lies on the frame")
+		w.at = Vector2(0, -260)
+		g.S.player = g.deep.AT + Vector2(60, 120)
+		g.S.velocity = Vector2.ZERO
+		w.start("clutch", 1.0)
+		_run(8.0, func(): g.deep.safe_t = 0.0; g.S.flag_hp = g.combat.flag_max(); return w.ms >= 2)
+		ok(w.ms == 2, "it has hold of you")
+		if how == "fire":
+			g.dogfight.trigger_held = true
+			_run(3.4, func(): g.deep.safe_t = 0.0; g.S.flag_hp = g.combat.flag_max(); w.battery(10.0, DT); return w.ms != 2)
+			g.dogfight.trigger_held = false
+		else:
+			_run(0.7, func(): g.deep.safe_t = 0.0; return false)
+			g.deep.safe_t = g.deep.DASH_SAFE
+			_run(0.2, func(): return w.ms != 2)
+		ok(w.ms == 4 and w.open_t > 2.0, "%s throws it off, and it lies open" % how)
+		g.deep._go_out("left")
+
+func test_squat_wounds():
+	var w := _yard()
+	w.move = ""
+	w.breathe = 1.0e6
+	w.put_down(Vector2(0, -100), 0.0, 0.0)
+	var gold: Array = w.goals.now()
+	ok(w.left() == 6 and gold == Squat.SETS[0] and Squat.Body.hole_side(gold[0]) != Squat.Body.hole_side(gold[1]), "six soft places, two of them its turn, one on each side")
+	g.S.player = g.deep.AT + Vector2(-300, 300)
+	w._targets()
+	ok(w.targets.filter(func(s): return not s.disabled).size() == 1, "and only the one on your side to aim at")
+	var hp: float = w.hp
+	w.shot(1, 20.0)
+	var little := hp - w.hp
+	hp = w.hp
+	w.shot(int(gold[0]), 20.0)
+	ok(little < 3.0 and hp - w.hp > 11.0, "one that is lit takes a good part of a shot, another shrugs (%.1f, %.1f)" % [hp - w.hp, little])
+	for c in range(4):
+		var side: Vector2 = w.ahead().rotated(PI / 2) * Squat.Body.hole_side(c)
+		ok(w.struck(w.mouth - w.ahead() * float(Squat.Body.HOLES[c][0]) * Squat.U + side * 100.0) == c, "a round from its side finds hole %d" % c)
+	ok(w.struck(w.v2(w.tip())) == Squat.HAND and w.struck(Vector2(0, 640)) == -2, "its claw stops one, and one past it misses")
+	for c in gold:
+		w.wound(c, 1.0e6)
+	ok(w.left() == 4 and w.goals.owed, "with the second gone it is owed a fall")
+	w.breathe = 0.0
+	var s := _run(12.0, func(): _safe(); return w.goals.down)
+	ok(w.goals.down and w.move == "hide", "it lies open after %.1f s" % s)
+	for i in range(40):
+		w.shot(Squat.SPOTS, 1.0e6)
+	ok(w.left() == 3, "where any shot counts, one ahead at most (%d left)" % w.left())
+	_run(20.0, func(): _safe(); return w.p == 1 and w.move == "")
+	ok(w.p == 1 and w.goals.now().size() == 1 and not w.naked, "and the next stage begins")
+	w.start("hide", 1.0)
+	_run(3.0, func(): _safe(); return not w.shells.is_empty())
+	ok(not w.shells.is_empty(), "its ship's guns fire now")
+	w.done(0.0)
+	for c in w.goals.now():
+		w.wound(c, 1.0e6)
+	w.breathe = 0.0
+	_run(30.0, func(): _safe(); return w.naked and w.move == "")
+	ok(w.p == 2 and w.naked and w.goals.fall == "try" and w.near(Vector2(0, 600), Vector2(0, 600))[0] > 0.0, "with four gone it leaves the ship")
+	w.goals.up()
+	w.wound(4, 1.0e6)
+	var end := {"how": ""}
+	g.deep.on_end = func(how): end.how = how
+	w.wound(5, 1.0e6)
+	ok(w.stage == "dying", "its bare back bursts")
+	_run(25.0)
+	ok(end.how == "won" and not g.deep.inside() and _deep_warships() == 0, "it gets as far as its ship, and you are out")
+
+## Another that takes a big ship, and of the two the one you have killed least comes first.
+func test_squat_hunt():
+	_fresh("warhammer")
+	var h = g.dhunts
+	g.S.hull_owned = [_hull("warhammer")]
+	for k in h.BEASTS:
+		h.st().kills[k] = 1 if k != "squat" else 0
+	h.st().done = 9
+	ok(h.next_beast() == "squat", "she sends you after it")
+	h.st().open = h.make()
+	h.take()
+	var o: Dictionary = h.active()
+	ok(str(o.beast) == "squat" and str(g.brief.briefing(o).text).contains("yard"), "a briefing of its own")
+	g.S.current = int(o.planet)
+	g.S.player = o.site
+	ok(h.fits(o) and h.go_in() != false and g.deep.kind == "squat", "in you go, in your own ship")
+	g.deep._go_out("won")
+	ok(int(h.st().kills.get("squat", 0)) == 1 and h.active().is_empty(), "killed, paid and counted")
+
 # -------------------------------------------------------- the Moon drinker
 
 ## On its moon with it awake, so many of its arms cut.
@@ -1667,9 +1878,9 @@ func test_flutter():
 
 ## The shoal beside each of them is out of the way of what lands.
 func test_shoal():
-	for x in [["moon", ["lunge", "scream", "fall"]], ["nebula", ["breach", "rake", "gale", "storm"]], ["ring", ["shed", "jets", "ram", "burrow"]], ["storm", ["curtain", "clap", "whip", "rise", "wheel"]], ["hole", ["rise", "grab", "sweep", "world"]], ["sun", ["dive", "dust", "clap"]], ["grave", ["hurl", "crush", "drop"]], ["wound", ["split", "vents", "stomp", "flood"]], ["chain", ["rain", "lunge", "squeeze", "clap"]], ["ram", ["ram", "slap", "song", "breach"]]]:
+	for x in [["moon", ["lunge", "scream", "fall"]], ["nebula", ["breach", "rake", "gale", "storm"]], ["ring", ["shed", "jets", "ram", "burrow"]], ["storm", ["curtain", "clap", "whip", "rise", "wheel"]], ["hole", ["rise", "grab", "sweep", "world"]], ["sun", ["dive", "dust", "clap"]], ["grave", ["hurl", "crush", "drop"]], ["wound", ["split", "vents", "stomp", "flood"]], ["chain", ["rain", "lunge", "squeeze", "clap"]], ["ram", ["ram", "slap", "song", "breach"]], ["squat", ["snap", "swing", "drum"]]]:
 		for m in x[1]:
-			var w = _fight() if x[0] == "moon" else _sea() if x[0] == "nebula" else _lane() if x[0] == "ring" else _verge() if x[0] == "hole" else _eye() if x[0] == "storm" else _graves() if x[0] == "grave" else _wound() if x[0] == "wound" else _ring() if x[0] == "chain" else _whaling() if x[0] == "ram" else _light()
+			var w = _fight() if x[0] == "moon" else _sea() if x[0] == "nebula" else _lane() if x[0] == "ring" else _verge() if x[0] == "hole" else _eye() if x[0] == "storm" else _graves() if x[0] == "grave" else _wound() if x[0] == "wound" else _ring() if x[0] == "chain" else _whaling() if x[0] == "ram" else _yard() if x[0] == "squat" else _light()
 			w.done(0.0)
 			w.start(m, 1.0)
 			var s = g.deep.shoal

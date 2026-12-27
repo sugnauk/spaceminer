@@ -405,6 +405,12 @@ func _figure_air(v, p: Vector2, top: float, u: float, kind: String, order: float
 				if fposmod(t * 0.27, 1.0) < 0.35:
 					bit.call("ember", Vector3(-13.0 + 7.0 * (_toss(i, 3) - 0.5) * k, 9.0 + 3.0 * k, 10.0 + 9.0 * k * (1.0 - k)), 0.4)
 			v.add_light(p + Vector2(0, 4) * u, top + 26.0 * u, 60.0, Color(1.0, 0.25, 0.18), 0.7 + 0.15 * sin(t * 2.6))
+		"squat":                                           # a power line that shorts under it, and its back that breathes
+			for i in range(6):
+				var k := fposmod(t * 1.2 + _toss(i, 2) * 0.3, 1.0)
+				if fposmod(t * 0.23, 1.0) < 0.3:
+					bit.call("ember", Vector3(11.0 + 8.0 * (_toss(i, 3) - 0.5) * k, 9.0 + 3.0 * k, 9.0 + 9.0 * k * (1.0 - k)), 0.4)
+			v.add_light(p + Vector2(-8, 0) * u, top + 34.0 * u, 60.0, Color(1.0, 0.42, 0.2), 0.6 + 0.2 * sin(t * 1.5))
 		"wound":                                           # sparks up out of the cracks
 			for i in range(10):
 				var k := fposmod(t * (0.2 + 0.1 * _toss(i, 1)) + _toss(i, 2), 1.0)

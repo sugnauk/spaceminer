@@ -1,0 +1,17 @@
+{
+ "name": "vx_dp_squat_flesh_0_x",
+ "voxel": 1.5,
+ "w": 70,
+ "h": 58,
+ "pad": 1,
+ "depth": 15,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  0.0,
+  0.0,
+  20.0
+ ],
+ "true_shade": true
+}

@@ -1,0 +1,17 @@
+{
+ "name": "vx_dp_squat_hand",
+ "voxel": 1.5,
+ "w": 186,
+ "h": 114,
+ "pad": 1,
+ "depth": 83,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  -75.0,
+  -4.0,
+  40.0
+ ],
+ "true_shade": true
+}

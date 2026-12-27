@@ -1,0 +1,17 @@
+{
+ "name": "vx_dp_squat_sarm",
+ "voxel": 1.5,
+ "w": 76,
+ "h": 52,
+ "pad": 1,
+ "depth": 44,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  -23.0,
+  -1.0,
+  17.0
+ ],
+ "true_shade": true
+}
