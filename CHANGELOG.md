@@ -2,6 +2,19 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.386.0 (2026-12-27)
+
+- Vending machines work: buy a cold can or a hot cup and drink it as you walk
+- Food stalls and carts in stations and cities serve you a bite on the spot
+- Sit down on benches, chairs and stools, with your drink if you have one
+- The great centrepieces of the stations, criminal bases, motherships and war bases are rebuilt with twice the detail and calmer colours, from Concord Prime's planet clock and Highbank's vault door to the Vharr resin fountain and the Last Call's carousel
+- The buildings on your planet claim are rebuilt in finer blocks, from the ore drill and silo to the refinery, garage and drug lab.
+- Every thrown grenade now looks like the one you bought, in finer blocks.
+- The mirrors, cubes, crystals and consoles of the laser puzzles are finer and easier to read.
+- The Fermata's garden has real leaves and petals, and her great lamp is leaded glass in a gold frame.
+- The Works, the Trade House and the Gatehouse are rebuilt in finer blocks: the forge, cranes, silos, ore heap, hospital, harbour light and everything around them, open or shut down.
+- Caves, open pits, bunkers and the prison mine have finer rock floors and walls, concrete, cells, ore carts and floodlights.
+
 ## v0.385.0 (2026-12-27)
 
 - Peaceful animals now live in open space, each where it belongs: star whales, garden turtles, leaf dragons and painted cuttlefish.
