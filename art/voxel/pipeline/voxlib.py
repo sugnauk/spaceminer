@@ -1438,6 +1438,7 @@ BOOKS = {
         ("ored", "#3e566c", 0, 0),
         ("rug3", "#2a1030", 0, 0),
         ("night", "#3a1f5c", 0.35, 0),
+    ],
     # the Old Ram (giant_oldram.py): scarred blue-black hide, old bone, its
     # cold light, and what whalers left in it
     "oldram": [

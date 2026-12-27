@@ -977,7 +977,7 @@ func _m_breach(dt: float):
 		2:                                               # it comes: you see it now
 			d.rumble(2.4)
 			swim(dt, Vector3(0, 0, 1), 1500.0, 0.0, 1500.0)
-			jaw_to = 1.0
+			jaw_to = 0.0
 			if fposmod(mt, 0.07) < dt:
 				chip(v3((told.at as Vector2) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(20, 180), -80), Vector3(0, 0, rng.randf_range(160, 460)), 0.6, 3)
 			if head.z > -70.0:
@@ -1329,6 +1329,14 @@ func lamps(v):
 		h.lamp(at, 360.0, TEAL, 0.9 * brow)
 
 func draw_flat(ci: CanvasItem):
+	var df = g.dogfight
+	for i in range(df.b_pos.size()):                     # her heavy rounds, each with its tail
+		if df.b_own[i] == 0 and df.b_kind[i] == 1:
+			var a: Vector2 = df.b_pos[i]
+			var way: Vector2 = (df.b_vel[i] as Vector2).normalized()
+			ci.draw_line(a - way * 62.0, a, Color(1.0, 0.52, 0.16, 0.28), 17.0)
+			ci.draw_line(a - way * 46.0, a, Color(1.0, 0.70, 0.28, 0.80), 9.0)
+			ci.draw_line(a - way * 26.0, a + way * 5.0, Color(1.0, 0.97, 0.82), 5.0)
 	for s in rings:
 		var r := float(s.r)
 		var c: Vector2 = (s.c as Vector2) + h.at
