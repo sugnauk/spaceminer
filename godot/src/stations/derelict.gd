@@ -4557,8 +4557,7 @@ func draw_fx():
 	SiteFinale.draw_fx(self)
 	if life is SiteLife:
 		life.fx()
-	if (player.aim or (player.get("stance", false) and stats().get("laser", false))) and not dead:
-		fx_node.draw_line(player.p + lift + aim * 14.0, player.p + lift + aim * (140.0 if not stats().get("laser", false) else 320.0), Color(1.0, 0.3, 0.2, 0.35), 1.0)
+	draw_aim(lift)
 	for e in enemies:
 		if not e.dead and not e.has("duel") and not e.get("surrendered", false) and (e.boss or e.get("rival", false) and e.get("turned", false) or float(e.hp) < float(e.max_hp)) and visible_at(e.p, 20.0):
 			var top: Vector2 = e.p + Vector2(-10, -40.0 * vox.view_tan - 6.0)
@@ -4763,6 +4762,17 @@ func draw_scatter(m: Vector2):
 		var c := PI * 0.5 * i
 		hud.draw_arc(m, r, c - 0.42, c + 0.42, 16, Color(0, 0, 0, 0.45), 5.0)
 		hud.draw_arc(m, r, c - 0.4, c + 0.4, 16, Color(1, 1, 1, 0.85), 2.5)
+
+## Your aim, a red line from the muzzle to your crosshair; a laser goes on along
+## your line of fire. lift: from the floor under you to gun height, on the screen.
+func draw_aim(lift: Vector2):
+	var laser: bool = stats().get("laser", false)
+	if dead or not (player.aim or player.get("stance", false) and laser):
+		return
+	var far := 320.0 if laser else 140.0
+	if not laser and g.controls.device != "pad" and not g.touch:
+		far = clampf((mouse_room() - player.p).dot(aim), 45.0, far)
+	fx_node.draw_line(gfx.muzzle_at(), player.p + lift + aim * far, Color(1.0, 0.3, 0.2, 0.35 * (float(player.get("sights", 1.0)) if player.aim else 1.0)), 1.0)
 
 ## On a pad or touch, with no crosshair: the edges of that spread, from the gun.
 func draw_cone(lift: Vector2):

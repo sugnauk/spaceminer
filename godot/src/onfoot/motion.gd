@@ -1,6 +1,6 @@
 extends RefCounted
 ## Which of your moves is playing, and the way from one into the next: the run,
-## the slide, pulling up short at a wall. Each is a pose for every moment
+## the slide, the assault walk (glide.gd), pulling up short at a wall. Each is a pose for every moment
 ## (moves.gd) that rig.gd puts your joints in. Looks only: how fast and how far
 ## you go is rolls.gd's and skid.gd's, who say what you are doing with play()
 ## every frame. With nothing to play you walk and stand as ever (pose()
@@ -13,7 +13,7 @@ const Rig := preload("res://src/onfoot/rig.gd")
 const Hits := preload("res://src/onfoot/hit_moves.gd")
 
 ## How long the way into each takes, s. "" is back to your ordinary walk.
-const KINDS := {"": 0.14, "run": 0.13, "slide": 0.05, "kick": 0.045, "wall": 0.04}
+const KINDS := {"": 0.14, "run": 0.13, "glide": 0.12, "slide": 0.05, "kick": 0.045, "wall": 0.04}
 const WALL_T := 0.34
 const BANK := 0.055              # how far you lean into a turn, for every radian a second
 const TWIST := 1.25              # as far as your chest turns from your hips; past it they come round
@@ -29,19 +29,22 @@ var from := {}
 var now := {}
 var twist := 0.0                 # your chest is turned this far from the way you go
 var bank := 0.0
+var tread := {}                  # the assault walk: glide.gd's pose this frame, from your aim
 var way := 0.0                   # the way you go
 var t := -9.0
 var wall_t := 0.0
 var hit_t := 9.0                 # since your slide met somebody, s
 var hit_k := 1.0
 
-func _start(to: String):
+func _start(to: String, dir: float):
 	from = now if not now.is_empty() else Moves.walk(walk, moving)
+	if (kind == "glide") != (to == "glide"):       # its feet go by your aim, the others by the way you go
+		from = Moves.turned(from, angle_difference(dir, way))
 	kind = to
 	k = 0.0
 
 ## Every frame: what you are doing now, dt after the last. how: "", "run" or
-## "slide"; at: how far through it, 0..1, or for a run how far you ran, world
+## "slide", or "glide" with its pose in tread; at: how far through it, 0..1, or for a run how far you ran, world
 ## units; dir: which way you go; aim: which way your chest faces (INF: the same).
 func play(how: String, at: float, dir: float, dt: float, aim := INF):
 	hit_t += dt
@@ -53,13 +56,13 @@ func play(how: String, at: float, dir: float, dt: float, aim := INF):
 		else:
 			wall_t = 0.0
 	if how != kind or how in ["slide", "kick"] and at < u - 0.3:
-		_start(how)
+		_start(how, dir)
 		if how == "slide":
 			flip = not flip
 	u = at / Moves.RUN_STRIDE if how == "run" else at
 	k = minf(1.0, k + dt / float(KINDS[how]))
 	if dt > 0.0:
-		bank = lerpf(bank, clampf(angle_difference(way, dir) / dt * BANK, -0.32, 0.32) if how != "" else 0.0, minf(1.0, dt * 9.0))
+		bank = lerpf(bank, clampf(angle_difference(way, dir) / dt * BANK, -0.32, 0.32) if how in ["run", "slide"] else 0.0, minf(1.0, dt * 9.0))
 	way = dir
 	twist = angle_difference(dir, aim) if aim != INF else 0.0
 	if how == "" and k >= 1.0:
@@ -69,6 +72,8 @@ func play(how: String, at: float, dir: float, dt: float, aim := INF):
 	match how:
 		"run":
 			q = Moves.run(u, gun)
+		"glide":
+			q = tread
 		"slide":
 			q = Moves.slide(u)
 			if flip:
