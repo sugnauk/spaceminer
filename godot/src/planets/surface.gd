@@ -30,6 +30,7 @@ const Carriage := preload("res://src/stations/carriage.gd")
 const WildDepth := preload("res://src/planets/wild_depth.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
 const Flora := preload("res://src/planets/flora.gd")
+const Meadow := preload("res://src/planets/meadow.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
 const AdGiants := preload("res://src/art/ad_giants.gd")
 const Wonders := preload("res://src/art/wonders.gd")
@@ -129,6 +130,7 @@ var traffic: Array = []           # v0.94 city spaceport: ships landing, parked,
 var depth = null                  # cast shadows and what moves: city streets (city_depth.gd), every other site (wild_depth.gd)
 var flora = null                  # what grows here (flora.gd)
 var duel_zoom := 1.0
+var meadow = null                 # a field of flowers in the wind (meadow.gd)
 var giant = null                  # a giant beast's hunt (giants/giant_hunt.gd)
 var survey = null                 # a field survey's marks (survey.gd)
 var water = null                  # rivers, streams and puddles: what they mirror, who wades in them (art/liquid.gd)
@@ -278,6 +280,8 @@ func setup(game, o := {}):
 	if bool(map.get("whole", false)):
 		_file_props()
 	flora.build()
+	if map.has("meadow"):
+		meadow = Meadow.new(self, low)
 	water = Liquid.new(self)
 	terrain.liquid = water.mat
 	if str(map.kind) != "city" and not giant_job():
@@ -323,6 +327,8 @@ func setup(game, o := {}):
 		_small_finds()
 	floor_layer = terrain           # the parent's bake hook is ours now
 	world.add_child(vox)
+	if meadow != null:
+		world.add_child(meadow.over)
 	fx_node = Node2D.new()
 	fx_node.draw.connect(draw_fx)
 	world.add_child(fx_node)
@@ -785,6 +791,10 @@ const MISSION_LOOKS := {
 	"den_wood": {"sun_dir": Vector3(-0.66, 0.34, 0.67), "sun_col": Color(1.0, 0.88, 0.62), "sun_power": 0.86, "amb_col": Color(0.17, 0.22, 0.20),
 		"fill_col": Color(0.26, 0.34, 0.30), "rim_col": Color(1.0, 0.86, 0.5), "zenith": Color(0.12, 0.22, 0.24), "haze": Color(0.62, 0.72, 0.5),
 		"ranges": Color(0.16, 0.26, 0.2), "fog": Color(0.55, 0.68, 0.48, 0.5), "lamp": Color(1.0, 0.68, 0.34), "lamp_k": 0.95, "lamp_r": 150.0},
+	# ... and the giant stag's: the last blue of the evening, so its own light is the brightest thing there
+	"den_meadow": {"sun_dir": Vector3(-0.62, 0.30, 0.72), "sun_col": Color(0.96, 0.88, 1.0), "sun_power": 0.72, "amb_col": Color(0.20, 0.20, 0.29),
+		"fill_col": Color(0.31, 0.29, 0.42), "rim_col": Color(0.74, 0.70, 1.0), "zenith": Color(0.07, 0.07, 0.2), "haze": Color(0.40, 0.33, 0.62),
+		"ranges": Color(0.15, 0.13, 0.28), "fog": Color(0.38, 0.32, 0.62, 0.5), "lamp": Color(1.0, 0.68, 0.40), "lamp_k": 1.0, "lamp_r": 150.0},
 	"camp": {"sun_dir": Vector3(-0.86, 0.12, 0.5), "sun_col": Color(1.0, 0.56, 0.32), "sun_power": 0.55, "amb_col": Color(0.12, 0.1, 0.16),
 		"fill_col": Color(0.25, 0.2, 0.28), "rim_col": Color(1.0, 0.5, 0.25), "zenith": Color(0.16, 0.12, 0.3), "haze": Color(0.95, 0.52, 0.3),
 		"ranges": Color(0.3, 0.2, 0.25), "fog": Color(0.9, 0.5, 0.3, 0.4), "lamp": Color(1.0, 0.55, 0.2), "lamp_k": 1.0, "lamp_r": 170.0},
@@ -832,6 +842,8 @@ func mission_look(lk: Dictionary):
 		kind = "den_lava"
 	elif kind == "den" and str(map.get("beast", "")) == "stilt":
 		kind = "den_wood"
+	elif kind == "den" and str(map.get("beast", "")) == "stag":
+		kind = "den_meadow"
 	var ml: Dictionary = MISSION_LOOKS.get(kind, {})
 	if ml.is_empty():
 		return
@@ -1635,6 +1647,8 @@ func _process(dt: float):
 		fun.step(dt)
 	if tracks != null:
 		tracks.step(dt)
+	if meadow != null:
+		meadow.step()
 	if giant != null:
 		giant.step(dt)
 	if not calm:
@@ -1834,6 +1848,8 @@ func wild_melee(r := float(MELEE.r), arc := float(MELEE.arc), dmg := float(MELEE
 	return super(r, arc, dmg)
 
 func wild_blast(p: Vector2, r: float, dmg: float):
+	if meadow != null:
+		meadow.struck(p, r)
 	if giant != null:
 		giant.blast(p, r, dmg)
 	super(p, r, dmg)
@@ -2651,6 +2667,8 @@ func draw_room(v):
 	if dealer != null:
 		dealer.draw(v)
 	flora.draw(v)
+	if meadow != null:
+		meadow.draw(v)
 	fauna.draw(v)
 	if pets != null:
 		pets.draw(v)

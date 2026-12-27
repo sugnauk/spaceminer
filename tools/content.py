@@ -776,7 +776,8 @@ HUNT_VALUE = {"hide":60, "pelt":110, "chitin":90, "horn":80, "gland":120, "meat"
               "kr_hook":3200, "kr_crown":2600, "kr_fin":2400, "kr_eye":3400, "kr_ink":1800,
               "sr_vein":3000, "sr_sting":3200, "sr_scoop":2600, "sr_spark":1900,
               "vc_crusher":2900, "vc_cutter":2700, "vc_slab":3000, "vc_eye":2400, "vc_heart":1800,
-              "sw_shank":2700, "sw_point":2600, "sw_burl":2900, "sw_amber":1700}
+              "sw_shank":2700, "sw_point":2600, "sw_burl":2900, "sw_amber":1700,
+              "gs_brow":2300, "gs_hide":2500, "gs_ruff":2100, "gs_palm":3100, "gs_light":1700}
 # Everyone knows these. item: suit:<slot>:<set> (suits.gd, personal.gd) or
 # medpen; ref: its shop price, 0 when it is never sold.
 CRAFT_HIDES = [

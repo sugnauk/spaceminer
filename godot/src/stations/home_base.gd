@@ -987,7 +987,7 @@ func build_hub(r: Dictionary, berth: Dictionary):
 const ARM_WALL_X := [8.0, 13.3, 2.1, 20.1]       # columns 15 to 18 are the cargo bay's doorway
 const ARM_BOARD_X := [10.55, 13.5, 7.6, 20.1]     # each board after the first takes a wall's place
 const ARM_MID := 11.0
-const HEAD_AT := [Vector2(4.7, 5.0), Vector2(17.4, 5.3), Vector2(1.8, 3.9), Vector2(20.3, 5.3), Vector2(6.0, 7.0), Vector2(13.6, 7.0)]
+const HEAD_AT := [Vector2(4.7, 5.0), Vector2(17.4, 5.3), Vector2(1.8, 3.9), Vector2(20.3, 5.3), Vector2(6.0, 7.0), Vector2(13.6, 7.0), Vector2(20.7, 7.1)]
 var head_spots: Array = []      # [pos, order, giants.gd head]
 func build_hall(r: Dictionary):
 	arm_room = r

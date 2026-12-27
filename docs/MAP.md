@@ -162,6 +162,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `giant_ray_spotted` (the Spotted eagle ray: its body, whip tail, falling star)
 - `old_stand` (the Stiltwalker's wood: the wall of trunks and its gate, the loggers' crawler, saw shed, log road, lamp)
 - `giant_stilt` (the Stiltwalker: a spider of wound roots in loose parts, the boughs and leaves of its crown, the great trees of its wood)
+- `giant_stag` (the Lantern stag in loose parts: body, neck, head, legs, two antlers)
+- `stag_meadow` (the flowers of its meadow), `stag_ground` (its great trees and their crowns, the rival's antlers, its tracks and rubbed tree, clods of earth)
 - `giant_crab` (the Volcano crab: shell, slabs of its volcano, legs, two claws, basalt columns, lava bombs)
 - `voxlib` `BOOKS` (32 own colours per giant beast, and for the nest and the bosses)
 - `singing_relay` (Act 2: the Vharr's relay in the desert, its throats and song shard)
@@ -564,6 +566,9 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - stone_ray (the Stone stingray, the Storm ray of the iron scrub: its stabbing tail and its drop)
 - spotted_ray (the Spotted eagle ray, the Storm ray of the crystal gardens: falling stars, and going dark)
 - stiltwalker + stilt_body (the Stiltwalker, in the woods: asleep it is a tree)
+- stag + stag_body (the Lantern stag, in the glowing wilds); stills `godot/tools/stag_shot.gd` (the animal), `stag_fight_shot.gd` (moments of the fight)
+- `planets/meadow` (its field of flowers, blown by one wind; shaders `meadow`, `petals`, `stag_light`); stills `godot/tools/meadow_shot.gd`
+- `planets/pressed` (plants laid flat by something big or by you, and waves of wind; shader part `pressed.gdshaderinc`)
 - volcano_crab + crab_body + lava_lake (the Volcano crab and the lava it lives in)
 - learned (attack orders, dodges and openings for giants, as in the boss fights)
 - survey (field surveys: record plants, animals, clues)

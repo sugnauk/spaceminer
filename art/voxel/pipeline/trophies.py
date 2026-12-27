@@ -5,7 +5,7 @@
     python3 art/voxel/pipeline/trophies.py /tmp/poses [names...] [--fast]
 
   vx_gb_trophy_stand, _gold   the stand, and the one for an Elite kill
-  vx_gb_trophy_<kind>         (six of the planets, nine of space) the whole beast in small, in a scene of its country
+  vx_gb_trophy_<kind>         (seven of the planets, nine of space) the whole beast in small, in a scene of its country
                               that fills the stand's top; its water and lava move
   vx_gb_toy_<bit>             what drifts through the scenes (BITS)
 
@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
+from scipy.ndimage import distance_transform_edt  # noqa: E402
 
 import voxlib  # noqa: E402
 from finer import V, noise3  # noqa: E402
@@ -34,6 +35,7 @@ CELL = 0.4                     # a figure's cells, in voxels
 WORLD = 1.5                    # units of the game to a voxel (voxel.gd VOXEL)
 LOOKS = 3                      # looks into a cell each way
 _parts = {}
+_skins = {}
 
 
 def part(name):
@@ -47,6 +49,17 @@ def part(name):
         g = np.where(g[..., 3] > 0, g[..., 0], 0).transpose(2, 0, 1)[pad:w - pad, pad:h - pad]
         _parts[name] = (g, float(man.get("fine", 1.0)), int(a[0, 0, 3]))
     return _parts[name]
+
+
+def skin(name):
+    """The same grid with all its inside in the colours of its skin: small as a toy, a dark core shows through a painted hide."""
+    if name not in _skins:
+        src = part(name)[0]
+        p = np.pad(src, 1) > 0
+        deep = p[1:-1, 1:-1, 1:-1] & p[:-2, 1:-1, 1:-1] & p[2:, 1:-1, 1:-1] & p[1:-1, :-2, 1:-1] & p[1:-1, 2:, 1:-1] & p[1:-1, 1:-1, :-2] & p[1:-1, 1:-1, 2:]
+        at = distance_transform_edt((src == 0) | deep, return_distances=False, return_indices=True)
+        _skins[name] = np.where(deep, src[tuple(at)], src)
+    return _skins[name]
 
 
 def rim(x, y, half=(23.6, 16.6), r=3.6):
@@ -91,6 +104,7 @@ class Figure:
         self.mid = np.array([mid[0], mid[1], 0.0])
         self.book = 0
         self.beast = None                                      # what the beast itself fills
+        self.skinned = False                                   # whether its parts are looked at skin only (skin())
         self.clear = {}                                        # {model: materials of it that are glass: left out, so you see in}
 
     def axes(self):
@@ -111,6 +125,8 @@ class Figure:
         if book:
             assert self.book in (0, book), "two books of colours in one figure"
             self.book = book
+        if self.skinned:
+            src = skin(name)
         at = (np.asarray(at, float) - self.mid) * self.k + (0, 0, self.ground)
         b = np.stack([bx, by, bz], 1) * self.k
         size = np.array(src.shape) * cell
@@ -509,6 +525,61 @@ def foot_of(f, x, y):
     return float(f.top[int((x + f.half[0]) / CELL), int((y + f.half[1]) / CELL), 0])
 
 
+def stag(pose):
+    """On a rise in its meadow, dark blue-green grass under it so that it shines, flowers in drifts along the edges, and one
+    of the old trees behind it. Its colours are its own book's, so the country is made of those and the common ones."""
+    f = Figure(0.169, (112, 92, 100), (12, -4), 7.4)
+    f.skinned = True
+    f.pose(pose)
+    X, Y, Z = f.grid()
+    hide = f.on(*("st_c%d" % i for i in range(7)), "st_v0", "st_v1", "st_v2", "st_v3", "st_rose")
+    tone = noise3(f.g.shape, 7, 85) + (Z - 24) * 0.012        # at this size its coat is few tones, and lighter than life
+    for low, mat in ((-9, "st_c5"), (0.42, "st_c6"), (0.66, "st_c7")):
+        f.g[hide & (tone > low)] = V.M[mat]
+    f.g[hide & (noise3(f.g.shape, 9, 86) > 0.68)] = V.M["st_b1"]
+    coat = np.stack(np.nonzero(np.isin(f.g, [V.M[q] for q in ("st_c3", "st_c4", "st_c5", "st_c6", "st_v2", "st_v3", "st_rose")]) & (Z > 21) & (Z < 34) & (X < 4)), 1)
+    rng, dots = np.random.default_rng(82), []
+    for i in rng.permutation(coat):                          # its spots, fewer and larger than life
+        if all(np.hypot(*((i - q)[[0, 2]])) > 7.5 or abs(i[1] - q[1]) > 16 for q in dots):
+            dots.append(i)
+            q = i * CELL + CELL / 2 - f.half
+            f.g[(f.g > 0) & (np.sqrt((X - q[0]) ** 2 + (Y - q[1]) ** 2 + (Z - q[2]) ** 2) < rng.uniform(0.55, 0.9))] = V.M["st_p3"]
+
+    def rise(x, y, n, q):
+        return 6.2 + 0.8 * n + 0.4 * (q > 0.6) + bump(x, y, (0, -2), 1.0, 9) + bump(x, y, (-17, -13), 4.0, 6) + bump(x, y, (21, -14), 2.0, 5)
+    f.land(rise, ("glass", "pine2", "corv_navy2"), ((1.6, "st_c0", "st_v0"), (4.0, "st_v0", "st_c0"), (99, "st_c0", "st_v1")), 81)
+
+    def foot(x, y):
+        return float(f.top[int((x + f.half[0]) / CELL), int((y + f.half[1]) / CELL), 0]) - 0.5
+    tx, ty = -17.6, -11.4
+    f.spike(tx, ty, 22, 2.6, ("st_v1", "st_v2", "st_v0"), 170, (0.06, 0), foot(tx, ty), 2.6)
+    rng = np.random.default_rng(83)
+    up, n = foot(tx, ty) + 15, noise3(f.g.shape, 2.2, 84)
+    tones = ("st_v2", "st_v3", "st_b2", "st_rose")
+    for k in range(9):                                       # its crown: clouds of blossom, and tassels hanging out of them
+        a = k * math.tau / 8
+        x, y, z, r = (tx, ty, up + 4.4, 3.4) if k == 8 else (tx + math.cos(a) * 3.6, ty + math.sin(a) * 2.6, up + rng.uniform(0, 2.4), rng.uniform(2.1, 2.9))
+        on = (np.sqrt((X - x) ** 2 + (Y - y) ** 2 + ((Z - z) * 1.25) ** 2) < r * (0.72 + 0.5 * n)) & (f.edge < -0.2) & ~f.beast
+        f.g[on] = V.M["st_v2"]
+        f.g[on & (n > 0.5)] = V.M["st_v3"]
+        f.g[on & (n > 0.64)] = V.M["st_b2"]
+        for i in range(3):
+            b, long = a + rng.uniform(-0.5, 0.5), rng.uniform(2.4, 5.0)
+            hx, hy = x + math.cos(b) * r * 0.6, y + math.sin(b) * r * 0.6
+            on = (np.hypot(X - hx, Y - hy) < 0.75 * np.clip((Z - z + long + 1) / 2.0, 0, 1)) & (Z < z) & (Z > z - long - 1) & (f.edge < -0.2) & (f.g == 0)
+            f.g[on] = V.M[tones[(k + i) % 4]]
+    for k in range(260):                                     # and the flowers, low, thick at the edges and none at its feet
+        x, y = rng.uniform(-23, 23), rng.uniform(-16, 16)
+        i, j = int((x + f.half[0]) / CELL), int((y + f.half[1]) / CELL)
+        if f.edge[i, j, 0] > -0.7 or f.edge[i, j, 0] < -5.5 - 2.5 * math.sin(x * 0.5 + y * 0.3) or y < 0 and abs(x) < 17:
+            continue
+        z, h = float(f.top[i, j, 0]), rng.uniform(0.6, 1.5)
+        c = (("st_b4", "st_g4"), ("st_v3", "st_b2"), ("st_rose", "st_b3"), ("st_c5", "st_c7"))[int(2 + 2 * math.sin(x * 0.23 + 1.3 * math.sin(y * 0.3))) % 4]
+        f.fill((np.hypot(X - x, Y - y) < 0.3) & (Z >= z - 0.6) & (Z < z + h), "st_c4")
+        f.fill(np.sqrt((X - x) ** 2 + (Y - y) ** 2 + ((Z - z - h) * 1.4) ** 2) < rng.uniform(0.5, 0.85), c[k % 2])
+    return f.done()
+
+
 def moon(pose):
     """The Moon worm out of its own moon: a grey plain of craters, the hole it
     broke, and the blue crystals it eats, that go on down in the cut sides."""
@@ -849,7 +920,7 @@ def bits(name):
 
 
 BITS = ["snow", "sand", "ember", "leaf", "firefly", "smoke0", "smoke1", "smoke2", "mist0", "mist1", "mist2", "bird0", "bird1", "bolt0", "bolt1"]
-FIGURES = {"kraken": kraken, "worm": worm, "hill": hill, "ray": ray, "spotted": spotted, "crab": crab, "stilt": stilt,
+FIGURES = {"kraken": kraken, "worm": worm, "hill": hill, "ray": ray, "spotted": spotted, "crab": crab, "stilt": stilt, "stag": stag,
            "moon": moon, "nebula": nebula, "ring": ring, "storm": storm, "hole": hole, "sun": sun, "grave": grave, "wound": wound, "ram": ram}
 
 
