@@ -19,6 +19,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `nature` (trees, bushes, boulders, ore)
 - `flora` (plants of every biome, city planting)
 - `fauna` (animals)
+- `armour_blocks` (makes a model that the game draws smaller come out in the same blocks as armour; used by `fauna`, `pets`, `small_animals`)
 - `small_animals` (`vx_an_*`: the 19 small peaceful animals of every place, a pig's wallow, and the dead of cats, dogs, hens and birds)
 - `burrows` (`vx_bu_*`: where the wild animals live: burrows, clay mounds, nests, lairs of rock)
 - `terrain` (landing-zone buildings)
