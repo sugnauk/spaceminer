@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.388.1 (2026-12-27)
+
+- The game is a much smaller download in the browser: 306 MB down to 233, with every ship, station and creature looking the same.
+- Going to another planet no longer freezes the game for a moment while it looks up what to load, and new models appear with less of a hitch.
+- Station hangars no longer load every ship that might call there, only the ones you see, so they need less graphics memory in the browser.
+
 ## v0.388.0 (2026-12-27)
 
 - The murals of the bosses and giants you beat are built in blocks now, like the adverts beside them, each with the place where it happened.
