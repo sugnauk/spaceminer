@@ -287,7 +287,7 @@ var brood = Brood.new(self)          # the Vharr's own soldiers (brood.gd)
 var robots = FoeRobots.new(self)     # old security machines (foe_robots.gd)
 var wreckers = FoeWreckers.new(self)   # the Wreckers' specialists (foe_wreckers.gd)
 var company = FoeCompany.new(self)   # company security's specialists (foe_company.gd)
-var rolls = Rolls.new(self)          # the dodge roll: how far, how safe, what a close one pays (rolls.gd)
+var rolls = Rolls.new(self)          # the slide: how far, how safe, what a close one pays (rolls.gd)
 var duel = Duel.new(self)            # a boss you have to learn (duel.gd)
 var gfx = GunFx.new(self)   # each gun's own blast, round, hit and handling (gun_fx.gd)
 var tricks = GunTricks.new(self)   # what each gun of yours can do (gun_tricks.gd)
@@ -1181,6 +1181,9 @@ func step_player(dt: float):
 	player.stick_aim = stick.length() > 0.2
 	if rolls.busy():
 		p = rolls.move(p, dt)
+		# as below: with no aim of your own, you aim the way you go
+		if bot == null and (g.controls.device == "pad" or g.touch) and stick.length() <= 0.2:
+			aim = player.roll_dir
 	else:
 		player.moving = dir.length() > 0.02
 		if player.moving:
@@ -1205,8 +1208,8 @@ func step_player(dt: float):
 				aim = raw.normalized()
 		player.stance = in_stance()
 		player.face = face_toward(float(player.face), dir, dt)
-		if g.ui.touch_ctrl.fire_held() and not g.smoke and not g.controls.ui_captures_any():
-			fire()
+	if g.ui.touch_ctrl.fire_held() and not g.smoke and not g.controls.ui_captures_any():
+		fire()
 	player.p = p
 	step_stamina(dt)
 	g.boosts.step(dt, self)
@@ -1236,7 +1239,7 @@ func spend_dodge(cost: float) -> bool:
 	if float(player.stam) < cost:
 		if t - float(player.get("stam_warn", -9.0)) > 1.5:
 			player.stam_warn = t
-			g.notify("Too winded to roll: let your stamina come back", Color("#ffb347"))
+			g.notify("Too winded to slide: let your stamina come back", Color("#ffb347"))
 		return false
 	player.stam = float(player.stam) - cost
 	player.stam_t = t
@@ -1338,7 +1341,7 @@ func player_pose() -> String:
 
 func player_bob(pose: String) -> float:
 	if rolls.busy():
-		return acts.Tumble.lift(acts.rolled())
+		return acts.Tumble.lift(acts.rolled(), rolls.on)
 	if pose.begins_with("act:"):
 		return (Gait.bounce(float(player.walk), true, 0.5) if player.moving and not pair.flying_high() else 0.0) + might.lift() + pair.lift()
 	if pose in ["aim", "low", "idle"]:
@@ -1400,6 +1403,15 @@ func _unhandled_input(e: InputEvent):
 					swapped()
 				break
 
+## How your hands are in a slide: your gun up or low, or "" with none out.
+func slide_arms() -> String:
+	if pair.out or might.busy():
+		return ""
+	var big := str(stats().get("hold", "rifle")) == "rifle"
+	if in_stance():
+		return "rifle" if big else "aim"
+	return ("low" if big else "lowp") if gun_out() else ""
+
 ## A fight you learn, where every close dodge slows time.
 func quick_rolls() -> bool:
 	return duel.live()
@@ -1412,7 +1424,7 @@ func roll():
 		return
 	if SiteOffer.laden(self):
 		return
-	if not spend_dodge(g.personal.ROLL_STAMINA):
+	if not rolls.at_ease() and not spend_dodge(g.personal.ROLL_STAMINA):
 		return
 	var dir: Vector2 = g.controls.move_vector() if bot == null or not quick_rolls() else bot.move_dir
 	rolls.begin(dir.normalized() if dir.length() > 0.1 else aim)
@@ -1516,12 +1528,10 @@ func step_gun(gs: Dictionary, dt: float):
 ## rounds burst_gap apart then waits; the LMG spins up from rate0 to rate
 ## over spin_t of held fire; a charge gun's capacitor fills between shots.
 func fire() -> bool:
-	if rolls.busy():
-		return false
 	if pair.out:
-		return pair.attack()
+		return not rolls.busy() and pair.attack()
 	if might.busy():
-		return might.attack()
+		return not rolls.busy() and might.attack()
 	var may: bool = tricks.pull(stats())
 	player.pull_t = t
 	if float(player.cool) > 0.0 or float(player.reload) > 0.0 or int(player.get("burst_left", 0)) > 0 or not may:
@@ -1565,6 +1575,8 @@ func shoot(gs: Dictionary):
 		charged = clampf(idle / float(gs.charge), 0.0, 1.0)
 		dmg *= 1.0 + float(gs.get("charge_k", 1.0)) * charged
 	player.last_shot = t
+	if rolls.busy():
+		rolls.face = aim.angle()      # round at once: the shot leaves your gun, not your back
 	# up against a wall or a crate the muzzle is inside it: fire from the body
 	var reach := 22.0 if str(gs.get("hold", "rifle")) == "rifle" else 14.0
 	var muzzle: Vector2 = player.p + aim * reach
@@ -4584,7 +4596,7 @@ func hud_tiles() -> Array:
 	var out: Array = [
 		{"icon": "grenade", "name": "Grenade" if g.boosts.nade() == "frag" else g.boosts.nade_name(g.boosts.nade()).get_slice(" ", 0), "col": Color("#8fe07a") if g.boosts.nade() == "frag" else Color(str(g.boosts.ITEMS[g.boosts.nade()].col)), "key": c.label("grenade"), "count": str(n), "dim": n <= 0},
 		{"icon": "melee", "name": "Strike", "col": Style.CYAN, "key": c.label("melee"), "cd": snappedf(melee_cd / float(MELEE.cd), 0.1)},
-		{"icon": "roll", "name": "Roll", "col": Style.CYAN, "key": c.label("roll"), "cd": snappedf(clampf(float(player.roll_cd) / rolls.whole(), 0.0, 1.0), 0.1), "dim": stam < g.personal.ROLL_STAMINA}]
+		{"icon": "slide", "name": "Slide", "col": Style.CYAN, "key": c.label("roll"), "cd": snappedf(clampf(float(player.roll_cd) / rolls.whole(), 0.0, 1.0), 0.1), "dim": stam < g.personal.ROLL_STAMINA}]
 	if pair.key != "":
 		out.remove_at(1)
 		out.append_array(pair.tiles())

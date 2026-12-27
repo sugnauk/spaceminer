@@ -1,11 +1,12 @@
 {
  "name": "vx_ld_plates_0",
  "voxel": 1.5,
- "w": 94,
- "h": 36,
+ "w": 180,
+ "h": 58,
  "pad": 1,
- "depth": 44,
+ "depth": 73,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

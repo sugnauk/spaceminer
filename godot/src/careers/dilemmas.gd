@@ -57,7 +57,7 @@ const TABLE := {
 		"take": {"label": "Let them go", "stand": -1.0, "terms": [[true, "Pirates leave you alone in this system for a while"], [false, "A little standing lost"]], "say": "We'll remember this. All of us will."}},
 	"hurt": {"types": ["rescue", "hostage"], "surface": ["rescue"], "not": [],
 		"ask": ["It's my leg. I can't walk on it. Go, get the others out.", "I'm not going to make it on my own feet. Sorry. You'd better leave me."],
-		"keep": {"label": "Carry them", "extra": 0.15, "needs": true, "stand": 2.0, "terms": [[true, "15% more pay and standing if they get out"], [false, "You're slow, can't roll, and only a pistol shoots straight"]], "say": "You're mad. Thank you."},
+		"keep": {"label": "Carry them", "extra": 0.15, "needs": true, "stand": 2.0, "terms": [[true, "15% more pay and standing if they get out"], [false, "You're slow, can't slide, and only a pistol shoots straight"]], "say": "You're mad. Thank you."},
 		"take": {"label": "Give them a medpen", "stand": 1.0, "terms": [[true, "Everyone walks, and you stay fast"], [false, "Costs one medpen"]], "say": "Oh, that's better. Right. I can run."}},
 	"poison": {"types": ["core"], "surface": [], "not": [],
 		"ask": ["Don't hand that core over. It proves they poisoned our water and kept the tests. Two hundred people are sick. Send it to us.", "You're holding the only proof of what they put in our wells. We can't pay much. Please, send it here."],
