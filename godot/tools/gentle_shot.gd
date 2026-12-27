@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dev tool: the gentle animals of open space (flight/gentle.gd) in the running game.
 ##   xvfb-run godot --path godot --rendering-driver opengl3 --fixed-fps 60 -s res://tools/gentle_shot.gd -- out_dir animal[:zoom[:seconds]] ... --no-loading
-## animal: whale, turtle, dragon, cuttle; follow (a dragon leading you).
+## animal: whale, turtle, dragon, cuttle; follow (a dragon leading you); clean, escort (the turtle, a whale with small fish).
 var game: Node
 var frame := 0
 var out := ""
@@ -34,7 +34,7 @@ func _process(_dt: float) -> bool:
 		return false
 	RenderingServer.render_loop_enabled = n >= 7       # (needs --fixed-fps)
 	var q: PackedStringArray = str(shots[0]).split(":")
-	var k := "dragon" if q[0] == "follow" else q[0]
+	var k: String = {"follow": "dragon", "clean": "turtle", "escort": "whale"}.get(q[0], q[0])
 	var f = g.gentle
 	if n == 0:
 		for wi in range(g.db.planets.size()):
@@ -45,17 +45,31 @@ func _process(_dt: float) -> bool:
 				g.rocks.ensure(wi)
 				f.clear()
 				g.S.player = f.now(hs[0]) + {"whale": Vector2(60, 230), "turtle": Vector2(-190, 90), "dragon": Vector2(-250, 100), "cuttle": Vector2(-150, 120)}[k]
+				g.drifter.st().gone = str(g.drifter.where(wi).get("id", ""))      # they stay away from the Chain
+				g.drifter.clear()
 				g.S.velocity = Vector2.ZERO
 				g.S.facing = -0.6
 				g.rocks.rebuild(wi)
 				f.step(0.016)
 				f.still = 9.0
+				var fish: Array = []
+				if q[0] in ["clean", "escort"]:
+					for i in range(7):
+						fish.append(g.life.make("sprat" if i < 5 else "char", (f.groups.values()[0].list[0].p as Vector2) + Vector2.from_angle(i * 0.9) * 120.0))
+						fish[-1].t = 0.0
+					g.life.herds["shot"] = {"p": f.groups.values()[0].list[0].p, "list": fish, "giant": "", "water": "ice", "id": "shot", "met": true}
 				var secs := float(q[2]) if q.size() > 2 else 6.0
 				for i in range(int(secs * 60.0)):
 					g.S.play_time = float(g.S.play_time) + 1.0 / 60.0
 					if q[0] == "follow":
 						g.S.player = (f.groups.values()[0].list[0].p as Vector2) + Vector2(-210, 90)
 					f.step(1.0 / 60.0)
+					if not fish.is_empty():
+						g.life.herds["shot"].p = f.groups.values()[0].list[0].p
+						for one in fish:
+							if not one.has("friend"):
+								one.t = 0.0
+							g.life._live(g.life.herds["shot"], one, Vector2(-9000, 0), false, 1.0 / 60.0)
 				if k == "whale":
 					g.S.player = (f.groups.values().filter(func(e): return e.h.k == k)[0].list[0].p as Vector2) + Vector2(40, 210)
 				break

@@ -24,6 +24,8 @@ const PLACES := {
 	"cuttle": {"gas": 0.5, "toxic": 0.5, "volcanic": 0.45, "magnetic": 0.4, "anomalous": 0.4, "desert": 0.35, "metallic": 0.35, "ocean": 0.3},
 }
 const NAMES := {"whale": "Star whales", "turtle": "Garden turtle", "dragon": "Leaf dragon", "cuttle": "Painted cuttlefish"}
+const ONE := {"whale": "Star whale", "turtle": "Garden turtle", "dragon": "Leaf dragon", "cuttle": "Painted cuttlefish"}
+const REACH := 380.0
 const COLS := {"whale": Color("#7fe9ff"), "turtle": Color("#a8cc62"), "dragon": Color("#e8d27a"), "cuttle": Color("#ff9a7a")}
 const FIRST := {
 	"whale": "Star whales, a mother and her calf. Fly close behind them and their wake will carry you",
@@ -45,12 +47,26 @@ const SCRUB := 0.9                # s of your laser for each piece of it
 const ORE := 4
 const FINDS := ["amber", "geode", "pearl", "stormglass"]
 const LEAD := 950.0               # how far a dragon takes you
+const LIVES := {"whale": 1400.0, "turtle": 1100.0, "dragon": 380.0, "cuttle": 260.0}       # for a small ship's guns, as in space_life_data.gd
+const HALF := {"whale": Vector2(110, 26), "turtle": Vector2(48, 40), "dragon": Vector2(62, 45), "cuttle": Vector2(42, 24)}       # half its length and width
+const FLEE := {"whale": 130.0, "turtle": 75.0, "dragon": 170.0, "cuttle": 240.0}
+const BODY := {      # [item of loadout.gd LOOT, least, most], as from a grown one
+	"whale": [["meat", 5, 8], ["hide", 4, 6], ["lumen", 1, 2]],
+	"turtle": [["chitin", 5, 7], ["meat", 3, 5]],
+	"dragon": [["pelt", 2, 3], ["meat", 1, 2], ["gland", 1, 1]],
+	"cuttle": [["meat", 1, 3], ["gland", 1, 2], ["hide", 1, 1]],
+}
+const BACK := 7200.0               # s until there are as many again as before you hunted them
 const PARTS := {"head": Vector3(29, 0, -3), "fin": Vector3(24, -24, -4.5), "hind": Vector3(-29.5, -17, -4.5)}      # of the turtle, where they join the shell
 
 var g
 var store_key := "gentle"
 var groups := {}                  # home -> {h, list, and what they are at}
 var inks: Array = []              # {p, t, s}
+var bodies: Array = []            # {k, b, p, items, t}
+var quarry := {}                  # the one your guns are on
+var was_held := false
+var wi_was := -1
 var still := 0.0
 var wake := 0.0
 var t := 0.0
@@ -61,7 +77,7 @@ func _init(game):
 	g = game
 
 func store_default() -> Dictionary:
-	return {"met": {}, "seen": {}, "gave": {}}
+	return {"met": {}, "seen": {}, "gave": {}, "dead": {}}
 
 func store_migrate(s: Dictionary, _from_version: int):
 	s.merge(store_default())
@@ -71,6 +87,9 @@ func st() -> Dictionary:
 
 func clear():
 	groups = {}
+	bodies = []
+	quarry = {}
+	was_held = false
 	inks = []
 	still = 0.0
 	wake = 0.0
@@ -101,21 +120,29 @@ func now(h: Dictionary, ahead := 0.0) -> Vector2:
 
 ## For the maps: the ones you have seen.
 func marks(wi: int) -> Array:
-	return homes(wi).filter(func(h): return st().seen.has(h.id)).map(func(h):
+	return homes(wi).filter(func(h): return st().seen.has(h.id) and not bare(h)).map(func(h):
 		return {"p": groups[h.id].list[0].p if groups.has(h.id) else now(h), "k": h.k, "name": NAMES[h.k], "col": COLS[h.k]})
 
 func ready_to_give(id: String) -> bool:
 	return float(g.S.play_time) - float(st().gave.get(id, -1.0e9)) > AGAIN
 
+## How big each of a group is, the oldest first.
+func _sizes(h: Dictionary) -> Array:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(h.id)
+	return {"whale": [1.0, 0.52] if r.randf() < 0.6 else [1.0, 0.9, 0.5], "turtle": [0.95], "dragon": [0.95, 0.7] if r.randf() < 0.5 else [0.95], "cuttle": [0.8, 0.62, 0.7].slice(0, r.randi_range(2, 3))}[h.k]
+
 func _come(h: Dictionary) -> Dictionary:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(h.id)
-	var sizes: Array = {"whale": [1.0, 0.52] if r.randf() < 0.6 else [1.0, 0.9, 0.5], "turtle": [0.95], "dragon": [0.95, 0.7] if r.randf() < 0.5 else [0.95], "cuttle": [0.8, 0.62, 0.7].slice(0, r.randi_range(2, 3))}[h.k]
+	var sizes := _sizes(h).slice(dead(h.id))
 	var c := now(h)
 	var list: Array = []
 	for i in range(sizes.size()):
 		var a := (c.angle() + PI * 0.5) if h.k == "whale" else r.randf() * TAU
-		list.append({"p": c + (Vector2(190, 90) if h.k == "dragon" else Vector2.from_angle(a + 2.2) * 130.0) * i, "a": a, "s": sizes[i], "z": {"whale": 60.0, "turtle": 34.0, "dragon": 10.0, "cuttle": 16.0}[h.k] - 14.0 * i, "beat": r.randf() * TAU, "ph": r.randf() * TAU, "pace": 0.0, "scare": 0.0, "face": 1.0, "lean": 0.0, "col": 0.0})
+		list.append({"p": c + (Vector2(190, 90) if h.k == "dragon" else Vector2.from_angle(a + 2.2) * 130.0) * i, "a": a, "s": sizes[i], "z": {"whale": 60.0, "turtle": 34.0, "dragon": 10.0, "cuttle": 16.0}[h.k] - 14.0 * i, "beat": r.randf() * TAU, "ph": r.randf() * TAU, "pace": 0.0, "scare": 0.0, "face": 1.0, "lean": 0.0, "col": 0.0, "flee": 0.0, "hurt": 0.0, "hp": 1.0, "max": 1.0})
+		list[-1].max = LIVES[h.k] * float(sizes[i]) * g.life.toughness()
+		list[-1].hp = list[-1].max
 	var leaves: Array = []
 	if h.k == "dragon":
 		for i in range(16):
@@ -140,11 +167,16 @@ func step(dt: float):
 		inks[i].t += dt
 		if float(inks[i].t) > 7.0:
 			inks.remove_at(i)
+	if wi_was != int(g.S.current):
+		wi_was = int(g.S.current)
+		bodies = []
+	_step_bodies(dt)
+	_sight()
 	var pace: float = (g.S.velocity as Vector2).length()
 	still = still + dt if pace < 45.0 else 0.0
 	for h in hs:
 		if not groups.has(h.id):
-			if me.distance_to(now(h)) > SEE or _chain_by(h):
+			if me.distance_to(now(h)) > SEE or _chain_by(h) or bare(h):
 				continue
 			groups[h.id] = _come(h)
 		var q: Dictionary = groups[h.id]
@@ -152,21 +184,173 @@ func step(dt: float):
 		for b in q.list:
 			near = minf(near, me.distance_to(b.p))
 			b.scare = maxf(0.0, float(b.scare) - dt)
+			b.hurt = maxf(0.0, float(b.hurt) - dt * 0.3)
 		if near < MEET:
 			st().seen[h.id] = true
 			if not st().met.has(h.k):
 				st().met[h.k] = true
 				g.notify(FIRST[h.k], COLS[h.k])
+		if q.list.any(func(b): return float(b.flee) > 0.0):
+			_flee(q, me, dt)
+			continue
 		match str(h.k):
 			"whale": _whales(q, me, pace, dt)
 			"turtle": _turtle(q, me, dt)
 			"dragon": _dragons(q, me, pace, near, dt)
 			"cuttle": _cuttles(q, me, pace, dt)
 
+## You have killed all of them.
+func bare(h: Dictionary) -> bool:
+	return dead(h.id) >= _sizes(h).size()
+
 ## The Chain is by its home now: it stays away until that has moved on.
 func _chain_by(h: Dictionary) -> bool:
 	var c: Dictionary = g.drifter.where(int(g.S.current))
 	return not c.is_empty() and (c.p as Vector2).distance_to(now(h)) < 1600.0
+
+# ------------------------------------------------------------ hunting them
+
+## Where you see one.
+func middle(b: Dictionary) -> Vector2:
+	return (b.p as Vector2) - Vector2(0, float(b.z) * 0.5)
+
+## Only a trigger pressed with one in your sights shoots at it: nobody hits one
+## by accident while mining, cleaning the turtle or in a fight.
+func _sight():
+	var held: bool = g.dogfight.trigger_held and not g.pilot.engaged()
+	if not held:
+		quarry = {}
+	elif not was_held:
+		var me: Vector2 = g.S.player
+		for q in groups.values():
+			for b in q.list:
+				var p := middle(b)
+				var wide: float = (HALF[q.h.k].x + HALF[q.h.k].y) * 0.5 * float(b.s)
+				var on: bool = p.distance_to(g.dogfight.face_at) < wide if g.dogfight.face_at != null else absf(angle_difference(float(g.S.facing), (p - me).angle())) < atan2(wide * 0.7, me.distance_to(p))
+				if on and me.distance_to(p) < REACH and not _scrubbing(q) and not g.life._blocked(me, p):
+					quarry = b
+	if not quarry.is_empty() and (float(quarry.hp) <= 0.0 or (quarry.p as Vector2).distance_to(g.S.player) > REACH * 1.5):
+		quarry = {}
+	was_held = held
+
+func hunting() -> bool:
+	return not quarry.is_empty() and g.dogfight.trigger_held
+
+## A shot of yours from a to b: does it meet one? (dogfight.gd)
+func struck(a: Vector2, b: Vector2, dmg: float) -> bool:
+	if quarry.is_empty():
+		return false
+	for id in groups.keys():
+		var q: Dictionary = groups[id]
+		for one in q.list:
+			var s: Vector2 = HALF[q.h.k] * float(one.s)
+			var ax := Vector2.from_angle(one.a if q.h.k != "dragon" else PI * 0.5) * maxf(0.0, s.x - s.y)
+			var m := middle(one)
+			var c := Geometry2D.get_closest_points_between_segments(a, b, m - ax, m + ax)
+			if c[0].distance_to(c[1]) < s.y + 5.0:
+				_hurt(q, one, dmg, c[0])
+				return true
+	return false
+
+func _hurt(q: Dictionary, b: Dictionary, dmg: float, at: Vector2):
+	b.hp = float(b.hp) - dmg
+	b.hurt = 1.0
+	for o in q.list:                     # all of them flee, and none trusts you for a while
+		o.flee = 9.0
+	st().gave[q.h.id] = float(g.S.play_time)
+	q["do"] = ""
+	g.life.startle(b.p, 500.0)
+	if not g.smoke:
+		g.fx_spark(at, COLS[q.h.k], 1.0)
+	if float(b.hp) <= 0.0:
+		_die(q, b)
+
+func _die(q: Dictionary, b: Dictionary):
+	q.list.erase(b)
+	quarry = {}
+	var items := {}
+	for e in BODY[q.h.k]:
+		items[e[0]] = maxi(1, roundi(rng.randi_range(int(e[1]), int(e[2])) * minf(1.0, float(b.s) * 1.1)))
+	bodies.append({"k": q.h.k, "name": ONE[q.h.k], "b": b, "p": b.p, "items": items, "clean": false, "t": 0.0, "spin": rng.randf_range(-0.12, 0.12), "s": b.s})
+	st().get_or_add("dead", {})[q.h.id] = [float(g.S.play_time), dead(q.h.id) + 1]
+	g.S.stats["hunted"] = int(g.S.stats.get("hunted", 0)) + 1
+	g.audio.play("beast_hurt", Vector2.ZERO)
+	if q.list.is_empty():
+		groups.erase(q.h.id)
+
+## How many of a group you have killed, until others come.
+func dead(id: String) -> int:
+	var e: Array = st().get("dead", {}).get(id, [-1.0e9, 0])
+	return int(e[1]) if float(g.S.play_time) - float(e[0]) < BACK else 0
+
+func _flee(q: Dictionary, me: Vector2, dt: float):
+	for b in q.list:
+		b.flee = maxf(0.0, float(b.flee) - dt)
+		var away: Vector2 = ((b.p as Vector2) - me).normalized()
+		if q.h.k == "dragon":
+			b.pace = lerpf(float(b.pace), FLEE.dragon, minf(1.0, dt * 2.0))
+			b.p = (b.p as Vector2) + away * float(b.pace) * dt
+			b.face = move_toward(float(b.face), signf(away.x), dt * 3.0)
+			b.beat = float(b.beat) + dt * 4.0
+		else:
+			_go(b, (b.p as Vector2) + away * 400.0, FLEE[q.h.k], 1.4, dt)
+
+## The dead drift; fly over one to haul it in, as with the wild animals.
+func _step_bodies(dt: float):
+	var me: Vector2 = g.S.player
+	for d in bodies.duplicate():
+		d.t = float(d.t) + dt
+		d.b.a = float(d.b.a) + float(d.spin) * dt
+		if me.distance_to(d.p) < g.life.HAUL + HALF[d.k].x * 0.5 and float(d.t) > 0.6 and not g.combat.flag_down():
+			d.p = (d.p as Vector2).lerp(me, minf(1.0, dt * 5.0))
+			d.haul = float(d.get("haul", 0.0)) + dt
+			d.b.s = float(d.s) * (1.0 - 0.75 * clampf(float(d.haul) / 0.7, 0.0, 1.0))
+			if float(d.haul) > 0.7:
+				bodies.erase(d)
+				g.life.take(d)
+		elif float(d.t) > g.life.BODY_T:
+			bodies.erase(d)
+		d.b.p = d.p
+
+# ------------------------------------------ with the wild animals (space_life.gd)
+
+const COMPANY := 750.0             # fish this near a whale or the turtle may join it
+
+## A small shy fish joins a whale on its way, or cleans the turtle's shell.
+func join(f: Dictionary, herd: Vector2) -> bool:
+	for q in groups.values():
+		if q.h.k in ["whale", "turtle"]:
+			var b: Dictionary = q.list[0]
+			if (b.p as Vector2).distance_to(f.p) < COMPANY and (b.p as Vector2).distance_to(herd) < COMPANY and rng.randf() < 0.7:
+				f.friend = b
+				var a := rng.randf() * TAU
+				f.at = Vector2.from_angle(a) * rng.randf_range(40.0, 75.0) if q.h.k == "turtle" else Vector2(rng.randf_range(-170.0, 40.0), rng.randf_range(65.0, 110.0) * signf(sin(a)))
+				return true
+	return false
+
+## Its place beside the one it has joined.
+func beside(f: Dictionary) -> Vector2:
+	return (f.friend.p as Vector2) + (f.at as Vector2).rotated(float(f.friend.a))
+
+## The far side of a turtle, for a small fish that is scared.
+func shelter(f: Dictionary, from: Vector2) -> Vector2:
+	for q in groups.values():
+		if q.h.k == "turtle" and f.has("friend"):
+			var p: Vector2 = q.list[0].p
+			if p.distance_to(f.p) < 300.0:
+				return p + (p - from).normalized() * 85.0
+	return Vector2.INF
+
+## Nothing hunts near a whale.
+func calm(p: Vector2) -> bool:
+	return groups.values().any(func(q): return q.h.k == "whale" and (q.list[0].p as Vector2).distance_to(p) < 600.0)
+
+## The ink is for the animals after you as well.
+func _lose_hunters():
+	for h in g.life.herds.values():
+		for f in h.list:
+			f.mad = 0.0
+			f.near = 0.0
 
 ## Swim towards a place, turning no faster than such a body can.
 func _go(b: Dictionary, to: Vector2, speed: float, nimble: float, dt: float):
@@ -224,7 +408,12 @@ func _turtle(q: Dictionary, me: Vector2, dt: float):
 	q.wait = float(q.wait) - dt
 	if float(q.wait) <= 0.0:                    # on to the next rock
 		q.wait = rng.randf_range(35.0, 55.0)
-		var all: Array = g.rocks.query(wi, q.h.p, 520.0).filter(func(r): return float(r.size) > 18.0)
+		var by: Vector2 = q.h.p                 # by the herd it lives beside, if there is one
+		for h in g.life.about(wi):
+			if h.giant == "" and h.water != "wreck" and by.distance_to(h.p) < 1500.0:
+				by = h.p
+				break
+		var all: Array = g.rocks.query(wi, by, 520.0).filter(func(r): return float(r.size) > 18.0)
 		q.to = q.h.p
 		if not all.is_empty():
 			var r: Dictionary = all[rng.randi() % all.size()]
@@ -254,7 +443,7 @@ func _scrubbing(q: Dictionary) -> bool:
 
 ## Your trigger is for the turtle's shell, not for the rocks (game.gd).
 func takes() -> bool:
-	return groups.values().any(_scrubbing)
+	return hunting() or groups.values().any(_scrubbing)
 
 func _dragons(q: Dictionary, me: Vector2, pace: float, near: float, dt: float):
 	var home: Vector2 = q.h.p
@@ -294,11 +483,12 @@ func _dragons(q: Dictionary, me: Vector2, pace: float, near: float, dt: float):
 		st().gave[q.h.id] = float(g.S.play_time)
 		var k: String = FINDS[absi(hash(q.h.id + str(int(g.S.play_time)))) % FINDS.size()]
 		g.odd.loose.append({"k": k, "p": q.to, "v": (me - (q.to as Vector2)).normalized() * 60.0, "t": g.odd.GONE, "wi": int(g.S.current)})
-		g.notify("This is what it wanted to show you", COLS.dragon)
+		var herds: Array = g.life.chart(int(g.S.current), q.to, 2600.0)       # it knows where the others live
+		g.notify("This is what it wanted to show you" + (". The herds round here are on your map now" if int(herds[0]) + int(herds[1]) > 0 else ""), COLS.dragon)
 		g.audio.play("loot_2", Vector2.ZERO)
 
 func _cuttles(q: Dictionary, me: Vector2, pace: float, dt: float):
-	var fight: bool = g.dogfight.in_fight()
+	var fight: bool = g.dogfight.in_fight() or g.life.hunted()
 	for i in range(q.list.size()):
 		var b: Dictionary = q.list[i]
 		var gap: float = me.distance_to(b.p)
@@ -326,6 +516,7 @@ func _cuttles(q: Dictionary, me: Vector2, pace: float, dt: float):
 			st().gave[q.h.id] = float(g.S.play_time)
 			inks.append({"p": me, "t": 0.0, "s": rng.randi() % 100})
 			g.abilities.hide_in_ink()
+			_lose_hunters()
 			g.notify("The cuttlefish has hidden you in its ink. They have lost you, until you fire", COLS.cuttle)
 
 # -------------------------------------------------------------- drawing
@@ -357,6 +548,9 @@ func _frame(b: Dictionary, way: Basis, bob := 0.0) -> Dictionary:
 func draw_voxel(v):
 	if float(g.zoom) < 0.2:
 		return
+	for d in bodies:
+		if g.drawer.visible(d.p, 190.0):
+			call("_draw_" + str(d.k), v, {"crust": CRUST, "lit": 0.0}, d.b)
 	for q in groups.values():
 		for l in q.leaves:
 			if g.drawer.visible(l[0], 60.0):
@@ -443,6 +637,12 @@ func draw(dr):
 	var ci = dr.ci
 	var z := maxf(0.2, float(g.zoom))
 	for q in groups.values():
+		for b in q.list:
+			if float(b.hurt) > 0.0:
+				var w := clampf(HALF[q.h.k].x * float(b.s), 30.0, 90.0)
+				var at := middle(b) - Vector2(w * 0.5, HALF[q.h.k].y * float(b.s) + 26.0)
+				ci.draw_rect(Rect2(at - Vector2(1, 1), Vector2(w + 2, 4.6)), Color(0.01, 0.03, 0.05, 0.75))
+				ci.draw_rect(Rect2(at, Vector2(w * clampf(float(b.hp) / float(b.max), 0.0, 1.0), 2.6)), Color("#ffd27a"))
 		if q.h.k != "whale":
 			continue
 		var b: Dictionary = q.list[0]

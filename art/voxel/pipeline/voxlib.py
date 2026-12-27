@@ -1486,6 +1486,25 @@ BOOKS = {
         ("g_eye", "#0a0c12", 0, 0.4),
     ],
 }
+def recoloured(book, mark, other):
+    """A book line for line, some of its colours changed: the same models in another coat (ray_colours.py)."""
+    out = []
+    for name, *rest in BOOKS[book]:
+        new = other.get(name, tuple(rest))
+        out.append((mark + name[2:], *(new if isinstance(new, tuple) else (new, *rest[1:]))))
+    return out
+
+
+# the Storm ray's armour for its two cousins: grey stone, and near-black with a pale edge
+# (the cousins themselves have books of their own above)
+assert not {"suitstone", "suitspotted"} & BOOKS.keys()
+BOOKS["suitstone"] = recoloured("ray", "ut", dict(
+    ry_blue="#6f716c", ry_blue2="#4a4e4f", ry_hide="#585b59", ry_hide2="#434749", ry_hide3="#2b2f33", ry_rim="#17191b", ry_line="#8d8c82",
+    ry_edge="#b7b1a0", ry_belly="#b7b1a0", ry_belly2="#8d8c82", ry_glow="#e8fbff", ry_glow2="#49b8e6", ry_glow3="#2d6f8c"))
+BOOKS["suitspotted"] = recoloured("ray", "up", dict(
+    ry_blue="#192737", ry_blue2="#101a27", ry_hide="#223447", ry_hide2="#192737", ry_hide3="#0b1119", ry_rim="#07090d", ry_line="#35506a",
+    ry_edge="#5f7a92", ry_belly="#a9bcc6", ry_belly2="#a9bcc6", ry_glow=("#f2fdff", 1.2, 0), ry_glow2=("#5cc8f0", 0.8, 0), ry_glow3="#35506a"))
+BOOKS["gentle"] = BOOKS.pop("gentle")      # last, so that no other book changes its number
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():
     assert len(_rows) <= BOOK_N and not any(q[0] in M for q in _rows)

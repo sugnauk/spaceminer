@@ -28,7 +28,7 @@ func suites() -> Array:
 		test_eel_chase, test_eel_moves, test_eel_flow, test_eel_wounds, test_eel_hunt, test_shoal, test_goals,
 		test_storm_way_in, test_storm_moves, test_storm_flow, test_storm_wounds, test_storm_hunt,
 		test_naut_way_in, test_naut_moves, test_naut_wounds, test_naut_heart, test_naut_hunt,
-		test_moth_way_in, test_moth_light, test_moth_moves, test_moth_wounds, test_moth_hunt, test_flutter, test_gentle, test_gentle_gifts,
+		test_moth_way_in, test_moth_light, test_moth_moves, test_moth_wounds, test_moth_hunt, test_flutter, test_gentle, test_gentle_company, test_gentle_killed, test_gentle_gifts,
 		test_eater_way_in, test_eater_moves, test_eater_wounds, test_eater_wrecks, test_eater_hunt,
 		test_drinker_way_in, test_drinker_moves, test_drinker_wounds, test_drinker_fill, test_drinker_hunt,
 		test_chain_met, test_chain_anger, test_chain_moves, test_chain_calm, test_chain_gap, test_chain_bells, test_chain_smooth]
@@ -1547,6 +1547,89 @@ func test_gentle():
 	for i in range(60):
 		f.step(DT)
 	ok(q.list.any(func(c): return float(c.scare) > 0.0), "and shy away from a fast one")
+	f.homes_of.clear()
+	f.clear()
+
+## With the wild animals that were there before (space_life.gd).
+func test_gentle_company():
+	var f = g.gentle
+	var q := _gentle("whale")
+	var b: Dictionary = q.list[0]
+	var fish: Dictionary = g.life.make("sprat", (b.p as Vector2) + Vector2(200, 0))
+	var herd := {"p": b.p, "list": [fish]}
+	var by := false
+	for i in range(60 * 40):
+		g.S.play_time = float(g.S.play_time) + DT
+		f.step(DT)
+		herd.p = b.p
+		g.life._live(herd, fish, Vector2(-9000, 0), false, DT)
+		by = by or fish.has("friend") and (fish.p as Vector2).distance_to(f.beside(fish)) < 40.0
+	ok(by, "a small fish swims along with a whale")
+	ok(f.calm(b.p) and not f.calm((b.p as Vector2) + Vector2(900, 0)), "nothing hunts near a whale")
+	q = _gentle("turtle")
+	b = q.list[0]
+	fish = g.life.make("sprat", (b.p as Vector2) + Vector2(60, 0))
+	ok(f.shelter(fish, g.S.player) == Vector2.INF, "a stranger doesn't hide behind the turtle")
+	for i in range(20):
+		if f.join(fish, b.p):
+			break
+	var hole: Vector2 = f.shelter(fish, g.S.player)
+	ok(fish.has("friend") and hole.distance_to(g.S.player) > (b.p as Vector2).distance_to(g.S.player), "one that cleans it does")
+	fish = g.life.make("pike", g.S.player + Vector2(50, 0))
+	fish.mad = 9.0
+	g.life.herds["t"] = {"p": g.S.player, "list": [fish], "giant": "", "water": "ice"}
+	q = _gentle("cuttle")
+	g.life.herds["t"] = {"p": g.S.player, "list": [fish], "giant": "", "water": "ice"}
+	fish.p = g.S.player + Vector2(50, 0)
+	for i in range(60 * 6):
+		f.step(DT)
+	ok(float(fish.mad) == 0.0 and not g.life.hunted(), "cuttlefish hide you from a hunter too")
+	g.life.clear()
+	g.abilities.uncloak()
+	f.homes_of.clear()
+	f.clear()
+
+## They are peaceful, and can be killed.
+func test_gentle_killed():
+	var f = g.gentle
+	for k in f.LIVES:
+		var q := _gentle(k)
+		var b: Dictionary = q.list[0]
+		var n: int = q.list.size()
+		g.S.player = f.middle(b) + Vector2(200, 0)
+		var a: Vector2 = f.middle(b)
+		ok(not f.struck(a - Vector2(30, 0), a + Vector2(30, 0), 5.0) and float(b.hp) == float(b.max), "a stray shot doesn't hurt a %s" % k)
+		q.crust = f.CRUST
+		g.dogfight.trigger_held = true
+		g.dogfight.face_at = a
+		f.was_held = false
+		f.step(DT)
+		ok(f.hunting() and f.takes(), "pressed with it in your sights, your guns are on it")
+		var off: float = g.S.player.distance_to(b.p)
+		a = f.middle(b)
+		ok(f.struck(a - Vector2(30, 0), a + Vector2(30, 0), 5.0) and float(b.hp) < float(b.max), "a shot hurts it")
+		for i in range(60 * 4):
+			f.step(DT)
+		ok(g.S.player.distance_to(b.p) > off + 60.0, "it flees (%s, %.0f units)" % [k, g.S.player.distance_to(b.p) - off])
+		ok(not f.ready_to_give(q.h.id), "and gives nothing for a while")
+		f.quarry = b
+		a = f.middle(b)
+		f.struck(a - Vector2(30, 0), a + Vector2(30, 0), 99999.0)
+		ok(q.list.size() == n - 1 and f.bodies.size() == 1 and f.dead(q.h.id) == 1, "and dies")
+		g.dogfight.trigger_held = false
+		g.dogfight.face_at = null
+		var had: int = g.loadout.locker_used()
+		g.S.player = f.bodies[0].p
+		for i in range(60 * 3):
+			g.S.play_time = float(g.S.play_time) + DT
+			f.step(DT)
+		ok(f.bodies.is_empty() and g.loadout.locker_used() > had, "fly over it and it is aboard")
+		f.st().dead[q.h.id] = [float(g.S.play_time), 9]
+		f.groups.clear()
+		f.step(DT)
+		ok(f.groups.is_empty(), "kill them all and none come")
+		g.S.play_time = float(g.S.play_time) + f.BACK + 1.0
+		ok(f.dead(q.h.id) == 0, "until others do")
 	f.homes_of.clear()
 	f.clear()
 
