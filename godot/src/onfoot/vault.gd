@@ -68,13 +68,19 @@ func tall(r: Rect2) -> float:
 		return out
 	var box := r.grow(2.0)
 	for pr in s.props:
-		if not box.has_point(pr[1]) or float(pr[5]) < -5000.0 or pr[0] == "vx_vr_glass_cut":
+		if not box.has_point(pr[1]) or pr[0] == "vx_vr_glass_cut":
+			continue
+		# planets/surface.gd: [model, p, angle, scale, paint, solid size, order, lift];
+		# derelict.gd: [model, p, angle, paint, lift, order, scale...]
+		var out_there: bool = pr.size() < 6 or pr[5] is Vector2
+		if float(pr[6] if out_there and pr.size() > 6 else (0.0 if out_there else pr[5])) < -5000.0:
 			continue
 		var m = s.vox.sprite(pr[0])
 		if m == null or not m.has("depth"):
 			continue
-		var k: float = 1.0 if pr.size() < 8 else float(pr[6])
-		out = maxf(out, float(pr[4]) + float(m.depth) * float(m.get("fine", 1.0)) * s.vox.VOXEL * k)
+		var k: float = float(pr[3]) if out_there else (1.0 if pr.size() < 8 else float(pr[6]))
+		var up: float = float(pr[4]) if not out_there else (float(pr[7]) if pr.size() > 7 else 0.0)
+		out = maxf(out, up + float(m.depth) * float(m.get("fine", 1.0)) * s.vox.VOXEL * k)
 	return out
 
 ## What you would go over from p along d, at most `reach` away: {to, top,
