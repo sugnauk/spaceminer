@@ -289,7 +289,7 @@ func prompt() -> Dictionary:
 	if not beaten(key) and str(g.dhunts.active().get("home", "")) != key and me.distance_to(at) <= g.dhunts.REACH:
 		var of: Dictionary = g.dhunts.BEASTS[key]
 		var o := {"beast": key}
-		var small: bool = g.dhunts.fits()
+		var small: bool = g.dhunts.fits({"beast": key})
 		var lent: bool = not small and bool(g.bhunts.st().met)
 		return {"kind": "deep", "text": str(of.enter) if small else "Take Hedda's %s into %s" % [g.dhunts.loan_name(o), of.into] if lent else "%s: your ship is too big" % str(HOMES[key].name), "short": "GO IN", "pos": at,
 			"held": "Lose whoever is after you first" if g.pilot.engaged() else "" if small or lent else "Too big for %s. Come back in a small ship" % of.into, "run": func(): return go_in(key)}
@@ -302,7 +302,7 @@ func go_in(key: String) -> bool:
 	if g.deep.inside() or beaten(key):
 		return false
 	find(key)
-	g.deep.enter(key, {"tier": clampi(1 + int(g.dhunts.st().done), 1, g.jobs.TOP) + 1, "hull": -1 if g.dhunts.fits() else g.dhunts.loan({"beast": key}), "on_end": func(how: String): came_out(key, how)})
+	g.deep.enter(key, {"tier": clampi(1 + int(g.dhunts.st().done), 1, g.jobs.TOP) + 1, "hull": -1 if g.dhunts.fits({"beast": key}) else g.dhunts.loan({"beast": key}), "on_end": func(how: String): came_out(key, how)})
 	return true
 
 ## Out again. Won: what it always drops, a blueprint with it, and no pay.

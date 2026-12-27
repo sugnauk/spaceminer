@@ -259,12 +259,12 @@ func test_moon_home():
 	ok(str(h.prompt().get("kind", "")) == "deep" and str(h.prompt().held) == "", "fly in with no contract")
 	_hull("behemoth")
 	for i in range(g.db.data.HULLS.size()):
-		if not g.dhunts.fits() and str(g.db.hull(i).cls) != g.deep.CLS:
+		if not g.dhunts.fits({"beast": "moon"}) and str(g.db.hull(i).cls) != g.deep.CLS:
 			break
 		g.S.hull_id = i
-	ok(g.dhunts.fits() or str(h.prompt().held) != "", "not in a big ship")
+	ok(g.dhunts.fits({"beast": "moon"}) or str(h.prompt().held) != "", "not in a big ship")
 	g.bhunts.st().met = true
-	ok(g.dhunts.fits() or str(h.prompt().held) == "" and str(h.prompt().text).contains("Hedda"), "unless Hedda knows you, and lends you a small one")
+	ok(g.dhunts.fits({"beast": "moon"}) or str(h.prompt().held) == "" and str(h.prompt().text).contains("Hedda"), "unless Hedda knows you, and lends you a small one")
 	_hull("sparrow")
 	var before: int = h.boats().size()
 	ok(before >= 1, "survey boats keep their distance")
