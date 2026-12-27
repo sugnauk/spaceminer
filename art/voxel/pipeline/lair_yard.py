@@ -21,7 +21,7 @@ import kit_int as KI  # noqa: E402
 import kit_station as K  # noqa: E402
 import voxlib as V  # noqa: E402
 from lair_decks import chain  # noqa: E402
-from mother_decks import crate, done, line3, tube  # noqa: E402
+from deck_kit import crate, done, line3, tube  # noqa: E402
 
 M = V.M
 PAINT = [("red_dark", "red2"), ("gunmetal2", "teal2"), ("ochre2", "opt_yellow2"), ("umbra_black", "umbra_violet")]

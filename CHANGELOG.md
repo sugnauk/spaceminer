@@ -2,6 +2,24 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.383.1 (2026-12-27)
+
+- War battles: frigates, destroyers, cruisers and flagships keep their own space and no longer sit on top of each other.
+- Everything inside the motherships and war bases is rebuilt in finer blocks: reactors, engines, great guns, war tables, bridges, stalls and homes, for the Concord, the Rustbanner Clans and the Vharr.
+- The Gemini, Halyard and Buckler have moving machinery inside at last: a clockwork convoy and a tape machine, a brass letter sorter and scale, a painting arm, paint stirrers and two shields that open.
+- Dry docks, the breaker's yard, brewing vats, gardens, egg clutches and the warship cradle inside stations are drawn in finer detail, in calmer colours
+- The gardens' grass has a rounded edge of timber boards where it meets the floor
+- Housing, trams, tracks and stops inside stations are finer too: curtains, balconies, washing lines, roof gardens and seats in the trams
+- Station towers and the great listening dish have calmer colours and softer lights
+
+## v0.383.0 (2026-12-27)
+
+- Wrecks in space are rebuilt in finer blocks: torn hulls with decks and frames showing, a freighter with her load drifting out, a courier with one wing.
+- The shield pylons of flagships, motherships and war bases, the moon Selka, the foundry landmark and the sixth ship are in finer blocks too.
+- The great stations have long straight and slanted walls instead of stepped edges, in every station style, and a little more floor along them.
+- You slide along a slanted wall instead of catching on its corners.
+- Posters and graffiti follow the slant.
+
 ## v0.382.0 (2026-12-27)
 
 - Captains and leaders at the end of long missions no longer mark the floor before they strike. Watch their stance and listen; dust and cracks show what they hit.

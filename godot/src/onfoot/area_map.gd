@@ -340,7 +340,7 @@ func _paint_grid(r: Raster, gr, o: Vector2):
 	for y in range(gr.h):
 		for x in range(gr.w):
 			var k: int = gr.at(x, y)
-			if k != gr.VOID:
+			if k != gr.VOID and not gr.slant.has(Vector2i(x, y)):
 				r.fill(Rect2(Vector2(x, y) * T + o, Vector2(T, T)), 4 if k == gr.STAIR else (2 if gr.height(Vector2(x + 0.5, y + 0.5)) > 0.0 else 1))
 
 func _shop_room(zd: Dictionary, sr: Rect2) -> Dictionary:

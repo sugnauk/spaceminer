@@ -1494,12 +1494,20 @@ func walk(dt: float):
 	player.face = lerp_angle(float(player.face), dir.angle(), minf(1.0, dt * 14.0))
 	var sp: float = SPEED * stair_slow(p) * (1.0 + g.highs.pace())
 	var step: Vector2 = dir * sp * dt
-	if not blocked(p + Vector2(step.x, 0), 7.0):
-		p.x += step.x
-	if not blocked(p + Vector2(0, step.y), 7.0):
-		p.y += step.y
+	step = slide(p, step)
+	if not blocked(p + step, 7.0):
+		p += step
+	else:
+		if not blocked(p + Vector2(step.x, 0), 7.0):
+			p.x += step.x
+		if not blocked(p + Vector2(0, step.y), 7.0):
+			p.y += step.y
 	player.p = p
 	player.walk = float(player.walk) + step.length()
+
+## A step as the walls let you take it (deck_room.gd: along a slanted one).
+func slide(_p: Vector2, step: Vector2) -> Vector2:
+	return step
 
 ## Who keeps this shop (folk.gd), dressed for the job in the sector's colour.
 func keeper_who(k: Dictionary) -> Dictionary:

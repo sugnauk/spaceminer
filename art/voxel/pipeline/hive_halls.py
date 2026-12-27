@@ -1009,12 +1009,8 @@ for _s in SKINS:
     MODELS["vx_hh_" + _s] = lambda s=_s: skin(s)
 
 
-# the fleet's own pieces keep their shape and lose their purple
-FLEET = ["banner", "chair", "column", "core_base", "dais", "engine", "garden", "glass", "glass_side", "gun", "gun_s", "helm", "holo", "home_0", "home_1", "pad", "pod_0", "pod_1", "pod_2",
-         "shells", "stall_0", "stall_1", "stall_2", "table", "war_table"]
-
-
 def dyed(name):
+    """Another kit's piece, in the same shape without its purple."""
     with open(os.path.join(SRC, "vx_%s.json" % name)) as f:
         man = json.load(f)
     a = np.asarray(Image.open(os.path.join(SRC, "vx_%s.png" % name)).convert("RGBA"))
@@ -1045,9 +1041,6 @@ def dyed(name):
     m.parts = man.get("parts", {})
     return m
 
-
-for _s in FLEET:
-    MODELS["vx_hh_md_" + _s] = lambda s=_s: dyed("md_vharr_" + s)
 
 for _s in ["back", "front"] + ["door_%d" % i for i in range(6)]:
     MODELS["vx_hh_lf_" + _s] = lambda s=_s: dyed("lf_hive_" + s)

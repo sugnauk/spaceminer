@@ -275,8 +275,9 @@ def tight(m, mask, name, src, ink=()):
                 hi[q] += 1
             else:
                 lo[q] -= 1
-    p = model(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2])
-    p.g = g[lo[0]:hi[0], lo[1]:hi[1], lo[2]:hi[2]].copy()
+    # and a layer of air on top: the shader takes a top that ends with its model for a wall in the shade
+    p = model(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2] + 1)
+    p.g[:, :, :-1] = g[lo[0]:hi[0], lo[1]:hi[1], lo[2]:hi[2]]
     write(p, name, src)
     return (lo[0] + hi[0]) / 2.0 - m.cx, (lo[1] + hi[1]) / 2.0 - m.cy, float(lo[2]), p
 

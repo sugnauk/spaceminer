@@ -1,10 +1,10 @@
 {
  "name": "vx_hh_md_gun_s",
  "voxel": 1.5,
- "w": 82,
+ "w": 78,
  "h": 130,
  "pad": 1,
- "depth": 49,
+ "depth": 47,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
