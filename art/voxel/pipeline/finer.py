@@ -18,7 +18,9 @@ trims empty layers above the model. Set `m.soft = False` for flat pieces and
 anything that must keep a hard rim.
 """
 import math
+import os
 import random
+import re
 import types
 
 import numpy as np
@@ -176,11 +178,93 @@ class Model(voxlib.Model):
         if self.soft:
             self.soften()
         top = max(2, int(self.heights().max())) + 1                  # one empty layer over the roof, or it draws dark
-        self.g = np.pad(self.g, ((0, 0), (0, 0), (0, 1)))[:, :, :top]
+        self.g = np.pad(self.g, ((0, 0), (0, 0), (0, 2)))[:, :, :top]
         self.sz = top
         if (self.sx + 2 * pad) * (top + 1) > MAX_SHEET:
             raise SystemExit("%s: %d x %d layers is wider than %d" % (name, self.sx, top, MAX_SHEET))
         return super().export(name, blend=blend, preview=preview, pad=pad)
+
+
+# ------------------------------------------------------------- too big for one sheet
+
+
+def _box(on):
+    """The box round what is in `on`: [x0, x1, y0, y1, z0, z1]."""
+    out = []
+    for q in ((1, 2), (0, 2), (0, 1)):
+        n = np.nonzero(on.any(axis=q))[0]
+        out += [int(n[0]), int(n[-1]) + 1]
+    return out
+
+
+def _cost(b):
+    return (b[1] - b[0] + 2) * (b[3] - b[2] + 2) * (b[5] - b[4] + 2)
+
+
+def _split(on, b, left):
+    """Boxes that hold all of `on` inside b, as few texels as `left` cuts can
+    make it, in the order they are drawn: north before south, low before high."""
+    wide = (b[1] - b[0] + 2) * (b[5] - b[4] + 2) > MAX_SHEET
+    if left <= 0 and not wide:
+        return [b]
+    best = None
+    for ax in (0, 1, 2):
+        lo, hi = b[2 * ax], b[2 * ax + 1]
+        for c in sorted({int(q) for q in np.linspace(lo, hi, 18)[1:-1]}):
+            parts = []
+            # each laps two cells under the one drawn after it: end to end shows a dark seam
+            for p, q in ((lo, c + 2), (c, hi)) if ax != 1 else ((c - 2, hi), (lo, c)):
+                d = list(b)
+                d[2 * ax], d[2 * ax + 1] = max(lo, p), min(hi, q)
+                cut = on[d[0]:d[1], d[2]:d[3], d[4]:d[5]]
+                if cut.any():
+                    e = _box(cut)
+                    parts.append([d[0] + e[0], d[0] + e[1], d[2] + e[2], d[2] + e[3], d[4] + e[4], d[4] + e[5]])
+            k = sum(_cost(p) for p in parts)
+            if len(parts) == 2 and (best is None or k < best[0]):
+                best = (k, parts)
+    if best is None or (not wide and best[0] > 0.86 * _cost(b)):
+        return [b]
+    return [r for i, p in enumerate(best[1]) for r in _split(on, p, left // 2 - (i if left % 2 else 0))]
+
+
+def export_cut(m, name, cuts=6):
+    """Exports a model that may be too wide for one sheet, or mostly air, in
+    boxes round what is in it: `name` first, then <name>_c1, _c2... The first
+    lists them all ("cuts", [model, x, y, lift, order]) and voxel.gd put()
+    draws them as one. Never for a model that turns. Returns megabytes."""
+    if m.soft:
+        m.soften()
+        m.soft = False
+    for f in os.listdir(voxlib.OUT) + os.listdir(voxlib.SOURCE):
+        if re.fullmatch(re.escape(name) + r"_c\d+\.(png|json|vox|png\.import)", f):
+            for d in (voxlib.OUT, voxlib.SOURCE):
+                if os.path.exists(os.path.join(d, f)):
+                    os.remove(os.path.join(d, f))
+    on = m.g != 0
+    small = _cost([0, m.sx, 0, m.sy, 0, m.sz]) * 4 < 1.5e6                     # not worth more draws
+    boxes = _split(on, _box(on), 0 if small else cuts)
+    if len(boxes) == 1:
+        boxes = [[0, m.sx, 0, m.sy, 0, m.sz]]
+    size, out = 0.0, []
+    for i, (x0, x1, y0, y1, z0, z1) in enumerate(boxes):
+        c = Model((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2)
+        c.g = m.g[x0:x1, y0:y1, z0:z1].copy()
+        c.soft = False
+        c.extra = dict(m.extra)
+        u = voxlib.VOXEL * 0.5
+        out.append((c, [name if i == 0 else "%s_c%d" % (name, i), round((x0 + x1 - m.sx) / 2 * u, 3), round((m.sy - y0 - y1) / 2 * u, 3), round(z0 * u, 3), round(i * 0.0005, 4)]))
+    out[0][0].anchors = m.anchors
+    if len(out) > 1:
+        out[0][0].extra["cuts"] = [at for _c, at in out]
+        out[0][0].extra["whole"] = [m.sx + 2, m.sy + 2]
+    for c, at in out:
+        man = c.export(at[0], blend=False, preview=False)
+        size += man["w"] * man["h"] * (man["depth"] + 1) * 4 / 1e6
+    if len(out) > 1:                                                         # the whole of it, small, for pictures
+        voxlib.write_vox(m.g[::2, ::2, ::2], os.path.join(voxlib.SOURCE, name + ".vox"))
+    print(name, "%dx%dx%d" % m.g.shape, "in %d" % len(out), "%.1f MB" % size)
+    return size
 
 
 # ------------------------------------------------------- the kits' helpers

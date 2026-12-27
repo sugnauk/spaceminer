@@ -1,10 +1,13 @@
 extends RefCounted
 ## Where the old machines and the pool tables stand: a few places in a few
-## stations and cities (AT), one or two each, so that coming across one is a
+## stations, cities and outposts (AT), one or two each, so that coming across one is a
 ## find; a pool table at each criminal base, and a corner of machines at the casino. They are put down once everything else is, off to one side: a machine
 ## with its back to a wall, a pool table where there is room to walk round it.
 ##
-## Used by deck_room.gd (seat_games()) and planets/surface.gd: seat(), draw(), near(), use().
+## Gallows Rock's row of four and those past a hangar's walkway stand where their
+## own scenes say: put(). All are on the maps (on_map(), onfoot/area_map.gd).
+##
+## Used by exchange.gd, deck_room.gd (seat_games()), hangar.gd and planets/surface.gd: seat(), draw(), near(), open().
 
 const Folk := preload("res://src/onfoot/folk.gd")
 const T := 24.0
@@ -12,6 +15,9 @@ const T := 24.0
 const AT := {
 	"concord_prime": ["pool"], "kepler": [["rock", Vector2(8.5, 5.5)]], "crossroads": [["swarm", Vector2(8.5, 5.5)], "pool"], "free_port": ["pool", "haul"], "anvil": [["hull", Vector2(8.7, 3.4)]],
 	"city_gibbet": ["swarm", "pool"], "city_terra": ["rock"], "city_mercato": ["haul"], "city_keelhaven": ["hull"], "city_waymark": ["pool"],
+	"haven": ["pool"], "ember": [["rock", Vector2(8.5, 5.5)]], "aurora": ["haul"], "foundry": ["pool", ["hull", Vector2(8.5, 5.5)]], "clan_hold": ["pool"], "narrows": [["swarm", Vector2(8.5, 5.5)]], "abandoned_works": [["rock", Vector2(8.6, 3.2)]],
+	"city_boreal": ["pool"], "city_lumen": ["swarm"], "city_sovereign": ["haul"], "city_tollgate": ["hull"], "city_lastshift": ["pool"],
+	"outpost_cryos": ["rock"], "outpost_tradewind": ["haul"],
 	"lair:kitchens": [["pool", Vector2(75.9, 20.7)]], "lair:split": [["pool", Vector2(40.8, 24.4)]], "lair:liner": [["pool", Vector2(91.6, 19.6)]],
 	"casino": [["swarm", Vector2(22.6, 30.1)], ["rock", Vector2(24.3, 30.1)], ["hull", Vector2(26.0, 30.1)]]}
 const APART := 14.0              # tiles from one to the next, at least
@@ -22,6 +28,8 @@ var g
 var place := ""
 var list: Array = []             # {kind, p, folk: [{who, p, face}]}
 var t0 := 0.0
+var level := Callable()          # func(p) -> how high the floor is: a table stands on one level
+var at_z := NAN                  # and on this one, if given
 
 func _init(game, place_: String):
 	g = game
@@ -45,11 +53,16 @@ func seat(near: Array, free: Callable, bar := Vector2.ZERO) -> Array:
 				p = bar + e[1] * T
 			elif k in ["pool", "haul"]:      # the nearest room for it to where people sit
 				p = _nearest(k, near[0], free)
+				if p == Vector2.INF and not is_nan(at_z):      # no room on the bar's own floor: any that is level
+					var z := at_z
+					at_z = NAN
+					p = _nearest(k, near[0], free)
+					at_z = z
 				if p == Vector2.INF:
 					break
 			if not e is Array:
 				p = (p / T).floor() * T + Vector2(0.5, 0.5) * T
-				if list.any(func(q): return p.distance_to(q.p) < APART * T) or not _fits(k, p, free, i):
+				if list.any(func(q): return p.distance_to(q.p) < APART * T) or not k in ["pool", "haul"] and not _fits(k, p, free, i):
 					continue
 			var a := {"kind": k, "p": p, "folk": []}
 			if k == "pool":
@@ -65,6 +78,21 @@ func seat(near: Array, free: Callable, bar := Vector2.ZERO) -> Array:
 			break
 	return solids
 
+## One where the scene wants it, whatever stands about. Returns what is in the way.
+func put(k: String, p: Vector2) -> Rect2:
+	list.append({"kind": k, "p": p, "folk": []})
+	var s: Vector2 = SOLID.get(k, SOLID[""])
+	return Rect2(p - s * 0.5, s)
+
+## Where you stand to play one.
+static func stand(a: Dictionary) -> Vector2:
+	return a.p + Vector2(0, 26 if a.kind == "pool" else 18)
+
+## As points on a map, those in `within`.
+func on_map(within := Rect2()) -> Array:
+	return list.filter(func(a): return not within.has_area() or within.has_point(a.p)).map(func(a):
+		return {"p": stand(a), "kind": "game", "name": g.arcade.title(a.kind) + (" table" if a.kind == "pool" else ""), "sub": "Free to play" if a.kind == "pool" else "Arcade machine, free to play"})
+
 func _nearest(k: String, c: Vector2, free: Callable) -> Vector2:
 	var best := Vector2.INF
 	for y in range(-30, 31):
@@ -75,6 +103,12 @@ func _nearest(k: String, c: Vector2, free: Callable) -> Vector2:
 	return best
 
 func _fits(k: String, p: Vector2, free: Callable, i: int) -> bool:
+	if level.is_valid() and k in ["pool", "haul"]:
+		var z: float = level.call(p) if is_nan(at_z) else at_z
+		for x in ([-60.0, -30.0, 0.0, 30.0, 60.0] if k == "pool" else [-16.0, 0.0, 16.0]):
+			for y in [-52.0, -26.0, -12.0, 0.0, 14.0, 30.0]:
+				if absf(level.call(p + Vector2(x, y)) - z) > 0.5:
+					return false
 	if k == "pool":
 		for x in range(-3, 4):
 			for y in range(-2, 6):               # nothing tall before it either
@@ -108,7 +142,7 @@ func draw(v, view: Rect2, lift: Callable, t: float):
 ## The machine or table you stand before, or {}.
 func near(p: Vector2) -> Dictionary:
 	for a in list:
-		if p.distance_to(a.p + Vector2(0, 26 if a.kind == "pool" else 18)) < (34.0 if a.kind == "pool" else 24.0):
+		if p.distance_to(stand(a)) < (34.0 if a.kind == "pool" else 24.0):
 			return a
 	return {}
 

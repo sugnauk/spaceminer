@@ -68,6 +68,7 @@ const Thessil := preload("res://src/stations/thessil.gd")
 const OruunQuarter := preload("res://src/stations/oruun_quarter.gd")
 const POOL := "vx_or_basin"     # the Oruun quarter's pool, baked apart from the floor
 const Folk := preload("res://src/onfoot/folk.gd")
+const Spots := preload("res://src/arcade/spots.gd")
 
 const T := 24.0                 # tile size (wu)
 const V := 1.5                  # wu per voxel
@@ -139,8 +140,11 @@ var bg: ColorRect
 var panel
 var items
 var crowd
+const Everyday := preload("res://src/onfoot/everyday.gd")
+var games: Spots                # the old machines and the pool table, where there are any
 var modal = null                # wardrobe / contracts panel while open
 var t := 0.0
+var everyday                    # vending machines, food stalls and seats (onfoot/everyday.gd)
 var seated := false            # in the barber's chair (sit_in_chair)
 var seat_z := 0.0              # and how high its seat is
 var player := {"p": Vector2(3.2 * T, 25.6 * T), "face": 0.0, "walk": 0.0, "moving": false, "down": false, "down_k": 0.0}
@@ -293,6 +297,7 @@ func setup(game, o := {}):
 		pets = load("res://src/stations/station_pets.gd").new(self, 777 + int(o.get("wi", 0)))
 	rescue_desk()
 	meet = CrewMeet.new(self)
+	everyday = Everyday.new(g, self)
 	var over_them := CrewUI.Signs.new(g, self)
 	add_child(over_them)
 	move_child(over_them, panel.get_index())
@@ -1062,11 +1067,12 @@ func build_lounge(f: int):
 	add_prop("vx_int_pillar", at(f, 10.6, DECK_D + 1.4), HALL_SLOT, 0.0, Vector2(16, 16))
 	add_prop("vx_int_pillar", at(f, 7.2, ROW_S - 0.4), HALL_SLOT, 0.0, Vector2(16, 16))
 
-## The consumables floor: the arcade corner (decor cabinets) and the dining terrace.
+## The consumables floor: the arcade corner (arcade/spots.gd) and the dining terrace.
 func build_food(f: int):
+	games = Spots.new(g, "den")
 	for i in range(4):
 		var ap := at(f, 25.2 + i * 1.9, ROW_S + 3.4)
-		add_prop("vx_int_arcade", ap, HALL_SLOT, 0.0, Vector2(16, 12))
+		solids.append(games.put(["swarm", "rock", "hull", "swarm"][i], ap))
 		add_spot("watch", ap + Vector2(0, 1.2 * T), -PI * 0.5, 3, ap.x + 0.95 * T, [ap + Vector2(0.95 * T, 1.2 * T)])
 	lamp(at(f, 28.0, ROW_S + 2.5))
 	glow(at(f, 28.0, ROW_S + 3.5), 120.0, Color(0.7, 0.35, 1.0, 0.24))
@@ -1430,6 +1436,7 @@ func _process(dt: float):
 	bank.step(dt, player, crowd.floors[fl].map(func(n): return n.p))
 	if not leaving and modal == null and not bank.busy() and not (g.get("scenes") != null and g.scenes.busy()):
 		walk(dt)
+	everyday.step(dt)
 	var pf := floor_of(player.p)
 	if pf != fl:
 		enter_floor(pf)
@@ -1446,6 +1453,11 @@ func _process(dt: float):
 	update_near()
 	if near == null and not leaving and modal == null:
 		near = meet_near()
+	if everyday.sat():
+		near = null
+	elif not leaving and modal == null and (near == null or near is Dictionary and near.has("line")):      # a tram stop reaches far
+		var own = _everyday_near()
+		near = own if own != null else near
 	shopkeep.step(dt, keepers.filter(func(k): return int(k.fl) == fl))
 	if roster != null:
 		roster.step(dt, player.p, leaving or modal != null or get("hush") == true)
@@ -1479,6 +1491,8 @@ func _process(dt: float):
 	panel.refresh()
 
 func walk(dt: float):
+	if everyday.hold(g.controls.move_vector()):
+		return
 	# v0.57 eased steps: the input ramps up and down over a beat (Gait)
 	var dir: Vector2 = Gait.ease_move(player, g.controls.move_vector(), dt)
 	player.moving = dir.length() > 0.02
@@ -1540,11 +1554,22 @@ func update_near():
 		var q: Vector2 = (l.p as Vector2) + Vector2(0, 1.2 * T)
 		if player.p.distance_to(q) < 26.0 and absf(floor_z(q) - pz) < STEP:
 			near = {"kind": "lift", "p": l.p, "to": LIFT_ANY, "label": l.label}
+	if near == null and games != null and not games.near(player.p).is_empty():
+		var m: Dictionary = games.near(player.p)
+		near = {"kind": "tram", "p": m.p, "machine": m, "title": g.arcade.title(m.kind).to_upper(), "what": "Have a go"}
 	if fl == 0 and player.p.distance_to(gate_point()) < 34.0 and has_hall():
 		near = {"kind": "lift", "p": gate_point() - Vector2(0, 0.9 * T), "to": -2, "label": hall_name()}
 		if house() != "":
 			near["title"] = hall_name()
 			near["what"] = "Ship auctions: %s" % str(g.auctions.HOUSES[house()].motto).to_lower()
+
+## What is there for anybody: a machine, a stall, a free seat.
+func _everyday_near():
+	var a: Dictionary = everyday.near()
+	if not a.is_empty():
+		return {"kind": "tram", "p": a.p, "thing": a, "title": everyday.title(a), "what": everyday.what(a)}
+	var s: Dictionary = everyday.near_seat(spots[fl], [])
+	return null if s.is_empty() else {"kind": "tram", "p": s.p, "seat": s, "title": "SEAT", "what": "Sit down"}
 
 ## With nothing else in reach: the rescue desk, or whoever you stand beside
 ## (onfoot/crew.gd). Inside a shop the use key is its terminal, so there only
@@ -1647,10 +1672,22 @@ func open_terminal() -> bool:
 	return true
 
 func interact():
+	if everyday.sat():
+		everyday.rise()
+		return
+	if near is Dictionary and near.has("thing"):
+		everyday.use(near.thing)
+		return
+	if near is Dictionary and near.has("seat"):
+		everyday.sit(near.seat)
+		return
 	if near == null:
 		open_terminal()
 		return
 	var d: Dictionary = near
+	if d.has("machine"):
+		games.open(self, d.machine)
+		return
 	match str(d.get("kind", "")):
 		"person":
 			if d.has("pet"):
@@ -1903,6 +1940,8 @@ func draw_room(v):
 			var nm := moves.skin_at(pr[0], pr[1], pr[2], sc, tint(pr[3]), pr[4], pr[5])
 			v.put(nm if still else Lively.pose(v, nm, pr[1], t), pr[1], pr[2], sc, tint(pr[3]), pr[4], pr[5])
 	moves.draw_seen(v)
+	if games != null:
+		games.draw(v, view_rect, floor_z, t)
 	shop_signs.draw(v, t0, still)
 	if ads != null:
 		ads.draw(v)
@@ -1994,6 +2033,8 @@ func draw_room(v):
 		pose = "sit"
 	elif pets != null and pose == "idle" and pets.pose() != "":
 		pose = pets.pose()
+	if not seated and everyday.pose(pose) != "":
+		pose = everyday.pose(pose)
 	var pz := floor_z(player.p)
 	if on_stairs(player.p):
 		var k := _stair_k(player.p)
@@ -2001,7 +2042,8 @@ func draw_room(v):
 			pose = Gait.down_pose(k) if player.down else "climb" + str(int(player.walk / 9.0) % 2)
 		pz += lerpf(bounce(player.walk, player.moving), Gait.down_lift(k), float(player.down_k))
 	else:
-		pz += bounce(player.walk, player.moving) + (seat_z if seated else 0.0)
+		pz += bounce(player.walk, player.moving) + (seat_z if seated else everyday.up())
+		everyday.draw(v, pz, char_order(player.p))
 	if g.get("personal") != null:
 		g.personal.draw(v, player.p, player.face, pz, char_order(player.p), pose)
 	else:

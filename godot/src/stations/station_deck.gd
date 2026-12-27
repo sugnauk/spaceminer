@@ -677,7 +677,7 @@ func _add_tram(i: int, knee: Vector2) -> bool:
 		add_prop(sk("vx_sm_railend"), w[e], HALL_SLOT, dir.angle() + (PI if e == 0 else 0.0), Vector2.ZERO, 0.0, w[e].y - 2.0)
 		solids.append(Rect2(w[e] - Vector2(16, 16), Vector2(32, 32)))
 	var line := trams.size()
-	var car := Carriage.new("tram", sk("vx_sm_tram"), sk("vx_sm_tramdoor"), line * 3 + i)
+	var car := Carriage.new("tram", sk("vx_sm_tram_l"), sk("vx_sm_tramdoor"), line * 3 + i)
 	var ends := [_halt(w[0], dir, 1.0), _halt(w[1], dir, -1.0)]
 	trams.append({"pts": w, "len": L, "lo": ends[0].s, "hi": L - float(ends[1].s), "at": 0.0, "dir": 1.0 if line % 2 == 0 else -1.0, "wait": 0.0, "dock": i,
 		"car": car, "sides": [ends[0].side, ends[1].side]})
@@ -1303,7 +1303,7 @@ func interact():
 		if g.get("exchange") != null:
 			leaving = g.exchange.to_concourse({"quarter": true, "zone": ""})
 		return
-	if near is Dictionary and str(near.get("kind", "")) == "tram" and not near.has("machine"):
+	if near is Dictionary and near.has("line"):
 		ride_tram(int(near.line), int(near.end))
 		return
 	super()

@@ -26,7 +26,6 @@ const Slant := preload("res://src/art/slant.gd")
 const DeckSlants := preload("res://src/stations/deck_slants.gd")
 const WallBays := preload("res://src/stations/wall_bays.gd")
 const DeckDay := preload("res://src/stations/deck_day.gd")
-const Spots := preload("res://src/arcade/spots.gd")
 
 const CELL := 14                # tiles in a baked piece of floor, each way
 const KEEP := 700.0             # a baked piece is let go this far outside the view
@@ -45,7 +44,6 @@ var hit := {}                   # Vector3i(floor, x, y) -> blockers touching tha
 var hits := 0                   # blockers in it so far
 var sky: Node2D
 var stars: Array = []
-var games: Spots                # the old machines and the pool table, where there are any (arcade/spots.gd)
 
 func make_plan() -> Dictionary:
 	return {}
@@ -397,15 +395,6 @@ func update_near():
 		for l in lifts:
 			if l.p == near.p:
 				near.to = l.to
-	if near == null and games != null and not games.near(player.p).is_empty():
-		var m: Dictionary = games.near(player.p)
-		near = {"kind": "tram", "p": m.p, "machine": m, "title": g.arcade.title(m.kind).to_upper(), "what": "Have a go"}
-
-func interact():
-	if near is Dictionary and near.has("machine"):
-		games.open(self, near.machine)
-		return
-	super()
 
 func lift_dests() -> Array:
 	var out: Array = []
@@ -472,6 +461,7 @@ func near_lamps(p: Vector2) -> Array:
 ## taken, as near `by` as there is room.
 func seat_games(place: String, by := Vector2.ZERO, off := Callable(), corner := Vector2.ZERO):
 	games = Spots.new(g, place)
+	games.level = floor_z
 	if not Spots.AT.has(place):
 		return
 	var from: Vector2 = lift_front(hangar_lift())
@@ -483,6 +473,8 @@ func seat_games(place: String, by := Vector2.ZERO, off := Callable(), corner := 
 		return ground.has(Vector2i(floori(p.x / T), floori((p.y - oy(0)) / T))) and not blocked(p, r) and not (off.is_valid() and off.call(p)) \
 			and not shops.any(func(q): return q.has_point(p)) and not fronts.any(func(q): return p.distance_to(q) < 84.0) and not lifts.any(func(l): return p.distance_to(l.p) < 90.0) \
 			and not spots[0].any(func(q): return p.distance_to(q.p) < 16.0)
+	if by != Vector2.ZERO:
+		games.at_z = floor_z(by)       # the bar's
 	var l: Array = lamps[0].duplicate()
 	l.sort_custom(func(a, b): return a.distance_squared_to(by) < b.distance_squared_to(by))
 	solids.append_array(games.seat(l, free, corner))
@@ -586,6 +578,4 @@ func draw_room(v):
 	super(v)
 	if day is DeckDay:
 		day.draw(v)
-	if games != null:
-		games.draw(v, view_rect, floor_z, t)
 	draw_more(v)

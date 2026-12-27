@@ -67,7 +67,7 @@ func buttons() -> Array:
 	var fight := fighting()
 	var list: Array = []
 	var trig := {"id": "mine", "label": "MINE", "icon": "pick", "hold": true}
-	if not g.life.target.is_empty():
+	if not g.life.target.is_empty() or g.gentle.hunting():
 		trig.label = "HUNT"        # an animal in your sights (space_life.gd)
 		trig.icon = "combat"
 	elif fight or not g.ship.can_mine():

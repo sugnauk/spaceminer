@@ -1,11 +1,39 @@
 {
  "name": "vx_lw_rib",
  "voxel": 1.5,
- "w": 42,
- "h": 32,
+ "w": 74,
+ "h": 50,
  "pad": 1,
- "depth": 112,
+ "depth": 15,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_lw_rib",
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_lw_rib_c1",
+   0.0,
+   1.5,
+   9.0,
+   0.0005
+  ],
+  [
+   "vx_lw_rib_c2",
+   0.0,
+   0.375,
+   39.0,
+   0.001
+  ]
+ ],
+ "whole": [
+  74,
+  50
+ ]
 }
