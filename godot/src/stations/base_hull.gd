@@ -61,7 +61,7 @@ static func mid(at: Vector2, size: Vector2, unit := CELL) -> Vector2:
 
 ## Everything about the body, worked out again only when the rooms, the ships
 ## or the buildings change:
-##   rooms  [{key, at: centre, id, foot: y of its south wall}]
+##   rooms  [{key, roof: its model, at: centre, id, foot: y of its south wall}]
 ##   yards  open squares between the bays; on: half squares of the body
 ##   plots  centres of the works yard's plots in use
 ##   box    its outline in world units
@@ -88,7 +88,7 @@ func plan() -> Dictionary:
 
 func _signature(h: Dictionary, built: int, sheds: int, world: int) -> int:
 	var hg: Dictionary = h.get("hangar", {})
-	return hash([h.get("shape"), g.S.hull_owned, hg.get("order"), hg.get("hidden"), h.get("cells", []).size(), h.get("next_id"), built, sheds, world,
+	return hash([h.get("shape"), g.S.hull_owned, hg.get("order"), hg.get("hidden"), h.get("cells", []).size(), h.get("next_id"), g.museum.size(), built, sheds, world,
 		g.harbour.st().berths, int(g.S.hull_id) if g.harbour.moored(int(g.S.hull_id)) else -1])
 
 func _work_out(cells: Array, built: int, sheds: int) -> Dictionary:
@@ -97,7 +97,7 @@ func _work_out(cells: Array, built: int, sheds: int) -> Dictionary:
 	for c in cells:
 		var s: Vector2i = g.home.cell_size(c)
 		var at := Vector2i(int(c.x), int(c.y))
-		rooms.append({"key": str(c.key), "id": int(c.id), "at": mid(at, s), "foot": (at.y + s.y - 0.5) * CELL.y})
+		rooms.append({"key": str(c.key), "roof": str(c.key) + ("_%d" % int(c.step) if int(c.get("step", 0)) > 0 else ""), "id": int(c.id), "at": mid(at, s), "foot": (at.y + s.y - 0.5) * CELL.y})
 		for x in range(s.x):
 			for y in range(s.y):
 				sq[at + Vector2i(x, y)] = true
@@ -267,10 +267,10 @@ func draw(v, liv: Color):
 			v.put(pre + "lot%d" % posmod(b.x * 3 + b.y * 5, LOTS), p, 0.0, 1.0, liv, 0.0, ROOFS + p.y + HALF.y * 0.5)
 	var mine := door()
 	for r in pl.rooms:
-		var size: Vector2 = v.size_of(pre + str(r.key))
+		var size: Vector2 = v.size_of(pre + str(r.roof))
 		if not g.drawer.visible(r.at, maxf(size.x, size.y) * 0.7 + 40.0):
 			continue
-		v.put(pre + str(r.key), r.at, 0.0, 1.0, liv, 0.0, ROOFS + float(r.foot))
+		v.put(pre + str(r.roof), r.at, 0.0, 1.0, liv, 0.0, ROOFS + float(r.foot))
 		if DOOR_R.has(r.key):
 			var at := door_at(r)
 			var k := door_open(mine) if at == mine.at else 0.0
@@ -294,4 +294,4 @@ func draw_fx(vw):
 	for r in plan().rooms:
 		n += 3
 		if g.drawer.visible(r.at, 300.0):
-			g.exchange._blink(vw, model(str(r.key)), r.at, 0.0, 1.0, -DECK, n)
+			g.exchange._blink(vw, model(str(r.roof)), r.at, 0.0, 1.0, -DECK, n)

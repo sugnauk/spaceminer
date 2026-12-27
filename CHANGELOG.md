@@ -2,6 +2,68 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.390.0 (2026-12-27)
+
+- A new assault walk: gun up, your chest and gun stay dead level while your legs do the work. Feet plant and stay planted, you step sideways without crossing them, and you back off toe to heel.
+- Your gun now sits at your hip until you aim. Aim, and it comes up into your shoulder as the ring closes; let go and it drops back.
+- Running, aiming, sliding and reloading all flow into each other.
+- Reloading is a proper move: the gun tips up, your hand pulls the old magazine out, takes a new one from your belt and slams it in. Shells go in one at a time.
+- The red aim line starts at the end of your barrel and runs to your crosshair.
+- City walls, quays, crater lips, domes and crystal hedges are rebuilt in blocks as small as your armour's, with stonework, bolts, panes and leaves you can make out.
+- So are the cities' landmarks: the Great Furnace, the harbour light, the wind tower, the giant crystals and the marsh purifier.
+- Rock arches, spires, cave mouths, camps, bunkers, wrecks and drill rigs on open planet ground are rebuilt in finer blocks, matching your armour.
+
+## v0.389.0 (2026-12-27)
+
+- The 12 named outlaws and the 17 giants can each be killed only once. No contract, hunt, ambush or chance meeting brings a dead one back.
+- Named outlaws now always drop their whole armour set and their gun.
+- Every giant that has an armour set gives all the giant parts it takes. The Storm cloud ray now gives the parts for the Storm ray armour.
+- Gear and parts from a boss you have killed can't be lost for good. If you leave them behind or lose them, they turn up at your base.
+- Each boss you beat leaves a clue to another one. You can still fight them in any order.
+- Bounty contracts have ten mini bosses instead of six, each with armour, a gun, a trick and loot of their own. They can turn up again and again.
+- An outlaw's ambush is now led by one of their captains, not by the outlaw.
+- Bitter bait takes four glands instead of two, and no longer spoils a giant's rarest part.
+- In an older save every boss is alive once more. You keep your gear and trophies.
+- A new giant beast lives in the glowing wilds: the Lantern stag. It is fast, and its antlers light up just before it comes for you.
+- Its fight has three stages. Get it to run its antlers into one of the great old trees, find it when its lights go out, and stay on the right side of it when it has torn off an antler.
+- Its home is a wide meadow of lilies, poppies, bells and lavender that all bend in the same wind, with great old trees hung with blossom.
+- Read its tracks, call it with a rival's antlers, and take home every part of it and a figure for your base.
+- Your armoury has room for a seventh giant's figure.
+- The meadow feels what happens in it: charges, landings and grenades lay the flowers flat, you leave a trail as you walk, petals fly, and it all slowly stands up again.
+- Hipfire is now wild: shoot without aiming and your rounds go wide. Aim, and they go where you point.
+- A ring round your crosshair shows how far your shots can stray, and closes as you bring the sights up. On a pad or touch, two lines from the gun show the same.
+- Sidearms and submachine guns are the best from the hip, long rifles the worst. Shotguns hardly mind.
+- The gun bench shows each gun's hipfire spread next to its aimed spread.
+- Your museum can grow. Ambrose, the curator, sells three expansions, one after the other, and visitors pay more after each.
+- The outlaws' wings (₢300,000): an alcove and a stand for each of the twelve outlaws, with a figure of everyone you have beaten in a piece of their lair. For another ₢50,000 the builders move the hall to the middle of your base and your other rooms round it. Nothing moves until you pay for it.
+- The great hall (₢900,000): the giants of space in a ring, those of planets in a row, ship shelves with models almost twice as big, and a plinth for the captain you beat in the last war.
+- The window (₢1,500,000): the middle of the great hall's floor becomes glass, with open space under it.
+- The museum's roof changes with it when you see your base from space.
+- Trophy figures of the giants no longer hang off their stands, in the museum or the armoury.
+- Adopt a cat and a dog of your own at an animal shelter, now on ten stations (marked on the station map). Choose from nine breeds and nineteen coats.
+- They live in your base: they follow you from room to room, sleep on the armchairs, the sofa and your bed, and like being petted.
+- At their beds you choose their name, collar, bed, its colour and where it stands.
+- The cats and dogs in stations, cities and outposts are redrawn in the same blocks as you, in more breeds and coats.
+- You can sprint anywhere you walk: stations, shops, hangars, your base and aboard your ship. Hold Shift, or push the stick all the way on a pad or touch.
+- Sprinting costs stamina only while someone is after you. Everywhere else it's free.
+- A slide out of a sprint starts faster, and you come out of it still running.
+- Your run, your slide and getting back up are animated joint by joint in every armour set. Hit a wall and you brace against it.
+- Capes no longer tear when they fly out behind you.
+- Slide into somebody and they go down, in any armour. Light armour takes one person off their feet, medium two, heavy everyone in the way. A riot shield stops you unless you wear heavy armour.
+- Shots and strikes on somebody on the floor do 50% more damage.
+- Derelicts, company facilities and outposts have doors. Walk up and they open quietly. Kick one in with the strike key, or slide through it, and whoever is close behind is stunned for a second, but everybody nearby hears it. Locked doors stay locked.
+- Quick reload: press reload again as the marker crosses the gold mark and the gun is ready at once. Miss it and the reload just carries on as normal.
+- Every forced door works the same way now: a kick, your torch on a sealed ship, or a breach charge on a bunker. Whoever is right behind it is knocked flat, the rest are stunned.
+- Everybody knocked down, by a slide, a door or an armour power, goes down and takes extra damage the same way.
+- New animations for the kick, the tackle and reloading.
+- Birds, hens and the small wildlife are now made of the same size blocks as your armour, so everything matches.
+
+## v0.388.1 (2026-12-27)
+
+- The game is a much smaller download in the browser: 306 MB down to 233, with every ship, station and creature looking the same.
+- Going to another planet no longer freezes the game for a moment while it looks up what to load, and new models appear with less of a hitch.
+- Station hangars no longer load every ship that might call there, only the ones you see, so they need less graphics memory in the browser.
+
 ## v0.388.0 (2026-12-27)
 
 - The murals of the bosses and giants you beat are built in blocks now, like the adverts beside them, each with the place where it happened.

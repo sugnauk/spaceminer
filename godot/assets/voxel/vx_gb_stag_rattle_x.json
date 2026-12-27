@@ -1,0 +1,12 @@
+{
+ "name": "vx_gb_stag_rattle_x",
+ "voxel": 1.5,
+ "w": 62,
+ "h": 42,
+ "pad": 1,
+ "depth": 6,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 1.0
+}

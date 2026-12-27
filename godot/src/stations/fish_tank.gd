@@ -450,22 +450,7 @@ class TankPanel extends CharPanels.Base:
 			rebuild()
 
 	func choices(tank, part: String):
-		box.add_child(Kiosk.caps(g, str(PART_NAMES[part]), accent().lightened(0.35)))
-		var flow := HFlowContainer.new()
-		flow.add_theme_constant_override("h_separation", 6)
-		flow.add_theme_constant_override("v_separation", 6)
-		for key in PARTS[part]:
-			var on := str(tank.set_up[part]) == str(key)
-			var b: Button = g.ui.btn(str(PARTS[part][key]), func(): pick(tank, part, key))
-			b.add_theme_stylebox_override("normal", Kiosk.bar("sel" if on else "off", accent()))
-			if on:
-				b.add_theme_color_override("font_color", Color.WHITE)
-			if COLOURS.has(part):
-				b.icon = swatch(Color(str(COLOURS[part][key])))
-			if g.touch:
-				b.custom_minimum_size.y = 44
-			flow.add_child(b)
-		box.add_child(flow)
+		choice_row(str(PART_NAMES[part]), PARTS[part], str(tank.set_up[part]), COLOURS.get(part, {}), func(key): pick(tank, part, key))
 
 	func pick(tank, part: String, key: String):
 		if tank.choose(part, key):
@@ -473,9 +458,3 @@ class TankPanel extends CharPanels.Base:
 			if part == "water":
 				room.tank_lit()
 			rebuild()
-
-	static func swatch(c: Color) -> Texture2D:
-		var img := Image.create(14, 14, false, Image.FORMAT_RGBA8)
-		img.fill(c.lightened(0.35))
-		img.fill_rect(Rect2i(1, 1, 12, 12), c)
-		return ImageTexture.create_from_image(img)

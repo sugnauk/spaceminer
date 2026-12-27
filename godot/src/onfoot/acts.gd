@@ -34,7 +34,7 @@ const LOW := ["work0", "work1", "bound", "up"]
 const QUICK := {
 	"search": [0.9, true], "take": [0.35, true], "free": [0.75, true], "patch": [0.9, true], "plant": [0.7, true], "cuff": [0.7, true],
 	"use": [0.6, false], "tag": [0.6, false], "breaker": [0.9, false], "heal": [0.6, false], "eat": [0.8, false],
-	"swing": [0.3, false], "throw": [0.34, false],
+	"swing": [0.3, false], "kick": [0.34, false], "throw": [0.34, false],
 }
 const RISE_T := 0.55             # s to get up off the floor
 const MAX_BITS := 150
@@ -130,7 +130,7 @@ func rolled() -> float:
 
 ## How far back you lean in one, radians: personal.gd draw() turns you.
 func spin() -> float:
-	return Tumble.angle(rolled(), s.rolls.on) if s.rolls.busy() else 0.0
+	return Tumble.angle(rolled(), s.rolls.on) if s.rolls.busy() and not s.rolls.motion.on() else 0.0
 
 ## Your pose, or "" to leave it to the walk and the aim.
 func pose() -> String:
@@ -139,7 +139,7 @@ func pose() -> String:
 	if pl.moving:
 		legs = Gait.pose(float(pl.walk), true)
 	if s.rolls.busy():
-		return Tumble.pose(rolled(), s.slide_arms(), s.rolls.on)
+		return s.rolls.Motion.arms(s.slide_arms()) if s.rolls.motion.on() else Tumble.pose(rolled(), s.slide_arms(), s.rolls.on)
 	var hand := int(t() * 6.0) % 2
 	if not held.is_empty():
 		match str(held.kind):
@@ -168,12 +168,14 @@ func pose() -> String:
 				return "act:heal:%s:medpen" % legs
 			"eat":
 				return "act:heal:%s:snack" % legs
+			"kick":                    # a boot at a door: your legs are motion.gd's
+				return ""
 			"swing":
 				var k := 0 if u < 0.3 else 1
 				return "act:swing%d:%s:baton_%d" % [k, legs, k]
 			"throw":
 				return "act:swing%d:%s" % [0 if u < 0.45 else 1, legs]
-	if float(pl.reload) > 0.0:
+	if float(pl.reload) > 0.0 and not (s.get("rolls") != null and s.rolls.loads()):
 		var full := maxf(0.05, float(s.stats().reload))
 		var r := 1.0 - float(pl.reload) / full
 		if (r > 0.12 and r < 0.55) or (r > 0.7 and r < 0.82):

@@ -126,7 +126,7 @@ class Planner extends CharPanels.Base:
 				box.add_child(g.ui.title_lbl(hm.name_of(str(c.key)).to_upper(), 16, Color.WHITE))
 				box.add_child(g.ui.wrap_lbl(str(m2.desc), 8, g.ui.C_DIM, 300))
 				var lock: String = hm.remove_lock(sel)
-				box.add_child(g.ui.btn("Sell for ₢%s" % g.fmt(hm.cost_of(str(c.key)) * Home.SELL_BACK) if lock == "" else lock, func():
+				box.add_child(g.ui.btn("Sell for ₢%s" % g.fmt(hm.worth(c) * Home.SELL_BACK) if lock == "" else lock, func():
 					if hm.remove(sel):
 						dirty = true
 						g.notify("Sold: " + str(m2.name), Color("#8fe07a"))
@@ -177,7 +177,7 @@ class Planner extends CharPanels.Base:
 				box.add_child(g.ui.title_lbl(hm.name_of(str(c.key)).to_upper(), 16, Color.WHITE))
 				box.add_child(g.ui.wrap_lbl(str(m2.desc), 8, g.ui.C_DIM, 300))
 				var lock: String = hm.remove_lock(sel)
-				box.add_child(g.ui.btn("Sell for ₢%s" % g.fmt(hm.cost_of(str(c.key)) * Home.SELL_BACK) if lock == "" else lock, func():
+				box.add_child(g.ui.btn("Sell for ₢%s" % g.fmt(hm.worth(c) * Home.SELL_BACK) if lock == "" else lock, func():
 					if hm.remove(sel):
 						dirty = true
 						g.notify("Sold: " + hm.name_of(str(c.key)), Color("#8fe07a"))
@@ -355,7 +355,7 @@ class Planner extends CharPanels.Base:
 
 ## The planner's map of the base plot.
 class PlotMap extends Control:
-	const PX := 26.0
+	var PX := 26.0                 # a square, smaller when the base is wide
 	var g
 	var owner_p
 	var spots := {}
@@ -371,6 +371,7 @@ class PlotMap extends Control:
 			lo = b.position
 			hi = b.end - Vector2i.ONE
 		var n := hi - lo + Vector2i.ONE
+		PX = minf(PX, 340.0 / n.x)
 		custom_minimum_size = Vector2(n.x, n.y) * PX + Vector2(4, 4)
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		if str(owner_p.pick) != "":

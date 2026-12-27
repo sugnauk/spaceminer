@@ -1,0 +1,12 @@
+{
+ "name": "vx_cb_spire_v2_c3",
+ "voxel": 1.5,
+ "w": 44,
+ "h": 38,
+ "pad": 1,
+ "depth": 89,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

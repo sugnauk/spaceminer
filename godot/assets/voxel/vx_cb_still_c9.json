@@ -1,0 +1,13 @@
+{
+ "name": "vx_cb_still_c9",
+ "voxel": 1.5,
+ "w": 114,
+ "h": 123,
+ "pad": 1,
+ "depth": 130,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.294118,
+ "true_shade": true
+}

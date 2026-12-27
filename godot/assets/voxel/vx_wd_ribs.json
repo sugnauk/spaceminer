@@ -1,11 +1,12 @@
 {
  "name": "vx_wd_ribs",
  "voxel": 1.5,
- "w": 62,
- "h": 36,
+ "w": 122,
+ "h": 70,
  "pad": 1,
- "depth": 36,
+ "depth": 72,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

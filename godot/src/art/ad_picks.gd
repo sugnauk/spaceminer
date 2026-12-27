@@ -152,7 +152,7 @@ func _politics():
 		return
 	for k in g.bosses.here(si):
 		var b: Dictionary = Bosses.TABLE[k]
-		if g.bosses.wins(k) == 0 and Adverts.has("bill:" + str(b.set)):
+		if not g.once.dead(k) and Adverts.has("bill:" + str(b.set)):
 			bills.append({"t": "wanted", "pic": "bill:" + str(b.set), "name": str(b.name).get_slice("\"", 0).strip_edges() if str(b.name).count("\"") == 0 else str(b.name).replace("\"", ""), "pay": g.fmt(4000.0 * int(b.tier))})
 
 # --------------------------------------------------------------- handing out

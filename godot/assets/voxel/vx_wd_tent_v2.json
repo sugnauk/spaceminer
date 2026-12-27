@@ -1,11 +1,12 @@
 {
  "name": "vx_wd_tent_v2",
  "voxel": 1.5,
- "w": 42,
- "h": 32,
+ "w": 82,
+ "h": 62,
  "pad": 1,
- "depth": 24,
+ "depth": 48,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

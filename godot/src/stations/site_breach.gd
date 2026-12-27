@@ -435,6 +435,9 @@ static func open_door(s, d: Dictionary, quiet := false):
 		return
 	s.g.audio.play("break", Vector2.ZERO)
 	s.sparks.append({"p": d.p, "t": 0.6, "col": Color(1.0, 0.6, 0.25)})
+	# cut round, it goes in like any other door: your boot, and whoever is behind it
+	s.doorways.put_boot()
+	s.doorways.shock(d.p, Vector2(0, -1.0 if s.player.p.y > (d.p as Vector2).y else 1.0), T, s.doorways.STUN_T, s.player.p)
 	var fore := int(d.fore)
 	for e in s.enemies:
 		if not e.dead and room_of(s, e.p) == fore and e.state == "patrol":

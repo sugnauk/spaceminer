@@ -131,7 +131,7 @@ const DEFS := [
 	["stim", "Take a combat stim", "Combat on foot", "combat", [KEY_N], [], {"pad": "quick"}],
 	["shield_cell", "Use a shield cell", "Combat on foot", "combat", [KEY_U], [], {"pad": "quick"}],
 	["melee", "Melee strike", "Combat on foot", "combat", [KEY_V], [JOY_BUTTON_RIGHT_STICK], {}],
-	["sprint", "Sprint (hold; spends stamina. Pad: push the stick all the way)", "Combat on foot", "combat", [KEY_SHIFT], [], {"pad": "stick"}],
+	["sprint", "Sprint (hold, anywhere on foot; spends stamina in a fight. Pad: push the stick all the way)", "On foot", "slide", [KEY_SHIFT], [], {"pad": "stick"}],
 	["offer_keep", "Hold: do the job as agreed (when someone makes you an offer)", "Combat on foot", "offer", [KEY_F], [JOY_BUTTON_DPAD_LEFT], {}],
 	["offer_take", "Hold: take the offer", "Combat on foot", "offer", [KEY_T], [JOY_BUTTON_DPAD_RIGHT], {}],
 	["eat", "Eat from your food pouch (whatever you need most)", "Combat on foot", "combat", [KEY_H], [], {"pad": "quick"}],
@@ -670,6 +670,15 @@ func move_vector() -> Vector2:
 	if g.ui != null and g.ui.win != null and g.ui.win.visible and _stick_owned("galaxy_map"):
 		return Vector2.ZERO      # WASD pans the open galaxy map instead (galaxy_map.gd)
 	return _shape(Input.get_vector("move_left", "move_right", "move_up", "move_down"))
+
+## Sprinting on foot: the key held, or on a pad or touch the stick (raw, your
+## move_vector()) pushed right over.
+func sprinting(raw: Vector2) -> bool:
+	if ui_captures_any():
+		return false
+	if by_id.has("sprint") and Input.is_action_pressed("sprint"):
+		return true
+	return (device == "pad" or g.touch) and raw.length() > 0.97
 
 ## The right stick (or keys bound to aim), zero when centred.
 func aim_vector() -> Vector2:

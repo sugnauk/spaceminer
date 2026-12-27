@@ -1,0 +1,17 @@
+{
+ "name": "vx_gb_stag_trunk_r",
+ "voxel": 1.5,
+ "w": 46,
+ "h": 62,
+ "pad": 1,
+ "depth": 79,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 1.0,
+ "root": [
+  47.0,
+  1.0,
+  -46.0
+ ]
+}
