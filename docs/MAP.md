@@ -107,6 +107,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `harbour` (the ring round your home base: quays, towers, berth arms, the tram; for `stations/harbour_view`)
 - `museum` (the museum at your base: three looks of the hall, shelves, the giants' stage, story niches, ore specimens; the leviathan's skeleton in parts, for a city square) + `museum_ships` (every hull as a toy for its shelves: run it after a hull changes) + `service_bots` (the robots who staff your base and visit it)
 - `fish_tank` (the base's fish tank: fish, plants, pieces, water)
+- `records` (the base's record player and the sleeve of every record)
 - `space_fish` (the twenty wild animals of space, most in three hinged lengths)
 - `lab` (field engineering puzzles)
 - `site_depth` (mission sites and puzzle chambers)
@@ -290,6 +291,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - cameras → `g.cams` (how low the camera stands: stations, cruise, arrivals, bosses, missions; the Camera height setting; pictures: `godot/tools/cam_shot.gd`)
 - controls
 - audio + score (the clans' music: themes that swell with the action, short calls; music of missions, planets, cities and bosses) + music_files (the web build fetches its music as you play) + ship_sound (your engine and your ship's moving parts)
+- discs → `g.discs` (the records: the list of songs with a name, which you have found, where the rest lie, what plays at your base; test group `records`)
 - perf
 - photo
 - render_scale (browser drawing resolution; `phone()`: is this a phone's browser)
@@ -615,6 +617,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - harbour_view → `g.harbour.view` (the ring round your base and the ships at its berths, seen from space)
 - museum_hall → `room.museum` (the museum at your base: the hall, its displays, its visitors) + museum_ui (reading them, the curator's desk) + service_bots (robots who staff the base)
 - fish_tank → `room.tank` (the living, customisable fish tank in the armoury and its screen)
+- record_player → `room.players` (the record player at the base and its screen; stills `godot/tools/record_shot.gd`, a record where it lies `sign_shot.gd PLACE record`)
 - ship_editor (workshop: your ships in 3D, fit parts) + holo_ship (the hologram: a live hull on a turntable, the show over the workshop table)
 - cargo_scene + cargo_panel (base cargo bay)
 - showroom (physical shops)

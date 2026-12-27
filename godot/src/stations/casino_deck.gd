@@ -132,6 +132,9 @@ func furnish(f: int):
 	for l in deck.lamps:
 		lamp(at(f, l[0], l[1]))
 	seat_games("casino")
+	if g.discs.lying("casino") != "":
+		var rp: Vector2 = Discs.FIXED.casino
+		lay_record({"key": g.discs.lying("casino"), "p": at(f, rp.x, rp.y)})
 
 func shop_sign(z: int) -> Array:
 	return SIGNS.get(str(Items.ZONES[z].id), super(z))

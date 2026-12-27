@@ -10,6 +10,7 @@ extends SceneTree
 ## model or banner is called that (is_mural_ivy, is_shrine), wo_KIND a wonder
 ## (wo_orrery: art/wonders.gd; wo_ its first; PLACE,PLACE goes through several), sf_KIND a small find (art/small_finds.gd; BACK=5 in
 ## the environment is your fifth visit), ad0 or ad1 for a hung keepsake banner, or
+## record the record that lies there (core/discs.gd),
 ## ar_KIND an old machine or pool table (ar_swarm, ar_pool: arcade/spots.gd), x:y in tiles; add @0.5 to look from
 ## further away (or 1.6 from nearer), and ^ or v before it to stand north or south of the shop.
 ## At an outpost do_ACT_N is the Nth of those busy with that (dig, hammer, tend, reach, type,
@@ -285,6 +286,8 @@ func spot(room, s: String) -> Array:
 				print("%s at tile %s" % [a.kind, (a.p as Vector2) / room.T])
 				return [0, Rect2(a.p - Vector2(30, out_), Vector2(0, out_ * 2.0))]
 		return []
+	if s == "record":                 # the one lying here (core/discs.gd)
+		return [0, Rect2(room.record.p + Vector2(-26, 14), Vector2.ZERO)] if not room.record.is_empty() else []
 	if s.begins_with("sf_"):
 		for a in room.small if surface() else room.wonders.small:
 			if str(a.kind) == s.trim_prefix("sf_"):
