@@ -11,7 +11,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_roster, test_roam, test_encounter_and_flee, test_wingman_and_hideout, test_capture, test_trail_and_tips, test_laurels,
-		test_event_from_battle, test_event_fight, test_battle_lost, test_battle_pay, test_battle_safe_line, test_battle_pod, test_battle_pod_home, test_battle_call, test_battle_goals, test_capital_duel, test_titans, test_trench_run, test_wreck_field, test_war_ranks, test_war_charge, test_ultimates, test_commander_lance, test_ult_chord, test_event_pace, test_board_entries]
+		test_event_from_battle, test_event_fight, test_battle_lost, test_battle_pay, test_battle_safe_line, test_battle_pod, test_battle_pod_home, test_battle_call, test_battle_goals, test_capital_duel, test_battle_moves, test_titans, test_trench_run, test_wreck_field, test_war_ranks, test_war_charge, test_ultimates, test_commander_lance, test_ult_chord, test_event_pace, test_board_entries]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -651,6 +651,55 @@ func test_wreck_field():
 	ok(q.cover() and g.battle.hit_k() < g.battle.HIT_K[clampi(g.pay.flying_rank(), 0, g.battle.HIT_K.size() - 1)], "wrecks: cover over a hull halves hits")
 	g.S.player = e.p
 	ok(not q.cover(), "wrecks: none in the open")
+
+func test_battle_moves():
+	var e := _at_line()
+	if e.is_empty():
+		ok(false, "moves: event for the ship movement test")
+		return
+	var b = g.battle
+	var q = g.bmoves
+	var w: Dictionary = g.S.worlds[int(e.wi)]
+	b.step(e, 0.05)
+	var us: Dictionary = b.ships(e, "concord").filter(func(s): return int(s.row) == 0)[0]
+	var them: Dictionary = b.ships(e, "vharr").filter(func(s): return int(s.row) == 0)[0]
+	us.p = e.p
+	them.p = e.p + Vector2(200, 0)
+	us.a = 0.0
+	them.a = 0.0
+	q.state(us).wing = false
+	q.state(them).dodge = 0.0
+	q._chase(us, q.state(us), them)
+	q._fighter(w, us, q.state(us), us.p, 0.05)
+	ok(int(q.state(them).by) == int(us.id), "moves: a fighter knows who is on its tail")
+	q._fighter(w, them, q.state(them), them.p, 0.05)
+	ok(str(q.state(them).m) == "break" and q.beam_k(them, us) == 0.0, "and shakes it off instead of shooting")
+	ok(q.beam_k(us, them) > 1.0, "a fighter's guns bear on what is ahead")
+	us.a = PI
+	ok(q.beam_k(us, them) == 0.0, "and not on what is behind")
+	var gun: Dictionary = b.ships(e, "concord").filter(func(s): return int(s.row) == 1)[0]
+	var far: Dictionary = b.ships(e, "vharr").filter(func(s): return int(s.row) == 1)[0]
+	gun.p = e.p
+	gun.a = 0.0
+	far.p = e.p + Vector2(180, 0)
+	gun.tid = int(far.id)
+	q.state(gun).cd = 0.0
+	q.shells.clear()
+	q.volley(w, gun, 0.05)
+	ok(q.shells.size() == 1 and q.beam_k(gun, far) == 0.0, "a big ship fires shells at another")
+	if q.shells.is_empty():
+		return
+	var x: Dictionary = q.shells[0]
+	var hp := float(far.hp) + float(far.sh)
+	far.p = (x.b as Vector2) + Vector2(0, 400)
+	q._shells(e, 5.0)
+	ok(is_equal_approx(float(far.hp) + float(far.sh), hp) and q.shells.is_empty(), "which miss a ship that got away")
+	q.state(gun).cd = 0.0
+	far.p = e.p + Vector2(180, 0)
+	q.volley(w, gun, 0.05)
+	far.p = q.shells[0].b
+	q._shells(e, 5.0)
+	ok(float(far.hp) + float(far.sh) < hp, "and hurt one that didn't")
 
 func test_capital_duel():
 	var e := _at_line()

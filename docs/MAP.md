@@ -203,6 +203,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `bay_shot.gd` for a dock's loading bay: its cargo lift up, sinking, down, with your cargo, and the rescue desk
 - `town_sheet.gd` for the outposts' plans as flat maps
 - `battle_paths.gd` + `battle_paths.py` for where every ship of a fleet battle flies: measured and drawn from above, headless
+- `battlefield_shot.gd` for mock-ups of battlefields (asteroids, graveyard, storm, planet's ring) with a battle in them
 - `plan_shot.gd` for the capitals' street plans from the air, headless, and what doesn't fit in them
 - `wonder_sheet.gd` for the great pieces of each place
 - `card_shot.gd` for Broadside: a match, its pages, its tables (in stations, bases, ships); `broadside_sim.gd` plays it against itself many times and prints the balance; `broadside_ships.gd` photographs every ship for its card, each from its own angle (`POSES`, `OWN`); `tools/broadside_places.py` paints the places behind them, `tools/broadside_pack.py` packs both for the game
@@ -318,6 +319,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - galaxy_map
 - galaxy_events → `gevents`
 - fleet_battle → `battle` (sieges as fleet battles)
+- battle_moves → `bmoves` (how the ships of a fleet battle fly: chases, strafing runs, broadsides, heavy shells)
 - battle_goals → `bgoals` (their objectives, capital duel)
 - titans (giant warships of a full siege: parts to shoot off, trench run; wreck fields and cover; models `art/voxel/pipeline/titans.py`)
 - motherships → `mothers` (each war faction's mothership and asteroid war base: where they stand, docking, hostile guns; models `motherships.py`, `warbases.py`)

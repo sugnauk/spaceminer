@@ -504,6 +504,8 @@ func hulks(e: Dictionary) -> Array:
 	var r := RandomNumberGenerator.new()
 	r.seed = 400 + int(e.id) * 31
 	var out: Array = []
+	if not str(e.get("field", "graves")) == "graves":
+		return out
 	var flip := 1.0 if r.randf() < 0.5 else -1.0
 	var siege := big(e)
 	for i in range(1 if siege else 2):

@@ -72,7 +72,6 @@ const OFF := [[190.0, 560.0, 920.0], [150.0, 330.0, 760.0], [130.0, 270.0, 430.0
 const LAT := [640.0, 520.0, 360.0]
 const SIEGE_OFF := 1.3                 # a siege's field is this much deeper
 const SIEGE_LAT := 1.7                 # and wider
-const HUNT := [560.0, 380.0, 360.0]    # how far from its place a row chases
 const ROWS := [[24, 5, 1], [18, 9, 3], [17, 8, 5]]    # ships per row of 30, by phase
 const SCREEN := ["fighter", "fighter", "interceptor", "gunship", "fighter", "corvette"]
 const LINE := ["frigate", "destroyer", "destroyer", "frigate", "destroyer"]
@@ -115,8 +114,8 @@ const LOSS_CUT := 0.2          # off the victory bonus for each ship you lose
 const BONUS_MIN := 0.4
 const CHARGE_KEEP := 0.75      # of the war charge left after losing a ship
 const APART_T := 0.1           # seconds between looks at who lies over whom (part())
-const APART_K := 1.15          # room kept round a hull, times its size
-const APART_V := [150.0, 70.0, 55.0]   # at most this fast out of each other's way, by row
+const APART_K := [1.15, 1.35, 1.35]    # room kept round a hull, times its size, by row
+const APART_V := [150.0, 120.0, 90.0]   # at most this fast out of each other's way, by row
 const ASSIST_T := 12.0         # your hits count as an assist for this long
 const ASSIST_DMG := 0.1        # if they did this share of its hull
 
@@ -274,6 +273,7 @@ func pause(e: Dictionary):
 	freeze(e, false)
 	g.bgoals.drop(e)
 	g.titans.clear()
+	g.bmoves.clear()
 	g.gevents.clear_ships(e)
 	if not cur.is_empty() and int(cur.id) == int(e.id):
 		cur = {}
@@ -402,7 +402,7 @@ func part(e: Dictionary, dt: float):
 func _shoves(e: Dictionary) -> Array:
 	var all: Array = []            # [left edge, right edge, ship, half size, small, push]
 	for s in ships(e):
-		var h: Vector2 = g.dogfight.half(s) * APART_K
+		var h: Vector2 = g.dogfight.half(s) * float(APART_K[clampi(int(s.get("row", 0)), 0, 2)])
 		var x: float = (s.p as Vector2).x
 		all.append([x - h.length(), x + h.length(), s, h, int(s.get("row", 0)) == 0, Vector2.ZERO])
 	all.sort_custom(func(a, b): return float(a[0]) < float(b[0]))
@@ -424,6 +424,10 @@ func _shoves(e: Dictionary) -> Array:
 			b[5] += off * (1.0 - k)
 	var out: Array = []
 	for a in all:
+		var m: Dictionary = g.bmoves.st.get(int(a[2].id), {})
+		m.erase("clear")
+		if a[5] != Vector2.ZERO and not m.is_empty():
+			m.clear = (a[5] as Vector2).normalized()
 		if a[5] != Vector2.ZERO:
 			out.append([a[2], ((a[5] as Vector2) * 3.0).limit_length(APART_V[clampi(int(a[2].get("row", 0)), 0, 2)])])
 	return out
@@ -601,6 +605,7 @@ func step(e: Dictionary, dt: float):
 		check(e)      # contracts and other work here can break a side too
 	safe_step(e, dt)
 	part(e, dt)
+	g.bmoves.step(e, dt)
 	g.bgoals.step(e, dt)
 	g.ults.step_cmd(e, dt)
 	g.finale.step(e, dt)
@@ -616,6 +621,7 @@ func finish(e: Dictionary):
 		g.audio.play("warp", e.p, -6.0)
 	e.bt.live = false
 	g.titans.clear()
+	g.bmoves.clear()
 	cur = {}
 	g.gevents.close(e, win)
 
@@ -880,34 +886,12 @@ func ai(_wi: int, w: Dictionary, s: Dictionary, dt: float) -> bool:
 		if float(s.inb) <= 0.0 or (s.p as Vector2).distance_to(at) < 120.0:
 			s.erase("inb")
 		return true
-	var row := int(s.row)
-	var t: Dictionary = g.combat.find(w, int(s.tid))
-	if g.combat.needs_target(s, t, dt):
-		t = g.bgoals.focus(cur, s) if row > 0 else {}
-		if t.is_empty():
-			t = g.combat.nearest_enemy(w, s, s.p, float(HUNT[row]) + 200.0)
-		s.tid = int(t.get("id", -1))
-	if t.is_empty() or (t.p as Vector2).distance_to(at) > float(HUNT[row]) + g.combat.reach(s):
-		if (s.p as Vector2).distance_to(at) > 60.0:
-			steer(s, at, dt, 1.0)
-		else:
-			steer(s, s.p + OUT * -sgn(cur, str(s.ev_side)) * 60.0, dt, 0.12)
-		return true
-	var d: float = (t.p as Vector2).distance_to(s.p)
-	if row == 0:
-		# fighters make passes: in on the nose, past it, out and round again
-		s.pass_t = float(s.get("pass_t", 0.0)) - dt
-		if float(s.pass_t) > 0.0:
-			steer(s, s.p + Vector2.from_angle(float(s.get("pass_a", s.a))) * 200.0, dt, 1.0)
-		else:
-			steer(s, t.p, dt, 0.9)
-			if d < 70.0:
-				s.pass_t = rng.randf_range(0.8, 1.5)
-				s.pass_a = float(s.a) + (0.9 if int(s.id) % 2 == 0 else -0.9)
-	elif d > g.combat.reach(s) * 0.75:
-		steer(s, t.p, dt, 0.8)
-	else:
-		s.a = lerp_angle(float(s.a), ((t.p as Vector2) - s.p).angle(), minf(1.0, dt * 0.8))
+	if not g.bmoves.fly(cur, w, s, at, dt):
+		# nobody to fight: back to its place, and round it
+		var home := (s.p as Vector2).distance_to(at) > 160.0
+		g.bmoves.glide(s, g.bmoves.state(s), at if home else at + ((s.p as Vector2) - at).rotated(1.0).limit_length(120.0) + Vector2(1, 0), dt, 0.9 if home else 0.5)
+	elif int(s.row) > 0:
+		g.bmoves.volley(w, s, dt)
 	return true
 
 var gone: Array = []           # ships that jumped this frame (sweep())
@@ -965,6 +949,7 @@ func draw_voxel(v):
 	if pod_on():
 		g.epod.draw_pod(v, g.S.player, float(pod.a), fmod(float(g.time), 0.9) < 0.18, 1.0, float(g.time), 5000.0)     # over every ship
 	g.titans.draw_voxel(v)
+	g.bmoves.draw_voxel(v)
 	g.bgoals.draw_voxel(v)
 	g.finale.draw_voxel(v)
 	g.wfinale.draw_voxel(v)
