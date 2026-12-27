@@ -26,6 +26,7 @@ z = up; the camera sees top and SOUTH faces), kept in cells of half a voxel
 | vx_sm_rib, vx_sm_pane | 10x30x60, 32x4x34 | greenhouse rib and glazed wall |
 | vx_sm_bed, _v2.._v4 | 52x28x30 | growing beds: vegetables, fruit trees, flowers, palms |
 | vx_sm_lawn, _v2, _v3 | 16x16x5 | grass, a tile |
+| vx_sm_edge, _v2, _v3, _corner | 16x9x6, 20x20x6 | field stones round a lawn; its rounded corner, with the grass |
 | vx_sm_pond | 60x44x11 | lily pond |
 | vx_sm_vat_l, _r, vx_sm_vat_v2_l, _r | 43 and 42 x84x94 | brewing vat, red and green, its two halves |
 
@@ -851,6 +852,60 @@ def build_lawn(v):
     return m
 
 
+def _edging(m, line, r):
+    """What holds a lawn in: field stones laid close, along a line of
+    points (x, y, way it runs); the grass hangs over it here and there."""
+    k = 0
+    d = 0.0
+    while d < len(line) - 1:
+        w = r.uniform(2.1, 3.1)
+        x, y, a = line[min(int(d + w * 4), len(line) - 1)]
+        c = ("rock1", "rock4", "rock3", "ore_grey")[r.randrange(4)]
+        b = r.uniform(2.1, 2.7)
+        t = abs(math.cos(a))
+        m.ellipsoid((x, y, 1.6), (w * t + b * (1 - t), b * t + w * (1 - t), r.uniform(2.0, 3.0)), c)
+        if k % 4 == 1:
+            m.ellipsoid((x, y, 3.6), (1.6, 1.3, 0.9), "ter_moss")
+        d += w * 7.6
+        k += 1
+    for i in range(2, len(line) - 2, 3):                     # blades leaning out over it
+        x, y, a = line[i]
+        nx, ny = -math.sin(a), math.cos(a)                   # toward the grass
+        if r.random() < 0.6:
+            q = r.uniform(1.4, 2.6)
+            g = r.choice(("ter_grass1", "ter_grass2", "ter_grass1"))
+            m.bar((x + nx * q, y + ny * q, 1.5), (x + nx * (q - r.uniform(1.0, 2.4)), y + ny * (q - 1.2), r.uniform(3.2, 4.4)), 0.3, g)
+
+
+def build_edge(v):
+    """A tile of a lawn's edge, the grass to the north of it."""
+    m = model(16, 9, 6)
+    m.soft = False
+    r = random.Random(77 + v)
+    m.box(-8, 0, 0, 8, 2, 1.5, "ter_soil")
+    _edging(m, [(-8 + i * 0.25, 0.0, 0.0) for i in range(65)], r)
+    return m
+
+
+def build_corner():
+    """The corner of a lawn, rounded off: grass to the north-east."""
+    m = build_lawn(1)
+    r = random.Random(5)
+    X, Y, Z = m._grid()
+    d = np.hypot(X - 8, Y - 8) + 0 * Z
+    m.fill(d > 14.6, 0)
+    m.fill((d > 12.4) & (d < 14.6) & (Z < 1.5), "ter_soil")
+    m.fill((d > 12.9) & (Z > 1.5), 0)
+    q = model(20, 20, 6)
+    n, k = m.g.shape[0], m.g.shape[2]
+    q.g[4:4 + n, 4:4 + n, :k] = m.g
+    q.soft = False
+    n = 94
+    line = [(8 - 15 * math.cos(i / n * math.pi / 2), 8 - 15 * math.sin(i / n * math.pi / 2), -math.pi / 2 + i / n * math.pi / 2) for i in range(n + 1)]
+    _edging(q, line, r)
+    return q
+
+
 def build_bed(v):
     m = model(52, 28, 30)
     rnd = random.Random(60 + v)
@@ -982,12 +1037,14 @@ MODELS = {"vx_sm_pit": build_pit, "vx_sm_block": build_block, "vx_sm_leg": build
           "vx_sm_scrap": lambda: build_scrap(0), "vx_sm_scrap_v2": lambda: build_scrap(1), "vx_sm_claw": build_claw,
           "vx_sm_vat": lambda: build_vat(0), "vx_sm_vat_v2": lambda: build_vat(1),
           "vx_sm_clamp": build_clamp, "vx_sm_rib": build_rib, "vx_sm_pane": build_pane, "vx_sm_pond": build_pond}
-for _n, _b, _c in (("eggs", build_eggs, 2), ("lawn", build_lawn, 3), ("bed", build_bed, 4)):
+for _n, _b, _c in (("eggs", build_eggs, 2), ("lawn", build_lawn, 3), ("bed", build_bed, 4),
+                   ("edge", build_edge, 3)):
     for _v in range(_c):
         MODELS["vx_sm_%s%s" % (_n, "_v%d" % (_v + 1) if _v else "")] = lambda b=_b, v=_v: b(v)
 TALL = {"vx_sm_leg": 150, "vx_sm_clamp": 102}     # the layer it is cut at
 HALVES = ("vx_sm_vat", "vx_sm_vat_v2")
-FLAT = ("vx_sm_pit", "vx_sm_block", "vx_sm_lawn")
+MODELS["vx_sm_edge_corner"] = build_corner
+FLAT = ("vx_sm_pit", "vx_sm_block", "vx_sm_lawn", "vx_sm_edge")
 
 
 def halves(m, name):

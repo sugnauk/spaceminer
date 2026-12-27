@@ -162,16 +162,35 @@ func _cradle(r: Rect2, salt: int):
 		room.lamp(p)
 		stirs.append([p, 130.0, Color(1.0, 0.12, 0.22, 0.3), k * 5.0 + salt])
 
+## What holds the grass in where it meets the floor: field stones along each
+## open side of a lawn's tile, a rounded piece on a corner (then true: the tile
+## itself is floor).
+func _lawn_edge(grass: Callable, x: int, y: int, p: Vector2) -> bool:
+	var o: float = -9000.0 + p.y + room.T + 1.0          # over the floor tile south of it
+	var open: Array = [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 0)].map(func(d): return not grass.call(x + d.x, y + d.y))
+	for k in range(4):
+		if open[k] and open[(k + 1) % 4]:
+			room.add_static("vx_sm_edge_corner", p, room.HALL_SLOT, k * PI * 0.5, z0, o)
+			return true
+	for k in range(4):
+		if open[k]:
+			var out := Vector2(0, 1).rotated(k * PI * 0.5)
+			room.add_static("vx_sm_edge" + ["", "_v2", "_v3"][Vary.cell_hash(x, y, 13) % 3], p + out * 7.0 * V, room.HALL_SLOT, k * PI * 0.5, z0, o)
+	return false
+
 ## Beds under glass, paths between them and a pond in the middle.
 func _garden(r: Rect2, salt: int):
 	var T: float = room.T
 	var nx := int(round(r.size.x / T))
 	var ny := int(round(r.size.y / T))
+	var grass := func(x: int, y: int) -> bool:
+		return str(room.kit) != "hive" and absi(2 * x + 1 - nx) >= 4 and absi(2 * y + 1 - ny) >= 4 and mini(mini(x, y), mini(nx - 1 - x, ny - 1 - y)) >= 1
 	for y in range(ny):
 		for x in range(nx):
 			var p := r.position + Vector2(x + 0.5, y + 0.5) * T
-			var path := absi(2 * x + 1 - nx) < 4 or absi(2 * y + 1 - ny) < 4 or mini(mini(x, y), mini(nx - 1 - x, ny - 1 - y)) < 1
-			var green: bool = not path and str(room.kit) != "hive"
+			var green: bool = grass.call(x, y)
+			if green and _lawn_edge(grass, x, y, p):
+				green = false                   # a rounded corner lies on the floor
 			_tile(("vx_sm_lawn" + ["", "", "_v2", "_v3"][Vary.cell_hash(x, y, 7) % 4]) if green else "vx_int_dp_isle" + ["", "_v2", "_v3"][Vary.cell_hash(x, y, 7) % 3], p)
 			# grass grows up to the path in tufts
 			if green and Vary.cell_hash(x, y, 9) % 7 == 0:
