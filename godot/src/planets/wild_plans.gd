@@ -24,7 +24,7 @@ const PLANS := {
 ## The sites that were placed by hand have a plan nobody else gets: wildsites/story.gd,
 ## functions named after the site.
 const OWN := ["redcut", "hollow_fall", "glassfield", "choir_fall", "jackdaw_landing", "quittance", "cold_shaft", "stormbreak", "high_den", "stillwater",
-	"peg_nine", "barrow_hill", "singing_relay"]
+	"peg_nine", "barrow_hill", "singing_relay", "cold_frame", "first_garden"]
 ## (A site marked `apart` has one there too, but is on no map: planets/prison_run.gd.)
 ## What their stories leave behind there: story flags that change the plan (m.after).
 const LEFT := {"barrow_hill": ["hill_walks"], "singing_relay": ["worm_led", "worm_slain"]}

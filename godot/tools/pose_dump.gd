@@ -1,7 +1,7 @@
 extends "res://tools/giant_sheet.gd"
 ## Dev tool: where every part of a duel boss's body (src/onfoot/duels/), or of a
 ## giant beast (worm, hill, krak, ray, stilt, crab: the poses of giant_sheet.gd), is in one
-## pose, for tools/murals.py to build the same body in Blender.
+## pose, for art/voxel/pipeline/mural_boards.py to build the same body.
 ##   godot --headless --path godot -s res://tools/pose_dump.gd -- out.json boss pose [heat 0-2]
 ## Writes [[model, [x, y, z], [the way's three axes], [pivot], scale], ...], the boss
 ## at 0, 0 facing +x, in the game's own space (y towards the camera). A model that

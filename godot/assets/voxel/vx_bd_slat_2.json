@@ -1,12 +1,33 @@
 {
  "name": "vx_bd_slat_2",
  "voxel": 1.5,
- "w": 162,
- "h": 9,
+ "w": 308,
+ "h": 6,
  "pad": 1,
- "depth": 25,
+ "depth": 8,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
- "base": -4
+ "fine": 0.5,
+ "base": -8,
+ "cuts": [
+  [
+   "vx_bd_slat_2",
+   -2.25,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_bd_slat_2_c1",
+   0.0,
+   0.0,
+   3.75,
+   0.0005
+  ]
+ ],
+ "whole": [
+  322,
+  16
+ ]
 }

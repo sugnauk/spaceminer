@@ -1,0 +1,11 @@
+{
+ "name": "vx_dp_ram_rag_0",
+ "voxel": 1.5,
+ "w": 30,
+ "h": 22,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

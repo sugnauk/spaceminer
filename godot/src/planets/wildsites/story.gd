@@ -618,3 +618,83 @@ static func singing_relay_town(m: Dictionary, _site: Dictionary):
 	people(m, [66, 46], [58, 43, 74, 41, 42, 42, 90, 42, 68, 55, 78, 50, 54, 56])
 	loot(m, [68, 36.4, 107, 73, 118, 44])
 	m.place["focus"] = at(66, 46) * T
+
+# ----------------------------- Cold Frame: greenhouses on a warm shelf, lava round the foot of it
+
+static func cold_frame_land(m: Dictionary):
+	country(m, [8, 13, 21, 68, 100], 6.0)
+	disc(66, 25, 25, 9, 2.0, flat(m, 3))                     # a spur of the high ground
+	disc(68, 37, 22, 13, 1.8, flat(m, 3))
+	for e in [[[0, 51, 12, 52, 24, 51, 36, 50, 44, 47], 2], [[128, 48, 118, 47, 108, 45, 100, 43, 94, 44], 2], [[14, 65, 22, 60, 32, 56, 42, 60, 50, 61, 56, 59], 2],
+			[[69, 59, 78, 57, 87, 61, 94, 59], 2], [[8, 86, 18, 82, 28, 79, 37, 79], 1], [[84, 79, 94, 77, 106, 80, 118, 79], 1]]:
+		band(e[0], 2.6, func(i): if m.lv[i] != 3: flat(m, e[1]).call(i), 0.8)
+		band(e[0], 1.6, func(i): if m.lv[i] != 3: wet(m, e[1]).call(i), 0.7)
+	for e in [[38, 22, 43, 24, 49, 24.6], [82, 25, 88, 24, 95, 24.6]]:      # and two short ones up on it
+		band(e, 2.6, flat(m, 3), 0.8)
+		band(e, 1.5, wet(m, 3), 0.6)
+	for i in range(63):                                      # a straight step for the track to climb
+		m.lv[Gen.idx(58 + i % 9, 63 + i / 9)] = 2 if i < 27 else 1
+	down(m, 62, 78, 1)
+	ridge(m)
+
+static func cold_frame_town(m: Dictionary, site: Dictionary):
+	way(m, [62, 72, 62, 66, 62, 60, 65, 56, 69, 53, 69, 47, 69, 43, 68, 39], 1.4)
+	way(m, [69, 43, 74, 40, 78, 36, 77, 34.5], 0.7)
+	way(m, [68, 40.5, 61, 38.5, 58, 35.5], 0.7)
+	worn(m, [68.5, 39, 3])
+	for e in [[63, 42.6], [74.5, 42.6]]:                     # dug over for the beds
+		disc(e[0], e[1], 3.4, 1.6, 0.4, surf(m, FIELD))
+	set_at(m, str(site.house), 68, 35, Vector2(100, 70))
+	some(m, ["vx_ter_scrapwall"], [79.9, 38.1, 70.1, 44.4, 66.5, 44.4, 56, 36.7, 55.4, 33, 63.9, 30.4, 69.8, 30.1, 80.6, 32.9], Vector2(34, 12), 1.0, true)
+	some(m, ["vx_ter_scrap_crate"], [77.8, 40.6, 57.5, 40.3], Vector2(22, 18), 1.0, true)
+	towers(m, [53, 29, 83, 44])
+	tents(m, [61.5, 40, 76.7, 38])
+	fires(m, [64.5, 40.6, 72.8, 36])
+	under(m, "vx_wd_scrapgate", 69, 47, 54.0)
+	Gen._story_props(m, site, at(68, 37) * T)
+	lamps(m, [68, 37, 58, 41])
+	m.camp = room(m, 68, 37, 36, 22)
+	people(m, [68, 39], [74.3, 37.4, 62.2, 36.8, 74.2, 35.4, 79.8, 36.3, 70.7, 37.5])
+	loot(m, [72, 40, 80.2, 31, 62.4, 32.8, 56, 30.8])
+	m.place["focus"] = at(66, 42) * T
+
+# ------------------- The First Garden: the furrow she ploughed, and her soil spilt beside the hull
+
+static func first_garden_land(m: Dictionary):
+	country(m, [8, 14, 25, 64, 86], 6.0)
+	for e in [[[0, 27, 10, 27, 20, 26], 2], [[104, 27, 114, 32, 128, 34], 2], [[0, 45, 10, 47, 18, 49, 27, 47, 33, 49, 37, 53, 42, 57], 2], [[82, 42, 92, 48, 103, 52, 114, 49, 128, 45], 2],
+			[[62, 68, 68, 66, 76, 69, 86, 71, 94, 71, 104, 69, 110, 65, 118, 66], 1]]:
+		band(e[0], 2.6, flat(m, e[1]), 0.8)
+		band(e[0], 1.5, wet(m, e[1]), 0.7)
+	var run := [68, 45.8, 58, 43.8, 46, 41.6, 36, 39.8, 27, 38]
+	band(run, 5.0, flat(m, 3), 1.6)                          # earth thrown up on both sides
+	band(run, 2.8, flat(m, 2), 0.6)
+	disc(65, 47.5, 13, 6.5, 1.4, flat(m, 2))
+	down(m, 44, 78, 1)
+	ridge(m)
+
+static func first_garden_town(m: Dictionary, site: Dictionary):
+	band([70, 46, 58, 43.8, 46, 41.6, 36, 39.8, 28, 38.2], 2.0, surf(m, Gen.SURF_SCORCH), 1.0)
+	disc(64, 45, 6, 3, 1.0, surf(m, Gen.SURF_SCORCH))
+	for e in [[56, 52.6, 3.6, 1.9], [65, 54, 3.6, 1.9], [73, 50.5, 2.2, 1.5]]:      # soil out of her trays
+		disc(e[0], e[1], e[2], e[3], 0.6, surf(m, FIELD))
+	way(m, [44, 72, 44, 66, 44, 60, 47, 56, 52, 54.8, 58, 54.6, 61, 51.5, 63, 49.5], 1.1)
+	way(m, [61, 51.5, 67, 51, 72, 52], 0.9)
+	var hull := 0.18484732508659
+	set_at(m, "vx_wreck_large", 64, 45, Vector2(120, 40), 1.5, hull)
+	set_at(m, "vx_wreck_medium", 57.6, 45.1, Vector2(62, 28), 1.3, hull + 0.5)
+	for e in [["vx_ter_debris_0", 53.2, 48.6, 3.39], ["vx_ter_debris_2", 46.1, 46.6, 3.61], ["vx_ter_debris_1", 79.4, 48.3, 3.77], ["vx_ter_debris_0", 46, 43.2, 1.42], ["vx_ter_debris_2", 82.4, 50.5, 6.04]]:
+		set_at(m, e[0], e[1], e[2], Vector2(30, 20), 1.0, e[3])
+	for e in [["vx_wreck_chunk_1", 64.3, 51.2, 4.59], ["vx_wreck_chunk_0", 49.9, 42.3, 3.18], ["vx_wreck_chunk_1", 73.9, 45.5, 1.81]]:
+		set_at(m, e[0], e[1], e[2], Vector2(25, 17), 1.2, e[3])
+	some(m, ["vx_wd_frame", "vx_wd_frame_v2"], [53.8, 42.7, 49.1, 43.3], Vector2.ZERO)
+	set_at(m, "vx_wd_fin", 45.4, 40.1, Vector2(50, 20))
+	Gen._story_props(m, site, at(64, 45) * T)
+	parts(m, [60.4, 47, 62.6, 46.6, 64.7, 47, 66.7, 47.4, 68, 47.8])
+	crew(m, [61.7, 48, 63.4, 48.3, 65, 48.6])
+	lamps(m, [65.7, 46.3])
+	m.smoke = [at(61.6, 44) * T, at(66.8, 45.8) * T, at(56.9, 44.5) * T]
+	m.wreck = {"p": at(64, 45) * T, "a": hull}
+	m.crash = room(m, 64, 45, 68, 26).grow_individual(-4, -2, -4, -2)
+	people(m, [58, 48], [57.4, 50.4, 55.9, 40.3, 80.2, 40.4])
+	m.place["focus"] = at(62, 46) * T
