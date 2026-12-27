@@ -7,6 +7,7 @@ A leaf runs along x, its hinge at -x, and reads the same from both sides.
 vx_kd_<look>_<2|3|4>        a leaf for an opening that many tiles across
 vx_kd_<look>_<2|3|4>_bent   the same after a boot: buckled about the middle
 vx_kd_<look>_post           the post it hangs on
+vx_kd_<look>_bit<0|1>       torn scraps that fly when it goes
 look: steel (derelicts), office (company places), hut (outposts)
 """
 import os
@@ -109,9 +110,25 @@ def post(look):
     return m
 
 
+def scrap(look, k):
+    """A torn corner of the slab with a curl in it, or a strip off the rim."""
+    m = Model(8, 6, 6)
+    face, back = {"steel": ("gunmetal", "bare_metal"), "office": ("white2", "steel2"), "hut": ("ochre2", "wood_warm2")}[look]
+    if k:
+        for i in range(8):
+            m.box(-2 + i * 0.5, -0.5, 1 + (i > 4) * 0.5, -1.5 + i * 0.5, 0.5, 1.5 + (i > 4) * 0.5, "steel2" if i % 3 else back)
+        return m
+    for i in range(6):                                              # narrower and higher as it goes
+        z = 0.5 + 0.5 * (i // 2)
+        m.box(-1.5 + i * 0.5, -1.5 + 0.25 * i, z, -1 + i * 0.5, 1.5 - 0.25 * (i % 3), z + 0.5, back if i in (0, 5) else face)
+    return m
+
+
 MODELS = {}
 for q in LOOKS:
     MODELS["vx_kd_%s_post" % q] = lambda q=q: post(q)
+    for w in (0, 1):
+        MODELS["vx_kd_%s_bit%d" % (q, w)] = lambda q=q, w=w: scrap(q, w)
     for w in (2, 3, 4):
         MODELS["vx_kd_%s_%d" % (q, w)] = lambda q=q, w=w: leaf(q, w)
         MODELS["vx_kd_%s_%d_bent" % (q, w)] = lambda q=q, w=w: bent(q, w)

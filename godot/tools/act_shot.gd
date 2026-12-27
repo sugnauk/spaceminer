@@ -76,8 +76,18 @@ func board():
 	m.tier = 3
 	m.seed = 4242
 	m.wi = int(g.S.current)
+	if what in ["kick", "slidein", "door", "tackle"]:
+		m.theme = "facility"          # the lamps are on there
 	gr.st().active = m
 	gr.board()
+
+## How many spots around p, out to r, you could stand on.
+func _open(p: Vector2, r: float) -> float:
+	var n := 0.0
+	for i in range(48):
+		if not room.blocked(p + Vector2.from_angle(i * TAU / 16.0) * r * (1.0 + i / 16) / 3.0, 8.0):
+			n += 1.0
+	return n
 
 func start():
 	var s = room
@@ -119,8 +129,11 @@ func start():
 			return
 		"kick", "slidein", "door":
 			var d: Dictionary = s.doorways.list[0]
-			for q in s.doorways.list:            # one across the screen shows best
-				if absf((q.n as Vector2).x) > 0.5:
+			var most := -1.0
+			for q in s.doorways.list:            # one across the screen with room around it shows best
+				var free: float = _open(q.p, 90.0) + (25.0 if absf((q.n as Vector2).x) > 0.5 else 0.0)
+				if free > most:
+					most = free
 					d = q
 			var n: Vector2 = d.n
 			var k := 0
@@ -149,6 +162,15 @@ func start():
 			s.reload()
 			return
 		"barge", "clean", "tackle":
+			if what == "tackle":
+				var most := -1.0
+				for i in range(s.rooms.size()):
+					var c: Vector2 = s.room_centre(i)
+					if not s.blocked(c, 12.0) and _open(c + Vector2(50, 0), 90.0) > most:
+						most = _open(c + Vector2(50, 0), 90.0)
+						p = c
+				s.player.p = p
+				s.cam = p
 			var k := 0
 			for e in s.enemies:
 				if str(e.role) in ["drone", "turret"] or k > 1 or what == "clean" and k > 0:
@@ -270,6 +292,8 @@ func _process(_dt: float) -> bool:
 			for e in room.enemies:
 				if e.hp <= 5.0 and str(e.role) != "turret":
 					room.hurt_enemy(e, 99.0, room.player.p, true)
+	if what == "quickload":
+		root.warp_mouse(room.world.position + (room.player.p + Vector2(50, -12)) * room.world.scale)
 	if what == "quickload" and next == 2 and room.loader.now():
 		room.reload()
 	var ts: Array = TIMES[what]

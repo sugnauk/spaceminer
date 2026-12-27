@@ -201,7 +201,8 @@ func burst(d: Dictionary, from: Vector2, loud := true):
 	s.feel.sound("clamp", 0.0, 0.7)
 	for i in range(8):
 		s.acts.smoke(p + (d.u as Vector2) * s.acts.rng.randf_range(-1.0, 1.0) * float(d.half) + way * s.acts.rng.randf_range(0.0, 16.0), z - 4.0, 0.5, true)
-	s.acts.chips(p, way, 12, z + 12.0, "vx_act_part" if look != "hut" else "vx_act_chip", 0.9)
+	for i in range(2):
+		s.acts.chips(p, way, 7, z + 12.0, "vx_kd_%s_bit%d" % [look, i], 1.0)
 	if not loud:
 		return
 	bursts += 1
