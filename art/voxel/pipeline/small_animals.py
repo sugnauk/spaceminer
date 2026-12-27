@@ -22,7 +22,7 @@ Every animal faces +x and stands on z 0. All have the bare name (standing),
 
 `fly_heron`, `fly_flamingo`: on the wing, `_w0`..`_w3` and `_g` gliding.
 `wallow`: the mud a pig lies in.
-`pet_*` at the end: the dead of the animals people keep (pets.py).
+`pet_*` at the end: the dead of the animals people keep (pets.py; cats and dogs: own_pets.py).
 """
 import math
 import os

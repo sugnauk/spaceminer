@@ -230,6 +230,7 @@ const GROUPS := {
 	"crew": "res://src/tests/tests_crew.gd",
 	"mates": "res://src/tests/tests_mates.gd",
 	"everyday": "res://src/tests/tests_everyday.gd",
+	"ownpets": "res://src/tests/tests_own_pets.gd",
 	"captains": "res://src/tests/tests_captains.gd",
 	"reactions": "res://src/tests/tests_reactions.gd",
 	"dockside": "res://src/tests/tests_dockside.gd",

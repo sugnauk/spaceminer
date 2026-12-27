@@ -1485,6 +1485,41 @@ BOOKS = {
         ("gc_rim", "#4fe0ff", 1.1, 0),
         ("g_eye", "#0a0c12", 0, 0.4),
     ],
+    # your own cat or dog (own_pets.py): coats in two tones each, noses, eyes
+    "pets": [
+        ("pt_white", "#ece6da", 0.03, 0),
+        ("pt_white2", "#d3cabb", 0.02, 0),
+        ("pt_cream", "#e6cfa6", 0.02, 0),
+        ("pt_cream2", "#cfb185", 0.01, 0),
+        ("pt_ginger", "#c9762f", 0.02, 0),
+        ("pt_ginger2", "#b56425", 0.01, 0),
+        ("pt_ginger3", "#8a4117", 0, 0),
+        ("pt_silver", "#a3a6a8", 0.02, 0),
+        ("pt_silver2", "#8e9296", 0.01, 0),
+        ("pt_slate", "#53585f", 0, 0),
+        ("pt_slate2", "#666f7b", 0.01, 0),
+        ("pt_tan", "#b98d5c", 0.01, 0),
+        ("pt_tan3", "#a2784a", 0, 0),
+        ("pt_tan2", "#9c6433", 0.01, 0),
+        ("pt_tan4", "#854f25", 0, 0),
+        ("pt_brown", "#6d472c", 0, 0),
+        ("pt_brown2", "#4a3020", 0, 0),
+        ("pt_ink", "#26242a", 0, 0.05),
+        ("pt_ink2", "#1a181d", 0, 0.05),
+        ("pt_choc", "#5e3a27", 0, 0),
+        ("pt_choc3", "#4e2f20", 0, 0),
+        ("pt_gold", "#d2a05a", 0.02, 0),
+        ("pt_gold3", "#c08c46", 0.01, 0),
+        ("pt_red", "#a4501f", 0.01, 0),
+        ("pt_pink", "#c97f74", 0.04, 0),
+        ("pt_pink2", "#a8675e", 0.03, 0),
+        ("pt_nose", "#141215", 0, 0.3),
+        ("pt_eye_amber", "#e8a52a", 0.25, 0),
+        ("pt_eye_green", "#9cc24a", 0.22, 0),
+        ("pt_eye_blue", "#6fb4e6", 0.25, 0),
+        ("pt_eye_brown", "#6e3f1e", 0.03, 0),
+        ("pt_pupil", "#060507", 0, 0.3),
+    ],
 }
 def recoloured(book, mark, other):
     """A book line for line, some of its colours changed: the same models in another coat (ray_colours.py)."""
@@ -1564,6 +1599,7 @@ BOOKS["meadow"] = [      # the flowers it lives among (stag_meadow.py)
     ("mk1", "#5a4a78", 0, 0), ("mk2", "#443860", 0, 0), ("mk3", "#776596", 0, 0), ("mk4", "#2b2444", 0, 0),       # its old trees (stag_ground.py)
     ("mk5", "#9c8cba", 0, 0), ("mk6", "#e0cdb8", 0, 0), ("mk7", "#b3949c", 0, 0),
 ]
+BOOKS["pets"] = BOOKS.pop("pets")
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():
     assert len(_rows) <= BOOK_N and not any(q[0] in M for q in _rows)

@@ -11,6 +11,7 @@ const Cloth := preload("res://src/onfoot/cloth.gd")
 const Layers := preload("res://src/art/layers.gd")
 const Limbs := preload("res://src/art/limbs.gd")
 const Bent := preload("res://src/art/bent.gd")
+const PetCoats := preload("res://src/art/pet_coats.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const Adverts := preload("res://src/art/adverts.gd")
 const Slant := preload("res://src/art/slant.gd")
@@ -185,6 +186,8 @@ func sprite(name: String):
 		s = Adverts.model(self, name)            # an advert, poster or news screen
 	elif name.begins_with(Slant.PRE):
 		s = Slant.model(self, name)              # a wall at a slant, or the floor cut along it
+	elif name.begins_with(PetCoats.PRE):
+		s = PetCoats.model(name)                 # a cat or dog in its coat, or a bed for one
 	elif ResourceLoader.exists(DIR + name + ".png"):
 		var f := FileAccess.open(DIR + name + ".json", FileAccess.READ)
 		if f != null:
