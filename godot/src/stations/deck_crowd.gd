@@ -141,6 +141,11 @@ func _start(n: Dictionary):
 func step(dt: float, f: int):
 	super(dt, f)
 
+## How high the floor is only matters for those not already off to one side.
+func _in_view(p: Vector2) -> bool:
+	var v: Rect2 = room.view_rect
+	return p.x >= v.position.x - 40.0 and p.x < v.end.x + 40.0 and super(p)
+
 func step_npc(n: Dictionary, dt: float):
 	if not n.vis and (n.p as Vector2).distance_squared_to(room.player.p) > FAR * FAR:
 		return

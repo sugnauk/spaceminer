@@ -72,6 +72,8 @@ jobs:
         run: |
           python3 tools/content.py
           git diff --exit-code godot/content.json
+      - name: Import settings of the voxel models
+        run: python3 tools/voxel_imports.py
       - name: Imported assets of an earlier run on main
         # Godot checks every file against it and imports only what changed
         if: steps.passed.outputs.done != 'true' || (inputs.always_export && inputs.exports != '[]')
@@ -79,8 +81,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: godot/.godot
-          key: import-${{ env.GODOT_VERSION }}-${{ github.sha }}
-          restore-keys: import-${{ env.GODOT_VERSION }}-
+          key: import2-${{ env.GODOT_VERSION }}-${{ github.sha }}
+          restore-keys: import2-${{ env.GODOT_VERSION }}-
       - name: Import project
         if: steps.passed.outputs.done != 'true' || (inputs.always_export && inputs.exports != '[]')
         run: godot --headless --path godot --editor --import --quit
@@ -103,7 +105,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: godot/.godot
-          key: import-${{ env.GODOT_VERSION }}-${{ github.sha }}
+          key: import2-${{ env.GODOT_VERSION }}-${{ github.sha }}
 
   test:
     name: Tests ${{ matrix.part }} of 4
