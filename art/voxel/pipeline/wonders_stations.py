@@ -35,7 +35,7 @@ import numpy as np
 
 import finer as F
 import voxlib as V
-from wonder_kit import GREENS, TAU, bloom, grid, limb, slab, trail, tuft
+from wonder_kit import GREENS, TAU, Fine, bloom, grid, limb, noise, slab, trail, tuft
 
 
 # --------------------------------------------- Kepler Reach: the first shuttle
@@ -44,94 +44,172 @@ from wonder_kit import GREENS, TAU, bloom, grid, limb, slab, trail, tuft
 def shuttle_stand():
     """A launch pad gone to garden: a round of deck plate, the flame trench
     lit under it, and two swept arms that hold the ship up."""
-    m = V.Model(132, 96, 46)
+    m = Fine(132, 96, 46)
     X, Y, Z = grid(m)
     rnd = random.Random(3)
+    n = noise(m, 5, 4)
     r = np.hypot(X / 62.0, Y / 44.0)
-    m.fill((r < 1) & (Z < 5), "steel2")
+    a = np.arctan2(Y / 44.0, X / 62.0) / TAU
+    m.fill((r < 1) & (Z < 4.5), "steel2")
     m.fill((r < 1) & (Z < 1), "umbra_black")
-    m.fill((r < 1) & (r > 0.95) & (Z >= 4) & (Z < 6), "ad_orange")
-    m.fill((r < 0.95) & (Z >= 4) & (Z < 5) & ((np.floor(X) % 16 == 0) | (np.floor(Y) % 16 == 0)), "opt_iron2")
+    m.fill((r < 1) & (r > 0.985) & (Z >= 1) & (Z < 4) & ((a * 60) % 1 < 0.08), "umbra_black")      # the rim is made of plates
+    m.fill((r < 1) & (r > 0.95) & (Z >= 4) & (Z < 5.5), "opt_iron2")
+    m.fill((r < 0.988) & (r > 0.962) & (Z >= 5) & (Z < 5.5), "ad_rust")
+    m.fill((r < 0.988) & (r > 0.962) & (Z >= 5) & (Z < 5.5) & ((a * 60) % 2 < 0.9), "ad_orange")
+    deck = (r < 0.95) & (Z >= 4) & (Z < 4.5)
+    m.fill(deck & ((X % 16 < 0.5) | (Y % 16 < 0.5)), "opt_iron2")
+    m.fill(deck & (np.abs(X % 16 - 8.2) > 6.6) & (np.abs(X % 16 - 8.2) < 7.2) & (np.abs(Y % 16 - 8.2) > 6.6) & (np.abs(Y % 16 - 8.2) < 7.2), "bare_metal")      # a bolt in each corner
+    m.fill(deck & (np.abs(Y) < 13) & (np.hypot(X / 44, Y / 13) < 1) & (n > 0.44), "soot")          # scorched by the trench
+    for s in (-1, 1):                                                                            # the way in, front and back
+        m.fill(deck & (np.abs(np.abs(X) - 12.5) < 0.5) & (np.abs(Y) > 14), "ad_yellow")
     bed = (r < 0.9) & (r > 0.7) & (np.abs(X) > 14)
-    m.fill(bed & (Z >= 4) & (Z < 6), "ad_bark")
-    m.fill((np.abs(X) < 40) & (np.abs(Y) < 7) & (Z >= 4) & (Z < 5), "umbra_black")
-    m.fill((np.abs(X) < 40) & (np.abs(np.abs(Y) - 7) < 1) & (Z >= 4) & (Z < 6), "corv_gold2")
-    m.fill((np.abs(X) < 38) & (np.abs(Y) < 1.2) & (Z >= 4) & (Z < 6) & (np.floor(X / 4) % 2 == 0), "neon_amber")
-    for k in range(64):
-        a = k * TAU / 64
-        x, y = 49 * math.cos(a), 35 * math.sin(a)
-        if abs(x) < 17:
+    m.fill(bed & (Z >= 4) & (Z < 5.5), "ad_bark")
+    m.fill(bed & (Z >= 5) & (Z < 5.5) & (n > 0.56), "ad_brown")
+    edge = (((r < 0.915) & (r > 0.89)) | ((r < 0.71) & (r > 0.685))) & (np.abs(X) > 13)
+    m.fill(edge & (Z >= 4) & (Z < 6.5), "steel")
+    m.fill((np.abs(X) < 40) & (np.abs(Y) < 7) & (Z >= 1) & (Z < 5), 0)
+    m.fill((np.abs(X) < 40) & (np.abs(Y) < 7) & (Z >= 0.5) & (Z < 1.5), "umbra_black")
+    m.fill((np.abs(X) < 39) & (np.abs(Y) < 3) & (Z >= 1) & (Z < 1.5), "window_dim")
+    m.fill((np.abs(X) < 40) & (np.abs(Y) < 7) & (Z >= 3) & (Z < 4.5) & (X % 4 < 0.9), "opt_iron")      # a grating over the light
+    m.fill((np.abs(X) < 40) & ((np.abs(Y - 2.4) < 0.4) | (np.abs(Y + 2.4) < 0.4)) & (Z >= 3) & (Z < 4.5), "opt_iron")
+    m.fill((np.abs(X) < 41) & (np.abs(Y) < 8) & ((np.abs(X) > 40) | (np.abs(Y) > 7)) & (Z >= 4) & (Z < 5.5), "corv_gold2")
+    for k in range(120):
+        t = k * TAU / 120
+        q = rnd.uniform(0.73, 0.87)
+        x, y = 62 * q * math.cos(t), 44 * q * math.sin(t)
+        if abs(x) < 16:
             continue
-        tuft(m, rnd, x, y, 5, rnd.uniform(4, 9), 5)
-        if k % 4 == 0:
-            bloom(m, x, y - 2, 5, rnd.randint(9, 13), rnd.choice(("ad_coral", "ad_cream", "ad_yellow")))
+        tuft(m, rnd, x, y, 5, rnd.uniform(3, 8), rnd.uniform(2.5, 4.5))
+        if k % 5 == 0:
+            bloom(m, x, y - 1.5, 5, rnd.uniform(8, 12), rnd.choice(("ad_coral", "ad_cream", "ad_yellow")))
     for s in (-1, 1):
+        slab(m, s * 34 - 8, -9, 4, s * 34 + 8, 9, 7, "opt_iron2", 2)
+        slab(m, s * 34 - 7, -8, 7, s * 34 + 7, 8, 8, "opt_iron", 2)
+        for x in (-6, 6):
+            for y in (-7, 7):
+                m.dot(s * 34 + x, y, 8, "bare_metal", 0.8)
         for y in (-5, 5):
-            limb(m, (s * 34, y, 5), (s * 24, y, 24), 3.4, 2.4, "steel")
-            limb(m, (s * 24, y, 24), (s * 21, y, 42), 2.4, 2.0, "steel")
-        slab(m, s * 34 - 8, -9, 4, s * 34 + 8, 9, 8, "opt_iron2", 2)
-        limb(m, (s * 27, -5, 18), (s * 27, 5, 18), 1.2, 1.2, "ad_orange")
+            limb(m, (s * 34, y, 7), (s * 24, y, 24), 3.0, 2.2, "steel")
+            limb(m, (s * 24, y, 24), (s * 21, y, 42), 2.2, 1.7, "steel")
+            limb(m, (s * 35.5, y, 9), (s * 27, y, 24), 0.8, 0.8, "bare_metal")                    # its ram
+            limb(m, (s * 35.5, y, 9), (s * 31.5, y, 16), 1.3, 1.3, "ad_rust")
+            m.cylinder((s * 24, y, 24), 2.8, 5, "y", "opt_iron2")
+            m.ellipsoid((s * 24, y - 2.6, 24), (1.2, 0.6, 1.2), "corv_gold2")
+            slab(m, s * 21 - 3, y - 2.6, 41, s * 21 + 3, y + 2.6, 43, "ad_coal", 1)
+        limb(m, (s * 27.5, -5, 18), (s * 27.5, 5, 18), 1.0, 1.0, "ad_rust")
+        limb(m, (s * 27.5, -5, 13), (s * 25, 5, 21), 0.5, 0.5, "steel2")
+        limb(m, (s * 27.5, 5, 13), (s * 25, -5, 21), 0.5, 0.5, "steel2")
+        m.sag((s * 40, -8, 6), (s * 23, -7, 40), 6, 0.6, "ad_rust")                               # power and air, still plugged in
+        m.sag((s * 40, -6, 6), (s * 22, -7, 41), 9, 0.6, "umbra_black")
+    m.most = 40                                                  # the arms stand on a tenth of it
     return m
 
 
 def shuttle_hull():
     """The ship: white tiles over a black belly, stubby wings, one tail, and
     its bay doors open on beds of seedlings under lamps. Points east."""
-    m = V.Model(122, 84, 46)
+    m = Fine(122, 84, 46)
     X, Y, Z = grid(m)
     rnd = random.Random(8)
+    n = noise(m, 7, 5)
     nose = np.clip((X - 26) / 30.0, 0, 1)
-    tail = np.clip((-X - 34) / 22.0, 0, 1)
-    w, h = 13 * (1 - nose ** 2.2 * 0.86) , 11 * (1 - nose ** 2 * 0.8)
+    w, h = 13 * (1 - nose ** 2.2 * 0.86), 11 * (1 - nose ** 2 * 0.8)
     cz = 14 - nose * 3
-    # wings
+    # wings: tiles above, black below, elevons with a gap round each
     span = np.where(X < -22, 36.0, np.where(X < 8, 36 - (X + 22) * 0.75, np.where(X < 30, 13.5 - (X - 8) * 0.1, 0)))
-    wing = (X > -48) & (np.abs(Y) < span) & (Z >= 5) & (Z < 9)
+    thick = 8.5 - 1.5 * np.abs(Y) / 36.0
+    wing = (X > -48) & (np.abs(Y) < span) & (Z >= 5) & (Z < thick)
+    top = wing & (Z >= thick - 1)
     m.fill(wing, "ad_silver")
-    m.fill(wing & (Z < 7), "umbra_black")
-    m.fill(wing & (Z >= 7) & (np.abs(Y) > span - 2.2), "ad_coal")
-    m.fill(wing & (Z >= 7) & (X < -42) & (np.abs(Y) > 16), "ad_orange")
-    m.fill(wing & (Z >= 8) & (np.floor(Y) % 8 == 0), "ad_grey")
+    m.fill(wing & (Z < 6.5), "umbra_black")
+    m.fill(top & (n > 0.62), "ter_conc")
+    m.fill(top & ((Y % 6 < 0.5) | ((X + 3 * (np.floor(Y / 6) % 2)) % 8 < 0.5)), "ter_conc2")
+    m.fill(wing & (Z >= 6.5) & (np.abs(Y) > span - 1.8), "ad_coal")
+    m.fill(top & (X < -40) & (np.abs(Y) > 15), "ter_conc")
+    m.fill(wing & (np.abs(X + 40) < 0.5) & (np.abs(Y) > 15), "umbra_black")
+    m.fill(wing & (X < -40) & ((np.abs(np.abs(Y) - 15) < 0.5) | (np.abs(np.abs(Y) - 25) < 0.5)), "umbra_black")
+    m.fill(top & (X < -45) & (np.abs(Y) > 15.5), "ad_rust")
+    m.fill(top & (np.abs(X + 30 + (np.abs(Y) - 26) * 0.4) < 1.4) & (np.abs(Y) > 18) & (np.abs(Y) < 31), "ad_orange")       # a stripe across each
     # body
-    body = (X > -52) & (X < 56) & (((Y / np.maximum(w, .1)) ** 2 + ((Z - cz) / np.maximum(h, .1)) ** 2) < 1)
+    e = (Y / np.maximum(w, .1)) ** 2 + ((Z - cz) / np.maximum(h, .1)) ** 2
+    body = (X > -52) & (X < 56) & (e < 1)
+    turn = np.arctan2(Z - cz, np.abs(Y))                         # up the side
+    row = np.floor(turn * 7)
     m.fill(body, "ad_silver")
+    m.fill(body & (n > 0.62), "ter_conc")
+    m.fill(body & (((turn * 7) % 1 < 0.13) | ((X + 3 * (row % 2)) % 7 < 0.5)), "ter_conc2")                               # its tiles
     m.fill(body & (Z < cz - 3), "umbra_black")
-    m.fill(body & (np.floor(X) % 9 == 0), "ad_grey")
-    m.fill(body & (np.abs(Z - cz) < 1.4) & (X < 30), "ad_orange")
+    m.fill(body & (Z < cz - 3) & (n > 0.5), "ad_coal")
+    m.fill(body & (np.abs(Z - cz + 1.2) < 0.8) & (X < 30), "ad_orange")
+    m.fill(body & (np.abs(Z - cz - 0.6) < 0.4) & (X < 26), "ad_rust")
     m.fill(body & (nose > 0.82), "ad_coal")
-    # cockpit glass
-    m.fill(body & (X > 32) & (X < 41) & (Z > cz + 2) & (np.floor(Y) % 5 != 0), "ad_night")
-    m.fill(body & (X > 36) & (X < 41) & (Z > cz + 2) & (np.floor(Y) % 5 != 0), "neon_cyan")
+    m.fill(body & (np.abs(X - 27) < 0.4), "ad_grey")
+    m.fill(body & (np.abs(X + 30) < 0.4), "ad_grey")
+    # the cockpit: panes in black frames
+    pane = body & (X > 32) & (X < 41) & (Z > cz + 2.2)
+    m.fill(pane, "umbra_black")
+    m.fill(pane & (X > 33) & (X < 40.2) & (np.abs(X - 36.8) > 0.4) & (np.abs(np.abs(Y) - 3.4) > 0.4) & (np.abs(Y) > 0.4), "glass")
+    m.fill(pane & (X > 37.4) & (X < 39.4) & (np.abs(np.abs(Y) - 3.4) > 0.4) & (np.abs(Y) > 0.4) & (Y + X * 0.5 > 15), "ad_teal")
+    for x in (44, 46.5):                                         # thrusters in the nose
+        for s in (-1, 1):
+            m.fill(body & (np.hypot(X - x, Y - s * 3) < 0.9) & (Z > cz), "umbra_black")
+    for s in (-1, 1):                                            # a hatch, and round windows down each side
+        m.fill(body & (np.abs(np.hypot((X - 29.5) * 1.2, Z - 15.5) - 3) < 0.4) & (Y * s > 0), "ad_grey")
+        for x in range(-46, -31, 5):
+            q = np.hypot(X - x, Z - 18.5)
+            m.fill(body & (q < 1.6) & (Y * s > 0), "ad_grey")
+            m.fill(body & (q < 1.0) & (Y * s > 0), "window_dim")
     # the bay
     bay = (X > -28) & (X < 24) & (np.abs(Y) < 9)
     m.fill(bay & (Z >= 15), 0)
     m.fill(bay & (Z >= 13) & (Z < 15), "ad_bark")
-    m.fill((X > -29) & (X < 25) & (np.abs(np.abs(Y) - 9.5) < 1) & (Z >= 12) & (Z < 19), "ad_coal")
-    for s in (-1, 1):                                            # doors folded right back
-        for k in range(9):
-            y = s * (11 + k * 0.9)
-            z = 19 + 5 * math.sin(k / 8.0 * 1.7)
-            m.box(-28, y - 0.7, z, 24, y + 0.7, z + 1.4, "ad_silver" if k else "ad_orange")
-    for x in range(-25, 24, 3):
-        for y in (-5, 0, 5):
-            tuft(m, rnd, x, y, 14, rnd.uniform(4, 8), 3)
-            if rnd.random() < 0.22:
-                bloom(m, x, y, 14, rnd.randint(20, 23), rnd.choice(("ad_coral", "ad_yellow", "ad_red")))
-    for x in (-24, -2, 20):
-        limb(m, (x, -9, 19), (x, 0, 27), 0.8, 0.8, "corv_gold2")
-        limb(m, (x, 9, 19), (x, 0, 27), 0.8, 0.8, "corv_gold2")
-        m.box(x - 3, -1.5, 25, x + 3, 1.5, 27, "neon_amber")
-    for x in (-18, -6, 8, 18):
-        trail(m, rnd, x, -11, 18, 8)
+    m.fill(bay & (Z >= 14.5) & (Z < 15) & (n > 0.55), "ad_brown")
+    m.fill(bay & (Z >= 14) & (Z < 16) & ((np.abs(X + 11) < 0.6) | (np.abs(X - 7) < 0.6)), "wood_warm2")                    # three beds
+    m.fill((X > -29) & (X < 25) & (np.abs(np.abs(Y) - 9.5) < 1) & (Z >= 12) & (Z < 18.5), "ad_coal")
+    m.fill((X > -29) & (X < 25) & (np.abs(np.abs(Y) - 9.5) < 1) & (Z >= 18) & (Z < 18.5), "steel")
+    for s in (-1, 1):                                            # doors folded right back, ribbed inside
+        for k in range(17):
+            y = s * (11 + k * 0.45)
+            z = 19 + 5 * math.sin(k / 16.0 * 1.7)
+            m.box(-28, y - 0.4, z, 24, y + 0.4, z + 1, "ad_silver" if k > 1 else "ad_rust")
+            for x in range(-27, 24, 6):
+                m.box(x, y - 0.4, z + 0.9, x + 1, y + 0.4, z + 1.7, "steel")
+        for x in (-22, -2, 18):                                  # hinges
+            m.cylinder((x, s * 10.6, 18.6), 1, 3, "x", "corv_gold2")
+    for x in range(-26, 24, 2):
+        for y in (-6.5, -3.2, 0, 3.2, 6.5):
+            if abs(x + 11) < 1 or abs(x - 7) < 1:
+                continue
+            tuft(m, rnd, x + rnd.uniform(-.5, .5), y, 14.5, rnd.uniform(3, 7) * (1.2 if x < -11 else 0.9), 2.4)
+            if rnd.random() < 0.15:
+                bloom(m, x, y, 14.5, rnd.uniform(19, 22), ("ad_coral", "ad_yellow", "ad_cream")[(x > -11) + (x > 7)])
+    for x in (-20, -2, 16):                                      # grow lamps on hoops
+        limb(m, (x, -9, 18), (x, -6, 26), 0.5, 0.5, "corv_gold2")
+        limb(m, (x, -6, 26), (x, 6, 26), 0.5, 0.5, "corv_gold2")
+        limb(m, (x, 9, 18), (x, 6, 26), 0.5, 0.5, "corv_gold2")
+        m.box(x - 3, -1.3, 25, x + 3, 1.3, 26.5, "ad_coal")
+        m.box(x - 2.5, -1.6, 24.6, x + 2.5, 0.9, 25.4, "neon_amber")
+    for x in (-24, -14, -5, 9, 19):
+        trail(m, rnd, x, -11.5, 18, rnd.uniform(8, 13))
     # tail and engines
-    fin = (np.abs(Y) < 1.6) & (X > -54 - (Z - 22) * 0.2) & (X < -34 - (Z - 22) * 0.75) & (Z >= 20) & (Z < 44)
+    fin = (np.abs(Y) < 1.5 - (Z - 20) * 0.02) & (X > -54 - (Z - 22) * 0.2) & (X < -34 - (Z - 22) * 0.75) & (Z >= 20) & (Z < 44)
     m.fill(fin, "ad_silver")
-    m.fill(fin & (Z > 34) & (Z < 40), "ad_orange")
+    m.fill(fin & ((Z % 6 < 0.5) | ((X + 3 * (np.floor(Z / 6) % 2)) % 7 < 0.5)), "ter_conc2")
+    m.fill(fin & (Z > 35) & (Z < 39), "ad_orange")
+    m.fill(fin & (Z > 40) & (Z < 41), "ad_rust")
+    m.fill(fin & (np.abs(X + 49 + (Z - 22) * 0.25) < 0.5), "umbra_black")                         # the rudder's gap
     m.fill(fin & (X > -36 - (Z - 22) * 0.75), "ad_coal")
+    for y in (-8, 8):                                            # pods either side of it
+        m.ellipsoid((-43, y, 21), (10, 4, 4), "ad_silver")
+        m.fill((np.abs(X + 43) < 0.4) & (np.hypot(Y - y, Z - 21) < 4.2) & (Z > 20), "ad_grey")
     for y, z in ((-6, 11), (6, 11), (0, 19)):
         q = np.hypot(Y - y, Z - z)
-        m.fill((X > -59) & (X <= -50) & (q < 5.5 - (X + 59) * 0.15), "opt_iron")
-        m.fill((X > -59) & (X < -57) & (q < 4), "neon_cyan")
+        R = 5.5 - (X + 59) * 0.15
+        m.fill((X > -59) & (X <= -50) & (q < R), "opt_iron")
+        m.fill((X > -59) & (X <= -50) & (q < R + 0.4) & (X % 2.5 < 0.7), "copper")
+        m.fill((X > -59) & (X < -55) & (q < R - 1), 0)
+        m.fill((X > -56) & (X < -55) & (q < R - 1), "umbra_black")
+        m.fill((X > -56) & (X < -54.5) & (q < 2), "heat_blue")
     return m
 
 
@@ -428,51 +506,84 @@ FLAP_F = 12
 def flaps_frame():
     """The board, back and front the same: a case of dark steel with lamps
     along the top, on a stepped foot with the port's lanterns."""
-    m = V.Model(130, 44, 92)
+    m = Fine(130, 44, 92)
     X, Y, Z = grid(m)
-    slab(m, -62, -19, 0, 62, 19, 4, "steel2", 5)
+    slab(m, -62, -19, 0, 62, 19, 4, "ter_conc2", 5)
+    m.fill((np.abs(X) < 62) & (np.abs(Y) < 19.1) & (Z < 4) & (m.g > 0) & ((X % 12 < 0.5) | ((np.abs(Y) < 14.5) & (np.abs(Y) > 14))), "rock1")
     slab(m, -57, -14, 4, 57, 14, 8, "ad_maroon", 4)
-    m.fill((np.abs(X) < 57) & (np.abs(Y) < 14) & (Z >= 7) & (Z < 8) & ((np.abs(X) > 55) | (np.abs(Y) > 12)), "corv_gold")
+    m.fill((np.abs(X) < 57) & (np.abs(Y) < 14) & (Z >= 7.5) & (Z < 8) & ((np.abs(X) > 56) | (np.abs(Y) > 13)) & (m.g > 0), "corv_gold")
+    m.fill((np.abs(X) < 57) & (np.abs(Y) > 13.6) & (np.abs(Y) < 14.1) & (np.abs(Z - 5.8) < 0.8) & (np.abs(X % 9.5 - 4.75) < 3.6) & (m.g > 0), "corv_gold2")
     m.box(-55, -5, 8, 55, 5, 82, "ad_coal")
     m.box(-55, -6, 8, 55, 6, 13, "opt_iron2")
+    for s in (-1, 1):                                            # grilles in the plinth, where the works breathe
+        for x in range(-46, 47, 23):
+            m.fill((np.abs(X - x) < 8) & (Y * s > 5.4) & (Y * s < 6.1) & (np.abs(Z - 10.5) < 1.6) & (X % 1.5 < 0.8), "umbra_black")
+        for x in range(-50, 51, 5):
+            m.dot(x, s * 6, 12.5, "steel", 0.5)
     m.box(-51, -6, 14, 51, -3, 72, "umbra_black")
-    for x in (-54, 54):
-        m.box(x - 3, -8, 6, x + 3, 8, 84, "corv_gold2")
-        m.ellipsoid((x, 0, 87), (4, 4, 4.4), "neon_amber")
+    m.fill((np.abs(X) < 52.5) & (np.abs(X) > 50.5) & (np.abs(Y) < 6.6) & (Z > 13) & (Z < 73), "steel2")
+    m.fill((np.abs(X) < 52.5) & (np.abs(Y) < 6.6) & (((Z > 72) & (Z < 73.5)) | ((Z > 12.5) & (Z < 13.5))), "steel2")
+    for x in (-54, 54):                                          # posts: a square shaft with a sunk panel and a cap
+        s = 1 if x > 0 else -1
+        m.box(x - 3, -8, 8, x + 3, 8, 84, "corv_gold2")
+        m.box(x - 3.6, -8.6, 8, x + 3.6, 8.6, 11, "corv_gold")
+        m.box(x - 3.6, -8.6, 82, x + 3.6, 8.6, 84.5, "corv_gold")
+        for f in (-1, 1):
+            m.fill((np.abs(X - x) < 1.7) & (Y * f > 7.4) & (Y * f < 8.2) & (Z > 14) & (Z < 71), 0)
+            m.fill((np.abs(X - x) < 1.7) & (Y * f > 6.9) & (Y * f < 7.5) & (Z > 14) & (Z < 71), "ad_maroon")
+            for z in range(18, 70, 8):
+                m.dot(x, f * 7.6, z, "corv_gold", 0.6)
+        m.box(x - 1.6, -1.6, 84.5, x + 1.6, 1.6, 86, "opt_iron2")
+        m.ellipsoid((x, 0, 88), (2.6, 2.6, 2.8), "neon_amber")
+        for k in range(4):                                       # a cage round the lamp
+            t = k * TAU / 4 + TAU / 8
+            limb(m, (x + 3 * math.cos(t), 3 * math.sin(t), 85), (x + 3 * math.cos(t), 3 * math.sin(t), 90.5), 0.35, 0.35, "corv_gold2")
+        m.fill((np.hypot(X - x, Y) < 3.4) & (np.abs(Z - 90.8) < 0.5), "corv_gold2")
     m.box(-56, -7, 74, 56, 7, 82, "corv_gold2")
-    m.box(-52, -8, 75, 52, -6, 81, "ad_maroon")
-    for k in range(17):
-        m.box(-49 + k * 6, -9, 77, -47 + k * 6, -7, 79, "neon_amber")
+    m.box(-56.5, -7.5, 81, 56.5, 7.5, 82.5, "corv_gold")
+    m.box(-56.5, -7.5, 73.5, 56.5, 7.5, 74.5, "corv_gold")
+    for f in (-1, 1):
+        m.box(-52, min(f * 6, f * 7.6), 75.5, 52, max(f * 6, f * 7.6), 80.5, "ad_maroon")
+        for k in range(26):
+            x = -50 + k * 4
+            m.dot(x, f * 7.7, 78, "corv_gold2", 1.1)
+            m.dot(x, f * 8.1, 78, "neon_amber" if k % 2 else "window_dim", 0.75)
+    m.most = 40                                                  # the board is thinner than its foot
     return m
 
 
 def _flap(f):
-    """A column of flaps at one height of the wave: sky over, foam at the
-    crest, deeper blues below; the ones about to turn stand half open."""
-    m = V.Model(6, 6, 64)
-    crest = 5.0 + 2.6 * math.sin(f * TAU / FLAP_F)
-    rise = math.cos(f * TAU / FLAP_F)
-    for r in range(FLAP_R):
-        z = 1 + r * 5.2
-        d = crest - r
-        c = "ad_cream" if d < -3.6 else ("ad_coral" if d < -2 else ("ad_orange" if d < -0.8 else ("ad_white" if d < 0.5 else ("ad_cyan" if d < 1.6 else ("ad_sky" if d < 3 else ("ad_blue" if d < 5 else "ad_navy"))))))
-        c = {"ad_cream": "ad_maroon", "ad_coral": "ad_maroon"}.get(c, c) if d < -2 else c
-        m.box(-2, 0, z, 2, 1, z + 4.4, c)
-        m.box(-2, -0.4, z + 2, 2, 1, z + 2.5, "umbra_black")
-        if abs(d) < 1.0 and abs(rise) > 0.4:
-            m.box(-2, -2, z + 2, 2, 0, z + 3, "ad_white")
+    """A column of the board at one height of the wave, two flaps wide: sky
+    over, foam at the crest, deeper blues below, every flap split across the
+    middle; the ones about to turn stand half open."""
+    m = Fine(6, 6, 64)
+    for i in (0, 1):
+        ph = f / FLAP_F - i * 0.026
+        crest, rise = 5.0 + 2.6 * math.sin(ph * TAU), math.cos(ph * TAU)
+        x0, x1 = -2.5 + i * 2.5, -0.5 + i * 2.5
+        for r in range(FLAP_R * 2):
+            z = 1 + r * 2.6
+            d = crest - r / 2.0
+            c = "ad_maroon" if d < -1.7 else ("ad_rust" if d < -1.2 else ("ad_orange" if d < -0.7 else ("ad_white" if d < 0.1 else ("ad_ice" if d < 0.6 else (
+                "ad_cyan" if d < 1.3 else ("ad_sky" if d < 2.4 else ("ad_teal" if d < 3.4 else ("ad_blue" if d < 5.2 else "ad_navy"))))))))
+            m.box(x0, 0, z, x1, 1, z + 2.1, c)
+            m.box(x0, -0.1, z + 0.9, x1, 0.6, z + 1.1, "umbra_black")
+            if abs(d) < 0.8 and abs(rise) > 0.35 and (r + i) % 2:
+                m.box(x0, -1.6, z + 1, x1, 0, z + 1.5, "ad_white")
     return m
 
 
 def flaps_ship():
     """The little gold ship that rides the wave, made of flaps too."""
-    m = V.Model(24, 6, 24)
-    for z, x0, x1, c in ((0, -6, 6, "ad_rust"), (2, -8, 8, "ad_orange"), (4, -9, 9, "ad_yellow")):
-        m.box(x0, -1, z, x1, 1, z + 2, c)
-    m.box(-0.6, -1, 6, 0.6, 1, 19, "ad_bark")
-    for k in range(6):
-        m.box(1, -1, 7 + k * 2, 8 - k * 1.3, 1, 9 + k * 2, "ad_cream")
-        m.box(-6 + k, -1, 7 + k * 2, -1, 1, 9 + k * 2, "ad_white")
+    m = Fine(24, 6, 24)
+    for z, x0, x1, c in ((0, -6.5, 5.5, "ad_rust"), (1.5, -8, 7.5, "ad_brown"), (3, -9, 9, "ad_orange"), (4.5, -9.5, 10, "ad_yellow")):
+        m.box(x0, -1, z, x1, 1, z + 1.4, c)
+    m.box(-0.4, -1, 6, 0.4, 1, 21, "ad_bark")
+    for k in range(9):
+        z, t = 7 + k * 1.4, k / 9.0
+        m.box(1, -1, z, 1 + 7.5 * (1 - t) ** 0.7, 1, z + 1.1, "ad_cream")
+        m.box(-1 - 5.5 * (1 - t) ** 0.8, -1, z, -1, 1, z + 1.1, "ad_white" if k % 3 else "ad_coral")
+    m.box(0.4, -1, 20, 3.4, 1, 21.2, "ad_red")
     return m
 
 
@@ -490,57 +601,93 @@ def _disc(m, y0, y1, r0, r1, mat, cz=50, extra=True):
 def vault_door():
     """The door of the bank's first vault, stood up in its own ring of steel
     on three steps of dark stone."""
-    m = V.Model(118, 64, 100)
+    m = Fine(118, 64, 100)
     X, Y, Z = grid(m)
-    slab(m, -56, -29, 0, 56, 29, 5, "ad_navy", 6)
-    slab(m, -50, -23, 5, 50, 23, 10, "steel2", 5)
-    m.fill((np.abs(X) < 56) & (np.abs(Y) < 29) & (Z >= 4) & (Z < 5) & ((np.abs(X) > 54) | (np.abs(Y) > 27)) & (np.abs(X) + np.abs(Y) < 78), "corv_gold")
+    slab(m, -56, -29, 0, 56, 29, 2.5, "ter_conc2", 6)
+    slab(m, -53, -26, 2.5, 53, 26, 5, "ad_navy", 6)
+    slab(m, -50, -23, 5, 50, 23, 10, "ad_coal", 5)
+    on = m.g > 0
+    m.fill(on & (Z < 2.5) & ((X + 7) % 14 < 0.5), "rock1")
+    m.fill(on & (Z >= 2.5) & (Z < 5) & (X % 14 < 0.5), "umbra_black")
+    m.fill(on & (Z >= 9.5) & (Z < 10) & ((X % 12 < 0.5) | (Y % 12 < 0.5)), "umbra_black")
+    m.fill(on & (Z >= 4.5) & (Z < 5) & ((np.abs(X) > 51.5) | (np.abs(Y) > 24.5)), "corv_gold2")
+    m.fill(on & (Z >= 9.5) & (Z < 10) & ((np.abs(X) > 48.8) | (np.abs(Y) > 21.8)), "corv_gold")
+    m.fill(on & (np.abs(Z - 7.3) < 0.8) & (Y < -22.4) & (np.abs(X % 10 - 5) < 3.8) & (np.abs(X) < 44), "corv_gold2")      # a frieze along its front
     for s in (-1, 1):
         limb(m, (s * 45, 0, 8), (s * 34, 0, 34), 8, 5, "steel2")
-        m.box(s * 45 - 9, -10, 8, s * 45 + 9, 10, 13, "corv_gold2")
+        for y in (-5, 0, 5):                                     # ribs down each buttress
+            limb(m, (s * 46.5, y * 1.2, 12), (s * 37, y, 35), 1.6, 1.0, "steel")
+        slab(m, s * 45 - 9, -10, 9, s * 45 + 9, 10, 12, "corv_gold2", 2)
+        slab(m, s * 45 - 8, -9, 12, s * 45 + 8, 9, 13, "corv_gold", 2)
+        for x in (-7, 7):
+            for y in (-8, 8):
+                m.dot(s * 45 + x, y, 12.8, "bare_metal", 0.9)
     q = np.hypot(X, Z - 54)
-    a = np.arctan2(Z - 54, X)
-    m.fill((q < 44) & (q >= 35) & (np.abs(Y) < 9), "steel")
-    m.fill((q < 44) & (q >= 35) & (np.abs(Y) < 9.1) & (np.floor(a / TAU * 48) % 4 == 0), "steel2")
-    m.fill((q < 44.6) & (q >= 42.5) & (np.abs(Y) < 9.6), "corv_gold2")
+    a = np.arctan2(Z - 54, X) / TAU
+    ring = (q < 44) & (q >= 35) & (np.abs(Y) < 9)
+    m.fill(ring, "steel")
+    m.fill(ring & ((a * 24) % 1 < 0.05), "umbra_black")          # its segments, a bolt to each side of the joint
+    m.fill(ring & (np.abs(Y) > 8) & (np.abs(q - 39.5) < 2.6) & (np.abs((a * 24) % 1 - 0.5) < 0.3), "steel2")
+    m.fill((np.abs(Y) < 9.6) & (np.abs(q - 39.5) < 1.0) & ((np.abs((a * 24) % 1 - 0.13) < 0.04) | (np.abs((a * 24) % 1 - 0.92) < 0.04)), "bare_metal")
+    m.fill((q < 44.6) & (q >= 42.8) & (np.abs(Y) < 9.6), "corv_gold2")
+    m.fill((q < 45) & (q >= 43) & ((np.abs(np.abs(Y) - 9) < 0.6) | (np.abs(Y) < 0.8)), "corv_gold")
+    m.fill((q < 44.8) & (q >= 43.5) & (np.abs(np.abs(Y) - 4.8) < 3) & ((a * 96) % 1 < 0.16), "umbra_black")               # flutes over the crown
+    m.fill((q < 36.2) & (q >= 35) & (np.abs(Y) < 9.6), "corv_gold2")
     m.fill((q < 35) & (np.abs(Y) < 5), "opt_iron")
-    m.fill((q < 33) & (q >= 29) & (Y >= -7) & (Y < -4), "corv_gold")
+    m.fill((q < 35) & (np.abs(Y) < 5) & (np.abs(Y) > 4.4) & ((q % 3) < 0.5), "opt_iron2")                                 # turned on a lathe
+    m.fill((q < 33) & (q >= 29) & (Y >= -7) & (Y < -4), "corv_gold2")
+    m.fill((q < 32.4) & (q >= 29.6) & (Y >= -7) & (Y < -6.5) & (np.abs((a * 60) % 1 - 0.5) < 0.12), "umbra_black")        # a scale round it
     m.fill((q < 29) & (q >= 28) & (Y >= -6) & (Y < -4), "umbra_black")
     for k in range(16):                                          # the bolts, home in the ring
         t = k * TAU / 16
-        x, z = math.cos(t), 54 + math.sin(t)
-        limb(m, (x * 32, -7, 54 + math.sin(t) * 32), (x * 40, -7, 54 + math.sin(t) * 40), 2.0, 2.0, "bare_metal")
-    for x in (-44, 44):
-        m.ellipsoid((x, -12, 15), (2.6, 2, 2.6), "neon_amber")
+        x, z = math.cos(t), math.sin(t)
+        limb(m, (x * 31, -7.5, 54 + z * 31), (x * 40, -7.5, 54 + z * 40), 1.9, 1.9, "bare_metal")
+        limb(m, (x * 33.6, -7.5, 54 + z * 33.6), (x * 35.4, -7.5, 54 + z * 35.4), 2.6, 2.6, "corv_gold")
+        limb(m, (x * 30.6, -7.5, 54 + z * 30.6), (x * 31.4, -7.5, 54 + z * 31.4), 2.3, 2.3, "steel2")
+    for x in (-44, 44):                                          # lamps in little brass cups
+        m.cylinder((x, -13, 10), 2.2, 2, "z", "corv_gold2")
+        m.ellipsoid((x, -13, 13.4), (1.7, 1.7, 2), "neon_amber")
+        m.cylinder((x, -13, 15.4), 2, 1, "z", "corv_gold2")
+    m.most = 40                                                  # the door is thinner than its steps
     return m
 
 
 def _vault_ring(f):
     """The geared ring behind the wheel, turning one tooth's worth."""
-    m = V.Model(62, 6, 62)
+    m = Fine(62, 6, 62)
     X, Y, Z = grid(m)
     q, a = np.hypot(X, Z - 30), np.arctan2(Z - 30, X) - f * TAU / 12 / VAULT_F
     k = np.abs(Y) < 1.6
-    m.fill(k & (q < 24 + 2.6 * (np.sin(a * 24) > 0)) & (q >= 17), "steel")
-    m.fill(k & (q < 22.5) & (q >= 21.5) & (Y < 0), "umbra_black")
+    m.fill(k & (q < 24.4 + 2.2 * np.clip(np.sin(a * 36) * 2.5 + 0.3, 0, 1)) & (q >= 17), "steel")
+    m.fill(k & (Y < -1) & (q < 23.6) & (q >= 23), "steel2")
+    m.fill(k & (Y < -0.5) & (q < 22) & (q >= 21.5), "umbra_black")
+    m.fill(k & (Y < -0.5) & (q < 17.8) & (q >= 17), "corv_gold2")
+    m.fill(k & (Y < -1) & (q < 21) & (q >= 18.4) & (np.abs((a * 36 / TAU) % 1 - 0.5) < 0.1), "opt_iron2")
     for j in range(12):
         t = j * TAU / 12 + f * TAU / 12 / VAULT_F
-        m.fill(k & (Y < 0) & (np.hypot(X - 19.5 * math.cos(t), Z - 30 - 19.5 * math.sin(t)) < 1.5), "neon_cyan" if j % 4 == 0 else "corv_gold")
+        d = np.hypot(X - 19.7 * math.cos(t), Z - 30 - 19.7 * math.sin(t))
+        m.fill((Y > -2.4) & (Y < 0) & (d < 1.6), "corv_gold")
+        m.fill((Y > -2.6) & (Y < 0) & (d < 0.8), "helix_cyan" if j % 4 == 0 else "umbra_black")
     return m
 
 
 def _vault_wheel(f):
-    """The wheel you would turn it with: five arms."""
-    m = V.Model(44, 10, 44)
+    """The wheel you would turn it with: five turned arms."""
+    m = Fine(44, 10, 44)
     X, Y, Z = grid(m)
     q = np.hypot(X, Z - 21)
-    m.fill((q < 15) & (q >= 12.6) & (np.abs(Y) < 1.6), "corv_gold")
-    m.fill((q < 5) & (np.abs(Y) < 3.4), "corv_gold2")
-    m.fill((q < 2.6) & (Y < -2), "neon_amber")
+    m.fill(np.hypot(q - 13.8, Y) < 1.5, "corv_gold")
+    m.fill((q < 5) & (np.abs(Y) < 3), "corv_gold2")
+    m.fill((q < 4) & (Y < 0) & (Y > -3.6), "corv_gold")
+    m.fill((q < 2.8) & (Y < 0) & (Y > -4.2), "opt_iron2")
+    m.fill((q < 1.6) & (Y < 0) & (Y > -4.6), "neon_amber")
     for j in range(5):
         t = j * TAU / 5 - f * TAU / 5 / VAULT_F
-        limb(m, (0, 0, 21), (17.5 * math.cos(t), 0, 21 + 17.5 * math.sin(t)), 1.5, 1.2, "corv_gold")
-        m.ellipsoid((17.5 * math.cos(t), -0.5, 21 + 17.5 * math.sin(t)), (2.4, 2.4, 2.4), "ad_red")
+        x, z = math.cos(t), math.sin(t)
+        limb(m, (3 * x, 0, 21 + 3 * z), (16 * x, 0, 21 + 16 * z), 1.4, 0.9, "corv_gold")
+        limb(m, (6.4 * x, 0, 21 + 6.4 * z), (7.6 * x, 0, 21 + 7.6 * z), 1.7, 1.7, "corv_gold2")
+        limb(m, (15 * x, 0, 21 + 15 * z), (16.6 * x, 0, 21 + 16.6 * z), 1.5, 1.2, "corv_gold2")
+        m.ellipsoid((18 * x, 0, 21 + 18 * z), (2.1, 2.1, 2.1), "ad_red")
     return m
 
 

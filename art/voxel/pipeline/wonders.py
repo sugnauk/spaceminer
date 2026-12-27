@@ -218,37 +218,63 @@ def moon_moth_f1():
 
 
 def orrery_base():
-    """A round dais: a dark star chart let into pale stone, a groove for each
-    world, brass figures round the rim."""
-    m = V.Model(152, 152, 12)
+    """A round dais in two steps of jointed stone: a dark star chart let into
+    it, a groove for each world, the hours and the constellations in brass."""
+    m = Fine(152, 152, 12)
     X, Y, Z = grid(m)
     q = np.hypot(X, Y)
-    a = np.arctan2(Y, X)
-    m.fill((q < 75) & (Z < 3), "helix_white2")
-    m.fill((q < 72) & (Z < 6), "helix_white")
-    m.fill((np.abs(q - 74) < 1) & (Z > 1) & (Z < 3), "corv_gold2")
-    m.fill((q < 68) & (Z < 8), "corv_navy")
-    m.fill((np.abs(q - 68.5) < 1.6) & (Z < 9), "brass")
-    lid = (Z > 7) & (Z < 8)
-    for r in (22, 34, 47, 61):
-        m.fill((np.abs(q - r) < 1.0) & lid, "corv_gold")
-        m.fill((np.abs(q - r) < 2.6) & (np.abs(q - r) >= 1.0) & lid, "corv_navy2")
-    tick = np.abs(a * 72 / TAU - np.round(a * 72 / TAU)) * q * TAU / 72 < 0.55
-    big = np.abs(a * 12 / TAU - np.round(a * 12 / TAU)) * q * TAU / 12 < 0.9
-    m.fill(tick & (q > 64) & (q < 67) & lid, "corv_gold2")
-    m.fill(big & (q > 51) & (q < 57) & lid, "corv_gold2")
-    m.fill(big & (q > 69) & (q < 72) & (Z > 5) & (Z < 6), "oru_glow2")
+    a = np.arctan2(Y, X) * 72 / TAU                              # seventy-two parts of the round
+    n = noise(m, 7, 3)
+    m.fill((q < 75) & (Z < 3), "ter_conc2")
+    m.fill((q < 72) & (Z < 6), "ter_conc")
+    for r, z0, z1 in ((75, 0, 3), (72, 3, 6)):                   # joints between the stones, each course broken over the last
+        j = np.abs((a / 3 + (0.5 if z0 else 0)) % 1 - 0.5) * 3 * q * TAU / 72 < 0.3
+        m.fill(j & (q < r) & (q > r - 5) & (Z >= z0) & (Z < z1), "rock1")
+    m.fill((np.abs(q - 74.5) < 0.5) & (Z >= 2.5) & (Z < 3), "corv_gold2")
+    m.fill((q < 71.5) & (q > 70.5) & (Z >= 5.5) & (Z < 6), "corv_gold2")
+    m.fill((q < 68) & (Z < 8), "corv_navy2")
+    m.fill((q < 68) & (Z >= 7) & (Z < 8) & (n > 0.6), "corv_navy")
+    m.fill((np.abs(q - 68.5) < 1.5) & (Z < 8.5), "corv_gold2")
+    m.fill((np.abs(q - 68.5) < 0.6) & (Z < 9), "corv_gold")
+    lid = (Z > 7.5) & (Z < 8)
+    for r in (22, 34, 47, 61):                                   # a groove, a rail each side of it
+        m.fill((np.abs(q - r) < 0.8) & (Z > 7) & (Z < 8), 0)
+        m.fill((np.abs(q - r) < 0.8) & (Z > 6.5) & (Z < 7), "umbra_black")
+        m.fill((np.abs(np.abs(q - r) - 1.4) < 0.55) & lid, "corv_gold2")
+    arc = q * TAU / 72
+    m.fill((np.abs(a - np.round(a)) * arc < 0.3) & (q > 64.5) & (q < 66.5) & lid, "corv_gold2")
+    m.fill((np.abs(a / 6 - np.round(a / 6)) * 6 * arc < 0.55) & (q > 63.5) & (q < 67) & lid, "corv_gold")
+    m.fill((np.abs(q - 67) < 0.3) & lid, "corv_gold2")
     rnd = random.Random(8)
-    for _ in range(150):                                       # stars, and lines between some
-        t, r = rnd.uniform(0, TAU), rnd.uniform(24, 64)
-        x, y = math.cos(t) * r, math.sin(t) * r
-        m.fill((np.abs(X - x) < 0.6) & (np.abs(Y - y) < 0.6) & lid & (m.g == V.M["corv_navy"]), rnd.choice(("lamp_white", "helix_glow", "gold")))
-    for k in range(4):                                         # steps' lamps
-        t = k * TAU / 4 + TAU / 8
-        m.fill((np.hypot(X - math.cos(t) * 73, Y - math.sin(t) * 73) < 3) & (Z < 5), "brass")
-        m.fill((np.hypot(X - math.cos(t) * 73, Y - math.sin(t) * 73) < 2) & (Z >= 5) & (Z < 7), "oru_glow")
-    m.fill((q < 13) & (Z < 11), "corv_gold2")
-    m.fill((q < 11) & (Z < 12), "opt_iron2")
+    for _ in range(420):                                         # stars, most of them faint
+        t, r = rnd.uniform(0, TAU), rnd.uniform(16, 63)
+        if min(abs(r - g) for g in (22, 34, 47, 61)) > 2.5:
+            m.box(math.cos(t) * r, math.sin(t) * r, 7.6, math.cos(t) * r + 0.45, math.sin(t) * r + 0.45, 7.9, rnd.choice(("solar_line", "blue2", "blue2", "ad_silver")))
+    for k in range(11):                                          # and figures drawn between the bright ones
+        t, r = k * TAU / 11 + 0.2, (28, 40.5, 54)[k % 3]
+        p = None
+        for i in range(rnd.randint(4, 6)):
+            e = (math.cos(t) * r, math.sin(t) * r, 7.75)
+            if p:
+                m.bar(p, e, 0.3, "solar_line")
+            m.box(e[0] - 0.7, e[1] - 0.7, 7.5, e[0] + 0.7, e[1] + 0.7, 8, "ad_cream")
+            p = e
+            t += rnd.uniform(4, 8) / r
+            r = min(max(r + rnd.uniform(-4, 4), (25, 37.5, 51)[k % 3]), (31, 43.5, 57)[k % 3])
+    for k in range(12):                                          # a stud on the step at each hour, four of them lamps
+        t = k * TAU / 12 + TAU / 24
+        x, y = math.cos(t) * 73.2, math.sin(t) * 73.2
+        if k % 3 == 1:
+            m.cylinder((x, y, 3), 1.8, 1.5, "z", "corv_gold2")
+            m.ellipsoid((x, y, 5), (1.2, 1.2, 1.2), "oru_glow")
+        else:
+            m.dot(x, y, 3, "corv_gold", 0.8)
+    m.fill((q < 13) & (Z < 9.5), "corv_gold2")
+    m.fill((q < 12) & (Z < 11), "opt_iron2")
+    m.fill((q < 12) & (q > 11) & (Z >= 10.5) & (Z < 11), "corv_gold")
+    for k in range(16):
+        t = k * TAU / 16
+        m.dot(math.cos(t) * 12.4, math.sin(t) * 12.4, 9.6, "steel", 0.6)
     return m
 
 
@@ -264,99 +290,164 @@ def _gear(m, z0, z1, r, teeth, mat, hole=0.0, spokes=5):
 
 
 def orrery_column():
-    """The column: stacked gears, a collar for every arm."""
-    m = V.Model(44, 44, 72)
-    m.cylinder((0, 0, 0), 9, 6, "z", "corv_gold2")
-    m.cylinder((0, 0, 0), 4.5, 71, "z", "brass")
-    _gear(m, 5, 9, 17, 22, "corv_gold2", 6)
-    _gear(m, 12, 15, 12, 16, "copper", 5)
-    for z in (20, 30, 40, 50):
-        m.cylinder((0, 0, z - 2), 7, 6, "z", "corv_gold2")
-        m.cylinder((0, 0, z), 8, 2, "z", "gold")
-    _gear(m, 25, 28, 10, 14, "copper", 5)
+    """The column: a fluted shaft through stacked gears, a collar for every
+    arm, the cup that holds the sun."""
+    m = Fine(44, 44, 72)
+    X, Y, Z = grid(m)
+    q, a = np.hypot(X, Y), np.arctan2(Y, X)
+    m.fill((q < 4.5 + 0.35 * np.sign(np.sin(a * 12))) & (Z < 71), "corv_gold2")
+    m.fill((q < 4.2) & (Z < 71), "steel2")
+    m.cylinder((0, 0, 0), 9.5, 2, "z", "corv_gold2")
+    m.cylinder((0, 0, 2), 8, 2.5, "z", "corv_gold")
+    m.cylinder((0, 0, 4.5), 6.5, 1, "z", "corv_gold2")
+    _gear(m, 6, 9, 17, 36, "corv_gold2", 6, 6)
+    m.fill((np.abs(q - 14.6) < 0.4) & (Z > 8.5) & (Z < 9), "corv_gold")
+    _gear(m, 12, 14.5, 12, 28, "copper", 5, 5)
+    _gear(m, 25, 27, 10, 24, "copper", 5, 5)
+    _gear(m, 35, 36.5, 8.5, 20, "steel", 5, 4)
+    for x, y, r, teeth, z in ((13, 9, 5, 14, 12), (-13, 7, 6, 16, 12), (11, -11, 4, 12, 6)):      # small ones in mesh with them, on their own pins
+        w, b = np.hypot(X - x, Y - y), np.arctan2(Y - y, X - x)
+        m.fill((w < r + 0.9 * (np.sin(b * teeth) > 0)) & (Z > z) & (Z < z + 2), "corv_gold")
+        m.fill((w < r - 1.4) & (w > 1.8) & (np.sin(b * 4) > -0.5) & (Z > z) & (Z < z + 2), 0)
+        m.fill((w < 0.9) & (Z < z + 3), "steel")
+    for z in (20, 30, 40, 50):                                   # collars: a race between two lips
+        m.fill((q < 7) & (Z > z - 2) & (Z < z + 4), "corv_gold2")
+        m.fill((q < 8) & (((Z > z - 0.5) & (Z < z + 0.5)) | ((Z > z + 2) & (Z < z + 3))), "corv_gold")
+        m.fill((q < 7.4) & (Z > z + 0.5) & (Z < z + 2) & (np.sin(a * 14) > 0), "bare_metal")
+    m.cylinder((0, 0, 55), 5.5, 1, "z", "corv_gold")
     m.cylinder((0, 0, 56), 5, 10, "z", "corv_gold2", r2=10)
-    m.cylinder((0, 0, 66), 11, 3, "z", "gold")
+    m.fill((Z > 57) & (Z < 65.5) & (q > 5 + (Z - 56) * 0.5 - 0.7) & (q < 5.4 + (Z - 56) * 0.5) & (np.sin(a * 9) > 0.55), "umbra_black")
+    m.cylinder((0, 0, 66), 11, 1, "z", "corv_gold")
+    m.cylinder((0, 0, 67), 10, 1.5, "z", "corv_gold2")
     return m
 
 
 def orrery_sun():
-    """The sun in two brass hoops."""
-    m = V.Model(64, 64, 64)
+    """The sun, grained and spotted, in two graduated hoops."""
+    m = Fine(64, 64, 64)
     X, Y, Z = grid(m)
     z = Z - 32
-    n = F.noise3(m.g.shape, 5, 2)
+    n, f = noise(m, 6, 2), noise(m, 2.2, 4)
     r = np.sqrt(X ** 2 + Y ** 2 + z ** 2)
-    m.fill(r < 16, "oru_glow")
-    m.fill((r < 16) & (n > 0.56), "fire_yellow")
-    m.fill((r < 16) & (n > 0.68), "fire_orange")
-    m.fill((r < 16) & (n < 0.3), "fire_white")
-    for tilt, R, mat, mat2 in ((0.55, 29, "corv_gold", "corv_gold2"), (-0.9, 23, "gold", "copper")):
+    on = r < 16 + 0.5 * (f > 0.62)
+    w = f * 0.6 + n * 0.4
+    m.fill(on, "ad_orange")
+    m.fill(on & (w > 0.44), "fire_orange")
+    m.fill(on & (w > 0.52), "ad_yellow")
+    m.fill(on & (w > 0.66), "ad_cream")
+    m.fill(on & (n < 0.27) & (f < 0.6), "ad_rust")               # its spots
+    for tilt, R, mat, mat2 in ((0.55, 29, "corv_gold", "corv_gold2"), (-0.9, 23, "corv_gold2", "copper")):
         c, s = math.cos(tilt), math.sin(tilt)
-        u, w = X * c + z * s, -X * s + z * c
-        q = np.hypot(u, Y)
-        on = (np.abs(q - R) < 1.4) & (np.abs(w) < 1.4)
-        m.fill(on, mat)
-        m.fill(on & (np.abs((np.arctan2(Y, u) * 24 / TAU) % 1 - 0.5) < 0.12), mat2)
-    m.cylinder((0, 0, 0), 2, 17, "z", "gold")
+        u, h = X * c + z * s, -X * s + z * c
+        q, a = np.hypot(u, Y), np.arctan2(Y, u) / TAU
+        m.fill((np.abs(q - R) < 1.1) & (np.abs(h) < 1.3), mat)
+        m.fill((np.abs(q - R) < 1.5) & (np.abs(np.abs(h) - 1.0) < 0.3), mat2)             # a lip along each edge
+        m.fill((q > R) & (q < R + 1.2) & (np.abs(h) < 0.7) & ((a * 72) % 1 < 0.3), "umbra_black")
+        m.fill((np.abs(q - R) < 1.9) & (np.abs(h) < 1.7) & (np.abs((a * 4) % 1 - 0.5) < 0.03), "steel")
+    m.fill((np.hypot(X, Y) < 1.6) & (z < -15), "corv_gold2")
     return m
 
 
 def _arm(L, k):
-    """Points east, the collar in the middle, a weight at the short end."""
-    m = V.Model(L * 2 + 6, 13, 9)
+    """Points east, the collar in the middle: two rails with lattice between,
+    a turned weight at the short end."""
+    m = Fine(L * 2 + 6, 13, 9)
     X, Y, Z = grid(m)
-    m.fill((np.hypot(X, Y) < 6) & (np.hypot(X, Y) > 0) & (Z < 5), "gold")
-    m.box(0, -1, 1, L, 1, 3, "brass")
-    m.box(0, 0, 3, L * 0.8, 0, 5, "corv_gold2")                 # its spine
-    for x in range(8, int(L * 0.8), 6):
-        m.box(x, 0, 2, x + 1, 0, 5, "corv_gold2")
-    m.box(-15, -1, 1, 0, 1, 3, "brass")
-    m.ellipsoid((-17, 0, 3), (4 + k * 0.4, 4 + k * 0.4, 3.6), "corv_gold2")
-    m.cylinder((L, 0, 0), 2.6, 7, "z", "gold")
+    q = np.hypot(X, Y)
+    m.fill((q < 6) & (Z < 5), "corv_gold2")
+    m.fill((q < 6.4) & (((Z > 0.5) & (Z < 1.5)) | ((Z > 3.5) & (Z < 4.5))), "corv_gold")
+    end = L - 1
+    for s in (-1, 1):
+        m.bar((4, s * 2.2, 2), (end, s * 0.9, 2), 0.6, "corv_gold2")
+        m.bar((-4, s * 1.8, 2), (-15, s * 1.2, 2), 0.6, "corv_gold2")
+    m.bar((4, 0, 4.6), (L * 0.85, 0, 2.4), 0.5, "corv_gold")
+    for i, x in enumerate(range(7, int(end), 3)):                # the lattice
+        y = 2.2 - 1.3 * x / L
+        m.bar((x, y * (1 if i % 2 else -1), 2), (x + 3, -y * (1 if i % 2 else -1), 2), 0.36, "corv_gold2")
+        if i % 2 == 0 and x < L * 0.8:
+            m.bar((x, 0, 2), (x, 0, 4.6 - 2.2 * x / (L * 0.85)), 0.36, "steel")
+    R = 4 + k * 0.4
+    m.ellipsoid((-17, 0, 3), (R, R, 3.6), "corv_gold2")
+    m.fill((np.abs(X + 17) < 0.5) & (((X + 17) / R) ** 2 + (Y / R) ** 2 + ((Z - 3) / 3.6) ** 2 < 1.2), "corv_gold")
+    m.cylinder((L, 0, 0), 2.4, 4, "z", "corv_gold2")
+    m.cylinder((L, 0, 4), 1.4, 3, "z", "steel")
     return m
 
 
-def _world(r, mats, seed, ring=None, bands=False):
+def _world(r, seed, paint, ring=None):
+    """One of the worlds on its pin. `paint(m, on, lat, n, f)` colours it: lat
+    -1 to 1 from pole to pole, n and f the broad and the fine noise."""
     s = int(r * 2 + (r * 2.2 if ring else 4))
-    m = V.Model(s, s, int(r * 2 + 4))
+    m = Fine(s, s, int(r * 2 + 4))
     X, Y, Z = grid(m)
     z = Z - r - 2
-    n = F.noise3(m.g.shape, r * 0.55, seed)
     q = np.sqrt(X ** 2 + Y ** 2 + z ** 2)
-    on = q < r
-    if bands:
-        n = (np.sin(z * 0.9 + (n - 0.5) * 3) + 1) / 2
-    m.fill(on, mats[0])
-    m.fill(on & (n > 0.5), mats[1])
-    m.fill(on & (n > 0.63), mats[2])
-    m.fill(on & (np.abs(z) > r * 0.86), mats[3])
+    paint(m, q < r, z / r, noise(m, r * 0.6, seed), noise(m, r * 0.22, seed + 1))
     if ring:
-        d = np.hypot(X, Y)
-        w = z + X * 0.28
-        for lo, hi, mat in ((1.32, 1.5, ring[0]), (1.56, 1.9, ring[1])):
-            m.fill((d > r * lo) & (d < r * hi) & (np.abs(w) < 0.8), mat)
-    m.box(-1, -1, 0, 1, 1, 3, "gold")
+        d, w = np.hypot(X, Y) / r, z + X * 0.28
+        for lo, hi, mat in ring:
+            m.fill((d > lo) & (d < hi) & (np.abs(w) < 0.4), mat)
+    m.box(-0.8, -0.8, 0, 0.8, 0.8, 3, "corv_gold")
     return m
 
 
 def orrery_p0():
-    return _world(6.0, ("ad_rust", "ad_orange", "ad_maroon", "ad_coral"), 3)
+    """The small burnt one: dark plains, a few cracks still lit."""
+    def paint(m, on, lat, n, f):
+        m.fill(on, "ad_rust")
+        m.fill(on & (n * 0.6 + f * 0.4 > 0.52), "ad_brown")
+        m.fill(on & (n < 0.36), "ad_maroon")
+        m.fill(on & (np.abs(f - 0.5) < 0.025), "ad_orange")
+    return _world(6.0, 3, paint)
 
 
 def orrery_p1():
-    return _world(9.0, ("ad_blue", "ad_green", "ad_lime", "ad_white"), 5)
+    """Home: seas with shallows round the land, cloud, two caps of ice."""
+    def paint(m, on, lat, n, f):
+        h = n * 0.72 + f * 0.28
+        m.fill(on, "ad_navy")
+        m.fill(on & (h > 0.42), "ad_blue")
+        m.fill(on & (h > 0.49), "ad_teal")
+        m.fill(on & (h > 0.52), "ad_green")
+        m.fill(on & (h > 0.6), "ad_olive")
+        m.fill(on & (h > 0.68), "ad_sand")
+        m.fill(on & (np.abs(lat) > 0.86 + 0.1 * (f - 0.5)), "ad_ice")
+        m.fill(on & (np.abs(f - 0.5 + 0.25 * np.sin(lat * 7)) < 0.025), "ad_silver")
+    return _world(9.0, 5, paint)
 
 
 def orrery_p2():
-    return _world(12.5, ("ad_sand", "ad_cream", "ad_coral", "ad_brown"), 7, ("ad_cream", "ad_sand"), True)
+    """The banded giant with its rings, a storm in the south."""
+    def paint(m, on, lat, n, f):
+        b = np.sin(lat * 11 + (n - 0.5) * 2.2 + (f - 0.5) * 1.4)
+        m.fill(on, "ad_sand")
+        m.fill(on & (b > 0.35), "ad_cream")
+        m.fill(on & (b < -0.45), "ad_brown")
+        m.fill(on & (np.abs(b) < 0.12), "ad_rust")
+        X, Y, _ = grid(m)
+        for a in (0.4, 0.4 + math.pi):
+            d = np.hypot((X * -math.sin(a) + Y * math.cos(a)) / 3.4, (lat + 0.32) * 12.5 / 1.9)
+            m.fill(on & (X * math.cos(a) + Y * math.sin(a) > 0) & (d < 1), "ad_rust")
+            m.fill(on & (X * math.cos(a) + Y * math.sin(a) > 0) & (d < 0.55), "ad_coral")
+    return _world(12.5, 7, paint, ((1.3, 1.42, "ad_brown"), (1.45, 1.6, "ad_sand"), (1.6, 1.66, "ad_bark"), (1.66, 1.8, "ad_cream"), (1.85, 1.92, "ad_sand")))
 
 
 def orrery_p3():
-    return _world(8.0, ("ad_teal", "ad_ice", "ad_sky", "ad_white"), 9)
+    """The ice world: pale plates with blue seams."""
+    def paint(m, on, lat, n, f):
+        m.fill(on, "solar_line")
+        m.fill(on & (n > 0.56), "ad_ice")
+        m.fill(on & (n < 0.42), "ad_teal")
+        m.fill(on & (np.abs(n - 0.5 + (f - 0.5) * 0.25) < 0.02), "ad_blue")
+        m.fill(on & (np.abs(lat) > 0.88), "ad_ice")
+    return _world(8.0, 9, paint)
 
 
 def orrery_moon():
-    return _world(3.0, ("ad_silver", "ad_grey", "ad_silver", "ad_white"), 2)
+    def paint(m, on, lat, n, f):
+        m.fill(on, "ad_silver")
+        m.fill(on & (n < 0.45), "ad_grey")
+    return _world(3.0, 2, paint)
 
 
 # ---------------------------------------------------------- the ice rink
