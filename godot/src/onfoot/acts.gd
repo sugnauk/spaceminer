@@ -34,7 +34,7 @@ const LOW := ["work0", "work1", "bound", "up"]
 const QUICK := {
 	"search": [0.9, true], "take": [0.35, true], "free": [0.75, true], "patch": [0.9, true], "plant": [0.7, true], "cuff": [0.7, true],
 	"use": [0.6, false], "tag": [0.6, false], "breaker": [0.9, false], "heal": [0.6, false], "eat": [0.8, false],
-	"swing": [0.3, false], "throw": [0.34, false],
+	"swing": [0.3, false], "kick": [0.34, false], "throw": [0.34, false],
 }
 const RISE_T := 0.55             # s to get up off the floor
 const MAX_BITS := 150
@@ -191,6 +191,8 @@ func pose() -> String:
 				return "act:heal:%s:medpen" % legs
 			"eat":
 				return "act:heal:%s:snack" % legs
+			"kick":                    # a boot at a door: your legs are motion.gd's
+				return ""
 			"swing":
 				var k := 0 if u < 0.3 else 1
 				return "act:swing%d:%s:baton_%d" % [k, legs, k]
