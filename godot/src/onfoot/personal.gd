@@ -937,7 +937,8 @@ func food_tex(key: String) -> Texture2D:
 ## (a site dressing you in something else) carries no guns unless it has
 ## "guns": [{key}] and "gun" (the drawn index, -1 for none). kick: how far
 ## the drawn gun has jumped back in your hands (gun_feel.gd), 0..1. spin: how
-## far you have gone over forwards, radians (tumble.gd); cloth is held still then.
+## far you have gone over, radians (tumble.gd: under 0 leaning back in a slide);
+## cloth is held still then.
 func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle", lk := {}, kick = 0.0, spin := 0.0):
 	if lk.is_empty() and g != null and g.get("photo") != null and g.photo.hiding_self():
 		return    # photo mode: hide yourself
@@ -996,7 +997,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	var low := lift             # legs and arms are posed with the body
 	if legs == "sit" or act.get("low", false):
 		lift -= SIT_DROP
-	var hands := lift if legs == "sit" and not act.is_empty() else low      # posed for standing, on a seat
+	var hands := lift if not act.is_empty() and (legs == "sit" or Acts.standing(act)) else low      # posed for standing, on a seat or the floor
 	# v0.35 suit legs follow the body's legs
 	var lg := str(lk.get("legs", ""))
 	if lg != "":
@@ -1010,7 +1011,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	var own: Dictionary = cloth[tk] if spin == 0.0 else {}
 	if tor != "" and spin != 0.0:
 		Tumble.torso(v, tor, p, face, slot_tint(SLOT_TORSO), lift, order, str(lk.get("pack", "")) != "")
-		v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0012)
+		v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), hands, order + 0.0012)
 	elif tor != "":
 		var ck := [v.get_instance_id(), tor]      # its cape or coat tails, swinging in this view
 		if not cloth.has(ck):
@@ -1025,17 +1026,22 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	var pk := str(lk.get("pack", ""))
 	if pk != "":
 		Carry.put_pack(v, pk, tor, p, face, slot_tint(SLOT_TORSO), lift, order, 1.0, own)
-	if spin != 0.0:
-		guns = Tumble.slung(guns, st().gun if own_guns else int(lk.get("gun", -1)))
+	var held: Array = []
+	if spin != 0.0 and drawn >= 0 and drawn < guns.size():
+		held = [guns[drawn]]
+		guns = Tumble.slung(guns, drawn)
+		drawn = -1
 	var guns_at: int = v.queue.size()
 	Carry.put_guns(v, p, face, lift, order, guns, drawn, tor, pk, legs, arms if act.is_empty() else str(act.arms), 1.0, Color(0, 0, 0, 1), kick)
 	var guns_to: int = v.queue.size()
+	if not held.is_empty():
+		Carry.put_guns(v, p, face, lift, order, held, 0, tor, pk, legs, str(act.get("arms", "")), 1.0, Color(0, 0, 0, 1), kick)
 	if not act.is_empty():
 		Acts.put_tool(v, act, p, face, hands, order)
 	draw_head(v, p, face, lift, order, lk, bare, own)
 	v.end_group()
 	if spin != 0.0:
-		Tumble.over(v, from, guns_at, guns_to, p, face, low, order, spin)
+		Tumble.over(v, from, guns_at, guns_to, p, face, low, order, spin, Tumble.HIPS)
 
 var cloth := {}                    # [voxel layer, what you wear] -> your loose cloth there (cloth.gd)
 

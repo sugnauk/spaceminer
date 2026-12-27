@@ -1,11 +1,32 @@
 {
  "name": "vx_ld_luggage_0",
  "voxel": 1.5,
- "w": 60,
- "h": 34,
+ "w": 58,
+ "h": 55,
  "pad": 1,
- "depth": 34,
+ "depth": 46,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_ld_luggage_0",
+   -17.25,
+   2.625,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_ld_luggage_0_c1",
+   16.5,
+   2.625,
+   0.0,
+   0.0005
+  ]
+ ],
+ "whole": [
+  104,
+  62
+ ]
 }

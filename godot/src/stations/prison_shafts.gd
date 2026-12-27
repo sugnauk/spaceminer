@@ -174,7 +174,7 @@ func objective_text() -> String:
 	return "Find the way out of the shafts"
 
 func hint() -> String:
-	return "Roll across a fan while its blades are slow"
+	return "Slide across a fan while its blades are slow"
 
 func mood_line() -> String:
 	return "out of your cell"

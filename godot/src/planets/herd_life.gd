@@ -93,7 +93,7 @@ func tick(dt: float):
 
 ## Moves an animal that has something to do. False: it wanders (wildlife.gd).
 func step(a: Dictionary, dt: float) -> bool:
-	if not a.has("hp") or a.fly > 0.0:
+	if not a.has("hp") or a.kind == "bird" or a.fly > 0.0:
 		return false
 	if a.temper == "hunter":
 		return _prowl(a, dt) if a.kind in PREDATORS else false
@@ -276,7 +276,7 @@ func _prowl(a: Dictionary, dt: float) -> bool:
 		return false
 	var best := INF
 	for b in w.beasts:
-		if b.has("hp") and b.temper != "hunter" and not b.get("hid", false) and not b.alpha and float(b.max) < PREY_HP * (1.0 + 0.22 * float(sc.tier_n() - 1)) and a.p.distance_to(b.p) < minf(best, CHASE_R):
+		if b.has("hp") and b.temper != "hunter" and not b.kind in w.FLIERS and not b.has("float") and not b.has("up") and not b.get("hid", false) and not b.alpha and float(b.max) < PREY_HP * (1.0 + 0.22 * float(sc.tier_n() - 1)) and a.p.distance_to(b.p) < minf(best, CHASE_R):
 			best = a.p.distance_to(b.p)
 			a.prey = b
 	if best == INF:

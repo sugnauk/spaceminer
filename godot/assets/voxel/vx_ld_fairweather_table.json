@@ -1,11 +1,39 @@
 {
  "name": "vx_ld_fairweather_table",
  "voxel": 1.5,
- "w": 94,
- "h": 46,
+ "w": 164,
+ "h": 72,
  "pad": 1,
- "depth": 46,
+ "depth": 56,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_ld_fairweather_table",
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_ld_fairweather_table_c1",
+   -28.875,
+   -4.5,
+   39.75,
+   0.0005
+  ],
+  [
+   "vx_ld_fairweather_table_c2",
+   4.5,
+   0.375,
+   39.75,
+   0.001
+  ]
+ ],
+ "whole": [
+  164,
+  72
+ ]
 }

@@ -473,6 +473,7 @@ func step_world_bolts(wi: int, dt: float):
 
 func step_bolts(wi: int, ws: Array, dt: float):
 	now.clear()
+	var rocky: bool = g.bfields.rocky()      # a battle among asteroids: they stop shots
 	var i := b_pos.size() - 1
 	while i >= 0:
 		if i >= b_pos.size():
@@ -482,6 +483,14 @@ func step_bolts(wi: int, ws: Array, dt: float):
 		var a: Vector2 = b_pos[i]
 		var b: Vector2 = a + b_vel[i] * dt
 		var hit := false
+		if rocky:
+			var wall: Vector2 = g.bfields.stop(a, b)
+			if wall != Vector2.INF:
+				_remove(i)
+				if not g.smoke:
+					g.fx_debris(wall, (a - b).normalized(), 0, 1)
+				i -= 1
+				continue
 		if b_own[i] == 0:
 			for s in ws:
 				if not g.pilot.targetable(s):

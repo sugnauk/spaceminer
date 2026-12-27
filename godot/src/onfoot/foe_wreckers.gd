@@ -557,7 +557,7 @@ func step(dt: float):
 				_go(q.e, "haul")
 				if not told:
 					told = true
-					s.g.notify("Harpooned: roll or shoot the line to get loose", Color("#ffb45a"))
+					s.g.notify("Harpooned: slide or shoot the line to get loose", Color("#ffb45a"))
 			continue
 		if s.wild_foe({"p": was, "v": q.v, "dmg": float(q.e.dmg) * 1.5}, q.p):
 			q.life = 0.0
