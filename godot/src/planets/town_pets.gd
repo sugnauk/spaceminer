@@ -97,7 +97,8 @@ func _goats():
 			continue
 		var sz: Vector2 = q[5] if q.size() > 5 else Vector2(28, 24)
 		for d: Vector2 in [Vector2(0, sz.y * 0.5 + 12.0), Vector2(sz.x * 0.5 + 12.0, 3.0), Vector2(-sz.x * 0.5 - 12.0, 3.0)]:
-			if open(q[1] + d, 6.0) and absf(lift(q[1] + d) - lift(q[1])) < 1.0:
+			var on: Vector2 = day._by(q[1] + d, 2)          # the first tile it walks to: not round a corner of the thing
+			if on != Vector2.INF and _straight(q[1] + d, on, 3.0) and open(q[1] + d, 6.0) and absf(lift(q[1] + d) - lift(q[1])) < 1.0:
 				all.append({"p": q[1] + (top[0] as Vector2).rotated(float(q[2])) * float(q[3]), "z": float(top[1]) * float(q[3]), "foot": q[1] + d, "face": rng.randf_range(0.2, PI - 0.2)})
 				break
 	if all.is_empty():
