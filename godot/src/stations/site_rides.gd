@@ -27,6 +27,7 @@ const SHOVE_V := 215.0
 const SLOWS := 62.0                 # a shoved one loses this much a second
 const HIT_V := 80.0                 # it knocks people down from here
 const HIT_DMG := 45.0
+const DOWN_T := 1.5                 # s on their back
 const REACH := 14.0                 # how near its side you can shove it
 const SHOVE_CD := 0.5
 
@@ -191,7 +192,10 @@ func _clear(t: Dictionary, c: Dictionary, to: Rect2, way: float) -> bool:
 		if fast and not (c.met as Array).has(e.n) and not s.duel.owns(e):
 			(c.met as Array).append(e.n)
 			bowled += 1
-			s.rolls.floor_him(e, Vector2(way, 0.0))
+			if s.tackles.ordinary(e):
+				s.tackles.fell(e, Vector2(way, 0.0), DOWN_T)
+			else:
+				e.stagger = maxf(float(e.get("stagger", 0.0)), s.STAGGER)
 			s.hurt_enemy(e, HIT_DMG * s.g.personal.dmg_mult(), Vector2(float(c.x) - way * 30.0, t.y), true)
 			s.g.audio.play("break", Vector2.ZERO, -4.0)
 		e.p = _aside(t, to, e.p, way)

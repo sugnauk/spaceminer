@@ -2,6 +2,36 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.388.1 (2026-12-27)
+
+- The game is a much smaller download in the browser: 306 MB down to 233, with every ship, station and creature looking the same.
+- Going to another planet no longer freezes the game for a moment while it looks up what to load, and new models appear with less of a hitch.
+- Station hangars no longer load every ship that might call there, only the ones you see, so they need less graphics memory in the browser.
+
+## v0.388.0 (2026-12-27)
+
+- The murals of the bosses and giants you beat are built in blocks now, like the adverts beside them, each with the place where it happened.
+- Your own murals, the memorials, the posters your deeds put up and the sprayed-over adverts are in blocks too, and you stand in your murals block by block, in the armour you wear.
+- Two bosses now live somewhere. You can find their homes, go in with no contract, and run if you came too early.
+- The Stiltwalker waits in the Old Stand on Terra, where the loggers swear the biggest tree keeps moving.
+- The way in to its clearing is one dark gap in a wall of great dead trunks. The loggers camp outside.
+- The Moon worm sleeps in a split moon off Nyx, behind the light in the crack.
+- No marker shows a home until you find it: listen to the crowds, answer the radio, or scan for it.
+- Beat a boss at home and it stays dead, and its home changes for good. Contracts then find you another one elsewhere.
+- Reading the marks round a Stiltwalker now weakens its legs in the fight you read them for.
+- Hangars are drawn in finer blocks: space doors, trusses, the crane, tanks, pipe racks and warning beacons in every station style.
+- So are the arches, pillars, beams, holo table steps, outer hull and roof door of your home base.
+- Station bars have a jukebox: put in a coin and choose what the bar hears. Every bar has six songs of its own.
+- A ninth giant of space: the Old Ram, a scarred whale with a slab of bone on its brow, on a whaling ground full of the ships it broke.
+- It is the first giant that needs a big ship of your own (L class or up). Hedda sends you after it once you own one.
+- Against it you fight broadside: hold fire and your ship turns her side to it, and every gun goes off from bow to stern. Guns that have rested two seconds hit twice as hard.
+- It charges, sings, slaps, throws wrecks and comes up from under you. Hide behind a wreck and it knocks itself silly.
+- You look into its back as into a deep starry night. Some of the stars are its weak spots: shoot them when they turn gold.
+- A piece of its brow and a figure of it leaping over its wrecks go on show in your museum.
+- The music player in your base is now a real record player: use it to choose what plays at home.
+- 20 records, each with its own sleeve. You start with two; the other 18 are lying about in stations, cities, a hideout and the casino, and the player tells you where to look.
+- Cold Frame and the First Garden have new ground: winding tracks and rounded slopes, lava round the pirates' greenhouses, and the furrow the garden ship ploughed when she came down.
+
 ## v0.387.0 (2026-12-27)
 
 - Fighters in fleet battles chase each other: they get on a tail, weave and break to shake one off, fly as wingmen, and make strafing runs along the big ships.

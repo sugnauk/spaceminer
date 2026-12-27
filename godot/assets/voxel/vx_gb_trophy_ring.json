@@ -1,8 +1,8 @@
 {
  "name": "vx_gb_trophy_ring",
  "voxel": 1.5,
- "w": 128,
- "h": 128,
+ "w": 124,
+ "h": 136,
  "pad": 1,
  "depth": 90,
  "volume_atlas": true,

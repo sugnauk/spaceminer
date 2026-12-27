@@ -705,7 +705,7 @@ func _think(dt: float):
 			aim_err = rng.randf_range(-0.06, 0.06)
 		aim_dir = Vector2.from_angle(d.angle() + aim_err)
 		var melee: bool = float(room.foe.rate) <= 0.0 and not e.get("ranged", false) or e.has("beast")
-		ads = dist > 150.0 and not melee
+		ads = dist > 70.0 and not melee
 		if dry and use_kit and dist > 26.0:
 			move_dir = _go(e.p, dt)          # nothing left to shoot: fists
 		elif melee and dist < 90.0:
@@ -836,6 +836,7 @@ func _duel(dt: float):
 		see.sort_custom(func(a, b): return (a.p as Vector2).distance_to(p) < (b.p as Vector2).distance_to(p))
 		aim_dir = (see[0].p as Vector2) - p
 		open = true
+	ads = open or dist > 150.0        # an opening is worth slowing down for
 	strafe_t -= dt
 	if strafe_t <= 0.0:
 		strafe_t = rng.randf_range(0.9, 2.2)

@@ -1,10 +1,10 @@
 {
  "name": "vx_gb_trophy_moon",
  "voxel": 1.5,
- "w": 124,
- "h": 136,
+ "w": 122,
+ "h": 88,
  "pad": 1,
- "depth": 108,
+ "depth": 87,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

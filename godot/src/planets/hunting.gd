@@ -489,7 +489,7 @@ func lay_down(a: Dictionary, hint := ""):
 	var kept := a.has("kept")
 	sc.drops.append({"p": at, "items": CrateLoot.cover(body(a)), "kind": "body", "name": a.name, "hint": hint if hint != "" else ("A clean kill: the hide is whole." if clean else "The blast tore the hide up." if a.blast else "Too many holes for a good hide.") if a.kind not in ["frog"] else "Not much of it.",
 		"who": a.name if kept or a.alpha and not str(a.name).begins_with("Alpha") else "the " + str(a.name).to_lower(),
-		"an": {"nm": a.nm + ("_d2" if cos(a.face) < 0.0 and not a.kind in ON_BACK else "_d"), "live": a.nm, "face": a.face, "k": a.k * (float(sc.pets.KINDS[a.kind][7]) if kept else 1.0), "t0": sc.t, "alpha": a.alpha}})
+		"an": {"nm": a.nm + ("_d2" if cos(a.face) < 0.0 and not a.kind in ON_BACK else "_d") + str(a.get("wear", "")), "live": a.nm + str(a.get("wear", "")), "face": a.face, "k": a.k * (float(sc.pets.KINDS[a.kind][7]) if kept else 1.0), "t0": sc.t, "alpha": a.alpha}})
 	var spent: Array = sc.drops.filter(func(d): return d.has("an") and (d.items as Array).is_empty())
 	if spent.size() > MAX_BODIES:
 		sc.drops.erase(spent[0])

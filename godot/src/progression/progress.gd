@@ -171,7 +171,7 @@ func check_planets():
 			continue
 		# belts grow back slowly, so a ring counts as cleared once only the
 		# last few percent remain rather than at the very last pebble
-		if w.done or w.get("no_belt", false) or float(g.rocks.remaining(w)) > float(w.get("initial", 0)) * CLEARED_LEFT:
+		if w.done or w.get("no_belt", false) or g.rocks.more_than(w, float(w.get("initial", 0)) * CLEARED_LEFT):
 			continue
 		if i == int(g.S.current) and g.total(g.S.cargo) > 0:
 			continue
