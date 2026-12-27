@@ -1,10 +1,10 @@
 {
  "name": "vx_hs_refinery",
  "voxel": 1.5,
- "w": 152,
- "h": 42,
+ "w": 227,
+ "h": 62,
  "pad": 1,
- "depth": 46,
+ "depth": 65,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -14,5 +14,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.666667
 }

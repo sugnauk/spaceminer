@@ -1,11 +1,39 @@
 {
  "name": "vx_lw_board_3",
  "voxel": 1.5,
- "w": 126,
+ "w": 242,
  "h": 18,
  "pad": 1,
- "depth": 64,
+ "depth": 43,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_lw_board_3",
+   0.0,
+   -4.5,
+   9.0,
+   0.0
+  ],
+  [
+   "vx_lw_board_3_c1",
+   0.0,
+   -3.75,
+   39.0,
+   0.0005
+  ],
+  [
+   "vx_lw_board_3_c2",
+   0.0,
+   -4.875,
+   72.75,
+   0.001
+  ]
+ ],
+ "whole": [
+  242,
+  30
+ ]
 }

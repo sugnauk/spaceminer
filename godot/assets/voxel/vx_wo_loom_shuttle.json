@@ -1,12 +1,13 @@
 {
  "name": "vx_wo_loom_shuttle",
  "voxel": 1.5,
- "w": 20,
- "h": 10,
+ "w": 38,
+ "h": 18,
  "pad": 1,
- "depth": 8,
+ "depth": 12,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
+ "fine": 0.5,
  "true_shade": true
 }

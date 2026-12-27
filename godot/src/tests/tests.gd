@@ -70,6 +70,8 @@ func fresh():
 	g.life.clear()
 	g.flutter.clear()
 	g.drifter.clear()
+	g.gentle.clear()
+	g.gentle.rng.seed = 5533
 	g.bhunts.rng.seed = 2929      # the big hunt: who turns up in the wild, what Hedda says
 	g.runs.rng.seed = 7273        # linked runs: their contacts, places and guards
 	g.smuggling.rng.seed = 6565   # bribes and contact runs
@@ -221,6 +223,7 @@ const GROUPS := {
 	"mend": "res://src/tests/tests_mend.gd",
 	"crew": "res://src/tests/tests_crew.gd",
 	"mates": "res://src/tests/tests_mates.gd",
+	"everyday": "res://src/tests/tests_everyday.gd",
 	"captains": "res://src/tests/tests_captains.gd",
 	"reactions": "res://src/tests/tests_reactions.gd",
 	"dockside": "res://src/tests/tests_dockside.gd",
