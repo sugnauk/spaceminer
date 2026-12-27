@@ -1419,6 +1419,8 @@ func decor_spots(id: int) -> Array:
 	var w := r.size.x
 	var h := r.size.y
 	var out: Array = [Vector2i(0, 1), Vector2i(w - 1, 1), Vector2i(0, h - 1), Vector2i(w - 1, h - 1)]
+	if str(c.key) == "museum":
+		out = out.slice(2)                 # shelves of ships fill its north corners
 	# multi-cell rooms: the floor where two cells meet, along the south wall
 	for k in range(1, cell_size(c).x):
 		out.append(Vector2i(k * CW - 1, h - 1))
