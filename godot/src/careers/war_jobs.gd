@@ -587,9 +587,9 @@ func draw(d, o: Dictionary, col: Color, k: float):
 			if bool(o.loaded) or not d.visible(site(o), 300.0):
 				return
 			var p := site(o)
-			d.ci.draw_arc(p, LOAD_R, 0, TAU, 48, Color(col, 0.4), 1.5 * k)
+			g.jrings.ring(p, LOAD_R, Color(col, 0.4))
 			if float(o.t) > 0.0:
-				d.ci.draw_arc(p, LOAD_R, -PI / 2, -PI / 2 + TAU * clampf(float(o.t) / LOAD_T, 0.0, 1.0), 48, col, 3.5 * k)
+				g.jrings.fill(p, LOAD_R, float(o.t) / LOAD_T, col)
 			d.label(p + Vector2(0, -LOAD_R - 10.0 * k), "LOADING  %d%%" % int(100.0 * float(o.t) / LOAD_T) if float(o.t) > 0.0 else "STOP HERE FOR SHELLS", col, 11)
 		"scout":
 			if str(o.phase) != "scan":
@@ -597,8 +597,8 @@ func draw(d, o: Dictionary, col: Color, k: float):
 			for sp in o.spots:
 				if bool(sp.done) or not d.visible(sp.p, 300.0):
 					continue
-				d.ci.draw_arc(sp.p, SCAN_R, 0, TAU, 48, Color(col, 0.35), 1.5 * k)
-				d.ci.draw_arc(sp.p, SCAN_R, -PI / 2, -PI / 2 + TAU * clampf(float(sp.t) / SCAN_T, 0.0, 1.0), 48, col, 3.5 * k)
+				g.jrings.ring(sp.p, SCAN_R, Color(col, 0.35))
+				g.jrings.fill(sp.p, SCAN_R, float(sp.t) / SCAN_T, col)
 				d.label(sp.p + Vector2(0, -SCAN_R - 10.0 * k), "SCANNING  %d%%" % int(100.0 * float(sp.t) / SCAN_T) if float(sp.t) > 0.0 else "SCAN HER FROM HERE", col, 11)
 		"warbase":
 			blind_side(d.ci, int(o.planet), k)

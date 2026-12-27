@@ -13,8 +13,10 @@ extends RefCounted
 ##            of a hit. At 2/3 health they call for help, at 1/3 the windows
 ##            blow out: a hard pull, no air, a drift you have to walk against
 ##            and wreckage flying past. Their special (mission.finale.special)
-##            is telegraphed on the deck: `slam` bursts under your feet,
-##            `lance` beams along a line through you.
+##            is never marked on the deck: `slam` lobs charges you can see
+##            coming (and their shadows), `lance` stands still, turned to where
+##            it will fire, while the light gathers. The dust and cracks after
+##            it show how far it reached (onfoot/floor_scars.gd).
 ##   kneel    beaten: take them prisoner (interact) or shoot them.
 ##   escape   the crew blow the reactor: SD s on the clock. Every door is
 ##            open, fires burst round you, and the decks go one by one from
@@ -28,6 +30,8 @@ const FStyle := preload("res://src/factions/faction_style.gd")
 const SiteBreach := preload("res://src/stations/site_breach.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Blasts := preload("res://src/art/blasts.gd")
+const Energy := preload("res://src/art/energy.gd")
+const Scars := preload("res://src/onfoot/floor_scars.gd")
 const T := 24.0
 const CLOCK := 360.0
 const LATE_T := 16.0
@@ -46,6 +50,9 @@ const SLAM_T := 1.15
 const SLAM_R := 46.0
 const SLAM_DMG := 26.0
 const LANCE_T := 1.0
+const LANCE_COL := Color("#b07aff")
+const LOB := 95.0                # how high a charge goes on its way
+const DUST := Color("#a89f94")
 const LANCE_W := 13.0
 const LANCE_L := 420.0
 const LANCE_DMG := 28.0
@@ -85,7 +92,7 @@ static func setup(s):
 	king.gun = str(def(s).gun)
 	king.speed = float(s.foe.speed) * 1.15
 	s.fin = {"phase": "assault", "clock": CLOCK, "bd": 6.0, "bds": 0, "stage": 1, "calm": 0.0, "grace": 0.0, "spec": 3.0, "haz": [], "guards": [], "pull": 0.0,
-		"junk": [], "sd": 0.0, "fall": 0.0, "fire": 1.0, "late": 0.0, "outcome": -1, "said": {}, "flash": 0.0, "flash_side": 1.0, "beams": [], "blow_t": 0.0, "esc_t": 0.0}
+		"junk": [], "sd": 0.0, "fall": 0.0, "fire": 1.0, "late": 0.0, "outcome": -1, "said": {}, "flash": 0.0, "flash_side": 1.0, "beams": [], "blow_t": 0.0, "esc_t": 0.0, "wind": 0.0, "face": 0.0, "shots": [], "scars": null}
 	# the captain is the target here: they vent a deck on you, and the reactor
 	# is this file's business
 	s.breach.cap_vent = true
@@ -143,6 +150,12 @@ static func spawn_marines(s):
 
 # -------------------------------------------------------------------- step
 
+## Made on first use: setup() runs before the floor is there.
+static func _scars(s) -> Scars:
+	if s.fin.scars == null:
+		s.fin.scars = Scars.on(s, DUST)
+	return s.fin.scars
+
 static func _once(s, key: String) -> bool:
 	if s.fin.said.has(key):
 		return false
@@ -167,6 +180,7 @@ static func step(s, dt: float):
 	if bool(s.breach.vented_by_cap) and _once(s, "vent"):
 		s.g.finale.taunt(k(s), "vent", true)
 	_broadsides(s, dt)
+	_scars(s).step(dt)
 	_hazards(s, dt)
 	_clock(s, dt)
 	if str(f.phase) == "assault" and (SiteBreach.room_of(s, s.player.p) == s.goal_room or _faced(s)):
@@ -255,6 +269,11 @@ static func boss(s, e: Dictionary, dt: float) -> bool:
 		return true
 	if float(e.get("stagger", 0.0)) > 0.0 or s.dead:
 		return false
+	if float(f.wind) > 0.0:             # behind the lance: still, and turned to where it goes
+		f.wind = float(f.wind) - dt
+		e.moving = false
+		e.face = float(f.face)
+		return true
 	f.spec = float(f.spec) - dt
 	if float(f.spec) <= 0.0 and SiteBreach.room_of(s, s.player.p) == s.goal_room:
 		f.spec = float(SPEC[int(f.stage) - 1])
@@ -269,6 +288,8 @@ static func special(s, e: Dictionary):
 		var a: float = (s.player.p - e.p).angle()
 		var fan := [0.0] if st == 1 else ([-0.2, 0.2] if st == 2 else [-0.42, 0.0, 0.42])
 		for da in fan:
+			f.wind = LANCE_T + 0.15
+			f.face = a
 			f.haz.append({"kind": "lance", "p": e.p, "a": a + float(da), "t": 0.0, "dur": LANCE_T, "dmg": LANCE_DMG})
 		return
 	# hammer blows: under you, where you are going, and round about
@@ -280,20 +301,26 @@ static func special(s, e: Dictionary):
 		spots.append(s.player.p + Vector2.from_angle(s.rng.randf() * TAU) * 95.0)
 		spots.append(s.player.p + Vector2.from_angle(s.rng.randf() * TAU) * 95.0)
 	for i in range(spots.size()):
-		f.haz.append({"kind": "slam", "p": spots[i], "t": -0.18 * i, "dur": SLAM_T, "r": SLAM_R, "dmg": SLAM_DMG})
+		f.haz.append({"kind": "slam", "from": e.p, "p": spots[i], "t": -0.18 * i, "dur": SLAM_T, "r": SLAM_R, "dmg": SLAM_DMG})
 
-## Anything marked on the deck goes off when its ring closes.
+## What is on its way goes off when its time is up.
 static func _hazards(s, dt: float):
 	var f: Dictionary = s.fin
+	for x in f.shots:
+		x.t = float(x.t) - dt
+	f.shots = f.shots.filter(func(x): return float(x.t) > 0.0)
 	for h in f.haz:
 		h.t = float(h.t) + dt
+		if str(h.kind) == "slam" and float(h.t) > 0.0 and float(h.t) < float(h.dur):
+			_scars(s).shadow(h.p, 16.0, float(h.t) / float(h.dur))
 		if float(h.t) < float(h.dur):
 			continue
 		h.gone = true
 		if str(h.kind) == "lance":
 			var a: Vector2 = h.p
 			var b := a + Vector2.from_angle(float(h.a)) * LANCE_L
-			s.trails.append({"a": a, "b": b, "t": 0.3, "col": Color("#c9a0ff")})
+			f.shots.append({"a": a, "b": b, "t": 0.32})
+			_scars(s).line(a, b, LANCE_W + 5.0)
 			s.shake = maxf(s.shake, 0.5)
 			s.g.audio.play("ab_lance", Vector2.ZERO, -5.0)
 			if _off_line(s.player.p, a, b) < LANCE_W + 5.0:
@@ -303,6 +330,7 @@ static func _hazards(s, dt: float):
 					s.hurt_ally(al, float(h.dmg) * 0.5, a)
 			continue
 		s.blasts.append({"p": h.p, "t": 0.45, "r": h.r})
+		_scars(s).disc(h.p, float(h.r) + 4.0)
 		s.shake = maxf(s.shake, 0.6)
 		s.g.audio.play("explode", Vector2.ZERO, -5.0)
 		for i in range(8):
@@ -642,7 +670,7 @@ static func draw(s, v):
 	if not e.dead and s.visible_at(e.p, 40.0):
 		v.add_light(e.p, 24.0, 60.0, Color("#ff7a3a") if str(def(s).special) == "slam" else Color("#b07aff"), 0.9)
 	for h in f.haz:
-		if str(h.kind) != "lance" and float(h.t) > 0.0:
+		if str(h.kind) == "fire" and float(h.t) > 0.0:
 			v.add_light(h.p, 12.0, float(h.r) * 1.6, Color(1.0, 0.45, 0.15), 1.2 * float(h.t) / float(h.dur))
 	# the pod in the breach
 	v.add_light(s.exit_p, 26.0, 110.0, Color(0.4, 1.0, 0.6) if str(f.phase) == "escape" else Color(0.4, 0.8, 1.0), 0.6 + 0.4 * pulse)
@@ -655,6 +683,7 @@ static func draw(s, v):
 			for i in range(4):
 				var q: Vector2 = h.p + Vector2.from_angle(i * 2.1 + float(h.p.x)) * float(h.r) * (0.5 if i else 0.0)
 				Blasts.flame(v, q, float(s.t) + i * 0.17, (0.35 + 0.6 * u) * (1.0 if i == 0 else 0.7), i * 1.7, s.deck_z, q.y + 6.0)
+	_draw_special(s, v)
 	# wreckage on its way out through the bow
 	for j in f.junk:
 		var kind := int(float(j.sz) * 7.0)
@@ -665,6 +694,49 @@ static func draw(s, v):
 	if str(f.phase) == "escape" and float(f.fall) > 0.0:
 		_draw_fall(s, v)
 	v.gone_y = gone
+
+## The target's attack on its way, and what holds them behind their guards.
+static func _draw_special(s, v):
+	var f: Dictionary = s.fin
+	var e: Dictionary = s.captain
+	var t := float(s.t)
+	for h in f.haz:
+		var u := clampf(float(h.t) / float(h.dur), 0.0, 1.0)
+		if float(h.t) <= 0.0:
+			continue
+		if str(h.kind) == "slam" and s.visible_at(h.p, 140.0):
+			var p: Vector2 = (h.from as Vector2).lerp(h.p, u)
+			var z: float = s.deck_z + s.GUN_H * (1.0 - u) + LOB * sin(PI * u)
+			v.put("vx_wr_shell", p, ((h.p as Vector2) - h.from).angle(), 1.5, Color(0, 0, 0, 1), z, p.y + 20.0)
+			v.add_light(p, z, 70.0, Color(1.0, 0.5, 0.2), 1.6)
+			for i in range(6):              # its fuse burning behind it
+				var w := maxf(0.0, u - 0.022 * (i + 1))
+				var c: Vector2 = (h.from as Vector2).lerp(h.p, w)
+				Energy.mid(v, "vx_fx_spark", c, s.deck_z + s.GUN_H * (1.0 - w) + LOB * sin(PI * w), t * 6.0 + i, 1.5 - 0.2 * i, v.energy(Color(1.0, 0.55, 0.2)), c.y + 19.0)
+		elif str(h.kind) == "lance":
+			var dir := Vector2.from_angle(float(h.a))
+			var q: Vector2 = h.p + dir * 24.0
+			var z: float = s.deck_z + s.GUN_H
+			Energy.orb(v, q, 2.5 + 8.0 * u, v.energy(LANCE_COL), t, z, q.y + 8.0)
+			for i in range(5):              # light drawn in from where it will go
+				var n := fposmod(t * 1.7 + i * 0.2, 1.0)
+				Energy.mid(v, "vx_fx_spark_cold", q + dir * 62.0 * (1.0 - n) + dir.orthogonal() * sin(i * 2.4) * 17.0 * (1.0 - n), z, t * 5.0 + i, 0.6 + 0.6 * u, v.energy(LANCE_COL), q.y + 9.0)
+			v.add_light(q, z, 40.0 + 80.0 * u, LANCE_COL, 0.5 + 1.6 * u)
+	for x in f.shots:
+		var k := clampf(float(x.t) / 0.32, 0.0, 1.0)
+		Energy.beam(v, x.a, x.b, v.energy(LANCE_COL, 0.0, 0.7 * (1.0 - k)), t, LANCE_W * (0.4 + 0.6 * k), s.deck_z + s.GUN_H)
+		for i in range(4):
+			v.add_light((x.a as Vector2).lerp(x.b, (i + 0.5) / 4.0), 30.0, 120.0, LANCE_COL, 1.6 * k)
+	if e.dead or not s.visible_at(e.p, 40.0):
+		return
+	if shielded(s):
+		var gold := Color(1.0, 0.72, 0.28)
+		Energy.shell(v, e.p, 23.0, v.energy(gold.darkened(0.35), -0.2, 0.0), t, s.deck_z + s.GUN_H, e.p.y + 12.0)
+		for gd in f.guards:
+			if not gd.dead:
+				Energy.beam(v, gd.p, e.p, v.energy(gold, 0.0, 0.3), t, 2.6, s.deck_z + s.GUN_H)
+	elif float(f.calm) > 0.0:
+		Energy.shell(v, e.p, 24.0 + 10.0 * (1.0 - float(f.calm)), v.energy(Color(0.35, 0.55, 0.75), -0.2, 0.9 * (1.0 - float(f.calm))), t, s.deck_z + s.GUN_H, e.p.y + 12.0)
 
 ## How far across the hull reaches at height y.
 static func _span(s, y: float) -> Vector2:
@@ -702,36 +774,7 @@ static func draw_fx(s):
 	var f: Dictionary = s.fin
 	var ci: CanvasItem = s.fx_node
 	var t := float(s.t)
-	var e: Dictionary = s.captain
-	var up := Vector2(0, -(s.GUN_H + s.deck_z) * s.vox.view_tan)
 	var flat := Vector2(0, -s.deck_z * s.vox.view_tan)
-	# what is about to go off, marked on the deck
-	for h in f.haz:
-		var u := clampf(float(h.t) / float(h.dur), 0.0, 1.0)
-		if float(h.t) <= 0.0:
-			continue
-		if str(h.kind) == "lance":
-			var a: Vector2 = h.p + flat
-			var dir := Vector2.from_angle(float(h.a))
-			var n := dir.orthogonal() * LANCE_W
-			var b := a + dir * LANCE_L
-			ci.draw_colored_polygon(PackedVector2Array([a + n, b + n, b - n, a - n]), Color(0.7, 0.4, 1.0, 0.12 + 0.2 * u))
-			ci.draw_line(a, b, Color(0.9, 0.8, 1.0, 0.3 + 0.6 * u), 1.0 + 2.5 * u)
-			continue
-		var c: Vector2 = h.p + flat
-		var hot := Color(1.0, 0.35, 0.12)
-		ci.draw_circle(c, float(h.r), Color(hot, 0.08 + 0.12 * u))
-		ci.draw_circle(c, float(h.r) * u, Color(hot, 0.22))
-		ci.draw_arc(c, float(h.r), 0.0, TAU, 40, Color(1.0, 0.6, 0.3, 0.5 + 0.5 * u), 1.6)
-	if not e.dead and s.visible_at(e.p, 30.0):
-		if shielded(s):
-			for i in range(3):
-				ci.draw_arc(e.p + up * 0.7, 19.0, t * 1.4 + TAU * i / 3.0, t * 1.4 + TAU * i / 3.0 + 1.7, 14, Color(1.0, 0.8, 0.35, 0.85), 1.8)
-			for gd in f.guards:
-				if not gd.dead:
-					ci.draw_line(e.p + up * 0.7, gd.p + up * 0.7, Color(1.0, 0.8, 0.35, 0.25 + 0.15 * sin(t * 9.0)), 1.4)
-		elif float(f.calm) > 0.0:
-			ci.draw_arc(e.p + up * 0.7, 22.0 + 10.0 * (1.0 - float(f.calm)), 0.0, TAU, 32, Color(1, 1, 1, 0.8 * float(f.calm)), 2.0)
 	# air and wreckage going out through the bow
 	if int(f.stage) >= 3:
 		var bow := _bow(s)

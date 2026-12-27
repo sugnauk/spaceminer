@@ -23,7 +23,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_deep_contract, test_deep_loan, test_deep_way_in, test_worm_moves, test_worm_body_flow, test_worm_wounds, test_deep_tries, test_deep_leave,
+	return [test_deep_contract, test_deep_pick, test_deep_loan, test_deep_way_in, test_worm_moves, test_worm_body_flow, test_worm_wounds, test_deep_tries, test_deep_leave,
 		test_levi_way_in, test_levi_moves, test_levi_flow, test_levi_wounds, test_levi_inside, test_levi_hunt,
 		test_eel_chase, test_eel_moves, test_eel_flow, test_eel_wounds, test_eel_hunt, test_shoal, test_goals,
 		test_storm_way_in, test_storm_moves, test_storm_flow, test_storm_wounds, test_storm_hunt,
@@ -115,6 +115,7 @@ func test_deep_contract():
 	ok(h.active().is_empty() and int(h.st().done) == 1 and g.S.credits > cr, "killed: paid")
 	ok(int(h.st().husk.wi) == int(g.S.current) and not h.ring() or h.st().open != {}, "its dead moon stays while you are there")
 	ok(int(h.make().tier) == 2, "the next one is older")
+	ok((h.st().other as Dictionary).is_empty(), "one hunt at a time at first")
 	ok(str(o.beast) == "moon" and str(h.make().beast) == "nebula", "and it is the Nebula leviathan")
 	ok(int(h.st().kills.moon) == 1, "each kind of kill is counted")
 	h.st().kills["nebula"] = 1
@@ -131,6 +132,25 @@ func test_deep_contract():
 	ok(str(h.make().beast) == "wound", "then the Moon drinker")
 	h.st().kills["wound"] = 1
 	ok(str(h.make().beast) == "moon", "then turn about")
+
+## After a few she offers two, from both ends of her list, and you take one.
+func test_deep_pick():
+	_fresh()
+	var h = g.dhunts
+	g.bhunts.st().met = true
+	g.giants.st().kills["worm"] = 1
+	h.st().done = 2
+	h.st().kills = {"moon": 1, "nebula": 1}
+	ok(h.ring() and str(h.st().open.beast) == "ring" and str(h.st().other.beast) == "wound", "the next in her list, and the newest")
+	ok(int(h.st().open.tier) == int(h.st().other.tier) and int(h.st().open.id) != int(h.st().other.id), "as hard as each other")
+	var other: Dictionary = h.st().other
+	var es: Array = h.entries(preload("res://src/ui/app_contracts.gd").new(g))
+	ok(es.size() == 2, "two cards")
+	es[1].accept.call()
+	ok(is_same(h.active(), other) and h.st().open.is_empty() and h.st().other.is_empty(), "take one and the other is gone")
+	g.economy.abandon(int(other.id))
+	ok(is_same(h.st().open, other) and str(h.st().other.beast) == "grave", "dropped: she keeps it, next to another")
+	ok(h.call_for("nebula") and str(h.st().open.beast) == "nebula" and not h.st().other.is_empty(), "ask for one by name and it is there")
 
 func test_deep_loan():
 	_fresh("dromedary" if _hull("dromedary") >= 0 else str(g.db.data.HULLS.filter(func(x): return str(x.cls) == "L")[0].key))
