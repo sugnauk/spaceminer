@@ -76,20 +76,25 @@ def noise3(shape, scale, seed):
 
 
 class Model(voxlib.Model):
-    def __init__(self, sx, sy, sz):
-        super().__init__(int(round(sx * 2)), int(round(sy * 2)), int(round(sz * 2)))
-        self.extra["fine"] = 0.5
+    """f: the size of a cell in world voxels. Two thirds instead of a half is
+    for a piece too long and tall for one sheet (MAX_SHEET): keep its lips and
+    slabs 0.7 or thicker there, or they fall between two cells."""
+
+    def __init__(self, sx, sy, sz, f=0.5):
+        super().__init__(int(round(sx / f)), int(round(sy / f)), int(round(sz / f)))
+        self.f = f
+        self.extra["fine"] = round(f, 6)
         self.soft = True
 
     def _grid(self):
         x, y, z = super()._grid()
-        return x * 0.5, y * 0.5, z * 0.5
+        return x * self.f, y * self.f, z * self.f
 
     # -------------------------------------------------------------- shapes
 
     def paint_top(self, mask2d, mat, depth=1):
         """Repaint the top `depth` world voxels (0.5 = one fine cell)."""
-        return super().paint_top(mask2d, mat, max(1, int(round(depth * 2))))
+        return super().paint_top(mask2d, mat, max(1, int(round(depth / self.f))))
 
     def dot(self, x, y, z, mat, r=0.5):
         """A bead: every cell within r of the point (r 0.5: about 2 x 2 x 2)."""
@@ -100,14 +105,15 @@ class Model(voxlib.Model):
         """A round bar (or cone r -> r2) between two points."""
         a, b = np.asarray(a, float), np.asarray(b, float)
         if not kw:                                                       # only the cells it can reach
-            half = np.array((self.sx / 4.0, self.sy / 4.0, 0.0))
+            f = self.f
+            half = np.array((self.sx * f / 2, self.sy * f / 2, 0.0))
             far = max(r, r if r2 is None else r2) + 1.0
-            lo = np.maximum(np.floor((np.minimum(a, b) - far + half) * 2), 0).astype(int)
-            hi = np.minimum(np.ceil((np.maximum(a, b) + far + half) * 2), (self.sx, self.sy, self.sz)).astype(int)
+            lo = np.maximum(np.floor((np.minimum(a, b) - far + half) / f), 0).astype(int)
+            hi = np.minimum(np.ceil((np.maximum(a, b) + far + half) / f), (self.sx, self.sy, self.sz)).astype(int)
             if (hi <= lo).any():
                 return self
             cut = tuple(slice(p, q) for p, q in zip(lo, hi))
-            X, Y, Z = (np.arange(p, q) * 0.5 + 0.25 - h for p, q, h in zip(lo, hi, half))
+            X, Y, Z = (np.arange(p, q) * f + f / 2 - h for p, q, h in zip(lo, hi, half))
             X, Y, Z = X[:, None, None], Y[None, :, None], Z[None, None, :]
             v = b - a
             t = np.clip(((X - a[0]) * v[0] + (Y - a[1]) * v[1] + (Z - a[2]) * v[2]) / max(float(v @ v), 1e-9), 0, 1)
@@ -142,13 +148,13 @@ class Model(voxlib.Model):
         on = (d <= r) & (X >= x0) & (X <= x1) & (Y >= y0) & (Y <= y1) & (Z >= z0) & (Z <= z1)
         self.fill(on, mat)
         if top:
-            self.fill(on & (Z > z1 - 0.5), top)
+            self.fill(on & (Z > z1 - self.f), top)
         return self
 
     def sink(self, x0, x1, z0, z1, y, depth, mat):
         """A panel sunk `depth` into the south face that stands at y."""
         self.box(x0, y - 0.01, z0, x1, y + depth, z1, 0)
-        return self.box(x0, y + depth, z0, x1, y + depth + 0.5, z1, mat, only_solid=True)
+        return self.box(x0, y + depth, z0, x1, y + depth + self.f, z1, mat, only_solid=True)
 
     # -------------------------------------------------------------- finish
 
