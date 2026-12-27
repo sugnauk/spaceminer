@@ -13,6 +13,7 @@ extends "res://src/stations/deck_room.gd"
 ## Gallows Rock is a hollowed rock, not one of these: it keeps exchange.gd.
 
 const Plans := preload("res://src/stations/station_plans.gd")
+const Outline := preload("res://src/stations/station_outline.gd")
 const Courts := preload("res://src/stations/deck_courts.gd")
 const Corners := preload("res://src/stations/card_corners.gd")
 const Marks := preload("res://src/stations/station_marks.gd")
@@ -453,6 +454,9 @@ func on_track(p: Vector2) -> bool:
 
 func wall_bays() -> bool:
 	return true
+
+func outline() -> Array:
+	return Outline.CORNERS.get(str(plan.get("shape", shape)), [])
 
 ## The wall a shop that opens south backs onto; the others have a ledge.
 func _shell(z: int):

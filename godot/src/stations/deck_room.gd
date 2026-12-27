@@ -68,6 +68,10 @@ func adverts() -> bool:
 func wall_bays() -> bool:
 	return false
 
+## The corners its deck runs between, where that has slanted walls (station_outline.gd).
+func outline() -> Array:
+	return []
+
 ## Where the parcel drones cross floor f.
 func flyway(f: int) -> Vector2:
 	return at(f, 0.0, FLOORS[f].grid.h * 0.5)
@@ -111,7 +115,7 @@ func make_depth():
 func build():
 	Slant.made.clear()
 	for f in range(FLOORS.size()):
-		cuts.append(DeckSlants.cut(FLOORS[f].grid, _may_slant.bind(f)) if wall_bays() else [])
+		cuts.append(DeckSlants.cut(FLOORS[f].grid, outline()) if f == 0 and not outline().is_empty() else [])
 		edge_of.append(FLOORS[f].grid.edges())
 	depth = make_depth()
 	for f in range(FLOORS.size()):
@@ -150,17 +154,6 @@ func build():
 		WallBays.hall(self)
 	door = hangar_lift().p
 	_sort_cells()
-
-## Shops, lifts and gaps in the wall keep their corners.
-func _may_slant(x: int, y: int, f: int) -> bool:
-	var p := Vector2(x + 0.5, y + 0.5)
-	for l in deck.lifts:
-		if int(l.fl) == f and p.distance_to(Vector2(float(l.x), float(l.y))) < 3.5:
-			return false
-	for z in range(Items.ZONES.size()):
-		if zone_open(z) and zone_floor(z) == f and shop_rect(z).grow(T).has_point(at(f, p.x, p.y)):
-			return false
-	return wall_model("back", x, y) != "" and wall_model("front", x, y) != ""
 
 func _add_lift(l: Dictionary):
 	bf = int(l.fl)

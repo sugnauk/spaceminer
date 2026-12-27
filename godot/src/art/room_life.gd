@@ -236,7 +236,7 @@ static var _tail: RegEx
 ## does what the plain model does.
 static func find(name: String) -> Array:
 	if name.begins_with(Slant.PRE):
-		_rows[name] = find(Slant.host(name))
+		_rows[name] = find(Slant.host(name)) if not Slant.part(name) else []
 		return _rows[name]
 	if _tail == null:
 		_tail = RegEx.create_from_string("(_v[0-9]+|_w[0-9]|_[0-9]|_bare|_white|_gilt|_dark|_hive|_clan|_den)+$")

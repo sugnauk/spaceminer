@@ -60,7 +60,9 @@ func test_slants():
 	for key in ["kepler", "clan_hold", "vharr_hive", "free_port"]:
 		var room = _enter(key)
 		var l: Array = room.cuts[0]
-		ok(l.size() > 20 and l.any(func(s): return s.back) and l.any(func(s): return not s.back), "%s: slanted walls at the back and the front" % key)
+		ok(l.size() > 8 and l.any(func(s): return s.back) and l.any(func(s): return not s.back), "%s: slanted walls at the back and the front" % key)
+		var gr = room.FLOORS[0].grid
+		ok(range(room.row_of.size()).all(func(y): return range(room.row_of[y].length()).all(func(x): return room.row_of[y][x] in [" ", "#"] or gr.at(x, y) != 0)), "%s: they leave nothing of the plan outside" % key)
 		ok(l.all(func(s): return not s.props.is_empty() and s.props.all(func(pr): return room.vox.has_sprite(pr[0].get_slice("#", 2)))), "%s: every one of them stands" % key)
 		var held := true
 		var slid := 0
@@ -84,7 +86,7 @@ func test_slants():
 			if absf(q.x - p.x) > 4.0:
 				slid += 1
 		ok(held, "%s: nobody gets through a slanted wall" % key)
-		ok(tried > 5 and slid * 10 >= tried * 7, "%s: walking into one takes you along it (%d of %d)" % [key, slid, tried])
+		ok(tried > 3 and slid * 10 >= tried * 7, "%s: walking into one takes you along it (%d of %d)" % [key, slid, tried])
 	_off()
 
 func _off():

@@ -26,6 +26,11 @@ static func cut(host: String, a: float, b: float, keep: int) -> String:
 static func host(nm: String) -> String:
 	return nm.substr(nm.find("#", PRE.length()) + 1) if nm.begins_with(PRE) else nm
 
+## A strip off the side of a model: what the whole of it does to the air round it
+## (art/room_life.gd) comes from its middle one.
+static func part(nm: String) -> bool:
+	return made.has(nm) and made[nm] != null and bool(made[nm].get("part", false))
+
 static func model(v, nm: String):
 	if made.has(nm):
 		return made[nm]
@@ -69,9 +74,12 @@ static func _lean(s: Dictionary, im: Image, slope: float, from: int, n: int) -> 
 	out.h = h2
 	var lit: Array = []
 	for l in (s.get("anchors", {}) as Dictionary).get("lights", []):
-		lit.append([l[0], float(l[1]) + float(l[0]) * slope])
-	if not lit.is_empty():
+		var x := float(l[0]) + w * 0.5 - from - n * 0.5
+		if absf(x) <= n * 0.5:
+			lit.append([x, float(l[1]) + x * slope])
+	if out.has("anchors") and out.anchors.has("lights"):
 		out.anchors.lights = lit
+	out["part"] = w / 2 < from or w / 2 >= from + n       # not the strip with the model's middle in it
 	out.tex = Packed.of(to, w2, h2, d)
 	return out
 

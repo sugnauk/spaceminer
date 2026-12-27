@@ -197,29 +197,46 @@ static func _steps(room, others: Array, key: Vector2i, l: Dictionary, gone: Dict
 			gone[l[x + i]] = true
 		put.append(["vx_sw_hall_%s%s" % ["nook" if n == 1 else "pair", _suf(k)], p, z, l[x][3], k])
 
-## The same on slanted walls (deck_slants.gd). The Vharr's keep their own skin.
+## The same along slanted walls (deck_slants.gd): pieces of one and three
+## tiles, and plain wall between. The Vharr's keep their own skin.
 static func _slants(room, f: int, others: Array, put: Array):
+	if room.kit == "hive":
+		return
 	var near: Array = put.map(func(q): return [q[1], int(q[4])])
-	for s in room.cuts[f]:
-		if not s.back or room.kit == "hive" or absf(float(s.slope)) > 1.0 or Vary.cell_hash(s.x, s.y, 87) % 100 < (20 if s.n == 2 else 40):
-			continue
-		var x: float = s.x + s.n * 0.5
-		var p: Vector2 = room.at(f, x, DeckSlants.line(s, x)) + Vector2(0, -4.5)
-		if not _clear(room, others.filter(func(pr): return not s.props.has(pr)), p, s.z, s.n):
-			continue
-		var k := Vary.cell_hash(s.x, s.y, 89) % STEPS
-		if s.props.any(func(pr): return str(pr[0]).contains("_window")):
-			k = WINDOW
-		else:
-			for i in range(STEPS):
-				if k != WINDOW and not near.any(func(q): return q[1] == k and p.distance_to(q[0]) < 4.5 * T):
-					break
-				k = (k + 1) % STEPS
-		near.append([p, k])
-		var old: Array = s.props
-		room.props[f] = room.props[f].filter(func(pr): return not old.has(pr))
-		s.props = []
-		DeckSlants.put(room, f, s, "vx_sw_hall_%s%s" % ["nook" if s.n == 1 else "pair", _suf(k)], p, s.n)
+	for run: Array in DeckSlants.runs(room.cuts[f]):
+		var i := 0
+		while i < run.size():
+			var s: Dictionary = run[i]
+			var h := Vary.cell_hash(s.x, s.y, 87) % 100
+			var n := WIDE if h < 45 and i + WIDE <= run.size() else 1
+			if h >= 80:
+				i += 1
+				continue
+			var some: Array = run.slice(i, i + n)
+			var p: Vector2 = room.at(f, s.x + n * 0.5, s.y0 + s.slope * n * 0.5) + Vector2(0, -4.5)
+			var old: Array = []
+			for q in some:
+				old.append_array(q.props)
+			if not _clear(room, others.filter(func(pr): return not old.has(pr)), p, s.z, n):
+				i += 1
+				continue
+			var kinds := HALLS if n == WIDE else STEPS
+			var k := Vary.cell_hash(s.x, s.y, 89) % kinds
+			if old.any(func(pr): return str(pr[0]).contains("_window")):
+				k = WINDOW
+			else:
+				for _try in range(kinds):
+					if k != WINDOW and not near.any(func(q): return q[1] == k and p.distance_to(q[0]) < 5.0 * T):
+						break
+					k = (k + 1) % kinds
+			near.append([p, k])
+			room.props[f] = room.props[f].filter(func(pr): return not old.has(pr))
+			for q in some:
+				q.props = []
+			for c in range(n):                  # a tile at a time: smaller copies, and people stand before each
+				var at_ := p + Vector2(1.0, s.slope) * (c + 0.5 - n * 0.5) * T
+				DeckSlants.put(room, f, some[c], "vx_sw_hall_%s%s" % ["bay" if n == WIDE else "nook", _suf(k)], at_, c if n == WIDE else -1)
+			i += n
 
 ## Nothing tall stands or hangs before a stretch of wall, `n` tiles of it.
 static func _clear(room, others: Array, p: Vector2, z: float, n := WIDE) -> bool:
