@@ -24,7 +24,9 @@ import voxlib as V
 from scene3d import _bar, _blob, _h, aim, smooth, vn
 
 U = 220.0
-FINE = 0.5
+CELL = 0.5                                                  # what it is sculpted in, of a voxel
+B = 2                                                       # and how many of those make a block of it
+FINE = CELL * B
 BOOK = "stag"
 NO = {n: V.BOOK0 + i for i, (n, *_r) in enumerate(V.BOOKS[BOOK])}
 COAT, CLOUD, BONE, GLOW, SPOT = (np.array([NO["st_%s%d" % (c, i)] for i in range(n)], np.uint8) for c, n in (("c", 9), ("v", 4), ("b", 5), ("g", 7), ("p", 4)))
@@ -104,6 +106,40 @@ def _horn(G, P, R, T, N, W, tt, k, tw, deep, hot, old, seed):
                         G[x, y, z] = old[min(len(old) - 1, max(0, int((.56 + .30 * f + (n - .5) * .5 - (.30 if t < .08 else 0)) * len(old))))]
 
 
+@nb.njit(cache=True)
+def _blocks(g, B, coat, cloud, bone, glow):
+    X, Y, Z = g.shape[0] // B, g.shape[1] // B, g.shape[2] // B
+    o = np.zeros((X, Y, Z), np.uint8)
+    for x in range(X):
+        for y in range(Y):
+            for z in range(Z):
+                c = g[B * x:B * x + B, B * y:B * y + B, B * z:B * z + B].copy().ravel()
+                if 2 * np.count_nonzero(c) < B ** 3:
+                    continue
+                best = 0
+                for a in c:
+                    k = np.count_nonzero(c == a)
+                    if a and k > best:
+                        best, o[x, y, z] = k, a
+    q = o.copy()
+    for x in range(X):
+        for y in range(Y):
+            for z in range(Z):
+                m = o[x, y, z]
+                for row, by in ((coat, 1.0), (cloud, .6), (bone, .8), (glow, .55)):
+                    if not (m and row[0] <= m <= row[-1]):
+                        continue
+                    full = 0                                 # how much of what is round it is filled: about half on a flat face
+                    for a in range(-1, 2):
+                        for b in range(-1, 2):
+                            for c in range(-1, 2):
+                                u, v, w = x + a, y + b, z + c
+                                full += 0 <= u < X and 0 <= v < Y and 0 <= w < Z and o[u, v, w] > 0
+                    k = by * ((17.5 - full) * .62 + (_h(x, y, z, 77) - .5) * 1.5)
+                    q[x, y, z] = min(max(int(math.floor(int(m) - int(row[0]) + k + .5)), 0), len(row) - 1) + row[0]
+    return q
+
+
 class Part:
     """A model being built in a part's own space: lo and hi are its corners, in shoulder heights."""
 
@@ -168,7 +204,20 @@ class Part:
             N[i] = v
         _horn(s.g, P, R, T, N, np.cross(T, N), np.linspace(t0, t1, n), k, tw, deep, GLOW, BONE, 3)
 
+    def block(s):
+        """B cells to a block, each the colour there is most of in it.
+        The game lights a limb as if it were round, so the blocks' own steps are painted on:
+        light on their edges, dark in the corners."""
+        a = (s.lo % B).astype(int)
+        n = np.array(s.g.shape) + a
+        n = (n + B) // B
+        n[:2] += n[:2] % 2
+        g = np.zeros(tuple(n * B), np.uint8)
+        g[tuple(slice(o, o + k) for o, k in zip(a, s.g.shape))] = s.g
+        s.lo, s.g = (s.lo - a) / B, _blocks(g, B, COAT, CLOUD, BONE, GLOW)
+
     def export(s, name):
+        s.block()
         m = V.Model(*s.g.shape)
         m.g[:] = s.g
         m.book, m.soft = BOOK, False
@@ -279,7 +328,7 @@ def neck():
         if q is None:
             continue
         k = 1 - x / NECK
-        H.append((q, unit(np.array((-1, 0, -.30)) + o * .16), U * .115 * (.6 + .5 * R.random()) * (.55 + .6 * k) * (1.2 if math.cos(a) > .3 else .75), 3.3, .30 + .36 * max(math.cos(a), 0) * k + R.normal(0, .06)))
+        H.append((q, unit(np.array((-1, 0, -.30)) + o * .16), U * .115 * (.6 + .5 * R.random()) * (.55 + .6 * k) * (1.2 if math.cos(a) > .3 else .75), 3.6, .42 + .44 * max(math.cos(a), 0) * k + R.normal(0, .06)))
     s.fur(H)
     return s
 
@@ -287,10 +336,10 @@ def neck():
 def head():
     """x down its face, z out of its brow; its root is behind the skull."""
     s = Part((-.12, -.24, -.14), (.40, .24, .12))
-    s.c((0, 0, -.01), (.10, 0, -.012), .070, .066, .2, .2, 1.05, 4)
-    s.c((.08, 0, -.018), (.29, 0, -.042), .060, .041, .18, .12, 1.12, 4)
-    s.c((.25, 0, -.045), (.325, 0, -.056), .043, .043, .1, .05, .95, 4)                # a little of the moose's heavy muzzle
-    s.c((.05, 0, -.070), (.28, 0, -.078), .048, .024, .36, .55, 1.2, 4)
+    s.c((0, 0, -.01), (.10, 0, -.012), .070, .066, .30, .40, 1.05, 4)
+    s.c((.08, 0, -.018), (.29, 0, -.042), .060, .041, .42, .52, 1.12, 4)
+    s.c((.25, 0, -.045), (.325, 0, -.056), .043, .043, .60, .72, .95, 4)                # a little of the moose's heavy muzzle
+    s.c((.05, 0, -.070), (.28, 0, -.078), .048, .024, .62, .80, 1.2, 4)
     for g in (-1, 1):
         s.c((.055, g * .038, .024), (.12, g * .042, .012), .022, .017, .1, .13, 1, 3)
         s.c((.05, g * .036, -.045), (.09, g * .034, -.05), .037, .028, .27, .27, 1, 4)
@@ -302,8 +351,8 @@ def head():
         s.blob(s.p((.366, g * .025, -.044)), (3, 2.4, 1.8), eye)
         s.tube([s.p((.350, g * .030, -.082)), s.p((.29, g * .038, -.076)), s.p((.24, g * .038, -.068))], 1.1 * np.ones(3), dark)
         e = s.p((.105, g * .059, .004))
-        s.blob(e, (6.4, 3.8, 5.0), eye)
-        s.blob(e + np.array((1.4, g * 3.2, 2.2)), 1.3, [STAR] * 3)
+        s.blob(e, (9.0, 4.4, 7.0), eye)
+        s.blob(e + np.array((2.0, g * 4.2, 3.4)), 1.9, [STAR] * 3)
         er = unit((-.45, g * .9, .12))
         r0, L = s.p((-.012, g * .058, .0)), .165 * U
         A = np.column_stack([er, unit(np.cross(N, er)), N])

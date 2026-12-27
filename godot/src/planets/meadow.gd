@@ -284,11 +284,17 @@ func _near(r: Rect2, feet: PackedVector4Array) -> bool:
 			return true
 	return false
 
+var shades: Array = []            # [where, how wide, how dark] this frame: what somebody big keeps the sky from
+
 ## The lamps of this frame, once everything has been drawn (voxel.gd lights).
 func light(list: Array):
 	var at := PackedVector4Array()
 	var cols := PackedVector4Array()
-	for l in list.slice(0, LAMPS):
+	for s in shades:
+		at.append(Vector4(s[0].x, s[0].y, s[1], -float(s[2])))
+		cols.append(Vector4(1, 0.95, 0.8, 1))
+	shades.clear()
+	for l in list.slice(0, LAMPS - at.size()):
 		var c: Color = l[3]
 		at.append(Vector4(l[0].x, l[0].y, maxf(1.0, float(l[2])), float(l[4])))
 		cols.append(Vector4(c.r, c.g, c.b, 1))

@@ -3,7 +3,7 @@ extends SceneTree
 ##   godot --rendering-driver opengl3 --path godot --fixed-fps 60 -s res://tools/stag_shot.gd -- out_ [zoom] [pose,pose...]
 ## A pose: stand, back, front, charge, gallop, or "yaw/gait/stride/charge/rake/lit/turn". One picture each.
 const Body := preload("res://src/planets/giants/stag_body.gd")
-const POSES := {"stand": "0.25/0/0/0/0/0/0.5", "lit": "0.25/0/0/0/0/1/0.5", "back": "3.7/0/0/0/0/0/0.3", "front": "1.2/0/0/0/0/0.35/0", "charge": "0.5/0/0/1/1/1/0",
+const POSES := {"stand": "1.95/0/0/0/0/0/0.35", "lit": "0.25/0/0/0/0/1/0.5", "back": "3.7/0/0/0/0/0/0.3", "side": "0.15/0/0/0/0/0/0.9", "front": "1.4/0/0/0/0/0.35/0", "charge": "2.1/0/0/1/1/1/0.1",
 	"gallop": "0.3/0.12/1/1/0/1/0", "gallop2": "0.3/0.55/1/1/0/1/0", "walk": "2.7/0.3/0.25/0/0/0/0", "dark": "0.25/0/0/0/0/0/0"}
 const START := 330                # the place's name has faded by then
 var game: Node
@@ -63,12 +63,13 @@ func _process(_dt: float) -> bool:
 			stag.draw(v)
 	if frame > 60:
 		if zoom > 0.0: sc.zoom = zoom
+		sc.mission["cam"] = 50.0                    # as a giant's fight has it
 		for c in g.ui.find_children("*", "Control", true, false):
 			c.modulate.a = 0.0                      # the place's name and the maps
 		var p: Vector2 = sc.player.p
 		var nm: String = names[clampi(i, 0, names.size() - 1)]
 		var f: Array = Array(str(POSES.get(nm, nm)).split("/")).map(func(x): return float(x))
-		stag.o = {"at": Vector3(p.x + 60.0, p.y + 5.0, 0), "yaw": f[0], "gait": f[1], "stride": f[2], "charge": f[3], "rake": f[4], "lit": f[5], "turn": f[6], "spots": 0.0 if nm == "dark" else 1.0}
+		stag.o = {"at": Vector3(p.x + 70.0, p.y - 25.0, 0), "yaw": f[0], "gait": f[1], "stride": f[2], "charge": f[3], "rake": f[4], "lit": f[5], "turn": f[6], "spots": 0.0 if nm == "dark" else 1.0}
 		if u == 11 and frame >= START:
 			root.get_texture().get_image().save_png(out + nm.replace("/", "_") + ".png")
 			if OS.get_environment("BARE") != "":

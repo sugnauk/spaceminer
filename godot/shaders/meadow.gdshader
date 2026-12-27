@@ -15,7 +15,7 @@ uniform bool front = false;         // only what stands before somebody's legs, 
 uniform int feet_n = 0;
 uniform vec4 feet[FEET];            // where, how wide, how fresh (over 1: standing there now; over 2: something big)
 uniform int lamp_n = 0;
-uniform vec4 lamps[LAMPS];          // where on the ground, radius, strength
+uniform vec4 lamps[LAMPS];          // where on the ground, radius, strength (under 0: a shade)
 uniform vec4 lamp_cols[LAMPS];
 uniform vec3 tone = vec3(1.0);
 uniform vec2 boxes[CELLS];          // how high the picture is, and how much of that is over its foot
@@ -57,5 +57,5 @@ void vertex() {
 void fragment() {
 	vec4 p = texture(sheet, src.xy + UV * src.zw);
 	if (p.a < 0.5) discard;
-	COLOR = vec4(p.rgb * (tone + glow * 1.5) + glow * 0.05, 1.0);
+	COLOR = vec4(p.rgb * max(tone + glow * 1.5, vec3(0.12)) + max(glow, vec3(0.0)) * 0.05, 1.0);
 }

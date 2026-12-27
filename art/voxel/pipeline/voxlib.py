@@ -1512,8 +1512,8 @@ BOOKS["stag"] = [      # the giant stag (giant_stag.py): coat, clouds in it, a s
     ("st_c8", "#cfc8ff", 0.03, 0), ("st_v0", "#2a2468", 0.06, 0), ("st_v1", "#3f378e", 0.06, 0), ("st_v2", "#5a4eb2", 0.06, 0),
     ("st_v3", "#7a6acc", 0.06, 0), ("st_rose", "#7a52b0", 0.08, 0), ("st_star", "#eceaff", 0.9, 0), ("st_b0", "#5a5cb8", 0.06, 0),
     ("st_b1", "#7f7cd6", 0.06, 0), ("st_b2", "#a99cec", 0.06, 0), ("st_b3", "#cfc0fb", 0.06, 0), ("st_b4", "#ece4ff", 0.06, 0),
-    ("st_g0", "#8090ec", 0.05, 0), ("st_g1", "#a2a2f4", 0.11, 0), ("st_g2", "#c2bafc", 0.2, 0), ("st_g3", "#ded4ff", 0.32, 0),
-    ("st_g4", "#f1eaff", 0.46, 0), ("st_g5", "#fcf8fc", 0.62, 0), ("st_g6", "#fffaf0", 0.85, 0), ("st_p0", "#6478dc", 0.05, 0),
+    ("st_g0", "#8090ec", 0.03, 0), ("st_g1", "#a2a2f4", 0.08, 0), ("st_g2", "#c2bafc", 0.15, 0), ("st_g3", "#ded4ff", 0.24, 0),
+    ("st_g4", "#f1eaff", 0.34, 0), ("st_g5", "#fcf8fc", 0.46, 0), ("st_g6", "#fffaf0", 0.62, 0), ("st_p0", "#6478dc", 0.05, 0),
     ("st_p1", "#93a6f4", 0.16, 0), ("st_p2", "#cfd6ff", 0.42, 0), ("st_p3", "#fff9f0", 0.85, 0), ("st_eye", "#06060c", 0, 0),
 ]
 BOOKS["meadow"] = [      # the flowers it lives among (stag_meadow.py)

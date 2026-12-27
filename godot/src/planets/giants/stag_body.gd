@@ -23,6 +23,7 @@ const THIGH := 0.235
 const SHANK := 0.325
 const HOCK := 0.247
 const NECK := 0.56
+const BLOCK := 1.5                # one of its blocks, world units
 const LEAN := 0.9076              # the antlers lie back this far from its brow (52 degrees)
 const PHASE := [0.0, 0.14, 0.52, 0.64]       # when each foot lands at a gallop: fore right, fore left, hind right, hind left
 const WALK := [0.0, 0.5, 0.75, 0.25]
@@ -38,7 +39,9 @@ var vox                           # draws the bare model
 var bare := SubViewport.new()
 var done := SubViewport.new()     # with its light and stars
 var sheet := ColorRect.new()
-var fit := 0.0
+var fit := 0.0                    # pixels of the picture to a world unit: the screen's own, or its blocks blur
+var near := 0.0
+var still := 9
 var pal: Image
 var pal_tex: ImageTexture
 var book := 0                     # its colours' row in the palette
@@ -60,18 +63,20 @@ func _init(scene, home: Node):
 	sheet.material.shader = LOOK
 	sheet.material.set_shader_parameter("beast", bare.get_texture())
 	sheet.material.set_shader_parameter("room", ROOM)
+	sheet.material.set_shader_parameter("block", BLOCK)
+	sheet.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sheet.material.set_shader_parameter("ground", FOOT.y)
 	done.add_child(sheet)
 	home.add_child(done)
 	var m: ShaderMaterial = vox.material
 	m.set_shader_parameter("sun_dir", Vector3(-0.50, 0.30, 0.80))
 	m.set_shader_parameter("sun_col", Color(1.0, 0.97, 0.98))
-	m.set_shader_parameter("sun_power", 0.62)
-	m.set_shader_parameter("amb_col", Color(0.30, 0.30, 0.38))
-	m.set_shader_parameter("fill_col", Color(0.50, 0.50, 0.58))
+	m.set_shader_parameter("sun_power", 0.85)
+	m.set_shader_parameter("amb_col", Color(0.20, 0.20, 0.28))
+	m.set_shader_parameter("fill_col", Color(0.36, 0.36, 0.44))
 	m.set_shader_parameter("rim_col", Color(0.62, 0.62, 1.0))
-	m.set_shader_parameter("bands", 32.0)
-	m.set_shader_parameter("grain", 0.05)
+	m.set_shader_parameter("bands", 6.0)
+	m.set_shader_parameter("grain", 0.10)
 	m.set_shader_parameter("grid_k", 0.08)
 	var s = vox.sprite(N + "head")
 	pal = (load("res://assets/voxel/palette.png") as Texture2D).get_image()
@@ -230,7 +235,11 @@ func draw(v):
 	o.t = sc.t
 	var at: Vector3 = o.at
 	var big: Transform2D = sc.get_viewport().get_screen_transform() * v.get_global_transform_with_canvas()
-	var k := clampf(snappedf(big.x.length(), 0.05), 0.5, 2.6)
+	var k := clampf(big.x.length(), 0.5, 3.0)
+	still = still + 1 if absf(k - near) < 0.0005 else 0
+	near = k
+	if still < 3:                                  # the camera is on its way: not a new picture every frame
+		k = snappedf(k, 0.1)
 	var cs := 1.0 / sqrt(1.0 + v.view_tan * v.view_tan)
 	if k != fit:
 		fit = k
@@ -257,6 +266,9 @@ func draw(v):
 	var r := Rect2(at.x - FOOT.x, at.y - at.z * v.view_tan - FOOT.y / cs, ROOM.x, ROOM.y / cs)
 	v.put_picture(done.get_texture(), r, Rect2(Vector2.ZERO, Vector2(done.size)), at.y + 6.0, sc.player.p.y < at.y)
 	if sc.meadow != null:
+		for x in [-0.36, 0.22]:                       # its shade, longer than it is wide
+			var under := world(o, Vector3(x, 0, 0))
+			sc.meadow.shades.append([Vector2(under.x, under.y - 4.0), 125.0, 0.42])
 		for i in range(4):
 			var f: Vector3 = j.feet[i]
 			if f.z < 0.16:
