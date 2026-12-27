@@ -546,14 +546,14 @@ vec3 night_sky(vec2 uv, vec2 slide, float seed) {
 		p.x += floor(hash(vec2(floor(p.y / g), 4.0 + fi)) * g);              // no row lines up with the next
 		vec2 id = floor(p / g);
 		float big = hash(id + 3.1);
-		if (big > 0.62 + 0.09 * fi + 0.35 * veil) continue;                   // more of them where the gas is
-		bool great = i < 2 && big < 0.26 - 0.12 * fi;        // a few near ones, with rays
+		if (big > 0.50 + 0.07 * fi + 0.32 * veil) continue;                   // more of them where the gas is
+		bool great = i < 2 && big < 0.21 - 0.10 * fi;        // a few near ones, with rays
 		float edge = great ? 3.0 : 0.0;
 		vec2 d = abs(p - ceil(id * g) - floor(edge + vec2(hash(id + 5.7), hash(id + 9.3)) * (g - 2.0 * edge)));
 		float far_k = (1.0 - 0.21 * fi) * (great ? 1.0 : 0.35 + 0.75 * hash(id + 6.6));
 		float lum = d.x + d.y < 0.5 ? 1.0 : 0.0;
 		if (great) {
-			float r = big < 0.09 ? 3.5 : 1.5;
+			float r = big < 0.07 ? 3.5 : 1.5;
 			lum = max(d.x, d.y) < r * 0.45 ? 1.0 : min(d.x, d.y) < 0.5 && max(d.x, d.y) < r ? 0.6 : 0.0;
 		}
 		float beat = 0.8 + 0.2 * sin(TIME * (0.8 + 2.0 * hash(id)) + 40.0 * hash(id + 1.0));

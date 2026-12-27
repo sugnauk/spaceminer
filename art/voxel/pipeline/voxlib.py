@@ -1450,41 +1450,40 @@ BOOKS = {
     # finish()): quieter, and lit by the street more than from inside
     "calm": [("ca_" + n, _calm(c), 0.42 if n in ("green", "lime", "pine") else 0.24, 0) for n, c in AD_COLOURS[:30]]
         + [("ca_brass", "#a07a3a", 0.05, 0.3), ("ca_brass2", "#86632f", 0.03, 0.2)],
-    # the Old Ram (giant_oldram.py): scarred blue-black hide, old bone, its
-    # cold light, and what whalers left in it
-    "oldram": [
-        ("om_hide", "#26354a", 0, 0.10),
-        ("om_hide2", "#1b2738", 0, 0.10),
-        ("om_hide3", "#33465e", 0, 0.12),
-        ("om_hide4", "#121a28", 0, 0.05),      # the bottom of a fold
-        ("om_pale", "#587087", 0, 0.10),
-        ("om_belly", "#7f909c", 0, 0),
-        ("om_belly2", "#5d6e7c", 0, 0),
-        ("om_scar", "#9fb0bc", 0, 0),
-        ("om_scar2", "#74879a", 0, 0),
-        ("om_bone", "#d6cdb6", 0.05, 0),
-        ("om_bone2", "#b1a78e", 0.03, 0),
-        ("om_bone3", "#81785f", 0, 0),
-        ("om_bone4", "#4b4538", 0, 0),         # down its cracks
-        ("om_barn", "#c4bda9", 0, 0),
-        ("om_glow", "#22e6c8", 1.05, 0.2),
-        ("om_hot", "#d2fff2", 1.6, 0.2),
-        ("om_dim", "#0f7f76", 0.55, 0.1),
-        ("om_dead", "#16232a", 0, 0.2),
-        ("om_dead2", "#2c3a40", 0, 0.1),
-        ("om_raw", "#5a2a38", 0.05, 0),
-        ("om_raw2", "#3a1a28", 0, 0),
-        ("om_iron", "#7b828c", 0, 0.5),
-        ("om_iron2", "#4c525c", 0, 0.5),
-        ("om_rust", "#8a4a2a", 0, 0.1),
-        ("om_rust2", "#5f3220", 0, 0.1),
-        ("om_paint", "#c8642a", 0, 0.1),
-        ("om_paint2", "#d8cdb8", 0, 0.1),
-        ("om_lamp", "#ffb347", 1.5, 0.2),
-        ("om_star", "#f4f8ff", 1.7, 0.2),      # the stars on its back
-        ("om_star2", "#a9c8ff", 1.2, 0.2),
-        ("om_star3", "#4f74c8", 0.7, 0.1),
-        ("om_night", "#131f3a", 0, 0.25),      # its back: stars under a clear skin (NIGHT)
+    # the gentle animals of open space (space_gentle.py): whales, a turtle, leaf dragons, cuttlefish
+    "gentle": [
+        ("gn_back", "#1f2c3d", 0, 0.12),
+        ("gn_back2", "#2f4256", 0, 0.12),
+        ("gn_back3", "#435a70", 0, 0.12),
+        ("gn_dark", "#141b27", 0, 0.1),
+        ("gn_pale", "#d3dcd4", 0, 0),
+        ("gn_pale2", "#93adb2", 0, 0),
+        ("gn_star", "#7fe9ff", 1.2, 0),
+        ("gn_barn", "#b9b3a0", 0, 0),
+        ("gt_skin", "#3b4a2e", 0, 0.05),
+        ("gt_skin2", "#59623a", 0, 0.05),
+        ("gt_seam", "#c0a566", 0, 0),
+        ("gt_rock", "#6f5b48", 0, 0),
+        ("gt_rock2", "#8d745b", 0, 0),
+        ("gt_dark", "#33291f", 0, 0),
+        ("gt_rim", "#c9a05a", 0, 0.05),
+        ("gt_moss", "#4c6b30", 0, 0),
+        ("gt_moss2", "#6f8f3c", 0, 0),
+        ("gt_leaf", "#dd9440", 0, 0),
+        ("gt_leaf2", "#b5652a", 0, 0),
+        ("gt_cx", "#6cc8f8", 0.5, 0.2),
+        ("gt_cx2", "#2d7cc0", 0.25, 0.2),
+        ("gd_hide", "#4f4c26", 0, 0.05),
+        ("gd_hide2", "#7d6c30", 0, 0.05),
+        ("gd_band", "#d0a650", 0.05, 0.1),
+        ("gd_leaf", "#26603c", 0, 0),
+        ("gd_leaf2", "#5f863a", 0, 0),
+        ("gd_vein", "#e9ffb0", 0.6, 0),
+        ("gc_dark", "#5a3030", 0, 0.08),
+        ("gc_mid", "#94603f", 0, 0.08),
+        ("gc_tan", "#cda873", 0, 0.08),
+        ("gc_rim", "#4fe0ff", 1.1, 0),
+        ("g_eye", "#0a0c12", 0, 0.4),
     ],
 }
 def recoloured(book, mark, other):
@@ -1505,6 +1504,43 @@ BOOKS["suitstone"] = recoloured("ray", "ut", dict(
 BOOKS["suitspotted"] = recoloured("ray", "up", dict(
     ry_blue="#192737", ry_blue2="#101a27", ry_hide="#223447", ry_hide2="#192737", ry_hide3="#0b1119", ry_rim="#07090d", ry_line="#35506a",
     ry_edge="#5f7a92", ry_belly="#a9bcc6", ry_belly2="#a9bcc6", ry_glow=("#f2fdff", 1.2, 0), ry_glow2=("#5cc8f0", 0.8, 0), ry_glow3="#35506a"))
+BOOKS["gentle"] = BOOKS.pop("gentle")      # after those, so that no other book changes its number
+# the Old Ram (giant_oldram.py): scarred blue-black hide, old bone, its cold
+# light, and what whalers left in it. New books go below: their order is saved in every model.
+BOOKS["oldram"] = [
+    ("om_hide", "#26354a", 0, 0.10),
+    ("om_hide2", "#1b2738", 0, 0.10),
+    ("om_hide3", "#33465e", 0, 0.12),
+    ("om_hide4", "#121a28", 0, 0.05),      # the bottom of a fold
+    ("om_pale", "#587087", 0, 0.10),
+    ("om_belly", "#7f909c", 0, 0),
+    ("om_belly2", "#5d6e7c", 0, 0),
+    ("om_scar", "#9fb0bc", 0, 0),
+    ("om_scar2", "#74879a", 0, 0),
+    ("om_bone", "#d6cdb6", 0.05, 0),
+    ("om_bone2", "#b1a78e", 0.03, 0),
+    ("om_bone3", "#81785f", 0, 0),
+    ("om_bone4", "#4b4538", 0, 0),         # down its cracks
+    ("om_barn", "#c4bda9", 0, 0),
+    ("om_glow", "#22e6c8", 1.05, 0.2),
+    ("om_hot", "#d2fff2", 1.6, 0.2),
+    ("om_dim", "#0f7f76", 0.55, 0.1),
+    ("om_dead", "#16232a", 0, 0.2),
+    ("om_dead2", "#2c3a40", 0, 0.1),
+    ("om_raw", "#5a2a38", 0.05, 0),
+    ("om_raw2", "#3a1a28", 0, 0),
+    ("om_iron", "#7b828c", 0, 0.5),
+    ("om_iron2", "#4c525c", 0, 0.5),
+    ("om_rust", "#8a4a2a", 0, 0.1),
+    ("om_rust2", "#5f3220", 0, 0.1),
+    ("om_paint", "#c8642a", 0, 0.1),
+    ("om_paint2", "#d8cdb8", 0, 0.1),
+    ("om_lamp", "#ffb347", 1.5, 0.2),
+    ("om_star", "#f4f8ff", 1.7, 0.2),      # the stars on its back
+    ("om_star2", "#a9c8ff", 1.2, 0.2),
+    ("om_star3", "#4f74c8", 0.7, 0.1),
+    ("om_night", "#131f3a", 0, 0.25),      # its back: stars under a clear skin (NIGHT)
+]
 # seen into, on a limb: voxel.gdshader night_sky()
 NIGHT = {"om_night"}
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}

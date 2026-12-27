@@ -332,6 +332,8 @@ func fly(dir: Vector2, dt: float):
 	var rfx = g.get("rfx")
 	if rfx != null:
 		top *= rfx.speed_mult()     # region effects (region_fx.gd)
+	if g.get("gentle") != null:
+		top *= g.gentle.wake_mult()      # behind a whale (gentle.gd)
 	if g.get("pilot") != null:
 		var em: float = g.pilot.engine_mult()
 		accel *= em
@@ -357,7 +359,7 @@ func fly(dir: Vector2, dt: float):
 	# you are shooting at) while WASD strafes; a tap of the afterburner
 	# throws the ship sideways (dogfight.gd)
 	var df = g.get("dogfight")
-	var fight: bool = df != null and cruise_k <= 0.0 and not dry and (df.in_fight() or g.life.hunting() or g.drifter.takes())
+	var fight: bool = df != null and cruise_k <= 0.0 and not dry and (df.in_fight() or g.life.hunting() or g.drifter.takes() or g.gentle.hunting())
 	if fight:
 		var wf = df.want_face()
 		if wf != null:
