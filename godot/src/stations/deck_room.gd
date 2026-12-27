@@ -27,12 +27,14 @@ const Slant := preload("res://src/art/slant.gd")
 const DeckSlants := preload("res://src/stations/deck_slants.gd")
 const WallBays := preload("res://src/stations/wall_bays.gd")
 const DeckDay := preload("res://src/stations/deck_day.gd")
+const ShopDress := preload("res://src/stations/shop_dress.gd")
 
 const CELL := 14                # tiles in a baked piece of floor, each way
 const KEEP := 700.0             # a baked piece is let go this far outside the view
 const UP := 90.0                # room over a piece for what stands on its north edge
 const STARS := 170
 
+var dressed := {}                 # shop -> the pieces shop_dress.gd put in it
 var lift_hint := "other floors and your ship; press M for the map"
 var deck: Dictionary = {}       # make_plan()'s answer
 var span := 60                  # tiles from one floor's origin to the next
@@ -137,6 +139,7 @@ func build():
 			lent = str(Items.ZONES[z].id) == HiveLook.TRADER
 			build_shop(z)
 			depth.shops.settle(z, from)
+			ShopDress.dress(self, z)
 			staff(z, int(from.keepers))
 			depth.shops.build(z)
 			lent = false

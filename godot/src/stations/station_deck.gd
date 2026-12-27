@@ -952,6 +952,34 @@ func _fill():
 			if kind == "tree" and doors.any(func(q): return absf(p.x - q.x) < 120.0 and p.y > q.y and p.y < q.y + 170.0):
 				continue              # a crown there would hide the shop
 			_thing(kind, p)
+	_beside_shops(gr, doors, floors_)
+
+## A shop with more floor took the place of what stood before it: one thing
+## goes back beside each, where there is room.
+const BESIDE := {"town": ["stall", "bench", "tree", "bench", "cart_food", "planter"], "dock": ["barrels", "cart", "rack", "cargo", "cases", "loader"]}
+
+func _beside_shops(gr, doors: Array, floors_: Array):
+	for z in range(Items.ZONES.size()):
+		if not zone_open(z) or big_store(z) or shop_size(z).x * shop_size(z).y <= SHOP_W * SHOP_D:
+			continue
+		var q := shop_front(z)
+		var out := 1.0 if str(Items.ZONES[z].row) == "n" else -1.0
+		var side := 1.0 if Vary.cell_hash(int(q.x), int(q.y), 94) % 2 else -1.0
+		var put := false
+		for dy in [40.0, 64.0, 88.0, 112.0]:
+			for dx in [124.0, 148.0, 172.0, 100.0]:
+				for s in [side, -side]:
+					var p := q + Vector2(dx * s, dy * out)
+					var c := _tiles(p).floor()
+					var k: String = gr.place(int(c.x), int(c.y))
+					if put or not SCATTER.has(k) or blocked(p, 30.0) or floors_.any(func(r): return r.has_point(p)) or doors.any(func(d): return p.distance_to(d) < 84.0 or absf(p.x - d.x) < 112.0 and p.y > d.y and p.y < d.y + 62.0):
+						continue
+					var set_: Array = BESIDE["dock" if k in ["d", "e"] else "town"]
+					var kind: String = set_[(z + int(opts.get("wi", 0))) % set_.size()]
+					if kind == "tree" and doors.any(func(d): return absf(p.x - d.x) < 120.0 and p.y > d.y and p.y < d.y + 170.0):
+						kind = "bench"
+					_thing(kind, p)
+					put = true
 
 ## Its own shops (local_shops.gd); the Swarm's have names of their own.
 func local_key() -> String:

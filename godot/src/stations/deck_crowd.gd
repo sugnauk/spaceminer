@@ -41,8 +41,27 @@ func way(f: int) -> Array:
 			if e and s and a.has_point(i + grid.w + 1) and grid.open(x + 1, y, grid.S) and grid.open(x, y + 1, grid.E):
 				a.connect_points(i, i + grid.w + 1)
 				a.connect_points(i + 1, i + grid.w)
-	ways[f] = [a, ids]
+	ways[f] = [a, _joined(a, ids)]
 	return ways[f]
+
+## Without the closed-off corners: whoever started in one would stand there for good.
+func _joined(a: AStar2D, ids: Array) -> Array:
+	var part := {}
+	var sizes: Array = []
+	for i in ids:
+		if part.has(i):
+			continue
+		var todo: Array = [i]
+		part[i] = sizes.size()
+		var n := 0
+		while not todo.is_empty():
+			n += 1
+			for k in a.get_point_connections(todo.pop_back()):
+				if not part.has(k):
+					part[k] = sizes.size()
+					todo.append(k)
+		sizes.append(n)
+	return ids.filter(func(i): return sizes[part[i]] * 10 >= part.size())
 
 ## The walkable tile next to a point, on the same level.
 func tile_at(f: int, p: Vector2) -> int:

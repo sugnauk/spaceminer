@@ -275,7 +275,7 @@ static func _armour(room, z: int, stock: Array):
 	var n := mini(4, sets.size())
 	for i in range(n):
 		var lx := w0 * (0.5 + (float(i) - (n - 1) * 0.5) * 0.225)
-		var p := _at(room, z, lx, 3.3 + 0.6 * more)
+		var p := _at(room, z, lx, 3.3 + 0.3 * more)
 		room.add_prop("vx_sh_mannequin", p, slot, 0.0, Vector2(20, 14), room.shop_z(z), p.y)
 		room.add_display(p, sets[i], z, "mannequin", MANNEQUIN_LIFT + 22.0, 0.0, false, Vector2.ZERO)
 		_browse(room, p)

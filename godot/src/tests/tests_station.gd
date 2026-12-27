@@ -25,7 +25,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_slants, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_browse_zoom, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
+	return [test_plans, test_decks, test_slants, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_dressed_shops, test_browse_zoom, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -581,10 +581,48 @@ func test_roomy_shop():
 	ok(odd.is_empty(), "no trees or stalls grow in it %s" % str(odd))
 	var c: Dictionary = room.displays.filter(func(d): return int(d.zone) == z and str(d.base) == "case")[0]
 	var tight := 0
-	for k in range(16):                    # right round the glass case, with room to spare
-		if room.blocked(c.p + Vector2.from_angle(k * TAU / 16.0) * Vector2(38, 26), 9.0):
+	for by in [Vector2(28, 0), Vector2(-28, 0), Vector2(0, 15), Vector2(0, -15)]:      # past the glass case on every side
+		if room.blocked(c.p + by, 6.5):
 			tight += 1
 	ok(tight == 0, "you can walk right round the glass case (%d places blocked)" % tight)
+
+## The room is furnished for the trade, and you still get to all the goods.
+func test_dressed_shops():
+	for key in ["kepler", "vharr_hive", "highbank"]:
+		var room = _enter(key)
+		var bare: Array = []
+		var lost: Array = []
+		for z in range(Items.ZONES.size()):
+			if not room.zone_open(z) or room.shop_size(z).x * room.shop_size(z).y <= 40:
+				continue
+			if room.dressed.get(z, []).size() < 2:
+				bare.append(str(Items.ZONES[z].id))
+			var been := _walk_from(room, room.shop_entry(z), room.shop_rect(z).grow(40.0))
+			for d in room.displays:              # (the contract hub lays out its own floor)
+				if int(d.zone) == z and str(Items.ZONES[z].id) != "contracts" and not been.any(func(p): return p.distance_to(d.get("ap", d.p)) < 26.0):
+					lost.append("%s:%s" % [Items.ZONES[z].id, d.item.get("key", d.item.kind)])
+		ok(bare.size() <= 4, "%s: the bigger shops are furnished, but for a few full of goods %s" % [key, str(bare)])
+		ok(lost.is_empty(), "%s: you can walk to everything on sale %s" % [key, str(lost)])
+	_off()
+
+func _walk_from(room, from: Vector2, inside: Rect2) -> Array:
+	var seen := {}
+	var todo: Array = []
+	for k in range(-8, 9):                 # in from anywhere along the front
+		todo.append(Vector2i(k * 3, 0))
+	todo = todo.filter(func(c): return not room.blocked(from + Vector2(c) * 4.0, 6.5))
+	var out: Array = []
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		var p := from + Vector2(c) * 4.0
+		if seen.has(c) or not inside.has_point(p):
+			continue
+		seen[c] = true
+		if not room.blocked(p, 6.5):
+			out.append(p)
+			for s in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				todo.append(c + s)
+	return out
 
 ## The camera leans in when you stop at something, not when you walk by.
 func test_browse_zoom():

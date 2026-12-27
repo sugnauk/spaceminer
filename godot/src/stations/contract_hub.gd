@@ -10,6 +10,7 @@ extends RefCounted
 ## The people here are its own (they are not station_crowd.gd's), drawn by
 ## folk.gd or, in armour, from the armour sets (suits.gd).
 
+const Routines := preload("res://src/stations/routines.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Personal := preload("res://src/onfoot/personal.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
@@ -145,7 +146,7 @@ func draw(v):
 	for n in people:
 		var p: Vector2 = n.p
 		var lift: float = room.floor_z(p)
-		if not room.visible_at(p, 40.0, lift):
+		if not room.visible_at(p, 40.0, lift) or n.has("zone") and _shut(int(n.zone)):
 			continue
 		var you: Vector2 = room.player.p
 		var near := p.distance_to(you) < 46.0
@@ -163,6 +164,10 @@ func draw(v):
 	for l in lights:
 		if room.visible_at(l[0], 60.0):
 			v.add_light(l[0], room.floor_z(l[0]) + float(l[1]), l[2], l[3], float(l[4]) * (0.94 + 0.06 * sin(t * 9.0 + l[0].x)))
+
+## Nobody works on in a shop that is shut for the night.
+func _shut(z: int) -> bool:
+	return room.day != null and room.day.has_method("hour") and Routines.duty(str(room.Items.ZONES[z].id), room.day.hour()) == -1
 
 func _draw_suit(v, n: Dictionary, lift: float, turn: float):
 	var p: Vector2 = n.p

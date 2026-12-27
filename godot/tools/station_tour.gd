@@ -8,7 +8,7 @@ extends SceneTree
 ## floor:mixed[:zoom] by humans, Oruun and Thessil who are together,
 ## floor:fest[:zoom[:secs[:south]]] at a festival's ground (TOUR_FEST=song or bloom),
 ## floor:at:<zone>:<n> at the n-th thing on sale in that shop, once the camera has leaned in,
-## floor:shop:<zone>[:zoom] on that shop's floor (guns, armour, ...) before the first prop of a model (vx_int_vending) or the great piece (wonder). Add "bench" to print frame times too. TOUR_PHONE=1: an
+## floor:shop:<zone>[:zoom] on that shop's floor (guns, armour, ...), before the first prop of a model (vx_int_vending) or the great piece (wonder). Add "bench" to print frame times too. TOUR_PHONE=1: an
 ## iPhone's shape with the touch controls. TOUR_HOUR=12: the time of day there. NOHUD=1 hides the
 ## screen furniture.
 
