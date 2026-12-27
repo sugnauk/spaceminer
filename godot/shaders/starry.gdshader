@@ -3,7 +3,7 @@ render_mode unshaded, blend_premul_alpha;
 // A night sky under a clear skin: laid over a limb (art/voxel.gd put_limb(), while
 // `starry` is set) right after voxel.gdshader has drawn it, on the cells whose colour
 // asks for it (voxlib.py NIGHT). A shader of its own, so that the one everything is
-// drawn with stays small: this is only built when the Old Ram is on the screen.
+// drawn with stays quick to compile (docs/SYSTEMS.md, "Shaders and start-up").
 // The way to the voxel under a pixel is the limb's part of voxel.gdshader: keep them alike.
 
 uniform sampler2D palette : filter_nearest;
