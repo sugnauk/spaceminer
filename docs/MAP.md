@@ -79,7 +79,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `day_shift` (the CLOSED board, dock crates and pallet)
 - `contract_hub` (contract hub screens, hologram table, consoles)
 - `spacedock` + `station_bodies` (stations from space)
-- `station_walls` (raises those bodies: storeys, terraces, deep hulls, dock keels, name signs; Concord's so far)
+- `station_walls` (raises those bodies: storeys, terraces, deep hulls, dock keels, name signs; all of them)
 - `station_towers` (towers of single stations, on deck and from space)
 - `station_plans` (the decks inside, cut from those bodies) + `station_layouts` (each station's own layout, by hand) + `station_marks` (landmarks, trams and housing inside)
 - `station_stores` (the big gun and armour halls of a station: floors, walls, the rifle in pieces, track, robot arms)
