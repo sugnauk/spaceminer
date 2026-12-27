@@ -1,12 +1,41 @@
 {
  "name": "vx_cb_post_dome",
  "voxel": 1.5,
- "w": 24,
- "h": 62,
+ "w": 43,
+ "h": 43,
  "pad": 1,
- "depth": 100,
+ "depth": 43,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
- "true_shade": true
+ "fine": 0.4,
+ "true_shade": true,
+ "cuts": [
+  [
+   "vx_cb_post_dome",
+   0.0,
+   28.5,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_cb_post_dome_c1",
+   0.0,
+   27.9,
+   24.0,
+   0.0005
+  ],
+  [
+   "vx_cb_post_dome_c2",
+   0.0,
+   6.0,
+   80.4,
+   0.001
+  ]
+ ],
+ "whole": [
+  57,
+  152,
+  229
+ ]
 }
