@@ -192,7 +192,36 @@ def well():
     return m
 
 
-MODELS = {"alcove": alcove, "well": well, "space": space, "space_gold": lambda: space(True), "outlaw": outlaw, "outlaw_gold": lambda: outlaw(True)}
+RACK = [(-42.5 + 17 * i, 4.5 + 4.5 * i) for i in range(6)]     # the great hall's ship shelves, front to back: middle, height
+RACK_W = 34
+
+
+def rack(end=False):
+    """museum.py's rack for toys nearly twice as long: six places deep."""
+    import museum
+    s, w = museum.STYLES["day"], 3 if end else RACK_W
+    m = finer.Model(w, 108, 36 if end else 29)
+    m.soft = False
+    back = 53
+    for y, z in RACK:
+        f = y - 8.5
+        if end:
+            m.box(-1.5, f - 0.5, 0, 1.5, back, z + 3, s["case2"])
+            m.box(-1.5, f - 0.5, z + 2.5, 1.5, f + 17, z + 3, s["edge"])
+            m.box(-0.5, f - 1, z - 1, 0.5, f - 0.5, z + 1.5, s["lamp"])
+            continue
+        m.box(-w / 2, f, 0, w / 2, back, z, s["case"])
+        m.box(-w / 2, f, z - 0.5, w / 2, back, z, s["top"])
+        m.box(-w / 2, f, z - 0.5, w / 2, f + 1, z, s["edge"])
+        m.box(-w / 2, f - 0.5, z - 2, w / 2, f, z - 1.5, s["lamp"])
+        m.box(-w / 2 + 1, f + 2, z - 0.5, w / 2 - 1, f + 15.5, z, s["bed"])
+    if end:
+        m.box(-1.5, 48, 28, 1.5, back, 34, s["case2"])
+        m.dot(0, 50, 34, "gold", 1.4)
+    return m
+
+
+MODELS = {"rack": rack, "rack_end": lambda: rack(True), "alcove": alcove, "well": well, "space": space, "space_gold": lambda: space(True), "outlaw": outlaw, "outlaw_gold": lambda: outlaw(True)}
 MODELS.update({f: (lambda f=f: story(f)) for f in FACTIONS})
 
 # ------------------------------------------------------------- the outlaws
