@@ -5057,6 +5057,20 @@ func test_entrances():
 	ok(str(d.get("id", "")) == "fleet:vharr" and str(d.get("line", "")) != "", "the Vharr fleet makes an entrance, with a voice on the radio")
 	en.start(d)
 	ok(str(en.due().get("id", "")) != "fleet:vharr", "once")
+	# great stations: not where you begin, each other one the first time
+	t.fresh()
+	en.clear()
+	en.step(0.1)
+	var home := "station:" + str(g.db.systems[g.db.system_of(int(g.S.current))].key)
+	ok(en.seen(home), "the station you begin at is no surprise")
+	for i in range(g.db.systems.size()):
+		if str(g.db.systems[i].key) == "concord_prime":
+			g.S.current = g.universe.station_planet(i)
+	g.S.player = (g.exchange.spots(int(g.S.current))[0] as Vector2) + Vector2(0, 1400)
+	d = en._station(int(g.S.current))
+	ok(str(d.get("id", "")) == "station:concord_prime" and str(d.name) != "" and str(d.snd) == "concord", "a great station makes an entrance (%s)" % str(d.get("name", "none")))
+	en.start(d)
+	ok(en._station(int(g.S.current)).is_empty(), "once as well")
 
 # --------------------------------------------------- motherships, war bases
 

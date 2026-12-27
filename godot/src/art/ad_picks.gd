@@ -19,6 +19,7 @@ const HULLS := {"Optimus": ["dreadminer", "prospector", "worldbreaker"], "WarTec
 	"Atlas": ["packhorse", "leviathan", "teamster"], "Corvane": ["monarch", "palatine"], "Umbra": ["nightjar", "strix"], "Tidewright": ["trawler"], "Halcyon": ["aurelia", "mistral"]}
 const HOUSE_GUN := {"kessler": "revolver", "atlas": "rampart", "rust": "cinderjaw", "vharr": "maw", "gilded": "sixkings", "umbra": "nightfall", "wartech": "lmg", "optimus": "piledriver", "helix": "prism", "corvane": "verdict"}
 const VOTE_LIKE := {"colony": ["concord_4", "free_port_0"]}      # who borrows whose campaign
+const CASINO := [["THE PERIHELION", "EMBER VERGE. NO CLOCKS.", ["maroon", "black", "orange", "yellow"]], ["FEELING LUCKY, PILOT?", "THE PERIHELION, EMBER VERGE", ["teal", "navy", "white", "yellow"]]]
 const METRE := 16.0              # world units
 const CLOSE := 170.0             # a shop this near needs no advert
 const RULERS := {"none": "free_port", "independent": "free_port"}
@@ -135,6 +136,9 @@ func _politics():
 		votes.append({"t": "vote", "who": c.who, "name": str(g.people.name_of(c.who)), "line": c.line, "foot": c.foot, "col": c.col})
 	for n in Copy.NOTICES[rule]:
 		notices.append({"t": "notice", "line": n[0], "foot": n[1], "col": n[2]})
+	if rule != "swarm":          # the casino buys space wherever people read
+		for n in CASINO:
+			notices.append({"t": "notice", "line": n[0], "foot": n[1], "col": n[2], "short": "NO CLOCKS"})
 	if rule == "swarm" or rule == "syndicate":
 		return
 	for k in g.bosses.here(si):

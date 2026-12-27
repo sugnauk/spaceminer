@@ -1,0 +1,27 @@
+{
+ "name": "vx_hh_mouth",
+ "voxel": 1.5,
+ "w": 226,
+ "h": 26,
+ "pad": 1,
+ "depth": 63,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -60.0,
+    3.0
+   ],
+   [
+    0.0,
+    3.0
+   ],
+   [
+    60.0,
+    3.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

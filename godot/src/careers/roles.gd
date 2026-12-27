@@ -30,9 +30,10 @@ extends RefCounted
 var g
 var store_key := "roles"
 
-const SQUAD_FEE := 450.0          # per crew member, per mission
+const SQUAD_FEE := 450.0          # per crew member, per mission, at MID (squad_fee())
 const SQUAD_HP := 80.0
-const DOWN_BILL := 200.0          # per crew member left down, no med bay
+const DOWN_BILL := 200.0          # per crew member left down, no med bay, at MID
+const MID := 2                    # the rank these were set for (payscale.gd)
 const SQUAD_NAMES := ["Brannock", "Ayo", "Teller", "Quill", "Marisol", "Dutch", "Kovac", "Renny", "Sato", "Grieve"]
 const RESCUE_OFFERS := 2
 ## Rescue minutes, priced by payscale.gd at the rank of the ship you fly
@@ -87,6 +88,10 @@ func has_medbay() -> bool:
 func squad() -> Array:
 	return st().squad
 
+## What one of them asks for a mission, at your rank.
+func squad_fee() -> float:
+	return g.pay.grown(SQUAD_FEE, MID)
+
 ## Why you can't hire crew right now ("" when you can).
 func hire_lock() -> String:
 	if seats() <= 0:
@@ -95,7 +100,7 @@ func hire_lock() -> String:
 		return "Dock at a station to hire crew"
 	if squad().size() >= seats():
 		return "Every seat is taken"
-	if float(g.S.credits) < SQUAD_FEE:
+	if float(g.S.credits) < squad_fee():
 		return "Not enough credits"
 	return ""
 
@@ -103,7 +108,8 @@ func hire_lock() -> String:
 func hire() -> bool:
 	if hire_lock() != "":
 		return false
-	g.S.credits = float(g.S.credits) - SQUAD_FEE
+	var fee := squad_fee()
+	g.S.credits = float(g.S.credits) - fee
 	var taken := {}
 	for c in squad():
 		taken[str(c.name)] = true
@@ -113,7 +119,7 @@ func hire() -> bool:
 			break
 		name = SQUAD_NAMES[(SQUAD_NAMES.find(name) + 1) % SQUAD_NAMES.size()]
 	squad().append({"name": name})
-	g.notify("%s signs on for your next mission (₢%s)" % [name, g.fmt(SQUAD_FEE)], Color("#8fe07a"))
+	g.notify("%s signs on for your next mission (₢%s)" % [name, g.fmt(fee)], Color("#8fe07a"))
 	return true
 
 ## Crew who board with you: only as many as this hull has seats.
@@ -131,7 +137,7 @@ func squad_back(down: int, done: bool):
 		if has_medbay():
 			g.notify("Your med bay patches up %d crew" % down, Color("#8fe07a"))
 		else:
-			var bill := DOWN_BILL * down
+			var bill: float = g.pay.grown(DOWN_BILL, MID) * down
 			g.S.credits = float(g.S.credits) - bill
 			g.notify("Medical bill for %d downed crew: -₢%s" % [down, g.fmt(bill)], Color("#ffb347"))
 	if done:

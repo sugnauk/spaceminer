@@ -4,7 +4,9 @@ extends CanvasLayer
 ## name comes up. Once each, kept in the save. Reached as g.entrances.
 ##
 ##  * In space (_space(), every sim step): each mothership and war base, the
-##    Vharr fleet the first time you meet it in battle, and the first titan.
+##    Vharr fleet the first time you meet it in battle, the first titan, and
+##    each great station with its name in lights (_station()), but not where
+##    you begin or, in a save from before that, where you have been.
 ##    game.gd asks leads(), zoom() and focus() for its camera; everything runs
 ##    at SLOW meanwhile and nothing can hurt you (pilot.take_hit).
 ##  * On foot (_city()): each capital city, once you have set down.
@@ -12,9 +14,10 @@ extends CanvasLayer
 ##
 ## E, Escape or a tap skips. Reduced motion (Settings) keeps the horn, the name
 ## and the voice, and leaves the camera and the clock alone.
-## Save (store "entrances"): {seen: {id: 1}}.
+## Save (store "entrances"): {seen: {id: 1}, stations: true once the ones you know are in it}.
 
 const Style := preload("res://src/ui/ui_style.gd")
+const FStyle := preload("res://src/factions/faction_style.gd")
 
 const OUT_T := 2.2             # the camera pulls back
 const LAST := 7.0              # and starts home here
@@ -39,6 +42,14 @@ const CITY_CALLS := {
 	"vharr": "You walk in %s, outsider. Walk softly.",
 	"rust": "Welcome to %s! Nobody asks where you came from here.",
 	"": "Welcome to %s, traveller. Everything here has a price.",
+}
+## What a great station's sting is, by its style; its call, or the plain one.
+const PORT_STINGS := {"concord": "concord", "clans": "rust", "swarm": "vharr"}
+const PORT_CALLS := {
+	"concord": "%s control. We have you on approach. Keep to your lane and mind the speed limit.",
+	"clans": "%s here. Guns cold, engines low, and you are welcome.",
+	"swarm": "%s sees you, outsider. Follow the lights. Touch nothing.",
+	"": "%s control. First time here? Follow a lane in, there is room for you.",
 }
 
 var store_key := "entrances"
@@ -143,6 +154,7 @@ func step(dt: float):
 	if int(g.S.current) != last_wi:
 		last_wi = int(g.S.current)
 		wait = maxf(wait, SETTLE)
+	_known_stations()
 	wait = maxf(0.0, wait - dt)
 	if wait > 0.0 or not clear_view():
 		return
@@ -175,6 +187,9 @@ func due() -> Dictionary:
 		if not seen("den:" + str(m.id)) and not g.pilot.engaged() and _near(m.p, g.dens.REACH):
 			var c: Vector2 = m.p
 			return {"id": "den:" + str(m.id), "name": str(m.name), "sub": str(m.sub), "col": Color("#ff5a5a"), "snd": "vharr", "at": func(): return c, "r": g.dens.REACH}
+	var port := _station(wi)
+	if not port.is_empty():
+		return port
 	var e: Dictionary = g.battle.cur
 	if not g.battle.live(e) or int(e.wi) != wi or str(e.bt.over) != "" or g.pilot.engaged():
 		return {}
@@ -195,6 +210,31 @@ func due() -> Dictionary:
 		d.merge(talk)
 		return d
 	return {}
+
+## The great station here, named as its sign is, if you have never seen it, or {}.
+func _station(wi: int) -> Dictionary:
+	var at: Array = g.exchange.spots(wi)
+	var si: int = g.db.system_of(wi)
+	var id := "station:" + str(g.db.systems[si].key)
+	if at.is_empty() or g.exchange.sign_name(wi) == "" or seen(id) or g.pilot.engaged() or not _near(at[0], g.exchange.BODY_R):
+		return {}
+	var c: Vector2 = at[0]
+	var rk: String = FStyle.station_key(g, si)
+	var nm: String = g.universe.station_name(si)
+	return {"id": id, "name": str(g.db.systems[si].name), "sub": nm, "col": Color(str(FStyle.station(rk).lamp)), "snd": str(PORT_STINGS.get(rk, "city")),
+		"at": func(): return c, "r": g.exchange.BODY_R, "who": nm, "from": "TRAFFIC CONTROL", "line": str(PORT_CALLS.get(rk, PORT_CALLS[""])) % nm}
+
+## Once a save: where you are when it starts, and every system you have been
+## to by then, holds no surprise.
+func _known_stations():
+	var sec: Dictionary = g.stores.section(self)
+	if sec.has("stations"):
+		return
+	sec["stations"] = true
+	var been: Array = g.galaxy.state().get("visited", {}).keys().map(func(k): return int(k))
+	for si in been + [g.db.system_of(int(g.S.current))]:
+		if si < g.db.systems.size():
+			sec.seen["station:" + str(g.db.systems[si].key)] = 1
 
 ## The middle of one side's ships.
 func middle(e: Dictionary, side: String) -> Vector2:

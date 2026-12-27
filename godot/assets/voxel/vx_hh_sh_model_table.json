@@ -1,0 +1,23 @@
+{
+ "name": "vx_hh_sh_model_table",
+ "voxel": 1.5,
+ "w": 66,
+ "h": 56,
+ "pad": 1,
+ "depth": 17,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -21.75,
+    17.25
+   ],
+   [
+    21.75,
+    17.25
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

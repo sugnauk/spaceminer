@@ -8,6 +8,8 @@ const Plans := preload("res://src/stations/casino_plans.gd")
 const CardTable := preload("res://src/broadside/table.gd")
 const Watch := preload("res://src/stations/casino_watch.gd")
 const People := preload("res://src/broadside/people.gd")
+const CrewLook := preload("res://src/onfoot/crew_look.gd")
+const CasinoCrowd := preload("res://src/stations/casino_crowd.gd")
 const SUN := preload("res://shaders/sun.gdshader")
 const STAR := Vector2(60, -6.4)           # where the star stands, tiles, and how wide
 const STAR_R := 10.5
@@ -28,8 +30,15 @@ const MINE := {"orbit": Vector2(0, 152), "redline": Vector2(0, 40), "meteors": V
 const CLOTH := Vector2(0, 104)            # where the bets for the great wheel go down, from its middle
 const SIGNS := {"bar": ["THE AFTERGLOW", "Bar · something cold beside a star"]}
 
-var tables: Array = []          # {id, p, r: where it can be played from}
-var folk: Array = []            # dealers and players: {p, who, face, sit, what}
+const STOOL := 5.0                # how much higher than a chair one sits on a stool here
+const BOOTH := [[Vector2(-22, -1), 0.0], [Vector2(22, -1), PI], [Vector2(-11, -15), 1.0], [Vector2(11, -15), PI - 1.0]]
+const LIFT := 24.0                # s the band is on its feet after a big win
+const TALK_R := 90.0
+
+var tables: Array = []          # {id, p, r: where it can be played from, seat: the spot at it, for one player only}
+var folk: Array = []            # those who work here: {p, who, face}
+var crew: Array = []            # yours, at the tables: {c, line, spot, said}
+var band := 0.0                 # s the band goes on celebrating
 var at_table = null             # the game you sit at (casino/table.gd)
 var watch                       # the heist, up here (casino_watch.gd)
 var star: ColorRect
@@ -65,6 +74,25 @@ func setup(game, o := {}):
 	add_child(star)
 	move_child(star, sky.get_index() + 1)
 	watch = Watch.new(self)
+	_seat_crew()
+
+## The guests come by night (deck_day.gd).
+func make_crowd(seed_: int):
+	return keep_hours(CasinoCrowd.new(self, seed_), "casino")
+
+func captains_here() -> Array:
+	return g.casino.night.here()
+
+## Those who fly with you sit down by the foyer.
+func _seat_crew():
+	var free: Array = spots[0].filter(func(s): return s.has("play") and str(s.kind) == "sit" and s.taken == null)
+	free.sort_custom(func(a, b): return (a.p as Vector2).distance_squared_to(player.p) < (b.p as Vector2).distance_squared_to(player.p))
+	for q in g.casino.night.guests():
+		if free.is_empty():
+			return
+		var s: Dictionary = free.pop_front()
+		s.taken = q[0]
+		crew.append({"c": q[0], "line": q[1], "spot": s, "said": false})
 
 func floor_name(f: int) -> String:
 	return str(FLOORS[f].name)
@@ -76,17 +104,34 @@ func air_sky() -> Dictionary:
 func adverts() -> bool:
 	return false
 
-## The whole north side of the balcony is glass: nothing there but its ribs.
+## Velvet, dark wood and brass; the whole north side of the balcony is glass:
+## nothing there but its ribs.
 func wall_model(what: String, x: int, y: int) -> String:
-	if what == "back" and y < 8:
-		return "vx_cas_glass"
-	return super(what, x, y)
+	match what:
+		"back":
+			return "vx_cas_glass" if y < 8 else "vx_cas_wall_%d" % _panel(x)
+		"drop":
+			return "vx_cas_drop_%d" % _panel(x)
+	return {"front": "vx_cas_kerb", "side": "vx_cas_kerb_side", "rail": "vx_cas_rail", "rail_side": "vx_cas_rail_side"}[what]
+
+## Which panel stands at column x: a lamp every fourth, a star every eighth.
+func _panel(x: int) -> int:
+	return 2 if x % 4 == 2 else 3 if x % 8 == 5 else x % 2
+
+func _wall(what: String, x: int, y: int, p: Vector2, z: float):
+	super(what, x, y, p, z)
+	if what in ["back", "drop"] and y >= 8 and _panel(x) == 2:       # its lamp on the carpet below
+		glow(p + Vector2(0, 16), 44.0, Color(1.0, 0.72, 0.36, 0.3))
+
+func stair_model() -> String:
+	return "vx_cas_stairs"
 
 func furnish(f: int):
 	for m in deck.marks:
 		_place(str(m[0]), at(f, m[1], m[2]), int(m[3]) if m.size() > 3 else 0)
 	for l in deck.lamps:
 		lamp(at(f, l[0], l[1]))
+	seat_games("casino")
 
 func shop_sign(z: int) -> Array:
 	return SIGNS.get(str(Items.ZONES[z].id), super(z))
@@ -109,8 +154,7 @@ func _place(kind: String, p: Vector2, k: int):
 		var r := Rect2(p - size * 0.5, size)
 		if kind == "orbit":
 			r = r.merge(Rect2(p + CLOTH - Vector2(72, 33), Vector2(144, 66)))
-		if kind != "reel" or not _taken(p):
-			tables.append({"id": PLAYS[kind][0], "p": p, "r": r.grow(AROUND), "model": "vx_cas_reel_%d" % k if kind == "reel" else "vx_cas_" + kind})
+		tables.append({"id": PLAYS[kind][0], "p": p, "r": r.grow(AROUND), "model": "vx_cas_reel_%d" % k if kind == "reel" else "vx_cas_" + kind})
 	match kind:
 		"orbit":
 			for i in range(3):
@@ -118,45 +162,42 @@ func _place(kind: String, p: Vector2, k: int):
 			solids.append(Rect2(p - Vector2(80, 58), Vector2(160, 116)))
 			add_prop("vx_cas_cloth", p + CLOTH, HALL_SLOT, 0.0, Vector2(144, 60))
 			add_prop("vx_cas_stool", p + MINE.orbit, HALL_SLOT)
-			_person(p + CLOTH + Vector2(-88, -6), p + CLOTH, "barkeep", 5, false, 9)
+			_person(p + CLOTH + Vector2(-88, -6), p + CLOTH, "barkeep", 5)
 			glow(p + CLOTH, 110.0, Color(1.0, 0.7, 0.34, 0.24))
 			glow(p, 260.0, Color(1.0, 0.62, 0.22, 0.4))
 			for i in range(18):
 				var a := i * TAU / 18.0
 				if i % 5 != 3 and (i < 2 or i > 7):          # your side of it is free
-					_person(p + Vector2(cos(a) * 92.0, sin(a) * 74.0), p, ["coat", "jacket", "blazer", "pilot"][i % 4], i * 7, false)
+					_place_at("watch", p + Vector2(cos(a) * 92.0, sin(a) * 74.0), p, "watch")
 		"redline", "dice", "bets":
 			var size: Vector2 = {"redline": Vector2(94, 44), "dice": Vector2(120, 44), "bets": Vector2(74, 34)}[kind]
 			add_prop("vx_cas_" + kind, p, HALL_SLOT, 0.0, size)
 			glow(p, 80.0, Color(1.0, 0.7, 0.34, 0.22))
-			_person(p + DEALER[kind], p + Vector2(0, 30), "barkeep", 3 + k, false, 9)
-			var n := 0
+			_person(p + DEALER[kind], p + Vector2(0, 30), "barkeep", 3 + k)
 			for s in SEATS[kind]:
-				n += 1
 				if kind == "redline":
 					add_prop("vx_cas_stool", p + s, HALL_SLOT)
-				if (hash([kind, k, n]) & 7) > 1 and s != MINE.get(PLAYS.get(kind, [""])[0]):
-					_person(p + s, p, ["coat", "jacket", "bomber", "blazer", "puffer", "racer"][absi(hash([k, n])) % 6], 40 + k * 9 + n, kind == "redline")
+				if s != MINE.get(PLAYS.get(kind, [""])[0]):
+					_place_at("sit" if kind == "redline" else "watch", p + s, p, "play" if kind == "redline" else "watch")
 		"reel":
 			add_prop("vx_cas_reel_%d" % k, p, HALL_SLOT, 0.0, Vector2(30, 22))
 			add_prop("vx_cas_stool", p + Vector2(0, 26), HALL_SLOT)
 			glow(p + Vector2(0, 16), 40.0, Color([Color("#ff4a4a"), Color("#4a90ff"), Color("#3fe0c8")][k], 0.26))
-			if _taken(p):
-				_person(p + Vector2(0, 26), p, ["dockhand", "jacket", "hoodie", "engineer"][absi(hash(p)) % 4], absi(hash(p)) % 90, true)
+			tables.back()["seat"] = _place_at("sit", p + MINE.reels, p, "work")
 		"house":
-			add_prop("vx_decor_cards", p, HALL_SLOT, 0.0, Vector2(44, 18))
+			add_prop("vx_cas_house", p, HALL_SLOT, 0.0, Vector2(44, 18))
 			glow(p, 80.0, Color(1.0, 0.72, 0.36, 0.3))
-			folk.append({"p": p + Vector2(0, -20), "face": PI * 0.5, "who": People.folk(g.casino.HOST), "sit": false, "deal": true})
+			folk.append({"p": p + Vector2(0, -20), "face": PI * 0.5, "who": People.folk(g.casino.HOST)})
 			solids.append(Rect2(p - Vector2(8, 26), Vector2(16, 12)))
 			add_prop("vx_cas_stool", p + Vector2(0, 24), HALL_SLOT)
 			for s in [-1.0, 1.0]:
-				_person(p + Vector2(46.0 * s, 10), p, "coat" if s < 0.0 else "officer", 61 + int(s), false)
+				_place_at("watch", p + Vector2(46.0 * s, 10), p, "watch")
 		"cage":
 			for i in range(2):
 				add_prop("vx_cas_cage_%d" % i, p + Vector2((i - 0.5) * 90.0, 0), HALL_SLOT)
 			solids.append(Rect2(p - Vector2(90, 24), Vector2(180, 44)))
 			for s in [-40.0, 40.0]:
-				_person(p + Vector2(s, -4), p + Vector2(s, 40), "clerk", int(s) + 50, false, 9)
+				_person(p + Vector2(s, -4), p + Vector2(s, 40), "clerk", int(s) + 50)
 		"column":
 			add_prop("vx_cas_column", p, HALL_SLOT, 0.0, Vector2(28, 20))
 		"lamp":
@@ -165,12 +206,23 @@ func _place(kind: String, p: Vector2, k: int):
 		"rope":
 			add_prop("vx_cas_rope", p, HALL_SLOT, 0.0, Vector2(70, 8))
 		"plant":
-			add_prop("vx_int_planter_big", p, HALL_SLOT, 0.0, Vector2(36, 20))
+			add_prop("vx_cas_planter", p, HALL_SLOT, 0.0, Vector2(36, 20))
 		"seats":
-			add_prop("vx_ld_booth", p, HALL_SLOT, 0.0, Vector2(72, 44))
+			add_prop("vx_cas_booth", p, HALL_SLOT, 0.0, Vector2(72, 44))
+			glow(p, 46.0, Color(1.0, 0.7, 0.34, 0.24))
+			for s in BOOTH:
+				add_spot("sit", p + s[0], s[1], 1).merge({"up": 4.5, "over": p.y + 0.5})
 
-func _person(p: Vector2, to: Vector2, job: String, seed_: int, sit: bool, cloth := -1):
-	folk.append({"p": p, "face": (to - p).angle(), "who": Folk.make(job, seed_, cloth), "sit": sit, "deal": cloth >= 0})
+## A guest's place at a game; `play`: what they do with their hands (folk.gd doing()).
+func _place_at(kind: String, p: Vector2, to: Vector2, play: String) -> Dictionary:
+	var s := add_spot(kind, p, (to - p).angle(), 1)
+	s["play"] = play
+	if kind == "sit":
+		s["up"] = STOOL
+	return s
+
+func _person(p: Vector2, to: Vector2, job: String, seed_: int):
+	folk.append({"p": p, "face": (to - p).angle(), "who": Folk.make(job, seed_, 9)})
 	solids.append(Rect2(p - Vector2(5, 4), Vector2(10, 8)))
 
 ## The table you stand at, if nothing else is nearer.
@@ -183,6 +235,8 @@ func update_near():
 		return
 	var best := INF
 	for q in tables:
+		if q.has("seat") and q.seat.taken != null:
+			continue                    # somebody plays there
 		var d := (player.p as Vector2).distance_to(q.p)
 		if (q.r as Rect2).has_point(player.p) and d < best and absf(floor_z(q.p) - floor_z(player.p)) < STEP:
 			best = d
@@ -217,6 +271,8 @@ func play_at(q: Dictionary):
 	seated = q.id != "meteors"           # they throw standing up
 	seat_z = 5.0
 	at_table = m
+	if q.has("seat"):
+		q.seat.taken = player
 	_swap_prop(q.p, q.model, q.model + "_mine")
 	m.sit(self, q.p)
 	open_modal(m)
@@ -224,15 +280,13 @@ func play_at(q: Dictionary):
 	m.closed.connect(func():
 		seated = false
 		at_table = null
+		if q.has("seat"):
+			q.seat.taken = null
 		panel.visible = true
 		gaze = null
 		FootZoom.level = level
 		player.p = was
 		_swap_prop(q.p, q.model + "_mine", q.model))
-
-## Does someone sit at this machine already?
-func _taken(p: Vector2) -> bool:
-	return (hash([p.x, p.y]) & 3) < 2
 
 func _swap_prop(p: Vector2, from: String, to: String):
 	for pr in props[fl]:
@@ -244,12 +298,32 @@ func _process(dt: float):
 	if star == null:
 		return
 	watch.step(dt)
+	_music(dt)
+	for q in crew:
+		if not q.said and modal == null and (player.p as Vector2).distance_to(q.spot.p) < TALK_R:
+			q.said = true
+			g.bonds.say(q.c, q.line)
+			break
 	star.size = get_viewport_rect().size
 	var m: ShaderMaterial = star.material
 	var k: float = world.scale.x
 	var c: Vector2 = world.get_global_transform_with_canvas() * (at(0, STAR.x, STAR.y) + Vector2((cam.x - STAR.x * T) * 0.3, 0.0))
 	m.set_shader_parameter("centre", c)
 	m.set_shader_parameter("radius", STAR_R * T * k)
+
+## The house band. It gets on its feet when you win big, once you have seen that you did.
+func _music(dt: float):
+	if g.casino.big and (at_table == null or float(at_table.owed) <= 0.0):
+		g.casino.big = false
+		band = LIFT
+	band = maxf(0.0, band - dt)
+	var sc = g.audio.get("score")
+	if sc == null or not is_same(g.exchange.node, self):
+		return
+	if str(sc.on_stage) == "":
+		sc.stage("house")
+	if str(sc.on_stage) == "house":
+		sc.stage_to = 1 if band > 0.0 else 0
 
 func _draw_under():
 	var gr = FLOORS[0].grid
@@ -272,8 +346,8 @@ func draw_more(v):
 		if not visible_at(q.p, 60.0):
 			continue
 		var z := floor_z(q.p)
-		if bool(q.sit):
-			Folk.draw(v, q.who, q.p, float(q.face), z + 5.0, (q.p as Vector2).y + 0.6, 0.0, false, "", "sit")
-		else:
-			var what := "talk" if q.deal or Folk.dice(q.who, int(t / 7.0)) < 0.35 else "watch"
-			Folk.draw(v, q.who, q.p, float(q.face), z, (q.p as Vector2).y + 0.1, 0.0, false, Folk.doing(q.who, what, t))
+		Folk.draw(v, q.who, q.p, float(q.face), z, (q.p as Vector2).y + 0.1, 0.0, false, Folk.doing(q.who, "talk", t))
+	for q in crew:
+		var p: Vector2 = q.spot.p
+		if visible_at(p, 60.0):
+			CrewLook.draw(v, q.c, p, float(q.spot.face), floor_z(p) + STOOL, p.y + 0.6, {"sit": true, "t": t, "helmet": false, "turn": Folk.toward(p, float(q.spot.face), player.p) if (player.p as Vector2).distance_to(p) < TALK_R else 0.0})

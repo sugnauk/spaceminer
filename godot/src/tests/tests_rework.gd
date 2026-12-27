@@ -2918,7 +2918,8 @@ func test_role_crew():
 	ok(g.fuel.at_station() and rl.hire_lock() == "", "crew are hired at a station")
 	for i in range(4):
 		rl.hire()
-	ok(rl.squad().size() == 4 and not rl.hire() and is_equal_approx(float(g.S.credits), 50000.0 - 4.0 * rl.SQUAD_FEE), "four crew hired for a fee each; the bay is then full")
+	ok(rl.squad_fee() == rl.SQUAD_FEE and g.pay.grown(rl.SQUAD_FEE, rl.MID, 4) == 1050.0, "crew ask more of a pilot in a capital ship")
+	ok(rl.squad().size() == 4 and not rl.hire() and is_equal_approx(float(g.S.credits), 50000.0 - 4.0 * rl.squad_fee()), "four crew hired for a fee each; the bay is then full")
 	var m: Dictionary = t.wreck_job()
 	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"
@@ -9214,13 +9215,13 @@ func test_photo_mode():
 		g.scenes.exit()
 	# ---- screenshots
 	var d := {"year": 2026, "month": 3, "day": 4, "hour": 5, "minute": 6, "second": 7}
-	ok(p.file_name(d) == "beltbreaker_20260304_050607.png" and p.shot_path(d) == "user://screenshots/beltbreaker_20260304_050607.png", "screenshots are named user://screenshots/beltbreaker_YYYYMMDD_HHMMSS.png")
+	ok(p.file_name(d) == "contractor_20260304_050607.png" and p.shot_path(d) == "user://screenshots/contractor_20260304_050607.png", "screenshots are named user://screenshots/contractor_YYYYMMDD_HHMMSS.png")
 	var dir := "user://test_photo_mode/"
 	var img := Image.create(64, 36, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0.2, 0.5, 0.9))
 	p.set_frame(0)
 	var path1: String = p.save_image(img, dir, d)
-	ok(path1 == dir.path_join("beltbreaker_20260304_050607.png") and FileAccess.file_exists(path1), "a save writes the PNG")
+	ok(path1 == dir.path_join("contractor_20260304_050607.png") and FileAccess.file_exists(path1), "a save writes the PNG")
 	var back := Image.load_from_file(ProjectSettings.globalize_path(path1)) if path1 != "" else null
 	ok(back != null and back.get_width() == 64 and back.get_height() == 36, "the PNG holds the picture")
 	p.set_frame(4)
@@ -9287,6 +9288,16 @@ func test_codex_v27():
 		if cx.entry("thr_foe_" + f).is_empty():
 			missing.append("thr_foe_" + f)
 	ok(missing.is_empty(), "every hull, maker, planet type, site kind, warlord and on-foot foe has a codex entry %s" % str(missing))
+	for k in g.bosses.TABLE:
+		if cx.entry("thr_boss_" + k).is_empty():
+			missing.append("thr_boss_" + k)
+	for k in g.dhunts.BEASTS:
+		if cx.entry("thr_deep_" + k).is_empty() or not g.dhunts.NEWS_NAMES.has(k):
+			missing.append("thr_deep_" + k)
+	for k in preload("res://src/planets/giants/giants.gd").KINDS:
+		if cx.entry("thr_giant_" + k).is_empty():
+			missing.append("thr_giant_" + k)
+	ok(missing.is_empty(), "so does every boss, giant beast and giant of space %s" % str(missing))
 	var akeys := {}
 	var adup := ""
 	var tiered := 0

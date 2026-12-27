@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool: frames of a big entrance (src/galaxy/entrances.gd) as it plays.
 ##   xvfb-run -a godot --path godot -s res://tools/entrance_shot.gd -- out_dir what [secs,secs,...] [WxH]
 ## what: a mothership's or war base's id (ship:vharr, base:rust), fleet, titan,
-## or a capital's site key (city_terra). Saves out_dir/<what>_<secs>.png.
+## a great station (station:concord_prime), or a capital's site key (city_terra). Saves out_dir/<what>_<secs>.png.
 
 var game: Node
 var frame := 0
@@ -55,6 +55,14 @@ func _stage():
 		g.S.player = e.p + Vector2(1150, 60)
 		if what == "titan":
 			g.stores.section(g.entrances).seen["fleet:vharr"] = 1
+		return
+	if what.begins_with("station:"):
+		for i in range(g.db.systems.size()):
+			if str(g.db.systems[i].key) == what.get_slice(":", 1):
+				g.entrances._known_stations()
+				g.explore.chart(i)
+				g.travel(g.universe.station_planet(i))
+		g.S.player = (g.exchange.spots(int(g.S.current))[0] as Vector2) + Vector2(500, 1500)
 		return
 	var m: Dictionary = g.mothers.by_id(what)
 	g.explore.chart(int(m.si))

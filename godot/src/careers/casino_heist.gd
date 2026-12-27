@@ -217,6 +217,7 @@ func settle(n: int):
 	g.S.credits = float(g.S.credits) + float(w[0]) + float(w[1])
 	st().back = float(st().back) + float(w[1])
 	st().done = int(st().done) + 1
+	g.news.report("crime", "The vault of the Perihelion has been robbed. The house says very little is missing and will not say how much", [g.casino.space.si()], {"hist": true})
 	st().next = now() + AGAIN
 	drop()
 	g.orgs.change(str(g.dens.DENS[DEN].org), GAIN, "the Perihelion job")

@@ -45,6 +45,7 @@ const RenderScale := preload("res://src/core/render_scale.gd")
 var material := ShaderMaterial.new()
 static var detail: NoiseTexture2D   # shared tiling bump noise for close-ups
 static var grain: NoiseTexture2D    # shared tiling smooth noise for albedo and cloud detail
+static var fine: ImageTexture       # four tiling noises in one, for what the atlas is too coarse to hold
 static var bake_shaders := {}       # "layer:kind" -> Shader, compiled on first use
 var bake_vp: SubViewport
 var bake_rect: ColorRect
@@ -99,6 +100,27 @@ func _init(face_px := 0):
 		gz.fractal_octaves = 5
 		grain.noise = gz
 	material.set_shader_parameter("grain_tex", grain)
+	if fine == null and DisplayServer.get_name() != "headless":
+		fine = _fine()
+	material.set_shader_parameter("fine_tex", fine)
+
+## One noise four times over, each copy moved along, so a single look-up in the
+## shader gives four values that have nothing to do with each other.
+static func _fine() -> ImageTexture:
+	var nz := FastNoiseLite.new()
+	nz.frequency = 0.025
+	nz.fractal_octaves = 5
+	nz.fractal_gain = 0.6
+	var one := nz.get_seamless_image(256, 256).get_data()
+	var four := PackedByteArray()
+	four.resize(256 * 256 * 4)
+	var at := [0, 97 * 256 + 31, 171 * 256 + 203, 59 * 256 + 149]
+	for i in 65536:
+		for k in 4:
+			four[i * 4 + k] = one[(i + int(at[k])) & 65535]
+	var img := Image.create_from_data(256, 256, false, Image.FORMAT_RGBA8, four)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 ## Everything the bake and the shader need for one planet, from its database
 ## entry: palette, kind, clouds, sea level, lights. Pure data, so landings and

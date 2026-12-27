@@ -1,0 +1,23 @@
+{
+ "name": "vx_hh_cart",
+ "voxel": 1.5,
+ "w": 64,
+ "h": 38,
+ "pad": 1,
+ "depth": 53,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -9.0,
+    7.5
+   ],
+   [
+    9.0,
+    7.5
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

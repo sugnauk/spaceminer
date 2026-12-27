@@ -14,6 +14,8 @@ const Voxel := preload("res://src/art/voxel.gd")
 const Oruun := preload("res://src/stations/oruun.gd")
 const Thessil := preload("res://src/stations/thessil.gd")
 
+const Giants := preload("res://src/planets/giants/giants.gd")
+
 const THING := Job.THING
 const SHIP := Job.SHIP
 const BEAST := Job.BEAST
@@ -40,7 +42,11 @@ const ROWS := {
 	"guide_law": ["vx_police_bailiff", SHIP], "guide_reputation": ["vx_find_tags", THING], "guide_war": ["vx_war_battleship", SHIP], "guide_trade": ["vx_unit_freighter", SHIP],
 	"guide_smuggling": ["vx_ship_ghostrunner", SHIP], "guide_salvage": ["vx_ship_limpet", SHIP], "guide_explore": ["vx_ship_tern", SHIP], "guide_crafting": ["vx_at_workbench", THING],
 	"guide_cooking": ["vx_at_kitchen", THING], "guide_base": ["vx_at_holo_table", THING], "guide_decor": ["vx_at_sofa_n", THING], "guide_companions": ["vx_unit_deeprobot", THING],
-	"guide_travel": ["vx_pirate_grapnel", SHIP], "guide_insurance": ["vx_ship_lifeline", SHIP]}
+	"guide_travel": ["vx_pirate_grapnel", SHIP], "guide_insurance": ["vx_ship_lifeline", SHIP],
+	"place_casino": ["vx_cas_reel_0", THING], "place_line_works": ["vx_struct_shipyard", THING], "place_line_trade": ["vx_struct_tradeport", THING], "place_line_gate": ["vx_gate_ring", THING],
+	"place_arcade": ["vx_ar_swarm", THING], "place_song": ["vx_decor_trophy", THING], "place_bloom": ["vx_bh_herbs", THING], "place_cups": ["vx_cup_prow", THING],
+	"lore_captains": ["vx_ship_tern", SHIP], "guide_pod": ["vx_sf_pod_on", THING], "guide_crew": ["vx_int_crew_seat", THING], "guide_needs": ["vx_int_galley", THING],
+	"guide_roll": ["vx_int_cover_barricade", THING], "guide_street": ["vx_int_black_2x2", THING], "guide_broadside": ["vx_cup_orbit", THING], "guide_casino": ["vx_cas_dice", THING]}
 
 ## A model too big for one file, cut in slices from stern to bow
 ## (<name>_0, _1 ...): the middle one, with the rest standing by it.
@@ -88,6 +94,12 @@ static func of(g, key: String) -> Dictionary:
 				return Job._thing("vx_keep_" + tail)          # the piece only that station sells
 		"den":
 			return pieces("vx_den_" + tail)
+	if key.begins_with("thr_giant_"):
+		return Job._thing(Giants.TROPHY + key.trim_prefix("thr_giant_"))
+	if key.begins_with("thr_deep_"):
+		return Job._thing("vx_mu_deep_" + key.trim_prefix("thr_deep_"))
+	if key.begins_with("thr_boss_"):
+		return {"model": "", "spec": Job.BODY.merged({"you": true, "look": g.bosses.look(key.trim_prefix("thr_boss_"))}), "extra": []}
 	if key == "fac_oruun":
 		var who := Oruun.in_role("singer", "elder")
 		return Job._figure("codex:oruun", func(v): Oruun.put(v, who, "idle", Vector2.ZERO, 0.0, 0.0, 0.0))

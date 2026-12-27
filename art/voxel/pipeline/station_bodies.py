@@ -59,7 +59,7 @@ class Body(Piece):
     def __init__(self, shape, x0, x1, y0, y1):
         d = SHAPES[shape]
         self.shape, self.d = shape, d
-        self.placed = []
+        self.placed, self.small = [], []        # the districts and small blocks that stand on it
         self.ox, self.oy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
         super().__init__(d["style"], int((x1 - x0) / U / 2) * 2, int((y1 - y0) / U / 2) * 2, 74, K, d["seed"], U)
         # world coordinates (y south)
@@ -427,6 +427,7 @@ def infill(p, free):
                 if not free[s].all() or free[s].size < a * b or h[s].max() != h[s].min():
                     continue
                 z = int(h[i, j])
+                p.small.append((i, j, a, b))
                 m = np.zeros(free.shape, bool)
                 m[s] = True
                 t = z + int(rng.integers(3, 6 + size // 2))
@@ -609,13 +610,13 @@ def solids(p, m):
     return res
 
 
-def cut(p):
-    """Save the body as tiles trimmed to what they hold."""
+def cut(p, wide=190, air=0):
+    """Save the body as tiles trimmed to what they hold, none wider than wide."""
     import copy
     p.m.g = p.g
     ao = p.shade()
     tiles = []
-    nx, ny = math.ceil(p.g.shape[0] / 190), math.ceil(p.g.shape[1] / 190)
+    nx, ny = math.ceil(p.g.shape[0] / wide), math.ceil(p.g.shape[1] / 190)
     anchors = p.m.anchors
     for a in range(nx):
         for b in range(ny):
@@ -641,7 +642,7 @@ def cut(p):
             crop = ao[i0:i1, j0:j1]
             q.shade = lambda crop=crop: crop
             i = len(tiles)
-            q.export("vx_xs_%s_body_%d" % (p.shape, i))
+            q.export("vx_xs_%s_body_%d" % (p.shape, i), air)
             tiles.append([round(cx * U + p.ox, 1), round(-cy * U + p.oy, 1)])
     return tiles
 
@@ -657,17 +658,11 @@ const SHAPES := {
 '''
 
 
-def main():
+def save(new):
+    """Put these shapes' entries into station_shapes.gd."""
     import json
     import re
     path = os.path.join(V.REPO, "godot", "src", "stations", "station_shapes.gd")
-    new = {}
-    V.write_palette()
-    for s in sys.argv[1:] or list(SHAPES):
-        p, m, trams = body(s)
-        new[s] = {"docks": [list(q) for q in SHAPES[s]["docks"]], "tower": list(SHAPES[s]["tower"]), "tiles": cut(p), "trams": trams,
-                   "weld": p.m.anchors.get("weld", []), "solid": solids(p, m)}
-        print(s, "circles", len(new[s]["solid"]))
     have = {}                                             # read late: shapes can be built side by side
     if os.path.exists(path):
         for k, v in re.findall(r'^\t"(\w+)": (\{.*\}),$', open(path).read(), re.M):
@@ -675,6 +670,21 @@ def main():
     have.update(new)
     with open(path, "w") as f:
         f.write(HEAD + "".join('\t"%s": %s,\n' % (k, json.dumps(have[k])) for k in SHAPES if k in have) + "}\n")
+
+
+def entry(shape, p, m, trams, tiles):
+    return {"docks": [list(q) for q in SHAPES[shape]["docks"]], "tower": list(SHAPES[shape]["tower"]), "tiles": tiles, "trams": trams,
+            "weld": p.m.anchors.get("weld", []), "solid": solids(p, m)}
+
+
+def main():
+    new = {}
+    V.write_palette()
+    for s in sys.argv[1:] or list(SHAPES):
+        p, m, trams = body(s)
+        new[s] = entry(s, p, m, trams, cut(p))
+        print(s, "circles", len(new[s]["solid"]))
+    save(new)
 
 
 if __name__ == "__main__":

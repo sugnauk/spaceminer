@@ -2,6 +2,49 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.378.1 (2026-12-27)
+
+- The Redline stim is now Fury, and the Broadside ship ability is now Full Salvo.
+- Six armour sets that shared a ship's name are renamed: Nightjar is Lurker, Vesper is Duskcoat, Kestrel is Falconer, Bastion is Siegebreaker, Talon is Thornback and Drover is Wayfarer. Anything you own is unchanged.
+
+## v0.378.0 (2026-12-27)
+
+- The Perihelion's guests now sit down, play, go to the bar and move on to the next table, and the hall is quiet by day and full at night.
+- The casino has a house band. Win big and it gets on its feet.
+- Its walls, rails and stairs are velvet, dark wood and brass now, with new booths, palms and its own Broadside table.
+- One of the galaxy's captains spends each day at the tables, and your crew will ask you to take them there.
+- Old arcade machines stand in a corner of the reel hall, and each of the three criminal bases has a pool table.
+- Criminal bases are busiest at night. Crews on the freight line and on Concord and Clan motherships now stand watches and sleep.
+- New for your base and ships: a reel machine, an arcade machine, a pool table and a casino lamp, at the decor shop.
+- Concord stations now rise in storeys of lit windows, with garden terraces along the back and decks of rooms under the hull and docks.
+- Concord Prime has its name in lights.
+- Broadside cups grow with you: the fee and the prizes follow the best ship you own, from ₢800 for a first cup up to ₢200,000 for the Captains' Cup with a capital ship.
+- Hired hands ask more of a rich captain: dropship crew and wingmen charge by the best ship you own, and cost a new pilot the same as before.
+- Relic beacons, rare tech in wrecks and rare cores pay more in a bigger ship, as other finds already did.
+- Every other great station rises in storeys of lit windows too, in its own shape and colours, with its name in lights.
+- The first time you reach a great station the camera pulls back, its horn sounds and its name comes up, as at the motherships.
+- Ships parked at the casino, the criminal bases and the freight line stations are now the same size as ships in flight.
+- The Vharr mothership, war bases and stations are grown now: shell and wax walls, comb shops, Vharr food, seats and signs. One coffee shop there is still run by people.
+- The Vharr mothership's walls no longer carry warning posters.
+
+## v0.377.0 (2026-12-27)
+
+- The Codex has pages for the casino, the old freight line, the giants, the bosses, festivals and more, with new how-to pages.
+- Twenty new achievements for bosses, giants, cards, crews, captains, heists and collections.
+- News and passers-by now talk about the casino, breakouts, robberies and the giants of space.
+- Saved photos and the last old-named achievement carry the game's new name.
+- The old belt poster now reads "For Hire", and the Perihelion advertises on walls.
+- Your museum has a new wing with a piece each from the casino, a prison break and the freight line.
+- New black market job, "Hit the lab": a crew you work for wants a rival's drug lab gone.
+- Four labs, six rooms each: grow tunnels in an old mine, a hidden farm in a dead freighter, a salt kitchen in a bunker and a rush works in an old engine hall.
+- Get past the guards and hounds, find the key to the last door, and beat the bosses smoking on their couches behind it.
+- Then your loader robots carry the drugs out while more guards arrive, and you burn the lab room by room on your way back.
+- Some guards play cards, sleep or stand about talking until they notice you.
+- Free the prisoner in the cage for extra pay: they blind the cameras for you. What reaches your hold is yours to sell.
+- Planets beside stations are redrawn: no more smeared coasts and clouds, and the ground is rough and blocky up close.
+- The Moon drinker's fight uses the same low camera as the other giants of space.
+- Block rocks and lost ships drift in the clouds where the Nebula leviathan and the Storm cloud ray live.
+
 ## v0.376.0 (2026-12-27)
 
 - Broadside, the casino tables, the arcade machines and the pool table now have the same ice glass panels and buttons as the rest of the game. Cards, felt, chips and cloth look as they did.

@@ -24,17 +24,23 @@ const GAMES := {
 	"reels": {"name": "Ore Reels", "what": "Three alike on a line pay", "script": "res://src/casino/reels_table.gd"}}
 const Reels := preload("res://src/casino/reels.gd")
 const Space := preload("res://src/casino/space.gd")
+const NightOut := preload("res://src/casino/night_out.gd")
 const HOST := "vane"             # who plays Broadside for the house (broadside/people.gd HOUSE)
 const HIGH := 2500               # a match for more than this is a high one
 const AGAIN := 1800.0            # s of play between two of those
+const BIG := 2.5                 # a win of this many times what you put on it is a big one
 
 var g
 var store_key := "casino"
 var space                        # space.gd: the place itself, and its dock
+var night                        # night_out.gd: the captain at the tables today, and your crew's nights out
+var on := {}                     # game -> what is on it since it last paid
+var big := false                 # a big win the hall has not cheered yet (stations/casino_deck.gd)
 
 func _init(game):
 	g = game
 	space = Space.new(game)
+	night = NightOut.new(game)
 
 func store_default() -> Dictionary:
 	return {"pot": Reels.SEED, "hand": {}, "rocks": {}, "tally": {}, "chip": 0.0, "high": -AGAIN}
@@ -52,10 +58,13 @@ func take(id: String, n: float) -> bool:
 		return false
 	g.S.credits = float(g.S.credits) - n
 	_row(id)[0] = float(_row(id)[0]) + n
+	on[id] = float(on.get(id, 0.0)) + n
 	return true
 
 func pay(id: String, n: float):
 	n = floorf(n)
+	big = n > 0.0 and n >= BIG * float(on.get(id, INF))
+	on.erase(id)
 	if n <= 0.0:
 		return
 	g.S.credits = float(g.S.credits) + n
@@ -67,6 +76,7 @@ func pay(id: String, n: float):
 func back(id: String, n: float):
 	g.S.credits = float(g.S.credits) + n
 	_row(id)[0] = float(_row(id)[0]) - n
+	on[id] = float(on.get(id, 0.0)) - n
 
 func _row(id: String) -> Array:
 	var t: Dictionary = st().tally
@@ -91,8 +101,20 @@ func spin(bet: float, stops: Array) -> Dictionary:
 	if out.pot:
 		out.won += floorf(float(st().pot))
 		st().pot = Reels.SEED
+		g.news.report("casino", "The Ore Reels at the Perihelion have paid out the whole pot, ₢%s" % g.fmt(out.won), [space.si()], {"mine": true})
 	pay("reels", out.won)
 	return out
+
+## What people near the house say about it (legacy.gd gossip()).
+const TALK := [["Lost a week's pay on Orbit.", "Only a week?"], ["The Ore Reels are due. I can feel it.", "You felt it last time."],
+	["I went for one drink at the Perihelion.", "And how many days ago was that?"], ["No clocks in there. Not one.", "They'd only tell you to go home."]]
+const TALK_JUMPS := 3
+
+func gossip(si: int) -> Array:
+	# in its own system, and further out once you have played there yourself
+	if si != space.si() and (st().tally.is_empty() or g.legacy.jumps_to(si, space.si()) > TALK_JUMPS):
+		return []
+	return TALK.map(func(l): return {"line": l[0], "back": l[1], "tone": "any", "k": "casino", "v": 1.0})
 
 ## Five chips that suit what you have: the biggest a quarter of it at most.
 func chips() -> Array:
@@ -122,6 +144,10 @@ static func full(n: float) -> String:
 		out = "," + s.right(3) + out
 		s = s.left(-3)
 	return ("-" if n < 0.0 else "") + s + out
+
+## A sum as it is said at the tables (home_reels.gd: tokens).
+func money(n: float) -> String:
+	return "₢" + full(n)
 
 func screen(id: String) -> Control:
 	return load(str(GAMES[id].script)).new(g, id)

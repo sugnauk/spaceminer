@@ -93,7 +93,7 @@ func _shop(z: int):
 		mats.append({"nm": model(nm) + "_mat", "p": Vector2(x, r.end.y + STEP), "z": fz, "fl": f})
 	else:
 		add(nm, Vector2(x, r.position.y), fz + GANTRY * V, f)
-		all.append({"nm": "vx_sg_gantry", "p": Vector2(x, r.position.y), "z": fz, "fl": f, "neon": false, "seed": 0})
+		all.append({"nm": "vx_hh_gantry" if room.kit == "hive" and str(zd.id) != room.HiveLook.TRADER else "vx_sg_gantry", "p": Vector2(x, r.position.y), "z": fz, "fl": f, "neon": false, "seed": 0})
 
 func add(name: String, p: Vector2, z: float, f: int):
 	var s := slug(name)

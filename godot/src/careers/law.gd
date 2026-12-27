@@ -725,6 +725,7 @@ func release(escaped: bool):
 	if escaped:
 		s.escapes = int(s.escapes) + 1
 		s.escaped[by] = float(g.S.play_time)
+		g.news.report("crime", "Breakout from %s: the guards are one prisoner short" % str(house(by).name), [here()], {"hist": true})
 		g.S.player = pos if pos.distance_to(out) > YARD_RADIUS else out + Vector2(0, YARD_RADIUS + 200.0)
 		set_wanted(here(), 0)
 		report("prison_escape", -1, Vector2.INF, {"witnessed": true, "victim": "police"})

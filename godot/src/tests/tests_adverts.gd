@@ -225,8 +225,8 @@ func test_advert_station():
 	var room = _dock(ex.SCENE, {"wi": wi, "label": "X", "region": ex.FStyle.station_key(g, si)})
 	var n := _count(room)
 	ok(int(n.get("tv", 0)) + int(n.get("news", 0)) >= 1 and int(n.get("art", 0)) in range(2, 14), "a station has news and a few adverts %s" % str(n))
-	var o: Dictionary = g.mothers.dock_opts("ship:vharr")
-	o["wi"] = int(g.mothers.by_id("ship:vharr").wi)
+	var o: Dictionary = g.mothers.dock_opts("ship:concord")
+	o["wi"] = int(g.mothers.by_id("ship:concord").wi)
 	g.S.current = o.wi
 	room = _dock(ex.MOTHER, o)
 	var sold := 0
@@ -237,6 +237,10 @@ func test_advert_station():
 			if ["ship", "food", "gun", "shop"].has(str(pr[0]).get_slice("#", 2).get_slice("_", 0)) if Adverts.frame_of(pr[0]) == "art" else (Adverts.slots[pr[0]].list as Array).any(func(s): return s.t in ["ship", "food", "gun", "shop"]):
 				sold += 1
 	ok(not _count(room).is_empty() and sold == 0, "nobody sells anything on a fleet's walls %s" % str(_count(room)))
+	o = g.mothers.dock_opts("ship:vharr")
+	o["wi"] = int(g.mothers.by_id("ship:vharr").wi)
+	g.S.current = o.wi
+	ok(_count(_dock(ex.MOTHER, o)).is_empty(), "the Swarm hangs nothing on its walls")
 	# graffiti: other pieces next door and on the station, and Gallows Rock has some
 	var mixes: Array = []
 	for q in [["kepler", true], ["ember", true], ["kepler", false]]:

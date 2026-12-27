@@ -24,13 +24,14 @@ import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
 import scene3d as s3  # noqa: E402
-from moon_hollow import TILT, _draw  # noqa: E402
+from moon_hollow import _draw  # noqa: E402
 from scene3d import Scene, noise2  # noqa: E402
 from space_giants import rocks  # noqa: E402
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../godot/assets/deep")
+TILT = 48.0                               # wound.gd TILT, core/cameras.gd DEEP
 X0, X1 = -1500.0, 1500.0
-V0, V1 = -1130.0, 1200.0                  # the picture, in the shader's units
+V0, V1 = -1130.0, 1400.0                  # the picture, in the shader's units
 C = 1.6
 TALL = 400.0
 Z0 = 260.0                                # the ships' plane above the bottom of the scene

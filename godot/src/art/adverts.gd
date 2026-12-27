@@ -603,6 +603,8 @@ static func _notice(o: Dictionary, w: int, h: int) -> Dictionary:
 				c.px[y * w + x] = int(inks()[col[3] if (x + y) / 4 % 2 == 0 else "black"])
 	var small := h < 60 or w < 50
 	var got := fit(c, str(o.line), Rect2i(3, b + 4, w - 6, h - b * 2 - 16), col[2], 1, 9 if small else 16, 4, "", false, true)
+	if got <= 0 and o.has("short"):          # a word wider than a small frame
+		got = fit(c, str(o.short), Rect2i(3, b + 4, w - 6, h - b * 2 - 16), col[2], 1, 9, 4, "", false, true)
 	fit(c, str(o.foot), Rect2i(3, b + 4 + got + 4, w - 6, h - b * 2 - got - 9), col[2], 1, 5 if small else 7, 3, "", true)
 	return c
 

@@ -45,6 +45,7 @@ vec3 melt(vec2 p, float k) {
 }
 
 vec3 sky(vec2 p) {
+	p.y *= 0.849;                                 // the low camera squashes the world, not the sky
 	vec2 cell = floor(p / 5.0);
 	float far = heap(p / 1700.0 + vec2(0.31 + t * 0.0006, 0.55));
 	float mid = heap(p.yx / 800.0 + vec2(far * 0.1, t * 0.0010));
@@ -76,7 +77,7 @@ void fragment() {
 	vec4 q = texture(geo, uv);
 	vec3 col;
 	// from up there it is a ball; down here its far side is past the screen
-	vec2 ball = (p - vec2(0.0, 395.0)) / vec2(1440.0, 770.0) / mix(1.0, 2.4, smoothstep(0.72, 1.0, near));
+	vec2 ball = (p - vec2(0.0, 438.0)) / vec2(1440.0, 880.0) / mix(1.0, 2.4, smoothstep(0.72, 1.0, near));
 	float limb = length(ball) + 0.03 * (heap(floor(p / 6.0) / 60.0) - 0.5) * step(near, 0.999);
 	if (limb > 1.0 || q.b < 0.002 || uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
 		col = sky(seen);
