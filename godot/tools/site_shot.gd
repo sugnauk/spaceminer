@@ -14,6 +14,8 @@ extends SceneTree
 ## after the breach, everyone inside stunned), relay, locker. A deserted
 ## station or a cave (clear, bounty) takes den (an animal den, site_beasts.gd;
 ## a seventh argument picks the animal, DEN_AT the frame it notices you).
+## SITE_PLACE=works (work_plans.gd) in the environment asks for one drawn place,
+## SITE_AT="x,y" stands you on that tile.
 const DEN_AT := 262
 var game: Node
 var frame := 0
@@ -41,6 +43,7 @@ func _initialize():
 	game = main if main.get("S") != null else main.get_child(0)
 func _process(_dt: float) -> bool:
 	frame += 1
+	RenderingServer.render_loop_enabled = frame > 280      # nothing drawn while it waits: needs --fixed-fps 60
 	var g = game
 	if frame == 40:
 		if g.ui.get("front") != null and g.ui.front != null:
@@ -70,6 +73,7 @@ func _process(_dt: float) -> bool:
 			m = gr.make_offer(false, "beam")
 			m.chamber = seed_n
 			m.wi = int(g.S.current)
+		load("res://src/stations/work_plans.gd").only = OS.get_environment("SITE_PLACE")
 		gr.st().active = m
 		gr.board()
 	if frame > 40 and frame < 200 and not hushed and spot in ["camera", "terminal", "lock"] and g.scenes.mode == "derelict" and g.scenes.mode_node != null:
@@ -111,6 +115,9 @@ func _process(_dt: float) -> bool:
 				a.cd = 9.0
 		else:
 			room.player.p = room.room_centre(int(spot))
+		if OS.get_environment("SITE_AT") != "":
+			var at := OS.get_environment("SITE_AT").split_floats(",")
+			room.player.p = room.clear_spot(Vector2(at[0], at[1]) * room.T)
 	if frame > 200 and frame < 290 and spot == "terminal" and g.scenes.mode_node != null:
 		var rm = g.scenes.mode_node
 		if not rm.sec.is_empty() and not (rm.sec.hack as Dictionary).is_empty():
