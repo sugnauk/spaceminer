@@ -1,10 +1,10 @@
 {
  "name": "vx_hh_md_home_0",
  "voxel": 1.5,
- "w": 114,
- "h": 70,
+ "w": 112,
+ "h": 64,
  "pad": 1,
- "depth": 69,
+ "depth": 73,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

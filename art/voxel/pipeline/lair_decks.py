@@ -24,7 +24,7 @@ import ship_interior as SI  # noqa: E402
 import station_hall as H  # noqa: E402
 import voxlib as V  # noqa: E402
 import walls as W  # noqa: E402
-from mother_decks import crate, done, line3, tube  # noqa: E402
+from deck_kit import crate, done, line3, tube  # noqa: E402
 
 M = V.M
 IRON = ["opt_iron2", "gunmetal2", "soot", "rust_streak", "opt_iron2"]

@@ -193,7 +193,7 @@ const CABIN := {
 	"bunk": [[POOL, Vector3(0, 14, 0), Vector2(34, 26), WARM, 0.3]],
 	"engine": [[THROB, Vector3(0, 12, 0), Vector2(70, 48), Color(0.45, 0.8, 1.0), 0.55], [HEAT, Vector3(0, 0, 16), Vector2(18, 24), Color.WHITE, 1.0]],
 }
-## The same for the decks of the motherships (vx_md_<fleet>_<piece>).
+## The same for the decks of the motherships (vx_md_<fleet>_<piece>, the Vharr's vx_hh_md_<piece>).
 const MOTHER := {
 	"holo": [[HOLO, Vector3(0, 20, 0), Vector2(110, 84), CYAN, 0.42]],
 	"war_table": [[HOLO, Vector3(0, 26, 0), Vector2(120, 92), CYAN, 0.42]],
@@ -257,12 +257,11 @@ static func table() -> Dictionary:
 		for w in load("res://src/stations/ship_layout.gd").MAKERS.values():
 			for k in CABIN:
 				_table["vx_sc_%s_%s" % [w, k]] = CABIN[k]
-		for w in ["concord", "rust", "vharr"]:
+		for w in ["concord", "rust"]:
 			for k in MOTHER:
 				_table["vx_md_%s_%s" % [w, k]] = MOTHER[k]
 		for k in MOTHER:
-			if k != "core":               # the Vharr's core has no twin in hive_halls.py
-				_table["vx_hh_md_" + k] = MOTHER[k]
+			_table["vx_hh_md_" + k] = MOTHER[k]
 		for k in WILD:
 			_table["vx_fl_" + k] = WILD[k]
 		for k in HOT:
