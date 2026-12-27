@@ -44,6 +44,7 @@ const KINDS := {
 	"maze": {"room": Vector2(232, 232), "solid": [], "reach": Vector3(120, 180, 125)},
 	"bath": {"room": Vector2(248, 184), "solid": [Rect2(-104, -56, 208, 114), Rect2(-60, -78, 120, 160)], "reach": Vector3(130, 200, 100)},
 	"pact": {"room": Vector2(216, 88), "solid": [Rect2(-96, -20, 34, 40), Rect2(58, -22, 40, 44), Rect2(-22, 10, 44, 30)], "reach": Vector3(120, 170, 70)},
+	"leviathan": {"room": Vector2(384, 168), "solid": [Rect2(-176, -56, 352, 112)], "reach": Vector3(200, 190, 90)},
 	"canary": {"room": Vector2(48, 48), "solid": [Rect2(-12, -8, 24, 16)], "reach": Vector3(40, 90, 30), "k": 0.9, "glow": Color(1.0, 0.86, 0.5)},
 	"shuttle": {"room": Vector2(204, 152), "solid": [Rect2(-86, -44, 172, 92), Rect2(-50, -62, 100, 126)], "reach": Vector3(110, 190, 80)},
 	"spire": {"room": Vector2(204, 164), "solid": [Rect2(-80, -44, 160, 90), Rect2(-54, -66, 108, 134)], "reach": Vector3(105, 200, 85)},
@@ -119,6 +120,7 @@ static func draw(v, a: Dictionary, lift: float, t: float, tint := NONE):
 		"maze": _maze(v, a.p, lift, t)
 		"bath": _bath(v, a.p, lift, t)
 		"pact": _pact(v, a.p, lift, t)
+		"leviathan": _leviathan(v, a.p, lift)
 		_:
 			if not Stations.draw(v, a, lift, t) and not Decks.draw(v, a, lift, t):
 				_still(v, a, lift, tint)
@@ -605,3 +607,17 @@ static func _pact(v, p: Vector2, lift: float, t: float):
 		var u := fposmod(t * 0.3 + i / 3.0, 1.0)
 		v.put("vx_wo_quench_puff", p + Vector2(10.0 + 4.0 * sin(t + i), 22.0), i, 0.28 * sin(u * PI), NONE, lift + 27.0 + 26.0 * u, p.y + 26.0)
 	v.add_light(p + Vector2(0, 50), lift + 60.0, 170.0, Color(1.0, 0.82, 0.55), 1.0)
+
+## The old Nebula leviathan's skeleton (art/voxel/pipeline/museum.py) on its bed
+## of sand, brass rope round it, lit from below at both ends.
+const BONES := ["rods_w", "rods_e", "far_fin", "fluke", "tail", "back", "ribs", "neck", "jaw", "skull", "antlers", "near_fin"]
+static func _leviathan(v, p: Vector2, lift: float):
+	const K := 1.25
+	for k in range(3):
+		var j: Dictionary = v.sprite("vx_mu_day_stage_%d" % k)
+		v.put("vx_mu_day_stage_%d" % k, p + Vector2(float(j.mid) * V * K, 0), 0.0, K, NONE, lift, p.y - 70.0)
+	for i in range(BONES.size()):
+		var j: Dictionary = v.sprite("vx_mu_bone_" + BONES[i])
+		v.put("vx_mu_bone_" + BONES[i], p + Vector2(float(j.mid[0]), -float(j.mid[1])) * V * K, 0.0, K, NONE, lift + 5.0 * V * K, p.y + 30.0 + i * 0.02)
+	for s in [-1.0, 1.0]:
+		v.add_light(p + Vector2(95.0 * s, 50), lift + 40.0, 170.0, Color(1.0, 0.9, 0.76), 0.6)
