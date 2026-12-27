@@ -3016,6 +3016,124 @@
     "time": 60
    },
    {
+    "key": "hide_stone_helmet",
+    "kind": "hide",
+    "item": "suit:helmet:stoneray",
+    "n": 1,
+    "ref": 0,
+    "name": "Stone stingray helmet",
+    "desc": "Never sold. A light Mk III helm, grey as the rock a Stone stingray lies under.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "sr_scoop": 1,
+     "sr_spark": 1,
+     "wingskin": 2
+    },
+    "time": 60
+   },
+   {
+    "key": "hide_stone_torso",
+    "kind": "hide",
+    "item": "suit:torso:stoneray",
+    "n": 1,
+    "ref": 0,
+    "name": "Stone stingray core",
+    "desc": "Never sold. A light Mk III coat with a Stone stingray's wings for a cloak. Break both its wings for the veins.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "sr_vein": 2,
+     "sr_spark": 1,
+     "wingskin": 4
+    },
+    "time": 90
+   },
+   {
+    "key": "hide_stone_legs",
+    "kind": "hide",
+    "item": "suit:legs:stoneray",
+    "n": 1,
+    "ref": 0,
+    "name": "Stone stingray legs",
+    "desc": "Never sold. Light Mk III leggings, strung with a Stone stingray's sting.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "sr_sting": 1,
+     "wingskin": 2
+    },
+    "time": 60
+   },
+   {
+    "key": "hide_eagle_helmet",
+    "kind": "hide",
+    "item": "suit:helmet:eagleray",
+    "n": 1,
+    "ref": 0,
+    "name": "Spotted eagle ray helmet",
+    "desc": "Never sold. A light Mk III helm, near black, with a pale edge to it.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "sr_scoop": 1,
+     "sr_spark": 1,
+     "wingskin": 2
+    },
+    "time": 60
+   },
+   {
+    "key": "hide_eagle_torso",
+    "kind": "hide",
+    "item": "suit:torso:eagleray",
+    "n": 1,
+    "ref": 0,
+    "name": "Spotted eagle ray core",
+    "desc": "Never sold. A light Mk III coat with a Spotted eagle ray's wings for a cloak. Break both its wings for the veins.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "sr_vein": 2,
+     "sr_spark": 1,
+     "wingskin": 4
+    },
+    "time": 90
+   },
+   {
+    "key": "hide_eagle_legs",
+    "kind": "hide",
+    "item": "suit:legs:eagleray",
+    "n": 1,
+    "ref": 0,
+    "name": "Spotted eagle ray legs",
+    "desc": "Never sold. Light Mk III leggings, strung with a Spotted eagle ray's sting.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "sr_sting": 1,
+     "wingskin": 2
+    },
+    "time": 60
+   },
+   {
     "key": "meal_huntroast",
     "kind": "meal",
     "food": "huntroast",

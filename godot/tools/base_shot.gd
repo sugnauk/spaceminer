@@ -9,6 +9,7 @@ extends SceneTree
 ## quarters: kitchen, bed, lounge), armoury (the west wing's gun walls, suit
 ## pods and plinth; armoury_full: every slot fitted, the range bought, a head of each giant beast;
 ## trophies_left, trophies_right: the same, close to the giants' figures at that end),
+## common, common_left, common_right (the common room with a figure of each giant of space),
 ## workshop (the east wing: upgrade bay, bench, paint bay, a rack), paint
 ## (the paint and mods bay's booth), south (the quarters' wing grown: garden,
 ## lounge, crew deck, observation deck), lounge / garden / crew (one of those
@@ -78,7 +79,7 @@ func furnish(g, id: int):
 
 func _process(_dt: float) -> bool:
 	frame += 1
-	if what in ["armoury_full", "trophies_left", "trophies_right"]:
+	if what in ["armoury_full", "trophies_left", "trophies_right", "common", "common_left", "common_right"]:
 		RenderingServer.render_loop_enabled = frame > 124      # nothing to see before; software drawing is slow
 	var g = game
 	if frame == 40:
@@ -106,6 +107,10 @@ func _process(_dt: float) -> bool:
 			g.home.st().arm = {"wall": 4, "pod": 4}
 			for k in ["rifle", "smg", "revolver", "machpistol", "pistol", "rifle", "smg", "revolver", "pistol"]:
 				g.home.guns().append({"key": k})
+		if what.begins_with("common"):
+			for k in g.dhunts.BEASTS:
+				g.dhunts.st().kills[k] = 1
+				g.dhunts.st().heads.append({"kind": k, "t": 1.7981e9, "wi": 0, "tier": 5 if k in ["wound", "storm"] else 4})
 		if what in ["workshop", "paint"]:
 			# the east wing grown: the paint and mods bay and a rack
 			g.S.credits = 1e6
@@ -154,6 +159,8 @@ func _process(_dt: float) -> bool:
 				node.player.p = node.at(node.first_room("workshop"), 8.0, 6.6)
 			"paint":
 				node.player.p = node.at(node.first_room("paint"), 2.2, 2.0)
+			"common", "common_left", "common_right":
+				node.player.p = node.at(node.first_room("common"), {"common_left": 7.0, "common_right": 15.0}.get(what, 13.6), 4.4)
 			"armoury", "armoury_full", "trophies_left", "trophies_right":
 				var ar: Dictionary = node.first_room("armoury")
 				node.player.p = node.at(ar, {"trophies_left": 7.4, "trophies_right": 13.2}.get(what, 11.0), 6.6 if what.begins_with("trophies") else 4.6)
@@ -217,7 +224,7 @@ func _process(_dt: float) -> bool:
 	if frame == 62 and what == "glide":
 		node = g.exchange.node
 	if frame >= 60 and node != null and is_instance_valid(node):
-		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8, "quarters": 0.9, "decor": 0.8, "decor_on": 0.8, "armoury": 0.75, "workshop": 0.55, "paint": 1.0, "south": 0.42, "obs": 1.0, "lounge": 0.9, "garden": 0.9, "crew": 0.9, "armoury_full": 0.5, "trophies_left": 1.0, "trophies_right": 1.0, "sleep": 0.9, "deck": 0.8, "outside": 0.8, "seat": 0.8, "launch": 0.4, "cargo": 0.55, "cargo_move": 0.45, "cargo_panel": 0.6}.get(what, 0.6)
+		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8, "quarters": 0.9, "decor": 0.8, "decor_on": 0.8, "armoury": 0.75, "workshop": 0.55, "paint": 1.0, "south": 0.42, "obs": 1.0, "lounge": 0.9, "garden": 0.9, "crew": 0.9, "armoury_full": 0.5, "trophies_left": 1.0, "trophies_right": 1.0, "common": 0.5, "common_left": 0.9, "common_right": 0.9, "sleep": 0.9, "deck": 0.8, "outside": 0.8, "seat": 0.8, "launch": 0.4, "cargo": 0.55, "cargo_move": 0.45, "cargo_panel": 0.6}.get(what, 0.6)
 		if what == "launch" and frame == 61:
 			node.start_launch()
 		if what == "launch" and node.launch > 0.3:
@@ -246,6 +253,8 @@ func _process(_dt: float) -> bool:
 			node.cam = node.at(node.first_room("paint"), 5.0, 3.6)
 		if what in ["armoury_full", "trophies_left", "trophies_right"]:
 			node.cam = node.at(node.first_room("armoury"), {"trophies_left": 4.0, "trophies_right": 23.0}.get(what, 0.0), 3.6)
+		if what.begins_with("common"):
+			node.cam = node.at(node.first_room("common"), {"common_left": 5.0, "common_right": 17.0}.get(what, 11.0), 3.8)
 		if what in ["quarters", "sleep", "decor", "decor_on"]:
 			node.cam = node.at(node.first_room("quarters"), 5.0, 3.6)
 		if what.begins_with("cargo"):

@@ -342,6 +342,59 @@ func _figure_air(v, p: Vector2, top: float, u: float, kind: String, order: float
 				var a := t * (0.35 + 0.2 * _toss(i, 7)) + i * 1.9
 				if sin(t * 1.3 + i * 2.3) > -0.35:
 					bit.call("firefly", Vector3(8 + 10 * sin(a), 10 + 4 * cos(a * 1.3), 10 + 3 * sin(a * 0.7 + i)), 0.6)
+		"moon":                                            # dust off the plain, that takes its time to come down
+			for i in range(12):
+				var k := fposmod(t * (0.05 + 0.03 * _toss(i, 1)) + _toss(i, 2), 1.0)
+				bit.call("snow", Vector3(-20 + 40 * _toss(i, 3) + 3.0 * k, -12 + 27 * _toss(i, 4), 8.0 + 34.0 * k * (1.0 - k)), 0.4)
+		"nebula":                                          # cloud going by, and the lamps of small things in it
+			for i in range(5):
+				var k := fposmod(t * 0.025 + i / 5.0, 1.0)
+				bit.call("mist%d" % [0, 1, 2, 1, 0][int(k * 4.99)], Vector3(lerpf(-21, 21, k), [14.0, -10.0, 9.0][i % 3], 11.0 + sin(t * 0.4 + i)), 1.1)
+			for i in range(6):
+				var a := t * (0.2 + 0.15 * _toss(i, 7)) + i * 2.1
+				if sin(t * 1.1 + i * 2.3) > -0.3:
+					bit.call("firefly", Vector3(19 * sin(a), 13 * cos(a * 1.3), 13 + 4 * sin(a * 0.7 + i)), 0.6)
+		"ring":                                            # chips of ice, all going round the same way
+			for i in range(18):
+				var a := t * (0.16 + 0.05 * _toss(i, 1)) + TAU * _toss(i, 2)
+				var far := 0.75 + 0.35 * _toss(i, 3)
+				bit.call("snow", Vector3(cos(a) * 21.0 * far, sin(a) * 14.5 * far, 11.0 + 10.0 * _toss(i, 4)), 0.4 + 0.5 * _toss(i, 5))
+		"storm":                                           # the storm going round, and lightning up out of its eye
+			for i in range(6):
+				var a := t * 0.22 + TAU * i / 6.0
+				bit.call("mist%d" % (i % 3), Vector3(cos(a) * 17.0, sin(a) * 11.5, 10.0 + sin(t * 0.5 + i)), 1.0)
+			var n := floori(t / 5.0)
+			var s := t - n * 5.0 - 3.6 * _toss(n, 6)
+			if s > 0.0 and s < 0.32:
+				bit.call("bolt%d" % (n % 2), Vector3(-8.0 + 16.0 * _toss(n, 7), 7.0, 6), 0.8, 0.3)
+				v.add_light(p + Vector2(0, 8) * u, top + 14.0 * u, 80.0, Color(0.6, 0.85, 1.0), 1.7 * (1.0 - s / 0.32))
+		"hole":                                            # what it pulls in, faster the nearer it gets
+			for i in range(14):
+				var k := fposmod(t * (0.10 + 0.04 * _toss(i, 1)) + _toss(i, 2), 1.0)
+				var a := TAU * _toss(i, 3) + 7.0 * k * k
+				var r := lerpf(16.0, 3.0, k * k)
+				bit.call("snow", Vector3(cos(a) * r * 1.36, 1.0 + sin(a) * r, lerpf(9.0, 4.0, k * k)), 0.5 * (1.0 - 0.5 * k), 0.4)
+			v.add_light(p + Vector2(0, 2) * u, top + 8.0 * u, 60.0, Color(0.3, 0.85, 1.0), 0.8 + 0.1 * sin(t * 1.7))
+		"sun":                                             # sparks off the star, and its light
+			for i in range(12):
+				var k := fposmod(t * (0.16 + 0.08 * _toss(i, 1)) + _toss(i, 2), 1.0)
+				bit.call("ember", Vector3(-20 + 40 * _toss(i, 3) + 3.0 * sin(t + i * 2.0) * k, -10 + 24 * _toss(i, 4), 9.0 + 24.0 * k), 0.6 if k < 0.6 else 0.4)
+			v.add_light(p + Vector2(0, 8) * u, top + 10.0 * u, 90.0, Color(1.0, 0.6, 0.2), 1.0 + 0.1 * sin(t * 1.3) + 0.05 * sin(t * 4.1))
+		"grave":                                           # smoke that still comes off a wreck, and a cable that shorts
+			for i in range(4):
+				var k := fposmod(t * 0.11 + i / 4.0, 1.0)
+				bit.call("smoke%d" % int(k * 2.99), Vector3(17.0 + 3.0 * k, 1.0 + sin(i * 2.4) * k, 10 + 15 * k), 0.5)
+			for i in range(5):
+				var k := fposmod(t * 1.1 + _toss(i, 2) * 0.3, 1.0)
+				if fposmod(t * 0.27, 1.0) < 0.35:
+					bit.call("ember", Vector3(-13.0 + 7.0 * (_toss(i, 3) - 0.5) * k, 9.0 + 3.0 * k, 10.0 + 9.0 * k * (1.0 - k)), 0.4)
+			v.add_light(p + Vector2(0, 4) * u, top + 26.0 * u, 60.0, Color(1.0, 0.25, 0.18), 0.7 + 0.15 * sin(t * 2.6))
+		"wound":                                           # sparks up out of the cracks
+			for i in range(10):
+				var k := fposmod(t * (0.2 + 0.1 * _toss(i, 1)) + _toss(i, 2), 1.0)
+				if k < 0.9:
+					bit.call("ember", Vector3(-15 + 30 * _toss(i, 3) + 2.0 * sin(i * 2.1 + t) * k, 4 + 11 * _toss(i, 4), 7.0 + 17.0 * k), 0.6 if k < 0.6 else 0.4)
+			v.add_light(p + Vector2(0, 9) * u, top + 10.0 * u, 64.0, Color(1.0, 0.55, 0.16), 0.9 + 0.12 * sin(t * 1.9) + 0.06 * sin(t * 4.7))
 
 ## A number from 0 to 1 that is always the same for i and salt.
 static func _toss(i: int, salt: int) -> float:

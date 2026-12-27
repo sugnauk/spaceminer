@@ -1336,6 +1336,10 @@ func build_quarters(r: Dictionary):
 ## corner, the seats drawn up round the hearth, and to the east a game table
 ## with a drinks machine near it. The range's door (columns 3 to 6) and
 ## the quarters' (rows 2 to 5) stay clear.
+## Clear of every wall's archway: columns 3 to 6 and 15 to 18, rows 2 to 5.
+const DEEP_AT := [Vector2(8.15, 0.95), Vector2(12.8, 0.95), Vector2(20.3, 0.95), Vector2(10.7, 6.95), Vector2(8.25, 6.95), Vector2(13.15, 6.95), Vector2(20.3, 6.8), Vector2(1.6, 6.9)]
+const DEEP_I := 100               # their station's number, past the armoury's
+var deep_spots: Array = []        # [pos, order, deep_hunts.gd head]
 func build_common(r: Dictionary):
 	var rs := int(r.slot)
 	for x in [2.2, 4.4]:
@@ -1354,12 +1358,20 @@ func build_common(r: Dictionary):
 	add_piece("vx_at_side", at(r, 12.4, 4.7), rs)
 	cosy.append([at(r, 10.5, 4.0), T * 2.8, InteriorLight.WARM, 0.9])
 	# a game and a drink
-	add_piece("vx_bh_drinks", at(r, 13.4, 0.6), rs)
+	add_piece("vx_bh_drinks", at(r, 14.55, 0.6), rs)
 	add_prop("vx_at_art", at(r, 20.4, 0.05), rs, 0.0, Vector2.ZERO, 16.0)
 	add_prop("vx_at_rug", at(r, 17.4, 6.1), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 17.4, 6.1).y)
 	add_piece(CardTable.TABLE, at(r, 17.4, 6.0), rs)
 	add_station(CardTable.KEY, at(r, 17.4, 7.1), r, CardTable.PROMPT)
 	cosy.append([at(r, 17.4, 4.6), T * 2.2, InteriorLight.WARM, 0.7])
+	# the giants of space you killed, each a toy figure (deep_hunts.gd heads()), as the armoury has those of the planets
+	deep_spots = []
+	var heads: Array = g.dhunts.heads()
+	for k in range(mini(heads.size(), DEEP_AT.size())):
+		var wp := at(r, DEEP_AT[k].x, DEEP_AT[k].y)
+		deep_spots.append([wp, wp.y, heads[k]])
+		solids.append(Rect2(wp - Vector2(28, 19), Vector2(56, 38)))
+		add_station("giant_head", wp + Vector2(0, 24 if DEEP_AT[k].y < 4.0 else -24), r, "%s: %s" % [g.dhunts.name_of(str(heads[k].kind)), g.dhunts.about_head(heads[k])], DEEP_I + k)
 	dress(r)
 
 ## One floor tile, by room kind: plating, a carpet in the room's colour,
@@ -2390,6 +2402,10 @@ func draw_room(v):
 ## The hall of armour: a gun in each bay of the walls, a suit standing in
 ## each pod, your drawn gun as a hologram over the plinth.
 func draw_armoury(v):
+	for k in range(deep_spots.size()):
+		var ds: Array = deep_spots[k]
+		if visible_at(ds[0], 90.0, 90.0):
+			g.giants.draw_figure(v, ds[0], depth.rise(ds[0]), str(ds[2].kind), ds[1], near != null and str(near.kind) == "giant_head" and int(near.get("i", -1)) == DEEP_I + k, int(ds[2].get("tier", 0)) >= 5, t)
 	if arm_walls.is_empty() and stand_spots.is_empty() and head_spots.is_empty():
 		return
 	if arm_art != null and visible_at(arm_art, 60.0, 30.0):
