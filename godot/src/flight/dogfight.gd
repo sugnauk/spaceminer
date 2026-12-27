@@ -196,7 +196,7 @@ func in_fight() -> bool:
 
 ## Angle the nose should turn to in a fight, or null to fly as normal.
 func want_face():
-	if not in_fight() and not g.life.hunting() and not g.drifter.takes():
+	if not in_fight() and not g.life.hunting() and not g.drifter.takes() and not g.gentle.hunting():
 		return null
 	if face_at != null:
 		return ((face_at as Vector2) - g.S.player).angle()
@@ -206,6 +206,8 @@ func want_face():
 			return (pip(t) - g.S.player).angle()
 		if not g.life.target.is_empty():
 			return (pip(g.life.target) - g.S.player).angle()     # hunting
+		if g.gentle.hunting():
+			return (g.gentle.middle(g.gentle.quarry) - g.S.player).angle()
 	return null
 
 ## A tap of the afterburner in a fight: a sideways throw in the steer
@@ -488,7 +490,7 @@ func step_bolts(wi: int, ws: Array, dt: float):
 					hit = true
 					player_hit(wi, s, b_dmg[i], skin(s, a, b), KINDS[b_kind[i]])
 					break
-			if not hit and (g.life.struck(a, b, b_dmg[i]) or g.drifter.struck(a, b, b_dmg[i])):
+			if not hit and (g.life.struck(a, b, b_dmg[i]) or g.drifter.struck(a, b, b_dmg[i]) or g.gentle.struck(a, b, b_dmg[i])):
 				hit = true
 		elif not g.combat.flag_down() and not g.pilot.claim_pending():
 			if crosses_me(a, b):

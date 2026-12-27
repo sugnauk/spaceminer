@@ -70,6 +70,8 @@ func fresh():
 	g.life.clear()
 	g.flutter.clear()
 	g.drifter.clear()
+	g.gentle.clear()
+	g.gentle.rng.seed = 5533
 	g.bhunts.rng.seed = 2929      # the big hunt: who turns up in the wild, what Hedda says
 	g.runs.rng.seed = 7273        # linked runs: their contacts, places and guards
 	g.smuggling.rng.seed = 6565   # bribes and contact runs
