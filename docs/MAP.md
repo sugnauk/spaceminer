@@ -468,6 +468,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - personal (gun carry; ready-made heads `HEADS`; face, hair and hat models come from `faces.py` in the voxel pipeline)
 - ground
 - gait
+- glide (the assault walk with the gun up: where the feet and hips go, no drawing)
 - tumble (the dodge roll: a person's whole stack of models turned over)
 - rolls (what the dodge roll does: safe time, getting up, armour weight, clean rolls that pay, heavy rolls that knock people down)
 - acts (action poses and voxel effects on foot: loot, free, hack, cut, mine, heal, fight)
