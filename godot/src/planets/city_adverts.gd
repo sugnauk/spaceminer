@@ -471,8 +471,8 @@ static func put(sc):
 				sc.props.append([WallPaint.floor_paint(picks.graf_cells(WallPaint.FRONT)), a.p, 0.0, 1.0, 0, Vector2.ZERO, a.order, 0.0])
 				continue
 			var b: Dictionary = picks.graf_wall(a.room)
-			for q in b.get("parts", []):
-				sc.props.append([q.name, a.p + q.off, 0.0, 1.0, 0, Vector2.ZERO, a.order + q.off.y * 0.1, float(a.z) + q.lift + (float(a.room.y) - float(b.tall)) * 0.35])
+			for q in WallPaint.wall(b.pic) if not b.is_empty() else []:
+				sc.props.append([q.name, a.p + q.off, 0.0, 1.0, 0, Vector2.ZERO, a.order + q.over, float(a.z) + q.lift + (float(a.room.y) - float(b.tall)) * 0.35])
 			continue
 		if a.kind == "art":
 			var b: Dictionary = picks.art(a.p, a.what, a.room)
