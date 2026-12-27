@@ -509,6 +509,38 @@ def foot_of(f, x, y):
     return float(f.top[int((x + f.half[0]) / CELL), int((y + f.half[1]) / CELL), 0])
 
 
+def stag(pose):
+    """A rise in its meadow, thick with flowers, and one of the old trees behind it. Its colours are its own book's, so
+    the country is made of those and the common ones."""
+    f = Figure(0.142, (112, 92, 84), (4, 0), 7.6)
+    f.pose(pose)
+    X, Y, Z = f.grid()
+
+    def rise(x, y, n, q):
+        return 6.6 + 0.9 * n + 0.5 * (q > 0.6) + bump(x, y, (0, 0), 1.0, 9) + bump(x, y, (-19, -12), 4.4, 7) + bump(x, y, (20, -13), 2.4, 6) + bump(x, y, (18, 13), 1.6, 5)
+    f.land(rise, ("st_c1", "st_v0", "st_c2"), ((1.6, "st_c0", "st_v0"), (4.0, "st_v0", "st_c0"), (99, "st_c0", "st_v1")), 81)
+    foot = float(f.top[int((-18.6 + f.half[0]) / CELL), int((-12.5 + f.half[1]) / CELL), 0]) - 0.5
+    f.spike(-18.6, -12.5, 17, 3.0, ("st_v1", "st_v2", "st_v0"), 170, (0.04, 0), foot, 2.6)
+    rng = np.random.default_rng(83)
+    for k in range(26):                                      # blossom hanging in tassels
+        a, r = rng.uniform(0, math.tau), rng.uniform(1.0, 6.0)
+        x, y, z, L = -18.0 + math.cos(a) * r, -12.4 + math.sin(a) * r * 0.7, foot + rng.uniform(15, 20) - r * 0.4, rng.uniform(3, 8)
+        d = np.hypot(X - x, Y - y)
+        on = (d < 1.0 * np.clip((Z - z + L) / 2.0, 0, 1)) & (Z < z) & (Z > z - L) & (f.edge < -0.2) & (f.g == 0)
+        f.g[on] = V.M[("st_v3", "st_rose", "st_b2")[k % 3]]
+        f.g[on & (Z < z - L * 0.6)] = V.M["st_b3"]
+    for k in range(230):                                     # and the flowers: a stalk and a head, in drifts
+        x, y = rng.uniform(-23, 23), rng.uniform(-16, 16)
+        i, j = int((x + f.half[0]) / CELL), int((y + f.half[1]) / CELL)
+        if f.edge[i, j, 0] > -0.8:
+            continue
+        z, h = float(f.top[i, j, 0]), rng.uniform(1.0, 2.8)
+        c = (("st_b4", "st_g4"), ("st_v3", "st_b2"), ("st_rose", "st_v3"), ("st_c5", "st_c7"))[int(2 + 2 * math.sin(x * 0.23 + 1.3 * math.sin(y * 0.3))) % 4]
+        f.fill((np.hypot(X - x, Y - y) < 0.3) & (Z >= z - 0.6) & (Z < z + h), "st_c4")
+        f.fill(np.sqrt((X - x) ** 2 + (Y - y) ** 2 + ((Z - z - h) * 1.3) ** 2) < rng.uniform(0.55, 1.0), c[k % 2])
+    return f.done()
+
+
 def moon(pose):
     """The Moon worm out of its own moon: a grey plain of craters, the hole it
     broke, and the blue crystals it eats, that go on down in the cut sides."""
@@ -815,7 +847,7 @@ def bits(name):
 
 
 BITS = ["snow", "sand", "ember", "leaf", "firefly", "smoke0", "smoke1", "smoke2", "mist0", "mist1", "mist2", "bird0", "bird1", "bolt0", "bolt1"]
-FIGURES = {"kraken": kraken, "worm": worm, "hill": hill, "ray": ray, "spotted": spotted, "crab": crab, "stilt": stilt,
+FIGURES = {"kraken": kraken, "worm": worm, "hill": hill, "ray": ray, "spotted": spotted, "crab": crab, "stilt": stilt, "stag": stag,
            "moon": moon, "nebula": nebula, "ring": ring, "storm": storm, "hole": hole, "sun": sun, "grave": grave, "wound": wound}
 
 

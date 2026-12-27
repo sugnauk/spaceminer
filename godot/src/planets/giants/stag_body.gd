@@ -8,7 +8,9 @@ extends RefCounted
 ## The body's own space: x its front, y its right, z up, in heights of its shoulder.
 ## Pose (o): at, yaw, gait (how far it has walked, in strides), stride (0 standing .. 1 at
 ## full gallop), charge (0..1: antlers down), rake (0..1 a forefoot scraping), nod, turn (its
-## head to its right, radians), lit (antlers 0..1), spots (0..1).
+## head to its right, radians), lit (antlers 0..1), spots (0..1), lie (0..1: legs folded under
+## it), tilt (its face up, radians), lost (1 or -1: the palm of that antler is gone), up (how far off the
+## ground it is), gold {part of PARTS: 0..1, how strongly it glows as something to shoot at}.
 
 const Limbs := preload("res://src/art/limbs.gd")
 const Voxel := preload("res://src/art/voxel.gd")
@@ -27,6 +29,7 @@ const BLOCK := 1.5                # one of its blocks, world units
 const LEAN := 0.9076              # the antlers lie back this far from its brow (52 degrees)
 const PHASE := [0.0, 0.14, 0.52, 0.64]       # when each foot lands at a gallop: fore right, fore left, hind right, hind left
 const WALK := [0.0, 0.5, 0.75, 0.25]
+const PARTS := {"head": "brow", "horn_in": "brow", "neck": "ruff", "trunk_f": "ruff", "trunk_r": "flank", "trunk_m": "flank", "thigh": "flank"}
 const GROUND := 0.075             # its fetlock over the ground, standing
 const COL0 := 192                 # the first of a book's colours in the palette
 const GLOW := 20                  # its antlers' rows in the "stag" book, 7; then the spots', 4
@@ -143,9 +146,10 @@ static func pose(q: Dictionary) -> Dictionary:
 	var run := smoothstep(0.35, 0.8, stride)
 	var up := run * 0.045 * sin(TAU * (gait + 0.10)) + 0.004 * sin(t * 1.5)
 	var tip := -0.10 * ch * (1.0 - run) + run * 0.10 * cos(TAU * (gait + 0.05))      # nose up
-	var hips := Vector3(-0.40, 0, 0.76)
+	var lie: float = q.get("lie", 0.0)
+	var hips := Vector3(-0.40, 0, 0.76 - 0.43 * lie)
 	var body := Basis(Vector3(cos(tip), 0, sin(tip)), Vector3(0, 1, 0), Vector3(-sin(tip), 0, cos(tip)))
-	var to := func(p: Vector3) -> Vector3: return hips + body * (p - hips) + Vector3(0, 0, up)
+	var to := func(p: Vector3) -> Vector3: return hips + body * (p - Vector3(-0.40, 0, 0.76)) + Vector3(0, 0, up)
 	var all: Array = []
 	for k in ["r", "m", "f"]:
 		all.append(["trunk_" + k, to.call(Vector3.ZERO), body, 0.0])
@@ -163,6 +167,9 @@ static func pose(q: Dictionary) -> Dictionary:
 				ft = ft.lerp(Vector3(0.36 + 0.13 * r, 0.12 * g, 0.21 + 0.10 * r), rake)
 				toe = -0.9 * rake
 			toe -= s.y * 4.5
+			if lie > 0.0:
+				ft = ft.lerp(Vector3(0.20, 0.13 * g, 0.045), lie)
+				toe -= 1.5 * lie
 			var kn := bend(el, ft, ARM, CANNON, Vector3(1, 0, 0.1))
 			if (ft - el).length() > ARM + CANNON:
 				ft = el + (ft - el).normalized() * (ARM + CANNON) * 0.999
@@ -174,6 +181,8 @@ static func pose(q: Dictionary) -> Dictionary:
 			var hip: Vector3 = to.call(Vector3(-0.36, 0.092 * g, 0.76))
 			var ft := Vector3(-0.425 - 0.05 * g * (1.0 - run) + s.x, 0.125 * g, GROUND + 0.017 + s.y)
 			toe = -s.y * 4.0
+			if lie > 0.0:
+				ft = ft.lerp(Vector3(-0.20, 0.20 * g, 0.045), lie)
 			var st: Vector3 = hip + Vector3(0.125 + 0.16 * s.x, 0.045 * g, -0.195 + 0.05 * absf(s.x) + 0.25 * s.y).normalized() * THIGH
 			if (ft - st).length() > (SHANK + HOCK) * 0.985:
 				ft = st + (ft - st).normalized() * (SHANK + HOCK) * 0.985
@@ -191,7 +200,7 @@ static func pose(q: Dictionary) -> Dictionary:
 	var along := Vector3(cos(rise) * cos(turn * 0.6), cos(rise) * sin(turn * 0.6), sin(rise))
 	var poll := base + along * NECK
 	all.append(["neck", base, Limbs.aim(along), 0.0])
-	var pitch := deg_to_rad(lerpf(-30.0, -36.0, ch)) - nod * 0.6
+	var pitch := deg_to_rad(lerpf(-30.0, -36.0, ch)) - nod * 0.6 + float(q.get("tilt", 0.0))
 	var hd := axes(turn, pitch)
 	all.append(["head", poll, hd, 0.0])
 	var root := poll + hd * Vector3(-0.005, 0, 0.035)
@@ -215,8 +224,11 @@ const MIDS := {"trunk_r": Vector3(-0.42, 0, 0.78), "trunk_m": Vector3(-0.05, 0, 
 func _paint(v):
 	var j := pose(o)
 	var way := axes(float(o.yaw))
+	var gold: Dictionary = o.get("gold", {})
 	for x in j.parts:
 		var n: String = x[0]
+		if n == "horn_out" and float(x[3]) == float(o.get("lost", 0.0)):
+			continue
 		var s = v.sprite(N + n)
 		if s == null:
 			continue
@@ -228,7 +240,15 @@ func _paint(v):
 		var order: float = m.y * v.view_tan + m.z                          # how near the camera
 		if n in ["arm", "thigh"]:
 			order += (way * Vector3(0, float(x[3]), 0)).y * 60.0 - 14.0      # outside the ribs, or behind them
+		v.gild = float(gold.get(PARTS.get(n, ""), 0.0))
 		v.put_limb(N + n, at, w, roots[n], 1.0, float(o.get("flash", 0.0)), order, 0.0)
+
+## Nobody sees it: its pictures wait.
+func rest(on: bool):
+	var m := SubViewport.UPDATE_DISABLED if on else SubViewport.UPDATE_ALWAYS
+	if bare.render_target_update_mode != m:
+		bare.render_target_update_mode = m
+		done.render_target_update_mode = m
 
 ## Puts it into the scene. Its feet part the flowers, its light falls on them.
 func draw(v):
@@ -268,16 +288,18 @@ func draw(v):
 	if sc.meadow != null:
 		for x in [-0.36, 0.22]:                       # its shade, longer than it is wide
 			var under := world(o, Vector3(x, 0, 0))
-			sc.meadow.shades.append([Vector2(under.x, under.y - 4.0), 125.0, 0.42])
+			sc.meadow.shades.append([Vector2(under.x, under.y - 4.0), 125.0, 0.42 * (1.0 - 0.5 * clampf(float(o.get("up", 0.0)) / 90.0, 0.0, 1.0))])
 		for i in range(4):
 			var f: Vector3 = j.feet[i]
-			if f.z < 0.16:
+			if f.z < 0.16 and float(o.get("up", 0.0)) < 8.0:
 				var p := world(o, f)
 				sc.meadow.tread("stag%d" % i, Vector2(p.x, p.y), 21.0, p.y < at.y - 4.0)
 	v.add_light(Vector2(at.x, at.y), 60.0, 210.0, Color(0.50, 0.56, 1.0), 0.14 + 0.22 * spots)
 	tips = []
-	for e in j.ends:
-		var p := world(o, e)
+	for i in range(2):
+		var p := world(o, j.ends[i])
 		tips.append(p)
+		if float(o.get("lost", 0.0)) == (1.0 if i == 0 else -1.0):
+			continue
 		if lit > 0.02:
 			v.add_light(Vector2(p.x, p.y), p.z * 0.6, 250.0, PALE, 0.62 * lit)

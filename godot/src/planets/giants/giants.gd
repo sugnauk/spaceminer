@@ -114,6 +114,22 @@ const KINDS := {
 			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.46, 0.80], "say": ""}],
 		"bait": "vx_gb_stilt_knock", "bait_say": "The knocker beats like another one walking. Get clear of it, and watch the trees",
 		"parts": {"legs": "sw_shank", "points": "sw_point", "face": "sw_burl"}, "always": "sw_amber", "trophy": "vx_gb_stilt_point"},
+	"stag": {"name": "Lantern stag", "biomes": ["glowwild"], "tier": 3, "cuts": [0.6, 0.25], "den": "meadow", "zoom": 0.55, "pan": 380.0, "lair": [0.5, 0.17],
+		"names": ["The Pale Lantern", "Old Evensong", "The Meadow King", "Candlewick", "Grandfather Dusk", "The Last Light", "Long Vesper"],
+		"desc": "%s, a Lantern stag, has run down everyone who set foot in the flowers at %s on %s. It is three times your height and faster than your buggy. Track it, call it out and kill it",
+		"slabs": [[0.15, 0.48], [0.32, 0.74], [0.35, 0.36], [0.65, 0.40], [0.70, 0.76], [0.87, 0.50]],
+		"rumour": "People go to %s on %s to see the flowers, and some of them come back in a hurry. They talk about a light between the trees that turns to look at you. They call it %s. It's a wide open field with nowhere to hide",
+		"tip": "Its antlers light up before it runs, and a great old tree will catch them",
+		"signs": [
+			{"key": "run", "label": "Look at the hoofprints", "at": [0.24, 0.60], "model": "vx_gb_stag_tracks", "k": 1.0, "a": 0.1, "say": "Four strides between here and the trees, and dug in deep before the first. You know how it stands before it runs now: more warning"},
+			{"key": "rub", "label": "Look at the scraped tree", "at": [0.80, 0.62], "model": "vx_gb_stag_rub", "k": 1.0, "a": 0.0, "say": "It has rubbed its brow on this until both of them bled. That brow is half open already"},
+			{"key": "tree", "label": "Look at the broken trunk", "at": [0.5, 0.27], "model": "vx_gb_stag_snag", "k": 1.0, "a": 0.0, "say": "The end of an antler is still in it, and the ground is trodden to mud all round. It pulled for a long time: a tree will hold it for longer than you'd think"}],
+		"baits": [
+			{"key": "trees", "label": "Between the old trees: something to put behind you", "at": [0.5, 0.52], "say": ""},
+			{"key": "open", "label": "Out in the flowers: room to run", "at": [0.24, 0.42], "say": ""},
+			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.46, 0.80], "say": ""}],
+		"bait": "vx_gb_stag_rattle", "bait_say": "The antlers knock like a rival's. Get clear of them, and listen",
+		"parts": {"brow": "gs_brow", "flank": "gs_hide", "ruff": "gs_ruff", "antler": "gs_palm"}, "always": "gs_light", "trophy": "vx_gb_stag_horn_out"},
 }
 ## Cousins of a kind: what is not the same as in its row. A hunt says which it
 ## has in terms.form; about() is what to ask, never KINDS, once there is a hunt.
@@ -351,6 +367,14 @@ func _figure_air(v, p: Vector2, top: float, u: float, kind: String, order: float
 				var a := t * (0.35 + 0.2 * _toss(i, 7)) + i * 1.9
 				if sin(t * 1.3 + i * 2.3) > -0.35:
 					bit.call("firefly", Vector3(8 + 10 * sin(a), 10 + 4 * cos(a * 1.3), 10 + 3 * sin(a * 0.7 + i)), 0.6)
+		"stag":                                            # petals on the wind, and small lights among the flowers
+			for i in range(9):
+				var k := fposmod(t * (0.06 + 0.03 * _toss(i, 1)) + _toss(i, 2), 1.0)
+				bit.call("snow", Vector3(lerpf(-22, 22, k), -13 + 27 * _toss(i, 4), 12 + 16 * _toss(i, 5) + 3.0 * sin(t * 0.9 + i)), 0.55 * sin(k * PI))
+			for i in range(6):
+				var a := t * (0.25 + 0.15 * _toss(i, 7)) + i * 1.9
+				if sin(t * 1.3 + i * 2.3) > -0.3:
+					bit.call("firefly", Vector3(18 * sin(a), 11 * cos(a * 1.3), 11 + 3 * sin(a * 0.7 + i)), 0.6)
 		"moon":                                            # dust off the plain, that takes its time to come down
 			for i in range(12):
 				var k := fposmod(t * (0.05 + 0.03 * _toss(i, 1)) + _toss(i, 2), 1.0)

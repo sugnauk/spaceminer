@@ -48,6 +48,7 @@ const DONE := {
 	"kraken": "I haven't liked ice since I was nineteen. I think I might like it a little better tonight.",
 	"crab": "I had that one down on my map as a hill. I've had lunch on that hill, pilot.",
 	"stilt": "Count the trees for me next time you're down there. I'd like to hear a number that stays the same.",
+	"stag": "I saw the light go out from here. I'm glad it was you and I'm sorry it was that one. Pick some of the flowers, pilot. They'll miss it.",
 	"ray": "The sky's gone quiet. Forty years I've been listening to that. Thank you.",
 }
 const GONE := "It's gone where neither of us will find it. It happens. It happened to me more than I tell people. There'll be another."
@@ -65,6 +66,7 @@ const KNOW := {
 	"kraken": ["Every hole it makes stays a hole. Keep some floor for later.", "When an arm comes down and lies there, that's your turn."],
 	"crab": ["It opens its back to erupt, and it can't close it in a hurry. That's your window, and it glows.", "Crack a claw and it'll drop its guard for the rest of the day. Mind where you step while you do it."],
 	"stilt": ["When a leg goes in deep, it's stuck. Joint's right in front of you. Three legs and the head comes down to say hello.", "Everyone runs from it. Don't. Get under it, and keep your feet moving."],
+	"stag": ["You won't outrun it. Get one of those old trees behind you, let it come, and don't be there.", "When its light goes out, stop looking for it. Look at the flowers."],
 	"ray": ["It has to hang still to feed. That's when the veins light up, and that's when you shoot.", "Watch the shadow. The rest of it is only there to frighten you."],
 }
 

@@ -1524,6 +1524,8 @@ BOOKS["meadow"] = [      # the flowers it lives among (stag_meadow.py)
     ("mv1", "#7a55c8", 0, 0), ("mv2", "#9f7ce6", 0, 0), ("mv3", "#5c3da2", 0, 0), ("mv4", "#c6aef6", 0.05, 0),
     ("mw1", "#f7f4ec", 0.06, 0), ("mw2", "#d9d6e4", 0, 0), ("mw3", "#ffe9a8", 0.3, 0), ("ms1", "#e9e6ff", 0.25, 0),
     ("ms2", "#b9b2e0", 0.08, 0),
+    ("mk1", "#5a4a78", 0, 0), ("mk2", "#443860", 0, 0), ("mk3", "#776596", 0, 0), ("mk4", "#2b2444", 0, 0),       # its old trees (stag_ground.py)
+    ("mk5", "#9c8cba", 0, 0), ("mk6", "#e0cdb8", 0, 0), ("mk7", "#b3949c", 0, 0),
 ]
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():
