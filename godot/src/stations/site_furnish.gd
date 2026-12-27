@@ -54,6 +54,14 @@ const KINDS := {
 	"command": [[["vx_int_screen", 66, 5], ["vx_int_terminal", 8, 8], ["vx_int_screen", 66, 5]], [["vx_int_holo_globe", 24, 24]], 1.1],
 }
 
+## Low things to vault and tuck in behind, a long one and a square one in each
+## theme's own make (low_cover.py): [footprint in world units]. The long one
+## also stands north to south.
+const LOW := [Vector2(36, 15), Vector2(26, 19)]
+const LOW_SHARE := 0.45           # of the cover in a room
+const LOW_MORE := 0.35            # and this much more of it, all low
+const LOW_IN := ["facility", "bunker", "cave"]      # the example; the others follow map by map
+
 static func look(theme: String) -> Dictionary:
 	return LOOK.get(theme, LOOK.derelict)
 
@@ -242,6 +250,7 @@ static func room(d, i: int, theme: String, rng: RandomNumberGenerator):
 ## nc barricades and stacks of cases about room r.
 static func cover(d, r: Rect2i, nc: int, keep: Array, rng: RandomNumberGenerator):
 	var T: float = d.T
+	var from: int = d.covers.size()
 	for k in range(nc):
 		var cases := rng.randf() < 0.4
 		var sz := Vector2(32, 14) if not cases else Vector2(26, 20)
@@ -251,6 +260,40 @@ static func cover(d, r: Rect2i, nc: int, keep: Array, rng: RandomNumberGenerator
 				d.covers.append(Rect2(p - sz * 0.5, sz))
 				d.props.append(["vx_int_cover_cases" if cases else "vx_int_cover_barricade", p, 0.0, d.RUST_SLOT, 0.0, p.y])
 				break
+	low(d, r, from, nc, keep)
+
+## Some of that cover (what was added since `from`) made low, and some more of
+## it. Its own dice, so everything else about a site stays where it was.
+static func low(d, r: Rect2i, from: int, nc: int, keep: Array):
+	var theme := str(d.plan.get("theme", ""))
+	if d.ship_mode or not LOW_IN.has(theme):
+		return
+	var T: float = d.T
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash([int(d.mission.get("seed", 0)), "low", r.position])
+	for k in range(from, d.covers.size()):
+		if dice.randf() >= LOW_SHARE:
+			continue
+		var was: Rect2 = d.covers[k]
+		for q in range(d.props.size() - 1, -1, -1):
+			if (d.props[q][1] as Vector2).is_equal_approx(was.get_center()) and str(d.props[q][0]).begins_with("vx_int_cover_"):
+				d.props.remove_at(q)
+				d.covers[k] = _set_low(d, theme, was.get_center(), 0 if was.size.x > 30.0 else 1, false)
+				break
+	for k in range(ceili(nc * LOW_MORE)):
+		var kind := 0 if dice.randf() < 0.6 else 1
+		var turned: bool = kind == 0 and dice.randf() < 0.5
+		var sz: Vector2 = LOW[kind] if not turned else Vector2(LOW[kind].y, LOW[kind].x)
+		for attempt in range(8):
+			var p := Vector2((r.position.x + dice.randf_range(1.5, r.size.x - 1.5)) * T, (r.position.y + dice.randf_range(2.5, r.size.y - 1.5)) * T)
+			if clear(d, p, sz, keep):
+				d.covers.append(_set_low(d, theme, p, kind, turned))
+				break
+
+static func _set_low(d, theme: String, p: Vector2, kind: int, turned: bool) -> Rect2:
+	var sz: Vector2 = LOW[kind] if not turned else Vector2(LOW[kind].y, LOW[kind].x)
+	d.props.append(["vx_int_low_%s_%d" % [theme, kind], p, PI * 0.5 if turned else 0.0, d.RUST_SLOT, 0.0, p.y])
+	return Rect2(p - sz * 0.5, sz)
 
 ## The loot crates of room i.
 static func loot(d, i: int, keep: Array, rng: RandomNumberGenerator, tries := 10):

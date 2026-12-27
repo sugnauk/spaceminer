@@ -80,6 +80,8 @@ const FoeWreckers := preload("res://src/onfoot/foe_wreckers.gd")
 const FoeCompany := preload("res://src/onfoot/foe_company.gd")
 const Duel := preload("res://src/onfoot/duel.gd")
 const Rolls := preload("res://src/onfoot/rolls.gd")
+const Vault := preload("res://src/onfoot/vault.gd")
+const Tuck := preload("res://src/onfoot/tuck.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const ArcPairs := preload("res://src/onfoot/arc_pairs.gd")
 const Powers := preload("res://src/onfoot/powers.gd")
@@ -287,6 +289,8 @@ var robots = FoeRobots.new(self)     # old security machines (foe_robots.gd)
 var wreckers = FoeWreckers.new(self)   # the Wreckers' specialists (foe_wreckers.gd)
 var company = FoeCompany.new(self)   # company security's specialists (foe_company.gd)
 var rolls = Rolls.new(self)          # the slide: how far, how safe, what a close one pays (rolls.gd)
+var vaults = Vault.new(self)         # over low things without stopping (vault.gd)
+var tuck = Tuck.new(self)            # tucked in behind cover (tuck.gd)
 var duel = Duel.new(self)            # a boss you have to learn (duel.gd)
 var gfx = GunFx.new(self)   # each gun's own blast, round, hit and handling (gun_fx.gd)
 var tricks = GunTricks.new(self)   # what each gun of yours can do (gun_tricks.gd)
@@ -1177,7 +1181,11 @@ func step_player(dt: float):
 	# still moving.
 	var dir: Vector2 = Gait.ease_move(player, raw, dt)
 	player.stick_aim = stick.length() > 0.2
-	if rolls.busy():
+	if vaults.going():
+		p = vaults.move(dt)
+	elif tuck.on:
+		p = tuck.move(p, raw, dt)
+	elif rolls.busy():
 		p = rolls.move(p, dt)
 		# as below: with no aim of your own, you aim the way you go
 		if bot == null and (g.controls.device == "pad" or g.touch) and stick.length() <= 0.2:
@@ -1199,6 +1207,8 @@ func step_player(dt: float):
 			if gs.has("slow") and t - float(player.get("last_shot", -99.0)) < 0.3:
 				sp *= float(gs.slow)
 			var step: Vector2 = dir * sp * dt
+			if bot == null and vaults.run(raw):
+				step = Vector2.ZERO
 			p = move(p, step, 7.0)
 			player.walk = float(player.walk) + step.length()
 			# on a pad or touch with the aim stick at rest, you aim where you walk
@@ -1338,6 +1348,8 @@ func player_pose() -> String:
 	return "idle" if hold == "" else hold
 
 func player_bob(pose: String) -> float:
+	if vaults.going():
+		return vaults.lift()
 	if rolls.busy():
 		return acts.Tumble.lift(acts.rolled(), rolls.on)
 	if pose.begins_with("act:"):
@@ -1422,9 +1434,13 @@ func roll():
 		return
 	if SiteOffer.laden(self):
 		return
+	var dir: Vector2 = g.controls.move_vector() if bot == null or not quick_rolls() else bot.move_dir
+	if bot == null and vaults.press(dir):
+		tuck.leave()
+		return
 	if not rolls.at_ease() and not spend_dodge(g.personal.ROLL_STAMINA):
 		return
-	var dir: Vector2 = g.controls.move_vector() if bot == null or not quick_rolls() else bot.move_dir
+	tuck.leave()
 	rolls.begin(dir.normalized() if dir.length() > 0.1 else aim)
 
 ## Reload from your spare magazines (shops stage 2): the gun is topped up
@@ -1526,6 +1542,8 @@ func step_gun(gs: Dictionary, dt: float):
 ## rounds burst_gap apart then waits; the LMG spins up from rate0 to rate
 ## over spin_t of held fire; a charge gun's capacitor fills between shots.
 func fire() -> bool:
+	if vaults.going():
+		return false                       # one hand is on the crate
 	if pair.out:
 		return not rolls.busy() and pair.attack()
 	if might.busy():
@@ -2609,7 +2627,7 @@ func step_bullets(dt: float):
 				b.life = -1.0
 				b.p = np
 				continue
-			if thrown.stops(b, np) or pair.stops(b, np):
+			if thrown.stops(b, np) or pair.stops(b, np) or tuck.stops(b, np):
 				b.life = -1.0
 				b.p = np
 				continue
@@ -4309,7 +4327,7 @@ func draw_room(v):
 		var pose := player_pose()
 		var lift := deck_z + player_bob(pose)
 		rolls.draw(v)
-		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, player_look(), feel.your_kick(), acts.spin())
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, vaults.order(player.p.y) + 0.1, pose, player_look(), feel.your_kick(), acts.spin(), acts.joints())
 	else:
 		g.personal.draw(v, player.p, float(player.face), deck_z, player.p.y + 0.1, "act:work1:kneel", player_look())
 	pair.draw(v)

@@ -116,6 +116,8 @@ func at() -> Vector2:
 
 ## Which way you face while you do it.
 func face(was: float) -> float:
+	if s.vaults.going():
+		return was
 	if s.rolls.busy():
 		return s.rolls.face
 	var k := doing()
@@ -130,10 +132,26 @@ func rolled() -> float:
 
 ## How far back you lean in one, radians: personal.gd draw() turns you.
 func spin() -> float:
+	if s.vaults.going():
+		return 0.0                             # rig.gd has you
 	return Tumble.angle(rolled(), s.rolls.on) if s.rolls.busy() else 0.0
+
+## In cover, with nothing else in your hands.
+func tucked() -> bool:
+	return s.tuck.on and held.is_empty() and cur.is_empty()
+
+## Where every joint of you is (rig.gd), or {} to go by the pose.
+func joints() -> Dictionary:
+	if s.vaults.going():
+		return s.vaults.joints()
+	return s.tuck.joints() if tucked() else {}
 
 ## Your pose, or "" to leave it to the walk and the aim.
 func pose() -> String:
+	if s.vaults.going():
+		return "low" if s.slide_arms() != "" else "idle"
+	if tucked():
+		return s.tuck.pose()
 	var pl: Dictionary = s.player
 	var legs := "idle"
 	if pl.moving:

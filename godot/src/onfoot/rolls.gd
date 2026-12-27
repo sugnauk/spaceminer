@@ -146,7 +146,9 @@ func move(p: Vector2, dt: float) -> Vector2:
 		s.player.roll_dir = d.rotated(clampf(d.angle_to(to), -STEER * dt, STEER * dt))
 	face = Gait.turn(face, s.aim.angle() if shooting() else s.player.roll_dir.angle(), dt, TURN)
 	s.player.face = face             # and that is how you come up
-	p = s.move(p, s.player.roll_dir * speed() * dt, 7.0)
+	var was := p
+	var far: float = speed() * dt
+	p = s.move(p, s.player.roll_dir * far, 7.0)
 	over_t = float(s.t)
 	if going():
 		trail -= dt
@@ -156,6 +158,9 @@ func move(p: Vector2, dt: float) -> Vector2:
 		s.player.roll = maxf(0.0, float(s.player.roll) - dt)
 		if str(kind.name) == "Heavy":
 			_barge(p)
+	if s.bot == null and (going() and p.distance_to(was) < far * 0.5 or not going() and not landed) and s.tuck.catch(p, s.player.roll_dir):
+		landed = true                # into cover (tuck.gd)
+		return s.player.p
 	if not going() and not landed:
 		_land(p)
 	return p

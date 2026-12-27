@@ -67,6 +67,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `dens` (the criminal bases from space) + `lair_decks` (aboard them: vats, stills, drying racks, the boss's table; the hall kit in rust and soot, `_den`) + `lair_yard` (Splitrock: half-cut ships, parts, paint bays, the mooring a job steals from) + `lair_club` (the Last Call: pool, chandelier, piano, the pit's gate, seats and blocks, the bank vault) + `back_room` (couch, speakers, mattress, burning drum)
 - `mother_decks` + `mother_hive` + `mother_cuts` (aboard them, in half-size blocks: Concord and Rustbanner furniture `vx_md_*`; the Vharr's `vx_hh_md_*`; the hull round the decks)
 - `deck_kit` (old coarse helpers the lair, line and war raid kits still build on)
+- `low_cover` (sandbags, transit cases, timber and ore boxes low enough to vault; `site_furnish.gd low()` puts them in)
 - `gates`
 - `shield_pylon`
 - `orbital` (satellites and orbital debris)
@@ -462,7 +463,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - ownership (ship copies, insurance claims)
 - losses (what dying costs: what goes with you or your ship, the 20-minute wait for gear lost on foot, the base safe)
 
-## `onfoot/` (test groups: rework, suits, area, ground, boosts, bosses, duels, guns, blades, powers, beasts, robots, wreckers, company, crew, mates, tales)
+## `onfoot/` (test groups: rework, suits, area, ground, boosts, bosses, duels, guns, blades, powers, beasts, robots, wreckers, company, crew, mates, tales, vault)
 
 - everyday (`room.everyday`: a can from a vending machine, a bite at a food stall or cart, a seat on any bench, chair or stool; test group everyday, stills `sign_shot.gd PLACE us_vend_N us_stall_N us_sit_N`)
 - personal (gun carry; ready-made heads `HEADS`; face, hair and hat models come from `faces.py` in the voxel pipeline)
@@ -471,6 +472,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - tumble (how a slide looks: a person's whole stack of models leant back; also people knocked flat)
 - skid (the slide wherever nobody fights: stations, shops, hangars, base, aboard; pictures: `godot/tools/slide_shot.gd`)
 - rolls (the slide in a fight, once a dodge roll: safe time, getting up, armour weight, clean slides that pay, heavy ones that knock people down)
+- vault (over low things without stopping: sprint into one, or the slide key right in front of it)
+- tuck (snap to cover: a slide that ends against something tucks you in; stills of both: `godot/tools/vault_shot.gd` in the game, `vault_sheet.gd` on a plain floor)
 - acts (action poses and voxel effects on foot: loot, free, hack, cut, mine, heal, fight)
 - gun_data (`WEAPONS`: every gun; `HOUSES`: which gun shop sells which)
 - gun_mods → `gmods` (attachments: `MODS`, what they do, fitting, putting them on a gun's model)
