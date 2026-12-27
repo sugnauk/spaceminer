@@ -1,12 +1,13 @@
 {
  "name": "vx_wo_stacks_ring_0",
  "voxel": 1.5,
- "w": 40,
- "h": 40,
+ "w": 78,
+ "h": 78,
  "pad": 1,
- "depth": 9,
+ "depth": 16,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
+ "fine": 0.5,
  "true_shade": true
 }
