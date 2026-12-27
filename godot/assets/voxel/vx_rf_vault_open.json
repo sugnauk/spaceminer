@@ -1,11 +1,32 @@
 {
  "name": "vx_rf_vault_open",
  "voxel": 1.5,
- "w": 78,
- "h": 42,
+ "w": 138,
+ "h": 38,
  "pad": 1,
- "depth": 60,
+ "depth": 113,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_rf_vault_open",
+   0.0,
+   -7.5,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_rf_vault_open_c1",
+   35.625,
+   15.75,
+   9.75,
+   0.0005
+  ]
+ ],
+ "whole": [
+  138,
+  74
+ ]
 }

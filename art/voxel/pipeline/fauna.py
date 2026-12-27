@@ -774,7 +774,7 @@ WALK, FLAP = POSES, POSES[2:]
 REST = POSES + ("_r",)
 WING = FLAP + ("_g",)
 ON_BACK = ("crab", "beetle", "snail")
-ALIVE = ("cat", "cat_v2", "dog", "dog_v2", "rat", "bird", "bird_v2", "bird_v3")           # never hunted
+ALIVE = ("cat", "cat_v2", "dog", "dog_v2", "rat", "bird", "bird_v2", "bird_v3")           # in towns: small_animals.py makes their dead
 MODELS = {
     "antler": (antler, REST), "loper": (loper, REST), "woolback": (woolback, REST), "tapir": (tapir, REST),
     "hopper": (hopper, WALK), "hopper_v2": (lambda p: hopper(p, True), WALK),

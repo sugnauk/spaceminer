@@ -270,11 +270,11 @@ func text() -> String:
 		"spent", "drained":
 			return "It's spent: shoot its veins now!"
 		"clap", "clap_late":
-			return "Thunder is coming: roll through the ring"
+			return "Thunder is coming: slide through the ring"
 		"pass", "cross":
-			return "Stand between the lines of lightning, or roll across one"
+			return "Stand between the lines of lightning, or slide across one"
 		"lash":
-			return "Its tail is coming round: roll as it reaches you"
+			return "Its tail is coming round: slide as it reaches you"
 		"skim":
 			return "It's diving. Get off its line, or put a storm spire on it"
 		"orbs":
@@ -284,7 +284,7 @@ func text() -> String:
 		"spin":
 			return "Walk round with its beams. They turn back once"
 		"nova":
-			return "Get behind a storm spire, or roll as it bursts"
+			return "Get behind a storm spire, or slide as it bursts"
 	if h.phase == "run":
 		return "It's making for its roost. Follow its shadow, and reload"
 	return "Cut the three bright veins on each wing" if h.phase != "last" else "It's at bay. Learn the beat, and shoot when it's spent"

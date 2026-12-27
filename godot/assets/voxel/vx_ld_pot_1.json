@@ -1,11 +1,32 @@
 {
  "name": "vx_ld_pot_1",
  "voxel": 1.5,
- "w": 52,
- "h": 48,
+ "w": 84,
+ "h": 30,
  "pad": 1,
- "depth": 42,
+ "depth": 84,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_ld_pot_1",
+   3.0,
+   -23.25,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_ld_pot_1_c1",
+   -3.375,
+   8.625,
+   0.0,
+   0.0005
+  ]
+ ],
+ "whole": [
+  104,
+  92
+ ]
 }

@@ -73,7 +73,7 @@ func _clear(o: Dictionary):
 func _begin() -> Dictionary:
 	var e: Dictionary = g.wfinale.begin(K)
 	if not e.is_empty():
-		_go(int(e.wi), g.battle.FIELD + g.battle.OUT * g.battle.sgn(e, str(e.ally)) * 900.0)
+		_go(int(e.wi), e.p + g.battle.OUT * g.battle.sgn(e, str(e.ally)) * 900.0)
 		_battle(e, 3.2)            # their mothership has jumped in
 	return e
 

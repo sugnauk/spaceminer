@@ -1,11 +1,12 @@
 {
  "name": "vx_ld_easel",
  "voxel": 1.5,
- "w": 64,
- "h": 18,
+ "w": 112,
+ "h": 26,
  "pad": 1,
- "depth": 56,
+ "depth": 109,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

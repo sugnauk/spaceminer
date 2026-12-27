@@ -1,11 +1,12 @@
 {
  "name": "vx_ld_cutler_chair",
  "voxel": 1.5,
- "w": 32,
- "h": 28,
+ "w": 50,
+ "h": 40,
  "pad": 1,
- "depth": 44,
+ "depth": 85,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

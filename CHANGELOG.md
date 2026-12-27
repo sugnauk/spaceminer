@@ -2,6 +2,31 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.387.0 (2026-12-27)
+
+- Fighters in fleet battles chase each other: they get on a tail, weave and break to shake one off, fly as wingmen, and make strafing runs along the big ships.
+- Big warships no longer park and shoot. Frigates and destroyers circle and dodge; heavy ships and flagships make slow, wide turns to bring their broadsides round.
+- Big ships fire heavy shells at each other that you can see coming, and a ship that turns away in time is missed.
+- Ships in a battle have to point their guns at what they shoot.
+- Fleet battles are fought far out from the station, in a different place each time.
+- Battlefields can be asteroid fields, ship graveyards, storm clouds, or a mix of two.
+- Asteroids stop shots from both sides, and ships fly round them.
+- Dead hulls in a graveyard give you cover: half damage, and nobody gets a missile lock on you.
+- In a storm, lock range is short, missiles lose their target, and lightning strikes whoever is near.
+- Now and then a full siege is fought beside the system's landmark.
+- The Perihelion now holds a gala night every few days: lights and banners in the hall, fireworks past the great window, the band all night and more captains at the tables.
+- The news and the galaxy map tell you about it a day ahead.
+- The criminal bases are rebuilt in finer blocks: Slake's vats, stills and drying racks, Splitrock's half-cut ships and paint bays, and the Last Call's pool, piano, pit gate and seats.
+- The fighters' board aboard the Last Call now shows the names on the ladder.
+- 19 new peaceful animals live across the galaxy, each where it belongs: hedgehogs, otters, squirrels, meerkats, tortoises, ibex, capybaras, herons, monkeys, flamingos, turtles, pangolins, glow salamanders and pill bugs on planets.
+- Cities have raccoons at the bins, squirrels by the planting and ducks with their ducklings on the water.
+- Stations keep ferrets and tortoises; outposts keep goats that climb on the crates, and pigs with piglets in the mud.
+- Every animal on the ground, birds and pets included, now takes damage and can be killed and searched wherever weapons are free.
+- The combat roll is now a slide: you drop, lean back and go in feet first with your gun up. It still carries you under a blow.
+- You can slide anywhere you walk: stations, shops, hangars, cities, your base and aboard your ship. Tap Space (B on a pad, SLIDE on touch) and chain them as much as you like. Where nobody is after you it costs no stamina.
+- You can shoot while you slide, in any direction.
+- You can lean a slide round corners, and you come out of it already moving.
+
 ## v0.386.1 (2026-12-27)
 
 - The game starts more reliably in a browser: the graphics it prepares while loading, and again as you enter the game, take about a third of the time and no longer pile up. This should stop the crashes at start on Macs.

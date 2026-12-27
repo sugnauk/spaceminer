@@ -363,7 +363,7 @@ func _goes(i: int, e: Dictionary) -> bool:
 
 ## The part of their leg an event changes, {} when they aren't at one at `t`.
 func _event_for(i: int, t: float) -> Dictionary:
-	if g.casino.night.captain(t) == i and g.casino.space.wi() >= 0:      # all day at the casino, which is off that station
+	if g.casino.space.wi() >= 0 and g.casino.night.invited(t).has(i):      # all day at the casino, which is off that station
 		var c: Dictionary = g.casino.night.event(t)
 		return {"k": "dock", "wi": int(c.wi), "t": t - float(c.t0), "dur": float(c.t1) - float(c.t0), "event": c.kind}
 	for e in events():

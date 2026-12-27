@@ -288,7 +288,7 @@ func text() -> String:
 		"snap":
 			return "Its jaws are under you: keep moving, and learn the beat"
 		"heave":
-			return "It's coming up: roll as the ground drops"
+			return "It's coming up: slide as the ground drops"
 		"plough":
 			return "Get off its line, or put bare rock on it"
 		"coil":
@@ -300,9 +300,9 @@ func text() -> String:
 				"spit":
 					return "Its mouth is open: a grenade in there"
 				"slam", "slam_late":
-					return "Roll through the wave, or stand on rock"
+					return "Slide through the wave, or stand on rock"
 				"sweep", "sweep_back":
-					return "Its neck is coming round: roll through it"
+					return "Its neck is coming round: slide through it"
 				"strike", "strike_late":
 					return "It strikes where you stand. Some come late"
 				"inhale":
