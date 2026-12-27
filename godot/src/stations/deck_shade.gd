@@ -2,6 +2,8 @@ extends "res://src/stations/hall_depth.gd"
 ## Depth for a deck_room.gd: the shadows a deck of any shape throws. Shop
 ## stages, prop shadows and the rest are hall_depth.gd's.
 
+const DeckSlants := preload("res://src/stations/deck_slants.gd")
+
 func _isles(_f: int) -> Array:
 	return []
 
@@ -31,6 +33,8 @@ func draw_fixed(ci: CanvasItem, f: int, rect: Rect2):
 				ci.draw_rect(Rect2(p.x, y2, T, 5.0 + k * 6.0), Color(0, 0, 0, 0.09))
 		elif int(e[2]) == grid.W and float(e[4]) == INF:
 			ci.draw_rect(Rect2(p.x, p.y - float(e[3]) * vt, 9.0, T), Color(0, 0, 0, 0.14))
+	if not room.cuts.is_empty():
+		DeckSlants.shade(ci, room, f, room.cuts[f], near)
 	shops.draw_fixed(ci, f, rect)
 	draw_casts(ci, f, rect)
 

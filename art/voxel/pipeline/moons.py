@@ -28,7 +28,7 @@ import voxlib as V  # noqa: E402
 M = V.M
 
 # body measures (voxels)
-R = 78.0            # radius
+R0 = 78.0           # radius
 FLAT = 0.42         # dome height / radius
 BASE = 2.0          # rim height (voxels)
 PAD = 1
@@ -61,7 +61,10 @@ def fbm3(p, freq, seed, octaves=4):
     return tot / norm
 
 
-def build(name, seed, craters=34, maria=0.42):
+def build(name, seed, craters=34, maria=0.42, fine=1):
+    """fine: columns to a voxel. The moon keeps its size, its craters and its
+    rays; between them come smaller craters and stones."""
+    R = R0 * fine
     rng = np.random.default_rng(seed)
     D = int(R * 2) + 2
     c = (np.arange(D) + 0.5 - D / 2.0).astype(np.float32)
@@ -76,9 +79,9 @@ def build(name, seed, craters=34, maria=0.42):
     # broad relief and the dark maria (old lava plains, smooth and low)
     broad = fbm3(P, 1.6, seed, 4)
     mare = broad < maria
-    rel += (broad - 0.5) * 7.0
-    rel += (fbm3(P, 9.0, seed + 5, 3) - 0.5) * 2.2
-    rel[mare] -= 1.5
+    rel += (broad - 0.5) * 7.0 * fine
+    rel += (fbm3(P, 9.0, seed + 5, 3 if fine == 1 else 5) - 0.5) * 2.2 * fine
+    rel[mare] -= 1.5 * fine
     mat[mare] = M["rock3"]
     high = (~mare) & (fbm3(P, 4.0, seed + 9, 3) > 0.55)
     mat[high] = M["rock4"]
@@ -88,7 +91,7 @@ def build(name, seed, craters=34, maria=0.42):
         v = rng.normal(0, 1, 3)
         v[2] = abs(v[2]) * 1.4 + 0.15                # most on the visible face
         v /= np.linalg.norm(v)
-        rc = float(rng.choice([4.5, 6, 7.5, 9, 12, 16, 22], p=[.22, .22, .18, .14, .12, .08, .04]))
+        rc = float(rng.choice([4.5, 6, 7.5, 9, 12, 16, 22], p=[.22, .22, .18, .14, .12, .08, .04])) * fine
         dep = rc * rng.uniform(0.28, 0.42)
         dot = np.clip(P[0] * v[0] + P[1] * v[1] + P[2] * v[2], -1, 1)
         d = np.arccos(dot) * R                       # arc distance (voxels)
@@ -98,9 +101,9 @@ def build(name, seed, craters=34, maria=0.42):
         rel += rim
         floor = d < rc * 0.62
         mat[floor & inside] = M["rock2"]
-        if 7 <= rc <= 12 and len(fresh) < 2 and v[2] > 0.4:
+        if 7 <= rc / fine <= 12 and len(fresh) < 2 and v[2] > 0.4:
             fresh.append((v, rc))
-        if rc >= 12:
+        if rc >= 12 * fine:
             # central peak
             pk = d < rc * 0.16
             rel[pk] += dep * 0.55 * (1.0 - d[pk] / (rc * 0.16))
@@ -123,21 +126,39 @@ def build(name, seed, craters=34, maria=0.42):
         blanket = (d > rc * 0.9) & (d < rc * (1.45 + 0.25 * fbm3(P, 14.0, 77, 2)))
         bright = (blanket | ((rays > 0.45) & (d > rc))) & inside
         mat[bright] = M["white2"]
+    if fine > 1:
+        # what the coarse columns had no room for: terraces down the big
+        # craters' walls, a swarm of small craters, stones thrown out of them
+        small = np.random.default_rng(seed + 50)
+        for k in range(230):
+            v = small.normal(0, 1, 3)
+            v[2] = abs(v[2]) + 0.1
+            v /= np.linalg.norm(v)
+            rc = fine * float(small.choice([1.3, 1.8, 2.4, 3.2], p=[.4, .3, .2, .1]))
+            d = np.arccos(np.clip(P[0] * v[0] + P[1] * v[1] + P[2] * v[2], -1, 1)) * R
+            bowl = d < rc
+            dep = rc * 0.32
+            rel[bowl] -= dep * (1.0 - (d[bowl] / rc) ** 2)
+            rel += np.exp(-((d - rc) / (0.32 * rc)) ** 2) * dep * 0.5
+            mat[(d < rc * 0.6) & (mat != M["white2"])] = M["rock2"]
+        stones = (fbm3(P, 60.0, seed + 60, 2) > 0.74) & ~mare
+        rel[stones] += 1.0
+        mat[stones & (mat == M["rock1"])] = M["rock4"]
     # only the upper hemisphere, flattened: seen from the tilted camera the
     # moon then shows lit, bevelled tops instead of tall shadowed sides (and
     # its rays stay well inside the shader's march)
-    top = np.where(inside, np.round(BASE + hh * FLAT + rel * 0.8), 0).clip(1, 250).astype(np.int32)
+    top = np.where(inside, np.round(BASE * fine + hh * FLAT + rel * 0.8), 0).clip(1, 250).astype(np.int32)
     bot = np.zeros_like(top)
     top = np.maximum(top, bot + 1)
     # AO: concave spots (crater floors, rim feet) darker, the limb a little too
-    k = 5
+    k = 5 if fine == 1 else 7
     hp = np.pad(top.astype(np.float32), k, mode="edge")
     blur = np.zeros_like(top, np.float32)
     for dx in range(-k, k + 1):
         for dy in range(-k, k + 1):
             blur += hp[k + dy:k + dy + D, k + dx:k + dx + D]
     blur /= (2 * k + 1) ** 2
-    ao = np.clip(0.86 + (top - blur) * 0.05, 0.35, 1.0)
+    ao = np.clip(0.86 + (top - blur) * 0.05 / (1 if fine == 1 else fine ** 0.5), 0.35, 1.0)
     ao *= np.where(inside, 0.75 + 0.25 * (hh / R) ** 0.5, 1.0)
     img = np.zeros((D + 2 * PAD, D + 2 * PAD, 4), np.uint8)
     body = np.stack([top, mat, (ao * 255).astype(np.int32), np.where(inside, 255 - bot, 0)], axis=-1)
@@ -146,15 +167,17 @@ def build(name, seed, craters=34, maria=0.42):
     return img, depth, D
 
 
-def export(name, seed, **kw):
+def export(name, seed, fine=1, **kw):
     from PIL import Image
-    img, depth, D = build(name, seed, **kw)
+    img, depth, D = build(name, seed, fine=fine, **kw)
     os.makedirs(V.OUT, exist_ok=True)
     full = "vx_moon_" + name
     Image.fromarray(img, "RGBA").save(os.path.join(V.OUT, full + ".png"))
     man = {"name": full, "voxel": V.VOXEL, "w": int(img.shape[1]), "h": int(img.shape[0]),
            "pad": PAD, "depth": depth, "anchors": {}, "parts": {},
-           "radius": R * V.VOXEL, "kind": "moon"}
+           "radius": R0 * V.VOXEL, "kind": "moon"}
+    if fine > 1:
+        man["fine"] = round(1.0 / fine, 5)
     with open(os.path.join(V.OUT, full + ".json"), "w") as f:
         json.dump(man, f, indent=1)
     # quick top-down preview: palette colour shaded by height
@@ -166,7 +189,7 @@ def export(name, seed, **kw):
     rgb = pal[img[:, :, 1]] * shade[:, :, None]
     rgb[~a] = 12
     os.makedirs(V.PREVIEW, exist_ok=True)
-    Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).resize((D * 3, D * 3), Image.NEAREST).save(
+    Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).resize((D * 3 // fine, D * 3 // fine), Image.NEAREST).save(
         os.path.join(V.PREVIEW, full + ".png"))
     print("%s %dx%d depth %d" % (full, img.shape[1], img.shape[0], depth))
 
@@ -245,7 +268,7 @@ def tree(k):
 
 def main():
     # Selka, Terra's moon (phase 1 of planet landings)
-    export("selka", 4101, craters=38, maria=0.44)
+    export("selka", 4101, fine=2, craters=38, maria=0.44)
     # ground scatter for the descent's final approach (src/planets/descent.gd)
     for k in range(3):
         img, d = boulder(k)

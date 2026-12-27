@@ -36,7 +36,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `prison`
 - `deadweight` (the Clans' mine prison: headframe, cage, rails, carts, timber, rock, scale, debt book; `vx_dw_*`, beside the old wreck pieces of that name)
 - `vharr_larder` (the Vharr prison: wax cells, feeder, scent glands, vat, the creature `vx_vl_double*`, tendons, scent glass; `vx_vl_*`, goes with `vharr_nest`)
-- `hive_halls` (what the Vharr's own halls are made of: walls, floors, shops, food, seats `vx_hh_*`; their fleet's pieces without the purple `vx_hh_md_*`, lift doors `vx_hh_lf_*`; goes with `hive_look.gd`)
+- `hive_halls` (what the Vharr's own halls are made of: walls, floors, shops, food, seats `vx_hh_*`; lift doors `vx_hh_lf_*`; goes with `hive_look.gd`)
 - `cargo` (all crates that move, cargo pods, cargo and loader drones, loader robot)
 - `freight` (the towed containers and the freight yard)
 - `base_depth` (base, hangar and claim depth)
@@ -62,14 +62,16 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `docking` (thruster flames, dust, space door, roof door, entry fire)
 - `titans` + `warbases` + `motherships` + `mother_wrecks` (giant warships, asteroid war bases, motherships)
 - `war_raid` (nerve knots, the hatch into a war base)
-- `sixth_ship` (Act 3: the Oruun ship in the Broodcrown, its roots, lane spires)
+- `sixth_ship` (Act 3: the Oruun ship in the Broodcrown, its roots, lane spires; the ship herself is five lengths drawn as one, `slabs()`)
 - `line_stations` (the old freight line's stations from space, shut and open) + `line_decks` (aboard them: forge, cranes, presses, the line's board, `vx_lw_*`)
 - `dens` (the criminal bases from space) + `lair_decks` (aboard them: vats, stills, drying racks, the boss's table; the hall kit in rust and soot, `_den`) + `lair_yard` (Splitrock: half-cut ships, parts, paint bays, the mooring a job steals from) + `lair_club` (the Last Call: pool, chandelier, piano, the pit's gate, seats and blocks, the bank vault) + `back_room` (couch, speakers, mattress, burning drum)
-- `mother_decks` + `mother_cuts` (aboard them: furniture per fleet; the hull round the decks)
+- `mother_decks` + `mother_hive` + `mother_cuts` (aboard them, in half-size blocks: Concord and Rustbanner furniture `vx_md_*`; the Vharr's `vx_hh_md_*`; the hull round the decks)
+- `deck_kit` (old coarse helpers the lair, line and war raid kits still build on)
 - `gates`
 - `shield_pylon`
 - `orbital` (satellites and orbital debris)
 - `wreckage` (fireballs, flames, broken flagships)
+- `wrecks` (`vx_wreck_*`: neutral wrecks adrift in space, whole ships drawn and torn)
 - `asteroids` + `kit_rocks` (minable asteroids)
 - `asteroids_rare` (the six odd ones: geode, star heart, swallowed ship, gas, storm, molten; then import and `tools/bake_volumes.gd`)
 - `ores` (loose ore crystals)
@@ -83,7 +85,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `spacedock` + `station_bodies` (stations from space)
 - `station_walls` (raises those bodies: storeys, terraces, deep hulls, dock keels, name signs; all of them)
 - `station_towers` (towers of single stations, on deck and from space)
-- `station_plans` (the decks inside, cut from those bodies) + `station_layouts` (each station's own layout, by hand) + `station_marks` (landmarks, trams and housing inside)
+- `station_plans` (the decks inside, cut from those bodies) + `station_layouts` (each station's own layout, by hand) + `station_marks` (the tower's foot and listening dish inside) + `deck_marks` (the other landmarks: dry dock, breaker's yard, vats, garden, eggs, cradle; half-size blocks) + `deck_homes` (housing, trams, tracks, stops, the tube; half-size blocks)
 - `station_stores` (the big gun and armour halls of a station: floors, walls, the rifle in pieces, track, robot arms)
 - `tube_plans` (stations of separate areas on a ring tube: where each area, stop and sight is; writes `stations/tube_plans.gd`)
 - `shop_signs` (every shop's sign and floor plate)
@@ -199,6 +201,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `auction_shot.gd` (the ship auctions in the running game: both rooms, the catalogue, selling, bidding, their doors)
 - `bay_shot.gd` for a dock's loading bay: its cargo lift up, sinking, down, with your cargo, and the rescue desk
 - `town_sheet.gd` for the outposts' plans as flat maps
+- `battle_paths.gd` + `battle_paths.py` for where every ship of a fleet battle flies: measured and drawn from above, headless
 - `plan_shot.gd` for the capitals' street plans from the air, headless, and what doesn't fit in them
 - `wonder_sheet.gd` for the great pieces of each place
 - `card_shot.gd` for Broadside: a match, its pages, its tables (in stations, bases, ships); `broadside_sim.gd` plays it against itself many times and prints the balance; `broadside_ships.gd` photographs every ship for its card, each from its own angle (`POSES`, `OWN`); `tools/broadside_places.py` paints the places behind them, `tools/broadside_pack.py` packs both for the game
@@ -587,9 +590,10 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 
 - roster → `scene.roster` (who works here, by name: shopkeepers and cleaners who are the same people every visit, and say hello)
 - shopkeep → `scene.shopkeep` (what shopkeepers and sales reps do about you: greetings, sales, no sale, regulars, the wanted, a drawn gun)
-- exchange (halls with shops; Gallows Rock) + station_deck (inside each great station: one deck in its outside shape) + station_plans (generated) + station_layouts (each station's own, `layouts/*.json`, generated) + station_marks (landmarks, models `station_marks.py`) + shop_signs (the shops' real signs, in stations, motherships, cities and outposts; models `shop_signs.py`) + tube_deck (Concord Prime: five areas joined by a ring tube; on `station_deck`) + tube_plans (generated) + tube_rooms (what fills each area) + tube_sights (what you see on the way) + routines → `g.routines` (the stations' clock, shop hours, shifts, travellers, who you know) + day_shift → `room.day` (seen happening: keepers come and go, dock hands work, drink and go home, cleaners and guards on their rounds, streets thin out at night) + den_day + den_crowd (the same at Gallows Rock, which lives by night) + circle (two to four people who stop to talk) + neighbours (whose people somebody is: human, Oruun, Thessil) + regulars → `room.regulars` (a place's familiar faces, who say hello) + station_stores → `room.stores` (its big gun hall and armour hall: floors, moving parts, staff) + tube_map (stop picker) + tube_crowd + oruun_deck (Oruun quarter up a tower) + exchange_dock + station_shapes (generated) + base_hull (your home base from space, a roof per room; models `base_hull.py`) + base_deck (stations you own from space) + hall_depth (terraces, channels, columns, shadows)
+- exchange (halls with shops; Gallows Rock) + station_deck (inside each great station: one deck in its outside shape) + station_plans (generated) + station_layouts (each station's own, `layouts/*.json`, generated) + station_marks (landmarks, models `deck_marks.py`, `station_marks.py`) + shop_signs (the shops' real signs, in stations, motherships, cities and outposts; models `shop_signs.py`) + tube_deck (Concord Prime: five areas joined by a ring tube; on `station_deck`) + tube_plans (generated) + tube_rooms (what fills each area) + tube_sights (what you see on the way) + routines → `g.routines` (the stations' clock, shop hours, shifts, travellers, who you know) + day_shift → `room.day` (seen happening: keepers come and go, dock hands work, drink and go home, cleaners and guards on their rounds, streets thin out at night) + den_day + den_crowd (the same at Gallows Rock, which lives by night) + circle (two to four people who stop to talk) + neighbours (whose people somebody is: human, Oruun, Thessil) + regulars → `room.regulars` (a place's familiar faces, who say hello) + station_stores → `room.stores` (its big gun hall and armour hall: floors, moving parts, staff) + tube_map (stop picker) + tube_crowd + oruun_deck (Oruun quarter up a tower) + exchange_dock + station_shapes (generated) + base_hull (your home base from space, a roof per room; models `base_hull.py`) + base_deck (stations you own from space) + hall_depth (terraces, channels, columns, shadows)
 - shop_depth (shop stages, trenches, walls, rails)
 - local_shops (the shops, floors and stalls only one great station has)
+- deck_slants (long straight and slanted walls round the great stations; corners in station_outline)
 - wall_bays (puts the wide wall pieces and the big things outside the rooms into mission sites and stations)
 - ship_repair → `room.repair` (mending your ship by hand aboard: holes in the deck, fires, fuses, air per room, bulkhead doors) + hangar (+ sizes, hangar_kit (floor, bays, lanes per station style), bay_door, flight_deck, bay_fly)
 - lift_car (a lift you walk into) + lift_bank (a room's lifts) + lift_ride (the ride) + lift_panel (floor picker)

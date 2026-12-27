@@ -144,7 +144,7 @@ func yard():
 	p("xs_concord_gantry_xl", 33.4, 23.2, 0, 1.45, 30.0, 90.0); p("xs_concord_gantry_xl", 58.4, 23.2, 0, 1.45, 30.0, 90.0)
 	light(39, 28, L.HAZARD, 1.0, 5.0); light(50, 23, L.WHITE, 1.0, 6.0); light(66, 29, L.HAZARD, 0.9, 5.0); light(28, 18, L.WHITE, 0.8, 5.0); light(58, 17, L.WHITE, 0.8, 5.0)
 	# tools round the slip
-	p("sm_scaffold", 42, 17.6); p("sm_scaffold", 50, 17.6); p("dw_engine", 27, 23.4, 90); p("dw_rib", 62, 23.4); p("dw_rib", 64.4, 23.4); p("dw_rib", 66.8, 23.4)
+	p("sm_scaffold_l", 41, 17.6); p("sm_scaffold_r", 43, 17.6); p("sm_scaffold_l", 49, 17.6); p("sm_scaffold_r", 51, 17.6); p("dw_engine", 27, 23.4, 90); p("dw_rib", 62, 23.4); p("dw_rib", 64.4, 23.4); p("dw_rib", 66.8, 23.4)
 	p("fs_welder" , 53, 18.4); p("bd_rack", 23, 14.6); p("bd_tanks", 33.6, 15); p("bd_tanks", 72, 32)
 	p("dw_hull_0", 44, 31.8); p("dw_hull_1", 47, 32); p("dw_hull_2", 50.2, 31.6); p("int_ship_engine", 40, 31.6, 0, 1.4)
 	p("int_loader_bot", 56.6, 31.6); p("sm_hoist", 36, 31.4); p("dw_sled", 62.4, 15); p("int_crate_2x2", 65.6, 14.6); p("int_crate_2x2", 67.2, 14.6)
@@ -237,8 +237,8 @@ func tram():
 	for k in range(76):
 		p("sm_rail", 2.0 + k * 1.1, 17.9, 0, 1, 0, -90)
 	# trams: one at the stop, one off its rail through the platform edge, one split
-	p("sm_tram", 20, 17.6); p("sm_tram", 30.4, 17.6)
-	p("sm_tram_white", 54, 20.2, 22); p("sm_tram_white", 72, 17.6)
+	p("sm_tram_l", 17.59, 17.60); p("sm_tram_r", 22.41, 17.60); p("sm_tram_l", 27.99, 17.60); p("sm_tram_r", 32.81, 17.60)
+	p("sm_tram_l_white", 51.77, 19.30, 22); p("sm_tram_r_white", 56.23, 21.10, 22); p("sm_tram_l_white", 69.59, 17.60); p("sm_tram_r_white", 74.41, 17.60)
 	# the ticket hall: a half round under the lower platform
 	oval(43, 27, 14.5, 14.0, "lobby", "vx_rf_marble", 27)
 	p("ld_booth", 36, 32); p("ld_booth", 50, 32); p("int_kiosk_brand", 43, 33.4); p("ld_board", 43, 29.4, 0, 1.3)
@@ -269,7 +269,7 @@ func tram():
 	p("int_vending", 32.4, 9.2); p("int_vending", 33.7, 9.2); p("int_vending", 58, 9.2); p("int_planter_big", 45, 11); p("fs_trolley", 73, 12); p("sg_grav_grill", 16, 28.6 , 0, 1.0, 30, 20); p("sg_lost_property", 70.5, 28.6, 0, 1.0, 30, 20)
 	p("int_clut_junk", 59, 22.6); p("dw_heap_0", 53, 23.4)
 	p("int_locker", 40, 46.2); p("int_locker", 41.4, 46.2); p("int_crate_2x2", 47, 49)
-	out = [["vx_sm_tram", 92.4, 17, 0.7]]
+	out = [["vx_sm_tram_l", 90.56, 15.45, 0.7], ["vx_sm_tram_r", 94.24, 18.55, 0.7]]
 	open = [Rect2(-3, 13, 6, 10), Rect2(85, 13, 8, 10)]
 	_place(88, 53, dk, rooms.size() - 1)
 	easy = [Rect2i(24, 0, 64, 53), 6, Vector2(26, 18)]

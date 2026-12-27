@@ -1,11 +1,12 @@
 {
  "name": "vx_sm_house_v4",
  "voxel": 1.5,
- "w": 18,
- "h": 8,
+ "w": 34,
+ "h": 14,
  "pad": 1,
- "depth": 32,
+ "depth": 65,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }
