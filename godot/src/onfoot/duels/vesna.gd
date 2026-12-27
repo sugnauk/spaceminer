@@ -1,5 +1,5 @@
 extends "res://src/onfoot/duels/fighter.gd"
-## Vesna Kroll (onfoot/duel.gd): a scout who sold three armies, in a Kestrel
+## Vesna Kroll (onfoot/duel.gd): a scout who sold three armies, in a Falconer
 ## suit whose wings still open. The quickest of them. Her Caromel's rounds turn
 ## on walls and on the blocks in her yard. When she leaves the ground, look at
 ## the ground. Clip her wings: the first can be shot as she climbs; with one she

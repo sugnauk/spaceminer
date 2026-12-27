@@ -42,7 +42,7 @@ const DEFS := {
 	"emp": {"name": "EMP Burst", "cd": 30.0, "wind": 1.3, "rng": 240.0, "col": Color("#b78cff")},
 	"arc": {"name": "Arc Wave", "cd": 20.0, "wind": 0.9, "rng": 200.0, "col": Color("#8fd8ff")},
 	"lance": {"name": "Lance Shot", "cd": 22.0, "wind": 1.6, "rng": 750.0, "col": Color("#ffffff")},
-	"broadside": {"name": "Broadside", "cd": 24.0, "wind": 1.1, "rng": 600.0, "col": Color("#ffd27a")},
+	"broadside": {"name": "Full Salvo", "cd": 24.0, "wind": 1.1, "rng": 600.0, "col": Color("#ffd27a")},
 	"flak": {"name": "Flak Screen", "cd": 28.0, "wind": 0.5, "rng": 600.0, "col": Color("#ffe08a")},
 	"drones": {"name": "Hunter Drones", "cd": 26.0, "wind": 0.6, "rng": 800.0, "col": Color("#ff4a4a")},
 	"gravity": {"name": "Gravity Well", "cd": 34.0, "wind": 1.3, "rng": 600.0, "col": Color("#a050ff")},
