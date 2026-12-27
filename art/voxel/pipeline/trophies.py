@@ -385,6 +385,42 @@ def ray(pose):
     return f.done()
 
 
+def prism(f, x, y, h, r, lean, seed, foot=4.5):
+    """A six-sided crystal with a cut point, a tone to each face."""
+    X, Y, Z = f.grid()
+    u = (Z - foot) / h
+    dx, dy = X - x - lean[0] * u * h, Y - y - lean[1] * u * h
+    faces = np.stack(np.broadcast_arrays(*[dx * math.cos(a) + dy * math.sin(a) for a in seed + np.arange(6) * math.tau / 6]))
+    k, far = faces.argmax(0), faces.max(0)
+    on = (far < r * np.clip((1 - u) / 0.24, 0, 1)) & (u >= 0) & (u < 1) & (f.edge < -0.2) & (f.g == 0)
+    for i, mat in enumerate(("oru_lilac", "oru_lilac2", "oru_plum", "oru_plum2", "oru_plum", "oru_lilac2")):
+        f.g[on & (k == i)] = V.M[mat]
+    f.g[on & (u > 0.76) & (far > r * np.clip((1 - u) / 0.24, 0, 1) - 0.45)] = V.M["oru_pale"]
+
+
+def spotted(pose):
+    """The spotted eagle ray over the crystal gardens: violet crystals in black
+    glass, and a still pool with its own stars lying in it."""
+    f = Figure(0.158, (92, 86, 72), (0, 0), 11.0)
+    f.pose(pose)
+    X, Y, Z = f.grid()
+
+    def glass(x, y, n, q):
+        return 5.2 + 1.7 * n + 0.5 * (q > 0.6) + bump(x, y, (-18, -11), 3.6, 6) + bump(x, y, (19, -11), 3.0, 6) + bump(x, y, (-19, 11), 1.8, 5)
+    f.land(glass, ("oru_indigo2", "oru_plum3", "oru_indigo"), ((1.8, "oru_plum3", "oru_plum2"), (4.0, "oru_indigo2", "oru_indigo"), (99, "umbra_black", "oru_plum3")), 91)
+    pool = np.hypot((X - 7.5) / 1.5, Y - 10.5) + 2.2 * f.flat_noise(5, 94)
+    f.pour(pool < 6.0, 5.2, "rp_black", "oru_plum")
+    rng = np.random.default_rng(95)
+    for x, y in zip(rng.uniform(0, 15, 14), rng.uniform(6.5, 15, 14)):
+        f.g[f.on("rp_black") & (np.hypot(X - x, Y - y) < 0.32) & (Z > 4.6)] = V.M["rp_star2"]
+    for i, (x, y, h, r, lx, ly) in enumerate(((-18.5, -11.0, 24, 2.7, 0.06, 0), (-14.6, -12.8, 15, 2.0, 0.16, 0), (-21.0, -6.6, 12, 1.8, -0.06, 0.12), (-17.4, -7.2, 7, 1.4, 0.2, 0.3),
+                                                (18.8, -11.8, 18, 2.4, -0.05, 0), (14.8, -13.2, 11, 1.7, -0.2, 0), (21.2, -7.4, 9, 1.6, 0.02, 0.15), (-19.6, 11.2, 9, 1.8, 0.05, 0.05), (-16.4, 13.2, 5.5, 1.3, 0.28, 0.1),
+                                                (-21.4, 7.4, 4.5, 1.1, -0.05, -0.2), (20.6, 3.6, 5.5, 1.3, 0.05, 0.1), (-6.5, 13.8, 3.6, 1.0, -0.25, 0.1), (20.6, 13.6, 4.5, 1.2, -0.1, 0.0), (2.5, -13.4, 5.0, 1.3, 0.2, 0.0))):
+        prism(f, x, y, h, r, (lx, ly), i * 0.7)
+    f.fill((np.hypot(X, Y) < 0.75) & (Z < 27), "rp_black")                               # the rod it flies on
+    return f.done()
+
+
 def crab(pose):
     """Home: basalt steps, a vent that pours a river of lava round it and over the front."""
     f = Figure(0.142, (92, 80, 68), (4, 22), 7.4)
@@ -779,7 +815,7 @@ def bits(name):
 
 
 BITS = ["snow", "sand", "ember", "leaf", "firefly", "smoke0", "smoke1", "smoke2", "mist0", "mist1", "mist2", "bird0", "bird1", "bolt0", "bolt1"]
-FIGURES = {"kraken": kraken, "worm": worm, "hill": hill, "ray": ray, "crab": crab, "stilt": stilt,
+FIGURES = {"kraken": kraken, "worm": worm, "hill": hill, "ray": ray, "spotted": spotted, "crab": crab, "stilt": stilt,
            "moon": moon, "nebula": nebula, "ring": ring, "storm": storm, "hole": hole, "sun": sun, "grave": grave, "wound": wound}
 
 

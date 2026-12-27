@@ -267,11 +267,16 @@ static func date(t: float) -> String:
 
 # ------------------------------------------------------------ on the wall
 
+## Which toy figure a head has: the Spotted eagle ray has one of its own.
+static func figure(h: Dictionary) -> String:
+	return "spotted" if str(h.get("form", "")) == "spotted" else str(h.kind)
+
 ## What hangs in the armoury: the last of each kind you killed, newest first.
-func heads() -> Array:
+## all: with the last of each cousin that has a figure of its own (the museum).
+func heads(all := false) -> Array:
 	var out: Array = []
 	for h in st().heads:
-		out = out.filter(func(o): return str(o.kind) != str(h.kind))
+		out = out.filter(func(o): return (figure(o) != figure(h)) if all else str(o.kind) != str(h.kind))
 		out.push_front(h)
 	return out
 
@@ -324,6 +329,10 @@ func _figure_air(v, p: Vector2, top: float, u: float, kind: String, order: float
 			if s > 0.0 and s < 0.32:
 				bit.call("bolt%d" % (n % 2), Vector3(19.8, 11, 20), 1.0, 0.3)
 				v.add_light(p + Vector2(19.8, 14) * u, top + 24.0 * u, 70.0, Color(0.6, 0.85, 1.0), 1.6 * (1.0 - s / 0.32))
+		"spotted":                                         # stars it has let go, sinking and going out
+			for i in range(9):
+				var k := fposmod(t * (0.06 + 0.03 * _toss(i, 1)) + _toss(i, 2), 1.0)
+				bit.call("firefly", Vector3(-20 + 40 * _toss(i, 3) + 1.2 * sin(t * 0.7 + i), -13 + 27 * _toss(i, 4), lerpf(30, 8, k)), 0.75 * sin(k * PI), 0.25)
 		"crab":                                            # sparks off the lava, smoke from the vent
 			for i in range(12):
 				var k := fposmod(t * (0.22 + 0.1 * _toss(i, 1)) + _toss(i, 2), 1.0)

@@ -78,7 +78,7 @@ class Notes:
 func _initialize():
 	var a := OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute(a[0])
-	for kind in (a[1].split(",") if a.size() > 1 else PackedStringArray(["worm", "hill", "kraken", "ray", "crab", "stilt", "moon", "nebula", "ring", "storm", "hole", "sun", "grave", "wound"])):
+	for kind in (a[1].split(",") if a.size() > 1 else PackedStringArray(["worm", "hill", "kraken", "ray", "spotted", "crab", "stilt", "moon", "nebula", "ring", "storm", "hole", "sun", "grave", "wound"])):
 		var v := Notes.new()
 		call(kind, v)
 		var f := FileAccess.open(a[0].path_join(kind + ".json"), FileAccess.WRITE)
@@ -133,6 +133,12 @@ func ray(v):
 	var o := {"form": "stone", "yaw": deg_to_rad(52.0), "pitch": -0.10, "roll": -0.24, "ground": func(_p): return DOWN, "order": 0.0, "t": 1.0, "beat": 1.0, "veins": [[1, 1, 1], [1, 1, 1]], "grip": 0.42, "open": 0.12,
 		"wings": [Ray.wing({"lift": 0.20, "curl": 0.62, "sweep": -14}), Ray.wing({"lift": 0.10, "curl": 0.50, "sweep": -14})], "tail": {"turn": 0.3, "lift": 0.8, "t": 1.0, "wave": 0.2, "aimed": 1.0, "aim": Vector3(-20, -30, 236)}, "p": Vector3(0, 0, 150)}
 	skinned(v, o, 148.0)
+
+## The spotted one gliding level over the crystals, a wing tip up, its long whip out behind.
+func spotted(v):
+	var o := {"form": "spotted", "yaw": deg_to_rad(118.0), "pitch": 0.10, "roll": 0.30, "ground": func(_p): return DOWN, "order": 0.0, "t": 2.0, "beat": 1.0, "veins": [[1, 1, 1], [1, 1, 1]], "grip": 0.0, "open": 0.05,
+		"wings": [Ray.wing({"lift": 0.12, "curl": 0.55, "sweep": -10}), Ray.wing({"lift": 0.22, "curl": 0.70, "sweep": -10})], "tail": {"turn": -0.35, "lift": 0.35, "t": 2.0, "wave": 0.35}, "p": Vector3(0, 0, 150)}
+	skinned(v, o, 158.0)
 
 ## The whole ray, its skin cut in slices as far out as it reaches.
 func skinned(v, o: Dictionary, far: float):

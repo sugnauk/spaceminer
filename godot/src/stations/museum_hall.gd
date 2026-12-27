@@ -390,10 +390,13 @@ func draw(v):
 			var top: float = float(s.get("depth", 16)) * float(s.get("fine", 1.0))
 			var k := minf(minf(9.0 / maxf(d.x, d.y), 11.0 / top), 1.0)
 			var on := p + Vector2((i - 1) * 10.0 * V, 0)
+			var back := true
 			if list.size() > 3:                             # two rows of small things
-				k *= 0.72
-				on = p + Vector2(((i % 4) - 1.5) * 7.6, -3.0 if i < 4 else 3.6) * V
-			v.put(m, on, PI * 0.5 if m.begins_with("vx_bot") else 0.0, k, Color(0, 0, 0.05, 1), 10.5 * V, p.y + 0.3 + (0.1 if i >= 4 else 0.0))
+				var wide := maxi(4, ceili(list.size() / 2.0))
+				k *= 0.72 * 4.0 / wide
+				back = i < wide
+				on = p + Vector2(((i % wide) - (wide - 1) * 0.5) * 30.4 / wide, -3.0 if back else 3.6) * V
+			v.put(m, on, PI * 0.5 if m.begins_with("vx_bot") else 0.0, k, Color(0, 0, 0.05, 1), 10.5 * V, p.y + 0.3 + (0.0 if back else 0.1))
 		v.add_light(p + Vector2(0, 14), 34.0, 70.0, Color(1.0, 0.92, 0.8), 0.8)
 	# treasures of the stations and of three places, on stands
 	var all: Array = Data.SPECIALS + Data.PLACES.keys()

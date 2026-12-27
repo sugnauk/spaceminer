@@ -1450,10 +1450,12 @@ def recoloured(book, mark, other):
 
 
 # the Storm ray's armour for its two cousins: grey stone, and near-black with a pale edge
-BOOKS["raystone"] = recoloured("ray", "rt", dict(
+# (the cousins themselves have books of their own above)
+assert not {"suitstone", "suitspotted"} & BOOKS.keys()
+BOOKS["suitstone"] = recoloured("ray", "ut", dict(
     ry_blue="#6f716c", ry_blue2="#4a4e4f", ry_hide="#585b59", ry_hide2="#434749", ry_hide3="#2b2f33", ry_rim="#17191b", ry_line="#8d8c82",
     ry_edge="#b7b1a0", ry_belly="#b7b1a0", ry_belly2="#8d8c82", ry_glow="#e8fbff", ry_glow2="#49b8e6", ry_glow3="#2d6f8c"))
-BOOKS["rayspotted"] = recoloured("ray", "rp", dict(
+BOOKS["suitspotted"] = recoloured("ray", "up", dict(
     ry_blue="#192737", ry_blue2="#101a27", ry_hide="#223447", ry_hide2="#192737", ry_hide3="#0b1119", ry_rim="#07090d", ry_line="#35506a",
     ry_edge="#5f7a92", ry_belly="#a9bcc6", ry_belly2="#a9bcc6", ry_glow=("#f2fdff", 1.2, 0), ry_glow2=("#5cc8f0", 0.8, 0), ry_glow3="#35506a"))
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}

@@ -7,7 +7,7 @@ arc_pairs.py, giant_suits.py):
 
 Every model whose name has `stormray` in it is copied with that part of its
 name changed and another book of colours named in its corner (voxlib.py BOOKS
-"raystone", "rayspotted": the ray's own book, line for line, in other colours).
+"suitstone", "suitspotted": the ray's own book, line for line, in other colours).
 The shapes are the same, so there are no .vox files of these.
 """
 import glob
@@ -19,7 +19,7 @@ from PIL import Image
 
 import voxlib
 
-SETS = {"stoneray": "raystone", "eagleray": "rayspotted"}
+SETS = {"stoneray": "suitstone", "eagleray": "suitspotted"}
 
 
 def main():
