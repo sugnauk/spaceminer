@@ -401,7 +401,7 @@ func _rescue(out: Array):
 func _extras(out: Array):
 	var rl = g.get("roles")
 	if rl != null and rl.seats() > 0:
-		var c := _e("crew", "crew", "Dropship crew wanted", "₢" + g.fmt(float(rl.SQUAD_FEE)) + " / seat", "Crew %d/%d seats" % [rl.squad().size(), rl.seats()], false)
+		var c := _e("crew", "crew", "Dropship crew wanted", "₢" + g.fmt(rl.squad_fee()) + " / seat", "Crew %d/%d seats" % [rl.squad().size(), rl.seats()], false)
 		c.desc = "Hired crew join your on-foot contracts: they follow, take cover and shoot."
 		c.route = func(): g.ui.open("crew")
 		out.append(c)

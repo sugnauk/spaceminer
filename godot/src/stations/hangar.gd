@@ -1325,6 +1325,8 @@ func update_near():
 				near = repair.near_door(player.p)
 		if near == null and not player.seated and decor_ui != null:
 			near = g.broadside.near(decor_ui, player.p)
+			if near == null:
+				near = g.arcade.near(decor_ui, player.p)
 	elif player.p.distance_to(board_p()) < 30.0:
 		near = {"kind": "board", "p": board_p()}
 	for l in lifts:
@@ -1411,6 +1413,10 @@ func interact():
 				open_inventory(InvWin.focus_for(str(near.get("what", ""))))
 		"cards":
 			modal = CardTable.Board.new(g, self, near.who[0], near.who) if near.has("who") else CardTable.Board.new(g, self)
+			add_child(modal)
+			modal.closed.connect(func(): modal = null)
+		"play":
+			modal = g.arcade.at_home(str(near.game))
 			add_child(modal)
 			modal.closed.connect(func(): modal = null)
 		"terminal":
@@ -2222,7 +2228,7 @@ class Hud extends Control:
 		elif room.player.seated:
 			msg = g.controls.fill("{interact} Leave pilot seat   Hold {launch} Launch")
 		elif room.near is Dictionary:
-			msg = str(room.near.label) if str(room.near.kind) in ["repair", "floor", "bulkhead"] else "{interact} " + str(room.near.label) if str(room.near.kind) == "mate" or room.near.has("who") else {"seat": "{interact} Take the pilot seat", "bench": "{interact} Crafting bench", "cargo": "{interact} Cargo hold and crates", "storage": "{interact} Ship storage",
+			msg = str(room.near.label) if str(room.near.kind) in ["repair", "floor", "bulkhead"] else "{interact} " + str(room.near.label) if str(room.near.kind) in ["mate", "play"] or room.near.has("who") else {"seat": "{interact} Take the pilot seat", "bench": "{interact} Crafting bench", "cargo": "{interact} Cargo hold and crates", "storage": "{interact} Ship storage",
 				"lift": "{interact} Lift into your base" if room.home else "{interact} Lift to the concourse", "board": "{interact} Board and launch",
 				"bunk": "{interact} Rest in the bunk", "med_bed": "{interact} Med bay: heal up", "flight_deck": "{interact} Flight deck: launch and stow ships",
 				"cards": "{interact} " + CardTable.PROMPT, "terminal": "{interact} Bay services: repair, rearm, refuel"}.get(str(room.near.kind), "")

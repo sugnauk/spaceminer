@@ -160,7 +160,7 @@ func _draw(v):
 	for q in GUESTS:
 		var p := c + Vector2(float(q[1]), row)
 		if g.drawer.visible(p, 160.0):
-			v.put(str(q[0]), p, -PI * 0.5, 0.6, v.engines(Color(0, 0, 0, 1), v.ENGINES_OFF), 2.0, ORDER + 100.0)
+			v.put(str(q[0]), p, -PI * 0.5, g.traffic.scale_of(str(q[0])), v.engines(Color(0, 0, 0, 1), v.ENGINES_OFF), 2.0, ORDER + 100.0)
 	for i in range(l.blink.size()):      # red lamps on its highest points, slow and never together
 		var f := fmod(t + i * 0.71, 4.2)
 		var b: Array = l.blink[i]
@@ -174,7 +174,8 @@ func _draw(v):
 		var u := f if k == 1 else 1.0 - f
 		var p := door + Vector2(300.0 + u * u * 5200.0, (300.0 if k == 1 else -360.0) * smoothstep(0.0, 0.12, u))
 		if u > 0.02 and g.drawer.visible(p, 120.0):
-			v.put(YACHTS[(int(t / FLIGHT + k * 0.5) + k) % YACHTS.size()], p, 0.0 if k == 1 else PI, 0.6, Color(0, 0, 0, 1), 0.0, p.y)
+			var yacht: String = YACHTS[(int(t / FLIGHT + k * 0.5) + k) % YACHTS.size()]
+			v.put(yacht, p, 0.0 if k == 1 else PI, g.traffic.scale_of(yacht), Color(0, 0, 0, 1), 0.0, p.y)
 
 func draw(dr, w: int):
 	if not here(w) or not dr.visible(pos(), REACH):

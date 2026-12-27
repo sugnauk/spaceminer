@@ -582,13 +582,13 @@ func _draw(v, m: Dictionary):
 				g.vworld._defer_fx("halo", [p + Vector2((s - 1.5) * 26.0 * u, 50.0 * u * u - 14.0 * u), 4.0, Color(1.0, 0.6, 0.25), 0.9 * (1.0 - u)])
 	# one of theirs on the last pad
 	if d.has("parked"):
-		v.put("vx_pirate_marlinspike", c + Vector2(float(d.parked), float(h.berth[1])), PI, 0.52, Color(0, 0, 0, 1), 4.0, ORDER + 100.0)
+		v.put("vx_pirate_marlinspike", c + Vector2(float(d.parked), float(h.berth[1])), PI, g.traffic.scale_of("vx_pirate_marlinspike"), Color(0, 0, 0, 1), 4.0, ORDER + 100.0)
 	# two of the crew's own, no lights, round and round
 	for s in range(2):
 		var w := t * 0.05 + s * PI
 		var q := c + Vector2(cos(w) * 1750.0, sin(w) * 900.0)
 		if g.drawer.visible(q, 90.0):
-			v.put(str(d.patrol[s]), q, Vector2(-sin(w) * 1750.0, cos(w) * 900.0).angle(), 0.48, Color(0, 0, 0, 1), 0.0, q.y)
+			v.put(str(d.patrol[s]), q, Vector2(-sin(w) * 1750.0, cos(w) * 900.0).angle(), g.traffic.scale_of(str(d.patrol[s])), Color(0, 0, 0, 1), 0.0, q.y)
 	# red lamps on its highest points, slow and never together
 	for b_i in range(l.blink.size()):
 		var f := fmod(t + b_i * 0.71, 4.2)
