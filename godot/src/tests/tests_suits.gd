@@ -232,6 +232,10 @@ func test_perks():
 	var p = g.personal
 	var seen := {}
 	for k in Suits.SETS:
+		var like := str(Suits.SETS[k].get("as", ""))
+		if like != "":                                 # another set in other colours
+			ok(Suits.SET_PERK[k] == Suits.SET_PERK[like] and Suits.SETS[k].cls == Suits.SETS[like].cls and Suits.whole_text(k) == Suits.whole_text(like), "%s is as good as the %s" % [k, like])
+			continue
 		var id := "%d:%s" % [int(Suits.SETS[k].cls), str(Suits.SET_PERK.get(k, ""))]
 		ok(not Suits.perk_of(k).is_empty() and not seen.has(id), "%s: %s" % [k, Suits.perk_text(k)])
 		seen[id] = true

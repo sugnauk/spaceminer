@@ -532,4 +532,4 @@ func draw(dr, wi: int):
 		if int(r.wi) != wi or not dr.visible(r.p, 60):
 			continue
 		var pulse := 0.5 + 0.5 * sin(g.time * 4.0)
-		dr.ci.draw_arc(r.p, g.roles.PICKUP_R, 0, TAU, 32, Color(0.55, 0.9, 0.5, 0.15 + 0.25 * pulse), 1.5 / maxf(0.25, g.zoom))
+		g.jrings.ring(r.p, g.roles.PICKUP_R, Color(0.55, 0.9, 0.5, 0.15 + 0.25 * pulse))

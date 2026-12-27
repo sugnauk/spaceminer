@@ -1,11 +1,12 @@
 {
  "name": "vx_md_rust_helm",
  "voxel": 1.5,
- "w": 30,
- "h": 42,
+ "w": 56,
+ "h": 76,
  "pad": 1,
- "depth": 26,
+ "depth": 52,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

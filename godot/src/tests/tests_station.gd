@@ -25,7 +25,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_browse_zoom, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
+	return [test_plans, test_decks, test_slants, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_browse_zoom, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -54,6 +54,40 @@ func _tube(more := {}):
 	o.merge(more, true)
 	ex._swap(ex.hall_scene(o), o)
 	return ex.node
+
+## Round decks have slanted walls: nobody gets through one, and you slide along it.
+func test_slants():
+	for key in ["kepler", "clan_hold", "vharr_hive", "free_port"]:
+		var room = _enter(key)
+		var l: Array = room.cuts[0]
+		ok(l.size() > 8 and l.any(func(s): return s.back) and l.any(func(s): return not s.back), "%s: slanted walls at the back and the front" % key)
+		var gr = room.FLOORS[0].grid
+		ok(range(room.row_of.size()).all(func(y): return range(room.row_of[y].length()).all(func(x): return room.row_of[y][x] in [" ", "#"] or gr.at(x, y) != 0)), "%s: they leave nothing of the plan outside" % key)
+		ok(l.all(func(s): return not s.props.is_empty() and s.props.all(func(pr): return room.vox.has_sprite(pr[0].get_slice("#", 2)))), "%s: every one of them stands" % key)
+		var held := true
+		var slid := 0
+		var tried := 0
+		for s in l:
+			var x: float = s.x + s.n * 0.5
+			var up := -1.0 if s.back else 1.0
+			var p: Vector2 = room.at(0, x, room.DeckSlants.line(s, x)) - Vector2(0, up * (6.0 + 7.0 * absf(s.slope)))
+			held = held and room.blocked(p + Vector2(0, up * 14.0), 7.0) and room.blocked(p + Vector2(0, up * 24.0), 7.0)
+			if room.blocked(p, 7.0):
+				continue                       # something stands there
+			tried += 1
+			room.player.p = p
+			var q := p
+			for i in range(30):
+				var step: Vector2 = room.slide(q, Vector2(0, up * 1.5))
+				if room.blocked(q + step, 7.0):
+					break
+				q += step
+				held = held and (q.x < s.x * T or q.x > (s.x + s.n) * T or (q.y - room.at(0, 0, room.DeckSlants.line(s, q.x / T)).y) * up < 0.0)
+			if absf(q.x - p.x) > 4.0:
+				slid += 1
+		ok(held, "%s: nobody gets through a slanted wall" % key)
+		ok(tried > 3 and slid * 10 >= tried * 7, "%s: walking into one takes you along it (%d of %d)" % [key, slid, tried])
+	_off()
 
 func _off():
 	g.exchange._unmount()

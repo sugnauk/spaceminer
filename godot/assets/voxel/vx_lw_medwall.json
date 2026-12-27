@@ -1,11 +1,32 @@
 {
  "name": "vx_lw_medwall",
  "voxel": 1.5,
- "w": 114,
- "h": 22,
+ "w": 210,
+ "h": 23,
  "pad": 1,
- "depth": 64,
+ "depth": 54,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_lw_medwall",
+   0.0,
+   -5.625,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_lw_medwall_c1",
+   0.0,
+   -2.625,
+   38.25,
+   0.0005
+  ]
+ ],
+ "whole": [
+  212,
+  40
+ ]
 }

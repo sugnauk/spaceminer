@@ -1,12 +1,1 @@
-{
- "name": "vx_wo_pendulum_back",
- "voxel": 1.5,
- "w": 126,
- "h": 98,
- "pad": 1,
- "depth": 104,
- "volume_atlas": true,
- "anchors": {},
- "parts": {},
- "true_shade": true
-}
+{"name": "vx_wo_pendulum_back", "voxel": 1.5, "w": 198, "h": 67, "pad": 1, "depth": 71, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.5, "cuts": [["vx_wo_pendulum_back", 0.0, -27.4, 94.5], ["vx_wo_pendulum_back_s1", 0.0, -27.4, 60.0], ["vx_wo_pendulum_back_s2", 0.0, -27.4, 3.0]], "reach": 90}

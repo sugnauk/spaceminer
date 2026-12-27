@@ -86,7 +86,7 @@ func _slip(r: Rect2, n: int):
 	for k in [-3.0, -1.0, 1.0, 3.0]:
 		room.add_prop("vx_sm_block", c + Vector2(k * 4.0 * T, 0), room.HALL_SLOT, 0.0, Vector2.ZERO, -M.PIT, c.y - 200.0)
 	for x in [-0.34, 0.0, 0.34]:
-		room.add_prop("vx_sm_scaffold", c + Vector2(pit.size.x * x, -pit.size.y * 0.5 + 18.0), room.HALL_SLOT, 0.0, Vector2.ZERO, -M.PIT)
+		M.staging(room, c + Vector2(pit.size.x * x, -pit.size.y * 0.5 + 18.0), 0.0, -M.PIT)
 		room.lamp(c + Vector2(pit.size.x * x, 0))
 		sparks.append([c + Vector2(pit.size.x * (x + 0.08), pit.size.y * 0.16), 58.0, x * 7.0 + n])
 	M._crane(pit, false, c.x + pit.size.x * (0.2 if n % 2 else -0.22))

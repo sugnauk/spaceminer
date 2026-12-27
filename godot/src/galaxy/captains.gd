@@ -789,7 +789,7 @@ func draw(dr, wi: int):
 		if bool(p.aboard) or int(p.wi) != wi or not dr.visible(p.p, 60):
 			continue
 		var pulse := 0.5 + 0.5 * sin(g.time * 4.0)
-		dr.ci.draw_arc(p.p, g.roles.PICKUP_R, 0, TAU, 32, Color(COL, 0.15 + 0.25 * pulse), 1.5 / maxf(0.25, g.zoom))
+		g.jrings.ring(p.p, g.roles.PICKUP_R, Color(COL, 0.15 + 0.25 * pulse))
 
 # ------------------------------------------------------------- distress calls
 

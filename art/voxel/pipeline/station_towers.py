@@ -1172,7 +1172,7 @@ def inside(key, fast=False):
     t = Tower(st, key)
     draw(t)
     SM.porch(t.m, st, t.rnd, t.s["trim"], t.s["body"])
-    m = KR.finish(t.m, seed=name_seed(key) % 89, dapple=0.1, light=0.45)
+    m = SM.calm(t.m, name_seed(key) % 89)
     m.extra["true_shade"] = True
     SM.strips(m, "vx_sm_core_" + key.replace("_", ""), "lmr", fast)
 

@@ -536,7 +536,7 @@ func draw(d, o: Dictionary, col: Color, k: float):
 		"herd":
 			if d.visible(c, 400.0):
 				var a := float(o.gap)
-				d.ci.draw_arc(c, FOLD_R + 14.0, a + GAP, a + TAU - GAP, 60, Color(col, 0.35), 1.5 * k)
+				g.jrings.arc(c, FOLD_R + 14.0, a + GAP, a + TAU - GAP, Color(col, 0.35))
 				for i in range(3):            # the way in
 					var u := fposmod(float(g.time) * 0.4 - i / 3.0, 1.0)
 					var q := c + Vector2.from_angle(a) * lerpf(FOLD_R * 2.6, FOLD_R * 1.1, u)
@@ -546,13 +546,13 @@ func draw(d, o: Dictionary, col: Color, k: float):
 				d.label(c + Vector2(0, -FOLD_R - 34.0 * k), "NURSERY  %d OF %d HOME" % [int(o.got), int(o.need)], LEAF, 11)
 			for sp in o.spots:
 				if str(sp.st) == "wait" and d.visible(sp.p, 300.0) and me.distance_to(sp.p) < 700.0:
-					d.ci.draw_arc(sp.p, 26.0, 0, TAU, 24, Color(PINK, 0.35 if float(sp.t) <= 0.0 else 0.8), 1.5 * k)
+					g.jrings.ring(sp.p, 26.0, Color(PINK, 0.35 if float(sp.t) <= 0.0 else 0.8))
 			return
 		"blight":
 			if d.visible(c, 400.0):
 				d.label(c + Vector2(0, -118.0 - 10.0 * k), "%d OF %d BEDS" % [int(o.beds), BEDS] + ("" if bool(o.get("on", false)) else "  ·  COME CLOSER"), LEAF if int(o.beds) > 2 else HARD, 11)
 				for i in range(BEDS):
-					d.ci.draw_arc(c, 100.0, -PI / 2 + TAU * i / BEDS + 0.06, -PI / 2 + TAU * (i + 1) / BEDS - 0.06, 12, Color(LEAF, 0.7) if i < int(o.beds) else Color(HARD, 0.25), 2.5 * k)
+					g.jrings.arc(c, 100.0, -PI / 2 + TAU * i / BEDS + 0.06, -PI / 2 + TAU * (i + 1) / BEDS - 0.06, Color(LEAF, 0.7) if i < int(o.beds) else Color(HARD, 0.25))
 			for x in o.get("clots", []):
 				if d.visible(x.p, 60.0):
 					d.ci.draw_arc(x.p, CLOT_R, 0, TAU, 20, Color(HARD, 0.7), 1.3 * k)
@@ -563,14 +563,14 @@ func draw(d, o: Dictionary, col: Color, k: float):
 		var p: Vector2 = sp.p
 		if str(o.kind) == "sow":
 			var slow: bool = me.distance_to(p) < SOW_R and (g.S.velocity as Vector2).length() < SOW_V
-			d.ci.draw_arc(p, SOW_R, 0, TAU, 56, Color(HARD if slow else LEAF, 0.55), 1.5 * k)
+			g.jrings.ring(p, SOW_R, Color(HARD if slow else LEAF, 0.55))
 			d.label(p + Vector2(0, -SOW_R - 10.0 * k), "TOO SLOW: THE SEED WON'T BITE" if slow else "FLY THROUGH FAST", HARD if slow else LEAF, 11)
 			continue
 		var hot: bool = float(sp.left) < 20.0
 		var u := float(sp.t) / DOSE_T
-		d.ci.draw_arc(p, DOSE_R, 0, TAU, 48, Color(col, 0.4), 1.5 * k)
-		d.ci.draw_arc(p, DOSE_R, -PI / 2, -PI / 2 + TAU * clampf(float(sp.left) / maxf(1.0, float(sp.get("full", sp.left))), 0.0, 1.0), 48, Color(HARD if hot else GOLD, 0.8), 2.0 * k)
+		g.jrings.ring(p, DOSE_R, Color(col, 0.4))
+		g.jrings.fill(p, DOSE_R, float(sp.left) / maxf(1.0, float(sp.get("full", sp.left))), HARD if hot else GOLD)
 		if u > 0.0:
-			d.ci.draw_arc(p, DOSE_R - 8.0, -PI / 2, -PI / 2 + TAU * clampf(u, 0.0, 1.0), 48, LEAF, 4.0 * k)
+			g.jrings.fill(p, DOSE_R - 14.0, u, LEAF)
 		var tx := "RAIDERS TOO CLOSE" if sp.get("jam", false) else ("TREATING  %d%%" % int(100.0 * u) if me.distance_to(p) < DOSE_R and u > 0.0 else ("HOLD HERE   " if me.distance_to(p) < DOSE_R else "SICK ABOARD   ") + _clock(float(sp.left)))
 		d.label(p + Vector2(0, -DOSE_R - 10.0 * k), tx, HARD if hot else GOLD, 11)

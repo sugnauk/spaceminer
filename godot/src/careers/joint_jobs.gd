@@ -574,10 +574,10 @@ func _graft(v, s: Dictionary, stage: int, k: float):
 	v.put("vx_th_graft%d" % stage, p, float(s.a), 1.15 * k, Color(0, 0, 0, 1), 27.0, (s.p as Vector2).y + 1.0)
 	v.add_light(p, 40.0, 80.0, Color("#ffa8c4"), 0.7 * k)
 
-func _ring(d, p: Vector2, r: float, u: float, tx: String, col: Color, k: float):
-	d.ci.draw_arc(p, r, 0, TAU, 56, Color(col, 0.45), 1.5 * k)
+func _ring(d, p: Vector2, r: float, u: float, tx: String, col: Color, k: float, fixed := false):
+	g.jrings.ring(p, r, Color(col, 0.45), fixed)
 	if u > 0.0:
-		d.ci.draw_arc(p, r, -PI / 2, -PI / 2 + TAU * clampf(u, 0.0, 1.0), 56, GOLD, 3.5 * k)
+		g.jrings.fill(p, r, clampf(u, 0.0, 1.0), GOLD)
 	if tx != "":
 		d.label(p + Vector2(0, -r - 10.0 * k), tx, HARD if tx.begins_with("RAIDERS") else GOLD, 11)
 
@@ -590,7 +590,7 @@ func draw(d, o: Dictionary, _tier_col: Color, k: float):
 			if str(a.st) == "wait":
 				if d.visible(a.p, 300.0):
 					var u := float(a.t) / CUT_T
-					_ring(d, a.p, CUT_R, u, "RAIDERS TOO CLOSE" if o.get("jam", false) else ("CUTTING THE CORE OUT  %d%%" % int(100.0 * u) if u > 0.0 else "HOLD BESIDE THE WRECK"), col, k)
+					_ring(d, a.p, CUT_R, u, "RAIDERS TOO CLOSE" if o.get("jam", false) else ("CUTTING THE CORE OUT  %d%%" % int(100.0 * u) if u > 0.0 else "HOLD BESIDE THE WRECK"), col, k, true)
 			elif d.visible(o.spots[1].p, 300.0):
 				_ring(d, o.spots[1].p, HAND_R, float(o.spots[1].t) / HAND_T, "HAND OVER THE CORE", col, k)
 		"pitch":
@@ -598,24 +598,25 @@ func draw(d, o: Dictionary, _tier_col: Color, k: float):
 			var sp := lit(o)
 			if sp.is_empty() or not d.visible(c, RING_R + 300.0):
 				return
-			d.ci.draw_arc(c, RING_R + OUT, 0, TAU, 96, Color(col, 0.18), 1.2 * k)
+			g.jrings.ring(c, RING_R + OUT, Color(col, 0.18))
 			var q := place(o)
 			var on: bool = sp.get("on", false)
-			d.ci.draw_circle(q, PLACE_R, Color(GOLD, 0.12 if on else 0.05))
-			d.ci.draw_line(sp.p, q, Color(GOLD, 0.4 if on else 0.15), 1.5 * k)
+			g.jrings.glow(q, PLACE_R * 0.8, Color(GOLD, 0.4 if on else 0.15))
+			g.jrings.line(sp.p, q, Color(GOLD, 0.4 if on else 0.05))
 			for i in range(3):            # where the ring is going
 				var a: float = (q - c).angle() + 0.26 + 0.09 * i
 				var e := c + Vector2.from_angle(a) * (RING_R + OUT)
 				var f := Vector2.from_angle(a + PI * 0.5)
 				var n := Vector2.from_angle(a)
-				d.ci.draw_polyline(PackedVector2Array([e - f * 8.0 + n * 8.0, e, e - f * 8.0 - n * 8.0]), Color(GOLD, 0.6 - 0.15 * i), 2.0 * k)
+				for s in [-1.0, 1.0]:
+					g.jrings.line(e, e + (n * s - f) * 14.0, Color(GOLD, 0.6 - 0.15 * i), 0.7)
 			var u := float(sp.t) / NOTE_T
 			_ring(d, q, PLACE_R, u, "HOLD YOUR PLACE  %d%%" % int(100.0 * u) if on else ("FALL IN HERE" if u <= 0.0 else "LOSING THE NOTE"), col, k)
 		"verse":
 			if o.has("mid"):
 				var r: float = g.abilities.CHORUS_R
 				var c: Vector2 = o.mid
-				d.ci.draw_arc(c, r, 0, TAU, 72, Color(GOLD, 0.45 if me.distance_to(c) < r else 0.2), 1.5 * k)
+				g.jrings.ring(c, r, Color(GOLD, 0.45 if me.distance_to(c) < r else 0.2))
 				var wait: bool = not bool(o.sang) and c.distance_to(o.dest) < 200.0
 				if not bool(o.sang) and (wait or _raider_near(int(o.planet), c, 700.0)):
 					d.label(c + Vector2(0, -r - 10.0 * k), "COME CLOSE AND SING  [%s]" % g.controls.label("ability_4"), GOLD, 12)
@@ -634,16 +635,13 @@ func draw(d, o: Dictionary, _tier_col: Color, k: float):
 			for sp in o.spots:
 				if str(sp.st) != "wait" or not d.visible(sp.p, 400.0):
 					continue
-				for i in range(6):        # light, thicker in the middle, drifting
-					var f := i / 6.0
-					var w := Vector2.from_angle(float(g.time) * 0.15 + i * 1.7) * 14.0 * f
-					d.ci.draw_circle((sp.p as Vector2) + w, PATCH_R * (1.0 - f * 0.8), Color(WARM, 0.045))
+				g.jrings.glow(sp.p, PATCH_R * 0.9, Color(WARM, 0.35))        # light, with motes drifting in it
 				for i in range(14):
 					var a := i * 2.4 + float(g.time) * (0.05 + 0.02 * (i % 3))
 					var e: Vector2 = (sp.p as Vector2) + Vector2.from_angle(a) * PATCH_R * sqrt((i + 0.5) / 14.0)
-					d.ci.draw_circle(e, 1.8, Color(WARM, 0.45 + 0.35 * sin(float(g.time) * 1.3 + i)))
+					g.jrings.line(e, e, Color(WARM, 0.3), 0.7 + 0.3 * sin(float(g.time) * 1.3 + i))
 				var u := float(sp.t) / FEED_T
-				_ring(d, sp.p, PATCH_R, u, "RAIDERS TOO CLOSE" if u > 0.0 and o.get("jam", false) else ("TAKING ROOT  %d%%" % int(100.0 * u) if u > 0.0 else "LEAD THE TUG IN HERE"), WARM, k)
+				_ring(d, sp.p, PATCH_R, u, "RAIDERS TOO CLOSE" if u > 0.0 and o.get("jam", false) else ("TAKING ROOT  %d%%" % int(100.0 * u) if u > 0.0 else "LEAD THE TUG IN HERE"), WARM, k, true)
 			var s := tug(o)
 			if not s.is_empty() and d.visible(s.p, 300.0):
 				_bar(d, o, s, k)

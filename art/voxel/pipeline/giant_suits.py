@@ -486,9 +486,14 @@ def veins(m, s, u, v, n=3, glow="ry_glow"):
     put(m, s & (np.abs(w - 0.5) < 0.09) & (v > 0.2) & (v < 0.86), glow)
 
 
+NARROW = 0.8
+
+
 def stormray_helm(m, d):
     """Flat and wide like the ray itself: its two scoops curl forward past a
-    dark mouth, and the eyes sit out at the sides."""
+    dark mouth, and the eyes sit out at the sides. Drawn at full width and drawn in
+    sideways as a whole, but for the fin: a narrow head."""
+    Y, AY = globals()["Y"] / NARROW, globals()["AY"] / NARROW
     w = np.interp(X, (-6, -2, 3, 6), (3.0, 5.6, 5.8, 3.8)) - np.clip(31 - Z, 0, 9) * 0.6
     top = np.interp(X, (-6, -2, 3, 6.4), (37.4, 39.6, 38.6, 36.0)) - (AY / 6.0) ** 2 * 2.6
     s = (X > -6) & (X < 6.0) & (AY < w) & (Z > np.interp(X, (-6, -2), (32, 28))) & (Z < top)
@@ -506,16 +511,24 @@ def stormray_helm(m, d):
     put(m, brim & (Z < 36) & (X > 6.4 - np.clip(AY - 1, 0, 9) * 0.5), "ry_edge")
     chin = (X > 2) & (X < 6.8 - AY * 0.6) & (AY < 3) & (Z > 28) & (Z < 30.4)
     put(m, chin, "ry_blue2")
-    # the scoops: out from the brow, forward, and curling in at the tips
-    q = curve(((1, 5.6, 36.6), (5, 8.0, 36.8), (9, 7.8, 35.0), (11.6, 5.4, 32.4), (12, 3.4, 30.6)), 30)
+    # the scoops: a broad blade down each side, as tall as the helm, that runs forward past the face and curls in at the tip
+    q = curve(((-1.5, 5.2, 33.9), (3, 7.4, 34.0), (7, 8.2, 33.8), (10.4, 7.0, 32.8), (12.2, 4.4, 31.0)), 60)
     for sg in (1, -1):
+        face = np.zeros(X.shape, bool)                       # its outer side
         for i, c in enumerate(q):
-            u = i / 29.0
-            r = np.interp(u, (0, 0.35, 1), (1.7, 1.9, 0.6))
-            e = ((X - c[0]) / r) ** 2 + ((Y * sg - c[1]) / (r * 0.62)) ** 2 + ((Z - c[2]) / (r * 1.35)) ** 2
-            put(m, e < 1, "ry_blue" if u < 0.72 else "ry_edge")
-            put(m, (e < 1) & (Y * sg < c[1] - 0.2) & (u < 0.8), "ry_hide3")
-    fin = (AY < 1) & (X < 2) & (X > -9) & (Z > 36) & (Z < 41.4 + X * 0.1 - np.clip(X + 2, 0, 9) * 0.9) & (Z > 37.6 + np.clip(-5 - X, 0, 9) * 0.9)
+            u = i / 59.0
+            tall = np.interp(u, (0, 0.18, 0.55, 0.8, 1), (4.6, 5.7, 5.6, 4.2, 1.6))
+            r = np.interp(u, (0, 0.2, 0.7, 1), (1.4, 1.7, 1.5, 0.8))
+            e = ((X - c[0]) / r) ** 2 + ((Y * sg - c[1]) / (r * 0.85)) ** 2 + (np.abs(Z - c[2]) / tall) ** 3.2
+            on = e < 1
+            put(m, on, "ry_blue" if u < 0.82 else "ry_edge")
+            put(m, on & (np.abs(Z - c[2]) > tall - 0.9), "ry_edge" if u > 0.3 else "ry_blue2")      # its pale rim, as on the ray's wings
+            put(m, on & (Y * sg < c[1] - 0.5) & (u < 0.85), "ry_hide3")
+            face |= on & (Y * sg > c[1] + 0.2) & (np.abs(Z - c[2]) < tall - 0.9)
+        for x in (0.8, 2.8, 4.8):                                 # gills behind the cheek, and a line of light over them
+            put(m, face & (np.abs(X - x - (Z - 32) * 0.35) < 0.5) & (Z > 30) & (Z < 34.4), "ry_hide3")
+        put(m, face & (np.abs(Z - 36.2 + np.clip(X - 5, 0, 9) * 0.5) < 0.5) & (X < 10.5), "ry_glow3")
+    fin = (globals()["AY"] < 1) & (X < 2) & (X > -9) & (Z > 36) & (Z < 41.4 + X * 0.1 - np.clip(X + 2, 0, 9) * 0.9) & (Z > 37.6 + np.clip(-5 - X, 0, 9) * 0.9)
     put(m, fin, "ry_blue2")
     put(m, skin(fin), "ry_edge")
 

@@ -1,10 +1,10 @@
 {
  "name": "vx_hs_garage",
  "voxel": 1.5,
- "w": 152,
- "h": 46,
+ "w": 227,
+ "h": 68,
  "pad": 1,
- "depth": 34,
+ "depth": 43,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -14,5 +14,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.666667
 }

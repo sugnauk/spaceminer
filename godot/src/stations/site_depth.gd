@@ -183,10 +183,11 @@ func _mass():
 ## Which top tile: rock at random, plating with its conduits in long runs.
 func _top_kind(q: Vector2i, k: int) -> int:
 	if look in EARTH:
-		return k / 100 % 2 if prison or k % 100 < 88 else 2
+		return [0, 1, 3, 4][k / 100 % 4] if prison or k % 100 < 90 else 2
 	if Vary.cell_hash(q.y, 0, 23) % 3 == 0:
 		return 2
-	return 1 if k / 100 % 6 == 0 else 0
+	var n := k / 100 % 12         # mostly plain plates, now and then a grille, a hatch or lapped sheets
+	return 1 if n < 2 else (3 if n == 2 else (4 if n < 6 else 0))
 
 # ---------------------------------------------------------- boarded ships
 
@@ -208,7 +209,8 @@ func _frames():
 			continue
 		var sp = s.vox.sprite(nm)
 		if sp != null:
-			feet.append(Rect2(pr[1] - Vector2(sp.w, sp.h) * V * 0.5, Vector2(sp.w, sp.h) * V))
+			var sz: Vector2 = s.vox.dims(sp) * V
+			feet.append(Rect2(pr[1] - sz * 0.5, sz))
 	for b in L.bay_ships:
 		feet.append(Rect2(b[1] - Vector2(b[3], b[2]) * 0.5, Vector2(b[3], b[2])))
 	for l in [s.breach.get("doors", []), s.crates, s.cargo]:
@@ -268,7 +270,7 @@ func _feet() -> Array:
 	return out
 
 func _is_wall(nm: String) -> bool:
-	for w in ["vx_sw_", "vx_int_hull_", "vx_int_wall_", "vx_pr_rock_wall", "vx_pr_rock_low", "vx_pr_rock_side", "vx_pr_wall", "vx_int_bulkhead", "vx_sd_", "vx_sc_", "vx_rf_para", "vx_rf_glass", "vx_rf_wall", "vx_rf_plank", "vx_ph_", "vx_rn_"]:
+	for w in ["vx_sw_", "vx_int_hull_", "vx_int_wall_", "vx_pr_rock_wall", "vx_pr_rock_low", "vx_pr_rock_side", "vx_int_bulkhead", "vx_sd_", "vx_sc_", "vx_rf_para", "vx_rf_glass", "vx_rf_wall", "vx_rf_plank", "vx_ph_", "vx_rn_"]:
 		if nm.begins_with(w):
 			return true
 	return false

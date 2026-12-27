@@ -599,9 +599,7 @@ func draw(dr, wi: int):
 		var k := 1.0 / maxf(0.3, float(g.zoom))
 		var me: Vector2 = g.S.player
 		if str(d.st) in ["go", "here", "wait"] and dr.visible(d.p, R):
-			for i in range(24):
-				var a := TAU * i / 24.0
-				dr.ci.draw_arc(d.p, R, a, a + 0.13, 4, Color(COL, 0.4), 1.5 * k)
+			g.jrings.ring(d.p, R, Color(COL, 0.4))
 		if str(d.st) == "go":
 			continue
 		if not bool(d.dark) and str(d.st) in ["here", "wait"]:

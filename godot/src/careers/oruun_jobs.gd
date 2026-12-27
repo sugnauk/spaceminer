@@ -411,8 +411,8 @@ func draw(d, o: Dictionary, col: Color, k: float):
 				var c: Vector2 = o.mid
 				for i in range(3):
 					var u := fposmod(g.time * 0.25 + i / 3.0, 1.0)
-					d.ci.draw_arc(c, SONG_R * u, 0, TAU, 64, Color(LILAC, 0.28 * (1.0 - u)), 2.0 * k)
-				d.ci.draw_arc(c, SONG_R, 0, TAU, 72, Color(GOLD, 0.5 if me.distance_to(c) < SONG_R else 0.25), 1.5 * k)
+					g.jrings.pulse(c, SONG_R, u, LILAC)
+				g.jrings.ring(c, SONG_R, Color(GOLD, 0.5 if me.distance_to(c) < SONG_R else 0.25))
 				if me.distance_to(c) > SONG_R and me.distance_to(c) < 900.0:
 					d.label(c + Vector2(0, -SONG_R - 10.0 * k), "INSIDE THE SONG YOUR SHIELDS COME BACK", GOLD, 11)
 			return
@@ -420,7 +420,7 @@ func draw(d, o: Dictionary, col: Color, k: float):
 			if str(o.spots[0].st) == "lost":
 				var u := hummed / 1.1
 				if near_k > 0.0 and u < 1.0:
-					d.ci.draw_arc(me, (60.0 + 90.0 * near_k) * (0.4 + 0.6 * u), 0, TAU, 48, Color(LILAC, (0.25 + 0.6 * near_k) * (1.0 - u)), (1.5 + 3.0 * near_k) * k)
+					g.jrings.pulse(me, 60.0 + 90.0 * near_k, 0.3 + 0.7 * u, LILAC)
 				var words := "NO SONG HERE" if near_k <= 0.0 else ("A FAINT HUM" if near_k < 0.35 else ("LOUDER" if near_k < 0.7 else "VERY CLOSE"))
 				d.label(me + Vector2(0, -72.0 * k), words, LILAC, 11)
 				return
@@ -442,9 +442,10 @@ func draw(d, o: Dictionary, col: Color, k: float):
 				r = note_r(sp)
 				u = float(sp.t) / NOTE_T
 				var on: bool = sp.get("on", false)
-				d.ci.draw_arc(sp.p, r, 0, TAU, 64, Color(GOLD, 0.13 if on else 0.07), note_w(o) * 2.0)
+				for s in [-1.0, 1.0]:      # as wide as you may stray
+					g.jrings.ring(sp.p, r + s * note_w(o), Color(GOLD, 0.2 if on else 0.05))
 				tx = "HOLD IT  %d%%" % int(100.0 * u) if on else ("SIT ON THE GOLD RING" if u <= 0.0 else "LOSING THE NOTE")
-		d.ci.draw_arc(sp.p, r, 0, TAU, 48, Color(GOLD if str(o.kind) == "tune" else col, 0.5), 1.5 * k)
+		g.jrings.ring(sp.p, r, Color(GOLD if str(o.kind) == "tune" else col, 0.5))
 		if u > 0.0:
-			d.ci.draw_arc(sp.p, r, -PI / 2, -PI / 2 + TAU * clampf(u, 0.0, 1.0), 48, GOLD, 3.5 * k)
+			g.jrings.fill(sp.p, r, clampf(u, 0.0, 1.0), GOLD)
 		d.label((sp.p as Vector2) + Vector2(0, -r - 10.0 * k), tx, GOLD, 11)

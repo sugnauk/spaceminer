@@ -52,7 +52,8 @@ const C_STAIRS := Color(0.3, 0.42, 0.5)
 ## Icons and colours of points of interest by kind (drawn by the views).
 const POI_COL := {"lift": Color("#56d8ff"), "exit": Color("#8fe07a"), "stairs": Color("#8d99a8"), "door": Color("#f6e3a6"),
 	"desk": Color("#f6e3a6"), "shop": Color("#f6e3a6"), "ship": Color("#8fe07a"), "seat": Color("#8fe07a"), "bench": Color("#dff2fa"),
-	"objective": Color("#ff5468"), "box": Color("#4dffe6"), "pad": Color("#e1cf82"), "service": Color("#bc9ef9"), "kiosk": Color("#f6e3a6")}
+	"objective": Color("#ff5468"), "box": Color("#4dffe6"), "pad": Color("#e1cf82"), "service": Color("#bc9ef9"), "kiosk": Color("#f6e3a6"),
+	"game": Color("#a07cff")}
 ## Room colours by the exchange's sectors (shop_items.gd SECTORS order).
 const SECTOR_COL := [Color("#ff7ab8"), Color("#ff6a4a"), Color("#ffb04a"), Color("#56d8ff"), Color("#8fe07a"), Color("#c9a6ff"), Color("#7ce08a")]
 const SECTOR_NAME := ["Looks", "Arms and armour", "Food and supplies", "Ship parts", "Fleet and base", "Services", "Decor"]
@@ -61,7 +62,7 @@ const SHOP_ICON := {"contracts": "jobs", "hidden": "backroom", "yard": "ship", "
 	"outfit": "gear", "outfit2": "ore", "gear": "industry", "systems": "module", "ordnance": "combat", "fleet": "fleet", "modules": "home", "haulers": "crate",
 	"bots": "chip", "decor": "leaf", "paint": "drop"}
 const POI_ICON := {"lift": "exchange", "exit": "ship", "ship": "ship", "seat": "play", "door": "fleet", "stairs": "exchange", "desk": "coin", "shop": "coin", "bench": "craft",
-	"objective": "alert", "box": "armour", "pad": "ship", "service": "gear", "kiosk": "cell"}
+	"objective": "alert", "box": "armour", "pad": "ship", "service": "gear", "kiosk": "cell", "game": "play"}
 const ROOM_ICON := {"cargo": "crate", "med": "medpen", "hangar": "ship", "bay": "ship", "hold": "crate", "armoury": "gun", "workshop": "craft", "quarters": "home", "cabin": "home", "common": "people",
 	"crew": "people", "hub": "overlay", "bridge": "play", "cockpit": "play", "hydro": "leaf", "trophy": "trophy", "cells": "cuffs", "engine": "power", "pad": "ship", "airlock": "ship",
 	"observ": "galaxy", "refin": "ingot", "hire": "people", "market": "coin", "district": "map"}
@@ -326,6 +327,8 @@ func _station_deck(d: Dictionary, n) -> Dictionary:
 	if n != null and not d.has("line"):
 		for st in n.stops:
 			pois.append({"p": st.p, "kind": "service", "name": "Tram stop", "minor": true})
+	if n != null:
+		pois.append_array(_play(n))
 	var areas: Array = []
 	for a in d.get("areas", []):
 		areas.append({"r": Rect2((a.r as Rect2).position * T, (a.r as Rect2).size * T), "name": a.name, "stop": (a.stop as Vector2) * T})
@@ -337,7 +340,7 @@ func _paint_grid(r: Raster, gr, o: Vector2):
 	for y in range(gr.h):
 		for x in range(gr.w):
 			var k: int = gr.at(x, y)
-			if k != gr.VOID:
+			if k != gr.VOID and not gr.slant.has(Vector2i(x, y)):
 				r.fill(Rect2(Vector2(x, y) * T + o, Vector2(T, T)), 4 if k == gr.STAIR else (2 if gr.height(Vector2(x + 0.5, y + 0.5)) > 0.0 else 1))
 
 func _shop_room(zd: Dictionary, sr: Rect2) -> Dictionary:
@@ -411,9 +414,24 @@ func _exchange_floors(n, wi: int, only := []) -> Array:
 			pois.append({"p": Vector2((float(sx) + 1.0) * T, o + (Ex.DECK_D + 1.0) * T), "kind": "stairs", "name": "Stairs to the mezzanine", "minor": true})
 		for bx in fd.get("bays", []):
 			pois.append({"p": Vector2((float(bx) + 3.0) * T, o + (Ex.DECK_D + 1.0) * T), "kind": "service", "name": "Service bay", "minor": true})
+		if n != null:
+			pois.append_array(_play(n, rect))
 		var fname: String = str(n.floor_name(f)) if n != null and n.has_method("floor_name") else str(fd.name)   # task 5.7: regional floor names
 		out.append({"id": str(fd.id), "name": "L%d %s" % [int(fd.lv), fname], "label": "L%d %s" % [int(fd.lv), fname.capitalize()], "short": "L%d" % int(fd.lv), "sub": str(fd.sub),
 			"rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img, "rooms": rooms, "pois": pois})
+	return out
+
+## What there is to play: old machines, pool tables (arcade/spots.gd) and, on a
+## station, the Broadside tables (card_corners.gd). Only once you are there.
+func _play(n, within := Rect2()) -> Array:
+	var out: Array = []
+	if n.get("games") != null:
+		out.append_array(n.games.on_map(within))
+	if n.get("corners") != null:
+		for q in n.corners.groups:
+			out.append({"p": q.at + Vector2(0, 14), "kind": "game", "name": "Broadside table", "sub": "Play a match against either of them"})
+	for poi in out:
+		poi.group = "Games"
 	return out
 
 ## One floor of a deck_room.gd scene, from its tile grid.
@@ -446,6 +464,7 @@ func _deck_floor(n, f: int) -> Dictionary:
 		if int(l.fl) == f:
 			pois.append({"p": n.at(f, float(l.x), float(l.y)) + Vector2(0, T), "kind": "lift", "to": "" if int(l.to) < 0 else str(n.FLOORS[int(l.to)].id), "tag": "LIFT", "name": str(l.label).capitalize()})
 	pois.append_array(n.map_pois(f))
+	pois.append_array(_play(n, rect))
 	return {"id": str(fd.id), "name": "L%d %s" % [int(fd.lv), str(fd.name)], "label": "L%d %s" % [int(fd.lv), str(fd.name).capitalize()], "short": "L%d" % int(fd.lv), "sub": str(fd.sub),
 		"rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img, "rooms": rooms, "pois": pois}
 
@@ -483,6 +502,7 @@ func _hangar(n: Node, ship_only: bool) -> Dictionary:
 				r.fill(s, 3)
 		for l in n.lifts:
 			pois.append({"p": l.front(), "kind": "lift", "to": "lobby", "name": "Lift to the concourse", "tag": "L1"})
+		pois.append_array(_play(n))
 	if ship != null:
 		# the ship's walkable deck rows, its ramp, and its rooms by kind
 		var rows: Array = ship.rows
@@ -673,6 +693,7 @@ func _surface(n: Node) -> Dictionary:
 		pois.append({"p": n.ramp_p, "kind": "ship", "name": "Your ship"})
 	if n.get("dealer") != null and n.dealer.on():
 		pois.append({"p": n.dealer.p, "kind": "service", "name": n.dealer.who(), "sub": "Buys drugs, a few at a time"})
+	pois.append_array(_play(n))
 	for k in n.get("kiosks"):
 		var lab := str(k.get("label", "Kiosk"))
 		var parts := lab.split(" · ", true, 1)

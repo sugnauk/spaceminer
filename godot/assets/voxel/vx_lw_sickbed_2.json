@@ -1,11 +1,46 @@
 {
  "name": "vx_lw_sickbed_2",
  "voxel": 1.5,
- "w": 48,
- "h": 76,
+ "w": 72,
+ "h": 135,
  "pad": 1,
- "depth": 52,
+ "depth": 47,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_lw_sickbed_2",
+   0.0,
+   0.375,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_lw_sickbed_2_c1",
+   2.25,
+   -40.125,
+   33.0,
+   0.0005
+  ],
+  [
+   "vx_lw_sickbed_2_c2",
+   -20.25,
+   -30.75,
+   33.0,
+   0.001
+  ],
+  [
+   "vx_lw_sickbed_2_c3",
+   -1.5,
+   -31.875,
+   33.0,
+   0.0015
+  ]
+ ],
+ "whole": [
+  84,
+  136
+ ]
 }

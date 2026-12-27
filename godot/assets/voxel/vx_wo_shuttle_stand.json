@@ -1,12 +1,1 @@
-{
- "name": "vx_wo_shuttle_stand",
- "voxel": 1.5,
- "w": 134,
- "h": 98,
- "pad": 1,
- "depth": 46,
- "volume_atlas": true,
- "anchors": {},
- "parts": {},
- "true_shade": true
-}
+{"name": "vx_wo_shuttle_stand", "voxel": 1.5, "w": 104, "h": 32, "pad": 1, "depth": 20, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.5, "cuts": [["vx_wo_shuttle_stand", 0.0, 0.0, 51.0], ["vx_wo_shuttle_stand_s1", 0.0, -1.5, 26.25], ["vx_wo_shuttle_stand_s2", 0.0, 0.0, 0.0]], "reach": 1}
