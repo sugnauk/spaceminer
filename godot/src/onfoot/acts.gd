@@ -198,7 +198,7 @@ func pose() -> String:
 				return "act:swing%d:%s:baton_%d" % [k, legs, k]
 			"throw":
 				return "act:swing%d:%s" % [0 if u < 0.45 else 1, legs]
-	if float(pl.reload) > 0.0:
+	if float(pl.reload) > 0.0 and not (s.get("rolls") != null and s.rolls.loads()):
 		var full := maxf(0.05, float(s.stats().reload))
 		var r := 1.0 - float(pl.reload) / full
 		if (r > 0.12 and r < 0.55) or (r > 0.7 and r < 0.82):

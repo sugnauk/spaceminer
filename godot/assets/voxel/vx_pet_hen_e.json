@@ -1,13 +1,13 @@
 {
  "name": "vx_pet_hen_e",
  "voxel": 1.5,
- "w": 30,
+ "w": 22,
  "h": 10,
  "pad": 1,
- "depth": 19,
+ "depth": 14,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
- "fine": 0.5,
+ "fine": 0.7142857142857143,
  "true_shade": true
 }

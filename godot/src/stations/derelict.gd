@@ -112,6 +112,7 @@ const NAV_FINE := 8.0                 # ship mode: nav cell size, centred on til
 const ZOOM := 3.4
 const SPEED := 112.0
 const STANCE_T := 2.0            # v0.83.1 the weapon stays up this long after a shot
+const SIGHTS_T := 0.15           # hipfire to aimed: bringing the sights to your eye
 const OUT_T := 6.0               # and in your hands, muzzle down, this long after that
 const FIGHT_R := 460.0           # a hostile this close who has seen you keeps it up
 const STANCE_TURN := 22.0        # turn rate towards your aim with the weapon up
@@ -276,6 +277,7 @@ var player := {"p": Vector2.ZERO, "face": 0.0, "walk": 0.0, "moving": false, "hp
 var aim := Vector2.RIGHT
 var cam := Vector2.ZERO
 var view_rect := Rect2()
+var blackout := 0.0                # s a mini boss keeps the lights out (ringleaders.gd)
 var baked_scale := Vector2.ZERO
 var dead := false
 var leaving := false
@@ -1040,6 +1042,7 @@ func _process(dt: float):
 	rolls.step(dt)
 	doorways.step(dt)
 	duel.step(dt)
+	g.leaders.step(self, dt)
 	tricks.step(dt)
 	pair.step(dt)
 	might.step(dt)
@@ -1186,6 +1189,7 @@ func step_player(dt: float):
 	player.aim = might.held(pair.held(player.aim))
 	if player.aim and not aimed:
 		player.aim_t0 = t
+	player.sights = move_toward(float(player.get("sights", 0.0)), 1.0 if player.aim else 0.0, dt / SIGHTS_T)
 	var raw: Vector2 = g.controls.move_vector() if bot == null else bot.move_dir
 	# v0.83.1 the station walk (Gait, as in the exchange and hangar): steps
 	# ease in and out over a beat instead of snapping to full speed, and
@@ -1588,6 +1592,11 @@ func fire() -> bool:
 	shoot(gs)
 	return true
 
+## How far a shot may stray from your aim now, radians either way: wide at the
+## hip (hipfire), tight down the sights, wider the longer you hold the trigger.
+func shot_spread(gs: Dictionary) -> float:
+	return GunMods.scatter(gs, player, t) * SiteOffer.grip(self, gs, true)
+
 ## One round leaves the gun (all its pellets): bullets in the gun's own
 ## style, a muzzle flash, a spent casing, recoil bloom and a screen kick.
 func shoot(gs: Dictionary):
@@ -1595,7 +1604,7 @@ func shoot(gs: Dictionary):
 		return
 	tricks.ready(gs)
 	player.ammo = int(player.ammo) - 1
-	var spread: float = float(gs.spread) * (1.0 + float(player.get("bloom", 0.0))) * GunMods.steady(gs, player, t) * SiteOffer.grip(self, gs, true)
+	var spread := shot_spread(gs)
 	player.bloom = minf(1.8, float(player.get("bloom", 0.0)) + float(gs.get("kick", 0.1)))
 	# v0.26 crafted guns: a charge rifle's capacitor fills between shots
 	var dmg := float(gs.dmg)
@@ -2044,6 +2053,8 @@ func step_enemy(e: Dictionary, dt: float):
 	e.hit = maxf(0.0, float(e.hit) - dt * 4.0)
 	if duel.owns(e):
 		duel.act(dt)
+		return
+	if e.has("leader") and g.leaders.act(self, e, dt):
 		return
 	if life != null and life.first(e, dt):
 		return
@@ -3322,6 +3333,8 @@ func loot_mag_gun() -> String:
 ## A downed enemy's gear: often their gun, sometimes a suit piece, gang
 ## tags or data chips, and a few credits.
 func body_loot(e: Dictionary) -> Array:
+	if e.has("leader"):
+		return g.leaders.loot(self, e)
 	var tier := tier_n()
 	var fk := str(mission.foe)
 	if str(e.get("bot", "")) != "" or str(e.get("co", "")) == "hound":
@@ -3939,6 +3952,19 @@ func floor_area() -> String:
 func _exit_tree():
 	if g != null and g.get("dropped") != null:
 		g.dropped.left(floor_area())
+	_keep_won()
+
+## What a boss you can't fight again had and you left lying goes to your base (careers/once.gd).
+func _keep_won():
+	if g == null or g.get("once") == null:
+		return
+	for d in drops:
+		if not d.has("box"):
+			g.once.rescue(d.items)
+	var h = get("giant")                  # a giant beast nobody cut up (surface.gd)
+	if h != null and bool(h.terms.get("done", false)) and not bool(h.terms.get("taken", false)):
+		h.terms.taken = true
+		g.once.rescue(g.giants.loot(h.terms))
 
 func leave():
 	if leaving:
@@ -3991,7 +4017,7 @@ func relight():
 					if not lc.is_empty():
 						lm.pool(p, T * 2.8, lc[0], float(lc[1]) * 0.7)
 	var dirs := [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]
-	var dark_now: bool = life is SiteLife and life.out()      # somebody pulled the breaker
+	var dark_now: bool = blackout > 0.0 or life is SiteLife and life.out()      # somebody pulled the breaker
 	for q in tiles if not dark_now else {}:
 		var ec: Array = edge_light(q)
 		if ec.is_empty():
@@ -4048,6 +4074,8 @@ func air_mood() -> Dictionary:
 	return AIRS.get(light_mood(), {})
 
 func light_mood() -> String:
+	if blackout > 0.0:
+		return "deserted"        # a mini boss put the lights out (ringleaders.gd)
 	if CrewSite.mood(self) != "":
 		return CrewSite.mood(self)
 	if theme() == "facility" and life is SiteLife and life.out():
@@ -4072,6 +4100,8 @@ func _dying(p: Vector2) -> bool:
 
 ## [colour, strength, radius in tiles] of lamp i ([] = dark).
 func lamp_light(i: int, p: Vector2) -> Array:
+	if blackout > 0.0:
+		return [InteriorLight.RED, 0.45, 2.4] if i % 3 == 0 else []      # ringleaders.gd
 	return life.lamp(_lamp_light(i, p), p) if life is SiteLife else _lamp_light(i, p)
 
 func _lamp_light(i: int, p: Vector2) -> Array:
@@ -4542,12 +4572,12 @@ func draw_fx():
 	draw_ally_fx()
 	draw_combat_fx(func(_p): return lift)
 	draw_captain_fx()
+	draw_cone(lift)
 	SiteBeam.draw_fx(self)
 	SiteFinale.draw_fx(self)
 	if life is SiteLife:
 		life.fx()
-	if (player.aim or (player.get("stance", false) and stats().get("laser", false))) and not dead:
-		fx_node.draw_line(player.p + lift + aim * 14.0, player.p + lift + aim * (140.0 if not stats().get("laser", false) else 320.0), Color(1.0, 0.3, 0.2, 0.35), 1.0)
+	draw_aim(lift)
 	for e in enemies:
 		if not e.dead and not e.has("duel") and not e.get("surrendered", false) and (e.boss or e.get("rival", false) and e.get("turned", false) or float(e.hp) < float(e.max_hp)) and visible_at(e.p, 20.0):
 			var top: Vector2 = e.p + Vector2(-10, -40.0 * vox.view_tan - 6.0)
@@ -4733,6 +4763,8 @@ func draw_hud():
 	# crosshair
 	var m := get_viewport().get_mouse_position()
 	hud.draw_arc(m, 8.0, 0.0, TAU, 20, Color(1, 1, 1, 0.8), 1.5)
+	if g.controls.device != "pad" and not g.touch:
+		draw_scatter(m)
 	feel.draw_hud(hud, m)
 	loader.draw(hud, m)
 	tactics.draw_hud(hud)
@@ -4740,8 +4772,40 @@ func draw_hud():
 	if hurt_flash > 0.0:
 		hud.draw_rect(Rect2(Vector2.ZERO, vs), Color(1, 0, 0, 0.18 * hurt_flash))
 
-## For tests: aim at a point and fire one shot.
+## A broken ring round the crosshair, as far out as your shots may stray at that
+## range: wide at the hip, closing as you aim.
+func draw_scatter(m: Vector2):
+	if dead or pair.out or might.busy():
+		return
+	var r := clampf((mouse_room() - player.p).length() * tan(shot_spread(stats())) * world.scale.x, 9.0, 160.0)
+	for i in range(4):
+		var c := PI * 0.5 * i
+		hud.draw_arc(m, r, c - 0.42, c + 0.42, 16, Color(0, 0, 0, 0.45), 5.0)
+		hud.draw_arc(m, r, c - 0.4, c + 0.4, 16, Color(1, 1, 1, 0.85), 2.5)
+
+## Your aim, a red line from the muzzle to your crosshair; a laser goes on along
+## your line of fire. lift: from the floor under you to gun height, on the screen.
+func draw_aim(lift: Vector2):
+	var laser: bool = stats().get("laser", false)
+	if dead or not (player.aim or player.get("stance", false) and laser):
+		return
+	var far := 320.0 if laser else 140.0
+	if not laser and g.controls.device != "pad" and not g.touch:
+		far = clampf((mouse_room() - player.p).dot(aim), 45.0, far)
+	fx_node.draw_line(gfx.muzzle_at(), player.p + lift + aim * far, Color(1.0, 0.3, 0.2, 0.35 * (float(player.get("sights", 1.0)) if player.aim else 1.0)), 1.0)
+
+## On a pad or touch, with no crosshair: the edges of that spread, from the gun.
+func draw_cone(lift: Vector2):
+	if dead or pair.out or might.busy() or not player.get("stance", false) or not (g.controls.device == "pad" or g.touch):
+		return
+	var a := shot_spread(stats())
+	for side in [-a, a]:
+		var d := aim.rotated(side)
+		fx_node.draw_line(player.p + lift + d * 34.0, player.p + lift + d * 90.0, Color(1, 1, 1, 0.45), 1.0)
+
+## For tests: aim at a point, down the sights, and fire one shot.
 func shoot_at(p: Vector2) -> bool:
+	player.sights = 1.0
 	aim = (p - player.p).normalized()
 	player.cool = 0.0
 	return fire()

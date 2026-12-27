@@ -7,7 +7,7 @@ Run from the repo root:
 
 They are made of the same blocks as a person's armour, 0.75 world units: the
 drawing below is in fine voxels, SIZE is how big the game draws each, and a
-block is that much coarser (`Model`). So nothing here is finer than you are.
+block is that much coarser (`armour_blocks.py`). So nothing here is finer than you are.
 
 Every animal faces +x and stands on z 0. All have the bare name (standing),
 `_w0`..`_w3` (a full stride) and `_d`, `_d2` (dead, on either side); then
@@ -22,7 +22,7 @@ Every animal faces +x and stands on z 0. All have the bare name (standing),
 
 `fly_heron`, `fly_flamingo`: on the wing, `_w0`..`_w3` and `_g` gliding.
 `wallow`: the mud a pig lies in.
-`pet_*` at the end: the dead of the animals people keep (pets.py).
+`pet_*` at the end: the dead of the animals people keep (pets.py; cats and dogs: own_pets.py).
 """
 import math
 import os
@@ -34,6 +34,7 @@ import numpy as np  # noqa: E402
 
 from finer import V  # noqa: E402
 from nature import noise  # noqa: E402
+import armour_blocks as blocks  # noqa: E402
 import fauna  # noqa: E402
 import pets  # noqa: E402
 from pets import leg, legs, phase, snug, tail, tube  # noqa: E402
@@ -43,36 +44,6 @@ M = V.M
 SIZE = {"raccoon": 0.72, "squirrel": 0.6, "hedgehog": 0.6, "meerkat": 0.7, "tortoise": 0.8, "ibex": 0.92, "monkey": 0.76, "turtle": 0.85, "pangolin": 0.8, "salamander": 0.7,
         "pillbug": 0.72, "capybara": 0.85, "otter": 0.74, "duck": 0.66, "duck_v2": 0.66, "duckling": 0.66, "heron": 0.8, "flamingo": 0.82, "fly_heron": 0.8, "fly_flamingo": 0.82,
         "goat": 0.8, "pig": 0.85, "piglet": 0.5, "ferret": 0.65}
-S = 1.0                           # the one being drawn
-
-
-class Model(V.Model):
-    """A fine Model with cells of 0.5 / S: draw as ever, in fine voxels."""
-
-    def __init__(self, sx, sy, sz):
-        super().__init__(*(math.ceil(round(q * S, 3)) for q in (sx, sy, sz)))
-        self.extra["fine"] = 0.5 / S
-
-    def _grid(self):
-        return tuple(q / S for q in super()._grid())
-
-    def bar(self, a, b, r, mat, r2=None, **kw):
-        r, r2 = (None if q is None else max(q, 0.38 / S) for q in (r, r2))      # never thinner than a cell
-        return super().bar(a, b, r, mat, r2=r2, only_empty=False, **kw)
-
-    def ellipsoid(self, c, r, mat, **kw):
-        return super().ellipsoid(c, [max(q, 0.3 / S) for q in r], mat, **kw)
-
-    def dot(self, x, y, z, mat, r=0.5):
-        if r >= 0.5 / S:
-            return super().dot(x, y, z, mat, r)
-        at = [math.floor(q * 2 * S + 1e-6) + (n // 2 if i < 2 else 0) for i, (q, n) in enumerate(zip((x, y, z), self.g.shape))]
-        if all(0 <= q < n for q, n in zip(at, self.g.shape)):
-            self.g[tuple(at)] = M[mat]
-        return self
-
-
-V.Model = Model
 
 
 def go(pose, i, step):
@@ -439,7 +410,7 @@ def capybara(pose):
 def soaking(pose):
     """A capybara standing in water to its belly: what shows above it."""
     m = capybara("")
-    k = round(5 * S)
+    k = round(5 * blocks.S)
     m.g[:, :, :-k] = m.g[:, :, k:]
     m.g[:, :, -k:] = 0
     return m
@@ -747,7 +718,7 @@ def fly_wader(pose, b):
         short = fauna.fly_bird(pose, len(fauna.BIRDS) - 1)
     finally:
         fauna.BIRDS.pop()
-    m = V.Model(44, short.sy / 2 / S, short.sz / 2 / S)
+    m = V.Model(44, short.sy / 2 / blocks.S, short.sz / 2 / blocks.S)
     if b is FLAMINGO:
         m.book = "fish2"
         short.g[np.broadcast_to(short._grid()[0], short.g.shape) > 3.6] = 0                           # its head goes further out
@@ -786,22 +757,12 @@ KEPT = {"vx_pet_" + n: make for n, (make, _p) in pets.MODELS.items()}       # th
 KEPT.update({"vx_an_" + n: fauna.MODELS[n][0] for n in ("cat", "cat_v2", "dog", "dog_v2", "rat", "bird", "bird_v2", "bird_v3")})
 
 
-def whole(do, m, *a):
-    """do(m), which works in cells and not in voxels."""
-    global S
-    keep, S = S, 1.0
-    out = do(m, *a)
-    S = keep
-    out.extra["fine"] = 0.5 / S
-    return out
-
-
 def dead(n, make):
     if n == "wallow":
         return
     for pose in ("_d",) if n in ON_BACK else ("_d", "_d2"):
         live = make("_w0" if n == "flamingo" else "_swim" if n == "duckling" else "")
-        m = whole(fauna.lying, live, n in ON_BACK, pose == "_d2")
+        m = blocks.whole(fauna.lying, live, n in ON_BACK, pose == "_d2")
         m.book = live.book
         for lamp in ("teal_glow", "green_glow"):
             m.g[m.g == M[lamp]] = M["teal2"]
@@ -809,31 +770,30 @@ def dead(n, make):
 
 
 def main():
-    global S
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     kw = dict(blend="--fast" not in sys.argv, preview="--fast" not in sys.argv)
 
     def out(name, raw):
-        m = whole(snug, raw)
+        m = blocks.whole(snug, raw)
         m.book, m.soft = raw.book, raw.soft
         m.extra["true_shade"] = True
         m.export(name, **kw)
     for n, (make, poses) in MODELS.items():
         if args and n not in args:
             continue
-        S = SIZE.get(n, 1.0)
+        blocks.S = SIZE.get(n, 1.0)
         for pose in poses:
             out("vx_an_" + n + pose, make(pose))
         for pose, m in dead(n, make):
             out("vx_an_" + n + pose, m)
         print(n)
     for n, b in FLY.items():
-        S = SIZE[n]
+        blocks.S = SIZE[n]
         if not args or n in args:
             for pose in fauna.WING:
                 out("vx_an_" + n + pose, fly_wader(pose, b))
-    S = 1.0
     for n, make in KEPT.items():
+        blocks.S = pets.SIZE.get(n[7:], 1.0) if n.startswith("vx_pet_") else fauna.SIZE.get(n[6:], 1.0)
         if not args or n in args:
             for pose, m in dead(n, make):
                 out(n + pose, m)

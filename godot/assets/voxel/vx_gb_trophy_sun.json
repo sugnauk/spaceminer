@@ -2,7 +2,7 @@
  "name": "vx_gb_trophy_sun",
  "voxel": 1.5,
  "w": 122,
- "h": 132,
+ "h": 152,
  "pad": 1,
  "depth": 97,
  "volume_atlas": true,

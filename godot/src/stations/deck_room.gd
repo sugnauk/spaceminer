@@ -473,13 +473,14 @@ func lay_record(a: Dictionary):
 	if not a.is_empty():
 		solids.append(Discs.solid(a))
 
-## Put down the machines and pool tables this place has (arcade/spots.gd AT):
+## Put down the machines and pool tables this place has (arcade/spots.gd AT), and
+## its animal shelter (pet_shelter.gd):
 ## on floor 0, clear of shops, lifts, seats and whatever `off`(point) says is
 ## taken, as near `by` as there is room.
 func seat_games(place: String, by := Vector2.ZERO, off := Callable(), corner := Vector2.ZERO):
 	games = Spots.new(g, place)
 	games.level = floor_z
-	if not Spots.AT.has(place):
+	if not Spots.AT.has(place) and not place in Shelter.AT:
 		return
 	var from: Vector2 = lift_front(hangar_lift())
 	var ground: Dictionary = FLOORS[0].grid.reach(floori(from.x / T), floori((from.y - oy(0)) / T))
@@ -495,6 +496,7 @@ func seat_games(place: String, by := Vector2.ZERO, off := Callable(), corner := 
 	var l: Array = lamps[0].duplicate()
 	l.sort_custom(func(a, b): return a.distance_squared_to(by) < b.distance_squared_to(by))
 	solids.append_array(games.seat(l, free, corner))
+	shelter = Shelter.seat(self, place, free)
 
 func rebake_floor():
 	for k in shown:

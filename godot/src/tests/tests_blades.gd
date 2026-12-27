@@ -308,7 +308,7 @@ func test_dome():
 		_run(0.3)
 		ok(float(room.player.hp) == hp and room.pair.charge < ArcPairs.FULL, "a round from anywhere stops on it")
 	var e := _foe(110.0)
-	room.fire()
+	room.shoot_at(e.p)                 # aimed: from the hip it could stray past them
 	_run(0.4)
 	ok(_hurt(e) > 0.0, "yours go through")
 	_full()

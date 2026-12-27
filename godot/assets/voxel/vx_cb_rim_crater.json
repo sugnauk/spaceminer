@@ -1,11 +1,12 @@
 {
  "name": "vx_cb_rim_crater",
  "voxel": 1.5,
- "w": 20,
- "h": 20,
+ "w": 38,
+ "h": 38,
  "pad": 1,
- "depth": 58,
+ "depth": 109,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

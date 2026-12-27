@@ -1,0 +1,12 @@
+{
+ "name": "vx_cb_catcher_c3",
+ "voxel": 1.5,
+ "w": 3,
+ "h": 29,
+ "pad": 1,
+ "depth": 3,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.294118
+}

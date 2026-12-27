@@ -181,7 +181,7 @@ func can_ring() -> bool:
 
 ## You asked for one of them by name (careers/museum.gd): it is the one she has for you now.
 func call_for(beast: String) -> bool:
-	if not unlocked() or not active().is_empty() or not BEASTS.has(beast):
+	if not unlocked() or not active().is_empty() or not BEASTS.has(beast) or g.once.dead(beast):
 		return false
 	if str(st().open.get("beast", "")) != beast:
 		st().open = st().other if str(st().other.get("beast", "")) == beast else make(-1, beast)
@@ -190,7 +190,7 @@ func call_for(beast: String) -> bool:
 	return true
 
 func ring() -> bool:
-	if not unlocked() or not (st().open as Dictionary).is_empty() or not active().is_empty():
+	if not unlocked() or not (st().open as Dictionary).is_empty() or not active().is_empty() or next_beast() == "":
 		return false
 	st().open = make()
 	_second()
@@ -204,25 +204,40 @@ func ring() -> bool:
 static func about(o: Dictionary) -> Dictionary:
 	return BEASTS.get(str(o.get("beast", "moon")), BEASTS.moon)
 
-## The one you have killed least, in the order of BEASTS. (Before there were
-## two, every kill was a Moon worm.)
+## The one you have a clue to, or the first alive in the order of BEASTS that
+## you have beaten least (an older save may have beaten some). "" when all are
+## dead. (Before there were two, every kill was a Moon worm.)
 func next_beast() -> String:
 	var n: Dictionary = st().kills
 	if n.is_empty() and int(st().done) > 0:
 		n["moon"] = int(st().done)
 	var best := ""
 	for k in BEASTS:
-		if sends(k) and (best == "" or int(n.get(k, 0)) < int(n.get(best, 0))):
+		if g.once.dead(k) or not sends(k):
+			continue
+		if g.once.led(k):
+			return k
+		if best == "" or int(n.get(k, 0)) < int(n.get(best, 0)):
 			best = k
 	return best
+
+## It is dead (once.gd): she takes it off her list.
+func forget(beast: String):
+	for k in ["open", "other"]:
+		if str(st()[k].get("beast", "")) == beast:
+			st()[k] = {}
+	if (st().open as Dictionary).is_empty():
+		st().open = st().other
+		st().other = {}
 
 ## It takes a big ship of your own.
 func big(beast: String) -> bool:
 	return g.deep.BIG.has(beast)
 
-## She would send you after it: not after what needs a ship you don't have.
+## She would send you after it: not after what needs a ship you don't have, or
+## lives where you can't go yet (haunts.gd).
 func sends(beast: String) -> bool:
-	return not big(beast) or g.S.hull_owned.any(func(i): return str(g.db.hull(int(i)).cls) in g.deep.fits(beast))
+	return (g.haunts.stands(beast) or not g.haunts.HOMES.has(beast)) and (not big(beast) or g.S.hull_owned.any(func(i): return str(g.db.hull(int(i)).cls) in g.deep.fits(beast)))
 
 ## What she has, in a few words: one hunt or two, and the ship each takes.
 func _offer() -> String:
@@ -244,9 +259,10 @@ func _second():
 	var n: Dictionary = st().kills
 	var best := ""
 	for k in BEASTS:
-		if k != str(st().open.beast) and sends(k) and (best == "" or int(n.get(k, 0)) <= int(n.get(best, 0))):
+		if k != str(st().open.beast) and not g.once.dead(k) and sends(k) and (best == "" or int(n.get(k, 0)) <= int(n.get(best, 0))):
 			best = k
-	st().other = make(int(st().open.tier), best)
+	if best != "":
+		st().other = make(int(st().open.tier), best)
 
 ## Each one is older than the last: Standard first, Elite from the fourth.
 func make(tier := -1, beast := "") -> Dictionary:
@@ -255,7 +271,7 @@ func make(tier := -1, beast := "") -> Dictionary:
 		beast = next_beast()
 	if tier < 0:
 		tier = clampi(1 + int(st().done), 1, jb.TOP)
-	var home: bool = g.haunts.waits(beast, g.db.system_of(int(g.S.current)))      # it is still where it lives (haunts.gd)
+	var home: bool = g.haunts.stands(beast)      # it is still where it lives (haunts.gd)
 	var wi: int = g.haunts.planet(beast) if home else jb.site_for_tier(tier)
 	var c: Dictionary = g.S.contracts
 	var o := {"id": int(c.get("next", 1)), "faction": "", "kind": KIND, "beast": beast, "res": -1, "n": 0, "planet": wi, "sector": -1, "key": "", "tier": tier,
@@ -362,7 +378,11 @@ func killed(o: Dictionary):
 	var si: int = g.db.system_of(int(o.planet))
 	g.news.report("discovery", "The %s off %s is dead. A pilot in a %s ship is said to have done it" % [NEWS_NAMES[str(o.beast)], str(g.db.planets[int(o.planet)].name), "big" if big(str(o.beast)) else "small"], [si], {"hist": true})
 	st().husk = {"wi": int(o.planet), "p": o.site, "beast": str(o.beast)}
-	g.haunts.beat(str(o.get("home", "")))
+	g.once.kill(str(o.beast))
+	var got: Array = g.once.part_items(str(o.beast))
+	if not got.is_empty():             # the Storm cloud ray: what a set of its armour takes
+		g.once.rescue(got)
+		g.notify("Its parts are on their way to your base", COL)
 
 # ----------------------------------------------------- the trophies at home
 

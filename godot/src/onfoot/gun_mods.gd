@@ -139,6 +139,37 @@ static func steady(gs: Dictionary, who: Dictionary, t: float) -> float:
 			k = lerpf(0.7, k, clampf((t - float(who.get("aim_t0", -99.0))) / settle, 0.0, 1.0))
 	return k if who.get("moving", false) else k * float(gs.get("still", 1.0))
 
+## Hipfire: how much wider a gun shoots when you aren't aiming, radians either
+## side of your aim, on top of its own spread. Light guns point quicker, long
+## ones swing about; shotguns are made for it.
+const HIP := 0.22
+const HIP_LIGHT := 0.16           # sidearms and submachine guns
+const HIP_LONG := 0.30            # anything that reaches LONG_R
+const HIP_WIDE := 0.05            # shotguns
+const HIP_SPRAY := 0.08           # flames and arcs: short, and held on you
+const HIP_LOB := 0.10             # what you throw in an arc
+const LONG_R := 800.0
+const SPRAY_R := 240.0
+
+static func hip_of(w: Dictionary) -> float:
+	if int(w.get("pellets", 1)) >= 6:
+		return HIP_WIDE
+	if str(w.get("shot", "")) == "grenade" or w.get("nade", false):
+		return HIP_LOB
+	if float(w.range) <= SPRAY_R:
+		return HIP_SPRAY
+	if float(w.range) >= LONG_R:
+		return HIP_LONG
+	return HIP_LIGHT if str(w.get("cls", "")) == "side" or float(w.range) <= 300.0 else HIP
+
+## How far a shot may stray from your aim, radians either way. who: as for
+## steady(), with `sights`, how far the gun has come up to your eye, 0..1, and
+## `bloom`, how far your last shots have shaken it.
+static func scatter(gs: Dictionary, who: Dictionary, t: float) -> float:
+	var up := float(who.get("sights", 1.0 if who.get("aim", false) else 0.0))
+	var shook := float(who.get("bloom", 0.0))
+	return float(gs.spread) * steady(gs, who, t) * (1.0 + shook) + float(gs.get("hip", 0.0)) * (1.0 - up) * (1.0 + shook * 0.3)
+
 ## The Owl eye: whoever is ahead of you glows while you aim, up to four of
 ## them. s: the scene (derelict.gd).
 static func eye(s, v):

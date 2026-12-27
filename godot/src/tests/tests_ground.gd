@@ -7,6 +7,7 @@ const Weather := preload("res://src/planets/weather.gd")
 const Kit := preload("res://src/planets/ground_kit.gd")
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
+const Glide := preload("res://src/onfoot/glide.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
 const Personal := preload("res://src/onfoot/personal.gd")
 
@@ -18,7 +19,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models, test_gun_feel, test_rolls, test_tackle, test_quick_reload, test_site_doors, test_skid, test_motion, test_foe_tactics]
+	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models, test_gun_feel, test_rolls, test_tackle, test_quick_reload, test_site_doors, test_skid, test_motion, test_glide, test_foe_tactics]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -316,6 +317,44 @@ func test_foe_looks():
 
 ## The slide in a fight (onfoot/rolls.gd): safe while you're down, not while you get
 ## up; a late one pays; armour says how far, and heavy armour bowls people over.
+## The assault walk: planted feet stay put, legs reach no further than they
+## can and never cross, at every speed and in every direction.
+func test_glide():
+	const DT := 1.0 / 60.0
+	for speed in [30.0, 67.0, 112.0]:
+		for deg in [0, 45, 90, 135, 180, 270]:
+			var w := Glide.new()
+			var p := Vector2(50, 50)
+			var skate := 0.0
+			var far := 0.0
+			var apart := 99.0
+			var steps := 0
+			w.step(p, 0.0, DT)
+			for i in range(150):
+				var at := [w.feet[0].at, w.feet[1].at]
+				var down := [w.feet[0].down, w.feet[1].down]
+				p += Vector2.from_angle(deg_to_rad(deg)) * speed * DT
+				w.step(p, 0.0, DT)
+				for k in range(2):
+					if down[k] and w.feet[k].down:
+						skate = maxf(skate, w.feet[k].at.distance_to(at[k]))
+					steps += int(w.feet[k].down and not down[k])
+					far = maxf(far, w.feet[k].at.distance_to(p) / Glide.PX)
+				var f := Vector2.from_angle(w.hips)
+				apart = minf(apart, (w.feet[0].at - w.feet[1].at).dot(Vector2(f.y, -f.x)))
+			var how := " at %d, %d degrees" % [int(speed), deg]
+			ok(steps > 5 and skate < 0.01, "a planted foot stays put" + how)
+			ok(far < 14.0 and apart > 0.0, "the feet stay within reach and never cross" + how)
+			ok(absf(w.hips) <= Glide.TWIST + 0.01, "the waist twists no further than it can" + how)
+			for i in range(60):
+				w.step(p, 0.0, DT)
+			ok(w.feet[0].down and w.feet[1].down and not w.going, "you come to a stop on both feet" + how)
+	var still := Glide.new()
+	still.step(Vector2.ZERO, 0.0, DT)
+	for i in range(90):
+		still.step(Vector2.ZERO, PI * 0.5, DT)
+	ok(absf(angle_difference(still.feet[0].turn, PI * 0.5)) < Glide.LATE, "turn on the spot and your feet step round after you")
+
 func test_rolls():
 	const Rolls := preload("res://src/onfoot/rolls.gd")
 	var gr = g.ground
@@ -526,6 +565,13 @@ func test_quick_reload():
 	ok(ld.now(), "the moment comes")
 	room.reload()
 	ok(ld.got == 1 and float(room.player.reload) <= ld.REST, "and it is as good as done")
+	var going_in: Dictionary = Glide.refill(ld.FROM + 0.02)
+	ok(float(going_in.belt) < 0.05 and float(going_in.slam) > 0.3 and Glide.refill(0.3).belt > 0.95, "your hand is at your belt, and home as the moment comes")
+	ok(Glide.refill(0.0).over == 0.0 and Glide.refill(1.0).over == 0.0 and Glide.refill(1.0).bolt == 0.0, "from and back to how you hold it")
+	for n in range(12):
+		room.rolls.animate(1.0 / 60.0)
+	var q: Dictionary = room.rolls.joints("aim")
+	ok(room.rolls.loads() == q.has("gun") and room.gfx.muzzle_at().is_finite(), "with the gun in your hands")
 	room.step_player(ld.REST + 0.01)
 	ok(int(room.player.ammo) == int(room.stats().mag), "loaded")
 	begin.call()
@@ -670,18 +716,41 @@ func test_motion():
 	var was := {}
 	var worst := 0.0
 	var i := 0
-	for step in [["", 0], ["run", 30], ["slide", 21], ["slide", 21], ["run", 20], ["kick", 21], ["", 20]]:
+	var walk = load("res://src/onfoot/glide.gd").new()
+	for step in [["", 0], ["run", 30], ["slide", 21], ["slide", 21], ["run", 20], ["glide", 20], ["run", 15], ["glide", 15], ["slide", 21], ["glide", 15], ["kick", 21], ["glide", 15], ["", 20]]:
 		for n in range(int(step[1])):
 			i += 1
-			m.play(step[0], i * 2.6 if step[0] == "run" else float(n) / 21.0, 0.0, 1.0 / 60.0)
+			walk.step(Vector2(i * 1.2, 0), 0.6, 1.0 / 60.0)
+			m.tread = walk.pose(Vector2(i * 1.2, 0), 0.6)
+			m.play(step[0], i * 2.6 if step[0] == "run" else float(n) / 21.0, 0.6 if step[0] == "glide" else 0.0, 1.0 / 60.0, 0.6)
 			var q: Dictionary = m.pose()
 			var j: Dictionary = Rig.joints(q)
 			for k in j:
 				if was.has(k):
 					worst = maxf(worst, (j[k][1] as Vector3).distance_to(was[k][1]))
 			was = j
-	ok(worst > 0.5 and worst < 10.0, "run, slide, slide, run, kick, walk without a jump (%.1f)" % worst)
+	ok(worst > 0.5 and worst < 10.0, "run, slide, slide, run, aim, run, aim, slide, aim, kick, aim, walk without a jump (%.1f)" % worst)
 	ok(m.pose().is_empty(), "and then you stand as ever")
+	# the gun: from low to the hip to the sights and back, your hands on it all the way
+	for long in [true, false]:
+		walk = load("res://src/onfoot/glide.gd").new()
+		var gun := Vector3.INF
+		var jump := 0.0
+		var off := 0.0
+		var sights := 0.0
+		for n in range(90):
+			sights = move_toward(sights, 1.0 if n > 20 and n < 50 else 0.0, 1.0 / 9.0)
+			walk.carry(1.0 / 60.0, n < 75, sights)
+			var j: Dictionary = Rig.joints(walk.hold({}, long, 1.0))
+			if gun != Vector3.INF:
+				jump = maxf(jump, gun.distance_to(j.gun[1]))
+			gun = j.gun[1]
+			var fore: Array = j.forer
+			off = maxf(off, ((fore[1] as Vector3) + (fore[2] as Basis) * Vector3(0, 0, Rig.HAND - Rig.ELBOW)).distance_to(gun))
+			if n == 49:
+				ok(gun.distance_to(walk.HOLDS[long].eye[0]) < 1.6, "aiming, it is where the gun's model has it")
+		ok(jump > 0.3 and jump < 3.0, "a gun comes up and goes down without a jump (%.1f)" % jump)
+		ok(off < 4.0, "and stays in your hand (%.1f)" % off)
 
 ## Recoil, hits, near misses and their sounds (gun_feel.gd): they answer
 ## what happens and never touch the site's dice.

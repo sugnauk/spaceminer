@@ -789,6 +789,9 @@ func gun_stats(gd: Dictionary) -> Dictionary:
 		base.range = float(base.range) * LM.mult(mk, "range")
 		base.spread = float(base.spread) * LM.mult(mk, "spread")
 	GunMods.apply(base, gd)
+	# whatever steadies the gun steadies it at the hip too
+	var plain := float(WEAPONS.get(str(gd.key), WEAPONS.pistol).spread)
+	base.hip = GunMods.hip_of(WEAPONS.get(str(gd.key), WEAPONS.pistol)) * (clampf(float(base.spread) / plain, 0.4, 1.5) if plain > 0.0 else 1.0)
 	if int(base.mag) >= 5:               # a couple of rounds a load stays a couple
 		base.mag = ceili(float(base.mag) * (1.0 + perk("mag")))
 	return base
@@ -990,6 +993,10 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		drawn = -1
 		arms = ""
 		pose = "idle"
+	var posed: bool = joints.has("gun") and act.is_empty() and arms != "" and drawn >= 0 and drawn < guns.size()
+	if posed:                                 # in both, wherever the joints have it
+		arms = ""
+		pose = "idle"
 	var bname := "vx_chr_body_" + (arms + ("" if legs == "idle" else "_" + legs) if arms != "" else pose)
 	if arms != "" and not v.has_sprite(bname):
 		bname = "vx_chr_body_" + arms
@@ -1037,7 +1044,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 			v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), hands, order + 0.0012)
 		else:
 			if arms == "":
-				marks[v.queue.size()] = "arms"
+				marks[v.queue.size()] = "sleeves" if posed else "arms"
 			put_arms(v, tor, arms if arms != "" else "idle", p, face, slot_tint(SLOT_TORSO), low, order + 0.0012)
 	elif tor != "":
 		var ck := [v.get_instance_id(), tor]      # its cape or coat tails, swinging in this view
@@ -1060,7 +1067,11 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 		drawn = -1
 	var guns_at: int = v.queue.size()
 	var backs := []
-	Carry.put_guns(v, p, face, lift, order, guns, drawn, tor, pk, legs, arms if act.is_empty() else str(act.arms), 1.0, Color(0, 0, 0, 1), kick, backs)
+	var hold := []
+	Carry.put_guns(v, p, face, lift, order, guns, drawn, tor, pk, legs, arms if act.is_empty() else str(act.arms), 1.0, Color(0, 0, 0, 1), kick, backs, hold)
+	if posed:
+		for i in hold:
+			marks[i] = "gun"
 	for i in backs:
 		marks[i] = "sling"
 	var guns_to: int = v.queue.size()

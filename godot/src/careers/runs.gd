@@ -359,7 +359,7 @@ func step(dt: float):
 ## Whose contact would ring you in system si: their boss works here, and you
 ## have the jobs and the ship for them.
 func callers(si: int) -> Array:
-	return RUNS.keys().filter(func(k): return state(k) == "" and int(g.ground.st().done) >= int(boss(k).need) and g.ground.tier_lock(boss(k)) == "" and not shunned(k) and g.bosses.homes(k).has(si))
+	return RUNS.keys().filter(func(k): return state(k) == "" and not g.once.dead(k) and int(g.ground.st().done) >= int(boss(k).need) and g.ground.tier_lock(boss(k)) == "" and not shunned(k) and g.bosses.homes(k).has(si))
 
 ## Their side is who you went to war with, and they have nothing to say to you.
 func shunned(key: String) -> bool:
@@ -617,7 +617,7 @@ func on_ground(m: Dictionary, done: bool, pay := 0.0):
 		return
 	var key := str(m.run)
 	if int(m.run_step) >= STEPS:
-		if done:
+		if done or g.once.dead(key):            # you got them, whatever became of you after
 			_finish(key)
 		else:
 			put_back(m)

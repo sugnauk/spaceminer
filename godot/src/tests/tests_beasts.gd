@@ -661,7 +661,7 @@ func test_kept():
 		ok(a.owner == null and float(a.flee) > 0.0, "a hurt %s runs" % a.kind)
 		pets.step(0.05)
 		sc.fauna.hunt.hurt(a, 9999.0, a.p + Vector2(30, 0))
-		ok(pets.list.size() == n - 1 and _model(sc.drops[-1].an.nm), "and can be killed")
+		ok(pets.list.size() == n - 1 and _model(str(sc.drops[-1].an.nm).get_slice("@", 0)), "and can be killed")
 	g.scenes.exit({})
 	g.S.current = int(g.sites.planet_of(g.sites.site("city_terra")))
 	g.sites.enter("city_terra", 0, {"district": "port"})
