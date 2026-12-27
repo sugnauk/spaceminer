@@ -82,8 +82,8 @@ const MODULES := {
 		"desc": "Your bunk, a wardrobe mirror and a locker. Rest to heal up."},
 	"common": {"name": "Common room", "size": [2, 1], "cost": 0, "power": 0, "life": 0, "col": "#d03a8a", "hub": true,
 		"desc": "The hearth, the books and a long table, next door to your quarters."},
-	"museum": {"name": "Museum", "size": [3, 2], "cost": 60000, "power": 0, "life": 0, "col": "#d6a03a", "hub": true,
-		"desc": "A great hall for everything you have found, beaten and flown, with a leviathan's bones in the middle."},
+	"museum": {"name": "Museum", "size": [3, 3], "cost": 60000, "power": 0, "life": 0, "col": "#d6a03a", "hub": true,
+		"desc": "A great hall for everything you have found, beaten and flown, with your giants in the middle and a place on the shelves for every ship."},
 	"reactor": {"name": "Reactor", "size": [1, 1], "cost": 5000, "power": 8, "life": 0, "col": "#ffb347",
 		"desc": "+8 power."},
 	"lifesup": {"name": "Life support", "size": [1, 1], "cost": 5000, "power": -1, "life": 8, "col": "#7fe6ff",
@@ -1419,6 +1419,8 @@ func decor_spots(id: int) -> Array:
 	var w := r.size.x
 	var h := r.size.y
 	var out: Array = [Vector2i(0, 1), Vector2i(w - 1, 1), Vector2i(0, h - 1), Vector2i(w - 1, h - 1)]
+	if str(c.key) == "museum":
+		out = out.slice(2)                 # shelves of ships fill its north corners
 	# multi-cell rooms: the floor where two cells meet, along the south wall
 	for k in range(1, cell_size(c).x):
 		out.append(Vector2i(k * CW - 1, h - 1))
