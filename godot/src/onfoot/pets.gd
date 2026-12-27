@@ -1,15 +1,18 @@
 extends RefCounted
 ## Animals that live with people: cats that sleep on counters and crates, dogs
-## at their owner's heel, pack oxen behind whoever leads them, hens in a yard.
-## You can stop and pet any but the hens. Presentation only: nothing blocks
-## your way, nothing is saved, and they have their own dice.
+## at their owner's heel, pack oxen behind whoever leads them, hens in a yard,
+## goats up on the crates, pigs and their young, a station's ferrets and
+## tortoises. You can stop and pet any but the hens. Nothing blocks your way,
+## nothing is saved, and they have their own dice. Where weapons are free they
+## can be shot like any animal (planets/hunting.gd arm_kept).
 ##
 ## This file is the animals; where they live is the place's own business:
 ## stations/station_pets.gd and planets/town_pets.gd fill `list` and say how
 ## to walk there (`way`, `open`, `lift`, `order`, `seen`).
 ##
 ## Models: art/voxel/pipeline/pets.py (vx_pet_<name>, _w0.._w3 walking, _s
-## sitting, _g washing, _l lying, _z asleep, _t stretching, _e head down).
+## sitting, _g washing, _l lying, _z asleep, _t stretching, _e head down), and
+## small_animals.py (vx_an_goat, pig, ferret, tortoise).
 
 const Lively := preload("res://src/art/lively.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
@@ -17,13 +20,24 @@ const Acts := preload("res://src/onfoot/acts.gd")
 ## owner, shadow radius, how near you must be to pet it, what it is, size
 const KINDS := {
 	"cat": [24.0, 78.0, 2.4, 13.0, 4.5, 21.0, "cat", 0.62], "dog": [30.0, 105.0, 4.2, 15.0, 7.0, 23.0, "dog", 0.78], "terrier": [30.0, 100.0, 2.8, 12.0, 5.0, 21.0, "terrier", 0.72],
-	"ox": [21.0, 60.0, 7.0, 36.0, 17.0, 34.0, "pack ox", 0.9], "hen": [12.0, 62.0, 1.6, 0.0, 4.0, 0.0, "hen", 0.7]}
+	"ox": [21.0, 60.0, 7.0, 36.0, 17.0, 34.0, "pack ox", 0.9], "hen": [12.0, 62.0, 1.6, 0.0, 4.0, 0.0, "hen", 0.7],
+	"goat": [20.0, 90.0, 5.0, 0.0, 11.0, 28.0, "goat", 0.8], "pig": [13.0, 58.0, 4.0, 0.0, 11.0, 28.0, "pig", 0.85], "piglet": [18.0, 70.0, 2.4, 0.0, 6.0, 23.0, "piglet", 0.5],
+	"ferret": [27.0, 96.0, 3.0, 0.0, 5.0, 21.0, "ferret", 0.65], "tortoise": [4.0, 4.0, 2.2, 0.0, 8.0, 24.0, "tortoise", 0.8]}
+const SITS := ["cat", "dog", "terrier", "ferret"]             # up on their haunches (_s)
+const YARD := ["hen", "piglet"]                               # these keep round one spot
+const NIGHT := {"ox": "_l", "pig": "_l", "piglet": "_l", "goat": ""}      # asleep, where that isn't _z
+const FLEE := 3.5                # s one runs that was hurt or heard it happen
 const CATS := ["cat_ginger", "cat_grey", "cat_black", "cat_patch"]
 ## What each does with its time where it is: pose, how likely, seconds.
 const REST := {
 	"cat": [["_l", 3.0, 14.0, 40.0], ["_z", 3.0, 30.0, 90.0], ["_s", 2.0, 6.0, 16.0], ["_g", 1.6, 5.0, 11.0], ["_t", 0.5, 1.6, 2.2]],
 	"dog": [["_l", 3.0, 14.0, 40.0], ["_z", 2.0, 30.0, 80.0], ["_s", 2.0, 6.0, 16.0], ["_e", 1.0, 2.0, 4.0], ["", 0.6, 2.0, 4.0]],
 	"ox": [["_l", 3.0, 30.0, 80.0], ["_e", 2.0, 5.0, 12.0], ["", 1.6, 5.0, 12.0]],
+	"goat": [["_e", 3.0, 3.0, 9.0], ["", 3.0, 4.0, 14.0]],
+	"pig": [["_l", 4.0, 25.0, 70.0], ["_e", 2.0, 4.0, 10.0], ["", 1.0, 3.0, 8.0]],
+	"piglet": [["_e", 3.0, 0.8, 2.6], ["", 2.0, 0.6, 2.0], ["_l", 1.0, 8.0, 24.0]],
+	"ferret": [["_s", 3.0, 4.0, 10.0], ["_z", 2.0, 20.0, 60.0], ["", 1.5, 1.0, 3.0]],
+	"tortoise": [["_e", 3.0, 6.0, 16.0], ["", 2.0, 4.0, 10.0], ["_z", 1.0, 15.0, 40.0]],
 	"hen": [["_e", 3.0, 0.7, 1.8], ["", 2.0, 0.6, 2.0], ["_z", 0.3, 8.0, 20.0]]}
 const SETTLED := [[1.4, "_s"], [9.0, "_l"], [45.0, "_z"]]      # at a standing owner's feet, after so long
 const NAMES := ["Biscuit", "Bolt", "Rivet", "Mags", "Toffee", "Sprocket", "Ash", "Pickle", "Gasket", "Juno", "Tumble", "Moss", "Shim", "Dot", "Bramble", "Fuse", "Pepper", "Otto", "Washer", "Clove", "Nib", "Tinder", "Hopper", "Solder"]
@@ -98,7 +112,7 @@ func _sit_at(a: Dictionary, q: Dictionary):
 func _rest(a: Dictionary):
 	var l: Array = REST["dog" if a.kind == "terrier" else a.kind]
 	if night() and a.kind != "cat":          # cats keep their own hours
-		a.pose = "_l" if a.kind == "ox" else "_z"
+		a.pose = NIGHT.get(a.kind, "_z")
 		a.t = rng.randf_range(20.0, 60.0)
 		return
 	var sum := 0.0
@@ -126,10 +140,16 @@ func step(dt: float):
 		hand.t = float(hand.t) - dt
 		if float(hand.t) <= 0.0 or bool(s.player.get("moving", false)):
 			hand = {}
-	for a in list:
+	var fauna = s.get("fauna")
+	for a in list.duplicate():
 		var was: Vector2 = a.p
 		a.going = false
-		if a.owner != null:
+		if fauna != null and fauna.hunt != null and not a.has("hp"):
+			fauna.hunt.arm_kept(a)
+		a["flash"] = maxf(0.0, float(a.get("flash", 0.0)) - dt * 5.0)
+		if float(a.get("flee", 0.0)) > 0.0:
+			_flee(a, dt)
+		elif a.owner != null:
 			_heel(a, dt)
 		elif seen(a, 160.0):
 			_alone(a, dt)
@@ -139,6 +159,36 @@ func step(dt: float):
 
 func _turn(a: Dictionary, to: float, dt: float, rate := 8.0):
 	a.face = rotate_toward(float(a.face), to, dt * rate)
+
+## Hurt from there: it is off, and so are the others that heard. It doesn't
+## walk at heel again.
+func bolt(a: Dictionary, from: Vector2):
+	for b in list:
+		if is_same(a, b) or (b.p as Vector2).distance_to(a.p) < 150.0:
+			if float(b.z) > 0.0:
+				b.p = b.at.get("foot", b.p)
+			b.erase("next")
+			b.merge({"owner": null, "path": [], "hop": {}, "z": 0.0, "at": {}, "petted": 0.0, "flee": FLEE * rng.randf_range(0.7, 1.2), "dir": ((b.p as Vector2) - from).normalized().rotated(rng.randf_range(-0.5, 0.5))}, true)
+
+## It is dead.
+func gone(a: Dictionary):
+	list = list.filter(func(b): return not is_same(a, b))
+	if not hand.is_empty() and is_same(hand.a, a):
+		hand = {}
+	bolt(a, s.player.p)
+
+func _flee(a: Dictionary, dt: float):
+	a.flee = float(a.flee) - dt
+	var to: Vector2 = a.p + (a.dir as Vector2) * float(KINDS[a.kind][1]) * dt
+	if open(to, 4.0):
+		a.p = to
+		a.going = true
+		_turn(a, (a.dir as Vector2).angle(), dt, 12.0)
+	else:
+		a.dir = (a.dir as Vector2).rotated(rng.randf_range(0.6, 2.4))
+	if a.flee <= 0.0:
+		a.pose = ""
+		a.t = 2.0
 
 ## Along the path; true at its end.
 func _along(a: Dictionary, pace: float, dt: float) -> bool:
@@ -165,7 +215,7 @@ func _alone(a: Dictionary, dt: float):
 	var k: Array = KINDS[a.kind]
 	var you: Vector2 = a.p - s.player.p
 	var on := float(a.z) > 0.0
-	if not on and you.length() < (26.0 if a.kind == "hen" and s.player.get("moving", false) else 9.0) and a.kind != "ox":       # out from under your feet
+	if not on and you.length() < (26.0 if a.kind == "hen" and s.player.get("moving", false) else 9.0) and not a.kind in ["ox", "tortoise"]:       # out from under your feet
 		var to: Vector2 = a.p + (you.normalized() if you != Vector2.ZERO else Vector2.RIGHT) * float(k[1]) * 0.8 * dt
 		a.pose = "" if a.kind == "hen" else str(a.pose)
 		if open(to, 4.0):
@@ -182,9 +232,9 @@ func _alone(a: Dictionary, dt: float):
 		_turn(a, (-you).angle(), dt, 2.5)
 	if float(a.t) > 0.0:
 		return
-	if a.kind == "hen":
-		if rng.randf() < 0.6:
-			var home: Vector2 = a.places[0].p
+	if a.kind in YARD:
+		if rng.randf() < 0.6 and not a.places.is_empty():
+			var home: Vector2 = a.mother.p if a.has("mother") else a.places[0].p
 			var to: Vector2 = home + Vector2.from_angle(rng.randf() * TAU) * rng.randf() * 60.0
 			if (a.p as Vector2).distance_to(home) < 90.0:
 				to = (to + a.p * 2.0) / 3.0
@@ -230,7 +280,7 @@ func _arrived(a: Dictionary):
 		a.hop = {"t": 0.0, "a": a.p, "b": q.p, "za": 0.0, "zb": q.z}
 		return
 	a.at = q
-	a.pose = "_s" if a.kind != "ox" else ""
+	a.pose = "_s" if a.kind in SITS else ""
 	a.t = rng.randf_range(2.0, 5.0)
 
 func _hop(a: Dictionary, dt: float):
@@ -245,7 +295,7 @@ func _hop(a: Dictionary, dt: float):
 	if u >= 1.0:
 		a.z = float(h.zb)
 		a.hop = {}
-		a.pose = "_s"
+		a.pose = "_s" if a.kind in SITS else ""
 		a.t = rng.randf_range(2.0, 5.0)
 
 ## Behind its owner, in their footsteps; at their feet when they stop.
@@ -314,7 +364,7 @@ func _side(p: Vector2, gap: float) -> Vector2:
 ## Under your hand: up on its haunches, facing you.
 func _greet(a: Dictionary, dt: float):
 	a.still = 2.6
-	if a.kind != "ox":
+	if a.kind in SITS:
 		if not (float(a.z) > 0.0 and str(a.pose) in ["_l", "_z"]):
 			a.pose = "_s"
 		elif str(a.pose) == "_z":
@@ -374,10 +424,10 @@ func draw(v):
 		elif not a.has("last"):
 			continue
 		var face := float(a.face)
-		if float(a.petted) > 0.0 and a.kind != "ox":             # leans into it
+		if float(a.petted) > 0.0 and a.kind in SITS:             # leans into it
 			face += sin(float(a.petted) * (13.0 if a.kind != "cat" else 4.0)) * 0.09
 		var breath := 1.0 + (0.014 * sin(float(s.t) * 1.7 + float(a.k) * 50.0) if str(a.pose) in ["_z", "_l"] and not a.going else 0.0)
-		v.put(a.last, a.p, face, float(a.k) * float(KINDS[a.kind][7]) * breath, Color(0, 0, 0, 1), lift(a.p) + float(a.z), order(a.p) + (6.0 if float(a.z) > 0.0 else 0.0))
+		v.put(a.last, a.p, face, float(a.k) * float(KINDS[a.kind][7]) * breath, Color(0, 0, 0.45 * float(a.get("flash", 0.0)), 1), lift(a.p) + float(a.z), order(a.p) + (6.0 if float(a.z) > 0.0 else 0.0))
 
 ## blob(point, radius) lays one shadow.
 func shade(blob: Callable):

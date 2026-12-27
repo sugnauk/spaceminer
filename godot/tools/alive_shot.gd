@@ -10,6 +10,8 @@ extends SceneTree
 ##   den_burrow, den_mound, den_nest, den_lair   a home, with who lives there
 ##   trail   the animals' own path
 ##   bats    where they fly
+##   see_KIND   the most of a kind together, wild (planets/quiet_life.gd) or kept
+## WAIT=200: frames before each picture (a city lays its ground as you come).
 ## "bench" prints what a frame costs in scripts, with and without tracks and parting.
 
 var game: Node
@@ -133,6 +135,24 @@ func stage(s: String):
 					look = o.p
 					return
 			print("no ", kind)
+		"see":
+			var kind := s.trim_prefix("see_")
+			var l: Array = (f.beasts + (node.pets.list if node.pets != null else [])).filter(func(a): return a.kind == kind)
+			if l.is_empty():
+				print("no ", kind)
+				return
+			var best: Dictionary = l[0]
+			var most := -1
+			for a in l:
+				a.merge({"hid": false, "deep": false, "dive": false, "no_dive": 99.0}, true)
+				var n: int = l.filter(func(b): return (b.p as Vector2).distance_to(a.p) < 120.0).size()
+				if n > most:
+					most = n
+					best = a
+			_go(best.p + Vector2(44, 40))
+			node.calm = true                 # so that nothing runs from you
+			look = best.p
+			print(kind, " ", l.size(), " ", l.map(func(a): return str(f.frame(a) if a in f.beasts else node.pets.frame(a)).trim_prefix("vx_an_")))
 		"fox", "herd", "rest":
 			var l: Array = f.beasts.filter(func(a): return a.kind == "fox" if s == "fox" else a.kind in ["antler", "loper", "woolback", "tapir"])
 			if l.is_empty():
@@ -177,7 +197,7 @@ func _process(_dt: float) -> bool:
 		node.cam_rate = 0.0
 	if at >= 0 and since == 4:
 		RenderingServer.render_loop_enabled = true
-	if at >= 0 and since < 18:
+	if at >= 0 and since < maxi(18, int(OS.get_environment("WAIT"))):
 		return false
 	if at >= 0:
 		root.get_texture().get_image().save_png("%s/%s_%s_%s.png" % [out, land.replace("+", ""), str(int(hour)), str(stops[at]).replace("@", "_")])
