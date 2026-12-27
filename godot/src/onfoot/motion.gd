@@ -10,9 +10,10 @@ extends RefCounted
 
 const Moves := preload("res://src/onfoot/moves.gd")
 const Rig := preload("res://src/onfoot/rig.gd")
+const Hits := preload("res://src/onfoot/hit_moves.gd")
 
 ## How long the way into each takes, s. "" is back to your ordinary walk.
-const KINDS := {"": 0.14, "run": 0.13, "slide": 0.05, "wall": 0.04}
+const KINDS := {"": 0.14, "run": 0.13, "slide": 0.05, "kick": 0.02, "wall": 0.04}
 const WALL_T := 0.34
 const BANK := 0.055              # how far you lean into a turn, for every radian a second
 const TWIST := 1.25              # as far as your chest turns from your hips; past it they come round
@@ -31,6 +32,8 @@ var bank := 0.0
 var way := 0.0                   # the way you go
 var t := -9.0
 var wall_t := 0.0
+var hit_t := 9.0                 # since your slide met somebody, s
+var hit_k := 1.0
 
 func _start(to: String):
 	from = now if not now.is_empty() else Moves.walk(walk, moving)
@@ -41,6 +44,7 @@ func _start(to: String):
 ## "slide"; at: how far through it, 0..1, or for a run how far you ran, world
 ## units; dir: which way you go; aim: which way your chest faces (INF: the same).
 func play(how: String, at: float, dir: float, dt: float, aim := INF):
+	hit_t += dt
 	if wall_t > 0.0:
 		wall_t -= dt
 		if how == "" and not (moving and wall_t < WALL_T * 0.6):      # any step cuts it short
@@ -48,7 +52,7 @@ func play(how: String, at: float, dir: float, dt: float, aim := INF):
 			at = 1.0 - wall_t / WALL_T
 		else:
 			wall_t = 0.0
-	if how != kind or how == "slide" and at < u - 0.3:
+	if how != kind or how in ["slide", "kick"] and at < u - 0.3:
 		_start(how)
 		if how == "slide":
 			flip = not flip
@@ -69,6 +73,8 @@ func play(how: String, at: float, dir: float, dt: float, aim := INF):
 			q = Moves.slide(u)
 			if flip:
 				q = Moves.mirror(q)
+		"kick":
+			q = Hits.kick(u)
 		"wall":
 			q = Moves.wall(u)
 		_:
@@ -79,6 +85,11 @@ func play(how: String, at: float, dir: float, dt: float, aim := INF):
 ## You ran into something in the middle of it.
 func hit():
 	wall_t = WALL_T
+
+## Your slide took somebody's legs away (tackle.gd): how hard, 1 or more.
+func struck(hard: float):
+	hit_t = 0.0
+	hit_k = hard
 
 func stop():
 	kind = ""
@@ -98,7 +109,7 @@ func on() -> bool:
 func pose() -> Dictionary:
 	if now.is_empty():
 		return {}
-	var q := now.duplicate()
+	var q := Hits.jolt(now, hit_t, hit_k) if hit_t < Hits.JOLT_T else now.duplicate()
 	q["ctip"] = float(q.get("ctip", 0.0)) + bank
 	q["tip"] = float(q.get("tip", 0.0)) + bank * 0.7
 	return Moves.turned(q, -clampf(twist, -TWIST, TWIST)) if absf(twist) > 0.01 else q
