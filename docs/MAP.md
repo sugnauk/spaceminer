@@ -36,7 +36,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `prison`
 - `deadweight` (the Clans' mine prison: headframe, cage, rails, carts, timber, rock, scale, debt book; `vx_dw_*`, beside the old wreck pieces of that name)
 - `vharr_larder` (the Vharr prison: wax cells, feeder, scent glands, vat, the creature `vx_vl_double*`, tendons, scent glass; `vx_vl_*`, goes with `vharr_nest`)
-- `hive_halls` (what the Vharr's own halls are made of: walls, floors, shops, food, seats `vx_hh_*`; their fleet's pieces without the purple `vx_hh_md_*`, lift doors `vx_hh_lf_*`; goes with `hive_look.gd`)
+- `hive_halls` (what the Vharr's own halls are made of: walls, floors, shops, food, seats `vx_hh_*`; lift doors `vx_hh_lf_*`; goes with `hive_look.gd`)
 - `cargo` (all crates that move, cargo pods, cargo and loader drones, loader robot)
 - `freight` (the towed containers and the freight yard)
 - `base_depth` (base, hangar and claim depth)
@@ -65,7 +65,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `sixth_ship` (Act 3: the Oruun ship in the Broodcrown, its roots, lane spires)
 - `line_stations` (the old freight line's stations from space, shut and open) + `line_decks` (aboard them: forge, cranes, presses, the line's board, `vx_lw_*`)
 - `dens` (the criminal bases from space) + `lair_decks` (aboard them: vats, stills, drying racks, the boss's table; the hall kit in rust and soot, `_den`) + `lair_yard` (Splitrock: half-cut ships, parts, paint bays, the mooring a job steals from) + `lair_club` (the Last Call: pool, chandelier, piano, the pit's gate, seats and blocks, the bank vault) + `back_room` (couch, speakers, mattress, burning drum)
-- `mother_decks` + `mother_cuts` (aboard them: furniture per fleet; the hull round the decks)
+- `mother_decks` + `mother_hive` + `mother_cuts` (aboard them, in half-size blocks: Concord and Rustbanner furniture `vx_md_*`; the Vharr's `vx_hh_md_*`; the hull round the decks)
+- `deck_kit` (old coarse helpers the lair, line and war raid kits still build on)
 - `gates`
 - `shield_pylon`
 - `orbital` (satellites and orbital debris)

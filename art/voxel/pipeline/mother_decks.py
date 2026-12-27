@@ -1,14 +1,17 @@
-"""Galaxy at Large: aboard the motherships and war bases (stations/mother_deck.gd).
-What stands on their decks: landing pads, the ship's core, drives, broadside
-guns, columns, stalls, homes, brood pods, a ship on the slip, the war table and
-the bridge. One look per fleet: Concord citadel (white, gold, straight),
-Vharr hive (grown, black and violet, red light), Rustbanner scrap town.
+"""Aboard the motherships and war bases (stations/mother_deck.gd). What stands
+on their decks: landing pads, the ship's core, drives, broadside guns,
+columns, stalls, homes, a ship on the slip, the war table and the bridge.
+Concord citadel (white, gold, straight) and Rustbanner scrap town here; the
+Vharr's grown pieces are in mother_hive.py.
 
 Run from the repo root, then a Godot import:
-    python3 art/voxel/pipeline/mother_decks.py [concord|vharr|rust] [piece ...] [--fast]
+    python3 art/voxel/pipeline/mother_decks.py [concord|rust] [piece ...]
 
-Out: vx_md_<fleet>_<piece>. Same grid as interior.py: a floor tile is 16 x 16
-voxels, x = east, +y = NORTH, z = up; the camera sees tops and SOUTH faces.
+Out: vx_md_<fleet>_<piece>. Fine voxels (finer.py), written in world voxels:
+a floor tile is 16 x 16, x = east, +y = NORTH, z = up; the camera sees tops
+and SOUTH faces. A sheet may be 16384 wide at most, so the ship on the slip is
+two halves (ribs, ribs_e) and the crane a tower and a jib (crane, crane_jib):
+JOINS in mother_deck.gd says where the second one goes.
 """
 import math
 import os
@@ -19,294 +22,554 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
 
-import kit_int as KI  # noqa: E402
-import kit_lm as KL  # noqa: E402
-import kit_rough as KR  # noqa: E402
-import kit_station as K  # noqa: E402
-import voxlib as V  # noqa: E402
+import finer as F  # noqa: E402
 from depth import STYLES, name_seed  # noqa: E402
+from finer import K, KI, V  # noqa: E402
 
 M = V.M
-line3 = KL.line3
-ST = {"concord": "white", "vharr": "hive", "rust": "clan"}
-CLOTH = {"concord": ("banner", "gold2"), "vharr": ("umbra_violet", "red_glow_dim"), "rust": ("olive", "ochre2")}
+ST = {"concord": "white", "rust": "clan"}
+CLOTH = {"concord": ("banner", "gold2"), "rust": ("olive", "ochre2")}
+# old iron: where it has rubbed bare, and where the wet has run
+WORN = {"rusty": "rust_streak", "olive": "olive2", "ochre2": "rusty", "gunmetal": "gunmetal2", "rust_streak": "rusty", "bark": "bark2", "ochre": "ochre2"}
+
+# ------------------------------------------------------------------ helpers
 
 
-def rnd_for(f, n):
-    return random.Random(name_seed(f + n))
+def grid(m):
+    return np.broadcast_arrays(*m._grid())
 
 
-def done(m, seed, dapple=0.14, light=0.4, **kw):
-    return KR.finish(m, seed=seed, dapple=dapple, light=light, **kw)
+def disc(m, x, y, r, z0, z1, mat, r0=0.0):
+    """A round slab, or a ring from r0 to r."""
+    X, Y = m.xy()
+    d = np.hypot(X - x, Y - y)
+    return m.col((d <= r) & (d >= r0), z0, z1, mat)
 
 
-def rivets(m, pts, z, mat):
-    for x, y in pts:
-        K.vox(m, x, y, z, mat)
+def ell(m, a, b, z0, z1, mat, a0=0.0, b0=0.0, x=0.0, y=0.0):
+    X, Y = m.xy()
+    on = np.hypot((X - x) / a, (Y - y) / b) <= 1
+    if a0:
+        on &= np.hypot((X - x) / a0, (Y - y) / b0) >= 1
+    return m.col(on, z0, z1, mat)
 
 
-def tube(m, pts, mat, r=1.0):
-    """A pipe, cable or limb through 3D points."""
+def pipe(m, pts, r, mat, clamp=None):
+    """A pipe or cable through these points, with a collar at every bend."""
     for a, b in zip(pts, pts[1:]):
-        line3(m, a, b, mat, r=r)
+        m.bar(a, b, r, mat)
+    if clamp:
+        for p in pts[1:-1]:
+            m.dot(p[0], p[1], p[2], clamp, r + 0.45)
+
+
+def bolts(m, pts, mat, r=0.5):
+    for x, y, z in pts:
+        m.dot(x, y, z, mat, r)
+
+
+def lamp(m, x, y, z, mat="lamp_amber", case="gunmetal", w=1.5):
+    """A lamp on a south face at y: a hood over it, the light set in."""
+    m.box(x - w - 0.5, y - 1, z - 1.5, x + w + 0.5, y, z + 1.5, case)
+    m.box(x - w, y - 1, z - 1, x + w, y - 0.5, z + 1, mat)
+    m.box(x - w - 0.5, y - 2, z + 1, x + w + 0.5, y, z + 1.5, case)
+
+
+def dial(m, x, y, z, r=1.5, face="ivory", rim="brass", hand="war_red"):
+    m.cylinder((x, y - 1, z), r + 0.5, 1, "y", rim)
+    m.cylinder((x, y - 1, z), r, 0.5, "y", face)
+    m.bar((x, y - 1, z), (x + r * 0.6, y - 1, z + r * 0.5), 0.3, hand)
+
+
+def wheel(m, x, y, z, r, mat, spoke=None, w=1.0):
+    """A hand wheel facing south."""
+    X, Y, Z = m._grid()
+    d = np.hypot(X - x, Z - z)
+    on = (Y > y - w) & (Y < y)
+    m.fill((d < r) & (d > r - 1) & on, mat)
+    for k in range(3):
+        a = math.pi / 2 + k * math.tau / 3
+        m.bar((x, y - w / 2, z), (x + (r - 0.5) * math.cos(a), y - w / 2, z + (r - 0.5) * math.sin(a)), 0.35, spoke or mat)
+    m.dot(x, y - w / 2, z, spoke or mat, 0.9)
+
+
+def aged(m, seed, much=0.36, run=0.3):
+    """Rubbed patches with clean edges, and rust that has run down from rims:
+    no speckle, it only makes noise at this size."""
+    n = F.noise3(m.g.shape, 9, seed)
+    streak = F.noise3((m.sx, m.sy, max(3, m.sz // 5)), 3.2, seed + 1)
+    streak = np.repeat(streak, 6, axis=2)[:, :, :m.sz]
+    was = m.g.copy()
+    for a, b in WORN.items():
+        on = was == M[a]
+        m.g[on & (n > 1 - much)] = M[b]
+        if a in ("gunmetal", "olive", "ochre2", "ochre"):
+            m.g[on & (streak > 1 - run) & (n < 0.5)] = M["rust_streak"]
+    return m
+
+
+def fit(m):
+    """Cut the empty border off, the same on both sides, so that the middle stays the middle."""
+    on = m.g.any(axis=2)
+    for ax in (0, 1):
+        i = np.nonzero(on.any(axis=1 - ax))[0]
+        k = min(i[0], on.shape[ax] - 1 - i[-1])
+        if k:
+            m.g = m.g[k:-k] if ax == 0 else m.g[:, k:-k]
+            on = m.g.any(axis=2)
+    m.sx, m.sy = m.g.shape[:2]
+    m.cx, m.cy = m.sx / 2.0, m.sy / 2.0
+    return m
+
+
+def done(m, f, seed, soft=True, **kw):
+    if f == "rust":
+        aged(m, seed, **kw)
+    m.soft = soft
+    return m
 
 
 def crate(m, x, y, z, w, d, h, mat, trim):
     m.box(x, y, z, x + w, y + d, z + h, mat)
-    m.box(x, y, z + h - 1, x + w, y + 1, z + h, trim)
-    m.box(x, y, z, x + 1, y + 1, z + h, trim)
-    m.box(x + w - 1, y, z, x + w, y + 1, z + h, trim)
+    for a in (x, x + w - 0.5):
+        m.box(a, y, z, a + 0.5, y + 0.5, z + h, trim)
+        m.box(a, y, z + h - 0.5, a + 0.5, y + d, z + h, trim)
+    for b in (z, z + h - 0.5):
+        m.box(x, y, b, x + w, y + 0.5, b + 0.5, trim)
 
 
 # ================================================================= harbour
 
+PAD = [(-52, -16), (-40, -27), (40, -27), (52, -16), (52, 16), (40, 27), (-40, 27), (-52, 16)]
+
 
 def pad(f):
     """A low landing pad, painted for the fleet; your ship stands on it."""
-    s = STYLES[ST[f]]
     m = V.Model(108, 58, 4)
-    X, Y = K.xy(m)
-    if f == "vharr":
-        a = np.arctan2(Y * 1.9, X)
-        r = np.hypot(X, Y * 1.9)
-        edge = 50 + 2.5 * np.sin(a * 5) + 1.5 * np.sin(a * 9 + 1)
-        m.g[r < edge, 0:2] = M["umbra_black"]
-        m.g[(r < edge) & (r > edge - 5), 0:3] = M["umbra_violet"]
-        for k in range(12):                      # veins to the middle
-            t = k * math.tau / 12
-            for q in range(18, 46):
-                x = q * math.cos(t + 0.08 * math.sin(q * 0.4))
-                y = q * math.sin(t + 0.08 * math.sin(q * 0.4)) / 1.9
-                K.vox(m, x, y, 1, "red_glow_dim" if q % 3 else "red_dark")
-        m.g[(r < 14), 1] = M["red_dark"]
-        return done(m, 3)
-    pts = [(-52, -16), (-40, -27), (40, -27), (52, -16), (52, 16), (40, 27), (-40, 27), (-52, 16)]
-    m.polygon(pts, 0, 2, "rock2" if f == "concord" else "rusty")
+    X, Y = m.xy()
+    m.polygon(PAD, 0, 1.5, "rock2" if f == "concord" else "rusty")
     ins = m.g[:, :, 0] > 0
+    # distance to the edge of the pad
+    edge = np.minimum(np.minimum(52 - np.abs(X), 27 - np.abs(Y)), (52 + 27 - 11 - np.abs(X) * 11 / 12 - np.abs(Y) + 6.6 - 11 + 1.1) * 0.737)
+    top = lambda on, mat: m.col(ins & on, 1, 1.5, mat)
     if f == "concord":
-        lane = ins & (np.abs(Y) < 1.2) & (np.floor(X / 5) % 2 == 0)
-        m.g[lane, 1] = M["gold2"]
-        for k in (1, -1):
-            m.g[ins & (np.abs(Y - k * 20) < 1), 1] = M["ivory2"]
-            m.g[ins & (np.abs(X - k * 40) < 1) & (np.abs(Y) < 20), 1] = M["ivory2"]
-        ring = ins & (np.abs(np.hypot(X, Y) - 15) < 1.1)
-        m.g[ring, 1] = M["ivory"]
+        for k in range(-52, 53, 13):                     # stone-grey plates, a groove between them
+            m.col(ins & (np.abs(X - k) < 0.3), 1, 1.5, "rock3")
+        for q in (-9, 9):
+            m.col(ins & (np.abs(Y - q) < 0.3), 1, 1.5, "rock3")
+        r = np.hypot(X, Y)
+        top((r > 14) & (r < 16), "ivory")
+        top((r > 17) & (r < 17.6), "gold2")
+        for k in range(12):
+            a = k * math.tau / 12
+            u, w = X * math.cos(a) + Y * math.sin(a), -X * math.sin(a) + Y * math.cos(a)
+            top((u > 17.5) & (u < (21 if k % 3 == 0 else 19)) & (np.abs(w) < 0.6), "gold2")
+        for s in (1, -1):                                # where the nose goes: chevrons
+            for k in range(3):
+                u = X * s - 24 - k * 5
+                top((np.abs(u + np.abs(Y) * 0.8) < 1.2) & (np.abs(Y) < 6), "ivory2" if k else "gold2")
+        top((np.abs(np.abs(Y) - 20.5) < 0.6) & (np.abs(X) < 38) & (np.floor(X / 4) % 2 == 0), "ivory2")
+        for x in (-32, 32):                              # floor hatches: fuel and power
+            for y in (-14.5, 14.5):
+                m.box(x - 4, y - 2.5, 1, x + 4, y + 2.5, 1.5, "gunmetal")
+                m.box(x - 3.5, y - 2, 1, x + 3.5, y + 2, 1.5, "ore_grey")
+                m.box(x - 1, y - 0.5, 1, x + 1, y + 0.5, 1.5, "gunmetal2")
     else:
-        for k in range(-52, 52, 13):             # laid out of old plates, no two alike
+        for k in range(-52, 52, 13):                     # laid out of old plates, no two alike
             for q in (-27, -9, 9):
                 rr = random.Random(k * 31 + q)
-                sel = ins & (X >= k) & (X < k + 13) & (Y >= q) & (Y < q + 18)
-                m.g[sel, 1] = M[rr.choice(["rusty", "rust_streak", "olive", "gunmetal", "ochre2", "rusty"])]
-                m.g[sel & ((X < k + 1) | (Y < q + 1)), 1] = M["soot"]
-        m.g[ins & (np.abs(np.abs(X) - np.abs(Y) * 1.6 - 6) < 1.4) & (np.abs(X) < 34), 1] = M["ochre"]
-    rim = ins & ~np.roll(ins, 2, 0) | ins & ~np.roll(ins, -2, 0) | ins & ~np.roll(ins, 2, 1) | ins & ~np.roll(ins, -2, 1)
-    m.g[rim, 1] = M["hazard" if f == "rust" else "gold2"]
-    for x, y in pts + [(0, -26), (0, 26)]:
+                sel = (X >= k) & (X < k + 13) & (Y >= q) & (Y < q + 18)
+                c = rr.choice(["rusty", "rust_streak", "olive", "gunmetal", "ochre2", "rusty"])
+                top(sel, c)
+                if rr.random() < 0.35:                   # chequer plate
+                    top(sel & ((np.floor(X) + np.floor(Y)) % 3 == 0) & (np.floor(X * 2) % 2 == 0), WORN[c])
+                m.col(ins & sel & ((X < k + 0.5) | (Y < q + 0.5)), 1, 1.5, "soot")
+                for a in (k + 1.5, k + 11.5):
+                    for b in (q + 1.5, q + 9, q + 16.5):
+                        if rr.random() < 0.85:
+                            m.col(ins & (np.hypot(X - a, Y - b) < 0.6), 1.5, 2, "steel2")
+        cross = (np.abs(np.abs(X) - np.abs(Y) * 1.6 - 6) < 1.3) & (np.abs(X) < 34)
+        top(cross & (F.noise3((m.sx, m.sy, 2), 4, 5)[:, :, 0] < 0.66), "ochre")     # paint, worn through
+        for x, y, w, d, c in ((-22, 12, 9, 6, "olive"), (17, -19, 8, 7, "gunmetal"), (30, 6, 7, 5, "rusty")):
+            m.box(x, y, 1.5, x + w, y + d, 2, c)          # patches welded on
+            m.col(K.ring_of_rect(m, x, y, x + w, y + d, 0.5), 1.5, 2, "soot")
+    n = F.noise3((m.sx, m.sy, 2), 11, 8)[:, :, 0]         # burnt by every landing
+    burnt = np.hypot(X / 19, Y / 10) + (n - 0.5) * 0.9
+    m.col(ins & (burnt < 0.42), 1, 1.5, "soot" if f == "rust" else "rock3")
+    rim = ins & (edge < 2)
+    m.col(rim, 1, 2, "gold2" if f == "concord" else "hazard")
+    if f == "rust":
+        m.col(rim & ((np.floor(X) + np.floor(Y)) % 6 < 3), 1.5, 2, "hazard_k")
+    else:
+        m.col(rim & (edge > 0.9), 1.5, 2, "ivory2")
+    for x, y in PAD + [(0, -26), (0, 26)]:
         x, y = x * 0.94, y * 0.9
-        m.box(x - 1.5, y - 1.5, 1, x + 1.5, y + 1.5, 3, s["dark"])
-        K.vox(m, x, y, 2, s["glow"] if f == "rust" else "teal_glow")
-    return done(m, 4, dapple=0.2)
+        disc(m, x, y, 2.2, 1, 2.5, "gunmetal")
+        disc(m, x, y, 1.5, 2, 3, "teal_glow" if f == "concord" else "furnace")
+        disc(m, x, y, 0.6, 2.5, 3, "gunmetal2")
+    return done(m, f, 4, soft=False, much=0.3)
 
 
 def crane(f):
-    """Harbour crane with a hook over the dock (Rustbanner's)."""
-    s = STYLES[ST[f]]
-    m = V.Model(58, 20, 78)
-    KI.round_box(m, -26, -8, 0, -8, 8, 5, "gunmetal")
-    K.hazard(m, K.ring_of_rect(m, -26, -8, -8, 8))
-    for x in (-23, -12):
-        for y in (-5, 5):
-            line3(m, (x, y, 5), (-17.5 + (x + 17.5) * 0.45, y * 0.5, 62), s["trim"], r=0.6)
-    for z in range(8, 60, 7):
-        k = 1 - (z - 5) / 57 * 0.55
-        line3(m, (-17.5 - 5.5 * k, -5 * k, z), (-17.5 + 5.5 * k, -5 * k, z + 6), "ochre2")
-    m.box(-25, -5, 56, -10, 5, 66, "ochre")
-    KI.face_cells(m, -22, -13, 60, 64, "window_dim", j=5)
-    for y in (-3, 3):                            # the jib
-        line3(m, (-26, y, 68), (27, y, 70), s["body"], r=0.6)
-    for x in range(-24, 26, 6):
-        line3(m, (x, -3, 68), (x + 3, 3, 70), "ochre2")
-    line3(m, (-18, 0, 77), (24, 0, 70), "steel2")
-    line3(m, (-18, 0, 66), (-18, 0, 77), "steel2", r=0.6)
-    crate(m, -29, -5, 60, 6, 10, 7, "soot", "rusty")
-    line3(m, (20, 0, 38), (20, 0, 69), "steel2")
-    m.box(17, -2, 34, 23, 2, 38, "hazard")
-    line3(m, (18, 0, 30), (22, 0, 30), "steel2", r=0.6)
-    K.vox(m, 26, 0, 72, "red_glow")
-    return done(m, 9, dapple=0.2)
+    """Harbour crane: the tower and its cab (the jib is its own model)."""
+    m = V.Model(20, 20, 68)
+    m.block(-9, -8, 0, 9, 8, 4, "gunmetal", 1)
+    m.box(-9, -8, 4, 9, 8, 5, "soot")
+    K.hazard(m, K.ring_of_rect(m, -9, -8, 9, 8, 1.5))
+    c = 0
+    at = lambda sx, sy, z: (c + sx * (6 - 2.6 * (z - 5) / 52), sy * (5.5 - 2 * (z - 5) / 52), z)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            m.bar(at(sx, sy, 4.5), at(sx, sy, 57), 1.0, "ochre2")
+            m.block(at(sx, sy, 5)[0] - 1.8, sy * 5.5 - 1.8, 5, at(sx, sy, 5)[0] + 1.8, sy * 5.5 + 1.8, 7, "gunmetal", 0.5)
+    for i, z in enumerate(range(8, 56, 8)):              # lattice, all four sides
+        for sy in (-1, 1):
+            m.bar(at(-1, sy, z), at(1, sy, z), 0.5, "ochre2")
+            m.bar(at(-1 if i % 2 else 1, sy, z), at(1 if i % 2 else -1, sy, z + 8), 0.45, "ochre")
+        for sx in (-1, 1):
+            m.bar(at(sx, -1, z), at(sx, 1, z), 0.5, "ochre2")
+    for x in (c - 1.2, c + 1.2):                         # the way up
+        m.bar((x, -1, 5), (x, -1, 56), 0.35, "steel2")
+    for z in range(7, 56, 2):
+        m.box(c - 1, -1.4, z, c + 1, -0.8, z + 0.5, "steel2")
+    m.cylinder((c, 0, 55), 6.5, 2, "z", "gunmetal")      # turntable
+    m.block(-8, -5.5, 57, 7, 5, 66, "ochre", 1)          # cab
+    m.block(-8.5, -6, 66, 7.5, 5.5, 67, "ochre2", 1)
+    m.box(-6.5, -6, 60, 5.5, -5, 65, "soot")
+    m.box(-6, -5.6, 60.5, 5, -5.1, 64.5, "window_dim")
+    for x in (-2.5, 1):
+        m.box(x, -6, 60, x + 0.5, -5, 65, "soot")
+    m.box(-4, -5.4, 60.5, -2.7, -5, 63, "gunmetal2")     # someone in it
+    m.box(-7, -6, 58, 6, -5.4, 59, "hazard")
+    bolts(m, [(x, -5.7, 58) for x in range(-7, 8, 2)], "gunmetal2", 0.4)
+    return done(m, f, 9)
 
 
-def ribs(f):
+def crane_jib(f):
+    """The jib, its cables and the hook. Its foot is 28 voxels up the tower, whose middle is at x = -17."""
+    up = 28
+    m = V.Model(58, 14, 50)
+    for y in (-3, 3):
+        m.bar((-27, y, 68 - up), (27, y, 69 - up), 0.75, "rusty")
+    m.bar((-26, 0, 73 - up), (25, 0, 71.5 - up), 0.7, "rusty")
+    for i, x in enumerate(range(-25, 25, 4)):
+        for y in (-3, 3):
+            m.bar((x, y, 68.4 - up), (x + 2, 0, 72.5 - up), 0.4, "ochre2")
+            m.bar((x + 2, 0, 72.5 - up), (x + 4, y, 68.6 - up), 0.4, "ochre")
+        m.bar((x, -3, 68.4 - up), (x + 4, 3, 68.4 - up), 0.4, "ochre2")
+    m.bar((-17.5, 0, 72 - up), (-17.5, 0, 77.5 - up), 0.9, "gunmetal")
+    m.dot(-17.5, 0, 77.6 - up, "red_glow", 0.8)
+    m.bar((-17.5, 0, 77 - up), (23, 0, 71.5 - up), 0.35, "steel2")
+    m.bar((-17.5, 0, 77 - up), (-27, 0, 70 - up), 0.35, "steel2")
+    m.block(-28.5, -4.5, 60 - up, -23, 4.5, 68 - up, "soot", 0.5)            # counterweights
+    for z in (62, 64.5):
+        m.box(-28.5, -4.6, z - up, -23, -4.1, z + 0.5 - up, "rusty")
+    m.block(17, -4, 66 - up, 23, 4, 68 - up, "gunmetal", 0.5)                # trolley
+    for y in (-1.2, 1.2):
+        m.bar((20, y, 38 - up), (20, y, 67 - up), 0.35, "steel2")
+    m.block(17.5, -2.5, 34 - up, 22.5, 2.5, 38 - up, "hazard", 0.5)
+    m.box(17.4, -2.6, 35.5 - up, 22.6, -2, 36.5 - up, "hazard_k")
+    m.bar((20, 0, 34 - up), (20, 0, 32 - up), 0.8, "steel2")
+    for k in range(9):
+        a, b = (math.pi * (0.5 - (k + q) / 6.5) for q in (0, 1))
+        m.bar((20 + 2.2 * math.cos(a), 0, 30.4 - up + 2.0 * math.sin(a)), (20 + 2.2 * math.cos(b), 0, 30.4 - up + 2.0 * math.sin(b)), 0.75, "steel2")
+    m.dot(27, 0, 70.4 - up, "red_glow", 0.8)
+    return done(m, f, 9)
+
+
+def ribs_whole():
     """A ship half cut up on the slip: keel, ribs and the plates left on her."""
     m = V.Model(158, 62, 46)
-    for x in range(-72, 72, 18):                 # keel blocks
-        m.box(x, -9, 0, x + 6, 9, 4, "bark")
-        m.box(x, -9, 0, x + 6, -8, 4, "bark2")
-    m.box(-76, -3, 4, 74, 3, 8, "rusty")
+    k_of = lambda x: 1.0 - (abs(x) / 78.0) ** 2.4
+    for x in range(-72, 72, 18):                         # keel blocks: stacked timbers
+        for z, w in ((0, 9), (2, 7.5)):
+            m.box(x, -w, z, x + 6, w, z + 2, "bark")
+            m.box(x, -w, z + 1.5, x + 6, w, z + 2, "bark2")
+            for a in (x, x + 3):
+                m.box(a, -w - 0.01, z, a + 0.5, -w + 0.5, z + 2, "bark2")
+    m.box(-76, -1, 4, 74, 1, 8, "rusty")                 # the keel is an I-beam
+    m.box(-76, -3, 4, 74, 3, 5, "rusty")
+    m.box(-76, -3, 7.5, 74, 3, 8.5, "rust_streak")
+    for x in range(-74, 74, 3):
+        bolts(m, [(x, -2.3, 8.5), (x, 2.3, 8.5)], "gunmetal", 0.4)
     for i, x in enumerate(range(-66, 70, 11)):
-        k = 1.0 - (abs(x) / 78.0) ** 2.4
+        k = k_of(x)
         w, h = 27 * k + 3, 32 * k + 7
-        for t in range(0, 181, 3):
+        last = None
+        for t in range(0, 181, 4):
             a = math.radians(t)
-            if i in (5, 6) and 40 < t < 140:     # cut away amidships
-                continue
-            y, z = -w * math.cos(a), 8 + h * math.sin(a) * (0.9 if t > 90 else 1.0)
-            m.box(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1, "rust_streak" if i % 3 else "gunmetal")
-    rnd = random.Random(5)
-    X, Y, Z = m._grid()
+            p = (x, -w * math.cos(a), 8 + h * math.sin(a) * (0.9 if t > 90 else 1.0))
+            gone = i in (5, 6) and 40 < t < 140          # cut away amidships
+            if last and not gone and not was:
+                mat = "rust_streak" if i % 3 else "gunmetal"
+                m.bar(last, p, 1.0, mat)                 # a web and two flanges
+                for s in (-1, 1):
+                    m.bar((x + s, last[1], last[2]), (x + s, p[1], p[2]), 0.5, "rusty" if i % 3 else "steel2")
+            if last and gone != was:                     # the cut still shows bright
+                m.dot(p[0], p[1], p[2], "bare_metal", 1.3)
+            last, was = p, gone
+    X, Y, Z = grid(m)
     k = np.clip(1.0 - (np.abs(X) / 78.0) ** 2.4, 0, 1)
     d = np.hypot(Y / (27 * k + 3), (Z - 8) / (32 * k + 7))
-    for _ in range(26):                          # what plating is left
-        x0 = rnd.randint(-6, 5) * 11 - 0
-        y0 = rnd.choice([-24, -16, 6, 14, 20])
+    ang = np.arctan2(Z - 8, Y)
+    for q in (0.42, 1.05, math.pi - 1.05, math.pi - 0.42):                   # stringers along her
+        m.fill((np.abs(X) < 67) & (np.abs(ang - q) < 0.022) & (np.abs(d - 0.97) < 0.03) & ~((np.abs(X - 2) < 15) & (np.abs(q - 1.57) < 0.9)), "gunmetal", only_empty=True)
+    rnd = random.Random(5)
+    skin = (d > 0.965) & (d < 1.025)
+    n = F.noise3(m.g.shape, 7, 6)
+    for _ in range(24):                                  # what plating is left
+        x0 = rnd.randint(-6, 5) * 11
+        a0 = rnd.choice([0.1, 0.4, 0.72, math.pi - 0.4, math.pi - 0.72, math.pi - 1.05])
         mat = rnd.choice(["olive", "rusty", "ochre2", "gunmetal", "rusty"])
-        w = rnd.randint(7, 11)
-        m.fill((d > 0.93) & (d < 1.02) & (Z > 8 + rnd.randint(0, 6)) & (X > x0) & (X < x0 + w) & (Y > y0) & (Y < y0 + 9), mat, only_empty=True)
-    m.cylinder((-77, 0, 16), 8, 8, "x", "soot", r2=6)
-    m.cylinder((-78, 0, 16), 5, 2, "x", "rock1")
-    m.box(-12, -8, 8, 2, 8, 18, "soot")          # her reactor, bare
-    KI.face_cells(m, -10, 0, 11, 15, "ember", j=23)
-    for x, y in ((-30, -26), (8, -27), (44, -22)):   # cutters' lamps and gear
-        m.box(x, y, 0, x + 7, y + 5, 4, "ochre2")
-        line3(m, (x + 3, y + 3, 4), (x + 3, y + 3, 16), "steel2")
-        m.box(x + 1, y + 1, 16, x + 6, y + 4, 18, "lamp_amber")
-    return done(m, 12, dapple=0.24, light=0.35)
+        w = rnd.choice([11, 11, 9])
+        on = skin & (X > x0) & (X < x0 + w) & (ang > a0) & (ang < a0 + 0.32) & (Z > 8.5)
+        m.fill(on & (n < 0.66), mat, only_empty=True)
+        m.fill(on & ((X < x0 + 0.5) | (ang < a0 + 0.02)) & (m.g == M[mat]), "soot")
+        m.fill(on & (np.floor(X * 2) % 4 == 0) & (np.abs(ang - a0 - 0.05) < 0.02) & (m.g == M[mat]), "steel2")
+    m.cylinder((-77, 0, 16), 6, 9, "x", "gunmetal", r2=8)                    # her last thruster
+    for x, r in ((-77, 6.8), (-73, 7.6)):
+        m.cylinder((x, 0, 16), r, 1, "x", "rusty")
+    m.cylinder((-77.5, 0, 16), 5, 3, "x", "soot")
+    m.cylinder((-77.5, 0, 16), 2, 2.5, "x", "rock1")
+    m.block(-12, -7, 8, 2, 7, 18, "soot", 1)             # her reactor, bare
+    for x in (-11, -8, -5, -2):
+        m.box(x, -7.6, 9, x + 0.8, -7, 17, "gunmetal")
+        m.box(x + 1.1, -7.2, 10.5, x + 2.4, -6.5, 15.5, "ember")
+    m.block(-9, -4, 18, -1, 4, 19.5, "gunmetal", 1)
+    pipe(m, [(-5, 0, 19), (-5, 0, 23), (6, 3, 23), (6, 3, 9)], 0.8, "copper", "brass")
+    for x, y in ((-30, -26), (8, -27), (44, -22)):       # cutters' gas bottles and lamps
+        m.box(x, y, 0, x + 7, y + 5, 1, "gunmetal")
+        for a, c in ((1.8, "ochre2"), (4.6, "olive")):
+            m.cylinder((x + a, y + 2.5, 1), 1.3, 6, "z", c)
+            m.cylinder((x + a, y + 2.5, 7), 0.7, 1, "z", "brass")
+        m.sag((x + 2, y + 1.5, 7), (x - 4, y + 3, 0.6), 1, 0.45, "war_red")
+        m.bar((x + 6.4, y + 4, 0), (x + 6.4, y + 4, 16), 0.45, "steel2")
+        m.block(x + 2.5, y + 2, 15, x + 10, y + 5, 19, "gunmetal", 0.5)
+        m.box(x + 3, y + 1.6, 15.5, x + 9.5, y + 3, 18.5, "lamp_amber")
+    return aged(m, 12, 0.34)
+
+
+_SLIP = []
+
+
+def ribs(f, east=False):
+    if not _SLIP:
+        _SLIP.append(ribs_whole())
+    m = V.Model(79, 62, 46)
+    n = m.sx
+    m.g[:] = _SLIP[0].g[n:] if east else _SLIP[0].g[:n]
+    m.soft = False
+    m.whole = True                                       # the halves meet: keep their width
+    return m
 
 
 # =================================================================== works
 
 
 def core_base(f):
-    s = STYLES[ST[f]]
-    if f == "vharr":                             # a nest of roots and arteries; the heart sits in it
-        m = V.Model(66, 48, 34)
-        m.ellipsoid((0, 0, 0), (30, 21, 8), "umbra_black")
-        m.ellipsoid((0, 0, 9), (19, 13, 7), "red_dark")
-        rnd = random.Random(3)
-        for k in range(11):
-            a = k * math.tau / 11 + 0.2
-            x, y = math.cos(a), math.sin(a)
-            tube(m, [(31 * x, 22 * y, 1), (25 * x, 17 * y, 9 + rnd.random() * 5), (17 * x, 11 * y, 8)], "umbra_violet", r=1.4)
-            if y > 0.1:                          # ribs hold it from behind
-                tube(m, [(27 * x, 19 * y, 4), (25 * x, 18 * y, 20), (17 * x, 14 * y, 32)], "umbra_black2", r=1.4)
-                line3(m, (17 * x, 14 * y, 31), (15 * x, 13 * y, 33), "red_glow_dim")
-        for x in (-12, -4, 5, 13):
-            tube(m, [(x, -20, 1), (x * 0.9, -15, 7), (x * 0.6, -10, 10)], "red_glow_dim")
-        return done(m, 6)
     m = V.Model(66, 48, 44)
+    X, Y = m.xy()
     if f == "concord":
-        KI.disc_slab(m, 0, 0, 23.5, 0, 3, "rock2")
-        KI.disc_slab(m, 0, 0, 21, 3, 6, "ivory2")
-        KI.disc_slab(m, 0, 0, 21, 5, 6, "ivory", r0=18)
-        KI.disc_slab(m, 0, 0, 17.5, 5, 6, "gold2", r0=16)
-        m.cylinder((0, 0, 6), 6, 36, "z", "teal_glow_dim")
-        m.cylinder((0, 0, 6), 3, 36, "z", "teal_glow")
-        for z, r in ((6, 10), (10, 8)):
-            KI.disc_slab(m, 0, 0, r, z, z + 3, "ivory2")
-            KI.disc_slab(m, 0, 0, r, z + 2, z + 3, "gold2", r0=r - 1.5)
-        for k in range(4):                       # four masts round it
-            a = math.pi / 4 + k * math.pi / 2
-            x, y = 17 * math.cos(a), 14 * math.sin(a)
-            m.box(x - 2, y - 2, 5, x + 2, y + 2, 30, "ivory2")
-            m.box(x - 2, y - 2, 12, x + 2, y - 1, 26, "rock2")
-            m.box(x - 0.6, y - 2, 13, x + 0.6, y - 1, 25, "lamp_amber")
-            m.box(x - 3, y - 3, 30, x + 3, y + 3, 32, "gold2")
-        for x in (-28, 24):                      # control desks
-            KI.round_box(m, x, -20, 0, x + 6, -8, 8, "ivory2")
-            m.box(x + 1, -19, 7, x + 5, -9, 8, "cyan_dim")
-        return done(m, 5, dapple=0.1)
+        disc(m, 0, 0, 23.5, 0, 2.5, "rock2")
+        disc(m, 0, 0, 23, 2.5, 3, "rock3")
+        disc(m, 0, 0, 21, 3, 6, "ivory2")
+        a = np.arctan2(Y, X)
+        r = np.hypot(X, Y)
+        disc(m, 0, 0, 20.6, 5, 6, "ivory", r0=18)
+        m.col((r > 18) & (r < 21) & (np.abs(np.sin(a * 6)) < 0.045), 5.5, 6, "rock2")            # twelve stones
+        disc(m, 0, 0, 17.5, 5.5, 6, "gold2", r0=16.6)
+        disc(m, 0, 0, 16.6, 5.5, 6, "rock2", r0=10)
+        m.col((r > 10.5) & (r < 16) & (np.abs(np.sin(a * 12)) > 0.55), 5.5, 6, "gunmetal")       # a grating over the works
+        m.col((r > 21) & (r < 23) & (np.abs(np.sin(a * 9)) < 0.12), 2.5, 3.5, "teal_glow_dim")
+        for z, q in ((6, 10), (8, 9), (10, 8)):
+            disc(m, 0, 0, q, z, z + 2, "ivory2")
+            disc(m, 0, 0, q, z + 1, z + 1.5, "gold2", r0=q - 0.6)
+        m.cylinder((0, 0, 12), 5.5, 30, "z", "teal_glow_dim")                                    # the column of light
+        m.cylinder((0, 0, 12), 3, 30.5, "z", "teal_glow")
+        for k in range(8):                                                                       # held in ribs of gold
+            q = (k + 0.5) * math.tau / 8
+            m.bar((6 * math.cos(q), 6 * math.sin(q), 12), (6 * math.cos(q), 6 * math.sin(q), 41), 0.5, "gold2")
+        for z in (12, 21.5, 31, 40):
+            disc(m, 0, 0, 6.8, z, z + 1, "gold2", r0=5.2)
+        disc(m, 0, 0, 7.4, 41, 42.5, "ivory2", r0=5)                                             # open at the top: you look down into it
+        disc(m, 0, 0, 7.4, 42, 43, "gold2", r0=6.4)
+        for k in range(4):                                                                       # four masts round it
+            q = math.pi / 4 + k * math.pi / 2
+            x, y = 17 * math.cos(q), 14 * math.sin(q)
+            m.block(x - 3, y - 3, 6, x + 3, y + 3, 8, "rock2", 0.5)
+            m.block(x - 2.2, y - 2.2, 8, x + 2.2, y + 2.2, 30, "ivory2", 0.8)
+            m.box(x - 1.2, y - 2.3, 11, x + 1.2, y - 1.6, 28, "rock2")
+            m.box(x - 0.5, y - 2.3, 12, x + 0.5, y - 1.4, 27, "lamp_amber")
+            for z in (15.5, 19.5, 23.5):
+                m.box(x - 1.2, y - 2.4, z, x + 1.2, y - 1.6, z + 0.5, "gold2")
+            m.block(x - 3, y - 3, 30, x + 3, y + 3, 31, "gold2", 0.5)
+            m.block(x - 2.4, y - 2.4, 31, x + 2.4, y + 2.4, 32.5, "ivory2", 0.5)
+            m.dot(x, y, 33, "teal_glow", 1.0)
+            pipe(m, [(x * 0.86, y * 0.86, 29), (x * 0.6, y * 0.6, 34), (x * 0.36, y * 0.36, 36)], 0.6, "copper", "gold2")
+        for s, x in ((1, -31), (-1, 31)):                                                        # control desks
+            x0, x1 = sorted((x, x + s * 6))
+            m.block(x0 + 0.5, -19.5, 0, x1 - 0.5, -8.5, 1.5, "rock2", 0.5)
+            m.block(x0, -20, 1.5, x1, -8, 7.5, "ivory2", 0.8)
+            m.box(x0, -20.1, 5.5, x1, -7.9, 6, "gold2")
+            for y in (-18.5, -14.5, -10.5):
+                m.box(x0 + 1, y - 0.5, 7.5, x1 - 1, y + 2, 8, "gunmetal2")
+                m.box(x0 + 1.5, y, 7.5, x1 - 2.5, y + 1.5, 8.5, "cyan_dim")
+                m.dot(x1 - 1.7, y + 0.8, 8, "lamp_amber" if y < -12 else "lamp_green", 0.5)
+            m.box(x0 + 1.5, -20.3, 2.5, x1 - 1.5, -19.8, 4.5, "rock2")
+        return done(m, f, 5)
     # rust: a blast furnace with a flywheel standing over it
-    KI.round_box(m, -26, -14, 0, 26, 18, 5, "soot")
-    K.hazard(m, K.ring_of_rect(m, -26, -14, 26, 18))
+    m.block(-26, -14, 0, 26, 18, 4, "soot", 1)
+    m.block(-25.5, -13.5, 4, 25.5, 17.5, 5, "gunmetal", 1)
+    K.hazard(m, K.ring_of_rect(m, -25.5, -13.5, 25.5, 17.5, 1.5))
     m.cylinder((0, 3, 5), 16, 20, "z", "rusty", r2=12)
-    m.cylinder((0, 3, 25), 12, 9, "z", "gunmetal", r2=8)
-    for z in (9, 16, 23):
+    m.cylinder((0, 3, 25), 12, 8.5, "z", "gunmetal", r2=8)
+    a = np.arctan2(Y - 3, X)
+    for z in (5, 11.5, 18, 24.5):                        # hoops, bolted
         r = 16.6 - (z - 5) * 0.2
-        KI.disc_slab(m, 0, 3, r, z, z + 1, "ochre2", r0=r - 2)
-    KI.disc_slab(m, 0, 3, 6.5, 33, 34, "molten")
-    m.box(-7, -16, 5, 7, -8, 17, "gunmetal")     # its mouth
-    m.box(-5, -16, 6, 5, -12, 15, "furnace")
-    m.box(-4, -16, 6, 4, -14, 10, "molten")
-    m.box(-5, -23, 0, 5, -14, 3, "soot")
-    m.box(-2, -23, 2, 2, -14, 3, "ember")
-    for x in (-24, 20):
-        m.cylinder((x + 2, 8, 5), 4, 26, "z", "gunmetal")
-        KI.disc_slab(m, x + 2, 8, 4.6, 14, 16, "ochre2")
-        tube(m, [(x + 2, 8, 30), (x + 2, 8, 36), (0, 8, 36)], "copper", r=1.0)
-    return done(m, 7, dapple=0.22)
+        disc(m, 0, 3, r + 0.3, z, z + 1.5, "ochre2", r0=r - 2)
+        bolts(m, [((r + 0.3) * math.cos(q), 3 + (r + 0.3) * math.sin(q), z + 0.75) for q in np.arange(24) * math.tau / 24], "gunmetal", 0.55)
+    X3, Y3, Z3 = m._grid()
+    r3 = np.hypot(X3, Y3 - 3)
+    seam = np.abs(np.sin(a * 5 + 0.3))[:, :, None] < 0.045
+    m.fill(seam & (r3 > 15.4 - (Z3 - 5) * 0.2) & (Z3 > 5) & (Z3 < 25), "soot", only_solid=True)
+    m.fill((np.abs(np.sin(a * 6))[:, :, None] < 0.16) & (Z3 > 27) & (Z3 < 31.5) & (r3 > 7.4), "ember", only_solid=True)
+    disc(m, 0, 3, 8.6, 33, 34, "rusty", r0=6.4)
+    disc(m, 0, 3, 6.5, 32.5, 33.5, "molten")
+    m.block(-8, -16, 5, 8, -8, 18, "gunmetal", 1)        # its mouth, an arch of brick
+    arch = (np.hypot(X3 / 5.5, np.maximum(Z3 - 11, 0) / 5) < 1) & (Z3 > 5.5) & (np.abs(X3) < 5.5)
+    ring = (np.hypot(X3 / 7.2, np.maximum(Z3 - 11, 0) / 6.6) < 1) & (Z3 > 5) & (np.abs(X3) < 7.2)
+    m.fill(ring & (Y3 < -15.5) & (Y3 > -16.6), "rust_streak")
+    q3 = np.floor(np.where(Z3 > 11, np.arctan2(Z3 - 11, X3) * 5, Z3 * 0.7))
+    m.fill(ring & (Y3 < -15.5) & (Y3 > -16.6) & (q3 % 2 == 0), "rusty")
+    m.fill(arch & (Y3 < -12), 0)
+    m.fill(arch & (Y3 < -11.5) & (Y3 > -12.5), "furnace")
+    m.fill(arch & (Y3 < -12) & (Z3 < 8.5 + np.sin(X3 * 1.3) * 0.8) & (Y3 > -15), "molten")
+    for x in (-3.5, 0, 3.5):
+        m.bar((x, -16, 5.5), (x, -16, 14), 0.45, "soot")
+    m.box(-5, -23, 0, 5, -14, 2.5, "soot")               # the run the slag goes down
+    m.box(-2, -23.5, 1.5, 2, -14, 2.5, "molten")
+    for x in (-2.5, 2):
+        m.box(x, -23.5, 1.5, x + 0.5, -14, 3.5, "gunmetal")
+    for s in (-1, 1):                                    # stoves, piped over the top
+        x = s * 22
+        m.cylinder((x, 8, 5), 4, 24, "z", "gunmetal")
+        m.ellipsoid((x, 8, 29), (4, 4, 2.5), "gunmetal")
+        for z in (9, 15, 21, 27):
+            disc(m, x, 8, 4.5, z, z + 1, "ochre2", r0=3)
+        pipe(m, [(x, 8, 30), (x, 8, 36), (s * 6, 8, 36), (s * 4, 6, 33)], 1.1, "copper", "brass")
+        lamp(m, x, 4.2, 18)
+        dial(m, x, 4.2, 12.5)
+    for x in (12.5, 15.5):                               # a ladder up her side
+        m.bar((x, -9.5, 5), (x - 3, -5.5, 27), 0.4, "steel2")
+    for k in range(9):
+        t = k / 9 + 0.05
+        m.bar((12.5 - 3 * t, -9.5 + 4 * t, 5 + 22 * t), (15.5 - 3 * t, -9.5 + 4 * t, 5 + 22 * t), 0.4, "steel2")
+    m.ellipsoid((-19, -9, 5), (4, 3, 3.4), "soot")       # coal and a shovel
+    bolts(m, [(-21, -10, 7), (-18, -11, 7), (-17, -8, 8), (-20, -8, 8)], "gunmetal2", 0.9)
+    m.bar((-14, -11, 5), (-13, -8.5, 14), 0.45, "bark")
+    m.block(-15.3, -12, 5, -12.7, -10.6, 8, "steel2", 0.5)
+    return done(m, f, 7)
 
 
 def core(f):
-    """The part that moves: rings, a heart, a flywheel."""
+    """The part that turns: Concord's rings, the clans' flywheel."""
     if f == "concord":
         m = V.Model(40, 40, 6)
-        KI.disc_slab(m, 0, 0, 17, 1, 4, "gold2", r0=13.5)
-        KI.disc_slab(m, 0, 0, 16.2, 3, 5, "ivory", r0=14.3)
+        X, Y = m.xy()
+        a = np.arctan2(Y, X)
+        r = np.hypot(X, Y)
+        disc(m, 0, 0, 17, 1, 4, "gold2", r0=13.5)
+        disc(m, 0, 0, 16.2, 1.5, 4.5, "ivory2", r0=14.3)
+        disc(m, 0, 0, 15.8, 4, 5, "ivory", r0=14.7)
+        m.col((r > 14.7) & (r < 15.8) & (np.abs(np.sin(a * 18)) < 0.3), 4.5, 5, "rock2")
+        m.col((r > 13) & (r < 14.2) & (np.sin(a * 24) > 0.2), 1.5, 3, "gold2")                 # teeth
         for k in range(6):
-            a = k * math.tau / 6
-            x, y = 15.4 * math.cos(a), 15.4 * math.sin(a)
-            m.box(x - 2, y - 2, 0, x + 2, y + 2, 5, "ivory2")
-            m.box(x - 1, y - 1, 4, x + 1, y + 1, 5, "teal_glow")
-        return m
-    if f == "vharr":
-        m = V.Model(34, 28, 32)
-        m.ellipsoid((-3, 0, 14), (11, 10, 13), "red_dark")
-        m.ellipsoid((6, 1, 16), (9, 9, 11), "red_dark")
-        x, y, z = m._grid()
-        n = np.sin(x * 0.7 + np.sin(z * 0.45) * 2) + np.sin(z * 0.6 + y * 0.5)
-        m.fill(np.broadcast_to(n > 1.25, m.g.shape), "red_glow", only_solid=True)
-        m.fill(np.broadcast_to(np.abs(n + 0.6) < 0.16, m.g.shape), "red_glow_dim", only_solid=True)
-        for p in ([(-6, 1, 24), (-9, 3, 29), (-14, 4, 31)], [(4, 2, 25), (5, 4, 30), (13, 4, 31)], [(-1, 0, 26), (-1, 1, 31)]):
-            tube(m, p, "umbra_violet", r=1.6)
-        return done(m, 8, dapple=0.1)
+            q = k * math.tau / 6
+            c, s = math.cos(q), math.sin(q)
+            u, w = X * c + Y * s, -X * s + Y * c
+            m.col((np.abs(u - 15.3) < 3) & (np.abs(w) < 2.2), 0.5, 5, "ivory2")
+            m.col((np.abs(u - 15.3) < 2.4) & (np.abs(w) < 1.6), 5, 5.5, "gold2")
+            m.col((np.abs(u - 15.3) < 1.7) & (np.abs(w) < 0.9), 4.5, 6, "teal_glow")
+        return done(m, f, 1, soft=False)
     m = V.Model(40, 40, 8)
-    KI.disc_slab(m, 0, 0, 18, 2, 6, "rusty", r0=13)
-    KI.disc_slab(m, 0, 0, 18, 5, 6, "ochre2", r0=16)
+    X, Y = m.xy()
+    a = np.arctan2(Y, X)
+    disc(m, 0, 0, 18, 2, 5.5, "rusty", r0=13)
+    disc(m, 0, 0, 18.4, 2.5, 4, "gunmetal", r0=17)
+    disc(m, 0, 0, 17.2, 5.5, 6, "ochre2", r0=15.6)
+    disc(m, 0, 0, 13.8, 5.5, 6, "ochre2", r0=13)
     for k in range(5):
-        a = k * math.tau / 5
-        line3(m, (0, 0, 4), (15 * math.cos(a), 15 * math.sin(a), 4), "gunmetal", r=1.2)
-    for k in range(18):
-        a = k * math.tau / 18
-        x, y = 18.4 * math.cos(a), 18.4 * math.sin(a)
-        m.box(x - 1, y - 1, 2, x + 1, y + 1, 6, "steel2")
-    KI.disc_slab(m, 0, 0, 5, 1, 7, "gunmetal")
-    KI.disc_slab(m, 0, 0, 2.4, 6, 8, "molten")
-    return done(m, 10, dapple=0.2)
+        q = k * math.tau / 5
+        c, s = math.cos(q), math.sin(q)
+        m.bar((3 * c, 3 * s, 4), (13.5 * c, 13.5 * s, 4), 2.0, "gunmetal", 1.1)
+        m.bar((3 * c, 3 * s, 5.4), (13 * c, 13 * s, 4.8), 0.5, "steel2")
+    for k in range(24):                                  # the teeth it is turned by
+        q = k * math.tau / 24
+        u, w = X * math.cos(q) + Y * math.sin(q), -X * math.sin(q) + Y * math.cos(q)
+        m.col((u > 17.5) & (u < 19.6) & (np.abs(w) < 1.1), 2.5, 5, "steel2")
+        if k % 2:
+            m.dot(14.7 * math.cos(q), 14.7 * math.sin(q), 5.6, "steel2", 0.6)
+    disc(m, 0, 0, 5, 1, 6.5, "gunmetal")
+    disc(m, 0, 0, 5, 6, 7, "ochre2", r0=3.4)
+    disc(m, 0, 0, 2.6, 6, 7.5, "molten")
+    for k in range(6):
+        m.dot(4.2 * math.cos(k * math.tau / 6), 4.2 * math.sin(k * math.tau / 6), 7.2, "steel2", 0.5)
+    return done(m, f, 10, soft=False)
 
 
 def engine(f):
     """One of the drives, lying east to west with its burner aft (west)."""
     s = STYLES[ST[f]]
+    rust = f == "rust"
+    trim = "ochre2" if rust else "gold2"
     m = V.Model(46, 32, 28)
-    if f == "vharr":
-        for x in range(-20, 20):                 # a gland, ringed like a grub
-            r = 10 + 2.4 * math.sin(x * 0.75) - max(0, x - 8) * 0.45
-            m.cylinder((x, 0, 12), r, 1, "x", "umbra_violet" if math.sin(x * 0.75) > 0.7 else "umbra_black")
-        m.cylinder((-23, 0, 12), 9, 5, "x", "red_dark")
-        m.cylinder((-23, 0, 12), 6, 3, "x", "red_glow")
-        for x in (-12, -3, 6):
-            m.ellipsoid((x, -9, 13), (2.4, 3, 4), "red_glow_dim")
-            for y in (-12, 11):
-                tube(m, [(x, y * 0.6, 6), (x + 2, y, 1)], "umbra_black2", r=1.2)
-        return done(m, 14)
-    m.box(-18, -10, 0, 18, 10, 4, s["dark"])
-    for x in (-15, 9):
-        m.box(x, -11, 3, x + 5, 11, 10, s["trim"] if f == "rust" else "rock2")
+    X, Y, Z = m._grid()
+    m.block(-18, -10, 0, 18, 10, 2.5, s["dark"], 1)
+    m.block(-17, -9, 2.5, 17, 9, 4, "gunmetal", 1)
+    for x in (-15, 9):                                   # cradles
+        m.box(x, -11, 2, x + 5, 11, 9, s["trim"] if rust else "rock2")
+        m.box(x + 1.5, -11.5, 2, x + 3.5, 11.5, 11, s["body"])
+        bolts(m, [(x + 0.8, -11.2, z) for z in (4, 7)] + [(x + 4.2, -11.2, z) for z in (4, 7)], "steel2", 0.5)
     m.cylinder((-17, 0, 14), 10, 32, "x", s["body"])
-    m.cylinder((-22, 0, 14), 11, 6, "x", "gunmetal", r2=9)
-    m.cylinder((-23, 0, 14), 7, 4, "x", "furnace" if f == "rust" else "teal_glow_dim")
-    m.cylinder((-23, 0, 14), 3.5, 5, "x", "molten" if f == "rust" else "teal_glow")
-    for x in (-13, -5, 3, 11):
-        m.cylinder((x, 0, 14), 11, 2, "x", s["trim"] if f == "rust" else "gold2")
-    m.cylinder((15, 0, 14), 7, 6, "x", "gunmetal", r2=4)
-    for y in (-6, 0, 6):                         # feed pipes over the top
-        tube(m, [(17, y, 12), (19, y, 24), (4, y * 0.8, 25)], "copper", r=0.8)
-    KI.face_cells(m, -11, -7, 12, 16, "window_dim", j=6)
-    m.box(12, -14, 0, 21, -8, 12, s["body"])     # its desk
-    m.box(13, -14, 6, 20, -13, 11, "dark")
-    for x in (14, 16, 18):
-        K.vox(m, x, -13.5, 8, "lamp_amber" if x != 16 else "green_glow_dim")
-    return done(m, 15, dapple=0.2 if f == "rust" else 0.1)
+    ang = np.arctan2(Z - 14, -Y)
+    r = np.hypot(Y, Z - 14)
+    body = (r > 9.4) & (X > -16) & (X < 14)
+    m.fill(body & (np.abs(np.sin(ang * 4)) < 0.05), "soot" if rust else "rock2", only_solid=True)             # seams along it
+    for x in (-13, -5, 3, 11):                           # bands with their lugs
+        m.cylinder((x, 0, 14), 10.8, 2, "x", trim)
+        m.cylinder((x + 0.5, 0, 14), 11.3, 1, "x", s["dark"])
+        for k in range(12):
+            q = k * math.tau / 12 + 0.26
+            m.dot(x + 1, 11.2 * math.cos(q), 14 + 11.2 * math.sin(q), trim, 0.7)
+    fins = (X > -11) & (X < -5) & (ang > 0.95) & (ang < 2.2) & (r < 12) & (r > 9)
+    m.fill(fins & (np.floor(X * 2) % 3 == 0), "gunmetal")
+    m.cylinder((-22, 0, 14), 11, 6, "x", "gunmetal", r2=9)                                                      # the bell, ringed
+    for x, q in ((-22, 11.3), (-19.5, 10.6), (-17.5, 10)):
+        m.cylinder((x, 0, 14), q, 0.5, "x", "heat_gold" if not rust else "heat_blue")
+    m.fill((X < -18) & (r < 9.6 + (X + 22) * -0.2), 0)
+    m.cylinder((-19, 0, 14), 9, 1, "x", "soot")
+    m.cylinder((-19.5, 0, 14), 7.5, 1, "x", "furnace" if rust else "teal_glow_dim")
+    m.cylinder((-21, 0, 14), 3.5, 3, "x", "molten" if rust else "teal_glow", r2=5)
+    m.cylinder((15, 0, 14), 7.5, 2, "x", "gunmetal")
+    m.cylinder((17, 0, 14), 6, 4, "x", "gunmetal", r2=3.5)
+    for k in range(8):
+        q = k * math.tau / 8
+        m.dot(17.2, 6.7 * math.cos(q), 14 + 6.7 * math.sin(q), "steel2", 0.6)
+    for y in (-6, 0, 6):                                 # feed pipes over the top
+        pipe(m, [(18, y * 0.7, 14 + 2), (20, y, 20), (18, y, 25), (4, y * 0.8, 25.4), (3, y * 0.75, 23)], 0.8, "copper", "brass")
+    m.sink(-11, -6, 11.5, 17.5, -10.4, 0.8, "soot")      # an eye into the fire
+    m.box(-10.5, -9.8, 12, -6.5, -9.2, 17, "window_dim")
+    m.box(-8.8, -10.2, 12, -8.3, -9.4, 17, "gunmetal")
+    m.block(12, -15, 0, 21, -9, 11, s["body"], 0.5)      # its desk
+    m.box(12.5, -14.5, 11, 20.5, -9.5, 11.5, trim)
+    m.sink(13, 20, 6, 10.5, -15, 0.5, "dark")
+    dial(m, 15, -14.4, 8.3)
+    dial(m, 18.4, -14.4, 8.3, 1.0)
+    for x, c in ((13.8, "lamp_amber"), (16.5, "green_glow_dim"), (19.2, "lamp_amber")):
+        m.dot(x, -15, 4.5, c, 0.55)
+    m.bar((16.5, -11, 11.5), (17.5, -12, 14.5), 0.4, "steel2")
+    m.dot(17.5, -12, 14.8, "war_red", 0.8)
+    return done(m, f, 15)
 
 
 # ==================================================================== guns
@@ -315,72 +578,100 @@ def engine(f):
 def gun(f, south=False):
     """A broadside gun on its turntable, breech to the room, barrels out."""
     s = STYLES[ST[f]]
-    d = -1 if south else 1
+    con = f == "concord"
+    trim = "gold2" if con else "ochre2"
     m = V.Model(40, 64, 30)
-
-    def B(x0, y0, z0, x1, y1, z1, mat):
-        a, b = sorted((y0 * d, y1 * d))
-        m.box(x0, a, z0, x1, b, z1, mat)
-
-    KI.disc_slab(m, 0, -8 * d, 19, 0, 2, s["dark"])
-    KI.disc_slab(m, 0, -8 * d, 19, 1, 3, s["trim"] if f != "concord" else "gold2", r0=17)
-    KI.disc_slab(m, 0, -8 * d, 14, 2, 4, s["body"])
-    if f == "vharr":                             # a throat that spits
-        m.ellipsoid((0, -9 * d, 12), (13, 13, 10), "umbra_black")
-        m.ellipsoid((0, -14 * d, 14), (8, 8, 9), "red_dark")
-        for y in range(-4, 30):
-            r = 7.5 - y * 0.11 + (1.1 if y % 6 < 2 else 0)
-            m.cylinder((0, y * d - 0.5, 15), r, 1, "y", "umbra_violet" if y % 6 < 2 else "umbra_black")
-        for y in (28, 30):
-            m.cylinder((0, y * d - 0.5, 15), 5, 2, "y", "red_glow")
-        for x in (-9, 9):
-            tube(m, [(x, -18 * d, 6), (x * 1.5, -14 * d, 14), (x * 0.8, -2 * d, 18)], "umbra_violet", r=1.4)
-            m.ellipsoid((x, -16 * d, 12), (3, 4, 4), "red_glow_dim")
-        return done(m, 17)
-    B(-12, -20, 4, 12, 2, 9, s["body"])
-    for x in (-12, 9):                           # cheeks
-        B(x, -16, 9, x + 3, 4, 20, s["body"])
-        B(x, -16, 19, x + 3, 4, 21, s["trim"] if f == "rust" else "gold2")
-    for x in ((-5, 5) if f == "concord" else (0,)):
-        r = 3.6 if f == "concord" else 6.2
-        y0, y1 = sorted((-18 * d, 30 * d))
-        m.cylinder((x, y0, 15), r, y1 - y0, "y", "ivory2" if f == "concord" else "gunmetal")
-        B(x - r - 1, -24, 15 - r - 1, x + r + 1, -14, 15 + r + 1, "gunmetal" if f == "concord" else "rusty")
-        B(x - 1.5, -25, 13, x + 1.5, -23, 17, "brass")
-        for y in (4, 14, 24):
-            a = min(y * d, (y + 3) * d)
-            m.cylinder((x, a, 15), r + 1, 3, "y", "gold2" if f == "concord" else ("ochre2" if y != 14 else "hazard"))
-        a = min(29 * d, 31 * d)
-        m.cylinder((x, a, 15), r - 1.4, 3, "y", "teal_glow_dim" if f == "concord" else "soot")
-    B(-17, -26, 0, -13, -18, 13, s["body"])      # the layer's seat and wheel
-    KI.ring_xz(m, -15, 15, 2, 4, *sorted((-20 * d, -19 * d)), "brass")
-    if f == "rust":
-        for x in (-10, 10):
-            tube(m, [(x, -12 * d, 20), (x * 0.6, 0, 26), (x * 0.5, 10 * d, 22)], "copper", r=0.8)
-        rivets(m, [(x, y * d) for x in (-10.5, 10.5) for y in (-14, -8, -2, 3)], 21, "steel2")
-    return done(m, 18, dapple=0.22 if f == "rust" else 0.1)
+    X, Y = m.xy()
+    a = np.arctan2(Y + 8, X)
+    r = np.hypot(X, Y + 8)
+    disc(m, 0, -8, 19, 0, 2, s["dark"])
+    disc(m, 0, -8, 19, 1.5, 3, trim, r0=17.4)
+    m.col((r > 17.4) & (r < 19) & (np.abs(np.sin(a * 16)) < 0.35), 2.5, 3, s["dark"])                         # degrees
+    disc(m, 0, -8, 17, 1.5, 2, "soot", r0=14.5)
+    m.col((r > 14.5) & (r < 16.6) & (np.sin(a * 30) > 0), 2, 2.5, "steel2")                                    # the rack it turns on
+    disc(m, 0, -8, 14.3, 2, 4, s["body"])
+    disc(m, 0, -8, 13.6, 3.5, 4, s["dark"], r0=13)
+    m.block(-12, -20, 4, 12, 2, 8.5, s["body"], 1)
+    for x in (-9, 9):
+        for y in (-18, -9, 0):
+            m.dot(x, y, 8.6, "steel2", 0.6)
+    for sx in (-1, 1):                                   # cheeks: thick plate, a pin through it
+        x0, x1 = sorted((sx * 9, sx * 12))
+        m.box(x0, -16, 8, x1, 3, 18, s["body"])
+        m.box(x0, -13, 18, x1, 0, 20.5, s["body"])
+        m.box(x0, -13, 20.5, x1, 0, 21, trim)
+        for y0, y1 in ((-16, -13), (0, 3)):
+            m.box(x0, y0, 17.5, x1, y1, 18, trim)
+        m.box(x0 + 0.8, -16.3, 9.5, x1 - 0.8, -15.8, 16.5, s["dark"])
+        m.cylinder((sx * 12 - (0 if sx > 0 else 1), -6, 15), 3, 1, "x", trim)
+        m.cylinder((sx * 12.5 - (0 if sx > 0 else 1), -6, 15), 1.3, 1, "x", "steel2")
+    for x in ((-5, 5) if con else (0,)):
+        r = 3.3 if con else 5.8
+        body = "ivory2" if con else "gunmetal"
+        m.cylinder((x, -18, 15), r, 48, "y", body, r2=r - (0.5 if con else 0.8))
+        m.cylinder((x, -14, 15), r + 1, 14, "y", body, r2=r + 0.4)                                               # the sleeve it slides back in
+        for y in (0, 12, 22):
+            m.cylinder((x, y, 15), r + 0.8, 2, "y", trim)
+            m.cylinder((x, y + 0.5, 15), r + 1.1, 1, "y", "hazard" if not con and y == 12 else s["dark"])
+        m.cylinder((x, 27, 15), r + 0.9, 3.5, "y", "gunmetal")                                                   # muzzle brake
+        for y in (28, 29.2):
+            m.cylinder((x, y, 15), r + 1.2, 0.5, "y", "soot")
+        m.cylinder((x, 28.5, 15), r - 1.2, 2.5, "y", "teal_glow_dim" if con else "soot")
+        w = r + 1
+        m.block(x - w, -24, 15 - w, x + w, -14, 15 + w, "gunmetal" if con else "rusty", 1)                       # breech
+        if con:                                          # gold only along its edges
+            m.col(K.ring_of_rect(m, x - w, -24, x + w, -14, 0.5), 15 + w - 0.5, 15 + w, trim)
+            m.box(x - 1.5, -22, 15 + w - 0.5, x + 1.5, -16, 15 + w, "gunmetal2")
+        else:
+            m.box(x - w, -24, 15 + w - 0.5, x + w, -14, 15 + w, trim)
+        m.cylinder((x, -25, 15), r - 0.2, 1.2, "y", "steel2")
+        m.cylinder((x, -25.4, 15), r - 1.4, 0.6, "y", "brass")
+        wheel(m, x, -25.4, 15, r - 0.8, "brass", "steel2", 0.8)
+        for u in (-1, 1):
+            m.dot(x + u * (w - 0.8), -24.1, 15 + w - 1.6, "steel2", 0.55)
+            m.dot(x + u * (w - 0.8), -24.1, 15 - w + 1.6, "steel2", 0.55)
+    for x in ((0,) if con else (-7.4, 7.4)):             # recoil rams
+        m.bar((x, -14, 11 if con else 19), (x, 8, 11 if con else 19), 1.3, "gunmetal")
+        m.bar((x, 8, 11 if con else 19), (x, 13, 11 if con else 19), 0.8, "bare_metal")
+    m.block(-18, -26, 0, -13, -19, 5, s["dark"], 0.5)    # the layer's seat, sight and wheel
+    m.block(-17.8, -25.5, 5, -13.2, -20.5, 6.5, "bark", 0.5)
+    m.block(-17.8, -26.5, 5, -13.2, -25.5, 11, "bark", 0.5)
+    m.bar((-15.5, -18, 5), (-15.5, -17, 14), 0.8, "gunmetal")
+    wheel(m, -15.5, -18, 13, 3.2, "brass", "steel2")
+    m.bar((-14, -20, 19), (-14, -11, 20), 1.0, "gunmetal")
+    m.dot(-14, -20.4, 19, "cyan" if con else "lamp_amber", 0.8)
+    if not con:
+        for x in (-10.5, 10.5):
+            pipe(m, [(x, -12, 21), (x * 0.75, -4, 25), (x * 0.55, 4, 23), (x * 0.45, 9, 20)], 0.75, "copper", "brass")
+    if south:
+        m.g = m.g[:, ::-1].copy()
+    return done(m, f, 18)
 
 
 def shells(f):
+    con = f == "concord"
     s = STYLES[ST[f]]
+    trim = "gold2" if con else "ochre2"
     m = V.Model(18, 24, 18)
-    if f == "vharr":
-        m.ellipsoid((0, 0, 0), (8.5, 11, 5), "umbra_black")
-        for x, y, r in ((-3, -5, 4), (3, -2, 4.4), (-2, 4, 4), (3.5, 6, 3.4)):
-            m.ellipsoid((x, y, 6), (r, r, r + 2), "red_dark")
-            m.ellipsoid((x, y - 1, 9), (r * 0.5, r * 0.5, 3), "red_glow_dim")
-        return done(m, 20)
-    m.box(-8, -11, 0, 8, 11, 2, s["dark"])
-    for y in (-11, 10):
-        for x in (-8, 7):
-            m.box(x, y, 0, x + 1, y + 1, 15, s["trim"])
-    for z, n in ((4, 3), (9, 3), (13, 2)):
+    m.block(-8, -11, 0, 8, 11, 1.5, s["dark"], 0.5)
+    for x in (-7.5, 7.5):
+        for y in (-10, 0, 10):
+            m.block(x - 0.75, y - 0.75, 1.5, x + 0.75, y + 0.75, 15.5, s["trim"] if con else "rusty", 0.4)
+        for z in (6.5, 11.5, 15.5):
+            m.bar((x, -10, z), (x, 10, z), 0.45, trim)
+    for z in (6.5, 11.5):
+        for y in (-7, 7):
+            m.bar((-7.5, y, z - 0.2), (7.5, y, z - 0.2), 0.5, trim)
+    for z, n in ((4, 3), (9.2, 3), (14, 2)):
         for k in range(n):
-            x = (k - (n - 1) / 2) * 5
-            m.cylinder((x, -10, z), 2.3, 15, "y", "brass" if f == "concord" else "gunmetal")
-            m.cylinder((x, 5, z), 2.3, 6, "y", "ivory" if f == "concord" else "hazard", r2=0.6)
-            K.vox(m, x, -9.5, z, "gold2")
-    return done(m, 21)
+            x = (k - (n - 1) / 2) * 4.9
+            m.cylinder((x, -10, z), 2.2, 12, "y", "brass" if con else "gunmetal")
+            m.cylinder((x, -10.5, z), 2.5, 0.8, "y", "brass" if con else "steel2")
+            m.cylinder((x, -10.8, z), 1.0, 0.6, "y", "copper")
+            m.cylinder((x, 1, z), 2.4, 1, "y", "copper")
+            m.cylinder((x, 2, z), 2.2, 8, "y", "ivory" if con else "hazard", r2=0.5)
+            m.cylinder((x, 4.4, z), 1.95, 0.8, "y", "corv_navy" if con else "war_red2")
+    return done(m, f, 21)
 
 
 # ================================================================== street
@@ -388,278 +679,481 @@ def shells(f):
 
 def column(f):
     """Taller and heavier than a station's: these hold up a warship."""
-    s = STYLES[ST[f]]
     m = V.Model(20, 16, 58)
-    if f == "vharr":
-        for z in range(57):
-            k = abs(z / 56.0 - 0.45)
-            r = 3.4 + 12 * k ** 2.1 + (0.8 if z % 7 < 2 else 0)
-            x, y = m.xy()
-            sel = np.hypot((x - 1.4 * math.sin(z * 0.13)) / min(r, 9.4), y / min(r, 7.4)) < 1
-            m.g[sel, z] = M["umbra_violet" if z % 7 < 2 else "umbra_black"]
-        for z in range(10, 46, 9):
-            m.ellipsoid((1.4 * math.sin(z * 0.13), -4, z), (1.6, 2.2, 3), "red_glow_dim")
-        return done(m, 23)
     if f == "concord":
-        KI.round_box(m, -9, -7, 0, 9, 7, 4, "rock2", r=0)
-        KI.round_box(m, -8, -6, 4, 8, 6, 9, "ivory2")
-        for x in (-5, 5):                        # a pair of shafts
-            m.box(x - 2.6, -4, 9, x + 2.6, 4, 48, "ivory2")
-            m.box(x - 1, -4, 12, x + 1, -3, 45, "rock2")
-            m.box(x - 0.5, -4, 14, x + 0.5, -3, 43, "lamp_amber")
-        m.box(-2, -2, 9, 2, 2, 48, "gunmetal")
-        for z in (20, 34):
-            m.box(-8, -5, z, 8, 5, z + 2, "gold2")
-        KI.round_box(m, -8, -6, 46, 8, 6, 50, "gold2", r=0)
-        KI.round_box(m, -9.5, -7.5, 50, 9.5, 7.5, 57, "ore_grey")
-        m.paint_top(K.ring_of_rect(m, -8, -6, 8, 6), "gold2")
-        KI.face_cells(m, -7, 7, 52, 54, "window_dim", j=1)
-        return done(m, 24, dapple=0.1)
-    m.box(-8, -7, 0, 8, 7, 3, "soot")            # girders, pipes and a mast lamp
-    for x in (-6, 4):
-        m.box(x, -4, 3, x + 2, 4, 54, "rusty")
-    for z in range(4, 50, 8):
-        line3(m, (-5, -3, z), (5, -3, z + 7), "ochre2")
-        line3(m, (5, -3, z), (-5, -3, z + 7), "gunmetal")
-    m.box(-3, 1, 3, 0, 4, 54, "copper")
-    m.box(-8, -6, 52, 8, 6, 56, "gunmetal")
-    m.box(-6, -7, 22, 4, -4, 31, "olive")
-    m.box(-5, -7, 23, 3, -6, 30, "ochre2")
-    m.box(-3, -8, 25, 1, -6, 28, "soot")
-    line3(m, (7, -5, 50), (7, -6, 42), "steel2")
-    m.box(5, -7, 38, 9, -4, 42, "lamp_amber")
-    return done(m, 25, dapple=0.24)
+        m.block(-9, -7, 0, 9, 7, 3, "rock2", 1)
+        m.block(-8.4, -6.4, 3, 8.4, 6.4, 4, "rock3", 1)
+        m.block(-8, -6, 4, 8, 6, 8.5, "ivory2", 1)
+        m.box(-8.1, -6.1, 7, 8.1, 6.1, 7.5, "gold2")
+        for x in (-5, 5):                                # a pair of fluted shafts
+            m.block(x - 2.8, -4, 8.5, x + 2.8, 4, 47, "ivory2", 1)
+            for u in (-1.8, 1.8):
+                m.box(x + u - 0.3, -4.1, 11, x + u + 0.3, -3.5, 45, "rock4")
+            m.box(x - 1, -4.1, 11, x + 1, -3.4, 45, "rock2")
+            m.box(x - 0.5, -4.1, 12, x + 0.5, -3.2, 44, "lamp_amber")
+            for z in (20.5, 28, 35.5):
+                m.box(x - 1, -4.2, z, x + 1, -3.4, z + 0.5, "gold2")
+        m.box(-2, -1.5, 8.5, 2, 2, 47, "gunmetal")
+        for z in range(11, 46, 4):
+            m.box(-2, -1.8, z, 2, -1.2, z + 1, "gunmetal2")
+        pipe(m, [(0.8, -2, 9), (0.8, -2, 47)], 0.45, "copper")
+        for z in (17, 33):                               # collars
+            m.block(-8.2, -5, z, 8.2, 5, z + 2.5, "gold2", 0.5)
+            m.box(-8.3, -5.1, z + 1, 8.3, 5.1, z + 1.5, "ivory2")
+            bolts(m, [(x, -5.1, z + 1.2) for x in (-6.8, -3.2, 3.2, 6.8)], "gold2", 0.6)
+        m.block(-8, -6, 46.5, 8, 6, 48, "gold2", 0.5)
+        m.block(-8.8, -6.8, 48, 8.8, 6.8, 50, "ivory2", 0.5)
+        m.block(-9.5, -7.5, 50, 9.5, 7.5, 56.5, "ore_grey", 1)
+        m.box(-9.6, -7.6, 51, 9.6, 7.6, 51.5, "gold2")
+        for x in range(-8, 8, 4):                        # lit coffers in the head
+            m.sink(x + 0.5, x + 3.5, 52.5, 55, -7.5, 0.5, "window_dim")
+        m.paint_top(K.ring_of_rect(m, -8, -6, 8, 6, 0.5), "gold2")
+        m.paint_top(K.ring_of_rect(m, -5, -3.2, 5, 3.2, 0.5), "rock4")
+        return done(m, f, 24)
+    m.block(-8.5, -7, 0, 8.5, 7, 2, "soot", 0.5)         # girders, pipes and a mast lamp
+    m.block(-7.5, -5.5, 2, 7.5, 5.5, 4, "gunmetal", 0.5)
+    for x in (-6.5, 6.5):
+        bolts(m, [(x, y, 4) for y in (-4.5, 4.5)], "steel2", 0.7)
+    for x in (-6, 4):                                    # H-beams
+        m.box(x, -4, 4, x + 2, -3, 54, "rusty")
+        m.box(x, 3, 4, x + 2, 4, 54, "rusty")
+        m.box(x + 0.75, -3, 4, x + 1.25, 3, 54, "rust_streak")
+        bolts(m, [(x + 1, -4, z) for z in range(6, 54, 3)], "steel2", 0.4)
+    for i, z in enumerate(range(5, 50, 9)):
+        m.bar((-5, -3, z), (5, -3, z + 8), 0.6, "ochre2")
+        m.bar((5, -2, z), (-5, -2, z + 8), 0.6, "gunmetal")
+        m.box(-6, -3.6, z + 8, 6, -2.6, z + 9, "gunmetal")
+    m.bar((-1.5, 2.5, 4), (-1.5, 2.5, 54), 1.5, "copper")
+    m.bar((1.8, 2.5, 4), (1.8, 2.5, 54), 0.8, "steel2")
+    for z in (14, 30, 46):
+        disc(m, -1.5, 2.5, 2.1, z, z + 1, "brass")
+    m.block(-8, -6, 52, 8, 6, 55, "gunmetal", 0.5)
+    m.block(-8.5, -6.5, 55, 8.5, 6.5, 56, "rusty", 0.5)
+    bolts(m, [(x, y, 56.2) for x in (-7, -2.3, 2.3, 7) for y in (-5, 5)], "steel2", 0.6)
+    m.block(-6, -7, 21, 4, -4, 32, "olive", 0.5)         # a fuse box, its door ajar
+    m.sink(-5, 3, 22.5, 30.5, -7, 1, "soot")
+    for k, c in enumerate(("ochre2", "war_red", "ochre2", "steel2")):
+        m.box(-4.4 + k * 1.9, -6.6, 27, -3.2 + k * 1.9, -5.8, 29.5, c)
+        m.dot(-3.8 + k * 1.9, -6.2, 25, "lamp_green" if k != 1 else "lamp_amber", 0.5)
+    m.box(3, -9, 22.5, 3.5, -7, 30.5, "olive2")
+    m.sag((-5, -6, 21), (-6, -4, 8), 1, 0.4, "soot")
+    m.bar((6, -4, 50), (7, -6, 50), 0.5, "steel2")       # the lamp on its arm, caged
+    m.bar((7, -6, 50), (7, -6, 43), 0.4, "steel2")
+    m.block(5, -7.5, 42, 9, -4.5, 43, "gunmetal", 0.5)
+    m.block(5.5, -7.2, 38, 8.5, -4.8, 42, "lamp_amber", 0.5)
+    for x in (5.3, 7, 8.7):
+        m.box(x - 0.25, -7.7, 37.5, x + 0.25, -7.2, 42, "gunmetal")
+    return done(m, f, 25)
+
+
+def cloth_wave(X, Z):
+    return -1.2 * np.sin(Z * 0.22 + X * 0.35) - 0.3
 
 
 def banner(f):
     """The fleet's colours on a standard."""
     a, b = CLOTH[f]
+    con = f == "concord"
     m = V.Model(20, 8, 50)
-    s = STYLES[ST[f]]
-    pole = {"concord": "gold2", "vharr": "umbra_violet", "rust": "steel2"}[f]
-    KI.disc_slab(m, 0, 1, 3.6, 0, 3, s["dark"])
-    line3(m, (0, 1, 2), (0, 1, 47), pole, r=0.6)
-    line3(m, (-9, 1, 45), (9, 1, 45), pole)
-    rnd = random.Random(name_seed(f))
-    for x in range(-8, 8):
-        end = {"concord": 12 + abs(x + 0.5) * 0.9, "vharr": 10 + (x * 5 % 7), "rust": 13 + rnd.randint(0, 5)}[f]
-        for z in range(int(end), 45):
-            y = 0.5 - 1.2 * math.sin(z * 0.22 + x * 0.35)
-            K.vox(m, x + 0.5, y, z, b if abs(x + 0.5) > 6.6 or z < end + 2 else a)
+    X, Y, Z = grid(m)
+    pole = "gold2" if con else "steel2"
+    disc(m, 0, 1, 3.6, 0, 1.5, "rock2" if con else "soot")
+    disc(m, 0, 1, 2.6, 1.5, 2.5, pole if con else "gunmetal")
+    m.bar((0, 1.4, 2), (0, 1.4, 47), 0.7, pole)
+    m.bar((-9, 1.4, 45.3), (9, 1.4, 45.3), 0.6, pole)
+    for x in (-9.2, 9.2):
+        m.dot(x, 1.4, 45.3, pole, 1.0)
+    if con:
+        m.bar((0, 1.4, 47), (0, 1.4, 49.4), 1.2, "gold2", 0.2)
+    else:                                                # a gear for a finial
+        m.cylinder((0, 0.9, 47.6), 2, 1, "y", "ochre2")
+        m.cylinder((0, 0.8, 47.6), 0.8, 1.2, "y", "soot")
+    rag = np.random.default_rng(3).random(40) * 5
+    x1 = X[:, 0, 0]
+    foot = 11.5 + np.abs(x1) * 0.95 if con else 13 + rag[np.floor(x1 / 1.5).astype(int) + 8]
+    foot = foot[:, None, None]
+    skin = (np.abs(X) < 8) & (Z < 45) & (Z > foot) & (np.abs(Y - cloth_wave(X, Z)) < 0.5)
+    if not con:
+        skin &= ~((np.hypot((X + 4) / 1.5, (Z - 19) / 2.4) < 1) | (np.hypot((X - 5) / 1, (Z - 40) / 1.4) < 1))              # holes
+    m.fill(skin, a)
+    m.fill(skin & ((np.abs(X) > 6.8) | (Z < foot + 1.5)), b)                                                                  # hem
+    m.fill(skin & (np.abs(np.abs(X) - 5.8) < 0.25), b)
+    m.fill(skin & (cloth_wave(X, Z) > 0.55) & (m.g == M[a]), "atlas_green2" if con else "olive2")                            # shade in the folds
+    u, w = X, Z - 31
+    if con:
+        on = (np.abs(np.hypot(u, w) - 4.3) < 0.6) | ((np.abs(u) < 0.55) & (w < 3) & (w > -7)) | ((np.abs(w + np.abs(u) * 0.9 - 2.4) < 0.6) & (np.abs(u) < 3))
+    else:
+        on = (np.abs(np.abs(u) - np.abs(w)) < 0.9) & (np.abs(w) < 5)
+        on |= np.abs(np.hypot(u, w) - 2.6) < 0.6
+        m.fill(skin & (np.abs(X - 2.5) < 2.3) & (np.abs(Z - 18) < 2.2), "rust_streak")                                       # a patch, stitched
+        m.fill(skin & (np.abs(np.maximum(np.abs(X - 2.5) / 2.3, np.abs(Z - 18) / 2.2) - 1) < 0.14) & (np.floor(X + Z) % 2 == 0), "ochre2")
+    m.fill(skin & on, "gold" if con else "ochre")
+    for x in range(-7, 8, 2):                            # rings along the bar
+        m.dot(x, 1.0, 45, pole, 0.8)
+    if con:
+        for x in (-8.4, 8.4):                            # cords and tassels
+            m.bar((x, 1, 45), (x, 0.6, 36), 0.3, "gold")
+            m.bar((x, 0.6, 36), (x, 0.6, 33), 0.4, "gold2", 0.9)
+    return done(m, f, 27, soft=False, run=0.0, much=0.0)
 
-    def ink(x, z):
-        K.vox(m, x + 0.5, -0.5 - 1.2 * math.sin(z * 0.22 + x * 0.35) + 0.4, z, b)
-    for x in range(-5, 5):
-        for z in range(25, 38):
-            u, w = x + 0.5, z - 31
-            on = {"concord": abs(math.hypot(u, w) - 4) < 0.9 or (abs(u) < 0.8 and w < 3),
-                  "vharr": abs(abs(u) - 2.6 - 0.05 * w * w) < 0.8 or (abs(u) < 1 and abs(w) < 2),
-                  "rust": abs(abs(u) - abs(w)) < 1.2 and abs(w) < 5}[f]
-            if on:
-                ink(x, z)
-    return done(m, 27, dapple=0.1)
+
+def leafy(m, x, y, z, r, rnd, tones, n=9):
+    """A clump of leaves: small overlapping blades, light above, dark below."""
+    for _ in range(n):
+        a, q = rnd.random() * math.tau, rnd.uniform(0.3, 1.0) * r
+        dz = rnd.uniform(-0.6, 0.8) * r
+        p = (x + q * math.cos(a), y + q * math.sin(a) * 0.8, z + dz)
+        m.bar((x, y, z - r * 0.4), p, 0.4, tones[1])
+        m.ellipsoid(p, (rnd.uniform(0.7, 1.2), rnd.uniform(0.6, 1.0), 0.7), tones[0] if dz > 0 else tones[1])
 
 
 def garden(f):
-    """Something green: hydroponics, a bed of hive growths, a tub of weeds."""
-    rnd = rnd_for(f, "garden")
+    """Something green: hydroponics, or a tub of weeds and tomatoes."""
+    rnd = random.Random(name_seed(f + "garden"))
     m = V.Model(30, 22, 26)
-    if f == "vharr":
-        m.ellipsoid((0, 0, 0), (13, 9.5, 5), "umbra_black")
-        for _ in range(13):                      # stalks with a lit bulb
-            x, y = rnd.uniform(-10, 10), rnd.uniform(-6, 6)
-            h = rnd.uniform(9, 21)
-            q = (x + rnd.uniform(-3, 3), y - 1, h)
-            tube(m, [(x, y, 3), (x + 0.6, y, h * 0.6), q], "umbra_violet")
-            m.ellipsoid(q, (1.8, 1.8, 2.2), rnd.choice(["red_glow_dim", "umbra_violet", "red_glow"]))
-        return done(m, 29)
     if f == "concord":
-        KI.round_box(m, -13, -9, 0, 13, 9, 7, "ivory2")
-        m.paint_top(K.ring_of_rect(m, -13, -9, 13, 9), "gold2")
-        m.box(-11, -7, 5, 11, 7, 7, "bark")
-        KI.face_cells(m, -10, 10, 3, 4, "lamp_amber", j=2)
-        leaf = ("leaf1", "leaf2")
-    else:
-        for x in (-7, 7):                        # cut-down fuel drums
-            m.cylinder((x, 0, 0), 6.6, 9, "z", "olive" if x < 0 else "ochre2")
-            KI.disc_slab(m, x, 0, 7, 3, 4, "rusty", r0=5.6)
-            KI.disc_slab(m, x, 0, 5.4, 8, 9, "bark")
-        leaf = ("leaf1", "leaf2")
-    for _ in range(34 if f == "concord" else 22):
-        x, y = rnd.uniform(-10, 10), rnd.uniform(-6, 6) if f == "concord" else rnd.uniform(-4, 4)
-        h = rnd.uniform(10, 17) if f == "concord" else rnd.uniform(11, 21)
-        line3(m, (x, y, 6), (x + rnd.uniform(-2, 2), y + rnd.uniform(-2, 1), h), leaf[1])
-        m.ellipsoid((x, y, h), (rnd.uniform(1.4, 2.6), rnd.uniform(1.4, 2.4), rnd.uniform(1.4, 2.2)), rnd.choice(leaf))
-        if rnd.random() < 0.25:
-            K.vox(m, x, y - 1.6, int(h), "gold2" if f == "concord" else "furnace")
-    return done(m, 30)
+        m.block(-12.5, -8.5, 0, 12.5, 8.5, 1.5, "rock2", 1)
+        m.block(-13, -9, 1.5, 13, 9, 7, "ivory2", 1.5)
+        m.box(-11, -7, 6, 11, 7, 7, 0)
+        m.box(-11, -7, 5, 11, 7, 6, "bark2")
+        for x in range(-10, 11, 4):
+            m.sink(x - 1.5, x + 1.5, 3, 4.5, -9, 0.5, "window_dim")
+        m.box(-13.1, -9.1, 5.5, 13.1, 9.1, 6, "gold2")
+        for x in (-12, 12):                              # a grow light on two posts
+            m.bar((x, 5, 7), (x, 5, 23), 0.5, "gold2")
+        m.block(-12.5, 3.6, 22.5, 12.5, 6.4, 24, "ivory2", 0.5)
+        m.box(-11, 3.4, 22, 11, 6, 22.5, "lamp_white")
+        for row, y in enumerate((-5, -0.5, 4)):          # rows: herbs, lettuce, vines
+            for i in range(6):
+                x = -9 + i * 3.6 + rnd.uniform(-0.3, 0.3)
+                if row == 0:
+                    leafy(m, x, y, 8.3, 1.7, rnd, ("leaf3", "leaf1"), 8)
+                    if i % 2:
+                        m.dot(x, y - 1.2, 9.6, "lamp_amber" if i == 3 else "ivory", 0.6)
+                elif row == 1:
+                    for k in range(8):
+                        a = k * math.tau / 8 + i
+                        m.bar((x, y, 6.5), (x + 1.7 * math.cos(a), y + 1.5 * math.sin(a), 10.4), 0.6, "leaf1" if k % 2 else "leaf3")
+                else:
+                    m.bar((x, y, 6), (x + 0.4, y + 0.6, 19), 0.35, "bark")
+                    for z in (10, 13, 16, 18.5):
+                        leafy(m, x, y, z, 1.6, rnd, ("leaf1", "leaf2"), 5)
+                        if rnd.random() < 0.6:
+                            m.dot(x + rnd.uniform(-1, 1), y - 1.5, z - 0.5, "war_red", 0.8)
+        return done(m, f, 30)
+    for x, c in ((-7, "olive"), (7, "ochre2")):          # cut-down fuel drums
+        m.cylinder((x, 0, 0), 6.4, 9, "z", c)
+        for z in (2.5, 5.5):
+            disc(m, x, 0, 6.9, z, z + 0.8, c, r0=5.6)
+        disc(m, x, 0, 6.8, 8.5, 9.2, "rusty", r0=5.8)
+        disc(m, x, 0, 5.6, 7.5, 9.5, 0)
+        disc(m, x, 0, 5.9, 6, 8, "bark2")
+        m.box(x - 2, -6.9, 3.6, x + 2, -5.9, 5.2, "hazard" if x > 0 else "ivory2")
+    for i in range(9):                                   # weeds and a palm in one, tomatoes in the other
+        a = i * math.tau / 9
+        q = (-7 + 6.5 * math.cos(a), 5.0 * math.sin(a), 15 + 3 * math.sin(i * 2.1))
+        mid = (-7 + 3 * math.cos(a), 2.4 * math.sin(a), 19 + 2 * math.sin(i * 2.1))
+        m.bar((-7, 0, 13), mid, 0.6, "leaf2")
+        m.bar(mid, q, 0.9, "leaf1", 0.3)
+        m.bar((mid[0], mid[1] - 0.4, mid[2] + 0.5), (q[0], q[1] - 0.4, q[2] + 0.5), 0.35, "leaf3")
+    m.bar((-7, 0, 7), (-7, 0, 15), 1.2, "bark", 0.9)
+    for z in (9, 11, 13):
+        disc(m, -7, 0, 1.5, z, z + 0.5, "bark2")
+    for x, y in ((4, -2), (7, 2), (10, -1.5)):
+        m.bar((x, y, 7), (x, y, 21), 0.35, "steel2")
+        for z in (11, 14, 17, 20):
+            leafy(m, x, y, z, 2.0, rnd, ("leaf3" if z > 16 else "leaf1", "leaf2"), 7)
+            m.dot(x + rnd.uniform(-1.4, 1.4), y - 1.8, z - 0.8, "war_red" if rnd.random() < 0.7 else "ochre", 0.9)
+    return done(m, f, 31, much=0.3)
+
+
+def wares(m, kind, x, y, z, rnd):
+    """One tray of goods, 5 wide and 5 deep."""
+    m.block(x - 2.4, y - 2.4, z, x + 2.4, y + 2.4, z + 0.8, "bark", 0.4)
+    m.box(x - 1.9, y - 1.9, z + 0.5, x + 1.9, y + 1.9, z + 0.8, "bark2")
+    z += 0.8
+    if kind in ("fruit", "greens", "bread"):
+        c = {"fruit": ("war_red", "furnace_", "ochre"), "greens": ("leaf3", "leaf1", "atlas_green"), "bread": ("wood_warm", "ochre", "wood_warm")}[kind]
+        for a in (-1.3, 0, 1.3):
+            for b in (-1.2, 0.2, 1.4):
+                q = rnd.choice(c).replace("furnace_", "rust")
+                m.ellipsoid((x + a, y + b, z + 0.6), (0.9, 0.8, 0.9), q)
+        m.ellipsoid((x + 0.5, y + 0.3, z + 1.6), (0.9, 0.8, 0.9), c[0])
+    elif kind == "jars":
+        for a, q in ((-1.4, "brass"), (0, "teal2"), (1.4, "rust")):
+            for b in (-1, 0.9):
+                m.cylinder((x + a, y + b, z), 0.65, 2 + (b > 0), "z", q)
+                m.cylinder((x + a, y + b, z + 2 + (b > 0)), 0.45, 0.5, "z", "ivory2")
+    elif kind == "cloth":
+        for k, q in enumerate(("corv_navy", "war_red2", "fabric_oat2")):
+            m.block(x - 1.9, y - 1.6, z + k, x + 1.9, y + 1.6, z + k + 0.9, q, 0.4)
+    elif kind == "parts":
+        m.cylinder((x - 0.9, y - 1, z + 1.3), 1.3, 0.8, "y", "steel2")
+        m.cylinder((x - 0.9, y - 1.2, z + 1.3), 0.5, 1.2, "y", "soot")
+        m.bar((x + 1, y - 1.4, z + 0.5), (x + 1.4, y + 1.4, z + 0.5), 0.5, "copper")
+        m.block(x - 1.6, y + 0.4, z, x + 0.4, y + 1.8, z + 1.8, "ochre2", 0.4)
+        m.dot(x + 1.3, y - 0.6, z + 1.3, "brass", 0.8)
+    elif kind == "lamps":
+        for a in (-1, 1):
+            m.cylinder((x + a, y, z), 0.9, 0.6, "z", "gunmetal")
+            m.cylinder((x + a, y, z + 0.6), 0.7, 1.4, "z", "lamp_amber")
+            m.cylinder((x + a, y, z + 2), 0.9, 0.5, "z", "gunmetal")
+    elif kind == "stew":
+        m.cylinder((x, y, z), 2, 2.4, "z", "gunmetal")
+        m.cylinder((x, y, z + 2), 1.6, 0.5, "z", "rust")
+        m.bar((x + 0.5, y, z + 2), (x + 2, y + 0.8, z + 4.4), 0.35, "bark")
+
+
+SELLS = {"concord": (("fruit", "greens", "bread"), ("jars", "cloth", "jars"), ("lamps", "parts", "jars")),
+         "rust": (("parts", "lamps", "parts"), ("stew", "bread", "jars"), ("cloth", "greens", "lamps"))}
 
 
 def stall(f, v):
     """A market stall of the fleet's own kind."""
     a, b = CLOTH[f]
+    con = f == "concord"
+    if con and v == 1:
+        b = "ivory2"
     rnd = random.Random(name_seed(f) + v)
-    m = V.Model(42, 24, 38)
-    if f == "vharr":                             # an open shell with things in it
-        for t in range(0, 181, 2):
-            q = math.radians(t)
-            for y in range(-2, 9):
-                r = 1 - (y - 9) ** 2 * 0.0012
-                m.box(-18 * math.cos(q) * r - 1, y - 0.5, 30 * math.sin(q) * r, -18 * math.cos(q) * r + 1, y + 0.5, 30 * math.sin(q) * r + 1.5, "umbra_black" if y % 3 else "umbra_violet")
-        m.ellipsoid((0, -4, 2), (17, 6, 7), "umbra_black2")
-        for x in range(-13, 14, 5):
-            m.ellipsoid((x, -5, 9), (2.3, 2.6, rnd.uniform(2, 4)), rnd.choice(["red_glow_dim", "umbra_violet", "red_dark"] if v else ["red_glow_dim", "ivory2", "red_dark"]))
-        for x in (-8, 0, 8):
-            tube(m, [(x, 0, 27), (x, -1, 20)], "umbra_violet")
-            m.ellipsoid((x, -1, 19), (1.8, 1.8, 2.2), "red_glow_dim")
-        return done(m, 33 + v)
-    wood = "ivory2" if f == "concord" else ["rusty", "olive", "ochre2"][v]
-    KI.round_box(m, -17, -9, 0, 17, -1, 9, wood, r=0)
-    m.box(-18, -10, 8, 18, 0, 10, "gold2" if f == "concord" else "bark")
-    for x in range(-16, 16, 4):
-        m.box(x, -9, 2, x + 0.6, -8, 8, "rock2" if f == "concord" else "soot")
-    for x in range(-15, 15, 4):                  # the goods
-        k = rnd.choice(["furnace", "ochre2", "olive", "brass", "ivory2", "copper", "steel2"])
-        if rnd.random() < 0.5:
-            crate(m, x, -8, 10, 3, 4, rnd.randint(2, 4), k, "bark" if f == "rust" else "gold2")
+    m = V.Model(42, 26, 38)
+    X, Y = m.xy()
+    wood = "ivory2" if con else ["rusty", "olive", "ochre2"][v]
+    trim = "gold2" if con else "bark"
+    m.block(-17, -9, 0, 17, -1, 1, "rock2" if con else "soot", 0.5)
+    m.block(-16.5, -8.5, 1, 16.5, -1, 9, wood, 0.5)
+    for i, x in enumerate(range(-16, 16, 4)):            # panels, or whatever boards there were
+        if con:
+            m.sink(x + 0.7, x + 3.3, 2.5, 7, -8.5, 0.5, "rock4")
+            m.box(x + 1.7, -8.5, 3.5, x + 2.3, -8.1, 6, "gold2")
         else:
-            m.ellipsoid((x + 1.5, -5, 11), (1.6, 2, 2), k)
-    post = "gold2" if f == "concord" else "steel2"
-    for x in (-18, 17):
-        m.box(x, -9, 0, x + 1, -8, 27, post)
-        m.box(x, 8, 0, x + 1, 9, 33, post)
-    for x in range(-20, 20):                     # awning, falling to the south, patched on the clans'
-        c = a if (x // 4) % 2 else b
-        if f == "rust":
-            c = [("olive", "ochre2"), ("rusty", "gunmetal"), ("bark", "olive")][v][(x // rnd.choice([4, 5, 7])) % 2]
-        for y in range(-12, 11):
-            z = 30 + y * 0.28 - (0.8 if f == "rust" and x % 7 < 2 else 0)
-            K.vox(m, x + 0.5, y + 0.5, int(z), c)
-        for z in range(24 + (x % 3 if f == "rust" else 0), 27):
-            K.vox(m, x + 0.5, -11.5, z, c)
+            m.box(x, -8.8, 1 + rnd.randint(0, 1), x + 3.6, -8.4, 8.5, rnd.choice([wood, "bark", "rust_streak", "gunmetal"]))
+            bolts(m, [(x + 0.8, -8.9, 7.5), (x + 2.8, -8.9, 2.8)], "steel2", 0.4)
+    m.block(-18, -10, 9, 18, 0, 10, trim, 0.5)
+    m.box(-17.5, -9.5, 9.5, 17.5, -0.5, 10, "wood_warm2" if con else "bark2")
+    for i, x in enumerate((-14.5, -8.7, -2.9, 2.9, 8.7, 14.5)):
+        wares(m, SELLS[f][v][i % 3], x, -5, 10, rnd)
+    m.block(15.4, -3.4, 10, 17.4, -1, 13, "brass", 0.5)  # scales, or the till
+    post = "gold2" if con else "steel2"
+    for x in (-17.5, 17.5):
+        m.bar((x, -8.7, 0), (x, -8.7, 27), 0.6, post)
+        m.bar((x, 8.6, 0), (x, 8.6, 32.5), 0.6, post)
+        m.bar((x, -8.7, 21), (x, -4, 28), 0.4, post)
+    sagging = 1.1 * np.sin((X + 17.5) / 35 * math.pi) * (1.0 if not con else 0.5)
+    roof = 30 + Y * 0.28 - sagging * np.cos(np.clip(Y / 11, -1, 1) * 1.4)
+    if con:
+        stripe = np.where(np.floor((X + 20) / 4) % 2 == 0, M[a], M[b])
+    else:                                                # sewn from three old sheets
+        q = [("olive", "ochre2", "bark"), ("rusty", "gunmetal", "fabric_oat2"), ("bark", "olive", "rust_streak")][v]
+        cuts = np.array([-13, -6, 1, 7, 13])
+        stripe = np.array([M[c] for c in (q[0], q[1], q[0], q[2], q[1], q[0])])[np.searchsorted(cuts, X + np.sin(Y * 0.3) * 0.6)]
+        seam = np.abs(X[..., None] + (np.sin(Y * 0.3) * 0.6)[..., None] - cuts).min(axis=-1) < 0.3
+        stripe = np.where(seam & (np.floor(Y) % 2 == 0), M["ivory2"], stripe)
+    cover = (np.abs(X) < 20) & (Y > -12) & (Y < 11)
+    if not con:
+        cover &= ~(np.hypot((X - 9 + v * 7) / 1.6, (Y - 3) / 1.2) < 1)
+    _, _, Z = grid(m)
+    on = cover[:, :, None] & (Z > (roof - 1)[:, :, None]) & (Z < roof[:, :, None])
+    m.g[on] = np.broadcast_to(stripe[:, :, None], on.shape)[on]
+    lobe = 26.4 - 1.6 * np.abs(np.sin((X + 20) / 4 * math.pi)) ** 0.7 - (0.7 * np.sin(X * 1.7) if not con else 0)       # scalloped edge
+    hang = (np.abs(X) < 20) & (Y > -12.5) & (Y < -11.5)
+    on = hang[:, :, None] & (Z > (lobe - 1.2)[:, :, None]) & (Z < 27)
+    m.g[on] = np.broadcast_to(stripe[:, :, None], on.shape)[on]
+    m.bar((-17, -9.4, 25), (17, -9.4, 25), 0.35, "soot")
     for x in range(-15, 16, 6):
-        K.vox(m, x, -8.5, 25, "lamp_amber")
-        K.vox(m, x, -8.5, 24, "lamp_amber")
-    m.box(-12, 5, 0, 12, 9, 22, "gunmetal" if f == "rust" else "rock2")   # shelves behind
-    for z in (6, 13, 20):
-        m.box(-12, 4, z, 12, 6, z + 1, wood)
-        for x in range(-10, 11, 4):
-            m.box(x, 4, z + 1, x + 2, 6, z + 3 + rnd.randint(0, 2), rnd.choice(["furnace", "brass", "copper", "ivory2"]))
-    return done(m, 36 + v, dapple=0.2 if f == "rust" else 0.1)
+        m.bar((x, -9.4, 25), (x, -9.4, 24), 0.3, "soot")
+        m.dot(x, -9.4, 23.4, "lamp_amber", 0.95)
+    m.block(-12, 5, 0, 12, 9, 22, "gunmetal" if not con else "rock2", 0.5)                                               # shelves behind
+    for z in (1, 7.5, 14):
+        m.box(-11, 4.9, z, 11, 7.5, z + 5.5, 0)
+        m.box(-11, 7, z, 11, 7.6, z + 5.5, "soot" if not con else "rock3")
+        m.box(-11.5, 4.4, z - 0.5, 11.5, 7.5, z, wood)
+        for i, x in enumerate(range(-10, 10, 3)):
+            c = rnd.choice(["rust", "brass", "copper", "ivory2", "teal2", "war_red2"])
+            h = rnd.choice([2, 2.5, 3, 3.5])
+            if (i + int(z)) % 3 == 0:
+                crate(m, x, 5, z, 2.4, 1.8, h, "wood_warm2", "bark2")
+            else:
+                m.cylinder((x + 1.2, 6, z), 1.0, h, "z", c)
+                m.cylinder((x + 1.2, 6, z + h), 0.6, 0.6, "z", "ivory2")
+    return done(m, f, 36 + v, soft=False, much=0.3)
 
 
 def home(f, v):
-    """Where people live: a shack out of ship plate, or a hive cell."""
+    """Where people live: a shack out of ship plate."""
     rnd = random.Random(name_seed(f) + v * 3)
-    m = V.Model(56, 34, 46)
-    if f == "vharr":
-        x, y, z = m._grid()
-        for cx, w, h in (((-10, 15, 34), (12, 13, 26)) if v == 0 else ((8, 17, 36), (-15, 11, 24))):
-            for k in range(int(h)):              # ringed cells, a round door each
-                r = w * math.sqrt(max(0.0, 1 - (k / h) ** 2.2)) + (0.9 if k % 5 < 2 else 0)
-                sel = np.hypot((x - cx) / max(r, 0.1), (y - 3) / max(r * 0.8, 0.1))[:, :, 0] < 1
-                m.g[sel, k] = M["umbra_violet" if k % 5 < 2 else "umbra_black"]
-            m.fill(np.broadcast_to((np.hypot((x - cx) / 5.0, (z - 8) / 8.5) < 1) & (y < 3) & (y > -13), m.g.shape), "red_dark", only_solid=True)
-            m.fill(np.broadcast_to((np.hypot((x - cx) / 3.4, (z - 7) / 6.5) < 1) & (y < 3) & (y > -13), m.g.shape), "red_glow_dim", only_solid=True)
-            for q in (-5, 1, 6):
-                m.ellipsoid((cx + q, -5 + abs(q) * 0.3, h * 0.66), (1.5, 3, 1.8), "red_glow_dim", only_solid=True)
-        return done(m, 40 + v)
+    m = V.Model(58, 36, 46)
+    X, Y = m.xy()
     skin = ["rusty", "olive", "ochre2"][v]
-    KI.round_box(m, -25, -9, 0, 25, 15, 22, skin, r=0)
-    for x in range(-25, 25, rnd.choice([5, 6])):     # cladding out of whatever came to hand
+    m.box(-25.5, -9.5, 0, 25.5, 15, 1.5, "soot")
+    m.box(-25, -9, 0, 25, 15, 22, skin)
+    x = -25
+    while x < 25:                                        # cladding out of whatever came to hand
+        w = min(rnd.choice([4, 5, 6.5]), 25 - x)
         c = rnd.choice([skin, skin, "gunmetal", "rust_streak", "bark"])
-        z0 = rnd.randint(0, 6)
-        m.box(x, -10, z0, x + 5, -9, 22, c)
-        m.box(x, -10, z0, x + 0.6, -9, 22, "soot")
-    m.box(-28, -13, 22, 28, 16, 24, "gunmetal")
-    X, Y = K.xy(m)
-    m.paint_top((np.floor(X) % 3 == 0) & (Y > -14) & (Y < 16), "soot")
-    for _ in range(5):                           # roof patches
-        x, y = rnd.randint(-24, 14), rnd.randint(-11, 6)
-        m.box(x, y, 24, x + rnd.randint(7, 11), y + 7, 25, rnd.choice(["olive", "rusty", "ochre2", "rust_streak"]))
-    dx = [-16, 4, -4][v]                         # door
-    m.box(dx, -11, 0, dx + 9, -9, 16, "bark2")
-    m.box(dx + 1, -11, 0, dx + 8, -10, 15, "bark")
-    K.vox(m, dx + 7, -11, 7, "brass")
+        z0 = rnd.choice([1.5, 1.5, 2.5, 4])
+        m.box(x, -9.8, z0, x + w, -9, 22, c)
+        if rnd.random() < 0.45:                          # corrugated
+            for u in np.arange(x + 0.5, x + w, 1.0):
+                m.box(u, -10.3, z0, u + 0.5, -9.7, 21, c)
+        elif rnd.random() < 0.5:                         # in two lengths, one over the other
+            m.box(x, -10.3, 12, x + w, -9.7, 22, rnd.choice([c, "rusty", "olive"]))
+            m.box(x, -10.3, 12, x + w, -9.7, 12.5, "soot")
+        m.box(x, -10.0, z0, x + 0.5, -9.4, 22, "soot")
+        bolts(m, [(x + 1.4, -10.2, z) for z in (z0 + 1.5, 20)] + [(x + w - 1, -10.2, z) for z in (z0 + 1.5, 20)], "steel2", 0.4)
+        x += w
+    m.box(-28, -13, 22, 28, 16, 23, "gunmetal")          # tin roof, ridged, over rafters
+    for u in range(-26, 27, 6):
+        m.box(u, -12.5, 21, u + 1, -9, 22, "bark")
+    roof = K.rect_mask(m, -28, -13, 28, 16)
+    m.col(roof & (np.floor(X * 2) % 4 < 2), 23, 23.5, "gunmetal")
+    m.col(roof & (np.floor(X * 2) % 4 >= 2), 22.5, 23, "soot")
+    for _ in range(5):                                   # patches
+        a, b, c = rnd.randint(-24, 14), rnd.randint(-11, 6), rnd.choice(["olive", "rusty", "ochre2", "rust_streak"])
+        w = rnd.randint(7, 11)
+        m.box(a, b, 23, a + w, b + 7, 24, c)
+        m.col(K.ring_of_rect(m, a, b, a + w, b + 7, 0.5), 23.5, 24, WORN.get(c, "soot"))
+        bolts(m, [(p, q, 24.1) for p in (a + 1, a + w - 1) for q in (b + 1, b + 6)], "steel2", 0.4)
+    dx = [-16, 4, -4][v]                                 # door: a hatch off a ship
+    m.box(dx - 0.5, -11, 0, dx + 9.5, -9, 17, "bark2")
+    m.box(dx + 0.5, -11.2, 0.5, dx + 8.5, -10.4, 16, "bark")
+    for z in (3, 8, 13):
+        m.box(dx + 0.5, -11.5, z, dx + 8.5, -11, z + 1, "gunmetal")
+    m.cylinder((dx + 4.5, -11.6, 12), 1.8, 0.7, "y", "brass")
+    m.cylinder((dx + 4.5, -11.8, 12), 1.2, 0.6, "y", "window_dim")
+    m.dot(dx + 7.4, -11.6, 7, "brass", 0.7)
+    m.box(dx, -14, 0, dx + 9, -11, 0.8, "wood_warm2")    # a mat, and boots by it
+    m.box(dx + 0.5, -13.5, 0.5, dx + 8.5, -11.5, 1, "fabric_rust")
+    m.block(dx + 10, -12.6, 0, dx + 11.2, -11, 2.2, "soot", 0.4)
+    m.block(dx + 11.8, -12.6, 0, dx + 13, -11, 2.2, "soot", 0.4)
     wx = [4, -18, 11][v]
     m.box(wx - 1, -11, 7, wx + 11, -10, 16, "soot")
-    m.box(wx, -11, 8, wx + 10, -10, 15, "lamp_amber" if v != 1 else "window_dim")
-    m.box(wx + 4.5, -11, 8, wx + 5.4, -10, 15, "soot")
-    line3(m, (dx + 4, -10, 20), (dx + 4, -13, 19), "steel2")
-    m.box(dx + 3, -14, 17, dx + 6, -12, 19, "lamp_amber")
-    if v == 0:                                   # a second room on top, chimney, washing
-        KI.round_box(m, -20, -4, 24, 2, 12, 37, "ochre2", r=0)
-        m.box(-22, -7, 37, 4, 13, 39, "rusty")
-        m.box(-14, -5, 27, -6, -4, 34, "lamp_amber")
-        m.cylinder((16, 8, 24), 2.4, 18, "z", "gunmetal")
-        KI.disc_slab(m, 16, 8, 3.6, 40, 42, "soot")
-        line3(m, (4, -8, 36), (26, -8, 33), "steel2")
-        for x in range(7, 25, 4):
-            m.box(x, -9, 26, x + 2.6, -8, 34, rnd.choice(["olive", "ochre", "ivory2", "war_red"]))
-    elif v == 1:                                 # water tank and a dish
-        m.cylinder((-14, 5, 24), 7, 13, "z", "rusty")
-        KI.disc_slab(m, -14, 5, 7.6, 29, 31, "ochre2", r0=5)
-        m.cylinder((-14, 5, 37), 7, 4, "z", "gunmetal", r2=1)
-        line3(m, (14, 6, 24), (14, 6, 36), "steel2", r=0.6)
-        m.ellipsoid((14, 3, 38), (7, 2.4, 6), "steel2")
-        m.ellipsoid((14, 1.4, 38), (5, 1.6, 4), "gunmetal")
-        K.vox(m, 14, -0.5, 38, "red_glow")
-    else:                                        # a cockpit for a skylight, and a ladder
-        m.ellipsoid((6, 3, 24), (14, 9, 9), "gunmetal")
-        m.ellipsoid((8, 1, 26), (11, 8, 8), "window_dim")
-        for x in (0, 8, 15):
-            m.box(x, -9, 24, x + 1, 12, 35, "gunmetal", only_solid=True)
-        for x in (-24, -20):
-            line3(m, (x, -13, 0), (x, -13, 28), "steel2")
-        for z in range(3, 28, 3):
-            line3(m, (-24, -13, z), (-20, -13, z), "steel2")
-    return done(m, 44 + v, dapple=0.26, light=0.35)
-
-
-def pod(f, v):
-    """Brood pods, lit from inside; one is empty."""
-    m = V.Model(30, 26, 32)
-    x, y, z = m._grid()
-    m.ellipsoid((0, 1, 0), (13, 10, 5), "umbra_black")
-    h, r = [(28, 9), (23, 8), (17, 9)][v]
-    d = ((x - 0) / r) ** 2 + ((y - 1) / (r * 0.9)) ** 2 + ((z - h * 0.52) / (h * 0.5)) ** 2
-    if v < 2:
-        m.fill(d <= 1, "red_dark")
-        m.fill((d <= 1) & (np.abs(np.sin(np.arctan2(y - 1, x) * 3 + z * 0.12)) < 0.3), "umbra_violet")
-        m.fill((d <= 1) & (y < 0) & (np.hypot(x / 5, (z - h * 0.5) / (h * 0.32)) < 1), "red_glow_dim")
-        q = np.hypot((x + 1) / 2.4, (z - h * 0.48) / (h * 0.2)) < 1      # something curled up in it
-        m.fill((d <= 1) & (y < 0) & (q | (np.hypot(x - 1.4, z - h * 0.66) < 2.2)), "umbra_black")
-        m.ellipsoid((0, 1, h - 1), (3, 3, 3), "umbra_violet")
-    else:                                        # split open and left
-        m.fill((d <= 1) & (d > 0.62) & (z < h * 0.7 + 2.5 * np.sin(np.arctan2(y, x) * 5)), "umbra_black")
-        m.fill((d <= 0.8) & (z < 6), "red_dark")
-        m.fill((d <= 0.62) & (z < 7), "red_glow_dim")
-        for a in (0.3, 2.2, 3.9, 5.2):
-            tube(m, [(8 * math.cos(a), 1 + 7 * math.sin(a), 11), (13 * math.cos(a), 1 + 10 * math.sin(a), 8)], "umbra_violet", r=1.2)
-    for a in range(7):
-        t = a * math.tau / 7
-        tube(m, [(9 * math.cos(t), 1 + 7 * math.sin(t), 6), (13.5 * math.cos(t), 1 + 10.5 * math.sin(t), 0)], "umbra_violet")
-    return done(m, 50 + v, dapple=0.1)
+    m.box(wx, -11.2, 8, wx + 10, -10.6, 15, "lamp_amber" if v != 1 else "window_dim")
+    m.box(wx + 4.75, -11.4, 8, wx + 5.25, -10.6, 15, "soot")
+    m.box(wx, -11.4, 11.3, wx + 10, -10.6, 11.8, "soot")
+    for u in (0, 7.6):                                   # curtains, and a box of herbs
+        m.box(wx + u, -11.3, 10, wx + u + 2.4, -10.8, 15, "fabric_rust" if v != 1 else "fabric_oat2")
+    m.block(wx - 0.5, -13, 5, wx + 10.5, -11, 7, "bark", 0.5)
+    for k in range(6):
+        leafy(m, wx + 0.8 + k * 1.75, -12, 7.6, 1.0, rnd, ("leaf3", "leaf1"), 5)
+    m.bar((dx + 4.5, -10, 20), (dx + 4.5, -13.2, 20), 0.4, "steel2")
+    m.cylinder((dx + 4.5, -13.2, 18.6), 1.9, 1.2, "z", "gunmetal", r2=0.6)
+    m.dot(dx + 4.5, -13.2, 18.2, "lamp_amber", 1.1)
+    if v == 0:                                           # a second room on top, chimney, washing
+        m.block(-20, -4, 23, 2, 12, 37, "ochre2", 0.5)
+        for u in np.arange(-19.5, 2, 1.5):
+            m.box(u, -4.4, 24, u + 0.5, -3.9, 36.5, "ochre2")
+        m.box(-22, -7, 37, 4, 13, 38, "rusty")
+        m.col(K.rect_mask(m, -22, -7, 4, 13) & (np.floor(X * 2) % 4 < 2), 38, 38.5, "rusty")
+        m.box(-15, -5, 26, -5, -4, 35, "soot")
+        m.box(-14, -5.2, 27, -6, -4.6, 34, "lamp_amber")
+        m.box(-10.25, -5.4, 27, -9.75, -4.6, 34, "soot")
+        m.box(-14, -5.4, 30.4, -6, -4.6, 30.9, "soot")
+        m.cylinder((16, 8, 23), 2.3, 18, "z", "gunmetal")
+        for z in (28, 34):
+            disc(m, 16, 8, 2.8, z, z + 0.8, "rusty")
+        m.cylinder((16, 8, 41.5), 3.6, 2, "z", "soot", r2=1)
+        m.bar((3.5, -8, 24), (3.5, -8, 36.5), 0.4, "steel2")
+        m.bar((26.5, -8, 23), (26.5, -8, 34.5), 0.4, "steel2")
+        m.sag((3.5, -8, 36), (26.5, -8, 34), 1.4, 0.3, "steel2")
+        for k, c in enumerate(("olive", "ochre", "ivory2", "war_red2", "fabric_sage")):
+            u = 5.6 + k * 4
+            z = 34.6 - 0.35 * k * (1 if k < 3 else 0.9)
+            h = (7, 5, 8, 6, 5)[k]
+            m.box(u, -8.3, z - h, u + 3, -7.7, z, c)
+            if k in (1, 3):                              # a shirt has sleeves
+                m.box(u - 0.8, -8.3, z - 2.5, u + 3.8, -7.7, z, c)
+            m.dot(u + 0.5, -8.2, z, "bark", 0.5)
+            m.dot(u + 2.5, -8.2, z, "bark", 0.5)
+    elif v == 1:                                         # water tank and a dish
+        for u in (-19, -9):
+            for w in (1, 9):
+                m.bar((u, w, 23), (u, w, 26), 0.7, "gunmetal")
+        m.cylinder((-14, 5, 26), 7, 11, "z", "rusty")
+        for z in (27, 31, 35):
+            disc(m, -14, 5, 7.5, z, z + 0.8, "ochre2", r0=6)
+        for k in range(16):
+            q = k * math.tau / 16
+            m.bar((-14 + 7 * math.cos(q), 5 + 7 * math.sin(q), 26), (-14 + 7 * math.cos(q), 5 + 7 * math.sin(q), 37), 0.35, "rust_streak")
+        m.cylinder((-14, 5, 37), 7.6, 4, "z", "gunmetal", r2=0.8)
+        pipe(m, [(-14, -2.4, 28), (-14, -4, 27), (-14, -10.8, 24), (-14, -10.8, 17)], 0.6, "copper", "brass")
+        m.bar((14, 6, 23), (14, 6, 36), 0.9, "steel2")
+        m.bar((14, 6, 26), (10, 9, 23.5), 0.4, "steel2")
+        m.bar((14, 6, 26), (18, 9, 23.5), 0.4, "steel2")
+        X3, Y3, Z3 = m._grid()
+        rr = np.hypot((X3 - 14) / 7, (Z3 - 38) / 6)
+        bowl = 5.5 - 3.2 * rr ** 2
+        m.fill((rr < 1) & (Y3 > bowl - 0.9) & (Y3 < bowl), "steel2")
+        m.fill((rr < 1) & (rr > 0.9) & (Y3 > bowl - 1.4) & (Y3 < bowl), "ochre2")
+        for u, w in ((-5, 0), (5, 0), (0, 4.5)):
+            m.bar((14 + u, 3, 38 + w), (14, -1, 38), 0.35, "steel2")
+        m.dot(14, -1.2, 38, "red_glow", 0.9)
+    else:                                                # a cockpit for a skylight, and a ladder
+        m.ellipsoid((6, 3, 24), (14, 9, 8), "gunmetal")
+        m.ellipsoid((7, 1.6, 25), (11.5, 8.4, 8), "window_dim")
+        X3, Y3, Z3 = m._grid()
+        shell = (((X3 - 7) / 12.1) ** 2 + ((Y3 - 1.6) / 9) ** 2 + ((Z3 - 25) / 8.6) ** 2 < 1) & (Z3 > 23)
+        for u in (-1.5, 4, 9.5, 15):
+            m.fill(shell & (np.abs(X3 - u) < 0.5), "gunmetal")
+        m.fill(shell & (np.abs(Y3 - 1.6) < 0.45), "gunmetal")
+        m.box(17, -1, 23, 21, 7, 25, "olive")
+        for u in (-24, -20):
+            m.bar((u, -13.4, 0), (u, -13.4, 28), 0.45, "steel2")
+        for z in np.arange(2.5, 27, 2.5):
+            m.bar((-24, -13.4, z), (-20, -13.4, z), 0.4, "steel2")
+        m.block(-22, 2, 23.5, -15, 8, 25.5, "bark", 0.5)                                                                  # a chair and a parasol up there
+        m.bar((-18, 10, 23), (-18, 9, 34), 0.45, "steel2")
+        m.cylinder((-18, 9, 33), 6, 3, "z", "fabric_rust", r2=0.6)
+        for k in range(8):
+            q = k * math.tau / 8
+            m.bar((-18, 9, 36), (-18 + 5.8 * math.cos(q), 9 + 5.8 * math.sin(q), 33.4), 0.45, "fabric_oat2")
+    return done(m, f, 44 + v, soft=False)
 
 
 def table(f):
     """A table with two seats; people sit at its west and east ends."""
-    s = STYLES[ST[f]]
+    con = f == "concord"
     m = V.Model(32, 14, 14)
-    top = {"concord": "ivory2", "vharr": "umbra_black", "rust": "bark"}[f]
-    seat = {"concord": "banner", "vharr": "red_dark", "rust": "olive"}[f]
-    KI.disc_slab(m, 0, 0, 2.2, 0, 9, s["dark"])
-    if f == "rust":                              # a cable drum
-        KI.disc_slab(m, 0, 0, 5, 0, 1, "bark2")
-        KI.disc_slab(m, 0, 0, 4, 1, 8, "bark2")
-    KI.disc_slab(m, 0, 0, 6.4, 8, 10, top)
-    KI.disc_slab(m, 0, 0, 6.4, 9, 10, {"concord": "gold2", "vharr": "umbra_violet", "rust": "rusty"}[f], r0=5.4)
+    top = "ivory2" if con else "bark"
+    seat = "banner" if con else "olive"
+    if con:
+        disc(m, 0, 0, 3.4, 0, 1, "rock2")
+        disc(m, 0, 0, 1.2, 1, 8, "gold2")
+        for z, r in ((1, 2.4), (7.5, 2.8)):
+            disc(m, 0, 0, r, z, z + 0.8, "gold2")
+        disc(m, 0, 0, 6.4, 8.5, 9.5, "ivory2")
+        disc(m, 0, 0, 6.4, 9, 9.5, "gold2", r0=5.8)
+        disc(m, 0, 0, 5.8, 9.5, 10, "ivory2")
+    else:                                                # a cable drum
+        disc(m, 0, 0, 5.4, 0, 1.2, "bark2")
+        disc(m, 0, 0, 3.6, 1.2, 8.5, "bark")
+        X, Y = m.xy()
+        a = np.arctan2(Y, X)
+        m.col((np.abs(np.sin(a * 7)) < 0.18) & (np.hypot(X, Y) < 3.6), 1.2, 8.5, "bark2")
+        disc(m, 0, 0, 3.9, 4, 5, "gunmetal")
+        disc(m, 0, 0, 6.4, 8.5, 10, "bark")
+        m.col((np.hypot(X, Y) < 6.4) & (np.abs(np.mod(X + 0.3 * Y, 2.2) - 1.1) < 0.28), 9.5, 10, "bark2")
+        disc(m, 0, 0, 6.4, 9, 10, "rusty", r0=5.8)
+        disc(m, 0, 0, 1.2, 9.5, 10, "gunmetal")
     for x in (-11.5, 11.5):
-        KI.disc_slab(m, x, 0, 3.4, 0, 4, s["dark"])
-        KI.disc_slab(m, x, 0, 3.9, 4, 6, seat)
-    m.box(-3, -2, 10, -1, 0, 13, "brass" if f != "vharr" else "red_glow_dim")
-    m.box(2, 1, 10, 4, 3, 12, "ivory" if f != "vharr" else "red_dark")
-    return done(m, 54)
+        disc(m, x, 0, 2.8, 0, 0.8, "gunmetal")
+        if con:
+            disc(m, x, 0, 1.1, 0.8, 4, "gold2")
+            disc(m, x, 0, 3.4, 3.5, 4.2, "gold2")
+        else:                                            # an oil can, a cushion on it
+            disc(m, x, 0, 3, 0, 4.2, "ochre2" if x > 0 else "rusty")
+            disc(m, x, 0, 3.3, 1.5, 2, "gunmetal", r0=2.5)
+        m.ellipsoid((x, 0, 5.1), (3.9, 3.9, 1.4), seat)
+        m.dot(x, 0, 6.4, "gold2" if con else "ochre2", 0.7)
+    m.cylinder((-2, -1, 10), 1.1, 2.4, "z", "brass")     # a pot, two cups, a plate
+    m.cylinder((-2, -1, 12.4), 0.6, 0.6, "z", "brass" if con else "rusty")
+    m.bar((-1, -1, 11), (0.2, -1, 12), 0.35, "brass")
+    for x, y in ((3.6, 1.2), (-3.8, 2)):
+        disc(m, x, y, 1.1, 10, 10.5, "ivory2")
+        m.cylinder((x, y, 10.5), 0.7, 1.2, "z", "ivory" if con else "steel2")
+        m.cylinder((x, y, 11.2), 0.4, 0.5, "z", "bark2")
+    disc(m, 1.5, -3, 1.6, 10, 10.5, "ivory" if con else "gunmetal")
+    m.ellipsoid((1.5, -3, 10.8), (0.9, 0.8, 0.7), "wood_warm")
+    return done(m, f, 54, soft=False, much=0.25)
 
 
 # ================================================================= command
@@ -667,59 +1161,89 @@ def table(f):
 
 def war_table(f):
     """The front, laid out on a table (the hologram is its own model)."""
-    s = STYLES[ST[f]]
+    con = f == "concord"
     m = V.Model(72, 42, 18)
-    X, Y = K.xy(m)
+    X, Y = m.xy()
     r = np.hypot(X / 33.0, Y / 18.0)
-    if f == "vharr":
-        m.ellipsoid((0, 0, 0), (34, 19.5, 14), "umbra_black")
-        m.g[:, :, 13:] = 0
-        for k in range(10):
-            a = k * math.tau / 10
-            tube(m, [(35 * math.cos(a), 20 * math.sin(a), 0), (31 * math.cos(a), 17 * math.sin(a), 11), (26 * math.cos(a), 14 * math.sin(a), 15)], "umbra_violet", r=1.4)
-        sel = np.hypot(X / 26.0, Y / 13.5) < 1
-        m.g[sel, 10:14] = 0
-        m.g[sel, 9] = M["red_dark"]
-        rnd = random.Random(2)
-        for _ in range(26):                      # hills and hollows grown in jelly
-            m.ellipsoid((rnd.uniform(-20, 20), rnd.uniform(-9, 9), 9), (rnd.uniform(1.5, 4), rnd.uniform(1.5, 3), rnd.uniform(1, 3)), rnd.choice(["red_glow_dim", "umbra_violet", "red_dark"]))
-        return done(m, 60)
-    if f == "concord":
-        m.polygon([(33 * math.cos(math.pi / 8 + k * math.pi / 4) * 1.06, 18 * math.sin(math.pi / 8 + k * math.pi / 4) * 1.06) for k in range(8)], 0, 3, "rock2")
-        m.g[r < 0.78, 3:11] = M["ivory2"]
-        m.g[r < 1.0, 10:13] = M["ivory2"]
-        m.g[(r < 1.0) & (r > 0.9), 12] = M["gold2"]
-        m.g[r < 0.84, 12] = M["corv_navy2"]
-    else:                                        # two hatch covers on engine blocks
-        m.box(-27, -11, 0, -10, 11, 10, "gunmetal")
-        m.box(9, -11, 0, 27, 11, 10, "rusty")
-        m.box(-33, -17, 10, 0, 17, 13, "rusty")
-        m.box(0, -16, 10, 33, 18, 13, "olive")
-        K.hazard(m, K.ring_of_rect(m, -33, -17, 33, 17))
-        m.paint_top(K.rect_mask(m, -28, -13, 28, 13), "soot")
-    ins = (m.g[:, :, 12] > 0) & ((r < 0.8) if f == "concord" else (np.abs(X) < 27) & (np.abs(Y) < 12))
-    ix, iy = np.floor(X) % 8 == 0, np.floor(Y) % 8 == 0
-    grid = ins & ((ix & iy) | ((ix | iy) & (np.floor(X + Y) % 4 == 0)))
-    m.g[grid, 12] = M["teal_glow_dim" if f == "concord" else "ember"]
+    n = F.noise3((m.sx, m.sy, 2), 16, 4)[:, :, 0]
+    if con:
+        eight = lambda k: [(33 * math.cos(math.pi / 8 + i * math.pi / 4) * k, 18 * math.sin(math.pi / 8 + i * math.pi / 4) * k) for i in range(8)]
+        m.polygon(eight(1.06), 0, 1.5, "rock2")
+        m.polygon(eight(1.0), 1.5, 2.5, "rock3")
+        m.col(r < 0.78, 2.5, 11, "ivory2")
+        m.col((r < 0.80) & (r > 0.70), 8.5, 9, "gold2")
+        a = np.arctan2(Y / 18.0, X / 33.0)
+        m.col((r < 0.785) & (r > 0.72) & (np.abs(np.sin(a * 10)) < 0.2), 2.5, 8.5, "rock4")
+        for k in range(20):                              # lit slots round its foot
+            q = (k + 0.5) * math.tau / 20
+            x, y = 25.6 * math.cos(q), 13.9 * math.sin(q)
+            if y < 0:
+                m.box(x - 1.2, y - 0.8, 4, x + 1.2, y + 1.2, 6.5, "gunmetal2")
+                m.box(x - 0.8, y - 0.8, 4.5, x + 0.8, y + 0.4, 6, "teal_glow_dim")
+        m.col(r < 1.0, 10, 12.5, "ivory2")
+        m.col((r < 1.01) & (r > 0.96), 11, 11.5, "gold2")
+        m.col((r < 0.97) & (r > 0.9), 12.5, 13, "gold2")
+        m.col(r < 0.9, 12, 12.5, "corv_navy2")
+        z = 12.5
+        for k in range(10):                              # a keypad at every place
+            q = k * math.tau / 10
+            x, y = 31.2 * math.cos(q), 16.9 * math.sin(q)
+            m.box(x - 1.3, y - 0.6, 12.5, x + 1.3, y + 0.6, 13.3, "gunmetal2")
+            for u in (-0.8, 0, 0.8):
+                m.dot(x + u, y, 13.2, "cyan_dim" if u else "lamp_amber", 0.35)
+        ins = r < 0.88
+        grid_c, land, line = "teal_glow_dim", "corv_navy", "gold2"
+    else:                                                # two hatch covers on engine blocks
+        for x0, x1, c in ((-27, -10, "gunmetal"), (9, 27, "rusty")):
+            m.block(x0, -11, 0, x1, 11, 10, c, 0.5)
+            for x in np.arange(x0 + 2, x1 - 2, 4):       # cylinder heads
+                m.cylinder((x + 1, -12, 6), 1.6, 1, "y", "steel2")
+                m.cylinder((x + 1, -12.4, 6), 0.8, 0.6, "y", "soot")
+                m.box(x + 0.6, -11.6, 1, x + 1.4, -11, 4.5, "gunmetal2")
+            m.box(x0, -11.4, 8.5, x1, -11, 9.2, "ochre2")
+        m.block(-33, -17, 10, 0, 17, 12.5, "rusty", 1.5)
+        m.block(0.5, -16, 10, 33, 18, 12.5, "olive", 1.5)
+        for x in (-31.5, -1.5, 2, 31.5):
+            bolts(m, [(x, y, 12.6) for y in range(-14, 16, 4)], "steel2", 0.5)
+        edge = K.ring_of_rect(m, -33, -17, 33, 17, 1)
+        m.paint_top(edge & ((np.floor(X) + np.floor(Y)) % 4 < 2), "hazard")
+        m.paint_top(edge & ((np.floor(X) + np.floor(Y)) % 4 >= 2), "hazard_k")
+        m.box(-28, -13, 12.5, 28, 13, 13, "bark")                                            # the chart, on hide
+        m.col(K.rect_mask(m, -28, -13, 28, 13) & ((n > 0.7) | (np.abs(np.abs(X) - 14) < 0.25) | (np.abs(Y) < 0.25)), 12.5, 13, "bark2")
+        z = 13
+        ins = K.rect_mask(m, -27, -12, 27, 12)
+        grid_c, land, line = "ochre2", "bark2", "ochre"
+        m.block(21, 7, 13, 24.5, 10.5, 16.5, "brass", 0.8)                                   # weights, a mug, a knife
+        m.cylinder((-24, 9, 13), 1.4, 3, "z", "steel2")
+        m.cylinder((-24, 9, 15.5), 0.9, 0.6, "z", "bark2")
+        m.bar((-25, -9.6, 13.4), (-21, -8.6, 13.4), 0.5, "bark")
+        m.bar((-21, -8.6, 13.4), (-16.5, -7.5, 13.4), 0.45, "bare_metal")
+    m.col(ins & ((np.abs(np.mod(X, 6) - 3) < 0.28) | (np.abs(np.mod(Y, 6) - 3) < 0.28)) & (np.floor((X + Y) * 2) % 4 < 2), z - 0.5, z, grid_c)
+    m.col(ins & (n > 0.6), z - 0.5, z, land)
+    m.col(ins & (np.abs(n - 0.6) < 0.018), z - 0.5, z, line)
     rnd = random.Random(6)
-    for _ in range(16):                          # counters for the fleets
-        a, q = rnd.random() * math.tau, rnd.uniform(0.15, 0.68)
-        x, y = 33 * q * math.cos(a), 17 * q * math.sin(a)
-        side = rnd.choice(["gold2", "red_glow_dim", "olive"]) if f == "concord" else rnd.choice(["furnace", "brass", "steel2", "olive"])
-        m.box(x - 1, y - 1, 13, x + 1, y + 1, 15 if rnd.random() < 0.6 else 16, side)
-    if f == "rust":
-        m.box(20, 6, 13, 24, 10, 17, "brass")
-        line3(m, (-24, 8, 13), (-14, 10, 13), "ivory2")
-    for x in range(-20, 21, 10):
-        KI.face_cells(m, x - 2, x + 2, 5, 8, s["glow"] if f == "rust" else "teal_glow_dim", j=int(m.cy - 14))
-    return done(m, 61, dapple=0.1, keep=("cyan_dim", "teal_glow_dim", "ember"))
+    spots = []
+    while len(spots) < 15:                               # counters: ships of both sides, on their stands
+        a, q = rnd.random() * math.tau, rnd.uniform(0.1, 0.72)
+        p = (31 * q * math.cos(a), 15 * q * math.sin(a))
+        if all(math.dist(p, o) > 4.4 for o in spots):
+            spots.append(p)
+    for i, (x, y) in enumerate(spots):
+        side = (("gold", "war_red", "gold")[i % 3]) if con else (("furnace_", "brass", "steel2")[i % 3]).replace("furnace_", "rust")
+        disc(m, x, y, 1.3, z, z + 0.5, "gunmetal2")
+        m.box(x - 0.25, y - 0.25, z, x + 0.25, y + 0.25, z + 1.8, "gunmetal2")
+        s = 1 if side != "war_red" else -1
+        m.bar((x - 1.6 * s, y, z + 2.2), (x + 1.8 * s, y, z + 2.2), 0.85, side, 0.3)
+        m.bar((x - 1.2 * s, y - 1.4, z + 2.1), (x - 1.2 * s, y + 1.4, z + 2.1), 0.4, side)
+    return done(m, f, 61, soft=False, much=0.3)
 
 
 def holo(f):
     """The hologram over the table: the systems and the lanes between them."""
-    a, b = {"concord": ("teal_glow", "teal_glow_dim"), "vharr": ("red_glow", "red_glow_dim"), "rust": ("furnace", "ember")}[f]
+    a, b = {"concord": ("teal_glow", "teal_glow_dim"), "rust": ("furnace", "ember"), "vharr": ("red_glow", "red_glow_dim")}[f]
     foe = "red_glow" if f != "vharr" else "lamp_amber"
     m = V.Model(56, 30, 18)
+    X, Y, Z = m._grid()
     rnd = random.Random(11)
     pts = []
     while len(pts) < 10:
@@ -728,121 +1252,182 @@ def holo(f):
             pts.append(p)
     for i, p in enumerate(pts):
         for q in sorted(pts, key=lambda o: math.dist(p, o))[1:2 + i % 2]:
-            line3(m, p, q, b)
-        m.ellipsoid(p, (1.7, 1.7, 1.7), foe if i % 4 == 1 else a)
-    for t in range(0, 360, 3):
-        if t % 30 < 21:
-            K.vox(m, 26 * math.cos(math.radians(t)), 13 * math.sin(math.radians(t)), 1, b)
+            m.bar(p, q, 0.36, b)
+        m.bar((p[0], p[1], 1), p, 0.3, b)                # a stalk down to its place on the map
+        m.dot(p[0], p[1], p[2], foe if i % 4 == 1 else a, 1.5)
+        d = np.hypot(X - p[0], (Y - p[1]) * 1.25)        # ringed like a planet
+        m.fill((np.abs(d - 2.7) < 0.3) & (np.abs(Z - p[2]) < 0.3), foe if i % 4 == 1 else b)
+    t = np.degrees(np.arctan2(Y / 13, X / 26))
+    d = np.hypot(X / 26, Y / 13)
+    m.fill((np.abs(d - 1) < 0.018) & (Z < 1) & (np.mod(t, 30) < 21), b)
+    m.fill((np.abs(d - 0.9) < 0.014) & (Z < 0.5) & (np.mod(t, 6) < 2), b)
+    m.soft = False
     return m
 
 
 def helm(f):
     """A bridge station looking east through the glass; its crew sits to the
     west of it."""
+    con = f == "concord"
     s = STYLES[ST[f]]
+    trim = "gold2" if con else "ochre2"
     m = V.Model(28, 40, 26)
-    if f == "vharr":
-        m.ellipsoid((4, 0, 0), (8, 17, 13), "umbra_black")
-        for y in (-11, -4, 4, 11):
-            m.ellipsoid((0, y, 10), (3, 2.6, 2.6), "red_glow_dim")
-            tube(m, [(7, y, 8), (11, y * 1.1, 17), (6, y * 1.1, 24)], "umbra_violet", r=1.2)
-            m.ellipsoid((5.5, y * 1.1, 23), (1.8, 1.6, 1.8), "red_glow")
-        m.ellipsoid((-9, 0, 2), (4.5, 4.5, 4), "umbra_violet")
-        return done(m, 64)
-    KI.round_box(m, 0, -18, 0, 10, 18, 9, s["body"], r=0)
-    for y in range(-18, 18):                     # sloping desk
-        for k in range(4):
-            K.vox(m, 0.5 + k * 1.0 + 1, y + 0.5, 9 + k // 2, s["body"])
-    m.box(5, -18, 9, 10, 18, 13, s["body"])
-    g1, g2 = ("cyan_dim", "teal_glow_dim") if f == "concord" else ("ember", "green_glow_dim")
-    for y in (-14, -3, 8):
-        m.box(1, y - 1, 9, 4, y + 6, 10, "dark")
-        m.box(1, y, 10, 4, y + 5, 11, g1 if y != -3 else g2)
-        m.box(8, y - 2, 13, 9.5, y + 7, 23, "gunmetal")
-        m.box(7, y - 1, 14, 8, y + 6, 22, g2 if y != -3 else g1)
-    m.box(0, -18, 7, 1, 18, 9, "gold2" if f == "concord" else "ochre2")
-    KI.face_cells(m, 2, 8, 3, 7, s["dark"], j=2)
-    K.vox(m, 5, -17.5, 5, s["glow"])
-    KI.disc_slab(m, -9, 0, 1.8, 0, 5, "gunmetal")    # the seat
-    KI.round_box(m, -13, -4, 5, -5, 4, 7, "banner" if f == "concord" else "bark", r=0)
-    m.box(-13, -4, 7, -11, 4, 16, "banner" if f == "concord" else "bark")
-    if f == "rust":
-        KI.disc_slab(m, 6, -10, 3, 13, 14, "brass")
-        tube(m, [(9, 14, 12), (12, 15, 18), (12, 15, 25)], "copper")
-    return done(m, 65, dapple=0.2 if f == "rust" else 0.1)
+    X, Y, Z = grid(m)
+    m.block(0.5, -17.5, 0, 9.5, 17.5, 1.5, s["dark"], 0.5)
+    m.fill((X > 0) & (X < 10) & (np.abs(Y) < 18) & (Z > 1.5) & (Z < 9 + np.clip(X - 1, 0, 4) * 0.55), s["body"])              # a sloping desk
+    m.fill((X > 5) & (X < 10) & (np.abs(Y) < 18) & (Z > 1.5) & (Z < 12.5), s["body"])
+    m.fill((X > 5) & (X < 10) & (np.abs(Y) < 18) & (Z > 12) & (Z < 12.5), trim)
+    m.fill((X < 0.6) & (X > 0) & (np.abs(Y) < 18) & (Z > 7.5) & (Z < 9), trim)
+    g1, g2 = ("cyan_dim", "teal_glow_dim") if con else ("ember", "green_glow_dim")
+    for y0 in (-16, -5, 6):
+        a, b = (g1, g2) if y0 != -5 else (g2, g1)
+        zs = 9 + np.clip(X - 1, 0, 4) * 0.55
+        plate = (X > 1) & (X < 4.6) & (Y > y0) & (Y < y0 + 10) & (Z > zs - 0.6) & (Z < zs + 0.1)
+        m.fill(plate, "dark")
+        m.fill(plate & (X > 1.5) & (X < 4) & (Y > y0 + 0.8) & (Y < y0 + 5.5) & (np.floor(X * 2) % 2 == 0), a)
+        for k in range(6):                               # keys and lamps
+            m.dot(1.9 + (k % 2) * 1.4, y0 + 6.8 + (k // 2) * 1.1, 9.8 + (k % 2) * 0.7, ("lamp_amber", "ivory2", b, "ivory2", "lamp_green", "ivory2")[k], 0.45)
+        m.bar((8.6, y0 + 5, 12), (8.6, y0 + 5, 15), 0.8, "gunmetal")
+        m.block(8, y0 + 0.2, 14, 9.6, y0 + 9.8, 23.5, "gunmetal", 0.4)                                                           # screens
+        m.box(7.5, y0 + 0.8, 14.6, 8.2, y0 + 9.2, 23, "dark")
+        m.box(7.4, y0 + 1.3, 15.2, 7.9, y0 + 8.7, 22.4, b)
+        for z, w in ((16.5, 5), (18, 3.4), (19.5, 6), (21, 4.4)):
+            m.box(7.2, y0 + 1.8, z, 7.8, y0 + 1.8 + w, z + 0.6, a)
+        m.box(7.9, y0 + 0.2, 23.4, 9.7, y0 + 9.8, 24, trim)
+        m.box(8.2, y0 + 0.1, 15, 9.4, y0 + 0.3, 22.5, "gunmetal2")
+    m.sink(2, 8, 3, 7, -18, 0.5, s["dark"])              # its end: a hatch and its light
+    m.dot(5, -18, 5, s["glow"], 0.7)
+    disc(m, -9, 0, 3.2, 0, 0.8, "gunmetal")              # the seat
+    disc(m, -9, 0, 1.0, 0.8, 5, "steel2")
+    c = "banner" if con else "bark"
+    m.block(-13, -4, 5, -5, 4, 7, c, 1)
+    m.block(-13.6, -4, 7, -11.6, 4, 15.5, c, 0.8)
+    m.block(-13.6, -2.4, 15.5, -11.8, 2.4, 18, c, 0.8)
+    for y in (-1.4, 1.4):
+        m.box(-11.7, y - 0.25, 7.5, -11.3, y + 0.25, 15, trim)
+    for y in (-5, 4):
+        m.block(-11.5, y, 8.5, -6, y + 1, 9.5, "gunmetal", 0.4)
+        m.box(-11, y + 0.2, 6, -10.2, y + 0.8, 8.5, "gunmetal")
+    if not con:
+        dial(m, 7.4, -10.4, 14.2, 1.6)
+        pipe(m, [(9, 15.4, 12), (12, 16, 14), (12, 16, 25)], 0.7, "copper", "brass")
+        m.cylinder((12, 16, 24), 1.6, 1.4, "z", "brass")
+    return done(m, f, 65, soft=False)
 
 
 def dais(f):
     """The low step the admiral's chair stands on."""
+    con = f == "concord"
     s = STYLES[ST[f]]
     m = V.Model(56, 44, 5)
-    X, Y = K.xy(m)
+    X, Y = m.xy()
     r = np.hypot(X, Y * 1.25)
-    if f == "vharr":
-        a = np.arctan2(Y, X)
-        r = r + 1.6 * np.sin(a * 7)
-    m.g[r < 27, 0:2] = M[s["dark"]]
-    m.g[r < 24, 2:4] = M[s["slab"][0] if f != "concord" else "ore_grey"]
-    if f == "concord":
-        m.g[r < 14, 3] = M["corv_navy"]
-    m.g[(r < 27) & (r > 25.5), 1] = M["gold2" if f == "concord" else s["dim"]]
-    m.g[(r < 24) & (r > 22.4), 3] = M[s["trim"] if f != "concord" else "gold2"]
-    m.g[(np.abs(r - 15) < 0.8), 3] = M[s["inlay"]]
-    if f == "rust":
-        K.hazard(m, (r < 24) & (r > 21.5))
-    return done(m, 67)
+    a = np.arctan2(Y * 1.25, X)
+    m.col(r < 27, 0, 2, s["dark"])
+    m.col((r < 27) & (r > 26), 1.5, 2, "gold2" if con else "ember")
+    m.col((r < 25.4) & (r > 24.6) & (np.sin(a * 24) > 0.3), 1.5, 2, "teal_glow_dim" if con else "furnace")               # light under the step
+    m.col(r < 24, 2, 4, "ore_grey" if con else "rust_streak")
+    if con:
+        m.col((r < 24) & (r > 14) & (np.abs(np.sin(a * 8)) < 0.035), 3.5, 4, "rock3")
+        m.col((np.abs(r - 23) < 0.8), 3.5, 4, "gold2")
+        m.col(r < 14, 3.5, 4, "corv_navy")
+        m.col(np.abs(r - 14.6) < 0.6, 3.5, 4, "gold2")
+        m.col((r < 13) & (np.abs(np.cos(a * 4)) ** 6 * 12.5 > r - 1.5), 3.5, 4, "gold2")                                  # a star of eight points
+        m.col((r < 13) & (np.abs(np.cos(a * 4)) ** 9 * 11 > r - 0.5) & (np.sin(a * 8) > 0), 3.5, 4, "ivory2")
+        m.col(r < 3, 3.5, 4, "ivory")
+    else:
+        rnd = random.Random(8)
+        for x in range(-24, 24, 8):                      # scrap plate, bolted down
+            for y in range(-20, 20, 8):
+                c = rnd.choice(["rust_streak", "rusty", "gunmetal", "olive"])
+                sel = (X >= x) & (X < x + 8) & (Y >= y) & (Y < y + 8) & (r < 21.4)
+                m.col(sel, 3.5, 4, c)
+                m.col(sel & ((X < x + 0.5) | (Y < y + 0.5)), 3.5, 4, "soot")
+                m.col(sel & (np.hypot(X - x - 1.5, Y - y - 1.5) < 0.6), 4, 4.5, "steel2")
+        rim = (r < 24) & (r > 21.4)
+        m.col(rim, 3.5, 4, "hazard")
+        m.col(rim & ((np.floor(X) + np.floor(Y)) % 6 < 3), 3.5, 4, "hazard_k")
+        m.col((r < 12) & (np.abs(np.abs(X) - np.abs(Y) * 1.25) < 1.1), 3.5, 4, "ochre")
+        m.col(np.abs(r - 11.4) < 0.9, 3.5, 4, "ochre")
+    return done(m, f, 67, soft=False, much=0.3)
 
 
 def chair(f):
     """The admiral's chair, facing east."""
+    con = f == "concord"
     m = V.Model(24, 24, 36)
-    if f == "vharr":                             # a throne of ribs
-        m.ellipsoid((0, 0, 0), (10, 10, 6), "umbra_black")
-        m.box(-5, -6, 4, 6, 6, 9, "red_dark")
-        for k in range(-3, 4):
-            tube(m, [(-7, k * 1.6, 5), (-9, k * 2.3, 20), (-6, k * 3.1, 34 - abs(k) * 3)], "umbra_violet" if k % 2 else "umbra_black", r=1.2)
-        for y in (-7, 7):
-            tube(m, [(-6, y, 8), (3, y, 11), (8, y, 8)], "umbra_violet", r=1.4)
-        m.ellipsoid((-7, 0, 25), (1.6, 2, 3), "red_glow")
-        return done(m, 68)
-    c = "banner" if f == "concord" else "bark"
-    fr = "gold2" if f == "concord" else "rusty"
-    KI.disc_slab(m, 0, 0, 7, 0, 2, "gunmetal")
-    KI.disc_slab(m, 0, 0, 3, 2, 6, "gunmetal")
-    KI.round_box(m, -7, -7, 6, 7, 7, 10, c, r=0)
-    m.box(-8, -7, 8, -5, 7, 28, c)
-    m.box(-9, -8, 6, -7, 8, 30, fr)
-    m.box(-8, -4, 28, -6, 4, 33, fr)
-    for y in (-9, 7):
-        m.box(-6, y, 10, 7, y + 2, 15, fr)
-        m.box(2, y, 15, 7, y + 2, 16, "cyan_dim" if f == "concord" else "ember")
-    if f == "rust":                              # antlers of old exhausts
-        for y in (-7, 7):
-            tube(m, [(-8, y, 26), (-9, y * 1.35, 31), (-8, y * 1.5, 35)], "copper", r=1.0)
-        KI.disc_slab(m, -7, 0, 2, 33, 35, "brass")
-    else:
-        m.box(-9.5, -2, 33, -5, 2, 35, "ivory")
-        K.vox(m, -6, 0, 34, "teal_glow")
-    return done(m, 69)
+    c, fr = ("banner", "gold2") if con else ("bark", "rusty")
+    X, Y, Z = grid(m)
+    disc(m, 0, 0, 7, 0, 1.2, "gunmetal")
+    disc(m, 0, 0, 7, 0.8, 1.5, fr, r0=6)
+    disc(m, 0, 0, 2.6, 1.5, 6, "gunmetal")
+    for k in range(4):
+        a = math.pi / 4 + k * math.pi / 2
+        m.bar((5.2 * math.cos(a), 5.2 * math.sin(a), 1.5), (1.8 * math.cos(a), 1.8 * math.sin(a), 5), 0.8, "steel2")
+    m.block(-7.5, -7.2, 6, 7, 7.2, 7.5, fr, 1)
+    m.block(-7, -6.8, 7.5, 7, 6.8, 9.5, c, 1.5)          # a cushion, buttoned
+    m.block(-6, -6, 9.5, 6.4, 6, 10, c, 2)
+    crown = 29.5 - (np.abs(Y) / 7.5) ** 2.5 * 4          # the back, arched, wings either side
+    m.fill((X > -9.2) & (X < -6.6) & (np.abs(Y) < 8) & (Z > 6) & (Z < crown + 1), fr)
+    m.fill((X > -7.4) & (X < -5) & (np.abs(Y) < 6.6) & (Z > 9.5) & (Z < crown - 0.8), c)
+    m.fill((X > -7) & (X < -3) & (np.abs(Y) > 6.4) & (np.abs(Y) < 8) & (Z > 14) & (Z < crown - 0.5), fr)
+    for i, z in enumerate((13, 17, 21, 25)):
+        for y in ((-4, 0, 4) if i % 2 else (-2, 2)):
+            m.dot(-5, y, z, fr, 0.55)
+            m.dot(-9.2, y, z, "gold2" if con else "steel2", 0.55)
+    for s in (-1, 1):
+        y0, y1 = sorted((s * 7.2, s * 9.2))
+        for x in (-5, 4):
+            m.box(x, y0 + 0.4, 6.5, x + 1.2, y1 - 0.4, 14, fr)
+        m.block(-6.5, y0, 13.5, 7.4, y1, 15, fr, 0.8)
+        m.block(-5, y0 + 0.3, 15, 1.5, y1 - 0.3, 15.5, c, 0.5)
+        m.box(2.5, y0 + 0.4, 15, 6.6, y1 - 0.4, 15.5, "dark")
+        for x, q in ((3.2, "cyan_dim" if con else "ember"), (4.4, "lamp_amber"), (5.6, "cyan_dim" if con else "ember")):
+            m.dot(x, s * 8.2, 15.5, q, 0.5)
+    if con:
+        m.block(-9.6, -2.4, 29.5, -6, 2.4, 32, "ivory", 0.5)
+        m.bar((-7.8, 0, 32), (-7.8, 0, 35.4), 1.8, "gold2", 0.3)
+        for s in (-1, 1):
+            m.bar((-7.8, s * 1.5, 31.5), (-7.8, s * 5.2, 33.4), 1.0, "gold2", 0.3)
+        m.dot(-6, 0, 30.8, "teal_glow", 1.0)
+    else:                                                # antlers of old exhausts, a hubcap, a bit of fur
+        for s in (-1, 1):
+            pipe(m, [(-8, s * 5, 25), (-8.6, s * 9, 28.5), (-8.2, s * 10.4, 34.5)], 0.95, "copper", "brass")
+            m.bar((-8.6, s * 9, 28.5), (-7, s * 11, 30.5), 0.7, "copper")
+        m.cylinder((-9, 0, 31.5), 2.8, 2.6, "x", "brass")
+        m.cylinder((-6.6, 0, 31.5), 1.4, 0.8, "x", "rusty")
+        m.fill((X > -5.4) & (X < 7.6) & (Y > -6.6) & (Y < -1) & (Z > 9.4) & (Z < 10.6 + np.sin(X * 2.3 + Y * 1.7) * 0.4), "fabric_oat2")
+    return done(m, f, 69, soft=False)
 
 
 def glass(f, side=False):
     """The bridge's windows toward the camera: a sill, posts and a pane."""
+    con = f == "concord"
     s = STYLES[ST[f]]
-    m = V.Model(4, 16, 13) if side else V.Model(16, 4, 13)
-    post = {"concord": "ivory2", "vharr": "umbra_black", "rust": "rusty"}[f]
-    pane = {"concord": "cyan_dim", "vharr": "red_dark", "rust": "window_dim"}[f]
-    a, b = (2, 8) if side else (8, 2)
-    m.box(-a, -b, 0, a, b, 5, post)
-    m.box(-a, -b, 4, a, b, 5, "gold2" if f == "concord" else s["trim"])
-    if side:
-        m.box(-1, -8, 5, 1, -6, 12, post)
-        m.box(-0.6, -6, 5, 0.6, 8, 6, pane)
-    else:
-        m.box(-8, -1, 5, -6, 1, 12, post)
-        m.box(-6, -0.6, 5, 8, 0.6, 6, pane)
-    m.box(-(0.6 if side else 8), -(8 if side else 0.6), 11, 0.6 if side else 8, 8 if side else 0.6, 12, post)
-    return done(m, 70)
+    m = V.Model(16, 4, 13)
+    post = "ivory2" if con else "rusty"
+    pane = "cyan_dim" if con else "window_dim"
+    trim = "gold2" if con else s["trim"]
+    m.box(-8, -2, 0, 8, 2, 4.5, post)
+    m.box(-8, -2, 0, 8, 2, 1, s["dark"])
+    m.box(-8, -2, 4, 8, 2, 5, trim)
+    for x0, x1 in ((-6.5, -0.5), (0.5, 6.5)):            # the sill is panelled
+        m.sink(x0, x1, 1.5, 3.5, -2, 0.5, "rock4" if con else "gunmetal")
+    m.dot(-7.3, -2, 2.6, s["glow"], 0.5)
+    if not con:
+        bolts(m, [(x, -2, 4.5) for x in range(-7, 8, 2)], "steel2", 0.4)
+    m.box(-8, -1.2, 5, -6, 1.2, 12.5, post)
+    m.box(-7.5, -1.4, 5.5, -6.5, -1, 11.5, s["dark"])
+    m.box(-6, -0.5, 5, 8, 0.5, 5.6, pane)                # a pane so clean it is only its edges
+    m.box(-8, -0.75, 11.5, 8, 0.75, 12.5, post)
+    m.box(-8, -0.75, 11.5, 8, 0.75, 12, trim)
+    m.box(0.8, -0.4, 5, 1.2, 0.4, 11.5, trim)
+    if side:                                             # the same wall, run north to south
+        g = m.g
+        m = V.Model(4, 16, 13)
+        m.g[:] = g.transpose(1, 0, 2)[::-1]
+    done(m, f, 70, soft=False)
+    return m
 
 
 PIECES = {
@@ -854,23 +1439,26 @@ PIECES = {
 }
 for _v in range(3):
     PIECES["stall_%d" % _v] = lambda f, v=_v: stall(f, v)
-ONLY = {"rust": {"crane": crane, "ribs": ribs, **{"home_%d" % v: (lambda f, v=v: home(f, v)) for v in range(3)}},
-        "vharr": {**{"home_%d" % v: (lambda f, v=v: home(f, v)) for v in range(2)}, **{"pod_%d" % v: (lambda f, v=v: pod(f, v)) for v in range(3)}},
+ONLY = {"rust": {"crane": crane, "crane_jib": crane_jib, "ribs": ribs, "ribs_e": lambda f: ribs(f, True),
+                 **{"home_%d" % v: (lambda f, v=v: home(f, v)) for v in range(3)}},
         "concord": {}}
 
 
+def build(f, n):
+    m = {**PIECES, **ONLY.get(f, {})}[n](f)
+    return m if getattr(m, "whole", False) else fit(m)
+
+
 def main():
-    args = sys.argv[1:]
-    fast = "--fast" in args
-    args = [a for a in args if not a.startswith("--")]
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
     fleets = [a for a in args if a in ST] or list(ST)
     want = [a for a in args if a not in ST]
     for f in fleets:
-        for n, fn in {**PIECES, **ONLY[f]}.items():
+        for n in {**PIECES, **ONLY[f]}:
             if want and n not in want:
                 continue
-            m = fn(f)
-            man = m.export("vx_md_%s_%s" % (f, n), blend=not fast, preview=not fast)
+            m = build(f, n)
+            man = m.export("vx_md_%s_%s" % (f, n), blend=False, preview=False)
             print(f, n, "%dx%dx%d" % (m.sx, m.sy, m.sz), man["w"], man["h"])
 
 
