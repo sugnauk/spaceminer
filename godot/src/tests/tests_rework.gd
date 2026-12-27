@@ -8700,9 +8700,7 @@ func test_travel_people():
 	g.add_child(room)
 	room.setup(g, {"mission": m})
 	var b: Dictionary = room.captain
-	ok(str(b.get("named", "")) == "dax" and str(b.name) == "Dax Hollow" and str(b.gun) == str(g.bosses.TABLE.dax.gun), "he holds the bridge in his own armour with his own gun")
-	room.hurt_enemy(b, float(b.max_hp) * 0.9, b.p + Vector2(0, 60))
-	ok(not b.get("surrendered", false), "and never surrenders")
+	ok(not b.has("named") and not str(b.name).contains("Dax"), "one of his captains holds the bridge, not him (%s)" % str(b.name))
 	room.free()
 	te.finish("left", 0.0, "")
 	w.warships = []

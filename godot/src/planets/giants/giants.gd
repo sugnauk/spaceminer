@@ -3,9 +3,9 @@ extends RefCounted
 ## you have killed. The hunt itself is giant_hunt.gd, each beast its own file.
 ##
 ## Once you have killed NEED named animals (hunting.gd) somebody brings you
-## hunts (careers/big_hunts.gd), in or near the country the beast lives in. The next of
-## its kind is one tier harder, and none is seen until you have done REST other
-## jobs. The terms go in the contract's m.hunt, mode "giant".
+## hunts (careers/big_hunts.gd), in or near the country the beast lives in. Each is
+## killed once (careers/once.gd); after a ray its cousin waits until you have done
+## REST other jobs. The terms go in the contract's m.hunt, mode "giant".
 ##
 ## Store: kills {kind: n}, heads [{kind, name, t, tier, wi}] (what hangs in the
 ## base armoury), rest {kind: ground jobs done before the next}, seen.
@@ -168,15 +168,32 @@ static func on(m: Dictionary) -> bool:
 
 # --------------------------------------------------------------- contracts
 
-## Wild sites in its country, the nearest system first.
-func places(kind: String, si: int) -> Array:
+## Which of its cousins a kind is at a site ("" for the kind itself).
+static func form_at(kind: String, s: Dictionary) -> String:
+	return str((KINDS[kind].get("forms", {}) as Dictionary).get(Biomes.key_of(s), ""))
+
+## It is this one's country, nobody has killed it yet (careers/once.gd), and it
+## has no home of its own that it never leaves (careers/haunts.gd).
+func lives(kind: String, s: Dictionary) -> bool:
+	return Biomes.key_of(s) in KINDS[kind].biomes and not g.once.dead(id_at(kind, s)) and not g.haunts.HOMES.has(id_at(kind, s))
+
+static func id_at(kind: String, s: Dictionary) -> String:
+	var f := form_at(kind, s)
+	return f if f != "" else kind
+
+## Wild sites in its country, the nearest system first; or its home, if it has one.
+func places(kind: String, si: int, form := "") -> Array:
+	if g.haunts.HOMES.has(kind):
+		return [g.haunts.site(kind)] if g.haunts.waits(kind, si) else []
 	var best := JUMPS + 1
 	var out: Array = []
 	for x in [si] + range(g.db.systems.size()).filter(func(i): return i != si):
 		if x != si and g.galaxy.jump_lock(x) != "":
 			continue
 		var mine: Array = g.sites.sites_in_system(x).filter(func(s): return bool(s.get("wild", false)) and not s.get("story", false) \
-			and g.progress.planet_open(g.sites.planet_of(s)) and Biomes.key_of(s) in KINDS[kind].biomes)
+			and g.progress.planet_open(g.sites.planet_of(s)) and lives(kind, s))
+		if form != "":
+			mine = mine.filter(func(s): return form_at(kind, s) == form)
 		if mine.is_empty():
 			continue
 		var d: int = g.legacy.jumps_to(si, x)
@@ -193,24 +210,32 @@ func offer(si: int) -> Dictionary:
 		return {}
 	var done := int(g.ground.st().done)
 	var kinds: Array = KINDS.keys().filter(func(k): return done >= int(st().rest.get(k, 0)))
-	kinds = kinds.filter(func(k): return kills(k) == 0 or rng.randf() < ODDS)
+	kinds = kinds.filter(func(k): return not places(k, si).is_empty() and (kills(k) == 0 or rng.randf() < ODDS))
 	if kinds.is_empty():
 		return {}
 	return make(kinds[rng.randi() % kinds.size()], si)
 
+## The contract for one of them by its id (once.gd), or {} when it is dead or too far off.
+func make_id(id: String, si: int) -> Dictionary:
+	if not FORMS.has(id):
+		return make(id, si)
+	for k in KINDS:
+		if id in (KINDS[k].get("forms", {}) as Dictionary).values():
+			var l := places(k, si, id)
+			return {} if l.is_empty() else make(k, si, l[rng.randi() % l.size()])
+	return {}
+
 func make(kind: String, si: int, at := {}) -> Dictionary:
 	var d: Dictionary = KINDS[kind]
-	if at.is_empty() and g.haunts.waits(kind, si):
-		at = g.haunts.site(kind)                 # it is still at home
 	var picks: Array = [at] if not at.is_empty() else places(kind, si)
 	if picks.is_empty():
 		return {}
 	var s: Dictionary = picks[rng.randi() % picks.size()]
-	var form := str((d.get("forms", {}) as Dictionary).get(Biomes.key_of(s), ""))
+	var form := form_at(kind, s)
 	if form != "":
 		d = row({"kind": kind, "form": form})
 	var gr = g.ground
-	var tier := mini(gr.MAX_TIER, int(d.tier) + kills(kind))
+	var tier := mini(gr.MAX_TIER, int(d.tier))
 	var heads: Array = st().heads.map(func(h): return str(h.name))
 	var names: Array = (d.names as Array).filter(func(n): return not heads.has(n))
 	if names.is_empty():
@@ -248,9 +273,9 @@ func on_kill(m: Dictionary, terms: Dictionary):
 	var k := str(terms.kind)
 	if not m.has("story_job"):                               # a story's giant leaves the contracts as they were
 		st().kills[k] = kills(k) + 1
-		st().rest[k] = int(g.ground.st().done) + 1 + REST       # this one counts too
+		st().rest[k] = int(g.ground.st().done) + 1 + REST       # this one counts too (the rays: before a cousin)
+		g.once.kill(g.once.giant(terms))
 	g.bhunts.learn(k)
-	g.haunts.beat(str(terms.get("home", "")))
 	st().heads.append({"kind": k, "name": str(terms.name), "t": Time.get_unix_time_from_system(), "tier": int(m.get("tier", 4)), "wi": int(m.get("wi", 0))})
 	if terms.has("form"):
 		st().heads[-1].form = str(terms.form)
@@ -259,14 +284,9 @@ func on_kill(m: Dictionary, terms: Dictionary):
 	g.legacy.on_giant(str(terms.name), wi)
 	g.news.report("discovery", "%s is dead: one hunter brought the %s down at %s" % [str(terms.name), str(row(terms).name).to_lower(), str(m.get("site", ""))], [g.db.system_of(wi)], {"hist": true})
 
-## A part for every piece you broke, and one it always gives.
+## All the parts its armour set takes: there is no second one to go back to.
 func loot(terms: Dictionary) -> Array:
-	var d := row(terms)
-	var out: Array = [{"k": str(d.always), "n": 1}] if str(terms.get("mix", "")) != "bitter" else []      # big_hunts.gd BAITS
-	for b in terms.get("broken", []):
-		if (d.parts as Dictionary).has(b):
-			out.append({"k": str(d.parts[b]), "n": 1})
-	return out
+	return g.once.part_items(g.once.giant(terms))
 
 static func date(t: float) -> String:
 	var d := Time.get_datetime_dict_from_unix_time(int(t))
