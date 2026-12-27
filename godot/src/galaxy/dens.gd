@@ -90,10 +90,6 @@ const TRUST := 1               # a contact this sure of you talks
 const FRIENDS := [0.0, 0.0, 0.0, 0.04, 0.08, 0.12]      # off its shops, by standing
 const OWN_K := 1.25            # what the crew pays more for its own trade
 const MODEL_K := 2.0           # world units in one of the models' layout lights
-const LIFT := 0.13             # how far its own dark is lightened, so the hull reads
-const SUN := 2.3               # the cold light on it
-const EDGE := Color("#ffb060") # its lamps along the edge
-const RIM := Color("#ff8a5c")  # and along its edges
 const ORDER := -1.2e6          # under every ship, over the stations' floors
 
 var store_key := "dens"
@@ -504,11 +500,11 @@ func _set_light(v):
 	var sa = g.get("space_air")          # the light of this system
 	var amb: Color = sa.shade if sa != null else Color("#1a2a4d")
 	for m in here(int(g.S.current)):
-		amb = amb.lerp((DENS[m.id].amb as Color).lightened(LIFT), k)
+		amb = amb.lerp(DENS[m.id].amb, k)
 	amb = amb.lerp(Color("#0c1226"), g.drops.shade)
-	v.material.set_shader_parameter("sun_power", lerpf(sa.power if sa != null else 1.35, SUN if g.drops.shade <= 0.0 else 0.4, k))
+	v.material.set_shader_parameter("sun_power", lerpf(sa.power if sa != null else 1.35, 1.5 if g.drops.shade <= 0.0 else 0.4, k))
 	v.material.set_shader_parameter("sun_col", (sa.sun if sa != null else Color("#fff1d6")).lerp(Color("#b9c4d8"), k))
-	v.material.set_shader_parameter("rim_col", Color("#ff7a33").lerp(RIM, k))
+	v.material.set_shader_parameter("rim_col", Color("#ff7a33").lerp(Color("#c23a34"), k))
 	v.material.set_shader_parameter("amb_col", amb)
 	v.material.set_shader_parameter("room_lights", k > 0.0)      # its lamps shine on hulls this long only by place
 
@@ -521,7 +517,7 @@ func draw_haze(ci: Node2D):
 	var tx: Texture2D = g.vworld.disc_soft()
 	for m in here(int(g.S.current)):
 		var c: Vector2 = m.p
-		ci.draw_texture_rect(tx, Rect2(c - Vector2(5200, 5200), Vector2(10400, 10400)), false, Color(0.0, 0.0, 0.0, 0.7 * k))
+		ci.draw_texture_rect(tx, Rect2(c - Vector2(5200, 5200), Vector2(10400, 10400)), false, Color(0.0, 0.0, 0.0, 0.8 * k))
 		var col: Color = DENS[m.id].haze
 		for q in [[0, 100, 4600, 2500, 0.5], [-900, 520, 2300, 1500, 0.42], [1100, -460, 2500, 1600, 0.4], [600, 620, 1900, 1100, 0.4]]:
 			var drift := Vector2(sin(g.time * 0.05 + q[0]), cos(g.time * 0.04 + q[1])) * 60.0
@@ -593,14 +589,6 @@ func _draw(v, m: Dictionary):
 		var q := c + Vector2(cos(w) * 1750.0, sin(w) * 900.0)
 		if g.drawer.visible(q, 90.0):
 			v.put(str(d.patrol[s]), q, Vector2(-sin(w) * 1750.0, cos(w) * 900.0).angle(), g.traffic.scale_of(str(d.patrol[s])), Color(0, 0, 0, 1), 0.0, q.y)
-	# work lamps along the edge you see, one in nine out
-	for e_i in range(l.edge.size()):
-		var e: Array = l.edge[e_i]
-		var p := c + Vector2(e[0], e[1]) - Vector2(0, (float(e[2]) - deck) * v.view_tan)
-		if e_i % 9 != 4 and g.drawer.visible(p, 60.0):
-			var lamp: Color = d.glow if e_i % 4 == 0 else EDGE
-			g.vworld._defer_fx("halo", [p, 34.0, lamp, 0.28])
-			g.vworld._defer_fx("halo", [p, 9.0, lamp.lightened(0.5), 0.95])
 	# red lamps on its highest points, slow and never together
 	for b_i in range(l.blink.size()):
 		var f := fmod(t + b_i * 0.71, 4.2)

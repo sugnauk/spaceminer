@@ -3,12 +3,9 @@ eight pieces each and a json that says where the harbour, lights and solid
 parts are. Black iron, soot and few lights.
     python3 dens.py [kitchens split liner]
 Run lair_decks.py and lair_cuts.py for what is inside them."""
-import json
-import os
 import sys
 
 import numpy as np
-from PIL import Image
 
 import voxlib as V
 from warbases import Mother, smooth
@@ -514,34 +511,6 @@ def liner():
     return b
 
 
-def edge_lamps(name, gap=170.0, u=3.0, view=0.55):
-    """Where its work lamps stand, into its json as "edge": [x, y, height] in world units, every gap along the
-    side you see and along its skyline. Read off the finished pieces."""
-    path = os.path.join(V.OUT, name + ".json")
-    lay = json.load(open(path))
-    tops = []
-    for k in range(lay["pieces"]):
-        man = json.load(open(os.path.join(V.OUT, "%s_%d.json" % (name, k))))
-        a = np.asarray(Image.open(os.path.join(V.OUT, "%s_%d.png" % (name, k))))[..., 3] > 0
-        a = a.reshape(man["h"], -1, man["w"])[1:-1, :man["depth"], 1:-1]              # y down, layer, x
-        tops.append(np.where(a.any(1), man["depth"] - np.argmax(a[:, ::-1], axis=1), 0).T)
-    h = np.concatenate(tops)                                                          # [x, y down]: how high it stands
-    nx, ny = h.shape
-    out = []
-    n = int(nx * u / gap)
-    for k in range(n):
-        i = int((k + 0.5) * nx / n)
-        js = np.nonzero(h[i] > 1)[0]
-        if len(js) == 0:
-            continue
-        seen = js * u - h[i, js] * u * view
-        for j in sorted({int(js[-1]), int(js[np.argmin(seen)])}, reverse=True):
-            out.append([round((i + 0.5 - nx / 2) * u, 1), round((j + 0.5 - ny / 2) * u, 1), round(float(h[i, j]) * u, 1)])
-    lay["edge"] = out
-    json.dump(lay, open(path, "w"))
-    print(name, len(out), "edge lamps")
-
-
 def main():
     for f in sys.argv[1:] or ["kitchens", "split", "liner"]:
         den = globals()[f]()
@@ -549,7 +518,6 @@ def main():
             if not den.g[k * 120:(k + 1) * 120].any():
                 den.g[k * 120 + 60, 220, 0] = V.M["dark"]
         den.export("vx_den_" + f)
-        edge_lamps("vx_den_" + f)
 
 
 if __name__ == "__main__":
