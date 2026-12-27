@@ -264,7 +264,7 @@ func wall_at(_q: Vector2i, kit: Array) -> Array:
 	return kit
 
 ## Walls: tall where you see their face, cut low where they'd hide a floor.
-func _walls():
+func _wall_art():
 	var all := wall_kit()
 	var f := str(FACE_OF.get(look, "a"))
 	for q: Vector2i in mass:
@@ -279,6 +279,9 @@ func _walls():
 		if not full(q.x, q.y + 1):
 			hang(q, 0.0, f)
 	_roof_gear()
+
+func _walls():
+	_wall_art()
 	# as few boxes as will hold them
 	var rows := {}
 	for y in range(mh):
