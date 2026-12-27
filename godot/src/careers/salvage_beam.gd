@@ -96,7 +96,8 @@ func up() -> Vector2:
 func under(h: Dictionary, p: Vector2) -> Vector2:
 	if g.vworld != null:
 		var tilt: float = g.vworld.layer.view_tan
-		var z: float = float(sv.blocks(str(h.model)).depth) * 1.5
+		var b: Dictionary = sv.blocks(str(h.model))
+		var z: float = float(b.depth) * 1.5 * float(b.fine)
 		while z > 0.0:
 			var q := p + Vector2(0, z * tilt)
 			if sv.height_at(h, q) >= z:
