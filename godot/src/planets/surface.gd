@@ -37,7 +37,7 @@ const SmallFinds := preload("res://src/art/small_finds.gd")
 const Spots := preload("res://src/arcade/spots.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
-	"walk": preload("res://src/planets/giants/hill_walk.gd")}      # a story's own (hunt.scene)
+	"walk": preload("res://src/planets/giants/hill_walk.gd"), "stand": preload("res://src/planets/giants/old_stand.gd")}      # a story's own, or a home's (hunt.scene)
 const Hunting := preload("res://src/planets/hunting.gd")
 const Daylight := preload("res://src/planets/daylight.gd")
 const Tracks := preload("res://src/planets/tracks.gd")
@@ -174,7 +174,9 @@ func setup(game, o := {}):
 		contract = act
 		mission = act
 	else:
-		var wild: Dictionary = g.bhunts.stray_for(site)      # a giant with no contract on it
+		var wild: Dictionary = g.haunts.visit(site)          # a boss lives here (haunts.gd)
+		if wild.is_empty():
+			wild = g.bhunts.stray_for(site)      # a giant with no contract on it
 		if not wild.is_empty():
 			contract = wild
 			mission = wild
@@ -182,6 +184,8 @@ func setup(game, o := {}):
 		gsite = site.duplicate()
 		gsite.kind = "den"
 		gsite.beast = str(contract.hunt.get("kind", ""))
+		if str(contract.hunt.get("scene", "")) == "stand":
+			gsite.clear = HuntScenes.stand.clear(contract.hunt)
 	if FieldJobs.wants(self):
 		gsite = FieldJobs.ground_for(self)      # a settlement or a gorge road, for this contract alone
 		site = site.duplicate()

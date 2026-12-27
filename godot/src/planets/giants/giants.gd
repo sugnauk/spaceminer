@@ -200,6 +200,8 @@ func offer(si: int) -> Dictionary:
 
 func make(kind: String, si: int, at := {}) -> Dictionary:
 	var d: Dictionary = KINDS[kind]
+	if at.is_empty() and g.haunts.waits(kind, si):
+		at = g.haunts.site(kind)                 # it is still at home
 	var picks: Array = [at] if not at.is_empty() else places(kind, si)
 	if picks.is_empty():
 		return {}
@@ -218,10 +220,14 @@ func make(kind: String, si: int, at := {}) -> Dictionary:
 	var hunt := {"mode": "giant", "kind": kind, "name": nm, "read": [], "tries": 0, "broken": []}
 	if form != "":
 		hunt.form = form
-	return {"id": "g%d" % int(gr.st().seq), "type": "hunt", "from": "averill", "illegal": false, "foe": str(s.get("foe", "bandit")) if str(s.get("foe", "")) != "" else "bandit", "tier": tier, "seed": rng.randi(),
+	var m := {"id": "g%d" % int(gr.st().seq), "type": "hunt", "from": "averill", "illegal": false, "foe": str(s.get("foe", "bandit")) if str(s.get("foe", "")) != "" else "bandit", "tier": tier, "seed": rng.randi(),
 		"wi": g.sites.planet_of(s), "site": str(s.name), "site_key": str(s.key), "reward": gr.surface_pay(tier, PAY),
-		"name": "Big hunt: %s" % nm, "desc": _brief(hunt, str(s.name), g.sites.body_name(s)),
 		"hunt": hunt}
+	if str(s.get("home", "")) == kind:
+		g.haunts.terms(kind, m)
+	m.name = "Big hunt: %s" % str(hunt.name)
+	m.desc = _brief(hunt, str(s.name), g.sites.body_name(s))
+	return m
 
 ## What the contract says: the country and what people tell of it, until you
 ## have met one (big_hunts.gd knows()); then what it is, and what you learned.
@@ -244,6 +250,7 @@ func on_kill(m: Dictionary, terms: Dictionary):
 		st().kills[k] = kills(k) + 1
 		st().rest[k] = int(g.ground.st().done) + 1 + REST       # this one counts too
 	g.bhunts.learn(k)
+	g.haunts.beat(str(terms.get("home", "")))
 	st().heads.append({"kind": k, "name": str(terms.name), "t": Time.get_unix_time_from_system(), "tier": int(m.get("tier", 4)), "wi": int(m.get("wi", 0))})
 	if terms.has("form"):
 		st().heads[-1].form = str(terms.form)

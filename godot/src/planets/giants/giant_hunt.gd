@@ -673,7 +673,11 @@ func lost():
 	terms.tries = int(terms.get("tries", 0)) + 1
 	terms.broken = beast.broken_parts()
 	if int(terms.tries) >= TRIES:
-		terms.gone = true
+		if terms.has("home"):            # it lives here: it heals, and waits (careers/haunts.gd)
+			terms.tries = 0
+			terms.broken = []
+		else:
+			terms.gone = true
 
 func tries_left() -> int:
 	return TRIES - int(terms.get("tries", 0))

@@ -58,6 +58,8 @@ static func build(ui, body: VBoxContainer):
 		var bk: String = b.key
 		list.add_child(ui.lbl(("%s  ·  %s" % [str(b.name).to_upper(), "moon, airless" if b.airless else "planet, atmosphere"]), 8, Style.DIM))
 		for s in L.sites_on(bk):
+			if s.has("home") and not g.haunts.known(s):
+				continue                 # nobody has told you of this place
 			list.add_child(_site_row(ui, g, L, s, here == str(s.key), list.custom_minimum_size.x))
 	var foot: Label = ui.wrap_lbl("L hulls land at a landing zone's large pad only (the Harrow dropship also at camps and outposts, and L hulls with a mech aboard at wild sites). XL and X hulls take the shuttle from orbit to landing zones. Landing zones charge a fee; outposts and wild sites are free.", 8, Style.DIM, list.custom_minimum_size.x)
 	list.add_child(foot)

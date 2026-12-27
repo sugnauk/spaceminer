@@ -219,10 +219,6 @@ func _init(hunt):
 		elif str(k).length() == 2:
 			legs[int(str(k)[1])] = 0.0
 	fell_once = gone_legs() >= 3
-	if h.read("wreck") and (h.terms.get("broken", []) as Array).is_empty():
-		legs[1] *= 0.5                                   # the crawler's saw was in it
-	if h.read("rub"):
-		legs[0] *= 0.5                                   # and it broke the point of the other off in a tree
 	for k in REST:
 		q[k] = [REST[k], 0.0]
 	want = REST.duplicate()
@@ -656,16 +652,25 @@ func _sleep(dt: float):
 		_leaves(1, 90.0, 220.0)
 
 func wake(b: Dictionary):
+	_old_wounds()
 	bait = b
 	t = 0.0
 	_to("wake")
 	h.sound("sw_creak", -2.0)
+
+## What the signs told you, once you have read them.
+func _old_wounds():
+	if h.read("wreck") and (h.terms.get("broken", []) as Array).is_empty():
+		legs[1] *= 0.5                                   # the crawler's saw was in it
+	if h.read("rub"):
+		legs[0] *= 0.5                                   # and it broke the point of the other off in a tree
 
 ## Shot in its sleep: no bait, no warning.
 func poke(b: Dictionary, to: Vector2):
 	if st != "sleep" or not _tree_hit(b.p, to):
 		return
 	b.life = -1.0
+	_old_wounds()
 	early = true
 	bitten = true
 	h.bait_at = sc.player.p

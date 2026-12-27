@@ -305,6 +305,7 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			# where a giant beast lives: one wide floor under the back cliffs, with
 			# the landing patch out of its way to the south (giants/giant_hunt.gd)
 			m.field = Rect2i(cx - 50, 21, 100, 40)
+			m.clear = (site.get("clear", []) as Array).map(func(r): return Rect2i(m.field.position + r.position, r.size))
 			_stamp(m, m.field, 2, SURF_GROUND)
 			_landing_patch(m, Rect2i(cx - 12, 68, 24, 20), 1)
 		"settlement", "gorge", "fortress", "fallen":

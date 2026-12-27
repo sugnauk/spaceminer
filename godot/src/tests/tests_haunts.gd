@@ -1,0 +1,312 @@
+extends RefCounted
+## Bosses that live somewhere (careers/haunts.gd): finding their homes, fighting
+## there with no contract, what is left afterwards, contracts that point there,
+## and old saves. dev: -- --smoke --group=haunts
+
+const Giants := preload("res://src/planets/giants/giants.gd")
+const STEP := 1.0 / 60.0
+
+var t
+var g
+
+func _init(tests):
+	t = tests
+	g = tests.g
+
+func suites() -> Array:
+	return [test_home_rows, test_home_found, test_home_talk, test_stand_asleep, test_stand_run, test_stand_won, test_stand_after, test_stand_contract, test_moon_home, test_moon_contract, test_home_old_save]
+
+func ok(c: bool, what: String):
+	t.ok(c, what)
+
+func _hull(key: String):
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).key) == key:
+			g.S.hull_id = i
+
+func _fresh():
+	t.fresh()
+	g.haunts.clear()
+	g.settings[g.devmode.KEY] = false
+	_hull("sparrow")
+
+func _leave():
+	if g.scenes.in_mode():
+		g.scenes.exit({})
+	g.ground.st().active = {}
+
+func _land():
+	preload("res://src/onfoot/foot_bot.gd").dev_kit(g, "late")
+	g.S.current = g.haunts.planet("stilt")
+	g.sites.enter("old_stand", 0, {})
+	var sc = g.sites.scene()
+	sc.pfly = null
+	return sc
+
+func _run(sc, secs: float, until := Callable()):
+	for i in range(int(secs / STEP)):
+		sc.player.hp = maxf(float(sc.player.hp), 60.0)
+		sc.t += STEP
+		sc.giant.step(STEP)
+		if until.is_valid() and until.call():
+			return
+
+func _wake(sc):
+	var p: Vector2 = sc.giant.beast.p
+	sc.giant.shot({"p": p + Vector2(0, 200), "life": 1.0, "dmg": 10.0}, p)
+
+func test_home_rows():
+	_fresh()
+	var h = g.haunts
+	var bad: Array = []
+	for k in h.HOMES:
+		var r: Dictionary = h.HOMES[k]
+		var ground: bool = h.on_ground(k)
+		if h.planet(k) < 0 or ground and (h.site(k).is_empty() or str(h.site(k).get("home", "")) != k or not Giants.KINDS.has(k)) or not ground and not g.dhunts.BEASTS.has(k):
+			bad.append(k)
+		if (r.talk as Array).is_empty() or (r.after as Array).is_empty() or str(r.radio.say) == "" or r.get("boats", false) and not h.HAILS.has(k):
+			bad.append(k + " says nothing")
+	for s in g.db.data.SITES:
+		if s.has("home") and not h.HOMES.has(str(s.home)):
+			bad.append(str(s.key))
+	ok(bad.is_empty(), "every home has its place, its boss and something said about it: %s" % str(bad))
+	ok(["vx_os_crawler", "vx_os_lamp", "vx_os_saw_0", "vx_os_saw_1", "vx_os_saw_2", "vx_os_road_0", "vx_os_road_1"].all(func(n): return FileAccess.file_exists("res://assets/voxel/%s.json" % n)), "the loggers' things have their models")
+
+func test_home_found():
+	_fresh()
+	var h = g.haunts
+	var s: Dictionary = h.site("stilt")
+	g.S.current = h.planet("stilt")
+	g.S.player = Vector2(0, -90000)
+	h.step(1.0)
+	ok(not h.found("stilt") and not g.landing.beacons.known(s) and g.landing.lock("old_stand").begins_with("Hidden"), "nobody has shown you the wood on Terra: no marker")
+	var at: Vector2 = h.spot("stilt")
+	var town: Vector2 = g.landing.beacons.spot("greenfall")
+	ok(at.distance_to(town) > 200.0, "it has a spot of its own on the planet")
+	g.S.player = at + Vector2(60, 0)
+	h.step(1.0)
+	ok(h.found("stilt") and g.landing.beacons.known(s) and not g.landing.lock("old_stand").begins_with("Hidden"), "fly over it and it is on your map for good")
+	g.S.current = h.planet("moon")
+	ok(h.marks(h.planet("moon")).is_empty(), "nor a mark for the moon off Nyx")
+	ok(h.swept(h.planet("moon"), h.spot("moon") + Vector2(2000, 0), 1500.0) == 0 and h.swept(h.planet("moon"), h.spot("moon") + Vector2(900, 0), 1500.0) == 1, "a ping in range finds it")
+	ok(h.marks(h.planet("moon")).size() == 1, "and it is on the radar")
+
+func test_home_talk():
+	_fresh()
+	var h = g.haunts
+	var si: int = g.db.system_of(h.planet("stilt"))
+	var says := func(): return h.gossip(si).map(func(x): return str(x.line))
+	var was: Array = says.call()
+	ok(was.size() >= 4 and h.gossip((si + 5) % g.db.systems.size()).is_empty(), "the crowds of Kepler Reach talk about both of them")
+	h.auto = true
+	ok(g.legacy.gossip(si).any(func(x): return str(x.k) == "home"), "where you can hear them")
+	h.auto = false
+	h.beat("stilt")
+	h.beat("moon")
+	ok(not says.call().any(func(l): return was.has(l)), "and about something else once they are dead")
+	_fresh()
+	g.comms.said.clear()
+	h._call("stilt")
+	h._call("moon")
+	ok(g.comms.said.size() == 2 and not g.comms.said.any(func(l): return str(l).contains("%s")) and g.comms.said.all(func(l): return h.WAYS.any(func(w): return str(l).contains(w))), "each has somebody who calls you, and says which way")
+
+func test_stand_asleep():
+	_fresh()
+	var sc = _land()
+	var h = sc.giant
+	ok(h != null and g.haunts.found("stilt") and str(h.terms.home) == "stilt" and str(h.terms.name) == "The Wrong Tree", "land there with no contract, and it is at home")
+	ok(h.folk.size() == 3 and not h.chores.dog.is_empty() and h.signs.size() == 3, "with three loggers, their dog, and what it left behind")
+	_run(sc, 8.0)
+	ok(not h.awake(), "it leaves you alone")
+	sc.player.p = h.signs[1].p
+	ok(h.near() and sc.near.has("ref"), "you can read its marks")
+	h.use(sc.near)
+	_run(sc, 4.0)
+	ok(h.read("wreck"), "and learn from them")
+	g.comms.said.clear()
+	sc.player.p = h.folk[0].p + Vector2(10, 10)
+	ok(h.near_last(), "and talk to the loggers")
+	h.use(sc.near)
+	ok(g.comms.said.size() > 0, "who answer")
+	g.S.play_time = float(g.S.play_time) + fposmod(23.0 - g.routines.hour(), 24.0) * g.routines.HOUR
+	_run(sc, 12.0)
+	ok(h.folk.filter(func(a): return a.st == "in").size() == 2, "at night one of them sits up")
+	_leave()
+
+func test_stand_run():
+	_fresh()
+	var cash: float = g.S.credits
+	for go in range(5):
+		var sc = _land()
+		var h = sc.giant
+		ok(is_equal_approx(h.beast.hp, h.beast.top) and not h.terms.get("gone", false), "visit %d: it is whole again" % (go + 1))
+		_wake(sc)
+		_run(sc, 6.0)
+		if go == 0:
+			ok(h.awake() and h.roused and h.folk.all(func(a): return a.st == "hide"), "shoot it: it wakes, and they run for their crawler")
+		h.terms.tries = 2
+		sc.leave()
+		_leave()
+	ok(not g.haunts.beaten("stilt") and g.S.credits == cash, "run as often as you like: it stays where it lives")
+
+func test_stand_won():
+	_fresh()
+	var sc = _land()
+	var h = sc.giant
+	var legs: float = h.beast.legs[1]
+	h.terms.read = ["wreck"]
+	_wake(sc)
+	ok(h.beast.legs[1] < legs * 0.6, "the leg the crawler cut is weak in the fight you read about it for")
+	_run(sc, 20.0, func(): return h.phase == "fight")
+	ok(h.phase == "fight", "the fight is on")
+	var cash: float = g.S.credits
+	h.beast.hp = 0.0
+	h.beast._lie_dead()
+	h.killed()
+	ok(g.haunts.beaten("stilt") and g.giants.kills("stilt") == 1 and g.giants.heads().size() == 1, "dead, for good, with its head for your wall")
+	ok(not h.beast.loot_at().is_empty() and g.giants.loot(h.terms).size() > 0, "and it drops what it always drops")
+	_run(sc, 10.0)
+	ok(h.folk.all(func(a): return a.st == "look"), "the loggers come to look")
+	var m: Dictionary = g.haunts.visit(g.haunts.site("stilt"))
+	ok(m.id == sc.contract.id, "a save made beside it comes back to it")
+	sc.leave()
+	ok(g.S.credits == cash and g.haunts.st().visit.is_empty(), "nobody pays you for it")
+	_leave()
+
+func test_stand_after():
+	_fresh()
+	g.haunts.beat("stilt")
+	var sc = _land()
+	var h = sc.giant
+	ok(h.phase == "after" and h.text() == "" and h.folk.size() == 6, "come back: the loggers are at work")
+	ok(h.road.size() > 15 and h.lamps.size() > 4 and h.wall.all(func(q): return absf(q[0].x - h.camp.x) > 130.0), "and a road goes right through the wood")
+	var where: Array = h.folk.map(func(a): return a.p)
+	_wake(sc)
+	_run(sc, 10.0)
+	ok(not h.awake() and h.folk[2].p != where[2], "one carries logs, and nothing wakes")
+	var free: bool = h.road.all(func(r): return r[0].y > h.field.end.y or not sc.blocked(r[0], 7.0) or r[0].y < h.field.position.y)
+	ok(free, "nothing stands on the road")
+	var heads: int = g.giants.heads().size()
+	sc.leave()
+	ok(g.giants.heads().size() == heads and str(g.bhunts.st().tip) == "", "and leaving means nothing")
+	_leave()
+
+func test_stand_contract():
+	_fresh()
+	var si: int = g.db.system_of(g.haunts.planet("stilt"))
+	var m: Dictionary = g.giants.make("stilt", si)
+	ok(str(m.site_key) == "old_stand" and str(m.hunt.home) == "stilt" and float(m.reward) > 0.0 and str(m.name).contains("The Wrong Tree") and str(m.desc).contains("The Old Stand"), "a contract for a Stiltwalker sends you to its home, and pays")
+	g.ground.st().active = m
+	ok(g.landing.beacons.known(g.haunts.site("stilt")), "which it puts on your map")
+	var sc = _land()
+	var h = sc.giant
+	ok(h.loose == null and h.phase == "signs" and h.baits.size() == 3 and h.host != Vector2.INF and h.folk.size() == 3, "with Hedda, her bait and the loggers there")
+	h.to("fight")
+	h.terms.tries = 2
+	h.lost()
+	ok(not bool(h.terms.get("gone", false)) and h.tries_left() == h.TRIES, "lose three times and it is still at home")
+	h.beast._lie_dead()
+	h.killed()
+	ok(g.haunts.beaten("stilt") and h.check(), "win, and it counts as both")
+	_leave()
+	var n: Dictionary = g.giants.make("stilt", si)
+	ok(n.is_empty() or str(n.site_key) != "old_stand" and not n.hunt.has("home"), "the next contract is for another one, somewhere else")
+
+func test_moon_home():
+	_fresh()
+	var h = g.haunts
+	var wi: int = h.planet("moon")
+	g.S.current = wi
+	var at: Vector2 = h.spot("moon")
+	ok(at == h.spot("moon") and g.dhunts.places(wi).size() == 1 and g.dhunts.places(wi)[0].alive, "the split moon is always there, and glows")
+	g.S.player = at + Vector2(60, 40)
+	ok(str(h.prompt().get("kind", "")) == "deep" and str(h.prompt().held) == "", "fly in with no contract")
+	_hull("behemoth")
+	for i in range(g.db.data.HULLS.size()):
+		if not g.dhunts.fits() and str(g.db.hull(i).cls) != g.deep.CLS:
+			break
+		g.S.hull_id = i
+	ok(g.dhunts.fits() or str(h.prompt().held) != "", "not in a big ship")
+	g.bhunts.st().met = true
+	ok(g.dhunts.fits() or str(h.prompt().held) == "" and str(h.prompt().text).contains("Hedda"), "unless Hedda knows you, and lends you a small one")
+	_hull("sparrow")
+	var before: int = h.boats().size()
+	ok(before >= 1, "survey boats keep their distance")
+	h.fear = 1.0
+	ok(h.boats().is_empty(), "and leave when there is shooting")
+	h.fear = 0.0
+	g.S.player = h.boats()[0].p
+	ok(str(h.prompt().get("kind", "")) == "hail" and h.hail("moon"), "you can hail them")
+	g.S.player = at + Vector2(60, 40)
+	var cash: float = g.S.credits
+	ok(h.go_in("moon") and g.deep.inside(), "in")
+	g.deep._go_out("beaten")
+	ok(not h.beaten("moon") and g.S.credits == cash, "thrown out: it is still there")
+	h.go_in("moon")
+	var had := 0
+	for x in g.S.stock:
+		had += int(x)
+	g.deep._go_out("won")
+	var has := 0
+	for x in g.S.stock:
+		has += int(x)
+	ok(h.beaten("moon") and g.S.credits == cash and has > had and int(g.dhunts.st().kills.moon) == 1, "won: its spoils, the kill, and no pay")
+	ok(g.dhunts.places(wi).size() == 1 and not g.dhunts.places(wi)[0].alive, "the glow is out")
+	g.S.player = at + Vector2(60, 40)
+	ok(str(h.prompt().get("kind", "")) != "deep" and not h.go_in("moon"), "and there is nothing left to fight")
+	ok(h.boats().size() > 0 and not h.beams(0.0).is_empty() or h.boats().any(func(b): return b.work), "miners work it instead")
+
+func test_moon_contract():
+	_fresh()
+	var h = g.haunts
+	g.bhunts.st().met = true
+	g.giants.st().kills["worm"] = 1
+	g.S.current = h.planet("moon")
+	ok(g.dhunts.ring() and str(g.dhunts.st().open.get("home", "")) == "moon" and int(g.dhunts.st().open.planet) == h.planet("moon"), "Hedda's first hunt in space is the moon off Nyx")
+	g.dhunts.take()
+	var o: Dictionary = g.dhunts.active()
+	g.S.player = o.site + Vector2(40, 0)
+	ok(o.site == h.spot("moon") and h.prompt().is_empty() and str(g.dhunts.prompt().get("kind", "")) == "deep", "one way in, not two")
+	ok(g.dhunts.places(int(o.planet)).size() == 1, "and one moon")
+	var cash: float = g.S.credits
+	g.dhunts.go_in()
+	g.deep._go_out("won")
+	ok(h.beaten("moon") and g.S.credits > cash, "won for pay, and it is beaten at home")
+	var n: Dictionary = g.dhunts.make(-1, "moon")
+	ok(not n.has("home") and n.site != h.spot("moon"), "the next Moon worm is somewhere else")
+	_fresh()
+	g.dhunts.st().open = g.dhunts.make(-1, "moon")
+	g.bhunts.st().open = g.giants.make("stilt", g.ground.system_here())
+	h.beat("moon")
+	h.beat("stilt")
+	ok(g.dhunts.st().open.is_empty() and g.bhunts.st().open.is_empty(), "beat them yourself and she takes them off her list")
+
+func test_home_old_save():
+	_fresh()
+	var h = g.haunts
+	# a save from before there were homes: a Stiltwalker dead, a hunt for another under way
+	g.giants.st().kills["stilt"] = 2
+	g.dhunts.st().done = 1
+	g.dhunts.st().kills["moon"] = 1
+	var wood: Dictionary = g.sites.all().filter(func(q): return bool(q.get("wild", false)) and not q.get("story", false) and Giants.Biomes.key_of(q) in Giants.KINDS.stilt.biomes)[0]
+	var m: Dictionary = g.giants.make("stilt", g.db.system_of(g.sites.planet_of(wood)), wood)
+	ok(not m.hunt.has("home") and str(m.site_key) == str(wood.key), "a hunt you had already taken stays where it was")
+	g.ground.st().active = m
+	var s: Dictionary = g.S.duplicate(true)
+	for k in s:
+		if s[k] is Dictionary and (s[k] as Dictionary).has("haunts"):
+			s[k].erase("haunts")
+	s.erase("haunts")
+	g.S = s
+	ok(not h.found("stilt") and not h.beaten("stilt") and not h.beaten("moon"), "the homes are there to be found, whatever you killed before")
+	preload("res://src/onfoot/foot_bot.gd").dev_kit(g, "late")
+	g.S.current = g.sites.planet_of(wood)
+	g.sites.enter(str(wood.key), 0, {})
+	var sc = g.sites.scene()
+	sc.pfly = null
+	ok(sc.giant != null and not "folk" in sc.giant and sc.giant.signs.size() == 3, "and that hunt is as it was")
+	sc.giant.to("fight")
+	sc.giant.terms.tries = 2
+	sc.giant.lost()
+	ok(bool(sc.giant.terms.get("gone", false)), "there, three tries and it goes")
+	_leave()
