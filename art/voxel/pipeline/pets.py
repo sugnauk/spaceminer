@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 from finer import V  # noqa: E402
+import armour_blocks as blocks  # noqa: E402
 from nature import noise  # noqa: E402
 
 TAU = math.tau
@@ -154,6 +155,7 @@ def snug(m):
     return out
 
 
+SIZE = {"hen": 0.7, "hen_v2": 0.7}       # drawn that small (KINDS in pets.gd): made in bigger cells (armour_blocks.py)
 MODELS = {"packer": (packer, WALK + ("_l", "_e"))}
 MODELS["hen"] = (hen, WALK + ("_e", "_z"))
 MODELS["hen_v2"] = (lambda p: hen(p, True), WALK + ("_e", "_z"))
@@ -165,8 +167,9 @@ def main():
     for n, (make, poses) in MODELS.items():
         if args and not any(n.startswith(a) for a in args):
             continue
+        blocks.S = SIZE.get(n, 1.0)
         for pose in poses:
-            m = snug(make(pose))
+            m = blocks.whole(snug, make(pose))
             m.extra["true_shade"] = True
             m.export("vx_pet_" + n + pose, **kw)
         print(n, m.g.shape)

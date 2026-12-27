@@ -2,7 +2,7 @@
 home base (stations/museum_hall.gd): vx_mu_ship_<hull>.
 
 Run from the repo root, after a hull is built or changed:
-    python3 art/voxel/pipeline/museum_ships.py [hulls...]
+    python3 art/voxel/pipeline/museum_ships.py [hulls...] [--big]
 
 A hull's own sheet is some 2 megapixels, far too much to load a hundred of for
 one room. A toy is the same hull with its voxels merged into blocks: a block
@@ -23,6 +23,8 @@ import voxlib as V  # noqa: E402
 Image.MAX_IMAGE_PIXELS = None
 LONG = {"S": 27, "M": 30, "L": 33, "XL": 36, "X": 36}      # its longest side, in half voxels
 WIDE = 25
+BIG = {"S": 50, "M": 56, "L": 61, "XL": 66, "X": 66}       # --big: vx_mu_big_<hull>, for the great hall's own shelves
+BIG_WIDE = 44
 FULL = 0.45
 BY_NO = {n: k for k, n in V.BOOK_NO.items()}
 
@@ -37,11 +39,11 @@ def grid(name):
     return np.stack([np.where(s[..., 3] > 0, s[..., 0], 0)[::-1].T for s in layers], 2), book
 
 
-def toy(name, cls):
+def toy(name, cls, big=False):
     g, book = grid(name)
     at = np.nonzero(g)
     g = g[tuple(slice(i.min(), i.max() + 1) for i in at)]
-    k = max(g.shape[0] / LONG[cls], g.shape[1] / WIDE, 1.0)
+    k = max(g.shape[0] / (BIG if big else LONG)[cls], g.shape[1] / (BIG_WIDE if big else WIDE), 1.0)
     n = [max(1, int(np.ceil(s / k))) for s in g.shape]
     p = np.pad(g > 0, 1)
     deep = p[2:, 1:-1, 1:-1] & p[:-2, 1:-1, 1:-1] & p[1:-1, 2:, 1:-1] & p[1:-1, :-2, 1:-1] & p[1:-1, 1:-1, 2:] & p[1:-1, 1:-1, :-2]
@@ -60,11 +62,12 @@ def toy(name, cls):
 
 def main():
     want = [a for a in sys.argv[1:] if not a.startswith("--")]
+    big = "--big" in sys.argv
     for h in json.load(open(os.path.join(os.path.dirname(V.OUT.rstrip("/")), "..", "content.json")))["HULLS"]:
         if want and h["key"] not in want:
             continue
-        m = toy("vx_ship_" + h["key"], h["cls"])
-        man = m.export("vx_mu_ship_" + h["key"], blend=False, preview=False)
+        m = toy("vx_ship_" + h["key"], h["cls"], big)
+        man = m.export(("vx_mu_big_" if big else "vx_mu_ship_") + h["key"], blend=False, preview=False)
         print(h["key"], m.sx, m.sy, m.sz, man["w"])
 
 

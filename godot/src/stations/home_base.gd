@@ -406,7 +406,7 @@ func relight(th: Dictionary):
 		var rr: Rect2i = r.rect
 		var col: Color = cols.get(ROOM_LIGHT.get(str(r.key), ""), InteriorLight.WARM)
 		if str(r.key) == "museum":
-			lm.pool(rc_mid(rr), T * 18.0, museum.AIR[museum.look][0], museum.AIR[museum.look][1])
+			lm.pool(rc_mid(rr), T * maxf(rr.size.x, rr.size.y) * 0.54, museum.AIR[museum.look][0], museum.AIR[museum.look][1])
 			continue
 		var nx := maxi(1, roundi(rr.size.x / 5.0))
 		var ny := maxi(1, roundi(rr.size.y / 5.0))
@@ -992,7 +992,7 @@ func build_hub(r: Dictionary, berth: Dictionary):
 const ARM_WALL_X := [8.0, 13.3, 2.1, 20.1]       # columns 15 to 18 are the cargo bay's doorway
 const ARM_BOARD_X := [10.55, 13.5, 7.6, 20.1]     # each board after the first takes a wall's place
 const ARM_MID := 11.0
-const HEAD_AT := [Vector2(4.7, 5.0), Vector2(17.4, 5.3), Vector2(1.8, 3.9), Vector2(20.3, 5.3), Vector2(6.0, 7.0), Vector2(13.6, 7.0)]
+const HEAD_AT := [Vector2(4.7, 5.0), Vector2(17.4, 5.3), Vector2(1.8, 3.9), Vector2(20.3, 5.3), Vector2(6.0, 7.0), Vector2(13.6, 7.0), Vector2(20.7, 7.1)]
 var head_spots: Array = []      # [pos, order, giants.gd head]
 func build_hall(r: Dictionary):
 	arm_room = r
@@ -1303,11 +1303,11 @@ func draw_under():
 			under.draw_line(sp, sp - Vector2(10, 0), Color(1.0, 0.8, 0.5, 0.35), 1.0)
 
 ## The planet you orbit, itself, sliding slowly across under the glass.
-var obs_globe: ColorRect
+var obs_globes := {}                # glass floor -> what draws it there
 func _obs_world(rc: Rect2):
 	if g.planet_view == null:
 		return
-	if obs_globe == null:
+	if not obs_globes.has(rc):
 		var pane := Control.new()                # it stops at the edge of the glass
 		pane.clip_contents = true
 		pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1315,13 +1315,14 @@ func _obs_world(rc: Rect2):
 		pane.size = rc.size
 		pane.show_behind_parent = false
 		under.add_child(pane)
-		obs_globe = ColorRect.new()
+		var obs_globe := ColorRect.new()
 		obs_globe.material = g.planet_view.hd.material
 		obs_globe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pane.add_child(obs_globe)
+		obs_globes[rc] = obs_globe
 	var half := rc.size.x * 0.62
-	obs_globe.size = Vector2(half, half) * 2.0
-	obs_globe.position = Vector2(rc.size.x * 0.80 + sin(t * 0.03) * 10.0, rc.size.y * 1.62) - Vector2(half, half)
+	obs_globes[rc].size = Vector2(half, half) * 2.0
+	obs_globes[rc].position = Vector2(rc.size.x * 0.80 + sin(t * 0.03) * 10.0, rc.size.y * 1.62) - Vector2(half, half)
 
 ## v0.178 the cosy quarters of a hub base, v0.278 twice as wide: the
 ## kitchen, the dining table and a sofa facing the holo screen to the west, under the
@@ -1435,6 +1436,8 @@ func floor_tile(r: Dictionary, q: Vector2i):
 		slot = int(r.slot)
 	if key == "museum":
 		nm = hall(r).tile(lx, ly)
+		if nm == "":
+			return
 	elif nm == "vx_int_floor_dark" and wood_room(r):
 		nm = "vx_at_floor_wood"         # v0.184 the south wing's wooden boards
 	r.statics.append([nm if key == "museum" else Vary.tile(nm, q.x, q.y), p, 0.0, slot, 0.0, -10000.0 + p.y])
@@ -2196,7 +2199,6 @@ func lift_k() -> float:
 		return a * a
 	return 0.0
 
-## The base layout changed (planner): rebuild the scene in place.
 ## v0.183 the base has moved: you're in it at its new station, in the hub.
 func moved_home():
 	var host = g.get("exchange")
@@ -2206,6 +2208,7 @@ func moved_home():
 	g.travel(wi)
 	host._swap(host.BASE, {"wi": wi, "home": true, "label": "HOME BASE", "sub": ""})
 
+## The base layout changed (planner): rebuild the scene in place.
 func relayout():
 	var host = g.get("exchange")
 	if host != null and host.node == self:
@@ -2216,6 +2219,16 @@ func relayout():
 		if nn != null and nn.has_method("room_at") and nn.floor_at(p) and not nn.blocked(p, 6.0):
 			nn.player.p = p
 			nn.cam = p
+
+## The museum has a new expansion (museum_ui.gd): the curator shows you in.
+func museum_grown():
+	relayout()
+	var nn = g.exchange.node
+	if nn != null and nn != self and nn.museum != null:
+		var q: Vector2 = nn.museum.pl.stand
+		nn.player.p = nn.museum.at(q.x, q.y)
+		nn.player.seated = false
+		nn.cam = nn.player.p
 
 # ----------------------------------------------------------------- draw
 

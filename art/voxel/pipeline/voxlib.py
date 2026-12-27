@@ -1578,6 +1578,27 @@ BOOKS["oldram"] = [
 ]
 # seen into, on a limb: starry.gdshader
 NIGHT = {"om_night"}
+BOOKS["stag"] = [      # the giant stag (giant_stag.py): coat, clouds in it, a star, bone, its light, its spots
+    ("st_c0", "#141944", 0.03, 0), ("st_c1", "#1f266a", 0.03, 0), ("st_c2", "#2e3a8c", 0.03, 0), ("st_c3", "#3f51aa", 0.03, 0),
+    ("st_c4", "#5468c6", 0.03, 0), ("st_c5", "#6b82dc", 0.03, 0), ("st_c6", "#8699ec", 0.03, 0), ("st_c7", "#a7b0f6", 0.03, 0),
+    ("st_c8", "#cfc8ff", 0.03, 0), ("st_v0", "#2a2468", 0.06, 0), ("st_v1", "#3f378e", 0.06, 0), ("st_v2", "#5a4eb2", 0.06, 0),
+    ("st_v3", "#7a6acc", 0.06, 0), ("st_rose", "#7a52b0", 0.08, 0), ("st_star", "#eceaff", 0.9, 0), ("st_b0", "#5a5cb8", 0.06, 0),
+    ("st_b1", "#7f7cd6", 0.06, 0), ("st_b2", "#a99cec", 0.06, 0), ("st_b3", "#cfc0fb", 0.06, 0), ("st_b4", "#ece4ff", 0.06, 0),
+    ("st_g0", "#8090ec", 0.03, 0), ("st_g1", "#a2a2f4", 0.08, 0), ("st_g2", "#c2bafc", 0.15, 0), ("st_g3", "#ded4ff", 0.24, 0),
+    ("st_g4", "#f1eaff", 0.34, 0), ("st_g5", "#fcf8fc", 0.46, 0), ("st_g6", "#fffaf0", 0.62, 0), ("st_p0", "#6478dc", 0.05, 0),
+    ("st_p1", "#93a6f4", 0.16, 0), ("st_p2", "#cfd6ff", 0.42, 0), ("st_p3", "#fff9f0", 0.85, 0), ("st_eye", "#06060c", 0, 0),
+]
+BOOKS["meadow"] = [      # the flowers it lives among (stag_meadow.py)
+    ("mg1", "#2f6f8a", 0, 0), ("mg2", "#3d8a9c", 0, 0), ("mg3", "#2a5278", 0, 0), ("mg4", "#74b8c8", 0, 0),
+    ("mg5", "#35305a", 0, 0), ("ml1", "#fbf7ff", 0.26, 0), ("ml2", "#dccfff", 0.14, 0), ("ml3", "#9d86dc", 0, 0),
+    ("ml4", "#ffd98c", 0.55, 0), ("mr1", "#ff86bd", 0.12, 0), ("mr2", "#ea4f96", 0.03, 0), ("mr3", "#ffd3e4", 0.28, 0),
+    ("mr4", "#7e2a5c", 0, 0), ("mb1", "#7f9cf5", 0.1, 0), ("mb2", "#5671d8", 0, 0), ("mb3", "#c9dcff", 0.45, 0),
+    ("mv1", "#7a55c8", 0, 0), ("mv2", "#9f7ce6", 0, 0), ("mv3", "#5c3da2", 0, 0), ("mv4", "#c6aef6", 0.05, 0),
+    ("mw1", "#f7f4ec", 0.06, 0), ("mw2", "#d9d6e4", 0, 0), ("mw3", "#ffe9a8", 0.3, 0), ("ms1", "#e9e6ff", 0.25, 0),
+    ("ms2", "#b9b2e0", 0.08, 0),
+    ("mk1", "#5a4a78", 0, 0), ("mk2", "#443860", 0, 0), ("mk3", "#776596", 0, 0), ("mk4", "#2b2444", 0, 0),       # its old trees (stag_ground.py)
+    ("mk5", "#9c8cba", 0, 0), ("mk6", "#e0cdb8", 0, 0), ("mk7", "#b3949c", 0, 0),
+]
 BOOKS["pets"] = BOOKS.pop("pets")
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

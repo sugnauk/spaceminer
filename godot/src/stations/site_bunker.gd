@@ -275,13 +275,18 @@ static func _blow(s, c: Dictionary):
 	s.explode(p, true, BLAST_R, BLAST_DMG)
 	s.shake = maxf(float(s.shake), 1.0)
 	if c.get("lock") != null:
+		var lk: Rect2 = Rect2(c.lock.rects[0])
+		for rc in c.lock.rects:
+			lk = lk.merge(rc)
+		var way := Vector2(0, signf(lk.get_center().y - p.y)) if lk.size.x >= lk.size.y else Vector2(signf(lk.get_center().x - p.x), 0)
+		s.doorways.shock(lk.get_center(), way, maxf(lk.size.x, lk.size.y) * 0.5, STUN, p)
 		var n := 0
 		for e in s.enemies:
 			if e.dead or e.get("surrendered", false):
 				continue
 			if s.in_room(e.p, s.goal_room) or e.p.distance_to(p) < BLAST_R * 2.5:
-				e.stagger = STUN
-				e.shield_down = STUN
+				e.stagger = maxf(float(e.get("stagger", 0.0)), STUN)
+				e.shield_down = maxf(float(e.get("shield_down", 0.0)), STUN)
 				e.state = "fight"
 				n += 1
 		s.g.notify("Breach! The door's down%s" % (": they're stunned, go now" if n > 0 else ""), Color("#ffb347"))

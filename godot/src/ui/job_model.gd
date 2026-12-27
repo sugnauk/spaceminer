@@ -221,6 +221,8 @@ static func _foot(g, m: Dictionary) -> Dictionary:
 		if str(m.hunt.get("mode", "")) == "giant" and Hunts.hers(m) and not g.bhunts.knows(str(m.hunt.kind)):
 			return _thing("vx_gb_trophy_stand")
 		return _beast(m.hunt)
+	if g.leaders.is_one(m):
+		return {"model": "", "spec": BODY.merged({"you": true, "look": g.leaders.look(str(m.boss))}), "extra": []}
 	if g.ground.DEEP_TYPES.has(ty):
 		var d := _ship(g.ground.deep_model(m))
 		return d

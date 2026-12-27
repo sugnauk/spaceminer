@@ -188,7 +188,6 @@ const NIGHT_ODDS := {"bunker": 1.0, "camp": 0.5, "ore": 0.5, "cave": 0.4, "crash
 const WRECKERS := 0.4            # share of bandit jobs that turn out to be theirs
 const SITE_NAMES := ["Hollow Spoke", "Old Tether", "Saint Ash Relay", "Kilnworks 9", "Drift Chapel", "Mire Depot", "Coldlight Annex",
 	"Quarry Tower", "Pale Lantern", "Ferrous Rest", "Sable Yard", "Gantry Seven"]
-const BOSS_NAMES := ["Hob Carrow", "Sister Lark", "Old Pell", "Marrow Quint", "The Plumber", "Jory Sands"]
 
 var g
 var store_key := "ground"
@@ -335,7 +334,7 @@ func make_offer(illegal: bool, force := "") -> Dictionary:
 		m.desc = "The beam deck at %s is out of true. Walk the \"%s\" chamber, set its mirrors and cubes, and bring the beam home. Safe work, no one's shooting. Tidy pay at %d moves." % [site, str(ch.name), int(ch.par)]
 		return m
 	if ty == "bounty":
-		m["boss"] = BOSS_NAMES[rng.randi() % BOSS_NAMES.size()]
+		m["boss"] = g.leaders.pick(rng)
 		m.desc = "%s is hiding with %s in a cave hideout at %s. Take them down." % [m.boss, str(FOES[foe].name).to_lower(), site]
 	if ty == "assassin":
 		m["boss"] = FIXERS[rng.randi() % FIXERS.size()]
@@ -466,7 +465,7 @@ func surface_offer(at := -1, force := "") -> Dictionary:
 		"clear":
 			m.desc = str(td.desc) % [fname, str(site.name), body]
 		"bounty":
-			m["boss"] = BOSS_NAMES[rng.randi() % BOSS_NAMES.size()]
+			m["boss"] = g.leaders.pick(rng)
 			m.desc = str(td.desc) % [str(m.boss), fname.to_lower(), str(site.name), body]
 		_:
 			m.desc = str(td.desc) % [str(site.name), body, fname]
