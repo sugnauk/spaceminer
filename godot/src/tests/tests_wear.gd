@@ -199,9 +199,9 @@ func test_town_day():
 ## up with their owners, and can be petted.
 func test_pets():
 	var Pets = preload("res://src/onfoot/pets.gd")
-	for a in Pets.CATS.map(func(n): return [n, "cat"]) + [["dog_shep", "dog"], ["dog_guard", "dog"], ["dog_terrier", "terrier"], ["packer", "ox"], ["hen", "hen"], ["hen_v2", "hen"]]:
+	for a in Pets.CATS.map(func(n): return [n, "cat"]) + [["dog_shep", "dog"], ["dog_guard", "dog"], ["dog_terrier", "terrier"], ["packer", "ox"], ["hen", "hen"], ["hen_v2", "hen"], ["goat", "goat"], ["pig", "pig"], ["piglet", "piglet"], ["ferret", "ferret"], ["tortoise", "tortoise"]]:
 		var poses: Array = ["", "_w0", "_w1", "_w2", "_w3"] + Pets.REST["dog" if a[1] == "terrier" else a[1]].map(func(q): return q[0])
-		var gone := poses.filter(func(q): return not ResourceLoader.exists("res://assets/voxel/vx_pet_%s%s.png" % [a[0], q]))
+		var gone := poses.filter(func(q): return not ResourceLoader.exists("res://assets/voxel/vx_%s_%s%s.png" % ["pet" if ResourceLoader.exists("res://assets/voxel/vx_pet_%s.png" % a[0]) else "an", a[0], q]))
 		ok(gone.is_empty(), "%s has every pose it takes %s" % [a[0], gone])
 	g.S.play_time = 3.0 * Routines.HOUR
 	var only := OS.get_environment("PETS")           # PETS=concord: that place alone
@@ -226,7 +226,7 @@ func test_pets():
 		g.exchange._swap(g.exchange.DEN if at == "outlaw_port" else g.exchange.hall_scene(o), o)
 		var room = g.exchange.node
 		ok(room.pets != null, "the station at %s has animals" % at)
-		ok(room.pets.list.all(func(a): return str(a.kind) in ["cat", "dog", "terrier"]), "cats and dogs, no birds")
+		ok(room.pets.list.all(func(a): return str(a.kind) in ["cat", "dog", "terrier", "ferret", "tortoise"]), "no birds")
 		_pets(room, room.pets, func(p, r): return room.blocked(p, r), at)
 		g.exchange._unmount()
 
@@ -237,7 +237,7 @@ func _pets(sc, pets, wall: Callable, where: String):
 	for i in range(200):
 		pets.step(0.02)
 	print("%s: %d animals, %.3f ms a step" % [where, l.size(), (Time.get_ticks_usec() - t0) / 200000.0])
-	var free: Array = l.filter(func(a): return a.owner == null and a.kind != "hen")
+	var free: Array = l.filter(func(a): return a.owner == null and not a.kind in pets.YARD)
 	var moved := {}
 	var through := 0
 	var ups := 0

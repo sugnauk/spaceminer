@@ -39,7 +39,11 @@ const FEET := {
 	"antler": ["hoof", 0.62, 10.0, 3.0, 0.9], "loper": ["hoof", 0.7, 14.0, 3.0, 0.9], "woolback": ["hoof", 1.15, 12.0, 6.0, 1.15], "tapir": ["paw", 0.75, 10.0, 4.0, 1.0],
 	"hopper": ["hop", 0.85, 17.0, 0.0, 0.8], "lizard": ["dots", 0.8, 6.0, 0.0, 0.7], "crab": ["dots", 1.0, 5.0, 0.0, 0.6], "beetle": ["dots", 1.1, 5.0, 0.0, 0.8],
 	"waddler": ["toes", 0.6, 7.0, 3.0, 0.9], "bird": ["toes", 0.42, 5.0, 1.4, 0.7], "cat": ["paw", 0.4, 7.0, 1.6, 0.7], "dog": ["paw", 0.5, 9.0, 2.0, 0.8], "fox": ["paw", 0.45, 9.0, 1.3, 0.8],
+	"raccoon": ["paw", 0.42, 7.0, 2.0, 0.8], "squirrel": ["hop", 0.4, 9.0, 0.0, 0.6], "hedgehog": ["dots", 0.6, 4.0, 0.0, 0.6], "meerkat": ["paw", 0.34, 6.0, 1.3, 0.7], "tortoise": ["dots", 1.1, 5.0, 0.0, 0.9], "ibex": ["hoof", 0.6, 9.0, 2.8, 0.9],
+	"monkey": ["paw", 0.45, 8.0, 2.4, 0.8], "turtle": ["dots", 1.6, 7.0, 0.0, 0.9], "pangolin": ["dots", 1.0, 6.0, 0.0, 0.8], "salamander": ["dots", 0.8, 6.0, 0.0, 0.6], "pillbug": ["dots", 0.6, 4.0, 0.0, 0.5],
 	"stalker": ["paw", 0.9, 14.0, 3.6, 1.0], "ravager": ["claw", 1.5, 17.0, 8.0, 1.2], "burrower": ["claw", 1.3, 16.0, 7.0, 1.1], "rimeclaw": ["claw", 1.5, 18.0, 8.0, 1.2], "mirejaw": ["claw", 1.3, 15.0, 7.0, 1.1]}
+
+const KEPT := {"ox": "woolback", "hen": "bird", "cat": "cat", "goat": "ibex", "pig": "tapir", "piglet": "cat"}      # whose prints a kept animal leaves (onfoot/pets.gd)
 
 static var sheet: ImageTexture
 
@@ -121,7 +125,7 @@ func step(dt: float):
 	if s.pets != null:
 		for a in s.pets.list:
 			if s.visible_at(a.p, 40.0):
-				walk(a, a.p, "woolback" if a.kind == "ox" else "bird" if a.kind == "hen" else "cat" if a.kind == "cat" else "dog", 0.8 if a.kind == "ox" else 1.0)
+				walk(a, a.p, KEPT.get(a.kind, "dog"), 0.8 if a.kind == "ox" else 1.0)
 
 var mine := {}
 var suit := {}

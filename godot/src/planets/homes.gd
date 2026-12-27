@@ -21,11 +21,11 @@ const Biomes := preload("res://src/planets/biomes.gd")
 const Daylight := preload("res://src/planets/daylight.gd")
 const Routines := preload("res://src/stations/routines.gd")
 const Lively := preload("res://src/art/lively.gd")
-const LIVES := {"hopper": "burrow", "lizard": "burrow", "fox": "burrow", "beetle": "mound", "waddler": "nest", "stalker": "lair", "ravager": "lair", "rimeclaw": "lair"}
+const LIVES := {"meerkat": "burrow", "hopper": "burrow", "lizard": "burrow", "fox": "burrow", "beetle": "mound", "waddler": "nest", "stalker": "lair", "ravager": "lair", "rimeclaw": "lair"}
 const STONE := {"sand": "_sand", "ash": "_ash", "snow": "_snow"}      # as nature.py names them
 ## Clear ground it needs, world units; [shadow radius, how dark]; how far south of its middle the way in is.
 const PLACE := {"burrow": [24.0, 25.0, 0.55, 8.0], "mound": [18.0, 18.0, 0.8, 10.0], "nest": [14.0, 12.0, 0.4, 0.0], "lair": [50.0, 52.0, 0.9, 16.0]}
-const DIVES := ["hopper", "lizard", "fox"]
+const DIVES := ["hopper", "lizard", "fox", "meerkat"]
 const DIVE_R := 330.0            # it makes for its hole from this far
 const SHY_R := 150.0             # ... and stays in it while you are this near
 const HOURS := {"fox": [[4.5, 8.0], [17.5, 23.0]], "hopper": [[4.0, 10.5], [16.0, 22.5]], "lizard": [[7.0, 20.0]]}

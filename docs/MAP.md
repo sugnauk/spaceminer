@@ -19,6 +19,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `nature` (trees, bushes, boulders, ore)
 - `flora` (plants of every biome, city planting)
 - `fauna` (animals)
+- `small_animals` (`vx_an_*`: the 19 small peaceful animals of every place, a pig's wallow, and the dead of cats, dogs, hens and birds)
 - `burrows` (`vx_bu_*`: where the wild animals live: burrows, clay mounds, nests, lairs of rock)
 - `terrain` (landing-zone buildings)
 - `city_depth` (street depth)
@@ -64,9 +65,9 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `war_raid` (nerve knots, the hatch into a war base)
 - `sixth_ship` (Act 3: the Oruun ship in the Broodcrown, its roots, lane spires; the ship herself is five lengths drawn as one, `slabs()`)
 - `line_stations` (the old freight line's stations from space, shut and open) + `line_decks` (aboard them: forge, cranes, presses, the line's board, `vx_lw_*`)
-- `dens` (the criminal bases from space) + `lair_decks` (aboard them: vats, stills, drying racks, the boss's table; the hall kit in rust and soot, `_den`) + `lair_yard` (Splitrock: half-cut ships, parts, paint bays, the mooring a job steals from) + `lair_club` (the Last Call: pool, chandelier, piano, the pit's gate, seats and blocks, the bank vault) + `back_room` (couch, speakers, mattress, burning drum)
+- `dens` (the criminal bases from space) + `lair_decks` (aboard them: vats, stills, drying racks, the boss's table; the hall kit in rust and soot, `_den`) + `lair_yard` (Splitrock: half-cut ships, parts, paint bays, the mooring a job steals from) + `lair_club` (the Last Call: pool, chandelier, piano, the pit's gate, seats and blocks, the bank vault) + `back_room` (couch, speakers, mattress, burning drum) + `lair_kit` (what all of them are drawn with, in half-size blocks: quick Model, worn iron, chains, rivets, small letters)
 - `mother_decks` + `mother_hive` + `mother_cuts` (aboard them, in half-size blocks: Concord and Rustbanner furniture `vx_md_*`; the Vharr's `vx_hh_md_*`; the hull round the decks)
-- `deck_kit` (old coarse helpers the lair, line and war raid kits still build on)
+- `deck_kit` (old coarse helpers the line and war raid kits still build on)
 - `low_cover` (sandbags, transit cases, timber and ore boxes low enough to vault; `site_furnish.gd low()` puts them in)
 - `gates`
 - `shield_pylon`
@@ -204,6 +205,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `bay_shot.gd` for a dock's loading bay: its cargo lift up, sinking, down, with your cargo, and the rescue desk
 - `town_sheet.gd` for the outposts' plans as flat maps
 - `battle_paths.gd` + `battle_paths.py` for where every ship of a fleet battle flies: measured and drawn from above, headless
+- `battlefield_shot.gd` for a fleet battle in each kind of battlefield
 - `plan_shot.gd` for the capitals' street plans from the air, headless, and what doesn't fit in them
 - `wonder_sheet.gd` for the great pieces of each place
 - `card_shot.gd` for Broadside: a match, its pages, its tables (in stations, bases, ships); `broadside_sim.gd` plays it against itself many times and prints the balance; `broadside_ships.gd` photographs every ship for its card, each from its own angle (`POSES`, `OWN`); `tools/broadside_places.py` paints the places behind them, `tools/broadside_pack.py` packs both for the game
@@ -319,6 +321,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - galaxy_map
 - galaxy_events → `gevents`
 - fleet_battle → `battle` (sieges as fleet battles)
+- battlefields → `bfields` (where fleet battles are fought: asteroid fields, ship graveyards, storm clouds and mixes)
+- battle_moves → `bmoves` (how the ships of a fleet battle fly: chases, strafing runs, broadsides, heavy shells)
 - battle_goals → `bgoals` (their objectives, capital duel)
 - titans (giant warships of a full siege: parts to shoot off, trench run; wreck fields and cover; models `art/voxel/pipeline/titans.py`)
 - motherships → `mothers` (each war faction's mothership and asteroid war base: where they stand, docking, hostile guns; models `motherships.py`, `warbases.py`)
@@ -521,6 +525,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - biomes (what grows and lives where)
 - flora (planting, how plants are drawn)
 - wildlife (herds, birds, fish)
+- quiet_life → `fauna.quiet` (the small peaceful animals of each country and city: roll up, climb trees, swim, wade, stand on boulders)
 - homes → `fauna.homes` (the wild animals' dens and the hours they keep; foxes, bats)
 - tracks → `scene.tracks` (footprints of everybody, the animals' worn paths)
 - daylight → `scene.hours` in wild country (morning, evening and night light; outposts use it too)
@@ -565,7 +570,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - street_dealer → `scene.dealer` (a city's drug dealer, their coat, their customers, the lookout, and the guards who watch the corner)
 - city_day → `scene.day` (a city's hours: keepers, dock hands, full bars, shoppers, cleaners, guards)
 - town_day → `scene.day` at an outpost (what people do there by the hour, its dusk and night)
-- town_pets → `scene.pets` in cities and at outposts (dogs with owners, cats, pack oxen, hens)
+- town_pets → `scene.pets` in cities and at outposts (dogs with owners, cats, pack oxen, hens, goats on the crates, pigs in their mud)
 - street_play → `scene.fun` (music, cards, painters, repairs in cities and outposts, and a city's children; base class `onfoot/pastimes.gd`)
 - city_company → `scene.mingle` (people who stop to talk in the streets)
 - lair_gen (the walled ground of the three bosses fought on planets)
@@ -836,7 +841,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - landing_gear (each maker's legs, clamps and jets fitted to any hull)
 - ship_moves → `ship.moves` (what moves inside a ship besides her ramp and doors: cupboards, screens, seats, fans, machines; table `godot/ship_moves.json`)
 - room_moves → `room.moves`, `scene.moves` (what moves in rooms and streets: vending machines, lockers, kitchens, stalls, dishes, drills; table `godot/room_moves.json`)
-- station_pets → `room.pets` (station cats on counters and crates, dogs at heel; base class `onfoot/pets.gd`)
+- station_pets → `room.pets` (station cats on counters and crates, dogs at heel, ferrets, tortoises; base class `onfoot/pets.gd`)
 - station_pastimes → `room.fun` (the same on station decks; base class `onfoot/pastimes.gd`)
 - gangway → `ship.way` (a ship's ramp or stairs unfolding, and her inner doors: when they open, what they block) + gangway_kits (`KITS` and `IN`: how each maker's parts move)
 - thrusters (small steering jets that fire the way a ship is really pushed)

@@ -75,7 +75,7 @@ func _process(_dt: float) -> bool:
 		rows.append(row)
 	if t >= float(arg(1, "60")) or e.get("done", false):
 		var f := FileAccess.open(arg(0, "/tmp/paths.json"), FileAccess.WRITE)
-		f.store_string(JSON.stringify({"dt": 0.25, "info": info, "rows": rows, "station": [-e.p.x, -e.p.y]}))
+		f.store_string(JSON.stringify({"dt": 0.25, "info": info, "rows": rows, "station": [-e.p.x, -e.p.y], "left": [g.battle.frac(e, "vharr"), g.battle.frac(e, "concord")], "stats": g.bmoves.stats if g.get("bmoves") != null else {}}))
 		f.close()
 		quit()
 		return true
