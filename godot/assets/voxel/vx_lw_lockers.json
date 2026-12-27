@@ -1,11 +1,39 @@
 {
  "name": "vx_lw_lockers",
  "voxel": 1.5,
- "w": 94,
- "h": 26,
+ "w": 130,
+ "h": 34,
  "pad": 1,
- "depth": 50,
+ "depth": 104,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_lw_lockers",
+   -19.5,
+   -2.25,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_lw_lockers_c1",
+   46.875,
+   -1.5,
+   0.0,
+   0.0005
+  ],
+  [
+   "vx_lw_lockers_c2",
+   31.125,
+   14.625,
+   3.75,
+   0.001
+  ]
+ ],
+ "whole": [
+  182,
+  54
+ ]
 }
