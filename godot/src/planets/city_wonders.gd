@@ -61,7 +61,7 @@ static func city(m: Dictionary, ar: Array, W: int, site: Dictionary):
 			if row.size() > 3:
 				a.to = (Vector2(r.position) + row[3]) * T
 			else:                            # no giant advert near it: two big things side by side spoil both
-				m.giants = (m.get("giants", []) as Array).filter(func(q): return absf(q.p.x - a.p.x) > 40.0 * T)
+				m.giants = (m.get("giants", []) as Array).filter(func(q): return (q.p as Vector2).distance_to(a.p) > 40.0 * T)
 		else:
 			var size: Vector2i = Vector2i(((Wonders.KINDS[row[0]].room as Vector2) / T).ceil())
 			var q := _spot(m, full, W, Vector2i(at), size, r)
