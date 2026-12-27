@@ -101,26 +101,24 @@ def gantry(m, x0, x1, y0, y1, z0, z1, step=14, w=3.0):
 # ================================================================ The Works
 
 
-def melt(m, d, a, r, z, seed=4, holes=70):
-    """A bath of metal: plates of crust with the light coming up between
-    them, thick at the wall and nearly gone in the middle."""
+def melt(m, r, seed=4):
+    """A bath of metal, white hot, with islands of crust adrift on it and more
+    of it along the wall. Angus prefers this to plates with cracks between."""
     X, Y = m.xy()
+    d, a = np.hypot(X, Y * 1.14), np.arctan2(Y, X)
     rnd = random.Random(seed)
-    pts = [(rnd.uniform(-r, r), rnd.uniform(-r, r)) for _ in range(holes)]
-    ds = np.stack([np.hypot(X - x, (Y - y) * 1.14) for x, y in pts])
-    two = np.sort(ds, axis=0)[:2]
-    edge = (two[1] - two[0]) / 2                               # how far to the next plate
-    n = F.noise3((m.sx, m.sy, 2), 34, seed)[:, :, 0]
-    q = d / r + (n - 0.5) * 0.9                                # 0 in the middle, 1 at the wall
+    n = np.zeros_like(d)
+    for _ in range(26):
+        q, w = rnd.uniform(0, math.tau), rnd.uniform(10, r - 3)
+        n += 1.5 * np.exp(-(((X - w * math.cos(q)) / rnd.uniform(3, 9)) ** 2 + ((Y - w * math.sin(q) / 1.14) / rnd.uniform(3, 6)) ** 2))
     pot = d <= r
-    m.col(pot, z, z + 0.5, "liq_lava")
-    m.col(pot, z + 0.5, z + 1, "furnace")
-    m.col(pot & (q < 0.5), z + 0.5, z + 1, "molten")
-    crust = pot & (edge > 0.35 + 2.6 * np.clip(0.72 - q, 0, 1))
-    m.col(crust, z + 1, z + 1.5, "ember")
-    m.col(crust & (q > 0.62) & (edge > 1.1), z + 1, z + 1.5, "red_dark")
-    m.col(crust & (q > 0.62) & (edge > 1.1), z + 1.5, z + 2, "red_dark")
-    m.col(crust & (q > 0.95) & (edge > 1.6), z + 1, z + 2, "soot")
+    m.col(pot, 1, 2, "liq_lava")
+    m.col(pot, 2, 3, "furnace")
+    m.col(pot & (n < 0.1), 2, 3, "molten")
+    m.col(pot & (n > 0.62), 3, 4, "ember")
+    m.col(pot & (n > 1.1), 3, 4, "red_dark")
+    m.col(pot & (d > r - 4 + 1.6 * np.sin(a * 9)), 3, 4, "ember")
+    m.col(pot & (d > r - 2), 3, 4, "red_dark")
 
 
 def forge():
@@ -155,11 +153,8 @@ def forge():
     m.col(ring(d, 43, 52) & ticks(a, 60, 0.09), 17, 17.5, "soot")
     m.col(ring(d, 47.2, 47.8), 17, 17.5, "soot")
     m.col(ring(d, 43, 46), 17, 17.5, "ter_scorch")
-    m.col(ring(d, 43, 44.2), 10, 17, "ember")                                # and the inside of it glows
-    m.col(ring(d, 43, 44.2) & ticks(a, 60, 0.09), 10, 17, "red_dark")
-    m.col(ring(d, 43, 44.2), 1, 10, "red_dark")
     m.col(d < 43, 0, 30, 0)
-    melt(m, d, a, 43, 1)
+    melt(m, 43)
     m.col(ring(d, 65.2, 67), 9.5, 11, PIPE)                                  # the gas main, right round
     for i in range(24):
         x, y = at(i * TAU / 24, 66)
