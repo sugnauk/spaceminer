@@ -16,6 +16,8 @@ ON, OFF = "process/fix_alpha_border=true", "process/fix_alpha_border=false"
 
 n = 0
 for path in glob.glob(os.path.join(HERE, "vx_*.png.import")):
+    if path.endswith("_vol.png.import"):
+        continue               # the rocks: only read by tools/bake_volumes.gd, never shipped
     with open(path) as f:
         text = f.read()
     if ON in text:
