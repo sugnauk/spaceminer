@@ -647,10 +647,32 @@ CAT_POSES = {**WALKS, "_s": "sit", "_g": "wash", "_l": "loaf", "_z": "curl", "_t
 DOG_POSES = {**WALKS, "_s": "sit", "_l": "lie", "_z": "curl", "_e": "nose"}
 
 
-def snug(m):
+def dead(m, left):
+    """The same animal dead, collar and all: rolled onto its side as fauna.py
+    lying() has it (left: the other one, for a head to the west)."""
+    worn = {k: np.array(band(m, k)) for k in COLLARS}
+    k = np.concatenate([np.argwhere(m.g > 0)] + [q[:, :3] for q in worn.values()])
+    lo, hi = k.min(0), k.max(0) + 1
+    size = (hi - lo)[[0, 2, 1]]
+    out = V.Model(*(int(n + 6) // 2 for n in size))
+    off = np.array([(out.g.shape[0] - size[0]) // 2, (out.g.shape[1] - size[1]) // 2, 0])
+
+    def laid(q):
+        q = (q - lo)[:, [0, 2, 1]]
+        if not left:
+            q[:, 1] = size[1] - 1 - q[:, 1]
+        return q + off
+    at = np.argwhere(m.g > 0)
+    out.g[tuple(laid(at).T)] = m.g[tuple(at.T)]
+    out.g[out.g == SPECIAL["eye"]] = SPECIAL["shut"]
+    out.extra, out.book = m.extra, m.book
+    return out, {n: np.column_stack([laid(q[:, :3]), q[:, 3]]).tolist() for n, q in worn.items()}
+
+
+def snug(m, worn=None):
     """The model in the smallest box round its middle, with its collars' cells
     written small: x, y, z and which of the two, a byte each."""
-    worn = {k: band(m, k) for k in COLLARS}
+    worn = worn or {k: band(m, k) for k in COLLARS}
     k = np.concatenate([np.argwhere(m.g > 0)] + [np.array(q)[:, :3] for q in worn.values()])
     c = np.array(m.g.shape[:2]) // 2
     hx, hy = (int(max(c[i] - k[:, i].min(), k[:, i].max() + 1 - c[i])) for i in (0, 1))
@@ -686,6 +708,8 @@ def main():
             block(b)
             for end, pose in poses.items():
                 snug(make(pose, b)).export("vx_own_" + b + end, **kw)
+            for end in ("_d", "_d2"):
+                snug(*dead(make("stand", b), end == "_d2")).export("vx_own_" + b + end, **kw)
             print(b)
     if not args or "bed" in args:
         for kind, sizes in BEDS.items():

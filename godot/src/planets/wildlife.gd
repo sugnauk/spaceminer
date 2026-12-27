@@ -13,7 +13,9 @@ extends RefCounted
 ##
 ## Where they live and the hours they keep: homes.gd.
 ##
-## Models: art/voxel/pipeline/fauna.py: vx_an_<name> standing, _e head down, _r lying,
+## The small peaceful ones of each country and city: quiet_life.gd.
+##
+## Models: art/voxel/pipeline/fauna.py, small_animals.py: vx_an_<name> standing, _e head down, _r lying,
 ## _w0.._w3 walking or flapping, _g gliding, _d dead.
 
 const Gen := preload("res://src/planets/surface_gen.gd")
@@ -21,6 +23,7 @@ const Lively := preload("res://src/art/lively.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const HerdLife := preload("res://src/planets/herd_life.gd")
 const Homes := preload("res://src/planets/homes.gd")
+const Quiet := preload("res://src/planets/quiet_life.gd")
 const T := 24.0
 ## walk and run speed (world units a second), how close you get before it
 ## bolts, world units a walk frame, shadow radius, hop height, body radius
@@ -33,9 +36,20 @@ const SPEC := {
 	"stalker": [26.0, 142.0, 0.0, 7.0, 13.0, 0.0, 8.0], "ravager": [18.0, 116.0, 0.0, 7.0, 20.0, 0.0, 13.0],
 	"burrower": [16.0, 118.0, 0.0, 6.0, 17.0, 0.0, 12.0], "rimeclaw": [20.0, 120.0, 0.0, 8.0, 19.0, 0.0, 13.0], "mirejaw": [14.0, 106.0, 0.0, 7.0, 18.0, 0.0, 12.0],
 	"razorwing": [60.0, 160.0, 0.0, 9.0, 24.0, 0.0, 12.0],
-	"bird": [9.0, 9.0, 72.0, 2.5, 5.4, 0.0, 3.0]}
+	"bird": [9.0, 9.0, 72.0, 2.5, 5.4, 0.0, 3.0],
+	"raccoon": [19.0, 92.0, 52.0, 4.2, 7.0, 0.0, 4.0], "squirrel": [34.0, 130.0, 68.0, 3.6, 4.5, 3.0, 3.0], "hedgehog": [9.0, 14.0, 56.0, 1.8, 5.0, 0.0, 3.0],
+	"meerkat": [24.0, 125.0, 105.0, 3.2, 4.5, 0.0, 3.0], "tortoise": [4.0, 4.0, 46.0, 2.2, 8.0, 0.0, 5.0], "ibex": [20.0, 135.0, 125.0, 6.0, 12.0, 0.0, 7.0],
+	"monkey": [22.0, 118.0, 92.0, 4.6, 7.0, 0.0, 4.0], "turtle": [6.0, 11.0, 40.0, 4.0, 11.0, 0.0, 7.0], "pangolin": [11.0, 20.0, 66.0, 3.4, 9.0, 0.0, 5.0],
+	"salamander": [13.0, 62.0, 52.0, 3.6, 7.0, 0.0, 4.0], "pillbug": [8.0, 12.0, 52.0, 1.6, 6.0, 0.0, 4.0], "capybara": [7.0, 32.0, 60.0, 4.0, 0.0, 0.0, 8.0],
+	"otter": [22.0, 78.0, 80.0, 4.0, 0.0, 0.0, 4.0], "duck": [11.0, 46.0, 62.0, 2.0, 0.0, 0.0, 3.0], "heron": [10.0, 10.0, 105.0, 5.6, 7.0, 0.0, 4.0], "flamingo": [9.0, 9.0, 110.0, 5.6, 7.0, 0.0, 4.0],
+	# kept by people (onfoot/pets.gd moves them)
+	"terrier": [30.0, 100.0, 0.0, 2.8, 5.0, 0.0, 5.0], "ox": [21.0, 60.0, 0.0, 7.0, 17.0, 0.0, 12.0], "hen": [12.0, 62.0, 0.0, 1.6, 4.0, 0.0, 3.0],
+	"goat": [20.0, 90.0, 0.0, 5.0, 11.0, 0.0, 7.0], "pig": [13.0, 58.0, 0.0, 4.0, 11.0, 0.0, 7.0], "piglet": [18.0, 70.0, 0.0, 2.4, 6.0, 0.0, 4.0]}
 ## Drawn this big (1 = as modelled).
-const SIZE := {"beetle": 0.62, "frog": 0.6, "crab": 0.62, "waddler": 0.7, "lizard": 0.8, "snail": 0.7, "bird": 0.6, "hopper": 0.85, "moth": 0.7, "jelly": 0.85, "fish": 0.75}
+const SIZE := {"beetle": 0.62, "frog": 0.6, "crab": 0.62, "waddler": 0.7, "lizard": 0.8, "snail": 0.7, "bird": 0.6, "hopper": 0.85, "moth": 0.7, "jelly": 0.85, "fish": 0.75,
+	"raccoon": 0.72, "squirrel": 0.6, "hedgehog": 0.6, "meerkat": 0.7, "tortoise": 0.8, "ibex": 0.92, "monkey": 0.76, "turtle": 0.85, "pangolin": 0.8, "salamander": 0.7, "pillbug": 0.72,
+	"capybara": 0.85, "otter": 0.74, "duck": 0.66, "heron": 0.8, "flamingo": 0.82}
+const FLIERS := ["bird", "heron", "flamingo"]
 const PLUMAGE := ["", "_v2", "_v3"]
 const ROAM := 110.0              # how far a herd strays from home
 const KEEP := 260.0              # simulated this far outside the view
@@ -56,6 +70,7 @@ var shots := 0
 var hunt = null                  # hunting.gd, null where weapons are locked
 var life = null                  # herd_life.gd, with it
 var homes = null                 # homes.gd, wherever there is open country
+var quiet = null                 # quiet_life.gd: the small peaceful ones
 
 ## stocked = false: a den aboard a station brings its own (stations/site_beasts.gd).
 func _init(scene, stocked := true):
@@ -66,11 +81,13 @@ func _init(scene, stocked := true):
 	rng.seed = int(sc.site.get("seed", 1)) ^ 0x51f3
 	if str(sc.map.kind) == "city":
 		_city()
+		quiet = Quiet.new(self)
 	else:
 		_country()
 		if not sc.nofire:
 			hunt = Hunting.new(self)
 			life = HerdLife.new(self)
+		quiet = Quiet.new(self)
 		if sc.get("solids") != null:
 			homes = Homes.new(self)
 
@@ -180,6 +197,17 @@ func _ok(p: Vector2, r: float) -> bool:
 			return false
 	return p.y > (Gen.RIDGE + 2) * T and sc.map.ramp[i] == 0 and not sc.blocked(p, r) and sc.step_ok(p, p, r)
 
+## Where a body comes to lie: here, or the nearest ground you can get to.
+func shore(p: Vector2) -> Vector2:
+	if _ok(p, 4.0):
+		return p
+	for k in range(1, 14):
+		for i in range(10):
+			var q := p + Vector2.from_angle(TAU * i / 10.0) * 14.0 * k
+			if _ok(q, 6.0):
+				return q
+	return p
+
 ## Open ground this far from where you land.
 func _spot(clear: float) -> Vector2:
 	var y1 := 45.0 if str(sc.map.get("district", "")) == "port" and str(sc.map.kind) == "city" else Gen.H - 5.0
@@ -195,6 +223,10 @@ func step(dt: float):
 	if dt <= 0.0 or sc.get("calm"):
 		return
 	threats.clear()
+	if hunt == null and not sc.nofire and str(sc.map.kind) == "city":      # weapons are free in the street
+		hunt = Hunting.new(self, false)
+		for a in beasts:
+			hunt.arm(a)
 	if sc.get("pfly") != null:
 		threats.append([sc.ship_pad.c, 150.0])
 	elif not sc.dead:
@@ -215,7 +247,7 @@ func step(dt: float):
 	if homes != null:
 		homes.tick_on(dt)
 	for a in beasts:
-		if sc.visible_at(a.p, KEEP) and (hunt == null or not hunt.step(a, minf(dt, 0.1))) and (homes == null or not homes.step(a, minf(dt, 0.1))) and (life == null or not life.step(a, minf(dt, 0.1))):
+		if sc.visible_at(a.p, KEEP) and (hunt == null or not hunt.step(a, minf(dt, 0.1))) and (homes == null or not homes.step(a, minf(dt, 0.1))) and (quiet == null or not quiet.step(a, minf(dt, 0.1))) and (life == null or not life.step(a, minf(dt, 0.1))):
 			_step(a, minf(dt, 0.1))
 
 func _scare(a: Dictionary, reach: float) -> Vector2:
@@ -319,6 +351,9 @@ func _still() -> bool:
 func frame(a: Dictionary) -> String:
 	if a.has("fr"):
 		return a.nm + a.fr               # its own move (beasts.gd)
+	var q = quiet.pose(a) if quiet != null and a.fly <= 0.0 else null
+	if q != null:
+		return a.nm + q
 	if a.fly > 0.0:
 		var lands: bool = a.fly < 2.6                    # up and down on the beat, wings out in between
 		return "vx_an_fly_" + str(a.nm).trim_prefix("vx_an_") + _beat(a.wing, a.fly > 1.0 if lands else a.z > CEILING * 0.75 and fposmod(a.wing, 28.0) > 14.0)
@@ -384,6 +419,23 @@ func draw(v):
 			if sc.visible_at(p - Vector2(0, 190.0 * v.view_tan), 40.0):
 				var beat: float = sc.t * 6.0 + i * 5.3
 				v.put(flock.nm + _beat(beat, fposmod(beat, 20.0) > 12.0), p, 0.0, 0.64, Color(0, 0, 0, 1), 190.0 + sin(sc.t + i) * 5.0, p.y + 400.0)
+
+## Moths, jellies, bats and fish have no health: whatever touches one kills it.
+## p to q: a shot; r: how wide, or the reach of a blast at p.
+func swat(p: Vector2, q: Vector2, r: float):
+	var tan_v: float = sc.vox.view_tan
+	var hit := func(at: Vector2, z: float) -> bool:
+		var c := at - Vector2(0, maxf(0.0, z - sc.GUN_H) * tan_v)
+		if Geometry2D.get_closest_point_to_segment(c, p, q).distance_squared_to(c) > r * r:
+			return false
+		sc.acts.smoke(at - Vector2(0, z * tan_v), 2.0, 0.4, true)
+		return true
+	if not _still():
+		drift = drift.filter(func(d): return not (sc.visible_at(d.p, 90.0) and hit.call(_at(d)[0], float(_at(d)[1]))))
+		if homes != null and homes._up() > 0:
+			homes.bats = homes.bats.filter(func(b): return not hit.call(homes._bat(b, sc.t), float(b[2])))
+	if p == q:                                       # only a blast reaches under water
+		fish = fish.filter(func(f): return not hit.call(_swim(f)[0], 0.0))
 
 ## The pose asked for, or the one last seen while it loads.
 func _ready(v, nm: String, a: Dictionary) -> String:

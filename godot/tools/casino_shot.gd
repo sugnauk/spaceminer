@@ -3,7 +3,8 @@ extends SceneTree
 ##   xvfb-run godot --path godot --fixed-fps 60 -s res://tools/casino_shot.gd -- out_dir stop ...
 ## stop: x:y[:zoom] stands you on that tile of its deck; "out" is the whole
 ## place from space, with the star behind it. HOUR=23 sets the stations' clock,
-## DEN=kitchens (split, liner) goes to that criminal base instead.
+## DEN=kitchens (split, liner) goes to that criminal base instead. GALA=1 makes
+## it gala night.
 
 const Voxel := preload("res://src/art/voxel.gd")
 const DECK := "res://src/stations/casino_deck.tscn"
@@ -40,6 +41,8 @@ func _process(_dt: float) -> bool:
 		g.S.credits = 250000.0
 		if OS.get_environment("HOUR") != "":
 			g.S.play_time = fposmod(float(OS.get_environment("HOUR")) - g.routines.FIRST, 24.0) * g.routines.HOUR
+		if OS.get_environment("GALA") != "":
+			g.S.play_time = fposmod(float(g.S.play_time), 1440.0) + 1440.0 * g.casino.night.GALA
 		var den := OS.get_environment("DEN")
 		g.exchange._swap(DECK if den == "" else g.exchange.LAIR, {"wi": int(g.S.current)} if den == "" else g.dens.dock_opts(den))
 	if frame < 100 or g.exchange.busy() or g.exchange.node == null:

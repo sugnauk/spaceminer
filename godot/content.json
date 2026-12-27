@@ -12838,8 +12838,8 @@
   {
    "key": "guide_roll",
    "cat": "guide",
-   "title": "Rolling",
-   "text": "On foot, a dodge roll carries you out of the way and nothing can touch you for the first part of it. It costs stamina. Set off just as a blow lands for a clean roll, which pays some back and gives your next shots an edge. Heavy armour rolls shorter and knocks people over.",
+   "title": "Sliding",
+   "text": "You can slide anywhere on foot, and where nobody is after you it costs nothing. In a fight it spends stamina, and nothing can touch you for the first part of it. Set off just as a blow lands for a clean slide, which pays some back and gives your next shots an edge. Heavy armour slides shorter and knocks people over.",
    "hint": "Go on foot somewhere dangerous."
   },
   {
@@ -23963,7 +23963,7 @@
       [
        "merriweather",
        "Pale Reach",
-       "When it crouches, roll. My husband used to say that. He was right every time but one."
+       "When it crouches, slide. My husband used to say that. He was right every time but one."
       ]
      ],
      "done": [

@@ -2373,7 +2373,7 @@ func test_stamina(room):
 	room.player.roll_cd = 0.0
 	room.player.roll = 0.0
 	room.roll()
-	ok(absf(float(room.player.stam) - (cap - p.ROLL_STAMINA)) < 0.01, "a dodge roll spends stamina")
+	ok(absf(float(room.player.stam) - (cap - p.ROLL_STAMINA)) < 0.01, "a slide in a fight spends stamina")
 	room.give_dodge(500.0)
 	ok(is_equal_approx(float(room.player.stam), cap), "stamina given back stops at the top")
 	room.player.roll = 0.0

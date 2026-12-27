@@ -21,6 +21,8 @@ Wine and navy, brass and warm lamps, the same make as the games tables
 | vx_cas_drop_0..3, vx_cas_wall_0..3 | panelling: the face of a step, the outer wall |
 | vx_cas_kerb, vx_cas_rail (and _side), vx_cas_stairs | the edge of the floor, the rails, a flight |
 | vx_cas_booth, vx_cas_planter, vx_cas_house | a booth, a palm, the house's Broadside table |
+| vx_cas_edge_N | marble with its carpet edges dressed, N the sides and corners |
+| vx_cas_gala_string, vx_cas_gala_banner | what goes up on gala night |
 | vx_cas_reel_home | the reels to take home (stations/decor.gd) |
 | vx_cas_carpet_0..3, vx_cas_marble, vx_cas_runner | floor tiles |
 """
@@ -646,7 +648,89 @@ def tile(kind):
     return m
 
 
-MODELS = {"vx_cas_orbit": (orbit, 3), "vx_cas_bets": (bets, 0), "vx_cas_redline": (redline, 0), "vx_cas_redline_mine": (lambda: redline(True), 0), "vx_cas_dice": (dice, 0), "vx_cas_dice_mine": (lambda: dice(True), 0), "vx_cas_cloth": (cloth, 0), "vx_cas_cage": (cage, 2),
+# the sides and corners of a marble tile that lie against carpet (casino_plans.gd _edges): north is +y
+SIDES = {1: (0, 1), 2: (1, 0), 4: (0, -1), 8: (-1, 0)}
+CORNERS = {16: (1, 1), 32: (1, -1), 64: (-1, -1), 128: (-1, 1)}
+
+
+def edged(mask):
+    """A marble tile with its carpet edges dressed."""
+    m = tile(4)
+    x, y, z = grid(m)
+    top = (z >= 1) & (z < 1.5)
+    d = np.full(x.shape, 99.0)                                # how far in from the carpet
+    for bit, (dx, dy) in SIDES.items():
+        if mask & bit:
+            d = np.minimum(d, 8 - (x * dx + y * dy))
+    for bit, (dx, dy) in CORNERS.items():
+        if mask & bit:
+            d = np.minimum(d, np.maximum(8 - x * dx, 8 - y * dy))
+    m.fill(top & (d < 3.5), "umbra_black")                    # a brass band and a dark one inside it
+    m.fill(top & (d < 1.5), "gold2")
+    m.fill(top & (d >= 3.5) & (d < 4), "gold2")
+    return m
+
+
+def edge_masks():
+    out = []
+    for s in range(16):
+        free = [c for c, (dx, dy) in CORNERS.items() if not any(s & b for b, (sx, sy) in SIDES.items() if (sx and sx == dx) or (sy and sy == dy))]
+        for k in range(1 << len(free)):
+            mask = s + sum(c for i, c in enumerate(free) if k >> i & 1)
+            if mask:
+                out.append(mask)
+    return out
+
+
+def gala_string():
+    """Gala night: two brass posts, a sagging wire of warm bulbs and pennants
+    between them, high enough to walk under."""
+    m = new(72, 8, 52)
+    x, y, z = grid(m)
+    for s in (-1, 1):
+        d = np.hypot(x - s * 32, y)
+        m.fill((d < 3.6) & (z < 2), "gold2")
+        m.fill((d < 1.1) & (z < 46), "gold")
+        m.fill((d < 2) & (np.abs(z - 24) < 0.8), "gold2")
+        ball(m, (s * 32, 0, 48), 2.6, "lamp_amber")
+    for top, sag in ((45.0, 7.0), (41.0, 12.0)):
+        at = [(q, 0, top - sag * (1 - (q / 32.0) ** 2)) for q in range(-32, 33, 4)]
+        tube(m, at, 0.5, "gold2", 0.5)
+    for i in range(9):                                    # the bulbs, on the upper wire
+        q = -28 + i * 7.0
+        h = 45.0 - 7.0 * (1 - (q / 32.0) ** 2)
+        ball(m, (q, 0, h - 1.8), 1.7, ("lamp_amber", "ivory", "red")[i % 3])
+    for i in range(8):                                    # the pennants, on the lower one
+        q = -24.5 + i * 7.0
+        h = 41.0 - 12.0 * (1 - (q / 32.0) ** 2)
+        dz = h - z
+        cloth = (np.abs(y) < 0.6) & (dz > 0) & (dz < 7) & (np.abs(x - q) < 2.6 * (1 - dz / 8.0))
+        m.fill(cloth, "red" if i % 2 == 0 else "corv_navy2")
+        m.fill(cloth & (dz < 1.2), "gold")
+    return m
+
+
+def gala_banner():
+    """Gala night: a wine red banner on a brass stand, the house's star on it."""
+    m = new(22, 12, 60)
+    x, y, z = grid(m)
+    foot(m, 5, 0)
+    m.fill((np.hypot(x, y) < 0.9) & (z < 56), "gold2")
+    m.fill((np.abs(x) < 10) & (np.abs(y) < 0.9) & (np.abs(z - 54) < 0.9), "gold")
+    for s in (-1, 1):
+        ball(m, (s * 10, 0, 54), 1.5, "gold")
+        ball(m, (s * 8, -1.4, 17), 1.4, "gold")           # tassels
+    cloth = (np.abs(x) < 8.5) & (y > -2) & (y < -0.6) & (z < 53) & (z > 18 + np.maximum(0, 6 - np.abs(x)))
+    m.fill(cloth, "red")
+    m.fill(cloth & (np.abs(x) > 7), "gold")
+    a, r = np.arctan2(z - 38, x), np.hypot(x, z - 38)
+    m.fill(cloth & (r < 2.4 + 4.2 * np.abs(np.cos(a * 4)) ** 6), "lamp_amber")
+    m.fill(cloth & (r < 2.4), "ivory")
+    ball(m, (0, 0, 57.5), 2.2, "lamp_amber")
+    return m
+
+
+MODELS = {"vx_cas_gala_string": (gala_string, 0), "vx_cas_gala_banner": (gala_banner, 0), "vx_cas_orbit": (orbit, 3), "vx_cas_bets": (bets, 0), "vx_cas_redline": (redline, 0), "vx_cas_redline_mine": (lambda: redline(True), 0), "vx_cas_dice": (dice, 0), "vx_cas_dice_mine": (lambda: dice(True), 0), "vx_cas_cloth": (cloth, 0), "vx_cas_cage": (cage, 2),
           "vx_cas_stool": (stool, 0), "vx_cas_lamp": (lamp, 0), "vx_cas_column": (column, 0), "vx_cas_rope": (rope, 0), "vx_cas_glass": (glass, 0),
           "vx_cas_marble": (lambda: tile(4), 0), "vx_cas_runner": (lambda: tile(5), 0)}
 MODELS.update({"vx_cas_kerb": (kerb, 0), "vx_cas_kerb_side": (lambda: kerb(True), 0), "vx_cas_rail": (rail, 0), "vx_cas_rail_side": (lambda: rail(True), 0),
@@ -657,6 +741,8 @@ for _i in range(4):
 for _i in range(3):
     MODELS["vx_cas_reel_%d" % _i] = (lambda v=_i: reel(v), 0)
     MODELS["vx_cas_reel_%d_mine" % _i] = (lambda v=_i: reel_mine(v), 0)
+for _i in edge_masks():
+    MODELS["vx_cas_edge_%d" % _i] = (lambda v=_i: edged(v), 0)
 for _i in range(4):
     MODELS["vx_cas_carpet_%d" % _i] = (lambda v=_i: tile(v), 0)
 
