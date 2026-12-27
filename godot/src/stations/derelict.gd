@@ -4713,16 +4713,16 @@ func draw_hud():
 	if hurt_flash > 0.0:
 		hud.draw_rect(Rect2(Vector2.ZERO, vs), Color(1, 0, 0, 0.18 * hurt_flash))
 
-## Four marks round the crosshair, as far out as your shots may stray at that
+## A broken ring round the crosshair, as far out as your shots may stray at that
 ## range: wide at the hip, closing as you aim.
 func draw_scatter(m: Vector2):
 	if dead or pair.out or might.busy():
 		return
 	var r := clampf((mouse_room() - player.p).length() * tan(shot_spread(stats())) * world.scale.x, 9.0, 160.0)
 	for i in range(4):
-		var d := Vector2.from_angle(PI * 0.5 * i)
-		hud.draw_line(m + d * r, m + d * (r + 8.0), Color(0, 0, 0, 0.5), 4.0)
-		hud.draw_line(m + d * r, m + d * (r + 8.0), Color(1, 1, 1, 0.9), 2.0)
+		var c := PI * 0.5 * i
+		hud.draw_arc(m, r, c - 0.42, c + 0.42, 16, Color(0, 0, 0, 0.45), 5.0)
+		hud.draw_arc(m, r, c - 0.4, c + 0.4, 16, Color(1, 1, 1, 0.85), 2.5)
 
 ## On a pad or touch, with no crosshair: the edges of that spread, from the gun.
 func draw_cone(lift: Vector2):
