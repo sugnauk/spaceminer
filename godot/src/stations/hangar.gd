@@ -1847,10 +1847,10 @@ func fit_scale(m: String) -> float:
 
 ## A hull model's footprint in voxels: [length, beam].
 func hull_dims(m: String) -> Vector2:
-	var s = vox.sprite(m) if vox != null else null
-	if s == null:
+	if vox == null or not vox.has_sprite(m):
 		return Vector2(72, 40)
-	return Voxel.dims(s)
+	var n: String = Voxel.stands.get(m, m)
+	return Voxel.dims_of(n) if Voxel.has_file(n) else Voxel.dims(vox.sprite(m))
 
 ## The hulls on the deck, for their shadows: [centre, half size, height].
 func hull_shades() -> Array:

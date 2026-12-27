@@ -12,6 +12,7 @@ extends RefCounted
 ##   grave   rivet biters, among the wrecks: off what it swings, out from under it, away from its mouth
 ##   wound   kiln gurnards, over the cracked moon: off its cracks and what falls, in under its dome when it runs over
 ##   chain   silkfin, inside its ring: out of its threads and what it spits, off its great bell's line
+##   ram     silkfin, among the wrecks: off its line, out from under its tail, through the gaps in its song
 ##   ring    sprats, ahead of you down the lane: through every row, hole and gap
 ##
 ## A few times a second the shoal looks at places near you (_spots), asks of each
@@ -37,6 +38,8 @@ const KINDS := {
 		"say": "The rivet biters live off its leavings: they know where it won't strike"},
 	"chain": {"nm": "silkfin", "n": 9, "k": 0.7, "wide": 78.0, "speed": 560.0, "col": Color(0.85, 0.65, 1.0),
 		"say": "The silkfin live among its threads: they know where it won't sting"},
+	"ram": {"nm": "silkfin", "n": 9, "k": 0.9, "wide": 96.0, "speed": 620.0, "col": Color(0.55, 1.0, 0.9),
+		"say": "The silkfin feel it turn: they swim where it won't come"},
 	"wound": {"nm": "gurnard", "n": 7, "k": 0.6, "wide": 84.0, "speed": 580.0, "col": Color(1.0, 0.72, 0.42),
 		"say": "The kiln gurnards came for the warmth: they feel the ground before it blows"}}
 const THINK := 0.12
@@ -106,6 +109,8 @@ func risk(q: Vector2) -> float:
 			k += _wound(w, q)
 		"chain":
 			k += _chain(w, q)
+		"ram":
+			k += _ram(w, q)
 	return k
 
 func _chain(w, q: Vector2) -> float:
@@ -150,6 +155,25 @@ func _wound(w, q: Vector2) -> float:
 		"flood":
 			if int(w.ms) < 2:
 				k += clampf((far - 240.0) / 40.0, 0.0, 3.0)
+	return k
+
+func _ram(w, q: Vector2) -> float:
+	var k := clampf((absf(q.x) - 1080.0) / 60.0, 0.0, 2.0) + clampf((absf(q.y - 30.0) - 600.0) / 60.0, 0.0, 2.0)
+	var on: Array = w.near(q, q)
+	k += clampf((ROOM - float(on[0])) / ROOM, 0.0, 2.0)
+	if w.move in ["ram", "gore"] and int(w.ms) in [1, 2]:
+		var a: Vector2 = w.v2(w.head)
+		k += _line(q, a, a + w.ahead() * 1700.0, 170.0)
+	elif w.move == "slap" and w.told.has("hit") and int(w.ms) in [1, 2]:
+		k += _round(q, w.told.hit, 200.0)
+	elif w.move == "breach" and w.told.has("at") and int(w.ms) in [1, 2, 3]:
+		k += _round(q, w.told.at, 240.0)
+	for s in w.rings:
+		var o: Vector2 = q - (s.c as Vector2)
+		if o.length() > float(s.r) - 40.0 and o.length() < float(s.r) + 260.0 and not w._gap(s, o.angle()):
+			k += 1.5
+	for s in w.h.stones:
+		k += _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 1.2, float(s.r)) if s.has("id") else 0.6 * _round(q, s.p, float(s.r) * 0.7)
 	return k
 
 func _grave(w, q: Vector2) -> float:

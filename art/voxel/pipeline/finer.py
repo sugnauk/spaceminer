@@ -228,11 +228,21 @@ def _split(on, b, left):
     return [r for i, p in enumerate(best[1]) for r in _split(on, p, left // 2 - (i if left % 2 else 0))]
 
 
-def export_cut(m, name, cuts=6):
+def _trim(on, q, m):
+    """A box in world voxels as cells, round what is in it."""
+    half = (m.sx / 2, m.sx / 2, m.sy / 2, m.sy / 2, 0, 0)
+    d = [n if v is None else int(round(v / m.f + h)) for v, h, n in zip(q, half, (0, m.sx, 0, m.sy, 0, m.sz))]
+    e = _box(on[d[0]:d[1], d[2]:d[3], d[4]:d[5]])
+    return [d[0] + e[0], d[0] + e[1], d[2] + e[2], d[2] + e[3], d[4] + e[4], d[4] + e[5]]
+
+
+def export_cut(m, name, cuts=6, boxes=None):
     """Exports a model that may be too wide for one sheet, or mostly air, in
     boxes round what is in it: `name` first, then <name>_c1, _c2... The first
     lists them all ("cuts", [model, x, y, lift, order]) and voxel.gd put()
-    draws them as one. Never for a model that turns. Returns megabytes."""
+    draws them as one. Never for a model that turns. boxes: your own cuts, in
+    world voxels ((x0, x1, y0, y1, z0, z1), None: the model's edge) and drawing
+    order, each two cells under the next; they are trimmed. Returns megabytes."""
     if m.soft:
         m.soften()
         m.soft = False
@@ -243,7 +253,10 @@ def export_cut(m, name, cuts=6):
                     os.remove(os.path.join(d, f))
     on = m.g != 0
     small = _cost([0, m.sx, 0, m.sy, 0, m.sz]) * 4 < 1.5e6                     # not worth more draws
-    boxes = _split(on, _box(on), 0 if small else cuts)
+    if boxes is None:
+        boxes = _split(on, _box(on), 0 if small else cuts)
+    else:
+        boxes = [_trim(on, q, m) for q in boxes]
     if len(boxes) == 1:
         boxes = [[0, m.sx, 0, m.sy, 0, m.sz]]
     size, out = 0.0, []

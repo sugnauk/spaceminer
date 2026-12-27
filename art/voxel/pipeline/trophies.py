@@ -5,7 +5,7 @@
     python3 art/voxel/pipeline/trophies.py /tmp/poses [names...] [--fast]
 
   vx_gb_trophy_stand, _gold   the stand, and the one for an Elite kill
-  vx_gb_trophy_<kind>         (six of the planets, eight of space) the whole beast in small, in a scene of its country
+  vx_gb_trophy_<kind>         (six of the planets, nine of space) the whole beast in small, in a scene of its country
                               that fills the stand's top; its water and lava move
   vx_gb_toy_<bit>             what drifts through the scenes (BITS)
 
@@ -757,6 +757,40 @@ def wound(pose):
     return f.done()
 
 
+def ram(pose):
+    """The Old Ram in a leap over its whaling ground: the fleet it holed lies in
+    green fog, with their floats still up and a mast or two."""
+    f = Figure(0.076, (100, 92, 84), (10, 30), 7.4)
+    f.pose(pose)
+    X, Y, Z = f.grid()
+    night = f.on("om_night")                             # a toy's stars are painted on
+    glitter = np.random.default_rng(5).random(f.g.shape)
+    f.g[night & (glitter < 0.10)] = V.M["om_star3"]
+    f.g[night & (glitter < 0.05)] = V.M["om_star2"]
+    f.g[night & (glitter < 0.022)] = V.M["om_star"]
+    puff = lumps(f, 7.0, 151)
+    f.land(lambda x, y, n, q: 4.4 + 4.2 * puff + bump(x, y, (-19, -13), 5, 7) * (0.4 + puff) + bump(x, y, (19, -14), 4, 6) * (0.4 + puff),
+           ("om_dead2", "om_dead2", "om_dead"), ((2.0, "om_dead2", "om_dead"), (4.4, "om_dead", "om_dead2"), (99, "umbra_black2", "om_dead")), 152)
+    fog = f.on("om_dead", "om_dead2") & ~f.beast & (Z > f.top - 1.1)
+    high = Z + 1.2 * f.flat_noise(3, 153)
+    f.g[fog] = V.M["om_dead"]
+    f.g[fog & (high > 8.6)] = V.M["om_dead2"]
+    f.g[fog & (f.flat_noise(1.4, 154) > 0.93)] = V.M["om_dim"]
+    for i, (x, y, z, r, tx, ty, m) in enumerate(((13, 10.5, 9.4, 5.2, -0.30, 0.25, "om_iron2"), (18, 3, 9.6, 4.4, -0.25, -0.2, "om_rust"), (-14, 11.5, 8.8, 4.6, 0.30, 0.25, "om_rust2"), (0, 13.5, 8.0, 3.2, 0.05, 0.4, "om_iron"), (-19, 2, 9.0, 3.6, 0.3, -0.1, "om_iron2"))):
+        f.slab((x, y, z), r, 1.1, (tx, ty), (m, "gunmetal2"), 370 + i)
+    for i, (x, y, h, l) in enumerate(((-19.5, -12.5, 12, 0.12), (17.0, -14.0, 11, -0.16))):                  # masts
+        cx = X - x - l * (Z - 5)
+        f.g[(np.abs(cx) < 0.55) & (np.abs(Y - y) < 0.55) & (Z > 5) & (Z < 5 + h) & (f.g == 0)] = V.M["om_rust2"]
+        f.g[(np.abs(cx) < 2.4 - 0.6 * i) & (np.abs(Y - y) < 0.35) & (np.abs(Z - 2.6 - h) < 0.5) & (f.g == 0)] = V.M["om_rust"]
+    for x, y, z in ((-6, 14.0, 10.0), (21.0, 12.5, 9.6), (-21, 9.5, 10.2)):                                   # whalers' floats, a lamp on each
+        d = np.hypot(X - x, Y - y)
+        drum = (d < 1.5) & (np.abs(Z - z) < 1.7) & ((f.g == 0) | ~f.beast)
+        f.g[drum] = V.M["om_paint"]
+        f.g[drum & (np.abs(Z - z) < 0.5)] = V.M["om_bone"]
+        f.g[(d < 0.6) & (Z > z + 1.6) & (Z < z + 2.7) & (f.g == 0)] = V.M["om_lamp"]
+    return f.done()
+
+
 # ------------------------------------------------------------------ the stand
 
 
@@ -816,7 +850,7 @@ def bits(name):
 
 BITS = ["snow", "sand", "ember", "leaf", "firefly", "smoke0", "smoke1", "smoke2", "mist0", "mist1", "mist2", "bird0", "bird1", "bolt0", "bolt1"]
 FIGURES = {"kraken": kraken, "worm": worm, "hill": hill, "ray": ray, "spotted": spotted, "crab": crab, "stilt": stilt,
-           "moon": moon, "nebula": nebula, "ring": ring, "storm": storm, "hole": hole, "sun": sun, "grave": grave, "wound": wound}
+           "moon": moon, "nebula": nebula, "ring": ring, "storm": storm, "hole": hole, "sun": sun, "grave": grave, "wound": wound, "ram": ram}
 
 
 def make(n, poses):

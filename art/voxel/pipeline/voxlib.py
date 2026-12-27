@@ -1504,7 +1504,45 @@ BOOKS["suitstone"] = recoloured("ray", "ut", dict(
 BOOKS["suitspotted"] = recoloured("ray", "up", dict(
     ry_blue="#192737", ry_blue2="#101a27", ry_hide="#223447", ry_hide2="#192737", ry_hide3="#0b1119", ry_rim="#07090d", ry_line="#35506a",
     ry_edge="#5f7a92", ry_belly="#a9bcc6", ry_belly2="#a9bcc6", ry_glow=("#f2fdff", 1.2, 0), ry_glow2=("#5cc8f0", 0.8, 0), ry_glow3="#35506a"))
-BOOKS["gentle"] = BOOKS.pop("gentle")      # last, so that no other book changes its number
+BOOKS["gentle"] = BOOKS.pop("gentle")      # after those, so that no other book changes its number
+# the Old Ram (giant_oldram.py): scarred blue-black hide, old bone, its cold
+# light, and what whalers left in it. New books go below: their order is saved in every model.
+BOOKS["oldram"] = [
+    ("om_hide", "#26354a", 0, 0.10),
+    ("om_hide2", "#1b2738", 0, 0.10),
+    ("om_hide3", "#33465e", 0, 0.12),
+    ("om_hide4", "#121a28", 0, 0.05),      # the bottom of a fold
+    ("om_pale", "#587087", 0, 0.10),
+    ("om_belly", "#7f909c", 0, 0),
+    ("om_belly2", "#5d6e7c", 0, 0),
+    ("om_scar", "#9fb0bc", 0, 0),
+    ("om_scar2", "#74879a", 0, 0),
+    ("om_bone", "#d6cdb6", 0.05, 0),
+    ("om_bone2", "#b1a78e", 0.03, 0),
+    ("om_bone3", "#81785f", 0, 0),
+    ("om_bone4", "#4b4538", 0, 0),         # down its cracks
+    ("om_barn", "#c4bda9", 0, 0),
+    ("om_glow", "#22e6c8", 1.05, 0.2),
+    ("om_hot", "#d2fff2", 1.6, 0.2),
+    ("om_dim", "#0f7f76", 0.55, 0.1),
+    ("om_dead", "#16232a", 0, 0.2),
+    ("om_dead2", "#2c3a40", 0, 0.1),
+    ("om_raw", "#5a2a38", 0.05, 0),
+    ("om_raw2", "#3a1a28", 0, 0),
+    ("om_iron", "#7b828c", 0, 0.5),
+    ("om_iron2", "#4c525c", 0, 0.5),
+    ("om_rust", "#8a4a2a", 0, 0.1),
+    ("om_rust2", "#5f3220", 0, 0.1),
+    ("om_paint", "#c8642a", 0, 0.1),
+    ("om_paint2", "#d8cdb8", 0, 0.1),
+    ("om_lamp", "#ffb347", 1.5, 0.2),
+    ("om_star", "#f4f8ff", 1.7, 0.2),      # the stars on its back
+    ("om_star2", "#a9c8ff", 1.2, 0.2),
+    ("om_star3", "#4f74c8", 0.7, 0.1),
+    ("om_night", "#131f3a", 0, 0.25),      # its back: stars under a clear skin (NIGHT)
+]
+# seen into, on a limb: starry.gdshader
+NIGHT = {"om_night"}
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():
     assert len(_rows) <= BOOK_N and not any(q[0] in M for q in _rows)
@@ -1528,7 +1566,7 @@ def write_palette():
     for y, i, (name, col, emit, metal) in rows:
         img[y, i, :3] = hex_rgb(col)
         img[y, i, 3] = 255
-        img[y + 1, i] = (int(min(emit / 4.0, 1) * 255), int(metal * 255), 0, 255)
+        img[y + 1, i] = (int(min(emit / 4.0, 1) * 255), int(metal * 255), 255 if name in NIGHT else 0, 255)
     os.makedirs(OUT, exist_ok=True)
     Image.fromarray(img, "RGBA").save(os.path.join(OUT, "palette.png"))
 
@@ -1712,7 +1750,13 @@ class Model:
         os.makedirs(SOURCE, exist_ok=True)
         write_palette()
         img = self.volume_atlas(pad)
-        Image.fromarray(img, "RGBA").save(os.path.join(OUT, name + ".png"))
+        path = os.path.join(OUT, name + ".png")
+        Image.fromarray(img, "RGBA").save(path)
+        if not os.path.exists(path + ".import"):
+            # Godot fills in the rest. Without this it paints the empty texels
+            # in the colours next to them, and the file is half as big again.
+            with open(path + ".import", "w") as f:
+                f.write(IMPORT)
         w = int(img.shape[1]) // (1 + self.sz)
         man = {"name": name, "voxel": VOXEL, "w": w, "h": int(img.shape[0]),
                "pad": pad, "depth": int(self.sz), "volume_atlas": True,
@@ -1730,6 +1774,17 @@ class Model:
             except ImportError:
                 pass
         return man
+
+
+IMPORT = """[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[params]
+
+process/fix_alpha_border=false
+"""
 
 
 def disc(solid):

@@ -1278,8 +1278,10 @@ func test_outlaw_port():
 	var ex = g.exchange
 	ok(u.outlaw_si() == g.db.system_by_key("outlaw_port") and not u.lawful(u.outlaw_si()), "Gallows Rock has its own lawless system on the atlas")
 	g.db.systems[3]["outlaw_port"] = true
+	u._outlaw_of = Vector2i(-1, -1)      # it is looked for once a galaxy
 	ok(u.outlaw_si() == 3, "a system tagged outlaw_port takes it (the galaxy remap)")
 	g.db.systems[3].erase("outlaw_port")
+	u._outlaw_of = Vector2i(-1, -1)
 	var wi: int = u.outlaw_wi()
 	g.S.current = 0
 	ok(ex.den_port(0).is_empty() and not ex.ports(0).any(func(p): return str(p.kind) == "den"), "no outlaw port at Kepler Reach")

@@ -689,12 +689,13 @@ def hole():
     return m
 
 
-def wreck():
-    """A logging crawler run through from above, three times, and picked up once."""
+def wreck(whole=False):
+    """A logging crawler run through from above, three times, and picked up once.
+    whole: one that wasn't, level on its tracks (old_stand.py)."""
     m = Fine(108, 74, 50, 0.6)
     X, Y, Z = m._grid()
     n = noise3(m.g.shape, 8, 221)
-    tilt = 0.10 * X + 0.06 * Y + 5
+    tilt = 3.2 if whole else 0.10 * X + 0.06 * Y + 5
     z = Z - tilt
     for sd in (-1, 1):                                                   # tracks
         t = np.broadcast_to((np.abs(Y - sd * 19) < 6) & (np.abs(X) < 40 - np.abs(z - 5) * 0.9) & (z > -3) & (z < 12), m.g.shape)
@@ -714,6 +715,11 @@ def wreck():
         lg = np.broadcast_to((d < 4.2) & (X < 12 - (i * 3) % 5) & (X > -44 + (i * 7) % 9), m.g.shape)
         m.fill(lg, BARK if i % 2 else BARK3)
         m.fill(lg & (d < 3.4) & ((X > 10.8 - (i * 3) % 5) | (X < -42.8 + (i * 7) % 9)), WOOD)
+    if whole:
+        for y in (-9, 9):                                                # its lamps
+            m.fill(np.broadcast_to((np.abs(X - 40.5) < 1.6) & (np.abs(Y - y) < 2.2) & (np.abs(z - 13) < 1.6), m.g.shape), "lamp_amber")
+        m.fill(np.broadcast_to(Z < 0, m.g.shape), 0)
+        return m
     for x, y, r in ((26, 2, 5.4), (-14, -6, 5.0), (-32, 7, 4.6)):        # straight down through all of it
         d = np.hypot(X - x - 0.08 * Z, Y - y) + 2.4 * (n - 0.5)
         m.fill(np.broadcast_to((d < r + 1.6) & (z > 4), m.g.shape) & (m.g > 0), "dark")

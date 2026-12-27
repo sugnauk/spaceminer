@@ -1,10 +1,10 @@
 extends RefCounted
 ## Fights in your ship against something giant, in a place of its own that
-## only a small hull gets into. Reached as g.deep. You are still flying: the
+## only a small hull gets into (the Old Ram's takes only a big one: BIG). Reached as g.deep. You are still flying: the
 ## same guns, missiles, abilities and shields, but the place is far off the
 ## chart (AT) and nothing else runs while you are in it (game.gd sim_step
-## hands each step over here). The place is hollow.gd or a script on it (sea.gd, ring.gd, verge.gd, corona.gd, graves.gd, wound.gd, haze.gd),
-## the beast one file (moon_worm.gd, leviathan.gd, ring_eel.gd, nautilus.gd, sun_moth.gd, ship_eater.gd, moon_drinker.gd, chain.gd) with step(), shot(), draw(),
+## hands each step over here). The place is hollow.gd or a script on it (sea.gd, ring.gd, verge.gd, corona.gd, graves.gd, wound.gd, haze.gd, whaling.gd),
+## the beast one file (moon_worm.gd, leviathan.gd, ring_eel.gd, nautilus.gd, sun_moth.gd, ship_eater.gd, moon_drinker.gd, chain.gd, old_ram.gd) with step(), shot(), draw(),
 ## bot() and the rest that moon_worm.gd lists.
 ##
 ## Nothing here costs you your ship: you get TRIES, the beast keeps its wounds
@@ -21,6 +21,7 @@ const Corona := preload("res://src/galaxy/deep/corona.gd")
 const Graves := preload("res://src/galaxy/deep/graves.gd")
 const Wound := preload("res://src/galaxy/deep/wound.gd")
 const Haze := preload("res://src/galaxy/deep/haze.gd")
+const Whaling := preload("res://src/galaxy/deep/whaling.gd")
 const Shoal := preload("res://src/galaxy/deep/shoal.gd")
 const Scorch := preload("res://src/art/scorch.gd")
 const PLACES := {
@@ -33,10 +34,12 @@ const PLACES := {
 	"grave": {"name": "Ship eater", "rock": "grave", "place": Graves, "beast": preload("res://src/galaxy/deep/ship_eater.gd"), "start": Vector2(0, 430), "face": -PI / 2},
 	"wound": {"name": "Moon drinker", "rock": "wound", "place": Wound, "beast": preload("res://src/galaxy/deep/moon_drinker.gd"), "start": Vector2(0, 430), "face": -PI / 2},
 	"chain": {"name": "The Chain", "rock": "chain", "place": Haze, "beast": preload("res://src/galaxy/deep/chain.gd"), "start": Vector2(0, 160), "face": -PI / 2},
+	"ram": {"name": "Old Ram", "rock": "whaling", "place": Whaling, "beast": preload("res://src/galaxy/deep/old_ram.gd"), "start": Vector2(0, 430), "face": -PI / 2},
 }
 const AT := Vector2(90000, -90000)
 const TRIES := 3
 const CLS := "S"                  # the only hulls that fit
+const BIG := {"ram": ["L", "XL", "X"]}      # ... but for these, which take no other
 const DASH_SAFE := 0.36           # seconds of a dash nothing touches you
 const BACK := 20.0                 # energy a clean dash gives back
 const WALL_HURT := 0.03
@@ -83,6 +86,18 @@ func _init(game):
 
 func inside() -> bool:
 	return h != null
+
+## The hull classes that get into one of PLACES.
+static func fits(what: String) -> Array:
+	return BIG.get(what, [CLS])
+
+## Where her nose must point while you hold fire, if the beast is fought broadside: an angle, or null (dogfight.gd).
+func helm():
+	return w.helm() if h != null and w != null and w.has_method("helm") else null
+
+## Your guns are on her sides here: true if they took the shot (combat.gd).
+func battery(dmg: float, dt: float) -> bool:
+	return h != null and w != null and w.has_method("battery") and w.battery(dmg, dt)
 
 func fighting() -> bool:
 	return h != null and w.stage == "fight"
@@ -144,7 +159,7 @@ func _go_in(what: String, o: Dictionary):
 	_heal()
 	w = pl.beast.new(self)
 	shoal = Shoal.new(self, what)
-	after = Scorch.new({"moon": Color("#8a90b0"), "nebula": Color("#e8c890"), "ring": Color("#cfe6f4"), "storm": Color("#a8c4d4"), "hole": Color("#d8b48c"), "sun": Color("#e0a070"), "grave": Color("#8fa4c4"), "wound": Color("#a59a94"), "chain": Color("#b8a0e0")}.get(what, Color("#b0b0c0")))
+	after = Scorch.new({"moon": Color("#8a90b0"), "nebula": Color("#e8c890"), "ring": Color("#cfe6f4"), "storm": Color("#a8c4d4"), "hole": Color("#d8b48c"), "sun": Color("#e0a070"), "grave": Color("#8fa4c4"), "wound": Color("#a59a94"), "chain": Color("#b8a0e0"), "ram": Color("#8fc4c0")}.get(what, Color("#b0b0c0")))
 	after.thin = true
 	_arm()
 	if g.vworld != null and not g.smoke:
