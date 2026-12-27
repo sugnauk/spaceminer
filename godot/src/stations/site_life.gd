@@ -24,7 +24,6 @@ extends "res://src/onfoot/foe_life.gd"
 const Folk := preload("res://src/onfoot/folk.gd")
 const Blasts := preload("res://src/art/blasts.gd")
 const InteriorLight := preload("res://src/art/interior_light.gd")
-const SiteFurnish := preload("res://src/stations/site_furnish.gd")
 const SiteBunker := preload("res://src/stations/site_bunker.gd")
 const Duel := preload("res://src/onfoot/duel.gd")
 const T := 24.0
@@ -79,11 +78,13 @@ func _init(scene, seed_: int):
 	theme = s.site_theme()
 	watch = str(s.mission.get("watch", ["late", "supper", "idle"][rng.randi() % 3]))
 	roam = ROAM
+	var rows := _lift_rows()
 	_workers()
 	var first_: Array = plan_().map(func(q): return q[0])      # what this hour needs most
 	var all := places()
 	for k in first_.filter(func(q): return all.has(q)) + all.keys().filter(func(q): return not q in first_):
 		_place(k, all[k])
+	_lay_rows(rows)
 	s.build_nav()
 	if s.fauna != null and s.fauna.get("beasts") is Array:
 		for b in s.fauna.beasts:         # nor is one shut in behind a table
@@ -92,6 +93,26 @@ func _init(scene, seed_: int):
 	_people()
 
 # ------------------------------------------------------------------- places
+
+## The low cover along the ways (site_furnish.gd rows()) gives way to people:
+## taken up while they choose their places, then put back where it is in
+## nobody's way.
+func _lift_rows() -> Array:
+	var up: Array = s.rows.filter(func(q): return q[1] in s.props and q[0] in s.covers)
+	for q in up:
+		s.props.erase(q[1])
+		s.covers.erase(q[0])
+	return up
+
+func _lay_rows(up: Array):
+	var keep: Array = nooks.map(func(n): return Rect2(n.p - n.half, n.half * 2.0).grow(26.0))
+	for n in nooks:
+		keep.append_array(n.seats.map(func(q): return Rect2(q.p, Vector2.ZERO).grow(20.0)))
+	keep.append_array((workers + self.get("posts") if self.get("posts") != null else workers).map(func(a): return Rect2(a.p, Vector2.ZERO).grow(20.0)))
+	s.rows = up.filter(func(q): return not (keep + s.solids + s.covers).any(func(r): return (r as Rect2).intersects(q[0])))
+	for q in s.rows:
+		s.props.append(q[1])
+		s.covers.append(q[0])
 
 func places() -> Dictionary:
 	return PLACES[theme]
@@ -163,7 +184,7 @@ func _keep(i: int) -> Array:
 		if q != Vector2.INF:
 			keep.append(Rect2(q - Vector2(24, 20), Vector2(48, 44)))
 	if (s.plan.get("spots", {}) as Dictionary).has(i):      # where somebody is to stand in it (site_art.gd)
-		keep.append(Rect2(s.room_centre(i), Vector2.ZERO).grow(12.0))
+		keep.append(Rect2(s.room_centre(i), Vector2.ZERO).grow(7.0))
 	for pk in s.dark.get("pockets", []):
 		keep.append(Rect2((pk.end as Vector2) - Vector2(T, T) * 1.5, Vector2(T, T) * 3.0))
 	if s.fauna != null and s.fauna.get("den") is Dictionary and not s.fauna.den.is_empty():
@@ -343,7 +364,9 @@ func _workers():
 
 func _dig(i: int, n_: int) -> int:
 	var half := Vector2(34 if n_ == 2 else 21, 17)
-	var face := _face_of(i, half)
+	return _dig_at(i, _face_of(i, half), half, n_)
+
+func _dig_at(i: int, face: Vector2, half: Vector2, n_: int) -> int:
 	if face == Vector2.INF:
 		return 0
 	used[i] = int(used.get(i, 0)) + 1

@@ -13,7 +13,7 @@ const Rig := preload("res://src/onfoot/rig.gd")
 const Hits := preload("res://src/onfoot/hit_moves.gd")
 
 ## How long the way into each takes, s. "" is back to your ordinary walk.
-const KINDS := {"": 0.14, "run": 0.13, "slide": 0.05, "kick": 0.02, "wall": 0.04}
+const KINDS := {"": 0.14, "run": 0.13, "slide": 0.05, "kick": 0.05, "wall": 0.04}
 const WALL_T := 0.34
 const BANK := 0.055              # how far you lean into a turn, for every radian a second
 const TWIST := 1.25              # as far as your chest turns from your hips; past it they come round

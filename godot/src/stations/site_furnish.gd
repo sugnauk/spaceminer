@@ -409,6 +409,7 @@ static func _row(d, theme: String, p: Vector2, tall: bool, keep: Array, dice: Ra
 		var sz := Vector2(float(pc[1]), float(pc[2])) * V
 		if _fits(d, p, sz, keep, tall):
 			put(d, str(pc[0]), p, sz, 2)
+			d.rows.append([d.covers.back(), d.props.back()])
 			return true
 		return false
 	var kind := 0 if dice.randf() < 0.7 else 1
@@ -417,6 +418,7 @@ static func _row(d, theme: String, p: Vector2, tall: bool, keep: Array, dice: Ra
 	if not _fits(d, p, sz, keep, tall):
 		return false
 	d.covers.append(_set_low(d, theme, p, kind, turned))
+	d.rows.append([d.covers.back(), d.props.back()])
 	return true
 
 static func _set_low(d, theme: String, p: Vector2, kind: int, turned: bool) -> Rect2:
