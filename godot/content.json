@@ -10636,13 +10636,13 @@
    "goal": 25
   },
   {
-   "key": "bones",
-   "name": "All in one piece",
-   "desc": "Bring home the whole leviathan skeleton.",
+   "key": "shelf",
+   "name": "The whole range",
+   "desc": "Fill one maker's shelves in your museum: own every ship they build.",
    "cat": "Crafting & home",
    "tier": "gold",
-   "metric": "bones",
-   "goal": 10
+   "metric": "shelves",
+   "goal": 1
   },
   {
    "key": "full_set",

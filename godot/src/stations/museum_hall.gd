@@ -1,24 +1,25 @@
 extends RefCounted
-## The museum's hall at your home base: one great room west of the common room.
-## home_base.gd builds it as a room, module "museum"; what is in it comes from
-## careers/museum.gd (g.museum), and grows in front of you. Models:
-## art/voxel/pipeline/museum.py. Reading and the curator's desk: museum_ui.gd.
+## The museum's hall at your home base: one great room west of the common room,
+## 36 x 30 tiles. home_base.gd builds it as a room, module "museum"; what is in
+## it comes from careers/museum.gd (g.museum), and grows in front of you.
+## Models: art/voxel/pipeline/museum.py, the toy ships museum_ships.py.
+## Reading and the curator's desk: museum_ui.gd.
 ##
-##   the stage     the leviathan's skeleton; the bones you still have to find
-##                 stand in light
-##   north wall    the ships you have flown, as models on steps; Broadside cards;
-##                 flags of the war behind the curator's desk
-##   west side     the giant beasts (giants.gd's toy figures), those of space
-##                 in a second row and behind the stage
-##   south side    raw ore on steps, cases with what the giants of space left, relics and gifts
-##   stands        what great stations sell and nobody else (between the cases too)
+##   the middle    a stage in three steps with every giant you beat
+##                 (giants.gd's toy figures); an empty stand waits for the rest
+##   north wall    a place for every ship in the game, by maker (Data.shelves())
+##   south of it   the long screen: a niche for every story, with what is left
+##                 of it once it is over and a lamp for each mission
+##   south side    your work by kind with its plaques, raw ore, cases, Broadside
+##                 cards and flags of the war
+##   west          what great stations sell and nobody else
+##   east          the curator, and three things from places you have been
 ##
 ## Its visitors are robots (service_bots.gd). They keep to the walk round the
-## hall (walk) and leave it for one of its spots at a time.
+## stage (WALK) and leave it for one of its SPOTS at a time.
 
 const Voxel := preload("res://src/art/voxel.gd")
 const Keepsakes := preload("res://src/stations/keepsakes.gd")
-const Parts := preload("res://src/art/ship_parts.gd")
 const Bots := preload("res://src/stations/service_bots.gd")
 const Data := preload("res://src/careers/museum.gd")
 const T := 24.0
@@ -26,51 +27,55 @@ const V := 1.5
 const AIR := {"day": [Color(0.92, 0.98, 1.08), 1.5], "night": [Color(0.55, 0.62, 0.85), 0.55], "old": [Color(1.0, 0.8, 0.58), 0.95]}      # the light between the lamps
 const STEP_Y := [-9.0, -1.0, 7.0]        # museum.py: each step's middle (north) and height
 const STEP_Z := [6.0, 12.0, 18.0]
-const SHIPS_X := [6.0, 12.4]
-const FRAMES_AT := [Vector2(21.5, 0.15)]
-## The bones, far side first, and how much nearer than the stage each counts.
-const BONES := ["rods_w", "rods_e", "far_fin", "fluke", "tail", "back", "ribs", "neck", "jaw", "skull", "antlers", "near_fin"]
-const GHOST := Color(0.35, 0.85, 1.0)
-const FLAGS_AT := [Vector2(28.7, 0.2), Vector2(30.4, 0.2), Vector2(32.1, 0.2)]
-const DESK := Vector2(30.2, 2.6)
-## Two ways to lay the hall out (tiles from its corner). beasts: the giants of
-## planets, then those of space; treasures: Data.SPECIALS, then PLACES; walk:
-## the way round it, and spots off it where a visitor stops: [spot, where it
-## looks, the point on the way there or null].
-const PLANS := {
-	"open": {"ring": Rect2i(14, 5, 5, 8), "stage": null, "ore": Vector2(4.9, 15.0),
-		"beasts": [Vector2(20.2, 6.6), Vector2(23.4, 6.6), Vector2(26.6, 6.6), Vector2(20.2, 11.4), Vector2(23.4, 11.4), Vector2(26.6, 11.4),
-			Vector2(3.2, 6.6), Vector2(6.4, 6.6), Vector2(9.6, 6.6), Vector2(12.8, 6.6), Vector2(3.2, 11.4), Vector2(6.4, 11.4), Vector2(9.6, 11.4), Vector2(12.8, 11.4)],
-		"treasures": [Vector2(15.2, 7.0), Vector2(17.8, 7.0), Vector2(15.2, 11.0), Vector2(17.8, 11.0), Vector2(18.9, 1.8), Vector2(24.1, 1.8), Vector2(16.5, 15.0), Vector2(25.8, 15.0), Vector2(31.6, 7.4), Vector2(31.6, 9.6), Vector2(31.6, 11.8)],
-		"cases": [[Vector2(10.4, 15.0), "deep"], [Vector2(13.6, 15.0), "relics"], [Vector2(19.4, 15.0), "oruun"], [Vector2(22.6, 15.0), "thessil"]],
-		"benches": [], "pillars": [], "plants": [Vector2(1.2, 0.9), Vector2(32.4, 16.4), Vector2(27.2, 0.7), Vector2(1.0, 16.4)],
-		"walk": Rect2(1.35, 9.0, 28.15, 4.2),
-		"spots": [[Vector2(3.2, 8.7), Vector2(3.2, 6.6), null], [Vector2(6.4, 8.7), Vector2(6.4, 6.6), null], [Vector2(9.6, 8.7), Vector2(9.6, 6.6), null], [Vector2(12.8, 8.7), Vector2(12.8, 6.6), null], [Vector2(20.2, 8.7), Vector2(20.2, 6.6), null], [Vector2(26.6, 8.7), Vector2(26.6, 6.6), null],
-			[Vector2(3.2, 13.0), Vector2(3.2, 11.4), null], [Vector2(9.6, 13.0), Vector2(9.6, 11.4), null], [Vector2(25.0, 13.0), Vector2(25.0, 11.4), null],
-			[Vector2(5.4, 3.1), Vector2(6.0, 1.0), Vector2(16.5, 3.1)], [Vector2(12.4, 3.1), Vector2(12.4, 1.0), Vector2(16.5, 3.1)], [Vector2(21.5, 3.1), Vector2(21.5, 0.2), Vector2(16.5, 3.1)],
-			[Vector2(5.6, 13.4), Vector2(5.6, 15.0), null], [Vector2(13.0, 13.4), Vector2(13.4, 15.0), null], [Vector2(16.5, 13.4), Vector2(16.5, 15.0), null], [Vector2(19.8, 13.4), Vector2(19.4, 15.0), null], [Vector2(22.4, 13.4), Vector2(22.6, 15.0), null],
-			[Vector2(30.1, 8.5), Vector2(31.6, 8.5), null], [Vector2(30.1, 10.7), Vector2(31.6, 10.7), null]]},
-	"bones": {"ring": Rect2i(11, 6, 15, 7), "stage": Vector2(18.4, 9.4), "ore": Vector2(14.3, 15.0),
-		"beasts": [Vector2(2.7, 5.4), Vector2(6.1, 5.4), Vector2(9.5, 5.4), Vector2(2.7, 9.6), Vector2(6.1, 9.6), Vector2(9.5, 9.6),
-			Vector2(2.7, 13.8), Vector2(6.1, 13.8), Vector2(9.5, 13.8), Vector2(27.3, 7.6), Vector2(30.7, 7.6), Vector2(27.3, 11.9), Vector2(30.7, 11.9), Vector2(30.7, 16.0)],
-		"treasures": [Vector2(25.4, 15.0), Vector2(27.1, 15.0), Vector2(28.8, 15.0)], "shelf": Vector2(21.0, 15.0),
-		"cases": [[Vector2(19.2, 2.6), "deep"], [Vector2(21.8, 2.6), "relics"], [Vector2(24.4, 2.6), "oruun"], [Vector2(27.0, 2.6), "thessil"]],
-		"benches": [], "pillars": [], "plants": [Vector2(1.2, 0.9), Vector2(1.0, 16.6)],
-		"walk": Rect2(11.6, 6.4, 13.5, 6.0),
-		"spots": [[Vector2(5.4, 3.0), Vector2(6.0, 1.0), Vector2(11.6, 3.0)], [Vector2(12.4, 3.0), Vector2(12.4, 1.0), null], [Vector2(20.8, 4.2), Vector2(20.8, 2.6), null], [Vector2(23.6, 4.2), Vector2(23.6, 2.6), null],
-			[Vector2(14.8, 12.5), Vector2(18.4, 9.4), null], [Vector2(18.2, 12.6), Vector2(18.4, 9.4), null], [Vector2(21.6, 12.5), Vector2(18.4, 9.4), null], [Vector2(16.0, 6.2), Vector2(18.4, 9.4), null], [Vector2(21.0, 6.2), Vector2(18.4, 9.4), null],
-			[Vector2(8.0, 7.5), Vector2(8.0, 5.4), null], [Vector2(4.4, 7.5), Vector2(4.4, 5.4), null], [Vector2(8.0, 11.7), Vector2(8.0, 9.6), null], [Vector2(4.4, 11.7), Vector2(4.4, 9.6), null],
-			[Vector2(14.3, 13.5), Vector2(14.3, 15.0), null], [Vector2(19.6, 13.5), Vector2(19.6, 15.0), null], [Vector2(22.4, 13.5), Vector2(22.4, 15.0), null], [Vector2(28.9, 9.8), Vector2(28.9, 7.6), null]]}}
-static var P: Dictionary = PLANS[OS.get_environment("MUSEUM_PLAN") if OS.has_environment("MUSEUM_PLAN") else "bones"]
-const STAGE_K := 1.0
+## Places are tiles from the hall's corner, inside its walls (the floor is 34 wide and 28 deep); sizes ending in _V are voxels.
+const RACK_Y := [-16.0, -8.0, 0.0, 8.0, 16.0]      # museum.py: the shelves, front to back
+const RACK_Z := [5.0, 10.0, 15.0, 20.0, 25.0]
+const RACK_V := 18.0
+const END_V := 3.0
+const WALL_Y := 1.5
+const RACKS := [[0.0, 4], [34.0, 9]]                # west of the door from its left end, east of it from its right: up to which shelf
+const SHIP_FACE := -0.2
+const STAGE := Vector2(17, 11.2)
+const ROW := 3.125                                  # tiles from one step of the stage to the next (museum.py DAIS_D)
+const ROW_Z := [27.0, 15.0, 3.0]                     # back to front
+const APART := 3.2
+const SCREEN_Y := 18.7
+const GROUPS_AT := {"line": 0.05, "war": 6.94, "main": 12.13, "people": 19.2, "kin": 29.4}      # the west end of each group of stories
+const PANEL_V := 20.0
+const MAIN_V := 22.0
+const POST_V := 4.0
+const SOUTH := 25.9
+const ORE := Vector2(3.4, SOUTH)
+const WORK := Vector2(17, SOUTH)
+const CASES := [[Vector2(8.6, SOUTH), "deep"], [Vector2(11.5, SOUTH), "relics"], [Vector2(22.5, SOUTH), "oruun"], [Vector2(25.4, SOUTH), "thessil"]]
+const BOARD := Vector2(30.5, SOUTH)
+const CARDS_V := -25.5
+const FLAGS_V := [14.0, 30.0, 46.0]
+const DESK := Vector2(30.7, 8.0)
+const TREASURES := [Vector2(1.2, 7.2), Vector2(3.9, 7.2), Vector2(1.2, 9.6), Vector2(3.9, 9.6), Vector2(1.2, 12.0), Vector2(3.9, 12.0), Vector2(1.2, 14.4), Vector2(3.9, 14.4),
+	Vector2(29.4, 12.4), Vector2(31.8, 12.4), Vector2(30.6, 15.2)]      # Data.SPECIALS, then PLACES
+const BENCHES := [Vector2(10, 22.9), Vector2(24, 22.9)]
+const PLANTS := [Vector2(14.0, 0.8), Vector2(18.7, 0.8), Vector2(6.2, 26.0), Vector2(28.0, 23.2), Vector2(33.3, 17.6), Vector2(0.7, 23.2)]
+const RING := Rect2i(6, 5, 22, 12)
+const WALK := Rect2(5.9, 4.7, 22.2, 16.6)
+## Where a visitor stops: [spot, what it looks at, the point on the way there or null].
+const SPOTS := [[Vector2(2.4, 4.1), Vector2(2.4, 1.5), null], [Vector2(7, 4.2), Vector2(7, 1.5), null], [Vector2(11.4, 4.2), Vector2(11.4, 1.5), null],
+	[Vector2(21.6, 4.2), Vector2(21.6, 1.5), null], [Vector2(26, 4.2), Vector2(26, 1.5), null], [Vector2(30.6, 4.1), Vector2(30.6, 1.5), null],
+	[Vector2(6.4, 8.4), Vector2(9, 8.4), null], [Vector2(6.4, 13.2), Vector2(9, 13.2), null], [Vector2(27.6, 8.4), Vector2(25, 8.4), null], [Vector2(27.6, 13.2), Vector2(25, 13.2), null],
+	[Vector2(11, 17.0), Vector2(11, 14.0), Vector2(5.9, 17.0)], [Vector2(15.4, 17.0), Vector2(15.4, 14.0), Vector2(5.9, 17.0)], [Vector2(22, 17.0), Vector2(22, 14.0), Vector2(28.1, 17.0)],
+	[Vector2(2.2, 20.4), Vector2(2.2, 18.7), null], [Vector2(9.4, 20.4), Vector2(9.4, 18.7), null], [Vector2(14, 20.4), Vector2(14, 18.7), null], [Vector2(17.8, 20.4), Vector2(17.8, 18.7), null], [Vector2(23, 20.4), Vector2(23, 18.7), null], [Vector2(30.8, 20.4), Vector2(30.8, 18.7), null],
+	[Vector2(15.4, 24.2), Vector2(15.4, 25.9), null], [Vector2(18.6, 24.2), Vector2(18.6, 25.9), null], [Vector2(8.6, 24.4), Vector2(8.6, 25.9), null], [Vector2(25.4, 24.4), Vector2(25.4, 25.9), null], [Vector2(3.4, 24.0), Vector2(3.4, 25.9), null],
+	[Vector2(2.55, 8.4), Vector2(1.2, 7.2), null], [Vector2(2.55, 13.2), Vector2(3.9, 14.4), null], [Vector2(30.6, 13.8), Vector2(30.6, 15.2), null]]
 const SPEED := 1.5                       # tiles a second
 const STAY := [5.0, 14.0]
 
 var room                     # home_base.gd
 var r: Dictionary
 var look := "day"
-var ships: Array = []        # hull keys on the steps
-var stage_p := Vector2.ZERO
+var places: Array = []       # every hull's cradle: [hull, p, lift, order]
+var crests: Array = []       # the makers', over their shelves: [model, p]
+var figures: Array = []      # every giant's stand: [kind, p, lift]
+var tales: Array = []        # every story's niche: [key, p, half its width (voxels)]
 var guests: Array = []       # {kind, p (tiles), face, spot, way: [points], stay, t}
 var rng := RandomNumberGenerator.new()
 
@@ -79,9 +84,6 @@ func _init(base, r_: Dictionary):
 	r = r_
 	base.g.museum.look_round()
 	look = str(base.g.museum.st().look)
-	ships = base.g.museum.mine("ships")
-	if ships.size() > Data.SHIP_ROOM:
-		ships = ships.slice(ships.size() - Data.SHIP_ROOM)      # the newest hulls have the steps
 
 func has(wing: String, id) -> bool:
 	return room.g.museum.has(wing, id)
@@ -94,13 +96,12 @@ func at(x: float, y: float) -> Vector2:
 
 ## The floor tile lx, ly tiles from the room's corner.
 func tile(lx: int, ly: int) -> String:
-	var ring: Rect2i = P.ring
-	var e := ring.end - Vector2i.ONE
-	var on_x := lx >= ring.position.x and lx <= e.x
-	var on_y := ly >= ring.position.y and ly <= e.y
-	var w := lx == ring.position.x
+	var e := RING.end - Vector2i.ONE
+	var on_x := lx >= RING.position.x and lx <= e.x
+	var on_y := ly >= RING.position.y and ly <= e.y
+	var w := lx == RING.position.x
 	var ea := lx == e.x
-	var n := ly == ring.position.y
+	var n := ly == RING.position.y
 	var s := ly == e.y
 	if on_x and on_y and (w or ea) and (n or s):
 		return nm("inlay_" + ("s" if n else "n") + ("e" if w else "w"))
@@ -111,60 +112,109 @@ func tile(lx: int, ly: int) -> String:
 	return nm(["floor", "floor", "floor_v2", "floor", "floor_v3"][posmod(lx * 7 + ly * 13, 5)])
 
 func build():
-	var g = room.g
-	if P.stage != null:
-		stage_p = at(P.stage.x, P.stage.y)
-		for k in range(3):
-			var j: Dictionary = room.vox.sprite(nm("stage_%d" % k))
-			room.add_prop(nm("stage_%d" % k), stage_p + Vector2(float(j.get("mid", 0.0)) * V * STAGE_K, 0), 0, 0.0, Vector2.ZERO, 0.0, stage_p.y - 70.0, STAGE_K)
-		room.solids.append(Rect2(stage_p - Vector2(141, 45), Vector2(282, 90)))
-		for x in [-4.0, 4.0]:                # it is long: from either end too
-			_exhibit("bones", at(P.stage.x + x, P.stage.y + 2.6), room.solids[-1])
-	for x in SHIPS_X:
-		room.add_prop(nm("steps"), at(x, 1.0), 0, 0.0, Vector2(144, 40))
-		_exhibit("ships", at(x, 2.6), room.solids[-1])
-	room.add_prop(nm("steps"), at(P.ore.x, P.ore.y), 0, 0.0, Vector2(144, 40))
-	_exhibit("ores", at(P.ore.x, P.ore.y - 1.5), room.solids[-1])
-	if P.has("shelf"):
-		room.add_prop(nm("steps"), at(P.shelf.x, P.shelf.y), 0, 0.0, Vector2(144, 40))
-		_exhibit("specials", at(P.shelf.x, P.shelf.y - 1.5), room.solids[-1])
-		room.cosy.append([at(P.shelf.x, P.shelf.y), T * 3.0, Color(1.0, 0.92, 0.8), 1.0])
-	for q in FRAMES_AT:
-		room.add_prop(nm("frames"), at(q.x, q.y), 0, 0.0, Vector2.ZERO, 16.0)
-	_exhibit("cards", at(21.5, 1.6))
-	for c in P.cases:
+	_build_shelves()
+	_build_stage()
+	_build_stories()
+	var warm: Color = Color(1.0, 0.86, 0.66) if look != "day" else Color(1.0, 0.95, 0.86)
+	for q in [[ORE, "ores"], [WORK, "works"]]:
+		room.add_prop(nm("steps"), at(q[0].x, q[0].y), 0, 0.0, Vector2(144, 40))
+		_exhibit(q[1], at(q[0].x, q[0].y + 1.15), room.solids[-1])
+		room.cosy.append([at(q[0].x, q[0].y), T * 3.0, warm, 1.0])
+	for c in CASES:
 		room.add_prop(nm("case"), at(c[0].x, c[0].y), 0, 0.0, Vector2(50, 26))
 		_exhibit(str(c[1]), at(c[0].x, c[0].y + 1.1), room.solids[-1])
+		room.cosy.append([at(c[0].x, c[0].y), T * 1.9, warm, 1.0])
+	var board := at(BOARD.x, BOARD.y)
+	room.add_prop(nm("screen"), board, 0, 0.0, Vector2(168, 14))
+	room.add_prop(nm("frames"), board + Vector2(CARDS_V * V, 5.0), 0, 0.0, Vector2.ZERO, 14.0)
+	_exhibit("cards", board + Vector2(CARDS_V * V, 26.0), room.solids[-1])
+	_exhibit("flags", board + Vector2(FLAGS_V[1] * V, 26.0), room.solids[-1])
+	room.cosy.append([board, T * 3.2, warm, 0.9])
 	room.add_prop(nm("desk"), at(DESK.x, DESK.y), 0, 0.0, Vector2(74, 22))
 	room.add_station("curator", at(DESK.x, DESK.y + 1.0), r, "%s, the curator" % Data.CURATOR)
-	_exhibit("flags", at(27.6, 1.4))
-	for q in P.pillars:
-		room.add_prop(nm("pillar"), at(q.x, q.y), 0, 0.0, Vector2(20, 14))
-	for q in P.plants:
+	room.add_prop("vx_at_rug", at(DESK.x, DESK.y + 1.7), room.FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(0, DESK.y + 1.7).y)
+	room.npcs.append({"p": at(DESK.x, DESK.y - 1.1), "bot": "ambrose", "busy": true, "face": PI * 0.5, "t": 0.0})
+	room.cosy.append([at(DESK.x, DESK.y), T * 2.2, Color(1.0, 0.75, 0.45), 1.0])
+	for q in BENCHES:
+		room.add_prop(nm("bench"), at(q.x, q.y), 0, 0.0, Vector2(52, 16))
+	for q in PLANTS:
 		room.add_prop("vx_at_plant", at(q.x, q.y), int(r.slot), 0.0, Vector2(14, 12))
-	for i in range(P.treasures.size()):
-		var q: Vector2 = P.treasures[i]
+	for i in range(TREASURES.size()):
+		var q: Vector2 = TREASURES[i]
 		room.add_prop(nm("stand"), at(q.x, q.y), 0, 0.0, Vector2(28, 22))
-		_exhibit("specials" if i < Data.SPECIALS.size() and not P.has("shelf") else "places", at(q.x - 1.0, q.y) if q.x > 30.0 else at(q.x, q.y + (1.0 if q.y < 14.0 else -1.0)), room.solids[-1])
+		_exhibit("specials" if i < Data.SPECIALS.size() else "places", at(q.x, q.y + 1.0), room.solids[-1])
 		room.cosy.append([at(q.x, q.y), T * 1.4, Color(1.0, 0.9, 0.75), 0.9])
-	for q in P.beasts:
-		room.solids.append(Rect2(at(q.x, q.y) - Vector2(28, 19), Vector2(56, 38)))
-		_exhibit("giants", at(q.x, q.y + (1.2 if q.y < 14.0 else -1.2)), room.solids[-1])
-	room.add_prop("vx_at_rug", at(30.2, 4.3), room.FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(30.2, 4.3).y)
-	room.npcs.append({"p": at(DESK.x, 1.5), "bot": "ambrose", "busy": true, "face": PI * 0.5, "t": 0.0})
 	_let_in(room.g.museum.visitors())
-	# light: a pool on everything shown
-	var warm: Color = Color(1.0, 0.86, 0.66) if look != "day" else Color(1.0, 0.95, 0.86)
-	for x in [-3.0, 0.0, 3.0] if P.stage != null else []:
-		room.cosy.append([at(P.stage.x + x, P.stage.y), T * 3.4, warm, 0.35 if look != "night" else 0.8])
-	for x in SHIPS_X + [21.5]:
-		room.cosy.append([at(x, 1.4), T * 2.8, warm, 1.0])
-	for c in P.cases:
-		room.cosy.append([at(c[0].x, c[0].y), T * 1.9, warm, 1.0])
-	room.cosy.append([at(P.ore.x, P.ore.y), T * 3.0, warm, 1.0])
-	for q in P.beasts:
-		room.cosy.append([at(q.x, q.y), T * 1.8, warm, 0.9])
-	room.cosy.append([at(30.2, 2.8), T * 2.2, Color(1.0, 0.75, 0.45), 1.0])
+
+## The north wall: a bay for each maker, as many columns wide as it needs.
+func _build_shelves():
+	var all: Array = room.g.museum.shelves()
+	var cols: Array = all.map(func(b): return ceili(b.hulls.size() / float(Data.SHELF_H)))
+	var first := 0
+	for run in RACKS:
+		var wide := END_V                                 # voxels, uprights and all
+		for i in range(first, int(run[1])):
+			wide += cols[i] * RACK_V + END_V
+		var x: float = at(run[0], 0).x - (wide * V if first > 0 else 0.0)
+		var y := at(0, WALL_Y).y
+		room.solids.append(Rect2(x, y - 33.0, wide * V, 66.0))
+		var solid: Rect2 = room.solids[-1]
+		room.add_prop(nm("rack_end"), Vector2(x + END_V * 0.5 * V, y), 0)
+		x += END_V * V
+		for i in range(first, int(run[1])):
+			for c in range(cols[i]):
+				room.add_prop(nm("rack"), Vector2(x + (c + 0.5) * RACK_V * V, y), 0)
+			for k in range(all[i].hulls.size()):
+				var step: int = k / int(cols[i])
+				places.append([all[i].hulls[k], Vector2(x + (k % int(cols[i]) + 0.5) * RACK_V * V, y - RACK_Y[step] * V), RACK_Z[step] * V, y + 0.5 - 0.1 * step])
+			var mid: float = x + cols[i] * RACK_V * V * 0.5
+			_exhibit("ships:%d" % i, Vector2(mid, y + 48.0), Rect2(x, solid.position.y, cols[i] * RACK_V * V, solid.size.y))
+			room.cosy.append([Vector2(mid, y), T * 2.6, Color(1.0, 0.94, 0.84), 1.0])
+			if str(Data.SHELVES[i]) != "":
+				crests.append(["vx_sl_crest_" + str(Data.SHELVES[i]).get_slice(" ", 0).to_lower(), Vector2(mid, y - 21.0 * V)])
+			x += (cols[i] * RACK_V + END_V) * V
+			room.add_prop(nm("rack_end"), Vector2(x - END_V * 0.5 * V, y), 0)
+		first = int(run[1])
+
+## The middle: three steps, fewest giants at the back.
+func _build_stage():
+	var kinds: Array = room.g.museum.ids("giants")
+	var n := kinds.size()
+	var rows := [n / 3, (n + 1) / 3, (n + 2) / 3]
+	var i := n
+	for row in range(3):
+		var p := at(STAGE.x, STAGE.y + (row - 1) * ROW)
+		for k in range(3):
+			room.add_prop(nm("dais_%d_%s" % [row, "wme"[k]]), p + Vector2((k - 1) * 104.0 * V, 0), 0, 0.0, Vector2.ZERO, 0.0, p.y - 34.0, 1.006)      # a touch over each other: no seam
+		i -= int(rows[row])                               # the first of them stand in front
+		for k in range(rows[row]):
+			figures.append([kinds[i + k], p + Vector2((k - (rows[row] - 1) * 0.5) * APART * T, -2.0), ROW_Z[row] * V])
+			room.cosy.append([figures[-1][1], T * 1.8, Color(1.0, 0.92, 0.8), 0.9])
+	var c := at(STAGE.x, STAGE.y)
+	var half := Vector2(156.0, 75.0) * V
+	room.solids.append(Rect2(c - half, half * 2.0))
+	for q in [Vector2(-0.6, 1.0), Vector2(0.0, 1.0), Vector2(0.6, 1.0), Vector2(-0.5, -1.0), Vector2(0.5, -1.0), Vector2(-1.0, -0.5), Vector2(-1.0, 0.5), Vector2(1.0, -0.5), Vector2(1.0, 0.5)]:
+		_exhibit("giants", c + Vector2(q.x * half.x, q.y * half.y) + Vector2(signf(q.x) if absf(q.x) == 1.0 else 0.0, signf(q.y) if absf(q.y) == 1.0 else 0.0) * 15.0, room.solids[-1])
+
+## The long screen: every story has its niche.
+func _build_stories():
+	var y := at(0, SCREEN_Y).y
+	for k in GROUPS_AT:
+		var keys: Array = Data.STORY_GROUPS[k].keys
+		var w := MAIN_V if k == "main" else PANEL_V
+		var x: float = at(GROUPS_AT[k], 0).x
+		var box := Rect2(x, y - 8.0, (POST_V * 2.0 + w * keys.size()) * V, 16.0)
+		room.solids.append(box)
+		room.add_prop(nm("post"), Vector2(x + POST_V * 0.5 * V, y), 0, 0.0, Vector2.ZERO, 0.0, y + 0.3)
+		x += POST_V * V
+		for key in keys:
+			var p := Vector2(x + w * 0.5 * V, y)
+			room.add_prop(nm("story_main" if k == "main" else "story"), p, 0)
+			tales.append([key, p, w * 0.5])
+			x += w * V
+		room.add_prop(nm("post"), Vector2(x + POST_V * 0.5 * V, y), 0, 0.0, Vector2.ZERO, 0.0, y + 0.3)
+		_exhibit("stories:" + k, box.get_center() + Vector2(0, 26.0), box)
+		room.cosy.append([box.get_center() + Vector2(0, 10.0), T * (3.6 if keys.size() > 3 else 2.2), Color(1.0, 0.9, 0.72), 1.0])
 
 ## A thing standing on step k of the steps at p, u voxels east of the middle.
 func _on_step(p: Vector2, k: int, u: float) -> Array:
@@ -172,7 +222,7 @@ func _on_step(p: Vector2, k: int, u: float) -> Array:
 
 ## Something to read about, at p; box: what it stands in or on.
 func _exhibit(wing: String, p: Vector2, box = null):
-	room.add_station("exhibit", p, r, Data.WINGS[wing])
+	room.add_station("exhibit", p, r, room.g.museum.title(wing))
 	room.stations[-1].merge({"wing": wing, "box": box})      # base_reach.gd: the furniture it belongs to
 
 ## The hall in another of its looks: every piece has a twin (museum.py STYLES).
@@ -190,19 +240,18 @@ func wear(k: String):
 
 func _let_in(n: int):
 	rng.seed = hash([room.g.museum.st().got.size(), int(Time.get_unix_time_from_system()) / 600])
-	var free: Array = range(P.spots.size())
-	for i in range(mini(n, P.spots.size() - 4)):
+	var free: Array = range(SPOTS.size())
+	for i in range(mini(n, SPOTS.size() - 4)):
 		var s: int = free.pop_at(rng.randi() % free.size())
-		guests.append({"kind": Bots.VISITORS[i % Bots.VISITORS.size()], "p": P.spots[s][0], "face": (P.spots[s][1] - P.spots[s][0]).angle(), "spot": s, "way": [],
+		guests.append({"kind": Bots.VISITORS[i % Bots.VISITORS.size()], "p": SPOTS[s][0], "face": (SPOTS[s][1] - SPOTS[s][0]).angle(), "spot": s, "way": [],
 			"stay": rng.randf_range(1.0, STAY[1]), "t": rng.randf() * 9.0})
 
 ## The nearest point of the walk to a spot.
 static func on_walk(q: Vector2) -> Vector2:
-	var walk: Rect2 = P.walk
-	var a := walk.position
-	var b := walk.end
+	var a := WALK.position
+	var b := WALK.end
 	var c := q.clamp(a, b)
-	if not walk.has_point(q) and c != q:
+	if not WALK.has_point(q) and c != q:
 		return c
 	var best := Vector2(a.x, q.y)
 	for e in [Vector2(b.x, q.y), Vector2(q.x, a.y), Vector2(q.x, b.y)]:
@@ -212,8 +261,8 @@ static func on_walk(q: Vector2) -> Vector2:
 
 ## How far along the walk a point on it lies, clockwise from its corner.
 static func along(q: Vector2) -> float:
-	var w: Vector2 = P.walk.size
-	var d: Vector2 = q - P.walk.position
+	var w: Vector2 = WALK.size
+	var d: Vector2 = q - WALK.position
 	if d.y <= 0.01:
 		return d.x
 	if d.x >= w.x - 0.01:
@@ -224,16 +273,16 @@ static func along(q: Vector2) -> float:
 
 ## From spot a to spot b: out to the walk, the shorter way round it, and off again.
 static func way(a: int, b: int) -> Array:
-	var from: Vector2 = P.spots[a][2] if P.spots[a][2] != null else P.spots[a][0]
-	var to: Vector2 = P.spots[b][2] if P.spots[b][2] != null else P.spots[b][0]
+	var from: Vector2 = SPOTS[a][2] if SPOTS[a][2] != null else SPOTS[a][0]
+	var to: Vector2 = SPOTS[b][2] if SPOTS[b][2] != null else SPOTS[b][0]
 	var p := on_walk(from)
 	var q := on_walk(to)
-	var w: Vector2 = P.walk.size
+	var w: Vector2 = WALK.size
 	var full := 2.0 * (w.x + w.y)
 	var s0 := along(p)
 	var ahead := fposmod(along(q) - s0, full)
 	var out: Array = [from, p]
-	var turns := [[0.0, P.walk.position], [w.x, Vector2(P.walk.end.x, P.walk.position.y)], [w.x + w.y, P.walk.end], [2.0 * w.x + w.y, Vector2(P.walk.position.x, P.walk.end.y)]]
+	var turns := [[0.0, WALK.position], [w.x, Vector2(WALK.end.x, WALK.position.y)], [w.x + w.y, WALK.end], [2.0 * w.x + w.y, Vector2(WALK.position.x, WALK.end.y)]]
 	var mid: Array = []
 	for c in turns:
 		var d := fposmod(float(c[0]) - s0, full)
@@ -244,7 +293,7 @@ static func way(a: int, b: int) -> Array:
 	mid.sort_custom(func(x, y): return x[0] < y[0])
 	for c in mid:
 		out.append(c[1])
-	out.append_array([q, to, P.spots[b][0]])
+	out.append_array([q, to, SPOTS[b][0]])
 	return out
 
 func step(dt: float):
@@ -252,10 +301,10 @@ func step(dt: float):
 		n.t += dt
 		if (n.way as Array).is_empty():
 			n.stay -= dt
-			n.face = rotate_toward(float(n.face), (P.spots[n.spot][1] - n.p).angle(), dt * 3.0)
+			n.face = rotate_toward(float(n.face), (SPOTS[n.spot][1] - n.p).angle(), dt * 3.0)
 			if n.stay <= 0.0:
 				var taken: Array = guests.map(func(o): return o.spot)
-				var open: Array = range(P.spots.size()).filter(func(i): return not taken.has(i))
+				var open: Array = range(SPOTS.size()).filter(func(i): return not taken.has(i))
 				var to: int = open[rng.randi() % open.size()]
 				n.way = way(int(n.spot), to)
 				n.spot = to
@@ -274,41 +323,58 @@ func step(dt: float):
 			continue
 		n.p = (n.p as Vector2).move_toward(n.way[0], SPEED * dt)
 
+const INK := Color(0, 0, 0, 1)
+
+## A model made to fit wide x tall voxels, standing at p.
+func _small(v, m: String, p: Vector2, wide: float, tall: float, lift: float, order: float):
+	var s = v.sprite(m)
+	if s == null:
+		return
+	var d := Voxel.dims(s)
+	var high: float = float(s.get("depth", 16)) * float(s.get("fine", 1.0))
+	v.put(m, p, 0.0, minf(minf(wide / maxf(d.x, d.y), tall / high), 1.0), INK, lift, order)
+
 func draw(v):
 	var g = room.g
 	var t: float = room.t
-	# the beast on its stage
-	if P.stage != null and room.visible_at(stage_p, 260.0, 90.0):
-		var ghost: Color = v.energy(GHOST.darkened((0.6 if look == "day" else 0.68) + 0.06 * sin(t * 1.6)))
-		for i in range(BONES.size()):
-			var b: String = BONES[i]
-			var j = v.sprite("vx_mu_bone_" + b)
-			if j == null:
-				continue
-			var mid: Array = j.get("mid", [0.0, 0.0])
-			v.put("vx_mu_bone_" + b, stage_p + Vector2(float(mid[0]), -float(mid[1])) * V * STAGE_K, 0.0, STAGE_K, Color(0, 0, 0, 1) if b.begins_with("rods") or has("bones", b) else ghost,
-				5.0 * V * STAGE_K, stage_p.y + 30.0 + i * 0.02)
-		v.add_light(stage_p + Vector2(-90, 60), 90.0, 220.0, Color(1.0, 0.94, 0.86), 0.28)
-		v.add_light(stage_p + Vector2(90, 60), 90.0, 220.0, Color(1.0, 0.94, 0.86), 0.28)
-	# the ships you have flown, as models
-	for n in range(ships.size()):
-		var a := _on_step(at(SHIPS_X[n / 15], 1.0), (n % 15) / 5, -38.0 + 19.0 * (n % 5))
-		if not room.visible_at(a[0], 40.0, 30.0):
-			continue
-		var key := "vx_ship_" + str(ships[n])
-		var s = v.sprite(key)
-		if s == null:
-			continue
-		var d := Voxel.dims(s)
-		Parts.put_hull(v, key, a[0], -0.42, minf(17.0 / d.x, 13.0 / d.y), Color(0, 0, 0, 1), a[1] + 2.0, a[2], Parts.state())
+	# a toy of every ship you have flown, and a cradle for the rest
+	for e in places:
+		if room.visible_at(e[1], 40.0, 60.0):
+			v.put("vx_mu_cradle", e[1], 0.0, 1.0, INK, e[2], e[3])
+			if has("ships", e[0]):
+				v.put("vx_mu_ship_" + e[0], e[1], SHIP_FACE, 1.0, INK, e[2] + 1.5, e[3] + 0.02)
+	for e in crests:
+		if room.visible_at(e[1], 60.0, 60.0):
+			v.put(e[0], e[1], 0.0, 0.3, INK, 27.5 * V, e[1].y + 0.5)
 	# raw ore, a specimen of each
 	for n in range(Data.RAW):
 		if not has("ores", n):
 			continue
-		var a := _on_step(at(P.ore.x, P.ore.y), n / 11, -43.0 + 8.6 * (n % 11))
+		var a := _on_step(at(ORE.x, ORE.y), n / 11, -43.0 + 8.6 * (n % 11))
 		if room.visible_at(a[0], 40.0, 30.0):
-			v.put("vx_mu_ore_%d" % n, a[0], 0.0, 1.0, Color(0, 0, 0, 1), a[1], a[2])
-	for c in P.cases:
+			v.put("vx_mu_ore_%d" % n, a[0], 0.0, 1.0, INK, a[1], a[2])
+	# your work by kind, a plaque in front of each
+	var kinds_of: Array = Data.WORKS.keys()
+	for n in range(kinds_of.size()):
+		var a := _on_step(at(WORK.x, WORK.y), n / 4, -34.5 + 23.0 * (n % 4))
+		if not room.visible_at(a[0], 40.0, 30.0):
+			continue
+		var rank: int = g.museum.plaque(kinds_of[n])
+		v.put("vx_mu_medal_%d" % rank, a[0] + Vector2(6.0, 2.5) * V, 0.0, 1.0, INK, a[1], a[2] + 0.04)
+		if rank > 0:
+			_small(v, str(Data.WORKS[kinds_of[n]].model), a[0] + Vector2(-4.5, -0.5) * V, 11.0, 10.0, a[1], a[2] + 0.02)
+	# the stories: what is left of each, and a lamp a mission
+	for e in tales:
+		if not room.visible_at(e[1], 50.0, 60.0):
+			continue
+		var c: Array = g.museum.chapters(e[0])
+		for i in range(c[1]):
+			v.put("vx_mu_lamp_" + ("on" if i < c[0] else "off"), e[1] + Vector2((i - (c[1] - 1) * 0.5) * minf(3.6, (e[2] * 2.0 - 3.0) / c[1]) * V, 7.4), 0.0, 1.0, INK, 7.8 * V, e[1].y + 0.3)
+		if has("stories", e[0]):
+			_small(v, str(Data.STORY_MODEL[e[0]]), e[1] + Vector2(0, 1.0), e[2] * 2.0 - 7.0, 12.0, 10.0 * V, e[1].y + 0.2)
+		if c[0] > 0:
+			v.add_light(e[1] + Vector2(0, 12), 26.0, 46.0, Color(1.0, 0.8, 0.5), 0.35 + 0.55 * c[0] / c[1])
+	for c in CASES:
 		var p := at(c[0].x, c[0].y)
 		if not room.visible_at(p, 60.0, 30.0):
 			continue
@@ -329,56 +395,44 @@ func draw(v):
 				on = p + Vector2(((i % 4) - 1.5) * 7.6, -3.0 if i < 4 else 3.6) * V
 			v.put(m, on, PI * 0.5 if m.begins_with("vx_bot") else 0.0, k, Color(0, 0, 0.05, 1), 10.5 * V, p.y + 0.3 + (0.1 if i >= 4 else 0.0))
 		v.add_light(p + Vector2(0, 14), 34.0, 70.0, Color(1.0, 0.92, 0.8), 0.8)
-	# treasures of the stations and of three places, on stands or on steps of their own
+	# treasures of the stations and of three places, on stands
 	var all: Array = Data.SPECIALS + Data.PLACES.keys()
 	for i in range(all.size()):
 		var own := i < Data.SPECIALS.size()
-		if not has("specials" if own else "places", all[i]):
-			continue
-		var a: Array
-		var wide := 26.0
-		if P.has("shelf") and own:
-			a = _on_step(at(P.shelf.x, P.shelf.y), 0 if i < 4 else 2, -34.0 + 22.6 * (i % 4))
-			wide = 14.0
-		else:
-			var q := at(P.treasures[i - (8 if P.has("shelf") else 0)].x, P.treasures[i - (8 if P.has("shelf") else 0)].y)
-			a = [q, 9.0 * V, q.y + 0.3]
-		if not room.visible_at(a[0], 50.0, 40.0):
+		var q := at(TREASURES[i].x, TREASURES[i].y)
+		if not has("specials" if own else "places", all[i]) or not room.visible_at(q, 50.0, 40.0):
 			continue
 		var m: String = Keepsakes.MODEL + str(all[i]) if own else str(Data.PLACES[all[i]].model)
 		var s = v.sprite(m)
 		if s == null:
 			continue
 		var d := Voxel.dims(s)
-		var k := minf(wide / maxf(d.x, d.y), 1.0)
-		v.put(m, a[0], 0.0, k, Color(0, 0, 0, 1), a[1], a[2])
+		var k := minf(26.0 / maxf(d.x, d.y), 1.0)
+		v.put(m, q, 0.0, k, INK, 9.0 * V, q.y + 0.3)
 		if own:
-			Keepsakes.put_part(v, m, a[0], 0.0, k, Color(0, 0, 0, 1), a[1], a[2], t)
-	var kinds: Array = g.museum.ids("giants")
-	var spots: Array = P.beasts
-	for n in range(mini(kinds.size(), spots.size())):
-		var p := at(spots[n].x, spots[n].y)
-		if room.visible_at(p, 90.0, 90.0):
-			if has("giants", kinds[n]):
-				g.giants.draw_figure(v, p, 0.0, str(kinds[n]), p.y, false, false, t)
+			Keepsakes.put_part(v, m, q, 0.0, k, INK, 9.0 * V, q.y + 0.3, t)
+	for e in figures:
+		if room.visible_at(e[1], 90.0, 110.0):
+			if has("giants", e[0]):
+				g.giants.draw_figure(v, e[1], e[2], str(e[0]), e[1].y, false, false, t)
 			else:
-				v.put(g.giants.TROPHY + "stand", p, 0.0, g.giants.TROPHY_K, Color(0, 0, 0, 1), 0.0, p.y)      # it waits
+				v.put(g.giants.TROPHY + "stand", e[1], 0.0, g.giants.TROPHY_K, INK, e[2], e[1].y)      # it waits
 	# cards you won, and the flags
-	var who: Array = g.museum.ids("cards")
-	for i in range(who.size()):
-		var p := at(FRAMES_AT[0].x, FRAMES_AT[0].y) + Vector2((-24.0 + 8.0 * i) * V, 1.0)
-		if has("cards", who[i]) and room.visible_at(p, 30.0, 60.0):
-			v.put("vx_mu_card_" + str(who[i]), p, 0.0, 1.0, Color(0, 0, 0, 1), 16.0 + 4.0 * V, p.y + 0.2)
-	var fl: Array = Data.FLAGS.keys()
-	for i in range(fl.size()):
-		if has("flags", fl[i]):
-			var p := at(FLAGS_AT[i].x, FLAGS_AT[i].y)
-			v.put("vx_mu_flag_" + str(fl[i]), p, 0.0, 1.0, Color(0, 0, 0, 1), 12.0, p.y)
+	var board := at(BOARD.x, BOARD.y)
+	if room.visible_at(board, 100.0, 60.0):
+		var who: Array = g.museum.ids("cards")
+		for i in range(who.size()):
+			if has("cards", who[i]):
+				v.put("vx_mu_card_" + str(who[i]), board + Vector2((CARDS_V - 24.0 + 8.0 * i) * V, 6.0), 0.0, 1.0, INK, 14.0 + 4.0 * V, board.y + 5.3)
+		var fl: Array = Data.FLAGS.keys()
+		for i in range(fl.size()):
+			if has("flags", fl[i]):
+				v.put("vx_mu_flag_" + str(fl[i]), board + Vector2(FLAGS_V[i] * V, 6.0), 0.0, 0.85, INK, 12.0, board.y + 5.0)
 	for n in guests:
 		var p := at(n.p.x, n.p.y)
 		if not room.visible_at(p, 30.0, 40.0):
 			continue
-		var there: Vector2 = P.spots[n.spot][1] - n.p if (n.way as Array).is_empty() else Vector2.from_angle(float(n.face))
+		var there: Vector2 = SPOTS[n.spot][1] - n.p if (n.way as Array).is_empty() else Vector2.from_angle(float(n.face))
 		var close: bool = room.player.p.distance_to(p) < 44.0
 		var head: float = (room.player.p - p).angle() if close else there.angle() + (0.35 * sin(float(n.t) * 0.7) if (n.way as Array).is_empty() else 0.0)
 		Bots.draw(v, str(n.kind), p, float(n.face), head, float(n.t), room.floor_z(p), p.y + 0.1, false, float(n.t) * 0.1)

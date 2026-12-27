@@ -36,11 +36,26 @@ func _process(_dt: float) -> bool:
 		g.giants.st().kills["worm"] = 1
 		var part := float(a[5]) if a.size() > 5 else 1.0
 		var day := int(Time.get_unix_time_from_system()) - 86400 * 40
+		var rnd := RandomNumberGenerator.new()
+		rnd.seed = 7
 		for w in mu.WINGS:
 			var ids: Array = mu.ids(w)
-			for i in range(ceili(mu.goal(w) * part)):
-				mu.add(w, ids[i * ids.size() / mu.goal(w)], 1 + i % 5, false)
-				mu.st().got["%s:%s" % [w, ids[i * ids.size() / mu.goal(w)]]].t = day + 86400 * i
+			if part < 1.0:                                  # not the first of each: some of everything
+				for i in range(ids.size() - 1, 0, -1):
+					var j := rnd.randi() % (i + 1)
+					var x = ids[i]
+					ids = ids.duplicate() if i == ids.size() - 1 else ids
+					ids[i] = ids[j]
+					ids[j] = x
+			for i in range(ceili(ids.size() * part)):
+				mu.add(w, ids[i], 1 + i % 5, false)
+				mu.st().got["%s:%s" % [w, ids[i]]].t = day + 86400 * i
+		for k in mu.ids("stories"):
+			var n: int = g.story.length(k)
+			g.story.st().chains[k] = {"step": n if mu.has("stories", k) else rnd.randi() % n, "branch": 0, "opened": true, "closed": mu.has("stories", k)}
+		for k in mu.WORKS:
+			if mu.has("works", k):
+				g.mlog.tally(str(mu.WORKS[k].keys[0]) + ("plain" if k == "cargo" else "")).done = [1, 4, 12, 30, 55, 80][rnd.randi() % 6]
 		mu.st().till = mu.till_room() * 0.7
 		g.home.buy("museum")
 		var wi: int = g.base.base_wi()
@@ -65,7 +80,7 @@ func _process(_dt: float) -> bool:
 			node.decor_ui.deco_btn.modulate.a = 0.0
 	if frame >= 60:
 		var r: Dictionary = node.first_room("museum")
-		node.player.p = node.at(r, 26.5, 6.6)
+		node.player.p = node.at(r, float(a[3]) + 1.5, clampf(float(a[4]) + 4.0, 5.0, 24.0))
 		node.player.face = PI
 		node.ZOOM = 2.9 * float(a[2])
 		node.cam = node.at(r, float(a[3]), float(a[4]))
