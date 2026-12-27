@@ -1750,7 +1750,13 @@ class Model:
         os.makedirs(SOURCE, exist_ok=True)
         write_palette()
         img = self.volume_atlas(pad)
-        Image.fromarray(img, "RGBA").save(os.path.join(OUT, name + ".png"))
+        path = os.path.join(OUT, name + ".png")
+        Image.fromarray(img, "RGBA").save(path)
+        if not os.path.exists(path + ".import"):
+            # Godot fills in the rest. Without this it paints the empty texels
+            # in the colours next to them, and the file is half as big again.
+            with open(path + ".import", "w") as f:
+                f.write(IMPORT)
         w = int(img.shape[1]) // (1 + self.sz)
         man = {"name": name, "voxel": VOXEL, "w": w, "h": int(img.shape[0]),
                "pad": pad, "depth": int(self.sz), "volume_atlas": True,
@@ -1768,6 +1774,17 @@ class Model:
             except ImportError:
                 pass
         return man
+
+
+IMPORT = """[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[params]
+
+process/fix_alpha_border=false
+"""
 
 
 def disc(solid):

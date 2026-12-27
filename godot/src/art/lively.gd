@@ -83,4 +83,4 @@ static func ready_now(v, nm: String) -> bool:
 		if now == last_load:
 			return false
 		last_load = now
-	return v.has_sprite(nm)
+	return v.sprite(nm) != null
