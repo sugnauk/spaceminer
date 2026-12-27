@@ -130,7 +130,7 @@ vec3 gas_deck(vec3 d) {
 // water, lava, acid or the low plain of a dry world. The colour, the relief
 // shading and the blocks all come from this one height, so a mountain is
 // drawn, lit and built in the same place.
-float land(vec3 d) {
+float land_shape(vec3 d) {
 	vec3 sp = seeded(d);
 	if (kind == 0 || kind == 4 || kind == 9) {
 		float h = continents(sp);
@@ -204,6 +204,18 @@ float land(vec3 d) {
 	float v = 0.1 + pfbm(sp * 1.2, 6) * 0.3 + ranges(sp, 6) * 0.7;
 	v *= smoothstep(0.003, 0.02, winding(sp * 1.2 + 5.0, 6));
 	return clamp(v + craters(sp, 2.0, 0.3).x + craters(sp + 9.0, 6.0, 0.14).x, 0.0, 1.0);
+}
+
+// The same with rough ground on it: knolls, gullies and scree a few blocks
+// wide, so land seen from close by is broken up like the stations and ships
+// in front of it. Water stays level, and no shore moves.
+float land(vec3 d) {
+	float v = land_shape(d);
+	if (kind == 3 || v <= 0.0) return v;
+	vec3 sp = seeded(d);
+	float knoll = pfbm(sp * 19.0 + 2.0, 4) - 0.5;
+	float scree = pfbm(sp * 61.0 + 5.0, 2) - 0.5;
+	return clamp(v + (knoll * 0.17 + scree * 0.09) * (0.5 + v) * smoothstep(0.0, 0.06, v), 0.004, 1.0);
 }
 
 // Layer 0 albedo.
@@ -363,8 +375,9 @@ float cloud_cover(vec3 d) {
 	c = c * 0.62 + streak * 0.38 + boost;
 	// billows are not wound up with the storm, or they smear into lines
 	float puffs = pfbm(still * 21.0 + w * 3.0, 5) - 0.5;
+	float tufts = 0.5 - abs(gnoise(still * 58.0 + w * 5.0)) * 1.6;      // round heads, dark seams between them
 	float th = 0.72 - cloud_amt * 0.42;
-	return clamp((c + puffs * 0.34 - th) * 5.0, 0.0, 1.0);
+	return clamp((c + puffs * 0.5 + tufts * 0.11 - th) * 6.0, 0.0, 1.0);
 }
 
 float city_lights(vec3 d) {

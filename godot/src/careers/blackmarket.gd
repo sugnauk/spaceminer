@@ -26,6 +26,9 @@ const SIZES := {"load": LOAD, "stash": [80, 200], "huge": [300, 800]}
 const ODDS_STASH := [0.0, 0.25, 0.35, 0.45, 0.5, 0.5]
 const ODDS_HUGE := [0.0, 0.03, 0.05, 0.08, 0.12, 0.16]
 const DRUGS := ["starsalt", "driftmoss", "burnrush"]
+## Where a rival has their lab (stations/drug_lab.gd LABS): what it is, and what they make.
+const LABS := {"tunnels": ["an old mine", "driftmoss"], "farm": ["the hold of a dead freighter", "driftmoss"], "kitchen": ["a dry bunker", "starsalt"], "works": ["an abandoned engine hall", "burnrush"]}
+const LAB_TRUST := 10.0
 const GOODS := ["cores", "meds", "parts", "textiles"]
 const SIZE_TEXT := {"load": "a few crates", "stash": "a proper stash", "huge": "more than most ships can carry"}
 
@@ -40,6 +43,8 @@ const CRIMES := {
 		"desc": "%s keep their whole supply in a bunker at %s, with ships on guard. Break the picket, burn the place, and carry off what you can first."},
 	"rival_lab": {"type": "raid", "name": "Burn the rival lab", "foes": ["bandit", "wrecker"], "theme": "bunker", "pay": 1.35, "stash": "load", "outlaws": true,
 		"desc": "%s are cooking at %s and selling on somebody else's streets. Plant three charges. What's already cooked is yours."},
+	"hit_lab": {"type": "rob", "scene": "druglab", "name": "Hit the lab", "foes": ["bandit"], "pay": 1.5, "stash": "drugs", "outlaws": true, "tier": 2,
+		"desc": "Get the key to the back room, beat the bosses in it, and burn the place room by room on your way out. Your robots can have the drugs first."},
 	"hold_lab": {"type": "defend", "name": "Hold the lab", "foes": ["guard"], "pay": 1.7,
 		"desc": "The cooks at %2$s need one more hour. %1$s have the address and are on their way. Keep them out until the batch is done."},
 	"deck": {"type": "store", "name": "Rob the storage deck", "foes": ["guard"], "pay": 0.8, "tier": 2,
@@ -140,8 +145,12 @@ func offer(r: RandomNumberGenerator, force := "", yours := false, opts := {}) ->
 		m.theme = str(c.theme)
 	if bool(c.get("outlaws", false)):
 		m.outlaws = true
+	if k == "hit_lab":
+		_fit_lab(m, r, str(opts.get("lab", "")))
 	if c.has("stash"):
 		roll_stash(m, str(c.stash), r)
+		if m.has("lab"):       # they make one thing
+			m.stash = {"illicit:" + str(LABS[m.lab][1]): units(m)}
 		m.desc += " There should be %s there." % SIZE_TEXT[str(m.haul)]
 	if str(c.type) == "defend":
 		m.took = true          # you are shooting at company security in the open
@@ -149,6 +158,23 @@ func offer(r: RandomNumberGenerator, force := "", yours := false, opts := {}) ->
 		g.sraid.fit(m)
 	gr.extras(m)
 	return m
+
+## Which lab, and which crew wants it gone. A dead freighter only where nobody
+## would have towed it away.
+func _fit_lab(m: Dictionary, r: RandomNumberGenerator, lab: String):
+	var out: bool = not g.universe.lawful(g.db.system_of(int(m.wi)))
+	var ks: Array = LABS.keys().filter(func(k): return out or str(k) != "farm")
+	m.lab = lab if lab != "" else str(ks[r.randi() % ks.size()])
+	var crews: Array = g.crewwork.LADDER.keys().filter(func(c): return not g.orgs.hostile(c))
+	m.client = str(crews[r.randi() % crews.size()]) if not crews.is_empty() else ""
+	m.fc_open = true               # the only lock is the bosses' own
+	var who: String = str(g.crewwork.LADDER[m.client].who) if m.client != "" else "Somebody who won't say"
+	m.desc = "%s wants a rival's lab gone. It's in %s at %s. %s" % [who, LABS[m.lab][0], m.site, m.desc]
+
+## The crew that sent you to a lab thinks better of you for it.
+func paid(m: Dictionary):
+	if str(m.get("client", "")) != "":
+		g.orgs.change(str(m.client), LAB_TRUST, "a rival's lab")
 
 static func _text(s: String, who: String, site: String) -> String:
 	if "%1$s" in s:

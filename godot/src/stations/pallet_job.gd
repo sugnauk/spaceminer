@@ -255,10 +255,14 @@ func leave():
 		return
 	if hauling() > 0:
 		g.notify("%d tagged pallet%s left behind" % [hauling(), "" if hauling() == 1 else "s"], Color("#ff8a4a"))
-	var lost: bool = not objective.done and (alarm or SiteRob.left(self) <= 0)
+	var gone := lost()
 	super()
-	if lost:
+	if gone:
 		g.ground.fail("they know, and what is left has been moved" if alarm else "there is nothing left to take")
+
+## Walking out now ends it for good.
+func lost() -> bool:
+	return not objective.done and (alarm or SiteRob.left(self) <= 0)
 
 func down():
 	if g.get("scenes") != null:

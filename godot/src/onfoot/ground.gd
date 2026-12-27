@@ -217,8 +217,8 @@ func ensure_mode():
 		sc.register_mode("nest", {"scene": "res://src/stations/vharr_nest.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("store", {"scene": "res://src/stations/store_deck.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("afterhours", {"scene": "res://src/planets/after_hours.gd", "sequence": "fade", "exit_sequence": seq, "keep_sim": true})
-		for k in ["drugvault", "burnroom"]:
-			sc.register_mode(k, {"scene": "res://src/stations/%s.gd" % {"drugvault": "drug_vault", "burnroom": "burn_room"}[k], "sequence": seq, "exit_sequence": seq, "keep_sim": true})
+		for k in ["drugvault", "burnroom", "druglab"]:
+			sc.register_mode(k, {"scene": "res://src/stations/%s.gd" % {"drugvault": "drug_vault", "burnroom": "burn_room", "druglab": "drug_lab"}[k], "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("casinovault", {"scene": "res://src/stations/casino_vault.gd", "sequence": "fade", "exit_sequence": "fade", "keep_sim": true})
 
 func store_default() -> Dictionary:
@@ -834,6 +834,8 @@ func complete(loot_note := "") -> float:
 	if m.has("file"):
 		return pay                        # careers/records_job.gd: nobody pays for this one
 	g.notify("Contract complete: +₢%s%s%s" % [g.fmt(pay), " (bonus +%s)" % g.fmt(extra) if extra > 0.0 else "", loot_note], Color("#8fe07a"))
+	if m.has("lab"):
+		g.bmarket.paid(m)
 	if m.has("run"):
 		g.runs.on_ground(m, true, pay)
 	if m.has("mate"):

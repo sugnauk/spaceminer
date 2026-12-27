@@ -16,15 +16,20 @@ func start(s: PackedStringArray):
 	g.personal.st().gun = 0
 	if g.scenes.in_mode():
 		g.scenes._unmount()
-	var c := "cinder_hand" if s[1] == "vault" else "lantern"
-	g.crewwork.st().step[c] = 3
-	var m: Dictionary = g.crewwork.make(c, s[2])
+	var m := contract(s)
 	g.ground.st().active = m
-	m.stash = {"illicit:starsalt": 260, "illicit:burnrush": 200, "illicit:driftmoss": 180}
 	g.S.current = int(m.wi)
 	g.ground.ensure_mode()
 	ResourceLoader.load_threaded_request(str(g.scenes.modes[str(m.scene)].scene))
 	g.scenes._mount(str(m.scene), {"mission": m})
+
+## The job the stills are of.
+func contract(s: PackedStringArray) -> Dictionary:
+	var c := "cinder_hand" if s[1] == "vault" else "lantern"
+	game.crewwork.st().step[c] = 3
+	var m: Dictionary = game.crewwork.make(c, s[2])
+	m.stash = {"illicit:starsalt": 260, "illicit:burnrush": 200, "illicit:driftmoss": 180}
+	return m
 
 func stage(s: PackedStringArray):
 	var n = game.scenes.mode_node
