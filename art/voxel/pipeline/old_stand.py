@@ -142,7 +142,7 @@ def gate(cut=False):
                 continue
             m.bar(p, q, 7.0, (S.BARK, S.BARK3)[i % 2], r2=2.0)
     if not cut:                                                          # bare black earth, trodden by something
-        way = np.broadcast_to((np.abs(X) < 46) & (np.hypot(X / 45, (Y + 4) / 30) < 1 + 0.6 * (n - 0.5)) & (Z < 0.98), m.g.shape) & (m.g == 0)
+        way = np.broadcast_to((np.abs(X) < 46) & (np.hypot(X / 45, (Y + 5) / 26) < 1 + 0.6 * (n - 0.5)) & (Z < 0.98), m.g.shape) & (m.g == 0)
         m.fill(way, "ter_dirt2")
         m.fill(way & (Y + 14 * (n - 0.5) < 17), S.SOIL2)
         m.fill(way & (Y + 14 * (n - 0.5) < 11), S.SOIL)
