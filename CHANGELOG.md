@@ -2,6 +2,15 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.381.0 (2026-12-27)
+
+- Your home base has real walls from space: storeys of lit windows under every roof and floors of rooms below the deck.
+- Every station outside Vharr space now has three shops of its own among the big chains, from Seven Stars at Concord Prime to The War Cup at Clan Hold, each with its own sign and floor.
+- Each of these stations also has its own market stall instead of the red striped one.
+- The lights in the floor before a shop now say what it sells instead of repeating its name.
+- The stepped walls of round stations have pieces of their own now: portholes, planted nooks, seats, pumps and store shelves.
+- Sunlight falls in through the big new windows on station walls.
+
 ## v0.380.0 (2026-12-27)
 
 - The great landmarks of all 25 capital cities are rebuilt in finer blocks with calmer, weathered colours, to match the streets around them.
