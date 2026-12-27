@@ -122,8 +122,8 @@ func _walk(p: Vector2, face: float, way: float, gone: float, speed: float, heavy
 	var long := cover / on                             # the ground of a whole stride, left and right
 	if not going:
 		going = true
-		# the foot left furthest behind goes first
-		var first := 0 if (feet[0].at - feet[1].at).dot(dir) < 0.0 else 1
+		# the foot left furthest behind goes first; sideways the one on that side, or it would cross
+		var first := 0 if ((feet[0].at - feet[1].at).dot(dir) < 0.0) != (across > 0.5) else 1
 		phase = on + 0.5 * first
 	phase = fposmod(phase + gone / long, 1.0)
 	for f in feet:
