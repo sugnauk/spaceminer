@@ -77,11 +77,19 @@ func setup():
 			var d := _door(run, locked)
 			if not d.is_empty():
 				found.append(d)
-	while not found.is_empty() and list.size() < MOST:
-		var d: Dictionary = found.pop_at(r.randi() % found.size())
+	# the ones with somebody behind them first: a door is worth a boot for that
+	var held := found.filter(func(q): return _held(q))
+	found = found.filter(func(q): return not held.has(q))
+	while not (held.is_empty() and found.is_empty()) and list.size() < MOST:
+		var from: Array = found if held.is_empty() else held
+		var d: Dictionary = from.pop_at(r.randi() % from.size())
 		if r.randf() < SHARE and not list.any(func(q): return (q.p as Vector2).distance_to(d.p) < APART):
 			d.i = list.size()
 			list.append(d)
+
+## Does anybody stand where this door would catch them, on either side?
+func _held(d: Dictionary) -> bool:
+	return s.enemies.any(func(e): return not e.dead and (e.p as Vector2).distance_to(d.p) < STUN_R * 1.8 and s.los(d.p, e.p))
 
 ## Tiles with a lock on them, open or not.
 func _locked() -> Dictionary:

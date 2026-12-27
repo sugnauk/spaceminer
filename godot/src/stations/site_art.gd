@@ -25,7 +25,7 @@ const SOFT := ["fl_c_", "fl_fern", "fl_tallgrass", "fl_reeds", "fl_bloom", "ob_g
 const LOW := ["int_crate", "int_counter", "int_bench", "int_fuel_cart", "at_planter", "at_dining", "decor_table", "decor_bench", "decor_sofa",
 	"ld_luggage", "sc_war_bench", "sc_opt_table", "fs_produce", "decor_bed", "sc_tid_bunk", "sc_umb_bunk",
 	"refinery_conveyor", "ob_belt", "wd_belt", "gh_ore", "ch_bench", "ph_desk", "fl_pond", "sm_bed",
-	"int_bunk", "int_table", "bh_herbs", "int_planter", "at_workbench", "pr_rock_low", "wo_dig_pit"]
+	"int_bunk", "int_table", "int_low_", "bh_herbs", "int_planter", "at_workbench", "pr_rock_low", "wo_dig_pit"]
 ## A trunk or a post under a wide top.
 const POST := ["fl_broad", "fl_willow", "fl_birch", "fl_dead", "fl_jungle", "fl_palm", "fl_bamboo", "at_tree", "ob_lamppost", "rn_lamp", "ter_tree"]
 ## Big and round: no invisible corners.

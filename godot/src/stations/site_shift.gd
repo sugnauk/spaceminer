@@ -185,11 +185,33 @@ func _use(pr: Array, i: int):
 # ------------------------------------------------------------------- people
 
 func _strippers():
+	# hardly a room to live in: leave those to the others
+	if range(s.rooms.size()).filter(open_room).size() < 3 and _strip_big():
+		return
 	var want := 3
 	for wide in [2, 1]:
 		for i in _rooms_for(["engine", "store", "hub", "office", "hab", "mess"]):
 			if want > 0 and not nooks.any(func(n): return str(n.k) == "digging" and int(n.room) == i):
 				want -= _dig(i, mini(wide, want))
+	if workers.is_empty():
+		_strip_big()
+
+## One of them takes something big apart, in the street or on a landing.
+func _strip_big() -> bool:
+	var half := Vector2(21, 17)
+	var keep := _keep(-1)
+	var loose_ := _movable()
+	var big: Array = s.solids.filter(func(r): return (r as Rect2).size.x > 30.0)
+	while not big.is_empty():
+		var r: Rect2 = big.pop_at(rng.randi() % big.size())
+		var face := Vector2(r.get_center().x, r.end.y)
+		var i := _room_at(face)
+		if i >= 0 and not open_room(i) or face.distance_to(s.exit_p) < DOOR_R or SitePower.vacuum(s, face + Vector2(0, 28)):
+			continue
+		if _in_the_way(face + Vector2(0, 28), half, keep, loose_) == 0:
+			_dig_at(i if i >= 0 else s.goal_room, face, half, 1)
+			return true
+	return false
 
 func _post(pr: Array, i: int):
 	var u: Array = POSTS[str(pr[0])]

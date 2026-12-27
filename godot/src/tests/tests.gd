@@ -337,6 +337,10 @@ func run():
 		preload("res://src/tests/loop_probe.gd").new(g, self).run()
 		g.get_tree().quit(0)
 		return
+	if "--moves" in OS.get_cmdline_user_args():
+		load("res://src/tests/moves_probe.gd").new(g, self).run()
+		g.get_tree().quit(0)
+		return
 	if "--relay-bot" in OS.get_cmdline_user_args():
 		load("res://src/tests/relay_bot.gd").new(g, self).run()
 		g.get_tree().quit(0)

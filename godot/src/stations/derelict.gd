@@ -233,6 +233,7 @@ var start_room := 0
 var goal_room := 0
 var solids: Array = []          # Rect2 (props that block movement and shots)
 var covers: Array = []          # Rect2 (cover: blocks movement, halves damage)
+var rows: Array = []                # the low cover along the ways, [box, prop] (site_furnish.gd rows())
 var statics: Array = []
 var props: Array = []
 var lamps: Array = []
@@ -387,6 +388,7 @@ func setup(game, o := {}):
 		generate_ship()
 	else:
 		generate()
+		SiteFurnish.rows(self)
 		SiteFurnish.open_up(self)
 	SiteBeam.setup(self)
 	SitePower.setup(self)

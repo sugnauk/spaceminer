@@ -201,18 +201,18 @@ func test_tuck():
 ## The kinds of site with low things (site_furnish.gd LOW_IN) have enough in it, and every one can be gone over from
 ## some side and never cuts a room off.
 func test_low_sites():
-	for kind in ["raid", "vault", "bounty"]:
+	for kind in ["raid", "vault", "bounty", "clear", "defend"]:
 		var room = _board(kind, 4242)
-		var lows: Array = room.props.filter(func(q): return str(q[0]).begins_with("vx_int_low_"))
+		var lows: Array = room.covers.filter(func(r): return room.vaults.tall(r) >= 4.0 and room.vaults.tall(r) <= room.vaults.HIGH)
 		var can := 0
 		for q in lows:
 			room.vaults.no.clear()
 			for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
-				var o: Dictionary = room.vaults.ahead((q[1] as Vector2) - d * 30.0, d, 34.0)
+				var o: Dictionary = room.vaults.ahead((q as Rect2).get_center() - d * 30.0, d, 34.0)
 				if not o.is_empty():
 					can += 1
 					break
-		ok(lows.size() + room.rides.tracks.size() * 2 >= 2, "%s: %d low things" % [kind, lows.size()])
+		ok(lows.size() >= 6, "%s: %d low things" % [kind, lows.size()])
 		ok(can >= lows.size() * 0.8, "%s: %d of them to vault" % [kind, can])
 		for i in range(room.rooms.size()):
 			ok(not room.foot_path(room.exit_p, room.clear_spot(room.room_centre(i))).is_empty(), "%s: a way to room %d" % [kind, i])

@@ -218,7 +218,7 @@ static func _cave(b: Dictionary, rng: RandomNumberGenerator):
 					clear = false
 					break
 			(cand if clear else cross).append(e)
-	var edges := _tree(ch.size(), cand, cross, rng, 1 + (1 if tier >= 4 else 0))
+	var edges := _tree(ch.size(), cand, cross, rng, (1 if prison else 2) + (1 if tier >= 4 else 0))
 	if not hub and ch.size() > 1:
 		var nb := 1
 		for j in range(2, ch.size()):
@@ -372,7 +372,7 @@ static func _facility(b: Dictionary, rng: RandomNumberGenerator):
 			var ra: Rect2i = b.rooms[row[n]].r
 			var rb: Rect2i = b.rooms[row[n + 1]].r
 			var lone: bool = not _linked(b, row[n], 0) or not _linked(b, row[n + 1], 0)
-			if not lone and rng.randf() > 0.35:
+			if not lone and rng.randf() > 0.6:      # a second way into most of them
 				continue
 			var p: Vector2
 			var q: Vector2
