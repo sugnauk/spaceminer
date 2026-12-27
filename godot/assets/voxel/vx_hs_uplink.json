@@ -1,11 +1,19 @@
 {
  "name": "vx_hs_uplink",
  "voxel": 1.5,
- "w": 32,
- "h": 32,
+ "w": 62,
+ "h": 62,
  "pad": 1,
- "depth": 56,
+ "depth": 110,
  "volume_atlas": true,
- "anchors": {},
- "parts": {}
+ "anchors": {
+  "lamp": [
+   [
+    5.4,
+    -5.4
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
 }

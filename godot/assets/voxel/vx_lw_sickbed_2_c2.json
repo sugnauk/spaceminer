@@ -1,0 +1,12 @@
+{
+ "name": "vx_lw_sickbed_2_c2",
+ "voxel": 1.5,
+ "w": 6,
+ "h": 14,
+ "pad": 1,
+ "depth": 8,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}
