@@ -1381,6 +1381,10 @@ func _cloak():
 			s.state = "patrol"
 	g.pilot.lock_id = -1
 
+## A cuttlefish has done it for you (flight/gentle.gd): the cloak, on any ship.
+func hide_in_ink():
+	_cloak()
+
 ## Cloak broken by your own guns, missiles or another ability.
 func uncloak():
 	if cloak_t <= 0.0:
