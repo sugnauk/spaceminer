@@ -166,6 +166,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `giant_moondrinker` (the Moon drinker in parts: clear dome, melt, black crown, arms, fountains) + `wound_moon` (its cracked moon as one lit picture) + `wound_outside` (that moon from space)
 - `giant_chain` (the Chain in parts: small bells, threads, stem, tail, great bell; its pearl)
 - `giant_shipeater` (the Ship eater in parts: clear bell, stomach, arms) + `grave_outside` (its wrecks from space)
+- `space_gentle` (the gentle animals of open space, in parts; stills: `godot/tools/gentle_shot.gd`)
 - `ring_eel` (designs for the Ring eel, drawn as scenes) + `ice_rocks` (the game's asteroids cast in ice) + `giant_ringeel` (the Ring eel in parts, its ice) + `ring_places` (its lane through the rings, the mountain of ice, the sky, and the planet from space)
 - `giant_ray_cloud` (the Storm cloud ray in parts) + `storm_eye` (the maps of its storm) + `storm_outside` (the storm from space)
 - `giants` + `scene3d` (designs for the other giant beasts, not in the game yet, drawn as whole scenes with no Godot)
@@ -374,6 +375,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - departures → `traffic.departures` (ships that left the hangar you were in are outside when you launch)
 - reactions → `traffic.reactions` (ships make way, greet you, run from shooting, help you against pirates, fly beside you; patrols chase smugglers, bandits rob traders)
 - drifter → `drifter` (the Chain in open space: a peaceful giant jellyfish by a few planets at a time, what it gives you, and what it does if you keep shooting it; test group: hollow)
+- gentle → `g.gentle` (harmless ship-sized animals: star whales, garden turtle, leaf dragon, painted cuttlefish; test group: hollow)
 - dockside → `traffic.dockside` (a station's docks from space: ships that come, wait in line, dock and leave, tugs for capital ships, the fuel boat; stills `godot/tools/dockside_shot.gd`)
 - purpose
 - travel_events + ambush → `travel_events.amb` (the pirate ambush: snare ship, toll, crews, grudges) + calls → `travel_events.calls` (distress calls and dead ships, each on a clock) + trader → `travel_events.trader` (parked traders)

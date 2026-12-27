@@ -28,7 +28,7 @@ func suites() -> Array:
 		test_eel_chase, test_eel_moves, test_eel_flow, test_eel_wounds, test_eel_hunt, test_shoal, test_goals,
 		test_storm_way_in, test_storm_moves, test_storm_flow, test_storm_wounds, test_storm_hunt,
 		test_naut_way_in, test_naut_moves, test_naut_wounds, test_naut_heart, test_naut_hunt,
-		test_moth_way_in, test_moth_light, test_moth_moves, test_moth_wounds, test_moth_hunt, test_flutter,
+		test_moth_way_in, test_moth_light, test_moth_moves, test_moth_wounds, test_moth_hunt, test_flutter, test_gentle, test_gentle_gifts,
 		test_eater_way_in, test_eater_moves, test_eater_wounds, test_eater_wrecks, test_eater_hunt,
 		test_drinker_way_in, test_drinker_moves, test_drinker_wounds, test_drinker_fill, test_drinker_hunt,
 		test_chain_met, test_chain_anger, test_chain_moves, test_chain_calm, test_chain_gap, test_chain_bells, test_chain_smooth]
@@ -1496,3 +1496,93 @@ func test_shoal():
 			ok(c[1] * 5 < c[0], "%s, %s: it keeps out of what is coming (in it %d%% of the time, you %d%%)" % [x[0], m, 100 * c[1] / maxi(1, c[0]), 100 * c[2] / maxi(1, c[0])])
 	g.deep._go_out("left")
 	ok(g.deep.shoal == null, "and stays behind when you leave")
+
+## Beside a group of them, in a place of the test's own.
+func _gentle(k: String) -> Dictionary:
+	_fresh("sparrow")
+	var f = g.gentle
+	f.clear()
+	var wi := int(g.S.current)
+	f.homes_of["%d:%d" % [int(g.db.galaxy_seed), wi]] = [{"id": "%d:%s" % [wi, k], "k": k, "p": Vector2(2300, 500)}]
+	g.S.player = f.now(f.homes(wi)[0]) + Vector2(260, 60)
+	g.S.velocity = Vector2.ZERO
+	f.step(DT)
+	return f.groups.values()[0]
+
+func test_gentle():
+	_fresh()
+	var f = g.gentle
+	f.homes_of.clear()
+	var n := {}
+	var some := 0
+	for wi in range(g.db.planets.size()):
+		var hs: Array = f.homes(wi)
+		some += 1 if not hs.is_empty() else 0
+		for h in hs:
+			n[h.k] = int(n.get(h.k, 0)) + 1
+			if not f.PLACES[h.k].has(str(g.db.planets[wi].type)):
+				ok(false, "%s where it does not belong" % h.k)
+	ok(n.size() == 4 and some > g.db.planets.size() / 3, "all four live somewhere, and there are some by %d of %d planets: %s" % [some, g.db.planets.size(), str(n)])
+	var q := _gentle("whale")
+	ok(f.st().seen.size() == 1 and f.marks(int(g.S.current)).size() == 1, "seen, and then on the map")
+	var b: Dictionary = q.list[0]
+	var was: Vector2 = b.p
+	for i in range(60 * 30):
+		g.S.play_time = float(g.S.play_time) + DT
+		f.step(DT)
+	ok((b.p as Vector2).distance_to(was) > 400.0 and (b.p as Vector2).distance_to(f.now(q.h)) < 500.0, "whales travel (%.0f)" % (b.p as Vector2).distance_to(was))
+	ok((q.list[1].p as Vector2).distance_to(b.p) < 330.0, "and the calf keeps up")
+	ok(f.wake_mult() == 1.0, "no wake where you are")
+	g.S.player = (b.p as Vector2) - Vector2.from_angle(b.a) * 160.0
+	g.S.velocity = Vector2.from_angle(b.a) * 90.0
+	f.step(DT)
+	ok(f.wake_mult() > 1.3, "close behind one you go faster")
+	f.wake = 0.0
+	q = _gentle("cuttle")
+	for i in range(60 * 25):
+		f.step(DT)
+	ok(q.list.any(func(c): return float(c.col) > 0.9 and (c.p as Vector2).distance_to(g.S.player) < 330.0), "cuttlefish come to a ship that lies still, and take on its paint")
+	g.S.velocity = Vector2(600, 0)
+	for i in range(60):
+		f.step(DT)
+	ok(q.list.any(func(c): return float(c.scare) > 0.0), "and shy away from a fast one")
+	f.homes_of.clear()
+	f.clear()
+
+func test_gentle_gifts():
+	var f = g.gentle
+	var q := _gentle("turtle")
+	var w: Dictionary = g.S.worlds[int(g.S.current)]
+	var had: int = w.ore.size()
+	g.S.player = (q.list[0].p as Vector2) + Vector2(180, 0)
+	ok(not f.takes(), "nothing without your trigger")
+	g.dogfight.trigger_held = true
+	g.dogfight.face_at = q.list[0].p
+	ok(f.takes(), "your laser is for its shell")
+	for i in range(int(60 * (f.CRUST + 1) * f.SCRUB)):
+		f.step(DT)
+	ok(int(q.crust) == f.CRUST and w.ore.size() == had + f.CRUST, "the crust comes off as ore")
+	ok(not f.takes() and not f.ready_to_give(q.h.id), "once, and then not for a while")
+	g.dogfight.trigger_held = false
+	g.dogfight.face_at = null
+	q = _gentle("dragon")
+	g.odd.loose.clear()
+	for i in range(60 * 4):
+		f.step(DT)
+	ok(q.do == "lead", "a dragon comes out to a ship that lies still")
+	for i in range(60 * 6):
+		f.step(DT)
+	ok(g.odd.loose.is_empty(), "it waits for you")
+	for i in range(60 * 40):
+		g.S.player = (q.list[0].p as Vector2) + Vector2(150, 0)
+		f.step(DT)
+	ok(g.odd.loose.size() == 1, "and leads you to one find")
+	g.odd.loose.clear()
+	f.still = 0.0
+	q = _gentle("cuttle")
+	f.inks.clear()
+	g.abilities.hide_in_ink()
+	ok(g.abilities.cloaked(), "ink hides you")
+	g.abilities.uncloak()
+	f.homes_of.clear()
+	f.clear()

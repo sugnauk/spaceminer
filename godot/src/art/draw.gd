@@ -140,6 +140,7 @@ func draw_world(node):
 	g.drops.draw(self, wi)
 	g.salvage.draw(self, wi)
 	g.life.draw(self)
+	g.gentle.draw(self)
 	g.roles.draw(self, wi)
 	g.crew.draw(self, wi)
 	g.captains.draw(self, wi)

@@ -332,6 +332,8 @@ func fly(dir: Vector2, dt: float):
 	var rfx = g.get("rfx")
 	if rfx != null:
 		top *= rfx.speed_mult()     # region effects (region_fx.gd)
+	if g.get("gentle") != null:
+		top *= g.gentle.wake_mult()      # behind a whale (gentle.gd)
 	if g.get("pilot") != null:
 		var em: float = g.pilot.engine_mult()
 		accel *= em
