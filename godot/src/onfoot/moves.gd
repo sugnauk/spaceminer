@@ -5,7 +5,7 @@ extends RefCounted
 
 const Rig := preload("res://src/onfoot/rig.gd")
 
-const RUN_STRIDE := 44.0         # world units a full cycle of the run covers (two steps)
+const RUN_STRIDE := 54.0         # world units a full cycle of the run covers (two steps)
 
 ## Somewhere along keys [[u, value], ...], eased at every one (a loop goes round).
 static func keyed(keys: Array, u: float):
@@ -17,8 +17,8 @@ static func keyed(keys: Array, u: float):
 
 ## One foot through a run: 0 it lands, under you, pushed off behind, heel up to
 ## the seat, knee through high, and out to land again. [where, toes down].
-const STEP := [[0.0, Vector3(8.5, 0, 0)], [0.16, Vector3(0.5, 0, 0)], [0.36, Vector3(-11.0, 0, 2.0)], [0.5, Vector3(-11.5, 0, 9.0)], [0.66, Vector3(-1.5, 0, 9.5)], [0.82, Vector3(9.0, 0, 6.5)], [1.0, Vector3(8.5, 0, 0)]]
-const TOES := [[0.0, -0.3], [0.1, 0.0], [0.24, 0.1], [0.36, 0.9], [0.5, 1.3], [0.66, 0.6], [0.84, -0.35], [1.0, -0.3]]
+const STEP := [[0.0, Vector3(11.0, 0, 0)], [0.14, Vector3(1.0, 0, 0)], [0.32, Vector3(-13.0, 0, 2.5)], [0.46, Vector3(-16.5, 0, 11.0)], [0.6, Vector3(-6.0, 0, 13.0)], [0.76, Vector3(9.5, 0, 11.0)], [0.88, Vector3(14.5, 0, 5.0)], [1.0, Vector3(11.0, 0, 0)]]
+const TOES := [[0.0, -0.45], [0.08, 0.0], [0.2, 0.1], [0.32, 1.0], [0.46, 1.6], [0.6, 0.9], [0.76, 0.1], [0.88, -0.55], [1.0, -0.45]]
 
 ## Running, w through the cycle (0..1: the left foot lands at 0, the right at
 ## a half). gun: hands full, so the arms don't pump.
@@ -29,13 +29,16 @@ static func run(w: float, gun := false) -> Dictionary:
 	var r: Vector3 = keyed(STEP, b)
 	var beat := cos(w * TAU * 2.0 - 0.9)                  # lowest just after a foot lands
 	var sway := cos(w * TAU)                              # 1 as the left foot lands
-	var q := {"hip": Vector3(0.0, -0.4 * sin(w * TAU), 13.0 - 1.4 * beat), "lean": 0.24, "turn": -0.34 * sway, "air": 2.6 * maxf(0.0, -beat), "tip": 0.05 * sin(w * TAU),
-		"clean": 0.52 + 0.04 * beat, "cturn": (0.12 if gun else 0.3) * cos(w * TAU - 0.25), "nod": 0.1,
-		"fl": l + Vector3(0, -2.6, 0), "fr": r + Vector3(0, 2.6, 0), "pl": keyed(TOES, a), "pr": keyed(TOES, b)}
+	# (the hips and the shoulders wind up against each other, the head stays on
+	# where you are going, and the higher you fly the more of the legs shows)
+	var swing := cos(w * TAU - 0.25)
+	var q := {"hip": Vector3(0.0, -0.8 * sin(w * TAU), 13.4 - 1.8 * beat), "lean": 0.3, "turn": -0.42 * sway, "air": 4.6 * maxf(0.0, -beat), "tip": 0.12 * sin(w * TAU),
+		"clean": 0.58 + 0.08 * beat, "cturn": (0.4 if gun else 0.62) * swing, "ctip": -0.13 * swing, "nod": 0.02,
+		"fl": l + Vector3(0, -2.8, 0), "fr": r + Vector3(0, 2.8, 0), "pl": keyed(TOES, a), "pr": keyed(TOES, b), "kl": 0.12, "kr": 0.12}
 	if not gun:
 		var s := cos(w * TAU - 0.3)
-		q.hl = Vector3(3.5 - 7.5 * s, -7.0 + 1.5 * maxf(-s, 0.0), 17.5 + 3.5 * absf(s) * (1.0 if s < 0.0 else 0.3))
-		q.hr = Vector3(3.5 + 7.5 * s, 7.0 - 1.5 * maxf(s, 0.0), 17.5 + 3.5 * absf(s) * (1.0 if s > 0.0 else 0.3))
+		q.hl = Vector3(3.0 - 10.5 * s, -8.0 + 2.5 * maxf(-s, 0.0), 17.0 + 5.5 * absf(s) * (1.0 if s < 0.0 else 0.35))
+		q.hr = Vector3(3.0 + 10.5 * s, 8.0 - 2.5 * maxf(s, 0.0), 17.0 + 5.5 * absf(s) * (1.0 if s > 0.0 else 0.35))
 	return q
 
 ## The slide, moment by moment. The straight leg is the left one, its heel along

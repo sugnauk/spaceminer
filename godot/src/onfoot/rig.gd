@@ -39,7 +39,7 @@ const HAND := 11.5
 const LEG_Y := 3.5
 const ARM_Y := 7.5
 const BIG := 40.0
-const STRETCH := 1.2              # how much longer a leg or an arm may get to reach: the joints overlap that far
+const STRETCH := 1.32             # how much longer a leg or an arm may get to reach: the joints overlap that far
 
 ## Halfway (k) from one pose to another.
 static func mix(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
