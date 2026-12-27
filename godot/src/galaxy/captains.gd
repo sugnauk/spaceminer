@@ -116,7 +116,7 @@ const DOING := {"eat": "Having something to eat", "shop": "Looking round the sho
 	"song": "Here for Song Night", "bloom": "Here for The Bloom", "cup": "Here for the Broadside cup"}
 const SAY_DAY := {
 	"eat": ["Two days of ration bars. You have no idea how good this is.", "I plan my whole route round where the food is.", "Always eat before you fly. Then you only have to worry about the flying."],
-	"shop": ["I said I'd only look.", "Everything's cheaper two jumps from here. It always is.", "I need one coupling. I've been here an hour."],
+	"shop": ["I said I'd only look.", "Everything's cheaper two jumps from here. It always is.", "I need one coupling. I've been here an hour.", "Saving up. The Perihelion had the last of it."],
 	"watch": ["I like to watch a place go about its day. Then I go.", "You hear more news standing here than on any channel."],
 	"song": ["I came all this way for Song Night. I can't sing. I sing anyway.", "Turned down a good load to be here. Listen to that. Worth it."],
 	"bloom": ["They let me water it. Me! I've killed every plant I ever owned.", "I flew in just to see it open. I'll be late everywhere this week."],

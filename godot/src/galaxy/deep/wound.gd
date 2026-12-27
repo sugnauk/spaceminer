@@ -14,7 +14,9 @@ const HOLE := Vector2(0, -60)
 const SIDE := 940.0
 const TOP := -330.0
 const LOW := 640.0
-const SEEN := Vector2(0, 41)      # the hole as you see it: its y less GROUND * tan
+const TILT := 48.0                # the camera its ground is painted for (art/voxel/pipeline/wound_moon.py)
+const TAN := 1.1106               # its tangent
+const SEEN := Vector2(0, -60 - GROUND * TAN)      # the hole as you see it
 const HALF := 74.0                # of a rift's ribbon
 const N := "vx_dp_drinker_"
 
@@ -32,9 +34,9 @@ var r2 := RandomNumberGenerator.new()
 
 func _init(_name: String, o: Vector2):
 	at = o
-	d = {"tilt": 38.0, "tall": 400.0, "z0": 260.0}
+	d = {"tilt": TILT, "tall": 400.0, "z0": 260.0}
 	view = Rect2(-1500, -1130, 3000, 2330)
-	rect = view
+	rect = Rect2(-1500, -1130, 3000, 2530)
 	night = Color(0.010, 0.012, 0.026)
 	shine = {"room_lights": true, "sun_power": 1.0, "sun_col": Color(0.80, 0.88, 1.0), "rim_col": Color(0.45, 0.58, 0.95), "amb_col": Color(0.17, 0.19, 0.28), "fill_col": Color(0.40, 0.42, 0.54)}
 	way = PackedVector2Array([Vector2(0, 430)])
@@ -64,7 +66,7 @@ func clear(p: Vector2, _r := EDGE) -> Array:
 
 ## The ground's place at the ships' height p, as it is seen.
 static func seen(p: Vector2) -> Vector2:
-	return p - Vector2(0, GROUND * 0.7813)
+	return p - Vector2(0, GROUND * TAN)
 
 ## A crack from a to b, open for so long. Gives it, for whoever runs along it.
 func rift(a: Vector2, b: Vector2, of := 7.0) -> Dictionary:
@@ -115,7 +117,7 @@ func go(dt: float):
 		b.turn = float(b.turn) + dt * float(b.spin)
 
 func _ribbons(n: Node2D):
-	var up := Vector2(0, -GROUND * 0.7813)
+	var up := Vector2(0, -GROUND * TAN)
 	for q in rifts:
 		var pts: Array = q.pts
 		var L := PackedVector2Array()

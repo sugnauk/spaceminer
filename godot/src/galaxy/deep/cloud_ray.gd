@@ -1211,6 +1211,8 @@ func gild() -> Dictionary:
 	return out
 
 func draw(v, under: bool):
+	if not under:
+		h.draw_motes(v)
 	if stage in ["tunnel"] and float(told.get("by", 0.0)) <= 0.0 or stage == "dead":
 		return
 	var z := height()

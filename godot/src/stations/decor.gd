@@ -97,7 +97,7 @@ const PIECES := {
 	"ship_model": {"name": "Ship model", "model": "vx_decor_ship_model", "price": 5500, "cat": "display", "layer": "main", "size": [1, 1], "sway": false,
 		"glow": Color(0.4, 0.9, 1.0), "desc": "A stealth flying wing in miniature, on a chrome stand."},
 	# --- wall
-	"poster_belt": {"name": "Beltbreaker poster", "model": "vx_decor_poster_belt", "price": 350, "cat": "wall", "layer": "wall", "size": [1, 1], "sway": false,
+	"poster_belt": {"name": "For Hire poster", "model": "vx_decor_poster_belt", "price": 350, "cat": "wall", "layer": "wall", "size": [1, 1], "sway": false,
 		"desc": "A miner over the belt at sunrise."},
 	"poster_helix": {"name": "Helix Dynamics poster", "model": "vx_decor_poster_helix", "price": 350, "cat": "wall", "layer": "wall", "size": [1, 1], "sway": false,
 		"desc": "Gloss white and cyan: Helix wants pilots."},

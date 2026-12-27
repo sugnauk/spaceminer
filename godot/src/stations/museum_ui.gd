@@ -11,7 +11,7 @@ const Data := preload("res://src/careers/museum.gd")
 const THING := {"lie": "up", "yaw": 0.6, "pitch": 0.38, "room": 0.9, "fit": true, "clip": true}
 const LINES := {"bones": "An old Nebula leviathan. It died in its cloud, of old age. Parts drawn in light are still out there.",
 	"ships": "One model for every hull you have owned.", "ores": "A specimen of everything that comes out of rock.",
-	"giants": "The last of each kind you beat, as a figure.", "cards": "You keep the card of everyone you beat at Broadside.",
+	"giants": "The last of each kind you beat, as a figure.", "cards": "You keep the card of everyone you beat at Broadside.", "places": "One thing from the casino, a prison and the freight line.",
 	"specials": "Each is sold at one great station and nowhere else.", "deep": "One thing from each giant you killed in space.", "relics": "Things nobody has fully explained.",
 	"oruun": "Given, not bought.", "thessil": "Given, not bought. Some of it is alive.", "flags": "From motherships you helped to bring down."}
 

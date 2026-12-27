@@ -121,6 +121,7 @@ func _hold(i: int, pi: int, borrowed: bool) -> bool:
 		var mat: ShaderMaterial = rects[i].material
 		mat.set_shader_parameter("body", BODY)
 		mat.set_shader_parameter("tilt", TILT)
+		mat.set_shader_parameter("face_k", 1.0)        # seen whole
 		mat.set_shader_parameter("ring_in", 50.0)      # no ring here to cast a shadow
 		mat.set_shader_parameter("ring_out", 51.0)
 	return _baked(rects[i].material)

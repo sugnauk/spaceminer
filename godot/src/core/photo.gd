@@ -670,7 +670,7 @@ func update_fx():
 # --------------------------------------------------------- screenshot
 
 static func file_name(d: Dictionary) -> String:
-	return "beltbreaker_%04d%02d%02d_%02d%02d%02d.png" % [int(d.get("year", 0)), int(d.get("month", 0)), int(d.get("day", 0)),
+	return "contractor_%04d%02d%02d_%02d%02d%02d.png" % [int(d.get("year", 0)), int(d.get("month", 0)), int(d.get("day", 0)),
 		int(d.get("hour", 0)), int(d.get("minute", 0)), int(d.get("second", 0))]
 
 static func shot_path(d: Dictionary, dir := DIR) -> String:

@@ -91,8 +91,20 @@ func spin(bet: float, stops: Array) -> Dictionary:
 	if out.pot:
 		out.won += floorf(float(st().pot))
 		st().pot = Reels.SEED
+		g.news.report("casino", "The Ore Reels at the Perihelion have paid out the whole pot, ₢%s" % g.fmt(out.won), [space.si()], {"mine": true})
 	pay("reels", out.won)
 	return out
+
+## What people near the house say about it (legacy.gd gossip()).
+const TALK := [["Lost a week's pay on Orbit.", "Only a week?"], ["The Ore Reels are due. I can feel it.", "You felt it last time."],
+	["I went for one drink at the Perihelion.", "And how many days ago was that?"], ["No clocks in there. Not one.", "They'd only tell you to go home."]]
+const TALK_JUMPS := 3
+
+func gossip(si: int) -> Array:
+	# in its own system, and further out once you have played there yourself
+	if si != space.si() and (st().tally.is_empty() or g.legacy.jumps_to(si, space.si()) > TALK_JUMPS):
+		return []
+	return TALK.map(func(l): return {"line": l[0], "back": l[1], "tone": "any", "k": "casino", "v": 1.0})
 
 ## Five chips that suit what you have: the biggest a quarter of it at most.
 func chips() -> Array:

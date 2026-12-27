@@ -27,8 +27,8 @@ const WON := 49.0
 const WON_T := 2.6              # s it stays down after the last of them
 const DOCK_FAR := 950.0         # from a station's edge: where it starts, and where it is down
 const DOCK_NEAR := 320.0
-const DEEP_STILL := 38.0        # a space boss before the camera moved
-const DEEP := {"moon": 47.0, "nebula": 50.0, "ring": 50.0, "storm": 48.0, "hole": 48.0, "sun": 50.0, "grave": 48.0, "chain": 46.0}  # (the wound stays at DEEP_STILL: its ground is painted for that)
+const DEEP_STILL := 38.0        # a space boss before the camera moved (never the wound: its ground is painted for its own)
+const DEEP := {"moon": 47.0, "nebula": 50.0, "ring": 50.0, "storm": 48.0, "hole": 48.0, "sun": 50.0, "grave": 48.0, "wound": 48.0, "chain": 46.0}
 const FALL := 0.9               # how fast it comes down (a second's share) ...
 const RISE := 2.4               # ... and gets out of the way of a fight
 const BANK := 0.38              # rad a ship leans into a turn with the camera down
@@ -87,7 +87,7 @@ func want(fight: bool) -> float:
 		return 0.0
 	var m := mode()
 	if g.deep.inside():
-		return DEEP_STILL if m == "still" else float(DEEP.get(g.deep.kind, DEEP_STILL))
+		return DEEP_STILL if m == "still" and g.deep.kind != "wound" else float(DEEP.get(g.deep.kind, DEEP_STILL))
 	if m == "still":
 		return 0.0
 	if m == "low":
