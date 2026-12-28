@@ -11037,6 +11037,7 @@ func test_landings():
 		sc.start_pad_fly("in")
 		var pf = sc.pfly
 		ok(pf != null and pf.z > pf.HOVER_Z and pf.c == sc.ship_pad.c, "the surface opens with your hull high over your own pad")
+		ok(pf.auto, "and it lands itself")
 		var hovered := false
 		for i in range(30 * 30):
 			if pf.stage == "approach" and i < 30 * 8:

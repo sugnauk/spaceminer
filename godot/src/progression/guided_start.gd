@@ -895,7 +895,7 @@ func objective() -> Array:
 				return [hd, "Travel to %s and dock at its station." % str(g.db.planets[int(t.planet)].name), "Lightspeed there from the Map's System tab (%s)." % key("win_map", "M")]
 			if on_foot():
 				return [hd, "Launch again and fly to %s." % str(t.get("name", "the station")), "Your ship's new part is there."]
-			return [hd, "Fly to %s and press %s in its docking lane." % [str(t.get("name", "the station")), ukey],
+			return [hd, "The autopilot docks you at %s. Flying yourself: press %s in its docking lane." % [str(t.get("name", "the station")), ukey],
 				("The %s is waiting for you there.  ·  " % str(g.first_ship.PARTS[jobs_done() - 1][1]).to_lower() if part_waiting() else "") + "%sThe autopilot is heading there; thrust to fly yourself, %s resumes it." % [("₢%s in your pocket.  ·  " % g.fmt(float(g.S.credits))) if float(g.S.credits) >= 1.0 else "", ukey]]
 		"fit", "deck":
 			var n = scene()

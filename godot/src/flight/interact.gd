@@ -129,8 +129,10 @@ func _dock() -> Dictionary:
 	if g.exchange == null or not g.exchange.has_method("port_here"):
 		return {}
 	var pt: Dictionary = g.exchange.port_here()
-	if pt.is_empty():
-		return {}
+	return {} if pt.is_empty() else dock_offer(pt)
+
+## What docking at a port comes to: the prompt, and "held" when it refuses you.
+func dock_offer(pt: Dictionary) -> Dictionary:
 	var home := str(pt.kind) == "base"
 	var nm: String = "home base" if home else (g.exchange.port_label(pt) if g.exchange.has_method("port_label") else g.exchange.label(int(g.S.current)))
 	# task 6.6: a Hostile organisation that runs the dock refuses clearance
