@@ -1,11 +1,12 @@
 {
  "name": "vx_or_counter",
  "voxel": 1.5,
- "w": 114,
- "h": 16,
+ "w": 226,
+ "h": 30,
  "pad": 1,
- "depth": 16,
+ "depth": 27,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

@@ -28,54 +28,7 @@ W = 76
 TALL = 2.0 / 3.0             # cell of the two pieces too wide and tall for half voxels (finer.py)
 
 
-class B(oruun.B):
-    """oruun.B in fine voxels; everything is still given in world voxels."""
-
-    def __init__(self, sx, sy, sz, f=0.5):
-        self.m = finer.Model(sx, sy, sz, f)
-        self.m.soft = False
-        self.x, self.y, self.z = np.broadcast_arrays(*self.m._grid())
-
-    def near(self, pts, pad):
-        """The cells round some points: a small shape need not test the rest."""
-        p, f = np.asarray(pts, float), self.m.f
-        half = np.array((self.m.sx * f / 2, self.m.sy * f / 2, 0))
-        lo = np.maximum(np.floor((p.min(0) - pad + half) / f), 0).astype(int)
-        hi = np.maximum(np.ceil((p.max(0) + pad + half) / f), lo + 1).astype(int)
-        return tuple(slice(u, v) for u, v in zip(lo, hi))
-
-    def bead(self, c, r, mat):
-        r = np.broadcast_to(np.asarray(r, float), 3)
-        k = self.near([c], r.max() + 0.5)
-        on = ((self.x[k] - c[0]) / r[0]) ** 2 + ((self.y[k] - c[1]) / r[1]) ** 2 + ((self.z[k] - c[2]) / r[2]) ** 2 <= 1
-        self.m.g[k][on] = finer.M[mat]
-
-    def leaf(self, a, c, w, mat, rib=None, droop=0.0):
-        """A leaf from its stalk at a to its tip at c: widest in the middle,
-        thin, its midrib in another tone."""
-        a, c = np.asarray(a, float), np.asarray(c, float)
-        k = self.near([a, c], w + droop + 0.6)
-        d = c - a
-        n = float(d @ d) or 1e-6
-        side = np.array((-d[1], d[0], 0.0))
-        side = side / (np.linalg.norm(side) or 1.0) if np.hypot(d[0], d[1]) > 0.2 else np.array((1.0, 0, 0))
-        up = np.cross(d / math.sqrt(n), side)
-        p = np.stack((self.x[k] - a[0], self.y[k] - a[1], self.z[k] - a[2]), -1)
-        t = p @ d / n
-        u, v = p @ side, p @ up
-        v = v + droop * np.sin(np.clip(t, 0, 1) * math.pi)
-        on = (t > -0.02) & (t < 1.02) & (np.abs(u) < w * np.sin(np.clip(t, 0.03, 0.97) * math.pi) ** 0.7) & (np.abs(v) < 0.42)
-        self.m.g[k][on] = finer.M[mat]
-        if rib:
-            self.m.g[k][on & (np.abs(u) < 0.3)] = finer.M[rib]
-
-    def flower(self, c, r, mat, eye):
-        """Five petals round an eye, tipped a little to the front."""
-        for i in range(5):
-            t = i * math.tau / 5 + 0.3
-            u, v = math.cos(t) * r * 0.62, math.sin(t) * r * 0.62
-            self.bead((c[0] + u, c[1] + v * 0.8, c[2] + v * 0.5), (r * 0.5, r * 0.5, r * 0.4), mat)
-        self.bead((c[0], c[1] - 0.2, c[2] + 0.4), max(0.55, r * 0.34), eye)
+B = oruun.B
 
 
 def tray(b, w=36, d=8.5, seed=1):
