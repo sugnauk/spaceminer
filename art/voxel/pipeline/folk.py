@@ -59,7 +59,7 @@ WORK = ("work0", "work1", "type0", "type1", "carry", "bound")
 LABOUR = ("dig0", "dig1", "hammer0", "hammer1", "reach0", "reach1")      # an outpost's trades (planets/town_day.gd)
 # what your crew do about the ship (godot/src/stations/crew_chores.gd), in anything
 # they wear (crew_gen.gd JOBS and SPECIAL)
-CHORES = ("sweep0", "sweep1", "rub0", "rub1", "water", "carry", "cards0", "cards1")
+CHORES = ("sweep0", "sweep1", "rub0", "rub1", "water", "carry", "cards0", "cards1", "work0", "work1")
 CREW = ("pilot", "bomber", "racer", "jacket", "dockhand", "engineer", "overalls", "medic", "coat", "chef", "flannel", "barkeep", "hoodie", "vendor", "blazer", "clerk", "poncho")
 # what people do for pleasure (godot/src/onfoot/pastimes.gd CAST), by who does it
 _CLAP = ("clap0", "clap1", "cheer", "hup")
