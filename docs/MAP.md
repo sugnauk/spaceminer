@@ -193,6 +193,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `suits` + `stealth` + `stealth_gear` + `stealth_fighters` (the stealth suits: base, the big pieces of each, the human fighters)
 - `regional_suits` (the five sets sold in one region each)
 - `giant_suits` (armour made from the giants' parts, a set a giant)
+- `greek_suits` (the Hoplite and the Strategos: ancient Greek armour)
 - `ray_colours` (the Storm ray's armour again in grey stone and near-black)
 - `suit_designs` (armour; the second file holds the sets drawn whole, one function per helmet, body and shoulder)
 - `pack_styles` (backpacks: a style per kind of armour, three sizes)
@@ -718,6 +719,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - pit_fight (a pit fight, on `warbase_raid`)
 - heart_raid (Act 3: the heart of the mothership, on `warbase_raid`)
 - vault_raid (the Concord war's: the vault of the Steadfast Accord and Admiral Holt, on `heart_raid`)
+- set_piece (a small hand-drawn place: Glim along, a lesson per part) + training_art (both floor plans) → training_range (the shooting course) and loading_dock (the opening's fight, `dock_life` its people); stills: `godot/tools/training_shot.gd`
 - dock_raid (the Clan war's: Old Thunder's dry dock, falling containers, Forgemistress Kell, the scene at the wheel, on `vault_raid`)
 - story_stops (people a story sends you to aboard a mothership)
 - site_depth (what sites are cut into, platforms, channels, pillars, shadows; kit `site_depth.py`)
@@ -792,7 +794,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - progress
 - feats
 - codex
-- guided_start → `guided` (the tutorial: base tour, first job, station shops) + first_job (its five easy jobs, a ship part for each) + guide_bot → `guided.bot` (Glim, who leads you)
+- guided_start → `guided` (the tutorial: base tour, first job, station shops, the lesson on your firing range) + first_job (its five easy jobs, a ship part for each) + guide_bot → `guided.bot` (Glim, who leads you)
 - first_ship (the Cruiser every pilot starts with: her five parts, what each lets you do, no ship sales before she is finished) + fitted_card (the card that shows a new part and how to use it)
 - opening (which Wristlink pages open when, and the one-line lessons: rolling, food, trains, stims...)
 

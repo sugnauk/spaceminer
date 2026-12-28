@@ -571,7 +571,7 @@ func draw_statics_chunk(v, f: int, r: Rect2, _pool := false):
 	var ls := _near(2, r.grow(150.0), f)
 	ls.sort_custom(func(p, q): return p.distance_squared_to(c) < q.distance_squared_to(c))
 	for i in range(mini(12, ls.size())):
-		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, lamp_col, lamp_k)
+		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, lamp_col, lamp_k * lamp_share(ls[i]))
 
 func _draw_outside(v, f: int, r: Rect2):
 	var o: Dictionary = deck.get("outside", {})

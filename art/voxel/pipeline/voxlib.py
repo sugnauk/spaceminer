@@ -1600,6 +1600,10 @@ BOOKS["meadow"] = [      # the flowers it lives among (stag_meadow.py)
     ("mk5", "#9c8cba", 0, 0), ("mk6", "#e0cdb8", 0, 0), ("mk7", "#b3949c", 0, 0),
 ]
 BOOKS["pets"] = BOOKS.pop("pets")
+BOOKS["greek"] = [      # the Hoplite armour (greek_suits.py): old bronze, its red cloth
+    ("gk_bronze", "#6e4d27", 0, 0.6), ("gk_bronze2", "#432f1e", 0, 0.5), ("gk_bronze3", "#9a7034", 0, 0.7),
+    ("gk_wine", "#5c1420", 0, 0), ("gk_ink", "#0d1120", 0, 0),
+]
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():
     assert len(_rows) <= BOOK_N and not any(q[0] in M for q in _rows)

@@ -2,6 +2,20 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.395.0 (2026-12-28)
+
+- Lamps and lanterns have a cosy glow: a soft halo round each bulb and warm light on the floor, the walls and the people near it, in stations, bars, the casino, the Oruun Quarter and your home base.
+- Halls lie a little darker between their lamps, so you see where the light falls.
+- Shops are lit more gently, so the goods and floors keep their own colours.
+- A new run in every weight of armour: long, low strides with your head and shoulders level. Your speed is the same.
+- You now slide on one knee, upright with your gun ready, and strike sparks from hard floors. A slide lasts about a quarter longer and goes a little further.
+- With your gun up you move lower, feet wide apart.
+- Sprinting with a blade and shield or an armour power out uses the new run too.
+- Kicking a door in and sliding into somebody look different in light, medium and heavy armour: a high springy kick, a solid one, or a stamp that shakes the floor.
+- New armour in shops: the Hoplite, in worn bronze with a tall red crest and a cape. Wear the whole set and your shield is stronger and blasts hurt less.
+- New rare armour: the Strategos, black and gold with a crest across the helmet. No shop sells it. Its boss is on the way.
+- The whole Strategos set draws a glowing spear and a round shield. Thrust, block, or throw the spear: it goes through enemies and comes back to your hand.
+
 ## v0.394.1 (2026-12-28)
 
 - Shops on stations and in cities are rebuilt in finer blocks: floors, raised stages, the grated trenches at their doors, the walls between them and everything that hangs overhead, from paper lanterns and copper pans to turbine discs and trailing baskets.

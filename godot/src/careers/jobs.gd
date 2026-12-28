@@ -721,6 +721,8 @@ func target(o: Dictionary) -> Dictionary:
 			return g.wjobs.target(o)
 		"deep":
 			return g.dhunts.target(o)
+		"aboard" when o.has("starter"):
+			return {"planet": wi, "p": o.site, "label": "GO ABOARD: " + str(o.place).to_upper()}
 		"aboard":
 			return {"planet": wi, "p": g.ground.site_pos({"wi": wi, "id": "s%d" % int(o.id), "seed": int(o.id) * 97}), "label": "GO ABOARD: " + str(o.place).to_upper()}
 		"extract":
@@ -829,7 +831,7 @@ func track(o: Dictionary) -> bool:
 	return true
 
 func on_abandon(o: Dictionary):
-	if (o.has("story") or g.wjobs.mine(o)) and g.get("story") != null:
+	if (o.has("story") or o.has("starter") or g.wjobs.mine(o)) and g.get("story") != null:
 		g.story.on_drop(o)
 	dismiss_help(o)
 	var wi := int(o.get("planet", -1))

@@ -908,6 +908,15 @@ func step_out():
 		node = null
 	g.paused = paused_before
 
+## Back in your base from its firing range (set_piece.gd leave()), in the range room.
+func back_in(o: Dictionary):
+	var b := o.duplicate()
+	for k in ["arrive", "at_bay"]:
+		b.erase(k)
+	b.at_range = true
+	last_home = true
+	_swap(BASE, b)
+
 func step_in(o: Dictionary):
 	_swap(LAIR if o.has("lair") else (MOTHER if o.has("mother") else hall_scene(o)), o)
 
