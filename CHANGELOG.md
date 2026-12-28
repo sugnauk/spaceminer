@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.392.2 (2026-12-28)
+
+- Your armour's weight shows when you vault and take cover: light lies out flat over a crate, heavy swings over upright, lands with a thud and squats wide behind cover. Speeds stay the same.
+
 ## v0.392.1 (2026-12-28)
 
 - The Oruun Quarter at Crossroads is rebuilt in finer blocks: homes with scaled roofs and planked doors, a stocked kitchen, tools on the workshop wall, and flowers on the pool of the Great Chime. The same pieces look finer aboard the Fermata too.
