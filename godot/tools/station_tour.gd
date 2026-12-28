@@ -9,7 +9,7 @@ extends SceneTree
 ## floor:fest[:zoom[:secs[:south]]] at a festival's ground (TOUR_FEST=song or bloom),
 ## floor:at:<zone>:<n> at the n-th thing on sale in that shop, once the camera has leaned in,
 ## floor:shop:<zone>[:zoom] on that shop's floor (guns, armour, ...), before the first prop of a model (vx_int_vending) or the great piece (wonder). Add "bench" to print frame times too. TOUR_PHONE=1: an
-## iPhone's shape with the touch controls. TOUR_HOUR=12: the time of day there. NOHUD=1 hides the
+## iPhone's shape with the touch controls. TOUR_QUARTER=1: the Oruun quarter up in the tower, where there is one. TOUR_HOUR=12: the time of day there. NOHUD=1 hides the
 ## screen furniture.
 
 var game: Node
@@ -90,6 +90,8 @@ func _process(_dt: float) -> bool:
 					var f := OS.get_environment("TOUR_FEST").split(":")
 					o["festival"] = f[0]
 					o["festival_dim"] = float(f[1]) if f.size() > 1 else 1.0
+				if OS.has_environment("TOUR_QUARTER"):   # the Oruun's rooms up in its tower
+					o["quarter"] = true
 				g.exchange._swap(g.exchange.hall_scene(o), o)      # straight in: the hangar is slow to draw
 				break
 	if frame < 40 or g.exchange.busy():

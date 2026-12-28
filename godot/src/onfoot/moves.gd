@@ -17,8 +17,8 @@ static func keyed(keys: Array, u: float):
 
 ## One foot through a run: 0 it lands, under you, pushed off behind, heel up to
 ## the seat, knee through high, and out to land again. [where, toes down].
-const STEP := [[0.0, Vector3(11.0, 0, 0)], [0.14, Vector3(1.0, 0, 0)], [0.32, Vector3(-13.0, 0, 2.5)], [0.46, Vector3(-16.5, 0, 11.0)], [0.6, Vector3(-6.0, 0, 13.0)], [0.76, Vector3(9.5, 0, 11.0)], [0.88, Vector3(14.5, 0, 5.0)], [1.0, Vector3(11.0, 0, 0)]]
-const TOES := [[0.0, -0.45], [0.08, 0.0], [0.2, 0.1], [0.32, 1.0], [0.46, 1.6], [0.6, 0.9], [0.76, 0.1], [0.88, -0.55], [1.0, -0.45]]
+const STEP := [[0.0, Vector3(14.0, 0, 0)], [0.24, Vector3(-14.0, 0, 0)], [0.4, Vector3(-20.0, 0, 8.0)], [0.56, Vector3(-9.0, 0, 13.0)], [0.74, Vector3(9.0, 0, 11.5)], [0.89, Vector3(19.0, 0, 4.5)], [1.0, Vector3(14.0, 0, 0)]]
+const TOES := [[0.0, -0.45], [0.07, 0.0], [0.15, 0.1], [0.24, 1.0], [0.4, 1.7], [0.56, 1.0], [0.74, 0.1], [0.89, -0.6], [1.0, -0.45]]
 
 ## Running, w through the cycle (0..1: the left foot lands at 0, the right at
 ## a half). gun: hands full, so the arms don't pump. h: how heavy (heft.gd).
@@ -36,8 +36,8 @@ static func run(w: float, gun := false, h: Dictionary = Heft.MEDIUM) -> Dictiona
 	# where you are going, and the higher you fly the more of the legs shows)
 	var swing := cos(w * TAU - 0.25) * float(h.swing)
 	var knees := 0.12 + float(h.knees)
-	var q := {"hip": Vector3(0.0, -0.8 * roll * sin(w * TAU), 13.4 + float(h.high) - float(h.pound) * beat), "lean": 0.3 + float(h.lean) * 0.6, "turn": -0.42 * sway, "air": float(h.air) * maxf(0.0, -beat), "tip": 0.12 * roll * sin(w * TAU),
-		"clean": 0.58 + float(h.lean) + 0.08 * beat, "cturn": (0.4 if gun else 0.62) * swing, "ctip": -0.13 * roll * cos(w * TAU - 0.25), "nod": 0.02,
+	var q := {"hip": Vector3(0.0, -0.8 * roll * sin(w * TAU), 12.6 + float(h.high) - float(h.bob) * beat), "lean": 0.3 + float(h.lean) * 0.6, "turn": -0.42 * sway, "air": float(h.air) * maxf(0.0, -beat), "tip": 0.08 * roll * sin(w * TAU),
+		"clean": 0.58 + float(h.lean) + 0.03 * beat, "cturn": (0.4 if gun else 0.62) * swing, "ctip": -0.07 * roll * cos(w * TAU - 0.25), "nod": 0.02,
 		"fl": l + Vector3(0, -out, 0), "fr": r + Vector3(0, out, 0), "pl": keyed(TOES, a), "pr": keyed(TOES, b), "kl": knees, "kr": knees}
 	if not gun:
 		var s := cos(w * TAU - 0.3)
@@ -50,18 +50,16 @@ static func run(w: float, gun := false, h: Dictionary = Heft.MEDIUM) -> Dictiona
 ## The slide, moment by moment. The straight leg is the left one, its heel along
 ## the floor; the right is folded under it, knee out, and is what you get up on.
 const SLIDE := [
-	[0.0, {"hip": Vector3(0, 0, 12), "lean": 0.2, "clean": 0.3, "nod": 0.1, "fl": Vector3(5, -3, 3), "fr": Vector3(-6, 3, 1), "pr": 0.7}],
-	[0.1, {"hip": Vector3(-1.5, 0.3, 8), "turn": 0.15, "lean": -0.35, "clean": -0.25, "cturn": -0.1, "nod": 0.05, "fl": Vector3(11.5, -3, 2.5), "fr": Vector3(1.0, 2.5, 0.5), "pl": -0.5, "kr": 0.8,
-		"hl": Vector3(5, -9, 21), "hr": Vector3(-5, 10, 16)}],
-	[0.22, {"hip": Vector3(-3.5, 0.6, 3.6), "turn": 0.28, "lean": -0.8, "tip": 0.12, "clean": -0.78, "cturn": -0.18, "ctip": 0.12, "nod": 0.0, "fl": Vector3(11.0, -2.5, 1.4), "fr": Vector3(2.5, 0.5, 0.2), "pl": -0.75, "pr": 0.5, "kl": 0.1, "kr": 1.6,
-		"hl": Vector3(8, -9, 25), "hr": Vector3(-7, 11, 13)}],
-	[0.42, {"hip": Vector3(-3.0, 0.6, 3.8), "turn": 0.24, "lean": -0.66, "tip": 0.1, "clean": -0.58, "cturn": -0.12, "ctip": 0.1, "nod": 0.05, "fl": Vector3(11.0, -2.5, 1.2), "fr": Vector3(2.5, 0.5, 0.2), "pl": -0.6, "pr": 0.5, "kl": 0.1, "kr": 1.6,
-		"hl": Vector3(9, -8, 23), "hr": Vector3(-6, 11, 12)}],
-	[0.7, {"hip": Vector3(-2.4, 0.5, 4.2), "turn": 0.2, "lean": -0.5, "tip": 0.08, "clean": -0.42, "cturn": -0.08, "ctip": 0.06, "nod": 0.08, "fl": Vector3(10.0, -2.5, 0.8), "fr": Vector3(1.5, 0.8, 0.2), "pl": -0.4, "pr": 0.4, "kl": 0.1, "kr": 1.4,
-		"hl": Vector3(8, -8, 20), "hr": Vector3(-5, 11, 11)}],
-	[0.86, {"hip": Vector3(1.5, 0.2, 8.5), "turn": 0.08, "lean": 0.35, "clean": 0.45, "nod": -0.05, "fl": Vector3(6, -3, 0), "fr": Vector3(-4.5, 2.8, 0.6), "pr": 0.6, "kr": 0.3,
+	[0.0, {"hip": Vector3(0, 0, 11.5), "lean": 0.25, "clean": 0.4, "nod": 0.05, "fl": Vector3(9, -4, 2), "fr": Vector3(-8, 3, 1), "pr": 0.8}],
+	[0.1, {"hip": Vector3(0, 0.4, 8.6), "turn": 0.2, "lean": 0.05, "clean": 0.22, "cturn": -0.05, "fl": Vector3(14.0, -7, 1.0), "fr": Vector3(-6.5, 3.5, 0.6), "pl": -0.4, "pr": 1.3, "kl": 0.5, "kr": 0.4,
+		"hl": Vector3(5, -10, 18), "hr": Vector3(1, 10, 15)}],
+	[0.22, {"hip": Vector3(-0.5, 0.8, 6.4), "turn": 0.34, "lean": -0.08, "tip": 0.06, "clean": 0.1, "cturn": -0.1, "ctip": 0.05, "fl": Vector3(15.5, -11.5, 0.3), "fr": Vector3(-8.5, 3.5, 0.4), "pl": -0.3, "pr": 1.5, "kl": 0.7, "kr": 0.5,
+		"hl": Vector3(6, -11, 19), "hr": Vector3(0, 10, 14)}],
+	[0.7, {"hip": Vector3(-0.2, 0.8, 6.6), "turn": 0.32, "lean": -0.04, "tip": 0.05, "clean": 0.14, "cturn": -0.08, "ctip": 0.04, "fl": Vector3(15.0, -11.5, 0.3), "fr": Vector3(-8.5, 3.5, 0.4), "pl": -0.2, "pr": 1.5, "kl": 0.7, "kr": 0.5,
+		"hl": Vector3(6, -11, 18), "hr": Vector3(0, 10, 14)}],
+	[0.86, {"hip": Vector3(1.8, 0.2, 9.6), "turn": 0.1, "lean": 0.3, "clean": 0.42, "fl": Vector3(5, -4, 0), "fr": Vector3(-9, 3, 1.0), "pr": 1.0, "kl": 0.3, "kr": 0.3,
 		"hl": Vector3(5, -8, 17), "hr": Vector3(-6, 9, 15)}],
-	[1.0, {"hip": Vector3(1.0, 0, 12.6), "lean": 0.2, "clean": 0.34, "nod": 0.08, "fl": Vector3(-5, -3, 1), "pl": 0.6, "fr": Vector3(4.5, 3, 5)}]]
+	[1.0, {"hip": Vector3(1.0, 0, 12.4), "lean": 0.28, "clean": 0.5, "fl": Vector3(-8, -3, 1), "pl": 0.8, "fr": Vector3(9, 3, 6)}]]
 
 ## Heavy, you go down like a slab: more upright, feet apart, and sinking on to
 ## them as you get up. Light, you lie out flat with a leg stretched long.

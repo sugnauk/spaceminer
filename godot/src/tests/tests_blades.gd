@@ -19,7 +19,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_sets, test_drawn, test_block, test_cuts, test_plant, test_plates, test_throw, test_split, test_hurl, test_dome, test_arms, test_leap, test_erupt, test_roots, test_balance]
+	return [test_sets, test_drawn, test_run, test_block, test_cuts, test_plant, test_plates, test_throw, test_split, test_hurl, test_dome, test_arms, test_leap, test_erupt, test_roots, test_balance]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -123,6 +123,31 @@ func test_drawn():
 	_wear("marine")
 	room.pair.step(STEP)
 	ok(not room.pair.out and room.pair.key == "", "take a piece off and it is gone")
+	_shut()
+
+## Sprinting with them out you run as ever, and your arms stay where the blade is.
+func test_run():
+	_open("dread")
+	room.pair.toggle()
+	_run(0.3)
+	room.player.sprint = true
+	room.player.moving = true
+	ok(room.rolls.runs() and room.pair.out, "the new run, blade in hand")
+	var q := {}
+	var apart := 0.0
+	for i in range(30):
+		room.player.p += dir * 2.5
+		room.rolls.animate(STEP)
+		q = room.acts.joints(room.player_pose())
+		if q.has("fl"):
+			apart = maxf(apart, absf((q.fl as Vector3).x - (q.fr as Vector3).x))
+	var o: Dictionary = room.rolls.Motion.Rig.joints(q)
+	ok(apart > 12.0 and room.player_bob(room.player_pose()) == 0.0, "legs of the run, and no bobbing")
+	ok((o.chest[1] as Vector3).distance_to(o.chest[0]) < 0.1 and (o.chest[2] as Basis).is_equal_approx(Basis()), "chest upright, where the arms hang")
+	room.pair.rush = {"t": 0.0, "k": room.pair.kit()}
+	ok(not room.rolls.runs(), "a charge is a move of its own")
+	room.pair.rush = {}
+	room.player.sprint = false
 	_shut()
 
 func test_block():

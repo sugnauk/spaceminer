@@ -158,6 +158,10 @@ var night := {}                   # missions play item 7: a night job's flares a
 var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
 var xfil := {}                    # ... the way out: their reaction force, your engines spooling
 
+## Only a street is; open ground gives dust.
+func hard_floor() -> bool:
+	return street != null
+
 func setup(game, o := {}):
 	g = game
 	opts = o

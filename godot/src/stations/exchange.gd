@@ -449,6 +449,28 @@ func near_props() -> Array:
 func near_lamps(_p: Vector2) -> Array:
 	return lamps[fl].duplicate() if day == null else lamps[fl].filter(func(l): return not day.unlit(l))
 
+## How bright the lamp at p burns. A shop has several close together: at full
+## strength they wash the colour out of what is for sale.
+const SHOP_LAMP := 0.55
+var shares := {}                 # lamp -> its share, worked out once
+func lamp_share(p: Vector2) -> float:
+	if not shares.has(p):
+		shares[p] = SHOP_LAMP if range(Items.ZONES.size()).any(func(z): return zone_open(z) and shop_rect(z).has_point(p)) else 1.0
+	return shares[p]
+
+## The hall's own lamps up under the roof: each lifts the evening from the
+## floor and the people below it (art/air.gd, `dusk`).
+func air_lights(air):
+	if air.evening() <= 0.01:
+		return
+	for l in near_lamps(player.p):
+		if visible_at(l, 90.0, floor_z(l)):
+			air.light(air.LAMPLIGHT, l, Vector2(100, 74), lamp_col, 0.12 * air.shop_k(l), 0.8 * air.shop_k(l), floor_z(l))      # it lifts more than it colours: the halls are bright by themselves
+
+## The shops on this floor (art/air.gd burns their lamps lower).
+func air_shops() -> Array:
+	return range(Items.ZONES.size()).filter(func(z): return zone_open(z) and zone_floor(z) == fl).map(func(z): return shop_rect(z))
+
 ## Keep the camera on the floor (hw, hh: half the view, world units).
 func clamp_cam(hw: float, hh: float):
 	var w := floor_w(fl) * T
@@ -1931,7 +1953,7 @@ func draw_statics_chunk(v, f: int, r: Rect2, pool := false):
 	var ls: Array = lamps[f].duplicate()
 	ls.sort_custom(func(a, b): return absf(a.x - c.x) + absf(a.y - c.y) * 0.5 < absf(b.x - c.x) + absf(b.y - c.y) * 0.5)
 	for i in range(mini(12, ls.size())):
-		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, lamp_col, lamp_k)
+		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, lamp_col, lamp_k * lamp_share(ls[i]))
 
 ## Warm pools of light on the floor under the lamps (additive), so the
 ## halls read amber on every renderer.
@@ -1944,12 +1966,12 @@ func _draw_pools():
 		var z := floor_z(l)
 		var c: Vector2 = l - Vector2(0, z * vox.view_tan)
 		var r := 92.0
-		pools.draw_texture_rect(pool_tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, pool_col)
+		pools.draw_texture_rect(pool_tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(pool_col, pool_col.a * lamp_share(l)))
 	for gl in glows[fl]:
 		var gp: Vector2 = gl[0]
 		var c2: Vector2 = gp - Vector2(0, floor_z(gp) * vox.view_tan)
 		var r2: float = gl[1]
-		pools.draw_texture_rect(pool_tex, Rect2(c2 - Vector2(r2, r2), Vector2(r2, r2) * 2.0), false, gl[2])
+		pools.draw_texture_rect(pool_tex, Rect2(c2 - Vector2(r2, r2), Vector2(r2, r2) * 2.0), false, Color(gl[2], gl[2].a * lamp_share(gp)))
 
 ## Kept for older callers: every floor's statics (not used for drawing).
 func draw_statics(v):
@@ -2092,7 +2114,7 @@ func draw_room(v):
 	var ls: Array = near_lamps(player.p)
 	ls.sort_custom(func(a, b): return a.distance_squared_to(player.p) < b.distance_squared_to(player.p))
 	for i in range(mini(7, ls.size())):
-		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, lamp_col, lamp_k * (1.15 if white else 1.0))
+		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, lamp_col, lamp_k * lamp_share(ls[i]) * (1.15 if white else 1.0))
 	var pulse := 0.8 + 0.4 * sin(t0 * 3.0)
 	var nl := 0
 	for l in lifts:
