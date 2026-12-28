@@ -247,6 +247,8 @@ func _squat(v, o: Vector2, pose: String, face: float):
 			for y in range(-3, 2):
 				if absi(x) + absi(y + 1) > 3:
 					continue
+				if (x * 7 + y * 3) % 5 in [0, 1] and x < 2 and y < 1:
+					v.put("vx_dp_squat_deck_%d" % (absi(x + y) % 2), o + Vector2(x + 0.5, y + 0.5) * 300.0, PI / 2 * absi(x), 1.0, Color(0, 0, 0, 1), -174.0, -3.4e6)
 				v.put("vx_dp_squat_node", o + Vector2(x, y) * 300.0, 0.0, 1.0, Color(0, 0, 0, 1), -174.0, -2.5e6)
 				if (x * 5 + y * 3) % 7 != 0 and x < 2 and absi(x + 1) + absi(y + 1) < 4:
 					v.put("vx_dp_squat_beam", o + Vector2(x + 0.5, y) * 300.0, 0.0, 1.0, Color(0, 0, 0, 1), -172.0, -3.0e6)
@@ -266,7 +268,7 @@ func _squat(v, o: Vector2, pose: String, face: float):
 	var feet: Array = range(4).map(func(i):
 		var h := Squat.home(Vector2(at.x, at.y), yaw, i)
 		return Vector3(h.x, h.y, -150) if out > 0.0 else p.call(Vector3(142.0 - 10.0 * (i % 2), (-22.0 if i < 2 else 22.0) * (1.0 + 0.9 * (i % 2)), -26.0) * Squat.U * Vector3(1, -1, 1)))
-	var claws := [[p.call(Vector3(232, 122, -18)), w * Vector3(1, -0.26, -0.06).normalized(), w.z, 0.4], [p.call(Vector3(200, -104, -34)), w * Vector3(1, 0.34, -0.10).normalized(), w.z, 0.3]]
+	var claws := [[p.call(Vector3(258, 205, -14)), w * Vector3(1, -0.30, -0.04).normalized(), w.z, 0.75], [p.call(Vector3(250, -168, -26)), w * Vector3(1, 0.34, -0.08).normalized(), w.z, 0.65]]
 	if pose == "hide":
 		claws = [[p.call(Vector3(236, 122, -14)), w * Vector3(0.06, -1, 0).normalized(), w.x, 0.0], [p.call(Vector3(196, -92, -30)), w * Vector3(0.75, 0.65, -0.1).normalized(), w.z, 0.0]]
 	Squat.draw(v, {"at": at, "way": w, "hull": [mouth, w] if pose != "bare" else [], "in": pose == "hide", "tail": Squat.tail(at, w, 0.5, 0.0) if pose == "bare" else [], "feet": feet, "claws": claws,

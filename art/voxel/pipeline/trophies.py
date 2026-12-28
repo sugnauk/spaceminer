@@ -906,7 +906,7 @@ def ram(pose):
 def squat(pose):
     """The Squatter with its ship reared up behind it, on the girders of its
     yard: plate and scrap under them, a cradle's arm, a work lamp still lit."""
-    f = Figure(0.081, (84, 72, 100), (75, 30), 9.6)
+    f = Figure(0.081, (96, 84, 100), (30, 60), 9.6)
     f.pose(pose)
     for a, b in (("sq_hull2", "sq_hull"), ("sq_steel", "sq_hull"), ("sq_steel2", "sq_hull3"), ("sq_dark", "sq_hull3"), ("sq_rust2", "sq_rust")):
         f.g[f.g == V.M[a]] = V.M[b]                      # a toy's plates are painted in fewer tones ...

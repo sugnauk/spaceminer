@@ -1,0 +1,17 @@
+{
+ "name": "vx_dp_squat_deck_0",
+ "voxel": 1.5,
+ "w": 190,
+ "h": 190,
+ "pad": 1,
+ "depth": 6,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  0.0,
+  0.0,
+  3.0
+ ],
+ "true_shade": true
+}

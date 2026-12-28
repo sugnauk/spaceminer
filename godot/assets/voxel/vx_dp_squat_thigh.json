@@ -1,17 +1,17 @@
 {
  "name": "vx_dp_squat_thigh",
  "voxel": 1.5,
- "w": 128,
- "h": 54,
+ "w": 154,
+ "h": 48,
  "pad": 1,
- "depth": 50,
+ "depth": 44,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "joint": [
-  -46.0,
-  0.0,
-  18.0
+  -59.0,
+  1.0,
+  16.0
  ],
  "true_shade": true
 }

@@ -319,14 +319,14 @@ func ram(v):
 
 ## Up on its legs with the old ship reared behind it, the big claw held out.
 func squat(v):
-	var yaw := deg_to_rad(38.0)
+	var yaw := deg_to_rad(66.0)
 	var w := Limbs.aim(Vector3(cos(yaw), sin(yaw), 0.12), Vector3(0, 0, 1))
 	var at := Vector3(0, 0, 138)
 	var d := Vector3(0.12, 0.36, -0.92).normalized()
 	var hull := [at - d * Squat.NECK * Squat.U * 0.8 + Vector3(0, 0, 14), Limbs.aim(d, Vector3(0, 1, 0.3))]
 	var feet: Array = range(4).map(func(i):
-		var f := Squat.home(Vector2(at.x, at.y), yaw, i, 0.70)
+		var f := Vector2(at.x, at.y) + Vector2([90.0, -110.0][i % 2], 250.0 if i < 2 else -250.0).rotated(yaw)
 		return Vector3(f.x, f.y, 0))
 	var out := func(q: Vector3) -> Vector3: return at + w.x * q.x + w.y * q.y + w.z * q.z
-	var claws := [[out.call(Vector3(176, 116, 6)), (w.x * 0.8 - w.y * 0.2 + w.z * 0.5).normalized(), w.z, 0.9], [out.call(Vector3(176, -118, 10)), (w.x + w.y * 0.1 + w.z * 0.35).normalized(), w.z, 0.6]]
+	var claws := [[out.call(Vector3(214, 150, 20)), (w.x - w.y * 0.35 + w.z * 0.15).normalized(), w.z, 1.0], [out.call(Vector3(206, -150, 24)), (w.x + w.y * 0.3 + w.z * 0.15).normalized(), w.z, 1.0]]
 	Squat.draw(v, {"at": at, "way": w, "hull": hull, "guns": [], "tail": [], "feet": feet, "claws": claws, "spots": [1, 1, 1, 1, 0, 0], "swell": 1.0, "hot": [0, 0, 0, 0, 0, 0], "feel": [], "eyes": Vector2.ZERO})

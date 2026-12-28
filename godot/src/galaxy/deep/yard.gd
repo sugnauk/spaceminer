@@ -20,6 +20,7 @@ const LANTERNS := [Vector2(-600, -600), Vector2(600, -300), Vector2(-900, 300), 
 
 var sunk := 166.0                  # how much lower than your plane the frame shows on the screen, in its y
 var slid := 0.0                   # how far the yard has gone by on your way in
+var decks: Array = []             # [cell, which, quarter turns]: squares of the frame that still have a floor
 var broken := {}                  # Vector3i(axis, line, length): 0 along x, 1 along y
 var gone := {}                    # ... and those that were cut out long ago
 var live: Array = []              # {axis, n, t, of, id}: a line with power in it, and when it bursts (t reaches of)
@@ -37,10 +38,15 @@ func _init(name_: String, o: Vector2):
 		for n in range(-HIGH_N if axis == 0 else -WIDE_N, (HIGH_N if axis == 0 else WIDE_N) + 1):
 			for i in range(-WIDE_N if axis == 0 else -HIGH_N, WIDE_N if axis == 0 else HIGH_N):
 				var u := r2.randf()
-				if u < 0.17:
+				if u < 0.24:
 					gone[Vector3i(axis, n, i)] = true
-				elif u < 0.27:
+				elif u < 0.35:
 					broken[Vector3i(axis, n, i)] = true
+	for b in [Vector2i(-4, -3), Vector2i(3, 1), Vector2i(-1, 1), Vector2i(1, -3), Vector2i(-4, 2)]:      # berths: a few squares round each
+		for q in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 0), Vector2i(2, 1)]:
+			var c: Vector2i = b + q
+			if r2.randf() < 0.72 and c.x >= -WIDE_N and c.x < WIDE_N and c.y >= -HIGH_N and c.y < HIGH_N and not decks.any(func(d): return d[0] == c):
+				decks.append([c, r2.randi() % 2, r2.randi() % 4])
 
 func nodes(name_: String) -> Dictionary:
 	var out := super(name_)
@@ -86,6 +92,9 @@ func draw_motes(v):
 		var u := float(l.t) / float(l.of)
 		if u >= 1.0 or fposmod(float(l.t) * lerpf(3.0, 9.0, u), 1.0) < 0.35 + 0.65 * u:       # it flickers, and then it doesn't
 			lit[Vector2i(int(l.axis), int(l.n))] = true
+	for d in decks:
+		var c: Vector2i = d[0]
+		v.put(Squat.N + "deck_%d" % d[1], Vector2((c.x + 0.5) * PITCH, (c.y + 0.5) * PITCH + off) + at, PI / 2 * int(d[2]), 1.0, Color(0, 0, 0, 1), FLOOR - 24.0, -3.4e6 + c.y)
 	for n in range(-HIGH_N, HIGH_N + 1):
 		for i in range(-WIDE_N, WIDE_N):
 			_girder(v, Vector2((i + 0.5) * PITCH, n * PITCH + off), 0.0, Vector3i(0, n, i), lit.has(Vector2i(0, n)))

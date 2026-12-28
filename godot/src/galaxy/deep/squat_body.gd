@@ -29,17 +29,17 @@ const GUNS := [[70.0, 68.0, 42.0], [160.0, 68.0, 42.0], [258.0, 68.0, 42.0], [56
 # the crab
 const NECK := 32.0                # from the ship's mouth to its joint, when it is out
 const HEAD := 124.0               # from its joint to its beak
-const THIGH := 92.0 * U
-const SHIN := 84.0 * U
-const TOE := 98.0 * U
+const THIGH := 122.0 * U
+const SHIN := 106.0 * U
+const TOE := 118.0 * U
 const HIPS := [Vector3(62, -40, -16), Vector3(22, -46, -16), Vector3(62, 40, -16), Vector3(22, 46, -16)]     # its w.y side first, front and rear
 ## Where each foot belongs, from its joint: ahead, and out along w.y.
-const HOME := [Vector2(150, 285), Vector2(-20, 300), Vector2(165, -280), Vector2(-20, -300)]
+const HOME := [Vector2(290, 380), Vector2(-130, 400), Vector2(310, -365), Vector2(-130, -400)]
 const IN := -112.0                # ... and when it is in: only its eyes show
 const SHOULDER := Vector3(88, 33, -14)
 const BIG := 0                    # which claw is which: the big one is on its w.y side
-const ARM := [62.0 * U, 44.0 * U]
-const WRIST := [54.0 * U, 36.0 * U]
+const ARM := [84.0 * U, 72.0 * U]
+const WRIST := [64.0 * U, 52.0 * U]
 const HAND := [172.0 * 0.96 * U, 172.0 * 0.60 * U]     # from its wrist to the points
 const HINGE := [Vector2(82, 27) * 0.96 * U, Vector2(82, 27) * 0.60 * U]
 const EYE := Vector3(104, 17, 27)

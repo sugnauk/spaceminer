@@ -11,7 +11,7 @@ a hermit crab as long as two big ships, that wears a gutted warship for a shell.
     shield     its head and shoulders; stalk an eye; palp, cord its mouth and feelers
     thigh, shin, toe     a walking leg
     arm, wrist, hand, finger     its big claw; the same with an s in front, the small one
-    beam, beam_x, node, cradle   the frame of the breakers' yard, whole and broken
+    beam, beam_x, node, cradle, deck_0..1   the frame of the breakers' yard, whole and broken, and its floor
     bit_0..2   splinters of its armour, of the ship, of the frame
 
 A cell is as big as one of a ship's (1.5 units). x runs forward, y to the left, z up,
@@ -197,25 +197,23 @@ def segment(L, pts, rad, seed, hair, flat=0.92, tip=False, cap=0.0):
 
 
 def thigh():
-    return segment(92, [(0, 0), (40, 5), (92, 0)], (14, 20, 21, 18, 15), 11, 16, cap=16)
+    return segment(122, [(0, 0), (52, 7), (122, 0)], (14, 17, 16, 12, 12), 11, 12, cap=16)
 
 
 def shin():
-    return segment(84, [(0, 0), (40, 4), (84, 0)], (15, 18, 18, 15, 12), 21, 16, cap=15)
+    return segment(106, [(0, 0), (48, 5), (106, 0)], (11, 14, 13, 10, 10), 21, 12, cap=12)
 
 
 def toe():
-    return segment(98, [(0, 0), (45, 3), (98, -10)], (13, 14, 11, 7, 1.0), 31, 18, tip=True, cap=13)
+    return segment(118, [(0, 0), (52, 5), (118, -10)], (9, 11.5, 9, 5.5, 1.0), 31, 14, tip=True, cap=10)
 
 
-def arm(k=1.0, seed=41):
-    L = 62 * k
-    return segment(int(L), [(0, 0), (L / 2, 4 * k), (L, 0)], tuple(q * k for q in (17, 21, 24, 23, 20)), seed, int(16 * k), cap=18 * k)
+def arm(k=1.0, seed=41, L=84):
+    return segment(int(L), [(0, 0), (L / 2, 4 * k), (L, 0)], tuple(q * k for q in (16, 20, 21, 19, 17)), seed, int(16 * k), cap=18 * k)
 
 
-def wrist(k=1.0, seed=51):
-    L = 54 * k
-    m = segment(int(L), [(0, 0), (L / 2, 4 * k), (L, 0)], tuple(q * k for q in (20, 27, 31, 30, 25)), seed, int(12 * k), cap=20 * k)
+def wrist(k=1.0, seed=51, L=64):
+    m = segment(int(L), [(0, 0), (L / 2, 4 * k), (L, 0)], tuple(q * k for q in (17, 23, 28, 28, 24)), seed, int(12 * k), cap=20 * k)
     return m
 
 
@@ -230,13 +228,13 @@ def _finger(m, pts, rad, side, k, seed):
     m.put(on, RED)
     # white at the end, as if it were dipped
     end = p[-1, 0]
-    m.tint(on & (m.X > end - 26 * k + 7 * (m.noise(5, seed) - 0.5)), KNOB)
-    m.tint(on & (m.X > end - 15 * k + 7 * (m.noise(5, seed) - 0.5)), KNOB2)
+    m.tint(on & (m.X > end - 20 * k + 7 * (m.noise(5, seed) - 0.5)), KNOB)
+    m.tint(on & (m.X > end - 11 * k + 7 * (m.noise(5, seed) - 0.5)), KNOB2)
     n = int((end - p[0, 0]) / (9 * k))
     for j in range(2, n):
         x = p[0, 0] + (end - p[0, 0]) * j / n
         y, rr = float(np.interp(x, p[:, 0], p[:, 1])), float(np.interp(x, p[:, 0], rad))
-        s = max(2.6, rr * 0.36) * (1.2 if j % 3 == 0 else 0.9)
+        s = max(2.8, rr * 0.46) * (1.3 if j % 2 == 0 else 0.85)
         m.egg((x, y + side * rr * 0.92, 1.0), (s, s * 1.05, s * 1.15), KNOB2, 3.0)
         if x < end - 24 * k:
             m.egg((x, y - side * rr * 0.30, rr * 0.92), 2.9 * k + 0.6, KNOB)
@@ -250,7 +248,7 @@ def hand(k=1.0, seed=61):
     q = (np.abs((m.X - 50 * k) / (62 * k)) ** 2.5 + np.abs((m.Y + 2 * k) / (52 * k)) ** 2.5 + np.abs(m.Z / (41 * k)) ** 2.5) ** (1 / 2.5)
     m.put(q < 1 + 0.10 * (big - 0.5), RED)
     m.egg((0, 0, 0), 24 * k, RED, 2.6)
-    _finger(m, ((68 * k, -30 * k), (112 * k, -37 * k), (146 * k, -28 * k), (172 * k, -10 * k)), (29 * k, 24 * k, 16 * k, 5 * k), 1, k, seed + 2)
+    _finger(m, ((62 * k, -27 * k), (108 * k, -42 * k), (146 * k, -37 * k), (174 * k, -10 * k)), (27 * k, 20 * k, 14 * k, 4 * k), 1, k, seed + 2)
     # a hard ridge round its outer edge and one over its back, each a step up
     m.put((q > 0.86) & (q < 1.07) & (np.abs(m.Z) < 5 * k) & (m.Y < 0) & (m.X < 96 * k), RED)
     m.put((q > 0.9) & (q < 1.06) & (np.abs(m.Y - 10 * k - 0.12 * m.X) < 4 * k) & (m.Z > 0), RED)
@@ -258,12 +256,12 @@ def hand(k=1.0, seed=61):
     m.egg((84 * k, 28 * k, 0), 24 * k, PEACH, 2.4, "empty")                     # what its finger turns on
     m.tint(m.is_(PEACH) & (m.noise(5, seed + 9, 2) < 0.45), PEACH2)
     # knobs in loose rows, thick on its back, big ones at the wrist
-    for i in range(int(210 * k)):
+    for i in range(int(120 * k)):
         a, b = r.uniform(-0.92, 0.92), r.uniform(-0.94, 0.94)
         h = 1 - abs(a) ** 2.5 - abs(b) ** 2.5
         if h > 0:
             b = round(b * 7) / 7 + r.normal(0, 0.03)
-            m.egg(((50 + a * 62) * k, (-2 + b * 52) * k, 41 * k * max(h, 0.0) ** 0.4), r.uniform(1.9, 4.7) * (0.55 + 0.45 * k), KNOB if r.random() < 0.72 else KNOB2)
+            m.egg(((50 + a * 62) * k, (-2 + b * 52) * k, 41 * k * max(h, 0.0) ** 0.4), r.choice((2.0, 2.6, 3.4, 5.4)) * (0.5 + 0.5 * k), KNOB if r.random() < 0.80 else KNOB2)
     return m
 
 
@@ -274,7 +272,7 @@ FINGER = 92                    # how long it is
 def finger(k=1.0, seed=71):
     m = Part((-24 * k, -26 * k, -28 * k), (96 * k, 42 * k, 30 * k))
     m.egg((0, 0, 0), (22 * k, 22 * k, 25 * k), RED, 2.5)
-    _finger(m, ((-4 * k, 2 * k), (36 * k, 14 * k), (68 * k, 8 * k), (FINGER * k, -12 * k)), (24 * k, 21 * k, 14 * k, 4.5 * k), -1, k, seed)
+    _finger(m, ((-4 * k, 2 * k), (34 * k, 19 * k), (68 * k, 15 * k), (FINGER * k, -10 * k)), (22 * k, 18 * k, 12.5 * k, 4 * k), -1, k, seed)
     shell_tone(m, seed + 4, m.Z / (26 * k) * 0.9)
     return m
 
@@ -309,7 +307,7 @@ def shield():
     for y in (-10, 0, 10):                                                      # its beak
         m.rod((104, y, 26), (119 - abs(y) * 0.6, y, 29), 4.2, RED3, 1.2)
         m.egg((119 - abs(y) * 0.6, y, 29), 1.8, KNOB2)
-    for _ in range(90):
+    for _ in range(46):
         x, v = r.uniform(4, 108), r.uniform(-1.35, 1.35)
         h = (54, 41, 34) if x < 58 else (42, 35, 76)
         t = abs((x - h[2]) / (48.0 if x < 58 else 38.0))
@@ -323,13 +321,13 @@ def shield():
 
 def stalk():
     """An eye: its foot at 0, upright."""
-    m = Part((-16, -14, -8), (18, 14, 50))
-    for i, z in enumerate(np.linspace(0, 32, 9)):
+    m = Part((-18, -16, -8), (20, 16, 66))
+    for i, z in enumerate(np.linspace(0, 44, 12)):
         m.egg((0, 0, z), (7.5 - 0.14 * z * 0.4, 7.5 - 0.14 * z * 0.4, 4.4), (PEACH, RED3, PEACH2)[i % 3], 2.6)
-    m.egg((0, 0, 37), (11.5, 11.5, 11), RED2, 2.4)
-    m.egg((3.5, 0, 38), (11.5, 10.5, 9.5), "sq_eye", 2.3)
-    m.put((m.X > 11.5) & (np.abs(m.Y) < 5.5) & (np.abs(m.Z - 38) < 2.0) & (m.g > 0), "sq_iris")
-    m.put((m.X > 6) & (m.Z > 44.5) & (np.abs(m.Y - 3) < 1.6) & (m.g > 0), KNOB2)
+    m.egg((0, 0, 50), (13.5, 13.5, 12.5), RED3, 2.4)
+    m.egg((3.5, 0, 51), (13.5, 12.5, 11), "sq_eye", 2.3)
+    m.put((m.X > 11.0) & (np.abs(m.Y) < 7.5) & (np.abs(m.Z - 51) < 2.6) & (m.g > 0), "sq_iris")
+    m.put((m.X > 6) & (m.Z > 58.0) & (np.abs(m.Y - 4) < 2.0) & (m.g > 0), KNOB2)
     return m
 
 
@@ -359,17 +357,16 @@ def skin(m, q, seed, state=0, at=(0.0, 0.0), reach=40.0):
     m.tint(q, SOFT)
     m.tint(q & (n + 0.3 * (f - 0.5) > 0.60), SOFT3)
     m.tint(q & (n + 0.3 * (f - 0.5) < 0.42), SOFT2)
-    fold = np.sin(m.X * 0.52 + 2.4 * (n - 0.5) * 3 + 0.02 * m.Y ** 2 * 0.4)
+    fold = np.cos((m.X + 0.012 * m.Y ** 2 + 5 * (n - 0.5)) * math.tau / 13.0)
     m.tint(q & (fold < -0.72), CREASE)
     if state == 0:
         return
     d = np.hypot(m.X - at[0], (m.Y - at[1]) * 1.05) / reach + (n - 0.5) * 0.45
-    thin = q & (np.sin(m.Y * 0.40 + 5 * n) * 0.35 + fold < 0.42 - 0.35 * d) & (fold > -0.80)
+    thin = q & (fold > -0.72)
     if state == 1:
         m.tint(thin & (d < 1.0), LIT3)
-        m.tint(thin & (d < 0.66) & (fold < 0.40), LIT)
-        m.tint(thin & (d < 0.40) & (fold < 0.12) & (fold > -0.55), LIT2)
-        m.tint(q & ~thin & (d < 0.8) & m.is_(SOFT2, SOFT), SOFT3)                 # lit through, the folds are paler
+        m.tint(thin & (d < 0.66) & (fold > -0.40), LIT)
+        m.tint(thin & (d < 0.36) & (fold > 0.10), LIT2)
     else:
         m.tint(q & (d < 1.1), DEAD2)
         m.tint(q & (d < 0.95) & (fold < 0.1), DEAD)
@@ -382,8 +379,8 @@ def flesh(k=0, state=0):
     n = m.noise(11, 120 + k, 2)
     top = 9.5 if state != 2 else -5.0
     q = (np.abs(m.X / 32.0) ** 2.5 + np.abs(m.Y / 26.0) ** 2.5 + np.abs((m.Z + 16) / (16.0 + top)) ** 2.5) ** (1 / 2.5)
-    fold = np.sin(m.X * 0.52 + 2.4 * (n - 0.5) * 3)
-    on = q < 1.0 + 0.10 * (n - 0.5) + 0.030 * fold
+    fold = np.cos((m.X + 0.012 * m.Y ** 2 + 5 * (n - 0.5)) * math.tau / 13.0)
+    on = q < 1.0 + 0.10 * (n - 0.5) + 0.045 * fold
     m.put(on, SOFT)
     if state == 2:                                        # a pit, torn
         m.cut((np.hypot(m.X / 20.0, m.Y / 15.0) + 0.6 * (n - 0.5) < 0.9) & (m.Z > -14))
@@ -444,7 +441,7 @@ def ship():
     global _ship
     if _ship is not None:
         return _ship
-    m = Part((-HULL_L, -92, -FEET), (16, 92, 96))
+    m = Part((-HULL_L, -106, -FEET), (34, 106, 112))
     r = np.random.default_rng(1905)
     x = -m.X
     wide = np.interp(m.ax[0] * -1, (-16, 0, 40, 90, 150, 230, 300, 350, 400), (56, 58, 64, 68, 72, 74, 72, 64, 58))[:, None, None]
@@ -452,11 +449,11 @@ def ship():
     half = wide - np.clip(z - 40, 0, 99) * 1.0 - np.clip(16 - z, 0, 99) * 0.9
     m.put((np.abs(m.Y) < half) & (z > 0) & (z < 58), HULL)
     # what stands on it: (from, to, half wide or (y0, y1), top)
-    for a, b, w, h in ((34, 150, 24, 68), (56, 128, 17, 78), (70, 104, 11, 90), (188, 226, 22, 68), (268, 306, 24, 70), (286, 300, 12, 82), (330, 400, 34, 66), (344, 396, 20, 76)):
+    for a, b, w, h in ((30, 62, 30, 66), (112, 156, 30, 70), (120, 148, 20, 84), (126, 142, 11, 100), (196, 232, 32, 70), (204, 226, 20, 80), (270, 304, 30, 72), (276, 298, 18, 88), (342, 400, 46, 68), (350, 396, 30, 80), (358, 380, 14, 96)):
         m.put((x > a) & (x < b) & (np.abs(m.Y) < w - np.clip(z - h + 5, 0, 9)) & (z > 30) & (z < h), HULL)
-    for a, b, sd in ((44, 100, 1), (120, 196, 1), (216, 296, 1), (28, 86, -1), (112, 150, -1), (190, 270, -1), (300, 352, 1), (284, 350, -1)):     # sponsons down its sides
-        c = np.clip(np.maximum(a + 9 - x, x - b + 9), 0, 9)
-        m.put((x > a) & (x < b) & (m.Y * sd > 30) & (m.Y * sd < 86 - c - np.clip(z - 36, 0, 9) - np.clip(20 - z, 0, 9)) & (z > 12) & (z < 42), HULL)
+    for a, b, sd in ((40, 102, 1), (124, 194, 1), (222, 294, 1), (24, 88, -1), (110, 156, -1), (190, 266, -1), (312, 354, 1), (286, 352, -1)):     # sponsons down its sides
+        c = np.clip(np.maximum(a + 14 - x, x - b + 14), 0, 14) * 1.2
+        m.put((x > a) & (x < b) & (m.Y * sd > 30) & (m.Y * sd < 98 - c - np.clip(z - 36, 0, 9) - np.clip(20 - z, 0, 9)) & (z > 12) & (z < 42), HULL)
     for y in (-42, -14, 14, 42):                                                # engine bells, long cold
         d = np.hypot(m.Y - y, z - 29)
         m.put((x > 376) & (d < 15), STEEL)
@@ -464,14 +461,14 @@ def ship():
         m.tint((x > 380) & (d < 12) & (d > 9), DARK)
     deep = m.deep()
     # plating: every plate its own step and its own shade, a dark seam between two
-    row = (np.floor((m.Y + 200) / 12.0) * 37 + np.floor((z + 40) / 10.0) * 101).astype(int)
+    row = (np.floor((m.Y + 200) / 17.0) * 37 + np.floor((z + 40) / 10.0) * 101).astype(int)
     off = np.array([r.uniform(0, 30) for _ in range(512)])[row % 512]
-    lng = np.array([r.choice((13, 17, 22, 28)) for _ in range(512)])[row % 512]
+    lng = np.array([r.choice((19, 26, 34, 42)) for _ in range(512)])[row % 512]
     px = (x + off + 60) / lng
     plate = (np.floor(px).astype(int) * 131 + row * 17) % 4096
     roll = r.random(4096)[plate]
     shade = r.random(4096)[plate]
-    seam = (np.mod(px, 1) * lng < 1.0) | (np.mod(m.Y + 200, 12.0) < 1.0) & (z > 40) | (np.mod(z + 40, 10.0) < 1.0) & (z < 40)
+    seam = (np.mod(px, 1) * lng < 1.0) | (np.mod(m.Y + 200, 17.0) < 1.0) & (z > 40) | (np.mod(z + 40, 10.0) < 1.0) & (z < 40)
     solid = m.g > 0
     body = m.is_(HULL)
     # a mouth that was torn open, and all of its fore part gutted
@@ -481,21 +478,21 @@ def ship():
     inner = (np.abs(m.Y) < half - 9) & (z > 8) & (z < 50) & (x < 112)
     m.cut(inner)
     gone = body & (roll < 0.075) & (x > 22)                                       # plates that are gone: ribs, and dark behind them
-    m.g[body & (roll > 0.72) & (deep <= 1)] = 0
-    m.g[body & (roll > 0.90) & (deep <= 2)] = 0
+    m.g[body & (roll > 0.62) & (deep <= 1)] = 0
+    m.g[body & (roll > 0.82) & (deep <= 3)] = 0
     m.g[gone & (deep <= 5)] = 0
     m.g[body & seam & (deep <= 1)] = 0
     m.g[solid & ~inner & (x >= ragged) & gone & (deep <= 5) & (np.mod(x, 7) < 2.0) & (deep > 1)] = M[STEEL]
-    m.tint(body & (shade < 0.52), HULL2)
-    m.tint(body & (shade < 0.20), HULL3)
+    m.tint(body & (shade < 0.40), HULL2)
+    m.tint(body & (shade < 0.14), HULL3)
     m.tint(body & seam, STEEL)
     m.tint(body & (deep > 3), STEEL2)
     m.tint(body & (deep > 6), DARK)
     m.tint(body & (np.mod(x, 200) > 150) & (np.mod(x, 200) < 170) & (z > 20) & (deep <= 3) & ~seam, STRIPE)
     m.tint(body & (x > 34) & (x < 150) & (np.abs(m.Y) > 21) & (np.abs(m.Y) < 26) & (z > 60) & (deep <= 3), STRIPE)
     # rust that starts at the edges and runs
-    a, b = m.noise(15, 171, 2), m.noise(4, 172)
-    wear = a + 0.35 * (b - 0.5) + 0.05 * (roll - 0.5)
+    a, b = m.noise(24, 171, 2), m.noise(4, 172)
+    wear = a + 0.16 * (b - 0.5) + 0.05 * (roll - 0.5)
     m.tint(body & (deep <= 4) & (wear > 0.585), RUST)
     m.tint(body & (deep <= 4) & (wear > 0.665), RUST2)
     m.tint(body & (deep <= 2) & (np.mod(np.floor(m.Y / 2) * 7, 19) == 3) & (z < 42) & (z > 16) & (a > 0.50), RUST2)
@@ -522,12 +519,12 @@ def ship():
         else:
             m.box((x0 - 4, y0 - 4, top - 1), (x0 + 4, y0 + 4, top + 2), RUST)
     # the torn plates of its mouth, bent out round the rim
-    for j in range(34):
-        v = j / 34.0 * math.tau
+    for j in range(26):
+        v = j / 26.0 * math.tau
         e = np.array((0, math.cos(v) * 58, math.sin(v) * 27))
-        o = np.array((-r.uniform(16, 26), 0, 29)) + e
-        p = o + np.array((r.uniform(18, 32), 0, 0)) + e * r.uniform(0.06, 0.24)
-        m.rod(o, p, r.uniform(3.4, 5.4), (HULL, HULL2, RUST, STEEL)[int(r.integers(4))], 1.3)
+        o = np.array((-r.uniform(18, 30), 0, 29)) + e
+        p = o + np.array((r.uniform(30, 54), 0, 0)) + e * r.uniform(0.06, 0.40)
+        m.rod(o, p, r.uniform(6.0, 8.5), (HULL, HULL2, HULL3, RUST)[int(r.integers(4))], 2.4)
     # the holes burned through it from inside
     for i, (hx, hy, hz, rx, ry) in enumerate(HOLES):
         d = np.hypot((x - hx) / rx, (m.Y - hy) / ry) + 0.28 * (m.noise(7, 175 + i, 2) - 0.5)
@@ -557,7 +554,7 @@ def rim():
 
 def hull(i):
     s = ship()
-    x1 = 16 if i == 0 else -CUT * i
+    x1 = 34 if i == 0 else -CUT * i
     x0 = -CUT * (i + 1)
     keep = s.g[x0 - s.lo[0]:x1 - s.lo[0]]
     ys, zs = np.nonzero(keep.any((0, 2)))[0], np.nonzero(keep.any((0, 1)))[0]
@@ -589,22 +586,59 @@ def turret():
 # ---------------------------------------------------------------- where it walks
 
 
+def deck(k):
+    """Deck plate that fills one square of the frame: where ships stood to be cut. 0 worn through, 1 the painted edge of a berth."""
+    m = Part((-94, -94, -3), (94, 94, 3))
+    n, f, r = m.noise(30, 210 + k, 2), m.noise(4, 212 + k), np.random.default_rng(214 + k)
+    ragged = 0.10 * (m.noise(9, 216 + k, 2) - 0.5)
+    edge = np.maximum(np.abs(m.X), np.abs(m.Y)) / 94.0
+    hole = np.hypot(m.X - (24 if k else -30), m.Y - (40 if k else 26)) / (30 if k else 46) + 5 * ragged < 1
+    corner = (m.X * (1 if k else -1) + m.Y) > (118 if k else 92) + 160 * ragged
+    on = ~hole & ~corner & (edge < 0.99)
+    m.put(on & (m.Z < 0), DARK)
+    m.put(on & (m.Z >= -1) & (m.Z < 1), STEEL2)
+    i, j = np.floor((m.X + 94) / 47.0).astype(int), np.floor((m.Y + 94) / 31.4).astype(int)
+    tone = r.random((5, 7))[np.clip(i, 0, 4), np.clip(j, 0, 6)]
+    m.tint(m.is_(STEEL2) & (tone > 0.88), STEEL)
+    m.put(on & (tone < 0.045) & (m.Z >= -1), "sq_dark")                                         # a plate taken up
+    seam = (np.mod(m.X + 94, 47.0) < 1.2) | (np.mod(m.Y + 94, 31.4) < 1.2)
+    m.cut(seam & (m.Z >= 0))
+    if k:
+        band = (np.abs(m.X + 74) < 7) & (m.Z >= -1)
+        m.tint(band & m.is_(STEEL, STEEL2) & (np.mod(m.X + m.Y, 18) < 9) & (f < 0.62), STRIPE)
+        m.tint(m.is_(STEEL, STEEL2) & (np.abs(np.hypot(m.X - 20, m.Y + 30) - 34) < 2.4) & (f < 0.6), HULL3)
+    m.tint(m.is_(STEEL, STEEL2, HULL3) & (n + 0.2 * (f - 0.5) > 0.60), RUST2)
+    lip = near_edge(on)
+    m.tint(on & lip & m.is_(STEEL, STEEL2, RUST2), RUST2)
+    for _ in range(5):                                                                         # cuts a torch left
+        a, x, y = r.uniform(0, 3.1), r.uniform(-70, 70), r.uniform(-70, 70)
+        u, w = (m.X - x) * math.cos(a) + (m.Y - y) * math.sin(a), (m.Y - y) * math.cos(a) - (m.X - x) * math.sin(a)
+        m.tint((np.abs(u) < 22) & (np.abs(w) < 1.1) & (m.Z >= -1), "sq_dark")
+    return m
+
+
+def near_edge(on):
+    """Two cells in from any edge, seen from above."""
+    flat = np.pad(on.any(2), 1)
+    return (distance_transform_cdt(flat, "chessboard")[1:-1, 1:-1] <= 2)[..., None]
+
+
 def beam(broken=False, live=False):
     """A length of the yard's frame, 200 long: two rails, a lattice and a power line."""
     m = Part((-100, -14, -9), (100, 14, 11))
     n, f = m.noise(12, 190, 2), m.noise(3, 191)
     for sd in (-1, 1):
-        m.put((np.abs(m.Y - sd * 10) < 3.2) & (np.abs(np.abs(m.Z) - 6) < 1.6), HULL3)
+        m.put((np.abs(m.Y - sd * 10) < 3.2) & (np.abs(np.abs(m.Z) - 6) < 1.6), STEEL)
         m.put((np.abs(m.Y - sd * 10) < 1.2) & (np.abs(m.Z) < 6), STEEL)
     zig = np.abs(np.mod(m.X, 40) - 20) - 10
     m.put((np.abs(m.Y - zig) < 2.0) & (np.abs(m.Z - 5) < 1.6), STEEL)
-    m.put((np.mod(m.X, 40) < 3.4) & (np.abs(m.Y) < 10) & (np.abs(m.Z - 5) < 1.8), HULL3)
+    m.put((np.mod(m.X, 40) < 3.4) & (np.abs(m.Y) < 10) & (np.abs(m.Z - 5) < 1.8), STEEL)
     m.tint(n + 0.3 * (f - 0.5) > 0.54, RUST)
     m.tint(n + 0.3 * (f - 0.5) > 0.63, RUST2)
     m.tint(n + 0.3 * (f - 0.5) < 0.36, STEEL2)
     m.put((np.abs(m.Y - 1.5 * np.sin(m.X * 0.09)) < 1.7) & (np.abs(m.Z - 8.2) < 1.6), "sq_arc" if live else DARK)
     if live:
-        m.tint(m.is_(STEEL, HULL3) & (np.abs(m.Y) < 9) & (m.Z > 3), "sq_arc2")
+        m.tint(m.is_(STEEL, STEEL) & (np.abs(m.Y) < 9) & (m.Z > 3), "sq_arc2")
     for x in range(-80, 100, 40):
         m.put((np.abs(m.X - x) < 2.2) & (np.abs(m.Y) < 3.2) & (np.abs(m.Z - 8) < 2.4), STEEL2)
     if broken:
@@ -617,7 +651,7 @@ def node():
     m = Part((-22, -22, -12), (22, 22, 16))
     d = np.maximum(np.maximum(np.abs(m.X), np.abs(m.Y)), (np.abs(m.X) + np.abs(m.Y)) * 0.74)
     m.put((d < 20) & (m.Z > -10) & (m.Z < 9), STEEL)
-    m.put((d < 15) & (m.Z >= 9) & (m.Z < 12), HULL3)
+    m.put((d < 15) & (m.Z >= 9) & (m.Z < 12), STEEL)
     m.put((d < 8) & (m.Z >= 12) & (m.Z < 15), STEEL2)
     n = m.noise(7, 195, 2)
     m.tint(n > 0.56, RUST)
@@ -666,12 +700,12 @@ def bit(k):
 
 PARTS = {"hull_%d" % i: (lambda i=i: hull(i)) for i in range(4)}
 PARTS.update({"rim": rim, "turret": turret, "collar": collar, "shield": shield, "stalk": stalk, "palp": palp, "cord": cord, "thigh": thigh, "shin": shin, "toe": toe})
-PARTS.update({"arm": arm, "wrist": wrist, "hand": lambda: hand(0.96), "finger": lambda: finger(0.96), "sarm": lambda: arm(0.72, 42), "swrist": lambda: wrist(0.68, 52), "shand": lambda: hand(0.60, 62), "sfinger": lambda: finger(0.60, 72)})
+PARTS.update({"arm": arm, "wrist": wrist, "hand": lambda: hand(0.96), "finger": lambda: finger(0.96), "sarm": lambda: arm(0.68, 42, 72), "swrist": lambda: wrist(0.62, 52, 52), "shand": lambda: hand(0.60, 62), "sfinger": lambda: finger(0.60, 72)})
 for _i in range(2):
     for _s, _e in enumerate(("", "_g", "_x")):
         PARTS["flesh_%d%s" % (_i, _e)] = lambda i=_i, s=_s: flesh(i, s)
         PARTS["ab_%d%s" % (_i, _e)] = lambda i=_i, s=_s: back(i, s)
-PARTS.update({"ab_2": lambda: back(2), "ab_3": lambda: back(3), "beam": beam, "beam_x": lambda: beam(True), "beam_g": lambda: beam(False, True), "node": node, "cradle": cradle})
+PARTS.update({"ab_2": lambda: back(2), "ab_3": lambda: back(3), "beam": beam, "beam_x": lambda: beam(True), "beam_g": lambda: beam(False, True), "node": node, "cradle": cradle, "deck_0": lambda: deck(0), "deck_1": lambda: deck(1)})
 PARTS.update({"bit_%d" % k: (lambda k=k: bit(k)) for k in range(3)})
 
 

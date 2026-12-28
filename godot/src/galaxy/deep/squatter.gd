@@ -203,7 +203,7 @@ func _foot(i: int) -> Vector3:
 ## Out along its axes, world units: ahead, out to its big claw's side, up.
 func _pose(k: int, quick := 6.0):
 	var P: Array = [
-		[Vector3(232, 122, -18), Vector3(1, -0.26, -0.06), 0.28, Vector3(200, -104, -34), Vector3(1, 0.34, -0.10), 0.2],
+		[Vector3(258, 205, -14), Vector3(1, -0.30, -0.04), 0.75, Vector3(250, -168, -26), Vector3(1, 0.34, -0.08), 0.65],
 		[Vector3(236, 122, -14), Vector3(0.06, -1, 0.0), 0.0, Vector3(196, -92, -30), Vector3(0.75, 0.65, -0.1), 0.0],
 		[Vector3(190, 158, 30), Vector3(1, 0.20, 0.16), 1.0, Vector3(196, -140, 10), Vector3(1, -0.10, 0.10), 1.0],
 		[Vector3(214, 118, -74), Vector3(1, -0.12, -0.18), 0.35, Vector3(190, -96, -70), Vector3(1, 0.16, -0.2), 0.3],
