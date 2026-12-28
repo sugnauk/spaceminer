@@ -27,7 +27,7 @@ extends RefCounted
 ## a faction's war base `base` (whose), and it is where that base is. All: name, col, found and beaten
 ## (what you are told), radio (who calls, once), talk and after (what crowds say
 ## before and after: [line, answer]). Its key is the boss's own, in giants.gd
-## KINDS, deep_hunts.gd BEASTS or bosses.gd TABLE (one in space has `theme`, what
+## KINDS or FORMS, deep_hunts.gd BEASTS or bosses.gd TABLE (one in space has `theme`, what
 ## it is like inside). How to add one: docs/SYSTEMS.md, `haunts`.
 ##
 ## Store haunts: {heard {key: 1}, found {key: play time}, beaten {key: play time},
@@ -50,6 +50,46 @@ const HOMES := {
 			["You want timber? Then somebody has to go and ask that tree nicely.", "I'm not going. You go."]],
 		"after": [["They're cutting at the Old Stand again. There's a road right through the wood.", "So the tree stopped walking?"],
 			["Have you seen what they've put up beside the logging road? It's a leg.", "Off a tree?"]]},
+	"worm": {"planet": "shale", "site": "barefoot_sands", "scene": "den", "called": "Old Patience", "name": "The Barefoot Sands", "col": Color("#e8b36a"),
+		"found": "The Barefoot Sands: a row of empty boots, and dunes no animal will cross. It's on your map now",
+		"beaten": "The Barefoot Sands are only sand. The herds can cross again",
+		"radio": {"who": "Oda Marrick", "from": "Herders' camp, Shale", "job": "flannel", "seed": 6112,
+			"say": "Anybody up there with a gun and an hour to spare? Marrick, herder, down on Shale. My goats have stopped at the edge of the dunes and won't take another step. There are eleven pairs of boots standing out on that sand, and I can't find who they belong to."},
+		"talk": [["Goat's gone up again. The herds on Shale go the long way round now.", "Round what?"],
+			["They found a survey crew's boots on Shale. Laced up. In a row.", "And the crew?"],
+			["My aunt keeps goats on Shale. She says take your shoes off if you have to walk there, and don't.", "Don't what?"]],
+		"after": [["The herds are going straight over the sands on Shale again.", "Good. I like cheese."],
+			["They've got drills on those dunes now. Same place the boots were.", "Did anybody ever come for the boots?"]]},
+	"kraken": {"planet": "hoarfrost", "site": "cold_road", "scene": "den", "called": "The Ferryman", "name": "The Cold Road", "col": Color("#9fdcf2"),
+		"found": "The Cold Road: an ice road whose lamps stop half way over the lake. It's on your map now",
+		"beaten": "The Cold Road is open. They're lighting the lamps",
+		"radio": {"who": "Marit Osk", "from": "Ice road camp, Hoarfrost", "job": "dockhand", "seed": 5208,
+			"say": "Osk here, ice road, Hoarfrost. If you're carrying for the far shore, go round. We've lost a crawler and nine lamps in the middle of the lake. The ice there is four metres thick. It was four metres thick then, too."},
+		"talk": [["There's an ice road on Hoarfrost that only goes half way.", "What's the point of half a road?"],
+			["The drivers on Hoarfrost say something under the lake knocks.", "Ice makes noises. Everybody knows that."],
+			["I had a parcel on that crawler. The one that went through the ice.", "They found the hole. It was very round."]],
+		"after": [["You can see the ice road on Hoarfrost from the air now. Lamps all the way over.", "I'd still walk round."],
+			["Parcels from Hoarfrost are on time again.", "Mine was wet."]]},
+	"stone": {"planet": "redmarch", "site": "press_floor", "scene": "den", "called": "The Anvil", "name": "The Pressing Ground", "col": Color("#a9b7c4"),
+		"found": "The Pressing Ground: two drilling rigs, as flat as plates. It's on your map now",
+		"beaten": "Nothing hangs over the Pressing Ground but rain. The riggers can build again",
+		"radio": {"who": "Dov Harrant", "from": "Drilling crew, Redmarch", "job": "engineer", "seed": 7731,
+			"say": "Harrant, drilling crew, Redmarch. We're looking for a second opinion. We had two rigs on the slate here, nine metres tall. Now they're about as thick as my hand, and each one has a hole in it. There's a cloud up there that hasn't moved in a week."},
+		"talk": [["Somebody's flattening rigs on Redmarch.", "A rival?"],
+			["My brother's a rigger. He says never stand under a cloud that isn't going anywhere.", "How do you know where a cloud's going?"],
+			["They sent an inspector to look at those rigs on Redmarch. He signed for them as sheet metal.", "Well, he's not wrong."]],
+		"after": [["The rigs on Redmarch are up again. You can see the lights from the road.", "How tall?"],
+			["That crew on Redmarch has a barb over the door as long as a truck.", "Off what?"]]},
+	"spotted": {"planet": "lyceum", "site": "quiet_glass", "scene": "den", "called": "The Wandering Star", "name": "The Quiet Glass", "col": Color("#a8c8ff"),
+		"found": "The Quiet Glass: an observatory with its dome shut, under stars that move. It's on your map now",
+		"beaten": "The stars over the Quiet Glass stay where they are. They're opening the dome",
+		"radio": {"who": "Ilse Quenby", "from": "The Quiet Glass, Lyceum", "job": "coat", "seed": 8846,
+			"say": "This is the observatory at the Quiet Glass, on Lyceum. I would be grateful if any passing ship could look at the sky above us and count the stars in it. I make it a different number every night, and last night some of them came lower."},
+		"talk": [["The observatory on Lyceum has shut. They say the stars have moved.", "Stars do move."],
+			["I took the children to the Quiet Glass. They wouldn't open the dome. The Doctor was holding it shut.", "From the inside?"],
+			["Nine stars over Lyceum went out together last month.", "Clouds."]],
+		"after": [["Have you been to the show at the Quiet Glass? They play the fight every night.", "I know somebody who was in it."],
+			["The dome's open again on Lyceum. You can look at a star, and it just sits there.", "Dull. I like it."]]},
 	"moon": {"planet": "nyx", "turn": 2.35, "out": 760.0, "name": "The Split Moon", "label": "THE SPLIT MOON", "col": Color("#ff86d6"), "boats": true,
 		"found": "The Split Moon: a dead moon, cracked down one side, and the crack glows. It's on your map now",
 		"beaten": "The light in the Split Moon has gone out",
@@ -364,6 +404,7 @@ func spot(key: String) -> Vector2:
 func there(key: String) -> bool:
 	return not HOMES[key].has("base") or not g.mothers.by_id("base:" + str(HOMES[key].base)).is_empty()
 
+## Dead: killed here, or anywhere else before it had a home (once.gd).
 func beaten(key: String) -> bool:
 	return st().beaten.has(key) or g.once.st().dead.has(key)      # (killed somewhere else, before they lived here)
 
@@ -498,7 +539,7 @@ func visit(s: Dictionary) -> Dictionary:
 		return _call_on(key, s, was)
 	if str(was.get("site_key", "")) == str(s.key) and bool(was.hunt.get("done", false)):
 		return was                                # a save made beside it, dead: its parts are still there
-	var m: Dictionary = g.giants.make(key, g.db.system_of(planet(key)), s)
+	var m: Dictionary = g.giants.make(g.giants.kind_of(key), g.db.system_of(planet(key)), s)
 	m.reward = 0
 	m.erase("from")
 	m.id = "h" + str(m.id)

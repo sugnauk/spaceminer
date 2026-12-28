@@ -412,7 +412,7 @@ func begin():
 	yaw = 2.5
 	vel = Vector2.ZERO
 	q.alt[0] = -430.0
-	d.hint("Shoot the wings: they're what glows gold. It flies under you", "wings")
+	d.hint("Shoot the wings: they're what glows red. It flies under you", "wings")
 	if not g.smoke:
 		g.zoom_target = 0.72
 

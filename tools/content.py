@@ -1160,6 +1160,18 @@ SITES = [
     dict(key="motherwood", story=True, home="thorn", lair="thorn", name="The Motherwood", body="cradle", planet="cradle", kind="camp", seed=61913, pads=1, max_cls="L",
          law="lawless", biome="temperate", ground="meadow", ptype="temperate", ore=0, foe="husk", faction="",
          desc="Old woods on Cradle where the Swarm's hunters used to run. They stopped coming back out."),
+    dict(key="barefoot_sands", story=True, home="worm", name="The Barefoot Sands", body="shale", planet="shale", kind="camp", seed=61127, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="sand", ptype="desert", ore=0, foe="bandit", faction="",
+         desc="Dunes on the old herding road across Shale. The herds have started going the long way round."),
+    dict(key="cold_road", story=True, home="kraken", name="The Cold Road", body="hoarfrost", planet="hoarfrost", kind="camp", seed=52081, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="snow", ptype="frozen", ore=0, foe="bandit", faction="",
+         desc="The ice road over Hoarfrost's biggest lake. The lamps go half way."),
+    dict(key="press_floor", story=True, home="stone", name="The Pressing Ground", body="redmarch", planet="redmarch", kind="camp", seed=77313, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="ash", ptype="volcanic", ore=0, foe="bandit", faction="",
+         desc="A shelf of black slate on Redmarch where it never stops raining. Two drilling rigs stood here."),
+    dict(key="quiet_glass", story=True, home="spotted", name="The Quiet Glass", body="lyceum", planet="lyceum", kind="camp", seed=88461, pads=1, max_cls="L",
+         law="lawless", biome="lunar", ground="crystal", ptype="crystalline", ore=0, foe="bandit", faction="",
+         desc="An observatory among the crystal drifts of Lyceum. Its dome has been shut for weeks."),
 ]
 
 def main():

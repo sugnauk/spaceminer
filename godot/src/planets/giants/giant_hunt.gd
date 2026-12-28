@@ -27,6 +27,8 @@ extends RefCounted
 ## clearing among great dead trees, which catch its legs, and which it fells;
 ## "lava": ash and basalt columns round a lake of lava (lava_lake.gd), which rises;
 ## "meadow": the great field of flowers (planets/meadow.gd) with a few old trees in it.
+## The worm, the kraken and the two cousins of the storm ray have a ground of their own, a built
+## picture with its own cover and plants (den_floor.gd `place`): dunes, clear ice, slate, star pools.
 
 const BEASTS := {"worm": preload("res://src/planets/giants/great_worm.gd"), "hill": preload("res://src/planets/giants/hillback.gd"),
 	"kraken": preload("res://src/planets/giants/kraken.gd"), "ray": preload("res://src/planets/giants/storm_ray.gd"),
@@ -34,6 +36,7 @@ const BEASTS := {"worm": preload("res://src/planets/giants/great_worm.gd"), "hil
 	"stag": preload("res://src/planets/giants/stag.gd")}
 const LavaLake := preload("res://src/planets/giants/lava_lake.gd")
 const IceLake := preload("res://src/planets/giants/ice_lake.gd")
+const DenFloor := preload("res://src/planets/giants/den_floor.gd")
 const SandBed := preload("res://src/planets/giants/sand_bed.gd")
 const Lookouts := preload("res://src/planets/giants/lookouts.gd")
 const Scorch := preload("res://src/art/scorch.gd")
@@ -99,6 +102,8 @@ var plain := false
 var icy := false
 var rocky := false
 var fiery := false
+var own := ""                    # den_floor.gd: whose own ground this is, or ""
+var cover: Array = []            # ... and the models of its cover
 var woody := false
 var flowery := false
 var down := 0.0                  # s left lying there
@@ -130,6 +135,8 @@ func _init(scene, at: Node):
 	fiery = str(info.get("den", "")) == "lava"
 	woody = str(info.get("den", "")) == "wood"
 	flowery = str(info.get("den", "")) == "meadow"
+	own = str(sc.map.get("den_of", ""))
+	cover = DenFloor.COVER.get(own, [])
 	_lay()
 	if wild(sc.contract):
 		signs.clear()
@@ -174,13 +181,13 @@ func _at(x: float, y: float, off := 0.0) -> Vector2:
 func _lay():
 	var i := 0
 	for q in info.get("slabs", [[0.12, 0.3], [0.31, 0.77], [0.41, 0.2], [0.63, 0.79], [0.77, 0.27], [0.91, 0.72]]):
-		slabs.append({"p": _at(q[0], q[1], 26.0), "v": i % 2, "state": 0, "shake": 0.0})
+		slabs.append({"p": _at(q[0], q[1], 26.0), "v": i % maxi(2, cover.size()), "state": 0, "shake": 0.0})
 		i += 1
 	var den: Array = info.get("lair", [0.52, 0.5])
 	lair = _at(den[0], den[1])
 	camp = _at(0.5, 0.94)
 	for s in info.signs:
-		signs.append({"p": _at(s.at[0], s.at[1], 20.0), "key": s.key, "label": s.label, "say": s.say, "t": 0.0, "model": s.model, "a": s.get("a", 0.0), "k": s.get("k", 1.0)})
+		signs.append({"p": _at(s.at[0], s.at[1], 20.0), "key": s.key, "label": s.label, "say": s.say, "t": 0.0, "model": "vx_bp_geode_3_c" if own == "spotted" and str(s.model) == "vx_gb_ray_roost" else s.model, "a": s.get("a", 0.0), "k": s.get("k", 1.0)})
 	for b in info.baits:
 		baits.append({"p": _at(b.at[0], b.at[1], 14.0), "label": b.label, "say": b.say, "key": b.key, "t": 0.0})
 	if plain:
@@ -210,14 +217,15 @@ func _lay_lava():
 func _lay_rock():
 	for s in slabs:
 		s.charged = 0.0
-		s.box = Rect2((s.p as Vector2) - CRAG * 1.2 + Vector2(0, 4), CRAG * 2.4)
+		var half := CRAG * 1.2 if own == "" else Vector2(58, 32)
+		s.box = Rect2((s.p as Vector2) - half + Vector2(0, 4), half * 2.0)
 		sc.solids.append(s.box)
 	var x := field.position.x + field.size.x * 0.02
 	while x < field.position.x + field.size.x * 0.98:
 		var q := Vector2(x, field.position.y - 20.0 + rng.randf_range(-9.0, 5.0))
-		wall.append([q, rng.randi() % 2, rng.randf_range(1.1, 1.8)])
+		wall.append([q, rng.randi() % maxi(2, cover.size()), rng.randf_range(1.1, 1.8) if own == "" else rng.randf_range(0.8, 1.25)])
 		sc.solids.append(Rect2(q - Vector2(46, 30), Vector2(92, 46)))
-		x += rng.randf_range(58.0, 118.0)
+		x += rng.randf_range(58.0, 118.0) * (1.0 if own == "" else 1.5)
 
 ## The great dead trees, and the living wood round the clearing.
 func _lay_wood():
@@ -327,6 +335,37 @@ func crag(p: Vector2, grow := 0.0) -> Dictionary:
 				return s
 	return {}
 
+## How high up the lightning takes hold of a standing rock.
+func tip(s: Dictionary) -> float:
+	if own != "":
+		return 84.0 if int(s.state) == 0 else 62.0
+	return (118.0 if int(s.state) == 0 else 92.0) * SPIRE
+
+## How much of p is up on the cover you can walk on, 0..1: there the ground's own shape is under it.
+func table(p: Vector2) -> float:
+	if plain or rocky or woody or fiery or flowery:
+		return 0.0
+	var k := 0.0
+	for s in slabs:
+		if int(s.state) < 2:
+			k = maxf(k, smoothstep(1.0, 0.86, ((p - s.p) / SLAB).length()))
+	return k
+
+## Stands something at p that nothing grows through (meadow.gd): cover, the camp, what others left?
+func covered(p: Vector2) -> bool:
+	if table(p) > 0.0 or not crag(p, 8.0).is_empty() or ((p - camp) / Vector2(190.0, 46.0)).length() < 1.0:
+		return true
+	if signs.any(func(s): return (s.p as Vector2).distance_to(p) < 34.0) or baits.any(func(b): return (b.p as Vector2).distance_to(p) < 30.0):
+		return true
+	return sc.den_floor.scenery.any(func(x): return ((x[1] - p) / Vector2(26.0, 18.0)).length() < 1.0)
+
+## Something heavy came down at p: the ground there answers (den_floor.gd), and what grows on it.
+func strike(p: Vector2, r: float, hard := 0.9):
+	if own == "":
+		return
+	sc.den_floor.struck(p, r)
+	sc.meadow.press(p, p, r, hard)
+
 ## A charge ends in standing rock: cracked, then thrown down.
 func hit_crag(s: Dictionary, dir: Vector2):
 	s.state = int(s.state) + 1
@@ -339,6 +378,14 @@ func hit_crag(s: Dictionary, dir: Vector2):
 			s.charged = 0.0
 
 func stones_fly(p: Vector2, n: int, push := Vector2.ZERO):
+	strike(p, 80.0)
+	if own == "spotted":                              # splinters of crystal, of every colour
+		for i in range(n):
+			var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 150.0) + push * rng.randf()
+			sc.acts.bit("", p + v * 0.12, ground(p) + rng.randf_range(10.0, 80.0), v, rng.randf_range(60.0, 200.0), rng.randf_range(0.9, 1.6), rng.randf_range(1.2, 3.4), "vx_fl_bp_chip_c" + "ctpva"[i % 5])
+		for i in range(3):
+			dust(p + Vector2.from_angle(rng.randf() * TAU) * 40.0, 10.0, rng.randf_range(1.0, 1.6), 16.0)
+		return
 	if fiery:
 		for i in range(n):
 			var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 150.0) + push * rng.randf()
@@ -393,6 +440,7 @@ func burst_turf(p: Vector2, n: int, force := 1.0):
 	var z := ground(p)
 	if n >= 12 and not flowery:                       # a landing, a slam: the air goes out from under it (the stag calls its own)
 		gale(p, 230.0 * force, 0.7)
+		strike(p, 56.0 * force)
 	for i in range(n):
 		var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 150.0) * force
 		sc.acts.bit("", p + v * 0.12, z + 6.0, v, rng.randf_range(80.0, 230.0) * force, rng.randf_range(0.7, 1.4), rng.randf_range(0.5, 1.3) * (0.42 if flowery else 1.0), ("vx_gb_stag_clod_%d" % (i % 2) if i % 3 else "vx_gb_stag_chip_%d" % (2 + i % 2)) if flowery else "vx_gb_hill_turf_%d" % (rng.randi() % 4))
@@ -402,7 +450,7 @@ func burst_turf(p: Vector2, n: int, force := 1.0):
 ## What grows here is laid flat along a line, or bends in a wave of wind (planets/pressed.gd).
 func flatten(a: Vector2, b: Vector2, r: float, hard: float, way := Vector2.ZERO):
 	if sc.meadow != null:
-		sc.meadow.pressed.press(sc.t, a, b, r, hard, way)
+		sc.meadow.press(a, b, r, hard, way)
 	sc.flora.lay(a, b, r, hard, way)
 
 func gale(p: Vector2, r: float, hard: float):
@@ -486,6 +534,8 @@ func sound(n: String, db := -2.0, pitch := 0.0):
 
 ## Sand thrown up in a ring round p.
 func burst(p: Vector2, n: int, force := 1.0, size := 2.0):
+	if n >= 8:
+		strike(p, 40.0 + 1.6 * n * force)
 	if bed != null:
 		for i in range(n * 5):
 			var v := Vector2.from_angle(bed.rng.randf() * TAU) * bed.rng.randf_range(10.0, 130.0) * force
@@ -965,8 +1015,8 @@ func draw(v):
 		if sc.visible_at(s.p, 180.0):
 			var j: float = float(s.shake)
 			var off := Vector2(sin(sc.t * 61.0), cos(sc.t * 53.0)) * 2.0 * j
-			v.put(("vx_gb_krak_floe_%d%s" if icy else "vx_gb_worm_slab_%d%s") % [int(s.v), ["", "_c", "_r"][int(s.state)]], s.p + off, 0.0, 1.0, Color(0, 0, 0, 1),
-				sc.site_lift(s.p) - (1.0 if not icy or int(s.state) < 2 else 14.0), s.p.y - SLAB.y - 24.0)
+			v.put(("vx_bp_" + str(cover[int(s.v)]) + "%s" if own != "" else ("vx_gb_krak_floe_%d" if icy else "vx_gb_worm_slab_%d") % int(s.v) + "%s") % [ ["", "_c", "_r"][int(s.state)]], s.p + off, 0.0, 1.0, Color(0, 0, 0, 1),
+				sc.site_lift(s.p) - (1.0 if not icy or int(s.state) < 2 or own != "" else 14.0), s.p.y - SLAB.y - 24.0)
 	if icy:
 		lake.draw(v)
 	var gz := 0.0
@@ -1025,13 +1075,13 @@ func _draw_rock(v):
 		if sc.visible_at(s.p, 170.0):
 			var off := Vector2(sin(sc.t * 61.0), cos(sc.t * 53.0)) * 2.5 * float(s.shake)
 			var live: bool = float(s.charged) > 0.0 and int(s.state) < 2
-			v.put("vx_gb_ray_spire_%d%s%s" % [int(s.v), ["", "_c", "_r"][int(s.state)], ("h" if int(s.state) else "_h") if live else ""], s.p + off, 0.0, SPIRE, Color(0, 0, 0, 1), sc.site_lift(s.p) - 1.0, s.p.y + (-60.0 if int(s.state) >= 2 else 8.0))
+			v.put(("vx_bp_" + str(cover[int(s.v)]) if own != "" else "vx_gb_ray_spire_%d" % int(s.v)) + ["", "_c", "_r"][int(s.state)] + (("h" if int(s.state) else "_h") if live else ""), s.p + off, 0.0, 1.0 if own != "" else SPIRE, Color(0, 0, 0, 1), sc.site_lift(s.p) - 1.0, s.p.y + (-60.0 if int(s.state) >= 2 else 8.0))
 			if live:
 				var k := clampf(float(s.charged), 0.0, 1.0) * (0.85 + 0.25 * sin(sc.t * 13.0 + s.p.x))
 				v.add_light(s.p + Vector2(0, 30), sc.site_lift(s.p) + 40.0, 190.0, Color(0.45, 0.85, 1.0), 1.3 * k)
 	for q in wall:
 		if sc.visible_at(q[0], 200.0):
-			v.put("vx_gb_ray_spire_%d%s" % [int(q[1]), "_c" if float(q[2]) < 1.4 else ""], q[0], 0.0, float(q[2]), Color(0, 0, 0, 1), sc.site_lift(q[0] + Vector2(0, 30)) - 3.0, q[0].y + 12.0)
+			v.put("vx_bp_" + str(cover[int(q[1])]) if own != "" else "vx_gb_ray_spire_%d%s" % [int(q[1]), "_c" if float(q[2]) < 1.4 else ""], q[0], 0.0, float(q[2]), Color(0, 0, 0, 1), sc.site_lift(q[0] + Vector2(0, 30)) - 3.0, q[0].y + 12.0)
 
 func _draw_lava(v):
 	lake.draw(v)

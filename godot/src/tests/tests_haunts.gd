@@ -14,7 +14,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_home_rows, test_home_found, test_home_talk, test_stand_asleep, test_stand_gate, test_stand_run, test_stand_won, test_stand_after, test_stand_contract, test_moon_home, test_moon_contract, test_deep_homes, test_deep_contract, test_home_old_save,
+	return [test_home_rows, test_home_found, test_home_talk, test_stand_asleep, test_stand_gate, test_stand_run, test_stand_won, test_stand_after, test_stand_contract, test_dens_ground, test_dens_before, test_dens_won, test_dens_after, test_dens_contract, test_moon_home, test_moon_contract, test_deep_homes, test_deep_contract, test_home_old_save,
 		test_hold_door, test_hold_visit, test_hold_contract, test_hold_run, test_hold_after, test_malo_camp, test_vesna_road, test_thorn_wood, test_warden_base, test_king_voice]
 
 func ok(c: bool, what: String):
@@ -63,7 +63,7 @@ func test_home_rows():
 	for k in h.HOMES:
 		var r: Dictionary = h.HOMES[k]
 		var ground: bool = h.on_ground(k)
-		if h.planet(k) < 0 or ground and (h.site(k).is_empty() or str(h.site(k).get("home", "")) != k or not Giants.KINDS.has(k) and not g.once.outlaw(k)) or not ground and not g.dhunts.BEASTS.has(k) and not (g.holds.OF.has(k) and g.once.outlaw(k)):
+		if h.planet(k) < 0 or ground and (h.site(k).is_empty() or str(h.site(k).get("home", "")) != k or not Giants.KINDS.has(Giants.kind_of(k)) and not g.once.outlaw(k)) or not ground and not g.dhunts.BEASTS.has(k) and not (g.holds.OF.has(k) and g.once.outlaw(k)):
 			bad.append(k)
 		if (r.talk as Array).is_empty() or (r.after as Array).is_empty() or str(r.radio.say) == "" or r.get("boats", false) and not h.HAILS.has(k) and not g.dhomes.OF.has(k):
 			bad.append(k + " says nothing")
@@ -98,7 +98,7 @@ func test_home_talk():
 	var si: int = g.db.system_of(h.planet("stilt"))
 	var says := func(): return h.gossip(si).map(func(x): return str(x.line))
 	var was: Array = says.call()
-	ok(was.size() >= 4 and h.gossip((si + 5) % g.db.systems.size()).is_empty(), "the crowds of Kepler Reach talk about both of them")
+	ok(was.size() >= 4 and range(g.db.systems.size()).filter(func(x): return not h.HOMES.keys().any(func(k): return g.db.system_of(h.planet(k)) == x)).all(func(x): return h.gossip(x).is_empty()), "the crowds of Kepler Reach talk about both of them")
 	h.auto = true
 	ok(g.legacy.gossip(si).any(func(x): return str(x.k) == "home"), "where you can hear them")
 	h.auto = false
@@ -247,6 +247,156 @@ func test_stand_contract():
 	ok(g.haunts.beaten("stilt") and h.check(), "win, and it counts as both")
 	_leave()
 	ok(g.once.dead("stilt") and range(g.db.systems.size()).all(func(x): return g.giants.make("stilt", x).is_empty()), "and there is never another one")
+
+const DENS := ["worm", "kraken", "stone", "spotted"]
+
+## The giants with a ground of their own (planets/giants/den_home.gd).
+func _den(key: String, hour := 11.0):
+	preload("res://src/onfoot/foot_bot.gd").dev_kit(g, "late")
+	g.S.play_time = fposmod(hour - g.routines.FIRST, 24.0) * g.routines.HOUR
+	g.S.current = g.haunts.planet(key)
+	g.sites.enter(str(g.haunts.HOMES[key].site), 0, {})
+	var sc = g.sites.scene()
+	sc.pfly = null
+	sc._dev_storm = 0.0
+	sc.wx.strength = 0.0
+	return sc
+
+## The ground of each is one picture, and what grows and lies on it gives way (den_floor.gd, meadow.gd).
+func test_dens_ground():
+	var bad: Array = []
+	for k in DENS:
+		_fresh()
+		var sc = _den(k)
+		var h = sc.giant
+		var low := INF
+		var high := -INF
+		var pool := Vector2.INF
+		for i in range(400):
+			var p: Vector2 = h.field.position + h.field.size * Vector2(fmod(i * 0.618, 1.0), fmod(i * 0.324, 1.0))
+			low = minf(low, sc.den_floor.height(p))
+			high = maxf(high, sc.den_floor.height(p))
+			if sc.den_floor.wet(p):
+				pool = p
+		if high - low < 4.0 or high > 40.0:
+			bad.append("%s is flat, or a wall (%.1f to %.1f)" % [k, low, high])
+		if h.field.size.x > 0.0 and h.slabs.any(func(s): return absf(sc.den_floor.height(s.p)) > 24.0):
+			bad.append(k + ": its cover stands in the air")
+		if k in ["stone", "spotted"]:
+			sc.den_floor.struck(pool, 40.0)
+			if sc.den_floor.rings.is_empty():
+				bad.append(k + ": nothing in the water")
+		if (sc.map.meadow as Array).size() < 200:
+			bad.append("%s: %d plants" % [k, sc.map.meadow.size()])
+		if k in ["kraken", "spotted"]:
+			var md = sc.meadow
+			var stiff: Array = sc.map.meadow.filter(func(e): return float(e[4]) == 0.0)
+			for i in range(stiff.size()):                  # laid out by hand: nothing is drawn here
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_2D
+				mm.use_custom_data = true
+				mm.instance_count = 1
+				md.brittle.get_or_add(Vector2i((stiff[i][1] / md.T).floor()), []).append([stiff[i], mm, 0, Vector2.ZERO])
+				for nm in [md.DEN + md.kind_of(stiff[i][0]) + "_x", md.DEN + md.kind_of(stiff[i][0]) + "_x_v2"]:
+					md.numbers[nm] = 0
+					md.cut[nm] = range(8).map(func(_j): return [Rect2(), Vector2.ZERO, Vector2.ONE])
+			var whole := func(): return stiff.filter(func(e): return not "_x" in str(e[0])).size()
+			var n: int = whole.call()
+			var at: Vector2 = stiff[0][1] if n > 0 else Vector2.ZERO
+			h.strike(at, 40.0)
+			if n < 50 or whole.call() >= n or stiff.any(func(e): return "_x" in str(e[0]) and at.distance_to(e[1]) > 90.0):
+				bad.append("%s: %d of %d stand" % [k, whole.call(), n])
+		_leave()
+	ok(bad.is_empty(), "dunes, ice, slate and star pools: they rise and fall, water rings and crystals break: %s" % str(bad))
+
+func test_dens_before():
+	var bad: Array = []
+	for k in DENS:
+		_fresh()
+		var sc = _den(k)
+		var h = sc.giant
+		var m: Dictionary = sc.contract
+		if str(m.hunt.get("form", m.hunt.kind)) != k or str(m.hunt.name) != str(g.haunts.HOMES[k].called) or sc.den_floor == null or h.own != k:
+			bad.append(k + " is somebody else's")
+		if h.awake() or h.loose == null or h.folk.size() != 3 or h.signs.is_empty():
+			bad.append(k + " isn't asleep with its people and signs there")
+		var where: Vector2 = h.beast.p
+		_run(sc, 6.0)
+		if h.folk.any(func(a): return sc.blocked(a.p, 3.0) and str(a.st) != "hide"):
+			bad.append(k + ": somebody stands in something")
+		if k == "worm" and (h.boots.size() != 11 or h.herd.size() < 10 or h.herd.any(func(x): return h.field.position.y + h.field.size.y * 0.8 > x.p.y)):
+			bad.append("the goats went on the sand")
+		if k == "kraken" and h.lamps.back().x > h.field.position.x + h.field.size.x * 0.72:
+			bad.append("the lamps go all the way")
+		h.rouse()
+		_run(sc, 4.0)
+		if not h.awake() or h.state != "hide":
+			bad.append(k + " doesn't wake, or nobody hides (%s)" % where)
+		sc.leave()
+		if g.haunts.beaten(k):
+			bad.append(k + " died of nothing")
+		_leave()
+	ok(bad.is_empty(), "each of the four sleeps at home, with people beside it who hide when it wakes: %s" % str(bad))
+
+func test_dens_won():
+	var bad: Array = []
+	for k in DENS:
+		_fresh()
+		var sc = _den(k)
+		var h = sc.giant
+		h.rouse()
+		_run(sc, 25.0, func(): return h.phase == "fight")
+		h.beast.hp = 0.0
+		h.killed()
+		_run(sc, 2.0)
+		if not g.haunts.beaten(k) or not g.once.dead(k) or not h.folk.all(func(a): return a.st == "look"):
+			bad.append(k)
+		sc.leave()
+		_leave()
+	ok(bad.is_empty(), "kill one at home and it is dead for good, and they come to look: %s" % str(bad))
+
+func test_dens_after():
+	var bad: Array = []
+	for k in DENS:
+		_fresh()
+		g.once.st().dead[k] = 1.0                       # (killed before it had a home)
+		var sc = _den(k)
+		var h = sc.giant
+		if not g.haunts.beaten(k) or h.phase != "after" or h.folk.size() < 5 or not h.boots.is_empty():
+			bad.append(k)
+		var goats: Array = h.herd.map(func(x): return x.p)
+		var c: Vector2 = h.crawler()
+		_run(sc, 12.0)
+		if h.awake() or h.folk.any(func(a): return a.st != "" or sc.blocked(a.p, 3.0)):
+			bad.append(k + ": they aren't all at work")
+		if k == "worm" and range(goats.size()).any(func(i): return goats[i].distance_to(h.herd[i].p) < 60.0):
+			bad.append("the herd stands still")
+		if k == "kraken" and (h.crawler().distance_to(c) < 60.0 or h.lamps.back().x < h.field.end.x - 300.0):
+			bad.append("nobody drives over the ice")
+		_leave()
+		_fresh()
+		g.once.st().dead[k] = 1.0
+		sc = _den(k, 23.0)
+		_run(sc, 20.0)
+		if sc.giant.state != "night" or sc.giant.folk.filter(func(a): return a.st == "in").size() < 3:
+			bad.append(k + ": nobody sleeps")
+		_leave()
+	ok(bad.is_empty(), "come back and the place is another one: herds, crawlers, rigs, visitors, and beds at night: %s" % str(bad))
+
+func test_dens_contract():
+	_fresh()
+	var bad: Array = []
+	for k in DENS:
+		var si: int = g.db.system_of(g.haunts.planet(k))
+		g.progress.open_system(si)
+		var m: Dictionary = g.giants.make_id(k, si)
+		if m.is_empty() or str(m.site_key) != str(g.haunts.HOMES[k].site) or str(m.hunt.get("home", "")) != k or float(m.reward) <= 0.0:
+			bad.append(k)
+		g.once.kill(k)
+		if not g.giants.make_id(k, si).is_empty():
+			bad.append(k + " again")
+	ok(bad.is_empty(), "a contract for one of them leads to its home, and there is none once it is dead: %s" % str(bad))
+	ok(range(g.db.systems.size()).all(func(x): return g.giants.make("ray", x).is_empty()), "with both rays dead there is no hunt for a third")
 
 func test_moon_home():
 	_fresh()

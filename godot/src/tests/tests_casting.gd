@@ -105,6 +105,8 @@ func test_animals():
 	all_in(Hunting.GAME.keys().filter(func(k): return not k in town), wild, "every wild animal")
 	all_in(Biomes.LANDS.keys(), lands, "every kind of country")
 	var big := {}
+	for k in g.haunts.HOMES:                          # one with a home is met there, once its system is charted
+		g.progress.open_system(g.db.system_of(g.haunts.planet(k)))
 	for k in Giants.KINDS:
 		for si in range(g.db.systems.size()):
 			if not g.giants.make(k, si).is_empty():
