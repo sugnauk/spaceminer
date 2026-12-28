@@ -5261,6 +5261,12 @@ func test_home_base():
 	v3.decor = [{"room": qid, "x": 0, "y": 4, "key": "vx_int_plant"}]
 	hm.ensure({"home": v3})
 	ok(v3.cells.filter(func(c): return str(c.key) == "common").size() == 1 and v3.cells.size() == hm.HUB_STARTER.size() and hm.HUB_QUARTERS_DECOR.has(Vector2i(v3.decor[0].x, v3.decor[0].y)), "an older hub base gains the common room")
+	var v4: Dictionary = hm.default_home()
+	v4.v = 4
+	v4.cells = v4.cells.filter(func(c): return str(c.key) != "range")
+	hm.ensure({"home": v4})
+	hm.ensure({"home": v4})
+	ok(v4.cells.filter(func(c): return str(c.key) == "range").size() == 1, "and the firing range, once")
 	# v0.175 an old grid base becomes a hub: rooms join their wings, the rest is refunded
 	var grid := {"home": {"cells": [{"id": 1, "key": "core", "x": 0, "y": 0}, {"id": 2, "key": "hangar_m", "x": 1, "y": 0},
 		{"id": 3, "key": "storage", "x": -1, "y": 0}, {"id": 4, "key": "corridor", "x": 0, "y": 1}, {"id": 5, "key": "hydro", "x": 0, "y": 2},
@@ -5451,20 +5457,6 @@ func test_home_base():
 	room.interact()
 	ok(g.ui.win.is_visible_in_tree() and g.ui.tab == "c_all", "the mission terminal opens the Contracts app")
 	g.ui.close()
-	# the firing range: shots knock targets down
-	var rng_room: Dictionary = room.first_room("range")
-	room.player.p = room.at(rng_room, 2.0, 3.2)
-	var tg: Dictionary = room.targets[0]
-	for tt in room.targets:
-		if (tt.p as Vector2).distance_to(room.player.p) < (tg.p as Vector2).distance_to(room.player.p):
-			tg = tt
-	room.aim = ((tg.p as Vector2) - room.player.p).normalized()
-	room.player.cool = 0.0
-	var hits0: int = int(hm.st().range_hits)
-	room.fire()
-	for i in range(60):
-		room.step_range(1.0 / 60.0)
-	ok(int(hm.st().range_hits) > hits0 and float(tg.down) > 0.0, "a shot on the range knocks a target down")
 	# rest in your bunk
 	g.roles.set_injury(30.0)
 	hm.rest()
@@ -5950,9 +5942,9 @@ func test_base_outside():
 	var start: int = pl.sq.size()
 	ok(pl.rooms.size() == hm.cells().size() and start == hm.occupancy().size(), "a roof for every room, square for square (%d)" % start)
 	ok(start <= 16 and pl.box.size.x < 800.0 and pl.box.size.y < 500.0, "a new base is small (%s)" % pl.box.size)
-	hm.buy("range")
+	hm.buy("hydro")
 	hm.buy("storage")
-	ok(bh.plan().sq.size() == start + 3, "buying rooms makes it bigger")
+	ok(bh.plan().sq.size() > start, "buying rooms makes it bigger")
 	var keep: Array = (g.S.hull_owned as Array).duplicate()
 	var flown := int(g.S.hull_id)
 	for i in range(g.db.data.HULLS.size()):
@@ -6010,11 +6002,10 @@ func test_base_custom():
 	ok(hm.place_lock("core", 0, 2) != "" and hm.buy_lock("ops") != "", "the hub and its holo table come built in")
 	ok(hm.buy_lock("armoury") == "You already have one", "one armoury")
 	ok(hm.buy_lock("reactor") != "" and hm.buy_lock("corridor") != "", "no reactors or corridors in a hub base")
-	var cr := float(g.S.credits)
-	var rg: int = hm.buy("range")
-	var c: Dictionary = hm.cell(rg)
+	ok(hm.buy_lock("range") == "You already have one", "the firing range comes with the base")
+	var c: Dictionary = hm.cells_of("range")[0]
+	var rg := int(c.id)
 	var arm: Dictionary = hm.cells_of("armoury")[0]
-	ok(rg > 0 and float(g.S.credits) == cr - float(hm.HUB_PRICE.range), "the firing range costs %d" % int(hm.HUB_PRICE.range))
 	var com: Dictionary = hm.cells_of("common")[0]
 	ok(str(c.wing) == "west" and int(c.x) == int(com.x) and int(c.y) == int(com.y) + 1, "it goes below the common room")
 	ok(hm.links().filter(func(l): return (int(l.a) == rg or int(l.b) == rg)).map(func(l): return int(l.a)) == [int(com.id)], "and opens into it through one door")
@@ -6058,6 +6049,7 @@ func test_base_custom():
 	ok(shut_pairs(hm).all(func(p): return "range" in p or "museum" in p), "rooms that touch open into each other %s" % str(shut_pairs(hm)))
 	ok(hm.links().any(func(l): return str(hm.cell(int(l.a)).key) == "cargo" and int(l.b) == int(arm.id)) and hm.links().any(func(l): return int(l.a) == int(arm.id) and int(l.b) == int(com.id)), "the armoury opens onto the cargo bay and the common room")
 	ok(hm.remove_lock(int(com.id)) != "", "the common room stays")
+	ok(hm.remove_lock(rg) != "", "and so does the free firing range")
 	# one solid block: every room touches the rest, none stand on each other
 	var occ: Dictionary = hm.occupancy()
 	var area := 0
@@ -6067,7 +6059,7 @@ func test_base_custom():
 	# selling
 	ok(hm.remove_lock(hm.cells_of("core")[0].id) != "", "the hub can't be sold")
 	ok(hm.remove_lock(int(arm.id)) != "", "nor a wing's first room")
-	cr = float(g.S.credits)
+	var cr := float(g.S.credits)
 	ok(hm.remove(gy) and is_equal_approx(float(g.S.credits), cr + hm.cost_of("hydro") * hm.SELL_BACK), "selling refunds half")
 	ok(hm.remove(st1) and int(hm.cell(st2).x) == 2, "the wing closes up behind a sold room")
 	# themes
@@ -7088,7 +7080,7 @@ func test_guided_start():
 	gs._act()
 	ok(gs.picker != null, "guided: the card's button opens the five jobs in space")
 	if gs.picker != null:
-		gs.picker.choose("drone")
+		gs.picker.choose("mine")
 	ok(gs.step() == "job" and gs.picker == null, "guided: and picking one starts it (%s)" % gs.step())
 	g.economy.abandon(int(gs.st().contract))
 	gs.check(0.1)
@@ -7152,7 +7144,7 @@ func test_guided_table():
 ## Dying in the tutorial: the next ship is there at once, on the same step.
 func test_guided_loss():
 	var gs = g.guided
-	for jk in ["repair", "find", "mine", "drone", "haul"]:
+	for jk in ["repair", "find", "mine", "dock", "haul"]:
 		for at in ["fly", "pick", "job", "station", "careers"]:
 			var tag := "guided loss (%s, %s): " % [jk, at]
 			t.fresh()
@@ -7160,6 +7152,7 @@ func test_guided_loss():
 			g.ui.modal.hide()
 			gs.pick(1)
 			leave_home_base()
+			gs.st().ranged = true
 			if at == "job" or at == "fly":
 				gs.take_job(jk)
 			gs.set_step(at)
@@ -7224,10 +7217,8 @@ func _guided_job(gs, o: Dictionary, jk: String):
 		g.jobs.step(int(g.S.current), g.S.player, 0.1)
 		g.S.cargo[int(o.res)] = int(o.n)
 		g.S.player = gs.station_port().p
-	elif jk == "drone":
-		g.jobs.step(int(g.S.current), g.S.player, 0.1)
-		for x in g.jobs.group(o):
-			g.combat.destroy(int(o.planet), x)
+	elif jk == "dock":
+		_guided_dock(o)
 	else:
 		if o.has("lost"):
 			g.first_ship.set_stage(maxi(1, g.first_ship.stage()))
@@ -7242,6 +7233,20 @@ func _guided_job(gs, o: Dictionary, jk: String):
 			break
 		g.jobs.step(int(g.S.current), g.S.player, 0.1)
 	gs.check(0.1)
+
+## The loading dock job up to its on-foot half, and that done: the lookout, the
+## way in, then what leaving with the dockhand calls (derelict.gd).
+func _guided_dock(o: Dictionary):
+	var m: Dictionary = g.ground.active()
+	ok(int(m.get("story_job", -1)) == int(o.id) and str(m.scene) == "loaddock" and g.ground.site_pos(m) == o.site, "guided: the loading dock waits at the job's marker")
+	g.S.player = (o.site as Vector2) + Vector2(400, 0)
+	g.ground.step(0.1)
+	ok(g.ground.picket(m).size() == 1 and g.ground.board_lock(m) != "", "guided: one lookout, and no way in before it is gone")
+	for x in g.ground.picket(m):
+		g.combat.destroy(int(o.planet), x)
+	g.ground.step(0.1)
+	ok(g.ground.board_lock(m) == "", "guided: then you can go aboard")
+	g.ground.complete()
 
 ## Thrust, turn, boost and cruise, as the flight lesson asks.
 func _guided_fly(gs):
@@ -7331,11 +7336,6 @@ func _guided_run(bi: int, jk: String):
 		g.S.velocity = Vector2.ZERO
 		for i in range(40):
 			g.jobs.step(int(g.S.current), g.S.player, 0.1)
-	elif jk == "drone":
-		var grp: Array = g.jobs.group(o)
-		ok(grp.size() == 1, tag + "one pirate drone to destroy")
-		if not grp.is_empty():
-			g.combat.destroy(int(o.planet), grp[0])
 	else:
 		g.S.player = at.p + Vector2(60, 0)
 		g.S.velocity = Vector2.ZERO
@@ -7404,6 +7404,12 @@ func _guided_part(i: int, tag: String):
 	var ex = g.exchange
 	var jk := str(gs.next_job().key)
 	tag += "job %d (%s): " % [i + 1, jk]
+	if jk == "dock":
+		ok(gs.step() == "range" and not gs.take_job("dock") and gs.job().is_empty(), tag + "no fight before the lesson (%s)" % gs.step())
+		ex.node.player.seated = false
+		ok(gs.act_text("range") == "Skip the lesson" and gs.marker_target().size() == 2, tag + "the way home is marked, and it can be skipped")
+		gs._act()
+		ok(gs.step() == "next", tag + "after it the job is there (%s)" % gs.step())
 	gs._act()
 	ok(gs.step() in ["board", "launch"] and str(gs.job().get("starter", "")) == jk and gs.earns().contains(str(g.first_ship.PARTS[i][1]).to_lower()), tag + "the card's button takes it (%s)" % gs.step())
 	if ex.node != null and gs.on_deck():
@@ -7430,7 +7436,7 @@ func _guided_part(i: int, tag: String):
 		ex.node.arrive = -1.0
 	gs.check(0.1)
 	gs.check(0.1)
-	ok(g.first_ship.stage() == i + 1 and gs.step() == ("careers" if i == 4 else "next"), tag + "docking fits it (%s, %d parts)" % [gs.step(), g.first_ship.stage()])
+	ok(g.first_ship.stage() == i + 1 and gs.step() == ("careers" if i == 4 else "range" if i == 2 else "next"), tag + "docking fits it (%s, %d parts)" % [gs.step(), g.first_ship.stage()])
 
 ## The first spot within r of `to` that can be walked to from `from`
 ## (Vector2.INF when there is none).

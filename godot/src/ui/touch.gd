@@ -381,14 +381,14 @@ class Foot extends Control:
 			return g.exchange.node
 		return null
 
-	## In a fight: derelict combat, or at your base's firing range.
+	## In a fight: derelict combat, the shooting course included.
 	func combat() -> bool:
 		var r = scene()
 		if r == null:
 			return false
 		if "enemies" in r and "player" in r and r.has_method("shoot_at"):
 			return r.get("dead") != true and r.get("leaving") != true and not chamber()
-		return r.has_method("in_range") and r.in_range()
+		return false
 
 	func active() -> bool:
 		if not g.touch or g.S.is_empty() or g.get("scenes") == null or g.ui == null:
