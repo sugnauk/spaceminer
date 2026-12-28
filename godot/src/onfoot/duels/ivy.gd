@@ -179,7 +179,7 @@ func setup() -> Vector2:
 	var spots := [Vector2(-0.30, -0.18), Vector2(0.30, -0.18), Vector2(-0.18, 0.20), Vector2(0.18, 0.20), Vector2(-0.38, 0.22), Vector2(0.38, 0.22), Vector2(0.0, -0.02)]
 	var k := 0
 	for f in spots:
-		var p: Vector2 = c + r.size * f + Vector2(rnd(-10, 10), rnd(-6, 6))
+		var p: Vector2 = c + r.size * f
 		if room_for(p):
 			block(p, Vector2(26, 13), "vx_ivy_stone_%d" % (k % 3), "vx_ivy_stone_x")
 			holes.append({"p": p + Vector2(0, 40), "a": rnd(-0.12, 0.12), "shut": holes.size() >= HOLES, "u": 0.0})

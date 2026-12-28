@@ -171,7 +171,7 @@ func setup() -> Vector2:
 	var c := r.get_center()
 	var k := 0
 	for f in [Vector2(-0.24, -0.16), Vector2(0.23, -0.18), Vector2(-0.20, 0.24), Vector2(0.25, 0.22), Vector2(0.0, 0.05), Vector2(-0.42, 0.04), Vector2(0.42, 0.02)]:
-		var p: Vector2 = c + r.size * f + Vector2(rnd(-10, 10), rnd(-8, 8))
+		var p: Vector2 = c + r.size * f
 		var flat: bool = k in [0, 3, 4]
 		if room_for(p, 64.0):
 			block(p, Vector2(50, 14) if flat else Vector2(14, 50), "vx_vk_slab_%d" % (k % 2), "vx_vk_slab_x", 0.0 if flat else PI * 0.5)

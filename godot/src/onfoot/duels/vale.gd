@@ -175,13 +175,12 @@ func _init(duel):
 func setup() -> Vector2:
 	var r: Rect2 = d.box
 	var c := r.get_center()
-	decals.append(["vx_vale_rug", c + Vector2(0, 16), 0.0])
 	desk = Vector2(c.x, r.position.y + s.T * 1.9)
 	stand.append(["vx_vale_desk", desk, 0.0])
 	s.solids.append(Rect2(desk - Vector2(40, 14), Vector2(80, 28)))
 	var k := 0
 	for f in [Vector2(-0.33, -0.12), Vector2(0.33, -0.12), Vector2(-0.21, 0.24), Vector2(0.21, 0.24), Vector2(-0.42, 0.26), Vector2(0.42, 0.26)]:
-		var p: Vector2 = c + r.size * f + Vector2(rnd(-8, 8), rnd(-5, 5))
+		var p: Vector2 = c + r.size * f
 		if room_for(p, 60.0):
 			block(p, Vector2(36, 24), "vx_vale_safe_%d" % (k % 2), "vx_vale_safe_x")
 		k += 1

@@ -269,6 +269,8 @@ func setup(game, o := {}):
 	vox.draw_fn = draw_room
 	vox.material.set_shader_parameter("palette", Biomes.palette(map.land))
 	terrain.plants = vox
+	if map.has("lair"):               # who fights there is lit as the place is; the land round it stays dark
+		look = Gen.lair_gen().lit(look, str(map.lair))
 	vox.material.set_shader_parameter("sun_dir", look.sun_dir)
 	vox.material.set_shader_parameter("sun_col", look.sun_col)
 	vox.material.set_shader_parameter("sun_power", float(look.sun_power))
