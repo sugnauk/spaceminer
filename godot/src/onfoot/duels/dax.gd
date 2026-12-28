@@ -173,11 +173,11 @@ func setup() -> Vector2:
 	var c := r.get_center()
 	var k := 0
 	for f in [Vector2(-0.27, -0.10), Vector2(0.27, -0.10), Vector2(-0.12, 0.22), Vector2(0.14, 0.24), Vector2(-0.38, 0.24), Vector2(0.39, 0.22)]:
-		var p: Vector2 = c + r.size * f + Vector2(rnd(-8, 8), rnd(-6, 6))
+		var p: Vector2 = c + r.size * f
 		if room_for(p, 60.0):
 			block(p, Vector2(46, 26), "vx_dax_crate_%d" % (k % 3), "vx_dax_crate_x")
 		k += 1
-	for x in [-0.30, -0.10, 0.10, 0.30]:
+	for x in [-0.34, -0.13, 0.08, 0.43]:      # where duel_place.gd's picture leaves wall for them
 		breakers.append(Vector2(c.x + r.size.x * x, r.position.y + 5.0))
 	var at: Vector2 = (breakers[1] as Vector2) + Vector2(4, 34)
 	d.yaw = -PI * 0.5

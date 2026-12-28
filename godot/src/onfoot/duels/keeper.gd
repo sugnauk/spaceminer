@@ -211,17 +211,12 @@ func setup() -> Vector2:
 	var r: Rect2 = d.box
 	var c := r.get_center()
 	for f in [Vector2(-0.30, -0.10), Vector2(0.30, -0.10), Vector2(-0.17, 0.22), Vector2(0.17, 0.22), Vector2(-0.40, 0.20), Vector2(0.40, 0.20)]:
-		var p: Vector2 = c + r.size * f + Vector2(rnd(-8, 8), rnd(-6, 6))
+		var p: Vector2 = c + r.size * f
 		if room_for(p, 60.0):
 			block(p, Vector2(26, 50), "vx_keep_rack", "vx_keep_rack_x")
 	bell = Vector2(c.x, r.position.y + 16.0)
 	stand.append(["vx_keep_bell", bell, 0.0])
 	s.solids.append(Rect2(bell - Vector2(38, 9), Vector2(76, 16)))
-	for x in range(-2, 3):
-		for y in [-0.24, 0.06, 0.36]:
-			var p: Vector2 = c + Vector2(r.size.x * 0.085 * x, r.size.y * y)
-			if absf(x) != 1:
-				decals.append(["vx_keep_slab", p, 0.0])
 	for f in [Vector2(-0.13, -0.40), Vector2(0.13, -0.40), Vector2(-0.45, -0.34), Vector2(0.45, -0.34), Vector2(-0.45, 0.0), Vector2(0.45, 0.0), Vector2(-0.30, 0.42), Vector2(0.30, 0.42)]:
 		var p: Vector2 = c + r.size * f
 		if room_for(p, 20.0):

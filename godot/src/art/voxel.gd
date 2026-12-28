@@ -507,6 +507,11 @@ func _flush():
 				continue
 			var mx: float = q[2].get_center().x
 			RenderingServer.canvas_item_add_set_transform(_paper, Transform2D(Vector2.from_angle(q[3]), Vector2.DOWN, Vector2(mx - mx * cos(q[3]), -mx * sin(q[3]))))
+			if q.size() > 9:               # a picture with a shader of its own (onfoot/duel_place.gd)
+				_sheet(q[9])
+				t.draw_rect_region(_paper, q[2], q[8], tint)
+				_sheet(material)
+				continue
 			t.draw_rect_region(_paper, q[2], q[8], tint)
 			continue
 		var scale: float = q[4]
