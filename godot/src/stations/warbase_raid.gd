@@ -106,6 +106,22 @@ func prepare(_src):
 func skip(_m: Array) -> bool:
 	return false
 
+## Low cover in the fleet's own make, and doors between its halls (big_rows.gd).
+## The Vharr have none that a boot would open.
+func low_kit() -> Dictionary:
+	return {"look": {"concord": "facility", "rust": "derelict"}.get(side, "nest"), "per": 90, "door": "" if side == "vharr" else "steel"}
+
+## Where squads and bosses come in, and the ground a boss is fought on.
+func low_keep() -> Array:
+	var out: Array = [Rect2(from, Vector2.ZERO).grow(40.0)]
+	for i in range(rooms.size()):
+		if str(bs.posts[i][0]) == DEN:
+			out.append(Rect2(Vector2(rooms[i].position) * T, Vector2(rooms[i].size) * T).grow(T * DEN_WAY))
+	if bs.has("heart"):
+		var h: Rect2 = bs.heart
+		out.append(Rect2(at_deck(h.position), h.size * T).grow(T))
+	return out
+
 func generate():
 	side = str(mission.get("warbase", "vharr"))
 	bs = piece()

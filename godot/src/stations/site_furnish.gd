@@ -74,6 +74,13 @@ const ROW_ALSO := {
 	"bunker": [["vx_int_crate_1x2", 10, 18], ["vx_int_crate_2x2", 18, 18]],
 	"cave": [["vx_int_crate_1x2", 10, 18], ["vx_int_crate_2x2", 18, 18]],
 	"outpost": [["vx_int_crate_2x2", 18, 18], ["vx_int_fuel_cart", 18, 12], ["vx_int_crate_1x2", 10, 18]],
+	# the big places (big_rows.gd)
+	"roofs": [["vx_int_crate_1x2", 10, 18], ["vx_int_crate_2x2", 18, 18]],
+	"top": [["vx_at_coffee", 24, 15]],
+	"prison": [["vx_int_bench", 16, 8], ["vx_int_crate_1x2", 10, 18]],
+	"refinery": [["vx_int_crate_1x2", 10, 18], ["vx_int_crate_2x2", 18, 18]],
+	"nest": [["vx_vn_bones", 28, 19]],
+	"store": [["vx_int_crate_2x2", 18, 18], ["vx_int_crate_1x2", 10, 18]],
 }
 
 static func look(theme: String) -> Dictionary:
@@ -448,6 +455,16 @@ static func rows(d):
 	keep.append(Rect2(d.exit_p, Vector2.ZERO).grow(T * 2.5))
 	for e in d.enemies:
 		keep.append(Rect2(e.p, Vector2.ZERO).grow(12.0))
+	var order: Array = range(d.rooms.size())
+	order.erase(d.start_room)
+	order.erase(d.goal_room)
+	order.push_front(d.goal_room)
+	along(d, theme, order.map(func(i): return d.room_centre(i)), keep, dice, int(d.tiles.size() / ROW_FLOOR))
+
+## The ways from where you come in to each of these points, the first one first,
+## with `left` pieces to lay along them, clear of what is in `keep`.
+static func along(d, theme: String, stops: Array, keep: Array, dice: RandomNumberGenerator, left: int):
+	var T: float = d.T
 	var way := AStarGrid2D.new()
 	way.region = Rect2i(0, 0, d.mw, d.mh)
 	way.cell_size = Vector2(T, T)
@@ -464,15 +481,10 @@ static func rows(d):
 		for x in range(maxi(0, floori(w.position.x / T)), mini(d.mw, floori(w.end.x / T) + 1)):
 			for y in range(maxi(0, floori(w.position.y / T)), mini(d.mh, floori(w.end.y / T) + 1)):
 				way.set_point_weight_scale(Vector2i(x, y), 12.0)
-	var order: Array = range(d.rooms.size())
-	order.erase(d.start_room)
-	order.erase(d.goal_room)
-	order.push_front(d.goal_room)
-	var left := int(d.tiles.size() / ROW_FLOOR)
 	var laid: Array = []
 	var from := Vector2i((d.exit_p / T).floor())
-	for i in order:
-		var to := Vector2i((d.room_centre(i) / T).floor())
+	for stop: Vector2 in stops:
+		var to := Vector2i((stop / T).floor())
 		if not way.is_in_boundsv(from) or not way.is_in_boundsv(to) or way.is_point_solid(from) or way.is_point_solid(to):
 			continue
 		var pts := way.get_point_path(from, to)
@@ -502,6 +514,11 @@ static func _fits(d, p: Vector2, sz: Vector2, keep: Array, tall: bool) -> bool:
 		return false
 	var u := Vector2(0, 1) if tall else Vector2(1, 0)
 	var side := Vector2(u.y, u.x)
+	if d.raised:                          # all of it on one level, and off the stairs
+		var z: float = d.floor_rise(p)
+		for q in [sz * 0.5, sz * -0.5, u * (sz.dot(u) * 0.5 + ROW_ROOM), u * -(sz.dot(u) * 0.5 + ROW_ROOM)]:
+			if absf(d.floor_rise(p + q) - z) > 1.0:
+				return false
 	var near := Rect2(p - sz * 0.5, sz).grow(14.0)
 	near = near.expand(p + u * (sz.dot(u) * 0.5 + ROW_ROOM)).expand(p - u * (sz.dot(u) * 0.5 + ROW_ROOM))
 	if (d.solids + d.covers).any(func(q): return (q as Rect2).intersects(near)):

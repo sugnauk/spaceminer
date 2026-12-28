@@ -181,7 +181,10 @@ func _go(spec: Dictionary) -> bool:
 			if key.begins_with("deep:"):
 				ok = _mission(g.ground.deep_offer(g.ground.system_here(), randi() % 100000, key.get_slice(":", 1).get_slice("/", 0), false, key.get_slice("/", 1)), tier, kit)
 			else:
-				ok = _mission(_foot(key.get_slice(":", 0) == "site", key.get_slice(":", 1), tier), tier, kit)
+				var m := _foot(key.get_slice(":", 0) == "site", key.get_slice(":", 1), tier)
+				if spec.get("by_day", false) and not m.is_empty():       # for stills (tools/rows_shot.gd)
+					m.merge({"night": false, "storm": false}, true)
+				ok = _mission(m, tier, kit)
 		"run":
 			ok = _run(key.get_slice(":", 0), int(key.get_slice(":", 1)), tier, kit)
 		"story":
@@ -265,7 +268,11 @@ func _deep(key: String, tier: int) -> bool:
 	g.dhunts.st().open = o
 	return g.dhunts.take() and _to_job(o)
 
+## type: "clear", or "clear/ford" for one plan of wild site (planets/wild_plans.gd).
 func _foot(in_space: bool, type: String, tier: int) -> Dictionary:
+	var want := type.get_slice("/", 1) if "/" in type else ""
+	type = type.get_slice("/", 0)
+	var Plans = load("res://src/planets/wild_plans.gd")
 	if in_space:
 		return g.ground.make_offer(not bool(g.ground.TYPES[type].legal), type)
 	var kinds: Array = ["city"] if _city(type) else g.ground.SURFACE_TYPES[type].kinds
@@ -274,7 +281,7 @@ func _foot(in_space: bool, type: String, tier: int) -> Dictionary:
 		kinds = ["camp", "crash", "ore", "cave", "bunker"]
 	var systems := {}
 	for s in g.sites.all():
-		if not s.get("story", false) and str(s.kind) in kinds and (_city(type) or field or str(s.get("foe", "")) != ""):
+		if not s.get("story", false) and str(s.kind) in kinds and (_city(type) or field or str(s.get("foe", "")) != "") and (want == "" or Plans.plan_of(s) == want):
 			systems[g.db.system_of(g.sites.planet_of(s))] = true
 	var order: Array = systems.keys()
 	order.shuffle()
@@ -285,7 +292,10 @@ func _foot(in_space: bool, type: String, tier: int) -> Dictionary:
 		elif field:
 			m = g.ground.field_offer(si, randi() % 100000, type)
 		else:
-			m = g.ground.surface_offer(si, type)
+			for i in range(1 if want == "" else 40):
+				m = g.ground.surface_offer(si, type)
+				if want == "" or Plans.plan_of(g.sites.site(str(m.get("site_key", "")))) == want:
+					break
 		if not m.is_empty():
 			return m
 	return {}

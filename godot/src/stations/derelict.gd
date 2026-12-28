@@ -53,6 +53,7 @@ const SuitHud := preload("res://src/ui/suit_hud.gd")
 const SiteLayout := preload("res://src/stations/site_layout.gd")
 const LineDead := preload("res://src/stations/line_dead.gd")
 const SiteFurnish := preload("res://src/stations/site_furnish.gd")
+const BigRows := preload("res://src/stations/big_rows.gd")
 const SiteRun := preload("res://src/stations/site_run.gd")
 const SiteTwist := preload("res://src/stations/site_twist.gd")
 const SitePower := preload("res://src/stations/site_power.gd")
@@ -389,6 +390,7 @@ func setup(game, o := {}):
 	else:
 		generate()
 		SiteFurnish.rows(self)
+		BigRows.lay(self)
 		SiteFurnish.open_up(self)
 	SiteBeam.setup(self)
 	SitePower.setup(self)
@@ -3536,6 +3538,7 @@ func build_ship_nav():
 				walk_astar.set_point_solid(Vector2i(x, y), true)
 	_nav_mark(astar, solids, 0.0)
 	_nav_mark(walk_astar, solids + covers, 4.0)
+	_nav_mark(walk_astar, rows.map(func(q): return q[0]), 7.0)      # out in the open: nobody has to brush past those
 
 func _nav_mark(a: AStarGrid2D, rects: Array, grow: float):
 	var n := nav_size()

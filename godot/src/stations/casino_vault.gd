@@ -56,6 +56,9 @@ var door_box := Rect2()
 func plan_of() -> Dictionary:
 	return PLAN
 
+func low_kit() -> Dictionary:
+	return {"look": "store", "per": 90, "door": "steel"}
+
 func generate():
 	super()
 	pass_ok = way != "dock"

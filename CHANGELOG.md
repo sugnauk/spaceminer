@@ -2,6 +2,16 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.393.0 (2026-12-28)
+
+- The big mission places are laid out for your new moves: low cover to slide up to, vault and shoot over in the prison ship, refinery, Vharr nest, rooftops, after hours jobs, drug labs and vaults, the casino heist, war bases and motherships
+- Many of them have doors to kick in now, on whoever stands behind
+- Each place has low cover of its own: air ducts on the roofs, metal billets in the refinery, ribbed roots in the nest
+- Drug lab workers and nest guards no longer get stuck on something lying in their way
+- Planet missions are laid out for the new moves: low crates, carts, sandbags and rocks to slide to, vault over and take cover behind, in camps, bunkers, caves, diggings, crash sites, walled bases, settlements and the convoy gorge.
+- Camps, bunkers, caves, crash sites, walled bases and the fallen ship now have walled yards with a door. Push it open quietly, or kick it in and stun whoever is behind it.
+- Knee-high rocks, logs and beds on planets no longer stop shots like a wall: you can duck behind them and vault over them.
+
 ## v0.392.2 (2026-12-28)
 
 - Your armour's weight shows when you vault and take cover: light lies out flat over a crate, heavy swings over upright, lands with a thud and squats wide behind cover. Speeds stay the same.
