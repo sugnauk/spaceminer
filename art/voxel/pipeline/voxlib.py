@@ -1625,6 +1625,77 @@ BOOKS["doukas"] = [    # Theron Doukas, his chariot and the woolbacks that pull 
     ("dk_wood", "#4a3526", 0, 0), ("dk_wood2", "#30221a", 0, 0), ("dk_wood3", "#6d5138", 0, 0),
     ("dk_tyre", "#2c2a2e", 0, 0.2), ("dk_tyre2", "#403d42", 0, 0.3), ("dk_skin", "#9a6a4c", 0, 0),
 ]
+# the Squatter (giant_squatter.py): a hermit crab's reds, its soft back and the light
+# in it, and the old warship it lives in; and the breakers' yard it walks on
+BOOKS["squatter"] = [
+    ("sq_red", "#7e1c1e", 0, 0.05),
+    ("sq_red2", "#5a1218", 0, 0.05),
+    ("sq_red3", "#a02c28", 0, 0.05),
+    ("sq_red4", "#2c0a10", 0, 0),          # the bottom of a groove
+    ("sq_red5", "#bd4634", 0, 0.05),       # where it is worn
+    ("sq_peach", "#d98f68", 0, 0),         # its joints
+    ("sq_peach2", "#b06a4c", 0, 0),
+    ("sq_knob", "#cf9a70", 0, 0),
+    ("sq_knob2", "#ecd2a8", 0, 0),
+    ("sq_soft", "#c08468", 0, 0),          # its back, that never sees the light
+    ("sq_soft2", "#a0654f", 0, 0),
+    ("sq_soft3", "#dba98a", 0, 0),
+    ("sq_soft4", "#6e3a34", 0, 0),
+    ("sq_eye", "#120a0d", 0, 0.4),
+    ("sq_iris", "#ffb04a", 1.3, 0),
+    ("sq_lit", "#f2702c", 0.60, 0),        # light in the thin of its skin
+    ("sq_lit2", "#ffa548", 0.95, 0),
+    ("sq_lit3", "#b8401f", 0.36, 0),
+    ("sq_dead", "#2a1d20", 0, 0),
+    ("sq_dead2", "#4b3437", 0, 0),
+    ("sq_hull", "#a7afb4", 0, 0.25),       # the ship
+    ("sq_hull2", "#868f96", 0, 0.3),
+    ("sq_hull3", "#656d75", 0, 0.35),
+    ("sq_steel", "#474e57", 0, 0.5),
+    ("sq_steel2", "#30363e", 0, 0.5),
+    ("sq_dark", "#171a20", 0, 0.1),
+    ("sq_rust", "#91502c", 0, 0.1),
+    ("sq_rust2", "#633420", 0, 0.1),
+    ("sq_stripe", "#c9652a", 0, 0.1),
+    ("sq_win", "#ffb85a", 1.2, 0),
+    ("sq_arc", "#8fdcff", 1.2, 0),         # power, in the yard's old lines
+    ("sq_arc2", "#2f7cc0", 0.6, 0),
+]
+# the outlaw base in a rock it lives in (dead_base.py)
+BOOKS["dead_base"] = [
+    ("ds_deck", "#35343a", 0, 0.3),
+    ("ds_deck2", "#2c2b31", 0, 0.3),
+    ("ds_deck3", "#403e44", 0, 0.3),
+    ("ds_seam", "#19181c", 0, 0),
+    ("ds_dark", "#0d0c0f", 0, 0),
+    ("ds_steel", "#565862", 0, 0.45),
+    ("ds_wall", "#4a4b55", 0, 0.25),       # black iron
+    ("ds_wall2", "#3c3d47", 0, 0.25),
+    ("ds_wall3", "#2f3038", 0, 0.25),
+    ("ds_top", "#7d7470", 0, 0.3),         # the cut edge of a wall
+    ("ds_cream", "#7d705c", 0, 0),
+    ("ds_cream2", "#574e43", 0, 0),
+    ("ds_rust", "#64361f", 0, 0.1),
+    ("ds_rust2", "#38261f", 0, 0.05),
+    ("ds_line", "#a06c24", 0, 0.05),       # paint on the deck
+    ("ds_white", "#8f8c88", 0, 0.05),
+    ("ds_red", "#7c2a24", 0, 0),
+    ("ds_blue", "#2f4468", 0, 0),
+    ("ds_teal", "#4a5632", 0, 0.1),
+    ("ds_wood", "#4d3828", 0, 0),
+    ("ds_glass", "#1b2228", 0, 0.5),
+    ("ds_win", "#ff9440", 1.1, 0),         # somebody left it on
+    ("ds_neon", "#ff2f36", 1.15, 0),       # the strips that every outlaw base has
+    ("ds_neon2", "#5e1a1e", 0, 0),         # ... and what is left of most of them
+    ("ds_rock", "#4a4140", 0, 0),
+    ("ds_rock2", "#393233", 0, 0),
+    ("ds_rock3", "#5c504b", 0, 0),
+    ("ds_rock4", "#272224", 0, 0),
+    ("ds_rock5", "#70615a", 0, 0),
+    ("ds_bone", "#a3947a", 0, 0),
+    ("ds_arc", "#8fdcff", 1.2, 0),         # power in its old lines
+    ("ds_arc2", "#2f7cc0", 0.6, 0),
+]
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():
     assert len(_rows) <= BOOK_N and not any(q[0] in M for q in _rows)

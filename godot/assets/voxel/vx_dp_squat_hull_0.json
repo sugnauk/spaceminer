@@ -1,0 +1,17 @@
+{
+ "name": "vx_dp_squat_hull_0",
+ "voxel": 1.5,
+ "w": 138,
+ "h": 200,
+ "pad": 1,
+ "depth": 74,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  33.0,
+  0.0,
+  1.0
+ ],
+ "true_shade": true
+}

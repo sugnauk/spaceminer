@@ -1,0 +1,17 @@
+{
+ "name": "vx_dp_squat_toe",
+ "voxel": 1.5,
+ "w": 132,
+ "h": 38,
+ "pad": 1,
+ "depth": 31,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  -54.0,
+  -1.0,
+  11.0
+ ],
+ "true_shade": true
+}

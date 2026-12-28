@@ -1,0 +1,16 @@
+{
+ "name": "vx_dp_squat_cord",
+ "voxel": 1.5,
+ "w": 24,
+ "h": 8,
+ "pad": 1,
+ "depth": 4,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  0.0,
+  0.0,
+  2.0
+ ]
+}

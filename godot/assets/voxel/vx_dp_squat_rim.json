@@ -1,0 +1,17 @@
+{
+ "name": "vx_dp_squat_rim",
+ "voxel": 1.5,
+ "w": 70,
+ "h": 62,
+ "pad": 1,
+ "depth": 23,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  0.0,
+  1.0,
+  8.0
+ ],
+ "true_shade": true
+}

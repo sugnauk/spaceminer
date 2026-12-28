@@ -1,0 +1,17 @@
+{
+ "name": "vx_dp_squat_palp",
+ "voxel": 1.5,
+ "w": 42,
+ "h": 16,
+ "pad": 1,
+ "depth": 43,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  -13.0,
+  0.0,
+  37.0
+ ],
+ "true_shade": true
+}

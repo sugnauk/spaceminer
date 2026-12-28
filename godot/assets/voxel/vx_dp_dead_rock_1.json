@@ -1,0 +1,17 @@
+{
+ "name": "vx_dp_dead_rock_1",
+ "voxel": 1.5,
+ "w": 204,
+ "h": 204,
+ "pad": 1,
+ "depth": 49,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  0.0,
+  0.0,
+  5.0
+ ],
+ "true_shade": true
+}

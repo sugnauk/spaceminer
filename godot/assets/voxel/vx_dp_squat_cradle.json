@@ -1,0 +1,17 @@
+{
+ "name": "vx_dp_squat_cradle",
+ "voxel": 1.5,
+ "w": 78,
+ "h": 30,
+ "pad": 1,
+ "depth": 110,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  -17.0,
+  0.0,
+  2.0
+ ],
+ "true_shade": true
+}

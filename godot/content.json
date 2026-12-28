@@ -10521,11 +10521,11 @@
   {
    "key": "deep_all",
    "name": "Nothing left out there",
-   "desc": "Kill all nine giants of space.",
+   "desc": "Kill all ten giants of space.",
    "cat": "Bosses & giants",
    "tier": "gold",
    "metric": "deep",
-   "goal": 9
+   "goal": 10
   },
   {
    "key": "cards1",
@@ -12735,6 +12735,13 @@
    "cat": "threats",
    "title": "Old Ram",
    "text": "A whale that outlived the whalers. It breaks ships with its brow, so give it your side and never your nose.",
+   "hint": "Kill it for Hedda, in a big ship of your own."
+  },
+  {
+   "key": "thr_deep_squat",
+   "cat": "threats",
+   "title": "Squatter",
+   "text": "A hermit crab that lives in a gutted warship and drags it along. Its back is soft, and it shows through the holes in the deck.",
    "hint": "Kill it for Hedda, in a big ship of your own."
   },
   {
