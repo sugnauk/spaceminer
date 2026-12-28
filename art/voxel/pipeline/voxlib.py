@@ -1604,6 +1604,18 @@ BOOKS["greek"] = [      # the Hoplite armour (greek_suits.py): old bronze, its r
     ("gk_bronze", "#6e4d27", 0, 0.6), ("gk_bronze2", "#432f1e", 0, 0.5), ("gk_bronze3", "#9a7034", 0, 0.7),
     ("gk_wine", "#5c1420", 0, 0), ("gk_ink", "#0d1120", 0, 0),
 ]
+BOOKS["span"] = [      # the stone bridge to the mine in Haven (mine_bridge.py)
+    ("mb_slab1", "#8b8478", 0, 0), ("mb_slab2", "#7f786d", 0, 0), ("mb_slab3", "#92897b", 0, 0), ("mb_slab4", "#77716a", 0, 0), ("mb_slab5", "#857c6e", 0, 0),
+    ("mb_worn", "#a0978a", 0, 0),          # an edge that feet and wheels have rounded
+    ("mb_joint", "#4d4843", 0, 0), ("mb_moss", "#6b6f55", 0, 0), ("mb_moss2", "#59633f", 0, 0),
+    ("mb_iron", "#4a4f57", 0, 0.35), ("mb_iron2", "#5b626b", 0, 0.35), ("mb_iron3", "#3b4048", 0, 0.3), ("mb_iron4", "#6d747d", 0, 0.45),
+    ("mb_rust", "#6e4733", 0, 0.1),
+    ("mb_cap", "#a07a34", 0, 0.45), ("mb_cap2", "#7c5c28", 0, 0.4),        # ochre paint
+    ("mb_gate", "#7a7268", 0, 0), ("mb_gate2", "#8a8174", 0, 0), ("mb_gate3", "#565049", 0, 0), ("mb_gate4", "#6b645b", 0, 0),
+    ("mb_wood", "#6b5a3a", 0, 0), ("mb_wood2", "#8a744a", 0, 0), ("mb_wood3", "#4c3f2a", 0, 0),
+    ("mb_ore", "#4e6f86", 0.05, 0.15), ("mb_ore2", "#7fa9bf", 0.12, 0.3), ("mb_ore3", "#3a5265", 0, 0.1),
+    ("mb_lamp", "#ffb54a", 2.0, 0), ("mb_lamp2", "#ffe0a0", 2.4, 0),
+]
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():
     assert len(_rows) <= BOOK_N and not any(q[0] in M for q in _rows)

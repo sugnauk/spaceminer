@@ -40,6 +40,7 @@ const Discs := preload("res://src/core/discs.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
 	"walk": preload("res://src/planets/giants/hill_walk.gd"), "stand": preload("res://src/planets/giants/old_stand.gd")}      # a story's own, or a home's (hunt.scene)
+const MineBridge := preload("res://src/planets/mine_bridge.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const Daylight := preload("res://src/planets/daylight.gd")
 const Tracks := preload("res://src/planets/tracks.gd")
@@ -131,6 +132,7 @@ var depth = null                  # cast shadows and what moves: city streets (c
 var flora = null                  # what grows here (flora.gd)
 var duel_zoom := 1.0
 var meadow = null                 # a field of flowers in the wind (meadow.gd)
+var span = null                   # the Kettle Bridge (mine_bridge.gd)
 var giant = null                  # a giant beast's hunt (giants/giant_hunt.gd)
 var survey = null                 # a field survey's marks (survey.gd)
 var water = null                  # rivers, streams and puddles: what they mirror, who wades in them (art/liquid.gd)
@@ -198,6 +200,9 @@ func setup(game, o := {}):
 		gsite = site.duplicate()
 		gsite.kind = "lair"
 		gsite.lair = str(contract.named)
+	if site.has("plan"):
+		gsite = site.duplicate()
+		gsite.kind = str(site.plan)            # a place with ground of its own (mine_bridge_gen.gd)
 	map = Gen.generate(Gen.wild_plans().as_left(gsite, g.get("story")))
 	map.seed = int(site.seed)
 	nofire = str(site.get("law", "")) == "nofire"
@@ -294,6 +299,8 @@ func setup(game, o := {}):
 	if str(contract.get("type", "")) == "survey":
 		survey = Survey.new(self)
 	vox.view_tan = tan(deg_to_rad(view_deg))
+	if str(map.kind) == "span":
+		span = MineBridge.new(self, low)
 	duel.setup()
 	if store != null:
 		store.setup()
@@ -1655,6 +1662,8 @@ func _process(dt: float):
 		meadow.step()
 	if giant != null:
 		giant.step(dt)
+	if span != null:
+		span.step(dt)
 	if not calm:
 		_traffic_step(dt)
 	step_crew(dt)
@@ -2199,6 +2208,8 @@ func update_near():
 		return
 	if giant != null and giant.near():
 		return
+	if span != null and span.near():
+		return
 	if SiteOffer.near(self):
 		return
 	if street != null and street.near():
@@ -2344,6 +2355,8 @@ func interact():
 	match str(near.kind):
 		"giant":
 			giant.use(near)
+		"span":
+			span.use(near)
 		"machine":
 			games.open(self, near.m)
 		"thing":
@@ -2698,6 +2711,8 @@ func draw_room(v):
 		fun.draw(v)
 	if giant != null:
 		giant.draw(v)
+	if span != null:
+		span.draw(v)
 	if survey != null:
 		survey.draw(v)
 	if mech != null:
@@ -2889,6 +2904,8 @@ func draw_shade():
 		fun.shade(func(p, r): _shadow(p, r))
 	if giant != null:
 		giant.shade()
+	if span != null:
+		span.shade()
 	for o in ore_nodes:
 		if visible_at(o.p, 30.0):
 			_shadow(o.p, 22.0 if o.big else 15.0, 0.7)

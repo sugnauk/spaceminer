@@ -1,0 +1,33 @@
+{
+ "name": "vx_mb_arch_r",
+ "voxel": 1.5,
+ "w": 49,
+ "h": 21,
+ "pad": 1,
+ "depth": 82,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_mb_arch_r",
+   -30.375,
+   -1.875,
+   68.25,
+   0.0
+  ],
+  [
+   "vx_mb_arch_r_c1",
+   16.875,
+   -1.875,
+   95.25,
+   0.0005
+  ]
+ ],
+ "whole": [
+  130,
+  26,
+  172
+ ]
+}

@@ -1146,6 +1146,10 @@ SITES = [
     dict(key="old_stand", story=True, home="stilt", name="The Old Stand", body="terra", planet="terra", kind="camp", seed=41902, pads=1, max_cls="L",
          law="lawless", biome="temperate", ground="meadow", ptype="temperate", ore=0, foe="bandit", faction="",
          desc="The oldest wood on Terra. Three crews have come here to cut it, and three have walked out."),
+    # plan: ground of its own (godot/src/planets/mine_bridge_gen.gd)
+    dict(key="kettle_bridge", story=True, plan="span", name="The Kettle Bridge", body="steadfast", planet="steadfast", kind="camp", seed=52811, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="meadow", ptype="metallic", ore=0, foe="bandit", faction="",
+         desc="One stone bridge over a canyon the miners of Steadfast call the Kettle, for the mist that never stops coming off it. Farside Mine is on the other end."),
 ]
 
 def main():
