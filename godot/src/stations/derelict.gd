@@ -59,6 +59,8 @@ const SiteTwist := preload("res://src/stations/site_twist.gd")
 const SitePower := preload("res://src/stations/site_power.gd")
 const SiteDark := preload("res://src/stations/site_dark.gd")
 const SiteLife := preload("res://src/stations/site_life.gd")
+const HomeFolk := preload("res://src/onfoot/home_folk.gd")
+const Strongholds := preload("res://src/careers/strongholds.gd")
 const SiteBeasts := preload("res://src/stations/site_beasts.gd")
 const SiteStealth := preload("res://src/stations/site_stealth.gd")
 const SiteBunker := preload("res://src/stations/site_bunker.gd")
@@ -249,6 +251,7 @@ var astar: AStarGrid2D
 var walk_astar: AStarGrid2D     # v0.47 for people on foot: props and cover count as walls
 var loot_ui = null              # the open loot panel
 var life = null                 # what they do until they notice you (onfoot/foe_life.gd)
+var home_folk = null             # who has an outlaw's place now (onfoot/home_folk.gd)
 var bullets: Array = []         # {p, v, dmg, from_player, life}
 var sparks: Array = []          # {p, t, col}
 var objective := {}             # {kind, p, done, taken}
@@ -389,8 +392,13 @@ func setup(game, o := {}):
 		generate_ship()
 	else:
 		generate()
-		SiteFurnish.rows(self)
-		BigRows.lay(self)
+		if mission.has("after_of"):      # an outlaw's place, and nobody left to fight (strongholds.gd)
+			enemies.clear()
+			crates.clear()
+			objective.done = true
+		else:
+			SiteFurnish.rows(self)
+			BigRows.lay(self)
 		SiteFurnish.open_up(self)
 	SiteBeam.setup(self)
 	SitePower.setup(self)
@@ -410,6 +418,8 @@ func setup(game, o := {}):
 	doorways.setup()
 	if life == null:
 		life = SiteLife.make(self)      # what they do until you turn up
+	if mission.has("after_of"):
+		home_folk = HomeFolk.new(self, str(mission.after_of))
 	g.casting.hand_kit(mission)
 	acts.preload_models()
 	sdepth = SiteDepth.new(self)
@@ -512,7 +522,7 @@ func site_theme() -> String:
 func generate():
 	# v0.56: a planned site (src/stations/site_layout.gd) themed by the job:
 	# derelict, corporate facility, bunker or outpost, bigger with the tier
-	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else LineDead.make(str(mission.deck), tier_n()) if mission.has("deck") else SiteLayout.plan(site_theme(), tier_n(), rng, Duel.arena(mission))
+	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else LineDead.make(str(mission.deck), tier_n()) if mission.has("deck") else SiteLayout.quiet(site_theme(), Duel.arena(mission), rng) if mission.has("after_of") else SiteLayout.plan(site_theme(), tier_n(), rng, Duel.arena(mission))
 	mw = int(plan.w)
 	mh = int(plan.h)
 	for rm in plan.rooms:
@@ -1088,6 +1098,8 @@ func _process(dt: float):
 	SiteRob.step(self)
 	if life is SiteLife:
 		life.step(dt)
+	if home_folk != null:
+		home_folk.step(dt)
 	bump_bodies()
 	for s in sparks:
 		s.t -= dt
@@ -3052,6 +3064,8 @@ func objective_text() -> String:
 		return SiteFinale.text(self)
 	if DeadShip.applies(self):
 		return DeadShip.text(self)
+	if mission.get("stray", false) and mission.has("home"):
+		return Strongholds.text(mission, done)
 	if ship_mode:
 		var hold := "hold empty" if stacks_left() == 0 else "%d cargo stack%s in the hold" % [stacks_left(), "" if stacks_left() == 1 else "s"]
 		if done:
@@ -3153,6 +3167,8 @@ func update_near():
 	if p.distance_to(exit_p) < 40.0:
 		near = {"kind": "exit"}
 		prompt = g.controls.prompt("interact") + " Leave the station" + (" and finish the contract" if objective.done else (" (contract failed)" if objective.get("failed", false) else " (contract stays open)"))
+		if mission.get("stray", false) and mission.has("home"):
+			prompt = g.controls.prompt("interact") + Strongholds.way_out(objective.done)
 		var late: String = SiteOffer.behind(self)
 		if late != "":
 			prompt += "  ·  " + late
@@ -3196,6 +3212,8 @@ func update_near():
 		return
 	if SiteBunker.near(self) or life is SiteLife and life.near():
 		return
+	if home_folk != null and home_folk.near():
+		return
 	for c in crates:
 		if p.distance_to(c.p) < 30.0 and (not c.open or not (c.get("items", []) as Array).is_empty()):
 			near = {"kind": "crate", "c": c}
@@ -3228,6 +3246,8 @@ func interact():
 	match str(near.kind):
 		"exit":
 			leave()
+		"folk":
+			home_folk.use(near)
 		"crate":
 			open_crate(near.c)
 		"drop":
@@ -3439,6 +3459,8 @@ func save_crate(c: Dictionary):
 
 ## The place a body box here belongs to ("": gear can't wait here).
 func body_key() -> String:
+	if mission.has("home"):
+		return "home:" + str(mission.home)    # the same place, whoever sent you (strongholds.gd)
 	if str(mission.get("id", "")) != "":
 		return str(mission.id)                # a contract's site
 	if mission.has("ship_id"):
@@ -4014,6 +4036,8 @@ func leave():
 		g.roles.set_injury(g.personal.max_hp() - float(player.hp))
 	if ship_mode:
 		finish_ship(false)
+	elif mission.get("stray", false):
+		pass                                     # nobody sent you (careers/strongholds.gd)
 	elif objective.done:
 		if not loot_log.is_empty():
 			note = " · loot: " + ", ".join(loot_log.slice(0, 4))
@@ -4392,6 +4416,8 @@ func draw_room(v):
 	SiteOffer.draw(self, v)
 	if life is SiteLife:
 		life.draw_place(v)
+	if home_folk != null:
+		home_folk.draw(v)
 	duel.draw(v)
 	for e in enemies:
 		if not e.dead and visible_at(e.p, 30.0):

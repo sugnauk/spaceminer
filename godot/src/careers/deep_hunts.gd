@@ -438,6 +438,9 @@ func places(wi: int) -> Array:
 	for k in BEASTS:
 		if g.haunts.HOMES.has(k) and g.haunts.planet(k) == wi:
 			out.append({"p": g.haunts.spot(k), "look": str(BEASTS[k].look), "alive": not g.haunts.beaten(k)})
+	var hold: String = g.holds.here(wi)      # an outlaw's: two pictures of the same place, before and after
+	if hold != "":
+		out.append({"p": g.haunts.spot(hold), "look": "home_" + hold, "alive": not g.haunts.beaten(hold), "whole": true})
 	if not husk.is_empty() and int(husk.wi) == wi:
 		out.append({"p": husk.p, "look": str(about(husk).look), "alive": false})
 	var at := {}                      # one picture to a place
@@ -468,7 +471,8 @@ func look():
 		m.position = q.p
 		m.scale = Vector2(SCALE, SCALE / g.tilt_sy())     # the camera squashes the world
 		m.get_child(1).visible = q.alive
-		m.get_child(1).modulate.a = 1.0 if str(q.look) in ["sun", "grave", "wound", "ram", "squat"] else 0.62 + 0.38 * sin(g.time * 1.1)     # (the beast itself is in its picture)
+		m.get_child(0).visible = not (q.alive and q.has("whole"))
+		m.get_child(1).modulate.a = 1.0 if q.has("whole") or str(q.look) in ["sun", "grave", "wound", "ram", "squat"] else 0.62 + 0.38 * sin(g.time * 1.1)     # (the beast itself is in its picture)
 
 func _picture(what: String) -> Node2D:
 	var m := Node2D.new()
