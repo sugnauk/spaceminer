@@ -961,7 +961,7 @@ func objective() -> Array:
 				var bp := base_port()
 				if bp.is_empty():
 					return [hd, "Travel home to your base.", "Your firing range is there. Lightspeed from the Map's System tab (%s)." % key("win_map", "M")]
-				return [hd, "Fly home and press %s in your base's docking lane." % ukey, "The next job has a fight in it, so first a lesson on your own firing range. It takes a few minutes."]
+				return [hd, "The autopilot lands you at home. Flying yourself: press %s over your bay." % ukey, "The next job has a fight in it, so first a lesson on your own firing range. It takes a few minutes."]
 			if in_base() and not deck_launching():
 				return [hd, "Go to your firing range and press %s." % use_key(), "Nothing in there can hurt you, and the ammo is free. You can come back whenever you like."]
 			if deck_launching() or hangar_launching():
