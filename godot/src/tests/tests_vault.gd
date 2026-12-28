@@ -204,6 +204,7 @@ func test_low_sites():
 	for kind in ["raid", "vault", "bounty", "clear", "defend"]:
 		var room = _board(kind, 4242)
 		var lows: Array = room.covers.filter(func(r): return room.vaults.tall(r) >= 4.0 and room.vaults.tall(r) <= room.vaults.HIGH)
+		lows = lows.filter(func(r): return not room.rides.tracks.any(func(t): return r.grow(20.0).intersects(Rect2(t.x0, t.y - 1.0, t.x1 - t.x0, 2.0))))   # carts and their stops: test_tramway
 		var can := 0
 		for q in lows:
 			room.vaults.no.clear()
