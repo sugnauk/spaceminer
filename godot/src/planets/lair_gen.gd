@@ -51,8 +51,14 @@ static func plan(m: Dictionary, site: Dictionary):
 	m.camp = Rect2i(cx - 18, m.arena.end.y + 3, 36, 15)
 	# one floor for the arena, the way in and the camp, so nothing is a step
 	Gen._stamp(m, Rect2i(cx - 20, TOP - 2, 40, m.camp.end.y - TOP + 2), LEVEL, Gen.SURF_GROUND)
+	if site.has("lair"):                                 # a home (haunts.gd): room for the traders at his gate
+		Gen._stamp(m, Rect2i(cx - 20, m.camp.end.y - 1, 40, 14), LEVEL, Gen.SURF_GROUND)
+		m.bare_gate = Rect2i(cx - 14, m.camp.end.y - 1, 28, 13)
+		m.after = bool(site.get("after", false))
 	Gen._landing_patch(m, Rect2i(cx - 12, 66, 24, 22), 1)
 	m.bare = [(m.arena as Rect2i).grow(1), m.camp]       # no pools, crags or trees
+	if m.has("bare_gate"):
+		m.bare.append(m.bare_gate)
 	if DuelPlace.has(m.lair):
 		m.bare[0] = (m.arena as Rect2i).grow_individual(6, 10, 6, 3)      # nor on its picture
 
@@ -71,7 +77,7 @@ static func content(m: Dictionary, rng: RandomNumberGenerator):
 		m.lamps.append(c + half * f)
 	var r: Rect2i = m.camp
 	var cc := Vector2(r.get_center()) * T
-	for x in d.camp:
+	for x in d.camp if not m.get("after", false) else []:      # (then it is a market: onfoot/home_folk.gd)
 		var p := cc + Vector2(float(x[1]), float(x[2])) * T
 		Gen._prop(m, str(x[0]), p, 0.0, 1.0, x[3], 0, bool(x[4]))
 		if str(x[0]) == "vx_wd_fire":
@@ -79,12 +85,14 @@ static func content(m: Dictionary, rng: RandomNumberGenerator):
 	for x in [-12.0, 0.0, 12.0]:
 		m.lamps.append(cc + Vector2(x, 0.5) * T)
 	m.rooms.append(r)
+	m.boss_p = c
+	Gen._path(m, Vector2i(mid - 1, a.end.y + 1), Vector2i(m.pads[0].r.get_center().x, m.pads[0].r.position.y), 3)
+	if m.get("after", false):
+		return
 	for i in range(5):
 		m.foes.append({"p": cc + Vector2(rng.randf_range(-12, 12), rng.randf_range(-5, 5)) * T, "room": 0})
 	m.crates.append({"p": cc + Vector2(-14.0, 1.0) * T, "rare": true})
 	m.crates.append({"p": cc + Vector2(12.0, -1.0) * T, "rare": false})
-	m.boss_p = c
-	Gen._path(m, Vector2i(mid - 1, a.end.y + 1), Vector2i(m.pads[0].r.get_center().x, m.pads[0].r.position.y), 3)
 
 ## Round the arena, a tile thick outside its floor. Solid all the way: nobody
 ## shoots in or out.

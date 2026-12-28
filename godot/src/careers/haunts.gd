@@ -2,7 +2,9 @@ extends RefCounted
 ## Bosses that live somewhere (g.haunts). A home is a place in the universe that
 ## is always there: a giant beast's on the ground, or a giant's in space. No
 ## marker shows it until you have found it, and no lock keeps you out: you can go
-## in far too early, run, and come back stronger. HOMES has a row for each.
+## in far too early, run, and come back stronger. HOMES has a row for each. The
+## outlaws among them (bosses.gd) live in places you walk through: what is round
+## those in space, the way in and what happens inside is holds (strongholds.gd).
 ##
 ## Finding one: people near by talk about it (gossip(), and one call on the radio
 ## when you are in its planet's space, _call()); fly over it, ping your scanner
@@ -22,10 +24,12 @@ extends RefCounted
 ## (where, from the station's side of the belt), `label`, `boats`. Both: name, col, found and beaten
 ## (what you are told), radio (who calls, once), talk and after (what crowds say
 ## before and after: [line, answer]). Its key is the boss's own, in giants.gd
-## KINDS or deep_hunts.gd BEASTS. How to add one: docs/SYSTEMS.md, `haunts`.
+## KINDS, deep_hunts.gd BEASTS or bosses.gd TABLE (one in space has `theme`, what
+## it is like inside). How to add one: docs/SYSTEMS.md, `haunts`.
 ##
 ## Store haunts: {heard {key: 1}, found {key: play time}, beaten {key: play time},
-## visit {} (the landing you are on)}.
+## visit {} (the landing you are on), inside {key: {crates}} (an outlaw's place in
+## space: what you have emptied there, strongholds.gd)}.
 
 const Folk := preload("res://src/onfoot/folk.gd")
 const Portrait := preload("res://src/ui/portrait.gd")
@@ -63,6 +67,66 @@ const HOMES := {
 			["An army came home from Steadfast without its commander, years ago. Nobody asked where he was.", "Somebody should have asked."]],
 		"after": [["The road at the Kettle is open again. First ore from Farside came in this morning.", "Is it true about the chariot?"],
 			["Farside's miners kept his two woolbacks. They pull the carts now.", "Better than what they were doing."]]},
+	"malo": {"planet": "ashfall", "site": "twocoat", "name": "Two-Coat Camp", "col": Color("#e0a070"),
+		"found": "Two-Coat Camp: one gate, two flags, and a toll for each of them. It's on your map now",
+		"beaten": "Two-Coat Camp has no toll any more. The traders are already unloading",
+		"radio": {"who": "Odile Farrant", "from": "Trade caravan, Ashfall", "job": "poncho", "seed": 7340,
+			"say": "Farrant, with nine carts on Ashfall. There's a camp across the road between the Concord side and the Clan side, and it flies both flags. We paid the Concord toll. Then the same man changed his coat and we paid the Clan toll. If anyone feels like having a word with him, we'll be at his gate."},
+		"talk": [["I paid the toll on Ashfall. Then I paid it again to the same man in another coat.", "Which side was he on?"],
+			["There's a camp on Ashfall with a Concord flag on one post and a Clan flag on the other.", "So who shoots at it?", ],
+			["Malo sold my cousin's unit to the Clans. Then he sold the Clans to my cousin's unit.", "What did he get for it?"]],
+		"after": [["There's a market on Ashfall now, right where the double toll was. Both sides trade there.", "Without shooting?"],
+			["I bought Clan boots from a Concord sergeant at Two-Coat. Good boots.", "They kept the name?"]]},
+	"ivy": {"planet": "lumen", "turn": 2.05, "out": 820.0, "name": "Sorrow's Hollow", "label": "SORROW'S HOLLOW", "col": Color("#ff6a6a"), "theme": "cave",
+		"found": "Sorrow's Hollow: open graves on a dead rock, and a red mask over the way in. It's on your map now",
+		"beaten": "Nobody digs at Sorrow's Hollow any more. The families can bring them home",
+		"radio": {"who": "Brother Anselm", "from": "Burial barge, Lumen", "job": "kaftan", "seed": 3311,
+			"say": "This is the burial barge at Lumen. We are finding coffins, one after the other, in a line, each with a lantern on it. They are empty. The line goes %s of the station. We buried those people ourselves."},
+		"talk": [["They dug up my grandmother. Out past Lumen. Took the ring and left the box open.", "Who does that?"],
+			["There's a line of coffins off Lumen with lanterns on them. Somebody wants to be found.", "Or wants somebody to come."],
+			["Ivy Sorrow pays gravediggers double. You only get the first half.", "What happens to the second?"]],
+		"after": [["The graves at Sorrow's Hollow are closed again. My mother went out with flowers.", "Is it safe?"],
+			["They found forty names in Ivy Sorrow's boxes. The archive is writing to all the families.", "That's a lot of letters."]]},
+	"dax": {"planet": "squeeze", "turn": -2.2, "out": 900.0, "name": "The Long Count", "label": "THE LONG COUNT", "col": Color("#7fb0ff"), "theme": "derelict",
+		"found": "The Long Count: a big freighter with no lights on, and cables out of its side that hum. It's on your map now",
+		"beaten": "The Long Count has its lights on. The wardens are moving in",
+		"radio": {"who": "Marisol Venn", "from": "Freighter Honest Weight, Squeeze", "job": "pilot", "seed": 4402,
+			"say": "Honest Weight to anyone at Squeeze. We're adrift. He cut our power, took the cargo and counted it out loud. There are more of us out here, and the dark ship he went back to is %s of the station. Don't fly near it with anything you want to keep."},
+		"talk": [["Three freighters came out of the Narrows on a tow this week. No power in any of them.", "The tolls are bad enough."],
+			["He counts. That's what they all say. He stands in your hold and counts it out loud.", "Who does?"],
+			["There's a ship parked off Squeeze with no lights on. It's been there a year.", "So somebody pays its berth."]],
+		"after": [["Wardens have a post off Squeeze now. I flew past it with a full hold and nobody took it.", "First time for everything."],
+			["They painted the Long Count blue. The marks on its side are still under there.", "How many marks?"]]},
+	"tinman": {"planet": "keelhaven", "turn": 2.5, "out": 860.0, "name": "The Old Smelter", "label": "THE OLD SMELTER", "col": Color("#ffa060"), "theme": "bunker",
+		"found": "The Old Smelter: it was shut down forty years ago, and its furnace is lit. It's on your map now",
+		"beaten": "The Old Smelter has gone cold. Kell's people want it back",
+		"radio": {"who": "Juno Pratt", "from": "Salvage tug Second Wind, Keelhaven", "job": "engineer", "seed": 5150,
+			"say": "Second Wind, out of Keelhaven. Somebody's melting shipyards. I mean it: cranes, cradles, half a dock, gone soft like candles. There's a trail of slag, still warm, going %s of the station. I'm following it as far as I dare, and that's about here."},
+		"talk": [["The old smelter off Keelhaven has smoke coming out of it. It hasn't got a crew.", "Then who's stoking it?"],
+			["He came for the breaker's yard with a ladle. Not a gun. A ladle.", "And the yard?"],
+			["Nobody's seen the Tinman out of his plate. My uncle says there isn't an out.", "Your uncle says a lot."]],
+		"after": [["Kell's lot have relit the Old Smelter. Cheapest steel in Foundry.", "Is it any good?"],
+			["I bought two loads of plate at the Old Smelter. One ingot had a rivet in it the size of my fist.", "Keep that one."]]},
+	"keeper": {"planet": "severance", "turn": -2.6, "out": 940.0, "name": "The Tolling Bell", "label": "THE TOLLING BELL", "col": Color("#9fe0a8"), "theme": "derelict",
+		"found": "The Tolling Bell: a wreck with a bell hung in its ribs, and helmets on posts round it. It's on your map now",
+		"beaten": "The bell has stopped. The Wreckwrights will look after the graves",
+		"radio": {"who": "Ruta Holm", "from": "Wreckwrights' boat, Severance", "job": "overalls", "seed": 6604,
+			"say": "Holm, for the Wreckwrights. Is anybody else getting a bell on this channel? It's stronger %s of the station. We've lost two salvage boats that went to look. Their helmets are on posts out there. I can see them from here."},
+		"talk": [["Turn your radio down at Severance and you still hear it. A bell. Every ten seconds.", "It's a beacon."],
+			["Salvagers don't go out past Severance any more. The dead there have already been buried twice.", "Twice?"],
+			["He says a prayer first. The one who got away told me. He says it with your name in it.", "How does he know your name?"]],
+		"after": [["The Wreckwrights keep the Tolling Bell now. They ring it once for every ship that comes home.", "I'd like to hear that."],
+			["My brother's helmet was out there. They've given it a place of its own.", "That's kind of them."]]},
+	"vale": {"planet": "tradewind", "turn": -2.05, "out": 780.0, "name": "The Quiet Ledger", "label": "THE QUIET LEDGER", "col": Color("#b9a0ff"), "theme": "facility",
+		"found": "The Quiet Ledger: a small office with its blinds down and no name on the door. It's on your map now",
+		"beaten": "The blinds are up at the Quiet Ledger, and people have started to talk",
+		"radio": {"who": "A stranger", "from": "No name given, Tradewind", "job": "blazer", "seed": 7718,
+			"say": "You didn't hear this from me. There's an office %s of Tradewind, with the blinds down. If a judge ever changed his mind about you, that's where he did it. I have to go. Somebody's sat down at the next table."},
+		"talk": [["My case was going well. Then the judge took a holiday, and he came back richer.", "Who paid for it? ... Forget I asked."],
+			["You want it fixed, you go and see Orrin V-", "Not here."],
+			["They were talking about somebody in the bar. I sat down and they stopped. All of them.", "Good. Leave it like that."]],
+		"after": [["Orrin Vale had a drawer on every judge in the free ports. It's all being read out.", "Say his name again. I like that we can."],
+			["I got my licence back. The clerk at the Quiet Ledger handed it to me and said sorry.", "Did they have anything on me?"]]},
 }
 const EVERY := 0.5                # s between looks
 const SEEN := 1500.0              # this near a home in space you have found it
@@ -100,7 +164,7 @@ func _init(game):
 	rng.randomize()
 
 func store_default() -> Dictionary:
-	return {"heard": {}, "found": {}, "beaten": {}, "visit": {}}
+	return {"heard": {}, "found": {}, "beaten": {}, "visit": {}, "inside": {}}
 
 func store_migrate(s: Dictionary, _from_version: int):
 	s.merge(store_default())
@@ -113,6 +177,7 @@ func clear():
 	near_wi = -1
 	fear = 0.0
 	hailed = 0
+	g.holds.clear()
 
 # -------------------------------------------------------------- where they are
 
@@ -137,7 +202,7 @@ func spot(key: String) -> Vector2:
 	return g.mothers.clear_spot(wi, ((rg.c as Vector2) + Vector2.from_angle(float(g.rocks.base_angle()) + float(h.turn)) * (float(rg.out) + float(h.out))).round())
 
 func beaten(key: String) -> bool:
-	return st().beaten.has(key)
+	return st().beaten.has(key) or g.once.st().dead.has(key)      # (killed somewhere else, before they lived here)
 
 func found(key: String) -> bool:
 	return st().found.has(key)
@@ -198,7 +263,8 @@ func step(dt: float):
 			find(key)
 		elif auto and near_t > CALL_T and not st().heard.has(key) and _quiet():
 			_call(key)
-	if not here().is_empty():
+	g.holds.step(EVERY)
+	if here() != "" or g.holds.here() != "":
 		var hot: bool = g.pilot.engaged() or not g.S.worlds[wi].get("warships", []).is_empty() and g.combat.flag_down()
 		fear = move_toward(fear, 1.0 if hot else 0.0, EVERY * (0.5 if hot else 0.08))
 
@@ -233,7 +299,7 @@ func gossip(si: int) -> Array:
 
 ## It is dead, at home. For good.
 func beat(key: String):
-	if not HOMES.has(key) or beaten(key):
+	if not HOMES.has(key) or st().beaten.has(key):
 		return
 	if g.once.kill(key):                          # (which comes back here)
 		return
@@ -284,14 +350,14 @@ func _call_on(key: String, s: Dictionary, was: Dictionary) -> Dictionary:
 		return was                                # dead, and what they wore may still lie there
 	if beaten(key):
 		return {}
+	var end: Dictionary = g.holds.run_end(key)
+	if not end.is_empty():
+		return end
 	var m: Dictionary = g.bosses.make(key, g.db.system_of(planet(key)))
 	if m.is_empty():
 		return {}
-	m.reward = 0
-	m.erase("mtwist")
 	m.id = "h" + str(m.id)
-	m.name = str(HOMES[key].name)
-	m.stray = true
+	g.holds.unpaid(key, m)
 	st().visit = m
 	return m
 
@@ -301,19 +367,21 @@ func left(_m: Dictionary):
 
 # ------------------------------------------------------------------ in space
 
-## The home in space round this planet, or "".
+## The giant's home in space round this planet, or "" (an outlaw's: strongholds.gd).
 func here() -> String:
 	var wi := int(g.S.current)
 	for key in HOMES:
-		if not on_ground(key) and planet(key) == wi:
+		if g.dhunts.BEASTS.has(key) and planet(key) == wi:
 			return key
 	return ""
 
 ## interact.gd: at the way in, or beside one of the boats.
 func prompt() -> Dictionary:
 	var key := here()
-	if key == "" or g.guided.active():
+	if g.guided.active():
 		return {}
+	if key == "":
+		return g.holds.prompt()
 	var at := spot(key)
 	var me: Vector2 = g.S.player
 	if not beaten(key) and str(g.dhunts.active().get("home", "")) != key and me.distance_to(at) <= g.dhunts.REACH:
@@ -373,12 +441,16 @@ func boats() -> Array:
 	var key := here()
 	if key == "" or not bool(HOMES[key].get("boats", false)) or fear >= 1.0:
 		return []
+	var done := beaten(key)
+	return fleet(key, MINERS if done else WATCHERS, 2 if done else 1)
+
+## Boats round a home (rows as WATCHERS), so many of them at night.
+func fleet(key: String, list: Array, late: int) -> Array:
 	var h: float = g.routines.hour()
 	var at := spot(key)
 	var done := beaten(key)
-	var list: Array = MINERS if done else WATCHERS
 	if h < 6.0 or h > 22.0:
-		list = list.slice(0, 2 if done else 1)
+		list = list.slice(0, late)
 	var out: Array = []
 	for i in range(list.size()):
 		var q: Array = list[i]
@@ -392,12 +464,18 @@ func boats() -> Array:
 func draw_voxel(v):
 	var key := here()
 	if key == "":
+		g.holds.draw_voxel(v)
 		return
 	var at := spot(key)
 	if not g.drawer.visible(at, 1100.0):
 		return
+	draw_fleet(v, key, boats())
+	if beaten(key) and fear < 0.5:
+		_diggings(v, at)
+
+func draw_fleet(v, key: String, list: Array):
 	var none := Color(0, 0, 0, 1)
-	for b in boats():
+	for b in list:
 		if not v.has_sprite(b.m) or not g.drawer.visible(b.p, 120.0):
 			continue
 		var fwd := Vector2.from_angle(b.a)
@@ -406,8 +484,6 @@ func draw_voxel(v):
 			g.strikes.plume(v, e, -fwd, 0.7 if fear > 0.02 else 0.1, g.strikes.ENGINE, 0.6)
 		if b.work or not beaten(key):               # its lamps on the rock
 			v.add_light(b.p + fwd * 60.0, 26.0, 130.0, Lights, 1.1)
-	if beaten(key) and fear < 0.5:
-		_diggings(v, at)
 
 ## Lamps up the crack, and what they have cut out of it.
 func _diggings(v, at: Vector2):

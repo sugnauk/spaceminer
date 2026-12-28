@@ -54,7 +54,7 @@ const BODY_R := 240.0               # a patrolling guard sees a body this far of
 const DOOR_R := 1.4 * T             # walking this close to a door with a card swipes it
 
 static func applies(s) -> bool:
-	return not s.ship_mode and not s.plan.is_empty() and str(s.plan.get("theme", "")) in ["facility", "topfloor"]
+	return not s.ship_mode and not s.plan.is_empty() and not s.mission.has("after_of") and str(s.plan.get("theme", "")) in ["facility", "topfloor"]
 
 static func alarmed(s) -> bool:
 	return not s.sec.is_empty() and bool(s.sec.alarm)

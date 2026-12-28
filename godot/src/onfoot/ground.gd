@@ -901,6 +901,8 @@ func step(_dt: float):
 	if g.get("law") != null and g.law.in_prison():
 		return
 	step_picket(m)
+	if m.has("home"):                 # you go in by the front door (strongholds.gd)
+		return
 	if board_lock(m) != "" or str(m.type) == "store":      # two ways into a store: you pick (station_raid.gd)
 		return
 	var d: float = g.S.player.distance_to(site_pos(m))
@@ -944,6 +946,8 @@ func draw_voxel(v, wi: int):
 		if not m.has("story_job"):
 			g.wjobs.way_in(v, str(m.warbase), p)
 		return                   # else war_jobs.gd draws it
+	if m.has("home"):
+		return                   # it stands there anyway (strongholds.gd)
 	if DEEP_TYPES.has(str(m.type)):
 		var td: Dictionary = DEEP_TYPES[str(m.type)]
 		v.put(deep_model(m), p, 0.25 if str(m.type) == "hulk" else 0.0, float(td.scale), Color(0, 0, 0, 1))

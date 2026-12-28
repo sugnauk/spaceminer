@@ -140,6 +140,7 @@ var aims: Array = []             # this phase's targets: {k, x: its row, hp, lef
 var far_t := 0.0                 # s you have kept well away
 var scars: Array = []            # where blows went: {pts, t, bits: [[p, size, from]], tone}
 var staggers := 0
+var quiet := false               # nobody is left to fight in it
 var place = null                 # what the room looks like (duel_place.gd), for the outlaws
 
 func _init(scene):
@@ -149,7 +150,7 @@ static func fits(m: Dictionary) -> bool:
 	return MOVESETS.has(str(m.get("named", ""))) and str(m.get("type", "")) == "bounty"
 
 static func arena(m: Dictionary) -> Vector2i:
-	return ARENAS.get(str(m.get("named", "")), Vector2i.ZERO) if fits(m) else Vector2i.ZERO
+	return ARENAS.get(str(m.get("named", m.get("after_of", ""))), Vector2i.ZERO) if fits(m) or m.has("after_of") else Vector2i.ZERO
 
 func on() -> bool:
 	return b != null
@@ -174,6 +175,9 @@ func owns(x: Dictionary) -> bool:
 
 func setup():
 	g = s.g
+	if s.mission.has("after_of"):
+		_over_with(str(s.mission.after_of))
+		return
 	if not fits(s.mission) or s.ship_mode:
 		return
 	for x in s.enemies:
@@ -198,6 +202,31 @@ func setup():
 		var side: bool = q.x < r.position.x or q.x >= r.end.x
 		var sq := Rect2(Vector2(q) * s.T, Vector2(s.T, s.T))
 		gates.append({"p": sq.get_center(), "r": sq, "a": PI * 0.5 if side else 0.0})
+
+## Their room, and they are long dead (careers/strongholds.gd).
+func _over_with(k: String):
+	var own: Dictionary = s.duel_ground() if s.has_method("duel_ground") else {}
+	var r: Rect2i = own.get("r", s.rooms[s.goal_room])
+	ways = own.holes if own.has("holes") else s.plan.doors
+	up = float(own.get("up", 0.0))
+	quiet = true
+	key = k
+	rng.seed = hash(k)
+	b = load(MOVESETS[key]).new(self)
+	book = (b.get_script() as Script).get_script_constant_map()
+	box = Rect2(Vector2(r.position) * s.T, Vector2(r.size) * s.T)
+	b.setup()
+	b.gone = 99.0
+	at = box.get_center() - Vector2(0, 9000)
+	ph = "wait"
+	for x in b.get("holes") if b.get("holes") is Array else []:      # Ivy's graves are filled in
+		x.shut = true
+	for x in b.get("decals") if b.get("decals") is Array else []:      # ... and so is the pit she worked at
+		if str(x[0]) == "vx_ivy_pit":
+			x[0] = "vx_ivy_shut"
+	place = Place.new(self, up) if Place.has(k) else null
+	if k == "vale":                    # his papers are being filed
+		place.sweep()
 
 ## Puts a fight on: which one, who it is (one of scene.enemies), and where.
 ## Whoever calls it says what shuts you in (gates).
@@ -253,6 +282,10 @@ func step(dt: float):
 	if b == null or s.dead:
 		return
 	pt += dt
+	if quiet:
+		if place != null:
+			place.step(dt)
+		return
 	match ph:
 		"wait":
 			if not cleared:
@@ -929,7 +962,7 @@ func bare(from: Vector2) -> bool:
 
 ## It is somewhere no shot can reach (Ivy, under the floor).
 func away() -> bool:
-	return b != null and b.has_method("away") and b.away()
+	return quiet or b != null and b.has_method("away") and b.away()
 
 ## What a lamp in the arena gives, [colour, strength, tiles], as the fight has it.
 func light(lc: Array, p: Vector2) -> Array:

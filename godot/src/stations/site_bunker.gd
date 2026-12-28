@@ -57,7 +57,7 @@ const CALL_T := 14.0                # s from the bunker being alerted to the fir
 const WAVE_GAP := 40.0              # s between squads while the relay is up
 
 static func applies(s) -> bool:
-	return not s.ship_mode and not s.plan.is_empty() and str(s.plan.get("theme", "")) == "bunker"
+	return not s.ship_mode and not s.plan.is_empty() and not s.mission.has("after_of") and str(s.plan.get("theme", "")) == "bunker"
 
 ## How many squads the relay calls up before the rear trenches run dry.
 static func waves(s) -> int:

@@ -453,6 +453,7 @@ func _place(key: String) -> bool:
 		"boss_home":
 			var k := id.get_slice(":", 0)
 			g.haunts.st().beaten.erase(k)
+			g.once.st().dead.erase(k)
 			if id.ends_with(":after"):
 				g.haunts.beat(k)
 			if g.haunts.on_ground(k):

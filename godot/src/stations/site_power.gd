@@ -38,7 +38,7 @@ const SCALE := 1.1                  # turrets drawn a little over life size, so 
 const TURRET := {"hp": 70.0, "dmg": 5.0, "range": 430.0, "turn": 2.4, "burst": 4, "gap": 0.11, "rest": 1.5, "aim": 0.12}
 
 static func applies(s) -> bool:
-	return not s.ship_mode and not s.plan.is_empty() and str(s.plan.get("theme", "")) == "derelict" \
+	return not s.ship_mode and not s.plan.is_empty() and not s.mission.has("after_of") and str(s.plan.get("theme", "")) == "derelict" \
 		and str(s.mission.get("type", "")) != "prison"
 
 ## Is the station's power on? (false where there is no power system)

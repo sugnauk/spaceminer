@@ -1150,6 +1150,10 @@ SITES = [
     dict(key="kettle", story=True, home="doukas", canyon="kettle", name="The Kettle", body="steadfast", planet="steadfast", kind="camp", seed=52811, pads=1, max_cls="L",
          law="lawless", biome="temperate", ground="meadow", ptype="metallic", ore=0, foe="bandit", faction="",
          desc="The deepest canyon on Steadfast. The miners call it the Kettle, for the mist that never stops coming off the river. The only road to the mine runs along its edge."),
+    # lair: an outlaw's own ground (godot/src/planets/lair_gen.gd), his while he lives
+    dict(key="twocoat", story=True, home="malo", lair="malo", name="Two-Coat Camp", body="ashfall", planet="ashfall", kind="camp", seed=60931, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="sand", ptype="desert", ore=0, foe="rust", faction="",
+         desc="A camp across the only road between the Concord side of Ashfall and the Clan side. It flies both flags, and takes a toll for each."),
 ]
 
 def main():

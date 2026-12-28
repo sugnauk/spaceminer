@@ -129,7 +129,8 @@ func test_boss_sites():
 		g.ground.st().active = m
 		ok(g.ground.board(), "%s: board %s" % [d.name, m.site])
 		var room = g.scenes.mode_node
-		ok(str(room.theme()) == str(d.theme), "%s: a %s" % [d.name, d.theme])
+		var kind := str(g.haunts.HOMES.get(k, d).theme)      # their home, if they have one
+		ok(str(room.theme()) == kind, "%s: a %s" % [d.name, kind])
 		var them: Array = room.enemies.filter(func(x): return x.has("named"))
 		ok(them.size() == 1 and them[0].boss and str(them[0].name) == str(d.name) and str(room.feel.foe_gun(them[0])) == str(d.gun), "%s: one of them, with the gun" % d.name)
 		var e: Dictionary = them[0]
@@ -167,7 +168,7 @@ func test_boss_landing():
 			m = g.bosses.make(k, si)
 			if not m.is_empty():
 				break
-		ok(m.has("site_key") and bool(m.night) and str(g.sites.site(str(m.site_key)).kind) in d.kinds, "%s camps on a planet, by night" % d.name)
+		ok(m.has("site_key") and bool(m.night) != g.haunts.HOMES.has(k) and str(g.sites.site(str(m.site_key)).kind) in d.kinds, "%s camps on a planet, by night unless they live there" % d.name)
 		g.S.current = int(m.wi)
 		g.ground.st().active = m
 		ok(g.sites.enter(str(m.site_key)), "land there")

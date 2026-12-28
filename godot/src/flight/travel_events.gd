@@ -262,7 +262,7 @@ func roll_trip(sec: String, how: String) -> String:
 	var kind := pick(sec, rng.randf())
 	if kind != "ambush" and amb.hunted() and rng.randf() < HUNT_SHARE:
 		kind = "ambush"          # somebody you wronged has found you
-	if kind == "ambush" and first_trip():
+	if kind == "ambush" and (first_trip() or g.holds.guarded(int(g.db.system_of(int(g.S.current)))) and rng.randf() < g.holds.SAFER):
 		return ""
 	count(kind)
 	return kind

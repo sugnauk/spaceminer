@@ -116,6 +116,7 @@ func kill(id: String) -> bool:
 	st().trail.erase(id)
 	forget(id)
 	g.haunts.beat(id)
+	g.runs.killed(id)
 	_clue(id)
 	return true
 
@@ -171,7 +172,7 @@ func _the(id: String) -> String:
 ## Where to look for somebody a clue names.
 func where(id: String) -> String:
 	if g.haunts.HOMES.has(id):
-		return "It lives somewhere around %s, and people there talk about it" % str(g.db.planets[g.haunts.planet(id)].name)
+		return ("Look around %s: people there talk about them" if outlaw(id) else "It lives somewhere around %s, and people there talk about it") % str(g.db.planets[g.haunts.planet(id)].name)
 	if not outlaw(id):
 		return "Hedda Averill will find its tracks"
 	var d: Dictionary = g.bosses.TABLE[id]

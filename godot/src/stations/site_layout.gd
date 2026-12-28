@@ -113,6 +113,17 @@ static func plan(theme: String, tier: int, rng: RandomNumberGenerator, arena := 
 		_annex(b, arena)
 	return _finish(b, th, rng)
 
+## What is left to walk through once an outlaw is dead (careers/strongholds.gd):
+## their hall, and one room by the way in.
+static func quiet(theme: String, arena: Vector2i, rng: RandomNumberGenerator) -> Dictionary:
+	var b := {"w": arena.x + 10, "h": 13, "theme": theme, "tier": 1, "rooms": [], "tiles": {}, "doors": [],
+		"links": {}, "start": 0, "breaches": [], "calm": {}, "rough": 0.0, "rough_near": [], "pockets": [], "arena": arena}
+	b.rooms.append({"r": Rect2i(int(b.w) / 2 - 6, 2, 12, 8), "kind": "", "big": false})
+	b.calm[0] = true
+	_carve(b.tiles, b.rooms[0].r)
+	_annex(b, arena)
+	return _finish(b, THEMES[theme if theme != "derelict" else "outpost"], rng)
+
 ## A hall of its own above everything else, for a boss who needs one
 ## (onfoot/duel.gd): the rest moves down, and one way leads up to it from the
 ## room nearest the top.
