@@ -1172,6 +1172,15 @@ SITES = [
     dict(key="quiet_glass", story=True, home="spotted", name="The Quiet Glass", body="lyceum", planet="lyceum", kind="camp", seed=88461, pads=1, max_cls="L",
          law="lawless", biome="lunar", ground="crystal", ptype="crystalline", ore=0, foe="bandit", faction="",
          desc="An observatory among the crystal drifts of Lyceum. Its dome has been shut for weeks."),
+    dict(key="long_bend", story=True, home="hill", name="The Long Bend", body="waymark", planet="waymark", kind="camp", seed=33719, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="meadow", ptype="temperate", ore=0, foe="bandit", faction="",
+         desc="Open plains on Waymark, and the road across them. On the map it's a straight one."),
+    dict(key="last_survey", story=True, home="crab", name="The Last Survey", body="emberlode", planet="emberlode", kind="camp", seed=70463, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="ash", ptype="volcanic", ore=0, foe="bandit", faction="",
+         desc="A lava lake on Emberlode. It has been surveyed nine times, and no two of the maps agree."),
+    dict(key="tally_meadow", story=True, home="stag", name="The Tally Meadow", body="lattice", planet="lattice", kind="camp", seed=18257, pads=1, max_cls="L",
+         law="lawless", biome="lunar", ground="glass", ptype="anomalous", ore=0, foe="bandit", faction="",
+         desc="The glowing wilds of Lattice, where the rangers count the herds. There is nothing left to count."),
 ]
 
 def main():
