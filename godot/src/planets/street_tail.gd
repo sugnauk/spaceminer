@@ -6,7 +6,8 @@ extends RefCounted
 ##            guess makes the real one a little more careful.
 ##   follow   keep them in sight without being noticed. Too close, running,
 ##            or in plain view when they look round makes them wary; standing
-##            still at a stall or among people hides you. They stop, look
+##            still at a stall or among people hides you, and so does
+##            ducking behind a planter (slide in behind it). They stop, look
 ##            back, take the stairs, and may take the train.
 ##   meet     they talk to someone in a quiet corner. Stay back, stand still
 ##            and record it.
@@ -38,6 +39,8 @@ const AMBUSH_PAY := 1.15
 const RIDE_T := 5.0
 const RIDE_MAX := 45.0
 const LINES := ["You're late.", "You weren't followed?", "Keep your voice down."]
+const LOW_K := 0.4               # how much of you they notice over something low
+const LOW_NEAR := 90.0           # and how close to you it has to be
 const FRONTS := ["the noodle bar", "the armour shop", "the pharmacy", "the fountain"]
 
 var h                            # street_jobs.gd
@@ -164,8 +167,15 @@ func _mill(o: Dictionary, dt: float):
 		o.erase("to")
 		o.wait = h.rng.randf_range(3.0, 9.0)
 
-## Are you just another face? Standing still at a stall, or among people.
+## There is something to slide in behind and duck.
+func sought() -> bool:
+	return stage in ["follow", "meet"]
+
+## Are you just another face? Standing still at a stall, or among people, or
+## down behind something low where they can't see you at all.
 func hidden() -> bool:
+	if s.tuck.hides(mark.p):
+		return true
 	if still < 0.35:
 		return false
 	var p: Vector2 = h.me()
@@ -179,6 +189,13 @@ func hidden() -> bool:
 	if n >= 2:
 		return true
 	return s.stands.any(func(st): return st.p.distance_to(p) < 54.0) or s.kiosks.any(func(k): return k.p.distance_to(p) < 54.0)
+
+## Is there something low close in front of you, between you and them? They see
+## over it, but not much of you.
+func _behind() -> bool:
+	var p: Vector2 = h.me()
+	var to: Vector2 = p + (mark.p - p).limit_length(LOW_NEAR)
+	return s.covers.any(func(r): return (r as Rect2).get_center().distance_squared_to(p) < 14400.0 and h.Rows.crosses(r, p, to))
 
 func _follow(dt: float):
 	if not ride.is_empty():
@@ -194,7 +211,7 @@ func _follow(dt: float):
 		if look_t < LOOK_T - 0.45:          # the head goes round first
 			h.face_to(mark, h.me() if d < LOOK_R + 80.0 else mark.p - Vector2.from_angle(float(mark.back)) * 50.0, dt)
 			if see and d < LOOK_R and not hid:
-				_worry(dt * (0.5 if s.player.moving else 0.34))
+				_worry(dt * (0.5 if s.player.moving else 0.29))
 		if look_t <= 0.0:
 			mark.erase("eyes")
 	else:
@@ -225,7 +242,7 @@ func _follow(dt: float):
 
 func _worry(x: float):
 	var was := wary
-	wary = minf(1.0, wary + x)
+	wary = minf(1.0, wary + x * (LOW_K if _behind() else 1.0))
 	if was < 0.6 and wary >= 0.6:
 		h.g.audio.play("alert", Vector2.ZERO, -10.0)
 
@@ -270,6 +287,13 @@ func _plan():
 	place = _corner(h.area(to), plan[plan.size() - 2].p)
 	plan.append({"k": "walk", "p": place})
 	plan.append({"k": "meet"})
+	# something to watch from behind where they meet, and to fight round if it's a trap
+	var ways: Array = []
+	for k in range(6):
+		var q: Vector2 = h.nav.at(h.nav.near(place + Vector2.from_angle(TAU * k / 6.0) * 330.0, 6))
+		if h.nav.length(place, q) < 700.0:
+			ways.append([place] + h.nav.route(place, q))
+	h.Rows.lay(h, ways, 14, true)
 
 ## Somewhere busy a fair way off, on another level where there is one.
 func _stop(a: Rect2, from: Vector2, gap: float) -> Vector2:

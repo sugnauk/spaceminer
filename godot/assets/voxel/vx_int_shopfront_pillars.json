@@ -1,10 +1,10 @@
 {
  "name": "vx_int_shopfront_pillars",
  "voxel": 1.5,
- "w": 114,
- "h": 14,
+ "w": 17,
+ "h": 12,
  "pad": 1,
- "depth": 46,
+ "depth": 90,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -22,5 +22,55 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_int_shopfront_pillars",
+   -78.375,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_int_shopfront_pillars_c1",
+   -69.0,
+   0.0,
+   0.0,
+   0.0005
+  ],
+  [
+   "vx_int_shopfront_pillars_c2",
+   -69.0,
+   0.0,
+   57.0,
+   0.001
+  ],
+  [
+   "vx_int_shopfront_pillars_c3",
+   -60.375,
+   0.0,
+   0.0,
+   0.0015
+  ],
+  [
+   "vx_int_shopfront_pillars_c4",
+   -52.125,
+   0.0,
+   0.0,
+   0.002
+  ],
+  [
+   "vx_int_shopfront_pillars_c5",
+   17.625,
+   0.0,
+   0.0,
+   0.0025
+  ]
+ ],
+ "whole": [
+  226,
+  26,
+  89
+ ]
 }

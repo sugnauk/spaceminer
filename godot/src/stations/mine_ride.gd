@@ -12,7 +12,8 @@ extends "res://src/stations/mine_site.gd"
 ##    (LOOKS): go round a fall late and they are in it.
 ##  * The tunnel repeats every LOOP tiles. `gone` is how far you really are; the
 ##    map jumps back a LOOP under you until the end of COURSE is near.
-##  * At the dock you run for the ship with two guards shooting.
+##  * At the dock you run for the ship with two guards shooting, from one stack
+##    of pit props to the next.
 ## Scene mode "mine_ride".
 
 const Parts := preload("res://src/art/ship_parts.gd")
@@ -95,6 +96,11 @@ func generate():
 		pools.append([at_tile(x + 2, 10), 5.2, OIL, 0.75])
 	_dock()
 	_place_ship()
+	for l in [[4.4, 9.2], [4.0, 12.0], [7.2, 10.8], [6.2, 14.0], [2.2, 10.6]]:      # to get over to her from, with the two of them shooting
+		var p := at_tile(DOCK + l[0], l[1])
+		if _clears(p, Vector2(15, 36), Vector2.RIGHT):
+			props.append(["vx_int_low_cave_0", p, PI * 0.5, RUST_SLOT, 0.0, p.y + 4.0])
+			covers.append(Rect2(p - Vector2(7.5, 18), Vector2(15, 36)))
 	player.p = at_tile(gone / T, LINES[1] + 0.5)
 	aim = Vector2.RIGHT
 	player.face = 0.0

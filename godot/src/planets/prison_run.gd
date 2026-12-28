@@ -10,7 +10,8 @@ extends RefCounted
 ##
 ##  * Towers: a searchlight looks for you and follows slower than you sprint.
 ##    In its light for AIM_T they fire a burst, then load. Anything solid
-##    between you and the tower hides you.
+##    between you and the tower hides you, and so does something low if you
+##    slide in behind it and stay down (tuck.gd).
 ##  * Two guards on foot in the yard, armed. You aren't.
 ##  * Once you drive, two crawlers come after you and one cuts you off from the
 ##    lake. They are faster than yours but take corners wide: they ram and shoot.
@@ -79,7 +80,7 @@ func start():
 		var e: Dictionary = h.gunman((GUARDS[i] as Vector2) * T, Folk.make("officer", 40 + i * 37), 1.6 + i)
 		e.range = 230.0
 		e.dmg = 6.0
-	g.notify("Stay behind something solid when the lights find you. The crawler is by the shore", Color("#a7e2d6"))
+	g.notify("When the lights find you, get behind something. Slide in behind a low block and you are out of sight. The crawler is by the shore", Color("#a7e2d6"))
 
 ## The prison from outside: a roof, two rows of wall, the vent you came out of.
 func _block():
@@ -122,7 +123,7 @@ func step(dt: float):
 func _watch(e: Dictionary, dt: float):
 	var me: Vector2 = s.player.p
 	e.cool = maxf(0.0, float(e.cool) - dt)
-	var sees: bool = t > GRACE and me.distance_to(e.p) < SEES and s.los(e.p + Vector2(0, 30), me)
+	var sees: bool = t > GRACE and me.distance_to(e.p) < SEES and s.los(e.p + Vector2(0, 30), me) and not s.tuck.hides(e.p)
 	e.lost = 0.0 if sees else float(e.lost) + dt
 	# lost you: it waits where it last had you, then goes back to looking
 	var to: Vector2 = me if sees else e.at if float(e.lost) < 1.4 else (e.p as Vector2) + Vector2(cos(t * 0.6 + float(e.k) * 2.4) * 190.0, 130.0 + 60.0 * sin(t * 0.9 + float(e.k)))
@@ -250,6 +251,9 @@ func pace() -> float:
 
 func strike() -> bool:
 	return false
+
+func sought() -> bool:
+	return stage == "yard"
 
 func shot(_b: Dictionary, _q: Vector2):
 	pass

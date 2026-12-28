@@ -28,7 +28,7 @@ const DBL_WIND := 0.5            # s its claw is back before it comes round
 const DBL_REST := 1.3            # and it stands there after
 ## Furniture you walk round, and how much of its picture stands on the floor.
 const BULK := {"vx_vl_feeder": 0.5, "vx_vl_seat": 0.6, "vx_vl_musk": 0.6, "vx_vl_musk_dry": 0.6, "vx_vl_vat": 0.6, "vx_vl_skin": 0.4, "vx_vl_skin_v2": 0.4, "vx_vn_pillar": 0.6, "vx_vn_pillar_v2": 0.6,
-	"vx_vn_heap": 0.5, "vx_vn_heap_v2": 0.5, "vx_vn_vat": 0.6, "vx_vn_vat_v2": 0.6, "vx_vn_vat_v3": 0.6, "vx_vn_artery": 0.6, "vx_vn_crate": 0.7, "vx_vn_plate": 0.5, "vx_vn_plate_v2": 0.5}
+	"vx_vn_heap": 0.5, "vx_vn_heap_v2": 0.5, "vx_vn_vat": 0.6, "vx_vn_vat_v2": 0.6, "vx_vn_vat_v3": 0.6, "vx_vn_artery": 0.6, "vx_vn_crate": 0.7, "vx_vn_bones": 0.62, "vx_vn_plate": 0.5, "vx_vn_plate_v2": 0.5}
 
 const SELF_COL := Color(1.0, 0.86, 0.72)
 var pools: Array = []            # painted lights: [p, radius in tiles, colour, strength]

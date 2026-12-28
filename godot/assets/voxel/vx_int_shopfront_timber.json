@@ -1,10 +1,10 @@
 {
  "name": "vx_int_shopfront_timber",
  "voxel": 1.5,
- "w": 114,
+ "w": 226,
  "h": 14,
  "pad": 1,
- "depth": 46,
+ "depth": 54,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -19,20 +19,30 @@
    [
     60.75,
     2.25
-   ],
-   [
-    -60.75,
-    5.25
-   ],
-   [
-    0.75,
-    5.25
-   ],
-   [
-    60.75,
-    5.25
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_int_shopfront_timber",
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_int_shopfront_timber_c1",
+   0.0,
+   0.375,
+   38.25,
+   0.0005
+  ]
+ ],
+ "whole": [
+  226,
+  26,
+  88
+ ]
 }
