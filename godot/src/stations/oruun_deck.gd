@@ -28,3 +28,7 @@ func update_near():
 	if near is Dictionary and str(near.get("kind", "")) == "lift":
 		near["title"] = "TOWER LIFT"
 		near["what"] = "Down to the main deck"
+
+## Its own lanterns light the evening here, not the hall's lamps.
+func air_lights(_air):
+	pass

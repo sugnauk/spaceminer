@@ -66,6 +66,9 @@ SETS = {
     "warbrand": dict(cls=2, tier=3, main="war_gun", main2="war_gun2", trim="rust_streak", glow="furnace", cloth="soot", coat="rust_streak", wear=("cape",)),
     "broodsworn": dict(cls=1, tier=3, main="smoke_dark", main2="umbra_black", trim="fabric_oat2", glow="neon_red", cloth="red_dark", coat="smoke_dark", wear=("cape",)),
     "corsair": dict(cls=0, tier=3, main="umbra_black", main2="umbra_black2", trim="gold2", glow="neon_violet", cloth="umbra_black2", coat="oru_plum3", wear=("cape",)),
+    # the shape of an ancient Greek's, drawn in greek_suits.py
+    "hoplite": dict(cls=1, tier=2, main="gk_bronze", main2="gk_bronze2", trim="gk_bronze3", glow="neon_amber", cloth="gk_ink", coat="gk_wine", ink="soot", book="greek", wear=("cape",)),
+    "strategos": dict(cls=2, tier=3, main="umbra_black", main2="umbra_black2", trim="gold2", glow="furnace", cloth="umbra_black2", coat="st_wine", ink="umbra_black2", wear=("cape",)),
 }
 for _d in SETS.values():
     _d.update(chest="stealth", pads=("", ""), legs="stealth", boots="stealth", helm="stealth")
