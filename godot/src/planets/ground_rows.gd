@@ -63,8 +63,8 @@ static func _gen():
 
 static func lay(m: Dictionary, site: Dictionary):
 	var kind := str(m.kind)
-	if not kind in KINDS or m.rooms.is_empty():
-		return
+	if not kind in KINDS or m.rooms.is_empty() or m.get("own_rows", false):
+		return                                # a place that lays its own by hand (wildsites/story.gd)
 	var Gen = _gen()
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([int(site.get("seed", 1)), kind, "rows"])

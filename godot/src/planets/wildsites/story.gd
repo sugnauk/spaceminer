@@ -457,6 +457,7 @@ static func gravelock_ice_town(m: Dictionary, _site: Dictionary):
 	set_at(m, "vx_ter_tanks", 13.4, 33.6, Vector2(58, 30))
 	some(m, ["vx_ob_yardlight"], [22, 33.4, 6, 42, 24, 52], Vector2(10, 8))
 	some(m, ["vx_int_crate_2x2", "vx_int_cargo_box", "vx_int_crates"], [18.4, 38.2, 24, 38.4, 21, 43.4, 14.6, 42.6, 27.6, 46, 9, 47, 33.6, 53.4, 22.6, 48.6], Vector2(42, 26))
+	m.own_rows = true                     # ground_rows.gd: nothing else in the way of somebody running
 	# cast blocks and laundry bins to slide in behind while the lights go over (prison_run.gd)
 	some(m, ["vx_int_low_prison_0"], [16.4, 36.2, 21, 40.6, 25.6, 36.4, 17.8, 45.6, 24.4, 46, 28.4, 49.4, 31, 53.6, 35.4, 57.4, 28.4, 38.6], Vector2(36, 15), 1.0, true)
 	some(m, ["vx_int_low_prison_1"], [12, 38.6, 24.4, 42.4, 20.6, 51.4, 36.6, 51.6], Vector2(26, 19), 1.0, true)
