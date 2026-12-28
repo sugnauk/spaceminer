@@ -13,6 +13,7 @@ extends RefCounted
 ## door does to whoever is behind it is shock() for all of them; the bigger the
 ## door, the longer.
 ##
+##   hang()         doors of a yard on a planet (surface.gd), which has no plan
 ##   setup()        after everything else in derelict.gd setup() is in place
 ##   stops(a, b)    los(): a shut door between two points
 ##   at(p, r)       is there a shut door here?
@@ -86,6 +87,13 @@ func setup():
 		if r.randf() < SHARE and not list.any(func(q): return (q.p as Vector2).distance_to(d.p) < APART):
 			d.i = list.size()
 			list.append(d)
+
+## Doors somebody else has a place for (planets/ground_rows.gd): {p, u, n, half, look}.
+func hang(some: Array):
+	for q in some:
+		var across := (q.u as Vector2) * float(q.half) + (q.n as Vector2) * T * 0.5
+		look = str(q.look)
+		list.append({"i": list.size(), "p": q.p, "u": q.u, "n": q.n, "half": q.half, "rect": Rect2(q.p - across, across * 2.0), "k": 0.0, "sd": 1.0, "hold": 0.0, "burst": -1.0, "going": false})
 
 ## Does anybody stand where this door would catch them, on either side?
 func _held(d: Dictionary) -> bool:

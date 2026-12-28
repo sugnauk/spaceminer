@@ -94,6 +94,8 @@ static func land(m: Dictionary, site: Dictionary):
 		_mark(busy, _tiles(r).grow(1))
 	for p in _points(m):
 		_mark(busy, Rect2i(Gen.tile_of(p), Vector2i.ONE).grow(1))
+	for r in m.get("keep_off", []):  # room to run up to a low wall and land behind it
+		_mark(busy, _tiles(r))
 	for r in m.get("bare", []):
 		_mark(busy, r)               # no pools or crags in a village or on a road
 	m.gullies = [m.gorge.water] if m.has("gorge") else []
