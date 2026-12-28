@@ -1493,7 +1493,7 @@ func _process(dt: float):
 	cam = cam.lerp(focus, minf(1.0, dt * cam_rate)) if dt > 0.0 and fade <= 0.0 else focus
 	clamp_cam(hw, hh)
 	world.scale = Vector2(z, z * sy)
-	world.position = (vs * 0.5 - cam * world.scale).round()
+	world.position = (vs * 0.5 - cam * world.scale + skid.motion.jolt(g)).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
 	bg.size = vs
 	bg.position = Vector2.ZERO

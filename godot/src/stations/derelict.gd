@@ -1933,7 +1933,7 @@ func melee() -> bool:
 
 func shake_offset() -> Vector2:
 	if shake <= 0.0:
-		return feel.offset()
+		return feel.offset() + rolls.motion.jolt(g)
 	return feel.offset() + Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * 7.0 * shake * shake
 
 func alert_near(p: Vector2, r: float, room := -1):

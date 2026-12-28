@@ -11,6 +11,8 @@ extends RefCounted
 const Moves := preload("res://src/onfoot/moves.gd")
 const Rig := preload("res://src/onfoot/rig.gd")
 const Hits := preload("res://src/onfoot/hit_moves.gd")
+const Heft := preload("res://src/onfoot/heft.gd")
+const DIP_T := 0.16
 
 ## How long the way into each takes, s. "" is back to your ordinary walk.
 const KINDS := {"": 0.14, "run": 0.13, "glide": 0.12, "slide": 0.05, "kick": 0.045, "wall": 0.04}
@@ -35,6 +37,9 @@ var t := -9.0
 var wall_t := 0.0
 var hit_t := 9.0                 # since your slide met somebody, s
 var hit_k := 1.0
+var heft: Dictionary = Heft.MEDIUM   # how heavy you are (heft.gd): whoever plays you sets it
+var steps := 0                   # of the run, so far
+var dip := 0.0                   # how far a heavy step has the view down, 1 to 0
 
 func _start(to: String, dir: float):
 	from = now if not now.is_empty() else Moves.walk(walk, moving)
@@ -59,8 +64,9 @@ func play(how: String, at: float, dir: float, dt: float, aim := INF):
 		_start(how, dir)
 		if how == "slide":
 			flip = not flip
-	u = at / Moves.RUN_STRIDE if how == "run" else at
-	k = minf(1.0, k + dt / float(KINDS[how]))
+	u = at / float(heft.stride) if how == "run" else at
+	k = minf(1.0, k + dt / (float(KINDS[how]) * (float(heft.settle) if how == "" else 1.0)))
+	dip = maxf(0.0, dip - dt / DIP_T)
 	if dt > 0.0:
 		bank = lerpf(bank, clampf(angle_difference(way, dir) / dt * BANK, -0.32, 0.32) if how in ["run", "slide"] else 0.0, minf(1.0, dt * 9.0))
 	way = dir
@@ -71,11 +77,11 @@ func play(how: String, at: float, dir: float, dt: float, aim := INF):
 	var q := {}
 	match how:
 		"run":
-			q = Moves.run(u, gun)
+			q = Moves.run(u, gun, heft)
 		"glide":
 			q = tread
 		"slide":
-			q = Moves.slide(u)
+			q = Moves.slide(u, heft)
 			if flip:
 				q = Moves.mirror(q)
 		"kick":
@@ -84,8 +90,28 @@ func play(how: String, at: float, dir: float, dt: float, aim := INF):
 			q = Moves.wall(u)
 		_:
 			q = Moves.walk(walk, moving)
-	q = Rig.mix(from, q, smoothstep(0.0, 1.0, k)) if k < 1.0 else q
+	if k < 1.0:
+		var by := smoothstep(0.0, 1.0, k)
+		if how == "":                # coming to rest: a little past it, and back
+			by += float(heft.over) * sin(PI * k) * k
+		q = Rig.mix(from, q, by)
 	now = q
+
+## In a run: has a foot landed since you last asked?
+func landed() -> bool:
+	var n := int(floorf(u * 2.0))
+	if kind != "run" or n == steps:
+		steps = n
+		return false
+	steps = n
+	dip = 1.0 if float(heft.shake) > 0.0 else 0.0
+	return true
+
+## How far down the view is for it. g: for the settings (screen shake, less motion).
+func jolt(g) -> Vector2:
+	if dip <= 0.0 or g.settings.get("motion", false):
+		return Vector2.ZERO
+	return Vector2(0.0, float(heft.shake) * dip * dip * clampf(float(g.settings.get("shake", 1.0)), 0.0, 1.0))
 
 ## You ran into something in the middle of it.
 func hit():

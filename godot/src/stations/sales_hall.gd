@@ -915,7 +915,7 @@ func _process(dt: float):
 	var hh := vs.y * 0.5 / (zoom * sy)
 	clamp_cam(hw, hh)
 	world.scale = Vector2(zoom, zoom * sy)
-	world.position = (vs * 0.5 - cam * world.scale).round()
+	world.position = (vs * 0.5 - cam * world.scale + skid.motion.jolt(g)).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
 	bg.size = vs
 	bake_tiles()
