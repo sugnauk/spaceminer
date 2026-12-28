@@ -9728,6 +9728,22 @@ func test_collisions_v28():
 		g.S.player = bay
 		g.ship.fly(Vector2.ZERO, 0.016)
 		ok(Vector2(g.S.player).distance_to(bay) < 0.5, "collisions: the docking approach flies you in onto a bay")
+		g.S.player = bay
+		g.S.velocity = Vector2.ZERO
+		g.ship.fly(Vector2.RIGHT, 0.05)
+		ok(Vector2(g.S.player).distance_to(bay) < 0.01, "collisions: ...and thrust doesn't push you off it")
+		# art still in the loader's queue holds a landing at home only a moment
+		var ex = g.exchange
+		var queue: Array = g.loader.jobs
+		g.loader.jobs = [func(): pass]
+		ex.appr = {"t": ex.APPROACH_T, "path": [], "face": 0.0, "home": true, "opts": {}, "k": 1.0, "scene": ex.HANGAR}
+		ex.step_approach(0.1)
+		ok(not ex.appr.is_empty(), "landing at home: a moment for the art to load")
+		ex.step_approach(ex.ART_WAIT)
+		ok(ex.appr.is_empty() and str(ex.tr.get("scene", "")) == ex.HANGAR, "landing at home: then you land, however much is still loading")
+		ResourceLoader.load_threaded_get(ex.HANGAR)
+		ex.tr = {}
+		g.loader.jobs = queue
 		g.exchange.appr = {}
 		g.S.player = Vector2(0, 400)
 	# last, since dying moves you to the med bay

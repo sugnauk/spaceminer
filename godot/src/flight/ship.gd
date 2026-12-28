@@ -311,7 +311,7 @@ func fly(dir: Vector2, dt: float):
 	var accel := float(st.thrust) / mass_now()
 	var top := float(st.top)
 	var dry := float(S.fuel) <= 0.0
-	if dry or g.rescue_active():
+	if dry or g.rescue_active() or docking():      # the docking approach flies her, not you
 		dir = Vector2.ZERO
 	step_cruise(dt, v)
 	if cruise_k > 0.0:
