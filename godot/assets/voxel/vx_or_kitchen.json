@@ -1,11 +1,40 @@
 {
  "name": "vx_or_kitchen",
  "voxel": 1.5,
- "w": 114,
- "h": 26,
+ "w": 222,
+ "h": 23,
  "pad": 1,
- "depth": 50,
+ "depth": 58,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_or_kitchen",
+   0.0,
+   -7.125,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_or_kitchen_c1",
+   0.0,
+   3.75,
+   2.25,
+   0.0005
+  ],
+  [
+   "vx_or_kitchen_c2",
+   0.0,
+   0.75,
+   41.25,
+   0.001
+  ]
+ ],
+ "whole": [
+  226,
+  50,
+  95
+ ]
 }
