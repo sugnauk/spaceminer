@@ -59,7 +59,7 @@ func _init(scene):
 	s = scene
 
 func applies() -> bool:
-	if str(BigRows.kit(s).get("door", "")) != "":
+	if str(BigRows.kit(s).get("door", "")) != "" or bool(s.plan.get("only_swing", false)):
 		return true
 	return not s.ship_mode and not s.plan.is_empty() and LOOK.has(str(s.plan.get("theme", ""))) \
 		and str(s.get_script().resource_path).ends_with("/derelict.gd")
@@ -69,7 +69,7 @@ func setup():
 	if not applies():
 		return
 	var big: String = str(BigRows.kit(s).get("door", ""))
-	look = big if big != "" else str(LOOK[str(s.plan.theme)])
+	look = big if big != "" else str(LOOK.get(str(s.plan.theme), "steel"))
 	var r := RandomNumberGenerator.new()
 	r.seed = int(s.mission.get("seed", 7)) ^ 0xd002
 	var locked := _locked()
@@ -79,6 +79,8 @@ func setup():
 		if not d.is_empty():
 			d.i = list.size()
 			list.append(d)
+	if bool(s.plan.get("only_swing", false)):         # a set piece (set_piece.gd): those and no more
+		return
 	var found: Array = []
 	for run in BigRows.door_runs(s) if not arena else []:
 		var d := _door(run, locked)

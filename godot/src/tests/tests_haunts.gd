@@ -62,7 +62,7 @@ func test_home_rows():
 	for k in h.HOMES:
 		var r: Dictionary = h.HOMES[k]
 		var ground: bool = h.on_ground(k)
-		if h.planet(k) < 0 or ground and (h.site(k).is_empty() or str(h.site(k).get("home", "")) != k or not Giants.KINDS.has(k)) or not ground and not g.dhunts.BEASTS.has(k):
+		if h.planet(k) < 0 or ground and (h.site(k).is_empty() or str(h.site(k).get("home", "")) != k or not Giants.KINDS.has(k) and not g.once.outlaw(k)) or not ground and not g.dhunts.BEASTS.has(k):
 			bad.append(k)
 		if (r.talk as Array).is_empty() or (r.after as Array).is_empty() or str(r.radio.say) == "" or r.get("boats", false) and not h.HAILS.has(k):
 			bad.append(k + " says nothing")

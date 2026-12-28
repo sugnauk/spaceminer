@@ -165,6 +165,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `giant_ray_stone` (the Stone stingray: its body with and without its crust, barbed tail, plates)
 - `giant_ray_spotted` (the Spotted eagle ray: its body, whip tail, falling star)
 - `old_stand` (the Stiltwalker's wood: the wall of trunks and its gate, the loggers' crawler, saw shed, log road, lamp)
+- `canyon` (a whole canyon as one lit picture and its map; `python3 canyon.py quick x.png` to look at it), `lookout` (the round platform, beacon, columns, gate), `kettle` (the miners' carts, stove and board)
 - `giant_stilt` (the Stiltwalker: a spider of wound roots in loose parts, the boughs and leaves of its crown, the great trees of its wood)
 - `giant_stag` (the Lantern stag in loose parts: body, neck, head, legs, two antlers)
 - `stag_meadow` (the flowers of its meadow), `stag_ground` (its great trees and their crowns, the rival's antlers, its tracks and rubbed tree, clods of earth)
@@ -195,6 +196,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `suits` + `stealth` + `stealth_gear` + `stealth_fighters` (the stealth suits: base, the big pieces of each, the human fighters)
 - `regional_suits` (the five sets sold in one region each)
 - `giant_suits` (armour made from the giants' parts, a set a giant)
+- `greek_suits` (the Hoplite and the Strategos: ancient Greek armour)
 - `ray_colours` (the Storm ray's armour again in grey stone and near-black)
 - `suit_designs` (armour; the second file holds the sets drawn whole, one function per helmet, body and shoulder)
 - `pack_styles` (backpacks: a style per kind of armour, three sizes)
@@ -212,6 +214,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `alive_shot.gd` for tracks, parted and trodden grass (`plants_*`), dens and the animals out at any hour
 - `act_shot.gd` with `tackle`, `kick`, `slidein`, `door`, `quickload` for sliding into people, kicking doors in and the quick reload
 - `dead_shot.gd` for the hand-drawn deserted stations, whole or close, dark or lit
+- `canyon_shot.gd` for the Kettle from any tile, at any hour
 - `hangar_sheet.gd` for any models side by side, whole space doors and the roof door of a base
 - `way_sheet.gd` for every maker's ramp and inner doors from shut to open, `way_shot.gd` for them in a hangar, at home, on the next stand or on a landing pad
 - `inner_shot.gd` (a door between rooms in the running game, shut, moving and open; `way_sheet.gd ... ways` has them all on a plain floor)
@@ -564,6 +567,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - giant_hunt → `scene.giant` (one hunt on the ground: signs, bait, tries, camp and Hedda, pits)
 - lookouts → `scene.giant.lookouts` (the small animals round each giant, which feel its blows coming: lizards, lopers, waddlers, jellies, crabs, birds)
 - old_stand → `scene.giant` (the Stiltwalker's home on Terra: loggers, their dog, camp and crawler; afterwards the log road and saw shed)
+- kettle → `scene.kettle` (the cliff top and the lookout where Theron Doukas lives: the miners and their carts, his woolbacks at work afterwards)
+- canyon_gen, canyon (the ground beside a canyon with the platform over it; the canyon itself, drawn from a ready picture with moving water and mist)
 - wild_giant → `scene.giant.loose` (one nobody sent you to, before you shoot it)
 - great_worm (its moves)
 - worm_body (how its parts are strung)
@@ -722,6 +727,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - pit_fight (a pit fight, on `warbase_raid`)
 - heart_raid (Act 3: the heart of the mothership, on `warbase_raid`)
 - vault_raid (the Concord war's: the vault of the Steadfast Accord and Admiral Holt, on `heart_raid`)
+- set_piece (a small hand-drawn place: Glim along, a lesson per part) + training_art (both floor plans) → training_range (the shooting course) and loading_dock (the opening's fight, `dock_life` its people); stills: `godot/tools/training_shot.gd`
 - dock_raid (the Clan war's: Old Thunder's dry dock, falling containers, Forgemistress Kell, the scene at the wheel, on `vault_raid`)
 - story_stops (people a story sends you to aboard a mothership)
 - site_depth (what sites are cut into, platforms, channels, pillars, shadows; kit `site_depth.py`)
@@ -796,7 +802,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - progress
 - feats
 - codex
-- guided_start → `guided` (the tutorial: base tour, first job, station shops) + first_job (its five easy jobs, a ship part for each) + guide_bot → `guided.bot` (Glim, who leads you)
+- guided_start → `guided` (the tutorial: base tour, first job, station shops, the lesson on your firing range) + first_job (its five easy jobs, a ship part for each) + guide_bot → `guided.bot` (Glim, who leads you)
 - first_ship (the Cruiser every pilot starts with: her five parts, what each lets you do, no ship sales before she is finished) + fitted_card (the card that shows a new part and how to use it)
 - opening (which Wristlink pages open when, and the one-line lessons: rolling, food, trains, stims...)
 

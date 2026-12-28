@@ -53,6 +53,16 @@ const HOMES := {
 			["If you ever go into the crack in that moon, take something small. Big ships don't fit, and small ones don't come back.", "That's not an argument for either."]],
 		"after": [["Miners have moved into the Split Moon. It's hollow all the way through, they say.", "And who hollowed it?"],
 			["That moon off Nyx went dark. Now there are work lamps in it.", "I liked it better when it was lamps."]]},
+	"doukas": {"planet": "steadfast", "site": "kettle", "name": "The Kettle", "col": Color("#ffb067"),
+		"found": "The Kettle: the deepest canyon on Steadfast, and one man who won't let anyone along its edge. It's on your map now",
+		"beaten": "The road past the Kettle is open. Farside Mine can go back to work",
+		"radio": {"who": "Hob Marrin", "from": "Farside Mine, Steadfast", "job": "dockhand", "seed": 6120,
+			"say": "Marrin here, day shift at Farside Mine. We're stuck at the Kettle, %s of Greenfall, with six carts of ore and a madman on the road. He has a chariot. I'm not joking, two animals and everything. If you've a gun and a free hour, we've a hot stove."},
+		"talk": [["Farside hasn't shipped ore in a fortnight. They say a general has closed the road.", "Whose general?"],
+			["My brother drives a cart at the Kettle. A spear went past his ear, stopped, and went back.", "Spears don't go back."],
+			["An army came home from Steadfast without its commander, years ago. Nobody asked where he was.", "Somebody should have asked."]],
+		"after": [["The road at the Kettle is open again. First ore from Farside came in this morning.", "Is it true about the chariot?"],
+			["Farside's miners kept his two woolbacks. They pull the carts now.", "Better than what they were doing."]]},
 }
 const EVERY := 0.5                # s between looks
 const SEEN := 1500.0              # this near a home in space you have found it
@@ -253,6 +263,8 @@ func visit(s: Dictionary) -> Dictionary:
 		return {}
 	find(key)
 	var was: Dictionary = st().visit
+	if g.once.outlaw(key):
+		return _call_on(key, s, was)
 	if str(was.get("site_key", "")) == str(s.key) and bool(was.hunt.get("done", false)):
 		return was                                # a save made beside it, dead: its parts are still there
 	var m: Dictionary = g.giants.make(key, g.db.system_of(planet(key)), s)
@@ -266,7 +278,24 @@ func visit(s: Dictionary) -> Dictionary:
 	st().visit = m
 	return m
 
-## You lift off from one (big_hunts.gd left_stray()).
+## The same for a person (bosses.gd): the terms of a bounty nobody pays.
+func _call_on(key: String, s: Dictionary, was: Dictionary) -> Dictionary:
+	if str(was.get("site_key", "")) == str(s.key) and was.has("spoils"):
+		return was                                # dead, and what they wore may still lie there
+	if beaten(key):
+		return {}
+	var m: Dictionary = g.bosses.make(key, g.db.system_of(planet(key)))
+	if m.is_empty():
+		return {}
+	m.reward = 0
+	m.erase("mtwist")
+	m.id = "h" + str(m.id)
+	m.name = str(HOMES[key].name)
+	m.stray = true
+	st().visit = m
+	return m
+
+## You lift off from one (big_hunts.gd left_stray(), surface.gd leave()).
 func left(_m: Dictionary):
 	st().visit = {}
 

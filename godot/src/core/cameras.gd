@@ -129,6 +129,8 @@ func foot(s, cur: float, dt: float) -> float:
 func foot_want(s) -> float:
 	if mode() == "still" or s.SiteBeam.on(s):       # a beam chamber fits the screen as it is
 		return FootZoom.VIEW_DEG
+	if s.get("canyon") != null:                     # what lies in it was looked at from here
+		return s.canyon.pitch
 	var to := float(s.mission.get("cam", JOBS.get(str(s.mission.get("type", "")), FootZoom.VIEW_DEG)))
 	if s.duel.on():
 		if s.duel.calm():

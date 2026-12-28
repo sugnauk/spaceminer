@@ -59,13 +59,15 @@ const MOVESETS := {"tinman": "res://src/onfoot/duels/tinman.gd", "ivy": "res://s
 	"marshal": "res://src/onfoot/duels/marshal.gd", "king": "res://src/onfoot/duels/king.gd",
 	"malo": "res://src/onfoot/duels/malo.gd", "vesna": "res://src/onfoot/duels/vesna.gd",
 	"thorn": "res://src/onfoot/duels/thorn.gd", "warden": "res://src/onfoot/duels/warden.gd",
-	"holt": "res://src/onfoot/duels/holt.gd", "kell": "res://src/onfoot/duels/kell.gd"}
+	"holt": "res://src/onfoot/duels/holt.gd", "kell": "res://src/onfoot/duels/kell.gd",
+	"doukas": "res://src/onfoot/duels/doukas.gd"}
 ## Rooms these bosses need, in tiles (site_layout.gd; on a planet lair_gen.gd,
 ## in the war base warbase_raid.gd). Holt and Kell have theirs already: they
 ## are no contracts, vault_raid.gd and dock_raid.gd put them on (stage()).
 const ARENAS := {"tinman": Vector2i(20, 13), "ivy": Vector2i(20, 13), "dax": Vector2i(22, 13), "keeper": Vector2i(20, 14),
 	"vale": Vector2i(20, 13), "greenwing": Vector2i(21, 14), "marshal": Vector2i(22, 14), "king": Vector2i(22, 15),
-	"malo": Vector2i(21, 14), "vesna": Vector2i(22, 14), "thorn": Vector2i(21, 14), "warden": Vector2i(22, 14)}
+	"malo": Vector2i(21, 14), "vesna": Vector2i(22, 14), "thorn": Vector2i(21, 14), "warden": Vector2i(22, 14),
+	"doukas": Vector2i(26, 16)}      # (canyon_gen.gd: on a cliff top)
 
 const CUTS := [0.66, 0.33]       # share of health where a new phase starts
 const PLATE := 0.12              # of a shot gets through between openings
@@ -264,7 +266,7 @@ func step(dt: float):
 					s.mission.run_awake = true
 					open_up(b.NAP, NAP_T)
 		"turn":
-			if pt >= TURN_T:
+			if pt >= TURN_T and b.ready():
 				begin("fight")
 				rest = 0.35
 		"fell":

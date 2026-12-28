@@ -1600,6 +1600,31 @@ BOOKS["meadow"] = [      # the flowers it lives among (stag_meadow.py)
     ("mk5", "#9c8cba", 0, 0), ("mk6", "#e0cdb8", 0, 0), ("mk7", "#b3949c", 0, 0),
 ]
 BOOKS["pets"] = BOOKS.pop("pets")
+BOOKS["greek"] = [      # the Hoplite armour (greek_suits.py): old bronze, its red cloth
+    ("gk_bronze", "#6e4d27", 0, 0.6), ("gk_bronze2", "#432f1e", 0, 0.5), ("gk_bronze3", "#9a7034", 0, 0.7),
+    ("gk_wine", "#5c1420", 0, 0), ("gk_ink", "#0d1120", 0, 0),
+]
+BOOKS["span"] = [      # the miners by the canyon in Haven (kettle.py) and the lookout over it (lookout.py)
+    ("mb_slab1", "#8b8478", 0, 0), ("mb_slab2", "#7f786d", 0, 0), ("mb_slab3", "#92897b", 0, 0), ("mb_slab4", "#77716a", 0, 0), ("mb_slab5", "#857c6e", 0, 0),
+    ("mb_joint", "#4d4843", 0, 0), ("mb_moss", "#6b6f55", 0, 0),
+    ("mb_iron", "#4a4f57", 0, 0.35), ("mb_iron2", "#5b626b", 0, 0.35), ("mb_iron3", "#3b4048", 0, 0.3), ("mb_iron4", "#6d747d", 0, 0.45),
+    ("mb_rust", "#6e4733", 0, 0.1),
+    ("mb_wood", "#6b5a3a", 0, 0), ("mb_wood2", "#8a744a", 0, 0), ("mb_wood3", "#4c3f2a", 0, 0),
+    ("mb_ore", "#4e6f86", 0.05, 0.15), ("mb_ore2", "#7fa9bf", 0.12, 0.3), ("mb_ore3", "#3a5265", 0, 0.1),
+    ("mb_lamp", "#ffb54a", 2.0, 0), ("mb_lamp2", "#ffe0a0", 2.4, 0),
+    ("kt_st1", "#5f5855", 0, 0), ("kt_st2", "#756c66", 0, 0), ("kt_st3", "#857a72", 0, 0), ("kt_st4", "#968a7f", 0, 0), ("kt_st5", "#a89b8c", 0, 0),      # the lookout's stone
+    ("kt_dk", "#37332f", 0, 0), ("kt_red", "#7a1622", 0, 0), ("kt_red2", "#5a101b", 0, 0),
+    ("kt_gold", "#b08a3c", 0, 0.45), ("kt_bronze", "#6f5a34", 0, 0.35), ("kt_fire", "#e8601e", 0.9, 0),
+]
+BOOKS["doukas"] = [    # Theron Doukas, his chariot and the woolbacks that pull it (boss_doukas.py)
+    ("dk_black", "#1f1c26", 0, 0.45), ("dk_black2", "#121016", 0, 0.35), ("dk_edge", "#3d3947", 0, 0.5),
+    ("dk_gold", "#8a6426", 0, 0.8), ("dk_gold2", "#5e4219", 0, 0.7),          # dull, so that a part that glows stands out
+    ("dk_wine", "#7a1626", 0, 0), ("dk_wine2", "#4d0f1a", 0, 0), ("dk_wine3", "#982436", 0, 0),
+    ("dk_hair", "#d8ccb0", 0, 0), ("dk_hair2", "#a8997a", 0, 0),
+    ("dk_core", "#ff8a2c", 1.6, 0), ("dk_core2", "#ffc46a", 2.4, 0), ("dk_core3", "#c2481a", 0.8, 0),
+    ("dk_wood", "#4a3526", 0, 0), ("dk_wood2", "#30221a", 0, 0), ("dk_wood3", "#6d5138", 0, 0),
+    ("dk_tyre", "#2c2a2e", 0, 0.2), ("dk_tyre2", "#403d42", 0, 0.3), ("dk_skin", "#9a6a4c", 0, 0),
+]
 # the Squatter (giant_squatter.py): a hermit crab's reds, its soft back and the light
 # in it, and the old warship it lives in; and the breakers' yard it walks on
 BOOKS["squatter"] = [

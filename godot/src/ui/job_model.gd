@@ -132,6 +132,8 @@ static func _space(g, o: Dictionary) -> Dictionary:
 		"bounty", "blockade":
 			var f := str(o.get("foe", "pirates"))
 			return _wing(_crew("pirate", g.jobs.JUMPER_CLASS[tier], id) if f == "pirates" else FStyle.ship(f, g.jobs.JUMPER_CLASS[tier]), "pirate" if f == "pirates" else f, tier)
+		"aboard" when o.has("starter"):
+			return _thing("vx_int_crate_2x2", ["vx_int_crate_2x2"])
 		"aboard", "scout", "warbase", "muster":
 			return _wing(FStyle.ship(str(o.get("foe", "vharr")), "dreadnought"), str(o.get("foe", "vharr")), 2)
 		"talk":

@@ -40,6 +40,8 @@ const Discs := preload("res://src/core/discs.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
 	"walk": preload("res://src/planets/giants/hill_walk.gd"), "stand": preload("res://src/planets/giants/old_stand.gd")}      # a story's own, or a home's (hunt.scene)
+const Canyon := preload("res://src/planets/canyon.gd")
+const Kettle := preload("res://src/planets/kettle.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const Daylight := preload("res://src/planets/daylight.gd")
 const Tracks := preload("res://src/planets/tracks.gd")
@@ -131,6 +133,8 @@ var depth = null                  # cast shadows and what moves: city streets (c
 var flora = null                  # what grows here (flora.gd)
 var duel_zoom := 1.0
 var meadow = null                 # a field of flowers in the wind (meadow.gd)
+var canyon = null                 # the drop beside the ground, and all that is in it (canyon.gd)
+var kettle = null                 # who waits beside the Kettle, and its lookout (kettle.gd)
 var giant = null                  # a giant beast's hunt (giants/giant_hunt.gd)
 var survey = null                 # a field survey's marks (survey.gd)
 var water = null                  # rivers, streams and puddles: what they mirror, who wades in them (art/liquid.gd)
@@ -153,6 +157,10 @@ var tracks = null                 # prints in the ground (tracks.gd)
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
 var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
 var xfil := {}                    # ... the way out: their reaction force, your engines spooling
+
+## Only a street is; open ground gives dust.
+func hard_floor() -> bool:
+	return street != null
 
 func setup(game, o := {}):
 	g = game
@@ -198,6 +206,10 @@ func setup(game, o := {}):
 		gsite = site.duplicate()
 		gsite.kind = "lair"
 		gsite.lair = str(contract.named)
+	if site.has("canyon"):
+		gsite = site.duplicate()
+		gsite.kind = "canyon"                  # a place with ground of its own (canyon_gen.gd)
+		gsite.after = g.haunts.beaten(str(site.get("home", "")))
 	map = Gen.generate(Gen.wild_plans().as_left(gsite, g.get("story")))
 	map.seed = int(site.seed)
 	nofire = str(site.get("law", "")) == "nofire"
@@ -294,6 +306,11 @@ func setup(game, o := {}):
 	if str(contract.get("type", "")) == "survey":
 		survey = Survey.new(self)
 	vox.view_tan = tan(deg_to_rad(view_deg))
+	if map.has("canyon"):
+		canyon = Canyon.new(self)
+		low.add_child(canyon)
+		if str(map.canyon) == "kettle":
+			kettle = Kettle.new(self, low)
 	duel.setup()
 	if store != null:
 		store.setup()
@@ -817,7 +834,7 @@ const MISSION_LOOKS := {
 const WILD_AIRS := {"meadow": [0.34, 0.25, 0.25], "woodland": [0.2, 0.75, 0.5], "savanna": [0.3, 0.3, 0.4], "marsh": [0.22, 0.55, 0.5],
 	"beach": [0.24, 0.2, 0.0], "jungle": [0.14, 0.95, 0.6], "desert": [0.12, 0.0, 0.3], "oasis": [0.12, 0.35, 0.3], "badlands": [0.26, 0.15, 0.3],
 	"ironwood": [0.28, 0.35, 0.4], "ashland": [0.36, 0.0, 0.6], "emberwood": [0.26, 0.4, 0.7], "fungal": [0.22, 0.6, 0.9], "mire": [0.3, 0.5, 0.7],
-	"snowfield": [0.34, 0.1, 0.35], "taiga": [0.24, 0.6, 0.4], "tundra": [0.36, 0.15, 0.2], "crystal": [0.18, 0.4, 0.7], "glowwild": [0.12, 0.45, 1.0]}
+	"snowfield": [0.34, 0.1, 0.35], "taiga": [0.24, 0.6, 0.4], "tundra": [0.36, 0.15, 0.2], "crystal": [0.18, 0.4, 0.7], "glowwild": [0.12, 0.45, 1.0], "crags": [0.2, 0.2, 0.2]}
 const DRY_CITIES := ["desert", "metallic", "volcanic"]          # it hasn't rained here in years
 func air_mood() -> Dictionary:
 	if map.has("areas"):
@@ -913,6 +930,7 @@ var _dev_storm := -1.0            # dev: --surface-storm 0..1 holds the storm at
 
 const CITY_STORM := 0.15
 const STORM_JOB := 0.8
+const CLIFF_STORM := 0.2
 
 func _weather_step():
 	wx = Weather.state(site, float(g.S.get("play_time", 0.0)))
@@ -926,6 +944,8 @@ func _weather_step():
 		wx = {"kind": "thunder", "phase": "storm", "strength": giant.rain(), "left": 0.0}
 	if map.has("areas"):
 		wx.strength = float(wx.strength) * CITY_STORM      # the walls and towers of a capital break the storm
+	elif map.has("platform"):
+		wx.strength = float(wx.strength) * CLIFF_STORM     # every wind-up has to be read, storm or not
 	if veil == null:
 		return
 	var s := float(wx.strength)
@@ -1655,6 +1675,10 @@ func _process(dt: float):
 		meadow.step()
 	if giant != null:
 		giant.step(dt)
+	if canyon != null:
+		canyon.step(dt)
+	if kettle != null:
+		kettle.step(dt)
 	if not calm:
 		_traffic_step(dt)
 	step_crew(dt)
@@ -1711,10 +1735,12 @@ func _process(dt: float):
 		focus = ent.city_focus(self, focus)
 	if giant != null and pfly == null:
 		focus = giant.focus(focus)
+	elif canyon != null and pfly == null:
+		focus = canyon.focus(focus)
 	focus = duel.frame(focus)
 	cam = cam.lerp(focus, minf(1.0, dt * cam_rate)) if dt > 0.0 else focus
 	duel_zoom = move_toward(duel_zoom, duel.wide(), dt * 0.4) if dt > 0.0 else duel.wide()
-	world.scale = Vector2(zoom, zoom * sy) * (pfly.zoom_k() if pfly != null else 1.0) * (ent.city_zoom(self) if ent != null else 1.0) * (giant.zoom() if giant != null else 1.0) * duel_zoom
+	world.scale = Vector2(zoom, zoom * sy) * (pfly.zoom_k() if pfly != null else 1.0) * (ent.city_zoom(self) if ent != null else 1.0) * (giant.zoom() if giant != null else canyon.zoom() if canyon != null else 1.0) * duel_zoom
 	var half := vs / world.scale * 0.5
 	ridge_y = -(Gen.BASE_H + Gen.MAX_LV * Gen.LEVEL_H) * Gen.VOX * vt
 	var x0 := float(Gen.EDGE) * T + half.x
@@ -2148,7 +2174,7 @@ func objective_text() -> String:
 	if objective.done:
 		if bool(objective.get("raid", false)):
 			return ""
-		return "Done: walk back to your ship and take off to finish the contract"
+		return "Done: walk back to your ship and take off" + ("" if contract.get("stray", false) else " to finish the contract")
 	match str(objective.kind):
 		"fetch":
 			return "%s, %d m" % [str(contract.item.where), int((objective.p as Vector2).distance_to(player.p) / 10.0)]
@@ -2199,6 +2225,8 @@ func update_near():
 		return
 	if giant != null and giant.near():
 		return
+	if kettle != null and kettle.near():
+		return
 	if SiteOffer.near(self):
 		return
 	if street != null and street.near():
@@ -2216,7 +2244,7 @@ func update_near():
 		elif g.sites.pack_units() > 0 and g.sites.hold_room() > 0:
 			prompt = g.controls.prompt("interact") + " Stow %s in the hold" % g.sites.pack_text()
 		else:
-			prompt = g.controls.prompt("interact") + " Board and take off" + (" (finishes the contract)" if not contract.is_empty() and objective.done and not GiantHunt.wild(contract) else "")
+			prompt = g.controls.prompt("interact") + " Board and take off" + (" (finishes the contract)" if not contract.is_empty() and objective.done and not GiantHunt.wild(contract) and not contract.get("stray", false) else "")
 		return
 	if mech != null and not mech.wrecked and not SiteOffer.laden(self) and p.distance_to(mech.p) < Mech.BOARD_R:
 		near = {"kind": "sf_mech", "at": mech.p}
@@ -2344,6 +2372,8 @@ func interact():
 	match str(near.kind):
 		"giant":
 			giant.use(near)
+		"kettle":
+			kettle.use(near)
 		"machine":
 			games.open(self, near.m)
 		"thing":
@@ -2569,7 +2599,10 @@ func leave():
 			g.notify(rn, Color("#a7e2d6"))
 	if str(contract.get("type", "")) == "hunt" and objective.done and giant == null and not fauna.hunt.hand_over():
 		objective.done = false        # sold or dropped some of the hides since
-	if not contract.is_empty() and objective.done and not GiantHunt.wild(contract):
+	var visit: bool = bool(contract.get("stray", false))      # a boss at home, whom nobody pays for (haunts.gd)
+	if visit:
+		g.haunts.left(contract)
+	elif not contract.is_empty() and objective.done and not GiantHunt.wild(contract):
 		if not loot_log.is_empty():
 			note = " · loot: " + ", ".join(loot_log.slice(0, 4))
 		g.ground.complete(note)
@@ -2698,6 +2731,8 @@ func draw_room(v):
 		fun.draw(v)
 	if giant != null:
 		giant.draw(v)
+	if kettle != null:
+		kettle.draw(v)
 	if survey != null:
 		survey.draw(v)
 	if mech != null:
@@ -2889,6 +2924,10 @@ func draw_shade():
 		fun.shade(func(p, r): _shadow(p, r))
 	if giant != null:
 		giant.shade()
+	if kettle != null:
+		kettle.shade()
+	if duel.on():
+		duel.b.shade_more()
 	for o in ore_nodes:
 		if visible_at(o.p, 30.0):
 			_shadow(o.p, 22.0 if o.big else 15.0, 0.7)

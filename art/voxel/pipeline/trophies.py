@@ -930,10 +930,10 @@ def squat(pose):
     m, small = f.flat_noise(7, 173), f.flat_noise(2.5, 174)
     high = np.floor((8.0 + 9.0 * m + 3.0 * small + 0.5 * np.clip(Y - 14, 0, 9)) / 1.5) * 1.5
     rock = (Y + 5 * (m - 0.5) > 13.6 - 0.10 * np.clip(-X, 0, 30)) & (X < -3 + 6 * small) & (Z > 5) & (Z < high) & (f.g == 0) & (f.edge < -0.4)
-    for q, name in enumerate(("ds_rock3", "ds_rock2", "ds_rock")):                                       # the asteroid it lives in
+    for q, name in enumerate(("sq_dead", "sq_dead2", "sq_steel")):                                       # the asteroid it lives in
         f.g[rock & (np.floor(np.clip(small * 3.4 - 0.2, 0, 2.9)) == q)] = V.M[name]
     front = rock & ~np.roll(rock, 1, 1)
-    f.g[front & (Z > 7.2) & (Z < 8.4) & (np.mod(X, 4.0) < 2.9)] = V.M["ds_neon"]
+    f.g[front & (Z > 7.2) & (Z < 8.4) & (np.mod(X, 4.0) < 2.9)] = V.M["sq_lit"]
     return f.done()
 
 

@@ -69,6 +69,8 @@ func _initialize():
 								pr.planted = {"p": st.player.p + st.aim * ArcPairs.PLANT_AT, "a": st.aim.angle(), "t": 1.0, "hit": 0.3}
 							"throw":
 								pr.flying = [{"p": st.player.p + st.aim * 38.0, "t": 0.31, "side": 0.0}]
+							"hurl":
+								pr.flying = [{"p": st.player.p + st.aim * 40.0, "t": 0.1, "side": 0.0, "dir": st.aim, "n": 0}]
 							"split":
 								pr.flying = [{"p": st.player.p + st.aim.rotated(0.75) * 30.0, "t": 0.11, "side": 1.0}, {"p": st.player.p + st.aim.rotated(-0.75) * 32.0, "t": 0.17, "side": -1.0}]
 							"plates":
