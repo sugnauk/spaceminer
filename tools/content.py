@@ -1154,6 +1154,12 @@ SITES = [
     dict(key="twocoat", story=True, home="malo", lair="malo", name="Two-Coat Camp", body="ashfall", planet="ashfall", kind="camp", seed=60931, pads=1, max_cls="L",
          law="lawless", biome="temperate", ground="sand", ptype="desert", ore=0, foe="rust", faction="",
          desc="A camp across the only road between the Concord side of Ashfall and the Clan side. It flies both flags, and takes a toll for each."),
+    dict(key="last_marker", story=True, home="vesna", lair="vesna", name="Last Marker", body="vigil", planet="vigil", kind="camp", seed=61277, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="snow", ptype="frozen", ore=0, foe="bandit", faction="",
+         desc="The end of a road on Vigil that goes nowhere. Every marker on the way here says it is the road to town."),
+    dict(key="motherwood", story=True, home="thorn", lair="thorn", name="The Motherwood", body="cradle", planet="cradle", kind="camp", seed=61913, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="meadow", ptype="temperate", ore=0, foe="husk", faction="",
+         desc="Old woods on Cradle where the Swarm's hunters used to run. They stopped coming back out."),
 ]
 
 def main():

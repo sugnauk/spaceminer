@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_home_rows, test_home_found, test_home_talk, test_stand_asleep, test_stand_gate, test_stand_run, test_stand_won, test_stand_after, test_stand_contract, test_moon_home, test_moon_contract, test_home_old_save,
-		test_hold_door, test_hold_visit, test_hold_contract, test_hold_run, test_hold_after, test_malo_camp]
+		test_hold_door, test_hold_visit, test_hold_contract, test_hold_run, test_hold_after, test_malo_camp, test_vesna_road, test_thorn_wood, test_warden_base, test_king_voice]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -378,7 +378,7 @@ func _kill(sc):
 func test_hold_door():
 	_fresh()
 	var bad: Array = []
-	for key in g.holds.OF:
+	for key in g.holds.OF.keys().filter(func(k): return not g.holds.in_base(k)):
 		_at_door(key)
 		var wi: int = g.haunts.planet(key)
 		var on: Array = g.dhunts.places(wi)
@@ -399,7 +399,7 @@ func test_hold_door():
 		g.haunts.beat(key)
 		if key != "vale" and (was == 0 or g.holds.drift(key).size() >= was) or g.dhunts.places(wi)[0].alive or g.holds.boats(key).is_empty():
 			bad.append(key + " stays the same")
-	ok(bad.is_empty(), "the five in space: a place with a way in, people near by, and a change once it is over %s" % str(bad))
+	ok(bad.is_empty(), "the eight in space: a place with a way in, people near by, and a change once it is over %s" % str(bad))
 	ok(g.holds.guarded(g.db.system_of(g.haunts.planet("dax"))) and not g.holds.guarded(g.db.system_of(g.haunts.planet("vale"))), "wardens where Dax was: fewer ambushes in the Narrows, and only there")
 
 func test_hold_visit():
@@ -485,7 +485,7 @@ func test_hold_run():
 	r.st().runs = {}
 
 func test_hold_after():
-	for key in g.holds.OF:
+	for key in g.holds.OF.keys().filter(func(k): return not g.holds.in_base(k)):
 		_fresh()
 		g.haunts.beat(key)
 		g.S.play_time = fposmod(11.0 - g.routines.FIRST, 24.0) * g.routines.HOUR
@@ -534,3 +534,102 @@ func test_malo_camp():
 	ok(sc.home_folk.folk.all(func(a): return a.st == "" and sc.floor_at(a.p)), "malo: with people at the stalls")
 	sc.leave()
 	_leave()
+
+func _land_at(key: String):
+	g.sites.enter(str(g.haunts.HOMES[key].site), 0, {})
+	var sc = g.sites.scene()
+	sc.pfly = null
+	return sc
+
+func _frames(sc, n: int):
+	for i in range(n):
+		sc._process(STEP)
+
+func test_vesna_road():
+	_fresh()
+	g.S.play_time = fposmod(11.0 - g.routines.FIRST, 24.0) * g.routines.HOUR
+	_at_door("vesna")
+	var sc = _land_at("vesna")
+	ok(str(sc.map.kind) == "lair" and not _boss(sc).is_empty() and sc.contract.stray and sc.home_folk.folk.size() == 4, "vesna: at home on Vigil, with the road crew stuck at her gate")
+	_frames(sc, 20)
+	_kill(sc)
+	sc.leave()
+	_leave()
+	ok(g.haunts.beaten("vesna"), "vesna: dead, for good")
+	sc = _land_at("vesna")
+	_frames(sc, 20)
+	var h = sc.home_folk
+	ok(sc.enemies.is_empty() and h.of == "vesna:after" and h.folk.all(func(a): return a.st == "" and sc.floor_at(a.p)), "vesna: then it is a place to stop")
+	g.S.credits = 1.0e6
+	g.universe.st().drive = 5.0
+	sc.player.p = h.folk[0].p + Vector2(0, 14)
+	ok(h.near() and "drive tank" in str(sc.prompt) and h.fuel_price() > 0.0, "vesna: that sells fuel")
+	h.use(sc.near)
+	ok(g.universe.drive() == g.universe.DRIVE_TANK and g.S.credits < 1.0e6 and h.fuel_price() == 0.0, "vesna: and fills your tank")
+	sc.leave()
+	_leave()
+
+func test_thorn_wood():
+	_fresh()
+	g.S.play_time = fposmod(11.0 - g.routines.FIRST, 24.0) * g.routines.HOUR
+	_at_door("thorn")
+	var sc = _land_at("thorn")
+	var h = sc.home_folk
+	ok(not _boss(sc).is_empty() and h.folk.size() == 4 and h.folk.any(func(a): return a.who.has("vharr")), "thorn: at home on Cradle, with two of Ilith's hunters waiting")
+	var at: Vector2 = h._at(Vector2(0, 16))
+	var hp: float = sc.player.hp
+	var close := INF
+	for i in range(420):
+		sc.player.p = at + Vector2(sin(i * 0.01) * 200.0, 0)
+		h.step(STEP)
+		for a in h.pack:
+			close = minf(close, (a.p as Vector2).distance_to(sc.player.p)) if i > 200 else close
+	ok(h.pack.size() == 6 and h.pack.all(func(a): return (a.p as Vector2).distance_to(sc.player.p) < 420.0) and close > 40.0 and sc.player.hp == hp, "thorn: her pack walks with you, and keeps off (%.0f)" % close)
+	h._speak(h.folk[2], true)
+	_kill(sc)
+	sc.leave()
+	_leave()
+	sc = _land_at("thorn")
+	_frames(sc, 20)
+	ok(sc.enemies.is_empty() and sc.home_folk.folk.filter(func(a): return a.who.has("vharr")).size() == 4 and sc.home_folk.pack.size() == 4, "thorn: then the Swarm's hunters live there again")
+	sc.leave()
+	_leave()
+
+func test_warden_base():
+	_fresh()
+	var h = g.haunts
+	_at_door("warden")
+	ok(h.planet("warden") == int(g.mothers.by_id("base:vharr").wi) and h.spot("warden") == g.wjobs.hatch(h.planet("warden")) and g.holds.here() == "warden", "warden: at home in the Vharr war base, wherever that is")
+	ok(str(g.db.planets[h.planet("warden")].name).to_lower() == str(h.HOMES.warden.planet), "warden: at Keth, in a new galaxy")
+	ok(g.dhunts.places(h.planet("warden")).is_empty(), "warden: with no second place beside it")
+	ok(g.holds.boats("warden").all(func(b): return g.wjobs.blind({"kind": "base", "p": g.mothers.pos(h.planet("warden"), "base")}, b.p)), "warden: Clan scouts listen where its guns can't turn")
+	ok(str(h.prompt().get("kind", "")) == "deep" and g.holds.go_in("warden"), "warden: in by the tail, with no contract")
+	var sc = g.scenes.mode_node
+	ok(sc.has_method("deck_id") and not _boss(sc).is_empty() and sc.mission.stray and float(sc.mission.reward) == 0.0, "warden: there it is, and nobody pays")
+	var cash: float = g.S.credits
+	_kill(sc)
+	sc.leave()
+	_leave()
+	var si: int = g.db.system_of(h.planet("warden"))
+	ok(h.beaten("warden") and g.S.credits == cash and g.wjobs.quiet("base:vharr") and g.holds.guarded(si), "warden: dead, the guns are quiet and raiders keep away")
+	ok(str(h.prompt().get("kind", "")) != "deep" and g.bosses.make("warden", si).is_empty(), "warden: the hatch stays shut")
+	g.S.play_time = float(g.S.play_time) + g.holds.HUSH + 10.0
+	ok(not g.holds.guarded(si), "warden: for a while")
+	_fresh()
+	g.mothers.st().lost["base:vharr"] = {"t": 0.0, "k": 0.0, "half": false}
+	ok(not h.stands("warden") and g.holds.here(h.planet("warden")) == "" and not h.gossip(si).any(func(x): return "war base" in str(x.line)), "warden: no base, no hatchery")
+	g.mothers.restore("base:vharr")
+
+func test_king_voice():
+	_fresh()
+	_at_door("king")
+	g.comms.said.clear()
+	g.holds.clear()
+	g.time += 100.0
+	g.holds.step(0.5)
+	ok(g.comms.said.size() == 1 and "Kneel" in str(g.comms.said[0]), "king: a voice off Terminus tells you to kneel")
+	g.haunts.beat("king")
+	g.comms.said.clear()
+	g.time += 100.0
+	g.holds.step(0.5)
+	ok(g.comms.said.is_empty(), "king: and stops once he is dead")

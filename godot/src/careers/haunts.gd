@@ -21,7 +21,8 @@ extends RefCounted
 ## A row: planet (its key), and for a home on the ground `site` (a story site in
 ## tools/content.py, which has the same key in its `home`), `scene` (surface.gd
 ## HuntScenes) and `called` (its own name); for one in space `turn` and `out`
-## (where, from the station's side of the belt), `label`, `boats`. Both: name, col, found and beaten
+## (where, from the station's side of the belt), `label`, `boats`; for one inside
+## a faction's war base `base` (whose), and it is where that base is. All: name, col, found and beaten
 ## (what you are told), radio (who calls, once), talk and after (what crowds say
 ## before and after: [line, answer]). Its key is the boss's own, in giants.gd
 ## KINDS, deep_hunts.gd BEASTS or bosses.gd TABLE (one in space has `theme`, what
@@ -73,7 +74,7 @@ const HOMES := {
 		"radio": {"who": "Odile Farrant", "from": "Trade caravan, Ashfall", "job": "poncho", "seed": 7340,
 			"say": "Farrant, with nine carts on Ashfall. There's a camp across the road between the Concord side and the Clan side, and it flies both flags. We paid the Concord toll. Then the same man changed his coat and we paid the Clan toll. If anyone feels like having a word with him, we'll be at his gate."},
 		"talk": [["I paid the toll on Ashfall. Then I paid it again to the same man in another coat.", "Which side was he on?"],
-			["There's a camp on Ashfall with a Concord flag on one post and a Clan flag on the other.", "So who shoots at it?", ],
+			["There's a camp on Ashfall with a Concord flag on one post and a Clan flag on the other.", "So who shoots at it?"],
 			["Malo sold my cousin's unit to the Clans. Then he sold the Clans to my cousin's unit.", "What did he get for it?"]],
 		"after": [["There's a market on Ashfall now, right where the double toll was. Both sides trade there.", "Without shooting?"],
 			["I bought Clan boots from a Concord sergeant at Two-Coat. Good boots.", "They kept the name?"]]},
@@ -127,6 +128,66 @@ const HOMES := {
 			["They were talking about somebody in the bar. I sat down and they stopped. All of them.", "Good. Leave it like that."]],
 		"after": [["Orrin Vale had a drawer on every judge in the free ports. It's all being read out.", "Say his name again. I like that we can."],
 			["I got my licence back. The clerk at the Quiet Ledger handed it to me and said sorry.", "Did they have anything on me?"]]},
+	"vesna": {"planet": "vigil", "site": "last_marker", "name": "Last Marker", "col": Color("#9fc4ff"),
+		"found": "Last Marker: a road on Vigil that ends at somebody's camp, and wrecks all along it. It's on your map now",
+		"beaten": "The signs on Vigil point the right way again. The Gulf Pact wants to keep a light on out there",
+		"radio": {"who": "Arlo Penhale", "from": "Road crew, Vigil", "job": "puffer", "seed": 8120,
+			"say": "Penhale, road crew on Vigil. Don't trust the markers down here. I put those signs up myself, and somebody has turned every one of them. Follow them now and you end up out on the ice with a scope on you. We've two crawlers down that road and no way to fetch them."},
+		"talk": [["The road crew on Vigil put a sign up on Monday. By Tuesday it was pointing at a cliff.", "Wind?"],
+			["Three armies had the same scout. All three lost, in the same week.", "What did she get for it?"],
+			["If a marker on Vigil says town, go the other way.", "And if I'm coming from town?"]],
+		"after": [["There's hot soup at Last Marker now. And fuel, which is more than the Gulf ever had.", "Who runs it?"],
+			["I followed the signs on Vigil and I got where I was going.", "You say that like it's news."]]},
+	"greenwing": {"planet": "scaffold", "turn": 2.2, "out": 880.0, "name": "The Lantern Trap", "label": "THE LANTERN TRAP", "col": Color("#7dffae"), "theme": "cave",
+		"found": "The Lantern Trap: a green light, a landing pad, and nobody home but wrecks. It's on your map now",
+		"beaten": "The green light is out. Haven's settlers mean to put up a real one",
+		"radio": {"who": "Hester Lune", "from": "Settler ship Good Harvest, Scaffold", "job": "flannel", "seed": 8230,
+			"say": "Good Harvest, two families aboard. We can see harbour lights %s of the station. Green ones, a whole row of them. It looks so kind out there. Only it isn't on our chart, and the ship that went in ahead of us has stopped talking. Would somebody look, before we have to?"},
+		"talk": [["There's a harbour out past Scaffold. Green lights, all in a row. Nobody built it.", "Then who lights it?"],
+			["My sister's ship steered for a light in the dust. That was the last thing she said. I can see a light.", "I'm sorry."],
+			["You know why moths fly into lamps?", "Because somebody left one on."]],
+		"after": [["The Lantern Trap's got a proper lighthouse on it now. White light, red stripes, the lot.", "And it's really a harbour?"],
+			["Four families came in through the dust last week. They all said the same thing: we saw the light.", "It's a good thing to be able to say."]]},
+	"marshal": {"planet": "coffer", "turn": -2.3, "out": 840.0, "name": "The Glassworks", "label": "THE GLASSWORKS", "col": Color("#8fdcff"), "theme": "facility",
+		"found": "The Glassworks: a great lens over the door, and it's looking at you. It's on your map now",
+		"beaten": "The lens at the Glassworks is dark. Customs is sending its own people in",
+		"radio": {"who": "Dov Anselmi", "from": "Tug Patience, Coffer", "job": "engineer", "seed": 8344,
+			"say": "Tug Patience at Coffer. I've a freighter on the line with one hole in her. In one side, out of the other, neat as a coin. There are more like her %s of the station, and glass all round them, glittering. No one heard a shot. If you go to look, don't fly in a straight line."},
+		"talk": [["They towed in a freighter with a hole right through it. You could see the station from the other side.", "What makes a hole like that?"],
+			["She kept the badge. That's what I can't get over. She still signs the warrants.", "And then what?"],
+			["The old glassworks off Coffer is running again. All that glass, and nobody buys any.", "Maybe it isn't for selling."]],
+		"after": [["Customs has the Glassworks now. Two lanes, ten minutes, and nobody shoots you.", "I'll take the ten minutes."],
+			["They hung a traffic light where her lens was.", "That's the best thing I've heard all week."]]},
+	"thorn": {"planet": "cradle", "site": "motherwood", "name": "The Motherwood", "col": Color("#c7e08a"),
+		"found": "The Motherwood: dead Vharr hunters under the trees, and something walking behind you. It's on your map now",
+		"beaten": "The pack in the Motherwood has nobody to follow. Ilith's hunters are coming home",
+		"radio": {"who": "Wren Adeyi", "from": "Seed collector, Cradle", "job": "poncho", "seed": 8451,
+			"say": "Adeyi here. I collect seeds on Cradle. There are dead hunters in the old wood, the Swarm's own, and something did that. And there's a pack behind me. It has been there since morning. It stops when I stop. It hasn't touched me. I think it's waiting to be told."},
+		"talk": [["The Vharr won't go into the old wood on Cradle. Their own wood. They won't say why.", "Ask one."],
+			["Something followed me all the way back to my ship on Cradle. Six of them. They just watched.", "What did they want?"],
+			["Hunters are bred to obey one smell. Somebody human is wearing it.", "That can't be healthy."]],
+		"after": [["Ilith's hunters are back in the Motherwood. They nodded to me. I think it was a nod.", "Did you nod back?"],
+			["There's a woman on Cradle who picks seeds with a Vharr hunter carrying the basket.", "I'd pay to see that."]]},
+	"king": {"planet": "terminus", "turn": 2.45, "out": 960.0, "name": "The Last Throne", "label": "THE LAST THRONE", "col": Color("#c08aff"), "theme": "derelict",
+		"found": "The Last Throne: a dead station with a crown of iron horns, and people on their knees at its door. It's on your map now",
+		"beaten": "The voice off Terminus has stopped, in the middle of a word",
+		"radio": {"who": "Corporal Edda Voss", "from": "Lifeboat Nine, Terminus", "job": "officer", "seed": 8560,
+			"say": "Lifeboat Nine. Whoever you are, turn your radio down when you hear him. There's a voice coming from the dead station, %s of here. It tells you to kneel. Nine of us got off. Four went back. They weren't dragged. They just got up and went."},
+		"talk": [["Did you hear it? On the way in. Somebody said kneel.", "It's static. It's always static."],
+			["My mate turned his ship round, off Terminus. Middle of a sentence. He said, he's calling me.", "Who was?"],
+			["He was a man once, they say. He climbed into a Vharr vat, and he came out taller.", "And with horns?"]],
+		"after": [["People are living on the Last Throne. They've got tomatoes.", "On the Last Throne?"],
+			["It's quiet off Terminus now. I kept my radio down for a week before I believed it.", "What's on it instead?"]]},
+	"warden": {"planet": "resinhold", "base": "vharr", "name": "The Hatchery", "col": Color("#c08aff"),
+		"found": "The Hatchery: something is singing in the tail of the Vharr war base. It's on your map now",
+		"beaten": "The singing has stopped, and the light in the hatchery is out. The Swarm has nobody to wake its young",
+		"radio": {"who": "Scout Bram Kettering", "from": "Clan scout, at the war base", "job": "bomber", "seed": 8673,
+			"say": "Kettering, Clan scout. I'm sitting behind the Vharr war base with my engine off, and it's singing. I swear to you. It's a lullaby. It comes out of the hatch in the tail, %s of the station. Its guns can't turn back here, so come in slow, from behind, and listen."},
+		"talk": [["You hear it on the long nights. The war base. It hums.", "All ships hum."],
+			["When that song stops, the young ones wake. And then they fly at us.", "So who's singing it?"],
+			["Our scouts say there's one hatch the guns don't cover. It's in the tail.", "And what's behind it?"]],
+		"after": [["No song from the war base for days now. And no raids to speak of.", "Don't say it out loud."],
+			["The hatchery's dark. The Swarm will grow another one, I expect.", "Another hatchery, or another singer?"]]},
 }
 const EVERY := 0.5                # s between looks
 const SEEN := 1500.0              # this near a home in space you have found it
@@ -185,6 +246,10 @@ static func on_ground(key: String) -> bool:
 	return HOMES[key].has("site")
 
 func planet(key: String) -> int:
+	if HOMES[key].has("base"):                    # wherever that faction built its war base
+		var at := int(g.mothers.st().base.get(str(HOMES[key].base), -1))
+		if at >= 0:
+			return int(g.universe.station_planet(at))
 	if not _on.has(key):
 		_on[key] = range(g.db.planets.size()).filter(func(i): return g.sites.capitals.planet_key(str(g.db.planets[i].name)) == str(HOMES[key].planet))[0]
 	return _on[key]
@@ -198,8 +263,14 @@ func spot(key: String) -> Vector2:
 	if h.has("site"):
 		return g.landing.beacons.spot(str(h.site))
 	var wi := planet(key)
+	if h.has("base"):
+		return g.wjobs.hatch(wi)
 	var rg: Dictionary = g.rocks.ring(wi)
 	return g.mothers.clear_spot(wi, ((rg.c as Vector2) + Vector2.from_angle(float(g.rocks.base_angle()) + float(h.turn)) * (float(rg.out) + float(h.out))).round())
+
+## Is the place there at all? Only a war base can be lost, and it is built again.
+func there(key: String) -> bool:
+	return not HOMES[key].has("base") or not g.mothers.by_id("base:" + str(HOMES[key].base)).is_empty()
 
 func beaten(key: String) -> bool:
 	return st().beaten.has(key) or g.once.st().dead.has(key)      # (killed somewhere else, before they lived here)
@@ -225,14 +296,14 @@ func find(key: String):
 func swept(wi: int, p: Vector2, reach: float) -> int:
 	var n := 0
 	for key in HOMES:
-		if planet(key) == wi and not found(key) and p.distance_to(spot(key)) < reach:
+		if planet(key) == wi and there(key) and not found(key) and p.distance_to(spot(key)) < reach:
 			find(key)
 			n += 1
 	return n
 
 ## The homes in space round planet wi that go on your maps: [{p, name, col}].
 func marks(wi: int) -> Array:
-	return HOMES.keys().filter(func(k): return not on_ground(k) and found(k) and planet(k) == wi).map(func(k):
+	return HOMES.keys().filter(func(k): return not on_ground(k) and there(k) and found(k) and planet(k) == wi).map(func(k):
 		return {"p": spot(k), "name": str(HOMES[k].name), "col": Color("#9fb3c8") if beaten(k) else HOMES[k].col})
 
 ## Which way q lies from p, in words.
@@ -256,7 +327,7 @@ func step(dt: float):
 		return
 	var me: Vector2 = g.S.player
 	for key in HOMES:
-		if planet(key) != wi:
+		if planet(key) != wi or not there(key):
 			continue
 		var d := me.distance_to(spot(key))
 		if d < (float(g.landing.beacons.R) if on_ground(key) else SEEN):
@@ -290,7 +361,7 @@ static func _face(r: Dictionary) -> Dictionary:
 func gossip(si: int) -> Array:
 	var out: Array = []
 	for key in HOMES:
-		if g.db.system_of(planet(key)) == si:
+		if g.db.system_of(planet(key)) == si and there(key):
 			for l in HOMES[key].after if beaten(key) else HOMES[key].talk:
 				out.append({"line": l[0], "back": l[1], "tone": "any", "k": "home", "v": 0.9})
 	return out
@@ -305,11 +376,13 @@ func beat(key: String):
 		return
 	find(key)
 	st().beaten[key] = float(g.S.play_time)
+	if HOMES[key].has("base"):
+		g.holds.hush(str(HOMES[key].base))
 	g.notify(str(HOMES[key].beaten), HOMES[key].col)
 
 ## It is alive, at home, and you can go there.
 func stands(key: String) -> bool:
-	return HOMES.has(key) and not beaten(key) and g.progress.planet_open(planet(key))
+	return HOMES.has(key) and not beaten(key) and there(key) and g.progress.planet_open(planet(key))
 
 ## ... and near enough to system si for a contract on foot given out there.
 func waits(key: String, si: int) -> bool:

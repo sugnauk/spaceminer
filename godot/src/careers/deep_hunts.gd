@@ -439,7 +439,7 @@ func places(wi: int) -> Array:
 		if g.haunts.HOMES.has(k) and g.haunts.planet(k) == wi:
 			out.append({"p": g.haunts.spot(k), "look": str(BEASTS[k].look), "alive": not g.haunts.beaten(k)})
 	var hold: String = g.holds.here(wi)      # an outlaw's: two pictures of the same place, before and after
-	if hold != "":
+	if hold != "" and not g.holds.in_base(hold):
 		out.append({"p": g.haunts.spot(hold), "look": "home_" + hold, "alive": not g.haunts.beaten(hold), "whole": true})
 	if not husk.is_empty() and int(husk.wi) == wi:
 		out.append({"p": husk.p, "look": str(about(husk).look), "alive": false})

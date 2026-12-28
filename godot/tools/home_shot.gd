@@ -41,6 +41,9 @@ func _begin():
 	for i in range(g.db.data.HULLS.size()):
 		if str(g.db.hull(i).key) == "sparrow":
 			g.S.hull_id = i
+	g.S.unlocked = g.db.planets.size()            # nobody is at home on a planet you can't reach yet
+	for si in range(g.db.systems.size()):
+		g.progress.open_system(si)
 	g.rebuild_all()
 	g.ship.compute()
 	g.settings[g.devmode.KEY] = true
@@ -82,6 +85,8 @@ func _process(_dt: float) -> bool:
 		from = frame
 		return false
 	var k := frame - from
+	if g.entrances.on():                          # no film of the war base in the way
+		g.entrances.stop()
 	var last := 520 if cur.contains(":wake") else 200
 	# only the frames before each picture are drawn: it needs --fixed-fps 60
 	RenderingServer.render_loop_enabled = k > last - 8
