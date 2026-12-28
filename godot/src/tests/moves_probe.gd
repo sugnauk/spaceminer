@@ -4,6 +4,7 @@ extends RefCounted
 ##   godot --headless --path godot -- --smoke --moves [--at=foot/site:clear,foot/deep:hulk/riot] [--tier=3] [--seed=77] [--png=/tmp/plans]
 ## --png: a plan of each as well: low things green, tall cover orange, walls and
 ## furniture dark, doors yellow, people red, you blue. Without --at: every key of jump.list("foot").
+## Also escape/mine_drift (any leg of a way out of prison) and story/<chain>:<chapter>.
 ##   low     things you can go over from at least one side; per: that by 100 tiles of floor
 ##   high    cover too tall for it;  bare: cover with no model of its own standing there
 ##   empty   rooms (where the map has any) with nothing low in them
@@ -44,6 +45,21 @@ func run():
 				draw(g.scenes.mode_node).save_png("%s/%s_%s.png" % [_arg("png", ""), k.replace("/", "_").replace(":", "_"), _arg("seed", "77")])
 			g.scenes.exit({})
 
+## escape/<scene mode>: a leg of the way out of a prison (careers/law.gd HOUSES;
+## "surface" is the ice outside Gravelock).
+static func _escape(g, mode: String):
+	var by := "clans" if mode.begins_with("mine") else "swarm" if mode.begins_with("larder") else "concord"
+	g.law.set_wanted(g.law.wide_systems(by)[0] if by != "concord" else 0, 3)
+	g.law.imprison(1.0, "", by)
+	g.law.step(0.1, false)
+	if g.scenes.mode == mode:
+		return
+	g.law.breakout_started()
+	if mode == "surface":
+		g.law.run_outside()
+	else:
+		g.scenes.switch(mode, {})
+
 ## To the place a key names: a jump of dev_jump.gd ("cat/key"), or one that has
 ## none: war/<side> a war base, heart/<side> a mothership in the last battle,
 ## vault/<way> the casino's staff floor. rows_shot.gd uses it too.
@@ -70,6 +86,8 @@ static func enter(g, k: String, tier: int, n: int):
 			g.ground.ensure_mode()
 			ResourceLoader.load_threaded_request(str(g.scenes.modes.casinovault.scene))
 			g.scenes._mount("casinovault", {"mission": g.bigjob.contract(), "way": id, "back": {}})
+		"escape":
+			_escape(g, id)
 		_:
 			g.devmode.jump.go({"cat": k.get_slice("/", 0), "key": id, "tier": tier, "kit": "late"})
 

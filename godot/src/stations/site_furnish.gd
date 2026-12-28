@@ -482,6 +482,11 @@ static func along(d, theme: String, stops: Array, keep: Array, dice: RandomNumbe
 			for y in range(maxi(0, floori(w.position.y / T)), mini(d.mh, floori(w.end.y / T) + 1)):
 				way.set_point_weight_scale(Vector2i(x, y), 12.0)
 	var laid: Array = []
+	for q in d.plan.get("low", []):           # a deck drawn by hand has a few of its own (line_dead.gd)
+		for k in range(8):
+			if _row(d, theme, Vector2(q[0], q[1]) * T, not q[2], keep, dice):
+				laid.append(Vector2(q[0], q[1]) * T)
+				break
 	var from := Vector2i((d.exit_p / T).floor())
 	for stop: Vector2 in stops:
 		var to := Vector2i((stop / T).floor())
