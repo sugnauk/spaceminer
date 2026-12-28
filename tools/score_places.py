@@ -245,6 +245,8 @@ def parts(name, t, b):
         return [(sf(b, 77, t.mel(None, 0, 16)), -17, -.1, .7), (sf(b, 110, t.mel([1, 2, 3], -12, 5)), -21, .25, .5), (sf(b, 115, t.hits([(0, 70, 85), (.5, 74, 60), (1.5, 70, 75), (2.5, 74, 80)])), -27, .4, .6)]
     if name == "named_warden":      # something singing to its young
         return [(sf(b, 52, t.mel(None, -12, 10)), -19, 0, .8), (syn(b, t.mel(None, -24, 5), a=.04, d=.6, s=.7, r=.25, det=.02, voices=7, fc=900), -18, 0, .4), (sf(b, 10, t.mel([1, 2, 3], 12, -30)), -27, -.4, 1)]
+    if name == "named_doukas":      # a lyre, low horns and an army that isn't there any more
+        return [(sf(b, 60, t.mel(None, -12, 12)), -18, .1, .6), (sf(b, 46, t.mel([1, 2, 3], 0, -5)), -20, -.3, .5), (sf(b, 52, t.pads([2, 3], -12, 70)), -26, 0, .8), (sf(b, 116, t.hits([(0, 41, 88), (1.5, 41, 58), (2, 43, 80), (3.5, 41, 60)])), -24, .1, .5)]
     if name == "land_desert":       # strings that bend in the heat
         return [(sf(b, 104, t.run(.5, [0, None, 3, 4, None, 3, 5, None], None, 0, 58)), -21, -.35, .4), (sf(b, 69, t.mel([0], 0, -20)), -20, .15, .8), (sf(b, 75, t.mel([1], 0, -20)), -20, .2, .8), (sf(b, 42, t.mel([2], 0, -20)), -20, .1, .6), (sf(b, 116, t.hits([(0, 50, 48), (1.5, 55, 34), (2.5, 52, 40)], [1, 2])), -26, .3, .6), (sf(b, 49, t.pads(None, 0, 45, False, True)), -24, 0, .6), (syn(b, low(t, 60), a=1.2, r=1, fc=300), -25, 0, .3), (wind(b, 650), -33, 0, .2)]
     if name == "land_fire":         # low, slow, lit from underneath
@@ -285,7 +287,7 @@ def parts(name, t, b):
         (sf(b, 57, t.mel([2], 0, -5)), -20, 0, .45), (sf(b, 49, t.pads([1, 2, 3], 0, 58)), -25, 0, .5), (sf(b, 15, t.run(.5, [None, 4, None, 5, None, 3, None, 4], [1, 2, 3], 0, 60)), -27, -.45, .4), (wind(b, 350, 8), -33, 0, .2)]
 
 MISSIONS = ["followed", "runner", "rooflines", "cold", "pressure", "line", "game", "named"]
-BOSSES = ["ivy", "dax", "tinman", "vesna", "king", "keeper", "malo", "vale", "marshal", "greenwing", "thorn", "warden"]
+BOSSES = ["ivy", "dax", "tinman", "vesna", "king", "keeper", "malo", "vale", "marshal", "greenwing", "thorn", "warden", "doukas"]
 LANDS = ["green", "desert", "fire", "ice", "glass", "airless"]
 CITIES = ["river", "crater", "dome", "spire", "fort", "island", "isles", "moon"]
 CALLS = ["boss", "offer", "done", "lost"]

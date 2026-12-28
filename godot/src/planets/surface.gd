@@ -202,9 +202,9 @@ func setup(game, o := {}):
 		gsite = site.duplicate()
 		gsite.kind = "lair"
 		gsite.lair = str(contract.named)
-	if site.has("plan"):
+	if site.has("canyon"):
 		gsite = site.duplicate()
-		gsite.kind = str(site.plan)            # a place with ground of its own (canyon_gen.gd)
+		gsite.kind = "canyon"                  # a place with ground of its own (canyon_gen.gd)
 		gsite.after = g.haunts.beaten(str(site.get("home", "")))
 	map = Gen.generate(Gen.wild_plans().as_left(gsite, g.get("story")))
 	map.seed = int(site.seed)

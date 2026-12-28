@@ -1,5 +1,5 @@
 extends RefCounted
-## The ground beside a canyon (tools/content.py SITES, `plan` "canyon"): open
+## The ground beside a canyon (tools/content.py SITES, `canyon`): open
 ## country with a hole cut in it, tile for tile where canyon.py says its edge
 ## runs. surface_gen.gd calls plan(), levels() and content(); canyon.gd draws
 ## what is in the hole. Facts for the scene: m.canyon (which), m.rim (level).

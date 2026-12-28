@@ -12766,6 +12766,13 @@
    "hint": "Beat this boss."
   },
   {
+   "key": "thr_boss_doukas",
+   "cat": "threats",
+   "title": "Theron Doukas",
+   "text": "A general whose war ended without him. He holds a cliff road from a chariot, and his spear comes back when he throws it.",
+   "hint": "Beat this boss."
+  },
+  {
    "key": "thr_boss_king",
    "cat": "threats",
    "title": "The Crownless King",
@@ -13300,7 +13307,6 @@
    "key": "kettle",
    "story": true,
    "home": "doukas",
-   "plan": "canyon",
    "canyon": "kettle",
    "name": "The Kettle",
    "body": "steadfast",
