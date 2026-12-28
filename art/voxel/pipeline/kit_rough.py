@@ -445,16 +445,17 @@ def _feature(m, kind, rnd):
 
 
 def _wear(m, rnd):
-    """A few fine scratches on a tile built in fine cells: one shade off."""
+    """A few fine scratches on a tile built in fine cells, a shade paler: a dark
+    one is black in some halls' colours, and the same on every tile."""
     h = m.heights()
     top = int(np.median(h[h > 0]))
-    for _ in range(rnd.randint(1, 3)):
+    for _ in range(rnd.randint(1, 2)):
         i, j, n = rnd.randrange(4, m.sx - 12), rnd.randrange(4, m.sy - 8), rnd.randint(3, 7)
-        lean, dark = rnd.choice((0, 0.5, -0.5)), rnd.random() < 0.6
+        lean = rnd.choice((0, 0.5, -0.5))
         for k in range(n):
             a, b = i + k, int(j + k * lean)
             if h[a, b] == top and int(m.g[a, b, top - 1]) not in KEEP:
-                m.g[a, b, top - 1] = _tone(m.g[a, b, top - 1], dark)
+                m.g[a, b, top - 1] = _tone(m.g[a, b, top - 1], False)
 
 
 def floor_tile(build, seed=1, feature=None, plates=0, chip=0.0, bump=0.0, dapple=0.03, grit=0.0006, light=0.1, matte=True):
