@@ -2,6 +2,33 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.392.1 (2026-12-28)
+
+- The Oruun Quarter at Crossroads is rebuilt in finer blocks: homes with scaled roofs and planked doors, a stocked kitchen, tools on the workshop wall, and flowers on the pool of the Great Chime. The same pieces look finer aboard the Fermata too.
+
+## v0.392.0 (2026-12-28)
+
+- Light, medium and heavy armour now move differently: quick springy steps, an even run, or long pounding strides that shake the floor a little. Slides follow suit. Speeds are the same as before.
+- Space contracts are built for the new moves: low cover to vault, slide between and duck behind along every way through stations, offices, bunkers, hideouts and outposts
+- Second ways into rooms that were dead ends, so you can go round behind whoever holds the door
+- Doors you can kick in stand first where somebody is behind them
+- You can shoot over and vault tables, benches and fuel carts
+- Fixed: a badly hurt enemy whose magazine ran dry at the same moment forgot to fall back
+- Your crew and your pets get along at home: they stroke them, fill their bowls, roll them a ball and call them over.
+- Cats lie on laps, dogs lie at people's feet, and each has a favourite among the crew.
+- Your crew talk about your cat and dog by name.
+- Shops in most stations have a bigger floor, with more room to walk between the goods.
+- The camera leans in when you stop to look at something in a station shop, and stays put when you just walk past.
+- On a phone the item's card moves aside, so you can see what you are buying.
+- The bigger shops are furnished for their trade, with rugs, workbenches, racks, seats, plants and people at work, and there are stalls, benches and trees beside them.
+- Vault: sprint at a low crate, wall or bench and you go over it without stopping. Or press the slide key right in front of one.
+- Snap to cover: slide into a crate or a wall in a fight and you stay tucked in behind it. Behind something low, shots from the far side hit it instead of you. Aim or shoot to come up over it, or to lean out round a corner, and let go to drop back.
+- New low cover in mission sites, made for each kind of place: sandbags in bunkers, white transit cases in company facilities, timber and ore boxes in caves.
+- Loader factory: the assembly lines run now. Vault over them, hide behind the loaders riding along, or stop the belts at the console.
+- Cave hideouts: ore carts roll on rails. Shove one to knock down whoever stands in its way, or walk along behind it.
+- Bunkers: the first gun nest now guards open ground with rows of sandbags to vault from one to the next, and its sides are open.
+- Company offices: rows of low desks to vault, some with glass on top that shatters when it is shot.
+
 ## v0.391.0 (2026-12-27)
 
 - Grass, reeds and flowers on every planet now stay down, short grass too, where someone has been: a faint trail when you walk, a clear one when you run, a clearer one when you slide. Animals and people leave them too.
