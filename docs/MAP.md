@@ -194,6 +194,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `suits` + `stealth` + `stealth_gear` + `stealth_fighters` (the stealth suits: base, the big pieces of each, the human fighters)
 - `regional_suits` (the five sets sold in one region each)
 - `giant_suits` (armour made from the giants' parts, a set a giant)
+- `greek_suits` (the Hoplite and the Strategos: ancient Greek armour)
 - `ray_colours` (the Storm ray's armour again in grey stone and near-black)
 - `suit_designs` (armour; the second file holds the sets drawn whole, one function per helmet, body and shoulder)
 - `pack_styles` (backpacks: a style per kind of armour, three sizes)
