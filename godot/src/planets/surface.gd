@@ -40,6 +40,7 @@ const Discs := preload("res://src/core/discs.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
 	"walk": preload("res://src/planets/giants/hill_walk.gd"), "stand": preload("res://src/planets/giants/old_stand.gd")}      # a story's own, or a home's (hunt.scene)
+const Canyon := preload("res://src/planets/canyon.gd")
 const MineBridge := preload("res://src/planets/mine_bridge.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const Daylight := preload("res://src/planets/daylight.gd")
@@ -132,6 +133,7 @@ var depth = null                  # cast shadows and what moves: city streets (c
 var flora = null                  # what grows here (flora.gd)
 var duel_zoom := 1.0
 var meadow = null                 # a field of flowers in the wind (meadow.gd)
+var canyon = null                 # the drop beside the ground, and all that is in it (canyon.gd)
 var span = null                   # the Kettle Bridge (mine_bridge.gd)
 var giant = null                  # a giant beast's hunt (giants/giant_hunt.gd)
 var survey = null                 # a field survey's marks (survey.gd)
@@ -299,6 +301,9 @@ func setup(game, o := {}):
 	if str(contract.get("type", "")) == "survey":
 		survey = Survey.new(self)
 	vox.view_tan = tan(deg_to_rad(view_deg))
+	if map.has("canyon"):
+		canyon = Canyon.new(self)
+		low.add_child(canyon)
 	if str(map.kind) == "span":
 		span = MineBridge.new(self, low)
 	duel.setup()
@@ -1662,6 +1667,8 @@ func _process(dt: float):
 		meadow.step()
 	if giant != null:
 		giant.step(dt)
+	if canyon != null:
+		canyon.step(dt)
 	if span != null:
 		span.step(dt)
 	if not calm:
@@ -1720,10 +1727,12 @@ func _process(dt: float):
 		focus = ent.city_focus(self, focus)
 	if giant != null and pfly == null:
 		focus = giant.focus(focus)
+	elif canyon != null and pfly == null:
+		focus = canyon.focus(focus)
 	focus = duel.frame(focus)
 	cam = cam.lerp(focus, minf(1.0, dt * cam_rate)) if dt > 0.0 else focus
 	duel_zoom = move_toward(duel_zoom, duel.wide(), dt * 0.4) if dt > 0.0 else duel.wide()
-	world.scale = Vector2(zoom, zoom * sy) * (pfly.zoom_k() if pfly != null else 1.0) * (ent.city_zoom(self) if ent != null else 1.0) * (giant.zoom() if giant != null else 1.0) * duel_zoom
+	world.scale = Vector2(zoom, zoom * sy) * (pfly.zoom_k() if pfly != null else 1.0) * (ent.city_zoom(self) if ent != null else 1.0) * (giant.zoom() if giant != null else canyon.zoom() if canyon != null else 1.0) * duel_zoom
 	var half := vs / world.scale * 0.5
 	ridge_y = -(Gen.BASE_H + Gen.MAX_LV * Gen.LEVEL_H) * Gen.VOX * vt
 	var x0 := float(Gen.EDGE) * T + half.x

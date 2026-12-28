@@ -13297,10 +13297,11 @@
    "desc": "The oldest wood on Terra. Three crews have come here to cut it, and three have walked out."
   },
   {
-   "key": "kettle_bridge",
+   "key": "kettle",
    "story": true,
-   "plan": "span",
-   "name": "The Kettle Bridge",
+   "plan": "canyon",
+   "canyon": "kettle",
+   "name": "The Kettle",
    "body": "steadfast",
    "planet": "steadfast",
    "kind": "camp",
@@ -13314,7 +13315,7 @@
    "ore": 0,
    "foe": "bandit",
    "faction": "",
-   "desc": "One stone bridge over a canyon the miners of Steadfast call the Kettle, for the mist that never stops coming off it. Farside Mine is on the other end."
+   "desc": "The deepest canyon on Steadfast. The miners call it the Kettle, for the mist that never stops coming off the river."
   }
  ],
  "MOONS": [

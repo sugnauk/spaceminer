@@ -59,6 +59,10 @@ const LANDS := {
 		"trees": [["vx_fl_yucca", 5], ["vx_fl_dead", 3], ["vx_fl_cactus_v2", 2]], "tree": 0.03,
 		"under": [["thorn", 5], ["tallgrass", 3], ["agave", 2]], "bush": 0.07, "cover": ["c_dry", "c_dry_v2", "c_twigs", "c_twigs_v2"], "low": 0.24,
 		"herds": [["lizard", 5, 2], ["woolback", 1, 3]], "birds": 0, "air": [], "look": {"rock_tint": Color(1.35, 0.82, 0.6), "ranges": Color(0.62, 0.36, 0.24)}},
+	"redrock": {"name": "Red canyon", "pal": {"ter_sand": "#b0653c", "ter_dirt": "#a4583c", "ter_dirt2": "#8f4a38", "ter_gravel": "#c98a5c", "ter_path": "#c08560", "leaf1": "#56693a", "leaf2": "#45562f", "leaf3": "#7f8c4c", "ter_grass1": "#66753c", "ter_grass3": "#54623a", "ter_tip": "#93994e", "ter_flower": "#e0b050"},
+		"trees": [["vx_ter_tree_1_v2", 5], ["vx_ter_tree_0_v2", 3], ["vx_fl_dead", 1]], "tree": 0.10,
+		"under": [["tallgrass", 4], ["heath", 2], ["stump", 1]], "bush": 0.06, "cover": ["c_dry", "c_twigs", "c_moss"], "low": 0.2,
+		"herds": [["hopper_v2", 3, 2]], "birds": 0, "air": [], "look": {"rock_tint": Color(1.35, 0.82, 0.6), "ranges": Color(0.62, 0.36, 0.24)}},
 	"ironwood": {"name": "Ironwood scrub", "pal": {"ter_sand": "#8c7a68", "ter_dirt": "#6e5a4c", "ter_dirt2": "#54443c", "ter_gravel": "#a09488", "leaf1": "#4e7c74", "leaf2": "#3c6260", "leaf3": "#86b0a0", "ter_flower": "#e09040"},
 		"trees": [["vx_fl_ironwood", 6], ["vx_fl_dead", 1]], "tree": 0.08,
 		"under": [["tubes_v2", 3], ["thorn", 3], ["agave", 2], ["lichen", 2]], "bush": 0.08, "cover": ["c_dry", "c_buttons", "c_twigs", "c_moss"], "low": 0.24,
@@ -114,7 +118,7 @@ const BY_TYPE := {
 const AIRLESS := ["barrens", "hollows"]
 ## Hand-placed sites (content.json) and the home capital keep their look.
 const FIXED := {"greenfall": "meadow", "redcut": "savanna", "hollow_fall": "woodland", "drywell": "barrens", "glassfield": "hollows", "city_terra": "meadow", "choir_fall": "jungle",
-	"jackdaw_landing": "ashland", "quittance": "badlands", "cold_shaft": "tundra", "stormbreak": "taiga", "high_den": "snowfield", "stillwater": "snowfield", "gravelock_ice": "snowfield", "singing_relay": "desert", "peg_nine": "meadow", "barrow_hill": "meadow", "old_stand": "woodland", "kettle_bridge": "ironwood"}
+	"jackdaw_landing": "ashland", "quittance": "badlands", "cold_shaft": "tundra", "stormbreak": "taiga", "high_den": "snowfield", "stillwater": "snowfield", "gravelock_ice": "snowfield", "singing_relay": "desert", "peg_nine": "meadow", "barrow_hill": "meadow", "old_stand": "woodland", "kettle": "redrock"}
 
 static var pals := {}
 
