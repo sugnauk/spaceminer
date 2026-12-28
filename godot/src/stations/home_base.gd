@@ -22,7 +22,7 @@ extends Node2D
 ##                 crafting bench (v0.26: mods, weapons, munitions)
 ##   trophy room   achievements, kill tallies and contracts on pedestals
 ##   mission ops   holo map table: the mission board and the galaxy map
-##   firing range  shoot pop-up targets with your own gun (F or click)
+##   firing range  the way into the shooting course (training_range.gd)
 ##   hire hall     crew and parked vehicles for your wing
 ##   hydroponics   pick the food packs the garden grows; cook at the galley
 ##   quarters      rest in your bunk, change at the mirror
@@ -103,8 +103,6 @@ const SLOT_COLS := {48: "#e0823a", 49: "#3a8fd8", 50: "#d9a522", 51: "#c8303a", 
 const BAY_SLOTS := [54, 63]
 const PAINT_SLOT := 57          # v0.181 the ship in the paint bay's booth, in its paint
 const BAY_SCALE := {"S": 1.2, "M": 1.5, "L": 1.9, "XL": 2.2}
-const BULLET_SPEED := 900.0
-const TARGET_DOWN := 1.4
 
 var g
 var opts := {}
@@ -138,8 +136,6 @@ var stations: Array = []        # {kind, p, room, label, i}
 var lamps: Array = []
 var moves := RoomMoves.new()     # machines and furniture that move
 var npcs: Array = []            # {p, face, t, model, slot}, or a robot: {p, face, t, bot, busy} (service_bots.gd)
-var targets: Array = []         # {p, down, room}
-var bullets: Array = []
 var sparks: Array = []
 var bays: Array = []            # {room, hull, p, scale, slot}
 var trophy_spots: Array = []    # {room, p, i}
@@ -180,10 +176,8 @@ var lift_t := 0.0
 const ARRIVE_T := 3.2
 const LAUNCH_T := 3.6
 const LIFT_H := 260.0           # how high a hull climbs out of its bay
-var range_score := 0
 var buddy
 var rng := RandomNumberGenerator.new()
-var aim := Vector2.RIGHT
 ## v0.175 hub base: the round hub, its holo mission table (centre, room
 ## space) and the galaxy it shows.
 var hub := false
@@ -338,6 +332,11 @@ func setup(game, o := {}):
 			player.face = -PI * 0.5
 			if bool(o.get("arrive", false)) and not g.smoke:
 				arrive = 0.0
+	if bool(o.get("at_range", false)):       # back from the course (exchange_dock.gd back_in)
+		for x in stations:
+			if str(x.kind) == "range":
+				player.p = x.p + Vector2(0, 0.8 * T)
+				player.face = -PI * 0.5
 	var args := OS.get_cmdline_user_args()
 	var ri := args.find("--bw-room")
 	if ri >= 0 and ri + 1 < args.size():
@@ -918,10 +917,9 @@ func step_gallery(dt: float):
 			if float(b.bk) >= 1.0:
 				b.erase("bk")
 				g.audio.play("upgrade", Vector2.ZERO)
-	if not in_range():
-		for sp in sparks:
-			sp.t = float(sp.t) - dt
-		sparks = sparks.filter(func(sp): return float(sp.t) > 0.0)
+	for sp in sparks:
+		sp.t = float(sp.t) - dt
+	sparks = sparks.filter(func(sp): return float(sp.t) > 0.0)
 	if gantry != Vector3.ZERO:
 		if want == trolley_x:
 			want = lerpf(gantry.x, gantry.y, 0.5 + 0.5 * sin(t * 0.07))
@@ -1585,10 +1583,10 @@ func build_room(r: Dictionary, berth: Dictionary):
 			for yy in [1.6, 4.0, 6.4]:
 				add_prop("vx_int_cover_barricade", at(r, 4.6, yy), FLOOR_SLOT, PI * 0.5, Vector2(12, 34))
 			add_prop("vx_int_terminal", at(r, 1.5, 1.0), rs, 0.0, Vector2(12, 10))
-			add_station("range", at(r, 1.5, 1.9), r, "Range: scores")
+			add_station("range", at(r, 1.5, 1.9), r, "Firing range")
 			for yy in [1.5, 3.2, 4.8, 6.4]:
 				for xx in [w - 6.0, w - 9.5]:
-					targets.append({"p": at(r, xx + (0.6 if int(yy * 10.0) % 2 == 0 else 0.0), yy), "down": 0.0, "room": int(r.id)})
+					add_prop("vx_fs_target", at(r, xx + (0.6 if int(yy * 10.0) % 2 == 0 else 0.0), yy), FLOOR_SLOT, PI * 0.5, Vector2(6, 12))
 		"hangar_s", "hangar_m", "hangar_l", "hangar_xl":
 			var cls := str(Home.MODULES[str(r.key)].bay)
 			var cpos := at(r, float(w) * 0.5, float(h) * 0.5)
@@ -1711,9 +1709,8 @@ func _process(dt: float):
 	# hold thrust in the pilot seat to launch (controls audit)
 	if g.controls.seat_launch(dt, bool(player.seated) and not leaving and modal == null and not busy and arrive < 0.0 and launch < 0.0):
 		start_launch()
-	step_range(dt)
 	update_near()
-	hover = pointed() if not g.smoke and not g.touch and modal == null and not in_range() and not in_ship() and g.controls.shown_device() != "pad" else null
+	hover = pointed() if not g.smoke and not g.touch and modal == null and not in_ship() and g.controls.shown_device() != "pad" else null
 	var vs := get_viewport_rect().size
 	var sy := cos(deg_to_rad(VIEW_DEG))
 	var vt := tan(deg_to_rad(VIEW_DEG))
@@ -1777,25 +1774,10 @@ func walk(dt: float):
 		return                    # walked up to something and opened it
 	var mv: Vector2 = skid.lead(Gait.ease_move(player, dir, dt), dt)    # v0.57 eased steps
 	player.moving = mv.length() > 0.02
-	if in_range():
-		var stick: Vector2 = g.controls.aim_vector()
-		if stick.length() > 0.2:
-			aim = stick.normalized()
-		elif g.controls.device == "pad" or g.touch:
-			if dir.length() > 0.1 and not g.touch:
-				aim = dir.normalized()
-		else:
-			var ma := mouse_room() - (player.p as Vector2)
-			if ma.length() > 4.0:
-				aim = ma.normalized()
-		player.face = aim.angle()
-		if g.ui.touch_ctrl.fire_held() and not g.controls.ui_captures_any():
-			fire()
 	if not player.moving:
 		return
 	var p: Vector2 = player.p
-	if not in_range():
-		player.face = lerp_angle(float(player.face), mv.angle(), minf(1.0, dt * 14.0))
+	player.face = lerp_angle(float(player.face), mv.angle(), minf(1.0, dt * 14.0))
 	var step: Vector2 = mv * SPEED * g.personal.speed_mult() * dt
 	if ship != null and ship.way != null:
 		step = ship.way.lead(p, step, 7.0)
@@ -1814,45 +1796,6 @@ func mouse_room() -> Vector2:
 	var m := get_viewport().get_mouse_position()
 	var q: Vector2 = (m - world.position) / world.scale
 	return q + Vector2(0, 21.0 * vox.view_tan)
-
-func in_range() -> bool:
-	return str(room_at(player.p).get("key", "")) == "range"
-
-## One shot down the range (your own gun's rate and spread).
-func fire() -> bool:
-	if float(player.cool) > 0.0:
-		return false
-	var gs: Dictionary = g.personal.gun_stats(g.personal.gun())
-	player.cool = 1.0 / float(gs.rate)
-	for k in range(int(gs.pellets)):
-		var a := aim.angle() + rng.randf_range(-float(gs.spread), float(gs.spread))
-		bullets.append({"p": (player.p as Vector2) + aim * 12.0, "v": Vector2.from_angle(a) * BULLET_SPEED, "life": float(gs.range) / BULLET_SPEED})
-	g.audio.play("pulse", Vector2.ZERO, -8.0)
-	return true
-
-func step_range(dt: float):
-	player.cool = maxf(0.0, float(player.cool) - dt)
-	for tg in targets:
-		tg.down = maxf(0.0, float(tg.down) - dt)
-	for b in bullets:
-		b.life = float(b.life) - dt
-		var np: Vector2 = b.p + b.v * dt
-		if not floor_at(np):
-			b.life = 0.0
-		for tg in targets:
-			if float(tg.down) <= 0.0 and (tg.p as Vector2).distance_to(np) < 11.0:
-				tg.down = TARGET_DOWN
-				b.life = 0.0
-				range_score += 1
-				g.home.st().range_hits = int(g.home.st().range_hits) + 1
-				g.home.st().range_best = maxi(int(g.home.st().range_best), range_score)
-				sparks.append({"p": np, "t": 0.4})
-				break
-		b.p = np
-	bullets = bullets.filter(func(b): return float(b.life) > 0.0)
-	for s in sparks:
-		s.t = float(s.t) - dt
-	sparks = sparks.filter(func(s): return float(s.t) > 0.0)
 
 ## v0.178 a night in your own bed: you climb in, the room goes dark, you
 ## wake rested (healed, and this is where you wake) and get up beside it.
@@ -1924,7 +1867,7 @@ func _unhandled_input(e: InputEvent):
 		get_viewport().set_input_as_handled()
 	elif g.controls.hit(e, "shop_terminal") and open_terminal():
 		get_viewport().set_input_as_handled()
-	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not in_range():
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		var s = pointed()
 		if s != null and not bool(player.seated):
 			if not reach.go(s):
@@ -2056,7 +1999,10 @@ func interact():
 		"exhibit":
 			open_modal(MuseumUI.Exhibit.new(g, self, str(s.wing)))
 		"range":
-			open_modal(Panels.RangeDesk.new(g, self))
+			if g.guided.step() == "range":
+				g.home.enter_range()
+			else:
+				open_modal(Panels.RangeDesk.new(g, self))
 		"ore":
 			open_modal(Panels.Ore.new(g, self))
 		"utility":
@@ -2402,12 +2348,6 @@ func draw_room(v):
 	draw_decor(v)
 	if decor_ui != null:
 		decor_ui.draw(v)
-	# range targets
-	for tg in targets:
-		if float(tg.down) <= 0.0 and visible_at(tg.p, 30.0):
-			v.put("vx_chr_guard_idle", tg.p, PI, 1.0, tint(NPC_SLOT), 0.0, tg.p.y + 0.1)
-		elif float(tg.down) > TARGET_DOWN - 0.15:
-			v.put("vx_chr_guard_idle", tg.p, PI, 1.0, Color(float(NPC_SLOT) / 255.0, 0, 1.0, 1), 0.0, tg.p.y + 0.1)
 	# people
 	for n in npcs:
 		if not visible_at(n.p, 30.0):
@@ -2432,8 +2372,6 @@ func draw_room(v):
 	var pose := "idle" if not player.moving else Gait.pose(float(player.walk), true)
 	if pets != null and pose == "idle" and pets.pose() != "":
 		pose = pets.pose()
-	if in_range():
-		pose = "aim" if pose == "idle" else "aim_" + pose
 	var bz := Gait.bounce(float(player.walk), player.moving)
 	if arrive < 0.0 and launch < 0.0 and not asleep():      # aboard while landing or launching; in bed
 		var pz := bz + floor_z(player.p)
@@ -2546,7 +2484,7 @@ func draw_decor(v):
 		if visible_at(p, 40.0) and v.has_sprite(str(d.key)):
 			v.put(str(d.key), p, 0.0, 1.0, tint(int(r.slot)), depth.rise(p), p.y)
 
-## Holo map over the ops table, bullets and sparks (room space).
+## Holo map over the ops table and sparks (room space).
 func draw_fx():
 	var vt: float = vox.view_tan
 	reach.draw(fx, t)
@@ -2581,9 +2519,6 @@ func draw_fx():
 			draw_spray(ps, vt)
 	if sleep_t >= 0.0:
 		draw_sleep(vt)
-	for b in bullets:
-		var q: Vector2 = b.p - Vector2(0, 21.0 * vt)
-		fx.draw_line(q, q - (b.v as Vector2).normalized() * 10.0, Color(1.0, 0.85, 0.5), 1.2)
 	for s in sparks:
 		var q2: Vector2 = s.p - Vector2(0, 20.0 * vt)
 		fx.draw_circle(q2, 6.0 * float(s.t) / 0.4, Color(1.0, 0.8, 0.4, float(s.t) / 0.4))

@@ -702,6 +702,13 @@ func trim_crew():
 
 ## Floors, walls, cover, crates, guards and the objective for the rooms.
 func build():
+	shell()
+	if str(plan.get("theme", "")) == "lab":
+		return          # a Beam Relay chamber: its pieces are site_beam.gd's, and no one is here
+	people_and_goods()
+
+## The floor, the walls round it and the way in.
+func shell():
 	# floors (baked) and walls around them
 	if art() != null:
 		art().floors(self)              # drawn by hand (site_art.gd)
@@ -732,8 +739,8 @@ func build():
 	# airlock
 	props.append(["vx_int_bulkhead", exit_p + Vector2(0, -T * 1.2), 0.0, SITE_SLOT, 0.0, exit_p.y - T])
 	lamps.append(exit_p)
-	if str(plan.get("theme", "")) == "lab":
-		return          # a Beam Relay chamber: its pieces are site_beam.gd's, and no one is here
+
+func people_and_goods():
 	# every room: cover, junk, a lamp and its guards
 	var tier := tier_n()
 	var share := {}
@@ -4066,11 +4073,11 @@ func relight():
 ## (site_layout.gd) picks the mood: a deserted station is cold and nearly
 ## dark, a corporate facility clean and bright, a bunker low and harsh, an
 ## outpost floodlit, a cave hideout black rock under strung lanterns.
-const THEME_MOOD := {"derelict": "deserted", "facility": "facility", "bunker": "bunker", "outpost": "outpost", "cave": "cave", "lab": "atelier"}
+const THEME_MOOD := {"derelict": "deserted", "facility": "facility", "bunker": "bunker", "outpost": "outpost", "cave": "cave", "lab": "atelier", "dock": "outpost", "range": "facility"}
 ## Wall and fitting tint per theme (the rust slot): rust-brown wrecks, pale
 ## corporate panels, olive military, frontier orange-grey, dark rock.
 const THEME_TINT := {"derelict": Color("#5a4a40"), "facility": Color("#8c96a4"), "bunker": Color("#4d5238"),
-	"outpost": Color("#6e5a48"), "cave": Color("#4a3f38"), "lab": Color("#8a7a66")}
+	"outpost": Color("#6e5a48"), "cave": Color("#4a3f38"), "lab": Color("#8a7a66"), "dock": Color("#5f5f66"), "range": Color("#8a7a66")}
 
 func theme() -> String:
 	return "ship" if ship_mode else str(plan.get("theme", "derelict"))

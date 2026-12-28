@@ -18,6 +18,7 @@ const LINE := "res://src/stations/line_deck.tscn"   # aboard a station of the ol
 const CASINO := "res://src/stations/casino_deck.tscn"   # aboard the Perihelion (casino/space.gd)
 const BASE := "res://src/stations/home_base.tscn"   # your walkable home base (v0.25)
 const APPROACH_T := 2.6       # seconds the autopilot takes to bring you in
+const ART_WAIT := 1.0         # over your bay, the longest you wait for art still loading
 const AirlockSeq := preload("res://src/stations/airlock_seq.gd")
 const LiftRide := preload("res://src/stations/lift_ride.gd")
 const TramLines := preload("res://src/stations/tram_lines.gd")
@@ -684,7 +685,13 @@ func step_approach(dt: float):
 			appr = {}
 			_begin(dest, fo, "fade")
 		return
-	if path.is_empty() and float(appr.k) >= 1.0 and float(appr.t) >= APPROACH_T and loaded and (ld == null or not ld.busy()):
+	if not path.is_empty() or float(appr.k) < 1.0 or float(appr.t) < APPROACH_T:
+		return
+	# the loader also has the planet's whole belt and all you ever saw here in
+	# its queue, minutes of it in a browser: you don't hang over your bay for
+	# that. What is missing loads behind the fade, or as it is drawn
+	appr.wait = float(appr.get("wait", 0.0)) + dt
+	if (loaded and (ld == null or not ld.busy())) or float(appr.wait) >= ART_WAIT:
 		var o: Dictionary = appr.opts
 		appr = {}
 		_begin(dest, o, "fade")
@@ -808,6 +815,15 @@ func step_out():
 		node.queue_free()
 		node = null
 	g.paused = paused_before
+
+## Back in your base from its firing range (set_piece.gd leave()), in the range room.
+func back_in(o: Dictionary):
+	var b := o.duplicate()
+	for k in ["arrive", "at_bay"]:
+		b.erase(k)
+	b.at_range = true
+	last_home = true
+	_swap(BASE, b)
 
 func step_in(o: Dictionary):
 	_swap(LAIR if o.has("lair") else (MOTHER if o.has("mother") else hall_scene(o)), o)

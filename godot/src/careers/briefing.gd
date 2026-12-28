@@ -229,6 +229,7 @@ func _init(game):
 const STARTER := {
 	"repair": "One of our satellites went quiet off {place}. Fly out, park beside it and your repair drone does the rest. Nobody else is out there.",
 	"find": "We've lost a satellite off {place}, and I do mean lost. Your scanner will hear it before you see it. Then park beside it and let the drone work.",
+	"dock": "Scavengers have moved into the old loading dock off {place}, and they're holding one of our dockhands. There's a lone drone on watch. Shoot it down, go aboard, clear them out and bring our dockhand home.",
 	"haul": "A container came loose off {place}. It's drifting, nobody wants it but us, and your hold is just the right size now.",
 }
 
