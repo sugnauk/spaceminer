@@ -145,12 +145,12 @@ MOVES = {
         dict(cut=[(-4, -12, 28.4, 0, 0, 34.6)], only=["steel2", "steel", "bare_metal"], drive="once", time=1.8, ord=0.1, snd="drawer",
              keys=[[0.0], [0.3, 0, 0, 0, 0, 0, -4], [0.75, 0, 0, 0, 0, 0, -4], [1.0]])],
     # --- what hangs over the counters of shops, on stations and in cities
-    "vx_sd_hang_tile": hung((-50.5, -37.5, -24.5, -12, 0.5, 13.5, 26.5, 39, 51.5), 4.2, 20.9, 7),
-    "vx_sd_hang_timber": hung((-48, -28.5, -9.5, 9.5, 28.5, 48), 9.4, 20.9, 3, 4.1),
-    "vx_sd_hang_works": hung((-46.5, -28, -8.5, 9.5, 28.5, 47), 5.4, 17.9, 4, 3.8),
-    "vx_sd_hang_steel": hung((-40.5, -8, 8, 40.5), 4.4, 20.9, 5, 3.4),
-    "vx_sd_hang_stone": hung((-51.5, -36.5, -21, -7.5, 7.5, 22, 36, 51), 4.6, 20.9, 4, 3.9),
-    "vx_sd_hang_office": hung((-48.5, -15.5, 16.5, 49.5), 3.6, 20.9, 6),
+    "vx_sd_hang_tile": hung((-101, -75.4, -49.8, -24.2, 1.4, 27, 52.6, 78.2, 103.8), 8.6, 41.8, 7),
+    "vx_sd_hang_timber": [dict(p, only=["orange", "orange2", "fabric_oat", "fabric_oat2"]) for p in hung((-95, -57, -19, 19, 57, 95), 17.2, 41.8, 3, 4.1)],
+    "vx_sd_hang_works": hung((-94, -56.4, -18.8, 18.8, 56.4, 94), 10.6, 35.8, 4, 3.8),
+    "vx_sd_hang_steel": hung((-82, -16.8, 15.8, 81), 9.2, 41.8, 5, 3.4),
+    "vx_sd_hang_stone": hung((-102, -72.8, -43.6, -14.4, 14.8, 44, 73.2, 102.4), 13.9, 41.8, 4, 3.9),
+    "vx_sd_hang_office": hung((-97, -31.8, 33.4, 98.6), 7.8, 41.8, 6),
     "vx_cd_festoon": hung((-67, -40.5, -14, 12.5, 38.5, 65), 8, 0, 7, 2.9, top=(33, 25, 21, 21, 25, 32)),
     # --- cities and outposts
     "vx_city_foodcart": [dict(cut=[(-33, -20, 37, 33, -15.6, 43.4)], pv=(0, -16, 43), keys=sway(10, 0), drive="loop", time=3.3, ord=0.1)],

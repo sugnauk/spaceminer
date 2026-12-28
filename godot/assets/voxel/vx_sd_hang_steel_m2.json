@@ -1,11 +1,12 @@
 {
  "name": "vx_sd_hang_steel_m2",
  "voxel": 1.5,
- "w": 10,
+ "w": 20,
  "h": 6,
  "pad": 1,
- "depth": 19,
+ "depth": 38,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }
