@@ -165,6 +165,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `giant_ray_stone` (the Stone stingray: its body with and without its crust, barbed tail, plates)
 - `giant_ray_spotted` (the Spotted eagle ray: its body, whip tail, falling star)
 - `old_stand` (the Stiltwalker's wood: the wall of trunks and its gate, the loggers' crawler, saw shed, log road, lamp)
+- `canyon` (a whole canyon as one lit picture and its map; `python3 canyon.py quick x.png` to look at it), `lookout` (the round platform, beacon, columns, gate), `kettle` (the miners' carts, stove and board)
 - `giant_stilt` (the Stiltwalker: a spider of wound roots in loose parts, the boughs and leaves of its crown, the great trees of its wood)
 - `giant_stag` (the Lantern stag in loose parts: body, neck, head, legs, two antlers)
 - `stag_meadow` (the flowers of its meadow), `stag_ground` (its great trees and their crowns, the rival's antlers, its tracks and rubbed tree, clods of earth)
@@ -210,6 +211,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `alive_shot.gd` for tracks, parted and trodden grass (`plants_*`), dens and the animals out at any hour
 - `act_shot.gd` with `tackle`, `kick`, `slidein`, `door`, `quickload` for sliding into people, kicking doors in and the quick reload
 - `dead_shot.gd` for the hand-drawn deserted stations, whole or close, dark or lit
+- `canyon_shot.gd` for the Kettle from any tile, at any hour
 - `hangar_sheet.gd` for any models side by side, whole space doors and the roof door of a base
 - `way_sheet.gd` for every maker's ramp and inner doors from shut to open, `way_shot.gd` for them in a hangar, at home, on the next stand or on a landing pad
 - `inner_shot.gd` (a door between rooms in the running game, shut, moving and open; `way_sheet.gd ... ways` has them all on a plain floor)
@@ -560,6 +562,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - giant_hunt → `scene.giant` (one hunt on the ground: signs, bait, tries, camp and Hedda, pits)
 - lookouts → `scene.giant.lookouts` (the small animals round each giant, which feel its blows coming: lizards, lopers, waddlers, jellies, crabs, birds)
 - old_stand → `scene.giant` (the Stiltwalker's home on Terra: loggers, their dog, camp and crawler; afterwards the log road and saw shed)
+- kettle → `scene.kettle` (the cliff top and the lookout where Theron Doukas lives: the miners and their carts, his woolbacks at work afterwards)
+- canyon_gen, canyon (the ground beside a canyon with the platform over it; the canyon itself, drawn from a ready picture with moving water and mist)
 - wild_giant → `scene.giant.loose` (one nobody sent you to, before you shoot it)
 - great_worm (its moves)
 - worm_body (how its parts are strung)
