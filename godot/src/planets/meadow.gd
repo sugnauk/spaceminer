@@ -285,7 +285,7 @@ func _lay():
 	var n := 0
 	for e in sc.map.meadow:
 		n += 1
-		if place != "" and sc.giant != null and sc.giant.covered(e[1]):
+		if sc.giant != null and (place != "" or sc.giant.homely) and sc.giant.covered(e[1]):
 			continue
 		if thin and n % 5 < 2 and (str(e[0]).begins_with(PRE + "tuft") or place in ["worm", "stone"]):
 			continue

@@ -441,6 +441,19 @@ static func _pinned(m: Dictionary, _k: int, x: int) -> bool:
 
 # --------------------------------------------------------------- content
 
+## A road across a giant's field (m.field): `line` is places on it, 0..1.
+static func _road(m: Dictionary, line: Array):
+	var f := Rect2(m.field)
+	for y in range(m.field.position.y, m.field.end.y):
+		for x in range(m.field.position.x, m.field.end.x):
+			var p := Vector2(x, y) + Vector2(0.5, 0.5)
+			for k in range(line.size() - 1):
+				var a := f.position + f.size * Vector2(line[k][0], line[k][1])
+				var b := f.position + f.size * Vector2(line[k + 1][0], line[k + 1][1])
+				if Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) < 1.25 and m.surf[idx(x, y)] == SURF_GROUND:
+					m.surf[idx(x, y)] = SURF_PATH
+					m.road.append(Vector2i(x, y))
+
 static func _fill_surf(m: Dictionary, r: Rect2i, s: int):
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
@@ -509,7 +522,9 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 			wild_depth().camp(m, rng)
 			_story_props(m, site, Vector2((m.camp as Rect2i).get_center()) * T)
 		"den":
-			pass
+			m.road = []
+			for l in site.get("roads", []):
+				_road(m, l)
 		"settlement", "gorge", "fortress", "fallen":
 			field_gen().content(m, site, rng)
 		"lair":

@@ -168,6 +168,7 @@ static func crater(o: Dictionary) -> Vector3:
 ##   lost     {"c0": claw cracked, "p0".."p4": slab gone}
 ##   tuck     it lies in the lava: no legs, no claws
 ##   gild     {"c0", "c1", "back", "eyes": how strongly it glows gold}
+##   cold     long dead: only with tuck and shut, and nothing lost
 ##   flash, heat {"c0": 0..1}; ground (Callable); order
 static func draw(v, o: Dictionary):
 	var eye := Vector3(0, v.view_tan, 1).normalized()
@@ -180,7 +181,7 @@ static func draw(v, o: Dictionary):
 	var gild: Dictionary = o.get("gild", {})
 	var put := func(what: String, p: Vector3, b: Basis, pivot: Vector3, ord: float, s := 1.0, hot := 0.0, upto := INF):
 		v.gild = float(gild.get("eyes" if what.begins_with("stalk") else "back" if what.begins_with("cone") else "c" + what[-1 if not what.ends_with("_x") else -3] if what.begins_with("hand") or what.begins_with("finger") else "", 0.0))
-		v.put_limb(N + what, p, b, pivot, s * BIG, maxf(fl, hot), ord, low.call(Vector2(p.x, p.y)), upto)
+		v.put_limb(N + ("cold_" if o.has("cold") else "") + what, p, b, pivot, s * BIG, maxf(fl, hot), ord, low.call(Vector2(p.x, p.y)), upto)
 	if not o.get("tuck", false):                           # all of that is under the lava
 		put.call("belly", point(o, Vector3(-2, 0, -12)), way, Vector3(0, 0, 22), mid - 0.6)
 		for i in range(LEGS):

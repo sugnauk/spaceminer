@@ -201,6 +201,9 @@ func setup(game, o := {}):
 		if str(contract.hunt.get("scene", "")) == "stand":
 			gsite.clear = HuntScenes.stand.clear(contract.hunt)
 			gsite.yard = HuntScenes.stand.YARD
+		elif str(contract.hunt.get("scene", "")) == "den" and gsite.den_of == "":
+			gsite.clear = HuntScenes.den.clear(contract.hunt)
+			gsite.roads = HuntScenes.den.roads(contract.hunt)
 	if FieldJobs.wants(self):
 		gsite = FieldJobs.ground_for(self)      # a settlement or a gorge road, for this contract alone
 		site = site.duplicate()

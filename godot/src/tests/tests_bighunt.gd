@@ -207,18 +207,18 @@ func test_stray_roll():
 	ok(b.stray_for(s).is_empty(), "nothing turns up by itself in tests")
 	b.auto = true
 	g.S.play_time = 5000.0
+	# every giant has a home of its own now (haunts.gd), and is met nowhere else: a kind without one would be
+	var free: Array = Giants.KINDS.keys().filter(func(k): return not (([k] + (Giants.KINDS[k].get("forms", {}) as Dictionary).values()).any(func(f): return g.haunts.HOMES.has(f))))
 	var got := 0
-	var twice := true
 	for i in range(400):
 		b.st().stray = {}
 		b.st().last = -Hunts.APART * 9.0
 		b.st().rolled = {}
-		var m: Dictionary = b.stray_for(s)
-		if not m.is_empty():
-			got += 1
-			twice = twice and str(b.stray_for(s).id) == str(m.id)
-	ok(got > 15 and got < 80, "a wild landing in the right country now and then meets one (%d of 400)" % got)
-	ok(twice, "the same one, if you come back to it")
+		got += int(not b.stray_for(s).is_empty())
+	ok(free.is_empty() and got == 0 and g.sites.all().all(func(q): return b.kinds_at(q).is_empty()), "no giant is met by chance once they all live somewhere (%d of 400, %s)" % [got, str(free)])
+	b.st().stray = {}
+	var m: Dictionary = b.put_stray(s, "ray")
+	ok(not m.is_empty() and str(b.stray_for(s).id) == str(m.id), "put one there, and it is the same one if you come back to it")
 	b.st().stray = {}
 	b.st().rolled = {}
 	b.st().last = 4900.0
