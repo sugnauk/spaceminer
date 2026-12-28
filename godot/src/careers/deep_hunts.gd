@@ -127,9 +127,9 @@ const BEASTS := {
 		"hello": ["Hedda. There's a yard where they used to cut up warships, pilot. The breakers left in a hurry. One of the hulls had moved in the night, they said, and the next night it moved again. I've seen a picture. The hull has legs."],
 		"found": ["Another breakers' yard has lost a ship. Not sold, not stolen. Walked. Bring the big one.",
 			"There are drag marks across a yard out there, and a hull at the end of them that nobody parked. You know what's in it."],
-		"take": "It's soft at the back, that's why it wears a ship. There are holes burned in the deck, and it bulges out of them. Its claws always face you and its sides never do, so go round. If it ever comes out, mind your own ship. It'll be house hunting.",
+		"take": "It's soft at the back, that's why it wears a ship. There are holes burned in the deck, and it bulges out of them. Its claws always face you and its sides never do, so go round. And mind your own ship. It's outgrowing that one, and it'll be house hunting.",
 		"back": "It let go of you, then. It'll have settled back in by the time you return. They're very fond of a good hull.",
-		"done": "It was crawling back to it? To that old wreck? Well. I've known people like that. The breakers want to know if they can have their ship back."},
+		"done": "It pulled the door shut behind it? To the very end? Well. I've known people like that. The breakers want to know if they can have their ship back."},
 }
 
 const NAMES := {"moon": "Moon worm", "nebula": "Nebula leviathan", "ring": "Ring eel", "storm": "Storm cloud ray", "hole": "Black hole nautilus", "sun": "Sunwing", "grave": "Ship eater", "wound": "Moon drinker", "ram": "Old Ram", "squat": "Squatter"}

@@ -239,7 +239,9 @@ func _begin(q: String):
 			w.pools = w.pools.map(func(_k): return 0.0)
 		elif beast == "squat":
 			w.begin()
-			_bare(w)
+			w.p = 2
+			w.torn = true
+			w.put_down(Vector2(-60, -200), 0.5, 0.0)
 			w.pools = w.pools.map(func(_k): return 0.0)
 		w._die()
 		g.deep.auto = true
@@ -280,8 +282,8 @@ func _begin(q: String):
 			for i in range(w.p):
 				for c in w.SETS[i]:
 					w.pools[c] = 0.0
-			if beast == "squat" and w.p == 2 and not w.naked:
-				_bare(w)
+			if beast == "squat" and w.p == 2 and what != "reel":
+				w.torn = true
 		elif beast == "chain":
 			for c in range(w.p * 2):
 				w.pools[c] = 0.0
@@ -329,11 +331,7 @@ func _begin(q: String):
 			w.fill = 1.0 if what == "flood" else [0.45, 0.6, 0.7][w.p]
 			g.S.player = g.deep.AT + Vector2(120, 360)
 		elif beast == "squat":
-			if not w.naked:
-				w.put_down(Vector2(-60, -200), 0.5, 0.0)
-			else:
-				w.at = Vector2(60, -220)
-				w.yaw = 1.1
+			w.put_down(Vector2(-60, -200), 0.5, 0.0)
 			g.S.player = g.deep.AT + (Vector2(-160, 330) if what in ["hide", "swing"] else Vector2(420, 260))
 			g.S.facing = PI
 			g.zoom = 0.62
@@ -352,15 +350,6 @@ func _begin(q: String):
 			else:
 				w.body.lay(range(30).map(func(i): return Vector3(1500.0 + i * 90.0, 900.0, -100)))
 		w.start(what, 1.0)
-		w.seq = ["bite"] if beast == "moon" else ["flat"] if beast == "ring" else ["rest"] if beast == "storm" else ["fill"] if beast == "hole" else ["bask"] if beast == "sun" else ["gulp"] if beast == "grave" else ["drink"] if beast == "wound" else ["draw"] if beast == "chain" else ["spent"] if beast == "ram" else ["hide"] if beast == "squat" and w.p < 2 else ["try"] if beast == "squat" else ["flop"]
+		w.seq = ["bite"] if beast == "moon" else ["flat"] if beast == "ring" else ["rest"] if beast == "storm" else ["fill"] if beast == "hole" else ["bask"] if beast == "sun" else ["gulp"] if beast == "grave" else ["drink"] if beast == "wound" else ["draw"] if beast == "chain" else ["spent"] if beast == "ram" else ["hide"] if beast == "squat" else ["flop"]
 		w.si = 0
 	cur = [what, sec]
-
-## The Squatter with its ship already on the frame.
-func _bare(w):
-	w.husk = {"mouth": Vector2(-250, -250), "way": 0.35, "z": w.FLOOR + 40.0, "roll": 0.5, "v": 0.0, "down": true}
-	w.naked = true
-	w.pull = 0.0
-	w.pull_to = 0.0
-	w.p = 2
-	w.goals.fall = "try"

@@ -271,8 +271,8 @@ func _squat(v, o: Vector2, pose: String, face: float):
 	var claws := [[p.call(Vector3(284, 146, -14)), w * Vector3(1, -0.10, -0.04).normalized(), w.z, 0.75], [p.call(Vector3(268, -128, -26)), w * Vector3(1, 0.14, -0.08).normalized(), w.z, 0.65]]
 	if pose == "hide":
 		claws = [[p.call(Vector3(236, 122, -14)), w * Vector3(0.06, -1, 0).normalized(), w.x, 0.0], [p.call(Vector3(196, -92, -30)), w * Vector3(0.75, 0.65, -0.1).normalized(), w.z, 0.0]]
-	Squat.draw(v, {"at": at, "way": w, "hull": [mouth, w] if pose != "bare" else [], "in": pose == "hide", "tail": Squat.tail(at, w, 0.5, 0.0) if pose == "bare" else [], "feet": feet, "claws": claws,
-		"spots": [1, 0, 0, 1, 1, 1], "swell": 1.0 - 0.6 * out, "hot": [0, 0, 0, 0, 0, 0], "feel": [Squat.feeler(at, w, 1.0, 0.4), Squat.feeler(at, w, -1.0, -0.3)], "shut": 1.0 - out})
+	Squat.draw(v, {"at": at, "way": w, "hull": [mouth, w], "in": pose == "hide", "feet": feet, "claws": claws,
+		"spots": [2, 2, 2, 2, 1, 1] if pose == "torn" else [1, 0, 0, 1, -1, -1], "swell": 1.0 - 0.6 * out, "hot": [0, 0, 0, 0, 0, 0], "feel": [Squat.feeler(at, w, 1.0, 0.4), Squat.feeler(at, w, -1.0, -0.3)], "shut": 1.0 - out})
 
 func _chain(v, o: Vector2, pose: String):
 	if pose == "parts":

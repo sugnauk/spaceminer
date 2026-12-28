@@ -2,12 +2,12 @@
 a hermit crab as long as two big ships, that wears a gutted warship for a shell.
 
     hull_0..3  the ship, cut across, from the torn end it looks out of to its engines
+    lip        the upper half of its mouth, over what comes out of it
     rim        the plates bent up round a hole in it
     turret     one of the ship's old guns
     flesh_0..1 its soft back in a hole burned through the plating; flesh_<n>_g lit
                from inside (open), flesh_<n>_x burst
-    collar     where its back runs in under its shield; ab_0..3 its back itself, from
-               there to the hooks at its end (ab_0, ab_1 also _g and _x)
+    collar     the rings of its shell between its shield and the ship's mouth
     shield     its head and shoulders; stalk an eye; palp, cord its mouth and feelers
     thigh, shin, toe     a walking leg
     arm, wrist, hand, finger     its big claw; the same with an s in front, the small one
@@ -388,46 +388,27 @@ def flesh(k=0, state=0):
     return m
 
 
-# along its back from the collar: how long, half as wide and half as tall at both ends
-AB = ((66, 46, 40, 47, 41), (62, 47, 41, 38, 33), (56, 38, 33, 25, 22), (50, 25, 22, 9, 9))
-LAP = 12
-
-
-def back(i, state=0):
-    """A length of its bare back, x 0 at its front end, running behind it (to -L)."""
-    L, w0, t0, w1, t1 = AB[i]
-    m = Part((-L - 6, -w0 - 8, -t0 - 7), (LAP, w0 + 8, t0 + 8))
-    u = np.clip(-m.X / L, 0, 1)
-    n = m.noise(12, 140 + i, 2)
-    ring = np.abs(np.sin(m.X * math.pi / 15.5))
-    end = np.sqrt(np.clip(1 - np.clip((-m.X - L + 8) / 14.0, 0, 1) ** 2, 0, 1)) * np.sqrt(np.clip(1 - np.clip(m.X / LAP, 0, 1) ** 2 * 0.5, 0, 1))
-    w, t = (w0 + (w1 - w0) * u) * end, (t0 + (t1 - t0) * u) * end
-    q = (np.abs(m.Y / np.maximum(w, 1)) ** 2.4 + np.abs(m.Z / np.maximum(t, 1)) ** 2.4) ** (1 / 2.4)
-    m.put((q < 0.97 + 0.05 * ring + 0.05 * (n - 0.5)) & (end > 0.05), SOFT)
-    if state == 2:
-        m.cut((np.hypot((m.X + L * 0.5) / 20.0, m.Y / 22.0) + 0.6 * (n - 0.5) < 0.85) & (m.Z > t0 * 0.62))
-    skin(m, m.g > 0, 140 + i, 0)
-    m.tint(ring < 0.16, CREASE)
-    if state:
-        skin(m, (m.g > 0) & (m.Z > -t0 * 0.45), 140 + i, state, (-L * 0.5, 0), 44.0)
-        m.tint(ring < 0.12, CREASE)
-    if i == 3:                                            # the hooks it holds on inside a ship by
-        for sd in (-1, 1):
-            for a, b, r0, r1 in (((-44, sd * 6, 0), (-50, sd * 17, 3), 5, 5), ((-50, sd * 17, 3), (-40, sd * 26, 7), 5, 1.4)):
-                m.rod(a, b, r0, RED, r1)
-        m.tint(m.is_(RED) & (m.noise(4, 9) > 0.55), RED3)
-    return m
-
-
 def collar():
-    """x 0 under its shield, back to -58."""
-    m = Part((-62, -56, -46), (12, 56, 46))
-    n = m.noise(12, 160, 2)
-    ring = np.abs(np.sin(m.X * math.pi / 15.5))
-    q = (np.abs(m.Y / 47.0) ** 2.4 + np.abs(m.Z / 38.0) ** 2.4) ** (1 / 2.4)
-    m.put((q < 0.98 + 0.06 * ring + 0.05 * (n - 0.5)) & (m.X > -58), SOFT)
-    skin(m, m.g > 0, 160, 0)
-    m.tint(ring < 0.16, CREASE)
+    """x 0 under its shield, back to -66, well inside the ship: rings of shell, each
+    running in under the one before it, narrower and narrower till they fit its mouth."""
+    m = Part((-70, -58, -48), (12, 58, 48))
+    big = m.noise(14, 160, 2)
+    u = np.clip(-m.X / 60.0, 0, 1)
+    wide, tall = 51 - 6 * u, 40 - 17 * u
+    at = np.mod(-m.X + 8, 12.5) / 12.5                                           # along a ring, front to back
+    q = (np.abs(m.Y / wide) ** 2.5 + np.abs(m.Z / tall) ** 2.5) ** (1 / 2.5)
+    m.put((q < 0.92 + 0.11 * at ** 0.7 + 0.05 * (big - 0.5)) & (m.X > -66) & (m.X < 10), RED)
+    shell_tone(m, 161, m.Z / 38.0)
+    m.tint(at < 0.15, FOLD)
+    m.tint((at > 0.86) & (m.Z > -14), RED3)
+    r = np.random.default_rng(162)
+    for i in range(4):                                                          # knobs along the edge of each
+        x = -2.0 - 12.5 * i
+        t = max(0.0, -x / 60.0)
+        for v in np.linspace(-1.25, 1.25, 8) + r.uniform(-0.09, 0.09, 8):
+            y, z = math.sin(v), math.cos(v)
+            n = (abs(y) ** 2.5 + abs(z) ** 2.5) ** (-1 / 2.5)
+            m.egg((x, (51 - 6 * t) * y * n, (40 - 17 * t) * z * n), r.uniform(1.5, 2.6), KNOB if r.random() < 0.7 else KNOB2)
     return m
 
 
@@ -566,6 +547,15 @@ def hull(i):
     return m
 
 
+def lip():
+    """The upper half of the ship's mouth again: drawn over the crab that comes out of it."""
+    s = ship()
+    a = -52 - s.lo[0]
+    m = Part((-52, -90, 27), (34, 90, 70))
+    m.g[:] = s.g[a:a + 86, -90 - s.lo[1]:90 - s.lo[1], 27 - s.lo[2]:70 - s.lo[2]]
+    return m
+
+
 def turret():
     """An old twin gun; it turns on 0, its barrels forward."""
     m = Part((-22, -16, -2), (48, 16, 20))
@@ -699,13 +689,12 @@ def bit(k):
 
 
 PARTS = {"hull_%d" % i: (lambda i=i: hull(i)) for i in range(4)}
-PARTS.update({"rim": rim, "turret": turret, "collar": collar, "shield": shield, "stalk": stalk, "palp": palp, "cord": cord, "thigh": thigh, "shin": shin, "toe": toe})
+PARTS.update({"rim": rim, "lip": lip, "turret": turret, "collar": collar, "shield": shield, "stalk": stalk, "palp": palp, "cord": cord, "thigh": thigh, "shin": shin, "toe": toe})
 PARTS.update({"arm": arm, "wrist": wrist, "hand": lambda: hand(0.96), "finger": lambda: finger(0.96), "sarm": lambda: arm(0.68, 42, 72), "swrist": lambda: wrist(0.62, 52, 52), "shand": lambda: hand(0.60, 62), "sfinger": lambda: finger(0.60, 72)})
 for _i in range(2):
     for _s, _e in enumerate(("", "_g", "_x")):
         PARTS["flesh_%d%s" % (_i, _e)] = lambda i=_i, s=_s: flesh(i, s)
-        PARTS["ab_%d%s" % (_i, _e)] = lambda i=_i, s=_s: back(i, s)
-PARTS.update({"ab_2": lambda: back(2), "ab_3": lambda: back(3), "beam": beam, "beam_x": lambda: beam(True), "beam_g": lambda: beam(False, True), "node": node, "cradle": cradle, "deck_0": lambda: deck(0), "deck_1": lambda: deck(1)})
+PARTS.update({"beam": beam, "beam_x": lambda: beam(True), "beam_g": lambda: beam(False, True), "node": node, "cradle": cradle, "deck_0": lambda: deck(0), "deck_1": lambda: deck(1)})
 PARTS.update({"bit_%d" % k: (lambda k=k: bit(k)) for k in range(3)})
 
 

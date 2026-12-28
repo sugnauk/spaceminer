@@ -2,7 +2,7 @@ extends RefCounted
 ## The Squatter's body: a hermit crab with a gutted warship on its back. The ship
 ## in four lengths, the holes burned through its deck with its soft back in them, its
 ## old guns; the crab's shield, eyes, feelers, four walking legs and two claws that
-## don't match; and its bare back, once it has lost the ship. deep/squatter.gd says
+## don't match. deep/squatter.gd says
 ## where all of that is; this only draws it. Models: art/voxel/pipeline/giant_squatter.py.
 ##
 ## Positions are (x, y, height), world units. On the ship and the crab places are in
@@ -22,8 +22,8 @@ const CUTS := 4
 const HULL := CUT * CUTS * U
 const MID := 29.0                 # its middle over its keel
 const WIDE := 72.0 * U            # half as wide as it is
-## Its holes: s, y, the deck there (giant_squatter.py HOLES), and which model lies in each.
-const HOLES := [[92.0, 38.0, 58.0], [172.0, -36.0, 60.0], [248.0, 38.0, 60.0], [322.0, -34.0, 56.0]]
+## Its holes: s, y, the deck there (giant_squatter.py HOLES), the last two only once it has burst them.
+const HOLES := [[92.0, 38.0, 58.0], [172.0, -36.0, 60.0], [248.0, 38.0, 60.0], [322.0, -34.0, 56.0], [172.0, 38.0, 60.0], [248.0, -38.0, 60.0]]
 const GUNS := [[70.0, 68.0, 42.0], [160.0, 68.0, 42.0], [258.0, 68.0, 42.0], [56.0, -68.0, 42.0], [228.0, -68.0, 42.0], [320.0, -68.0, 42.0]]
 
 # the crab
@@ -44,7 +44,6 @@ const WRIST := [64.0 * U, 52.0 * U]
 const HAND := [172.0 * 0.96 * U, 172.0 * 0.60 * U]     # from its wrist to the points
 const HINGE := [Vector2(82, 27) * 0.96 * U, Vector2(82, 27) * 0.60 * U]
 const EYE := Vector3(104, 17, 27)
-const BACK := [66.0, 62.0, 56.0, 50.0]
 
 static var _joint := {}
 
@@ -104,33 +103,15 @@ static func arm(at: Vector3, w: Basis, i: int, hand: Vector3, shut := false) -> 
 static func reach(i: int) -> float:
 	return (float(ARM[i]) + float(WRIST[i])) * 0.99
 
-## Its bare back: [[joint, axes], ...] from under its shield, curled aside by `curl`
-## and lifted by `lift` (radians a length).
-static func tail(at: Vector3, w: Basis, curl: float, lift: float) -> Array:
-	var out: Array = []
-	var p := at
-	var b := w
-	for i in range(4):
-		b = Basis(w.z, curl * (1.0 + 0.25 * i)) * Basis(b.y, lift) * b
-		out.append([p, b])
-		p -= b.x * float(BACK[i]) * U
-	return out
-
-## The middle of length i of it, a little up.
-static func tail_mid(t: Array, i: int) -> Vector3:
-	var b: Basis = t[i][1]
-	return (t[i][0] as Vector3) - b.x * float(BACK[i]) * U * 0.5 + b.z * 26.0
-
 static func _order(v, p: Vector3) -> float:
 	return p.y + p.z / maxf(v.view_tan, 0.05)
 
 ## Draws it. o:
 ##   at, way     the crab's joint and axes
-##   hull        [mouth, axes] of the ship, or [] once it has lost it
+##   hull        [mouth, axes] of the ship
 ##   guns        where each of the ship's guns points: [Vector3 x 6]
-##   tail        tail() of its bare back, or []
 ##   feet        [Vector3 x 4]; claws [[hand, way it points, its back, how open 0..1] x 2]
-##   spots       [0 as it is, 1 open, 2 burst] x 6: four holes, two lengths of its back
+##   spots       [0 as it is, 1 open, 2 burst, -1 no hole yet] x 6
 ##   swell       how far its back bulges in the holes, 0..1; hot [x 6]
 ##   in          it is inside its ship: what is past the mouth isn't seen
 ##   eyes        how its eyes turn; shut 0..1; feel [[Vector3, ...] x 2]; chew; flash
@@ -138,26 +119,18 @@ static func draw(v, o: Dictionary):
 	var at: Vector3 = o.at
 	var w: Basis = o.way
 	var fl: float = o.get("flash", 0.0)
-	var hull: Array = o.get("hull", [])
-	if not hull.is_empty():
-		ship(v, hull, o, fl)
-	var bare: Array = o.get("tail", [])
+	var hull: Array = o.hull
+	ship(v, hull, o, fl)
 	var mid := _order(v, on_crab(at, w, Vector3(50, 0, 0)))
-	var deep: bool = o.get("in", false) and not hull.is_empty()
+	var deep: bool = o.get("in", false)
 	if deep:
 		mid = minf(_order(v, on_hull(hull, CUT * 0.5, 0, MID)), _order(v, on_hull(hull, CUT * 1.5, 0, MID))) - 0.9
 	var put := func(part: String, p: Vector3, b: Basis, order: float, hot := 0.0):
 		v.put_limb(N + part, p, b, pivot(v, part), 1.0, maxf(fl, hot), order)
-	if bare.is_empty():
-		var hw: Basis = hull[1] if not hull.is_empty() else w
-		var x := (w.x + hw.x * 0.8).normalized()
-		if not deep:
-			put.call("collar", on_crab(at, w, Vector3(4, 0, 0)), Limbs.aim(x, w.z), minf(mid, _order(v, at)) - 0.3)
-	else:
-		for i in range(3, -1, -1):
-			var b: Basis = bare[i][1]
-			var s := int(o.spots[4 + i]) if i < 2 else 0
-			put.call("ab_%d%s" % [i, ["", "_g", "_x"][s]], bare[i][0], b, _order(v, (bare[i][0] as Vector3) - b.x * float(BACK[i]) * 0.75) - 0.2 * i, float(o.hot[4 + i]) if i < 2 else 0.0)
+	if not deep:
+		var x := (w.x + (hull[1] as Basis).x * 0.8).normalized()
+		put.call("collar", on_crab(at, w, Vector3(4, 0, 0)), Limbs.aim(x, w.z), minf(mid, _order(v, at)) - 0.3)
+		put.call("lip", on_hull(hull, 0, 0, 0), hull[1], maxf(minf(mid, _order(v, at)) - 0.25, _order(v, on_hull(hull, CUT * 0.5, 0, MID)) + 0.05))
 	for i in range(4):
 		if deep:                                     # folded: only the points stick out
 			var tip: Vector3 = o.feet[i]
@@ -170,26 +143,26 @@ static func draw(v, o: Dictionary):
 		_claw(put, v, at, w, i, o.claws[i], mid, deep)
 	_face(put, v, at, w, o, mid if not deep else _order(v, on_hull(hull, CUT * 0.5, 0, MID)) + 0.5)
 
-## The ship. o: spots, swell, hot, guns (draw()); empty: nothing in it but what has burst; under: it lies far below, drawn from there on.
+## The ship. o: spots, swell, hot, guns (draw()).
 static func ship(v, hull: Array, o: Dictionary, fl := 0.0):
 	var w: Basis = hull[1]
-	var low: float = o.get("under", 0.0)
 	var swell: float = o.get("swell", 0.0)
 	var orders: Array = []
 	for i in range(CUTS):
-		var k := _order(v, on_hull(hull, CUT * (i + 0.5), 0, MID)) + low
+		var k := _order(v, on_hull(hull, CUT * (i + 0.5), 0, MID))
 		orders.append(k)
 		v.put_limb(N + "hull_%d" % i, on_hull(hull, 0, 0, 0), w, pivot(v, "hull_%d" % i), 1.0, fl * 0.6, k)
 	for i in range(HOLES.size()):
 		var q: Array = HOLES[i]
 		var k: float = float(orders[int(float(q[0]) / CUT)]) + 0.2
-		var s := int(o.spots[i]) if o.has("spots") else 0
+		var s := int(o.spots[i])
+		if s < 0:
+			continue
 		var part := "flesh_%d%s" % [i % 2, ["", "_g", "_x"][s]]
 		var up := lerpf(-10.0, 1.0, swell) if s < 2 else -4.0
 		var big := lerpf(0.86, 1.0, swell)
 		var b := Basis(w.z, 0.5 * i) * w
-		if s == 2 or not bool(o.get("empty", false)):
-			v.put_limb(N + part, on_hull(hull, q[0], q[1], float(q[2]) + up), w if i != 1 else Basis(-w.x, -w.y, w.z), pivot(v, part), big, maxf(fl, float(o.hot[i])), k)
+		v.put_limb(N + part, on_hull(hull, q[0], q[1], float(q[2]) + up), w if i != 1 else Basis(-w.x, -w.y, w.z), pivot(v, part), big, maxf(fl, float(o.hot[i])), k)
 		v.put_limb(N + "rim", on_hull(hull, q[0], q[1], float(q[2])), b, pivot(v, "rim"), 1.0, fl * 0.5, k + 0.1)
 	var aims: Array = o.get("guns", [])
 	for i in range(GUNS.size()):

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cu7geuw4or7xu"
-path="res://.godot/imported/vx_dp_squat_ab_0.png-83b98dfb6f27e5fbed00a8b3ac72109b.ctex"
+uid="uid://begdsnktm24oj"
+path="res://.godot/imported/vx_dp_squat_lip.png-4c126fa32f83502c3f439d6f96037d04.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_dp_squat_ab_0.png"
-dest_files=["res://.godot/imported/vx_dp_squat_ab_0.png-83b98dfb6f27e5fbed00a8b3ac72109b.ctex"]
+source_file="res://assets/voxel/vx_dp_squat_lip.png"
+dest_files=["res://.godot/imported/vx_dp_squat_lip.png-4c126fa32f83502c3f439d6f96037d04.ctex"]
 
 [params]
 

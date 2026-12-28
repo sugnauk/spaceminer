@@ -1325,7 +1325,7 @@ func test_squat_moves():
 				seen.append("%s/%d" % [k, p])
 				w.start(k, 1.0)
 				var s := _run(45.0, func(): _safe(); return w.move == "")
-				if s >= 44.9 or s < 0.7 or w.stage != "fight" or w.at.length() > 1400.0 or w.pull > 0.99 and not w.naked:
+				if s >= 44.9 or s < 0.7 or w.stage != "fight" or w.at.length() > 1400.0 or w.pull > 0.99:
 					stuck.append("%s/%d %.1f s, ms %d, %s" % [k, p, s, w.ms, w.at])
 				w.done(0.0)
 				_run(0.6, func(): _safe(); return false)
@@ -1356,11 +1356,11 @@ func test_squat_limbs():
 	var worst := {}
 	for p in range(3):
 		var w := _yard(3, p)
-		for k in ["snap", "stuck", "swing", "drum", "hide"] if p < 2 else ["snap", "drum", "try"]:
+		for k in ["snap", "stuck", "swing", "drum", "hide"] if p < 2 else ["snap", "drum", "clutch"]:
 			w.start(k, 1.0)
 			_run(14.0, func():
 				_safe()
-				if w.pull < 0.05 or w.naked:
+				if w.pull < 0.05 and not (w.move == "clutch" and w.ms == 3):
 					var L := _squat_limbs(w)
 					for i in range(L.size()):
 						for j in range(i):
@@ -1443,26 +1443,26 @@ func test_squat_yard():
 	_run(12.0, func(): _safe(); return w.h.stones.any(func(s): return s.has("id")) or w.move == "")
 	ok(w.h.stones.any(func(s): return s.has("id")), "its ship swings round and throws a wreck")
 
-## On your ship: broadsides or a dash make it let go.
+## Your ship in its claws: broadsides or a dash make it let go.
 func test_squat_clutch():
 	for how in ["fire", "dash"]:
 		var w := _yard(3, 2)
-		ok(w.naked and not w.husk.is_empty() and w.husk.down, "out of its ship, which lies on the frame")
-		w.at = Vector2(0, -260)
-		g.S.player = g.deep.AT + Vector2(60, 120)
+		ok(w.torn and w.mouth.distance_to(w.at - w.ahead() * w.gap()) < 1.0, "two more holes in its ship, and it is still in it")
+		w.put_down(Vector2(0, -300), PI / 2, 0.0)
+		g.S.player = g.deep.AT + Vector2(20, 220)
 		g.S.velocity = Vector2.ZERO
 		w.start("clutch", 1.0)
-		_run(8.0, func(): g.deep.safe_t = 0.0; g.S.flag_hp = g.combat.flag_max(); return w.ms >= 2)
-		ok(w.ms == 2, "it has hold of you")
+		_run(8.0, func(): g.deep.safe_t = 0.0; g.S.flag_hp = g.combat.flag_max(); return w.ms >= 3)
+		ok(w.ms == 3, "it has hold of you")
 		if how == "fire":
 			g.dogfight.trigger_held = true
-			_run(3.4, func(): g.deep.safe_t = 0.0; g.S.flag_hp = g.combat.flag_max(); w.battery(10.0, DT); return w.ms != 2)
+			_run(3.4, func(): g.deep.safe_t = 0.0; g.S.flag_hp = g.combat.flag_max(); w.battery(10.0, DT); return w.ms != 3)
 			g.dogfight.trigger_held = false
 		else:
 			_run(0.7, func(): g.deep.safe_t = 0.0; return false)
 			g.deep.safe_t = g.deep.DASH_SAFE
-			_run(0.2, func(): return w.ms != 2)
-		ok(w.ms == 4 and w.open_t > 2.0, "%s throws it off, and it lies open" % how)
+			_run(0.2, func(): return w.ms != 3)
+		ok(w.ms == 5 and w.open_t > 2.0, "%s throws it off, and it lies open" % how)
 		g.deep._go_out("left")
 
 func test_squat_wounds():
@@ -1495,7 +1495,7 @@ func test_squat_wounds():
 		w.shot(Squat.SPOTS, 1.0e6)
 	ok(w.left() == 3, "where any shot counts, one ahead at most (%d left)" % w.left())
 	_run(20.0, func(): _safe(); return w.p == 1 and w.move == "")
-	ok(w.p == 1 and w.goals.now().size() == 1 and not w.naked, "and the next stage begins")
+	ok(w.p == 1 and w.goals.now().size() == 1 and not w.torn, "and the next stage begins")
 	w.start("hide", 1.0)
 	_run(3.0, func(): _safe(); return not w.shells.is_empty())
 	ok(not w.shells.is_empty(), "its ship's guns fire now")
@@ -1503,16 +1503,16 @@ func test_squat_wounds():
 	for c in w.goals.now():
 		w.wound(c, 1.0e6)
 	w.breathe = 0.0
-	_run(30.0, func(): _safe(); return w.naked and w.move == "")
-	ok(w.p == 2 and w.naked and w.goals.fall == "try" and w.near(Vector2(0, 600), Vector2(0, 600))[0] > 0.0, "with four gone it leaves the ship")
+	_run(30.0, func(): _safe(); return w.torn and w.move == "")
+	ok(w.p == 2 and w.torn and w.goals.now() == Squat.SETS[2] and w.gap() > 0.0, "with four gone it bursts two more holes in the ship, and stays in it")
 	w.goals.up()
 	w.wound(4, 1.0e6)
 	var end := {"how": ""}
 	g.deep.on_end = func(how): end.how = how
 	w.wound(5, 1.0e6)
-	ok(w.stage == "dying", "its bare back bursts")
+	ok(w.stage == "dying", "the last of them bursts")
 	_run(25.0)
-	ok(end.how == "won" and not g.deep.inside() and _deep_warships() == 0, "it gets as far as its ship, and you are out")
+	ok(end.how == "won" and not g.deep.inside() and _deep_warships() == 0, "it dies with its door shut, and you are out")
 
 ## Another that takes a big ship, and of the two the one you have killed least comes first.
 func test_squat_hunt():

@@ -1,17 +1,17 @@
 {
  "name": "vx_dp_squat_collar",
  "voxel": 1.5,
- "w": 74,
- "h": 102,
+ "w": 80,
+ "h": 110,
  "pad": 1,
- "depth": 80,
+ "depth": 83,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "joint": [
-  23.0,
+  28.0,
   0.0,
-  40.0
+  41.0
  ],
  "true_shade": true
 }

@@ -188,8 +188,8 @@ func _squat(w, q: Vector2) -> float:
 		k += _line(q, w.at, w.at + w.face() * 900.0, 80.0)
 	elif w.move == "swing" and int(w.ms) in [1, 2]:
 		k += clampf((w.SWING + 30.0 - q.distance_to(w.at)) / ROOM, 0.0, 2.0)
-	elif w.move == "clutch" and int(w.ms) in [0, 1]:
-		k += _round(q, w.told.get("to", w.me()), 200.0)
+	elif w.move == "clutch" and int(w.ms) in [0, 1, 2]:
+		k += _line(q, w.at, w.at + w.face() * 900.0, 130.0)
 	for l in w.h.live:
 		var e: Array = w.h.ends(int(l.axis), int(l.n))
 		k += _line(q, e[0], e[1], 45.0)
