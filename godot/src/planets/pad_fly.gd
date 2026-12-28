@@ -6,9 +6,8 @@ extends Control
 ##
 ## Landing (mode "in"): after the descent's cloud break (descent.gd) the
 ## surface opens with your hull high over the site. The tower's pad call;
-## you come down to a hover and steer over your pad with WASD (E toggles the
-## auto-land; leave the stick long enough and the tower lands you); over the
-## pad, it settles onto its gear with a dust puff, and you are at the ramp.
+## the autopilot brings you down over your pad (touch the stick, WASD, and
+## she is yours; let go and it takes her back); over the pad, it settles onto its gear with a dust puff, and you are at the ramp.
 ## Lift-off (mode "out"): from the ramp, the gear comes up, the hull rises
 ## off the pad and climbs away north into the sky; then the ascent's climb
 ## through the clouds (landing.take_off(), descent.gd "climb").
@@ -24,6 +23,7 @@ const WINGS_T := 0.9               # folding wings swing in or out
 const Thrusters := preload("res://src/art/thrusters.gd")
 const PortFx := preload("res://src/art/port_fx.gd")
 
+const LET_GO := 0.8             # s off the stick before the autopilot has her again
 const START_Z := 420.0          # wu above the ground where the approach starts
 const HOVER_Z := 46.0           # the hull holds this high until it is over its pad
 const DROP := 150.0             # wu/s coming down from START_Z
@@ -87,6 +87,7 @@ func setup(r, how: String):
 		if g.ui.get("theme_res") != null:
 			comms.theme = g.ui.theme_res
 		add_child(comms)
+	auto = mode == "in"
 	if mode == "in":
 		_start("approach")
 	else:
@@ -128,9 +129,9 @@ func _tower_call():
 	var call: String = "Shuttle" if room.by_shuttle() else str(g.db.hull(int(g.S.hull_id)).name)
 	var n := int(room.ship_pad.get("n", 1))
 	if _tower() != "":
-		_say(_tower() + " TOWER", "%s, %s Tower: pad %d, clear to land. Steer over the pad and set her down." % [call, _tower().capitalize(), n], 6.0)
+		_say(_tower() + " TOWER", "%s, %s Tower: pad %d, clear to land." % [call, _tower().capitalize(), n], 6.0)
 	else:
-		_say("NO TOWER", "No tower here. Set down on the marked ground.", 5.0)
+		_say("NO TOWER", "No tower here. Setting down on the marked ground.", 5.0)
 
 ## Your ship's own sounds (core/ship_sound.gd), when there is somebody to hear.
 func _ship():
@@ -208,9 +209,7 @@ func _step_approach(dt: float):
 		want = (to * 1.8).limit_length(STEER)
 	else:
 		idle_t += dt
-		if idle_t > 6.0 and z <= hover + 1.0 and not over_pad():
-			auto = true
-			_say(_tower() + " TOWER" if _tower() != "" else "AUTOPILOT", "Auto-land engaged.", 3.5)
+		auto = idle_t > LET_GO
 	var k := minf(1.0, dt * (2.2 if (dir.length() > 0.1 or auto) else 0.9))
 	v = v.lerp(want, k)
 	p += v * dt
@@ -360,7 +359,7 @@ func _draw():
 			st = "GEAR DOWN  ·  ENGINES IDLE"
 		_txt(r.position + Vector2(12, 44) * s, st, 8, mc)
 		if stage == "approach":
-			var mode_txt: String = "AUTO-LAND ENGAGED" if auto else g.controls.prompt("use") + " auto-land  ·  " + g.controls.prompt("move") + " steer"
+			var mode_txt: String = "AUTOPILOT  ·  " + g.controls.prompt("move") + " take over" if auto else "YOU HAVE THE STICK  ·  let go for autopilot"
 			_txt(r.position + Vector2(12, 66) * s, mode_txt, 8, Style.DIM)
 			var pc: Vector2 = _scr(c, gz)
 			draw_arc(pc, pad_r * room.world.scale.x * 1.6, 0.0, TAU, 40, Color(mc, 0.85), 2.0 * s)
@@ -374,7 +373,7 @@ func _unhandled_input(event):
 	if g == null or g.get("controls") == null or done or stage != "approach":
 		return
 	if g.controls.hit(event, "use") or g.controls.hit(event, "interact"):
-		auto = not auto
+		auto = true
 		idle_t = 0.0
 		_play("tick")
 		get_viewport().set_input_as_handled()

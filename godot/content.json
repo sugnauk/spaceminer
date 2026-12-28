@@ -12766,6 +12766,13 @@
    "hint": "Beat this boss."
   },
   {
+   "key": "thr_boss_doukas",
+   "cat": "threats",
+   "title": "Theron Doukas",
+   "text": "A general whose war ended without him. He holds a cliff road from a chariot, and his spear comes back when he throws it.",
+   "hint": "Beat this boss."
+  },
+  {
    "key": "thr_boss_king",
    "cat": "threats",
    "title": "The Crownless King",
@@ -13295,6 +13302,27 @@
    "foe": "bandit",
    "faction": "",
    "desc": "The oldest wood on Terra. Three crews have come here to cut it, and three have walked out."
+  },
+  {
+   "key": "kettle",
+   "story": true,
+   "home": "doukas",
+   "canyon": "kettle",
+   "name": "The Kettle",
+   "body": "steadfast",
+   "planet": "steadfast",
+   "kind": "camp",
+   "seed": 52811,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "meadow",
+   "ptype": "metallic",
+   "ore": 0,
+   "foe": "bandit",
+   "faction": "",
+   "desc": "The deepest canyon on Steadfast. The miners call it the Kettle, for the mist that never stops coming off the river. The only road to the mine runs along its edge."
   },
   {
    "key": "barefoot_sands",

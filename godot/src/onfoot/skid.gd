@@ -15,11 +15,11 @@ const Motion := preload("res://src/onfoot/motion.gd")
 const Rolls := preload("res://src/onfoot/rolls.gd")
 const Tumble := preload("res://src/onfoot/tumble.gd")
 
-const T := 0.5                   # s a slide lasts
+const T := 0.58                  # s a slide lasts
 const FAST := 2.35               # times your walk, setting off
 const SLOW := 1.05               # and at the end of it
 const KEEP := 0.22               # one asked for this much too early still comes
-const NEXT := 0.36               # s in, the next one may start
+const NEXT := 0.45               # s in, the next one may start
 const STEER := 3.4               # radians a second
 const STUCK := 0.08              # s against a wall and you get up
 const RUN := Personal.SPRINT_MULT  # times your walk, sprinting
@@ -85,9 +85,9 @@ func _begin():
 	s.g.audio.play("foot_slide", Vector2.ZERO, -6.0)
 
 ## Sprint held (or the stick pushed right over), with nothing in the way of it:
-## stairs, no air left to breathe, or a gun up at your range.
+## stairs, or no air left to breathe.
 func _runs() -> bool:
-	if _stairs() or (s.has_method("in_range") and s.in_range()):
+	if _stairs():
 		return false
 	if s.get("repair") != null and s.repair.pace() < 1.0:
 		return false
@@ -143,6 +143,7 @@ func _lead(mv: Vector2, dt: float) -> Vector2:
 	if puff <= 0.0 and u < Tumble.UP:
 		puff = PUFF
 		puffs.append({"p": p + dir * 8.0 + dir.orthogonal() * (3.0 if puffs.size() % 2 else -3.0), "z": s.floor_z(p), "t": 0.0, "a": float(count) + u * 9.0})
+		puffs.append({"p": p - dir * 4.0 + dir.orthogonal() * randf_range(-5.0, 5.0), "z": s.floor_z(p) + 6.0, "t": 0.0, "a": randf() * TAU, "spark": true})
 	return dir * lerpf(FAST * lerpf(1.0, RUN_IN, run), maxf(SLOW, pace), 1.0 - (1.0 - u) * (1.0 - u))
 
 ## You, in the pose the scene would have you in or in the slide. z: the floor
@@ -150,6 +151,11 @@ func _lead(mv: Vector2, dt: float) -> Vector2:
 func draw(v, z: float, order: float, pose: String):
 	var pl: Dictionary = s.player
 	for q in puffs:
+		if q.has("spark"):
+			var f := float(q.t) / PUFF_T
+			if f < 0.7:
+				v.put("vx_act_spark", (q.p as Vector2) + Vector2.from_angle(float(q.a)) * f * 16.0, float(q.a), 0.5 * (1.0 - f), Color(0, 0, 0, 1), float(q.z) + f * 10.0, (q.p as Vector2).y + 0.1)
+			continue
 		var k := clampi(int(float(q.t) / PUFF_T * 5.0), 0, 4)
 		v.put("vx_act_dust_%d" % k, q.p, float(q.a), float(q.get("k", 0.34)), Color(0, 0, 0, 1), float(q.z) - 5.0, (q.p as Vector2).y + 0.05)
 	if not motion.on() or Engine.get_process_frames() - led > 2 or not (going() or pose == "idle" or pose.begins_with("walk")):

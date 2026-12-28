@@ -28,7 +28,7 @@ const Deep := preload("res://src/careers/deep_hunts.gd")
 const COL := Color("#ffcf4a")
 const EVERY := 1.0
 const ORDER := ["ivy", "malo", "hill", "stilt", "dax", "worm", "keeper", "tinman", "moon", "vale", "kraken", "stone", "nebula", "vesna", "crab", "stag", "ring",
-	"greenwing", "spotted", "storm", "marshal", "hole", "thorn", "sun", "grave", "king", "wound", "ram", "warden"]
+	"greenwing", "spotted", "storm", "doukas", "marshal", "hole", "thorn", "sun", "grave", "king", "wound", "ram", "warden"]
 ## The armour made of a giant's parts. The three rays share theirs.
 const MAKES := {"worm": "greatworm", "hill": "hillback", "kraken": "kraken", "crab": "crab", "stilt": "stilt", "stone": "stoneray", "spotted": "eagleray", "storm": "stormray"}
 const RAYS := ["stone", "spotted", "storm"]
@@ -46,6 +46,7 @@ const CLUES := {
 	"greenwing": "A pilot's log. The last line says there is a green light on in the dark, and that they are going to see who needs help.",
 	"thorn": "A strip of Swarm hide marked in the Vharr way. It is a warning, about one of their own: Thornmother.",
 	"warden": "A hatchery roster out of the Vharr war base. One keeper has stood every watch for eleven years.",
+	"doukas": "Marching orders for an army that was sent home thirty years ago, dated last week and signed by its general: Theron Doukas.",
 	"worm": "A survey crew's boots, full of sand, and a drawing of the ground opening like a mouth.",
 	"hill": "Two maps of the same meadow, a year apart. One of the hills has moved.",
 	"kraken": "A driller's notebook. The ice is four metres thick, and something knocked on it from below.",

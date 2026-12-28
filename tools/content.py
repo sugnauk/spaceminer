@@ -1146,6 +1146,10 @@ SITES = [
     dict(key="old_stand", story=True, home="stilt", name="The Old Stand", body="terra", planet="terra", kind="camp", seed=41902, pads=1, max_cls="L",
          law="lawless", biome="temperate", ground="meadow", ptype="temperate", ore=0, foe="bandit", faction="",
          desc="The oldest wood on Terra. Three crews have come here to cut it, and three have walked out."),
+    # canyon: ground of its own (godot/src/planets/canyon_gen.gd)
+    dict(key="kettle", story=True, home="doukas", canyon="kettle", name="The Kettle", body="steadfast", planet="steadfast", kind="camp", seed=52811, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="meadow", ptype="metallic", ore=0, foe="bandit", faction="",
+         desc="The deepest canyon on Steadfast. The miners call it the Kettle, for the mist that never stops coming off the river. The only road to the mine runs along its edge."),
     dict(key="barefoot_sands", story=True, home="worm", name="The Barefoot Sands", body="shale", planet="shale", kind="camp", seed=61127, pads=1, max_cls="L",
          law="lawless", biome="temperate", ground="sand", ptype="desert", ore=0, foe="bandit", faction="",
          desc="Dunes on the old herding road across Shale. The herds have started going the long way round."),

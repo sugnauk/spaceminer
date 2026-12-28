@@ -92,6 +92,10 @@ static func field_gen():
 static func lair_gen():
 	return load("res://src/planets/lair_gen.gd")
 
+## The ground beside a canyon.
+static func canyon_gen():
+	return load("res://src/planets/canyon_gen.gd")
+
 ## Pad sizes in tiles (ships stand on them at true scale, ship_layout.gd).
 const PAD := 15
 const PAD_L := 24
@@ -120,7 +124,7 @@ static func generate(site: Dictionary) -> Dictionary:
 	H = dm.y + int(site.get("yard", 0))
 	# a city is as tall as the ground can be: terrain heights cap at 250 texels
 	# (BASE_H + 5 levels, times RES 2), so 24 is the most a level can take
-	LEVEL_H = 24.0 if str(site.get("kind", "")) == "city" else (LEVEL_WILD if towns().of(site).is_empty() and wild_plans().plan_of(site) == "" else towns().LEVEL)
+	LEVEL_H = 24.0 if str(site.get("kind", "")) in ["city", "canyon"] else (LEVEL_WILD if towns().of(site).is_empty() and wild_plans().plan_of(site) == "" else towns().LEVEL)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(site.get("seed", 1))
 	var m := {"w": W, "h": H, "district": str(site.get("district", "port")), "joined": bool(site.get("joined", false)), "biome": biome_of(site), "style": style_of(site), "shops": bool(site.get("shops", false)), "kind": str(site.get("kind", "outpost")), "beast": str(site.get("beast", "")), "den_of": str(site.get("den_of", "")), "pads": [], "npc_zones": [], "props": [], "solids": [],
@@ -320,6 +324,8 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			field_gen().plan(m, site, rng)
 		"lair":
 			lair_gen().plan(m, site)
+		"canyon":
+			canyon_gen().plan(m, site)
 		"cave":
 			# v0.57: a rock basin tucked under the back cliffs
 			m.cave = Rect2i(cx - 26 + rng.randi_range(-8, 8), 15, 52, 22)
@@ -362,6 +368,9 @@ static func _terraces(m: Dictionary, site: Dictionary, rng: RandomNumberGenerato
 		return
 	if str(m.kind) in ["settlement", "gorge", "fortress", "fallen"]:
 		field_gen().levels(m, rng)
+		return
+	if str(m.kind) == "canyon":
+		canyon_gen().levels(m, site)
 		return
 	var lunar: bool = m.biome == 1
 	var nz := FastNoiseLite.new()
@@ -505,6 +514,8 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 			field_gen().content(m, site, rng)
 		"lair":
 			lair_gen().content(m, rng)
+		"canyon":
+			canyon_gen().content(m, site, rng)
 		"cave":
 			_cave(m, site, rng)
 			wild_depth().cave(m, rng)

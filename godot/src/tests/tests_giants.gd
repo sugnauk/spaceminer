@@ -220,6 +220,10 @@ func _run(q: Array, secs: float, until := Callable()) -> Dictionary:
 			break
 	return seen
 
+## In a slide you began a moment ago, as late as pays (rolls.gd FRESH_T).
+func _slide(sc):
+	sc.player.roll = float(sc.rolls.kind.t) - 0.16
+
 func _life() -> float:
 	return float(bot.sc.player.hp) + float(bot.sc.player.shield)
 
@@ -553,7 +557,7 @@ func test_worm_dodges():
 		var w = q[2]
 		var life := _life()
 		_run(q, 12.0, func():
-			q[0].player.roll = 0.2
+			_slide(q[0])
 			return w.st in w.OPENS)
 		ok(_life() == life and w.brain.dodges > 0 and q[0].rolls.EDGE_K > 1.0, "%s: a roll goes through it, and your shots count for more" % m)
 	# and what else each can be answered with
@@ -593,7 +597,7 @@ func test_worm_openings():
 		var q := _worm(["breach"] if k == "arch" else ["snaps"], k)
 		var w = q[2]
 		_run(q, 12.0, func():
-			q[0].player.roll = 0.2
+			_slide(q[0])
 			return w.st == k and w.wane < 2.2)
 		var hp0: float = w.hp
 		w._strike(12, 100.0)
@@ -661,7 +665,7 @@ func test_giant_stagger():
 			else:
 				w.part[k] = 0.0
 		var s: float = _run(q, 14.0, func():
-			q[0].player.roll = 0.2
+			_slide(q[0])
 			return w.brain.down).get("t", 0.0)
 		ok(w.brain.down and w.st in w.OPENS and w.wane > 4.5, "%s: all broken, and it is down for %.1f s" % [kind, w.wane])
 		ok(w.brain.worth("other", 0.3) == w.brain.STAG_K and w.brain.paid == [n], "%s: a shot anywhere counts the most" % kind)
@@ -678,7 +682,7 @@ func test_worm_tail():
 	var both := false
 	var came := false
 	for i in range(1500):
-		q[0].player.roll = 0.2
+		_slide(q[0])
 		_run(q, 0.02)
 		both = both or not w.tail.is_empty() and not bool(w.tail.done) and w.st != "hunt"
 		if not w.tail.is_empty():
@@ -1012,7 +1016,7 @@ func test_hill_dodges():
 		var w = q[2]
 		var life := _life()
 		_run(q, 12.0, func():
-			q[0].player.roll = 0.2
+			_slide(q[0])
 			return w.st in w.OPENS)
 		ok(_life() == life and w.st in w.OPENS and w.brain.dodges > 0, "%s: a roll goes through it" % m)
 	# a held one comes later than the other
@@ -1056,7 +1060,7 @@ func test_hill_openings():
 		var w = q[2]
 		w.changed = k == "pant"
 		_run(q, 12.0, func():
-			q[0].player.roll = 0.2
+			_slide(q[0])
 			return w.st == k and w.wane < 2.0)
 		var on := "spine" if k == "pant" else "brow"
 		var hp0: float = w.hp
@@ -1274,7 +1278,7 @@ func test_hill_thrown():
 		var hurt := [-1.0]
 		_run(q, 2.6, func():
 			if x[0] == "roll":
-				q[0].player.roll = 0.2
+				_slide(q[0])
 			if hurt[0] < 0.0 and _life() < life:
 				hurt[0] = w.ride.at
 			return false)
@@ -1507,7 +1511,7 @@ func test_kraken_dodges():
 		var w = q[2]
 		var life := _life()
 		_run(q, 16.0, func():
-			q[0].player.roll = 0.2
+			_slide(q[0])
 			if x[0] == "cage" and w.arms.any(func(a): return a.st == "slam"):
 				q[0].player.p = w.arms.filter(func(a): return a.st == "slam")[0].fixed
 			return w.st in w.OPENS)
@@ -1572,7 +1576,7 @@ func test_kraken_openings():
 		var q := _krak_order([x[0]], k, x[2])
 		var w = q[2]
 		_run(q, 12.0, func():
-			q[0].player.roll = 0.2
+			_slide(q[0])
 			return w.st == k and w.wane < 2.2)
 		var on := "arm" if k == "spent" else "eyeL"
 		var hp0: float = w.hp
@@ -1597,7 +1601,7 @@ func test_kraken_openings():
 	ok(w._swap("cross") == "sweep_back", "one arm doesn't cross with itself")
 	_order(w, ["cross", "sweep"], "spent")
 	_run(q, 20.0, func():
-		q[0].player.roll = 0.2
+		_slide(q[0])
 		return w.st == "spent")
 	ok(w.st == "spent" and w.worn.i == 0, "and the last one fights on alone")
 	_leave()
@@ -1794,7 +1798,7 @@ func test_ray_dodges():
 		var w = q[2]
 		var life := _life()
 		_run(q, 12.0, func():
-			q[0].player.roll = 0.2
+			_slide(q[0])
 			return w.st in w.OPENS)
 		ok(_life() == life and w.brain.dodges > 0, "%s: a roll goes through it" % m)
 		ok(q[0].rolls.edge >= 0.0 and q[0].rolls.EDGE_K > 1.0, "and your shots count for more after it")
@@ -1971,7 +1975,7 @@ func test_stone_dodges():
 		var w = q[2]
 		var life := _life()
 		_run(q, 12.0, func():
-			q[0].player.roll = 0.2
+			_slide(q[0])
 			return w.st in w.OPENS)
 		ok(_life() == life and w.brain.dodges > 0, "%s: a roll goes through it" % m)
 	# out past its nose as it comes down
@@ -2076,7 +2080,7 @@ func test_spotted_ray():
 		w = q[2]
 		life = _life()
 		_run(q, 12.0, func():
-			q[0].player.roll = 0.2
+			_slide(q[0])
 			return w.st in w.OPENS)
 		ok(_life() == life, "%s: a roll goes through it" % m)
 	# the dark: nothing to shoot at, and then it comes back
@@ -2216,7 +2220,7 @@ func test_crab_dodges():
 		var w = q[2]
 		var life := _life()
 		_run(q, 12.0, func():
-			q[0].player.roll = 0.2
+			_slide(q[0])
 			return w.st in w.OPENS and w.bombs.is_empty())
 		ok(_life() == life and not w.holds(), "%s: a roll goes through it" % m)
 	_leave()
@@ -2529,13 +2533,13 @@ func test_stilt_dodges():
 		var w = q[2]
 		var life := _life()
 		_run(q, 12.0, func():
-			q[0].player.roll = 0.2
+			_slide(q[0])
 			return w.st in w.OPENS)
 		ok(_life() == life, "%s: a roll goes through it" % m)
 	var q := _stilt("grab")
 	var w = q[2]
 	_run(q, 12.0, func():
-		q[0].player.roll = 0.2
+		_slide(q[0])
 		return w.st in w.OPENS)
 	ok(w.brain.dodges > 0 and not w.holds(), "grab: roll and its legs shut on nothing")
 	_leave()
@@ -2842,7 +2846,7 @@ func test_stag_dodges():
 		var w = q[2]
 		var life := _life()
 		_run(q, 12.0, func():
-			q[0].player.roll = 0.2
+			_slide(q[0])
 			return w.st in w.OPENS and w.clods.is_empty())
 		ok(_life() == life and w.st in w.OPENS, "%s: a roll goes through it" % m)
 	for m in ["run", "dark", "wild"]:                   # ... and three steps aside, once it is coming, get you out of a charge
@@ -2873,7 +2877,7 @@ func test_stag_tree():
 		_order(w, ["run", "run", "run"], "winded")
 		w._begin("run")
 		_run(q, 5.0, func():
-			q[0].player.roll = 0.2
+			_slide(q[0])
 			return w.st == "stuck")
 		ok(w.st == "stuck" and int(s.state) == n + 1 and w.brain.seq.is_empty(), "it runs its antlers into the tree, and forgets what it was at (%d)" % int(s.state))
 		ok(w.soft("brow") > 1.2, "its brow is there to be shot")
@@ -2942,7 +2946,7 @@ func test_stag_flowers():
 	var pr = sc.meadow.pressed
 	var from: Vector2 = w.p
 	_run(q, 6.0, func():
-		sc.player.roll = 0.2
+		_slide(sc)
 		return w.st in w.OPENS)
 	var on: Vector2 = from.lerp(w.p, 0.5)
 	ok(pr.flat(sc.t, on) > 0.6 and pr.flat(sc.t, on + Vector2(0, 190)) < 0.05, "a charge leaves a road of flat flowers (%.2f), and the rest stands" % pr.flat(sc.t, on))

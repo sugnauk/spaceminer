@@ -10,7 +10,7 @@ extends RefCounted
 ##   Workshop  paint and mods (repairs and fitting parts: ship_editor.gd)
 ##   Trophies  your achievements and tallies
 ##   Hire      crew and parked vehicles
-##   Range     scores
+##   Range     into the shooting course
 ##   Ore       ore and refined stock, refining jobs
 
 const CharPanels := preload("res://src/stations/char_panels.gd")
@@ -29,7 +29,6 @@ class Hud extends Control:
 	var room
 	var suit                     # the Suit HUD (src/ui/suit_hud.gd, v0.28)
 	var signs: Array = []        # [Label panel, room]
-	var score: Label
 	var bar                      # the base menu's prompt (shop_terminal.gd Bar)
 
 	func _init(game, r):
@@ -50,8 +49,6 @@ class Hud extends Control:
 			sp.add_child(l)
 			add_child(sp)
 			signs.append([sp, rm])
-		score = g.ui.title_lbl("", 16, Color("#8fe07a"))
-		add_child(score)
 		add_child(Reach.Pins.new(room))
 		suit = preload("res://src/ui/suit_hud.gd").new(g)
 		add_child(suit)
@@ -81,11 +78,6 @@ class Hud extends Control:
 			suit.set_prompt("")
 		var sh: Array = room.shop_here()
 		bar.show_for(str(sh[0]) if not sh.is_empty() else "", sh[1] if not sh.is_empty() else Style.NEON, room.shop_word())
-		score.visible = room.in_range()
-		if score.visible:
-			score.text = "RANGE  %d hits  ·  best %d   (aim with the mouse, F or click to fire)" % [int(room.range_score), int(g.home.st().range_best)]
-			score.reset_size()
-			score.position = Vector2((vs.x - score.size.x) * 0.5, 70.0)
 
 ## Base planner at the command hub terminal: modules, themes, utilities.
 class Planner extends CharPanels.Base:
@@ -786,7 +778,7 @@ class Hire extends CharPanels.Base:
 		rl.hire()
 		g.S.player = keep
 
-## Firing range scores.
+## The firing range: into the course, or the opening's loading dock again.
 class RangeDesk extends CharPanels.Base:
 	func _init(game, r):
 		super(game, r)
@@ -796,21 +788,25 @@ class RangeDesk extends CharPanels.Base:
 
 	func rebuild():
 		clear()
-		var hm = g.home
-		heading("FIRING RANGE", "Step up to the barricades, aim with the mouse and fire with F or a click.")
-		box.add_child(g.ui.lbl("This session: %d hits" % int(room.range_score), 8, g.ui.C_TEXT))
-		box.add_child(g.ui.lbl("Best session: %d hits" % int(hm.st().range_best), 8, g.ui.C_GOLD))
-		box.add_child(g.ui.lbl("All-time hits: %d" % int(hm.st().range_hits), 8, g.ui.C_DIM))
+		var hm: Dictionary = g.home.st()
+		var best := float(hm.range_time)
+		heading("FIRING RANGE", "Your own gun, free ammo, and nothing in here can hurt you.")
+		box.add_child(g.ui.lbl("Best time round the course: %s" % ("%.1f s" % best if best > 0.0 else "not run yet"), 8, g.ui.C_GOLD))
+		box.add_child(g.ui.lbl("Targets hit: %d" % int(hm.range_hits), 8, g.ui.C_DIM))
 		var gd: Dictionary = g.personal.gun()
 		var gs: Dictionary = g.personal.gun_stats(gd)
 		box.add_child(g.ui.lbl("%s: %d damage, %.1f shots a second, %d range" % [g.personal.gun_name(gd), int(gs.dmg), float(gs.rate), int(gs.range)], 8, g.ui.C_TEXT))
+		box.add_child(g.ui.btn("Start the course", func(): go("range")))
+		var ready: bool = g.guided.fought()
+		box.add_child(g.ui.btn("Run the loading dock again" if ready else "Loading dock: do the job first", func(): go("loaddock"), not ready))
 		box.add_child(g.ui.btn("Switch gun", func():
 			g.personal.cycle_gun(1)
 			rebuild(), g.personal.st().guns.size() <= 1))
-		box.add_child(g.ui.btn("New session", func():
-			room.range_score = 0
-			rebuild()))
 		box.add_child(g.ui.btn("Done", close))
+
+	func go(which: String):
+		close()
+		g.home.enter_range(which)
 
 ## The ore line: stock and refining.
 class Ore extends CharPanels.Base:

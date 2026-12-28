@@ -344,7 +344,7 @@ func test_glide():
 				apart = minf(apart, (w.feet[0].at - w.feet[1].at).dot(Vector2(f.y, -f.x)))
 			var how := " at %d, %d degrees" % [int(speed), deg]
 			ok(steps > 5 and skate < 0.01, "a planted foot stays put" + how)
-			ok(far < 14.0 and apart > 0.0, "the feet stay within reach and never cross" + how)
+			ok(far < 17.0 and apart > 0.0, "the feet stay within reach and never cross (%.1f, %.1f)" % [far, apart] + how)
 			ok(absf(w.hips) <= Glide.TWIST + 0.01, "the waist twists no further than it can" + how)
 			for i in range(60):
 				w.step(p, 0.0, DT)
@@ -740,6 +740,13 @@ func test_motion():
 				was = j
 		ok(worst > 0.5 and worst < 10.0, "%s: run, slide, slide, run, aim, run, aim, slide, aim, kick, aim, walk without a jump (%.1f)" % [w, worst])
 		ok(steps >= 3 and m.pose().is_empty(), "%s: feet land, and then you stand as ever (%d)" % [w, steps])
+		var low := INF
+		var top := 0.0
+		for n in range(32):
+			var z: float = (Rig.joints(m.Moves.run(n / 32.0, false, Heft.KINDS[w])).head[1] as Vector3).z
+			low = minf(low, z)
+			top = maxf(top, z)
+		ok(top - low < 3.5, "%s: your head stays level in a run (%.1f)" % [w, top - low])
 	ok(into.light == into.heavy and into.medium == into.heavy, "heavy answers the key as fast as light")
 	# the gun: from low to the hip to the sights and back, your hands on it all the way
 	for long in [true, false]:

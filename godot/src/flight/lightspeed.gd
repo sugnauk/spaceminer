@@ -388,7 +388,10 @@ func _arrive():
 			te.queue("ambush", int(g.S.current))
 			te.ev.wait = te.START_DELAY
 	elif str(target.get("kind", "")) == "waypoint":
-		g.waypoint = null
+		if g.exchange.auto_in and g.waypoint != null and (not g.exchange.port_to(g.waypoint).is_empty() or g.landing.beacons.aim() != ""):
+			g.ship.autopilot = true          # a dock or a landing site: on down to it
+		else:
+			g.waypoint = null
 	if not g.smoke:
 		g.notify(("Dropped out short of " if interdicted else "Arrived: ") + str(target.get("name", "target")), Color("#9fe8ff"))
 	target = {}

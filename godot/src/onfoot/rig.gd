@@ -51,6 +51,7 @@ const BIG := 40.0
 const SIDE := 6.5                 # no leg is wider than this, or thicker ahead
 const AHEAD := 5.0
 const LONG_ARM := 1.42            # and to the far hand on a long gun
+const LONG_LEG := 1.5              # a leg in full stride
 const STRETCH := 1.32             # how much longer a leg or an arm may get to reach: the joints overlap that far
 
 ## Halfway (k) from one pose to another.
@@ -122,7 +123,7 @@ static func joints(q: Dictionary) -> Dictionary:
 		var an := sole + fb * Vector3(0, 0, ANKLE)
 		var hj := hip + hb * Vector3(0, LEG_Y * s, 0)
 		var out := hb * Vector3(1.0, s * float(g.call("k" + k)), 0.25)
-		var b := bend(hj, an, HIP - KNEE, KNEE - ANKLE, out)
+		var b := bend(hj, an, HIP - KNEE, KNEE - ANKLE, out, LONG_LEG)
 		o["thigh" + k] = [Vector3(0, LEG_Y * s, HIP), hj, along(b[0] - hj, out)]
 		o["shin" + k] = [Vector3(0, LEG_Y * s, KNEE), b[0], along((b[1] as Vector3) - b[0], out)]
 		o["foot" + k] = [Vector3(0, LEG_Y * s, ANKLE), b[1], fb]

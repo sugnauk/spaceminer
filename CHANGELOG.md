@@ -2,6 +2,39 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.397.0 (2026-12-28)
+
+- Landings fly themselves: the autopilot takes you right into your bay at home, docks you at stations and sets you down on your pad on planets.
+- Touch the steering at any point on the way in to take over; let go and the autopilot has the ship again.
+- A waypoint set on a station or on your base now means its dock. Flying there by hand, you still press Dock or Land yourself.
+- The autopilot won't dock you with hostiles close by.
+- A new boss waits in Haven: Theron Doukas, a general whose army went home thirty years ago, holds the only road to a mine on Steadfast.
+- The fight has three stages in two places: his chariot on the cliff top, then on foot behind his shield, then out on a round stone platform over the canyon.
+- He is the only one who has the Strategos armour. He dies once, and leaves the road to the miners.
+- The Kettle is a new place to visit: a deep canyon of bare rock with a river, waterfalls and mist, and miners stuck beside it with their carts.
+
+## v0.396.0 (2026-12-28)
+
+- The tutorial now teaches you to fight: Glim takes you to your own firing range for shooting, aiming, quick reloads, vaulting, cover and kicking doors in. You can skip it.
+- The fourth of your first five jobs is a new small fight on foot: clear scavengers out of an old loading dock and free the dockhand they are holding. Falling there costs nothing.
+- Every base has a firing range for free. It is a full course with your best time kept, and you can run the loading dock again from it.
+- Landing at your home base no longer leaves you hanging in space at the autopilot approach: the ship goes down into its bay within a moment.
+- Once a landing or docking approach has begun, thrust can't push the ship off its path.
+
+## v0.395.0 (2026-12-28)
+
+- Lamps and lanterns have a cosy glow: a soft halo round each bulb and warm light on the floor, the walls and the people near it, in stations, bars, the casino, the Oruun Quarter and your home base.
+- Halls lie a little darker between their lamps, so you see where the light falls.
+- Shops are lit more gently, so the goods and floors keep their own colours.
+- A new run in every weight of armour: long, low strides with your head and shoulders level. Your speed is the same.
+- You now slide on one knee, upright with your gun ready, and strike sparks from hard floors. A slide lasts about a quarter longer and goes a little further.
+- With your gun up you move lower, feet wide apart.
+- Sprinting with a blade and shield or an armour power out uses the new run too.
+- Kicking a door in and sliding into somebody look different in light, medium and heavy armour: a high springy kick, a solid one, or a stamp that shakes the floor.
+- New armour in shops: the Hoplite, in worn bronze with a tall red crest and a cape. Wear the whole set and your shield is stronger and blasts hurt less.
+- New rare armour: the Strategos, black and gold with a crest across the helmet. No shop sells it. Its boss is on the way.
+- The whole Strategos set draws a glowing spear and a round shield. Thrust, block, or throw the spear: it goes through enemies and comes back to your hand.
+
 ## v0.394.1 (2026-12-28)
 
 - Shops on stations and in cities are rebuilt in finer blocks: floors, raised stages, the grated trenches at their doors, the walls between them and everything that hangs overhead, from paper lanterns and copper pans to turbine discs and trailing baskets.

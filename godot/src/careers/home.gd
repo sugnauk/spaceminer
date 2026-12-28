@@ -113,14 +113,14 @@ const WING_ROOT := {"west": "armoury", "east": "workshop", "south": "quarters"}
 ## How many of a room a hub base may hold (hangar bays: as many as you like).
 const HUB_CAP := {"storage": 3, "hangar_s": 99, "hangar_m": 99, "hangar_l": 99, "hangar_xl": 99}
 ## (The north wing's bays come from your ships: sync_bays().)
-const HUB_STARTER := [["core", "hub"], ["armoury", "west"], ["workshop", "east"], ["quarters", "south"], ["common", "south"]]
+const HUB_STARTER := [["core", "hub"], ["armoury", "west"], ["workshop", "east"], ["quarters", "south"], ["common", "south"], ["range", "west"]]
 ## A hub base's rooms that are bigger than an owned station's.
 const HUB_SIZE := {"quarters": [2, 1]}
 ## The hub's own workshop racks hold this much before you buy storage.
 const HUB_RACKS := 24
 ## v0.180 base revamp stage 4: a hub base's prices where they differ from
 ## an owned station's (the firing range is a whole wing room now).
-const HUB_PRICE := {"range": 15000, "storage": 4000, "ore": 18000, "hydro": 8000, "trophy": 10000, "hire": 12000}
+const HUB_PRICE := {"storage": 4000, "ore": 18000, "hydro": 8000, "trophy": 10000, "hire": 12000}
 ## v0.182 what a hub base calls some rooms (the quarters' expansions).
 const HUB_NAME := {"storage": "Equipment racks", "ore": "Ore refinery", "hydro": "Galley and garden",
 	"trophy": "Lounge and trophies", "hire": "Crew deck"}
@@ -188,8 +188,8 @@ static func default_home() -> Dictionary:
 	for s in HUB_STARTER:
 		cells.append({"id": id, "key": str(s[0]), "wing": str(s[1]), "x": 0, "y": 0})
 		id += 1
-	var h := {"v": 4, "layout": "hub", "cells": cells, "next_id": id, "theme": "atelier", "style": "", "styles": [], "guns": [], "items": [],
-		"hydro": 0.0, "pantry": 0, "decor": [], "range_best": 0, "range_hits": 0, "delivered": 0, "refund": 0.0,
+	var h := {"v": 5, "layout": "hub", "cells": cells, "next_id": id, "theme": "atelier", "style": "", "styles": [], "guns": [], "items": [],
+		"hydro": 0.0, "pantry": 0, "decor": [], "range_time": 0.0, "range_hits": 0, "delivered": 0, "refund": 0.0,
 		"hangar": {"order": [], "hidden": [], "new": []}, "arm": {"wall": 1, "pod": 1}}
 	relayout(h)
 	return h
@@ -230,7 +230,7 @@ static func ensure(b: Dictionary) -> Dictionary:
 		h.style = ""
 	# v0.181 paint and mods moved out of the workshop into their own bay:
 	# a base from before that had a workshop gets the bay free
-	h.v = 4
+	h.v = 5
 	if old_v < 3 and has_core:
 		var shop := false
 		var paint := false
@@ -245,8 +245,10 @@ static func ensure(b: Dictionary) -> Dictionary:
 			h.next_id = nid + 1
 	# v0.278 every hub base has a common room beside bigger quarters; decor
 	# that stood where their doorway is moves over
+	if old_v < 5 and str(h.layout) == "hub":
+		add_free(h, "range")
 	if old_v < 4 and str(h.layout) == "hub":
-		add_common(h)
+		add_free(h, "common")
 		for c in h.cells:
 			if str(c.key) == "quarters":
 				for dd in h.decor:
@@ -266,14 +268,14 @@ static func ensure(b: Dictionary) -> Dictionary:
 		relayout(h)
 	return h
 
-## The common room is free and every hub base has one.
-static func add_common(h: Dictionary):
+## The common room and the firing range are free and every hub base has them.
+static func add_free(h: Dictionary, key: String):
 	var nid := int(h.next_id)
 	for c in h.cells:
-		if str(c.key) == "common":
+		if str(c.key) == key:
 			return
 		nid = maxi(nid, int(c.id) + 1)
-	h.cells.append({"id": nid, "key": "common", "wing": "south", "x": 0, "y": 0})
+	h.cells.append({"id": nid, "key": key, "wing": str(WING_OF[key]), "x": 0, "y": 0})
 	h.next_id = nid + 1
 
 ## Where the south wing's bought rooms go, in the order you buy them: two
@@ -570,7 +572,8 @@ static func to_hub(h: Dictionary) -> float:
 			id += 1
 	h.cells = keep
 	h.next_id = id
-	add_common(h)
+	add_free(h, "common")
+	add_free(h, "range")
 	var deco: Array = []
 	for d in h.decor:
 		if gone.has(int(d.get("room", -1))):
@@ -579,7 +582,7 @@ static func to_hub(h: Dictionary) -> float:
 			deco.append(d)
 	h.decor = deco
 	h.layout = "hub"
-	h.v = 4
+	h.v = 5
 	if str(h.theme) == "steel":
 		h.theme = "atelier"
 	h.refund = float(h.get("refund", 0.0)) + refund
@@ -928,8 +931,8 @@ func remove_lock(id: int) -> String:
 			return "The wing's first room stays"
 		if str(c.key) == "cargo":
 			return "The cargo bay stays"
-		if str(c.key) == "common":
-			return "The common room stays"
+		if str(c.key) in ["common", "range"]:
+			return "The %s stays" % str(MODULES[str(c.key)].name).to_lower()
 		if w == "north":
 			return "Bays come and go with your ships: hide one at the hangar terminal"
 		return ""
@@ -1576,3 +1579,26 @@ func utility_text() -> String:
 func career_lines() -> Array:
 	return ["Home base", "%d modules  ·  %s" % [cells().size(), utility_text()] if not is_hub() else "%d rooms round the hub" % cells().size(),
 		"Armoury %d/%d guns  ·  %d spare ship parts" % [guns().size(), gun_cap(), stored_equipment().size()]]
+
+# --------------------------------------------------------- the firing range
+
+const DRILLS := {"range": ["range", "bandit", "range", "FIRING RANGE", "Your own range"], "loaddock": ["hostage", "wrecker", "dock", "LOADING DOCK", "Practice run"]}
+
+## From the range room into the range itself (stations/training_range.gd), or
+## into the loading dock of the opening again (stations/loading_dock.gd). Nothing
+## in there costs, hurts or pays; leaving puts you back in the range room.
+func enter_range(which := "range") -> bool:
+	var n = g.exchange.node
+	if g.exchange.busy() or n == null or not "opts" in n or not DRILLS.has(which):
+		return false
+	var d: Array = DRILLS[which]
+	var back: Dictionary = n.opts.duplicate()
+	var m := {"id": "drill_" + which, "type": str(d[0]), "foe": str(d[1]), "theme": str(d[2]), "tier": 1, "seed": 7, "illegal": false, "name": str(d[3]).capitalize(), "site": str(d[4]),
+		"wi": int(g.S.current), "reward": 0.0}
+	g.ground.ensure_mode()
+	var path := str(g.scenes.modes[which].scene)
+	ResourceLoader.load_threaded_request(path)
+	var ready := func() -> bool: return ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
+	return g.scenes.transition("fade", str(d[3]), func():
+		g.exchange.step_out()
+		g.scenes._mount(which, {"mission": m, "back": back}), ready, str(d[4]))

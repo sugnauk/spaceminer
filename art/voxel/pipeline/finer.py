@@ -292,6 +292,7 @@ def export_cut(m, name, cuts=6, boxes=None, only_seen=False):
         c.g = m.g[x0:x1, y0:y1, z0:z1].copy()
         c.book = m.book
         c.soft = False
+        c.book = m.book
         c.extra = dict(m.extra)
         if z1 < m.sz:
             # the game lights a wall from dark at its model's foot to bright at its top: where it goes
