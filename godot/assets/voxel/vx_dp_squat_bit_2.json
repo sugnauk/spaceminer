@@ -1,0 +1,16 @@
+{
+ "name": "vx_dp_squat_bit_2",
+ "voxel": 1.5,
+ "w": 28,
+ "h": 24,
+ "pad": 1,
+ "depth": 7,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  0.0,
+  0.0,
+  3.0
+ ]
+}

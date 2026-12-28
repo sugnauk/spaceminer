@@ -13,6 +13,7 @@ extends RefCounted
 ##   wound   kiln gurnards, over the cracked moon: off its cracks and what falls, in under its dome when it runs over
 ##   chain   silkfin, inside its ring: out of its threads and what it spits, off its great bell's line
 ##   ram     silkfin, among the wrecks: off its line, out from under its tail, through the gaps in its song
+##   squat   rivet biters, over the deck: off its claw's line, out of its ship's reach, off the lines that spark
 ##   ring    sprats, ahead of you down the lane: through every row, hole and gap
 ##
 ## A few times a second the shoal looks at places near you (_spots), asks of each
@@ -40,6 +41,8 @@ const KINDS := {
 		"say": "The silkfin live among its threads: they know where it won't sting"},
 	"ram": {"nm": "silkfin", "n": 9, "k": 0.9, "wide": 96.0, "speed": 620.0, "col": Color(0.55, 1.0, 0.9),
 		"say": "The silkfin feel it turn: they swim where it won't come"},
+	"squat": {"nm": "biter", "n": 9, "k": 0.9, "wide": 92.0, "speed": 620.0, "col": Color(1.0, 0.72, 0.5),
+		"say": "The rivet biters live on its ship: they know where it won't strike"},
 	"wound": {"nm": "gurnard", "n": 7, "k": 0.6, "wide": 84.0, "speed": 580.0, "col": Color(1.0, 0.72, 0.42),
 		"say": "The kiln gurnards came for the warmth: they feel the ground before it blows"}}
 const THINK := 0.12
@@ -111,6 +114,8 @@ func risk(q: Vector2) -> float:
 			k += _chain(w, q)
 		"ram":
 			k += _ram(w, q)
+		"squat":
+			k += _squat(w, q)
 	return k
 
 func _chain(w, q: Vector2) -> float:
@@ -172,6 +177,26 @@ func _ram(w, q: Vector2) -> float:
 		var o: Vector2 = q - (s.c as Vector2)
 		if o.length() > float(s.r) - 40.0 and o.length() < float(s.r) + 260.0 and not w._gap(s, o.angle()):
 			k += 1.5
+	for s in w.h.stones:
+		k += _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 1.2, float(s.r)) if s.has("id") else 0.6 * _round(q, s.p, float(s.r) * 0.7)
+	return k
+
+func _squat(w, q: Vector2) -> float:
+	var k := clampf((absf(q.x) - 1080.0) / 60.0, 0.0, 2.0) + clampf((absf(q.y - 30.0) - 600.0) / 60.0, 0.0, 2.0)
+	k += clampf((ROOM - float(w.near(q, q)[0])) / ROOM, 0.0, 2.0)
+	if w.move == "snap" and int(w.ms) in [0, 1, 2]:
+		k += _line(q, w.at, w.at + w.face() * 900.0, 80.0)
+	elif w.move == "swing" and int(w.ms) in [1, 2]:
+		k += clampf((w.SWING + 30.0 - q.distance_to(w.at)) / ROOM, 0.0, 2.0)
+	elif w.move == "den" and int(w.ms) in [2, 3, 5]:
+		k += _line(q, w.at, w.at + (w.told.get("aim", Vector2(0, 1)) as Vector2) * 950.0, 110.0)
+	elif w.move == "clutch" and int(w.ms) in [0, 1, 2]:
+		k += _line(q, w.at, w.at + w.face() * 900.0, 130.0)
+	for l in w.h.live:
+		var e: Array = w.h.ends(int(l.axis), int(l.n))
+		k += _line(q, e[0], e[1], 45.0)
+	for s in w.shells:
+		k += 0.6 * _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 0.9, 20.0)
 	for s in w.h.stones:
 		k += _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 1.2, float(s.r)) if s.has("id") else 0.6 * _round(q, s.p, float(s.r) * 0.7)
 	return k
@@ -338,7 +363,7 @@ func _spots() -> Array:
 		for i in range(21):
 			out.append(Vector2(x, -300.0 + 30.0 * i))
 		return out
-	for r in [150.0, 260.0, 380.0, 540.0] if kind == "sun" else [150.0, 260.0, 380.0]:      # (the moth's wings come down on a lot of room)
+	for r in [150.0, 260.0, 380.0, 540.0] if kind in ["sun", "squat"] else [150.0, 260.0, 380.0]:      # (the moth's wings come down on a lot of room, and so does the Squatter's ship)
 		for i in range(14):
 			out.append(m + Vector2.from_angle(i * TAU / 14.0 + r) * r)
 	return out

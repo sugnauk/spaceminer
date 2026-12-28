@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
-from scipy.ndimage import distance_transform_edt  # noqa: E402
+from scipy.ndimage import distance_transform_edt, uniform_filter  # noqa: E402
 
 import voxlib  # noqa: E402
 from finer import V, noise3  # noqa: E402
@@ -903,6 +903,40 @@ def ram(pose):
     return f.done()
 
 
+def squat(pose):
+    """The Squatter with its ship reared up behind it, on the deck of its
+    outlaw base: worn plates, a corner of the landing pad's ring, and the rock behind it with a red strip along its foot."""
+    f = Figure(0.081, (96, 84, 100), (30, 60), 9.6)
+    f.pose(pose)
+    for a, b in (("sq_hull2", "sq_hull"), ("sq_steel", "sq_hull"), ("sq_steel2", "sq_hull3"), ("sq_dark", "sq_hull3"), ("sq_rust2", "sq_rust")):
+        f.g[f.g == V.M[a]] = V.M[b]                      # a toy's plates are painted in fewer tones ...
+    ship = [f.on(q) for q in ("sq_hull", "sq_hull3", "sq_rust")]
+    share = np.stack([uniform_filter(q.astype(np.float32), 7) * w for q, w in zip(ship, (1.0, 0.9, 2.0))])
+    for q, m in enumerate(("sq_hull", "sq_hull3", "sq_rust")):
+        f.g[(ship[0] | ship[1] | ship[2]) & (share.argmax(0) == q)] = V.M[m]      # ... and in patches, not specks
+    X, Y, Z = f.grid()
+    f.land(lambda x, y, n, q: 6.0 + 0.0 * n, ("sq_dark", "sq_steel2", "sq_dark"), ((99, "sq_steel2", "sq_steel2"),), 171)
+    deck = (f.edge < -0.4) & ~f.beast
+    top = deck & (Z > 5) & (Z < 6)
+    n = f.flat_noise(5, 172)
+    plate = np.floor((X + 60) / 8.0) * 3 + np.floor((Y + 60) / 6.5) * 5
+    f.g[top & (np.mod(plate, 7) < 2)] = V.M["sq_steel"]
+    f.g[top & ((np.mod(X + 60, 8.0) < 0.6) | (np.mod(Y + 60, 6.5) < 0.6))] = V.M["sq_dark"]
+    ring = np.hypot(X - 6, Y + 7)
+    f.g[top & (np.abs(ring - 17.5) < 0.8) & (n < 0.60)] = V.M["sq_hull"]
+    f.g[top & (np.abs(ring - 15.4) < 0.7) & (np.mod(np.arctan2(Y + 7, X - 6) * 7, 1) < 0.5) & (n < 0.60)] = V.M["sq_stripe"]
+    f.g[top & (n > 0.80)] = V.M["sq_rust2"]
+    f.g[deck & (np.hypot(X + 17, Y + 9) + 3 * (n - 0.5) < 3.6) & (Z > 3) & (Z < 6)] = V.M["sq_dark"]      # a hole in it
+    m, small = f.flat_noise(7, 173), f.flat_noise(2.5, 174)
+    high = np.floor((8.0 + 9.0 * m + 3.0 * small + 0.5 * np.clip(Y - 14, 0, 9)) / 1.5) * 1.5
+    rock = (Y + 5 * (m - 0.5) > 13.6 - 0.10 * np.clip(-X, 0, 30)) & (X < -3 + 6 * small) & (Z > 5) & (Z < high) & (f.g == 0) & (f.edge < -0.4)
+    for q, name in enumerate(("sq_dead", "sq_dead2", "sq_steel")):                                       # the asteroid it lives in
+        f.g[rock & (np.floor(np.clip(small * 3.4 - 0.2, 0, 2.9)) == q)] = V.M[name]
+    front = rock & ~np.roll(rock, 1, 1)
+    f.g[front & (Z > 7.2) & (Z < 8.4) & (np.mod(X, 4.0) < 2.9)] = V.M["sq_lit"]
+    return f.done()
+
+
 # ------------------------------------------------------------------ the stand
 
 
@@ -962,7 +996,7 @@ def bits(name):
 
 BITS = ["snow", "sand", "ember", "leaf", "firefly", "smoke0", "smoke1", "smoke2", "mist0", "mist1", "mist2", "bird0", "bird1", "bolt0", "bolt1"]
 FIGURES = {"kraken": kraken, "worm": worm, "hill": hill, "ray": ray, "spotted": spotted, "crab": crab, "stilt": stilt, "stag": stag,
-           "moon": moon, "nebula": nebula, "ring": ring, "storm": storm, "hole": hole, "sun": sun, "grave": grave, "wound": wound, "ram": ram}
+           "moon": moon, "nebula": nebula, "ring": ring, "storm": storm, "hole": hole, "sun": sun, "grave": grave, "wound": wound, "ram": ram, "squat": squat}
 
 
 def make(n, poses):

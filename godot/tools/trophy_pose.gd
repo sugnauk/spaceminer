@@ -23,6 +23,7 @@ const Moth := preload("res://src/galaxy/deep/moth_body.gd")
 const Eater := preload("res://src/galaxy/deep/eater_body.gd")
 const Drinker := preload("res://src/galaxy/deep/drinker_body.gd")
 const Ram := preload("res://src/galaxy/deep/ram_body.gd")
+const Squat := preload("res://src/galaxy/deep/squat_body.gd")
 const Limbs := preload("res://src/art/limbs.gd")
 const Bent := preload("res://src/art/bent.gd")
 const DOWN := -100000.0
@@ -81,7 +82,7 @@ class Notes:
 func _initialize():
 	var a := OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute(a[0])
-	for kind in (a[1].split(",") if a.size() > 1 else PackedStringArray(["worm", "hill", "kraken", "ray", "spotted", "crab", "stilt", "stag", "moon", "nebula", "ring", "storm", "hole", "sun", "grave", "wound", "ram"])):
+	for kind in (a[1].split(",") if a.size() > 1 else PackedStringArray(["worm", "hill", "kraken", "ray", "spotted", "crab", "stilt", "stag", "moon", "nebula", "ring", "storm", "hole", "sun", "grave", "wound", "ram", "squat"])):
 		var v := Notes.new()
 		call(kind, v)
 		var f := FileAccess.open(a[0].path_join(kind + ".json"), FileAccess.WRITE)
@@ -315,3 +316,17 @@ func ram(v):
 		line.append(c.sample_baked(minf(i * 20.0, c.get_baked_length() - 0.1)) + ((pts[-1] - pts[-2]) as Vector3).normalized() * maxf(i * 20.0 - c.get_baked_length(), 0.0))
 	var f := Ram.frames(line, 20.0, Vector2(-0.30, -0.25))
 	Ram.draw(v, f, {"jaw": 0.25, "veins": range(6).map(func(_i): return {"on": true}), "fins": [0.15, 0.15], "sweep": 0.35, "tail": 0.0, "lines": []})
+
+## Up on its legs with the old ship reared behind it, the big claw held out.
+func squat(v):
+	var yaw := deg_to_rad(66.0)
+	var w := Limbs.aim(Vector3(cos(yaw), sin(yaw), 0.12), Vector3(0, 0, 1))
+	var at := Vector3(0, 0, 138)
+	var d := Vector3(0.12, 0.36, -0.92).normalized()
+	var hull := [at - d * Squat.NECK * Squat.U * 0.8 + Vector3(0, 0, 14), Limbs.aim(d, Vector3(0, 1, 0.3))]
+	var feet: Array = range(4).map(func(i):
+		var f := Vector2(at.x, at.y) + Vector2([40.0, -140.0][i % 2], 255.0 if i < 2 else -255.0).rotated(yaw)
+		return Vector3(f.x, f.y, 0))
+	var out := func(q: Vector3) -> Vector3: return at + w.x * q.x + w.y * q.y + w.z * q.z
+	var claws := [[out.call(Vector3(250, 150, 20)), (w.x - w.y * 0.35 + w.z * 0.15).normalized(), w.z, 1.0], [out.call(Vector3(236, -140, 24)), (w.x + w.y * 0.3 + w.z * 0.15).normalized(), w.z, 1.0]]
+	Squat.draw(v, {"at": at, "way": w, "hull": hull, "guns": [], "tail": [], "feet": feet, "claws": claws, "spots": [1, 1, 1, 1, 0, 0], "swell": 1.0, "hot": [0, 0, 0, 0, 0, 0], "feel": [], "eyes": Vector2.ZERO})

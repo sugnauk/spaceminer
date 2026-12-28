@@ -664,7 +664,7 @@ def deep(k):
      tails, a room of the nautilus's shell. Each in its beast's own colours."""
     m = finer.Model(13, 11, 14)
     m.soft = False
-    m.book = {"moon": "moonworm", "nebula": "leviathan", "ring": "ringeel", "storm": "raycloud", "hole": "nautilus", "sun": "sunmoth", "grave": "shipeater", "wound": "moondrinker", "ram": "oldram"}[k]
+    m.book = {"moon": "moonworm", "nebula": "leviathan", "ring": "ringeel", "storm": "raycloud", "hole": "nautilus", "sun": "sunmoth", "grave": "shipeater", "wound": "moondrinker", "ram": "oldram", "squat": "squatter"}[k]
     m.block(-6, -4, 0, 6, 4, 2, "umbra_black", 0.5)
     m.box(-2.5, -4.5, 0.5, 2.5, -4, 1.5, "brass")
     X, Y, Z = m._grid()
@@ -737,6 +737,28 @@ def deep(k):
         m.bar((-5.8, 0.6, 12.8), (2.0, -0.8, 6.0), 0.55, "om_iron", 0.55)
         m.bar((-3.9, 0.3, 11.2), (-2.9, 0.1, 10.3), 0.95, "om_rust", 0.95)
         m.bar((-6.3, 0.7, 13.2), (-5.6, 0.6, 12.6), 0.9, "om_paint", 0.9)
+    elif k == "squat":                                                          # the end of its big claw, still shut on a bit of its ship
+        n = finer.noise3(m.g.shape, 3, 41)
+        m.block(-3.4, -2.6, 2, 3.4, 2.6, 3.0, "sq_steel2", 0.4)
+        m.block(-1.2, -1.2, 9.6, 2.6, 1.0, 13.4, "sq_hull", 0.2)
+        m.block(-0.6, -1.4, 11.2, 1.4, 1.0, 12.4, "sq_rust", 0.2)
+        r = np.sqrt((X / 4.6) ** 2 + (Y / 2.9) ** 2 + ((Z - 6.2) / 3.9) ** 2)
+        palm = (r < 1) & (Z > 2.8)
+        m.fill(palm, "sq_red")
+        m.fill(palm & (n > 0.58), "sq_red2")
+        m.fill(palm & (n < 0.40), "sq_red3")
+        taper(m, [(-3.0, 0, 7.4), (-4.4, 0, 9.6), (-3.6, 0, 11.8), (-1.2, 0, 13.4)], 1.9, 0.6, ("sq_red3", "sq_red", "sq_red2", "sq_red2"), 24)
+        taper(m, [(3.0, 0, 7.4), (4.6, 0, 9.4), (4.2, 0, 11.4), (2.6, 0, 12.9)], 1.5, 0.5, ("sq_red3", "sq_red", "sq_red2", "sq_red2"), 24)
+        claw = np.isin(m.g, [V.M[q] for q in ("sq_red", "sq_red2", "sq_red3")])
+        ends = claw & (Z + 0.5 * np.abs(X) < 99) & (Z > 11.6)
+        m.g[ends] = V.M["sq_peach"]
+        m.g[ends & (Z > 12.6)] = V.M["sq_knob2"]
+        m.g[claw & (Z < 4.2)] = V.M["sq_red5"]
+        rng = np.random.default_rng(6)
+        for i in range(24):                                                     # its knobs
+            x, z = rng.uniform(-4.2, 4.2), rng.uniform(4.6, 10.6)
+            near = claw & (np.hypot(X - x, Z - z) < 0.62) & (Y < 0)
+            m.g[near] = V.M["sq_knob" if i % 3 else "sq_knob2"]
     elif k == "wound":                                                          # a plate of its crown, stuck in a lump of the moon
         n = finer.noise3(m.g.shape, 4, 14)
         q = finer.noise3(m.g.shape, 2, 15)
@@ -902,7 +924,7 @@ for _i in range(4):
     MODELS["vx_mu_medal_%d" % _i] = lambda i=_i: medal(i)
 for _k in PARTS + ("rods_w", "rods_e"):
     MODELS["vx_mu_bone_" + _k] = lambda k=_k: bone(k)
-for _k in ("moon", "nebula", "ring", "storm", "hole", "sun", "grave", "wound", "ram"):
+for _k in ("moon", "nebula", "ring", "storm", "hole", "sun", "grave", "wound", "ram", "squat"):
     MODELS["vx_mu_deep_" + _k] = lambda k=_k: deep(k)
 for _k in FLAGS:
     MODELS["vx_mu_flag_" + _k] = lambda k=_k: flag(k)

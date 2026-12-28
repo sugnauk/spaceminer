@@ -28,7 +28,7 @@ const Deep := preload("res://src/careers/deep_hunts.gd")
 const COL := Color("#ffcf4a")
 const EVERY := 1.0
 const ORDER := ["ivy", "malo", "hill", "stilt", "dax", "worm", "keeper", "tinman", "moon", "vale", "kraken", "stone", "nebula", "vesna", "crab", "stag", "ring",
-	"greenwing", "spotted", "storm", "doukas", "marshal", "hole", "thorn", "sun", "grave", "king", "wound", "ram", "warden"]
+	"greenwing", "spotted", "storm", "doukas", "marshal", "hole", "thorn", "sun", "grave", "king", "wound", "ram", "squat", "warden"]
 ## The armour made of a giant's parts. The three rays share theirs.
 const MAKES := {"worm": "greatworm", "hill": "hillback", "kraken": "kraken", "crab": "crab", "stilt": "stilt", "stone": "stoneray", "spotted": "eagleray", "storm": "stormray"}
 const RAYS := ["stone", "spotted", "storm"]
@@ -64,6 +64,7 @@ const CLUES := {
 	"grave": "A distress call that has been answered by eleven ships. None of them has called back.",
 	"wound": "A miner's letter home. The moon has gone soft underfoot, and there is a lamp on the horizon that gets brighter.",
 	"ram": "A whaler's iron, bent double. The log it was wrapped in says it never came to them. They were in its way.",
+	"squat": "A dock log from an outlaw base nobody runs any more. Forty ships out, on the last day. The last line says: something in the cave.",
 }
 
 var g
