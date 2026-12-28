@@ -23,7 +23,7 @@ const TWIST := 1.25              # as far as your chest turns from your hips; pa
 var kind := ""
 var u := 0.0                     # how far through it, 0..1 (the run: cycles)
 var gun := false                 # one is in your hands
-var flip := false                # the other leg leads this slide
+var flip := false                # your right leg leads this slide, not the left
 var walk := 0.0                  # how far you have walked, for the way out of a run and back
 var moving := false
 var k := 1.0                     # how far into it from what was before
@@ -62,8 +62,8 @@ func play(how: String, at: float, dir: float, dt: float, aim := INF):
 			wall_t = 0.0
 	if how != kind or how in ["slide", "kick"] and at < u - 0.3:
 		_start(how, dir)
-		if how == "slide":
-			flip = not flip
+		if how == "slide":                 # whichever foot is ahead goes out in front
+			flip = (from.get("fr", Vector3.ZERO) as Vector3).x > (from.get("fl", Vector3.ZERO) as Vector3).x
 	u = at / float(heft.stride) if how == "run" else at
 	k = minf(1.0, k + dt / (float(KINDS[how]) * (float(heft.settle) if how == "" else 1.0)))
 	dip = maxf(0.0, dip - dt / DIP_T)

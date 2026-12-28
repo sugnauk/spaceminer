@@ -1378,6 +1378,10 @@ func player_pose() -> String:
 		return ps if hold == "" else (hold if ps == "idle" else hold + "_" + ps)
 	return "idle" if hold == "" else hold
 
+## Plates or stone underfoot, that a slide strikes sparks from.
+func hard_floor() -> bool:
+	return theme() != "cave"
+
 func player_bob(pose: String) -> float:
 	if vaults.going():
 		return vaults.lift()

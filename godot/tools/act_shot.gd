@@ -76,7 +76,7 @@ func board():
 	m.tier = 3
 	m.seed = 4242
 	m.wi = int(g.S.current)
-	if what in ["kick", "slidein", "door", "tackle", "quickload"]:
+	if what in ["kick", "slidein", "door", "tackle", "quickload", "slide", "sprint", "armedrun"]:
 		m.theme = "facility"          # the lamps are on there
 	gr.st().active = m
 	gr.board()

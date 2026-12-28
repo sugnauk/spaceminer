@@ -1,13 +1,14 @@
 extends SceneTree
-## Your joints (onfoot/rig.gd) moment by moment on a plain floor: a row a
+## glide: the gun walk, forwards then sideways. Your joints (onfoot/rig.gd) moment by moment on a plain floor: a row a
 ## direction, a column a moment.
-##   godot --path godot -s res://tools/rig_sheet.gd -- out.png run|slide|kick|tackle|load|loadp|stand [armour set] [zoom] [pack] [one row] [light|medium|heavy]
+##   godot --path godot -s res://tools/rig_sheet.gd -- out.png run|slide|kick|tackle|glide|load|loadp|stand [armour set] [zoom] [pack] [one row] [light|medium|heavy]
 
 const Voxel = preload("res://src/art/voxel.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 const Hits = preload("res://src/onfoot/hit_moves.gd")
+const Glide = preload("res://src/onfoot/glide.gd")
 const Moves = preload("res://src/onfoot/moves.gd")
-const WAYS := [[0.0, "idle"], [90.0, "low"], [180.0, "aim"], [-90.0, "idle"], [35.0, "aim"]]
+const WAYS := [[0.0, "idle"], [90.0, "low"], [180.0, "aim"], [-90.0, "idle"], [35.0, "aim"], [60.0, "aim"], [-55.0, "aim"], [0.0, "aim"], [20.0, "aim"], [75.0, "aim"]]
 const H := 46.0
 const W := 42.0
 
@@ -62,10 +63,23 @@ func _initialize():
 					q = Hits.kick(u, heft)
 				elif what == "tackle":
 					q = Hits.jolt(Moves.slide(0.42 + u, heft), u, 1.3 if a.size() > 6 and a[6] == "heavy" else 1.0, heft)
+				elif what == "glide":                  # a straight line, then across it
+					var g := Glide.new()
+					g.heft = heft
+					var face := deg_to_rad(float(w[0]))
+					var way := Vector2.from_angle(face + (0.0 if k < 4 else PI * 0.4))
+					for n in range(60 + (k % 4) * 3):
+						g.step(way * n * 1.6, face, 1.0 / 60.0)
+						g.carry(1.0 / 60.0, true, 1.0)
+					q = g.hold(g.pose(way * (59 + (k % 4) * 3) * 1.6, face), true)
 				elif what.begins_with("load"):         # walking on all the while; the sixth is a quick one going home
 					q = Hits.load_up(Moves.walk(u * 30.0, true), u, 0.02 if k == 5 else -1.0)
 				elif k == 1:
 					q = {"hip": Vector3(0, 0, 14)}
+				if what in ["run", "slide"] and w[1] != "idle":
+					var g := Glide.new()
+					g.worn = 1.0
+					q = g.hold(q, true)
 				per.draw(v, p, deg_to_rad(float(w[0])), 0.0, p.y + 0.1, "act:%s:idle:gun" % what if what.begins_with("load") and k in [1, 2, 3, 4, 6] else str(w[1]), look, 0.0, 0.0, q)
 		l.queue_redraw()
 		for n in range(3):

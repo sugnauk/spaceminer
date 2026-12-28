@@ -13,7 +13,7 @@ extends RefCounted
 ##    fresh() says so and clean() pays, in every fight. duel.gd, learned.gd
 ##    and hurt_player() all come here, so there is one reward: some stamina
 ##    back, a moment of slower time, and EDGE_T seconds of stronger shots.
-## Looks: tumble.gd. Numbers follow Elden Ring's: about 0.4 s safe, 0.2 s to
+## Looks: tumble.gd. Numbers follow Elden Ring's, a little longer: 0.4 to 0.45 s safe, 0.2 s to
 ## get up, twice that when heavy.
 
 const Motion := preload("res://src/onfoot/motion.gd")
@@ -23,10 +23,10 @@ const Tumble := preload("res://src/onfoot/tumble.gd")
 ## t: s nothing can touch you. far: world units covered in it. up: s to get
 ## up. at: the least your armour weighs (personal.gd suit_weight()).
 const KINDS := {
-	"light": {"name": "Light", "at": 0.0, "t": 0.36, "far": 104.0, "up": 0.13, "thud": 0.0, "db": -9.0, "pitch": 1.25, "dust": 2},
-	"medium": {"name": "Medium", "at": 1.3, "t": 0.34, "far": 86.0, "up": 0.2, "thud": 0.3, "db": -5.0, "pitch": 1.0, "dust": 4},
-	"heavy": {"name": "Heavy", "at": 3.0, "t": 0.32, "far": 60.0, "up": 0.36, "thud": 0.55, "db": 0.0, "pitch": 0.8, "dust": 5}}
-const EASY := {"name": "Easy", "t": 0.42, "far": 104.0, "up": 0.1, "thud": 0.0, "db": -9.0, "pitch": 1.1, "dust": 1}      # nobody after you
+	"light": {"name": "Light", "at": 0.0, "t": 0.45, "far": 118.0, "up": 0.13, "thud": 0.0, "db": -9.0, "pitch": 1.25, "dust": 2},
+	"medium": {"name": "Medium", "at": 1.3, "t": 0.43, "far": 98.0, "up": 0.2, "thud": 0.3, "db": -5.0, "pitch": 1.0, "dust": 4},
+	"heavy": {"name": "Heavy", "at": 3.0, "t": 0.4, "far": 68.0, "up": 0.36, "thud": 0.55, "db": 0.0, "pitch": 0.8, "dust": 5}}
+const EASY := {"name": "Easy", "t": 0.48, "far": 116.0, "up": 0.1, "thud": 0.0, "db": -9.0, "pitch": 1.1, "dust": 1}      # nobody after you
 const STEER := 2.6               # radians a second you can lean it round
 const RUN := 0.75                # of a walk: how fast you come up if you mean to go on
 const PUSH := 1.45               # how much faster than its average it sets off
@@ -162,6 +162,10 @@ func move(p: Vector2, dt: float) -> Vector2:
 		if trail <= 0.0:             # dust off your heel all the way along
 			trail = 0.07
 			s.acts.smoke(p + s.player.roll_dir * 9.0, s.ground_lift(p) - 5.0, 0.36, true)
+			if s.hard_floor():       # and sparks off the plate on your knee
+				for i in range(2):
+					var d: Vector2 = s.player.roll_dir
+					s.acts.bit("spark", p - d * 4.0, s.ground_lift(p) - 5.0, d.rotated(s.acts.rng.randf_range(-1.1, 1.1)) * s.acts.rng.randf_range(30.0, 90.0), s.acts.rng.randf_range(25.0, 60.0), 0.3, 0.5)
 		s.player.roll = maxf(0.0, float(s.player.roll) - dt)
 		s.tackles.step(p)
 	if s.bot == null and (going() and p.distance_to(was) < far * 0.5 or not going() and not landed) and s.tuck.catch(p, s.player.roll_dir):

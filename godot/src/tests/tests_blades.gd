@@ -133,12 +133,16 @@ func test_run():
 	room.player.sprint = true
 	room.player.moving = true
 	ok(room.rolls.runs() and room.pair.out, "the new run, blade in hand")
-	for i in range(20):
+	var q := {}
+	var apart := 0.0
+	for i in range(30):
 		room.player.p += dir * 2.5
 		room.rolls.animate(STEP)
-	var q: Dictionary = room.acts.joints(room.player_pose())
+		q = room.acts.joints(room.player_pose())
+		if q.has("fl"):
+			apart = maxf(apart, absf((q.fl as Vector3).x - (q.fr as Vector3).x))
 	var o: Dictionary = room.rolls.Motion.Rig.joints(q)
-	ok(q.has("fl") and absf((q.fl as Vector3).x - (q.fr as Vector3).x) > 3.0 and room.player_bob(room.player_pose()) == 0.0, "legs of the run, and no bobbing")
+	ok(apart > 12.0 and room.player_bob(room.player_pose()) == 0.0, "legs of the run, and no bobbing")
 	ok((o.chest[1] as Vector3).distance_to(o.chest[0]) < 0.1 and (o.chest[2] as Basis).is_equal_approx(Basis()), "chest upright, where the arms hang")
 	room.pair.rush = {"t": 0.0, "k": room.pair.kit()}
 	ok(not room.rolls.runs(), "a charge is a move of its own")

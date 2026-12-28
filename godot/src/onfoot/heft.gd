@@ -25,7 +25,7 @@ extends RefCounted
 ##   shake    how far a stamp dips the view, in pixels; a step of the run a third of it
 
 const KINDS := {
-	"light": {"stride": 46.0, "reach": 0.9, "lift": 1.2, "lean": 0.22, "high": 1.2, "air": 1.8, "bob": 0.4, "pound": 1.2, "wide": -1.0, "knees": 0.0, "swing": 0.85, "roll": 0.6, "settle": 0.8, "over": 0.0, "dust": 0.14, "shake": 0.0},
-	"medium": {"stride": 54.0, "reach": 1.0, "lift": 1.0, "lean": 0.0, "high": 0.0, "air": 1.1, "bob": 0.5, "pound": 1.8, "wide": 0.0, "knees": 0.0, "swing": 1.0, "roll": 1.0, "settle": 1.0, "over": 0.1, "dust": 0.22, "shake": 0.0},
-	"heavy": {"stride": 61.0, "reach": 1.1, "lift": 0.8, "lean": -0.34, "high": -1.4, "air": 0.3, "bob": 0.9, "pound": 3.0, "wide": 3.4, "knees": 0.7, "swing": 1.35, "roll": 2.6, "settle": 1.9, "over": 0.3, "dust": 0.4, "shake": 2.0}}
+	"light": {"stride": 80.0, "reach": 0.92, "lift": 1.2, "lean": 0.22, "high": 1.2, "air": 1.8, "bob": 0.4, "pound": 1.2, "wide": -1.0, "knees": 0.0, "swing": 0.85, "roll": 0.6, "settle": 0.8, "over": 0.0, "dust": 0.14, "shake": 0.0},
+	"medium": {"stride": 87.0, "reach": 1.0, "lift": 1.0, "lean": 0.0, "high": 0.0, "air": 1.1, "bob": 0.5, "pound": 1.8, "wide": 0.0, "knees": 0.0, "swing": 1.0, "roll": 1.0, "settle": 1.0, "over": 0.1, "dust": 0.22, "shake": 0.0},
+	"heavy": {"stride": 93.0, "reach": 1.07, "lift": 0.8, "lean": -0.34, "high": -1.4, "air": 0.3, "bob": 0.9, "pound": 3.0, "wide": 3.4, "knees": 0.7, "swing": 1.35, "roll": 2.6, "settle": 1.9, "over": 0.3, "dust": 0.4, "shake": 2.0}}
 const MEDIUM: Dictionary = KINDS.medium
