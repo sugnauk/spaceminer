@@ -42,7 +42,7 @@ func lift(p: Vector2) -> float:
 
 func can_decorate() -> bool:
 	return decor() != null and here() and not bool(room.player.seated) and room.arrive < 0.0 and room.launch < 0.0 \
-		and room.sleep_t < 0.0 and not room.leaving and room.modal == null and not room.in_ship() and not room.in_range()
+		and room.sleep_t < 0.0 and not room.leaving and room.modal == null and not room.in_ship()
 
 func busy() -> bool:
 	return room.launch >= 0.0 or bool(room.player.seated) or room.leaving or room.modal != null

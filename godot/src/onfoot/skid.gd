@@ -85,9 +85,9 @@ func _begin():
 	s.g.audio.play("foot_slide", Vector2.ZERO, -6.0)
 
 ## Sprint held (or the stick pushed right over), with nothing in the way of it:
-## stairs, no air left to breathe, or a gun up at your range.
+## stairs, or no air left to breathe.
 func _runs() -> bool:
-	if _stairs() or (s.has_method("in_range") and s.in_range()):
+	if _stairs():
 		return false
 	if s.get("repair") != null and s.repair.pace() < 1.0:
 		return false

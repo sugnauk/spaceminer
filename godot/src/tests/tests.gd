@@ -177,6 +177,7 @@ const GROUPS := {
 	"outposts": "res://src/tests/tests_outposts.gd",
 	"ground": "res://src/tests/tests_ground.gd",
 	"vault": "res://src/tests/tests_vault.gd",
+	"training": "res://src/tests/tests_training.gd",
 	"missions": "res://src/tests/tests_missions.gd",
 	"offers": "res://src/tests/tests_offers.gd",
 	"casting": "res://src/tests/tests_casting.gd",

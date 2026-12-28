@@ -204,8 +204,8 @@ func space(gs, dt: float):
 					print("   handed over %d from the target, going %d" % [int((g.S.player as Vector2).distance_to(t.p)), int((g.S.velocity as Vector2).length())])
 				shot("%d_5_job" % base_i, 2.0)
 				if shots.is_empty():
-					if job == "drone":
-						for d in g.jobs.group(o).duplicate():
+					if job == "dock":
+						for d in g.ground.picket(g.ground.active()):
 							g.combat.destroy(int(o.planet), d)
 					elif job == "mine":
 						g.S.cargo[int(o.res)] = int(o.n)
