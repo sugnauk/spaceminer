@@ -25,6 +25,7 @@ const BLOWS := {}
 const HAND := 7                   # what struck() says of its big claw; SPOTS is the rest of it
 const SETS := [[0, 3], [1, 2], [4, 5]]
 const REACH := 80.0
+const SLIP := 165.0               # how far a planted foot can be left behind
 const PHASES := [1.0, 0.667, 0.334]
 const U := Body.U
 
@@ -75,6 +76,8 @@ var list_to := 0.0
 var swell := 0.0
 var swell_to := 0.0
 var feet: Array = []              # {p, from, to, u}: u under 1 while it is on its way
+var spin := 0.0                   # how fast it turns, and where it looked a moment ago
+var faced := 0.0
 var hands: Array = []             # {p, way, open, p_to, way_to, open_to, k}: from its joint, along its own axes
 var eyes := Vector2.ZERO
 var shut := 1.0
@@ -172,6 +175,8 @@ func put_down(p: Vector2, a: float, in_: float):
 	mouth = p
 	way = a
 	yaw = a
+	faced = a
+	spin = 0.0
 	pull = in_
 	pull_to = in_
 	vel = Vector2.ZERO
@@ -203,11 +208,11 @@ func _foot(i: int) -> Vector3:
 ## Out along its axes, world units: ahead, out to its big claw's side, up.
 func _pose(k: int, quick := 6.0):
 	var P: Array = [
-		[Vector3(258, 205, -14), Vector3(1, -0.30, -0.04), 0.75, Vector3(250, -168, -26), Vector3(1, 0.34, -0.08), 0.65],
+		[Vector3(284, 146, -14), Vector3(1, -0.10, -0.04), 0.75, Vector3(268, -128, -26), Vector3(1, 0.14, -0.08), 0.65],
 		[Vector3(236, 122, -14), Vector3(0.06, -1, 0.0), 0.0, Vector3(196, -92, -30), Vector3(0.75, 0.65, -0.1), 0.0],
-		[Vector3(190, 158, 30), Vector3(1, 0.20, 0.16), 1.0, Vector3(196, -140, 10), Vector3(1, -0.10, 0.10), 1.0],
-		[Vector3(214, 118, -74), Vector3(1, -0.12, -0.18), 0.35, Vector3(190, -96, -70), Vector3(1, 0.16, -0.2), 0.3],
-		[Vector3(196, 110, 66), Vector3(1, -0.2, -0.5), 0.1, Vector3(180, -92, 50), Vector3(1, 0.2, -0.5), 0.1]][k]
+		[Vector3(236, 158, 70), Vector3(1, 0.22, 0.30), 1.0, Vector3(226, -140, 50), Vector3(1, -0.20, 0.30), 1.0],
+		[Vector3(274, 116, -74), Vector3(1, -0.04, -0.18), 0.35, Vector3(256, -96, -70), Vector3(1, 0.06, -0.2), 0.3],
+		[Vector3(262, 122, 66), Vector3(1, -0.1, -0.5), 0.1, Vector3(244, -100, 50), Vector3(1, 0.1, -0.5), 0.1]][k]
 	for i in range(2):
 		var q: Dictionary = hands[i]
 		q.p_to = P[i * 3]
@@ -233,6 +238,11 @@ func look(dt: float, q: Vector2, quick := 1.4):
 	var a := (q - at).angle()
 	if not naked:
 		a = way + clampf(wrapf(a - way, -PI, PI), -TWIST, TWIST) * (1.0 - pull)
+	var lag := 0.0                                      # no faster than its feet can follow
+	for i in range(feet.size()):
+		if float(feet[i].u) >= 1.0:
+			lag = maxf(lag, v2(feet[i].p).distance_to(v2(_foot(i))))
+	quick *= clampf((SLIP - 15.0 - lag) / 70.0, 0.08, 1.0)
 	yaw += clampf(wrapf(a - yaw, -PI, PI), -quick * dt, quick * dt)
 
 ## Walks: `go` which way and how fast. The ship comes after, end last.
@@ -258,11 +268,17 @@ func _slide(dt: float):
 		yaw = lerp_angle(yaw, way, minf(1.0, dt * 6.0))
 
 func _legs(dt: float):
+	spin = lerpf(spin, wrapf(yaw - faced, -PI, PI) / maxf(dt, 0.001), minf(1.0, dt * 10.0))
+	faced = yaw
 	var up := 0
 	for f in feet:
 		if float(f.u) < 1.0:
 			up += 1
-	for i in range(4):
+	var turn := range(4)                                # the one left furthest behind steps first
+	var left: Array = turn.map(func(i): return v2(feet[i].p).distance_to(v2(_foot(i))))
+	turn.sort_custom(func(a, b): return left[a] > left[b])
+	var haste := remap(clampf(float(left.max()), 70.0, 140.0), 70.0, 140.0, 2.9, 7.0)
+	for i in turn:
 		var f: Dictionary = feet[i]
 		var want := _foot(i)
 		if pull > 0.02 and not naked or move == "clutch" and ms in [1, 2]:
@@ -270,8 +286,14 @@ func _legs(dt: float):
 			f.u = 1.0
 			f.to = f.p
 			continue
+		if float(f.u) < 1.0 and v2(f.to).distance_to(v2(want)) > SLIP:
+			f.to = v3(v2(want) + (v2(f.to) - v2(want)).limit_length(SLIP), FLOOR)
+			f.from = v3(v2(want) + (v2(f.from) - v2(want)).limit_length(SLIP), FLOOR)
+		if v2(f.p).distance_to(v2(want)) > SLIP and float(f.u) >= 1.0:       # thrown round: its points are dragged over the frame
+			f.p = v3(v2(want) + (v2(f.p) - v2(want)).limit_length(SLIP), FLOOR)
+			f.to = f.p
 		if float(f.u) < 1.0:
-			f.u = minf(1.0, float(f.u) + dt * (5.5 if naked else 2.7))
+			f.u = minf(1.0, float(f.u) + dt * (5.5 if naked else haste))
 			var u := smoothstep(0.0, 1.0, float(f.u))
 			f.p = (f.from as Vector3).lerp(f.to, u) + Vector3(0, 0, (54.0 if naked else 70.0) * sin(u * PI))
 			if float(f.u) >= 1.0:
@@ -279,9 +301,9 @@ func _legs(dt: float):
 				g.audio.play("vc_step", h.at + v2(f.p), -6.0 if naked else 0.0, 0.8 if naked else 0.55)
 				if not naked:
 					d.quake(1.6)
-		elif up < (2 if naked else 1) and (v2(f.p).distance_to(v2(want)) > (70.0 if naked else 58.0) or absf((f.p as Vector3).z - FLOOR) > 8.0) and not (up > 0 and float(feet[i ^ 1].u) < 1.0):
+		elif (up < 1 or up < 2 and (naked or float(feet[i ^ 3].u) < 1.0)) and (v2(f.p).distance_to(v2(want)) > (70.0 if naked else 58.0) or absf((f.p as Vector3).z - FLOOR) > 8.0) and not (up > 0 and float(feet[i ^ 1].u) < 1.0):
 			f.from = f.p
-			f.to = v3(v2(want) + vel * (0.16 if naked else 0.30), FLOOR)
+			f.to = v3(at + (v2(want) - at).rotated(clampf(spin * 0.28, -0.35, 0.35)) + vel * (0.16 if naked else 0.30), FLOOR)
 			f.u = 0.0
 			up += 1
 
@@ -691,11 +713,11 @@ func _m_snap(dt: float):
 		1:                                               # back it goes, wide open
 			var warn := tell * (0.85 if naked else 1.0)
 			_walk(dt, Vector2.ZERO)
-			H.p_to = Vector3(70, 176, 34)
-			H.way_to = Vector3(1, 0.10, 0.12).normalized()
+			H.p_to = Vector3(186, 156, 138)                      # up over its head
+			H.way_to = Vector3(1, 0.05, 0.10).normalized()
 			H.open_to = 1.0
 			H.k = 5.0
-			hands[1].p_to = Vector3(214, -120, 0)
+			hands[1].p_to = Vector3(262, -132, -20)
 			if mt < warn - 0.34:
 				look(dt, m + (g.S.velocity as Vector2) * 0.18, 1.6 if not naked else 4.0)
 			else:
@@ -707,7 +729,7 @@ func _m_snap(dt: float):
 				to_ms(2)
 		2:                                               # and out
 			var a: Vector2 = told.aim
-			H.p_to = Vector3(288, 44, -8)
+			H.p_to = Vector3(336, 60, -8)
 			H.way_to = Vector3(1, -0.02, -0.02).normalized()
 			H.k = 26.0
 			var u := clampf(mt / 0.20, 0.0, 1.0)

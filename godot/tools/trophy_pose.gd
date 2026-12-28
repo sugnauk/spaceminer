@@ -325,8 +325,8 @@ func squat(v):
 	var d := Vector3(0.12, 0.36, -0.92).normalized()
 	var hull := [at - d * Squat.NECK * Squat.U * 0.8 + Vector3(0, 0, 14), Limbs.aim(d, Vector3(0, 1, 0.3))]
 	var feet: Array = range(4).map(func(i):
-		var f := Vector2(at.x, at.y) + Vector2([90.0, -110.0][i % 2], 250.0 if i < 2 else -250.0).rotated(yaw)
+		var f := Vector2(at.x, at.y) + Vector2([40.0, -140.0][i % 2], 255.0 if i < 2 else -255.0).rotated(yaw)
 		return Vector3(f.x, f.y, 0))
 	var out := func(q: Vector3) -> Vector3: return at + w.x * q.x + w.y * q.y + w.z * q.z
-	var claws := [[out.call(Vector3(214, 150, 20)), (w.x - w.y * 0.35 + w.z * 0.15).normalized(), w.z, 1.0], [out.call(Vector3(206, -150, 24)), (w.x + w.y * 0.3 + w.z * 0.15).normalized(), w.z, 1.0]]
+	var claws := [[out.call(Vector3(250, 150, 20)), (w.x - w.y * 0.35 + w.z * 0.15).normalized(), w.z, 1.0], [out.call(Vector3(236, -140, 24)), (w.x + w.y * 0.3 + w.z * 0.15).normalized(), w.z, 1.0]]
 	Squat.draw(v, {"at": at, "way": w, "hull": hull, "guns": [], "tail": [], "feet": feet, "claws": claws, "spots": [1, 1, 1, 1, 0, 0], "swell": 1.0, "hot": [0, 0, 0, 0, 0, 0], "feel": [], "eyes": Vector2.ZERO})

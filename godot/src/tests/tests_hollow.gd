@@ -34,7 +34,7 @@ func suites() -> Array:
 		test_eater_way_in, test_eater_moves, test_eater_wounds, test_eater_wrecks, test_eater_hunt,
 		test_drinker_way_in, test_drinker_moves, test_drinker_wounds, test_drinker_fill, test_drinker_hunt,
 		test_ram_way_in, test_ram_moves, test_ram_broadside, test_ram_wrecks, test_ram_wounds, test_ram_hunt,
-		test_squat_way_in, test_squat_moves, test_squat_walk, test_squat_yard, test_squat_clutch, test_squat_wounds, test_squat_hunt,
+		test_squat_way_in, test_squat_moves, test_squat_limbs, test_squat_walk, test_squat_yard, test_squat_clutch, test_squat_wounds, test_squat_hunt,
 		test_chain_met, test_chain_anger, test_chain_moves, test_chain_calm, test_chain_gap, test_chain_bells, test_chain_smooth]
 
 func ok(c: bool, what: String):
@@ -1331,6 +1331,50 @@ func test_squat_moves():
 				_run(0.6, func(): _safe(); return false)
 		g.deep._go_out("left")
 	ok(stuck.is_empty(), "%d moves begin and end in all three stages %s" % [seen.size(), stuck])
+
+## Its limbs in the world: [what, a, b, how thick].
+func _squat_limbs(w: Squat) -> Array:
+	var B := Squat.Body
+	var at := w.v3(w.at, w.high)
+	var x := w.axes()
+	var out: Array = []
+	for i in range(4):
+		var q := B.leg(at, x, i, w.feet[i].p)
+		for j in range(3):
+			out.append(["leg%d" % i, q[j], q[j + 1], [19.0, 16.0, 11.0][j]])
+	for i in range(2):
+		var H: Dictionary = w.hands[i]
+		var q := B.arm(at, x, i, w.out_of(H.p))
+		var k: float = [1.0, 0.62][i]
+		out.append(["arm%d" % i, q[0], q[1], 27.0 * k])
+		out.append(["arm%d" % i, q[1], q[2], 36.0 * k])
+		out.append(["arm%d" % i, q[2], q[2] + x * (H.way as Vector3) * 150.0 * k, 58.0 * k])
+	return out
+
+## No claw goes through a leg or the other claw, and no leg through another, whatever it does.
+func test_squat_limbs():
+	var worst := {}
+	for p in range(3):
+		var w := _yard(3, p)
+		for k in ["snap", "stuck", "swing", "drum", "hide"] if p < 2 else ["snap", "drum", "try"]:
+			w.start(k, 1.0)
+			_run(14.0, func():
+				_safe()
+				if w.pull < 0.05 or w.naked:
+					var L := _squat_limbs(w)
+					for i in range(L.size()):
+						for j in range(i):
+							if L[i][0] != L[j][0]:
+								var n: Array = Geometry3D.get_closest_points_between_segments(L[i][1], L[i][2], L[j][1], L[j][2])
+								var deep: float = float(L[i][3]) + float(L[j][3]) - (n[0] as Vector3).distance_to(n[1])
+								var key := "%s/%d %d %s %s" % [k, p, w.ms, L[j][0], L[i][0]]
+								if deep > float(worst.get(key, 6.0)):
+									worst[key] = deep
+				return w.move == "")
+			w.done(0.0)
+			_run(0.6, func(): _safe(); return false)
+		g.deep._go_out("left")
+	ok(worst.is_empty(), "its claws and legs keep clear of each other %s" % worst)
 
 ## Its feet stay where they are put, its ship trails behind it, and its hands stay on their arms.
 func test_squat_walk():

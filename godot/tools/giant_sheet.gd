@@ -268,7 +268,7 @@ func _squat(v, o: Vector2, pose: String, face: float):
 	var feet: Array = range(4).map(func(i):
 		var h := Squat.home(Vector2(at.x, at.y), yaw, i)
 		return Vector3(h.x, h.y, -150) if out > 0.0 else p.call(Vector3(142.0 - 10.0 * (i % 2), (-22.0 if i < 2 else 22.0) * (1.0 + 0.9 * (i % 2)), -26.0) * Squat.U * Vector3(1, -1, 1)))
-	var claws := [[p.call(Vector3(258, 205, -14)), w * Vector3(1, -0.30, -0.04).normalized(), w.z, 0.75], [p.call(Vector3(250, -168, -26)), w * Vector3(1, 0.34, -0.08).normalized(), w.z, 0.65]]
+	var claws := [[p.call(Vector3(284, 146, -14)), w * Vector3(1, -0.10, -0.04).normalized(), w.z, 0.75], [p.call(Vector3(268, -128, -26)), w * Vector3(1, 0.14, -0.08).normalized(), w.z, 0.65]]
 	if pose == "hide":
 		claws = [[p.call(Vector3(236, 122, -14)), w * Vector3(0.06, -1, 0).normalized(), w.x, 0.0], [p.call(Vector3(196, -92, -30)), w * Vector3(0.75, 0.65, -0.1).normalized(), w.z, 0.0]]
 	Squat.draw(v, {"at": at, "way": w, "hull": [mouth, w] if pose != "bare" else [], "in": pose == "hide", "tail": Squat.tail(at, w, 0.5, 0.0) if pose == "bare" else [], "feet": feet, "claws": claws,

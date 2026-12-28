@@ -32,11 +32,12 @@ const HEAD := 124.0               # from its joint to its beak
 const THIGH := 122.0 * U
 const SHIN := 106.0 * U
 const TOE := 118.0 * U
-const HIPS := [Vector3(62, -40, -16), Vector3(22, -46, -16), Vector3(62, 40, -16), Vector3(22, 46, -16)]     # its w.y side first, front and rear
-## Where each foot belongs, from its joint: ahead, and out along w.y.
-const HOME := [Vector2(290, 380), Vector2(-130, 400), Vector2(310, -365), Vector2(-130, -400)]
+const HIPS := [Vector3(46, -46, -18), Vector3(10, -46, -18), Vector3(46, 46, -18), Vector3(10, 46, -18)]     # its w.y side first, front and rear
+## Where each foot belongs, from its joint: ahead, and out along w.y. Its legs go out sideways and back, behind its
+## claws, which have all the room in front (tests_hollow.gd test_squat_limbs).
+const HOME := [Vector2(88, 350), Vector2(-150, 318), Vector2(88, -350), Vector2(-150, -318)]
 const IN := -112.0                # ... and when it is in: only its eyes show
-const SHOULDER := Vector3(88, 33, -14)
+const SHOULDER := Vector3(100, 27, -12)
 const BIG := 0                    # which claw is which: the big one is on its w.y side
 const ARM := [84.0 * U, 72.0 * U]
 const WRIST := [64.0 * U, 52.0 * U]
@@ -89,14 +90,14 @@ static func leg(at: Vector3, w: Basis, i: int, f: Vector3) -> Array:
 	var side := w.y * (1.0 if i < 2 else -1.0)
 	out = out.normalized() if out.length() > 14.0 else side
 	var c := f + (Vector3(0, 0, 1) - out * 0.10).normalized() * TOE
-	var q := Crab.two(a, c, THIGH, SHIN, Vector3(0, 0, 1) + out * 0.35 + side * 0.15)
+	var q := Crab.two(a, c, THIGH, SHIN, Vector3(0, 0, 1) + out * 0.35 + side * 0.15 + w.x * (0.0 if i % 2 == 0 else -0.85))
 	return [a, q[0], q[1], f + (q[1] as Vector3) - c]
 
 ## An arm from its shoulder to its hand: [shoulder, elbow, wrist].
-static func arm(at: Vector3, w: Basis, i: int, hand: Vector3) -> Array:
+static func arm(at: Vector3, w: Basis, i: int, hand: Vector3, shut := false) -> Array:
 	var sd := 1.0 if i == BIG else -1.0
 	var a := on_crab(at, w, Vector3(SHOULDER.x, -SHOULDER.y * sd, SHOULDER.z))
-	var q := Crab.two(a, hand, ARM[i], WRIST[i], w.y * sd * 0.9 + w.z * 0.5)
+	var q := Crab.two(a, hand, ARM[i], WRIST[i], w.y * sd * 0.9 + w.z * 0.5 if shut else w.z * 0.9 + w.x * 0.35 + w.y * sd * 0.25)
 	return [a, q[0], q[1]]
 
 ## How far a hand can be from its shoulder.
@@ -166,7 +167,7 @@ static func draw(v, o: Dictionary):
 			_leg(put, v, at, w, i, o.feet[i], mid)
 	put.call("shield", at, w, mid)
 	for i in range(2):
-		_claw(put, v, at, w, i, o.claws[i], mid)
+		_claw(put, v, at, w, i, o.claws[i], mid, deep)
 	_face(put, v, at, w, o, mid if not deep else _order(v, on_hull(hull, CUT * 0.5, 0, MID)) + 0.5)
 
 ## The ship. o: spots, swell, hot, guns (draw()); empty: nothing in it but what has burst; under: it lies far below, drawn from there on.
@@ -208,10 +209,10 @@ static func _leg(put: Callable, v, at: Vector3, w: Basis, i: int, f: Vector3, mi
 		var o := minf(_order(v, ((q[j] as Vector3) + (q[j + 1] as Vector3)) * 0.5), mid - 0.4) if j == 0 else _order(v, Vector3(q[j].x, ((q[j] as Vector3).y + (q[j + 1] as Vector3).y) * 0.5, q[j].z * 0.35))
 		put.call(["thigh", "shin", "toe"][j], q[j], Basis(b.x, b.y * k, b.z), o - 0.02 * j)
 
-static func _claw(put: Callable, v, at: Vector3, w: Basis, i: int, c: Array, mid: float):
+static func _claw(put: Callable, v, at: Vector3, w: Basis, i: int, c: Array, mid: float, shut := false):
 	var pre := "" if i == BIG else "s"
 	var k := 1.0 if i == BIG else -1.0
-	var q := arm(at, w, i, c[0])
+	var q := arm(at, w, i, c[0], shut)
 	var up := w.z + w.y * k * 0.3
 	for j in range(2):
 		var b := Limbs.aim((q[j + 1] as Vector3) - (q[j] as Vector3), up)
