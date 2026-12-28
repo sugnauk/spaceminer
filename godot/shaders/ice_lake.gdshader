@@ -18,6 +18,11 @@ uniform vec4 eyes[2];                       // x, y, how bright, how big
 uniform vec4 lights[4];                     // lamps on the ice: x, y, reach, strength
 uniform vec4 waves[12];                     // what just struck the lake: x, y, seconds since, strength (under 0: a dry blow on the ice)
 uniform int waves_n = 0;
+uniform bool drawn = false;                 // the ice is a picture built beforehand (den_floor.gd); plate_map g: where it is clear
+uniform sampler2D plate : filter_linear, repeat_disable;
+uniform sampler2D plate_map : filter_linear, repeat_disable;
+uniform vec4 plate_at = vec4(0.0, 0.0, 1.0, 1.0);          // where the quad lies on it, and its size
+uniform vec3 tone = vec3(1.0);
 varying vec2 w;
 
 const vec3 SNOW = vec3(0.90, 0.93, 0.95);
@@ -162,6 +167,27 @@ void fragment() {
 			float lap = whole(q + vec2(0.0, -3.0)) + 0.10 * ring + 0.06 * sin(t * 2.4 + q.x * 0.15);
 			col = mix(col, vec3(0.55, 0.72, 0.8), step(0.44, lap) * 0.6);        // where it laps at the wall
 		}
+		COLOR = vec4(col, 1.0);
+	} else if (drawn) {
+		if (shore < 0.5) discard;                                                  // the shore is the ground's own
+		vec2 uv = (w + plate_at.xy) / plate_at.zw;
+		col = texture(plate, uv).rgb;
+		float clear = smoothstep(0.35, 0.65, texture(plate_map, uv).g);
+		col = mix(col, col * 0.30 + WATER * 0.35, dark * 0.85 * clear);
+		if (c.g > 0.03) {
+			vec2 n2 = net(p, 40.0);
+			float wd = c.g * 3.4 * (0.45 + n2.y);
+			col = mix(col, vec3(0.74, 0.87, 0.93), smoothstep(wd + 1.6, wd, n2.x) * min(1.0, c.g * 2.2));
+			col = mix(col, WATER * 2.0, step(n2.x, wd * 0.42) * step(0.45, c.g));
+		}
+		vec3 wet = wash(p);
+		col = mix(col, mix(col * 0.60, WATER * 4.0, 0.30), wet.x * 0.78);
+		col = mix(col, vec3(0.86, 0.95, 1.0), wet.y * step(0.32, noise(p / 4.0)) * 0.9);
+		col = mix(col, vec3(0.95, 0.98, 1.0), wet.z * step(0.30, noise(p / 6.0)) * 0.85);
+		float edge = whole(p);
+		col = mix(col, FROST * 1.12, step(edge, 0.60) * 0.8);
+		col = mix(col, BLUE * 0.9, step(0.60, edge) * step(edge, 0.72) * 0.45);
+		col = col * tone + glare(p) * (0.25 + 0.75 * clear);
 		COLOR = vec4(col, 1.0);
 	} else {
 		float clear = smoothstep(0.47, 0.60, fbm(p / 210.0 + 2.7));

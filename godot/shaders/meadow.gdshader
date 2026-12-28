@@ -33,6 +33,7 @@ void vertex() {
 	UV = unit;
 	float gust = 0.5 + 0.5 * sin(c.y - t * 1.15);
 	gust *= 0.72 + 0.28 * sin(c.w - t * 0.43);
+	float give = min(1.0, c.z * 5.0);                 // crystal doesn't bend at all
 	float lean = (gust * 0.62 - 0.10 + 0.035 * sin(t * 2.7 + c.y * 9.0)) * c.z * sway;
 	float down = 1.0 - 0.10 * gust * c.z * sway;
 	bool shown = !front;
@@ -40,13 +41,13 @@ void vertex() {
 		vec2 d = foot - feet[i].xy;
 		float r = feet[i].z;
 		if (feet[i].w > 1.0 && d.y > 1.0 && d.y < (feet[i].w > 2.5 ? 10.0 : 44.0) && abs(d.x) < (feet[i].w > 2.5 ? 15.0 : r + 16.0)) shown = true;
-		float k = clamp(1.4 * (1.0 - length(d * vec2(1.0, 1.25)) / r), 0.0, 1.0) * min(feet[i].w, 1.0);
+		float k = clamp(1.4 * (1.0 - length(d * vec2(1.0, 1.25)) / r), 0.0, 1.0) * min(feet[i].w, 1.0) * give;
 		if (k > 0.0) {
 			lean += k * 0.95 * (abs(d.x) > 1.5 ? sign(d.x) : 0.4);
 			down *= 1.0 - 0.42 * k;
 		}
 	}
-	vec3 laid = pressed_at(foot, c.y);
+	vec3 laid = pressed_at(foot, c.y) * give;
 	lying = laid.z;
 	lean = lean * (1.0 - 0.8 * laid.z) + laid.x * 0.85;
 	down *= 1.0 - 0.62 * laid.z;

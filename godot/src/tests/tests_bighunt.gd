@@ -101,6 +101,7 @@ func test_hedda_rings():
 	b.st().open = {}
 	b.st().tip = "worm"
 	var got := false
+	g.progress.open_system(g.db.system_of(g.haunts.planet("worm")))
 	for x in range(g.db.systems.size()):
 		if not g.giants.places("worm", x).is_empty():
 			g.S.current = g.db.capital_planet(x)

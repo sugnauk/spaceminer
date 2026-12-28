@@ -31,6 +31,7 @@ const WildDepth := preload("res://src/planets/wild_depth.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
 const Flora := preload("res://src/planets/flora.gd")
 const Meadow := preload("res://src/planets/meadow.gd")
+const DenFloor := preload("res://src/planets/giants/den_floor.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
 const AdGiants := preload("res://src/art/ad_giants.gd")
 const Wonders := preload("res://src/art/wonders.gd")
@@ -39,7 +40,7 @@ const Spots := preload("res://src/arcade/spots.gd")
 const Discs := preload("res://src/core/discs.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
-	"walk": preload("res://src/planets/giants/hill_walk.gd"), "stand": preload("res://src/planets/giants/old_stand.gd")}      # a story's own, or a home's (hunt.scene)
+	"walk": preload("res://src/planets/giants/hill_walk.gd"), "stand": preload("res://src/planets/giants/old_stand.gd"), "den": preload("res://src/planets/giants/den_home.gd")}      # a story's own, or a home's (hunt.scene)
 const Hunting := preload("res://src/planets/hunting.gd")
 const Daylight := preload("res://src/planets/daylight.gd")
 const Tracks := preload("res://src/planets/tracks.gd")
@@ -131,6 +132,7 @@ var depth = null                  # cast shadows and what moves: city streets (c
 var flora = null                  # what grows here (flora.gd)
 var duel_zoom := 1.0
 var meadow = null                 # a field of flowers in the wind (meadow.gd)
+var den_floor = null              # the ground of a giant's own place (giants/den_floor.gd)
 var giant = null                  # a giant beast's hunt (giants/giant_hunt.gd)
 var survey = null                 # a field survey's marks (survey.gd)
 var water = null                  # rivers, streams and puddles: what they mirror, who wades in them (art/liquid.gd)
@@ -187,6 +189,7 @@ func setup(game, o := {}):
 		gsite = site.duplicate()
 		gsite.kind = "den"
 		gsite.beast = str(contract.hunt.get("kind", ""))
+		gsite.den_of = DenFloor.place_of(contract.hunt)
 		if str(contract.hunt.get("scene", "")) == "stand":
 			gsite.clear = HuntScenes.stand.clear(contract.hunt)
 			gsite.yard = HuntScenes.stand.YARD
@@ -279,6 +282,8 @@ func setup(game, o := {}):
 	generate()
 	if bool(map.get("whole", false)):
 		_file_props()
+	if str(map.get("den_of", "")) != "":
+		den_floor = DenFloor.new(self, low)
 	flora.build()
 	if map.has("meadow"):
 		meadow = Meadow.new(self, low)
@@ -1474,7 +1479,7 @@ func elev(p: Vector2) -> float:
 	return Gen.elev(map, p)
 
 func ground_lift(p: Vector2) -> float:
-	return Gen.lift_at(map, p) + (giant.rise(p) if giant != null else (street.rise(p) if street != null else 0.0))
+	return Gen.lift_at(map, p) + (den_floor.height(p) if den_floor != null else 0.0) + (giant.rise(p) if giant != null else (street.rise(p) if street != null else 0.0))
 
 ## The site's own ground, whatever a giant beast has made of it.
 func site_lift(p: Vector2) -> float:
@@ -1653,6 +1658,8 @@ func _process(dt: float):
 	flora.shots()
 	if meadow != null:
 		meadow.step()
+	if den_floor != null:
+		den_floor.step()
 	if giant != null:
 		giant.step(dt)
 	if not calm:
@@ -1735,6 +1742,8 @@ func _process(dt: float):
 	vox.xray_k = FootZoom.xray(vox.xray_k, flora.hiding or giant != null and giant.hides(player.p), dt)
 	vox.xray_p = player.p - Vector2(0, ground_lift(player.p) * vt)
 	_weather_step()
+	if den_floor != null:
+		den_floor.place_it(vt, dt, vox.lights)
 	if giant != null:
 		giant.place_sand(vt)
 	water.step(dt)
@@ -1855,6 +1864,8 @@ func wild_melee(r := float(MELEE.r), arc := float(MELEE.arc), dmg := float(MELEE
 func wild_blast(p: Vector2, r: float, dmg: float):
 	if meadow != null:
 		meadow.struck(p, r)
+	if den_floor != null:
+		den_floor.struck(p, r)
 	flora.struck(p, r)
 	if giant != null:
 		giant.blast(p, r, dmg)
@@ -2689,6 +2700,8 @@ func draw_room(v):
 	if dealer != null:
 		dealer.draw(v)
 	flora.draw(v)
+	if den_floor != null:
+		den_floor.draw(v)
 	if meadow != null:
 		meadow.draw(v)
 	fauna.draw(v)

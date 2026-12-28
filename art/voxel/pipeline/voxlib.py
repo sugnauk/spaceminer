@@ -1600,6 +1600,24 @@ BOOKS["meadow"] = [      # the flowers it lives among (stag_meadow.py)
     ("mk5", "#9c8cba", 0, 0), ("mk6", "#e0cdb8", 0, 0), ("mk7", "#b3949c", 0, 0),
 ]
 BOOKS["pets"] = BOOKS.pop("pets")
+BOOKS["places"] = [      # where the planet giants are fought (boss_cover.py, boss_plants.py): sandstone and dry grass, ice, slate
+    ("pl_r1", "#c98a63", 0, 0), ("pl_r2", "#a8684a", 0, 0), ("pl_r3", "#8a4f3b", 0, 0), ("pl_r4", "#e0ab7e", 0, 0), ("pl_r5", "#5f3530", 0, 0),
+    ("pl_w1", "#e79a58", 0, 0), ("pl_w3", "#c96a35", 0, 0), ("pl_g1", "#d8b665", 0, 0), ("pl_g2", "#a98a45", 0, 0), ("pl_g3", "#74713f", 0, 0),
+    ("pl_b1", "#9fdcec", 0.03, 0), ("pl_b2", "#5fb2cd", 0.02, 0), ("pl_b3", "#3a87a9", 0, 0), ("pl_b4", "#cdeff6", 0.05, 0),
+    ("pl_s1", "#d3e0ee", 0, 0), ("pl_s2", "#a9bfd6", 0, 0), ("pl_f1", "#e8fafc", 0.22, 0), ("pl_f2", "#b9e2ea", 0.14, 0),
+    ("pl_k1", "#6d6a70", 0, 0), ("pl_k2", "#58565e", 0, 0), ("pl_k3", "#46454e", 0, 0), ("pl_k4", "#827b7b", 0, 0), ("pl_k5", "#2b2a32", 0, 0),
+    ("pl_u1", "#75493d", 0, 0), ("pl_u2", "#5f4039", 0, 0), ("pl_m1", "#4a5546", 0, 0), ("pl_m2", "#626f50", 0, 0), ("pl_m3", "#8b8462", 0, 0),
+    ("pl_gl", "#a9f3ff", 1.0, 0), ("pl_gd", "#3a7f95", 0.15, 0), ("pl_bn", "#f0dcb0", 0.04, 0), ("pl_bd", "#b99866", 0, 0),
+]
+BOOKS["crystals"] = [      # ... and crystal country, a colour at a time, light to dark
+    ("cy_c1", "#e9f4ff", 0.20, 0), ("cy_c2", "#b7d2f6", 0.08, 0.1), ("cy_c3", "#7fa2dd", 0.02, 0.1), ("cy_c4", "#4f6bb5", 0, 0.1),
+    ("cy_t1", "#b8fff2", 0.26, 0), ("cy_t2", "#5fd9cf", 0.12, 0.1), ("cy_t3", "#2f9aa3", 0.03, 0.1), ("cy_t4", "#1f6a7d", 0, 0.1),
+    ("cy_p1", "#ffd6f2", 0.24, 0), ("cy_p2", "#e58fcf", 0.10, 0.1), ("cy_p3", "#a9569f", 0.02, 0.1), ("cy_p4", "#70387a", 0, 0.1),
+    ("cy_v1", "#d9c6ff", 0.22, 0), ("cy_v2", "#a583ee", 0.09, 0.1), ("cy_v3", "#7352c4", 0.02, 0.1), ("cy_v4", "#4c358f", 0, 0.1),
+    ("cy_a1", "#fff0c2", 0.34, 0), ("cy_a2", "#f0bd6a", 0.14, 0.1), ("cy_a3", "#b97b3c", 0.02, 0.1), ("cy_a4", "#7c4f2c", 0, 0.1),
+    ("cy_h", "#f4feff", 1.0, 0), ("cy_e1", "#d8d4ec", 0, 0), ("cy_e2", "#8a84b5", 0, 0), ("cy_g1", "#37356b", 0, 0),
+    ("cy_wh", "#e8e6ee", 0, 0), ("cy_wd", "#5a5870", 0, 0.3), ("cy_br", "#b98f4e", 0, 0.5), ("cy_am", "#ffb54a", 1.0, 0),
+]
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():
     assert len(_rows) <= BOOK_N and not any(q[0] in M for q in _rows)

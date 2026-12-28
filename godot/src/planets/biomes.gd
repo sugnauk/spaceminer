@@ -114,7 +114,8 @@ const BY_TYPE := {
 const AIRLESS := ["barrens", "hollows"]
 ## Hand-placed sites (content.json) and the home capital keep their look.
 const FIXED := {"greenfall": "meadow", "redcut": "savanna", "hollow_fall": "woodland", "drywell": "barrens", "glassfield": "hollows", "city_terra": "meadow", "choir_fall": "jungle",
-	"jackdaw_landing": "ashland", "quittance": "badlands", "cold_shaft": "tundra", "stormbreak": "taiga", "high_den": "snowfield", "stillwater": "snowfield", "gravelock_ice": "snowfield", "singing_relay": "desert", "peg_nine": "meadow", "barrow_hill": "meadow", "old_stand": "woodland"}
+	"jackdaw_landing": "ashland", "quittance": "badlands", "cold_shaft": "tundra", "stormbreak": "taiga", "high_den": "snowfield", "stillwater": "snowfield", "gravelock_ice": "snowfield", "singing_relay": "desert", "peg_nine": "meadow", "barrow_hill": "meadow", "old_stand": "woodland",
+	"barefoot_sands": "desert", "cold_road": "snowfield", "press_floor": "ironwood", "quiet_glass": "crystal"}
 
 static var pals := {}
 

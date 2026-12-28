@@ -17,6 +17,8 @@ extends "res://src/planets/giants/giant_hunt.gd"
 ## hunts have). Afterwards the gap is sawn open and the road goes through it.
 ## By night all but one of them sleep, in a storm they go inside. The models are
 ## old_stand.py, on top of what the other hunts in a wood have (giant_stilt.py).
+## The people, their day and what they say are what den_home.gd has too, for the giants
+## with a ground of their own: it changes the vars at the top and what says "(den_home.gd)".
 
 const Folk := preload("res://src/onfoot/folk.gd")
 const Portrait := preload("res://src/ui/portrait.gd")
@@ -61,6 +63,11 @@ const SAY := {
 		"after": ["We're ahead of the order, for the first time since I signed on.", "Straight grain, this wood. It never got the chance to grow crooked.", "You're the one who did it? Sit down. There's soup."],
 		"night": ["Can't sleep. It's too quiet now."]}}
 
+var yard := YARD
+var place := "The Old Stand"
+var boss := CRULL                # who speaks for them; everybody else is a `hand`
+var hand := "Logger"
+var says := SAY                  # "crull": the one who speaks for them, "crew"
 var s                            # the scene, as job_chores.gd calls it
 var after_it := false
 var folk: Array = []             # {who, p, face, walk, moving, goal, arms, doing, chore, at (home), i, say, st}
@@ -71,6 +78,7 @@ var lamps: Array = []
 var asleep_n := 0
 var hail := false                # she has spoken to you
 var trunks: Array = []           # the wall round the clearing: [place, model, how big]
+var load_of := "vx_cl_log"       # what they carry
 var state := ""                  # work | night | storm | hide | look
 
 func _init(scene, at: Node):
@@ -122,8 +130,12 @@ func _marks() -> Array:
 	return info.signs.map(func(x): return {"p": _spot(x.at[0], x.at[1]), "key": x.key, "label": x.label, "say": x.say, "t": 0.0, "model": x.model, "a": x.get("a", 0.0), "k": x.get("k", 1.0)})
 
 func _lay():
-	field.size.y -= YARD * T                           # the clearing itself is as big as any
+	field.size.y -= yard * T                           # the clearing itself is as big as any
 	super()
+	_site()
+
+## What stands there (den_home.gd).
+func _site():
 	camp = _spot(0.5, 0.94)
 	_wall()
 	if after_it:
@@ -223,6 +235,19 @@ func _people():
 		_logger(Folk.make(["dockhand", "overalls", "flannel", "dockhand", "flannel"][i], 4300 + i * 17), _spot(0.30 + 0.05 * (i % 2), 0.845), "crew")
 	chores.dog_at(_spot(0.392, 0.925))
 
+## Where one of them hides, sleeps, and sits up or looks out of the tent (den_home.gd).
+func _refuge(i: int) -> Vector2:
+	return crawler() + (Vector2(-46 + i * 24, 26 + 5 * (i % 2)) if not after_it else Vector2(-60 + i * 22, 30))
+
+func _bunk(i: int) -> Vector2:
+	return _spot(0.300 if i % 2 else 0.352, 0.848)
+
+func _post(at_night: bool) -> Vector2:
+	return _spot(0.358, 0.935) if at_night else _spot(0.326, 0.855)
+
+func _bark() -> Vector2:
+	return _spot(0.40, 0.80)
+
 ## What everybody is at now.
 func _wants() -> String:
 	if awake():
@@ -249,22 +274,20 @@ func _change(x: String):
 		match x:
 			"hide":
 				a.st = "hide"
-				a.to = crawler() + (Vector2(-46 + i * 24, 26 + 5 * (i % 2)) if not after_it else Vector2(-60 + i * 22, 30))
+				a.to = _refuge(i)
 			"look":
 				a.st = "look"
 				a.to = Vector2.INF
 			"night", "storm":
 				if i > 0:
 					a.st = "bed"
-					a.to = _spot(0.300 if i % 2 else 0.352, 0.848)
-				elif x == "night":
-					chores.give(a, "watch", _spot(0.358, 0.935), _spot(0.45, 0.3))
+					a.to = _bunk(i)
 				else:
-					chores.give(a, "watch", _spot(0.326, 0.855), _spot(0.45, 0.3))
+					chores.give(a, "watch", _post(x == "night"), _spot(0.45, 0.3))
 			_:
 				_job(a, i)
 	if x == "hide":
-		chores.dog_warn(_spot(0.40, 0.80), beast.p)
+		chores.dog_warn(_bark(), beast.p)
 	else:
 		chores.dog_home()
 
@@ -360,7 +383,7 @@ func _own(a: Dictionary, dt: float):
 		"saw":
 			a.arms = "reach%d" % (int(float(c.t) * 1.2) % 2)
 			if rng.randf() < dt * 7.0:
-				sc.acts.chips(shed() + Vector2(6, 14), Vector2(rng.randf_range(-0.4, 1.0), 0.5), 1, 26.0, "vx_act_chip", 0.6)
+				sc.acts.chips((c.look as Vector2) + Vector2(6, 14), Vector2(rng.randf_range(-0.4, 1.0), 0.5), 1, 26.0, "vx_act_chip", 0.6)
 		_:
 			var on := fmod(float(c.t), 8.0) < 5.6
 			var hit := int(float(c.t) * 1.8)
@@ -404,10 +427,10 @@ func killed():
 func _speak(a: Dictionary, when := "", now := false):
 	if when == "":
 		when = "awake" if awake() else "dead" if phase == "dead" else "night" if after_it and state == "night" else "after" if after_it else "before"
-	var l: Array = SAY[a.say][when]
-	var boss: bool = str(a.say) == "crull"
-	g.comms.say(CRULL.name if boss else "Logger", "The Old Stand", str(l[int(a.n) % l.size()]), Color("#d9b48a"), false, now, "",
-		Portrait.make({"name": CRULL.name if boss else "Logger", "out": str(a.who.job), "seed": int(a.who.seed), "cloth": int(a.who.cloth)}))
+	var l: Array = says[a.say][when]
+	var who: String = boss.name if str(a.say) == "crull" else hand
+	g.comms.say(who, place, str(l[int(a.n) % l.size()]), Color("#d9b48a"), false, now, "",
+		Portrait.make({"name": who, "out": str(a.who.job), "seed": int(a.who.seed), "cloth": int(a.who.cloth)}))
 	a.n = int(a.n) + 1
 
 # --------------------------------------------------------------- your hands
@@ -425,7 +448,7 @@ func near_last() -> bool:
 	for a in folk:
 		if a.st != "in" and sc.player.p.distance_to(a.p) < TALK:
 			sc.near = {"kind": "giant", "logger": a, "at": a.p}
-			sc.prompt = "%s Talk to %s" % [g.controls.prompt("interact"), CRULL.name if str(a.say) == "crull" else "the logger"]
+			sc.prompt = "%s Talk to %s" % [g.controls.prompt("interact"), boss.name if str(a.say) == "crull" else "the " + hand.to_lower()]
 			return true
 	return super()
 
@@ -445,6 +468,10 @@ func _wide() -> float:
 
 func draw(v):
 	super(v)
+	_draw_site(v)
+	_draw_folk(v)
+
+func _draw_site(v):
 	var none := Color(0, 0, 0, 1)
 	var dark := state == "night"
 	for r in road:
@@ -470,6 +497,8 @@ func draw(v):
 		v.put("vx_os_crawler", c, 0.0, 1.0, none, sc.ground_lift(c), c.y)
 	if after_it:
 		_draw_works(v, none)
+
+func _draw_folk(v):
 	for a in folk:
 		if a.st == "in" or not sc.visible_at(a.p, 60.0):
 			continue
@@ -480,7 +509,7 @@ func draw(v):
 		v.begin_group()
 		Folk.draw(v, a.who, a.p, float(a.face), z, a.p.y + (8.0 if str(a.get("legs", "")) == "sit" else 0.0), float(a.walk), bool(a.moving), arms, "" if a.moving else str(a.get("legs", "")))
 		if arms == "carry":
-			v.put("vx_cl_log", a.p + Vector2.from_angle(a.face) * 8.0, float(a.face), 1.0, none, z + 15.0, a.p.y + 0.5)
+			v.put(load_of, a.p + Vector2.from_angle(a.face) * 8.0, float(a.face), 1.0, Color(0, 0, 0, 1), z + 15.0, a.p.y + 0.5)
 		v.end_group()
 	chores.dog_draw(v)
 
@@ -518,6 +547,9 @@ func shade():
 	for a in folk:
 		if a.st != "in":
 			sc._shadow(a.p, 11.0, 0.6)
+	_shade_site()
+
+func _shade_site():
 	for x in trunks:
 		for i in range(3):
 			sc._shadow(x[0] + Vector2(-66 + i * 66, 16), 50.0, 0.8)

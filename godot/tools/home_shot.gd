@@ -19,6 +19,7 @@ func _initialize():
 	out = a[0]
 	todo = Array(a[1].split(","))
 	var px := int(a[2]) if a.size() > 2 else 1600
+	RenderingServer.render_loop_enabled = false
 	DirAccess.make_dir_recursive_absolute(out)
 	root.size = Vector2i(px, px * 9 / 16)
 	var main: Node = load("res://main.tscn").instantiate()
@@ -74,7 +75,9 @@ func _process(_dt: float) -> bool:
 		from = frame
 		return false
 	var k := frame - from
-	var last := 520 if cur.contains(":wake") else 200
+	if k == 6 or k == 1:
+		print("t ", k, " ", Time.get_ticks_msec())
+	var last := 520 if cur.contains(":wake") else 460
 	# only the frames before each picture are drawn: it needs --fixed-fps 60
 	RenderingServer.render_loop_enabled = k > last - 8
 	if g.scenes.in_mode() and sc == null and g.sites.scene() != null and k > 5:
@@ -90,7 +93,7 @@ func _process(_dt: float) -> bool:
 	if k > last:
 		root.get_texture().get_image().save_png("%s/%d.png" % [out, n])
 		n += 1
-		print("home still ", cur)
+		print("home still ", cur, " ", Time.get_ticks_msec())
 		cur = ""
 		RenderingServer.render_loop_enabled = false
 		if g.scenes.in_mode():
