@@ -100,6 +100,7 @@ func _put(model: String, p: Vector2, face := 0.0, solid := Vector2.ZERO, order :
 
 func _lay_out(storm: bool):
 	var c: Vector2 = f.c
+	yards()
 	# cots out in the air behind a windbreak
 	var n := _nook("cots", c + Vector2(-60, -90), Vector2(62, 46), [[Vector2(-30, -8), 0.0, "sleep", 4.6], [Vector2(-28, 26), 0.0, "sleep", 4.6], [Vector2(28, 6), 0.0, "sleep", 4.6]])
 	if not n.is_empty():
@@ -156,6 +157,7 @@ const PLAN := {"night": [["cots", 3], ["fire", 2], ["cards", 2]], "dawn": [["cot
 
 func _people(storm: bool):
 	var plan: Array = [["fire", 2], ["mend", 1]] if storm else PLAN[hour]
+	mind_yards()
 	var seats: Array = []
 	for i in range(4):               # one at each place before the second
 		for q in plan:
@@ -164,7 +166,7 @@ func _people(storm: bool):
 				seats.append(free[i])
 	var posted: Array = s.enemies.filter(func(e): return int(e.room) in [0, 1, 2, 3] and str(e.role) != "turret")
 	posted.sort_custom(func(a, b): return [0, 2, 1, 3].find(int(a.room)) < [0, 2, 1, 3].find(int(b.room)))
-	var guards: Array = posted.filter(func(e): return fits(e))
+	var guards: Array = posted.filter(func(e): return fits(e) and not e.has("life"))
 	var extra := EXTRA if str(h.m.foe) in CREWS else 0
 	if storm:
 		indoors = extra

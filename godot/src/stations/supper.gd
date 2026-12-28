@@ -53,6 +53,10 @@ var called := false
 var talk = null
 var said := 0.0
 
+## A room of its own, laid out by hand: no cover of big_rows.gd in it.
+func low_kit() -> Dictionary:
+	return {}
+
 func deck_id() -> String:
 	return "kitchens"
 

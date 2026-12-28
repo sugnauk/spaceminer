@@ -70,6 +70,10 @@ static func flora():
 static func towns():
 	return load("res://src/planets/towns.gd")
 
+## Low cover and yards for the places ground contracts are fought on.
+static func ground_rows():
+	return load("res://src/planets/ground_rows.gd")
+
 ## The hand-drawn plans of the wild sites (wild_plans.gd).
 static func wild_plans():
 	return load("res://src/planets/wild_plans.gd")
@@ -149,6 +153,7 @@ static func generate(site: Dictionary) -> Dictionary:
 	else:
 		_ramps(m, rng)
 	if str(m.kind) != "city":
+		ground_rows().lay(m, site)
 		wild_depth().land(m, site)
 	_scatter(m, site, rng)
 	if str(m.kind) != "city":
@@ -158,6 +163,7 @@ static func generate(site: Dictionary) -> Dictionary:
 		flora().greens(m, site, city_gen().keep_clear(m))
 	if str(m.kind) == "outpost" and bool(m.shops):
 		load("res://src/planets/city_adverts.gd").outpost(m, site)
+	ground_rows().soften(m)
 	return m
 
 # ------------------------------------------------------------------ access
@@ -1098,7 +1104,7 @@ static func _free(m: Dictionary, p: Vector2, r: float) -> bool:
 		if Rect2(Vector2(st.r.position) * T, Vector2(st.r.size) * T).grow(r).has_point(p):
 			return false
 	var box := Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0)
-	for s in m.solids:
+	for s in m.solids + m.get("keep_off", []):
 		if s.intersects(box):
 			return false
 	# keep clear of cliff edges and ramps so nothing hangs over a drop
