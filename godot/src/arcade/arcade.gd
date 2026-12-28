@@ -1,18 +1,19 @@
 extends RefCounted
 ## The old machines and pool tables that stand about in stations and cities
 ## (`g.arcade`): which games there are, where they stand, and the best scores.
-## They are for fun: they cost nothing and pay nothing. A machine up close is
+## They are for fun: they cost nothing and pay nothing, but for darts (darts_table.gd), played for fun or for money. A machine up close is
 ## machine.gd, a game a file of its own (swarm.gd is the pattern); the pool table is
 ## pool_table.gd, its rules pool.gd.
 ##
 ## State: S.arcade (store): {best: {"<place>/<game>": your best there}, tried: [games you have played],
-## pool: [won, lost]}
+## pool: [won, lost], darts: [won, lost], put: what lies on the match of darts under way}
 
 const Swarm := preload("res://src/arcade/swarm.gd")
 const Rock := preload("res://src/arcade/rock.gd")
 const Hull := preload("res://src/arcade/hull.gd")
 const Haul := preload("res://src/arcade/haul.gd")
 const PoolTable := preload("res://src/arcade/pool_table.gd")
+const DartsSpot := preload("res://src/arcade/darts_spot.gd")
 const Machine := preload("res://src/arcade/machine.gd")
 const HomeReels := preload("res://src/casino/home_reels.gd")
 const Decor := preload("res://src/stations/decor.gd")
@@ -37,7 +38,7 @@ func _init(game):
 	g = game
 
 func store_default() -> Dictionary:
-	return {"best": {}, "tried": [], "pool": [0, 0]}
+	return {"best": {}, "tried": [], "pool": [0, 0], "darts": [0, 0], "put": 0}
 
 func st() -> Dictionary:
 	return g.stores.section(self)
@@ -81,7 +82,39 @@ func player(place: String) -> Dictionary:
 func pooled(won: bool):
 	st().pool[0 if won else 1] = int(st().pool[0 if won else 1]) + 1
 
+## Who throws at a place's dartboard: always the same one there, and not who plays pool.
+## most: what they would put on a match, more the better they are.
+func thrower(place: String) -> Dictionary:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([place, "darts"])
+	var l: Array = NAMES.filter(func(n): return n.capitalize() != player(place).name)
+	var skill := r.randf_range(0.1, 0.85)
+	return {"name": str(l[r.randi() % l.size()]).capitalize(), "skill": skill, "most": [100, 250, 500, 1000][int(skill * 4.0)],
+		"wear": DartsSpot.WEAR[r.randi() % DartsSpot.WEAR.size()], "seed": r.randi() % 997}
+
+## Both put in n: yours leaves your account until the match is done.
+func darts_bet(n: int):
+	darts_back()
+	g.S.credits = float(g.S.credits) - n
+	st()["put"] = n
+
+## A match that never was (or that the game was shut on): your money back.
+func darts_back():
+	g.S.credits = float(g.S.credits) + int(st().get("put", 0))
+	st()["put"] = 0
+
+## Returns what you are paid.
+func darts_done(won: bool) -> int:
+	var l: Array = st().get_or_add("darts", [0, 0])
+	l[0 if won else 1] = int(l[0 if won else 1]) + 1
+	var pay := int(st().get("put", 0)) * (2 if won else 0)
+	g.S.credits = float(g.S.credits) + pay
+	st()["put"] = 0
+	return pay
+
 func title(kind: String) -> String:
+	if kind == "darts":
+		return "Darts"
 	return "Pool" if kind == "pool" else str(GAMES[kind].name)
 
 func screen(kind: String, place: String) -> Control:

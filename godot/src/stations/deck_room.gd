@@ -495,8 +495,11 @@ func seat_games(place: String, by := Vector2.ZERO, off := Callable(), corner := 
 		games.at_z = floor_z(by)       # the bar's
 	var l: Array = lamps[0].duplicate()
 	l.sort_custom(func(a, b): return a.distance_squared_to(by) < b.distance_squared_to(by))
-	solids.append_array(games.seat(l, free, corner))
+	var put: Array = games.seat(l, free, corner)
+	solids.append_array(put)
 	shelter = Shelter.seat(self, place, free)
+	if crowd is DeckCrowd:
+		crowd.make_way(put)
 
 func rebake_floor():
 	for k in shown:

@@ -757,8 +757,9 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - machine (a machine up close: cabinet, stick and button, keys and touch)
 - swarm (Swarm Watch, shoot the bugs), rock (Loose Rock, split the asteroids), hull (Bulkhead, bat and wall), haul (Long Haul, the growing convoy)
 - pool (eight-ball: balls, rules, the opponent's shots) + pool_table (the table on the screen, pull back to shoot)
+- darts (201: the board's numbers, scoring, what to aim at, the regular's throws, `Hand`: the throw itself) + darts_spot (a board in a bar and who throws there) + darts_table (the match, played in place: aim, camera, bets)
 - blocks (block sprites and lettering for the games)
-- models `art/voxel/pipeline/arcade.py`, sounds `tools/sound_arcade.py`, stills `godot/tools/arcade_shot.gd` (a game or the pool table), `arcade_sheet.gd` (models), `sign_shot.gd PLACE ar_KIND` (where one stands)
+- models `art/voxel/pipeline/arcade.py`, sounds `tools/sound_arcade.py`, stills `godot/tools/arcade_shot.gd` (a game or the pool table), `arcade_sheet.gd` (models), `sign_shot.gd PLACE ar_KIND` (where one stands); darts: models `art/voxel/pipeline/darts.py`, throwing arms `folk.py` `BAR`, stills `godot/tools/darts_shot.gd`
 
 ## `casino/` (test group: casino)
 

@@ -88,6 +88,19 @@ func path(f: int, from: Vector2, to: Vector2, ofs := 0.0) -> Array:
 		k = n + 1
 	return out
 
+## Something was put down after people came: nobody stands in it, and the ways go round it.
+func make_way(put: Array):
+	ways.clear()
+	for n in npcs:
+		if not n.spot.is_empty() or not n.q.is_empty() or not put.any(func(r): return r.grow(6.0).has_point(n.p)):
+			continue
+		Circle.leave(n)
+		n["there"] = false
+		n.path = []
+		n.state = "idle"
+		n.p = _anywhere(int(n.fl))
+		n.bot_p = n.p + Vector2(10, 4)
+
 func _straight(f: int, p: Vector2, q: Vector2) -> bool:
 	var a: AStar2D = way(f)[0]
 	var grid = room.FLOORS[f].grid
