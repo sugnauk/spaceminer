@@ -272,6 +272,7 @@ SCENE = {
     "marshal": (("helix_white2", ("ivory2", "steel"), "steel", 5.6), 0.80, (("vx_marsh_pane_0", -8.6, -5.0, 0.44, 25), ("vx_marsh_pane_0", 8.8, -5.4, 0.44, -25), ("vx_marsh_pane_1", 0.0, -9.6, 0.44, 90), ("vx_marsh_shard", 7.6, 7.2, 0.6, 30))),
     "malo": (("ter_sand", ("ochre2", "bark"), "bark2", 0), 0.74, (("vx_rm_heap", 0.0, -7.6, 0.54, 0), ("vx_rm_drum_1", -8.2, 4.6, 0.36, 0), ("vx_rm_motor", 7.6, 6.4, 0.42, 30))),
     "thorn": (("atlas_green", ("bark", "umbra_black2"), "bark2", 0), 0.80, (("vx_tt_briar", -4.4, -7.8, 0.52, 0), ("vx_tt_trophy", 8.2, -6.6, 0.56, 0), ("vx_tt_briar", 6.6, 7.6, 0.24, 160))),
+    "doukas": (("ter_rego2", ("rock2", "rock3"), "rock3", 0), 0.76, (("vx_dk_fence_1", 0.0, -8.6, 0.40, 0), ("vx_dk_wheel", 8.6, 6.6, 0.42, 0))),
     "vesna": (("corv_navy", ("corv_navy2", "steel2"), "gunmetal2", 5.6), 0.80, (("vx_vk_post", -8.0, -7.0, 0.52, 0), ("vx_vk_post", 8.2, -7.0, 0.52, 0), ("vx_vk_mine", -7.4, 6.8, 0.5, 0), ("vx_vk_mine", 8.0, 5.6, 0.5, 0))),
     "warden": (("ter_basalt", ("umbra_black", "red2"), "red2", 0), 0.62, (("vx_hw_egg_0", -7.4, -6.4, 0.40, 0), ("vx_hw_egg_1", 7.6, -6.8, 0.40, 40), ("vx_hw_egg_0", 7.8, 5.8, 0.26, 90))),
     "tinman": (("gunmetal2", ("gunmetal", "rust2"), "rust2", 5.6), 0.66, (("vx_tin_anvil", -6.8, -7.6, 0.52, 10), ("vx_tin_scrap_0", 7.6, -7.4, 0.70, 0), ("vx_tin_scrap_1", 5.2, -9.0, 0.60, 50), ("vx_tin_scrap_3", 8.4, 5.8, 0.52, 80))),

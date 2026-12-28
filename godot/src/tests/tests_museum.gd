@@ -191,7 +191,7 @@ func test_museum_outlaws():
 	g.home.grow_museum()
 	g.home.grow_museum()
 	var room = _hall()
-	ok(not room.museum.stands.any(func(e): return e[0] == "captains") and room.museum.stands.filter(func(e): return e[0] == "outlaws").size() == 12, "a stand for each outlaw, and none for a war you have not fought")
+	ok(not room.museum.stands.any(func(e): return e[0] == "captains") and room.museum.stands.filter(func(e): return e[0] == "outlaws").size() == 13, "a stand for each outlaw, and none for a war you have not fought")
 	g.exchange._unmount()
 	g.story.rec("patient_light").merge({"opened": true, "closed": true}, true)
 	mu._sweep(false)

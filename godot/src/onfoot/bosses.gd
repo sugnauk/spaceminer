@@ -29,7 +29,7 @@ const FoeLook := preload("res://src/onfoot/foe_look.gd")
 
 ## region: where the contract is posted (regions.gd), or culture: in whose
 ## space (galaxy.gd CULTURES), or near: these atlas systems, beasts: animals they hunt with, need: finished on-foot
-## contracts first, tier: 1-5, foes: who guards them, hp, dmg: times an
+## contracts first, gun: "" for one whose set comes with a weapon, tier: 1-5, foes: who guards them, hp, dmg: times an
 ## ordinary bounty's, rate, range, speed: their own.
 const TABLE := {
 	"ivy": {"name": "Ivy Sorrow", "set": "oni", "gun": "leech", "region": "veil", "theme": "cave", "need": 2, "tier": 2, "foes": ["bandit", "rust"],
@@ -80,6 +80,10 @@ const TABLE := {
 		"hp": 2.0, "dmg": 0.8, "rate": 3.0, "range": 320.0, "speed": 46.0, "place": [],
 		"desc": "The Brood Warden was bred never to sleep, and tends the hatchery inside %s, the Vharr war base. Come at it from behind, where its guns can't turn, and board at the tail. Nobody will know you're there until you fire. Hive carapace, and Lullaby, the biggest Maw ever grown.",
 		"line": "Hush. You'll wake them."},
+	"doukas": {"name": "Theron Doukas", "set": "strategos", "gun": "", "near": ["haven"], "theme": "", "kinds": ["camp"], "need": 10, "tier": 4, "foes": ["bandit"],
+		"hp": 1.6, "dmg": 1.2, "rate": 1.0, "range": 300.0, "speed": 78.0, "place": [],
+		"desc": "General Theron Doukas was told the war was over and didn't believe it. He holds the road at %s on %s from a chariot, and nobody's ore gets past him. Strategos armour, a round shield, and a spear that comes back to his hand.",
+		"line": "This road is closed. It has been closed since before you were born."},
 }
 const GUN_R := 3                 # a named gun is Relic grade
 const PAY := 1.5                 # times an ordinary bounty
@@ -122,6 +126,8 @@ static func earned(set_key: String) -> bool:
 	return false
 
 static func earned_gun(gun: String) -> bool:
+	if gun == "":
+		return false
 	for k in TABLE:
 		if str(TABLE[k].gun) == gun:
 			return true
@@ -142,10 +148,14 @@ static func local_set(region: String) -> String:
 			return k
 	return ""
 
+## What they hold where a gun has to be named.
+static func gun_of(key: String) -> String:
+	return str(TABLE[key].gun) if str(TABLE[key].gun) != "" else "pistol"
+
 ## The look personal.gd draws them in. gun: the one in their hands.
 static func look(key: String) -> Dictionary:
 	var d: Dictionary = TABLE[key]
-	return {"helmet": str(d.set), "torso": str(d.set), "legs": str(d.set), "pack": "", "guns": [{"key": str(d.gun)}], "gun": 0}
+	return {"helmet": str(d.set), "torso": str(d.set), "legs": str(d.set), "pack": "", "guns": [{"key": gun_of(key)}], "gun": 0}
 
 ## Armour pieces of their set you have nowhere: not owned, in your pack, in
 ## the ship's lockers or in a body box.
@@ -159,7 +169,7 @@ func _carried(k: String) -> bool:
 
 func has_gun(key: String) -> bool:
 	var gun := str(TABLE[key].gun)
-	return g.once.owes("gun:%s" % gun) or g.crafting.owns_gun(gun) or g.loadout.boxes().any(func(b): return (b.items as Array).any(func(it): return str(it.k).begins_with("gun:%s:" % gun)))
+	return gun == "" or g.once.owes("gun:%s" % gun) or g.crafting.owns_gun(gun) or g.loadout.boxes().any(func(b): return (b.items as Array).any(func(it): return str(it.k).begins_with("gun:%s:" % gun)))
 
 func all_won(key: String) -> bool:
 	return missing(key).is_empty() and has_gun(key)
@@ -220,10 +230,13 @@ func make(key: String, si: int) -> Dictionary:
 		return m                     # no twists in there: it has its own rules
 	if d.has("kinds"):
 		var picks: Array = g.sites.sites_in_system(si).filter(func(s): return (d.kinds as Array).has(str(s.kind)) and not s.get("story", false))
+		var home: bool = g.haunts.HOMES.has(key)      # where they live, by day or by night (haunts.gd)
+		if home:
+			picks = [g.haunts.site(key)] if g.haunts.stands(key) else []
 		if picks.is_empty():
 			return {}
 		var s: Dictionary = picks[rng.randi() % picks.size()]
-		m.merge({"wi": g.sites.planet_of(s), "site": str(s.name), "site_key": str(s.key), "night": true})
+		m.merge({"wi": g.sites.planet_of(s), "site": str(s.name), "site_key": str(s.key), "night": not home})
 		m.reward = gr.surface_pay(tier, float(gr.SURFACE_TYPES.bounty.pay) * pay)
 		m.desc = str(d.desc) % [str(s.name), g.sites.body_name(s)]
 	else:
@@ -249,7 +262,7 @@ func fit(e: Dictionary, m: Dictionary):
 	var d: Dictionary = TABLE[key]
 	e.named = key
 	e.outfit = look(key)
-	e.gun = str(d.gun)
+	e.gun = gun_of(key)
 	e.line = str(d.line)
 	e.hp = float(e.hp) * float(d.hp)
 	e.max_hp = e.hp

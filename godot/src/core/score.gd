@@ -68,12 +68,12 @@ const NO_REST := ["brood", "escape", "choice", "hunters"]
 ## Three locked loops each, like THEMES.
 const MISSIONS := ["followed", "runner", "rooflines", "cold", "pressure", "line", "game"]
 ## The bosses' tune: the same three loops, with one more on their own instrument (bosses.gd TABLE).
-const BOSSES := ["ivy", "dax", "tinman", "vesna", "king", "keeper", "malo", "vale", "marshal", "greenwing", "thorn", "warden"]
+const BOSSES := ["ivy", "dax", "tinman", "vesna", "king", "keeper", "malo", "vale", "marshal", "greenwing", "thorn", "warden", "doukas"]
 ## A bed from audio.gd that also plays as a record: its file, and how loud.
 const BEDS := {"lounge": ["res://assets/music/theme_station.ogg", -3.5]}
 ## A calm loop for each family of biomes (biomes.gd LANDS).
 const LANDS := {
-	"green": ["meadow", "woodland", "savanna", "marsh", "beach", "jungle", "oasis"], "desert": ["desert", "badlands", "ironwood"],
+	"green": ["meadow", "woodland", "savanna", "marsh", "beach", "jungle", "oasis"], "desert": ["desert", "badlands", "ironwood", "crags"],
 	"fire": ["ashland", "emberwood", "fungal", "mire"], "ice": ["snowfield", "taiga", "tundra"], "glass": ["crystal", "glowwild"], "airless": ["barrens", "hollows"]}
 ## Whose job plays what: by contract type first, then by the kind of place
 ## (site_layout.gd themes, wilds.gd kinds). A safe chamber has no music.

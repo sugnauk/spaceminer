@@ -36,12 +36,12 @@ func test_boss_table():
 	var missing: Array = []
 	for k in Bosses.TABLE:
 		var d: Dictionary = Bosses.TABLE[k]
-		if not Suits.is_set(str(d.set)) or not g.personal.WEAPONS.has(str(d.gun)) or g.bosses.homes(k).is_empty():
+		if not Suits.is_set(str(d.set)) or not g.personal.WEAPONS.has(g.bosses.gun_of(k)) or g.bosses.homes(k).is_empty():
 			missing.append(k)
 		for n in ["fall0", "fall1", "down"]:
 			if not FileAccess.file_exists("res://assets/voxel/vx_act_set_%s_%s.json" % [d.set, n]):
 				missing.append("%s %s" % [d.set, n])
-		if not Tactics.GUNS.has(str(d.gun)):
+		if not Tactics.GUNS.has(g.bosses.gun_of(k)):
 			missing.append(str(d.gun))
 	ok(missing.is_empty(), "every boss has a real set, gun, region and a fall %s" % str(missing))
 	ok(Bosses.TABLE.keys().all(func(k): return k in g.once.ORDER), "and each is on the list of those you kill once")
@@ -274,7 +274,7 @@ func test_not_for_sale():
 func test_collection():
 	var AW = load("res://src/stations/armoury_wall.gd")
 	var hm = g.home
-	var named: Array = Bosses.TABLE.values().map(func(b): return str(b.gun))
+	var named: Array = Bosses.TABLE.values().map(func(b): return str(b.gun)).filter(func(b): return b != "")
 	var bad: Array = []
 	for walls in range(1, 5):
 		for n in range(walls * 4 + 1):

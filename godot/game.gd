@@ -1789,6 +1789,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	elif ship.autopilot:
 		# low on fuel, the autopilot heads for the station rather than a depot
 		var dock_p: Vector2 = Vector2.ZERO if fuel.frac() < 0.5 else home.p
+		if dock_p == Vector2.ZERO and waypoint == null:
+			dock_p = exchange.home_point()       # over your own bay
 		var dest: Vector2 = dock_p if waypoint == null else waypoint
 		# stop short of a solid station rather than ramming it, and steer
 		# round rocks on the way (ship.gd)
@@ -1803,6 +1805,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 			ship.autopilot = false
 			if waypoint != null and S.player.distance_to(waypoint) - ship.standoff(waypoint) <= 20.0:
 				waypoint = null
+			exchange.arrived(dest)      # it docks or lands you too
 	var down: bool = combat.flag_down()
 	# a lightspeed hop moves the ship itself (lightspeed.gd)
 	var thrusting: float = 0.0
@@ -1997,6 +2000,8 @@ func do_action(a: String):
 
 func set_waypoint(p: Vector2):
 	waypoint = landing.beacons.snap(p) if landing != null else p
+	if waypoint == p:
+		waypoint = exchange.snap(p)
 	ship.autopilot = true
 	notify(controls.fill("Waypoint set: autopilot engaged (any thrust cancels, {use} resumes)"))
 

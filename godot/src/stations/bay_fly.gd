@@ -7,16 +7,16 @@ extends Control
 ##
 ## Docking (mode "in", started by hangar.gd when opts.flown):
 ##   "approach"  out in open space beyond the door, nose in. Bay control
-##               clears you; A/D slide you across against the draught off
-##               the shield; the brackets on the door go green when you are
-##               centred. Off line at the hold mark you hold short of the
-##               door until you are. E (interact) toggles auto-align.
+##               clears you and the autopilot lines her up. Touch the
+##               stick and she is yours: A/D slide you across against the
+##               draught off the shield, the brackets on the door go green
+##               when you are centred, and off line at the hold mark you
+##               hold short of the door. Let go and the autopilot has her.
 ##   "veil"      lined up, you glide in through the door and the shield (a
 ##               ripple across it, a cyan flash).
 ##   "pad"       over the deck: the ship turns round to park nose out while
-##               you steer over your pad with WASD; it holds a hover until it
-##               is over the pad and turned, then sets down. E toggles the
-##               auto-land; leave the stick long enough and bay control lands you.
+##               the autopilot (or you, WASD) brings it over your pad; it holds
+##               a hover until it is there and turned, then sets down.
 ##   "settle"    gear down, clamps locked; the hangar's own landing finishes
 ##               (its door closes behind you) and you are at the helm.
 ## Launch (mode "out", started by hangar.gd once the door is open):
@@ -42,6 +42,7 @@ const ShipSound := preload("res://src/core/ship_sound.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const Thrusters := preload("res://src/art/thrusters.gd")
 
+const LET_GO := 0.8             # s off the stick, docking, before the autopilot has her again
 const IN_START := 16.0          # tiles beyond the door where the run in starts
 const IN_SPEED := 95.0          # wu/s toward the door
 const OUT_SPEED := 80.0         # wu/s cruising for the door on the way out
@@ -125,6 +126,7 @@ func setup(r, m: String, how: String):
 	var by: Dictionary = r.bays[r.bay]
 	bx = Vector2(float(by.x0) * r.T + 5.0, (float(by.x0) + float(by.w)) * r.T - 5.0)
 	_build()
+	auto = mode == "in"             # a docking flies itself; launches are yours
 	if mode == "in":
 		_start("approach")
 	else:
@@ -167,10 +169,10 @@ func _start(s: String):
 			z = door_z
 			yaw = NOSE_IN
 			fwd = IN_SPEED
-			_say("BAY CONTROL", "Cleared to bay 0%d, door open. You have the stick: line up with the door and bring her in." % bn, 6.0)
+			_say("BAY CONTROL", "Cleared to bay 0%d, door open. Sit back, we have you." % bn, 6.0)
 		"veil":
 			if mode == "in":
-				_say("BAY CONTROL", "Clean line. Your pad is lit: turn her round and set her down.", 4.0)
+				_say("BAY CONTROL", "Clean line. Your pad is lit.", 4.0)
 			else:
 				_say("BAY CONTROL", "Clean line. Safe flight.", 3.0)
 		"lift":
@@ -293,7 +295,9 @@ func _steer_across(dt: float, msg: String):
 	else:
 		idle_t += dt
 		# nobody on the stick for a while at the hold mark: bay control steps in
-		if holding and idle_t > 8.0:
+		if mode == "in" and idle_t > LET_GO:
+			auto = true
+		elif holding and idle_t > 8.0:
 			auto = true
 			_say("BAY CONTROL", msg % (room.bay + 1), 4.0)
 	vx = lerpf(vx, want, minf(1.0, dt * 3.0))
@@ -410,9 +414,7 @@ func _step_pad(dt: float):
 		want = (to * 1.8).limit_length(STEER)
 	else:
 		idle_t += dt
-		if idle_t > 6.0 and not over_pad():
-			auto = true
-			_say("BAY CONTROL", "Bay 0%d, auto-land engaged." % (room.bay + 1), 3.5)
+		auto = idle_t > LET_GO
 	var k := minf(1.0, dt * (2.2 if (dir.length() > 0.1 or auto) else 0.9))
 	vx = lerpf(vx, want.x, k)
 	vy = lerpf(vy, want.y, k)
@@ -576,7 +578,7 @@ func _draw():
 		var dist: float = absf((p.y + (ext().y if mode == "in" else -ext().y)) - room.DOOR_Y) / room.T * 2.0
 		var lr := "CENTRED" if is_lined() else ("%.1f m %s" % [absf(p.x - c.x) / room.T * 2.0, "LEFT" if p.x < c.x else "RIGHT"])
 		_txt(r.position + Vector2(12, 44) * s, "BAY 0%d DOOR  ·  %d m  ·  %s" % [room.bay + 1, int(dist), lr], 8, mc)
-		var mode_txt: String = "AUTO-ALIGN ENGAGED" if auto else g.controls.prompt("use") + " auto-align  ·  " + g.controls.prompt("move") + " line up"
+		var mode_txt: String = _who() if mode == "in" else "AUTO-ALIGN ENGAGED" if auto else g.controls.prompt("use") + " auto-align  ·  " + g.controls.prompt("move") + " line up"
 		_txt(r.position + Vector2(12, 66) * s, mode_txt, 8, Style.DIM)
 		# brackets on the open door: the lane you must be in, and your hull's mark
 		var y0: float = room.DOOR_Y
@@ -598,8 +600,7 @@ func _draw():
 			st = "GEAR DOWN  ·  CLAMPS LOCKED"
 		_txt(r.position + Vector2(12, 44) * s, st, 8, mc)
 		if stage == "pad":
-			var mode_txt: String = "AUTO-LAND ENGAGED" if auto else g.controls.prompt("use") + " auto-land  ·  " + g.controls.prompt("move") + " steer"
-			_txt(r.position + Vector2(12, 66) * s, mode_txt, 8, Style.DIM)
+			_txt(r.position + Vector2(12, 66) * s, _who(), 8, Style.DIM)
 			# the pad ring and where you would touch down now
 			var pc: Vector2 = room.to_screen(c, 0.0)
 			var rr: float = pad_r * room.world.scale.x
@@ -608,13 +609,17 @@ func _draw():
 			if not steer_used and not auto and (comms == null or not comms.visible):
 				_txt(Vector2(0, vs.y - 150.0 * s), "STEER OVER THE PAD TO SET DOWN  ·  " + g.controls.prompt("move"), 8, Color(Style.CYAN, 0.85), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
 
+## Who flies her in, and how to change that.
+func _who() -> String:
+	return "AUTOPILOT  ·  " + g.controls.prompt("move") + " take over" if auto else "YOU HAVE THE STICK  ·  let go for autopilot"
+
 func _unhandled_input(event):
 	if g == null or g.get("controls") == null or done:
 		return
 	if not (g.controls.hit(event, "use") or g.controls.hit(event, "interact")):
 		return
 	if stage in ["approach", "line", "lift", "pad"]:
-		auto = not auto
+		auto = mode == "in" or not auto
 		idle_t = 0.0
 		_play("tick")
 		get_viewport().set_input_as_handled()

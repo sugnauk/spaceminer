@@ -142,7 +142,8 @@ func test_gear():
 	var guns := {}
 	for k in g.bosses.TABLE:
 		sets[str(g.bosses.TABLE[k].set)] = true
-		guns[str(g.bosses.TABLE[k].gun)] = true
+		if str(g.bosses.TABLE[k].gun) != "":
+			guns[str(g.bosses.TABLE[k].gun)] = true
 	for si in range(g.db.systems.size()):
 		sets[ca.Bosses.local_set(ca.region(si))] = true
 		for k in ca.house_guns(si):
@@ -163,7 +164,7 @@ func test_gear():
 			sets[str(b.item).get_slice(":", 2)] = true
 	# The Strategos waits for its boss, who is still being built: its row in bosses.gd
 	# TABLE makes this line do nothing, and then the line can go.
-	all_in(ca.Suits.SET_ORDER.filter(func(k): return k != "strategos"), sets, "every suit of armour")
+	all_in(ca.Suits.SET_ORDER, sets, "every suit of armour")
 	all_in(ca.Guns.WEAPONS.keys(), guns, "every gun")
 	var mods := {}                    # on better guns you find on site (derelict.gd)
 	var rng := RandomNumberGenerator.new()
