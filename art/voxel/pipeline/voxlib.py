@@ -1616,6 +1616,15 @@ BOOKS["span"] = [      # the stone bridge to the mine in Haven (mine_bridge.py)
     ("mb_ore", "#4e6f86", 0.05, 0.15), ("mb_ore2", "#7fa9bf", 0.12, 0.3), ("mb_ore3", "#3a5265", 0, 0.1),
     ("mb_lamp", "#ffb54a", 2.0, 0), ("mb_lamp2", "#ffe0a0", 2.4, 0),
 ]
+BOOKS["doukas"] = [    # Theron Doukas, his chariot and the woolbacks that pull it (boss_doukas.py)
+    ("dk_black", "#1f1c26", 0, 0.45), ("dk_black2", "#121016", 0, 0.35), ("dk_edge", "#3d3947", 0, 0.5),
+    ("dk_gold", "#8a6426", 0, 0.8), ("dk_gold2", "#5e4219", 0, 0.7),          # dull, so that a part that glows stands out
+    ("dk_wine", "#7a1626", 0, 0), ("dk_wine2", "#4d0f1a", 0, 0), ("dk_wine3", "#982436", 0, 0),
+    ("dk_hair", "#d8ccb0", 0, 0), ("dk_hair2", "#a8997a", 0, 0),
+    ("dk_core", "#ff8a2c", 1.6, 0), ("dk_core2", "#ffc46a", 2.4, 0), ("dk_core3", "#c2481a", 0.8, 0),
+    ("dk_wood", "#4a3526", 0, 0), ("dk_wood2", "#30221a", 0, 0), ("dk_wood3", "#6d5138", 0, 0),
+    ("dk_tyre", "#2c2a2e", 0, 0.2), ("dk_tyre2", "#403d42", 0, 0.3), ("dk_skin", "#9a6a4c", 0, 0),
+]
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():
     assert len(_rows) <= BOOK_N and not any(q[0] in M for q in _rows)

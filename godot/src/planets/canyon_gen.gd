@@ -19,10 +19,13 @@ static func plan(m: Dictionary, site: Dictionary):
 	m.rim = RIM
 	Gen._landing_patch(m, Rect2i(PAD, Vector2i(24, 22)), RIM)
 	m.bare = [Rect2i(71, 33, 30, 30)]
+	m.clear = []
 	for y in range(Gen.H):                     # nothing stands in the hole, a row at a time
 		var row: String = Canyon.read(m.canyon).hole[y]
 		if row.contains("#"):
-			m.bare.append(Rect2i(row.find("#") - 1, y, row.rfind("#") - row.find("#") + 3, 1))
+			var r := Rect2i(row.find("#") - 1, y, row.rfind("#") - row.find("#") + 3, 1)
+			m.bare.append(r)
+			m.clear.append(r)
 
 static func levels(m: Dictionary, site: Dictionary):
 	var nz := FastNoiseLite.new()
