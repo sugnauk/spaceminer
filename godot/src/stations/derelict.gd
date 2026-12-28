@@ -1385,10 +1385,14 @@ func player_pose() -> String:
 		return ps if hold == "" else (hold if ps == "idle" else hold + "_" + ps)
 	return "idle" if hold == "" else hold
 
+## Plates or stone underfoot, that a slide strikes sparks from.
+func hard_floor() -> bool:
+	return theme() != "cave"
+
 func player_bob(pose: String) -> float:
 	if vaults.going():
 		return vaults.lift()
-	if rolls.jointed() and (pose.begins_with("act:load") or not pose.begins_with("act:")):
+	if rolls.jointed() and (pose.begins_with("act:load") or not pose.begins_with("act:") or rolls.legs()):
 		return 0.0
 	if rolls.busy():
 		return acts.Tumble.lift(acts.rolled(), rolls.on)

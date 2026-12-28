@@ -1,11 +1,12 @@
 {
  "name": "vx_sd_hang_stone_m3",
  "voxel": 1.5,
- "w": 12,
- "h": 8,
+ "w": 20,
+ "h": 14,
  "pad": 1,
- "depth": 19,
+ "depth": 35,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

@@ -43,6 +43,7 @@ const BASE_POCKETS := 4
 
 ## Sets: key -> {name, maker, cat (CATS), cls, tier, desc}. made: only ever
 ## crafted, from a giant's parts (tools/content.py CRAFT_HIDES), never sold or found.
+## boss: only ever off a named boss (its row in bosses.gd TABLE names the set).
 ## region: the only space whose shops sell it (shop_items.gd region()).
 const SETS := {
 	"shade": {"name": "Shade", "maker": "Umbra", "cat": "stealth", "cls": 0, "tier": 3, "desc": "Black on black: a deep hood, lapped cloth and one faint violet light."},
@@ -92,6 +93,8 @@ const SETS := {
 	"warbrand": {"name": "Warbrand", "maker": "Rustbanner", "region": "rust", "cat": "scavenger", "cls": 2, "tier": 3, "desc": "Hull iron over hides and fur, a welded face and the clan's burnt flag down the back."},
 	"broodsworn": {"name": "Broodsworn", "maker": "Vharr", "region": "vharr", "cat": "beasts", "cls": 1, "tier": 3, "desc": "Grown in a Vharr vat to fit a human, from the same black shell as their soldiers."},
 	"corsair": {"name": "Corsair", "maker": "the free ports", "region": "traders", "cat": "stealth", "cls": 0, "tier": 3, "desc": "A gilt mask in a deep hood, mail of old coins and a silk cloak."},
+	"hoplite": {"name": "Hoplite", "maker": "WarTech", "cat": "battle", "cls": 1, "tier": 2, "desc": "Old bronze, a tall red crest and a red cloak: how soldiers looked before there were ships."},
+	"strategos": {"name": "Strategos", "maker": "WarTech", "boss": true, "cat": "battle", "cls": 2, "tier": 3, "desc": "A general's black bronze edged in old gold, a pale crest from ear to ear and a cloak that has been to every war."},
 	"greatworm": {"name": "Great worm", "maker": "your own bench", "made": true, "cat": "beasts", "cls": 2, "tier": 3, "desc": "Shell off a Great worm, its teeth stood round your neck. Only ever made at a bench."},
 	"hillback": {"name": "Hillback", "maker": "your own bench", "made": true, "cat": "beasts", "cls": 2, "tier": 3, "desc": "Shell stone with the grass still on it, and a Hillback's own horns. Only ever made at a bench."},
 	"kraken": {"name": "Ice kraken", "maker": "your own bench", "made": true, "cat": "beasts", "cls": 1, "tier": 3, "desc": "Hide off an Ice kraken, a crown of the ice it lived under, and four of its arms down your back. Only ever made at a bench."},
@@ -111,7 +114,7 @@ const SET_ORDER := [
 	"ronin", "shinobi", "blackout", "longwatch", "breacher", "vesper", "tiburon", "corsair",
 	"dockhand", "wisp", "courier", "kestrel", "drover",
 	"scav", "scrapmail", "slagplate", "warbrand",
-	"brace", "marine", "warden", "vector", "bulwark", "bastion", "aegis", "colossus", "praetor",
+	"brace", "marine", "warden", "vector", "bulwark", "bastion", "aegis", "colossus", "praetor", "hoplite", "strategos",
 	"imp", "stag", "ram", "oni", "bull", "dread", "talon", "carapace", "broodsworn", "greatworm", "hillback", "kraken", "stormray", "stoneray", "eagleray", "crab", "stilt",
 ]
 
@@ -142,6 +145,8 @@ const PERKS := {
 	"forge": {"name": "Forge born", "text": "5% more health, 12% less damage from explosions", "hp": 0.05, "blast": 0.12},
 	"graft": {"name": "Living shell", "text": "5% more health and stamina returns 10% faster", "hp": 0.05, "stam_rate": 0.10},
 	"fortune": {"name": "Golden hands", "text": "reload 5% faster, 5% more credits from bodies and crates", "reload": 0.05, "loot": 0.05},
+	"wall": {"name": "Shield wall", "text": "shield 5% stronger, 12% less damage from explosions", "shield": 0.05, "blast": 0.12},
+	"general": {"name": "Old campaigner", "text": "shots spread 5% less, 8% less damage when under a third of your health", "spread": 0.05, "last": 0.08},
 	# and the giants'
 	"hill": {"name": "Old as hills", "text": "5% more health and health shots heal 10% more", "hp": 0.05, "heal": 0.10},
 	"deep": {"name": "Cold blooded", "text": "10% more stamina and shield 10% stronger", "stam": 0.10, "shield": 0.10},
@@ -157,7 +162,7 @@ const SET_PERK := {
 	"mirage": "shield", "warden": "quick", "ram": "tough", "revenant": "last", "oni": "padding", "widow": "medic", "ronin": "pockets", "scrapmail": "scav",
 	"bastion": "reload", "colossus": "mags", "breacher": "nades", "bull": "lungs", "aegis": "shield", "carapace": "tough", "dread": "last", "bulwark": "padding",
 	"tiburon": "wind", "slagplate": "scav", "greatworm": "fleet",
-	"drover": "trail", "praetor": "honour", "warbrand": "forge", "broodsworn": "graft", "corsair": "fortune",
+	"drover": "trail", "praetor": "honour", "warbrand": "forge", "broodsworn": "graft", "corsair": "fortune", "hoplite": "wall", "strategos": "general",
 	"hillback": "hill", "kraken": "deep", "stormray": "storm", "stoneray": "storm", "eagleray": "storm", "crab": "furnace", "stilt": "rooted",
 }
 const MK_MAX := 3
@@ -265,7 +270,7 @@ static func set_price(key: String) -> float:
 
 ## What hangs from a torso piece (armour or clothes) and is a model of its own,
 ## vx_chr_<part>_<key>, so it can move by itself: suits.py hanging().
-const HANGING := {"kraken": ["cape"], "stormray": ["cape"], "stoneray": ["cape"], "eagleray": ["cape"], "stilt": ["cape"], "drover": ["tails"], "praetor": ["cape"], "warbrand": ["cape"], "broodsworn": ["cape"], "corsair": ["cape"], "courier": ["tails"], "shade": ["cape"], "nightblade": ["tails"], "revenant": ["cape"], "corvid": ["cape"], "foxfire": ["tails"], "longwatch": ["cape"], "vesper": ["tails"], "kestrel": ["cape"], "imp": ["tails"], "stag": ["cape"], "warden": ["cape"], "talon": ["tails"], "oni": ["cape"], "aegis": ["cape"], "carapace": ["cape"], "dread": ["cape"], "stealth": ["tails"], "coat": ["tails"], "blazer": ["tails"]}
+const HANGING := {"kraken": ["cape"], "stormray": ["cape"], "stoneray": ["cape"], "eagleray": ["cape"], "stilt": ["cape"], "drover": ["tails"], "praetor": ["cape"], "warbrand": ["cape"], "broodsworn": ["cape"], "corsair": ["cape"], "hoplite": ["cape"], "strategos": ["cape"], "courier": ["tails"], "shade": ["cape"], "nightblade": ["tails"], "revenant": ["cape"], "corvid": ["cape"], "foxfire": ["tails"], "longwatch": ["cape"], "vesper": ["tails"], "kestrel": ["cape"], "imp": ["tails"], "stag": ["cape"], "warden": ["cape"], "talon": ["tails"], "oni": ["cape"], "aegis": ["cape"], "carapace": ["cape"], "dread": ["cape"], "stealth": ["tails"], "coat": ["tails"], "blazer": ["tails"]}
 
 ## Draw a torso piece and whatever hangs from it. The hanging parts carry the
 ## torso as an invisible stand-in, so they go over it from every side.
@@ -291,7 +296,7 @@ static func whole_text(key: String) -> String:
 
 ## The same in a few words: "energy blade and shield".
 static func whole_title(key: String) -> String:
-	return preload("res://src/onfoot/powers.gd").title(key) if not preload("res://src/onfoot/arc_pairs.gd").PAIRS.has(key) else "energy blade and shield"
+	return preload("res://src/onfoot/powers.gd").title(key) if not preload("res://src/onfoot/arc_pairs.gd").PAIRS.has(key) else preload("res://src/onfoot/arc_pairs.gd").title(key)
 
 ## One-line stats for a piece: "Medium · +26 health · 10% armour · 6 slots".
 static func piece_text(slot: String, key: String, mk := 0) -> String:
