@@ -470,7 +470,7 @@ func _paint(scale: Vector2, vt: float):
 	painter.material.set_shader_parameter("room_lights", false)
 	load("res://src/planets/daylight.gd").full(painter.material, sc.look)       # lit for the day: the hour goes over it
 	painter.material.set_shader_parameter("picture_tone", Vector3.ONE)
-	if sc.map.has("meadow"):               # petals, not blocks
+	if sc.map.has("meadow") and str(sc.map.get("den_of", "")) == "":      # petals, not blocks
 		for k in [["grid_k", 0.05], ["grain", 0.05], ["shade_min", 0.45]]:
 			painter.material.set_shader_parameter(k[0], k[1])
 	painter.view_tan = vt

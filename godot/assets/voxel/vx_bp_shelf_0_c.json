@@ -1,0 +1,13 @@
+{
+ "name": "vx_bp_shelf_0_c",
+ "voxel": 1.5,
+ "w": 358,
+ "h": 264,
+ "pad": 1,
+ "depth": 13,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true
+}

@@ -450,8 +450,9 @@ def belltower(step=0):
     return m
 
 
-def observatory(_s=0):
-    """Lyceum Depot: the great dome, its slit open and the glass looking out of it."""
+def observatory(shut=0):
+    """Lyceum Depot: the great dome, its slit open and the glass looking out of it (the upper half with it
+    shut too: giants/den_home.gd)."""
     m = Model(108, 58, 62)
     X, Y, Z = m._grid()
     m.block(-50, -18, 0, 50, 20, 3, "ivory2", 1)
@@ -477,15 +478,16 @@ def observatory(_s=0):
     m.fill(on & (np.abs(Z - 34) < 0.5), "corv_gold2")
     m.fill(inner & (Z >= 27), 0)
     slit = (np.abs(X) < 6.0) & (Y < 4) & (Z > 28) & on
-    m.fill(slit, 0)
+    m.fill(slit & (not shut), 0)
     m.fill(inner & (Z < 28.4) & (Z >= 26), "corv_navy")
     for s in (-1, 1):                                         # the shutters, drawn back
         r = np.sqrt((X / 22.4) ** 2 + (Y / 22.4) ** 2 + (np.maximum(Z - 27, 0) / 24.0) ** 2)
-        m.fill((np.abs(X - s * 8.6) < 2.6) & (r < 1.0) & (r > 0.9) & (Y < 3) & (Z > 28), "steel2")
+        m.fill((np.abs(X - s * (3.0 if shut else 8.6)) < (2.9 if shut else 2.6)) & (r < 1.0) & (r > 0.9) & (Y < 3) & (Z > 28), "steel2")
     p, q = np.array((0, 7.0, 33.0)), np.array((0, -19.0, 47.0))          # the telescope
-    for t0, t1, w, c in ((0, 0.3, 4.6, "corv_gold2"), (0.28, 0.8, 3.8, "white2"), (0.78, 1.0, 5.0, "corv_gold")):
+    for t0, t1, w, c in ((0, 0.3, 4.6, "corv_gold2"), (0.28, 0.8, 3.8, "white2"), (0.78, 1.0, 5.0, "corv_gold")) * (not shut):
         m.bar(tuple(p + (q - p) * t0), tuple(p + (q - p) * t1), w, c)
-    m.bar(tuple(p + (q - p) * 1.0), tuple(p + (q - p) * 1.03), 4.0, "lamp_blue")
+    if not shut:
+        m.bar(tuple(p + (q - p) * 1.0), tuple(p + (q - p) * 1.03), 4.0, "lamp_blue")
     m.block(-9, -27, 0, 9, -18, 17, "ivory", 0.5)               # a porch on four columns
     m.box(-7, -27.4, 3, 7, -20, 15, 0)
     m.box(-7, -20, 3, 7, -19.4, 15, "corv_navy2")
@@ -969,6 +971,8 @@ def main():
             if name.startswith("vx_om_") and n in CUT:
                 m, top = halves(m, CUT[n])
                 top.export(name.replace(n, n + "_top"), blend=False, preview=False)
+                if n == "observatory":
+                    halves(fn(1), CUT[n])[1].export(name + "_shut_top", blend=False, preview=False)
             m.export(name, blend=False, preview=False)
             print("built", name, flush=True)
 

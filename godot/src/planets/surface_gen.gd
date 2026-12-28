@@ -127,7 +127,7 @@ static func generate(site: Dictionary) -> Dictionary:
 	LEVEL_H = 24.0 if str(site.get("kind", "")) in ["city", "canyon"] else (LEVEL_WILD if towns().of(site).is_empty() and wild_plans().plan_of(site) == "" else towns().LEVEL)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(site.get("seed", 1))
-	var m := {"w": W, "h": H, "district": str(site.get("district", "port")), "joined": bool(site.get("joined", false)), "biome": biome_of(site), "style": style_of(site), "shops": bool(site.get("shops", false)), "kind": str(site.get("kind", "outpost")), "beast": str(site.get("beast", "")), "pads": [], "npc_zones": [], "props": [], "solids": [],
+	var m := {"w": W, "h": H, "district": str(site.get("district", "port")), "joined": bool(site.get("joined", false)), "biome": biome_of(site), "style": style_of(site), "shops": bool(site.get("shops", false)), "kind": str(site.get("kind", "outpost")), "beast": str(site.get("beast", "")), "den_of": str(site.get("den_of", "")), "pads": [], "npc_zones": [], "props": [], "solids": [],
 		"covers": [], "kiosks": [], "ore": [], "salvage": [], "lamps": [], "rooms": [], "foes": [], "crates": [], "npcs": [],
 		"survivors": [], "boss_p": Vector2.ZERO, "stamps": []}
 	m.land = biomes().of(site)

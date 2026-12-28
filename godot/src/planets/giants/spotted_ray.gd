@@ -67,7 +67,7 @@ func text() -> String:
 		"skim":
 			return "It blinked, and it's coming in low. Get off its line" if dim else super()
 	if h.phase in ["fight", "last"] and not st in OPENS and not brain.left().is_empty() and st in ["none", "fight", "tofeed", "rise", "settle"]:
-		return ["Put out the wing that glows gold", "Now put out its other wing", "Break the gold rings on its back"][phase_n()]
+		return ["Put out the wing that glows red", "Now put out its other wing", "Break the red rings on its back"][phase_n()]
 	return super()
 
 func _broke(key: String) -> String:

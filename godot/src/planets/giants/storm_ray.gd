@@ -1070,7 +1070,7 @@ func _st_tofeed(dt: float):
 	else:
 		_hang(dt, at, (spire.p - p).angle(), 330.0, 4.4)
 	if near and brain.once("light"):                    # it lights the spire it means to drink from
-		_strike_ground((spire.p as Vector2) + Vector2(0, 4), 1.0, 96.0 * h.SPIRE)
+		_strike_ground((spire.p as Vector2) + Vector2(0, 4), 1.0, 0.81 * h.tip(spire))
 		spire.charged = 1.0
 		h.sound("ray_strike", 0.0)
 	if near and mt > 0.5 or mt > 3.0:
@@ -1090,7 +1090,7 @@ func _op_feed(dt: float):
 		_then()
 
 func _spire_tip(s: Dictionary) -> Vector3:
-	return Vector3(s.p.x, s.p.y, h.site_z(s.p) + (118.0 if int(s.state) == 0 else 92.0) * h.SPIRE)
+	return Vector3(s.p.x, s.p.y, h.site_z(s.p) + h.tip(s))
 
 ## The spire has had all it can hold.
 func _burst_spire():
@@ -1197,7 +1197,7 @@ func _st_break(dt: float):
 		_sky(h.inside(sc.player.p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(150.0, 520.0), 20.0))
 	for i in range(h.slabs.size()):
 		if mt > 0.5 + i * 0.22 and int(h.slabs[i].state) < 2 and brain.once("s%d" % i):
-			_strike_ground(h.slabs[i].p, 1.1, 96.0 * h.SPIRE)
+			_strike_ground(h.slabs[i].p, 1.1, 0.81 * h.tip(h.slabs[i]))
 			h.slabs[i].charged = 1.0
 			_kick("lift", -3.4)
 			_kick("lean", 2.2 * (1.0 if i % 2 == 0 else -1.0))
@@ -1377,6 +1377,7 @@ func _strike_ground(at: Vector2, k: float, up := 0.0):
 	h.sound("ray_strike", -8.0 + 5.0 * k)
 	if up <= 0.0:
 		_scar(at)
+		h.strike(at, 44.0 * (0.7 + 0.5 * k))
 	h.quake(0.45 * k, at, 500.0)
 	if h.bed != null and up <= 0.0:
 		h.bed.leave(h.SandBed.HOLE, at, Vector2(34, 28) * (0.7 + 0.4 * k), 5.0, 12.0, 8.0)
@@ -1769,7 +1770,7 @@ func marks() -> Array:
 
 func draw(v):
 	var none := Color(0, 0, 0, 1)
-	for s in scars:
+	for s in (scars if h.own != "spotted" else []):          # on the crystal ground they break it instead
 		if sc.visible_at(s.p, 40.0):
 			v.put("vx_gb_ray_scorch_%d" % int(s.v), s.p, float(s.a), float(s.k) * minf(1.0, 0.4 + float(s.t) * 6.0), Color(0, 0, 0.5 * clampf(1.0 - float(s.t) * 1.4, 0.0, 1.0), 1), h.top(s.p) + 0.4, s.p.y - 400.0)
 	var sd := int(sc.t * 17.0)

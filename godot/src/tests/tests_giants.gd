@@ -165,6 +165,7 @@ func test_giant_offers():
 	g.S.stats["alphas"] = Giants.NEED - 1
 	ok(g.giants.offer(si).is_empty(), "no big hunts before you have beaten a few named animals")
 	g.S.stats["alphas"] = Giants.NEED
+	g.progress.open_system(g.db.system_of(g.haunts.planet("worm")))      # it lives in Ironwake (haunts.gd)
 	for x in range(g.db.systems.size()):
 		if not g.giants.places("worm", x).is_empty():
 			si = x

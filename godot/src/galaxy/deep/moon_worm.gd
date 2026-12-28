@@ -67,7 +67,7 @@ const HINTS := {
 ## Which of its CLUSTERS glow in each stage (goals.gd).
 const SETS := [[0, 1, 2], [3, 4, 5], [6, 7, 8]]
 ## Said as you go in again.
-const AGAIN := ["The hole lights up before it comes. Look for the glow, not for the worm", "After it runs into a wall it can't move. Wait for that", "The bands that burn gold count in full, even as it goes by"]
+const AGAIN := ["The hole lights up before it comes. Look for the glow, not for the worm", "After it runs into a wall it can't move. Wait for that", "The bands that glow count in full, even as it goes by"]
 
 var d                             # deep.gd
 var g
