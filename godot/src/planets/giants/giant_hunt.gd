@@ -376,8 +376,7 @@ func rockfall(at: Vector2):
 
 ## Grass goes flat where it treads.
 func trample(p: Vector2, r: float):
-	if plain or woody:
-		sc.flora.flatten(p, r)
+	sc.flora.trample(p, r, plain or woody)
 
 ## Trees in its way go down in front of it.
 func fell(p: Vector2, r: float, dir: Vector2):
@@ -392,6 +391,8 @@ func fell(p: Vector2, r: float, dir: Vector2):
 ## Turf and earth thrown up in a ring round p.
 func burst_turf(p: Vector2, n: int, force := 1.0):
 	var z := ground(p)
+	if n >= 12 and not flowery:                       # a landing, a slam: the air goes out from under it (the stag calls its own)
+		gale(p, 230.0 * force, 0.7)
 	for i in range(n):
 		var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 150.0) * force
 		sc.acts.bit("", p + v * 0.12, z + 6.0, v, rng.randf_range(80.0, 230.0) * force, rng.randf_range(0.7, 1.4), rng.randf_range(0.5, 1.3) * (0.42 if flowery else 1.0), ("vx_gb_stag_clod_%d" % (i % 2) if i % 3 else "vx_gb_stag_chip_%d" % (2 + i % 2)) if flowery else "vx_gb_hill_turf_%d" % (rng.randi() % 4))
@@ -402,10 +403,12 @@ func burst_turf(p: Vector2, n: int, force := 1.0):
 func flatten(a: Vector2, b: Vector2, r: float, hard: float, way := Vector2.ZERO):
 	if sc.meadow != null:
 		sc.meadow.pressed.press(sc.t, a, b, r, hard, way)
+	sc.flora.lay(a, b, r, hard, way)
 
 func gale(p: Vector2, r: float, hard: float):
 	if sc.meadow != null:
 		sc.meadow.pressed.gust(sc.t, p, r, hard)
+	sc.flora.gust(p, r, hard)
 
 ## Torn petals, thrown up and along.
 func petals_fly(p: Vector2, n: int, force := 1.0, push := Vector2.ZERO):

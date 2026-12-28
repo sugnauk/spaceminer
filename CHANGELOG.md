@@ -2,6 +2,23 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.391.0 (2026-12-27)
+
+- Grass, reeds and flowers on every planet now stay down, short grass too, where someone has been: a faint trail when you walk, a clear one when you run, a clearer one when you slide. Animals and people leave them too.
+- Shots clip the plants they pass through, and a grenade flattens a circle and sends a wave of wind through the grass and the treetops.
+- Giants, the mech suit and convoys leave paths of flattened plants. Everything slowly stands up again.
+
+## v0.390.0 (2026-12-27)
+
+- A new assault walk: gun up, your chest and gun stay dead level while your legs do the work. Feet plant and stay planted, you step sideways without crossing them, and you back off toe to heel.
+- Your gun now sits at your hip until you aim. Aim, and it comes up into your shoulder as the ring closes; let go and it drops back.
+- Running, aiming, sliding and reloading all flow into each other.
+- Reloading is a proper move: the gun tips up, your hand pulls the old magazine out, takes a new one from your belt and slams it in. Shells go in one at a time.
+- The red aim line starts at the end of your barrel and runs to your crosshair.
+- City walls, quays, crater lips, domes and crystal hedges are rebuilt in blocks as small as your armour's, with stonework, bolts, panes and leaves you can make out.
+- So are the cities' landmarks: the Great Furnace, the harbour light, the wind tower, the giant crystals and the marsh purifier.
+- Rock arches, spires, cave mouths, camps, bunkers, wrecks and drill rigs on open planet ground are rebuilt in finer blocks, matching your armour.
+
 ## v0.389.0 (2026-12-27)
 
 - The 12 named outlaws and the 17 giants can each be killed only once. No contract, hunt, ambush or chance meeting brings a dead one back.

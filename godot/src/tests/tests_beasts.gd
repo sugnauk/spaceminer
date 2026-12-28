@@ -22,7 +22,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_brood_table, test_brood_places, test_brood_moves, test_brood_kin, test_brood_people, test_beast_table, test_beast_moves, test_beasts_at_work, test_herds, test_herd_hunters, test_quiet, test_quiet_ways, test_kept, test_dens, test_den_hunt, test_story_beasts, test_living_land]
+	return [test_brood_table, test_brood_places, test_brood_moves, test_brood_kin, test_brood_people, test_beast_table, test_beast_moves, test_beasts_at_work, test_herds, test_herd_hunters, test_quiet, test_quiet_ways, test_kept, test_dens, test_den_hunt, test_story_beasts, test_living_land, test_trodden]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -930,6 +930,62 @@ func test_story_beasts():
 				var h: Array = Hunting.HUNTERS.get(Biomes.key_of(s), ["", ""])
 				ok(h[0] != "", "%s has a hunter in its country (%s)" % [str(sd.name), h[0]])
 	ok(n >= 3, "animals turn up in %d story steps" % n)
+	g.scenes.exit({})
+
+## What stays behind in the grass: whoever passed, a shot, a blast, a giant's foot.
+func test_trodden():
+	_start()
+	var sc = _wilds("savanna")
+	var fl = sc.flora
+	sc.npcs = []
+	sc.enemies = []
+	sc.allies = []
+	sc.fauna.beasts = []
+	sc.pets = null
+	var e: Array = []
+	for c in fl.by:
+		for q in fl.by[c]:
+			if q[5] > 0.7 and e.is_empty():
+				e = q
+	var p: Vector2 = e[1]
+	sc.view_rect = Rect2(p - Vector2(300, 200), Vector2(600, 400))
+	sc.player.p = p + Vector2(0, 500)
+	fl._feet()
+	ok(not fl._parts(e, 0.05), "grass nobody touches costs nothing")
+	var flat := func(age := 0.0): return fl.laid.lie(sc.t + age, e[8]).length()
+	var pass_by := func(speed: float, roll: float):
+		sc.t += 60.0
+		var who := {"roll": roll}
+		for i in range(21):
+			fl.tread(who, p + Vector2(-100 + i * 10, 0))
+			sc.t += 10.0 / speed
+		return flat.call()
+	var walked: float = pass_by.call(100.0, 0.0)
+	var ran: float = pass_by.call(200.0, 0.0)
+	var slid: float = pass_by.call(200.0, 0.3)
+	ok(walked > 0.1 and ran > walked + 0.1 and slid > ran, "a faint trail walking, a clearer one running, clearest sliding (%.2f, %.2f, %.2f)" % [walked, ran, slid])
+	for i in range(30):
+		fl._parts(e, 0.05, true)
+	ok(e[7] > 0.6 and flat.call(2.0) > 0.6, "it lies there with nobody on it")
+	ok(flat.call(8.0) < slid and flat.call(20.0) == 0.0, "and slowly stands up again")
+	sc.t += 60.0
+	sc.bullets = [{"p": p + Vector2(80, 0), "o": p - Vector2(80, 0), "v": Vector2.ZERO, "life": 1.0}]
+	fl.shots()
+	ok(flat.call() > 0.2, "a shot clips it (%.2f)" % flat.call())
+	sc.bullets = []
+	sc.t += 60.0
+	sc.wild_blast(p + Vector2(30, 0), 90.0, 0.0)
+	ok(flat.call() > 0.7 and fl.laid.lie(sc.t, e[8]).x < 0.0, "a blast lays it flat, away from it")
+	ok(fl.laid.waves(sc.t + 0.3).size() == 1 and fl.laid.waves(sc.t + 2.0).is_empty(), "with one wave of wind")
+	sc.t += 60.0
+	var n := 0
+	for c in fl.by:
+		n += fl.by[c].size()
+	fl.trample(p, 60.0)
+	var left := 0
+	for c in fl.by:
+		left += fl.by[c].filter(func(q): return q[5] > 0.0 and (q[1] as Vector2).distance_to(p) < 60.0).size()
+	ok(flat.call() > 0.7 and left > 0, "a giant's foot too, and it is still there to stand up")
 	g.scenes.exit({})
 
 ## The land itself: tracks, grass that parts, dens and the hours animals keep.

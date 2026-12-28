@@ -1,0 +1,13 @@
+{
+ "name": "vx_cb_post_fort_c8",
+ "voxel": 1.5,
+ "w": 51,
+ "h": 49,
+ "pad": 1,
+ "depth": 27,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.3125,
+ "true_shade": true
+}

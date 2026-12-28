@@ -693,9 +693,9 @@ func draw_fx():
 	draw_ally_fx()
 	draw_combat_fx(Callable())
 	var up := func(p: Vector2, h: float) -> Vector2: return p - Vector2(0, (h + floor_rise(p)) * vox.view_tan)
-	if player.aim and not dead:
-		var a: Vector2 = up.call(player.p, GUN_H)
-		fx_node.draw_line(a + aim * 14.0, a + aim * 140.0, Color(1.0, 0.3, 0.2, 0.35), 1.0)
+	var gun_up: Vector2 = up.call(player.p, GUN_H) - player.p
+	draw_cone(gun_up)
+	draw_aim(gun_up)
 	for e in enemies:
 		if e.dead or e.has("duel") or not visible_at(e.p, 80.0):
 			continue
