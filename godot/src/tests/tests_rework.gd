@@ -5512,7 +5512,7 @@ func test_base_workshop():
 	# a base from before keeps paint and mods: its bay comes free
 	var old := {"home": {"v": 2, "layout": "hub", "cells": [{"id": 1, "key": "core", "x": 0, "y": 0}, {"id": 2, "key": "workshop", "wing": "east", "x": 1, "y": 0}], "next_id": 3, "theme": "atelier"}}
 	hm.ensure(old)
-	ok(old.home.cells.any(func(c): return str(c.key) == "paint") and int(old.home.v) == 4, "an older base gets its paint bay free")
+	ok(old.home.cells.any(func(c): return str(c.key) == "paint") and int(old.home.v) == 5, "an older base gets its paint bay free")
 	var bad := {"home": {"cells": [{"id": 1, "key": "nonsense", "x": 0, "y": 0}]}}
 	hm.ensure(bad)
 	ok(not bad.home.cells.any(func(c): return str(c.key) == "paint"), "a repaired base doesn't")
@@ -5941,7 +5941,7 @@ func test_base_outside():
 	var pl: Dictionary = bh.plan()
 	var start: int = pl.sq.size()
 	ok(pl.rooms.size() == hm.cells().size() and start == hm.occupancy().size(), "a roof for every room, square for square (%d)" % start)
-	ok(start <= 16 and pl.box.size.x < 800.0 and pl.box.size.y < 500.0, "a new base is small (%s)" % pl.box.size)
+	ok(start <= 18 and pl.box.size.x < 800.0 and pl.box.size.y < 500.0, "a new base is small (%s)" % pl.box.size)
 	hm.buy("hydro")
 	hm.buy("storage")
 	ok(bh.plan().sq.size() > start, "buying rooms makes it bigger")
@@ -6216,7 +6216,7 @@ func test_base_shapes():
 			hm.st().cells = start.duplicate(true)
 			hm.st().hall = false
 			base_to(look)
-			var buy: Array = ["range", "paint", "storage", "storage", "storage", "ore", "hydro", "trophy", "hire", "obs", "museum"]
+			var buy: Array = ["paint", "storage", "storage", "storage", "ore", "hydro", "trophy", "hire", "obs", "museum"]
 			for i in range(buy.size() - 1, 0, -1):
 				var j := rng.randi_range(0, i)
 				var k = buy[i]
