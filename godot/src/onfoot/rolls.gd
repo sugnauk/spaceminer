@@ -211,7 +211,8 @@ func animate(dt: float):
 	elif runs():
 		ran += minf(gone.length(), 12.0)
 		motion.play("run", ran, go, dt, float(pl.face))
-		glide.carry(dt, false, float(pl.get("sights", 0.0)), true)
+		if not s.pair.out and not s.might.busy():
+			glide.carry(dt, false, float(pl.get("sights", 0.0)), true)
 		if motion.landed():
 			s.acts.smoke(pl.p - Vector2.from_angle(go) * 5.0, s.ground_lift(pl.p) - 6.0, float(motion.heft.dust) + 0.02, true)
 	elif glides():
@@ -231,7 +232,14 @@ func animate(dt: float):
 
 ## Sprinting with your legs free for it.
 func runs() -> bool:
-	return bool(s.player.get("sprint", false)) and bool(s.player.moving) and not s.dead and not s.pair.out and not s.might.busy()
+	return bool(s.player.get("sprint", false)) and bool(s.player.moving) and not s.dead and (not s.pair.out and not s.might.busy() or strides())
+
+## A blade, a shield or a power has your arms (arc_pairs.gd, powers.gd draw them
+## from where you stand upright), and your legs are still your own.
+func strides() -> bool:
+	if s.pair.out:
+		return s.pair.rush.is_empty() and s.pair.lift() <= 0.0 and str(s.pair.pose()).begins_with("act:pair:")
+	return s.might.key != "bull" and s.might.lift() <= 0.0 and str(s.might.pose()).begins_with("act:pair:")      # (the bull's charge is its own)
 
 ## A gun up in your hands, or on its way down: the assault walk.
 func glides() -> bool:
@@ -244,6 +252,10 @@ func loads() -> bool:
 
 ## Your joints for personal.gd draw(), when that is what your pose leaves to them.
 func joints(pose: String) -> Dictionary:
+	if pose.begins_with("act:pair:") and legs():
+		var own: Dictionary = motion.pose()
+		own.merge({"hip": Vector3(0, 0, Motion.Rig.HIP), "lean": 0.0, "tip": 0.0, "cturn": 0.0, "clean": 0.0, "ctip": 0.0, "nod": 0.0, "look": 0.0, "air": 0.0}, true)
+		return own
 	if not jointed() or not pose in ["aim", "low", "idle"] and not pose.begins_with("act:load"):
 		return {}
 	var q: Dictionary = motion.pose() if motion.on() else Motion.Moves.walk(float(s.player.walk), bool(s.player.moving))
@@ -253,6 +265,10 @@ func joints(pose: String) -> Dictionary:
 		var gs: Dictionary = s.stats()
 		q = glide.hold(q, str(gs.get("hold", "rifle")) == "rifle", s.feel.weight(gs))
 	return q
+
+## Only your legs run: your arms are busy with something else.
+func legs() -> bool:
+	return motion.on() and motion.kind in ["run", ""] and strides()
 
 ## Your joints have you: moving, or with a magazine in your hand.
 func jointed() -> bool:

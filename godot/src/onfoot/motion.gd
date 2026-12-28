@@ -111,7 +111,7 @@ func landed() -> bool:
 		steps = n
 		return false
 	steps = n
-	dip = 1.0 if float(heft.shake) > 0.0 else 0.0
+	dip = 0.58 if float(heft.shake) > 0.0 else 0.0
 	return true
 
 ## How far down the view is for it. g: for the settings (screen shake, less motion).

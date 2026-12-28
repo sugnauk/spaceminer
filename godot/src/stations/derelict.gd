@@ -1379,7 +1379,7 @@ func player_pose() -> String:
 func player_bob(pose: String) -> float:
 	if vaults.going():
 		return vaults.lift()
-	if rolls.jointed() and (pose.begins_with("act:load") or not pose.begins_with("act:")):
+	if rolls.jointed() and (pose.begins_with("act:load") or not pose.begins_with("act:") or rolls.legs()):
 		return 0.0
 	if rolls.busy():
 		return acts.Tumble.lift(acts.rolled(), rolls.on)

@@ -36,8 +36,8 @@ static func run(w: float, gun := false, h: Dictionary = Heft.MEDIUM) -> Dictiona
 	# where you are going, and the higher you fly the more of the legs shows)
 	var swing := cos(w * TAU - 0.25) * float(h.swing)
 	var knees := 0.12 + float(h.knees)
-	var q := {"hip": Vector3(0.0, -0.8 * roll * sin(w * TAU), 13.4 + float(h.high) - float(h.pound) * beat), "lean": 0.3 + float(h.lean) * 0.6, "turn": -0.42 * sway, "air": float(h.air) * maxf(0.0, -beat), "tip": 0.12 * roll * sin(w * TAU),
-		"clean": 0.58 + float(h.lean) + 0.08 * beat, "cturn": (0.4 if gun else 0.62) * swing, "ctip": -0.13 * roll * cos(w * TAU - 0.25), "nod": 0.02,
+	var q := {"hip": Vector3(0.0, -0.8 * roll * sin(w * TAU), 13.4 + float(h.high) - float(h.bob) * beat), "lean": 0.3 + float(h.lean) * 0.6, "turn": -0.42 * sway, "air": float(h.air) * maxf(0.0, -beat), "tip": 0.08 * roll * sin(w * TAU),
+		"clean": 0.58 + float(h.lean) + 0.03 * beat, "cturn": (0.4 if gun else 0.62) * swing, "ctip": -0.07 * roll * cos(w * TAU - 0.25), "nod": 0.02,
 		"fl": l + Vector3(0, -out, 0), "fr": r + Vector3(0, out, 0), "pl": keyed(TOES, a), "pr": keyed(TOES, b), "kl": knees, "kr": knees}
 	if not gun:
 		var s := cos(w * TAU - 0.3)
