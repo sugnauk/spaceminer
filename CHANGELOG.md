@@ -2,6 +2,17 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.397.0 (2026-12-28)
+
+- Landings fly themselves: the autopilot takes you right into your bay at home, docks you at stations and sets you down on your pad on planets.
+- Touch the steering at any point on the way in to take over; let go and the autopilot has the ship again.
+- A waypoint set on a station or on your base now means its dock. Flying there by hand, you still press Dock or Land yourself.
+- The autopilot won't dock you with hostiles close by.
+- A new boss waits in Haven: Theron Doukas, a general whose army went home thirty years ago, holds the only road to a mine on Steadfast.
+- The fight has three stages in two places: his chariot on the cliff top, then on foot behind his shield, then out on a round stone platform over the canyon.
+- He is the only one who has the Strategos armour. He dies once, and leaves the road to the miners.
+- The Kettle is a new place to visit: a deep canyon of bare rock with a river, waterfalls and mist, and miners stuck beside it with their carts.
+
 ## v0.396.0 (2026-12-28)
 
 - The tutorial now teaches you to fight: Glim takes you to your own firing range for shooting, aiming, quick reloads, vaulting, cover and kicking doors in. You can skip it.
