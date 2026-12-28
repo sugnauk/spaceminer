@@ -202,6 +202,8 @@ func _begin(q: String):
 		return
 	if what == "fall":
 		w.close = sec
+		if beast == "squat":                      # over the station, so far in
+			g.deep.h.slid = 2550.0 * sec
 		g.zoom = 0.8
 		g.zoom_target = 0.8
 		g.deep.auto = true

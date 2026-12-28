@@ -1,15 +1,15 @@
 extends "res://src/galaxy/deep/broadside.gd"
 ## The Squatter, a hermit crab as big as a frigate that lives in a gutted warship and
 ## drags it wherever it goes. It needs a BIG ship, like the Old Ram (broadside.gd has
-## what the two share), but where that one swims past you this one walks: on the frame
-## of the breakers' yard (yard.gd), slowly, always turning its claws to you and with
+## what the two share), but where that one swims past you this one walks: on the deck
+## of a derelict station (dead_station.gd), slowly, always turning its claws to you and with
 ## 600 units of ship behind it. You go round it.
 ##
 ## `mouth` and `way` are the end of its ship and where that opens to; `at` is the crab,
 ## in front of it or, pulled in (`pull`), inside. While it walks the ship trails after
 ## it (_walk). It never leaves the ship. `pools` are its soft back: four holes burned through
 ## the deck, two on each side, and two more that it bursts open for the last stage (`torn`).
-## squat_body.gd draws it. A claw that misses you sticks in the frame (`_m_stuck`).
+## squat_body.gd draws it. A claw that misses you sticks in the deck (`_m_stuck`).
 
 const Body := preload("res://src/galaxy/deep/squat_body.gd")
 const Eater := preload("res://src/galaxy/deep/eater_body.gd")
@@ -19,7 +19,7 @@ const NAME := "THE SQUATTER"
 const COL := Body.RED
 const DEATH := ["THE SQUATTER IS DEAD", "It never let go of its ship"]
 const RISE := [[], ["THE OLD SHIP WAKES", "Its guns still turn, and something is turning them"], ["IT HAS SPLIT ITS SHIP", "It has outgrown it. Yours is the right size"]]
-const WAY_IN := "They cut up warships here, until one of them got up and walked"
+const WAY_IN := "The last warship to dock here never left. Something moved in"
 const BLOWS := {}
 
 const HAND := 7                   # what struck() says of its big claw; SPOTS is the rest of it
@@ -57,7 +57,7 @@ const HINTS := {
 	"hide": "It has shut its door. Its back swells up in the holes: go round and fire",
 	"clutch": "Both claws are open. It wants your ship: get out from in front of it",
 }
-const AGAIN := ["Holes on both sides: when one side is dark, go round it", "Its claw sticks in the girders when it misses you", "Hold fire and your ship turns her side to it by herself"]
+const AGAIN := ["Holes on both sides: when one side is dark, go round it", "Its claw sticks in the deck when it misses you", "Hold fire and your ship turns her side to it by herself"]
 
 var tension := 0.0
 var close := 0.0                  # the way in, 0..1
@@ -321,7 +321,7 @@ func _body(dt: float):
 		var on: bool = p > 0 and stage == "fight" and to.dot(out) > 0.1
 		aims[i] = (aims[i] as Vector3).lerp(to if on else out, minf(1.0, dt * 3.0)).normalized()
 
-## The girder under q goes, and pieces of it fly.
+## The deck under q goes, and pieces of it fly.
 func _break(q: Vector2):
 	var on: Vector2 = h.snap_at(q)
 	if on == Vector2.INF:
@@ -371,7 +371,7 @@ func step(dt: float):
 		_touch()
 	_targets()
 
-## chips: 0 to 2 pieces of plate and girder, 3 of its shell.
+## chips: 0 to 2 pieces of plate and strut, 3 of its shell.
 func _loose(dt: float):
 	for i in range(chips.size() - 1, -1, -1):
 		var c: Dictionary = chips[i]
@@ -493,7 +493,7 @@ func wake(axis: int, odd: int, secs: float, id: String):
 
 # ------------------------------------------------------------- the way in
 
-## Over the yard: rows of dead ships in their cradles, and one of them has legs.
+## Over the station's roofs and in along its dock, where the last ships still lie. One of them has legs.
 func _in(dt: float):
 	close = minf(1.0, close + dt / 17.0)
 	h.far = minf(0.99, close)
@@ -506,12 +506,12 @@ func _in(dt: float):
 		h.stones.append(h.wreck(Vector2(x, -1300), Vector2(rng.randf_range(-20, 20), 280)))
 	h.stones = h.stones.filter(func(s): return (s.p as Vector2).y < 1250.0)
 	if close > 0.26 and once("see"):
-		d.hint("Something has dragged a hull across the girders")
+		d.hint("Nobody has lived here for years. Something has torn the roof off")
 	if close > 0.5 and once("step"):
 		g.audio.play("rock_creak", h.at + Vector2(0, -600), 2.0, 0.4)
 		d.quake(5.0)
 	if close > 0.62 and once("see2"):
-		d.hint("That wreck was not there on the chart")
+		d.hint("The dock was empty on the chart. There is a warship in it")
 	# it lies there as one more of them, and comes nearer as you do
 	var u := smoothstep(0.55, 1.0, close)
 	mouth = Vector2(120, -330) + Vector2(60, -1150) * (1.0 - u)
@@ -585,7 +585,7 @@ func again():
 	put_down(Vector2(-60, -340), 0.9, 0.0)
 	done(1.6)
 
-## One more wreck in the row. Then its feelers come out, and the rest of it.
+## One more dead ship in the dock. Then its feelers come out, and the rest of it.
 func _m_arrive(dt: float):
 	if ms == 0:
 		pull_to = 1.0
@@ -734,7 +734,7 @@ func _step_to(q: Vector2):
 	way = wrapf(way + by.dot(ahead().rotated(PI / 2)) / TRAIL, -PI, PI)
 	mouth = at - ahead() * gap()
 
-## Its claw has gone through the frame, and it can't get it out.
+## Its claw has gone through the deck, and it can't get it out.
 func _m_stuck(dt: float):
 	var H: Dictionary = hands[Body.BIG]
 	if ms == 0:
@@ -743,7 +743,7 @@ func _m_stuck(dt: float):
 		_break(v2(q))
 		d.slam(v2(q))
 		marks.append({"p": v2(q), "r": 120.0, "t": 0.3, "of": 0.34})
-		d.hint("Its claw is stuck in the girders. Round its side, quickly", "stuck")
+		d.hint("Its claw is stuck in the deck. Round its side, quickly", "stuck")
 		open_t = goals.open(3.5)
 		to_ms(1)
 	elif ms == 1:
@@ -1292,14 +1292,15 @@ func draw_flat(ci: CanvasItem):
 		var x: Vector2 = ((e[1] as Vector2) - e[0]).normalized()
 		var from: Vector2 = h.at + (e[0] as Vector2)
 		var k := (0.45 + 0.45 * u) * (0.75 + 0.25 * sin(float(l.t) * lerpf(14.0, 40.0, u)))
-		ci.draw_line(from, h.at + (e[1] as Vector2), Color(Body.ARC, k * 0.45), 9.0)
+		ci.draw_line(from, h.at + (e[1] as Vector2), Color(Body.ARC, k * 0.40), 22.0)
+		ci.draw_line(from, h.at + (e[1] as Vector2), Color(Body.ARC.lightened(0.4), k * 0.7), 7.0)
 		var beat := int(float(l.t) * 14.0)
 		for i in range(int((e[0] as Vector2).distance_to(e[1]) / 26.0)):
 			var r := _dice(i * 7 + beat * 31 + int(l.n) * 113)
 			if r > 0.25 + 0.6 * u:
 				continue
 			var off := (_dice(i * 17 + beat * 5) - 0.5) * 2.0 * BAND * (0.3 + 0.7 * u)
-			_square(ci, from + x * 26.0 * i + x.orthogonal() * roundf(off / 6.0) * 6.0, x, 3.0 + 3.0 * roundf(_dice(i + beat)), Color(Body.ARC.lightened(0.5 * r), k))
+			_square(ci, from + x * 26.0 * i + x.orthogonal() * roundf(off / 6.0) * 6.0, x, 4.0 + 4.0 * roundf(_dice(i + beat)), Color(Body.ARC.lightened(0.5 * r), k))
 	for a in arcs:
 		_bolt(ci, a)
 

@@ -11,8 +11,8 @@ a hermit crab as long as two big ships, that wears a gutted warship for a shell.
     shield     its head and shoulders; stalk an eye; palp, cord its mouth and feelers
     thigh, shin, toe     a walking leg
     arm, wrist, hand, finger     its big claw; the same with an s in front, the small one
-    beam, beam_x, node, cradle, deck_0..1   the frame of the breakers' yard, whole and broken, and its floor
-    bit_0..2   splinters of its armour, of the ship, of the frame
+    cradle     an arm that held ships in the dock (the rest of the station: dead_station.py)
+    bit_0..2   splinters of its armour, of the ship, of the deck
 
 A cell is as big as one of a ship's (1.5 units). x runs forward, y to the left, z up,
 from the joint a part hangs by. The design is panel 2A of the hermit crab sketches
@@ -576,82 +576,6 @@ def turret():
 # ---------------------------------------------------------------- where it walks
 
 
-def deck(k):
-    """Deck plate that fills one square of the frame: where ships stood to be cut. 0 worn through, 1 the painted edge of a berth."""
-    m = Part((-94, -94, -3), (94, 94, 3))
-    n, f, r = m.noise(30, 210 + k, 2), m.noise(4, 212 + k), np.random.default_rng(214 + k)
-    ragged = 0.10 * (m.noise(9, 216 + k, 2) - 0.5)
-    edge = np.maximum(np.abs(m.X), np.abs(m.Y)) / 94.0
-    hole = np.hypot(m.X - (24 if k else -30), m.Y - (40 if k else 26)) / (30 if k else 46) + 5 * ragged < 1
-    corner = (m.X * (1 if k else -1) + m.Y) > (118 if k else 92) + 160 * ragged
-    on = ~hole & ~corner & (edge < 0.99)
-    m.put(on & (m.Z < 0), DARK)
-    m.put(on & (m.Z >= -1) & (m.Z < 1), STEEL2)
-    i, j = np.floor((m.X + 94) / 47.0).astype(int), np.floor((m.Y + 94) / 31.4).astype(int)
-    tone = r.random((5, 7))[np.clip(i, 0, 4), np.clip(j, 0, 6)]
-    m.tint(m.is_(STEEL2) & (tone > 0.88), STEEL)
-    m.put(on & (tone < 0.045) & (m.Z >= -1), "sq_dark")                                         # a plate taken up
-    seam = (np.mod(m.X + 94, 47.0) < 1.2) | (np.mod(m.Y + 94, 31.4) < 1.2)
-    m.cut(seam & (m.Z >= 0))
-    if k:
-        band = (np.abs(m.X + 74) < 7) & (m.Z >= -1)
-        m.tint(band & m.is_(STEEL, STEEL2) & (np.mod(m.X + m.Y, 18) < 9) & (f < 0.62), STRIPE)
-        m.tint(m.is_(STEEL, STEEL2) & (np.abs(np.hypot(m.X - 20, m.Y + 30) - 34) < 2.4) & (f < 0.6), HULL3)
-    m.tint(m.is_(STEEL, STEEL2, HULL3) & (n + 0.2 * (f - 0.5) > 0.60), RUST2)
-    lip = near_edge(on)
-    m.tint(on & lip & m.is_(STEEL, STEEL2, RUST2), RUST2)
-    for _ in range(5):                                                                         # cuts a torch left
-        a, x, y = r.uniform(0, 3.1), r.uniform(-70, 70), r.uniform(-70, 70)
-        u, w = (m.X - x) * math.cos(a) + (m.Y - y) * math.sin(a), (m.Y - y) * math.cos(a) - (m.X - x) * math.sin(a)
-        m.tint((np.abs(u) < 22) & (np.abs(w) < 1.1) & (m.Z >= -1), "sq_dark")
-    return m
-
-
-def near_edge(on):
-    """Two cells in from any edge, seen from above."""
-    flat = np.pad(on.any(2), 1)
-    return (distance_transform_cdt(flat, "chessboard")[1:-1, 1:-1] <= 2)[..., None]
-
-
-def beam(broken=False, live=False):
-    """A length of the yard's frame, 200 long: two rails, a lattice and a power line."""
-    m = Part((-100, -14, -9), (100, 14, 11))
-    n, f = m.noise(12, 190, 2), m.noise(3, 191)
-    for sd in (-1, 1):
-        m.put((np.abs(m.Y - sd * 10) < 3.2) & (np.abs(np.abs(m.Z) - 6) < 1.6), STEEL)
-        m.put((np.abs(m.Y - sd * 10) < 1.2) & (np.abs(m.Z) < 6), STEEL)
-    zig = np.abs(np.mod(m.X, 40) - 20) - 10
-    m.put((np.abs(m.Y - zig) < 2.0) & (np.abs(m.Z - 5) < 1.6), STEEL)
-    m.put((np.mod(m.X, 40) < 3.4) & (np.abs(m.Y) < 10) & (np.abs(m.Z - 5) < 1.8), STEEL)
-    m.tint(n + 0.3 * (f - 0.5) > 0.54, RUST)
-    m.tint(n + 0.3 * (f - 0.5) > 0.63, RUST2)
-    m.tint(n + 0.3 * (f - 0.5) < 0.36, STEEL2)
-    m.put((np.abs(m.Y - 1.5 * np.sin(m.X * 0.09)) < 1.7) & (np.abs(m.Z - 8.2) < 1.6), "sq_arc" if live else DARK)
-    if live:
-        m.tint(m.is_(STEEL, STEEL) & (np.abs(m.Y) < 9) & (m.Z > 3), "sq_arc2")
-    for x in range(-80, 100, 40):
-        m.put((np.abs(m.X - x) < 2.2) & (np.abs(m.Y) < 3.2) & (np.abs(m.Z - 8) < 2.4), STEEL2)
-    if broken:
-        m.cut(np.abs(m.X - 8 + 0.8 * m.Y) + 26 * (m.noise(6, 193, 2) - 0.5) < 26)
-        m.tint((np.abs(m.X - 8 + 0.8 * m.Y) < 42) & (f > 0.4), DEAD)
-    return m
-
-
-def node():
-    m = Part((-22, -22, -12), (22, 22, 16))
-    d = np.maximum(np.maximum(np.abs(m.X), np.abs(m.Y)), (np.abs(m.X) + np.abs(m.Y)) * 0.74)
-    m.put((d < 20) & (m.Z > -10) & (m.Z < 9), STEEL)
-    m.put((d < 15) & (m.Z >= 9) & (m.Z < 12), STEEL)
-    m.put((d < 8) & (m.Z >= 12) & (m.Z < 15), STEEL2)
-    n = m.noise(7, 195, 2)
-    m.tint(n > 0.56, RUST)
-    m.tint(n > 0.66, RUST2)
-    for i in range(8):
-        a = i * math.tau / 8 + 0.39
-        m.egg((math.cos(a) * 16, math.sin(a) * 16, 9), 1.8, HULL2)
-    return m
-
-
 def cradle():
     """One of the arms that held a ship while it was cut up: stands on 0, bends over at the top."""
     m = Part((-24, -13, -2), (58, 13, 118))
@@ -694,7 +618,7 @@ PARTS.update({"arm": arm, "wrist": wrist, "hand": lambda: hand(0.96), "finger": 
 for _i in range(2):
     for _s, _e in enumerate(("", "_g", "_x")):
         PARTS["flesh_%d%s" % (_i, _e)] = lambda i=_i, s=_s: flesh(i, s)
-PARTS.update({"beam": beam, "beam_x": lambda: beam(True), "beam_g": lambda: beam(False, True), "node": node, "cradle": cradle, "deck_0": lambda: deck(0), "deck_1": lambda: deck(1)})
+PARTS.update({"cradle": cradle})
 PARTS.update({"bit_%d" % k: (lambda k=k: bit(k)) for k in range(3)})
 
 
@@ -734,7 +658,7 @@ def main():
         drop_scraps(m.g)
         m = trim(m)
         m.book = "squatter"
-        if n.split("_")[0] not in ("cord", "bit", "beam"):
+        if n.split("_")[0] not in ("cord", "bit"):
             m.extra["true_shade"] = True
         sheet = (m.sx + 2) * (m.sz + 1)
         assert sheet <= 16384, (n, sheet)

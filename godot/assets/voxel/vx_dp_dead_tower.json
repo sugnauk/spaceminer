@@ -1,0 +1,17 @@
+{
+ "name": "vx_dp_dead_tower",
+ "voxel": 1.5,
+ "w": 166,
+ "h": 92,
+ "pad": 1,
+ "depth": 78,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  4.0,
+  0.0,
+  0.0
+ ],
+ "true_shade": true
+}

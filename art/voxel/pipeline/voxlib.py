@@ -1636,6 +1636,37 @@ BOOKS["squatter"] = [
     ("sq_arc", "#8fdcff", 1.2, 0),         # power, in the yard's old lines
     ("sq_arc2", "#2f7cc0", 0.6, 0),
 ]
+# the dead station it lives in (dead_station.py)
+BOOKS["dead_station"] = [
+    ("ds_deck", "#373f48", 0, 0.3),
+    ("ds_deck2", "#30373f", 0, 0.3),
+    ("ds_deck3", "#3e4750", 0, 0.3),
+    ("ds_seam", "#20262d", 0, 0),
+    ("ds_dark", "#101317", 0, 0),
+    ("ds_steel", "#59636c", 0, 0.45),
+    ("ds_wall", "#6f8283", 0, 0.1),        # its panels, once pale green
+    ("ds_wall2", "#5b6d70", 0, 0.1),
+    ("ds_wall3", "#46565b", 0, 0.1),
+    ("ds_top", "#a3aca4", 0, 0.15),        # the cut edge of a wall
+    ("ds_cream", "#a89f86", 0, 0),
+    ("ds_cream2", "#7d7663", 0, 0),
+    ("ds_rust", "#6b4029", 0, 0.1),
+    ("ds_rust2", "#45342c", 0, 0.05),
+    ("ds_line", "#b98a2e", 0, 0.05),       # paint on the deck
+    ("ds_white", "#a9b0b0", 0, 0.05),
+    ("ds_red", "#7c3a30", 0, 0),
+    ("ds_blue", "#3a5a78", 0, 0),
+    ("ds_teal", "#2f6a68", 0, 0.1),
+    ("ds_moss", "#4a5a2e", 0, 0),
+    ("ds_moss2", "#6b7436", 0, 0),
+    ("ds_wood", "#57412f", 0, 0),
+    ("ds_soil", "#2c231c", 0, 0),
+    ("ds_glass", "#22363e", 0, 0.5),
+    ("ds_win", "#ffc169", 1.1, 0),         # somebody left it on
+    ("ds_sign", "#5fd0c0", 0.9, 0),
+    ("ds_arc", "#8fdcff", 1.2, 0),         # power in its old lines
+    ("ds_arc2", "#2f7cc0", 0.6, 0),
+]
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():
     assert len(_rows) <= BOOK_N and not any(q[0] in M for q in _rows)

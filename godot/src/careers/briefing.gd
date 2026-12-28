@@ -191,8 +191,8 @@ const LINES := {
 		"Off {place}: whalers, all of them holed from the side, and what holed them. It charges straight, so be beside it when it does. Get a wreck between you and that brow and it will knock itself silly. That's your moment.",
 	],
 	"deep_squat": [
-		"There's a breakers' yard off {place}, and one of the warships in it gets up and walks. A hermit crab wears it, a very big one. Bring L class or bigger. Its claws always face you, so go round to its side, hold fire, and put your guns into the holes in the deck where its back shows. There are two on each side.",
-		"Off {place}: a yard full of dead ships, and something that lives in one. When its big claw comes at you, be off the line, and it gets stuck in the girders. When it digs its legs in, get well away, because it's about to swing that ship.",
+		"There's a derelict station off {place}, and the warship in its dock gets up and walks. A hermit crab wears it, a very big one. Bring L class or bigger. Its claws always face you, so go round to its side, hold fire, and put your guns into the holes in the deck where its back shows. There are two on each side.",
+		"Off {place}: a dead station, and something that lives in its dock, inside a warship. When its big claw comes at you, be off the line, and it gets stuck in the deck. When it digs its legs in, get well away, because it's about to swing that ship.",
 	],
 	"rivallab": [
 		"Somebody is cooking our recipes off {place}, badly, and calling it ours. {n} labs, a few hired guns. Burn all of it.",

@@ -15,7 +15,7 @@ extends SceneTree
 ## field and wrecks are what art/voxel/pipeline/grave_outside.py makes its pictures of
 ## drinker poses (the Moon drinker): sit, full, low, shut, whirl, broken, empty, parts
 ## chain poses (the Chain): ring, lit, broken, parts
-## squat poses (the Squatter): walk, hide, bare, field, wrecks (its yard from space: ram_outside.py squat)
+## squat poses (the Squatter): walk, hide, bare, field, wrecks (its station from space: ram_outside.py squat)
 ## ram poses (the Old Ram): swim, turn, charge, call, cracked, broken, parts, field, wrecks (its ground from space, with it and without: ram_outside.py)
 ## levi poses (the Nebula leviathan): swim, roar, breach, broken, turn, parts, heart
 ## stilt poses: stand, walk, spear, stuck, sleep, grab, held, crawl, crash, broken,
@@ -36,6 +36,7 @@ const Drinker = preload("res://src/galaxy/deep/drinker_body.gd")
 const Chain = preload("res://src/galaxy/deep/chain_body.gd")
 const Ram = preload("res://src/galaxy/deep/ram_body.gd")
 const Squat = preload("res://src/galaxy/deep/squat_body.gd")
+const DeadStation = preload("res://src/galaxy/deep/dead_station.gd")
 const Levi = preload("res://src/galaxy/deep/levi_body.gd")
 const Eel = preload("res://src/galaxy/deep/eel_body.gd")
 const Crab = preload("res://src/planets/giants/crab_body.gd")
@@ -243,19 +244,8 @@ func _ram(v, o: Vector2, pose: String, face: float):
 func _squat(v, o: Vector2, pose: String, face: float):
 	if pose in ["field", "wrecks"]:
 		face = 32.0
-		for x in range(-2, 3):
-			for y in range(-3, 2):
-				if absi(x) + absi(y + 1) > 3:
-					continue
-				if (x * 7 + y * 3) % 5 in [0, 1] and x < 2 and y < 1:
-					v.put("vx_dp_squat_deck_%d" % (absi(x + y) % 2), o + Vector2(x + 0.5, y + 0.5) * 300.0, PI / 2 * absi(x), 1.0, Color(0, 0, 0, 1), -174.0, -3.4e6)
-				v.put("vx_dp_squat_node", o + Vector2(x, y) * 300.0, 0.0, 1.0, Color(0, 0, 0, 1), -174.0, -2.5e6)
-				if (x * 5 + y * 3) % 7 != 0 and x < 2 and absi(x + 1) + absi(y + 1) < 4:
-					v.put("vx_dp_squat_beam", o + Vector2(x + 0.5, y) * 300.0, 0.0, 1.0, Color(0, 0, 0, 1), -172.0, -3.0e6)
-				if (x * 3 + y * 5) % 8 != 0 and y < 1 and absi(x) + absi(y + 2) < 4:
-					v.put("vx_dp_squat_beam", o + Vector2(x, y + 0.5) * 300.0, PI / 2, 1.0, Color(0, 0, 0, 1), -172.0, -3.0e6)
-		for q in [["vx_ww_haul_bow_p0", Vector2(-480, 230), 1.4, 0.4], ["vx_ww_war_mid_p1", Vector2(470, -480), 1.4, 1.9], ["vx_ww_old_p1", Vector2(-420, -640), 1.5, 2.6], ["vx_ww_haul_stern_p0", Vector2(620, 60), 1.2, 3.5]]:
-			Eater.hulk(v, {"m": q[0], "s": q[2], "turn": q[3], "roll": 0.0}, Vector3(o.x + q[1].x, o.y + q[1].y, -110.0))
+		o.y -= 600.0
+		DeadStation.build(v, o + Vector2(0, 60), -5, 8)
 		if pose == "wrecks":
 			return
 	var yaw := deg_to_rad(face)

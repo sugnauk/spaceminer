@@ -122,14 +122,14 @@ const BEASTS := {
 		"back": "You're still in one piece, and that's more than the whalers managed. It'll have healed over by the time you go back. It does that. That's the trouble with it.",
 		"done": "Down among them, is it? With their irons still in it. My mother would have wanted to know. I think I'll let the buoys burn a while."},
 	"squat": {"look": "squat", "model": "vx_dp_squat_hand",
-		"job": "Kill the Squatter in the breakers' yard off %s. Big ships only", "into": "the yard", "enter": "Fly in over the girders", "label": "THE BREAKERS' YARD",
-		"steps": ["Fly in over the breakers' yard", "Kill the Squatter"],
-		"hello": ["Hedda. There's a yard where they used to cut up warships, pilot. The breakers left in a hurry. One of the hulls had moved in the night, they said, and the next night it moved again. I've seen a picture. The hull has legs."],
-		"found": ["Another breakers' yard has lost a ship. Not sold, not stolen. Walked. Bring the big one.",
-			"There are drag marks across a yard out there, and a hull at the end of them that nobody parked. You know what's in it."],
+		"job": "Kill the Squatter in the derelict station off %s. Big ships only", "into": "the station", "enter": "Fly in over the dead station", "label": "THE DERELICT STATION",
+		"steps": ["Fly into the derelict station", "Kill the Squatter"],
+		"hello": ["Hedda. There's a dead station out there, pilot. Everybody got off it years ago, and one warship stayed in the dock. A scrap crew went to fetch it. It had moved in the night, they said, and the next night it moved again. I've seen a picture. The ship has legs."],
+		"found": ["Another derelict station has something living in it. The roof is off the dock, and it was pushed from inside. Bring the big one.",
+			"There are drag marks across the deck of an empty station, and a hull at the end of them that nobody parked. You know what's in it."],
 		"take": "It's soft at the back, that's why it wears a ship. There are holes burned in the deck, and it bulges out of them. Its claws always face you and its sides never do, so go round. And mind your own ship. It's outgrowing that one, and it'll be house hunting.",
 		"back": "It let go of you, then. It'll have settled back in by the time you return. They're very fond of a good hull.",
-		"done": "It pulled the door shut behind it? To the very end? Well. I've known people like that. The breakers want to know if they can have their ship back."},
+		"done": "It pulled the door shut behind it? To the very end? Well. I've known people like that. The scrap crew want to know if they can have their ship now."},
 }
 
 const NAMES := {"moon": "Moon worm", "nebula": "Nebula leviathan", "ring": "Ring eel", "storm": "Storm cloud ray", "hole": "Black hole nautilus", "sun": "Sunwing", "grave": "Ship eater", "wound": "Moon drinker", "ram": "Old Ram", "squat": "Squatter"}

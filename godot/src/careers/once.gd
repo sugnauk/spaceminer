@@ -63,7 +63,7 @@ const CLUES := {
 	"grave": "A distress call that has been answered by eleven ships. None of them has called back.",
 	"wound": "A miner's letter home. The moon has gone soft underfoot, and there is a lamp on the horizon that gets brighter.",
 	"ram": "A whaler's iron, bent double. The log it was wrapped in says it never came to them. They were in its way.",
-	"squat": "A breaker's tally from a yard nobody works any more. Forty hulls in, thirty-nine cut up. The last one, it says, left by itself.",
+	"squat": "A dock log from a station nobody lives on any more. Forty ships out, on the last day. The one that stayed, it says, moved by itself.",
 }
 
 var g

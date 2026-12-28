@@ -13,7 +13,7 @@ extends RefCounted
 ##   wound   kiln gurnards, over the cracked moon: off its cracks and what falls, in under its dome when it runs over
 ##   chain   silkfin, inside its ring: out of its threads and what it spits, off its great bell's line
 ##   ram     silkfin, among the wrecks: off its line, out from under its tail, through the gaps in its song
-##   squat   rivet biters, over the girders: off its claw's line, out of its ship's reach, off the lines that spark
+##   squat   rivet biters, over the deck: off its claw's line, out of its ship's reach, off the lines that spark
 ##   ring    sprats, ahead of you down the lane: through every row, hole and gap
 ##
 ## A few times a second the shoal looks at places near you (_spots), asks of each

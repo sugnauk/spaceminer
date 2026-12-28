@@ -1306,7 +1306,7 @@ func test_squat_way_in():
 	var w: Squat = g.deep.w
 	g.deep.auto = true
 	var s := _run(60.0, func(): return w.stage == "fight")
-	ok(g.deep.inside() and w.stage == "fight" and s > 12.0, "over the breakers' yard in %.0f s" % s)
+	ok(g.deep.inside() and w.stage == "fight" and s > 12.0, "over the derelict station in %.0f s" % s)
 	ok(g.deep.tries == g.deep.TRIES and w.pull > 0.9, "alive, and it lies there like one more wreck")
 	g.deep.auto = false
 	g.input_dir = Vector2.ZERO
@@ -1408,7 +1408,7 @@ func test_squat_walk():
 		far = maxf(far, (L[2] as Vector3).distance_to(hand))
 	ok(far < 1.0, "both hands are within its arms' reach (%.1f off)" % far)
 
-## What its fight does to the yard, and the yard to you.
+## What its fight does to the station, and the station to you.
 func test_squat_yard():
 	var w := _yard()
 	w.put_down(Vector2(-200, -150), 0.6, 0.0)
@@ -1416,7 +1416,7 @@ func test_squat_yard():
 	g.S.player = g.deep.AT + Vector2(250, 150)
 	w.start("snap", 1.0)
 	_run(10.0, func(): _safe(); return w.move == "stuck")
-	ok(w.move == "stuck", "a claw that misses you sticks in the frame")
+	ok(w.move == "stuck", "a claw that misses you sticks in the deck")
 	_run(0.5, func(): _safe(); return false)
 	ok(w.h.broken.size() >= n and w.open_t > 2.0, "and it lies open for %.1f s" % w.open_t)
 	w.done(1.0e6)
@@ -1526,7 +1526,7 @@ func test_squat_hunt():
 	h.st().open = h.make()
 	h.take()
 	var o: Dictionary = h.active()
-	ok(str(o.beast) == "squat" and str(g.brief.briefing(o).text).contains("yard"), "a briefing of its own")
+	ok(str(o.beast) == "squat" and str(g.brief.briefing(o).text).contains("station"), "a briefing of its own")
 	g.S.current = int(o.planet)
 	g.S.player = o.site
 	ok(h.fits(o) and h.go_in() != false and g.deep.kind == "squat", "in you go, in your own ship")

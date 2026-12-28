@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """The Old Ram's whaling ground as you find it from space (galaxy/deep/whaling.gd
-is the place itself, drawn live), and the breakers' yard of the Squatter (yard.gd, squat_*.webp): godot/assets/deep/ram_on.webp with the beast
+is the place itself, drawn live), and the derelict station of the Squatter (dead_station.gd, squat_*.webp): godot/assets/deep/ram_on.webp with the beast
 in the gas, and ram_off.webp once it is gone. A texel a game unit, in cells of
 the game's size. The beast and the wrecks are the game's own models, drawn first by
     xvfb-run -a godot --path godot -s res://tools/giant_sheet.gd -- /tmp/ram.png ram field,wrecks 0.7 1800x1400 2
     python3 art/voxel/pipeline/ram_outside.py       # 2 s
-and the same with squat for ram everywhere, the last line as "ram_outside.py squat".
+and the same with squat for ram everywhere, the last line as "ram_outside.py squat", and 0.27 4700x3600 for
+0.7 1800x1400: a whole station.
 """
 import os
 import sys

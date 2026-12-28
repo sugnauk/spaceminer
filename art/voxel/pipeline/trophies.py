@@ -904,8 +904,8 @@ def ram(pose):
 
 
 def squat(pose):
-    """The Squatter with its ship reared up behind it, on the girders of its
-    yard: plate and scrap under them, a cradle's arm, a work lamp still lit."""
+    """The Squatter with its ship reared up behind it, on the deck of its
+    dead station: worn plates, a corner of the landing pad's ring, a stump of the dock's wall with a window still lit."""
     f = Figure(0.081, (96, 84, 100), (30, 60), 9.6)
     f.pose(pose)
     for a, b in (("sq_hull2", "sq_hull"), ("sq_steel", "sq_hull"), ("sq_steel2", "sq_hull3"), ("sq_dark", "sq_hull3"), ("sq_rust2", "sq_rust")):
@@ -915,24 +915,25 @@ def squat(pose):
     for q, m in enumerate(("sq_hull", "sq_hull3", "sq_rust")):
         f.g[(ship[0] | ship[1] | ship[2]) & (share.argmax(0) == q)] = V.M[m]      # ... and in patches, not specks
     X, Y, Z = f.grid()
-    f.land(lambda x, y, n, q: 3.4 + 1.6 * n + 1.0 * (q > 0.6) + bump(x, y, (19, -13), 4, 6),
-           ("sq_dark", "sq_hull3", "sq_dark"), ((1.4, "sq_dark", "sq_hull3"), (2.8, "sq_hull3", "sq_dark"), (99, "sq_dark", "sq_rust2")), 171)
-    deck = f.edge < -0.8
-    free = (f.g == 0) | ~f.beast
-    for at, along in ((-11.0, X), (11.0, X), (-9.5, Y), (9.0, Y)):                        # the frame: two flanges and a web of struts
-        side, run = (X - at, Y) if along is X else (Y - at, X)
-        rail = (np.abs(np.abs(side) - 1.7) < 0.55) & (np.abs(Z - 8.0) < 1.3)
-        web = (np.abs(side) < 1.5) & (np.abs(Z - 7.6) < 0.5) & (np.abs(np.mod(run + side * 1.0, 4.0) - 2.0) < 0.55)
-        f.g[np.broadcast_to(rail, f.g.shape) & deck & free] = V.M["sq_steel"]
-        f.g[np.broadcast_to(web, f.g.shape) & deck & free] = V.M["sq_steel2"]
-    top = f.on("sq_steel", "sq_steel2") & ~f.beast
-    f.g[top & (f.flat_noise(3, 172) > 0.62)] = V.M["sq_rust"]
-    cx = X - 19.5 + 0.16 * (Z - 6)
-    f.g[(np.abs(cx) < 0.9) & (np.abs(Y + 12.5) < 0.9) & (Z > 5) & (Z < 19) & (f.g == 0)] = V.M["sq_stripe"]      # the cradle's arm
-    f.g[(np.abs(cx) < 0.9) & (np.abs(Y + 12.5) < 0.9) & (np.mod(Z, 4) < 1.6) & (Z < 19) & f.on("sq_stripe")] = V.M["sq_dark"]
-    lamp = (np.hypot(X + 20.0, Y - 12.0) < 1.0) & (Z > 8) & (Z < 11.5) & (f.g == 0)
-    f.g[lamp] = V.M["sq_steel2"]
-    f.g[lamp & (Z > 9.8)] = V.M["sq_win"]
+    f.land(lambda x, y, n, q: 6.0 + 0.0 * n, ("sq_dark", "sq_steel2", "sq_dark"), ((99, "sq_steel2", "sq_steel2"),), 171)
+    deck = (f.edge < -0.4) & ~f.beast
+    top = deck & (Z > 5) & (Z < 6)
+    n = f.flat_noise(5, 172)
+    plate = np.floor((X + 60) / 8.0) * 3 + np.floor((Y + 60) / 6.5) * 5
+    f.g[top & (np.mod(plate, 7) < 2)] = V.M["sq_steel"]
+    f.g[top & ((np.mod(X + 60, 8.0) < 0.6) | (np.mod(Y + 60, 6.5) < 0.6))] = V.M["sq_dark"]
+    ring = np.hypot(X - 6, Y + 7)
+    f.g[top & (np.abs(ring - 17.5) < 0.8) & (n < 0.60)] = V.M["sq_hull"]
+    f.g[top & (np.abs(ring - 15.4) < 0.7) & (np.mod(np.arctan2(Y + 7, X - 6) * 7, 1) < 0.5) & (n < 0.60)] = V.M["sq_stripe"]
+    f.g[top & (n > 0.80)] = V.M["sq_rust2"]
+    f.g[deck & (np.hypot(X + 17, Y + 9) + 3 * (n - 0.5) < 3.6) & (Z > 3) & (Z < 6)] = V.M["sq_dark"]      # a hole in it
+    high = 15.5 - np.clip((f.flat_noise(6, 173) - 0.48) * 40, 0, 9)
+    wall = (np.abs(Y - 14.2) < 1.0) & (X < -7) & (Z > 5) & (Z < high) & (f.g == 0) & (f.edge < -0.4)
+    f.g[wall] = V.M["sq_hull3"]
+    f.g[wall & (np.mod(X + 60, 5.0) < 0.8)] = V.M["sq_steel"]
+    f.g[wall & (Z > high - 1)] = V.M["sq_hull"]
+    f.g[wall & (Z < 7) & (np.mod(X + Z, 3) < 1.5)] = V.M["sq_stripe"]
+    f.g[wall & (np.abs(X + 17.0) < 1.6) & (np.abs(Z - 11) < 1.1)] = V.M["sq_win"]
     return f.done()
 
 
