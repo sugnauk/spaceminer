@@ -119,6 +119,8 @@ func _crews(tier: int):
 				post = camp + Vector2(0, 22)
 			elif i == 1 and tier >= 2:
 				post = camp + Vector2(70, 50)
+			elif i == n - 1 and east and not s.map.get("yards", []).is_empty():
+				post = s.map.yards[0]["in"][0]      # minding what they have carried off
 			else:
 				# either side of the bulkhead, where they can see each other through it
 				var x: float = a.end.x - 60.0 - 70.0 * ((i - 1) / 2) if east else a.position.x + 190.0 + 60.0 * ((i - 1) / 2)

@@ -13,6 +13,7 @@ extends RefCounted
 ## door does to whoever is behind it is shock() for all of them; the bigger the
 ## door, the longer.
 ##
+##   hang()         doors of a yard on a planet (surface.gd), which has no plan
 ##   setup()        after everything else in derelict.gd setup() is in place
 ##   stops(a, b)    los(): a shut door between two points
 ##   at(p, r)       is there a shut door here?
@@ -20,6 +21,7 @@ extends RefCounted
 ##   blast(p, r)    explode(): they burst, but stun nobody
 ## It keeps dice of its own, so a site's guards and loot fall as they did.
 
+const BigRows := preload("res://src/stations/big_rows.gd")
 const Hits := preload("res://src/onfoot/hit_moves.gd")
 const T := 24.0                  # derelict.gd tile size
 const LOOK := {"derelict": "steel", "facility": "office", "topfloor": "office", "outpost": "hut"}
@@ -57,6 +59,8 @@ func _init(scene):
 	s = scene
 
 func applies() -> bool:
+	if str(BigRows.kit(s).get("door", "")) != "":
+		return true
 	return not s.ship_mode and not s.plan.is_empty() and LOOK.has(str(s.plan.get("theme", ""))) \
 		and str(s.get_script().resource_path).ends_with("/derelict.gd")
 
@@ -64,7 +68,8 @@ func setup():
 	list = []
 	if not applies():
 		return
-	look = str(LOOK[str(s.plan.theme)])
+	var big: String = str(BigRows.kit(s).get("door", ""))
+	look = big if big != "" else str(LOOK[str(s.plan.theme)])
 	var r := RandomNumberGenerator.new()
 	r.seed = int(s.mission.get("seed", 7)) ^ 0xd002
 	var locked := _locked()
@@ -75,7 +80,11 @@ func setup():
 			d.i = list.size()
 			list.append(d)
 	var found: Array = []
-	for i in range(s.rooms.size()):
+	for run in BigRows.door_runs(s) if not arena else []:
+		var d := _door(run, locked)
+		if not d.is_empty():
+			found.append(d)
+	for i in range(s.rooms.size() if big == "" else 0):
 		if i == s.start_room or bool(s.plan.rooms[i].big) or arena and i == s.goal_room:
 			continue
 		for run in _runs(s.SitePower._seal_tiles(s, i)):
@@ -91,6 +100,13 @@ func setup():
 		if r.randf() < SHARE and not list.any(func(q): return (q.p as Vector2).distance_to(d.p) < APART):
 			d.i = list.size()
 			list.append(d)
+
+## Doors somebody else has a place for (planets/ground_rows.gd): {p, u, n, half, look}.
+func hang(some: Array):
+	for q in some:
+		var across := (q.u as Vector2) * float(q.half) + (q.n as Vector2) * T * 0.5
+		look = str(q.look)
+		list.append({"i": list.size(), "p": q.p, "u": q.u, "n": q.n, "half": q.half, "rect": Rect2(q.p - across, across * 2.0), "k": 0.0, "sd": 1.0, "hold": 0.0, "burst": -1.0, "going": false})
 
 ## Does anybody stand where this door would catch them, on either side?
 func _held(d: Dictionary) -> bool:
@@ -276,6 +292,8 @@ func _people() -> Array:
 	var out: Array = s.enemies.filter(func(e): return not e.dead and str(e.get("role", "")) != "turret")
 	out.append_array(s.allies.filter(func(a): return not a.down))
 	out.append_array(s.hostages + s.bots)
+	if s.get("staff") != null:
+		out.append_array(s.staff)
 	for q in [s.crew, s.vip]:
 		if not q.is_empty():
 			out.append(q)

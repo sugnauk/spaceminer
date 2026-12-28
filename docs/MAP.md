@@ -71,7 +71,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `dens` (the criminal bases from space) + `lair_decks` (aboard them: vats, stills, drying racks, the boss's table; the hall kit in rust and soot, `_den`) + `lair_yard` (Splitrock: half-cut ships, parts, paint bays, the mooring a job steals from) + `lair_club` (the Last Call: pool, chandelier, piano, the pit's gate, seats and blocks, the bank vault) + `back_room` (couch, speakers, mattress, burning drum) + `lair_kit` (what all of them are drawn with, in half-size blocks: quick Model, worn iron, chains, rivets, small letters)
 - `mother_decks` + `mother_hive` + `mother_cuts` (aboard them, in half-size blocks: Concord and Rustbanner furniture `vx_md_*`; the Vharr's `vx_hh_md_*`; the hull round the decks)
 - `deck_kit` (old coarse helpers the line and war raid kits still build on)
-- `low_cover` (sandbags, transit cases, timber, ore boxes, street planters and market crates low enough to vault; `site_furnish.gd low()` puts them in)
+- `low_cover` (sandbags, transit cases, timber and ore boxes, street planters, market crates, air ducts, benches, billets, ribs and tape dollies low enough to vault; `site_furnish.gd low()` puts them in)
 - `vault_rooms` (belt and its booths, rails, buffer, trench post, low desk, glass: the rooms you cross by vaulting)
 - `gates`
 - `shield_pylon`
@@ -604,6 +604,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - night_ops
 - dropships
 - wilds
+- ground_rows (low cover on open ground, and the walled yards with a door to kick in, on every planet mission site)
 - wild_plans (35 hand-drawn layouts of the wild sites, `wildsites/`, and which site gets which; `wildsites/story.gd` the 15 hand-placed sites, a plan each)
 - outposts
 - towns + `towns/` (planet outposts, a plan each: `TOWNS`, paving `PAVES`; tools in `kit.gd`, bridges, tracks and walls in `bridges.gd`, a file per region)
@@ -690,6 +691,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - hive_look (Vharr places: which grown piece stands in for each hall piece, shop names, the one human shop, the Vharr trader)
 - ship_layout
 - site_layout + site_furnish
+- big_rows (low cover and doors to kick in for the big places: rooftops, after hours, prison ship, refinery, nest, drug jobs, casino heist, war bases, motherships)
 - site_art + dead_plans (mission sites drawn by hand: the kit, and the six deserted stations)
 - work_plans (three company facilities and three mining outposts drawn by hand)
 - derelict

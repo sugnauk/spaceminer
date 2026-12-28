@@ -305,6 +305,7 @@ func setup(game, o := {}):
 		street = FieldJobs.new(self)
 	Dropships.setup(self)
 	NightOps.setup(self)
+	doorways.hang(map.get("yards", []).map(func(y): return y.door))
 	SiteOffer.setup(self)
 	g.casting.hand_kit(mission)
 	SiteRun.setup(self)
@@ -1542,6 +1543,8 @@ func _move(p: Vector2, step: Vector2, r: float) -> Vector2:
 ## Sight and shots: higher ground in between blocks them (you can shoot
 ## down off a terrace, and up at its edge), so do solid props.
 func los(a: Vector2, b: Vector2) -> bool:
+	if doorways.stops(a, b):
+		return false
 	var top := maxf(elev(a), elev(b)) + SEE_OVER
 	var d := b - a
 	var n := int(d.length() / 8.0) + 1
@@ -1660,6 +1663,7 @@ func _process(dt: float):
 	sprig.step(dt)
 	feel.step(dt)
 	rolls.step(dt)
+	doorways.step(dt)
 	tactics.step(dt)
 	brood.step(dt)
 	robots.step(dt)
@@ -1874,11 +1878,27 @@ func chase(e: Dictionary, to: Vector2, sp: float, dt: float, see := false):
 func pace_mult() -> float:
 	return super() * (street.pace() if street != null else 1.0)
 
+## What stands inside a hull (crashed_ship.gd draws it, props doesn't hold it), as props has things: for vault.gd.
+var _within = null
+func within() -> Array:
+	if _within == null:
+		_within = map.get("fallen", {}).get("inside", []).map(func(q): return [q[0], q[1], q[2], 1.0, 0, Vector2.ZERO])
+	return _within
+
+## The ways round a wild site without a contract, once somebody needs them.
+var yard_nav
+
 ## A street job's people know the whole city's streets (street_nav.gd).
 func path_to(a: Vector2, b: Vector2) -> Array:
-	if street == null and not life is FieldLife:
-		return super(a, b)
-	var r: Array = (street if street != null else life).nav.route(a, b)
+	var nav = street.nav if street != null else (life.nav if life is FieldLife else yard_nav)
+	if nav == null:
+		if map.get("yards", []).is_empty():
+			return super(a, b)
+		if not map.has("reached"):       # nobody hired you: still the way in and out of a yard is its door
+			map.reached = Gen.reach(map, Gen.tile_of(map.spawn))
+		yard_nav = FieldLife.Nav.new(map, solids + covers, [])
+		nav = yard_nav
+	var r: Array = nav.route(a, b)
 	return r if not r.is_empty() else [b]
 
 func grenade() -> bool:
@@ -2741,6 +2761,7 @@ func draw_room(v):
 	if not driving() and pfly == null:
 		pair.draw(v)
 		might.draw(v)
+	doorways.draw(v)
 	feel.draw(v)
 	acts.draw(v)
 	glimmer.draw(v)
@@ -3004,7 +3025,7 @@ func feed_suit():
 	if not acts.held.is_empty():
 		# clear of the work itself: under your feet
 		at = world.position + (player.p + Vector2(0, 46.0 - ground_lift(player.p) * vox.view_tan)) * world.scale
-	suit.set_prompt(prompt, at)
+	suit.set_prompt(prompt if prompt != "" else doorways.prompt(), at)
 
 func die():
 	if dead or might.fall():

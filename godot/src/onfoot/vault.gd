@@ -69,7 +69,7 @@ func tall(r: Rect2) -> float:
 	if out >= 0.0:
 		return out
 	var box := r.grow(2.0)
-	for pr in s.props:
+	for pr in (s.props if not s.has_method("within") else s.props + s.within()):
 		if not box.has_point(pr[1]) or pr[0] == "vx_vr_glass_cut":
 			continue
 		# planets/surface.gd: [model, p, angle, scale, paint, solid size, order, lift];
