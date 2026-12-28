@@ -449,6 +449,15 @@ func near_props() -> Array:
 func near_lamps(_p: Vector2) -> Array:
 	return lamps[fl].duplicate() if day == null else lamps[fl].filter(func(l): return not day.unlit(l))
 
+## The hall's own lamps up under the roof: each lifts the evening from the
+## floor and the people below it (art/air.gd, `dusk`).
+func air_lights(air):
+	if air.evening() <= 0.01:
+		return
+	for l in near_lamps(player.p):
+		if visible_at(l, 90.0, floor_z(l)):
+			air.light(air.LAMPLIGHT, l, Vector2(100, 74), lamp_col, 0.12, 0.8, floor_z(l))      # it lifts more than it colours: the halls are bright by themselves
+
 ## Keep the camera on the floor (hw, hh: half the view, world units).
 func clamp_cam(hw: float, hh: float):
 	var w := floor_w(fl) * T
