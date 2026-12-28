@@ -353,7 +353,7 @@ func put_cloth(name: String, pos: Vector2, angle: float, scale: float, tint: Col
 ## livery: the tint column of its painted parts, as put()'s tint.r.
 ## bent: from Bent.bend(), for a model that bends as a whole (art/bent.gd).
 const LIMB_G := 0.81
-const GOLD_BIG := 0.802      # the same for a giant's (gild): it keeps its own light and dark
+const GOLD_BIG := 0.802      # the same for a giant's (gild): a red light inside, its own colours stay
 const GLASS := 208.0 / 255.0         # green of a limb you see through (glass)
 const GOLD_LIMB := 205.0 / 255.0     # green of a limb that glows gold (flash is how strongly: over 0.8 it goes white)
 var gild := 0.0                      # every limb put while this is set glows this strongly: a part of a giant to shoot at

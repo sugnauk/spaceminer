@@ -2377,6 +2377,15 @@ func marks() -> Array:
 		out.append({"p": tail.base, "to": tail.base + tail.d * 270.0, "r": 38.0, "k": (tail.t + float(tail.held)) / (float(tail.w) + float(tail.hold) + 0.16)})
 	return out
 
+## The light inside it at one length of it (-1: its head): it fades from one part to the next.
+func _heart(i: int) -> float:
+	if i < 1:
+		return brain.glow(_piece(i))
+	var k := 0.0
+	for j in range(-3, 4):
+		k += brain.glow(_piece(clampi(i + j, 1, n_len - 1))) / 7.0
+	return k
+
 func draw(v):
 	# it goes into the sand at the rim on your side of it
 	var low := func(q: Vector2) -> float: return h.top(q + Vector2(0, R * 1.04)) + 1.0
@@ -2403,7 +2412,7 @@ func draw(v):
 		for i in range(n_len):
 			if broken(_piece(i)):
 				hurt[i] = true
-		Body.draw(v, line, {"head": _far(), "flat": st == "coil", "look": look, "open": gape, "stretch": stretch, "n": n_len, "broken": hurt, "gild": func(i): return brain.glow(_piece(i)), "jaws": [bad, false, bad, bad],
+		Body.draw(v, line, {"head": _far(), "flat": st == "coil", "look": look, "open": gape, "stretch": stretch, "n": n_len, "broken": hurt, "gild": _heart, "jaws": [bad, false, bad, bad],
 			"flash": flash * 0.24, "floor": h.floor_z, "tail": st in ["path", "arch", "coil"], "ground": low, "roll": sin(sc.t * 0.8) * 0.05, "glow": (gape if st != "dead" else 0.0) + (1.0 if gulp > 0.0 else 0.0),
 			"jaw": func(i): return ((float(jaws_at[i]) - gape) * 1.12 + sin(sc.t * 6.0 + i * 1.9) * 0.05 if st != "dead" else [0.0, 0.25, -0.05, 0.12][i]),
 			"crown": crown, "sway": _blade, "fan": clampf(flow / 400.0, 0.0, 1.0), "swell": _swell_at, "shift": _shift_at, "twist": _twist_at})
