@@ -2786,10 +2786,10 @@ func _props_near() -> Array:
 func _solids_near(p: Vector2) -> Array:
 	if not bool(map.get("whole", false)):
 		return solids
-	if solid_n != solids.size():
-		solid_n = solids.size()
+	if solid_n != solids.size() + covers.size():
+		solid_n = solids.size() + covers.size()
 		solid_cells = {}
-		for s: Rect2 in solids:
+		for s: Rect2 in solids + covers:
 			if s.size.x > CELL * 12.0:          # the rail: a band across the map
 				solid_cells.get_or_add("wide", []).append(s)
 				continue
@@ -2797,6 +2797,23 @@ func _solids_near(p: Vector2) -> Array:
 				for x in range(floori((s.position.x - 16.0) / CELL), floori((s.end.x + 16.0) / CELL) + 1):
 					solid_cells.get_or_add(Vector2i(x, y), []).append(s)
 	return solid_cells.get(Vector2i(floori(p.x / CELL), floori(p.y / CELL)), []) + solid_cells.get("wide", [])
+
+## Everything that stops your feet within a couple of steps of p.
+func low_near(p: Vector2) -> Array:
+	var out: Array = []
+	var seen := {}
+	for d in [Vector2(-70, -70), Vector2(70, -70), Vector2(-70, 70), Vector2(70, 70)]:
+		var c := Vector2i(floori((p.x + d.x) / CELL), floori((p.y + d.y) / CELL))
+		if not seen.has(c):
+			seen[c] = true
+			out.append_array(_solids_near(p + d))
+	return out
+
+## After props and covers were put down in a city already standing (street_rows.gd).
+func sort_low():
+	if bool(map.get("whole", false)):
+		_file_props()
+		solid_n = -1
 
 func blocked(p: Vector2, r: float) -> bool:
 	if not bool(map.get("whole", false)):

@@ -146,7 +146,32 @@ def outpost(sq):
     return m
 
 
-THEMES = {"derelict": derelict, "facility": facility, "bunker": bunker, "prison": prison, "cave": cave, "outpost": outpost}
+def street(sq):
+    if sq:                                    # a market stall's crates, stacked shut, a full one at the end
+        m = model(*SQUARE)
+        crate(m, -7, 0, 19, 23, 0, 14, "teal2", "gunmetal2", 0, "slat")
+        crate(m, 10, 0, 13, 22, 0, 12, "ochre2", "gunmetal", 0, "slat")
+        x, y, z = m._grid()
+        m.fill((np.abs(x - 10) < 4.6) & (np.abs(y) < 9) & (z >= 9), 0)
+        for k in range(18):
+            cx, cy = 7.4 + (k % 3) * 2.8, -7.4 + (k // 3) * 3
+            m.fill((x - cx) ** 2 + (y - cy) ** 2 + (z - 9.6) ** 2 < 3.2, ("ember", "leaf2", "opt_yellow")[(k * 5 + k // 3) % 3])
+        return m
+    m = model(*LONG)                          # a street planter: a cast trough, a strip of light, a clipped hedge
+    x, y, z = m._grid()
+    m.fill((np.abs(x) <= 23.5) & (np.abs(y) <= 8.6) & (z < 10), "ter_conc")
+    m.fill((np.abs(x) <= 23.5) & (np.abs(y) <= 9.4) & (z >= 8) & (z < 10), "steel2")
+    m.fill((np.abs(x) <= 22) & (np.abs(y) <= 7) & (z >= 8), 0)
+    m.fill((np.abs(x) < 21) & (np.abs(y) > 8.4) & (z >= 3) & (z < 4.4), "cyan_dim")
+    m.fill((np.abs(np.abs(x) - 14) < 1.2) & (np.abs(y) <= 9.2) & (z < 9), "gunmetal")
+    top = 12.2 + 1.3 * np.sin(x * 0.9 + 1.1) * np.cos(y * 1.3) + 0.6 * np.sin(x * 2.3 + y)
+    m.fill((np.abs(x) <= 21.4) & (np.abs(y) <= 6.6) & (z >= 6) & (z < top), "leaf2")
+    m.fill((np.abs(x) <= 21.4) & (np.abs(y) <= 6.6) & (z >= 6) & (z < top) & (np.floor(x * 0.7) + np.floor(y * 0.8 + z) % 3 == 0), "leaf1")
+    m.fill((np.floor(x * 1.3 + 2 * y) % 7 == 0) & (z >= 11) & (m.g != 0) & (np.abs(y) <= 6.6), "leaf3")
+    return m
+
+
+THEMES = {"derelict": derelict, "facility": facility, "bunker": bunker, "prison": prison, "cave": cave, "outpost": outpost, "street": street}
 MODELS = {"vx_int_low_%s_%d" % (k, s): (lambda f=f, s=s: f(s)) for k, f in THEMES.items() for s in (0, 1)}
 
 

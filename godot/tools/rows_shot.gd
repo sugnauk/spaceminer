@@ -3,7 +3,8 @@ extends SceneTree
 ## (site_furnish.gd rows()), several sites in one run, you beside a piece with
 ## somebody to shoot at.
 ##   xvfb-run -a godot --path godot --fixed-fps 60 -s res://tools/rows_shot.gd -- out_dir kind:seed:pick[:zoom[:x,y]] [...]
-## kind: a job type (site_shot.gd). pick: which piece, best view first, or "map".
+## kind: a job type (site_shot.gd), or a mission of the freight line (line_works,
+## seed then its chapter). pick: which piece, best view first, or "map".
 ## zoom: 0.4 to 0.7 shows more of the place, without the HUD; x,y is what it
 ## is centred on (printed by an earlier run: the same view of another build).
 
@@ -33,6 +34,12 @@ func _board(q: PackedStringArray):
 		g.ui.front.visible = false
 	for sl in ["torso", "legs", "helmet"]:
 		g.personal.look()[sl] = "marine"
+	if q[0].begins_with("line_"):
+		seed(77)
+		g.ground.rng.seed = 77
+		g.settings[g.saver.TEST] = true
+		g.devmode.jump.go({"cat": "story", "key": "%s:%s" % [q[0], q[1]], "tier": 3, "kit": "late"})
+		return
 	var m: Dictionary = g.ground.make_offer(false)
 	for k in ["run", "named", "mtwist", "offer", "optional", "ob"]:
 		m.erase(k)

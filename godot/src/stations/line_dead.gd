@@ -25,15 +25,31 @@ const MORE := {"surgery": Vector2(138, 60), "sickbed": Vector2(54, 92), "sickbed
 const BOARD := {"board": "board_cold", "board_2": "board", "board_3": "board_2"}
 ## Machines that are out (line_decks.py COLD).
 const OUT := ["forge", "press", "rollers", "lens"]
+## Low things to vault where the ways through don't pass: [x, y, seen side on
+## as you go east or west]. site_furnish.gd rows() lays them with its own.
+const CRATES := {
+	"works": [[12.5, 30.2, false], [27.5, 22.6, true]],
+	"trade": [[12.4, 8.6, false], [24.4, 18.6, true], [36.5, 18.6, true], [33.5, 28.3, true], [38.6, 28.3, true], [43.6, 28.2, true], [43.4, 22.4, true]],
+	"gate": [[16.4, 11.6, false], [18.6, 8.4, false], [16.8, 23.4, false], [24.6, 15.9, true], [36.4, 15.9, true], [25.6, 21.8, true], [30.6, 22.4, true], [36.2, 22.0, true], [49.6, 11.6, false], [50.6, 25.0, false]],
+}
 const NAMES := {"loader": "int_loader_bot", "seats": "md_rust_table", "plates_0": "ld_plates_0", "pad": "ld_pad"}
 ## What thirty years left lying about.
 const JUNK := ["int_clut_junk", "int_clut_cables", "int_clut_pipes", "int_clut_barrels"]
 
-## The bulkhead by the airlock, so nobody sees you come in: [x, y0, y1, where
-## its door begins, how wide].
-const BULKHEAD := {"works": [57, 20, 31, 22, 3], "trade": [47, 20, 30, 22, 3], "gate": [44, 14, 24, 19, 3]}
+## Walls put up across the deck when it was shut, each with a door to kick in
+## (site_doors.gd): [across the deck's width?, its line, from, to, where the
+## door begins, how wide]. The first is the bulkhead by the airlock, so nobody
+## sees you come in; the others shut off the side rooms and stores.
+const WALLS := {
+	"works": [[false, 57, 20, 31, 22, 3], [true, 17, 32, 45, 37, 3], [true, 17, 45, 57, 49, 3]],
+	"trade": [[false, 47, 20, 30, 22, 3], [false, 18, 11, 20, 16, 3]],
+	"gate": [[false, 44, 14, 24, 19, 3], [false, 21, 14, 24, 18, 3]],
+}
+## Doors at the head of the stairs, where there are walls already: [x0, y0, x1, y1].
+const STAIRS := {"works": [[33, 20, 36, 20], [50, 20, 53, 20]], "trade": [[26, 20, 29, 20]], "gate": [[27, 24, 29, 24], [38, 24, 40, 24]]}
 
 var boxes: Array = []      # [Rect2 in world units, low enough to shoot over]
+var swing: Array = []      # the tiles of each door drawn by hand (site_doors.gd)
 
 static func make(id: String, tier: int) -> Dictionary:
 	var s = load("res://src/stations/line_dead.gd").new()
@@ -42,12 +58,14 @@ static func make(id: String, tier: int) -> Dictionary:
 	b.place = id
 	b.calm_r = 16.0           # further than a guard sees
 	b.crew_max = 10 + tier * 2
+	b.swing = s.swing
+	b.low = CRATES[id]
 	return b
 
 func draw(id: String):
 	var deck: Dictionary = Plans.plan(id)
 	var a = deck.floors[0].grid
-	var wall: Array = BULKHEAD[id]
+	var gone := _walls(id)
 	tint = Color("#5a4c44"); lamp = [L.COLD, L.WARM]
 	size = Vector2i(a.w, a.h) + Vector2i(2, 2)
 	for y in range(a.h):
@@ -55,7 +73,7 @@ func draw(id: String):
 			var k: int = a.kind[y * a.w + x]
 			if k == a.VOID or (k == a.FLOOR and _under(a, x, y)):
 				continue
-			if x == int(wall[0]) and y >= int(wall[1]) and y < int(wall[2]) and (y < int(wall[3]) or y >= int(wall[3]) + int(wall[4])):
+			if gone.has(Vector2i(x, y)):
 				continue
 			floor_to(x, y, "vx_int_floor_hazard" if k == a.STAIR else str(a.tile[y * a.w + x]))
 	for r in ROOMS[id]:
@@ -67,7 +85,7 @@ func draw(id: String):
 	start = 0
 	goal = rooms.size() - 1
 	for m in deck.marks:
-		if str(m[0]) == "wagon" and absf(float(m[1]) - float(wall[0])) < 3.0:
+		if str(m[0]) == "wagon" and absf(float(m[1]) - float(WALLS[id][0][1])) < 3.0:
 			continue                      # the bulkhead stands there
 		_mark(str(BOARD.get(m[0], m[0])), float(m[1]), float(m[2]))
 	for q in deck.ships:                  # up on the blocks, never finished
@@ -80,6 +98,22 @@ func draw(id: String):
 		elif tiles.has(Vector2i(int(q[0]), int(q[1]))):
 			p(JUNK[i % JUNK.size()], q[0], q[1])
 	_prune()
+
+## The tiles the walls stand on. Their doors, and those on the stairs, go in swing.
+func _walls(id: String) -> Dictionary:
+	var gone := {}
+	for w: Array in WALLS[id]:
+		var door: Array = []
+		for k in range(int(w[2]), int(w[3])):
+			var q := Vector2i(k, int(w[1])) if w[0] else Vector2i(int(w[1]), k)
+			if k >= int(w[4]) and k < int(w[4]) + int(w[5]):
+				door.append(q)
+			else:
+				gone[q] = true
+		swing.append(door)
+	for w: Array in STAIRS[id]:
+		swing.append(range(int(w[0]), int(w[2]) + 1).map(func(x): return Vector2i(x, int(w[1]))))
+	return gone
 
 ## Beside a floor a step higher: the wall between the two.
 func _under(a, x: int, y: int) -> bool:

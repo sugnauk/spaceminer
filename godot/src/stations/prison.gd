@@ -298,6 +298,54 @@ func set_down(nm: String, p: Vector2):
 	var box := Rect2(p - sz * 0.5, sz)
 	(solids if nm in ["vx_ph_tank", "vx_int_locker", "vx_ph_rack", "vx_ph_screens", "vx_city_crawler", "vx_ter_tanks", "vx_int_med_station"] else covers).append(box)
 
+## Low things along a way out, left and right of it by turns, `gap` apart: to
+## vault at a run (onfoot/vault.gd). Each leaves room to walk past, and stays
+## clear of whatever you use. way: points in world units; pieces: [model,
+## footprint broadside to whoever goes north or south]; off: how far to the side.
+## Returns how many went down.
+func hurdles(way: Array, pieces: Array, gap: float, off: float, skip := []) -> int:
+	var n := 0
+	var due := gap
+	var gone := 0.0
+	for i in range(1, way.size()):
+		var a: Vector2 = way[i - 1]
+		var d: Vector2 = (way[i] as Vector2) - a
+		var u := d.normalized()
+		while due < gone + d.length():
+			var at := a + u * (due - gone)
+			due += T
+			var tall := absf(u.y) >= absf(u.x)
+			var side := Vector2(1, 0) if tall else Vector2(0, 1)
+			var pc: Array = pieces[n % pieces.size()]
+			var sz: Vector2 = pc[1] if tall else Vector2(pc[1].y, pc[1].x)
+			for sg in [1.0, -1.0] if n % 2 else [-1.0, 1.0]:
+				var p := at + side * float(sg) * off
+				if skip.any(func(q): return (q as Vector2).distance_to(p) < 84.0) or uses.any(func(q): return (q.p as Vector2).distance_to(p) < 70.0) or not _clears(p, sz, Vector2(0, 1) if tall else Vector2(1, 0)):
+					continue
+				props.append([pc[0], p, 0.0 if tall else PI * 0.5, RUST_SLOT, 0.0, p.y + 4.0])
+				covers.append(Rect2(p - sz * 0.5, sz))
+				n += 1
+				due += gap - T
+				break
+		gone += d.length()
+	return n
+
+## Floor under all of it, room to run up and to land, and a way past one end.
+func _clears(p: Vector2, sz: Vector2, u: Vector2) -> bool:
+	var side := Vector2(u.y, u.x)
+	var a := sz.dot(side) * 0.5
+	var run := sz.dot(u) * 0.5 + 30.0
+	var near := Rect2(p - sz * 0.5, sz).grow(10.0).expand(p + u * run).expand(p - u * run)
+	if (solids + covers).any(func(q): return (q as Rect2).intersects(near)):
+		return false
+	for k in [-run, run]:
+		if blocked(p + u * float(k), 7.0):
+			return false
+	for q in [p, p + side * (a - 5.0), p - side * (a - 5.0)]:
+		if not floor_at(q):
+			return false
+	return [-1.0, 1.0].any(func(sg): return not blocked(p + side * float(sg) * (a + 9.0), 7.0))
+
 func _fill():
 	for f in FURNITURE:
 		set_down(f[0], spot(f[1], f[2]))

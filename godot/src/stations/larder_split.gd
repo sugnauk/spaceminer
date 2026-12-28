@@ -55,6 +55,8 @@ func furnish():
 	for q in [["vx_vn_rib", 88.6, 22.0], ["vx_vn_plate", 90.4, 32.0], ["vx_vn_plate_v2", 117.0, 33.4], ["vx_vn_crate", 93.0, 30.6], ["vx_vn_crate", 117.4, 28.6], ["vx_vn_plate_v2", 105.0, 15.8], ["vx_vn_rib", 113.0, 16.6], ["vx_vn_crate", 98.6, 20.0],
 			["vx_vn_heap", 101.0, 34.0], ["vx_vn_stalk_amber", 97.0, 19.0], ["vx_vn_stalk_amber", 118.4, 23.8], ["vx_vn_stalk", 107.0, 36.0], ["vx_vn_heap_v2", 117.0, 21.4], ["vx_vn_polyp", 102.6, 17.6], ["vx_vn_husk", 94.6, 33.0], ["vx_vn_bones", 100.0, 31.6]]:
 		thing(q[0], q[1], q[2])
+	for q in [[92.4, 27.0], [97.4, 28.6], [111.4, 24.4], [108.6, 33.4], [103.4, 32.0], [94.6, 23.4]]:
+		thing("vx_vn_bones", q[0], q[1])      # low enough to go over, or to duck behind from the gunner
 	glow(104, 26, 8.0, HONEY, 1.0)
 	glow(91, 26, 5.0, BLOOD, 0.7)
 	glow(108, 17, 5.0, VIOLET, 0.6)

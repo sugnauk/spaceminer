@@ -470,6 +470,11 @@ static func rows(d):
 	order.push_front(d.goal_room)
 	var left := int(d.tiles.size() / ROW_FLOOR)
 	var laid: Array = []
+	for q in d.plan.get("low", []):           # a deck drawn by hand has a few of its own (line_dead.gd)
+		for k in range(8):
+			if _row(d, theme, Vector2(q[0], q[1]) * T, not q[2], keep, dice):
+				laid.append(Vector2(q[0], q[1]) * T)
+				break
 	var from := Vector2i((d.exit_p / T).floor())
 	for i in order:
 		var to := Vector2i((d.room_centre(i) / T).floor())

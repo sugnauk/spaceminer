@@ -4,6 +4,7 @@ extends RefCounted
 ##   godot --headless --path godot -- --smoke --moves [--at=foot/site:clear,foot/deep:hulk/riot] [--tier=3] [--seed=77] [--png=/tmp/plans]
 ## --png: a plan of each as well: low things green, tall cover orange, walls and
 ## furniture dark, doors yellow, people red, you blue. Without --at: every key of jump.list("foot").
+## Also escape/mine_drift (any leg of a way out of prison) and story/<chain>:<chapter>.
 ##   low     things you can go over from at least one side; per: that by 100 tiles of floor
 ##   high    cover too tall for it;  bare: cover with no model of its own standing there
 ##   empty   rooms (where the map has any) with nothing low in them
@@ -32,12 +33,30 @@ func run():
 		g.settings[g.saver.TEST] = true
 		seed(int(_arg("seed", "77")))
 		g.ground.rng.seed = int(_arg("seed", "77"))
-		g.devmode.jump.go({"cat": k.get_slice("/", 0), "key": k.substr(k.find("/") + 1), "tier": int(_arg("tier", "3")), "kit": "late"})
+		if k.begins_with("escape/"):
+			_escape(k.get_slice("/", 1))
+		else:
+			g.devmode.jump.go({"cat": k.get_slice("/", 0), "key": k.substr(k.find("/") + 1), "tier": int(_arg("tier", "3")), "kit": "late"})
 		print("MAP %-28s %s" % [k, measure(g.scenes.mode_node) if g.scenes.in_mode() else "no scene"])
 		if g.scenes.in_mode():
 			if _arg("png", "") != "" and g.scenes.mode_node.get("vaults") != null:
 				draw(g.scenes.mode_node).save_png("%s/%s_%s.png" % [_arg("png", ""), k.replace("/", "_").replace(":", "_"), _arg("seed", "77")])
 			g.scenes.exit({})
+
+## escape/<scene mode>: a leg of the way out of a prison (careers/law.gd HOUSES;
+## "surface" is the ice outside Gravelock).
+func _escape(mode: String):
+	var by := "clans" if mode.begins_with("mine") else "swarm" if mode.begins_with("larder") else "concord"
+	g.law.set_wanted(g.law.wide_systems(by)[0] if by != "concord" else 0, 3)
+	g.law.imprison(1.0, "", by)
+	g.law.step(0.1, false)
+	if g.scenes.mode == mode:
+		return
+	g.law.breakout_started()
+	if mode == "surface":
+		g.law.run_outside()
+	else:
+		g.scenes.switch(mode, {})
 
 func low_things(s) -> Array:
 	var out: Array = []

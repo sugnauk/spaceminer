@@ -11,7 +11,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_vault, test_no_way_round, test_tuck, test_low_sites, test_out_there, test_sorting_hall, test_tramway, test_trench_line, test_office_floor]
+	return [test_vault, test_no_way_round, test_tuck, test_low_sites, test_out_there, test_sorting_hall, test_tramway, test_trench_line, test_office_floor, test_ways_out, test_freight_decks]
 
 func ok(c: bool, m: String):
 	t.ok(c, m)
@@ -135,6 +135,47 @@ func test_no_way_round():
 	room.props[0][1] = room.covers[0].get_center()
 	ok(not v.ahead(mid + Vector2(0, 16), Vector2.UP, 26.0).is_empty(), "with a way round there is one")
 	_leave()
+
+## The ways out of the three prisons: something to vault on each, never a wall.
+func test_ways_out():
+	var probe = preload("res://src/tests/moves_probe.gd").new(g, t)
+	for l in [["prison_shafts", 5], ["surface", 9], ["mine_drift", 8], ["mine_ride", 3], ["larder_gullet", 7], ["larder_split", 4]]:
+		probe._escape(l[0])
+		var sc = g.scenes.mode_node
+		ok(g.scenes.mode == l[0], "out by the %s" % l[0])
+		var n: int = probe.low_things(sc).size()
+		ok(n >= int(l[1]), "%s: %d things to vault" % [l[0], n])
+		if l[0] == "surface":
+			# down behind a block, the tower's light can't find you
+			var r: Rect2 = probe.low_things(sc)[0]
+			var e: Dictionary = sc.street.job.eyes[0]
+			var up: bool = float((e.p as Vector2).y) < r.position.y
+			sc.player.p = r.get_center() + Vector2(0, r.size.y * 0.5 + 9.0) * (1.0 if up else -1.0)
+			ok(sc.tuck.catch(sc.player.p, Vector2.UP if up else Vector2.DOWN) and sc.tuck.low, "a slide ends tucked in behind it")
+			ok(sc.tuck.hides(sc.player.p + Vector2(20, -200.0 if up else 200.0)) and not sc.tuck.hides(sc.player.p + Vector2(0, 200.0 if up else -200.0)), "hidden from the far side, not from behind")
+		if l[0] == "prison_shafts":
+			sc.player.p = sc.hatch + Vector2(0, -20)
+			sc.player.roll = 0.3
+			sc.step_site(0.02)
+			ok(g.scenes.mode == "surface", "a slide takes the grille with it")
+		g.law.release(false)
+		if g.scenes.in_mode():
+			g.scenes.exit({})
+
+## The old freight line's dead stations: doors to kick in, cover in every hall.
+func test_freight_decks():
+	var probe = preload("res://src/tests/moves_probe.gd").new(g, t)
+	for k in ["line_works", "line_trade", "line_gate"]:
+		g.devmode.jump.go({"cat": "story", "key": k + ":0", "tier": 2, "kit": "late"})
+		var sc = g.scenes.mode_node
+		ok(sc != null and sc.mission.has("deck"), "aboard %s" % k)
+		if sc == null:
+			continue
+		var n: int = probe.low_things(sc).size()
+		var open: int = sc.tiles.keys().filter(func(q): return not sc.solids.any(func(r): return (r as Rect2).has_point((Vector2(q) + Vector2(0.5, 0.5)) * sc.T))).size()
+		ok(100.0 * n / open >= 1.0, "%s: %d low things on %d tiles clear of machines" % [k, n, open])
+		ok(sc.doorways.list.size() >= 3, "%d doors to kick in" % sc.doorways.list.size())
+		g.scenes.exit({})
 
 func test_tuck():
 	var room = _board("vault", 77)
