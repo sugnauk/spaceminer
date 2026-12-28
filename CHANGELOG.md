@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.391.0 (2026-12-27)
+
+- Grass, reeds and flowers on every planet now stay down, short grass too, where someone has been: a faint trail when you walk, a clear one when you run, a clearer one when you slide. Animals and people leave them too.
+- Shots clip the plants they pass through, and a grenade flattens a circle and sends a wave of wind through the grass and the treetops.
+- Giants, the mech suit and convoys leave paths of flattened plants. Everything slowly stands up again.
+
 ## v0.390.0 (2026-12-27)
 
 - A new assault walk: gun up, your chest and gun stay dead level while your legs do the work. Feet plant and stay planted, you step sideways without crossing them, and you back off toe to heel.

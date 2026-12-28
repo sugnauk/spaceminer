@@ -307,6 +307,9 @@ func _drive(dt: float):
 		c.at = float(c.at) + float(c.sp) * dt
 		c.roll = float(c.roll) + float(c.sp) * dt
 		_put(c)
+		if float(c.sp) > 1.0 and (c.p as Vector2).distance_to(c.get("trod", Vector2.INF)) > 24.0:      # what grew by the road
+			c.trod = c.p
+			s.flora.lay(on(c, Vector2(-40, 0)), on(c, Vector2(40, 0)), 40.0, 0.95, Vector2.from_angle(float(c.a)))
 		if held and lim - float(c.at) < 8.0:
 			_halt(c)
 		elif charge == "buried" and float(c.at) > ford_at - 26.0 and float(c.at) < ford_at + 60.0:
