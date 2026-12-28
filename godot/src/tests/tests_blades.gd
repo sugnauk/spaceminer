@@ -19,7 +19,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_sets, test_drawn, test_block, test_cuts, test_plant, test_plates, test_throw, test_split, test_dome, test_arms, test_leap, test_erupt, test_roots, test_balance]
+	return [test_sets, test_drawn, test_block, test_cuts, test_plant, test_plates, test_throw, test_split, test_hurl, test_dome, test_arms, test_leap, test_erupt, test_roots, test_balance]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -99,7 +99,7 @@ func test_sets():
 			var l2 := lk.duplicate()
 			l2[sl] = "marine"
 			ok(ArcPairs.of(l2) == "", "not with another %s" % sl)
-		ok(Suits.whole_text(k).contains("blade") and Suits.whole_text("marine") == "", "the shop says so")
+		ok(Suits.whole_text(k).contains(ArcPairs.arm(k)) and Suits.whole_text("marine") == "", "the shop says so")
 		for n in ["blade", "hilt", "shield", "cast", "arm", "fore"] + ({"plates": ["plate_0", "plate_1"], "split": ["half"], "plant": ["wall", "foot"], "dome": ["dome", "foot"], "arms": ["seg"], "erupt": ["bomb", "pool"], "roots": ["root"]}.get(ArcPairs.PAIRS[k].special, [])):
 			ok(ResourceLoader.exists("res://assets/voxel/vx_ap_%s_%s.png" % [k, n]), "%s has its %s" % [k, n])
 
@@ -280,6 +280,38 @@ func test_split():
 	ok(not room.pair.attack(), "so there is nothing to cut with")
 	_run(1.2)
 	ok(room.pair.flying.is_empty() and float(e.hp) < 1.0e5, "they catch who stands wide, and come back")
+	_shut()
+
+func test_hurl():
+	_open("strategos")
+	room.melee()
+	_full()
+	var line := [_foe(60.0), _foe(95.0, 4.0), _foe(130.0, -4.0)]
+	var wide := _foe(95.0, 50.0)
+	room.reload()
+	ok(room.pair.flying.size() == 1 and not room.pair.attack(), "the spear leaves your hand")
+	_raise()
+	ok(room.pair.block, "and the shield stays on your arm")
+	_run(0.3)
+	var once: Array = line.map(func(e): return _hurt(e))
+	ok(once.all(func(h): return h > 0.0), "it goes through a whole line %s" % str(once))
+	_run(1.4)
+	ok(range(3).all(func(i): return _hurt(line[i]) > float(once[i])), "and hits them again coming back")
+	ok(_hurt(wide) == 0.0, "nobody beside it")
+	ok(room.pair.flying.is_empty(), "to your hand")
+	# whichever way you throw it, it never goes through a wall and always comes home
+	room.enemies.clear()
+	for i in range(16):
+		room.aim = Vector2.from_angle(TAU * i / 16.0)
+		room.pair.throw_cd = 0.0
+		room.reload()
+		_run(1.6)
+		if not room.pair.flying.is_empty():
+			ok(false, "stuck at %d" % i)
+	room.pair.broken = true
+	room.pair.throw_cd = 0.0
+	room.reload()
+	ok(room.pair.flying.size() == 1, "with the shield out you still have the spear")
 	_shut()
 
 func _hurt(e: Dictionary) -> float:
