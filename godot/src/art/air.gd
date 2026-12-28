@@ -21,7 +21,8 @@ extends Node2D
 ## MOODS), which rooms rest with `air_rooms() -> Array` of [Rect2 in room
 ## units, key], and where the roof has glass in it with `air_skylights() ->
 ## Array` of [middle of the patch of sun, half its size]; `air_lights(air)` is
-## called every frame for lights that depend on what goes on. Stand still for a
+## called every frame for lights that depend on what goes on; which floors are
+## shops with `air_shops() -> Array` of Rect2 (lamps burn lower there). Stand still for a
 ## while in a safe place (mood `hush`) and the HUD fades until you move: the
 ## room to yourself.
 ##
@@ -64,6 +65,9 @@ const MOODS := {
 ## between its lamps.
 const LAMPLIGHT := 18
 const DUSK := 19
+## How much of a warm lamp is left in a shop: its shelves have light enough of
+## their own, and what is for sale should keep its colours.
+const IN_SHOP := 0.35
 const REACH := 110.0            # how far outside the picture a light still counts
 const NEAR := 70.0              # a lamp lifts as you come this close
 const WAKE := 2.6               # how fast a room's lights come up (per second), and go down at a third of it
@@ -92,6 +96,7 @@ var own: Array = []             # the scene's own lights this frame
 var fixed: Array = []           # [row, p, lift] of listed models in floors baked once
 var sky: Array = []             # [middle, half size]: sun through the roof
 var pulses: Array = []          # [p, colour, reach, age, length]
+var shops: Array = []           # Rect2: the shops' floors, and a step round them
 var rooms: Array = []           # [Rect2, key, awake 0..1]
 var t := 0.0
 var level := "full"
@@ -131,6 +136,7 @@ func open(game, scene):
 	for k in chain:                       # a derelict's air, then a prison's own
 		base.merge(MOODS.get(k, {}), true)
 	want = _want()
+	_find_shops()
 	mood = want.duplicate()
 	if scene.has_method("air_skylights"):
 		sky = scene.air_skylights()
@@ -163,6 +169,7 @@ func _settle(dt: float):
 	if look_t <= 0.0:
 		look_t = 0.5
 		want = _want()
+		_find_shops()
 	for k in want:
 		if want[k] is float:
 			mood[k] = lerpf(float(mood[k]), want[k], minf(1.0, dt * 1.5))
@@ -170,6 +177,19 @@ func _settle(dt: float):
 			mood[k] = (mood[k] as Color).lerp(want[k], minf(1.0, dt * 1.5))
 		else:
 			mood[k] = want[k]
+
+func _find_shops():
+	shops = room.air_shops() if room.has_method("air_shops") else []
+	if room.get("map") is Dictionary:
+		shops.append_array(room.map.get("stores", []).map(func(s): return s.r))
+	shops = shops.map(func(r): return (r as Rect2).grow(TILE))
+
+## 1, or how much is left of a warm lamp here because it stands in a shop.
+func shop_k(p: Vector2) -> float:
+	for r in shops:
+		if r.has_point(p):
+			return IN_SHOP
+	return 1.0
 
 ## Which tiles under the picture are open floor, for what lies wet or waxed:
 ## asked of the scene a few at a time and kept.
@@ -505,11 +525,12 @@ func _effect(e: Array, p: Vector2, lift: float, seed_: int, life: float, me: Vec
 				_quad(5, top - Vector2(wide * 0.3, 0), top + Vector2(wide * 0.3, 0), foot + Vector2(wide, 0), foot - Vector2(wide, 0), _k(col, k), 0.0, seed_)
 			return
 		Life.HALO:
-			_floor(kind, at - Vector2(0, (lift + off.z) * vt), s, _k(col, k), 0.0, seed_)
+			_floor(kind, at - Vector2(0, (lift + off.z) * vt), s, _k(col, k * shop_k(p)), 0.0, seed_)
 			return
 		Life.POOL:
 			if num <= 0.5 and col.r > col.b:
 				shape = LAMPLIGHT
+				k *= shop_k(p)
 			elif num > 0.5:
 				col = Life.NEON[seed_ % Life.NEON.size()]
 			# someone home: a lamp lifts a little as you come to it
