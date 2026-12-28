@@ -2387,6 +2387,11 @@ func _heart(i: int) -> float:
 	return k
 
 func draw(v):
+	v.gild_cool = true
+	_draw_all(v)
+	v.gild_cool = false
+
+func _draw_all(v):
 	# it goes into the sand at the rim on your side of it
 	var low := func(q: Vector2) -> float: return h.top(q + Vector2(0, R * 1.04)) + 1.0
 	var gz := 0.0
