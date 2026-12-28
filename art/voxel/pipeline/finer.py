@@ -311,6 +311,15 @@ def export_cut(m, name, cuts=6, boxes=None, only_seen=False):
     return size
 
 
+def save(m, name, fast=False):
+    """Exports a model of either grid, in parts if one sheet can't hold it. Returns the manifest's w and h."""
+    if isinstance(m, Model) and (m.sx + 2) * (int(m.heights().max()) + 2) > MAX_SHEET:
+        export_cut(m, name)
+        return m.sx + 2, m.sy + 2
+    man = m.export(name, blend=not fast, preview=not fast)
+    return man["w"], man["h"]
+
+
 # ------------------------------------------------------- the kits' helpers
 
 

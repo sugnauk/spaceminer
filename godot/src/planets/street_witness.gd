@@ -12,6 +12,7 @@ extends RefCounted
 ## Small signs give them away before they draw: an arm held inside the coat,
 ## and a straight line toward the two of you while everyone else wanders. Get
 ## a hand on one first (interact or strike) and nobody hears a thing.
+## Slide into one and it is the same, only faster.
 ## Interact with the witness to make them wait, or come along.
 
 const T := 24.0
@@ -22,6 +23,7 @@ const DRAW_R := 78.0
 const DRAW_T := 0.9              # s with a hand in the coat before the gun is out
 const STALK := 74.0
 const HOLD_R := 40.0
+const SLIDE_R := 26.0
 const NAMES := ["Odile Farrow", "Benet Cray", "Ansa Lindqvist", "Tomas Reel", "Priya Dunmore"]
 const LINES := ["You're the one they sent? Right. Stay close to me. Please.", "I haven't slept in three days. Let's just get to the train."]
 
@@ -83,6 +85,7 @@ func start():
 		"name": nm, "folk": h.Folk.make("kaftan" if h.rng.randf() < 0.5 else "blazer", int(h.m.seed) % 88888)}
 	s.objective = {"kind": "street", "p": best, "done": false, "taken": false}
 	_place()
+	h.Rows.lay(h, [[best] + busy, [best] + calm] if calm != busy else [[best] + busy])
 
 func _apart(a: Array, b: Array) -> float:
 	var d := 0.0
@@ -243,6 +246,16 @@ func strike() -> bool:
 		return false
 	_stop(a)
 	return true
+
+## A slide into one who is coming for you. Passers-by you only miss.
+func slid():
+	if stage != "walk":
+		return
+	for a in hands:
+		if str(a.st) != "lurk" and a.p.distance_to(h.me()) < SLIDE_R:
+			s.shake = maxf(s.shake, 0.4)
+			_stop(a)
+			return
 
 func _stop(a: Dictionary):
 	s.acts.play("cuff", a.p)

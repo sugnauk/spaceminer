@@ -6,9 +6,11 @@ extends "res://src/stations/prison.gd"
 ##    moment (SLOW_T): dodge roll over the pit then. Walk in, or roll across
 ##    while they are fast, and you drop back to the start;
 ##  * steam from burst joints on a beat: wait it out, or roll through it;
-##  * ends that go nowhere.
+##  * ends that go nowhere;
+##  * what the fitters left in the ducts: vault it, or squeeze past.
 ##
-## Out through the grille at the far end to planets/prison_run.gd. The same
+## Slide into the grille at the far end, or stop and kick it, and you are out:
+## out through the grille at the far end to planets/prison_run.gd. The same
 ## maze every time. Scene mode "prison_shafts".
 
 const MAZE := ["#############################",
@@ -27,6 +29,8 @@ const MAZE := ["#############################",
 ## Pits, in cells, and the joints that steam.
 const FANS := [[1, 6], [7, 11], [17, 11], [25, 9], [9, 5], [21, 6]]
 const STEAM := [[2, 3], [4, 11], [12, 9], [20, 11], [23, 9], [16, 1], [25, 5]]
+## Left in the ducts, on straight stretches: cell, and which way you pass.
+const LEFT := [[1, 9, "y"], [3, 4, "y"], [2, 5, "x"], [10, 11, "x"], [13, 10, "y"], [15, 11, "x"], [21, 10, "y"]]
 const FAST_T := 2.6
 const SLOW_T := 1.7
 const STEAM_GAP := 1.9
@@ -92,6 +96,13 @@ func generate():
 				pools.append([cell_p(x, y), 3.4, Color(0.9, 0.75, 0.5), 0.6])
 	pools.append([start_p, 4.0, Color(0.4, 0.8, 1.0), 1.0])
 	pools.append([hatch, 5.0, Color(0.7, 0.9, 1.0), 1.5])
+	for l in LEFT:
+		var up: bool = l[2] == "y"
+		var p := cell_p(l[0], l[1]) + (Vector2(-10.0, 0) if up else Vector2(0, -12.0))
+		var sz := Vector2(26, 19) if up else Vector2(19, 26)
+		if _clears(p, sz, Vector2(0, 1) if up else Vector2(1, 0)):
+			props.append(["vx_int_low_derelict_1", p, 0.0 if up else PI * 0.5, RUST_SLOT, 0.0, p.y + 4.0])
+			covers.append(Rect2(p - sz * 0.5, sz))
 	use("grille", hatch, 2.0, "Kick the grille out", "Kicking the grille", {"mark": true})
 
 func can_use(u: Dictionary) -> bool:
@@ -148,6 +159,10 @@ func step_site(dt: float):
 	if leaving or dead:
 		return
 	var p: Vector2 = player.p
+	if float(player.roll) > 0.0 and p.distance_to(hatch) < 30.0:
+		shake = maxf(shake, 0.6)         # feet first through the grille
+		used({})
+		return
 	for f in fans:
 		f.t = float(f.t) + dt
 		f.a = float(f.a) + dt * (2.0 if slow(f) else 17.0)
@@ -174,7 +189,9 @@ func objective_text() -> String:
 	return "Find the way out of the shafts"
 
 func hint() -> String:
-	return "Slide across a fan while its blades are slow"
+	if (player.p as Vector2).distance_to(hatch) < 200.0:
+		return "Slide into the grille to kick it out"
+	return "Slide across a fan while its blades are slow. Sprint at a crate and you vault it"
 
 func mood_line() -> String:
 	return "out of your cell"

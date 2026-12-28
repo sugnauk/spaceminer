@@ -64,6 +64,8 @@ func able() -> bool:
 ## How high what stands in r is, or -1 where no model says.
 func tall(r: Rect2) -> float:
 	var out: float = s.rides.tall(r) if s.get("rides") != null else -1.0
+	if out < 0.0 and s.get("street") != null:
+		out = s.street.low(r)
 	if out >= 0.0:
 		return out
 	var box := r.grow(2.0)

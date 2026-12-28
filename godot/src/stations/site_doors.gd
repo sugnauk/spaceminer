@@ -61,7 +61,7 @@ func _init(scene):
 func applies() -> bool:
 	if str(BigRows.kit(s).get("door", "")) != "":
 		return true
-	return not s.ship_mode and not s.plan.is_empty() and LOOK.has(str(s.plan.get("theme", ""))) and not s.mission.has("deck") \
+	return not s.ship_mode and not s.plan.is_empty() and LOOK.has(str(s.plan.get("theme", ""))) \
 		and str(s.get_script().resource_path).ends_with("/derelict.gd")
 
 func setup():
@@ -74,6 +74,11 @@ func setup():
 	r.seed = int(s.mission.get("seed", 7)) ^ 0xd002
 	var locked := _locked()
 	var arena: bool = s.Duel.arena(s.mission) != Vector2i.ZERO
+	for run: Array in s.plan.get("swing", []):      # drawn by hand (line_dead.gd): always there
+		var d := _door(run, locked)
+		if not d.is_empty():
+			d.i = list.size()
+			list.append(d)
 	var found: Array = []
 	for run in BigRows.door_runs(s) if not arena else []:
 		var d := _door(run, locked)

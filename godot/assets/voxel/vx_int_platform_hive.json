@@ -1,10 +1,10 @@
 {
  "name": "vx_int_platform_hive",
  "voxel": 1.5,
- "w": 66,
- "h": 66,
+ "w": 130,
+ "h": 130,
  "pad": 1,
- "depth": 3,
+ "depth": 7,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -65,5 +65,6 @@
   ]
  },
  "parts": {},
+ "fine": 0.5,
  "top_z": 3
 }
