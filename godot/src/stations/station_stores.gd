@@ -130,7 +130,7 @@ func _draw_still(v, st: Dictionary):
 	var ls: Array = room._near(2, r.grow(150.0), 0)
 	ls.sort_custom(func(a, b): return far.call(a) < far.call(b))
 	for i in range(mini(12, ls.size())):
-		v.add_light(ls[i], room.floor_z(ls[i]) + 40.0, 180.0, room.lamp_col, room.lamp_k)
+		v.add_light(ls[i], room.floor_z(ls[i]) + 40.0, 180.0, room.lamp_col, room.lamp_k * room.lamp_share(ls[i]))
 
 ## Pictures for what is in view, and one a frame of what is about to be; those
 ## left behind are let go.
