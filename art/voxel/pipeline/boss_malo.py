@@ -325,15 +325,11 @@ def pole(c, c2):
     on = (x > 0.8) & (x < 21 - 2.0 * (np.abs(Z - 45) < 1.6)) & (np.abs(Y - w) < 0.7) & (np.abs(Z - 46 + 0.10 * x) < 10)
     m.fill(on, c)
     m.fill(on & (np.abs(np.abs(Z - 46 + 0.10 * x) - 8.6) < 0.9), c2)
-    if c == RU:                                                                   # a broken wheel
-        r, a = np.hypot(x - 10.5, Z - 45), np.arctan2(Z - 45, x - 10.5)
-        m.fill(on & (np.abs(r - 4.6) < 0.9) & (np.floor(a * 4 / np.pi) % 4 != 1), HO)
-        m.fill(on & (r < 1.6), HO)
-        m.fill(on & (noise3(m.g.shape, 3, 5) > 0.78) & (x > 13), 0)
-    else:                                                                         # a plain bar and star
-        m.fill(on & (np.abs(Z - 45) < 1.3), c2)
-        m.fill(on & (np.abs(x - 10.5) + np.abs(Z - 45) < 4.2), c2)
-        m.fill(on & (np.abs(x - 10.5) + np.abs(Z - 45) < 2.4), WH)
+    r, a = np.hypot(x - 10.5, Z - 45), np.arctan2(Z - 45, x - 10.5)             # a broken wheel, on both
+    mark = HO if c == RU else WH
+    m.fill(on & (np.abs(r - 4.6) < 0.9) & (np.floor(a * 4 / np.pi) % 4 != 1), mark)
+    m.fill(on & (r < 1.6), mark)
+    m.fill(on & (noise3(m.g.shape, 3, 5) > 0.78) & (x > 13), 0)
     m.soft = False
     return m
 
@@ -414,7 +410,7 @@ def gate():
 PARTS = {"hips": hips, "head": head, "pad": pad, "arm": arm, "fore": fore, "fist": fist, "thigh": thigh, "shin": shin, "foot": foot,
          "tail_r": lambda: tail(CR, CR2), "tail_l": lambda: tail(WH, BL), "tail_r_end": lambda: tail(CR, CR2, True), "tail_l_end": lambda: tail(WH, BL, True),
          "arm_red": lambda: sleeve(CR, CR2), "arm_blue": lambda: sleeve(BL, "vk_navy"), "pad_red": lambda: cape(CR, CR2), "pad_blue": lambda: cape(BL, "vk_navy"),
-         "motor": motor, "plates": plates, "saw": saw, "heap": heap, "heap_x": heap_x, "pole_r": lambda: pole(RU, RU2), "pole_l": lambda: pole(WH, BL), "seat": seat, "gate": gate}
+         "motor": motor, "plates": plates, "saw": saw, "heap": heap, "heap_x": heap_x, "pole_r": lambda: pole(RU, RU2), "pole_l": lambda: pole(BL, "vk_navy"), "seat": seat, "gate": gate}
 for _k in range(4):
     PARTS["torso_%d" % _k] = lambda k=_k: torso(k)
 for _k in range(2):

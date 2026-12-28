@@ -171,7 +171,7 @@ func setup() -> Vector2:
 	var r: Rect2 = d.box
 	var c := r.get_center()
 	for f in [Vector2(-0.22, -0.14), Vector2(0.22, -0.18), Vector2(-0.26, 0.24), Vector2(0.24, 0.22), Vector2(0.0, 0.02), Vector2(-0.40, 0.02), Vector2(0.40, 0.04)]:
-		var p: Vector2 = c + r.size * f + Vector2(rnd(-12, 12), rnd(-8, 8))
+		var p: Vector2 = c + r.size * f
 		if room_for(p, 70.0):
 			block(p, Vector2(46, 24), "vx_rm_heap", "vx_rm_heap_x", PI * (blocks.size() % 2))
 	var seat := Vector2(c.x, r.position.y + 30.0)

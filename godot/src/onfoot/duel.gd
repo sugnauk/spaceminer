@@ -64,9 +64,9 @@ const MOVESETS := {"tinman": "res://src/onfoot/duels/tinman.gd", "ivy": "res://s
 ## Rooms these bosses need, in tiles (site_layout.gd; on a planet lair_gen.gd,
 ## in the war base warbase_raid.gd). Holt and Kell have theirs already: they
 ## are no contracts, vault_raid.gd and dock_raid.gd put them on (stage()).
-const ARENAS := {"tinman": Vector2i(20, 13), "ivy": Vector2i(20, 13), "dax": Vector2i(22, 13), "keeper": Vector2i(20, 14),
-	"vale": Vector2i(20, 13), "greenwing": Vector2i(21, 14), "marshal": Vector2i(22, 14), "king": Vector2i(22, 15),
-	"malo": Vector2i(21, 14), "vesna": Vector2i(22, 14), "thorn": Vector2i(21, 14), "warden": Vector2i(22, 14),
+const ARENAS := {"tinman": Vector2i(22, 13), "ivy": Vector2i(22, 13), "dax": Vector2i(22, 13), "keeper": Vector2i(22, 14),
+	"vale": Vector2i(22, 13), "greenwing": Vector2i(21, 14), "marshal": Vector2i(22, 14), "king": Vector2i(22, 15),
+	"malo": Vector2i(22, 14), "vesna": Vector2i(22, 14), "thorn": Vector2i(22, 14), "warden": Vector2i(22, 14),
 	"doukas": Vector2i(26, 16)}      # (canyon_gen.gd: on a cliff top)
 
 const CUTS := [0.66, 0.33]       # share of health where a new phase starts
@@ -95,6 +95,7 @@ const NEAR := 38.0               # a lunge stops this short of you
 const GOLD := Color("#ffd27a")
 const NAP_T := 4.0               # s it takes one you found asleep to be a danger
 const PROVOKE := 12               # hits on his plate and he won't wait for his guards
+const Place := preload("res://src/onfoot/duel_place.gd")
 const FONT := preload("res://assets/fonts/Rajdhani-Bold.ttf")
 
 var s
@@ -139,6 +140,7 @@ var aims: Array = []             # this phase's targets: {k, x: its row, hp, lef
 var far_t := 0.0                 # s you have kept well away
 var scars: Array = []            # where blows went: {pts, t, bits: [[p, size, from]], tone}
 var staggers := 0
+var place = null                 # what the room looks like (duel_place.gd), for the outlaws
 
 func _init(scene):
 	s = scene
@@ -209,6 +211,7 @@ func stage(k: String, who: Dictionary, room: Rect2):
 	learn = book.has("TARGETS")
 	box = room
 	at = b.setup()
+	place = Place.new(self, up) if Place.has(k) else null
 	e.p = at
 	e.duel = true
 	e.r = b.WIDE
@@ -280,6 +283,8 @@ func step(dt: float):
 	for a in aims:
 		a.lit = float(a.lit) + dt
 	b.step(dt)
+	if place != null:
+		place.step(dt)
 	_shove()
 
 ## How loud the music is: it has somewhere to go.
@@ -392,6 +397,8 @@ func _again():
 	last_seq = ""
 	scars = []
 	b.reset()
+	if place != null:
+		place.reset()
 	_ways()
 	s.cam = s.player.p
 	begin("intro")
@@ -754,6 +761,8 @@ func shot(q: Dictionary, np: Vector2) -> bool:
 	return b.has_method("touched") and b.touched(q, np)
 
 func burst(p: Vector2, r: float, dmg: float):
+	if place != null:
+		place.blown(p, r)
 	if not learn or ph != "fight":
 		return
 	for a in showing():
@@ -808,6 +817,16 @@ func scar_line(p: Vector2, a: float, far: float, w: float):
 ## inside, thrown out from c, over cracks that run as far as it did.
 ## hollow: only its edge (the ground inside was safe).
 func scar(pts: PackedVector2Array, c: Vector2, hollow := false):
+	if place != null and not hollow:
+		var wide := 0.0
+		for x in pts:
+			wide += x.distance_to(c) / pts.size()
+		if pts.size() == 4:            # a line: all along it
+			var ends := [(pts[0] + pts[3]) * 0.5, (pts[1] + pts[2]) * 0.5]
+			for i in range(9):
+				place.blown(ends[0].lerp(ends[1], i / 8.0), maxf(pts[0].distance_to(pts[3]) * 0.6, 10.0))
+		else:
+			place.blown(c, wide * 1.1)
 	if not learn:
 		return
 	var out: Array = []
@@ -1035,11 +1054,15 @@ func draw(v):
 			else:                      # out in the open there is nothing to drop from: up out of the ground
 				v.put_limb(b.gate, Vector3(q.p.x, q.p.y, (k - 1.0) * 48.0), Basis(Vector3(0, 0, 1), q.a), Vector3.ZERO, 1.0, 0.0, (q.p as Vector2).y + 2.0, 0.0)
 	v.up = 0.0
+	if place != null:
+		place.draw(v)
 
 ## Marks on the floor under what is coming, and round what to shoot.
 func draw_fx(ci: CanvasItem, tan_v: float):
 	if b == null:
 		return
+	if place != null:
+		place.light(s.vox)
 	ci.draw_set_transform(Vector2(0, -up * tan_v))
 	if learn:
 		_draw_scars(ci)

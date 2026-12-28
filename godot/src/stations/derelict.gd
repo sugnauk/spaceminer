@@ -413,6 +413,9 @@ func setup(game, o := {}):
 	g.casting.hand_kit(mission)
 	acts.preload_models()
 	sdepth = SiteDepth.new(self)
+	if duel.place != null:             # its picture has all this in it
+		props = duel.place.clear(props)
+		statics = duel.place.clear(statics)
 	if plan.has("calm_r"):             # and nobody inside what was set down after them
 		for e in enemies:
 			if str(e.get("role", "")) != "turret" and blocked(e.p, 8.0):

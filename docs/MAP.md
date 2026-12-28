@@ -191,6 +191,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `companions`
 - `mech` (the Burro mech, part by part)
 - `boss_kit` + `boss_ivy` + `boss_dax` + `boss_keeper` + `boss_vale` + `boss_green` + `boss_marshal` + `boss_king` + `boss_vesna` + `boss_malo` + `boss_thorn` + `boss_warden` + `boss_holt` + `boss_kell` (boss fights: Ivy Sorrow, Dax Hollow, the Gravekeeper, Orrin Vale, Greenwing, the Glass Marshal, the Crownless King, Vesna Kroll, Two-Coat Malo, Thornmother, the Brood Warden, Admiral Holt and Forgemistress Kell in loose parts, and what stands in their arenas)
+- `lairs/` (the rooms eight outlaws are fought in, a script each on `lairs/kit.py`: `python ivy.py` bakes `assets/places/duel_ivy.*`; `bits.py` what flies up from their floors)
 - `boss_tinman` (the Tinman's boss fight: him in loose parts, his smelter's furnace, pillars, slag, shutters)
 - `actions` (on-foot action poses, falls, hand tools and effects)
 - `suits` + `stealth` + `stealth_gear` + `stealth_fighters` (the stealth suits: base, the big pieces of each, the human fighters)
@@ -529,6 +530,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - cast (the stories' own people: `key_of(name)`, how they look in person, in a fight and in pictures; portraits in `assets/cast`)
 - bosses (named outlaws who wear a rare set and hold a named gun: contracts, drops, what shops may not sell)
 - ringleaders → `g.leaders` (the mini bosses of ordinary bounties: tricks and loot tables)
+- duel_place → `duel.place` (the baked rooms of eight outlaws: what hides whom, what is trodden down, helmets that rock, rings on water)
 - duel → `scene.duel` + `duels/` (bosses you have to learn: three phases, sequences of moves, gold targets and staggers, dust where a blow landed, dodging, three tries; one file per boss: tinman + tinman_body, ivy, dax, keeper, vale, greenwing, marshal, king, vesna, malo, thorn, warden, holt (she is the last fight of `vault_raid`, not a contract), kell (the same in `dock_raid`); all but the first stand on fighter (poses, feet, cloth, breakable cover, marks and rings on the floor) and body (the rig))
 - cloth (capes and coat tails that swing as people move)
 - carry (where packs, slung guns and the pistol go so nothing clips)

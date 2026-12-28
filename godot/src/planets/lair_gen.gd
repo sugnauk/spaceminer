@@ -13,6 +13,7 @@ extends RefCounted
 
 const Gen := preload("res://src/planets/surface_gen.gd")
 const Duel := preload("res://src/onfoot/duel.gd")
+const DuelPlace := preload("res://src/onfoot/duel_place.gd")
 const T := 24.0
 const TOP := 14                  # the arena's first row
 const LEVEL := 3
@@ -36,6 +37,12 @@ const LAIRS := {
 			["vx_tt_trophy", -4, 0, Vector2(18, 12), true], ["vx_tt_trophy", 5, 0, Vector2(18, 12), true], ["vx_dn_bones_0", -2, 4, Vector2.ZERO, false], ["vx_dn_bones_1", 9, 1, Vector2.ZERO, false], ["vx_dn_bones_2", -13, 0, Vector2.ZERO, false],
 			["vx_tt_briar", 13, 5, Vector2(40, 24), true]]}}
 
+## The light those pictures were made in (art/voxel/pipeline/lairs): where from, its colour, what fills the shadows.
+const SUNS := {
+	"malo": [Vector3(-0.75, -0.2, 0.6), Color(1.0, 0.72, 0.55), Color(0.34, 0.32, 0.38), Color(0.30, 0.26, 0.28)],
+	"vesna": [Vector3(-0.6, -0.35, 0.65), Color(0.70, 0.82, 1.0), Color(0.26, 0.30, 0.42), Color(0.24, 0.27, 0.36)],
+	"thorn": [Vector3(-0.4, -0.35, 0.8), Color(0.74, 0.88, 1.0), Color(0.27, 0.29, 0.37), Color(0.24, 0.27, 0.32)]}
+
 static func plan(m: Dictionary, site: Dictionary):
 	var cx: int = Gen.W / 2
 	m.lair = str(site.lair)
@@ -46,6 +53,8 @@ static func plan(m: Dictionary, site: Dictionary):
 	Gen._stamp(m, Rect2i(cx - 20, TOP - 2, 40, m.camp.end.y - TOP + 2), LEVEL, Gen.SURF_GROUND)
 	Gen._landing_patch(m, Rect2i(cx - 12, 66, 24, 22), 1)
 	m.bare = [(m.arena as Rect2i).grow(1), m.camp]       # no pools, crags or trees
+	if DuelPlace.has(m.lair):
+		m.bare[0] = (m.arena as Rect2i).grow_individual(6, 10, 6, 3)      # nor on its picture
 
 static func content(m: Dictionary, rng: RandomNumberGenerator):
 	var d: Dictionary = LAIRS[m.lair]
@@ -88,6 +97,8 @@ static func _walls(m: Dictionary, d: Dictionary, rng: RandomNumberGenerator):
 	m.solids.append(Rect2(Vector2(a.end.x, a.position.y), Vector2(T, a.size.y + T)))
 	m.solids.append(Rect2(Vector2(a.position.x, a.end.y), Vector2(gx0 - a.position.x, T)))
 	m.solids.append(Rect2(Vector2(gx1, a.end.y), Vector2(a.end.x - gx1, T)))
+	if DuelPlace.has(str(m.lair)):         # its picture has the walls in it
+		return
 	var put := func(p: Vector2, ang: float):
 		Gen._prop(m, str(d.wall[rng.randi() % d.wall.size()]), p, ang)
 	_row(a.position.x - T, a.end.x + T, func(x): put.call(Vector2(x, a.position.y - T * 0.5), 0.0))
@@ -109,3 +120,7 @@ static func look(lk: Dictionary):
 	lk.fill_col = (lk.fill_col as Color).lerp(Color(0.2, 0.22, 0.3), 0.6)
 	lk.lamp_k = maxf(1.1, float(lk.get("lamp_k", 1.1)))
 	lk.lamp_r = maxf(190.0, float(lk.get("lamp_r", 190.0)))
+
+## Where the place is a picture (duel_place.gd), people in it are lit as that is.
+static func lit(lk: Dictionary, of: String) -> Dictionary:
+	return lk if not DuelPlace.has(of) or not SUNS.has(of) else lk.merged({"sun_dir": SUNS[of][0], "sun_col": SUNS[of][1], "sun_power": 0.95, "amb_col": SUNS[of][2], "fill_col": SUNS[of][3]}, true)

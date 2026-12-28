@@ -16,6 +16,8 @@ func _init(tests):
 	t = tests
 	g = tests.g
 
+const PLACES := ["dax", "vesna", "malo", "thorn", "ivy", "vale", "tinman", "keeper"]      # rooms with a picture of their own (duel_place.gd)
+
 func suites() -> Array:
 	return [test_duel_tables, test_duel_arena, test_duel_start, test_duel_plate, test_duel_dodge, test_duel_moves, test_duel_phases, test_duel_tries, test_duel_win,
 		test_duel_rules, test_duel_scars, test_duel_furnace, test_duel_ivy, test_duel_dax, test_duel_keeper,
@@ -348,6 +350,9 @@ func _ground(key: String):
 		ok(_walkable(room.exit_p, d.box.get_center()), "%s, seed %d: you can walk in" % [key, sd])
 		ok(not room.blocked(d.at, 10.0) and d.b.blocks.size() >= 3, "%s, seed %d: room to stand, and things to stand behind" % [key, sd])
 		ok(room.power.is_empty() or not room.power.vac.keys().any(func(q): return d.box.has_point((Vector2(q) + Vector2(0.5, 0.5)) * room.T)), "%s, seed %d: and air to breathe" % [key, sd])
+		if key in PLACES:
+			var over: bool = d.place.box.size / room.T == Vector2(Duel.ARENAS[key]) and d.place.shows(Vector2i(d.box.get_center() / room.T))
+			ok(over and not d.gates.any(func(q): return d.place.shows(Vector2i(q.p / room.T))), "%s, seed %d: the place lies over its floor, and not over the way in" % [key, sd])
 		if sd != 22:
 			leave()
 
