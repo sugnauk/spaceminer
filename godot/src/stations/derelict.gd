@@ -53,6 +53,7 @@ const SuitHud := preload("res://src/ui/suit_hud.gd")
 const SiteLayout := preload("res://src/stations/site_layout.gd")
 const LineDead := preload("res://src/stations/line_dead.gd")
 const SiteFurnish := preload("res://src/stations/site_furnish.gd")
+const BigRows := preload("res://src/stations/big_rows.gd")
 const SiteRun := preload("res://src/stations/site_run.gd")
 const SiteTwist := preload("res://src/stations/site_twist.gd")
 const SitePower := preload("res://src/stations/site_power.gd")
@@ -83,6 +84,10 @@ const Rolls := preload("res://src/onfoot/rolls.gd")
 const Tackle := preload("res://src/onfoot/tackle.gd")
 const QuickLoad := preload("res://src/onfoot/quick_load.gd")
 const SiteDoors := preload("res://src/stations/site_doors.gd")
+const Vault := preload("res://src/onfoot/vault.gd")
+const Tuck := preload("res://src/onfoot/tuck.gd")
+const SiteRides := preload("res://src/stations/site_rides.gd")
+const SiteGlass := preload("res://src/stations/site_glass.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const ArcPairs := preload("res://src/onfoot/arc_pairs.gd")
 const Powers := preload("res://src/onfoot/powers.gd")
@@ -229,6 +234,7 @@ var start_room := 0
 var goal_room := 0
 var solids: Array = []          # Rect2 (props that block movement and shots)
 var covers: Array = []          # Rect2 (cover: blocks movement, halves damage)
+var rows: Array = []                # the low cover along the ways, [box, prop] (site_furnish.gd rows())
 var statics: Array = []
 var props: Array = []
 var lamps: Array = []
@@ -295,6 +301,10 @@ var rolls = Rolls.new(self)          # the slide: how far, how safe, what a clos
 var tackles = Tackle.new(self)      # who a slide knocks down (tackle.gd)
 var loader = QuickLoad.new(self)     # reload again at the right moment (quick_load.gd)
 var doorways = SiteDoors.new(self)   # doors you push open or kick in (site_doors.gd)
+var vaults = Vault.new(self)         # over low things without stopping (vault.gd)
+var tuck = Tuck.new(self)            # tucked in behind cover (tuck.gd)
+var rides = SiteRides.new(self)      # a factory's belts, a mine's carts: cover that moves (site_rides.gd)
+var glass = SiteGlass.new(self)      # the panes on office desks (site_glass.gd)
 var duel = Duel.new(self)            # a boss you have to learn (duel.gd)
 var gfx = GunFx.new(self)   # each gun's own blast, round, hit and handling (gun_fx.gd)
 var tricks = GunTricks.new(self)   # what each gun of yours can do (gun_tricks.gd)
@@ -379,6 +389,8 @@ func setup(game, o := {}):
 		generate_ship()
 	else:
 		generate()
+		SiteFurnish.rows(self)
+		BigRows.lay(self)
 		SiteFurnish.open_up(self)
 	SiteBeam.setup(self)
 	SitePower.setup(self)
@@ -405,6 +417,7 @@ func setup(game, o := {}):
 		for e in enemies:
 			if str(e.get("role", "")) != "turret" and blocked(e.p, 8.0):
 				e.p = clear_spot(e.p)
+	rides.settle()
 	relight()
 	floor_layer = make_floor()
 	floor_layer.calm = true
@@ -518,7 +531,13 @@ func generate():
 ## pipeline/prison.py) instead of station plating: rock floors and faces,
 ## ore carts for cover, a floodlight in the old diggings.
 func cave_reskin():
+	var digs := Rect2()                       # where carts run on rails: none stand about beside them
+	if not rides.tracks.is_empty():
+		var dr: Rect2i = rooms[SiteFurnish.tram_room(self)]
+		digs = Rect2(Vector2(dr.position) * T, Vector2(dr.size) * T).grow(T * 4.0)
 	for st in statics:
+		if st[0] == "vx_vr_rail":
+			continue
 		var key := Vector2i((st[1] as Vector2) / T)
 		st[0] = Vary.tile("vx_pr_rock_floor", key.x, key.y)
 	for pr in props:
@@ -532,7 +551,7 @@ func cave_reskin():
 		elif nm == "vx_int_hull_ns":
 			pr[0] = "vx_pr_rock_side"
 		elif nm == "vx_int_cover_cases":
-			pr[0] = "vx_pr_ore_cart"
+			pr[0] = "vx_pr_ore_cart" if not digs.has_point(p) else "vx_int_low_cave_1"
 		elif nm == "vx_pr_floodlight":
 			lamps.append(p)
 
@@ -1050,6 +1069,7 @@ func _process(dt: float):
 	SiteStealth.step(self, dt)
 	if not duel.shut_in():
 		SiteBunker.step(self, dt)
+	rides.step(dt)
 	SiteBreach.step(self, dt)
 	DeadShip.step(self, dt)
 	SiteFinale.step(self, dt)
@@ -1191,7 +1211,11 @@ func step_player(dt: float):
 	# still moving.
 	var dir: Vector2 = Gait.ease_move(player, raw, dt)
 	player.stick_aim = stick.length() > 0.2
-	if rolls.busy():
+	if vaults.going():
+		p = vaults.move(dt)
+	elif tuck.on:
+		p = tuck.move(p, raw, dt)
+	elif rolls.busy():
 		p = rolls.move(p, dt)
 		# as below: with no aim of your own, you aim the way you go
 		if bot == null and (g.controls.device == "pad" or g.touch) and stick.length() <= 0.2:
@@ -1214,6 +1238,8 @@ func step_player(dt: float):
 			if gs.has("slow") and t - float(player.get("last_shot", -99.0)) < 0.3:
 				sp *= float(gs.slow)
 			var step: Vector2 = dir * sp * dt
+			if bot == null and vaults.run(raw):
+				step = Vector2.ZERO
 			p = move(p, step, 7.0)
 			player.walk = float(player.walk) + step.length()
 			# on a pad or touch with the aim stick at rest, you aim where you walk
@@ -1353,6 +1379,8 @@ func player_pose() -> String:
 	return "idle" if hold == "" else hold
 
 func player_bob(pose: String) -> float:
+	if vaults.going():
+		return vaults.lift()
 	if rolls.jointed() and (pose.begins_with("act:load") or not pose.begins_with("act:")):
 		return 0.0
 	if rolls.busy():
@@ -1439,9 +1467,13 @@ func roll():
 		return
 	if SiteOffer.laden(self):
 		return
+	var dir: Vector2 = g.controls.move_vector() if bot == null or not quick_rolls() else bot.move_dir
+	if bot == null and vaults.press(dir):
+		tuck.leave()
+		return
 	if not rolls.at_ease() and not spend_dodge(g.personal.ROLL_STAMINA):
 		return
-	var dir: Vector2 = g.controls.move_vector() if bot == null or not quick_rolls() else bot.move_dir
+	tuck.leave()
 	rolls.begin(dir.normalized() if dir.length() > 0.1 else aim)
 
 ## Reload from your spare magazines (shops stage 2): the gun is topped up
@@ -1547,6 +1579,8 @@ func step_gun(gs: Dictionary, dt: float):
 ## rounds burst_gap apart then waits; the LMG spins up from rate0 to rate
 ## over spin_t of held fire; a charge gun's capacitor fills between shots.
 func fire() -> bool:
+	if vaults.going():
+		return false                       # one hand is on the crate
 	if pair.out:
 		return not rolls.busy() and pair.attack()
 	if might.busy():
@@ -1801,6 +1835,7 @@ func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.d
 	for k in range(10):
 		sparks.append({"p": p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, r * 0.7), "t": rng.randf_range(0.3, 0.6), "col": Color(1.0, rng.randf_range(0.4, 0.8), 0.2)})
 	g.audio.play("explode", Vector2.ZERO, -3.0)
+	glass.blast(p, r)
 	if player.p.distance_to(p) < 260.0:
 		shake = maxf(shake, 1.0 - player.p.distance_to(p) / 300.0)
 	for e in enemies:
@@ -1900,7 +1935,7 @@ func melee() -> bool:
 
 func shake_offset() -> Vector2:
 	if shake <= 0.0:
-		return feel.offset()
+		return feel.offset() + rolls.motion.jolt(g)
 	return feel.offset() + Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * 7.0 * shake * shake
 
 func alert_near(p: Vector2, r: float, room := -1):
@@ -2640,7 +2675,7 @@ func step_bullets(dt: float):
 				b.life = -1.0
 				b.p = np
 				continue
-			if thrown.stops(b, np) or pair.stops(b, np):
+			if thrown.stops(b, np) or pair.stops(b, np) or tuck.stops(b, np) or glass.stops(b, np):
 				b.life = -1.0
 				b.p = np
 				continue
@@ -3168,6 +3203,8 @@ func update_near():
 			else:
 				prompt = g.controls.prompt("interact") + " Tag %d %s for your loader robots" % [mini(int(cg.n), tag_room(cg)) if cg.has("stash") else int(cg.n), nm]
 			return
+	if rides.near():
+		return
 	SiteOffer.last(self)
 
 func interact():
@@ -3218,6 +3255,8 @@ func interact():
 			SiteStealth.use(self, near.term)
 		"breach", "bk_locker", "bk_relay":
 			SiteBunker.use(self, near)
+		"belts", "cart":
+			rides.use(near)
 		"life":
 			life.use(near)
 		"fin_take":
@@ -3499,6 +3538,7 @@ func build_ship_nav():
 				walk_astar.set_point_solid(Vector2i(x, y), true)
 	_nav_mark(astar, solids, 0.0)
 	_nav_mark(walk_astar, solids + covers, 4.0)
+	_nav_mark(walk_astar, rows.map(func(q): return q[0]), 7.0)      # out in the open: nobody has to brush past those
 
 func _nav_mark(a: AStarGrid2D, rects: Array, grow: float):
 	var n := nav_size()
@@ -4334,6 +4374,7 @@ func draw_room(v):
 	SiteStealth.draw(self, v)
 	doorways.draw(v)
 	SiteBunker.draw(self, v)
+	rides.draw(v)
 	SiteOffer.draw(self, v)
 	if life is SiteLife:
 		life.draw_place(v)
@@ -4360,7 +4401,7 @@ func draw_room(v):
 		var pose := player_pose()
 		var lift := deck_z + player_bob(pose)
 		rolls.draw(v)
-		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, player_look(), feel.your_kick(), acts.spin(), rolls.joints(pose))
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, vaults.order(player.p.y) + 0.1, pose, player_look(), feel.your_kick(), acts.spin(), acts.joints(pose))
 	else:
 		g.personal.draw(v, player.p, float(player.face), deck_z, player.p.y + 0.1, "act:work1:kneel", player_look())
 	pair.draw(v)

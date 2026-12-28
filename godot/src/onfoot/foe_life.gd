@@ -80,6 +80,24 @@ func nook(k: String, p: Vector2, seats: Array) -> Dictionary:
 	nooks.append(n)
 	return n
 
+## Two behind the door of each walled yard (planets/ground_rows.gd), passing the time.
+func yards():
+	for y in s.map.get("yards", []):
+		var by: Array = y["in"]
+		var mid: Vector2 = (by[0] + by[1]) * 0.5
+		var way: float = ((by[1] as Vector2) - by[0]).angle()
+		var n := nook("yard", mid, [[by[0] - mid, way, "talk"], [by[1] - mid, way + PI, "talk"]])
+		n.p = (y.r as Rect2).get_center()
+		n.half = (y.r as Rect2).size * 0.5
+
+## The two the map put in each yard are the ones who pass the time there. Nobody chats alone.
+func mind_yards():
+	for n in nooks.filter(func(q): return str(q.k) == "yard"):
+		var there: Array = s.enemies.filter(func(e): return not e.dead and not e.has("life") and fits(e) and Rect2(n.p - n.half, n.half * 2.0).has_point(e.p))
+		if there.size() >= n.seats.size():
+			for i in range(n.seats.size()):
+				settle(there[i], n.seats[i])
+
 ## Can this one take part? Heavies, snipers and the clever ones stay on guard.
 func fits(e: Dictionary) -> bool:
 	for k in [s.brood, s.robots, s.wreckers, s.company]:

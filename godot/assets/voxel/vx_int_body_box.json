@@ -1,11 +1,12 @@
 {
  "name": "vx_int_body_box",
  "voxel": 1.5,
- "w": 18,
- "h": 12,
+ "w": 34,
+ "h": 22,
  "pad": 1,
- "depth": 9,
+ "depth": 19,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

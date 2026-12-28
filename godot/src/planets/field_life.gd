@@ -131,6 +131,7 @@ func _nook(k: String, want: Vector2, half: Vector2, seats: Array) -> Dictionary:
 	return n
 
 func _lay_out():
+	yards()
 	var hot: Array = s.map.get("fires", []).duplicate()
 	hot.sort_custom(func(a, b): return a.distance_to(c0) < b.distance_to(c0))
 	hot = hot.filter(func(p): return not s.map.get("survivors", []).any(func(q): return p.distance_to(q) < HIDE_R))
@@ -249,7 +250,8 @@ func _able(e: Dictionary) -> bool:
 	return not e.dead and str(e.state) == "patrol" and fits(e)
 
 func _people():
-	var guards: Array = s.enemies.filter(_able)
+	mind_yards()
+	var guards: Array = s.enemies.filter(func(e): return _able(e) and not e.has("life"))
 	var spare: Array = []
 	for i in range(EXTRA):
 		var e: Dictionary = s.spawn_enemy(c0, 0, "")

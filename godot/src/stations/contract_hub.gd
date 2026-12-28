@@ -10,6 +10,7 @@ extends RefCounted
 ## The people here are its own (they are not station_crowd.gd's), drawn by
 ## folk.gd or, in armour, from the armour sets (suits.gd).
 
+const Routines := preload("res://src/stations/routines.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Personal := preload("res://src/onfoot/personal.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
@@ -39,7 +40,9 @@ func build(z: int, items: Array):
 	var fz: float = room.shop_z(z)
 	var slot: int = room.ZONE_SLOT + int(room.Items.ZONES[z].sector)
 	var r: Rect2 = room.shop_rect(z)
-	var at := func(lx: float, ly: float) -> Vector2: return r.position + Vector2(lx, ly) * room.T
+	# with more room, what stands on the floor moves out from the wall together
+	var out := Vector2(room.shop_size(z) - Vector2i(room.SHOP_W, room.SHOP_D)) * 0.5
+	var at := func(lx: float, ly: float) -> Vector2: return r.position + Vector2(lx + out.x, ly if ly < 2.0 else ly + out.y) * room.T
 	var prop := func(nm: String, lx: float, ly: float, solid: Vector2):
 		var p: Vector2 = at.call(lx, ly)
 		room.add_prop("vx_ch_" + nm, p, slot, 0.0, solid, fz, p.y)
@@ -95,7 +98,9 @@ func build(z: int, items: Array):
 ## the tall tables, and muscle by the wall.
 func back_room(z: int):
 	var r: Rect2 = room.shop_rect(z)
-	var at := func(lx: float, ly: float) -> Vector2: return r.position + Vector2(lx, ly) * room.T
+	# with more room, what stands on the floor moves out from the wall together
+	var out := Vector2(room.shop_size(z) - Vector2i(room.SHOP_W, room.SHOP_D)) * 0.5
+	var at := func(lx: float, ly: float) -> Vector2: return r.position + Vector2(lx + out.x, ly if ly < 2.0 else ly + out.y) * room.T
 	for lx in [1.45, 6.55]:
 		var p: Vector2 = at.call(lx, 2.75)
 		room.add_prop("vx_ch_stand", p, room.ZONE_SLOT + int(room.Items.ZONES[z].sector), 0.0, Vector2(20, 16), room.shop_z(z), p.y)
@@ -141,7 +146,7 @@ func draw(v):
 	for n in people:
 		var p: Vector2 = n.p
 		var lift: float = room.floor_z(p)
-		if not room.visible_at(p, 40.0, lift):
+		if not room.visible_at(p, 40.0, lift) or n.has("zone") and _shut(int(n.zone)):
 			continue
 		var you: Vector2 = room.player.p
 		var near := p.distance_to(you) < 46.0
@@ -159,6 +164,10 @@ func draw(v):
 	for l in lights:
 		if room.visible_at(l[0], 60.0):
 			v.add_light(l[0], room.floor_z(l[0]) + float(l[1]), l[2], l[3], float(l[4]) * (0.94 + 0.06 * sin(t * 9.0 + l[0].x)))
+
+## Nobody works on in a shop that is shut for the night.
+func _shut(z: int) -> bool:
+	return room.day != null and room.day.has_method("hour") and Routines.duty(str(room.Items.ZONES[z].id), room.day.hour()) == -1
 
 func _draw_suit(v, n: Dictionary, lift: float, turn: float):
 	var p: Vector2 = n.p

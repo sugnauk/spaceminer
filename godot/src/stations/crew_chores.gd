@@ -7,7 +7,8 @@ extends RefCounted
 ## A chore is a few stops one after the other: places like crew_life.gd's own,
 ## with what the arms do there and on the way (`arms`, `hold`). give() hands one
 ## out, next() is where it goes on, pose() how they look at it. Poses:
-## art/voxel/pipeline/folk.py CHORES.
+## art/voxel/pipeline/folk.py CHORES. At home there are your cat and dog to
+## stroke, feed and play with as well (pet_crew.gd, which answers for those).
 
 const Look := preload("res://src/onfoot/crew_look.gd")
 const Energy := preload("res://src/art/energy.gd")
@@ -29,6 +30,7 @@ const SAY := {
 	"stock": ["Coming through. Dinner's in here somewhere.", "Heavy one, this."]}
 
 var life
+var friends = null               # pet_crew.gd, where you keep animals
 
 func _init(l):
 	life = l
@@ -56,6 +58,11 @@ func give(b: Dictionary, kind := "") -> bool:
 				for x in b.c.traits:
 					if FOR.get(x, "") == k:
 						l.append_array([k, k, k])
+		if friends != null and friends.life != null:
+			for k in friends.KINDS:
+				if not friends.stops(b, k).is_empty():
+					for i in range(friends.weight(b)):
+						l.append(k)
 		if l.is_empty():
 			return false
 		kind = l[life.rng.randi() % l.size()]
@@ -74,11 +81,18 @@ func next(b: Dictionary) -> bool:
 	b.chore.n += 1
 	return true
 
+func about_pets(kind: String) -> bool:
+	return friends != null and friends.life != null and kind in friends.KINDS
+
 func stay(b: Dictionary) -> float:
+	if about_pets(b.chore.kind):
+		return friends.stay(b.chore.kind)
 	var r: Array = STAY[b.chore.kind]
 	return life.rng.randf_range(r[0], r[1])
 
 func stops(b: Dictionary, kind: String) -> Array:
+	if about_pets(kind):
+		return friends.stops(b, kind)
 	match kind:
 		"sweep":
 			return _patches(b)
@@ -140,6 +154,8 @@ func plants() -> Array:
 func pose(b: Dictionary, t: float) -> Dictionary:
 	var k := str(b.chore.kind)
 	var on := bool(b.moving)
+	if about_pets(k):
+		return friends.pose(b, t)
 	match k:
 		"sweep":
 			return {"arms": "sweep0" if on else "sweep%d" % (int(t * 1.6) % 2)}

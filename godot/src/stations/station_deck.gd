@@ -107,7 +107,7 @@ static func chart(shape_: String, dock: int, closed: Array, kit_ := "", homes_ :
 	var shops := {}
 	for id in pl.shops:
 		if not closed.has(id):
-			shops[id] = [0, int(pl.shops[id][0]), int(pl.shops[id][1])]
+			shops[id] = [0, int(pl.shops[id][0]), int(pl.shops[id][1])] + pl.shops[id].slice(3)
 	var c := Vector2(pl.tower[0], pl.tower[1])
 	var rooms: Array = [{"r": Rect2(c - Vector2(5, 5), Vector2(10, 10)), "name": "Tower hall", "sub": "Contract board"}]
 	for m in pl.marks:
@@ -152,7 +152,7 @@ func make_plan() -> Dictionary:
 	for id in plan.shops:
 		var s: Array = plan.shops[id]
 		if style_open(str(id)):
-			shops[id] = [0, int(s[0]), int(s[1])]
+			shops[id] = [0, int(s[0]), int(s[1])] + s.slice(3)
 	return {"floors": [{"id": "deck", "name": str(rs.name) if rs.has("name") else "CONCOURSE", "lv": 1, "crowd": 118, "sub": "Shops · trams · docks", "grid": gr}],
 		"shops": shops, "lifts": _ways_out(gr), "outside": {}}
 
@@ -298,7 +298,9 @@ func _lift_fits(q: Vector2, gr, tight := false) -> bool:
 				return false
 			z = h
 	for id in plan.shops:
-		if Rect2(float(plan.shops[id][0]) - 1.0, float(plan.shops[id][1]) - 1.0, SHOP_W + 2.0, SHOP_D + 3.0).intersects(Rect2(q - Vector2(1.6, 1.7), Vector2(3.2, 4.0))):
+		var sh: Array = plan.shops[id]
+		var sz := Vector2(sh[3], sh[4]) if sh.size() > 4 else Vector2(SHOP_W, SHOP_D)      # before there is a deck to ask
+		if Rect2(float(sh[0]) - 1.0, float(sh[1]) - 1.0, sz.x + 2.0, sz.y + 3.0).intersects(Rect2(q - Vector2(1.6, 1.7), Vector2(3.2, 4.0))):
 			return false
 	var need := Rect2(q - Vector2(2.0, 1.8 if tight else 2.0), Vector2(4.0, 4.6 if tight else 5.4))      # and room to walk up to it
 	for r in plan.marks:
@@ -463,7 +465,7 @@ func _shell(z: int):
 	if Items.ZONES[z].row != "n":
 		return
 	var r := shop_rect(z)
-	for x in range(SHOP_W):
+	for x in range(shop_size(z).x):
 		add_prop(Vary.tile("vx_int_wall_back", int(r.position.x / T) + x, 3, 21), Vector2(r.position.x + (x + 0.5) * T, r.position.y - 4.5), HALL_SLOT, 0.0, Vector2.ZERO, WALK_Z)
 	solids.append(Rect2(r.position + Vector2(0, -BEHIND), Vector2(r.size.x, BEHIND)))
 
@@ -914,9 +916,11 @@ func place_at(p: Vector2) -> String:
 func _fill():
 	var gr = FLOORS[0].grid
 	var doors: Array = []           # shop fronts stay clear
+	var floors_: Array = []         # and their floors
 	for z in range(Items.ZONES.size()):
 		if zone_open(z):
 			doors.append(shop_front(z))
+			floors_.append(shop_rect(z).grow(8.0))
 	for y in range(1, gr.h - 1):
 		for x in range(1, gr.w - 1):
 			var k: String = gr.place(x, y)
@@ -940,7 +944,7 @@ func _fill():
 					wall = true
 			if not wall and Vary.cell_hash(x, y, 92) % 100 > 42:
 				continue
-			if blocked(p, 40.0) or doors.any(func(q): return p.distance_to(q) < 84.0):
+			if blocked(p, 40.0) or floors_.any(func(q): return q.has_point(p)) or doors.any(func(q): return p.distance_to(q) < 84.0):
 				continue
 			if doors.any(func(q): return absf(p.x - q.x) < 112.0 and p.y > q.y and p.y < q.y + 62.0):
 				continue              # nor on or before the shop's name in the floor
@@ -948,6 +952,34 @@ func _fill():
 			if kind == "tree" and doors.any(func(q): return absf(p.x - q.x) < 120.0 and p.y > q.y and p.y < q.y + 170.0):
 				continue              # a crown there would hide the shop
 			_thing(kind, p)
+	_beside_shops(gr, doors, floors_)
+
+## A shop with more floor took the place of what stood before it: one thing
+## goes back beside each, where there is room.
+const BESIDE := {"town": ["stall", "bench", "tree", "bench", "cart_food", "planter"], "dock": ["barrels", "cart", "rack", "cargo", "cases", "loader"]}
+
+func _beside_shops(gr, doors: Array, floors_: Array):
+	for z in range(Items.ZONES.size()):
+		if not zone_open(z) or big_store(z) or shop_size(z).x * shop_size(z).y <= SHOP_W * SHOP_D:
+			continue
+		var q := shop_front(z)
+		var out := 1.0 if str(Items.ZONES[z].row) == "n" else -1.0
+		var side := 1.0 if Vary.cell_hash(int(q.x), int(q.y), 94) % 2 else -1.0
+		var put := false
+		for dy in [40.0, 64.0, 88.0, 112.0]:
+			for dx in [124.0, 148.0, 172.0, 100.0]:
+				for s in [side, -side]:
+					var p := q + Vector2(dx * s, dy * out)
+					var c := _tiles(p).floor()
+					var k: String = gr.place(int(c.x), int(c.y))
+					if put or not SCATTER.has(k) or blocked(p, 30.0) or floors_.any(func(r): return r.has_point(p)) or doors.any(func(d): return p.distance_to(d) < 84.0 or absf(p.x - d.x) < 112.0 and p.y > d.y and p.y < d.y + 62.0):
+						continue
+					var set_: Array = BESIDE["dock" if k in ["d", "e"] else "town"]
+					var kind: String = set_[(z + int(opts.get("wi", 0))) % set_.size()]
+					if kind == "tree" and doors.any(func(d): return absf(p.x - d.x) < 120.0 and p.y > d.y and p.y < d.y + 170.0):
+						kind = "bench"
+					_thing(kind, p)
+					put = true
 
 ## Its own shops (local_shops.gd); the Swarm's have names of their own.
 func local_key() -> String:
@@ -1014,7 +1046,7 @@ func way_lines(p: Vector2) -> Array:
 	for z in range(Items.ZONES.size()):
 		if zone_open(z):
 			var s: Array = plan.shops[str(Items.ZONES[z].id)]
-			var q := Vector2(s[0] + SHOP_W * 0.5, s[1] + SHOP_D * 0.5)
+			var q := Vector2(s[0], s[1]) + Vector2(shop_size(z)) * 0.5
 			var k: String = FLOORS[0].grid.place(int(s[0]), int(s[1]))
 			if not seen.has(k):
 				seen[k] = true

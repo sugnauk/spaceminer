@@ -228,6 +228,14 @@ static func _fort(m: Dictionary, rng: RandomNumberGenerator):
 	for i in range(3):
 		Gen._prop(m, "vx_fo_tower", f.towers[i], 0.0, 1.0, Vector2(38, 34))
 		m.lamps.append((f.towers[i] as Vector2) + Vector2(0, 70))
+	for p in [f.door + Vector2(118, -6), c + Vector2(-210, -96), c + Vector2(224, -132)]:
+		m.crates.append({"p": p, "rare": p.distance_to(f.door) < 140.0})
+	# who walks where (surface.gd rooms: patrols keep to theirs)
+	var ct := Gen.tile_of(c)
+	m.rooms = [Rect2i(ct + Vector2i(-11, -3), Vector2i(20, 8)), Rect2i(ct + Vector2i(10, -5), Vector2i(12, 8)), Rect2i(ct + Vector2i(-23, -5), Vector2i(11, 8)),
+		Rect2i(Gen.tile_of(f.gate) + Vector2i(-5, -6), Vector2i(11, 10)), Rect2i(Gen.tile_of(f.cliff[1]) - Vector2i(3, 2), Vector2i(8, 6)), Rect2i(Gen.tile_of(f.mouth) + Vector2i(-5, 1), Vector2i(10, 6))]
+	m.boss_p = f.door + Vector2(0, 26)
+	Gen.ground_rows().early(m)               # walled yards inside, while there is room
 	# cover in the yard, thicker towards the middle
 	var put := [["vx_int_crates", Vector2(24, 16), 7], ["vx_int_clut_barrels", Vector2(22, 14), 5], ["vx_int_clut_sacks", Vector2(22, 14), 6], ["vx_st_barricade_0", Vector2(48, 13), 7], ["vx_fo_cart", Vector2(36, 18), 2],
 		["vx_ter_scrap_crate", Vector2(22, 18), 5]]
@@ -237,7 +245,7 @@ static func _fort(m: Dictionary, rng: RandomNumberGenerator):
 				var p := rim(m, rng.randf() * TAU, sqrt(rng.randf_range(0.03, 0.74)))
 				if p.distance_to(f.gate) < 150.0 or p.distance_to(f.breach) < 90.0 or p.distance_to(f.mine[-1]) < 90.0:
 					continue
-				if fg._room(m, p, e[1], 15.0) and not f.nests.any(func(q): return (q as Vector2).distance_to(p) < 54.0):
+				if fg._room(m, p, e[1], 15.0) and not m.keep_off.any(func(q): return (q as Rect2).has_point(p)) and not f.nests.any(func(q): return (q as Vector2).distance_to(p) < 54.0):
 					Gen._prop(m, str(e[0]), p, 0.0, 1.0, e[1], 0, true)
 					break
 	# ... and on the way up to the gate
@@ -259,13 +267,6 @@ static func _fort(m: Dictionary, rng: RandomNumberGenerator):
 		m.lamps.append((f[k] as Vector2) + Vector2(0, 60))
 	for q in [f.door + Vector2(0, 30), c + Vector2(-160, 110), c + Vector2(60, 90), f.gate + Vector2(0, -40), f.gate + Vector2(0, 60), f.mouth + Vector2(30, 40)]:
 		m.lamps.append(q)
-	for p in [f.door + Vector2(118, -6), c + Vector2(-210, -96), c + Vector2(224, -132)]:
-		m.crates.append({"p": p, "rare": p.distance_to(f.door) < 140.0})
-	# who walks where (surface.gd rooms: patrols keep to theirs)
-	var ct := Gen.tile_of(c)
-	m.rooms = [Rect2i(ct + Vector2i(-11, -3), Vector2i(20, 8)), Rect2i(ct + Vector2i(10, -5), Vector2i(12, 8)), Rect2i(ct + Vector2i(-23, -5), Vector2i(11, 8)),
-		Rect2i(Gen.tile_of(f.gate) + Vector2i(-5, -6), Vector2i(11, 10)), Rect2i(Gen.tile_of(f.cliff[1]) - Vector2i(3, 2), Vector2i(8, 6)), Rect2i(Gen.tile_of(f.mouth) + Vector2i(-5, 1), Vector2i(10, 6))]
-	m.boss_p = f.door + Vector2(0, 26)
 	m.bare = [Rect2i(Gen.tile_of(c - Vector2(f.rx, f.ry)) - Vector2i(3, 3), Vector2i(66, 38)), Rect2i(Gen.tile_of(f.gate) - Vector2i(6, 0), Vector2i(12, 10))]
 
 ## The old mine: a cutting through solid rock from the south east, timbered over.
@@ -552,8 +553,8 @@ static func _stern(m: Dictionary, rng: RandomNumberGenerator):
 		m.covers.append(Rect2(v - Vector2(12, 7), Vector2(24, 12)))
 	m.covers.append(Rect2((f.recorder as Vector2) - Vector2(17, 9), Vector2(34, 16)))
 	for e in [["vx_dw_bunks", f.cabin + Vector2(-10, 44), Vector2(56, 22)], ["vx_dw_bunks", f.cabin + Vector2(62, 44), Vector2(56, 22)], ["vx_dw_console", r.position + Vector2(r.size.x * 0.86, 36), Vector2(44, 18)],
-			["vx_dw_console", r.position + Vector2(r.size.x * 0.1, 256), Vector2(44, 18)], ["vx_int_crates", r.position + Vector2(r.size.x * 0.12, 190), Vector2(24, 16)], ["vx_dw_chunk_1", r.position + Vector2(r.size.x * 0.24, 120), Vector2(36, 20)],
-			["vx_int_clut_barrels", r.position + Vector2(r.size.x * 0.44, 190), Vector2(22, 14)], ["vx_dw_chunk_0", r.position + Vector2(r.size.x * 0.66, 60), Vector2(44, 22)], ["vx_int_crates", r.position + Vector2(r.size.x * 0.8, 150), Vector2(24, 16)]]:
+			["vx_dw_console", r.position + Vector2(r.size.x * 0.1, 256), Vector2(44, 18)], ["vx_int_low_derelict_0", r.position + Vector2(r.size.x * 0.12, 190), Vector2(36, 15)], ["vx_dw_chunk_1", r.position + Vector2(r.size.x * 0.24, 120), Vector2(36, 20)],
+			["vx_int_low_derelict_1", r.position + Vector2(r.size.x * 0.44, 190), Vector2(26, 19)], ["vx_dw_chunk_0", r.position + Vector2(r.size.x * 0.66, 60), Vector2(44, 22)], ["vx_int_low_derelict_0", r.position + Vector2(r.size.x * 0.8, 150), Vector2(36, 15)]]:
 		ix.append([e[0], e[1], 0.0])
 		m.covers.append(Rect2((e[1] as Vector2) - (e[2] as Vector2) * 0.5, e[2]))
 	f.roof = []

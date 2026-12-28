@@ -1,10 +1,10 @@
 {
  "name": "vx_int_screen",
  "voxel": 1.5,
- "w": 66,
- "h": 5,
+ "w": 130,
+ "h": 8,
  "pad": 1,
- "depth": 32,
+ "depth": 65,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -30,5 +30,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

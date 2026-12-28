@@ -2,6 +2,7 @@ extends RefCounted
 ## Your own cat and dog: their coats (art/pet_coats.gd), adopting them
 ## (stations/pet_shelter.gd) and life at home (stations/home_pets.gd).
 
+const Gen := preload("res://src/onfoot/crew_gen.gd")
 const HomePets := preload("res://src/stations/home_pets.gd")
 const PetPanel := preload("res://src/stations/pet_panel.gd")
 const PetCoats := preload("res://src/art/pet_coats.gd")
@@ -17,7 +18,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_coats, test_kept, test_shelter, test_at_home]
+	return [test_coats, test_kept, test_shelter, test_at_home, test_with_crew]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -187,4 +188,92 @@ func test_at_home():
 	p.goodbye()
 	ok(not st.pets.has("cat") and pets.list.size() == 1 and pets.beds.size() == 1, "then it has a new home")
 	g.exchange._unmount()
+	st.erase("pets")
+
+## Your crew at home get up to stroke, feed and play with them, call them over
+## and talk about them; each animal has a favourite.
+func test_with_crew():
+	var st: Dictionary = g.home.st()
+	st.erase("pets")
+	HomePets.adopt(st, "cat", "short", "silver").name = "Moth"
+	HomePets.adopt(st, "dog", "terr", "piebald").name = "Biscuit"
+	g.home.buy("quarters")
+	for job in ["cook", "gunner", "medic"]:
+		var c := Gen.roll("pets" + job)
+		c.job = job
+		c.kind = "human"
+		g.crew.hire(c, 0.0)
+	g.exchange._swap(g.exchange.BASE, {"wi": g.base.base_wi(), "home": true, "label": "HOME", "sub": ""})
+	var room = g.exchange.node
+	for i in range(4):
+		room._process(0.05)
+	var pets = room.pets
+	var life = room.mates
+	var f = pets.friends
+	for i in range(30):
+		life.step(0.05)
+		pets.step(0.05)
+	var who: Array = life.folk.filter(func(b): return f.hands(b.c))
+	ok(who.size() == 3, "the crew are at home (%d)" % who.size())
+	ok(pets.mine().values().all(func(a): return HomePets.PetCrew.pal_name(g, a) != ""), "each has a favourite among them")
+	ok(who.all(func(b): return HomePets.PetCrew.lines(g, b.c).size() > 1 and not HomePets.PetCrew.lines(g, b.c).any(func(l): return "{" in l)), "they have something to say about both")
+	ok(pets.beds.keys().all(func(k): return f.bowl(k) != Vector2.INF), "a bowl by each bed")
+	for kind in f.KINDS:
+		for a in pets.list:
+			for x in who:                    # nobody else is busy with it
+				x.chore = {}
+				x.next = null
+				x.path = []
+				x.till = life.t + 9000.0
+			f.jobs = []
+			f.fed = {} if a.sort == "dog" else {"dog": f.t}
+			if kind == "feed" and a.sort == "dog":
+				f.fed = {"cat": f.t}
+			a.merge({"mode": "rest", "path": [], "hop": {}, "petted": 0.0, "z": 0.0, "at": {}}, true)
+			a.erase("next")
+			a.p = pets._own(a.sort).foot
+			room.player.p = room.mates.nearest_free(a.p + Vector2(50, 40))
+			for o in pets.list.filter(func(o): return not is_same(o, a)):
+				o.mode = "off"               # only this one is to be had
+				o.t = 1e6
+			var b: Dictionary = who[0]
+			b.place = b.place if b.place != null else life.places[0]
+			var given: bool = life.chores.give(b, kind)
+			var saw := {}
+			for i in range(3000):
+				life.step(0.05)
+				a.t = maxf(float(a.t), 3.0)
+				pets.step(0.05)
+				var j: Dictionary = f.job_of(a)
+				if not j.is_empty():
+					saw[str(j.st)] = true
+					if j.kind == "stroke" and float(a.petted) > 0.0:
+						saw["petted"] = true
+				elif saw.size() > 0:
+					break
+			var want: Array = {"stroke": ["petted"], "feed": ["eat"], "play": ["roll", "back"]}[kind]
+			ok(given and want.all(func(q): return saw.has(q)), "%s the %s: %s" % [kind, a.sort, saw.keys()])
+			ok(str(a.mode) != "busy", "and then it is let go")
+			for o in pets.list:
+				o.mode = "rest"
+	# on a lap, or making room
+	var man: Dictionary = who[0]
+	for a in pets.list:
+		var up: Array = pets.perches(a.sort)
+		pets._sit_at(a, up[0])
+		a.mode = "rest"
+		man.merge({"p": up[0].p, "sit": true, "moving": false, "next": null, "path": [], "chore": {}, "face": 0.0}, true)
+		f.jobs = []
+		f._laps(0.05)
+		ok(bool(a.get("lap", false)) if a.sort == "cat" else a.has("next"), "somebody sits down where the %s lies" % a.sort)
+		a.merge({"mode": "rest", "path": [], "hop": {}, "z": 0.0, "at": {}}, true)
+		a.erase("next")
+	man.sit = false
+	# by somebody's side
+	for a in pets.list:
+		var all: Array = f.sides(a)
+		ok(all.is_empty() or all.all(func(q): return not room.blocked(q.p, 5.0)), "room to lie by them")
+	g.exchange._unmount()
+	for c in g.crew.list().duplicate():
+		g.crew.list().erase(c)
 	st.erase("pets")

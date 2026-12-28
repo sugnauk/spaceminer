@@ -305,6 +305,7 @@ func setup(game, o := {}):
 		street = FieldJobs.new(self)
 	Dropships.setup(self)
 	NightOps.setup(self)
+	doorways.hang(map.get("yards", []).map(func(y): return y.door))
 	SiteOffer.setup(self)
 	g.casting.hand_kit(mission)
 	SiteRun.setup(self)
@@ -1542,6 +1543,8 @@ func _move(p: Vector2, step: Vector2, r: float) -> Vector2:
 ## Sight and shots: higher ground in between blocks them (you can shoot
 ## down off a terrace, and up at its edge), so do solid props.
 func los(a: Vector2, b: Vector2) -> bool:
+	if doorways.stops(a, b):
+		return false
 	var top := maxf(elev(a), elev(b)) + SEE_OVER
 	var d := b - a
 	var n := int(d.length() / 8.0) + 1
@@ -1660,6 +1663,7 @@ func _process(dt: float):
 	sprig.step(dt)
 	feel.step(dt)
 	rolls.step(dt)
+	doorways.step(dt)
 	tactics.step(dt)
 	brood.step(dt)
 	robots.step(dt)
@@ -1874,11 +1878,27 @@ func chase(e: Dictionary, to: Vector2, sp: float, dt: float, see := false):
 func pace_mult() -> float:
 	return super() * (street.pace() if street != null else 1.0)
 
+## What stands inside a hull (crashed_ship.gd draws it, props doesn't hold it), as props has things: for vault.gd.
+var _within = null
+func within() -> Array:
+	if _within == null:
+		_within = map.get("fallen", {}).get("inside", []).map(func(q): return [q[0], q[1], q[2], 1.0, 0, Vector2.ZERO])
+	return _within
+
+## The ways round a wild site without a contract, once somebody needs them.
+var yard_nav
+
 ## A street job's people know the whole city's streets (street_nav.gd).
 func path_to(a: Vector2, b: Vector2) -> Array:
-	if street == null and not life is FieldLife:
-		return super(a, b)
-	var r: Array = (street if street != null else life).nav.route(a, b)
+	var nav = street.nav if street != null else (life.nav if life is FieldLife else yard_nav)
+	if nav == null:
+		if map.get("yards", []).is_empty():
+			return super(a, b)
+		if not map.has("reached"):       # nobody hired you: still the way in and out of a yard is its door
+			map.reached = Gen.reach(map, Gen.tile_of(map.spawn))
+		yard_nav = FieldLife.Nav.new(map, solids + covers, [])
+		nav = yard_nav
+	var r: Array = nav.route(a, b)
 	return r if not r.is_empty() else [b]
 
 func grenade() -> bool:
@@ -2728,7 +2748,7 @@ func draw_room(v):
 	if not dead and not driving() and pfly == null and not might.under():
 		var pose := player_pose()
 		var lift: float = ground_lift(player.p) + player_bob(pose) + (street.lift() if street != null else 0.0)
-		var ord: float = player.p.y + 0.1
+		var ord: float = vaults.order(player.p.y) + 0.1
 		if not ride.is_empty():           # on the train's floor, over its cut side
 			var car := _train(ride.at)
 			lift += car.lift(player.p) - car.z
@@ -2737,10 +2757,11 @@ func draw_room(v):
 		if everyday != null:
 			lift += everyday.up()
 			everyday.draw(v, lift, ord)
-		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, player_look(), feel.your_kick(), acts.spin(), rolls.joints(pose))
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, player_look(), feel.your_kick(), acts.spin(), acts.joints(pose))
 	if not driving() and pfly == null:
 		pair.draw(v)
 		might.draw(v)
+	doorways.draw(v)
 	feel.draw(v)
 	acts.draw(v)
 	glimmer.draw(v)
@@ -2786,10 +2807,10 @@ func _props_near() -> Array:
 func _solids_near(p: Vector2) -> Array:
 	if not bool(map.get("whole", false)):
 		return solids
-	if solid_n != solids.size():
-		solid_n = solids.size()
+	if solid_n != solids.size() + covers.size():
+		solid_n = solids.size() + covers.size()
 		solid_cells = {}
-		for s: Rect2 in solids:
+		for s: Rect2 in solids + covers:
 			if s.size.x > CELL * 12.0:          # the rail: a band across the map
 				solid_cells.get_or_add("wide", []).append(s)
 				continue
@@ -2797,6 +2818,23 @@ func _solids_near(p: Vector2) -> Array:
 				for x in range(floori((s.position.x - 16.0) / CELL), floori((s.end.x + 16.0) / CELL) + 1):
 					solid_cells.get_or_add(Vector2i(x, y), []).append(s)
 	return solid_cells.get(Vector2i(floori(p.x / CELL), floori(p.y / CELL)), []) + solid_cells.get("wide", [])
+
+## Everything that stops your feet within a couple of steps of p.
+func low_near(p: Vector2) -> Array:
+	var out: Array = []
+	var seen := {}
+	for d in [Vector2(-70, -70), Vector2(70, -70), Vector2(-70, 70), Vector2(70, 70)]:
+		var c := Vector2i(floori((p.x + d.x) / CELL), floori((p.y + d.y) / CELL))
+		if not seen.has(c):
+			seen[c] = true
+			out.append_array(_solids_near(p + d))
+	return out
+
+## After props and covers were put down in a city already standing (street_rows.gd).
+func sort_low():
+	if bool(map.get("whole", false)):
+		_file_props()
+		solid_n = -1
 
 func blocked(p: Vector2, r: float) -> bool:
 	if not bool(map.get("whole", false)):
@@ -2987,7 +3025,7 @@ func feed_suit():
 	if not acts.held.is_empty():
 		# clear of the work itself: under your feet
 		at = world.position + (player.p + Vector2(0, 46.0 - ground_lift(player.p) * vox.view_tan)) * world.scale
-	suit.set_prompt(prompt, at)
+	suit.set_prompt(prompt if prompt != "" else doorways.prompt(), at)
 
 func die():
 	if dead or might.fall():

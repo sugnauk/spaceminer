@@ -4,9 +4,9 @@ extends RefCounted
 ## levels to a ride out of town: a boat at the jetty, a car on the south
 ## street, or a ship on a pad ("ship"). They run a little faster than you
 ## walk and slower than you sprint, so your stamina decides it, with
-## stims behind it. They pull stalls down behind them; you can jump the
-## worst of it (roll), and drop off a terrace where that cuts a corner.
-## Catch up and tackle them (interact or strike): brought in alive and
+## stims behind it. They pull stalls down behind them: vault those at a
+## sprint, and drop off a terrace where that cuts a corner.
+## Catch up and tackle them (slide into them, interact or strike): brought in alive and
 ## unhurt pays more.
 ##
 ## Variations (m.sv): "ship" (a longer run to the spaceport), "friends" (some
@@ -30,6 +30,10 @@ const SPILL_GAP := [4.5, 7.5]
 const SPILL_R := 25.0
 const SPILL_T := 16.0
 const SPILL_PACE := 0.42
+const SPILL_K := 0.66            # how big it lies: low enough to vault
+const SPILL_BOX := Vector2(40, 24)
+const SPILL_H := 17.0
+const SLIDE_R := 26.0            # a slide this near takes their legs
 const JUMP_R := 27.0
 const DOWN_T := 1.3
 const LINES := ["Oh no. No, no, no!", "Not today!", "It's not mine! I'm only carrying it!"]
@@ -72,6 +76,7 @@ func start():
 	_ride_out()
 	_ways()
 	s.objective = {"kind": "street", "p": p, "done": false, "taken": false}
+	h.Rows.lay(h, ways.map(func(w): return [run.p] + Array(w.path)))
 
 ## Somewhere near the top with a way out that isn't the way you come in.
 func _corner_off(top: Rect2, mk: Rect2) -> Vector2:
@@ -227,7 +232,7 @@ func pace() -> float:
 	if s.player.roll > 0.0:
 		return 1.0
 	for q in spills:
-		if q.p.distance_to(h.me()) < SPILL_R:
+		if not q.has("r") and q.p.distance_to(h.me()) < SPILL_R:
 			return SPILL_PACE
 	return 1.0
 
@@ -247,6 +252,10 @@ func shot(b: Dictionary, q: Vector2):
 func step(dt: float):
 	for q in spills:
 		q.t = float(q.t) - dt
+		if float(q.t) <= 0.0 and q.has("r"):
+			s.covers.erase(q.r)
+			h.nav.remove(q.r)
+			s.solid_n = -1
 	spills = spills.filter(func(q): return float(q.t) > 0.0)
 	match stage:
 		"wait":
@@ -326,8 +335,30 @@ func _spill():
 	if s.map.ramp[h.nav.near(back, 2)] != 0:
 		return                        # not on the stairs
 	spills.append({"p": back, "a": h.rng.randf() * TAU, "k": h.rng.randi() % 3, "t": SPILL_T, "t0": s.t})
+	_heap(spills[-1])
 	h.g.audio.play("break", Vector2.ZERO, -4.0)
 	s.acts.smoke(back, 6.0, 0.7)
+
+## Where there is a way past, it lies in the way: go round it, or vault it.
+## Where there is none it is only loose stuff underfoot, and slows you.
+func _heap(q: Dictionary):
+	var sz := SPILL_BOX if absf(sin(float(run.face))) > 0.7 else Vector2(SPILL_BOX.y, SPILL_BOX.x)
+	var r := Rect2((q.p as Vector2) - sz * 0.5, sz)
+	var wide := r.grow(9.0)
+	if wide.has_point(h.me()) or h.by.any(func(n): return wide.has_point(n.p)) or h.people.any(func(a): return wide.has_point(a.p) and not is_same(a, run)) or s.low_near(q.p).any(func(o): return (o as Rect2).intersects(wide)):
+		return
+	if h.nav.add(r, true):
+		q["r"] = r
+		s.covers.append(r)
+		s.solid_n = -1
+
+func low(r: Rect2) -> float:
+	return SPILL_H if spills.any(func(q): return q.get("r", Rect2()) == r) else -1.0
+
+## Feet first into their legs.
+func slid():
+	if stage == "run" and gap() < SLIDE_R:
+		_tackle()
 
 func _spring():
 	if friends.is_empty() or sprung:
@@ -417,6 +448,8 @@ func hud() -> Array:
 	var out: Array = [["%d m ahead of you  ·  %d m to %s" % [int(d / 12.0), int(left() / 12.0), str(RIDES[end_kind])], h.GOOD if d < 160.0 else (h.WARN if d < 380.0 else h.BAD)]]
 	if pace() < 1.0:
 		out.append(["Slide to get clear of the wreckage", h.WARN])
+	elif d < 120.0:
+		out.append(["Slide into them to bring them down", h.GOOD])
 	return out
 
 # ----------------------------------------------------------------- drawing
@@ -425,7 +458,7 @@ func draw(v):
 	for q in spills:
 		if s.visible_at(q.p, 40.0):
 			var k := clampf((s.t - float(q.t0)) / 0.25, 0.0, 1.0)
-			v.put("vx_sj_spill_%d" % int(q.k), q.p, float(q.a), lerpf(0.6, 1.0, k), Color(0, 0, 0, 1), s.ground_lift(q.p) + 10.0 * sin(k * PI), q.p.y - 4.0)
+			v.put("vx_sj_spill_%d" % int(q.k), q.p, float(q.a), lerpf(0.6, 1.0, k) * (SPILL_K if q.has("r") else 1.0), Color(0, 0, 0, 1), s.ground_lift(q.p) + 10.0 * sin(k * PI), q.p.y - 4.0)
 	if str(bag.get("k", "")) == "bag" and s.visible_at(bag.p, 30.0):
 		v.put("vx_sj_bag", bag.p, 0.4, 1.1, Color(0, 0, 0.2, 1), s.ground_lift(bag.p), bag.p.y)
 		v.add_light(bag.p, s.ground_lift(bag.p) + 14.0, 50.0, Color(1.0, 0.7, 0.3), 0.7)
