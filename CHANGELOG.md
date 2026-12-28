@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.392.1 (2026-12-28)
+
+- The Oruun Quarter at Crossroads is rebuilt in finer blocks: homes with scaled roofs and planked doors, a stocked kitchen, tools on the workshop wall, and flowers on the pool of the Great Chime. The same pieces look finer aboard the Fermata too.
+
 ## v0.392.0 (2026-12-28)
 
 - Light, medium and heavy armour now move differently: quick springy steps, an even run, or long pounding strides that shake the floor a little. Slides follow suit. Speeds are the same as before.
