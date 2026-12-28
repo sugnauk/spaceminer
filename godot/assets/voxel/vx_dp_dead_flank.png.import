@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://wle4ydy14pvs"
-path="res://.godot/imported/vx_dp_dead_garden.png-aa1fa41fa531c35c6263f85ff950e3ad.ctex"
+uid="uid://ceiv7fb2mrjf"
+path="res://.godot/imported/vx_dp_dead_flank.png-155fd8b6657280efacb8e64bacd77660.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_dp_dead_garden.png"
-dest_files=["res://.godot/imported/vx_dp_dead_garden.png-aa1fa41fa531c35c6263f85ff950e3ad.ctex"]
+source_file="res://assets/voxel/vx_dp_dead_flank.png"
+dest_files=["res://.godot/imported/vx_dp_dead_flank.png-155fd8b6657280efacb8e64bacd77660.ctex"]
 
 [params]
 

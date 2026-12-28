@@ -1636,34 +1636,38 @@ BOOKS["squatter"] = [
     ("sq_arc", "#8fdcff", 1.2, 0),         # power, in the yard's old lines
     ("sq_arc2", "#2f7cc0", 0.6, 0),
 ]
-# the dead station it lives in (dead_station.py)
-BOOKS["dead_station"] = [
-    ("ds_deck", "#373f48", 0, 0.3),
-    ("ds_deck2", "#30373f", 0, 0.3),
-    ("ds_deck3", "#3e4750", 0, 0.3),
-    ("ds_seam", "#20262d", 0, 0),
-    ("ds_dark", "#101317", 0, 0),
-    ("ds_steel", "#59636c", 0, 0.45),
-    ("ds_wall", "#6f8283", 0, 0.1),        # its panels, once pale green
-    ("ds_wall2", "#5b6d70", 0, 0.1),
-    ("ds_wall3", "#46565b", 0, 0.1),
-    ("ds_top", "#a3aca4", 0, 0.15),        # the cut edge of a wall
-    ("ds_cream", "#a89f86", 0, 0),
-    ("ds_cream2", "#7d7663", 0, 0),
-    ("ds_rust", "#6b4029", 0, 0.1),
-    ("ds_rust2", "#45342c", 0, 0.05),
-    ("ds_line", "#b98a2e", 0, 0.05),       # paint on the deck
-    ("ds_white", "#a9b0b0", 0, 0.05),
-    ("ds_red", "#7c3a30", 0, 0),
-    ("ds_blue", "#3a5a78", 0, 0),
-    ("ds_teal", "#2f6a68", 0, 0.1),
-    ("ds_moss", "#4a5a2e", 0, 0),
-    ("ds_moss2", "#6b7436", 0, 0),
-    ("ds_wood", "#57412f", 0, 0),
-    ("ds_soil", "#2c231c", 0, 0),
-    ("ds_glass", "#22363e", 0, 0.5),
-    ("ds_win", "#ffc169", 1.1, 0),         # somebody left it on
-    ("ds_sign", "#5fd0c0", 0.9, 0),
+# the outlaw base in a rock it lives in (dead_base.py)
+BOOKS["dead_base"] = [
+    ("ds_deck", "#35343a", 0, 0.3),
+    ("ds_deck2", "#2c2b31", 0, 0.3),
+    ("ds_deck3", "#403e44", 0, 0.3),
+    ("ds_seam", "#19181c", 0, 0),
+    ("ds_dark", "#0d0c0f", 0, 0),
+    ("ds_steel", "#565862", 0, 0.45),
+    ("ds_wall", "#4a4b55", 0, 0.25),       # black iron
+    ("ds_wall2", "#3c3d47", 0, 0.25),
+    ("ds_wall3", "#2f3038", 0, 0.25),
+    ("ds_top", "#7d7470", 0, 0.3),         # the cut edge of a wall
+    ("ds_cream", "#7d705c", 0, 0),
+    ("ds_cream2", "#574e43", 0, 0),
+    ("ds_rust", "#64361f", 0, 0.1),
+    ("ds_rust2", "#38261f", 0, 0.05),
+    ("ds_line", "#a06c24", 0, 0.05),       # paint on the deck
+    ("ds_white", "#8f8c88", 0, 0.05),
+    ("ds_red", "#7c2a24", 0, 0),
+    ("ds_blue", "#2f4468", 0, 0),
+    ("ds_teal", "#4a5632", 0, 0.1),
+    ("ds_wood", "#4d3828", 0, 0),
+    ("ds_glass", "#1b2228", 0, 0.5),
+    ("ds_win", "#ff9440", 1.1, 0),         # somebody left it on
+    ("ds_neon", "#ff2f36", 1.15, 0),       # the strips that every outlaw base has
+    ("ds_neon2", "#5e1a1e", 0, 0),         # ... and what is left of most of them
+    ("ds_rock", "#4a4140", 0, 0),
+    ("ds_rock2", "#393233", 0, 0),
+    ("ds_rock3", "#5c504b", 0, 0),
+    ("ds_rock4", "#272224", 0, 0),
+    ("ds_rock5", "#70615a", 0, 0),
+    ("ds_bone", "#a3947a", 0, 0),
     ("ds_arc", "#8fdcff", 1.2, 0),         # power in its old lines
     ("ds_arc2", "#2f7cc0", 0.6, 0),
 ]

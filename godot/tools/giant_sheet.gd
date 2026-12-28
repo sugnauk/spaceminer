@@ -36,7 +36,7 @@ const Drinker = preload("res://src/galaxy/deep/drinker_body.gd")
 const Chain = preload("res://src/galaxy/deep/chain_body.gd")
 const Ram = preload("res://src/galaxy/deep/ram_body.gd")
 const Squat = preload("res://src/galaxy/deep/squat_body.gd")
-const DeadStation = preload("res://src/galaxy/deep/dead_station.gd")
+const DeadBase = preload("res://src/galaxy/deep/dead_base.gd")
 const Levi = preload("res://src/galaxy/deep/levi_body.gd")
 const Eel = preload("res://src/galaxy/deep/eel_body.gd")
 const Crab = preload("res://src/planets/giants/crab_body.gd")
@@ -245,7 +245,7 @@ func _squat(v, o: Vector2, pose: String, face: float):
 	if pose in ["field", "wrecks"]:
 		face = 32.0
 		o.y -= 600.0
-		DeadStation.build(v, o + Vector2(0, 60), -5, 8)
+		DeadBase.build(v, o + Vector2(0, 60), -5, 8)
 		if pose == "wrecks":
 			return
 	var yaw := deg_to_rad(face)

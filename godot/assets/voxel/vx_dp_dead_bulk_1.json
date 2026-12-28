@@ -2,7 +2,7 @@
  "name": "vx_dp_dead_bulk_1",
  "voxel": 1.5,
  "w": 204,
- "h": 20,
+ "h": 22,
  "pad": 1,
  "depth": 54,
  "volume_atlas": true,

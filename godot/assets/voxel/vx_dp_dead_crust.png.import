@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c4vr8lko3pej5"
-path="res://.godot/imported/vx_dp_dead_tower.png-674c3d52a377b826da517af51adc3dcd.ctex"
+uid="uid://q52g53t806vg"
+path="res://.godot/imported/vx_dp_dead_crust.png-1632d36faa6b9ad1ab0c231b0ca900b8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_dp_dead_tower.png"
-dest_files=["res://.godot/imported/vx_dp_dead_tower.png-674c3d52a377b826da517af51adc3dcd.ctex"]
+source_file="res://assets/voxel/vx_dp_dead_crust.png"
+dest_files=["res://.godot/imported/vx_dp_dead_crust.png-1632d36faa6b9ad1ab0c231b0ca900b8.ctex"]
 
 [params]
 

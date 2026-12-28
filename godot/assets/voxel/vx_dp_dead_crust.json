@@ -1,17 +1,17 @@
 {
- "name": "vx_dp_dead_tower",
+ "name": "vx_dp_dead_crust",
  "voxel": 1.5,
- "w": 166,
- "h": 92,
+ "w": 204,
+ "h": 60,
  "pad": 1,
- "depth": 78,
+ "depth": 72,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
  "joint": [
-  4.0,
   0.0,
-  0.0
+  -16.0,
+  54.0
  ],
  "true_shade": true
 }

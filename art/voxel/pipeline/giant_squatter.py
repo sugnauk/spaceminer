@@ -11,7 +11,7 @@ a hermit crab as long as two big ships, that wears a gutted warship for a shell.
     shield     its head and shoulders; stalk an eye; palp, cord its mouth and feelers
     thigh, shin, toe     a walking leg
     arm, wrist, hand, finger     its big claw; the same with an s in front, the small one
-    cradle     an arm that held ships in the dock (the rest of the station: dead_station.py)
+    cradle     an arm that held ships in the dock (the rest of the station: dead_base.py)
     bit_0..2   splinters of its armour, of the ship, of the deck
 
 A cell is as big as one of a ship's (1.5 units). x runs forward, y to the left, z up,

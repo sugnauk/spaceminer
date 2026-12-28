@@ -3,7 +3,7 @@ extends RefCounted
 ## only a small hull gets into (the Old Ram's and the Squatter's take only a big one: BIG). Reached as g.deep. You are still flying: the
 ## same guns, missiles, abilities and shields, but the place is far off the
 ## chart (AT) and nothing else runs while you are in it (game.gd sim_step
-## hands each step over here). The place is hollow.gd or a script on it (sea.gd, ring.gd, verge.gd, corona.gd, graves.gd, wound.gd, haze.gd, whaling.gd, dead_station.gd),
+## hands each step over here). The place is hollow.gd or a script on it (sea.gd, ring.gd, verge.gd, corona.gd, graves.gd, wound.gd, haze.gd, whaling.gd, dead_base.gd),
 ## the beast one file (moon_worm.gd, leviathan.gd, ring_eel.gd, nautilus.gd, sun_moth.gd, ship_eater.gd, moon_drinker.gd, chain.gd, old_ram.gd, squatter.gd) with step(), shot(), draw(),
 ## bot() and the rest that moon_worm.gd lists.
 ##
@@ -22,7 +22,7 @@ const Graves := preload("res://src/galaxy/deep/graves.gd")
 const Wound := preload("res://src/galaxy/deep/wound.gd")
 const Haze := preload("res://src/galaxy/deep/haze.gd")
 const Whaling := preload("res://src/galaxy/deep/whaling.gd")
-const DeadStation := preload("res://src/galaxy/deep/dead_station.gd")
+const DeadBase := preload("res://src/galaxy/deep/dead_base.gd")
 const Shoal := preload("res://src/galaxy/deep/shoal.gd")
 const Scorch := preload("res://src/art/scorch.gd")
 const PLACES := {
@@ -36,7 +36,7 @@ const PLACES := {
 	"wound": {"name": "Moon drinker", "rock": "wound", "place": Wound, "beast": preload("res://src/galaxy/deep/moon_drinker.gd"), "start": Vector2(0, 430), "face": -PI / 2},
 	"chain": {"name": "The Chain", "rock": "chain", "place": Haze, "beast": preload("res://src/galaxy/deep/chain.gd"), "start": Vector2(0, 160), "face": -PI / 2},
 	"ram": {"name": "Old Ram", "rock": "whaling", "place": Whaling, "beast": preload("res://src/galaxy/deep/old_ram.gd"), "start": Vector2(0, 430), "face": -PI / 2},
-	"squat": {"name": "Squatter", "rock": "deadstation", "place": DeadStation, "beast": preload("res://src/galaxy/deep/squatter.gd"), "start": Vector2(0, 470), "face": -PI / 2},
+	"squat": {"name": "Squatter", "rock": "deadbase", "place": DeadBase, "beast": preload("res://src/galaxy/deep/squatter.gd"), "start": Vector2(0, 470), "face": -PI / 2},
 }
 const AT := Vector2(90000, -90000)
 const TRIES := 3

@@ -34,7 +34,7 @@ func suites() -> Array:
 		test_eater_way_in, test_eater_moves, test_eater_wounds, test_eater_wrecks, test_eater_hunt,
 		test_drinker_way_in, test_drinker_moves, test_drinker_wounds, test_drinker_fill, test_drinker_hunt,
 		test_ram_way_in, test_ram_moves, test_ram_broadside, test_ram_wrecks, test_ram_wounds, test_ram_hunt,
-		test_squat_way_in, test_squat_moves, test_squat_limbs, test_squat_walk, test_squat_yard, test_squat_clutch, test_squat_wounds, test_squat_hunt,
+		test_squat_way_in, test_squat_moves, test_squat_den, test_squat_limbs, test_squat_walk, test_squat_yard, test_squat_clutch, test_squat_wounds, test_squat_hunt,
 		test_chain_met, test_chain_anger, test_chain_moves, test_chain_calm, test_chain_gap, test_chain_bells, test_chain_smooth]
 
 func ok(c: bool, what: String):
@@ -1306,12 +1306,12 @@ func test_squat_way_in():
 	var w: Squat = g.deep.w
 	g.deep.auto = true
 	var s := _run(60.0, func(): return w.stage == "fight")
-	ok(g.deep.inside() and w.stage == "fight" and s > 12.0, "over the derelict station in %.0f s" % s)
-	ok(g.deep.tries == g.deep.TRIES and w.pull > 0.9, "alive, and it lies there like one more wreck")
+	ok(g.deep.inside() and w.stage == "fight" and s > 12.0, "over the old base in %.0f s" % s)
+	ok(g.deep.tries == g.deep.TRIES and w.pull > 0.9, "alive, and it is in its cave")
 	g.deep.auto = false
 	g.input_dir = Vector2.ZERO
 	_run(8.0, func(): _safe(); return w.move != "arrive")
-	ok(w.pull < 0.1, "until it comes out")
+	ok(w.pull < 0.1 and not w.denned and w.mouth.y > w.h.FRONT, "until it comes out, ship and all")
 
 func test_squat_moves():
 	var stuck: Array = []
@@ -1331,6 +1331,25 @@ func test_squat_moves():
 				_run(0.6, func(): _safe(); return false)
 		g.deep._go_out("left")
 	ok(stuck.is_empty(), "%d moves begin and end in all three stages %s" % [seen.size(), stuck])
+
+## Into its cave and out again: it can't be shot there, so it may not be for long.
+func test_squat_den():
+	for p in range(3):
+		var w := _yard(3, p)
+		w.put_down(Vector2(250, 0), 2.4, 0.0)
+		w.start("den", 1.0)
+		var shut := [0.0, 0.0]
+		var seen := {}
+		_run(30.0, func():
+			_safe()
+			seen[w.ms] = int(seen.get(w.ms, 0)) + 1
+			var hid := range(w.SPOTS).filter(func(i): return w.alive(i) and w.shows(i)).all(func(i): return w.covered(i))
+			shut[0] = float(shut[0]) + DT if hid else 0.0
+			shut[1] = maxf(shut[1], shut[0])
+			return w.move != "den")
+		ok(w.move == "stuck" and float(shut[1]) > 1.0 and float(shut[1]) < 7.0, "stage %d: no hole to shoot at for %.1f s, then its claw sticks (%s)" % [p + 1, shut[1], w.move])
+		ok(not w.denned and w.mouth.y > w.h.FRONT and seen.has(3), "it struck out of the cave, and all of it is outside again, its ship's mouth at %.0f" % w.mouth.y)
+		g.deep._go_out("left")
 
 ## Its limbs in the world: [what, a, b, how thick].
 func _squat_limbs(w: Squat) -> Array:
@@ -1356,7 +1375,7 @@ func test_squat_limbs():
 	var worst := {}
 	for p in range(3):
 		var w := _yard(3, p)
-		for k in ["snap", "stuck", "swing", "drum", "hide"] if p < 2 else ["snap", "drum", "clutch"]:
+		for k in ["snap", "stuck", "swing", "drum", "hide", "den"] if p < 2 else ["snap", "drum", "clutch", "den"]:
 			w.start(k, 1.0)
 			_run(14.0, func():
 				_safe()
@@ -1526,7 +1545,7 @@ func test_squat_hunt():
 	h.st().open = h.make()
 	h.take()
 	var o: Dictionary = h.active()
-	ok(str(o.beast) == "squat" and str(g.brief.briefing(o).text).contains("station"), "a briefing of its own")
+	ok(str(o.beast) == "squat" and str(g.brief.briefing(o).text).contains("cave"), "a briefing of its own")
 	g.S.current = int(o.planet)
 	g.S.player = o.site
 	ok(h.fits(o) and h.go_in() != false and g.deep.kind == "squat", "in you go, in your own ship")
@@ -1929,6 +1948,8 @@ func test_shoal():
 		for m in x[1]:
 			var w = _fight() if x[0] == "moon" else _sea() if x[0] == "nebula" else _lane() if x[0] == "ring" else _verge() if x[0] == "hole" else _eye() if x[0] == "storm" else _graves() if x[0] == "grave" else _wound() if x[0] == "wound" else _ring() if x[0] == "chain" else _whaling() if x[0] == "ram" else _yard() if x[0] == "squat" else _light()
 			w.done(0.0)
+			if m == "swing" and x[0] == "squat":         # (to one side, or its swing covers the whole dock)
+				w.put_down(Vector2(-60, -200), 0.5, 0.0)
 			w.start(m, 1.0)
 			var s = g.deep.shoal
 			var c := [0, 0, 0]

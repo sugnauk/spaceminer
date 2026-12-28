@@ -109,6 +109,7 @@ static func _order(v, p: Vector3) -> float:
 ## Draws it. o:
 ##   at, way     the crab's joint and axes
 ##   hull        [mouth, axes] of the ship
+##   roof        what is further from you than this y has rock over it (its cave)
 ##   guns        where each of the ship's guns points: [Vector3 x 6]
 ##   feet        [Vector3 x 4]; claws [[hand, way it points, its back, how open 0..1] x 2]
 ##   spots       [0 as it is, 1 open, 2 burst, -1 no hole yet] x 6
@@ -137,7 +138,7 @@ static func draw(v, o: Dictionary):
 			var x: Vector3 = tip - on_crab(at, w, Vector3(26, (-34.0 if i < 2 else 34.0), -8))
 			put.call("toe", tip - x.normalized() * TOE, Limbs.aim(x, w.z), mid + 0.05 * i)
 		else:
-			_leg(put, v, at, w, i, o.feet[i], mid)
+			_leg(put, v, at, w, i, o.feet[i], mid, float(o.get("roof", -INF)))
 	put.call("shield", at, w, mid)
 	for i in range(2):
 		_claw(put, v, at, w, i, o.claws[i], mid, deep)
@@ -172,14 +173,19 @@ static func ship(v, hull: Array, o: Dictionary, fl := 0.0):
 		a = (a - w.z * a.dot(w.z)).normalized()
 		v.put_limb(N + "turret", p, Limbs.aim(a, w.z), pivot(v, "turret"), 1.0, 0.0, float(orders[int(float(q[0]) / CUT)]) + (0.4 if (w.y * -signf(q[1])).y > -0.2 else 0.05))
 
-static func _leg(put: Callable, v, at: Vector3, w: Basis, i: int, f: Vector3, mid: float):
+static func _leg(put: Callable, v, at: Vector3, w: Basis, i: int, f: Vector3, mid: float, roof := -INF):
 	var q := leg(at, w, i, f)
 	var side := w.y * (1.0 if i < 2 else -1.0)
 	var up := Vector3(0, 0, 1) + side * 0.35
 	var k: float = -1.0 if i < 2 else 1.0
+	var under := false
 	for j in range(3):
 		var b := Limbs.aim((q[j + 1] as Vector3) - (q[j] as Vector3), up)
 		var o := minf(_order(v, ((q[j] as Vector3) + (q[j + 1] as Vector3)) * 0.5), mid - 0.4) if j == 0 else _order(v, Vector3(q[j].x, ((q[j] as Vector3).y + (q[j + 1] as Vector3).y) * 0.5, q[j].z * 0.35))
+		if j == 0:
+			under = o < roof
+		if under:                                   # all of the leg is under the roof its root is under
+			o = minf(o, roof - 12.0)
 		put.call(["thigh", "shin", "toe"][j], q[j], Basis(b.x, b.y * k, b.z), o - 0.02 * j)
 
 static func _claw(put: Callable, v, at: Vector3, w: Basis, i: int, c: Array, mid: float, shut := false):

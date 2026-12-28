@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
-"""The derelict station the Squatter lives in (galaxy/deep/dead_station.gd), seen from
-above with its roof torn off: python3 dead_station.py [part ...] [--fast]
+"""The abandoned outlaw base the Squatter lives in (galaxy/deep/dead_base.gd), dug into
+an asteroid and seen from above with its roof off: python3 dead_base.py [part ...] [--fast]
+In the style of the criminal bases (dens.py): dark rock, black iron, red strips.
 
 A square of it is 200 cells (300 units); 0 is the top of its deck. Along the edges of
 every square runs a channel with a power line in it: they are what wakes in the fight.
     floor_0..4   the great dock's deck: bare, holed, a loading bay, half of the way in, its number
     pad          a quarter of a landing pad (its middle is at one corner)
-    cabins, market, tanks, garden   the rooms round it, their walls cut open
-    bulk_0..1    the dock's own wall, 200 long, whole and broken; skin its outer wall
-    tower        the control tower, that has come down
+    cabins, market, tanks   the rooms round it, their walls cut open
+    bulk_0..1    the dock's own wall, 200 long, whole and broken
+    rock_0..1, ledge, crust, spike   the asteroid: its top, its edge over the dock, its edge over
+                 nothing, and the sharpened beams outlaws set in it
+    pillar, lintel, flank, burrow, spill   the cave: a side of its mouth, half of what is over that,
+                 a side of the hill it is in, its floor, the rubble before it. The far halves are these turned round.
     breach       a hole the fight makes; duct a line with power in it
 """
 import math
 import sys
 
 import numpy as np
+from scipy.ndimage import gaussian_filter
 
 import giant_squatter as S
 import voxlib as V
@@ -24,7 +29,10 @@ R = 100
 DECK, DECK2, DECK3, SEAM, DARK, STEEL = "ds_deck", "ds_deck2", "ds_deck3", "ds_seam", "ds_dark", "ds_steel"
 WALL, WALL2, WALL3, TOP = "ds_wall", "ds_wall2", "ds_wall3", "ds_top"
 CREAM, CREAM2, RUST, RUST2, LINE, WHITE = "ds_cream", "ds_cream2", "ds_rust", "ds_rust2", "ds_line", "ds_white"
-PANELS = (WALL, WALL2, WALL3)
+ROCK, ROCK2, ROCK3, ROCK4, ROCK5 = "ds_rock", "ds_rock2", "ds_rock3", "ds_rock4", "ds_rock5"
+NEON, NEON2 = "ds_neon", "ds_neon2"
+HILL = 104                                               # how high the hill over the cave is
+RIM = 16                                                 # ... and the rock anywhere else, at a square's edge
 
 
 def slab(high, seed, plate=(50.0, 40.0)):
@@ -65,12 +73,13 @@ def hole(m, c, rad, seed, stand=9):
 
 
 def crate(m, r, x, y, k=1.0):
-    a, b, h = (int(q * k) for q in (r.integers(5, 10), r.integers(4, 7), r.integers(5, 9)))
-    c = ("ds_red", "ds_blue", CREAM2, "ds_teal")[int(r.integers(4))]
+    a, b, h = (int(q * k) for q in (r.integers(9, 16), r.integers(6, 8), r.integers(8, 13)))
+    c = ("ds_red", "ds_blue", CREAM2, "ds_teal", LINE)[int(r.integers(5))]
     m.box((x - a, y - b, 0), (x + a, y + b, h), c)
     m.box((x - a, y - b, h - 1), (x + a, y + b, h), STEEL)
     m.box((x - a + 1, y - b + 1, h - 1), (x + a - 1, y + b - 1, h), c)
-    m.box((x - 1, y - b, 0), (x + 1, y + b, h + 1), STEEL)
+    for q in range(-a + 3, a, 6):
+        m.box((x + q, y - b, 0), (x + q + 1, y + b, h + 1), STEEL)
 
 
 def floor(k):
@@ -85,7 +94,8 @@ def floor(k):
     if k == 3:                                           # half of the way in: its middle at +x
         skin_ = (m.Z >= -1) & (m.Z < 0) & (f < 0.62)
         m.tint((m.X > -74) & (m.Z < 0) & m.is_(DECK, DECK3), DECK2)
-        m.tint(skin_ & (np.abs(m.X + 74) < 3), WHITE)
+        m.tint(skin_ & (np.abs(m.X + 74) < 3), NEON2)
+        m.tint((m.Z >= -1) & (m.Z < 0) & (np.abs(m.X + 74) < 2) & (np.mod(m.Y, 25) < 14) & (m.noise(60, 341)[..., :1] > 0.45), NEON)
         m.tint(skin_ & (np.abs(m.X + 84) < 5) & (np.mod(m.X + m.Y, 20) < 10), LINE)
         m.tint(skin_ & (m.X > R - 8) & (np.mod(m.Y, 50) < 28), LINE)
         for y in (-50, 50):
@@ -97,7 +107,7 @@ def floor(k):
                 x, y, w, h = {"a": (0, 46, 30, 7), "g": (0, 0, 30, 7), "d": (0, -46, 30, 7), "f": (-24, 23, 7, 28), "b": (24, 23, 7, 28), "e": (-24, -23, 7, 28), "c": (24, -23, 7, 28)}[b]
                 m.tint((np.abs(m.X - c - x) < w) & (np.abs(m.Y - y) < h) & (m.Z >= -1) & (m.Z < 0) & (f + 0.5 * (n - 0.5) < 0.64), WHITE)
     heap = r.integers(-55, 55, 2)
-    for _ in range((3, 1, 8, 0, 3)[k]):                     # what was being loaded stands together
+    for _ in range((2, 1, 7, 0, 2)[k]):                     # what was being loaded stands together
         x, y = np.clip(heap + r.integers(-24, 24, 2), -80, 80)
         if k != 1 or math.hypot(x + 14, y - 10) > 72:
             crate(m, r, x, y)
@@ -119,16 +129,17 @@ def pad():
     d = np.hypot(m.X - R, m.Y - R)
     skin = (m.Z >= -1) & (m.Z < 0) & (f < 0.64)
     m.tint((d < 176) & (m.Z < 0) & m.is_(DECK, DECK3), DECK2)
-    m.tint(skin & (np.abs(d - 172) < 5), WHITE)
+    m.tint(skin & (np.abs(d - 172) < 5), "ds_red")
+    m.tint((m.Z >= -1) & (m.Z < 0) & (np.abs(d - 172) < 1.6) & (np.mod(np.arctan2(R - m.Y, R - m.X) * 16 / math.pi * 2, 1) < 0.6), NEON2)
     a = np.arctan2(R - m.Y, R - m.X)
     m.tint(skin & (np.abs(d - 156) < 6) & (np.mod(a * 14 / math.pi * 2, 1) < 0.5), LINE)
-    m.tint(skin & (np.abs(d - 74) < 2.5), WHITE)
+    m.tint(skin & (np.abs(d - 74) < 2.5), "ds_red")
     m.tint(skin & (np.abs(m.X - m.Y) < 5) & (d > 86) & (d < 138), LINE)
     for v in np.linspace(0.13, math.pi / 2 - 0.13, 4):   # lamps in its rim, dead
         x, y = R - 184 * math.cos(v), R - 184 * math.sin(v)
         if x > -92 and y > -92:
             m.egg((x, y, 1), (4, 4, 3), STEEL)
-            m.egg((x, y, 3), (2, 2, 2), DARK)
+            m.egg((x, y, 3), (2.4, 2.4, 2.4), NEON if v < 0.6 else NEON2)
     return m
 
 
@@ -223,7 +234,7 @@ def market():
                     m.tint(aw & (np.mod(x, 7) < 3.5), CREAM)
             lit = sx > 0 > sy
             m.box((sx * 60 - 14, sy * 31 - 1, 20), (sx * 60 + 14, sy * 31 + 2, 25), DARK)
-            m.box((sx * 60 - 12, sy * 31 - 1, 21), (sx * 60 + 12, sy * 31 + 2, 24), "ds_sign" if lit else "ds_teal")
+            m.box((sx * 60 - 12, sy * 31 - 1, 21), (sx * 60 + 12, sy * 31 + 2, 24), NEON if lit else NEON2)
     for a, b in ((-12, -10), (13, 6), (-8, 14), (62, 8), (-66, -6), (4, 64), (-9, -70)):     # tables, some over
         up = r.random() < 0.7
         m.egg((a, b, 7 if up else 4), (8, 8, 1.4) if up else (1.6, 8, 6), CREAM)
@@ -261,44 +272,6 @@ def tanks():
     return m
 
 
-def garden():
-    """Where its food grew: long beds under the ribs of a glass roof. Some of it still does."""
-    m, r, n, f = slab(ROOM + 8, 360, (33.0, 33.0))
-    x, y = m.X, m.Y
-    walls(m, (np.abs(np.maximum(np.abs(x), np.abs(y)) - 88) < 2) & ~((np.abs(x) < 10) | (np.abs(y) < 8)), 13, r, 361)
-    for b in (-66, -34, 34, 66):
-        bed = (np.abs(y - b) < 11) & (np.abs(x) > 10) & (np.abs(x) < 80)
-        m.put(bed & (m.Z >= 0) & (m.Z < 5), CREAM2)
-        soil = bed & (np.abs(y - b) < 9) & (np.abs(x) > 12) & (np.abs(x) < 78)
-        m.tint(soil & (m.Z >= 2), "ds_soil")
-        wild = m.noise(16, 362 + b, 2)[..., :1]
-        m.put(soil & (m.Z >= 4) & (m.Z < 5 + 16 * np.clip(wild - 0.5, 0, 1) + 4 * (m.noise(3, 364)[..., :1] - 0.4)) & (wild > 0.5), "ds_moss")
-        m.tint(m.is_("ds_moss") & (m.noise(3, 365) > 0.56), "ds_moss2")
-    for a, b in ((-56, -66), (30, -34), (-28, 34), (62, 66), (0, 0)):                         # trees, long dead
-        base = np.array((a, b, 4.0 if (a, b) != (0, 0) else 0.0))
-        if (a, b) == (0, 0):
-            d = np.hypot(x, y)
-            m.put((d < 20) & (m.Z >= 0) & (m.Z < 5), CREAM)
-            m.tint((d < 17) & (m.Z >= 2) & (m.Z < 5), "ds_soil")
-        top = base + (r.uniform(-4, 4), r.uniform(-4, 4), 16)
-        m.rod(base, top, 2.6, "ds_wood", 1.8)
-        for q in range(7):
-            v = q * 0.9 + a
-            e = top + (13 * math.cos(v), 13 * math.sin(v), r.uniform(1, 7))
-            m.rod(top - (0, 0, r.uniform(0, 7)), e, 1.6, "ds_wood", 0.8)
-            if r.random() < 0.3:
-                m.egg(e, 3.4, "ds_moss2")
-    for a in (-88, -52, -18, 18, 52, 88):                                                   # the ribs
-        if r.random() < 0.75:
-            pts = [(a, -88 + 176 * t, 12 + 16 * math.sin(math.pi * t)) for t in np.linspace(0, 1, 13)]
-            stop = 13 if r.random() < 0.5 else int(r.integers(4, 9))
-            for p, q in zip(pts[:stop - 1], pts[1:stop]):
-                m.rod(p, q, 1.5, TOP)
-    pane = (np.abs(m.Z - 12 - 16 * np.sin(math.pi * np.clip((y + 88) / 176.0, 0, 1))) < 0.8) & (np.maximum(np.abs(x), np.abs(y)) < 88) & (m.noise(20, 367, 2)[..., :1] > 0.64)
-    m.put(pane, "ds_glass")
-    return m
-
-
 def bulk(k):
     """The dock's wall: 200 long, its good side (doors, lamps) to -y."""
     m = S.Part((-R, -9, 0), (R, 9, 58))
@@ -327,60 +300,223 @@ def bulk(k):
     for i in range(10):                                                                     # windows of the gallery
         c = -90 + 20 * i
         q = (np.abs(x - c) < 6) & (np.abs(z - 45) < 3.4) & (np.abs(y) < 6) & (z < top - 3)
-        m.tint(q, "ds_win" if (i * 7 + k * 3) % 10 == 2 else "ds_glass")
+        m.tint(q, "ds_win" if (i * 7 + k * 3) % 10 == 2 else NEON if (i * 7 + k * 3) % 10 == 6 else "ds_glass")
+    strip = (np.abs(y + 8) < 1) & (np.abs(z - 9) < 1.4) & (np.mod(x, 20) < 12)
     m.tint((m.noise(5, 373) > 0.45) & (n > 0.62), RUST)
+    m.put(strip, NEON2)
+    m.tint(strip & (m.noise(50, 374)[..., :1] > 0.42), NEON)
     return m
 
 
-def skin():
-    """The station's outer wall, 200 long: stepped armour, ribs, a row of ports. Out is -y."""
-    m = S.Part((-R, -26, -30), (R, 12, 30))
-    r = np.random.default_rng(380)
-    x, y, z = m.X, m.Y, m.Z
-    n = m.noise(24, 381, 2)
-    top = 26 - np.clip((n[..., :1] - 0.60) * 130, 0, 30)
-    out = 8 + 12 * np.clip(1 - np.abs(z + 2) / 26.0, 0, 1) ** 0.6
-    m.put((y > -out) & (y < 8) & (z < top), WALL2)
-    m.put((np.mod(x + R, 50) < 7) & (y > -out - 4) & (y < 9) & (z < top - 1), STEEL)
-    tone = r.random((12, 12))[np.floor((x + R) / 25).astype(int), np.floor((z + 30) / 8).astype(int)]
-    m.tint(m.is_(WALL2) & (tone > 0.60), WALL)
-    m.tint(m.is_(WALL2) & (tone < 0.18), WALL3)
-    m.tint(m.is_(WALL, WALL2, WALL3) & ((np.mod(x + R, 25) < 1) | (np.mod(z + 30, 8) < 1)), SEAM)
-    m.tint((z >= top - 2) & (z < top), TOP)
-    for i in range(12):
-        c = -91 + 16.5 * i
-        m.tint((np.abs(x - c) < 3.4) & (np.abs(z - 6) < 2.4) & (y < 0), "ds_win" if i in (3, 9) else "ds_glass")
-    m.tint((n > 0.60) & (m.noise(5, 383) > 0.42), RUST)
+def strata(m, n, f, on=None):
+    """An asteroid's rock: flat tones in bands, darker down in it, worn pale on its edges."""
+    on = m.is_(ROCK) if on is None else on & m.is_(ROCK)
+    band = np.mod(np.floor((m.Z + 90 + 14 * (n - 0.5)) / 7.0) * 5, 11)
+    m.tint(on & (band > 6), ROCK2)
+    m.tint(on & (f > 0.66), ROCK4)
+    m.tint(on & (n + 0.3 * (f - 0.5) > 0.60), ROCK3)
+    m.tint(on & (n + 0.3 * (f - 0.5) > 0.71), ROCK5)
+
+
+def steps(h, by=5.0):
+    """Terraces: a height in flat steps."""
+    q = h / by
+    return by * (np.floor(q) + np.clip((q - np.floor(q) - 0.8) * 5, 0, 1))
+
+
+def tiled(seed, blur):
+    """Noise for a square of 200 that runs on into the next one, 0..1."""
+    q = gaussian_filter(np.random.default_rng(seed).random((2 * R, 2 * R)), blur, mode="wrap")
+    return ((q - q.min()) / (q.max() - q.min()))[:, :, None]
+
+
+def slabs(seed, count=46):
+    """Broken rock: slabs that lean every way, with cracks between, over soft hills. Runs on like tiled()."""
+    r = np.random.default_rng(seed)
+    p, lean, up = r.uniform(-R, R, (count, 2)), r.uniform(-0.34, 0.34, (count, 2)), r.uniform(-5, 7, count)
+    x = np.arange(-R, R) + 0.5
+    wob = (tiled(seed + 50, 5)[:, :, 0] - 0.5) * 16
+    X, Y = np.meshgrid(x, x, indexing="ij")
+    near = np.full((3, 2 * R, 2 * R), 1e9)                                                   # nearest, second, height of the nearest
+    for (px, py), l, u in zip(p, lean, up):
+        dx = (X + wob - px + R) % (2 * R) - R
+        dy = (Y + wob.T - py + R) % (2 * R) - R
+        d = np.hypot(dx, dy)
+        first = d < near[0]
+        near[1] = np.where(first, near[0], np.minimum(near[1], d))
+        near[2] = np.where(first, u + dx * l[0] + dy * l[1], near[2])
+        near[0] = np.where(first, d, near[0])
+    crack = np.clip((near[1] - near[0]) / 5.0, 0, 1)
+    return (6 + 24 * tiled(seed, 24)[:, :, 0] + near[2] * crack - 5 * (1 - crack) + 3 * (tiled(seed + 51, 2)[:, :, 0] - 0.5))[:, :, None]
+
+
+def rock(k):
+    """The top of it: leaning slabs and boulders. Every one fits on to every other, unturned."""
+    m = S.Part((-R, -R, -5), (R, R, 44))
+    n, f = m.noise(30, 420 + 9 * k, 2), m.noise(5, 421)
+    side = np.maximum(np.abs(m.X), np.abs(m.Y))
+    mid = np.clip((R - side) / 30.0, 0, 1)
+    a, b = slabs(422), slabs(432 + k)
+    h = np.clip(a + (b - a) * mid, 4, 40)
+    m.put(m.Z < h, ROCK)
+    strata(m, n, f)
+    r = np.random.default_rng(424 + k)
+    for _ in range(40):                                  # boulders
+        x, y, w = r.uniform(-88, 88), r.uniform(-88, 88), r.uniform(3, 9)
+        z = float(h[int(x) + R, int(y) + R, 0])
+        m.egg((x, y, z), (w, w * r.uniform(0.6, 1), w * 0.8), (ROCK, ROCK2, ROCK3)[int(r.integers(3))], 2.6, "empty")
+    for _ in range(1 + k):                               # boxes the outlaws bolted to it
+        x, y = r.integers(-70, 70, 2)
+        z = int(h[x + R, y + R, 0])
+        m.box((x - 9, y - 7, 0), (x + 9, y + 7, min(43, z + 4)), WALL2)
+        m.box((x - 7, y - 5, 0), (x + 7, y + 5, min(43, z + 5)), RUST)
+        m.box((x - 2, y - 7, z), (x + 2, y - 6, min(43, z + 4)), NEON)
     return m
 
 
-def tower():
-    """Its control tower, lying where it fell: the shaft along x, the round bridge at the far end."""
-    m = S.Part((-94, -46, 0), (76, 46, 78))
-    x, y, z = m.X, m.Y, m.Z
-    d = np.hypot(y, z - 24)
-    n = m.noise(20, 391, 2)
-    v = np.arctan2(z - 24, y)
-    m.put((d < 20) & (x > -92 + 26 * n) & (x < 40), WALL)
-    m.cut((d < 15) & (x < 20))
-    m.tint((np.mod(x + 100, 26) < 1.2) & (d < 21), SEAM)
-    m.put((np.mod(x + 100, 52) < 5) & (d < 23) & (d > 15) & (x < 40), STEEL)
-    m.tint(m.is_(WALL) & (np.sin(v * 3 + np.floor((x + 100) / 26) * 2.1) > 0.55), WALL2)
-    hub = np.hypot(y, z - 34)                                                               # the bridge: a drum on its side
-    m.put((hub < 42) & (np.abs(x - 50) < 13), WALL)
-    m.put((hub < 44) & (np.abs(x - 38) < 2.4), STEEL)
-    m.put((hub < 44) & (np.abs(x - 62) < 2.4), STEEL)
-    vh = np.arctan2(z - 34, y)
-    glass = (hub < 43) & (hub > 38) & (np.abs(x - 50) < 8)
-    m.tint(glass, "ds_glass")
-    m.tint(glass & (np.mod(vh * 14 / math.pi, 1) < 0.14), STEEL)
-    m.tint(glass & (np.floor(vh * 14 / math.pi) % 14 == 5) & (np.mod(vh * 14 / math.pi, 1) >= 0.14), "ds_win")
-    m.cut((hub < 36) & (x > 56) & (n > 0.50))
-    for a, b, w in ((0, 20, 2), (-12, 26, 1.6), (14, 14, 1.4)):                                # its aerials
-        m.rod((62, a, 34 + b), (75, a * 1.3, 42 + b), w, STEEL, 0.9)
-    m.tint((n + 0.2 * (m.noise(4, 392) - 0.5) > 0.63), RUST)
-    m.tint((n + 0.2 * (m.noise(4, 392) - 0.5) > 0.70), RUST2)
-    m.cut((n > 0.68) & (d < 21) & (d > 14) & (x < 30) & (m.noise(6, 393) > 0.4))
+def ledge():
+    """Its edge over the dock, 200 long: blasted rock with iron stays and a red strip. The dock is to -y."""
+    m = S.Part((-R, -22, -2), (R, 14, 30))
+    n, f = m.noise(20, 430, 2), m.noise(5, 431)
+    e = np.abs(m.X) / R
+    face = -8 - 12 * (m.noise(17, 432, 2) - 0.45) - 0.35 * np.clip(16 - m.Z, 0, 20) * (1 - e ** 6)
+    top = RIM + 9 * (m.noise(12, 433, 2)[..., :1] - 0.4) * (1 - e ** 4)
+    m.put((m.Y > steps(face, 3.0)) & (m.Z < top), ROCK)
+    strata(m, n, f)
+    for x in range(-80, 100, 40):
+        m.box((x - 3, -21, 0), (x + 3, -6, 24), WALL2)
+        m.box((x - 3, -21, 22), (x + 3, 8, 25), STEEL)
+    dash = (np.abs(m.Y + 20) < 1.5) & (np.abs(m.Z - 10) < 1.5)
+    m.put(dash, NEON2)
+    m.tint(dash & (np.mod(m.X, 20) < 12) & (m.noise(50, 434)[..., :1] > 0.42), NEON)
+    return m
+
+
+def crust():
+    """Its edge over nothing, 200 long: cliffs that go down into the dark. Out is -y."""
+    m = S.Part((-R, -62, -54), (R, 12, 25))
+    n, f = m.noise(24, 440, 2), m.noise(5, 441)
+    out = 18 + 58 * (m.noise(40, 442, 2)[..., 40:41] - 0.30) + 14 * (m.noise(11, 443, 2) - 0.5)
+    out = out * np.clip(1.15 - np.abs(m.Z + 8) / 54.0, 0, 1) ** 0.6 + np.clip(m.Z + 54, 0, 14) - 14
+    top = RIM + 8 * (m.noise(14, 444, 2)[..., :1] - 0.5) - np.clip(-m.Y - 14, 0, 60) * 0.5
+    m.put((m.Y > -steps(out, 4.0)) & (m.Z < top), ROCK)
+    strata(m, n, f)
+    return m
+
+
+def spike():
+    """A sharpened beam set in the rock, along +x."""
+    m = S.Part((-10, -9, -9), (118, 9, 9))
+    w = np.where(m.X > 84, np.clip((116 - m.X) / 32.0, 0, 1) * 6.5, 6.5)
+    m.put((np.abs(m.Y) < w) & (np.abs(m.Z) < w), WALL2)
+    m.cut((np.abs(m.Y) < 2.4) & (m.Z > 4) & (m.X < 84))
+    m.put((np.mod(m.X + 10, 24) < 4) & (np.maximum(np.abs(m.Y), np.abs(m.Z)) < 8.4) & (m.X < 84), WALL3)
+    m.tint(m.X > 88, STEEL)
+    m.tint(m.noise(12, 450, 2) > 0.60, RUST)
+    m.tint((m.X > 88) & (m.X < 91), NEON)
+    return m
+
+
+MOUTH = 196                                              # half as wide as the cave's mouth is, and how high
+ARCH = 88
+
+
+def cave_edge(gx, z):
+    """How far inside the mouth a place is: under 1 is open."""
+    return (np.abs(gx / MOUTH) ** 3.2 + np.abs(np.clip(z, 0, None) / ARCH) ** 3.2) ** (1 / 3.2)
+
+
+def arch(cx, half):
+    """A piece of the mouth, its middle cx from the cave's. The same from in front and from behind."""
+    m = S.Part((-half, -56, 0), (half, 56, HILL + 14))
+    gx = m.X + cx
+    at = lambda sc, seed, octs, y=None: S._field(m.ax[0] + cx, m.ax[1] if y is None else y, m.ax[2], float(sc), seed, octs)  # noqa: E731  (one rock over all the pieces)
+    n, f = at(26, 460, 2), at(5, 461, 1)
+    big, small = at(30, 462, 2, np.abs(m.ax[1])), at(8, 463, 2, np.abs(m.ax[1]))            # both faces alike
+    seam = np.clip((280 + gx) / 16.0, 0, 1)                                                  # flat where the hill's side begins
+    face = 38 + steps((44 * (big - 0.45) + 9 * (small - 0.5)) * seam + 0.12 * (HILL - m.Z), 4.0)
+    top = HILL + (26 * (at(20, 464, 2)[..., :1] - 0.5) + 6 * np.cos(gx / 90.0)) * seam
+    q = cave_edge(gx, m.Z) + 0.05 * (small - 0.5)
+    m.put((np.abs(m.Y) < face) & (m.Z < top) & (q > 1.0), ROCK)
+    strata(m, n, f)
+    m.tint(m.is_(ROCK, ROCK2, ROCK3, ROCK5) & (q < 1.10) & (np.abs(m.Y) < 34), ROCK4)
+    # what is left of the door it broke out: a frame of iron, bent, and its lamps
+    rim = (q > 0.965) & (q < 1.045) & (np.abs(np.abs(m.Y) - 40) < 7)
+    m.put(rim & (at(26, 465, 2)[..., :1] < 0.62), WALL)
+    m.tint(m.is_(WALL) & (np.mod(np.arctan2(m.Z, gx) * 24, 1) < 0.18), WALL3)
+    m.tint(m.is_(WALL) & (at(9, 466, 2) > 0.58), RUST)
+    strip = (q > 0.985) & (q < 1.02) & (np.abs(np.abs(m.Y) - 46.6) < 1.2)
+    m.put(strip & (np.mod(np.arctan2(m.Z, gx) * 30, 1) < 0.55), NEON2)
+    m.tint(m.is_(NEON2) & (np.sin(np.floor(np.arctan2(m.Z, gx) * 30) * 7.3) > -0.1), NEON)
+    r = np.random.default_rng(467 + int(cx))
+    for k in range(8):                                                                      # plates of it, still hanging on
+        v = r.uniform(0.05, math.pi - 0.05)
+        c, d = math.cos(v), math.sin(v)
+        w = 1.0 / (abs(c) ** 3.2 + abs(d) ** 3.2) ** (1 / 3.2)
+        x, z = -c * w * MOUTH - cx, d * w * ARCH
+        if abs(x) > half - 12:
+            continue
+        for sd in (-1, 1):
+            a = np.array((x, sd * 42.0, z))
+            m.rod(a, a + (c * r.uniform(8, 26), sd * r.uniform(2, 11), -d * r.uniform(8, 24)), 5.0, (WALL, RUST, WALL2)[k % 3], 1.4)
+    return m
+
+
+def flank():
+    """The side of the hill, 100 along it: HILL high at +x, down to the rest of the rock at -x."""
+    m = S.Part((-70, -50, 0), (70, 50, HILL + 8))
+    n, f = m.noise(26, 470, 2), m.noise(5, 471)
+    seam = np.clip((50 - np.abs(m.Y)) / 14.0, 0, 1)
+    u = np.clip((m.X + 62) / 118.0 + 0.24 * (m.noise(26, 472, 2)[..., :1] - 0.5) * seam, 0, 1)
+    h = steps(RIM + (HILL - RIM) * u ** 0.75 + 9 * (m.noise(9, 473, 2)[..., :1] - 0.5) * seam, 8.0)
+    m.put(m.Z < h, ROCK)
+    strata(m, n, f)
+    return m
+
+
+def spill():
+    """What it broke out of the hill: a tongue of rubble on the deck, thinning out to -y."""
+    m = S.Part((-R, -R, 0), (R, R, 26))
+    n, f = m.noise(20, 490, 2), m.noise(5, 491)
+    k = np.clip((m.Y + 96) / 150.0, 0, 1) * np.clip((97 - np.abs(m.X)) / 44.0, 0, 1) ** 0.6
+    h = steps(17 * k - 15 * (n[..., :1] - 0.32) * (1.1 - k) - 1.5, 2.5)
+    m.put(m.Z < h, ROCK)
+    r = np.random.default_rng(492)
+    for _ in range(150):
+        x, y, w = r.uniform(-94, 94), r.uniform(-94, 94), r.uniform(2, 8)
+        if r.random() < 0.25 + k[int(x) + R, int(y) + R, 0]:
+            z = max(0.0, float(h[int(x) + R, int(y) + R, 0]))
+            m.egg((x, y, z + w * 0.3), (w, w * r.uniform(0.6, 1), w * 0.8), (ROCK, ROCK2, ROCK3)[int(r.integers(3))], 2.6, "empty")
+    strata(m, n, f)
+    for _ in range(9):
+        x, y, a = r.uniform(-80, 80), r.uniform(-60, 80), r.uniform(0, 6.3)
+        m.rod((x, y, 6), (x + 22 * math.cos(a), y + 22 * math.sin(a), 6 + r.uniform(0, 14)), 2.6, (STEEL, "ds_bone", RUST)[int(r.integers(3))], 1.0)
+    return m
+
+
+def stone():
+    """A piece of the hill in the air."""
+    m = S.Part((-15, -15, -13), (15, 15, 13))
+    n, f = m.noise(6, 495, 2), m.noise(3, 496)
+    r = np.sqrt((m.X / 13) ** 2 + (m.Y / 11) ** 2 + (m.Z / 9) ** 2)
+    m.put(r < 0.72 + 0.55 * (n - 0.35), ROCK)
+    strata(m, n, f)
+    return m
+
+
+def burrow():
+    """The floor of its cave: rock worn into furrows by a dragged ship, and what it has eaten."""
+    m = S.Part((-R, -R, -5), (R, R, 16))
+    n, f = m.noise(28, 480, 2), m.noise(5, 481)
+    h = steps(1 + 9 * (n[..., :1] - 0.45) - 3.0 * (np.abs(np.sin(m.X * 0.055 + 2 * n[..., :1])) < 0.25), 2.0)
+    m.put(m.Z < h, ROCK)
+    m.tint(m.Z < 20, ROCK2)
+    m.tint((n > 0.55) | (f > 0.6), ROCK4)
+    r = np.random.default_rng(482)
+    for _ in range(26):
+        x, y, a, w = r.uniform(-90, 90), r.uniform(-90, 90), r.uniform(0, 6.3), r.uniform(5, 15)
+        c = ("ds_bone", STEEL, WALL2, RUST)[int(r.integers(4))]
+        m.rod((x, y, 4), (x + w * math.cos(a), y + w * math.sin(a), 5 + r.uniform(0, 6)), 2.0, c, 1.0)
     return m
 
 
@@ -407,8 +543,9 @@ def duct():
     return m
 
 
-PARTS = {"floor_0": lambda: floor(0), "floor_1": lambda: floor(1), "floor_2": lambda: floor(2), "floor_3": lambda: floor(3), "floor_4": lambda: floor(4), "pad": pad, "cabins": cabins, "market": market, "tanks": tanks, "garden": garden,
-         "bulk_0": lambda: bulk(0), "bulk_1": lambda: bulk(1), "skin": skin, "tower": tower, "breach": breach, "duct": duct}
+PARTS = {"floor_%d" % k: (lambda k=k: floor(k)) for k in range(5)}
+PARTS.update({"pad": pad, "cabins": cabins, "market": market, "tanks": tanks, "bulk_0": lambda: bulk(0), "bulk_1": lambda: bulk(1), "rock_0": lambda: rock(0), "rock_1": lambda: rock(1), "spill": spill, "stone": stone, "ledge": ledge, "crust": crust, "spike": spike,
+              "pillar": lambda: arch(-210, 70), "lintel": lambda: arch(-70, 70), "flank": flank, "burrow": burrow, "breach": breach, "duct": duct})
 
 
 def main():
@@ -421,7 +558,7 @@ def main():
         m = make()
         S.drop_scraps(m.g)
         m = S.trim(m)
-        m.book = "dead_station"
+        m.book = "dead_base"
         if n != "duct":
             m.extra["true_shade"] = True
         sheet = (m.sx + 2) * (m.sz + 1)

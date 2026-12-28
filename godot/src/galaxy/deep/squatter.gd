@@ -2,7 +2,7 @@ extends "res://src/galaxy/deep/broadside.gd"
 ## The Squatter, a hermit crab as big as a frigate that lives in a gutted warship and
 ## drags it wherever it goes. It needs a BIG ship, like the Old Ram (broadside.gd has
 ## what the two share), but where that one swims past you this one walks: on the deck
-## of a derelict station (dead_station.gd), slowly, always turning its claws to you and with
+## of an abandoned outlaw base (dead_base.gd), slowly, always turning its claws to you and with
 ## 600 units of ship behind it. You go round it.
 ##
 ## `mouth` and `way` are the end of its ship and where that opens to; `at` is the crab,
@@ -19,7 +19,7 @@ const NAME := "THE SQUATTER"
 const COL := Body.RED
 const DEATH := ["THE SQUATTER IS DEAD", "It never let go of its ship"]
 const RISE := [[], ["THE OLD SHIP WAKES", "Its guns still turn, and something is turning them"], ["IT HAS SPLIT ITS SHIP", "It has outgrown it. Yours is the right size"]]
-const WAY_IN := "The last warship to dock here never left. Something moved in"
+const WAY_IN := "Outlaws dug this place out and left in a hurry. Something moved in"
 const BLOWS := {}
 
 const HAND := 7                   # what struck() says of its big claw; SPOTS is the rest of it
@@ -31,6 +31,9 @@ const U := Body.U
 
 const STAND := -26.0              # how high it carries itself, and its ship
 const FLOOR := -150.0
+const CROUCH := -88.0             # ... in its cave
+const BACKS := 460.0              # how fast it goes in backwards
+const DASH := 330.0               # how far it strikes out of it
 const PACE := 150.0
 const TRAIL := 380.0              # how far behind its mouth the ship drags
 const TWIST := 1.15               # as far as it can look round with the ship on
@@ -46,11 +49,12 @@ const TOUGH := 1.6
 const DRAWN := 0.6                # of a shot into a hole while its back isn't swollen up in it
 
 const SEQS := [
-	[["snap", "hide"], ["swing", "snap", "hide"], ["drum", "snap", "hide"]],
-	[["snap", "swing", "hide"], ["drum", "hide"], ["snap", "drum", "hide"], ["swing", "hide"]],
-	[["clutch", "hide"], ["snap", "snap", "hide"], ["swing", "clutch", "hide"], ["drum", "snap", "hide"]],
+	[["snap", "hide"], ["den", "hide"], ["swing", "snap", "hide"], ["drum", "snap", "hide"]],
+	[["den", "hide"], ["snap", "swing", "hide"], ["drum", "den", "hide"], ["swing", "snap", "hide"]],
+	[["clutch", "hide"], ["snap", "den", "hide"], ["swing", "clutch", "hide"], ["drum", "den", "hide"]],
 ]
 const HINTS := {
+	"den": "It is backing into its cave. Its sides are open until it gets there",
 	"snap": "It is drawing back its big claw. It strikes in a straight line",
 	"swing": "It has dug its legs in. Get out of reach of that ship",
 	"drum": "It is waking the old power lines. Keep between the ones that glow",
@@ -83,6 +87,7 @@ var eyes := Vector2.ZERO
 var shut := 1.0
 var feel := 1.0                   # how far its feelers are laid back
 var shiver := 0.0
+var denned := false               # in its cave, or on its way in or out: the hill hides it
 var torn := false                 # its last two holes are open
 var aims: Array = []              # where the ship's guns point
 var shells: Array = []            # {p, v, t, id}
@@ -104,7 +109,10 @@ func _init(deep):
 		hands.append({"p": Vector3.ZERO, "way": Vector3.RIGHT, "open": 0.0, "p_to": Vector3.ZERO, "way_to": Vector3.RIGHT, "open_to": 0.0, "k": 6.0})
 	for i in range(Body.GUNS.size()):
 		aims.append(Vector3.RIGHT)
-	put_down(Vector2(120, -330), 0.55, 1.0)
+	put_down(h.IN_IT, PI / 2, 1.0)
+	denned = true
+	high = CROUCH
+	high_to = CROUCH
 
 func size_up(tier: int):
 	super(tier)
@@ -171,6 +179,7 @@ func hull() -> Array:
 
 func put_down(p: Vector2, a: float, in_: float):
 	mouth = p
+	denned = false
 	way = a
 	yaw = a
 	faced = a
@@ -246,7 +255,7 @@ func look(dt: float, q: Vector2, quick := 1.4):
 func _walk(dt: float, go: Vector2):
 	vel = vel.move_toward(go, 420.0 * dt)
 	var was := at
-	at = (at + vel * dt).clamp(Vector2(-700, -430), Vector2(700, 400))
+	at = (at + vel * dt).clamp(Vector2(-700, -900 if move in ["den", "arrive"] else -380), Vector2(700, 400))
 	if dt <= 0.0:
 		return
 	var by := at - was
@@ -371,7 +380,7 @@ func step(dt: float):
 		_touch()
 	_targets()
 
-## chips: 0 to 2 pieces of plate and strut, 3 of its shell.
+## chips: 0 to 2 pieces of plate and strut, 3 of its shell, 4 rock.
 func _loose(dt: float):
 	for i in range(chips.size() - 1, -1, -1):
 		var c: Dictionary = chips[i]
@@ -493,7 +502,7 @@ func wake(axis: int, odd: int, secs: float, id: String):
 
 # ------------------------------------------------------------- the way in
 
-## Over the station's roofs and in along its dock, where the last ships still lie. One of them has legs.
+## Over the rock and in along the dock, to the cave at the end of it.
 func _in(dt: float):
 	close = minf(1.0, close + dt / 17.0)
 	h.far = minf(0.99, close)
@@ -506,15 +515,14 @@ func _in(dt: float):
 		h.stones.append(h.wreck(Vector2(x, -1300), Vector2(rng.randf_range(-20, 20), 280)))
 	h.stones = h.stones.filter(func(s): return (s.p as Vector2).y < 1250.0)
 	if close > 0.26 and once("see"):
-		d.hint("Nobody has lived here for years. Something has torn the roof off")
+		d.hint("An outlaw base, dug into the rock. Nobody has answered for years")
 	if close > 0.5 and once("step"):
 		g.audio.play("rock_creak", h.at + Vector2(0, -600), 2.0, 0.4)
 		d.quake(5.0)
 	if close > 0.62 and once("see2"):
-		d.hint("The dock was empty on the chart. There is a warship in it")
-	# it lies there as one more of them, and comes nearer as you do
-	var u := smoothstep(0.55, 1.0, close)
-	mouth = Vector2(120, -330) + Vector2(60, -1150) * (1.0 - u)
+		d.hint("Something has broken into the hill at the end of the dock, from the inside")
+	# it is in its cave already: that is all of it you see
+	mouth = h.IN_IT + Vector2(0, h.slid - h.ROWS_IN * h.PITCH)
 	at = mouth + ahead() * gap()
 	for i in range(4):
 		feet[i].p = _foot(i)
@@ -527,7 +535,10 @@ func begin():
 	close = 1.0
 	h.far = 1.0
 	h.stones = [h.wreck(Vector2(-720, 40), Vector2.ZERO, 0), h.wreck(Vector2(760, 330), Vector2.ZERO, 1)]
-	put_down(Vector2(120, -330), 0.55, 1.0)
+	put_down(h.IN_IT, PI / 2, 1.0)
+	denned = true
+	high = CROUCH
+	high_to = CROUCH
 	move = "arrive"
 	ms = 0
 	mt = 0.0
@@ -585,32 +596,55 @@ func again():
 	put_down(Vector2(-60, -340), 0.9, 0.0)
 	done(1.6)
 
-## One more dead ship in the dock. Then its feelers come out, and the rest of it.
+## Two eyes in the dark at the end of the dock. Then the rest of it.
 func _m_arrive(dt: float):
 	if ms == 0:
-		pull_to = 1.0
-		_pose(1)
+		pull_to = 1.0 if mt < 0.9 else 0.3           # its claw goes from the door, and it looks at you
+		_pose(1 if mt < 0.9 else 3)
 		if mt > 0.9 and once("creak"):
 			g.audio.play("rock_creak", h.at + mouth, 4.0, 0.5)
 			swell_to = 0.7
 			shiver = 0.8
+			d.hint("There are eyes in there")
 		if mt > 2.0:
+			told["from"] = at
 			to_ms(1)
 	elif ms == 1:
-		pull_to = 0.0
 		swell_to = 0.0
-		_pose(2, 4.0)
-		look(dt, me(), 1.2)
-		if mt > 0.7 and once("up"):
+		if mt > 0.3 and once("up"):
 			d.title(NAME)
 			d.roar(1.3)
 			g.audio.play("hill_call", h.at + at, 0.0, 0.7)
 			d.quake(10.0)
-			for i in range(8):
-				chip(v3(mouth), v3(ahead()) * rng.randf_range(60, 300) + Vector3(rng.randf_range(-200, 200), rng.randf_range(-200, 200), 120), 1.0, i % 3)
-		if mt > 2.3:
+			_rubble()
+		if _come_out(dt, 130.0, 540.0):
+			to_ms(2)
+	else:
+		_pose(2, 4.0)
+		look(dt, me(), 1.2)
+		_walk(dt, Vector2.ZERO)
+		if mt > 1.2:
 			d.hint("Its claws are always turned to you. Its sides are not: go round it", "side")
 			done(0.2)
+
+## Out of its cave with the ship behind it, until its middle is at y. True once it is.
+func _come_out(dt: float, y: float, fast: float) -> bool:
+	pull_to = 0.0
+	if at.y > -330.0:
+		high_to = STAND
+	_pose(2, 6.0)
+	look(dt, at + Vector2(0, 400), 2.0)
+	vel = Vector2(0, fast)
+	_walk(dt, vel)
+	if at.y < y:
+		return false
+	denned = false
+	return true
+
+## Stones off the edge of the cave.
+func _rubble():
+	for i in range(16):
+		chip(Vector3(rng.randf_range(-280, 280), h.FRONT + 20.0, rng.randf_range(-40, 20)), Vector3(rng.randf_range(-120, 120), rng.randf_range(40, 320), rng.randf_range(0, 160)), rng.randf_range(0.6, 1.8), 4)
 
 ## A stage lost.
 func _m_reel(dt: float):
@@ -852,6 +886,129 @@ func _turn(a: float):
 	way = wrapf(a, -PI, PI)
 	yaw = lerp_angle(yaw, way, 0.25)
 	mouth = at - ahead() * gap()
+
+# its cave ------------------------------------------------------------------------
+
+## Backs into the hill, strikes out of the dark, and then comes out with everything it has.
+func _m_den(dt: float):
+	var m := me()
+	match ms:
+		0:                                               # to the middle of the dock, its ship to the cave
+			var o := Vector2(0, 170) - at
+			pull_to = 0.0
+			_pose(0)
+			look(dt, at + Vector2(0, 400), 1.6)
+			vel = vel.move_toward(o.limit_length(90.0) / 90.0 * 300.0, 900.0 * dt)
+			at += vel * dt
+			way = rotate_toward(way, PI / 2, 1.25 * dt)
+			mouth = at - ahead() * gap()
+			if o.length() < 30.0 and absf(wrapf(way - PI / 2, -PI, PI)) < 0.05 or mt > 6.0:
+				way = PI / 2
+				mouth = at - ahead() * gap()
+				denned = true
+				d.growl()
+				told["from"] = at
+				told["n"] = 0
+				to_ms(1)
+		1:                                               # in, backwards
+			vel = Vector2(0, -BACKS * minf(1.0, mt * 2.5))
+			look(dt, at + Vector2(0, 400), 2.0)
+			at += vel * dt
+			at.x = lerpf(at.x, 0.0, minf(1.0, dt * 4.0))
+			pull_to = 0.12                               # drawn up a little, its feet scrabbling along
+			_pose(0, 8.0)
+			if at.y < -120.0:
+				high_to = CROUCH
+			mouth = at - ahead() * gap()
+			if fposmod(mt, 0.12) < dt:
+				chip(Vector3(rng.randf_range(-260, 260), h.FRONT + 20.0, 0), Vector3(rng.randf_range(-80, 80), rng.randf_range(20, 160), 60), 0.9, 4)
+			if mouth.y <= h.IN_IT.y:
+				vel = Vector2.ZERO
+				mouth = h.IN_IT
+				at = mouth + ahead() * gap()
+				d.quake(7.0)
+				_rubble()
+				g.audio.play("tin_clang", h.at + mouth, 3.0, 0.4)
+				d.hint("It is watching you from in there. Don't stay in front of the cave", "cave")
+				to_ms(2)
+		2:                                               # eyes in the dark, and its claw drawn back
+			vel = Vector2.ZERO
+			high_to = CROUCH
+			pull_to = 0.2
+			_pose(3, 6.0)
+			hands[Body.BIG].p_to = Vector3(196, 134, -44)
+			hands[Body.BIG].open_to = 1.0
+			var warn := tell * (1.1 if int(told.n) == 0 else 0.7)
+			if mt < warn - 0.36:
+				var a := (m + (g.S.velocity as Vector2) * 0.2 - at).angle()
+				told["aim"] = Vector2.from_angle(PI / 2 + clampf(wrapf(a - PI / 2, -PI, PI), -0.62, 0.62))
+			else:
+				light(tip(), 190.0, 0.45, 0.12)
+			if told.has("aim"):
+				lane = [at, at + (told.aim as Vector2) * 900.0, 0.15]
+			if mt > warn:
+				told["from"] = at
+				d.landed.erase("den")
+				g.audio.play("warp", h.at + at, 3.0, 0.7)
+				d.roar(0.7)
+				_rubble()
+				to_ms(3)
+		3:                                               # out it comes, as far as its ship lets it
+			var a: Vector2 = told.aim
+			var u := clampf(mt / (0.30 * sqrt(slow())), 0.0, 1.0)
+			pull = 0.0
+			pull_to = 0.0
+			yaw = lerp_angle(yaw, a.angle(), minf(1.0, dt * 14.0))
+			at = (told.from as Vector2) + a * DASH * u
+			mouth = Vector2(at.x * 0.4, at.y) - ahead() * gap()
+			_pose(3, 12.0)
+			var H: Dictionary = hands[Body.BIG]
+			H.p_to = Vector3(336, 60, 10)
+			H.way_to = Vector3(1, -0.02, -0.02).normalized()
+			H.k = 26.0
+			H.open_to = 1.0 if u < 0.9 else 0.0
+			lane = [at, v2(tip()), u]
+			var K := keel()
+			var q: PackedVector2Array = Geometry2D.get_closest_points_between_segments(K[0], K[1], at + a * 60.0, v2(tip()))
+			if q[0].distance_to(q[1]) < 56.0 + beam() * 0.5 and d.blow(0.24, at, "den", a * 620.0):
+				g.audio.play("tin_clang", h.at + m, 5.0, 0.5)
+				if move != "den" or d.over != "":
+					return
+			if u >= 1.0 and mt > 0.55:
+				lane = []
+				d.passed("den")
+				told["n"] = int(told.n) + 1
+				told["from"] = at
+				if int(told.n) > p:                          # and that was the last of them: all of it
+					d.growl()
+					to_ms(5)
+				else:
+					to_ms(4)
+		4:                                               # and back into the dark
+			var u := smoothstep(0.0, 0.55, mt)
+			at = (told.from as Vector2).lerp(h.IN_IT + Vector2(0, Body.NECK * U), u)
+			mouth = Vector2(at.x * 0.4 * (1.0 - u), at.y) - ahead() * gap()
+			yaw = lerp_angle(yaw, PI / 2, minf(1.0, dt * 6.0))
+			_pose(3, 9.0)
+			if mt > 0.6:
+				told.erase("aim")
+				to_ms(2)
+		5:
+			if mt < 0.35:
+				_pose(2, 8.0)
+				return
+			mouth.x = move_toward(mouth.x, at.x, 200.0 * dt)
+			var out := _come_out(dt, 160.0, 760.0)
+			var K := keel()
+			var q: PackedVector2Array = Geometry2D.get_closest_points_between_segments(K[0], K[1], at + Vector2(-190, 190), at + Vector2(190, 190))
+			if q[0].distance_to(q[1]) < 70.0 + beam() * 0.5 and d.blow(0.20, at, "charge", Vector2((m - at).x, 300).normalized() * 520.0):
+				if move != "den" or d.over != "":
+					return
+			if out:                                      # so hard that its claw goes through the deck
+				d.passed("charge")
+				vel = Vector2.ZERO
+				d.quake(9.0)
+				start("stuck")
 
 # the frame ----------------------------------------------------------------------
 
@@ -1097,7 +1254,7 @@ func struck(q: Vector2) -> int:
 	var o := (mouth - q).rotated(-way) / U
 	if o.x > 0.0 and o.x < Body.HULL / U and absf(o.y) < Body.WIDE / U:
 		for i in range(SPOTS):
-			if alive(i) and shows(i) and absf(o.x - float(Body.HOLES[i][0])) < 46.0 and o.y * float(Body.HOLES[i][1]) > 0.0:
+			if alive(i) and shows(i) and not covered(i) and absf(o.x - float(Body.HOLES[i][0])) < 46.0 and o.y * float(Body.HOLES[i][1]) > 0.0:
 				return i
 		return SPOTS
 	if (at + face() * 95.0).distance_to(q) < 100.0:
@@ -1146,6 +1303,10 @@ func _soft(i: int) -> Vector3:
 func shows(i: int) -> bool:
 	return i < 4 or torn
 
+## Whether the hill is over hole i.
+func covered(i: int) -> bool:
+	return denned and h.under(spot_at(i))
+
 func spot_at(i: int) -> Vector2:
 	return v2(_soft(i))
 
@@ -1154,7 +1315,7 @@ func _targets():
 	var now: Array = goals.now()
 	for c in range(targets.size()):
 		var s: Dictionary = targets[c]
-		var ok: bool = stage == "fight" and alive(c) and (now.has(c) or goals.down) and shows(c) and not (move == "clutch" and ms in [2, 3])
+		var ok: bool = stage == "fight" and alive(c) and (now.has(c) or goals.down) and shows(c) and not covered(c) and not (move == "clutch" and ms in [2, 3])
 		var q := Vector2.ZERO
 		if ok:
 			q = spot_at(c)
@@ -1245,7 +1406,10 @@ func draw(v, under: bool):
 		fe.append(Body.feeler(_off(v3(at, high)), w, sd, sin(t * 1.9 + sd) * 0.7 + 0.3 * sin(t * 5.3 + sd), feel))
 	var shp := hull()
 	shp[0] = _off(shp[0])
-	Body.draw(v, {"at": _off(v3(at, high)), "way": w, "hull": shp, "in": pull > 0.72, "guns": aims,
+	h.over = denned
+	if denned:
+		h.draw_over(v)
+	Body.draw(v, {"at": _off(v3(at, high)), "way": w, "roof": h.at.y + h.FRONT if denned else -INF, "hull": shp, "in": pull > 0.72, "guns": aims,
 		"feet": feet.map(func(f): return _off(f.p)), "claws": cl, "spots": st, "swell": swell, "hot": ht, "eyes": eyes, "shut": shut, "feel": fe if stage != "dead" else fe,
 		"chew": t * 7.0 if stage != "dead" else 0.0, "flash": flash * 0.35})
 
@@ -1256,7 +1420,7 @@ func draw_rest(v):
 	for k in chips:
 		var x := float(k.a) + float(k.t) * 5.0
 		var s := float(k.s) * minf(1.0, (2.4 - float(k.t)) * 1.5)
-		v.put_limb(Body.N + ("bit_%d" % mini(int(k.k), 2)), (k.p as Vector3) + c, Limbs.aim(Vector3(cos(x), sin(x), sin(x * 1.3))), Vector3(0, 0, 4), s, 0.0)
+		v.put_limb("vx_dp_dead_stone" if int(k.k) == 4 else Body.N + ("bit_%d" % mini(int(k.k), 2)), (k.p as Vector3) + c, Limbs.aim(Vector3(cos(x), sin(x), sin(x * 1.3))), Vector3(0, 0, 4), s, 0.0)
 
 func lamps(v):
 	for f in flares:
@@ -1271,7 +1435,7 @@ func lamps(v):
 	if stage == "dead" or stage == "tunnel" and close < 0.52:
 		return
 	for i in range(SPOTS):
-		if not alive(i) or not shows(i):
+		if not alive(i) or not shows(i) or covered(i):
 			continue
 		var on: bool = stage == "fight" and (goals.now().has(i) or goals.down)
 		var q := _soft(i)
@@ -1368,6 +1532,9 @@ func bot() -> Array:
 			want = at + (m - at).normalized() * 860.0 if m.distance_to(at) < 800.0 else m
 			var end := mouth - ahead() * Body.HULL
 			dash = ms == 2 and Geometry2D.get_closest_point_to_segment(m, mouth, end).distance_to(m) < 210.0
+		elif move == "den" and ms in [2, 3, 4, 5]:
+			want = Vector2(760.0 * (1.0 if m.x > 0.0 else -1.0), 60)
+			dash = ms in [3, 5] and absf(m.x) < 260.0
 		elif move == "clutch" and ms == 1:
 			var side := face().orthogonal()
 			want = m + side * (1.0 if (m - at).dot(side) > 0.0 else -1.0) * 300.0

@@ -905,7 +905,7 @@ def ram(pose):
 
 def squat(pose):
     """The Squatter with its ship reared up behind it, on the deck of its
-    dead station: worn plates, a corner of the landing pad's ring, a stump of the dock's wall with a window still lit."""
+    outlaw base: worn plates, a corner of the landing pad's ring, and the rock behind it with a red strip along its foot."""
     f = Figure(0.081, (96, 84, 100), (30, 60), 9.6)
     f.pose(pose)
     for a, b in (("sq_hull2", "sq_hull"), ("sq_steel", "sq_hull"), ("sq_steel2", "sq_hull3"), ("sq_dark", "sq_hull3"), ("sq_rust2", "sq_rust")):
@@ -927,13 +927,13 @@ def squat(pose):
     f.g[top & (np.abs(ring - 15.4) < 0.7) & (np.mod(np.arctan2(Y + 7, X - 6) * 7, 1) < 0.5) & (n < 0.60)] = V.M["sq_stripe"]
     f.g[top & (n > 0.80)] = V.M["sq_rust2"]
     f.g[deck & (np.hypot(X + 17, Y + 9) + 3 * (n - 0.5) < 3.6) & (Z > 3) & (Z < 6)] = V.M["sq_dark"]      # a hole in it
-    high = 15.5 - np.clip((f.flat_noise(6, 173) - 0.48) * 40, 0, 9)
-    wall = (np.abs(Y - 14.2) < 1.0) & (X < -7) & (Z > 5) & (Z < high) & (f.g == 0) & (f.edge < -0.4)
-    f.g[wall] = V.M["sq_hull3"]
-    f.g[wall & (np.mod(X + 60, 5.0) < 0.8)] = V.M["sq_steel"]
-    f.g[wall & (Z > high - 1)] = V.M["sq_hull"]
-    f.g[wall & (Z < 7) & (np.mod(X + Z, 3) < 1.5)] = V.M["sq_stripe"]
-    f.g[wall & (np.abs(X + 17.0) < 1.6) & (np.abs(Z - 11) < 1.1)] = V.M["sq_win"]
+    m, small = f.flat_noise(7, 173), f.flat_noise(2.5, 174)
+    high = np.floor((8.0 + 9.0 * m + 3.0 * small + 0.5 * np.clip(Y - 14, 0, 9)) / 1.5) * 1.5
+    rock = (Y + 5 * (m - 0.5) > 13.6 - 0.10 * np.clip(-X, 0, 30)) & (X < -3 + 6 * small) & (Z > 5) & (Z < high) & (f.g == 0) & (f.edge < -0.4)
+    for q, name in enumerate(("ds_rock3", "ds_rock2", "ds_rock")):                                       # the asteroid it lives in
+        f.g[rock & (np.floor(np.clip(small * 3.4 - 0.2, 0, 2.9)) == q)] = V.M[name]
+    front = rock & ~np.roll(rock, 1, 1)
+    f.g[front & (Z > 7.2) & (Z < 8.4) & (np.mod(X, 4.0) < 2.9)] = V.M["ds_neon"]
     return f.done()
 
 

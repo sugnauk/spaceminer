@@ -333,7 +333,8 @@ func _begin(q: String):
 			w.fill = 1.0 if what == "flood" else [0.45, 0.6, 0.7][w.p]
 			g.S.player = g.deep.AT + Vector2(120, 360)
 		elif beast == "squat":
-			w.put_down(Vector2(-60, -200), 0.5, 0.0)
+			if what != "arrive":                    # (it comes out of its cave)
+				w.put_down(Vector2(-60, -200), 0.5, 0.0)
 			g.S.player = g.deep.AT + (Vector2(-160, 330) if what in ["hide", "swing"] else Vector2(420, 260))
 			g.S.facing = PI
 			g.zoom = 0.62

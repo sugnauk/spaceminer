@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """The Old Ram's whaling ground as you find it from space (galaxy/deep/whaling.gd
-is the place itself, drawn live), and the derelict station of the Squatter (dead_station.gd, squat_*.webp): godot/assets/deep/ram_on.webp with the beast
+is the place itself, drawn live), and the old outlaw base of the Squatter (dead_base.gd, squat_*.webp): godot/assets/deep/ram_on.webp with the beast
 in the gas, and ram_off.webp once it is gone. A texel a game unit, in cells of
 the game's size. The beast and the wrecks are the game's own models, drawn first by
     xvfb-run -a godot --path godot -s res://tools/giant_sheet.gd -- /tmp/ram.png ram field,wrecks 0.7 1800x1400 2
     python3 art/voxel/pipeline/ram_outside.py       # 2 s
 and the same with squat for ram everywhere, the last line as "ram_outside.py squat", and 0.27 4700x3600 for
-0.7 1800x1400: a whole station.
+0.7 1800x1400: a whole base.
 """
 import os
 import sys
@@ -27,7 +27,7 @@ def field(rng, size, blur):
     return (n - n.min()) / (n.max() - n.min())
 
 
-def scene(pic, alive, look):
+def scene(pic, alive, look, stone=False):
     key, dark, gas, own, seed = (np.array(q) for q in look)
     rng = np.random.default_rng(int(seed))
     w, h = W // CELL, H // CELL
@@ -48,6 +48,11 @@ def scene(pic, alive, look):
         red = np.exp(-(x ** 2 + (y + 30) ** 2) / 170.0 ** 2)
         col = col + own * (red * (0.25 + 0.8 * slope))[..., None] * 0.7
     al = np.clip((1.02 - r + (n - 0.5) * 0.9) * 3.0, 0, 1) * np.clip(0.55 + n, 0, 1)
+    if stone:                                                                    # built in squares: worn round, like any asteroid
+        far = np.hypot(x / 236, (y - 42) / 200) + (big - 0.5) * 0.30 + (mid - 0.5) * 0.16
+        pier = (np.abs(x) < 64) & (y > 60) & (y < 250 + 14 * (fine - 0.5))
+        cover = np.where((far < 1) | pier, cover, 0)
+        body = body * (np.array([1.12, 0.98, 0.90]) * np.where(pier, 1, np.clip((1.02 - far) * 7, 0.45, 1))[..., None])
     k = (cover > 0.45)[..., None]
     hull = body.max(-1) - body.min(-1) < 0.16                                    # old hulls, darker than its lights
     lit = body * np.where(hull, 0.72, 1.3)[..., None]
@@ -63,5 +68,5 @@ if __name__ == "__main__":
     pic = Image.open("/tmp/%s.png" % kind).convert("RGB")
     for i, name in enumerate(("on", "off")):
         half = pic.crop((pic.width // 2 * i, 0, pic.width // 2 * (i + 1), pic.height))
-        im = Image.fromarray(scene(half, name == "on", LOOKS[kind]))
+        im = Image.fromarray(scene(half, name == "on", LOOKS[kind], kind == "squat"))
         im.save("%s/%s_%s.webp" % (OUT, kind, name), quality=93, method=5, exact=True)

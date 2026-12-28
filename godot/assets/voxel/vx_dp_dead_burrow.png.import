@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d0vrkbyahe5rb"
-path="res://.godot/imported/vx_dp_dead_skin.png-ac4c2d7e901951e99cbfca0e671f7584.ctex"
+uid="uid://c06cl2prj23vy"
+path="res://.godot/imported/vx_dp_dead_burrow.png-3e708abe51e78a5f6dacf5e1a6f05143.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_dp_dead_skin.png"
-dest_files=["res://.godot/imported/vx_dp_dead_skin.png-ac4c2d7e901951e99cbfca0e671f7584.ctex"]
+source_file="res://assets/voxel/vx_dp_dead_burrow.png"
+dest_files=["res://.godot/imported/vx_dp_dead_burrow.png-3e708abe51e78a5f6dacf5e1a6f05143.ctex"]
 
 [params]
 
