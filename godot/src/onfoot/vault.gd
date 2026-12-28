@@ -272,11 +272,14 @@ func move(dt: float) -> Vector2:
 	u = -1.0
 	s.player.roll_cd = 0.0
 	s.player.last_dir = dir
-	s.feel.sound("foot_land", -3.0, 1.0)
+	var h: Dictionary = s.rolls.motion.heft
+	s.feel.sound("foot_land", -3.0 + float(h.shake), 1.0 + float(h.lean) * 0.5)
 	if not s.feel.calm():
 		s.feel.punch += dir * 4.0
+	if float(h.shake) > 0.0:
+		s.rolls.motion.dip = 1.0               # the floor feels it (motion.gd jolt())
 	for i in range(3):
-		s.acts.smoke(to + dir.rotated(s.acts.rng.randf_range(-1.4, 1.4)) * 7.0, s.ground_lift(to) - 5.0, 0.4, true)
+		s.acts.smoke(to + dir.rotated(s.acts.rng.randf_range(-1.4, 1.4)) * 7.0, s.ground_lift(to) - 5.0, 0.18 + float(h.dust), true)
 	return to if not s.blocked(to, 7.0) else s.clear_spot(to)
 
 # ----------------------------------------------------------------- how it looks
@@ -310,11 +313,30 @@ func joints() -> Dictionary:
 		if u <= at[i + 1]:
 			q = Rig.mix(KEYS[i], KEYS[i + 1], smoothstep(0.0, 1.0, (u - at[i]) / maxf(at[i + 1] - at[i], 0.01)))
 			break
+	q = heavy(q, s.rolls.motion.heft)
 	var k := smoothstep(in_u - 0.14, in_u, u) * (1.0 - smoothstep(out_u - 0.08, out_u + 0.08, u))
 	q["hl"] = (q.hl as Vector3).lerp(hand(q), k)
 	if u * dur < EASE_T and not before.is_empty():        # out of the run you came in
 		q = Rig.mix(before, q, smoothstep(0.0, 1.0, u * dur / EASE_T))
 	q["one"] = true                            # the gun in your right hand alone (personal.gd draw())
+	return q
+
+## What the weight of your armour (heft.gd) makes of it. Light, you lie out flat
+## over it, legs high, and come down tall; heavy, you swing over close to upright,
+## feet apart and barely clear, and sink on to them. How high your hips go and how
+## long it takes are the same for everybody.
+func heavy(q: Dictionary, h: Dictionary) -> Dictionary:
+	var over := smoothstep(in_u - 0.1, in_u + 0.12, u) * (1.0 - smoothstep(out_u - 0.12, out_u + 0.02, u))
+	var down := smoothstep(out_u - 0.06, lerpf(out_u, 1.0, 0.6), u)
+	var by := float(h.lean)
+	var wide := maxf(float(h.wide), 0.0)
+	q["tip"] = float(q.get("tip", 0.0)) + by * 1.7 * over
+	q["ctip"] = float(q.get("ctip", 0.0)) + by * 1.0 * over
+	q["clean"] = float(q.get("clean", 0.0)) + by * 0.8 * (1.0 - over)
+	q["hip"] = (q.hip as Vector3) + Vector3(0.0, 0.0, (float(h.high) - (float(h.pound) - 1.8)) * down)
+	q["fl"] = (q.fl as Vector3) + Vector3(0.0, wide * (0.5 * over - down), float(h.high) * 1.8 * over)
+	q["fr"] = (q.fr as Vector3) + Vector3(0.0, wide * (down - 0.3 * over), float(h.high) * 1.8 * over)
+	q["kr"] = float(q.get("kr", 0.0)) + float(h.knees) * down      # the leg you land on
 	return q
 
 ## Where the left hand is on it, as rig.gd counts hands: off to your left, a

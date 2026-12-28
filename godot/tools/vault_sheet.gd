@@ -1,18 +1,20 @@
 extends SceneTree
 ## Dev tool: the vault (onfoot/vault.gd) and the cover poses (onfoot/tuck.gd)
 ## on a plain floor: a row a direction, a column a moment.
-##   xvfb-run godot --path godot -s res://tools/vault_sheet.gd -- out.png vault|cover [armour set] [zoom] [gun: rifle|pistol|none] [pack]
+##   xvfb-run godot --path godot -s res://tools/vault_sheet.gd -- out.png vault|cover [armour set] [zoom] [gun: rifle|pistol|none] [pack] [weight: light|medium|heavy]
 
 const Voxel = preload("res://src/art/voxel.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 const Vault = preload("res://src/onfoot/vault.gd")
 const Tuck = preload("res://src/onfoot/tuck.gd")
+const Heft = preload("res://src/onfoot/heft.gd")
 const Rig = preload("res://src/onfoot/rig.gd")
 const AT := [0.02, 0.16, 0.3, 0.42, 0.54, 0.66, 0.8, 0.98]
 const H := 62.0
 const W := 62.0
 
 class Stub:
+	var rolls := {"motion": {"heft": {}}}
 	var player := {"p": Vector2.ZERO, "face": 0.0}
 
 func _initialize():
@@ -21,6 +23,7 @@ func _initialize():
 	var key := str(a[2]) if a.size() > 2 else "marine"
 	var zoom := float(a[3]) if a.size() > 3 else 4.0
 	var gun := str(a[4]) if a.size() > 4 else "rifle"
+	var heft: Dictionary = Heft.KINDS[a[6] if a.size() > 6 else "medium"]
 	var per = Personal.new(null)
 	await process_frame
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
@@ -51,11 +54,13 @@ func _initialize():
 					v.put("vx_int_low_facility_0", mid, PI * 0.5 if turned else 0.0, 1.0, Color(0, 0, 0, 1), 0.0, mid.y)
 				if cover:
 					var q: Dictionary = [Tuck.DOWN, Rig.mix(Tuck.DOWN, Tuck.OVER, 0.5), Tuck.OVER, Tuck.BACK, Rig.mix(Tuck.BACK, Tuck.OVER, 0.5), Tuck.OVER, Tuck.DOWN, Tuck.OVER][k].duplicate()
+					q = Tuck.heavy(q, heft, not k in [3, 4, 5], [0.0, 0.5, 1.0, 0.0, 0.5, 1.0, 0.0, 1.0][k], 0.0)
 					var face: float = w.angle() if k != 3 else (-w).angle()
 					var p := mid - w * (14.7 if turned else 12.0)
 					per.draw(v, p, face, 0.0, p.y + 0.1, "aim" if not k in [3, 4] and gun != "none" else hold, look, 0.0, 0.0, q)
 					continue
 				var s := Stub.new()
+				s.rolls.motion.heft = heft
 				var x = Vault.new(s)
 				x.from = mid - w * 24.0
 				x.to = mid + w * 19.0
