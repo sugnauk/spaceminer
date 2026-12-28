@@ -87,23 +87,42 @@ func low_things(s) -> Array:
 	return out
 
 func measure(s) -> String:
+	var land: bool = s.get("map") is Dictionary      # open ground: only the site itself is measured
 	var file := str(s.get_script().resource_path).get_file()
 	if s.get("vaults") == null:
 		return "no fighting scene (%s)" % file
 	var low := low_things(s)
+	var floor_n: int = s.tiles.size()
+	if land:
+		floor_n = 0
+		low = low.filter(func(r): return s.rooms.any(func(q): return Rect2(Vector2(q.position) * s.T, Vector2(q.size) * s.T).has_point(r.get_center())))
+		for q: Rect2i in s.rooms:
+			for y in range(q.position.y, q.end.y):
+				for x in range(q.position.x, q.end.x):
+					floor_n += int(s.floor_at((Vector2(x, y) + Vector2(0.5, 0.5)) * s.T))
 	var hs: Array = s.covers.map(func(r): return s.vaults.tall(r))
 	var rooms: Array = s.rooms if s.rooms.size() > 0 and s.rooms[0] is Rect2i else []
 	var none := rooms.filter(func(q): return not low.any(func(r): return Rect2(Vector2(q.position) * s.T, Vector2(q.size) * s.T).has_point(r.get_center()))).size()
 	var held: int = s.doorways.list.filter(func(d): return s.enemies.any(func(e): return (e.p as Vector2).distance_to(d.p) < s.doorways.STUN_R)).size()
-	return "low %3d per %.2f  high %3d bare %3d solid %3d  floor %5d  empty %d/%d  doors %d/%d  foes %d  %s %s" % [low.size(), 100.0 * low.size() / maxf(1.0, s.tiles.size()),
-		hs.filter(func(h): return h > s.vaults.HIGH).size(), hs.filter(func(h): return h < s.vaults.FLAT).size(), s.solids.size(), s.tiles.size(),
-		none, rooms.size(), s.doorways.list.size(), held, s.enemies.size(), file, str(s.plan.get("place", s.plan.get("theme", "")))]
+	return "low %3d per %.2f  high %3d bare %3d solid %3d  floor %5d  empty %d/%d  doors %d/%d  foes %d  %s %s" % [low.size(), 100.0 * low.size() / maxf(1.0, floor_n),
+		hs.filter(func(h): return h > s.vaults.HIGH).size(), hs.filter(func(h): return h < s.vaults.FLAT).size(), s.solids.size(), floor_n,
+		none, rooms.size(), s.doorways.list.size(), held, s.enemies.size(), file, str(s.map.get("wild_plan", s.map.kind)) if land else str(s.plan.get("place", s.plan.get("theme", "")))]
+
+## Where you can walk on a planet.
+func _ground(s) -> Array:
+	var out: Array = []
+	for y in range(s.map.h):
+		for x in range(s.map.w):
+			if s.floor_at((Vector2(x, y) + Vector2(0.5, 0.5)) * s.T):
+				out.append(Vector2i(x, y))
+	return out
 
 func draw(s) -> Image:
+	var land: bool = s.get("map") is Dictionary
 	var k: float = 6.0 / s.T                # 6 pixels a tile
-	var img := Image.create(int(s.mw * 6), int(s.mh * 6), false, Image.FORMAT_RGB8)
+	var img := Image.create(int((s.map.w if land else s.mw) * 6), int((s.map.h if land else s.mh) * 6), false, Image.FORMAT_RGB8)
 	img.fill(Color("#0b0d12"))
-	for q in s.tiles:
+	for q in (s.tiles if not s.get("map") is Dictionary else _ground(s)):
 		img.fill_rect(Rect2i(q * 6, Vector2i(6, 6)), Color("#8a93a3"))
 	var low := low_things(s)
 	for l: Array in [s.solids, s.covers, low]:
