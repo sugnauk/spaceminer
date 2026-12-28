@@ -11,7 +11,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_vault, test_no_way_round, test_tuck, test_low_sites, test_out_there, test_sorting_hall, test_tramway, test_trench_line, test_office_floor]
+	return [test_vault, test_no_way_round, test_tuck, test_weights, test_low_sites, test_out_there, test_sorting_hall, test_tramway, test_trench_line, test_office_floor]
 
 func ok(c: bool, m: String):
 	t.ok(c, m)
@@ -218,6 +218,50 @@ func test_low_sites():
 		for i in range(room.rooms.size()):
 			ok(not room.foot_path(room.exit_p, room.clear_spot(room.room_centre(i))).is_empty(), "%s: a way to room %d" % [kind, i])
 		_leave()
+
+## Light, medium and heavy (heft.gd) go over it and hide each their own way, in
+## the same time and no higher.
+func test_weights():
+	var Heft = load("res://src/onfoot/heft.gd")
+	var Rig = load("res://src/onfoot/rig.gd")
+	var Tuck = load("res://src/onfoot/tuck.gd")
+	var room = _board("vault", 4242)
+	var x = room.vaults
+	var hips := {}
+	var tips := {}
+	var jump := 0.0
+	x.from = Vector2.ZERO
+	x.to = Vector2(43, 0)
+	x.dir = Vector2.RIGHT
+	x.top = 11.0
+	x.in_u = 0.2
+	x.out_u = 0.85
+	x.dur = 0.3
+	x.before = {}
+	for w in Heft.KINDS:
+		room.rolls.motion.heft = Heft.KINDS[w]
+		var was := {}
+		for i in range(19):                      # as many frames as it lasts
+			x.u = i / 18.0
+			room.player.p = x.from.lerp(x.to, x.u)
+			room.player.face = 0.0
+			var q: Dictionary = x.joints()
+			if i == 9:
+				hips[w] = q.hip
+				tips[w] = q.tip
+			var j: Dictionary = Rig.joints(q)
+			for k in j:
+				if was.has(k):
+					jump = maxf(jump, (j[k][1] as Vector3).distance_to(was[k][1]))
+			was = j
+	x.u = -1.0
+	ok(hips.light == hips.medium and hips.heavy == hips.medium, "your hips clear it by the same in any armour")
+	ok(tips.light > tips.medium and tips.medium > tips.heavy, "light lies out over it, heavy stays upright")
+	ok(jump < 10.0, "without a jump (%.1f)" % jump)
+	var l: Dictionary = Tuck.heavy(Tuck.DOWN.duplicate(), Heft.KINDS.light, true, 0.0, 0.0)
+	var h: Dictionary = Tuck.heavy(Tuck.DOWN.duplicate(), Heft.KINDS.heavy, true, 0.0, 0.0)
+	ok(h.fr.y - h.fl.y > l.fr.y - l.fl.y + 2.0 and h.clean < l.clean, "in cover heavy squats wide with a straight back")
+	_leave()
 
 # ------------------------------------------- rooms built round going over things
 
