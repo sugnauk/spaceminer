@@ -177,9 +177,20 @@ def room(spots, rx, ry):
     return o
 
 
+def about(spots, rx, ry, sc, seed):
+    """How far it is to the nearest of them, 1 at rx, ry, along a ragged line; and which way."""
+    q, a = np.full((NX, NY), 9., np.float32), np.zeros((NX, NY), np.float32)
+    for u, v in spots:
+        x, y = at(u, v)
+        d = np.hypot((X - x) / rx, (Y - y) / ry)
+        a = np.where(d < q, np.arctan2(Y - y, X - x), a)
+        q = np.minimum(q, d)
+    return q + (soft(sc, seed) - .5) * .5, a
+
+
 def worm(small):
-    for n, c in (("w1", "#f0a765"), ("w2", "#dd8449"), ("w3", "#c96a35"), ("w4", "#a94f28"), ("w5", "#7f3820"), ("w6", "#542920"),
-                 ("r2", "#a8684a"), ("r3", "#8a4f3b"), ("r5", "#5f3530")):
+    for n, c in (("w1", "#f5b272"), ("w2", "#e48f52"), ("w3", "#d2753c"), ("w4", "#a94f28"), ("w5", "#7f3820"), ("w6", "#542920"),
+                 ("r1", "#cf8f62"), ("r2", "#b8785c"), ("r3", "#98594a"), ("r4", "#d99a58"), ("r5", "#5f3530")):
         mat(n, c)
     s = Place(7)
     s.base = 19
@@ -190,12 +201,12 @@ def worm(small):
         """Long crests across the wind: up gently, down steeply."""
         t = (along / sc + (wide(300, seed) - .5) * bend + (wide(110, seed + 1) - .5) * bend * .28) % 1.0
         return np.where(t < .76, (t / .76) ** 1.5, 1 - np.clip((t - .76) / .24, 0, 1) ** .8), t
-    d1, t1 = dunes(430, 3, 2.2)
+    d1, t1 = dunes(330, 3, 2.2)
     d2, _ = dunes(150, 13, 1.6)
     big = np.clip(wide(420, 5) * 1.5 - .35, 0, 1)
     still = 1 - .92 * room(WORM, 175, 125)
-    tall = (.45 + .55 * big) * still
-    h = 17 + d1 * 27 * tall + d2 * 5 * still
+    tall = (.62 + .38 * big) * still
+    h = 15 + d1 * 40 * tall + d2 * 6 * still
     a = (wide(170, 21) - .5) * 2.6 + (wide(45, 22) - .5) * .5
     rp = np.sin(along / 2.0 + a * 9)
     lee = np.where(t1 > .76, 0, 1)
@@ -207,22 +218,44 @@ def worm(small):
     T = np.where(steep, pick(s.dith * .6 + wide(14, 43) * .4, ("w3", "w4", "w4", "w3")), T)
     iron = (soft(140, 51) + .25 * wide(20, 52) + (s.dith - .5) * .16 > .80) & (rp < .15)
     T = np.where(iron, pick(s.dith, ("w5", "w4", "w5", "w6")), T)
-    s.land(h, T, "w4")
-    for _ in range(2600):
+    # the shelves run on round the cover, broken up, with sand between the plates; and a few that are nearly gone
+    q, _ = about(WORM, 142, 99, 90, 61)
+    q2, _ = about(WORN, 120, 84, 90, 63)
+    I, E, CX, CY = voro(NX, NY, 62, 23, 44)
+    left = np.maximum(np.where(q > .8, 1.32 - (q - 1) * .82, 0), 1.0 - q2 * .55)
+    plate = (rnd(I, 1) < left) & (E > 1.5)
+    ph = 21 + np.clip(2.2 - q, 0, 1.2) * 6 + rnd(I, 2) * 5 + (X - CX) * (rnd(I, 3) - .5) * .16 + (Y - CY) * (rnd(I, 4) - .5) * .16 + np.floor(wide(26, 65) * 3) * 1.6 + (wide(8, 66) - .5) * 1.5
+    ph = np.where(q2 < 1.8, np.maximum(ph, h + 2 + rnd(I, 2) * 5), ph)
+    plate &= ph > h
+    h = np.where(plate, ph, np.where((rnd(I, 1) < left) & (E <= 1.5), h - 4, h))
+    v = wide(30, 67) * .55 + rnd(I, 5) * .45 + (s.dith - .5) * .25
+    T = np.where(plate, pick(np.clip(v, 0, .999), ("r5", "r3", "r2", "r3", "r2", "r1", "r4")), T)
+    T = np.where(plate & (soft(34, 68) + (s.dith - .5) * .2 > .70), pick(s.dith, ("w3", "w2", "w3")), T)
+    lee = np.where(plate, 0, lee)
+    s.land(h, T, np.where(plate, M["r3"], M["w4"]))
+    for _ in range(1500):                                            # rubble at their feet
+        x, y = s.spot()
+        if .2 < left[int(x), int(y)] < .8:
+            s.pebble(x, y, s.r.uniform(2.5, 8), ("r2", "r3", "r1"), .6)
+    for _ in range(2000):
         x, y = s.spot()
         s.pebble(x, y, s.r.uniform(1.5, 4.5), ("r3", "r5", "r2"), .8)
         s.bar((x, y, s.at(x, y)), (x + 18 * wx, y + 18 * wy, s.at(x + 18, y - 9)), 1.6, "w1", r2=.4)
-    s.shot("worm", (-.62, .38, .5), (1.58, 1.28, .95), (.34, .32, .44), (.3, .27, .27), loose=lee, small=small)
+    s.shot("worm", (-.66, .36, .40), (1.72, 1.36, .98), (.27, .25, .36), (.26, .23, .24), loose=lee, small=small)
 
 
 RAY = ((0.13, 0.42), (0.31, 0.66), (0.37, 0.22), (0.63, 0.24), (0.69, 0.68), (0.87, 0.40))
 CAMP = ((.5, .94), (.54, .96), (.46, .95))
+RIDGES = (((.05, .62), (.13, .70), (.20, .66)), ((.44, .84), (.51, .79), (.58, .82)), ((.47, .12), (.54, .17), (.59, .13)), ((.21, .38), (.25, .46), (.24, .53)),
+          ((.76, .44), (.79, .52), (.78, .60)), ((.90, .72), (.96, .66)), ((.49, .47), (.54, .50)))
+WORN = ((.03, .55), (.21, .06), (.27, .95), (.50, .50), (.53, .05), (.74, .55), (.80, .97), (.98, .30))      # shelves the sand has nearly taken
 KRAKEN = ((0.14, 0.38), (0.33, 0.70), (0.35, 0.21), (0.66, 0.24), (0.69, 0.70), (0.87, 0.42))
 
 
 def kraken(small):
     for n, c, e in (("i0", "#0a2233", 0), ("i1", "#0f3145", 0), ("i2", "#16455c", 0), ("i3", "#1f5f78", 0), ("i4", "#2f8199", 0), ("i5", "#6fb6c9", 0),
-                    ("i6", "#b9e2ea", .16), ("i7", "#e8fafc", .2), ("s1", "#c3d3e4", 0), ("s2", "#a9bfd6", 0), ("s3", "#8aa4c3", 0)):
+                    ("i6", "#b9e2ea", 0), ("i7", "#e8fafc", 0), ("s1", "#c3d3e4", 0), ("s2", "#a9bfd6", 0), ("s3", "#8aa4c3", 0),
+                    ("b1", "#a5dff0", 0), ("b2", "#5fb6d4", 0), ("b3", "#2f86ad", 0), ("b4", "#d8f3fa", 0)):
         mat(n, c, e)
     s = Place(11)
     T = pick(np.clip((wide(260, 3) * .65 + wide(70, 4) * .25 + s.dith * .1) * 1.25 - .12, 0, .999), ("i0", "i0", "i1", "i1", "i2", "i2", "i3"))
@@ -268,8 +301,29 @@ def kraken(small):
     h = np.clip(q * 85, 0, 9) + shore * (6 + 12 * wide(130, 61)) * snow + np.where(snow, w * 1.1 * np.clip(q * 9, 0, 1), 0)
     T = np.where(snow, pick(np.clip(.32 - w * .22 + (s.dith - .5) * .4 + (wide(40, 58) - .5) * .4, 0, .99), ("s1", "s1", "s2", "s3")), T)
     T = np.where((q > -.035) & ~snow & (s.dith < .55 + q * 12), M["s2"], T)
-    s.land(np.where(snow, s.base + np.maximum(h, 1), s.base), T, np.where(snow, M["s3"], M["i2"]))
-    s.shot("kraken", (-.55, .42, .55), (.82, .80, .78), (.30, .36, .47), (.22, .25, .30), runny=("i0", "i1", "i2", "i3", "i4", "i5", "i6", "i7"), loose=lake, small=small)
+    # the lake has pushed itself up in slabs: heaps of them round the thick ice, and long ridges between
+    lines = [[at(*p) for p in row] for row in RIDGES]
+    q, _ = about(KRAKEN, 134, 90, 90, 71)
+    heap = np.clip(1 - np.abs(q - 1.35) / .62, 0, 1) * np.clip((soft(210, 72) - .47) * 9, 0, 1)      # not all the way round
+    for row in lines:
+        for (x0, y0), (x1, y1) in zip(row, row[1:]):
+            k = np.clip(((X - x0) * (x1 - x0) + (Y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2), 0, 1)
+            heap = np.maximum(heap, np.clip(1.15 - np.hypot(X - x0 - k * (x1 - x0), (Y - y0 - k * (y1 - y0)) * 1.2) / 62 - (wide(40, 73) - .5) * .7, 0, 1))
+    up = heap ** .7 * 11
+    h = np.where(snow, s.base + np.maximum(h, 1), s.base) + up
+    T = np.where(up > 1.5, pick(np.clip(wide(24, 74) * .8 + s.dith * .2, 0, .99), ("b3", "b2", "b3", "b1", "s2")), T)
+    s.land(h, T, np.where(up > 1.5, M["b3"], np.where(snow, M["s3"], M["i2"])))
+    I, J = np.nonzero(heap > .12)
+    for n in s.r.permutation(len(I))[:1500]:
+        x, y = I[n], J[n]
+        k = heap[x, y]
+        L = s.r.uniform(18, 46) * (.40 + .75 * k)
+        B = S.Frame((0, 0, 0), s.r.uniform(0, 360), s.r.uniform(10, 58) * (1 if s.r.random() < .65 else -1), s.r.normal(0, 14)).R
+        th = s.r.uniform(4.5, 8)
+        p = np.array((x, y, s.at(x, y) + L * .16))
+        s.blob(p, (L, L * s.r.uniform(.5, .95), th), ("b2", "b1", "b3"), f=B, pw=8, rough=.3, sc=9)
+        s.blob(p + B[:, 2] * (th + 1.2) * (1 if B[2, 2] > 0 else -1), (L * .88, L * .5, 1.9), ("s1", "b4", "b4"), f=B, pw=8, rough=.2, sc=9)
+    s.shot("kraken", (-.6, .42, .46), (1.12, 1.04, .94), (.30, .37, .50), (.24, .28, .34), runny=("i0", "i1", "i2", "i3", "i4", "i5", "i6", "i7"), loose=lake, small=small)
 
 
 def stone(small):
@@ -330,14 +384,14 @@ def stone(small):
 
 
 def spotted(small):
-    for n, c, e in (("g1", "#2c2a55", 0), ("g2", "#37356b", 0), ("g3", "#24224a", 0), ("g4", "#494682", 0), ("g5", "#1a1838", 0), ("c2", "#b7d2f6", .05), ("q1", "#0c1236", 0),
+    for n, c, e in (("g1", "#272449", 0), ("g2", "#302c5a", 0), ("g3", "#1f1d3f", 0), ("g4", "#3f3a6e", 0), ("g5", "#17152f", 0), ("c2", "#b7d2f6", .05), ("q1", "#0c1236", 0),
                     ("q2", "#141d4c", 0), ("q3", "#1f2f6c", 0), ("q4", "#4c358f", 0), ("e1", "#aea8cc", 0), ("e2", "#8f89b8", 0), ("e3", "#6f699f", 0), ("e4", "#c6c1de", 0)):
         mat(n, c, e)
     s = Place(3)
     near = np.maximum(room(RAY, 110, 70), room(CAMP, 190, 60))
     n0 = soft(330, 3) * .62 + soft(120, 4) * .3 + soft(40, 5) * .08
     f = soft(230, 7) * .72 + soft(70, 8) * .28 - near * .35 + .035
-    lab = 22 + np.floor(np.floor(n0 * 9) * np.clip((.60 - f) * 7, 0, 1)) * 4
+    lab = 22 + np.floor(np.floor(n0 * 9) * np.clip((.60 - f) * 7, 0, 1)) * 6
     lab = np.where(near + (soft(60, 6) - .5) * .5 > .45, 26, lab)
     fr = (n0 * 9) % 1
     pool, edge, edge2 = f > .60, (f > .575) & (f <= .60), (f > .555) & (f <= .575)
@@ -349,7 +403,7 @@ def spotted(small):
     T = np.where(pool, pick(np.clip(sky * 1.3 - .2, 0, .99), ("q1", "q1", "q2", "q2", "q3", "q4")), T)
     h = np.where(pool, 17, np.where(edge, lab + 4 + (wide(7, 12) - .5) * 3, np.where(edge2, lab + 2, lab + (wide(24, 9) - .5) * 3)))
     s.land(h, T, np.where(s.dith < .5, M["e3"], M["g4"]))
-    s.shot("spotted", (-.5, .5, .6), (1.12, 1.08, 1.3), (.38, .38, .6), (.3, .28, .42), runny=("q1", "q2", "q3", "q4"), small=small)
+    s.shot("spotted", (-.55, .48, .48), (1.28, 1.2, 1.24), (.33, .33, .50), (.26, .25, .36), runny=("q1", "q2", "q3", "q4"), small=small)
 
 
 PLACES = {"worm": worm, "kraken": kraken, "stone": stone, "spotted": spotted}

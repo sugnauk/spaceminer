@@ -1770,7 +1770,7 @@ func marks() -> Array:
 
 func draw(v):
 	var none := Color(0, 0, 0, 1)
-	for s in scars:
+	for s in (scars if h.own != "spotted" else []):          # on the crystal ground they break it instead
 		if sc.visible_at(s.p, 40.0):
 			v.put("vx_gb_ray_scorch_%d" % int(s.v), s.p, float(s.a), float(s.k) * minf(1.0, 0.4 + float(s.t) * 6.0), Color(0, 0, 0.5 * clampf(1.0 - float(s.t) * 1.4, 0.0, 1.0), 1), h.top(s.p) + 0.4, s.p.y - 400.0)
 	var sd := int(sc.t * 17.0)

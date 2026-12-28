@@ -29,7 +29,8 @@ const PAL := {
 const COVER := {"worm": ["shelf_0", "shelf_1"], "kraken": ["ridge_0", "ridge_1"], "stone": ["crag_0", "crag_1"], "spotted": ["geode_0", "geode_1", "geode_2", "geode_3"]}
 ## [model, where on the field, how it is turned, how big, half its foot or [] to walk over, a lamp on it]
 const SCENERY := {
-	"worm": [["vx_bp_ribs_0", 0.255, 0.46, 0.18, 1.0, [], null], ["vx_bp_ribs_1", 0.665, 0.13, -0.3, 1.0, [], null], ["vx_bp_mast", 0.70, 0.53, 0.0, 1.0, [], null]],
+	"worm": [["vx_bp_ribs_0", 0.255, 0.46, 0.18, 1.0, [], null], ["vx_bp_ribs_1", 0.665, 0.13, -0.3, 1.0, [], null], ["vx_bp_ribs_1", 0.055, 0.74, 0.4, 1.0, [], null], ["vx_bp_ribs_0", 0.90, 0.36, -0.25, 1.0, [], null],
+		["vx_bp_ribs_1", 0.435, 0.62, 0.15, 0.85, [], null], ["vx_bp_ribs_0", 0.515, 0.90, -0.1, 0.8, [], null], ["vx_bp_mast", 0.70, 0.53, 0.0, 1.0, [], null]],
 	"stone": [["vx_bp_rig", 0.60, 0.57, 0.0, 1.0, [], Color(1.0, 0.36, 0.22)], ["vx_bp_rig", 0.12, 0.70, 0.5, 0.9, [], Color(1.0, 0.36, 0.22)]],
 	"spotted": [["vx_bp_scope_0", 0.43, 0.70, 0.0, 1.0, [12, 8], Color(1.0, 0.71, 0.32)], ["vx_bp_scope_1", 0.255, 0.33, 0.0, 1.0, [12, 8], Color(1.0, 0.71, 0.32)], ["vx_bp_scope_0", 0.79, 0.77, 0.0, 1.0, [12, 8], Color(1.0, 0.71, 0.32)]]}
 

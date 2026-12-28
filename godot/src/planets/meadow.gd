@@ -36,7 +36,7 @@ const FIELDS := {
 	"worm": [13.0, {"dry": [4, 1.0], "scrub": [2, 0.45]}, ["#f0a765", "#e39a5c", "#c96a35"], 90],
 	"kraken": [12.0, {"frost": [4, 0.0], "reed": [3, 0.8]}, ["#f4f9ff", "#d5e4f4"], 110],
 	"stone": [13.0, {"sedge": [3, 0.9], "cushion": [2, 0.2]}, [], 0],
-	"spotted": [14.0, {"cc": [3, 0.0], "ct": [3, 0.0], "cp": [3, 0.0], "cv": [3, 0.0], "ca": [2, 0.0]}, ["#d8d4ec", "#8fd8e8", "#e6a5d2"], 50]}
+	"spotted": [10.5, {"cc": [3, 0.0], "ct": [3, 0.0], "cp": [3, 0.0], "cv": [3, 0.0], "ca": [2, 0.0]}, ["#d8d4ec", "#8fd8e8", "#e6a5d2"], 50]}
 const BRITTLE := {"frost": 2, "cc": 1, "ct": 1, "cp": 1, "cv": 1, "ca": 1}      # how many ways it can look broken
 const CHIPS := {"dry": "chip_g", "scrub": "chip_g", "reed": "chip_g", "sedge": "chip_m", "cushion": "chip_m", "frost": "chip_f"}
 
@@ -152,14 +152,30 @@ static func _grow_den(m: Dictionary, ground: PackedByteArray, sd: int):
 						kind = "sedge" if u > 0.04 else "cushion"
 				"spotted":                    # drifts of one colour after another, thickest along the pools
 					var shore: bool = not here[1] and (Floor.at(chart, m.field, p + Vector2(20, 0))[1] or Floor.at(chart, m.field, p - Vector2(20, 0))[1] or Floor.at(chart, m.field, p + Vector2(0, 16))[1])
-					if not here[1] and u < (0.34 if shore else clampf((n + 0.10) * 2.2, 0.0, 0.72)):
+					if not here[1] and u < (0.46 if shore else clampf((n + 0.26) * 2.6, 0.0, 0.80)):
 						var a := hue.get_noise_2dv(p) + rng.randf_range(-0.10, 0.10)
 						var b := hue2.get_noise_2dv(p) + rng.randf_range(-0.10, 0.10)
 						kind = "ca" if a > 0.42 else ("cp" if b > 0.0 else "cv") if a > 0.05 else ("ct" if b > 0.0 else "cc")
 			if kind != "":
 				var x: Array = FIELDS[place][1][kind]
 				_put(out, rng, wave, DEN + kind, int(x[0]), float(x[1]), p, float(here[0]))
+	if place == "kraken":
+		_pines(m, chart, rng, f)
 	m.meadow = out
+
+## Snowed-under pines close round the Ice kraken's lake, down to the shore; none by the camp.
+static func _pines(m: Dictionary, chart: Dictionary, rng: RandomNumberGenerator, f: Rect2):
+	var Floor: GDScript = load("res://src/planets/giants/den_floor.gd")
+	var Flora: GDScript = load("res://src/planets/flora.gd")
+	var camp := f.position + f.size * Vector2(0.5, 0.94)
+	var stood: Array = []
+	for i in range(2600):
+		var p := f.position + Vector2(-60, -20) + (f.size + Vector2(120, 40)) * Vector2(rng.randf(), rng.randf())
+		if Floor.at(chart, m.field, p)[2] > 0.30 or absf(p.x - camp.x) < 215.0 and p.y > camp.y - 90.0:
+			continue
+		if stood.all(func(q): return ((p - q) / Vector2(1.0, 0.8)).length_squared() > 1300.0):
+			stood.append(p)
+			Flora._plant(m, rng, "vx_fl_snowpine" if rng.randf() < 0.5 else "vx_fl_snowpine_v2", p)
 
 static func _put(out: Array, rng: RandomNumberGenerator, wave: FastNoiseLite, nm: String, shapes: int, bend: float, p: Vector2, z: float):
 	var v: int = rng.randi() % shapes

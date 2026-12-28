@@ -1,10 +1,10 @@
 {
  "name": "vx_fl_bp_frost",
  "voxel": 1.5,
- "w": 28,
- "h": 26,
+ "w": 24,
+ "h": 24,
  "pad": 1,
- "depth": 12,
+ "depth": 10,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

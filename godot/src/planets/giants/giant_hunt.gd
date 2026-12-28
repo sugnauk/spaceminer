@@ -187,7 +187,7 @@ func _lay():
 	lair = _at(den[0], den[1])
 	camp = _at(0.5, 0.94)
 	for s in info.signs:
-		signs.append({"p": _at(s.at[0], s.at[1], 20.0), "key": s.key, "label": s.label, "say": s.say, "t": 0.0, "model": s.model, "a": s.get("a", 0.0), "k": s.get("k", 1.0)})
+		signs.append({"p": _at(s.at[0], s.at[1], 20.0), "key": s.key, "label": s.label, "say": s.say, "t": 0.0, "model": "vx_bp_geode_3_c" if own == "spotted" and str(s.model) == "vx_gb_ray_roost" else s.model, "a": s.get("a", 0.0), "k": s.get("k", 1.0)})
 	for b in info.baits:
 		baits.append({"p": _at(b.at[0], b.at[1], 14.0), "label": b.label, "say": b.say, "key": b.key, "t": 0.0})
 	if plain:

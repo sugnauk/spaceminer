@@ -181,7 +181,7 @@ void fragment() {
 			col = mix(col, WATER * 2.0, step(n2.x, wd * 0.42) * step(0.45, c.g));
 		}
 		vec3 wet = wash(p);
-		col = mix(col, mix(col * 0.60, WATER * 4.0, 0.30), wet.x * 0.78);
+		col = mix(col, mix(col * vec3(0.80, 0.91, 1.0), mix(col * 0.60, WATER * 4.0, 0.30), clear), wet.x * 0.78);
 		col = mix(col, vec3(0.86, 0.95, 1.0), wet.y * step(0.32, noise(p / 4.0)) * 0.9);
 		col = mix(col, vec3(0.95, 0.98, 1.0), wet.z * step(0.30, noise(p / 6.0)) * 0.85);
 		float edge = whole(p);

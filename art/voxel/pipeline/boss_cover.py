@@ -125,7 +125,7 @@ def ridge(k, state):
     T = s.row(np.clip(n, 0, .99), ("pl_b3", "pl_b2", "pl_b2", "pl_b1", "pl_b4"))
     lines = np.abs(s.n(26, 66) - .5) < .012
     T = np.where(lines, M["pl_f1"], T)
-    snow = s.n(48, 63) + .3 * s.n(12, 64) > .66
+    snow = s.n(48, 63) + .3 * s.n(12, 64) > .80
     T = np.where(snow & (E > 2), s.row(np.clip(.4 + np.sin(s.X * .3 + s.n(40, 65) * 9) * .3 + (s.dith - .5) * .3, 0, .99), ("pl_s1", "pl_s1", "pl_s2")), T)
     s.ground(top + 1.5 * (snow & (top > 0) & (E > 2)), T, lambda z: M[("pl_b3", "pl_b3", "pl_b2", "pl_b2", "pl_b1")[min(4, z // 2)]])
     for i in range((92, 92, 40)[state]):                             # slabs shoved up all round it, high at the back
@@ -200,7 +200,7 @@ def prism(s, p, d, r, L, k, turn=0., n=6, cut=None, hot=False):
     lim = np.where(t < L * .66, r * (.88 + .12 * t / L), r * (L - t) / (L * .34)) if cut is None else np.full(t.shape, r)
     on = (t > -9) & (t < end + (0 if cut is None else np.sin(a * 2) * r * .45)) & (out <= lim * .95)
     lit = (np.cos(m)[..., None] * u + np.sin(m)[..., None] * v) @ np.array((-.62, -.30, .55))
-    c = np.where(lit > .40, 2, np.where(lit > -.2, 3, 4)).astype(int)
+    c = np.where(lit > .52, 2, np.where(lit > -.02, 3, 4)).astype(int)
     e = np.minimum(a % (math.tau / n), math.tau / n - a % (math.tau / n)) * np.maximum(np.hypot(x, y), 1)
     c = np.where((e < .8) | (t > L * .88), np.maximum(c - 1, 1), c)
     ids = np.array([0] + [M["cy_%s%d" % (k, i)] for i in (1, 2, 3, 4)], np.uint16)

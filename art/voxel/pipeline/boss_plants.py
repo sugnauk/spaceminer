@@ -53,16 +53,16 @@ class Thing(Plant):
         """A flower of frost: feathers of ice standing out of the lake every way."""
         for c in range(int(s.r.integers(1, 3))):
             o = MID + (*s.r.normal(0, 4.5 * c, 2), 0)
-            R, n, a0 = s.r.uniform(10, 15) * k * (.65 if c else 1), int(s.r.integers(7, 11)), s.r.uniform(0, 6.3)
+            R, n, a0 = s.r.uniform(8, 13) * k * (.65 if c else 1), int(s.r.integers(7, 11)), s.r.uniform(0, 6.3)
             for i in range(n):
                 a, e = a0 + i * math.tau / n, s.r.uniform(.30, 1.05)
                 d = np.array((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)))
                 w = np.array((-d[1], d[0], 0))
-                s.bar(o, o + d * R, .95, "pl_f2", .6)
+                s.bar(o, o + d * R, .95, "pl_s2", .6)
                 for u in (.42, .62, .82):
                     for sd in (-1, 1):
                         v = o + d * R * u
-                        s.bar(v, v + (w * sd * .75 + d * .55 + UP * .2) * R * .36 * (1.25 - u), .65, "pl_f1", .4)
+                        s.bar(v, v + (w * sd * .75 + d * .55 + UP * .2) * R * .36 * (1.25 - u), .65, "pl_f2", .4)
             s.blob(o + UP, 1.8, "pl_f1")
 
     def frost_x(s):
@@ -107,7 +107,7 @@ class Thing(Plant):
         on = (t > -2) & (t < (L if cut is None else L * cut + np.sin(a * 3) * r * .5)) & ((P @ u) * np.cos(m) + (P @ v) * np.sin(m) <= lim * .95)
         side = np.cos(m)[..., None] * u + np.sin(m)[..., None] * v
         lit = side @ np.array((-.62, -.35, .55))
-        c = np.where(lit > .38, 2, np.where(lit > -.25, 3, 4))
+        c = np.where(lit > .50, 2, np.where(lit > -.05, 3, 4))
         c = np.where((t > L * .74) & (c < 4), c - 1, c)
         ids = np.array([0] + [V.M["cy_%s%d" % (k, i)] for i in (1, 2, 3, 4)], np.uint16)
         box = s.s.g[lo[0]:hi[0], lo[1]:hi[1], lo[2]:hi[2]]
