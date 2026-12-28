@@ -2177,6 +2177,59 @@ func test_bay_exit(ex):
 		g.time = t0
 		g.S.player = was
 	test_bay_dock(ex)
+	test_brought_in(ex)
+
+## A trip on the autopilot ends in the dock, unless you take the stick.
+func test_brought_in(ex):
+	var was: Vector2 = g.S.player
+	var way = g.waypoint
+	g.S.worlds[int(g.S.current)].warships = []
+	g.S.velocity = Vector2.ZERO
+	ex.auto_in = true
+	for pt in ex.ports(int(g.S.current)).filter(func(q): return str(q.kind) in ["exchange", "base"]):
+		var home: bool = str(pt.kind) == "base"
+		var to: Vector2 = pt.door if home else pt.entry
+		if home:
+			to = ex.home_point()
+			g.waypoint = null
+			g.S.fuel = float(g.ship.st.fuel_cap) * 0.4       # low: home, whatever stands nearer
+		else:
+			g.set_waypoint(pt.c + Vector2(30, 0))
+			ok((g.waypoint as Vector2).distance_to(to) < 1.0, "a waypoint on a station means its dock")
+		g.S.player = to + Vector2(15, 0)
+		g.ship.autopilot = true
+		g.sim_step(1.0 / 60.0)
+		ok(not g.ship.autopilot and not ex.due.is_empty(), "%s: the autopilot has you at the dock" % pt.kind)
+		Input.action_press("move_left")
+		ex._process(0.5)
+		ok(not ex.inside() and not ex.due.is_empty(), "%s: on the stick, you are not taken in" % pt.kind)
+		Input.action_release("move_left")
+		ex._process(0.5)
+		ex._process(0.5)
+		ok(ex.inside() and ex.last_home == home, "%s: hands off, you are docked" % pt.kind)
+		if ex.inside():
+			ex._unmount()
+	# the way in: a push on the stick held since you pressed dock doesn't count
+	var p2: Dictionary = ex.ports(int(g.S.current))[0]
+	ex.last_port = p2
+	ex.appr = {"t": 0.0, "path": [p2.door], "face": 0.0, "home": false, "opts": {}, "k": 0.0, "scene": ex.HANGAR}
+	g.S.player = p2.entry
+	Input.action_press("move_left")
+	ex.step_approach(0.3)
+	ok(not ex.appr.is_empty(), "a stick held since before docking doesn't stop it")
+	Input.action_release("move_left")
+	ex.step_approach(0.05)
+	Input.action_press("move_left")
+	ex.step_approach(0.3)
+	Input.action_release("move_left")
+	ok(ex.appr.is_empty() and not ex.due.is_empty(), "the stick takes over on the way in, and letting go hands it back")
+	ex.due = {}
+	ex.want_zone = ""
+	ex.auto_in = false
+	g.waypoint = way
+	g.ship.autopilot = false
+	g.S.fuel = float(g.ship.st.fuel_cap)
+	g.S.player = was
 
 ## Landing gear (art/landing_gear.gd): every hull gets legs at its four
 ## corners, on its own flanks, and a third pair amidships on the big classes,
@@ -2224,6 +2277,14 @@ func test_bay_dock(ex):
 	var run = hg.fly
 	ok(run != null and run.mode == "in" and ex.inside(), "docking opens the hangar with you flying in")
 	ok(run.stage == "approach" and run.outside_k() >= 1.0, "the run starts out beyond the door")
+	ok(run.auto, "the autopilot flies her in")
+	Input.action_press("move_left")
+	hg._process(1.0 / 30.0)
+	ok(not run.auto, "touch the stick and she is yours")
+	Input.action_release("move_left")
+	for i in range(30):
+		hg._process(1.0 / 30.0)
+	ok(run.auto, "let go and the autopilot has her again")
 	ok(hg.doors[hg.bay].open(), "your bay's door stands open")
 	var held := false
 	var hovered := false

@@ -77,6 +77,8 @@ var appr := {}                # docking approach in progress (space side)
 var bay := 0                  # last bay you were given
 var last_home := false        # the last dock was at your base
 var last_port := {}           # and the dock itself (you come out of the one you went into)
+var auto_in := true           # the autopilot docks and lands you (off in tests unless one turns it on)
+var due := {}                 # the dock the autopilot brought you to: {pt, wi, idle}
 
 func _init(game):
 	g = game
@@ -90,6 +92,7 @@ func _init(game):
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	veil.draw.connect(draw_veil)
 	add_child(veil)
+	auto_in = not g.smoke
 
 func _ready():
 	var sc = g.get("scenes")
@@ -455,6 +458,9 @@ func _process(dt: float):
 		return
 	if inside() or busy():
 		return
+	if not due.is_empty():
+		_bring_in(dt)
+		return
 	if route_pi >= 0 and int(g.S.current) == route_pi:
 		# arrived at the exchange's planet: fly the last leg
 		route_pi = -1
@@ -508,6 +514,89 @@ func port_here() -> Dictionary:
 			return pt
 	return {}
 
+# A trip the autopilot flies ends in the dock: it lands you at home and docks
+# you at stations. Take the stick and she is yours; let go and it goes on.
+const LET_GO := 0.8           # s off the stick before the autopilot has her again
+const TAKE := 0.25            # s on the stick before it is you who flies
+const DUE_R := 250.0          # flown further than this past the lane: you changed your mind
+
+## Where the autopilot flies to land you at your base here (the hub's middle
+## when there is nowhere to land).
+func home_point() -> Vector2:
+	var best := Vector2.ZERO
+	if auto_in:
+		for pt in ports(int(g.S.current)):
+			if str(pt.kind) == "base" and (best == Vector2.ZERO or g.S.player.distance_to(pt.door) < g.S.player.distance_to(best)):
+				best = pt.door
+	return best
+
+## A waypoint put on a station or on your base means its dock.
+func snap(p: Vector2) -> Vector2:
+	var wi := int(g.S.current)
+	if not auto_in:
+		return p
+	for pt in ports(wi):
+		if str(pt.kind) == "base":
+			if g.base_hull.plan().box.has_point(p) if g.base_hull.on(wi) else p.length() < g.industry.HUB_BODY_R * 1.4:
+				return home_point()
+		elif str(pt.kind) == "exchange" and p.distance_to(pt.c) < RING_R:
+			return pt.entry
+	return p
+
+## The autopilot has reached the end of its trip: if that is a dock, it takes
+## you in.
+func arrived(dest: Vector2):
+	if inside() or busy():
+		return
+	var pt := port_to(dest)
+	if not pt.is_empty():
+		due = {"pt": pt, "wi": int(g.S.current), "idle": LET_GO}
+
+## The dock the autopilot takes you into when a trip ends at p ({} = none).
+func port_to(p: Vector2) -> Dictionary:
+	if auto_in:
+		for pt in ports(int(g.S.current)):
+			if p.distance_to(pt.entry) < 30.0 or p.distance_to(pt.door) < 30.0:
+				return pt
+	return {}
+
+func _bring_in(dt: float):
+	var pt: Dictionary = due.pt
+	if int(due.wi) != int(g.S.current) or g.ship.autopilot or g.S.player.distance_to(pt.door) > DUE_R + LANE:
+		due = {}
+		return
+	if g.paused or g.scenes.in_mode() or g.ui.blocking():
+		return                    # a window is up, or you are walking your ship: she waits
+	due.idle = float(due.idle) + dt if g.controls.move_vector().length() < 0.1 else 0.0
+	if float(due.idle) < LET_GO:
+		return
+	due = {}
+	var o: Dictionary = g.interact.dock_offer(pt)
+	if g.ship.cruise_block(Vector2.ZERO) == "hostiles near":
+		g.notify("Hostiles close by: the autopilot won't dock in a fight", Color("#ff8a4a"))
+	elif str(o.held) != "":
+		g.notify(str(o.held), Color("#ff8a4a"))
+	elif str(o.short) in ["DOCK", "LAND"]:       # not the bill of a station you robbed
+		o.run.call()
+
+## You took the stick on the way in: she is yours until you let go.
+func _taken_over(dt: float) -> bool:
+	if not auto_in or (appr.path as Array).is_empty():
+		return false
+	if g.controls.move_vector().length() < 0.1:
+		appr.free = true          # let go since you pressed dock
+		appr.stick = 0.0
+		return false
+	appr.stick = float(appr.get("stick", 0.0)) + dt
+	if not bool(appr.get("free", false)) or float(appr.stick) < TAKE:
+		return false
+	due = {"pt": last_port, "wi": int(g.S.current), "idle": 0.0}
+	want_zone = str((appr.opts as Dictionary).get("zone", ""))
+	appr = {}
+	veil.queue_redraw()
+	g.notify("You have the stick. Let go and the autopilot takes her in", Color("#7fd3ff"))
+	return true
+
 ## Docking is a procedure: the station grants a bay, the autopilot takes the
 ## ship in along the lane and through the hangar door (or down onto your
 ## base's pad) while the hangar and the concourse load in the background; a
@@ -517,6 +606,7 @@ func dock(pt := {}) -> bool:
 	if inside() or busy():
 		return false
 	armed = false
+	due = {}
 	var wi := int(g.S.current)
 	if pt.is_empty():
 		# no port named (dev flags, tests): the nearest exchange, else your base
@@ -656,6 +746,8 @@ func enter_base() -> bool:
 ## in through the door (or down onto the pad), slowing as it goes; the
 ## station's docking card ticks through and the art loads meanwhile.
 func step_approach(dt: float):
+	if _taken_over(dt):
+		return
 	appr.t += dt
 	var path: Array = appr.path
 	if not path.is_empty():
