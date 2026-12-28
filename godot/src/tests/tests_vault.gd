@@ -140,7 +140,7 @@ func test_no_way_round():
 func test_ways_out():
 	var probe = preload("res://src/tests/moves_probe.gd").new(g, t)
 	for l in [["prison_shafts", 5], ["surface", 9], ["mine_drift", 8], ["mine_ride", 3], ["larder_gullet", 7], ["larder_split", 4]]:
-		probe._escape(l[0])
+		probe._escape(g, l[0])
 		var sc = g.scenes.mode_node
 		ok(g.scenes.mode == l[0], "out by the %s" % l[0])
 		var n: int = probe.low_things(sc).size()
