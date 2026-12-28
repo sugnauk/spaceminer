@@ -111,9 +111,10 @@ func wins(key: String) -> int:
 # ------------------------------------------------------- what they carry
 
 ## Is this set (or gun) never sold or found: won from a named boss, or made
-## from a giant's parts (suits.gd "made")?
+## from a giant's parts (suits.gd "made", and "boss" for a set whose boss isn't in TABLE yet)?
 static func earned(set_key: String) -> bool:
-	if Suits.SETS.get(set_key, {}).get("made", false):
+	var sd: Dictionary = Suits.SETS.get(set_key, {})
+	if sd.get("made", false) or sd.get("boss", false):
 		return true
 	for k in TABLE:
 		if str(TABLE[k].set) == set_key:
