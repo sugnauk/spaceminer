@@ -81,7 +81,7 @@ func step_mission(dt: float):
 	if t > 1.0:
 		tell("yard", "Scavengers. Real ones, so they do shoot back. Stay behind those sandbags and you'll be fine.")
 	if left_in(0) == 0:
-		tell("yard_done", "Got him! Two more through that gap. Slide in behind the crates and lean out.")
+		tell("yard_done", "Got one! Two more through that gap. Slide in behind the crates and lean out.")
 	if left_in(1) == 0 and x > FLOOR_X:
 		tell("door", "Shh. I hear cards behind that door. Kick it in and they won't know what hit them.")
 	if doorways.bursts > 0:
