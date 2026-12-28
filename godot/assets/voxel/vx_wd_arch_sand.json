@@ -1,11 +1,47 @@
 {
  "name": "vx_wd_arch_sand",
  "voxel": 1.5,
- "w": 84,
- "h": 26,
+ "w": 58,
+ "h": 13,
  "pad": 1,
- "depth": 54,
+ "depth": 23,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.384615,
+ "cuts": [
+  [
+   "vx_wd_arch_sand",
+   -46.154,
+   15.0,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_wd_arch_sand_c1",
+   46.731,
+   8.654,
+   0.0,
+   0.0005
+  ],
+  [
+   "vx_wd_arch_sand_c2",
+   0.0,
+   0.288,
+   11.538,
+   0.001
+  ],
+  [
+   "vx_wd_arch_sand_c3",
+   1.154,
+   -0.288,
+   47.885,
+   0.0015
+  ]
+ ],
+ "whole": [
+  218,
+  67,
+  118
+ ]
 }

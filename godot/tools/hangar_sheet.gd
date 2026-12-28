@@ -37,6 +37,9 @@ func _initialize():
 			var s = layer.sprite(probe)
 			var sz: Vector2 = layer.size_of(probe) * 1.5
 			var tall: float = 135.0 if kind == "door" else float(s.depth) * float(s.get("fine", 1.0)) * 1.5
+			for c in s.get("cuts", []):          # one that comes in parts is as high as its highest
+				var q = layer.sprite(str(c[0]))
+				tall = maxf(tall, float(c[3]) + float(q.depth) * float(q.get("fine", 1.0)) * 1.5)
 			up = maxf(up, sz.y * 0.5 + tall * layer.view_tan)
 			down = maxf(down, sz.y * 0.5)
 			row.append([nm, n.get_slice(":", 0), kind, x + sz.x * 0.5])

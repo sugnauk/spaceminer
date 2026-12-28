@@ -19,6 +19,13 @@ extends RefCounted
 ##   hl, hr       your hands, from the middle of your chest standing upright; only
 ##                with nothing in them: a gun is held as its arms are drawn
 ##   air          all of you this far off the floor
+##   gun          a gun in both hands, {"at", "pitch", "yaw", "roll", "from", "left",
+##                "grab"}: where its grip is with you upright, muzzle down, round to the
+##                right and tipped right of straight ahead; from: where the grip is in
+##                its model; left: your left hand from the grip, along the gun; grab: 0 it
+##                keeps to your aim whatever your chest does, 1 it goes with your chest.
+##                Your hands go to it; "reach" 0..1 takes the left one to "belt" instead,
+##                from the middle of your chest standing upright. See glide.gd hold().
 ## Moves: what gives a pose for a moment of a run or a slide is moves.gd.
 
 const Limbs := preload("res://src/art/limbs.gd")
@@ -43,6 +50,7 @@ const SLING_TURN := -1.0
 const BIG := 40.0
 const SIDE := 6.5                 # no leg is wider than this, or thicker ahead
 const AHEAD := 5.0
+const LONG_ARM := 1.42            # and to the far hand on a long gun
 const STRETCH := 1.32             # how much longer a leg or an arm may get to reach: the joints overlap that far
 
 ## Halfway (k) from one pose to another.
@@ -54,10 +62,10 @@ static func mix(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
 
 ## Where a joint is between a and b, l0 and l1 the bones either side, bending
 ## towards out; and b, brought within reach.
-static func bend(a: Vector3, b: Vector3, l0: float, l1: float, out: Vector3) -> Array:
+static func bend(a: Vector3, b: Vector3, l0: float, l1: float, out: Vector3, most := STRETCH) -> Array:
 	var d := b - a
 	var far := (l0 + l1) * 0.998
-	var give := clampf(d.length() / far, 1.0, STRETCH)
+	var give := clampf(d.length() / far, 1.0, most)
 	l0 *= give
 	l1 *= give
 	far *= give
@@ -96,6 +104,16 @@ static func joints(q: Dictionary) -> Dictionary:
 	# barrel would go through the floor
 	var flat := smoothstep(0.05, 0.45, -float(g.call("clean")))
 	o.sling = [SLING, waist + cb * (SLING + Vector3(2.5, 0, 5) * flat - Vector3(0, 0, WAIST)), cb * Basis(Vector3(1, 0, 0), SLING_TURN * flat)]
+	var arm := {}
+	if q.has("gun"):
+		var u: Dictionary = q.gun
+		var way := euler(float(u.yaw), float(u.pitch), float(u.roll))
+		var own := hip + (u.at as Vector3) - Vector3(0, 0, HIP)
+		var worn := waist + cb * ((u.at as Vector3) - Vector3(0, 0, WAIST))
+		var gb := Basis(way.get_rotation_quaternion().slerp((cb * way).get_rotation_quaternion(), float(u.grab)))
+		var gp := own.lerp(worn, float(u.grab))
+		o.gun = [u.from, gp, gb]
+		arm = {"r": gp + gb * Vector3(-1.0, 0.3, -1.0), "l": (gp + gb * (u.left as Vector3)).lerp(waist + cb * ((u.get("belt", Vector3.ZERO) as Vector3) - Vector3(0, 0, WAIST)), float(u.get("reach", 0.0)))}
 	for s in [-1, 1]:
 		var k := "r" if s > 0 else "l"
 		var pitch: float = g.call("p" + k)
@@ -110,11 +128,19 @@ static func joints(q: Dictionary) -> Dictionary:
 		o["foot" + k] = [Vector3(0, LEG_Y * s, ANKLE), b[1], fb]
 		var sh := waist + cb * Vector3(0, ARM_Y * s, SHOULDER - WAIST)
 		var hand := waist + cb * ((g.call("h" + k) as Vector3) - Vector3(0, 0, WAIST))
+		hand = arm.get(k, hand)
 		var back := cb * Vector3(-0.8, s * 0.5, -0.4)
-		var e := bend(sh, hand, SHOULDER - ELBOW, ELBOW - HAND, back)
+		var e := bend(sh, hand, SHOULDER - ELBOW, ELBOW - HAND, back, STRETCH if arm.is_empty() else LONG_ARM)
 		o["arm" + k] = [Vector3(0, ARM_Y * s, SHOULDER), sh, along((e[0] as Vector3) - sh, cb.x)]
 		o["fore" + k] = [Vector3(0, ARM_Y * s, ELBOW), e[0], along((e[1] as Vector3) - e[0], cb.x)]
 	return o
+
+## Where your left hand is, world units from your feet, z up.
+static func left_hand(q: Dictionary, face: float) -> Vector3:
+	var j: Array = joints(q).forel
+	var at: Vector3 = (j[1] as Vector3) + (j[2] as Basis) * Vector3(0, 0, HAND - ELBOW)
+	var out := Vector2(at.x, at.y).rotated(face) * PX
+	return Vector3(out.x, out.y, at.z * PX)
 
 ## How far your shoulders are from where they are standing, world units: for a cape.
 ## seat: how far the back of your belt is, for coat tails.
@@ -147,16 +173,18 @@ static func cuts(what: String) -> Array:
 		out.append(["chest", Vector3(AHEAD, -SIDE, 5), Vector3(BIG, SIDE, 15)])
 	if what == "body":
 		out.append(["chest", Vector3(-BIG, -6, 15), Vector3(BIG, 6, 60)])
-	if what in ["body", "arms"]:
+	if what in ["body", "arms", "sleeves"]:
 		# (an arm's model also holds the chest as an invisible stand-in: keep clear of it)
 		for s in [-1, 1]:
 			var k := "r" if s > 0 else "l"
-			for b in [["arm", 17.0, 60.0, 5.0 if what == "arms" else 6.0], ["fore", 9.0, 20.0, 6.0]]:
+			for b in [["arm", 17.0, 27.5 if what == "sleeves" else 60.0, 6.0 if what == "body" else 5.0], ["fore", 9.0, 20.0, 6.0]]:
 				out.append([b[0] + k, Vector3(-BIG, b[3] if s > 0 else -BIG, b[1]), Vector3(BIG, BIG if s > 0 else -b[3], b[2])])
+			if what == "sleeves":           # arms up: what stands on your shoulders stays there
+				out.append(["chest", Vector3(-BIG, 5.0 if s > 0 else -BIG, 26.5), Vector3(BIG, BIG if s > 0 else -5.0, 60)])
 	return out
 
 ## Everything put since `from` was you, standing at p facing face at height z.
-## marks: {index in the queue: "body", "bodyup", "legs", "arms" or "head"}; the
+## marks: {index in the queue: "body", "bodyup", "legs", "arms", "sleeves" (arms holding a gun up) or "head"}; the
 ## rest is on your chest. It is all put again as the pose has you. Cloth is left
 ## alone (whoever put it knows where the shoulders are: shoulders()).
 static func joint(v, from: int, marks: Dictionary, p: Vector2, face: float, z: float, order: float, q: Dictionary):
@@ -179,6 +207,8 @@ static func joint(v, from: int, marks: Dictionary, p: Vector2, face: float, z: f
 			mid = at - (o[k][2] as Basis).z * 3.0
 		near[k] = v.near(world * mid)
 	near.sling = near.chest
+	if o.has("gun"):                  # over your chest and in your hands, or behind you if you face away
+		near.gun = maxf(near.chest, maxf(near.forel, near.forer)) + 0.02 if f.y > -0.3 else minf(near.chest, minf(near.armr, near.arml)) - 0.02
 	near.head = maxf(near.head, near.chest + 0.01) if near.head > near.chest - 6.0 else near.head
 	var keep: Array = v.queue.slice(from)
 	v.queue.resize(from)

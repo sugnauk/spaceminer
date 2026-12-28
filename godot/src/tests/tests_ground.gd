@@ -565,6 +565,13 @@ func test_quick_reload():
 	ok(ld.now(), "the moment comes")
 	room.reload()
 	ok(ld.got == 1 and float(room.player.reload) <= ld.REST, "and it is as good as done")
+	var going_in: Dictionary = Glide.refill(ld.FROM + 0.02)
+	ok(float(going_in.belt) < 0.05 and float(going_in.slam) > 0.3 and Glide.refill(0.3).belt > 0.95, "your hand is at your belt, and home as the moment comes")
+	ok(Glide.refill(0.0).over == 0.0 and Glide.refill(1.0).over == 0.0 and Glide.refill(1.0).bolt == 0.0, "from and back to how you hold it")
+	for n in range(12):
+		room.rolls.animate(1.0 / 60.0)
+	var q: Dictionary = room.rolls.joints("aim")
+	ok(room.rolls.loads() == q.has("gun") and room.gfx.muzzle_at().is_finite(), "with the gun in your hands")
 	room.step_player(ld.REST + 0.01)
 	ok(int(room.player.ammo) == int(room.stats().mag), "loaded")
 	begin.call()
@@ -714,10 +721,14 @@ func test_motion():
 		var worst := 0.0
 		var i := 0
 		var steps := 0
-		for step in [["", 0], ["run", 30], ["slide", 21], ["slide", 21], ["run", 20], ["kick", 21], ["", 24]]:
+		var walk = load("res://src/onfoot/glide.gd").new()
+		walk.heft = Heft.KINDS[w]
+		for step in [["", 0], ["run", 30], ["slide", 21], ["slide", 21], ["run", 20], ["glide", 20], ["run", 15], ["glide", 15], ["slide", 21], ["glide", 15], ["kick", 21], ["glide", 15], ["", 24]]:
 			for n in range(int(step[1])):
 				i += 1
-				m.play(step[0], i * 2.6 if step[0] == "run" else float(n) / 21.0, 0.0, 1.0 / 60.0)
+				walk.step(Vector2(i * 1.2, 0), 0.6, 1.0 / 60.0)
+				m.tread = walk.pose(Vector2(i * 1.2, 0), 0.6)
+				m.play(step[0], i * 2.6 if step[0] == "run" else float(n) / 21.0, 0.6 if step[0] == "glide" else 0.0, 1.0 / 60.0, 0.6)
 				steps += int(m.landed())
 				if step[0] == "slide" and n == 1 and not into.has(w):
 					into[w] = m.k
@@ -727,9 +738,29 @@ func test_motion():
 						# (a kicking foot may have come from right behind you: it is the fastest thing you do)
 						worst = maxf(worst, (j[k][1] as Vector3).distance_to(was[k][1]) * (0.75 if step[0] == "kick" else 1.0))
 				was = j
-		ok(worst > 0.5 and worst < 10.0, "%s: run, slide, slide, run, kick, walk without a jump (%.1f)" % [w, worst])
+		ok(worst > 0.5 and worst < 10.0, "%s: run, slide, slide, run, aim, run, aim, slide, aim, kick, aim, walk without a jump (%.1f)" % [w, worst])
 		ok(steps >= 3 and m.pose().is_empty(), "%s: feet land, and then you stand as ever (%d)" % [w, steps])
 	ok(into.light == into.heavy and into.medium == into.heavy, "heavy answers the key as fast as light")
+	# the gun: from low to the hip to the sights and back, your hands on it all the way
+	for long in [true, false]:
+		var walk = load("res://src/onfoot/glide.gd").new()
+		var gun := Vector3.INF
+		var jump := 0.0
+		var off := 0.0
+		var sights := 0.0
+		for n in range(90):
+			sights = move_toward(sights, 1.0 if n > 20 and n < 50 else 0.0, 1.0 / 9.0)
+			walk.carry(1.0 / 60.0, n < 75, sights)
+			var j: Dictionary = Rig.joints(walk.hold({}, long, 1.0))
+			if gun != Vector3.INF:
+				jump = maxf(jump, gun.distance_to(j.gun[1]))
+			gun = j.gun[1]
+			var fore: Array = j.forer
+			off = maxf(off, ((fore[1] as Vector3) + (fore[2] as Basis) * Vector3(0, 0, Rig.HAND - Rig.ELBOW)).distance_to(gun))
+			if n == 49:
+				ok(gun.distance_to(walk.HOLDS[long].eye[0]) < 1.6, "aiming, it is where the gun's model has it")
+		ok(jump > 0.3 and jump < 3.0, "a gun comes up and goes down without a jump (%.1f)" % jump)
+		ok(off < 4.0, "and stays in your hand (%.1f)" % off)
 
 ## Recoil, hits, near misses and their sounds (gun_feel.gd): they answer
 ## what happens and never touch the site's dice.

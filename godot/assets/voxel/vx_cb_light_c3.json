@@ -1,0 +1,12 @@
+{
+ "name": "vx_cb_light_c3",
+ "voxel": 1.5,
+ "w": 88,
+ "h": 68,
+ "pad": 1,
+ "depth": 64,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.294118
+}

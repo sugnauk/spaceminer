@@ -1,12 +1,41 @@
 {
  "name": "vx_cb_post_crystal",
  "voxel": 1.5,
- "w": 42,
- "h": 42,
+ "w": 126,
+ "h": 113,
  "pad": 1,
- "depth": 92,
+ "depth": 73,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
- "true_shade": true
+ "fine": 0.3125,
+ "true_shade": true,
+ "cuts": [
+  [
+   "vx_cb_post_crystal",
+   0.0,
+   1.172,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_cb_post_crystal_c1",
+   -2.344,
+   5.859,
+   32.812,
+   0.0005
+  ],
+  [
+   "vx_cb_post_crystal_c2",
+   -6.797,
+   0.469,
+   61.875,
+   0.001
+  ]
+ ],
+ "whole": [
+  130,
+  130,
+  281
+ ]
 }

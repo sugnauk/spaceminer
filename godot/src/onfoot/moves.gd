@@ -67,7 +67,7 @@ const SLIDE := [
 ## them as you get up. Light, you lie out flat with a leg stretched long.
 static func slide(u: float, h: Dictionary = Heft.MEDIUM) -> Dictionary:
 	var q := along(SLIDE, u)
-	var down := smoothstep(0.0, 0.16, u) * (1.0 - smoothstep(0.72, 0.95, u))
+	var down := smoothstep(0.0, 0.24, u) * (1.0 - smoothstep(0.72, 0.95, u))
 	var up := smoothstep(0.72, 0.86, u) * (1.0 - smoothstep(0.9, 1.0, u))
 	var by := float(h.lean)
 	var wide := float(h.wide)

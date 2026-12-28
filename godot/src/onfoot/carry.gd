@@ -61,8 +61,8 @@ static func put_one(v, gun: Dictionary, p: Vector2, face: float, lift: float, or
 ## Every gun on someone. guns: [{key}], drawn: index in their hands (-1: weapon
 ## down), who: what they wear (a torso, or "foe_<look>"), legs and arms: the pose, kick: the shot just
 ## fired: 0..1 (gun_feel.gd), or for you gun_fx.gd pose(). backs: gets the places
-## in the drawing queue of the long guns on the back.
-static func put_guns(v, p: Vector2, face: float, lift: float, order: float, guns: Array, drawn: int, who := "", pack := "", legs := "idle", arms := "", sc := 1.0, tint := Color(0, 0, 0, 1), kick = 0.0, backs := []):
+## in the drawing queue of the long guns on the back, hands that of the drawn one.
+static func put_guns(v, p: Vector2, face: float, lift: float, order: float, guns: Array, drawn: int, who := "", pack := "", legs := "idle", arms := "", sc := 1.0, tint := Color(0, 0, 0, 1), kick = 0.0, backs := [], hands := []):
 	var fwd := Vector2.from_angle(face)
 	var right := Vector2(-fwd.y, fwd.x)
 	var toward := fwd.y                # > 0: facing the camera (down the screen)
@@ -82,6 +82,7 @@ static func put_guns(v, p: Vector2, face: float, lift: float, order: float, guns
 				# (guns.py), so it goes on top; only a pack and a cape can still
 				# be in the way, and they are when you face away
 				var at: Array = GunFx.placed(kick, key, p, face, sc) if kick is Dictionary else [p + GunFeel.kick_of(kick, face), face, GunFeel.KICK_UP * kick]
+				hands.append(v.queue.size())
 				v.put(str(HELD.get(arms, "vx_chr_gun_")) + shown, at[0], at[1], sc, tint, lift + float(at[2]), order + (0.0036 if toward > -0.3 else 0.00145))
 		elif big:
 			# flat on the back, over the cape and the pack
