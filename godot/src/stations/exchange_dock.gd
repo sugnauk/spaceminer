@@ -546,12 +546,19 @@ func snap(p: Vector2) -> Vector2:
 ## The autopilot has reached the end of its trip: if that is a dock, it takes
 ## you in.
 func arrived(dest: Vector2):
-	if not auto_in or inside() or busy():
+	if inside() or busy():
 		return
-	for pt in ports(int(g.S.current)):
-		if dest.distance_to(pt.entry) < 30.0 or dest.distance_to(pt.door) < 30.0:
-			due = {"pt": pt, "wi": int(g.S.current), "idle": LET_GO}
-			return
+	var pt := port_to(dest)
+	if not pt.is_empty():
+		due = {"pt": pt, "wi": int(g.S.current), "idle": LET_GO}
+
+## The dock the autopilot takes you into when a trip ends at p ({} = none).
+func port_to(p: Vector2) -> Dictionary:
+	if auto_in:
+		for pt in ports(int(g.S.current)):
+			if p.distance_to(pt.entry) < 30.0 or p.distance_to(pt.door) < 30.0:
+				return pt
+	return {}
 
 func _bring_in(dt: float):
 	var pt: Dictionary = due.pt
