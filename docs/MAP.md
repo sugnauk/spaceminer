@@ -16,6 +16,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `coats` (what ship paint covers on each hull, by maker: writes `coats.png`; run after adding a hull).
 - Voxel kits by place (new ones build on `finer`, the fine-voxel Model and helpers): `city` (big buildings)
 - `street` (city street props)
+- `interior` + `station_hall` + `decor` (halls: floors, walls, stairs, bar, boards, shop fronts) + `depth` (hall terraces, channels, columns) + `ship_interior` + `ship_storage` (inside your ship) + `hall_bits` (helpers they share, for `finer` models)
 - `nature` (trees, bushes, boulders, ore)
 - `flora` (plants of every biome, city planting)
 - `fauna` (animals)

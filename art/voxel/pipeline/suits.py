@@ -27,6 +27,7 @@ sash, a shoulder stripe and a stripe on the helmet. Surfaces are kept clean
 
 The set list matches godot/src/onfoot/suits.gd (SETS): keep them in step.
 """
+import math
 import os
 import sys
 
@@ -35,8 +36,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import figure as F  # noqa: E402
+import finer  # noqa: E402
 import kit_int as KI  # noqa: E402
-import kit_rough as KR  # noqa: E402
 import stealth as ST  # noqa: E402
 import voxlib as V  # noqa: E402
 from figure import SX, SY, SZ, X, Y, Z, figure, put  # noqa: E402,F401
@@ -1515,28 +1516,51 @@ def styled_pack(key):
 def body_box():
     """Body box: the armoured locker your gear is sealed in where you fell,
     with an ID strip that glows so you can find it. 16 x 10 x 9."""
-    m = V.Model(16, 10, 9)
-    KI.round_box(m, -8, -5, 0, 8, 5, 7, "gunmetal")
-    m.box(-8, -5, 6, 8, 5, 8, "steel2")
-    m.box(-7, -4, 8, 7, 4, 9, "gunmetal2")                         # lid
-    m.box(-6, -5, 3, 6, -4, 5, "teal_glow")                        # ID strip
-    m.box(-1, -5, 5, 1, -4, 7, "lamp_amber")                       # latch
-    for x0 in (-8, 6):
-        m.box(x0, -5, 0, x0 + 2, 5, 2, "hazard_k")
-    return KR.roughen(m, seed=41, chip=0.04, bump=0.0, dapple=0.2, south=0.3)
+    m = finer.Model(16, 10, 9)
+    m.block(-7.5, -4.5, 0, 7.5, 4.5, 1, "dark", r=1)
+    m.block(-8, -5, 0.5, 8, 5, 6, "gunmetal", r=1.5)
+    m.block(-8, -5, 6, 8, 5, 8, "steel2", r=1.5)
+    m.block(-8, -5, 5.5, 8, 5, 6, "dark", r=1.5)                   # the gap under the lid
+    m.block(-7, -4, 8, 7, 4, 9, "gunmetal2", r=1)
+    for x in (-5, -2, 1, 4):                                       # ribs pressed into the lid
+        m.box(x, -3, 8.5, x + 1, 3, 9, "gunmetal")
+    m.box(-6.5, -5, 2.5, 6.5, -4.5, 5.5, "gunmetal2")
+    m.box(-6, -5, 3, 6, -4.5, 5, "teal_glow")                      # ID strip
+    for x0, x1 in ((-5, -2), (-1, 0.5), (1.5, 4.5)):
+        m.box(x0, -5, 3.5, x1, -4.5, 4, "teal2")
+    m.box(-1.5, -5, 5.5, 1.5, -4.5, 7.5, "gunmetal2")
+    m.box(-1, -5, 5.5, 1, -4.5, 7, "lamp_amber")                   # latch
+    for s in (-1, 1):                                              # corner guards and carry handles
+        for y0, y1 in ((-5, -3), (3, 5)):
+            m.box(s * 7 - 1, y0, 0, s * 7 + 1, y1, 2, "hazard_k", only_solid=True)
+            m.box(s * 7 - 1, y0, 7, s * 7 + 1, y1, 8, "hazard_k", only_solid=True)
+        m.box(s * 7.75 - 0.25, -1.5, 4, s * 7.75 + 0.25, 1.5, 4.5, "steel")
+    return m
 
 
 def loot_drop():
     """What a downed enemy leaves: a slumped kit bag with a dropped rifle
     across it and a blinking tag. 16 x 12 x 6."""
-    m = V.Model(16, 12, 7)
-    KI.round_box(m, -6, -4, 0, 4, 4, 4, "olive2")
-    m.box(-6, -4, 3, 4, 4, 5, "olive")
-    m.box(-2, -4, 1, 0, 4, 4, "gunmetal2")                         # strap
-    m.box(-7, 1, 4, 7, 3, 6, "gunmetal")                           # rifle
-    m.box(4, 1, 4, 7, 2, 5, "dark")
-    m.box(5, -5, 0, 7, -3, 2, "lamp_amber")                        # beacon tag
-    return KR.roughen(m, seed=43, chip=0.03, bump=0.0, dapple=0.25, south=0.3)
+    m = finer.Model(16, 12, 7)
+    m.ellipsoid((-1, 0, 1.6), (5.2, 4.2, 3.2), "olive2")
+    m.box(-8, -6, 0, 8, 6, 0.5, "olive2", only_solid=True)
+    m.ellipsoid((-1.4, 0.4, 3.0), (3.8, 3.0, 1.9), "olive")
+    m.bar((-5, -0.6, 3.4), (3, -0.4, 3.9), 0.4, "gunmetal2")       # the zip
+    for x in (-3.4, 1.0):                                          # two straps, buckled
+        for y in np.arange(-4, 4.1, 0.25):
+            z = 3.2 * math.sqrt(max(0.0, 1 - (y / 4.2) ** 2 - ((x + 1) / 5.2) ** 2)) + 1.6
+            m.box(x - 0.5, y - 0.25, z - 0.5, x + 0.5, y + 0.25, z + 0.25, "gunmetal2")
+        m.box(x - 0.5, -3.5, 3, x + 0.5, -3, 4, "steel")
+    m.bar((-6.8, 2, 5.4), (0.5, 2, 5.4), 0.4, "gunmetal")          # rifle: barrel, body, grip, stock
+    m.box(-2, 1.5, 4.6, 3.5, 2.5, 6.2, "gunmetal")
+    m.box(-1.5, 1.5, 6, 2, 2.5, 6.5, "steel2")
+    m.box(-1, 1, 4.5, 0.5, 2, 5, "dark")
+    m.box(3.5, 1.5, 4.8, 7, 2.5, 5.8, "dark")
+    m.box(6, 1.5, 4, 7, 2.5, 5, "dark")
+    m.box(2.2, 0.5, 4.2, 3, 1.5, 5, "dark")
+    m.block(4.5, -5, 0, 7, -3, 0.5, "gunmetal2", r=0.5)            # beacon tag
+    m.block(5, -4.5, 0.5, 6.5, -3.5, 2, "lamp_amber", r=0.5)
+    return m
 
 
 MODELS = {}
@@ -1572,8 +1596,7 @@ def main():
             names2 = [n]
         for nn in names2:
             m = MODELS[nn]()
-            man = m.export(nn, blend=not fast, preview=not fast)
-            print(nn, "%dx%dx%d" % (m.sx, m.sy, m.sz), "img", man["w"], man["h"])
+            print(nn, "%dx%dx%d" % (m.sx, m.sy, m.sz), "img", *finer.save(m, nn, fast))
 
 
 if __name__ == "__main__":

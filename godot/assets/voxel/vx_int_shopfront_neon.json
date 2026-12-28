@@ -1,10 +1,10 @@
 {
  "name": "vx_int_shopfront_neon",
  "voxel": 1.5,
- "w": 114,
- "h": 14,
+ "w": 8,
+ "h": 7,
  "pad": 1,
- "depth": 46,
+ "depth": 78,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -22,5 +22,48 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_int_shopfront_neon",
+   -81.75,
+   0.375,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_int_shopfront_neon_c1",
+   -75.375,
+   0.0,
+   0.0,
+   0.0005
+  ],
+  [
+   "vx_int_shopfront_neon_c2",
+   0.75,
+   0.0,
+   0.0,
+   0.001
+  ],
+  [
+   "vx_int_shopfront_neon_c3",
+   79.125,
+   0.375,
+   0.0,
+   0.0015
+  ],
+  [
+   "vx_int_shopfront_neon_c4",
+   0.0,
+   0.75,
+   56.25,
+   0.002
+  ]
+ ],
+ "whole": [
+  226,
+  26,
+  92
+ ]
 }
