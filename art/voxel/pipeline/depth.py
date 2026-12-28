@@ -116,8 +116,6 @@ def build_isle(st, v):
                 m.paint_top(band & (X > a) & (X < a + n) & (np.abs(Y - b) < 0.25), s["joint"], 0.5)
             if joined:
                 HB.dots(m, [(cut + dx, y0 + dy, 1.5) for dx in (-1, 1.5) for dy in (1, 3)], s["joint"])
-        if st == "oruun":                                    # dressed stone: a pale edge on the lit side
-            m.paint_top(band & (Y > y1 - 0.5) & (m.g[:, :, 3] > 0), "oru_stone3" if r % 2 else "fabric_oat2", 0.5)
         if st == "white":
             m.paint_top(band & ((Y > y1 - 0.5) | ((X > cut + 0.5) & (X < cut + 1))), "rock1", 0.5)
         if st == "clan":                                     # rivets, and rust run from them
