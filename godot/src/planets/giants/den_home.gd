@@ -10,7 +10,7 @@ extends "res://src/planets/giants/old_stand.gd"
 ##   stone    Redmarch. Riggers beside two rigs pressed flat. After: two new rigs run, lit at night
 ##   spotted  Lyceum. An observatory that has shut its dome because the stars moved. After: it is
 ##            open, and shows your fight to whoever comes
-##   hill     Waymark. A road crew whose straight road now runs up against a hill no map has, and
+##   hill     Waymark. A road crew whose straight road now runs up against a hill no map has (it sleeps there: hillback.gd), and
 ##            round it. After: it runs straight, a lorry drives it, and herders have settled there
 ##   crab     Emberlode. Surveyors with a volcano that is somewhere else each time (_lay()), and a
 ##            flag wherever it stood. After: its cold shell is a landmark, and they map it
@@ -51,16 +51,16 @@ const ROWS := {
 		"after": {"props": [["vx_om_observatory", 0.360, 0.900, 0.0, 1.0, [80, 34], COLD], ["vx_wd_tent", 0.555, 0.900, 0.0, 1.15, [30, 13], null], ["vx_dec_crates", 0.300, 0.945, 0.4, 1.0, [12, 8], null], ["vx_bp_bench", 0.452, 0.958, 0.0, 1.0, [26, 6], null], ["vx_bp_bench", 0.492, 0.958, 0.0, 1.0, [26, 6], null]],
 			"jobs": [["watch", [0.430, 0.905], [0.472, 0.885]], ["sit", [0.446, 0.953], [0.472, 0.88]], ["sit", [0.459, 0.953], [0.472, 0.88]], ["sit", [0.492, 0.953], [0.472, 0.88]], ["watch", [0.442, 0.715], [0.60, 0.2]], ["talk", [0.515, 0.92], [0.472, 0.89]]]}},
 	"hill": {"place": "The Long Bend", "boss": {"name": "Hester Pruett", "job": "overalls", "seed": 3371}, "hand": "Road hand", "jobs": ["dockhand", "flannel"], "load": "vx_wd_bags",
-		"herd": {"m": "woolback", "n": 11, "wide": [38, 34], "home": [0.60, 0.90], "way": [[0.500, 0.15], [0.545, 0.17], [0.555, 0.29], [0.500, 0.30]]},
+		"herd": {"m": "woolback", "n": 11, "wide": [38, 34], "home": [0.60, 0.90], "way": [[0.690, 0.22], [0.755, 0.21], [0.770, 0.32], [0.700, 0.33]]},
 		"drive": {"m": "vx_ob_roadtruck_0", "y": 0.43, "turn": PI},
-		"before": {"roads": [[[-0.02, 0.43], [0.36, 0.43]], [[0.65, 0.43], [1.02, 0.43]], [[0.22, 0.43], [0.27, 0.46], [0.315, 0.57], [0.35, 0.60], [0.645, 0.60], [0.68, 0.57], [0.725, 0.46], [0.78, 0.43]]],
+		"before": {"roads": [[[-0.02, 0.43], [0.64, 0.43]], [[0.80, 0.43], [1.02, 0.43]], [[0.57, 0.43], [0.60, 0.46], [0.635, 0.59], [0.665, 0.635], [0.775, 0.635], [0.805, 0.59], [0.84, 0.46], [0.87, 0.43]]],
 			"props": [["vx_wd_tent", 0.375, 0.900, 0.0, 1.25, [32, 14], null], ["vx_wd_tent", 0.445, 0.895, 0.0, 1.25, [32, 14], null], FIRE, SIT, ["vx_st_cart", 0.335, 0.950, 0.0, 1.0, [26, 12], null], ["vx_ob_roadtruck_0", 0.270, 0.905, 0.0, 1.0, [92, 18], null],
-				["vx_dh_bend", 0.205, 0.375, 0.0, 1.3, [0, 0], null], ["vx_dh_bend", 0.795, 0.375, 0.0, 1.3, [0, 0], null], ["vx_os_keepout", 0.352, 0.435, 0.0, 1.0, [0, 0], null], ["vx_os_keepout", 0.655, 0.435, 0.0, 1.0, [0, 0], null]],
-			"jobs": [["watch", [0.432, 0.915], [0.50, 0.3]], ["chop", [0.352, 0.968], [0.338, 0.952]], ["sit", [0.410, 0.953], [0.416, 0.91]]]},
+				["vx_dh_bend", 0.545, 0.375, 0.0, 1.3, [0, 0], null], ["vx_dh_bend", 0.895, 0.375, 0.0, 1.3, [0, 0], null], ["vx_os_keepout", 0.628, 0.435, 0.0, 0.6, [0, 0], null], ["vx_os_keepout", 0.812, 0.435, 0.0, 0.6, [0, 0], null]],
+			"jobs": [["watch", [0.410, 0.885], [0.72, 0.45]], ["chop", [0.352, 0.968], [0.338, 0.952]], ["sit", [0.410, 0.953], [0.416, 0.91]]]},
 		"after": {"roads": [[[-0.02, 0.43], [1.02, 0.43]]],
 			"props": [["vx_om_woolshed", 0.325, 0.885, 0.0, 1.0, [92, 32], WARM], ["vx_st_home_0", 0.460, 0.890, 0.0, 1.0, [50, 22], WARM], ["vx_st_home_1", 0.215, 0.905, 0.0, 1.0, [50, 22], WARM], ["vx_st_home_0", 0.700, 0.900, 0.0, 1.0, [50, 22], WARM], FIRE, SIT,
-				["vx_st_well", 0.272, 0.955, 0.0, 1.0, [16, 10], null], ["vx_ob_woolbale_0", 0.378, 0.935, 0.0, 1.0, [22, 10], null], ["vx_st_line", 0.655, 0.945, 0.0, 1.0, [24, 4], null], ["vx_dh_straight", 0.205, 0.375, 0.0, 1.3, [7, 3], null], ["vx_dh_straight", 0.795, 0.375, 0.0, 1.3, [7, 3], null], ["vx_ob_trough", 0.470, 0.34, 0.0, 1.0, [20, 7], null]],
-			"jobs": [["watch", [0.435, 0.945], [0.50, 0.4]], ["watch", [0.475, 0.27], [0.53, 0.22]], ["haul", [0.365, 0.955], [0.4, 0.8], [0.43, 0.50]], ["chop", [0.690, 0.945], [0.700, 0.91]], ["talk", [0.255, 0.965], [0.272, 0.96]], ["sit", [0.410, 0.953], [0.416, 0.91]]]}},
+				["vx_st_well", 0.272, 0.955, 0.0, 1.0, [16, 10], null], ["vx_ob_woolbale_0", 0.378, 0.935, 0.0, 1.0, [22, 10], null], ["vx_st_line", 0.655, 0.945, 0.0, 1.0, [24, 4], null], ["vx_dh_straight", 0.545, 0.375, 0.0, 1.3, [7, 3], null], ["vx_dh_straight", 0.895, 0.375, 0.0, 1.3, [7, 3], null], ["vx_ob_trough", 0.655, 0.35, 0.0, 1.0, [20, 7], null]],
+			"jobs": [["watch", [0.435, 0.945], [0.50, 0.4]], ["watch", [0.640, 0.30], [0.72, 0.28]], ["haul", [0.365, 0.955], [0.4, 0.8], [0.43, 0.50]], ["chop", [0.690, 0.945], [0.700, 0.91]], ["talk", [0.255, 0.965], [0.272, 0.96]], ["sit", [0.410, 0.953], [0.416, 0.91]]]}},
 	"crab": {"place": "The Last Survey", "boss": {"name": "Rufus Amblin", "job": "poncho", "seed": 7046}, "hand": "Surveyor", "jobs": ["engineer", "overalls"], "load": "vx_act_slate",
 		"before": {"props": [["vx_wd_tent", 0.375, 0.895, 0.0, 1.25, [32, 14], null], ["vx_wd_tent", 0.445, 0.890, 0.0, 1.25, [32, 14], null], FIRE, SIT, ["vx_dh_map", 0.337, 0.925, 0.0, 1.35, [26, 6], WARM], ["vx_at_telescope", 0.474, 0.925, 0.0, 1.0, [8, 6], null], ["vx_dec_crates", 0.300, 0.945, 0.4, 1.0, [12, 8], null]],
 			"jobs": [["watch", [0.460, 0.932], [0.50, 0.3]], ["watch", [0.337, 0.958], [0.337, 0.92]], ["sit", [0.410, 0.953], [0.416, 0.91]]]},
@@ -145,6 +145,7 @@ const ROAD_Y := 0.60                # the ice road, across the field
 const SHELL := [0.5, 0.60]          # where the crab's shell lies
 const BEDS := [0.36, 0.43, 0.50, 0.57, 0.64]      # where in the lava it may be today
 const STOOD := [0.33, 0.45, 0.56, 0.67]           # ... and where the surveyors saw it before
+const TIPS := [Vector3(12, 0, 3.4), Vector3(25, 7, 3.0), Vector3(37, 19, 2.4), Vector3(43, 34, 1.9)]      # lights by night: out, up, how big
 const SHOW := [0.472, 0.885]        # where the observatory shows your fight
 
 var key := ""                      # whose home: a row of ROWS
@@ -456,18 +457,19 @@ func _draw_shell(v):
 	if state == "night":
 		v.add_light(p + Vector2(0, 70), gz + 40.0, 230.0, WARM, 0.9)
 
-## By night they go about between the trees at the back, two and two, as high up as antlers, and
+## By night they go about between the trees at the back, like the tips of antlers, as high up, and
 ## there is nothing under them. Come near and they are out.
 func _draw_lights(v):
 	for i in range(4):
-		var p := _spot(0.14 + 0.24 * i + 0.075 * sin(sc.t * 0.13 + i * 2.1), 0.03 + 0.05 * sin(sc.t * 0.17 + i * 1.3))
-		var k: float = clampf((sc.player.p.distance_to(p) - 190.0) / 160.0, 0.0, 1.0) * (0.75 + 0.25 * sin(sc.t * 0.7 + i))
+		var p := _spot(0.14 + 0.24 * i + 0.075 * sin(sc.t * 0.13 + i * 2.1), 0.13 + 0.06 * sin(sc.t * 0.17 + i * 1.3))
+		var k: float = clampf((sc.player.p.distance_to(p) - 90.0) / 70.0, 0.0, 1.0) * (0.75 + 0.25 * sin(sc.t * 0.7 + i))
 		if k < 0.05 or not sc.visible_at(p, 160.0):
 			continue
-		var gz: float = sc.ground_lift(p) + 104.0
+		var gz: float = sc.ground_lift(p) + 84.0
 		for sd in [-1.0, 1.0]:
-			Energy.orb(v, p + Vector2(17.0 * sd, 0), 4.6 * k, Color(1.0, 0.72, 0.88), float(sc.t) + sd + i, gz + 3.0 * sin(sc.t * 1.1 + sd), p.y)
-		v.add_light(p + Vector2(0, 24), gz - 30.0, 150.0, Color(0.95, 0.66, 0.92), 0.8 * k)
+			for q in TIPS:
+				Energy.orb(v, p + Vector2(q.x * sd, 0), q.z * k, v.energy(Color(1.0, 0.58, 0.24)), float(sc.t) + q.x * sd + i, gz + q.y + 2.0 * sin(sc.t * 1.1 + q.x * sd), p.y)
+		v.add_light(p + Vector2(0, 40), gz - 60.0, 130.0, Color(1.0, 0.6, 0.34), 0.45 * k)
 
 ## What they saw that night, small, over a table: the ray goes round, and its stars fall.
 func _draw_show(v):

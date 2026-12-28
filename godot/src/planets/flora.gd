@@ -111,6 +111,8 @@ static func _ground(m: Dictionary) -> PackedByteArray:
 		mark.call(tiles.call(r), 1)   # nobody vaults into a tree (ground_rows.gd)
 	for r in m.get("clear", []):
 		mark.call(r, 2)               # trodden down to the grass
+	for q in m.get("road", []):
+		mark.call(Rect2i(q, Vector2i.ONE).grow(1), 2)          # nothing hangs over it either
 	if m.has("plot"):
 		mark.call((m.plot as Rect2i).grow(1), 2)
 	for r in m.solids + m.covers:
@@ -186,15 +188,17 @@ static func grow(m: Dictionary, site: Dictionary):
 				m.cover.append([Biomes.model(str(land.cover[rng.randi() % land.cover.size()])), _in(rng, x, y), rng.randf() * TAU, rng.randf_range(0.8, 1.35)])
 
 	if str(m.kind) == "den" and str(m.get("beast", "")) == "hill":
-		_long_grass(m, land, rng, nz)
+		_long_grass(m, land, rng, nz, b)
 	if Meadow.fits(m):
 		Meadow.grow(m, b, int(site.get("seed", 1)))
 
 ## Long grass in drifts over a Hillback's plain. It goes flat where it runs.
-static func _long_grass(m: Dictionary, land: Dictionary, rng: RandomNumberGenerator, nz: FastNoiseLite):
+static func _long_grass(m: Dictionary, land: Dictionary, rng: RandomNumberGenerator, nz: FastNoiseLite, b: PackedByteArray):
 	var f := Rect2(m.field)
 	for i in range(1500):
 		var p := f.position + f.size * Vector2(rng.randf(), rng.randf())
+		if m.has("road") and b[int(p.y) * Gen.W + int(p.x)] >= 2:      # its home: not on the road, nor in a tent
+			continue
 		if nz.get_noise_2d(p.x * 1.6 + 300.0, p.y * 2.2) > 0.02 - (0.12 if p.y < f.position.y + 7.0 or p.y > f.end.y - 7.0 else 0.0):
 			_plant(m, rng, Biomes.model("tallgrass" if rng.randf() < 0.6 else "tallgrass_v2"), p * T)
 

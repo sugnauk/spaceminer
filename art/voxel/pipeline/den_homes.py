@@ -2,7 +2,7 @@
 (godot/src/planets/giants/den_home.gd). Cells are half a voxel, but for the first two.
 
     cold_shell, cold_cone_0.._4, cold_core_x   the Volcano crab's shell once it is dead: its lava has set
-    scored_0, _1    a great tree of the meadow (vx_gb_stag_tree) with three gashes high up in the bark
+    scored_0, _1    a great tree of the meadow (vx_gb_stag_tree) with three gashes in the bark, over your head
     bend, straight  a road sign, before and after the road goes round something
     map             a survey map of a lava lake, its volcano crossed out and drawn in again
     flag            a surveyor's flag, where the volcano stood last time
@@ -53,19 +53,18 @@ def scored(seed):
         sx, _, sz = g.shape
         for k in range(3):
             x0 = sx / 2 - 9 + k * 9 + r.uniform(-.8, .8)
-            top, low = sz * r.uniform(.80, .88), sz * r.uniform(.46, .56)
+            top, low = sz * r.uniform(.54, .60), sz * r.uniform(.27, .33)      # below its crown
             for z in range(int(low), int(top)):
                 t = (z - low) / (top - low)
-                wide = 1.5 * np.sin(np.pi * min(1, t * .9 + .08)) ** .6
-                x = x0 + (t - .5) * 7 + .7 * np.sin(z * .35 + k)
+                wide = 2.7 * np.sin(np.pi * min(1, t * .9 + .08)) ** .6
+                x = x0 + (t - .5) * 9 + .4 * np.sin(z * .35 + k)
                 for i in range(int(np.floor(x - wide)), int(np.ceil(x + wide)) + 1):
                     ys = np.nonzero(g[i, :, z])[0]
                     if len(ys) == 0:
                         continue
-                    edge = abs(i - x) > wide - .6
-                    y = ys[0]                          # the side you see
-                    g[i, y:y + (1 if edge else 3), z] = 0
-                    g[i, y + (1 if edge else 3), z] = c["mk6"] if edge else c["ml1"]
+                    d = abs(i - x) / max(wide, .1)
+                    y = ys[0]                          # the side you see: a dark lip, and light in the cut
+                    g[i, y:y + 2, z] = c["mk4"] if d > .62 else c["ml4"] if d < .3 else c["mr3"]
         return g
     return f
 

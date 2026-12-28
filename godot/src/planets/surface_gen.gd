@@ -452,6 +452,7 @@ static func _road(m: Dictionary, line: Array):
 				var b := f.position + f.size * Vector2(line[k + 1][0], line[k + 1][1])
 				if Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) < 1.25 and m.surf[idx(x, y)] == SURF_GROUND:
 					m.surf[idx(x, y)] = SURF_PATH
+					m.road.append(Vector2i(x, y))
 
 static func _fill_surf(m: Dictionary, r: Rect2i, s: int):
 	for y in range(r.position.y, r.end.y):
@@ -521,6 +522,7 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 			wild_depth().camp(m, rng)
 			_story_props(m, site, Vector2((m.camp as Rect2i).get_center()) * T)
 		"den":
+			m.road = []
 			for l in site.get("roads", []):
 				_road(m, l)
 		"settlement", "gorge", "fortress", "fallen":

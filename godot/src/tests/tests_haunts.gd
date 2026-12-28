@@ -331,7 +331,7 @@ func test_dens_before():
 		if k == "kraken" and h.lamps.back().x > h.field.position.x + h.field.size.x * 0.72:
 			bad.append("the lamps go all the way")
 		var on_road := func(x: float, y: float) -> bool: return sc.map.surf[Surf.idx(int(h._spot(x, y).x / 24.0), int(h._spot(x, y).y / 24.0))] == Surf.SURF_PATH
-		if k == "hill" and (not on_road.call(0.10, 0.43) or on_road.call(0.50, 0.43) or not on_road.call(0.50, 0.60)):
+		if k == "hill" and (not on_road.call(0.10, 0.43) or on_road.call(0.72, 0.43) or not on_road.call(0.72, 0.635) or h._by_road(h.beast.p)):
 			bad.append("no road goes round the hill")
 		if k == "stag" and (not h.herd.is_empty() or not str(h.bark).begins_with("vx_dh_scored")):
 			bad.append("the trees aren't scored")
@@ -380,7 +380,7 @@ func test_dens_after():
 			bad.append("the herd stands still")
 		if k == "kraken" and (h.crawler().distance_to(c) < 60.0 or h.lamps.back().x < h.field.end.x - 300.0):
 			bad.append("nobody drives over the ice")
-		if k == "hill" and sc.map.surf[Surf.idx(int(h._spot(0.5, 0.43).x / 24.0), int(h._spot(0.5, 0.43).y / 24.0))] != Surf.SURF_PATH:
+		if k == "hill" and sc.map.surf[Surf.idx(int(h._spot(0.72, 0.43).x / 24.0), int(h._spot(0.72, 0.43).y / 24.0))] != Surf.SURF_PATH:
 			bad.append("the road still bends")
 		if k in ["hill", "stag"] and (h.herd.size() < 10 or range(h.herd.size()).all(func(i): return goats[i].distance_to(h.herd[i].p) < 20.0)):
 			bad.append(k + ": no herd grazes there")
