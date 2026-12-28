@@ -35,6 +35,7 @@ const GAP := 600.0                # play-time s from one hunt to the next call
 const REACH := 210.0              # this close to the split you can go in
 const SCALE := 1.25               # units a texel of the moon's pictures (art/voxel/pipeline/moon_outside.py)
 const COL := Hunts.COL
+const APART := ["ring", "storm"]  # what is left there is another picture, not the same one gone dark
 
 ## What each is about: the ship she lends, the picture of the place from space
 ## (assets/deep/<look>_on, _off.webp), and what is said of it.
@@ -471,8 +472,12 @@ func look():
 		m.position = q.p
 		m.scale = Vector2(SCALE, SCALE / g.tilt_sy())     # the camera squashes the world
 		m.get_child(1).visible = q.alive
-		m.get_child(0).visible = not (q.alive and q.has("whole"))
-		m.get_child(1).modulate.a = 1.0 if q.has("whole") or str(q.look) in ["sun", "grave", "wound", "ram", "squat"] else 0.62 + 0.38 * sin(g.time * 1.1)     # (the beast itself is in its picture)
+		m.get_child(0).visible = not (q.alive and (q.has("whole") or str(q.look) in APART))
+		if str(q.look) == "sun":                          # it burns brighter with nothing drinking its light
+			m.get_child(0).modulate = Color(1.22, 1.18, 1.12)
+		var lit := 0.90 + 0.10 * sin(g.time * 1.1) if str(q.look) == "storm" else 1.0
+		m.get_child(1).modulate = Color(lit, lit, lit)
+		m.get_child(1).modulate.a = 1.0 if str(q.look) in APART or q.has("whole") or str(q.look) in ["sun", "grave", "wound", "ram", "squat"] else 0.62 + 0.38 * sin(g.time * 1.1)     # (the beast itself is in its picture)
 
 func _picture(what: String) -> Node2D:
 	var m := Node2D.new()

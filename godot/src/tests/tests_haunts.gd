@@ -14,7 +14,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_home_rows, test_home_found, test_home_talk, test_stand_asleep, test_stand_gate, test_stand_run, test_stand_won, test_stand_after, test_stand_contract, test_moon_home, test_moon_contract, test_home_old_save,
+	return [test_home_rows, test_home_found, test_home_talk, test_stand_asleep, test_stand_gate, test_stand_run, test_stand_won, test_stand_after, test_stand_contract, test_moon_home, test_moon_contract, test_deep_homes, test_deep_contract, test_home_old_save,
 		test_hold_door, test_hold_visit, test_hold_contract, test_hold_run, test_hold_after, test_malo_camp, test_vesna_road, test_thorn_wood, test_warden_base, test_king_voice]
 
 func ok(c: bool, what: String):
@@ -65,7 +65,7 @@ func test_home_rows():
 		var ground: bool = h.on_ground(k)
 		if h.planet(k) < 0 or ground and (h.site(k).is_empty() or str(h.site(k).get("home", "")) != k or not Giants.KINDS.has(k) and not g.once.outlaw(k)) or not ground and not g.dhunts.BEASTS.has(k) and not (g.holds.OF.has(k) and g.once.outlaw(k)):
 			bad.append(k)
-		if (r.talk as Array).is_empty() or (r.after as Array).is_empty() or str(r.radio.say) == "" or r.get("boats", false) and not h.HAILS.has(k):
+		if (r.talk as Array).is_empty() or (r.after as Array).is_empty() or str(r.radio.say) == "" or r.get("boats", false) and not h.HAILS.has(k) and not g.dhomes.OF.has(k):
 			bad.append(k + " says nothing")
 	for s in g.db.data.SITES:
 		if s.has("home") and not h.HOMES.has(str(s.home)):
@@ -315,6 +315,79 @@ func test_moon_contract():
 	h.beat("moon")
 	h.beat("stilt")
 	ok(g.dhunts.st().open.is_empty() and g.bhunts.st().open.is_empty(), "beat them yourself and she takes them off her list")
+
+## Every other giant in space at home (careers/deep_homes.gd): seen, entered, won, and what is left.
+func test_deep_homes():
+	var bad: Array = []
+	for key in g.dhomes.OF:
+		_fresh()
+		_open_all()
+		var h = g.haunts
+		var d = g.dhomes
+		var wi: int = h.planet(key)
+		g.S.current = wi
+		var at: Vector2 = h.spot(key)
+		var say := func(c: bool, what: String):
+			if not c:
+				bad.append("%s: %s" % [key, what])
+		say.call(h.here() == key and g.dhunts.places(wi).size() == 1 and g.dhunts.places(wi)[0].alive, "its place stands there")
+		for r in d.OF[key].boats + d.OF[key].later + d.OF[key].get("lane", []):
+			say.call(FileAccess.file_exists("res://assets/voxel/vx_ship_%s.json" % r[0]), "no ship " + str(r[0]))
+		var before: Array = d.drift(key)
+		say.call(before.size() > 5 and before.all(func(x): return FileAccess.file_exists("res://assets/voxel/%s.json" % x[0])), "what drifts there has its models")
+		say.call(before.any(func(x): return (x[1] as Vector2).length() > 1000.0), "and leads in from the belt")
+		g.S.player = at + Vector2(60, 40)
+		var big: bool = g.dhunts.big(key)
+		_hull("sparrow")
+		say.call(str(h.prompt().get("kind", "")) == "deep" and (str(h.prompt().held) != "") == big and h.go_in(key) == not big, "a small ship")
+		if g.deep.inside():
+			g.deep._go_out("beaten")
+		g.bhunts.st().met = true
+		_hull("behemoth")
+		say.call(str(h.prompt().held) == "" and str(h.prompt().text).contains("Hedda") == not big, "a big ship")
+		g.S.player = h.boats()[0].p
+		say.call(h.boats().size() >= 1 and str(h.prompt().get("kind", "")) == "hail" and h.hail(key), "somebody to hail")
+		say.call(h.boats().all(func(b): return b.p.distance_to(at) > g.dhunts.REACH + 60.0), "who keeps clear of the way in")
+		h.fear = 1.0
+		say.call(h.boats().is_empty(), "and runs from a fight")
+		h.fear = 0.0
+		var cash: float = g.S.credits
+		g.S.player = at + Vector2(60, 40)
+		if not big:
+			_hull("sparrow")
+		say.call(h.go_in(key) and g.deep.inside(), "in")
+		g.deep._go_out("won")
+		say.call(h.beaten(key) and g.S.credits == cash and int(g.dhunts.st().kills[key]) == 1 and not h.go_in(key), "won once, for good, unpaid")
+		say.call(g.dhunts.places(wi).size() == 1 and not g.dhunts.places(wi)[0].alive, "and the place shows it")
+		var after: Array = d.drift(key)
+		say.call(after.all(func(x): return FileAccess.file_exists("res://assets/voxel/%s.json" % x[0])) and str(after) != str(before), "with other things there")
+		say.call(h.boats().size() > 0 and h.hail(key), "and people who have come back")
+		for t_ in range(40):                         # none on top of another, whatever the time
+			g.time = t_ * 7.3
+			var bs: Array = h.boats()
+			for i in range(bs.size()):
+				for j in range(i):
+					if (bs[i].p as Vector2).distance_to(bs[j].p) < 45.0 and not bad.has(key + " ships cross"):
+						bad.append(key + " ships cross")
+	ok(bad.is_empty(), "%d more giants in space live where they live: %s" % [g.dhomes.OF.size(), str(bad)])
+	_fresh()
+
+func test_deep_contract():
+	var bad: Array = []
+	for key in g.dhomes.OF:
+		_fresh()
+		_open_all()
+		var o: Dictionary = g.dhunts.make(-1, key)
+		if str(o.get("home", "")) != key or int(o.planet) != g.haunts.planet(key) or o.site != g.haunts.spot(key):
+			bad.append(key)
+		g.dhunts.st().open = o
+		g.dhunts.take()
+		g.S.current = int(o.planet)
+		g.S.player = o.site + Vector2(40, 0)
+		if not g.haunts.prompt().is_empty() or str(g.dhunts.prompt().get("kind", "")) != "deep" or g.dhunts.places(int(o.planet)).size() != 1:
+			bad.append(key + " has two ways in")
+	ok(bad.is_empty(), "Hedda sends you to each of them at home: %s" % str(bad))
+	_fresh()
 
 func test_home_old_save():
 	_fresh()

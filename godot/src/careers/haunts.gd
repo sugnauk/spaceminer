@@ -5,6 +5,8 @@ extends RefCounted
 ## in far too early, run, and come back stronger. HOMES has a row for each. The
 ## outlaws among them (bosses.gd) live in places you walk through: what is round
 ## those in space, the way in and what happens inside is holds (strongholds.gd).
+## Who and what is round the giants in space, but for the Moon worm, is dhomes
+## (deep_homes.gd).
 ##
 ## Finding one: people near by talk about it (gossip(), and one call on the radio
 ## when you are in its planet's space, _call()); fly over it, ping your scanner
@@ -58,6 +60,96 @@ const HOMES := {
 			["If you ever go into the crack in that moon, take something small. Big ships don't fit, and small ones don't come back.", "That's not an argument for either."]],
 		"after": [["Miners have moved into the Split Moon. It's hollow all the way through, they say.", "And who hollowed it?"],
 			["That moon off Nyx went dark. Now there are work lamps in it.", "I liked it better when it was lamps."]]},
+	"nebula": {"planet": "borealis", "turn": -2.3, "out": 860.0, "name": "The Old One's Bones", "label": "THE OLD ONE'S BONES", "col": Color("#ffd27a"), "boats": true,
+		"found": "The Old One's Bones: a skeleton as long as a station, lying in a cloud, and gold lamps moving underneath. It's on your map now",
+		"beaten": "The lamps under the cloud have gone out. The haulers can cross again",
+		"radio": {"who": "Teodor Banks", "from": "Hauler Long Patience, Borealis", "job": "pilot", "seed": 9210,
+			"say": "Long Patience, stuck fast. We took the short way through the cloud, %s of the station, and there are bones in it. Ribs. My ship's wedged between two of them. And there's something swimming under us with its lights on. It has been round four times."},
+		"talk": [["Don't take the cloud road at Borealis. Two haulers went in this month. One's still in there.", "Broken down?"],
+			["You can see the lamps at night, they say. Gold ones, in a row, under the cloud. Going round.", "Somebody's convoy."],
+			["Those bones off Borealis are longer than this station.", "I'd worry more about what's still got meat on it."]],
+		"after": [["The cloud road's open. Saves half a day, and you fly right through the ribs.", "You didn't touch them?"],
+			["The Long Patience is out of those bones. Banks kept a splinter for the galley wall.", "It's bigger than the galley."]]},
+	"ring": {"planet": "whiteout", "turn": 2.6, "out": 900.0, "name": "The Eel's Gap", "label": "THE EEL'S GAP", "col": Color("#ff7a5a"), "boats": true,
+		"found": "The Eel's Gap: a clean black lane through the ice, with something red going down it. It's on your map now",
+		"beaten": "Nothing keeps the gap open any more. The ice is drifting back in",
+		"radio": {"who": "Ragna Sorlie", "from": "Ice crew, Whiteout", "job": "puffer", "seed": 9225,
+			"say": "Sorlie, ice crew at Whiteout. We cut ice, %s of the station, and there's a gap in the ring there that wasn't on my father's chart. Black as a boot. A red light comes down it every few minutes. Our tug went to look. It came back out in the ice, in pieces, warm."},
+		"talk": [["They've lost another tug at Whiteout. The crew that saw it said a train went by.", "There aren't any trains out there."],
+			["A moon sweeps a gap in a ring. That's what they teach you. Where's the moon, then?", "Maybe it's a small one."],
+			["If you want to see it, sit still at the edge of the gap and wait. It always comes round.", "And then what?"]],
+		"after": [["The gap at Whiteout is closing. I could see across it last week. Not now.", "I'll miss it. A bit."],
+			["Best ice in years, out of that gap. It's been scraped clean on both sides.", "By what?"]]},
+	"storm": {"planet": "quench", "turn": 2.2, "out": 880.0, "name": "The Standing Storm", "label": "THE STORM THAT NEVER MOVES", "col": Color("#7fe0f4"), "boats": true,
+		"found": "The Standing Storm: sixty years in one place, with blue light in the eye of it. It's on your map now",
+		"beaten": "The Standing Storm is coming apart, and there's a clear lane through the middle",
+		"radio": {"who": "Imogen Quist", "from": "Weather boat Fair Warning, Quench", "job": "engineer", "seed": 9240,
+			"say": "Fair Warning, weather service. We keep a line of buoys on a storm %s of the station. My grandfather put the first one out. It has never moved, not by a mile, and storms move. Last night the inside of it lit up, and something with wings went across the light."},
+		"talk": [["The storm off Quench is on every chart we have. Same place on all of them.", "So it's an old chart."],
+			["You can set your clock by that storm. It flashes, you count nine, it flashes.", "Storms don't count."],
+			["A tanker cut the corner through it once. It has a hole through both sides you could walk a dog through.", "What did they hit?"]],
+		"after": [["There's a lane through the Standing Storm. I flew it with my eyes shut. Well. One eye.", "Sixty years, and it just stopped?"],
+			["They'll have to reprint every chart in Anvil. That storm's on the cover.", "Leave it on. It's a nice storm."]]},
+	"hole": {"planet": "null", "turn": -2.45, "out": 1000.0, "name": "The Lit Shell", "label": "THE LIT SHELL", "col": Color("#8fd8ff"), "boats": true,
+		"found": "The Lit Shell: the black hole you can see from all over the Rift, and blue lamps far too close to it. It's on your map now",
+		"beaten": "The blue lamps have gone into the dark. Only pieces of the shell are left, going round",
+		"radio": {"who": "Sister Oriel", "from": "Relic order's boat, Null", "job": "kaftan", "seed": 9255,
+			"say": "Peace to you, pilot. We keep a watch on the dark, %s of the station. Nothing can stay so near to it. That is what it teaches. But there are lamps beside it, blue ones, and they do not fall. Last week they came to look at us. We would like to know what we have been praying to."},
+		"talk": [["You've seen the hole from here. Everyone has. Have you seen the lamps next to it?", "It's a trick of the light."],
+			["The relic order lost a boat at Null. An arm took it, the others say. They're very calm about it.", "They're calm about everything."],
+			["Nothing gets that close and stays there. So what's it standing on?", "Its own light, my cousin says. He isn't well."]],
+		"after": [["The lamps by the hole are out. It looks smaller without them.", "Or closer."],
+			["There are bits of shell going round the hole at Null. The order counts them every night.", "Why?"]]},
+	"wound": {"planet": "coldlamp", "turn": 2.4, "out": 840.0, "name": "The Dying Moon", "label": "THE DYING MOON", "col": Color("#ffb347"), "boats": true,
+		"found": "The Dying Moon: it's cracked open, and something sits on top of it, shining. It's on your map now",
+		"beaten": "The shaking has stopped on the Dying Moon. The miners are going home",
+		"radio": {"who": "Gideon Achterberg", "from": "Miners' boat, Coldlamp", "job": "overalls", "seed": 9270,
+			"say": "Achterberg, for the diggings on the little moon %s of Coldlamp station. We're off it, all thirty of us, and one goat. The ground shook for a week and then it opened. There's a light standing on the pole now. It gets brighter. The moon gets colder. We left our tools."},
+		"talk": [["Thirty miners came in from Coldlamp with nothing but their boots. And a goat.", "What happened to the mine?"],
+			["He says the ground shook every night at the same hour, like something drinking.", "Moons don't get drunk."],
+			["Put your hand on the deck when you're out by Coldlamp. You can feel it from here.", "That's the engine."]],
+		"after": [["They're back at the diggings on Coldlamp's moon. The melt set hard. It's full of metal.", "And the goat?"],
+			["It's quiet up there now. My brother says he can't sleep for the quiet.", "Tell him to buy a clock."]]},
+	"sun": {"planet": "driftbone", "turn": -2.5, "out": 1000.0, "name": "The Lost Star", "label": "THE LOST STAR", "col": Color("#ffa04a"), "boats": true,
+		"found": "The Lost Star: a small sun with no system of its own, and a black spot on it that has eyes. It's on your map now",
+		"beaten": "The black spot is gone, and the Lost Star burns brighter than anyone remembers",
+		"radio": {"who": "Halvard Moen", "from": "Sun watchers, Driftbone", "job": "puffer", "seed": 9310,
+			"say": "Moen, sun watchers. We came out to the Reach for a little star nobody owns, %s of the station. It's the only warm thing out here. It has a spot on it. Spots drift. This one crossed the whole face in an hour, stopped, and folded itself up. We have turned our lamps off. I'd do the same."},
+		"talk": [["There's a little sun loose off Driftbone. People fly out there just to get warm.", "And they come back?"],
+			["Keep your lamps off past Driftbone. Something out there likes a light.", "What sort of something?"],
+			["He said the spot on that star opened its eyes. Four of them. Then he asked me to leave the light off.", "Did you?"]],
+		"after": [["The Lost Star's got brighter. You can see it from the bar now, if you lean.", "I leaned. It's lovely."],
+			["There are butterflies out there. Blue ones, as big as a freighter. They don't do anything.", "That's my favourite thing they could do."]]},
+	"grave": {"planet": "signal", "turn": 2.45, "out": 960.0, "name": "The Lost Ships", "label": "THE LOST SHIPS", "col": Color("#ff6a6a"), "boats": true,
+		"found": "The Lost Ships: a fog bank where the lanes meet, and running lights in it that never get any closer. It's on your map now",
+		"beaten": "The lights in the fog have gone out. The lost ships can be fetched, and their names read out",
+		"radio": {"who": "Constance Adair", "from": "Search boat Any Word, Signal", "job": "officer", "seed": 9325,
+			"say": "Search boat Any Word, looking for the freighter Marigold, eleven days late. There's a fog bank %s of the station that isn't on the chart, and I can see running lights in it. Red and white. I've called them for two hours. They blink back. They don't answer. If those are ships, why don't they move?"},
+		"talk": [["The Marigold's eleven days late. Signal to here is four hours.", "Maybe she's waiting for a load."],
+			["If you see lights in the fog off Signal, somebody's in trouble. Don't go and help.", "That's a terrible thing to say."],
+			["Every lane in Crossroads goes past that fog. And every one of them is a ship short.", "Who's counting?"]],
+		"after": [["They're bringing the ships out of the fog, one at a time. There's a list up in the hall.", "Is the Marigold on it?"],
+			["You can salvage out there now. Just mind the search boat, and take your hat off.", "I don't wear a hat."]]},
+	"ram": {"planet": "wakefall", "turn": -2.35, "out": 1000.0, "name": "The Old Whaling Ground", "label": "THE OLD WHALING GROUND", "col": Color("#6fe0cc"), "boats": true,
+		"found": "The Old Whaling Ground: broken whalers in green gas, holed from the side, and their buoys still lit. It's on your map now",
+		"beaten": "The Old Ram is down among the ships it sank. The whalers' buoys will burn for all of them",
+		"radio": {"who": "Dagny Horne", "from": "Buoy tender, Wakefall", "job": "poncho", "seed": 9340,
+			"say": "Horne, on the buoy tender. My family lit the buoys on the old whaling ground, %s of the station, and nobody has worked it since my great-grandmother. So I'd like to know who's moving them. One went by me this morning, still lit, going faster than I can. There was a rope on it. It was tight."},
+		"talk": [["Every whaler on that ground has a hole in her side. Every one. Same height.", "Bad steel?"],
+			["You don't take a small ship to the old ground. My grandmother didn't, and she wasn't afraid of anything.", "What was she hunting?"],
+			["The buoys off Wakefall are moving again.", "Then somebody left a rope on something."]],
+		"after": [["They light the buoys at the old ground every night now. For the whalers. And for him.", "For the animal?"],
+			["Dagny Horne reads the names out there. The last one on the list is just: the Old Ram.", "That's fair."]]},
+	"squat": {"planet": "lastshift", "turn": 2.35, "out": 980.0, "name": "The Dead Dock", "label": "THE OLD OUTLAW BASE", "col": Color("#ff9a5a"), "boats": true,
+		"found": "The Dead Dock: an outlaw base dug into a rock, empty for years, and a warship in it that won't stay parked. It's on your map now",
+		"beaten": "The warship in the Dead Dock lies still. It won't be moving again unless somebody tows it",
+		"radio": {"who": "Wim Tasker", "from": "Scrap tug Finders Keepers, Lastshift", "job": "engineer", "seed": 9355,
+			"say": "Finders Keepers, scrap tug. We bought a dead warship, fair and square, in an old outlaw base %s of the station. On Monday she lay by the crane. On Tuesday she lay by the cave. Nobody has towed her. We put a chain on her, and now we haven't got a chain. Does anybody know how you give a ship back?"},
+		"talk": [["Wim Tasker bought a warship for scrap, and he can't find it. It's in a dock. The dock has one door.", "Has he looked behind it?"],
+			["The outlaws left that base in one night. Left their dinner, left their guns, left a warship.", "What makes an outlaw leave a warship?"],
+			["There's a cave at the back of the dead dock. Nobody dug it.", "Something did."]],
+		"after": [["Tasker's cutting up his warship at last. Says the inside smells of low tide.", "What's low tide?"],
+			["They found the shell of another ship in that cave. And a smaller one behind it. And a smaller one.", "It was growing."]]},
 	"doukas": {"planet": "steadfast", "site": "kettle", "name": "The Kettle", "col": Color("#ffb067"),
 		"found": "The Kettle: the deepest canyon on Steadfast, and one man who won't let anyone along its edge. It's on your map now",
 		"beaten": "The road past the Kettle is open. Farside Mine can go back to work",
@@ -461,16 +553,17 @@ func prompt() -> Dictionary:
 		var of: Dictionary = g.dhunts.BEASTS[key]
 		var o := {"beast": key}
 		var small: bool = g.dhunts.fits({"beast": key})
-		var lent: bool = not small and bool(g.bhunts.st().met)
-		return {"kind": "deep", "text": str(of.enter) if small else "Take Hedda's %s into %s" % [g.dhunts.loan_name(o), of.into] if lent else "%s: your ship is too big" % str(HOMES[key].name), "short": "GO IN", "pos": at,
-			"held": "Lose whoever is after you first" if g.pilot.engaged() else "" if small or lent else "Too big for %s. Come back in a small ship" % of.into, "run": func(): return go_in(key)}
+		var big: bool = g.dhunts.big(key)             # it takes a big ship, and nobody lends you one
+		var lent: bool = not small and not big and bool(g.bhunts.st().met)
+		return {"kind": "deep", "text": str(of.enter) if small else "Take Hedda's %s into %s" % [g.dhunts.loan_name(o), of.into] if lent else "%s: your ship is too %s" % [str(HOMES[key].name), "small" if big else "big"], "short": "GO IN", "pos": at,
+			"held": "Lose whoever is after you first" if g.pilot.engaged() else "" if small or lent else "Too small for this. Bring a ship of L class or up" if big else "Too big for %s. Come back in a small ship" % of.into, "run": func(): return go_in(key)}
 	for b in boats():
 		if me.distance_to(b.p) < HAIL:
-			return {"kind": "hail", "text": "Hail the %s" % ("mining crew" if beaten(key) else "survey boat"), "short": "HAIL", "pos": b.p, "held": "", "run": func(): return hail(key)}
+			return {"kind": "hail", "text": "Hail the %s" % (g.dhomes.calls(key) if key != "moon" else "mining crew" if beaten(key) else "survey boat"), "short": "HAIL", "pos": b.p, "held": "", "run": func(): return hail(key)}
 	return {}
 
 func go_in(key: String) -> bool:
-	if g.deep.inside() or beaten(key):
+	if g.deep.inside() or beaten(key) or g.dhunts.big(key) and not g.dhunts.fits({"beast": key}):
 		return false
 	find(key)
 	g.deep.enter(key, {"tier": clampi(1 + int(g.dhunts.st().done), 1, g.jobs.TOP) + 1, "hull": -1 if g.dhunts.fits({"beast": key}) else g.dhunts.loan({"beast": key}), "on_end": func(how: String): came_out(key, how)})
@@ -500,6 +593,8 @@ func came_out(key: String, how: String):
 # ----------------------------------------------------------------- the boats
 
 func hail(key: String) -> bool:
+	if key != "moon":
+		return g.dhomes.hail(key)
 	var row: Dictionary = HAILS[key]
 	var l: Array = row.fight if fear > 0.3 else row.after if beaten(key) else row.before
 	var r: Dictionary = HOMES[key].radio
@@ -515,6 +610,8 @@ func boats() -> Array:
 	if key == "" or not bool(HOMES[key].get("boats", false)) or fear >= 1.0:
 		return []
 	var done := beaten(key)
+	if key != "moon":
+		return g.dhomes.boats(key)
 	return fleet(key, MINERS if done else WATCHERS, 2 if done else 1)
 
 ## Boats round a home (rows as WATCHERS), so many of them at night.
@@ -538,6 +635,9 @@ func draw_voxel(v):
 	var key := here()
 	if key == "":
 		g.holds.draw_voxel(v)
+		return
+	if key != "moon":
+		g.dhomes.draw_voxel(v, key)
 		return
 	var at := spot(key)
 	if not g.drawer.visible(at, 1100.0):

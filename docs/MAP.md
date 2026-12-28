@@ -419,6 +419,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - once (bosses you kill once: who is dead, the clue to the next, what must never be lost)
 - runs (linked runs: `RUNS`, three jobs from a contact and then a named boss, what each job changes, `PERKS` after)
 - haunts → `haunts` (bosses that live somewhere: their homes in `HOMES`, clues, finding them, winning with no contract, what is left there)
+- deep_homes → `dhomes` (round the space giants' homes: boats before and after, what drifts there, convoys through, false lights, wrecks to salvage)
 - strongholds → `holds` (the outlaws' homes in space: the way in, what drifts round them, boats, what you hear on the radio, walking in with no contract, afterwards; the Brood Warden's hatch in the Vharr war base)
 - deep_hunts → `dhunts` (her giants in space, a `BEASTS` row each: texts, the ship she lends you, the place from space)
 - big_hunts → `bhunts` (Hedda Averill, who rings with giant beast hunts: her card, her bait `BAITS`, giants met in the wild with no contract)

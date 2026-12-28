@@ -1,7 +1,8 @@
 """The storm that never moves, from space (godot/src/careers/deep_hunts.gd,
 "storm"): a great drum of cloud turning round an open eye, and lightning in
-its throat for as long as the Storm cloud ray lives there. Two pictures, with
-the light on and with it out.
+its throat for as long as the Storm cloud ray lives there. Two pictures: the
+storm with the light on, and what is left once the ray is dead, coming apart
+in banks with a clear lane between them.
 
     python3 art/voxel/pipeline/storm_outside.py
 
@@ -48,8 +49,25 @@ def ground():
     return h, np.clip((rim - d) / 26.0 + 0.3 * n, 0, 1), d, turn
 
 
+def apart(h, there, d):
+    """The storm with nobody to hold it together: lower, torn, the lane open from side to side."""
+    y, x = np.mgrid[0:N, 0:N] - N / 2.0
+    n = noise(17, 26, 12, 5)
+    lane = np.abs(y - 0.10 * x - 20 * np.sin(x / 85.0))
+    keep = np.clip((lane - 34 + 9 * n) / 44.0, 0, 1) * np.clip(0.80 + 1.0 * n, 0, 1) * np.clip((250 - d) / 60.0, 0, 1)
+    h = np.maximum(h, 14 + 8 * n) * (0.25 + 0.55 * keep)
+    return h * keep ** 0.4, np.minimum(np.where(d < 90, 1.0, there) * np.clip(1.4 + n, 0, 1), keep * 1.5)
+
+
 def main():
-    h, there, d, turn = ground()
+    for what in ("off", "on"):
+        h, there, d, turn = ground()
+        if what == "off":
+            h, there = apart(h, there, d)
+        picture(what, h, there, d)
+
+
+def picture(what, h, there, d):
     gy, gx = np.gradient(gaussian_filter(h, 0.7))
     n = np.stack([-gx, -gy, np.ones_like(h) * 1.1], -1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
@@ -68,32 +86,29 @@ def main():
             q += 0.7
             a += r.normal(0, 0.034)
     glow = np.exp(-(d / 66.0) ** 2) + 0.9 * gaussian_filter(bolt, 7) * 3
-    for what in ("off", "on"):
-        c = base.copy()
-        if what == "on":
-            face = 0.45 + 0.75 * np.clip(1 - h / 70.0, 0, 1)
-            c += (glow * face)[..., None] * np.array((66, 196, 226))
-            c = np.where(bolt[..., None] > 0, np.array((226, 252, 255)), c)
-        else:
-            c *= 1 - 0.35 * np.exp(-(d / 60.0) ** 2)[..., None]
-        img = np.zeros((H, W, 4))
-        foot = np.round(H / 2 + (np.arange(N)[:, None] - N / 2) * SX * 0.92 - h * SY).astype(int)
-        foot = np.vstack([foot[1:], foot[-1:]])
-        for i in range(N):                               # from the back to the front, each row down to the next one's foot
-            row = h[i]
-            y0 = np.round(H / 2 + (i - N / 2) * SX * 0.92 - row * SY).astype(int)
-            for j in range(N):
-                x = j - N // 2 + W // 2
-                if there[i, j] <= 0 or x < 0 or x >= W:
-                    continue
-                a, b = max(0, y0[j]), min(H, max(foot[i, j] + 1, y0[j] + 2) + int(max(0.0, row[j]) * SY * (1 if there[i, j] > 0.8 else 0.15)))
-                if b > a:
-                    k = there[i, j]
-                    k = k if k > 0.85 or (i * 7 + j * 3) % 5 / 5.0 < k else 0.0      # its rim frays
-                    if k > 0:
-                        img[a:b, x, :3] = c[i, j]
-                        img[a:b, x, 3] = 255
-        Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).save(os.path.join(OUT, "storm_%s.webp" % what), lossless=True, quality=90)
+    c = base.copy()
+    if what == "on":
+        face = 0.45 + 0.75 * np.clip(1 - h / 70.0, 0, 1)
+        c += (glow * face)[..., None] * np.array((66, 196, 226))
+        c = np.where(bolt[..., None] > 0, np.array((226, 252, 255)), c)
+    img = np.zeros((H, W, 4))
+    foot = np.round(H / 2 + (np.arange(N)[:, None] - N / 2) * SX * 0.92 - h * SY).astype(int)
+    foot = np.vstack([foot[1:], foot[-1:]])
+    for i in range(N):                               # from the back to the front, each row down to the next one's foot
+        row = h[i]
+        y0 = np.round(H / 2 + (i - N / 2) * SX * 0.92 - row * SY).astype(int)
+        for j in range(N):
+            x = j - N // 2 + W // 2
+            if there[i, j] <= 0 or x < 0 or x >= W:
+                continue
+            a, b = max(0, y0[j]), min(H, max(foot[i, j] + 1, y0[j] + 2) + int(max(0.0, row[j]) * SY * (1 if there[i, j] > 0.8 else 0.15)))
+            if b > a:
+                k = there[i, j]
+                k = k if k > 0.85 or (i * 7 + j * 3) % 5 / 5.0 < k else 0.0      # its rim frays
+                if k > 0:
+                    img[a:b, x, :3] = c[i, j]
+                    img[a:b, x, 3] = 255
+    Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).save(os.path.join(OUT, "storm_%s.webp" % what), lossless=True, quality=90)
 
 
 if __name__ == "__main__":

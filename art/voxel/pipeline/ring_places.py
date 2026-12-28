@@ -4,11 +4,11 @@ picture that meets itself, going by for ever; the mountain of ice it burns
 through is another, going by once. Drawn like nebula_places.py, lit again in
 the game (godot/shaders/hollow.gdshader).
 
-    python3 art/voxel/pipeline/ring_places.py [lane] [mountain] [sky] [outside]
+    python3 art/voxel/pipeline/ring_places.py [lane] [mountain] [sky] [outside | outside_on | outside_off]
 
 Writes godot/assets/deep/ ring_lit, ring_geo, ring.json; berg_lit, berg_geo,
-berg.json; ring_sky.webp (the planet behind it); ring_on, ring_off.webp (from
-space). World units, x along the lane, y down the screen, the ships' plane at
+berg.json; ring_sky.webp (the planet behind it); ring_on, ring_off.webp (the
+gap from space). World units, x along the lane, y down the screen, the ships' plane at
 height 0. Previews in /tmp.
 """
 import math
@@ -23,7 +23,7 @@ import nebula_places as np_
 import ring_eel
 import scene3d as s3
 from nebula_places import OUT, Place, solid_at
-from scene3d import M, smooth
+from scene3d import M, Scene, smooth
 
 ICE = ("ice", "ice2", "ice_d", "ice3")
 SUN = dict(sun=(-0.55, 0.45, 0.70), sunc=(1.10, 1.14, 1.30), amb=(0.10, 0.15, 0.27), fill=(0.10, 0.16, 0.30))
@@ -152,11 +152,70 @@ def sky():
     Image.fromarray(px).save("/tmp/ring_sky.png")
 
 
-def outside():
-    for name, alive in (("on", True), ("off", False)):
-        im = ring_eel.rings(660, 480, alive, True)
-        im = im.crop(im.getbbox())
-        im.save(OUT + "/ring_%s.webp" % name, quality=93, method=5, exact=True)
+def gap(alive):
+    """A reach of Whiteout's ice ring from close by, with the lane the eel keeps
+    open curving through it (the middle of the picture is the way in): black,
+    and red where it goes by. Dead: ice drifting back in from both sides."""
+    W, H, big = 760, 470, 560.0                        # big: how wide the ring is, to its middle
+    s = Scene(W + 60, 900, 150)
+    cx, cy, cz = (W + 60) / 2, 450.0, 72.0
+    r = np.random.default_rng(12)
+    m = [M[q] for q in ICE]
+    half = 46.0
+
+    def at(x, off):                                     # off: from the middle of the lane, away from the planet
+        a = x / big
+        return cx + (big + off) * math.sin(a), cy + big - (big + off) * math.cos(a) * 1.0
+
+    put = []
+    for n, lo, hi in ((46, 22, 40), (190, 10, 21), (900, 4, 10), (5200, 1.4, 4)):
+        made = tries = 0
+        while made < n and tries < n * 40:
+            tries += 1
+            rad = lo + (hi - lo) * r.random() ** 1.5
+            x = r.uniform(-1, 1) * (W * 0.46 - rad)
+            sd = 1 if r.random() < 0.5 else -1
+            deep = 215 * r.random() ** (1.25 if lo > 9 else 1.0) * math.sqrt(1 - (abs(x) / (W * 0.47)) ** 2.4)
+            edge = half + 7 * math.sin(x / 60.0 + sd)
+            off = sd * (edge + rad + deep)
+            thin = 1 - (abs(x) / (W * 0.47)) ** 2.2 * 0.8 - (deep / 225.0) ** 1.6 * 0.8       # it thins out: this is only a reach of it
+            if abs(math.sin(off / 23.0)) < 0.16 and lo < 20 or r.random() > thin:
+                continue                                        # the fine grooves a ring has
+            if lo > 9 and any((x - a) ** 2 + (off - b) ** 2 < ((rad + q) * 0.92) ** 2 for a, b, q in put):
+                continue
+            if lo > 9:
+                put.append((x, off, rad))
+            X, Y = at(x, off)
+            z = cz + r.normal(0, 7 if lo > 9 else 11)
+            if lo > 3:
+                ice_rocks.cast(s.g, (X, Y, z), rad, r, m, kind=int(r.integers(6)))
+            else:
+                s.blob((X, Y, z), rad, ("ice", "ice3", "ice2"), pw=4)
+            made += 1
+    for i in range(0 if alive else 190):                        # nobody keeps it open any more
+        x, rad = r.uniform(-1, 1) * W * 0.42, 2 + 13 * r.random() ** 3.2
+        X, Y = at(x, (half - 4) * (1 if i % 2 else -1) * r.random() ** 0.55)
+        ice_rocks.cast(s.g, (X, Y, cz + r.normal(0, 8)), rad, r, m, kind=int(r.integers(6)))
+    if alive:
+        line = [(*at(x, 5 * math.sin(x / 40.0)), cz + 2) for x in np.linspace(-215, 78, 14)]
+        P, R, F = ring_eel.eel_body(s, line, [2, 7, 11, 13, 14, 14, 14, 13.5, 13, 13, 12.5, 12, 11.5, 11], crust=0.30, hot=(0.30, 1.0), fin=0.55, light=1.5)
+        ring_eel.eel_head(s, P[-1], P[-1] - P[-8], 12.5)
+        for k in range(9):                                      # what it leaves on the ice behind it
+            s.light((*at(-215 - k * 14, 0), cz), 70, "#ff4a26", 0.9 - k * 0.09)
+        X, Y = at(110, 0)
+        s.light((X, Y, cz + 8), 120, "#ff5a30", 1.6)
+    view = (cx, cy + cz * math.tan(math.radians(52)))
+    kw = dict(sun=(-0.55, 0.30, 0.72), sunc=(1.22, 1.26, 1.40), amb=(0.10, 0.14, 0.25), fill=(0.10, 0.15, 0.28), tilt=52.0)
+    a = np.asarray(s.render(None, 1, view, (W, H), bloom=0.45, **kw))
+    flat = np.asarray(s.render(None, 1, view, (W, H), bloom=0.0, sun=kw["sun"], amb=(3, 3, 3), fill=(3, 3, 3), tilt=52.0))
+    return np.dstack([a, ((flat.max(axis=2) > 2) * 255).astype(np.uint8)])
+
+
+def outside(which=("on", "off")):
+    for name in which:
+        alive = name == "on"
+        im = Image.fromarray(gap(alive))
+        im.save(OUT + "/ring_%s.webp" % name, quality=92, method=5, exact=True)
         bg = Image.new("RGB", im.size, (8, 9, 18))
         bg.paste(im, (0, 0), im)
         bg.save("/tmp/ring_%s.png" % name)
@@ -165,4 +224,4 @@ def outside():
 
 if __name__ == "__main__":
     for w in [a for a in sys.argv[1:] if not a.startswith("--")] or ["lane", "mountain", "sky", "outside"]:
-        {"lane": lane, "mountain": mountain, "sky": sky, "outside": outside}[w]()
+        {"lane": lane, "mountain": mountain, "sky": sky, "outside": outside, "outside_on": lambda: outside(["on"]), "outside_off": lambda: outside(["off"])}[w]()
