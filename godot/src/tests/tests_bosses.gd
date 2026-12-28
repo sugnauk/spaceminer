@@ -75,7 +75,7 @@ func test_boss_contracts():
 			m = b.offer(system_of(k))
 			if str(m.get("named", "")) == k:
 				break
-		ok(str(m.get("named", "")) == k and str(m.boss) == str(Bosses.TABLE[k].name) and float(m.reward) > 0.0 and (g.db.system_of(int(m.wi)) == system_of(k) or m.has("warbase")) and not "%" in str(m.desc),
+		ok(str(m.get("named", "")) == k and str(m.boss) == str(Bosses.TABLE[k].name) and float(m.reward) > 0.0 and (g.db.system_of(int(m.wi)) == system_of(k) or m.has("warbase") or g.haunts.HOMES.has(k) and int(m.wi) == g.haunts.planet(k)) and not "%" in str(m.desc),
 			"%s is wanted in their own region (%s)" % [Bosses.TABLE[k].name, str(m.get("site", ""))])
 	ok(range(20).all(func(_i): return b.offer(0).is_empty() or b.here(0).has(str(b.offer(0).named))), "and nowhere else")
 	# on the real board, and taken from it

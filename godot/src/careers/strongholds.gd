@@ -1,6 +1,7 @@
 extends RefCounted
 ## Where the named outlaws live in space (g.holds): a cave, a dark ship, a
-## smelter, a wreck with a bell in it, an office. HOMES in haunts.gd says where
+## smelter, a wreck with a bell in it, an office, a false harbour, a glassworks,
+## a dead station, a hatchery in the Vharr war base. HOMES in haunts.gd says where
 ## each is, how you hear of it and what crowds say; this is the rest:
 ##
 ##   round it   OF: what drifts there (the clue you can follow), whose boats
@@ -17,15 +18,24 @@ extends RefCounted
 ##   after      the room they fought in and the way to it, with no guards, and
 ##              the people who have it now (onfoot/home_folk.gd)
 ##
-## Malo's camp is on the ground: twocoat in tools/content.py, planets/lair_gen.gd.
+## Malo, Sanna Kroll and Thornmother live on the ground: twocoat, last_marker and
+## motherwood in tools/content.py, planets/lair_gen.gd. The Brood Warden lives in
+## the war base (`base` in its row): the hatch at the tail is the way in, the inside
+## is stations/warbase_raid.gd, and once it is dead the hatch stays shut and dark.
 ## How to add one: docs/SYSTEMS.md, `strongholds`.
 
+const Energy := preload("res://src/art/energy.gd")
 const SiteLayout := preload("res://src/stations/site_layout.gd")
 const COL := Color("#d9b48a")
 const WARM := Color(1.0, 0.78, 0.48)
+const SONG := Color(1.0, 0.36, 0.62)
 const RED := Color(1.0, 0.24, 0.18)
-const BELL_T := 10.0              # s between two strokes
-const BELL_FAR := 6500.0
+## What you hear of them over your radio, louder the nearer you are: [sound, s between two, how far].
+const HEARD := {"keeper": ["keep_bell", 10.0, 6500.0], "warden": ["ward_hum", 13.0, 5200.0]}
+const VOICE := ["Kneel.", "You came a long way to stand. Kneel.", "There is a place beside the others.", "I can hear your engine. Bring it to me.", "They were frightened too. Look how still they are now."]
+const VOICE_T := 26.0             # s between two things the king says
+const VOICE_FAR := 5200.0
+const HUSH := 3600.0              # s of play without anybody to wake the Swarm's young
 const SAFER := 0.5                # share of the ambushes in the Narrows that don't happen once Dax is dead
 ## boats, later: [hull, how far off, where round it, how fast it goes round] (haunts.gd fleet()).
 const OF := {
@@ -64,10 +74,39 @@ const OF := {
 		"fight": ["I was never here!"],
 		"after": ["We're queueing for our files. It's slow. Nobody minds.", "Judge Ferro is in there, handing back a house.", "Orrin Vale. Orrin Vale. Sorry, I just like saying it out loud."],
 		"later_who": {"who": "Tomas Reel", "from": "In the queue, Tradewind", "job": "flannel", "seed": 7733}},
+	"greenwing": {"enter": "Go into the Lantern Trap", "back": "Dock at the lighthouse", "calls": "settler ship",
+		"boats": [["pilgrim", 900.0, 1.1, 0.0], ["skiff", 800.0, 2.4, 0.006]], "later": [["pilgrim", 460.0, 0.7, 0.0], ["mule", 520.0, 2.5, 0.0], ["lifeline", 600.0, 4.3, 0.005]],
+		"before": ["Good Harvest. The children think it's pretty. I've stopped them looking at it.", "Those buoys are lit, one after the other, right up to the door. Somebody went to a lot of trouble.",
+			"Shoot a lamp and she'll come to it. That's what the pilot who got out told us. She can't leave a light alone.", "We've air until Thursday. After that we'd have to go in, whatever it is."],
+		"fight": ["Away from the light! Everybody, away from the light!"],
+		"after": ["We came in by the lighthouse. My youngest waved at it.", "There's a list on the wall of everyone who followed the old light. We read it before we light the new one.", "Nell Abara sent us seeds. We're growing beans on a pirate's landing pad."],
+		"later_who": {"who": "Hester Lune", "from": "Lune Harbour, Scaffold", "job": "flannel", "seed": 8230}},
+	"marshal": {"enter": "Go into the Glassworks", "back": "Dock at the Customs post", "calls": "tug",
+		"boats": [["scrapjaw", 930.0, 0.7, 0.0]], "later": [["buckler", 470.0, 0.5, 0.007], ["packhorse", 520.0, 1.35, 0.0], ["mule", 620.0, 1.75, 0.0], ["buckler", 560.0, 3.9, -0.006]],
+		"before": ["Patience, holding well back. She's had that lens on us for an hour. I waved. I don't know why.", "Every one of them shot once, and every one from further off than I can see.", "Her glass bends it. The shot, I mean. If you see a pane out there, don't stand in front of it.",
+			"She used to inspect my cargo. She was fair. She'd ask after my mother."],
+		"fight": ["I'm behind the wreck! I'm staying behind the wreck!"],
+		"after": ["Customs, Glassworks lane two. Papers ready, please, and thank you for waiting.", "We tow the last of her ships in this week. We're keeping one, so the new recruits can look through it.", "Commissioner Okafor hung the badge up in the hall. It's facing the wall."],
+		"later_who": {"who": "Inspector Bram Sole", "from": "Customs post, the Glassworks", "job": "officer", "seed": 8351}},
+	"king": {"enter": "Go into the Last Throne", "back": "Dock at the Last Throne", "calls": "lifeboat",
+		"boats": [["lifeline", 1000.0, 1.0, 0.004]], "later": [["lifeline", 480.0, 0.6, 0.0], ["mule", 540.0, 2.6, 0.0], ["skiff", 460.0, 4.8, 0.006]],
+		"before": ["Lifeboat Nine. We hum when he talks. It helps, a bit.", "That's my crew on the steps. I know them by their backs.", "They shoot his fires out and he can't see, the last one told me. Then she went and knelt.",
+			"He isn't loud. That's what's wrong with it. He sounds sorry for you."],
+		"fight": ["Don't listen to him! Sing! Sing something!"],
+		"after": ["Last Throne here. We thought about changing the name. Then we thought, no, let it be a joke.", "Eleven of them got up off those steps. They don't remember much. They remember their names.", "It's quiet on this channel. We leave it open all night, just to hear it."],
+		"later_who": {"who": "Corporal Edda Voss", "from": "The Last Throne, Terminus", "job": "officer", "seed": 8560}},
+	"warden": {"enter": "Board by the tail hatch", "back": "", "calls": "Clan scout",
+		"boats": [["skiff", 520.0, 3.05, 0.0], ["sparrow", 640.0, 3.3, 0.0]], "later": [["sparrow", 560.0, 3.1, 0.0], ["buckler", 700.0, 3.35, 0.0]],
+		"before": ["Kettering. Engine off, lights off, tea cold. Listen to that. It's nearly pretty.", "Its guns don't reach back here. Stay in the tail's shadow and it never knows you came.", "It sings them to sleep. If it stops, count the cradles and get out.",
+			"Nobody goes in until they've got something that cuts shell. Or until they're you, I suppose."],
+		"fight": ["They've seen us! Starting up! Go, go!"],
+		"after": ["Kettering, still here. Nothing to hear. I've never been so glad to be bored.", "Haldane sent a bottle to every scout on the line. Mine says: for listening.", "Their raiders sit in the dock with nobody to fly them. It won't last. Enjoy it."],
+		"later_who": {"who": "Scout Bram Kettering", "from": "Clan scout, at the war base", "job": "bomber", "seed": 8673}},
 }
 
 var g
-var tick := 0.0                   # the last stroke of the bell you heard
+var tick := 0.0                   # when you last heard something from in there
+var spoken := 0                   # how much of what the king says you have heard
 var hailed := 0
 
 func _init(game):
@@ -75,6 +114,7 @@ func _init(game):
 
 func clear():
 	tick = 0.0
+	spoken = 0
 	hailed = 0
 
 func _st() -> Dictionary:
@@ -84,16 +124,32 @@ func _st() -> Dictionary:
 func here(wi := -1) -> String:
 	var at := int(g.S.current) if wi < 0 else wi
 	for key in OF:
-		if g.haunts.planet(key) == at:
+		if g.haunts.planet(key) == at and g.haunts.there(key):
 			return key
 	return ""
+
+## In a war base: no picture of its own, and nothing to go back for once its keeper is dead.
+func in_base(key: String) -> bool:
+	return g.haunts.HOMES[key].has("base")
 
 func dead(key: String) -> bool:
 	return g.haunts.beaten(key)
 
-## With Dax gone and wardens in his ship, fewer pirates wait in the Narrows (travel_events.gd).
+## Fewer ambushes there (travel_events.gd): in the Narrows, with Dax gone and
+## wardens in his ship; round the Swarm's space, while it has no one to wake its young.
 func guarded(si: int) -> bool:
-	return dead("dax") and g.regions.key_of_system(si) == "narrows"
+	return dead("dax") and g.regions.key_of_system(si) == "narrows" or lull() and _by_swarm(si)
+
+func lull() -> bool:
+	return dead("warden") and g.wjobs.quiet("base:" + str(g.haunts.HOMES.warden.base))
+
+func _by_swarm(si: int) -> bool:
+	return ([si] + (g.db.systems[si].lanes as Array)).any(func(x): return str(g.db.systems[int(x)].get("faction", "")) == str(g.haunts.HOMES.warden.base))
+
+## The keeper of a war base's young is dead: its guns, its fleets and its raiders rest (war_jobs.gd quiet()).
+func hush(fac: String):
+	var q: Dictionary = g.wjobs.st().quiet
+	q["base:" + fac] = maxf(float(q.get("base:" + fac, 0.0)), g.wjobs.now() + HUSH)
 
 # ------------------------------------------------------------------ the way in
 
@@ -103,7 +159,7 @@ func prompt() -> Dictionary:
 		return {}
 	var at: Vector2 = g.haunts.spot(key)
 	var me: Vector2 = g.S.player
-	if me.distance_to(at) <= float(g.dhunts.REACH):
+	if me.distance_to(at) <= float(g.dhunts.REACH) and not (dead(key) and in_base(key)) and (not in_base(key) or g.ground.active().get("warbase", "") == "" or g.ground.active().has("home")):
 		return {"kind": "deep", "text": str(OF[key].back if dead(key) else OF[key].enter), "short": "GO IN", "pos": at,
 			"held": "Lose whoever is after you first" if g.pilot.engaged() else "", "run": func(): return go_in(key)}
 	for b in boats(key):
@@ -119,12 +175,14 @@ func go_in(key: String) -> bool:
 	if m.is_empty():
 		return false
 	g.ground.ensure_mode()
+	if in_base(key):
+		return g.scenes.enter("warbase", {"label": "BOARDING", "sub": str(m.site), "mission": m})
 	return g.scenes.enter("derelict", {"label": str(g.haunts.HOMES[key].label), "sub": "", "mission": m})
 
 ## The terms you go in on: your contract, the end of your run, a visit, or what became of it.
 func ticket(key: String) -> Dictionary:
 	if dead(key) and str(g.ground.active().get("home", "")) != key:
-		return _calm(key)
+		return {} if in_base(key) else _calm(key)
 	var a := run_end(key)
 	if a.is_empty():
 		a = g.ground.active()
@@ -189,14 +247,21 @@ func hail(key: String) -> bool:
 	hailed += 1
 	return true
 
-## The Gravekeeper's bell comes over your radio, louder the nearer you are.
+## The Gravekeeper's bell and the Brood Warden's lullaby come over your radio, and so does the king.
 func step(_dt: float):
-	if here() != "keeper" or dead("keeper") or g.time - tick < BELL_T:
+	var key := here()
+	if key == "" or dead(key):
 		return
-	var far: float = g.S.player.distance_to(g.haunts.spot("keeper"))
-	if far < BELL_FAR:
+	var far: float = g.S.player.distance_to(g.haunts.spot(key))
+	if HEARD.has(key):
+		var h: Array = HEARD[key]
+		if g.time - tick >= float(h[1]) and far < float(h[2]):
+			tick = g.time
+			g.audio.play(str(h[0]), Vector2.ZERO, lerpf(-5.0, -30.0, sqrt(far / float(h[2]))))
+	elif key == "king" and spoken < VOICE.size() and far < VOICE_FAR and g.time - tick >= VOICE_T and g.haunts._quiet():
 		tick = g.time
-		g.audio.play("keep_bell", Vector2.ZERO, lerpf(-5.0, -30.0, sqrt(far / BELL_FAR)))
+		g.comms.say("A voice", "No name, no call sign", VOICE[spoken], g.haunts.HOMES.king.col)
+		spoken += 1
 
 ## What drifts out there: [model, from its middle, turned, size, light (or none), how strong].
 ## The line of it leads in from the station's side.
@@ -229,6 +294,27 @@ func drift(key: String) -> Array:
 		"keeper":
 			for i in range(0 if gone else 8):           # what is left of the boats that went to look
 				out.append(["vx_junk_" + ["plate_a", "bit_1", "truss", "bit_3", "hab", "bit_4", "plate_b", "bit_5"][i], in_ * (420.0 + i * 130.0) + side * sin(i * 2.4) * 210.0, i * 0.9, 1.3])
+		"greenwing":                                  # a lane of lamps in to her door, and who followed it
+			for i in range(5 if gone else 9):
+				for sd in [-1.0, 1.0] if not gone else [1.0 if i % 2 == 0 else -1.0]:
+					out.append(["vx_hm_buoy_ok" if gone else "vx_hm_buoy", in_ * (360.0 + i * (260.0 if gone else 150.0)) + side * sd * (150.0 - i * 4.0), 0.0, 1.0, WARM if gone else Color(0.20, 1.0, 0.45), 1.5 if gone else 2.4])
+			for q in [] if gone else [["junk_hab", 520.0, -290.0], ["junk_engine", 760.0, 300.0], ["junk_plate_a", 980.0, -260.0], ["junk_panel", 1210.0, 250.0]]:
+				out.append(["vx_" + str(q[0]), in_ * float(q[1]) + side * float(q[2]), float(q[1]) * 0.013, 1.3])
+		"marshal":                                    # shot once each, and the glass that bent it
+			for q in [] if gone else [["holed_0", 560.0, -210.0, 0.7], ["holed_1", 900.0, 190.0, 2.4], ["holed_0", 1290.0, -130.0, 4.0]]:
+				out.append(["vx_hm_" + str(q[0]), in_ * float(q[1]) + side * float(q[2]), float(q[3]), 1.0])
+			for i in range(0 if gone else 26):
+				var p := in_ * (300.0 + i * 43.0) + side * (sin(i * 2.2) * 150.0 + sin(i * 0.5) * 60.0)
+				out.append(["vx_marsh_shard", p, i * 1.7, 1.0 + 0.5 * absf(sin(i * 1.3))] + ([Color(0.62, 0.90, 1.0), 0.55 + 0.45 * absf(sin(i * 3.1))] if i % 3 == 0 else []))
+		"king":                                       # pieces of his station, and the ones who never got to the door
+			for i in range(0 if gone else 7):
+				out.append(["vx_junk_" + ["hab", "truss", "dish", "plate_b", "hab", "arc", "truss"][i], in_ * (440.0 + i * 160.0) + side * sin(i * 1.9) * 260.0, i * 0.8, 1.6])
+			for i in range(0 if gone else 6):
+				var p := in_ * (380.0 + i * 170.0) + side * sin(i * 2.7 + 1.0) * 110.0
+				out.append(["vx_king_husk_%d" % (i % 2), p, (-p).angle(), 1.3, Color(0.72, 0.42, 1.0), 0.7])
+		"warden":                                     # what fell out of the hatch
+			for i in range(0 if gone else 6):
+				out.append(["vx_vh_pod", Vector2.LEFT.rotated(sin(i * 2.3) * 0.2) * (190.0 + i * 95.0), i * 1.1, 1.5, Color(1.0, 0.28, 0.24), 0.8])
 		"vale":
 			pass
 	return out
@@ -247,9 +333,23 @@ func draw_voxel(v):
 		var p: Vector2 = at + (x[1] as Vector2) + Vector2(sin(g.time * 0.23 + i * 1.9), cos(g.time * 0.19 + i)) * 5.0
 		if not g.drawer.visible(p, 140.0) or not v.has_sprite(x[0]):
 			continue
+		if str(x[0]).begins_with("vx_hm_buoy"):         # a lamp that is really lit
+			Energy.orb(v, p, 7.0, v.energy(x[4]), float(g.time) + i * 1.7, 26.0, p.y + 1.0)
 		v.put(x[0], p, float(x[2]) + 0.07 * sin(g.time * 0.13 + i), float(x[3]), none, 0.0, p.y)
 		if x.size() > 4:
 			var beat := 1.0 if key != "dax" else float(fmod(g.time + i * 0.4, 1.6) < 0.25)      # the last of their batteries
 			if beat > 0.0:
 				v.add_light(p + Vector2(0, 14), 18.0, 95.0, x[4], float(x[5]) * (0.9 + 0.1 * sin(g.time * 5.0 + i)))
+	if in_base(key) and str(g.ground.active().get("warbase", "")) == "":
+		_hatch(v, str(g.haunts.HOMES[key].base), at, dead(key))
 	g.haunts.draw_fleet(v, key, boats(key))
+
+## The way in at the tail of a war base: lit from inside while somebody tends what is in there.
+func _hatch(v, fac: String, at: Vector2, dark: bool):
+	if not dark:
+		var k := 0.75 + 0.25 * sin(g.time * 1.3)              # it breathes with the song
+		g.wjobs.way_in(v, fac, at)
+		v.add_light(at + Vector2(-20, 10), 34.0, 420.0, SONG, 1.7 * k)
+		Energy.orb(v, at + Vector2(34, 0), 26.0 * k, v.energy(SONG), float(g.time), 12.0, at.y + 60.0)
+	elif v.has_sprite("vx_wb_hatch_" + fac):
+		v.put("vx_wb_hatch_" + fac, at + Vector2(95, 0), 0.0, 1.0, Color(0, 0, 0, 1), 0.0, at.y)
