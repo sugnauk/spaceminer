@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """The outlaws' homes from space (godot/src/careers/strongholds.gd): Ivy Sorrow's
 hollow rock, Dax Hollow's dark ship, the Tinman's smelter, the Gravekeeper's
-wreck and Orrin Vale's office. Two pictures of each, a whole one while they are
+wreck, Orrin Vale's office, Greenwing's false harbour, the Glass Marshal's glassworks
+and the Crownless King's station. Two pictures of each, a whole one while they are
 alive and one for afterwards, with the way in at the middle.
 
-    python3 art/voxel/pipeline/boss_homes.py [ivy dax tinman keeper vale]
+    python3 art/voxel/pipeline/boss_homes.py [ivy dax tinman keeper vale greenwing marshal king]
 
 Writes godot/assets/deep/home_<key>_on.webp and _off.webp, a texel a game unit
 over deep_hunts.gd SCALE. South, the side you see, is where every door is.
@@ -35,7 +36,10 @@ for k, c, *e in (("iv1", "#5a4650"), ("iv2", "#463640"), ("iv3", "#6f5862"), ("i
                  ("sl1", "#4c423c"), ("sl2", "#3a322e"), ("sl3", "#5d524a"), ("slx", "#241e1b"), ("hot1", "#ffb53a", 1.0), ("hot2", "#ff7a1e", 1.0), ("hot3", "#ffe08a", 1.0), ("cool", "#a03a16", 0.35),
                  ("bk1", "#7a4632"), ("bk2", "#613626"), ("bk3", "#8d5640"), ("ir1", "#4b4a4c"), ("ir2", "#38383b"), ("ir3", "#605f62"), ("cl1", "#d0702c"), ("cl2", "#a45420"), ("ingot", "#b9c0c8"), ("ingot2", "#8f979f"),
                  ("gk1", "#46545a"), ("gk2", "#354248"), ("gk3", "#586970"), ("soul", "#74ffc0", 1.0), ("sould", "#2c7a5c", 0.4), ("bell1", "#c08a34"), ("bell2", "#8d6224"), ("bell3", "#e0b45a"), ("bx1", "#5f7a5a"), ("bx2", "#48604a"), ("bx3", "#7a5a3a"),
-                 ("vr1", "#6a6672"), ("vr2", "#56525e"), ("vr3", "#7e7a86"), ("vw1", "#d8d2c6"), ("vw2", "#bdb6a8"), ("vk1", "#2e2a36"), ("vk2", "#221f29"), ("vio", "#b07cff", 1.0), ("viod", "#4a3470", 0.2), ("vg", "#c9a04a"), ("warm", "#ffd592", 1.0), ("green", "#5f9a54"), ("green2", "#47773f")):
+                 ("vr1", "#6a6672"), ("vr2", "#56525e"), ("vr3", "#7e7a86"), ("vw1", "#d8d2c6"), ("vw2", "#bdb6a8"), ("vk1", "#2e2a36"), ("vk2", "#221f29"), ("vio", "#b07cff", 1.0), ("viod", "#4a3470", 0.2), ("vg", "#c9a04a"), ("warm", "#ffd592", 1.0), ("green", "#5f9a54"), ("green2", "#47773f"),
+                 ("gw1", "#7d6a4e"), ("gw2", "#64543d"), ("gw3", "#94805f"), ("gwi", "#30281e"), ("gwp", "#2f7a4e", 0.3), ("lure", "#46f58c", 1.0), ("moth1", "#b9d6a4"), ("moth2", "#93b586"), ("moth3", "#5f7a56"),
+                 ("gs1", "#7d8590"), ("gs2", "#666d78"), ("gs3", "#949ca6"), ("mb1", "#3c5a78"), ("mb2", "#2f475f"), ("pane1", "#8fc4d8", 0.12), ("pane2", "#6ea6bf", 0.08), ("lens1", "#7fd2ee", 0.45), ("lens2", "#62b8da", 0.35), ("lens3", "#e2f8ff", 0.8), ("eye", "#ffffff", 1.0), ("go", "#66ffa0", 1.0),
+                 ("kg1", "#3a3644"), ("kg2", "#2b2834"), ("kg3", "#4a4556"), ("kg4", "#221f2a"), ("kgi", "#15131b"), ("iron1", "#24222a"), ("iron2", "#18161d"), ("iron3", "#35323e"), ("void", "#b46cff", 1.0), ("rg1", "#5a2f6e"), ("rg2", "#47245a")):
     mat(k, c, e[0] if e else 0.0)
 
 
@@ -120,7 +124,7 @@ class Home(Scene):
             s.g[:, :, z][on] = m[s.r.choice(3, on.sum(), p=(.6, .22, .18))]
 
 
-# ------------------------------------------------------------------ the five
+# ------------------------------------------------------------------ the eight
 
 C = np.array((NX / 2.0, NY / 2.0, 0.0))
 
@@ -541,8 +545,348 @@ def vale(alive):
     return s, (cx, y - 16, z + 18)
 
 
+def greenwing(alive):
+    """Two arms of rock round a landing pad, a lamp on a mast, lights to steer by: a harbour, to anyone in the dust."""
+    s = Home(31)
+    cx, cy, z = C[0], C[1] + 34, 60
+    rock, in_ = ("gw1", "gw3", "gw2"), ("gwi", "gw2", "gwi")
+    s.rock((cx, cy + 34, 66), (178, 84, 88), rock, in_, amp=0.21, seed=8)
+    for sd in (-1, 1):                                                       # the arms, and the floor between them
+        s.rock((cx + sd * 150, cy - 40, 48), (66, 96, 52), rock, in_, amp=0.22, seed=14 + sd * 3, pits=8)
+        s.rock((cx + sd * 116, cy - 128, 36), (52, 40, 32), rock, in_, amp=0.22, seed=26 + sd, pits=4)
+    s.rock((cx, cy - 72, 28), (150, 92, 40), rock, in_, amp=0.10, seed=9, pits=0, flat=26)
+    # the mouth, wide and low, propped like a dock gate
+    s.blob((cx, cy - 40, z + 16), (46, 54, 44), 0, rough=5)
+    s.g[int(cx) - 46:int(cx) + 46, :int(cy) - 24, z - 4:z + 60] = 0
+    frame = ("steel2", "ir1", "rusty") if alive else ("steel", "bare_metal", "steel2")
+    for y in (cy - 66, cy - 40):
+        for sd in (-1, 1):
+            s.box((cx + sd * 47, y, z + 20), (5, 5, 28), frame)
+        s.box((cx, y, z + 50), (54, 5.5, 5), frame)
+    glow, gc = ("lure", "#5dff9a") if alive else ("lamp2", "#ffe2a8")
+    for x in range(-40, 41, 10):
+        s.blob((cx + x, cy - 72, z + 50), 2.4, glow, pw=4)
+    s.light((cx, cy - 84, z + 46), 90, gc, 2.2)
+    for y in (cy - 40, cy - 8):
+        s.light((cx, y, z + 14), 90, gc, 3.0 if alive else 2.4)
+    # the pad: a ring to come down in, and a lane of lamps in to it
+    py = cy - 112
+    pad = ("dx3", "dx1", "dx3") if alive else ("st_haze", "steel", "steel2")
+    s.turn(cx, py, [(z - 14, 46), (z - 7, 46)], pad)
+    s.turn(cx, py, [(z - 6, 41), (z - 6, 41)], glow if not alive else "gwp", inner=3)
+    for k in range(20):
+        a = TAU * k / 20
+        s.blob((cx + 45 * math.cos(a), py + 45 * math.sin(a), z - 5), 2.0, glow, pw=4)
+    s.box((cx, py, z - 6), (16, 3, 1), "gwp" if alive else "helix_white")
+    for sd in (-1, 1):
+        s.box((cx + sd * 13, py, z - 6), (3, 15, 1), "gwp" if alive else "helix_white")
+        for k in range(4):
+            s.lamp(cx + sd * (58 + 3 * k), cy - 62 - 24 * k, s.top(cx + sd * (58 + 3 * k), cy - 62 - 24 * k) - 1, 9, glow, gc, 40, 1.7, post="steel2")
+    s.light((cx, py - 10, z + 16), 100, gc, 1.3)
+    # the light: a storm lamp the size of a boat, on a mast out of somebody's ship
+    mx, my = cx - 82, cy - 2
+    mz = s.top(mx, my) - 6
+    if alive:
+        s.bar((mx, my, mz), (mx + 4, my - 6, mz + 74), 5, ("rusty", "ir2", "rust2"), r2=3)
+        for k in range(5):
+            s.bar((mx - 8, my - 6, mz + 10 + 12 * k), (mx + 12, my - 8, mz + 14 + 12 * k), 1.5, "ir2")
+        s.bar((mx + 4, my - 6, mz + 74), (mx + 34, my - 14, mz + 80), 3, ("rusty", "ir2", "rust2"))
+        lx, ly, lz = mx + 34, my - 16, mz + 56
+        s.bar((lx, ly, lz + 14), (lx, ly, mz + 80), 1.2, "ir2")
+        s.turn(lx, ly, [(lz - 14, 9), (lz - 10, 12)], "ir2")
+        s.turn(lx, ly, [(lz - 9, 10), (lz, 12.5), (lz + 9, 10)], "lure")
+        s.turn(lx, ly, [(lz + 10, 13), (lz + 18, 4)], "ir2")
+        for k in range(6):
+            a = TAU * k / 6
+            s.bar((lx + 12 * math.cos(a), ly + 12 * math.sin(a), lz - 12), (lx + 12 * math.cos(a), ly + 12 * math.sin(a), lz + 10), 1.0, "ir2")
+        s.light((lx, ly - 20, lz), 190, "#5dff9a", 3.0)
+        # two lace wings, hung over the mouth out of ships' sails
+        for sd in (-1, 1):
+            y = cy - 74
+            a = (cx + sd * 6, y, z + 58)
+            tips = [(cx + sd * 74, y, z + 138), (cx + sd * 100, y, z + 104), (cx + sd * 78, y, z + 66)]
+            for u in range(90):
+                t = u / 89.0
+                p0 = np.array(a) + (np.array(tips[0]) - a) * t
+                p1 = np.array(a) + (np.array(tips[2]) - a) * t
+                s.tube([p0, (p0 + p1) / 2 + (sd * 26 * t, 0, 0), p1], 1.2, ("moth1", "moth2", "moth1"))
+            for q in tips:
+                s.bar(a, q, 1.8, "moth3", r2=1.0)
+            s.blob((cx + sd * 66, y - 2, z + 100), (9, 2, 9), "moth3")
+            s.blob((cx + sd * 66, y - 3, z + 100), (6, 2, 6), "lure")
+    else:                                                                    # and now a proper one
+        mx, my = cx + 88, cy + 6
+        mz = s.top(mx, my) - 8
+        prof = [(mz, 19), (mz + 82, 11)]
+        s.turn(mx, my, prof, ("vw1", "vw1", "vw2"))
+        for k in (0.16, 0.5, 0.84):
+            zz = mz + 82 * k
+            s.turn(mx, my, [(zz - 7, np.interp(zz - 7, [mz, mz + 82], [19.4, 11.4])), (zz + 7, np.interp(zz + 7, [mz, mz + 82], [19.4, 11.4]))], ("petal", "red2", "petal"))
+        s.turn(mx, my, [(mz + 83, 17), (mz + 86, 17)], "steel2")
+        s.turn(mx, my, [(mz + 87, 10), (mz + 104, 10)], "lamp2")
+        s.turn(mx, my, [(mz + 105, 14), (mz + 114, 3)], ("petal", "red2", "petal"))
+        for k in range(12):
+            a = TAU * k / 12
+            s.bar((mx + 16 * math.cos(a), my + 16 * math.sin(a), mz + 86), (mx + 16 * math.cos(a), my + 16 * math.sin(a), mz + 93), 0.8, "steel2")
+        s.light((mx, my - 30, mz + 96), 230, "#ffe2a8", 3.2)
+        s.box((mx, my - 19, mz + 12), (5, 3, 10), ("box1", "box2", "box1"))
+    r = s.r
+    # what came in here: hulls in the lee of the arms, picked over
+    for x, y, a, col in ((-172, -52, 30, "wr1"), (166, -66, -40, "ochre"), (-138, -112, 75, "helix_white2"), (150, 6, 12, "rust")):
+        X, Y = cx + x, cy + y
+        zz = s.top(X, Y) + 4
+        f = Frame((X, Y, zz), a, 14 if alive else 0, 12 if alive else 0)
+        if alive:
+            s.blob(f.p(0, 0, 0), (26, 9, 8), (col, "ir2", "steel2"), f=f, pw=3.4)
+            s.blob(f.p(17, 0, 5), (6, 5, 4), "glass", f=f)
+            s.blob(f.p(-6, 0, 8), (9, 6, 6), 0, f=f, rough=3)
+            for k in (-1, 1):
+                s.blob(f.p(-10, k * 13, -1), (9, 6, 2), (col, "steel2", "ir2"), f=f, pw=6)
+                s.bar(f.p(-26, k * 4, 0), f.p(-31, k * 4, 0), 3.4, "soot")
+            for k in range(7):
+                q = f.p(r.uniform(-34, 34), r.uniform(-22, 22), 0)
+                s.box((q[0], q[1], s.top(*np.clip(q[:2], 0, 460)) + 1), (r.uniform(2, 5), r.uniform(1, 3), 1.5), ("steel2", "ir2", col), yaw=r.uniform(0, 180))
+        elif col in ("wr1", "ochre"):                                        # huts, with a garden each
+            s.box((X, Y, zz + 6), (17, 12, 11), ("vw2", "vw1", "wood_warm"))
+            s.box((X, Y, zz + 18), (19, 14, 2.4), (col, col, "ir2"))
+            for k in (-8, 8):
+                s.box((X + k, Y - 12, zz + 7), (3.4, 1.4, 3.4), "warm")
+            s.box((X, Y - 12, zz + 3), (3.4, 1.4, 7), "box2")
+            s.light((X, Y - 24, zz + 8), 50, "#ffd592", 1.8)
+            for k in range(26):
+                s.blob((X + r.uniform(-20, 20), Y - 24 + r.uniform(-6, 5), s.top(X, Y - 24)), 2.4, ("green", "green2", "petal2")[k % 3])
+    if not alive:
+        for sd in (-1, 1):
+            s.box((cx + sd * 30, cy - 78, z - 2), (6, 6, 6), ("wr1", "wr2", "wr1"))
+            s.box((cx + sd * 34, cy - 88, z - 3), (5, 5, 5), ("ochre", "ochre2", "ochre"))
+    return s, (cx, cy - 58, z + 12)
+
+
+def marshal(alive):
+    """Kilns, glass roofs and one great lens in a ring over the door, looking straight at you."""
+    s = Home(37)
+    cx, cy, z = C[0], C[1] + 30, 62
+    s.rock((cx, cy - 4, 40), (206, 140, 54), ("gs1", "gs3", "gs2"), ("vk1", "vk2", "vk1"), amp=0.15, seed=19, pits=10, flat=21, sc=48)
+    wall, trim = ("vw1", "vw1", "vw2"), (("mb1", "mb2", "mb1") if alive else ("wr1", "wr2", "wr1"))
+    pane = ("pane1", "pane2", "pane1") if alive else ("glass", "pane2", "warm")
+    s.box((cx, cy - 26, z), (166, 100, 3), ("steel", "st_haze", "steel2"), pw=12)
+    for x in range(-160, 161, 20):
+        s.box((cx + x, cy - 26, z + 3), (0.7, 98, 0.6), "steel2")
+    s.box((cx, cy + 26, z + 30), (128, 42, 28), wall)
+    s.box((cx, cy + 26, z + 5), (131, 45, 5), trim)
+    s.box((cx, cy + 26, z + 59), (132, 46, 3), trim)
+    # three glass roofs, ridge to the south
+    for i, x in enumerate((-92, 92)):
+        for y in range(int(cy) - 12, int(cy) + 66):
+            rib = (y - int(cy)) % 12 == 0
+            for sd in (-1, 1):
+                s.bar((cx + x + sd * 28, y, z + 62), (cx + x, y, z + 88), 1.5, "vw2" if rib else pane)
+        s.box((cx + x, cy + 26, z + 88), (1.8, 40, 1.8), "vw2")
+        s.light((cx + x, cy + 10, z + 100), 60, "#9fdcff" if alive else "#ffe2b0", 1.4)
+    # kilns behind, that never cooled
+    for x in (-58, 58):
+        s.turn(cx + x, cy + 58, [(z + 50, 15), (z + 84, 14), (z + 116, 8)], ("bk1", "bk3", "bk2"))
+        s.turn(cx + x, cy + 58, [(z + 88, 14.6), (z + 91, 14.4)], "ir2")
+        s.turn(cx + x, cy + 58, [(z + 110, 6), (z + 118, 6)], "hot1" if not alive else "slx")
+    y = cy - 18
+    # her windows: tall slits, each with a clean round hole
+    for x in (-112, -90, -68, 68, 90, 112):
+        s.box((cx + x, y, z + 32), (7.5, 2, 20), pane if alive else ("warm", "warm", "pane1"))
+        s.box((cx + x, y - 1, z + 32), (0.7, 2, 20), "vw2")
+        if alive:
+            s.blob((cx + x + 3, y - 1, z + 36), 2.6, "vk2", pw=2)
+        else:
+            s.light((cx + x, y - 22, z + 24), 44, "#ffd592", 1.2)
+    # the great lens
+    lz, ly = z + 78, cy - 30
+    for sd in (-1, 1):
+        s.bar((cx + sd * 50, ly, z), (cx + sd * 41, ly, lz + 6), 6, trim)
+        s.box((cx + sd * 50, ly, z + 5), (10, 12, 6), "steel2")
+    for i in range(72):
+        a = TAU * i / 72
+        s.box((cx + 41 * math.cos(a), ly, lz + 41 * math.sin(a)), (4.5, 7, 4.5), "vg" if i % 9 == 0 else trim if alive else ("steel", "bare_metal", "steel2"))
+    if alive:
+        s.blob((cx, ly, lz), (37, 9, 37), ("lens1", "lens2", "lens1"))
+        for q in (28, 18, 8):
+            for i in range(60):
+                a = TAU * i / 60
+                s.blob((cx + q * math.cos(a), ly - 9 + q * .11, lz + q * math.sin(a)), 1.0, "lens3")
+        s.blob((cx, ly - 9, lz), (5, 2.5, 5), "eye")
+        s.light((cx, ly - 26, lz), 130, "#aee8ff", 2.8)
+        s.light((cx, cy - 104, z + 26), 120, "#aee8ff", 1.6)
+    else:                                                                    # the lens is out: they hung a lamp board in it
+        s.box((cx, ly, lz), (30, 2.4, 13), ("vk2", "vk1", "vk2"))
+        for k in range(-2, 3):
+            s.box((cx + k * 10, ly - 3, lz), (3, 1.2, 5.5), "go" if k < 2 else "lamp")
+        s.bar((cx - 38, ly, lz), (cx + 38, ly, lz), 1.6, "steel2")
+        s.light((cx, ly - 20, lz), 80, "#7dffb0", 1.5)
+    # the door under it
+    s.box((cx, y - 6, z + 20), (25, 9, 20), trim)
+    s.box((cx, y - 12, z + 18), (16, 8, 18), 0)
+    s.box((cx, y - 4, z + 18), (16, 2, 18), ("lens2", "lens1", "lens2") if alive else "warm")
+    s.light((cx, y - 26, z + 20), 74, "#aee8ff" if alive else "#ffd592", 2.6)
+    r = s.r
+    if alive:
+        # an aisle of standing panes, a hole in each at the height of your head
+        for sd in (-1, 1):
+            for k in range(4):
+                X, Y = cx + sd * (44 + 5 * k), cy - 56 - 20 * k
+                s.box((X, Y, z + 5), (13, 3, 3), "ir2")
+                s.box((X, Y, z + 22), (12, 1.4, 15), ("pane1", "pane2", "pane1"))
+                s.blob((X + 2, Y, z + 27), (3.4, 3, 3.4), 0)
+                s.box((X, Y, z + 38), (13, 2, 1.5), "vw2")
+        for i in range(330):                                                 # and what the rest of them broke into
+            a, b = r.normal(0, 105), r.uniform(-126, -30)
+            if abs(a) < 160 and abs(a) > 19 and s.g[int(cx + a), int(cy + b), z]:
+                s.box((cx + a, cy + b, z + 4), (r.uniform(.8, 3.6), r.uniform(.6, 1.6), r.uniform(1, 4.5)), ("pane1", "pane2", "lens3")[i % 3], yaw=r.uniform(0, 180), pitch=r.uniform(-50, 50))
+        for x, yy, a in ((-132, -86, 24), (130, -96, -32)):                   # two ships that stopped to ask
+            f = Frame((cx + x, cy + yy, z + 13), a, 0, 6)
+            col = "ochre" if x < 0 else "wr1"
+            s.blob(f.p(0, 0, 0), (27, 10, 9), (col, "steel2", col), f=f, pw=3.4)
+            s.blob(f.p(17, 0, 5), (6, 5.5, 4.5), "glass", f=f)
+            for k in (-1, 1):
+                s.blob(f.p(-9, k * 14, -1), (10, 7, 2), (col, "ir2", col), f=f, pw=6)
+                s.bar(f.p(-27, k * 4, 0), f.p(-32, k * 4, 0), 3.4, "soot")
+            s.bar(f.p(1, -40, 1), f.p(1, 40, 1), 4.6, 0)                      # one hole, right through
+            for k in range(20):
+                a2 = TAU * k / 20
+                s.blob(f.p(1 + 5.4 * math.cos(a2), -9.4, 1 + 5.4 * math.sin(a2)), 0.9, "lens3")
+    else:                                                                    # two lanes, two booms, two booths
+        for sd in (-1, 1):
+            X = cx + sd * 72
+            for b in range(int(cy) - 118, int(cy) - 36, 14):
+                s.box((X, b, z + 3.4), (1.6, 4.5, 0.8), "helix_white")
+            for w in (-26, 26):
+                s.box((X + w, cy - 78, z + 3.4), (1.6, 42, 0.8), ("hazard", "hazard", "hazard_k"))
+            s.box((X - sd * 34, cy - 74, z + 14), (9, 9, 12), wall)
+            s.box((X - sd * 34, cy - 74, z + 27), (11, 11, 2), trim)
+            s.box((X - sd * 34, cy - 83, z + 17), (6, 1.4, 5), "warm")
+            s.light((X - sd * 34, cy - 94, z + 16), 46, "#ffd592", 1.7)
+            for k in range(12):
+                s.box((X - sd * 22 + sd * 4 * k, cy - 74, z + 14 + (0 if sd < 0 else 1.7 * k)), (2.2, 1.4, 1.6), "petal" if k % 2 else "helix_white")
+            s.box((X + sd * 62, cy - 60, z + 7), (9, 12, 6), (("ochre", "ochre2", "ochre"), ("wr1", "wr2", "wr1"))[sd > 0])
+            s.box((X + sd * 60, cy - 84, z + 6), (8, 8, 5), ("olive", "olive2", "olive"))
+            for k in range(4):
+                s.lamp(X + sd * 27, cy - 118 + 24 * k, z + 3, 9, "wlamp", "#dcefff", 38, 1.3, post="steel2")
+        # a Customs cutter at the end of a lane
+        f = Frame((cx + 72, cy - 98, z + 14), -90, 0, 0)
+        s.blob(f.p(0, 0, 0), (27, 10, 9), ("vw1", "vw2", "vw1"), f=f, pw=3.4)
+        s.blob(f.p(0, 0, 5), (20, 10.4, 2), ("wr1", "wr2", "wr1"), f=f, pw=6)
+        s.blob(f.p(17, 0, 6), (6, 5.5, 4.5), "glass", f=f)
+        for k in (-1, 1):
+            s.blob(f.p(-9, k * 14, -1), (10, 7, 2), ("vw1", "wr1", "vw1"), f=f, pw=6)
+            s.bar(f.p(-27, k * 4, 0), f.p(-32, k * 4, 0), 3.4, "ir2")
+    return s, (cx, y - 14, z + 16)
+
+
+def king(alive):
+    """Half a ring station, gone dark, with six iron horns bolted round its tower and everything bowed towards it."""
+    s = Home(41)
+    cx, cy, z = C[0], C[1] + 24, 74
+    hull = ("kg1", "kg3", "kg2") if alive else ("gk3", "steel2", "gk1")
+    dark, void_ = ("kg2", "kg4", "kg2"), "void"
+    # the ring, broken at the front, a piece of it adrift
+    R = 196
+    for a in range(-34, 215, 1):
+        if 96 < a < 108 or 28 < a < 34:
+            continue
+        t = math.radians(a)
+        x, y = cx + R * math.cos(t), cy + R * .62 * math.sin(t)
+        s.blob((x, y, z + 6), (13, 13, 15), hull, pw=5, rough=1.2 if alive else 0)
+        if a % 11 == 0:
+            s.blob((x, y, z + 6), (15, 15, 17.5), dark, pw=6)
+        elif a % 11 in (4, 7):
+            c = "void" if alive and a % 3 == 0 else "kgi" if alive else "warm"
+            s.box((x, y - 13, z + 9), (3.4, 2.2, 3), c)
+            if c == "warm" and a < 0 or c == "warm" and a > 180:
+                s.light((x, y - 26, z + 8), 34, "#ffd592", 1.1)
+    for a in (-30, 24, 156, 210):                                            # spokes
+        t = math.radians(a)
+        s.bar((cx + 60 * math.cos(t), cy + 40 * math.sin(t), z + 6), (cx + (R - 8) * math.cos(t), cy + (R - 8) * .62 * math.sin(t), z + 6), 7, hull)
+        for k in (.3, .55, .8):
+            s.blob((cx + (60 + 128 * k) * math.cos(t), cy + (60 + 128 * k) * .62 * math.sin(t), z + 6), (8.6, 8.6, 8.6), dark, pw=6)
+    # the keep in the middle
+    s.turn(cx, cy, [(z - 34, 24), (z - 12, 66), (z + 12, 74), (z + 26, 70)], hull)
+    s.turn(cx, cy, [(z + 26, 76), (z + 31, 76)], dark)
+    s.turn(cx, cy, [(z + 31, 52), (z + 70, 42)], hull)
+    s.turn(cx, cy, [(z + 70, 50), (z + 76, 50)], dark)
+    s.turn(cx, cy, [(z + 76, 30), (z + 92, 26), (z + 100, 12)], hull)
+    for i in range(28):
+        a = TAU * i / 28
+        s.bar((cx + 73 * math.cos(a), cy + 73 * math.sin(a), z), (cx + 70 * math.cos(a), cy + 70 * math.sin(a), z + 26), 2.6, dark)
+        if i % 2:
+            s.box((cx + 48 * math.cos(a), cy + 48 * math.sin(a), z + 50), (3, 3, 7), ("void" if i % 3 == 0 else "kgi") if alive else "warm")
+    # the crown: six horns, black iron
+    for i in range(6):
+        a = TAU * (i + .5) / 6
+        ux, uy = math.cos(a), math.sin(a)
+        if alive:
+            s.tube([(cx + 46 * ux, cy + 46 * uy, z + 72), (cx + 66 * ux, cy + 60 * uy, z + 92), (cx + 66 * ux, cy + 58 * uy, z + 122), (cx + 50 * ux, cy + 44 * uy, z + 150)], [9, 7.5, 5, 1.2], ("iron1", "iron3", "iron2"))
+            s.turn(cx + 48 * ux, cy + 48 * uy, [(z + 68, 11), (z + 74, 11)], ("iron2", "iron1", "iron2"))
+        elif i in (0, 2, 4):
+            s.tube([(cx + 46 * ux, cy + 46 * uy, z + 72), (cx + 58 * ux, cy + 54 * uy, z + 84)], [9, 7.5], ("iron1", "iron3", "iron2"))    # sawn off
+    if alive:
+        s.blob((cx, cy, z + 112), (10, 10, 12), void_)
+        s.light((cx, cy - 34, z + 112), 130, "#a45cff", 3.0)
+        s.light((cx, cy - 70, z + 60), 100, "#a45cff", 1.6)
+    # the way in: a stair with his people on their knees all the way up it
+    y = cy - 70
+    s.box((cx, y - 4, z + 14), (26, 14, 30), dark)
+    s.box((cx, y - 14, z + 10), (16, 12, 24), 0)
+    s.box((cx, y - 4, z + 10), (16, 2, 24), void_ if alive else "warm")
+    s.light((cx, y - 24, z + 12), 84, "#a45cff" if alive else "#ffd592", 3.0)
+    s.box((cx, y - 54, z - 16), (62, 44, 5), hull)
+    for sd in (-1, 1):
+        s.box((cx + sd * 60, y - 54, z - 9), (2, 44, 3), dark)
+    r = s.r
+    s.box((cx, y - 54, z - 10.4), (12, 42, 1), ("rg1", "rg2", "rg1") if alive else ("wood_warm", "wood_warm2", "wood_warm"))
+    if alive:
+        for sd in (-1, 1):
+            for j in range(5):
+                for k in range(3):
+                    X, Y = cx + sd * (20 + 13 * k) + r.uniform(-2, 2), y - 86 + 15 * j + r.uniform(-2, 2)
+                    c = (("ochre", "ochre2", "ir2"), ("wr2", "blue2", "ir2"), ("rust", "rust2", "ir2"), ("gk3", "steel2", "ir2"))[r.integers(4)]
+                    s.blob((X, Y, z - 8), (4, 5, 3), c, pw=4)                # down on their knees, faces to the door
+                    s.bar((X, Y - 2, z - 6), (X, Y + 4, z - 2), 3.2, c)
+                    s.blob((X, Y + 7, z - 3), 2.8, ("gk1", "ir2", "gk1"))
+            for j in range(3):                                               # braziers
+                X, Y = cx + sd * 55, y - 88 + 32 * j
+                s.bar((X, Y, z - 10), (X, Y, z + 3), 1.4, "iron2")
+                s.turn(X, Y, [(z + 3, 3), (z + 7, 6)], "iron1")
+                s.blob((X, Y, z + 10), (4, 4, 5), "void")
+                s.light((X, Y - 6, z + 13), 46, "#a45cff", 1.9)
+        for i in range(24):                                                  # bits of the ring that never came down
+            a, b = r.uniform(-120, 120), r.uniform(-118, -70)
+            if abs(a) > 66:
+                s.box((cx + a, cy + b, z + r.uniform(-20, 20)), (r.uniform(2, 9), r.uniform(2, 6), r.uniform(1, 4)), (hull, dark, ("rusty", "kg1", "kg2"))[i % 3], yaw=r.uniform(0, 180), pitch=r.uniform(-60, 60))
+    else:
+        for sd in (-1, 1):
+            for j in range(4):
+                s.lamp(cx + sd * 18, y - 90 + 24 * j, z - 11, 8, "lamp2", "#ffdca0", 40, 1.5, post="ir2")
+            for j, c in enumerate((("wr1", "wr2", "wr1"), ("ochre", "ochre2", "ochre"), ("cl1", "cl2", "cl1"))):       # shelters, beds of green, washing
+                s.box((cx + sd * 42, y - 84 + 27 * j, z - 5), (13, 9, 7), ("vw2", "vw1", "gk3"))
+                s.box((cx + sd * 42, y - 84 + 27 * j, z + 3), (15, 11, 1.8), c)
+                s.box((cx + sd * 42, y - 94 + 27 * j, z - 4), (4, 1.4, 4), "warm")
+            for k in range(60):
+                a = math.radians(r.uniform(-28, 12) if sd > 0 else r.uniform(168, 208))
+                s.blob((cx + (R + r.uniform(-9, 9)) * math.cos(a), cy + (R + r.uniform(-9, 9)) * .62 * math.sin(a), z + 21), 2.8, ("green", "green2", "green", "petal2")[k % 4])
+        for k in range(16):
+            t = k / 15
+            X, zz = cx - 58 + 116 * t, z + 48 - 16 * math.sin(math.pi * t)
+            s.bar((X, y + 4, zz), (X + 7, y + 4, zz), .7, "ir2")
+            if k % 2:
+                s.box((X, y + 3, zz - 7), (3.2, .9, 6), ("wr1", "petal", "ochre", "helix_white", "green")[k // 2 % 5])
+        s.bar((cx + 24, cy, z + 96), (cx + 24, cy, z + 128), 1.8, "steel2")
+        s.blob((cx + 24, cy, z + 130), 4, "lamp2")
+        s.light((cx, cy - 30, z + 104), 90, "#ffdca0", 1.6)
+        for a in (100, 31):                                                  # new plate over the breaks
+            t = math.radians(a)
+            s.box((cx + R * math.cos(t), cy + R * .62 * math.sin(t), z + 6), (20, 12, 12), ("steel", "bare_metal", "steel2"), yaw=a + 90)
+    return s, (cx, y - 18, z + 8)
+
+
 TAU = math.tau
-HOMES = {"ivy": ivy, "dax": dax, "tinman": tinman, "keeper": keeper, "vale": vale}
+HOMES = {"ivy": ivy, "dax": dax, "tinman": tinman, "keeper": keeper, "vale": vale, "greenwing": greenwing, "marshal": marshal, "king": king}
 
 
 def bake(key):

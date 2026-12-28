@@ -188,12 +188,10 @@ func here(si: int) -> Array:
 ## A boss inside a war base is posted only near that base (galaxy.LOCAL), one
 ## with a home only near that.
 func _close(key: String, si: int) -> bool:
-	if g.haunts.HOMES.has(key):
-		return g.legacy.jumps_to(si, g.db.system_of(g.haunts.planet(key))) <= g.haunts.JUMPS
-	if not TABLE[key].has("warbase"):
-		return true
-	var b: Dictionary = g.mothers.by_id("base:" + str(TABLE[key].warbase))
-	return not b.is_empty() and g.brokers.around(si, g.galaxy.LOCAL).has(int(b.si))
+	if TABLE[key].has("warbase"):
+		var b: Dictionary = g.mothers.by_id("base:" + str(TABLE[key].warbase))
+		return not b.is_empty() and g.brokers.around(si, g.galaxy.LOCAL).has(int(b.si))
+	return not g.haunts.HOMES.has(key) or g.legacy.jumps_to(si, g.db.system_of(g.haunts.planet(key))) <= g.haunts.JUMPS
 
 ## Every system whose boards may post them.
 func homes(key: String) -> Array:
@@ -225,9 +223,9 @@ func make(key: String, si: int) -> Dictionary:
 		m.beasts = int(d.beasts)
 	if d.has("warbase"):
 		var b: Dictionary = g.mothers.by_id("base:" + str(d.warbase))
-		if b.is_empty() or b.get("war", false):
+		if b.is_empty() or b.get("war", false) or not g.haunts.stands(key):
 			return {}
-		m.merge({"wi": int(b.wi), "site": str(b.name), "warbase": str(d.warbase), "post": str(d.post)})
+		m.merge({"wi": int(b.wi), "site": str(b.name), "warbase": str(d.warbase), "post": str(d.post), "home": key})
 		m.reward = g.pay.tidy(minf(gr.MAX_PAY, gr.pay_for(tier) * float(gr.TYPES.bounty.pay) * pay))
 		m.desc = str(d.desc) % str(b.name)
 		return m                     # no twists in there: it has its own rules

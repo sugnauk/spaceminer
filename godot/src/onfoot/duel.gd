@@ -140,6 +140,7 @@ var aims: Array = []             # this phase's targets: {k, x: its row, hp, lef
 var far_t := 0.0                 # s you have kept well away
 var scars: Array = []            # where blows went: {pts, t, bits: [[p, size, from]], tone}
 var staggers := 0
+const TAKEN := {"king": "vx_king_husk", "greenwing": "vx_green_cocoon", "thorn": "vx_tt_trophy"}
 var quiet := false               # nobody is left to fight in it
 var place = null                 # what the room looks like (duel_place.gd), for the outlaws
 
@@ -224,6 +225,8 @@ func _over_with(k: String):
 	for x in b.get("decals") if b.get("decals") is Array else []:      # ... and so is the pit she worked at
 		if str(x[0]) == "vx_ivy_pit":
 			x[0] = "vx_ivy_shut"
+	if TAKEN.has(k):                    # the people they kept in there have been taken down
+		b.stand = (b.stand as Array).filter(func(x): return not str(x[0]).begins_with(TAKEN[k]))
 	place = Place.new(self, up) if Place.has(k) else null
 	if k == "vale":                    # his papers are being filed
 		place.sweep()
