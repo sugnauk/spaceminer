@@ -22,7 +22,6 @@ const Energy := preload("res://src/art/energy.gd")
 const COL := Color("#d9b48a")
 const GOLD := Color(1.0, 0.80, 0.42)
 const RED := Color(1.0, 0.26, 0.16)
-const BLUE := Color(0.42, 0.82, 1.0)
 const CYAN := Color(0.45, 0.92, 1.0)
 const WARM := Color(1.0, 0.78, 0.48)
 const MELT := Color(1.0, 0.50, 0.16)
@@ -193,7 +192,7 @@ func drift(key: String) -> Array:
 				out.append(["vx_hm_buoy_ok", along * (-950.0 + i * 380.0) + along.orthogonal() * (120.0 if i % 2 == 0 else -120.0), 0.0, 1.0, WARM, 1.5])
 		"hole":                                       # stones on their way down, and afterwards its shell
 			for i in range(0 if gone else 12):
-				out.append(["vx_dp_naut_chip_%d" % (i % 3), in_ * (520.0 + i * 90.0) + side * sin(i * 1.8) * 140.0, i * 1.7, 1.1])
+				out.append(["vx_dp_naut_world_%d" % (i % 3), in_ * (520.0 + i * 90.0) + side * sin(i * 1.8) * 170.0, i * 1.7, 0.24 + 0.16 * absf(sin(i * 2.6))])
 			for i in range(11 if gone else 0):
 				var a := i * TAU / 11.0 + 0.12 * sin(i * 5.0) + float(g.time) * 0.05
 				var far := 330.0 + 60.0 * sin(i * 2.9)
@@ -203,7 +202,7 @@ func drift(key: String) -> Array:
 		"wound":                                      # what came off the moon, and what they left behind
 			for i in range(0 if gone else 13):
 				var p := in_ * (330.0 + i * 92.0) + side * sin(i * 2.1) * (90.0 + i * 9.0)
-				out.append(["vx_dp_drinker_shard_%d" % (i % 2), p, i * 1.4, 1.25 - i * 0.05] + ([MELT, 0.8 - i * 0.05] if i < 8 else []))
+				out.append(["vx_dp_drinker_slab_%d" % (i % 3), p, i * 1.4, 0.85 - 0.45 * absf(sin(i * 1.9))] + ([MELT, 0.8 - i * 0.05] if i < 8 else []))
 			for i in range(0 if gone else 3):
 				out.append(["vx_junk_" + ["truss", "container", "tank"][i], in_ * (480.0 + i * 260.0) + side * (150.0 - i * 120.0), i * 1.2, 1.0])
 			for i in range(5 if gone else 0):
@@ -267,18 +266,34 @@ func draw_voxel(v, key: String):
 	_lamps(v, key, at)
 	g.haunts.draw_fleet(v, key, boats(key))
 
-## Lights that belong to the place: the leviathan's own, going round under the
-## cloud, the false running lights on the Ship eater's arms, and the miners' in the crack once the Moon drinker is dead.
+## The leviathan's own lamps, seen through the cloud it swims under: a row of
+## them going round, on the picture of the place (deep_hunts.gd look()).
+func lamps_under() -> Node2D:
+	var n := Node2D.new()
+	var soft := GradientTexture2D.new()
+	soft.width = 24
+	soft.height = 24
+	soft.fill = GradientTexture2D.FILL_RADIAL
+	soft.fill_from = Vector2(0.5, 0.5)
+	soft.fill_to = Vector2(1.0, 0.5)
+	soft.gradient = Gradient.new()
+	soft.gradient.offsets = PackedFloat32Array([0.0, 0.22, 1.0])
+	soft.gradient.colors = PackedColorArray([Color(1.0, 0.93, 0.70), Color(1.0, 0.72, 0.30, 0.55), Color(1.0, 0.55, 0.15, 0.0)])
+	n.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	n.material = CanvasItemMaterial.new()
+	n.material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	n.draw.connect(func():
+		for i in range(11):
+			var a := float(g.time) * 0.16 - i * 0.13
+			var p := Vector2(cos(a) * (178.0 + 14.0 * sin(a * 3.0)), 34.0 + sin(a) * 92.0)
+			var q := (44.0 - 2.4 * i) * (0.92 + 0.08 * sin(g.time * 2.0 + i))
+			n.draw_texture_rect(soft, Rect2(p - Vector2(q, q) * 0.5, Vector2(q, q)), false, Color(1, 1, 1, 0.95 - i * 0.05)))
+	return n
+
+## Lights that belong to the place: the false running lights on the Ship
+## eater's arms, and the miners' in the crack once the Moon drinker is dead.
 func _lamps(v, key: String, at: Vector2):
-	if key == "nebula" and not dead(key):
-		var t := float(g.time) * 0.10
-		for i in range(9):
-			var a := t - i * 0.085
-			var p := at + Vector2(cos(a) * (395.0 + 40.0 * sin(a * 3.0)), sin(a) * (330.0 + 30.0 * sin(a * 2.0)))
-			Energy.orb(v, p, 8.5 - i * 0.55, v.energy(GOLD), float(g.time) + i, 2.0, p.y - 60.0)
-			if i % 3 == 0:
-				v.add_light(p, 14.0, 150.0, GOLD, 1.3)
-	elif key == "grave" and not dead(key):        # what everybody takes for ships
+	if key == "grave" and not dead(key):        # what everybody takes for ships
 		for i in range(5):
 			var p := at + Vector2(-300.0 + i * 150.0, 170.0 * sin(i * 2.1)) + Vector2(sin(g.time * 0.21 + i), cos(g.time * 0.17 + i * 2.0)) * 22.0
 			if fmod(g.time * 0.55 + i * 0.37, 1.0) < 0.55:
@@ -287,4 +302,5 @@ func _lamps(v, key: String, at: Vector2):
 	elif key == "wound" and dead(key):
 		for i in range(6):
 			var p := at + Vector2(-62.0 + i * 25.0, -92.0 + 16.0 * sin(i * 1.3))
-			Energy.orb(v, p, 5.0, v.energy(WARM), float(g.time) + i * 1.7, 4.0, p.y)
+			Energy.orb(v, p, 3.6, v.energy(WARM), float(g.time) + i * 1.7, 4.0, p.y)
+			v.add_light(p, 12.0, 70.0, WARM, 0.9)

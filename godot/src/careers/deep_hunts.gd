@@ -475,6 +475,9 @@ func look():
 		m.get_child(0).visible = not (q.alive and (q.has("whole") or str(q.look) in APART))
 		if str(q.look) == "sun":                          # it burns brighter with nothing drinking its light
 			m.get_child(0).modulate = Color(1.22, 1.18, 1.12)
+		if m.get_child_count() > 2:                       # the leviathan's lamps under its cloud
+			m.get_child(2).visible = q.alive
+			m.get_child(2).queue_redraw()
 		var lit := 0.90 + 0.10 * sin(g.time * 1.1) if str(q.look) == "storm" else 1.0
 		m.get_child(1).modulate = Color(lit, lit, lit)
 		m.get_child(1).modulate.a = 1.0 if str(q.look) in APART or q.has("whole") or str(q.look) in ["sun", "grave", "wound", "ram", "squat"] else 0.62 + 0.38 * sin(g.time * 1.1)     # (the beast itself is in its picture)
@@ -487,6 +490,8 @@ func _picture(what: String) -> Node2D:
 		q.texture = load("res://assets/deep/%s_%s.webp" % [what, k])
 		q.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		m.add_child(q)
+	if what == "nebula":
+		m.add_child(g.dhomes.lamps_under())
 	g.add_child(m)
 	g.move_child(m, g.vworld.layer.get_index())
 	return m

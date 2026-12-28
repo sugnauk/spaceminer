@@ -493,7 +493,7 @@ func test_deep_homes():
 		if g.deep.inside():
 			g.deep._go_out("beaten")
 		g.bhunts.st().met = true
-		_hull("behemoth")
+		g.S.hull_id = range(g.db.data.HULLS.size()).filter(func(i): return str(g.db.hull(i).cls) == "L")[0]
 		say.call(str(h.prompt().held) == "" and str(h.prompt().text).contains("Hedda") == not big, "a big ship")
 		g.S.player = h.boats()[0].p
 		say.call(h.boats().size() >= 1 and str(h.prompt().get("kind", "")) == "hail" and h.hail(key), "somebody to hail")
@@ -512,6 +512,8 @@ func test_deep_homes():
 		var after: Array = d.drift(key)
 		say.call(after.all(func(x): return FileAccess.file_exists("res://assets/voxel/%s.json" % x[0])) and str(after) != str(before), "with other things there")
 		say.call(h.boats().size() > 0 and h.hail(key), "and people who have come back")
+		for w in d.hulks(wi):
+			say.call(g.salvage.hulks(wi).any(func(x): return x.id == w.id) and FileAccess.file_exists("res://assets/voxel/%s.json" % w.model) and g.salvage.strip_all(w) > 0 and g.salvage.stripped(str(w.id)), "a hull to cut up, once")
 		for t_ in range(40):                         # none on top of another, whatever the time
 			g.time = t_ * 7.3
 			var bs: Array = h.boats()

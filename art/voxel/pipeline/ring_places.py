@@ -183,9 +183,11 @@ def gap(alive):
                 continue                                        # the fine grooves a ring has
             if lo > 9 and any((x - a) ** 2 + (off - b) ** 2 < ((rad + q) * 0.92) ** 2 for a, b, q in put):
                 continue
+            X, Y = at(x, off)
+            if abs(X - cx) > W * 0.485 - rad * 1.4 - 26 * r.random() ** 2:
+                continue
             if lo > 9:
                 put.append((x, off, rad))
-            X, Y = at(x, off)
             z = cz + r.normal(0, 7 if lo > 9 else 11)
             if lo > 3:
                 ice_rocks.cast(s.g, (X, Y, z), rad, r, m, kind=int(r.integers(6)))
