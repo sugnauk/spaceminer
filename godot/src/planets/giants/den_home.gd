@@ -77,6 +77,7 @@ const SAYS := {
 			"awake": ["Lights out! No, leave them on!", "That's not a star!"], "dead": ["Can I touch one of the spots? They're still warm.", "I'll have to do the whole chart again. All of it!"],
 			"after": ["Best seat's on the left log. You can see its tail come round.", "They clap at the end. For the ray too, a little.", "I drew the new chart. It's got nine fewer stars and one very big footnote."], "night": ["Shh. She's got something in the glass."]}}}
 const HERD := 13
+const HERD_WAY := [[0.36, 0.70], [0.42, 0.56], [0.58, 0.44], [0.86, 0.46], [0.85, 0.70], [0.62, 0.73]]      # clear of the drills
 const LAMP_STEP := 150.0
 const ROAD_Y := 0.60                # the ice road, across the field
 const SHOW := [0.472, 0.885]        # where the observatory shows your fight
@@ -125,6 +126,10 @@ func _site():
 			for i in range(HERD):
 				var q := _spot(0.50 + 0.012 * (i % 5) + rng.randf_range(-0.004, 0.004), 0.875 + 0.030 * (i / 5) + rng.randf_range(-0.006, 0.006))
 				herd.append({"p": q, "home": q, "a": -PI * 0.5 + rng.randf_range(-0.7, 0.7), "ph": rng.randf() * 9.0, "walk": 0.0, "k": rng.randf_range(0.72, 1.0), "off": Vector2(-34 * (i / 3) + rng.randf_range(-9, 9), 26 * (i % 3) + rng.randf_range(-7, 7))})
+			if after_it and _wants() == "work":            # already on its way
+				haul = 0.6
+				for x in herd:
+					x.p = _lead() + x.off
 			for i in range(0 if after_it else 11):
 				boots.append([_spot(0.47 + 0.016 * (i % 6) + rng.randf_range(-0.002, 0.002), 0.645 + 0.045 * (i / 6) + rng.randf_range(-0.004, 0.004)), rng.randf_range(-0.35, 0.35), int(i in [3, 7, 8])])
 		"kraken":
@@ -189,13 +194,18 @@ func step(dt: float):
 	if own == "kraken" and after_it:
 		_drive(dt)
 
+## Where the first of them is by now.
+func _lead() -> Vector2:
+	var i := int(haul)
+	var a: Array = HERD_WAY[i]
+	var b: Array = HERD_WAY[(i + 1) % HERD_WAY.size()]
+	return _spot(a[0], a[1]).lerp(_spot(b[0], b[1]), haul - i)
+
 ## Before: they stand at the edge of the sand and won't. After: they walk over it, all day.
 func _graze(dt: float):
 	var day: bool = state == "work" and after_it
-	var way := [_spot(0.13, 0.62), _spot(0.36, 0.52), _spot(0.58, 0.42), _spot(0.84, 0.52), _spot(0.62, 0.62), _spot(0.36, 0.63)]
-	haul = fmod(haul + dt * 0.012, float(way.size())) if day else haul
-	var i := int(haul)
-	var lead: Vector2 = (way[i] as Vector2).lerp(way[(i + 1) % way.size()], smoothstep(0.0, 1.0, haul - i))
+	haul = fmod(haul + dt * 0.05, float(HERD_WAY.size())) if day else haul
+	var lead := _lead()
 	for x in herd:
 		var to: Vector2 = lead + x.off if day else x.home + (Vector2(0, 46.0) if state == "hide" else Vector2.ZERO)
 		var d: Vector2 = to - x.p
