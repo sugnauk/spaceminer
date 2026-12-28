@@ -93,6 +93,18 @@ func theme_name() -> String:
 func site_theme() -> String:
 	return "hulk"
 
+## Cast blocks and laundry bins, and a door in each narrow way.
+func low_kit() -> Dictionary:
+	return {"look": "prison", "per": 70, "door": "steel", "named": true}
+
+## The gates and the wings' shutters come down there.
+func low_keep() -> Array:
+	var out: Array = gates.map(func(q): return (q.r as Rect2).grow(30.0))
+	for w in wings:
+		for m in w.mouths:
+			out.append((m.r as Rect2).grow(30.0))
+	return out
+
 # -------------------------------------------------------------------- build
 
 func _tile(x: int, y: int, model: String, place := ""):

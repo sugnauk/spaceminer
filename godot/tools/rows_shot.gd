@@ -3,9 +3,12 @@ extends SceneTree
 ## (site_furnish.gd rows()), several sites in one run, you beside a piece with
 ## somebody to shoot at.
 ##   xvfb-run -a godot --path godot --fixed-fps 60 -s res://tools/rows_shot.gd -- out_dir kind:seed:pick[:zoom[:x,y]] [...]
-## kind: a job type (site_shot.gd). pick: which piece, best view first, or "map".
+## kind: a job type (site_shot.gd), or a key of tests/moves_probe.gd with "/"
+## and "+" for ":" (foot/deep+hulk/riot, war/rust). pick: which piece, best view first, or "map".
 ## zoom: 0.4 to 0.7 shows more of the place, without the HUD; x,y is what it
 ## is centred on (printed by an earlier run: the same view of another build).
+
+const Probe := preload("res://src/tests/moves_probe.gd")
 
 var game: Node
 var frame := 0
@@ -33,6 +36,9 @@ func _board(q: PackedStringArray):
 		g.ui.front.visible = false
 	for sl in ["torso", "legs", "helmet"]:
 		g.personal.look()[sl] = "marine"
+	if "/" in q[0]:
+		Probe.enter(g, q[0].replace("+", ":"), 3, int(q[1]))
+		return
 	var m: Dictionary = g.ground.make_offer(false)
 	for k in ["run", "named", "mtwist", "offer", "optional", "ob"]:
 		m.erase(k)
@@ -72,27 +78,39 @@ func _place(q: PackedStringArray):
 	room.aim = d
 	room.player.face = d.angle()
 
+## Fewer things in the way: every layer over the place out of sight. The
+## place's own panels stay.
+func _bare(n: Node):
+	for c in n.get_children():
+		if c is CanvasLayer and not c.is_ancestor_of(game.scenes.mode_node) and c.layer > 0:
+			c.visible = false
+		else:
+			_bare(c)
+
 ## Where each low thing is in the picture, for drawing round it afterwards.
 func _marks():
 	var room = game.scenes.mode_node
 	var tr: Transform2D = room.world.get_global_transform_with_canvas()
 	for r: Rect2 in room.covers:
 		var h: float = room.vaults.tall(r)
-		if h >= 4.0 and h <= room.vaults.HIGH:
-			var b := tr * Rect2(r.position - Vector2(0, h * room.vox.view_tan), r.size + Vector2(0, h * room.vox.view_tan))
+		if h >= 4.0 and h <= room.vaults.HIGH and (room.rows.is_empty() or room.rows.any(func(q): return q[0] == r)):
+			var up: float = h + (room.floor_rise(r.get_center()) if room.raised else 0.0)
+			var b := tr * Rect2(r.position - Vector2(0, up * room.vox.view_tan), r.size + Vector2(0, h * room.vox.view_tan))
 			print("LOW %s %d %d %d %d" % [str(stops[at]), b.position.x, b.position.y, b.size.x, b.size.y])
 
 func _process(_dt: float) -> bool:
 	frame += 1
 	# drawn only for the last frames before a picture: needs --fixed-fps
 	RenderingServer.render_loop_enabled = at >= 0 and since > 414
+	if frame == 1:                        # the HUD and its cards show themselves again every frame
+		RenderingServer.frame_pre_draw.connect(func(): if at >= 0 and at < stops.size() and since > 330 and str(stops[at]).split(":").size() > 3: _bare(root))
 	if frame < 40:
 		return false
 	since += 1
 	if at < 0 or since > 420:
 		if at >= 0:
 			_marks()
-			root.get_texture().get_image().save_png("%s/%s.png" % [out, str(stops[at]).replace(":", "_")])
+			root.get_texture().get_image().save_png("%s/%s.png" % [out, str(stops[at]).replace(":", "_").replace("/", "_")])
 		at += 1
 		since = 0
 		if at >= stops.size():

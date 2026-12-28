@@ -71,7 +71,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `dens` (the criminal bases from space) + `lair_decks` (aboard them: vats, stills, drying racks, the boss's table; the hall kit in rust and soot, `_den`) + `lair_yard` (Splitrock: half-cut ships, parts, paint bays, the mooring a job steals from) + `lair_club` (the Last Call: pool, chandelier, piano, the pit's gate, seats and blocks, the bank vault) + `back_room` (couch, speakers, mattress, burning drum) + `lair_kit` (what all of them are drawn with, in half-size blocks: quick Model, worn iron, chains, rivets, small letters)
 - `mother_decks` + `mother_hive` + `mother_cuts` (aboard them, in half-size blocks: Concord and Rustbanner furniture `vx_md_*`; the Vharr's `vx_hh_md_*`; the hull round the decks)
 - `deck_kit` (old coarse helpers the line and war raid kits still build on)
-- `low_cover` (sandbags, transit cases, timber and ore boxes low enough to vault; `site_furnish.gd low()` puts them in)
+- `low_cover` (sandbags, transit cases, timber and ore boxes, air ducts, benches, billets, ribs and tape dollies low enough to vault; `site_furnish.gd low()` puts them in)
 - `vault_rooms` (belt and its booths, rails, buffer, trench post, low desk, glass: the rooms you cross by vaulting)
 - `gates`
 - `shield_pylon`
@@ -690,6 +690,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - hive_look (Vharr places: which grown piece stands in for each hall piece, shop names, the one human shop, the Vharr trader)
 - ship_layout
 - site_layout + site_furnish
+- big_rows (low cover and doors to kick in for the big places: rooftops, after hours, prison ship, refinery, nest, drug jobs, casino heist, war bases, motherships)
 - site_art + dead_plans (mission sites drawn by hand: the kit, and the six deserted stations)
 - work_plans (three company facilities and three mining outposts drawn by hand)
 - derelict

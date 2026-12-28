@@ -11,7 +11,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_vault, test_no_way_round, test_tuck, test_low_sites, test_out_there, test_sorting_hall, test_tramway, test_trench_line, test_office_floor]
+	return [test_vault, test_no_way_round, test_tuck, test_low_sites, test_out_there, test_sorting_hall, test_tramway, test_trench_line, test_office_floor, test_big_places]
 
 func ok(c: bool, m: String):
 	t.ok(c, m)
@@ -357,3 +357,25 @@ func test_out_there():
 		g.ground.st().active = {}
 		g.scenes.exit({})
 	ok(found > 0, "cover out there has a height (%d, %d ways over)" % [found, can])
+
+## The big places (stations/big_rows.gd): low things to go over in each, doors
+## in the ones indoors, and nothing laid where people stand or work.
+func test_big_places():
+	var probe = load("res://src/tests/moves_probe.gd").new(g, t)
+	for q in [["foot/deep:hulk/riot", 14, true], ["foot/land:rooftop", 16, false], ["place/druglab:works", 9, true], ["war/concord", 7, true], ["war/vharr", 8, false]]:
+		t.fresh()
+		g.settings[g.devmode.KEY] = true
+		g.settings[g.saver.TEST] = true
+		probe.enter(g, q[0], 3, 77)
+		var s = g.scenes.mode_node
+		ok(s != null and s.get("rows") != null, "%s: you're in" % q[0])
+		if s == null:
+			continue
+		var low: Array = probe.low_things(s)
+		ok(low.size() >= int(q[1]), "%s: %d low things to go over" % [q[0], low.size()])
+		ok(s.doorways.list.is_empty() != bool(q[2]), "%s: %d doors" % [q[0], s.doorways.list.size()])
+		var laid: Array = s.rows.map(func(w): return w[0])
+		ok(not laid.any(func(w): return s.goals.any(func(o): return (w as Rect2).grow(20.0).has_point(o.p)) or s.enemies.any(func(e): return (w as Rect2).grow(5.0).has_point(e.p))), "%s: none of it in anybody's way" % q[0])
+		g.scenes.exit({})
+	g.settings[g.devmode.KEY] = false
+	g.settings[g.saver.TEST] = false

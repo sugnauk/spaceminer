@@ -20,6 +20,7 @@ extends RefCounted
 ##   blast(p, r)    explode(): they burst, but stun nobody
 ## It keeps dice of its own, so a site's guards and loot fall as they did.
 
+const BigRows := preload("res://src/stations/big_rows.gd")
 const Hits := preload("res://src/onfoot/hit_moves.gd")
 const T := 24.0                  # derelict.gd tile size
 const LOOK := {"derelict": "steel", "facility": "office", "topfloor": "office", "outpost": "hut"}
@@ -57,6 +58,8 @@ func _init(scene):
 	s = scene
 
 func applies() -> bool:
+	if str(BigRows.kit(s).get("door", "")) != "":
+		return true
 	return not s.ship_mode and not s.plan.is_empty() and LOOK.has(str(s.plan.get("theme", ""))) and not s.mission.has("deck") \
 		and str(s.get_script().resource_path).ends_with("/derelict.gd")
 
@@ -64,13 +67,18 @@ func setup():
 	list = []
 	if not applies():
 		return
-	look = str(LOOK[str(s.plan.theme)])
+	var big: String = str(BigRows.kit(s).get("door", ""))
+	look = big if big != "" else str(LOOK[str(s.plan.theme)])
 	var r := RandomNumberGenerator.new()
 	r.seed = int(s.mission.get("seed", 7)) ^ 0xd002
 	var locked := _locked()
 	var arena: bool = s.Duel.arena(s.mission) != Vector2i.ZERO
 	var found: Array = []
-	for i in range(s.rooms.size()):
+	for run in BigRows.door_runs(s) if not arena else []:
+		var d := _door(run, locked)
+		if not d.is_empty():
+			found.append(d)
+	for i in range(s.rooms.size() if big == "" else 0):
 		if i == s.start_room or bool(s.plan.rooms[i].big) or arena and i == s.goal_room:
 			continue
 		for run in _runs(s.SitePower._seal_tiles(s, i)):
@@ -271,6 +279,8 @@ func _people() -> Array:
 	var out: Array = s.enemies.filter(func(e): return not e.dead and str(e.get("role", "")) != "turret")
 	out.append_array(s.allies.filter(func(a): return not a.down))
 	out.append_array(s.hostages + s.bots)
+	if s.get("staff") != null:
+		out.append_array(s.staff)
 	for q in [s.crew, s.vip]:
 		if not q.is_empty():
 			out.append(q)

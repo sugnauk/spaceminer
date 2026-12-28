@@ -9,6 +9,11 @@ extends RefCounted
 ##   empty   rooms (where the map has any) with nothing low in them
 ##   doors   doors to kick in, and how many have somebody close behind them
 
+const BIG := ["foot/land:rooftop", "foot/land:afterhours", "foot/deep:hulk/riot", "foot/deep:refinery/meltdown", "foot/deep:nest/heart",
+	"place/drug_vault:shift", "place/burn_room:shift", "place/druglab:tunnels", "place/druglab:farm", "place/druglab:kitchen", "place/druglab:works",
+	"vault/front", "war/vharr", "war/concord", "war/rust", "heart/vharr", "heart/concord", "heart/rust"]
+const HEARTS := {"vharr": ["sixth_ship", "heart"], "concord": ["patient_light", "vault"], "rust": ["first_hands", "dock"]}
+
 var g
 var t
 
@@ -24,20 +29,49 @@ func _arg(k: String, or_else: String) -> String:
 
 func run():
 	var keys: Array = Array(_arg("at", "").split(",", false))
+	if keys == ["big"]:
+		keys = BIG
 	if keys.is_empty():
 		keys = g.devmode.jump.list("foot").map(func(q): return "foot/" + str(q[0]))
 	for k: String in keys:
 		t.fresh()
 		g.settings[g.devmode.KEY] = true
 		g.settings[g.saver.TEST] = true
-		seed(int(_arg("seed", "77")))
-		g.ground.rng.seed = int(_arg("seed", "77"))
-		g.devmode.jump.go({"cat": k.get_slice("/", 0), "key": k.substr(k.find("/") + 1), "tier": int(_arg("tier", "3")), "kit": "late"})
+		enter(g, k, int(_arg("tier", "3")), int(_arg("seed", "77")))
 		print("MAP %-28s %s" % [k, measure(g.scenes.mode_node) if g.scenes.in_mode() else "no scene"])
 		if g.scenes.in_mode():
 			if _arg("png", "") != "" and g.scenes.mode_node.get("vaults") != null:
 				draw(g.scenes.mode_node).save_png("%s/%s_%s.png" % [_arg("png", ""), k.replace("/", "_").replace(":", "_"), _arg("seed", "77")])
 			g.scenes.exit({})
+
+## To the place a key names: a jump of dev_jump.gd ("cat/key"), or one that has
+## none: war/<side> a war base, heart/<side> a mothership in the last battle,
+## vault/<way> the casino's staff floor. rows_shot.gd uses it too.
+static func enter(g, k: String, tier: int, n: int):
+	seed(n)
+	g.ground.rng.seed = n
+	var id := k.substr(k.find("/") + 1)
+	match k.get_slice("/", 0):
+		"war":
+			var m: Dictionary = g.mothers.by_id("base:" + id)
+			var o := {"id": n, "kind": "warbase", "mother": "base:" + id, "mname": str(m.name), "cname": "Listen", "text": "Listen", "tier": tier, "planet": int(m.wi), "faction": "concord" if id != "concord" else "vharr", "foe": id, "story": "none"}
+			g.ground.st().active = g.wjobs.contract(o, "listen", ["a", "b", "c"])
+			g.ground.st().active.seed = n
+			g.S.current = int(o.planet)
+			g.ground.board()
+		"heart":
+			g.wfinale.dev_start(HEARTS[id][0], "door")
+			g.ground.ensure_mode()
+			ResourceLoader.load_threaded_request(str(g.scenes.modes[HEARTS[id][1]].scene))
+			g.scenes._mount(HEARTS[id][1], {"mission": g.wfinale.mission(g.battle.cur)})
+		"vault":
+			g.S.current = g.casino.space.wi()
+			g.bigjob.st().merge({"stage": "go", "found": g.bigjob.WAYS.keys(), "way": id, "crew": [], "tier": 2, "bags": 4}, true)
+			g.ground.ensure_mode()
+			ResourceLoader.load_threaded_request(str(g.scenes.modes.casinovault.scene))
+			g.scenes._mount("casinovault", {"mission": g.bigjob.contract(), "way": id, "back": {}})
+		_:
+			g.devmode.jump.go({"cat": k.get_slice("/", 0), "key": id, "tier": tier, "kit": "late"})
 
 func low_things(s) -> Array:
 	var out: Array = []

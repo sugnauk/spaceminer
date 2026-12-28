@@ -48,6 +48,9 @@ func generate():
 	pass_ok = way == "shift"
 	lock_on = way == "dock"
 
+func low_kit() -> Dictionary:
+	return {"look": "store", "per": 90, "door": "steel"}
+
 func dock() -> Dictionary:
 	return way_out[1]
 
