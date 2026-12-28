@@ -59,9 +59,9 @@ func _initialize():
 				elif what == "slide":
 					q = Moves.slide(u, heft)
 				elif what == "kick":
-					q = Hits.kick(u)
+					q = Hits.kick(u, heft)
 				elif what == "tackle":
-					q = Hits.jolt(Moves.slide(0.42 + u), u, 1.0)
+					q = Hits.jolt(Moves.slide(0.42 + u, heft), u, 1.3 if a.size() > 6 and a[6] == "heavy" else 1.0, heft)
 				elif what.begins_with("load"):         # walking on all the while; the sixth is a quick one going home
 					q = Hits.load_up(Moves.walk(u * 30.0, true), u, 0.02 if k == 5 else -1.0)
 				elif k == 1:

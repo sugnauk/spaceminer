@@ -85,7 +85,7 @@ func play(how: String, at: float, dir: float, dt: float, aim := INF):
 			if flip:
 				q = Moves.mirror(q)
 		"kick":
-			q = Hits.kick(u)
+			q = Hits.kick(u, heft)
 		"wall":
 			q = Moves.wall(u)
 		_:
@@ -96,6 +96,13 @@ func play(how: String, at: float, dir: float, dt: float, aim := INF):
 			by += float(heft.over) * sin(PI * k) * k
 		q = Rig.mix(from, q, by)
 	now = q
+
+## In a kick: has the boot come down, this frame?
+func stamped(before: float) -> bool:
+	if kind != "kick" or before >= Hits.KICK_STEP or u < Hits.KICK_STEP:
+		return false
+	dip = 1.0 if float(heft.shake) > 0.0 else 0.0
+	return true
 
 ## In a run: has a foot landed since you last asked?
 func landed() -> bool:
@@ -140,7 +147,7 @@ func on() -> bool:
 func pose() -> Dictionary:
 	if now.is_empty():
 		return {}
-	var q := Hits.jolt(now, hit_t, hit_k) if hit_t < Hits.JOLT_T else now.duplicate()
+	var q := Hits.jolt(now, hit_t, hit_k, heft) if hit_t < Hits.jolt_t(heft) else now.duplicate()
 	q["ctip"] = float(q.get("ctip", 0.0)) + bank
 	q["tip"] = float(q.get("tip", 0.0)) + bank * 0.7
 	return Moves.turned(q, -clampf(twist, -TWIST, TWIST)) if absf(twist) > 0.01 else q

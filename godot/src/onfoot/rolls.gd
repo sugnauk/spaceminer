@@ -204,7 +204,10 @@ func animate(dt: float):
 	if busy():
 		motion.play("slide", maxf(through(), 0.14 if on else 0.0), pl.roll_dir.angle(), dt, face)
 	elif s.doorways.booting() >= 0.0:
+		var before: float = motion.u if motion.kind == "kick" else 1.0
 		motion.play("kick", s.doorways.booting(), float(pl.face), dt)
+		if motion.stamped(before):
+			s.acts.smoke(pl.p + Vector2.from_angle(float(pl.face)) * 9.0, s.ground_lift(pl.p) - 6.0, float(motion.heft.dust) + 0.1, true)
 	elif runs():
 		ran += minf(gone.length(), 12.0)
 		motion.play("run", ran, go, dt, float(pl.face))
