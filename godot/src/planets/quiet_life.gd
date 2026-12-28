@@ -29,7 +29,7 @@ const LAND := {
 	"beach": [["turtle", 3, 2], ["flamingo", 1, 6]], "oasis": [["flamingo", 1, 6], ["tortoise", 2, 1], ["monkey", 1, 3]],
 	"ironwood": [["pangolin", 3, 1], ["tortoise", 2, 1]], "ashland": [["pangolin", 3, 1]], "emberwood": [["pangolin", 2, 1], ["squirrel", 3, 1]],
 	"fungal": [["salamander", 4, 2], ["hedgehog", 1, 3]], "mire": [["salamander", 4, 2]], "crystal": [["salamander", 2, 2], ["pillbug", 3, 3]], "glowwild": [["salamander", 4, 2], ["pangolin", 1, 1]],
-	"snowfield": [["ibex", 2, 4]], "taiga": [["ibex", 1, 4], ["squirrel", 3, 1]], "tundra": [["ibex", 2, 4], ["hedgehog", 1, 2]],
+	"crags": [["ibex", 2, 4], ["tortoise", 1, 1]], "snowfield": [["ibex", 2, 4]], "taiga": [["ibex", 1, 4], ["squirrel", 3, 1]], "tundra": [["ibex", 2, 4], ["hedgehog", 1, 2]],
 	"barrens": [["pillbug", 4, 3]], "hollows": [["pillbug", 4, 3]]}
 const WAY := {"hedgehog": "curl", "pangolin": "curl", "pillbug": "curl", "tortoise": "curl", "squirrel": "climb", "monkey": "climb",
 	"otter": "swim", "duck": "swim", "capybara": "swim", "heron": "wade", "flamingo": "wade"}

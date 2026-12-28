@@ -73,7 +73,7 @@ const BOSSES := ["ivy", "dax", "tinman", "vesna", "king", "keeper", "malo", "val
 const BEDS := {"lounge": ["res://assets/music/theme_station.ogg", -3.5]}
 ## A calm loop for each family of biomes (biomes.gd LANDS).
 const LANDS := {
-	"green": ["meadow", "woodland", "savanna", "marsh", "beach", "jungle", "oasis"], "desert": ["desert", "badlands", "ironwood"],
+	"green": ["meadow", "woodland", "savanna", "marsh", "beach", "jungle", "oasis"], "desert": ["desert", "badlands", "ironwood", "crags"],
 	"fire": ["ashland", "emberwood", "fungal", "mire"], "ice": ["snowfield", "taiga", "tundra"], "glass": ["crystal", "glowwild"], "airless": ["barrens", "hollows"]}
 ## Whose job plays what: by contract type first, then by the kind of place
 ## (site_layout.gd themes, wilds.gd kinds). A safe chamber has no music.

@@ -6619,7 +6619,7 @@ func _place_music(sc, room):
 			if not seen.has(o.resource_path):
 				seen[o.resource_path] = true
 				size += FileAccess.get_file_as_bytes(o.resource_path).size()
-	ok(seen.size() == 7 * 3 + 3 + 12 + 6 + 8 + sc.BEDS.size(), "%d loops in all" % seen.size())
+	ok(seen.size() == 7 * 3 + 3 + 13 + 6 + 8 + sc.BEDS.size(), "%d loops in all" % seen.size())
 	ok(size < 25000000, "the music of missions, planets and cities stays under 25 MB (%d KB)" % (size / 1024))
 	# which piece a job gets, and when it swells
 	room.plan = {"theme": "facility"}
