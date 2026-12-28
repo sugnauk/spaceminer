@@ -357,7 +357,7 @@ const GOLD_BIG := 0.802      # the same for a giant's (gild): a red light inside
 const GLASS := 208.0 / 255.0         # green of a limb you see through (glass)
 const GOLD_LIMB := 205.0 / 255.0     # green of a limb that glows gold (flash is how strongly: over 0.8 it goes white)
 var gild := 0.0                      # every limb put while this is set glows this strongly: a part of a giant to shoot at
-var gild_cool := false               # that light is blue: for a beast on red ground
+var gild_deep := false               # that light is a deeper red, only between its plates: for a beast on red ground
 var starry := false           # put_limb(): the night sky shows through its NIGHT cells (shaders/starry.gdshader, laid over it in _flush())
 var glass := false            # put_limb() draws what you can see through, where its colours are not metal (a jellyfish)
 const GOLD_PUT := 251.0 / 255.0      # the same in put()'s tint: gold() below
@@ -372,7 +372,7 @@ func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scal
 	var big := gold <= 0.0 and gild > 0.0
 	if big:
 		gold = gild
-		livery = 2.0 / 255.0 if gild_cool else livery
+		livery = 2.0 / 255.0 if gild_deep else livery
 	var f := float(s.get("fine", 1.0))
 	var u := VOXEL * scale * f
 	var row := Limbs.keep(Vector3(float(s.w), float(s.h), float(s.depth)), way, pivot / f, (ground - at.z) / u, upto / f, bent, on)

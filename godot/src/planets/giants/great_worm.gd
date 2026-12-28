@@ -2377,19 +2377,17 @@ func marks() -> Array:
 		out.append({"p": tail.base, "to": tail.base + tail.d * 270.0, "r": 38.0, "k": (tail.t + float(tail.held)) / (float(tail.w) + float(tail.hold) + 0.16)})
 	return out
 
-## The light inside it at one length of it (-1: its head): it fades from one part to the next.
+## The light inside it at one length of it (-1: its head). Only every third length
+## of a part is lit, so it is a few separate sections and never a whole red worm.
 func _heart(i: int) -> float:
 	if i < 1:
 		return brain.glow(_piece(i))
-	var k := 0.0
-	for j in range(-3, 4):
-		k += brain.glow(_piece(clampi(i + j, 1, n_len - 1))) / 7.0
-	return k
+	return brain.glow(_piece(i)) if i % 3 == 0 else 0.0
 
 func draw(v):
-	v.gild_cool = true
+	v.gild_deep = true
 	_draw_all(v)
-	v.gild_cool = false
+	v.gild_deep = false
 
 func _draw_all(v):
 	# it goes into the sand at the rim on your side of it
