@@ -1,6 +1,6 @@
-"""The Kettle in Haven: the miners' things beside the canyon, and the lookout
-over it (godot/src/planets/kettle.gd). Units are the game's own 1.5. The canyon
-itself is canyon.py's.
+"""The Kettle in Haven: the miners' things beside the canyon
+(godot/src/planets/kettle.gd). Units are the game's own 1.5. The canyon itself
+is canyon.py's, the lookout over it lookout.py's.
 
     python3 kettle.py [name ...]     then import in Godot
 
@@ -9,8 +9,6 @@ itself is canyon.py's.
           block         the wedge under a parked cart's wheel
           kettle        the miners' stove, with a pot on it
           board         the board where they count the days
-  vx_kt_  floor_0 .. 3  the quarters of the lookout's round floor, clockwise from the south east
-          walk          the walkway to it
 """
 import math
 
@@ -25,24 +23,6 @@ def new(x, y, z, f=0.5):
     m.book = "span"
     m.soft = False
     return m
-
-
-def noise2(shape, scale, seed):
-    return noise3((shape[0], shape[1], 2), scale, seed)[:, :, 0]
-
-
-
-
-
-PERIOD = 192.0
-DROP = 86.0          # how far down a pier goes in its model
-NECK = 21.0          # half a pier
-
-
-
-
-
-
 
 
 def wheel(m, x, y, r=5.0):
@@ -170,40 +150,7 @@ def export(name, m):
     print(name, m.g.shape, "%.1f MB" % size, flush=True)
 
 
-def slabs(m, on, X, Y, Z, seed):
-    """Plain slabs laid in courses (the lookout's look is still to be agreed)."""
-    n = noise3(m.g.shape, 9, seed)
-    row = np.floor(Y / 9.0)
-    k = np.floor((X + (row % 2) * 8) / 16.0) * 7 + row * 3
-    m.fill(on, "mb_slab2")
-    for i, c in enumerate(("mb_slab1", "mb_slab3", "mb_slab4")):
-        m.fill(on & (k % 5 == i), c)
-    m.fill(on & (Z > 6.9) & ((Y % 9.0 < 0.7) | ((X + (row % 2) * 8) % 16.0 < 0.7)), "mb_joint")
-    m.fill(on & (Z > 6.9) & (n > 0.70), "mb_slab5")
-
-
-def floor(sx, sy):
-    m = new(160, 160, 10, 1.0)
-    X, Y, Z = m._grid()
-    x, y = X + 80 * sx, Y + 80 * sy
-    r = np.sqrt(x * x + y * y)
-    slabs(m, (r < 159.5) & (Z < 8), x + 200, y + 198, Z, 3)
-    m.fill((r > 151) & (r < 159.5) & (Z < 9), "mb_slab4")
-    return m
-
-
-def walk():
-    m = new(80, 50, 10)
-    X, Y, Z = m._grid()
-    on = np.broadcast_to(np.abs(Y) < 24.5, m.g.shape)
-    slabs(m, on & (Z < 8), X, Y, Z, 5)
-    m.fill(on & (np.abs(Y) > 21) & (Z < 9), "mb_slab4")
-    return m
-
-
-PARTS = {"mb_cart": lambda: cart(0), "mb_cart_1": lambda: cart(1), "mb_cart_full": lambda: cart(2), "mb_ore": ore, "mb_block": block, "mb_kettle": kettle, "mb_board": board,
-         "kt_walk": walk}
-PARTS.update({"kt_floor_%d" % k: (lambda k=k: floor(1 if k in (0, 3) else -1, 1 if k < 2 else -1)) for k in range(4)})
+PARTS = {"mb_cart": lambda: cart(0), "mb_cart_1": lambda: cart(1), "mb_cart_full": lambda: cart(2), "mb_ore": ore, "mb_block": block, "mb_kettle": kettle, "mb_board": board}
 
 if __name__ == "__main__":
     import sys

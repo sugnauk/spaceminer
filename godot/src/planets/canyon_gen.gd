@@ -83,7 +83,7 @@ static func _fence(m: Dictionary, rng: RandomNumberGenerator):
 		m.solids.append(Rect2(q[0], y1, T, a.end.y - y1))
 		for y in range(ARENA.position.y, ARENA.end.y, 2):
 			var p := Vector2(float(q[0]) + T * 0.5, (y + 1.0) * T)
-			if p.y + T * 0.7 < y0 or p.y - T * 0.7 > y1:
+			if (p.y + T * 0.7 < y0 or p.y - T * 0.7 > y1) and not (q[0] < a.position.x and absf(p.y - (y0 + y1) * 0.5) < T * 3.0):    # a pillar of the old gate stands there
 				Gen._prop(m, "vx_dk_fence_%d" % (rng.randi() % 2), p, PI * 0.5)
 	for x in range(ARENA.position.x, ARENA.end.x, 2):
 		for y in [a.position.y - T * 0.5, a.end.y + T * 0.5]:

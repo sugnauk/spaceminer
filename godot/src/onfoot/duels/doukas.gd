@@ -201,8 +201,8 @@ func setup() -> Vector2:
 	for f in [Vector2(-0.17, -0.14), Vector2(0.18, -0.12), Vector2(0.02, 0.18)]:
 		block(c + home_box.size * f, Vector2(66, 38), "vx_dk_heap_%d" % (k % 2), "vx_dk_heap_x", 0.0)
 		k += 1
-	for a in [0.62, 2.45, 3.80, 5.62] if out_r > 0.0 else []:
-		block(out_box.get_center() + Vector2.from_angle(a) * out_r * 0.70, Vector2(26, 20), "vx_dk_col", "vx_dk_col_x", 0.0)
+	for i in range(4 if out_r > 0.0 else 0):
+		block(out_box.get_center() + Vector2.from_angle([0.62, 2.45, 3.80, 5.62][i]) * out_r * 0.70, Vector2(28, 24), "vx_kt_col_%d" % i, "vx_kt_col_x", 0.0)
 	for t in pl.get("gate", []):
 		gate2.append(Rect2(Vector2(t) * s.T, Vector2(s.T, s.T)))
 	_bar(true)
@@ -306,6 +306,7 @@ func ready() -> bool:
 
 ## Out there already (tools/duel_shot.gd).
 func arrive():
+	jump_ = {}
 	path = []
 	d.box = out_box
 	d.at = out_box.get_center() + Vector2(-30, -60)

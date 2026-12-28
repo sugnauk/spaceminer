@@ -44,14 +44,14 @@ PLACES = {
     "kettle": dict(
         hole=[(30, 45), (27, 40), (27, 34), (32, 30), (40, 28), (48, 28.5), (56, 27.5), (63, 30), (68, 34), (69.5, 40), (66, 45), (66, 55), (68, 58), (73, 64),
               (79, 67), (87, 66), (92, 70), (95, 79), (96, 100), (-4, 100), (-4, 66), (8, 65), (17, 67), (25, 62), (28.5, 58), (30, 55)],
-        river=[(47.5, 34), (46, 42), (51, 50), (47, 58), (50, 68), (58, 78), (56, 88), (60, 100)],
+        river=[(47.5, 34), (41, 41), (37.5, 50), (40, 59), (49, 69), (58, 78), (56, 88), (60, 100)],
         falls=[(47.5, 28.5, 22, 13), (62.5, 31, 40, 5)],
-        towers=[(36.5, 41, 17, 190), (59, 40, 15, 165), (57.5, 61, 19, 200), (37, 66, 20, 170), (72, 77, 24, 215), (22, 80, 26, 205)], seed=5),
+        towers=[(33.5, 39, 12, 190), (60, 65, 14, 175), (35, 64, 17, 195), (72, 77, 20, 215), (22, 80, 22, 205)], stalk=(53.5, 48.5, 10), seed=5),
 }
 
-ROCK = ["#a4583c", "#b86a45", "#8f4a38", "#c98a5c", "#9c5440", "#7d4236", "#d6a878", "#b06243"]
+ROCK = ["#3f3a3b", "#625a58", "#786e69", "#8c8078", "#a3968a", "#bdb0a0", "#8d5a42", "#6b625c"]      # a crack, five greys, rust, loose
 TAL, GRASS, WATER, FALL, TRUNK, PINE, LAMP = 9, 12, 14, 17, 20, 21, 24
-COLS = ["#000000"] + ROCK + ["#8a6a58", "#a07a62", "#74584c", "#56693a", "#6b7a42", "#2f8f96", "#49aeb0", "#dcefee", "#93cfd8", "#cfe9ec", "#f2fafa", "#4a3426", "#35563a", "#456b42", "#2c4a34", "#ffbe5c"]
+COLS = ["#000000"] + ROCK + ["#6c625d", "#7f746c", "#5a5250", "#5a6440", "#747549", "#2f8f96", "#49aeb0", "#dcefee", "#93cfd8", "#cfe9ec", "#f2fafa", "#4a3426", "#35563a", "#456b42", "#2c4a34", "#ffbe5c"]
 PAL = np.array([[int(h[i:i + 2], 16) for i in (1, 3, 5)] for h in COLS], np.float32)
 
 
@@ -74,8 +74,8 @@ def fb(x, y, s):
 
 
 # how far the wall has come in, by how deep it is: cliff, ledge, cliff, ledge
-DEEP = np.array([0., 5., 62., 68., 128., 135., 196., 203., 246., 262.])
-COME = np.array([0., 3., 12., 40., 50., 82., 92., 122., 132., 165.])
+DEEP = np.array([0., 3., 30., 126., 138., 212., 232., 262.])
+COME = np.array([0., 5., 14., 56., 80., 114., 138., 165.])
 
 
 @nb.njit(cache=True)
@@ -87,52 +87,91 @@ def come(d):
     return COME[-1]
 
 
+@nb.njit(cache=True)
+def facet(u, v, su, sv, s):
+    """Which block of cracked rock this is: how far out its face stands here (it leans), how near its edge, its shade."""
+    a = u / su; b = v / sv; i = np.floor(a); j = np.floor(b)
+    d1 = 9.; d2 = 9.; bi = 0.; bj = 0.; bu = 0.; bv = 0.
+    for p in range(-1, 2):
+        for q in range(-1, 2):
+            cu = i + p + .15 + .7 * h2(i + p, j + q, s); cv = j + q + .15 + .7 * h2(i + p, j + q, s + 1.)
+            d = abs(a - cu) + abs(b - cv) * .9 + .35 * max(abs(a - cu), abs(b - cv))
+            if d < d1: d2 = d1; d1 = d; bi = i + p; bj = j + q; bu = cu; bv = cv
+            elif d < d2: d2 = d
+    return h2(bi, bj, s + 2) - .5 + (a - bu) * (h2(bi, bj, s + 3) - .5) * 1.5 + (b - bv) * (h2(bi, bj, s + 4) - .35) * 1.3, d2 - d1, h2(bi, bj, s + 5)
+
+
+@nb.njit(cache=True)
+def crag(u, z):
+    """A bare cliff, u along it and z up: how far it stands back here, and its colour. Blocks of three sizes, tilted."""
+    lean = u + z * .22
+    a, e1, c1 = facet(lean, z, 75., 105., 3.); b, e2, c2 = facet(lean, z, 29., 42., 13.); c, e3, c3 = facet(lean, z, 10.5, 13.5, 23.)
+    o = a * 46 + b * 20 + c * 5.5 + (3 if e1 < .05 else 0) + (2 if e2 < .07 else 0) + (.8 if e3 < .09 else 0)
+    m = 2 + min(4, max(0, int((c1 * .3 + c2 * .4 + c3 * .3 + (vn(u / 45., z / 35., 71) - .5) * .35 - .26) * 6.6)))
+    if vn(u / 7.5, z / 105., 77) > .80 and vn(u / 1.5, z / 9.5, 78) > .42: m = 7       # rust run down the face
+    if e1 < .05 or e2 < .045: m = 1
+    return o, m
+
+
+STALK = (np.array([0., 15., 45., 85., 145., 235.]), np.array([157., 150., 122., 100., 103., 131.]))      # how far out it reaches, by depth
+
+
 @nb.njit(parallel=True, cache=True)
-def carve(g, inside, out, bx, by, riv, tw, seed):
-    """g[x, y, z]: the rock, its ledges, the bed and the towers. z 0 is the bed."""
+def carve(g, inside, out, along, by, riv, tw, st, seed):
+    """g[x, y, z]: the rock, its ledges, the bed, the towers and what the lookout stands on. z 0 is the bed."""
     NX, NY, NZ = g.shape
-    band = np.array([1 + int(h2(float(b), 1., 4) * 8) for b in range(200)], np.uint8)
+    U = 6000
+    O = np.zeros((U, NZ), np.float32); M = np.zeros((U, NZ), np.uint8)
+    for u in nb.prange(U):
+        for z in range(NZ): O[u, z], M[u, z] = crag(float(u), float(z))
     for x in nb.prange(NX):
         for y in range(NY):
             i = inside[x, y]
+            A, e4, c4 = facet(x + y * .3, float(y), 22., 26., 61.); B, e5, c5 = facet(float(x), float(y), 8.5, 8.5, 67.)
+            flat = 1 if e4 < .06 else 2 + min(4, int((c4 * .55 + c5 * .45) * 5.4))
             if i <= 0.:
-                lip = 5. + fb(x / 14., y / 14., seed + 40) * 16.
+                lip = 9. + fb(x / 14., y / 14., seed + 40) * 30.
                 if out[x, y] < lip:                                        # bare rock along its edge
                     top = DEPTH - 1 - int(max(0., 3. - out[x, y] * .8))
-                    for z in range(top):
-                        g[x, y, z] = band[int((z + (vn(x / 60., y / 60., 5) - .5) * 26) / 7.)]
-                    g[x, y, top] = GRASS if fb(x / 9., y / 9., 71) > .56 and out[x, y] > 4 else band[(int(vn(x / 11., y / 11., 6) * 5) + 3)]
+                    for z in range(top): g[x, y, z] = M[int(along[x, y]) % U, z]
+                    g[x, y, top] = GRASS if fb(x / 9., y / 9., 71) > .62 and out[x, y] > 4 else flat
                 else:
                     g[x, y, DEPTH - 1] = 255                               # the game's own ground
-                    for z in range(DEPTH - 1): g[x, y, z] = band[z // 7]
+                    for z in range(DEPTH - 1): g[x, y, z] = M[int(along[x, y]) % U, z]
                 continue
-            a = float(bx[x, y]); b = float(by[x, y])                       # the nearest spot of the edge
-            gul = max(0., 1 - abs(fb(a / 95., b / 95., seed + 11) - .5) * 8)
-            big = (fb(a / 58. + 9., b / 58., seed + 3) - .5) * 80
-            fl = 5 + fb(x / 24., y / 24., 31) * 15
+            u = along[x, y]
+            k = int(u) % U
+            gul = max(0., 1 - abs(fb(u / 85., 2., seed + 11) - .5) * 7)
+            big = (fb(u / 58. + 9., 4., seed + 3) - .5) * 60
+            fl = 4 + fb(x / 20., y / 20., 31) * 9
             tal = TAL + int(vn(x / 7., y / 7., 2) * 2.99)
-            front = min(1., abs(y - b) / max(i, 2.)) ** 2                  # a wall seen edge on stays smooth, or it shows as a comb
+            bo, be, bc = facet(float(x), float(y), 15., 15., 91.)
+            if bc > .62 and be > .12: fl += 4 + bo * 13 + bc * 4; tal = 2 + int(bc * 4.9)      # boulders
+            front = min(1., abs(y - by[x, y]) / max(i, 2.)) ** 2           # a wall seen edge on stays smooth, or it shows as a comb
+            step = facet(u, 0., 65., 45., 41.)[0] * 55
             for z in range(DEPTH):
                 if z < fl:
                     g[x, y, z] = tal
                     continue
                 dn = DEPTH - z
-                led = (fb(a / 50., b / 50. + (z // 65) * 7., 17) - .5) * 34
-                k = min(1., dn / 60.)
-                bend = big * k + gul * 60 * k + (abs(vn((a + b) / 13., (a - b) / 13. + z / 110., 23) - .5) * 20 * k + (vn((a + b) / 6., z / 11., 7) - .5) * 7) * front
-                st = int((z + (vn(x / 90., y / 90., 5) - .5) * 30) / 7.)
-                bend += (h2(float(st), 0., 9) - .5) * 7
-                if i < come(dn + led * k) + bend: g[x, y, z] = band[st]
+                q = min(1., dn / 60.)
+                if i < come(dn + step * q) + big * q + gul * 34 * q - O[k, z] * (.12 + .88 * front) * min(1., .3 + dn / 30.): g[x, y, z] = M[k, z]
             for q in range(len(tw)):
                 tx, ty, tr, th = tw[q]
                 dr = np.hypot(x - tx, y - ty)
-                if dr > tr * 3: continue
-                an = np.arctan2(y - ty, x - tx)
+                if dr > tr * 3.4: continue
+                n = int((np.arctan2(y - ty, x - tx) + np.pi) * tr * 1.7 + q * 420) % U
                 for z in range(int(th)):
-                    st = int((z + q * 3) / 7.)
-                    R = tr * (1.9 - 1.05 * z / th) + (vn(an * 3 + q + 20, z / 34., 61) - .5) * tr * 1.0 + (h2(float(st), float(q), 3) - .5) * 6
-                    if z > th - 24: R += 6 * np.sin((z - th + 24) / 24 * 3.1)
-                    if dr < R: g[x, y, z] = band[(st + q * 5) % 40]
+                    R = tr * (1.75 - .95 * z / th) - O[n, z] * .42
+                    if z > th - 20: R -= (z - th + 20) * (.3 + .9 * h2(float(n // 15), float(q), 5))
+                    if dr < R: g[x, y, z] = M[n, z]
+            dr = np.hypot(x - st[0], y - st[1])
+            if dr < st[2] + 2:                                             # a stalk of rock, grown out of the cliff
+                n = int((np.arctan2(y - st[1], x - st[0]) + np.pi) * 107 + 450) % U
+                for z in range(4, DEPTH - 7):
+                    dn = float(DEPTH - z)
+                    R = np.interp(dn, STALK[0], STALK[1]) * st[2] / 160. - O[n, z] * min(1., .25 + dn / 40.) * .8
+                    if dr < min(R, st[2] - 2 - dn * .35 + max(0., dn - 85.) * .6): g[x, y, z] = M[n, z]
             if riv[x, y] < 1.:                                             # the river, and its banks cut down to it
                 wet = riv[x, y] + (vn(x / 9., y / 9., 14) - .5) * .5
                 if wet < .8:
@@ -148,13 +187,13 @@ def grow(g):
     for x in nb.prange(8, NX - 8):
         for y in range(8, NY - 8):
             n = fb(x / 24., y / 24., 41)
-            if n <= .40: continue
+            if n <= .60: continue
             for z in range(DEPTH - 3, 12, -1):
                 m = g[x, y, z]
                 if m == 0 or m == 255 or m >= WATER or g[x, y, z + 1] != 0: continue
                 if g[x - 5, y, z + 4] or g[x + 5, y, z + 4] or g[x, y - 5, z + 4] or g[x, y + 5, z + 4]: continue
                 for d in range(2 + int(max(0., vn(x / 3., y / 3., 9) - .6) * 18)):
-                    if g[x, y, z - d]: g[x, y, z - d] = GRASS if n < .55 else GRASS + 1
+                    if g[x, y, z - d]: g[x, y, z - d] = GRASS if n < .67 else GRASS + 1
 
 
 @nb.njit(cache=True)
@@ -279,7 +318,12 @@ def build(P, quick):
     riv = np.where(np.isfinite(d), d / wide[np.minimum(k, 400)], 9).reshape(NX, NY).astype(np.float32)
     g = np.zeros((NX, NY, DEPTH + HEAD), np.uint8)
     tw = np.array([(*to(q), q[2], q[3]) for q in P["towers"]])
-    carve(g, inside, out, bx, by, riv, tw, P["seed"])
+    rim = np.array([to(p) for p in P["hole"]]); rim = np.vstack([rim, rim[:1]])                     # how far along its edge the nearest spot of it is
+    far = np.append(0, np.cumsum(np.hypot(*np.diff(rim, axis=0).T))); on = np.arange(0, far[-1], 2.)
+    edge = np.stack([ndimage.gaussian_filter1d(np.interp(on, far, rim[:, i]), 14, mode="wrap") for i in (0, 1)], 1)
+    along = (cKDTree(edge).query(np.stack([xs.ravel(), ys.ravel()], 1))[1] * 2.).reshape(NX, NY).astype(np.float32)
+    st = np.array([*to(P["stalk"][:2]), P["stalk"][2] * TILE / VOX])
+    carve(g, inside, out, along, by, riv, tw, st, P["seed"])
     grow(g)
     for x, y, dn, w in P["falls"]:
         x, y = map(int, to((x, y)))
@@ -292,7 +336,7 @@ def build(P, quick):
         if not hole[x, y]: continue
         c = np.nonzero(g[x, y, 10:DEPTH])[0]
         z = 10 + int(c[-1]) if len(c) else 0
-        if z and int(g[x, y, z]) in (GRASS, GRASS + 1) and r.random() < .5: tree(g, x, y, z + 1, int(r.integers(15, 38)), i)
+        if z and int(g[x, y, z]) in (GRASS, GRASS + 1) and r.random() < .5: tree(g, x, y, z + 1, int(r.integers(11, 26)), i)
     return g, hole, y0
 
 

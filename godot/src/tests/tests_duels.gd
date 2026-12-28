@@ -1117,6 +1117,7 @@ func _doukas(n: int, mv: String, off: Vector2) -> float:
 	d.b.reset()
 	if n > 0:
 		d.b.turned(n)
+		room.solids.erase(d.b.hulk)             # the leap that takes him clear of the wreck is cut short here
 	if n == 2:
 		d.b.arrive()
 	d.scars = []

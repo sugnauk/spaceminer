@@ -12,7 +12,8 @@ extends RefCounted
 ##   after    the road is open: his two woolbacks pull their carts along it
 ##
 ## The lookout's floor is drawn on a layer of its own under everybody's shadow
-## (`deck`). Models: art/voxel/pipeline/kettle.py (carts, stove, board).
+## (`deck`), what stands on it with everything else (`look`). Models:
+## art/voxel/pipeline/kettle.py (carts, stove, board) and lookout.py.
 
 const Gen := preload("res://src/planets/surface_gen.gd")
 const Ground := preload("res://src/planets/canyon_gen.gd")
@@ -33,6 +34,13 @@ const CAMP := [["vx_wd_tent", 104.5, 44.4, 0.0, 1.25, [32, 14]], ["vx_wd_tent", 
 	["vx_dec_crates", 112.0, 48.2, 0.4, 1.0, [12, 8]], ["vx_int_clut_barrels", 101.6, 44.2, 0.0, 1.0, [11, 7]]]
 ## The carts in their row: model, where, turned
 const CARTS := [["cart_full", 98.6, 55.6, PI], ["cart_full", 102.4, 55.3, PI - 0.05], ["cart_full", 106.2, 55.7, PI + 0.04], ["cart_1", 114.2, 54.6, PI + 0.10], ["cart", 116.0, 50.4, PI - 0.55]]
+## The lookout, from its middle: the beacon and its foot, the length of column that fell, the pillars of the gate (tiles)
+const BEACON := Vector2(56, -222)
+const FOOT := Rect2(0, -300, 112, 132)
+const DRUM := Vector2(-72, -150)
+const GATE := {"vx_kt_gate_n": Vector2(68.4, 46.5), "vx_kt_gate_s": Vector2(68.4, 50.5)}
+const FIRES := [-1.05, 0.0, 0.95, 1.95, -2.62]          # where round the edge, from the south towards the east
+const BANNERS := [-2.32, -1.98, -1.62]
 const TEAM := {"from": 107.0, "to": 72.0, "y": 51.6, "pace": 42.0}       # their round along the road, once it is open
 const BOSS := {"name": "Hob Marrin", "job": "dockhand", "seed": 6120}
 const SAY := {
@@ -53,6 +61,7 @@ var g
 var rng := RandomNumberGenerator.new()
 var deck                         # the layer the lookout is drawn on
 var up := 0.0                    # how high it lies
+var look: Array = []             # what stands on it: {m, p, a, kind}
 var after := false               # he is dead, and the road is open
 var team := {}                   # his woolbacks and the cart they pull: {x, way, walk, wait}
 var folk: Array = []             # {who, p, home, face, walk, moving, goal, arms, doing, legs, chore, i, n, say, st}
@@ -94,6 +103,33 @@ func _stand():
 	for c in CARTS:
 		sc.covers.append(Rect2(at(c[1], c[2]) - Vector2(28, 13), Vector2(56, 26)))
 	sc.map.lamps.append(STOVE * T + Vector2(0, 14))
+	_lookout()
+
+func _thing(kind: String, model: String, p: Vector2, foot := Vector2.ZERO, a := 0.0):
+	look.append({"m": model, "p": p, "a": a, "kind": kind})
+	if foot != Vector2.ZERO:
+		sc.solids.append(Rect2(p - foot * 0.5, foot))
+
+func _lookout():
+	var c: Vector2 = sc.map.platform.c
+	var r: float = sc.map.platform.r
+	var way := func(t: float) -> Vector2: return Vector2(sin(t), cos(t))        # 0 is south, a quarter on is east
+	for i in range(44):
+		var w: Vector2 = way.call(i * TAU / 44.0)
+		var p: Vector2 = w * (r - 13.0)
+		if w.x > 0.96 or FOOT.grow(6.0).has_point(p) or i % 9 == 4:                  # the walkway, the beacon, a gap
+			continue
+		var fell := rng.randf() < 0.4
+		_thing("wall", ("vx_kt_low_%d" % int(fell)) if w.y > 0.2 else "vx_kt_par_%d" % (int(fell) * 2 + rng.randi() % 2), c + p, Vector2(24, 24), w.angle())
+	for t in FIRES:
+		_thing("fire", "vx_kt_basket", c + way.call(t) * (r - 34.0), Vector2(12, 12))
+	for t in BANNERS:
+		_thing("banner", "vx_kt_banner", c + way.call(t) * (r - 30.0), Vector2(8, 8))
+	_thing("drum", "vx_kt_drum", c + DRUM, Vector2(26, 26), 0.95)
+	_thing("beacon", "vx_kt_beacon", c + BEACON)
+	sc.solids.append(Rect2(c + FOOT.position, FOOT.size))
+	for k in GATE:
+		_thing("gate", k, GATE[k] * T, Vector2(30, 34))
 
 # --------------------------------------------------------------- the miners
 
@@ -241,6 +277,7 @@ func use(n: Dictionary):
 
 # ----------------------------------------------------------------- drawing
 
+const DEEP := 7.5                 # how thick its floor is
 const LIT := ["sun_dir", "sun_col", "sun_power", "amb_col", "fill_col", "rim_col", "rock_tint", "bands", "grain", "palette"]
 
 func _draw_deck(v):
@@ -249,15 +286,37 @@ func _draw_deck(v):
 		v.material.set_shader_parameter(k, sc.vox.material.get_shader_parameter(k))
 	var none := Color(0, 0, 0, 1)
 	var c: Vector2 = sc.map.platform.c
-	var r: float = sc.map.platform.r
-	if not sc.view_rect.grow(r + 80.0).has_point(c - Vector2(0, up * v.view_tan)):
+	if not _lookout_seen():
 		return
-	v.put("vx_kt_walk", at((Ground.ARENA.position.x - 4) + 0.5, float(Ground.OUT[1]) + 0.5), 0.0, 1.0, none, up - 12.0, 0.0)
-	for i in range(4):
-		v.put("vx_kt_floor_%d" % i, c + Vector2(r * 0.5, r * 0.5).rotated(i * PI * 0.5), 0.0, 1.0, none, up - 12.0, 1.0 + i)
+	v.put("vx_kt_walk", at((Ground.ARENA.position.x - 4) + 0.5, float(Ground.OUT[1]) + 0.5), 0.0, 1.0, none, up - DEEP, 0.0)
+	v.put("vx_kt_floor", c, 0.0, 1.0, none, up - DEEP, 1.0)
+
+func _lookout_seen() -> bool:
+	return sc.view_rect.grow(float(sc.map.platform.r) + 80.0).has_point(sc.map.platform.c - Vector2(0, up * sc.vox.view_tan))
+
+func _draw_lookout(v):
+	var none := Color(0, 0, 0, 1)
+	for x in look:
+		var p: Vector2 = x.p
+		var beat := int(sc.t * 8.0 + p.x)
+		match str(x.kind):
+			"banner":
+				v.put("vx_kt_banner_%d" % posmod(int(sc.t * 5.0 + p.x), 4), p, 0.0, 1.0, none, up, p.y)
+			"fire":
+				v.put(x.m, p, 0.0, 1.0, none, up, p.y)
+				v.put("vx_kt_flame_%d" % posmod(beat, 4), p, 0.0, 1.0, none, up + 17.0, p.y + 0.5)
+				v.add_light(p, up + 26.0, 130.0, AMBER, 0.85 + 0.12 * sin(sc.t * 9.0 + p.x))
+			"beacon":
+				v.put(x.m, p, 0.0, 1.0, none, up, p.y)
+				v.put("vx_kt_blaze_%d" % posmod(beat, 4), p - Vector2(0, 10.5), 0.0, 1.0, none, up + 130.0, p.y + 0.5)
+				v.add_light(p, up + 150.0, 260.0, AMBER, 1.0 + 0.10 * sin(sc.t * 7.0))
+			_:
+				v.put(x.m, p, x.a, 1.0, none, up, p.y)
 
 func draw(v):
 	var none := Color(0, 0, 0, 1)
+	if _lookout_seen():
+		_draw_lookout(v)
 	for x in CAMP:
 		var p := at(x[1], x[2])
 		if sc.visible_at(p, 110.0):
@@ -306,6 +365,11 @@ func _draw_team(v):
 		v.put("vx_dk_ram_%d" % posmod(int(float(team.walk) / 11.0) + i * 2, 4) if on else "vx_dk_ram", q, a, 1.0, none, gz, q.y)
 
 func shade():
+	for x in look if _lookout_seen() else []:
+		if x.kind == "gate":
+			sc._shadow(x.p, 30.0, 0.7)
+		elif x.kind != "beacon":
+			sc._shadow(x.p, 9.0 if x.kind in ["fire", "banner"] else 20.0, 0.6)
 	for a in folk:
 		if a.st != "in":
 			sc._shadow(a.p, 11.0, 0.6)

@@ -312,6 +312,7 @@ func _make(c: Vector2i) -> Dictionary:
 		mt.set_shader_parameter("tidy", load("res://src/planets/city_wear.gd").tidy(map, Rect2i(c * CHUNK, Vector2i(CHUNK, CHUNK))))
 		mt.set_shader_parameter("chunk", Vector2(c))
 	# v0.48: a ground style swaps the meadow materials for sand, ash or snow
+	mt.set_shader_parameter("crag", int(str(map.get("style", "")) == "crags"))
 	var swap: Dictionary = map.get("mat_swap", {})
 	for k in MAT:
 		mt.set_shader_parameter("m_" + str(k), int(MAT[str(swap.get(k, k))]))

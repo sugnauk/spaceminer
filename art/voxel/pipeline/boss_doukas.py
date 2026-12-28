@@ -395,44 +395,51 @@ def rein():
     return m
 
 
-def heap(k):
-    """Stone fallen on the road, high enough to stand behind."""
-    m = Model(48, 32, 26)
+def boulders(m, seed, rocks):
+    """Broken crags leaning on each other: flat faces, each its own grey, dark where two meet. rocks: x, y, radius, height."""
+    r = np.random.default_rng(seed)
     X, Y, Z = m._grid()
-    n = noise3(m.g.shape, 9, 40 + k) * 0.6 + noise3(m.g.shape, 4, 50 + k) * 0.4
-    h = (19 + 2 * k) * np.clip(1 - np.sqrt((X / 22.0) ** 2 + (Y / 14.0) ** 2) ** 2.4, 0, 1) + (n - 0.5) * 9
-    on = Z < h
-    m.fill(on, "rock1")
-    m.fill(on & (n > 0.56), "rock4")
-    m.fill(on & (n < 0.42), "rock2")
+    best = np.full(m.g.shape, 9.0)
+    for x, y, w, h in rocks:
+        far, face = np.zeros(m.g.shape), np.zeros(m.g.shape, int)
+        for i in range(11):
+            a = r.uniform(0, 6.28)
+            up = 1.0 if i == 0 else r.uniform(0.05, 0.75)
+            d = np.array([np.cos(a), np.sin(a), 0]) * np.sqrt(1 - up * up)
+            q = ((X - x) * d[0] + (Y - y) * d[1]) / (w * r.uniform(0.75, 1.0)) + Z * up / (h * (0.92 if i == 0 else r.uniform(0.8, 1.15)))
+            if i == 0:
+                q = q + (X - x) * r.uniform(-0.02, 0.02)
+            on = q > far
+            far[on], face[on] = np.broadcast_to(q, far.shape)[on], i
+        tone = np.array([V.M[n] for n in ("rock4", "rock1", "rock1", "rock4", "rock2")])[r.integers(0, 5, 11)]
+        tone[0] = V.M["rock4"]
+        on = (far < 1) & (Z > 0)
+        near = on & (far < best)
+        m.g[near] = tone[face][near]
+        m.g[on & (np.abs(far - best) < 0.05)] = V.M["rock3"]
+        best = np.minimum(best, np.where(on, far, 9.0))
+
+
+def heap(k):
+    """Rocks on the cliff top, high enough to stand behind."""
+    m = Model(48, 34, 28)
+    m.soft = False
+    boulders(m, 44 + k, (((-9, 1, 12, 21), (9, 2, 11, 16), (2, -7, 9, 11), (17, -6, 5, 6), (-18, -7, 5, 7)), ((8, 2, 12, 23), (-9, 1, 12, 15), (-3, -8, 8, 10), (18, -7, 5, 8), (-17, 6, 6, 9)))[k])
     return m
 
 
 def broken(w, d):
-    """What is left of cover once he has been through it."""
-    m = Model(w, d, 7)
-    X, Y, Z = m._grid()
-    n = noise3(m.g.shape, 5, 61)
-    on = Z < (n - 0.42) * 16 * np.clip(1.5 - np.sqrt((X / (w / 2)) ** 2 + (Y / (d / 2)) ** 2), 0, 1)
-    m.fill(on, "rock1")
-    m.fill(on & (n > 0.62), "rock4")
-    return m
-
-
-def col():
-    """A plain drum of stone (its look is still to be agreed)."""
-    m = Model(20, 20, 34)
-    X, Y, Z = m._grid()
-    r = np.sqrt(X * X + Y * Y)
-    m.fill((r < 9.4) & (Z < 3), "rock2")
-    m.fill((r < 7.6) & (Z < 33), "rock1")
-    m.fill((r < 7.6) & (Z < 33) & (Z % 10 < 0.8), "rock2")
+    """What is left of them once he has been through."""
+    m = Model(w, d, 9)
+    m.soft = False
+    r = np.random.default_rng(61)
+    boulders(m, 62, [(r.uniform(-0.38, 0.38) * w, r.uniform(-0.34, 0.34) * d, r.uniform(2, 4.5), r.uniform(2, 6)) for _i in range(14)])
     return m
 
 
 PARTS = {
     "fence_0": lambda: fence(0), "fence_1": lambda: fence(1), "gate": gate, "rein": rein, "heap_0": lambda: heap(0), "heap_1": lambda: heap(1),
-    "heap_x": lambda: broken(44, 28), "col": col, "col_x": lambda: broken(20, 18),
+    "heap_x": lambda: broken(44, 28),
     "torso": torso, "hips": hips, "head": head, "pad": pad, "arm": arm, "fore": fore, "fist": fist, "thigh": thigh, "shin": shin, "foot": foot,
     "cape_0": lambda: cape(0), "cape_1": lambda: cape(1), "cape_2": lambda: cape(2), "spear": spear, "bolt": lambda: spear(True), "shield": shield,
     "car": car, "wheel": wheel, "pole": pole, "ram": lambda: ram(""), "ram_0": lambda: ram("_w0"), "ram_1": lambda: ram("_w1"), "ram_2": lambda: ram("_w2"), "ram_3": lambda: ram("_w3"),
