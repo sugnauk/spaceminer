@@ -1094,7 +1094,7 @@ func _process(dt: float):
 		top = -INF
 	cam.y = clampf(cam.y, top, maxf(end_y() - hh + (95.0 if depth != null else 40.0), top))
 	world.scale = Vector2(zoom_now, zoom_now * sy)
-	world.position = (vs * 0.5 - cam * world.scale).round()
+	world.position = (vs * 0.5 - cam * world.scale + skid.motion.jolt(g)).round()
 	if fly != null and fly.shake > 0.0:
 		world.position += Vector2(sin(t * 53.0), cos(t * 47.0)) * 4.0 * fly.shake
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)

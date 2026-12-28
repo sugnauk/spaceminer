@@ -279,8 +279,8 @@ def cat(pose, build):
     m = Body(36, 18, 20)
     F, Lg, T = b["fat"], b["leg"], b["tail"]
     shut = pose in ("curl",)
-    if pose == "stand" or pose.startswith("walk"):
-        ph = None if pose == "stand" else int(pose[4:]) * TAU / 4
+    if pose in ("stand", "eat") or pose.startswith("walk"):
+        ph = int(pose[4:]) * TAU / 4 if pose.startswith("walk") else None
         z = 7.1 * Lg
         hip, mid, sh = (-4.4, 0, z + 0.1), (-0.3, 0, z - 0.25), (3.7, 0, z)
         m.limb(hip, mid, 2.0 * F, 1.95 * F, "body", (0.85, 0.5), 1.4)
@@ -301,6 +301,9 @@ def cat(pose, build):
                     m.limb(pts[-1], (pts[-1][0] + 0.8, y * 1.1, 0.55 + up), 0.6, 0.55, "sock", k=0.3)
         n0, hd = (3.9, 0, z + 0.5), (6.5, 0, z + 2.7)
         head = At(hd, 0.0, -0.05)
+        if pose == "eat":                              # its nose in the bowl
+            n0, hd = (4.3, 0, z - 0.6), (7.2, 0, 3.5)
+            head = At(hd, 0.0, -0.7)
         tl = [(-6.0 - 2.2 * math.sin(q * 2.1), (0.4 if ph is None else 0.5 * math.sin(ph)) * q * q * 1.6, z + 0.8 + 8.2 * q ** 1.25) for q in np.linspace(0, 1, 8)]
         tl[-1] = (tl[-1][0] + 0.7, tl[-1][1], tl[-1][2])
     elif pose in ("sit", "wash"):
@@ -627,6 +630,39 @@ def bed(kind, big):
     return m
 
 
+def bowl(full):
+    """What they eat out of, in the colour of their bed."""
+    m = V.Model(8, 8, 5)
+    X, Y, Z = m._grid()
+    far = np.hypot(X, Y)
+    wide = 2.7 + 0.35 * (Z < 0.6) - 0.12 * Z
+    m.fill((far < wide) & (Z < 1.9), "fabric_sage")
+    m.fill((far < wide) & (Z < 0.5), "olive")
+    m.fill((far < 1.8) & (Z > 0.9), 0)
+    m.fill((far < 2.0) & (far > 1.7) & (Z > 1.3) & (Z < 1.9), "steel2")
+    m.fill((far < 1.8) & (Z > 0.4) & (Z < 1.0), "steel2")
+    if full:
+        n = noise3(m.g.shape, 2, 3)
+        heap = (far < 1.8) & (Z > 0.9) & (Z < 2.1 - 0.25 * far)
+        m.fill(heap, "bark2")
+        m.fill(heap & (n > 0.55), "ochre2")
+    m.soft = False
+    m.extra["true_shade"] = True
+    return m
+
+
+def ball():
+    """A rubber ball, its seam worn pale."""
+    m = V.Model(5, 5, 5)
+    X, Y, Z = m._grid()
+    r = np.sqrt(X * X + Y * Y + (Z - 1.5) ** 2)
+    m.fill(r < 1.55, "war_red")
+    m.fill((r < 1.55) & (np.abs(X + Z - 1.5) < 0.4), "ivory2")
+    m.soft = False
+    m.extra["true_shade"] = True
+    return m
+
+
 BEDS = {"nest": "ab", "basket": "ab", "crate": "ab", "cot": "ab", "tree": "a"}      # a small, b large
 CLOTH = ("fabric_sage", "olive")                       # what a bed's colour takes the place of
 BED_COLOURS = {"sage": CLOTH, "rust": ("fabric_rust", "rusty"), "blue": ("blue2", "corv_navy"), "olive": ("olive", "olive2"), "oat": ("fabric_oat2", "ochre2"),
@@ -643,7 +679,7 @@ def block(build):
 
 # the endings pets.gd knows them by
 WALKS = {"": "stand", "_w0": "walk0", "_w1": "walk1", "_w2": "walk2", "_w3": "walk3"}
-CAT_POSES = {**WALKS, "_s": "sit", "_g": "wash", "_l": "loaf", "_z": "curl", "_t": "stretch"}
+CAT_POSES = {**WALKS, "_e": "eat", "_s": "sit", "_g": "wash", "_l": "loaf", "_z": "curl", "_t": "stretch"}
 DOG_POSES = {**WALKS, "_s": "sit", "_l": "lie", "_z": "curl", "_e": "nose"}
 
 
@@ -715,6 +751,9 @@ def main():
         for kind, sizes in BEDS.items():
             for q in sizes:
                 bed(kind, q == "b").export("vx_own_bed_%s_%s" % (kind, q), **kw)
+        for q in (0, 1):
+            bowl(q).export("vx_own_bowl_%d" % q, **kw)
+        ball().export("vx_own_ball", **kw)
 
 
 if __name__ == "__main__":

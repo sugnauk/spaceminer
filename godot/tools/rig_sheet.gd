@@ -1,7 +1,7 @@
 extends SceneTree
 ## Your joints (onfoot/rig.gd) moment by moment on a plain floor: a row a
 ## direction, a column a moment.
-##   godot --path godot -s res://tools/rig_sheet.gd -- out.png run|slide|kick|tackle|load|loadp|stand [armour set] [zoom] [pack] [one row]
+##   godot --path godot -s res://tools/rig_sheet.gd -- out.png run|slide|kick|tackle|load|loadp|stand [armour set] [zoom] [pack] [one row] [light|medium|heavy]
 
 const Voxel = preload("res://src/art/voxel.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
@@ -29,6 +29,7 @@ func _initialize():
 	elif what == "stand":
 		at = [0.0, 1.0]
 	var per = Personal.new(null)
+	var heft: Dictionary = Moves.Heft.KINDS[str(a[6])] if a.size() > 6 else Moves.Heft.MEDIUM
 	await process_frame
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	var bg := ColorRect.new()
@@ -54,9 +55,9 @@ func _initialize():
 				per.cloth = {}
 				var q := {}
 				if what == "run":
-					q = Moves.run(u, w[1] != "idle")
+					q = Moves.run(u, w[1] != "idle", heft)
 				elif what == "slide":
-					q = Moves.slide(u)
+					q = Moves.slide(u, heft)
 				elif what == "kick":
 					q = Hits.kick(u)
 				elif what == "tackle":

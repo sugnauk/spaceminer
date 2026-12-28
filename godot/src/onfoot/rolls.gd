@@ -152,8 +152,9 @@ func move(p: Vector2, dt: float) -> Vector2:
 	face = Gait.turn(face, s.aim.angle() if shooting() else s.player.roll_dir.angle(), dt, TURN)
 	s.player.face = face             # and that is how you come up
 	var was := p
-	p = s.move(p, s.player.roll_dir * speed() * dt, 7.0)
-	if going() and not on and p.distance_to(was) < speed() * dt * 0.2 and through() > 0.15 and motion.wall_t <= 0.0:
+	var far: float = speed() * dt
+	p = s.move(p, s.player.roll_dir * far, 7.0)
+	if going() and not on and p.distance_to(was) < far * 0.2 and through() > 0.15 and motion.wall_t <= 0.0:
 		motion.hit()                 # a wall: you are held there till it is over
 	over_t = float(s.t)
 	if going():
@@ -163,6 +164,9 @@ func move(p: Vector2, dt: float) -> Vector2:
 			s.acts.smoke(p + s.player.roll_dir * 9.0, s.ground_lift(p) - 5.0, 0.36, true)
 		s.player.roll = maxf(0.0, float(s.player.roll) - dt)
 		s.tackles.step(p)
+	if s.bot == null and (going() and p.distance_to(was) < far * 0.5 or not going() and not landed) and s.tuck.catch(p, s.player.roll_dir):
+		landed = true                # into cover (tuck.gd)
+		return s.player.p
 	if not going() and not landed:
 		_land(p)
 	return p
@@ -184,9 +188,17 @@ func animate(dt: float):
 	motion.walk = float(pl.walk)
 	motion.moving = bool(pl.moving)
 	motion.gun = s.slide_arms() != ""
+	motion.heft = Motion.Heft.KINDS[key_for(s.g.personal.suit_weight())]
 	glide.work(dt, s.loader.hands() if loads() else {})
 	var gone: Vector2 = pl.p - was_p if was_p != Vector2.INF else Vector2.ZERO
 	was_p = pl.p
+	var held: Dictionary = s.acts.held_joints()
+	if not held.is_empty():                # over something or in cover: the next move starts from there
+		motion.stop()
+		motion.kind = "held"
+		motion.now = held.duplicate()
+		motion.now.erase("one")
+		return
 	if gone.length() > 0.05 and gone.length() < 40.0:
 		go = gone.angle()
 	if busy():
@@ -194,18 +206,17 @@ func animate(dt: float):
 	elif s.doorways.booting() >= 0.0:
 		motion.play("kick", s.doorways.booting(), float(pl.face), dt)
 	elif runs():
-		var before := int(ran / Motion.Moves.RUN_STRIDE * 2.0)
 		ran += minf(gone.length(), 12.0)
 		motion.play("run", ran, go, dt, float(pl.face))
 		glide.carry(dt, false, float(pl.get("sights", 0.0)), true)
-		if int(ran / Motion.Moves.RUN_STRIDE * 2.0) != before:       # a foot lands
-			s.acts.smoke(pl.p - Vector2.from_angle(go) * 5.0, s.ground_lift(pl.p) - 6.0, 0.24, true)
+		if motion.landed():
+			s.acts.smoke(pl.p - Vector2.from_angle(go) * 5.0, s.ground_lift(pl.p) - 6.0, float(motion.heft.dust) + 0.02, true)
 	elif glides():
 		glide.carry(dt, bool(pl.get("stance", false)), float(pl.get("sights", 0.0)))
 		var a := float(pl.face)
 		if motion.kind != "glide":
 			glide.reset(pl.p, a)
-		glide.heft = motion.get("heft") if motion.get("heft") is Dictionary else {}
+		glide.heft = motion.heft
 		var fell: int = glide.fell
 		glide.step(pl.p, a, dt, clampf(s.g.personal.suit_weight() / 3.0, 0.0, 1.0))
 		if glide.fell != fell and float(glide.heft.get("dust", 0.0)) > 0.3:      # only the heavy raise any, walking

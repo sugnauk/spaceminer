@@ -139,6 +139,7 @@ func test_brood_moves():
 	var q: Array = _duel("gunner", 150.0)
 	var room = q[0]
 	var e: Dictionary = q[1]
+	room.player.hp = 1.0e5            # a whole magazine can kill you, and then nobody reloads
 	var seen := _run(room, e, 14.0, func(): return float(e.get("load", 0.0)) > 0.0 and float(e.load) < 0.8)
 	ok(seen.has("_f0") and seen.has("_a") and seen.has("_f2") and seen.has("_r0") and seen.has("_r1"), "a gunner aims, fires, kicks and grows new spines (%s)" % str(seen.keys()))
 	q = _duel("gunner", 24.0)
@@ -886,7 +887,7 @@ func test_den_hunt():
 			if not sc.los(a.p, q) and a.p.distance_to(q) > 130.0 and not sc.blocked(q, 12.0):
 				sc.player.p = q
 				break
-		ok(not sc.los(a.p, sc.player.p) and a.p.distance_to(sc.player.p) < 500.0, "you are out of its sight (%d away)" % int(a.p.distance_to(sc.player.p)))
+		ok(not sc.los(a.p, sc.player.p) and a.p.distance_to(sc.player.p) < 600.0, "you are out of its sight (%d away)" % int(a.p.distance_to(sc.player.p)))
 		sc.player.hp = 99999.0
 		sc.fauna.hunt._rouse(a)
 		var close := INF

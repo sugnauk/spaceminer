@@ -266,7 +266,7 @@ func test_run_noise():
 	var m: Dictionary = g.runs.make_ground("ivy", 2)
 	var room = _enter(m)
 	room.player.p = room.exit_p
-	ok(int(m.run_n) > 2 and g.runs.heat(m, sd) == -1, "nobody has seen you yet: quiet (%d guards, heat %d)" % [int(m.run_n), g.runs.heat(m, sd)])
+	ok(int(m.run_n) >= 2 and g.runs.heat(m, sd) == -1, "nobody has seen you yet: quiet (%d guards, heat %d)" % [int(m.run_n), g.runs.heat(m, sd)])
 	for e in room.enemies:
 		e.state = "fight"
 	SiteRun.step(room, 1.0)

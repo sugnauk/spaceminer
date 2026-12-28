@@ -1,0 +1,359 @@
+extends RefCounted
+## Vaulting and snapping to cover (onfoot/vault.gd, onfoot/tuck.gd).
+
+const Furnish := preload("res://src/stations/site_furnish.gd")
+
+var t
+var g
+
+func _init(tests):
+	t = tests
+	g = tests.g
+
+func suites() -> Array:
+	return [test_vault, test_no_way_round, test_tuck, test_low_sites, test_out_there, test_sorting_hall, test_tramway, test_trench_line, test_office_floor]
+
+func ok(c: bool, m: String):
+	t.ok(c, m)
+
+func _board(kind: String, seed_n: int):
+	var gr = g.ground
+	gr.st().active = {}
+	var m: Dictionary = gr.make_offer(false)
+	for k in ["run", "named", "mtwist"]:
+		m.erase(k)
+	m.merge({"type": kind, "foe": "guard", "tier": 2, "seed": seed_n, "wi": int(g.S.current)}, true)
+	gr.st().active = m
+	ok(gr.board(), "board a %s site" % kind)
+	var room = g.scenes.mode_node
+	for e in room.enemies:
+		e.p = Vector2(-900, -900)
+		e.stagger = 99.0
+	return room
+
+func _leave():
+	g.scenes.exit()
+
+## Bare floor all to itself: a square room far from everything.
+func _bare(room) -> Vector2:
+	var at := Vector2i(4, 4)
+	room.solids.clear()
+	room.covers.clear()
+	room.props.clear()
+	room.tiles.clear()
+	for y in range(20):
+		for x in range(20):
+			room.tiles[at + Vector2i(x, y)] = 1
+	return (Vector2(at) + Vector2(10, 10)) * room.T
+
+func _put(room, model: String, p: Vector2, sz: Vector2):
+	room.props.append([model, p, 0.0, room.RUST_SLOT, 0.0, p.y])
+	room.covers.append(Rect2(p - sz * 0.5, sz))
+
+## The first site of that kind, from seed_n on, that `has` what is looked for.
+func _find(kind: String, seed_n: int, has: Callable):
+	for k in range(6):
+		var room = _board(kind, seed_n + k * 13)
+		if has.call(room):
+			return room
+		_leave()
+	ok(false, "no %s site has it" % kind)
+	return null
+
+func test_vault():
+	var room = _board("vault", 77)
+	var mid := _bare(room)
+	var v = room.vaults
+	_put(room, "vx_int_low_facility_0", mid, Vector2(36, 15))
+	for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN, Vector2(1, 1).normalized()]:
+		var from: Vector2 = mid - d * 40.0
+		room.player.p = from
+		v.no.clear()
+		var o: Dictionary = v.ahead(from, d, 40.0)
+		ok(not o.is_empty(), "over it going %s" % d)
+		if o.is_empty():
+			continue
+		ok(not room.blocked(o.to, 7.0) and (o.to - mid).dot(d) > 0.0, "and down on the far side")
+	# the slide key right in front of it, then what you can't do on the way
+	room.player.p = mid + Vector2(0, 24)
+	v.no.clear()
+	ok(v.press(Vector2.UP) and v.going(), "the slide key takes you over")
+	room.player.ammo = 5
+	room.player.cool = 0.0
+	ok(not room.fire(), "no shots with a hand on it")
+	var hp: float = float(room.player.hp) + float(room.player.shield)
+	room.hurt_player(10.0, mid - Vector2(0, 200))
+	ok(float(room.player.hp) + float(room.player.shield) < hp, "and it is no dodge")
+	var high := 0.0
+	var over := true
+	var n := 0
+	while v.going() and n < 100:
+		room.player.p = v.move(0.02)
+		if v.going() and room.covers[0].grow(-4.0).has_point(room.player.p):
+			var j: Dictionary = v.joints()
+			var hips: float = v.lift() + float(j.hip.z) * 0.75
+			over = over and hips > v.top and v.lift() + minf(j.fl.z, j.fr.z) * 0.75 > v.top - 3.0
+			high = maxf(high, hips)
+		n += 1
+	ok(over and high < v.top + 5.0, "hips and boots just clear the top (hips %.1f over %.1f)" % [high, v.top])
+	ok(n * 0.02 <= v.T_MAX + 0.03 and room.player.p.y < mid.y and not room.blocked(room.player.p, 7.0), "down in %.2f s" % (n * 0.02))
+	# sprinting into it, and walking into it
+	room.player.p = mid + Vector2(0, 14)
+	room.player.sprint = false
+	ok(not v.run(Vector2.UP), "a walk stops at it")
+	room.player.sprint = true
+	ok(v.run(Vector2.UP), "a sprint goes over")
+	v.u = -1.0
+	room.player.roll_cd = 0.0
+	# what is too high, too deep, or has something behind it
+	for c in [["vx_int_cover_cases", Vector2(26, 20), "a stack of cases is too high"], ["vx_int_low_facility_0", Vector2(36, 80), "too deep"], ["", Vector2(36, 15), "a gate is no crate"]]:
+		room.covers.clear()
+		room.props.clear()
+		if c[0] == "":
+			room.covers.append(Rect2(mid - c[1] * 0.5, c[1]))
+		else:
+			_put(room, c[0], mid, c[1])
+		v.no.clear()
+		ok(v.ahead(mid + Vector2(0, c[1].y * 0.5 + 8.0), Vector2.UP, 26.0).is_empty(), c[2])
+	room.covers.clear()
+	_put(room, "vx_int_low_facility_0", mid, Vector2(36, 15))
+	room.solids.append(Rect2(mid + Vector2(-30, -24), Vector2(60, 12)))
+	v.no.clear()
+	ok(v.ahead(mid + Vector2(0, 16), Vector2.UP, 26.0).is_empty(), "no room to land")
+	_leave()
+
+## A vault never gets you anywhere you couldn't walk.
+func test_no_way_round():
+	var room = _board("vault", 77)
+	var mid := _bare(room)
+	var v = room.vaults
+	var wall := Rect2(Vector2(room.T * 3, mid.y - 7.5), Vector2(room.T * 22, 15))
+	_put(room, "vx_int_low_facility_0", wall.get_center(), wall.size)
+	ok(v.ahead(mid + Vector2(0, 16), Vector2.UP, 26.0).is_empty(), "shut off by it: no vault")
+	room.covers[0].size.x -= room.T * 4
+	v.no.clear()
+	room.props[0][1] = room.covers[0].get_center()
+	ok(not v.ahead(mid + Vector2(0, 16), Vector2.UP, 26.0).is_empty(), "with a way round there is one")
+	_leave()
+
+func test_tuck():
+	var room = _board("vault", 77)
+	var mid := _bare(room)
+	var k = room.tuck
+	_put(room, "vx_int_low_facility_0", mid, Vector2(36, 15))
+	room.player.since_hit = 0.0
+	room.player.last_shot = -99.0
+	room.player.aim = false
+	room.player.p = mid + Vector2(0, 40)
+	room.aim = Vector2.UP
+	room.rolls.begin(Vector2.UP)
+	var n := 0
+	while not k.on and n < 60:
+		room.player.roll_cd = maxf(0.0, float(room.player.roll_cd) - 0.02)
+		room.player.p = room.rolls.move(room.player.p, 0.02)
+		n += 1
+	ok(k.on and k.low and k.n == Vector2.UP, "a slide into it tucks you in behind")
+	ok(not room.rolls.busy(), "and is over")
+	var shot := func(from: Vector2) -> Dictionary: return {"p": from, "v": (room.player.p - from).normalized() * 900.0, "player": false, "col": Color.WHITE, "dmg": 10.0}
+	ok(k.stops(shot.call(room.player.p + Vector2(10, -20)), room.player.p), "it stops a shot from the far side")
+	ok(not k.stops(shot.call(room.player.p + Vector2(20, 2)), room.player.p), "not one from the flank")
+	room.player.aim = true
+	for i in range(20):
+		room.player.p = k.move(room.player.p, Vector2.ZERO, 0.02)
+	ok(k.out == 1.0 and not k.stops(shot.call(room.player.p + Vector2(10, -20)), room.player.p), "up to shoot, you can be hit")
+	room.player.aim = false
+	for i in range(20):
+		room.player.p = k.move(room.player.p, Vector2.ZERO, 0.02)
+	ok(k.out == 0.0 and k.on, "and down again")
+	for i in range(200):
+		room.player.p = k.move(room.player.p, Vector2.RIGHT, 0.02)
+	ok(k.on and room.player.p.x > mid.x + 8.0 and room.player.p.x < mid.x + 26.0, "along it, and no further than its end")
+	for i in range(12):
+		room.player.p = k.move(room.player.p, Vector2.DOWN, 0.02)
+	ok(not k.on, "the stick away from it gets you up")
+	# a wall, by its corner
+	room.covers.clear()
+	room.solids.append(Rect2(mid + Vector2(-80, -8), Vector2(100, 16)))
+	room.player.p = room.move(mid + Vector2(10, 18), Vector2.ZERO, 7.0)
+	ok(k.catch(room.player.p, Vector2.UP) and not k.low, "a wall")
+	room.player.aim = true
+	room.aim = Vector2(0.3, -1).normalized()
+	var home: Vector2 = k.home
+	for i in range(30):
+		room.player.p = k.move(room.player.p, Vector2.ZERO, 0.02)
+	ok(room.player.p.x > home.x + 8.0 and room.los(room.player.p, room.player.p + Vector2(0, -80)), "aiming steps you out round its corner")
+	room.player.aim = false
+	for i in range(30):
+		room.player.p = k.move(room.player.p, Vector2.ZERO, 0.02)
+	ok(room.player.p.distance_to(home) < 1.0, "and back")
+	room.player.ammo = 0
+	room.reload()
+	room.player.reload = float(room.stats().reload) * 0.5
+	ok(room.loader.shows() and room.acts.pose().begins_with("act:load") and not room.acts.joints(room.acts.pose()).is_empty(), "a magazine goes in while you are down (%s)" % room.acts.pose())
+	room.player.reload = 0.0
+	k.leave()
+	for e in room.enemies:
+		e.dead = true
+	room.player.since_hit = 99.0
+	ok(not k.catch(home, Vector2.UP), "nobody about: a slide is only a slide")
+	_leave()
+
+## The kinds of site with low things (site_furnish.gd LOW_IN) have enough in it, and every one can be gone over from
+## some side and never cuts a room off.
+func test_low_sites():
+	for kind in ["raid", "vault", "bounty", "clear", "defend"]:
+		var room = _board(kind, 4242)
+		var lows: Array = room.covers.filter(func(r): return room.vaults.tall(r) >= 4.0 and room.vaults.tall(r) <= room.vaults.HIGH)
+		lows = lows.filter(func(r): return not room.rides.tracks.any(func(t): return r.grow(20.0).intersects(Rect2(t.x0, t.y - 1.0, t.x1 - t.x0, 2.0))))   # carts and their stops: test_tramway
+		var can := 0
+		for q in lows:
+			room.vaults.no.clear()
+			for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+				var o: Dictionary = room.vaults.ahead((q as Rect2).get_center() - d * 30.0, d, 34.0)
+				if not o.is_empty():
+					can += 1
+					break
+		ok(lows.size() >= 6, "%s: %d low things" % [kind, lows.size()])
+		ok(can >= lows.size() * 0.8, "%s: %d of them to vault" % [kind, can])
+		for i in range(room.rooms.size()):
+			ok(not room.foot_path(room.exit_p, room.clear_spot(room.room_centre(i))).is_empty(), "%s: a way to room %d" % [kind, i])
+		_leave()
+
+# ------------------------------------------- rooms built round going over things
+
+func test_sorting_hall():
+	var plans = load("res://src/stations/work_plans.gd")
+	plans.only = "works"
+	var room = _board("vault", 88)
+	plans.only = ""
+	var r = room.rides
+	ok(r.belts.size() >= 2, "two lines (%d belts)" % r.belts.size())
+	var b: Dictionary = r.belts[0]
+	var x0: float = b.riders[1].rect.position.x
+	r.step(0.5)
+	ok(b.riders[1].rect.position.x > x0 and room.solids.has(b.riders[1].rect), "what is on a belt moves, and is what stops a shot")
+	r.use({"kind": "belts"})
+	x0 = b.riders[1].rect.position.x
+	r.step(0.5)
+	ok(is_equal_approx(b.riders[1].rect.position.x, x0), "the console stops them")
+	# over an empty stretch, between two of them
+	var from := Vector2((b.riders[0].rect.get_center().x + b.riders[1].rect.get_center().x) * 0.5, float(b.y) + 34.0)
+	room.solids = b.riders.map(func(q): return q.rect)
+	room.covers = room.covers.filter(func(q): return r.tall(q) >= 0.0)
+	room.props.clear()
+	ok(not room.vaults.ahead(from, Vector2.UP, 40.0).is_empty(), "and you go over one")
+	_leave()
+
+func test_tramway():
+	var room = _find("bounty", 77, func(s): return not s.rides.tracks.is_empty())
+	if room == null:
+		return
+	var r = room.rides
+	var tr: Dictionary = r.tracks[0]
+	ok(tr.carts.size() >= 2 and tr.carts.all(func(c): return room.covers.has(c.rect)), "carts on the rails, and they are cover")
+	ok(is_equal_approx(r.tall(tr.carts[0].rect), 18.8), "one is low enough to go over")
+	var x0: float = tr.carts[0].x
+	for k in range(120):
+		r.step(1.0 / 30.0)
+	ok(tr.carts[0].x != x0, "the first one rolls by itself")
+	var on_it: Array = (room.solids + room.covers).filter(func(q): return q.intersects(Rect2(tr.x0, tr.y - 7.0, tr.x1 - tr.x0, 14.0)) and not tr.carts.any(func(c): return c.rect == q))
+	ok(on_it.is_empty(), "nothing else stands on the rails (%s)" % [on_it])
+	# shoved at somebody on the rails
+	tr.carts = [tr.carts[1]]
+	var c: Dictionary = tr.carts[0]
+	c.auto = false
+	c.v = 0.0
+	c.x = tr.x0
+	r._put(room.covers, c, r._at(tr, c.x))
+	room.player.p = Vector2(tr.x0 - 30.0, tr.y)
+	var e = room.enemies.filter(func(q): return not q.boss and not room.flies(q))[0]
+	e.p = Vector2(float(tr.x0) + 70.0, tr.y)
+	var hp: float = e.hp
+	r.shove(tr, c)
+	for k in range(30):
+		r.step(1.0 / 30.0)
+	ok(r.bowled == 1 and e.hp < hp, "it bowls him over, once")
+	for k in range(200):
+		r.step(1.0 / 30.0)
+	ok(c.v == 0.0 and c.x <= tr.x1 and c.x >= tr.x0, "and stops on its track")
+	# tucked in behind the one that rolls you go with it
+	c.x = lerpf(tr.x0, tr.x1, 0.3)
+	r._put(room.covers, c, r._at(tr, c.x))
+	room.solids.clear()
+	room.player.p = Vector2(c.x, float(tr.y) + 14.0)
+	room.tuck.on = true
+	c.v = 40.0
+	var was: float = room.player.p.x
+	r.step(0.1)
+	ok(room.player.p.x > was, "you go along behind it")
+	_leave()
+
+func test_trench_line():
+	var n := 0
+	for k in range(4):
+		var room = _board("raid", 40 + k * 17)
+		for i in range(room.rooms.size()):
+			if room.site_kind(i) != "field":
+				continue
+			n += 1
+			var box := Rect2(Vector2(room.rooms[i].position) * room.T, Vector2(room.rooms[i].size) * room.T)
+			var low: Array = room.covers.filter(func(c): return box.encloses(c) and c.size == Furnish.LOW[0])
+			ok(low.size() >= 5, "rows of sandbags (%d)" % low.size())
+			ok(room.bunker.guns.any(func(q): return is_equal_approx(q.rest, PI * 0.5) and q.name == "Gun nest" and int(q.room) == i), "with a gun at the far end")
+			ok(room.path_to(room.exit_p, room.room_centre(room.goal_room)).size() > 1 or not room.bunker.locks.is_empty(), "and the way up is open")
+		_leave()
+	ok(n >= 3, "nearly every bunker has the ground for it (%d of 4)" % n)
+
+func test_office_floor():
+	var room = _find("vault", 77, func(s): return s.glass.panes.size() > 0)
+	if room == null:
+		return
+	var q: Dictionary = room.glass.panes[0]
+	var p: Vector2 = q.p
+	var desk := Rect2(p - Furnish.DESK * 0.5, Furnish.DESK)
+	ok(room.covers.has(desk), "it stands on a desk")
+	ok(room.vaults.tall(desk) > room.vaults.HIGH, "nobody goes over glass (%s)" % room.vaults.tall(desk))
+	ok(room.glass.stops({"p": p - Vector2(0, 20), "v": Vector2(0, 300)}, p + Vector2(0, 20)), "a pane stops one shot")
+	ok(not room.glass.stops({"p": p - Vector2(0, 20), "v": Vector2(0, 300)}, p + Vector2(0, 20)), "and not the next")
+	ok(room.vaults.tall(desk) <= room.vaults.HIGH, "then the desk is low enough")
+	_leave()
+
+## On a planet things are written down another way (planets/surface.gd props).
+func test_out_there():
+	g.S.worlds[0].warships = []
+	var found := 0
+	var can := 0
+	for at in ["camp", "crash"]:
+		var st = null
+		for si in range(g.db.systems.size()):
+			for q in g.sites.sites_in_system(si):
+				if st == null and str(q.kind) == at and str(q.foe) in ["bandit", "rust", "wrecker"]:
+					st = q
+		if st == null:
+			continue
+		var wi: int = g.sites.planet_of(st)
+		g.S.current = wi
+		g.ground.st().active = {"id": "gv", "type": "clear", "illegal": false, "foe": str(st.foe), "tier": 2, "wi": wi, "reward": 1000, "seed": 900 + wi,
+			"site": str(st.name), "site_key": str(st.key), "name": "A test", "desc": "", "boss": "Somebody"}
+		g.sites.enter(str(st.key), 0, {})
+		var room = g.sites.scene()
+		room.set_process(false)
+		var v = room.vaults
+		found += room.covers.filter(func(c): return v.tall(c) > 0.0).size()
+		for c: Rect2 in room.covers:
+			v.no.clear()
+			for d in [Vector2.RIGHT, Vector2.DOWN]:
+				if v.tall(c) <= v.HIGH and not v.ahead(c.get_center() - d * ((c.size.x if d.x > 0.0 else c.size.y) * 0.5 + 12.0), d, 14.0).is_empty():
+					can += 1
+		# one put down where you stand
+		var mid: Vector2 = room.player.p
+		room.solids.clear()
+		room.covers = [Rect2(mid - Vector2(18, 7.5), Vector2(36, 15))]
+		room.props = [["vx_int_low_facility_0", mid, 0.0, 1.0, 0, Vector2(36, 15)]]
+		room.player.p = mid + Vector2(0, 24)
+		v.no.clear()
+		ok(is_equal_approx(v.tall(room.covers[0]), 11.25), "%s: how high it is (%s)" % [at, v.tall(room.covers[0])])
+		ok(v.press(Vector2.UP) or v.press(Vector2.DOWN), "%s: over a low crate" % at)
+		g.ground.st().active = {}
+		g.scenes.exit({})
+	ok(found > 0, "cover out there has a height (%d, %d ways over)" % [found, can])

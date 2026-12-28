@@ -25,7 +25,7 @@ const SOFT := ["fl_c_", "fl_fern", "fl_tallgrass", "fl_reeds", "fl_bloom", "ob_g
 const LOW := ["int_crate", "int_counter", "int_bench", "int_fuel_cart", "at_planter", "at_dining", "decor_table", "decor_bench", "decor_sofa",
 	"ld_luggage", "sc_war_bench", "sc_opt_table", "fs_produce", "decor_bed", "sc_tid_bunk", "sc_umb_bunk",
 	"refinery_conveyor", "ob_belt", "wd_belt", "gh_ore", "ch_bench", "ph_desk", "fl_pond", "sm_bed",
-	"int_bunk", "int_table", "bh_herbs", "int_planter", "at_workbench", "pr_rock_low", "wo_dig_pit"]
+	"int_bunk", "int_table", "int_low_", "bh_herbs", "int_planter", "at_workbench", "pr_rock_low", "wo_dig_pit"]
 ## A trunk or a post under a wide top.
 const POST := ["fl_broad", "fl_willow", "fl_birch", "fl_dead", "fl_jungle", "fl_palm", "fl_bamboo", "at_tree", "ob_lamppost", "rn_lamp", "ter_tree"]
 ## Big and round: no invisible corners.
@@ -40,6 +40,8 @@ var out: Array = []        # adrift outside: [model, x, y, angle]
 var pools: Array = []      # [x, y, colour, strength, radius in tiles]
 var open: Array = []       # rects torn open to space: no walls, no hull
 var breaches: Array = []
+var belts: Array = []      # belts that run: [x0, x1, y, what rides on it [[model, scale]...]] (site_rides.gd)
+var desk := Vector2.INF    # and the console that stops them
 var hall := "vx_int_floor_walk"
 var back := "vx_int_hull_ew"
 var tint := Color("#5a4a40")
@@ -111,6 +113,9 @@ func way(pts: Array, wide: int, f := ""):
 func p(n: String, x: float, y: float, a := 0.0, sc := 1.0, lift := 0.0, o := 0.0):
 	pcs.append(["vx_" + n, x, y, deg_to_rad(a), sc, lift, o])
 
+func run(x0: float, x1: float, y: float, models: Array):
+	belts.append([x0, x1, y, models])
+
 func light(x: float, y: float, c: Color, k := 0.9, r := 4.5):
 	pools.append([x, y, c, k, r])
 
@@ -154,6 +159,8 @@ func crop(r: Rect2i, g: int):
 	for q in pools:
 		q[0] += by.x
 		q[1] += by.y
+	belts = belts.filter(func(q): return box.has_point(Vector2(q[0], q[2])) and box.has_point(Vector2(q[1], q[2])))
+	_move_belts(by)
 	breaches = breaches.filter(func(q): return box.has_point(q)).map(func(q): return q + Vector2(by))
 	open = open.map(func(q): return Rect2(q.position + Vector2(by), q.size))
 	size = r.size
@@ -257,7 +264,15 @@ func annexed(b: Dictionary, by: Vector2i) -> Dictionary:
 	pcs = pcs.filter(func(q): return _has(q[0], SOFT) or not lane.has_point(Vector2(q[1], q[2])))
 	return plan(str(b.theme), int(b.tier))
 
+func _move_belts(by: Vector2i):
+	for q in belts:
+		q[0] += by.x
+		q[1] += by.x
+		q[2] += by.y
+	desk += Vector2(by)
+
 func _shift(by: Vector2i):
+	_move_belts(by)
 	for l: Dictionary in [fl, body]:
 		var moved := {}
 		for q in l:
@@ -309,6 +324,10 @@ func furnish(d):
 			d.solids.append(box)
 	for q in out:
 		d.props.append([q[0], Vector2(q[1], q[2]) * T, q[3], 0, 2.0, float(q[2]) * T, 1.0, 160.0])
+	for q in belts:
+		d.rides.belt(q[0], q[1], q[2], q[3])
+	if not belts.is_empty():
+		d.rides.desk = desk * T
 	for l in pools:
 		d.lamps.append(Vector2(l[0], l[1]) * T)
 	_shut(d)

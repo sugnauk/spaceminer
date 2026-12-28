@@ -109,6 +109,8 @@ func servers():
 		for yy in range(top + 3, 30, 5): light(xs[i] + 4.5, yy, L.CYAN, 0.75, 4.2)
 	# doors through between the pairs
 	way([Vector2(25.5, 20), Vector2(28.5, 20)], 3); way([Vector2(47.5, 24), Vector2(50.5, 24)], 3)
+	# a second way into each: round behind whoever holds the first
+	way([Vector2(36.5, 22), Vector2(39.5, 22)], 3)
 	# the cold gallery that runs behind all of them
 	way([Vector2(8, 5.5), Vector2(60, 5.5)], 5, "vx_int_floor_grate")
 	mark(20, 3, 30, 5, "engine")
@@ -135,6 +137,8 @@ func servers():
 	# the night crew: a kitchen, a couch, two bunks
 	var br := room(26, 39, 14, 9, "mess", "vx_sc_hlx_floor", 0)
 	way([Vector2(33, 35), Vector2(33, 40)], 3)
+	# a second way into each: round behind whoever holds the first
+	way([Vector2(19.5, 44), Vector2(26.5, 44)], 3)
 	p("at_kitchen", 29.2, 40.3); p("int_vending", 37.4, 40.2); p("int_vending", 38.6, 40.2); p("at_dining", 36.4, 44.6); p("decor_sofa", 28.6, 46.4)
 	p("at_media", 28.6, 43.8); p("at_plant", 39.2, 47)
 	light(30, 43, L.WARM, 1.0, 4.5); light(36.4, 44, L.WARM, 0.9, 4.0)
@@ -160,10 +164,9 @@ func works():
 	# two lines: frames come in on the left and leave as finished loaders
 	for ln in range(2):
 		var y: float = [19.6, 30.2][ln]
-		for k in range(27):
-			p("refinery_conveyor_%d" % (k % 4), 10 + k, y); p("refinery_conveyor_%d" % (k % 4), 40 + k, y)
-		for k in range(4): p("fs_frame" if k == 0 else "int_loader_bot", 13 + k * 7.0, y - 0.1, 0, [0.7, 1.4, 1.5, 1.6][k], 5.0, 8.0)
-		for k in range(4): p("int_loader_bot", 43 + k * 7.0, y - 0.1, 0, 1.6, 5.0, 8.0)
+		run(10, 34, y, [["vx_fs_frame", 0.42], ["vx_int_loader_bot", 1.4], ["vx_int_loader_bot", 1.5]])
+		run(43, 67, y, [["vx_int_loader_bot", 1.6]])
+	p("rn_console", 30.4, 25.0); desk = Vector2(30.4, 25.0)
 	for x in [16, 24, 46, 54]:
 		p("sm_claw", x, 18.0, 0, 1.0); p("fs_welder", x + 3.4, 21.8)
 	for x in [18, 50]:
@@ -192,6 +195,9 @@ func works():
 	var bs := room(58, 2, 16, 8, "office", "vx_rf_parquet", 2)
 	for x in [14.5, 32, 49]: way([Vector2(x, 10), Vector2(x, 15)], 3)
 	way([Vector2(54, 7), Vector2(59, 7)], 3)
+	# a second way into each: round behind whoever holds the first
+	way([Vector2(20.5, 7), Vector2(24.5, 7)], 2)
+	way([Vector2(39.5, 7), Vector2(43.5, 7)], 2)
 	for x in [11.4, 17.6]:
 		p("ph_desk", x, 6.6); p("sc_atl_seat", x, 8.0)
 	p("int_locker", 9.4, 3.8); p("int_plant", 20, 3.8); light(14, 6, L.SOFT, 0.9, 5.0)
@@ -280,6 +286,8 @@ func campus():
 	way([Vector2(27, 45), Vector2(31, 38)], 3)
 	p("ph_screens", 25.4, 44.8); p("rn_console", 25.4, 47.6); p("int_weapon_wall", 29.4, 44.6); light(25, 47, L.CYAN, 0.9, 4.5)
 	var lob := room(38, 47, 14, 9, "lobby", "vx_int_floor_plaza", 2)
+	# a second way into each: round behind whoever holds the first
+	way([Vector2(30.5, 49.5), Vector2(38.5, 49.5)], 3)
 	way([Vector2(45, 48), Vector2(45, 40)], 5)
 	p("int_counter", 45, 49.6); p("int_planter_big", 40.6, 49.4); p("int_planter_big", 49.6, 49.4); light(45, 51, L.SOFT, 1.0, 5.5)
 	_place(68 if small else 88, 58, lob, goal_)
@@ -328,6 +336,9 @@ func pit():
 	var h4 := room(76, 32, 11, 9, "store", "vx_int_bay_floor", 0)
 	way([Vector2(16, 12), Vector2(24, 18)], 3); way([Vector2(31, 6), Vector2(33, 12)], 3); way([Vector2(13, 36), Vector2(21, 33)], 3)
 	way([Vector2(77, 36), Vector2(72, 32)], 3)
+	# a second way into each: round behind whoever holds the first
+	way([Vector2(9, 15.5), Vector2(9, 33.5)], 3)
+	way([Vector2(81, 15.5), Vector2(81, 32.5)], 3)
 	for k in range(4): p("int_bunk", 7.4 + k * 1.8, 10.0)
 	p("int_locker", 15.6, 8.9); p("int_table", 10, 14); light(12, 12, L.WARM, 1.0, 4.5)
 	p("int_galley", 27, 2.1); p("decor_table_long", 28, 5.6); p("decor_table_long", 32.4, 5.6); p("fs_hearth", 35, 3); light(30, 4, L.WARM, 1.0, 5.0)
@@ -370,6 +381,9 @@ func rails():
 	var a2 := room(48, 6, 16, 11, "store", "vx_int_bay_floor", 0)
 	var a3 := room(68, 10, 11, 7, "mess", "vx_sd_floor_timber", 0)
 	for x in [39, 56, 73.5]: way([Vector2(x, 16), Vector2(x, 21)], 3)
+	# a second way into each: round behind whoever holds the first
+	way([Vector2(44.5, 13), Vector2(48.5, 13)], 3)
+	way([Vector2(63.5, 11), Vector2(68.5, 11)], 2)
 	for k in range(4): p("int_bunk", 34.4 + k * 1.8, 11.0)
 	p("int_locker", 43.4, 9.9); p("int_table", 40, 14.6); light(39, 13, L.WARM, 1.0, 5.0)
 	for k in range(2):
@@ -380,6 +394,8 @@ func rails():
 	var s1 := room(20, 37, 11, 8, "office", "vx_sd_floor_timber", 0)
 	var s2 := room(36, 37, 21, 10, "engine", "vx_int_bay_floor", 0)
 	way([Vector2(25.5, 33), Vector2(25.5, 38)], 3); way([Vector2(46, 33), Vector2(46, 38)], 5)
+	# a second way into each: round behind whoever holds the first
+	way([Vector2(30.5, 42), Vector2(36.5, 42)], 3)
 	p("ph_desk", 25, 40.4); p("at_bookshelf", 22, 38); p("rf_safe", 28.4, 38.2); light(25, 41, L.WARM, 1.0, 4.5)
 	p("wm_crawler_1_p0", 46, 42.6); p("fs_lathe", 39, 38.4); p("fs_anvil", 39, 44); p("at_tool_cart", 53, 39.4); p("rn_rack", 53.4, 45.4)
 	light(46, 41, L.WHITE, 1.0, 7.0)
@@ -426,6 +442,9 @@ func cut():
 	var h5 := room(50, 4, 12, 8, "office", "vx_sd_floor_timber", 0)
 	way([Vector2(18, 31), Vector2(20, 36)], 3); way([Vector2(37, 46), Vector2(36, 41)], 3); way([Vector2(37, 24), Vector2(42, 30)], 3)
 	way([Vector2(62, 32), Vector2(61, 24)], 3); way([Vector2(56, 11), Vector2(58, 18)], 3)
+	# a second way into each: round behind whoever holds the first
+	way([Vector2(23.5, 27), Vector2(27, 27), Vector2(27, 23), Vector2(30.5, 23)], 3)
+	way([Vector2(42.5, 20), Vector2(46, 20), Vector2(46, 8), Vector2(50.5, 8)], 3)
 	for k in range(4): p("int_bunk", 13.4 + k * 1.8, 26.0)
 	p("int_locker", 22.4, 24.9); light(18, 28, L.WARM, 1.0, 4.5)
 	p("int_galley", 34, 46.1); p("int_table", 34, 50); p("int_table", 39.4, 50); light(37, 49, L.WARM, 1.0, 4.5)

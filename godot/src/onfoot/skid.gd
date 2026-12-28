@@ -12,6 +12,7 @@ extends RefCounted
 
 const Personal := preload("res://src/onfoot/personal.gd")
 const Motion := preload("res://src/onfoot/motion.gd")
+const Rolls := preload("res://src/onfoot/rolls.gd")
 const Tumble := preload("res://src/onfoot/tumble.gd")
 
 const T := 0.5                   # s a slide lasts
@@ -103,14 +104,14 @@ func lead(mv: Vector2, dt: float) -> Vector2:
 	led = now
 	motion.walk = float(pl.get("walk", 0.0))
 	motion.moving = out.length() > 0.02
+	motion.heft = Motion.Heft.KINDS[Rolls.key_for(s.g.personal.suit_weight())]
 	if going():
 		motion.play("slide", maxf(u, 0.14 if on else 0.0), dir.angle(), dt)
 	elif run > 0.4 and out.length() > 0.5:
-		var before := int(ran / Motion.Moves.RUN_STRIDE * 2.0)
 		ran += out.length() * float(s.SPEED) * dt
 		motion.play("run", ran, out.angle(), dt)
-		if int(ran / Motion.Moves.RUN_STRIDE * 2.0) != before:       # a foot lands
-			puffs.append({"p": pl.p - out.normalized() * 5.0, "z": s.floor_z(pl.p), "t": 0.0, "a": ran, "k": 0.22})
+		if motion.landed():
+			puffs.append({"p": pl.p - out.normalized() * 5.0, "z": s.floor_z(pl.p), "t": 0.0, "a": ran, "k": float(motion.heft.dust)})
 	else:
 		motion.play("", 0.0, float(pl.face), dt)
 	return out

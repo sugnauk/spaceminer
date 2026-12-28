@@ -149,7 +149,7 @@ static func _shorter(r: Rect2i, cut: Dictionary) -> Rect2i:
 	return best if best.size.x >= 4 else Rect2i()
 
 static func _in_shop(pl: Dictionary, q: Vector2, more: float) -> bool:
-	return pl.shops.values().any(func(s): return Rect2(s[0], s[1], 8, 5).grow(more).has_point(q))
+	return pl.shops.values().any(func(s): return Rect2(s[0], s[1], s[3] if s.size() > 4 else 8, s[4] if s.size() > 4 else 5).grow(more).has_point(q))
 
 ## The district most of the open ground round c belongs to.
 static func _district(pl: Dictionary, c: Vector2) -> String:
@@ -173,7 +173,7 @@ static func _paths(pl: Dictionary, c: Vector2, tower: Vector2) -> Array:
 		var dock := Vector2(d[0], d[1])
 		var knee := dock - Vector2.from_angle(deg_to_rad(float(d[2]))) * KNEE
 		to.append(Geometry2D.get_closest_point_to_segment(c, tower, knee))
-	var fronts: Array = pl.shops.values().map(func(s): return Vector2(s[0] + 4.0, s[1] + (6.5 if s[2] == "n" else -1.5)))
+	var fronts: Array = pl.shops.values().map(func(s): return Vector2(s[0] + (s[3] if s.size() > 4 else 8) * 0.5, s[1] + ((s[4] if s.size() > 4 else 5) + 1.5 if s[2] == "n" else -1.5)))
 	fronts.sort_custom(func(a, b): return a.distance_to(c) < b.distance_to(c))
 	to.append_array(fronts)
 	var out: Array = []

@@ -2728,7 +2728,7 @@ func draw_room(v):
 	if not dead and not driving() and pfly == null and not might.under():
 		var pose := player_pose()
 		var lift: float = ground_lift(player.p) + player_bob(pose) + (street.lift() if street != null else 0.0)
-		var ord: float = player.p.y + 0.1
+		var ord: float = vaults.order(player.p.y) + 0.1
 		if not ride.is_empty():           # on the train's floor, over its cut side
 			var car := _train(ride.at)
 			lift += car.lift(player.p) - car.z
@@ -2737,7 +2737,7 @@ func draw_room(v):
 		if everyday != null:
 			lift += everyday.up()
 			everyday.draw(v, lift, ord)
-		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, player_look(), feel.your_kick(), acts.spin(), rolls.joints(pose))
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, player_look(), feel.your_kick(), acts.spin(), acts.joints(pose))
 	if not driving() and pfly == null:
 		pair.draw(v)
 		might.draw(v)

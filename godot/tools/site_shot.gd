@@ -14,6 +14,9 @@ extends SceneTree
 ## after the breach, everyone inside stunned), relay, locker. A deserted
 ## station or a cave (clear, bounty) takes den (an animal den, site_beasts.gd;
 ## a seventh argument picks the animal, DEN_AT the frame it notices you).
+## SITE_PLACE=works (work_plans.gd) in the environment asks for one drawn place,
+## SITE_AT="x,y" stands you on that tile, SITE_ROOM=office in the first room of
+## that kind (tram: the one with the ore carts).
 const DEN_AT := 262
 var game: Node
 var frame := 0
@@ -41,6 +44,7 @@ func _initialize():
 	game = main if main.get("S") != null else main.get_child(0)
 func _process(_dt: float) -> bool:
 	frame += 1
+	RenderingServer.render_loop_enabled = frame > 280      # nothing drawn while it waits: needs --fixed-fps 60
 	var g = game
 	if frame == 40:
 		if g.ui.get("front") != null and g.ui.front != null:
@@ -70,6 +74,7 @@ func _process(_dt: float) -> bool:
 			m = gr.make_offer(false, "beam")
 			m.chamber = seed_n
 			m.wi = int(g.S.current)
+		load("res://src/stations/work_plans.gd").only = OS.get_environment("SITE_PLACE")
 		gr.st().active = m
 		gr.board()
 	if frame > 40 and frame < 200 and not hushed and spot in ["camera", "terminal", "lock"] and g.scenes.mode == "derelict" and g.scenes.mode_node != null:
@@ -111,6 +116,17 @@ func _process(_dt: float) -> bool:
 				a.cd = 9.0
 		else:
 			room.player.p = room.room_centre(int(spot))
+		if OS.get_environment("SITE_AT") != "":
+			var at := OS.get_environment("SITE_AT").split_floats(",")
+			room.player.p = room.clear_spot(Vector2(at[0], at[1]) * room.T)
+		if OS.get_environment("SITE_ROOM") != "":
+			for i in range(room.rooms.size()):
+				if room.site_kind(i) == OS.get_environment("SITE_ROOM") or (OS.get_environment("SITE_ROOM") == "tram" and i == load("res://src/stations/site_furnish.gd").tram_room(room)):
+					room.player.p = room.clear_spot(room.room_centre(i) + Vector2(0, 30))
+					break
+			if OS.get_environment("SITE_ROOM") == "tram" and not room.rides.tracks.is_empty():
+				var tr: Dictionary = room.rides.tracks[0]
+				room.player.p = room.clear_spot(Vector2(tr.carts[1].x, float(tr.y) + 18.0))
 	if frame > 200 and frame < 290 and spot == "terminal" and g.scenes.mode_node != null:
 		var rm = g.scenes.mode_node
 		if not rm.sec.is_empty() and not (rm.sec.hack as Dictionary).is_empty():
@@ -124,11 +140,43 @@ func _process(_dt: float) -> bool:
 	if frame > 200 and frame < 290 and spot == "breach" and g.scenes.mode_node != null:
 		for c in g.scenes.mode_node.bunker.get("armed", []):
 			c.t = maxf(float(c.t), 1.6)          # keep the charge burning for the shot
+	if OS.get_environment("SITE_DO") != "" and g.scenes.mode_node != null:
+		_moment(g.scenes.mode_node)
 	if frame == 290:
 		root.get_texture().get_image().save_png(out)
 		OS.kill(OS.get_process_id())
 		return true
 	return false
+
+## SITE_DO=vault: caught halfway over the low thing nearest you (SITE_ON, a part
+## of its model's name, picks one). SITE_DO=shove: a cart just sent off.
+func _moment(room):
+	if OS.get_environment("SITE_DO") == "shove" and not room.rides.tracks.is_empty():
+		var tr: Dictionary = room.rides.tracks[0]
+		var c: Dictionary = tr.carts[1]
+		if frame == 270:
+			room.player.p = Vector2(float(c.x) + 26.0, float(tr.y) + 3.0)
+			room.aim = Vector2.LEFT
+			room.rides.shove(tr, c)
+	elif OS.get_environment("SITE_DO") == "vault" and frame == 277:
+		var best := Rect2()
+		var bd := INF
+		for r: Rect2 in room.covers:
+			var on := OS.get_environment("SITE_ON")
+			if on != "" and not room.props.any(func(q): return on in str(q[0]) and r.has_point(q[1])):
+				continue
+			var x := clampf(room.player.p.x, r.position.x + 9.0, r.end.x - 9.0)
+			var from := Vector2(x, r.end.y + 9.0)
+			var o: Dictionary = room.vaults.ahead(from, Vector2.UP, 30.0)
+			if not o.is_empty() and from.distance_to(room.player.p) < bd:
+				bd = from.distance_to(room.player.p)
+				best = Rect2(from, r.size)
+		if bd < INF:
+			room.player.p = best.position
+			room.cam = best.position
+			room.aim = Vector2.UP
+			room.vaults.no.clear()
+			print("vault ", room.vaults.press(Vector2.UP))
 
 ## Facility stealth (site_stealth.gd) spots.
 func _facility(room):
