@@ -1604,7 +1604,7 @@ BOOKS["greek"] = [      # the Hoplite armour (greek_suits.py): old bronze, its r
     ("gk_bronze", "#6e4d27", 0, 0.6), ("gk_bronze2", "#432f1e", 0, 0.5), ("gk_bronze3", "#9a7034", 0, 0.7),
     ("gk_wine", "#5c1420", 0, 0), ("gk_ink", "#0d1120", 0, 0),
 ]
-BOOKS["span"] = [      # the stone bridge to the mine in Haven (mine_bridge.py)
+BOOKS["span"] = [      # the miners by the canyon in Haven (kettle.py)
     ("mb_slab1", "#8b8478", 0, 0), ("mb_slab2", "#7f786d", 0, 0), ("mb_slab3", "#92897b", 0, 0), ("mb_slab4", "#77716a", 0, 0), ("mb_slab5", "#857c6e", 0, 0),
     ("mb_worn", "#a0978a", 0, 0),          # an edge that feet and wheels have rounded
     ("mb_joint", "#4d4843", 0, 0), ("mb_moss", "#6b6f55", 0, 0), ("mb_moss2", "#59633f", 0, 0),

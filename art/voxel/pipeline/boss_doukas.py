@@ -351,7 +351,88 @@ def ram(pose):
     return m
 
 
+def stake(m, x, y, h, lean=0.0):
+    """One of his army's spears, butt down."""
+    m.bar((x, y, 0), (x + lean, y, h - 7), 0.8, WD)
+    m.bar((x + lean, y, h - 7.5), (x + lean * 1.2, y, h - 6), 1.2, GO)
+    m.bar((x + lean * 1.2, y, h - 6), (x + lean * 1.4, y, h), 1.5, ED, r2=0.3)
+
+
+def fence(k):
+    """Spears in a row along x, two tiles, and the rope from one to the next."""
+    m = Model(34, 8, 32)
+    hs = ((23, 26, 24), (26, 22, 25))[k]
+    xs = (-11, 0, 11)
+    for x, h, l in zip(xs, hs, ((0.6, -0.8, 0.4), (-0.5, 0.9, -0.7))[k]):
+        stake(m, x, 0, h, l)
+        m.block(x - 2, -2, 0, x + 2, 2, 1.5, "rock3", 0.3)
+    for z in (8, 14):
+        for i in range(32):
+            u = ((i + 0.5) / 32 * 3) % 1
+            m.dot(-16 + i + 0.5, 0.8, z - 2.2 * np.sin(np.pi * u), WD3, 0.5)
+    if k:
+        m.block(-6.5, -1.2, 6, -4.5, 1.2, 14.5, WI, 0.2)
+        m.block(-7, -1.4, 13.5, -4, 1.4, 14.5, GO, 0.2)
+    return m
+
+
+def gate():
+    """What shuts a way: spears crossed in it, a tile wide, along x."""
+    m = Model(18, 8, 32)
+    for s in (-1, 1):
+        m.bar((-7 * s, s, 0), (6 * s, s, 24), 0.9, WD)
+        m.bar((6 * s, s, 24), (7.8 * s, s, 28), 1.5, ED, r2=0.3)
+    m.bar((-8.5, 0, 9), (8.5, 0, 9), 0.7, GO2)
+    m.dot(0, 0, 12.5, GO, 1.8)
+    return m
+
+
+def rein():
+    m = Model(20, 4, 4)
+    m.block(-9, -0.8, 0.8, 9, 0.8, 2.2, WD3, 0.2)
+    for x in (-6, 0, 6):
+        m.block(x - 0.6, -1.1, 0.5, x + 0.6, 1.1, 2.5, GO, 0.1)
+    return m
+
+
+def heap(k):
+    """Stone fallen on the road, high enough to stand behind."""
+    m = Model(48, 32, 26)
+    X, Y, Z = m._grid()
+    n = noise3(m.g.shape, 9, 40 + k) * 0.6 + noise3(m.g.shape, 4, 50 + k) * 0.4
+    h = (19 + 2 * k) * np.clip(1 - np.sqrt((X / 22.0) ** 2 + (Y / 14.0) ** 2) ** 2.4, 0, 1) + (n - 0.5) * 9
+    on = Z < h
+    m.fill(on, "rock1")
+    m.fill(on & (n > 0.56), "rock4")
+    m.fill(on & (n < 0.42), "rock2")
+    return m
+
+
+def broken(w, d):
+    """What is left of cover once he has been through it."""
+    m = Model(w, d, 7)
+    X, Y, Z = m._grid()
+    n = noise3(m.g.shape, 5, 61)
+    on = Z < (n - 0.42) * 16 * np.clip(1.5 - np.sqrt((X / (w / 2)) ** 2 + (Y / (d / 2)) ** 2), 0, 1)
+    m.fill(on, "rock1")
+    m.fill(on & (n > 0.62), "rock4")
+    return m
+
+
+def col():
+    """A plain drum of stone (its look is still to be agreed)."""
+    m = Model(20, 20, 34)
+    X, Y, Z = m._grid()
+    r = np.sqrt(X * X + Y * Y)
+    m.fill((r < 9.4) & (Z < 3), "rock2")
+    m.fill((r < 7.6) & (Z < 33), "rock1")
+    m.fill((r < 7.6) & (Z < 33) & (Z % 10 < 0.8), "rock2")
+    return m
+
+
 PARTS = {
+    "fence_0": lambda: fence(0), "fence_1": lambda: fence(1), "gate": gate, "rein": rein, "heap_0": lambda: heap(0), "heap_1": lambda: heap(1),
+    "heap_x": lambda: broken(44, 28), "col": col, "col_x": lambda: broken(20, 18),
     "torso": torso, "hips": hips, "head": head, "pad": pad, "arm": arm, "fore": fore, "fist": fist, "thigh": thigh, "shin": shin, "foot": foot,
     "cape_0": lambda: cape(0), "cape_1": lambda: cape(1), "cape_2": lambda: cape(2), "spear": spear, "bolt": lambda: spear(True), "shield": shield,
     "car": car, "wheel": wheel, "pole": pole, "ram": lambda: ram(""), "ram_0": lambda: ram("_w0"), "ram_1": lambda: ram("_w1"), "ram_2": lambda: ram("_w2"), "ram_3": lambda: ram("_w3"),

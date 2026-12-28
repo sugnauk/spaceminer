@@ -83,6 +83,10 @@ func next():
 	if d.learn:
 		if spec.phase > 0:                 # what the turn does to them and the room
 			d.b.turned(spec.phase)
+			if d.b.has_method("arrive") and spec.phase == 2 and str(spec.mv) != "turn":       # a boss who goes somewhere else
+				d.b.arrive()
+				room.player.p = d.at + Vector2(float(spec.d) * 0.42, float(spec.d) * 0.9)
+				d.yaw = d.to_you().angle()
 		for x in (p[3].split(";") if p.size() > 3 else PackedStringArray()):
 			if x.begins_with("you="):          # where you stand, from where they were found
 				room.player.p = home + (str_to_var(x.get_slice("=", 1)) as Vector2)

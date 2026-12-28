@@ -13299,6 +13299,7 @@
   {
    "key": "kettle",
    "story": true,
+   "home": "doukas",
    "plan": "canyon",
    "canyon": "kettle",
    "name": "The Kettle",
@@ -13315,7 +13316,7 @@
    "ore": 0,
    "foe": "bandit",
    "faction": "",
-   "desc": "The deepest canyon on Steadfast. The miners call it the Kettle, for the mist that never stops coming off the river."
+   "desc": "The deepest canyon on Steadfast. The miners call it the Kettle, for the mist that never stops coming off the river. The only road to the mine runs along its edge."
   }
  ],
  "MOONS": [

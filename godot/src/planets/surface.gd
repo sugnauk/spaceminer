@@ -41,7 +41,7 @@ const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
 	"walk": preload("res://src/planets/giants/hill_walk.gd"), "stand": preload("res://src/planets/giants/old_stand.gd")}      # a story's own, or a home's (hunt.scene)
 const Canyon := preload("res://src/planets/canyon.gd")
-const MineBridge := preload("res://src/planets/mine_bridge.gd")
+const Kettle := preload("res://src/planets/kettle.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const Daylight := preload("res://src/planets/daylight.gd")
 const Tracks := preload("res://src/planets/tracks.gd")
@@ -134,7 +134,7 @@ var flora = null                  # what grows here (flora.gd)
 var duel_zoom := 1.0
 var meadow = null                 # a field of flowers in the wind (meadow.gd)
 var canyon = null                 # the drop beside the ground, and all that is in it (canyon.gd)
-var span = null                   # the Kettle Bridge (mine_bridge.gd)
+var kettle = null                 # who waits beside the Kettle, and its lookout (kettle.gd)
 var giant = null                  # a giant beast's hunt (giants/giant_hunt.gd)
 var survey = null                 # a field survey's marks (survey.gd)
 var water = null                  # rivers, streams and puddles: what they mirror, who wades in them (art/liquid.gd)
@@ -204,7 +204,8 @@ func setup(game, o := {}):
 		gsite.lair = str(contract.named)
 	if site.has("plan"):
 		gsite = site.duplicate()
-		gsite.kind = str(site.plan)            # a place with ground of its own (mine_bridge_gen.gd)
+		gsite.kind = str(site.plan)            # a place with ground of its own (canyon_gen.gd)
+		gsite.after = g.haunts.beaten(str(site.get("home", "")))
 	map = Gen.generate(Gen.wild_plans().as_left(gsite, g.get("story")))
 	map.seed = int(site.seed)
 	nofire = str(site.get("law", "")) == "nofire"
@@ -304,8 +305,8 @@ func setup(game, o := {}):
 	if map.has("canyon"):
 		canyon = Canyon.new(self)
 		low.add_child(canyon)
-	if str(map.kind) == "span":
-		span = MineBridge.new(self, low)
+		if str(map.canyon) == "kettle":
+			kettle = Kettle.new(self, low)
 	duel.setup()
 	if store != null:
 		store.setup()
@@ -925,6 +926,7 @@ var _dev_storm := -1.0            # dev: --surface-storm 0..1 holds the storm at
 
 const CITY_STORM := 0.15
 const STORM_JOB := 0.8
+const CLIFF_STORM := 0.2
 
 func _weather_step():
 	wx = Weather.state(site, float(g.S.get("play_time", 0.0)))
@@ -938,6 +940,8 @@ func _weather_step():
 		wx = {"kind": "thunder", "phase": "storm", "strength": giant.rain(), "left": 0.0}
 	if map.has("areas"):
 		wx.strength = float(wx.strength) * CITY_STORM      # the walls and towers of a capital break the storm
+	elif map.has("platform"):
+		wx.strength = float(wx.strength) * CLIFF_STORM     # every wind-up has to be read, storm or not
 	if veil == null:
 		return
 	var s := float(wx.strength)
@@ -1669,8 +1673,8 @@ func _process(dt: float):
 		giant.step(dt)
 	if canyon != null:
 		canyon.step(dt)
-	if span != null:
-		span.step(dt)
+	if kettle != null:
+		kettle.step(dt)
 	if not calm:
 		_traffic_step(dt)
 	step_crew(dt)
@@ -2166,7 +2170,7 @@ func objective_text() -> String:
 	if objective.done:
 		if bool(objective.get("raid", false)):
 			return ""
-		return "Done: walk back to your ship and take off to finish the contract"
+		return "Done: walk back to your ship and take off" + ("" if contract.get("stray", false) else " to finish the contract")
 	match str(objective.kind):
 		"fetch":
 			return "%s, %d m" % [str(contract.item.where), int((objective.p as Vector2).distance_to(player.p) / 10.0)]
@@ -2217,7 +2221,7 @@ func update_near():
 		return
 	if giant != null and giant.near():
 		return
-	if span != null and span.near():
+	if kettle != null and kettle.near():
 		return
 	if SiteOffer.near(self):
 		return
@@ -2236,7 +2240,7 @@ func update_near():
 		elif g.sites.pack_units() > 0 and g.sites.hold_room() > 0:
 			prompt = g.controls.prompt("interact") + " Stow %s in the hold" % g.sites.pack_text()
 		else:
-			prompt = g.controls.prompt("interact") + " Board and take off" + (" (finishes the contract)" if not contract.is_empty() and objective.done and not GiantHunt.wild(contract) else "")
+			prompt = g.controls.prompt("interact") + " Board and take off" + (" (finishes the contract)" if not contract.is_empty() and objective.done and not GiantHunt.wild(contract) and not contract.get("stray", false) else "")
 		return
 	if mech != null and not mech.wrecked and not SiteOffer.laden(self) and p.distance_to(mech.p) < Mech.BOARD_R:
 		near = {"kind": "sf_mech", "at": mech.p}
@@ -2364,8 +2368,8 @@ func interact():
 	match str(near.kind):
 		"giant":
 			giant.use(near)
-		"span":
-			span.use(near)
+		"kettle":
+			kettle.use(near)
 		"machine":
 			games.open(self, near.m)
 		"thing":
@@ -2591,7 +2595,10 @@ func leave():
 			g.notify(rn, Color("#a7e2d6"))
 	if str(contract.get("type", "")) == "hunt" and objective.done and giant == null and not fauna.hunt.hand_over():
 		objective.done = false        # sold or dropped some of the hides since
-	if not contract.is_empty() and objective.done and not GiantHunt.wild(contract):
+	var visit: bool = bool(contract.get("stray", false))      # a boss at home, whom nobody pays for (haunts.gd)
+	if visit:
+		g.haunts.left(contract)
+	elif not contract.is_empty() and objective.done and not GiantHunt.wild(contract):
 		if not loot_log.is_empty():
 			note = " · loot: " + ", ".join(loot_log.slice(0, 4))
 		g.ground.complete(note)
@@ -2720,8 +2727,8 @@ func draw_room(v):
 		fun.draw(v)
 	if giant != null:
 		giant.draw(v)
-	if span != null:
-		span.draw(v)
+	if kettle != null:
+		kettle.draw(v)
 	if survey != null:
 		survey.draw(v)
 	if mech != null:
@@ -2913,8 +2920,10 @@ func draw_shade():
 		fun.shade(func(p, r): _shadow(p, r))
 	if giant != null:
 		giant.shade()
-	if span != null:
-		span.shade()
+	if kettle != null:
+		kettle.shade()
+	if duel.on():
+		duel.b.shade_more()
 	for o in ore_nodes:
 		if visible_at(o.p, 30.0):
 			_shadow(o.p, 22.0 if o.big else 15.0, 0.7)

@@ -92,10 +92,6 @@ static func field_gen():
 static func lair_gen():
 	return load("res://src/planets/lair_gen.gd")
 
-## The ground of a bridge over a canyon.
-static func bridge_gen():
-	return load("res://src/planets/mine_bridge_gen.gd")
-
 ## The ground beside a canyon.
 static func canyon_gen():
 	return load("res://src/planets/canyon_gen.gd")
@@ -128,7 +124,7 @@ static func generate(site: Dictionary) -> Dictionary:
 	H = dm.y + int(site.get("yard", 0))
 	# a city is as tall as the ground can be: terrain heights cap at 250 texels
 	# (BASE_H + 5 levels, times RES 2), so 24 is the most a level can take
-	LEVEL_H = 24.0 if str(site.get("kind", "")) in ["city", "span", "canyon"] else (LEVEL_WILD if towns().of(site).is_empty() and wild_plans().plan_of(site) == "" else towns().LEVEL)
+	LEVEL_H = 24.0 if str(site.get("kind", "")) in ["city", "canyon"] else (LEVEL_WILD if towns().of(site).is_empty() and wild_plans().plan_of(site) == "" else towns().LEVEL)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(site.get("seed", 1))
 	var m := {"w": W, "h": H, "district": str(site.get("district", "port")), "joined": bool(site.get("joined", false)), "biome": biome_of(site), "style": style_of(site), "shops": bool(site.get("shops", false)), "kind": str(site.get("kind", "outpost")), "beast": str(site.get("beast", "")), "pads": [], "npc_zones": [], "props": [], "solids": [],
@@ -328,8 +324,6 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			field_gen().plan(m, site, rng)
 		"lair":
 			lair_gen().plan(m, site)
-		"span":
-			bridge_gen().plan(m, site)
 		"canyon":
 			canyon_gen().plan(m, site)
 		"cave":
@@ -374,9 +368,6 @@ static func _terraces(m: Dictionary, site: Dictionary, rng: RandomNumberGenerato
 		return
 	if str(m.kind) in ["settlement", "gorge", "fortress", "fallen"]:
 		field_gen().levels(m, rng)
-		return
-	if str(m.kind) == "span":
-		bridge_gen().levels(m, site)
 		return
 	if str(m.kind) == "canyon":
 		canyon_gen().levels(m, site)
@@ -523,8 +514,6 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 			field_gen().content(m, site, rng)
 		"lair":
 			lair_gen().content(m, rng)
-		"span":
-			bridge_gen().content(m, site, rng)
 		"canyon":
 			canyon_gen().content(m, site, rng)
 		"cave":

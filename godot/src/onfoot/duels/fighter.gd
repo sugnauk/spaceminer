@@ -120,6 +120,10 @@ func light(lc: Array, _p: Vector2) -> Array:
 func dusk() -> float:
 	return 1.0
 
+## Is a new stage free to start, once its turn is over?
+func ready() -> bool:
+	return true
+
 func showing() -> String:
 	return ""
 
@@ -183,6 +187,10 @@ func _how():
 
 func post() -> Vector2:
 	return Vector2.INF
+
+## Shadows of what they brought with them (only on a planet).
+func shade_more():
+	pass
 
 func dust_col() -> Color:
 	return Color(0.80, 0.74, 0.66)
