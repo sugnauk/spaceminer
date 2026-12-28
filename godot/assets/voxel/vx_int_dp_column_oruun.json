@@ -1,11 +1,12 @@
 {
  "name": "vx_int_dp_column_oruun",
  "voxel": 1.5,
- "w": 16,
- "h": 16,
+ "w": 30,
+ "h": 30,
  "pad": 1,
- "depth": 44,
+ "depth": 87,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

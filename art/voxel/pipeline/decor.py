@@ -6,6 +6,7 @@ Run from the repo root:
 --fast skips Blender (.blend + preview renders). Same grid and axes as
 interior.py; fronts face -y.
 """
+import math
 import os
 import random
 import sys
@@ -14,42 +15,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
 
-import kit_lm as KL  # noqa: E402
-import kit_station as K  # noqa: E402
-import voxlib as V  # noqa: E402
-from kit_rough import finish  # noqa: E402
-
-M = V.M
-line3 = KL.line3
-
-
-# ================================================================ helpers
-
-
-def foliage(m, blobs, seed=1, base="banner", hi="olive", lo="olive2", carve=0.16, zmin=0, only_empty=True,
-            tip=None, tip_frac=0.0):
-    """Leafy crown from ellipsoid blobs, with holes and two-tone dapple; the
-    sun-facing tops get the light tone."""
-    before = m.g.copy()
-    for (c, r) in blobs:
-        m.ellipsoid(c, r, base, only_empty=only_empty)
-    new = (m.g != before) & (m.g == M[base])
-    x, y, z = m._grid()
-    noise = np.random.RandomState(seed).rand(*m.g.shape)
-    m.g[new & (noise < carve) & (z > zmin)] = 0
-    new &= m.g != 0
-    m.g[new & (noise > 0.72)] = M[hi]
-    m.g[new & (noise < carve + 0.08) & (noise >= carve)] = M[lo]
-    # sunlit tops
-    h = m.heights()
-    rs = np.random.RandomState(seed + 7)
-    for (i, j) in zip(*np.nonzero(h)):
-        k = h[i, j] - 1
-        if new[i, j, k] and rs.rand() < 0.45:
-            m.g[i, j, k] = M[hi]
-        if tip and new[i, j, k] and rs.rand() < tip_frac:
-            m.g[i, j, k] = M[tip]
-    return new
+import finer as F  # noqa: E402
+import hall_bits as HB  # noqa: E402
 
 
 # ================================================================ shopfronts
@@ -57,111 +24,139 @@ def foliage(m, blobs, seed=1, base="banner", hi="olive", lo="olive2", carve=0.16
 # is the sector livery the game recolours.
 
 
-def _shopfront_base(m, L):
-    m.box(-52, -1, 0, 52, 1, 1, "orange2")
+def _shopfront_base(m, z=38):
+    m.box(-52, -1, 0, 52, 1, 0.5, "gunmetal2")
+    m.box(-52, -1, 0.5, 52, 1, 1, "orange2")
     for x in (-40.5, 0.5, 40.5):
-        L.add(m, x, -1.5, 45, "lamp_amber")
+        m.box(x - 1, -1, z - 1, x + 1, 1, z, "gunmetal2")
+        m.box(x - 0.5, -0.5, z - 1.5, x + 0.5, 0.5, z - 1, "lamp_amber")
+        m.anchor("lights", x, -1.5)
 
 
 def build_shopfront_garden():
     """Garden arch: two timber trellis posts wound with flowering vines,
     planters at their feet and a leafy header beam with a lit sign band."""
-    m = V.Model(112, 12, 46)
-    L = KL.Lights()
+    m = F.Model(112, 12, 46)
+    m.soft = False
     rnd = random.Random(12)
+    bloom = ("war_red", "white", "opt_yellow")
     for x0 in (-56, 49):
-        m.box(x0, -2, 0, x0 + 7, 3, 3, "white2")                    # planter
-        m.box(x0 + 1, -1, 3, x0 + 6, 2, 4, "rust2")
+        m.block(x0, -2, 0, x0 + 7, 3, 3, "white2", r=0.5)            # planter
+        m.block(x0, -2.5, 2.5, x0 + 7, 3, 3.5, "white", r=0.5)
+        m.box(x0 + 1, -1.5, 3, x0 + 6, 2, 3.5, "bark2")
         for xx in (x0 + 1, x0 + 5):
             m.box(xx, -1, 3, xx + 1, 1, 40, "rusty")
-        for z in range(5, 40, 4):
-            m.box(x0 + 1, -1, z, x0 + 6, 1, z + 1, "ochre2")
-        # vines spiralling up
-        for k in range(70):
-            z = rnd.uniform(4, 40)
-            x = x0 + rnd.uniform(0, 7)
-            y = rnd.choice((-2, -1.5, 1.5))
-            K.vox(m, x, y, int(z), rnd.choice(["banner", "banner", "olive", "atlas_green"]))
-        for k in range(10):
-            K.vox(m, x0 + rnd.uniform(0, 7), -2, int(rnd.uniform(6, 38)), rnd.choice(["war_red", "white", "opt_yellow"]))
+            m.box(xx + 0.5, -1, 5, xx + 1, -0.5, 38, "rust2")
+        for k in range(9):                                            # a crossed lattice between the posts
+            z = 5 + k * 4
+            m.bar((x0 + 1.5, -0.5, z), (x0 + 5.5, -0.5, z + 3.6), 0.35, "ochre2")
+            m.bar((x0 + 5.5, 0, z), (x0 + 1.5, 0, z + 3.6), 0.35, "ochre2")
+        on = HB.leaves(m, [((x0 + 3.5 + 2.6 * math.sin(z * 0.45), -1.2 + 0.5 * math.cos(z * 0.45), z), (1.7, 1.0, 1.5)) for z in np.arange(4.5, 39, 1.3)],
+                       seed=20 + x0, tones=("atlas_green2", "banner", "olive"), rag=0.6)
+        HB.flowers(m, on, 16, rnd, bloom)
     # header: beam and a trough of greenery along the top
     m.box(-56, -2, 38, 56, 2, 42, "rusty")
+    for x0, x1, z in ((-55, -20, 38.5), (-16, 20, 41), (24, 54, 38.5)):
+        m.box(x0, -2, z, x1, -1.5, z + 0.5, "rust2")
+    m.box(-50.5, -2.5, 38.5, 50.5, -2, 41.5, "orange2")
     m.box(-50, -2.5, 39, 50, -2, 41, "orange")
     for x in range(-48, 48, 6):
         m.box(x, -2.5, 39.5, x + 3, -2, 40.5, "window")
-    foliage(m, [((x, 0, 43.5), (4.5, 3.0, 2.2)) for x in range(-54, 56, 7)], seed=5, carve=0.18)
-    h = m.heights()
-    rs = np.random.RandomState(9)
-    for (i, j) in zip(*np.nonzero(h > 42)):
-        if rs.rand() < 0.1:
-            m.g[i, j, h[i, j] - 1] = M[rs.choice(["war_red", "white", "opt_yellow"])]
-    # draping vine strands from the beam
-    for x in range(-50, 52, 5):
-        ln = rnd.randint(3, 9)
-        for z in range(38 - ln, 38):
-            K.vox(m, x + rnd.uniform(0, 2), -2.5, z, "banner" if z % 2 else "olive")
-    _shopfront_base(m, L)
-    L.finish(m, beacon=False)
+    on = HB.leaves(m, [((x, 0, 43.2 + 0.4 * math.sin(x)), (4.4, 2.9, 2.1)) for x in range(-54, 56, 6)], seed=5,
+                   tones=("atlas_green2", "banner", "olive"), rag=0.45, zmin=42)
+    HB.flowers(m, on, 46, rnd, bloom)
+    for x in range(-50, 52, 5):                                       # strands hanging from the beam
+        HB.vine(m, x + rnd.uniform(0, 2), -2.3, 38 - rnd.randint(3, 9), 38, rnd, ("banner", "olive", "atlas_green2"), rnd.choice(bloom))
+    _shopfront_base(m)
     return m
 
 
 def build_shopfront_lumen():
     """Living wall front: dark frames packed with glowing alien plants,
     violet tube lights and a neon header."""
-    m = V.Model(112, 12, 46)
-    L = KL.Lights()
+    m = F.Model(112, 12, 46)
+    m.soft = False
     rnd = random.Random(4)
     for x0 in (-56, 46):
         m.box(x0, -1, 0, x0 + 10, 3, 44, "umbra_black")
-        m.box(x0 + 1, -2, 1, x0 + 9, -1, 43, "umbra_black2")
-        for z in range(2, 42):
-            for x in range(x0 + 1, x0 + 9):
-                r = rnd.random()
-                if r < 0.55:
-                    K.vox(m, x + 0.5, -2, z, rnd.choice(["teal2", "atlas_green2", "umbra_violet", "banner"]))
-                elif r < 0.6:
-                    K.vox(m, x + 0.5, -2, z, rnd.choice(["umbra_seam", "teal_glow"]))
-                    if rnd.random() < 0.25:
-                        L.pts.append((x + 0.5, -2, z))
-        m.box(x0 + 4, -2.5, 0, x0 + 5, -2, 44, "umbra_seam")
+        m.box(x0 + 0.5, -2, 0, x0 + 9.5, -1, 1.5, "gunmetal2")
+        m.box(x0 + 0.5, -1.5, 1.5, x0 + 9.5, -1, 43, "umbra_black2")
+        for q in range(120):                                          # leaves of one tone each, overlapping
+            x, z = x0 + rnd.uniform(1.2, 8.8), rnd.uniform(2.5, 41.5)
+            m.ellipsoid((x, -1.5 - rnd.uniform(0, 0.4), z), (rnd.uniform(0.6, 1.3), 0.7, rnd.uniform(0.7, 1.7)),
+                        rnd.choice(("teal2", "atlas_green2", "umbra_violet", "banner")))
+        for q in range(16):
+            x, z = x0 + rnd.uniform(1.2, 8.8), rnd.uniform(3, 41)
+            m.dot(x, -2.1, z, rnd.choice(("umbra_seam", "teal_glow")), 0.55)
+            if q % 4 == 0:
+                m.anchor("lights", x, -2)
+        m.box(x0 + 4.5, -2.5, 0.5, x0 + 5.5, -2, 44, "umbra_seam")
+        for z in (6, 18, 30, 41):
+            m.box(x0 + 4, -2.5, z, x0 + 6, -2, z + 0.5, "gunmetal")
+        for x in (x0, x0 + 9.5):
+            m.box(x, -2, 0, x + 0.5, -1, 44, "gunmetal2")
     m.box(-56, -1, 40, 56, 2, 46, "umbra_black")
-    m.box(-46, -2, 41, 46, -1, 42, "orange")
-    m.box(-46, -2, 44, 46, -1, 45, "umbra_seam")
+    m.box(-56, -1.5, 40, 56, -1, 40.5, "gunmetal2")
+    m.box(-56, -1.5, 45.5, 56, -1, 46, "gunmetal2")
+    m.box(-46, -2, 41, 46, -1.5, 42, "orange")
+    m.box(-46, -2, 44, 46, -1.5, 45, "umbra_seam")
     for x in range(-42, 42, 10):
-        m.box(x, -2, 42, x + 5, -1, 44, "teal_glow")
-    _shopfront_base(m, L)
-    L.finish(m, beacon=False)
+        m.box(x - 0.5, -1.5, 42.5, x + 5.5, -1, 43.5, "gunmetal")
+        m.box(x, -2, 42.5, x + 5, -1.5, 43.5, "teal_glow")
+    _shopfront_base(m, 40)
     return m
 
 
 def build_shopfront_timber():
     """Timber front: heavy beams, a hanging painted sign board on chains and
     a row of potted plants along the sill."""
-    m = V.Model(112, 12, 46)
-    L = KL.Lights()
+    m = F.Model(112, 12, 46)
+    m.soft = False
+    rnd = random.Random(8)
+
+    def grain(x0, x1, z0, z1, y, n, up=False):
+        for _ in range(n):                                            # long dark lines in the wood
+            a = rnd.uniform(z0, z1 - 1) if up else rnd.uniform(x0, x1 - 3)
+            b = rnd.uniform(x0 + 0.5, x1 - 0.5) if up else rnd.uniform(z0 + 0.5, z1 - 0.5)
+            q = rnd.uniform(3, 9)
+            if up:
+                m.box(b, y, a, b + 0.5, y + 0.5, min(a + q, z1), "rust2", only_solid=True)
+            else:
+                m.box(a, y, b, min(a + q, x1), y + 0.5, b + 0.5, "rust2", only_solid=True)
+
     for x0 in (-56, 50):
-        m.box(x0, -2, 0, x0 + 6, 2, 42, "rusty")
-        m.box(x0 + 1, -2.5, 2, x0 + 2, -2, 40, "rust2")
-        m.box(x0 - 1, -3, 0, x0 + 7, 3, 2, "gunmetal")
-    m.box(-56, -3, 38, 56, 3, 44, "rusty")
-    m.box(-56, -3, 43, 56, 3, 44, "ochre2")
+        m.block(x0, -2, 0, x0 + 6, 2, 42, "rusty", r=0.5)
+        grain(x0, x0 + 6, 3, 38, -2, 12, True)
+        m.block(x0, -3, 0, x0 + 6, 3, 2, "gunmetal", r=0.5)
+        for z in (3, 34):                                             # iron straps
+            m.box(x0, -2.5, z, x0 + 6, 2, z + 1, "gunmetal2")
+            HB.dots(m, [(x0 + q, -2.5, z + 0.25) for q in (1, 4.5)], "steel")
+        s = 1 if x0 < 0 else -1
+        m.bar((x0 + 3 + s * 2, 0, 29), (x0 + 3 + s * 9, 0, 38), 1.0, "rusty")     # a knee brace
+    m.box(-56, -3, 38, 56, 3, 43, "rusty")
+    grain(-56, 56, 38, 43, -3, 34)
+    m.box(-56, -3.5, 43, 56, 3, 44, "ochre2")
     for x in range(-54, 56, 8):
-        m.box(x, -3.5, 39, x + 1, -3, 43, "rust2")
+        m.box(x, -3.5, 39, x + 1, -3, 42, "rust2")                    # beam ends, pegged
+        m.box(x + 0.25, -3.5, 40, x + 0.75, -3, 40.5, "ochre2")
     # hanging sign board
     for x in (-18, 17):
-        line3(m, (x + 0.5, -2, 38), (x + 0.5, -2, 33), "steel")
+        for k in range(5):
+            w = 0.5 if k % 2 else 0.25
+            m.box(x + 0.5 - w, -2.25, 33 + k, x + 0.5 + w, -1.75, 34 + k, "steel")
     m.box(-22, -2.5, 25, 22, -1, 33, "rust2")
+    m.box(-21.5, -3, 25.5, 21.5, -2.5, 32.5, "ochre2")
     m.box(-21, -3, 26, 21, -2.5, 32, "orange")
     m.box(-19, -3.5, 28, 19, -3, 30, "atlas_cream")
+    m.box(-19, -3.5, 27, 19, -3, 27.5, "orange2")
+    m.box(-19, -3.5, 30.5, 19, -3, 31, "orange2")
     # sill planters
     for x in (-46, -38, 38, 46):
-        m.box(x - 3, -2, 0, x + 3, 2, 3, "white")
-        foliage(m, [((x, 0, 4.5), (3.2, 2.5, 2.0))], seed=x + 60, carve=0.1)
-        K.vox(m, x + 0.5, -2.5, 5, "war_red")
-    _shopfront_base(m, L)
-    for x in (-40.5, 0.5, 40.5):
-        L.add(m, x, -3.5, 37, "lamp_amber")
-    L.finish(m, beacon=False)
+        m.block(x - 3, -2.5, 0, x + 3, 2.5, 2.5, "white", r=1)
+        m.block(x - 3, -2.5, 2.5, x + 3, 2.5, 3, "white2", r=1)
+        on = HB.leaves(m, [((x, 0, 4.4), (3.2, 2.5, 2.2)), ((x - 1, 0.4, 5.6), (1.8, 1.6, 1.8))], seed=x + 60, tones=("atlas_green2", "banner", "olive"), rag=0.45, zmin=3)
+        HB.flowers(m, on, 5, rnd, ("war_red", "opt_yellow"))
+    _shopfront_base(m)
     return m
 
 
@@ -190,9 +185,7 @@ def main():
     names = [resolve(a) for a in args if not a.startswith("--")] or list(MODELS)
     for n in names:
         m = MODELS[n]()
-        man = m.export(n, blend=not fast, preview=not fast)
-        print(n, "%dx%dx%d" % (m.sx, m.sy, m.sz), "img", man["w"], man["h"],
-              {k: len(v) for k, v in man["anchors"].items()})
+        print(n, "%dx%dx%d" % (m.sx, m.sy, m.sz), "img", *F.save(m, n, fast))
 
 
 if __name__ == "__main__":

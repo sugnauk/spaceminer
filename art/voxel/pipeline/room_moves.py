@@ -125,10 +125,10 @@ MOVES = {
         dict(cut=[(-10, -10, 17, 10, 10, 40)], fill=[(-3, -3, 17, 3, 3, 21, "steel2")], keys=[[0.0], [1.0, 0, 0, 0, 0, 0, 3]], drive="near", time=0.5, ord=0.1, snd="screens")],
     "vx_int_kiosk_brand": [
         dict(cut=[(-7, -9, 5, 7, -3.4, 12)], keys=[[0.0], [1.0, 0, 0, 0, 0, 2]], drive="near", time=0.4, ord=0.2, snd="drawer")],
-    "vx_int_holo_globe": [dict(cut=[(-12, -12, 7, 12, 12, 40)], pv=(0, 0, 7), spin=[0, 46, 0], drive="loop", time=1.0)],
+    "vx_int_holo_globe": [dict(cut=[(-24, -24, 14, 24, 24, 80)], pv=(0, 0, 14), spin=[0, 46, 0], drive="loop", time=1.0)],
     "vx_int_screen": [
-        dict(cut=[(-24, -4, 15, 4, 0.4, 23.6), (-7, -4, 23, 1, 0.4, 26)], only=SHIP, heal=True, drive="loop", time=26.0, ord=0.05,
-             keys=[[0.0, 0, 0, 0, -6], [0.5, 0, 0, 0, 24, 0, 1], [1.0, 0, 0, 0, -6]])],
+        dict(cut=[(-48, -8, 30, 8, 0.8, 47.2), (-14, -8, 46, 2, 0.8, 52)], only=SHIP, heal=True, drive="loop", time=26.0, ord=0.05,
+             keys=[[0.0, 0, 0, 0, -12], [0.5, 0, 0, 0, 48, 0, 2], [1.0, 0, 0, 0, -12]])],
     # --- your base
     "vx_at_kitchen": door(-43, -22.4, 25.4, 59, -13, 9, s={"k": "white", "k2": "steel2"}),
     "vx_at_tool_cart": door(-11, 10, 18.6, 23.4, -7, 9) + door(-11, 10, 9.6, 13.4, -7, 9),
