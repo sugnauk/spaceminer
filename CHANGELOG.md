@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.394.1 (2026-12-28)
+
+- Shops on stations and in cities are rebuilt in finer blocks: floors, raised stages, the grated trenches at their doors, the walls between them and everything that hangs overhead, from paper lanterns and copper pans to turbine discs and trailing baskets.
+
 ## v0.394.0 (2026-12-28)
 
 - Station halls are rebuilt in finer blocks, in every style: floors, walls, stairs, railings, planted terraces, columns, light strings, fountains and shop fronts. The Oruun Quarter's floors and walls match its new homes now.
