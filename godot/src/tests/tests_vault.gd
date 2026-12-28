@@ -11,7 +11,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_vault, test_no_way_round, test_tuck, test_low_sites, test_out_there, test_sorting_hall, test_tramway, test_trench_line, test_office_floor]
+	return [test_vault, test_no_way_round, test_tuck, test_low_sites, test_out_there, test_sorting_hall, test_tramway, test_trench_line, test_office_floor, test_big_places, test_ground_rows, test_yard_door, test_weights]
 
 func ok(c: bool, m: String):
 	t.ok(c, m)
@@ -219,6 +219,50 @@ func test_low_sites():
 			ok(not room.foot_path(room.exit_p, room.clear_spot(room.room_centre(i))).is_empty(), "%s: a way to room %d" % [kind, i])
 		_leave()
 
+## Light, medium and heavy (heft.gd) go over it and hide each their own way, in
+## the same time and no higher.
+func test_weights():
+	var Heft = load("res://src/onfoot/heft.gd")
+	var Rig = load("res://src/onfoot/rig.gd")
+	var Tuck = load("res://src/onfoot/tuck.gd")
+	var room = _board("vault", 4242)
+	var x = room.vaults
+	var hips := {}
+	var tips := {}
+	var jump := 0.0
+	x.from = Vector2.ZERO
+	x.to = Vector2(43, 0)
+	x.dir = Vector2.RIGHT
+	x.top = 11.0
+	x.in_u = 0.2
+	x.out_u = 0.85
+	x.dur = 0.3
+	x.before = {}
+	for w in Heft.KINDS:
+		room.rolls.motion.heft = Heft.KINDS[w]
+		var was := {}
+		for i in range(19):                      # as many frames as it lasts
+			x.u = i / 18.0
+			room.player.p = x.from.lerp(x.to, x.u)
+			room.player.face = 0.0
+			var q: Dictionary = x.joints()
+			if i == 9:
+				hips[w] = q.hip
+				tips[w] = q.tip
+			var j: Dictionary = Rig.joints(q)
+			for k in j:
+				if was.has(k):
+					jump = maxf(jump, (j[k][1] as Vector3).distance_to(was[k][1]))
+			was = j
+	x.u = -1.0
+	ok(hips.light == hips.medium and hips.heavy == hips.medium, "your hips clear it by the same in any armour")
+	ok(tips.light > tips.medium and tips.medium > tips.heavy, "light lies out over it, heavy stays upright")
+	ok(jump < 10.0, "without a jump (%.1f)" % jump)
+	var l: Dictionary = Tuck.heavy(Tuck.DOWN.duplicate(), Heft.KINDS.light, true, 0.0, 0.0)
+	var h: Dictionary = Tuck.heavy(Tuck.DOWN.duplicate(), Heft.KINDS.heavy, true, 0.0, 0.0)
+	ok(h.fr.y - h.fl.y > l.fr.y - l.fl.y + 2.0 and h.clean < l.clean, "in cover heavy squats wide with a straight back")
+	_leave()
+
 # ------------------------------------------- rooms built round going over things
 
 func test_sorting_hall():
@@ -357,3 +401,95 @@ func test_out_there():
 		g.ground.st().active = {}
 		g.scenes.exit({})
 	ok(found > 0, "cover out there has a height (%d, %d ways over)" % [found, can])
+
+## The big places (stations/big_rows.gd): low things to go over in each, doors
+## in the ones indoors, and nothing laid where people stand or work.
+func test_big_places():
+	var probe = load("res://src/tests/moves_probe.gd").new(g, t)
+	for q in [["foot/deep:hulk/riot", 14, true], ["foot/land:rooftop", 16, false], ["place/druglab:works", 9, true], ["war/concord", 7, true], ["war/vharr", 8, false]]:
+		t.fresh()
+		g.settings[g.devmode.KEY] = true
+		g.settings[g.saver.TEST] = true
+		probe.enter(g, q[0], 3, 77)
+		var s = g.scenes.mode_node
+		ok(s != null and s.get("rows") != null, "%s: you're in" % q[0])
+		if s == null:
+			continue
+		var low: Array = probe.low_things(s)
+		ok(low.size() >= int(q[1]), "%s: %d low things to go over" % [q[0], low.size()])
+		ok(s.doorways.list.is_empty() != bool(q[2]), "%s: %d doors" % [q[0], s.doorways.list.size()])
+		var laid: Array = s.rows.map(func(w): return w[0])
+		ok(not laid.any(func(w): return s.goals.any(func(o): return (w as Rect2).grow(20.0).has_point(o.p)) or s.enemies.any(func(e): return (w as Rect2).grow(5.0).has_point(e.p))), "%s: none of it in anybody's way" % q[0])
+		g.scenes.exit({})
+	g.settings[g.devmode.KEY] = false
+	g.settings[g.saver.TEST] = false
+
+# ----------------------------------------------- open ground (planets/ground_rows.gd)
+
+const Gen := preload("res://src/planets/surface_gen.gd")
+const Rows := preload("res://src/planets/ground_rows.gd")
+
+func _wild(kind: String, plan: String, seed_n: int) -> Dictionary:
+	return {"key": "x_" + kind, "kind": kind, "wild": true, "plan": plan, "seed": seed_n, "ore": 5, "body": "x", "planet": "x", "ground": "meadow", "ptype": "temperate", "biome": "temperate", "name": "x"}
+
+## Every kind of place a ground contract is fought in has low things to run to, doors
+## where it can, and nobody and nothing is walled in by them.
+func test_ground_rows():
+	var low := {}
+	for k in Rows.LOW:
+		for e in Rows.LOW[k]:
+			low[e[0]] = true
+			var s = g.vox.sprite(e[0]) if g.get("vox") != null else null
+			ok(s == null or float(s.depth) * float(s.get("fine", 1.0)) * 1.5 <= 19.0, "%s is low enough to go over" % e[0])
+	for q in [["camp", "haulers", 1], ["bunker", "depot", 1], ["cave", "warren", 1], ["ore", "rim", 1], ["crash", "ledge", 1], ["fortress", "", 1], ["fallen", "", 1], ["settlement", "", 0], ["gorge", "", 0]]:
+		var m: Dictionary = Gen.generate(_wild(q[0], q[1], 50021))
+		var n: int = m.props.filter(func(pr): return low.has(pr[0])).size()
+		ok(n >= 8, "%s: %d low things" % [q[0], n])
+		ok(m.yards.size() >= int(q[2]), "%s: %d yards" % [q[0], m.yards.size()])
+		ok(Gen.wild_plans().lost(m).is_empty(), "%s: everybody can be walked to %s" % [q[0], Gen.wild_plans().lost(m)])
+		m.reached = Gen.reach(m, Gen.tile_of(m.spawn))
+		var nav = preload("res://src/planets/street_nav.gd").new(m, m.solids + m.covers, [])
+		for y in m.yards:
+			ok(not nav.route(m.spawn, y["in"][0]).is_empty(), "%s: they know the way in" % q[0])
+			ok(not (m.solids + m.covers).any(func(r): return (r as Rect2).has_point(y.door.p)), "%s: nothing stands in the doorway" % q[0])
+
+## A yard on a planet: its door hides who is in there, opens to a push, and a boot stuns them.
+func test_yard_door():
+	var st = null
+	for q in g.sites.all():
+		if st == null and str(q.kind) == "bunker" and str(q.get("foe", "")) == "bandit" and Gen.wild_plans().plan_of(q) == "depot":
+			st = q
+	if st == null:
+		return
+	var wi: int = g.sites.planet_of(st)
+	g.S.worlds[0].warships = []
+	g.S.current = wi
+	g.ground.st().active = {"id": "gy", "type": "clear", "illegal": false, "foe": "bandit", "tier": 2, "wi": wi, "reward": 1000, "seed": 77,
+		"site": str(st.name), "site_key": str(st.key), "name": "A test", "desc": "", "boss": "Somebody"}
+	g.sites.enter(str(st.key), 0, {})
+	var room = g.sites.scene()
+	room.set_process(false)
+	var dw = room.doorways
+	ok(dw.list.size() >= 1 and dw.list.size() == room.map.yards.size(), "a door for each yard")
+	var y: Dictionary = room.map.yards[0]
+	var d: Dictionary = dw.list[0]
+	var into: Vector2 = (d.n as Vector2) * signf(((y.p as Vector2) - d.p).dot(d.n))
+	var out: Vector2 = d.p - into * 40.0
+	var minding: Array = room.enemies.filter(func(e): return not e.dead and (y.r as Rect2).has_point(e.p))
+	ok(minding.size() >= 1, "somebody minds it")
+	ok(not room.los(out, d.p + into * 40.0), "shut, you can't see in")
+	var way: Array = room.path_to(y["in"][0], out)
+	ok(not way.is_empty() and way.any(func(p): return (p as Vector2).distance_to(d.p) < 40.0), "they come out by the door")
+	var e: Dictionary = minding[0]
+	for k in ["co", "bot", "wr", "brood", "dog", "life"]:
+		e.erase(k)
+	e.merge({"p": d.p + into * 50.0, "hp": 500.0, "stagger": 0.0}, true)
+	room.player.p = d.p - into * 26.0
+	room.aim = into
+	room.melee_cd = 0.0
+	room.melee()
+	for i in range(6):
+		dw.step(0.02)
+	ok(float(d.burst) >= 0.0 and room.los(out, d.p + into * 40.0), "a boot bursts it")
+	ok(float(e.stagger) > 0.5, "and stuns whoever is behind it")
+	g.scenes.exit()

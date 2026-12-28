@@ -42,6 +42,10 @@ var helped := false
 var paid := {}
 var mid := Vector2.ZERO
 
+## A room of its own, laid out by hand: no cover of big_rows.gd in it.
+func low_kit() -> Dictionary:
+	return {}
+
 func deck_id() -> String:
 	return "liner"
 

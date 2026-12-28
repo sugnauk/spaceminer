@@ -144,6 +144,14 @@ func site_theme() -> String:
 func theme_name() -> String:
 	return "topfloor"
 
+## Benches and low cabinets, and doors where a passage meets a room.
+func low_kit() -> Dictionary:
+	return {"look": "facility" if sv() in OFFICE else "top", "per": 90, "door": "office"}
+
+## The square under the skylight, and the front of what you came for.
+func low_keep() -> Array:
+	return [Rect2(skylit, Vector2.ZERO).grow(40.0), Rect2(prize_p + Vector2(0, 30), Vector2.ZERO).grow(48.0)]
+
 # -------------------------------------------------------------------- build
 
 func rx(x: int, w: int) -> int:

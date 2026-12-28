@@ -329,6 +329,9 @@ func settle(names: Array):
 func theme_name() -> String:
 	return "roofs"
 
+func low_kit() -> Dictionary:
+	return {}
+
 func _skyline():
 	skyline.resize(mw * mh)
 	var seen := PackedByteArray()
@@ -461,7 +464,7 @@ func los(a: Vector2, b: Vector2) -> bool:
 			continue
 		if _crosses(s, a, b):
 			return false
-	return true
+	return not doorways.stops(a, b)
 
 static func _crosses(r: Rect2, a: Vector2, b: Vector2) -> bool:
 	if maxf(a.x, b.x) < r.position.x or minf(a.x, b.x) > r.end.x or maxf(a.y, b.y) < r.position.y or minf(a.y, b.y) > r.end.y:

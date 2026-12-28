@@ -90,6 +90,18 @@ var gang_n := 0
 func sv() -> String:
 	return str(mission.get("sv", "gang"))
 
+## Air ducts and extractors, for vaulting and cover (stations/big_rows.gd).
+func low_kit() -> Dictionary:
+	return {"look": "roofs", "per": 90}
+
+func low_keep() -> Array:
+	var out: Array = towers.map(func(tw): return Rect2(tw.p, Vector2.ZERO).grow(44.0))
+	for mo in mouths:                    # off the end of every plank and stair
+		out.append(Rect2(mo[1], Vector2.ZERO).grow(46.0))
+	if not car.is_empty():
+		out.append_array([Rect2(car.sa, Vector2.ZERO).grow(46.0), Rect2(car.sb, Vector2.ZERO).grow(46.0)])
+	return out
+
 # -------------------------------------------------------------------- build
 
 func fx_x(x: int, w: int) -> int:

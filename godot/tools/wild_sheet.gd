@@ -78,6 +78,10 @@ func _draw(site: Dictionary) -> Image:
 		img.fill_rect(_px(r), Color(0.8, 0.15, 0.1))
 	for r in m.covers:
 		img.fill_rect(_px(r), Color(0.6, 0.1, 0.5))
+	for y in m.get("yards", []):               # yards (ground_rows.gd): their doors
+		img.fill_rect(_px(Rect2(y.door.p, Vector2.ZERO).grow_individual(12.0 + absf(y.door.u.x) * 12.0, 12.0 + absf(y.door.u.y) * 12.0, 12.0 + absf(y.door.u.x) * 12.0, 12.0 + absf(y.door.u.y) * 12.0)), Color(1.0, 0.9, 0.3))
+	for c in m.crates:
+		img.fill_rect(_px(Rect2(c.p, Vector2.ZERO).grow(8)), Color(0.2, 0.9, 0.9))
 	for f in m.foes:
 		img.fill_rect(_px(Rect2(f.p, Vector2.ZERO).grow(8)), Color.RED)
 	return img

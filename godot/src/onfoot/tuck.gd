@@ -23,6 +23,7 @@ const CORNER := 20.0             # how near its end you have to be to lean round
 const PEEK := 13.0               # and how far out that takes you
 const LEAN_V := 95.0             # world units a second
 const FACE := 0.35               # a shot from this far round the front (cosine) is stopped
+const SINK_T := 0.28             # s your weight takes to come to rest once you are in
 const LEAVE_T := 0.12            # s the stick is held away before you go
 
 var s                            # the scene
@@ -34,6 +35,7 @@ var home := Vector2.ZERO         # where you are tucked in
 var side := 0.0                  # which way the corner is along it (0: none)
 var walk := 0.0                  # s the stick has been away from it
 var going := 0.0                 # which way along it you are moving
+var sink := 0.0                  # 1 as you hit it, 0 once you are still
 var saved := 0                   # shots it has stopped
 
 func _init(scene):
@@ -71,7 +73,12 @@ func catch(p: Vector2, d: Vector2) -> bool:
 		s.player.roll = 0.0
 		s.player.roll_cd = 0.0
 		s.player.out_till = float(s.t) + 6.0
-		s.feel.sound("foot_land", -2.0, 0.8)
+		var h: Dictionary = s.rolls.motion.heft
+		sink = 1.0
+		s.feel.sound("foot_land", -2.0 + float(h.shake), 0.8 + float(h.lean) * 0.3)
+		s.acts.smoke(p + n * 6.0, s.ground_lift(p) - 5.0, float(h.dust), true)
+		if float(h.shake) > 0.0:
+			s.rolls.motion.dip = 1.0
 		if not s.feel.calm():
 			s.feel.punch += n * 5.0
 		return true
@@ -211,4 +218,24 @@ func settle(dt: float):
 		q.pr = 0.0
 		q.fl = Vector3(d.x * 3.0 * cos(w), -4.0 + d.y * 3.0 * cos(w), 2.0 * maxf(0.0, -sin(w)))
 		q.fr = Vector3(-d.x * 3.0 * cos(w), 4.0 - d.y * 3.0 * cos(w), 2.0 * maxf(0.0, sin(w)))
+	sink = maxf(0.0, sink - dt / (SINK_T * float(s.rolls.motion.heft.settle)))
+	q = heavy(q, s.rolls.motion.heft, low, out, sink)
 	shown = q if shown.is_empty() else Rig.mix(shown, q, 1.0 - exp(-EASE * dt))
+
+## What the weight of your armour (heft.gd) makes of it. Light, you are folded
+## small on the balls of your feet and come up tall; heavy, you squat behind it
+## on feet set wide, back straight, and sink on to them as you hit it. Nothing
+## in here is about how fast you get there.
+static func heavy(q: Dictionary, h: Dictionary, low_: bool, out_: float, sink_: float) -> Dictionary:
+	var wide := maxf(float(h.wide), 0.0)
+	var by := float(h.lean)
+	var bowed := (1.0 - out_) if low_ else 0.0
+	q["hip"] = (q.hip as Vector3) + Vector3(0.0, 0.0, float(h.high) * (0.9 * out_ + 0.4 * (1.0 - out_)) - float(h.over) * 7.0 * sin(PI * sink_))
+	q["clean"] = float(q.get("clean", 0.0)) + by * (0.7 * bowed + 0.35 * out_ if low_ else -0.35)
+	q["fl"] = (q.fl as Vector3) + Vector3(0.0, -wide * 0.8, 0.0)
+	q["fr"] = (q.fr as Vector3) + Vector3(0.0, wide * 0.8, 0.0)
+	for n_ in ["kl", "kr"]:
+		q[n_] = float(q.get(n_, 0.0)) + float(h.knees)
+	if by > 0.0 and low_:
+		q["pl"] = float(q.get("pl", 0.0)) + by * 2.2 * bowed      # up on your toes
+	return q
