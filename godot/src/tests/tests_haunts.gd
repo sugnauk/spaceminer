@@ -14,7 +14,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_home_rows, test_home_found, test_home_talk, test_stand_asleep, test_stand_gate, test_stand_run, test_stand_won, test_stand_after, test_stand_contract, test_dens_ground, test_dens_before, test_dens_won, test_dens_after, test_dens_contract, test_moon_home, test_moon_contract, test_home_old_save,
+	return [test_home_rows, test_home_found, test_home_talk, test_stand_asleep, test_stand_gate, test_stand_run, test_stand_won, test_stand_after, test_stand_contract, test_dens_ground, test_dens_before, test_dens_won, test_dens_after, test_crab_moves, test_dens_contract, test_moon_home, test_moon_contract, test_home_old_save,
 		test_hold_door, test_hold_visit, test_hold_contract, test_hold_run, test_hold_after, test_malo_camp, test_vesna_road, test_thorn_wood, test_warden_base, test_king_voice]
 
 func ok(c: bool, what: String):
@@ -248,9 +248,11 @@ func test_stand_contract():
 	_leave()
 	ok(g.once.dead("stilt") and range(g.db.systems.size()).all(func(x): return g.giants.make("stilt", x).is_empty()), "and there is never another one")
 
-const DENS := ["worm", "kraken", "stone", "spotted"]
+const Surf := preload("res://src/planets/surface_gen.gd")
+const FLOORED := ["worm", "kraken", "stone", "spotted"]          # on a ground of their own
+const DENS := FLOORED + ["hill", "crab", "stag"]
 
-## The giants with a ground of their own (planets/giants/den_home.gd).
+## The giants at home (planets/giants/den_home.gd).
 func _den(key: String, hour := 11.0):
 	preload("res://src/onfoot/foot_bot.gd").dev_kit(g, "late")
 	g.S.play_time = fposmod(hour - g.routines.FIRST, 24.0) * g.routines.HOUR
@@ -265,7 +267,7 @@ func _den(key: String, hour := 11.0):
 ## The ground of each is one picture, and what grows and lies on it gives way (den_floor.gd, meadow.gd).
 func test_dens_ground():
 	var bad: Array = []
-	for k in DENS:
+	for k in FLOORED:
 		_fresh()
 		var sc = _den(k)
 		var h = sc.giant
@@ -316,7 +318,7 @@ func test_dens_before():
 		var sc = _den(k)
 		var h = sc.giant
 		var m: Dictionary = sc.contract
-		if str(m.hunt.get("form", m.hunt.kind)) != k or str(m.hunt.name) != str(g.haunts.HOMES[k].called) or sc.den_floor == null or h.own != k:
+		if str(m.hunt.get("form", m.hunt.kind)) != k or str(m.hunt.name) != str(g.haunts.HOMES[k].called) or (sc.den_floor == null) == (k in FLOORED) or h.key != k:
 			bad.append(k + " is somebody else's")
 		if h.awake() or h.loose == null or h.folk.size() != 3 or h.signs.is_empty():
 			bad.append(k + " isn't asleep with its people and signs there")
@@ -328,6 +330,11 @@ func test_dens_before():
 			bad.append("the goats went on the sand")
 		if k == "kraken" and h.lamps.back().x > h.field.position.x + h.field.size.x * 0.72:
 			bad.append("the lamps go all the way")
+		var on_road := func(x: float, y: float) -> bool: return sc.map.surf[Surf.idx(int(h._spot(x, y).x / 24.0), int(h._spot(x, y).y / 24.0))] == Surf.SURF_PATH
+		if k == "hill" and (not on_road.call(0.10, 0.43) or on_road.call(0.50, 0.43) or not on_road.call(0.50, 0.60)):
+			bad.append("no road goes round the hill")
+		if k == "stag" and (not h.herd.is_empty() or not str(h.bark).begins_with("vx_dh_scored")):
+			bad.append("the trees aren't scored")
 		h.rouse()
 		_run(sc, 4.0)
 		if not h.awake() or h.state != "hide":
@@ -336,7 +343,7 @@ func test_dens_before():
 		if g.haunts.beaten(k):
 			bad.append(k + " died of nothing")
 		_leave()
-	ok(bad.is_empty(), "each of the four sleeps at home, with people beside it who hide when it wakes: %s" % str(bad))
+	ok(bad.is_empty(), "each of them sleeps at home, with people beside it who hide when it wakes: %s" % str(bad))
 
 func test_dens_won():
 	var bad: Array = []
@@ -373,6 +380,12 @@ func test_dens_after():
 			bad.append("the herd stands still")
 		if k == "kraken" and (h.crawler().distance_to(c) < 60.0 or h.lamps.back().x < h.field.end.x - 300.0):
 			bad.append("nobody drives over the ice")
+		if k == "hill" and sc.map.surf[Surf.idx(int(h._spot(0.5, 0.43).x / 24.0), int(h._spot(0.5, 0.43).y / 24.0))] != Surf.SURF_PATH:
+			bad.append("the road still bends")
+		if k in ["hill", "stag"] and (h.herd.size() < 10 or range(h.herd.size()).all(func(i): return goats[i].distance_to(h.herd[i].p) < 20.0)):
+			bad.append(k + ": no herd grazes there")
+		if k == "crab" and not sc.blocked(h._spot(0.5, 0.60), 3.0):
+			bad.append("the shell is gone")
 		_leave()
 		_fresh()
 		g.once.st().dead[k] = 1.0
@@ -382,6 +395,18 @@ func test_dens_after():
 			bad.append(k + ": nobody sleeps")
 		_leave()
 	ok(bad.is_empty(), "come back and the place is another one: herds, crawlers, rigs, visitors, and beds at night: %s" % str(bad))
+
+## The volcano on Emberlode is somewhere else each time you come.
+func test_crab_moves():
+	var at := {}
+	for i in range(6):
+		_fresh()
+		var sc = _den("crab")
+		sc.contract.id = i
+		sc.giant._lay()
+		at[roundi(sc.giant.lair.x)] = true
+		_leave()
+	ok(at.size() >= 3, "the volcano is never where it was: %d places in 6 visits" % at.size())
 
 func test_dens_contract():
 	_fresh()

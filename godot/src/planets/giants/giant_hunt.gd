@@ -120,6 +120,8 @@ var roused := false              # ... who then shot it
 var host := Vector2.INF          # where Hedda stands
 var pots: Array = []             # the bait she can make: {p, key}
 var talked := 0
+var homely := false              # its home, where people have put things up (den_home.gd)
+var bark := "vx_gb_stag_tree_%d"  # the meadow's great trees
 var stores := "the old hunter's"  # whose ammunition stands at the camp
 
 func _init(scene, at: Node):
@@ -1110,13 +1112,13 @@ func _draw_meadow(v):
 	for s in slabs:
 		if sc.visible_at(s.p, 210.0):
 			var off := Vector2(sin(sc.t * 61.0), cos(sc.t * 53.0)) * 2.5 * float(s.shake)
-			v.put("vx_gb_stag_tree_%d%s" % [int(s.v), ["", "_c", "_r"][int(s.state)]], s.p + off, 0.0, 1.0, Color(0, 0, 0, 1), sc.site_lift(s.p) - 1.0, s.p.y + (-20.0 if int(s.state) >= 2 else 4.0))
+			v.put(bark % int(s.v) if int(s.state) == 0 else "vx_gb_stag_tree_%d%s" % [int(s.v), ["", "_c", "_r"][int(s.state)]], s.p + off, 0.0, 1.0, Color(0, 0, 0, 1), sc.site_lift(s.p) - 1.0, s.p.y + (-20.0 if int(s.state) >= 2 else 4.0))
 			if int(s.state) < 2:
 				v.put("vx_gb_stag_crown_%d" % int(s.v), s.p + off * 1.6, 0.0, 1.0, Color(0, 0, 0, 1), sc.site_lift(s.p) - 1.0 + CROWN, s.p.y + 5.0)
 				v.add_light(s.p + Vector2(0, 30), sc.site_lift(s.p) + 90.0, 170.0, Color(0.72, 0.62, 1.0), 0.40 + 0.05 * sin(sc.t * 0.9 + s.p.x))
 	for q in wall:
 		if sc.visible_at(q[0], 210.0):
-			v.put("vx_gb_stag_tree_%d" % int(q[1]), q[0], 0.0, float(q[2]), Color(0, 0, 0, 1), sc.site_lift(q[0] + Vector2(0, 30)) - 2.0, q[0].y)
+			v.put(bark % int(q[1]), q[0], 0.0, float(q[2]), Color(0, 0, 0, 1), sc.site_lift(q[0] + Vector2(0, 30)) - 2.0, q[0].y)
 			v.put("vx_gb_stag_crown_%d" % int(q[1]), q[0], 0.0, float(q[2]), Color(0, 0, 0, 1), sc.site_lift(q[0] + Vector2(0, 30)) - 2.0 + CROWN * float(q[2]), q[0].y + 1.0)
 
 func _draw_plain(v):
