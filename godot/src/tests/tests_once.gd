@@ -233,8 +233,10 @@ func test_leader_tricks():
 	var spot := Vector2.INF
 	for i in range(16):
 		var p: Vector2 = e.p + Vector2.from_angle(i * TAU / 16.0) * 100.0
-		if spot == Vector2.INF and room.los(e.p, p) and not room.blocked(p, 8.0):
+		# (a crate he clips stops him, as it should: a clear lane)
+		if spot == Vector2.INF and room.los(e.p, p) and range(1, 13).all(func(k): return not room.blocked(e.p.lerp(p, k / 12.0), 18.0)):
 			spot = p
+	ok(spot != Vector2.INF, "with room to run at you")
 	room.player.p = spot
 	e.rush = 0.0
 	var life := float(room.player.hp) + float(room.player.shield)

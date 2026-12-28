@@ -96,6 +96,8 @@ static func plan(theme: String, tier: int, rng: RandomNumberGenerator, arena := 
 		return art
 	var th: Dictionary = THEMES.get(theme, THEMES.outpost)
 	var sz := size_of(tier, rng)
+	if theme == "bunker":
+		sz.y += FIELD_GAP
 	var b := {"w": sz.x, "h": sz.y, "theme": theme, "tier": tier, "rooms": [], "tiles": {}, "doors": [],
 		"links": {}, "start": 0, "breaches": [], "calm": {}, "rough": 0.0, "rough_near": [], "pockets": [], "arena": arena}
 	match theme:
@@ -216,7 +218,7 @@ static func _cave(b: Dictionary, rng: RandomNumberGenerator):
 					clear = false
 					break
 			(cand if clear else cross).append(e)
-	var edges := _tree(ch.size(), cand, cross, rng, 1 + (1 if tier >= 4 else 0))
+	var edges := _tree(ch.size(), cand, cross, rng, (1 if prison else 2) + (1 if tier >= 4 else 0))
 	if not hub and ch.size() > 1:
 		var nb := 1
 		for j in range(2, ch.size()):
@@ -370,7 +372,7 @@ static func _facility(b: Dictionary, rng: RandomNumberGenerator):
 			var ra: Rect2i = b.rooms[row[n]].r
 			var rb: Rect2i = b.rooms[row[n + 1]].r
 			var lone: bool = not _linked(b, row[n], 0) or not _linked(b, row[n + 1], 0)
-			if not lone and rng.randf() > 0.35:
+			if not lone and rng.randf() > 0.6:      # a second way into most of them
 				continue
 			var p: Vector2
 			var q: Vector2
@@ -403,7 +405,7 @@ static func _facility(b: Dictionary, rng: RandomNumberGenerator):
 static func _bunker(b: Dictionary, rng: RandomNumberGenerator):
 	var w: int = b.w
 	var h: int = b.h
-	var lines := 2 if h < 60 else 3
+	var lines := 2 if h < 60 + FIELD_GAP else 3
 	# dug ground, not poured walls: trench sides that wander, blockhouses and
 	# dugouts in an earth bank round their floor
 	var nz := FastNoiseLite.new()
@@ -423,9 +425,9 @@ static func _bunker(b: Dictionary, rng: RandomNumberGenerator):
 	var line_rooms: Array = []
 	var line_y: Array = []
 	for li in range(lines):
-		var y := int(round(lerpf(bot, top, float(li) / maxf(1.0, lines - 1)))) if lines > 1 else (top + bot) / 2
+		var y := int(round(lerpf(bot - FIELD_GAP, top, float(li) / maxf(1.0, lines - 1)))) if li > 0 else bot
 		if lines == 2:
-			y = int(round(lerpf(bot - 1, top + 1, float(li))))
+			y = int(round(lerpf(bot - FIELD_GAP - 1, top + 1, float(li)))) if li > 0 else bot - 1
 		line_y.append(y)
 		# the line: a square wave of fire bays and traverses
 		var pts: Array = [Vector2(3, y)]
@@ -478,6 +480,8 @@ static func _bunker(b: Dictionary, rng: RandomNumberGenerator):
 	# communication trenches: entry -> first line, line -> line, last -> command
 	var chain: Array = [[0]] + line_rooms + [[1]]
 	var to_cmd: Array = []
+	var up: Array = []                # the way from the first line to the second, and the rooms it joins
+	var ends: Array = []
 	var ys: Array = [ent.position.y] + line_y + [cmd.end.y - 1]
 	for li in range(chain.size() - 1):
 		var n := 1 if li == 0 or li == chain.size() - 2 else rng.randi_range(1, 2)
@@ -505,8 +509,12 @@ static func _bunker(b: Dictionary, rng: RandomNumberGenerator):
 			var pts := _zig(b.tiles, pa, pb, 3 if li == 0 or li == chain.size() - 2 else 2, rng, nz)
 			if b_room == 1:
 				to_cmd.append(pts)
+			elif li == 1 and k == 0:
+				up = pts
+				ends = [a_room, b_room]
 			_doors(b, a_room, b_room, pts)
 			_link(b, a_room, b_room)
+	_field(b, up, ends, line_y, nz)
 	_carve(b.tiles, ent)
 	_chamfer(b.tiles, ent, 2)
 	# the command bunker stands in a band of solid ground: the earth banks
@@ -529,6 +537,43 @@ static func _bunker(b: Dictionary, rng: RandomNumberGenerator):
 	b.calm[0] = true
 	b.calm[1] = true
 	b.rough = 0.2
+
+## The open ground in front of a gun nest: the trench up from the first line
+## widens here, with rows of sandbags to go over one after another
+## (site_furnish.gd _field) and the gun at the far end (site_bunker.gd).
+const FIELD := Vector2i(17, 9)
+const FIELD_GAP := 6                 # tiles more between those two lines than between the others
+static func _field(b: Dictionary, way: Array, ends: Array, line_y: Array, nz: FastNoiseLite):
+	if way.size() < 2:
+		return
+	var mid := (float(line_y[0]) + float(line_y[1])) * 0.5
+	var at := (way[0] as Vector2).lerp(way[way.size() - 1], 0.5)
+	for k in range(way.size() - 1):
+		var p: Vector2 = way[k]
+		var q: Vector2 = way[k + 1]
+		if (p.y - mid) * (q.y - mid) <= 0.0:
+			at = p.lerp(q, 0.5 if p.y == q.y else (mid - p.y) / (q.y - p.y))
+			break
+	var best := Rect2i()
+	var bd := INF
+	for dy in range(-3, 4):
+		for dx in range(-7, 8):
+			var r := Rect2i(Vector2i(int(at.x) + dx - FIELD.x / 2, int(mid) + dy - FIELD.y / 2), FIELD)
+			if r.position.x < 3 or r.end.x > int(b.w) - 3 or b.rooms.any(func(o): return r.grow(1).intersects(o.r)):
+				continue
+			var d := absf(dx) + absf(dy) * 0.5
+			if d < bd:
+				bd = d
+				best = r
+	if bd == INF:
+		return
+	var i: int = b.rooms.size()
+	b.rooms.append({"r": best, "kind": "field", "big": false})
+	b.calm[i] = true
+	_carve(b.tiles, best)
+	_cavern(b.tiles, _c(best), best.size.x * 0.5 + 1.6, best.size.y * 0.5 + 1.0, nz)
+	for e in ends:
+		_link(b, i, int(e))
 
 ## Open yards with ragged edges, prefab huts in and round them, a pad below.
 static func _outpost(b: Dictionary, rng: RandomNumberGenerator):

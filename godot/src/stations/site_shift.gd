@@ -31,7 +31,7 @@ const USE := {
 	"vx_decor_bed": ["bed", 9.0], "vx_int_bunk": ["bed", 9.0], "vx_sc_tid_bunk": ["bed", 9.0], "vx_sc_umb_bunk": ["bed", 9.0],
 	"vx_decor_sofa": ["sofa", 5.0], "vx_at_sofa_n": ["sofa", 5.0], "vx_decor_bench": ["sofa", 4.0], "vx_int_bench": ["sofa", 4.0]}
 ## Where staff work, who does it, how far in front they stand, and what with.
-const POSTS := {"vx_ph_desk": ["clerk", 28.0, "type"], "vx_ch_desk": ["blazer", 28.0, "type"], "vx_rn_console": ["engineer", 30.0, "type"], "vx_sc_atl_console": ["engineer", 20.0, "type"],
+const POSTS := {"vx_vr_desk_0": ["clerk", 23.0, "type"], "vx_vr_desk_1": ["clerk", 23.0, "type"], "vx_ph_desk": ["clerk", 28.0, "type"], "vx_ch_desk": ["blazer", 28.0, "type"], "vx_rn_console": ["engineer", 30.0, "type"], "vx_sc_atl_console": ["engineer", 20.0, "type"],
 	"vx_ch_bench": ["medic", 24.0, "mix"], "vx_at_workbench": ["engineer", 20.0, "tinker"], "vx_at_kitchen": ["chef", 28.0, "stir"], "vx_int_galley": ["chef", 28.0, "stir"],
 	"vx_ch_servers": ["engineer", 20.0, "slate"], "vx_rf_drawing": ["blazer", 20.0, "slate"], "vx_fs_lathe": ["dockhand", 24.0, "tinker"], "vx_fs_press": ["dockhand", 24.0, "tinker"],
 	"vx_fc_desk": ["clerk", 24.0, "type"], "vx_int_desk": ["clerk", 24.0, "type"], "vx_int_terminal": ["clerk", 20.0, "type"],
@@ -185,11 +185,33 @@ func _use(pr: Array, i: int):
 # ------------------------------------------------------------------- people
 
 func _strippers():
+	# hardly a room to live in: leave those to the others
+	if range(s.rooms.size()).filter(open_room).size() < 3 and _strip_big():
+		return
 	var want := 3
 	for wide in [2, 1]:
 		for i in _rooms_for(["engine", "store", "hub", "office", "hab", "mess"]):
 			if want > 0 and not nooks.any(func(n): return str(n.k) == "digging" and int(n.room) == i):
 				want -= _dig(i, mini(wide, want))
+	if workers.is_empty():
+		_strip_big()
+
+## One of them takes something big apart, in the street or on a landing.
+func _strip_big() -> bool:
+	var half := Vector2(21, 17)
+	var keep := _keep(-1)
+	var loose_ := _movable()
+	var big: Array = s.solids.filter(func(r): return (r as Rect2).size.x > 30.0)
+	while not big.is_empty():
+		var r: Rect2 = big.pop_at(rng.randi() % big.size())
+		var face := Vector2(r.get_center().x, r.end.y)
+		var i := _room_at(face)
+		if i >= 0 and not open_room(i) or face.distance_to(s.exit_p) < DOOR_R or SitePower.vacuum(s, face + Vector2(0, 28)):
+			continue
+		if _in_the_way(face + Vector2(0, 28), half, keep, loose_) == 0:
+			_dig_at(i if i >= 0 else s.goal_room, face, half, 1)
+			return true
+	return false
 
 func _post(pr: Array, i: int):
 	var u: Array = POSTS[str(pr[0])]
