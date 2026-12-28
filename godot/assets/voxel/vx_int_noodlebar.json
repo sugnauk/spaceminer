@@ -1,10 +1,10 @@
 {
  "name": "vx_int_noodlebar",
  "voxel": 1.5,
- "w": 50,
- "h": 16,
+ "w": 98,
+ "h": 30,
  "pad": 1,
- "depth": 22,
+ "depth": 45,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -64,5 +64,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

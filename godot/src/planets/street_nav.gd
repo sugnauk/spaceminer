@@ -29,6 +29,7 @@ var things := {}                   # tile: [what stands in it, a body's width ad
 var busy := PackedByteArray()      # crowds and shop fronts
 var star := AStar2D.new()
 var calm := AStar2D.new()          # the same with crowded tiles weighted
+var put := {}                      # Rect2 put down since -> [tiles it shut, steps it cut]
 
 func _init(map: Dictionary, solids: Array, zones: Array):
 	m = map
@@ -112,6 +113,85 @@ func _link():
 func _join(a: int, b: int):
 	star.connect_points(a, b)
 	calm.connect_points(a, b)
+
+## Something put down once the net is made (street_rows.gd, a stall pulled down
+## behind a runner). check: not if it would shut the way past it, which it says
+## by returning false. remove() takes it up again.
+func add(r: Rect2, check := false) -> bool:
+	var box := Rect2(r.position - BODY, r.size + BODY * 2.0)
+	var x0 := maxi(1, floori(box.position.x / T) - 1)
+	var x1 := mini(W - 2, floori(box.end.x / T) + 1)
+	var y0 := maxi(1, floori(box.position.y / T) - 1)
+	var y1 := mini(H - 2, floori(box.end.y / T) + 1)
+	var off: Array = []
+	var cut: Array = []
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			var i := y * W + x
+			if open[i] and box.has_point(at(i)):
+				off.append(i)
+				star.set_point_disabled(i)
+				calm.set_point_disabled(i)
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			var i := y * W + x
+			if not open[i]:
+				continue
+			for j in [i + 1, i + W, i + W + 1, i + W - 1]:
+				if open[j] and star.are_points_connected(i, j) and _between(box, at(i), at(j)):
+					cut.append([i, j])
+					star.disconnect_points(i, j)
+					calm.disconnect_points(i, j)
+	put[r] = [off, cut]
+	for i in off:
+		open[i] = 0
+	for y in range(floori(box.position.y / T), floori(box.end.y / T) + 1):
+		for x in range(floori(box.position.x / T), floori(box.end.x / T) + 1):
+			var i := y * W + x
+			if i < 0 or i >= shut.size():
+				continue
+			shut[i] |= 4
+			if not things.has(i):
+				things[i] = []
+			things[i].append(box)
+	if check:
+		var c := r.get_center()
+		var far := (r.size * 0.5 + Vector2(40, 40))
+		var round := [near(c - Vector2(0, far.y), 1), near(c + Vector2(far.x, 0), 1), near(c + Vector2(0, far.y), 1), near(c - Vector2(far.x, 0), 1)].filter(func(q): return q >= 0)
+		for k in range(1, round.size()):
+			var n := star.get_id_path(round[0], round[k]).size()
+			if n == 0 or n > 26:
+				remove(r)
+				return false
+	return true
+
+func remove(r: Rect2):
+	if not put.has(r):
+		return
+	for i in put[r][0]:
+		open[i] = 1
+		star.set_point_disabled(i, false)
+		calm.set_point_disabled(i, false)
+	for q in put[r][1]:
+		_join(q[0], q[1])
+	put.erase(r)
+	var box := Rect2(r.position - BODY, r.size + BODY * 2.0)
+	for y in range(floori(box.position.y / T), floori(box.end.y / T) + 1):
+		for x in range(floori(box.position.x / T), floori(box.end.x / T) + 1):
+			if things.has(y * W + x):
+				(things[y * W + x] as Array).erase(box)
+
+static func _between(box: Rect2, a: Vector2, b: Vector2) -> bool:
+	for k in [0.25, 0.5, 0.75]:
+		if box.has_point(a.lerp(b, k)):
+			return true
+	return false
+
+## Floor you can stand on, level, whatever has been put on it since.
+func is_floor(p: Vector2) -> bool:
+	var x := floori(p.x / T)
+	var y := floori(p.y / T)
+	return x >= 0 and y >= 0 and x < W and y < H and m.reached[y * W + x] == 1 and not m.block[y * W + x] and m.ramp[y * W + x] == 0
 
 func is_open(p: Vector2) -> bool:
 	var x := floori(p.x / T)

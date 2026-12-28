@@ -12,6 +12,7 @@ const K := {"w": 122, "h": 44, "rooms": [["The gullet", Vector2(8, 10), Vector2(
 const HEAD_START := 2.6
 const OUT := Vector2(115.4, 28.6)
 const PUDDLES := [[34.4, 13.0, 3], [39.8, 15.4, 2], [82.4, 13.4, 2], [87.6, 17.6, 3], [81.4, 19.4, 2]]
+const RIBS := [[16.4, 16.2], [24.0, 17.0], [45.4, 19.4], [53.0, 25.4], [70.6, 31.0], [75.4, 26.0], [97.0, 18.2], [103.4, 22.8], [31.6, 15.4], [90.4, 13.6]]
 const WADE := 0.6
 const BURN := 7.0                # a second
 
@@ -24,6 +25,8 @@ func plan_map() -> Dictionary:
 func furnish():
 	for q in [[0, [["stalk", 1]]], [1, [["bones", 1], ["stalk_amber", 1]]], [2, [["stalk", 2], ["heap", 1]]], [3, [["bones", 2], ["stalk_amber", 1]]], [4, [["stalk_v2", 1], ["polyp", 1]]]]:
 		deco(q[0], q[1])
+	for q in RIBS:                             # what it ate before you: vault it
+		thing("vx_vn_bones", q[0], q[1])
 	for q in PUDDLES:
 		var c := Vector2(q[0], q[1]) * T
 		for k in range(int(q[2]) * 2 + 1):

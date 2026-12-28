@@ -863,7 +863,8 @@ class Baked extends Node2D:
 		vp.size = Vector2i(ceili(rect.size.x * px.x), ceili(rect.size.y * px.y))
 		px = Vector2(vp.size) / rect.size      # to the last pixel: a part-filled column shows as a dark seam between rooms
 		holder.scale = px
-		holder.position = -rect.position * px
+		# a hair aside: a pixel whose middle is right on the edge of two floor tiles misses both
+		holder.position = -rect.position * px + Vector2(0.013, 0.013)
 		vox.view_tan = view_tan
 		vox.queue_redraw()
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE

@@ -1,11 +1,12 @@
 {
  "name": "vx_sd_wall",
  "voxel": 1.5,
- "w": 7,
- "h": 36,
+ "w": 12,
+ "h": 70,
  "pad": 1,
- "depth": 30,
+ "depth": 57,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

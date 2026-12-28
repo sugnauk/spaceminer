@@ -2,6 +2,17 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.394.0 (2026-12-28)
+
+- Station halls are rebuilt in finer blocks, in every style: floors, walls, stairs, railings, planted terraces, columns, light strings, fountains and shop fronts. The Oruun Quarter's floors and walls match its new homes now.
+- The bar, mission board, showroom gate, hangar floors, criminal bases' floors and the furniture inside your ship are finer too.
+- Fixed a hairline dark seam that could show between two floor tiles.
+- City street jobs have planters, benches and market crates along the way to vault, hide behind and shoot over
+- Slide into the courier to bring them down, and into hired guns before they draw. Stalls pulled down in a chase can be vaulted
+- Following somebody: slide in behind something low and they can't see you
+- Prison escapes have low cover and obstacles to vault on every leg. Tuck in behind a block and the searchlights pass over you; slide into the grille to burst out of the shafts
+- The old freight line's dead stations have more low cover, and doors to kick in
+
 ## v0.393.0 (2026-12-28)
 
 - The big mission places are laid out for your new moves: low cover to slide up to, vault and shoot over in the prison ship, refinery, Vharr nest, rooftops, after hours jobs, drug labs and vaults, the casino heist, war bases and motherships

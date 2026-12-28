@@ -47,7 +47,7 @@ func along() -> Vector2:
 
 ## A slide has run into something, or ended beside it. d: which way it went.
 func catch(p: Vector2, d: Vector2) -> bool:
-	if on or s.rolls.at_ease() or s.duel.live() or s.get("giant") != null:
+	if on or s.rolls.at_ease() and not (s.get("street") != null and s.street.sought()) or s.duel.live() or s.get("giant") != null:
 		return false
 	for ax in [Vector2(signf(d.x), 0), Vector2(0, signf(d.y))] if absf(d.x) > absf(d.y) else [Vector2(0, signf(d.y)), Vector2(signf(d.x), 0)]:
 		if ax == Vector2.ZERO or absf(d.dot(ax)) < 0.5:
@@ -166,6 +166,10 @@ func facing() -> float:
 	if low:
 		return n.angle()
 	return (-n).angle()                        # your back to the wall
+
+## Down behind something low: can't be seen from there?
+func hides(from: Vector2) -> bool:
+	return on and low and out <= 0.35 and (from - (s.player.p as Vector2)).normalized().dot(n) > FACE
 
 ## step_bullets(): does what you are behind stop this one?
 func stops(b: Dictionary, to: Vector2) -> bool:

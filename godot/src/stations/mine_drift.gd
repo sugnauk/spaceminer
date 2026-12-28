@@ -9,6 +9,8 @@ extends "res://src/stations/mine_site.gd"
 ##    and it wears you down.
 ##  * Two flood doors: wind one shut behind you (WIND_T) and it holds the water
 ##    for HOLD seconds, then gives.
+##  * Pit props and ore boxes lie where the crew dropped them: sprint and you go
+##    over them, walk and you lose a step or two going round.
 ## Scene mode "mine_drift".
 
 const START := -120.0            # px behind the hole you came in by
@@ -60,6 +62,7 @@ func generate():
 		pools.append([p + Vector2(0, 20), 3.6, OIL, 1.0])
 		use("wind", p + Vector2(l[2], l[3]) * T, WIND_T, "Wind the flood door shut", "Winding", {"d": doors[-1], "mark": true})
 	use("cart", at_tile(68.0, 12.4), 0.7, "Climb in the cart", "Climbing in", {"mark": true})
+	hurdles(Array(way), [["vx_int_low_cave_0", Vector2(36, 15)], ["vx_int_low_cave_1", Vector2(26, 19)]], 235.0, 23.0, doors.map(func(d): return d.p) + [at_tile(7.5, 40.4)])
 	player.p = at_tile(7.5, 40.4)
 	player.face = 0.0
 
@@ -184,7 +187,7 @@ func hint() -> String:
 		var p := progress(player.p)
 		if float(d.shut) == -1.0 and p > float(d.s) - 500.0 and p < float(d.s) + 130.0:
 			return "Wind the flood door shut behind you: it buys you time"
-	return "Follow the lamps. The side tunnels go nowhere"
+	return "Follow the lamps. The side tunnels go nowhere. Sprint and you vault what lies in the way"
 
 func mood_line() -> String:
 	return "on the run"

@@ -231,7 +231,7 @@ func test_drift():
 				if not bool(todo.on):
 					todo.on = true
 			else:
-				path = dr.path_to(dr.player.p, dr.at_tile(68, 12.6)) if path.is_empty() or fmod(clock, 0.5) < 0.05 else path
+				path = dr.foot_path(dr.player.p, dr.at_tile(68, 12.6)) if path.is_empty() or fmod(clock, 0.5) < 0.05 else path
 				while path.size() > 1 and dr.player.p.distance_to(path[0]) < 16.0:
 					path.pop_front()
 				dr.bot.move_dir = ((path[0] if not path.is_empty() else dr.at_tile(68, 12.6)) - dr.player.p).normalized()

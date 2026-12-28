@@ -1,10 +1,10 @@
 {
  "name": "vx_int_shopfront_arch",
  "voxel": 1.5,
- "w": 114,
- "h": 14,
+ "w": 226,
+ "h": 12,
  "pad": 1,
- "depth": 46,
+ "depth": 8,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -22,5 +22,41 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_int_shopfront_arch",
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_int_shopfront_arch_c1",
+   -77.25,
+   0.0,
+   3.75,
+   0.0005
+  ],
+  [
+   "vx_int_shopfront_arch_c2",
+   77.25,
+   0.0,
+   3.75,
+   0.001
+  ],
+  [
+   "vx_int_shopfront_arch_c3",
+   0.0,
+   0.375,
+   53.25,
+   0.0015
+  ]
+ ],
+ "whole": [
+  226,
+  26,
+  92
+ ]
 }
