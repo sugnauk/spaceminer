@@ -272,6 +272,10 @@ func setup() -> Vector2:
 	d.yaw = PI * 0.5
 	return anvil + Vector2(0, 36)
 
+## The next stage may begin (duel.gd).
+func ready() -> bool:
+	return true
+
 func reset():
 	gone = -1.0
 	feed = {}
