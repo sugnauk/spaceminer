@@ -54,15 +54,15 @@ var called := false
 static func make(s):
 	var m: Dictionary = s.contract
 	if m.is_empty() or s.life != null or s.street != null or s.giant != null or s.enemies.is_empty() or m.has("item") or m.has("quiet") or m.has("tutorial") \
-			or not str(s.map.get("kind", "")) in KINDS or not str(m.get("type", "")) in ["clear", "bounty", "rescue", "salvage"] or not str(m.get("foe", "")) in CREWS:
+			or not str(s.map.get("kind", "")) in KINDS and not s.site.has("lair") or not str(m.get("type", "")) in ["clear", "bounty", "rescue", "salvage"] or not str(m.get("foe", "")) in CREWS:
 		return null
 	return load("res://src/planets/field_life.gd").new(s, int(m.get("seed", 7)) ^ 0x51f3)
 
 func _init(scene, seed_: int):
 	super(scene, seed_)
-	kind = str(s.map.kind)
+	kind = str(s.map.kind) if not s.site.has("lair") else "camp"      # an outlaw's own (haunts.gd)
 	roam = ROAM
-	c0 = s.map.boss_p if s.map.boss_p != Vector2.ZERO else s.map.focus
+	c0 = s.map.boss_p if s.map.boss_p != Vector2.ZERO and not s.site.has("lair") else s.map.focus
 	var m: Dictionary = s.contract
 	watch = str(m.get("watch", "late" if NightOps.is_night(s) else "supper" if bool(m.get("dawn", false)) else ["supper", "idle"][rng.randi() % 2]))
 	if rain() > 0.5 and str(m.get("watch", "")) == "":
@@ -98,6 +98,8 @@ func _room(want: Vector2, half: Vector2, far := 330.0) -> Vector2:
 
 ## In a stream or on the ice of a pond.
 func _wet(p: Vector2) -> bool:
+	if not s.map.has("nat_pre"):              # an outlaw's own ground is dry
+		return false
 	return int(s.map.get("nat", s.map.nat_pre)[floori(p.y / Gen.T) * int(Gen.W) + floori(p.x / Gen.T)]) == Gen.NAT_GULLY
 
 ## Can you walk there from your ship?

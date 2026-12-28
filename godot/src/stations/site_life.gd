@@ -68,7 +68,7 @@ static func make(s):
 	if str(m.get("type", "")) == "defend":
 		return load("res://src/stations/site_miners.gd").new(s, int(m.get("seed", 7)) ^ 0x51fd) if s.site_theme() == "outpost" else null
 	if s.site_theme() in ["derelict", "facility"]:
-		return load("res://src/stations/site_shift.gd").new(s, int(m.get("seed", 7)) ^ 0x51f7) if str(m.get("type", "")) in ["clear", "rescue", "escort", "core", "vault", "assassin", "rob"] and str(m.foe) in CREWS else null
+		return load("res://src/stations/site_shift.gd").new(s, int(m.get("seed", 7)) ^ 0x51f7) if str(m.get("type", "")) in ["clear", "rescue", "escort", "core", "vault", "assassin", "rob"] + (["bounty"] if m.has("home") else []) and str(m.foe) in CREWS else null
 	if s.art() != null or not s.site_theme() in THEMES or not str(m.get("type", "")) in ["bounty", "hostage", "raid", "strike", "rob"] or not str(m.foe) in CREWS:
 		return null
 	return load("res://src/stations/site_life.gd").new(s, int(m.get("seed", 7)) ^ 0x51fe)

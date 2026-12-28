@@ -14,7 +14,8 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_home_rows, test_home_found, test_home_talk, test_stand_asleep, test_stand_gate, test_stand_run, test_stand_won, test_stand_after, test_stand_contract, test_dens_ground, test_dens_before, test_dens_won, test_dens_after, test_dens_contract, test_moon_home, test_moon_contract, test_home_old_save]
+	return [test_home_rows, test_home_found, test_home_talk, test_stand_asleep, test_stand_gate, test_stand_run, test_stand_won, test_stand_after, test_stand_contract, test_dens_ground, test_dens_before, test_dens_won, test_dens_after, test_dens_contract, test_moon_home, test_moon_contract, test_home_old_save,
+		test_hold_door, test_hold_visit, test_hold_contract, test_hold_run, test_hold_after, test_malo_camp]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -62,7 +63,7 @@ func test_home_rows():
 	for k in h.HOMES:
 		var r: Dictionary = h.HOMES[k]
 		var ground: bool = h.on_ground(k)
-		if h.planet(k) < 0 or ground and (h.site(k).is_empty() or str(h.site(k).get("home", "")) != k or not Giants.KINDS.has(Giants.kind_of(k)) and not g.once.outlaw(k)) or not ground and not g.dhunts.BEASTS.has(k):
+		if h.planet(k) < 0 or ground and (h.site(k).is_empty() or str(h.site(k).get("home", "")) != k or not Giants.KINDS.has(Giants.kind_of(k)) and not g.once.outlaw(k)) or not ground and not g.dhunts.BEASTS.has(k) and not (g.holds.OF.has(k) and g.once.outlaw(k)):
 			bad.append(k)
 		if (r.talk as Array).is_empty() or (r.after as Array).is_empty() or str(r.radio.say) == "" or r.get("boats", false) and not h.HAILS.has(k):
 			bad.append(k + " says nothing")
@@ -493,4 +494,193 @@ func test_home_old_save():
 	sc.giant.terms.tries = 2
 	sc.giant.lost()
 	ok(bool(sc.giant.terms.get("gone", false)), "there, three tries and it goes")
+	_leave()
+
+# ------------------------------------------------- outlaws (strongholds.gd)
+
+func _open_all():
+	g.S.unlocked = g.db.planets.size()
+	for si in range(g.db.systems.size()):
+		g.progress.open_system(si)
+	g.ground.st().done = 40
+	g.ground.st().veteran = 9
+	for i in range(40):                       # a ship for any tier
+		if g.ground.tier_lock({"tier": 5}) != "":
+			g.S.hull_owned.append(g.db.data.HULLS.size() - 1 - i)
+
+func _at_door(key: String):
+	preload("res://src/onfoot/foot_bot.gd").dev_kit(g, "late")
+	_open_all()
+	g.S.current = g.haunts.planet(key)
+	g.S.player = g.haunts.spot(key) + Vector2(30, 60)
+
+func _boss(sc) -> Dictionary:
+	var them: Array = sc.enemies.filter(func(x): return x.has("named"))
+	return them[0] if them.size() == 1 else {}
+
+## They die, and what they wore lies there.
+func _kill(sc):
+	var e := _boss(sc)
+	g.bosses.spoils(e, sc.mission)
+	e.dead = true
+	sc.check_objective()
+
+func test_hold_door():
+	_fresh()
+	var bad: Array = []
+	for key in g.holds.OF:
+		_at_door(key)
+		var wi: int = g.haunts.planet(key)
+		var on: Array = g.dhunts.places(wi)
+		if g.holds.here() != key or on.size() != 1 or not on[0].alive or not on[0].whole:
+			bad.append(key + " isn't there")
+		for k in ["on", "off"]:
+			if not ResourceLoader.exists("res://assets/deep/home_%s_%s.webp" % [key, k]):
+				bad.append("%s has no picture %s" % [key, k])
+		var p: Dictionary = g.haunts.prompt()
+		if str(p.get("kind", "")) != "deep" or str(p.held) != "":
+			bad.append(key + " has no way in")
+		if g.haunts.boats().size() > 0 or g.holds.boats(key).is_empty():
+			bad.append(key + " and its boats")
+		g.S.player = g.holds.boats(key)[0].p
+		if str(g.haunts.prompt().get("kind", "")) != "hail" or not g.holds.hail(key):
+			bad.append(key + " answers nobody")
+		var was: int = g.holds.drift(key).size()
+		g.haunts.beat(key)
+		if key != "vale" and (was == 0 or g.holds.drift(key).size() >= was) or g.dhunts.places(wi)[0].alive or g.holds.boats(key).is_empty():
+			bad.append(key + " stays the same")
+	ok(bad.is_empty(), "the five in space: a place with a way in, people near by, and a change once it is over %s" % str(bad))
+	ok(g.holds.guarded(g.db.system_of(g.haunts.planet("dax"))) and not g.holds.guarded(g.db.system_of(g.haunts.planet("vale"))), "wardens where Dax was: fewer ambushes in the Narrows, and only there")
+
+func test_hold_visit():
+	for key in ["ivy", "vale"]:
+		_fresh()
+		_at_door(key)
+		var cash: float = g.S.credits
+		ok(g.holds.go_in(key), "%s: in, with no contract" % key)
+		var sc = g.scenes.mode_node
+		var e := _boss(sc)
+		ok(not e.is_empty() and sc.duel.on() and sc.enemies.size() > 4 and sc.mission.stray and float(sc.mission.reward) == 0.0, "%s: at home, with guards" % key)
+		ok(sc.life != null, "%s: who are busy with something else" % key)
+		var plan: Dictionary = sc.tiles.duplicate()
+		var c: Dictionary = sc.crates[0]
+		c.open = true
+		c.items = []
+		sc.save_crate(c)
+		sc.leave()
+		_leave()
+		ok(g.S.credits == cash and not g.once.dead(key), "%s: turn back and nothing has happened" % key)
+		_at_door(key)
+		g.holds.go_in(key)
+		sc = g.scenes.mode_node
+		ok(sc.tiles == plan and sc.crates[0].open and not _boss(sc).is_empty(), "%s: the same place again, the boss alive, what you emptied still empty" % key)
+		_kill(sc)
+		ok(sc.objective.done and g.once.dead(key) and g.haunts.beaten(key), "%s: dead, for good" % key)
+		sc.leave()
+		_leave()
+		ok(g.S.credits == cash, "%s: and nobody pays for it" % key)
+
+func test_hold_contract():
+	_fresh()
+	var si: int = g.db.system_of(g.haunts.planet("keeper"))
+	_open_all()
+	var m: Dictionary = g.bosses.make("keeper", si)
+	ok(str(m.site) == "The Tolling Bell" and int(m.wi) == g.haunts.planet("keeper") and float(m.reward) > 0.0 and g.ground.site_pos(m) == g.haunts.spot("keeper"), "a contract for the Gravekeeper sends you to his home, and pays")
+	g.ground.st().active = m
+	_at_door("keeper")
+	g.ground.armed = true
+	g.S.velocity = Vector2.ZERO
+	g.ground.step(STEP)
+	ok(not g.scenes.in_mode(), "you aren't pulled in as you fly past")
+	ok(g.holds.go_in("keeper") and is_same(g.scenes.mode_node.mission, g.ground.active()), "the front door takes you in on your contract")
+	var sc = g.scenes.mode_node
+	var cash: float = g.S.credits
+	_kill(sc)
+	sc.leave()
+	_leave()
+	ok(g.S.credits > cash and g.haunts.beaten("keeper"), "won for pay")
+	ok(range(g.db.systems.size()).all(func(x): return g.bosses.make("keeper", x).is_empty()), "and there is never another one")
+
+func test_hold_run():
+	_fresh()
+	var r = g.runs
+	var si: int = g.db.system_of(g.haunts.planet("dax"))
+	r.st().runs = {}
+	r.call_you("dax", si)
+	r.take("dax")
+	var rec: Dictionary = r.rec("dax")
+	rec.res = [{"ok": true, "heat": -1, "alive": false, "letgo": ""}]
+	rec.step = 1
+	rec.paid = 1000.0
+	_at_door("dax")
+	var m: Dictionary = g.holds.ticket("dax")
+	ok(m.stray and m.has("run_fx") and float(m.run_fx.get("guards", 0.0)) < 0.0, "go in early in a run and what you have done so far counts")
+	var cash: float = g.S.credits
+	g.once.kill("dax")
+	ok(r.state("dax") == "done" and g.S.credits > cash and r.perk("dax"), "kill him that way and the run is finished")
+	_fresh()
+	r.st().runs = {}
+	r.call_you("dax", si)
+	r.take("dax")
+	rec = r.rec("dax")
+	rec.res = [{"ok": true, "heat": -1, "alive": false, "letgo": ""}, {"ok": true, "heat": 0, "alive": false, "letgo": ""}, {"ok": true, "heat": 0, "alive": false, "letgo": ""}]
+	rec.step = 3
+	_at_door("dax")
+	m = g.holds.ticket("dax")
+	ok(not m.get("stray", false) and is_same(m, g.ground.active()) and float(m.reward) > 0.0, "with all three jobs done, his door is the last one, and it pays")
+	r.call_you("ivy", si)
+	g.once.kill("ivy")
+	ok(r.state("ivy") == "", "nobody goes on ringing about a dead woman")
+	g.ground.st().active = {}
+	r.st().runs = {}
+
+func test_hold_after():
+	for key in g.holds.OF:
+		_fresh()
+		g.haunts.beat(key)
+		g.S.play_time = fposmod(11.0 - g.routines.FIRST, 24.0) * g.routines.HOUR
+		_at_door(key)
+		ok(g.holds.go_in(key), "%s after: you can go back" % key)
+		var sc = g.scenes.mode_node
+		ok(sc.enemies.is_empty() and sc.objective.done and sc.duel.quiet and sc.home_folk != null and sc.home_folk.folk.size() >= 4, "%s after: no guards, and people with things to do" % key)
+		for i in range(30):
+			sc._process(STEP)
+		ok(not sc.dead and str(sc.duel.ph) == "wait" and sc.home_folk.folk.all(func(a): return sc.floor_at(a.p)), "%s after: all of it stays quiet" % key)
+		var a: Dictionary = sc.home_folk.folk[0]
+		sc.player.p = a.p + Vector2(0, 14)
+		sc.update_near()
+		ok(sc.near != null and str(sc.near.kind) == "folk", "%s after: you can talk to them" % key)
+		if key == "tinman":
+			g.S.credits = 100000.0
+			var steel: int = sc.home_folk._steel()
+			var had := int(g.S.stock[steel])
+			sc.home_folk.use(sc.near)
+			ok(int(g.S.stock[steel]) == had + 10 and g.S.credits < 100000.0 and sc.home_folk.steel_price() == 0.0, "he sells you steel, a load at a time")
+		var cash: float = g.S.credits
+		sc.leave()
+		_leave()
+		ok(g.S.credits == cash, "%s after: leaving means nothing" % key)
+
+func test_malo_camp():
+	_fresh()
+	g.S.play_time = fposmod(11.0 - g.routines.FIRST, 24.0) * g.routines.HOUR
+	_at_door("malo")
+	g.sites.enter("twocoat", 0, {})
+	var sc = g.sites.scene()
+	sc.pfly = null
+	ok(str(sc.map.kind) == "lair" and sc.duel.on() and not _boss(sc).is_empty() and sc.contract.stray, "malo: at home on Ashfall, with no contract")
+	ok(sc.home_folk != null and sc.home_folk.of == "malo" and sc.home_folk.folk.size() == 5, "malo: traders wait at his gate")
+	ok(sc.life != null, "malo: and his guards have their own evening")
+	_kill(sc)
+	sc.leave()
+	_leave()
+	ok(g.haunts.beaten("malo"), "malo: dead, for good")
+	g.sites.enter("twocoat", 0, {})
+	sc = g.sites.scene()
+	sc.pfly = null
+	ok(str(sc.map.kind) == "lair" and sc.enemies.is_empty() and sc.duel.quiet and sc.home_folk.of == "malo:after", "malo: then it is a market")
+	for i in range(30):
+		sc._process(STEP)
+	ok(sc.home_folk.folk.all(func(a): return a.st == "" and sc.floor_at(a.p)), "malo: with people at the stalls")
+	sc.leave()
 	_leave()

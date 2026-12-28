@@ -22,6 +22,8 @@ const FAR := 1024.0               # _hide(): what the shader takes a full colour
 ## Seconds until it stands again (none: it stays as it is until the fight starts over), and what flies up.
 const HEAL := {"ivy": 26.0, "malo": 40.0, "thorn": 30.0, "vesna": 40.0}
 const FLY := {"ivy": ["vx_dl_petal"], "malo": ["vx_dl_petal", "vx_dl_weed"], "thorn": ["vx_dl_leaf"], "vale": ["vx_dl_page"], "vesna": ["vx_act_ice"]}
+## The lamps other people hang up there afterwards (careers/strongholds.gd).
+const AFTER := {"keeper": Vector3(1.55, 1.12, 0.80), "dax": Vector3(1.45, 1.15, 0.85), "vale": Vector3(1.15, 1.12, 1.05), "ivy": Vector3(1.2, 1.1, 1.0)}
 const OPEN := ["malo", "thorn", "vesna"]
 const THINGS := ["lamps", "candles", "trees", "masts", "fires", "breakers", "pillars", "chutes"]      # what the bosses' files keep standing
 const POST := Vector2(96, 144)    # a helmet on its sheet, its foot 12 pixels from the bottom
@@ -195,6 +197,11 @@ func _tread(who: Variant, p: Vector2, r: float, hard: float):
 	if old != Vector2.INF and old.distance_to(p) < 90.0 and box.grow(20.0).has_point(p):
 		blown(p, r, hard)
 
+## Somebody has cleared up: nothing lies loose any more.
+func sweep():
+	trod.fill(Color(0, 1, 0))
+	stale = true
+
 ## The fight starts over: everything is as you found it.
 func reset():
 	trod.fill(Color(0, 0, 0))
@@ -222,6 +229,8 @@ func step(dt: float):
 ## How light it is: the stages take the light away, as they do for whoever stands in it.
 func _tone() -> Vector3:
 	var b = d.b
+	if d.quiet:
+		return AFTER.get(key, Vector3.ONE)
 	if key in OPEN:
 		var k: float = b.dusk() / (0.8 if key == "malo" else 0.72)
 		return Vector3(k, k, lerpf(k, 1.0, 0.15))

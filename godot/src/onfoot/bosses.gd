@@ -185,8 +185,11 @@ func here(si: int) -> Array:
 	var sy := str(g.galaxy.sys(si).get("key", ""))
 	return TABLE.keys().filter(func(k): return _close(k, si) and ( str(TABLE[k].get("region", "-")) == rk or (TABLE[k].get("culture", []) as Array).has(cu) or (TABLE[k].get("near", []) as Array).has(sy)))
 
-## A boss inside a war base is posted only near that base (galaxy.LOCAL).
+## A boss inside a war base is posted only near that base (galaxy.LOCAL), one
+## with a home only near that.
 func _close(key: String, si: int) -> bool:
+	if g.haunts.HOMES.has(key):
+		return g.legacy.jumps_to(si, g.db.system_of(g.haunts.planet(key))) <= g.haunts.JUMPS
 	if not TABLE[key].has("warbase"):
 		return true
 	var b: Dictionary = g.mothers.by_id("base:" + str(TABLE[key].warbase))
@@ -239,6 +242,13 @@ func make(key: String, si: int) -> Dictionary:
 		m.merge({"wi": g.sites.planet_of(s), "site": str(s.name), "site_key": str(s.key), "night": not home})
 		m.reward = gr.surface_pay(tier, float(gr.SURFACE_TYPES.bounty.pay) * pay)
 		m.desc = str(d.desc) % [str(s.name), g.sites.body_name(s)]
+	elif g.haunts.HOMES.has(key):                    # the same place, the same guards, every time (strongholds.gd)
+		if not g.haunts.stands(key):
+			return {}
+		m.merge({"wi": g.haunts.planet(key), "site": str(g.haunts.HOMES[key].name), "theme": str(g.haunts.HOMES[key].theme), "home": key,
+			"at": g.haunts.spot(key), "seed": hash("home:" + key) & 0x7fffffff, "foe": str(d.foes[0])}, true)
+		m.reward = g.pay.tidy(minf(gr.MAX_PAY, gr.pay_for(tier) * float(gr.TYPES.bounty.pay) * pay))
+		m.desc = str(d.desc) % str(m.site)
 	else:
 		var ws: Array = range(g.db.planets.size()).filter(func(i): return g.db.system_of(i) == si and g.progress.planet_open(i))
 		if ws.is_empty():

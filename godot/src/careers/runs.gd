@@ -609,6 +609,19 @@ func finale(key: String) -> Dictionary:
 
 # --------------------------------------------------------- how a job ended
 
+## Their boss is dead (once.gd). In the run's own contract that ends as always
+## (on_ground()); anywhere else, the run is over here and now.
+func killed(key: String):
+	if state(key) == "called":
+		st().runs.erase(key)
+	elif state(key) == "on":
+		var a: Dictionary = g.ground.active()
+		if str(a.get("run", "")) == key and int(a.get("run_step", 0)) >= STEPS:
+			return
+		_end_job(key)
+		rec(key).step = STEPS
+		_finish(key)
+
 func _mine(d: Dictionary) -> bool:
 	return state(str(d.get("run", ""))) == "on" and int(rec(str(d.run)).step) == int(d.run_step)
 

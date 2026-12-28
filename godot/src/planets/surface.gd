@@ -209,6 +209,10 @@ func setup(game, o := {}):
 		gsite = site.duplicate()
 		gsite.kind = "lair"
 		gsite.lair = str(contract.named)
+	elif site.has("lair"):                     # ... who lives here, and is dead (haunts.gd)
+		gsite = site.duplicate()
+		gsite.kind = "lair"
+		gsite.after = true
 	if site.has("canyon"):
 		gsite = site.duplicate()
 		gsite.kind = "canyon"                  # a place with ground of its own (canyon_gen.gd)
@@ -220,6 +224,8 @@ func setup(game, o := {}):
 		var tier := 1 + mini(3, g.pay.rank() / 2)
 		mission = {"type": "none", "foe": str(site.get("foe", "")) if str(site.get("foe", "")) != "" else "bandit", "tier": tier, "seed": int(site.seed),
 			"illegal": false, "name": str(site.name), "site": str(site.name), "wi": g.sites.planet_of(site), "reward": 0}
+		if gsite.get("after", false) and site.has("lair"):
+			mission.after_of = str(site.lair)
 	foe = g.ground.FOES.get(str(mission.foe), g.ground.FOES.bandit)
 	rng.seed = int(site.seed) ^ int(mission.get("seed", 0))
 	look = site_look()
@@ -319,6 +325,8 @@ func setup(game, o := {}):
 		if str(map.canyon) == "kettle":
 			kettle = Kettle.new(self, low)
 	duel.setup()
+	if site.has("lair"):
+		home_folk = HomeFolk.new(self, str(site.lair) + (":after" if mission.has("after_of") else ""))
 	if store != null:
 		store.setup()
 	if depth != null:
@@ -1688,6 +1696,8 @@ func _process(dt: float):
 		canyon.step(dt)
 	if kettle != null:
 		kettle.step(dt)
+	if home_folk != null:
+		home_folk.step(dt)
 	if not calm:
 		_traffic_step(dt)
 	step_crew(dt)
@@ -2238,7 +2248,7 @@ func update_near():
 		return
 	if giant != null and giant.near():
 		return
-	if kettle != null and kettle.near():
+	if kettle != null and kettle.near() or home_folk != null and home_folk.near():
 		return
 	if SiteOffer.near(self):
 		return
@@ -2387,6 +2397,8 @@ func interact():
 			giant.use(near)
 		"kettle":
 			kettle.use(near)
+		"folk":
+			home_folk.use(near)
 		"machine":
 			games.open(self, near.m)
 		"thing":
@@ -2748,6 +2760,8 @@ func draw_room(v):
 		giant.draw(v)
 	if kettle != null:
 		kettle.draw(v)
+	if home_folk != null:
+		home_folk.draw(v)
 	if survey != null:
 		survey.draw(v)
 	if mech != null:
@@ -2941,6 +2955,8 @@ func draw_shade():
 		giant.shade()
 	if kettle != null:
 		kettle.shade()
+	if home_folk != null:
+		home_folk.shade()
 	if duel.on():
 		duel.b.shade_more()
 	for o in ore_nodes:
