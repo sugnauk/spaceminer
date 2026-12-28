@@ -1222,8 +1222,8 @@ void fragment() {
 		float form = clamp(dot(col, vec3(0.35, 0.5, 0.15)) * 1.6, 0.0, 1.0);          // its own light and dark still show its shape
 		if (gold_big) {      // so much of it: a red light inside, that comes through where it is dark; its own colours stay
 			float heart = min(1.0, lit_gold * 1.45);
-			bool deep = vcol.r > 0.004 && vcol.r < 0.02;          // voxel.gd gild_deep: a deeper red, where this one would be lost
-			col = mix(col, (deep ? mix(vec3(0.62, 0.02, 0.10), vec3(1.0, 0.06, 0.10), heart) : mix(vec3(0.62, 0.20, 0.42), vec3(1.0, 0.36, 0.26), heart)) * (deep ? 0.42 + 5.0 * min(form, 0.32) : 0.46 + 0.85 * form), heart * mix(deep ? 0.78 : 0.80, deep ? 0.0 : 0.16, deep ? min(1.0, form * 1.7) : form));
+			bool pale = vcol.r > 0.004 && vcol.r < 0.02;          // voxel.gd gild_pale: yellow, where red would be lost
+			col = mix(col, (pale ? mix(vec3(1.35, 0.70, 0.02), vec3(1.75, 1.25, 0.25), min(1.0, form * 4.0)) : mix(vec3(0.62, 0.20, 0.42), vec3(1.0, 0.36, 0.26), heart)) * (pale ? 1.0 + min(form, 0.32) : 0.46 + 0.85 * form), (pale ? sqrt(heart) : heart) * mix(pale ? 0.86 : 0.80, pale ? 0.0 : 0.16, pale ? min(1.0, form * 1.7) : form));
 		} else
 			col = mix(col, mix(vec3(1.0, 0.52, 0.04), vec3(1.0, 0.92, 0.45), form), min(1.0, lit_gold * 1.25));
 		col = mix(col, vec3(1.0), smoothstep(0.8, 1.0, lit_gold) * 0.8);

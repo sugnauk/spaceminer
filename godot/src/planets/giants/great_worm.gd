@@ -2378,16 +2378,16 @@ func marks() -> Array:
 	return out
 
 ## The light inside it at one length of it (-1: its head). Only every third length
-## of a part is lit, so it is a few separate sections and never a whole red worm.
+## of a part is lit, so it is a few separate sections and never a whole lit worm.
 func _heart(i: int) -> float:
 	if i < 1:
 		return brain.glow(_piece(i))
 	return brain.glow(_piece(i)) if i % 3 == 0 else 0.0
 
 func draw(v):
-	v.gild_deep = true
+	v.gild_pale = true
 	_draw_all(v)
-	v.gild_deep = false
+	v.gild_pale = false
 
 func _draw_all(v):
 	# it goes into the sand at the rim on your side of it
