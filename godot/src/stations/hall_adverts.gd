@@ -109,7 +109,7 @@ func _transit():
 			var q: Array = room.along(at_s + side * 30.0, side * 78.0)
 			var a: float = q[1]
 			var f := Vector2.from_angle(a)
-			if range(room.AREAS.size()).any(func(k): return absf(wrapf(at_s - room.stop_at(k), -room.loop * 0.5, room.loop * 0.5)) < 330.0):
+			if range(room.areas.size()).any(func(k): return absf(wrapf(at_s - room.stop_at(k), -room.loop * 0.5, room.loop * 0.5)) < 330.0):
 				continue
 			if room.props[0].any(func(pr): return (pr[1] as Vector2).distance_to(q[0]) < 62.0):
 				continue

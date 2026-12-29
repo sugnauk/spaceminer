@@ -92,7 +92,7 @@ func test_fixtures():
 		g.rebuild_all()
 		ok(int(g.S.version) == g.saver.VERSION, "fixture %s migrates to v%d" % [name, g.saver.VERSION])
 		ok(g.base.chosen() and g.base.base_wi() == 0 and g.base.has_hub(0), "fixture %s keeps its base at Terra" % name)
-		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund), "fixture %s keeps its credits (plus the research and upgrade refunds)" % name)
+		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund) + float(g.S.get("route_cr", 0.0)), "fixture %s keeps its credits (plus the research and upgrade refunds)" % name)
 		ok(g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]), "fixture %s keeps its hulls (plus the Cruiser, the starter)" % name)
 		var units2 := 0
 		for w in g.S.worlds:
@@ -2174,12 +2174,18 @@ func test_merc():
 	mc.st().cz = {}
 	# wingmen
 	g.S.credits = 100000.0
-	ok(mc.hire_wingman(), "a wingman can be hired")
+	var cp = g.captains
+	cp._make()
+	var ci := 3
+	cp.rec(ci).feel = 0
+	ok(not mc.join_wing(ci) and mc.wing_refusal(ci) != "", "a captain who hardly knows you won't fly with you")
+	cp.rec(ci).feel = 1
+	ok(mc.join_wing(ci) and cp.out(ci) and cp.whereabouts(ci) == "Flying with you", "one who likes you will, and is off their route")
 	var wing: Dictionary = {}
 	for o in w.warships:
 		if o.get("wing", false):
 			wing = o
-	ok(not wing.is_empty() and str(wing.fac) == "you", "the wingman flies with you")
+	ok(not wing.is_empty() and str(wing.fac) == "you" and str(wing.model) == cp.model(ci), "the wingman flies with you in their own ship")
 	g.S.player = Vector2(1500, 0)
 	wing.p = Vector2(1400, 300)
 	var e: Dictionary = cb.spawn(wi, "rust", "fighter", Vector2(1700, 0))
@@ -2191,7 +2197,24 @@ func test_merc():
 	mc.tick = 1.0
 	mc.step(0.01)
 	ok(float(g.S.credits) < cr4, "wingmen draw a wage")
-	mc.dismiss_wingmen()
+	mc.leave_wing(ci)
+	ok(mc.wing().is_empty() and not cp.out(ci) and not w.warships.any(func(o): return o.get("wing", false)), "let go, they are back on their route")
+	mc.join_wing(ci)
+	for o in w.warships.filter(func(x): return x.get("wing", false)):
+		cb.destroy(wi, o)
+	mc.tick = 1.0
+	mc.step(0.01)
+	ok(mc.wing().is_empty() and not cp.pod_of(ci).is_empty() and not w.warships.any(func(o): return o.get("wing", false)), "shot down, they are in a pod and no other ship comes")
+	cp.pods().clear()
+	cp.rec(ci).out = 0.0
+	# an old save's hired help is paid back
+	mc.wing().append({"name": "Pike", "cls": "interceptor"})
+	g.roles.st().squad = [{"name": "Ayo"}, {"name": "Quill"}]
+	g.pilot.st().erase("crew")
+	cr4 = float(g.S.credits)
+	g.roles._settle_old()
+	g.roles._settle_old()
+	ok(mc.wing().is_empty() and not g.roles.st().has("squad") and is_equal_approx(float(g.S.credits) - cr4, g.pay.grown(2500.0, 1) + 2.0 * g.pay.grown(450.0, 2)), "nameless hired help is paid back, once")
 	w.warships = []
 	ok(mc.career_lines().size() >= 2, "the pilot record lists mercenary work")
 
@@ -2788,10 +2811,7 @@ func test_ships_v24():
 	g.ownership.st().claims.clear()
 	g.S.credits = 1000000.0
 	ok(g.select_hull(hal), "back from its claim, fly it again")
-	# robot turret pilots
-	ok(g.ship.guns(true) == ["M"] and g.ship.crew_fee() == 800.0, "the Halberd's M turret costs 800 to crew")
-	ok(g.pilot.rent_crew() and g.pilot.crewed(), "robot pilots can be rented for the turrets")
-	g.pilot.st().crew = false
+	ok(g.ship.guns(true) == ["M"], "the Halberd has an M turret")
 	g.S.hull_id = old_hull
 	g.S.credits = old_cr
 	g.S.hull_owned = old_owned
@@ -2902,7 +2922,7 @@ func test_role_smuggler():
 	cb.st().ghost = {}
 	g.S.hull_id = 0
 
-## Harrow (#81): hire crew, they board with you, fight, go down, get revived.
+## Harrow (#81): your own crew board with you, fight, go down, get revived.
 func test_role_crew():
 	var rl = g.roles
 	var gr = g.ground
@@ -2912,14 +2932,18 @@ func test_role_crew():
 	g.S.velocity = Vector2.ZERO
 	g.S.credits = 50000.0
 	g.S.hull_id = 0
-	ok(rl.seats() == 0 and rl.hire_lock() != "" and not rl.hire(), "a ship without a crew bay can't take crew")
+	var Gen = load("res://src/onfoot/crew_gen.gd")
+	var had: Array = g.crew.list().duplicate()
+	g.crew.list().clear()
+	for i in range(6):
+		g.crew.hire(Gen.roll("land%d" % i, 1, ["human"]), 0.0)
+	ok(rl.seats() == 0 and rl.squad().is_empty(), "nobody lands with you from a ship without a crew bay")
 	g.S.hull_id = _hull("harrow")
-	ok(rl.seats() == 4, "the Harrow seats 4 crew")
-	ok(g.fuel.at_station() and rl.hire_lock() == "", "crew are hired at a station")
-	for i in range(4):
-		rl.hire()
-	ok(rl.squad_fee() == rl.SQUAD_FEE and g.pay.grown(rl.SQUAD_FEE, rl.MID, 4) == 1050.0, "crew ask more of a pilot in a capital ship")
-	ok(rl.squad().size() == 4 and not rl.hire() and is_equal_approx(float(g.S.credits), 50000.0 - 4.0 * rl.squad_fee()), "four crew hired for a fee each; the bay is then full")
+	ok(rl.seats() == 4 and rl.squad().size() == 4, "the Harrow lands four of your crew")
+	var c0: Dictionary = g.crew.list()[0]
+	rl.keep_aboard(c0, true)
+	ok(not rl.squad().any(func(c): return is_same(c, c0)) and rl.squad().size() == 4, "one you keep on the ship leaves the seat to the next")
+	rl.keep_aboard(c0, false)
 	var m: Dictionary = t.wreck_job()
 	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"
@@ -2979,7 +3003,7 @@ func test_role_crew():
 	for k in range(120):
 		room.step_allies(1.0 / 30.0)
 	ok(room.allies[1].p.distance_to(room.player.p) < 120.0, "crew follow you")
-	# leave early with one down: they stay on, a bill for the downed one
+	# leave early with one down
 	room.hurt_ally(room.allies[2], 1000.0, room.player.p)
 	room.player.hp = g.personal.max_hp() - 30.0
 	var cr := float(g.S.credits)
@@ -2988,16 +3012,16 @@ func test_role_crew():
 	room.objective.done = false
 	room.player.p = room.exit_p
 	room.leave()
-	ok(g.scenes.mode == "" and rl.squad().size() == 4 and float(g.S.credits) < cr, "leave early: the crew stay on, downed crew cost a medical bill")
+	ok(g.scenes.mode == "" and float(g.crew.list()[2].hurt) > 0.0 and is_equal_approx(float(g.S.credits), cr) and rl.squad().size() == 4 and not rl.squad().any(func(c): return is_same(c, g.crew.list()[2])), "whoever is left down is hurt and rests, and the next takes the seat")
 	ok(rl.injury() > 20.0, "your injuries carry over from the site")
 	rl.step(0.1, false)
 	ok(rl.injury() > 20.0, "injuries stay without a med bay")
-	# finish the job: the crew's contract ends
+	# finish the job
 	ok(gr.board(), "boarding again")
 	room = g.scenes.mode_node
 	if room == null:
 		return
-	ok(room.allies.size() == 4, "the same crew come back in")
+	ok(room.allies.size() == 4, "four come back in")
 	ok(float(room.player.hp) < g.personal.max_hp(), "you board still hurt")
 	for en in room.enemies:
 		en.dead = true
@@ -3005,7 +3029,8 @@ func test_role_crew():
 	room.player.p = room.exit_p
 	room.update_near()
 	room.interact()
-	ok(g.scenes.mode == "" and rl.squad().is_empty() and int(rl.st().missions) == 1, "a finished mission ends the crew's contract")
+	ok(g.scenes.mode == "" and rl.squad().size() == 4 and int(rl.st().missions) == 1, "a finished mission counts, and the crew are still yours")
+	g.crew.st().list = had
 	rl.set_injury(0.0)
 	g.S.hull_id = 0
 
@@ -3574,8 +3599,8 @@ func test_save_migration():
 		g.rebuild_all()
 		g.ship.compute()
 		ok(int(g.S.version) == g.saver.VERSION, "v0.23.1 fixture %s migrates to v%d" % [name, g.saver.VERSION])
-		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund) and g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]) and int(g.S.hull_id) == hid, "v0.23.1 fixture %s keeps its credits and hulls" % name)
-		ok(g.S.hold is Dictionary and g.S.hold.hidden is Dictionary and g.S.gear.rack is Array and g.S.roles.squad is Array and g.S.has("damage"), "v0.23.1 fixture %s gains the hold, gear, roles and damage stores" % name)
+		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund) + float(g.S.get("route_cr", 0.0)) and g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]) and int(g.S.hull_id) == hid, "v0.23.1 fixture %s keeps its credits and hulls" % name)
+		ok(g.S.hold is Dictionary and g.S.hold.hidden is Dictionary and g.S.gear.rack is Array and g.S.roles.rescues is Array and g.S.has("damage"), "v0.23.1 fixture %s gains the hold, gear, roles and damage stores" % name)
 		ok(g.S.paint == {} and g.S.paints == {} and g.S.mods == {} and g.S.insured == [], "v0.23.1 fixture %s starts with factory paint, no mods and no extra insurance" % name)
 		ok(g.purchases.insured(g.db.starter) and g.ship.Refit.mult(g.S, hid, "hull") == 1.0, "v0.23.1 fixture %s: the starter is insured and no mod applies" % name)
 		ok(g.combat.flag_hp() > 0.0 and g.combat.flag_hp() <= g.combat.flag_max() + 0.01 and g.damage.spots().is_empty(), "v0.23.1 fixture %s flies with a sound hull" % name)
@@ -3662,26 +3687,29 @@ func test_companions():
 	# turrets: the Leviathan has four S turrets
 	g.S.hull_id = _hull("leviathan")
 	g.ship.compute()
-	g.pilot.st().crew = false
 	ok(g.ship.guns(true).size() == 4 and not g.pilot.crewed(), "four idle turrets with no crew")
-	ok(is_equal_approx(g.ship.crew_fee(), 4 * 400.0), "renting all four costs 1,600")
 	ok(cm.assign(int(bots[0].id)) and cm.assign(int(bots[3].id)), "two bots take turrets")
 	ok(cm.turret_map() == [int(bots[0].id), int(bots[3].id), -1, -1], "each bot crews its own turret")
-	ok(g.pilot.crewed() and not g.pilot.rented(), "bot crews need no rental")
-	ok(is_equal_approx(g.ship.crew_fee(), 2 * 400.0), "rental covers only the two turrets without a bot")
+	ok(g.pilot.crewed(), "bots crew turrets")
 	var s_dps: float = g.ship.gun_dps(["S"], "frigate")
 	ok(is_equal_approx(g.combat.turret_dps("frigate"), s_dps * 0.75 * 2.0), "bot-crewed turrets fire at 0.75 aim; idle turrets don't fire")
-	cr = float(g.S.credits)
-	ok(g.pilot.rent_crew() and is_equal_approx(float(g.S.credits), cr - 800.0), "renting crew charges only for the free turrets")
-	ok(is_equal_approx(g.combat.turret_dps("frigate"), s_dps * (0.75 * 2.0 + g.ship.ROBOT_AIM * 2.0)), "turret damage sums each turret's damage times its aim")
+	var had: Array = g.crew.list().duplicate()
+	g.crew.list().clear()
+	var Gen = load("res://src/onfoot/crew_gen.gd")
+	for j in ["cook", "gunner", "engineer"]:
+		var p: Dictionary = Gen.roll("turret" + j, 1, ["human"])
+		p.job = j
+		g.crew.hire(p, 0.0)
 	var crew: Array = g.pilot.turret_crew()
-	ok(str(crew[0].by) == "bot" and str(crew[2].by) == "rent", "turrets are bot-crewed, rented or idle")
+	ok(str(crew[0].by) == "bot" and str(crew[2].name) == str(g.crew.list()[1].name) and str(crew[3].name) == str(g.crew.list()[0].name) and float(crew[2].aim) > float(crew[3].aim), "the gunner takes the first turret without a bot, the cook the next, with worse aim")
+	var by_crew: float = float(crew[2].aim) + float(crew[3].aim)
+	ok(is_equal_approx(g.combat.turret_dps("frigate"), s_dps * (0.75 * 2.0 + by_crew)), "turret damage sums each turret's damage times its aim")
 	# chips
 	cr = float(g.S.credits)
 	ok(cm.buy_chip(int(bots[0].id)) and is_equal_approx(float(g.S.credits), cr - 10000.0) and is_equal_approx(cm.aim(bots[0]), 0.85), "the first aim chip costs 10,000 and adds 0.10")
 	ok(cm.buy_chip(int(bots[0].id)) and is_equal_approx(float(g.S.credits), cr - 35000.0) and is_equal_approx(cm.aim(bots[0]), 0.95), "the second costs 25,000: aim 0.95")
 	ok(not cm.buy_chip(int(bots[0].id)) and is_equal_approx(cm.aim(bots[0]), 0.95), "aim tops out at 0.95")
-	ok(is_equal_approx(g.combat.turret_dps("frigate"), s_dps * (0.95 + 0.75 + g.ship.ROBOT_AIM * 2.0)), "a chipped bot hits harder")
+	ok(is_equal_approx(g.combat.turret_dps("frigate"), s_dps * (0.95 + 0.75 + by_crew)), "a chipped bot hits harder")
 	# reassigning and other hulls
 	ok(cm.assign(int(bots[1].id), 0) and cm.turret_map()[0] == int(bots[1].id) and cm.crewing(bots[0]) == -1, "putting a bot on a taken turret moves the old one off")
 	cm.unassign(int(bots[1].id))
@@ -3692,15 +3720,14 @@ func test_companions():
 	g.S.hull_id = _hull("leviathan")
 	g.ship.compute()
 	ok(cm.crewing(bots[3]) == 1, "back on the Leviathan its bot is still at turret 2")
-	# docking signs off the rented pilots, not the bots
+	g.crew.st().list = had
 	g.pilot.docked_rearm = false
 	g.pilot.step(0.016, true)
-	ok(not g.pilot.rented() and cm.crewing(bots[3]) == 1 and g.pilot.crewed(), "docking signs off rented pilots; bots stay at their turrets")
+	ok(cm.crewing(bots[3]) == 1 and g.pilot.crewed(), "bots stay at their turrets when you dock")
 	# the ship goes down: bots wake up with you
-	g.pilot.st().crew = true
 	var n_bots: int = cm.owned().size()
 	g.pilot.die("rust")
-	ok(cm.owned().size() == n_bots and not g.pilot.rented(), "bots are not lost with the ship (rented crew is)")
+	ok(cm.owned().size() == n_bots, "bots are not lost with the ship")
 	g.S.relaunch = 0.0
 	g.S.flag_hp = g.combat.flag_max()
 	# v0.71 crew jobs: engineer and co-pilot
@@ -3768,7 +3795,6 @@ func test_companions():
 			ex.launch_done()
 	cm.st().list = []
 	cm.st().active = -1
-	g.pilot.st().crew = false
 	g.S.hull_id = old_hull
 	g.S.credits = old_cr
 	g.S.hull_owned = old_owned
@@ -4852,8 +4878,8 @@ func test_ship_hall():
 		deck_ok = deck_ok and (d.deck as Rect2).size.x > 0.0
 	var sold: int = range(g.db.data.HULLS.size()).filter(func(i): return not g.laurels.earned_only(i) and g.purchases.listed(i)).size()
 	ok(seen.size() == sold and scale_ok and deck_ok, "every ship on sale is there at its real size with a deck (%d of %d)" % [seen.size(), sold])
-	for a in range(room.AREAS.size()):
-		ok(seen.values().has(a), "%s have an area" % room.AREAS[a].name)
+	for a in range(room.areas.size()):
+		ok(seen.values().has(a), "%s have an area" % room.areas[a].name)
 	var outside: Array = room.displays.filter(func(d): return int(d.area) < 0)
 	ok(outside.size() == room.tubes.size() and outside.all(func(d): return room.capital(g.db.hull(int(d.hull)))), "the capital ships are docked outside, a gangway each (%d)" % outside.size())
 	var lap := 0
@@ -4904,7 +4930,7 @@ func test_ship_hall():
 	var listed := 0
 	for gr in groups:
 		listed += gr.hulls.size()
-	ok(listed == sold and groups.size() == room.AREAS.size() + 1, "the desk lists them all by type")
+	ok(listed == sold and groups.size() == room.areas.size() + 1, "the desk lists them all by type")
 	# buying is the same deal as everywhere
 	room.player.p = room.stand_spot(s)
 	room.update_near()
@@ -4913,7 +4939,7 @@ func test_ship_hall():
 	ok(room.modal != null and _press(room.modal, "Buy ·") and g.S.hull_owned.has(int(s.hull)), "and sells you the ship")
 	if room.modal != null:
 		room.modal.close()
-	ok(g.area_map.available() and (g.area_map.current().floors[0].rooms as Array).size() == room.AREAS.size(), "the map shows the areas")
+	ok(g.area_map.available() and (g.area_map.current().floors[0].rooms as Array).size() == room.areas.size(), "the map shows the areas")
 	room.leave()
 	g.S.current = keep_wi
 	g.S.credits = old_cr
@@ -5651,7 +5677,10 @@ func test_fish_tank():
 			g.exchange._unmount()
 			continue
 		room.player.p = tk.front()
-		ok(not room.blocked(room.player.p, 7.0) and room.crowd.path(0, room.lift_front(room.hangar_lift()), room.player.p).size() > 0, "%s: you can walk up to it" % key)
+		var starts: Array = [room.lift_front(room.hangar_lift())]
+		if room.get("areas") is Array:       # a tube deck: its areas join by train only, so from any platform
+			starts.append_array(room.stops.map(func(s): return s.p))
+		ok(not room.blocked(room.player.p, 7.0) and starts.any(func(s): return room.crowd.path(0, s, room.player.p).size() > 0), "%s: you can walk up to it" % key)
 		room.update_near()
 		ok(room.near is Dictionary and room.near.has("tank"), "%s: it is what you use there (%s)" % [key, str(room.near).left(160)])
 		room.interact()

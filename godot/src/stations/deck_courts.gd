@@ -266,7 +266,7 @@ func lay(gr, foot: Rect2):
 			var q := Vector2(x + 0.5, y + 0.5)
 			if q.distance_to(c) > FAR or gr.at(x, y) != gr.FLOOR or gr.za[y * gr.w + x] != 0.0 or not (room.ch(x, y) in ["=", "-", "O"]):
 				continue
-			var kind: String = "Tower hall" if room.ch(x, y) == "O" else "street"
+			var kind: String = gr.place(x, y)
 			var off := ((q - mid) / half).length()
 			if off < 1.08:
 				gr.put(x, y, room.WALK_Z, "vx_int_dp_isle", kind)
@@ -284,8 +284,8 @@ func furnish():
 	for k in range(16):
 		var d := Vector2.from_angle((k + 0.5) * TAU / 16.0)
 		var q: Vector2 = c + d * (R - 1.1)
-		var open := false
-		for u in [1.6, 3.0]:             # a way in, or the street going by
+		var open: bool = room.plan.has("line") and k % 4 in [0, 3]      # on a station with a tube there is floor all round: seats in the corners
+		for u in [] if room.plan.has("line") else [1.6, 3.0]:             # a way in, or the street going by
 			var o: Vector2 = c + d * (R + u)
 			open = open or room.ch(floori(o.x), floori(o.y)) in ["=", "-", "O", "+"]
 		var p: Vector2 = room.at(0, q.x, q.y)

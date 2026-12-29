@@ -531,8 +531,6 @@ func _on_contract(info: Dictionary):
 	var rival := ""
 	var why := "contract"
 	match kind:
-		"convoy":
-			return    # your own trade convoy: trade.gd raises the partner's standing
 		"escort":
 			why = "escort contract"
 		"bounty":

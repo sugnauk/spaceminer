@@ -306,9 +306,10 @@ func build_shipyard():
 	# mastery
 	mid.add_child(ui.spacer())
 	var m: Dictionary = g.progress.mastery()
-	mid.add_child(ui.lbl("MASTERY " + str(g.progress.mastery_level()) + "/5  (" + str(int(m.xp)) + " xp)  " + g.db.hull(int(g.S.hull_id)).name, 8, Color("#c79bff")))
+	mid.add_child(ui.lbl("MASTERY " + str(g.progress.mastery_level()) + "/5  (" + g.fmt(float(m.xp)) + (" of " + g.fmt(g.progress.thresholds()[g.progress.mastery_level()]) if g.progress.mastery_level() < 5 else "") + " xp)  " + g.db.hull(int(g.S.hull_id)).name, 8, Color("#c79bff")))
+	mid.add_child(ui.wrap_lbl("Everything you fly this ship for counts: fighting, hauling, exploring, salvage and mining." + (" Choose a path at mastery 1." if g.progress.mastery_level() < 1 else ""), 8, ui.C_DIM, 320))
 	var specs := HBoxContainer.new()
-	for sp in g.db.data.MASTERY:
+	for sp in g.progress.paths():
 		var active: bool = str(m.spec) == sp.key
 		var tip: String = sp.desc + ":\nRank 1 (Lv1): " + sp.ranks[0] + "\nRank 2 (Lv3): " + sp.ranks[1] + "\nRank 3 (Lv5): " + sp.ranks[2]
 		var sb2 := ui.btn(("> " if active else "") + sp.name, func(): g.progress.choose_spec(sp.key), g.progress.mastery_level() < 1, tip, 8)

@@ -7,7 +7,7 @@ extends CanvasLayer
 
 const FStyle := preload("res://src/factions/faction_style.gd")
 const SCENE := "res://src/stations/station_deck.tscn"   # inside a station: one deck in its outside shape
-const TUBE := "res://src/stations/tube_deck.tscn"        # or five areas joined by a tube (tube_deck.gd)
+const TUBE := "res://src/stations/tube_deck.tscn"        # or areas joined by a tube (tube_deck.gd)
 const QUARTER := "res://src/stations/oruun_deck.tscn"   # the Oruun homes up its tower, where it has them
 const DEN := "res://src/stations/interior.tscn"   # Gallows Rock's stacked halls (exchange.gd)
 const HANGAR := "res://src/stations/hangar.tscn"
@@ -1020,7 +1020,7 @@ func _swap(path: String, opts: Dictionary):
 	node = ps.instantiate()
 	stage.add_child(node)
 	g.scenes._rest(true, false)
-	if path == SCENE and not opts.has("festival_dim"):
+	if path in [SCENE, TUBE] and not opts.has("festival_dim"):
 		g.festivals.dock(opts)
 		g.broadside.cup.dock(opts)
 	node.setup(g, opts)

@@ -101,6 +101,17 @@ class Card extends Panels.Base:
 	func quote(text: String):
 		box.add_child(plate(accent(), [para("\"%s\"" % text, Color.WHITE)]))
 
+	## Somebody n of a room's crowd goes, for good.
+	static func walk_off(room, n: Dictionary):
+		n["state"] = "gone"
+		for l in [room.get("npcs")] + (room.crowd.floors if room.get("crowd") != null else []):
+			if l is Array:
+				l.erase(n)
+		if n.get("spot") is Dictionary and not (n.spot as Dictionary).is_empty():
+			n.spot.taken = null
+		Circle.leave(n)
+		room.near = null
+
 class Haggle extends Card:
 	var h := {}
 	var n = null
@@ -133,14 +144,7 @@ class Haggle extends Card:
 
 	## They go and fetch their bag.
 	func leaves():
-		n["state"] = "gone"
-		for l in [room.get("npcs")] + (room.crowd.floors if room.get("crowd") != null else []):
-			if l is Array:
-				l.erase(n)
-		if n.get("spot") is Dictionary and not (n.spot as Dictionary).is_empty():
-			n.spot.taken = null
-		Circle.leave(n)
-		room.near = null
+		walk_off(room, n)
 
 	func rebuild():
 		clear()
@@ -331,6 +335,11 @@ static func section(ui, body: VBoxContainer):
 		return
 	var n: int = g.crew.berths()
 	body.add_child(ui.wrap_lbl("This ship has berths for %d." % n if n > 0 else "This ship has no berths, so your crew are at your base.", 8, Style.DIM, 420))
+	var seats: int = g.roles.seats()
+	if seats > 0:
+		var who: Array = g.roles.squad().map(func(c): return str(c.name))
+		body.add_child(ui.wrap_lbl("Its bay seats %d for missions on foot. Landing with you: %s." % [seats, ", ".join(who) if not who.is_empty() else "nobody"], 8, Style.DIM, 420))
+	var landing: Array = g.roles.squad()
 	var gr := Page.grid(ui, 340.0, 3)
 	var cw := Page.cell_w(gr)
 	var stage := Stage3D.new(g)
@@ -345,9 +354,13 @@ static func section(ui, body: VBoxContainer):
 				ui.refresh(), false, "", 8), ui.btn("First berth", func():
 				g.crew.first(int(c.id))
 				ui.refresh(), is_same(l[0], c), "The first in the list get the berths", 8)]
+			if seats > 0:
+				acts.append(ui.btn("Land with me" if c.get("stay", false) else "Stay on ship", func():
+					g.roles.keep_aboard(c, not c.get("stay", false))
+					ui.refresh(), false, "Who goes along on foot. The seats go to the first in the list", 8))
 		var pic := Control.new()
 		pic.custom_minimum_size = Vector2(66, 88)
 		Card.figure(stage, "m%d" % int(c.id), pic, c)
 		gr.add_child(Page.card(ui, cw, {"pic": pic, "px": Vector2(70, 92), "col": Card.col(c), "title": str(c.name), "tag": Card.stars(g.bonds.stars(c)), "sub": "%s. %s." % [str(Gen.JOBS[c.job].name), g.crew.does(str(c.job), g.bonds.stars(c))],
-			"lines": [[g.bonds.name_of(c), Card.col(c).lightened(0.3)], [g.crew.where(c), Crew.BAD if not (c.pod as Dictionary).is_empty() or float(c.hurt) > 0.0 else Style.DIM]], "acts": acts}))
+			"lines": [[g.bonds.name_of(c), Card.col(c).lightened(0.3)], [g.crew.where(c) + (". Lands with you" if landing.any(func(x): return is_same(x, c)) else ""), Crew.BAD if not (c.pod as Dictionary).is_empty() or float(c.hurt) > 0.0 else Style.DIM]], "acts": acts}))
 	stage.finish()

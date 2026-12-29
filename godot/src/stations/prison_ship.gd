@@ -950,7 +950,7 @@ func _operate(dt: float):
 	if bed.is_empty():
 		return
 	if doc.is_empty():
-		var near_it: Array = allies.filter(func(a): return a.has("mate") and not a.down and (a.p as Vector2).distance_to(bed.p) < 130.0)
+		var near_it: Array = allies.filter(func(a): return a.has("mate") and not a.get("squad", false) and not a.down and (a.p as Vector2).distance_to(bed.p) < 130.0)
 		if near_it.is_empty():
 			return
 		doc = near_it[0]

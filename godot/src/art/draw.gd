@@ -84,7 +84,6 @@ func draw_world(node):
 	g.endgame.draw(self, wi)
 	g.claims.draw(self, wi)
 	g.factions.draw(self, wi)
-	g.trade.draw(self, wi)
 	occ_on = g.tilt > 0.01
 	if occ_on:
 		occ_c = g.planet_view.centre()

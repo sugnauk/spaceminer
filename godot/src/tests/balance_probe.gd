@@ -116,31 +116,6 @@ func passive():
 		var c1 := float(g.S.credits)
 		var off: Dictionary = g.saver.offline(8.0 * 3600.0)
 		print("  %-8s tax %.1f/s royalty %.1f/s  | old: %s CR an hour away, %s over 8h offline  | now: %s held after an hour away (cap), wallet %+.0f, offline %+.0f" % [g.db.planets[wi].name, tax, roy, g.fmt(old_hour), g.fmt(old_hour * 8.0), g.fmt(held), c1 - cr0, float(off.get("credits", 0.0))])
-	# trade: an hour unattended vs escorting convoys
-	t.fresh()
-	var tr = g.trade
-	g.S.credits = 1e6
-	g.S.stock[32] = 100
-	g.S.stock[34] = 100
-	tr.buy_freighter()
-	tr.buy_freighter()
-	var kp := int(g.db.systems[0].first) + 1     # chart the Clans' port on the second planet
-	g.S.unlocked = maxi(int(g.S.unlocked), kp + 1)
-	g.progress.open_system(0)
-	g.rocks.ensure(kp)
-	var ports: Array = tr.ports()
-	if ports.is_empty():
-		print("  trade: no port charted in a fresh game")
-		return
-	var r: Dictionary = tr.open_route(0, int(ports[0].wi), int(ports[0].k))
-	tr.set_freighters(int(r.id), 2)
-	g.S.stock[1] = 100000
-	var tt: float = tr.trip_time(r)
-	var one: float = float(tr.load_cargo(r)[1])
-	g.S.player = Vector2(1e5, 1e5)
-	for i in range(3600):
-		tr.step(1.0)
-	print("  trade route (%ds trips, ~%s CR a trip): old %s CR an hour unattended; now %d trips then waits, %s held; an escorted convoy pays ~%s" % [int(tt), g.fmt(one), g.fmt(one * 3600.0 / tt), int(r.trips), g.fmt(g.accounts.held(0)), g.fmt(tr.convoy_value(r))])
 
 func raids():
 	print("== raids")

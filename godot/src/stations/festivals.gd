@@ -172,7 +172,7 @@ func fits(si: int) -> bool:
 	if si < 0 or si >= g.db.systems.size():
 		return false
 	var wi: int = g.universe.station_planet(si)
-	if wi < 0 or wi >= g.S.worlds.size() or g.exchange.spots(wi).is_empty() or TubePlans.PLANS.has(str(g.db.systems[si].key)):
+	if wi < 0 or wi >= g.S.worlds.size() or g.exchange.spots(wi).is_empty() or not TubePlans.PLANS.get(str(g.db.systems[si].key), {"squares": 1}).has("squares"):
 		return false
 	if FStyle.station_key(g, si) in ["swarm", "syndicate"] or g.exchange.den_port(wi).size() > 0:
 		return false

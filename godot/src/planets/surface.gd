@@ -7,7 +7,7 @@ extends "res://src/stations/derelict.gd"
 ## walk back aboard and take off.
 ##
 ## Built on the derelict scene (src/stations/derelict.gd): it inherits the
-## whole on-foot shooter (movement, roll, guns, cover, enemy AI, hired crew,
+## whole on-foot shooter (movement, roll, guns, cover, enemy AI, your crew,
 ## loot crates, the Suit HUD) and swaps the generated station for terraced
 ## ground: terraces you can't walk or see over except by ramps, props that
 ## stand on the ground at its height, a sky behind the back ridge, and the
@@ -2627,7 +2627,7 @@ func leave():
 	if street != null:
 		street.left()
 	if g.get("roles") != null:
-		g.roles.squad_back(downed(true), objective.done)
+		g.roles.squad_back(allies, objective.done)
 		g.roles.set_injury(g.personal.max_hp() - float(player.hp))
 	if g.sites.pack_units() > 0:
 		g.sites.stow()

@@ -486,6 +486,11 @@ func lay_record(a: Dictionary):
 	if not a.is_empty():
 		solids.append(Discs.solid(a))
 
+## The tiles of floor 0 you can walk to.
+func on_foot() -> Dictionary:
+	var from: Vector2 = lift_front(hangar_lift())
+	return FLOORS[0].grid.reach(floori(from.x / T), floori((from.y - oy(0)) / T))
+
 ## Put down the machines and pool tables this place has (arcade/spots.gd AT), and
 ## its animal shelter (pet_shelter.gd) and fish tank (fish_tank.gd):
 ## on floor 0, clear of shops, lifts, seats and whatever `off`(point) says is
@@ -495,8 +500,7 @@ func seat_games(place: String, by := Vector2.ZERO, off := Callable(), corner := 
 	games.level = floor_z
 	if not Spots.AT.has(place) and not place in Shelter.AT and not FishTank.TANKS.has(place):
 		return
-	var from: Vector2 = lift_front(hangar_lift())
-	var ground: Dictionary = FLOORS[0].grid.reach(floori(from.x / T), floori((from.y - oy(0)) / T))
+	var ground := on_foot()
 	var open: Array = range(Items.ZONES.size()).filter(func(z): return zone_open(z) and zone_floor(z) == 0)
 	var shops: Array = open.map(func(z): return shop_rect(z).grow(T))
 	var fronts: Array = open.map(func(z): return shop_front(z))

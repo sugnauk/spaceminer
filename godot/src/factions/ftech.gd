@@ -13,8 +13,8 @@ extends RefCounted
 ## There are three ways to get a foreign technology:
 ##  * buy it from the faction (Rustbanner and Concord only, priced by standing);
 ##  * reverse-engineer it for credits plus that faction's goods (Vharr cores,
-##    Rustbanner contraband, Concord relic shards), which come from trade
-##    routes, salvage and, for the Vharr, from breaking rocks in their space;
+##    Rustbanner contraband, Concord relic shards), which come from their
+##    wrecks and, for the Vharr, from breaking rocks in their space;
 ##  * salvage it: wrecks give fragments, and four fragments rebuild the tech.
 ##
 ## Acquired technology must be integrated into the player's systems to work.
@@ -45,8 +45,8 @@ const DEFS := [
 		"mods": {"energy_dmg": 0.25, "mining_dmg": 0.15}, "combat": true,
 		"desc": "Vharr energy emitters grafted onto your beams. +25% energy weapon damage in combat, +15% mining damage."},
 	{"key": "vharr_regen", "fac": "vharr", "name": "Self-repairing armour", "min": 999.0, "price": 0.0, "re": 5000.0, "goods": 12,
-		"mods": {"hull_regen": 0.01, "freighter_repair": 2.0}, "combat": true,
-		"desc": "Living armour that knits itself shut. Warship hulls regenerate 1% a second out of combat; raided freighters are back in a third of the time."},
+		"mods": {"hull_regen": 0.01}, "combat": true,
+		"desc": "Living armour that knits itself shut. Warship hulls regenerate 1% a second out of combat."},
 	{"key": "vharr_spawn", "fac": "vharr", "name": "Spawning pods", "min": 999.0, "price": 0.0, "re": 3000.0, "goods": 8,
 		"mods": {"station_cost": -0.3},
 		"desc": "Self-assembling hive pods for rapid expansion. Opening your own station costs 30% fewer credits."},
@@ -63,13 +63,10 @@ const DEFS := [
 	{"key": "rust_jury", "fac": "rust", "name": "Scrap flingers", "min": 0.0, "price": 6000.0, "re": 2000.0, "goods": 6,
 		"mods": {"kinetic_dmg": 0.15, "mining_dmg": 0.1}, "combat": true,
 		"desc": "Unconventional mass drivers that hurl compacted scrap. +15% warship damage and +10% mining damage."},
-	{"key": "rust_mercs", "fac": "rust", "name": "Mercenary charter", "min": 0.0, "price": 8000.0, "re": 2600.0, "goods": 8,
-		"mods": {"merc_discount": 0.5},
-		"desc": "A standing deal with Clan mercenaries. Halves the cost of mercenary escorts on trade routes, and lets you hire them whatever the Clans think of you."},
 	# ---- Concord: sold at Friendly and above, relic shards to reverse-engineer
 	{"key": "concord_shield", "fac": "concord", "name": "Concord shield lattice", "min": 15.0, "price": 18000.0, "re": 6000.0, "goods": 10,
-		"mods": {"shield": 0.4, "route_risk": -0.3}, "combat": true,
-		"desc": "Concord shield domes. +40% warship shields, and shielded freighters are raided 30% less often."},
+		"mods": {"shield": 0.4}, "combat": true,
+		"desc": "Concord shield domes. +40% warship shields."},
 	{"key": "concord_focus", "fac": "concord", "name": "Precision focusing", "min": 15.0, "price": 16000.0, "re": 5500.0, "goods": 10,
 		"mods": {"range": 0.3, "formation_dmg": 0.5}, "combat": true,
 		"desc": "Precision fire control. +30% weapon range in combat, and +50% damage to the armoured shells of formations."},

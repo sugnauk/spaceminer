@@ -391,7 +391,6 @@ func accept(id: int) -> bool:
 				return false
 			c.offers.erase(o)
 			c.active.append(o)
-			g.industry.refresh_needed()
 			g.jobs.record(o, "taken")
 			g.jobs.on_accept(o)
 			if g.get("story") != null:
@@ -468,6 +467,7 @@ func complete(o: Dictionary):
 	if g.wjobs.mine(o):
 		g.wjobs.done(o)
 	g.earn(float(r.credits) + extra)
+	g.progress.board_job(float(r.credits))
 	g.casting.thank(o)
 	if o.has("captain"):
 		g.captains.job_done(o)

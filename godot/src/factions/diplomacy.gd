@@ -4,8 +4,8 @@ extends RefCounted
 ## Treaties need a minimum standing to sign and lapse if standing falls well
 ## below it:
 ##  * border pact: freezes the border between you;
-##  * open trade: no tariff on trade routes, 10% off their technology;
-##  * non-aggression: they launch no raids on you or your freighters;
+##  * open trade: 10% off their technology;
+##  * non-aggression: they launch no raids on you;
 ##  * alliance: shared defence (allied ships join your fights) and escorts that
 ##    halve raids on your routes.
 ## The Vharr sign nothing. Ore tribute buys a timed truce instead, during which
@@ -56,9 +56,9 @@ const TREATIES := [
 	{"key": "border", "name": "Border pact", "min": -15.0, "cost": 1500.0,
 		"desc": "Freezes the border between you: neither side expands into the other's empty sectors."},
 	{"key": "trade", "name": "Open trade", "min": 10.0, "cost": 2500.0,
-		"desc": "No tariff on your trade routes to them, and 10% off their technology."},
+		"desc": "10% off their technology."},
 	{"key": "nonaggression", "name": "Non-aggression pact", "min": 0.0, "cost": 3500.0,
-		"desc": "They launch no raids on your stations or your freighters."},
+		"desc": "They launch no raids on your stations."},
 	{"key": "alliance", "name": "Alliance", "min": 50.0, "cost": 12000.0,
 		"desc": "Shared defence: their warships join your fights, and their escorts halve raids on your routes. Includes non-aggression."},
 ]
@@ -559,11 +559,10 @@ func rel_text(a: String, b: String) -> String:
 # ------------------------------------------------------------------ dev
 
 ## --diplo-demo: a mid-game diplomatic position for renders. The player is at
-## the second Kepler planet with freighters running to the Clans' port in the
-## same ring, treaties and foreign tech.
+## the second Kepler planet, with treaties and foreign tech.
 func dev_demo():
 	var wi := int(g.db.systems[0].first) + 1
-	for key in ["trade", "diplo", "ftech", "fgoods"]:
+	for key in ["diplo", "ftech", "fgoods"]:
 		g.S.erase(key)       # start clean even over a save from an earlier demo
 	for si in range(3):
 		g.progress.open_system(si)
@@ -578,22 +577,6 @@ func dev_demo():
 		g.S.stock[i] = 600 if i < 32 else 60
 	g.S.stock[32] = 200
 	g.S.stock[34] = 200
-	for i in range(5):
-		g.trade.buy_freighter()
-	var port := -1
-	for k in range(g.claims.SECTORS):
-		if g.claims.owner(wi, k) == "rust":
-			port = k
-	var r: Dictionary = g.trade.open_route(wi, wi, port)
-	g.trade.set_freighters(int(r.id), 3)
-	r.mercs = true
-	var cp := int(g.db.systems[2].first)
-	var cport := -1
-	for k in range(g.claims.SECTORS):
-		if g.claims.owner(cp, k) == "concord":
-			cport = k
-	var r2: Dictionary = g.trade.open_route(wi, cp, cport)
-	g.trade.set_freighters(int(r2.id), 2)
 	sign_treaty("rust", "border")
 	sign_treaty("rust", "trade")
 	sign_treaty("concord", "nonaggression")
@@ -602,14 +585,7 @@ func dev_demo():
 	g.ftech.buy("concord_shield")
 	g.ftech.add_salvage("vharr", 3)
 	g.ftech.add_goods("rust", 5)
-	for i in range(4):
-		g.trade.trip(r)
-	g.trade.trip(r2)
 	g.S.stock[1] = 4000
 	pay_truce()
-	r.t = 9.0
-	r2.t = 100.0
-	g.trade.hold = true  # freighters hold their places for the capture
-	g.S.player = g.trade.freighter_pos(r, wi, 0)[0] + Vector2(-60, 120)
 	g.camera.position = g.S.player
 

@@ -253,7 +253,7 @@ HULLS = [
  dict(key="worldbreaker", name="Worldbreaker", brand="Optimus Heavy Industries", cls="X", tier=5, role="Formation breaker", price=3500000, hp=14.0, shield=10.0, regen=1.0, cargo=500, spd=0.75, mass=140, thrust=5.0, turn=0.9, mining=5.0, tractor=1.2, scan=1.0, fuel=1.0, guns=["XL", "XL", "Lm"], turrets=["XL", "XL"], mounts=3, dig=114, drones=4, cool=2.6, energy=3.4, color="#f2c230", desc="Colossal Optimus formation breaker; docks outside stations."),
  dict(key="hound", name="Hound", brand="WarTech Arms", cls="S", tier=1, role="Bounty hunter", price=28000, hp=1.2, shield=1.2, regen=1.2, cargo=6, spd=1.3, mass=9, thrust=1.3, turn=5.2, mining=0.6, tractor=0.8, scan=1.5, fuel=1.0, guns=["S", "S"], turrets=[], mounts=2, drones=0, cool=1.0, energy=1.0, gear="1 prisoner cell, 1 missile rack", cells=1, color="#c8323a", desc="WarTech twin-boom bounty hunter with a tracking dish and prisoner cell."),
  dict(key="halberd", name="Halberd", brand="WarTech Arms", cls="M", tier=2, role="Gunship", price=180000, hp=3.2, shield=3.0, regen=1.1, cargo=15, spd=1.1, mass=24, thrust=2.2, turn=3.6, mining=0.6, tractor=0.8, scan=1.0, fuel=1.0, guns=["L", "L"], turrets=["M"], mounts=2, drones=0, cool=1.4, energy=1.25, gear="Missile racks", color="#c8323a", desc="WarTech gunship with two L cannons and a dorsal turret."),
- dict(key="harrow", name="Harrow", brand="WarTech Arms x Corvane Systems", cls="L", tier=3, role="Dropship", price=340000, hp=4.0, shield=3.6, regen=1.1, cargo=30, spd=1.05, mass=40, thrust=2.3, turn=2.6, mining=0.6, tractor=0.8, scan=1.0, fuel=1.0, guns=["L"], turrets=["M"], mounts=1, drones=0, cool=1.6, energy=1.5, gear="Crew bay with 4 seats for hired crew", crew=4, color="#c8323a", desc="WarTech x Corvane dropship with a rear ramp and a crew bay."),
+ dict(key="harrow", name="Harrow", brand="WarTech Arms x Corvane Systems", cls="L", tier=3, role="Dropship", price=340000, hp=4.0, shield=3.6, regen=1.1, cargo=30, spd=1.05, mass=40, thrust=2.3, turn=2.6, mining=0.6, tractor=0.8, scan=1.0, fuel=1.0, guns=["L"], turrets=["M"], mounts=1, drones=0, cool=1.6, energy=1.5, gear="Crew bay with 4 seats for landing with your crew", crew=4, color="#c8323a", desc="WarTech x Corvane dropship with a rear ramp and a crew bay."),
  dict(key="scrapjaw", name="Scrapjaw", brand="Optimus x Atlas Haulage", cls="M", tier=2, role="Salvager", price=150000, hp=3.4, shield=2.4, regen=1.0, cargo=90, spd=0.95, mass=30, thrust=1.9, turn=2.8, mining=1.0, tractor=1.3, scan=1.0, fuel=1.0, guns=["Mm", "S"], turrets=[], mounts=2, drones=0, cool=1.4, energy=1.25, gear="Salvage claws", salvage=2.0, color="#d9b13a", desc="Optimus x Atlas salvager with grabbing claws and a strip beam."),
  dict(key="ghostrunner", name="Ghostrunner", brand="Umbra Works", cls="M", tier=2, role="Smuggler", price=110000, hp=1.8, shield=1.4, regen=1.2, cargo=40, spd=1.35, mass=17, thrust=2.4, turn=4.8, mining=0.6, tractor=0.9, scan=1.1, fuel=1.2, guns=["M", "M"], turrets=[], mounts=2, drones=0, cool=1.4, energy=1.25, gear="Hidden hold (16) that scans can't see; low signature", stealth=True, hidden=16, color="#9a6cff", desc="Umbra smuggler with a hidden hold and quiet engines."),
  dict(key="lifeline", name="Lifeline", brand="Helix Dynamics", cls="M", tier=2, role="Medical and rescue", price=95000, hp=2.4, shield=2.4, regen=1.3, cargo=30, spd=1.15, mass=22, thrust=1.9, turn=3.4, mining=0.6, tractor=1.2, scan=1.3, fuel=1.1, guns=["M"], turrets=[], mounts=1, drones=0, cool=1.4, energy=1.25, gear="Med bay heals you on board; rescue stretchers", medbay=True, color="#7fe6ff", desc="Helix medical ship with a med bay and rescue light bars."),
@@ -287,7 +287,7 @@ HULLS = [
  dict(key="stiletto", name="Stiletto", brand="WarTech Arms", cls="S", tier=1, role="Dash interceptor", price=31500, hp=0.8, shield=0.9, regen=1.3, cargo=3, spd=1.6, mass=8, thrust=1.7, turn=4.4, mining=0.6, tractor=0.8, scan=1.0, fuel=0.8, guns=["S", "S"], turrets=[], mounts=2, drones=0, cool=1.0, energy=1.0, gear="Two long missiles", deck_w=0.45, color="#c8323a", desc="WarTech needle with one enormous engine. Nothing in its class is faster in a straight line."),
  dict(key="partisan", name="Partisan", brand="WarTech Arms", cls="S", tier=1, role="Lance fighter", price=52000, hp=1.1, shield=1.3, regen=1.3, cargo=4, spd=1.45, mass=10, thrust=1.8, turn=6.0, mining=0.6, tractor=0.8, scan=1.0, fuel=0.9, guns=["M", "M"], turrets=[], mounts=2, drones=0, cool=1.2, energy=1.35, gear="Charged tines", deck_w=0.3, color="#c8323a", desc="WarTech duellist: a needle cabin between two charged tines that reach forward as they load, and four burners."),
  dict(key="broadsword", name="Broadsword", brand="WarTech Arms", cls="M", tier=2, role="Heavy interceptor", price=240000, hp=2.8, shield=2.6, regen=1.2, cargo=10, spd=1.45, mass=22, thrust=3.6, turn=3.8, mining=0.6, tractor=0.8, scan=1.3, fuel=1.1, guns=["L", "M", "M"], turrets=[], mounts=3, drones=0, cool=1.4, energy=1.4, gear="Wings that sweep back at speed, four long missiles", deck_w=0.42, color="#c8323a", desc="WarTech fleet interceptor. The wings swing back as it runs, and it runs a long way from home."),
- dict(key="cataphract", name="Cataphract", brand="WarTech Arms", cls="M", tier=2, role="Assault gunship", price=165000, hp=3.6, shield=2.4, regen=1.0, cargo=20, spd=1.0, mass=26, thrust=2.2, turn=3.8, mining=0.6, tractor=0.8, scan=1.0, fuel=1.0, guns=["M", "M"], turrets=["S"], mounts=2, drones=0, cool=1.3, energy=1.2, gear="Lift fans, rocket pods, 2 seats for hired crew", crew=2, deck_w=0.32, color="#c8323a", desc="WarTech gunship with two lift fans, a chin gun and room for a boarding party."),
+ dict(key="cataphract", name="Cataphract", brand="WarTech Arms", cls="M", tier=2, role="Assault gunship", price=165000, hp=3.6, shield=2.4, regen=1.0, cargo=20, spd=1.0, mass=26, thrust=2.2, turn=3.8, mining=0.6, tractor=0.8, scan=1.0, fuel=1.0, guns=["M", "M"], turrets=["S"], mounts=2, drones=0, cool=1.3, energy=1.2, gear="Lift fans, rocket pods, 2 seats for landing with your crew", crew=2, deck_w=0.32, color="#c8323a", desc="WarTech gunship with two lift fans, a chin gun and room for a boarding party."),
  dict(key="warhammer", name="Warhammer", brand="WarTech Arms", cls="L", tier=3, role="Heavy bomber", price=520000, hp=5.0, shield=4.2, regen=1.0, cargo=60, spd=1.05, mass=48, thrust=3.4, turn=1.8, mining=0.6, tractor=0.8, scan=1.0, fuel=1.6, guns=["M", "M"], turrets=["M", "M"], mounts=2, drones=0, cool=1.5, energy=1.8, gear="Two bomb bays with opening doors", deck_w=0.24, color="#c8323a", desc="WarTech heavy bomber: eight engines, two bays of bombs and wings like barn doors."),
  dict(key="bombard", name="Bombard", brand="WarTech Arms", cls="L", tier=3, role="Missile ship", price=460000, hp=4.8, shield=3.8, regen=1.0, cargo=70, spd=0.95, mass=46, thrust=2.8, turn=1.9, mining=0.6, tractor=0.8, scan=1.4, fuel=1.2, guns=["M", "M"], turrets=["M"], mounts=2, drones=0, cool=1.4, energy=1.7, gear="Six launch tubes", deck_w=0.34, color="#c8323a", desc="WarTech missile ship: six tubes on its back, each with a warhead the size of a Sparrow."),
  dict(key="poleaxe", name="Poleaxe", brand="WarTech Arms", cls="L", tier=3, role="Assault bomber", price=780000, hp=5.6, shield=4.4, regen=1.1, cargo=50, spd=1.15, mass=46, thrust=4.6, turn=2.0, mining=0.6, tractor=0.8, scan=1.0, fuel=1.0, guns=["L", "L"], turrets=["M"], mounts=2, drones=0, cool=1.8, energy=2.2, gear="Eight launch cells, three open reactors", deck_w=0.3, color="#c8323a", desc="WarTech assault bomber: a hammerhead of launch cells driven by three bare reactors that spin faster the harder it burns."),
@@ -627,12 +627,41 @@ ACHIEVEMENTS = [   # v0.79: the pre-v0.27 ones have a category and tier too
 ACHIEVEMENTS += ACHIEVEMENTS_V27   # v0.27 expanded achievements (content_codex.py)
 
 MASTERY = [
- dict(key="extraction", name="Extraction", desc="Manual mining", ranks=["+15% weapon damage","-20% weapon heat","+25% weapon damage, beams crit"]),
- dict(key="hauling", name="Hauling", desc="Cargo work", ranks=["+20% cargo","Cargo weighs 30% less","+40% cargo, instant docking"]),
+ dict(key="extraction", name="Extraction", desc="Manual mining", ranks=["+15% mining damage","-20% mining heat","+44% mining damage"]),
+ dict(key="hauling", name="Hauling", desc="Cargo work", ranks=["+20% cargo","Cargo weighs 30% less","+40% cargo"]),
  dict(key="command", name="Fleet command", desc="Leading units", ranks=["+10% unit damage here","+15% unit speed here","+25% unit damage, +2 companions"]),
- dict(key="hunting", name="Rare hunting", desc="Rare minerals", ranks=["+15% rare finds","Rare ore shows on minimap","+35% rare finds, rarer veins"]),
- dict(key="exploration", name="Exploration", desc="High-speed travel", ranks=["+10% top speed","+20% thrust, -30% engine energy","+20% top speed, afterburner free"]),
+ dict(key="hunting", name="Rare hunting", desc="Rare minerals", ranks=["+15% rare finds","Rare ore shows on minimap","+35% rare finds"]),
+ dict(key="gunnery", name="Gunnery", desc="Fighting", ranks=["+10% gun damage","Shields recharge 25% faster","+20% gun damage, +15% shields"]),
+ dict(key="exploration", name="Exploration", desc="High-speed travel", ranks=["+10% top speed","+20% thrust, -30% engine energy","+32% top speed, afterburner free"]),
 ]
+
+# The mastery paths each hull offers, best fit first: only miners get the mining
+# ones, only ships with drones fleet command. FIT names what the numbers miss.
+ROOMY = dict(S=20, M=60, L=100, XL=300, X=300)      # hold cells that make a hauler
+FIT = dict(
+ gunnery=("ighter", "nterceptor", "unship", "omber", "escort", "ounty", "Raider", "Brawler", "attle", "Dreadnought", "Flagship", "Siege", "Missile", "duellist", "Police", "War miner", "Dropship", "fortress", "breaker"),
+ hauling=("haul", "Haul", "ourier", "reighter", "ransport", "Smuggler", "lifter", "tug", "Tug", "train", "alvage", "Shipbreaker", "Ore collector", "cutter"),
+ exploration=("xplorer", "Scout", "scout", "urvey", "scanner", "racer", "ourier", "escue", "spy", "Long-range", "Smuggler", "Shield ship"),
+)
+
+def mastery_paths(h):
+    mines = "dig" in h or any(s.endswith("m") for s in h["guns"])
+    score = dict(
+        extraction=4 if mines else 0,
+        hunting=3 if mines else 0,
+        command=min(3.5, h["drones"] * 0.7) if h["drones"] else 0,
+        gunnery=1 + 0.1 * len([s for s in h["guns"] + h["turrets"] if not s.endswith("m")]),
+        hauling=2 if h["cargo"] >= ROOMY[h["cls"]] else 0.5,
+        exploration=2 if h["spd"] >= 1.3 or h["fuel"] >= 1.5 or h["scan"] >= 1.5 else 0.8)
+    for k, words in FIT.items():
+        if any(w in h["role"] for w in words):
+            score[k] += 3
+    # a hold too small to matter is no reason to offer hauling
+    best = sorted((k for k in score if score[k] >= 0.7), key=lambda k: -score[k])
+    return best[:4 if h["key"] in ("prospector", "cruiser", "skiff") else 3]
+
+for _h in HULLS:
+    _h["paths"] = mastery_paths(_h)
 
 # ---------------------------------------------------------------- crafting
 # Every raw ore is either a money ore (always sold for credits, never used in

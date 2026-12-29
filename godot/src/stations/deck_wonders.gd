@@ -86,8 +86,7 @@ func settle():
 	var shops: Array = range(Items.ZONES.size()).filter(func(z): return room.zone_open(z) and room.zone_floor(z) == 0).map(func(z): return room.shop_rect(z).grow(room.T))
 	var ground = null                # the tiles you can walk to from the lift (a deck's grid ends at the windows)
 	if "grid" in room.FLOORS[0]:
-		var from: Vector2 = room.lift_front(room.hangar_lift())
-		ground = room.FLOORS[0].grid.reach(floori(from.x / room.T), floori((from.y - room.oy(0)) / room.T))
+		ground = room.on_foot()
 	var free := func(p: Vector2, r: float) -> bool:
 		if ground != null and not ground.has(Vector2i(floori(p.x / room.T), floori((p.y - room.oy(0)) / room.T))):
 			return false

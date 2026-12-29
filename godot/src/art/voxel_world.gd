@@ -212,7 +212,6 @@ func draw_layer(v):
 	g.gentle.draw_voxel(v)
 	g.factions.draw_voxel(v, wi)
 	g.combat_view.draw_voxel(v, wi)
-	g.trade.draw_voxel(v, wi)
 	g.ffx.draw_voxel(v, wi)
 	g.jrings.draw_voxel(v)
 	if g.exchange != null:
