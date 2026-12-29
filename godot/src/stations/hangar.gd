@@ -130,6 +130,8 @@ var stars: Node2D
 var hud
 var t := 0.0
 var zoom := 3.6
+var gaze = null                 # what the camera looks at in your place, in a drone race (a Vector2; arcade/race_table.gd)
+var gaze_see := 0.0             # and how much of the deck it sees then, top to bottom
 var zoom_now := 1.4             # eases from the wide landing view to zoom
 var skid = Skid.new(self)          # the slide (skid.gd)
 var player := {"p": Vector2.ZERO, "face": -PI * 0.5, "walk": 0.0, "moving": false, "seated": false}
@@ -1082,10 +1084,13 @@ func _process(dt: float):
 		zt *= FootZoom.level       # the player's on-foot zoom (src/onfoot/foot_zoom.gd)
 		if inside:
 			zt *= FootZoom.SHIP_ZOOM
+	if gaze != null:
+		focus = gaze
+		zt = vs.y / (gaze_see * sy)
 	zoom_now = lerpf(zoom_now, zt, minf(1.0, dt * 2.5)) if dt > 0.0 else zt
 	if absf(zoom_now - zt) < 0.01:
 		zoom_now = zt
-	cam = cam.lerp(focus, minf(1.0, dt * 4.0)) if dt > 0.0 else focus
+	cam = cam.lerp(focus, minf(1.0, dt * (4.0 if gaze == null else 6.0))) if dt > 0.0 else focus
 	var hw := vs.x * 0.5 / zoom_now
 	var hh := vs.y * 0.5 / (zoom_now * sy)
 	cam.x = clampf(cam.x, minf(hw - 30.0, W * T * 0.5), maxf(W * T - hw + 30.0, W * T * 0.5))
@@ -1342,7 +1347,7 @@ func update_near():
 		near = m if near == null or m != null and m.has("who") else near
 	if near == null and games != null and not player.seated and not games.near(player.p).is_empty():
 		var m: Dictionary = games.near(player.p)
-		near = {"kind": "play", "p": m.p, "game": m.kind, "place": games.place, "label": "Play " + g.arcade.title(m.kind)}
+		near = {"kind": "play", "p": m.p, "game": m.kind, "place": games.place, "m": m, "label": games.ask(m)}
 	if not player.seated and g != null and g.get("dropped") != null:
 		var fl: Dictionary = g.dropped.in_reach()
 		if not fl.is_empty():
@@ -1423,6 +1428,8 @@ func interact():
 			modal = CardTable.Board.new(g, self, near.who[0], near.who) if near.has("who") else CardTable.Board.new(g, self)
 			add_child(modal)
 			modal.closed.connect(func(): modal = null)
+		"play" when near.has("m") and near.m.kind == "race":
+			games.open(self, near.m)
 		"play":
 			modal = g.arcade.screen(str(near.game), str(near.place)) if near.has("place") else g.arcade.at_home(str(near.game))
 			add_child(modal)

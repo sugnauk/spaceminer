@@ -8,6 +8,9 @@ const Pool := preload("res://src/arcade/pool.gd")
 const Darts := preload("res://src/arcade/darts.gd")
 const DartsSpot := preload("res://src/arcade/darts_spot.gd")
 const Gallery := preload("res://src/arcade/gallery.gd")
+const Race := preload("res://src/arcade/race.gd")
+const Courses := preload("res://src/arcade/race_courses.gd")
+const Sizes := preload("res://src/stations/hangar_sizes.gd")
 const DT := 1.0 / 30.0
 
 var t
@@ -20,7 +23,7 @@ func _init(tests):
 	st = preload("res://src/tests/tests_station.gd").new(tests)
 
 func suites() -> Array:
-	return [test_games, test_board, test_pool_rules, test_pool_match, test_touch, test_darts_rules, test_darts_hand, test_darts_match, test_gallery_rules, test_gallery, test_stations, test_dens, test_cabinets, test_home, test_cities]
+	return [test_games, test_board, test_pool_rules, test_pool_match, test_touch, test_darts_rules, test_darts_hand, test_darts_match, test_gallery_rules, test_gallery, test_race_rules, test_race, test_race_hangar, test_stations, test_dens, test_cabinets, test_home, test_cities]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -419,6 +422,142 @@ func test_gallery():
 		ok(room.player.p == stood and room.gaze == null and room.games.look().is_empty(), "and are back where you stood")
 	g.scenes.exit({})
 
+## Every course can be flown, the better ones come home first, and drifting, gates and boost do what they say.
+func test_race_rules():
+	var l := {"river": Courses.river()}
+	for size in ["S_pad", "M", "L", "XL"]:
+		var z: Dictionary = Sizes.spec(size)
+		l[size] = Courses.hangar(int(z.w), z.bays, int(z.bay_d))
+	for key in l:
+		var c: Dictionary = l[key]
+		var out := false
+		for i in range(c.way.size()):
+			out = out or (c.way[i] as Vector2).distance_to(c.way[(i + 1) % c.way.size()]) > Race.STEP * 1.5
+		ok(not out, "%s: the lane goes all the way round" % key)
+		var race := Race.new()
+		race.rng.seed = 3
+		race.course = c
+		for skill in [0.0, 0.5, 1.0]:
+			race.add({}, g.racing.numbers({}), skill)
+		while not race.over and race.t < 260.0:
+			race.step(1.0 / 60.0, Vector2.ZERO, false, false)
+		ok(race.racers.all(func(r): return r.done > 0.0 and r.laps.size() == int(c.laps)), "%s: everybody gets home (%s)" % [key, race.racers.map(func(r): return "%.0f" % r.done)])
+		var alone: Array = [0.0, 0.5, 1.0].map(func(skill):
+			var one := Race.new()
+			one.rng.seed = 3
+			one.course = c
+			one.add({}, g.racing.numbers({}), skill)
+			while not one.over and one.t < 260.0:
+				one.step(1.0 / 60.0, Vector2.ZERO, false, false)
+			return one.racers[0].done)
+		ok(alone[2] < alone[1] and alone[1] < alone[0], "%s: the better the pilot the sooner (%s)" % [key, alone])
+		ok(race.racers.all(func(r): return r.missed <= int(c.gates.size()) / 3), "%s: they fly through the gates (%s missed)" % [key, race.racers.map(func(r): return r.missed)])
+	var tank := {}
+	for brake in [false, true]:
+		var race := Race.new()
+		race.course = l.river
+		race.add({}, g.racing.numbers({}))
+		race.t = 0.0
+		for n in range(90):
+			race.step(1.0 / 60.0, l.river.dir[race.racers[0].i], false, false)
+		race.racers[0].tank = 0.2
+		for n in range(24):
+			race.step(1.0 / 60.0, (l.river.dir[race.racers[0].i] as Vector2).rotated(1.3), false, brake)
+		tank[brake] = race.racers[0].tank
+	ok(tank[true] > tank[false] + 0.03, "braking in a turn fills the boost (%s)" % tank)
+	var kit = g.racing
+	ok(not kit.fit("rotor", "twin") and str(kit.mine().rotor) == "three", "what you haven't won stays off")
+	ok(not kit.open("river", "quick"), "and the next class is shut")
+	var was := float(g.S.credits)
+	var got: Dictionary = kit.done("river", "easy", 1, 90.0)
+	ok(got.pay > 0 and is_equal_approx(float(g.S.credits), was + got.pay) and got.items == ["rotor:twin"] and got.best, "a win pays, and gives its part")
+	ok(kit.open("river", "quick") and kit.fit("rotor", "twin"), "which you can fit, and the next class opens")
+	ok(kit.done("river", "easy", 1, 95.0).items.is_empty() and is_equal_approx(float(kit.st().best.river), 90.0), "only once, and the best time stays")
+	for item in kit.PRIZES.values() + kit.EXTRA.values():
+		ok(kit.SETS[item.get_slice(":", 0)].has(item.get_slice(":", 1)), "%s is a part" % item)
+	for body in kit.BODY:
+		for rotor in kit.ROTOR:
+			ok(ResourceLoader.exists("res://assets/voxel/vx_rd_%s_%s_1.png" % [body, rotor]), "%s with %s has its model" % [body, rotor])
+
+## A race from the desk to the finish, in a place.
+func _race(room, a: Dictionary, name: String):
+	ok(room.games.near(Spots.stand(a)) == a and room.games.ask(a) == "Race: " + Courses.COURSES[a.key].name, "%s: you are asked" % name)
+	room.player.p = Spots.stand(a)
+	var stood: Vector2 = room.player.p
+	room.games.open(room, a)
+	var m = room.modal
+	ok(m != null and a.play == m and m.phase == "garage", "%s: the garage opens" % name)
+	m.turn("body", 1)
+	ok(str(g.racing.mine().body) == "ray", "another body goes on")
+	m.bot = true
+	room.games.draw(room.vox, Rect2(a.p - Vector2(400, 300), Vector2(800, 600)), room.games.level, 1.0)
+	m.begin()
+	for n in range(9000):
+		if m.phase == "over":
+			break
+		m.advance(DT)
+		if n % 60 == 0:
+			m._draw_race(m.over)
+			m.over.queue.clear()
+			m.over.lights.clear()
+	ok(m.phase == "over" and m.secs > 0.0 and float(g.racing.st().best.get(a.key, 0.0)) > 0.0, "%s: flown to the end in %.1f s, place %d" % [name, m.secs, m.place])
+	for k in m.SOUNDS.values():
+		ok(g.audio.REAL.has(k), "%s has its sound" % k)
+	m.close()
+	ok(room.player.p == stood and room.gaze == null and a.play == null, "%s: and you are back at the desk" % name)
+	room.vox.queue.clear()
+
+func test_race():
+	if g.scenes.in_mode():
+		g.scenes.exit({})
+	g.sites.enter("city_terra", 0, {})
+	var room = g.sites.scene()
+	var a: Dictionary = room.games.list.filter(func(q): return q.kind == "race")[0]
+	_race(room, a, "Meridian")
+	ok(a.high.size() == a.course.way.size() and range(a.high.size()).all(func(i): return a.high[i] > a.ground[i] + 12.0), "nobody flies into the ground")
+	# two thumbs
+	room.games.open(room, a)
+	var m = room.modal
+	m._place()
+	m.begin()
+	_down(m, 0, Vector2(120, 300))
+	var e := InputEventScreenDrag.new()
+	e.index = 0
+	e.position = Vector2(120, 300) + Vector2(0, -90)
+	m._input(e)
+	_down(m, 1, m._knobs().boost[0])
+	var h: Array = m.hands()
+	ok(h[0].y < -0.9 and h[1] and not h[2], "a thumb steers and the other boosts (%s)" % [h])
+	_lift(m, 1, Vector2.ZERO)
+	_lift(m, 0, Vector2.ZERO)
+	ok(not m.hands()[1] and m.hands()[0] == Vector2.ZERO, "and lets go")
+	m.close()
+	g.scenes.exit({})
+
+## Kepler Reach's hangar, whatever its size; no other has one.
+func test_race_hangar():
+	var ex = g.exchange
+	if ex.node != null:
+		ex._unmount()
+	g.S.current = g.db.capital_planet(g.db.system_by_key("kepler"))
+	for size in ["S_pad", "XL"]:
+		ex._swap(ex.HANGAR, {"wi": g.S.current, "bay": 0, "label": "TEST", "region": "colony", "size": size})
+		var room = ex.node
+		var l: Array = room.games.list.filter(func(q): return q.kind == "race")
+		ok(l.size() == 1, "%s: drones race here" % size)
+		if l.is_empty():
+			continue
+		ok(not room.blocked(Spots.stand(l[0]), 5.0), "%s: you can stand at the desk" % size)
+		room.arrive = -1.0
+		room.player.seated = false
+		if size == "S_pad":
+			_race(room, l[0], "the hangar")
+	ex._unmount()
+	g.S.current = g.db.capital_planet(g.db.system_by_key("outlaw_port"))
+	ex._swap(ex.HANGAR, {"wi": g.S.current, "bay": 0, "label": "TEST", "region": "colony"})
+	ok(not ex.node.games.list.any(func(q): return q.kind == "race"), "and nowhere else")
+	ex._unmount()
+
 func _down(m, i: int, p: Vector2):
 	_finger(m, i, p, true)
 
@@ -437,7 +576,7 @@ func _spots(room, key: String, what: Callable):
 	var got: Array = room.games.list.map(func(a): return a.kind)
 	ok(got == want, "%s has its %s (%s)" % [key, want, got])
 	for a in room.games.list:
-		var q: Vector2 = Spots.stand(a) if a.kind in ["darts", "stall", "cans"] else a.p + Vector2(0, 28 if a.kind == "pool" else 22)
+		var q: Vector2 = Spots.stand(a) if a.kind in ["darts", "stall", "cans", "race"] else a.p + Vector2(0, 28 if a.kind == "pool" else 22)
 		ok(what.call(q) and is_same(room.games.near(q), a), "%s: you can stand at the %s" % [key, a.kind])
 	_mapped(key, want.size())
 

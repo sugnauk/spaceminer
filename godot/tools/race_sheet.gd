@@ -5,6 +5,7 @@ extends SceneTree
 
 const Voxel := preload("res://src/art/voxel.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
+const Spot := preload("res://src/arcade/race_spot.gd")
 const PAINT := [Color("#e0631c"), Color("#1fa7a0"), Color("#d8c13a")]
 
 var frame := 0
@@ -27,14 +28,16 @@ func _initialize():
 				v.put("vx_hg_dark_plate", Vector2(x + 0.5, y + 0.5) * 24.0, 0.0, 1.0, Color(0, 0, 0, 1), 0.0, -1000.0)
 		var row := 0
 		for f in ["needle", "ray", "wasp"]:
-			for i in range(2):
-				var a: float = [-0.5, -PI * 0.5][i]
-				v.put("vx_rd_%s_%d" % [f, i % 2], Vector2(26 + row * 42, 40 + i * 46), a, 1.0, Color((50.0 + (i + row) % 3) / 255.0, 0, 0, 1), 6.0, 40 + i * 46)
+			for i in range(4):
+				var p := Vector2(24 + row * 72 + (i % 2) * 34, 26 + (i / 2) * 32)
+				Spot.drone(v, {"body": f, "rotor": ["three", "broad", "twin", "five"][i], "pack": ["plain", "long", "quick", "twin"][i], "light": ["cyan", "pink", "green", "ember"][i]}, p, [-0.5, -PI * 0.5, 0.4, PI * 0.75][i], 6.0, p.y, 50 + (i + row) % 3, 1.0, i % 2)
 			row += 1
-		Folk.draw(v, who, Vector2(146, 58), PI * 0.5, 0.0, 58.0)
-		v.put("vx_rd_buoy", Vector2(172, 58), 0.0, 1.0, Color(50.0 / 255.0, 0, 0, 1), 0.0, 66.0)
-		for h in ["n", "s"]:
-			v.put("vx_rd_gate_%s_on" % h, Vector2(152, 118), -PI * 0.5, 0.5, Color(50.0 / 255.0, 0, 0, 1), 0.0, 122.0)
+		Folk.draw(v, who, Vector2(20, 104), PI * 0.5, 0.0, 104.0)
+		for q in [["desk", 62, 104], ["pad", 104, 104], ["buoy", 128, 104], ["mark", 146, 104], ["ring", 166, 104], ["spark", 186, 104]]:
+			v.put("vx_rd_" + q[0], Vector2(q[1], q[2]), 0.0, 1.0, Color(50.0 / 255.0, 0, 0, 1), 0.0, q[2])
+		for i in range(2):
+			for h in ["n", "s"]:
+				v.put("vx_rd_gate_%s%s" % [h, "_on" if i == 1 else ""], Vector2(50 + 90 * i, 150), [0.0, -PI * 0.5][i], 0.6, Color(50.0 / 255.0, 0, 0, 1), 0.0, 152.0)
 	root.add_child(layer)
 
 func _process(_dt: float) -> bool:

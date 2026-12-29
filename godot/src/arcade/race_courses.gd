@@ -42,7 +42,10 @@ static func hangar(W: int, bays: Array, bay_d: int, seed_ := 5) -> Dictionary:
 		if b == 0:
 			l.append(Vector2(5.0, bay_d + 2.0))
 		up = not up
-	return make("hangar", l.map(func(q): return q * T), seed_)
+	var c := make("hangar", l.map(func(q): return q * T), seed_)
+	if lap_time(c) > 26.0:           # a hangar for capital ships
+		c.laps = 2
+	return c
 
 static func make(key: String, corners: Array, seed_: int) -> Dictionary:
 	var c: Dictionary = COURSES[key]

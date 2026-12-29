@@ -447,6 +447,7 @@ func _small_finds():
 	if Spots.AT.has(str(site.get("key", ""))):
 		games = Spots.new(g, str(site.key))
 		games.level = ground_lift
+		games.wet = water.at
 		games.dry = func(p: Vector2) -> bool: return not water.at(p) and (str(map.kind) == "city" or int(map.surf[Gen.idx(Gen.tile_of(p).x, Gen.tile_of(p).y)]) == Gen.SURF_GROUND)      # nor across a road
 		games.clear = func(r: Rect2) -> bool: return not map.get("flora", []).any(func(e): return r.has_point(e[1]) and Flora.kind_of(Flora.TREES, e[0]) != null)
 		var by: Array = map.lamps.duplicate()
@@ -2290,7 +2291,7 @@ func update_near():
 	if games != null and not games.near(p).is_empty():
 		var m: Dictionary = games.near(p)
 		near = {"kind": "machine", "m": m, "at": m.p}
-		prompt = g.controls.prompt("interact") + (" Shoot: %s" if g.arcade.GALLERY.has(m.kind) else " Play %s") % g.arcade.title(m.kind)
+		prompt = g.controls.prompt("interact") + " " + games.ask(m)
 		return
 	if Discs.close_to(record, p):
 		near = {"kind": "record", "at": record.p}
