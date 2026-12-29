@@ -76,6 +76,8 @@ const OF := {
 	"vx_bh_trellis": [[LEAVES, Vector3(0, 16, 0), Vector2(46, 32), GREEN, 0.5]],
 	"vx_int_planter_big": [[LEAVES, Vector3(0, 14, 0), Vector2(48, 36), GREEN, 0.45]],
 	"vx_ft_tank": [[WATER, Vector3(0, 40, 0), Vector2(100, 58), Color(0.45, 0.9, 1.0), 0.95]],
+	"vx_ft_tank_iron": [[WATER, Vector3(0, 40, 0), Vector2(100, 58), Color(0.95, 0.75, 0.5), 0.8]],
+	"vx_ft_tank_pale": [[WATER, Vector3(0, 40, 0), Vector2(100, 58), Color(0.6, 0.8, 1.0), 0.95]],
 	"vx_arm_plinth": [[HOLO, Vector3(0, 6, 0), Vector2(42, 32), CYAN, 0.4]],
 	"vx_int_wall_back_window": _WINDOW,
 	"vx_at_wall_wood_window": _WINDOW,
