@@ -932,6 +932,7 @@ func _arm_slam(a: Dictionary, dt: float):
 	_hit(a.id, func(q): return Geometry2D.get_closest_point_to_segment(q, from, e).distance_to(q) < SLAM_R, bite() * 0.85, Geometry2D.get_closest_point_to_segment(sc.player.p, from, e))
 	h.sound("krak_slam", 1.0)
 	h.quake(0.95, a.p.lerp(e, 0.6), 620.0)
+	h.flatten(from, e, SLAM_R, 0.9)
 	sc.feel.hold = maxf(float(sc.feel.hold), 0.05)
 	var floe := {}
 	for i in range(3, 10):
@@ -1012,6 +1013,7 @@ func _arm_pound(a: Dictionary, dt: float):
 			lake.open(at, 30.0)
 			lake.splash(at, 1.0, true)
 		_debris(at, 14)
+		h.flatten(at, at, POUND_R * 0.8, 0.9)
 		h.dust(at, 4.0, 1.2, 14.0)
 	if a.t > 0.5:
 		a.n = int(a.n) + 1

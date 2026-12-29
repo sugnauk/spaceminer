@@ -11,6 +11,7 @@ extends "res://src/stations/site_art.gd"
 ## Not at your base or on an outside mooring.
 
 const Spots := preload("res://src/arcade/spots.gd")
+const Race := preload("res://src/arcade/race_spot.gd")
 const DRAWN := 94
 const NAMES := {"white": "Arrivals hall", "clan": "Breakers' yard", "hive": "Brood chambers", "gilt": "Bazaar", "yard": "Garage and canteen", "dark": "Container alleys"}
 
@@ -20,6 +21,8 @@ var deep := 0               # rows it adds to the deck
 var plates: Array = []     # the floor: [model, where]
 var outer: Array = []       # the solids round it, where there is no floor
 var blocks: Array = []      # solid ground without a piece: rects in tiles
+
+var races := false          # drones race here (arcade/race_spot.gd): the freight stands further back
 
 func mm(n: String) -> String:
 	return "vx_hg_%s_%s" % [style, n]
@@ -33,6 +36,7 @@ func _init(r = null):
 	deck = r
 	style = str(r.kit.style)
 	hall = mm("walk")
+	races = style == "yard" and r.g != null and r.g.get("db") != null and Race.Courses.WHERE.has("hangar:" + str(r.g.db.systems[r.g.db.system_of(int(r.opts.get("wi", 0)))].key))
 	call(style)
 	# what a round room reaches over the walkway is not floor of ours
 	var by := Vector2i((int(r.W) - DRAWN) / 2, 0)
@@ -164,6 +168,9 @@ func yard():
 	for x in range(6, 32):
 		fl[Vector2i(x, 0)] = mm("haz")
 	_deck(35, 0, 24, 7, mm("tile"), 0)
+	var by := 7.0 if races else 0.0
+	if races:
+		_deck(35, 7, 24, 7, mm("tile"), 0)
 	way([Vector2(31, 3.5), Vector2(36, 3.5)], 3, mm("tile"))
 	_deck(63, 0, 14, 10, "vx_sd_floor_timber", 0)
 	_deck(77, 2, 11, 8, "vx_ph_deck", 0)
@@ -172,14 +179,14 @@ func yard():
 		["at_tool_cart", 16, 9.2], ["bd_rack", 8, 10.4], ["at_workbench", 13, 10.7], ["fs_lathe", 18, 10.8], ["int_clut_barrels", 23.4, 10.6],
 		["sm_hoist", 23.6, 4.4], ["bd_tanks", 29.6, 10.4]])
 	for c in range(3):
-		for r in range(2): p(["fr_box_dry", "fr_box_ore", "fr_box_cold", "fr_box_tank"][(c * 2 + r) % 4], 38.4 + c * 2.7, 2.6 + r * 1.5)
-	for c in range(2): p(["fr_box_cold", "fr_box_dry"][c], 39.8 + c * 2.7, 2.6, 0, 1, 25, 20)
-	ps([["fr_box_ore", 52.4, 2.6], ["fr_box_dry", 55.2, 2.6], ["fr_box_frame", 52.4, 4.4], ["int_loader_bot", 49, 4], ["dw_sled", 55.4, 5]])
+		for r in range(2): p(["fr_box_dry", "fr_box_ore", "fr_box_cold", "fr_box_tank"][(c * 2 + r) % 4], 38.4 + c * 2.7, 2.6 + by + r * 1.5)
+	for c in range(2): p(["fr_box_cold", "fr_box_dry"][c], 39.8 + c * 2.7, 2.6 + by, 0, 1, 25, 20)
+	ps([["fr_box_ore", 52.4, 2.6 + by], ["fr_box_dry", 55.2, 2.6 + by], ["fr_box_frame", 52.4, 4.4 + by], ["int_loader_bot", 49, 4 + by], ["dw_sled", 55.4, 5 + by]])
 	ps([["fs_hearth", 66, 2.6], ["fs_larder", 72, 1.8], ["at_dining", 66, 6.6], ["at_dining", 70.4, 6.6], ["at_dining", 74.6, 6.6], ["at_sofa_n", 70.4, 13],
 		["at_coffee", 70.4, 11.6], ["at_plant", 67.4, 12.6], ["ar_rock", 73.6, 11.2]])
 	for r in range(3): ps([["wo_plot_lights", 80, 3.8 + r * 2.2], ["at_planter", 80, 4 + r * 2.2], ["at_planter", 82.4, 4 + r * 2.2], ["at_planter", 85.6, 4 + r * 2.2]])
 	for x in [11, 20, 28]: light(x, 6, L.WHITE, 1.0, 6.0)
-	light(41, 3, L.WARM, 1.0, 7.0); light(48, 5, L.WARM, 0.8, 6.0); light(54, 3, L.WARM, 0.9, 5.0); light(66, 4, L.WARM, 1.1, 6.0)
+	light(41, 3 + by, L.WARM, 1.0, 7.0); light(48, 5, L.WARM, 0.8, 6.0); light(54, 3, L.WARM, 0.9, 5.0); light(66, 4, L.WARM, 1.1, 6.0)
 	light(73, 6, L.WARM, 1.0, 5.0); light(82, 6, Color(1.0, 0.5, 0.85), 1.0, 6.0); light(70.4, 12, L.WARM, 0.9, 4.5)
 
 # Syndicate: alleys between stacked containers, a back room you have to find
@@ -245,6 +252,13 @@ func build():
 		if absf(sin(float(i[3]))) > 0.7:
 			z = Vector2(z.y, z.x)
 		r.solids.append(Rect2(q - z * 0.43, z * 0.86))
+	if races:
+		if r.games == null:
+			r.games = Spots.new(r.g, "hangar:" + style)
+		r.games.level = r.floor_z
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 11
+		r.solids.append_array(r.games.put_race(Vector2(44.0 + (int(r.W) - DRAWN) / 2, r.H + 2.0) * T, Race.Courses.hangar(r.W, r.bays, r.BAY_D), rng))
 	for b: Rect2 in blocks:
 		r.solids.append(Rect2((b.position + Vector2(0, r.H)) * T, b.size * T))
 	_edge()

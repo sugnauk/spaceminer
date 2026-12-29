@@ -237,7 +237,7 @@ func drag(p: Vector2) -> float:
 func wave(p: Vector2, k: float):
 	waves.append({"p": p, "t": 0.0, "k": k})
 	if absf(k) >= 0.5 and sc.meadow != null:
-		sc.meadow.shatter(p, p, 46.0 * minf(2.2, absf(k)))
+		sc.meadow.press(p, p, 46.0 * minf(2.2, absf(k)), 0.9)
 	if waves.size() > 12:
 		var weak := 0
 		for i in range(waves.size() - 1):

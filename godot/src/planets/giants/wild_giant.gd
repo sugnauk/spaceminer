@@ -89,6 +89,7 @@ func _ridge(dt: float):
 	shed += pace * dt
 	if shed > 34.0:
 		shed = 0.0
+		h.flatten(p, _back(34.0), 42.0, 0.9)
 		h.bed.leave(h.bed.TROUGH, _back(26.0 * RIDGE.size()), Vector2(32, 15), 2.0, 1.6 * up, 6.0, a)
 		if sc.visible_at(p, 80.0):
 			h.dust(p + f * 26.0, 2.0, 0.5, 9.0)
