@@ -627,12 +627,41 @@ ACHIEVEMENTS = [   # v0.79: the pre-v0.27 ones have a category and tier too
 ACHIEVEMENTS += ACHIEVEMENTS_V27   # v0.27 expanded achievements (content_codex.py)
 
 MASTERY = [
- dict(key="extraction", name="Extraction", desc="Manual mining", ranks=["+15% weapon damage","-20% weapon heat","+25% weapon damage, beams crit"]),
- dict(key="hauling", name="Hauling", desc="Cargo work", ranks=["+20% cargo","Cargo weighs 30% less","+40% cargo, instant docking"]),
+ dict(key="extraction", name="Extraction", desc="Manual mining", ranks=["+15% mining damage","-20% mining heat","+44% mining damage"]),
+ dict(key="hauling", name="Hauling", desc="Cargo work", ranks=["+20% cargo","Cargo weighs 30% less","+40% cargo"]),
  dict(key="command", name="Fleet command", desc="Leading units", ranks=["+10% unit damage here","+15% unit speed here","+25% unit damage, +2 companions"]),
- dict(key="hunting", name="Rare hunting", desc="Rare minerals", ranks=["+15% rare finds","Rare ore shows on minimap","+35% rare finds, rarer veins"]),
- dict(key="exploration", name="Exploration", desc="High-speed travel", ranks=["+10% top speed","+20% thrust, -30% engine energy","+20% top speed, afterburner free"]),
+ dict(key="hunting", name="Rare hunting", desc="Rare minerals", ranks=["+15% rare finds","Rare ore shows on minimap","+35% rare finds"]),
+ dict(key="gunnery", name="Gunnery", desc="Fighting", ranks=["+10% gun damage","Shields recharge 25% faster","+20% gun damage, +15% shields"]),
+ dict(key="exploration", name="Exploration", desc="High-speed travel", ranks=["+10% top speed","+20% thrust, -30% engine energy","+32% top speed, afterburner free"]),
 ]
+
+# The mastery paths each hull offers, best fit first: only miners get the mining
+# ones, only ships with drones fleet command. FIT names what the numbers miss.
+ROOMY = dict(S=20, M=60, L=100, XL=300, X=300)      # hold cells that make a hauler
+FIT = dict(
+ gunnery=("ighter", "nterceptor", "unship", "omber", "escort", "ounty", "Raider", "Brawler", "attle", "Dreadnought", "Flagship", "Siege", "Missile", "duellist", "Police", "War miner", "Dropship", "fortress", "breaker"),
+ hauling=("haul", "Haul", "ourier", "reighter", "ransport", "Smuggler", "lifter", "tug", "Tug", "train", "alvage", "Shipbreaker", "Ore collector", "cutter"),
+ exploration=("xplorer", "Scout", "scout", "urvey", "scanner", "racer", "ourier", "escue", "spy", "Long-range", "Smuggler", "Shield ship"),
+)
+
+def mastery_paths(h):
+    mines = "dig" in h or any(s.endswith("m") for s in h["guns"])
+    score = dict(
+        extraction=4 if mines else 0,
+        hunting=3 if mines else 0,
+        command=min(3.5, h["drones"] * 0.7) if h["drones"] else 0,
+        gunnery=1 + 0.1 * len([s for s in h["guns"] + h["turrets"] if not s.endswith("m")]),
+        hauling=2 if h["cargo"] >= ROOMY[h["cls"]] else 0.5,
+        exploration=2 if h["spd"] >= 1.3 or h["fuel"] >= 1.5 or h["scan"] >= 1.5 else 0.8)
+    for k, words in FIT.items():
+        if any(w in h["role"] for w in words):
+            score[k] += 3
+    # a hold too small to matter is no reason to offer hauling
+    best = sorted((k for k in score if score[k] >= 0.7), key=lambda k: -score[k])
+    return best[:4 if h["key"] in ("prospector", "cruiser", "skiff") else 3]
+
+for _h in HULLS:
+    _h["paths"] = mastery_paths(_h)
 
 # ---------------------------------------------------------------- crafting
 # Every raw ore is either a money ore (always sold for credits, never used in

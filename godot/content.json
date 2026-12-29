@@ -4478,7 +4478,13 @@
    "color": "#f2c230",
    "desc": "Optimus ore ferry: a bubble cab, a laser, a gun and an open ore skip. The usual first ship to buy after the Cruiser.",
    "value": 10000,
-   "hours": 1.0
+   "hours": 1.0,
+   "paths": [
+    "extraction",
+    "hunting",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "mule",
@@ -4511,7 +4517,12 @@
    "color": "#6fae5a",
    "desc": "Atlas box truck with a tall cargo box. Cheap space for small hauls.",
    "value": 10000,
-   "hours": 1.0
+   "hours": 1.0,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "cutter",
@@ -4547,7 +4558,12 @@
    "color": "#f2c230",
    "desc": "Optimus drill-jawed miner with an ore intake and hopper.",
    "value": 15000,
-   "hours": 1.1
+   "hours": 1.1,
+   "paths": [
+    "extraction",
+    "hunting",
+    "gunnery"
+   ]
   },
   {
    "key": "nomad",
@@ -4582,7 +4598,12 @@
    "color": "#7fe6ff",
    "desc": "Helix lifting-body explorer with a habitat module and long tanks.",
    "value": 70000,
-   "hours": 3.1
+   "hours": 3.1,
+   "paths": [
+    "exploration",
+    "hauling",
+    "gunnery"
+   ]
   },
   {
    "key": "dreadminer",
@@ -4619,7 +4640,12 @@
    "color": "#f2c230",
    "desc": "Optimus stag-beetle capital miner: a great digging wheel between two drill jaws.",
    "value": 450000,
-   "hours": 8.6
+   "hours": 8.6,
+   "paths": [
+    "extraction",
+    "hunting",
+    "hauling"
+   ]
   },
   {
    "key": "wraith",
@@ -4656,7 +4682,12 @@
    "color": "#9a6cff",
    "desc": "Umbra flat-black manta that mines quietly.",
    "value": 140000,
-   "hours": 3.6
+   "hours": 3.6,
+   "paths": [
+    "extraction",
+    "hunting",
+    "exploration"
+   ]
   },
   {
    "key": "sparrow",
@@ -4690,7 +4721,11 @@
    "color": "#7fe6ff",
    "desc": "Helix teardrop interceptor: the fastest, most agile ship.",
    "value": 12000,
-   "hours": 1.0
+   "hours": 1.0,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "pilgrim",
@@ -4724,7 +4759,12 @@
    "color": "#d8b25a",
    "desc": "Corvane two-seat drone tender with two cradles.",
    "value": 20000,
-   "hours": 1.2
+   "hours": 1.2,
+   "paths": [
+    "command",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "packhorse",
@@ -4757,7 +4797,12 @@
    "color": "#6fae5a",
    "desc": "Atlas open-frame freighter with container racks. Most cargo per credit.",
    "value": 60000,
-   "hours": 3.0
+   "hours": 3.0,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "kestrel",
@@ -4792,7 +4837,11 @@
    "color": "#c8323a",
    "desc": "WarTech delta fighter with twin M cannons and missile rails.",
    "value": 35000,
-   "hours": 1.6
+   "hours": 1.6,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "forge",
@@ -4829,7 +4878,12 @@
    "color": "#f2c230",
    "desc": "Optimus radiator-wrapped heat miner for plasma and volcanic rock.",
    "value": 260000,
-   "hours": 8.0
+   "hours": 8.0,
+   "paths": [
+    "extraction",
+    "hunting",
+    "gunnery"
+   ]
   },
   {
    "key": "tender",
@@ -4864,7 +4918,12 @@
    "color": "#d8b25a",
    "desc": "Corvane fleet command ship with six drone cradles.",
    "value": 300000,
-   "hours": 8.1
+   "hours": 8.1,
+   "paths": [
+    "command",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "lodestar",
@@ -4897,7 +4956,12 @@
    "color": "#6fae5a",
    "desc": "Atlas collector with a giant tractor ring.",
    "value": 115000,
-   "hours": 3.4
+   "hours": 3.4,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "seeker",
@@ -4930,7 +4994,11 @@
    "color": "#7fe6ff",
    "desc": "Helix long-range scanner bristling with dishes.",
    "value": 85000,
-   "hours": 3.2
+   "hours": 3.2,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "leviathan",
@@ -4968,7 +5036,12 @@
    "color": "#6fae5a",
    "desc": "Atlas capital container ship; your haulers dock with it in the field.",
    "value": 750000,
-   "hours": 20.0
+   "hours": 20.0,
+   "paths": [
+    "hauling",
+    "command",
+    "gunnery"
+   ]
   },
   {
    "key": "bastion",
@@ -5008,7 +5081,12 @@
    "color": "#f2c230",
    "desc": "Optimus x WarTech star-fort: four L turrets round a pair of drills.",
    "value": 1100000,
-   "hours": 23.9
+   "hours": 23.9,
+   "paths": [
+    "gunnery",
+    "extraction",
+    "hunting"
+   ]
   },
   {
    "key": "monarch",
@@ -5045,7 +5123,12 @@
    "color": "#d8b25a",
    "desc": "Corvane carrier with launch bays for ten drones.",
    "value": 1400000,
-   "hours": 27.2
+   "hours": 27.2,
+   "paths": [
+    "command",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "eclipse",
@@ -5081,7 +5164,11 @@
    "color": "#b38cff",
    "desc": "Helix x Umbra stealth flying wing.",
    "value": 320000,
-   "hours": 5.0
+   "hours": 5.0,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "paragon",
@@ -5118,7 +5205,12 @@
    "color": "#c8323a",
    "desc": "WarTech x Corvane flagship: two XL guns and two L turrets.",
    "value": 1600000,
-   "hours": 12.0
+   "hours": 12.0,
+   "paths": [
+    "gunnery",
+    "command",
+    "hauling"
+   ]
   },
   {
    "key": "worldbreaker",
@@ -5157,7 +5249,12 @@
    "color": "#f2c230",
    "desc": "Colossal Optimus formation breaker; docks outside stations.",
    "value": 3500000,
-   "hours": 40.0
+   "hours": 40.0,
+   "paths": [
+    "gunnery",
+    "extraction",
+    "hunting"
+   ]
   },
   {
    "key": "hound",
@@ -5193,7 +5290,11 @@
    "color": "#c8323a",
    "desc": "WarTech twin-boom bounty hunter with a tracking dish and prisoner cell.",
    "value": 28000,
-   "hours": 1.4
+   "hours": 1.4,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "halberd",
@@ -5230,7 +5331,11 @@
    "color": "#c8323a",
    "desc": "WarTech gunship with two L cannons and a dorsal turret.",
    "value": 180000,
-   "hours": 3.9
+   "hours": 3.9,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "harrow",
@@ -5267,7 +5372,11 @@
    "color": "#c8323a",
    "desc": "WarTech x Corvane dropship with a rear ramp and a crew bay.",
    "value": 340000,
-   "hours": 8.2
+   "hours": 8.2,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "scrapjaw",
@@ -5303,7 +5412,12 @@
    "color": "#d9b13a",
    "desc": "Optimus x Atlas salvager with grabbing claws and a strip beam.",
    "value": 150000,
-   "hours": 3.7
+   "hours": 3.7,
+   "paths": [
+    "hauling",
+    "extraction",
+    "hunting"
+   ]
   },
   {
    "key": "ghostrunner",
@@ -5340,7 +5454,12 @@
    "color": "#9a6cff",
    "desc": "Umbra smuggler with a hidden hold and quiet engines.",
    "value": 110000,
-   "hours": 3.4
+   "hours": 3.4,
+   "paths": [
+    "exploration",
+    "hauling",
+    "gunnery"
+   ]
   },
   {
    "key": "lifeline",
@@ -5375,7 +5494,11 @@
    "color": "#7fe6ff",
    "desc": "Helix medical ship with a med bay and rescue light bars.",
    "value": 95000,
-   "hours": 3.3
+   "hours": 3.3,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "talon",
@@ -5410,7 +5533,11 @@
    "color": "#c8323a",
    "desc": "WarTech forward-swept interceptor with big canards and a single huge engine.",
    "value": 30000,
-   "hours": 1.4
+   "hours": 1.4,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "swift",
@@ -5444,7 +5571,11 @@
    "color": "#7fe6ff",
    "desc": "Helix white-and-cyan canard delta built for raw speed.",
    "value": 26000,
-   "hours": 1.4
+   "hours": 1.4,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "vesper",
@@ -5480,7 +5611,11 @@
    "color": "#9a6cff",
    "desc": "Umbra faceted black arrowhead with canted tails and violet seams.",
    "value": 48000,
-   "hours": 1.8
+   "hours": 1.8,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "gemini",
@@ -5515,7 +5650,11 @@
    "color": "#c8323a",
    "desc": "Twin gun fuselages joined by a Corvane centre wing and cockpit pod.",
    "value": 55000,
-   "hours": 2.0
+   "hours": 2.0,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "lancer",
@@ -5551,7 +5690,11 @@
    "color": "#c8323a",
    "desc": "WarTech armoured heavy fighter with a nose cannon and twin nacelles.",
    "value": 120000,
-   "hours": 3.5
+   "hours": 3.5,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "nightjar",
@@ -5588,7 +5731,11 @@
    "color": "#9a6cff",
    "desc": "Umbra flying-wing stealth bomber with buried engines and a bomb bay.",
    "value": 210000,
-   "hours": 4.2
+   "hours": 4.2,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "skiff",
@@ -5621,7 +5768,13 @@
    "cool": 1.0,
    "energy": 0.9,
    "color": "#f2c230",
-   "desc": "Little Optimus ore runabout: a laser, a gun and a pocket-sized skip. Long ago every new freelancer was handed one."
+   "desc": "Little Optimus ore runabout: a laser, a gun and a pocket-sized skip. Long ago every new freelancer was handed one.",
+   "paths": [
+    "extraction",
+    "hunting",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "barnacle",
@@ -5656,7 +5809,12 @@
    "color": "#2fa392",
    "desc": "Tidewright salvage boat with grabbing arms and a winch. The cheapest way into the wreck trade.",
    "value": 23500,
-   "hours": 1.3
+   "hours": 1.3,
+   "paths": [
+    "hauling",
+    "extraction",
+    "hunting"
+   ]
   },
   {
    "key": "stevedore",
@@ -5693,7 +5851,12 @@
    "color": "#2fa392",
    "desc": "Tidewright freighter: a bare spine whose ribs clutch six drums. The biggest hold short of a Leviathan.",
    "value": 371000,
-   "hours": 8.3
+   "hours": 8.3,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "sojourn",
@@ -5731,7 +5894,12 @@
    "color": "#c23a3e",
    "desc": "Halcyon liner for one captain and a few guests: the longest legs of any ship, and a med bay on board.",
    "value": 628500,
-   "hours": 9.1
+   "hours": 9.1,
+   "paths": [
+    "exploration",
+    "command",
+    "gunnery"
+   ]
   },
   {
    "key": "outrider",
@@ -5768,7 +5936,11 @@
    "color": "#4f8fe0",
    "desc": "A retired patrol interceptor, signed over by System Security to pilots who bring people in. Never sold.",
    "value": 36000,
-   "hours": 1.6
+   "hours": 1.6,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "gaff",
@@ -5804,7 +5976,11 @@
    "color": "#d8842c",
    "desc": "A pirate raider built from three wrecks and a grudge. Nobody sells one; the crews give it to their own.",
    "value": 33000,
-   "hours": 1.5
+   "hours": 1.5,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "starling",
@@ -5840,7 +6016,11 @@
    "color": "#9a6cff",
    "desc": "One Umbra ramjet with a seat on top: a spiked intake, a ragged little delta and nothing to spare.",
    "value": 44000,
-   "hours": 1.8
+   "hours": 1.8,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "flint",
@@ -5876,7 +6056,11 @@
    "color": "#9a6cff",
    "desc": "Umbra strike bomber of flat black panes with a vee tail: one heavy gun, one bomb bay and a quiet way home.",
    "value": 50000,
-   "hours": 1.9
+   "hours": 1.9,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "blackcap",
@@ -5913,7 +6097,11 @@
    "color": "#9a6cff",
    "desc": "Umbra needle with two huge spiked engines. It outruns whatever it can't hide from.",
    "value": 300000,
-   "hours": 4.8
+   "hours": 4.8,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "hawkmoth",
@@ -5951,7 +6139,11 @@
    "color": "#9a6cff",
    "desc": "Umbra gull-winged bomber with a broad smooth back, no tail and two long bomb bays.",
    "value": 225000,
-   "hours": 4.3
+   "hours": 4.3,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "duskwing",
@@ -5989,7 +6181,11 @@
    "color": "#8a90a8",
    "desc": "Umbra raider in slate grey: a slim body, long narrow wings and the tanks to come home from deep space.",
    "value": 250000,
-   "hours": 4.5
+   "hours": 4.5,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "strix",
@@ -6026,7 +6222,11 @@
    "color": "#9a6cff",
    "desc": "Umbra fast bomber with diamond wings and leaning tails. In, drop, and gone.",
    "value": 265000,
-   "hours": 4.6
+   "hours": 4.6,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "nocturne",
@@ -6064,7 +6264,11 @@
    "color": "#9a6cff",
    "desc": "Umbra's great black flying wing: a crew bridge, two heavy guns and a double sawtooth behind.",
    "value": 850000,
-   "hours": 9.8
+   "hours": 9.8,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "cormorant",
@@ -6102,7 +6306,11 @@
    "color": "#9a6cff",
    "desc": "Umbra's fastest big ship: a swan neck, a folded delta and six engines side by side.",
    "value": 1050000,
-   "hours": 10.4
+   "hours": 10.4,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "tusker",
@@ -6138,7 +6346,11 @@
    "color": "#c8323a",
    "desc": "WarTech ground-attack ship: a rotary L cannon with an armoured tub, two engines and a pilot bolted to it.",
    "value": 46000,
-   "hours": 1.8
+   "hours": 1.8,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "stiletto",
@@ -6174,7 +6386,11 @@
    "color": "#c8323a",
    "desc": "WarTech needle with one enormous engine. Nothing in its class is faster in a straight line.",
    "value": 31500,
-   "hours": 1.5
+   "hours": 1.5,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "partisan",
@@ -6210,7 +6426,11 @@
    "color": "#c8323a",
    "desc": "WarTech duellist: a needle cabin between two charged tines that reach forward as they load, and four burners.",
    "value": 52000,
-   "hours": 1.9
+   "hours": 1.9,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "broadsword",
@@ -6247,7 +6467,11 @@
    "color": "#c8323a",
    "desc": "WarTech fleet interceptor. The wings swing back as it runs, and it runs a long way from home.",
    "value": 240000,
-   "hours": 4.4
+   "hours": 4.4,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "cataphract",
@@ -6286,7 +6510,11 @@
    "color": "#c8323a",
    "desc": "WarTech gunship with two lift fans, a chin gun and room for a boarding party.",
    "value": 165000,
-   "hours": 3.8
+   "hours": 3.8,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "warhammer",
@@ -6325,7 +6553,11 @@
    "color": "#c8323a",
    "desc": "WarTech heavy bomber: eight engines, two bays of bombs and wings like barn doors.",
    "value": 520000,
-   "hours": 8.8
+   "hours": 8.8,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "bombard",
@@ -6363,7 +6595,11 @@
    "color": "#c8323a",
    "desc": "WarTech missile ship: six tubes on its back, each with a warhead the size of a Sparrow.",
    "value": 460000,
-   "hours": 8.6
+   "hours": 8.6,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "poleaxe",
@@ -6401,7 +6637,11 @@
    "color": "#c8323a",
    "desc": "WarTech assault bomber: a hammerhead of launch cells driven by three bare reactors that spin faster the harder it burns.",
    "value": 780000,
-   "hours": 9.6
+   "hours": 9.6,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "culverin",
@@ -6439,7 +6679,11 @@
    "color": "#c8323a",
    "desc": "WarTech siege ship: one coil gun as long as the hull, six spinning coils, and a ship hung on it wherever it would fit.",
    "value": 1080000,
-   "hours": 10.4
+   "hours": 10.4,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "halyard",
@@ -6475,7 +6719,12 @@
    "color": "#d8b25a",
    "desc": "Corvane courier built round a catapult: the sled runs out between the prongs and throws a drone ahead of the ship.",
    "value": 30000,
-   "hours": 1.4
+   "hours": 1.4,
+   "paths": [
+    "hauling",
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "castellan",
@@ -6513,7 +6762,12 @@
    "color": "#d8b25a",
    "desc": "Corvane escort with a ring of guns round its dome. The ring turns until one faces the trouble, and that one fires.",
    "value": 160000,
-   "hours": 3.8
+   "hours": 3.8,
+   "paths": [
+    "gunnery",
+    "exploration",
+    "command"
+   ]
   },
   {
    "key": "consul",
@@ -6549,7 +6803,12 @@
    "color": "#d8b25a",
    "desc": "Corvane command gunship. Its tail of gold vanes opens to listen or to charge, and closes when it has somewhere to be.",
    "value": 235000,
-   "hours": 4.3
+   "hours": 4.3,
+   "paths": [
+    "gunnery",
+    "exploration",
+    "command"
+   ]
   },
   {
    "key": "chamberlain",
@@ -6584,7 +6843,12 @@
    "color": "#d8b25a",
    "desc": "Corvane drone hospital: an open dock in its lap and two long arms to bring the patients in.",
    "value": 120000,
-   "hours": 3.5
+   "hours": 3.5,
+   "paths": [
+    "command",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "seneschal",
@@ -6623,7 +6887,12 @@
    "color": "#d8b25a",
    "desc": "Corvane light carrier: a revolver the size of a house turns a fresh drone into the launch trough each time one leaves.",
    "value": 620000,
-   "hours": 9.1
+   "hours": 9.1,
+   "paths": [
+    "command",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "palatine",
@@ -6662,7 +6931,12 @@
    "color": "#d8b25a",
    "desc": "Corvane battlecruiser: a halo of guns turns round the citadel and answers whoever is nearest, one battery at a time.",
    "value": 1100000,
-   "hours": 10.5
+   "hours": 10.5,
+   "paths": [
+    "gunnery",
+    "command",
+    "exploration"
+   ]
   },
   {
    "key": "petrel",
@@ -6698,7 +6972,11 @@
    "color": "#7fe6ff",
    "desc": "Helix long-range scout. The wings gather sunlight at a cruise and sweep back out of the way when you boost.",
    "value": 24000,
-   "hours": 1.3
+   "hours": 1.3,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "tern",
@@ -6735,7 +7013,11 @@
    "color": "#7fe6ff",
    "desc": "The only ship Helix will admit is a warship. The nose opens, the nose glows, and then it is somebody else's problem.",
    "value": 39000,
-   "hours": 1.6
+   "hours": 1.6,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "heron",
@@ -6771,7 +7053,11 @@
    "color": "#7fe6ff",
    "desc": "Helix surveyor on a long neck. The dish opens like a flower and hears a rock turn over three belts away.",
    "value": 150000,
-   "hours": 3.7
+   "hours": 3.7,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "albatross",
@@ -6808,7 +7094,12 @@
    "color": "#7fe6ff",
    "desc": "Helix explorer for journeys counted in years. The crew live in the wheel, where soup stays in the bowl.",
    "value": 560000,
-   "hours": 8.9
+   "hours": 8.9,
+   "paths": [
+    "exploration",
+    "hauling",
+    "command"
+   ]
   },
   {
    "key": "condor",
@@ -6844,7 +7135,12 @@
    "color": "#7fe6ff",
    "desc": "Helix observatory: two hulls holding up one very good telescope. It looks at whatever you look at, only better.",
    "value": 600000,
-   "hours": 9.0
+   "hours": 9.0,
+   "paths": [
+    "exploration",
+    "command",
+    "gunnery"
+   ]
   },
   {
    "key": "badger",
@@ -6881,7 +7177,12 @@
    "color": "#f2c230",
    "desc": "Optimus miner with the laser for a nose. Six beams turn together, meet at one point, and the rock is at that point.",
    "value": 26000,
-   "hours": 1.4
+   "hours": 1.4,
+   "paths": [
+    "extraction",
+    "hunting",
+    "hauling"
+   ]
   },
   {
    "key": "quarryman",
@@ -6918,7 +7219,12 @@
    "color": "#f2c230",
    "desc": "Optimus stone cutter with a laser in each arm. It takes rock home in slices.",
    "value": 145000,
-   "hours": 3.7
+   "hours": 3.7,
+   "paths": [
+    "extraction",
+    "hunting",
+    "hauling"
+   ]
   },
   {
    "key": "mattock",
@@ -6955,7 +7261,12 @@
    "color": "#f2c230",
    "desc": "Optimus war miner: a laser lance between two armoured cheeks. Built for rock, and nobody has told it about hulls.",
    "value": 190000,
-   "hours": 4.0
+   "hours": 4.0,
+   "paths": [
+    "gunnery",
+    "extraction",
+    "hunting"
+   ]
   },
   {
    "key": "dragline",
@@ -6995,7 +7306,12 @@
    "color": "#f2c230",
    "desc": "Optimus open-cast digger. The wheel digs, the belt carries, the hopper fills, and the crew argue about the radio.",
    "value": 420000,
-   "hours": 8.5
+   "hours": 8.5,
+   "paths": [
+    "extraction",
+    "hunting",
+    "hauling"
+   ]
   },
   {
    "key": "cauldron",
@@ -7032,7 +7348,12 @@
    "color": "#f2c230",
    "desc": "Optimus smelter: fire down the sides and a crucible in the middle that turns its heat on the rock. Do not brake hard.",
    "value": 540000,
-   "hours": 8.8
+   "hours": 8.8,
+   "paths": [
+    "extraction",
+    "hunting",
+    "hauling"
+   ]
   },
   {
    "key": "derrick",
@@ -7072,7 +7393,12 @@
    "color": "#f2c230",
    "desc": "Optimus drill rig. It takes hold of an asteroid with both arms and does not let go until the middle is gone.",
    "value": 1000000,
-   "hours": 22.8
+   "hours": 22.8,
+   "paths": [
+    "extraction",
+    "hunting",
+    "command"
+   ]
   },
   {
    "key": "kingfisher",
@@ -7109,7 +7435,12 @@
    "color": "#7fe6ff",
    "desc": "Helix rescue ship. A stretcher pod slides out of its side to meet a lifepod, and slides back in twice as fast.",
    "value": 130000,
-   "hours": 3.5
+   "hours": 3.5,
+   "paths": [
+    "exploration",
+    "gunnery",
+    "command"
+   ]
   },
   {
    "key": "drover",
@@ -7144,7 +7475,12 @@
    "color": "#7fc268",
    "desc": "Atlas courier with six canisters on a turning drum. The one you want is always the sixth.",
    "value": 21000,
-   "hours": 1.2
+   "hours": 1.2,
+   "paths": [
+    "hauling",
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "bullock",
@@ -7179,7 +7515,12 @@
    "color": "#7fc268",
    "desc": "Atlas tug: two engines, one reel of cable and nothing to prove. It pulls things far bigger than itself.",
    "value": 98000,
-   "hours": 3.3
+   "hours": 3.3,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "percheron",
@@ -7217,7 +7558,12 @@
    "color": "#7fc268",
    "desc": "Atlas freighter that got tired of pirates. The cargo lids slide back, and it isn't cargo.",
    "value": 205000,
-   "hours": 4.1
+   "hours": 4.1,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "dray",
@@ -7255,7 +7601,12 @@
    "color": "#7fc268",
    "desc": "Atlas flatbed. The whole back is cargo, and a crane rolls up and down it so nobody has to.",
    "value": 330000,
-   "hours": 8.2
+   "hours": 8.2,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "teamster",
@@ -7291,7 +7642,12 @@
    "color": "#7fc268",
    "desc": "Atlas tractor with two wagons on behind. They follow it round every corner, a moment late.",
    "value": 420000,
-   "hours": 8.5
+   "hours": 8.5,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "clydesdale",
@@ -7329,7 +7685,12 @@
    "color": "#7fc268",
    "desc": "Atlas heavy lifter: eight tanks the size of houses, held on by arms the size of ships.",
    "value": 920000,
-   "hours": 21.9
+   "hours": 21.9,
+   "paths": [
+    "hauling",
+    "command",
+    "gunnery"
+   ]
   },
   {
    "key": "limpet",
@@ -7365,7 +7726,12 @@
    "color": "#2fc3ae",
    "desc": "Tidewright wrecker: a domed shell with a ring of cutters running round the rim. It settles on a wreck and leaves a smaller one.",
    "value": 29000,
-   "hours": 1.4
+   "hours": 1.4,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "cuttle",
@@ -7400,7 +7766,12 @@
    "color": "#2fc3ae",
    "desc": "Tidewright courier that swims. The fins ripple when it moves, and nobody at the yard will say what they do.",
    "value": 26000,
-   "hours": 1.4
+   "hours": 1.4,
+   "paths": [
+    "hauling",
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "trawler",
@@ -7437,7 +7808,12 @@
    "color": "#2fc3ae",
    "desc": "Tidewright salvager. Two booms swing out with a magnet on each, and the hold fills itself.",
    "value": 125000,
-   "hours": 3.5
+   "hours": 3.5,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "floe",
@@ -7477,7 +7853,11 @@
    "color": "#2fc3ae",
    "desc": "Tidewright icebreaker built round one harpoon gun. The gun kicks back half its own length every time.",
    "value": 215000,
-   "hours": 4.2
+   "hours": 4.2,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "dredger",
@@ -7517,7 +7897,12 @@
    "color": "#2fc3ae",
    "desc": "Tidewright shipbreaker: two hulls, a bin between them, and a crane that turns its claw to whatever is left.",
    "value": 460000,
-   "hours": 8.6
+   "hours": 8.6,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "capstan",
@@ -7556,7 +7941,12 @@
    "color": "#2fc3ae",
    "desc": "Tidewright tug: a horseshoe of hull round one enormous winch. If it can be pulled, it has been.",
    "value": 520000,
-   "hours": 8.8
+   "hours": 8.8,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "mistral",
@@ -7592,7 +7982,11 @@
    "color": "#d8464f",
    "desc": "Halcyon racer with a folded fan on each shoulder. Open the throttle and both spread wide, mostly for the photographs.",
    "value": 36000,
-   "hours": 1.6
+   "hours": 1.6,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "aurelia",
@@ -7628,7 +8022,11 @@
    "color": "#d8464f",
    "desc": "Halcyon cruiser shaped like something from a deep sea: a lit glass bell, and four long ribbons that taste the space behind it.",
    "value": 215000,
-   "hours": 4.2
+   "hours": 4.2,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "cantor",
@@ -7665,7 +8063,12 @@
    "color": "#8a5cc8",
    "desc": "An Oruun courier built like a tuning fork: two long tines either side of the pilot, humming one note between them. Never sold.",
    "value": 36000,
-   "hours": 1.6
+   "hours": 1.6,
+   "paths": [
+    "exploration",
+    "hauling",
+    "gunnery"
+   ]
   },
   {
    "key": "chorale",
@@ -7702,7 +8105,11 @@
    "color": "#8a5cc8",
    "desc": "An Oruun ship that carries freight and keeps its neighbours safe: a great ring round a slim hull, and a strong shield. Never sold.",
    "value": 175000,
-   "hours": 3.9
+   "hours": 3.9,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "samara",
@@ -7739,7 +8146,11 @@
    "color": "#2f6b47",
    "desc": "A Thessil scout named for a winged seed: a round dark green hull in one smooth crescent of a wing, edged in copper. Never sold.",
    "value": 34000,
-   "hours": 1.5
+   "hours": 1.5,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "arbour",
@@ -7776,7 +8187,12 @@
    "color": "#2f6b47",
    "desc": "A Thessil freighter that carries its own weather: a long dark green hull with a garden under glass between two cargo bays. Never sold.",
    "value": 165000,
-   "hours": 3.8
+   "hours": 3.8,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "merlin",
@@ -7813,7 +8229,11 @@
    "color": "#9a6cff",
    "desc": "Umbra duellist drawn in one line from nose to wing tip. Two M guns, no patience, and gone before the echo.",
    "value": 55000,
-   "hours": 2.0
+   "hours": 2.0,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "goshawk",
@@ -7852,7 +8272,11 @@
    "color": "#9a6cff",
    "desc": "Umbra's black diamond with claws: two L guns on its faces and a turret that stays under the floor until it is wanted.",
    "value": 290000,
-   "hours": 4.8
+   "hours": 4.8,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "gyrfalcon",
@@ -7891,7 +8315,11 @@
    "color": "#9a6cff",
    "desc": "The largest ship Umbra will not confirm. Four L guns, eight flush hatches and a hold of silence.",
    "value": 1400000,
-   "hours": 27.2
+   "hours": 27.2,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "buckler",
@@ -7927,7 +8355,11 @@
    "color": "#c8323a",
    "desc": "WarTech shield fighter with a point at the front and an emitter two sizes too big behind the seat. It goes in first.",
    "value": 50000,
-   "hours": 1.9
+   "hours": 1.9,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "mace",
@@ -7965,7 +8397,11 @@
    "color": "#c8323a",
    "desc": "WarTech brawler: four M guns, forward wings and a bow made to be the first thing anyone meets.",
    "value": 255000,
-   "hours": 4.5
+   "hours": 4.5,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "claymore",
@@ -8006,7 +8442,11 @@
    "color": "#c8323a",
    "desc": "WarTech battleship shaped like the thing it is named after: a long blade, two XL guns and a bridge where the hand would go.",
    "value": 1350000,
-   "hours": 26.7
+   "hours": 26.7,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "margrave",
@@ -8046,7 +8486,12 @@
    "color": "#d8b25a",
    "desc": "Corvane dreadnought: a dagger of stacked decks built round one gun as long as most ships. Four turrets see to everything the gun is not pointed at.",
    "value": 1650000,
-   "hours": 30.0
+   "hours": 30.0,
+   "paths": [
+    "gunnery",
+    "command",
+    "exploration"
+   ]
   },
   {
    "key": "turbot",
@@ -8085,7 +8530,12 @@
    "color": "#2fc3ae",
    "desc": "Tidewright runabout with too much engine: a flat round hull, two stubby prongs, a cockpit hung out on the side and a hold the paperwork leaves out.",
    "value": 185000,
-   "hours": 4.0
+   "hours": 4.0,
+   "paths": [
+    "hauling",
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "scythe",
@@ -8122,7 +8572,11 @@
    "color": "#d8d2c0",
    "desc": "A black raider with bone on every edge and two lit eyes over a beak. Umbra says WarTech built it. WarTech says Umbra did. Both will sell you one.",
    "value": 225000,
-   "hours": 4.3
+   "hours": 4.3,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "sirocco",
@@ -8158,7 +8612,11 @@
    "color": "#d8464f",
    "desc": "Halcyon racer drawn as one crescent of crimson wing round a slim ivory hull. It wins often, and is late to the prize giving on purpose.",
    "value": 42000,
-   "hours": 1.7
+   "hours": 1.7,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "katar",
@@ -8194,7 +8652,11 @@
    "color": "#c8323a",
    "desc": "WarTech strike fighter, shut like a fist until somebody shoots. Then both wings slide out on their rails and let the heat go.",
    "value": 51000,
-   "hours": 1.9
+   "hours": 1.9,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "glaive",
@@ -8232,7 +8694,11 @@
    "color": "#c8323a",
    "desc": "WarTech dogfighter with two blades a side stacked on one great pivot. In a fight they scissor apart, a gun on the end of each.",
    "value": 52000,
-   "hours": 1.9
+   "hours": 1.9,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "cruiser",
@@ -8307,6 +8773,12 @@
      "spd": 0.95,
      "thrust": 0.9
     }
+   ],
+   "paths": [
+    "extraction",
+    "hunting",
+    "gunnery",
+    "exploration"
    ]
   }
  ],
@@ -10660,9 +11132,9 @@
    "name": "Extraction",
    "desc": "Manual mining",
    "ranks": [
-    "+15% weapon damage",
-    "-20% weapon heat",
-    "+25% weapon damage, beams crit"
+    "+15% mining damage",
+    "-20% mining heat",
+    "+44% mining damage"
    ]
   },
   {
@@ -10672,7 +11144,7 @@
    "ranks": [
     "+20% cargo",
     "Cargo weighs 30% less",
-    "+40% cargo, instant docking"
+    "+40% cargo"
    ]
   },
   {
@@ -10692,7 +11164,17 @@
    "ranks": [
     "+15% rare finds",
     "Rare ore shows on minimap",
-    "+35% rare finds, rarer veins"
+    "+35% rare finds"
+   ]
+  },
+  {
+   "key": "gunnery",
+   "name": "Gunnery",
+   "desc": "Fighting",
+   "ranks": [
+    "+10% gun damage",
+    "Shields recharge 25% faster",
+    "+20% gun damage, +15% shields"
    ]
   },
   {
@@ -10702,7 +11184,7 @@
    "ranks": [
     "+10% top speed",
     "+20% thrust, -30% engine energy",
-    "+20% top speed, afterburner free"
+    "+32% top speed, afterburner free"
    ]
   }
  ],

@@ -813,7 +813,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 
 - plans
 - goals
-- progress
+- progress (finds, achievements, ship mastery: how every career earns it and the paths)
 - feats
 - codex
 - guided_start → `guided` (the tutorial: base tour, first job, station shops, the lesson on your firing range) + first_job (its five easy jobs, a ship part for each) + guide_bot → `guided.bot` (Glim, who leads you)

@@ -764,6 +764,7 @@ func _ready():
 	industry.animate = not smoke
 	economy = Economy.new(self)
 	progress = Progress.new(self)
+	progress.connect_bus()
 	plans = Plans.new(self)
 	goals = Goals.new(self)
 	saver = Saver.new(self)
