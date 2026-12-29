@@ -396,13 +396,16 @@ func _live(q: Dictionary, dt: float):
 				q.t = 0.9 if str(q.st) == "cry" else 0.7
 				b._sound("brood_call" if str(q.st) == "cry" else "brood_hiss", q.p, 0.0 if str(q.st) == "cry" else -8.0)
 			elif float(q.t) <= 0.0:
-				if q.p.distance_to(q.to) < 12.0 or float(q.t) < -12.0:
+				if q.p.distance_to(q.to) < 12.0 or float(q.t) < (-12.0 if not q.has("far") else -90.0):
 					q.load = str(q.k) == "worker" and (q.to as Vector2) == q.a      # full one way, empty the other
 					q.to = q.b if (q.to as Vector2) == q.a else q.a
 					q.t = rng.randf_range(1.6, 3.4)
 				else:
 					var to: Vector2 = q.to
-					s.walk_to(q, to, 30.0 if q.load else 40.0, dt)
+					if q.has("far"):         # right across a nest (stations/nest_life.gd)
+						s.walk_path(q, to, 34.0 if q.load else 46.0, dt)
+					else:
+						s.walk_to(q, to, 30.0 if q.load else 40.0, dt)
 					q.to = to
 		"cry":
 			q.face = s.turn(float(q.face), ((s.player.p as Vector2) - q.p).angle(), dt)
@@ -456,6 +459,8 @@ static func person_frame(q: Dictionary) -> String:
 	match str(q.st):
 		"cry":
 			return "_a"
+		"still":                         # the heart that kept them going has stopped
+			return "_down"
 		"cower":
 			return "" if str(q.k) == "tender" else "_p%d" % (int(float(q.t) * 6.0) % 2)
 		"dig":

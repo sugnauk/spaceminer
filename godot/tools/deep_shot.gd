@@ -10,7 +10,9 @@ extends SceneTree
 ##   watch      in the watch post's light  dark    after the lights lever
 ##   cool       a channel gone solid       steam   a room full of steam
 ##   tank       a red tank going up        tip     the crucible pouring
-##   boss       by whoever is in charge
+##   boss       by whoever is in charge  cells   a wing from a way off
+##   nook:<kind>  people at their cards, cots, fire ...   worker, worker2  who doesn't fight
+##   kworker, tender  the nest's own
 ##   nest: door, shut, eggs, hatch, surge, open (the heart), awake, dying, carry
 ## "bench" prints what a frame costs the game.
 const HOLD := 34
@@ -135,7 +137,21 @@ func _set_up(spot: String):
 		sc.aim = Vector2(0.3, -1).normalized()
 		since = HOLD - 16
 		return
+	if sc.life != null:
+		sc.life.blind = spot != "alarm"
+		if spot.begins_with("nook:"):
+			for n in sc.life.nooks:
+				if str(n.k) == spot.substr(5) and (n.seats as Array).any(func(q): return q.who != null):
+					_go(n.p + Vector2(60, 74), n.p)
+					return
+			print("no such nook: ", sc.life.nooks.map(func(n): return n.k))
+		var l: Array = sc.brood.kin.people.filter(func(q): return str(q.k) == spot.trim_prefix("k")) if spot in ["kworker", "tender"] else sc.life.workers.slice(1) if spot == "worker2" else sc.life.workers if spot == "worker" else []
+		if not l.is_empty():
+			_go(l[0].p + (Vector2(70, 70) if not spot in ["kworker", "tender"] else Vector2(90, 110)), l[0].p)
+			return
 	match spot:
+		"cells":
+			_go(sc.wings[1].path[2] + Vector2(0, 10))
 		"all":
 			sc.overview = 0.15 if a[1] == "refinery" and not sc.second() else (0.115 if a[1] == "refinery" else 0.125)
 			sc.cam = Vector2(sc.mw, sc.mh) * sc.T * 0.5

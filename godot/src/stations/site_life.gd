@@ -63,6 +63,8 @@ var called := {}
 
 static func make(s):
 	var m: Dictionary = s.mission
+	if s.has_method("make_life"):    # the big places in space have their own (deep_life.gd)
+		return s.make_life()
 	if str(s.get_script().resource_path) != "res://src/stations/derelict.gd" or s.enemies.is_empty() and str(m.get("type", "")) != "defend" or s.ship_mode or s.plan.is_empty() or m.has("deck") or m.has("warbase") or m.has("tutorial") or m.has("item"):
 		return null
 	if str(m.get("type", "")) == "defend":
@@ -75,6 +77,9 @@ static func make(s):
 
 func _init(scene, seed_: int):
 	super(scene, seed_)
+	_begin()
+
+func _begin():
 	theme = s.site_theme()
 	watch = str(s.mission.get("watch", ["late", "supper", "idle"][rng.randi() % 3]))
 	roam = ROAM

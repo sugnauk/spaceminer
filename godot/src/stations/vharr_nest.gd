@@ -24,6 +24,8 @@ extends "res://src/stations/deep_site.gd"
 ##   dying    with the heart gone the doors hang slack, the lights go out from
 ##            the heart outwards, and after DYE_T seconds acid comes up
 ##
+## Who goes about their work in it: nest_life.gd.
+##
 ## The shape is a field (f()): so many tiles inside the wall, less than nothing
 ## outside it. Feet, eyes and walls all ask it, so nothing here follows the
 ## tiles. There are two maps (m.map): the long nest (ROOMS) and the shell, wound
@@ -188,6 +190,10 @@ var cuts := 0
 var carry := {}                  # the egg on your back: {stir}
 var lost_eggs := 0
 var woke := false
+
+## The Larder and what else is built on this have people of their own.
+func make_life():
+	return load("res://src/stations/nest_life.gd").new(self, int(mission.seed) ^ 0x51fa) if str(get_script().resource_path) == "res://src/stations/vharr_nest.gd" else null
 
 func theme_name() -> String:
 	return "nest"
@@ -490,7 +496,7 @@ func _step_doors(dt: float):
 		var want := 0.0 if open else 1.0
 		if stopped:
 			want = 0.0
-		elif not open and enemies.any(func(e): return not e.dead and not e.get("asleep", false) and not e.has("heart") and (e.p as Vector2).distance_to(d.p) < 44.0):
+		elif not open and enemies.any(func(e): return not e.dead and not e.get("asleep", false) and not e.has("heart") and (e.p as Vector2).distance_to(d.p) < 44.0) or not open and life != null and life.at_door(d.p):
 			want = 0.0                       # it knows its own
 		var was: float = d.k
 		d.k = move_toward(was, want, dt / (0.42 if want < was else 0.75))
@@ -1322,6 +1328,15 @@ func gen_cargo():
 			if c.gone:
 				covers.pop_back()
 			c.p = l[0]
+
+## Nobody is posted in the acid: burnt at once, they had the whole nest up.
+func _in_place(i: int) -> Vector2:
+	var p := super(i)
+	for k in range(30):
+		if not pool_at(p, 1.3):
+			break
+		p = super(i)
+	return p
 
 func _people():
 	var tier := tier_n()
