@@ -1039,14 +1039,14 @@ func quick_entries() -> Array:
 	# shops stage 3: on foot, eat from your pouch (pads have no button for it)
 	var mn = g.scenes.mode_node if g.scenes != null and g.scenes.in_mode() else null
 	if mn != null and is_instance_valid(mn) and mn.has_method("eat_food"):
-		out.append(["Eat or drink from your pouch", func(): mn.eat_food(), "eat", "flight", false])
+		out.append(["Eat or drink from your pouch", func(): _foot("eat_food"), "eat", "flight", false])
 		var bo = g.boosts
 		if bo.ready_stim() != "":
-			out.append(["Take a stim: " + str(bo.ITEMS[bo.ready_stim()].name), func(): mn.stim(), "stim", "flight", false])
+			out.append(["Take a stim: " + str(bo.ITEMS[bo.ready_stim()].name), func(): _foot("stim"), "stim", "flight", false])
 		if bo.count("cell") > 0:
-			out.append(["Use a shield cell", func(): mn.shield_cell(), "shield_cell", "flight", false])
+			out.append(["Use a shield cell", func(): _foot("shield_cell"), "shield_cell", "flight", false])
 		if bo.NADES.any(func(k): return k != "frag" and bo.count(k) > 0):
-			out.append(["Grenade: " + bo.nade_name(bo.nade()), func(): mn.nade_next(), "nade_next", "ship", true])
+			out.append(["Grenade: " + bo.nade_name(bo.nade()), func(): _foot("nade_next"), "nade_next", "ship", true])
 	var sp = g.damage.spread
 	if sp.can() != "":
 		out.append(["Vent the ship" if sp.can() == "vent" else "Shut the reactor down", func(): g.do_action("damage_control"), "damage_control", "alarm", false])
@@ -1056,7 +1056,7 @@ func quick_entries() -> Array:
 			g.do_action("eject"), "eject", "alarm", false])
 	var node = g.exchange.node if g.exchange != null else null
 	if node != null and node.get("decor_ui") != null and node.decor_ui.can_decorate() and not node.decor_ui.active:
-		out.append(["Decorate", func(): node.decor_ui.enter(), "", "flight", false])
+		out.append(["Decorate", func(): _decorate(), "", "flight", false])
 	# the Wristlink's apps (v0.28: every screen lives there)
 	var keys := {"map": "win_map", "inventory": "win_inventory", "contracts": "win_contracts", "records": "win_codex"}
 	for a in preload("res://src/ui/routes.gd").APPS:
@@ -1068,6 +1068,17 @@ func quick_entries() -> Array:
 	out.append(["Settings", func(): g.ui.open("settings"), "", "apps", false])
 	out.append(["Pause the game" if not g.paused else "Resume the game", func(): g.do_action("pause"), "pause", "apps", false])
 	return out
+
+## A command of the scene you are in now: the console can outlast the one it was opened in.
+func _foot(what: String):
+	var mn = g.scenes.mode_node if g.scenes.in_mode() else null
+	if is_instance_valid(mn) and mn.has_method(what):
+		mn.call(what)
+
+func _decorate():
+	var node = g.exchange.node
+	if node != null and node.get("decor_ui") != null and node.decor_ui.can_decorate():
+		node.decor_ui.enter()
 
 const QUICK_SECTIONS := [["alarm", "DAMAGE CONTROL"], ["ship", "SHIP SETTINGS"], ["flight", "FLIGHT"], ["apps", "APPS AND GAME"]]
 

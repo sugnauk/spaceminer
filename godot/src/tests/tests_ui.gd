@@ -224,6 +224,16 @@ func test_page_stage():
 		ok(two[0].items.size() + two[1].items.size() > 0, "%s shows models" % p)
 		if p == "ships":
 			ok(two[0].items.size() == range(g.db.data.HULLS.size()).filter(func(i): return g.purchases.listed(i)).size(), "every ship on the market has its model")
+	# a long page may open with its first cards and get the rest later, in order
+	g.ui.later(g.ui.body, func(): return Label.new())
+	ok(g.ui.late.is_empty(), "cards go on at once in the tests")
+	g.ui.room = 1
+	for i in range(3):
+		g.ui.later(g.ui.body, func(): return g.ui.lbl(str(i)))
+	ok(g.ui.late.size() == 2 and g.ui.late[0][1].call().text == "1", "the first card at once, two wait in order")
+	g.ui.room = g.ui.WHOLE
+	g.ui.refresh()
+	ok(g.ui.late.is_empty(), "a page built again drops what was waiting")
 	# ships in different paint keep their own colours side by side
 	g.S.hull_owned = [0, 1]
 	g.S.paint = {"0": "warcrimson", "1": "glacier"}

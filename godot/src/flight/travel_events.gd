@@ -325,7 +325,7 @@ func on_job(wi: int) -> bool:
 func busy() -> bool:
 	if g.pilot.engaged() or g.lightspeed.busy():
 		return true
-	return str(ev.kind) != "ambush" and on_job(int(ev.wi))
+	return not ev.is_empty() and str(ev.kind) != "ambush" and on_job(int(ev.wi))
 
 func _on_destroyed(info: Dictionary):
 	if str(info.get("who", "")) == "player" and not ev.is_empty():

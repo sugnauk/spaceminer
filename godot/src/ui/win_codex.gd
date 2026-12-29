@@ -228,7 +228,7 @@ func build_achievements(parent: Container, width: float):
 	var order: Array = shown.filter(func(a): return fe.unlocked(str(a.key))) + shown.filter(func(a): return not fe.unlocked(str(a.key)))
 	fe.cache.clear()
 	for a in order:
-		grid.add_child(card(a))
+		ui.later(grid, func(): return card(a))
 
 func card(a: Dictionary) -> PanelContainer:
 	var fe = g.codex.feats

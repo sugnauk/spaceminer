@@ -334,6 +334,8 @@ func test_finds():
 	g.S.loadout.locker = {}
 
 func test_odd_jobs():
+	g.travel_events.ev = {}
+	ok(not g.travel_events.busy(), "with nothing on its way, pirates are free to hear you cut one")
 	var kinds := {}
 	for i in range(80):
 		var o := {"kind": "extract", "tier": 2, "id": 900 + i}

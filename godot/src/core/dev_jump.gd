@@ -273,6 +273,10 @@ func _foot(in_space: bool, type: String, tier: int) -> Dictionary:
 	var want := type.get_slice("/", 1) if "/" in type else ""
 	type = type.get_slice("/", 0)
 	var Plans = load("res://src/planets/wild_plans.gd")
+	if type == "store":                # only at a station with a storage deck to rob
+		var at: Array = [int(g.S.current)] + range(g.db.systems.size()).map(func(si): return g.universe.station_planet(si))
+		at = at.filter(func(wi): return wi >= 0 and not g.exchange.spots(wi).is_empty() and g.sraid.here(wi))
+		return {} if at.is_empty() else g.sraid.offer_at(at[0], randi())
 	if in_space:
 		return g.ground.make_offer(not bool(g.ground.TYPES[type].legal), type)
 	var kinds: Array = ["city"] if _city(type) else g.ground.SURFACE_TYPES[type].kinds

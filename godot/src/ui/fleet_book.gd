@@ -73,7 +73,7 @@ func _row(body: VBoxContainer, m: String):
 	var gr := Page.grid(ui, 150.0, 8)
 	body.add_child(gr)
 	for i in ids:
-		gr.add_child(_tile(i, Page.cell_w(gr), col))
+		ui.later(gr, func(): return _tile(i, Page.cell_w(gr), col))
 
 func _tile(i: int, w: float, col: Color) -> Control:
 	var hb = g.harbour

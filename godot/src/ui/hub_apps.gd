@@ -591,7 +591,7 @@ func build_ships(body: VBoxContainer):
 			var h: Dictionary = g.db.hull(i)
 			var own: bool = g.S.hull_owned.has(i)
 			var cls := str(h.get("cls", "S")).to_upper()
-			gr.add_child(_ship_tile(i, Page.cell_w(gr), {"tag": "OWNED" if own else g.laurels.tag(i) if g.laurels.earned_only(i) else "₢" + g.fmt(g.purchases.hull_cost(i)), "tag_col": Style.GOOD if own else Style.GOLD,
+			ui.later(gr, func(): return _ship_tile(i, Page.cell_w(gr), {"tag": "OWNED" if own else g.laurels.tag(i) if g.laurels.earned_only(i) else "₢" + g.fmt(g.purchases.hull_cost(i)), "tag_col": Style.GOOD if own else Style.GOLD,
 				"sub": str(h.get("role", "")) if own or not h.has("earned") else str(h.earned), "tip": str(h.get("desc", "")) + ("" if own or g.hull_lock(i) == "" else "\n" + g.hull_lock(i)),
 				"chips": [[str(ui.w_ship.CLASS_NAMES.get(cls, cls)).capitalize(), Style.CYAN], ["Cargo %d" % int(h.get("cargo", 10)), Style.DIM], ["Speed %d" % int(200.0 * float(h.get("spd", 1.0))), Style.DIM]]}))
 
@@ -620,7 +620,7 @@ func build_recipes(body: VBoxContainer):
 		var gr := Page.grid(ui, 300.0, 4)
 		body.add_child(gr)
 		for grp in _bp_groups(list):
-			gr.add_child(_bp_card(grp, Page.cell_w(gr)))
+			ui.later(gr, func(): return _bp_card(grp, Page.cell_w(gr)))
 	# v0.79: factory blueprints and retrofits (the old Corp > Plans page)
 	ui.w_industry.build_plans()
 

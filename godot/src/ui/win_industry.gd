@@ -183,7 +183,7 @@ func build_plans():
 				if lk == "":
 					d.acts = [ui.btn("Buy", func(): pl.buy(key), false, "Buy it here.", 8)]
 				d.tip = lk
-			grid.add_child(Page.card(ui, Page.cell_w(grid), d))
+			ui.later(grid, func(): return Page.card(ui, Page.cell_w(grid), d))
 		ui.body.add_child(grid)
 	ui.body.add_child(ui.header("Unique blueprints"))
 	for u in g.db.data.UNIQUE:
