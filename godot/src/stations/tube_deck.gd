@@ -302,8 +302,8 @@ func _square():
 		for x in [r.position.x + 1.5, r.get_center().x - 4.0, r.get_center().x + 4.0, r.end.x - 1.5]:
 			for y in [r.position.y + 1.2, r.end.y - 1.2]:
 				_thing("tree" if x in [r.position.x + 1.5, r.end.x - 1.5] else "bench", at(0, x, y))
-		for i in range(6):
-			_thing("table", at(0, r.position.x + 5.0 + (i % 3) * 7.0, r.position.y + (4.6 if i < 3 else 9.4)))
+		for i in range(15):
+			_thing("table" if i % 4 else ("cart_food" if i % 8 else "stall"), at(0, r.position.x + 4.4 + (i % 5) * 3.9, r.position.y + 3.8 + (i / 5) * 3.3))
 		for x in [r.position.x + 6.0, r.end.x - 6.0]:
 			add_prop("vx_int_dp_festoon", at(0, x, r.get_center().y), HALL_SLOT, 0.0, Vector2.ZERO, 60.0, at(0, 0, r.get_center().y).y + 60.0)
 			lamp(at(0, x, r.get_center().y))
@@ -407,17 +407,28 @@ func _stop(i: int):
 func outline() -> Array:
 	return []
 
+const ROAD := ["planter", "bench", "vend", "planter", "tree", "stall"]
 const GREEN := {"port": "d", "hangar": "a", "exchange": "a", "shops": "c", "food": "b", "sales": "d"}      # station_deck.gd SCATTER
 
 ## Green, seats and stalls on the raised floors between one shop and the next.
 func _scatter():
 	var off: Array = []
+	var tall: Array = []
 	for z in range(Items.ZONES.size()):
 		if zone_open(z):
 			off.append(shop_rect(z).grow(20.0))
+			tall.append(shop_rect(z).grow_individual(40.0, 0.0, 40.0, 170.0))
 			off.append(Rect2(shop_front(z) - Vector2(100, 84), Vector2(200, 168)))
-	for s in plan.spots + plan.get("squares", []).map(func(q): return ["", q[0], q[1], q[2], q[3]]):
+	for s in plan.spots.filter(func(q): return not q[0] in ["market", "trade", "service"]) + plan.get("squares", []).map(func(q): return ["", q[0], q[1], q[2], q[3]]):
 		off.append(Rect2(at(0, s[1], s[2]), Vector2(s[3], s[4]) * T).grow(16.0))
+	var stalls: Array = []
+	for s in plan.spots:
+		var r := Rect2(at(0, s[1], s[2]), Vector2(s[3], s[4]) * T)
+		if s[0] == "trade":           # the ring of screens stays open, and nothing tall before it
+			off.append(Rect2(r.get_center() - Vector2(10.5, 8.8) * T, Vector2(21.0, 17.6) * T))
+			tall.append(r)
+		elif s[0] == "market":
+			stalls.append(r)
 	for i in range(areas.size()):
 		var a: Array = plan.areas[i]
 		var kinds: Array = SCATTER[GREEN[plan.kinds[i]]]
@@ -425,10 +436,17 @@ func _scatter():
 			for x in range(int(a[0]) + 1, int(a[0]) + int(a[2]) - 1):
 				var h := Vary.cell_hash(x, y, 93)
 				var p := at(0, x + 0.5, y + 0.5)
-				if h % 9 != 0 or [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1)].any(func(d): return ch(x + d.x, y + d.y) != letter(i)):
+				var road := ch(x, y) == "="           # the walks round them: fewer things, out of the way of the trains
+				if h % (16 if road else 5) != 0 or [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1)].any(func(d): return ch(x + d.x, y + d.y) != (ch(x, y) if road else letter(i))):
 					continue
-				if not blocked(p, 44.0) and not off.any(func(r): return r.has_point(p)):
-					_thing(str(kinds[(h / 9) % kinds.size()]), p)
+				if blocked(p, 44.0 if road else 32.0) or off.any(func(r): return r.has_point(p)) or road and (on_track(p) or court.has(p)):
+					continue
+				var kind: String = ROAD[(h / 16) % ROAD.size()] if road else str(kinds[(h / 5) % kinds.size()])
+				if not road and stalls.any(func(r): return r.has_point(p)):
+					kind = str(SCATTER.b[(h / 5) % SCATTER.b.size()])
+				if kind == "tree" and tall.any(func(r): return r.has_point(p)):
+					kind = "planter"          # a crown there would hide the shop
+				_thing(kind, p)
 
 ## Light on every floor, and what stands along the walls.
 func _fill():

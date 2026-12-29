@@ -92,7 +92,7 @@ func _lift_hall():
 		for k in [-3.0, 0.0, 3.0]:
 			_watch(cx + s * 21.0 + k, a[1] + 8.2)
 	room._way_sign(_at(cx, a[1] + 6.4))
-	room._way_sign(_at(cx + 7.0, a[1] + 19.6))
+	room._way_sign(_at(cx + (7.0 if a[2] > 80 else 0.0), a[1] + 19.6))
 
 ## Somewhere to wait: seats in rows, tables, green, a screen on the wall.
 func _lounge(r: Rect2):
