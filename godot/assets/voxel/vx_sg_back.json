@@ -1,0 +1,23 @@
+{
+ "name": "vx_sg_back",
+ "voxel": 1.5,
+ "w": 138,
+ "h": 82,
+ "pad": 1,
+ "depth": 82,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -22.5,
+    -7.5
+   ],
+   [
+    22.5,
+    -7.5
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

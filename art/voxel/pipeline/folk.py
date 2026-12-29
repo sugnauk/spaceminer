@@ -65,6 +65,9 @@ CREW = ("pilot", "bomber", "racer", "jacket", "dockhand", "engineer", "overalls"
 _CLAP = ("clap0", "clap1", "cheer", "hup")
 PASTIMES = {"hoodie": ("strum0", "strum1") + _CLAP, "poncho": ("strum0", "strum1", "brush0", "brush1"), "racer": ("ease0", "ease1", "ease2") + _CLAP,
             "bomber": ("ease0", "ease1", "ease2", "photo"), "flannel": _CLAP, "jacket": ("photo", "wave0", "wave1") + _CLAP, "coat": ("brush0", "brush1")}
+# a dart drawn back and thrown (godot/src/arcade/darts.gd WEAR): the regulars who play
+BAR = ("swing0", "swing1")
+PLAYERS = ("dockhand", "flannel", "jacket", "pilot")
 TOWN = ("jacket", "coat", "hoodie", "bomber", "puffer", "flannel", "blazer", "racer", "poncho", "overalls", "kaftan")
 
 # ----------------------------------------------------------------- the jobs
@@ -134,7 +137,7 @@ GROUPS = {
 def poses(job):
     return BASE + CHAT + GROUPS.get(job, ()) + (("rifle",) if job in ARMED else ()) \
         + (MOOD + CRAFT.get(job, ()) if job in KEEPERS else ()) + (CHORES if job in CREW else ()) \
-        + PASTIMES.get(job, ()) + (("bag",) if job in TOWN else ()) + (("torch",) if job == "officer" else ())
+        + (BAR if job in PLAYERS else ()) + PASTIMES.get(job, ()) + (("bag",) if job in TOWN else ()) + (("torch",) if job == "officer" else ())
 
 
 # ----------------------------------------------------------------- garments
@@ -716,7 +719,7 @@ def sleeves(job, pose, hand=None):
             d["arm"](m, f)
         m = S._finish(m, "folk_arm_" + job)
         m = S.mask_body(m, pose, top(job))
-    if pose in F.FOLK_ARMS:                                         # a square fist: seen end on, a rounded one is a plus sign
+    if pose in F.FOLK_ARMS + BAR:                                   # a square fist: seen end on, a rounded one is a plus sign
         mat = hand or (L.SLEEVE[d["look"][0]][4] if "look" in d else d["hand"])
         for l in f.arms:
             put(m, l.band(9.9, 12.4, corner=False), mat)

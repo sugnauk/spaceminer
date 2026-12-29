@@ -2097,6 +2097,8 @@ func draw_room(v):
 		pose = pets.pose()
 	if not seated and everyday.pose(pose) != "":
 		pose = everyday.pose(pose)
+	if games != null and games.pose() != "":
+		pose = games.pose()
 	var pz := floor_z(player.p)
 	if on_stairs(player.p):
 		var k := _stair_k(player.p)

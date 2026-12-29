@@ -753,13 +753,16 @@ The second peaceful people: broad, green, leaves for hair (stage 2 of 4: people,
 
 ### Arcade machines and pool tables
 
-`godot/src/arcade/`, `g.arcade`, save `S.arcade {best, tried, pool: [won, lost]}`. For fun: free, and they pay nothing.
+`godot/src/arcade/`, `g.arcade`, save `S.arcade {best, tried, pool: [won, lost], darts: [won, lost], put}`. For fun: free, and they pay nothing, except darts, which can be for money.
 
 - **A new game**: one file like `swarm.gd` (`NAME, HOW, LAP, SIZE, GUN`, `score, wave, lives, over, heard`, `start(seed)`, `step(dt, stick, fire)`, `demo()` that plays it, `draw(ci)`) and a row in `arcade.gd` `GAMES`; its model in `art/voxel/pipeline/arcade.py`, its lamp colour in `spots.gd` `GLOW`. `heard` names play as `ar_<name>` (`tools/sound_arcade.py`, `audio.gd` `REAL`). Our own names and creatures only, never those of a real game.
 - **On the maps**: `area_map.gd _play()` lists a scene's `games` (`spots.gd on_map()`) and a station's Broadside tables (`corners`) as points of kind `game`, in the list "Games". A new thing to play belongs there too.
 - **Fixed ones**: `spots.gd put()`, for a scene that knows the spot: the row at Gallows Rock (`exchange.gd build_food()`) and an `ar_KIND` piece in `deck_south.gd`.
 - **A new place**: a row in `spots.gd` `AT` (station, `city_`, `outpost_`), few and far between. It finds its own spot by the bar or the lamps; give tiles from the bar's corner if that looks wrong, and look at it with `sign_shot.gd`.
 - `start()` counts the wave up, so make a new instance for each game. Lamp colours on the models are dim on purpose: bright ones wash out to white.
+- **Darts**: `darts.gd Hand` is the throw: the hand sways, holding draws back and closes the ring (`DRAW`, `LOOSE` to `TIGHT`), it stays still for `STILL` seconds, then tires (`TIRE`); letting go lands in the ring and takes the hand's own movement along. Under `TAP` nothing is thrown. Tune those, and `test_darts_hand` says what they do to the aim. Stakes are Broadside's `STAKES` up to the regular's `most`; the money is in `S.arcade.put` until the match ends and comes back if the game was shut. A new board: `"darts"` in `AT`; `WEAR` in `darts_spot.gd` lists the outfits that have throwing arms (`folk.py PLAYERS`).
+- **Shooting galleries**: free, best scores in `S.arcade.best` as `<place>/stall` and `<place>/cans`, `GALLERY` in `arcade.gd` holds their names and `par` (what the made-up locals score). `gallery.gd` works in voxels and has no picture; a target's place follows from the clock alone, only hits are kept (`down`). `surface.gd` has `gaze` and `gaze_see` (the camera while you play) and draws you with `games.look()`: the lent rifle, or your own gun at an outpost, which spends no ammo. A new one: `"stall"` or `"cans"` in `AT` and its sign or fence in `gallery_spot.gd` `LOOK`; planet surfaces only, stations have no `gaze_see`.
+- Games are put down after the crowd has come: `deck_crowd.gd make_way()` moves whoever stood there.
 - Touch goes through `_input` with real finger numbers; both screens are in the group `pad_surface`, which keeps the walking pad off them.
 - Suites can't `await`: the runner doesn't wait for them.
 

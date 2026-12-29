@@ -2,6 +2,18 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.406.0 (2026-12-29)
+
+- Shooting galleries: four cities have a stall with tin ships on chains, a lent rifle, forty seconds and a list of the best scores.
+- At five outposts there are cans on a fence. Twelve shots with your own gun, and a can hit again in the air is worth more.
+
+## v0.405.0 (2026-12-29)
+
+- Darts: eight station bars now have a dartboard and a regular who plays there. Play 201 down to exactly zero, for fun or for money.
+- Move the ring, hold until your hand is steady, let go. Hold too long and your arm tires. Works with mouse, keys, pad and touch.
+- Dartboards are on the maps under Games.
+- People in stations no longer stand in or walk through pool tables and arcade machines.
+
 ## v0.404.0 (2026-12-29)
 
 - Nine giants of space now live somewhere you can find: the Nebula leviathan off Borealis, the Ring eel in the rings of Whiteout, the Storm cloud ray off Quench, the nautilus at the black hole in Eidolon Rift, the Sunwing off Driftbone, the Ship eater off Signal, the Moon drinker off Coldlamp, the Old Ram off Wakefall and the Squatter off Lastshift.

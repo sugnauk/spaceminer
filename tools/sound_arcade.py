@@ -90,13 +90,31 @@ def knock(fs, d, tau, hard):
     return x / np.max(np.abs(x))
 
 
-# the pool table is no machine: these go out as they are
+def rush(d, f0, f1):
+    """Air past a small thing."""
+    n = int(SR * d)
+    x = np.fft.rfft(np.random.default_rng(3).uniform(-1, 1, n))
+    f = np.fft.rfftfreq(n, 1 / SR)
+    x = np.fft.irfft(x * np.exp(-((f - (f0 + f1) / 2) / (f1 - f0)) ** 2), n)
+    return x / np.max(np.abs(x)) * np.sin(np.pi * np.arange(n) / n) ** 2
+
+
+# the pool table and the dartboard are no machines: these go out as they are
 PLAIN = {
     "pl_cue": lambda: knock([(620, 1, 1), (1480, 0.6, 0.6), (240, 0.8, 1.5)], 0.14, 0.014, 0.5),
     "pl_ball": lambda: knock([(2350, 1, 1), (3900, 0.6, 0.7), (1250, 0.35, 1.2)], 0.1, 0.009, 0.6),
     "pl_rail": lambda: knock([(150, 1, 1.4), (330, 0.5, 1), (90, 0.7, 1.6)], 0.2, 0.026, 0.15),
     "pl_pot": lambda: seq((0, knock([(190, 1, 1), (420, 0.5, 0.7)], 0.2, 0.03, 0.4), 0.8), (0.12, knock([(900, 0.7, 1), (260, 1, 1.3)], 0.16, 0.015, 0.4), 0.5),
                           (0.21, knock([(820, 0.7, 1), (230, 1, 1.3)], 0.16, 0.015, 0.3), 0.3)),
+    "dt_hit": lambda: knock([(210, 1, 1), (125, 0.9, 1.3), (560, 0.35, 0.5)], 0.16, 0.017, 0.7),
+    "dt_off": lambda: seq((0, knock([(780, 1, 1), (1900, 0.5, 0.6)], 0.12, 0.012, 0.5), 0.7), (0.17, knock([(2900, 1, 1), (4300, 0.5, 0.8)], 0.1, 0.014, 0.3), 0.35),
+                          (0.27, knock([(2700, 1, 1), (4100, 0.5, 0.8)], 0.1, 0.012, 0.3), 0.2)),
+    "dt_fly": lambda: rush(0.2, 900, 2400),
+    # the shooting galleries: an air rifle's cough, a tin target, a can, pellets going in
+    "sg_shot": lambda: seq((0, knock([(170, 1, 1.2), (95, 0.9, 1.6), (430, 0.4, 0.6)], 0.2, 0.02, 1.0), 0.8), (0, rush(0.16, 600, 3200), 0.45)),
+    "sg_tin": lambda: knock([(1870, 1, 1), (2790, 0.7, 0.8), (4310, 0.45, 0.6), (930, 0.3, 1.3)], 0.5, 0.075, 0.5),
+    "sg_can": lambda: seq((0, knock([(1240, 1, 1), (2210, 0.7, 0.7), (3370, 0.4, 0.5), (610, 0.5, 1.2)], 0.24, 0.026, 0.7), 0.8), (0.09, knock([(1390, 1, 1), (2480, 0.6, 0.7)], 0.12, 0.014, 0.4), 0.25)),
+    "sg_load": lambda: seq((0, knock([(820, 1, 1), (2300, 0.6, 0.6)], 0.09, 0.01, 0.6), 0.5), (0.13, knock([(520, 1, 1.2), (1500, 0.7, 0.7)], 0.13, 0.014, 0.8), 0.8)),
 }
 
 

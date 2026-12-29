@@ -5,6 +5,9 @@ extends RefCounted
 const Arcade := preload("res://src/arcade/arcade.gd")
 const Spots := preload("res://src/arcade/spots.gd")
 const Pool := preload("res://src/arcade/pool.gd")
+const Darts := preload("res://src/arcade/darts.gd")
+const DartsSpot := preload("res://src/arcade/darts_spot.gd")
+const Gallery := preload("res://src/arcade/gallery.gd")
 const DT := 1.0 / 30.0
 
 var t
@@ -17,7 +20,7 @@ func _init(tests):
 	st = preload("res://src/tests/tests_station.gd").new(tests)
 
 func suites() -> Array:
-	return [test_games, test_board, test_pool_rules, test_pool_match, test_touch, test_stations, test_dens, test_cabinets, test_home, test_cities]
+	return [test_games, test_board, test_pool_rules, test_pool_match, test_touch, test_darts_rules, test_darts_hand, test_darts_match, test_gallery_rules, test_gallery, test_stations, test_dens, test_cabinets, test_home, test_cities]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -180,12 +183,261 @@ func test_touch():
 	m.close()
 	g.touch = was
 
+func test_darts_rules():
+	for n in Darts.NUMS:
+		for by in [1, 2, 3]:
+			ok(int(Darts.score(Darts.spot(n, by)).n) == n * by and int(Darts.score(Darts.spot(n, by)).by) == by, "%d times %d is where it should be" % [by, n])
+	ok(Darts.score(Vector2.ZERO).n == 50 and Darts.score(Darts.spot(25)).n == 25 and Darts.score(Vector2(0, 17)).n == 0, "the bull, the ring round it, and nothing outside")
+	ok(Darts.score(Vector2(8, 0.5)).n == 6 and Darts.score(Vector2(-8, 0.5)).n == 11, "six is on the right, eleven on the left")
+	var d := Darts.new()
+	d.start()
+	for i in range(3):
+		d.land(Darts.spot(20, 3))
+	ok(d.left[0] == 21 and d.done(), "180 off, and the turn is over")
+	d.next()
+	d.land(Vector2(0, 17))
+	d.land(Vector2(0, 17))
+	d.land(Vector2(0, 17))
+	d.next()
+	d.land(Darts.spot(20))
+	d.land(Darts.spot(5))
+	ok(d.bust and d.left[0] == 21 and d.done() and d.winner < 0, "too many and the turn counts for nothing")
+	for n in range(1, 202):
+		var a := Darts.aim_for(n)
+		var worth: int = Darts.score(Darts.spot(a[0], a[1])).n
+		if worth > n or worth <= 0:
+			ok(false, "with %d left it tells you to throw %d" % [n, worth])
+	# a poor player and a good one, on their own
+	var took: Array = []
+	for skill in [0.1, 0.85]:
+		var sum := 0
+		var r := RandomNumberGenerator.new()
+		r.seed = 4
+		for k in range(40):
+			var m := Darts.new()
+			m.start()
+			while m.winner < 0 and m.darts[0] < 300:
+				m.land(m.theirs(skill, r))
+				if m.done() and m.winner < 0:
+					m.next()
+					m.next()
+			sum += m.darts[0]
+		took.append(sum / 40.0)
+	ok(took[0] > took[1] * 1.3 and took[0] < 60.0 and took[1] > 9.0, "regulars get there in %.0f to %.0f darts" % took)
+
+func test_darts_hand():
+	var r := RandomNumberGenerator.new()
+	r.seed = 9
+	var miss := func(hold: float) -> float:
+		var sum := 0.0
+		for i in range(300):
+			var h := Darts.Hand.new()
+			h.t = i * 0.37
+			h.rest(Darts.spot(20, 3))
+			h.held = 0.0
+			while h.held < hold:
+				h.step(1.0 / 60.0)
+			sum += h.let_go(r).distance_to(Darts.spot(20, 3))
+		return sum / 300.0
+	var quick: float = miss.call(0.2)
+	var still: float = miss.call(1.1)
+	var late: float = miss.call(3.4)
+	ok(still < 1.1 and quick > still * 2.0 and late > still * 2.0, "a steady throw lands %.1f off, a hasty one %.1f, a late one %.1f" % [still, quick, late])
+	var h := Darts.Hand.new()
+	h.rest(Vector2.ZERO)
+	h.held = 0.0
+	for i in range(60):
+		h.aim.x += 0.3
+		h.step(1.0 / 60.0)
+	ok(h.v.x > 10.0 and h.let_go(r).x > h.aim.x - 1.5, "a hand that moves takes the dart along")
+
+func _until(m, phase: String):
+	for i in range(4000):
+		if m.phase == phase:
+			return
+		m._process(DT)
+
+func test_darts_match():
+	g.S = g.new_state(true)
+	var busy = st._enter("crossroads")
+	for a in busy.games.list:
+		ok(not busy.crowd.npcs.any(func(n): return n.p.distance_to(a.p) < 14.0), "nobody stands in the %s" % a.kind)
+	g.S.credits = 1000.0
+	var room = st._enter("eidolon")
+	var a: Dictionary = room.games.list[0]
+	room.player.p = Spots.stand(a)
+	room.update_near()
+	ok(room.near is Dictionary and is_same(room.near.get("machine"), a), "you are asked to play darts")
+	var stood: Vector2 = room.player.p
+	room.interact()
+	var m = room.modal
+	ok(m != null and m.phase == "ask", "the match is offered")
+	m.set_process(false)
+	m.rng.seed = 3
+	var q := Vector2(5.0, 9.0)
+	room._process(0.0)
+	ok(m.on_board(m.on_screen(q)).distance_to(q) < 0.05, "a point of the screen is a point of the board")
+	ok(m.stakes().max() <= int(a.who.most), "for no more than they would play for")
+	m.stake = 50
+	m.begin()
+	ok(int(g.S.credits) == 950, "what you put in leaves your account")
+	_until(m, "you")
+	ok(m.yours() and (room.player.p as Vector2).distance_to(a.p + DartsSpot.LINE) < 2.0, "you walk up to the line")
+	# a tap throws nothing
+	_down(m, 0, Vector2(300, 300))
+	_lift(m, 0, Vector2(300, 300))
+	ok(m.hand.held < 0.0 and a.fly.is_empty(), "a tap throws nothing")
+	# dragging moves the ring as far as the finger went
+	_down(m, 0, Vector2(300, 300))
+	var was: Vector2 = m.hand.aim
+	var e := InputEventScreenDrag.new()
+	e.index = 0
+	e.position = Vector2(340, 300)
+	e.relative = Vector2(40, 0)
+	m._input(e)
+	ok(m.hand.aim.x > was.x + 0.5 and absf(m.hand.aim.y - was.y) < 0.1, "a drag moves the ring")
+	m.hand.aim = Darts.spot(20, 3)
+	for i in range(33):
+		m._process(DT)
+	ok(m.hand.steady() and m.pose() == "act:swing0:idle", "held, it comes to rest and your arm is back")
+	_lift(m, 0, Vector2(340, 300))
+	ok(not a.fly.is_empty(), "letting go throws")
+	for i in range(20):
+		m._process(DT)
+	ok(a.stuck.size() == 1 and m.game.thrown.size() == 1 and m.game.left[0] < 201, "and it sticks and counts (%s)" % m.game.thrown[0].text)
+	m.game.left[0] = 1
+	m.game.before = 1
+	m.game.thrown = []
+	for i in range(4):
+		if m.phase != "you" or m.game.winner >= 0:
+			break
+		m.hand.rest(Darts.spot(1) + Vector2.ZERO)
+		m._hold(-1)
+		for j in range(33):
+			m._process(DT)
+		m._release()
+		for j in range(20):
+			m._process(DT)
+	_until(m, "over")
+	ok(m.game.winner == 0 and int(g.S.credits) == 1050 and g.arcade.st().darts == [1, 0], "down to nothing wins both stakes (%d)" % g.S.credits)
+	# they can finish one by themselves
+	m.stake = 0
+	m.begin()
+	_until(m, "you")
+	m.game.next()
+	m.game.left[1] = 2
+	m.game.before = 2
+	m._up()
+	for i in range(20000):
+		if m.phase == "over":
+			break
+		if m.phase == "you":
+			m.game.next()
+			m._up()
+		m._process(DT)
+	ok(m.phase == "over" and m.game.winner == 1 and g.arcade.st().darts == [1, 1], "and they can win one")
+	m.stake = 50
+	m.begin()
+	m.close()
+	ok(int(g.S.credits) == 1050 and room.player.p == stood and room.gaze == null, "leaving before a dart is thrown costs nothing, and you stand where you stood")
+	g.arcade.darts_bet(100)
+	g.arcade.darts_back()
+	ok(int(g.S.credits) == 1050, "a match the game was shut on gives your money back")
+	g.exchange._unmount()
+
+## The two shooting galleries on their own: they end, and who aims well does better.
+func test_gallery_rules():
+	var r := RandomNumberGenerator.new()
+	r.seed = 11
+	for id in ["stall", "cans"]:
+		var got := {}
+		for off in [2.0, 9.0]:
+			var sum := 0
+			for n in range(6):
+				var q = Gallery.Stall.new(n) if id == "stall" else Gallery.Cans.new()
+				if id == "cans":
+					q.set_up()
+				var w := 0.0
+				var secs := 0.0
+				while not q.over and secs < 90.0:
+					q.step(DT)
+					secs += DT
+					w += DT
+					if id == "cans" and q.bare():
+						q.set_up()
+					var p: Vector2 = q.best(0.9)
+					if w > 0.45 and q.can_fire() and p != Vector2.INF:
+						w = 0.0
+						q.shoot(p + Vector2(r.randfn(0.0, off), r.randfn(0.0, off)), 0.9, r)
+				ok(q.over and secs < 80.0, "%s: a game ends (%d s)" % [id, secs])
+				sum += q.score
+			got[off] = sum / 6
+		ok(got[2.0] > got[9.0] * 1.4, "%s: good aim pays (%s)" % [id, got])
+		var par: int = g.arcade.board(id, "outpost_redmarch")[-1].score
+		ok(got[2.0] > par, "%s: a good shot gets on the list (%d, the last has %d)" % [id, got[2.0], par])
+	var s := Gallery.Stall.new(3)
+	for n in range(s.MAG):
+		s.gun.ready = 0.0
+		s.shoot(Vector2(0, 500), 0.9, r)
+	ok(not s.can_fire() and s.load_t > 0.0 and s.score == 0, "eight shots and it loads by itself")
+	var c := Gallery.Cans.new()
+	c.set_up(1)
+	c.cans[0].x = 0.0
+	c.shoot(Vector2(0, (c.RAIL + c.MID) * 0.9), 0.9, r)
+	for n in range(20):
+		c.step(DT)
+	c.gun.kick = 0.0
+	c.shoot(c.best(0.9), 0.9, r)
+	ok(c.score == 30 and c.cans[0].hits == 2, "a can hit again in the air is worth twice as much (%d)" % c.score)
+
+## Where they stand: you play one of each and are put on the list.
+func test_gallery():
+	for key in ["city_prime", "outpost_redmarch"]:
+		if g.scenes.in_mode():
+			g.scenes.exit({})
+		g.sites.enter(key, 0, {})
+		var room = g.sites.scene()
+		var a: Dictionary = room.games.list[0]
+		room.player.p = Spots.stand(a) + Vector2(0, 6)
+		var stood: Vector2 = room.player.p
+		room.games.open(room, a)
+		var m = room.modal
+		ok(m != null and a.play == m, "%s: it opens" % key)
+		m.begin()
+		var r := RandomNumberGenerator.new()
+		r.seed = 2
+		for n in range(6000):
+			if m.phase == "over":
+				break
+			m.advance(1.0 / 30.0)
+			if m.phase == "play" and n % 12 == 0 and m.game.best(m.lean()) != Vector2.INF:
+				m.point(m.game.best(m.lean()))
+				m.fire()
+		ok(m.phase == "over" and m.game.score > 0 and int(g.arcade.st().best.get(key + "/" + a.kind, 0)) == m.game.score, "%s: played to the end, %d points kept" % [key, m.game.score])
+		ok(room.player_pose() == "aim" and not room.games.look().is_empty(), "you hold a gun meanwhile")
+		m.close()
+		ok(room.player.p == stood and room.gaze == null and room.games.look().is_empty(), "and are back where you stood")
+	g.scenes.exit({})
+
+func _down(m, i: int, p: Vector2):
+	_finger(m, i, p, true)
+
+func _lift(m, i: int, p: Vector2):
+	_finger(m, i, p, false)
+
+func _finger(m, i: int, p: Vector2, on: bool):
+	var e := InputEventScreenTouch.new()
+	e.index = i
+	e.position = p
+	e.pressed = on
+	m._input(e)
+
 func _spots(room, key: String, what: Callable):
 	var want: Array = Spots.AT[key].map(func(e): return e[0] if e is Array else e)
 	var got: Array = room.games.list.map(func(a): return a.kind)
 	ok(got == want, "%s has its %s (%s)" % [key, want, got])
 	for a in room.games.list:
-		var q: Vector2 = a.p + Vector2(0, 28 if a.kind == "pool" else 22)
+		var q: Vector2 = Spots.stand(a) if a.kind in ["darts", "stall", "cans"] else a.p + Vector2(0, 28 if a.kind == "pool" else 22)
 		ok(what.call(q) and is_same(room.games.near(q), a), "%s: you can stand at the %s" % [key, a.kind])
 	_mapped(key, want.size())
 
