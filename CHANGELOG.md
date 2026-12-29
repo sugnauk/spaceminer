@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.407.0 (2026-12-29)
+
+- Drone racing: sign up on the quay in Meridian for a loop along the river, or in the hangar at Kepler Reach for a tight run between the parked ships.
+- Build your drone from three bodies, four sets of blades and four batteries, and pick its paint and lights.
+- Drift, slipstream and clean gates fill your boost. Three local pilots race you, in three classes.
+- Prizes are a little money, and parts, paints and lights you can only win by racing.
+
 ## v0.406.0 (2026-12-29)
 
 - Shooting galleries: four cities have a stall with tin ships on chains, a lent rifle, forty seconds and a list of the best scores.
