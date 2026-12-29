@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.408.0 (2026-12-29)
+
+- Eight stations now have a fish tank each, stocked with fish from their own worlds, from glassfins at Glacier Drift to cinder eels at Ember Verge. Drop them some food as you pass.
+- The fish tank in your base's armoury is gone.
+- The telescope on your base's observation deck works: look at the other worlds round your star, and the star itself.
+
 ## v0.407.1 (2026-12-29)
 
 - Giant beasts now flatten the plants they fight in: dry grass goes down under the Great worm, sedge under the Stone stingray's wings and falls, and frost flowers and crystals break where a tentacle, a tail or a falling star lands.
