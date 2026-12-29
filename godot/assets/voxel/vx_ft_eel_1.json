@@ -1,10 +1,10 @@
 {
- "name": "vx_ft_c_chest_1",
+ "name": "vx_ft_eel_1",
  "voxel": 1.5,
- "w": 22,
+ "w": 36,
  "h": 16,
  "pad": 1,
- "depth": 16,
+ "depth": 9,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

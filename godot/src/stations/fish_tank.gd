@@ -1,61 +1,59 @@
 extends RefCounted
-## The living fish tank of your base (home_base.gd `tank`). Fish of nine
-## kinds swim, school and turn, plants sway, air bubbles rise, light plays in
-## the water, and the player stocks and dresses it at the tank itself (TankPanel):
-## fish, planting, centrepiece, backdrop, water, sand, cabinet and air, and
-## food to drop in. Everything is free: it is your tank.
+## The fish tanks of eight stations (TANKS), each stocked with the fish of the
+## worlds round it: no kind lives in two of them. They are decoration: they
+## swim, school and turn, plants sway, air rises, they come to the glass when
+## you stand there, and you can drop them some food. Nothing is saved.
 ##
-## The choice is saved with the base's layout (home.lay().tank); what swims
-## where is not. Models: art/voxel/pipeline/fish_tank.py, drawn as layers from
-## the back wall to the water in front. Positions in here are in the tank's
-## own fine voxels (UNIT world units): x east, y north, z up from the floor.
+## deck_room.gd seat_games() stands one by the bar with a wall at its back
+## (seat()); `at` in a row of TANKS puts it somewhere else, in tiles of the deck.
+## Models: art/voxel/pipeline/fish_tank.py, drawn as layers from the back wall
+## to the water in front. Positions in here are in the tank's own fine voxels
+## (UNIT world units): x east, y north, z up from the floor.
 
-const CharPanels := preload("res://src/stations/char_panels.gd")
-const Kiosk := preload("res://src/ui/kiosk.gd")
-const Voxel := preload("res://src/art/voxel.gd")
-const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
-
+const T := 24.0
 const UNIT := 0.75
-const SIZE := Vector2(67, 22)      # floor the cabinet takes, world units
+const SIZE := Vector2(67, 22)      # floor the stand takes, world units
 const BED := 25.0                  # fish_tank.py BED and TOP
 const TOP := 65.0
 const HALF := Vector2(38, 9)       # how far from the middle anything swims
-const SLOT_FROM := 44              # first livery slot of the base's live layer (home_base.gd)
-const SLOT_WATER := 44
-const SLOT_WOOD := 45              # the cabinet, with the sand on its trim
-const ROOM := 14                   # how much fish fits
+const SLOT_WATER := 37             # livery slots of the deck's live layer nothing else uses (`livery_from` is lowered to them)
+const SLOT_STAND := 38             # the stand, with the sand on its trim
+const REACH := 34.0
+const NEAREST := 26                # tiles from the bar it may stand
 
-## room: how much of ROOM one takes; swim: cruise, school, drift (jelly),
-## hover (seahorse) or crawl; z: the depth it keeps to; beat: poses in order.
+## swim: cruise, school, drift (jelly), hover (seahorse) or crawl; z: the
+## depth it keeps to; beat: poses in order.
 const FISH := {
-	"guppy": {"name": "Ember guppy", "room": 1, "swim": "school", "speed": 11.0, "z": [36, 60], "h": 12, "beat": [0, 1, 2, 1], "rate": 7.0, "scale": 0.72, "about": "Quick, cheerful and always hungry"},
-	"tetra": {"name": "Neon tetra", "room": 1, "swim": "school", "speed": 14.0, "z": [42, 62], "h": 10, "beat": [0, 1, 2, 1], "rate": 10.0, "scale": 0.7, "about": "Glows, and never leaves its shoal"},
-	"angel": {"name": "Angelfish", "room": 2, "swim": "cruise", "speed": 6.0, "z": [40, 57], "h": 16, "beat": [0, 1, 2, 1], "rate": 3.5, "about": "Tall, slow and a little vain"},
-	"koi": {"name": "Harbour koi", "room": 3, "swim": "cruise", "speed": 8.0, "z": [36, 54], "h": 12, "beat": [0, 1, 2, 1], "rate": 4.0, "about": "Bred in harbour ponds, and knows your face"},
-	"lantern": {"name": "Lantern fish", "room": 2, "swim": "cruise", "speed": 5.0, "z": [32, 42], "h": 16, "beat": [0, 1, 2, 1], "rate": 3.0, "about": "Carries its own lamp along the bottom"},
-	"ray": {"name": "Halo ray", "room": 4, "swim": "cruise", "speed": 7.0, "z": [44, 58], "h": 14, "beat": [0, 1, 2, 1], "rate": 2.6, "scale": 0.72, "about": "Flies through the water on lit wings"},
-	"jelly": {"name": "Moon jelly", "room": 2, "swim": "drift", "speed": 3.0, "z": [38, 58], "h": 24, "beat": [0, 1, 2, 3], "rate": 2.6, "scale": 0.72, "about": "Pulses up, sinks down, thinks nothing"},
-	"seahorse": {"name": "Seahorse", "room": 1, "swim": "hover", "speed": 3.0, "z": [32, 46], "h": 20, "beat": [0, 1], "rate": 8.0, "scale": 0.8, "about": "Hangs about among the plants"},
-	"crab": {"name": "Red crab", "room": 1, "swim": "crawl", "speed": 6.0, "z": [26, 26], "h": 0, "beat": [0, 1], "rate": 6.0, "scale": 0.75, "about": "Walks the sand and eats what sinks"},
+	"guppy": {"name": "ember guppies", "swim": "school", "speed": 11.0, "z": [36, 60], "h": 12, "beat": [0, 1, 2, 1], "rate": 7.0, "scale": 0.72},
+	"tetra": {"name": "neon tetras", "swim": "school", "speed": 14.0, "z": [42, 62], "h": 10, "beat": [0, 1, 2, 1], "rate": 10.0, "scale": 0.7},
+	"angel": {"name": "angelfish", "swim": "cruise", "speed": 6.0, "z": [40, 57], "h": 16, "beat": [0, 1, 2, 1], "rate": 3.5},
+	"koi": {"name": "harbour koi", "swim": "cruise", "speed": 8.0, "z": [36, 54], "h": 12, "beat": [0, 1, 2, 1], "rate": 4.0},
+	"lantern": {"name": "lantern fish", "swim": "cruise", "speed": 5.0, "z": [32, 42], "h": 16, "beat": [0, 1, 2, 1], "rate": 3.0},
+	"ray": {"name": "halo ray", "swim": "cruise", "speed": 7.0, "z": [44, 58], "h": 14, "beat": [0, 1, 2, 1], "rate": 2.6, "scale": 0.72},
+	"jelly": {"name": "moon jellies", "swim": "drift", "speed": 3.0, "z": [38, 58], "h": 24, "beat": [0, 1, 2, 3], "rate": 2.6, "scale": 0.72},
+	"seahorse": {"name": "seahorses", "swim": "hover", "speed": 3.0, "z": [32, 46], "h": 20, "beat": [0, 1], "rate": 8.0, "scale": 0.8},
+	"crab": {"name": "red crabs", "swim": "crawl", "speed": 6.0, "z": [26, 26], "h": 0, "beat": [0, 1], "rate": 6.0, "scale": 0.75},
+	"minnow": {"name": "ring minnows", "swim": "school", "speed": 13.0, "z": [40, 62], "h": 11, "beat": [0, 1, 2, 1], "rate": 9.0, "scale": 0.75},
+	"eel": {"name": "cinder eels", "swim": "cruise", "speed": 7.0, "z": [31, 50], "h": 9, "beat": [0, 1, 2, 3], "rate": 5.0, "scale": 0.85},
+	"glassfin": {"name": "glassfins", "swim": "school", "speed": 9.0, "z": [40, 61], "h": 13, "beat": [0, 1, 2, 1], "rate": 6.0, "scale": 0.8},
+	"cod": {"name": "shelf cod", "swim": "cruise", "speed": 5.0, "z": [33, 50], "h": 15, "beat": [0, 1, 2, 1], "rate": 2.6, "scale": 0.95},
+	"coin": {"name": "coinfish", "swim": "school", "speed": 10.0, "z": [38, 60], "h": 16, "beat": [0, 1, 2, 1], "rate": 6.0, "scale": 0.8},
+	"rustback": {"name": "rustbacks", "swim": "cruise", "speed": 4.5, "z": [31, 44], "h": 14, "beat": [0, 1, 2, 1], "rate": 2.6},
+	"fold": {"name": "foldfish", "swim": "cruise", "speed": 9.0, "z": [38, 60], "h": 14, "beat": [0, 1, 2, 1], "rate": 5.0},
+	"bream": {"name": "hydro bream", "swim": "cruise", "speed": 6.0, "z": [36, 56], "h": 16, "beat": [0, 1, 2, 1], "rate": 3.6},
 }
-## What to choose for each part, in the order shown. Colours: water; sand;
-## cabinet.
-const PARTS := {
-	"plants": {"reef": "Coral reef", "kelp": "Kelp forest", "lumen": "Glow garden", "meadow": "Sea meadow", "bare": "Stones only"},
-	"piece": {"wreck": "Sunken freighter", "chest": "Treasure chest", "ruins": "Temple ruins", "vent": "Smoking vent", "helmet": "Old helmet", "none": "Nothing"},
-	"back": {"open": "Open water", "rocks": "Rock wall", "stars": "Nebula"},
-	"air": {"column": "One column", "curtain": "Bubble curtain", "off": "Off"},
-	"water": {"lagoon": "Lagoon", "deep": "Deep blue", "mint": "Mint", "violet": "Violet", "rose": "Rose", "clear": "Clear"},
-	"sand": {"pale": "Pale sand", "black": "Black sand", "coral": "Coral pink", "blue": "Blue gravel", "snow": "White"},
-	"cabinet": {"wood": "Warm wood", "white": "White", "black": "Black", "navy": "Navy", "green": "Forest", "red": "Cherry"},
+## System key -> its tank. stand: the model it stands on; at: a tile of its own
+## in place of the one it would find.
+const TANKS := {
+	"kepler": {"fish": {"koi": 2, "minnow": 6}, "plants": "meadow", "piece": "wreck", "back": "open", "air": "column", "water": "#2fb4dc", "sand": "#b89c6c", "stand": "tank", "colour": "#8a5a3a"},
+	"ember": {"fish": {"guppy": 7, "eel": 2}, "plants": "coals", "piece": "vent", "back": "rocks", "air": "off", "water": "#2c5fc0", "sand": "#34343c", "stand": "tank_iron", "colour": "#7e2a2c"},
+	"glacier": {"fish": {"glassfin": 6, "cod": 2}, "plants": "ice", "piece": "none", "back": "ice", "air": "curtain", "water": "#4fb8ea", "sand": "#d0d2d0", "stand": "tank_pale", "colour": "#1e3158"},
+	"aurora": {"fish": {"jelly": 3, "tetra": 6, "ray": 1}, "plants": "lumen", "piece": "none", "back": "stars", "air": "column", "water": "#35d6a0", "sand": "#4c84c4", "stand": "tank_pale", "colour": "#d4d6d4"},
+	"highbank": {"fish": {"coin": 6, "angel": 2}, "plants": "reef", "piece": "ruins", "back": "open", "air": "curtain", "water": "#1f62d8", "sand": "#34343c", "stand": "tank", "colour": "#2f5e44"},
+	"foundry": {"fish": {"rustback": 3, "crab": 3}, "plants": "bare", "piece": "cog", "back": "open", "air": "column", "water": "#2fb4dc", "sand": "#6a6c74", "stand": "tank_iron", "colour": "#a8742c"},
+	"eidolon": {"fish": {"fold": 3, "lantern": 2}, "plants": "lumen", "piece": "none", "back": "stars", "air": "off", "water": "#8a54f0", "sand": "#34343c", "stand": "tank_pale", "colour": "#26282e"},
+	"haven": {"fish": {"bream": 3, "seahorse": 3}, "plants": "kelp", "piece": "helmet", "back": "open", "air": "column", "water": "#2fb4dc", "sand": "#b89c6c", "stand": "tank", "colour": "#d4d6d4"},
 }
-const PART_NAMES := {"plants": "Planting", "piece": "Centrepiece", "back": "Backdrop", "air": "Air", "water": "Water", "sand": "Sand", "cabinet": "Cabinet"}
-const COLOURS := {
-	"water": {"lagoon": "#2fb4dc", "deep": "#1f62d8", "mint": "#35d6a0", "violet": "#8a54f0", "rose": "#f0609c", "clear": "#b4dcec"},
-	"sand": {"pale": "#b89c6c", "black": "#34343c", "coral": "#dc94a0", "blue": "#4c84c4", "snow": "#d0d2d0"},
-	"cabinet": {"wood": "#8a5a3a", "white": "#d4d6d4", "black": "#26282e", "navy": "#1e3158", "green": "#2f5e44", "red": "#7e2a2c"},
-}
-const START := {"fish": {"tetra": 5, "guppy": 3, "angel": 1, "jelly": 1, "crab": 1}, "plants": "reef", "piece": "wreck", "back": "open", "air": "column", "water": "lagoon", "sand": "pale", "cabinet": "wood"}
 
 ## What is planted: [model, x, y]; those in SWAY have five poses.
 const SWAY := ["kelp", "fern", "grass", "lumen", "anemone"]
@@ -64,13 +62,15 @@ const PLANTING := {
 	"kelp": [["kelp", -35, 6], ["kelp", -27, 8], ["kelp", -18, 9], ["kelp", 22, 9], ["kelp", 31, 7], ["kelp", 37, 3], ["grass", -31, -4], ["grass", 27, -5], ["stones", -20, -3], ["fern", 14, 9]],
 	"lumen": [["lumen", -34, 5], ["lumen", -23, 8], ["lumen", 24, 8], ["lumen", 35, 4], ["anemone", -31, -5], ["anemone", 28, -5], ["fern", -14, 9], ["lumen", 12, 9]],
 	"meadow": [["grass", -34, 6], ["grass", -22, 8], ["grass", -8, 9], ["grass", 8, 9], ["grass", 22, 8], ["grass", 34, 5], ["grass", -31, -5], ["grass", 30, -5], ["fern", -28, 3], ["fern", 27, 3]],
+	"coals": [["stones", -29, 4], ["fern", -17, 8], ["coral_tube", 25, 7], ["stones", 33, -2], ["fern", 14, 9], ["fern", -36, -4]],
+	"ice": [["icicles", -33, 5], ["icicles", -17, 8], ["icicles", 12, 8], ["icicles", 34, 4], ["coral_tube", 24, 3], ["anemone", -25, -6]],
 	"bare": [["stones", -28, 4], ["stones", 28, 5], ["coral_brain", 20, -5]],
 }
-const PIECE_AT := {"wreck": Vector2(0, 0), "chest": Vector2(-2, -1), "ruins": Vector2(1, 3), "vent": Vector2(1, 1), "helmet": Vector2(3, -1)}
+const PIECE_AT := {"wreck": Vector2(0, 0), "ruins": Vector2(1, 3), "vent": Vector2(1, 1), "helmet": Vector2(3, -1), "cog": Vector2(-1, 1)}
 
-var room                           # home_base.gd
-var p: Vector2                     # the middle of the cabinet on the floor
-var set_up: Dictionary             # what the player chose (saved)
+var room                           # a deck_room.gd
+var p: Vector2                     # the middle of the stand on the floor
+var set_up: Dictionary             # its row of TANKS
 var fish: Array = []               # {k, p, yaw, goal, speed, t, beat, off, full}
 var bubbles: Array = []            # {p, v, t, s}
 var flakes: Array = []             # {p, t}
@@ -80,79 +80,72 @@ var air_t := 0.0
 var piece_t := 0.0
 var shoal := {}                    # school kind -> where it is off to
 
-func _init(home_base, at: Vector2):
-	room = home_base
+func _init(deck, key: String, at: Vector2):
+	room = deck
 	p = at
-	rng.seed = 4207
-	set_up = saved(room.g.home.lay())
-	restock()
-
-## The tank kept in a base's layout, made good: unknown choices go back to
-## how the tank starts, and too many fish are thinned out.
-static func saved(lay: Dictionary) -> Dictionary:
-	if not lay.get("tank") is Dictionary:
-		lay["tank"] = START.duplicate(true)
-	var s: Dictionary = lay.tank
-	for k in PARTS:
-		if not PARTS[k].has(str(s.get(k, ""))):
-			s[k] = START[k]
-	if not s.get("fish") is Dictionary:
-		s["fish"] = START.fish.duplicate()
-	var left := ROOM
-	for k in (s.fish as Dictionary).keys():
-		var n := 0
-		if FISH.has(str(k)) and (s.fish[k] is int or s.fish[k] is float):
-			n = clampi(int(s.fish[k]), 0, left / int(FISH[k].room))
-			left -= n * int(FISH[k].room)
-		if n > 0:
-			s.fish[k] = n
-		else:
-			s.fish.erase(k)
-	return s
-
-func used() -> int:
-	var n := 0
+	rng.seed = hash([key, "tank"])
+	set_up = TANKS[key]
 	for k in set_up.fish:
-		n += int(set_up.fish[k]) * int(FISH[k].room)
-	return n
+		var sp: Dictionary = FISH[k]
+		for i in range(int(set_up.fish[k])):
+			var q := Vector3(rng.randf_range(-HALF.x, HALF.x), rng.randf_range(-HALF.y, HALF.y), rng.randf_range(sp.z[0], sp.z[1]))
+			fish.append({"k": k, "p": q, "yaw": 0.0 if rng.randf() < 0.5 else PI, "goal": q, "speed": 0.0, "t": 0.0,
+				"beat": rng.randf() * 4.0, "off": Vector3(rng.randf_range(-13, 13), rng.randf_range(-7, 7), rng.randf_range(-6, 6)), "full": 0.0})
 
-func count(k: String) -> int:
-	return int(set_up.fish.get(k, 0))
+## The tank of this station, stood as near `by` as there is room, or null.
+## free: func(p, r) -> bool, nothing stands within r of p.
+static func seat(deck, key: String, by: Vector2, free: Callable):
+	if not TANKS.has(key):
+		return null
+	var at := Vector2.INF
+	if TANKS[key].has("at"):
+		var q: Vector2 = TANKS[key].at
+		at = deck.at(0, q.x, q.y)
+	else:
+		var all: Array = []
+		for y in range(-NEAREST, NEAREST + 1):
+			for x in range(-NEAREST, NEAREST + 1):
+				all.append(((by / T).floor() + Vector2(x + 0.5, y + 0.5)) * T)
+		all.sort_custom(func(a, b): return a.distance_squared_to(by) < b.distance_squared_to(by))
+		for wall in [true, false]:           # with a wall at its back; else free on the floor
+			for q in all:
+				if at == Vector2.INF and _fits(deck, q, free, wall):
+					at = q
+	if at == Vector2.INF:
+		return null
+	var o = new(deck, key, at)
+	deck.solids.append(Rect2(at - SIZE * 0.5, SIZE))
+	deck.vox.material.set_shader_parameter("livery_from", SLOT_WATER)
+	for s in [-1.0, 1.0]:                    # people stop to look, and leave you the middle
+		deck.spots[0].append({"kind": "watch", "p": at + Vector2(s * 27.0, 30.0), "face": -PI * 0.5, "lane": 0, "dx": at.x + s * 27.0, "via": [], "taken": null})
+	return o
 
-func can_add(k: String) -> bool:
-	return used() + int(FISH[k].room) <= ROOM
-
-## One more (d 1) or one fewer (d -1) of a kind.
-func stock(k: String, d: int) -> bool:
-	if (d > 0 and not can_add(k)) or (d < 0 and count(k) < 1):
+static func _fits(deck, q: Vector2, free: Callable, wall: bool) -> bool:
+	if not free.call(q, 11.0) or (wall and [-28.0, 0.0, 28.0].any(func(x): return free.call(q + Vector2(x, -26), 5.0))):
 		return false
-	set_up.fish[k] = count(k) + d
-	if count(k) < 1:
-		set_up.fish.erase(k)
-	restock()
+	var look := q + Vector2(0, SIZE.y * 0.5 + 12.0)
+	if (deck.games != null and not deck.games.near(look).is_empty()) or (deck.shelter != null and deck.shelter.near(look) != null):
+		return false                         # something else to use there
+	var z: float = deck.floor_z(q)
+	for y in [0.0, 24.0, 46.0]:
+		for x in [-46.0, -23.0, 0.0, 23.0, 46.0]:
+			var a := q + Vector2(x, y)
+			if absf(deck.floor_z(a) - z) > 0.5 or not free.call(a, 10.0):
+				return false
 	return true
 
-func choose(part: String, key: String) -> bool:
-	if not PARTS.has(part) or not PARTS[part].has(key):
-		return false
-	set_up[part] = key
-	bubbles = [] if part in ["piece", "air"] else bubbles
-	return true
+## Where you stand to look in.
+func front() -> Vector2:
+	return p + Vector2(0, SIZE.y * 0.5 + 12.0)
+
+## What the use key offers there, or null.
+func near(at: Vector2):
+	if at.distance_to(front()) > REACH:
+		return null
+	return {"kind": "tram", "p": p, "tank": true, "title": "FISH TANK", "what": "Feed the " + " and ".join(set_up.fish.keys().slice(0, 2).map(func(k): return FISH[k].name))}
 
 func colour(part: String) -> Color:
-	return Color(str(COLOURS[part][set_up[part]]))
-
-## Put in or take out fish until they match the choice; the rest swim on.
-func restock():
-	for k in FISH:
-		var here: Array = fish.filter(func(f): return f.k == k)
-		for i in range(count(k), here.size()):
-			fish.erase(here[i])
-		for i in range(here.size(), count(k)):
-			var sp: Dictionary = FISH[k]
-			var at := Vector3(rng.randf_range(-HALF.x, HALF.x), rng.randf_range(-HALF.y, HALF.y), rng.randf_range(sp.z[0], sp.z[1]))
-			fish.append({"k": k, "p": at, "yaw": 0.0 if rng.randf() < 0.5 else PI, "goal": at, "speed": 0.0, "t": 0.0,
-				"beat": rng.randf() * 4.0, "off": Vector3(rng.randf_range(-13, 13), rng.randf_range(-7, 7), rng.randf_range(-6, 6)), "full": 0.0})
+	return Color(str(set_up[part]))
 
 ## A pinch of food over the middle of the tank.
 func feed():
@@ -267,9 +260,6 @@ func _swim(f: Dictionary, dt: float):
 static func _turn(a: float, b: float, most: float) -> float:
 	return a + clampf(angle_difference(a, b), -most, most)
 
-func chest_open() -> bool:
-	return fmod(t, 7.0) > 4.6
-
 func _air(dt: float):
 	air_t -= dt
 	piece_t -= dt
@@ -290,10 +280,6 @@ func _air(dt: float):
 			"vent":
 				piece_t = rng.randf_range(0.1, 0.3)
 				_bubble(Vector3(at.x + rng.randf_range(-1, 1), at.y, BED + 14.0))
-			"chest":
-				piece_t = 0.09 if chest_open() else 0.4
-				if chest_open():
-					_bubble(Vector3(at.x + rng.randf_range(-5, 5), at.y + 1.0, BED + 9.0))
 			"helmet":
 				piece_t = rng.randf_range(0.2, 1.6)
 				_bubble(Vector3(at.x, at.y - 6.0, BED + 11.0))
@@ -310,7 +296,7 @@ func _bubble(at: Vector3):
 
 func tints(v):
 	v.set_tint(SLOT_WATER, colour("water"))
-	v.set_tint(SLOT_WOOD, colour("cabinet"), colour("sand"))
+	v.set_tint(SLOT_STAND, colour("colour"), colour("sand"))
 
 ## A layer at tank point a (its foot). Nearer the glass draws later.
 func _put(v, nm: String, a: Vector3, ang := 0.0, sc := 1.0, tint := Color(0, 0, 0, 1)):
@@ -318,12 +304,14 @@ func _put(v, nm: String, a: Vector3, ang := 0.0, sc := 1.0, tint := Color(0, 0, 
 
 var base := 0.0                    # the floor's height here
 
-## Everything but the cabinet, which is one of the room's props.
 func draw(v):
-	base = room.depth.rise(p) if room.depth != null else 0.0
+	if room.fl != 0 or not room.view_rect.grow(90.0).has_point(p):
+		return
+	base = room.floor_z(p)
 	tints(v)
+	v.put("vx_ft_" + str(set_up.stand), p, 0.0, 1.0, Color(SLOT_STAND / 255.0, 0, 0, 1), base, p.y)
 	var back := str(set_up.back)
-	_put(v, "back_" + back, Vector3(0, 11.0 if back != "rocks" else 9.0, 22))
+	_put(v, "back_" + back, Vector3(0, 11.0 if not back in ["rocks", "ice"] else 9.0, 22))
 	var pl: Array = PLANTING[set_up.plants]
 	for i in range(pl.size()):
 		var nm := str(pl[i][0])
@@ -334,7 +322,7 @@ func draw(v):
 	var pc := str(set_up.piece)
 	if pc != "none":
 		var at: Vector2 = PIECE_AT[pc]
-		_put(v, "c_" + pc + ("_1" if pc == "chest" and chest_open() else ""), Vector3(at.x, at.y, BED + 0.8))
+		_put(v, "c_" + pc, Vector3(at.x, at.y, BED + 0.8))
 	for f in fish:
 		var sp: Dictionary = FISH[f.k]
 		var beat: Array = sp.beat
@@ -346,115 +334,4 @@ func draw(v):
 		_put(v, "flake", q.p)
 	v.put("vx_ft_glass", p, 0.0, 1.0, Color(SLOT_WATER / 255.0, 0, 0, 1), base, p.y + 0.5)
 	var c := colour("water").lerp(Color.WHITE, 0.3)
-	v.add_light(p + Vector2(0, 8), 60.0, 105.0, c, 0.6 + 0.1 * sin(t * 1.7) + 0.06 * sin(t * 4.1))
-
-# ----------------------------------------------------- the panel beside it
-
-## A little window on one model, so you see what you are choosing.
-class Pic extends Control:
-	var vox
-	var kind: String
-	var t := 0.0
-
-	func _init(k: String):
-		kind = k
-		custom_minimum_size = Vector2(58, 40)
-		clip_contents = true
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vox = Voxel.new(null)
-		vox.draw_fn = show_it
-		vox.view_tan = tan(deg_to_rad(FootZoom.VIEW_DEG))
-		vox.material.set_shader_parameter("amb_col", Color(0.62, 0.7, 0.8))
-		add_child(vox)
-
-	func _process(dt: float):
-		t += dt
-		var s = vox.sprite("vx_ft_%s_0" % kind)
-		if s == null:
-			return
-		var z := minf(size.x * 0.8 / (float(s.w) * UNIT), size.y * 0.85 / (float(s.h) * 0.4 * UNIT + float(s.depth) * 0.55 * UNIT))
-		vox.scale = Vector2(z, z * cos(deg_to_rad(FootZoom.VIEW_DEG)))
-		vox.position = size * 0.5
-		vox.queue_redraw()
-
-	func show_it(v):
-		var sp: Dictionary = FISH[kind]
-		var s = v.sprite("vx_ft_%s_0" % kind)
-		var beat: Array = sp.beat
-		v.put("vx_ft_%s_%d" % [kind, beat[int(t * float(sp.rate) * 0.7) % beat.size()]], Vector2.ZERO, 0.0, 1.0, Color(0, 0, 0, 1), -float(s.depth) * 0.5 * UNIT)
-
-class TankPanel extends CharPanels.Base:
-	var tab := "fish"
-
-	func _init(game, r):
-		super(game, r)
-
-	func accent() -> Color:
-		return Color("#2fb4dc")
-
-	func icon_name() -> String:
-		return "drop"
-
-	func kiosk_tabs() -> Array:
-		return [["fish", "Fish"], ["scene", "Scene"], ["colours", "Colours"]]
-
-	func kiosk_tab() -> String:
-		return tab
-
-	func pick_tab(id: String):
-		tab = id
-		rebuild()
-
-	func rebuild():
-		var tank = room.tank
-		var keep := scroll.scroll_vertical
-		clear()
-		heading("FISH TANK", "Space used: %d of %d" % [tank.used(), ROOM])
-		match tab:
-			"fish":
-				for k in FISH:
-					fish_row(tank, k)
-			"scene":
-				for part in ["plants", "piece", "back", "air"]:
-					choices(tank, part)
-			"colours":
-				for part in ["water", "sand", "cabinet"]:
-					choices(tank, part)
-		action("Feed the fish", func():
-			tank.feed()
-			g.audio.play("tick", Vector2.ZERO), tank.fish.is_empty())
-		(func(): scroll.scroll_vertical = keep).call_deferred()
-
-	func fish_row(tank, k: String):
-		var sp: Dictionary = FISH[k]
-		var n: int = tank.count(k)
-		var words := VBoxContainer.new()
-		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		words.add_theme_constant_override("separation", 0)
-		words.add_child(g.ui.lbl(str(sp.name), 8, g.ui.C_TEXT if n > 0 else g.ui.C_DIM))
-		words.add_child(para("%s. Takes %d." % [sp.about, sp.room], g.ui.C_DIM))
-		var less: Button = g.ui.btn("-", func(): change(tank, k, -1), n < 1)
-		var more: Button = g.ui.btn("+", func(): change(tank, k, 1), not tank.can_add(k), "" if tank.can_add(k) else "The tank is full")
-		for b in [less, more]:
-			b.custom_minimum_size = Vector2(44, 44) if g.touch else Vector2(28, 28)
-			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var num: Label = g.ui.lbl(str(n), 8, accent().lightened(0.4) if n > 0 else g.ui.C_DIM)
-		num.custom_minimum_size.x = 18
-		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		num.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row([Pic.new(k), words, less, num, more])
-
-	func change(tank, k: String, d: int):
-		if tank.stock(k, d):
-			g.audio.play("tick", Vector2.ZERO)
-			rebuild()
-
-	func choices(tank, part: String):
-		choice_row(str(PART_NAMES[part]), PARTS[part], str(tank.set_up[part]), COLOURS.get(part, {}), func(key): pick(tank, part, key))
-
-	func pick(tank, part: String, key: String):
-		if tank.choose(part, key):
-			g.audio.play("tick", Vector2.ZERO)
-			if part == "water":
-				room.tank_lit()
-			rebuild()
+	v.add_light(p + Vector2(0, 8), base + 60.0, 105.0, c, 0.6 + 0.1 * sin(t * 1.7) + 0.06 * sin(t * 4.1))

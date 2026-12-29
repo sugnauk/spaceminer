@@ -18,6 +18,7 @@ extends SceneTree
 ## goods, drop, rest, door, guard: planets/town_day.gd), and #20 at the very end of a stop sets the clock to 20:00.
 ## pt_KIND_N is the Nth cat, dog, terrier, ox or hen there (onfoot/pets.gd), PET=1 with your hand on it.
 ## shelter is the animal shelter (stations/pet_shelter.gd), OPEN=cat or dog with its panel open.
+## tank is the station's fish tank (stations/fish_tank.gd).
 ## fn_KIND_N is the Nth of what people do for pleasure (music, cards, paint, photo, ease, fix: onfoot/pastimes.gd) or
 ## of the children (ball, tag, hop, hand: planets/street_play.gd), PLAY=6 so many seconds into it.
 ## In the environment: DEEDS=song_home,boss:ivy,giant:stilt story flags, beaten
@@ -301,6 +302,13 @@ func spot(room, s: String) -> Array:
 			room.modal.pick_tab(OS.get_environment("OPEN"))
 		print("shelter at tile %s" % (room.shelter.p / room.T))
 		return [0, Rect2(room.shelter.front() + Vector2(0, 8), Vector2.ZERO)]
+	if s == "tank":                   # the fish tank (stations/fish_tank.gd), once its fish have spread out
+		if room.get("tank") == null:
+			return []
+		for i in range(410):
+			room.tank.step(1.0 / 20.0)
+		print("tank at tile %s" % (room.tank.p / room.T))
+		return [0, Rect2(room.tank.front() + Vector2(0, 8), Vector2.ZERO)]
 	if s.begins_with("wo_"):
 		for a in room.map.get("wonders", []) if surface() else room.wonders.list:
 			if str(a.kind) == s.trim_prefix("wo_") or s == "wo_":

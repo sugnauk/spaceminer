@@ -2,16 +2,12 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c1iyj66m084c8"
-path="res://.godot/imported/vx_ft_c_chest_1.png-2c5efd2c2e5435c691492ac7719a39fb.ctex"
-metadata={
-"vram_texture": false
-}
+uid="uid://dwyd85rbrqdfk"
+valid=false
 
 [deps]
 
 source_file="res://assets/voxel/vx_ft_c_chest_1.png"
-dest_files=["res://.godot/imported/vx_ft_c_chest_1.png-2c5efd2c2e5435c691492ac7719a39fb.ctex"]
 
 [params]
 
