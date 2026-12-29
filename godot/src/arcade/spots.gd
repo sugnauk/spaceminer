@@ -1,5 +1,5 @@
 extends RefCounted
-## Where the old machines, the pool tables, the dartboards (darts_spot.gd) and the shooting galleries (gallery_spot.gd) stand: a few places in a few
+## Where the old machines, the pool tables, the dartboards (darts_spot.gd), the shooting galleries (gallery_spot.gd) and the drone courses (race_spot.gd) stand: a few places in a few
 ## stations, cities and outposts (AT), one or two each, so that coming across one is a
 ## find; a pool table at each criminal base, and a corner of machines at the casino. They are put down once everything else is, off to one side: a machine
 ## with its back to a wall, a pool table where there is room to walk round it.
@@ -14,11 +14,13 @@ const Darts := preload("res://src/arcade/darts_spot.gd")
 const DartsTable := preload("res://src/arcade/darts_table.gd")
 const Gallery := preload("res://src/arcade/gallery_spot.gd")
 const GalleryTable := preload("res://src/arcade/gallery_table.gd")
+const Race := preload("res://src/arcade/race_spot.gd")
+const RaceTable := preload("res://src/arcade/race_table.gd")
 const T := 24.0
 ## [kind, where]: just there, in tiles from the corner of the station's bar (criminal bases and the casino: of its plan).
 const AT := {
 	"concord_prime": ["pool"], "kepler": [["rock", Vector2(8.5, 5.5)]], "crossroads": [["swarm", Vector2(8.5, 5.5)], "pool", ["darts", Vector2(5, 12.5)]], "free_port": ["pool", "haul"], "anvil": [["hull", Vector2(8.7, 3.4)]],
-	"city_gibbet": ["swarm", "pool"], "city_terra": ["rock"], "city_mercato": ["haul"], "city_keelhaven": ["hull"], "city_waymark": ["pool"],
+	"city_gibbet": ["swarm", "pool"], "city_terra": ["rock", ["race", Vector2(190.5, 124.6)]], "city_mercato": ["haul"], "city_keelhaven": ["hull"], "city_waymark": ["pool"],
 	"haven": ["pool", "darts"], "ember": [["rock", Vector2(8.5, 5.5)], "darts"], "aurora": ["haul"], "foundry": ["pool", ["hull", Vector2(8.5, 5.5)]], "clan_hold": ["pool"], "narrows": [["swarm", Vector2(8.5, 5.5)], "darts"], "abandoned_works": [["rock", Vector2(8.6, 3.2)], "darts"],
 	"eidolon": ["darts"], "cinder": [["darts", Vector2(6.5, 16.5)]], "pale_reach": ["darts"],
 	"city_boreal": ["pool"], "city_lumen": ["swarm"], "city_sovereign": ["haul"], "city_tollgate": ["hull"], "city_lastshift": ["pool"],
@@ -39,6 +41,7 @@ var t0 := 0.0
 var level := Callable()          # func(p) -> how high the floor is: a table stands on one level
 var clear := Callable()          # func(Rect2) -> no tree has its foot there (a gallery wants to be seen), if the scene knows
 var dry := Callable()            # func(p) -> not in the water, nor on a road out there
+var wet := Callable()            # func(p) -> there is water there (race_spot.gd: buoys)
 var at_z := NAN                  # and on this one, if given
 
 func _init(game, place_: String):
@@ -91,6 +94,9 @@ func seat(near: Array, free: Callable, bar := Vector2.ZERO) -> Array:
 				solids.append_array(Gallery.solids(a))
 				list.append(a)
 				break
+			elif k == "race":
+				solids.append_array(put_race(p, Race.Courses.river(), r))
+				break
 			var s: Vector2 = SOLID.get(k, SOLID[""])
 			solids.append(Rect2(p - s * 0.5, s))
 			list.append(a)
@@ -103,16 +109,24 @@ func put(k: String, p: Vector2) -> Rect2:
 	var s: Vector2 = SOLID.get(k, SOLID[""])
 	return Rect2(p - s * 0.5, s)
 
+## Where a drone course is signed up for (race_spot.gd).
+func put_race(p: Vector2, course: Dictionary, r: RandomNumberGenerator) -> Array:
+	var a := Race.make(p, str(course.key), course, r)
+	list.append(a)
+	return Race.solids(a)
+
 ## Where you stand to play one.
 static func stand(a: Dictionary) -> Vector2:
 	if Gallery.is_one(a.kind):
 		return a.p + Gallery.LINE
+	if a.kind == "race":
+		return a.p + Race.LINE
 	return a.p + (Vector2(-22, 52) if a.kind == "darts" else Vector2(0, 26 if a.kind == "pool" else 18))
 
 ## As points on a map, those in `within`.
 func on_map(within := Rect2()) -> Array:
 	return list.filter(func(a): return not within.has_area() or within.has_point(a.p)).map(func(a):
-		return {"p": stand(a), "kind": "game", "name": g.arcade.title(a.kind) + (" table" if a.kind == "pool" else ""), "sub": "For fun or for money" if a.kind == "darts" else "Free, with a list of the best" if Gallery.is_one(a.kind) else "Free to play" if a.kind == "pool" else "Arcade machine, free to play"})
+		return {"p": stand(a), "kind": "game", "name": title(a) + (" table" if a.kind == "pool" else ""), "sub": "Drone racing, for money and parts" if a.kind == "race" else "For fun or for money" if a.kind == "darts" else "Free, with a list of the best" if Gallery.is_one(a.kind) else "Free to play" if a.kind == "pool" else "Arcade machine, free to play"})
 
 func _nearest(k: String, c: Vector2, free: Callable) -> Vector2:
 	var best := Vector2.INF
@@ -159,6 +173,9 @@ func _fits(k: String, p: Vector2, free: Callable, i: int) -> bool:
 
 func draw(v, view: Rect2, lift: Callable, t: float):
 	for a in list:
+		if a.kind == "race":         # its lane goes all over the place
+			Race.draw(v, a, view, lift, t, wet)
+			continue
 		if not view.grow(90.0).has_point(a.p):
 			continue
 		var z: float = lift.call(a.p)
@@ -193,7 +210,7 @@ func near(p: Vector2) -> Dictionary:
 ## What your arms are doing at the dartboard or a shooting gallery, "" when nothing.
 func pose() -> String:
 	for a in list:
-		if a.get("play") != null:
+		if a.get("play") != null and a.kind != "race":
 			return a.play.pose()
 	return ""
 
@@ -204,7 +221,18 @@ func look() -> Dictionary:
 			return a.play.look()
 	return {}
 
+## What it is called: a drone course has a name of its own.
+func title(a: Dictionary) -> String:
+	return str(Race.Courses.COURSES[a.key].name) if a.kind == "race" else g.arcade.title(a.kind)
+
+## What you do there, for the prompt.
+func ask(a: Dictionary) -> String:
+	return ("Race: " if a.kind == "race" else "Shoot: " if g.arcade.GALLERY.has(a.kind) else "Play ") + title(a)
+
 func open(room, a: Dictionary):
+	if a.kind == "race":
+		room.open_modal(RaceTable.new(g, room, a))
+		return
 	if Gallery.is_one(a.kind):
 		room.open_modal(GalleryTable.new(g, room, a))
 		return
