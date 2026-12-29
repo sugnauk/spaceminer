@@ -106,6 +106,18 @@ func theme_name() -> String:
 func site_theme() -> String:
 	return "refinery"
 
+## Billets and slag skips.
+func low_kit() -> Dictionary:
+	return {"look": "refinery", "per": 90}
+
+## Nothing on the grating beside a channel (free_at() says why).
+func low_keep() -> Array:
+	var out: Array = [Rect2(pot.p, Vector2.ZERO).grow(POT_R + 20.0)]
+	for q: Vector2i in tiles:
+		if gr.model(q.x, q.y) == "grate":
+			out.append(Rect2(Vector2(q) * T, Vector2(T, T)).grow(6.0))
+	return out
+
 func isles() -> Array:
 	return FALLS if second() else ISLES
 

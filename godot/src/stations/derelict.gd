@@ -53,11 +53,14 @@ const SuitHud := preload("res://src/ui/suit_hud.gd")
 const SiteLayout := preload("res://src/stations/site_layout.gd")
 const LineDead := preload("res://src/stations/line_dead.gd")
 const SiteFurnish := preload("res://src/stations/site_furnish.gd")
+const BigRows := preload("res://src/stations/big_rows.gd")
 const SiteRun := preload("res://src/stations/site_run.gd")
 const SiteTwist := preload("res://src/stations/site_twist.gd")
 const SitePower := preload("res://src/stations/site_power.gd")
 const SiteDark := preload("res://src/stations/site_dark.gd")
 const SiteLife := preload("res://src/stations/site_life.gd")
+const HomeFolk := preload("res://src/onfoot/home_folk.gd")
+const Strongholds := preload("res://src/careers/strongholds.gd")
 const SiteBeasts := preload("res://src/stations/site_beasts.gd")
 const SiteStealth := preload("res://src/stations/site_stealth.gd")
 const SiteBunker := preload("res://src/stations/site_bunker.gd")
@@ -83,6 +86,10 @@ const Rolls := preload("res://src/onfoot/rolls.gd")
 const Tackle := preload("res://src/onfoot/tackle.gd")
 const QuickLoad := preload("res://src/onfoot/quick_load.gd")
 const SiteDoors := preload("res://src/stations/site_doors.gd")
+const Vault := preload("res://src/onfoot/vault.gd")
+const Tuck := preload("res://src/onfoot/tuck.gd")
+const SiteRides := preload("res://src/stations/site_rides.gd")
+const SiteGlass := preload("res://src/stations/site_glass.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const ArcPairs := preload("res://src/onfoot/arc_pairs.gd")
 const Powers := preload("res://src/onfoot/powers.gd")
@@ -229,6 +236,7 @@ var start_room := 0
 var goal_room := 0
 var solids: Array = []          # Rect2 (props that block movement and shots)
 var covers: Array = []          # Rect2 (cover: blocks movement, halves damage)
+var rows: Array = []                # the low cover along the ways, [box, prop] (site_furnish.gd rows())
 var statics: Array = []
 var props: Array = []
 var lamps: Array = []
@@ -243,6 +251,7 @@ var astar: AStarGrid2D
 var walk_astar: AStarGrid2D     # v0.47 for people on foot: props and cover count as walls
 var loot_ui = null              # the open loot panel
 var life = null                 # what they do until they notice you (onfoot/foe_life.gd)
+var home_folk = null             # who has an outlaw's place now (onfoot/home_folk.gd)
 var bullets: Array = []         # {p, v, dmg, from_player, life}
 var sparks: Array = []          # {p, t, col}
 var objective := {}             # {kind, p, done, taken}
@@ -295,6 +304,10 @@ var rolls = Rolls.new(self)          # the slide: how far, how safe, what a clos
 var tackles = Tackle.new(self)      # who a slide knocks down (tackle.gd)
 var loader = QuickLoad.new(self)     # reload again at the right moment (quick_load.gd)
 var doorways = SiteDoors.new(self)   # doors you push open or kick in (site_doors.gd)
+var vaults = Vault.new(self)         # over low things without stopping (vault.gd)
+var tuck = Tuck.new(self)            # tucked in behind cover (tuck.gd)
+var rides = SiteRides.new(self)      # a factory's belts, a mine's carts: cover that moves (site_rides.gd)
+var glass = SiteGlass.new(self)      # the panes on office desks (site_glass.gd)
 var duel = Duel.new(self)            # a boss you have to learn (duel.gd)
 var gfx = GunFx.new(self)   # each gun's own blast, round, hit and handling (gun_fx.gd)
 var tricks = GunTricks.new(self)   # what each gun of yours can do (gun_tricks.gd)
@@ -379,6 +392,13 @@ func setup(game, o := {}):
 		generate_ship()
 	else:
 		generate()
+		if mission.has("after_of"):      # an outlaw's place, and nobody left to fight (strongholds.gd)
+			enemies.clear()
+			crates.clear()
+			objective.done = true
+		else:
+			SiteFurnish.rows(self)
+			BigRows.lay(self)
 		SiteFurnish.open_up(self)
 	SiteBeam.setup(self)
 	SitePower.setup(self)
@@ -398,13 +418,19 @@ func setup(game, o := {}):
 	doorways.setup()
 	if life == null:
 		life = SiteLife.make(self)      # what they do until you turn up
+	if mission.has("after_of"):
+		home_folk = HomeFolk.new(self, str(mission.after_of))
 	g.casting.hand_kit(mission)
 	acts.preload_models()
 	sdepth = SiteDepth.new(self)
+	if duel.place != null:             # its picture has all this in it
+		props = duel.place.clear(props)
+		statics = duel.place.clear(statics)
 	if plan.has("calm_r"):             # and nobody inside what was set down after them
 		for e in enemies:
 			if str(e.get("role", "")) != "turret" and blocked(e.p, 8.0):
 				e.p = clear_spot(e.p)
+	rides.settle()
 	relight()
 	floor_layer = make_floor()
 	floor_layer.calm = true
@@ -496,7 +522,7 @@ func site_theme() -> String:
 func generate():
 	# v0.56: a planned site (src/stations/site_layout.gd) themed by the job:
 	# derelict, corporate facility, bunker or outpost, bigger with the tier
-	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else LineDead.make(str(mission.deck), tier_n()) if mission.has("deck") else SiteLayout.plan(site_theme(), tier_n(), rng, Duel.arena(mission))
+	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else LineDead.make(str(mission.deck), tier_n()) if mission.has("deck") else SiteLayout.quiet(site_theme(), Duel.arena(mission), rng) if mission.has("after_of") else SiteLayout.plan(site_theme(), tier_n(), rng, Duel.arena(mission))
 	mw = int(plan.w)
 	mh = int(plan.h)
 	for rm in plan.rooms:
@@ -518,7 +544,13 @@ func generate():
 ## pipeline/prison.py) instead of station plating: rock floors and faces,
 ## ore carts for cover, a floodlight in the old diggings.
 func cave_reskin():
+	var digs := Rect2()                       # where carts run on rails: none stand about beside them
+	if not rides.tracks.is_empty():
+		var dr: Rect2i = rooms[SiteFurnish.tram_room(self)]
+		digs = Rect2(Vector2(dr.position) * T, Vector2(dr.size) * T).grow(T * 4.0)
 	for st in statics:
+		if st[0] == "vx_vr_rail":
+			continue
 		var key := Vector2i((st[1] as Vector2) / T)
 		st[0] = Vary.tile("vx_pr_rock_floor", key.x, key.y)
 	for pr in props:
@@ -532,7 +564,7 @@ func cave_reskin():
 		elif nm == "vx_int_hull_ns":
 			pr[0] = "vx_pr_rock_side"
 		elif nm == "vx_int_cover_cases":
-			pr[0] = "vx_pr_ore_cart"
+			pr[0] = "vx_pr_ore_cart" if not digs.has_point(p) else "vx_int_low_cave_1"
 		elif nm == "vx_pr_floodlight":
 			lamps.append(p)
 
@@ -683,6 +715,13 @@ func trim_crew():
 
 ## Floors, walls, cover, crates, guards and the objective for the rooms.
 func build():
+	shell()
+	if str(plan.get("theme", "")) == "lab":
+		return          # a Beam Relay chamber: its pieces are site_beam.gd's, and no one is here
+	people_and_goods()
+
+## The floor, the walls round it and the way in.
+func shell():
 	# floors (baked) and walls around them
 	if art() != null:
 		art().floors(self)              # drawn by hand (site_art.gd)
@@ -713,8 +752,8 @@ func build():
 	# airlock
 	props.append(["vx_int_bulkhead", exit_p + Vector2(0, -T * 1.2), 0.0, SITE_SLOT, 0.0, exit_p.y - T])
 	lamps.append(exit_p)
-	if str(plan.get("theme", "")) == "lab":
-		return          # a Beam Relay chamber: its pieces are site_beam.gd's, and no one is here
+
+func people_and_goods():
 	# every room: cover, junk, a lamp and its guards
 	var tier := tier_n()
 	var share := {}
@@ -1050,6 +1089,7 @@ func _process(dt: float):
 	SiteStealth.step(self, dt)
 	if not duel.shut_in():
 		SiteBunker.step(self, dt)
+	rides.step(dt)
 	SiteBreach.step(self, dt)
 	DeadShip.step(self, dt)
 	SiteFinale.step(self, dt)
@@ -1058,6 +1098,8 @@ func _process(dt: float):
 	SiteRob.step(self)
 	if life is SiteLife:
 		life.step(dt)
+	if home_folk != null:
+		home_folk.step(dt)
 	bump_bodies()
 	for s in sparks:
 		s.t -= dt
@@ -1191,7 +1233,11 @@ func step_player(dt: float):
 	# still moving.
 	var dir: Vector2 = Gait.ease_move(player, raw, dt)
 	player.stick_aim = stick.length() > 0.2
-	if rolls.busy():
+	if vaults.going():
+		p = vaults.move(dt)
+	elif tuck.on:
+		p = tuck.move(p, raw, dt)
+	elif rolls.busy():
 		p = rolls.move(p, dt)
 		# as below: with no aim of your own, you aim the way you go
 		if bot == null and (g.controls.device == "pad" or g.touch) and stick.length() <= 0.2:
@@ -1214,6 +1260,8 @@ func step_player(dt: float):
 			if gs.has("slow") and t - float(player.get("last_shot", -99.0)) < 0.3:
 				sp *= float(gs.slow)
 			var step: Vector2 = dir * sp * dt
+			if bot == null and vaults.run(raw):
+				step = Vector2.ZERO
 			p = move(p, step, 7.0)
 			player.walk = float(player.walk) + step.length()
 			# on a pad or touch with the aim stick at rest, you aim where you walk
@@ -1352,8 +1400,14 @@ func player_pose() -> String:
 		return ps if hold == "" else (hold if ps == "idle" else hold + "_" + ps)
 	return "idle" if hold == "" else hold
 
+## Plates or stone underfoot, that a slide strikes sparks from.
+func hard_floor() -> bool:
+	return theme() != "cave"
+
 func player_bob(pose: String) -> float:
-	if rolls.jointed() and (pose.begins_with("act:load") or not pose.begins_with("act:")):
+	if vaults.going():
+		return vaults.lift()
+	if rolls.jointed() and (pose.begins_with("act:load") or not pose.begins_with("act:") or rolls.legs()):
 		return 0.0
 	if rolls.busy():
 		return acts.Tumble.lift(acts.rolled(), rolls.on)
@@ -1439,9 +1493,13 @@ func roll():
 		return
 	if SiteOffer.laden(self):
 		return
+	var dir: Vector2 = g.controls.move_vector() if bot == null or not quick_rolls() else bot.move_dir
+	if bot == null and vaults.press(dir):
+		tuck.leave()
+		return
 	if not rolls.at_ease() and not spend_dodge(g.personal.ROLL_STAMINA):
 		return
-	var dir: Vector2 = g.controls.move_vector() if bot == null or not quick_rolls() else bot.move_dir
+	tuck.leave()
 	rolls.begin(dir.normalized() if dir.length() > 0.1 else aim)
 
 ## Reload from your spare magazines (shops stage 2): the gun is topped up
@@ -1547,6 +1605,8 @@ func step_gun(gs: Dictionary, dt: float):
 ## rounds burst_gap apart then waits; the LMG spins up from rate0 to rate
 ## over spin_t of held fire; a charge gun's capacitor fills between shots.
 func fire() -> bool:
+	if vaults.going():
+		return false                       # one hand is on the crate
 	if pair.out:
 		return not rolls.busy() and pair.attack()
 	if might.busy():
@@ -1801,6 +1861,7 @@ func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.d
 	for k in range(10):
 		sparks.append({"p": p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, r * 0.7), "t": rng.randf_range(0.3, 0.6), "col": Color(1.0, rng.randf_range(0.4, 0.8), 0.2)})
 	g.audio.play("explode", Vector2.ZERO, -3.0)
+	glass.blast(p, r)
 	if player.p.distance_to(p) < 260.0:
 		shake = maxf(shake, 1.0 - player.p.distance_to(p) / 300.0)
 	for e in enemies:
@@ -1900,7 +1961,7 @@ func melee() -> bool:
 
 func shake_offset() -> Vector2:
 	if shake <= 0.0:
-		return feel.offset()
+		return feel.offset() + rolls.motion.jolt(g)
 	return feel.offset() + Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * 7.0 * shake * shake
 
 func alert_near(p: Vector2, r: float, room := -1):
@@ -2640,7 +2701,7 @@ func step_bullets(dt: float):
 				b.life = -1.0
 				b.p = np
 				continue
-			if thrown.stops(b, np) or pair.stops(b, np):
+			if thrown.stops(b, np) or pair.stops(b, np) or tuck.stops(b, np) or glass.stops(b, np):
 				b.life = -1.0
 				b.p = np
 				continue
@@ -3003,6 +3064,8 @@ func objective_text() -> String:
 		return SiteFinale.text(self)
 	if DeadShip.applies(self):
 		return DeadShip.text(self)
+	if mission.get("stray", false) and mission.has("home"):
+		return Strongholds.text(mission, done)
 	if ship_mode:
 		var hold := "hold empty" if stacks_left() == 0 else "%d cargo stack%s in the hold" % [stacks_left(), "" if stacks_left() == 1 else "s"]
 		if done:
@@ -3104,6 +3167,8 @@ func update_near():
 	if p.distance_to(exit_p) < 40.0:
 		near = {"kind": "exit"}
 		prompt = g.controls.prompt("interact") + " Leave the station" + (" and finish the contract" if objective.done else (" (contract failed)" if objective.get("failed", false) else " (contract stays open)"))
+		if mission.get("stray", false) and mission.has("home"):
+			prompt = g.controls.prompt("interact") + Strongholds.way_out(objective.done)
 		var late: String = SiteOffer.behind(self)
 		if late != "":
 			prompt += "  ·  " + late
@@ -3147,6 +3212,8 @@ func update_near():
 		return
 	if SiteBunker.near(self) or life is SiteLife and life.near():
 		return
+	if home_folk != null and home_folk.near():
+		return
 	for c in crates:
 		if p.distance_to(c.p) < 30.0 and (not c.open or not (c.get("items", []) as Array).is_empty()):
 			near = {"kind": "crate", "c": c}
@@ -3168,6 +3235,8 @@ func update_near():
 			else:
 				prompt = g.controls.prompt("interact") + " Tag %d %s for your loader robots" % [mini(int(cg.n), tag_room(cg)) if cg.has("stash") else int(cg.n), nm]
 			return
+	if rides.near():
+		return
 	SiteOffer.last(self)
 
 func interact():
@@ -3177,6 +3246,8 @@ func interact():
 	match str(near.kind):
 		"exit":
 			leave()
+		"folk":
+			home_folk.use(near)
 		"crate":
 			open_crate(near.c)
 		"drop":
@@ -3218,6 +3289,8 @@ func interact():
 			SiteStealth.use(self, near.term)
 		"breach", "bk_locker", "bk_relay":
 			SiteBunker.use(self, near)
+		"belts", "cart":
+			rides.use(near)
 		"life":
 			life.use(near)
 		"fin_take":
@@ -3386,6 +3459,8 @@ func save_crate(c: Dictionary):
 
 ## The place a body box here belongs to ("": gear can't wait here).
 func body_key() -> String:
+	if mission.has("home"):
+		return "home:" + str(mission.home)    # the same place, whoever sent you (strongholds.gd)
 	if str(mission.get("id", "")) != "":
 		return str(mission.id)                # a contract's site
 	if mission.has("ship_id"):
@@ -3499,6 +3574,7 @@ func build_ship_nav():
 				walk_astar.set_point_solid(Vector2i(x, y), true)
 	_nav_mark(astar, solids, 0.0)
 	_nav_mark(walk_astar, solids + covers, 4.0)
+	_nav_mark(walk_astar, rows.map(func(q): return q[0]), 7.0)      # out in the open: nobody has to brush past those
 
 func _nav_mark(a: AStarGrid2D, rects: Array, grow: float):
 	var n := nav_size()
@@ -3960,6 +4036,8 @@ func leave():
 		g.roles.set_injury(g.personal.max_hp() - float(player.hp))
 	if ship_mode:
 		finish_ship(false)
+	elif mission.get("stray", false):
+		pass                                     # nobody sent you (careers/strongholds.gd)
 	elif objective.done:
 		if not loot_log.is_empty():
 			note = " · loot: " + ", ".join(loot_log.slice(0, 4))
@@ -4022,11 +4100,11 @@ func relight():
 ## (site_layout.gd) picks the mood: a deserted station is cold and nearly
 ## dark, a corporate facility clean and bright, a bunker low and harsh, an
 ## outpost floodlit, a cave hideout black rock under strung lanterns.
-const THEME_MOOD := {"derelict": "deserted", "facility": "facility", "bunker": "bunker", "outpost": "outpost", "cave": "cave", "lab": "atelier"}
+const THEME_MOOD := {"derelict": "deserted", "facility": "facility", "bunker": "bunker", "outpost": "outpost", "cave": "cave", "lab": "atelier", "dock": "outpost", "range": "facility"}
 ## Wall and fitting tint per theme (the rust slot): rust-brown wrecks, pale
 ## corporate panels, olive military, frontier orange-grey, dark rock.
 const THEME_TINT := {"derelict": Color("#5a4a40"), "facility": Color("#8c96a4"), "bunker": Color("#4d5238"),
-	"outpost": Color("#6e5a48"), "cave": Color("#4a3f38"), "lab": Color("#8a7a66")}
+	"outpost": Color("#6e5a48"), "cave": Color("#4a3f38"), "lab": Color("#8a7a66"), "dock": Color("#5f5f66"), "range": Color("#8a7a66")}
 
 func theme() -> String:
 	return "ship" if ship_mode else str(plan.get("theme", "derelict"))
@@ -4334,9 +4412,12 @@ func draw_room(v):
 	SiteStealth.draw(self, v)
 	doorways.draw(v)
 	SiteBunker.draw(self, v)
+	rides.draw(v)
 	SiteOffer.draw(self, v)
 	if life is SiteLife:
 		life.draw_place(v)
+	if home_folk != null:
+		home_folk.draw(v)
 	duel.draw(v)
 	for e in enemies:
 		if not e.dead and visible_at(e.p, 30.0):
@@ -4360,7 +4441,7 @@ func draw_room(v):
 		var pose := player_pose()
 		var lift := deck_z + player_bob(pose)
 		rolls.draw(v)
-		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, player_look(), feel.your_kick(), acts.spin(), rolls.joints(pose))
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, vaults.order(player.p.y) + 0.1, pose, player_look(), feel.your_kick(), acts.spin(), acts.joints(pose))
 	else:
 		g.personal.draw(v, player.p, float(player.face), deck_z, player.p.y + 0.1, "act:work1:kneel", player_look())
 	pair.draw(v)

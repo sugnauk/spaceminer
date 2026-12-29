@@ -7,7 +7,7 @@ const Tin := preload("res://src/onfoot/duels/tinman_body.gd")
 const Body := preload("res://src/onfoot/duels/body.gd")
 ## Who, in which pose, which way they face (degrees, 90: at you).
 const WHO := {"king": ["rest", 74.0], "ivy": ["rest", 65.0], "dax": ["rest", 65.0], "keeper": ["rest", 70.0], "vale": ["rest", 70.0], "greenwing": ["rest", 65.0],
-	"marshal": ["rest", 68.0], "malo": ["rest", 70.0], "thorn": ["rest", 60.0], "vesna": ["rest", 68.0], "warden": ["rest", 66.0], "holt": ["rest", 72.0], "kell": ["rest", 75.0]}
+	"marshal": ["rest", 68.0], "malo": ["rest", 70.0], "thorn": ["rest", 60.0], "vesna": ["rest", 68.0], "warden": ["rest", 66.0], "doukas": ["rest", 62.0], "holt": ["rest", 72.0], "kell": ["rest", 75.0]}
 
 class Hand extends Notes:
 	func put_limb(nm: String, at: Vector3, b: Basis, pivot: Vector3, k := 1.0, f := 0.0, o = null, low := -INF, upto := INF, x = 0, bent = [], _pat = [], _gold = 0.0):

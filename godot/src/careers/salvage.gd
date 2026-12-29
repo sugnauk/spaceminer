@@ -230,6 +230,7 @@ func hulks(wi: int) -> Array:
 		for s in ex.derelicts(wi):
 			out.append({"id": "deep:" + str(s.id), "p": s.p, "model": DEEP_MODEL, "name": "Deep-space derelict", "deep": true, "sig": str(s.id)})
 	out.append_array(g.junk.hulks(wi))
+	out.append_array(g.dhomes.hulks(wi))
 	return out
 
 func hulk(id: String) -> Dictionary:
@@ -276,6 +277,8 @@ func part_def(part: String) -> Dictionary:
 func _model_of(id: String) -> String:
 	if g.junk.is_junk(id):
 		return str(g.junk.piece(id).get("model", DEEP_MODEL))
+	if id.begins_with("deep:home:"):
+		return g.dhomes.model_of(id)
 	return DEEP_MODEL if id.begins_with("deep:") else SITE_MODEL
 
 ## Share of the hull still there (1 = untouched, 0 = stripped bare).
@@ -468,7 +471,7 @@ func _stripped(h: Dictionary):
 		g.broadside.album.wreck(str(h.model))    # a card out of its rec room
 	if rng.randf() < BLUEPRINT_CHANCE:
 		grant_bp()
-	if h.get("deep", false) and g.get("explore") != null:
+	if str(h.get("sig", "")) != "" and g.get("explore") != null:
 		g.explore.salvaged(str(h.sig))
 	g.notify("%s stripped bare" % str(h.name), Color("#8fe07a"))
 

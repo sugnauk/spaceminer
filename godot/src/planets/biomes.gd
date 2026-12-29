@@ -59,6 +59,10 @@ const LANDS := {
 		"trees": [["vx_fl_yucca", 5], ["vx_fl_dead", 3], ["vx_fl_cactus_v2", 2]], "tree": 0.03,
 		"under": [["thorn", 5], ["tallgrass", 3], ["agave", 2]], "bush": 0.07, "cover": ["c_dry", "c_dry_v2", "c_twigs", "c_twigs_v2"], "low": 0.24,
 		"herds": [["lizard", 5, 2], ["woolback", 1, 3]], "birds": 0, "air": [], "look": {"rock_tint": Color(1.35, 0.82, 0.6), "ranges": Color(0.62, 0.36, 0.24)}},
+	"crags": {"name": "Bare crags", "style": "crags", "pal": {"ter_soil": "#3f3a3b", "ter_dust": "#bdb0a0", "ter_moss": "#747549", "ter_grass2": "#666f45", "ter_sand": "#8c8078", "ter_dirt": "#786e69", "ter_dirt2": "#625a58", "ter_gravel": "#a3968a", "ter_path": "#9a8e82", "leaf1": "#56693a", "leaf2": "#45562f", "leaf3": "#7f8c4c", "ter_grass1": "#5a6440", "ter_grass3": "#4e5838", "ter_tip": "#747549", "ter_flower": "#8d5a42"},
+		"trees": [["vx_ter_tree_1_v2", 5], ["vx_ter_tree_0_v2", 3], ["vx_fl_dead", 1]], "tree": 0.045,
+		"under": [["tallgrass", 2], ["heath", 3], ["stump", 1]], "bush": 0.03, "cover": ["c_dry", "c_twigs", "c_moss"], "low": 0.10,
+		"herds": [["hopper_v2", 3, 2]], "birds": 0, "air": [], "bed": WATER, "look": {"rock_tint": Color(1.10, 1.10, 1.18), "ranges": Color(0.46, 0.43, 0.42)}},
 	"ironwood": {"name": "Ironwood scrub", "pal": {"ter_sand": "#8c7a68", "ter_dirt": "#6e5a4c", "ter_dirt2": "#54443c", "ter_gravel": "#a09488", "leaf1": "#4e7c74", "leaf2": "#3c6260", "leaf3": "#86b0a0", "ter_flower": "#e09040"},
 		"trees": [["vx_fl_ironwood", 6], ["vx_fl_dead", 1]], "tree": 0.08,
 		"under": [["tubes_v2", 3], ["thorn", 3], ["agave", 2], ["lichen", 2]], "bush": 0.08, "cover": ["c_dry", "c_buttons", "c_twigs", "c_moss"], "low": 0.24,
@@ -114,7 +118,9 @@ const BY_TYPE := {
 const AIRLESS := ["barrens", "hollows"]
 ## Hand-placed sites (content.json) and the home capital keep their look.
 const FIXED := {"greenfall": "meadow", "redcut": "savanna", "hollow_fall": "woodland", "drywell": "barrens", "glassfield": "hollows", "city_terra": "meadow", "choir_fall": "jungle",
-	"jackdaw_landing": "ashland", "quittance": "badlands", "cold_shaft": "tundra", "stormbreak": "taiga", "high_den": "snowfield", "stillwater": "snowfield", "gravelock_ice": "snowfield", "singing_relay": "desert", "peg_nine": "meadow", "barrow_hill": "meadow", "old_stand": "woodland"}
+	"jackdaw_landing": "ashland", "quittance": "badlands", "cold_shaft": "tundra", "stormbreak": "taiga", "high_den": "snowfield", "stillwater": "snowfield", "gravelock_ice": "snowfield", "singing_relay": "desert", "peg_nine": "meadow", "barrow_hill": "meadow", "old_stand": "woodland", "kettle": "crags",
+	"barefoot_sands": "desert", "cold_road": "snowfield", "press_floor": "ironwood", "quiet_glass": "crystal",
+	"long_bend": "meadow", "last_survey": "ashland", "tally_meadow": "glowwild"}
 
 static var pals := {}
 

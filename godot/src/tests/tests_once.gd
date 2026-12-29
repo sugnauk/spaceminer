@@ -59,13 +59,13 @@ func test_once_outlaw():
 	open_all()
 	var si: int = g.bosses.homes("ivy")[0]
 	ok(range(30).any(func(_i): return str(g.bosses.offer(si).get("named", "")) == "ivy"), "alive, she is wanted")
-	g.ground.st().offers.legal = [g.bosses.make("ivy", si)]
+	var m: Dictionary = g.bosses.make("ivy", si)
+	g.ground.st().offers.legal = [m.duplicate(true)]
 	var e := {"named": "ivy"}
 	g.bosses.spoils(e, {"tier": 2})
 	ok(g.once.dead("ivy") and g.ground.st().offers.legal.is_empty(), "dead, her contract comes off the board")
 	ok(range(60).all(func(_i): return str(g.bosses.offer(si).get("named", "")) != "ivy" and g.travel_events.amb.boss_for(si) != "ivy") and not g.runs.callers(si).has("ivy"), "and no board, ambush or caller brings her back")
 	# you went down with the contract still open: nobody is there the second time
-	var m: Dictionary = g.bosses.make("ivy", si)
 	m.spoils = []
 	g.S.current = int(m.wi)
 	g.ground.st().active = m
@@ -138,7 +138,7 @@ func test_once_trail():
 	ok(g.once.led("malo") and g.once.st().trail.size() == 1, "one boss leads to the next, a little harder")
 	var si: int = g.bosses.homes("malo")[0]
 	ok(str(g.bosses.offer(si).get("named", "")) == "malo", "whose contract is up in their region, new pilot or not")
-	ok(g.once.where("malo").contains("Rustbanner"), "and you are told where: " + g.once.where("malo"))
+	ok(g.once.where("malo").contains(str(g.db.planets[g.haunts.planet("malo")].name)), "and you are told where: " + g.once.where("malo"))
 	g.once.kill("malo")
 	ok(not g.once.led("malo") and g.once.led("hill") and str(g.bhunts.st().tip) == "hill", "a clue to a giant goes to Hedda")
 	g.once.kill("king")
@@ -233,8 +233,10 @@ func test_leader_tricks():
 	var spot := Vector2.INF
 	for i in range(16):
 		var p: Vector2 = e.p + Vector2.from_angle(i * TAU / 16.0) * 100.0
-		if spot == Vector2.INF and room.los(e.p, p) and not room.blocked(p, 8.0):
+		# (a crate he clips stops him, as it should: a clear lane)
+		if spot == Vector2.INF and room.los(e.p, p) and range(1, 13).all(func(k): return not room.blocked(e.p.lerp(p, k / 12.0), 18.0)):
 			spot = p
+	ok(spot != Vector2.INF, "with room to run at you")
 	room.player.p = spot
 	e.rush = 0.0
 	var life := float(room.player.hp) + float(room.player.shield)

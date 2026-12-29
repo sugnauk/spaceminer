@@ -59,13 +59,15 @@ const MOVESETS := {"tinman": "res://src/onfoot/duels/tinman.gd", "ivy": "res://s
 	"marshal": "res://src/onfoot/duels/marshal.gd", "king": "res://src/onfoot/duels/king.gd",
 	"malo": "res://src/onfoot/duels/malo.gd", "vesna": "res://src/onfoot/duels/vesna.gd",
 	"thorn": "res://src/onfoot/duels/thorn.gd", "warden": "res://src/onfoot/duels/warden.gd",
-	"holt": "res://src/onfoot/duels/holt.gd", "kell": "res://src/onfoot/duels/kell.gd"}
+	"holt": "res://src/onfoot/duels/holt.gd", "kell": "res://src/onfoot/duels/kell.gd",
+	"doukas": "res://src/onfoot/duels/doukas.gd"}
 ## Rooms these bosses need, in tiles (site_layout.gd; on a planet lair_gen.gd,
 ## in the war base warbase_raid.gd). Holt and Kell have theirs already: they
 ## are no contracts, vault_raid.gd and dock_raid.gd put them on (stage()).
-const ARENAS := {"tinman": Vector2i(20, 13), "ivy": Vector2i(20, 13), "dax": Vector2i(22, 13), "keeper": Vector2i(20, 14),
-	"vale": Vector2i(20, 13), "greenwing": Vector2i(21, 14), "marshal": Vector2i(22, 14), "king": Vector2i(22, 15),
-	"malo": Vector2i(21, 14), "vesna": Vector2i(22, 14), "thorn": Vector2i(21, 14), "warden": Vector2i(22, 14)}
+const ARENAS := {"tinman": Vector2i(22, 13), "ivy": Vector2i(22, 13), "dax": Vector2i(22, 13), "keeper": Vector2i(22, 14),
+	"vale": Vector2i(22, 13), "greenwing": Vector2i(21, 14), "marshal": Vector2i(22, 14), "king": Vector2i(22, 15),
+	"malo": Vector2i(22, 14), "vesna": Vector2i(22, 14), "thorn": Vector2i(22, 14), "warden": Vector2i(22, 14),
+	"doukas": Vector2i(26, 16)}      # (canyon_gen.gd: on a cliff top)
 
 const CUTS := [0.66, 0.33]       # share of health where a new phase starts
 const PLATE := 0.12              # of a shot gets through between openings
@@ -93,6 +95,7 @@ const NEAR := 38.0               # a lunge stops this short of you
 const GOLD := Color("#ffd27a")
 const NAP_T := 4.0               # s it takes one you found asleep to be a danger
 const PROVOKE := 12               # hits on his plate and he won't wait for his guards
+const Place := preload("res://src/onfoot/duel_place.gd")
 const FONT := preload("res://assets/fonts/Rajdhani-Bold.ttf")
 
 var s
@@ -137,6 +140,9 @@ var aims: Array = []             # this phase's targets: {k, x: its row, hp, lef
 var far_t := 0.0                 # s you have kept well away
 var scars: Array = []            # where blows went: {pts, t, bits: [[p, size, from]], tone}
 var staggers := 0
+const TAKEN := {"king": "vx_king_husk", "greenwing": "vx_green_cocoon", "thorn": "vx_tt_trophy"}
+var quiet := false               # nobody is left to fight in it
+var place = null                 # what the room looks like (duel_place.gd), for the outlaws
 
 func _init(scene):
 	s = scene
@@ -145,7 +151,7 @@ static func fits(m: Dictionary) -> bool:
 	return MOVESETS.has(str(m.get("named", ""))) and str(m.get("type", "")) == "bounty"
 
 static func arena(m: Dictionary) -> Vector2i:
-	return ARENAS.get(str(m.get("named", "")), Vector2i.ZERO) if fits(m) else Vector2i.ZERO
+	return ARENAS.get(str(m.get("named", m.get("after_of", ""))), Vector2i.ZERO) if fits(m) or m.has("after_of") else Vector2i.ZERO
 
 func on() -> bool:
 	return b != null
@@ -170,6 +176,9 @@ func owns(x: Dictionary) -> bool:
 
 func setup():
 	g = s.g
+	if s.mission.has("after_of"):
+		_over_with(str(s.mission.after_of))
+		return
 	if not fits(s.mission) or s.ship_mode:
 		return
 	for x in s.enemies:
@@ -195,6 +204,33 @@ func setup():
 		var sq := Rect2(Vector2(q) * s.T, Vector2(s.T, s.T))
 		gates.append({"p": sq.get_center(), "r": sq, "a": PI * 0.5 if side else 0.0})
 
+## Their room, and they are long dead (careers/strongholds.gd).
+func _over_with(k: String):
+	var own: Dictionary = s.duel_ground() if s.has_method("duel_ground") else {}
+	var r: Rect2i = own.get("r", s.rooms[s.goal_room])
+	ways = own.holes if own.has("holes") else s.plan.doors
+	up = float(own.get("up", 0.0))
+	quiet = true
+	key = k
+	rng.seed = hash(k)
+	b = load(MOVESETS[key]).new(self)
+	book = (b.get_script() as Script).get_script_constant_map()
+	box = Rect2(Vector2(r.position) * s.T, Vector2(r.size) * s.T)
+	b.setup()
+	b.gone = 99.0
+	at = box.get_center() - Vector2(0, 9000)
+	ph = "wait"
+	for x in b.get("holes") if b.get("holes") is Array else []:      # Ivy's graves are filled in
+		x.shut = true
+	for x in b.get("decals") if b.get("decals") is Array else []:      # ... and so is the pit she worked at
+		if str(x[0]) == "vx_ivy_pit":
+			x[0] = "vx_ivy_shut"
+	if TAKEN.has(k):                    # the people they kept in there have been taken down
+		b.stand = (b.stand as Array).filter(func(x): return not str(x[0]).begins_with(TAKEN[k]))
+	place = Place.new(self, up) if Place.has(k) else null
+	if k == "vale":                    # his papers are being filed
+		place.sweep()
+
 ## Puts a fight on: which one, who it is (one of scene.enemies), and where.
 ## Whoever calls it says what shuts you in (gates).
 func stage(k: String, who: Dictionary, room: Rect2):
@@ -207,6 +243,7 @@ func stage(k: String, who: Dictionary, room: Rect2):
 	learn = book.has("TARGETS")
 	box = room
 	at = b.setup()
+	place = Place.new(self, up) if Place.has(k) else null
 	e.p = at
 	e.duel = true
 	e.r = b.WIDE
@@ -248,6 +285,10 @@ func step(dt: float):
 	if b == null or s.dead:
 		return
 	pt += dt
+	if quiet:
+		if place != null:
+			place.step(dt)
+		return
 	match ph:
 		"wait":
 			if not cleared:
@@ -264,7 +305,7 @@ func step(dt: float):
 					s.mission.run_awake = true
 					open_up(b.NAP, NAP_T)
 		"turn":
-			if pt >= TURN_T:
+			if pt >= TURN_T and b.ready():
 				begin("fight")
 				rest = 0.35
 		"fell":
@@ -278,6 +319,8 @@ func step(dt: float):
 	for a in aims:
 		a.lit = float(a.lit) + dt
 	b.step(dt)
+	if place != null:
+		place.step(dt)
 	_shove()
 
 ## How loud the music is: it has somewhere to go.
@@ -390,6 +433,8 @@ func _again():
 	last_seq = ""
 	scars = []
 	b.reset()
+	if place != null:
+		place.reset()
 	_ways()
 	s.cam = s.player.p
 	begin("intro")
@@ -752,6 +797,8 @@ func shot(q: Dictionary, np: Vector2) -> bool:
 	return b.has_method("touched") and b.touched(q, np)
 
 func burst(p: Vector2, r: float, dmg: float):
+	if place != null:
+		place.blown(p, r)
 	if not learn or ph != "fight":
 		return
 	for a in showing():
@@ -806,6 +853,16 @@ func scar_line(p: Vector2, a: float, far: float, w: float):
 ## inside, thrown out from c, over cracks that run as far as it did.
 ## hollow: only its edge (the ground inside was safe).
 func scar(pts: PackedVector2Array, c: Vector2, hollow := false):
+	if place != null and not hollow:
+		var wide := 0.0
+		for x in pts:
+			wide += x.distance_to(c) / pts.size()
+		if pts.size() == 4:            # a line: all along it
+			var ends := [(pts[0] + pts[3]) * 0.5, (pts[1] + pts[2]) * 0.5]
+			for i in range(9):
+				place.blown(ends[0].lerp(ends[1], i / 8.0), maxf(pts[0].distance_to(pts[3]) * 0.6, 10.0))
+		else:
+			place.blown(c, wide * 1.1)
 	if not learn:
 		return
 	var out: Array = []
@@ -908,7 +965,7 @@ func bare(from: Vector2) -> bool:
 
 ## It is somewhere no shot can reach (Ivy, under the floor).
 func away() -> bool:
-	return b != null and b.has_method("away") and b.away()
+	return quiet or b != null and b.has_method("away") and b.away()
 
 ## What a lamp in the arena gives, [colour, strength, tiles], as the fight has it.
 func light(lc: Array, p: Vector2) -> Array:
@@ -1033,11 +1090,15 @@ func draw(v):
 			else:                      # out in the open there is nothing to drop from: up out of the ground
 				v.put_limb(b.gate, Vector3(q.p.x, q.p.y, (k - 1.0) * 48.0), Basis(Vector3(0, 0, 1), q.a), Vector3.ZERO, 1.0, 0.0, (q.p as Vector2).y + 2.0, 0.0)
 	v.up = 0.0
+	if place != null:
+		place.draw(v)
 
 ## Marks on the floor under what is coming, and round what to shoot.
 func draw_fx(ci: CanvasItem, tan_v: float):
 	if b == null:
 		return
+	if place != null:
+		place.light(s.vox)
 	ci.draw_set_transform(Vector2(0, -up * tan_v))
 	if learn:
 		_draw_scars(ci)

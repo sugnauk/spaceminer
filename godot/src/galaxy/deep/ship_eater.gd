@@ -64,7 +64,7 @@ const HINTS := {
 	"full": "It ate too much to move: shoot it now",
 }
 ## Said as you go in again.
-const AGAIN := ["The gold lights take a shot in full, whatever it is doing", "A wreck it dropped stops what it throws", "The more wrecks it swallows, the longer it lies there"]
+const AGAIN := ["The glowing parts take a shot in full, whatever it is doing", "A wreck it dropped stops what it throws", "The more wrecks it swallows, the longer it lies there"]
 
 var d                             # deep.gd
 var g

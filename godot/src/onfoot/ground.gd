@@ -216,6 +216,8 @@ func ensure_mode():
 		sc.register_mode("nest", {"scene": "res://src/stations/vharr_nest.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("store", {"scene": "res://src/stations/store_deck.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("afterhours", {"scene": "res://src/planets/after_hours.gd", "sequence": "fade", "exit_sequence": seq, "keep_sim": true})
+		sc.register_mode("range", {"scene": "res://src/stations/training_range.gd", "sequence": "fade", "exit_sequence": "fade", "keep_sim": true})
+		sc.register_mode("loaddock", {"scene": "res://src/stations/loading_dock.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		for k in ["drugvault", "burnroom", "druglab"]:
 			sc.register_mode(k, {"scene": "res://src/stations/%s.gd" % {"drugvault": "drug_vault", "burnroom": "burn_room", "druglab": "drug_lab"}[k], "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("casinovault", {"scene": "res://src/stations/casino_vault.gd", "sequence": "fade", "exit_sequence": "fade", "keep_sim": true})
@@ -665,6 +667,8 @@ func surface_pay(tier: int, mult := 1.0) -> float:
 
 ## Where the site of a contract is (world position at its planet).
 func site_pos(m: Dictionary) -> Vector2:
+	if m.has("at"):
+		return m.at                  # picked by whoever posted it (progression/first_job.gd)
 	if m.has("warbase"):
 		return g.wjobs.hatch(int(m.wi))
 	if str(m.get("type", "")) == "store":
@@ -750,10 +754,14 @@ func fail(why: String):
 
 # ------------------------------------------------------------ strike picket
 
+## A strike's picket, or the one lookout drone of the first of these a new pilot does.
+func has_picket(m: Dictionary) -> bool:
+	return str(m.get("type", "")) == "strike" or m.has("lookout")
+
 ## Picket ships of a strike contract still in space.
 func picket(m: Dictionary) -> Array:
 	var out: Array = []
-	if m.is_empty() or str(m.get("type", "")) != "strike":
+	if not has_picket(m):
 		return out
 	var wi := int(m.wi)
 	if wi < 0 or wi >= g.S.worlds.size():
@@ -764,7 +772,7 @@ func picket(m: Dictionary) -> Array:
 	return out
 
 func clear_picket(m: Dictionary):
-	if m.is_empty() or str(m.get("type", "")) != "strike":
+	if not has_picket(m):
 		return
 	var w: Dictionary = g.S.worlds[int(m.wi)]
 	for s in picket(m):
@@ -772,13 +780,21 @@ func clear_picket(m: Dictionary):
 
 ## Why you can't board yet ("" when you can).
 func board_lock(m: Dictionary) -> String:
-	if str(m.get("type", "")) == "strike" and not m.get("picket_done", false):
-		return "Break the picket first"
+	if has_picket(m) and not m.get("picket_done", false):
+		return "Break the picket first" if not m.has("lookout") else "Shoot down the lookout drone first"
 	return g.bmarket.board_lock(m)
 
 func spawn_picket(m: Dictionary):
 	var wi := int(m.wi)
 	var p := site_pos(m)
+	if m.has("lookout"):
+		var one: Dictionary = g.combat.spawn_pirate(wi, "fighter", p + Vector2(0, -240))
+		g.combat.toughen(one, 0)
+		one.home = p
+		one.aggro = true
+		one.gpick = str(m.id)
+		m.picket_up = true
+		return
 	var tier := int(m.tier)
 	var n := 2 + clampi(tier, 1, MAX_TIER)
 	for k in range(n):
@@ -800,7 +816,7 @@ func step_picket(m: Dictionary):
 		return
 	if picket(m).is_empty():
 		m.picket_done = true
-		g.combat.alert("Picket broken: fly in and board the bunker", Color("#8fe07a"), false)
+		g.combat.alert("Picket broken: fly in and board the bunker" if not m.has("lookout") else "The lookout is down: fly up to the dock and slow down", Color("#8fe07a"), false)
 
 ## Called by the derelict scene when the objective is done and you've left.
 func complete(loot_note := "") -> float:
@@ -885,6 +901,8 @@ func step(_dt: float):
 	if g.get("law") != null and g.law.in_prison():
 		return
 	step_picket(m)
+	if m.has("home"):                 # you go in by the front door (strongholds.gd)
+		return
 	if board_lock(m) != "" or str(m.type) == "store":      # two ways into a store: you pick (station_raid.gd)
 		return
 	var d: float = g.S.player.distance_to(site_pos(m))
@@ -928,6 +946,8 @@ func draw_voxel(v, wi: int):
 		if not m.has("story_job"):
 			g.wjobs.way_in(v, str(m.warbase), p)
 		return                   # else war_jobs.gd draws it
+	if m.has("home"):
+		return                   # it stands there anyway (strongholds.gd)
 	if DEEP_TYPES.has(str(m.type)):
 		var td: Dictionary = DEEP_TYPES[str(m.type)]
 		v.put(deep_model(m), p, 0.25 if str(m.type) == "hulk" else 0.0, float(td.scale), Color(0, 0, 0, 1))

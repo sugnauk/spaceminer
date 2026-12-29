@@ -111,7 +111,7 @@ static func draw_arm(v, list: Array, o: Dictionary):
 		var low: float = ground.call(Vector2(p.x, p.y))
 		var w := Limbs.aim(q[1], q[2])
 		if i == n - 1 and not bool(o.get("cut", false)):
-			parts.append(["arm_tip", p, w, TIP, float(q[3]) * 1.16, low])
+			parts.append(["arm_tip", p, w, TIP, float(q[3]) * 1.16, low, 0.0])
 			continue
 		if p.z + AR * VOX * 1.5 < low:
 			continue
@@ -122,17 +122,21 @@ static func draw_arm(v, list: Array, o: Dictionary):
 		elif i == 0 and bool(o.get("root_cut", false)):
 			what = "arm_x"
 			w = Basis(-w.x, -w.y, w.z)
-		parts.append([what, p, w, AXIS, q[3], low])
+		parts.append([what, p, w, AXIS, q[3], low, 1.15 * exp(-pow((float(q[4]) - 0.42) / 0.15, 2.0))])          # a light deep in the arm, fading both ways
 	lay(v, parts, float(o.get("flash", 0.0)), float(o.get("order", 0.0)))
 
 ## Draws parts as they lie from the camera, among what stands on the ice: each
-## in front of whatever stands no nearer than it, and of the parts behind it.
+## in front of whatever stands no nearer than it, and of the parts behind it. One with a seventh
+## entry glows that much of what the others do, to be shot at.
 static func lay(v, parts: Array, flash: float, more := 0.0):
 	parts.sort_custom(func(a, b): return v.near(a[1]) < v.near(b[1]))
 	var last := -INF
+	var gild: float = v.gild
 	for a in parts:
+		v.gild = gild * (float(a[6]) if a.size() > 6 else 1.0)
 		last = maxf(last + 0.02, (a[1] as Vector3).y + more)
 		v.put_limb(N + str(a[0]), a[1], a[2], a[3], a[4], flash, last, a[5])
+	v.gild = gild
 
 # ---------------------------------------------------------------- the head
 

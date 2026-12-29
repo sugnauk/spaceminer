@@ -197,10 +197,20 @@ static func id_at(kind: String, s: Dictionary) -> String:
 	var f := form_at(kind, s)
 	return f if f != "" else kind
 
+## The kind an id (once.gd) is one of: a cousin's id is its form.
+static func kind_of(id: String) -> String:
+	for k in KINDS:
+		if id in (KINDS[k].get("forms", {}) as Dictionary).values():
+			return k
+	return id
+
 ## Wild sites in its country, the nearest system first; or its home, if it has one.
+## A kind with cousins has the homes of them all, or of the `form` you ask for.
 func places(kind: String, si: int, form := "") -> Array:
-	if g.haunts.HOMES.has(kind):
-		return [g.haunts.site(kind)] if g.haunts.waits(kind, si) else []
+	var ids: Array = [form] if form != "" else [kind] + (KINDS[kind].get("forms", {}) as Dictionary).values()
+	var homes: Array = g.haunts.HOMES.keys().filter(func(k): return k in ids)
+	if not homes.is_empty():
+		return homes.filter(func(k): return g.haunts.waits(k, si)).map(func(k): return g.haunts.site(k))
 	var best := JUMPS + 1
 	var out: Array = []
 	for x in [si] + range(g.db.systems.size()).filter(func(i): return i != si):
@@ -233,13 +243,8 @@ func offer(si: int) -> Dictionary:
 
 ## The contract for one of them by its id (once.gd), or {} when it is dead or too far off.
 func make_id(id: String, si: int) -> Dictionary:
-	if not FORMS.has(id):
-		return make(id, si)
-	for k in KINDS:
-		if id in (KINDS[k].get("forms", {}) as Dictionary).values():
-			var l := places(k, si, id)
-			return {} if l.is_empty() else make(k, si, l[rng.randi() % l.size()])
-	return {}
+	var l := places(kind_of(id), si, id if FORMS.has(id) else "")
+	return {} if l.is_empty() else make(kind_of(id), si, l[rng.randi() % l.size()])
 
 func make(kind: String, si: int, at := {}) -> Dictionary:
 	var d: Dictionary = KINDS[kind]
@@ -264,8 +269,8 @@ func make(kind: String, si: int, at := {}) -> Dictionary:
 	var m := {"id": "g%d" % int(gr.st().seq), "type": "hunt", "from": "averill", "illegal": false, "foe": str(s.get("foe", "bandit")) if str(s.get("foe", "")) != "" else "bandit", "tier": tier, "seed": rng.randi(),
 		"wi": g.sites.planet_of(s), "site": str(s.name), "site_key": str(s.key), "reward": gr.surface_pay(tier, PAY),
 		"hunt": hunt}
-	if str(s.get("home", "")) == kind:
-		g.haunts.terms(kind, m)
+	if str(s.get("home", "")) == id_at(kind, s):
+		g.haunts.terms(str(s.home), m)
 	m.name = "Big hunt: %s" % str(hunt.name)
 	m.desc = _brief(hunt, str(s.name), g.sites.body_name(s))
 	return m
@@ -449,6 +454,12 @@ func _figure_air(v, p: Vector2, top: float, u: float, kind: String, order: float
 				if fposmod(t * 0.27, 1.0) < 0.35:
 					bit.call("ember", Vector3(-13.0 + 7.0 * (_toss(i, 3) - 0.5) * k, 9.0 + 3.0 * k, 10.0 + 9.0 * k * (1.0 - k)), 0.4)
 			v.add_light(p + Vector2(0, 4) * u, top + 26.0 * u, 60.0, Color(1.0, 0.25, 0.18), 0.7 + 0.15 * sin(t * 2.6))
+		"squat":                                           # a power line that shorts under it, and its back that breathes
+			for i in range(6):
+				var k := fposmod(t * 1.2 + _toss(i, 2) * 0.3, 1.0)
+				if fposmod(t * 0.23, 1.0) < 0.3:
+					bit.call("ember", Vector3(11.0 + 8.0 * (_toss(i, 3) - 0.5) * k, 9.0 + 3.0 * k, 9.0 + 9.0 * k * (1.0 - k)), 0.4)
+			v.add_light(p + Vector2(-8, 0) * u, top + 34.0 * u, 60.0, Color(1.0, 0.42, 0.2), 0.6 + 0.2 * sin(t * 1.5))
 		"wound":                                           # sparks up out of the cracks
 			for i in range(10):
 				var k := fposmod(t * (0.2 + 0.1 * _toss(i, 1)) + _toss(i, 2), 1.0)

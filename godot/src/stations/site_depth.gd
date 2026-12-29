@@ -27,7 +27,7 @@ const SiteFurnish := preload("res://src/stations/site_furnish.gd")
 const WallBays := preload("res://src/stations/wall_bays.gd")
 const T := 24.0
 const V := 1.5
-const LOOKS := {"derelict": "ds", "facility": "fc", "bunker": "bk", "cave": "cv", "prison": "cv", "outpost": "op", "lab": "lb", "citadel": "fc", "hive": "cv", "pit": "cv"}
+const LOOKS := {"derelict": "ds", "facility": "fc", "bunker": "bk", "cave": "cv", "prison": "cv", "outpost": "op", "lab": "lb", "citadel": "fc", "hive": "cv", "pit": "cv", "dock": "ds", "range": "lb"}
 const TOP := 28                 # a mass tile's top, in voxels
 const RISE := {                 # height of the mass by distance from the floor (voxels)
 	"ds": [13, 13, 19], "fc": [13, 17, 17, 21, 21], "bk": [13, 18, 22, 25, 26], "cv": [14, 20, 25, 27, 27], "op": [12, 16, 21, 24, 26], "lb": [13, 18, 18], "sh": [14, 17, 13]}

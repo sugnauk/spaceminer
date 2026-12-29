@@ -36,12 +36,12 @@ func test_boss_table():
 	var missing: Array = []
 	for k in Bosses.TABLE:
 		var d: Dictionary = Bosses.TABLE[k]
-		if not Suits.is_set(str(d.set)) or not g.personal.WEAPONS.has(str(d.gun)) or g.bosses.homes(k).is_empty():
+		if not Suits.is_set(str(d.set)) or not g.personal.WEAPONS.has(g.bosses.gun_of(k)) or g.bosses.homes(k).is_empty():
 			missing.append(k)
 		for n in ["fall0", "fall1", "down"]:
 			if not FileAccess.file_exists("res://assets/voxel/vx_act_set_%s_%s.json" % [d.set, n]):
 				missing.append("%s %s" % [d.set, n])
-		if not Tactics.GUNS.has(str(d.gun)):
+		if not Tactics.GUNS.has(g.bosses.gun_of(k)):
 			missing.append(str(d.gun))
 	ok(missing.is_empty(), "every boss has a real set, gun, region and a fall %s" % str(missing))
 	ok(Bosses.TABLE.keys().all(func(k): return k in g.once.ORDER), "and each is on the list of those you kill once")
@@ -75,7 +75,7 @@ func test_boss_contracts():
 			m = b.offer(system_of(k))
 			if str(m.get("named", "")) == k:
 				break
-		ok(str(m.get("named", "")) == k and str(m.boss) == str(Bosses.TABLE[k].name) and float(m.reward) > 0.0 and (g.db.system_of(int(m.wi)) == system_of(k) or m.has("warbase")) and not "%" in str(m.desc),
+		ok(str(m.get("named", "")) == k and str(m.boss) == str(Bosses.TABLE[k].name) and float(m.reward) > 0.0 and (g.db.system_of(int(m.wi)) == system_of(k) or m.has("warbase") or g.haunts.HOMES.has(k) and int(m.wi) == g.haunts.planet(k)) and not "%" in str(m.desc),
 			"%s is wanted in their own region (%s)" % [Bosses.TABLE[k].name, str(m.get("site", ""))])
 	ok(range(20).all(func(_i): return b.offer(0).is_empty() or b.here(0).has(str(b.offer(0).named))), "and nowhere else")
 	# on the real board, and taken from it
@@ -129,7 +129,8 @@ func test_boss_sites():
 		g.ground.st().active = m
 		ok(g.ground.board(), "%s: board %s" % [d.name, m.site])
 		var room = g.scenes.mode_node
-		ok(str(room.theme()) == str(d.theme), "%s: a %s" % [d.name, d.theme])
+		var kind := str(g.haunts.HOMES.get(k, d).theme)      # their home, if they have one
+		ok(str(room.theme()) == kind, "%s: a %s" % [d.name, kind])
 		var them: Array = room.enemies.filter(func(x): return x.has("named"))
 		ok(them.size() == 1 and them[0].boss and str(them[0].name) == str(d.name) and str(room.feel.foe_gun(them[0])) == str(d.gun), "%s: one of them, with the gun" % d.name)
 		var e: Dictionary = them[0]
@@ -167,7 +168,7 @@ func test_boss_landing():
 			m = g.bosses.make(k, si)
 			if not m.is_empty():
 				break
-		ok(m.has("site_key") and bool(m.night) and str(g.sites.site(str(m.site_key)).kind) in d.kinds, "%s camps on a planet, by night" % d.name)
+		ok(m.has("site_key") and bool(m.night) != g.haunts.HOMES.has(k) and str(g.sites.site(str(m.site_key)).kind) in d.kinds, "%s camps on a planet, by night unless they live there" % d.name)
 		g.S.current = int(m.wi)
 		g.ground.st().active = m
 		ok(g.sites.enter(str(m.site_key)), "land there")
@@ -274,7 +275,7 @@ func test_not_for_sale():
 func test_collection():
 	var AW = load("res://src/stations/armoury_wall.gd")
 	var hm = g.home
-	var named: Array = Bosses.TABLE.values().map(func(b): return str(b.gun))
+	var named: Array = Bosses.TABLE.values().map(func(b): return str(b.gun)).filter(func(b): return b != "")
 	var bad: Array = []
 	for walls in range(1, 5):
 		for n in range(walls * 4 + 1):

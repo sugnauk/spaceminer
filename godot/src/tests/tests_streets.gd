@@ -43,7 +43,7 @@ func _init(tests):
 	h = preload("res://src/tests/tests_missions.gd").new(tests)
 
 func suites() -> Array:
-	return [test_street_board, test_street_ways, test_street_forms, test_street_lowtown, test_tail, test_tail_seen, test_tail_contact, test_chase, test_chase_lost, test_witness, test_street_guns, test_street_music, test_street_crowd]
+	return [test_street_board, test_street_ways, test_street_forms, test_street_lowtown, test_tail, test_tail_seen, test_tail_contact, test_chase, test_chase_lost, test_witness, test_street_moves, test_street_guns, test_street_music, test_street_crowd]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -398,6 +398,61 @@ func test_witness():
 		room2._process(0.05)
 		ok(g.ground.active().is_empty() and int(g.ground.st().failed) > 0, "lose the witness and you lose the job")
 		h._tick(room2, 1.0)
+
+## Things to vault and hide behind along the ways, a way past each, and a slide
+## that brings people down (street_rows.gd).
+func test_street_moves():
+	var probe = preload("res://src/tests/moves_probe.gd").new(g, t)
+	var room = _start("witness")
+	if room == null:
+		return
+	var job = room.street.job
+	var nav = room.street.nav
+	var put: Array = nav.put.keys()
+	ok(put.size() >= 16, "planters and crates along both ways (%d)" % put.size())
+	ok(put.all(func(r): return room.covers.has(r)) and room.blocked((put[0] as Rect2).get_center(), 7.0), "they are cover, and you can't walk through them")
+	var low: Array = probe.low_things(room)
+	var over := put.filter(func(r): return low.has(r)).size()
+	ok(over >= put.size() * 0.9, "and you can vault them (%d of %d)" % [over, put.size()])
+	for w in [job.busy, job.calm]:
+		var a: Vector2 = job.vip.p
+		var free := true
+		for q: Vector2 in w:
+			free = free and not put.any(func(r): return room.street.Rows.crosses((r as Rect2).grow(5.0), a, q))
+			a = q
+		ok(free, "none of it across the way")
+	job.use("go", null)
+	var a: Dictionary = job.hands[0]
+	a.st = "stalk"
+	_to(room, a.p + Vector2(18, 0))
+	room.rolls.begin(Vector2.LEFT)
+	room.street.step(0.02)
+	ok(job.stopped == 1 and a.get("tied", false), "slide into one of them and they are stopped")
+	# a stall pulled down behind a runner is a thing to vault
+	var room2 = _start("chase")
+	var j = room2.street.job
+	_beside(room2)
+	room2._process(0.05)
+	var q := {}
+	for i in range(400):
+		_to(room2, j.run.p + Vector2(-90, 0))
+		j.spill_t = 0.0
+		room2._process(0.05)
+		var held: Array = j.spills.filter(func(x): return x.has("r"))
+		if not held.is_empty() or j.stage != "run":
+			q = {} if held.is_empty() else held[0]
+			break
+	ok(not q.is_empty(), "a stall comes down in the way")
+	if not q.is_empty():
+		ok(room2.covers.has(q.r) and room2.vaults.tall(q.r) > 10.0 and room2.vaults.tall(q.r) < room2.vaults.HIGH, "low enough to vault")
+		q.t = 0.01
+		j.step(0.02)
+		ok(not room2.covers.has(q.r) and not room2.street.nav.put.has(q.r), "and it is cleared away again")
+	if j.stage == "run":
+		room2.player.p = j.run.p + Vector2(18, 0)
+		room2.rolls.begin(Vector2.LEFT)
+		room2.street.step(0.02)
+		ok(j.stage == "down", "slide into the courier and you have them")
 
 func test_street_guns():
 	var room = _start("witness")

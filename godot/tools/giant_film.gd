@@ -721,7 +721,7 @@ func _setup_kraken(h):
 func _process(dt: float) -> bool:
 	frame += 1
 	var f := frame - 262
-	RenderingServer.render_loop_enabled = times.has(f)
+	RenderingServer.render_loop_enabled = times.has(f) or times.any(func(x): return f in [x - 9, x - 4, x - 1])      # what grows is laid out in frames that were drawn
 	if frame == 40:
 		board()
 	if frame < 260:

@@ -1,0 +1,17 @@
+{
+ "name": "vx_dp_squat_turret",
+ "voxel": 1.5,
+ "w": 70,
+ "h": 32,
+ "pad": 1,
+ "depth": 18,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  -16.0,
+  0.0,
+  2.0
+ ],
+ "true_shade": true
+}

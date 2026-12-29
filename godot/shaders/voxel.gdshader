@@ -1057,7 +1057,7 @@ void fragment() {
 		}
 		vec3 cold = mat % 2 == 0 ? vec3(0.10, 0.09, 0.20) : vec3(0.07, 0.10, 0.22);       // gone out: a dark scar
 		albedo = mix(cold, mix(albedo, vec3(1.0), clamp(charge * 0.45, 0.0, 0.7)), clamp(lv * 1.6, 0.0, 1.0));
-		albedo = mix(albedo, vec3(1.0, 0.66, 0.12), texelFetch(skins, ivec2(off < 0.0 ? 4 : 5, skin), 0).w * step(0.02, lv));       // to shoot at: it burns gold
+		albedo = mix(albedo, vec3(1.0, 0.20, 0.13), texelFetch(skins, ivec2(off < 0.0 ? 4 : 5, skin), 0).w * step(0.02, lv));       // to shoot at: it burns red
 		if (of_it.z > 0.0) albedo *= mix(1.0, clamp(0.20 + 0.85 * k2, 0.0, 1.0), of_it.z * step(0.02, lv));
 		emit *= k2;
 	}
@@ -1220,9 +1220,10 @@ void fragment() {
 	col = mix(col, vec3(1.0, 0.75, 0.45), liquid_bake == 1 && alpha < 0.999 ? 0.0 : flash * 0.6);
 	if (lit_gold > 0.0) {
 		float form = clamp(dot(col, vec3(0.35, 0.5, 0.15)) * 1.6, 0.0, 1.0);          // its own light and dark still show its shape
-		if (gold_big) {      // so much of it: the light sits on its ridges, and the hollows stay dark
-			float lum = dot(col, vec3(0.35, 0.5, 0.15));
-			col = mix(col, vec3(0.42, 0.17, 0.01) + mix(vec3(1.0, 0.50, 0.06), vec3(1.0, 0.80, 0.34), form) * pow(lum * 1.6, 1.1) * 1.3, min(1.0, lit_gold * 1.3));
+		if (gold_big) {      // so much of it: a red light inside, that comes through where it is dark; its own colours stay
+			float heart = min(1.0, lit_gold * 1.45);
+			bool pale = vcol.r > 0.004 && vcol.r < 0.02;          // voxel.gd gild_pale: yellow, where red would be lost
+			col = mix(col, (pale ? mix(vec3(1.35, 0.70, 0.02), vec3(1.75, 1.25, 0.25), min(1.0, form * 4.0)) : mix(vec3(0.62, 0.20, 0.42), vec3(1.0, 0.36, 0.26), heart)) * (pale ? 1.0 + min(form, 0.32) : 0.46 + 0.85 * form), (pale ? sqrt(heart) : heart) * mix(pale ? 0.86 : 0.80, pale ? 0.0 : 0.16, pale ? min(1.0, form * 1.7) : form));
 		} else
 			col = mix(col, mix(vec3(1.0, 0.52, 0.04), vec3(1.0, 0.92, 0.45), form), min(1.0, lit_gold * 1.25));
 		col = mix(col, vec3(1.0), smoothstep(0.8, 1.0, lit_gold) * 0.8);

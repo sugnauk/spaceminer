@@ -13,7 +13,7 @@ extends RefCounted
 ##    fresh() says so and clean() pays, in every fight. duel.gd, learned.gd
 ##    and hurt_player() all come here, so there is one reward: some stamina
 ##    back, a moment of slower time, and EDGE_T seconds of stronger shots.
-## Looks: tumble.gd. Numbers follow Elden Ring's: about 0.4 s safe, 0.2 s to
+## Looks: tumble.gd. Numbers follow Elden Ring's, a little longer: 0.4 to 0.45 s safe, 0.2 s to
 ## get up, twice that when heavy.
 
 const Motion := preload("res://src/onfoot/motion.gd")
@@ -23,10 +23,10 @@ const Tumble := preload("res://src/onfoot/tumble.gd")
 ## t: s nothing can touch you. far: world units covered in it. up: s to get
 ## up. at: the least your armour weighs (personal.gd suit_weight()).
 const KINDS := {
-	"light": {"name": "Light", "at": 0.0, "t": 0.36, "far": 104.0, "up": 0.13, "thud": 0.0, "db": -9.0, "pitch": 1.25, "dust": 2},
-	"medium": {"name": "Medium", "at": 1.3, "t": 0.34, "far": 86.0, "up": 0.2, "thud": 0.3, "db": -5.0, "pitch": 1.0, "dust": 4},
-	"heavy": {"name": "Heavy", "at": 3.0, "t": 0.32, "far": 60.0, "up": 0.36, "thud": 0.55, "db": 0.0, "pitch": 0.8, "dust": 5}}
-const EASY := {"name": "Easy", "t": 0.42, "far": 104.0, "up": 0.1, "thud": 0.0, "db": -9.0, "pitch": 1.1, "dust": 1}      # nobody after you
+	"light": {"name": "Light", "at": 0.0, "t": 0.45, "far": 118.0, "up": 0.13, "thud": 0.0, "db": -9.0, "pitch": 1.25, "dust": 2},
+	"medium": {"name": "Medium", "at": 1.3, "t": 0.43, "far": 98.0, "up": 0.2, "thud": 0.3, "db": -5.0, "pitch": 1.0, "dust": 4},
+	"heavy": {"name": "Heavy", "at": 3.0, "t": 0.4, "far": 68.0, "up": 0.36, "thud": 0.55, "db": 0.0, "pitch": 0.8, "dust": 5}}
+const EASY := {"name": "Easy", "t": 0.48, "far": 116.0, "up": 0.1, "thud": 0.0, "db": -9.0, "pitch": 1.1, "dust": 1}      # nobody after you
 const STEER := 2.6               # radians a second you can lean it round
 const RUN := 0.75                # of a walk: how fast you come up if you mean to go on
 const PUSH := 1.45               # how much faster than its average it sets off
@@ -152,8 +152,9 @@ func move(p: Vector2, dt: float) -> Vector2:
 	face = Gait.turn(face, s.aim.angle() if shooting() else s.player.roll_dir.angle(), dt, TURN)
 	s.player.face = face             # and that is how you come up
 	var was := p
-	p = s.move(p, s.player.roll_dir * speed() * dt, 7.0)
-	if going() and not on and p.distance_to(was) < speed() * dt * 0.2 and through() > 0.15 and motion.wall_t <= 0.0:
+	var far: float = speed() * dt
+	p = s.move(p, s.player.roll_dir * far, 7.0)
+	if going() and not on and p.distance_to(was) < far * 0.2 and through() > 0.15 and motion.wall_t <= 0.0:
 		motion.hit()                 # a wall: you are held there till it is over
 	over_t = float(s.t)
 	if going():
@@ -161,8 +162,15 @@ func move(p: Vector2, dt: float) -> Vector2:
 		if trail <= 0.0:             # dust off your heel all the way along
 			trail = 0.07
 			s.acts.smoke(p + s.player.roll_dir * 9.0, s.ground_lift(p) - 5.0, 0.36, true)
+			if s.hard_floor():       # and sparks off the plate on your knee
+				for i in range(2):
+					var d: Vector2 = s.player.roll_dir
+					s.acts.bit("spark", p - d * 4.0, s.ground_lift(p) - 5.0, d.rotated(s.acts.rng.randf_range(-1.1, 1.1)) * s.acts.rng.randf_range(30.0, 90.0), s.acts.rng.randf_range(25.0, 60.0), 0.3, 0.5)
 		s.player.roll = maxf(0.0, float(s.player.roll) - dt)
 		s.tackles.step(p)
+	if s.bot == null and (going() and p.distance_to(was) < far * 0.5 or not going() and not landed) and s.tuck.catch(p, s.player.roll_dir):
+		landed = true                # into cover (tuck.gd)
+		return s.player.p
 	if not going() and not landed:
 		_land(p)
 	return p
@@ -184,28 +192,39 @@ func animate(dt: float):
 	motion.walk = float(pl.walk)
 	motion.moving = bool(pl.moving)
 	motion.gun = s.slide_arms() != ""
+	motion.heft = Motion.Heft.KINDS[key_for(s.g.personal.suit_weight())]
 	glide.work(dt, s.loader.hands() if loads() else {})
 	var gone: Vector2 = pl.p - was_p if was_p != Vector2.INF else Vector2.ZERO
 	was_p = pl.p
+	var held: Dictionary = s.acts.held_joints()
+	if not held.is_empty():                # over something or in cover: the next move starts from there
+		motion.stop()
+		motion.kind = "held"
+		motion.now = held.duplicate()
+		motion.now.erase("one")
+		return
 	if gone.length() > 0.05 and gone.length() < 40.0:
 		go = gone.angle()
 	if busy():
 		motion.play("slide", maxf(through(), 0.14 if on else 0.0), pl.roll_dir.angle(), dt, face)
 	elif s.doorways.booting() >= 0.0:
+		var before: float = motion.u if motion.kind == "kick" else 1.0
 		motion.play("kick", s.doorways.booting(), float(pl.face), dt)
+		if motion.stamped(before):
+			s.acts.smoke(pl.p + Vector2.from_angle(float(pl.face)) * 9.0, s.ground_lift(pl.p) - 6.0, float(motion.heft.dust) + 0.1, true)
 	elif runs():
-		var before := int(ran / Motion.Moves.RUN_STRIDE * 2.0)
 		ran += minf(gone.length(), 12.0)
 		motion.play("run", ran, go, dt, float(pl.face))
-		glide.carry(dt, false, float(pl.get("sights", 0.0)), true)
-		if int(ran / Motion.Moves.RUN_STRIDE * 2.0) != before:       # a foot lands
-			s.acts.smoke(pl.p - Vector2.from_angle(go) * 5.0, s.ground_lift(pl.p) - 6.0, 0.24, true)
+		if not s.pair.out and not s.might.busy():
+			glide.carry(dt, false, float(pl.get("sights", 0.0)), true)
+		if motion.landed():
+			s.acts.smoke(pl.p - Vector2.from_angle(go) * 5.0, s.ground_lift(pl.p) - 6.0, float(motion.heft.dust) + 0.02, true)
 	elif glides():
 		glide.carry(dt, bool(pl.get("stance", false)), float(pl.get("sights", 0.0)))
 		var a := float(pl.face)
 		if motion.kind != "glide":
 			glide.reset(pl.p, a)
-		glide.heft = motion.get("heft") if motion.get("heft") is Dictionary else {}
+		glide.heft = motion.heft
 		var fell: int = glide.fell
 		glide.step(pl.p, a, dt, clampf(s.g.personal.suit_weight() / 3.0, 0.0, 1.0))
 		if glide.fell != fell and float(glide.heft.get("dust", 0.0)) > 0.3:      # only the heavy raise any, walking
@@ -217,7 +236,14 @@ func animate(dt: float):
 
 ## Sprinting with your legs free for it.
 func runs() -> bool:
-	return bool(s.player.get("sprint", false)) and bool(s.player.moving) and not s.dead and not s.pair.out and not s.might.busy()
+	return bool(s.player.get("sprint", false)) and bool(s.player.moving) and not s.dead and (not s.pair.out and not s.might.busy() or strides())
+
+## A blade, a shield or a power has your arms (arc_pairs.gd, powers.gd draw them
+## from where you stand upright), and your legs are still your own.
+func strides() -> bool:
+	if s.pair.out:
+		return s.pair.rush.is_empty() and s.pair.lift() <= 0.0 and str(s.pair.pose()).begins_with("act:pair:")
+	return s.might.key != "bull" and s.might.lift() <= 0.0 and str(s.might.pose()).begins_with("act:pair:")      # (the bull's charge is its own)
 
 ## A gun up in your hands, or on its way down: the assault walk.
 func glides() -> bool:
@@ -230,6 +256,10 @@ func loads() -> bool:
 
 ## Your joints for personal.gd draw(), when that is what your pose leaves to them.
 func joints(pose: String) -> Dictionary:
+	if pose.begins_with("act:pair:") and legs():
+		var own: Dictionary = motion.pose()
+		own.merge({"hip": Vector3(0, 0, Motion.Rig.HIP), "lean": 0.0, "tip": 0.0, "cturn": 0.0, "clean": 0.0, "ctip": 0.0, "nod": 0.0, "look": 0.0, "air": 0.0}, true)
+		return own
 	if not jointed() or not pose in ["aim", "low", "idle"] and not pose.begins_with("act:load"):
 		return {}
 	var q: Dictionary = motion.pose() if motion.on() else Motion.Moves.walk(float(s.player.walk), bool(s.player.moving))
@@ -239,6 +269,10 @@ func joints(pose: String) -> Dictionary:
 		var gs: Dictionary = s.stats()
 		q = glide.hold(q, str(gs.get("hold", "rifle")) == "rifle", s.feel.weight(gs))
 	return q
+
+## Only your legs run: your arms are busy with something else.
+func legs() -> bool:
+	return motion.on() and motion.kind in ["run", ""] and strides()
 
 ## Your joints have you: moving, or with a magazine in your hand.
 func jointed() -> bool:

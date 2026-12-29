@@ -126,6 +126,10 @@ var tubes: Array = []            # what glows by itself: [p, lift, r, colour, k]
 func plan_of() -> Dictionary:
 	return lab.plan
 
+## Low things of the sort the place was before they moved in.
+func low_kit() -> Dictionary:
+	return {"look": {"rock": "cave", "hull": "derelict", "clean": "bunker", "works": "outpost"}.get(str(lab.wall), "store"), "per": 90, "door": "hut" if str(lab.wall) == "rock" else "steel"}
+
 func staff_of() -> Array:
 	return lab.staff
 

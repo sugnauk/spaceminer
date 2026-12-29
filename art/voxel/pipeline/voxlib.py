@@ -1600,6 +1600,120 @@ BOOKS["meadow"] = [      # the flowers it lives among (stag_meadow.py)
     ("mk5", "#9c8cba", 0, 0), ("mk6", "#e0cdb8", 0, 0), ("mk7", "#b3949c", 0, 0),
 ]
 BOOKS["pets"] = BOOKS.pop("pets")
+BOOKS["greek"] = [      # the Hoplite armour (greek_suits.py): old bronze, its red cloth
+    ("gk_bronze", "#6e4d27", 0, 0.6), ("gk_bronze2", "#432f1e", 0, 0.5), ("gk_bronze3", "#9a7034", 0, 0.7),
+    ("gk_wine", "#5c1420", 0, 0), ("gk_ink", "#0d1120", 0, 0),
+]
+BOOKS["span"] = [      # the miners by the canyon in Haven (kettle.py) and the lookout over it (lookout.py)
+    ("mb_slab1", "#8b8478", 0, 0), ("mb_slab2", "#7f786d", 0, 0), ("mb_slab3", "#92897b", 0, 0), ("mb_slab4", "#77716a", 0, 0), ("mb_slab5", "#857c6e", 0, 0),
+    ("mb_joint", "#4d4843", 0, 0), ("mb_moss", "#6b6f55", 0, 0),
+    ("mb_iron", "#4a4f57", 0, 0.35), ("mb_iron2", "#5b626b", 0, 0.35), ("mb_iron3", "#3b4048", 0, 0.3), ("mb_iron4", "#6d747d", 0, 0.45),
+    ("mb_rust", "#6e4733", 0, 0.1),
+    ("mb_wood", "#6b5a3a", 0, 0), ("mb_wood2", "#8a744a", 0, 0), ("mb_wood3", "#4c3f2a", 0, 0),
+    ("mb_ore", "#4e6f86", 0.05, 0.15), ("mb_ore2", "#7fa9bf", 0.12, 0.3), ("mb_ore3", "#3a5265", 0, 0.1),
+    ("mb_lamp", "#ffb54a", 2.0, 0), ("mb_lamp2", "#ffe0a0", 2.4, 0),
+    ("kt_st1", "#5f5855", 0, 0), ("kt_st2", "#756c66", 0, 0), ("kt_st3", "#857a72", 0, 0), ("kt_st4", "#968a7f", 0, 0), ("kt_st5", "#a89b8c", 0, 0),      # the lookout's stone
+    ("kt_dk", "#37332f", 0, 0), ("kt_red", "#7a1622", 0, 0), ("kt_red2", "#5a101b", 0, 0),
+    ("kt_gold", "#b08a3c", 0, 0.45), ("kt_bronze", "#6f5a34", 0, 0.35), ("kt_fire", "#e8601e", 0.9, 0),
+]
+BOOKS["doukas"] = [    # Theron Doukas, his chariot and the woolbacks that pull it (boss_doukas.py)
+    ("dk_black", "#1f1c26", 0, 0.45), ("dk_black2", "#121016", 0, 0.35), ("dk_edge", "#3d3947", 0, 0.5),
+    ("dk_gold", "#8a6426", 0, 0.8), ("dk_gold2", "#5e4219", 0, 0.7),          # dull, so that a part that glows stands out
+    ("dk_wine", "#7a1626", 0, 0), ("dk_wine2", "#4d0f1a", 0, 0), ("dk_wine3", "#982436", 0, 0),
+    ("dk_hair", "#d8ccb0", 0, 0), ("dk_hair2", "#a8997a", 0, 0),
+    ("dk_core", "#ff8a2c", 1.6, 0), ("dk_core2", "#ffc46a", 2.4, 0), ("dk_core3", "#c2481a", 0.8, 0),
+    ("dk_wood", "#4a3526", 0, 0), ("dk_wood2", "#30221a", 0, 0), ("dk_wood3", "#6d5138", 0, 0),
+    ("dk_tyre", "#2c2a2e", 0, 0.2), ("dk_tyre2", "#403d42", 0, 0.3), ("dk_skin", "#9a6a4c", 0, 0),
+]
+# the Squatter (giant_squatter.py): a hermit crab's reds, its soft back and the light
+# in it, and the old warship it lives in; and the breakers' yard it walks on
+BOOKS["squatter"] = [
+    ("sq_red", "#7e1c1e", 0, 0.05),
+    ("sq_red2", "#5a1218", 0, 0.05),
+    ("sq_red3", "#a02c28", 0, 0.05),
+    ("sq_red4", "#2c0a10", 0, 0),          # the bottom of a groove
+    ("sq_red5", "#bd4634", 0, 0.05),       # where it is worn
+    ("sq_peach", "#d98f68", 0, 0),         # its joints
+    ("sq_peach2", "#b06a4c", 0, 0),
+    ("sq_knob", "#cf9a70", 0, 0),
+    ("sq_knob2", "#ecd2a8", 0, 0),
+    ("sq_soft", "#c08468", 0, 0),          # its back, that never sees the light
+    ("sq_soft2", "#a0654f", 0, 0),
+    ("sq_soft3", "#dba98a", 0, 0),
+    ("sq_soft4", "#6e3a34", 0, 0),
+    ("sq_eye", "#120a0d", 0, 0.4),
+    ("sq_iris", "#ffb04a", 1.3, 0),
+    ("sq_lit", "#f2702c", 0.60, 0),        # light in the thin of its skin
+    ("sq_lit2", "#ffa548", 0.95, 0),
+    ("sq_lit3", "#b8401f", 0.36, 0),
+    ("sq_dead", "#2a1d20", 0, 0),
+    ("sq_dead2", "#4b3437", 0, 0),
+    ("sq_hull", "#a7afb4", 0, 0.25),       # the ship
+    ("sq_hull2", "#868f96", 0, 0.3),
+    ("sq_hull3", "#656d75", 0, 0.35),
+    ("sq_steel", "#474e57", 0, 0.5),
+    ("sq_steel2", "#30363e", 0, 0.5),
+    ("sq_dark", "#171a20", 0, 0.1),
+    ("sq_rust", "#91502c", 0, 0.1),
+    ("sq_rust2", "#633420", 0, 0.1),
+    ("sq_stripe", "#c9652a", 0, 0.1),
+    ("sq_win", "#ffb85a", 1.2, 0),
+    ("sq_arc", "#8fdcff", 1.2, 0),         # power, in the yard's old lines
+    ("sq_arc2", "#2f7cc0", 0.6, 0),
+]
+# the outlaw base in a rock it lives in (dead_base.py)
+BOOKS["dead_base"] = [
+    ("ds_deck", "#35343a", 0, 0.3),
+    ("ds_deck2", "#2c2b31", 0, 0.3),
+    ("ds_deck3", "#403e44", 0, 0.3),
+    ("ds_seam", "#19181c", 0, 0),
+    ("ds_dark", "#0d0c0f", 0, 0),
+    ("ds_steel", "#565862", 0, 0.45),
+    ("ds_wall", "#4a4b55", 0, 0.25),       # black iron
+    ("ds_wall2", "#3c3d47", 0, 0.25),
+    ("ds_wall3", "#2f3038", 0, 0.25),
+    ("ds_top", "#7d7470", 0, 0.3),         # the cut edge of a wall
+    ("ds_cream", "#7d705c", 0, 0),
+    ("ds_cream2", "#574e43", 0, 0),
+    ("ds_rust", "#64361f", 0, 0.1),
+    ("ds_rust2", "#38261f", 0, 0.05),
+    ("ds_line", "#a06c24", 0, 0.05),       # paint on the deck
+    ("ds_white", "#8f8c88", 0, 0.05),
+    ("ds_red", "#7c2a24", 0, 0),
+    ("ds_blue", "#2f4468", 0, 0),
+    ("ds_teal", "#4a5632", 0, 0.1),
+    ("ds_wood", "#4d3828", 0, 0),
+    ("ds_glass", "#1b2228", 0, 0.5),
+    ("ds_win", "#ff9440", 1.1, 0),         # somebody left it on
+    ("ds_neon", "#ff2f36", 1.15, 0),       # the strips that every outlaw base has
+    ("ds_neon2", "#5e1a1e", 0, 0),         # ... and what is left of most of them
+    ("ds_rock", "#4a4140", 0, 0),
+    ("ds_rock2", "#393233", 0, 0),
+    ("ds_rock3", "#5c504b", 0, 0),
+    ("ds_rock4", "#272224", 0, 0),
+    ("ds_rock5", "#70615a", 0, 0),
+    ("ds_bone", "#a3947a", 0, 0),
+    ("ds_arc", "#8fdcff", 1.2, 0),         # power in its old lines
+    ("ds_arc2", "#2f7cc0", 0.6, 0),
+]
+BOOKS["places"] = [      # where the planet giants are fought (boss_cover.py, boss_plants.py): sandstone and dry grass, ice, slate
+    ("pl_r1", "#c98a63", 0, 0), ("pl_r2", "#a8684a", 0, 0), ("pl_r3", "#8a4f3b", 0, 0), ("pl_r4", "#e0ab7e", 0, 0), ("pl_r5", "#5f3530", 0, 0),
+    ("pl_w1", "#e79a58", 0, 0), ("pl_w3", "#c96a35", 0, 0), ("pl_g1", "#d8b665", 0, 0), ("pl_g2", "#a98a45", 0, 0), ("pl_g3", "#74713f", 0, 0),
+    ("pl_b1", "#9fdcec", 0.03, 0), ("pl_b2", "#5fb2cd", 0.02, 0), ("pl_b3", "#3a87a9", 0, 0), ("pl_b4", "#cdeff6", 0.05, 0),
+    ("pl_s1", "#d3e0ee", 0, 0), ("pl_s2", "#a9bfd6", 0, 0), ("pl_f1", "#e8fafc", 0.22, 0), ("pl_f2", "#b9e2ea", 0.14, 0),
+    ("pl_k1", "#6d6a70", 0, 0), ("pl_k2", "#58565e", 0, 0), ("pl_k3", "#46454e", 0, 0), ("pl_k4", "#827b7b", 0, 0), ("pl_k5", "#2b2a32", 0, 0),
+    ("pl_u1", "#75493d", 0, 0), ("pl_u2", "#5f4039", 0, 0), ("pl_m1", "#4a5546", 0, 0), ("pl_m2", "#626f50", 0, 0), ("pl_m3", "#8b8462", 0, 0),
+    ("pl_gl", "#a9f3ff", 1.0, 0), ("pl_gd", "#3a7f95", 0.15, 0), ("pl_bn", "#f0dcb0", 0.04, 0), ("pl_bd", "#b99866", 0, 0),
+]
+BOOKS["crystals"] = [      # ... and crystal country, a colour at a time, light to dark
+    ("cy_c1", "#e9f4ff", 0.20, 0), ("cy_c2", "#93b4e4", 0.08, 0.1), ("cy_c3", "#6a8dcc", 0.02, 0.1), ("cy_c4", "#4f6bb5", 0, 0.1),
+    ("cy_t1", "#b8fff2", 0.26, 0), ("cy_t2", "#3fbfb6", 0.12, 0.1), ("cy_t3", "#258590", 0.03, 0.1), ("cy_t4", "#1f6a7d", 0, 0.1),
+    ("cy_p1", "#ffd6f2", 0.24, 0), ("cy_p2", "#cf5fa6", 0.10, 0.1), ("cy_p3", "#983f80", 0.02, 0.1), ("cy_p4", "#70387a", 0, 0.1),
+    ("cy_v1", "#d9c6ff", 0.22, 0), ("cy_v2", "#8a5fdf", 0.09, 0.1), ("cy_v3", "#6241b4", 0.02, 0.1), ("cy_v4", "#4c358f", 0, 0.1),
+    ("cy_a1", "#fff0c2", 0.34, 0), ("cy_a2", "#e09a3a", 0.14, 0.1), ("cy_a3", "#a8662a", 0.02, 0.1), ("cy_a4", "#7c4f2c", 0, 0.1),
+    ("cy_h", "#f4feff", 1.0, 0), ("cy_e1", "#d8d4ec", 0, 0), ("cy_e2", "#8a84b5", 0, 0), ("cy_g1", "#37356b", 0, 0),
+    ("cy_wh", "#e8e6ee", 0, 0), ("cy_wd", "#5a5870", 0, 0.3), ("cy_br", "#b98f4e", 0, 0.5), ("cy_am", "#ffb54a", 1.0, 0),
+]
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():
     assert len(_rows) <= BOOK_N and not any(q[0] in M for q in _rows)

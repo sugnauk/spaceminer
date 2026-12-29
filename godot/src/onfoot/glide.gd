@@ -20,12 +20,12 @@ extends RefCounted
 const PX := 0.75                  # a fine voxel in world units
 const TWIST := 0.87               # the most the hips turn from your aim, radians (50 degrees)
 const BACK := 0.17                # this far past square on before you walk backwards (or forwards again)
-const APART := 3.5 * PX           # a foot from the middle line, walking
-const WIDE := 4.5 * PX            # and standing
-const LEAD := 2.5 * PX            # standing, the left foot is this far ahead, the right as far behind
+const APART := 4.6 * PX           # a foot from the middle line, walking
+const WIDE := 6.2 * PX            # and standing
+const LEAD := 4.0 * PX            # standing, the left foot is this far ahead, the right as far behind
 const NARROW := 2.5 * PX          # feet come no nearer the middle line than this
 const HIGH := 2.2 * PX            # how high a foot is lifted: low, feeling for the floor
-const REACH := 11.5               # the most ground a foot covers while it is down
+const REACH := 14.0               # the most ground a foot covers while it is down
 const SLOW := 4.0                 # under this many units a second you are standing
 const LATE := 0.7                 # standing: your feet are this far off your aim before you step round
 const OFF := 2.6                  # or this far from where they should be
@@ -33,7 +33,7 @@ const SHUFFLE := 0.13             # seconds such a step takes
 const HEEL := 0.38                # toe up as the heel lands, radians
 const TOE := 0.55                 # heel up as the toe leaves
 const JUMP := 40.0                # further than this in a frame and you were put there, not walked
-const SINK := 2.0 * PX            # how much lower the hips sit, knees bent
+const SINK := 3.8 * PX            # how much lower the hips sit, knees bent
 
 ## Where a gun is held, long or not: its grip (ahead, right, up, fine voxels, as
 ## rig.gd) and how far the muzzle points down, to the right and is tipped over.
@@ -112,14 +112,14 @@ func pose(p: Vector2, face: float) -> Dictionary:
 	var roll := 0.0                    # your hips tip as each foot takes you; the chest over them does not
 	if going:
 		roll = 0.035 * float(heft.get("roll", 1.0)) * sin(TAU * (phase + 0.05))
-	var out := {"hip": Vector3(0.0, 0.0, 14.0 - sink / PX), "turn": turn, "lean": 0.1, "tip": -roll}
+	var out := {"hip": Vector3(0.0, 0.0, 14.0 - sink / PX), "turn": turn, "lean": 0.16, "tip": -roll}
 	for f in feet:
 		var k := "l" if f.side > 0.0 else "r"
 		var at := (f.at - p).rotated(-face) / PX
 		out["f" + k] = Vector3(at.x, at.y, f.z / PX)
 		out["p" + k] = -f.pitch
 		out["t" + k] = angle_difference(face, f.turn) - turn * 0.6      # rig.gd gives it the rest
-		out["k" + k] = 0.2 + 0.5 * float(heft.get("knees", 0.0))
+		out["k" + k] = 0.45 + 0.5 * float(heft.get("knees", 0.0))
 	return out
 
 ## Your gun this frame. out: up at all; sights: how far your eye is down them,
@@ -255,7 +255,7 @@ static func duty(speed: float) -> float:
 ## The ground a foot covers while it is down. across: how far you go sideways
 ## to your hips, 0..1: those steps are short, or the feet would cross.
 static func reach(speed: float, heavy := 0.0, across := 0.0) -> float:
-	return minf(REACH, 7.0 + speed * 0.07) * lerpf(1.0, 0.88, heavy) * (1.0 - 0.45 * across)
+	return minf(REACH, 8.0 + speed * 0.09) * lerpf(1.0, 0.88, heavy) * (1.0 - 0.45 * across)
 
 func _home(f: Foot, p: Vector2, a: float, still: bool) -> Vector2:
 	var fwd := Vector2.from_angle(a)

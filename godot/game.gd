@@ -270,6 +270,8 @@ var yards                   # those stations in space, to dock at (src/galaxy/li
 var harbour                 # your ships moored round your base, and the collection (src/careers/harbour.gd)
 var museum                  # what the museum at your base has a record of (src/careers/museum.gd)
 var haunts                  # bosses that live somewhere: their homes, found and beaten (src/careers/haunts.gd)
+var dhomes                  # who and what is round the space giants' homes (src/careers/deep_homes.gd)
+var holds                   # the outlaws' places among them: what is round them, the way in, afterwards (src/careers/strongholds.gd)
 var bhunts                  # the big hunt: who brings it, its bait, giants met in the wild (src/careers/big_hunts.gd)
 var deep: RefCounted          # giants fought in your ship, inside places of their own (galaxy/deep/)
 var runs                    # three linked jobs and then a named boss (src/careers/runs.gd)
@@ -741,6 +743,8 @@ func _ready():
 	dhunts = load("res://src/careers/deep_hunts.gd").new(self)
 	stores.register(dhunts)
 	haunts = load("res://src/careers/haunts.gd").new(self)
+	holds = load("res://src/careers/strongholds.gd").new(self)
+	dhomes = load("res://src/careers/deep_homes.gd").new(self)
 	stores.register(haunts)
 	jobs.connect_bus()
 	deep = load("res://src/galaxy/deep/deep.gd").new(self)
@@ -1789,6 +1793,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	elif ship.autopilot:
 		# low on fuel, the autopilot heads for the station rather than a depot
 		var dock_p: Vector2 = Vector2.ZERO if fuel.frac() < 0.5 else home.p
+		if dock_p == Vector2.ZERO and waypoint == null:
+			dock_p = exchange.home_point()       # over your own bay
 		var dest: Vector2 = dock_p if waypoint == null else waypoint
 		# stop short of a solid station rather than ramming it, and steer
 		# round rocks on the way (ship.gd)
@@ -1803,6 +1809,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 			ship.autopilot = false
 			if waypoint != null and S.player.distance_to(waypoint) - ship.standoff(waypoint) <= 20.0:
 				waypoint = null
+			exchange.arrived(dest)      # it docks or lands you too
 	var down: bool = combat.flag_down()
 	# a lightspeed hop moves the ship itself (lightspeed.gd)
 	var thrusting: float = 0.0
@@ -1997,6 +2004,8 @@ func do_action(a: String):
 
 func set_waypoint(p: Vector2):
 	waypoint = landing.beacons.snap(p) if landing != null else p
+	if waypoint == p:
+		waypoint = exchange.snap(p)
 	ship.autopilot = true
 	notify(controls.fill("Waypoint set: autopilot engaged (any thrust cancels, {use} resumes)"))
 

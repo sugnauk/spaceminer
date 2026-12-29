@@ -39,6 +39,8 @@ func homes(wi: int) -> Array:
 	var husk: Dictionary = g.dhunts.st().husk
 	if not husk.is_empty() and int(husk.wi) == wi and str(husk.get("beast", "")) == "sun":
 		out.append({"id": "star", "p": husk.p})
+	if out.is_empty() and g.haunts.HOMES.has("sun") and g.haunts.planet("sun") == wi and g.haunts.beaten("sun"):      # (it stays that way)
+		out.append({"id": "star", "p": g.haunts.spot("sun")})
 	var r := RandomNumberGenerator.new()
 	r.seed = wi * 6151 + 977
 	if r.randf() < float(TYPES.get(str(g.db.planets[wi].type), 0.0)):

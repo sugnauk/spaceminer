@@ -76,7 +76,7 @@ func test_crew_people():
 	var out: Array = []
 	for d in Gen.JOBS.values() + Gen.SPECIAL.values():
 		for o in ([d.out] if d.get("out") is String else d.get("out", [])):
-			for a in ["sweep0", "sweep1", "rub0", "rub1", "water", "carry", "cards0", "cards1"]:
+			for a in ["sweep0", "sweep1", "rub0", "rub1", "water", "carry", "cards0", "cards1", "work0", "work1"]:
 				if not ResourceLoader.exists("res://assets/voxel/vx_folk_%s_a_%s.png" % [o, a]):
 					out.append(o + " " + a)
 	ok(out.is_empty(), "crew: whatever they wear has a pose for the chores and the cards %s" % [out])

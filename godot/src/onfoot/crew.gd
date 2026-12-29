@@ -27,6 +27,7 @@ extends RefCounted
 ## State: S.crew {list, next, clock, met: {key: clock until}, hired: {key},
 ## last}: see store_default().
 
+const PetCrew := preload("res://src/stations/pet_crew.gd")
 const Gen := preload("res://src/onfoot/crew_gen.gd")
 const Rarity := preload("res://src/onfoot/rarity.gd")
 const Circle := preload("res://src/stations/circle.gd")
@@ -199,6 +200,7 @@ func line(c: Dictionary) -> String:
 		l.append("You came back for me. I don't forget that.")
 	l.append_array(g.bonds.home_lines(c))
 	l.append_array(CHAT[str(c.job)])
+	l.append_array(PetCrew.lines(g, c))
 	c["said"] = int(c.get("said", -1)) + 1
 	return str(l[int(c.said) % l.size()])
 

@@ -29,7 +29,7 @@ const FoeLook := preload("res://src/onfoot/foe_look.gd")
 
 ## region: where the contract is posted (regions.gd), or culture: in whose
 ## space (galaxy.gd CULTURES), or near: these atlas systems, beasts: animals they hunt with, need: finished on-foot
-## contracts first, tier: 1-5, foes: who guards them, hp, dmg: times an
+## contracts first, gun: "" for one whose set comes with a weapon, tier: 1-5, foes: who guards them, hp, dmg: times an
 ## ordinary bounty's, rate, range, speed: their own.
 const TABLE := {
 	"ivy": {"name": "Ivy Sorrow", "set": "oni", "gun": "leech", "region": "veil", "theme": "cave", "need": 2, "tier": 2, "foes": ["bandit", "rust"],
@@ -80,6 +80,10 @@ const TABLE := {
 		"hp": 2.0, "dmg": 0.8, "rate": 3.0, "range": 320.0, "speed": 46.0, "place": [],
 		"desc": "The Brood Warden was bred never to sleep, and tends the hatchery inside %s, the Vharr war base. Come at it from behind, where its guns can't turn, and board at the tail. Nobody will know you're there until you fire. Hive carapace, and Lullaby, the biggest Maw ever grown.",
 		"line": "Hush. You'll wake them."},
+	"doukas": {"name": "Theron Doukas", "set": "strategos", "gun": "", "near": ["haven"], "theme": "", "kinds": ["camp"], "need": 10, "tier": 4, "foes": ["bandit"],
+		"hp": 1.6, "dmg": 1.2, "rate": 1.0, "range": 300.0, "speed": 78.0, "place": [],
+		"desc": "General Theron Doukas was told the war was over and didn't believe it. He holds the road at %s on %s from a chariot, and nobody's ore gets past him. Strategos armour, a round shield, and a spear that comes back to his hand.",
+		"line": "This road is closed. It has been closed since before you were born."},
 }
 const GUN_R := 3                 # a named gun is Relic grade
 const PAY := 1.5                 # times an ordinary bounty
@@ -111,9 +115,10 @@ func wins(key: String) -> int:
 # ------------------------------------------------------- what they carry
 
 ## Is this set (or gun) never sold or found: won from a named boss, or made
-## from a giant's parts (suits.gd "made")?
+## from a giant's parts (suits.gd "made", and "boss" for a set whose boss isn't in TABLE yet)?
 static func earned(set_key: String) -> bool:
-	if Suits.SETS.get(set_key, {}).get("made", false):
+	var sd: Dictionary = Suits.SETS.get(set_key, {})
+	if sd.get("made", false) or sd.get("boss", false):
 		return true
 	for k in TABLE:
 		if str(TABLE[k].set) == set_key:
@@ -121,6 +126,8 @@ static func earned(set_key: String) -> bool:
 	return false
 
 static func earned_gun(gun: String) -> bool:
+	if gun == "":
+		return false
 	for k in TABLE:
 		if str(TABLE[k].gun) == gun:
 			return true
@@ -141,10 +148,14 @@ static func local_set(region: String) -> String:
 			return k
 	return ""
 
+## What they hold where a gun has to be named.
+static func gun_of(key: String) -> String:
+	return str(TABLE[key].gun) if str(TABLE[key].gun) != "" else "pistol"
+
 ## The look personal.gd draws them in. gun: the one in their hands.
 static func look(key: String) -> Dictionary:
 	var d: Dictionary = TABLE[key]
-	return {"helmet": str(d.set), "torso": str(d.set), "legs": str(d.set), "pack": "", "guns": [{"key": str(d.gun)}], "gun": 0}
+	return {"helmet": str(d.set), "torso": str(d.set), "legs": str(d.set), "pack": "", "guns": [{"key": gun_of(key)}], "gun": 0}
 
 ## Armour pieces of their set you have nowhere: not owned, in your pack, in
 ## the ship's lockers or in a body box.
@@ -158,7 +169,7 @@ func _carried(k: String) -> bool:
 
 func has_gun(key: String) -> bool:
 	var gun := str(TABLE[key].gun)
-	return g.once.owes("gun:%s" % gun) or g.crafting.owns_gun(gun) or g.loadout.boxes().any(func(b): return (b.items as Array).any(func(it): return str(it.k).begins_with("gun:%s:" % gun)))
+	return gun == "" or g.once.owes("gun:%s" % gun) or g.crafting.owns_gun(gun) or g.loadout.boxes().any(func(b): return (b.items as Array).any(func(it): return str(it.k).begins_with("gun:%s:" % gun)))
 
 func all_won(key: String) -> bool:
 	return missing(key).is_empty() and has_gun(key)
@@ -174,12 +185,13 @@ func here(si: int) -> Array:
 	var sy := str(g.galaxy.sys(si).get("key", ""))
 	return TABLE.keys().filter(func(k): return _close(k, si) and ( str(TABLE[k].get("region", "-")) == rk or (TABLE[k].get("culture", []) as Array).has(cu) or (TABLE[k].get("near", []) as Array).has(sy)))
 
-## A boss inside a war base is posted only near that base (galaxy.LOCAL).
+## A boss inside a war base is posted only near that base (galaxy.LOCAL), one
+## with a home only near that.
 func _close(key: String, si: int) -> bool:
-	if not TABLE[key].has("warbase"):
-		return true
-	var b: Dictionary = g.mothers.by_id("base:" + str(TABLE[key].warbase))
-	return not b.is_empty() and g.brokers.around(si, g.galaxy.LOCAL).has(int(b.si))
+	if TABLE[key].has("warbase"):
+		var b: Dictionary = g.mothers.by_id("base:" + str(TABLE[key].warbase))
+		return not b.is_empty() and g.brokers.around(si, g.galaxy.LOCAL).has(int(b.si))
+	return not g.haunts.HOMES.has(key) or g.legacy.jumps_to(si, g.db.system_of(g.haunts.planet(key))) <= g.haunts.JUMPS
 
 ## Every system whose boards may post them.
 func homes(key: String) -> Array:
@@ -211,20 +223,30 @@ func make(key: String, si: int) -> Dictionary:
 		m.beasts = int(d.beasts)
 	if d.has("warbase"):
 		var b: Dictionary = g.mothers.by_id("base:" + str(d.warbase))
-		if b.is_empty() or b.get("war", false):
+		if b.is_empty() or b.get("war", false) or not g.haunts.stands(key):
 			return {}
-		m.merge({"wi": int(b.wi), "site": str(b.name), "warbase": str(d.warbase), "post": str(d.post)})
+		m.merge({"wi": int(b.wi), "site": str(b.name), "warbase": str(d.warbase), "post": str(d.post), "home": key})
 		m.reward = g.pay.tidy(minf(gr.MAX_PAY, gr.pay_for(tier) * float(gr.TYPES.bounty.pay) * pay))
 		m.desc = str(d.desc) % str(b.name)
 		return m                     # no twists in there: it has its own rules
 	if d.has("kinds"):
 		var picks: Array = g.sites.sites_in_system(si).filter(func(s): return (d.kinds as Array).has(str(s.kind)) and not s.get("story", false))
+		var home: bool = g.haunts.HOMES.has(key)      # where they live, by day or by night (haunts.gd)
+		if home:
+			picks = [g.haunts.site(key)] if g.haunts.stands(key) else []
 		if picks.is_empty():
 			return {}
 		var s: Dictionary = picks[rng.randi() % picks.size()]
-		m.merge({"wi": g.sites.planet_of(s), "site": str(s.name), "site_key": str(s.key), "night": true})
+		m.merge({"wi": g.sites.planet_of(s), "site": str(s.name), "site_key": str(s.key), "night": not home})
 		m.reward = gr.surface_pay(tier, float(gr.SURFACE_TYPES.bounty.pay) * pay)
 		m.desc = str(d.desc) % [str(s.name), g.sites.body_name(s)]
+	elif g.haunts.HOMES.has(key):                    # the same place, the same guards, every time (strongholds.gd)
+		if not g.haunts.stands(key):
+			return {}
+		m.merge({"wi": g.haunts.planet(key), "site": str(g.haunts.HOMES[key].name), "theme": str(g.haunts.HOMES[key].theme), "home": key,
+			"at": g.haunts.spot(key), "seed": hash("home:" + key) & 0x7fffffff, "foe": str(d.foes[0])}, true)
+		m.reward = g.pay.tidy(minf(gr.MAX_PAY, gr.pay_for(tier) * float(gr.TYPES.bounty.pay) * pay))
+		m.desc = str(d.desc) % str(m.site)
 	else:
 		var ws: Array = range(g.db.planets.size()).filter(func(i): return g.db.system_of(i) == si and g.progress.planet_open(i))
 		if ws.is_empty():
@@ -248,7 +270,7 @@ func fit(e: Dictionary, m: Dictionary):
 	var d: Dictionary = TABLE[key]
 	e.named = key
 	e.outfit = look(key)
-	e.gun = str(d.gun)
+	e.gun = gun_of(key)
 	e.line = str(d.line)
 	e.hp = float(e.hp) * float(d.hp)
 	e.max_hp = e.hp

@@ -18,7 +18,7 @@ extends Node
 ##     it the zone is marked and autopilot flies you there.
 ##  3. Descent (mode "landing"): atmospheric entry (Terra) or a retro-burn
 ##     (airless Selka), the cloud break, then the final approach over the site
-##     with the tower's pad call: line up with WASD or press E to auto-land.
+##     with the tower's pad call: it lands itself, and the stick (WASD) takes over.
 ##  4. Touchdown: the fee is paid, the landed state is saved, and behind a
 ##     dark curtain the surface scene takes over: g.surface_enter(site, pad).
 ##  5. The surface scene calls take_off() when you launch: the ascent plays
@@ -491,7 +491,7 @@ func choose(key: String) -> bool:
 		return begin(key)
 	g.waypoint = site_pos(key)
 	g.ship.autopilot = true
-	g.notify(g.controls.fill("Autopilot is flying you to %s. Press {use} over it to land.") % str(s.name), Color("#7fd3ff"))
+	g.notify("Autopilot is flying you to %s and landing you there" % str(s.name), Color("#7fd3ff"))
 	if g.ui != null:
 		g.ui.close()
 	return true

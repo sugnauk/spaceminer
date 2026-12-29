@@ -287,7 +287,7 @@ func _round(e: Dictionary, at: Vector2, gd: Dictionary, see: bool):
 		if str(e.get("gun", "")) != "vh_spine":
 			s.acts.bit("mag", e.p, 14.0, Vector2.from_angle(a + 1.4) * 16.0, 6.0, 2.4)
 		shout(e, "load")
-		if str(e.role) != "heavy":
+		if str(e.role) != "heavy" and float(e.get("back", 0.0)) <= 0.0:   # one falling back keeps going
 			e.to = s.cover_spot(e)
 
 ## May this one keep you down where they last saw you?

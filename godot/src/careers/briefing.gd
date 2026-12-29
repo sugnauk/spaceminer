@@ -179,7 +179,7 @@ const LINES := {
 		"Off {place}: a small star with something living in front of it. When it shuts its wings, the star is about to flare: get behind it. When it opens them again it's basking, and that's your moment. When it goes up before the star, watch its shadow: that's where it lands.",
 	],
 	"deep_grave": [
-		"There's a fog bank off {place} full of dead ships, and the thing that killed them is still in it. It's a jellyfish, a very big one, and it fights with the wrecks it holds. Shoot the gold lights on its arms and it drops them. Then use them: a dead ship stops a thrown one.",
+		"There's a fog bank off {place} full of dead ships, and the thing that killed them is still in it. It's a jellyfish, a very big one, and it fights with the wrecks it holds. Shoot the glowing lights on its arms and it drops them. Then use them: a dead ship stops a thrown one.",
 		"Off {place}: wrecks, fog, and red lights that aren't a ship's. Every so often it opens its mouth and swallows all it can reach. Fly away from it as hard as you can. After that it's too full to move, and that's your moment.",
 	],
 	"deep_wound": [
@@ -189,6 +189,10 @@ const LINES := {
 	"deep_ram": [
 		"There's an old whaling ground off {place}, and the one they never got is still in it. Bring something big, L class at least: it goes through anything smaller. Your nose guns won't reach what matters. Hold fire and your ship turns her side to it, and then every gun goes off at once. Shoot the stars that turn gold, one cluster on each side of it.",
 		"Off {place}: whalers, all of them holed from the side, and what holed them. It charges straight, so be beside it when it does. Get a wreck between you and that brow and it will knock itself silly. That's your moment.",
+	],
+	"deep_squat": [
+		"There's an old outlaw base dug into a rock off {place}, and the warship in its dock gets up and walks. A hermit crab wears it, a very big one. Bring L class or bigger. Its claws always face you, so go round to its side, hold fire, and put your guns into the holes in the deck where its back shows. There are two on each side.",
+		"Off {place}: an outlaw base nobody runs any more, and something in the cave behind its dock, inside a warship. It backs in there and strikes out of the dark, so don't wait in front of it. When its big claw comes at you, be off the line, and it gets stuck in the deck. When it digs its legs in, get well away, because it's about to swing that ship.",
 	],
 	"rivallab": [
 		"Somebody is cooking our recipes off {place}, badly, and calling it ours. {n} labs, a few hired guns. Burn all of it.",
@@ -229,6 +233,7 @@ func _init(game):
 const STARTER := {
 	"repair": "One of our satellites went quiet off {place}. Fly out, park beside it and your repair drone does the rest. Nobody else is out there.",
 	"find": "We've lost a satellite off {place}, and I do mean lost. Your scanner will hear it before you see it. Then park beside it and let the drone work.",
+	"dock": "Scavengers have moved into the old loading dock off {place}, and they're holding one of our dockhands. There's a lone drone on watch. Shoot it down, go aboard, clear them out and bring our dockhand home.",
 	"haul": "A container came loose off {place}. It's drifting, nobody wants it but us, and your hold is just the right size now.",
 }
 

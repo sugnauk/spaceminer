@@ -48,7 +48,10 @@ const ARM_Y := 7.5
 const SLING := Vector3(-7.0, 0.0, 21.0)       # the middle of a gun on your back
 const SLING_TURN := -1.0
 const BIG := 40.0
+const SIDE := 6.5                 # no leg is wider than this, or thicker ahead
+const AHEAD := 5.0
 const LONG_ARM := 1.42            # and to the far hand on a long gun
+const LONG_LEG := 1.5              # a leg in full stride
 const STRETCH := 1.32             # how much longer a leg or an arm may get to reach: the joints overlap that far
 
 ## Halfway (k) from one pose to another.
@@ -120,7 +123,7 @@ static func joints(q: Dictionary) -> Dictionary:
 		var an := sole + fb * Vector3(0, 0, ANKLE)
 		var hj := hip + hb * Vector3(0, LEG_Y * s, 0)
 		var out := hb * Vector3(1.0, s * float(g.call("k" + k)), 0.25)
-		var b := bend(hj, an, HIP - KNEE, KNEE - ANKLE, out)
+		var b := bend(hj, an, HIP - KNEE, KNEE - ANKLE, out, LONG_LEG)
 		o["thigh" + k] = [Vector3(0, LEG_Y * s, HIP), hj, along(b[0] - hj, out)]
 		o["shin" + k] = [Vector3(0, LEG_Y * s, KNEE), b[0], along((b[1] as Vector3) - b[0], out)]
 		o["foot" + k] = [Vector3(0, LEG_Y * s, ANKLE), b[1], fb]
@@ -161,6 +164,14 @@ static func cuts(what: String) -> Array:
 				out.append([b[0] + k, Vector3(-BIG, 0.0 if s > 0 else -BIG, b[1]), Vector3(BIG, BIG if s > 0 else 0.0, b[2])])
 	if what == "bodyup":              # arms and all: a gun is in them
 		out.append(["chest", Vector3(-BIG, -BIG, 15), Vector3(BIG, BIG, 60)])
+		# (hands on a lowered gun hang beside the legs and before them)
+		for c in out:
+			if c[0] != "chest":
+				c[1] = (c[1] as Vector3).max(Vector3(-BIG, -SIDE, 0))
+				c[2] = (c[2] as Vector3).min(Vector3(AHEAD if c[1].z > 2.5 else BIG, SIDE, 60))
+		out.append(["chest", Vector3(-BIG, SIDE, 5), Vector3(BIG, BIG, 15)])
+		out.append(["chest", Vector3(-BIG, -BIG, 5), Vector3(BIG, -SIDE, 15)])
+		out.append(["chest", Vector3(AHEAD, -SIDE, 5), Vector3(BIG, SIDE, 15)])
 	if what == "body":
 		out.append(["chest", Vector3(-BIG, -6, 15), Vector3(BIG, 6, 60)])
 	if what in ["body", "arms", "sleeves"]:

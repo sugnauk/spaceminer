@@ -2,6 +2,145 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.404.0 (2026-12-29)
+
+- Nine giants of space now live somewhere you can find: the Nebula leviathan off Borealis, the Ring eel in the rings of Whiteout, the Storm cloud ray off Quench, the nautilus at the black hole in Eidolon Rift, the Sunwing off Driftbone, the Ship eater off Signal, the Moon drinker off Coldlamp, the Old Ram off Wakefall and the Squatter off Lastshift.
+- Each place gives itself away: cargo lost among giant bones, a black gap in the ice, a storm that has stood still for sixty years, running lights that never answer. People near by call you, and you can hail their boats.
+- Go in with no contract, as early as you dare. Beat one and it is dead for good, and its place changes: convoys cross the bones, the gap fills with ice, a lane opens through the storm, lost ships can be salvaged, the whalers' buoys burn for all of them.
+
+## v0.403.0 (2026-12-28)
+
+- Three more giants have one home each, to be found and won once. The Hillback lies across a road on Waymark, the Volcano crab sits in a lava lake on Emberlode, never twice in the same place, and the giant stag keeps a meadow on Lattice where the trees are scored far above your head.
+- Road crews, surveyors and rangers live beside them, call for help and talk about what they have seen.
+- Beat one and the place changes: the road runs straight and herders settle, the crab's cold shell becomes a landmark, and the herds come home.
+
+## v0.402.0 (2026-12-28)
+
+- The Great worm, the Ice kraken, the Stone stingray and the Spotted eagle ray are fought on ground of their own: rippled dunes and red rock, clear cracked ice with frost flowers, split slate in the rain, and star pools among crystals. Broken shelves, ice ridges, old bones and a shore of pines stand round them.
+- The parts of a giant beast you can hurt no longer burn gold all over: a red light shows from inside (yellow, in a few bands, on the Great worm), and the beast keeps its own colours.
+- The ground answers: crystals and frost flowers shatter, water splashes and rings, and the plants lie down where you, your shots or the giant go.
+- Each of the four now lives in one place you can find: the Barefoot Sands on Shale, the Cold Road on Hoarfrost, the Pressing Ground on Redmarch and the Quiet Glass on Lyceum. People live beside them, and the place changes once the giant is dead.
+
+## v0.401.0 (2026-12-28)
+
+- The last six outlaws have homes you can find and walk into: Sanna Kroll on Vigil, Greenwing off Scaffold, the Glass Marshal off Coffer, Thornmother on Cradle, the Crownless King off Terminus and the Brood Warden in the Vharr war base.
+- Each home gives itself away: turned road signs, a harbour nobody built, ships with one clean hole through them, a pack that follows you, a voice that says kneel, a lullaby.
+- Beat them there and the place changes for good: a rest stop with fuel, a true lighthouse, a Customs post, woods the Vharr hunters come back to, a station with people living in it.
+- With the Brood Warden dead the war base's guns fall quiet for an hour, and fewer raiders wait round Swarm space.
+
+## v0.400.0 (2026-12-28)
+
+- Six outlaws now live somewhere in the galaxy: Ivy Sorrow, Two-Coat Malo, Dax Hollow, the Tinman, the Gravekeeper and Orrin Vale. Follow the clues, find the way in and go inside whenever you like, with or without a contract.
+- Contracts and linked runs for these six now lead to their homes, and what your three jobs changed counts even if you walk in early.
+- Beat one and the place changes for good, with new people in it: a burial ground looked after again, a market where the double toll was, a wardens' post, a working smelter that sells cheap steel, a cemetery with its bell, and an office handing back stolen secrets.
+- Traders wait outside Malo's gate, boats keep watch near the other five, and people in the bars talk about all of them.
+- Fewer pirate ambushes in the Narrows once Dax Hollow is dead.
+
+## v0.399.0 (2026-12-28)
+
+- Eight outlaws have new places to be fought in: Dax's stolen hold, Sanna Kroll's basalt cliff, Malo's scrap ring, the Thornmother's briar wood, Ivy's cave of red lilies, Vale's ledger room, the Tinman's cracked slag floor and the Gravekeeper's field of helmets.
+- Flowers, papers, weeds and dust in them give way to your feet, your rolls and every blow that lands.
+- The acid along the edges of the Thornmother's wood burns.
+- Malo's blue flag has a new design.
+
+## v0.398.0 (2026-12-28)
+
+- New giant of space: the Squatter, a hermit crab that lives in a gutted warship and drags it about the dock of an old outlaw base, dug into an asteroid. Fly in over the rock, the cabins and the market. Like the Old Ram, it takes a big ship of your own, L class or up.
+- Its claws always face you, so go round it: its soft back shows through holes in the old ship's deck, two on each side.
+- It backs into its cave and strikes at you out of the dark. Stay off the line of the cave, and be ready when it comes out: it hits the deck so hard that it gets stuck.
+- When its big claw misses you it sticks in the deck. When it digs its legs in, get out of reach of the ship it swings.
+- Break enough of its back and it bursts two more holes in the ship. Then it wants yours, and comes to take hold of it. Fire or burn hard and it lets go.
+- A museum figure, a keepsake and a codex page for it.
+
+## v0.397.0 (2026-12-28)
+
+- Landings fly themselves: the autopilot takes you right into your bay at home, docks you at stations and sets you down on your pad on planets.
+- Touch the steering at any point on the way in to take over; let go and the autopilot has the ship again.
+- A waypoint set on a station or on your base now means its dock. Flying there by hand, you still press Dock or Land yourself.
+- The autopilot won't dock you with hostiles close by.
+- A new boss waits in Haven: Theron Doukas, a general whose army went home thirty years ago, holds the only road to a mine on Steadfast.
+- The fight has three stages in two places: his chariot on the cliff top, then on foot behind his shield, then out on a round stone platform over the canyon.
+- He is the only one who has the Strategos armour. He dies once, and leaves the road to the miners.
+- The Kettle is a new place to visit: a deep canyon of bare rock with a river, waterfalls and mist, and miners stuck beside it with their carts.
+
+## v0.396.0 (2026-12-28)
+
+- The tutorial now teaches you to fight: Glim takes you to your own firing range for shooting, aiming, quick reloads, vaulting, cover and kicking doors in. You can skip it.
+- The fourth of your first five jobs is a new small fight on foot: clear scavengers out of an old loading dock and free the dockhand they are holding. Falling there costs nothing.
+- Every base has a firing range for free. It is a full course with your best time kept, and you can run the loading dock again from it.
+- Landing at your home base no longer leaves you hanging in space at the autopilot approach: the ship goes down into its bay within a moment.
+- Once a landing or docking approach has begun, thrust can't push the ship off its path.
+
+## v0.395.0 (2026-12-28)
+
+- Lamps and lanterns have a cosy glow: a soft halo round each bulb and warm light on the floor, the walls and the people near it, in stations, bars, the casino, the Oruun Quarter and your home base.
+- Halls lie a little darker between their lamps, so you see where the light falls.
+- Shops are lit more gently, so the goods and floors keep their own colours.
+- A new run in every weight of armour: long, low strides with your head and shoulders level. Your speed is the same.
+- You now slide on one knee, upright with your gun ready, and strike sparks from hard floors. A slide lasts about a quarter longer and goes a little further.
+- With your gun up you move lower, feet wide apart.
+- Sprinting with a blade and shield or an armour power out uses the new run too.
+- Kicking a door in and sliding into somebody look different in light, medium and heavy armour: a high springy kick, a solid one, or a stamp that shakes the floor.
+- New armour in shops: the Hoplite, in worn bronze with a tall red crest and a cape. Wear the whole set and your shield is stronger and blasts hurt less.
+- New rare armour: the Strategos, black and gold with a crest across the helmet. No shop sells it. Its boss is on the way.
+- The whole Strategos set draws a glowing spear and a round shield. Thrust, block, or throw the spear: it goes through enemies and comes back to your hand.
+
+## v0.394.1 (2026-12-28)
+
+- Shops on stations and in cities are rebuilt in finer blocks: floors, raised stages, the grated trenches at their doors, the walls between them and everything that hangs overhead, from paper lanterns and copper pans to turbine discs and trailing baskets.
+
+## v0.394.0 (2026-12-28)
+
+- Station halls are rebuilt in finer blocks, in every style: floors, walls, stairs, railings, planted terraces, columns, light strings, fountains and shop fronts. The Oruun Quarter's floors and walls match its new homes now.
+- The bar, mission board, showroom gate, hangar floors, criminal bases' floors and the furniture inside your ship are finer too.
+- Fixed a hairline dark seam that could show between two floor tiles.
+- City street jobs have planters, benches and market crates along the way to vault, hide behind and shoot over
+- Slide into the courier to bring them down, and into hired guns before they draw. Stalls pulled down in a chase can be vaulted
+- Following somebody: slide in behind something low and they can't see you
+- Prison escapes have low cover and obstacles to vault on every leg. Tuck in behind a block and the searchlights pass over you; slide into the grille to burst out of the shafts
+- The old freight line's dead stations have more low cover, and doors to kick in
+
+## v0.393.0 (2026-12-28)
+
+- The big mission places are laid out for your new moves: low cover to slide up to, vault and shoot over in the prison ship, refinery, Vharr nest, rooftops, after hours jobs, drug labs and vaults, the casino heist, war bases and motherships
+- Many of them have doors to kick in now, on whoever stands behind
+- Each place has low cover of its own: air ducts on the roofs, metal billets in the refinery, ribbed roots in the nest
+- Drug lab workers and nest guards no longer get stuck on something lying in their way
+- Planet missions are laid out for the new moves: low crates, carts, sandbags and rocks to slide to, vault over and take cover behind, in camps, bunkers, caves, diggings, crash sites, walled bases, settlements and the convoy gorge.
+- Camps, bunkers, caves, crash sites, walled bases and the fallen ship now have walled yards with a door. Push it open quietly, or kick it in and stun whoever is behind it.
+- Knee-high rocks, logs and beds on planets no longer stop shots like a wall: you can duck behind them and vault over them.
+
+## v0.392.2 (2026-12-28)
+
+- Your armour's weight shows when you vault and take cover: light lies out flat over a crate, heavy swings over upright, lands with a thud and squats wide behind cover. Speeds stay the same.
+
+## v0.392.1 (2026-12-28)
+
+- The Oruun Quarter at Crossroads is rebuilt in finer blocks: homes with scaled roofs and planked doors, a stocked kitchen, tools on the workshop wall, and flowers on the pool of the Great Chime. The same pieces look finer aboard the Fermata too.
+
+## v0.392.0 (2026-12-28)
+
+- Light, medium and heavy armour now move differently: quick springy steps, an even run, or long pounding strides that shake the floor a little. Slides follow suit. Speeds are the same as before.
+- Space contracts are built for the new moves: low cover to vault, slide between and duck behind along every way through stations, offices, bunkers, hideouts and outposts
+- Second ways into rooms that were dead ends, so you can go round behind whoever holds the door
+- Doors you can kick in stand first where somebody is behind them
+- You can shoot over and vault tables, benches and fuel carts
+- Fixed: a badly hurt enemy whose magazine ran dry at the same moment forgot to fall back
+- Your crew and your pets get along at home: they stroke them, fill their bowls, roll them a ball and call them over.
+- Cats lie on laps, dogs lie at people's feet, and each has a favourite among the crew.
+- Your crew talk about your cat and dog by name.
+- Shops in most stations have a bigger floor, with more room to walk between the goods.
+- The camera leans in when you stop to look at something in a station shop, and stays put when you just walk past.
+- On a phone the item's card moves aside, so you can see what you are buying.
+- The bigger shops are furnished for their trade, with rugs, workbenches, racks, seats, plants and people at work, and there are stalls, benches and trees beside them.
+- Vault: sprint at a low crate, wall or bench and you go over it without stopping. Or press the slide key right in front of one.
+- Snap to cover: slide into a crate or a wall in a fight and you stay tucked in behind it. Behind something low, shots from the far side hit it instead of you. Aim or shoot to come up over it, or to lean out round a corner, and let go to drop back.
+- New low cover in mission sites, made for each kind of place: sandbags in bunkers, white transit cases in company facilities, timber and ore boxes in caves.
+- Loader factory: the assembly lines run now. Vault over them, hide behind the loaders riding along, or stop the belts at the console.
+- Cave hideouts: ore carts roll on rails. Shove one to knock down whoever stands in its way, or walk along behind it.
+- Bunkers: the first gun nest now guards open ground with rows of sandbags to vault from one to the next, and its sides are open.
+- Company offices: rows of low desks to vault, some with glass on top that shatters when it is shot.
+
 ## v0.391.0 (2026-12-27)
 
 - Grass, reeds and flowers on every planet now stay down, short grass too, where someone has been: a faint trail when you walk, a clear one when you run, a clearer one when you slide. Animals and people leave them too.

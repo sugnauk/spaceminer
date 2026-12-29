@@ -21,7 +21,8 @@ extends Node2D
 ## MOODS), which rooms rest with `air_rooms() -> Array` of [Rect2 in room
 ## units, key], and where the roof has glass in it with `air_skylights() ->
 ## Array` of [middle of the patch of sun, half its size]; `air_lights(air)` is
-## called every frame for lights that depend on what goes on. Stand still for a
+## called every frame for lights that depend on what goes on; which floors are
+## shops with `air_shops() -> Array` of Rect2 (lamps burn lower there). Stand still for a
 ## while in a safe place (mood `hush`) and the HUD fades until you move: the
 ## room to yourself.
 ##
@@ -45,17 +46,28 @@ const SWIM := preload("res://shaders/air_heat.gdshader")
 ## dark a room you are not in lies. life: how strong the table's lights are.
 ## wet: how much a floor mirrors what shines over it (rain on a street, wax
 ## in a hall). clouds: their shadows going over open ground. rays: sun
-## between trees or through mist. hush: the HUD fades when you stand still.
+## between trees or through mist. dusk: how much darker a room lies away from
+## its warm lamps, so that you see their light. hush: the HUD fades when you stand still.
 const BASE := {"glow": 0.8, "bleed": 0.35, "haze": 0.16, "haze_col": Color(1.0, 0.9, 0.76), "motes": 0.7, "edge": 0.28, "rest": 0.0, "life": 1.0, "hush": false,
-	"wet": 0.0, "clouds": 0.0, "rays": 0.0}
+	"wet": 0.0, "clouds": 0.0, "rays": 0.0, "dusk": 0.0}
 const MOODS := {
-	"home_base": {"glow": 0.75, "haze": 0.2, "motes": 0.8, "edge": 0.34, "rest": 0.42, "hush": true},
-	"hangar": {"haze": 0.2, "motes": 0.6, "edge": 0.3, "wet": 0.2},
-	"exchange": {"haze": 0.1, "motes": 0.45, "edge": 0.26, "wet": 0.32, "hush": true},
-	"sales_hall": {"haze": 0.12, "motes": 0.4, "edge": 0.24, "wet": 0.5, "hush": true},
+	"home_base": {"glow": 0.75, "haze": 0.2, "motes": 0.8, "edge": 0.34, "dusk": 0.12, "rest": 0.42, "hush": true},
+	"hangar": {"dusk": 0.12, "haze": 0.2, "motes": 0.6, "edge": 0.3, "wet": 0.2},
+	"exchange": {"dusk": 0.18, "haze": 0.1, "motes": 0.45, "edge": 0.26, "wet": 0.32, "hush": true},
+	"oruun_deck": {"dusk": 0.25, "life": 1.35},        # evening, and lanterns
+	"sales_hall": {"dusk": 0.14, "haze": 0.12, "motes": 0.4, "edge": 0.24, "wet": 0.5, "hush": true},
+	"lair_deck": {"dusk": 0.0},          # dark as it is
 	"derelict": {"glow": 1.0, "haze": 0.3, "haze_col": Color(0.82, 0.9, 1.0), "motes": 1.0, "edge": 0.42, "wet": 0.2},
 	"surface": {"glow": 0.7, "haze": 0.08, "motes": 0.0, "edge": 0.2, "bleed": 0.2, "wet": 0.0},
 }
+## Shapes of air_light.gdshader that no row names: a pool of warm light (what
+## a POOL in a warm colour is drawn as), and the evening a room lies in
+## between its lamps.
+const LAMPLIGHT := 18
+const DUSK := 19
+## How much of a warm lamp is left in a shop: its shelves have light enough of
+## their own, and what is for sale should keep its colours.
+const IN_SHOP := 0.35
 const REACH := 110.0            # how far outside the picture a light still counts
 const NEAR := 70.0              # a lamp lifts as you come this close
 const WAKE := 2.6               # how fast a room's lights come up (per second), and go down at a third of it
@@ -84,6 +96,7 @@ var own: Array = []             # the scene's own lights this frame
 var fixed: Array = []           # [row, p, lift] of listed models in floors baked once
 var sky: Array = []             # [middle, half size]: sun through the roof
 var pulses: Array = []          # [p, colour, reach, age, length]
+var shops: Array = []           # Rect2: the shops' floors, and a step round them
 var rooms: Array = []           # [Rect2, key, awake 0..1]
 var t := 0.0
 var level := "full"
@@ -123,6 +136,7 @@ func open(game, scene):
 	for k in chain:                       # a derelict's air, then a prison's own
 		base.merge(MOODS.get(k, {}), true)
 	want = _want()
+	_find_shops()
 	mood = want.duplicate()
 	if scene.has_method("air_skylights"):
 		sky = scene.air_skylights()
@@ -155,6 +169,7 @@ func _settle(dt: float):
 	if look_t <= 0.0:
 		look_t = 0.5
 		want = _want()
+		_find_shops()
 	for k in want:
 		if want[k] is float:
 			mood[k] = lerpf(float(mood[k]), want[k], minf(1.0, dt * 1.5))
@@ -162,6 +177,19 @@ func _settle(dt: float):
 			mood[k] = (mood[k] as Color).lerp(want[k], minf(1.0, dt * 1.5))
 		else:
 			mood[k] = want[k]
+
+func _find_shops():
+	shops = room.air_shops() if room.has_method("air_shops") else []
+	if room.get("map") is Dictionary:
+		shops.append_array(room.map.get("stores", []).map(func(s): return s.r))
+	shops = shops.map(func(r): return (r as Rect2).grow(TILE))
+
+## 1, or how much is left of a warm lamp here because it stands in a shop.
+func shop_k(p: Vector2) -> float:
+	for r in shops:
+		if r.has_point(p):
+			return IN_SHOP
+	return 1.0
 
 ## Which tiles under the picture are open floor, for what lies wet or waxed:
 ## asked of the scene a few at a time and kept.
@@ -339,6 +367,11 @@ func _exit_tree():
 	if hush > 0.0:
 		_dim(1.0)
 
+## How dark the room lies between its lamps now (not in the light version: it
+## and what lifts it cover the whole picture).
+func evening() -> float:
+	return float(mood.dusk) if level == "full" else 0.0
+
 func calm() -> bool:
 	return bool(g.settings.get("motion", false))
 
@@ -389,6 +422,10 @@ func _draw_lights():
 	var vt: float = room.vox.view_tan
 	var view: Rect2 = Rect2(-world.position / world.scale, get_viewport_rect().size / world.scale).grow(REACH)
 	var rest := float(mood.rest)
+	var dusk := evening()
+	if dusk > 0.01:
+		_floor(DUSK, view.get_center(), view.size * 0.5, Color.BLACK, dusk)
+	lights.material.set_shader_parameter("dusk", dusk)
 	for r in rooms:
 		if float(r[2]) < 1.0 and view.intersects(r[0]):
 			var b: Rect2 = (r[0] as Rect2).grow_individual(10.0, 44.0 * vt, 10.0, 10.0)
@@ -459,6 +496,7 @@ func _effect(e: Array, p: Vector2, lift: float, seed_: int, life: float, me: Vec
 	var k := float(e[4]) * life
 	var at := p + Vector2(off.x, off.y)
 	var num := float(e[5]) if e.size() > 5 else 0.0
+	var shape := _shape(kind)
 	match kind:
 		Life.HEAT:
 			return                       # _draw_swim()
@@ -486,8 +524,14 @@ func _effect(e: Array, p: Vector2, lift: float, seed_: int, life: float, me: Vec
 			else:
 				_quad(5, top - Vector2(wide * 0.3, 0), top + Vector2(wide * 0.3, 0), foot + Vector2(wide, 0), foot - Vector2(wide, 0), _k(col, k), 0.0, seed_)
 			return
+		Life.HALO:
+			_floor(kind, at - Vector2(0, (lift + off.z) * vt), s, _k(col, k * shop_k(p)), 0.0, seed_)
+			return
 		Life.POOL:
-			if num > 0.5:
+			if num <= 0.5 and col.r > col.b:
+				shape = LAMPLIGHT
+				k *= shop_k(p)
+			elif num > 0.5:
 				col = Life.NEON[seed_ % Life.NEON.size()]
 			# someone home: a lamp lifts a little as you come to it
 			k *= 0.85 + 0.35 * clampf(1.0 - me.distance_to(p) / NEAR, 0.0, 1.0)
@@ -504,7 +548,7 @@ func _effect(e: Array, p: Vector2, lift: float, seed_: int, life: float, me: Vec
 			k *= 0.7 + 0.3 * sin(t * 1.9 + seed_)
 		Life.FIRE:
 			k *= waver(0.10, seed_)
-	_floor(_shape(kind), at - Vector2(0, lift * vt), s, _k(col, k), num, seed_)
+	_floor(shape, at - Vector2(0, lift * vt), s, _k(col, k), num, seed_)
 
 ## Daylight on the floor below foot. The sun swings slowly by: the patch
 ## leans, stretches and warms.

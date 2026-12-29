@@ -28,7 +28,7 @@ const Deep := preload("res://src/careers/deep_hunts.gd")
 const COL := Color("#ffcf4a")
 const EVERY := 1.0
 const ORDER := ["ivy", "malo", "hill", "stilt", "dax", "worm", "keeper", "tinman", "moon", "vale", "kraken", "stone", "nebula", "vesna", "crab", "stag", "ring",
-	"greenwing", "spotted", "storm", "marshal", "hole", "thorn", "sun", "grave", "king", "wound", "ram", "warden"]
+	"greenwing", "spotted", "storm", "doukas", "marshal", "hole", "thorn", "sun", "grave", "king", "wound", "ram", "squat", "warden"]
 ## The armour made of a giant's parts. The three rays share theirs.
 const MAKES := {"worm": "greatworm", "hill": "hillback", "kraken": "kraken", "crab": "crab", "stilt": "stilt", "stone": "stoneray", "spotted": "eagleray", "storm": "stormray"}
 const RAYS := ["stone", "spotted", "storm"]
@@ -46,6 +46,7 @@ const CLUES := {
 	"greenwing": "A pilot's log. The last line says there is a green light on in the dark, and that they are going to see who needs help.",
 	"thorn": "A strip of Swarm hide marked in the Vharr way. It is a warning, about one of their own: Thornmother.",
 	"warden": "A hatchery roster out of the Vharr war base. One keeper has stood every watch for eleven years.",
+	"doukas": "Marching orders for an army that was sent home thirty years ago, dated last week and signed by its general: Theron Doukas.",
 	"worm": "A survey crew's boots, full of sand, and a drawing of the ground opening like a mouth.",
 	"hill": "Two maps of the same meadow, a year apart. One of the hills has moved.",
 	"kraken": "A driller's notebook. The ice is four metres thick, and something knocked on it from below.",
@@ -63,6 +64,7 @@ const CLUES := {
 	"grave": "A distress call that has been answered by eleven ships. None of them has called back.",
 	"wound": "A miner's letter home. The moon has gone soft underfoot, and there is a lamp on the horizon that gets brighter.",
 	"ram": "A whaler's iron, bent double. The log it was wrapped in says it never came to them. They were in its way.",
+	"squat": "A dock log from an outlaw base nobody runs any more. Forty ships out, on the last day. The last line says: something in the cave.",
 }
 
 var g
@@ -114,6 +116,7 @@ func kill(id: String) -> bool:
 	st().trail.erase(id)
 	forget(id)
 	g.haunts.beat(id)
+	g.runs.killed(id)
 	_clue(id)
 	return true
 
@@ -169,7 +172,7 @@ func _the(id: String) -> String:
 ## Where to look for somebody a clue names.
 func where(id: String) -> String:
 	if g.haunts.HOMES.has(id):
-		return "It lives somewhere around %s, and people there talk about it" % str(g.db.planets[g.haunts.planet(id)].name)
+		return ("Look around %s: people there talk about them" if outlaw(id) else "It lives somewhere around %s, and people there talk about it") % str(g.db.planets[g.haunts.planet(id)].name)
 	if not outlaw(id):
 		return "Hedda Averill will find its tracks"
 	var d: Dictionary = g.bosses.TABLE[id]

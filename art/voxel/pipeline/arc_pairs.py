@@ -722,6 +722,53 @@ def stilt_cast():
     return _cast("sw_bark", "sw_bone2", "sw_glow2")
 
 
+# ------------------------------------------------ Strategos: spear and round shield
+
+
+def strategos_blade():
+    """A leaf of fire on the end of a spear, well out in front of the hand."""
+    m, x, y, z = cells(22, 10, 2, (27, 0, 0), True)
+    a = np.abs(y)
+    w = np.interp(x, (17, 20.5, 24, 36.6), (1.0, 3.3, 3.0, 0.1))
+    on = (x > 17) & (x < 36.6) & (a < np.maximum(w, 0.3))
+    sheet(m, on, (np.abs(a - w * 0.5) < 0.3) | (np.floor(x) % 4 == 0), (a < 0.3) & (x < 34))
+    return m
+
+
+def strategos_hilt():
+    """The shaft, its gold collar and grip, and the spike on its other end."""
+    m, x, y, z = cells(48, 6, 6, (0, 0, 0))
+    r = np.hypot(y, z)
+    m.fill((x > -20) & (x < 21.5) & (r < 1.1), "bark2")
+    m.fill((x > -4) & (x < 4) & (r < 1.6), "red_dark")
+    m.fill((np.abs(np.abs(x) - 4.2) < 0.8) & (r < 1.9), "gold2")
+    m.fill((x > 18.5) & (x < 22.5) & (r < np.interp(x, (18.5, 20, 22.5), (1.5, 2.3, 1.5))), "gold2")
+    m.fill((x > 20.6) & (x < 21.8) & (r < 2.4), "furnace")
+    m.fill((x < -17) & (r < np.interp(x, (-23.5, -19, -17), (0.7, 2.0, 1.5))), "gold2")
+    return m
+
+
+def strategos_shield():
+    """A round shield, a shallow bowl: a broad rim, two rings and a sun."""
+    m, x, y, z = shield_grid(28, 28)
+    r, a = np.hypot(y, z), np.arctan2(z, y)
+    c = 3.0 * (1 - (r / 13) ** 2)
+    skin = np.abs(x - c) < 0.55
+    f = np.abs(np.mod(a * 12 / (2 * np.pi), 1) - 0.5) * 2               # 1 on a ray, 0 half way between two
+    m.fill((r < 13) & skin, FAINT)
+    m.fill((np.abs(r - 8.6) < 0.35) & skin, LINE)
+    m.fill((r > 2.6) & (r < 3.4 + 4.6 * f ** 3) & (f > 0.5) & skin, EDGE)    # the sun's rays, each to a point
+    m.fill((r > 10.8) & (r < 13) & skin, WEB)
+    m.fill((np.abs(r - 11.0) < 0.35) & skin, EDGE)
+    m.fill((r > 12.3) & (r < 13.2) & skin, HOT)
+    m.fill((r < 2.4) & skin, HOT)
+    return m
+
+
+def strategos_cast():
+    return _cast("umbra_black", "gold2", "furnace")
+
+
 # ------------------------------------- what the giants' sets do with them
 # (godot/src/onfoot/giant_arts.gd)
 
@@ -850,7 +897,8 @@ ARMS = {"dread": (1.5, "gunmetal2", "dark", "ember", "gunmetal2", "red_dark"),
         "kraken": (1.35, "kr_suit", "kr_suit2", "kr_bone", "kr_suit2", "kr_rim"),
         "stormray": (1.25, "ry_hide3", "ry_blue2", "ry_glow", "ry_blue", "ry_rim"),
         "crab": (1.55, "cr_rock2", "cr_hide2", "cr_bone2", "cr_rock", "cr_hide2"),
-        "stilt": (1.35, "sw_bark2", "sw_rim", "sw_bone2", "sw_bark", "sw_rim")}
+        "stilt": (1.35, "sw_bark2", "sw_rim", "sw_bone2", "sw_bark", "sw_rim"),
+        "strategos": (1.5, "umbra_black", "umbra_black2", "gold2", "umbra_black", "umbra_black2")}
 # whose own colours (voxlib BOOKS) a set's solid parts are painted in
 BOOK = {"kraken": "kraken", "stormray": "ray", "crab": "crab", "stilt": "stilt"}
 

@@ -290,7 +290,9 @@ def export_cut(m, name, cuts=6, boxes=None, only_seen=False):
     for i, (x0, x1, y0, y1, z0, z1) in enumerate(boxes):
         c = Model((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2)
         c.g = m.g[x0:x1, y0:y1, z0:z1].copy()
+        c.book = m.book
         c.soft = False
+        c.book = m.book
         c.extra = dict(m.extra)
         if z1 < m.sz:
             # the game lights a wall from dark at its model's foot to bright at its top: where it goes
@@ -309,6 +311,15 @@ def export_cut(m, name, cuts=6, boxes=None, only_seen=False):
         voxlib.write_vox(m.g[::2, ::2, ::2], os.path.join(voxlib.SOURCE, name + ".vox"))
     print(name, "%dx%dx%d" % m.g.shape, "in %d" % len(out), "%.1f MB" % size)
     return size
+
+
+def save(m, name, fast=False):
+    """Exports a model of either grid, in parts if one sheet can't hold it. Returns the manifest's w and h."""
+    if isinstance(m, Model) and (m.sx + 2) * (int(m.heights().max()) + 2) > MAX_SHEET:
+        export_cut(m, name)
+        return m.sx + 2, m.sy + 2
+    man = m.export(name, blend=not fast, preview=not fast)
+    return man["w"], man["h"]
 
 
 # ------------------------------------------------------- the kits' helpers

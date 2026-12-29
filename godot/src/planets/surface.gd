@@ -31,6 +31,7 @@ const WildDepth := preload("res://src/planets/wild_depth.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
 const Flora := preload("res://src/planets/flora.gd")
 const Meadow := preload("res://src/planets/meadow.gd")
+const DenFloor := preload("res://src/planets/giants/den_floor.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
 const AdGiants := preload("res://src/art/ad_giants.gd")
 const Wonders := preload("res://src/art/wonders.gd")
@@ -39,7 +40,9 @@ const Spots := preload("res://src/arcade/spots.gd")
 const Discs := preload("res://src/core/discs.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
-	"walk": preload("res://src/planets/giants/hill_walk.gd"), "stand": preload("res://src/planets/giants/old_stand.gd")}      # a story's own, or a home's (hunt.scene)
+	"walk": preload("res://src/planets/giants/hill_walk.gd"), "stand": preload("res://src/planets/giants/old_stand.gd"), "den": preload("res://src/planets/giants/den_home.gd")}      # a story's own, or a home's (hunt.scene)
+const Canyon := preload("res://src/planets/canyon.gd")
+const Kettle := preload("res://src/planets/kettle.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const Daylight := preload("res://src/planets/daylight.gd")
 const Tracks := preload("res://src/planets/tracks.gd")
@@ -131,6 +134,9 @@ var depth = null                  # cast shadows and what moves: city streets (c
 var flora = null                  # what grows here (flora.gd)
 var duel_zoom := 1.0
 var meadow = null                 # a field of flowers in the wind (meadow.gd)
+var canyon = null                 # the drop beside the ground, and all that is in it (canyon.gd)
+var kettle = null                 # who waits beside the Kettle, and its lookout (kettle.gd)
+var den_floor = null              # the ground of a giant's own place (giants/den_floor.gd)
 var giant = null                  # a giant beast's hunt (giants/giant_hunt.gd)
 var survey = null                 # a field survey's marks (survey.gd)
 var water = null                  # rivers, streams and puddles: what they mirror, who wades in them (art/liquid.gd)
@@ -153,6 +159,10 @@ var tracks = null                 # prints in the ground (tracks.gd)
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
 var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
 var xfil := {}                    # ... the way out: their reaction force, your engines spooling
+
+## Only a street is; open ground gives dust.
+func hard_floor() -> bool:
+	return street != null
 
 func setup(game, o := {}):
 	g = game
@@ -187,9 +197,13 @@ func setup(game, o := {}):
 		gsite = site.duplicate()
 		gsite.kind = "den"
 		gsite.beast = str(contract.hunt.get("kind", ""))
+		gsite.den_of = DenFloor.place_of(contract.hunt)
 		if str(contract.hunt.get("scene", "")) == "stand":
 			gsite.clear = HuntScenes.stand.clear(contract.hunt)
 			gsite.yard = HuntScenes.stand.YARD
+		elif str(contract.hunt.get("scene", "")) == "den" and gsite.den_of == "":
+			gsite.clear = HuntScenes.den.clear(contract.hunt)
+			gsite.roads = HuntScenes.den.roads(contract.hunt)
 	if FieldJobs.wants(self):
 		gsite = FieldJobs.ground_for(self)      # a settlement or a gorge road, for this contract alone
 		site = site.duplicate()
@@ -198,6 +212,14 @@ func setup(game, o := {}):
 		gsite = site.duplicate()
 		gsite.kind = "lair"
 		gsite.lair = str(contract.named)
+	elif site.has("lair"):                     # ... who lives here, and is dead (haunts.gd)
+		gsite = site.duplicate()
+		gsite.kind = "lair"
+		gsite.after = true
+	if site.has("canyon"):
+		gsite = site.duplicate()
+		gsite.kind = "canyon"                  # a place with ground of its own (canyon_gen.gd)
+		gsite.after = g.haunts.beaten(str(site.get("home", "")))
 	map = Gen.generate(Gen.wild_plans().as_left(gsite, g.get("story")))
 	map.seed = int(site.seed)
 	nofire = str(site.get("law", "")) == "nofire"
@@ -205,6 +227,8 @@ func setup(game, o := {}):
 		var tier := 1 + mini(3, g.pay.rank() / 2)
 		mission = {"type": "none", "foe": str(site.get("foe", "")) if str(site.get("foe", "")) != "" else "bandit", "tier": tier, "seed": int(site.seed),
 			"illegal": false, "name": str(site.name), "site": str(site.name), "wi": g.sites.planet_of(site), "reward": 0}
+		if gsite.get("after", false) and site.has("lair"):
+			mission.after_of = str(site.lair)
 	foe = g.ground.FOES.get(str(mission.foe), g.ground.FOES.bandit)
 	rng.seed = int(site.seed) ^ int(mission.get("seed", 0))
 	look = site_look()
@@ -254,6 +278,8 @@ func setup(game, o := {}):
 	vox.draw_fn = draw_room
 	vox.material.set_shader_parameter("palette", Biomes.palette(map.land))
 	terrain.plants = vox
+	if map.has("lair"):               # who fights there is lit as the place is; the land round it stays dark
+		look = Gen.lair_gen().lit(look, str(map.lair))
 	vox.material.set_shader_parameter("sun_dir", look.sun_dir)
 	vox.material.set_shader_parameter("sun_col", look.sun_col)
 	vox.material.set_shader_parameter("sun_power", float(look.sun_power))
@@ -279,6 +305,8 @@ func setup(game, o := {}):
 	generate()
 	if bool(map.get("whole", false)):
 		_file_props()
+	if str(map.get("den_of", "")) != "":
+		den_floor = DenFloor.new(self, low)
 	flora.build()
 	if map.has("meadow"):
 		meadow = Meadow.new(self, low)
@@ -294,7 +322,14 @@ func setup(game, o := {}):
 	if str(contract.get("type", "")) == "survey":
 		survey = Survey.new(self)
 	vox.view_tan = tan(deg_to_rad(view_deg))
+	if map.has("canyon"):
+		canyon = Canyon.new(self)
+		low.add_child(canyon)
+		if str(map.canyon) == "kettle":
+			kettle = Kettle.new(self, low)
 	duel.setup()
+	if site.has("lair"):
+		home_folk = HomeFolk.new(self, str(site.lair) + (":after" if mission.has("after_of") else ""))
 	if store != null:
 		store.setup()
 	if depth != null:
@@ -305,6 +340,7 @@ func setup(game, o := {}):
 		street = FieldJobs.new(self)
 	Dropships.setup(self)
 	NightOps.setup(self)
+	doorways.hang(map.get("yards", []).map(func(y): return y.door))
 	SiteOffer.setup(self)
 	g.casting.hand_kit(mission)
 	SiteRun.setup(self)
@@ -816,7 +852,7 @@ const MISSION_LOOKS := {
 const WILD_AIRS := {"meadow": [0.34, 0.25, 0.25], "woodland": [0.2, 0.75, 0.5], "savanna": [0.3, 0.3, 0.4], "marsh": [0.22, 0.55, 0.5],
 	"beach": [0.24, 0.2, 0.0], "jungle": [0.14, 0.95, 0.6], "desert": [0.12, 0.0, 0.3], "oasis": [0.12, 0.35, 0.3], "badlands": [0.26, 0.15, 0.3],
 	"ironwood": [0.28, 0.35, 0.4], "ashland": [0.36, 0.0, 0.6], "emberwood": [0.26, 0.4, 0.7], "fungal": [0.22, 0.6, 0.9], "mire": [0.3, 0.5, 0.7],
-	"snowfield": [0.34, 0.1, 0.35], "taiga": [0.24, 0.6, 0.4], "tundra": [0.36, 0.15, 0.2], "crystal": [0.18, 0.4, 0.7], "glowwild": [0.12, 0.45, 1.0]}
+	"snowfield": [0.34, 0.1, 0.35], "taiga": [0.24, 0.6, 0.4], "tundra": [0.36, 0.15, 0.2], "crystal": [0.18, 0.4, 0.7], "glowwild": [0.12, 0.45, 1.0], "crags": [0.2, 0.2, 0.2]}
 const DRY_CITIES := ["desert", "metallic", "volcanic"]          # it hasn't rained here in years
 func air_mood() -> Dictionary:
 	if map.has("areas"):
@@ -912,6 +948,7 @@ var _dev_storm := -1.0            # dev: --surface-storm 0..1 holds the storm at
 
 const CITY_STORM := 0.15
 const STORM_JOB := 0.8
+const CLIFF_STORM := 0.2
 
 func _weather_step():
 	wx = Weather.state(site, float(g.S.get("play_time", 0.0)))
@@ -925,6 +962,8 @@ func _weather_step():
 		wx = {"kind": "thunder", "phase": "storm", "strength": giant.rain(), "left": 0.0}
 	if map.has("areas"):
 		wx.strength = float(wx.strength) * CITY_STORM      # the walls and towers of a capital break the storm
+	elif map.has("platform"):
+		wx.strength = float(wx.strength) * CLIFF_STORM     # every wind-up has to be read, storm or not
 	if veil == null:
 		return
 	var s := float(wx.strength)
@@ -1473,7 +1512,7 @@ func elev(p: Vector2) -> float:
 	return Gen.elev(map, p)
 
 func ground_lift(p: Vector2) -> float:
-	return Gen.lift_at(map, p) + (giant.rise(p) if giant != null else (street.rise(p) if street != null else 0.0))
+	return Gen.lift_at(map, p) + (den_floor.height(p) if den_floor != null else 0.0) + (giant.rise(p) if giant != null else (street.rise(p) if street != null else 0.0))
 
 ## The site's own ground, whatever a giant beast has made of it.
 func site_lift(p: Vector2) -> float:
@@ -1542,6 +1581,8 @@ func _move(p: Vector2, step: Vector2, r: float) -> Vector2:
 ## Sight and shots: higher ground in between blocks them (you can shoot
 ## down off a terrace, and up at its edge), so do solid props.
 func los(a: Vector2, b: Vector2) -> bool:
+	if doorways.stops(a, b):
+		return false
 	var top := maxf(elev(a), elev(b)) + SEE_OVER
 	var d := b - a
 	var n := int(d.length() / 8.0) + 1
@@ -1650,8 +1691,16 @@ func _process(dt: float):
 	flora.shots()
 	if meadow != null:
 		meadow.step()
+	if den_floor != null:
+		den_floor.step()
 	if giant != null:
 		giant.step(dt)
+	if canyon != null:
+		canyon.step(dt)
+	if kettle != null:
+		kettle.step(dt)
+	if home_folk != null:
+		home_folk.step(dt)
 	if not calm:
 		_traffic_step(dt)
 	step_crew(dt)
@@ -1660,6 +1709,7 @@ func _process(dt: float):
 	sprig.step(dt)
 	feel.step(dt)
 	rolls.step(dt)
+	doorways.step(dt)
 	tactics.step(dt)
 	brood.step(dt)
 	robots.step(dt)
@@ -1707,10 +1757,12 @@ func _process(dt: float):
 		focus = ent.city_focus(self, focus)
 	if giant != null and pfly == null:
 		focus = giant.focus(focus)
+	elif canyon != null and pfly == null:
+		focus = canyon.focus(focus)
 	focus = duel.frame(focus)
 	cam = cam.lerp(focus, minf(1.0, dt * cam_rate)) if dt > 0.0 else focus
 	duel_zoom = move_toward(duel_zoom, duel.wide(), dt * 0.4) if dt > 0.0 else duel.wide()
-	world.scale = Vector2(zoom, zoom * sy) * (pfly.zoom_k() if pfly != null else 1.0) * (ent.city_zoom(self) if ent != null else 1.0) * (giant.zoom() if giant != null else 1.0) * duel_zoom
+	world.scale = Vector2(zoom, zoom * sy) * (pfly.zoom_k() if pfly != null else 1.0) * (ent.city_zoom(self) if ent != null else 1.0) * (giant.zoom() if giant != null else canyon.zoom() if canyon != null else 1.0) * duel_zoom
 	var half := vs / world.scale * 0.5
 	ridge_y = -(Gen.BASE_H + Gen.MAX_LV * Gen.LEVEL_H) * Gen.VOX * vt
 	var x0 := float(Gen.EDGE) * T + half.x
@@ -1731,6 +1783,8 @@ func _process(dt: float):
 	vox.xray_k = FootZoom.xray(vox.xray_k, flora.hiding or giant != null and giant.hides(player.p), dt)
 	vox.xray_p = player.p - Vector2(0, ground_lift(player.p) * vt)
 	_weather_step()
+	if den_floor != null:
+		den_floor.place_it(vt, dt, vox.lights)
 	if giant != null:
 		giant.place_sand(vt)
 	water.step(dt)
@@ -1851,6 +1905,8 @@ func wild_melee(r := float(MELEE.r), arc := float(MELEE.arc), dmg := float(MELEE
 func wild_blast(p: Vector2, r: float, dmg: float):
 	if meadow != null:
 		meadow.struck(p, r)
+	if den_floor != null:
+		den_floor.struck(p, r)
 	flora.struck(p, r)
 	if giant != null:
 		giant.blast(p, r, dmg)
@@ -1874,11 +1930,27 @@ func chase(e: Dictionary, to: Vector2, sp: float, dt: float, see := false):
 func pace_mult() -> float:
 	return super() * (street.pace() if street != null else 1.0)
 
+## What stands inside a hull (crashed_ship.gd draws it, props doesn't hold it), as props has things: for vault.gd.
+var _within = null
+func within() -> Array:
+	if _within == null:
+		_within = map.get("fallen", {}).get("inside", []).map(func(q): return [q[0], q[1], q[2], 1.0, 0, Vector2.ZERO])
+	return _within
+
+## The ways round a wild site without a contract, once somebody needs them.
+var yard_nav
+
 ## A street job's people know the whole city's streets (street_nav.gd).
 func path_to(a: Vector2, b: Vector2) -> Array:
-	if street == null and not life is FieldLife:
-		return super(a, b)
-	var r: Array = (street if street != null else life).nav.route(a, b)
+	var nav = street.nav if street != null else (life.nav if life is FieldLife else yard_nav)
+	if nav == null:
+		if map.get("yards", []).is_empty():
+			return super(a, b)
+		if not map.has("reached"):       # nobody hired you: still the way in and out of a yard is its door
+			map.reached = Gen.reach(map, Gen.tile_of(map.spawn))
+		yard_nav = FieldLife.Nav.new(map, solids + covers, [])
+		nav = yard_nav
+	var r: Array = nav.route(a, b)
 	return r if not r.is_empty() else [b]
 
 func grenade() -> bool:
@@ -2128,7 +2200,7 @@ func objective_text() -> String:
 	if objective.done:
 		if bool(objective.get("raid", false)):
 			return ""
-		return "Done: walk back to your ship and take off to finish the contract"
+		return "Done: walk back to your ship and take off" + ("" if contract.get("stray", false) else " to finish the contract")
 	match str(objective.kind):
 		"fetch":
 			return "%s, %d m" % [str(contract.item.where), int((objective.p as Vector2).distance_to(player.p) / 10.0)]
@@ -2179,6 +2251,8 @@ func update_near():
 		return
 	if giant != null and giant.near():
 		return
+	if kettle != null and kettle.near() or home_folk != null and home_folk.near():
+		return
 	if SiteOffer.near(self):
 		return
 	if street != null and street.near():
@@ -2196,7 +2270,7 @@ func update_near():
 		elif g.sites.pack_units() > 0 and g.sites.hold_room() > 0:
 			prompt = g.controls.prompt("interact") + " Stow %s in the hold" % g.sites.pack_text()
 		else:
-			prompt = g.controls.prompt("interact") + " Board and take off" + (" (finishes the contract)" if not contract.is_empty() and objective.done and not GiantHunt.wild(contract) else "")
+			prompt = g.controls.prompt("interact") + " Board and take off" + (" (finishes the contract)" if not contract.is_empty() and objective.done and not GiantHunt.wild(contract) and not contract.get("stray", false) else "")
 		return
 	if mech != null and not mech.wrecked and not SiteOffer.laden(self) and p.distance_to(mech.p) < Mech.BOARD_R:
 		near = {"kind": "sf_mech", "at": mech.p}
@@ -2324,6 +2398,10 @@ func interact():
 	match str(near.kind):
 		"giant":
 			giant.use(near)
+		"kettle":
+			kettle.use(near)
+		"folk":
+			home_folk.use(near)
 		"machine":
 			games.open(self, near.m)
 		"thing":
@@ -2549,7 +2627,10 @@ func leave():
 			g.notify(rn, Color("#a7e2d6"))
 	if str(contract.get("type", "")) == "hunt" and objective.done and giant == null and not fauna.hunt.hand_over():
 		objective.done = false        # sold or dropped some of the hides since
-	if not contract.is_empty() and objective.done and not GiantHunt.wild(contract):
+	var visit: bool = bool(contract.get("stray", false))      # a boss at home, whom nobody pays for (haunts.gd)
+	if visit:
+		g.haunts.left(contract)
+	elif not contract.is_empty() and objective.done and not GiantHunt.wild(contract):
 		if not loot_log.is_empty():
 			note = " · loot: " + ", ".join(loot_log.slice(0, 4))
 		g.ground.complete(note)
@@ -2669,6 +2750,8 @@ func draw_room(v):
 	if dealer != null:
 		dealer.draw(v)
 	flora.draw(v)
+	if den_floor != null:
+		den_floor.draw(v)
 	if meadow != null:
 		meadow.draw(v)
 	fauna.draw(v)
@@ -2678,6 +2761,10 @@ func draw_room(v):
 		fun.draw(v)
 	if giant != null:
 		giant.draw(v)
+	if kettle != null:
+		kettle.draw(v)
+	if home_folk != null:
+		home_folk.draw(v)
 	if survey != null:
 		survey.draw(v)
 	if mech != null:
@@ -2728,7 +2815,7 @@ func draw_room(v):
 	if not dead and not driving() and pfly == null and not might.under():
 		var pose := player_pose()
 		var lift: float = ground_lift(player.p) + player_bob(pose) + (street.lift() if street != null else 0.0)
-		var ord: float = player.p.y + 0.1
+		var ord: float = vaults.order(player.p.y) + 0.1
 		if not ride.is_empty():           # on the train's floor, over its cut side
 			var car := _train(ride.at)
 			lift += car.lift(player.p) - car.z
@@ -2737,10 +2824,11 @@ func draw_room(v):
 		if everyday != null:
 			lift += everyday.up()
 			everyday.draw(v, lift, ord)
-		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, player_look(), feel.your_kick(), acts.spin(), rolls.joints(pose))
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, player_look(), feel.your_kick(), acts.spin(), acts.joints(pose))
 	if not driving() and pfly == null:
 		pair.draw(v)
 		might.draw(v)
+	doorways.draw(v)
 	feel.draw(v)
 	acts.draw(v)
 	glimmer.draw(v)
@@ -2786,10 +2874,10 @@ func _props_near() -> Array:
 func _solids_near(p: Vector2) -> Array:
 	if not bool(map.get("whole", false)):
 		return solids
-	if solid_n != solids.size():
-		solid_n = solids.size()
+	if solid_n != solids.size() + covers.size():
+		solid_n = solids.size() + covers.size()
 		solid_cells = {}
-		for s: Rect2 in solids:
+		for s: Rect2 in solids + covers:
 			if s.size.x > CELL * 12.0:          # the rail: a band across the map
 				solid_cells.get_or_add("wide", []).append(s)
 				continue
@@ -2797,6 +2885,23 @@ func _solids_near(p: Vector2) -> Array:
 				for x in range(floori((s.position.x - 16.0) / CELL), floori((s.end.x + 16.0) / CELL) + 1):
 					solid_cells.get_or_add(Vector2i(x, y), []).append(s)
 	return solid_cells.get(Vector2i(floori(p.x / CELL), floori(p.y / CELL)), []) + solid_cells.get("wide", [])
+
+## Everything that stops your feet within a couple of steps of p.
+func low_near(p: Vector2) -> Array:
+	var out: Array = []
+	var seen := {}
+	for d in [Vector2(-70, -70), Vector2(70, -70), Vector2(-70, 70), Vector2(70, 70)]:
+		var c := Vector2i(floori((p.x + d.x) / CELL), floori((p.y + d.y) / CELL))
+		if not seen.has(c):
+			seen[c] = true
+			out.append_array(_solids_near(p + d))
+	return out
+
+## After props and covers were put down in a city already standing (street_rows.gd).
+func sort_low():
+	if bool(map.get("whole", false)):
+		_file_props()
+		solid_n = -1
 
 func blocked(p: Vector2, r: float) -> bool:
 	if not bool(map.get("whole", false)):
@@ -2851,6 +2956,12 @@ func draw_shade():
 		fun.shade(func(p, r): _shadow(p, r))
 	if giant != null:
 		giant.shade()
+	if kettle != null:
+		kettle.shade()
+	if home_folk != null:
+		home_folk.shade()
+	if duel.on():
+		duel.b.shade_more()
 	for o in ore_nodes:
 		if visible_at(o.p, 30.0):
 			_shadow(o.p, 22.0 if o.big else 15.0, 0.7)
@@ -2987,7 +3098,7 @@ func feed_suit():
 	if not acts.held.is_empty():
 		# clear of the work itself: under your feet
 		at = world.position + (player.p + Vector2(0, 46.0 - ground_lift(player.p) * vox.view_tan)) * world.scale
-	suit.set_prompt(prompt, at)
+	suit.set_prompt(prompt if prompt != "" else doorways.prompt(), at)
 
 func die():
 	if dead or might.fall():

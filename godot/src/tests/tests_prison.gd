@@ -272,6 +272,7 @@ func test_ice_bot():
 	for n in range(3):
 		seed(500 + n)
 		var room = _ice()
+		ok(not room.blocked(room.player.p, 6.0), "out of the vent onto clear ground")
 		var job = room.street.job
 		job.h.rng.seed = 90 + n
 		var clock := 0.0

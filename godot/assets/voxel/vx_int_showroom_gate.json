@@ -1,10 +1,10 @@
 {
  "name": "vx_int_showroom_gate",
  "voxel": 1.5,
- "w": 114,
- "h": 14,
+ "w": 226,
+ "h": 26,
  "pad": 1,
- "depth": 64,
+ "depth": 10,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -22,5 +22,97 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_int_showroom_gate",
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_int_showroom_gate_c1",
+   -78.375,
+   0.75,
+   5.25,
+   0.0005
+  ],
+  [
+   "vx_int_showroom_gate_c2",
+   -69.0,
+   0.75,
+   5.25,
+   0.001
+  ],
+  [
+   "vx_int_showroom_gate_c3",
+   -60.375,
+   0.75,
+   5.25,
+   0.0015
+  ],
+  [
+   "vx_int_showroom_gate_c4",
+   -52.125,
+   0.75,
+   5.25,
+   0.002
+  ],
+  [
+   "vx_int_showroom_gate_c5",
+   -44.25,
+   0.75,
+   5.25,
+   0.0025
+  ],
+  [
+   "vx_int_showroom_gate_c6",
+   -37.125,
+   0.75,
+   5.25,
+   0.003
+  ],
+  [
+   "vx_int_showroom_gate_c7",
+   -30.375,
+   0.75,
+   5.25,
+   0.0035
+  ],
+  [
+   "vx_int_showroom_gate_c8",
+   -24.0,
+   0.75,
+   5.25,
+   0.004
+  ],
+  [
+   "vx_int_showroom_gate_c9",
+   -18.0,
+   0.75,
+   5.25,
+   0.0045
+  ],
+  [
+   "vx_int_showroom_gate_c10",
+   -12.375,
+   0.75,
+   5.25,
+   0.005
+  ],
+  [
+   "vx_int_showroom_gate_c11",
+   36.75,
+   0.75,
+   5.25,
+   0.0055
+  ]
+ ],
+ "whole": [
+  226,
+  26,
+  128
+ ]
 }

@@ -237,6 +237,7 @@ giant("vc_hurt", -12, lambda r, p: mix(1.25, (voice("monster_b", 0.9 * p, 0.65 *
 giant("vc_tired", -14, lambda r, p: mix(2.0, (steam(1.8, r, 0.1, 0.6, 0.4, 0.45), 0, 0.8), (voice("snore", 0.42, 0.34, 2.2, 0.6)[:int(SR * 1.9)], 0, 0.8), (some("boiling", 1.8, 0.45, r, (50, 1500)) * swell(1.8, 0.2, 0.5, 0.5), 0, 0.4)), **NEAR)
 giant("vc_crack", -11.5, lambda r, p: mix(1.0, (steel("stone", 0.45 * p, 0.15, 0.12), 0, 1), (steel("bone_b", 0.4 * p, 0.12, 0.1), 0, 0.8), (boulders(0.9, r, 0.65, 0.2), 0.03, 0.5), (thump(105, 42, 0.45, 0.1), 0, 0.8), (steam(0.8, r, 0.05, 0.1, 0.2, 0.8), 0.05, 0.3)), 2, **BASIN)
 giant("vc_roar", -10.5, lambda r, p: mix(3.1, (voice("monster_c", 0.42, 0.33, 3, 0.6), 0, 1), (voice("brute_b", 0.32, 0.26, 3, 0.4), 0, 0.7), (fire(3.0, r, 0.3, 1.4, 0.5, 0.5), 0, 0.6), (steel("groan", 0.32, 1.8, 0.5), 0.1, 0.35)), win=0.8, echo=(0.19, 0.4, 4), crisp=3, small=True)
+giant("glint", -17, lambda r, p: mix(0.5, (steel("glass_c", 1.25 * p, 0.05, 0.09), 0, 1), (steel("glass_a", 1.5 * p, 0.03, 0.06), 0.012, 0.5), (steel("glass_c", 1.9 * p, 0.03, 0.10), 0.05, 0.35)), 3, **DRY)      # frost or crystal underfoot
 
 if __name__ == "__main__":
     want = sys.argv[2:]

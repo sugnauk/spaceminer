@@ -195,6 +195,18 @@ func theme_name() -> String:
 func site_theme() -> String:
 	return "nest"
 
+## Roots and cast shells.
+func low_kit() -> Dictionary:
+	return {"look": "nest", "per": 90}
+
+## The acid, where it runs out to, and the ground in front of the heart.
+func low_keep() -> Array:
+	var c := at(pool_c.x, pool_c.y)
+	var out: Array = [Rect2(c - POOL_R * T * SURGE, POOL_R * T * SURGE * 2.0), Rect2(heart_p, Vector2.ZERO).grow(HEART_R + 40.0)]
+	for d in doors:
+		out.append(Rect2(d.p, Vector2.ZERO).grow(60.0))
+	return out
+
 # ------------------------------------------------------------------ its shape
 
 ## Tiles inside the outline at p (world units); below zero is wall.
@@ -1301,6 +1313,10 @@ func gen_cargo():
 		var l: Array = []
 		while l.is_empty() and not free.is_empty():
 			l = scatter("", free.pop_at(r.randi() % free.size()), 1, Vector2(24, 18))
+			if not l.is_empty() and enemies.any(func(e): return (e.p as Vector2).distance_to(l[0]) < 30.0):
+				props.pop_back()                # not at somebody's feet
+				covers.pop_back()
+				l = []
 		if not l.is_empty():
 			props.pop_back()
 			if c.gone:

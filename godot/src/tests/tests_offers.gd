@@ -150,7 +150,7 @@ func test_yield():
 			r2.hurt_enemy(e, 99999.0, e.p)
 	l2[0].state = "fight"
 	r2._process(0.05)
-	h._tick(r2, 1.5)
+	h._tick(r2, 2.0)                  # one of them may have to get up from their work first
 	r2.hurt_enemy(l2[0], 99999.0, l2[0].p)
 	ok(l2[0].dead and not l2[1].surrendered and str(l2[1].state) == "fight" and not r2.mission.has("dil"), "shoot one with their hands up and the others fight on")
 	h._kill_all(r2)

@@ -405,9 +405,12 @@ def plan(shape, key=""):
     for c, r, w, h, _ in blocks:
         g[r:r + h, c:c + w] = "B"
     lines = [[[round((a - x0) / K, 2), round((b - y0) / K, 2)] for a, b in t] for t in trams]
-    return {"size": [W, H], "at": [round(x0, 1), round(y0, 1)], "tower": [round((tx - x0) / K, 2), round((ty - y0) / K, 2)],
+    out = {"size": [W, H], "at": [round(x0, 1), round(y0, 1)], "tower": [round((tx - x0) / K, 2), round((ty - y0) / K, 2)],
             "shops": shops, "docks": docks, "marks": [q[:5] for q in marks], "blocks": blocks, "squares": squares, "trams": lines,
             "rows": ["".join(r) for r in g], "hall": [round(v, 2) for v in hall_]}
+    near_ = [(int(cx - COURT - 1), int(cy - COURT - 1), int(2 * COURT + 3), int(2 * COURT + 3))] if key else []
+    roomy(out, LIFTS.get(shape, []) + near_ if key else [])
+    return out
 
 
 HEAD = '''extends RefCounted
@@ -423,13 +426,83 @@ COL = {" ": (9, 12, 20), "#": (96, 110, 140), "O": (190, 200, 224), "=": (112, 1
        "a": (40, 80, 120), "b": (120, 86, 30), "c": (120, 50, 80), "d": (120, 64, 34), "e": (34, 100, 80), "q": (44, 50, 70), "x": (60, 64, 80), "B": (20, 22, 34), "M": (150, 210, 150)}
 
 
+# shops whose fittings fill their back wall from side to side: they only get deeper
+FITTED = {"contracts", "barber", "threads", "cafe", "noodles", "grill", "bar"}
+MORE = 2                       # tiles a shop may gain, each way
+FRONT = 5                      # clear floor left before it
+
+
+def roomy(q, keep=()):
+    """Give each shop more floor where nothing is in the way: whole rows get
+    deeper together, those at a row's end also wider. A shop that grew carries
+    its width and depth: [column, row, side, wide, deep]."""
+    rows = q["rows"]
+    H, W = len(rows), len(rows[0])
+    ground = np.array([[c in "abcdeq" for c in r] for r in rows])
+    way = np.array([[c in "abcdeq=-+O" for c in r] for r in rows])
+    for x, y, w, h in [s[:4] for s in q["squares"]] + list(keep):
+        ground[y:y + h, x:x + w] = False
+        way[y:y + h, x:x + w] = False
+        if w >= 12 and h >= 8:                 # a festival spills out over its square's edge
+            ground[max(0, y - 3):y + h + 4, max(0, x - 3):x + w + 3] = False
+    box = {z: [s[0], s[1], SW, SD] for z, s in q["shops"].items()}
+    side = {z: s[2] for z, s in q["shops"].items()}
+
+    def taken(but):
+        t = np.zeros((H, W), bool)
+        for z, (x, y, w, h) in box.items():
+            if z not in but:
+                t[y:y + h, x:x + w] = True
+        return t
+
+    def clear(a, x0, y0, x1, y1):
+        return x0 >= 0 and y0 >= 0 and x1 <= W and y1 <= H and a[y0:y1, x0:x1].all()
+
+    groups = []                  # neighbours in a row
+    for z in sorted(box, key=lambda k: (side[k], box[k][1], box[k][0])):
+        last = groups[-1] if groups else None
+        if last and side[last[-1]] == side[z] and box[last[-1]][1] == box[z][1] and box[last[-1]][0] + SW == box[z][0]:
+            last.append(z)
+        else:
+            groups.append([z])
+    for _ in range(MORE):
+        for gr in groups:
+            t = taken(gr)
+            x0, y, _, h = box[gr[0]]
+            x1 = box[gr[-1]][0] + SW
+            n = side[gr[0]] == "n"
+            new = (y + h, y + h + 1) if n else (y - 1, y)
+            front = (y + h + 1, y + h + 1 + FRONT) if n else (y - 1 - FRONT, y - 1)
+            if clear(ground & ~t, x0, new[0], x1, new[1]) and clear(way & ~t, x0, front[0], x1, front[1]):
+                for z in gr:
+                    box[z][1] -= 0 if n else 1
+                    box[z][3] += 1
+    for _ in range(MORE):
+        for gr in groups:
+            for z, d in ((gr[0], -1), (gr[-1], 1)):
+                x, y, w, h = box[z]
+                if z in FITTED or w >= SW + MORE:
+                    continue
+                t = taken([z])
+                a = (x - 1, x) if d < 0 else (x + w, x + w + 1)
+                past = (a[0] - 3, a[0]) if d < 0 else (a[1], a[1] + 3)      # and a way round it
+                n = side[z] == "n"
+                y0, y1 = (y, y + h + FRONT) if n else (y - FRONT, y + h)
+                if clear(ground & ~t, a[0], y, a[1], y + h) and clear(way & ~t, a[0], y0, a[1], y1) and clear(way & ~t, past[0], y, past[1], y + h):
+                    box[z][0] -= 1 if d < 0 else 0
+                    box[z][2] += 1
+    for z, (x, y, w, h) in box.items():
+        q["shops"][z] = [x, y, side[z]] + ([w, h] if (w, h) != (SW, SD) else [])
+
+
 def png(shape, q, folder):
     from PIL import Image, ImageDraw
     s = 9
     im = Image.fromarray(np.array([[COL[c] for c in r] for r in q["rows"]], np.uint8)).resize((q["size"][0] * s, q["size"][1] * s), 0)
     dr = ImageDraw.Draw(im)
-    for z, (c, r, side) in q["shops"].items():
-        dr.rectangle((c * s, r * s, (c + SW) * s - 1, (r + SD) * s - 1), fill=(230, 160, 90), outline=(0, 0, 0))
+    for z, (c, r, side, *more) in q["shops"].items():
+        w, h = more or (SW, SD)
+        dr.rectangle((c * s, r * s, (c + w) * s - 1, (r + h) * s - 1), fill=(230, 160, 90), outline=(0, 0, 0))
         dr.text((c * s + 4, r * s + (28 if side == "n" else 4)), z, fill=(0, 0, 0))
     for c, r, w, h, _ in q["squares"]:
         dr.rectangle((c * s, r * s, (c + w) * s - 1, (r + h) * s - 1), outline=(255, 255, 255))

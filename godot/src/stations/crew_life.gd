@@ -98,6 +98,7 @@ class Sign extends PanelContainer:
 
 class Chat extends CrowdTalk:
 	const NEAR_IN := 130.0
+	var friends = null           # pet_crew.gd: your cat and dog come up too
 
 	func step(dt: float, me: Vector2, people: Array, quiet := false):
 		if quiet:
@@ -125,6 +126,9 @@ class Chat extends CrowdTalk:
 			_say(a, g.crew.line(a.c), "any")
 			return
 		var l: Array = Crew.TABLE[g.crew.rng.randi() % Crew.TABLE.size()]
+		if friends != null and g.crew.rng.randf() < 0.3:
+			var of: Array = friends.table(g.crew.rng)
+			l = of if not of.is_empty() else l
 		_say(a, str(l[0]), "any", str(l[1]), by[g.crew.rng.randi() % by.size()])
 
 	func say(n: Dictionary, line: String):
@@ -579,6 +583,9 @@ func step(dt: float):
 	look_t -= dt
 	if look_t <= 0.0:
 		look_t = 0.5
+		var own = room.get("pets")
+		chores.friends = own.friends if own != null and own.get("friends") != null else null
+		chat.friends = chores.friends
 		refresh()
 		_wait_for_you()
 	if folk.is_empty():
@@ -610,7 +617,7 @@ func step(dt: float):
 				for x in folk:
 					x.hi = x.hi or not word
 				b.hi = true
-				var hi: Array = WORD if word else (HELLO if b.chore.is_empty() else Chores.SAY[b.chore.kind])
+				var hi: Array = WORD if word else (HELLO if b.chore.is_empty() or not Chores.SAY.has(b.chore.kind) else Chores.SAY[b.chore.kind])
 				chat.say(b, hi[rng.randi() % hi.size()])
 				break
 	chat.step(dt, pp, folk, room.modal != null or (alarm and chat.cur.is_empty()))

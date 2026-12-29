@@ -34,6 +34,7 @@ extends Node2D
 const Skid := preload("res://src/onfoot/skid.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
+const BrowseZoom := preload("res://src/stations/browse_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 const Lively := preload("res://src/art/lively.gd")
 const RoomMoves := preload("res://src/stations/room_moves.gd")
@@ -131,6 +132,7 @@ const DEN_LAMP := Color(1.0, 0.45, 0.3)
 
 var g
 var opts := {}
+var lean := BrowseZoom.new()      # the camera at a display you stop at
 var FLOORS: Array = BASE_FLOORS   # this station's floors (deck_room.gd makes its own)
 var quarter                     # its Oruun deck (oruun_quarter.gd), or null
 var vox
@@ -447,6 +449,28 @@ func near_props() -> Array:
 func near_lamps(_p: Vector2) -> Array:
 	return lamps[fl].duplicate() if day == null else lamps[fl].filter(func(l): return not day.unlit(l))
 
+## How bright the lamp at p burns. A shop has several close together: at full
+## strength they wash the colour out of what is for sale.
+const SHOP_LAMP := 0.55
+var shares := {}                 # lamp -> its share, worked out once
+func lamp_share(p: Vector2) -> float:
+	if not shares.has(p):
+		shares[p] = SHOP_LAMP if range(Items.ZONES.size()).any(func(z): return zone_open(z) and shop_rect(z).has_point(p)) else 1.0
+	return shares[p]
+
+## The hall's own lamps up under the roof: each lifts the evening from the
+## floor and the people below it (art/air.gd, `dusk`).
+func air_lights(air):
+	if air.evening() <= 0.01:
+		return
+	for l in near_lamps(player.p):
+		if visible_at(l, 90.0, floor_z(l)):
+			air.light(air.LAMPLIGHT, l, Vector2(100, 74), lamp_col, 0.12 * air.shop_k(l), 0.8 * air.shop_k(l), floor_z(l))      # it lifts more than it colours: the halls are bright by themselves
+
+## The shops on this floor (art/air.gd burns their lamps lower).
+func air_shops() -> Array:
+	return range(Items.ZONES.size()).filter(func(z): return zone_open(z) and zone_floor(z) == fl).map(func(z): return shop_rect(z))
+
 ## Keep the camera on the floor (hw, hh: half the view, world units).
 func clamp_cam(hw: float, hh: float):
 	var w := floor_w(fl) * T
@@ -495,6 +519,10 @@ func zone_floor(z: int) -> int:
 	return floor_index(str(Items.ZONES[z].floor))
 
 ## A shop's floor rectangle (world units).
+## Shop z in tiles: most are the same, a deck may give one more room.
+func shop_size(_z: int) -> Vector2i:
+	return Vector2i(SHOP_W, SHOP_D)
+
 func shop_rect(z: int) -> Rect2:
 	var zd: Dictionary = Items.ZONES[z]
 	var r0: int = ROW_N if zd.row == "n" else ROW_S
@@ -1264,7 +1292,7 @@ func build_shop(z: int):
 	for i in range(stock.size()):
 		var row := i / 3
 		var col := i % 3
-		var dyy: float = (2.3 + row * 1.5) if north else (SHOP_D - 2.3 - row * 1.5)
+		var dyy: float = (2.3 + row * 1.5) if north else (shop_size(z).y - 2.3 - row * 1.5)
 		var p := Vector2(r.position.x + (1.6 + col * 2.4) * T, r.position.y + dyy * T)
 		var it: Dictionary = stock[i]
 		var big := str(it.kind) in ["hull", "insure", "spare", "shipdir"]
@@ -1477,20 +1505,24 @@ func _process(dt: float):
 	var sy := cos(deg_to_rad(VIEW_DEG))
 	var vt := tan(deg_to_rad(VIEW_DEG))
 	var focus: Vector2 = player.p - Vector2(0, floor_z(player.p) * vt) if gaze == null else gaze
-	cam = cam.lerp(focus, minf(1.0, dt * cam_rate)) if dt > 0.0 and fade <= 0.0 else focus
-	var z := ZOOM * FootZoom.tick(dt)
+	var look: Dictionary = near if near is Dictionary and near.has("item") and near.has("zone") else {}
+	lean.step(dt, look, look.p - Vector2(0, display_z(look) * vt) if not look.is_empty() else Vector2.ZERO, player.moving,
+		not leaving and not seated and gaze == null and not g.settings.get("motion", false), modal != null)
+	var z := ZOOM * FootZoom.tick(dt) * lean.factor()
 	var hw := vs.x * 0.5 / z
 	var hh := vs.y * 0.5 / (z * sy)
+	focus = lean.focus(focus, Vector2(hw, hh), g.touch)
+	cam = cam.lerp(focus, minf(1.0, dt * cam_rate)) if dt > 0.0 and fade <= 0.0 else focus
 	clamp_cam(hw, hh)
 	world.scale = Vector2(z, z * sy)
-	world.position = (vs * 0.5 - cam * world.scale).round()
+	world.position = (vs * 0.5 - cam * world.scale + skid.motion.jolt(g)).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
 	bg.size = vs
 	bg.position = Vector2.ZERO
 	vox.view_tan = vt
 	vox.xray_k = FootZoom.xray(vox.xray_k, hidden_at(player.p), dt)
 	vox.xray_p = player.p
-	if gaze == null and FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled()):
+	if gaze == null and lean.settled() and FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled()):
 		baked_scale = world.scale
 		for b in bakes:
 			b.bake(world.scale, vt)
@@ -1921,7 +1953,7 @@ func draw_statics_chunk(v, f: int, r: Rect2, pool := false):
 	var ls: Array = lamps[f].duplicate()
 	ls.sort_custom(func(a, b): return absf(a.x - c.x) + absf(a.y - c.y) * 0.5 < absf(b.x - c.x) + absf(b.y - c.y) * 0.5)
 	for i in range(mini(12, ls.size())):
-		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, lamp_col, lamp_k)
+		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, lamp_col, lamp_k * lamp_share(ls[i]))
 
 ## Warm pools of light on the floor under the lamps (additive), so the
 ## halls read amber on every renderer.
@@ -1934,12 +1966,12 @@ func _draw_pools():
 		var z := floor_z(l)
 		var c: Vector2 = l - Vector2(0, z * vox.view_tan)
 		var r := 92.0
-		pools.draw_texture_rect(pool_tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, pool_col)
+		pools.draw_texture_rect(pool_tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(pool_col, pool_col.a * lamp_share(l)))
 	for gl in glows[fl]:
 		var gp: Vector2 = gl[0]
 		var c2: Vector2 = gp - Vector2(0, floor_z(gp) * vox.view_tan)
 		var r2: float = gl[1]
-		pools.draw_texture_rect(pool_tex, Rect2(c2 - Vector2(r2, r2), Vector2(r2, r2) * 2.0), false, gl[2])
+		pools.draw_texture_rect(pool_tex, Rect2(c2 - Vector2(r2, r2), Vector2(r2, r2) * 2.0), false, Color(gl[2], gl[2].a * lamp_share(gp)))
 
 ## Kept for older callers: every floor's statics (not used for drawing).
 func draw_statics(v):
@@ -2084,7 +2116,7 @@ func draw_room(v):
 	var ls: Array = near_lamps(player.p)
 	ls.sort_custom(func(a, b): return a.distance_squared_to(player.p) < b.distance_squared_to(player.p))
 	for i in range(mini(7, ls.size())):
-		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, lamp_col, lamp_k * (1.15 if white else 1.0))
+		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, lamp_col, lamp_k * lamp_share(ls[i]) * (1.15 if white else 1.0))
 	var pulse := 0.8 + 0.4 * sin(t0 * 3.0)
 	var nl := 0
 	for l in lifts:

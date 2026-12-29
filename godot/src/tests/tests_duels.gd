@@ -16,11 +16,13 @@ func _init(tests):
 	t = tests
 	g = tests.g
 
+const PLACES := ["dax", "vesna", "malo", "thorn", "ivy", "vale", "tinman", "keeper"]      # rooms with a picture of their own (duel_place.gd)
+
 func suites() -> Array:
 	return [test_duel_tables, test_duel_arena, test_duel_start, test_duel_plate, test_duel_dodge, test_duel_moves, test_duel_phases, test_duel_tries, test_duel_win,
 		test_duel_rules, test_duel_scars, test_duel_furnace, test_duel_ivy, test_duel_dax, test_duel_keeper,
 		test_duel_vale, test_duel_greenwing, test_duel_marshal, test_duel_king,
-		test_duel_malo, test_duel_vesna, test_duel_thorn, test_duel_warden]
+		test_duel_malo, test_duel_vesna, test_duel_thorn, test_duel_warden, test_duel_doukas, test_duel_doukas_ground]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -348,6 +350,9 @@ func _ground(key: String):
 		ok(_walkable(room.exit_p, d.box.get_center()), "%s, seed %d: you can walk in" % [key, sd])
 		ok(not room.blocked(d.at, 10.0) and d.b.blocks.size() >= 3, "%s, seed %d: room to stand, and things to stand behind" % [key, sd])
 		ok(room.power.is_empty() or not room.power.vac.keys().any(func(q): return d.box.has_point((Vector2(q) + Vector2(0.5, 0.5)) * room.T)), "%s, seed %d: and air to breathe" % [key, sd])
+		if key in PLACES:
+			var over: bool = d.place.box.size / room.T == Vector2(Duel.ARENAS[key]) and d.place.shows(Vector2i(d.box.get_center() / room.T))
+			ok(over and not d.gates.any(func(q): return d.place.shows(Vector2i(q.p / room.T))), "%s, seed %d: the place lies over its floor, and not over the way in" % [key, sd])
 		if sd != 22:
 			leave()
 
@@ -1109,3 +1114,128 @@ func test_duel_warden():
 	_stage(0)
 	d.rest = 99.0
 	_win("warden")
+
+## One of his moves in a stage, with you `off` from him.
+func _doukas(n: int, mv: String, off: Vector2) -> float:
+	d.stop()
+	d.phase = n
+	d.b.reset()
+	if n > 0:
+		d.b.turned(n)
+		room.solids.erase(d.b.hulk)             # the leap that takes him clear of the wreck is cut short here
+	if n == 2:
+		d.b.arrive()
+	d.scars = []
+	d.ph = "fight"
+	d.rest = 99.0
+	d.ending = ""
+	room.player.p = d.at + off
+	room.player.hp = 9999.0
+	room.player.shield = 0.0
+	d.yaw = off.angle()
+	d.b.jump_ = {}
+	d.seq = [mv]
+	run(8.0, func(): return d.mv == "" and d.seq.is_empty())
+	ok(d.mv == "" and (d.seq.is_empty() or not d.opened.is_empty()), "doukas: %s ends" % mv)
+	run(3.0, func(): return float(room.player.hp) < 9990.0)
+	return 9999.0 - float(room.player.hp)
+
+func test_duel_doukas():
+	enter("doukas")
+	ok(Vector2i(d.box.size / room.T) == Duel.ARENAS.doukas and d.ph == "wait" and d.b.riding(), "doukas: the cliff top, and he is driving round it")
+	begin()
+	ok(d.ph == "fight" and d.gates.all(func(q): return room.solids.has(q.r)), "doukas: spears shut the road behind you")
+	for x in [[0, "cast", Vector2(-160, 60)], [0, "late", Vector2(-160, 60)], [0, "rake", Vector2(-150, 60)], [0, "charge", Vector2(-190, 20)], [1, "thrust", Vector2(0, 70)], [1, "sweep", Vector2(0, 60)], [1, "bash", Vector2(0, 80)],
+			[1, "hurl", Vector2(-110, 60)], [1, "vault", Vector2(0, 90)], [2, "heavy", Vector2(0, 80)], [2, "plunge", Vector2(0, 110)], [2, "volley", Vector2(0, 130)], [2, "plant", Vector2(0, 110)]]:
+		for bl in d.b.blocks:
+			room.solids.erase(bl.r)
+		var was: Array = d.b.blocks
+		d.b.blocks = []
+		ok(_doukas(x[0], x[1], x[2]) > 8.0, "doukas: %s hurts whoever stands there" % x[1])
+		d.b.blocks = was
+	# a rock between you and them
+	d.stop()
+	d.phase = 0
+	d.b.reset()
+	d.new_aims()
+	d.rest = 99.0
+	var bl: Dictionary = d.b.blocks[0]
+	d.b.car.p = bl.p + Vector2(230, 0)
+	d.b.car.a = PI
+	room.player.p = bl.p - Vector2(60, 0)
+	room.player.hp = 9999.0
+	d.seq = ["charge"]
+	run(5.0, func(): return not d.opened.is_empty())
+	ok(not bl.up and str(d.opened.get("k", "")) == "wedged" and float(room.player.hp) > 9990.0, "doukas: he runs up on a rock and sticks (%s)" % str(d.opened))
+	ok(d.showing().size() == 3, "doukas: both wheels and the reins can be shot")
+	d.snap(d.aim_of("wheel_l"))
+	ok(d.b.riding(), "doukas: one wheel holds it up")
+	d.snap(d.aim_of("wheel_r"))
+	ok(not d.b.riding() and str(d.opened.get("k", "")) == "stagger" and d.b.rams.all(func(r): return r.free), "doukas: not without any, and the animals run")
+	run(12.0, func(): return d.phase == 1 and d.ph == "fight")
+	ok(d.phase == 1 and d.ph == "fight" and d.b.SPEED > 0.0, "doukas: then he is on foot, however little it cost him")
+	ok(d.b.rams.all(func(r): return r.get("away", false)), "doukas: and they are gone")
+	# he falls back, and you have to follow
+	d.e.hp = float(d.e.max_hp) * 0.34
+	d.rest = 99.0
+	d.open_up("winded")
+	var from: Vector2 = room.player.p
+	for k in range(60):
+		if d.ph == "fight":
+			room.hurt_enemy(d.e, 100.0, room.player.p, false)
+	ok(d.ph == "turn" and d.phase == 2, "doukas: the last stage")
+	room.player.p = d.b.home_box.get_center()
+	run(9.0)
+	var c: Vector2 = room.map.platform.c
+	ok(d.ph == "turn" and d.at.distance_to(c) < d.b.out_r, "doukas: he waits for you on the platform")
+	ok(_walkable(room.player.p, c), "doukas: the walkway is open")
+	room.player.p = c + Vector2(40, 40)
+	run(1.0, func(): return d.ph == "fight")
+	ok(d.ph == "fight" and d.box.has_point(d.at) and d.b.gate2.all(func(r): return room.solids.has(r)), "doukas: and it shuts behind you")
+	ok(not room.step_ok(c + Vector2(d.b.out_r - 14.0, 100), c + Vector2(d.b.out_r + 40.0, 100), 7.0), "doukas: nobody walks off its edge")
+	# the spear he leaves in the stone
+	d.rest = 99.0
+	room.player.hp = 9999.0
+	d.yaw = d.to_you().angle()
+	d.seq = ["plant"]
+	run(4.0, func(): return d.b.bared("spear"))
+	ok(d.b.bared("spear"), "doukas: it stands there")
+	d.snap(d.aim_of("spear"))
+	run(2.0)
+	ok(not d.b.lance.is_empty() and str(d.b.lance.st) == "down", "doukas: shot down, it doesn't fly home")
+	d.stop()
+	d.b.reset()
+	d.phase = 0
+	d.e.hp = d.e.max_hp
+	d.new_aims()
+	room.player.p = d.box.get_center() + Vector2(0, 90)
+	for k in range(3):
+		d.open_up("winded" if k > 0 else "wedged")
+		for n in range(200):
+			if d.ph != "fight" or d.e.dead:
+				break
+			room.hurt_enemy(d.e, 100.0, room.player.p, false)
+		if k == 1:
+			run(5.0)
+			room.player.p = c
+		run(5.0, func(): return d.ph == "fight" or d.e.dead)
+	run(4.0)
+	ok(d.e.dead and d.ph == "won" and bool(room.objective.done) and not d.b.gate2.any(func(r): return room.solids.has(r)), "doukas falls, and both ways are open")
+	leave()
+
+## The cliff top: a way in from your ship, miners outside, and what it is afterwards.
+func test_duel_doukas_ground():
+	enter("doukas", 31)
+	ok(_walkable(room.exit_p, d.box.get_center()), "doukas: you can walk in from the landing pad")
+	ok(d.b.blocks.all(func(bl): return room.on_floor(bl.p) if room.has_method("on_floor") else room.floor_at(bl.p)), "doukas: his cover stands on something")
+	ok(room.kettle.folk.size() == 6 and not room.kettle.folk.any(func(a): return d.box.has_point(a.p)), "doukas: the miners wait outside")
+	leave()
+	g.haunts.beat("doukas")
+	ok(g.haunts.visit(g.sites.site("kettle")).is_empty() and g.bosses.make("doukas", g.db.system_of(g.haunts.planet("doukas"))).is_empty(), "doukas: he is dead for good")
+	g.sites.enter("kettle", 0, {})
+	room = g.scenes.mode_node
+	room.set_process(false)
+	d = room.duel
+	run(1.0)
+	ok(not d.on() and not room.kettle.team.is_empty() and _walkable(room.exit_p, room.map.platform.c), "the road is open afterwards, all the way to the lookout")
+	leave()

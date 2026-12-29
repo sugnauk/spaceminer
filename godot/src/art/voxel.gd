@@ -353,10 +353,11 @@ func put_cloth(name: String, pos: Vector2, angle: float, scale: float, tint: Col
 ## livery: the tint column of its painted parts, as put()'s tint.r.
 ## bent: from Bent.bend(), for a model that bends as a whole (art/bent.gd).
 const LIMB_G := 0.81
-const GOLD_BIG := 0.802      # the same for a giant's (gild): it keeps its own light and dark
+const GOLD_BIG := 0.802      # the same for a giant's (gild): a red light inside, its own colours stay
 const GLASS := 208.0 / 255.0         # green of a limb you see through (glass)
 const GOLD_LIMB := 205.0 / 255.0     # green of a limb that glows gold (flash is how strongly: over 0.8 it goes white)
 var gild := 0.0                      # every limb put while this is set glows this strongly: a part of a giant to shoot at
+var gild_pale := false               # that light is yellow: for a beast on red ground
 var starry := false           # put_limb(): the night sky shows through its NIGHT cells (shaders/starry.gdshader, laid over it in _flush())
 var glass := false            # put_limb() draws what you can see through, where its colours are not metal (a jellyfish)
 const GOLD_PUT := 251.0 / 255.0      # the same in put()'s tint: gold() below
@@ -371,6 +372,7 @@ func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scal
 	var big := gold <= 0.0 and gild > 0.0
 	if big:
 		gold = gild
+		livery = 2.0 / 255.0 if gild_pale else livery
 	var f := float(s.get("fine", 1.0))
 	var u := VOXEL * scale * f
 	var row := Limbs.keep(Vector3(float(s.w), float(s.h), float(s.depth)), way, pivot / f, (ground - at.z) / u, upto / f, bent, on)
@@ -507,6 +509,11 @@ func _flush():
 				continue
 			var mx: float = q[2].get_center().x
 			RenderingServer.canvas_item_add_set_transform(_paper, Transform2D(Vector2.from_angle(q[3]), Vector2.DOWN, Vector2(mx - mx * cos(q[3]), -mx * sin(q[3]))))
+			if q.size() > 9:               # a picture with a shader of its own (onfoot/duel_place.gd)
+				_sheet(q[9])
+				t.draw_rect_region(_paper, q[2], q[8], tint)
+				_sheet(material)
+				continue
 			t.draw_rect_region(_paper, q[2], q[8], tint)
 			continue
 		var scale: float = q[4]
@@ -863,7 +870,8 @@ class Baked extends Node2D:
 		vp.size = Vector2i(ceili(rect.size.x * px.x), ceili(rect.size.y * px.y))
 		px = Vector2(vp.size) / rect.size      # to the last pixel: a part-filled column shows as a dark seam between rooms
 		holder.scale = px
-		holder.position = -rect.position * px
+		# a hair aside: a pixel whose middle is right on the edge of two floor tiles misses both
+		holder.position = -rect.position * px + Vector2(0.013, 0.013)
 		vox.view_tan = view_tan
 		vox.queue_redraw()
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
