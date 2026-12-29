@@ -27,6 +27,8 @@ extends "res://src/stations/deep_site.gd"
 ##                wings, until the post's power is cut
 ##   the bridge   three levers, once each: locks, lights, air
 ##
+## Who is on duty, off duty and let out to work: hulk_life.gd.
+##
 ## Two maps (`m.map`): the spine with its six wings, and the wheel. In the wheel
 ## the cells stand in a ring round an open well, four wings of six, with the
 ## watch post on an island in the middle of it. Two bridges lead over the well
@@ -83,6 +85,9 @@ var told := {}
 var doc := {}                    # Doc Hexley, out of the fight while at work
 var bed := {}                    # the patient's cell
 var jam := false
+
+func make_life():
+	return load("res://src/stations/hulk_life.gd").new(self, int(mission.seed) ^ 0x51f8)
 
 func riot() -> bool:
 	return sv() in ["riot", "trapped"]
@@ -1094,6 +1099,8 @@ func draw_room(v):
 		v.put("vx_ph_bars_open" if c.open else "vx_ph_bars", p, 0.0, 1.0, z0, 0.0, p.y)
 		if str(c.kind) != "":
 			var who: Dictionary = c.who
+			if life != null and not c.get("asleep", false) and life.draw_cell(v, c):
+				continue
 			v.begin_group()
 			var to: float = ((player.p as Vector2) - (c.at as Vector2)).angle()
 			var near_you: bool = (player.p as Vector2).distance_to(c.at) < 110.0

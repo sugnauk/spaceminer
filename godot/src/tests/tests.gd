@@ -188,6 +188,7 @@ const GROUPS := {
 	"wonders": "res://src/tests/tests_wonders.gd",
 	"roofs": "res://src/tests/tests_roofs.gd",
 	"deep": "res://src/tests/tests_deep.gd",
+	"deeplife": "res://src/tests/tests_deeplife.gd",
 	"prison": "res://src/tests/tests_prison.gd",
 	"deadweight": "res://src/tests/tests_deadweight.gd",
 	"larder": "res://src/tests/tests_larder.gd",
