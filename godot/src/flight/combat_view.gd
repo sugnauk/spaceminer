@@ -54,6 +54,20 @@ func styled(v, s: Dictionary) -> String:
 		name = FStyle.ship(str(s.fac), "frigate")
 	return name if v.has_sprite(name) else ""
 
+## [model, scale] that draw_voxel() shows ship s with, ["", 1.0] for none
+## (foe_tells.gd puts its lights on it).
+func hull_of(v, s: Dictionary) -> Array:
+	if s.has("model") and v.has_sprite(str(s.model)):
+		return [str(s.model), float(s.get("sc", 1.0))]
+	var cs := crew_ship(v, s)
+	if not cs.is_empty():
+		return [str(cs[0]), float(cs[1])]
+	var nm := styled(v, s)
+	if nm != "":
+		return [nm, 1.0]
+	var m := model(s)
+	return [str(m[0]), float(m[1])] if v.has_sprite(str(m[0])) else ["", 1.0]
+
 ## Whose ship this is: "police", "pirate", "hunter", "vharr" (the Swarm's newer
 ## broods) or "" for a fleet's.
 func crew(s: Dictionary) -> String:

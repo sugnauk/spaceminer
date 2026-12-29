@@ -16,6 +16,7 @@ extends RefCounted
 
 const Energy = preload("res://src/art/energy.gd")
 const Blasts = preload("res://src/art/blasts.gd")
+const Tells = preload("res://src/flight/foe_tells.gd")   # their wind-ups
 const NONE := Energy.NONE
 const WAVE_R := 130.0
 const RED := Color("#ff4030")
@@ -542,18 +543,13 @@ func _foes(v, w: Dictionary):
 			continue
 		var e: Dictionary = fe.winding[id]
 		var k := str(e.k)
-		var col := _tone(fe.def(k).col)
-		var f: float = 1.0 - float(e.t) / maxf(0.01, float(e.max))
-		var r: float = ab._r(s)
-		var aimed := k in ["lance", "thermal", "ram"]
-		var dir := Vector2.from_angle(float(e.get("aim", s.get("a", 0.0))))
-		_wind(v, s.p, r * 1.5, (s.p as Vector2) + dir * r if aimed else s.p, f, col, 4.0 + 9.0 * f, 0.0 if aimed else r * 0.4)
-		if aimed:
+		if k in ["lance", "thermal", "ram"]:      # where it will go
+			var f: float = 1.0 - float(e.t) / maxf(0.01, float(e.max))
+			var dir := Vector2.from_angle(float(e.aim))
 			var locked: bool = float(e.t) <= fe.LANCE_LOCK
 			var ln: float = fe.LANCE_LEN if k == "lance" else (fe.THERM_LEN if k == "thermal" else 340.0)
-			_sight(v, s.p, (s.p as Vector2) + dir * ln, v.energy(RED if locked else col, 0.1, 0.0 if locked else 0.4 - 0.4 * f), 48.0, 0.7 + 0.5 * f, 900.0 if locked else 350.0)
-		if k == "emp":
-			Energy.loop(v, "halo", s.p, 5.0, clock, 260.0 / Energy.HALO_R, clock, v.energy(col, 0.0, 0.8 - 0.6 * f), s.p.y - 260.0)
+			_sight(v, s.p, (s.p as Vector2) + dir * ln, v.energy(RED if locked else _tone(fe.def(k).col), 0.1, 0.0 if locked else 0.4 - 0.4 * f), 48.0, 0.7 + 0.5 * f, 900.0 if locked else 350.0)
+		Tells.draw(self, v, w, s, e)
 	for id in fe.shell:
 		var s: Dictionary = g.combat.find(w, int(id))
 		if not s.is_empty() and g.drawer.visible(s.p, 80.0):
