@@ -135,7 +135,7 @@ func place(spot: Array) -> bool:
 					g.S.hull_owned.append(k)
 		if what == "grown" and w.structures.is_empty():
 			g.home.dev_full()                                # every room, five ships
-			for k in ["power", "terminal", "factory", "lab", "dronefab", "tradeport", "power", "shipyard"]:
+			for k in ["terminal", "factory", "dronefab", "tradeport", "shipyard"]:
 				var b: Dictionary = g.db.struct_by_key[k]
 				w.structures.append({"key": k, "p": g.industry.place(w, b, wi), "recipe": "auto", "prog": 0.0, "busy": "", "status": "working", "built": 0.0})
 	var p := Vector2.ZERO

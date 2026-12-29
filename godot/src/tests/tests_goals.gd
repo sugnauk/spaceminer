@@ -264,7 +264,7 @@ func test_output_export():
 	ok(not g.industry.output_room(iron), "no room in stores or bay")
 	var b := {"key": "refinery", "recipe": "auto", "busy": "", "prog": 0.0, "status": ""}
 	g.S.stock[iron] = 40
-	g.industry.process(b, wi, 1.0, 1.0)
+	g.industry.process(b, wi, 1.0)
 	ok(str(b.busy) == "" and str(b.status).begins_with("output full"), "a plant with nowhere to put its product waits (%s)" % str(b.status))
 	g.cbay.st().base = {}
 	g.S.stock[iron] = 0
@@ -432,9 +432,9 @@ func test_upgrade_refund():
 			iron = i
 	var had: int = int(s.stock[iron])
 	s = g.saver.migrate(s)
-	var want: float = 100.0 + g.price(60, 1.7, 0) + g.price(60, 1.7, 1) + g.price(60, 1.7, 2) + g.price(60, 1.7, 3) + g.price(55, 1.6, 0) + g.price(240, 1.85, 0)
+	var want: float = 100.0 + g.price(60, 1.7, 0) + g.price(60, 1.7, 1) + g.price(60, 1.7, 2) + g.price(60, 1.7, 3) + g.price(55, 1.6, 0) + g.price(240, 1.85, 0) + g.price(500, 1.7, 0) + g.price(500, 1.7, 1)
 	ok(is_equal_approx(float(s.credits), want) and int(s.stock[iron]) == had + 22, "old upgrades pay back their credits and materials (%d)" % int(s.credits))
-	ok(not s.upgrades.has("laser") and int(s.upgrades.refine) == 0 and int(s.upgrades.droneTech) == 3 and int(s.upgrades.fleetPower) == 2, "drone engineering and fleet power stay")
+	ok(not s.upgrades.has("laser") and int(s.upgrades.refine) == 0 and int(s.upgrades.droneTech) == 3 and not s.upgrades.has("fleetPower"), "drone engineering stays, fleet power is refunded")
 	s = g.saver.migrate(s)
 	ok(is_equal_approx(float(s.credits), want), "and only once")
 
@@ -536,7 +536,6 @@ func test_make_it():
 	g.S.credits = 1e9
 	g.S.plans["refining"] = true
 	g.industry.build("refinery", 0)
-	g.industry.build("power", 0)
 	var iron := idx("Iron")
 	var copper := idx("Copper")
 	var si := idx("Silicon")

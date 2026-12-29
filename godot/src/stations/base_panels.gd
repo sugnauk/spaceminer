@@ -831,5 +831,5 @@ class Ore extends CharPanels.Base:
 				box.add_child(g.ui.lbl("%s: %s" % [str(g.db.struct_by_key.get(str(b.key), {}).get("name", str(b.key))), str(b.get("status", "idle"))], 8, g.ui.C_TEXT))
 		if jobs == 0:
 			box.add_child(g.ui.wrap_lbl("No refineries at your base yet: buy one at an exchange (Habitat Works).", 8, g.ui.C_DIM, 300))
-		box.add_child(g.ui.lbl("Stores %s / %s  ·  power %d%%" % [g.fmt(float(g.industry.stock_total())), g.fmt(float(g.industry.storage_cap())), int(g.industry.power_ratio(bw) * 100.0)], 8, g.ui.C_GOLD))
+		box.add_child(g.ui.lbl("Stores %s / %s" % [g.fmt(float(g.industry.stock_total())), g.fmt(float(g.industry.storage_cap()))], 8, g.ui.C_GOLD))
 		box.add_child(g.ui.btn("Done", close))

@@ -414,7 +414,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - travel_events + ambush → `travel_events.amb` (the pirate ambush: snare ship, toll, crews, grudges) + calls → `travel_events.calls` (distress calls and dead ships, each on a clock) + trader → `travel_events.trader` (parked traders)
 - aboard
 
-## `careers/` (test groups: casting, core, rework, missions, offers, runs, side, war, raids, hunts, flagship, goals, freight, cargo)
+## `careers/` (test groups: casting, core, rework, missions, offers, runs, side, war, raids, hunts, flagship, goals, freight, cargo, guards)
 
 - casting (who and what turns up in jobs: which yard hull plays a part, client kits, convoy goods, crate finds; ask it instead of keeping lists, and its test group fails on content no mission uses)
 - auctions (ship auctions: `HOUSES`, lots, `RIVALS`, bidding, selling yours, who flies what they won)
@@ -492,6 +492,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - home
 - flagship
 - ownership (ship copies, insurance claims)
+- guards (your ships and crew on guard at your stations; page `ui/win_guards`; tests `guards`)
 - losses (what dying costs: what goes with you or your ship, the 20-minute wait for gear lost on foot, the base safe)
 
 ## `onfoot/` (test groups: rework, suits, area, ground, boosts, bosses, duels, guns, blades, powers, beasts, robots, wreckers, company, crew, mates, tales, vault)

@@ -11,8 +11,8 @@ extends RefCounted
 ##    you pay it (Wristlink Insurance app, the bay services terminal). A rush
 ##    (RUSH_MULT times the fee) halves the time left, once. The free starter
 ##    has no claim: it is always on the pad.
-##  * A copy is "at hand" when it is neither in a claim nor stowed in a
-##    capital's hangar (flagship.gd); "free" when it is also not the ship you
+##  * A copy is "at hand" when it is neither in a claim, stowed in a
+##    capital's hangar (flagship.gd) nor guarding a station (guards.gd); "free" when it is also not the ship you
 ##    fly. You can only fly or stow a free copy.
 ##
 ## Prices are hours of play (tools/content.py price_hulls); `value` on a hull
@@ -71,9 +71,9 @@ func ready_copies(i: int) -> int:
 func stowed_total(i: int) -> int:
 	return g.flagship.stowed_count(i) if g.get("flagship") != null else 0
 
-## Copies at your base or flown: not in a claim, not in a hangar.
+## Copies at your base or flown: not in a claim, a hangar or on guard.
 func at_hand(i: int) -> int:
-	return ready_copies(i) - stowed_total(i)
+	return ready_copies(i) - stowed_total(i) - g.guards.count(i)
 
 ## Copies you could switch to or stow now (not the one you fly).
 func free_copies(i: int) -> int:

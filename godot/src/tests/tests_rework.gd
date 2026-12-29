@@ -3146,7 +3146,6 @@ func test_role_no_perks():
 		if h.has("special"):
 			ok(str(h.special) == "hub", "%s has no hidden perk besides the hub" % h.name)
 	g.S.current = 0
-	g.fleet.c_pr = {}
 	g.S.hull_id = 0
 	var m0: float = g.fleet.damage_mult(0)
 	g.S.hull_id = _hull("tender")
@@ -6011,7 +6010,7 @@ func test_base_outside():
 	# the works yard: buildings and the crusher join the body, clear of the rooms
 	var had: Array = w.structures
 	w.structures = []
-	for k in ["power", "factory", "lab", "shipyard", "depot"]:
+	for k in ["dronefab", "factory", "tradeport", "shipyard", "depot"]:
 		var d: Dictionary = g.db.struct_by_key[k]
 		w.structures.append({"key": k, "p": g.industry.place(w, d, g.base.base_wi()), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
 	var placed: Array = w.structures.map(func(b): return b.p)
@@ -6302,7 +6301,7 @@ func test_base_shapes():
 		var w: Dictionary = g.S.worlds[g.base.base_wi()]
 		var had: Array = w.structures
 		w.structures = []
-		for k in ["power", "factory", "lab", "shipyard", "depot"]:
+		for k in ["dronefab", "factory", "tradeport", "shipyard", "depot"]:
 			w.structures.append({"key": k, "p": Vector2.ZERO, "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
 		var pl: Dictionary = g.base_hull.plan()
 		var clear := true

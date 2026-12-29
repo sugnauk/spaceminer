@@ -143,6 +143,7 @@ var base
 var base_hull               # your base from space, built from its rooms (src/stations/base_hull.gd)
 var home                    # walkable home base: modules, deliveries, armoury (src/careers/home.gd)
 var flagship                # capital ships as mobile bases: hangars, parked capitals (src/careers/flagship.gd)
+var guards                  # your ships, flown by your crew, guarding your stations (src/careers/guards.gd)
 var losses                  # what dying costs, and what is safe (src/careers/losses.gd)
 var epod                    # the escape pod out of a lost ship, and your wreck (src/flight/escape_pod.gd)
 var ownership               # ship copies and insurance claims (src/careers/ownership.gd)
@@ -604,6 +605,8 @@ func _ready():
 	stores.register(flagship)
 	ownership = Ownership.new(self)
 	stores.register(ownership)
+	guards = load("res://src/careers/guards.gd").new(self)
+	stores.register(guards)
 	aboard = Aboard.new(self)
 	interact = Interact.new(self)
 	personal = Personal.new(self)
@@ -881,9 +884,10 @@ func _ready():
 			# v0.66: a save from before research was removed
 			ui.notify("Research is gone: gear and plans are now sold in shops. Your research and blueprint points were refunded: +₢%s" % fmt(float(S.plans_refund)), UI.C_GOLD, 20.0)
 			S.erase("plans_refund")
-		if S.has("route_refund"):
-			ui.notify(str(S.route_refund), UI.C_GOLD, 20.0)
-			S.erase("route_refund")
+		for k in ["route_refund", "company_refund"]:
+			if S.has(k):
+				ui.notify(str(S[k]), UI.C_GOLD, 20.0)
+				S.erase(k)
 			S.erase("route_cr")
 	# title screen at launch (dev flags skip it unless --title is given)
 	var uargs := OS.get_cmdline_user_args()
@@ -962,11 +966,10 @@ func _ready():
 			cc.pop = 2000.0
 			cc.pop = 3000.0
 		if args[i] == "--battle":
-			# dev: a shipyard building a destroyer and a fight near the station, for renders
+			# dev: a shipyard and a fight near the station, for renders
 			var bw := int(S.current)
 			if combat.shipyard(bw).is_empty():
 				world().structures.append({"key": "shipyard", "p": Vector2(-260, -120), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
-			combat.navy().queue.append({"cls": "destroyer", "wi": bw, "prog": 0.55, "fleet": 0})
 			var mine := ["gunship", "frigate", "destroyer", "fighter", "fighter", "corvette", "cruiser"]
 			var theirs := ["fighter", "corvette", "destroyer", "fighter", "corvette", "cruiser"]
 			for k in range(mine.size()):
@@ -999,7 +1002,7 @@ func _ready():
 		if args[i] == "--settle":
 			# dev: a grown station ring on the current planet, for renders
 			var sw: Dictionary = world()
-			for k in ["power", "lab", "factory", "terminal", "depot", "dronefab", "power", "lab", "factory", "terminal"]:
+			for k in ["factory", "terminal", "depot", "dronefab", "tradeport", "factory", "terminal"]:
 				sw.structures.append({"key": k, "p": industry.place(sw, db.struct_by_key[k], int(S.current)), "recipe": "auto", "prog": 0.0, "busy": "", "status": "working", "built": 0.0})
 		if args[i] == "--damaged":
 			# dev: a battered ship (hull 25%, engines and power failed), for renders
@@ -1302,7 +1305,7 @@ func demo():
 	S.equipment.weapon = 1
 	ups.set_level("laser", 4)
 	var w: Dictionary = world()
-	for k in ["refinery", "power", "lab", "depot", "factory", "dronefab"]:
+	for k in ["refinery", "depot", "factory", "dronefab"]:
 		industry.build(k, 0)
 	S.plans["refining"] = true
 	for i in range(10):
@@ -1888,7 +1891,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	rocks.step_ore(w, dt)
 	grav_links.clear()
 	fleet.step_world(wi, dt, true)
-	combat.step_queue(dt)
+	guards.step(dt)
 	combat.step_world(wi, dt, true)
 	colonies.step_all(dt)
 	endgame.step(wi, dt, S.player)

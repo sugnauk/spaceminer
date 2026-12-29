@@ -516,8 +516,6 @@ func build_fleet_tab():
 			ui.option(res_names, maxi(0, res_ids.find(int(f.pref))), func(i): f.pref = res_ids[i])]))
 	ui.body.add_child(ui.btn("+ New fleet", func(): g.S.fleets.append({"name": "Fleet " + str(g.S.fleets.size() + 1), "sector": -1, "behavior": "balanced", "pref": -1}), g.S.fleets.size() >= 8, "", 8))
 	ui.body.add_child(ui.header("Build vehicles"))
-	var fpw: Vector2 = g.industry.power(wi)
-	ui.body.add_child(ui.wrap_lbl("Vehicles draw %d of this planet's %d power (grid demand %d). An underpowered grid slows the whole fleet." % [int(g.industry.fleet_power(wi)), int(fpw.x), int(fpw.y)], 8, ui.C_BAD if fpw.x < fpw.y else ui.C_DIM, 600))
 	if ui.remote_shop():
 		ui.body.add_child(ui.guide_note("fleet", "Drones and vehicles"))
 	else:
@@ -531,7 +529,7 @@ func build_fleet_tab():
 		var mats: Dictionary = u.get("mats", {})
 		var b := ui.shop_gate(ui.btn("₢" + g.fmt(cost) + ("" if mats.is_empty() else " + mats"), func(): g.buy_unit(k, ui.build_fleet), lock != "" or not g.industry.can_pay(cost, mats), lock if lock != "" else g.industry.missing_text(cost, mats), 8), "fleet", lock == "", "₢" + g.fmt(cost))
 		b.custom_minimum_size.x = 120
-		var stats := str(u.role).to_upper() + " • power " + str(u.get("power", 0)) + " • speed " + str(u.spd) + (" • dmg " + str(u.dmg) if float(u.dmg) > 0 else "") + (" • cargo " + str(u.cap) if int(u.cap) > 0 else "")
+		var stats := str(u.role).to_upper() + " • speed " + str(u.spd) + (" • dmg " + str(u.dmg) if float(u.dmg) > 0 else "") + (" • cargo " + str(u.cap) if int(u.cap) > 0 else "")
 		ug.add_child(Page.tile(ui, Page.cell_w(ug), 120.0, {"title": str(u.name), "tag": "×%d" % int(counts.get(k, 0)), "tag_col": Color.WHITE, "dim": lock != "", "sub": str(u.desc),
 			"lines": [[stats, ui.C_DIM]] + ([[lock, ui.C_BAD]] if lock != "" else []), "acts": [b]}.merged(Models.unit(g, k))))
 	ui.body.add_child(ui.header("Vehicles"))

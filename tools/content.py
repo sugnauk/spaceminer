@@ -110,7 +110,6 @@ UP = [
  dict(key="range", name="Beam optics", desc="+24 mining range per mark, or +10% digging speed on a ship that drills. Ship guns keep their own range.", ship=1, max=5),
  dict(key="refine", name="Sales network", desc="+4% sale revenue per level, for the whole company.", cost=[5000, 15000, 40000, 90000, 150000], max=5),
  dict(key="droneTech", name="Drone engineering", desc="+35% drone mining damage and room for one more escort drone per level.", base=300, grow=1.6, max=15),
- dict(key="fleetPower", name="Fleet power routing", desc="-7% vehicle power draw per level.", base=500, grow=1.7, max=8),
  dict(key="fuel", name="Fuel tanks", desc="+20% fuel capacity per mark. Refuel free at the station.", ship=1, max=5),
  dict(key="guns", name="Gun calibration", desc="+10% damage from this ship's guns and turrets per mark.", ship=1, max=5),
 ]
@@ -406,33 +405,31 @@ price_hulls(HULLS)
 
 # Autonomous vehicles. Legacy indices 0-9 preserved. size = sprite length in world units.
 UNITS = [
- dict(key="drone", name="Mining drone", role="miner", desc="Cuts small and medium rocks into loose ore.", price=420, grow=1.38, power=0.4, spd=205, dmg=17, cap=0, color="#76e4ca", pref="small"),
- dict(key="collector", name="Collector drone", role="collector", desc="Collects floating ore and returns it to a drop-off.", price=340, grow=1.38, power=0.3, spd=225, dmg=0, cap=16, color="#6fbcff"),
- dict(key="robot", name="Surface robot", role="robot", desc="Lands on a rock and strips its surface, spilling ore.", price=1100, grow=1.45, power=0.8, spd=137, dmg=40, cap=0, color="#f6a573", robot="surface"),
- dict(key="shuttle", name="Cargo shuttle", role="transport", desc="Collects ore and accepts transfers from miners in the field.", price=950, grow=1.42, power=0.6, spd=185, dmg=0, cap=60, color="#e1cf82"),
- dict(key="barge", name="Mining barge", role="minehauler", desc="Mines and carries its own ore; unloads into transports.", price=1200, grow=1.52, power=1.2, spd=112, dmg=120, cap=75, color="#bc9ef9", pref="medium"),
- dict(key="freighter", name="Heavy freighter", role="transport", desc="Huge field transport and collector.", price=2200, grow=1.52, power=1.5, spd=145, dmg=0, cap=220, color="#82c6b3", needs="dronefab"),
- dict(key="crusher", name="Asteroid crusher", role="capital", desc="Swallows fragments whole and grinds large rocks with drum cutters.", price=5400, grow=1.6, power=3, spd=100, dmg=350, cap=180, color="#f48389", needs="shipyard", pref="large"),
- dict(key="carrier", name="Drone carrier", role="capital", desc="Launches its own drone wing and mines large rocks.", price=11000, grow=1.65, power=5, spd=125, dmg=650, cap=320, color="#f4d894", needs="shipyard", pref="large"),
- dict(key="refinery", name="Refinery ship", role="refiner", desc="Collects ore and refines it in place; no return trips.", price=3800, grow=1.55, power=2.5, spd=125, dmg=0, cap=90, color="#f3b778", needs="dronefab"),
- dict(key="excavator", name="Planetary excavator", role="capital", desc="Wide-area extraction arm with immense storage.", price=18000, grow=1.75, power=6, spd=85, dmg=1200, cap=700, color="#eaa3ff", sold="rust", needs="shipyard", pref="large"),
- dict(key="deeprobot", name="Deep-core driller", role="robot", desc="Drills deep: works through hard rocks and formation cores.", price=900, grow=1.5, power=1, spd=120, dmg=70, cap=0, color="#ffcf6a", robot="deep", sold="capital", needs="dronefab"),
- dict(key="titan", name="Titan processor", role="robot", desc="Clamps onto large rocks only and processes them in bulk.", price=2600, grow=1.55, power=2, spd=95, dmg=210, cap=0, color="#ff8a6a", robot="heavy", sold="capital", needs="dronefab"),
- dict(key="platform", name="Extraction platform", role="platform", desc="Colossal stationary installation: anchors in the densest field and mines everything around it.", price=42000, grow=1.8, power=10, spd=40, dmg=900, cap=900, color="#b8f0ff", sold="rust", needs="shipyard", mats=m(Machinery=8, Hull_plating=8)),
- dict(key="hauler", name="Bulk hauler", role="transport", desc="Pure logistics: shuttles stock between field transports and drop-offs.", price=1600, grow=1.5, power=1.2, spd=170, dmg=0, cap=360, color="#d8e6a0", needs="dronefab", hauler=1),
- dict(key="tanker", name="Refuelling drone", role="tanker", desc="Escorts your ship and tops up its fuel. Carries 120 fuel, then must fly home to refill.", price=1800, grow=1.6, power=0.4, spd=260, dmg=0, cap=0, color="#9be37a", sold="traders", tank=120),
+ dict(key="drone", name="Mining drone", role="miner", desc="Cuts small and medium rocks into loose ore.", price=420, grow=1.38, spd=205, dmg=17, cap=0, color="#76e4ca", pref="small"),
+ dict(key="collector", name="Collector drone", role="collector", desc="Collects floating ore and returns it to a drop-off.", price=340, grow=1.38, spd=225, dmg=0, cap=16, color="#6fbcff"),
+ dict(key="robot", name="Surface robot", role="robot", desc="Lands on a rock and strips its surface, spilling ore.", price=1100, grow=1.45, spd=137, dmg=40, cap=0, color="#f6a573", robot="surface"),
+ dict(key="shuttle", name="Cargo shuttle", role="transport", desc="Collects ore and accepts transfers from miners in the field.", price=950, grow=1.42, spd=185, dmg=0, cap=60, color="#e1cf82"),
+ dict(key="barge", name="Mining barge", role="minehauler", desc="Mines and carries its own ore; unloads into transports.", price=1200, grow=1.52, spd=112, dmg=120, cap=75, color="#bc9ef9", pref="medium"),
+ dict(key="freighter", name="Heavy freighter", role="transport", desc="Huge field transport and collector.", price=2200, grow=1.52, spd=145, dmg=0, cap=220, color="#82c6b3", needs="dronefab"),
+ dict(key="crusher", name="Asteroid crusher", role="capital", desc="Swallows fragments whole and grinds large rocks with drum cutters.", price=5400, grow=1.6, spd=100, dmg=350, cap=180, color="#f48389", needs="shipyard", pref="large"),
+ dict(key="carrier", name="Drone carrier", role="capital", desc="Launches its own drone wing and mines large rocks.", price=11000, grow=1.65, spd=125, dmg=650, cap=320, color="#f4d894", needs="shipyard", pref="large"),
+ dict(key="refinery", name="Refinery ship", role="refiner", desc="Collects ore and refines it in place; no return trips.", price=3800, grow=1.55, spd=125, dmg=0, cap=90, color="#f3b778", needs="dronefab"),
+ dict(key="excavator", name="Planetary excavator", role="capital", desc="Wide-area extraction arm with immense storage.", price=18000, grow=1.75, spd=85, dmg=1200, cap=700, color="#eaa3ff", sold="rust", needs="shipyard", pref="large"),
+ dict(key="deeprobot", name="Deep-core driller", role="robot", desc="Drills deep: works through hard rocks and formation cores.", price=900, grow=1.5, spd=120, dmg=70, cap=0, color="#ffcf6a", robot="deep", sold="capital", needs="dronefab"),
+ dict(key="titan", name="Titan processor", role="robot", desc="Clamps onto large rocks only and processes them in bulk.", price=2600, grow=1.55, spd=95, dmg=210, cap=0, color="#ff8a6a", robot="heavy", sold="capital", needs="dronefab"),
+ dict(key="platform", name="Extraction platform", role="platform", desc="Colossal stationary installation: anchors in the densest field and mines everything around it.", price=42000, grow=1.8, spd=40, dmg=900, cap=900, color="#b8f0ff", sold="rust", needs="shipyard", mats=m(Machinery=8, Hull_plating=8)),
+ dict(key="hauler", name="Bulk hauler", role="transport", desc="Pure logistics: shuttles stock between field transports and drop-offs.", price=1600, grow=1.5, spd=170, dmg=0, cap=360, color="#d8e6a0", needs="dronefab", hauler=1),
+ dict(key="tanker", name="Refuelling drone", role="tanker", desc="Escorts your ship and tops up its fuel. Carries 120 fuel, then must fly home to refill.", price=1800, grow=1.6, spd=260, dmg=0, cap=0, color="#9be37a", sold="traders", tank=120),
 ]
 
 STRUCTURES = [
- dict(key="depot", name="Storage depot", cost=650, power=1, storage=600, dropoff=1, field=1, color="#6cd8c3", desc="Field drop-off in the belt. +600 storage."),
- dict(key="refinery", name="Refinery", cost=1800, power=3, dropoff=1, field=1, color="#f0bf6f", desc="Field drop-off that runs refining recipes; +6% local sale value."),
- dict(key="factory", name="Manufacturing plant", cost=3200, power=5, color="#be9ef8", desc="Runs manufacturing recipes. Each plant cuts vehicle prices 10% (max 40%)."),
- dict(key="dronefab", name="Drone factory", cost=2400, power=4, color="#8ff0c8", desc="Required for advanced vehicles. Cuts vehicle prices 10% (max 40% with plants)."),
- dict(key="power", name="Power station", cost=1500, power=-20, color="#ffe46b", desc="Supplies 20 power to this planet's installations."),
- dict(key="lab", name="Assay laboratory", cost=2000, power=3, cr=6.0, color="#a6c8ff", desc="Runs ore assays for clients: 6 credits a second while powered, paid into your station account (collect in person, holds 10 minutes)."),
- dict(key="shipyard", name="Shipyard", cost=6000, power=6, color="#ffb08a", desc="Builds tier 3+ hulls and capital vehicles; -10% hull prices."),
- dict(key="terminal", name="Logistics terminal", cost=2800, power=2, storage=300, dropoff=1, field=1, color="#c8f08a", desc="Field drop-off with fast docking; transports here unload instantly."),
- dict(key="tradeport", name="Orbital trade port", cost=5200, power=2, color="#ffd08a", desc="+8% sale prices on this planet; doubles contract offers."),
+ dict(key="depot", name="Storage depot", cost=650, storage=600, dropoff=1, field=1, color="#6cd8c3", desc="Field drop-off in the belt. +600 storage."),
+ dict(key="refinery", name="Refinery", cost=1800, dropoff=1, field=1, color="#f0bf6f", desc="Field drop-off that runs refining recipes; +6% local sale value."),
+ dict(key="factory", name="Manufacturing plant", cost=3200, color="#be9ef8", desc="Runs manufacturing recipes. Each plant cuts vehicle prices 10% (max 40%)."),
+ dict(key="dronefab", name="Drone factory", cost=2400, color="#8ff0c8", desc="Required for advanced vehicles. Cuts vehicle prices 10% (max 40% with plants)."),
+ dict(key="shipyard", name="Shipyard", cost=6000, color="#ffb08a", desc="Builds tier 3+ hulls and capital vehicles; -10% hull prices."),
+ dict(key="terminal", name="Logistics terminal", cost=2800, storage=300, dropoff=1, field=1, color="#c8f08a", desc="Field drop-off with fast docking; transports here unload instantly."),
+ dict(key="tradeport", name="Orbital trade port", cost=5200, color="#ffd08a", desc="+8% sale prices on this planet; doubles contract offers."),
 ]
 
 # Plans (v0.66, replaces the research tree): one-time purchases sold in

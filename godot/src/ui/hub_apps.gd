@@ -386,6 +386,8 @@ func build_insurance(body: VBoxContainer):
 			chips.append(["%d owned" % n, Style.CYAN])
 		if stw > 0:
 			chips.append(["%d in a hangar" % stw, Style.CYAN])
+		if g.guards.count(i) > 0:
+			chips.append([g.guards.where(i), Style.CYAN])
 		if ready < n:
 			chips.append(["%d in a claim" % (n - ready), Style.BAD])
 		var flying := i == int(g.S.hull_id)

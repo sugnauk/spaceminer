@@ -1,12 +1,11 @@
 extends RefCounted
-## Corporate stock, delivery and selling, orbital structures, power grids,
-## processing chains, assay labs and megastructure construction.
+## Corporate stock, delivery and selling, orbital structures,
+## processing chains and megastructure construction.
 
 var g
 var flow := {}          # wi -> {mined, delivered, processed} rolling rates for the overlay
 
 const HUB_STORAGE := 400
-const HUB_POWER := 8
 const RING_SLOTS := 18
 
 func _init(game):
@@ -740,6 +739,15 @@ func place(w: Dictionary, b: Dictionary, wi: int) -> Vector2:
 			slot += 1
 	if g.base_hull.on(wi):
 		return g.base_hull.next_plot(slot)      # the works yard
+	# the first free spot on the rings: old saves have gaps where power stations stood
+	var at := _ring_spot(0)
+	for i in range(slot + 1):
+		at = _ring_spot(i)
+		if not w.structures.any(func(o): return (o.p as Vector2).distance_to(at) < 40.0):
+			break
+	return at
+
+func _ring_spot(slot: int) -> Vector2:
 	var ring := 0 if slot < 6 else 1
 	var k := slot if slot < 6 else slot - 6
 	var count := 6 if ring == 0 else 12
@@ -789,58 +797,16 @@ func auto_recipe(building: String) -> Dictionary:
 			best = r
 	return best
 
-## Vehicles draw from the planet grid. Each one's draw grows with the size of
-## the planet's fleet (coordination overhead), so total demand rises roughly
-## with the square of fleet size: small fleets are nearly free, mass fleets
-## need many power stations or the Fleet power routing upgrade.
-const FLEET_POWER_BASE := 0.5
-const FLEET_POWER_PER_UNIT := 1.0 / 25.0
-
-func fleet_power(wi: int) -> float:
-	var base := 0.0
-	var n := 0
-	for u in g.S.worlds[wi].units:
-		if u.get("companion", false):
-			continue
-		base += float(g.db.unit(int(u.kind)).get("power", 0.0))
-		n += 1
-	var eff := maxf(0.2, 1.0 - 0.07 * int(g.S.upgrades.get("fleetPower", 0)))
-	return base * (FLEET_POWER_BASE + n * FLEET_POWER_PER_UNIT) * eff
-
-func power(wi: int) -> Vector2:
-	var supply := float(HUB_POWER)
-	var boost: float = 1.0 + g.fmod("power")
-	var demand := fleet_power(wi)
-	for b in g.S.worlds[wi].structures:
-		var p := float(g.db.struct_by_key[b.key].get("power", 0))
-		if p < 0:
-			supply -= p
-		else:
-			demand += p
-	return Vector2(supply * boost, demand)
-
-func power_ratio(wi: int) -> float:
-	var p := power(wi)
-	return 1.0 if p.y <= 0 else clampf(p.x / p.y, 0.0, 1.0)
-
 func step(dt: float):
 	var complex := 2.0 if g.mega_done("refinery_complex") else 1.0
 	for wi in range(g.S.worlds.size()):
 		var w: Dictionary = g.S.worlds[wi]
 		if w.structures.is_empty():
 			continue
-		var ratio := power_ratio(wi)
 		for b in w.structures:
 			match b.key:
-				"lab":
-					# v0.66: assay fees wait in the station account (accounts.gd):
-					# collected in person, capped, nothing while you're away
-					if not g.saver.running_offline:
-						var lr: float = float(g.db.struct_by_key.lab.get("cr", 6.0)) * ratio * (1.0 + g.fmod("lab"))
-						g.accounts.deposit(wi, "assay", lr * dt, lr * float(w.structures.filter(func(x): return x.key == "lab").size()))
-					b.status = "working" if ratio > 0 else "no power"
 				"refinery", "factory":
-					process(b, wi, dt * ratio * complex, ratio)
+					process(b, wi, dt * complex)
 	for wi in flow:
 		var f: Dictionary = flow[wi]
 		for k in ["mined", "delivered", "processed"]:
@@ -849,7 +815,7 @@ func step(dt: float):
 
 ## One production line. Inputs are consumed when a cycle starts and outputs
 ## are added when it finishes, so no material can be duplicated.
-func process(b: Dictionary, wi: int, dt: float, ratio: float):
+func process(b: Dictionary, wi: int, dt: float):
 	if str(b.get("busy", "")) == "":
 		var r := recipe_of(b)
 		if r.is_empty():
@@ -868,9 +834,6 @@ func process(b: Dictionary, wi: int, dt: float, ratio: float):
 			g.S.stock[int(k)] = int(g.S.stock[int(k)]) - int(r.inp[k])
 		b.busy = r.key
 		b.prog = 0.0
-	if ratio <= 0:
-		b.status = "no power"
-		return
 	var rec: Dictionary = {}
 	for r2 in g.db.data.RECIPES:
 		if r2.key == b.busy:

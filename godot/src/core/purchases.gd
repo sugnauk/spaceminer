@@ -57,7 +57,7 @@ func unit_cost(kind: int) -> int:
 				count += 1
 	# The first few of each kind stay cheap, then a steep quadratic term and a
 	# compounding 2.5% per unit take over, so mass fleets get expensive fast and
-	# upgrades (Drone engineering, Fleet power routing) are the better path.
+	# upgrades (Drone engineering) are the better path.
 	var k := float(u.grow) - 1.0
 	var mult := (1.0 + k * count + k * k * count * count * 0.3) * pow(1.025, count)
 	return roundi(float(u.price) * mult / 5.0) * 5 * (1.0 - g.unit_discount(kind))

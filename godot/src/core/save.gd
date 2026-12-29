@@ -662,12 +662,81 @@ func refund_routes(s: Dictionary):
 	s.route_cr = cr
 	s.route_refund = "Company freighter routes are gone. You were refunded for %s: ₢%s%s." % [" and ".join(parts), g.fmt(cr), " and the materials" if cr > 0.0 else ""]
 
+## The company navy that shipyards built, power stations, assay laboratories and
+## the Fleet power routing upgrade are gone: what they cost comes back, and what
+## was on its way too. Your own ships guard your stations now (careers/guards.gd).
+const OLD_WORKS := {"power": 1500.0, "lab": 2000.0}
+const OLD_ROUTING := [500.0, 1.7]
+
+func refund_company(s: Dictionary):
+	var cr := 0.0
+	var ships := 0
+	var works := 0
+	var back := func(k: String) -> float:
+		var c: Dictionary = g.combat.cls(k)
+		for r in c.mats:
+			s.stock[int(r)] = int(s.stock[int(r)]) + int(c.mats[r])
+		return float(c.cost)
+	for w in s.get("worlds", []):
+		w.erase("war_order")
+		for b in (w.get("structures", []) as Array).duplicate():
+			if OLD_WORKS.has(str(b.key)):
+				cr += float(OLD_WORKS[str(b.key)])
+				works += 1
+				w.structures.erase(b)
+		for x in (w.get("warships", []) as Array).duplicate():
+			if not _old_navy(x):
+				continue
+			w.warships.erase(x)
+			if not x.has("from"):            # a carrier's fighters came with it
+				cr += back.call(str(x.cls))
+				ships += 1
+		for x in (w.get("wrecks", []) as Array).duplicate():
+			if str(x.get("fac", "")) == "you":
+				cr += float(g.combat.cls(str(x.cls)).cost) * 0.5
+				w.wrecks.erase(x)
+	var n = s.get("navy")
+	if n is Dictionary:
+		for q in n.get("queue", []):
+			cr += back.call(str(q.cls))
+			ships += 1
+		for k in ["queue", "fleets"]:
+			n.erase(k)
+	var up: Dictionary = s.get("upgrades", {})
+	for l in range(int(up.get("fleetPower", 0))):
+		cr += g.price(OLD_ROUTING[0], OLD_ROUTING[1], l)
+		works += 1
+	up.erase("fleetPower")
+	var gl = s.get("corp")
+	if gl is Dictionary and str(gl.get("goal", "")).begins_with("ship:"):
+		gl.goal = ""
+	if cr <= 0.0:
+		return
+	s.credits = float(s.get("credits", 0.0)) + cr
+	var parts: Array = []
+	if ships > 0:
+		parts.append("Shipyard warships are gone: your own ships, flown by your crew, guard your stations now (Wristlink, Fleet)")
+	if works > 0:
+		parts.append("stations no longer need power" if ships > 0 else "Stations no longer need power")
+	s.company_refund = "%s. You were refunded ₢%s%s." % [", and ".join(parts) if not parts.is_empty() else "Lost warships are paid out", g.fmt(cr), " and the materials" if ships > 0 else ""]
+
+## Built at a shipyard: not a wingman, a ship from your bay, hired help or a
+## hauler. A carrier's fighters carry its id in `from`.
+func _old_navy(x: Dictionary) -> bool:
+	if str(x.get("fac", "")) != "you" or (x.has("from") and x.from is String):
+		return false
+	for k in ["guard", "wing", "bay_wing", "ally_job", "captain", "hauler", "flagship", "scripted"]:
+		if x.has(k):
+			return false
+	return true
+
 ## Repair the ship-related fields of any save (run on every load, so it also
 ## covers saves edited by hand or written by a newer build): hull indices in
 ## range and owned, refits keyed by owned hulls with known paints and mods,
 ## insurance a list of owned hulls, and the v0.24 stores the right shape.
 func sanitize(s: Dictionary):
 	refund_routes(s)
+	refund_company(s)
 	var n: int = g.db.data.HULLS.size()
 	var owned: Array = []
 	var st: int = g.db.starter
@@ -957,14 +1026,12 @@ func throughput(wi: int) -> float:
 	for b in w.structures:
 		if g.db.struct_by_key[b.key].has("dropoff"):
 			dist = minf(dist, float(g.db.planets[wi].radius) * 0.3)
-	g.fleet.c_pr[wi] = g.industry.power_ratio(wi)
 	var dm: float = g.fleet.damage_mult(wi)
-	var sp_mult: float = 0.5 + 0.5 * g.fleet.c_power(wi)
 	for u in w.units:
 		var sp: Dictionary = g.db.unit(int(u.kind))
 		mine += float(sp.dmg) * dm / hp_per_ore
 		if int(sp.cap) > 0:
-			haul += float(g.fleet.capacity(u)) * float(sp.spd) * sp_mult / (2.0 * dist + 200.0)
+			haul += float(g.fleet.capacity(u)) * float(sp.spd) / (2.0 * dist + 200.0)
 		if sp.role == "refiner":
 			haul += 1000.0
 	return minf(mine, haul)
