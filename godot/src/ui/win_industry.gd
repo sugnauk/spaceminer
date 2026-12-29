@@ -20,8 +20,6 @@ func build_industry():
 	var w: Dictionary = g.world()
 	if g.goals_ui:
 		g.goals_ui.build(ui.body)
-	var pw: Vector2 = g.industry.power(wi)
-	var low := pw.x < pw.y
 	var local: int = g.rocks.local_ore(wi)
 	var total: int = g.rocks.remaining(w)
 	var share := 0.0 if total <= 0 else float(local) / float(total)
@@ -30,8 +28,6 @@ func build_industry():
 	var top := Page.grid(ui, 270.0, 3)
 	ui.body.add_child(top)
 	var cw := Page.cell_w(top)
-	top.add_child(Page.card(ui, cw, {"col": ui.C_BAD if low else ui.C_GOOD, "title": "Power", "tag": "UNDERPOWERED" if low else "%d spare" % int(pw.x - pw.y),
-		"sub": "%d supply, %d demand (vehicles %d)" % [int(pw.x), int(pw.y), int(g.industry.fleet_power(wi))], "bar": pw.y / maxf(1.0, pw.x)}.merged(Models.of("misc", "power"))))
 	var held := int(g.industry.stock_total())
 	var cap := int(g.industry.storage_cap())
 	top.add_child(Page.card(ui, cw, {"title": "Storage", "tag": "%d%%" % int(100.0 * held / maxf(1.0, cap)), "sub": "%s of %s units" % [g.fmt(held), g.fmt(cap)], "bar": held / maxf(1.0, cap)}.merged(Models.of("misc", "storage"))))
@@ -114,23 +110,24 @@ func build_industry():
 
 
 ## Home > Goals (v0.71: one goals page): the goal list
-## (ui_craft.gd), then the Vharr incursion and relic sites.
+## (ui_craft.gd), then the invasion and relic sites.
 func build_goals():
 	g.goals_ui.build(ui.body)
 	var eg = g.endgame
 	var a: Dictionary = eg.state().arc
 	ui.body.add_child(ui.header("In the galaxy"))
+	var foe: String = g.war.foe()
 	var state := "Quiet"
-	var txt := "The Vharr launch a major offensive once your territory grows large."
-	if a.get("done", false):
+	var txt := "Whoever you go to war with will come for your best station."
+	if foe != "" and eg.won(foe):
 		state = "Broken"
-		txt = "The Vharr offensive was defeated."
+		txt = "You broke the %s offensive." % eg.title(foe)
 	elif not a.is_empty():
 		state = "Wave %d of %d" % [int(a.wave) + 1, eg.ARC_WAVES]
-		txt = "Under way against %s: the next wave%s." % [g.db.planets[int(a.wi)].name, " is attacking" if a.get("live", false) else " arrives in %ds" % int(maxf(0.0, float(a.t)))]
+		txt = "The %s are after %s: the next wave%s." % [eg.title(str(a.foe)), eg.place(a), " is attacking" if a.get("live", false) else " arrives in %ds" % int(maxf(0.0, float(a.t)))]
 	var gr := Page.grid(ui, 340.0, 2)
 	ui.body.add_child(gr)
-	gr.add_child(Page.card(ui, Page.cell_w(gr), {"px": Vector2(120, 84), "col": ui.C_BAD if state.begins_with("Wave") else ui.C_CYAN, "title": "Vharr incursion", "tag": state, "sub": txt}.merged(Models.of("misc", "vharr"))))
+	gr.add_child(Page.card(ui, Page.cell_w(gr), {"px": Vector2(120, 84), "col": ui.C_BAD if state.begins_with("Wave") else ui.C_CYAN, "title": "Invasion", "tag": state, "sub": txt}.merged(Models.of("misc", "vharr"))))
 	gr.add_child(Page.card(ui, Page.cell_w(gr), {"px": Vector2(120, 84), "col": ui.C_CYAN, "title": "Relic sites", "tag": "%d recovered" % int(g.S.stats.get("relics", 0)),
 		"sub": "Look for a glowing site on the fourth planet you chart and beyond, then hold your ship next to it to excavate."}.merged(Models.of("misc", "relic"))))
 

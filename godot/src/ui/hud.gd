@@ -547,12 +547,12 @@ func update_alerts():
 		list.append([ui.C_CYAN, "CREW  •  " + cl])
 	var r: Dictionary = w.get("raid", {})
 	if r.get("warned", false) and r.has("fac"):
-		list.append([ui.C_BAD, "RAID INBOUND  •  %s in %ds\nRally your warships in Fleet (Wristlink %s)" % [g.factions.def(str(r.fac)).name, int(maxf(0.0, float(r.t))), g.controls.prompt("wristlink")]])
+		list.append([ui.C_BAD, "RAID INBOUND  •  %s in %ds\nYour ships can stand guard: Fleet (Wristlink %s)" % [g.factions.def(str(r.fac)).name, int(maxf(0.0, float(r.t))), g.controls.prompt("wristlink")]])
 	var eg = g.get("endgame")
 	if eg != null:
 		var a: Dictionary = eg.state().arc
-		if not a.is_empty() and not a.get("done", false) and int(a.get("wi", -1)) >= 0:
-			list.append([ui.C_BAD, "VHARR OFFENSIVE  •  %s, wave %d%s" % [g.db.planets[int(a.wi)].name, int(a.wave) + 1, " attacking" if a.get("live", false) else " in %ds" % int(maxf(0.0, float(a.t)))]])
+		if not a.is_empty() and int(a.get("wi", -1)) >= 0:
+			list.append([ui.C_BAD, "%s INVASION  •  %s, wave %d%s" % [eg.title(str(a.foe)).to_upper(), g.db.planets[int(a.wi)].name, int(a.wave) + 1, " attacking" if a.get("live", false) else " in %ds" % int(maxf(0.0, float(a.t)))]])
 	# region hazard (region_fx.gd): warning and countdown, then a while after
 	var rl: String = g.rfx.alert_line() if g.get("rfx") != null and not g.combat.flag_down() else ""
 	if rl != "":
@@ -1380,7 +1380,7 @@ func diagnose(wi: int) -> String:
 	var out = "LOGISTICS — " + g.db.planets[wi].name.to_upper() + "\n"
 	out += "Ore released " + str(snappedf(float(f.r_mined), 0.1)) + "/s • delivered " + str(snappedf(float(f.r_delivered), 0.1)) + "/s • batches " + str(snappedf(float(f.r_processed) * 60.0, 0.1)) + "/min\n"
 	out += "Miners " + str(miners) + " (" + str(idle_m) + " idle) • carriers " + str(haulers) + " (" + str(full_h) + " full) • loose ore " + str(loose) + "\n"
-	out += "Storage " + str(g.industry.stock_total()) + "/" + str(g.industry.storage_cap()) + " • power " + str(int(g.industry.power(wi).x)) + "/" + str(int(g.industry.power(wi).y)) + "\n"
+	out += "Storage " + str(g.industry.stock_total()) + "/" + str(g.industry.storage_cap()) + "\n"
 	var diag := ""
 	if w.rocks.is_empty() and loose == 0:
 		diag = "Belt exhausted."
@@ -1392,8 +1392,6 @@ func diagnose(wi: int) -> String:
 		diag = "BOTTLENECK: PROCESSING INPUTS. Plants are starved; set policies to keep inputs."
 	elif g.industry.stock_total() >= g.industry.storage_cap() * 0.95:
 		diag = "BOTTLENECK: STORAGE. Build storage depots or sell stock."
-	elif g.industry.power(wi).x < g.industry.power(wi).y:
-		diag = "BOTTLENECK: POWER. Build a power station."
 	else:
 		diag = "Operation balanced."
 	return out + diag

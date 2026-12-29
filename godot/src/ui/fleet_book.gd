@@ -120,7 +120,7 @@ func where(i: int) -> String:
 	if g.flagship.is_parked() and int(g.flagship.parked().hull) == i:
 		return "Parked at %s" % str(g.db.planets[int(g.flagship.parked().wi)].name)
 	if g.ownership.at_hand(i) < 1:
-		return "Aboard your capital ship"
+		return g.guards.where(i) if g.guards.count(i) > 0 else "Aboard your capital ship"
 	if g.harbour.moored(i):
 		return "Moored, berth %d" % (g.harbour.berth_of(i) + 1)
 	return "In the vault" if g.home.hidden_ships().any(func(h): return int(h) == i) else "In the hangar"

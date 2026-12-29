@@ -813,8 +813,8 @@ func _build_page(t: String):
 		"upgrades": build_upgrades()
 		"shipyard": build_shipyard()
 		"fleet":
+			load("res://src/ui/win_guards.gd").new(self).build()
 			build_fleet_tab()
-			w_factions.build_warships()
 		"industry": build_industry()
 		"market": build_market()
 		"galaxy", "system": build_galaxy()

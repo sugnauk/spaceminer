@@ -92,7 +92,7 @@ func test_fixtures():
 		g.rebuild_all()
 		ok(int(g.S.version) == g.saver.VERSION, "fixture %s migrates to v%d" % [name, g.saver.VERSION])
 		ok(g.base.chosen() and g.base.base_wi() == 0 and g.base.has_hub(0), "fixture %s keeps its base at Terra" % name)
-		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund) + float(g.S.get("route_cr", 0.0)), "fixture %s keeps its credits (plus the research and upgrade refunds)" % name)
+		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund) + float(g.S.get("route_cr", 0.0)) + float(g.S.get("company_cr", 0.0)), "fixture %s keeps its credits (plus the research and upgrade refunds)" % name)
 		ok(g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]), "fixture %s keeps its hulls (plus the Cruiser, the starter)" % name)
 		var units2 := 0
 		for w in g.S.worlds:
@@ -3146,7 +3146,6 @@ func test_role_no_perks():
 		if h.has("special"):
 			ok(str(h.special) == "hub", "%s has no hidden perk besides the hub" % h.name)
 	g.S.current = 0
-	g.fleet.c_pr = {}
 	g.S.hull_id = 0
 	var m0: float = g.fleet.damage_mult(0)
 	g.S.hull_id = _hull("tender")
@@ -3599,7 +3598,7 @@ func test_save_migration():
 		g.rebuild_all()
 		g.ship.compute()
 		ok(int(g.S.version) == g.saver.VERSION, "v0.23.1 fixture %s migrates to v%d" % [name, g.saver.VERSION])
-		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund) + float(g.S.get("route_cr", 0.0)) and g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]) and int(g.S.hull_id) == hid, "v0.23.1 fixture %s keeps its credits and hulls" % name)
+		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund) + float(g.S.get("route_cr", 0.0)) + float(g.S.get("company_cr", 0.0)) and g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]) and int(g.S.hull_id) == hid, "v0.23.1 fixture %s keeps its credits and hulls" % name)
 		ok(g.S.hold is Dictionary and g.S.hold.hidden is Dictionary and g.S.gear.rack is Array and g.S.roles.rescues is Array and g.S.has("damage"), "v0.23.1 fixture %s gains the hold, gear, roles and damage stores" % name)
 		ok(g.S.paint == {} and g.S.paints == {} and g.S.mods == {} and g.S.insured == [], "v0.23.1 fixture %s starts with factory paint, no mods and no extra insurance" % name)
 		ok(g.purchases.insured(g.db.starter) and g.ship.Refit.mult(g.S, hid, "hull") == 1.0, "v0.23.1 fixture %s: the starter is insured and no mod applies" % name)
@@ -6011,7 +6010,7 @@ func test_base_outside():
 	# the works yard: buildings and the crusher join the body, clear of the rooms
 	var had: Array = w.structures
 	w.structures = []
-	for k in ["power", "factory", "lab", "shipyard", "depot"]:
+	for k in ["dronefab", "factory", "tradeport", "shipyard", "depot"]:
 		var d: Dictionary = g.db.struct_by_key[k]
 		w.structures.append({"key": k, "p": g.industry.place(w, d, g.base.base_wi()), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
 	var placed: Array = w.structures.map(func(b): return b.p)
@@ -6302,7 +6301,7 @@ func test_base_shapes():
 		var w: Dictionary = g.S.worlds[g.base.base_wi()]
 		var had: Array = w.structures
 		w.structures = []
-		for k in ["power", "factory", "lab", "shipyard", "depot"]:
+		for k in ["dronefab", "factory", "tradeport", "shipyard", "depot"]:
 			w.structures.append({"key": k, "p": Vector2.ZERO, "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
 		var pl: Dictionary = g.base_hull.plan()
 		var clear := true

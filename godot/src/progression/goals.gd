@@ -129,9 +129,6 @@ func candidates() -> Array:
 			out.append("colony:%d" % wi)
 		elif co.stage(wi) == 1 and _only_short(co.hub_lock(wi)):
 			out.append("hub:%d" % wi)
-	var ship := next_warship(wi)
-	if ship != "":
-		out.append("ship:%s:%d" % [ship, wi])
 	for o in g.S.contracts.active:
 		if int(o.get("res", -1)) >= 0 and str(o.get("kind", "")) == "rare":
 			out.append("contract:" + str(o.id))
@@ -144,21 +141,6 @@ func candidates() -> Array:
 ## A lock that only asks for credits or materials (what a plan can gather).
 func _only_short(lock: String) -> bool:
 	return lock == "" or lock.begins_with("Need ")
-
-## The strongest warship this planet's shipyard could build if it had the parts.
-func next_warship(wi: int) -> String:
-	var cb = g.get("combat")
-	if cb == null or cb.shipyard(wi).is_empty():
-		return ""
-	var best := ""
-	var best_cost := -1.0
-	for k in cb.CLASSES:
-		if k == "pdturret":
-			continue
-		if _only_short(cb.build_lock(k, wi)) and float(cb.cls(k).cost) > best_cost:
-			best = k
-			best_cost = float(cb.cls(k).cost)
-	return best
 
 ## {key, title, sub, mats, credits} for a goal key, or {} if it is gone.
 func goal_def(key: String) -> Dictionary:
@@ -192,13 +174,6 @@ func goal_def(key: String) -> Dictionary:
 				"sub": "a shipyard, more traffic and its speciality's megastructure" if hub else "a habitat ring (open Corp > Stations to pick another speciality)",
 				"mats": co.hub_mats() if hub else co.colony_mats(), "credits": cost,
 				"done_text": "Great station raised" if hub else "Station opened"}
-		"ship":
-			var cb = g.get("combat")
-			if cb == null or p.size() < 3 or not cb.CLASSES.has(p[1]) or not _only_short(cb.build_lock(p[1], int(p[2]))):
-				return {}
-			var sc: Dictionary = cb.cls(p[1])
-			return {"key": key, "title": "Build a " + str(sc.name), "sub": "warship for your navy at " + str(g.db.planets[int(p[2])].name),
-				"mats": cb.mats(p[1]), "credits": float(sc.cost), "done_text": "Warship ordered"}
 		"craft":
 			if p.size() < 3:
 				return {}
@@ -428,8 +403,6 @@ func complete(key: String) -> bool:
 			ok = g.colonies.found(int(parts[1]), "balanced")
 		"hub":
 			ok = g.colonies.raise_hub(int(parts[1]))
-		"ship":
-			ok = g.combat.order(parts[1], int(parts[2]))
 		"gear":
 			ok = craft(parts[1]) > 0
 	if not ok:

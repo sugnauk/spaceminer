@@ -70,10 +70,7 @@ func test_ftech():
 		g.S.plans[k] = true
 	ok(ft.slots() == 3, "four plans add a slot (%d)" % ft.slots())
 	# economy effects
-	var pw: Vector2 = g.industry.power(0)
-	ft.st().active.erase("concord_harmonic")
-	var pw0: Vector2 = g.industry.power(0)
-	ok(absf(pw.x / pw0.x - 1.2) < 0.01, "Harmonic reactors give 20% more grid power")
+	ok(absf(ft.mod("reactor") - 0.15) < 0.01, "Harmonic reactors feed your ship")
 	var cc0: float = g.colonies.colony_cost(0)
 	ft.grant("vharr_spawn", "researched")
 	ft.st().active["vharr_spawn"] = true

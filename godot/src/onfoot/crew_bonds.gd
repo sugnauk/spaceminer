@@ -171,7 +171,7 @@ func has_more(c: Dictionary) -> bool:
 	return not story(c).is_empty() and level(c) == 2 and str(tale(c).state) in ["", "ask", "end"]
 
 func able(c: Dictionary) -> bool:
-	return (c.pod as Dictionary).is_empty() and float(c.hurt) <= 0.0
+	return (c.pod as Dictionary).is_empty() and float(c.hurt) <= 0.0 and not g.guards.has_pilot(int(c.id))
 
 ## Who wants a word: somebody with an ending first, then one of those who have
 ## something to ask, unless you are in the middle of somebody's story.

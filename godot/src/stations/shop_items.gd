@@ -112,7 +112,7 @@ const SLOT_PART := {"weapon": "laser", "tractor": "tractor", "scanner": "range",
 	"engine": "engine", "reactor": "reactor", "cooling": "cooling", "aux": "aux", "bay": "droneTech"}
 const SLOT_NAME := {"weapon": "Mining tool", "tractor": "Tractor", "scanner": "Scanner", "cargo": "Cargo bay", "engine": "Engine",
 	"reactor": "Reactor", "cooling": "Cooling", "aux": "Auxiliary", "bay": "Drone bay"}
-const UP_FLIGHT := ["engine", "cargo", "fuel", "guns", "fleetPower"]
+const UP_FLIGHT := ["engine", "cargo", "fuel", "guns"]
 const UP_PART := {"guns": "vx_sh_sgun_cannon"}      # upgrades shown as something other than PART + key
 
 ## The shop that sells a ship upgrade: flight ones at the Outfitter, the rest at Outfitter Mining.

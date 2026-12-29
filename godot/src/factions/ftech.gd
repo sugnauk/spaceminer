@@ -71,11 +71,11 @@ const DEFS := [
 		"mods": {"range": 0.3, "formation_dmg": 0.5}, "combat": true,
 		"desc": "Precision fire control. +30% weapon range in combat, and +50% damage to the armoured shells of formations."},
 	{"key": "concord_harmonic", "fac": "concord", "name": "Harmonic reactors", "min": 30.0, "price": 22000.0, "re": 6500.0, "goods": 12,
-		"mods": {"power": 0.2, "reactor": 0.15},
-		"desc": "Energy efficiency from tuned resonance. Station grids supply 20% more power and your ship's reactor gives 15% more."},
+		"mods": {"reactor": 0.15},
+		"desc": "Energy efficiency from tuned resonance. Your ship's reactor gives 15% more."},
 	{"key": "concord_relic", "fac": "concord", "name": "Relic resonance", "min": 50.0, "price": 30000.0, "re": 8000.0, "goods": 14,
-		"mods": {"lab": 0.25},
-		"desc": "Exotic relic science, shared only with allies. Assay laboratories earn 25% more."},
+		"mods": {"reactor": 0.1},
+		"desc": "Exotic relic science, shared only with allies. Your ship's reactor gives 10% more."},
 ]
 
 var g

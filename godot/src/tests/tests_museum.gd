@@ -373,7 +373,7 @@ func test_museum_outside():
 	var wi: int = g.base.base_wi()
 	g.travel(wi)
 	var w: Dictionary = g.S.worlds[wi]
-	for k in ["power", "factory", "lab", "shipyard"]:
+	for k in ["dronefab", "factory", "tradeport", "shipyard"]:
 		w.structures.append({"key": k, "p": Vector2.ZERO, "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
 	var pl: Dictionary = bh.plan()
 	var r: Dictionary = pl.rooms.filter(func(x): return x.key == "museum")[0]

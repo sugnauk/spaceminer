@@ -47,7 +47,7 @@ const TEMPLATES := {
 	"research": {"name": "Research station", "col": Color("#7fd6ff"),
 		"desc": "Laboratories. Scientists license patents: credits from the population."},
 	"fortress": {"name": "Fortress station", "col": Color("#ff5d6c"),
-		"desc": "Bases 6 more warships, and the shipyard here builds 30% faster."},
+		"desc": "Four of your ships can stand guard here instead of two, and they repair twice as fast. Room for 6 more gun batteries."},
 	"logistics": {"name": "Logistics depot", "col": Color("#b18cff"),
 		"desc": "Docks and depots. Every station needs 15% fewer goods (up to 45% with three)."},
 	"balanced": {"name": "Habitat ring", "col": Color("#7dffa8"),
@@ -237,19 +237,6 @@ func tax_rate(wi: int) -> float:
 	if crowned(wi, "industrial_ring"):
 		r *= 1.5   # v0.79: the ring's trade pays taxes (it tripled belt royalties before)
 	return r
-
-## Extra warships planet wi can base (combat.based_cap): +6 at a fortress
-## station, +4 at a Great station.
-func based_bonus(wi: int) -> int:
-	var n := 0
-	if has_bonus(wi, "fortress"):
-		n += 6
-	if stage(wi) >= 2:
-		n += 4
-	return n
-
-func yard_speed(wi: int) -> float:
-	return 1.3 if has_bonus(wi, "fortress") else 1.0
 
 func demand_mult() -> float:
 	var n := 0

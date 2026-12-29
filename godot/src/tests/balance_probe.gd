@@ -16,7 +16,6 @@ func run():
 	colonies()
 	passive()
 	raids()
-	incursion()
 
 ## Earnings in the opening hour of real autoplay.
 func income():
@@ -157,12 +156,6 @@ func raids():
 			if str(s.fac) == "you":
 				mine += 1
 		print("  guard %s vs raid of %s CR (%d ships): %s after %ds, lost %d, killed %d" % [str(setup[0]), g.fmt(setup[1]), n, "held" if not cb.enemies_present(vp) else "overrun", int(tt), int(g.S.stats.get("ships_lost", 0)) - lost0, int(g.S.stats.get("ships_destroyed", 0)) - killed0])
-
-func incursion():
-	print("== incursion")
-	var eg = g.endgame
-	var m: float = 1.0 + eg.ARC_ESCALATION * 0.25
-	print("  triggers at escalation %.1f; waves %s CR" % [eg.ARC_ESCALATION, str([g.fmt(25000.0 * m), g.fmt(50000.0 * m), g.fmt(100000.0 * m)])])
 
 # ------------------------------------------------------------ v0.26 economy
 
