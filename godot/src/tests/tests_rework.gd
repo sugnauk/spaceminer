@@ -92,7 +92,7 @@ func test_fixtures():
 		g.rebuild_all()
 		ok(int(g.S.version) == g.saver.VERSION, "fixture %s migrates to v%d" % [name, g.saver.VERSION])
 		ok(g.base.chosen() and g.base.base_wi() == 0 and g.base.has_hub(0), "fixture %s keeps its base at Terra" % name)
-		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund), "fixture %s keeps its credits (plus the research and upgrade refunds)" % name)
+		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund) + float(g.S.get("route_cr", 0.0)), "fixture %s keeps its credits (plus the research and upgrade refunds)" % name)
 		ok(g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]), "fixture %s keeps its hulls (plus the Cruiser, the starter)" % name)
 		var units2 := 0
 		for w in g.S.worlds:
@@ -3599,7 +3599,7 @@ func test_save_migration():
 		g.rebuild_all()
 		g.ship.compute()
 		ok(int(g.S.version) == g.saver.VERSION, "v0.23.1 fixture %s migrates to v%d" % [name, g.saver.VERSION])
-		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund) and g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]) and int(g.S.hull_id) == hid, "v0.23.1 fixture %s keeps its credits and hulls" % name)
+		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund) + float(g.S.get("route_cr", 0.0)) and g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]) and int(g.S.hull_id) == hid, "v0.23.1 fixture %s keeps its credits and hulls" % name)
 		ok(g.S.hold is Dictionary and g.S.hold.hidden is Dictionary and g.S.gear.rack is Array and g.S.roles.rescues is Array and g.S.has("damage"), "v0.23.1 fixture %s gains the hold, gear, roles and damage stores" % name)
 		ok(g.S.paint == {} and g.S.paints == {} and g.S.mods == {} and g.S.insured == [], "v0.23.1 fixture %s starts with factory paint, no mods and no extra insurance" % name)
 		ok(g.purchases.insured(g.db.starter) and g.ship.Refit.mult(g.S, hid, "hull") == 1.0, "v0.23.1 fixture %s: the starter is insured and no mod applies" % name)

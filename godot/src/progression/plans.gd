@@ -115,8 +115,6 @@ func grant(key: String, how := "bought"):
 		g.audio.play("purchase", Vector2.ZERO)
 	if g.ship != null:
 		g.ship.compute()
-	if g.industry != null:
-		g.industry.refresh_needed()
 
 ## A unique blueprint turned up: grant the plan it carries.
 func found_unique(ukey: String):

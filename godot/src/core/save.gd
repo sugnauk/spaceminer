@@ -659,6 +659,7 @@ func refund_routes(s: Dictionary):
 	if parts.is_empty():
 		return
 	s.credits = float(s.get("credits", 0.0)) + cr
+	s.route_cr = cr
 	s.route_refund = "Company freighter routes are gone. You were refunded for %s: ₢%s%s." % [" and ".join(parts), g.fmt(cr), " and the materials" if cr > 0.0 else ""]
 
 ## Repair the ship-related fields of any save (run on every load, so it also

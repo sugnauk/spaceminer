@@ -884,6 +884,7 @@ func _ready():
 		if S.has("route_refund"):
 			ui.notify(str(S.route_refund), UI.C_GOLD, 20.0)
 			S.erase("route_refund")
+			S.erase("route_cr")
 	# title screen at launch (dev flags skip it unless --title is given)
 	var uargs := OS.get_cmdline_user_args()
 	if not smoke and (uargs.is_empty() or "--title" in uargs) and not devmode.arriving() and not (loaded and render_scale.resuming()):
@@ -1392,7 +1393,6 @@ func rebuild_all():
 	galaxy.state()
 	for wi in range(S.worlds.size()):
 		rocks.rebuild(wi)
-	industry.refresh_needed()
 
 func new_state(gen: bool) -> Dictionary:
 	var s := {
