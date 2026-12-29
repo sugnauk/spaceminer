@@ -3192,8 +3192,9 @@ func test_progression():
 	# mastery
 	g.progress.mastery_xp(100000.0)
 	ok(g.progress.mastery_level() == 5, "mastery levels up")
-	g.progress.choose_spec(g.db.data.MASTERY[0].key)
-	ok(g.ship.spec(g.db.data.MASTERY[0].key) == 3, "specialisation ranks follow mastery")
+	var path: String = g.progress.paths()[0].key      # a path this hull offers
+	g.progress.choose_spec(path)
+	ok(g.ship.spec(path) == 3, "specialisation ranks follow mastery")
 	# loadouts
 	g.save_loadout(0, "Test")
 	g.select_hull(0)
