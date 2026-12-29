@@ -166,6 +166,7 @@ func _effects(dt: float):
 				_zap(Vector3(c.x, c.y, g + 14.0), Vector3(c.x + e.x, c.y + e.y, g), 0.14, 0.4)
 			if rng.randf() < 0.4:
 				_scar(c)
+			h.strike(c, STAR_R * 0.7)
 			h.quake(0.12, c, 260.0)
 	if stars.any(func(x): return x.has("done")) and brain.once("fell%d" % int(mt * 8.0)):
 		h.sound("ray_strike", -9.0)

@@ -35,7 +35,7 @@ func suites() -> Array:
 		test_stone_ray, test_stone_dodges, test_stone_sting, test_stone_end, test_spotted_ray, test_spotted_end,
 		test_stilt_wakes, test_stilt_moves, test_stilt_dodges, test_stilt_answers, test_stilt_openings, test_stilt_legs, test_stilt_tree, test_stilt_grab, test_stilt_tries, test_stilt_end,
 		test_stag_wakes, test_stag_moves, test_stag_dodges, test_stag_tree, test_stag_openings, test_stag_parts, test_stag_tries, test_stag_flowers, test_stag_end,
-		test_crab_wakes, test_crab_lava, test_crab_moves, test_crab_dodges, test_crab_answers, test_crab_openings, test_crab_parts, test_crab_flow, test_crab_grab, test_crab_tries, test_crab_end, test_lookouts, test_giant_armour, test_scorch, test_giant_stagger]
+		test_crab_wakes, test_crab_lava, test_crab_moves, test_crab_dodges, test_crab_answers, test_crab_openings, test_crab_parts, test_crab_flow, test_crab_grab, test_crab_tries, test_crab_end, test_lookouts, test_giant_armour, test_scorch, test_giant_stagger, test_giant_grass]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -101,6 +101,50 @@ func test_lookouts():
 	_run(q, 6.0)
 	ok(L.frightened() == 0, "and back in its crown while it is worn out")
 	_leave()
+
+## What grows where they fight lies flat under them, or breaks if it doesn't bend, and none of it
+## costs much in one frame. How much of the picture was pressed: a texel of it is 12 by 12.
+func test_giant_grass():
+	var asks := [["worm breach", func(): return _worm(["breach"])], ["worm plough", func(): return _worm(["plough"])], ["worm tail", func(): return _worm(["tail"])],
+		["kraken slam", func(): return _krak_order(["slam"])], ["stone drop", func(): return _ray("drop", 4, "stone")], ["stone skim", func(): return _ray("skim", 4, "stone")],
+		["spotted skim", func(): return _ray("skim", 4, "spotted")], ["hill tread", func(): return _hill_order(["tread"])]]
+	for x in asks:
+		var q: Array = x[1].call()
+		var sc = q[0]
+		var pr = sc.meadow.pressed if sc.meadow != null else sc.flora.laid
+		pr.img.fill(Color(0, 0, 0, -999))
+		var broke := func() -> int: return 0 if sc.meadow == null else sc.map.meadow.filter(func(e): return e[0] == "" or "_x" in str(e[0])).size()
+		var md = sc.meadow
+		if x[0] == "spotted skim":                     # laid out by hand: nothing is drawn here (tests_haunts.gd)
+			for e in sc.map.meadow:
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_2D
+				mm.use_custom_data = true
+				mm.instance_count = 1
+				md.brittle.get_or_add(Vector2i((e[1] / md.T).floor()), []).append([e, mm, 0, Vector2.ZERO])
+				for nm in [md.DEN + md.kind_of(e[0]) + "_x", md.DEN + md.kind_of(e[0]) + "_x_v2"]:
+					md.numbers[nm] = 0
+					md.cut[nm] = range(8).map(func(_j): return [Rect2(), Vector2.ZERO, Vector2.ONE])
+		var was: int = broke.call()
+		_run(q, 6.0)
+		var n := 0
+		for j in range(pr.img.get_height()):
+			for i in range(pr.img.get_width()):
+				var c: Color = pr.img.get_pixel(i, j)
+				if c.a > -900.0 and Vector2(c.r, c.g).length() > 0.5:
+					n += 1
+		ok(n > 60 and n < 6000, "%s: what grows there goes down with it (%d squares flat, %d plants broken)" % [x[0], n, broke.call() - was])
+		if x[0] == "spotted skim":
+			var left: int = sc.map.meadow.size() - broke.call()
+			ok(broke.call() > was and left > sc.map.meadow.size() * 0.7, "%s: crystals right under it break, most still stand (%d of %d)" % [x[0], left, sc.map.meadow.size()])
+		var best := 1e9
+		for i in range(3):
+			pr.img.fill(Color(0, 0, 0, -999))
+			var t0 := Time.get_ticks_usec()
+			q[1].trod(0, sc.player.p, Vector2(170, 110), 0.0, 12.0, 1.0)
+			best = minf(best, (Time.get_ticks_usec() - t0) / 1000.0)
+		ok(best < 6.0, "%s: its whole weight costs %.2f ms, once" % [x[0], best])
+		_leave()
 
 # --------------------------------------------------------------- contracts
 
