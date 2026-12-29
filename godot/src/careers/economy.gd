@@ -467,6 +467,7 @@ func complete(o: Dictionary):
 	if g.wjobs.mine(o):
 		g.wjobs.done(o)
 	g.earn(float(r.credits) + extra)
+	g.progress.board_job(float(r.credits))
 	g.casting.thank(o)
 	if o.has("captain"):
 		g.captains.job_done(o)

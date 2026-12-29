@@ -179,7 +179,7 @@ func gun_dps(sizes: Array, cls: String) -> float:
 	for sz in sizes:
 		var miss := maxi(0, int(SIZE_RANK.get(sz, 0)) - tr)
 		t += float(SIZE_DMG.get(sz, 1.0)) * maxf(0.35, 1.0 - 0.25 * miss)
-	return t * GUN_DPS * Ups.mult(g.S, int(g.S.hull_id), "guns") * Refit.mult(g.S, int(g.S.hull_id), "guns") * Refit.mult(g.S, int(g.S.hull_id), "rate")
+	return t * GUN_DPS * Ups.mult(g.S, int(g.S.hull_id), "guns") * Refit.mult(g.S, int(g.S.hull_id), "guns") * [1.0, 1.1, 1.1, 1.2][spec("gunnery")] * Refit.mult(g.S, int(g.S.hull_id), "rate")
 
 ## Rental for the turrets that none of your companion bots crews.
 func crew_fee() -> float:

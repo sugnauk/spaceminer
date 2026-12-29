@@ -262,7 +262,7 @@ func sell(k: String, n: int) -> float:
 		st().paid.erase(k)
 	g.earn(got)
 	st().profit = float(st().profit) + got - avg * n
-	g.bus.emit_event("cargo_sold", {"wi": int(g.S.current), "station": str(si), "res": k, "amount": n, "credits": got, "illegal": false})
+	g.bus.emit_event("cargo_sold", {"wi": int(g.S.current), "station": str(si), "res": k, "amount": n, "credits": got, "illegal": false, "profit": got - avg * n})
 	observe(si)
 	return got
 
@@ -675,7 +675,8 @@ func hand_over(j: Dictionary, si: int):
 ## The bus contract event for a run (a supply run names its faction poster).
 func _event(j: Dictionary, state: String) -> Dictionary:
 	var e := {"id": "haul:%d" % int(j.id), "kind": "haul", "state": state, "hidden": state == "done" and str(j.twist) == "hidden",
-		"org": str(j.get("org", "")), "contact": str(j.get("contact", "")), "grade": tier_of(j)}
+		"org": str(j.get("org", "")), "contact": str(j.get("contact", "")), "grade": tier_of(j),
+		"minutes": HAUL_MIN + HAUL_HOP * int(j.get("hops", 1))}
 	if j.has("sup"):
 		e.tier = tier_of(j)
 		e.fac = str(j.get("fac", ""))

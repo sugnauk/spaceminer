@@ -133,7 +133,7 @@ func hull_mass() -> float:
 ## Each shield face; heavier hulls carry bigger generators.
 func shield_max() -> float:
 	var ab = g.get("abilities")
-	return 60.0 * float(g.db.hull(int(g.S.hull_id)).get("shield", 1.0)) * g.ship.Refit.lot_k(g.S, int(g.S.hull_id), "shield") * sub_factor("shields") * (ab.shield_mult() if ab != null else 1.0)
+	return 60.0 * float(g.db.hull(int(g.S.hull_id)).get("shield", 1.0)) * g.ship.Refit.lot_k(g.S, int(g.S.hull_id), "shield") * sub_factor("shields") * (1.15 if g.ship.spec("gunnery") >= 3 else 1.0) * (ab.shield_mult() if ab != null else 1.0)
 
 func shield(face: String) -> float:
 	var v := float(st().get("sh_" + face, -1.0))
@@ -849,7 +849,7 @@ func step(dt: float, docked: bool):
 	# shields recharge after a quiet spell
 	s.calm = float(s.calm) + dt
 	if float(s.calm) > SHIELD_DELAY and not (g.get("damage") != null and g.damage.shields_offline()):
-		var rate: float = shield_max() * 0.12 * float(g.db.hull(int(g.S.hull_id)).get("regen", 1.0)) * g.ship.Refit.mult(g.S, int(g.S.hull_id), "regen") * dt
+		var rate: float = shield_max() * 0.12 * float(g.db.hull(int(g.S.hull_id)).get("regen", 1.0)) * g.ship.Refit.mult(g.S, int(g.S.hull_id), "regen") * (1.25 if g.ship.spec("gunnery") >= 2 else 1.0) * dt
 		for f in ["f", "r"]:
 			s["sh_" + f] = minf(shield_max(), shield(f) + rate)
 	update_lock(dt)
