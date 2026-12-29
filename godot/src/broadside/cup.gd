@@ -148,6 +148,9 @@ func fits(si: int) -> bool:
 	return square(si) >= 0
 
 func square(si: int) -> int:
+	var tube: String = load("res://src/stations/tube_deck.gd").plan_of(g, g.universe.station_planet(si))
+	if tube != "":
+		return Fest.pick(load("res://src/stations/tube_plans.gd").PLANS[tube])
 	var Deck = load("res://src/stations/station_deck.gd")
 	var shape: String = Deck.shape_of(g, g.exchange.FStyle.station_key(g, si), g.universe.station_planet(si))
 	return Fest.pick(Courts.apply(shape, str(g.db.systems[si].key)))

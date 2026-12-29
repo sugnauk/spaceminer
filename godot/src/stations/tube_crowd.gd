@@ -10,7 +10,7 @@ func _ready_lists(f: int):
 	if not tiles_of.is_empty():
 		return
 	var w: int = room.FLOORS[f].grid.w
-	for i in range(room.AREAS.size()):
+	for i in range(room.areas.size()):
 		tiles_of.append([])
 		spots_of.append({})
 	for id in way(f)[1]:
@@ -41,7 +41,7 @@ func _free_spot(f: int, kind: String, who := "") -> Dictionary:
 	return {}
 
 func _start(n: Dictionary):
-	now = (now + 1) % room.AREAS.size()
+	now = (now + 1) % room.areas.size()
 	super(n)
 
 func choose(n: Dictionary):

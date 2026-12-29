@@ -1,4 +1,4 @@
-"""The great station with a tube: five separate areas inside the same outline as
+"""The great stations with a tube: five separate areas (a medium one: three) inside the same outline as
 its body seen from space (station_bodies.py), joined by a ring line instead of
 streets. The scale is stretched (K) so the ride between two areas means
 something; the ground between them is housing, machinery and sights you pass.
@@ -12,7 +12,8 @@ Writes godot/src/stations/tube_plans.gd (tube_deck.gd reads it), for each statio
            the right of a train that runs the way of the line. In the order of areas
     areas  [x, y, w, h] in tiles, in the order of tube_deck.gd AREAS
     lifts  a lift for each dock, in the order of exchange_dock.DOCKS: [x, y]
-    shops  zone id: [column, row, "n" (opens south) or "s" (opens north)]
+    shops  zone id: [column, row, "n" (opens south) or "s" (opens north)], and
+           [wide, deep] after it where it isn't the usual 8 x 5 (big: which are 10 wide, the rest 8 x 6)
     spots  things tube_deck.gd builds inside an area: [kind, x, y, w, h]
     sights and beside the line: [kind, x, y, w, h]
     stores zone id: [x, y, w, h], a big store (station_stores.gd), its front to the south
@@ -20,6 +21,12 @@ Writes godot/src/stations/tube_plans.gd (tube_deck.gd reads it), for each statio
     blocks what fills the ground by the line: [x, y, w, h, kind], kind 1 to 5 a
            house that many storeys high, below 0 a neon block (TOWERS); the ground
            its height hides is included
+    kinds  what each area is (tube_deck.gd KINDS); "port" is a hangar stop with the
+           ship shops in it, for a station of three stops
+    names  what they are called here: [on the map, on the wall, what is there]
+    court  the middle of the round the station's landmark stands in (deck_courts.gd)
+    squares, tower  as in station_plans.py: where a festival or a cup is held
+    look, seed  the houses beside the line (houses.gd)
     rows   one string per tile row: " " space or hull nobody comes near, "h" that
            hull where the map needs its outline, ":" roofs, "r" the track bed,
            "B" a block, "S" a sight; inside the areas "=" paving, "P" a platform's
@@ -81,7 +88,68 @@ LAYOUTS = {
         "plots": {3: (4, 15, 58, 19), 4: (30, 16, 40, 31)},
         "lifts": [(15, 13), (29, 13), (43, 13), (57, 13), (71, 13)],
     },
+    # the open market: the widest ring, the trade floor in the west wing, dry docks inside the ring
+    "free_port": {
+        "body": "free_port", "seed": 11, "big": ["modules", "haulers", "law", "pharmacy", "grill"],
+        "names": [["Hangar", "Arrivals quay", "Your ship · every dock"], ["Open Exchange", "The Open Exchange", "Contracts · ore and cargo"], ["Silk Row", "Silk Row", "Clothes · armour · guns · supplies"],
+                  ["Lantern Market", "The Lantern Market", "Food and drink"], ["Chandlers' Quay", "Chandlers' Quay", "Ships · fitters · auctions"]],
+        "stops": [(207, 337, 180, -1, 48, 46), (82, 92, -90, -1, 34, 34), (245, 103, 0, -1, 76, 76), (400, 145, 0, -1, 44, 44), (397, 246, 90, -1, 34, 36)],
+        "via": [[(153, 306), (98, 225)], [(98, 42), (140, 72)], [(326, 106), (342, 128)], [(468, 164), (458, 196), (412, 206)], [(388, 318), (330, 352), (286, 346)]],
+        "areas": [(169, 340, 76, 32), (21, 66, 58, 52), (181, 62, 128, 38), (366, 104, 68, 38), (400, 215, 73, 62)],
+        "open": [],
+        "sights": [
+            [0, "drydock", 140, 216, 20, 36], [0, "garden", 100, 150, 18, 32],
+            [1, "berths", 100, 18, 40, 20],
+            [2, "slip", 320, 56, 38, 24], [2, "slip", 292, 114, 32, 20],
+            [3, "dish", 430, 160, 20, 26],
+            [4, "reactor", 340, 296, 30, 26], [4, "tower", 262, 300, 20, 26], [4, "dish", 300, 304, 24, 26],
+        ],
+        "shops": {
+            1: {"contracts": (3, 3, "n"), "hidden": (14, 3, "n"), "haulers": (25, 3, "n"), "law": (38, 3, "n")},
+            2: {"threads": (36, 3, "n"), "barber": (47, 3, "n"),
+                "helmets": (34, 23, "s"), "bots": (44, 23, "s"), "decor": (54, 23, "s"), "pharmacy": (64, 23, "s"), "food2": (76, 23, "s"), "rations": (86, 23, "s")},
+            3: {"cafe": (4, 3, "n"), "noodles": (20, 3, "n"), "grill": (36, 3, "n"), "bar": (54, 3, "n")},
+            4: {"outfit": (6, 3, "n"), "outfit2": (17, 3, "n"), "paint": (28, 3, "n"), "systems": (43, 3, "n"), "gear": (54, 3, "n"), "ordnance": (64, 3, "n"),
+                "fleet": (22, 54, "s"), "modules": (40, 54, "s"), "yard": (58, 54, "s")},
+        },
+        "stores": {2: {"guns": (2, 16, 28, 17), "armour": (95, 16, 32, 19)}},
+        "raised": {0: [(3, 9, 70, 9), (3, 19, 33, 11), (40, 19, 33, 11)], 1: [(1, 1, 50, 10), (1, 12, 31, 27), (1, 40, 50, 11)],
+                   2: [(1, 1, 126, 11), (1, 15, 31, 21), (33, 19, 62, 10), (95, 15, 32, 21)], 3: [(1, 1, 66, 10), (1, 12, 66, 19)], 4: [(4, 1, 68, 11), (8, 15, 64, 33), (18, 51, 54, 10)]},
+        "spots": {0: [("lounge", 3, 20, 32, 9), ("service", 40, 20, 32, 9)], 1: [("trade", 2, 12, 29, 27), ("market", 2, 40, 48, 10)],
+                  2: [("lounge", 2, 2, 32, 9), ("green", 58, 1, 34, 11), ("lounge", 94, 2, 32, 9), ("promenade", 34, 12, 60, 7)], 3: [("market", 2, 12, 36, 18)], 4: [("showfloor", 10, 16, 60, 31), ("house", 36, 1, 7, 4)]},
+        "plots": {},
+        "court": (1, 42, 26), "square": (3, 41, 14, 24, 14),
+        "lifts": [(12, 13), (25, 13), (38, 13), (51, 13), (64, 13)],
+    },
+    # where careers start: three stops, homes in between
+    "kepler": {
+        "body": "colony", "seed": 5, "neon": (0.04, 0.14), "kinds": ["port", "shops", "exchange"], "big": ["systems", "modules", "armour", "pharmacy", "law"],
+        "names": [["Ring Docks", "The Ring Docks", "Your ship · shipworks"], ["Town Market", "Town Market", "Food · clothes · armour · guns"], ["Pilots' Hall", "The Pilots' Hall", "Contracts · ore and cargo"]],
+        "stops": [(200, 292, 180, -1, 54, 54), (90, 115, 0, -1, 62, 64), (267, 203, 90, -1, 28, 28)],
+        "via": [[(96, 266), (50, 212), (22, 150)], [(184, 140), (236, 152)], [(264, 268)]],
+        "areas": [(162, 295, 76, 58), (43, 66, 94, 46), (270, 183, 58, 40)],
+        "open": [],
+        "sights": [
+            [0, "garden", 62, 152, 24, 32], [0, "tower", 104, 214, 20, 26], [0, "dish", 34, 246, 24, 26],
+            [1, "berths", 196, 92, 44, 26], [1, "drydock", 196, 164, 36, 20],
+            [2, "breakers", 222, 226, 30, 26],
+        ],
+        "shops": {
+            0: {"outfit": (5, 23, "n"), "outfit2": (16, 23, "n"), "paint": (27, 23, "n"), "systems": (38, 23, "n"), "gear": (51, 23, "n"), "ordnance": (62, 23, "n"),
+                "fleet": (5, 50, "s"), "modules": (16, 50, "s"), "yard": (30, 50, "s")},
+            1: {"cafe": (4, 3, "n"), "noodles": (15, 3, "n"), "grill": (26, 3, "n"), "bar": (37, 3, "n"), "threads": (49, 3, "n"), "barber": (60, 3, "n"), "armour": (71, 3, "n"), "guns": (84, 3, "n"),
+                "food2": (5, 33, "s"), "rations": (19, 33, "s"), "pharmacy": (33, 33, "s"), "helmets": (50, 33, "s"), "bots": (65, 33, "s"), "decor": (80, 33, "s")},
+            2: {"contracts": (6, 3, "n"), "hidden": (19, 3, "n"), "haulers": (32, 3, "n"), "law": (45, 3, "n")},
+        },
+        "stores": {},
+        "raised": {0: [(3, 9, 70, 9), (3, 21, 70, 25), (3, 47, 70, 10)], 1: [(1, 1, 92, 11), (1, 13, 92, 17), (3, 31, 88, 9)], 2: [(5, 1, 52, 10), (5, 12, 31, 27)]},
+        "spots": {0: [("showfloor", 4, 32, 68, 14), ("service", 41, 48, 32, 9)], 1: [("market", 30, 13, 60, 17)], 2: [("trade", 6, 12, 29, 27)]},
+        "plots": {},
+        "court": (2, 46, 25), "square": (1, 3, 14, 24, 14),
+        "lifts": [(12, 13), (25, 13), (38, 13), (51, 13), (64, 13)],
+    },
 }
+KINDS = ["hangar", "exchange", "shops", "food", "sales"]
 
 
 def curve(a, mids, b, da, db):
@@ -185,8 +253,12 @@ def plan(name):
                 continue
             # neon where the shops and the food are, plain homes toward the docks
             north = 1.0 - r / H
-            pool = NEON if rng.random() < 0.3 + north * 0.55 else HOUSES
+            low, more = lay.get("neon", (0.3, 0.55))
+            pool = NEON if rng.random() < low + north * more else HOUSES
             for kind, w, h in rng.sample(pool, len(pool)) + HOUSES[-4:]:
+                # nothing tall just south of an area: it would hide its floor
+                if kind < 0 and "court" in lay and area[max(0, r + h - 15):r, c:c + w].any():
+                    continue
                 if r + h <= H and c + w <= W and not used[r:r + h, c:c + w].any():
                     used[r:r + h, c:c + w] = True
                     g[r:r + h, c:c + w] = "B"
@@ -201,8 +273,9 @@ def plan(name):
         for x, y, w, h in lay["raised"][i]:
             g[ay + y:ay + y + h, ax + x:ax + x + w] = "abcde"[i]
         for z, (x, y, side) in lay["shops"].get(i, {}).items():
-            shops[z] = [ax + x, ay + y, side]
-            if x < 0 or x + SW > aw or y + SD > ah:
+            w, h = (10 if z in lay["big"] else 8, 6) if "big" in lay else (SW, SD)
+            shops[z] = [ax + x, ay + y, side] + ([w, h] if "big" in lay else [])
+            if x < 0 or x + w > aw or y + h > ah:
                 raise SystemExit("%s: %s leaves its area" % (name, z))
         for z, (x, y, w, h) in lay["stores"].get(i, {}).items():
             stores[z] = [ax + x, ay + y, w, h]
@@ -217,7 +290,17 @@ def plan(name):
         g[edge] = "P"
     hx, hy = lay["areas"][0][:2]
     side = [s[3] for s in lay["stops"]]
-    return {"size": [W, H], "at": [round(x0, 1), round(y0, 1)], "loop": round(L, 2),
+    extra = {"body": lay["body"], "kinds": lay.get("kinds", KINDS), "names": lay.get("names", []), "look": lay.get("look", "neon"), "seed": lay.get("seed", 7)}
+    if "court" in lay:
+        i, x, y = lay["court"]
+        ax, ay = lay["areas"][i][:2]
+        extra.update(court=[ax + x, ay + y], paths=[])
+    if "square" in lay:
+        i, x, y, w, h = lay["square"]
+        ax, ay = lay["areas"][i][:2]
+        # a festival hangs its strings south of the "tower"
+        extra.update(squares=[[ax + x, ay + y, w, h, i]], tower=[ax + x + w / 2, ay + y + h / 2 - 7.5], trams=[])
+    return {**extra, "size": [W, H], "at": [round(x0, 1), round(y0, 1)], "loop": round(L, 2),
             "line": [[round(float(a), 2), round(float(b), 2)] for a, b in line],
             "stops": [[round(float(s), 2), q[0], q[1], side[i]] for i, (s, q) in enumerate(zip(stops, lay["stops"]))],
             "areas": [list(a) for a in lay["areas"]], "lifts": [[hx + a, hy + b] for a, b in lay["lifts"]],
@@ -228,7 +311,7 @@ def plan(name):
 
 HEAD = '''extends RefCounted
 ## Written by art/voxel/pipeline/tube_plans.py: don't edit by hand.
-## A station whose five areas are joined by a tube. What the letters and lists
+## The stations whose areas are joined by a tube. What the letters and lists
 ## mean is in that script's docstring.
 const K := %.1f                 # world units outside to a floor tile
 const PLANS := {
@@ -244,7 +327,7 @@ def png(name, q, folder):
     dr = ImageDraw.Draw(im)
     for c, r, w, h, k in q["blocks"]:
         dr.rectangle((c * s, r * s, (c + w) * s - 1, (r + h) * s - 1), outline=(200, 80, 200) if k < 0 else (80, 90, 120))
-    for z, (c, r, _) in q["shops"].items():
+    for z, (c, r, *_) in q["shops"].items():
         dr.rectangle((c * s, r * s, (c + SW) * s - 1, (r + SD) * s - 1), fill=(230, 160, 90), outline=(0, 0, 0))
         dr.text((c * s + 2, r * s + 8), z, fill=(0, 0, 0))
     for k, c, r, w, h in q["spots"] + q["sights"] + [[z] + v for z, v in q["stores"].items()]:
