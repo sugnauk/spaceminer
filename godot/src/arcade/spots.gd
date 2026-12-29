@@ -18,7 +18,7 @@ const AT := {
 	"concord_prime": ["pool"], "kepler": [["rock", Vector2(8.5, 5.5)]], "crossroads": [["swarm", Vector2(8.5, 5.5)], "pool", ["darts", Vector2(5, 12.5)]], "free_port": ["pool", "haul"], "anvil": [["hull", Vector2(8.7, 3.4)]],
 	"city_gibbet": ["swarm", "pool"], "city_terra": ["rock"], "city_mercato": ["haul"], "city_keelhaven": ["hull"], "city_waymark": ["pool"],
 	"haven": ["pool", "darts"], "ember": [["rock", Vector2(8.5, 5.5)], "darts"], "aurora": ["haul"], "foundry": ["pool", ["hull", Vector2(8.5, 5.5)]], "clan_hold": ["pool"], "narrows": [["swarm", Vector2(8.5, 5.5)], "darts"], "abandoned_works": [["rock", Vector2(8.6, 3.2)], "darts"],
-	"eidolon": ["darts"], "cinder": ["darts"], "pale_reach": ["darts"],
+	"eidolon": ["darts"], "cinder": [["darts", Vector2(6.5, 16.5)]], "pale_reach": ["darts"],
 	"city_boreal": ["pool"], "city_lumen": ["swarm"], "city_sovereign": ["haul"], "city_tollgate": ["hull"], "city_lastshift": ["pool"],
 	"outpost_cryos": ["rock"], "outpost_tradewind": ["haul"],
 	"lair:kitchens": [["pool", Vector2(75.9, 20.7)]], "lair:split": [["pool", Vector2(40.8, 24.4)]], "lair:liner": [["pool", Vector2(91.6, 19.6)]],
