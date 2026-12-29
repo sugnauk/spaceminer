@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.404.0 (2026-12-29)
+
+- Nine giants of space now live somewhere you can find: the Nebula leviathan off Borealis, the Ring eel in the rings of Whiteout, the Storm cloud ray off Quench, the nautilus at the black hole in Eidolon Rift, the Sunwing off Driftbone, the Ship eater off Signal, the Moon drinker off Coldlamp, the Old Ram off Wakefall and the Squatter off Lastshift.
+- Each place gives itself away: cargo lost among giant bones, a black gap in the ice, a storm that has stood still for sixty years, running lights that never answer. People near by call you, and you can hail their boats.
+- Go in with no contract, as early as you dare. Beat one and it is dead for good, and its place changes: convoys cross the bones, the gap fills with ice, a lane opens through the storm, lost ships can be salvaged, the whalers' buoys burn for all of them.
+
 ## v0.403.0 (2026-12-28)
 
 - Three more giants have one home each, to be found and won once. The Hillback lies across a road on Waymark, the Volcano crab sits in a lava lake on Emberlode, never twice in the same place, and the giant stag keeps a meadow on Lattice where the trees are scored far above your head.

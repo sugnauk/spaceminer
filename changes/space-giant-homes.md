@@ -1,4 +1,0 @@
-bump: minor
-- Nine giants of space now live somewhere you can find: the Nebula leviathan off Borealis, the Ring eel in the rings of Whiteout, the Storm cloud ray off Quench, the nautilus at the black hole in Eidolon Rift, the Sunwing off Driftbone, the Ship eater off Signal, the Moon drinker off Coldlamp, the Old Ram off Wakefall and the Squatter off Lastshift.
-- Each place gives itself away: cargo lost among giant bones, a black gap in the ice, a storm that has stood still for sixty years, running lights that never answer. People near by call you, and you can hail their boats.
-- Go in with no contract, as early as you dare. Beat one and it is dead for good, and its place changes: convoys cross the bones, the gap fills with ice, a lane opens through the storm, lost ships can be salvaged, the whalers' buoys burn for all of them.
