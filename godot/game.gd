@@ -888,7 +888,8 @@ func _ready():
 			if S.has(k):
 				ui.notify(str(S[k]), UI.C_GOLD, 20.0)
 				S.erase(k)
-			S.erase("route_cr")
+		S.erase("route_cr")
+		S.erase("company_cr")
 	# title screen at launch (dev flags skip it unless --title is given)
 	var uargs := OS.get_cmdline_user_args()
 	if not smoke and (uargs.is_empty() or "--title" in uargs) and not devmode.arriving() and not (loaded and render_scale.resuming()):

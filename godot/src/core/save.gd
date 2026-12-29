@@ -723,6 +723,7 @@ func refund_company(s: Dictionary):
 		parts.append("Shipyard warships are gone: your own ships, flown by your crew, guard your stations now (Wristlink, Fleet)")
 	if works > 0:
 		parts.append("stations no longer need power" if ships > 0 else "Stations no longer need power")
+	s.company_cr = cr
 	s.company_refund = "%s. You were refunded ₢%s%s." % [", and ".join(parts) if not parts.is_empty() else "Lost warships are paid out", g.fmt(cr), " and the materials" if ships > 0 else ""]
 
 ## Built at a shipyard: not a battery, a wingman, a ship from your bay, hired help or a
