@@ -115,6 +115,9 @@ var ridge_y := 0.0               # world y of the ridge line drawn against the s
 var started := false
 var calm := false                # dev: --surface-calm holds everyone still for review shots
 var modal = null                 # an open shop counter (city_shop.gd), v0.48
+var gaze = null                  # what the camera looks at in your place, at a shooting gallery (a Vector2)
+var gaze_see := 0.0              # and how much of the world it sees then, top to bottom
+var gaze_k := 0.0
 var showcase: Array = []         # capital showroom displays: [{p, model, k}]
 var stands: Array = []           # v0.85: street display stands: [{p, zone, n, item, info, t}]
 var stand_items                  # shop_items.gd for the stands (a city counter's stock)
@@ -444,6 +447,8 @@ func _small_finds():
 	if Spots.AT.has(str(site.get("key", ""))):
 		games = Spots.new(g, str(site.key))
 		games.level = ground_lift
+		games.dry = func(p: Vector2) -> bool: return not water.at(p) and (str(map.kind) == "city" or int(map.surf[Gen.idx(Gen.tile_of(p).x, Gen.tile_of(p).y)]) == Gen.SURF_GROUND)      # nor across a road
+		games.clear = func(r: Rect2) -> bool: return not map.get("flora", []).any(func(e): return r.has_point(e[1]) and Flora.kind_of(Flora.TREES, e[0]) != null)
 		var by: Array = map.lamps.duplicate()
 		var r := RandomNumberGenerator.new()
 		r.seed = hash(games.place)
@@ -1759,10 +1764,12 @@ func _process(dt: float):
 		focus = giant.focus(focus)
 	elif canyon != null and pfly == null:
 		focus = canyon.focus(focus)
-	focus = duel.frame(focus)
+	focus = duel.frame(focus) if gaze == null else gaze
 	cam = cam.lerp(focus, minf(1.0, dt * cam_rate)) if dt > 0.0 else focus
 	duel_zoom = move_toward(duel_zoom, duel.wide(), dt * 0.4) if dt > 0.0 else duel.wide()
-	world.scale = Vector2(zoom, zoom * sy) * (pfly.zoom_k() if pfly != null else 1.0) * (ent.city_zoom(self) if ent != null else 1.0) * (giant.zoom() if giant != null else canyon.zoom() if canyon != null else 1.0) * duel_zoom
+	gaze_k = move_toward(gaze_k, 0.0 if gaze == null else 1.0, dt * 2.0)
+	var nearer := lerpf(1.0, vs.y / maxf(1.0, gaze_see * sy) / zoom, smoothstep(0.0, 1.0, gaze_k)) if gaze_k > 0.0 else 1.0
+	world.scale = Vector2(zoom, zoom * sy) * (pfly.zoom_k() if pfly != null else 1.0) * (ent.city_zoom(self) if ent != null else 1.0) * (giant.zoom() if giant != null else canyon.zoom() if canyon != null else 1.0) * duel_zoom * nearer
 	var half := vs / world.scale * 0.5
 	ridge_y = -(Gen.BASE_H + Gen.MAX_LV * Gen.LEVEL_H) * Gen.VOX * vt
 	var x0 := float(Gen.EDGE) * T + half.x
@@ -2283,7 +2290,7 @@ func update_near():
 	if games != null and not games.near(p).is_empty():
 		var m: Dictionary = games.near(p)
 		near = {"kind": "machine", "m": m, "at": m.p}
-		prompt = g.controls.prompt("interact") + " Play %s" % g.arcade.title(m.kind)
+		prompt = g.controls.prompt("interact") + (" Shoot: %s" if g.arcade.GALLERY.has(m.kind) else " Play %s") % g.arcade.title(m.kind)
 		return
 	if Discs.close_to(record, p):
 		near = {"kind": "record", "at": record.p}
@@ -2375,6 +2382,8 @@ func _everyday_near():
 func player_pose() -> String:
 	var ps := super()
 	var mine: String = everyday.pose(ps) if everyday != null else ""
+	if games != null and games.pose() != "":
+		return games.pose()
 	return ps if mine == "" else mine
 
 func interact():
@@ -2824,7 +2833,7 @@ func draw_room(v):
 		if everyday != null:
 			lift += everyday.up()
 			everyday.draw(v, lift, ord)
-		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, player_look(), feel.your_kick(), acts.spin(), acts.joints(pose))
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, player_look() if games == null or games.look().is_empty() else games.look(), feel.your_kick(), acts.spin(), acts.joints(pose))
 	if not driving() and pfly == null:
 		pair.draw(v)
 		might.draw(v)
