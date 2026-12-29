@@ -91,7 +91,6 @@ func test_leave_seat():
 	ok(ab.leave_lock() == "", "on autopilot you can leave the seat")
 	var e: Dictionary = g.combat.spawn(0, "rust", "fighter", g.S.player + Vector2(120, 0))
 	e.aggro = true
-	g.pilot.st().crew = false
 	ok(ab.threat() and (ab.crewed() or ab.leave_lock() != ""), "with hostiles close and no crew the seat stays taken")
 	g.S.worlds[0].warships = []
 	g.ship.autopilot = false
@@ -152,7 +151,6 @@ func test_attacked_aboard():
 	var ab = g.aboard
 	_space()
 	_fly("nomad")
-	g.pilot.st().crew = false
 	g.S.flag_hp = g.combat.flag_max()
 	ok(ab.leave_seat() and ab.active(), "you get up with nobody about")
 	var e: Dictionary = g.combat.spawn_pirate(0, "gunship", g.S.player + Vector2(850, 0))

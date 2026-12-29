@@ -21,7 +21,8 @@ extends RefCounted
 ##
 ## Any of them will join your crew for a price (ui/captain_ui.gd), unless they
 ## hate you. A crew member with the key "captain" is that captain, and off the
-## timetable for as long as they are yours (hired()).
+## timetable for as long as they are yours (hired()). One who likes you also
+## flies as your wingman (merc.gd join_wing()).
 ##
 ## Store: {met: {number: rec}, pods: [pod], saved, sold}. A rec is {feel, met,
 ## deeds: [[key, play time]], gen, out (back from this play time), ships (lost),
@@ -182,7 +183,7 @@ func now() -> float:
 
 ## Lost their ship, or being held: not on the timetable.
 func out(i: int) -> bool:
-	return float(_peek(i, "out", 0.0)) > now() or not pod_of(i).is_empty() or hired(i)
+	return float(_peek(i, "out", 0.0)) > now() or not pod_of(i).is_empty() or hired(i) or g.merc.in_wing(i)
 
 ## They are one of your crew.
 func hired(i: int) -> bool:
@@ -407,6 +408,8 @@ func whereabouts(i: int) -> String:
 		return "Aboard your ship" if bool(pod_of(i).aboard) else "Adrift in an escape pod"
 	if hired(i):
 		return "In your crew"
+	if g.merc.in_wing(i):
+		return "Flying with you"
 	if out(i):
 		return "Looking for another ship" if last(i) != "sold" else "Not seen since"
 	if feel(i) < FRIEND:
@@ -684,6 +687,7 @@ func robbed(i: int):
 ## combat.gd destroy(): their ship is gone. They get out, nearly always.
 func shot_down(wi: int, s: Dictionary):
 	var i := int(s.captain)
+	g.merc.wing_lost(i)
 	if not pod_of(i).is_empty():
 		return
 	var r := rec(i)

@@ -13,8 +13,6 @@ const SIZE_DMG := {"S": 1.0, "M": 1.7, "L": 2.8, "XL": 4.5}
 const SIZE_RANK := {"S": 0, "M": 1, "L": 2, "XL": 3}
 const TARGET_RANK := {"fighter": 0, "interceptor": 0, "gunship": 1, "corvette": 1, "pdturret": 1, "frigate": 2,
 	"destroyer": 2, "cruiser": 3, "battleship": 3, "carrier": 3, "dreadnought": 3}
-const ROBOT_AIM := 0.8             # rented robot turret pilots hit 80% as well as you
-const CREW_FEE := {"S": 400.0, "M": 800.0, "L": 1600.0, "XL": 3200.0}
 
 var g
 var st: Dictionary = {}          # cached derived statistics
@@ -180,16 +178,6 @@ func gun_dps(sizes: Array, cls: String) -> float:
 		var miss := maxi(0, int(SIZE_RANK.get(sz, 0)) - tr)
 		t += float(SIZE_DMG.get(sz, 1.0)) * maxf(0.35, 1.0 - 0.25 * miss)
 	return t * GUN_DPS * Ups.mult(g.S, int(g.S.hull_id), "guns") * Refit.mult(g.S, int(g.S.hull_id), "guns") * Refit.mult(g.S, int(g.S.hull_id), "rate")
-
-## Rental for the turrets that none of your companion bots crews.
-func crew_fee() -> float:
-	var t := 0.0
-	var free: Array = g.companions.free_turrets() if g.get("companions") != null else guns(true)
-	if g.get("crew") != null:
-		free = free.slice(g.crew.gunners().size())      # your crew take the first ones
-	for sz in free:
-		t += float(CREW_FEE.get(sz, 400.0))
-	return t
 
 func mass_now() -> float:
 	return float(st.mass) + g.total(g.S.cargo) * float(st.cargo_mass)
