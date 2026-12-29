@@ -118,6 +118,16 @@ class Talk extends Card:
 					said = "That's kind of you. To clear skies."
 				rebuild(), float(g.S.credits) < DRINK, "", false)
 
+		action("Fly with me: ₢%s a minute" % g.fmt(g.merc.wing_wage()), func():
+			said = g.merc.wing_refusal(i)
+			var them_: Dictionary = npc()
+			if said == "" and g.merc.join_wing(i):
+				cp.say(i, "Right behind you. The %s is warming up." % str(cp.who(i).ship))
+				if not them_.is_empty():
+					walk_off(room, them_)
+				close()
+				return
+			rebuild(), false, "", false)
 		action("Ask them to join your crew", func():
 			var key := "cap:%d" % i
 			said = cp.refusal(i)

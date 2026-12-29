@@ -724,7 +724,7 @@ func sanitize(s: Dictionary):
 		s.erase("flag_hp")
 	# v0.24 stores: right types inside (stores.migrate fills missing keys)
 	var shapes := {"hold": {"hidden": {}}, "gear": {"rack": [], "fridge": {}, "pouch": {}},
-		"roles": {"squad": [], "offers": {}, "rescues": []}, "pilot": {"sub": {}}}
+		"roles": {"offers": {}, "rescues": []}, "pilot": {"sub": {}}}
 	for sk in shapes:
 		var sec = s.get(sk)
 		if not sec is Dictionary:

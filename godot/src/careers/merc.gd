@@ -12,8 +12,10 @@ extends RefCounted
 ##    Hound) is captured alive for CAPTURE_MULT times the bounty.
 ##  * Conflict zones: the Concord and the Vharr fight over a planet now and
 ##    then. Every Vharr ship you finish off there pays a combat bond.
-##  * Wingmen: hire up to two pilots who fly with you, fight what you fight
-##    and follow you between planets, for a wage every minute.
+##  * Wingmen: up to two captains you know (galaxy/captains.gd) and who like you
+##    fly with you in their own ships: asked face to face (ui/captain_ui.gd),
+##    they fight what you fight and jump with you, for a wage every minute.
+##    Shot down, they are in a pod and don't come back by themselves.
 ## Pirate (a crime in lawful space):
 ##  * Traders cross lawful systems. Interdict one (key 9, close by) to pull it
 ##    out of its run, then disable it with weapons free and fly over to board:
@@ -22,7 +24,7 @@ extends RefCounted
 ##
 ## Every ship here is an ordinary warship from combat.gd with extra flags:
 ## scripted (moved by this module), prey (who raiders go for), trader,
-## convoy, cz (conflict zone side), wing (a hired wingman).
+## convoy, cz (conflict zone side), wing (a captain who flies with you).
 ## State: S.merc (store). Ships live in the world like any warship.
 
 var g
@@ -54,9 +56,10 @@ const CZ_TIME := 600.0
 const TRADER_EVERY := Vector2(90.0, 160.0)
 const INTERDICT_RANGE := 600.0
 const WING_MAX := 2
-const WING_HIRE := 2500.0
+const WING_FEEL := 1               # captains.gd feel() from which they will
+const WING_SPD := 330.0           # a slower ship keeps up with you as if it flew this fast
 const WING_WAGE := 60.0          # per minute each
-const WING_RANK := 1             # the rank these two were set for (wing_hire(), wing_wage())
+const WING_RANK := 1             # the rank that was set for (wing_wage())
 ## v0.38 raid contracts
 const RUNNER_MIN := 4.0
 const HEIST_MIN := 5.0
@@ -543,39 +546,83 @@ func board(o: Dictionary) -> bool:
 
 # ------------------------------------------------------------------ wingmen
 
-func wing_hire() -> float:
-	return g.pay.grown(WING_HIRE, WING_RANK)
-
 func wing_wage() -> float:
 	return g.pay.grown(WING_WAGE, WING_RANK)
 
-func hire_wingman() -> bool:
-	if st().wing.size() >= WING_MAX or float(g.S.credits) < wing_hire():
+func wing() -> Array:
+	return st().wing
+
+## Captain i flies with you?
+func in_wing(i: int) -> bool:
+	return wing().any(func(x): return int(x.get("captain", -1)) == i)
+
+## Why captain i won't fly with you, in their words ("" when they will).
+func wing_refusal(i: int) -> String:
+	var cp = g.captains
+	if cp.refusal(i) != "":
+		return cp.refusal(i)
+	if cp.feel(i) < WING_FEEL:
+		return "I hardly know you. Buy me a drink some time, and then ask."
+	if wing().size() >= WING_MAX:
+		return "You've got %d ships on your wing already. Any more and we'd fly into each other." % WING_MAX
+	return ""
+
+## Captain i flies with you from now on, in their own ship.
+func join_wing(i: int) -> bool:
+	if wing_refusal(i) != "" or g.captains.out(i):
 		return false
-	g.S.credits = float(g.S.credits) - wing_hire()
-	var name: String = NAMES[rng.randi() % NAMES.size()]
-	st().wing.append({"name": name, "cls": "interceptor"})
+	wing().append({"captain": i, "name": str(g.captains.who(i).name)})
+	g.captains.rec(i)
 	_spawn_wing(int(g.S.current))
-	g.notify("%s signs on as your wingman" % name, Color("#8fe07a"))
+	g.notify("%s flies with you, in the %s" % [str(g.captains.who(i).name), str(g.captains.who(i).ship)], Color("#8fe07a"))
 	return true
 
-func dismiss_wingmen():
-	st().wing = []
-	for w in [_w(int(g.S.current))]:
-		for o in w.get("warships", []).duplicate():
-			if o.get("wing", false):
+## They go back to their own round.
+func leave_wing(i: int):
+	if not in_wing(i):
+		return
+	wing_lost(i)
+	for w in g.S.worlds:
+		for o in (w.get("warships", []) as Array).duplicate():
+			if o.get("wing", false) and int(o.get("captain", -1)) == i:
 				w.warships.erase(o)
+	g.captains.skip[i] = int(g.captains.at(i).serial)
+	g.notify("%s goes back to their own route" % str(g.captains.who(i).name), Color("#8fd8ff"))
+
+## captains.gd shot_down(): their ship is gone, so nobody comes back in its place.
+func wing_lost(i: int):
+	st().wing = wing().filter(func(x): return int(x.get("captain", -1)) != i)
+
+## Nameless wingmen of an older save go: how many there were.
+func drop_nameless() -> int:
+	var n := wing().filter(func(x): return not x.has("captain")).size()
+	if n > 0:
+		st().wing = wing().filter(func(x): return x.has("captain"))
+		for w in g.S.worlds:
+			for o in (w.get("warships", []) as Array).duplicate():
+				if o.get("wing", false) and not o.has("captain"):
+					w.warships.erase(o)
+	return n
+
+## The warship class a captain's ship fights as.
+func wing_cls(i: int) -> String:
+	var hull := str(g.captains.who(i).hull)
+	var h: Array = g.db.data.HULLS.filter(func(x): return str(x.key) == hull)
+	return "interceptor" if h.is_empty() or str(h[0].get("cls", "S")) == "S" else "gunship"
 
 func _spawn_wing(wi: int):
 	var w := _w(wi)
-	var have := 0
-	for o in w.get("warships", []):
-		if o.get("wing", false):
-			have += 1
-	for i in range(have, st().wing.size()):
-		var s: Dictionary = g.combat.spawn(wi, "you", str(st().wing[i].cls), (g.S.player as Vector2) + Vector2(-40, 30 * (i * 2 - 1)))
+	for n in range(wing().size()):
+		var i := int(wing()[n].get("captain", -1))
+		if i < 0 or (w.get("warships", []) as Array).any(func(o): return o.get("wing", false) and int(o.get("captain", -1)) == i):
+			continue
+		var s: Dictionary = g.combat.spawn(wi, "you", wing_cls(i), (g.S.player as Vector2) + Vector2(-40, 30 * (n * 2 - 1)))
 		s.wing = true
-		s.wing_name = str(st().wing[i].name)
+		s.captain = i
+		s.wing_name = str(wing()[n].name)
+		s.model = g.captains.model(i)
+		s.sc = g.traffic.scale_of(s.model)
+		s.from = "wing"          # no shipyard builds another (combat.destroy)
 		s.scripted = true
 
 ## Wingmen fly with you and shoot what threatens you.
@@ -583,7 +630,7 @@ func step_wing(w: Dictionary, dt: float):
 	var i := 0
 	for o in w.get("warships", []):
 		if not o.get("wing", false) and not o.has("bay_wing") and not o.has("ally_job"):
-			continue      # hired wingmen, and v0.196 your capital's bay ships (flagship.gd)
+			continue      # captains flying with you, and v0.196 your capital's bay ships (flagship.gd)
 		var t: Dictionary = g.combat.find(w, int(o.tid))
 		if t.is_empty() or t.get("disabled", false) or randf() < dt * 0.5:
 			t = {}
@@ -599,8 +646,13 @@ func step_wing(w: Dictionary, dt: float):
 			if o.p.distance_to(t.p) > g.combat.reach(o) * 0.8:
 				g.combat.fly(o, t.p, dt, 1.2)
 		else:
-			var slot: Vector2 = (g.S.player as Vector2) + Vector2.from_angle(float(g.S.facing) + PI + (0.6 if i == 0 else -0.6)) * 60.0
-			g.combat.fly(o, slot, dt, 1.6)
+			var mine: bool = o.get("wing", false)
+			# off your quarter, clear of both hulls
+			var off: float = maxf(60.0, g.dogfight.my_half().x + g.dogfight.half(o).x + 65.0) if mine else 60.0
+			var slot: Vector2 = (g.S.player as Vector2) + Vector2.from_angle(float(g.S.facing) + PI + (1.0 if mine else 0.6) * (1.0 if i == 0 else -1.0)) * off
+			var there: bool = g.combat.fly(o, slot, dt, 1.6 * maxf(1.0, WING_SPD / float(g.combat.cls(str(o.cls)).spd)) if mine else 1.6)
+			if there and mine:
+				o.a = lerp_angle(float(o.a), float(g.S.facing), minf(1.0, dt * 3.0))
 		i += 1
 
 # ------------------------------------------------------------ raid contracts

@@ -727,7 +727,7 @@ class Trophies extends CharPanels.Base:
 			box.add_child(g.ui.lbl("%s  ·  %s" % [str(tp2.name), str(tp2.desc)], 8, g.ui.C_DIM))
 		box.add_child(g.ui.btn("Done", close))
 
-## The hire hall: crew and your parked vehicles.
+## The hire hall: who lands with you, and your parked vehicles.
 class Hire extends CharPanels.Base:
 	func _init(game, r):
 		super(game, r)
@@ -737,18 +737,20 @@ class Hire extends CharPanels.Base:
 
 	func rebuild():
 		clear()
-		heading("HIRE HALL", "Crew for your dropship missions, and parked vehicles for your wing.")
+		heading("HIRE HALL", "Who lands with you on missions, and parked vehicles for your wing.")
 		var rl = g.get("roles")
 		if rl != null:
-			box.add_child(g.ui.lbl("CREW  (%d / %d seats)" % [rl.squad().size(), rl.seats()], 8, accent().lightened(0.4)))
-			for c in rl.squad():
-				box.add_child(g.ui.lbl(str(c.name), 8, g.ui.C_TEXT))
-			var lock: String = rl.hire_lock()
-			if lock == "Dock at a station to hire crew":
-				lock = ""
-			box.add_child(g.ui.btn("Hire crew: ₢%s" % g.fmt(rl.squad_fee()) if lock == "" else lock, func():
-				_hire_crew()
-				rebuild(), lock != ""))
+			box.add_child(g.ui.lbl("LANDING WITH YOU  (%d / %d seats)" % [rl.squad().size(), rl.seats()], 8, accent().lightened(0.4)))
+			if rl.seats() <= 0:
+				box.add_child(g.ui.lbl("This ship has no crew bay. A Harrow or a Cataphract has.", 8, g.ui.C_DIM))
+			else:
+				for x in g.crew.aboard():
+					var c: Dictionary = x
+					box.add_child(g.ui.btn("%s  ·  %s" % [str(c.name), "stays on the ship" if c.get("stay", false) else ("hurt" if float(c.hurt) > 0.0 else ("lands with you" if rl.squad().any(func(q): return is_same(q, c)) else "no seat left"))], func():
+						rl.keep_aboard(c, not c.get("stay", false))
+						rebuild()))
+				if g.crew.aboard().is_empty():
+					box.add_child(g.ui.lbl("Nobody aboard. People at any station can be asked to join your crew.", 8, g.ui.C_DIM))
 		box.add_child(HSeparator.new())
 		var counts: Dictionary = g.fleet.parked_counts()
 		box.add_child(g.ui.lbl("PARKED AT YOUR BASE  (wing %d / %d)" % [g.fleet.wing().size(), g.fleet.wing_size()], 8, accent().lightened(0.4)))
@@ -766,17 +768,6 @@ class Hire extends CharPanels.Base:
 				g.fleet.send_wing_home()
 				rebuild()))
 		box.add_child(g.ui.btn("Done", close))
-
-	## Your hire hall counts as a station for signing on crew.
-	func _hire_crew():
-		var rl = g.roles
-		if rl.seats() <= 0 or rl.squad().size() >= rl.seats() or float(g.S.credits) < rl.squad_fee():
-			return
-		var keep: Vector2 = g.S.player
-		if not g.fuel.at_station():
-			g.S.player = Vector2.ZERO
-		rl.hire()
-		g.S.player = keep
 
 ## The firing range: into the course, or the opening's loading dock again.
 class RangeDesk extends CharPanels.Base:

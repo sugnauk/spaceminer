@@ -17,7 +17,7 @@ extends Node2D
 ## lunge the last few metres. v0.47 adds shield heavies, snipers and combat
 ## drones (ROLES), grenades (C) and melee strikes (V); guards and the Rust
 ## clan throw grenades of their own to flush you out of cover.
-## Hired crew from a dropship (src/careers/roles.gd) fight beside you: they
+## Your crew off a dropship (src/careers/roles.gd squad()) fight beside you: they
 ## follow you, take cover near you and shoot what they can see. Guards shoot
 ## at them too; a downed crew member can be revived with E.
 ## Mounted by g.scenes ("derelict" mode, see src/onfoot/ground.gd) and freed on exit.
@@ -276,7 +276,7 @@ const HOSTAGE_NAMES := ["Pell Arno", "Dessa Wynn", "Corin Tal", "Mags Oduya", "L
 const VIP_HP := 90.0
 const FLEE_SPEED := 0.62        # times your walking speed: you can always catch them
 var fauna = null                  # animals: a planet's (planets/wildlife.gd) or a den's (site_beasts.gd)
-var allies: Array = []          # hired crew: {name, p, hp, max_hp, face, walk, moving, cool, to, down, slot}
+var allies: Array = []          # your crew and others on your side: {name, p, hp, max_hp, face, walk, moving, cool, to, down, slot}
 var exit_p := Vector2.ZERO
 var player := {"p": Vector2.ZERO, "face": 0.0, "walk": 0.0, "moving": false, "hp": 100.0, "shield": 0.0,
 	"since_hit": 99.0, "roll": 0.0, "roll_cd": 0.0, "roll_dir": Vector2.ZERO, "cool": 0.0, "reload": 0.0, "ammo": 0, "aim": false, "stance": false, "stick_aim": false}
@@ -914,18 +914,15 @@ func people_and_goods():
 		_:
 			objective = {"kind": "clear", "p": gp, "done": false, "taken": false}
 
-## Hired crew who came with you on a dropship start by the airlock.
+## Your crew who came with you on a dropship start by the airlock.
 func spawn_allies():
 	if g.get("roles") == null:
 		return
 	SiteFinale.spawn_marines(self)
 	var i := 0
-	for c in g.roles.boarding():
+	for c in g.roles.squad(mission):
 		var p := exit_p + Vector2(-30.0 + 20.0 * i, T * 1.6)
-		if blocked(p, 6.0):
-			p = player.p
-		allies.append({"name": str(c.name), "p": p, "hp": g.roles.SQUAD_HP, "max_hp": g.roles.SQUAD_HP, "face": -PI * 0.5, "walk": 0.0,
-			"moving": false, "cool": rng.randf_range(0.2, 0.8), "to": p, "down": false, "slot": i, "folk": Folk.armed("pilot", hash(str(c.name)))})
+		allies.append(g.bonds.ally(c, player.p if blocked(p, 6.0) else p, i).merged({"squad": true}))
 		i += 1
 	for c in g.bonds.along(mission):             # somebody of your own crew: it's their mission
 		var at := clear_spot(player.p + Vector2(-26.0, 10.0))
@@ -2006,7 +2003,7 @@ func die():
 	var bx: Dictionary = g.loadout.make_box(body_key(), at, int(mission.get("wi", -1)), player.p)
 	var lost: Array = bx.items               # what you had on you waits here a while (careers/losses.gd)
 	if g.get("roles") != null:
-		g.roles.squad_back(downed(true), true)
+		g.roles.squad_back(allies, true)
 		g.roles.set_injury(0.0)
 	if ship_mode:
 		finish_ship(true)
@@ -2294,7 +2291,7 @@ func maybe_foe_nade(e: Dictionary, tp: Vector2):
 	tactics.shout(e, "nade")
 	throw_nade(e.p, tp + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 26.0), false)
 
-# ------------------------------------------------------------- hired crew
+# ------------------------------------------------------------ your side
 
 func hurt_ally(a: Dictionary, dmg: float, from: Vector2):
 	if a.has("decoy"):
@@ -2318,13 +2315,8 @@ func revive(a: Dictionary):
 		g.roles.st().revives = int(g.roles.st().revives) + 1
 	g.notify("%s is back on their feet" % str(a.name), Color("#8fe07a"))
 
-## hired: only your own crew, not the marines of a boarding party.
-func downed(hired := false) -> int:
-	var n := 0
-	for a in allies:
-		if a.down and not (hired and (a.get("marine", false) or a.has("mate"))):
-			n += 1
-	return n
+func downed() -> int:
+	return allies.filter(func(a): return a.down).size()
 
 ## The closest living guard a crew member at p can see and reach.
 func ally_target(p: Vector2) -> Dictionary:
@@ -2445,7 +2437,7 @@ func turn(face: float, to: float, dt: float, rate := 10.0) -> float:
 	var dd := angle_difference(face, to)
 	return face + clampf(dd * minf(1.0, dt * rate), -12.0 * dt, 12.0 * dt)
 
-## Bodies don't overlap: enemies, your hired crew and the crewman you came
+## Bodies don't overlap: enemies, your crew and the crewman you came
 ## to rescue shuffle apart, and you push any of them aside as you walk.
 func bump_bodies():
 	var bodies: Array = []
@@ -4032,7 +4024,7 @@ func leave():
 		g.notify("%d tagged crate%s left behind" % [left, "" if left == 1 else "s"], Color("#ff8a4a"))
 	var note := ""
 	if g.get("roles") != null:
-		g.roles.squad_back(downed(true), objective.done)
+		g.roles.squad_back(allies, objective.done)
 		g.roles.set_injury(g.personal.max_hp() - float(player.hp))
 	if ship_mode:
 		finish_ship(false)

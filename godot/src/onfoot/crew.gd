@@ -14,7 +14,8 @@ extends RefCounted
 ##
 ## What for: each has a job (crew_gen.gd JOBS), done while they are aboard.
 ## A co-pilot, an engineer and a medic work through companions.gd as_bot() and
-## roles.gd, gunners through pilot.turret_crew(); the cook and the medic help
+## roles.gd; gunners, and whoever else has free hands, take the turrets no bot
+## has (hands(), pilot.turret_crew()); the cook and the medic help
 ## you on foot (perk()), the navigator saves drive fuel (fuel_k()) and the
 ## quartermaster sells dearer (sale()).
 ##
@@ -144,9 +145,14 @@ func as_bot(job: String) -> Dictionary:
 	var c := at({"copilot": "pilot"}.get(job, job))
 	return {} if c.is_empty() else {"id": -100 - int(c.id), "name": str(c.name), "chips": g.bonds.stars(c) - 1, "kind": "", "mate": true}
 
-## Everyone who can take a turret: [{id, name, aim}].
+## The gunners aboard: [{id, name, aim}].
 func gunners() -> Array:
 	return aboard().filter(func(c): return str(c.job) == "gunner").map(func(c): return {"id": int(c.id), "name": str(c.name), "aim": 0.5 + 0.12 * g.bonds.stars(c)})
+
+## Everyone who takes a turret: gunners first, then those with nothing to do in
+## a fight, who aim worse. The co-pilot and the engineer have their own post.
+func hands() -> Array:
+	return gunners() + aboard().filter(func(c): return not str(c.job) in ["gunner", "pilot", "engineer"]).map(func(c): return {"id": int(c.id), "name": str(c.name), "aim": 0.35 + 0.05 * g.bonds.stars(c)})
 
 func perk(stat: String) -> float:
 	match stat:
