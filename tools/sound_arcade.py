@@ -2,7 +2,7 @@
 """The sounds of the old machines (godot/src/arcade/): short tones out of a
 small speaker in a wooden box, so soft square waves with the top rolled off.
 
-    python3 tools/sound_arcade.py [OUT_DIR]     (default: the game's own sounds)
+    python3 tools/sound_arcade.py [OUT_DIR [names...]]     (default: the game's own sounds)
 """
 import os
 import subprocess
@@ -115,14 +115,51 @@ PLAIN = {
     "sg_tin": lambda: knock([(1870, 1, 1), (2790, 0.7, 0.8), (4310, 0.45, 0.6), (930, 0.3, 1.3)], 0.5, 0.075, 0.5),
     "sg_can": lambda: seq((0, knock([(1240, 1, 1), (2210, 0.7, 0.7), (3370, 0.4, 0.5), (610, 0.5, 1.2)], 0.24, 0.026, 0.7), 0.8), (0.09, knock([(1390, 1, 1), (2480, 0.6, 0.7)], 0.12, 0.014, 0.4), 0.25)),
     "sg_load": lambda: seq((0, knock([(820, 1, 1), (2300, 0.6, 0.6)], 0.09, 0.01, 0.6), 0.5), (0.13, knock([(520, 1, 1.2), (1500, 0.7, 0.7)], 0.13, 0.014, 0.8), 0.8)),
+    # drone races: four small rotors (rd_hum goes round without a seam), gates, rings, knocks
+    "rd_hum": lambda: hum(),
+    "rd_gate": lambda: seq((0, soft(880, 0.16, 0.05), 0.6), (0.05, soft(1320, 0.22, 0.07), 0.5)),
+    "rd_clean": lambda: seq((0, soft(1047, 0.16, 0.05), 0.55), (0.05, soft(1568, 0.2, 0.06), 0.5), (0.1, soft(2093, 0.3, 0.1), 0.45)),
+    "rd_ring": lambda: seq(*[(i * 0.05, soft(f, 0.3, 0.1), 0.45) for i, f in enumerate((784, 1175, 1568, 2349))]),
+    "rd_miss": lambda: seq((0, soft(330, 0.2, 0.08), 0.7), (0.11, soft(247, 0.3, 0.1), 0.7)),
+    "rd_count": lambda: soft(660, 0.22, 0.08),
+    "rd_go": lambda: seq((0, soft(1320, 0.6, 0.22), 0.6), (0, soft(1980, 0.5, 0.16), 0.3)),
+    "rd_bump": lambda: seq((0, knock([(310, 1, 1), (740, 0.6, 0.7), (1650, 0.4, 0.4)], 0.2, 0.022, 0.9), 0.9), (0.03, rush(0.14, 500, 2600), 0.3)),
+    "rd_boost": lambda: rush(0.7, 500, 3000) * np.linspace(1.0, 0.5, int(SR * 0.7)),
 }
+
+
+def soft(f, d, tau):
+    """A clear small chime."""
+    t = np.arange(int(SR * d)) / SR
+    x = (np.sin(2 * np.pi * f * t) + 0.25 * np.sin(4 * np.pi * f * t) * np.exp(-t / tau)) * np.exp(-t / tau)
+    x[:90] *= np.linspace(0, 1, 90)
+    x[-400:] *= np.linspace(1, 0, 400)
+    return x / np.max(np.abs(x))
+
+
+def hum(d=2.0):
+    """Four rotors a little out of step, each a low note with the air they beat. Whole
+    turns fit in it, so the end runs into the start."""
+    t = np.arange(int(SR * d)) / SR
+    x = np.zeros(len(t))
+    for i, f in enumerate((146.0, 148.5, 151.0, 144.5)):
+        for h, k in ((1, 1.0), (2, 0.55), (3, 0.3), (4, 0.12)):
+            x += k * np.sin(2 * np.pi * f * h * t + i * 1.7 + h)
+    n = np.fft.rfft(np.random.default_rng(5).uniform(-1, 1, len(t)))
+    fr = np.fft.rfftfreq(len(t), 1 / SR)
+    air = np.fft.irfft(n * np.exp(-((fr - 900) / 700) ** 2), len(t))
+    x += 1.6 * air / np.std(air) * (1 + 0.35 * np.sin(2 * np.pi * 73 * t))
+    return x / np.max(np.abs(x))
 
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else OUT
+    only = sys.argv[2:]              # names, for a few of them
     todo = {"ar_" + n: box(make()) for n, make in SOUNDS.items()}
     todo.update({n: make() / 1.05 for n, make in PLAIN.items()})
     for n, x in todo.items():
+        if only and n not in only:
+            continue
         x = (x * 0.5 * 32767).astype("<i2")
         with tempfile.NamedTemporaryFile(suffix=".wav") as f:
             with wave.open(f.name, "wb") as w:

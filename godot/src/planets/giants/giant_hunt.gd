@@ -425,7 +425,27 @@ func rockfall(at: Vector2):
 
 ## Grass goes flat where it treads.
 func trample(p: Vector2, r: float):
-	sc.flora.trample(p, r, plain or woody)
+	if sc.meadow != null:
+		sc.meadow.press(p, p, r * 1.15, 0.95)
+	if _wild(p, r * 1.15):
+		sc.flora.trample(p, r, plain or woody)
+
+## Can what flora.gd grows be within r of p? On most fields it only stands round them.
+func _wild(p: Vector2, r: float) -> bool:
+	return plain or woody or not field.grow(-r).has_point(p)
+
+## Its weight left a mark in the ground (sand_bed.gd leave()): what grew there lies flat, or is
+## broken, and a wave through the ground bends what it passes. The stag calls its own.
+func trod(kind: int, p: Vector2, half: Vector2, a: float, up: float, grow: float):
+	if flowery:
+		return
+	if kind == SandBed.WAVE:
+		if own != "" and up >= 5.0:                   # elsewhere burst_turf() has the wind
+			gale(p, maxf(half.x, half.y) * grow, 0.6)
+		return
+	var r := minf(half.x, half.y) * 1.05
+	var d := Vector2.from_angle(a if half.x >= half.y else a + PI * 0.5) * absf(half.x - half.y)
+	flatten(p - d, p + d, r, 0.9)
 
 ## Trees in its way go down in front of it.
 func fell(p: Vector2, r: float, dir: Vector2):
@@ -453,7 +473,8 @@ func burst_turf(p: Vector2, n: int, force := 1.0):
 func flatten(a: Vector2, b: Vector2, r: float, hard: float, way := Vector2.ZERO):
 	if sc.meadow != null:
 		sc.meadow.press(a, b, r, hard, way)
-	sc.flora.lay(a, b, r, hard, way)
+	if _wild(a, r) or _wild(b, r):
+		sc.flora.lay(a, b, r, hard, way)
 
 func gale(p: Vector2, r: float, hard: float):
 	if sc.meadow != null:

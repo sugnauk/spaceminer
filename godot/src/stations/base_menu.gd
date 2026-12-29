@@ -19,7 +19,7 @@ const ROWS := {
 		["paint", "Paint bay", "Repaint your ship"], ["craft", "Crafting bench", "Ship mods, parts and missiles"]],
 	"YOU": [["armoury", "Armoury", "Guns and suits you keep here"], ["suitbench", "Armour bench", "Raise armour to Mk III"],
 		["mirror", "Wardrobe", "Change how you look"], ["galley", "Kitchen", "Cook a meal"], ["hydro", "Garden", "Pick food packs"],
-		["bunk", "Bed", "Sleep to heal; you wake here"], ["range", "Firing range", "Training and target practice"], ["tank", "Fish tank", "Feed, stock and restyle it"],
+		["bunk", "Bed", "Sleep to heal; you wake here"], ["range", "Firing range", "Training and target practice"], ["telescope", "Telescope", "Look at the worlds near your base"],
 		["records", "Record player", "Choose what plays at home"],
 		["cards", "Games table", "Play Broadside, the card game of two fleets"],
 		["curator", "Museum", "The curator: digs, the collection and the till"]],
