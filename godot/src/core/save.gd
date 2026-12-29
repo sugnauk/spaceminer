@@ -611,11 +611,63 @@ func migrate(s: Dictionary) -> Dictionary:
 	s.version = VERSION
 	return s
 
+## The company freighter routes were cut: an older save gets back what its
+## freighters and the Mercenary charter cost, once (S.route_refund is the
+## note game.gd shows).
+const FREIGHTER_PRICE := [2500.0, 1.18]     # g.price() of the nth freighter
+const FREIGHTER_MATS := {32: 10, 34: 6}
+const CHARTER := {"bought": 8000.0, "reversed": 2600.0}
+
+func refund_routes(s: Dictionary):
+	var cr := 0.0
+	var parts: Array = []
+	var t = s.get("trade")
+	if t is Dictionary:
+		var n := int(t.get("bought", 0))
+		for i in range(n):
+			cr += g.price(FREIGHTER_PRICE[0], FREIGHTER_PRICE[1], i)
+		for k in FREIGHTER_MATS:
+			s.stock[k] = int(s.stock[k]) + int(FREIGHTER_MATS[k]) * n
+		if n > 0:
+			parts.append("your %d freighter%s" % [n, "" if n == 1 else "s"])
+		s.erase("trade")
+	var ft = s.get("ftech")
+	if ft is Dictionary and ft.get("owned", {}).has("rust_mercs"):
+		var how := str(ft.get("src", {}).get("rust_mercs", ""))
+		cr += float(CHARTER.get(how, 0.0))
+		if how == "reversed":
+			var fg: Dictionary = s.get("fgoods", {})
+			fg["rust"] = int(fg.get("rust", 0)) + 8
+			s.fgoods = fg
+		if CHARTER.has(how):
+			parts.append("the Mercenary charter")
+	if ft is Dictionary:
+		for k in ["owned", "active", "frag", "src"]:
+			if ft.get(k) is Dictionary:
+				ft[k].erase("rust_mercs")
+	# a convoy of yours still on its way goes with its route
+	var mc = s.get("merc")
+	if mc is Dictionary and mc.get("jobs") is Array:
+		var gone := {}
+		for j in mc.jobs.duplicate():
+			if j.has("route"):
+				gone[int(j.id)] = true
+				mc.jobs.erase(j)
+		for w in s.get("worlds", []):
+			if w.has("warships"):
+				w.warships = w.warships.filter(func(f): return not gone.has(int(f.get("job", -1))))
+	if parts.is_empty():
+		return
+	s.credits = float(s.get("credits", 0.0)) + cr
+	s.route_cr = cr
+	s.route_refund = "Company freighter routes are gone. You were refunded for %s: ₢%s%s." % [" and ".join(parts), g.fmt(cr), " and the materials" if cr > 0.0 else ""]
+
 ## Repair the ship-related fields of any save (run on every load, so it also
 ## covers saves edited by hand or written by a newer build): hull indices in
 ## range and owned, refits keyed by owned hulls with known paints and mods,
 ## insurance a list of owned hulls, and the v0.24 stores the right shape.
 func sanitize(s: Dictionary):
+	refund_routes(s)
 	var n: int = g.db.data.HULLS.size()
 	var owned: Array = []
 	var st: int = g.db.starter
@@ -673,7 +725,7 @@ func sanitize(s: Dictionary):
 		s.erase("flag_hp")
 	# v0.24 stores: right types inside (stores.migrate fills missing keys)
 	var shapes := {"hold": {"hidden": {}}, "gear": {"rack": [], "fridge": {}, "pouch": {}},
-		"roles": {"squad": [], "offers": {}, "rescues": []}, "pilot": {"sub": {}}}
+		"roles": {"offers": {}, "rescues": []}, "pilot": {"sub": {}}}
 	for sk in shapes:
 		var sec = s.get(sk)
 		if not sec is Dictionary:

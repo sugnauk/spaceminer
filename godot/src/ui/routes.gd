@@ -63,7 +63,7 @@ const FEATURES := {
 	"contracts_onfoot": "c_onfoot", "contract_hub": "c_onfoot", "back_room": "c_backroom", "street_prices": "c_trade", "dealers": "c_trade",
 	# Standing
 	"factions": "factions", "reputation": "factions", "diplomacy": "factions",
-	"trade_routes": "factions", "foreign_tech": "factions",
+	"foreign_tech": "factions",
 	"law": "law", "criminal_record": "law", "fines": "law", "prison": "law", "contraband": "law", "bounty_on_you": "law",
 	# Market
 	"guide": "guide", "buyers_guide": "guide", "ships": "ships", "ship_catalogue": "ships",

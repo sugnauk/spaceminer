@@ -253,7 +253,7 @@ func _locals():
 			n.home = Vector2.INF
 
 func _staff():
-	var many: int = room.AREAS.size() if room.has_method("area_of") else 1
+	var many: int = room.areas.size() if room.has_method("area_of") else 1
 	for a in range(many):
 		for i in range(CLEANERS if many == 1 else CLEANERS / 2):
 			_worker("clean", 0, a, i)

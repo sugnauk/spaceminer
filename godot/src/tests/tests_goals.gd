@@ -14,7 +14,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_split, test_material_trade, test_round_trip, test_output_export, test_local_cost, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats, test_ship_marks, test_upgrade_refund, test_sustained,
+	return [test_split, test_material_trade, test_round_trip, test_output_export, test_local_cost, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats, test_ship_marks, test_upgrade_refund, test_sustained, test_mastery,
 		test_goal_plan, test_make_it, test_tiers, test_save_compat, test_only_miners_mine, test_diggers, test_ship_parts, test_parts_leave_hull, test_folding_wings, test_steering_jets]
 
 func run_all():
@@ -437,6 +437,48 @@ func test_upgrade_refund():
 	ok(not s.upgrades.has("laser") and int(s.upgrades.refine) == 0 and int(s.upgrades.droneTech) == 3 and int(s.upgrades.fleetPower) == 2, "drone engineering and fleet power stay")
 	s = g.saver.migrate(s)
 	ok(is_equal_approx(float(s.credits), want), "and only once")
+
+## Ship mastery grows from every career, and each ship has paths that suit it.
+func test_mastery():
+	var pr = g.progress
+	var gain := func(f: Callable) -> float:
+		var was := float(pr.mastery().xp)
+		f.call()
+		return float(pr.mastery().xp) - was
+	var kill: float = gain.call(func(): g.bus.emit_event("ship_destroyed", {"who": "crimson", "cls": "fighter", "by": "you"}))
+	var big: float = gain.call(func(): g.bus.emit_event("ship_destroyed", {"who": "crimson", "cls": "cruiser", "by": "you"}))
+	ok(kill > 0.0 and big > kill, "fighting earns mastery, a cruiser more than a fighter (%.0f, %.0f)" % [kill, big])
+	ok(gain.call(func(): g.bus.emit_event("ship_destroyed", {"who": "crimson", "cls": "fighter", "by": ""})) == 0.0, "somebody else's kill earns none")
+	var short: float = gain.call(func(): g.bus.emit_event("contract", g.merchant._event({"id": 1, "twist": "", "hops": 1}, "done")))
+	var far: float = gain.call(func(): g.bus.emit_event("contract", g.merchant._event({"id": 2, "twist": "", "hops": 4}, "done")))
+	ok(short > 0.0 and far > short, "hauling earns it, more the further you go (%.0f, %.0f)" % [short, far])
+	ok(gain.call(func(): g.bus.emit_event("contract", {"id": "ground:1", "kind": "ground", "state": "done"})) == 0.0, "work on foot is not the ship's")
+	ok(gain.call(func(): g.bus.emit_event("cargo_sold", {"amount": 10, "profit": -50.0})) == 0.0, "goods sold at a loss earn nothing")
+	ok(gain.call(func(): g.bus.emit_event("cargo_sold", {"amount": 10, "profit": 900.0})) > 0.0, "a trade that pays does")
+	ok(gain.call(func(): g.bus.emit_event("scanned", {"by": "you", "charted": 1})) > 0.0, "charting a system earns it")
+	ok(gain.call(func(): g.bus.emit_event("scanned", {"by": "police"})) == 0.0, "being scanned does not")
+	# every ship: two paths or more, mining ones only where there is a mining tool
+	var keys: Array = g.db.data.MASTERY.map(func(p): return p.key)
+	var good := true
+	for h in g.db.data.HULLS:
+		var mines: bool = h.has("dig") or h.guns.any(func(s): return str(s).ends_with("m"))
+		good = good and h.paths.size() >= 2 and h.paths.all(func(k): return k in keys) and h.paths.has("extraction") == mines
+	ok(good, "every ship has paths that suit it")
+	# a save from before: a fighter on the mining path keeps its xp, path and rank
+	g.S.hull_id = 9
+	g.S.mastery["9"] = {"xp": 2600.0, "spec": "hunting"}
+	ok(pr.mastery_level() == 3 and g.ship.spec("hunting") == 2, "an old choice keeps its rank")
+	var plain: float = g.ship.gun_dps(["M"], "fighter")
+	var shield: float = g.pilot.shield_max()
+	pr.choose_spec("extraction")
+	ok(str(pr.mastery().spec) == "hunting", "a path this ship lacks can't be taken")
+	pr.choose_spec("gunnery")
+	ok(str(pr.mastery().spec) == "gunnery" and pr.paths().any(func(p): return p.key == "hunting"), "the old path stays on the list after a change")
+	ok(is_equal_approx(g.ship.gun_dps(["M"], "fighter"), plain * 1.1), "gunnery rank 1: 10% more gun damage")
+	pr.mastery().xp = 10000.0
+	ok(is_equal_approx(g.ship.gun_dps(["M"], "fighter"), plain * 1.2) and is_equal_approx(g.pilot.shield_max(), shield * 1.15), "rank 3: 20% more damage, 15% more shield")
+	pr.choose_spec("hunting")
+	ok(g.ship.spec("hunting") == 3, "and it can be taken back")
 
 ## What a mining tool really holds on your ship, and what it lacks.
 func test_sustained():

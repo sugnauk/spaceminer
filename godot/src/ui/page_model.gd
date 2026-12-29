@@ -51,7 +51,7 @@ const TABLES := {
 		"prospectors": "vx_unit_excavator", "wreckwrights": "vx_ship_limpet", "frontier": "vx_st_home_1", "cinder_hand": "vx_boost_burnrush", "shears": "vx_pirate_grapnel", "evening_set": "vx_ld_piano", "syndicate": "vx_int_black_2x2"},
 	# foreign technology
 	"tech": {"": "vx_find_parts", "vharr_lance": "vx_vharr_shrike", "vharr_regen": "vx_vharr_mantle", "vharr_spawn": "vx_vharr_outpost", "vharr_swarm": "vx_vharr_sliver", "rust_scrap": "vx_junk_plate_b",
-		"rust_salvage": "vx_sh_part_tractor", "rust_jury": "vx_sh_sgun_cannon", "rust_mercs": "vx_rust_raider", "concord_shield": "vx_war_pylon_concord", "concord_focus": "vx_sh_sgun_laser",
+		"rust_salvage": "vx_sh_part_tractor", "rust_jury": "vx_sh_sgun_cannon", "concord_shield": "vx_war_pylon_concord", "concord_focus": "vx_sh_sgun_laser",
 		"concord_harmonic": "vx_sh_part_range", "concord_relic": "vx_sf_relic_spire"},
 	# achievements, by category
 	"feat": {"": "vx_decor_trophy", "Combat": ["vx_war_fighter", "vx_vharr_fighter", "vx_pirate_grapnel"], "Bounties & law": ["vx_police_outrider", "vx_find_tags", "vx_police_bailiff"],

@@ -159,7 +159,7 @@ func site_theme() -> String:
 	return "hulk"
 
 func spawn_allies():
-	pass                           # your hired crew don't follow you inside
+	pass                           # your crew don't follow you inside
 
 func law():
 	return g.law

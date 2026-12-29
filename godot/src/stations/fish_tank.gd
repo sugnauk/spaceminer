@@ -45,7 +45,7 @@ const FISH := {
 ## System key -> its tank. stand: the model it stands on; at: a tile of its own
 ## in place of the one it would find.
 const TANKS := {
-	"kepler": {"fish": {"koi": 2, "minnow": 6}, "plants": "meadow", "piece": "wreck", "back": "open", "air": "column", "water": "#2fb4dc", "sand": "#b89c6c", "stand": "tank", "colour": "#8a5a3a"},
+	"kepler": {"at": Vector2(105.2, 99.0), "fish": {"koi": 2, "minnow": 6}, "plants": "meadow", "piece": "wreck", "back": "open", "air": "column", "water": "#2fb4dc", "sand": "#b89c6c", "stand": "tank", "colour": "#8a5a3a"},
 	"ember": {"fish": {"guppy": 7, "eel": 2}, "plants": "coals", "piece": "vent", "back": "rocks", "air": "off", "water": "#2c5fc0", "sand": "#34343c", "stand": "tank_iron", "colour": "#7e2a2c"},
 	"glacier": {"fish": {"glassfin": 6, "cod": 2}, "plants": "ice", "piece": "none", "back": "ice", "air": "curtain", "water": "#4fb8ea", "sand": "#d0d2d0", "stand": "tank_pale", "colour": "#1e3158"},
 	"aurora": {"fish": {"jelly": 3, "tetra": 6, "ray": 1}, "plants": "lumen", "piece": "none", "back": "stars", "air": "column", "water": "#35d6a0", "sand": "#4c84c4", "stand": "tank_pale", "colour": "#d4d6d4"},

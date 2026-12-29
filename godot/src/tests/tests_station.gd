@@ -25,7 +25,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_slants, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_dressed_shops, test_browse_zoom, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
+	return [test_plans, test_decks, test_slants, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_dressed_shops, test_browse_zoom, test_tube, test_tube_more, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -43,14 +43,14 @@ func _enter(sys_key: String, more := {}):
 	ex._swap(ex.SCENE, o)
 	return ex.node
 
-## Onto the tube at Concord Prime (stations/tube_deck.gd).
-func _tube(more := {}):
+## Onto the tube at Concord Prime, or another station that has one (stations/tube_deck.gd).
+func _tube(more := {}, key := "concord_prime"):
 	var ex = g.exchange
 	if ex.node != null:
 		ex._unmount()
-	var wi: int = g.db.capital_planet(g.db.system_by_key("concord_prime"))
+	var wi: int = g.db.capital_planet(g.db.system_by_key(key))
 	g.S.current = wi
-	var o := {"wi": wi, "label": ex.label(wi).to_upper(), "region": "concord"}
+	var o := {"wi": wi, "label": ex.label(wi).to_upper(), "region": FS.station_key(g, g.db.system_by_key(key))}
 	o.merge(more, true)
 	ex._swap(ex.hall_scene(o), o)
 	return ex.node
@@ -373,7 +373,61 @@ func test_map():
 ## from its platform, and nothing outside it.
 func test_tube():
 	var room = _tube()
-	ok(room.has_method("ride_tube") and room.stops.size() == 5, "Concord Prime has a tube with five stops")
+	_tube_areas(room, "Concord Prime", 5)
+	ok(room.has_hall(), "the hall of big ships opens off the sales stop")
+	room.player.p = room.gate_point()
+	room.update_near()
+	ok(room.near is Dictionary and int(room.near.get("to", 0)) == -2, "through its gate")
+	room = _tube({"zone": "yard", "from_hall": true})
+	ok(room.player.p.distance_to(room.gate_point()) < 60.0 and not room.blocked(room.player.p, 6.0), "and you come back out of the hall by the gate")
+	_off()
+
+## The two built after it: the great market with five stops, a middling one with
+## three, and what their decks had is still there.
+func test_tube_more():
+	var room = _tube({}, "free_port")
+	_tube_areas(room, "Free Port", 5)
+	ok(room.has_hall() and room.house() == "round", "the ship auction is held at the Free Port")
+	room.player.p = room.gate_point()
+	room.update_near()
+	ok(room.near is Dictionary and int(room.near.get("to", 0)) == -2, "through its own doors")
+	room = _tube({"zone": "", "from_auction": true}, "free_port")
+	ok(room.player.p.distance_to(room.gate_point()) < 60.0 and not room.blocked(room.player.p, 6.0), "and you come back out by them")
+	_common(room, "Free Port")
+	room = _tube({}, "kepler")
+	_tube_areas(room, "Kepler", 3)
+	ok(room.sales == -1 and not room.has_hall() and room.tube_dests().all(func(d): return not d.shut), "nothing at Kepler waits for your first ship")
+	ok(room.shelter != null, "the animal shelter has its counter")
+	_common(room, "Kepler")
+	var f: Dictionary = g.area_map.current().floors[-1]
+	ok(f.areas.size() == 3 and str(f.sub).begins_with("Three"), "the map knows its three areas")
+	# taken by another power it gets that one's hull, and the line doesn't fit in it
+	var Tube = load("res://src/stations/tube_deck.gd")
+	var body: String = Tube.Tube.PLANS.kepler.body
+	ok(Tube.plan_of(g, g.S.current) == ("kepler" if g.exchange.shape(g.S.current) == body else ""), "the line is there while its hull is")
+	_off()
+
+func _common(room, what: String):
+	ok(not room.wonders.list.is_empty(), "%s: its landmark stands" % what)
+	ok(room.court.cards_at != Vector2.INF and room.corners.groups.size() >= 2, "%s: people play Broadside (%d tables)" % [what, room.corners.groups.size()])
+	ok(not room.games.list.is_empty(), "%s: the old machines are there" % what)
+	var bad: Array = []
+	for a in range(room.stops.size()):
+		for b in range(room.stops.size()):
+			if a == b:
+				continue
+			room.player.p = room.stops[a].p
+			var secs := 0.0
+			var went: bool = room.ride_tube(b)
+			while room.riding >= 0 and secs < 60.0:
+				room._step_trams(0.1)
+				secs += 0.1
+			if not went or room.area_here() != b or secs < 6.0 or secs > 36.0:
+				bad.append([a, b, went, room.area_here(), secs])
+	ok(bad.is_empty(), "%s: every ride ends where you asked %s" % [what, str(bad)])
+
+func _tube_areas(room, what: String, many: int):
+	ok(room.has_method("ride_tube") and room.stops.size() == many, "%s has a tube with %d stops" % [what, many])
 	var lost: Array = []
 	var out: Array = []
 	for i in range(room.stops.size()):
@@ -392,15 +446,17 @@ func test_tube():
 			for c in room.bank.cars:
 				if not _near(seen, c.front(), 12.0):
 					lost.append("a lift")
-		if i == 1 and not _near(seen, room.rooms.desk, 50.0):
+		if room.plan.kinds[i] == "exchange" and not _near(seen, room.rooms.desk, 50.0):
 			lost.append("the ore market")
-		if i == 4 and not _near(seen, room.gate_point(), 12.0):
+		if room.plan.kinds[i] == "sales" and not _near(seen, room.gate_point(), 12.0):
 			lost.append("the Sales Hall")
 	ok(lost.is_empty(), "every shop, shelf, lift and counter can be walked to from its stop %s" % str(lost))
 	ok(out.is_empty(), "and the only way from one area to the next is the tube %s" % str(out))
 	var homeless := range(Items.ZONES.size()).filter(func(z): return room.zone_open(z) and room.area_of(room.shop_entry(z) / T) < 0)
 	ok(homeless.is_empty(), "every shop is in one of the areas %s" % str(homeless))
-	var per: Array = [0, 0, 0, 0, 0]
+	var per: Array = []
+	per.resize(many)
+	per.fill(0)
 	var stray := 0
 	for n in room.crowd.floors[0]:
 		var a: int = room.area_of(n.p / T)
@@ -408,22 +464,15 @@ func test_tube():
 			stray += 1
 		else:
 			per[a] += 1
-	ok(stray == 0 and per.all(func(n): return n >= 12), "there are people in all five %s" % str(per))
+	ok(stray == 0 and per.all(func(n): return n >= 12), "there are people in all of them %s" % str(per))
 	var gone := {}
 	for pr in room.props[0]:
 		if not room.vox.has_sprite(str(pr[0])):
 			gone[str(pr[0])] = true
 	ok(gone.is_empty(), "everything along the line has a model %s" % str(gone.keys()))
-	ok(room.has_hall(), "the hall of big ships opens off the sales stop")
-	room.player.p = room.gate_point()
-	room.update_near()
-	ok(room.near is Dictionary and int(room.near.get("to", 0)) == -2, "through its gate")
 	room.player.p = room.rooms.desk + Vector2(0, 40)
 	room.update_near()
 	ok(room.near is Dictionary and room.near.has("market"), "ore is sold at the counter on the trade floor")
-	room = _tube({"zone": "yard", "from_hall": true})
-	ok(room.player.p.distance_to(room.gate_point()) < 60.0 and not room.blocked(room.player.p, 6.0), "and you come back out of the hall by the gate")
-	_off()
 
 func test_tube_rides():
 	var room = _tube()

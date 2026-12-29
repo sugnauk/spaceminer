@@ -3,8 +3,6 @@ extends RefCounted
 ## processing chains, assay labs and megastructure construction.
 
 var g
-var needed := {}        # resource index -> true while something consumes it
-var needed_t := 0.0
 var flow := {}          # wi -> {mined, delivered, processed} rolling rates for the overlay
 
 const HUB_STORAGE := 400
@@ -26,22 +24,6 @@ func stock_total() -> int:
 
 func is_made(i: int) -> bool:
 	return str(g.db.res(i).source) == "made"
-
-func refresh_needed():
-	needed = {}
-	for w in g.S.worlds:
-		for b in w.structures:
-			var rec := recipe_of(b)
-			if not rec.is_empty():
-				for k in rec.inp:
-					needed[int(k)] = true
-			elif b.key in ["refinery", "factory"]:
-				for r2 in available_recipes(b.key):
-					for k in r2.inp:
-						needed[int(k)] = true
-	for c in g.S.contracts.active:
-		if int(c.get("res", -1)) >= 0:
-			needed[int(c.res)] = true
 
 ## Delivered ore: money ores are always sold, crafting materials are always
 ## kept (surplus goes to your base's cargo bay when storage is full, overflow()).
@@ -737,7 +719,6 @@ func build(key: String, wi: int) -> bool:
 	g.notify(b.name + " constructed", Color(b.color))
 	g.audio.play("build", pos)
 	g.fx_explosion(pos, 26.0, -1)
-	refresh_needed()
 	g.progress.check_contracts()
 	return true
 
@@ -843,10 +824,6 @@ func power_ratio(wi: int) -> float:
 	return 1.0 if p.y <= 0 else clampf(p.x / p.y, 0.0, 1.0)
 
 func step(dt: float):
-	needed_t -= dt
-	if needed_t <= 0:
-		needed_t = 1.0
-		refresh_needed()
 	var complex := 2.0 if g.mega_done("refinery_complex") else 1.0
 	for wi in range(g.S.worlds.size()):
 		var w: Dictionary = g.S.worlds[wi]

@@ -1,5 +1,5 @@
 extends RefCounted
-## What stands in the five areas of a station with a tube (tube_deck.gd):
+## What stands in the areas of a station with a tube (tube_deck.gd):
 ## the arrivals hall, the ore and trade floor with its cargo yard, the arcade,
 ## the night market and the ships for sale. Where each goes is in the plan
 ## (tube_plans.gd "spots"); it is all built through the room's own add_prop,
@@ -92,7 +92,7 @@ func _lift_hall():
 		for k in [-3.0, 0.0, 3.0]:
 			_watch(cx + s * 21.0 + k, a[1] + 8.2)
 	room._way_sign(_at(cx, a[1] + 6.4))
-	room._way_sign(_at(cx + 7.0, a[1] + 19.6))
+	room._way_sign(_at(cx + (7.0 if a[2] > 80 else 0.0), a[1] + 19.6))
 
 ## Somewhere to wait: seats in rows, tables, green, a screen on the wall.
 func _lounge(r: Rect2):
@@ -213,8 +213,8 @@ func _market(r: Rect2):
 	room.glow(f, 220.0, Color(ICE, 0.3))
 	room.lamp(f)
 	var n := 0
-	for j in range(4):
-		for i in range(9):
+	for j in range(clampi(int((r.size.y - 0.2) / 4.7), 1, 4)):
+		for i in range(mini(9, int((r.size.x - 2.0) / 6.3))):
 			var x := r.position.x + 4.0 + i * 6.3
 			var y := r.position.y + 2.4 + j * 4.7
 			if absf(x - c.x) < 7.4 and absf(y - c.y) < 6.2:
@@ -231,18 +231,20 @@ func _market(r: Rect2):
 						_lit("vx_city_glowtree", x, y, Vector2(26, 20), Color(0.5, 1.0, 0.8), 110.0)
 					else:
 						_lit("vx_cd_booth", x, y, Vector2(64, 50), Color(1.0, 0.5, 0.8), 100.0)
-	for j in range(3):
-		for i in range(7):
+	for j in range(clampi(int(r.size.y / 6.0), 1, 3)):
+		for i in range(mini(7, int(r.size.x / 8.2))):
 			var p := _at(r.position.x + 5.0 + i * 8.2, r.position.y + 4.4 + j * 5.0)
 			room.add_prop("vx_int_dp_festoon", p, room.HALL_SLOT, 0.0, Vector2.ZERO, 60.0, p.y + 40.0)
 
 # -------------------------------------------------------------- sales stop
 
-## Ships and the mining mech at their real size, to walk round.
+## Ships and the mining mech at their real size, to walk round: two rows of
+## three, or one row where there is no room for more.
 func _showfloor(r: Rect2):
 	var c := r.get_center()
-	for i in range(SHOWN.size()):
-		var q := Vector2(c.x + (i % 3 - 1) * 20.0, c.y + (-8.6 if i < 3 else 8.6))
+	var one := r.size.y < 28.0
+	for i in range(int(r.size.x / 20.0) if one else SHOWN.size()):
+		var q := Vector2(r.position.x + r.size.x * (i + 0.5) / int(r.size.x / 20.0), c.y) if one else Vector2(c.x + (i % 3 - 1) * 20.0, c.y + (-8.6 if i < 3 else 8.6))
 		var p := _at(q.x, q.y)
 		var s = room.vox.sprite(SHOWN[i])
 		if s == null:
@@ -259,6 +261,8 @@ func _showfloor(r: Rect2):
 			room.lamp(p + Vector2(x * T, 0))
 			_watch(q.x + x, q.y + 7.2 if i < 3 else q.y - 7.2, -PI * 0.5 if i < 3 else PI * 0.5)
 		_put("vx_int_kiosk_brand", q.x - 7.6, q.y + (6.2 if i < 3 else -5.2), Vector2(20, 12))
+	if one:
+		return
 	var m := _put("vx_sh_turntable", c.x, c.y)
 	room.solids.append(Rect2(m - Vector2(30, 24), Vector2(60, 48)))
 	ships.append(["vx_veh_mech", m, PI * 0.5, 1.0, m.y + 6.0, 12.0])
@@ -274,6 +278,15 @@ func _gate(r: Rect2):
 	gate = p + Vector2(0, 1.7 * T)
 	for s in [-1.0, 1.0]:
 		room.add_spot("lift", gate + Vector2(s * T, 0), -PI * 0.5, 0)
+
+## The doors of the station's ship auction (careers/auctions.gd HOUSES).
+func _house(r: Rect2):
+	if room.house() == "":
+		return
+	room.house_at = _at(r.get_center().x, r.position.y + 0.8)
+	room.bf = 0
+	room.add_house_door(0, room.house_at, room.WALK_Z)
+	room.doorways.append(Rect2(room.house_at - Vector2(48, 8), Vector2(96, 96)))
 
 # ----------------------------------------------------------------- moving
 

@@ -1184,7 +1184,7 @@ func step_player(wi: int, dt: float, trigger: bool):
 	if float(g.S.flag_calm) > 5.0 and flag_hp() < cap and g.damage.spread.crit() <= 0.0:
 		g.S.flag_hp = minf(cap, flag_hp() + flag_max() * 0.05 * dt)
 	var w: Dictionary = g.S.worlds[wi]
-	# crewed turrets (companion bots, rented robot pilots) fire on their own
+	# crewed turrets (companion bots, your crew) fire on their own
 	if g.get("pilot") != null and g.pilot.crewed():
 		var foe: Dictionary = {}
 		var fd := 320.0 * 320.0

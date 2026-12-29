@@ -69,7 +69,6 @@ func run():
 	loop_exchange()
 	loop_combat()
 	loop_colonies()
-	loop_trade()
 	loop_diplomacy()
 	loop_exploration()
 	loop_plans()
@@ -161,27 +160,6 @@ func loop_colonies():
 		co.step(0, 10.0)
 	print("  colonies: founded %s, pop %d" % [ok, int(co.colony(0).get("pop", 0))])
 	record("colonies", b, 10.0)
-
-func loop_trade():
-	setup()
-	var tr = g.trade
-	var b := snap()
-	for i in range(3):
-		tr.buy_freighter()
-	var opened := 0
-	for si in range(3):
-		chart(si, 1)
-	print("  trade: freighters %d, ports %d, lock '%s'" % [tr.idle(), tr.ports().size(), tr.open_lock(0, int(tr.ports()[0].wi), int(tr.ports()[0].k)) if tr.ports().size() > 0 else "no ports"])
-	for p in tr.ports():
-		if opened == 0:
-			var r: Dictionary = tr.open_route(0, int(p.wi), int(p.k))
-			if not r.is_empty():
-				tr.set_freighters(int(r.id), 3)
-				opened += 1
-	for k in range(600 * 10):
-		tr.step(0.1)
-	print("  trade: %d route(s)" % opened)
-	record("trade", b, 10.0)
 
 func loop_diplomacy():
 	setup()

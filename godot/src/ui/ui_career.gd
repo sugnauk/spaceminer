@@ -258,10 +258,8 @@ func build_career(body: VBoxContainer):
 		for c in pl.turret_crew():
 			if str(c.by) == "idle":
 				idle += 1
-		if pl.rented():
-			body.add_child(ui.lbl("Robot pilots are manning your other turrets until you dock", 8, ui.C_CYAN))
-		elif idle > 0:
-			body.add_child(ui.btn("Rent robot turret pilots for %d turret%s: ₢%s (until you next dock)" % [idle, "" if idle == 1 else "s", g.fmt(g.ship.crew_fee())], func(): pl.rent_crew(); ui.refresh(), not g.fuel.at_station(), "Dock at a station to hire turret pilots", 8))
+		if idle > 0:
+			body.add_child(ui.lbl("Nobody at %d turret%s. Bots and crew aboard take them, gunners aim best." % [idle, "" if idle == 1 else "s"], 8, ui.C_DIM))
 	body.add_child(ui.header("Career so far"))
 	var gr := Page.grid(ui, 380.0, 3)
 	for e in RECORDS:
@@ -301,8 +299,8 @@ func build_companions(body: VBoxContainer):
 			var who := "idle"
 			if int(tm[i]) >= 0:
 				who = str(cm.by_id(int(tm[i])).name)
-			elif str(crew[i].by) == "rent":
-				who = "rented"
+			elif str(crew[i].by) == "crew":
+				who = str(crew[i].name)
 			parts.append("%d %s: %s" % [i + 1, str(ts[i]), who])
 		body.add_child(ui.lbl("Turrets  //  " + "   ".join(parts), 8, ui.C_TEXT))
 	else:

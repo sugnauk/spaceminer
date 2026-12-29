@@ -558,7 +558,7 @@ func leave():
 	close_loot()
 	SiteOffer.leaving(self)
 	if g.get("roles") != null:
-		g.roles.squad_back(downed(true), objective.done)
+		g.roles.squad_back(allies, objective.done)
 		g.roles.set_injury(g.personal.max_hp() - float(player.hp))
 	if objective.done:
 		g.ground.complete(" · loot: " + ", ".join(loot_log.slice(0, 4)) if not loot_log.is_empty() else "")

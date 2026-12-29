@@ -9,8 +9,8 @@ extends RefCounted
 ##    (companion_follow.gd draws it).
 ##  * Any bot can be assigned to a turret on the current ship. It crews that
 ##    turret for free, for good, at its own aim: AIM_BASE plus AIM_CHIP per
-##    upgrade chip (CHIP_PRICES). Rented robot pilots (pilot.rent_crew) only
-##    cover the turrets that have no bot.
+##    upgrade chip (CHIP_PRICES). Your crew aboard take
+##    the turrets that have no bot (pilot.turret_crew()).
 ##  * Bots ride in the ship but are never lost with it: they wake up with you
 ##    in the med bay.
 ##
