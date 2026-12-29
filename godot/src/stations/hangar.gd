@@ -1347,7 +1347,7 @@ func update_near():
 		near = m if near == null or m != null and m.has("who") else near
 	if near == null and games != null and not player.seated and not games.near(player.p).is_empty():
 		var m: Dictionary = games.near(player.p)
-		near = {"kind": "play", "p": m.p, "game": m.kind, "place": games.place, "m": m, "label": games.ask(m)}
+		near = {"kind": "play", "p": m.p, "game": m.kind, "place": games.place, "spot": m, "label": games.ask(m)}
 	if not player.seated and g != null and g.get("dropped") != null:
 		var fl: Dictionary = g.dropped.in_reach()
 		if not fl.is_empty():
@@ -1428,8 +1428,8 @@ func interact():
 			modal = CardTable.Board.new(g, self, near.who[0], near.who) if near.has("who") else CardTable.Board.new(g, self)
 			add_child(modal)
 			modal.closed.connect(func(): modal = null)
-		"play" when near.has("m") and near.m.kind == "race":
-			games.open(self, near.m)
+		"play" when near.has("spot"):     # out on the deck: a machine, or a drone course
+			games.open(self, near.spot)
 		"play":
 			modal = g.arcade.screen(str(near.game), str(near.place)) if near.has("place") else g.arcade.at_home(str(near.game))
 			add_child(modal)
