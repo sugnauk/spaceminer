@@ -42,7 +42,7 @@ func _neon():
 	var every := 9.0 * T
 	for i in range(int(room.loop / every)):
 		var s := i * every + 60.0
-		if range(room.AREAS.size()).any(func(k): return absf(wrapf(s - room.stop_at(k), -room.loop * 0.5, room.loop * 0.5)) < 320.0):
+		if range(room.areas.size()).any(func(k): return absf(wrapf(s - room.stop_at(k), -room.loop * 0.5, room.loop * 0.5)) < 320.0):
 			continue
 		for side in [-1.0, 1.0]:
 			var q: Array = room.along(s + side * 50.0, side * 90.0)
@@ -64,6 +64,13 @@ func _berths(r: Rect2, _n: int):
 
 func _dish(r: Rect2, n: int):
 	room.marks.build("dish", r, n, 0.0)
+
+## Old hulls cut up for what is in them.
+func _breakers(r: Rect2, n: int):
+	room.marks.build("breakers", r, n, 0.0)
+
+func _drydock(r: Rect2, n: int):
+	room.marks.build("drydock", r, n, 0.0)
 
 func _garden(r: Rect2, n: int):
 	room.marks.build("garden", r, n, 0.0)

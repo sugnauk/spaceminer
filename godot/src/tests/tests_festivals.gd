@@ -51,8 +51,13 @@ func _enter(wi: int):
 	var ex = g.exchange
 	if ex.node != null:
 		ex._unmount()
-	ex._swap(ex.SCENE, {"wi": wi, "label": ex.label(wi).to_upper(), "region": FS.station_key(g, g.db.system_of(wi))})
+	var o := {"wi": wi, "label": ex.label(wi).to_upper(), "region": FS.station_key(g, g.db.system_of(wi))}
+	ex._swap(ex.hall_scene(o), o)
 	return ex.node
+
+## Where you come to that part of the deck: off your lift, or the train.
+func _from(room, p: Vector2) -> Vector2:
+	return room.stops[room.area_of(room._tiles(p))].p if room.has_method("ride_tube") else room.player.p
 
 func _off():
 	g.exchange._unmount()
@@ -122,7 +127,7 @@ func test_ground():
 			ok(p.near(p.host.p + Vector2(0, 14)) != null and str(p.near(p.host.p + Vector2(0, 14)).fest) == "host", "%s: you can talk to them" % key)
 			var way := AStar2D.new()
 			way = room.crowd.way(0)[0]
-			var a: int = room.crowd.tile_at(0, room.player.p)
+			var a: int = room.crowd.tile_at(0, _from(room, f.c))
 			var stops: Array = [p.host.p + Vector2(0, 16), f.c + Vector2(0, 118)]
 			for q in p.pads:
 				ok(not room.blocked(q.p, 6.0), "%s: nothing stands on the steps" % key)

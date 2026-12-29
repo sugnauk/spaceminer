@@ -1,5 +1,5 @@
 extends "res://src/stations/station_deck.gd"
-## A great station with a tube: five areas far apart inside the station's true
+## A station with a tube: five areas, or three on a middling one, far apart inside the station's true
 ## outline (tube_plans.gd, written by art/voxel/pipeline/tube_plans.py), and a
 ## ring line that joins them. No floor leads from one to the next: you take the
 ## train. Your ship's lift comes up at the first stop, with one for every dock.
@@ -17,14 +17,15 @@ const TubeMap := preload("res://src/stations/tube_map.gd")
 const Stores := preload("res://src/stations/station_stores.gd")
 const Houses := preload("res://src/art/houses.gd")
 
-## In the order of the plan's areas and stops, letters "a" to "e" in its rows.
-const AREAS := [
-	{"name": "Hangar", "long": "Arrivals hall", "sub": "Your ship · every dock", "col": "#ffd98a", "floor": "vx_int_dp_isle", "lane": "vx_int_floor_walk", "paving": "vx_int_floor_plaza"},
-	{"name": "Exchange", "long": "The Exchange", "sub": "Contracts · ore and cargo", "col": "#6fc0ff", "floor": "vx_sd_floor_works", "lane": "vx_int_dp_isle"},
-	{"name": "Shops", "long": "Shopping arcade", "sub": "Clothes · armour · guns · supplies", "col": "#ff8fc0", "floor": "vx_int_dp_isle", "lane": "vx_sd_floor_timber"},
-	{"name": "Food", "long": "Night market", "sub": "Food and drink", "col": "#ffc48a", "floor": "vx_sd_floor_timber", "lane": "vx_sd_floor_tile"},
-	{"name": "Ship sales", "long": "Shipyard floor", "sub": "Ships · fitters · paint", "col": "#6fe0c4", "floor": "vx_sd_floor_steel", "lane": "vx_sd_floor_works"}]
-const SALES := 4                # the ship sales stop: shut until your first ship is finished (first_ship.gd)
+## What an area is, by the plan's "kinds". A station with three stops has a "port": the
+## hangar stop with the ship shops beside it. Names of its own are in the plan's "names".
+const KINDS := {
+	"hangar": {"name": "Hangar", "long": "Arrivals hall", "sub": "Your ship · every dock", "col": "#ffd98a", "floor": "vx_int_dp_isle", "lane": "vx_int_floor_walk", "paving": "vx_int_floor_plaza"},
+	"port": {"name": "Hangar", "long": "Arrivals hall", "sub": "Your ship · shipworks", "col": "#ffd98a", "floor": "vx_sd_floor_steel", "lane": "vx_int_dp_isle", "paving": "vx_int_floor_plaza"},
+	"exchange": {"name": "Exchange", "long": "The Exchange", "sub": "Contracts · ore and cargo", "col": "#6fc0ff", "floor": "vx_sd_floor_works", "lane": "vx_int_dp_isle"},
+	"shops": {"name": "Shops", "long": "Shopping arcade", "sub": "Clothes · armour · guns · supplies", "col": "#ff8fc0", "floor": "vx_int_dp_isle", "lane": "vx_sd_floor_timber"},
+	"food": {"name": "Food", "long": "Night market", "sub": "Food and drink", "col": "#ffc48a", "floor": "vx_sd_floor_timber", "lane": "vx_sd_floor_tile"},
+	"sales": {"name": "Ship sales", "long": "Shipyard floor", "sub": "Ships · fitters · paint", "col": "#6fe0c4", "floor": "vx_sd_floor_steel", "lane": "vx_sd_floor_works"}}
 ## A block of neon beside the line, by the kind in the plan: models, how deep
 ## its foot is (tiles), half its width and its height (world units).
 const TOWERS := {
@@ -43,6 +44,8 @@ const STAND := 7.0              # how long a train waits with its doors open
 const GAP := 6.0                # and how long until the next
 const EXPRESS := 520.0
 
+var areas: Array = []           # what each area is, in the order of the plan's areas and stops, letters "a" to "e" in its rows
+var sales := -1                 # the ship sales stop: shut until your first ship is finished (first_ship.gd)
 var pts := PackedVector2Array() # the line's points (world units), evenly spaced, closed
 var turn := PackedFloat32Array()
 var gap := 1.0                  # between two of them
@@ -60,20 +63,36 @@ var stores                      # the big stores in it (station_stores.gd)
 ## The plan a station has, "" for one without a tube.
 static func plan_of(g_, wi: int) -> String:
 	var key := str(g_.db.systems[g_.db.system_of(wi)].key)
-	return key if Tube.PLANS.has(key) and wi == g_.db.capital_planet(g_.db.system_of(wi)) else ""
+	if not Tube.PLANS.has(key) or wi != g_.db.capital_planet(g_.db.system_of(wi)):
+		return ""
+	# one that changed hands got another hull: the line doesn't fit in it
+	var ex = g_.get("exchange")
+	return key if ex == null or ex.shape(wi) == str(Tube.PLANS[key].body) else ""
+
+static func areas_of(pl: Dictionary) -> Array:
+	var out: Array = []
+	for i in range(pl.kinds.size()):
+		var a: Dictionary = KINDS[pl.kinds[i]].duplicate()
+		if not (pl.names as Array).is_empty():
+			a.merge({"name": pl.names[i][0], "long": pl.names[i][1], "sub": pl.names[i][2]}, true)
+		out.append(a)
+	return out
+
+const COUNT := {3: "Three", 4: "Four", 5: "Five"}
 
 static func letter(i: int) -> String:
 	return "abcde"[i]
 
 static func grid_of(pl: Dictionary, names := true):
 	var gr := Grid.new(int(pl.size[0]), int(pl.size[1]))
-	for i in range(AREAS.size()):
+	var areas_ := areas_of(pl)
+	for i in range(areas_.size()):
 		var a: Array = pl.areas[i]
 		for y in range(int(a[1]), int(a[1]) + int(a[3])):
 			var r := str(pl.rows[y])
 			for x in range(int(a[0]), int(a[0]) + int(a[2])):
 				var up := r[x] == letter(i)
-				gr.put(x, y, WALK_Z if up else 0.0, AREAS[i].floor if up else AREAS[i].get("paving", "vx_int_floor_walk"), letter(i) if names else str(AREAS[i].long))
+				gr.put(x, y, WALK_Z if up else 0.0, areas_[i].floor if up else areas_[i].get("paving", "vx_int_floor_walk"), letter(i) if names else str(areas_[i].long))
 	return gr
 
 ## For the map (area_map.gd), as station_deck.gd's chart.
@@ -82,16 +101,17 @@ static func tube_chart(key: String, dock: int, closed: Array) -> Dictionary:
 	var shops := {}
 	for id in pl.shops:
 		if not closed.has(id):
-			shops[id] = [0, int(pl.shops[id][0]), int(pl.shops[id][1])]
+			shops[id] = [0, int(pl.shops[id][0]), int(pl.shops[id][1])] + pl.shops[id].slice(3)
 	for id in pl.stores:
 		if not closed.has(id):
 			shops[id] = [0] + pl.stores[id]
+	var areas_ := areas_of(pl)
 	var rooms_: Array = []
 	var pois: Array = []
-	for i in range(AREAS.size()):
+	for i in range(areas_.size()):
 		var a: Array = pl.areas[i]
-		rooms_.append({"r": Rect2(a[0], a[1], a[2], a[3]), "name": AREAS[i].long, "sub": AREAS[i].sub})
-		pois.append({"p": stop_point(pl, i), "kind": "service", "name": AREAS[i].name + " stop", "sub": "Tube"})
+		rooms_.append({"r": Rect2(a[0], a[1], a[2], a[3]), "name": areas_[i].long, "sub": areas_[i].sub})
+		pois.append({"p": stop_point(pl, i), "kind": "service", "name": areas_[i].name + " stop", "sub": "Tube"})
 	for i in range(pl.lifts.size()):
 		var poi := {"p": Vector2(pl.lifts[i][0], pl.lifts[i][1] + 1.4), "kind": "exit" if i == dock else "door", "name": str(DOCK_NAMES[i]).capitalize(), "sub": "Lift to your ship" if i == dock else str(DOCK_SUBS[i])}
 		if i == dock:
@@ -100,12 +120,12 @@ static func tube_chart(key: String, dock: int, closed: Array) -> Dictionary:
 		else:
 			poi["minor"] = true
 		pois.append(poi)
-	var areas: Array = range(AREAS.size()).map(func(i): return {"r": rooms_[i].r, "name": AREAS[i].name, "stop": stop_point(pl, i)})
+	var out: Array = range(areas_.size()).map(func(i): return {"r": rooms_[i].r, "name": areas_[i].name, "stop": stop_point(pl, i)})
 	var line := PackedVector2Array()
 	for q in pl.line:
 		line.append(Vector2(q[0], q[1]))
 	line.append(line[0])
-	return {"grid": grid_of(pl, false), "shops": shops, "rooms": rooms_, "pois": pois, "blocks": [], "line": line, "hull": pl.rows, "areas": areas}
+	return {"grid": grid_of(pl, false), "shops": shops, "rooms": rooms_, "pois": pois, "blocks": [], "line": line, "hull": pl.rows, "areas": out}
 
 ## The middle of a stop's platform, in tiles.
 static func stop_point(pl: Dictionary, i: int) -> Vector2:
@@ -119,8 +139,15 @@ func make_plan() -> Dictionary:
 	if shape == "":
 		shape = Tube.PLANS.keys()[0]
 	ZOOM = 2.6
-	plan = Tube.PLANS[shape]
-	lift_hint = "at the Hangar stop: your ship"
+	plan = Tube.PLANS[shape].duplicate()
+	if plan.has("court"):
+		plan.court = Vector2(plan.court[0], plan.court[1])
+	areas = areas_of(plan)
+	sales = plan.kinds.find("sales")
+	lift_hint = "at the %s stop: your ship" % str(areas[0].name)
+	court = Courts.new(self)
+	if plan.has("tower"):
+		tower = Vector2(plan.tower[0], plan.tower[1])
 	for r in plan.rows:
 		row_of.append(r)
 	for q in plan.line:
@@ -131,14 +158,15 @@ func make_plan() -> Dictionary:
 		turn.append((pts[(i + 1) % pts.size()] - pts[posmod(i - 1, pts.size())]).angle())
 	var gr = grid_of(plan)
 	_lanes(gr)
+	court.lay(gr, Wonders.foot(self))
 	var shops := {}
 	for id in plan.shops:
 		if style_open(str(id)):
-			shops[id] = [0, int(plan.shops[id][0]), int(plan.shops[id][1])]
+			shops[id] = [0, int(plan.shops[id][0]), int(plan.shops[id][1])] + plan.shops[id].slice(3)
 	for id in plan.stores:
 		if style_open(str(id)):
 			shops[id] = [0] + plan.stores[id]
-	return {"floors": [{"id": "deck", "name": "CONCOURSE", "lv": 1, "crowd": 220, "sub": "Five areas on the tube", "grid": gr}],
+	return {"floors": [{"id": "deck", "name": "CONCOURSE", "lv": 1, "crowd": 220, "sub": "%s areas on the tube" % COUNT[areas.size()], "grid": gr}],
 		"shops": shops, "lifts": _ways_out(gr), "outside": {}}
 
 func setup(game, o := {}):
@@ -146,7 +174,7 @@ func setup(game, o := {}):
 	o.erase("from_hall")
 	super(game, o)
 	vox.material.set_shader_parameter("livery_from", int(Houses.SLOTS[0]))
-	Houses.paint(vox, "neon", 7)
+	Houses.paint(vox, str(plan.look), int(plan.seed))
 	if hall:                          # out of the hall of big ships, through its gate
 		player.p = gate_point() + Vector2(0, 1.6 * T)
 		player.face = PI * 0.5
@@ -171,7 +199,7 @@ func build_shop(z: int):
 	stores.build(z)
 
 func floor_name(_f: int) -> String:
-	return str(AREAS[maxi(0, area_here())].long).to_upper() if player != null else "ARRIVALS HALL"
+	return str(areas[maxi(0, area_here())].long).to_upper() if player != null else "ARRIVALS HALL"
 
 func make_crowd(seed_: int):
 	return with_day(TubeCrowd.new(self, seed_))
@@ -179,6 +207,14 @@ func make_crowd(seed_: int):
 ## The arrivals hall, then the yard of the Exchange.
 func dock_sites() -> Array:
 	return [area_rect(0).get_center(), area_rect(1).get_center(), area_rect(0).get_center() + Vector2(0, 200)]
+
+## You get to every area, by train.
+func on_foot() -> Dictionary:
+	var out := {}
+	for s in stops:
+		var q := _tiles(s.p)
+		out.merge(FLOORS[0].grid.reach(floori(q.x), floori(q.y)))
+	return out
 
 ## The area a point (in tiles) is in, or -1.
 func area_of(q: Vector2) -> int:
@@ -197,7 +233,7 @@ func area_rect(i: int) -> Rect2:
 
 ## Kerb stone round each raised floor, lanes of another floor across it.
 func _lanes(gr):
-	for i in range(AREAS.size()):
+	for i in range(areas.size()):
 		var a: Array = plan.areas[i]
 		var k := letter(i)
 		for y in range(int(a[1]), int(a[1]) + int(a[3])):
@@ -209,7 +245,7 @@ func _lanes(gr):
 				if Grid.DIRS.any(func(d): return ch(x + d.x, y + d.y) != k):
 					gr.put(x, y, WALK_Z, "vx_int_dp_isle")
 				elif x % 11 < 2 or y % 9 == 4:
-					gr.put(x, y, WALK_Z, AREAS[i].lane)
+					gr.put(x, y, WALK_Z, areas[i].lane)
 
 func _ways_out(_gr) -> Array:
 	var l: Array = plan.lifts[my_dock()]
@@ -226,9 +262,16 @@ func furnish(f: int):
 	marks = Marks.new(self)
 	sights = Sights.new(self)
 	rooms = Rooms.new(self)
+	if plan.has("squares"):
+		if str(opts.get("festival", "")) != "":
+			fest = Festival.new(self, str(opts.festival))
+			fest.claim(0)
+		elif bool(opts.get("cup", false)):
+			cup = CupDeck.new(self)
+			cup.claim(0)
 	_line()
 	_between()
-	for i in range(AREAS.size()):
+	for i in range(areas.size()):
 		_stop(i)
 	rooms.build()
 	sights.build()
@@ -237,11 +280,33 @@ func furnish(f: int):
 			_shell(z)
 	wonders = Wonders.new(self)
 	wonders.build()
+	if fest == null and cup == null:
+		_square()
+	court.furnish()
+	corners = Corners.new(self, court)
 	_fill()
+	if fest != null:
+		fest.build()
+	if cup != null:
+		cup.build()
 	for i in range(4):
 		express.append(loop * (i + 0.35) / 4.0)
 	start_day()
 	doorways.clear()
+
+## The open square of a station that holds festivals and cups: tables and green
+## round the edge of it, on the days there is none.
+func _square():
+	for s in plan.get("squares", []):
+		var r := Rect2(s[0], s[1], s[2], s[3])
+		for x in [r.position.x + 1.5, r.get_center().x - 4.0, r.get_center().x + 4.0, r.end.x - 1.5]:
+			for y in [r.position.y + 1.2, r.end.y - 1.2]:
+				_thing("tree" if x in [r.position.x + 1.5, r.end.x - 1.5] else "bench", at(0, x, y))
+		for i in range(6):
+			_thing("table", at(0, r.position.x + 5.0 + (i % 3) * 7.0, r.position.y + (4.6 if i < 3 else 9.4)))
+		for x in [r.position.x + 6.0, r.end.x - 6.0]:
+			add_prop("vx_int_dp_festoon", at(0, x, r.get_center().y), HALL_SLOT, 0.0, Vector2.ZERO, 60.0, at(0, 0, r.get_center().y).y + 60.0)
+			lamp(at(0, x, r.get_center().y))
 
 ## A point along the line, off to its right, and which way it runs there.
 func along(s: float, off := 0.0) -> Array:
@@ -273,7 +338,7 @@ func _line():
 	var every := loop / roundf(loop / (4.0 * T))
 	for i in range(roundi(loop / every)):
 		var s := i * every
-		if range(AREAS.size()).any(func(k): return absf(wrapf(s - stop_at(k), -loop * 0.5, loop * 0.5)) < 300.0):
+		if range(areas.size()).any(func(k): return absf(wrapf(s - stop_at(k), -loop * 0.5, loop * 0.5)) < 300.0):
 			continue
 		var q := along(s)
 		var side := Vector2.from_angle(float(q[1]) + PI * 0.5)
@@ -287,7 +352,7 @@ func _between():
 			if row_of[y][x] == ":":
 				var k := Vary.cell_hash(x, y, 8) % 23
 				add_static("vx_sm_roof" + str({0: "_v2", 1: "_v3", 2: "_v4", 3: "_v5"}.get(k, "")), at(0, x + 0.5, y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + y * T)
-	var deal := Houses.deal("neon", 7)
+	var deal := Houses.deal(str(plan.look), int(plan.seed))
 	for b in plan.blocks:
 		var kind := int(b[4])
 		var salt := Vary.cell_hash(b[0], b[1], 41)
@@ -327,20 +392,49 @@ func _stop(i: int):
 	for s in [-1.0, 1.0]:
 		var p: Vector2 = q[0] + n * (PLAT_AT + 16.0) + f * s * 150.0
 		lamp(p)
-		glow(p, 80.0, Color(Color(str(AREAS[i].col)), 0.3))
+		glow(p, 80.0, Color(Color(str(areas[i].col)), 0.3))
 		add_prop("vx_sm_stoppost", p, HALL_SLOT, 0.0, Vector2(12, 8))
 		decor("bench", p + f * s * 60.0, ang if absf(sin(ang)) > 0.5 else 0.0, Vector2(20, 10))
 		for k in range(3):
 			add_spot("watch", q[0] + n * (PLAT_AT + 6.0) + f * s * (84.0 + k * 26.0), (-n).angle(), 0)
-	stops.append({"p": q[0] + n * PLAT_AT, "line": 0, "end": i, "f": f, "name": str(AREAS[i].name) + " stop"})
+	stops.append({"p": q[0] + n * PLAT_AT, "line": 0, "end": i, "f": f, "name": str(areas[i].name) + " stop"})
 	if i == 0:
 		var car := Carriage.new("tram", sk("vx_sm_tram_l"), sk("vx_sm_tramdoor"), 5)
 		car.side = float(tr.side)
 		trams.append({"len": loop, "at": stop_at(0), "car": car, "wait": STAND, "sides": [float(tr.side)], "pts": pts, "dock": my_dock()})
 
+## The hull is far off: no slanted walls round these floors.
+func outline() -> Array:
+	return []
+
+const GREEN := {"port": "d", "hangar": "a", "exchange": "a", "shops": "c", "food": "b", "sales": "d"}      # station_deck.gd SCATTER
+
+## Green, seats and stalls on the raised floors between one shop and the next.
+func _scatter():
+	var off: Array = []
+	for z in range(Items.ZONES.size()):
+		if zone_open(z):
+			off.append(shop_rect(z).grow(20.0))
+			off.append(Rect2(shop_front(z) - Vector2(100, 84), Vector2(200, 168)))
+	for s in plan.spots + plan.get("squares", []).map(func(q): return ["", q[0], q[1], q[2], q[3]]):
+		off.append(Rect2(at(0, s[1], s[2]), Vector2(s[3], s[4]) * T).grow(16.0))
+	for i in range(areas.size()):
+		var a: Array = plan.areas[i]
+		var kinds: Array = SCATTER[GREEN[plan.kinds[i]]]
+		for y in range(int(a[1]) + 1, int(a[1]) + int(a[3]) - 1):
+			for x in range(int(a[0]) + 1, int(a[0]) + int(a[2]) - 1):
+				var h := Vary.cell_hash(x, y, 93)
+				var p := at(0, x + 0.5, y + 0.5)
+				if h % 9 != 0 or [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1)].any(func(d): return ch(x + d.x, y + d.y) != letter(i)):
+					continue
+				if not blocked(p, 44.0) and not off.any(func(r): return r.has_point(p)):
+					_thing(str(kinds[(h / 9) % kinds.size()]), p)
+
 ## Light on every floor, and what stands along the walls.
 func _fill():
-	for i in range(AREAS.size()):
+	if plan.has("court"):
+		_scatter()
+	for i in range(areas.size()):
 		var a := area_rect(i)
 		for y in range(int(plan.areas[i][3])):
 			for x in range(int(plan.areas[i][2])):
@@ -367,21 +461,21 @@ func way_to(p: Vector2, what: String) -> Array:
 		return []
 	if a < 0 or b < 0 or a == b:
 		return [p, what]
-	return [stops[a].p, "TUBE: " + str(AREAS[b].name).to_upper()]
+	return [stops[a].p, "TUBE: " + str(areas[b].name).to_upper()]
 
 func way_lines(_p: Vector2) -> Array:
-	var out: Array = [["◎  Tube · every area", true], ["▼  Lift to your ship · Hangar", false]]
-	for i in range(1, AREAS.size()):
-		out.append([str(AREAS[i].name) + ": " + str(AREAS[i].sub).to_lower(), false])
+	var out: Array = [["◎  Tube · every area", true], ["▼  Lift to your ship · " + str(areas[0].name), false]]
+	for i in range(1, areas.size()):
+		out.append([str(areas[i].name) + ": " + str(areas[i].sub).to_lower(), false])
 	return out
 
 func place_name(k: String) -> String:
 	var i := "abcde".find(k)
-	return str(AREAS[i].long) if i >= 0 else k
+	return str(areas[i].long) if i >= 0 else k
 
 func place_line() -> String:
 	if riding >= 0 and not trip.is_empty():
-		return "NEXT STOP · " + str(AREAS[ride_end].name).to_upper()
+		return "NEXT STOP · " + str(areas[ride_end].name).to_upper()
 	return place_name(place).to_upper()
 
 func flyway(_f: int) -> Vector2:
@@ -389,10 +483,10 @@ func flyway(_f: int) -> Vector2:
 
 ## Where the hall of big ships is entered (exchange.gd showroom()).
 func has_hall() -> bool:
-	return g.has_method("sales_hall_enter")
+	return house_at != Vector2.INF or (rooms != null and rooms.gate.x > -1e5 and g.has_method("sales_hall_enter"))
 
 func gate_point() -> Vector2:
-	return rooms.gate if rooms != null else Vector2(-1e6, 0)
+	return house_at + Vector2(0, 1.5 * T) if house_at != Vector2.INF else rooms.gate if rooms != null else Vector2(-1e6, 0)
 
 # -------------------------------------------------------------------- trains
 
@@ -477,16 +571,16 @@ func ride_time(from: int, to: int) -> float:
 	return absf(between(from, to)) / _pace(from, to) + GATHER
 
 func _pace(from: int, to: int) -> float:
-	return ONE_STOP if absi(from - to) in [1, AREAS.size() - 1] else TWO_STOPS
+	return ONE_STOP if absi(from - to) in [1, areas.size() - 1] else TWO_STOPS
 
 ## The stops you can pick, for the map on the platform (tube_map.gd).
 func tube_dests() -> Array:
-	return range(AREAS.size()).map(func(i): return {"to": i, "name": str(AREAS[i].name), "sub": str(AREAS[i].sub), "col": Color(str(AREAS[i].col)), "here": i == here, "time": ride_time(here, i) if i != here else 0.0, "shut": i == SALES and not g.first_ship.complete()})
+	return range(areas.size()).map(func(i): return {"to": i, "name": str(areas[i].name), "sub": str(areas[i].sub), "col": Color(str(areas[i].col)), "here": i == here, "time": ride_time(here, i) if i != here else 0.0, "shut": i == sales and not g.first_ship.complete()})
 
 func ride_tube(to: int) -> bool:
-	if to == SALES and g.first_ship.shut():
+	if to == sales and g.first_ship.shut():
 		return false
-	if riding >= 0 or to < 0 or to >= AREAS.size() or area_here() < 0:
+	if riding >= 0 or to < 0 or to >= areas.size() or area_here() < 0:
 		return false
 	var tr: Dictionary = trams[0]
 	var car: Carriage = tr.car

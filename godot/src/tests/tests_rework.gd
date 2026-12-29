@@ -4852,8 +4852,8 @@ func test_ship_hall():
 		deck_ok = deck_ok and (d.deck as Rect2).size.x > 0.0
 	var sold: int = range(g.db.data.HULLS.size()).filter(func(i): return not g.laurels.earned_only(i) and g.purchases.listed(i)).size()
 	ok(seen.size() == sold and scale_ok and deck_ok, "every ship on sale is there at its real size with a deck (%d of %d)" % [seen.size(), sold])
-	for a in range(room.AREAS.size()):
-		ok(seen.values().has(a), "%s have an area" % room.AREAS[a].name)
+	for a in range(room.areas.size()):
+		ok(seen.values().has(a), "%s have an area" % room.areas[a].name)
 	var outside: Array = room.displays.filter(func(d): return int(d.area) < 0)
 	ok(outside.size() == room.tubes.size() and outside.all(func(d): return room.capital(g.db.hull(int(d.hull)))), "the capital ships are docked outside, a gangway each (%d)" % outside.size())
 	var lap := 0
@@ -4904,7 +4904,7 @@ func test_ship_hall():
 	var listed := 0
 	for gr in groups:
 		listed += gr.hulls.size()
-	ok(listed == sold and groups.size() == room.AREAS.size() + 1, "the desk lists them all by type")
+	ok(listed == sold and groups.size() == room.areas.size() + 1, "the desk lists them all by type")
 	# buying is the same deal as everywhere
 	room.player.p = room.stand_spot(s)
 	room.update_near()
@@ -4913,7 +4913,7 @@ func test_ship_hall():
 	ok(room.modal != null and _press(room.modal, "Buy ·") and g.S.hull_owned.has(int(s.hull)), "and sells you the ship")
 	if room.modal != null:
 		room.modal.close()
-	ok(g.area_map.available() and (g.area_map.current().floors[0].rooms as Array).size() == room.AREAS.size(), "the map shows the areas")
+	ok(g.area_map.available() and (g.area_map.current().floors[0].rooms as Array).size() == room.areas.size(), "the map shows the areas")
 	room.leave()
 	g.S.current = keep_wi
 	g.S.credits = old_cr
