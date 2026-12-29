@@ -110,6 +110,7 @@ const FIELD_WHO := {"wrecker": "the Wreckers", "husk": "Vharr", "bandit": "pirat
 const EVAC_ODDS := 0.3
 const BASE_NIGHT := 0.6          # share of base assaults that go in after dark
 const BASE_DAWN := 0.5           # ... of the others, at first light
+const SHIP_DAWN := 0.35
 const BASE_STORM := 0.25         # ... of all of them, in a storm where the world has any
 const VILLAGES := ["Larkwell", "Tilly's Rest", "Fennel Cross", "Three Kettles", "Candlemere", "Low Harbour", "Osk's Landing", "Second Orchard"]
 const GORGES := ["Rattle Cut", "Saddler's Gorge", "The Narrow Mile", "Fiddler's Pass", "Copperback Cut", "Whistling Gap"]
@@ -560,6 +561,8 @@ func field_offer(si: int, salt: int, force := "", illegal := false) -> Dictionar
 			if r.randf() < BASE_NIGHT:
 				m.night = true
 			_base_hour(m)
+		else:
+			_ship_hour(m)
 	else:
 		m.desc = str(FIELD_DESC[card]) % [place, g.sites.body_name(site), "The company" if illegal else str(FIELD_WHO[foe])]
 	rng = was
@@ -578,6 +581,17 @@ func _base_hour(m: Dictionary):
 		m.storm = true
 	var when := "You land after dark, with half of them asleep." if m.get("night", false) else "You land at first light, as the watch changes." if m.has("dawn") else "You land in the evening, with most of them off duty."
 	m.desc = str(m.desc) + " " + when + (" There's a storm over it: they'll see little, and so will you." if m.has("storm") else "")
+
+## A fallen ship at first light, or in a storm, now and then. Its own dice too.
+func _ship_hour(m: Dictionary):
+	var r := RandomNumberGenerator.new()
+	r.seed = int(m.seed) ^ 0xda78
+	if r.randf() < SHIP_DAWN:
+		m.dawn = true
+		m.desc = str(m.desc) + " You land at first light."
+	if r.randf() < BASE_STORM and Weather.kind_of(g.sites.site(str(m.site_key))) != "":
+		m.storm = true
+		m.desc = str(m.desc) + " There's a storm over it: they'll see little, and so will you."
 
 ## The rooftops and the big places in space have two maps each: which one this
 ## contract gets (not off the last bit of its seed, which mirrors the map).

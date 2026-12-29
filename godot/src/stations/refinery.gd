@@ -23,6 +23,8 @@ extends "res://src/stations/deep_site.gd"
 ##   crucible   turns towards you and pours, every CYCLE seconds you are near
 ##   control    three levers, once each: all the steam, all the valves, the pot
 ##
+## Who sits about and who still works there: works_life.gd.
+##
 ## There is always a way on without any valve: up the west stairs, over the
 ## north pipe, down the east stairs, and back over the catwalk. The valves
 ## make short cuts, and open the far end of each island.
@@ -99,6 +101,9 @@ var crew0 := 0                   # how many held it when you came
 var stage_p := Vector2.ZERO      # for stills
 var stair_x := []
 var trough := {}                 # tiles of the troughs between the terraces
+
+func make_life():
+	return load("res://src/stations/works_life.gd").new(self, int(mission.seed) ^ 0x51f9)
 
 func theme_name() -> String:
 	return "refinery"

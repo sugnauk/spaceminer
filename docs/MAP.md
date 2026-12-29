@@ -645,6 +645,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - site_rides → `scene.rides` (cover that moves: the belts of the loader factory, the ore carts of cave hideouts)
 - site_glass → `scene.glass` (panes on office desks that shatter)
 - field_life (`planets/field_life.gd`) → the same on open ground: camps, bunkers, caves, ore fields and crash sites on planets (clear, bounty, rescue, salvage), looters at the wreck, workers at the ore; stills `life_shot.gd` (`planet:<kind>:<job>`), test group `camps`
+- deep_life (`stations/deep_life.gd`) → the same in the big places in space: `hulk_life.gd` (prison ship: guards off duty, trusties, tied officers, cells), `works_life.gd` (refinery: works crew at the hoppers and valves), `nest_life.gd` (Vharr nest: workers, tenders, a stray); stills `deep_shot.gd` (`nook:<kind>`, `worker`, `cells`), test group `deeplife`
+- fallen_life (`planets/fallen_life.gd`) → the cook, medic, wounded and carrier in both camps at a fallen ship, and the winners back at their fire; stills `big_shot.gd`, test `big.test_ship_people`
 - job_chores (`planets/job_chores.gd`) → what settlers and convoy drivers do before the job starts, the settlement's dog (settle, ride); site_miners (`stations/site_miners.gd`) → the miners of the outpost you hold (defend); stills `field_shot.gd` (chores, dog, wait), `life_shot.gd` (defend)
 - prison_run (the last of the way out of Gravelock, job `icebreak` of that hub: towers, crawlers, your ship) + crawler (an ice crawler you drive, on `mech`)
 

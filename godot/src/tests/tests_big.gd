@@ -3,7 +3,7 @@ extends "res://src/tests/tests_fields.gd"
 ## the board, the ground (big_gen.gd), the Burro's work and each way through.
 
 func suites() -> Array:
-	return [test_big_board, test_big_ground, test_base_ways, test_base_burro, test_base_posts, test_base_wants, test_base_life, test_base_alarm, test_base_people, test_base_dogs, test_ship_ground, test_ship_ways, test_ship_crews, test_ship_wants]
+	return [test_big_board, test_big_ground, test_base_ways, test_base_burro, test_base_posts, test_base_wants, test_base_life, test_base_alarm, test_base_people, test_base_dogs, test_ship_ground, test_ship_ways, test_ship_crews, test_ship_people, test_ship_wants]
 
 func _start(ty: String, sv := "", patch := {}, illegal := false) -> Variant:
 	return super(ty, sv, {"night": null, "dawn": null, "storm": null}.merged(patch, true), illegal)
@@ -278,6 +278,28 @@ func test_ship_crews():
 	ok(j.side == "clan" and j.mad.pirates and not j.mad.clan, "side with one crew and the other is after you")
 	room.hurt_enemy(j.crew.clan[1], 1.0, room.player.p)
 	ok(j.mad.clan and j.side == "", "shoot your own side and you have none")
+
+## Those in the camps who don't shoot (planets/fallen_life.gd).
+func test_ship_people():
+	var room = _start("fallen", "recorder")
+	var j = room.street.job
+	var l = room.life
+	for k in j.CREWS:
+		ok(l.workers.filter(func(a): return str(a.camp) == k).size() == 4, "%s: a cook, a medic, one hurt, one who carries" % k)
+	var cook: Dictionary = l.workers.filter(func(a): return str(a.part) == "cook" and str(a.camp) == "pirates")[0]
+	_at(room, room.clear_spot(cook.p + Vector2(0, 22)))
+	room._process(0.05)
+	ok(str(room.near.get("do", "")) == "worker", "the cook will talk (%s)" % str(room.prompt))
+	room.interact()
+	ok(float(j.ease.pirates) < 1.0 and not j.mad.pirates, "and speaks for you")
+	for e in j.crew.clan:
+		e.dead = true
+	_at(room, room.ramp_p + Vector2(0, 40))
+	_run(room, 1.0, func(): _safe(room))
+	var sat: Array = j.crew.pirates.filter(func(e): return e.has("life"))
+	ok(l.won == "pirates" and sat.size() >= 2, "the winners go back to their fire (%d)" % sat.size())
+	j.anger("pirates")
+	ok(sat.all(func(e): return str(e.state) == "fight"), "and get up again for you")
 
 func _go_home(room) -> Array:
 	var pay := float(room.contract.reward)
