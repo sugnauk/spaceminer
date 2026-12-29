@@ -110,7 +110,7 @@ func _draw_swim():
 			var a: Vector2 = h[0]
 			var b: Vector2 = a + h[1] * h[2]
 			var c := Color(1, 1, 1, clampf(h[4], 0.0, 1.0) * clampf(g.camera.zoom.x * 1.4, 0.3, 1.5) * 0.66)
-			swim.draw_polygon(PackedVector2Array([b - x * 1.5, b + x * 1.5, a + x, a - x]), PackedColorArray([c, c, c, c]),
+			swim.draw_primitive(PackedVector2Array([b - x * 1.5, b + x * 1.5, a + x, a - x]), PackedColorArray([c, c, c, c]),
 				PackedVector2Array([Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]))
 	hot.clear()
 

@@ -807,6 +807,8 @@ func seen_at(info: Dictionary, f: Dictionary, p: Vector2) -> bool:
 
 ## Pin a route: to a room (its entrance), a point of interest or a spot.
 func set_dest(info: Dictionary, floor_i: int, p: Vector2, name: String):
+	if info.is_empty() or floor_i >= (info.floors as Array).size():      # you have left the place the list was of
+		return
 	dest = {"venue": str(info.venue), "floor": str(info.floors[floor_i].id), "p": p, "name": name}
 	if g.get("audio") != null and not g.smoke:
 		g.audio.play("tick", Vector2.ZERO, -4.0)

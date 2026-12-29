@@ -162,18 +162,25 @@ func sees(a: Vector2, b: Vector2) -> bool:
 ## Every edge you can't cross: [x, y, direction, height of the floor on this
 ## side, drop to the next tile (INF: nothing there)].
 func edges() -> Array:
+	# open() and drop() written out: a big station has 70,000 sides to look at
 	var out: Array = []
 	for y in range(h):
 		for x in range(w):
-			if at(x, y) == VOID:
+			var a := y * w + x
+			if int(kind[a]) == VOID or slant.has(Vector2i(x, y)):      # the slanted wall is its edge
 				continue
 			for d in range(4):
-				if open(x, y, d):
+				var qx: int = x + DIRS[d].x
+				var qy: int = y + DIRS[d].y
+				var b := qy * w + qx
+				if qx < 0 or qy < 0 or qx >= w or qy >= h or int(kind[b]) == VOID:
+					out.append([x, y, d, za[a], INF])
 					continue
-				var q: Vector2i = Vector2i(x, y) + DIRS[d]
-				if slant.has(Vector2i(x, y)):      # the slanted wall is its edge
-					continue
-				out.append([x, y, d, za[y * w + x], INF if at(q.x, q.y) == VOID else drop(x, y, d)])
+				if za[a] == za[b] and za[a] == zb[a] and za[b] == zb[b]:
+					continue                     # level floor, nearly all of it
+				var fall := drop(x, y, d)
+				if absf(fall) >= STEP:
+					out.append([x, y, d, za[a], fall])
 	return out
 
 ## The same edges as blockers, runs joined: Rect2s in tiles.

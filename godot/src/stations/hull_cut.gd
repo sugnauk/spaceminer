@@ -221,7 +221,6 @@ func texels(d: Rect2, s, u: float) -> Vector4:
 		lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.y))
 		hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.y))
 	return Vector4(roundf(lo.x), roundf(lo.y), roundf(hi.x), roundf(hi.y))
-	layer.material.set_shader_parameter("door_rect", door)
 
 ## The hall's light and the light aboard are two maps (ship_layout.gd light()):
 ## the live layer takes the cabin's once the hull is open over the deck, so
