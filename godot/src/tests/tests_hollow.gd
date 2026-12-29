@@ -49,6 +49,8 @@ func _hull(key: String) -> int:
 func _fresh(hull := "sparrow"):
 	t.fresh()
 	g.deep.auto = false
+	for si in range(g.db.systems.size()):        # each lives in one place (haunts.gd), and she sends you nowhere you can't go
+		g.progress.open_system(si)
 	g.input_dir = Vector2.ZERO                   # (a suite before this may have left you flying)
 	g.S.hull_id = _hull(hull)
 	g.rebuild_all()
