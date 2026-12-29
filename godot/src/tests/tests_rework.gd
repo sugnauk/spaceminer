@@ -5651,7 +5651,10 @@ func test_fish_tank():
 			g.exchange._unmount()
 			continue
 		room.player.p = tk.front()
-		ok(not room.blocked(room.player.p, 7.0) and room.crowd.path(0, room.lift_front(room.hangar_lift()), room.player.p).size() > 0, "%s: you can walk up to it" % key)
+		var starts: Array = [room.lift_front(room.hangar_lift())]
+		if room.get("areas") is Array:       # a tube deck: its areas join by train only, so from any platform
+			starts.append_array(room.stops.map(func(s): return s.p))
+		ok(not room.blocked(room.player.p, 7.0) and starts.any(func(s): return room.crowd.path(0, s, room.player.p).size() > 0), "%s: you can walk up to it" % key)
 		room.update_near()
 		ok(room.near is Dictionary and room.near.has("tank"), "%s: it is what you use there (%s)" % [key, str(room.near).left(160)])
 		room.interact()
