@@ -112,9 +112,12 @@ func leave(kind: int, p: Vector2, half: Vector2, up: float, down: float, life: f
 			if x.k == kind and x.half.x > half.x * 0.7 and (x.p as Vector2).distance_to(p) < half.x * 0.62 and absf(angle_difference(float(x.a) * 2.0, a * 2.0)) < 1.4:
 				x.up = maxf(up, float(x.up) * (1.0 - float(x.t) / float(x.life)))
 				x.down = maxf(down, float(x.down) * (1.0 - float(x.t) / float(x.life)))
+				if float(x.t) > 1.0:
+					h.trod(kind, p, half, a, up, grow)
 				x.t = 0.0
 				x.life = life
 				return
+	h.trod(kind, p, half, a, up, grow)
 	if kept.size() >= LEFT:
 		kept.pop_front()
 	kept.append({"k": kind, "p": p, "a": a, "half": half, "up": up, "down": down, "t": 0.0, "life": life, "seed": rng.randf(), "grow": grow})

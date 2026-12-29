@@ -333,7 +333,7 @@ func _downwash():
 		return
 	for s in [-1.0, 1.0]:
 		var c: Vector2 = p + fwd().orthogonal() * s * 120.0
-		h.trample(c, 60.0)
+		h.flatten(c, c, 75.0, 0.42 * minf(1.0, k))         # wind bends, it breaks nothing
 		for i in range(int(7 * k) + 2):
 			var a := Vector2.from_angle(rng.randf() * TAU)
 			h.bed.puff(a.y > 0.0, c + a * 40.0, 5.0, 44.0, a * rng.randf_range(70.0, 150.0) * k, 6.0, 1.1)
@@ -839,10 +839,14 @@ func _on_way(a: Vector2, d: Vector2, l: float) -> Dictionary:
 	return out
 
 ## The wind of it, along the ground under a swoop.
+var mown := Vector2.INF
 func _plough(d: Vector2):
 	if h.bed == null:
 		return
-	h.trample(p, 90.0)
+	if mown.distance_to(p) > 26.0:                    # the wind lays it flat; right under it, it breaks
+		mown = p
+		h.flatten(p - d * 30.0, p + d * 30.0, 90.0, 0.44, d)
+		h.flatten(p - d * 30.0, p + d * 30.0, 34.0, 0.9, d)
 	for i in range(6):
 		var s := 1.0 if i % 2 else -1.0
 		var v: Vector2 = d.orthogonal() * s * rng.randf_range(60.0, 190.0) + d * rng.randf_range(40.0, 200.0)

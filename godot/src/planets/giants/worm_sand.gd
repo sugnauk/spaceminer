@@ -50,6 +50,9 @@ func step(dt: float):
 	for m in marks:
 		var k := smoothstep(0.0, 0.16, float(m.t))
 		bed.live(m.k, m.p, m.half, m.up * k, m.down * k, m.a, m.seed)
+		if (m.trod[0] as Vector2).distance_to(m.p) > 30.0 or h.sc.t - float(m.trod[1]) > 3.0:      # what grew there goes down with it
+			m.trod = [m.p, h.sc.t]
+			h.trod(m.k, m.p, m.half, m.a, m.up, 1.0)
 	_swell(dt)
 	_swim(dt)
 
@@ -61,7 +64,7 @@ func _mark(here: Array, k: int, p: Vector2, a: float, half: Vector2, up: float, 
 			break
 	var u: float = was.get("up", up)                  # sand is slow to follow
 	var d: float = was.get("down", down)
-	here.append({"k": k, "p": p, "a": a, "half": half, "up": lerpf(u, up, minf(1.0, dt * 7.0)), "down": lerpf(d, down, minf(1.0, dt * 5.0)), "t": float(was.get("t", 0.0)) + dt, "seed": was.get("seed", bed.rng.randf())})
+	here.append({"k": k, "p": p, "a": a, "half": half, "up": lerpf(u, up, minf(1.0, dt * 7.0)), "down": lerpf(d, down, minf(1.0, dt * 5.0)), "t": float(was.get("t", 0.0)) + dt, "seed": was.get("seed", bed.rng.randf()), "trod": was.get("trod", [Vector2.INF, -9.0])})
 
 ## Where the curve goes through the ground, and where it lies on it. flow: how
 ## fast the body runs along it, towards the head.
@@ -218,6 +221,7 @@ func _swim(dt: float):
 		j += 1
 	if gone - cut > 40.0:                             # and it falls in behind
 		cut = gone
+		h.flatten(track[0], track[mini(8, track.size() - 1)], 50.0, 0.9)      # its ridge pushes over what grows there
 		var e := TAIL_AT - 6
 		if track.size() > e + 1 and w.st != "pit" and h.rock(track[e], 10.0).is_empty():
 			bed.leave(bed.TROUGH, track[e], Vector2(42, 53), 7.5 * k, 9.5 * k, 7.5, (track[e] - track[e + 1]).angle())
