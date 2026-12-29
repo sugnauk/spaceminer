@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.406.0 (2026-12-29)
+
+- Shooting galleries: four cities have a stall with tin ships on chains, a lent rifle, forty seconds and a list of the best scores.
+- At five outposts there are cans on a fence. Twelve shots with your own gun, and a can hit again in the air is worth more.
+
 ## v0.405.0 (2026-12-29)
 
 - Darts: eight station bars now have a dartboard and a regular who plays there. Play 201 down to exactly zero, for fun or for money.
