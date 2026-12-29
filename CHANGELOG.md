@@ -2,6 +2,23 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.410.0 (2026-12-29)
+
+- Company freighter routes are gone. The cargo jobs you fly yourself are unchanged.
+- Freighters and the Mercenary charter you had bought are refunded when your game loads.
+- Your own crew now land with you from a Harrow or Cataphract, on every mission on foot. Choose who stays on the ship on the Crew page.
+- Crew who are still down when you leave a mission get hurt and rest for a while. A med bay on your ship patches them up at once.
+- Wingmen are now captains you know. Ask one who likes you to fly with you, in their own ship. If they are shot down, go and pick up their pod.
+- Your crew take turrets that have no bot. Gunners aim best.
+- Nameless hired troops, wingmen and rented turret robots are gone. Anything you had hired is paid back.
+- Ship mastery now grows from whatever you fly a ship for: fighting, hauling, trading at a profit, exploring and salvage count as well as mining.
+- Each ship offers mastery paths that suit it. Only ships with a mining tool offer the mining paths, and only ships that carry drones offer fleet command.
+- A new path, Gunnery: more gun damage, faster shield recharge and stronger shields.
+- Mastery you already earned is kept, and so is the path you chose.
+- Mastery rank descriptions now only list what the ranks really do.
+- Central Free Port is spread out like Concord Prime: five separate areas joined by a tube, with the Open Exchange, Silk Row, the Lantern Market, Chandlers' Quay and the ship auction each at a stop of their own.
+- Kepler is spread out too, in its own smaller way: three stops, the Ring Docks, the Town Market and the Pilots' Hall, with longer rides between them through homes, gardens and dry docks.
+
 ## v0.409.0 (2026-12-29)
 
 - The prison ship is on a shift now: guards play cards, eat and sleep until they notice you, a dog walks the spine, and somebody comes to look when the watch post goes dark.
