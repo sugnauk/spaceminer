@@ -698,6 +698,11 @@ func refund_company(s: Dictionary):
 	var n = s.get("navy")
 	if n is Dictionary:
 		for q in n.get("queue", []):
+			if str(q.cls) == "pdturret":      # batteries are still built (careers/guards.gd)
+				if not s.get("guards") is Dictionary:
+					s.guards = g.guards.store_default()
+				s.guards.building.append({"wi": int(q.wi), "t": g.guards.BUILD_T * (1.0 - float(q.get("prog", 0.0)))})
+				continue
 			cr += back.call(str(q.cls))
 			ships += 1
 		for k in ["queue", "fleets"]:
@@ -720,10 +725,10 @@ func refund_company(s: Dictionary):
 		parts.append("stations no longer need power" if ships > 0 else "Stations no longer need power")
 	s.company_refund = "%s. You were refunded ₢%s%s." % [", and ".join(parts) if not parts.is_empty() else "Lost warships are paid out", g.fmt(cr), " and the materials" if ships > 0 else ""]
 
-## Built at a shipyard: not a wingman, a ship from your bay, hired help or a
+## Built at a shipyard: not a battery, a wingman, a ship from your bay, hired help or a
 ## hauler. A carrier's fighters carry its id in `from`.
 func _old_navy(x: Dictionary) -> bool:
-	if str(x.get("fac", "")) != "you" or (x.has("from") and x.from is String):
+	if str(x.get("fac", "")) != "you" or str(x.get("cls", "")) == "pdturret" or (x.has("from") and x.from is String):
 		return false
 	for k in ["guard", "wing", "bay_wing", "ally_job", "captain", "hauler", "flagship", "scripted"]:
 		if x.has(k):

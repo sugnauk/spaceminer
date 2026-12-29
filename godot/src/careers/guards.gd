@@ -11,13 +11,22 @@ extends RefCounted
 ##    player_ship() flies it, and the station patches it up for nothing.
 ##  * Shot down, the ship is an insurance claim and the pilot is in a pod.
 ##
-## State: S.guards (store) = {list: [{id, hull, crew, wi}], next}.
+##  * Point-defence batteries (combat.gd pdturret) are bought for a planet,
+##    BUILD_T seconds each, and stand by its station for good. Lost ones are
+##    built again while a shipyard of yours and the parts allow (`auto`).
+##
+## State: S.guards (store) = {list: [{id, hull, crew, wi}], next,
+## building: [{wi, t}], auto}.
 
 const Flagship := preload("res://src/careers/flagship.gd")
 const POSTS := 2
 const FORTRESS := 2
 const GREAT := 1
 const PUNCH := [2.0, 0.25]     # what their guns do over the class's, and more per star
+const BATTERIES := 12          # a planet holds, FORT_B more at a fortress, GREAT_B at a Great station
+const FORT_B := 6
+const GREAT_B := 4
+const BUILD_T := 30.0
 const COL := Color("#8fe07a")
 
 var g
@@ -28,7 +37,7 @@ func _init(game):
 	g = game
 
 func store_default() -> Dictionary:
-	return {"list": [], "next": 1}
+	return {"list": [], "next": 1, "building": [], "auto": true}
 
 func st() -> Dictionary:
 	return g.stores.section(self)
@@ -168,10 +177,61 @@ func _fit(e: Dictionary, s: Dictionary):
 	s.tough = maxf(1.0, g.combat.flag_max(int(e.hull)) / g.combat.max_hp("you", str(s.cls)))
 	s.punch = float(PUNCH[0]) + float(PUNCH[1]) * int(g.bonds.stars(c))
 
+# ----------------------------------------------------------------- batteries
+
+func batteries(wi: int) -> int:
+	return (g.S.worlds[wi].get("warships", []) as Array).filter(func(s): return str(s.fac) == "you" and str(s.cls) == "pdturret" and not s.has("from")).size()
+
+func building(wi: int) -> int:
+	return (st().building as Array).filter(func(b): return int(b.wi) == wi).size()
+
+func battery_cap(wi: int) -> int:
+	return BATTERIES + (FORT_B if g.colonies.has_bonus(wi, "fortress") else 0) + (GREAT_B if g.colonies.stage(wi) >= 2 else 0)
+
+func battery_cost() -> float:
+	return float(g.combat.CLASSES.pdturret.cost)
+
+func battery_mats() -> Dictionary:
+	var out := {}
+	for r in g.combat.CLASSES.pdturret.mats:
+		out[str(r)] = int(g.combat.CLASSES.pdturret.mats[r])
+	return out
+
+func battery_lock(wi: int) -> String:
+	if batteries(wi) + building(wi) >= battery_cap(wi):
+		return "No room: %d batteries here" % battery_cap(wi)
+	return g.industry.missing_text(battery_cost(), battery_mats())
+
+func build_battery(wi: int) -> bool:
+	if battery_lock(wi) != "" or not g.industry.pay(battery_cost(), battery_mats()):
+		return false
+	st().building.append({"wi": wi, "t": BUILD_T})
+	return true
+
+func _step_batteries(dt: float):
+	var busy := {}
+	for b in (st().building as Array).duplicate():
+		var wi := int(b.wi)
+		if busy.has(wi):
+			continue             # one at a time at each planet
+		busy[wi] = true
+		b.t = float(b.t) - dt
+		if float(b.t) <= 0.0:
+			st().building.erase(b)
+			g.combat.spawn(wi, "you", "pdturret", g.combat.turret_spot(wi))
+			if wi == int(g.S.current):
+				g.notify("Point-defence battery ready", COL)
+
+## combat.destroy: a battery of yours was shot to pieces.
+func on_battery_lost(wi: int):
+	if bool(st().auto) and range(g.S.worlds.size()).any(func(i): return not g.combat.shipyard(i).is_empty()):
+		build_battery(wi)
+
 # -------------------------------------------------------------------- events
 
 ## Once a second: everybody still there, and who can't stay comes home.
 func step(dt: float):
+	_step_batteries(dt)
 	tick -= dt
 	if tick > 0.0 or list().is_empty():
 		return

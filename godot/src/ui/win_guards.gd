@@ -24,9 +24,16 @@ func build():
 	ui.body.add_child(Page.intro(ui, "Leave a ship you aren't flying at one of your stations with somebody from your crew at the controls. They fight off raids and invasions until you call them home."))
 	var at := Page.grid(ui, 330.0, 3)
 	ui.body.add_child(at)
-	for wi in gd.stations():
+	var cur := int(g.S.current)
+	var here: Array = gd.stations()
+	if not here.has(cur):
+		here = here + [cur]          # batteries can stand at any planet you are at
+	for wi in here:
 		var own: bool = g.colonies.stage(wi) > 0
-		at.add_child(Page.card(ui, Page.cell_w(at), {"px": Vector2(100, 76), "title": gd.place(wi), "tag": "%d of %d" % [gd.at(wi).size(), gd.slots(wi)], "sub": str(g.colonies.TEMPLATES[g.colonies.template(wi)].name) if own else "Your home base"}.merged(Models.of("colony", g.colonies.template(wi) if own else "balanced"))))
+		at.add_child(Page.card(ui, Page.cell_w(at), {"px": Vector2(100, 76), "title": gd.place(wi), "tag": "%d of %d ships" % [gd.at(wi).size(), gd.slots(wi)] if gd.stations().has(wi) else "",
+			"sub": "%s. Gun batteries: %d of %d%s" % [str(g.colonies.TEMPLATES[g.colonies.template(wi)].name) if own else ("Your home base" if wi == g.base.base_wi() else "Where you are"), gd.batteries(wi), gd.battery_cap(wi), ", building %d" % gd.building(wi) if gd.building(wi) > 0 else ""],
+			"acts": [ui.btn("Build battery  ₢" + g.fmt(gd.battery_cost()), func(): gd.build_battery(wi); ui.refresh(), gd.battery_lock(wi) != "", "A point-defence battery by the station, best against small ships. Needs " + g.db.mats_text(gd.battery_mats()) + ("" if gd.battery_lock(wi) == "" else ". " + gd.battery_lock(wi)), 8)]}.merged(Models.of("colony", g.colonies.template(wi) if own else "balanced"))))
+	ui.body.add_child(ui.hbox([ui.check_btn("Rebuild lost batteries", bool(gd.st().auto), func(on): gd.st().auto = on)]))
 	var gr := Page.grid(ui, 330.0, 3)
 	for e in gd.list():
 		gr.add_child(_tile(e, Page.cell_w(gr)))

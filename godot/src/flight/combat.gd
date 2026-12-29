@@ -138,6 +138,16 @@ func shipyard(wi: int) -> Dictionary:
 
 # ------------------------------------------------------------------ ships
 
+## Where the next battery of yours at a planet stands: rings around the station.
+func turret_spot(wi: int) -> Vector2:
+	var taken: Array = (g.S.worlds[wi].get("warships", []) as Array).filter(func(s): return str(s.cls) == "pdturret").map(func(s): return s.p)
+	var at := Vector2.ZERO
+	for k in range(taken.size() + 1):
+		at = Vector2.from_angle(k * 2.4 + 0.6) * (230.0 + 40.0 * (k / 6))
+		if not taken.any(func(p): return (p as Vector2).distance_to(at) < 20.0):
+			break
+	return at
+
 func spawn(wi: int, fac: String, k: String, p: Vector2) -> Dictionary:
 	var w: Dictionary = g.S.worlds[wi]
 	if not w.has("warships"):
@@ -391,6 +401,8 @@ func destroy(wi: int, s: Dictionary):
 		g.flagship.on_wing_lost(s)
 	if s.has("guard"):
 		g.guards.on_lost(wi, s)
+	elif str(s.fac) == "you" and str(s.cls) == "pdturret" and not s.has("from"):
+		g.guards.on_battery_lost(wi)
 	if not w.has("wrecks"):
 		w.wrecks = []
 	# a fleet battle leaves its bigger wrecks, not two hundred of them

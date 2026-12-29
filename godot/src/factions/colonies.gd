@@ -47,7 +47,7 @@ const TEMPLATES := {
 	"research": {"name": "Research station", "col": Color("#7fd6ff"),
 		"desc": "Laboratories. Scientists license patents: credits from the population."},
 	"fortress": {"name": "Fortress station", "col": Color("#ff5d6c"),
-		"desc": "Four of your ships can stand guard here instead of two, and they repair twice as fast."},
+		"desc": "Four of your ships can stand guard here instead of two, and they repair twice as fast. Room for 6 more gun batteries."},
 	"logistics": {"name": "Logistics depot", "col": Color("#b18cff"),
 		"desc": "Docks and depots. Every station needs 15% fewer goods (up to 45% with three)."},
 	"balanced": {"name": "Habitat ring", "col": Color("#7dffa8"),

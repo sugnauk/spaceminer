@@ -13,7 +13,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_guard_post, test_guard_fight, test_guard_page, test_company_refund, test_invasion, test_invasion_off]
+	return [test_guard_post, test_guard_fight, test_guard_page, test_batteries, test_company_refund, test_invasion, test_invasion_off]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -83,6 +83,30 @@ func test_guard_page():
 	ok(g.ui.body.get_child_count() > 0 and g.guards.list().size() == 1, "guards: the Fleet page draws with a ship on guard")
 	g.ui.close()
 
+func test_batteries():
+	var gd = g.guards
+	var wi: int = g.base.base_wi()
+	g.S.credits = 3000.0
+	g.S.stock[33] = 4
+	g.S.stock[34] = 4
+	ok(gd.build_battery(wi) and float(g.S.credits) == 0.0 and int(g.S.stock[33]) == 0 and gd.battery_lock(wi) != "", "batteries: bought with credits and parts")
+	gd.step(gd.BUILD_T + 1.0)
+	ok(gd.batteries(wi) == 1 and gd.building(wi) == 0, "batteries: it stands by the station when built")
+	var foe: Dictionary = g.combat.spawn(wi, "vharr", "fighter", g.combat.turret_spot(wi).normalized() * 330.0)
+	foe.scripted = true
+	var gun: Dictionary = g.S.worlds[wi].warships[0]
+	foe.p = gun.p + Vector2(60, 0)
+	foe.cool = 0.0
+	for i in range(100):
+		g.combat.step_world(wi, 0.1, false)
+	ok(not g.S.worlds[wi].warships.has(foe) and g.S.worlds[wi].warships.has(gun), "batteries: it shoots down what comes near")
+	g.S.credits = 3000.0
+	g.S.stock[33] = 4
+	g.S.stock[34] = 4
+	g.S.worlds[wi].structures.append({"key": "shipyard", "p": Vector2(-260, -120), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
+	g.combat.destroy(wi, gun)
+	ok(gd.batteries(wi) == 0 and gd.building(wi) == 1, "batteries: a lost one is built again where a shipyard stands")
+
 func test_company_refund():
 	var s: Dictionary = g.S
 	s.credits = 100.0
@@ -96,19 +120,19 @@ func test_company_refund():
 	g.combat.spawn(0, "you", "gunship", Vector2.ZERO)
 	var car: Dictionary = g.combat.spawn(0, "you", "carrier", Vector2.ZERO)
 	g.combat.spawn(0, "you", "fighter", Vector2.ZERO).from = int(car.id)
-	g.combat.spawn(0, "you", "pdturret", Vector2.ZERO)
+	var gun: Dictionary = g.combat.spawn(0, "you", "pdturret", Vector2.ZERO)
 	var bay: Dictionary = g.combat.spawn(0, "you", "fighter", Vector2.ZERO)
 	bay.from = "bay"
 	var foe: Dictionary = g.combat.spawn(0, "rust", "fighter", Vector2.ZERO)
-	s.navy.queue = [{"cls": "destroyer", "wi": 0, "prog": 0.4, "fleet": 0}]
+	s.navy.queue = [{"cls": "destroyer", "wi": 0, "prog": 0.4, "fleet": 0}, {"cls": "pdturret", "wi": 0, "prog": 0.5, "fleet": 0}]
 	s.navy.fleets = [{"name": "Warships"}]
 	w.wrecks = [{"p": Vector2.ZERO, "fac": "you", "cls": "frigate", "t": 0.0}]
 	g.goals.state().goal = "ship:gunship:0"
 	g.saver.refund_company(s)
-	var want: float = 100.0 + 2 * 1500.0 + 2000.0 + g.price(500, 1.7, 0) + g.price(500, 1.7, 1) + 4000.0 + 110000.0 + 3000.0 + 18000.0 + 6000.0
+	var want: float = 100.0 + 2 * 1500.0 + 2000.0 + g.price(500, 1.7, 0) + g.price(500, 1.7, 1) + 4000.0 + 110000.0 + 18000.0 + 6000.0
 	ok(is_equal_approx(float(s.credits), want), "refund: ships, buildings and routing all pay back (%s of %s)" % [g.fmt(float(s.credits)), g.fmt(want)])
-	ok(int(s.stock[33]) == 8 and int(s.stock[34]) == 10 and int(s.stock[43]) == 22, "refund: and the parts")
-	ok(w.warships == [bay, foe] and w.structures.map(func(b): return str(b.key)) == ["factory"] and w.wrecks.is_empty(), "refund: the ones that fly with you stay, and everybody else's")
+	ok(int(s.stock[33]) == 4 and int(s.stock[34]) == 6 and int(s.stock[43]) == 22, "refund: and the parts")
+	ok(w.warships == [gun, bay, foe] and g.guards.building(0) == 1 and w.structures.map(func(b): return str(b.key)) == ["factory"] and w.wrecks.is_empty(), "refund: the ones that fly with you stay, and everybody else's")
 	ok(not s.navy.has("queue") and int(s.navy.next) > 1 and not s.upgrades.has("fleetPower") and not w.has("war_order") and str(g.goals.state().goal) == "", "refund: nothing of the navy is left")
 	ok(str(s.get("company_refund", "")).contains(g.fmt(want - 100.0)), "refund: the player is told")
 	g.saver.refund_company(s)
