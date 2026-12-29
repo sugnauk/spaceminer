@@ -69,7 +69,7 @@ const BaseLook := preload("res://src/stations/base_look.gd")
 const Museum := preload("res://src/stations/museum_hall.gd")
 const MuseumUI := preload("res://src/stations/museum_ui.gd")
 const Bots := preload("res://src/stations/service_bots.gd")
-const FishTank := preload("res://src/stations/fish_tank.gd")
+const Telescope := preload("res://src/stations/telescope.gd")
 const HomePets := preload("res://src/stations/home_pets.gd")
 const PetPanel := preload("res://src/stations/pet_panel.gd")
 const RecordPlayer := preload("res://src/stations/record_player.gd")
@@ -192,10 +192,8 @@ var cargo = null                # v0.190 the cargo bay's crates and drones (carg
 var cosy: Array = []           # v0.178 warm lamp pools: [pos, radius, colour, k]
 var museum = null               # the museum's hall (museum.gd)
 var players: Array = []         # its record players (record_player.gd)
-var tank = null                 # the fish tank in the armoury (fish_tank.gd)
-var tank_glow: Array = []       # its light on the room: an entry of cosy
 var pets = null                 # your cat and dog (home_pets.gd)
-var close_up := 0.0            # 0..1: the camera leans in while you set up the tank or a pet, or choose a record
+var close_up := 0.0            # 0..1: the camera leans in while you set up a pet, or choose a record
 var bed: Array = []            # the quarters bed: [prop index, where you stand, bed centre]
 var sleep_t := -1.0            # 0..1 while you sleep in it
 const SLEEP_T := 4.0
@@ -238,7 +236,7 @@ func setup(game, o := {}):
 	vox = Voxel.new(null)
 	vox.draw_fn = draw_room
 	style(vox, Color(1, 1, 1), 0.0)
-	vox.material.set_shader_parameter("livery_from", FishTank.SLOT_FROM)
+	vox.material.set_shader_parameter("livery_from", RecordPlayer.SLOT)
 	# walls and floors draw with the theme's colours mixed into the palette
 	wvox = Voxel.new(null)
 	wvox.draw_fn = draw_walls
@@ -1090,28 +1088,17 @@ func step_armoury():
 func build_armoury(r: Dictionary):
 	var rs := int(r.slot)
 	build_hall(r)
-	# a fish tank between the west gun walls, an olive tree in the far
+	# an olive tree in the far
 	# corner; columns 15 to 18 stay clear for the ways to the cargo bay
 	# (north) and the common room (south)
-	add_tank(at(r, 4.65, 0.55), r)
 	dress(r)
 	# a sofa against the south wall: sit and look over the hall
 	add_prop("vx_at_sofa_n", at(r, 9.25, 7.2), rs, 0.0, Vector2(70, 24))
 	add_piece("vx_at_side", at(r, 7.45, 7.3), rs)
 	cosy.append([at(r, 11.0, 1.2), T * 3.0, Color(1.0, 0.42, 0.38), 0.45])
 
-## The fish tank (fish_tank.gd), its back to a north wall: one to a base.
-func add_tank(p: Vector2, r: Dictionary):
-	tank = FishTank.new(self, p)
-	add_prop("vx_ft_tank", p, FishTank.SLOT_WOOD, 0.0, FishTank.SIZE)
-	add_station("tank", p + Vector2(0, FishTank.SIZE.y * 0.5 + 13.0), r, "Fish tank: feed, stock and restyle")
-	tank_glow = [p + Vector2(0, 10), T * 2.2, tank.colour("water"), 0.55]
-	cosy.append(tank_glow)
-
 ## What the camera leans in to while its panel is open, or null.
 func _leaning_at():
-	if modal is FishTank.TankPanel:
-		return tank.p
 	if modal is PetPanel.PetPanel and pets.beds.has(modal.sort):
 		return pets.beds[modal.sort].p
 	if modal is RecordPlayer.Shelf:
@@ -1125,12 +1112,6 @@ func add_player(p: Vector2, r: Dictionary):
 	players.append(RecordPlayer.new(self, p))
 	add_prop(RecordPlayer.model(g.discs.mine().size()), p, int(r.slot), 0.0, RecordPlayer.SIZE)
 	add_station("records", p + Vector2(0, RecordPlayer.SIZE.y * 0.5 + 12.0), r, "Record player: choose what plays at home")
-
-## The water changed colour, and so does the light it throws on the room.
-func tank_lit():
-	tank_glow[2] = tank.colour("water")
-	relight(g.home.theme())
-	baked_scale = Vector2.ZERO
 
 ## v0.181 base revamp stage 5: a hub base's workshop. The upgrade bay's
 ## terrace has ship parts out for service (repairs, fitting stored gear);
@@ -1279,6 +1260,7 @@ func build_obs(r: Dictionary):
 		add_piece("vx_at_chair_n", at(r, xx, 6.45), rs)
 	add_piece("vx_at_side", at(r, 1.45, 6.5), rs)
 	add_prop("vx_at_telescope", at(r, 7.8, 1.0), rs, 0.0, Vector2(14, 12))      # v0.184
+	add_station("telescope", at(r, 7.8, 1.75), r, "Telescope: look at the worlds near your base")
 	cosy.append([at(r, 5.0, 4.0), T * 3.0, Color(0.5, 0.7, 1.0), 0.4])
 
 ## What you see through an observation deck's glass: deep space, drifting
@@ -1677,8 +1659,6 @@ func _process(dt: float):
 	if cargo != null:
 		cargo.step(dt)
 	step_armoury()
-	if tank != null and visible_at(tank.p, 120.0):
-		tank.step(minf(dt, 0.1))
 	for q in players:
 		if visible_at(q.p, 120.0):
 			q.step(minf(dt, 0.1))
@@ -1725,7 +1705,7 @@ func _process(dt: float):
 	var lean_at = _leaning_at()
 	if lean_at == null:
 		cam = cam.lerp(focus, minf(1.0, dt * 5.0)) if dt > 0.0 else focus
-	# setting up the fish tank or a pet, or choosing a record: the camera leans in, clear of the panel
+	# setting up a pet, or choosing a record: the camera leans in, clear of the panel
 	var lean := 0.0 if lean_at == null else 1.0
 	close_up = move_toward(close_up, lean, dt * 2.2)
 	var z := ZOOM * lerpf(FootZoom.tick(dt), 1.75, smoothstep(0.0, 1.0, close_up))
@@ -1984,8 +1964,8 @@ func interact():
 			open_modal(preload("res://src/stations/creator.gd").new(g, self))
 		"suitbench":
 			open_modal(preload("res://src/stations/armour_bench.gd").new(g, self))
-		"tank":
-			open_modal(FishTank.TankPanel.new(g, self))
+		"telescope":
+			open_modal(Telescope.new(g))
 		"pet_bed":
 			open_modal(PetPanel.PetPanel.new(g, self, HomePets.SORTS[int(s.i)]))
 		"records":
@@ -2335,8 +2315,6 @@ func draw_room(v):
 		bench.draw(v, t, depth.rise(bench.p), tint(bench.slot))
 	if cargo != null:
 		cargo.draw(v, t)
-	if tank != null and visible_at(tank.p, 120.0):
-		tank.draw(v)
 	for q in players:
 		if visible_at(q.p, 120.0):
 			q.draw(v)
