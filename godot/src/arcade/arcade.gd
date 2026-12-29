@@ -5,6 +5,8 @@ extends RefCounted
 ## machine.gd, a game a file of its own (swarm.gd is the pattern); the pool table is
 ## pool_table.gd, its rules pool.gd.
 ##
+## The shooting galleries (gallery.gd, gallery_table.gd) keep their best scores here too.
+##
 ## State: S.arcade (store): {best: {"<place>/<game>": your best there}, tried: [games you have played],
 ## pool: [won, lost], darts: [won, lost], put: what lies on the match of darts under way}
 
@@ -26,6 +28,7 @@ const GAMES := {
 		"badge": ["rr.rr.rr", ".yy.yy.y", "gg.gg.gg"], "par": 3000},
 	"haul": {"script": Haul, "name": "Long Haul", "model": "vx_ar_haul", "body": Color("#4a3324"), "trim": Color("#3fb8b0"), "other": Color("#ffce5c"), "dark": Color("#080b14"),
 		"badge": Haul.HEAD, "par": 2400}}
+const GALLERY := {"stall": {"name": "Shooting gallery", "par": 900}, "cans": {"name": "Cans on a fence", "par": 420}}      # gallery.gd
 const NAMES := ["DAG", "ROOK", "MIRA", "TOVE", "OSK", "PELL", "JUNO", "HOB", "SELA", "KIT", "VEX", "BRAM", "NIX", "ODA", "FINN", "LUX"]
 const PIECES := {"reel_home": "reels", "arcade_home": "swarm", "pool_home": "pool"}      # what you can put in your base or ship (stations/decor.gd) -> what you play at it
 const REACH := 20.0              # from its edge
@@ -49,7 +52,7 @@ func board(id: String, place: String) -> Array:
 	r.seed = hash([id, place])
 	var out: Array = []
 	var names := NAMES.duplicate()
-	var top: float = float(GAMES[id].par) * r.randf_range(0.8, 1.5)
+	var top: float = float((GAMES if GAMES.has(id) else GALLERY)[id].par) * r.randf_range(0.8, 1.5)
 	for i in range(KEEP):
 		out.append({"name": names.pop_at(r.randi() % names.size()), "score": int(top * pow(0.74, i) / 10.0) * 10, "you": false})
 	var mine := int(st().best.get(place + "/" + id, 0))
@@ -115,6 +118,8 @@ func darts_done(won: bool) -> int:
 func title(kind: String) -> String:
 	if kind == "darts":
 		return "Darts"
+	if GALLERY.has(kind):
+		return GALLERY[kind].name
 	return "Pool" if kind == "pool" else str(GAMES[kind].name)
 
 func screen(kind: String, place: String) -> Control:

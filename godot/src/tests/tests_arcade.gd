@@ -7,6 +7,7 @@ const Spots := preload("res://src/arcade/spots.gd")
 const Pool := preload("res://src/arcade/pool.gd")
 const Darts := preload("res://src/arcade/darts.gd")
 const DartsSpot := preload("res://src/arcade/darts_spot.gd")
+const Gallery := preload("res://src/arcade/gallery.gd")
 const DT := 1.0 / 30.0
 
 var t
@@ -19,7 +20,7 @@ func _init(tests):
 	st = preload("res://src/tests/tests_station.gd").new(tests)
 
 func suites() -> Array:
-	return [test_games, test_board, test_pool_rules, test_pool_match, test_touch, test_darts_rules, test_darts_hand, test_darts_match, test_stations, test_dens, test_cabinets, test_home, test_cities]
+	return [test_games, test_board, test_pool_rules, test_pool_match, test_touch, test_darts_rules, test_darts_hand, test_darts_match, test_gallery_rules, test_gallery, test_stations, test_dens, test_cabinets, test_home, test_cities]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -344,6 +345,80 @@ func test_darts_match():
 	ok(int(g.S.credits) == 1050, "a match the game was shut on gives your money back")
 	g.exchange._unmount()
 
+## The two shooting galleries on their own: they end, and who aims well does better.
+func test_gallery_rules():
+	var r := RandomNumberGenerator.new()
+	r.seed = 11
+	for id in ["stall", "cans"]:
+		var got := {}
+		for off in [2.0, 9.0]:
+			var sum := 0
+			for n in range(6):
+				var q = Gallery.Stall.new(n) if id == "stall" else Gallery.Cans.new()
+				if id == "cans":
+					q.set_up()
+				var w := 0.0
+				var secs := 0.0
+				while not q.over and secs < 90.0:
+					q.step(DT)
+					secs += DT
+					w += DT
+					if id == "cans" and q.bare():
+						q.set_up()
+					var p: Vector2 = q.best(0.9)
+					if w > 0.45 and q.can_fire() and p != Vector2.INF:
+						w = 0.0
+						q.shoot(p + Vector2(r.randfn(0.0, off), r.randfn(0.0, off)), 0.9, r)
+				ok(q.over and secs < 80.0, "%s: a game ends (%d s)" % [id, secs])
+				sum += q.score
+			got[off] = sum / 6
+		ok(got[2.0] > got[9.0] * 1.4, "%s: good aim pays (%s)" % [id, got])
+		var par: int = g.arcade.board(id, "outpost_redmarch")[-1].score
+		ok(got[2.0] > par, "%s: a good shot gets on the list (%d, the last has %d)" % [id, got[2.0], par])
+	var s := Gallery.Stall.new(3)
+	for n in range(s.MAG):
+		s.gun.ready = 0.0
+		s.shoot(Vector2(0, 500), 0.9, r)
+	ok(not s.can_fire() and s.load_t > 0.0 and s.score == 0, "eight shots and it loads by itself")
+	var c := Gallery.Cans.new()
+	c.set_up(1)
+	c.cans[0].x = 0.0
+	c.shoot(Vector2(0, (c.RAIL + c.MID) * 0.9), 0.9, r)
+	for n in range(20):
+		c.step(DT)
+	c.gun.kick = 0.0
+	c.shoot(c.best(0.9), 0.9, r)
+	ok(c.score == 30 and c.cans[0].hits == 2, "a can hit again in the air is worth twice as much (%d)" % c.score)
+
+## Where they stand: you play one of each and are put on the list.
+func test_gallery():
+	for key in ["city_prime", "outpost_redmarch"]:
+		if g.scenes.in_mode():
+			g.scenes.exit({})
+		g.sites.enter(key, 0, {})
+		var room = g.sites.scene()
+		var a: Dictionary = room.games.list[0]
+		room.player.p = Spots.stand(a) + Vector2(0, 6)
+		var stood: Vector2 = room.player.p
+		room.games.open(room, a)
+		var m = room.modal
+		ok(m != null and a.play == m, "%s: it opens" % key)
+		m.begin()
+		var r := RandomNumberGenerator.new()
+		r.seed = 2
+		for n in range(6000):
+			if m.phase == "over":
+				break
+			m.advance(1.0 / 30.0)
+			if m.phase == "play" and n % 12 == 0 and m.game.best(m.lean()) != Vector2.INF:
+				m.point(m.game.best(m.lean()))
+				m.fire()
+		ok(m.phase == "over" and m.game.score > 0 and int(g.arcade.st().best.get(key + "/" + a.kind, 0)) == m.game.score, "%s: played to the end, %d points kept" % [key, m.game.score])
+		ok(room.player_pose() == "aim" and not room.games.look().is_empty(), "you hold a gun meanwhile")
+		m.close()
+		ok(room.player.p == stood and room.gaze == null and room.games.look().is_empty(), "and are back where you stood")
+	g.scenes.exit({})
+
 func _down(m, i: int, p: Vector2):
 	_finger(m, i, p, true)
 
@@ -362,7 +437,7 @@ func _spots(room, key: String, what: Callable):
 	var got: Array = room.games.list.map(func(a): return a.kind)
 	ok(got == want, "%s has its %s (%s)" % [key, want, got])
 	for a in room.games.list:
-		var q: Vector2 = Spots.stand(a) if a.kind == "darts" else a.p + Vector2(0, 28 if a.kind == "pool" else 22)
+		var q: Vector2 = Spots.stand(a) if a.kind in ["darts", "stall", "cans"] else a.p + Vector2(0, 28 if a.kind == "pool" else 22)
 		ok(what.call(q) and is_same(room.games.near(q), a), "%s: you can stand at the %s" % [key, a.kind])
 	_mapped(key, want.size())
 
