@@ -391,7 +391,6 @@ func accept(id: int) -> bool:
 				return false
 			c.offers.erase(o)
 			c.active.append(o)
-			g.industry.refresh_needed()
 			g.jobs.record(o, "taken")
 			g.jobs.on_accept(o)
 			if g.get("story") != null:

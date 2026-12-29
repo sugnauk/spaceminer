@@ -22,7 +22,6 @@ const Scenes = preload("res://src/core/scenes.gd")
 const Colonies = preload("res://src/factions/colonies.gd")
 const Endgame = preload("res://src/factions/endgame.gd")
 const Diplomacy = preload("res://src/factions/diplomacy.gd")
-const Trade = preload("res://src/careers/trade.gd")
 const FTech = preload("res://src/factions/ftech.gd")
 const Industry = preload("res://src/careers/industry.gd")
 const Economy = preload("res://src/careers/economy.gd")
@@ -299,8 +298,7 @@ var mode_acc := 0.0
 var colonies
 var endgame
 var diplomacy
-var trade
-var accounts            # station accounts: held taxes, royalties and trade sales (src/careers/accounts.gd)
+var accounts            # station accounts: held taxes, royalties and old route sales (src/careers/accounts.gd)
 var ftech
 var audio
 var ui
@@ -441,7 +439,6 @@ func _ready():
 	endgame = Endgame.new(self)
 	combat_view = CombatView.new(self)
 	diplomacy = Diplomacy.new(self)
-	trade = Trade.new(self)
 	ftech = FTech.new(self)
 	galaxy = Galaxy.new(self)
 	routes = load("res://src/galaxy/routes.gd").new(self)
@@ -883,6 +880,9 @@ func _ready():
 			# v0.66: a save from before research was removed
 			ui.notify("Research is gone: gear and plans are now sold in shops. Your research and blueprint points were refunded: +₢%s" % fmt(float(S.plans_refund)), UI.C_GOLD, 20.0)
 			S.erase("plans_refund")
+		if S.has("route_refund"):
+			ui.notify(str(S.route_refund), UI.C_GOLD, 20.0)
+			S.erase("route_refund")
 	# title screen at launch (dev flags skip it unless --title is given)
 	var uargs := OS.get_cmdline_user_args()
 	if not smoke and (uargs.is_empty() or "--title" in uargs) and not devmode.arriving() and not (loaded and render_scale.resuming()):
@@ -1906,7 +1906,6 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	industry.step(dt)
 	economy.step(dt)
 	diplomacy.step(dt)
-	trade.step(dt)
 	progress.step(dt)
 	goals.step(dt)
 	accounts.step(dt)

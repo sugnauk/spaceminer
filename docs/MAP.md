@@ -427,7 +427,6 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - big_hunts → `bhunts` (Hedda Averill, who rings with giant beast hunts: her card, her bait `BAITS`, giants met in the wild with no contract)
 - dilemmas (choices during a job: the offers in `TABLE`, what an answer pays and costs later, your word)
 - economy
-- trade
 - merchant
 - market (station stock, freight lots)
 - industry

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Station accounts (v0.47): income from gameplay, not from waiting.
 ##
-## Colony taxes, belt royalties, unescorted trade-route sales and (v0.66)
+## Colony taxes, belt royalties and (v0.66)
 ## assay lab fees and research colonies' patent licences no longer
 ## land in your wallet on their own. They pile up in the account of your
 ## station at that planet, and you collect in person: fly to the station (or
@@ -9,9 +9,6 @@ extends RefCounted
 ## HOLD_MINUTES of income, so leaving the game running or flying elsewhere
 ## for an hour earns no more than a short trip would. Nothing accrues
 ## offline (save.gd offline()).
-##
-## Trade routes keep their own cap: freighters wait at port once a route has
-## trade.HOLD_TRIPS trips unclaimed (trade.gd).
 ##
 ## State: S.accounts {held: {"<wi>": {tax, royalty, trade}}, collected, capped}.
 
@@ -55,7 +52,7 @@ func held_total() -> float:
 	return n
 
 ## Pay into a station account. `rate` is the source's income per second, so
-## the account holds at most HOLD_MINUTES of it; trade passes its own cap.
+## the account holds at most HOLD_MINUTES of it, unless a cap is passed.
 ## Returns what was actually held (the rest is lost).
 func deposit(wi: int, src: String, amount: float, rate := 0.0, cap := -1.0) -> float:
 	if amount <= 0.0:
@@ -91,8 +88,6 @@ func collect(wi: int, quiet := false) -> float:
 		return 0.0
 	g.earn(total)
 	st().collected = float(st().collected) + total
-	if g.get("trade") != null:
-		g.trade.on_collected(wi)
 	if not quiet and total >= 1.0:
 		g.notify("Station account collected: +₢%s (%s)" % [g.fmt(total), ", ".join(parts)], Color("#ffd27a"))
 		if g.get("audio") != null:

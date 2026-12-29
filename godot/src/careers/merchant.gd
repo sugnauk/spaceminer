@@ -20,7 +20,6 @@ extends RefCounted
 ##    contraband: pays best, and a scan will find it).
 ##  * Cargo insurance: 6% of the hold's value; if you die, 80% is refunded.
 ##  * Warehouses: store freight at any station (500 units each).
-##  * Automated routes are the freighter routes in trade.gd.
 ##  * v0.47 trading through risk, not spreadsheets: stations in lawless and
 ##    frontier space pay a risk premium (RISK_PREMIUM) and safe core
 ##    stations pay less, so the best margins run through hostile space.
