@@ -351,7 +351,9 @@ func _nav_arrow(ci: CanvasItem, target: Vector2, k: float):
 	var side := dir.orthogonal() * 9.0 * k
 	var base := me + dir * r
 	var a := 0.55 + 0.35 * sin(g.time * 4.0)
-	ci.draw_colored_polygon(PackedVector2Array([tip, base + side, base - side]), Color(MISSION, a))
+	var col := Color(MISSION, a)
+	# (a polygon fails its triangulation this far out, at lightspeed)
+	ci.draw_primitive(PackedVector2Array([tip, base + side, base - side]), PackedColorArray([col, col, col]), PackedVector2Array())
 	ci.draw_polyline(PackedVector2Array([tip, base + side, base - side, tip]), Color(1, 1, 1, a * 0.8), 1.0 * k)
 	ci.draw_line(me + dir * (r + 16.0 * k), me + dir * minf(dist - 30.0, r + 260.0 * k), Color(MISSION, 0.18), 1.5 * k)
 

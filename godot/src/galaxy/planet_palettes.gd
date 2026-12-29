@@ -47,7 +47,9 @@ static func _ramp(cols: Array, v: float) -> Color:
 ## terminator, blended surface colours, an atmosphere rim and a soft halo.
 ## Rendered at twice the size and filtered down so edges stay clean.
 static func planet_thumb(kind: String, seed_v: int, size: int, tint: Color = Color.TRANSPARENT) -> Image:
-	var pal: Dictionary = PLANET_PALETTES.get(kind, PLANET_PALETTES["temperate"])
+	var pal: Dictionary = PLANET_PALETTES.get(kind, PLANET_PALETTES["temperate"]).duplicate()
+	for k in pal:                    # read the colour codes once, not for every pixel
+		pal[k] = _cols(pal[k]) if pal[k] is Array else Color(pal[k])
 	var s2 := size * 2
 	var img := Image.create(s2, s2, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
@@ -84,36 +86,36 @@ static func planet_thumb(kind: String, seed_v: int, size: int, tint: Color = Col
 					if h < sea:
 						col = Color(pal.deep).lerp(Color(pal.shore), smoothstep(sea - 0.16, sea, h))
 					else:
-						col = _ramp(_cols(pal.land), (h - sea) / (1.0 - sea) * 1.5 + h2 * 0.15)
+						col = _ramp(pal.land, (h - sea) / (1.0 - sea) * 1.5 + h2 * 0.15)
 					var cap := smoothstep(0.78, 0.9, absf(p.y) + h * 0.08)
 					col = col.lerp(Color(pal.ice), cap)
 					col = col.lerp(Color(pal.cloud), smoothstep(0.6, 0.75, h2) * 0.8)
 				"volcanic":
-					col = _ramp(_cols(pal.crust), h * 0.9 + h2 * 0.2)
+					col = _ramp(pal.crust, h * 0.9 + h2 * 0.2)
 					var crack := absf(n2.get_noise_3d(p.x * 1.4, p.y * 1.4, z * 1.4))
 					col = col.lerp(Color(pal.lava[1]), (1.0 - smoothstep(0.0, 0.06, crack)) * 0.9)
 				"frozen":
-					col = _ramp(_cols(pal.ice), h * 0.8 + 0.25)
+					col = _ramp(pal.ice, h * 0.8 + 0.25)
 					col = col.lerp(Color(pal.crack), (1.0 - smoothstep(0.0, 0.04, absf(n2.get_noise_3d(p.x, p.y, z)))) * 0.7)
 				"crystalline":
-					col = _ramp(_cols(pal.facets), h * 0.7 + h2 * 0.4)
+					col = _ramp(pal.facets, h * 0.7 + h2 * 0.4)
 				"toxic":
 					# acid seas between dark, stained land
 					col = _ramp([Color("#1f4a26"), Color("#5f8f34"), Color("#c9d66a")], h / 0.5) if h < 0.5 else _ramp([Color("#4c5a20"), Color("#4a3a20"), Color("#74502a"), Color("#6b3a55")], (h - 0.5) * 2.4 + (h2 - 0.5) * 0.8)
 					col = col.lerp(Color(pal.cloud), smoothstep(0.62, 0.78, h2) * 0.6)
 				"gas":
 					var warp := n.get_noise_3d(p.x * 0.6, p.y * 2.0, z) * 0.18
-					col = _ramp(_cols(pal.bands), (sin((p.y + warp) * 9.0) * 0.5 + 0.5) * 0.75 + h2 * 0.25)
+					col = _ramp(pal.bands, (sin((p.y + warp) * 9.0) * 0.5 + 0.5) * 0.75 + h2 * 0.25)
 				"rogue", "magnetic":
-					col = _ramp(_cols(pal.crust), h)
-					var aur: Array = _cols(pal.aurora)
+					col = _ramp(pal.crust, h)
+					var aur: Array = pal.aurora
 					col = col.lerp(aur[0], smoothstep(0.6, 0.8, absf(p.y)) * smoothstep(0.4, 0.6, h2) * 0.6)
 				"metallic":
-					col = _ramp(_cols(pal.plates), h * 0.7 + h2 * 0.3)
+					col = _ramp(pal.plates, h * 0.7 + h2 * 0.3)
 				"anomalous":
-					col = _ramp(_cols(pal.swirl), n.get_noise_3d(p.x + h2 * 0.6, p.y - h2 * 0.6, z) * 0.5 + 0.5)
+					col = _ramp(pal.swirl, n.get_noise_3d(p.x + h2 * 0.6, p.y - h2 * 0.6, z) * 0.5 + 0.5)
 				"desert":
-					col = _ramp(_cols(pal.dunes), (sin(p.x * 3.0 + h * 4.0) * 0.5 + 0.5) * 0.5 + h * 0.5)
+					col = _ramp(pal.dunes, (sin(p.x * 3.0 + h * 4.0) * 0.5 + 0.5) * 0.5 + h * 0.5)
 				_:
 					col = Color(0.5, 0.5, 0.55)
 			if tint.a > 0:

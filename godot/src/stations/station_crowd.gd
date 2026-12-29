@@ -707,11 +707,17 @@ func _free_spot(f: int, kind: String, who := "") -> Dictionary:
 func _company(list: Array, who: String) -> Dictionary:
 	var at := or_rng.randi() % list.size()
 	var own := {}
+	var sat: Array = []              # a hall has hundreds of places, few of them seats someone is in
+	for o in list:
+		if o.taken != null and str(o.kind) == "sit":
+			sat.append(o)
+	if sat.is_empty():
+		return {}
 	for i in range(list.size()):
 		var c: Dictionary = list[(at + i) % list.size()]
 		if str(c.kind) != "sit" or c.taken != null:
 			continue
-		var m = _across(list, c)
+		var m = _across(sat, c)
 		if m == null:
 			continue
 		if people(m) != who:

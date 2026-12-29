@@ -521,10 +521,13 @@ func _frame_planet(frac: float):
 	zoom_k = clampf(want, ABS_ZOOM.x, ABS_ZOOM.y) / maxf(float(saved.zoom), 0.001)
 
 ## Queue a redraw of every drawn node in a frozen scene (its process, which
-## normally does this, is off).
+## normally does this, is off). Not what a baked floor was drawn from: its
+## picture stands, and drawing a station's all again took a tenth of a second.
 func _redraw(n: Node):
 	if n is CanvasItem:
 		(n as CanvasItem).queue_redraw()
+	if n.has_method("bake") and n.get("live") != null:
+		return
 	for c in n.get_children():
 		_redraw(c)
 

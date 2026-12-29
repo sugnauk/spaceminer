@@ -357,10 +357,13 @@ func blocked(p: Vector2, r: float) -> bool:
 	var box := Rect2(p - Vector2(r, r * 0.6), Vector2(r * 2.0, r * 1.2))
 	for y in range(floori((box.position.y - o) / T), floori((box.end.y - o) / T) + 1):
 		for x in range(floori(box.position.x / T), floori(box.end.x / T) + 1):
-			for s in hit.get(Vector3i(f, x, y), []):
-				if (s as Rect2).intersects(box):
+			var there = hit.get(Vector3i(f, x, y))
+			if there == null:
+				continue
+			for s: Rect2 in there:
+				if s.intersects(box):
 					return true
-	return _slant_at(p, r) != null
+	return not FLOORS[f].grid.slant.is_empty() and _slant_at(p, r) != null
 
 ## Walking into a slanted wall takes you along it.
 func slide(p: Vector2, step: Vector2) -> Vector2:
