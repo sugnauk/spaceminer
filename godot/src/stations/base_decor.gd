@@ -95,7 +95,7 @@ func tile_at(sp: Vector2) -> Vector2i:
 ## A base tile as the room it is in counts it; that room becomes the cursor's.
 func local(q: Vector2i) -> Vector2i:
 	var id := int(room.tiles.get(q, -1))
-	if id >= 0:
+	if id >= 0:                     # (the lab, home_lab.gd, is under 0: nothing goes there)
 		hroom = id
 	return q - corner(hroom)
 

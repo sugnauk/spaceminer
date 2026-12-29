@@ -68,6 +68,7 @@ const DeckDepth := preload("res://src/stations/deck_depth.gd")
 const BaseLook := preload("res://src/stations/base_look.gd")
 const Museum := preload("res://src/stations/museum_hall.gd")
 const MuseumUI := preload("res://src/stations/museum_ui.gd")
+const HomeLab := preload("res://src/stations/home_lab.gd")
 const Bots := preload("res://src/stations/service_bots.gd")
 const FishTank := preload("res://src/stations/fish_tank.gd")
 const HomePets := preload("res://src/stations/home_pets.gd")
@@ -190,6 +191,8 @@ var cut
 var ship_room := -1
 var cargo = null                # v0.190 the cargo bay's crates and drones (cargo_scene.gd)
 var cosy: Array = []           # v0.178 warm lamp pools: [pos, radius, colour, k]
+var lab = null                  # your drug lab under the workshop (home_lab.gd)
+var mood := {}                  # the theme it is lit by
 var museum = null               # the museum's hall (museum.gd)
 var players: Array = []         # its record players (record_player.gd)
 var tank = null                 # the fish tank in the armoury (fish_tank.gd)
@@ -393,6 +396,7 @@ func rc_mid(rc: Rect2i) -> Vector2:
 func relight(th: Dictionary):
 	if tiles.is_empty():
 		return
+	mood = th
 	var lo := Vector2i(1 << 20, 1 << 20)
 	var hi := -lo
 	for q in tiles:
@@ -406,6 +410,9 @@ func relight(th: Dictionary):
 		var col: Color = cols.get(ROOM_LIGHT.get(str(r.key), ""), InteriorLight.WARM)
 		if str(r.key) == "museum":
 			lm.pool(rc_mid(rr), T * maxf(rr.size.x, rr.size.y) * 0.54, museum.AIR[museum.look][0], museum.AIR[museum.look][1])
+			continue
+		if str(r.key) == "lab":
+			lab.light(lm)
 			continue
 		var nx := maxi(1, roundi(rr.size.x / 5.0))
 		var ny := maxi(1, roundi(rr.size.y / 5.0))
@@ -632,6 +639,8 @@ func station_label(s: Dictionary) -> String:
 			return Armoury.bay_prompt(g, "ship" if aboard else "base", int(s.i))
 		"pod":
 			return Armoury.pod_prompt(g, int(s.i))
+		"lab_pallet":
+			return lab.label(s)
 	if s.has("label"):
 		return str(s.label)
 	if str(s.get("what", "")) == "galley":
@@ -721,6 +730,8 @@ func build():
 	if hub:
 		build_gallery()
 	depth.dress_base()
+	if lab != null:
+		lab.build()                     # after the walls and the hull round the rest
 	depth.bake_shadows()
 
 ## v0.184 the warm pass: a hub's south wing (where you live) is natural
@@ -729,7 +740,7 @@ func build():
 func wood_room(r: Dictionary) -> bool:
 	if not hub:
 		return false
-	if str(r.key) == "museum":
+	if str(r.key) in ["museum", "lab"]:
 		return true
 	var w: Array = g.home.theme().get("wood", [])
 	return w.has(str(Home.WING_OF.get(str(r.key), "")))
@@ -1147,6 +1158,9 @@ func build_workshop(r: Dictionary):
 	dress(r)
 	add_prop("vx_int_rack", at(r, 20.0, 0.6), rs, 0.0, Vector2(26, 12))
 	seat_pair(r, 13.4, 7.2, true)      # a break from the bench, out of the way
+	if g.home.site < 0:
+		lab = HomeLab.new(self)
+		lab.hatch(r)
 	npcs.append({"p": at(r, 13.0, 3.6), "bot": "smith", "busy": true, "face": PI, "t": 1.5})
 	cosy.append([at(r, 12.5, 1.4), T * 2.6, InteriorLight.WARM, 0.9])
 
@@ -1284,6 +1298,8 @@ func build_obs(r: Dictionary):
 ## What you see through an observation deck's glass: deep space, drifting
 ## stars, the edge of the planet the base orbits, now and then a ship.
 func draw_under():
+	if lab != null and lab.below():
+		under.draw_rect((lab.rect() as Rect2).grow(26.0 * T), Color("#04060a"))      # no sky down there
 	for q in shafts:
 		under.draw_rect(Rect2(Vector2(q) * T, Vector2(T, T)).grow(0.5), Color("#04060a"))
 	for vr in obs_views:
@@ -1684,6 +1700,8 @@ func _process(dt: float):
 			q.step(minf(dt, 0.1))
 	if museum != null:
 		museum.step(minf(dt, 0.1))
+	if lab != null:
+		lab.step(dt)
 	if pod_flash is Array:
 		pod_flash[1] = float(pod_flash[1]) + dt / 0.7
 		if float(pod_flash[1]) >= 1.0:
@@ -1704,7 +1722,7 @@ func _process(dt: float):
 	step_lift(dt)
 	step_sleep(dt)
 	bank.step(dt, player)
-	if not leaving and not bank.busy() and modal == null and not busy and not g.smoke and arrive < 0.0 and launch < 0.0 and sleep_t < 0.0 and not bool(player.seated):
+	if not leaving and not bank.busy() and modal == null and not busy and not g.smoke and arrive < 0.0 and launch < 0.0 and sleep_t < 0.0 and not bool(player.seated) and not (lab != null and lab.busy()):
 		walk(dt)
 	# hold thrust in the pilot seat to launch (controls audit)
 	if g.controls.seat_launch(dt, bool(player.seated) and not leaving and modal == null and not busy and arrive < 0.0 and launch < 0.0):
@@ -1735,7 +1753,7 @@ func _process(dt: float):
 	# keep the base on screen: no wide margins of empty space
 	var hw := vs.x * 0.5 / z
 	var hh := vs.y * 0.5 / (z * sy)
-	var bx := bounds_w.grow(2.0 * T)
+	var bx := bounds_w.grow(2.0 * T) if lab == null or not lab.below() else (lab.rect() as Rect2).grow(3.0 * T)
 	cam.x = clampf(cam.x, minf(bx.position.x + hw, bx.get_center().x), maxf(bx.end.x - hw, bx.get_center().x))
 	cam.y = clampf(cam.y, minf(bx.position.y - 3.0 * T + hh, bx.get_center().y), maxf(bx.end.y - hh, bx.get_center().y))
 	world.scale = Vector2(z, z * sy)
@@ -1758,7 +1776,7 @@ func _process(dt: float):
 	vox.queue_redraw()
 	depth.step(dt)
 	fx.queue_redraw()
-	if not obs_views.is_empty():
+	if not obs_views.is_empty() or lab != null:
 		under.queue_redraw()
 	if mates == null and arrive < 0.0:
 		mates = CrewLife.new(g, self, false)
@@ -1818,7 +1836,7 @@ func asleep() -> bool:
 
 func update_near():
 	near = null
-	if arrive >= 0.0 or launch >= 0.0 or sleep_t >= 0.0:
+	if arrive >= 0.0 or launch >= 0.0 or sleep_t >= 0.0 or (lab != null and lab.busy()):
 		return
 	if not bool(player.seated) and g != null and g.get("dropped") != null:
 		var fl: Dictionary = g.dropped.in_reach()
@@ -1994,6 +2012,8 @@ func interact():
 			open_modal(g.arcade.at_home(str(s.game)))
 		"cards":
 			open_modal(CardTable.Board.new(g, self))
+		"lab_hatch", "lab_up", "lab_book", "lab_pallet":
+			lab.use(s)
 		"curator":
 			open_modal(MuseumUI.Desk.new(g, self))
 		"exhibit":
@@ -2176,6 +2196,16 @@ func museum_grown():
 		nn.player.seated = false
 		nn.cam = nn.player.p
 
+## The cellar has been opened up, or something new stands in it (home_lab.gd).
+func lab_grown():
+	var here: bool = lab.below()
+	relayout()
+	var nn = g.exchange.node
+	if nn != null and nn != self and nn.lab != null:
+		nn.player.p = nn.lab.at(HomeLab.TABLE.x, HomeLab.TABLE.y + 1.4) if here else nn.lab.top + Vector2(0, 26)
+		nn.player.seated = false
+		nn.cam = nn.player.p
+
 # ----------------------------------------------------------------- draw
 
 func draw_statics(v, r: Dictionary):
@@ -2342,6 +2372,8 @@ func draw_room(v):
 			q.draw(v)
 	if museum != null:
 		museum.draw(v)
+	if lab != null:
+		lab.draw(v)
 	draw_armoury(v)
 	draw_storage(v)
 	draw_trophies(v)
@@ -2519,6 +2551,8 @@ func draw_fx():
 			draw_spray(ps, vt)
 	if sleep_t >= 0.0:
 		draw_sleep(vt)
+	if lab != null and lab.busy():
+		fx.draw_rect(view_rect.grow(40.0), Color(0.01, 0.01, 0.02, lab.dark()))
 	for s in sparks:
 		var q2: Vector2 = s.p - Vector2(0, 20.0 * vt)
 		fx.draw_circle(q2, 6.0 * float(s.t) / 0.4, Color(1.0, 0.8, 0.4, float(s.t) / 0.4))

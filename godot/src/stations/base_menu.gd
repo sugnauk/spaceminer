@@ -24,7 +24,7 @@ const ROWS := {
 		["cards", "Games table", "Play Broadside, the card game of two fleets"],
 		["curator", "Museum", "The curator: digs, the collection and the till"]],
 	"CARGO": [["cargo", "Cargo control", "Move cargo between ship, bay and stations"], ["storage", "Ship storage", "Spare ship parts"],
-		["ore", "Ore line", "Stock and refining"]],
+		["ore", "Ore line", "Stock and refining"], ["lab_book", "Your lab", "Batches, and what they need"]],
 }
 const IN_PERSON := ["bunk"]
 
@@ -59,6 +59,9 @@ func news(kind: String) -> String:
 			return "%d ripe" % r if r > 0 else ""
 		"curator":
 			return "The till holds ₢%s" % g.fmt(floorf(float(g.museum.st().till))) if float(g.museum.st().till) >= 100.0 else ""
+		"lab_book":
+			var done: Array = g.ownlab.ORDER.filter(func(k): return g.ownlab.ready(k))
+			return "%d batch%s to store" % [done.size(), "" if done.size() == 1 else "es"] if not done.is_empty() else ""
 		"bunk":
 			return "You are injured" if float(g.roles.injury()) > 0.0 else ""
 	return ""
