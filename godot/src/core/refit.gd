@@ -461,6 +461,7 @@ func strip(i: int):
 	for k in ["fitted", "finish"]:
 		if g.S.has("crafting") and g.S.crafting.has(k):
 			g.S.crafting[k].erase(str(i))
+	g.ftech.st().fit.erase(str(i))
 
 # ------------------------------------------------- hull sheet text
 ## Shared by the shipyard window and the exchange showroom cards.

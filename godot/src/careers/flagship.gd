@@ -470,6 +470,7 @@ func launch_wing() -> int:
 		var i := int(left[n])
 		var s: Dictionary = g.combat.spawn(wi, "you", wing_cls(i), at + Vector2.from_angle(TAU * float(n) / float(left.size())) * WING_OUT)
 		s.bay_wing = i
+		s.own = i
 		s.bay_cap = cap
 		s.scripted = true
 		s.from = "bay"          # no automatic shipyard reinforcement (combat.destroy)

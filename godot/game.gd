@@ -884,7 +884,7 @@ func _ready():
 			# v0.66: a save from before research was removed
 			ui.notify("Research is gone: gear and plans are now sold in shops. Your research and blueprint points were refunded: +₢%s" % fmt(float(S.plans_refund)), UI.C_GOLD, 20.0)
 			S.erase("plans_refund")
-		for k in ["route_refund", "company_refund"]:
+		for k in ["route_refund", "company_refund", "tech_refund"]:
 			if S.has(k):
 				ui.notify(str(S[k]), UI.C_GOLD, 20.0)
 				S.erase(k)
@@ -1490,10 +1490,6 @@ func total(a: Array) -> int:
 ## v0.66: a plan (schematic, retrofit or charter) the corporation owns.
 func has_plan(k: String) -> bool:
 	return S.get("plans", {}).get(k, false)
-
-## Bonus from integrated foreign technology (0 when none).
-func fmod(k: String) -> float:
-	return ftech.mod(k) if ftech != null and not S.is_empty() else 0.0
 
 func mega_done(k: String) -> bool:
 	# v0.77: megastructures only come as the crown of a Great station

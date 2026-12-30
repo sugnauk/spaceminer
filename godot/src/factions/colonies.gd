@@ -121,7 +121,7 @@ func count(min_stage := 1) -> int:
 
 ## Settling costs more on later planets and for each colony you already run.
 func colony_cost(wi := -1) -> float:
-	return 90000.0 * pow(1.6, count(1)) * _rank_mult(wi) * (1.0 + g.fmod("station_cost"))
+	return 90000.0 * pow(1.6, count(1)) * _rank_mult(wi)
 
 func _rank_mult(wi: int) -> float:
 	if wi < 0:

@@ -5,8 +5,9 @@ extends SceneTree
 ## A page is any ui.open() id (inventory, c_all, galaxy, settings ...),
 ## "hud" (flying, no window), "hud_fight" (weapons free, toasts piled up), or "set:<page>" for a settings page
 ## (audio, display, access, controls, game), "loot" for a searched body
-## (the loot panel; "loot:<seconds>" for one being searched), "crate:<tier>[:vault]" for a mission crate with a good find in it, "search:<tier>:<seconds>" for one being searched, "fac:<page>" for a Factions page (rep, standing, trade, tech). "<page>@<px>" scrolls the window down first.
+## (the loot panel; "loot:<seconds>" for one being searched), "crate:<tier>[:vault]" for a mission crate with a good find in it, "search:<tier>:<seconds>" for one being searched, "fac:<page>" for a Factions page (rep, standing, tech). "<page>@<px>" scrolls the window down first.
 ## "codex:<entry>[:found]" is one Codex entry, "hangar_full" the Hangar with six ships,
+## "bench:<blueprint>" your workshop's bench with it open,
 ## "busy:<page>" any page of a company with something of everything.
 ## "died_ship" the card after losing your ship, "site died_site" the one after dying on foot.
 ## "title", "pause" and "loading" are the front menus and loading screen.
@@ -184,7 +185,21 @@ func _process(_dt: float) -> bool:
 		root.add_child(ls)
 		wait = 40
 		return false
+	elif pg.begins_with("bench:"):
+		# your workshop's bench with one blueprint open (bench:vharr_lance)
+		for i in range(game.db.res_count):
+			game.S.stock[i] = 400
+		for f in ["vharr", "rust", "concord"]:
+			game.ftech.add_goods(f, 7)
+		game.ftech.add_part("concord_shield")
+		game.ftech.fit("concord_shield", int(game.S.hull_id))
+		game.ftech.add_part(pg.get_slice(":", 1))
+		var bn = load("res://src/ui/win_crafting.gd").Bench.new(game, null, "workshop")
+		ui.root.add_child(bn)
+		bn.pick = pg.get_slice(":", 1)
+		bn.rebuild()
 	elif pg.begins_with("fac:"):
+		game.opening.st().all = true       # a new pilot's Wristlink has it locked
 		ui.dip_page(pg.trim_prefix("fac:"))
 		ui.open("factions")
 	elif pg == "market":

@@ -49,10 +49,9 @@ const TABLES := {
 	"org": {"": "vx_find_tags", "customs": "vx_police_exciseman", "authority": "vx_police_magistrate", "corporation": "vx_unit_crusher", "institute": "vx_struct_lab", "guild": "vx_unit_freighter",
 		"settlement": "vx_st_home_0", "charter": "vx_station", "toll_line": "vx_sf_buoy",
 		"prospectors": "vx_unit_excavator", "wreckwrights": "vx_ship_limpet", "frontier": "vx_st_home_1", "cinder_hand": "vx_boost_burnrush", "shears": "vx_pirate_grapnel", "evening_set": "vx_ld_piano", "syndicate": "vx_int_black_2x2"},
-	# foreign technology
-	"tech": {"": "vx_find_parts", "vharr_lance": "vx_vharr_shrike", "vharr_regen": "vx_vharr_mantle", "vharr_spawn": "vx_vharr_outpost", "vharr_swarm": "vx_vharr_sliver", "rust_scrap": "vx_junk_plate_b",
-		"rust_salvage": "vx_sh_part_tractor", "rust_jury": "vx_sh_sgun_cannon", "concord_shield": "vx_war_pylon_concord", "concord_focus": "vx_sh_sgun_laser",
-		"concord_harmonic": "vx_sh_part_range", "concord_relic": "vx_sf_relic_spire"},
+	# foreign ship parts
+	"tech": {"": "vx_find_parts", "vharr_lance": "vx_sh_sgun_laser", "vharr_regen": "vx_sh_part_refine", "concord_shield": "vx_sh_part_reactor", "concord_focus": "vx_sh_part_range",
+		"rust_jury": "vx_sh_sgun_cannon", "rust_salvage": "vx_sh_part_tractor"},
 	# achievements, by category
 	"feat": {"": "vx_decor_trophy", "Combat": ["vx_war_fighter", "vx_vharr_fighter", "vx_pirate_grapnel"], "Bounties & law": ["vx_police_outrider", "vx_find_tags", "vx_police_bailiff"],
 		"Mining": ["vx_unit_excavator", "vx_sf_deposit", "vx_unit_crusher", "vx_sf_vein"], "Trade & hauling": ["vx_unit_hauler", "vx_int_crate_2x2", "vx_find_cr", "vx_unit_freighter"],

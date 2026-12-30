@@ -58,7 +58,7 @@ func rescue_fee() -> int:
 	# v0.86: a twentieth of your credits, at most four times the base (it was
 	# a fifth of everything you had, uncapped)
 	var far: float = 1.0 if g.get("rfx") == null or g.rfx.rescue_ok() else g.rfx.RESCUE_FAR
-	return int(round((base + minf(maxf(0.0, float(g.S.credits)) * 0.05, base * 4.0)) * (1.0 + g.fmod("rescue_fee")) * far))
+	return int(round((base + minf(maxf(0.0, float(g.S.credits)) * 0.05, base * 4.0)) * far))
 
 func in_debt() -> bool:
 	return float(g.S.credits) < 0.0

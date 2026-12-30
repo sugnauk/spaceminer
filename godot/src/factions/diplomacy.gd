@@ -4,7 +4,7 @@ extends RefCounted
 ## Treaties need a minimum standing to sign and lapse if standing falls well
 ## below it:
 ##  * border pact: freezes the border between you;
-##  * open trade: 10% off their technology;
+##  * open trade: their foreign ship parts take a fifth less of their goods;
 ##  * non-aggression: they launch no raids on you;
 ##  * alliance: shared defence (allied ships join your fights) and escorts that
 ##    halve raids on your routes.
@@ -56,7 +56,7 @@ const TREATIES := [
 	{"key": "border", "name": "Border pact", "min": -15.0, "cost": 1500.0,
 		"desc": "Freezes the border between you: neither side expands into the other's empty sectors."},
 	{"key": "trade", "name": "Open trade", "min": 10.0, "cost": 2500.0,
-		"desc": "10% off their technology."},
+		"desc": "Foreign ship parts take a fifth less of their goods to build."},
 	{"key": "nonaggression", "name": "Non-aggression pact", "min": 0.0, "cost": 3500.0,
 		"desc": "They launch no raids on your stations."},
 	{"key": "alliance", "name": "Alliance", "min": 50.0, "cost": 12000.0,
@@ -559,7 +559,7 @@ func rel_text(a: String, b: String) -> String:
 # ------------------------------------------------------------------ dev
 
 ## --diplo-demo: a mid-game diplomatic position for renders. The player is at
-## the second Kepler planet, with treaties and foreign tech.
+## the second Kepler planet, with treaties and foreign ship parts.
 func dev_demo():
 	var wi := int(g.db.systems[0].first) + 1
 	for key in ["diplo", "ftech", "fgoods"]:
@@ -581,9 +581,9 @@ func dev_demo():
 	sign_treaty("rust", "trade")
 	sign_treaty("concord", "nonaggression")
 	sign_treaty("concord", "trade")
-	g.ftech.buy("rust_salvage")
-	g.ftech.buy("concord_shield")
-	g.ftech.add_salvage("vharr", 3)
+	g.ftech.add_part("rust_salvage")
+	g.ftech.add_part("concord_shield")
+	g.ftech.add_goods("vharr", 3)
 	g.ftech.add_goods("rust", 5)
 	g.S.stock[1] = 4000
 	pay_truce()
