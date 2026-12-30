@@ -74,8 +74,9 @@ GROWTH = {
     "courts": {"pitch": 10, "yard": 7, "every": 2, "chance": 0.75, "neon": (-4,), "green": 0.95,
                "homes": [(1, 4, 3, 5, 2), (2, 5, 3, 6, 3), (2, 6, 4, 6, 2), (3, 7, 3, 5, 2), (-2, 6, 5, 5, 12), (-1, 9, 5, 5, 4)],
                "yards": {"spice": 9, "silk": 8, "rugs": 8, "dyers": 9, "tea": 9, "pool": 9, "scales": 9, "bales": 9, "crates": 9},
-               # small ones for the corners left over: how wide, and where
-               "corner": 5, "corners": {"stall": (6, ("bazaar", "wharf")), "garden": (6, ("court",)), "washing": (5, ("court", "bazaar", "wharf"))}},
+               # small ones for the corners left over: how wide, how deep, and where
+               "clear": 3, "corners": {"stall": (6, 5, ("bazaar", "wharf")), "garden": (6, 5, ("court",)), "washing": (5, 5, ("court", "bazaar", "wharf")),
+                                       "cart": (5, 3, ("bazaar", "wharf")), "lounge": (6, 3, ("court", "bazaar")), "stack": (6, 3, ("wharf", "court"))}},
 }
 QUARTERS = {"wharf": ("scales", "bales", "crates", "tea"), "bazaar": ("spice", "silk", "rugs", "tea"), "court": ("dyers", "pool", "tea", "rugs", "bales")}
 
@@ -322,21 +323,27 @@ def grown(lay, rng, used, g, area):
     free = used.copy()
     for x, y, w in road:
         free[y:y + 2, x:x + w] = True
-    for k, n in enumerate(range(3, H - 1) if "corners" in way else ()):        # one row at a time, so they lie where the ground does
-        x = 1 + k * 7 % 5
-        while x < W - 8:
-            can = [q for q, (w, where) in way["corners"].items() if here(x + w / 2, n) in where and n + way["corner"] < H and not free[n - 1:n + way["corner"] + 1, x - 1:x + w + 1].any()]
-            if can:
-                q = min(can, key=lambda q: (last.get(q, -1), rng.random()))
-                w = way["corners"][q][0]
-                last[q] = len(yards)
-                yards.append([q, x, n, w, way["corner"]])
-                free[n:n + way["corner"], x:x + w] = True
-                x += w
-            x += 1
+    clear = way.get("clear", 4)
+    if "corners" in way:
+        for x, y, w, h, kind in blocks:        # what stands behind a tower would show on top of it
+            if kind in (-1, -4):
+                free[max(0, y - 5):y, x:x + w] = True
+    for d in sorted({q[1] for q in way.get("corners", {}).values()}, reverse=True):
+        for k, n in enumerate(range(3, H - d - 1)):        # one row at a time, so they lie where the ground does
+            x = 1 + k * 7 % 5
+            while x < W - 8:
+                can = [q for q, (w, deep, where) in way["corners"].items() if deep == d and here(x + w / 2, n) in where and not free[n - 1:n + d + (d > 3), x - 1:x + w + 1].any()]
+                if can:
+                    q = min(can, key=lambda q: (last.get(q, -1), rng.random()))
+                    w = way["corners"][q][0]
+                    last[q] = len(yards)
+                    yards.append([q, x, n, w, d])
+                    free[n:n + d, x:x + w] = True
+                    x += w + (0 if d > 3 else rng.randint(1, 5))
+                x += 1
     for y in range(4, H - 1):
         for x in range(2, W - 2):
-            if not free[y - 3:y + 1, x - 2:x + 2].any() and rng.random() < way.get("green", 0.7):
+            if not free[y + 1 - clear:y + 1, x - 2:x + 2].any() and rng.random() < way.get("green", 0.7):
                 street.append([x, y, rng.choice((1, 2, 2, 3, 4))])
                 free[max(0, y - 3):y + 3, max(0, x - 3):x + 4] = True
     return blocks, {"yards": yards, "street": street, "road": road, "walks": walks}

@@ -8,7 +8,7 @@ extends "res://src/stations/tube_yards.gd"
 const Oruun := preload("res://src/stations/oruun.gd")
 const Thessil := preload("res://src/stations/thessil.gd")
 
-const LAID := {"spice": "tile", "silk": "mosaic", "rugs": "tile", "dyers": "tile", "tea": "mosaic", "pool": "mosaic", "scales": "steel", "bales": "works", "crates": "works", "stall": "tile", "garden": "stone", "washing": "tile"}
+const LAID := {"spice": "tile", "silk": "mosaic", "rugs": "tile", "dyers": "tile", "tea": "mosaic", "pool": "mosaic", "scales": "steel", "bales": "works", "crates": "works", "stall": "tile", "garden": "stone", "washing": "tile", "cart": "tile", "lounge": "mosaic", "stack": "works"}
 const TOPS := [
 	["/_gilt", []], ["vx_sd_floor_brick", [["vx_rf_tarp", 0.5]]], ["vx_sd_floor_terrazzo", [["vx_rf_garden", 0.3], ["vx_decor_palm", 0.74]]],
 	["vx_rf_tar", [["vx_rf_skylight", 0.34], ["vx_rf_dish", 0.8]]], ["/_clan", []], ["vx_sd_floor_stone", [["vx_rf_washing", 0.5]]],
@@ -83,8 +83,8 @@ func _spice(p: Vector2, half: float, k: int):
 
 ## Cloth by the bolt, on rails and hung over the court.
 func _silk(p: Vector2, half: float, k: int):
-	for i in range(4):
-		_put("vx_cd_drape", p + Vector2(-half + 24 + i * (half - 24) * 0.667, -146), 0.0, room.ZONE_SLOT + (k + i) % 6)
+	for i in range(3):
+		_put("vx_ob_clothline_%d" % ((k + i) % 3), p + Vector2((i - 1) * 62, -142))
 	_put("vx_sh_clothes_rail", p + Vector2(-50, -96), 0.0, room.ZONE_SLOT + k % 6)
 	_put("vx_sh_clothes_rail", p + Vector2(2, -100), 0.0, room.ZONE_SLOT + (k + 3) % 6)
 	_put("vx_sh_fold_table", p + Vector2(54, -84))
@@ -167,6 +167,28 @@ func _bales(p: Vector2, half: float, k: int):
 	_who("dockhand", p + Vector2(20, -70), PI, "talk", k + 1)
 	if k % 2:
 		_who("town", p + Vector2(-6, -66), 0.0, "browse", k + 2)
+
+## The small ones, three tiles deep: somebody selling from a cart,
+func _cart(p: Vector2, half: float, k: int):
+	_put("vx_city_foodcart", p + Vector2(-10, -46), 0.0, room.ZONE_SLOT + k % 6)
+	_put("vx_ob_potrack_%d" % (k % 2), p + Vector2(half - 20, -36))
+	_who("vendor", p + Vector2(22, -40), PI * 0.5, "serve", k)
+	_who("town", p + Vector2(-12, -16), -PI * 0.5, "queue", k + 1)
+
+## friends on a carpet,
+func _lounge(p: Vector2, half: float, k: int):
+	_rug("vx_dr_weave", p + Vector2(0, -24), room.ZONE_SLOT + k % 6)
+	_put("vx_decor_palm" if k % 2 else "vx_fl_tub", p + Vector2(-half + 16, -44))
+	for s in [-1.0, 1.0]:
+		_put("vx_decor_stool", p + Vector2(s * 24.0, -26))
+		_who("town", p + Vector2(s * 23.0, -25.5), 0.0 if s < 0.0 else PI, "eat", k + int(s) * 3, "sit")
+	_put("vx_decor_table_round", p + Vector2(0, -26))
+
+## and goods nobody has fetched yet.
+func _stack(p: Vector2, half: float, k: int):
+	_put("vx_ob_boxstack_%d" % (k % 4), p + Vector2(-half + 34, -38))
+	_put(["vx_ob_barrels_0", "vx_ob_woolbale_0", "vx_ob_grain_1"][k % 3], p + Vector2(half - 30, -34))
+	_who("dockhand", p + Vector2(4, -26), [0.0, PI][k % 2], "work" if k % 3 else "talk", k)
 
 ## Crates under a small crane.
 func _crates(p: Vector2, half: float, k: int):
