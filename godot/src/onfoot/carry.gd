@@ -61,8 +61,9 @@ static func put_one(v, gun: Dictionary, p: Vector2, face: float, lift: float, or
 ## Every gun on someone. guns: [{key}], drawn: index in their hands (-1: weapon
 ## down), who: what they wear (a torso, or "foe_<look>"), legs and arms: the pose, kick: the shot just
 ## fired: 0..1 (gun_feel.gd), or for you gun_fx.gd pose(). backs: gets the places
-## in the drawing queue of the long guns on the back, hands that of the drawn one.
-static func put_guns(v, p: Vector2, face: float, lift: float, order: float, guns: Array, drawn: int, who := "", pack := "", legs := "idle", arms := "", sc := 1.0, tint := Color(0, 0, 0, 1), kick = 0.0, backs := [], hands := []):
+## in the drawing queue of the long guns on the back, hands that of the drawn one,
+## thigh that of a pistol in its holster.
+static func put_guns(v, p: Vector2, face: float, lift: float, order: float, guns: Array, drawn: int, who := "", pack := "", legs := "idle", arms := "", sc := 1.0, tint := Color(0, 0, 0, 1), kick = 0.0, backs := [], hands := [], thigh := []):
 	var fwd := Vector2.from_angle(face)
 	var right := Vector2(-fwd.y, fwd.x)
 	var toward := fwd.y                # > 0: facing the camera (down the screen)
@@ -98,4 +99,5 @@ static func put_guns(v, p: Vector2, face: float, lift: float, order: float, guns
 		elif v.has_sprite("vx_chr_gunhip_" + key):
 			# when that side faces the camera: over the body, legs and torso, under the arm
 			var q := p + right * float(a.get("hip", 0.0)) * u + fwd * float(STRIDE.get(legs, 0.0)) * u
+			thigh.append(v.queue.size())
 			v.put("vx_chr_gunhip_" + shown, q, face, sc, tint, lift, order + (0.0011 if fwd.x > -0.2 else -0.0004))
