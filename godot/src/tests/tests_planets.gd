@@ -187,7 +187,7 @@ func test_lowtown():
 	var yard := PackedVector2Array(Low.WALL)
 	ok(not m.houses.any(func(h): return Geometry2D.is_point_in_polygon(Vector2(h.get_center()), yard)), "no house among the ships")
 	var near: Array = m.areas.filter(func(a): return absf(m.stops[a.d].x / 24.0 - (a.r as Rect2i).get_center().x) < 6.0 and absf(m.stops[a.d].y / 24.0 - 88.0) < 16.0)
-	ok(near.size() == 3, "the train stops in the middle of every district (%d)" % near.size())
+	ok(near.size() == 4, "the train stops in the middle of every district (%d)" % near.size())
 	var air: Image = CityAir.paint(s)
 	var dry: Array = []                  # the moon garden and its boats lie in the pool
 	for a in m.wonders:
@@ -235,6 +235,8 @@ func test_own_streets():
 		shops.sort()
 		ok(shops == want, "%s: it has the same shops as any capital (%d of %d)" % [nm, shops.size(), want.size()])
 		ok((m.pads as Array).size() == 14 and (m.displays as Array).size() == 17, "%s: fourteen pads and seventeen ships" % nm)
+		var bare: Array = m.pads.filter(func(k): return m.surf[(k.r as Rect2i).get_center().y * W + (k.r as Rect2i).get_center().x] != Gen.SURF_PAD) + m.displays.filter(func(k): return m.surf[Gen.tile_of(k.p).y * W + Gen.tile_of(k.p).x] != Gen.SURF_DAIS)
+		ok(bare.is_empty() and W == int(kit.row.get("w", 608)), "%s: its pads and plinths are paved where they stand (%d not), %d wide" % [nm, bare.size(), W])
 		ok(not form.has("mark") or m.has("landmark"), "%s: its landmark stands" % nm)
 		ok(m.houses.size() > 60, "%s: housing round it (%d)" % [nm, m.houses.size()])
 		ok(m.wonders.size() == load("res://src/planets/city_wonders.gd").OF_CITY.get(key, []).size(), "%s: its wonders have room (%d)" % [nm, m.wonders.size()])
@@ -246,7 +248,8 @@ func test_own_streets():
 ## more building than floor. [stops west to east, the food stop's name, yards]
 const WIDE := {"city_mercato": [["show", "market", "food", "port"], "Lantern Quay", 2],
 	"city_resinhold": [["port", "show", "food", "market"], "Feeding Hall", 2],
-	"city_boreal": [["port", "market", "food", "show"], "Soup Street", 2]}
+	"city_boreal": [["port", "market", "food", "show"], "Soup Street", 2],
+	"city_gibbet": [["market", "port", "food", "show"], "The Bends", 0]}
 
 func test_wide_city():
 	for key in WIDE:
