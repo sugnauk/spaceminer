@@ -2,6 +2,57 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.411.0 (2026-12-29)
+
+- Your own ships now guard your stations. On the Fleet page, pick a ship you aren't flying, somebody from your crew to fly it, and a station. The station repairs them for free.
+- If a ship on guard is shot down, its pilot is in an escape pod and the ship is an insurance claim.
+- The nameless warships built at shipyards are gone. Any you had are paid back, with their materials. Gun batteries stay, on the Fleet page.
+- The late game invasion now comes from whoever you went to war with in the story, and their enemies help you hold them off. Calling a truce ends it.
+- Stations no longer need power. Power stations, assay laboratories and the Fleet power routing upgrade are gone and paid back. Drones and refineries always work at full speed.
+
+## v0.410.1 (2026-12-29)
+
+- The ship market, Collection, Achievements and Blueprints pages open much faster.
+- Opening the system map again no longer repaints every planet.
+- No more short freeze when you arrive where rival miners work, and big station halls load a little faster.
+- Pirates can hear you cut a rare rock in lawless space again.
+- Fixed: photo mode slowing down in stations, the pet shelter list jumping to the top, and pilot console and map buttons failing after you had left the place.
+- Fixed: missing pieces of bridge shadows in towns.
+
+## v0.410.0 (2026-12-29)
+
+- Company freighter routes are gone. The cargo jobs you fly yourself are unchanged.
+- Freighters and the Mercenary charter you had bought are refunded when your game loads.
+- Your own crew now land with you from a Harrow or Cataphract, on every mission on foot. Choose who stays on the ship on the Crew page.
+- Crew who are still down when you leave a mission get hurt and rest for a while. A med bay on your ship patches them up at once.
+- Wingmen are now captains you know. Ask one who likes you to fly with you, in their own ship. If they are shot down, go and pick up their pod.
+- Your crew take turrets that have no bot. Gunners aim best.
+- Nameless hired troops, wingmen and rented turret robots are gone. Anything you had hired is paid back.
+- Ship mastery now grows from whatever you fly a ship for: fighting, hauling, trading at a profit, exploring and salvage count as well as mining.
+- Each ship offers mastery paths that suit it. Only ships with a mining tool offer the mining paths, and only ships that carry drones offer fleet command.
+- A new path, Gunnery: more gun damage, faster shield recharge and stronger shields.
+- Mastery you already earned is kept, and so is the path you chose.
+- Mastery rank descriptions now only list what the ranks really do.
+- Central Free Port is spread out like Concord Prime: five separate areas joined by a tube, with the Open Exchange, Silk Row, the Lantern Market, Chandlers' Quay and the ship auction each at a stop of their own.
+- Kepler is spread out too, in its own smaller way: three stops, the Ring Docks, the Town Market and the Pilots' Hall, with longer rides between them through homes, gardens and dry docks.
+
+## v0.409.0 (2026-12-29)
+
+- The prison ship is on a shift now: guards play cards, eat and sleep until they notice you, a dog walks the spine, and somebody comes to look when the watch post goes dark.
+- Prisoners sleep, sit and pace in their cells, and call to you. Trusties are let out to work: talk to one and they will pull the breakers or slip you the cell key.
+- In a prison riot the rioters sit round their fires, and two tied-up officers will help if you cut them loose.
+- The refinery has a works crew who carry on in the heat. They can cool a channel or send the steam over for you, and on a meltdown one of them opens a valve.
+- In a Vharr nest, workers carry from the vats to the eggs and tenders calm the clutches. The doors open for them, so you can slip in behind one. Somebody who never got out may be hiding there.
+- At a fallen ship, both camps have a cook, a medic with a patient and a carrier who will help you while their crew has nothing against you. The crew that wins goes back to its fire.
+- Some fallen ships are now reached at first light or in a storm.
+- In a Vharr nest, nobody starts out standing in the acid any more, which used to wake the whole nest before you had moved.
+
+## v0.408.0 (2026-12-29)
+
+- Eight stations now have a fish tank each, stocked with fish from their own worlds, from glassfins at Glacier Drift to cinder eels at Ember Verge. Drop them some food as you pass.
+- The fish tank in your base's armoury is gone.
+- The telescope on your base's observation deck works: look at the other worlds round your star, and the star itself.
+
 ## v0.407.1 (2026-12-29)
 
 - Giant beasts now flatten the plants they fight in: dry grass goes down under the Great worm, sedge under the Stone stingray's wings and falls, and frost flowers and crystals break where a tentacle, a tail or a falling star lands.

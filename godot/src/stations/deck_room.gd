@@ -357,10 +357,13 @@ func blocked(p: Vector2, r: float) -> bool:
 	var box := Rect2(p - Vector2(r, r * 0.6), Vector2(r * 2.0, r * 1.2))
 	for y in range(floori((box.position.y - o) / T), floori((box.end.y - o) / T) + 1):
 		for x in range(floori(box.position.x / T), floori(box.end.x / T) + 1):
-			for s in hit.get(Vector3i(f, x, y), []):
-				if (s as Rect2).intersects(box):
+			var there = hit.get(Vector3i(f, x, y))
+			if there == null:
+				continue
+			for s: Rect2 in there:
+				if s.intersects(box):
 					return true
-	return _slant_at(p, r) != null
+	return not FLOORS[f].grid.slant.is_empty() and _slant_at(p, r) != null
 
 ## Walking into a slanted wall takes you along it.
 func slide(p: Vector2, step: Vector2) -> Vector2:
@@ -483,17 +486,21 @@ func lay_record(a: Dictionary):
 	if not a.is_empty():
 		solids.append(Discs.solid(a))
 
+## The tiles of floor 0 you can walk to.
+func on_foot() -> Dictionary:
+	var from: Vector2 = lift_front(hangar_lift())
+	return FLOORS[0].grid.reach(floori(from.x / T), floori((from.y - oy(0)) / T))
+
 ## Put down the machines and pool tables this place has (arcade/spots.gd AT), and
-## its animal shelter (pet_shelter.gd):
+## its animal shelter (pet_shelter.gd) and fish tank (fish_tank.gd):
 ## on floor 0, clear of shops, lifts, seats and whatever `off`(point) says is
 ## taken, as near `by` as there is room.
 func seat_games(place: String, by := Vector2.ZERO, off := Callable(), corner := Vector2.ZERO):
 	games = Spots.new(g, place)
 	games.level = floor_z
-	if not Spots.AT.has(place) and not place in Shelter.AT:
+	if not Spots.AT.has(place) and not place in Shelter.AT and not FishTank.TANKS.has(place):
 		return
-	var from: Vector2 = lift_front(hangar_lift())
-	var ground: Dictionary = FLOORS[0].grid.reach(floori(from.x / T), floori((from.y - oy(0)) / T))
+	var ground := on_foot()
 	var open: Array = range(Items.ZONES.size()).filter(func(z): return zone_open(z) and zone_floor(z) == 0)
 	var shops: Array = open.map(func(z): return shop_rect(z).grow(T))
 	var fronts: Array = open.map(func(z): return shop_front(z))
@@ -508,6 +515,9 @@ func seat_games(place: String, by := Vector2.ZERO, off := Callable(), corner := 
 	var put: Array = games.seat(l, free, corner)
 	solids.append_array(put)
 	shelter = Shelter.seat(self, place, free)
+	tank = FishTank.seat(self, place, by, free)
+	if tank != null:
+		put.append(Rect2(tank.p - FishTank.SIZE * 0.5, FishTank.SIZE))
 	if crowd is DeckCrowd:
 		crowd.make_way(put)
 

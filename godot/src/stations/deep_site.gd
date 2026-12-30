@@ -274,9 +274,19 @@ func lead(e: Dictionary, nm: String, mult := 3.2):
 	e.notice = 0.0
 	g.bosses.fit(e, mission)
 
+## Busy, they see half as far, and asleep not at all (onfoot/foe_life.gd).
+func visible_to(e: Dictionary) -> bool:
+	return super(e) and (life == null or life.looks(e, player.p))
+
+## Who lives here, beside the fight (deep_life.gd). A place says for itself.
+func make_life():
+	return null
+
 func draw_enemy(v, e: Dictionary):
 	if e.has("street") and not e.get("surrendered", false):
 		var gz := ground_lift(e.p) - (4.0 if float(e.get("scared", 0.0)) > 0.0 else 0.0)
+		if life != null and life.has_method("draw_street") and life.draw_street(v, e, gz):
+			return
 		var p: Vector2 = (e.p as Vector2) + (e.get("flinch", Vector2.ZERO) as Vector2)
 		Folk3.draw(v, e.street, p, float(e.face), gz, e.p.y + 0.1, float(e.walk), bool(e.moving), "", "", 0.0, 0.6 * float(e.hit))
 		return

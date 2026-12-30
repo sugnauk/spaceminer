@@ -267,7 +267,13 @@ func _process(dt):
 func thumb(pi: int) -> Texture2D:
 	if not thumbs.has(pi):
 		var p: Dictionary = g.db.planets[pi]
-		thumbs[pi] = ImageTexture.create_from_image(P.planet_thumb(p.type, int(p.seed), 40, Color(p.color)))
+		# painted once: the map itself is made anew each time you open it
+		var kept: Dictionary = g.get_meta("planet_thumbs", {})
+		g.set_meta("planet_thumbs", kept)
+		var id := [p.type, int(p.seed), Color(p.color)]
+		if not kept.has(id):
+			kept[id] = ImageTexture.create_from_image(P.planet_thumb(p.type, int(p.seed), 40, id[2]))
+		thumbs[pi] = kept[id]
 	return thumbs[pi]
 
 # ---------------------------------------------------------------- geometry

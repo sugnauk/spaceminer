@@ -7,7 +7,7 @@ extends CanvasLayer
 
 const FStyle := preload("res://src/factions/faction_style.gd")
 const SCENE := "res://src/stations/station_deck.tscn"   # inside a station: one deck in its outside shape
-const TUBE := "res://src/stations/tube_deck.tscn"        # or five areas joined by a tube (tube_deck.gd)
+const TUBE := "res://src/stations/tube_deck.tscn"        # or areas joined by a tube (tube_deck.gd)
 const QUARTER := "res://src/stations/oruun_deck.tscn"   # the Oruun homes up its tower, where it has them
 const DEN := "res://src/stations/interior.tscn"   # Gallows Rock's stacked halls (exchange.gd)
 const HANGAR := "res://src/stations/hangar.tscn"
@@ -188,11 +188,11 @@ func advice() -> Array:
 	var add := func(zone: String, title: String, why: String, price: float, score: float, what: Array):
 		out.append({"of": what, "zone": zone, "shop": zone_name(zone), "title": title, "why": why, "price": price, "score": score})
 	# ship upgrades: value per credit, mining and hauling first
-	var weight := {"laser": 1.0, "cargo": 0.95, "engine": 0.6, "tractor": 0.7, "refine": 0.8, "droneTech": 0.75, "fleetPower": 0.5, "fuel": 0.4, "range": 0.45, "guns": 0.7}
+	var weight := {"laser": 1.0, "cargo": 0.95, "engine": 0.6, "tractor": 0.7, "refine": 0.8, "droneTech": 0.75, "fuel": 0.4, "range": 0.45, "guns": 0.7}
 	var why_up := {"laser": "Every mining tool on this ship cuts faster.", "cargo": "Fewer trips home per load of ore.",
 		"engine": "Quicker trips between the belt and the station.", "tractor": "Pulls loose ore in from further away.",
 		"refine": "Every sale pays more, fleet-wide.", "droneTech": "Your drones cut rock faster.",
-		"fleetPower": "Lets the grid carry a bigger fleet.", "fuel": "Longer range before refuelling.", "range": "Mine from a safer distance.",
+		"fuel": "Longer range before refuelling.", "range": "Mine from a safer distance.",
 		"guns": "This ship's guns and turrets hit harder."}
 	for u in g.db.data.UP:
 		var lvl: int = g.ups.level(u.key)
@@ -223,13 +223,8 @@ func advice() -> Array:
 	var have := {}
 	for b in g.world().structures:
 		have[str(b.key)] = true
-	var pw: Vector2 = g.industry.power(wi)
-	if pw.x < pw.y:
-		add.call("modules", "Power station", "Your grid is short of power, so the fleet is slowed.", float(g.db.struct_by_key.power.cost), 2.0, ["struct", "power"])
 	if not have.has("refinery") and g.industry.can_build("refinery"):
 		add.call("modules", "Refinery", "A drop-off in the belt: shorter trips, better sale prices.", float(g.db.struct_by_key.refinery.cost), 1.2, ["struct", "refinery"])
-	if not have.has("lab") and g.industry.can_build("lab"):
-		add.call("modules", "Assay laboratory", "Assay fees pile up in your station account while it has power.", float(g.db.struct_by_key.lab.cost), 0.9, ["struct", "lab"])
 	# the next schematic for your plants, when this shop sells one
 	for k in ["refining", "steel", "electronics", "advanced_mfg"]:
 		if not g.plans.has(k):
@@ -1020,7 +1015,7 @@ func _swap(path: String, opts: Dictionary):
 	node = ps.instantiate()
 	stage.add_child(node)
 	g.scenes._rest(true, false)
-	if path == SCENE and not opts.has("festival_dim"):
+	if path in [SCENE, TUBE] and not opts.has("festival_dim"):
 		g.festivals.dock(opts)
 		g.broadside.cup.dock(opts)
 	node.setup(g, opts)

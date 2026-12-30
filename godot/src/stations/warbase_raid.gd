@@ -720,14 +720,14 @@ func draw_fx():
 			fx_node.draw_rect(Rect2(top + Vector2(-10, 2), Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
 			fx_node.draw_rect(Rect2(top + Vector2(-10, 2), Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
 		var n := clampf(float(e.get("notice", 0.0)), 0.0, 1.0)
-		if str(e.state) == "patrol" and not alarm and not e.get("asleep", false):
+		if str(e.state) == "patrol" and not alarm and not e.get("asleep", false) and not e.has("dog") and not (life != null and life.doing(e) == "sleep"):
 			# what it can see, on the floor in front of it
 			var c: Vector2 = up.call(e.p, 0.0)
 			var pts := PackedVector2Array([c])
 			for i in range(9):
 				var a2 := float(e.face) + lerpf(-CONE, CONE, i / 8.0)
 				var r := 20.0
-				while r < LOOK_R * 0.62 and floor_at((e.p as Vector2) + Vector2.from_angle(a2) * r):
+				while r < LOOK_R * (0.62 if life == null or life.doing(e) == "" else 0.36) and floor_at((e.p as Vector2) + Vector2.from_angle(a2) * r):
 					r += 12.0
 				pts.append(c + Vector2.from_angle(a2) * r)
 			fx_node.draw_colored_polygon(pts, Color(1.0, 0.85, 0.5, 0.09).lerp(Color(1.0, 0.35, 0.2, 0.22), n))

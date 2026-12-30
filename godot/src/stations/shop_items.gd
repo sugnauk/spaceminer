@@ -3,8 +3,7 @@ extends RefCounted
 ## both sides of each street, grouped into sectors). A display holds an item
 ## ref {kind, key}; price, locks and buying go through the game's own
 ## purchase functions (the same ones the remote windows use), so the
-## walkable shops and the remote shortcut can never disagree. When the trade
-## module (g.trade) knows a kind, its prices and rules win.
+## walkable shops and the remote shortcut can never disagree.
 ##
 ## v0.25: the station is a stack of floors joined by lifts (see
 ## exchange.gd FLOORS). Each floor has a raised mezzanine with a row of
@@ -113,7 +112,7 @@ const SLOT_PART := {"weapon": "laser", "tractor": "tractor", "scanner": "range",
 	"engine": "engine", "reactor": "reactor", "cooling": "cooling", "aux": "aux", "bay": "droneTech"}
 const SLOT_NAME := {"weapon": "Mining tool", "tractor": "Tractor", "scanner": "Scanner", "cargo": "Cargo bay", "engine": "Engine",
 	"reactor": "Reactor", "cooling": "Cooling", "aux": "Auxiliary", "bay": "Drone bay"}
-const UP_FLIGHT := ["engine", "cargo", "fuel", "guns", "fleetPower"]
+const UP_FLIGHT := ["engine", "cargo", "fuel", "guns"]
 const UP_PART := {"guns": "vx_sh_sgun_cannon"}      # upgrades shown as something other than PART + key
 
 ## The shop that sells a ship upgrade: flight ones at the Outfitter, the rest at Outfitter Mining.
@@ -579,10 +578,6 @@ func decor_featured(n: int) -> Array:
 			out.append(k)
 	return out
 
-func _trade_has(item: Dictionary) -> bool:
-	var t = g.get("trade")
-	return t != null and t.has_method("item_price") and float(t.item_price(item, int(g.S.current), VENDOR)) >= 0.0
-
 ## Next piece of equipment for a slot: the first one not owned yet that is
 ## sold here (v0.66: some gear is sold only in capitals or one culture's
 ## space; plans.gd sold_here).
@@ -608,10 +603,6 @@ func markup(kind: String) -> float:
 ## Display info: {name, desc, price, lock, owned, model, scale}
 func info(item: Dictionary) -> Dictionary:
 	var d := {"name": "", "desc": "", "price": 0.0, "lock": "", "owned": false, "model": "vx_holo_cargo", "scale": 1.0, "verb": "Buy"}
-	if _trade_has(item):
-		var t = g.get("trade")
-		d.price = float(t.item_price(item, int(g.S.current), VENDOR))
-		d.lock = str(t.item_lock(item, int(g.S.current), VENDOR))
 	var p = g.get("personal")
 	match str(item.kind):
 		"upgrade":
@@ -1302,8 +1293,6 @@ func buy(item: Dictionary) -> bool:
 	return rp.buy_discounted(func(): return _buy(item), full)
 
 func _buy(item: Dictionary) -> bool:
-	if _trade_has(item):
-		return bool(g.get("trade").item_buy(item, int(g.S.current), VENDOR))
 	var p = g.get("personal")
 	if dest_applies(item) and not bool(info(item).owned):
 		if dest_for(item) == "ship":

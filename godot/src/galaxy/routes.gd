@@ -195,7 +195,7 @@ func discover(id: String, src := "found") -> bool:
 	if g.get("intel") != null:
 		g.intel.note("passage", id, src)
 	if g.bus:
-		g.bus.emit_event("route_discovered", {"id": id})
+		g.bus.emit_event("route_discovered", {"id": id, "src": src})
 	return true
 
 # ---------------------------------------------------------------- status

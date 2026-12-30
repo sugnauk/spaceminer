@@ -420,6 +420,7 @@ func _reclaim_pick(mix: Array) -> String:
 func _component_loose(h: Dictionary):
 	var s := st()
 	s.stripped = int(s.stripped) + 1
+	g.progress.flew(g.progress.SALVAGE_MIN)
 	g.audio.play("wash_clunk", h.p, -7.0)
 	var keys: Array = PARTS.keys()
 	var own: Array = def(str(h.id)).get("parts", [])

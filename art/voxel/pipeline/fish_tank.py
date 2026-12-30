@@ -1,12 +1,13 @@
-"""Galaxy at Large: the living FISH TANK of the home base
-(godot/src/stations/fish_tank.gd). The tank is put together from layers, so
-everything in it moves and every part can be swapped by the player:
+"""The living FISH TANKS of eight stations, each with the fish of its own
+worlds (godot/src/stations/fish_tank.gd TANKS). A tank is put together from
+layers, so everything in it moves and every station dresses its own:
 
-    vx_ft_tank            cabinet and sea bed (paint 3 = cabinet, 4 = sand)
-    vx_ft_back_*          what stands behind the water: open, rocks, stars
+    vx_ft_tank*           stand and sea bed (paint 3 = stand, 4 = sand): a
+                          wooden cabinet, _iron a riveted one, _pale a smooth one
+    vx_ft_back_*          what stands behind the water: open, rocks, stars, ice
     vx_ft_<plant>_0..4    plants in five poses, bent west to bent east
     vx_ft_<coral>         corals and stones that stand still
-    vx_ft_c_*             centrepieces (the chest and the clam open: _1)
+    vx_ft_c_*             centrepieces
     vx_ft_<fish>_0..n     fish, facing east, in swimming poses
     vx_ft_bubble_*, vx_ft_flake   air and food
     vx_ft_glass           the water itself (material "aqua", see-through in
@@ -63,9 +64,7 @@ def smooth2(sx, sy, scale, seed):
 # ------------------------------------------------------------ the tank
 
 
-def build_tank():
-    m = model(W + 6, D + 6, 34)
-    x, y, z = m._grid()
+def stand_wood(m, x, y, z):
     m.fill((np.abs(x) < 42) & (np.abs(y) < 13) & (z < 3), "dark")
     m.fill((np.abs(x) < 44) & (np.abs(y) < 14.5) & (z >= 3) & (z < 20), "orange")
     face = (y < -13.5) & (z >= 4) & (z < 19)
@@ -75,6 +74,40 @@ def build_tank():
         m.fill((np.abs(x - c) < 7) & (y < -13.5) & (z >= 7) & (z < 16) & ((np.abs(x - c) > 6) | (z < 8) | (z >= 15)), "gunmetal2")
         s = 1 if k % 2 == 0 else -1
         m.fill((np.abs(x - c - 8 * s) < 0.6) & (y < -13.5) & (z >= 9) & (z < 14), "brass")
+
+
+def stand_iron(m, x, y, z):
+    """Plate and girders, with the pump and its pipes showing between them."""
+    m.fill((np.abs(x) < 44) & (np.abs(y) < 14.5) & (z < 2), "gunmetal2")
+    m.fill((np.abs(x) < 42) & (np.abs(y) < 11) & (z >= 2) & (z < 17), "dark")
+    for c in (-41, -14, 14, 41):                        # posts with a foot and a gusset
+        m.fill((np.abs(x - c) < 2.6) & (np.abs(y) < 14.5) & (z >= 2) & (z < 17), "orange")
+        m.fill((np.abs(x - c) < 4.6 - np.abs(z - 9.5) * -0.35) & (np.abs(np.abs(z - 9.5) - 6.5) < 1.1) & (np.abs(y) < 14.5), "orange", only_empty=True)
+        for zz in (4, 9, 14):
+            m.fill((np.abs(x - c) < 0.9) & (y < -13.5) & (np.abs(z - zz - 0.5) < 0.6), "steel")
+    m.fill((np.abs(x) < 44) & (np.abs(y) < 14.5) & (z >= 16) & (z < 20), "orange")
+    m.fill((np.floor(x / 4.0) % 2 == 0) & (np.abs(x) < 43) & (y < -13.5) & (z >= 17) & (z < 18), "steel2")
+    for zz, c in ((6, "copper"), (10, "steel2")):       # pipes across the bays
+        m.fill((np.abs(x) < 42) & (np.hypot(y + 12, z - zz) < 1.5), c, only_empty=True)
+    m.cylinder((-27, -9, 9), 4.4, 6, "y", "gunmetal")   # the pump, its gauge lit
+    m.fill((np.hypot(x + 27, z - 9) < 2.0) & (y < -11) & (y > -13), "neon_amber")
+    m.fill((np.abs(x - 27) < 6) & (y < -11) & (y > -13) & (np.abs(z - 9) < 4) & (np.floor(z) % 2 == 0), "gunmetal")
+
+
+def stand_pale(m, x, y, z):
+    """One smooth body, narrower at the foot, with a line of light under the glass."""
+    foot = np.clip(z / 14.0, 0, 1) ** 0.6
+    m.fill((np.abs(x) < 34 + 10 * foot) & (np.abs(y) < 9.5 + 5 * foot) & (z < 20), "orange")
+    m.fill((np.abs(x) < 34) & (np.abs(y) < 9.5) & (z < 1), "dark")
+    m.fill((np.abs(x) < 43) & (np.abs(y) > 13) & (z >= 17) & (z < 18), "helix_cyan", only_solid=True)
+    for c in (-22, 0, 22):                              # joints in the shell
+        m.fill((np.abs(x - c) < 0.6) & (y < 0) & (z >= 1) & (z < 16), "gunmetal2", only_solid=True)
+
+
+def build_tank(stand=stand_wood):
+    m = model(W + 6, D + 6, 34)
+    x, y, z = m._grid()
+    stand(m, x, y, z)
     m.fill((np.abs(x) < 45) & (np.abs(y) < 15) & (z >= 20) & (z < 22), "steel2")
     # the sea bed, higher at the back and in one corner
     h = 24.2 + 3.2 * smooth2(m.sx, m.sy, 11.0, 4) + (y[:, :, 0].clip(-12, 12) + 12) * 0.09 + (x[:, :, 0] > 14) * 1.0
@@ -137,6 +170,27 @@ def build_back_stars():
     st = noise((m.sx, m.sz), 13)
     m.g[np.repeat((st > 0.982)[:, None, :], 2, 1)] = M["helix_white"]
     m.g[np.repeat((st > 0.995)[:, None, :], 2, 1)] = M["lamp_white"]
+    return m
+
+
+def build_back_ice():
+    """The underside of a glacier: tall blue faces, cracks with light in them."""
+    m = model(W, 6, TOP - 22)
+    x, y, z = m._grid()
+    r = np.random.RandomState(15)
+    edges = np.cumsum(r.randint(4, 10, 20)) - W / 2.0
+    col = np.searchsorted(edges, np.arange(m.sx) - W / 2.0)
+    deep = r.uniform(1.2, 5.6, 32)[col]
+    tone = r.randint(0, 3, 32)[col]
+    zz = np.arange(m.sz)
+    d = deep[:, None] + 0.8 * np.sin(zz[None, :] * 0.17 + col[:, None] * 2.0)
+    body = y > 3 - d[:, None, :]
+    for i, c in enumerate(("ice_deep", "blue", "blue2")):
+        m.fill(body & (tone[:, None, None] == i), c)
+    n = noise((m.sx, m.sz), 16)
+    m.g[np.repeat((np.abs((zz[None, :] * 0.6 + col[:, None] * 5) % 17 - 3) < 0.7)[:, None, :], m.sy, 1) & (m.g != 0)] = M["helix_white2"]
+    m.g[np.repeat((n > 0.96)[:, None, :], m.sy, 1) & (m.g != 0)] = M["helix_white"]
+    m.g[np.repeat((np.roll(col, 1) != col)[:, None, None] & (zz[None, None, :] < 30), m.sy, 1) & (m.g != 0)] = M["helix_cyan"]
     return m
 
 
@@ -289,26 +343,43 @@ def build_stones():
     return m
 
 
+def build_icicles():
+    """Needles of clear ice grown up from the bed."""
+    m = model(20, 13, 26)
+    x, y, z = m._grid()
+    for (cx, cy, h, r, lx) in ((-1, 1, 24, 2.7, 0.10), (-5, -1, 14, 2.1, -0.22), (4.5, 0, 17, 2.2, 0.2), (1.5, -3, 9, 1.8, 0.05), (-3, 3.5, 18, 1.7, -0.08)):
+        w = r * (1 - z / h)
+        dx, dy = x - cx - z * lx, y - cy
+        on = (z < h) & (np.abs(dx) + np.abs(dy) * 0.8 < w * 1.3 + 0.35)
+        m.fill(on, "ice_blue")
+        m.fill(on & (dx > w * 0.35), "ice_deep")
+        m.fill(on & (np.abs(dx + w * 0.4) < 0.6), "helix_white")
+    return m
+
+
 # ------------------------------------------------------------ centrepieces
 
 
-def build_c_chest(open_):
-    m = model(20, 14, 16)
+def build_c_cog():
+    """A great gear out of the first foundry, half sunk in the sand."""
+    m = model(36, 14, 24)
     x, y, z = m._grid()
-    m.fill((np.abs(x) < 8) & (np.abs(y) < 5) & (z < 7), "wood_warm2")
-    m.fill((np.abs(x) < 8) & (np.abs(y) < 5) & (z < 7) & (np.floor(z) % 3 == 2), "bark")
-    lid = (np.hypot(y * 0.9, z - 7) < 5) & (z >= 7) & (np.abs(x) < 8) if not open_ else (np.abs(x) < 8) & (y > 3) & (y < 6) & (z >= 7) & (z < 15)
-    m.fill(lid, "wood_warm")
-    for cx in (-6, 6):
-        m.fill((np.abs(x - cx) < 1) & ((np.abs(y) > 4) | (z > 7)), "brass", only_solid=True)
-    m.fill((np.abs(x) < 1.5) & (y < -4) & (z >= 5) & (z < 8), "gold")
-    if open_:
-        m.fill((np.abs(x) < 7) & (np.abs(y) < 4) & (z >= 5) & (z < 7), "gold2")
-        n = noise(m.g.shape, 31)
-        heap = (np.abs(x) < 7) & (np.abs(y) < 4) & (z >= 6) & (z < 7 + 1.8 * np.cos(x * 0.22))
-        m.fill(heap, "gold")
-        m.fill(heap & (n < 0.12), "neon_cyan")
-        m.fill(heap & (n > 0.9), "neon_red")
+    d, a = np.hypot(x, z - 7), np.arctan2(z - 7, x)
+    teeth = np.where(np.cos(a * 14) > 0.1, 15.5, 12.8)
+    lean = np.abs(y + (z - 7) * 0.12) < 2.8
+    m.fill((d < teeth) & (d > 9.2) & lean, "gunmetal")
+    m.fill((d < 4.6) & (np.abs(y + (z - 7) * 0.12) < 3.8), "gunmetal2")
+    for k in range(6):
+        t = np.abs(np.sin(a - k * math.pi / 3)) * d
+        m.fill((t < 1.5) & (np.cos(a - k * math.pi / 3) > 0) & (d < 10) & (np.abs(y + (z - 7) * 0.12) < 1.9), "gunmetal", only_empty=True)
+    m.fill((d < 1.9) & (np.abs(y) < 5), "brass")
+    n = noise(m.g.shape, 73)
+    m.fill(n < 0.2, "rusty", only_solid=True)
+    m.fill((d > 9) & (n > 0.93), "copper", only_solid=True)
+    h = m.heights()
+    for i, j in zip(*np.nonzero(h)):
+        if n[i, j, 0] < 0.3:
+            m.g[i, j, h[i, j] - 1] = M["ter_moss"]
     return m
 
 
@@ -408,6 +479,13 @@ FISH = {
     "angel": dict(L=5, B=1.2, H=4.6, a="helix_white", b="helix_white2", fin="corv_gold", stripe="bars", tail=3.5, th=3),
     "koi": dict(L=8, B=2.4, H=2.8, a="helix_white", b="helix_white", fin="ivory", stripe="patch", tail=5, th=3.4),
     "lantern": dict(L=6, B=3.0, H=4.2, a="oru_plum2", b="oru_plum3", fin="oru_lilac2", stripe="lamp", tail=3, th=3),
+    "minnow": dict(L=6, B=1.3, H=1.7, a="helix_white", b="helix_white2", fin="red", stripe="line", tail=3, th=2.2),
+    "glassfin": dict(L=5, B=1.2, H=2.6, a="oru_pale", b="helix_white", fin="oru_orchid", stripe="bones", tail=3.5, th=2.6),
+    "cod": dict(L=10, B=3.2, H=3.6, a="corv_navy", b="helix_white", fin="corv_navy2", stripe="speck", tail=5, th=3),
+    "coin": dict(L=4.4, B=1.0, H=4.2, a="gold", b="gold2", fin="corv_gold2", stripe="coin", tail=2.5, th=2.2),
+    "rustback": dict(L=9, B=3.8, H=3.0, a="fabric_rust", b="ivory", fin="copper", stripe="plates", tail=4, th=2.4),
+    "fold": dict(L=6, B=1.6, H=3.0, a="helix_white", b="oru_pale", fin="neon_violet", stripe="fold", tail=4, th=3.4),
+    "bream": dict(L=7, B=1.8, H=3.8, a="corv_gold", b="helix_white", fin="fabric_rust", stripe="scales", tail=4, th=3),
 }
 
 
@@ -443,6 +521,34 @@ def build_fish(k, pose):
         g = np.sin(x * 0.55 + 0.8) + 0.6 * np.sin(yy * 1.1 + x * 0.3)
         m.fill(body & (g > 0.35) & (zz > -1.2), "fire_orange")
         m.fill(body & (g < -1.05) & (zz > 0), "umbra_black")
+    elif st == "line":
+        m.fill(body & (np.abs(zz - 0.3) < 0.6), "helix_cyan")
+        m.fill(body & (zz > H * 0.5), "corv_navy")
+    elif st == "bones":                                  # you can see right through to them
+        m.fill(body & (np.abs(zz) < 0.6) & (x < L * 0.5), "helix_white")
+        m.fill(body & (np.floor(x) % 2 == 0) & (np.abs(zz) < H * 0.6) & (x < L * 0.3), "helix_white")
+        m.fill(body & (np.hypot(x - L * 0.25, zz + 0.8) < 1.1), "oru_orchid")
+    elif st == "speck":
+        n = noise(m.g.shape, 82)
+        m.fill(body & (zz > -0.6) & (n < 0.2), "helix_cyan")
+        m.fill(body & (np.abs(zz + 0.4) < 0.5), "helix_white")
+        m.fill((np.abs(yy) < 0.6) & (np.abs(x - L * 0.8) < 0.7) & (zz < -H * 0.45) & (zz > -H * 0.45 - 2.2), "st_haze")
+    elif st == "coin":
+        m.fill(body & (np.abs(np.hypot(x, zz) - 2.9) < 0.5), "corv_gold2")
+        m.fill(body & (np.abs(x - 0.2) < 0.7) & (np.abs(zz) < 1.6), "corv_gold2")
+    elif st == "plates":                                 # armour, a plate over the next
+        m.fill(body & (np.abs((x + 20) % 3.0 - 0.5) < 0.6) & (zz > -1), "gunmetal")
+        m.fill(body & (zz > H * 0.62), "copper")
+        for s_ in (-1, 1):
+            m.fill((np.abs(x - L * 0.95) < 1.6) & (np.abs(y - s_ * 1.8) < 0.6) & (np.abs(zz + 1.4) < 0.6), "copper", only_empty=True)
+    elif st == "fold":                                   # the same fish twice, a little apart
+        k2 = np.abs(np.sin(x * 0.8 + zz * 0.9))
+        m.fill(body & (k2 < 0.3), "neon_violet")
+        m.fill(body & (np.abs(x) < 0.6), "neon_cyan")
+        m.fill((q >= 0.2) & (q <= 1) & (np.abs(np.abs(yy) - 1.6) < 0.6) & (np.abs(zz) < 0.8 + f["th"] * q) & (np.abs(zz) > 1.6 * q), "neon_cyan", only_empty=True)
+    elif st == "scales":
+        m.fill(body & ((np.floor(x) + np.floor(zz)) % 3 == 0) & (zz > -1.5), "fire_orange")
+        m.fill(body & (np.abs(x - L * 0.45) < 0.6), "fabric_rust")
     elif st == "lamp":
         n = noise(m.g.shape, 81)
         m.fill(body & (n < 0.1), "oru_lilac2")
@@ -455,8 +561,24 @@ def build_fish(k, pose):
         m.fill(body & (zz < -0.2) & (x < 0.5), st)
     if k == "guppy":
         m.fill(body & (np.abs(x - 1.5) < 0.6), "helix_white")
-    eye = body & (np.abs(x - L * 0.55) < (1.1 if k in ("koi", "lantern", "angel") else 0.6)) & (np.abs(zz - H * 0.2) < 0.9)
+    eye = body & (np.abs(x - L * 0.55) < (1.1 if k in ("koi", "lantern", "angel", "cod", "rustback", "bream") else 0.6)) & (np.abs(zz - H * 0.2) < 0.9)
     m.fill(eye & (np.abs(yy) > B * t * 0.45), "umbra_black2")
+    return m
+
+
+def build_eel(p):
+    """A cinder eel: black and long, with the fire showing between its scales."""
+    m = model(34, 14, 9)
+    x, y, z = m._grid()
+    u = (14 - x) / 28.0                                  # 0 at the nose
+    cy = 3.2 * np.sin(u * TAU * 1.15 - p * TAU / 4) * np.clip(u * 1.6, 0.15, 1)
+    r = 1.9 * np.clip(1.15 - u, 0.12, 1) ** 0.7
+    on = (u >= 0) & (u <= 1) & (np.hypot((y - cy), (z - 4) * 0.85) < r)
+    m.fill((u > 0.2) & (u <= 1) & (np.abs(y - cy) < 0.6) & (np.abs(z - 4) < r + 1.3), "st_wine")
+    m.fill(on, "soot")
+    m.fill(on & (np.floor(x + z) % 4 == 0) & (z < 5), "fire_orange")
+    m.fill(on & (np.floor(x) % 4 == 2) & (z < 3), "fire_yellow")
+    m.fill(on & (np.abs(x - 12) < 0.6) & (z >= 4) & (z < 5) & (np.abs(y - cy) > 0.8), "fire_yellow")
     return m
 
 
@@ -555,9 +677,9 @@ def build_flake():
 
 
 MODELS = {
-    "tank": build_tank, "glass": build_glass, "back_open": build_back_open, "back_rocks": build_back_rocks, "back_stars": build_back_stars,
+    "tank": build_tank, "tank_iron": lambda: build_tank(stand_iron), "tank_pale": lambda: build_tank(stand_pale), "back_ice": build_back_ice, "icicles": build_icicles, "c_cog": build_c_cog,
+    "glass": build_glass, "back_open": build_back_open, "back_rocks": build_back_rocks, "back_stars": build_back_stars,
     "coral_fan": build_coral_fan, "coral_brain": build_coral_brain, "coral_tube": build_coral_tube, "stones": build_stones,
-    "c_chest": lambda: build_c_chest(False), "c_chest_1": lambda: build_c_chest(True),
     "c_wreck": build_c_wreck, "c_ruins": build_c_ruins, "c_vent": build_c_vent, "c_helmet": build_c_helmet,
     "bubble_0": lambda: build_bubble(0.8), "bubble_1": lambda: build_bubble(1.4), "bubble_2": lambda: build_bubble(2.1), "flake": build_flake,
 }
@@ -567,7 +689,7 @@ for _k, _fn in (("kelp", build_kelp), ("fern", build_fern), ("grass", build_gras
 for _k in FISH:
     for _p in range(3):
         MODELS["%s_%d" % (_k, _p)] = lambda k=_k, p=_p: build_fish(k, p)
-for _k, _n, _fn in (("ray", 3, build_ray), ("jelly", 4, build_jelly), ("seahorse", 2, build_seahorse), ("crab", 2, build_crab)):
+for _k, _n, _fn in (("ray", 3, build_ray), ("eel", 4, build_eel), ("jelly", 4, build_jelly), ("seahorse", 2, build_seahorse), ("crab", 2, build_crab)):
     for _p in range(_n):
         MODELS["%s_%d" % (_k, _p)] = lambda fn=_fn, p=_p: fn(p)
 

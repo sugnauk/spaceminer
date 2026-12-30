@@ -63,7 +63,7 @@ const FEATURES := {
 	"contracts_onfoot": "c_onfoot", "contract_hub": "c_onfoot", "back_room": "c_backroom", "street_prices": "c_trade", "dealers": "c_trade",
 	# Standing
 	"factions": "factions", "reputation": "factions", "diplomacy": "factions",
-	"trade_routes": "factions", "foreign_tech": "factions",
+	"foreign_tech": "factions",
 	"law": "law", "criminal_record": "law", "fines": "law", "prison": "law", "contraband": "law", "bounty_on_you": "law",
 	# Market
 	"guide": "guide", "buyers_guide": "guide", "ships": "ships", "ship_catalogue": "ships",
@@ -116,7 +116,7 @@ const KIOSKS := {
 	"missions": ["Contract Hub / Black Market", "c_onfoot"], "oruun": ["Oruun exhibit or storyteller", "codex"], "kith": ["The Oruun and Thessil envoys", "c_all"], "lift": ["Lift", "galaxy"], "stage_lift": ["Stage lift (any floor)", "galaxy"],
 	# home base (stations/home_base.gd)
 	"planner": ["Base planner", "base"], "bay": ["Hangar bay console", "shipyard"], "armoury": ["Armoury", "inventory"],
-	"giant_head": ["Giant beast trophy (base armoury)", "achievements"], "gun_bay": ["Gun wall bay (base and ship)", "inventory"], "pod": ["Suit pod (base and ship)", "inventory"], "suitbench": ["Armour bench (base workshop)", "inventory"], "tank": ["Fish tank (base armoury)", "home"], "records": ["Record player (home base)", "base"],
+	"giant_head": ["Giant beast trophy (base armoury)", "achievements"], "gun_bay": ["Gun wall bay (base and ship)", "inventory"], "pod": ["Suit pod (base and ship)", "inventory"], "suitbench": ["Armour bench (base workshop)", "inventory"], "telescope": ["Telescope (base observation deck)", "home"], "records": ["Record player (home base)", "base"],
 	"storage": ["Storage room / ship lockers", "inventory"], "workshop": ["Workshop", "shipyard"], "craft": ["Workshop bench", "craft_bench"],
 	"galley": ["Galley", "craft_bench"], "trophy": ["Trophy pedestal", "achievements"], "ops": ["Mission terminal / hub holo table", "c_all"], "map": ["Hub galaxy map console", "galaxy"], "hterm": ["Hangar terminal (base gallery)", "shipyard"], "fit": ["Empty armoury slot (fit a gun wall or suit pod)", "base"], "paint": ["Paint and mods bay (base)", "shipyard"],
 	"pet_bed": ["Your cat's or dog's bed (home base)", "base"], "hire": ["Hire hall", "crew"], "hydro": ["Hydroponics", "base"], "bunk": ["Bunk", "base"], "mirror": ["Mirror", "career"],

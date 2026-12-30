@@ -386,6 +386,8 @@ func build_insurance(body: VBoxContainer):
 			chips.append(["%d owned" % n, Style.CYAN])
 		if stw > 0:
 			chips.append(["%d in a hangar" % stw, Style.CYAN])
+		if g.guards.count(i) > 0:
+			chips.append([g.guards.where(i), Style.CYAN])
 		if ready < n:
 			chips.append(["%d in a claim" % (n - ready), Style.BAD])
 		var flying := i == int(g.S.hull_id)
@@ -432,29 +434,24 @@ func build_base(body: VBoxContainer):
 		body.add_child(gr)
 	body.add_child(ui.wrap_lbl("Build and theme rooms at the planner terminal in your base's command hub.", 8, Style.DIM, _w()))
 
-## Everyone working for you: bots, hired crew, wingmen, haulers, your
+## Everyone with you: crew, bots, the captains on your wing, haulers, your
 ## parked vehicles and a rented hull, with their timers.
 func build_crew(body: VBoxContainer):
 	preload("res://src/ui/crew_ui.gd").section(ui, body)
 	g.career_ui.build_companions(body)
-	body.add_child(ui.header("Hired help"))
+	body.add_child(ui.header("Wingmen and haulers"))
 	var gr := Page.grid(ui, 340.0, 3)
 	var cw := Page.cell_w(gr)
 	body.add_child(gr)
-	var rl = g.get("roles")
-	if rl != null:
-		var lock: String = rl.hire_lock()
-		var n: int = rl.squad().size()
-		gr.add_child(Page.card(ui, cw, {"px": Vector2(84, 112), "col": Style.ACCENT, "title": "Dropship crew", "tag": "%d/%d" % [n, rl.seats()], "dim": lock != "" and n == 0,
-			"sub": "Fight beside you on foot. ₢%s each per mission." % g.fmt(rl.squad_fee()), "lines": [[lock, Style.DIM]] if lock != "" else [],
-			"acts": [ui.btn("Hire: ₢%s" % g.fmt(rl.squad_fee()), func(): rl.hire(), lock != "", lock, 8)]}.merged(Models.Job._folk(g, "pilot", 7, "rifle"))))
-	var mc = g.get("merc")
-	if mc != null:
-		var wn: int = mc.st().wing.size()
-		gr.add_child(Page.card(ui, cw, {"px": Vector2(110, 80), "col": Style.CYAN, "title": "Wingmen", "tag": "%d/%d" % [wn, mc.WING_MAX], "bar": float(wn) / float(mc.WING_MAX),
-			"sub": "Fighters that fly with you. ₢%s a minute each." % g.fmt(mc.wing_wage()),
-			"acts": [ui.btn("Hire: ₢%s" % g.fmt(mc.wing_hire()), func(): mc.hire_wingman(), wn >= mc.WING_MAX or float(g.S.credits) < mc.wing_hire(), "", 8),
-				ui.btn("Dismiss", func(): mc.dismiss_wingmen(), wn == 0, "", 8)]}.merged(Models.of("misc", "wing"))))
+	var mc = g.merc
+	for x in mc.wing().filter(func(x): return x.has("captain")):
+		var i := int(x.captain)
+		gr.add_child(Page.card(ui, cw, {"px": Vector2(110, 80), "col": Style.CYAN, "title": str(x.name), "tag": "WINGMAN",
+			"sub": "Flies with you in the %s. ₢%s a minute." % [str(g.captains.who(i).ship), g.fmt(mc.wing_wage())],
+			"acts": [ui.btn("Let them go", func(): mc.leave_wing(i); ui.refresh(), false, "They go back to their own route", 8)]}.merged(Models.pic(g.captains.model(i)))))
+	if mc.wing().size() < mc.WING_MAX:
+		gr.add_child(Page.card(ui, cw, {"px": Vector2(110, 80), "title": "Wingmen", "tag": "%d/%d" % [mc.wing().size(), mc.WING_MAX], "dim": true,
+			"sub": "Captains who like you will fly with you. Ask one you meet at a station."}.merged(Models.of("misc", "wing"))))
 	var bs = g.get("base")
 	if bs != null:
 		gr.add_child(_hauler_card(cw))
@@ -591,7 +588,7 @@ func build_ships(body: VBoxContainer):
 			var h: Dictionary = g.db.hull(i)
 			var own: bool = g.S.hull_owned.has(i)
 			var cls := str(h.get("cls", "S")).to_upper()
-			gr.add_child(_ship_tile(i, Page.cell_w(gr), {"tag": "OWNED" if own else g.laurels.tag(i) if g.laurels.earned_only(i) else "₢" + g.fmt(g.purchases.hull_cost(i)), "tag_col": Style.GOOD if own else Style.GOLD,
+			ui.later(gr, func(): return _ship_tile(i, Page.cell_w(gr), {"tag": "OWNED" if own else g.laurels.tag(i) if g.laurels.earned_only(i) else "₢" + g.fmt(g.purchases.hull_cost(i)), "tag_col": Style.GOOD if own else Style.GOLD,
 				"sub": str(h.get("role", "")) if own or not h.has("earned") else str(h.earned), "tip": str(h.get("desc", "")) + ("" if own or g.hull_lock(i) == "" else "\n" + g.hull_lock(i)),
 				"chips": [[str(ui.w_ship.CLASS_NAMES.get(cls, cls)).capitalize(), Style.CYAN], ["Cargo %d" % int(h.get("cargo", 10)), Style.DIM], ["Speed %d" % int(200.0 * float(h.get("spd", 1.0))), Style.DIM]]}))
 
@@ -620,7 +617,7 @@ func build_recipes(body: VBoxContainer):
 		var gr := Page.grid(ui, 300.0, 4)
 		body.add_child(gr)
 		for grp in _bp_groups(list):
-			gr.add_child(_bp_card(grp, Page.cell_w(gr)))
+			ui.later(gr, func(): return _bp_card(grp, Page.cell_w(gr)))
 	# v0.79: factory blueprints and retrofits (the old Corp > Plans page)
 	ui.w_industry.build_plans()
 

@@ -293,7 +293,7 @@ func leave():
 	close_loot()
 	SiteOffer.leaving(self)
 	if g.get("roles") != null:
-		g.roles.squad_back(downed(true), bags > 0)
+		g.roles.squad_back(allies, bags > 0)
 		g.roles.set_injury(g.personal.max_hp() - float(player.hp))
 	leaving = g.bigjob.leave(str(nearest_way().get("k", "dock")), bags, alarm, opts.get("back", {}))
 

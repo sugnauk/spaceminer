@@ -20,6 +20,8 @@ extends "res://tools/field_shot.gd"
 ##   scar      along the furrow            deck      the two crews at it
 ##   camp      the pirates' camp           clan      the salvagers' camp
 ##   brk       the break between halves    hatch     the Burro at the hatch
+##   mess      the pirates' cook         sick      their medic, and who is hurt
+##   winners   the pirates once it is theirs
 ##   dark      inside the back half        leak      the reactor
 ##   cabin     the survivors               stern     the back half from outside
 
@@ -152,6 +154,18 @@ func _set_up(spot: String, j):
 			_go(f.pirates + Vector2(40, 70), f.pirates)
 		"clan":
 			_go(f.clan + Vector2(-60, 60), f.clan)
+		"mess", "sick":
+			var man: Dictionary = sc.life.workers.filter(func(a): return str(a.part) == ("cook" if spot == "mess" else "medic"))[0]
+			_go(man.p + Vector2(60, 60), man.p)
+		"winners":
+			for e in j.crew.clan:
+				e.dead = true
+			var man: Dictionary = sc.life.workers.filter(func(a): return str(a.part) == "cook")[0]
+			_go(man.p + Vector2(60, 60), man.p)
+			sc.life._over()
+			for e in j.crew.pirates:
+				if e.has("life"):
+					sc.life.settle(e, e.life.seat)
 		"brk":
 			_go(f.gap + Vector2(-10, 100), f.gap)
 		"hatch":
@@ -175,7 +189,7 @@ func _hold(spot: String, j):
 				e.dog.nose = 0.0
 	if spot in ["shove", "mine", "hatch"]:
 		sc.mech.hp = 420.0
-	if spot in ["scar", "camp", "clan", "deck", "brk"]:
+	if spot in ["scar", "camp", "mess", "sick", "winners", "clan", "deck", "brk"]:
 		j.noticed = {"pirates": 0.0, "clan": 0.0}
 	if spot == "dark":
 		for a in sc.fauna.beasts:

@@ -603,7 +603,7 @@ func leave():
 		return
 	close_loot()
 	leaving = true
-	g.roles.squad_back(downed(true), outcome >= 0)
+	g.roles.squad_back(allies, outcome >= 0)
 	g.roles.set_injury(g.personal.max_hp() - float(player.hp))
 	if outcome >= 0:
 		g.notify("Out, with %d seconds to spare" % ceili(fuse), Color("#8fe07a"))

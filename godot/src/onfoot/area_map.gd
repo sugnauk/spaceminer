@@ -268,7 +268,7 @@ func _station(n: Node, k: String) -> Dictionary:
 	floors.append_array(c._up)
 	var label: String = str(o.get("label", ""))
 	return {"venue": venue, "floors": floors, "fog": false, "title": label if label != "" else "STATION", "deck": not den,
-		"sub": "Hangar and exchange: %d floors joined by lifts" % c._up.size() if den else "Five areas joined by the tube" if not floors[-1].get("areas", []).is_empty() else "One deck, a street to every dock"}
+		"sub": "Hangar and exchange: %d floors joined by lifts" % c._up.size() if den else load("res://src/stations/tube_deck.gd").COUNT[floors[-1].areas.size()] + " areas joined by the tube" if not floors[-1].get("areas", []).is_empty() else "One deck, a street to every dock"}
 
 ## The plan of the station you're docked at (station_deck.gd chart()).
 func _chart(o: Dictionary, wi: int) -> Dictionary:
@@ -332,7 +332,7 @@ func _station_deck(d: Dictionary, n) -> Dictionary:
 	var areas: Array = []
 	for a in d.get("areas", []):
 		areas.append({"r": Rect2((a.r as Rect2).position * T, (a.r as Rect2).size * T), "name": a.name, "stop": (a.stop as Vector2) * T})
-	return {"id": "deck", "name": "MAIN DECK", "label": "Main deck", "short": "Deck", "sub": "Shops · trams · docks" if areas.is_empty() else "Five areas · take the tube", "areas": areas, "line": _scaled(d.get("line", PackedVector2Array())),
+	return {"id": "deck", "name": "MAIN DECK", "label": "Main deck", "short": "Deck", "sub": "Shops · trams · docks" if areas.is_empty() else load("res://src/stations/tube_deck.gd").COUNT[areas.size()] + " areas · take the tube", "areas": areas, "line": _scaled(d.get("line", PackedVector2Array())),
 		"rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img, "rooms": rooms, "pois": pois}
 
 ## A deck's tiles (deck_grid.gd): floor, raised floor and stairs.
@@ -807,6 +807,8 @@ func seen_at(info: Dictionary, f: Dictionary, p: Vector2) -> bool:
 
 ## Pin a route: to a room (its entrance), a point of interest or a spot.
 func set_dest(info: Dictionary, floor_i: int, p: Vector2, name: String):
+	if info.is_empty() or floor_i >= (info.floors as Array).size():      # you have left the place the list was of
+		return
 	dest = {"venue": str(info.venue), "floor": str(info.floors[floor_i].id), "p": p, "name": name}
 	if g.get("audio") != null and not g.smoke:
 		g.audio.play("tick", Vector2.ZERO, -4.0)

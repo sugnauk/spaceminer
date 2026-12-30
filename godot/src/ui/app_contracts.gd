@@ -74,7 +74,6 @@ func entries() -> Array:
 		if g.get(m) != null:
 			out.append_array(g.get(m).entries(self))
 	_rescue(out)
-	_extras(out)
 	return out
 
 ## Docked at Gallows Rock, the outlaw port (exchange_dock.gd at_den)?
@@ -395,16 +394,6 @@ func _rescue(out: Array):
 		else:
 			e.accept = func(): rl.accept(int(oo.id))
 		out.append(e)
-
-## Work that isn't a contract you accept but belongs on the board:
-## dropship crew seats.
-func _extras(out: Array):
-	var rl = g.get("roles")
-	if rl != null and rl.seats() > 0:
-		var c := _e("crew", "crew", "Dropship crew wanted", "₢" + g.fmt(rl.squad_fee()) + " / seat", "Crew %d/%d seats" % [rl.squad().size(), rl.seats()], false)
-		c.desc = "Hired crew join your on-foot contracts: they follow, take cover and shoot."
-		c.route = func(): g.ui.open("crew")
-		out.append(c)
 
 ## Jobs in progress, counted without touching the boards (reading offers
 ## would post new ones and move the boards' dice).

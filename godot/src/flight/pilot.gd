@@ -133,7 +133,7 @@ func hull_mass() -> float:
 ## Each shield face; heavier hulls carry bigger generators.
 func shield_max() -> float:
 	var ab = g.get("abilities")
-	return 60.0 * float(g.db.hull(int(g.S.hull_id)).get("shield", 1.0)) * g.ship.Refit.lot_k(g.S, int(g.S.hull_id), "shield") * sub_factor("shields") * (ab.shield_mult() if ab != null else 1.0)
+	return 60.0 * float(g.db.hull(int(g.S.hull_id)).get("shield", 1.0)) * g.ship.Refit.lot_k(g.S, int(g.S.hull_id), "shield") * sub_factor("shields") * (1.15 if g.ship.spec("gunnery") >= 3 else 1.0) * (ab.shield_mult() if ab != null else 1.0)
 
 func shield(face: String) -> float:
 	var v := float(st().get("sh_" + face, -1.0))
@@ -342,16 +342,14 @@ func claim_line() -> String:
 
 # ------------------------------------------------------- turret crew
 
-## Turret crew (v0.24): each turret is crewed by one of your companion bots
-## (its own aim, for good), by a rented robot pilot (ship.ROBOT_AIM, until
-## you next dock; rental covers only the turrets without a bot) or idle.
-## [{size, aim, by: "bot"/"rent"/"idle", bot: id}] for the current hull.
+## Turret crew: each turret is crewed by one of your companion bots (its own
+## aim), by one of your crew aboard (crew.gd hands(), gunners first) or idle.
+## [{size, aim, by: "bot"/"crew"/"idle", bot: id, name}] for the current hull.
 func turret_crew() -> Array:
 	var ts: Array = g.ship.guns(true)
 	var cm = g.get("companions")
 	var bm: Array = cm.turret_map() if cm != null else []
-	var rent := bool(st().get("crew", false))
-	var hands: Array = g.crew.gunners() if g.get("crew") != null else []
+	var hands: Array = g.crew.hands() if g.get("crew") != null else []
 	var out: Array = []
 	for i in range(ts.size()):
 		var bid: int = int(bm[i]) if i < bm.size() else -1
@@ -360,44 +358,16 @@ func turret_crew() -> Array:
 		elif not hands.is_empty():
 			var m: Dictionary = hands.pop_front()      # your crew (crew.gd)
 			out.append({"size": ts[i], "aim": m.aim, "by": "crew", "bot": -1, "name": m.name})
-		elif rent:
-			out.append({"size": ts[i], "aim": g.ship.ROBOT_AIM, "by": "rent", "bot": -1})
 		else:
 			out.append({"size": ts[i], "aim": 0.0, "by": "idle", "bot": -1})
 	return out
 
-## Any turret crewed (by a bot or a rented pilot)?
+## Any turret crewed?
 func crewed() -> bool:
 	for c in turret_crew():
 		if str(c.by) != "idle":
 			return true
 	return false
-
-## Rented pilots aboard (for the turrets without a bot)?
-func rented() -> bool:
-	return bool(st().get("crew", false))
-
-func rent_crew() -> bool:
-	if g.ship.guns(true).is_empty():
-		g.notify("This ship has no turrets to crew")
-		return false
-	if rented():
-		return false
-	var n := 0
-	for c in turret_crew():
-		if str(c.by) == "idle":
-			n += 1
-	if n == 0:
-		g.notify("Your bots already crew every turret")
-		return false
-	var fee: float = g.ship.crew_fee()
-	if float(g.S.credits) < fee:
-		g.notify("Not enough credits to rent turret pilots", Color("#ff8a4a"))
-		return false
-	g.S.credits = float(g.S.credits) - fee
-	st().crew = true
-	g.notify("Robot pilots are manning %d turret%s until you dock (₢%s)" % [n, "" if n == 1 else "s", g.fmt(fee)], Color("#8fd8ff"))
-	return true
 
 func claim_pending() -> bool:
 	return g.combat.flag_down()
@@ -828,9 +798,6 @@ func step(dt: float, docked: bool):
 		s.med_wi = wi
 		if not docked_rearm:
 			docked_rearm = true
-			if rented():
-				s.crew = false
-				g.notify("Robot turret pilots signed off at the dock", Color("#8fd8ff"))
 			var spent := rearm()
 			# v0.24: repairs are no longer automatic: walk to the damage in
 			# your hangar (cheaper) or pay for the full station repair
@@ -849,7 +816,7 @@ func step(dt: float, docked: bool):
 	# shields recharge after a quiet spell
 	s.calm = float(s.calm) + dt
 	if float(s.calm) > SHIELD_DELAY and not (g.get("damage") != null and g.damage.shields_offline()):
-		var rate: float = shield_max() * 0.12 * float(g.db.hull(int(g.S.hull_id)).get("regen", 1.0)) * g.ship.Refit.mult(g.S, int(g.S.hull_id), "regen") * dt
+		var rate: float = shield_max() * 0.12 * float(g.db.hull(int(g.S.hull_id)).get("regen", 1.0)) * g.ship.Refit.mult(g.S, int(g.S.hull_id), "regen") * (1.25 if g.ship.spec("gunnery") >= 2 else 1.0) * dt
 		for f in ["f", "r"]:
 			s["sh_" + f] = minf(shield_max(), shield(f) + rate)
 	update_lock(dt)

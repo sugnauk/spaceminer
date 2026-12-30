@@ -301,7 +301,8 @@ func _enter(wi: int):
 	var ex = g.exchange
 	if ex.node != null:
 		ex._unmount()
-	ex._swap(ex.SCENE, {"wi": wi, "label": ex.label(wi).to_upper(), "region": FS.station_key(g, g.db.system_of(wi))})
+	var o := {"wi": wi, "label": ex.label(wi).to_upper(), "region": FS.station_key(g, g.db.system_of(wi))}
+	ex._swap(ex.hall_scene(o), o)
 	return ex.node
 
 func test_cup_ground():
@@ -322,7 +323,7 @@ func test_cup_ground():
 		var q: Vector2 = d.c + Vector2(0, 58)
 		ok(not room.blocked(q, 6.0) and d.near(q) != null, "%s: you can stand at the table" % key)
 		var way: AStar2D = room.crowd.way(0)[0]
-		var a: int = room.crowd.tile_at(0, room.player.p)
+		var a: int = room.crowd.tile_at(0, room.stops[room.area_of(room._tiles(q))].p if room.has_method("ride_tube") else room.player.p)
 		var e: int = room.crowd.tile_at(0, q)
 		ok(a >= 0 and e >= 0 and not way.get_id_path(a, e).is_empty(), "%s: and walk there" % key)
 		ok(cup.gossip(si).size() >= 4 and cup.gossip(si + 1).is_empty(), "%s: people talk about it" % key)

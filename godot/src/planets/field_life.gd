@@ -53,6 +53,8 @@ var called := false
 
 static func make(s):
 	var m: Dictionary = s.contract
+	if str(m.get("type", "")) == "fallen" and s.street != null:
+		return load("res://src/planets/fallen_life.gd").new(s, int(m.get("seed", 7)) ^ 0x51f5)
 	if m.is_empty() or s.life != null or s.street != null or s.giant != null or s.enemies.is_empty() or m.has("item") or m.has("quiet") or m.has("tutorial") \
 			or not str(s.map.get("kind", "")) in KINDS and not s.site.has("lair") or not str(m.get("type", "")) in ["clear", "bounty", "rescue", "salvage"] or not str(m.get("foe", "")) in CREWS:
 		return null
@@ -60,6 +62,9 @@ static func make(s):
 
 func _init(scene, seed_: int):
 	super(scene, seed_)
+	_begin()
+
+func _begin():
 	kind = str(s.map.kind) if not s.site.has("lair") else "camp"      # an outlaw's own (haunts.gd)
 	roam = ROAM
 	c0 = s.map.boss_p if s.map.boss_p != Vector2.ZERO and not s.site.has("lair") else s.map.focus

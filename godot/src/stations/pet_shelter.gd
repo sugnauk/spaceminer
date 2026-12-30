@@ -152,6 +152,7 @@ class ShelterPanel extends CharPanels.Base:
 		choice_row("Coat", HomePets.COAT_NAMES[sort], a.coat, {}, func(k): choose("coat", k))
 		var poor: bool = float(g.S.credits) < FEE
 		action("Adopt  ₢%s" % g.fmt(FEE), adopt, poor, "Not enough credits" if poor else "")
+		(func(): scroll.scroll_vertical = keep).call_deferred()
 
 	func words(a: Dictionary) -> String:
 		return "%s, %s. %s" % [HomePets.BREED_NAMES[sort][a.breed], str(HomePets.COAT_NAMES[sort][a.coat]).to_lower(), BLURB[sort]]
