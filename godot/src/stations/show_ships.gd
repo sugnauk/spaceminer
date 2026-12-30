@@ -1,5 +1,6 @@
 extends RefCounted
-## The ships on a sales floor you can walk into (tube_rooms.gd "showfloor").
+## The ships on a sales floor you can walk into: tube_rooms.gd "showfloor", and
+## the ship yards of outposts (planets/flagship.gd), on ground of any height.
 ## Each stands nose north in a berth let into the floor, its ramp down to the
 ## south. Walk up to a ramp and that ship is fitted out (ship_layout.gd) and its
 ## hull opens over the deck (hull_cut.gd), one ship at a time, as in the grand
@@ -34,6 +35,7 @@ var ready_step := 0             # how far it is fitted out
 var deck_bake = null
 var hall_map                    # no light of its own: the station's lamps do that
 var cabin_map
+var was_zoom := 0.0
 var stub                        # what a ship is furnished for: nobody's cargo
 
 ## Berths for a floor (tiles): [[hull key, Rect2i]]. Two rows, each ship across
@@ -74,6 +76,11 @@ func build(s: Array):
 		_park(str(q[0]), q[1])
 
 func _park(key: String, berth: Rect2i):
+	# the ramp's foot a step short of the berth's south edge
+	park(key, room.at(0, berth.position.x + berth.size.x * 0.5, berth.end.y - 1.0))
+
+## Stand a ship with its ramp's foot at a point, on ground z high.
+func park(key: String, foot: Vector2, z := 0.0):
 	var m := "vx_ship_" + key
 	var i: int = room.g.purchases._hull_id(key)
 	var sp = room.vox.sprite(m)
@@ -83,9 +90,9 @@ func _park(key: String, berth: Rect2i):
 	var dims: Vector2 = Voxel.dims(sp)
 	var k: float = ShipLayout.hull_k(str(h.cls), key)
 	var d := {"key": key, "hull": i, "model": m, "k": k, "len": dims.x * V * k, "beam": dims.y * V * k, "high": float(sp.get("depth", 32)) * float(sp.get("fine", 1.0)) * V * k}
-	# the ramp's foot a step short of the berth's south edge
 	var rows: int = ShipLayout.size_for(dims, str(h.cls), h).y
-	d.foot = room.at(0, berth.position.x + berth.size.x * 0.5, berth.end.y - 1.0)
+	d.foot = foot
+	d.z = z
 	var c: Vector2 = d.foot - Vector2(0, (rows + 2) * 0.5 * T)
 	d.p = c - Vector2(0, ShipLayout.hull_ahead(key, float(d.len) / T, rows) * T)
 	d.ship = ShipLayout.new(key, c, dims, h)
@@ -181,8 +188,15 @@ func step(dt: float):
 		deck_bake.visible = cut.k > 0.0
 		# (while the view zooms it is stretched, and drawn again now and then)
 		var zoom: float = room.world.scale.x
-		if absf(float(deck_bake.get_meta("zoom")) - zoom) > (0.002 if room.baked_scale == room.world.scale else 0.2):
+		var still: bool = zoom == was_zoom if room.get("baked_scale") == null else room.baked_scale == room.world.scale
+		was_zoom = zoom
+		if absf(float(deck_bake.get_meta("zoom")) - zoom) > (0.002 if still else 0.2):
 			_bake()
+	# what is drawn apart from the scene goes up with the ground
+	var up := Vector2(0, -float(open_d.z) * room.vox.view_tan)
+	for n in [cut.layer, cut.parts, cut.shade, deck_bake]:
+		if n != null:
+			n.position = up
 
 func _let_go():
 	if cut.k > 0.0:
@@ -240,9 +254,16 @@ func draw(v):
 	for d in ships:
 		if is_same(d, open_d) and cut.k > 0.0:
 			if cut.k > 0.35:
+				var z: float = d.z
+				if z != 0.0:
+					v.rise = func(_p): return z
+					v.up = z
 				d.ship.draw_live(v, stub)
+				if z != 0.0:
+					v.rise = Callable()
+					v.up = 0.0
 			continue
 		if room.visible_at(d.p, 420.0):
-			v.put(d.model, d.p, -PI * 0.5, d.k, _paint(v), LIFT, d.order)
-			Gear.draw(v, d.model, d.p, -PI * 0.5, d.k, 1.0, 0.0, 0.0, d.order, Color(0, 0, 0, 1))
-			Gangway.outside(v, d.ship.maker, d.ship.tile(d.ship.cc, d.ship.deck), 1.0, 0.0, d.order)
+			v.put(d.model, d.p, -PI * 0.5, d.k, _paint(v), LIFT + float(d.z), d.order)
+			Gear.draw(v, d.model, d.p, -PI * 0.5, d.k, 1.0, 0.0, float(d.z), d.order, Color(0, 0, 0, 1))
+			Gangway.outside(v, d.ship.maker, d.ship.tile(d.ship.cc, d.ship.deck), 1.0, float(d.z), d.order)

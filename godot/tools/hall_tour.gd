@@ -55,7 +55,7 @@ func _process(_dt: float) -> bool:
 	if at >= 0:
 		if since == (36 if bench else 6):
 			t0 = Time.get_ticks_usec()
-		if since < (56 if bench else 8):
+		if since < (56 if bench else 50 if stops[at][0].begins_with("in-") else 8):      # (a ship takes a moment to open)
 			return false
 		if bench:
 			print("%s  %.1f ms a frame, %d quads" % [":".join(stops[at]), (Time.get_ticks_usec() - t0) / 20000.0, hall.vox.drawn])

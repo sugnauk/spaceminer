@@ -712,8 +712,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - fence_desk (a black market's counter: sell, buy, the lot, elsewhere)
 - back_room → `deck.back` (the back room of each criminal base: speakers, people using, crew, the house dealer)
 - lair_deck + lair_plans + lair_items + lair_desk (aboard the criminal bases, and the boss's table)
-- sales_hall + sales_ui + sales_depth (its makers' floors and walls, ship stands, columns, shadows)
-- ship_hall + hall_dress (the grand hall of three big stations, on `sales_hall`: every ship at full size by type, open to walk into, capital ships docked outside, the lit trail to a ship)
+- sales_hall + sales_ui + sales_depth (what the ship hall and the auction house are built on: deal panel, lifts, shoppers, shadows)
+- ship_hall + hall_dress (the ship hall of every station and city, on `sales_hall`: every ship at full size by type, open to walk into, capital ships docked outside, the lit trail to a ship)
 - auction_house (The Round at the Central Free Port and The Drop at Gallows Rock, on `sales_hall`)
 - shop_items
 - shop_panel

@@ -292,7 +292,7 @@ func _run_scenes():
 	var wi := int(g.S.current)
 	var lbl: String = g.exchange.label(wi)
 	await _enter("concourse", g.exchange.SCENE, {"label": lbl, "wi": wi})
-	await _enter("sales_hall", "res://src/stations/sales_hall.tscn", {"label": "SHIP SALES HALL", "wi": wi, "zone": "", "arrive": false})
+	await _enter("sales_hall", "res://src/stations/ship_hall.tscn", {"label": "SHIP SALES HALL", "wi": wi, "zone": "", "arrive": false})
 	g.home.dev_full()
 	await _enter("home_base", g.exchange.BASE, {"label": "HOME BASE", "wi": g.base.base_wi(), "home": true})
 	await _enter("hangar", g.exchange.HANGAR, {"bay": 1, "label": lbl, "wi": wi})

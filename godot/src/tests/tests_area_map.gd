@@ -87,7 +87,7 @@ func test_station_map():
 	g.ui.close()
 	ok(g.sales_hall_enter(), "into the sales hall")
 	info = am.current()
-	ok(str(info.get("title", "")) == "SHIP SALES HALL" and (info.floors[0].rooms as Array).size() == 8, "the sales hall maps its eight makers' zones")
+	ok(str(info.get("title", "")) == "SHIP SALES HALL" and (info.floors[0].rooms as Array).size() == 6, "the sales hall maps its six areas")
 	g.ui.open("area")
 	g.ui.close()
 	if g.scenes.in_mode():
