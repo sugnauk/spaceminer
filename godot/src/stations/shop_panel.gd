@@ -340,7 +340,9 @@ func build_door_card(n):
 		title = str(n.title)
 		what = str(n.what)
 	card_box.add_child(Kiosk.caps(g, title, Style.EXCHANGE.lightened(0.4)))
-	card_box.add_child(UI.lbl(what, 8, UI.C_TEXT))
+	if not g.touch:                             # there the bar says it
+		card_box.add_child(UI.lbl(what, 8, UI.C_TEXT))
+	card_box.custom_minimum_size.x = 132.0      # room for the key beside the word
 	card_box.add_child(use_bar(what if g.touch else ("Talk" if n is Dictionary and n.has("c") else str(n.get("verb", "Use")) if n is Dictionary else "Use"), Style.EXCHANGE, true))
 
 ## The display card (v0.28 kiosk style; v0.85 the shared shop card,
@@ -348,6 +350,7 @@ func build_door_card(n):
 ## standing, a picture, the item, a stat sheet against what you have, then
 ## the price strip and the buy bar (clickable or tappable).
 func build_item_card(n):
+	card_box.custom_minimum_size.x = 0.0
 	if not g.touch:
 		stage = Ware.stage_of(g, stage)
 	Card.build(g, card_box, n.item, room.items.info(n.item), int(n.zone), func(text, col): return use_bar(text, col, true), {"stage": stage, "width": 340.0})

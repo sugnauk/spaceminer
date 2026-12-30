@@ -697,6 +697,8 @@ func _surface(n: Node) -> Dictionary:
 		pois.append({"p": n.dealer.p, "kind": "service", "name": n.dealer.who(), "sub": "Buys drugs, a few at a time"})
 	pois.append_array(_play(n))
 	for k in n.get("kiosks"):
+		if k.get("twin", false):
+			continue
 		var lab := str(k.get("label", "Kiosk"))
 		var parts := lab.split(" · ", true, 1)
 		var poi := {"p": k.p, "kind": "shop" if str(k.kind) in ["sf_shop", "sf_showroom"] else "kiosk", "name": parts[0],
