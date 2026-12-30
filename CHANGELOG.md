@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.421.1 (2026-12-30)
+
+- Sunlight and lightspeed streaks from a ship's side windows now stop at its walls instead of shining over and through them.
+
 ## v0.421.0 (2026-12-30)
 
 - The homes beside Kepler's tube are a real neighbourhood now: varied houses with their own roofs along winding streets, instead of rows of walled boxes.
