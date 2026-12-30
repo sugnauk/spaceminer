@@ -37,8 +37,8 @@ const TOWERS := {
 const TRACK := 33.0             # from the middle of the line to the middle of a track
 const CAR := 243.0              # from one car of a train to the next
 const FAR_OFF := 1500.0         # out of sight along the line
-const ONE_STOP := 480.0         # wu/s to the next stop
-const TWO_STOPS := 700.0        # and past it to the one after
+const ONE_STOP := 480.0         # wu/s, a train coming in or leaving without you
+const RUN := 1000.0             # carrying you: one speed, so further takes longer
 const GATHER := 2.0             # seconds of speeding up, and of slowing down
 const STAND := 7.0              # how long a train waits with its doors open
 const GAP := 6.0                # and how long until the next
@@ -606,12 +606,9 @@ func _pull_in(tr: Dictionary, home: float, top: float, dt: float) -> bool:
 func between(from: int, to: int) -> float:
 	return wrapf(stop_at(to) - stop_at(from), -loop * 0.5, loop * 0.5)
 
-## Seconds a ride takes, and whether it runs past a stop on the way.
+## Seconds a ride takes: by how far it is and nothing else.
 func ride_time(from: int, to: int) -> float:
-	return absf(between(from, to)) / _pace(from, to) + GATHER
-
-func _pace(from: int, to: int) -> float:
-	return ONE_STOP if absi(from - to) in [1, areas.size() - 1] else TWO_STOPS
+	return absf(between(from, to)) / RUN + GATHER
 
 func ride_tube(to: int) -> bool:
 	if to == sales and g.first_ship.shut():
@@ -682,7 +679,7 @@ func _step_ride(tr: Dictionary, car: Carriage, dt: float):
 	car.step(dt, player)
 	if car.riding() and trip.is_empty() and here != ride_end:
 		var far := between(here, ride_end)
-		trip = {"from": home, "far": far, "v": _pace(here, ride_end), "T": ride_time(here, ride_end), "t": 0.0}
+		trip = {"from": home, "far": far, "v": RUN, "T": ride_time(here, ride_end), "t": 0.0}
 		if g.get("audio") != null:
 			g.audio.play("launch", Vector2.ZERO, -12.0)
 

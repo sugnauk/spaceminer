@@ -605,7 +605,13 @@ func test_tube_rides():
 			bad.append([r, went, room.area_here(), secs, off])
 	ok(steps == ["in", "turn", "shut", "ride", "open", "out"], "you walk in, the doors shut, it runs, they open, you walk out %s" % str(steps))
 	ok(bad.is_empty(), "each ride, both ways round, ends on the platform you picked %s" % str(bad))
-	ok(longest < 32.0, "the longest takes %.0f s, doors and all" % longest)
+	ok(longest < 22.0, "the longest takes %.0f s, doors and all" % longest)
+	var rides: Array = []          # [how far, seconds]
+	for a in range(room.areas.size()):
+		for b in range(room.areas.size()):
+			if a != b:
+				rides.append([absf(room.between(a, b)), room.ride_time(a, b)])
+	ok(rides.all(func(p): return rides.all(func(q): return p[0] < q[0] * 1.2 or p[1] > q[1] * 1.1)), "a stop a fifth further takes a tenth longer at least")
 	room.player.p = room.stops[2].p
 	room.update_near()
 	ok(room.near is Dictionary and str(room.near.kind) == "tram", "stand on a platform to pick a stop")

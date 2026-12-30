@@ -34,7 +34,7 @@ const TRAM := 100               # a tram stop's "to": TRAM + line * 2 + end
 const TransitMap := preload("res://src/stations/transit_map.gd")
 const TransitHud := preload("res://src/stations/transit_hud.gd")
 const TRAM_SPEED := 190.0       # wu/s; carrying you RIDE_SPEED
-const RIDE_SPEED := 560.0
+const RIDE_SPEED := 220.0
 const CALL_SPEED := 620.0       # coming when you call it
 const CALL_FROM := 760.0        # from no further away than this
 const TRAM_L := 117.0           # half a tram's length and width
@@ -1227,7 +1227,7 @@ func _track(tr: Dictionary) -> PackedVector2Array:
 	return PackedVector2Array([tram_at(tr, float(tr.lo))[0], tram_at(tr, float(tr.hi))[0]])
 
 func _ride_secs(tr: Dictionary) -> float:
-	return clampf((float(tr.hi) - float(tr.lo)) / RIDE_SPEED, 2.4, 6.0)
+	return clampf((float(tr.hi) - float(tr.lo)) / RIDE_SPEED, 2.4, 10.0)   # a longer line, a longer ride
 
 func ride_stop(to):
 	ride_tram(int(stop_at_[0]), 1 - int(to))

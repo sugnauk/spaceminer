@@ -175,6 +175,9 @@ var port                        # vapour and gas under the lifting hull (art/por
 var lift_t := 0.0
 const ARRIVE_T := 3.2
 const LAUNCH_T := 3.6
+const WIDE_T := 1.1            # s to pull back over your bay and come down again
+const WIDE_SHARE := 0.6        # how much of the screen's height she takes from up there
+var wide_k := 0.0
 const LIFT_H := 260.0           # how high a hull climbs out of its bay
 var buddy
 var rng := RandomNumberGenerator.new()
@@ -1709,6 +1712,12 @@ func _process(dt: float):
 	var lean := 0.0 if lean_at == null else 1.0
 	close_up = move_toward(close_up, lean, dt * 2.2)
 	var z := ZOOM * lerpf(FootZoom.tick(dt), 1.75, smoothstep(0.0, 1.0, close_up))
+	# landing or lifting off: far enough back to see the whole ship in her bay
+	var far := 1.0 if fb != null and (arrive >= 0.0 or launch >= 0.0) else 0.0
+	wide_k = move_toward(wide_k, far, dt / WIDE_T) if dt > 0.0 else far
+	if wide_k > 0.0 and fb != null:
+		var fits: float = vs.y * WIDE_SHARE / maxf(1.0, vox.size_of(str(fb.model)).x * float(fb.scale) * sy)
+		z = exp(lerpf(log(z), log(minf(z, fits)), smoothstep(0.0, 1.0, wide_k)))
 	if lean > 0.0:
 		var clear: float = modal.panel_w(vs) * 0.5 / z
 		cam = cam.lerp(lean_at + Vector2(clear, 14.0 - 26.0 * vt), minf(1.0, dt * 5.0))
@@ -1731,7 +1740,7 @@ func _process(dt: float):
 	wvox.queue_redraw()
 	nvox.view_tan = vt
 	nvox.queue_redraw()
-	if (close_up == lean or baked_scale == Vector2.ZERO) and FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled()):
+	if (close_up == lean or baked_scale == Vector2.ZERO) and FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled() and wide_k == far):
 		baked_scale = world.scale
 		for lay in layers:
 			lay.bake(world.scale, vt)
@@ -2087,6 +2096,7 @@ func start_launch() -> bool:
 		player.seated = true
 		player.p = ship.seat_p
 		launch = 0.0
+		g.exchange.run.warm()
 		baked_scale = Vector2.ZERO          # the cutaway deck goes with the ship
 		if g.get("hold") != null:
 			g.hold.seen = {}
