@@ -5,8 +5,9 @@ extends RefCounted
 ## built and the player only nudges it in or out. VIEW_DEG below is the one
 ## on-foot camera angle every scene reads. Inside a ship (v0.55) the camera
 ## used to swing near top-down so no wall stood in the way; since v0.170 it
-## keeps an angled view (SHIP_DEG) and the walls and fittings between the
-## camera and you fade out instead (xray(), shaders/voxel.gdshader xray_*).
+## keeps an angled view (SHIP_DEG). Nothing aboard a ship fades any more;
+## outdoors and in halls, what would hide you still does (xray(),
+## shaders/voxel.gdshader xray_*).
 ## ship_angle: hangars, walking your ship in space, base hangars.
 ##
 ## Input: the flight zoom actions (mouse wheel, or the stick clicks on a pad),
