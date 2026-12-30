@@ -309,7 +309,18 @@ func pad(plan, at: Vector2, tiles: int, ship := "", up := 0):
 			return [Color("#f4f6f8"), 1, true]
 		var slab: bool = x % 11 == 0 or y % 11 == 0
 		return [Color("#363845") if slab else Color("#4a4d5c").lightened(0.05 * _rand(x / 11, y / 11, 3) + 0.03 * _rand(x, y)), 1, true])
+	if ship != "" and not part.is_empty():
+		_sides("%s@%d" % [ship, tiles], part)
 	_lay(plan, part, Vector2i((at - Vector2(tiles, tiles) * 0.5 + Vector2(0.5, 0.5)).floor()), up)
+
+## What a ship parked on a pad looks like from behind and from its side, if the
+## kits have it (fly_kit.py ship_sides()).
+func _sides(name: String, part: Array):
+	for k in _kits:
+		if k[0].has(name) and not _parts.has(name):
+			_parts[name] = part
+			var e: Array = k[0][name].map(func(v): return int(v))
+			_front(k[2], e, Vector2i(part[0], part[1]), part[2], part[3], part[2])
 
 ## A dome, round to the last small block, with ribs and lit panes.
 func dome(plan, at: Vector2, r: float, lit: bool):
@@ -403,15 +414,6 @@ func kit(name: String) -> Array:
 		var at := _room(e[2], e[3])
 		if at.x < 0:
 			return []
-		if _fx + e[6] > fronts.get_width():
-			_fx = 0
-			_fy += _ft
-			_ft = 0
-		if _fy + e[7] > fronts.get_height():
-			var more := Image.create(fronts.get_width(), _fy + e[7] + 256, false, Image.FORMAT_RGBA8)
-			more.blit_rect(fronts, Rect2i(Vector2i.ZERO, fronts.get_size()), Vector2i.ZERO)
-			fronts = more
-		fronts.blit_rect(k[2], Rect2i(e[4], e[5], e[6], e[7]), Vector2i(_fx, _fy))
 		var pic: Image = k[1].get_region(Rect2i(e[0] * N, e[1] * N, e[2] * N, e[3] * N))
 		sheet.blit_rect(pic, Rect2i(0, 0, e[2] * N, e[3] * N), at * N)
 		var px := pic.get_data()
@@ -428,19 +430,33 @@ func kit(name: String) -> Array:
 					if (i + j) % 5 == 0:
 						sum += Vector3(px[q], px[q + 1], px[q + 2])
 						cnt += 1
-		for j in e[3]:
-			for i in e[2]:
-				var n: int = ((at.y + j) * COLS + at.x + i) * 4
-				front_at[n] = _fx + i * POINTS
-				front_at[n + 1] = _fy + e[7]
-				front_at[n + 2] = _fx
-				front_at[n + 3] = e[6] + 4096 * int(j)
-		_fx += e[6]
-		_ft = maxi(_ft, e[7])
+		_front(k[2], e, at, e[2], e[3])
 		sum /= maxf(1.0, cnt) * 255.0
 		_parts[name] = [at.x, at.y, e[2], e[3], Color(sum.x, sum.y, sum.z)]
 		return _parts[name]
 	return []
+
+## Packs a kit's front picture in and tells its w x h patterns from `at` where
+## to find it. `turn`: tiles into it that the picture of its side begins.
+func _front(from: Image, e: Array, at: Vector2i, w: int, h: int, turn := 0):
+	if _fx + e[6] > fronts.get_width():
+		_fx = 0
+		_fy += _ft
+		_ft = 0
+	if _fy + e[7] > fronts.get_height():
+		var more := Image.create(fronts.get_width(), _fy + e[7] + 256, false, Image.FORMAT_RGBA8)
+		more.blit_rect(fronts, Rect2i(Vector2i.ZERO, fronts.get_size()), Vector2i.ZERO)
+		fronts = more
+	fronts.blit_rect(from, Rect2i(e[4], e[5], e[6], e[7]), Vector2i(_fx, _fy))
+	for j in h:
+		for i in w:
+			var n: int = ((at.y + j) * COLS + at.x + i) * 4
+			front_at[n] = _fx + i * POINTS
+			front_at[n + 1] = _fy + e[7]
+			front_at[n + 2] = _fx
+			front_at[n + 3] = e[6] + 4096 * (int(j) + turn)
+	_fx += e[6]
+	_ft = maxi(_ft, e[7])
 
 ## Stands it there, `up` small blocks above the ground, over anything lower.
 func stand(plan, part: Array, at: Vector2i, up: int, c: Color):
