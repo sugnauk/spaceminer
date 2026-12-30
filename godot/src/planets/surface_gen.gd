@@ -108,6 +108,14 @@ static func style_of(site: Dictionary) -> String:
 	if site.has("ground"):
 		return str(site.ground)
 	return "regolith" if biome_of(site) == 1 else "meadow"
+## A map laid out before it is needed, for the next generate() of that very
+## site: a capital's takes most of a second, which the flight down (descent.gd)
+## spends before it sets off.
+static var _early := {}
+
+static func early(site: Dictionary):
+	var m := generate(site)
+	_early = {"of": hash(site), "map": m, "w": W, "h": H, "lv": LEVEL_H}
 
 ## The whole site as data:
 ## {w, h, lv, ramp, surf, block (PackedByteArray W*H), biome, pads [{c, size, n, big}],
@@ -117,6 +125,13 @@ static func style_of(site: Dictionary) -> String:
 ##  npcs [Vector2], landing (Vector2 centre of your landing spot), spawn, focus,
 ##  survivors [Vector2], boss_p}
 static func generate(site: Dictionary) -> Dictionary:
+	if not _early.is_empty() and int(_early.of) == hash(site):
+		var got := _early
+		_early = {}
+		W = got.w
+		H = got.h
+		LEVEL_H = got.lv
+		return got.map
 	if str(site.get("kind", "")) == "city" and not site.has("district"):
 		return load("res://src/planets/city_form.gd").generate(site)      # the whole city
 	var dm: Vector2i = city_gen().dims(site) if str(site.get("kind", "")) == "city" else towns().of(site).get("size", Vector2i(MAP_W, MAP_H))

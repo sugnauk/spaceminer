@@ -1,12 +1,11 @@
 extends RefCounted
 ## A capital city seen from high up: a small picture painted from the same
-## outline, streets, river and districts you walk (city_form.gd), laid on the
-## ground under your ship on the way down and up (descent.gd,
-## descent_view.gdshader). One tile of the city is PX pixels.
+## outline, streets, river and districts you walk (city_form.gd), for the
+## pictures of tools/plan_shot.gd; its colours are shared with the city on the
+## globe (ground_places.gd) and the map. One tile of the city is PX pixels.
 
 const Form := preload("res://src/planets/city_form.gd")
 const PX := 2
-const KM := 0.021                   # one tile, seen from the air (stretched: you can make it out from orbit)
 
 ## Liquids by liquid.gd kind (what fills the river, moat or sea).
 const LIQ := {0: Color("#0f3a5c"), 1: Color("#12415f"), 2: Color("#3a4428"), 4: Color("#2c4a66"), 5: Color("#7a2c10"), 7: Color("#7c4fd0")}
@@ -15,15 +14,8 @@ const LIT := {"neon": [Color("#58e0ff"), Color("#ff6ad0"), Color("#ffb45a")], "h
 	"glass": [Color("#c79bff"), Color("#7ce8ff"), Color("#ff9be8")], "sand": [Color("#ffc46a"), Color("#ffe2a8"), Color("#5ad8e0")]}
 const GLOW := {"port": Color("#8a8f9c"), "market": Color("#ff5ab4"), "show": Color("#4cc4f0"), "food": Color("#ffb45a")}
 
-static func size_km(site: Dictionary) -> Vector2:
-	var form: Dictionary = Form.of(site)
-	return Vector2(Form.width(form), Form.H) * KM
-
 static func _own(form: Dictionary) -> Dictionary:
 	return Form.kit(str(form.own)).ground() if form.has("own") else {}
-
-static func at_sea(site: Dictionary) -> bool:
-	return bool(Form.of(site).get("sea", false))
 
 static func paint(site: Dictionary) -> Image:
 	var form: Dictionary = Form.of(site)

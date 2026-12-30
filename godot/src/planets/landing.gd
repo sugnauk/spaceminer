@@ -16,12 +16,12 @@ extends Node
 ##  2. To land somewhere else, pick a site on the Map app's Landing page
 ##     (src/planets/site_map.gd). Inside the zone the descent starts; outside
 ##     it the zone is marked and autopilot flies you there.
-##  3. Descent (mode "landing"): atmospheric entry (Terra) or a retro-burn
-##     (airless Selka), the cloud break, then the final approach over the site
-##     with the tower's pad call: it lands itself, and the stick (WASD) takes over.
-##  4. Touchdown: the fee is paid, the landed state is saved, and behind a
-##     dark curtain the surface scene takes over: g.surface_enter(site, pad).
-##  5. The surface scene calls take_off() when you launch: the ascent plays
+##  3. The flight down (mode "landing", descent.gd): one flight from orbit to
+##     over your pad. It lands itself, and the stick (WASD) takes over.
+##  4. Touchdown: the fee is paid, the landed state is saved, and the surface
+##     scene fades in under your ship: g.surface_enter(site, pad), with the
+##     tower's pad call. Only reduced motion and loading a save use the curtain.
+##  5. The surface scene calls take_off() when you launch: the flight up plays
 ##     and you are back in space above the body.
 ##
 ## Interface with the surface thread (both sides keep to it):
@@ -37,6 +37,8 @@ const Seq = preload("res://src/core/scenes.gd").Seq
 const MoonView = preload("res://src/planets/moon_view.gd")
 const ShipLayout = preload("res://src/stations/ship_layout.gd")
 const Beacons = preload("res://src/planets/site_beacons.gd")
+const GroundPlaces = preload("res://src/planets/ground_places.gd")
+const PlanetFly = preload("res://src/planets/planet_fly.gd")
 
 var g
 var beacons                         # where each site is on its globe and in flight (site_beacons.gd)
@@ -80,7 +82,6 @@ var step_state := ""
 var step_t := 0.0
 var pending := {}                   # {site, pad} between touchdown and surface
 var fly_in := false                 # v0.181 the surface opens with the flown final approach (pad_fly.gd)
-var stub_active := false            # the stand-in surface (no surface scene yet)
 var resumed := false
 
 func _init(game):
@@ -419,7 +420,7 @@ func ground_scale() -> float:
 
 ## True while a descent, an ascent or a scene swap of ours is running.
 func busy() -> bool:
-	return step_state != "" or (g.get("scenes") != null and g.scenes.mode == MODE and not stub_active)
+	return step_state != "" or (g.get("scenes") != null and g.scenes.mode == MODE)
 
 # ----------------------------------------------------------------- prompt
 
@@ -519,7 +520,7 @@ func begin(key: String) -> bool:
 	st().seen[bk] = true
 	g.audio.play("warp", Vector2.ZERO)
 	var o := {"phase": "descent", "site": key, "pad": pad, "body": bk, "airless": airless(bk),
-		"seen": seen, "shuttle": needs_shuttle(), "label": str(s.name).to_upper(), "sub": str(body(bk).get("name", bk))}
+		"seq": "blend", "ready": flight_ready, "seen": seen, "shuttle": needs_shuttle(), "label": str(s.name).to_upper(), "sub": str(body(bk).get("name", bk))}
 	o.merge(dev_opts)
 	dev_opts = {}
 	return g.scenes.enter(MODE, o)
@@ -549,9 +550,47 @@ func touchdown(key: String, pad: int, flown := false):
 		g.bus.emit_event("location_entered", {"wi": int(g.S.current), "site": key, "how": "land"})
 	handoff()
 
-## Close the descent and open the surface behind the curtain.
+## What the flight down and up (descent.gd) needs of a site before it can show
+## it: the globe's pictures, the plan of the place, a moon's own small globe.
+var moon_hd = null                  # PlanetHD of the moon you are at
+
+func flight_ready() -> bool:
+	if DisplayServer.get_name() == "headless" or bool(g.settings.get("motion", false)):
+		return true
+	var s := site(str(pending.get("site", landed_site())))
+	if s.is_empty():
+		return true
+	var painted: bool = g.planet_view.places.want(s) != null
+	return is_equal_approx(float(_globe(s).material.get_shader_parameter("ready")), 1.0) and painted
+
+func _globe(s: Dictionary):
+	var m := moon(str(s.get("body", "")))
+	if m.is_empty():
+		g.planet_view.hd.rest(false)
+		return g.planet_view.hd
+	if moon_hd == null:
+		moon_hd = load("res://src/galaxy/planet_hd.gd").new(400)
+		add_child(moon_hd)
+	moon_hd.show_planet(PlanetFly.moon_look(m))
+	return moon_hd
+
+func show_flight(fly, s: Dictionary, pad: int):
+	var bk := str(s.body)
+	var hd = _globe(s)
+	var plan = g.planet_view.places.want(s, 60000000)
+	var way: Array = GroundPlaces.stand(hd.material, beacons.on_disc(bk).get(str(s.key), Vector2.ZERO), g.planet_view.look_tilt(0.0))
+	var wide: float = GroundPlaces.width(s, g.planet_view.radius) * g.planet_view.FACE_K
+	fly.town = GroundPlaces.glow(s)
+	fly.show_place(hd, way[0], way[1], plan, wide, GroundPlaces.pad_cell(plan, pad), airless(bk))
+
+## Close the descent and open the surface: a flown one fades straight into it,
+## one that was skipped (reduced motion) changes behind the curtain.
 func handoff():
 	pending = {"site": landed_site(), "pad": landed_pad()}
+	if fly_in and g.scenes.mode == MODE and _enter_surface():
+		step_state = "surface_wait"
+		step_t = 0.0
+		return
 	if g.smoke:
 		if g.scenes.mode == MODE:
 			g.scenes.exit()
@@ -564,27 +603,7 @@ func handoff():
 func _enter_surface() -> bool:
 	var key := str(pending.get("site", landed_site()))
 	var pad := int(pending.get("pad", landed_pad()))
-	stub_active = false
-	# the surface thread's scene (game.gd surface_enter); until it is merged
-	# the descent scene stands in, parked on the pad (see stub_enter)
-	if g.has_method("surface_enter"):
-		var ok = g.call("surface_enter", key, pad)
-		if ok == null or bool(ok):
-			return true
-	return stub_enter(key, pad)
-
-## Stand-in surface while the surface scene is not in this build: the
-## descent scene parked on the pad, launch to take off. Replaced by
-## g.surface_enter once that exists (nothing to change here: the has_method
-## check above prefers it).
-func stub_enter(key: String, pad: int) -> bool:
-	stub_active = true
-	var s := site(key)
-	var o := {"phase": "parked", "site": key, "pad": pad, "body": str(s.get("body", "")),
-		"airless": airless(str(s.get("body", ""))), "shuttle": shuttle(), "label": str(s.get("name", key)).to_upper()}
-	o.merge(dev_opts)
-	dev_opts = {}
-	return g.scenes.enter(MODE, o)
+	return bool(g.surface_enter(key, pad, {"seq": "blend"} if fly_in else {}))
 
 # ----------------------------------------------------------------- ascent
 
@@ -598,6 +617,8 @@ func take_off(lifted := false) -> bool:
 	var bk := landed_body()
 	var key := landed_site()
 	var x := st()
+	var pad := int(x.pad)
+	var by_shuttle: bool = bool(x.shuttle)
 	x.site = ""
 	x.pad = 0
 	x.shuttle = false
@@ -619,19 +640,28 @@ func take_off(lifted := false) -> bool:
 	if g.smoke:
 		if g.scenes.in_mode():
 			g.scenes.exit()
-		stub_active = false
 		return true
-	pending = {"site": key, "body": bk, "lifted": lifted}
-	_curtain(1.0, lifted)
+	pending = {"site": key, "body": bk, "pad": pad, "shuttle": by_shuttle}
+	if lifted and g.scenes.switch(MODE, _ascent({"seq": "blend", "ready": flight_ready})):
+		step_state = "ascent_wait"
+		step_t = 0.0
+		return true
+	_curtain(1.0)
 	step_state = "to_ascent"
 	step_t = 0.0
 	g.audio.play("launch", Vector2.ZERO)
 	return true
 
+func _ascent(more := {}) -> Dictionary:
+	var o := {"phase": "ascent", "site": str(pending.site), "body": str(pending.body), "pad": int(pending.pad),
+		"airless": airless(str(pending.body)), "shuttle": bool(pending.shuttle), "seen": true}
+	o.merge(more)
+	return o
+
 ## The ascent scene has finished: back to space.
 func ascent_done():
 	if g.scenes.mode == MODE:
-		g.scenes.exit({"exit_label": "", "ascended": true})
+		g.scenes.exit({"exit_label": "", "ascended": true, "seq": "blend"})
 	g.notify("Back in orbit", Color("#9fe8ff"))
 
 # ------------------------------------------------------------ the curtain
@@ -677,17 +707,17 @@ func _process(dt: float):
 				step_state = ""
 				_curtain(0.0)
 			elif not sc.in_mode() and not sc.busy() and step_t > HANDOFF_TIMEOUT:
-				stub_enter(str(pending.site), int(pending.pad))
-				step_t = 0.0
+				push_warning("the surface did not open: " + str(pending.site))      # better in space than behind a curtain
+				st().site = ""
+				step_state = ""
+				_curtain(0.0)
 		"to_ascent":
 			if curtain_a < 0.999 or sc.busy():
 				return
 			if sc.in_mode():
 				sc.exit()
 				return
-			stub_active = false
-			sc.enter(MODE, {"phase": "ascent", "site": str(pending.site), "body": str(pending.body),
-				"airless": airless(str(pending.body)), "shuttle": false, "lifted": bool(pending.get("lifted", false))})
+			sc.enter(MODE, _ascent({"ready": flight_ready}))
 			step_state = "ascent_wait"
 		"ascent_wait":
 			if sc.mode == MODE and not sc.busy():
@@ -730,10 +760,8 @@ func _hold_resume() -> bool:
 
 # -------------------------------------------------------------------- dev
 
-## Dev (--land <site> [stage [seconds]]): start a landing straight away for
-## render checks; a stage freezes the scene there ("entry", "burn",
-## "clouds", "approach", "parked", "lift", "climb"...). Ascent stages start
-## from the ground.
+## Dev (--land <site> [in|out [seconds]]): start a landing straight away for
+## render checks; with seconds, the flight down or up holds still there.
 func dev_land(key: String, stage := "", t := -1.0):
 	var s := site(key)
 	if s.is_empty():
@@ -746,18 +774,16 @@ func dev_land(key: String, stage := "", t := -1.0):
 	g.S.player = site_pos(key)
 	if g.camera != null:
 		g.camera.position = g.S.player
-	dev_opts = {"dev_stage": stage, "dev_t": t} if stage != "" else {}
-	if stage in ["lift", "climb", "parked"]:
+	dev_opts = {"dev_t": t} if stage != "" else {}
+	if stage == "out":
 		st().site = key
 		st().pad = assign_pad(key)
 		st().body = str(s.body)
 		resumed = true
-		if stage == "parked":
-			stub_enter(key, landed_pad())
-		else:
-			var o := {"phase": "ascent", "site": key, "pad": landed_pad(), "body": str(s.body), "airless": airless(str(s.body))}
-			o.merge(dev_opts)
-			g.scenes.enter(MODE, o)
+		pending = {"site": key, "body": str(s.body), "pad": landed_pad(), "shuttle": needs_shuttle()}
+		dev_opts.ready = flight_ready
+		g.scenes.enter(MODE, _ascent(dev_opts))
+		dev_opts = {}
 	else:
 		st().seen[str(s.body)] = true
 		begin(key)

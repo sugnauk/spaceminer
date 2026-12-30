@@ -37,6 +37,7 @@ extends CanvasLayer
 ## Jumps between systems are the first user: g.scenes.jump(pi).
 
 const Air := preload("res://src/art/air.gd")
+const RenderScale := preload("res://src/core/render_scale.gd")
 const TravelPlanets := preload("res://src/galaxy/travel_planets.gd")
 
 var g
@@ -67,6 +68,7 @@ func _init(game):
 	register_view("galaxy", func(): g.ui.open("galaxy"), func(): g.ui.close())
 	register_sequence("jump", JumpTunnel.new())
 	register_sequence("fade", Fade.new())
+	register_sequence("blend", Blend.new())
 
 # ------------------------------------------------------------ registries
 
@@ -151,7 +153,7 @@ func transition(kind: String, label: String, mid: Callable, ready := Callable(),
 	var dur := float(seq.get("duration")) if seq.get("duration") != null else 1.6
 	if float(opts.get("dur", 0.0)) > 0.0:
 		dur = float(opts.dur)
-	trans = {"kind": kind, "seq": seq, "label": label, "sub": sub, "mid": mid, "ready": ready, "t": 0.0, "dur": dur,
+	trans = {"kind": kind, "seq": seq, "label": label, "sub": sub, "mid": mid, "ready": ready, "t": dur * 0.49 if seq is Blend else 0.0, "dur": dur,
 		"done": false, "steer": Vector2.ZERO, "hold": 0.0, "opts": opts}
 	if g.smoke:
 		_finish_now()
@@ -207,11 +209,12 @@ func enter(name: String, opts := {}) -> bool:
 	var ld = g.get("loader")
 	if ld != null:
 		ld.want_mode_art(name)
+	var also: Callable = opts.get("ready", Callable())
 	var ready := func() -> bool:
-		return (path == "" or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS) and (ld == null or not ld.busy())
+		return (not also.is_valid() or also.call()) and (path == "" or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS) and (ld == null or not ld.busy())
 	if not _saves(name, opts) and g.save_block() == "":
 		g.saver.begin(g.saver.here(), true)     # packed while the sequence plays, written in _mount
-	return transition(str(def.sequence), str(opts.get("label", "")), func(): _mount(name, opts), ready, str(opts.get("sub", "")), opts)
+	return transition(str(opts.get("seq", def.sequence)), str(opts.get("label", "")), func(): _mount(name, opts), ready, str(opts.get("sub", "")), opts)
 
 ## v0.77: swap one mode scene for another behind the new mode's sequence
 ## (a capital city's showroom and its Sales Hall), staying out of space.
@@ -225,12 +228,13 @@ func switch(name: String, opts := {}) -> bool:
 	var ld = g.get("loader")
 	if ld != null:
 		ld.want_mode_art(name)
+	var also: Callable = opts.get("ready", Callable())
 	var ready := func() -> bool:
-		return (path == "" or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS) and (ld == null or not ld.busy())
+		return (not also.is_valid() or also.call()) and (path == "" or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS) and (ld == null or not ld.busy())
 	var swap := func():
 		_free_mode_node()
 		_mount(name, opts)
-	return transition(str(def.sequence), str(opts.get("label", "")), swap, ready, str(opts.get("sub", "")), opts)
+	return transition(str(opts.get("seq", def.sequence)), str(opts.get("label", "")), swap, ready, str(opts.get("sub", "")), opts)
 
 func _free_mode_node():
 	if mode_node:
@@ -276,6 +280,7 @@ func exit(opts := {}) -> bool:
 		return false
 	var def: Dictionary = modes[mode]
 	var seq := str(def.exit_sequence) if str(def.exit_sequence) != "" else str(def.sequence)
+	seq = str(opts.get("seq", seq))
 	var o: Dictionary = mode_opts.duplicate()
 	o.merge(opts, true)
 	o["exiting"] = true
@@ -336,6 +341,8 @@ func _process(dt: float):
 	if seq.has_method("input") and not g.smoke:
 		var dir: Vector2 = g.controls.move_vector()
 		seq.input(trans, dir, dt)
+	if seq is Blend:
+		dt = minf(dt, 0.04)               # what mounts may take a moment: its picture still fades slowly
 	var half := float(trans.dur) * 0.5
 	# a flown tunnel runs faster while you hold its line (JumpTunnel.rate)
 	var nt := float(trans.t) + dt * float(trans.get("rate", 1.0))
@@ -347,10 +354,14 @@ func _process(dt: float):
 			veil.queue_redraw()
 			return
 		trans.done = true
+		if seq is Blend:
+			seq.keep(self)
 		if trans.mid.is_valid():
 			trans.mid.call()
 	trans.t = nt
 	if float(trans.t) >= float(trans.dur):
+		if seq is Blend:
+			seq.let_go()
 		trans = {}
 	veil.queue_redraw()
 
@@ -423,6 +434,36 @@ class Fade extends Seq:
 	func draw(ci: Control, k: float, tr: Dictionary):
 		ci.draw_rect(Rect2(Vector2.ZERO, ci.size), Color(0.02, 0.03, 0.08, veil_alpha(k, 0.4)))
 		title(ci, tr, k, ci.hub.g)
+
+## No cover at all: what you saw last fades into what comes next. It starts at
+## once and waits, unseen, for whatever must be ready. Ask for it with
+## {"seq": "blend"} in the options of enter(), switch() or exit().
+class Blend extends Seq:
+	var vp: SubViewport              # the last picture before the change
+	func _init():
+		duration = 1.1
+	func keep(hub):
+		if DisplayServer.get_name() == "headless":
+			return
+		let_go()
+		vp = SubViewport.new()
+		vp.disable_3d = true
+		var root: Viewport = hub.get_viewport()
+		vp.size = root.get_visible_rect().size if RenderScale.phone() else (root as Window).size
+		var pic := TextureRect.new()
+		pic.texture = root.get_texture()
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.size = Vector2(vp.size)
+		vp.add_child(pic)
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		hub.add_child(vp)
+	func let_go():
+		if vp != null:
+			vp.queue_free()
+			vp = null
+	func draw(ci: Control, k: float, tr: Dictionary):
+		if tr.done and vp != null:
+			ci.draw_texture_rect(vp.get_texture(), Rect2(Vector2.ZERO, ci.size), false, Color(1, 1, 1, 1.0 - smoothstep(0.52, 1.0, k)))
 
 ## Hyperspace: the ship flies past ribbons of light, stars and real planets.
 ## WASD / the stick steers the ship inside the tunnel and the tunnel bends

@@ -28,6 +28,7 @@ const LAND := {
 	"frozen": ["#9fb4c4", "#dfe9f0", "#7f9db4"], "volcanic": ["#453b38", "#a89c94", "#a8583c"], "desert": ["#a9825a", "#d8bd94", "#8f6a4c"],
 	"toxic": ["#5d6440", "#a6a884", "#66734a"], "crystalline": ["#6d6a92", "#cfd0ea", "#7a70b0"], "metallic": ["#6a655f", "#a7a29a", "#7a5a48"],
 	"anomalous": ["#5a4a78", "#b6a6d2", "#6e5aa0"], "rogue": ["#3a3f4c", "#8a93a4", "#4e6480"], "magnetic": ["#3a3f4c", "#8a93a4", "#4e6480"]}
+const MOON := ["#6b6a6d", "#b8bcc4", "#7c8794"]
 const GREEN := ["#8a7c5c", "#d6d2c4", "#7e93a6"]
 const WARM := Color("#ffc878")
 const COOL := Color("#8fe2ff")
@@ -40,6 +41,7 @@ class Plan:
 	var col := PackedByteArray()
 	var lit := PackedByteArray()
 	var top := 1                    # the tallest block
+	var pads: Array = []            # the middle of each landing pad
 
 	func _init(ww: int, hh: int):
 		w = ww
@@ -90,15 +92,16 @@ class Plan:
 					put(x, y, c * (0.82 if rib else 1.0), 2 + int(sqrt(1.0 - d * d) * r * 0.8), l if rib and d > 0.5 else Color.BLACK)
 
 	## A landing pad: dark deck, a painted ring and lamps round it.
-	func pad(at: Vector2, r: float, lamp: Color):
-		disc(at, r, Color("#4a4f5a"), 2)
+	func pad(at: Vector2, r: float, lamp: Color, up := 2):
+		pads.append(at)
+		disc(at, r, Color("#4a4f5a"), up)
 		for y in range(floori(at.y - r), ceili(at.y + r) + 1):
 			for x in range(floori(at.x - r), ceili(at.x + r) + 1):
 				var d := Vector2(x, y).distance_to(at)
 				if d <= r and d > r - 1.3:
-					put(x, y, Color("#c4ad6c"), 2, lamp if (x + y) % 3 == 0 else Color.BLACK)
+					put(x, y, Color("#c4ad6c"), up, lamp if (x + y) % 3 == 0 else Color.BLACK)
 				elif d < r * 0.35 and (x == int(at.x) or y == int(at.y)):
-					put(x, y, Color("#d8dde4"), 2)
+					put(x, y, Color("#d8dde4"), up)
 
 	## Worn ground with a ragged edge under everything that is built.
 	func clearing(at: Vector2, r: Vector2, c: Color, rng: RandomNumberGenerator):
@@ -166,6 +169,37 @@ func step():
 	pack(m, _todo, spots, g.planet_view.look_tilt(0.0), g.planet_view.radius)
 	_todo = []
 
+## Paints a site's plan a bit further, for a flight down to it (landing.gd): the
+## Plan once it is done, null until then.
+func want(s: Dictionary, usec := 12000):
+	var k := look_key(s)
+	if not made.has(k):
+		made[k] = City.new(s) if str(s.kind) == "city" else paint(s)
+	var t0 := Time.get_ticks_usec()
+	while made[k] is City and Time.get_ticks_usec() - t0 < usec:
+		var done = made[k].work()
+		if done != null:
+			made[k] = done
+	return null if made[k] is City else made[k]
+
+## Which way is up at a site, and which way its plan lies, in planet space.
+static func stand(m: ShaderMaterial, off: Vector2, tilt: float) -> Array:
+	var pose: Basis = m.get_shader_parameter("pose") * Basis(Vector3.RIGHT, -tilt)
+	var up: Vector3 = pose * load("res://src/planets/site_beacons.gd").out_of(off)
+	var side: Vector3 = pose * Vector3.RIGHT
+	return [up, (side - up * side.dot(up)).normalized()]
+
+## The light over a capital's streets after dark, black for anywhere else.
+static func glow(s: Dictionary) -> Color:
+	if str(s.get("kind", "")) != "city":
+		return Color.BLACK
+	var two: Array = City.NEON.get(str(Form.of(s).look), City.NEON.neon)
+	return (two[0] as Color).lerp(two[1], 0.4)
+
+## The block of a site's plan that pad `n` (1-based) stands on.
+static func pad_cell(plan, n: int) -> Vector2:
+	return Vector2(plan.w, plan.h) * 0.5 if plan.pads.is_empty() else plan.pads[maxi(0, n - 1) % plan.pads.size()]
+
 ## Picks places out in their light's own colour: the one you are over or
 ## heading for in full, those with a contract at half. The rest stay dark.
 func _light(m: ShaderMaterial):
@@ -226,7 +260,6 @@ func pack(m: ShaderMaterial, list: Array, spots: Dictionary, tilt: float, radius
 	var size := Vector2i(across, y + row)
 	var col := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 	var lit := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
-	var pose: Basis = m.get_shader_parameter("pose") * Basis(Vector3.RIGHT, -tilt)
 	var at := PackedVector4Array()
 	var east := PackedVector4Array()
 	var part := PackedVector4Array()
@@ -239,9 +272,9 @@ func pack(m: ShaderMaterial, list: Array, spots: Dictionary, tilt: float, radius
 		lit.blit_rect(Image.create_from_data(p.w, p.h, false, Image.FORMAT_RGBA8, p.lit), whole, r.position)
 		# up at the site, and which way its plan lies: as you look at it
 		var off: Vector2 = spots.get(str(list[i].key), Vector2.ZERO)
-		var up: Vector3 = pose * g.landing.beacons.out_of(off)
-		var side: Vector3 = pose * Vector3.RIGHT
-		side = (side - up * side.dot(up)).normalized()
+		var way := stand(m, off, tilt)
+		var up: Vector3 = way[0]
+		var side: Vector3 = way[1]
 		at.append(Vector4(up.x, up.y, up.z, width(list[i], radius) / p.w * g.planet_view.FACE_K))
 		east.append(Vector4(side.x, side.y, side.z, p.top))
 		part.append(Vector4(r.position.x, r.position.y, p.w, p.h))
@@ -302,7 +335,7 @@ static func paint(s: Dictionary) -> Plan:
 	var p := Plan.new(S, S)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(s.get("seed", 1)) * 31 + 5
-	var land: Array = LAND.get(str(s.get("ptype", "")), GREEN)
+	var land: Array = MOON if str(s.get("biome", "")) == "lunar" and str(s.get("ptype", "")) == "" else LAND.get(str(s.get("ptype", "")), GREEN)
 	var dirt := Color(land[0])
 	var wall := Color(land[1])
 	var roof := Color(land[2])
@@ -678,7 +711,7 @@ class City:
 		var kit = Form.kit(str(form.own))
 		for i in kit.PADS.size():
 			var c: Vector2 = kit.DOCKS + Vector2(kit.PADS[i][0], kit.PADS[i][1]) + Vector2(M, M)
-			plan.pad(c, 7.0 if i < 12 else 11.0, COOL)
+			plan.pad(c, 7.0 if i < 12 else 11.0, COOL, maxi(2, plan.up_at(int(c.x), int(c.y))))
 			if i % 3 == 1:
 				plan.box(Rect2i(Vector2i(c) - Vector2i(1, 4), Vector2i(3, 9)), Color("#dfe4ea"), 9)
 				plan.box(Rect2i(Vector2i(c) - Vector2i(4, 0), Vector2i(9, 3)), [Color("#c85a3c"), Color("#4a86b8")][i % 2], 8)

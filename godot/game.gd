@@ -1053,7 +1053,7 @@ func _ready():
 			exchange._swap.call_deferred(exchange.SCENE, {"label": "KEPLER REACH EXCHANGE", "wi": int(S.current)})
 		if args[i] == "--land" and i + 1 < args.size():
 			# dev: straight into a landing at a site, for renders
-			# (-- --land greenfall [stage [seconds]]; stages in src/planets/descent.gd)
+			# (-- --land greenfall [in|out [seconds]])
 			var lst: String = args[i + 2] if i + 2 < args.size() and not args[i + 2].begins_with("--") else ""
 			var lt: float = float(args[i + 3]) if lst != "" and i + 3 < args.size() and not args[i + 3].begins_with("--") else -1.0
 			landing.dev_land.call_deferred(args[i + 1], lst, lt)
@@ -2065,8 +2065,8 @@ func apply_loadout(slot: int) -> String:
 ## Planet landings (v0.29): the landing module calls this once the descent
 ## has set you down. Opens the site on foot (src/planets/surface.gd) with
 ## your ship on pad `pad` (1-based as the tower calls it; 0 = any that fits).
-func surface_enter(site_key: String, pad: int) -> bool:
-	return sites.enter(site_key, pad)
+func surface_enter(site_key: String, pad: int, more := {}) -> bool:
+	return sites.enter(site_key, pad, more)
 
 ## The Ship Sales Hall (src/stations/sales_hall.gd): from a docked station
 ## it replaces the concourse; anywhere else it opens as a scene mode.
