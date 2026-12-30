@@ -49,6 +49,7 @@ var trans := {}            # running transition
 var mode := ""             # active mode ("" = the space game)
 var mode_node: Node = null
 var mode_opts := {}
+var inner: Node = null     # a room you stepped into inside this scene (board)
 var stage: Node2D          # parent of mode scene instances
 var veil: Control
 
@@ -237,6 +238,7 @@ func switch(name: String, opts := {}) -> bool:
 	return transition(str(opts.get("seq", def.sequence)), str(opts.get("label", "")), swap, ready, str(opts.get("sub", "")), opts)
 
 func _free_mode_node():
+	unboard()                     # the room goes with the scene it is in
 	if mode_node:
 		if g.smoke:
 			if "free_later" in mode_node:
@@ -272,6 +274,18 @@ func _mount(name: String, opts: Dictionary):
 			mode_node.setup(g, opts)
 		Air.mount(g, mode_node)
 
+## A room inside the scene you are in (your ship on a planet pad). mode_node
+## stays the scene itself; whatever cares where your feet are asks room().
+func board(node: Node):
+	inner = node
+
+func unboard():
+	inner = null
+
+## The scene you are walking in.
+func room() -> Node:
+	return inner if inner != null and is_instance_valid(inner) else mode_node
+
 ## Leave the current mode: out-sequence, free the scene, back to space.
 ## opts reach the sequence as tr.opts (e.g. {"exit_label": "DRONE LOST",
 ## "crashed": true}); the enter opts are merged underneath.
@@ -287,6 +301,7 @@ func exit(opts := {}) -> bool:
 	return transition(seq, str(o.get("exit_label", "")), _unmount, Callable(), str(o.get("exit_sub", "")), o)
 
 func _unmount():
+	unboard()
 	if mode_node:
 		# headless tests finish transitions at once, so free at once there too
 		if g.smoke:

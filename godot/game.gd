@@ -1946,7 +1946,7 @@ func _unhandled_input(event):
 	elif controls.hit(event, "zoom_out"):
 		zoom_target = clampf(zoom_target / 1.13, ZOOM_OUT_MAX, 2.4)
 	elif controls.hit(event, "waypoint"):
-		set_waypoint(get_local_mouse_position())
+		set_waypoint(get_local_mouse_position(), true)
 
 ## One flight command by action name (keys, pad buttons and the pad's quick
 ## menu all come through here).
@@ -2005,8 +2005,9 @@ func do_action(a: String):
 			pilot.weapons_free = not pilot.weapons_free
 			notify("Weapons free: you can fire on lawful ships (that is a crime)" if pilot.weapons_free else "Weapons safe: hostiles only", Color("#ffb347") if pilot.weapons_free else Color("#8fe07a"))
 
-func set_waypoint(p: Vector2):
-	waypoint = landing.beacons.snap(p) if landing != null else p
+## `seen`: p was clicked on the flight view itself, not on a map or set by code.
+func set_waypoint(p: Vector2, seen := false):
+	waypoint = landing.beacons.snap(p, seen) if landing != null else p
 	if waypoint == p:
 		waypoint = exchange.snap(p)
 	ship.autopilot = true

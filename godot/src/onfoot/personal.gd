@@ -609,7 +609,7 @@ func wears_look(i: int) -> bool:
 func bareheaded() -> bool:
 	if not bool(look().get("bare", false)) or g == null or g.get("scenes") == null:
 		return false
-	return g.scenes.in_mode() and str(g.scenes.mode) in ["station_interior", "sales_hall", "ship_aboard"]
+	return g.scenes.in_mode() and (str(g.scenes.mode) in ["station_interior", "sales_hall", "ship_aboard"] or g.scenes.inner != null)
 
 ## Is this piece looks only (clothes, trousers, a hat)?
 func is_clothes(slot: String, key: String) -> bool:

@@ -620,6 +620,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - fly_city (a capital as it really stands, for the flight down: its own houses, trees, signs and lamps, small; models in `assets/fly` from `art/voxel/pipeline/fly_kit.py`: run that after changing a city model)
 - planet_fly (the world as that camera sees it: ground, clouds and the place in blocks)
 - pad_fly
+- pad_walk (walking into your ship on a planet pad: up the ramp, round the deck, out again or take off)
 - surface + surface_gen + terrain
 - city_adverts (adverts, news and graffiti in cities and outposts; `_grand`: Meridian's giant pieces, `_giants`: the other capitals')
 - city_wear (wear and mess by how rich or poor a street is: `wealth()`)
