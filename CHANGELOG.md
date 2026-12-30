@@ -2,6 +2,22 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.421.1 (2026-12-30)
+
+- Sunlight and lightspeed streaks from a ship's side windows now stop at its walls instead of shining over and through them.
+
+## v0.421.0 (2026-12-30)
+
+- The homes beside Kepler's tube are a real neighbourhood now: varied houses with their own roofs along winding streets, instead of rows of walled boxes.
+- A night market glows round Kepler's stops, with garden lanes, cafes, washing lines and little greens further along the ride.
+- People live there: they stroll, eat, trade, mend things and mostly go to bed at night.
+
+## v0.420.0 (2026-12-30)
+
+- Every tube, tram and mag-train now has the same screen: the train in 3D, the line in its real shape, and a key for each stop with how long the ride takes.
+- A strip over the ride shows your next stop, the ones you pass and the seconds left.
+- To board, walk up to the train and press it. The consoles on city platforms are gone.
+
 ## v0.419.0 (2026-12-30)
 
 - On planets, the route on your map now goes up and down the stairs instead of straight over the edge of a terrace.

@@ -31,6 +31,8 @@ const ROOF := 45.0              # height of a storey of housing (vx_sm_house)
 const BEHIND := 34.0            # floor a wall that high hides north of it
 const FOOT := 6.9               # tiles from the tower's middle to its lift doors
 const TRAM := 100               # a tram stop's "to": TRAM + line * 2 + end
+const TransitMap := preload("res://src/stations/transit_map.gd")
+const TransitHud := preload("res://src/stations/transit_hud.gd")
 const TRAM_SPEED := 190.0       # wu/s; carrying you RIDE_SPEED
 const RIDE_SPEED := 560.0
 const CALL_SPEED := 620.0       # coming when you call it
@@ -68,6 +70,8 @@ var riding := -1                # the tram you are on, or getting on or off
 var coming := false             # you called it and it is on its way
 var ride_t := 0.0               # how far along the ride is, 0 to 1
 var ride_end := 0
+var stop_at_ := [0, 0]          # the line and end you opened the picker at
+var thud                         # what you see of the ride (transit_hud.gd)
 var stops: Array = []           # {p, line, end, label}
 var tower := Vector2.ZERO
 var bays: Array = []            # the docks' cargo lifts (dock_lift.gd)
@@ -588,7 +592,10 @@ func _house(foot: Vector2, w: int, deep: int, n: int, salt: int):
 			if (x == sign_at or x == sign_at + 1) and (k == n - 1 or k == n - 2):
 				v = 5
 			add_static("vx_sm_house" + ["", "_v2", "_v3", "_v4", "_v5", "_v6"][v], foot + Vector2((x + 0.5) * T, -3.0), HALL_SLOT, 0.0, WALK_Z + k * ROOF, -5000.0 + foot.y + k * 0.1)
-	var top := WALK_Z + ROOF * n
+	_roof(foot, w, deep, WALK_Z + ROOF * n)
+	depth.shades[0].append([foot + Vector2(w, -deep) * T * 0.5, Vector2(w, deep) * T, ROOF * n, WALK_Z])
+
+func _roof(foot: Vector2, w: int, deep: int, top: float):
 	for y in range(deep):
 		for x in range(w):
 			var p := foot + Vector2(x + 0.5, y + 0.5 - deep) * T
@@ -601,7 +608,6 @@ func _house(foot: Vector2, w: int, deep: int, n: int, salt: int):
 	for x in range(w):
 		add_static("vx_sm_parapet", foot + Vector2((x + 0.5) * T, -1.0), HALL_SLOT, 0.0, top + 3.0, -4990.0 + foot.y)
 		add_static("vx_sm_parapet", foot + Vector2((x + 0.5) * T, 2.0 - deep * T), HALL_SLOT, 0.0, top + 3.0, -4999.0 + foot.y + 0.05)
-	depth.shades[0].append([foot + Vector2(w, -deep) * T * 0.5, Vector2(w, deep) * T, ROOF * n, WALK_Z])
 
 ## Posts and strings of light along the streets, a gate at the end of each. Three
 ## of them have a tram (tram_lines.gd); trees and benches stand down the middle
@@ -1145,7 +1151,7 @@ func _step_ride(tr: Dictionary, car: Carriage, dt: float):
 	var from := float(tr.hi if ride_end == 0 else tr.lo)
 	var to := float(tr.lo if ride_end == 0 else tr.hi)
 	if car.riding():
-		ride_t += dt * (2.5 if ride_t > 0.6 and Input.is_action_pressed("interact") else 1.0) / clampf(absf(to - from) / RIDE_SPEED, 2.4, 6.0)
+		ride_t += dt * (2.5 if ride_t > 0.6 and Input.is_action_pressed("interact") else 1.0) / _ride_secs(tr)
 		tr.at = lerpf(from, to, smoothstep(0.0, 1.0, ride_t))
 		_make_way(car.p, Vector2.from_angle(car.a) * signf(to - from))
 		if ride_t >= 1.0:
@@ -1187,6 +1193,65 @@ func _make_way(p: Vector2, fwd: Vector2):
 			var s := d.dot(fwd.orthogonal())
 			if absf(s) < TRAM_W + 6.0:
 				crowd._nudge(n, fwd.orthogonal() * (3.0 if s >= 0.0 else -3.0))
+
+## The stop picker (transit_map.gd), as on a tube and a city's mag-train.
+func open_transit():
+	if riding < 0 and near is Dictionary and near.has("line"):
+		stop_at_ = [int(near.line), int(near.get("end", 0))]
+		open_modal(TransitMap.new(g, self))
+
+## What it shows: every line of the station, yours lit, and its two stops.
+func transit() -> Dictionary:
+	var tr: Dictionary = trams[stop_at_[0]]
+	var lines: Array = [_track(tr)]
+	for o in trams:
+		if not is_same(o, tr):
+			lines.append(_track(o))
+	var mine: bool = int(tr.dock) == my_dock()
+	var rows: Array = [{"name": "Tower hall", "sub": "The middle of the station", "col": TransitMap.COL.trade},
+		{"name": str(DOCK_NAMES[int(tr.dock)]).capitalize(), "sub": "Your ship" if mine else str(DOCK_SUBS[int(tr.dock)]), "col": TransitMap.COL.ship if mine else TransitMap.COL.plain}]
+	for i in range(2):
+		rows[i].merge({"to": i, "here": i == int(stop_at_[1]), "shut": "", "time": _ride_secs(tr), "p": lines[0][i]})
+	return {"title": "TRAM", "sub": "Runs back and forth. Pick a stop.", "train": tram_train(), "lines": lines, "stops": rows,
+		"way": func(to): return PackedVector2Array([lines[0][1 - int(to)], lines[0][int(to)]])}
+
+## A car of the train, for the picker.
+func tram_train() -> Array:
+	return [[sk("vx_sm_tram_l"), -Carriage.HALF_AT], [sk("vx_sm_tram_r"), Carriage.HALF_AT]]
+
+func _track(tr: Dictionary) -> PackedVector2Array:
+	return PackedVector2Array([tram_at(tr, float(tr.lo))[0], tram_at(tr, float(tr.hi))[0]])
+
+func _ride_secs(tr: Dictionary) -> float:
+	return clampf((float(tr.hi) - float(tr.lo)) / RIDE_SPEED, 2.4, 6.0)
+
+func ride_stop(to):
+	ride_tram(int(stop_at_[0]), 1 - int(to))
+
+## The ride you are on, for the strip at the top (transit_hud.gd).
+func transit_ride() -> Dictionary:
+	if riding < 0:
+		return {}
+	var tr: Dictionary = trams[riding]
+	stop_at_ = [riding, 1 - ride_end]
+	var rows: Array = transit().stops
+	var on: bool = tr.car.riding()
+	var u := smoothstep(0.0, 1.0, ride_t) if on else (1.0 if ride_stage(tr.car) == "off" else 0.0)
+	return {"title": "TRAM", "u": u, "left": _ride_secs(tr) * (1.0 - (ride_t if on else 0.0)), "stage": ride_stage(tr.car),
+		"stops": [{"name": rows[1 - ride_end].name, "col": rows[1 - ride_end].col, "u": 0.0}, {"name": rows[ride_end].name, "col": rows[ride_end].col, "u": 1.0}]}
+
+## Is this point of the screen on the tram you stand by?
+func on_train(s: Vector2) -> bool:
+	return by_train() and trams[int(near.line)].car.struck((s - world.position) / world.scale, vox.view_tan, train_long())
+
+func by_train() -> bool:
+	return riding < 0 and modal == null and near is Dictionary and near.has("line") and str(near.get("verb", "")) == "Get on"
+
+func train_long() -> float:
+	return TRAM_L
+
+func ride_stage(car: Carriage) -> String:
+	return "coming" if coming else {"ride": "ride", "open": "off", "out": "off", "": "off"}.get(car.stage, "aboard")
 
 func ride_tram(line: int, from_end: int):
 	var tr: Dictionary = trams[line]
@@ -1237,6 +1302,11 @@ func _process(dt: float):
 			b.step(dt)
 		if fest != null:
 			fest.play.step(dt)
+	if thud == null and (riding >= 0 or near is Dictionary and near.has("line")) and panel != null:
+		thud = TransitHud.new(g, panel.suit, interact, on_train)
+		panel.add_child(thud)
+	if thud != null:
+		thud.show_ride(transit_ride())
 	cam_rate = move_toward(cam_rate, 16.0 if riding >= 0 and trams[riding].car.riding() else 5.0, dt * 14.0)
 	super(dt)
 
@@ -1314,9 +1384,9 @@ func update_near():
 	if near == null:
 		for s in stops:
 			if (player.p as Vector2).distance_to(s.p) < 84.0:
-				var i: int = trams[int(s.line)].dock
-				near = {"kind": "tram", "p": s.p, "line": s.line, "end": s.end, "title": "TRAM",
-					"what": ("To the " + DOCK_NAMES[i].capitalize().to_lower()) if int(s.end) == 0 else "To the tower hall"}
+				near = {"kind": "tram", "p": s.p, "line": s.line, "end": s.end, "title": "TRAM", "what": "Pick a stop", "verb": "Call it"}
+				if _at_stop(trams[int(s.line)], int(s.end)):      # you press the tram itself
+					near.merge({"p": trams[int(s.line)].car.p, "verb": "Get on"}, true)
 	if near is Dictionary and str(near.get("kind", "")) == "lift" and int(near.get("to", 0)) == -1:
 		near["title"] = "LIFT" if car_of(near) != null else DOCK_NAMES[my_dock()]
 		near["what"] = "To your ship"
@@ -1346,7 +1416,7 @@ func interact():
 			leaving = g.exchange.to_concourse({"quarter": true, "zone": ""})
 		return
 	if near is Dictionary and near.has("line"):
-		ride_tram(int(near.line), int(near.end))
+		open_transit()
 		return
 	super()
 
@@ -1393,6 +1463,9 @@ func draw_more(v):
 	for tr in trams:
 		var car: Carriage = tr.car
 		if visible_at(car.p, 180.0):
-			car.draw(v, tint(HALL_SLOT))
+			var look := tint(HALL_SLOT)
+			if by_train() and is_same(tr, trams[int(near.line)]):
+				look.b = 0.14                  # yours to press
+			car.draw(v, look)
 			car.light(v, Color(0.45, 0.95, 1.0))
 			v.add_light(car.p, 44.0, 150.0, lamp_col, 0.6)
