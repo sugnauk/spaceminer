@@ -20,7 +20,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_form, test_lowtown, test_own_streets, test_wide_city, test_houses, test_city_depth, test_city_landing, test_walk_aboard, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_outpost_stores, test_outpost_town, test_wilds, test_wild_plans, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
+	return [test_capitals, test_city_sites, test_city_map, test_city_form, test_lowtown, test_own_streets, test_wide_city, test_houses, test_city_depth, test_city_landing, test_walk_aboard, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_outpost_stores, test_outpost_town, test_wilds, test_wild_plans, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids, test_planet_flight]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -1335,3 +1335,65 @@ func test_wildlife():
 	w = Wildlife.new(sc)
 	ok(sc.map.get("gullies", []).is_empty() and w.fish.size() > 5 and w.fish.size() <= Wildlife.SHOAL_MOST, "a drawn town's water has a few small fish (%d)" % w.fish.size())
 	ok(w.fish.all(func(f): return f.run.all(func(q): return int(sc.map.nat[q.y * Gen.W + q.x]) == Gen.NAT_GULLY)), "and they stay in it")
+
+## The flight down and up (planets/descent.gd): where it goes, and that it
+## comes down on the pad you were given.
+func test_planet_flight():
+	var Fly = load("res://src/planets/planet_fly.gd")
+	var Places = load("res://src/planets/ground_places.gd")
+	var last := 9.0
+	var falls := true
+	var t := 2.2
+	while t <= Fly.length_of(Fly.ARRIVE):
+		var w: Array = Fly.on(Fly.ARRIVE, t)
+		falls = falls and float(w[2]) <= last + 0.0001
+		last = w[2]
+		t += 0.1
+	ok(falls, "on the way in it only ever comes lower")
+	var a: Array = Fly.on(Fly.ARRIVE, 99.0)
+	var b: Array = Fly.on(Fly.LEAVE, 0.0)
+	ok(a.slice(1) == b.slice(1) and is_equal_approx(a[3], 65.0), "both ways join the pad with the camera you walk under")
+	ok(is_equal_approx(Fly.on(Fly.from_high(Fly.ARRIVE, 0.3), 0.0)[2], 0.3) and is_equal_approx(Fly.on(Fly.from_high(Fly.LEAVE, 0.3), 99.0)[2], 0.3), "they begin and end as high as you were in space")
+	var s: Dictionary = g.sites.site("city_terra")
+	var early: Dictionary = g.landing._city_map(s)
+	var plan = null
+	while plan == null:
+		plan = g.planet_view.places.want(s, 200000, true, early)
+	var m: Dictionary = Gen.generate(s)
+	ok(is_same(m, early) and Gen._early.is_empty() and m.pads.size() >= 8, "the capital you fly to is the one you land in")
+	var off := 0.0
+	for i in m.pads.size():
+		var q: Vector2 = Places.pad_cell(plan, i + 1) - Vector2(Places.City.M, Places.City.M)
+		off = maxf(off, q.distance_to(m.pads[i].c / 24.0))
+	ok(off < 4.0, "each pad is where the city from the air shows it (%.1f tiles off at most)" % off)
+	var T = Places.Tiles
+	ok(plan.tiles.y == plan.h and plan.kind.count(T.TREE) > 50 and plan.kind.count(T.APRON) > 1000, "every block of it is cut into small ones")
+	var homes := {}
+	var shown := 0
+	for p in m.props:
+		if str(p[0]).begins_with("vx_ho_"):
+			homes[p[0]] = plan.tiles.kit(str(p[0]))
+			shown += int(not homes[p[0]].is_empty())
+	ok(homes.size() > 10 and homes.values().count([]) * 10 < homes.size() and plan.kind.count(T.PART) > 5000, "its own houses stand in it: %d of them, %d designs" % [shown, homes.size()])
+	ok(plan.light != null and plan.tiles.fronts.get_height() <= 2048, "its street lamps are lit and its fronts fit an iPhone's memory")
+	var bare: int = plan.tiles._parts["pad15"][0]
+	plan.clear_pad(plan.pads[1])
+	var mid: int = (int(plan.pads[1].y) * plan.w + int(plan.pads[1].x)) * 4
+	ok(plan.tiles.map[mid] == bare + 7 and plan.tiles.map[mid + 3] <= 2, "nobody is parked on the pad you come down on")
+	var globe := {"pose": Basis.IDENTITY, "rim": Color.SKY_BLUE, "atmo": 1.0}      # it isn't drawn without a screen
+	for k in globe:
+		g.planet_view.hd.material.set_shader_parameter(k, globe[k])
+	g.landing.pending = {"site": "city_terra", "pad": 3}
+	for how in ["descent", "ascent"]:
+		var d = load("res://src/planets/descent.gd").new()
+		g.add_child(d)
+		d.setup(g, {"phase": how, "site": "city_terra", "pad": 3, "body": "terra"})
+		var there := true
+		for i in 230:
+			d._process(0.05)
+			if d.t > Fly.length_of(d.way) - 0.6:
+				break
+			there = there and Rect2(0.2, 0.2, 0.6, 0.6).has_point(d.ship.at) and d.fly.cam.alt > 0.0
+		ok(there and d.t > 5.0 and not d.done, "%s: your ship stays in the picture the whole way" % how)
+		d.free()
+	g.landing.pending = {}

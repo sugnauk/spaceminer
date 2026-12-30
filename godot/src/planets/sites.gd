@@ -128,6 +128,8 @@ func enter(key: String, pad := 0, extra := {}) -> bool:
 	v[key] = int(v.get(key, 0)) + 1
 	var o := {"label": str(s.name).to_upper(), "sub": body_name(s), "site_key": key, "pad": pad}
 	o.merge(extra)
+	if g.scenes.mode == g.landing.MODE:        # straight out of the flight down
+		return g.scenes.switch("surface", o)
 	return g.scenes.enter("surface", o)
 
 ## The surface scene, while one is up (else null).

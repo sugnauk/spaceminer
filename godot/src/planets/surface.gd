@@ -821,7 +821,7 @@ func site_look() -> Dictionary:
 ## and everything on it, the neon cyan of the city's look with warm amber
 ## and magenta pools mixed in, so the streets glow in colour between the
 ## dark towers instead of a few live lamps around you.
-const CITY_POOLS := [Color(0.55, 0.9, 1.0), Color(1.0, 0.7, 0.42), Color(1.0, 0.4, 0.85), Color(1.0, 0.7, 0.42)]
+const CITY_POOLS := preload("res://src/planets/city_air.gd").POOLS
 
 func city_light():
 	var lm := InteriorLight.Map.new(Rect2(0, 0, Gen.W * Gen.T, Gen.H * Gen.T), 10.0 if not bool(map.get("whole", false)) else 18.0)

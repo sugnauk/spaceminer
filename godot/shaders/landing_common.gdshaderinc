@@ -1,5 +1,5 @@
 // Shared noise, terrain and colour helpers for the planet-landing views
-// (descent_view, site_ground, globe_hd). Everything is evaluated per pixel
+// (globe_hd). Everything is evaluated per pixel
 // at full resolution with smooth value noise and band-limited fbm (octaves
 // finer than a pixel fade out), so the landings read as soft, lit, HD
 // surfaces: no texture upscaling, no quantised light, no dithering.

@@ -1,72 +1,101 @@
 extends SceneTree
-## Dev tool: screenshot a planet landing or lift-off at a stage, frozen there.
-##   godot --path godot -s res://tools/land_shot.gd -- out.png [site kind] [stage] [t] [hull key]
-## site kind: lz, outpost, city (its spaceport), wild... (the first such site).
-## stage, flown in the surface scene itself (planets/pad_fly.gd): high, hover,
-## settle (landing), rise, climb (lift-off), down (landed, no flight).
-## hull key: fly this ship (an XL or X one comes down by shuttle).
-## descent:<stage> renders the descent scene instead (entry, clouds,
-## approach: the old stand-in site). Run under xvfb-run for a real renderer.
+## Dev tool: stills of coming down to a planet or leaving it, from the game.
+##   xvfb-run godot --path godot --fixed-fps 30 -s res://tools/land_shot.gd -- out_dir <site key or kind> fly|out|<stage> t,t,t [hull key]
+## fly: the whole landing as it plays, from space to the ramp: a still every so
+##   many seconds after you press land (one flight takes about 20). out: leaving.
+## <stage>: one stage of planets/pad_fly.gd frozen at t: high, hover, settle,
+##   rise, climb, or down (landed, no flight).
+## For the flight alone, without the game: tools/arrival_sheet.gd.
+## Nothing is drawn between stills, which needs --fixed-fps.
 
-var game: Node
+var g
 var frame := 0
-var out := "/tmp/land.png"
+var clock := 0.0
+var dir := "/tmp/land"
 var kind := "lz"
-var stg := "hover"
-var at := 1.0
+var stg := "fly"
+var times: Array = []
 var hull := ""
+var key := ""
+var from := -1.0                 # when the landing or the take-off began
 var sc = null
 
 func _initialize():
-	var args := OS.get_cmdline_user_args()
-	if args.size() >= 1: out = args[0]
-	if args.size() >= 2: kind = args[1]
-	if args.size() >= 3: stg = args[2]
-	if args.size() >= 4: at = float(args[3])
-	if args.size() >= 5: hull = args[4]
-	root.size = Vector2i(1600, 900)
+	var a := OS.get_cmdline_user_args()
+	dir = a[0]
+	kind = a[1]
+	stg = a[2]
+	times = Array(a[3].split(",")).map(func(x): return float(x))
+	hull = a[4] if a.size() > 4 else ""
+	DirAccess.make_dir_recursive_absolute(dir)
+	root.size = Vector2i(1280, 720)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
-	game = main if main.get("S") != null else main.get_child(0)
+	g = main if main.get("S") != null else main.get_child(0)
 
-func _process(_dt: float) -> bool:
+func _process(dt: float) -> bool:
 	frame += 1
-	var g = game
+	clock += dt
 	if frame == 40:
 		if g.ui.get("front") != null and g.ui.front != null:
 			g.ui.front.visible = false
 		g.ui.menu = false
 		g.S = g.new_state(true)
+		g.guided.st().step = "done"          # no dark opening over the stills
 		for i in range(g.db.data.HULLS.size()):
 			if str(g.db.hull(i).key) == hull:
 				g.S.hull_id = i
 		g.rebuild_all()
-		var key := ""
 		for s in g.sites.all():
-			if str(s.get("kind", "")) == kind:
+			if key == "" and (str(s.get("kind", "")) == kind or str(s.key) == kind):
 				key = str(s.key)
-				break
-		print("site ", key)
-		if stg.begins_with("descent:"):
-			var bk := str(g.landing.site(key).body)
-			g.scenes.enter(g.landing.MODE, {"phase": "descent", "site": key, "pad": 1, "body": bk, "airless": g.landing.airless(bk),
-				"seen": true, "label": key.to_upper(), "dev_stage": stg.trim_prefix("descent:"), "dev_t": at})
-			return false
-		g.landing.st().site = key
-		g.landing.st().pad = g.landing.assign_pad(key)
-		g.landing.st().hull = int(g.S.hull_id)
-		g.landing.st().shuttle = g.landing.needs_shuttle()
-		g.landing.st().body = str(g.landing.site(key).body)
+		var wi: int = g.landing.body_wi(str(g.landing.site(key).body))
+		if wi != int(g.S.current):
+			g.travel(wi)
+		g.S.player = g.landing.site_pos(key)
+		g.camera.position = g.S.player
 		g.landing.resumed = true
-		g.landing.fly_in = stg in ["high", "hover", "settle"]
-		g.sites.enter(key, int(g.landing.st().pad))
-	if frame == 90 and not stg.begins_with("descent:"):
+		g.landing._curtain(0.0, true)       # up, if the save it started from was on a planet
+		g.S.credits = 50000.0
+		g.stores.section(g.entrances).seen[key] = true      # no first look round the city over the stills
+		g.planet_view.places.budget = 60000000
+		print("site ", key)
+	if frame == 60 and stg != "fly":
+		var x: Dictionary = g.landing.st()
+		x.site = key
+		x.pad = g.landing.assign_pad(key)
+		x.hull = int(g.S.hull_id)
+		x.shuttle = g.landing.needs_shuttle()
+		x.body = str(g.landing.site(key).body)
+		g.landing.pending = {"site": key, "pad": int(x.pad)}
+		g.sites.enter(key, int(x.pad))
+	if frame == 120:
 		sc = g.sites.scene()
-		if sc != null and stg in ["rise", "climb"]:
-			sc.start_pad_fly("out")
-		if sc != null and sc.pfly != null:
-			sc.pfly.dev_stage(stg, at, true)
-	if frame == (420 if stg.begins_with("descent:") else 160):
-		root.get_texture().get_image().save_png(out)
+		if stg == "fly":
+			g.S.fuel = 1000.0
+			if not g.landing.begin(key):
+				print("no landing: ", g.landing.lock(key))
+				quit()
+			from = clock
+		elif sc != null and stg != "down":
+			sc.start_pad_fly("out" if stg in ["out", "rise", "climb"] else "in")
+			from = clock
+			if stg != "out":
+				sc.pfly.dev_stage(stg, times[0], true)
+				times = [1.0]
+		else:
+			from = clock
+			times = [1.0]
+	# drawn only for a still, for a change of scene (it keeps the last picture) and while the globe bakes
+	RenderingServer.render_loop_enabled = from >= 0.0 and not times.is_empty() and clock - from > float(times[0]) - 0.14 or g.scenes.busy() and (not g.scenes.trans.done or float(g.scenes.trans.t) < float(g.scenes.trans.dur) * 0.6) or not _baked()
+	if from >= 0.0 and not times.is_empty() and clock - from >= float(times[0]):
+		var t: float = times.pop_front()
+		root.get_texture().get_image().save_png("%s/%s_%s_%04.1f.png" % [dir, key, stg, t])
+		print("%.1f  mode %s  t %s" % [t, g.scenes.mode, g.scenes.mode_node.get("t") if g.scenes.mode_node != null else "-"])
+	if from >= 0.0 and times.is_empty():
 		quit()
 	return false
+
+func _baked() -> bool:
+	var r = g.planet_view.hd.material.get_shader_parameter("ready")
+	return frame > 45 and r != null and float(r) > 0.5

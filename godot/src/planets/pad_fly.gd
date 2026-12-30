@@ -4,13 +4,13 @@ extends Control
 ## 65-degree camera you walk around in, so the place you land is the place
 ## you step out into. Replaces the descent scene's drawn stand-in site.
 ##
-## Landing (mode "in"): after the descent's cloud break (descent.gd) the
-## surface opens with your hull high over the site. The tower's pad call;
-## the autopilot brings you down over your pad (touch the stick, WASD, and
-## she is yours; let go and it takes her back); over the pad, it settles onto its gear with a dust puff, and you are at the ramp.
-## Lift-off (mode "out"): from the ramp, the gear comes up, the hull rises
-## off the pad and climbs away north into the sky; then the ascent's climb
-## through the clouds (landing.take_off(), descent.gd "climb").
+## Landing (mode "in"): the flight down (descent.gd) ends over your pad with the
+## camera overhead, and the surface fades in under the same ship. The tower's
+## pad call; the autopilot brings you down over your pad (touch the stick, WASD,
+## and she is yours; let go and it takes her back); over the pad, it settles
+## onto its gear with a dust puff, and you are at the ramp.
+## Lift-off (mode "out"): from the ramp, the gear comes up and the hull rises
+## off the pad; then the flight up takes over (landing.take_off()).
 ## Reduced motion (Settings) and tests skip both.
 
 const Style := preload("res://src/ui/ui_style.gd")
@@ -24,14 +24,15 @@ const Thrusters := preload("res://src/art/thrusters.gd")
 const PortFx := preload("res://src/art/port_fx.gd")
 
 const LET_GO := 0.8             # s off the stick before the autopilot has her again
-const START_Z := 420.0          # wu above the ground where the approach starts
+const START_Z := 260.0          # wu above the ground where the approach starts
 const HOVER_Z := 46.0           # the hull holds this high until it is over its pad
 const DROP := 150.0             # wu/s coming down from START_Z
 const STEER := 80.0             # wu/s across the ground at full stick
 const SETTLE_T := 1.4
 const WIDE := 0.5               # the camera pulls back this far while you fly
+const HIGH_WIDE := 0.42         # and this far where the flight down or up joins on
 const RISE_T := 1.4
-const CLIMB_T := 2.0
+const CLIMB_T := 1.1
 const NOSE := -PI * 0.5         # parked nose north, as on the pad
 const PARK_Z := 3.0
 const GEAR_T := 1.6             # the landing gear folding out or away
@@ -99,9 +100,9 @@ func _start(s: String):
 	st_t = 0.0
 	match s:
 		"approach":
-			p = c + Vector2(rng.randf_range(-1.0, 1.0) * 5.0 * room.T, rng.randf_range(1.0, 3.0) * room.T)
+			p = c + Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(0.5, 1.5)) * room.T
 			z = START_Z
-			yaw = NOSE + rng.randf_range(-0.5, 0.5)
+			yaw = NOSE
 			_tower_call()
 		"settle":
 			# weight on: the struts breathe out
@@ -163,21 +164,25 @@ func zoom_k() -> float:
 			return lerpf(WIDE, 1.0, smoothstep(0.0, SETTLE_T, st_t))
 		"rise":
 			return lerpf(1.0, WIDE, smoothstep(0.0, RISE_T, st_t))
-	return WIDE
+	return lerpf(WIDE, HIGH_WIDE, _high())
+
+## 1 where the flight down hands over or the flight up takes over, 0 near the pad.
+func _high() -> float:
+	return smoothstep(0.0, CLIMB_T, st_t) if stage == "climb" else smoothstep(120.0, START_Z, z)
 
 ## Where the camera looks: the ship, and the pad while it comes in.
 func focus() -> Vector2:
 	var vt: float = room.vox.view_tan
 	var q := p - Vector2(0, (gz + z) * vt)
-	if stage == "climb":
-		return (c - Vector2(0, gz * vt)).lerp(q, 0.35)
-	return q.lerp(c - Vector2(0, gz * vt), 0.45)
+	return q.lerp(c - Vector2(0, gz * vt), 0.45 * (1.0 - _high()))
 
 func step(dt: float):
 	clock += dt
 	if freeze:
 		dt = 0.0
 	st_t += dt
+	if mode == "out" and g != null and g.get("landing") != null:
+		g.landing.flight_ready()              # the flight up is made ready while you rise
 	size = get_viewport_rect().size
 	if say_t > 0.0:
 		say_t -= dt
@@ -242,9 +247,9 @@ func _step_rise(dt: float):
 
 func _step_climb(dt: float):
 	var k := clampf(st_t / CLIMB_T, 0.0, 1.0)
-	v.y = lerpf(0.0, -420.0, k * k)
+	v.y = lerpf(0.0, -160.0, k * k)
 	p += v * dt
-	z += dt * lerpf(60.0, 520.0, k)
+	z += dt * lerpf(50.0, 260.0, k)
 	if st_t >= CLIMB_T and not done:
 		done = true
 		room.pad_fly_done()
@@ -339,8 +344,6 @@ func _draw():
 		return
 	var vs := size
 	var s: float = g.ui.ui_scale
-	if stage == "climb":
-		draw_rect(Rect2(Vector2.ZERO, vs), Color(0.92, 0.95, 1.0, clampf((st_t - CLIMB_T + 0.7) / 0.7, 0.0, 1.0)))
 	var title := "FINAL APPROACH" if mode == "in" else "LIFT-OFF"
 	if stage == "settle":
 		title = "TOUCHDOWN"

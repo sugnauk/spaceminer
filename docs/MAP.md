@@ -615,7 +615,10 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - ground_places → `planet_view.places` (cities, claims, outposts, camps and the rest built on the globe seen from space; `tools/place_sheet.gd`)
 - site_beacons → `landing.beacons` (where each site is on its globe and in flight, its light and name, approach camera, landing at the end of a trip)
 - landing
-- descent
+- descent (the flight down to a planet and back up, behind your ship)
+- fly_tiles (the small blocks a place is made of close to: roofs, windows, pads, parked ships)
+- fly_city (a capital as it really stands, for the flight down: its own houses, trees, signs and lamps, small; models in `assets/fly` from `art/voxel/pipeline/fly_kit.py`: run that after changing a city model)
+- planet_fly (the world as that camera sees it: ground, clouds and the place in blocks)
 - pad_fly
 - pad_walk (walking into your ship on a planet pad: up the ramp, round the deck, out again or take off)
 - surface + surface_gen + terrain
@@ -913,6 +916,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - pet_coats (colours cats, dogs and their beds as they are drawn: `breed@coat.collar.colour`; sheet: `tools/pet_sheet.gd`)
 - hull_marks → `damage.marks` (holes and welded plates cut into your own hull's voxels)
 - ship_parts → `vworld.fit.parts` (everything on a ship that moves with what it does; `put_hull()` draws a hull with its parts)
+- ship_view (your ship seen from any side, with its paint, plumes and the fire of coming into air: for any camera that isn't overhead)
 - landing_gear (each maker's legs, clamps and jets fitted to any hull)
 - ship_moves → `ship.moves` (what moves inside a ship besides her ramp and doors: cupboards, screens, seats, fans, machines; table `godot/ship_moves.json`)
 - room_moves → `room.moves`, `scene.moves` (what moves in rooms and streets: vending machines, lockers, kitchens, stalls, dishes, drills; table `godot/room_moves.json`)
