@@ -187,7 +187,7 @@ func test_lowtown():
 	var yard := PackedVector2Array(Low.WALL)
 	ok(not m.houses.any(func(h): return Geometry2D.is_point_in_polygon(Vector2(h.get_center()), yard)), "no house among the ships")
 	var near: Array = m.areas.filter(func(a): return absf(m.stops[a.d].x / 24.0 - (a.r as Rect2i).get_center().x) < 6.0 and absf(m.stops[a.d].y / 24.0 - 88.0) < 16.0)
-	ok(near.size() == 3, "the train stops in the middle of every district (%d)" % near.size())
+	ok(near.size() == 4, "the train stops in the middle of every district (%d)" % near.size())
 	var air: Image = CityAir.paint(s)
 	var dry: Array = []                  # the moon garden and its boats lie in the pool
 	for a in m.wonders:
@@ -246,7 +246,8 @@ func test_own_streets():
 ## more building than floor. [stops west to east, the food stop's name, yards]
 const WIDE := {"city_mercato": [["show", "market", "food", "port"], "Lantern Quay", 2],
 	"city_resinhold": [["port", "show", "food", "market"], "Feeding Hall", 2],
-	"city_boreal": [["port", "market", "food", "show"], "Soup Street", 2]}
+	"city_boreal": [["port", "market", "food", "show"], "Soup Street", 2],
+	"city_gibbet": [["market", "port", "food", "show"], "The Bends", 0]}
 
 func test_wide_city():
 	for key in WIDE:
@@ -273,7 +274,9 @@ func test_wide_city():
 		var G: Dictionary = kit.ground()
 		var share := float(Array(G.open).count(1)) / Array(G.ins).count(1)
 		ok(share < 0.56, "%s: about half of it is floor (%d%%)" % [nm, int(share * 100.0)])
-		ok(sc.day != null and sc.day.sites.size() == 2 + WIDE[key][2], "%s: crates are carried in the cargo yard and its own yards (%d)" % [nm, sc.day.sites.size()])
+		var sites: int = sc.day.sites.size() if sc.day != null else 0
+		var hours: bool = str(g.sites.site(key).get("faction", "")) != "vharr"      # the Vharr keep no shop hours (surface.gd)
+		ok(sites == (2 + WIDE[key][2] if hours else 0), "%s: crates are carried in the cargo yard and its own yards (%d)" % [nm, sites])
 		sc._ride("food")
 		ok(sc.district_now() == "food", "%s: and you can ride there" % nm)
 

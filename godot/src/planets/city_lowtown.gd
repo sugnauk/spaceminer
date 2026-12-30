@@ -6,12 +6,18 @@ extends RefCounted
 ##
 ##   * the Sink (market): a round pit. Shops stand on five rings that step
 ##     down to a pool, and the train stops on the bridge over it;
+##   * the Lungs: the city's air works, two courts of moss under glass either
+##     side of the Windpipe, passed on the train; below them the Stacks, rows
+##     of houses with back lanes;
 ##   * the Ring Docks (port): the stop is the centre, the service counters
 ##     circle it, and the fourteen pads circle those;
+##   * the Bends (food): one street bent like the pipe under a sink, five bends
+##     over the line and back, with the places to eat and the Kettle, a pot of
+##     soup as big as a house;
 ##   * the Breaker Yard (show): one open, crooked yard with only ships in it,
 ##     the sellers along the high ledge on its north side;
-##   * Smugglers' Cut: a back lane on foot from the Sink to the docks, and
-##     Hull Walk from the docks to the yard.
+##   * Smugglers' Cut: a back lane on foot from the Sink through the Stacks to
+##     the docks, and Hull Walk from the docks through the Bends to the yard.
 ##
 ## Two steps: ground() works out every tile (level, stairs, surface, what can be
 ## walked), which is all the pictures from the air need (city_air.gd,
@@ -29,6 +35,7 @@ const H := 176
 const OUT := -1                      # outside the city's outline
 const LINE := 90.4                   # the train's row
 const BAND := Vector2i(86, 98)       # rows of the flat way it runs along, from and to
+const STOPS := {"market": 108.0, "port": 416.0, "food": 628.0, "show": 836.0}
 const SINK := Vector2(108, 97)       # middle of the pool
 const DOCKS := Vector2(416, 88)
 const YARD := Vector2(836, 88)
@@ -115,6 +122,8 @@ const PIPE := 11.0                   # how wide the street is
 const COURTS := [[Vector2(544, 37), Vector2(17, 11)], [Vector2(628, 36), Vector2(20, 19)], [Vector2(712, 33), Vector2(17, 11)], [Vector2(586, 134), Vector2(17, 11)], [Vector2(670, 143), Vector2(17, 13)]]
 ## The places to eat: [zone, west side, level, from row].
 const FOOD := [["cafe", 540, 4, 15], ["noodles", 612, 4, 15], ["bar", 636, 4, 15], ["grill", 708, 4, 15]]
+const KETTLE := Vector2(628, 34)
+const TABLES := [Rect2i(531, 34, 28, 11), Rect2i(608, 30, 14, 14), Rect2i(635, 30, 14, 14), Rect2i(612, 47, 33, 7), Rect2i(698, 28, 28, 14), Rect2i(573, 126, 28, 17), Rect2i(656, 133, 28, 21)]
 const ALLEYS := [[Vector2(544, 42), Vector2(544, 86)], [Vector2(628, 50), Vector2(628, 86)], [Vector2(712, 40), Vector2(712, 86)], [Vector2(586, 98), Vector2(586, 126)], [Vector2(670, 98), Vector2(670, 132)], [Vector2(565, 62), Vector2(607, 62)], [Vector2(649, 62), Vector2(691, 62)]]
 
 # ------------------------------------------------------------------ the lanes
@@ -192,7 +201,12 @@ static func ground() -> Dictionary:
 					open[i] = 1
 			elif x < 310:                   # the Lungs and the Stacks
 				lv[i] = 1 if band else ((3 if y < 79 else 2) if y < BAND.x else 0)
-				open[i] = int(band or LOBES.any(func(o): return ((p - o[0]) / o[1]).length_squared() < 1.0))
+				open[i] = int(band)
+				for o in LOBES:
+					var k := ((p - o[0]) / o[1] as Vector2).length()
+					if k < 1.0 and not band:
+						open[i] = 1
+						surf[i] = Gen.SURF_CHANNEL if absf(k - 0.68) < 0.03 else (Gen.SURF_PLAZA if k < 0.68 else Gen.SURF_GROUND)      # the water that feeds the moss
 			elif x < 516:
 				var q := p - DOCKS
 				var hub := (q / HUB).length_squared() < 1.0
@@ -225,8 +239,8 @@ static func ground() -> Dictionary:
 	_lane(G, DRAIN, -1)
 	_lane(G, GUTTER, -1)
 	for w in BRONCHI + STACKS + ALLEYS + [WINDPIPE]:
-		_lane(G, w, -1)
-	_lane(G, HIGH_WAY, 3)
+		_lane(G, w, -1, Gen.SURF_GROUND)
+	_lane(G, HIGH_WAY, 3, Gen.SURF_GROUND)
 	_lane(G, CUT, -1)
 	_lane(G, WALK, 0)
 	for w in WAYS:
@@ -335,8 +349,8 @@ static func generate(site: Dictionary, form: Dictionary, key: String) -> Diction
 	var G := ground()
 	var m := {"w": W, "h": H, "district": "", "joined": true, "whole": true, "biome": Gen.biome_of(site), "style": str(form.get("style", Gen.style_of(site))), "shops": bool(site.get("shops", false)),
 		"kind": "city", "beast": "", "form": key, "own": int(site.get("seed", 1)), "liquid": int(form.liquid), "survivors": [], "boss_p": Vector2.ZERO,
-		"areas": [], "stops": {}, "lanes": [], "walls": [], "train_y": LINE * T, "focus_city": true, "plan": str(form.own), "back_ends": BACK_ENDS.map(func(p): return p * T), "food_gap": 34.0,
-		"giant_spots": [Vector2(76, 17) * T, Vector2(304, 17.5) * T, Vector2(548, 23) * T]}
+		"areas": [], "stops": {}, "lanes": [], "walls": [], "train_y": LINE * T, "focus_city": true, "plan": str(form.own), "names": {"food": "The Bends"}, "back_ends": BACK_ENDS.map(func(p): return p * T), "food_gap": 34.0,
+		"giant_spots": [Vector2(76, 17) * T, Vector2(416, 17.5) * T, Vector2(884, 23) * T]}
 	for k in ["pads", "npc_zones", "props", "solids", "covers", "kiosks", "ore", "salvage", "lamps", "rooms", "foes", "crates", "npcs", "stamps", "shop_lamps", "shop_stands", "keepers", "displays", "daises", "globes", "fans", "beds", "keep", "streets"]:
 		m[k] = []
 	m.land = Gen.biomes().of(site)
@@ -346,16 +360,18 @@ static func generate(site: Dictionary, form: Dictionary, key: String) -> Diction
 	_lay(m, G, site)
 	# what every district is there for, before anything is set down round it
 	m.keep.append(Rect2(0, (LINE - 1.8) * T, W * T, 3.6 * T))
-	for way in [DRAIN, GUTTER, CUT, WALK]:           # the lanes stay open down their middle
+	for way in [DRAIN, GUTTER, CUT, WALK, HIGH_WAY, WINDPIPE] + BRONCHI + STACKS + ALLEYS:           # the lanes stay open down their middle
 		for k in range(way.size() - 1):
 			var n := int((way[k] as Vector2).distance_to(way[k + 1]) / 1.5) + 1
 			for j in range(n + 1):
 				m.keep.append(Rect2(((way[k] as Vector2).lerp(way[k + 1], float(j) / n) - Vector2(1.3, 1.3)) * T, Vector2(2.6, 2.6) * T))
-	for d in [["market", SINK.x], ["port", DOCKS.x], ["show", YARD.x]]:
-		_stop(m, d[0], float(d[1]))
+	for d in STOPS:
+		_stop(m, d, STOPS[d], LINE, STOPS.keys())
 	_line(m)
 	_sink(m, G, rng)
+	_lungs(m, rng)
 	_docks(m, G, site, rng)
+	_bends(m, G, rng)
 	_yard(m, site, rng)
 	var p0: Dictionary = m.pads[0]
 	m.train_p = m.stops.port
@@ -367,7 +383,7 @@ static func generate(site: Dictionary, form: Dictionary, key: String) -> Diction
 	_walls(m, open, rng)
 	# street furniture, thick in the market, working gear on the apron
 	var avoid: Array = City().keep_clear(m)
-	for z in [["market", Rect2(14, 14, 190, 116), 1500], ["port", Rect2(208, 18, 192, 140), 900], ["", Rect2(416, 18, 172, 134), 260], ["", Rect2(92, 112, 340, 40), 340]]:
+	for z in [["market", Rect2(14, 14, 190, 116), 1500], ["port", Rect2(320, 18, 192, 140), 900], ["", Rect2(752, 18, 172, 134), 260], ["", Rect2(92, 112, 340, 46), 620], ["market", Rect2(518, 14, 220, 148), 2200], ["", Rect2(208, 28, 96, 52), 260]]:
 		m.district = z[0]
 		var r: Rect2 = z[1]
 		for i in range(int(z[2])):
@@ -399,7 +415,11 @@ static func wealth(m: Dictionary, t: Vector2i) -> float:
 	var p := Vector2(t)
 	if t.x < 200:
 		return [0.1, 0.32, 0.4, 0.5, 0.62, 0.74][clampi(l, 0, 5)]
-	if t.x < 404:
+	if t.x < 310:
+		return 0.45 if l > 0 else 0.14
+	if t.x >= 516 and t.x < 740:
+		return [0.2, 0.4, 0.42, 0.5, 0.6][clampi(l, 0, 4)]
+	if t.x < 516:
 		return 0.6 if ((p - DOCKS) / HUB).length_squared() < 1.0 else 0.25
 	return 0.92 if l >= 3 else (0.6 if l == 1 else 0.28)
 
@@ -471,7 +491,7 @@ static func _line(m: Dictionary):
 	var k := 0
 	while x < W - 24.0:
 		for r in [BAND.x + 0.6, BAND.y - 0.6]:
-			if ([SINK.x, DOCKS.x, YARD.x] as Array).all(func(s): return absf(s - x) > 18.0):
+			if STOPS.values().all(func(s): return absf(s - x) > 18.0):
 				City()._post(m, Vector2(x, r) * T)
 		x += 9.0
 		k += 1
@@ -542,6 +562,91 @@ static func _shop(m: Dictionary, zone: String, x0: int, y0: int):
 	_surf(m, Rect2i(x0, y0, Depth.SHOP_W, Depth.SHOP_STAGE), Gen.SURF_DAIS)
 	City()._shop(m, zone, float(x0), float(y0))
 
+# ------------------------------------------------------------ the new quarters
+
+## Something large that also keeps off the lanes and the way along the train.
+static func _stand(m: Dictionary, nm: String, p: Vector2, solid: Vector2) -> bool:
+	var box := Rect2(p * T - solid * 0.5, solid).grow(6.0)
+	return not m.keep.any(func(k): return (k as Rect2).intersects(box)) and _try_level(m, nm, p, solid)
+
+## Stalls, trees and seats down both sides of the way along the train.
+static func _verge(m: Dictionary, from: int, to: int):
+	var Plan = load("res://src/planets/city_plan.gd")
+	for k in 2:
+		var i := k * 3
+		for x in range(from + k * 2, to, 5):
+			var e: Array = Plan.VERGE[i % Plan.VERGE.size()]
+			if (x / 5) % 6 != 5:                 # a gap now and then to cross by
+				_stand(m, e[0], Vector2(x, BAND.x + 2.0 if k == 0 else BAND.y - 2.0), e[1])
+			i += 1
+
+static func _lungs(m: Dictionary, rng: RandomNumberGenerator):
+	m.haul = [Rect2i(270, 66, 15, 9), Rect2i(int(DOCKS.x) - 27, int(DOCKS.y) - 40, 18, 6)]       # where crates are carried (city_day.gd)
+	for r in m.haul:
+		m.keep.append(Rect2(Vector2(r.position) * T, Vector2(r.size) * T))
+	for o in LOBES:
+		var c: Vector2 = o[0]
+		for q in [[-7, -14], [2, -16], [9, -9], [-11, -5], [-2, -5], [9, 1], [-10, 4], [0, 4], [-8, 15], [8, 14]]:       # tanks of moss under glass
+			_stand(m, "vx_ltn_lung", c + Vector2(q[0], q[1]), Vector2(56, 50))
+		for q in [[-2, -20.5], [-7, -9.5], [3, -10.5], [-6, -0.5], [4, -1.5], [12, -4], [-13, 0], [5, 5], [-4, 13], [2, 13], [-3, 18], [3, 18], [0, 22]]:      # beds of what goes into them
+			_stand(m, "vx_ltn_moss" if q[0] % 2 == 0 else "vx_ltn_moss_v2", c + Vector2(q[0], q[1]), Vector2(64, 28))
+		for i in range(26):                   # pipework, seats and green against the walls
+			var p := c + Vector2.from_angle(TAU * i / 26.0) * ((o[1] as Vector2) - Vector2(2.4, 2.4))
+			var e: Array = [["vx_cd_tree", Vector2(26, 22)], ["vx_ter_tanks", Vector2(62, 36)], ["vx_cd_seats", Vector2(80, 14)], ["vx_cd_planter", Vector2(72, 24)], ["vx_rn_pump", Vector2(96, 44)], ["vx_cd_tree_v2", Vector2(26, 22)]][i % 6]
+			_stand(m, e[0], p, e[1])
+	_verge(m, 200, 310)
+	for x in [214, 230, 270, 288]:
+		Depth.lights(m, x - 5.0, x + 7.0, BAND.x + 3.4, x)
+
+static func _bends(m: Dictionary, G: Dictionary, rng: RandomNumberGenerator):
+	for s in FOOD:
+		var y := _back(G, int(s[1]), 8, 8, int(s[2]), int(s[3]))
+		if y < 0:
+			push_error("Lowtown: no room for %s" % s[0])
+			continue
+		_shop(m, str(s[0]), int(s[1]), y)
+	_prop(m, "vx_ltn_kettle", KETTLE, Vector2(126, 104))
+	m.landmark = KETTLE * T
+	m.steam = [[KETTLE * T + Vector2(-14, -66), 34.0, 2.2, Color(1.0, 0.92, 0.8)], [KETTLE * T + Vector2(16, -78), 34.0, 2.0, Color(1.0, 0.92, 0.8)], [KETTLE * T + Vector2(2, -54), 34.0, 1.8, Color(1.0, 0.92, 0.8)]]
+	for q in [[-3.0, 3.0], [3.0, 3.0], [0.0, 3.4], [-4.0, 0.0], [4.0, 0.0]]:
+		_lamp(m, KETTLE + Vector2(q[0], q[1]))
+	m.keep.append(Rect2((KETTLE - Vector2(3.4, 3.0)) * T, Vector2(6.8, 7.0) * T))
+	for t in TABLES:                         # tables wherever there is a court
+		var r: Rect2i = t
+		for y in range(r.position.y + 3, r.end.y, 8):      # lanterns over every other row
+			Depth.lights(m, r.position.x + 0.5, r.end.x, y, y / 8)
+		for k in range((r.size.y + 3) / 4):
+			for x in range(r.position.x + 1 + (k % 2) * 2, r.end.x, 4):
+				var p := Vector2(x + 0.5 + rng.randf_range(-0.5, 0.5), r.position.y + 1.5 + k * 4 + rng.randf_range(-0.3, 0.3))
+				var v := rng.randi() % 9
+				if v < 2:                # a cook, some green, a gap
+					_stand(m, ["vx_cd_steamer", "vx_cd_tree"][v], p, Vector2(40, 28))
+				elif v < 8 and _stand(m, "vx_decor_table_round", p, Vector2(40, 52)):
+					_prop(m, "vx_city_bench", p - Vector2(0, 0.85), Vector2(40, 10))
+					if v % 2:
+						_prop(m, "vx_city_bench", p + Vector2(0, 0.9), Vector2(40, 10))
+		for k in 2:
+			City()._crowd(m, Rect2((Vector2(r.position) + Vector2(k * r.size.x * 0.5, 0)) * T, Vector2(r.size.x * 0.5, r.size.y) * T), 5, rng)
+	# the street itself: stalls down alternate sides of every run, lanterns across it
+	var kinds := [["vx_cd_stall", Vector2(66, 26)], ["vx_cd_steamer", Vector2(38, 26)], ["vx_cd_stall_v2", Vector2(66, 26)], ["vx_city_foodcart", Vector2(44, 22)], ["vx_cd_booth", Vector2(28, 24)], ["vx_city_stall", Vector2(40, 22)], ["vx_int_vending", Vector2(20, 12)]]
+	var n := 0
+	for x in RUNS:
+		for y in range(38, 142, 4):
+			if absf(y - 92.0) < 8.0:
+				continue
+			var e: Array = kinds[n % kinds.size()]
+			_stand(m, e[0], Vector2(x + (3.6 if (n / 2) % 2 else -3.6), y), e[1])
+			if n % 2 == 0 and G.open[y * W + x] == 1 and not Depth.near_stair(m, x, y, 2):
+				Depth.lights(m, x + 0.5 - Depth.SPAN * 0.5, x + 0.6 + Depth.SPAN * 0.5, y, n)
+			n += 1
+	for k in range(5):                       # and round every bend
+		var c := Vector2(RUNS[k] + TURN, TURNS[k])
+		for i in range(9):
+			var a := PI * (i + 0.5) / 9.0
+			var e: Array = kinds[(i + k * 2) % kinds.size()]
+			_stand(m, e[0], c + Vector2(cos(a), -sin(a) if k % 2 == 0 else sin(a)) * (TURN + 3.0), e[1])
+	_verge(m, 520, 738)
+
 # ------------------------------------------------------------- the Ring Docks
 
 static func _docks(m: Dictionary, G: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
@@ -575,7 +680,7 @@ static func _docks(m: Dictionary, G: Dictionary, site: Dictionary, rng: RandomNu
 		_prop(m, "vx_decor_table_round", DOCKS + Vector2(s * 6.0, 23.0), Vector2(20, 16))
 	for f in m.stairs:
 		var r: Rect2i = f
-		if r.position.x > 210 and r.end.x < 400:
+		if r.position.x > 322 and r.end.x < 512:
 			Depth.gate(m, Vector2(r.get_center().x + (0.5 if r.size.x % 2 else 0.0), r.position.y - (1.0 if r.position.y < BAND.x else 1.2)) * T)
 	# planted beds in an arc round the stop, seats facing in, bollards at the rim
 	for i in range(28):
@@ -632,7 +737,7 @@ static func _try_level(m: Dictionary, nm: String, p: Vector2, solid: Vector2) ->
 static func _yard(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	for s in SELLERS:
 		_shop(m, str(s[0]), int(s[1]), int(s[2]))
-	m.showroom = Rect2i(430, 56, 144, 84)
+	m.showroom = Rect2i(766, 56, 144, 84)
 	var i := 0
 	for spot in [[HERO.x, HERO.y]] + HULLS:
 		var c := Vector2(spot[0], spot[1])
@@ -716,10 +821,10 @@ static func _skyline(m: Dictionary, G: Dictionary, rng: RandomNumberGenerator):
 ## People wherever there is room for a few, thickest in the Sink.
 static func _people(m: Dictionary, open: PackedByteArray, rng: RandomNumberGenerator):
 	# the way along the train is always busy: whoever wants to be alone takes the Cut
-	for x in [146, 178, 206, 236, 344, 376, 410, 444]:
+	for x in [146, 178, 214, 262, 318, 348, 456, 488, 532, 572, 650, 690, 746, 780]:
 		City()._crowd(m, Rect2(x * T, (BAND.y - 5) * T, 26.0 * T, 4.0 * T), 5, rng)
 		m.npc_zones.append(Rect2(x * T, BAND.x * T, 32.0 * T, 12.0 * T))
-	for z in [[Rect2i(24, 13, 170, 114), 34], [Rect2i(212, 20, 184, 138), 24], [Rect2i(420, 24, 160, 124), 22], [Rect2i(98, 114, 340, 36), 8]]:
+	for z in [[Rect2i(24, 13, 170, 114), 34], [Rect2i(324, 20, 184, 138), 24], [Rect2i(756, 24, 160, 124), 22], [Rect2i(98, 114, 214, 42), 12], [Rect2i(212, 28, 84, 50), 9], [Rect2i(518, 14, 218, 148), 34]]:
 		var left: int = z[1]
 		for k in range(4000):
 			if left == 0:
@@ -732,5 +837,5 @@ static func _people(m: Dictionary, open: PackedByteArray, rng: RandomNumberGener
 					var i := y * W + x
 					ok = ok and open[i] == 1 and int(m.lv[i]) == int(m.lv[t.y * W + t.x]) and m.ramp[i] == 0 and int(m.surf[i]) != Gen.SURF_PAD
 			if ok:
-				City()._crowd(m, Rect2(Vector2(t) * T, Vector2(6, 3) * T), 3 if r.position.x == 24 else 2, rng)
+				City()._crowd(m, Rect2(Vector2(t) * T, Vector2(6, 3) * T), 3 if r.position.x in [24, 518] else 2, rng)
 				left -= 1
