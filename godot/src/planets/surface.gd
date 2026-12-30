@@ -1674,13 +1674,44 @@ func los(a: Vector2, b: Vector2) -> bool:
 				return false
 	return true
 
+## A round stops at a solid prop, and at the face of ground well above where it
+## was fired from, unless it is meant for somebody standing at that edge.
+## Ramps and banks rise gently and let it by.
+const CLIFF := 0.35              # a rise this sharp in 4 units is a wall, not a ramp
+
+func walled(a: Vector2, b: Vector2, h := 0.0) -> bool:
+	if doorways.stops(a, b):
+		return true
+	var n := maxi(1, ceili(a.distance_to(b) / 4.0))
+	var was := elev(a)
+	for i in range(1, n + 1):
+		var q := a.lerp(b, float(i) / n)
+		if not floor_at(q) and Gen.tile_of(q).y >= Gen.H - Gen.EDGE:
+			return true
+		var e := elev(q)
+		if e - was > CLIFF and e > h + SEE_OVER and not _at_edge(q, e):
+			return true
+		was = e
+	var near: Array = solids
+	if bool(map.get("whole", false)):
+		_file_sight()
+		near = sight_cells.get(Vector2i((a / SIGHT_CELL).floor()), []) + sight_cells.get(Vector2i((b / SIGHT_CELL).floor()), [])
+	return _solid_across(near, a, b)
+
+## Is anyone who can be shot standing at the top of the edge at q?
+func _at_edge(q: Vector2, e: float) -> bool:
+	return ([player] + enemies + allies).any(func(m): return not m.get("dead", false) and (m.p as Vector2).distance_to(q) < T * 1.5 and elev(m.p) > e - CLIFF)
+
+func height_at(p: Vector2) -> float:
+	return elev(p)
+
 ## The same in a whole city, whose thousands of solids are filed by small
 ## cells: only the ones along the line are looked at.
 const SIGHT_CELL := 96.0
 var sight_cells := {}
 var sight_n := -1
 
-func _city_los(a: Vector2, d: Vector2, n: int, top: float) -> bool:
+func _file_sight():
 	if sight_n != solids.size():
 		sight_n = solids.size()
 		sight_cells = {}
@@ -1688,6 +1719,9 @@ func _city_los(a: Vector2, d: Vector2, n: int, top: float) -> bool:
 			for y in range(floori(s.position.y / SIGHT_CELL), floori(s.end.y / SIGHT_CELL) + 1):
 				for x in range(floori(s.position.x / SIGHT_CELL), floori(s.end.x / SIGHT_CELL) + 1):
 					sight_cells.get_or_add(Vector2i(x, y), []).append(s)
+
+func _city_los(a: Vector2, d: Vector2, n: int, top: float) -> bool:
+	_file_sight()
 	var south := float(Gen.H - Gen.EDGE) * T
 	var cell := Vector2i(-9, -9)
 	var here: Array = []

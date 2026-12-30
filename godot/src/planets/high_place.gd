@@ -466,20 +466,9 @@ func los(a: Vector2, b: Vector2) -> bool:
 			return false
 	return not doorways.stops(a, b)
 
-static func _crosses(r: Rect2, a: Vector2, b: Vector2) -> bool:
-	if maxf(a.x, b.x) < r.position.x or minf(a.x, b.x) > r.end.x or maxf(a.y, b.y) < r.position.y or minf(a.y, b.y) > r.end.y:
-		return false
-	var d := b - a
-	var t0 := 0.0
-	var t1 := 1.0
-	for k in range(2):
-		if absf(d[k]) < 0.001:
-			continue
-		var u := (r.position[k] - a[k]) / d[k]
-		var w := (r.end[k] - a[k]) / d[k]
-		t0 = maxf(t0, minf(u, w))
-		t1 = minf(t1, maxf(u, w))
-	return t0 <= t1
+## los() here already tests solids along the whole line, far end and all.
+func walled(a: Vector2, b: Vector2, _h := 0.0) -> bool:
+	return not los(a, b)
 
 func see_r() -> float:
 	return super() * float(WEATHER[weather])
