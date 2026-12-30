@@ -268,6 +268,14 @@ func test_picker():
 		room.player.p = room.stops[0].p + Vector2(4, 4)
 		room.update_near()
 		ok(room.near is Dictionary and str(room.near.what) == "Pick a stop", "%s: the card at a stop asks you to pick" % key)
+		if tube:
+			room.mode = "stand"
+			room.trams[0].at = room.stop_at(0)
+		else:
+			room.trams[0].at = room.trams[0].lo
+		room._place_tram(room.trams[0])
+		room.update_near()
+		ok(str(room.near.verb) == "Get on" and room.on_train(room.to_screen(room.trams[0].car.p, 30.0)) and not room.on_train(room.to_screen(room.trams[0].car.p + Vector2(0, 400))), "%s: you press the train itself, not a machine" % key)
 		room.interact()
 		var m = room.modal
 		ok(m != null and m.get_script() == TransitMap and m.rows.size() == (room.stops.size() if tube else 2), "%s: using it opens the stop picker" % key)

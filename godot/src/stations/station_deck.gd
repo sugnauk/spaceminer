@@ -1238,6 +1238,16 @@ func transit_ride() -> Dictionary:
 	return {"title": "TRAM", "u": u, "left": _ride_secs(tr) * (1.0 - (ride_t if on else 0.0)), "stage": ride_stage(tr.car),
 		"stops": [{"name": rows[1 - ride_end].name, "col": rows[1 - ride_end].col, "u": 0.0}, {"name": rows[ride_end].name, "col": rows[ride_end].col, "u": 1.0}]}
 
+## Is this point of the screen on the tram you stand by?
+func on_train(s: Vector2) -> bool:
+	return by_train() and trams[int(near.line)].car.struck((s - world.position) / world.scale, vox.view_tan, train_long())
+
+func by_train() -> bool:
+	return riding < 0 and modal == null and near is Dictionary and near.has("line") and str(near.get("verb", "")) == "Get on"
+
+func train_long() -> float:
+	return TRAM_L
+
 func ride_stage(car: Carriage) -> String:
 	return "coming" if coming else {"ride": "ride", "open": "off", "out": "off", "": "off"}.get(car.stage, "aboard")
 
@@ -1290,8 +1300,8 @@ func _process(dt: float):
 			b.step(dt)
 		if fest != null:
 			fest.play.step(dt)
-	if thud == null and riding >= 0 and panel != null:
-		thud = TransitHud.new(g, panel.suit)
+	if thud == null and (riding >= 0 or near is Dictionary and near.has("line")) and panel != null:
+		thud = TransitHud.new(g, panel.suit, interact, on_train)
 		panel.add_child(thud)
 	if thud != null:
 		thud.show_ride(transit_ride())
@@ -1372,7 +1382,9 @@ func update_near():
 	if near == null:
 		for s in stops:
 			if (player.p as Vector2).distance_to(s.p) < 84.0:
-				near = {"kind": "tram", "p": s.p, "line": s.line, "end": s.end, "title": "TRAM", "what": "Pick a stop"}
+				near = {"kind": "tram", "p": s.p, "line": s.line, "end": s.end, "title": "TRAM", "what": "Pick a stop", "verb": "Call it"}
+				if _at_stop(trams[int(s.line)], int(s.end)):      # you press the tram itself
+					near.merge({"p": trams[int(s.line)].car.p, "verb": "Get on"}, true)
 	if near is Dictionary and str(near.get("kind", "")) == "lift" and int(near.get("to", 0)) == -1:
 		near["title"] = "LIFT" if car_of(near) != null else DOCK_NAMES[my_dock()]
 		near["what"] = "To your ship"
@@ -1449,6 +1461,9 @@ func draw_more(v):
 	for tr in trams:
 		var car: Carriage = tr.car
 		if visible_at(car.p, 180.0):
-			car.draw(v, tint(HALL_SLOT))
+			var look := tint(HALL_SLOT)
+			if by_train() and is_same(tr, trams[int(near.line)]):
+				look.b = 0.14                  # yours to press
+			car.draw(v, look)
 			car.light(v, Color(0.45, 0.95, 1.0))
 			v.add_light(car.p, 44.0, 150.0, lamp_col, 0.6)

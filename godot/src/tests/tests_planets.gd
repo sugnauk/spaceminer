@@ -452,6 +452,10 @@ func test_city_hall():
 	var pad: int = int(sc.ship_pad.n)
 	var rides: Array = sc.kiosks.filter(func(k): return str(k.kind) == "sf_train" and str(k.to) == "show" and k.p.distance_to(sc.map.stops.port) < 400.0)
 	ok(rides.size() == 1 and sc.district_now() == "port", "the spaceport's mag-train goes to the showroom")
+	sc.player.p = sc._train("port").front(0.0) + Vector2(30, 6)
+	sc.near = null
+	sc.update_near()
+	ok(sc.on_train(sc.world.position + (sc._train("port").p - Vector2(0, (sc._train("port").z + 30.0) * sc.vox.view_tan)) * sc.world.scale), "walk up to the train and press it (%s)" % str(sc.near))
 	sc.use_kiosk(rides[0])
 	var pick = sc.modal
 	ok(pick != null and pick.get_script() == TransitMap and pick.rows.size() == sc.map.stops.size() and str(pick.tr.title) == "MAG-TRAIN", "it has the same stop picker as a station's trams")

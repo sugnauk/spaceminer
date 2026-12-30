@@ -667,6 +667,7 @@ func _ride(to: String):
 const RIDE_SPEED := 1000.0        # world units a second
 const RIDE_LONG := 640.0          # to the next stop of a wide city, so that you see what you pass
 const RIDE_GATHER := 2.0          # seconds of speeding up and slowing down there
+const TRAIN_LONG := 280.0         # half a train
 const TRAIN_Y := 10.4 * 24.0      # the line, where the map has no `train_y` of its own
 var thud                          # the stop's card and the strip over a ride
 var giants: Array = []            # the giant adverts here (art/ad_giants.gd)
@@ -764,12 +765,13 @@ func _trains_draw(v):
 		if not ride.is_empty() and at != ride.at and (at == ride.d or _train(ride.at).riding()):
 			continue                      # one track: nobody stands in your way
 		var c := _train(at)
+		var glow := Color(0, 0, 0.14 if _by_train() and near.k.p == c.p else 0.0, 1)      # yours to press
 		for e in [-1.0, 1.0]:
 			var p := c.p + Vector2(e * CityGen.TRAIN_CAR, 0)
 			if visible_at(p, 200.0):
-				v.put("vx_city_train_nose", p, 0.0 if e > 0.0 else PI, 1.0, Color(0, 0, 0, 1), c.z, c.order())
+				v.put("vx_city_train_nose", p, 0.0 if e > 0.0 else PI, 1.0, glow, c.z, c.order())
 		if visible_at(c.p, 200.0):
-			c.draw(v)
+			c.draw(v, glow)
 			c.light(v, Color(0.5, 0.9, 1.0))
 		if c.riding():
 			v.add_light(c.p + Vector2(signf(ride.to.x - ride.from.x) * 300.0, 0), c.z + 24.0, 170.0, Color(0.8, 0.95, 1.0), 1.4)
@@ -1085,7 +1087,7 @@ func generate():
 			pr[0] = nm
 		props.append(pr)
 	for k in map.kiosks:
-		if str(k.kind) == "sf_train" and map.has("stops"):     # every machine on a platform opens the same picker
+		if str(k.kind) == "sf_train" and map.has("stops"):     # one train, one picker
 			k = (k as Dictionary).duplicate()
 			k.label = "Mag-train · Pick a stop"
 			k.twin = kiosks.any(func(o): return str(o.kind) == "sf_train" and (o.p as Vector2).distance_to(k.p) < 600.0)     # one of them is enough on the map
@@ -2360,7 +2362,7 @@ func update_near():
 			prompt = g.controls.prompt("interact") + " %s: %s" % [str(si.verb), str(si.name)]
 			return
 	for k in kiosks:
-		if p.distance_to(k.p) < 34.0:
+		if p.distance_to(k.p) < 34.0 and not (str(k.kind) == "sf_train" and map.has("stops")):
 			near = {"kind": "sf_kiosk", "k": k, "at": k.p}
 			prompt = g.controls.prompt("interact") + " " + str(k.label)
 			return
@@ -2422,10 +2424,19 @@ func update_near():
 	if near == null:
 		_everyday_near()
 	if near == null and map.has("stops") and ride.is_empty() and pfly == null and not driving():
-		for d in map.stops:            # anywhere before the train's doors
-			var by := _train(d).front(0.0)
-			if p.distance_to(by) < 84.0:
-				near = {"kind": "sf_kiosk", "k": {"kind": "sf_train", "p": by}, "at": by}
+		for d in map.stops:            # anywhere along the train: you press the train itself
+			var c := _train(d)
+			if absf(p.x - c.p.x) < TRAIN_LONG and absf(p.y - c.front(0.0).y) < 62.0:
+				near = {"kind": "sf_kiosk", "k": {"kind": "sf_train", "p": c.p}, "at": Vector2(clampf(p.x, c.p.x - 200.0, c.p.x + 200.0), c.p.y - 14.0)}
+
+## Is this point of the screen on the train you stand by?
+func on_train(s: Vector2) -> bool:
+	if not _by_train():
+		return false
+	return _train(CityForm.area_at(map, player.p).d).struck((s - world.position) / world.scale, vox.view_tan, TRAIN_LONG)
+
+func _by_train() -> bool:
+	return near is Dictionary and near.has("k") and str(near.k.kind) == "sf_train" and map.has("stops") and modal == null and pfly == null and ride.is_empty()
 
 ## What is there for anybody: a machine, a stall, a free seat (onfoot/everyday.gd).
 func _everyday_near():
@@ -3177,9 +3188,9 @@ func feed_suit():
 		# clear of the work itself: under your feet
 		at = world.position + (player.p + Vector2(0, 46.0 - ground_lift(player.p) * vox.view_tan)) * world.scale
 	# a train's stop has the card a station's has
-	var stop: bool = near is Dictionary and near.has("k") and str(near.k.kind) == "sf_train" and map.has("stops") and modal == null and pfly == null
+	var stop := _by_train()
 	if thud == null and (stop or not ride.is_empty()):
-		thud = TransitHud.new(g, suit, interact)
+		thud = TransitHud.new(g, suit, interact, on_train)
 		hud.add_child(thud)
 	if thud != null:
 		thud.show_stop("MAG-TRAIN" if stop else "", "Pick a stop", at if at != null else Vector2.ZERO)

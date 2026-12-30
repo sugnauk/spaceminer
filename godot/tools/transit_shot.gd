@@ -47,6 +47,17 @@ func _enter():
 		g.S.current = wi
 		g.exchange._swap(g.exchange.hall_scene({"wi": wi}), {"wi": wi, "label": g.exchange.label(wi).to_upper(), "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(wi))})
 
+## A real click, or tap, on the train.
+func _press():
+	var c = room._train("port") if city else room.trams[0].car
+	var p: Vector2 = c.p - c.along() * 45.0          # clear of the card
+	var e: InputEvent = InputEventScreenTouch.new() if phone else InputEventMouseButton.new()
+	if not phone:
+		e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	e.position = room.get_viewport().get_final_transform() * (room.world.position + (p - Vector2(0, (c.z + 20.0) * room.vox.view_tan)) * room.world.scale)
+	root.push_input(e)
+
 func _riding() -> bool:
 	return not room.ride.is_empty() if city else room.riding >= 0
 
@@ -82,17 +93,27 @@ func _process(_dt: float) -> bool:
 				g.set_touch(true)
 			root.size = Vector2i(1688, 780) if phone else Vector2i(1600, 900)
 			if city:
-				room.player.p = room.kiosks.filter(func(k): return str(k.kind) == "sf_train" and k.p.distance_to(room.map.stops.port) < 400.0)[0].p + Vector2(6, 18)
+				room.player.p = room._train("port").front(0.0) + Vector2(40, 16)
 			else:
 				for c in room.bank.cars:
 					c.rest()
 				room.player.p = room.stops[0].p + Vector2(10, 10)
+				if room.has_method("ride_tube"):
+					room.trams[0].at = room.stop_at(0)
+					room.mode = "stand"
+				else:
+					room.trams[0].at = room.trams[0].lo
+				room.trams[0].wait = 9.0
+				room._place_tram(room.trams[0])
 			room.cam = room.player.p
 			_next()
 		1:
 			if since > 45:
 				_save("stop")
-				room.interact()
+				_press()
+				if room.modal == null and not _riding():
+					print("the press did nothing")
+					room.interact()
 				_next()
 		2:
 			if room.modal == null:               # no picker here: you are on your way

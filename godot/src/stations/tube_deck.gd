@@ -715,11 +715,16 @@ func _passed(from: int, to: int) -> Array:
 	out.sort_custom(func(p, q): return p.u < q.u)
 	return out
 
+func _at_stop(_tr: Dictionary, _e: int) -> bool:
+	return mode == "stand"
+
+func train_long() -> float:
+	return CAR + TRAM_L
+
 func update_near():
 	super()
 	if near is Dictionary and near.has("line"):
 		near.title = "THE TUBE"
-		near.what = "Pick a stop"
 	if near == null and rooms != null and riding < 0:
 		near = rooms.near(player.p)
 

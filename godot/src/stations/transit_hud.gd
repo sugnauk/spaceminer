@@ -2,7 +2,9 @@ extends Control
 ## What you see of a train or tram besides the picker (transit_map.gd), the same
 ## on a station's tube, its trams and a city's mag-train: the card at the stop,
 ## and the strip at the top while you ride, with the next stop, the line with
-## you on it, and the time left. Hold the use key, or the strip, to go faster.
+## you on it, and the time left. At a stop you press the train itself (a click
+## or a tap on it: the room's on_train(screen point) says whether), or the use
+## key. Hold the use key, or the strip, to go faster.
 ##
 ## The room calls show_ride(transit_ride()) every frame: {} when you aren't on
 ## one, else {title, to (index in stops), u (0..1 of the way), left (seconds),
@@ -22,10 +24,12 @@ var card: PanelContainer
 var card_box: VBoxContainer
 var card_sig := ""
 var use := Callable()
+var struck := Callable()        # is this screen point on the train you stand by?
 var suit                         # the on-foot HUD, whose place chip it keeps clear of
 var pressing := false
 
-func _init(game, suit_, on_use := Callable()):
+func _init(game, suit_, on_use := Callable(), on_train := Callable()):
+	struck = on_train
 	g = game
 	suit = suit_
 	use = on_use
@@ -40,7 +44,7 @@ func show_ride(ride: Dictionary):
 	if not on:
 		let_go()
 	mouse_filter = Control.MOUSE_FILTER_STOP if on and g.touch else Control.MOUSE_FILTER_IGNORE
-	visible = on or card != null and card.visible
+	visible = true
 	if on:
 		var vs := get_viewport_rect().size
 		var chip: Rect2 = suit.place.get_global_rect()
@@ -76,15 +80,23 @@ func show_stop(title: String, what := "", at := Vector2.ZERO):
 			card_box.remove_child(c)
 			c.queue_free()
 		card_box.add_child(Kiosk.caps(g, title, Style.EXCHANGE.lightened(0.4)))
-		if not g.touch:                           # there the bar says it
-			card_box.add_child(g.ui.lbl(what, 8, g.ui.C_TEXT))
-		card_box.add_child(Kiosk.action_bar(g, what if g.touch else "Use", func(): use.call(), Style.EXCHANGE, Kiosk.key_for(g, "interact")))
+		card_box.add_child(g.ui.lbl(what, 8, g.ui.C_TEXT))
+		card_box.add_child(Kiosk.action_bar(g, "Get on", func(): use.call(), Style.EXCHANGE, Kiosk.key_for(g, "interact")))
 	visible = true
 	card.show()
 	card.reset_size()
 	var vs := get_viewport_rect().size
 	var p := (at - Vector2(card.size.x * 0.5, card.size.y + 10.0)).round()
 	card.position = Vector2(clampf(p.x, 6.0, vs.x - card.size.x - 6.0), maxf(p.y, 6.0))
+
+## Press the train. A finger that lands on a button or the stick never gets here
+## (touch.gd), and the mouse click an engine makes of a tap is left alone.
+func _unhandled_input(e: InputEvent):
+	var tap: bool = e is InputEventScreenTouch and e.pressed
+	var click: bool = e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and e.device != InputEvent.DEVICE_ID_EMULATION
+	if (tap or click) and struck.is_valid() and struck.call(e.position):
+		get_viewport().set_input_as_handled()
+		use.call()
 
 func _gui_input(e: InputEvent):
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
