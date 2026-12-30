@@ -253,18 +253,22 @@ func _long_table(r: Rect2):
 	room.lamp(f + Vector2(0, 50))
 	room.glow(f, 200.0, Color(1.0, 0.55, 0.2, 0.2))
 	room.kept.append(Rect2(_at(r.end.x - 16.0, c.y + 1.8), Vector2(10.0, 9.2) * room.T))      # where they play pool (arcade/spots.gd)
-	var many := int((r.size.x * 0.5 - 6.0) / 4.0)
+	var many := int((r.size.x * 0.5 - 6.0) / 2.0)
 	for side in [-1.0, 1.0]:
 		for i in range(many):
-			var p := _put("vx_decor_table_long", c.x + side * (5.0 + i * 4.0), c.y, Vector2(96, 26))
-			for s in [-28.0, 24.0]:
-				room.add_spot("sit", p + Vector2(s, -20), PI * 0.5, 0)
-				room.add_spot("sit", p + Vector2(s, 24), -PI * 0.5, 0)
-				for y in [-20.0, 24.0]:
-					room.add_prop("vx_decor_stool", p + Vector2(s, y), room.HALL_SLOT, 0.0, Vector2.ZERO)
-			if i % 3 == 1:
+			var p := _put("vx_decor_table_long", c.x + side * (4.0 + i * 2.0), c.y, Vector2(48, 22))
+			for y in [-17.0, 18.0]:
+				var q := p + Vector2(0, y)
+				var face := PI * 0.5 if y < 0.0 else -PI * 0.5
+				var h := Vary.cell_hash(int(q.x), int(q.y), 64)
+				room.add_prop("vx_decor_stool", q, room.HALL_SLOT, 0.0, Vector2.ZERO)
+				if h % 5 < 2:
+					room.add_spot("sit", q, face, 0)
+				else:
+					room.yards._who(["town", "dockhand", "engineer"][h % 3], q, face, "eat", h, "sit")
+			if i % 5 == 2:
 				room.glow(p, 120.0, Color(1.0, 0.65, 0.3, 0.12))
-		var e := _put("vx_md_rust_banner", c.x + side * (5.0 + many * 4.0), c.y, Vector2(20, 12), room.ZONE_SLOT + (2 if side > 0.0 else 4))
+		var e := _put("vx_md_rust_banner", c.x + side * (4.5 + many * 2.0), c.y, Vector2(20, 12), room.ZONE_SLOT + (2 if side > 0.0 else 4))
 		room.glow(e, 90.0, Color(1.0, 0.6, 0.25, 0.25))
 
 # -------------------------------------------------------------- sales stop
