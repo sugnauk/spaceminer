@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.417.1 (2026-12-30)
+
+- Vharr work in Kethmaw's two yards now, day and night. Workers carry loads to the growth vats and the broods, and tenders look after them. They stop to look at you when you come close.
+
 ## v0.417.0 (2026-12-30)
 
 - Lowtown is half as big again. The mag-train takes 10 to 14 seconds between stops, past new streets of houses.
