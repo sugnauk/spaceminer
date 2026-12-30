@@ -589,7 +589,7 @@ func _house(foot: Vector2, w: int, deep: int, n: int, salt: int):
 				v = 5
 			add_static("vx_sm_house" + ["", "_v2", "_v3", "_v4", "_v5", "_v6"][v], foot + Vector2((x + 0.5) * T, -3.0), HALL_SLOT, 0.0, WALK_Z + k * ROOF, -5000.0 + foot.y + k * 0.1)
 	var top := WALK_Z + ROOF * n
-	if kit == "hive" or OS.get_environment("TOPS") == "old":
+	if kit == "hive":
 		for y in range(deep):
 			for x in range(w):
 				var p := foot + Vector2(x + 0.5, y + 0.5 - deep) * T
@@ -603,7 +603,7 @@ func _house(foot: Vector2, w: int, deep: int, n: int, salt: int):
 			add_static("vx_sm_parapet", foot + Vector2((x + 0.5) * T, -1.0), HALL_SLOT, 0.0, top + 3.0, -4990.0 + foot.y)
 			add_static("vx_sm_parapet", foot + Vector2((x + 0.5) * T, 2.0 - deep * T), HALL_SLOT, 0.0, top + 3.0, -4999.0 + foot.y + 0.05)
 	else:
-		_roof(foot, w, deep, top, OS.get_environment("TOPS") == "B")
+		_roof(foot, w, deep, top, salt % 5 < 2)
 	depth.shades[0].append([foot + Vector2(w, -deep) * T * 0.5, Vector2(w, deep) * T, ROOF * n, WALK_Z])
 
 func _roof(foot: Vector2, w: int, deep: int, top: float, slope: bool):

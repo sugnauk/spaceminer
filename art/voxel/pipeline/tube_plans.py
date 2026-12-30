@@ -18,10 +18,13 @@ Writes godot/src/stations/tube_plans.gd (tube_deck.gd reads it), for each statio
     sights and beside the line: [kind, x, y, w, h]
     stores zone id: [x, y, w, h], a big store (station_stores.gd), its front to the south
     plots  kept clear for a big store: [area, x, y, w, h]
-    blocks what fills the ground by the line: [x, y, w, h, kind], kind 2 or 3 a
+    blocks what fills the ground by the line: [x, y, w, h, kind], kind 1 to 4 a
            house that many storeys high, below 0 a neon block (TOWERS); the ground
            its height hides is included
-    street what stands along the pavements: [x, y, 0 a lamp, 1 a trough of green or 2 a tree]
+    yards  small places people use between the houses: [kind, x, y, w, h] (tube_yards.gd)
+    street what stands along the way: [x, y, 0 a lamp, 1 a tub, 2 a tree, 3 a planter or 4 a bench]
+    road   its paving, two tiles deep: [x, y, tiles long]
+    walks  where somebody strolls: [from x, to x, y]
     kinds  what each area is (tube_deck.gd KINDS); "port" is a hangar stop with the
            ship shops in it, for a station of three stops
     names  what they are called here: [on the map, on the wall, what is there]
@@ -53,11 +56,13 @@ BED = 2.9                      # half the track bed, tiles: two tracks
 SEEN = (18, 18)                # how far from the line you can see, tiles east-west and north-south
 # neon blocks (tube_deck.gd TOWERS): kind, tiles wide, tiles deep with what they hide
 NEON = [(-1, 5, 9), (-2, 5, 6), (-3, 5, 9), (-4, 4, 7), (-5, 5, 10)]
-# the homes stand in terraces along streets that run east and west: every front of
-# a street on one line, PITCH tiles to the next one, a lane every BLOCK columns
-PITCH, BLOCK, LANE = 10, 24, 3
-HOMES = {2: 5, 3: 7}           # storeys: tiles deep, with what they hide (tube_deck.gd: a roof two deep)
-WIDE = (4, 8)                  # tiles to a house
+# homes grown along streets that run roughly east and west, PITCH tiles apart: what may stand there
+# (kind, tiles deep with what it hides, narrowest, widest, how often). A tall one needs the street behind it kept clear
+PITCH = 9
+HOMES = [(1, 4, 3, 6, 3), (2, 5, 3, 7, 5), (2, 6, 4, 6, 2), (3, 7, 4, 6, 3), (4, 8, 3, 4, 1), (-2, 6, 5, 5, 8), (-1, 9, 5, 5, 3)]
+YARDS = {"cafe": 7, "washing": 5, "garden": 6, "stall": 6, "green": 6, "work": 6}      # small open places between them, and how wide
+YARD = 5                       # tiles deep
+
 
 LAYOUTS = {
     "concord_prime": {
@@ -251,47 +256,75 @@ def plan(name):
     keep = (dist < BED + 1.2) | (np.pad(area, 1)[2:, 1:-1] | np.pad(area, 1)[:-2, 1:-1] | np.pad(area, 1)[1:-1, 2:] | np.pad(area, 1)[1:-1, :-2])
     used |= keep
     rng = random.Random(name)
-    blocks = []
-    street = []
+    blocks, yards, street, road, walks = [], [], [], [], []
     low, more = lay.get("neon", (0.3, 0.55))
-    for foot in range(PITCH, H + 1, PITCH):
-        for c0 in range(0, W, BLOCK):
-            c1 = min(W, c0 + BLOCK - LANE)
-            # one kind of building to a terrace; neon where the shops and the food are, plain homes toward the docks
-            neon = rng.random() < low + (1.0 - foot / H) * more
-            up = rng.choice((2, 2, 3))
-            c = c0
-            while c < c1:
-                if neon:
-                    kind, w, h = rng.choice([q for q in NEON if q[2] < PITCH])
-                    # nothing tall just south of an area: it would hide its floor
-                    if c + w <= c1 and not used[foot - h:foot, c:c + w].any() and not ("court" in lay and area[max(0, foot - 15):foot, c:c + w].any()):
-                        used[foot - h:foot, c:c + w] = True
-                        g[foot - h:foot, c:c + w] = "B"
-                        blocks.append([c, foot - h, w, h, kind])
-                        c += w
-                        continue
-                h = HOMES[up]
-                run = 0
-                while c + run < c1 and not used[foot - h:foot, c + run].any():
-                    run += 1
-                if run < WIDE[0]:
-                    c += max(run, 1)
+    front = np.full(W, -9)           # how far south each column is built
+    last = {}
+    for base in range(7, H + PITCH, PITCH):
+        foot_of = np.full(W, base)
+        c, off, turn, since = rng.randrange(5), rng.choice((-1, 0, 1)), 3, rng.randrange(4)
+        while c < W - 3:
+            turn -= 1
+            if turn <= 0:                                     # the street bends a little every few houses
+                off, turn = max(-1, min(2, off + rng.choice((-1, 1)))), rng.randint(2, 4)
+            foot = base + off
+            foot_of[c:] = foot
+            if foot > H:
+                break
+
+            def fits(w, h):
+                return c + w <= W and foot >= h and not used[foot - h:foot, c:c + w].any() and front[c:c + w].max() + 2 <= foot - h
+            if since > 3 and rng.random() < 0.5:
+                kinds = [k for k in YARDS if fits(YARDS[k], YARD)]
+                if kinds:
+                    k = min(kinds, key=lambda q: (last.get(q, -1), rng.random()))      # the one not seen for longest
+                    last[k] = len(yards)
+                    yards.append([k, c, foot - YARD, YARDS[k], YARD])
+                    used[foot - YARD:foot, c:c + YARDS[k]] = True
+                    front[c:c + YARDS[k]] = foot
+                    c, since = c + YARDS[k], 0
                     continue
-                w = 7 if run >= 7 + WIDE[0] or run == 7 else run if run <= WIDE[1] else run - WIDE[0]
-                used[foot - h:foot, c:c + w] = True
-                g[foot - h:foot, c:c + w] = "B"
-                blocks.append([c, foot - h, w, h, up])
-                c += w
-            # what stands in the street before it, evenly: a lamp at each end and the middle, green between
-            for k, x in enumerate(range(c0, c0 + BLOCK - LANE + 1, 5)):
-                if foot < H and 0 < x < W and not used[foot:foot + 3, x - 1:x + 1].any():
-                    street.append([x, foot + 1, k % 2])
-    # and a tree wherever a terrace found no room
-    for foot in range(PITCH, H + 1, PITCH):
-        for x in range(2, W - 2, 4):
-            if not used[foot - 5:foot, x - 2:x + 2].any():
-                street.append([x, foot - 2, 2])
+            neon = rng.random() < (low + (1.0 - foot / H) * more) * 0.5
+            can = []
+            for kind, h, a, b, n in HOMES if not neon else [(q[0], q[2], q[1], q[1], 1) for q in NEON if q[0] < -2]:
+                w = next((w for w in range(rng.randint(a, b), a - 1, -1) if fits(w, h)), 0)
+                # nothing tall just south of an area: it would hide its floor
+                if w and not (kind in (-1, -3, -4, -5) and "court" in lay and area[max(0, foot - 15):foot, c:c + w].any()) and not (blocks and blocks[-1][4] == kind and kind > 0):
+                    can += [(kind, w, h)] * n
+            if not can:
+                c += 1
+                continue
+            kind, w, h = rng.choice(can)
+            used[foot - h:foot, c:c + w] = True
+            g[foot - h:foot, c:c + w] = "B"
+            blocks.append([c, foot - h, w, h, kind])
+            front[c:c + w] = foot
+            since += 1
+            c += w + (rng.choice((1, 1, 2, 3)) if rng.random() < 0.4 else 0)       # an alley now and then
+        # the paved way before the doors, somebody on it here and there, a lamp where it suits
+        c = 0
+        while c < W:
+            y = int(foot_of[c])
+            e = c
+            # only before a door, or across a gap between two
+            while e < W and foot_of[e] == y and y + 2 < H and not used[y:y + 2, e].any() and (front[max(0, e - 1):e + 2] == y).any():
+                e += 1
+            if e - c >= 3:
+                road.append([c, y + 1, e - c])
+                for x in range(c + rng.randint(1, 6), e, rng.randint(12, 17)):
+                    street.append([x, y + 1, 0])
+                if e - c > 6 and rng.random() < 0.55:
+                    walks.append([c + 1, e - 1, y + 2])
+            c = max(e, c + 1)
+    # green where nothing found room
+    free = used.copy()
+    for x, y, w in road:
+        free[y:y + 2, x:x + w] = True
+    for y in range(4, H - 1):
+        for x in range(2, W - 2):
+            if not free[y - 3:y + 1, x - 2:x + 2].any() and rng.random() < 0.7:
+                street.append([x, y, rng.choice((1, 2, 2, 3, 4))])
+                free[max(0, y - 3):y + 3, max(0, x - 3):x + 4] = True
     g[seen & (g == "h")] = ":"
     for _, x, y, w, h in sights:
         g[y:y + h, x:x + w] = "S"
@@ -332,7 +365,7 @@ def plan(name):
             "line": [[round(float(a), 2), round(float(b), 2)] for a, b in line],
             "stops": [[round(float(s), 2), q[0], q[1], side[i]] for i, (s, q) in enumerate(zip(stops, lay["stops"]))],
             "areas": [list(a) for a in lay["areas"]], "lifts": [[hx + a, hy + b] for a, b in lay["lifts"]],
-            "shops": shops, "spots": spots, "sights": sights, "plots": plots, "stores": stores, "blocks": blocks, "street": street,
+            "shops": shops, "spots": spots, "sights": sights, "plots": plots, "stores": stores, "blocks": blocks, "yards": yards, "street": street, "road": road, "walks": walks,
             "docks": [[round((x - x0) / K, 2), round((y - y0) / K, 2), deg] for deg, x, y in S.SHAPES[lay["body"]]["docks"]],
             "rows": ["".join(r).rstrip() for r in g]}
 

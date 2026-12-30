@@ -11,6 +11,7 @@ extends "res://src/stations/station_deck.gd"
 
 const Tube := preload("res://src/stations/tube_plans.gd")
 const Sights := preload("res://src/stations/tube_sights.gd")
+const Yards := preload("res://src/stations/tube_yards.gd")
 const Rooms := preload("res://src/stations/tube_rooms.gd")
 const TubeCrowd := preload("res://src/stations/tube_crowd.gd")
 const TubeMap := preload("res://src/stations/tube_map.gd")
@@ -57,6 +58,7 @@ var trip := {}                  # {from, far (signed), v, T, t}: the ride you ar
 var express: Array = []         # how far along each is
 var towers := {}                # cell -> [[model, p, order, half, high]]
 var sights
+var yards                       # the streets by the line and who is in them
 var rooms
 var stores                      # the big stores in it (station_stores.gd)
 
@@ -350,13 +352,9 @@ func _between():
 	for y in range(row_of.size()):
 		for x in range(row_of[y].length()):
 			if row_of[y][x] == ":":
-				# boards to walk on, a paved way down the middle of each street
-				add_static("vx_int_dp_isle" if y % 10 in [2, 3] else "vx_sm_roof", at(0, x + 0.5, y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + y * T)
-	for q in plan.street:
-		var p := at(0, q[0], q[1])
-		add_static(["vx_ob_lamppost", "vx_int_dp_trough", "vx_decor_tree_big"][int(q[2])], p, HALL_SLOT, 0.0, 0.0, -5000.0 + p.y)
-		if int(q[2]) == 0:
-			lamp(p + Vector2(0, 14))
+				add_static("vx_sm_roof", at(0, x + 0.5, y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + y * T)
+	yards = Yards.new(self)
+	yards.build()
 	var deal := Houses.deal(str(plan.look), int(plan.seed))
 	for b in plan.blocks:
 		var kind := int(b[4])
@@ -704,6 +702,7 @@ func interact():
 func draw_more(v):
 	super(v)
 	sights.draw(v)
+	yards.draw(v)
 	rooms.draw(v)
 	if stores != null:
 		stores.draw(v)
