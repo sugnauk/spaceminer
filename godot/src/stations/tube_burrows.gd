@@ -22,6 +22,13 @@ func _init(r):
 	floors = LAID
 	streets = WAYS
 	between = "burrow"
+	posts = [["vx_hh_growth", GREEN], ["vx_fl_lumen", SAP], ["vx_hh_pillar", RED], ["vx_fl_spore", Color(0.5, 0.9, 1.0)]]
+
+## Only what the Swarm grows: the houses with doors and window frames are for
+## cities where others live too.
+func homes():
+	var all := func(low): return Houses.models("hive", low, true).map(func(n): return [n, Houses.reach(n)])
+	return Houses.Deal.new(all.call(false), all.call(true), int(room.plan.seed))
 
 ## The hive's floors run on in fours (hive_look.gd).
 func _skin(kind: String, x: int, y: int) -> String:

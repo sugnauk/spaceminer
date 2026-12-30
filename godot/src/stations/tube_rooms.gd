@@ -209,25 +209,33 @@ func _promenade(r: Rect2):
 ## between them under strings of light.
 func _market(r: Rect2):
 	var c := r.get_center()
-	var f := _put("vx_vh_pool_0" if room.kit == "hive" else "vx_city_fountain", c.x, c.y, Vector2(230, 170))
-	room.glow(f, 220.0, Color(ICE, 0.3))
-	room.lamp(f)
+	var long: bool = room.kit == "clan"
+	if long:
+		_long_table(r)
+	else:
+		var f := _put("vx_vh_pool_0" if room.kit == "hive" else "vx_city_fountain", c.x, c.y, Vector2(230, 170))
+		room.glow(f, 220.0, Color(ICE, 0.3))
+		room.lamp(f)
 	var n := 0
 	for j in range(clampi(int((r.size.y - 0.2) / 4.7), 1, 4)):
 		for i in range(mini(9, int((r.size.x - 2.0) / 6.3))):
 			var x := r.position.x + 4.0 + i * 6.3
 			var y := r.position.y + 2.4 + j * 4.7
-			if absf(x - c.x) < 7.4 and absf(y - c.y) < 6.2:
+			if room.kept.any(func(q): return q.grow(40.0).has_point(_at(x, y))):
+				continue
+			if absf(y - c.y) < 3.4 if long else absf(x - c.x) < 7.4 and absf(y - c.y) < 6.2:
 				continue
 			n += 1
 			match (i + j * 2) % 4:
 				0:
 					room._thing("stall" if n % 2 else "cart_food", _at(x, y))
-					room.glow(_at(x, y), 90.0, Color([Color(1.0, 0.35, 0.7), Color(0.3, 0.9, 1.0), Color(1.0, 0.7, 0.3)][n % 3], 0.3))
+					room.glow(_at(x, y), 90.0, Color(1.0, 0.6, 0.3, 0.12) if long else Color([Color(1.0, 0.35, 0.7), Color(0.3, 0.9, 1.0), Color(1.0, 0.7, 0.3)][n % 3], 0.3))
 				1, 3:
 					room._thing("table", _at(x, y))
 				_:
-					if n % 2:
+					if long:
+						_put("vx_ob_barrels_0" if n % 2 else "vx_ob_cordwood_0", x, y, Vector2(60, 30))
+					elif n % 2:
 						_lit("vx_city_glowtree", x, y, Vector2(26, 20), Color(0.5, 1.0, 0.8), 110.0)
 					else:
 						_lit("vx_cd_booth", x, y, Vector2(64, 50), Color(1.0, 0.5, 0.8), 100.0)
@@ -235,6 +243,29 @@ func _market(r: Rect2):
 		for i in range(mini(7, int(r.size.x / 8.2))):
 			var p := _at(r.position.x + 5.0 + i * 8.2, r.position.y + 4.4 + j * 5.0)
 			room.add_prop("vx_int_dp_festoon", p, room.HALL_SLOT, 0.0, Vector2.ZERO, 60.0, p.y + 40.0)
+
+## One table the length of the hall, for whoever isn't on watch, with a fire in
+## the middle of it that something is always turning over.
+func _long_table(r: Rect2):
+	var c := r.get_center()
+	var f := _put("vx_ob_kiln_1", c.x, c.y, Vector2(110, 80))
+	room.add_prop("vx_ob_kiln_1_top", f, room.HALL_SLOT, 0.0, Vector2.ZERO)
+	room.lamp(f + Vector2(0, 50))
+	room.glow(f, 200.0, Color(1.0, 0.55, 0.2, 0.2))
+	room.kept.append(Rect2(_at(r.end.x - 16.0, c.y + 1.8), Vector2(10.0, 9.2) * room.T))      # where they play pool (arcade/spots.gd)
+	var many := int((r.size.x * 0.5 - 6.0) / 4.0)
+	for side in [-1.0, 1.0]:
+		for i in range(many):
+			var p := _put("vx_decor_table_long", c.x + side * (5.0 + i * 4.0), c.y, Vector2(96, 26))
+			for s in [-28.0, 24.0]:
+				room.add_spot("sit", p + Vector2(s, -20), PI * 0.5, 0)
+				room.add_spot("sit", p + Vector2(s, 24), -PI * 0.5, 0)
+				for y in [-20.0, 24.0]:
+					room.add_prop("vx_decor_stool", p + Vector2(s, y), room.HALL_SLOT, 0.0, Vector2.ZERO)
+			if i % 3 == 1:
+				room.glow(p, 120.0, Color(1.0, 0.65, 0.3, 0.12))
+		var e := _put("vx_md_rust_banner", c.x + side * (5.0 + many * 4.0), c.y, Vector2(20, 12), room.ZONE_SLOT + (2 if side > 0.0 else 4))
+		room.glow(e, 90.0, Color(1.0, 0.6, 0.25, 0.25))
 
 # -------------------------------------------------------------- sales stop
 

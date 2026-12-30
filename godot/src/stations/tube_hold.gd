@@ -24,6 +24,7 @@ func _init(r):
 	roofs = TOPS
 	streets = WAYS
 	between = "barracks"
+	posts = [["vx_md_rust_banner", FIRE], ["vx_ob_lamppost", FIRE], ["vx_fl_snowpine", Color(1.0, 0.75, 0.45)], ["vx_ob_yardlight", Color(1.0, 0.8, 0.5)]]
 
 func ground(x: int, y: int) -> String:
 	return "vx_rf_basalt" + ("_v2" if Vary.cell_hash(x, y, 8) % 30 == 0 else "")

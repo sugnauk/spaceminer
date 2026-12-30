@@ -10,6 +10,7 @@ extends RefCounted
 
 const Folk := preload("res://src/onfoot/folk.gd")
 const Routines := preload("res://src/stations/routines.gd")
+const Houses := preload("res://src/art/houses.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 const FLOOR := {"cafe": "tile", "washing": "stone", "garden": "stone", "stall": "tile", "green": "stone", "work": "decking"}
 const MARKET := 26.0            # how far from a stop's area its night market goes, tiles
@@ -37,6 +38,8 @@ const NEON := [Color(1.0, 0.35, 0.7), Color(0.3, 0.85, 1.0), Color(1.0, 0.65, 0.
 var floors := FLOOR              # what a place is laid with
 var roofs := ROOFS
 var streets := STREETS
+## What stands close by the rails, by turns, and the light round it.
+var posts := [["vx_city_sign_v", Color(1.0, 0.3, 0.75)], ["vx_city_neonpost", Color(0.25, 0.85, 1.0)], ["vx_city_glowtree", Color(0.6, 0.45, 1.0)], ["vx_city_sign_v", Color(0.35, 1.0, 0.75)]]
 var between := "garden"          # the streets far from any stop
 var last_roof := -1
 var room
@@ -63,6 +66,10 @@ func look(x: float, y: float) -> String:
 		if Rect2(a[0], a[1], a[2], a[3]).grow(MARKET).has_point(Vector2(x, y)):
 			return room.plan.quarters[i] if room.plan.has("quarters") else "market"
 	return between
+
+## The houses among them (houses.gd).
+func homes():
+	return Houses.deal(str(room.plan.look), int(room.plan.seed))
 
 ## Never the one next door has.
 func roof(foot: Vector2, w: int, deep: int, top: float):

@@ -58,6 +58,7 @@ var strip: Array = []           # the stops of that ride (transit_hud.gd)
 var express: Array = []         # how far along each is
 var towers := {}                # cell -> [[model, p, order, half, high]]
 var sights
+var kept: Array = []            # Rect2s a stop keeps clear of clutter (tube_rooms.gd)
 var yards                       # the streets by the line and who is in them, where the plan has them
 var rooms
 var stores                      # the big stores in it (station_stores.gd)
@@ -370,7 +371,7 @@ func _between():
 				add_static(_between_floor(x, y), at(0, x + 0.5, y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + y * T)
 	if yards != null:
 		yards.build()
-	var deal := Houses.deal(str(plan.look), int(plan.seed))
+	var deal = Houses.deal(str(plan.look), int(plan.seed)) if yards == null else yards.homes()
 	for b in plan.blocks:
 		var kind := int(b[4])
 		var salt := Vary.cell_hash(b[0], b[1], 41)
@@ -433,7 +434,7 @@ const GREEN := {"port": "d", "hangar": "a", "exchange": "a", "shops": "c", "food
 
 ## Green, seats and stalls on the raised floors between one shop and the next.
 func _scatter():
-	var off: Array = []
+	var off: Array = kept.duplicate()
 	var tall: Array = []
 	for z in range(Items.ZONES.size()):
 		if zone_open(z):
