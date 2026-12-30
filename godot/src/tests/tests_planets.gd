@@ -242,30 +242,40 @@ func test_own_streets():
 		ok(not grounds.has(h), "%s: no other capital has its streets" % nm)
 		grounds[h] = true
 
-## Port Mercato is a wide city: a fourth stop where you eat, rides you can look
-## out on, and more building than floor.
+## The wide cities: a fourth stop where you eat, rides you can look out on, and
+## more building than floor. [stops west to east, the food stop's name, yards]
+const WIDE := {"city_mercato": [["show", "market", "food", "port"], "Lantern Quay", 2],
+	"city_resinhold": [["port", "show", "food", "market"], "Feeding Hall", 2],
+	"city_boreal": [["port", "market", "food", "show"], "Soup Street", 2]}
+
 func test_wide_city():
-	ok(g.sites.enter("city_mercato", 0, {"district": "port"}), "you land in Port Mercato")
-	var sc = g.scenes.mode_node
-	var m: Dictionary = sc.map
-	ok(m.stops.keys() == ["show", "market", "food", "port"] and int(m.w) > 900, "four stops across %d tiles" % int(m.w))
-	for d in m.stops:
-		var to: Array = m.kiosks.filter(func(k): return str(k.kind) == "sf_train" and (k.p as Vector2).distance_to(m.stops[d]) < 400.0).map(func(k): return str(k.to))
-		ok(to.size() == 3 and not d in to, "%s: the train goes to the other three" % d)
-	for z in ["cafe", "noodles", "grill", "bar"]:
-		ok(m.kiosks.any(func(k): return str(k.get("zone", "")) == z and str(CityForm.area_at(m, k.p).d) == "food"), "%s is on Lantern Quay" % z)
-	for q in [["show", "market"], ["market", "food"], ["food", "port"]]:
-		var t: float = sc.ride_time(m.stops[q[0]], m.stops[q[1]])
-		ok(t > 9.0 and t < 15.0, "%s to %s takes %.1f s" % [q[0], q[1], t])
-	ok(sc.ride_time(m.stops.port, m.stops.show) < 21.0, "the express runs right across in %.1f s" % sc.ride_time(m.stops.port, m.stops.show))
-	ok(CityForm.city().name_of(m, "food") == "Lantern Quay", "it goes by its own name")
-	var kit = CityForm.kit(str(CityForm.of(g.sites.site("city_mercato")).own))
-	var G: Dictionary = kit.ground()
-	var share := float(Array(G.open).count(1)) / Array(G.ins).count(1)
-	ok(share < 0.56, "about half of it is floor (%d%%)" % int(share * 100.0))
-	ok(sc.day != null and sc.day.sites.size() == 4, "crates are carried in the cargo yard and both breakers' yards")
-	sc._ride("food")
-	ok(sc.district_now() == "food", "and you can ride there")
+	for key in WIDE:
+		var nm := str(g.sites.site(key).name)
+		var line: Array = WIDE[key][0]
+		if g.scenes.in_mode():
+			g.scenes.exit({})
+		ok(g.sites.enter(key, 0, {"district": "port"}), "you land in %s" % nm)
+		var sc = g.scenes.mode_node
+		var m: Dictionary = sc.map
+		ok(m.stops.keys() == line and int(m.w) > 900, "%s: four stops across %d tiles" % [nm, int(m.w)])
+		for d in m.stops:
+			var to: Array = m.kiosks.filter(func(k): return str(k.kind) == "sf_train" and (k.p as Vector2).distance_to(m.stops[d]) < 400.0).map(func(k): return str(k.to))
+			ok(to.size() == 3 and not d in to, "%s, %s: the train goes to the other three" % [nm, d])
+		for z in ["cafe", "noodles", "grill", "bar"]:
+			ok(m.kiosks.any(func(k): return str(k.get("zone", "")) == z and str(CityForm.area_at(m, k.p).d) == "food"), "%s: %s is at %s" % [nm, z, WIDE[key][1]])
+		for i in range(3):
+			var t: float = sc.ride_time(m.stops[line[i]], m.stops[line[i + 1]])
+			ok(t > 9.0 and t < 15.0, "%s: %s to %s takes %.1f s" % [nm, line[i], line[i + 1], t])
+		var far: float = sc.ride_time(m.stops[line[3]], m.stops[line[0]])
+		ok(far < 21.0, "%s: the express runs right across in %.1f s" % [nm, far])
+		ok(CityForm.city().name_of(m, "food") == WIDE[key][1], "%s: the food stop goes by its own name" % nm)
+		var kit = CityForm.kit(str(CityForm.of(g.sites.site(key)).own))
+		var G: Dictionary = kit.ground()
+		var share := float(Array(G.open).count(1)) / Array(G.ins).count(1)
+		ok(share < 0.56, "%s: about half of it is floor (%d%%)" % [nm, int(share * 100.0)])
+		ok(sc.day != null and sc.day.sites.size() == 2 + WIDE[key][2], "%s: crates are carried in the cargo yard and its own yards (%d)" % [nm, sc.day.sites.size()])
+		sc._ride("food")
+		ok(sc.district_now() == "food", "%s: and you can ride there" % nm)
 
 ## The houses of a capital (houses.gd): every design is there, none stands
 ## beside its like, feature buildings are few and stand in quarters, and two cities don't build the same street.
@@ -298,7 +308,8 @@ func test_houses():
 		var shown: int = hs.filter(func(pr): return pr[0] not in plain).size()
 		ok(shown > 0 and shown * 5 < hs.size(), "%s: mostly ordinary housing, %d feature buildings among %d" % [key, shown, hs.size()])
 		var full: int = m.quarters.filter(func(q): return hs.filter(func(pr): return pr[0] not in plain and (((pr[1] as Vector2) / CityForm.T - q[0]) / Houses.WIDE).length() < 1.3).size() >= (2 if m.has("run_spots") else 3)).size()      # terraces cut on the slant have fewer plots to a street
-		ok(m.quarters.size() == 3 and full >= (2 if m.has("run_spots") else 3), "%s: a high street for each of its three areas, %d well filled %s" % [key, full, str(m.quarters.map(func(q): return [q, hs.filter(func(pr): return pr[0] not in plain and (((pr[1] as Vector2) / CityForm.T - q[0]) / Houses.WIDE).length() < 1.3).size()]))])
+		var areas: int = m.areas.size()
+		ok(m.quarters.size() == areas and full >= (areas - 1 if m.has("run_spots") else areas), "%s: a high street for each of its areas, %d well filled %s" % [key, full, str(m.quarters.map(func(q): return [q, hs.filter(func(pr): return pr[0] not in plain and (((pr[1] as Vector2) / CityForm.T - q[0]) / Houses.WIDE).length() < 1.3).size()]))])
 		kinds = kinds.keys().filter(func(n): return n in plain)
 		ok(kinds.size() == set_.tall.size() + set_.low.size(), "%s: every kind of ordinary house is built somewhere (%d)" % [key, kinds.size()])
 		streets.append(hs.slice(0, 40).map(func(pr): return pr[0]))

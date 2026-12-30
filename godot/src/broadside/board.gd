@@ -105,7 +105,7 @@ func _init(game, r, host_ := "", hosts_ := []):
 	table = g.broadside
 	host = host_
 	hosts = hosts_ if not hosts_.is_empty() else [host_]
-	ai.rng.randomize()
+	ai.rng.seed = randi()           # not randomize(): the tests start from a fixed seed
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	theme = Look.skin(g, TINT)
@@ -604,7 +604,7 @@ func _lay():
 ## The computer's idea of where your cards go.
 func fill():
 	var x := AI.new()
-	x.rng.randomize()
+	x.rng.seed = randi()
 	x.think(m.view(0), "veteran")
 	x.step(10000000)
 	var l: Array = m.on()

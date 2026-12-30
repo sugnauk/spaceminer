@@ -40,7 +40,7 @@ const WET := ["moon", "boats", "wheel"]
 
 static func city(m: Dictionary, ar: Array, W: int, site: Dictionary):
 	m.wonders = []
-	m.steam = []
+	m.steam = m.get("steam", [])         # a hot spring in the plan itself (city_plan.gd)
 	var rows: Array = OF_CITY.get(str(site.get("key", "")), [])
 	if rows.is_empty():
 		return
