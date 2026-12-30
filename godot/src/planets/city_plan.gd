@@ -27,7 +27,7 @@ const HIGH := [["vx_cd_stall", Vector2(66, 26)], ["vx_cd_stall_v2", Vector2(66, 
 const VERGE := [["vx_cd_stall", Vector2(66, 26)], ["vx_cd_tree", Vector2(26, 24)], ["vx_city_bench", Vector2(40, 10)], ["vx_cd_planter", Vector2(72, 26)], ["vx_city_foodcart", Vector2(44, 22)], ["vx_cd_booth", Vector2(28, 24)], ["vx_cd_stall_v2", Vector2(66, 26)], ["vx_cd_tree_v2", Vector2(26, 24)], ["vx_cd_seats", Vector2(80, 14)]]
 const GROUPS := {"market": 11, "port": 6, "show": 5, "food": 8}      # groups of street furniture out on the paving
 const GROUP := Vector2i(5, 3)                               # half of one, in tiles
-var W := Low.W
+var W := 608
 var key: String
 var row: Dictionary
 var AREAS: Array = []
@@ -40,7 +40,7 @@ var problems: Array = []             # what doesn't fit, for the tests and plan_
 func _init(k: String):
 	key = k
 	row = Plans.PLANS[k]
-	W = int(row.get("w", Low.W))
+	W = int(row.get("w", 608))
 	for a in row.areas:
 		AREAS.append({"d": a[0], "r": Rect2i(a[1], 0, a[2] - a[1], 166)})
 	PADS = row.pads
@@ -278,6 +278,8 @@ func generate(site: Dictionary, form: Dictionary, fk: String) -> Dictionary:
 	_port(m, site, at)
 	_show(m, site, at)
 	var open: PackedByteArray = G.open
+	var clear: Array = row.get("clear", []).map(func(r): return Rect2(r[0] * T, r[1] * T, r[2] * T, r[3] * T))
+	m.keep += clear                   # for a wonder, until the streets are furnished
 	_landmark(m, form, open)
 	_sights(m)
 	var p0: Dictionary = m.pads[0]
@@ -320,6 +322,10 @@ func generate(site: Dictionary, form: Dictionary, fk: String) -> Dictionary:
 		var n: Array = row.neon
 		m.neon = Rect2(n[0] * T, n[1] * T, n[2] * T, n[3] * T)
 	load("res://src/planets/city_adverts.gd").city(m, form, m.areas, open, W, site)
+	m.keep = m.keep.filter(func(k): return not clear.has(k))
+	for r in clear:                   # and what stood against the wall there goes
+		m.props = m.props.filter(func(q): return not r.has_point(q[1]))
+		m.solids = m.solids.filter(func(q): return not r.has_point(q.get_center()))
 	load("res://src/planets/city_wonders.gd").city(m, m.areas, W, site)
 	m.paving = load("res://src/planets/city_paving.gd").of(site)
 	load("res://src/planets/city_wear.gd").city(m, form, open, W, site)
