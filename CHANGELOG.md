@@ -2,6 +2,14 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.417.0 (2026-12-30)
+
+- Lowtown is half as big again. The mag-train takes 10 to 14 seconds between stops, past new streets of houses.
+- Lowtown has a fourth stop, the Bends: one food street that winds over the train line and back, with the Kettle, a pot of soup as big as a house, in the middle. The café, noodle shop, grill and bar have moved there.
+- Between the Sink and the docks you pass the Lungs, where moss under glass makes the city's air, and the back lanes of the Stacks below them.
+- Port Mercato, Kethmaw and Hearthmoor have proper paving under their landing pads and ship stands.
+- Seen from space, the big cities are drawn whole.
+
 ## v0.416.2 (2026-12-30)
 
 - Port Mercato, Kethmaw and Hearthmoor load faster. Their streets are worked out in well under half the time, and every other capital gains too. Nothing in them has moved.
