@@ -240,7 +240,7 @@ func refresh():
 	card.add_theme_stylebox_override("panel", nope_style if nope_t > 0.0 else Kiosk.frame(tint, 10.0))
 	var key := ""
 	if n is String or str(n.get("kind", "")) in ["lift", "tram", "person"]:
-		key = "door" + str(n.get("to", "")) + str(n.get("kind", "")) + str(n.get("what", "")) + str(n.get("title", "")) if n is Dictionary else "door"
+		key = "door" + str(n.get("to", "")) + str(n.get("kind", "")) + str(n.get("what", "")) + str(n.get("title", "")) + str(n.get("verb", "")) if n is Dictionary else "door"
 	else:
 		key = str(n.item) + str(n.info) + str(g.S.credits)
 	key += "|" + g.controls.shown_device() + str(g.touch)
@@ -340,14 +340,17 @@ func build_door_card(n):
 		title = str(n.title)
 		what = str(n.what)
 	card_box.add_child(Kiosk.caps(g, title, Style.EXCHANGE.lightened(0.4)))
-	card_box.add_child(UI.lbl(what, 8, UI.C_TEXT))
-	card_box.add_child(use_bar(what if g.touch else ("Talk" if n is Dictionary and n.has("c") else str(n.get("verb", "Use")) if n is Dictionary else "Use"), Style.EXCHANGE, true))
+	if not g.touch or n is Dictionary and n.has("verb"):      # else the bar says it
+		card_box.add_child(UI.lbl(what, 8, UI.C_TEXT))
+	card_box.custom_minimum_size.x = 132.0      # room for the key beside the word
+	card_box.add_child(use_bar(what if g.touch and not (n is Dictionary and n.has("verb")) else ("Talk" if n is Dictionary and n.has("c") else str(n.get("verb", "Use")) if n is Dictionary else "Use"), Style.EXCHANGE, true))
 
 ## The display card (v0.28 kiosk style; v0.85 the shared shop card,
 ## shop_card.gd, so city and outpost shops show the same): brand header and
 ## standing, a picture, the item, a stat sheet against what you have, then
 ## the price strip and the buy bar (clickable or tappable).
 func build_item_card(n):
+	card_box.custom_minimum_size.x = 0.0
 	if not g.touch:
 		stage = Ware.stage_of(g, stage)
 	Card.build(g, card_box, n.item, room.items.info(n.item), int(n.zone), func(text, col): return use_bar(text, col, true), {"stage": stage, "width": 340.0})

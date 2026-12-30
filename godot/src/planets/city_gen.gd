@@ -17,7 +17,7 @@ extends RefCounted
 ##              a hero hull, the ship-upgrade shops along the back, the sales
 ##              desk and the doors to the Ship Sales Hall.
 ##
-## Each district has a mag-train platform along the back; its kiosks
+## Each district has a mag-train platform along the back; its entries
 ## (sf_train, "to") ride to the other two (surface.gd _ride). The district is
 ## site.district; site.joined marks one built as part of the whole city.
 ## Static, called from surface_gen.gd with the map being built.
@@ -308,10 +308,9 @@ static func _platform(m: Dictionary, site: Dictionary):
 	var here := district(site)
 	var to: Array = DISTRICTS.filter(func(d): return d != here)
 	for i in range(to.size()):
-		var kp := Vector2((float(W / 2) + (-4.0 if i == 0 else 4.0)) * T, 14.0 * T)
-		m.kiosks.append({"kind": "sf_train", "to": str(to[i]), "p": kp, "label": "Mag-train to the " + str(NAMES[to[i]]), "model": "vx_int_kiosk_brand"})
-		_prop(m, "vx_int_kiosk_brand", kp, 1.2, Vector2(16, 10))
-		m.lamps.append(kp + Vector2(0, 14))
+		var kp := Vector2(float(W / 2) * T, 13.0 * T)      # before the train's doors: you press the train itself
+		m.kiosks.append({"kind": "sf_train", "to": str(to[i]), "p": kp, "label": "Mag-train to the " + str(NAMES[to[i]])})
+		m.lamps.append(Vector2((float(W / 2) + (-4.0 if i == 0 else 4.0)) * T, 14.0 * T + 14.0))
 	m.train_p = Vector2(float(W / 2) * T, 15.6 * T)
 	m.npc_zones.append(Rect2(Vector2(pr.position) * T + Vector2(T, T), Vector2(pr.size) * T - Vector2(2.0 * T, T)))
 

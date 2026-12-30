@@ -2,6 +2,52 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.423.0 (2026-12-30)
+
+- Landing on a planet is one flight now: the camera drops in behind your ship, you come through the fire and the clouds with the city ahead, bend in over the houses, and it swings overhead as you reach your pad. Leaving is the same way back up.
+- The ground, the clouds and the city on the way down are the ones you saw from space, in blocks, in each planet's own colours. Moons too.
+- A capital on the way down is the real one, street by street: its own houses, signs, trees, terraces and glowing street lamps, where you will find them on foot. Outposts and moon bases are finely built too.
+- The white flash and the dark screen on the way to the pad are gone, and you can steer all the way in.
+
+## v0.422.0 (2026-12-30)
+
+- The homes beside Central Free Port's tube are a trading town now: varied houses with their own roofs along brick and stone streets, instead of rows of walled boxes.
+- Gardens lie among them, with ponds, orchards and vines, and people sitting in the shade.
+- Silk, spice and carpet sellers trade near the shop stops, and a wharf with bales, crates and a scale house works by the ship stops.
+- Humans, Oruun and Thessil live and trade there side by side.
+
+## v0.421.2 (2026-12-30)
+
+- Shots on foot no longer pass through thin walls aboard ships, yours or the enemy's.
+- On planets, shots now stop at the face of higher ground unless you're firing at someone standing on its edge.
+
+## v0.421.1 (2026-12-30)
+
+- Sunlight and lightspeed streaks from a ship's side windows now stop at its walls instead of shining over and through them.
+
+## v0.421.0 (2026-12-30)
+
+- The homes beside Kepler's tube are a real neighbourhood now: varied houses with their own roofs along winding streets, instead of rows of walled boxes.
+- A night market glows round Kepler's stops, with garden lanes, cafes, washing lines and little greens further along the ride.
+- People live there: they stroll, eat, trade, mend things and mostly go to bed at night.
+
+## v0.420.0 (2026-12-30)
+
+- Every tube, tram and mag-train now has the same screen: the train in 3D, the line in its real shape, and a key for each stop with how long the ride takes.
+- A strip over the ride shows your next stop, the ones you pass and the seconds left.
+- To board, walk up to the train and press it. The consoles on city platforms are gone.
+
+## v0.419.0 (2026-12-30)
+
+- On planets, the route on your map now goes up and down the stairs instead of straight over the edge of a terrace.
+- Routes use the mag-train in cities and the trams in stations when they save you a long walk, and tell you which stop to take and where to get off.
+- Stairs, tram lines and the mag-train with its stops are now drawn on the maps, and the stairs you need light up.
+- The arrow on the small map points to your next turn, not through the walls.
+
+## v0.418.2 (2026-12-30)
+
+- Walking around inside a ship no longer turns walls and fittings see-through.
+
 ## v0.418.1 (2026-12-30)
 
 - Your backpack and guns swing about far less when you run. Your chest stays steadier, you bounce a little less, and a holstered pistol stays put at your hip.

@@ -569,6 +569,32 @@ func bulk_span(r: int) -> Array:
 		c1 = maxi(c1, int(rows[r][1]))
 	return [c0, c1]
 
+## Where light from a side window stops: every wall across or along her
+## decks, with what each hides of the floor behind it (`up` world units).
+var _light_walls: Array = []
+var _light_up := -1.0
+func light_walls(up: float) -> Array:
+	if is_equal_approx(up, _light_up):
+		return _light_walls
+	_light_up = up
+	_light_walls = []
+	for w in drawn.get("parts", []):
+		_light_walls.append(Rect2(tile(w[0], w[1]) - Vector2(5, up), Vector2(10, (float(w[2]) - float(w[1])) * T + up)))
+	var shut := bulkheads()
+	for r in range(1, deck):
+		var a: Array = rows[r - 1]
+		var b: Array = rows[r]
+		for c in range(mini(a[0], b[0]), maxi(a[1], b[1]) + 1):
+			var above := c >= int(a[0]) and c <= int(a[1])
+			var below := c >= int(b[0]) and c <= int(b[1])
+			var wall := above != below
+			if r in shut:
+				var span := bulk_span(r)
+				wall = wall or (c >= int(span[0]) and c <= int(span[1]) and not nose_at(c, r))
+			if wall:
+				_light_walls.append(Rect2(tile(c, r) - Vector2(0, up + 3.0), Vector2(T, up + 6.0)))
+	return _light_walls
+
 ## The first and last column of the bridge.
 func bridge_span() -> Array:
 	return drawn.helm.slice(2) if drawn.has("helm") else rows[hb].slice(0, 2)

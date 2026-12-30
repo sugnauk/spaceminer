@@ -19,7 +19,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models, test_gun_feel, test_rolls, test_tackle, test_quick_reload, test_site_doors, test_skid, test_motion, test_glide, test_foe_tactics]
+	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models, test_gun_feel, test_rolls, test_tackle, test_quick_reload, test_site_doors, test_walls, test_cliffs, test_skid, test_motion, test_glide, test_foe_tactics]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -663,6 +663,79 @@ func test_site_doors():
 		dw.step(0.02)
 		ok(float(d2.burst) >= 0.0, "a slide goes through one")
 	g.scenes.exit()
+
+## Rounds stop at walls thinner than a frame's flight, at any frame rate, and
+## nobody pokes a gun through one.
+func test_walls():
+	var room = _site("clear")[0]
+	room.enemies.clear()
+	room.allies.clear()
+	room.doorways.list.clear()
+	var at: Vector2 = room.room_centre(room.start_room)
+	room.solids.clear()
+	room.covers.clear()
+	var wall := Rect2(at + Vector2(30, -40), Vector2(6, 80))
+	room.solids.append(wall)
+	room.player.p = at - Vector2(40, 0)
+	for hz in [30.0, 60.0, 120.0, 240.0]:
+		for mine in [true, false]:
+			var from: Vector2 = at if mine else at + Vector2(66, 0)
+			var way := Vector2.RIGHT if mine else Vector2.LEFT
+			var through := false
+			for k in range(8):
+				var b := {"p": from + way * k, "v": way * room.BULLET_SPEED, "dmg": 1.0, "player": mine, "life": 0.2, "col": Color.WHITE}
+				room.bullets = [b]
+				while not room.bullets.is_empty():
+					room.step_bullets(1.0 / hz)
+					through = through or (b.p.x - wall.get_center().x) * way.x > 4.0
+			ok(not through, "a thin wall stops %s round at %d frames a second" % ["your" if mine else "their", int(hz)])
+	# an enemy hard against the far side: the muzzle is through, the round isn't
+	room.player.p = Vector2(wall.position.x - 8.0, at.y)
+	var hp: float = room.player.hp
+	room.bullets = [{"p": Vector2(wall.position.x - 1.0, at.y), "v": Vector2.LEFT * room.BULLET_SPEED, "dmg": 5.0, "player": false, "life": 0.2, "col": Color.WHITE}]
+	room.step_bullets(1.0 / 120.0)
+	ok(room.bullets.is_empty() and float(room.player.hp) == hp, "nobody shoots you with a gun poked through a wall")
+	# someone standing against a wall can still be hit
+	var e: Dictionary = room.spawn_enemy(Vector2(wall.position.x - 7.0, at.y), room.start_room)
+	var had: float = e.hp
+	room.bullets = [{"p": at - Vector2(20, 0), "v": Vector2.RIGHT * room.BULLET_SPEED, "dmg": 1.0, "player": true, "life": 0.3, "col": Color.WHITE}]
+	while not room.bullets.is_empty():
+		room.step_bullets(1.0 / 30.0)
+	ok(float(e.hp) < had, "and whoever leans on it is still hit")
+	g.scenes.exit()
+
+## On a planet a round stops at the face of higher ground, unless it is meant
+## for whoever stands at the top of it. Downhill it flies.
+func test_cliffs():
+	var s := wild_with("ashfall")
+	var hid := l_hull()
+	g.sites.kit.rv().owned = true
+	g.S.credits = 100000.0
+	land(s, hid)
+	var sc = g.sites.scene()
+	ok(sc != null, "down at %s" % str(s.name))
+	if sc == null:
+		return
+	sc.enemies.clear()
+	sc.allies.clear()
+	var low := Vector2.INF
+	var high := Vector2.INF
+	for y in range(4, 200):
+		for x in range(4, 200):
+			var a := (Vector2(x, y) + Vector2(0.5, 0.5)) * 24.0
+			var b := a - Vector2(0, 24)
+			if low == Vector2.INF and sc.floor_at(a) and sc.floor_at(b) and sc.elev(b) - sc.elev(a) > 0.95:
+				low = a
+				high = b
+	ok(low != Vector2.INF, "a ledge to shoot at on %s" % str(s.name))
+	if low != Vector2.INF:
+		sc.solids.clear()
+		sc.player.p = low + Vector2(0, 600)
+		ok(sc.walled(low, high + Vector2(0, -48), sc.elev(low)), "a round from below stops at the cliff")
+		ok(not sc.walled(high, low, sc.elev(high)), "from the top it flies down")
+		sc.player.p = high
+		ok(not sc.walled(low, high, sc.elev(low)), "somebody at the edge can be hit from below")
+	lift_off(sc)
 
 ## The slide in a station (skid.gd): faster than walking, one into the next,
 ## up again at a wall.
