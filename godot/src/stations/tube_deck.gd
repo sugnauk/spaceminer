@@ -161,6 +161,7 @@ func make_plan() -> Dictionary:
 		turn.append((pts[(i + 1) % pts.size()] - pts[posmod(i - 1, pts.size())]).angle())
 	var gr = grid_of(plan)
 	_lanes(gr)
+	Rooms.Show.sink(gr, plan)
 	court.lay(gr, Wonders.foot(self))
 	var shops := {}
 	for id in plan.shops:
@@ -542,6 +543,19 @@ func _process(dt: float):
 	if stores != null and g != null and not leaving:
 		stores.step(dt)
 	super(dt)
+	if rooms != null and g != null and not leaving:
+		rooms.show.step(dt)
+
+## The ships on the sales floor are decks of their own.
+func floor_z(p: Vector2) -> float:
+	var z: float = rooms.show.floor_z(p) if rooms != null and riding < 0 else 0.0
+	return z if z > 0.0 else super(p)
+
+func blocked(p: Vector2, r: float) -> bool:
+	return super(p, r) or (rooms != null and rooms.show.blocked(p, r))
+
+func hidden_at(p: Vector2) -> bool:
+	return rooms.show.hides(p) or (not rooms.show.aboard(p) and super(p))
 
 func _step_trams(dt: float):
 	var tr: Dictionary = trams[0]
