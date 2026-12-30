@@ -1698,8 +1698,8 @@ func _process(dt: float):
 	var sy := cos(deg_to_rad(VIEW_DEG))
 	var vt := tan(deg_to_rad(VIEW_DEG))
 	var focus: Vector2 = player.p - Vector2(0, (18.0 + floor_z(player.p)) * vt)
-	# aboard your ship: walls and fittings between the camera and you fade
-	vox.xray_k = FootZoom.xray(vox.xray_k, in_ship(), dt)
+	# nothing aboard fades; this only eases out what a drone race turned on
+	vox.xray_k = FootZoom.xray(vox.xray_k, false, dt)
 	vox.xray_p = focus
 	step_cut(dt)
 	var fb = flown_bay()

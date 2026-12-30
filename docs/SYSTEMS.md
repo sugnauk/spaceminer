@@ -478,7 +478,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 - `suits` (18 armour sets in `SETS`, each its own design in `art/voxel/pipeline/suits.py`; packs carry `guns`),
 - `companions` (+ follow),
 - `foot_bot`,
-- `foot_zoom` (on-foot zoom and camera angle; ships keep the angled view and fade walls in front of you via `xray()` and `voxel.gd xray_k`/`xray_p`, shader `xray_*`),
+- `foot_zoom` (on-foot zoom and camera angle; ships keep the angled view and nothing aboard fades; under a parked hull, trees, giants and shop signs still do, via `xray()` and `voxel.gd xray_k`/`xray_p`, shader `xray_*`),
 - `area_map`,
 - `foot_map`,
 - `wristlink`,

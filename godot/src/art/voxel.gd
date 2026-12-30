@@ -36,7 +36,7 @@ var rise: Callable         # optional: ground height at a point, added to every 
 var on_miss: Callable      # set by the loader: told of every sprite loaded mid-frame
 ## v0.170 see-through walls (shaders/voxel.gdshader xray_*): 0 = off, up to 1
 ## where what stands between the camera and xray_p fades out. The scene sets
-## both each frame (inside ships); xray_p is in this node's own units.
+## both each frame (where something tall hides you); xray_p is in this node's own units.
 var xray_k := 0.0
 var xray_p := Vector2.ZERO
 ## Nothing standing above this line is drawn: the floor there has fallen away
