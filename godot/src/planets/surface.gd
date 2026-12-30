@@ -679,7 +679,7 @@ func _ride(to: String):
 ## (stations/carriage.gd), the camera follows it down the line, and you walk off
 ## at the other end. Use or Esc hurries it.
 const RIDE_SPEED := 1000.0        # world units a second
-const RIDE_WIDE := 800.0          # in a wide city, so that you see what you pass
+const RIDE_WIDE := 1250.0         # in a wide city, so that you see what you pass
 const RIDE_GATHER := 2.0          # seconds of speeding up and slowing down there
 const TRAIN_LONG := 280.0         # half a train
 const TRAIN_Y := 10.4 * 24.0      # the line, where the map has no `train_y` of its own

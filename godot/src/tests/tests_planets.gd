@@ -270,9 +270,9 @@ func test_wide_city():
 			ok(m.kiosks.any(func(k): return str(k.get("zone", "")) == z and str(CityForm.area_at(m, k.p).d) == "food"), "%s: %s is at %s" % [nm, z, WIDE[key][1]])
 		for i in range(3):
 			var t: float = sc.ride_time(m.stops[line[i]], m.stops[line[i + 1]])
-			ok(t > 7.5 and t < 13.0, "%s: %s to %s takes %.1f s" % [nm, line[i], line[i + 1], t])
+			ok(t > 5.0 and t < 11.0, "%s: %s to %s takes %.1f s" % [nm, line[i], line[i + 1], t])
 		var far: float = sc.ride_time(m.stops[line[3]], m.stops[line[0]])
-		ok(far < 26.0, "%s: right across takes %.1f s" % [nm, far])
+		ok(far < 17.0, "%s: right across takes %.1f s" % [nm, far])
 		_further_is_longer(nm, sc)
 		ok(CityForm.city().name_of(m, "food") == WIDE[key][1], "%s: the food stop goes by its own name" % nm)
 		var kit = CityForm.kit(str(CityForm.of(g.sites.site(key)).own))

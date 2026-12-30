@@ -577,7 +577,7 @@ func test_tube_rides():
 			bad.append([r, went, room.area_here(), secs, off])
 	ok(steps == ["in", "turn", "shut", "ride", "open", "out"], "you walk in, the doors shut, it runs, they open, you walk out %s" % str(steps))
 	ok(bad.is_empty(), "each ride, both ways round, ends on the platform you picked %s" % str(bad))
-	ok(longest < 32.0, "the longest takes %.0f s, doors and all" % longest)
+	ok(longest < 22.0, "the longest takes %.0f s, doors and all" % longest)
 	var rides: Array = []          # [how far, seconds]
 	for a in range(room.areas.size()):
 		for b in range(room.areas.size()):
