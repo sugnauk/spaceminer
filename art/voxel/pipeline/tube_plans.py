@@ -21,8 +21,9 @@ Writes godot/src/stations/tube_plans.gd (tube_deck.gd reads it), for each statio
     blocks what fills the ground by the line: [x, y, w, h, kind], kind 1 to 5 a
            house that many storeys high, below 0 a neon block (TOWERS); the ground
            its height hides is included
-    yards, street, road, walks: only where the layout says "grown"
-    yards  small places people use between the houses: [kind, x, y, w, h] (tube_yards.gd)
+    yards, street, road, walks: only where the layout says "grown" ("streets" or "courts", GROWTH)
+    quarters what the ground round each stop is: "wharf" or "bazaar"; between them "court" (tube_courts.gd)
+    yards  small places people use between the houses: [kind, x, y, w, h] (tube_yards.gd, tube_courts.gd)
     street what stands along the way: [x, y, 0 a lamp, 1 a tub, 2 a tree, 3 a planter or 4 a bench]
     road   its paving, two tiles deep: [x, y, tiles long]
     walks  where somebody strolls: [from x, to x, y]
@@ -65,6 +66,18 @@ PITCH = 9
 HOMES = [(1, 4, 3, 6, 2), (2, 5, 3, 7, 3), (2, 6, 4, 6, 1), (3, 7, 4, 6, 2), (4, 8, 3, 4, 1), (-2, 6, 5, 5, 11), (-1, 9, 5, 5, 4)]
 YARDS = {"cafe": 7, "washing": 5, "garden": 6, "stall": 6, "green": 6, "work": 6}      # small open places between them, and how wide
 YARD = 5                       # tiles deep
+MARKET = 26                    # how far from a stop's area its own streets go, tiles
+# "grown" says which of these: Kepler's streets, or the courts of a trading port, where wide open places
+# (each for its own part of the station, QUARTERS) take the room of every third house
+GROWTH = {
+    "streets": {"pitch": PITCH, "homes": HOMES, "yards": YARDS, "yard": YARD, "every": 3, "chance": 0.5},
+    "courts": {"pitch": 10, "yard": 7, "every": 2, "chance": 0.75, "neon": (-4,), "green": 0.95,
+               "homes": [(1, 4, 3, 5, 2), (2, 5, 3, 6, 3), (2, 6, 4, 6, 2), (3, 7, 3, 5, 2), (-2, 6, 5, 5, 12), (-1, 9, 5, 5, 4)],
+               "yards": {"spice": 9, "silk": 8, "rugs": 8, "dyers": 9, "tea": 9, "pool": 9, "scales": 9, "bales": 9, "crates": 9},
+               # small ones for the corners left over: how wide, and where
+               "corner": 5, "corners": {"stall": (6, ("bazaar", "wharf")), "garden": (6, ("court",)), "washing": (5, ("court", "bazaar", "wharf"))}},
+}
+QUARTERS = {"wharf": ("scales", "bales", "crates", "tea"), "bazaar": ("spice", "silk", "rugs", "tea"), "court": ("dyers", "pool", "tea", "rugs", "bales")}
 
 
 LAYOUTS = {
@@ -103,7 +116,7 @@ LAYOUTS = {
     },
     # the open market: the widest ring, the trade floor in the west wing, dry docks inside the ring
     "free_port": {
-        "body": "free_port", "seed": 11, "big": ["modules", "haulers", "law", "pharmacy", "grill"],
+        "body": "free_port", "seed": 11, "look": "sand", "grown": "courts", "neon": (0.2, 0.12), "quarters": ["wharf", "bazaar", "bazaar", "bazaar", "wharf"], "big": ["modules", "haulers", "law", "pharmacy", "grill"],
         "names": [["Hangar", "Arrivals quay", "Your ship · every dock"], ["Open Exchange", "The Open Exchange", "Contracts · ore and cargo"], ["Silk Row", "Silk Row", "Clothes · armour · guns · supplies"],
                   ["Lantern Market", "The Lantern Market", "Food and drink"], ["Chandlers' Quay", "Chandlers' Quay", "Ships · fitters · auctions"]],
         "stops": [(207, 337, 180, -1, 48, 46), (82, 92, -90, -1, 34, 34), (245, 103, 0, -1, 76, 76), (400, 145, 0, -1, 44, 44), (397, 246, 90, -1, 34, 36)],
@@ -136,7 +149,7 @@ LAYOUTS = {
     },
     # where careers start: three stops, homes in between
     "kepler": {
-        "body": "colony", "seed": 5, "grown": True, "neon": (0.04, 0.14), "kinds": ["port", "shops", "exchange"], "big": ["systems", "modules", "armour", "pharmacy", "law"],
+        "body": "colony", "seed": 5, "grown": "streets", "neon": (0.04, 0.14), "kinds": ["port", "shops", "exchange"], "big": ["systems", "modules", "armour", "pharmacy", "law"],
         "names": [["Ring Docks", "The Ring Docks", "Your ship · shipworks"], ["Town Market", "Town Market", "Food · clothes · armour · guns"], ["Pilots' Hall", "The Pilots' Hall", "Contracts · ore and cargo"]],
         "stops": [(200, 292, 180, -1, 54, 54), (90, 115, 0, -1, 62, 64), (267, 203, 90, -1, 28, 28)],
         "via": [[(96, 266), (50, 212), (22, 150)], [(184, 140), (236, 152)], [(264, 268)]],
@@ -235,6 +248,15 @@ def packed(lay, rng, used, g, area):
 
 def grown(lay, rng, used, g, area):
     """A neighbourhood along bending streets: blocks, and what lies between them."""
+    way = GROWTH[lay["grown"]]
+    PITCH, HOMES, YARDS, YARD = way["pitch"], way["homes"], way["yards"], way["yard"]
+
+    def here(x, y):
+        """Which part of the station this is: what its nearest stop is for, or the ground between."""
+        for (ax, ay, aw, ah), k in zip(lay["areas"], lay["quarters"]):
+            if ax - MARKET <= x < ax + aw + MARKET and ay - MARKET <= y < ay + ah + MARKET:
+                return k
+        return "court"
     blocks, yards, street, road, walks = [], [], [], [], []
     low, more = lay.get("neon", (0.3, 0.55))
     H, W = used.shape
@@ -254,8 +276,8 @@ def grown(lay, rng, used, g, area):
 
             def fits(w, h):
                 return c + w <= W and foot >= h and not used[foot - h:foot, c:c + w].any() and front[c:c + w].max() + 2 <= foot - h
-            if since > 3 and rng.random() < 0.5:
-                kinds = [k for k in YARDS if fits(YARDS[k], YARD)]
+            if since > way["every"] and rng.random() < way["chance"]:
+                kinds = [k for k in YARDS if fits(YARDS[k], YARD) and ("quarters" not in lay or k in QUARTERS[here(c + YARDS[k] / 2, foot)])]
                 if kinds:
                     k = min(kinds, key=lambda q: (last.get(q, -1), rng.random()))      # the one not seen for longest
                     last[k] = len(yards)
@@ -266,7 +288,7 @@ def grown(lay, rng, used, g, area):
                     continue
             neon = rng.random() < (low + (1.0 - foot / H) * more) * 0.5
             can = []
-            for kind, h, a, b, n in HOMES if not neon else [(q[0], q[2], q[1], q[1], 1) for q in NEON if q[0] < -2]:
+            for kind, h, a, b, n in HOMES if not neon else [(q[0], q[2], q[1], q[1], 1) for q in NEON if q[0] in way.get("neon", (-3, -4, -5))]:
                 w = next((w for w in range(rng.randint(a, b), a - 1, -1) if fits(w, h)), 0)
                 # nothing tall just south of an area: it would hide its floor
                 if w and not (kind in (-1, -3, -4, -5) and "court" in lay and area[max(0, foot - 15):foot, c:c + w].any()) and not (blocks and blocks[-1][4] == kind and kind > 0):
@@ -300,9 +322,21 @@ def grown(lay, rng, used, g, area):
     free = used.copy()
     for x, y, w in road:
         free[y:y + 2, x:x + w] = True
+    for k, n in enumerate(range(3, H - 1) if "corners" in way else ()):        # one row at a time, so they lie where the ground does
+        x = 1 + k * 7 % 5
+        while x < W - 8:
+            can = [q for q, (w, where) in way["corners"].items() if here(x + w / 2, n) in where and n + way["corner"] < H and not free[n - 1:n + way["corner"] + 1, x - 1:x + w + 1].any()]
+            if can:
+                q = min(can, key=lambda q: (last.get(q, -1), rng.random()))
+                w = way["corners"][q][0]
+                last[q] = len(yards)
+                yards.append([q, x, n, w, way["corner"]])
+                free[n:n + way["corner"], x:x + w] = True
+                x += w
+            x += 1
     for y in range(4, H - 1):
         for x in range(2, W - 2):
-            if not free[y - 3:y + 1, x - 2:x + 2].any() and rng.random() < 0.7:
+            if not free[y - 3:y + 1, x - 2:x + 2].any() and rng.random() < way.get("green", 0.7):
                 street.append([x, y, rng.choice((1, 2, 2, 3, 4))])
                 free[max(0, y - 3):y + 3, max(0, x - 3):x + 4] = True
     return blocks, {"yards": yards, "street": street, "road": road, "walks": walks}
@@ -386,6 +420,8 @@ def plan(name):
     hx, hy = lay["areas"][0][:2]
     side = [s[3] for s in lay["stops"]]
     extra = {"body": lay["body"], "kinds": lay.get("kinds", KINDS), "names": lay.get("names", []), "look": lay.get("look", "neon"), "seed": lay.get("seed", 7)}
+    if "quarters" in lay:
+        extra["quarters"] = lay["quarters"]
     if "court" in lay:
         i, x, y = lay["court"]
         ax, ay = lay["areas"][i][:2]
