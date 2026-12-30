@@ -16,8 +16,8 @@
   "glow_r": 110,
   "glow": [
    [
-    227.9,
-    884.4
+    707.4,
+    698.6
    ]
   ]
  },
@@ -27,14 +27,14 @@
    990,
    840
   ],
-  "col": "#5ad7f0",
-  "dark": "#162a3a",
-  "motes": "#a8d4e0",
+  "col": "#c58cff",
+  "dark": "#241a3a",
+  "motes": "#cdb4f0",
   "drift": [
    -26,
    8
   ],
-  "glow_col": "#8ff0ff",
+  "glow_col": "#d9a8ff",
   "glow_r": 90,
   "glow": []
  },
@@ -58,6 +58,135 @@
    [
     983.8,
     466.6
+   ]
+  ]
+ },
+ "kraken": {
+  "bar": [
+   96,
+   990,
+   840
+  ],
+  "col": "#5fe6c0",
+  "dark": "#16323a",
+  "motes": "#e4f6ff",
+  "drift": [
+   -70,
+   60
+  ],
+  "glow_col": "#8ff0ff",
+  "glow_r": 90,
+  "glow": []
+ },
+ "street": {
+  "bar": [
+   540,
+   990,
+   840
+  ],
+  "col": "#ff5fb4",
+  "dark": "#2c1636",
+  "motes": "#8fdcff",
+  "drift": [
+   -10,
+   150
+  ],
+  "glow_col": "#ff8fd0",
+  "glow_r": 90,
+  "glow": []
+ },
+ "worm": {
+  "bar": [
+   96,
+   990,
+   840
+  ],
+  "col": "#ff9a3c",
+  "dark": "#4a3626",
+  "motes": "#fff0c8",
+  "drift": [
+   -120,
+   -14
+  ],
+  "glow_col": "#ffc070",
+  "glow_r": 90,
+  "glow": []
+ },
+ "leviathan": {
+  "bar": [
+   96,
+   990,
+   840
+  ],
+  "col": "#ffb45a",
+  "dark": "#38204a",
+  "motes": "#ffc8dc",
+  "drift": [
+   -50,
+   -10
+  ],
+  "glow_col": "#ffd08a",
+  "glow_r": 90,
+  "glow": []
+ },
+ "battle": {
+  "bar": [
+   96,
+   990,
+   840
+  ],
+  "col": "#5fd8ff",
+  "dark": "#1e2c3c",
+  "motes": "#ffb080",
+  "drift": [
+   -40,
+   10
+  ],
+  "glow_col": "#ffb060",
+  "glow_r": 90,
+  "glow": []
+ },
+ "hangar": {
+  "bar": [
+   96,
+   990,
+   840
+  ],
+  "col": "#4db4ff",
+  "dark": "#1c2c40",
+  "motes": "#cfe6ff",
+  "drift": [
+   8,
+   -14
+  ],
+  "glow_col": "#ffd08a",
+  "glow_r": 80,
+  "glow": [
+   [
+    1110.6,
+    584.7
+   ]
+  ]
+ },
+ "table": {
+  "bar": [
+   96,
+   990,
+   840
+  ],
+  "col": "#ffb060",
+  "dark": "#33263a",
+  "motes": "#ffd9a0",
+  "drift": [
+   6,
+   -10
+  ],
+  "glow_col": "#ffb060",
+  "glow_r": 120,
+  "glow": [
+   [
+    143.1,
+    303.3
    ]
   ]
  }

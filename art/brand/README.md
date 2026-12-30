@@ -4,7 +4,7 @@ The logo, loading screen and icons are built from the game's own art, so they ca
 re-rendered whenever ships or planets change.
 
 1. `python3 tools/brand_logo.py [ship] [words] [icon]` (logo and app icon: the Cruiser, drawn by
-   `fine_cruiser.py`) and `python3 tools/brand_scenes.py [belt] [camp] [maw] [words]` (loading
+   `fine_cruiser.py`) and `python3 tools/brand_scenes.py [scene...] [words]` (loading
    screens and their title) render the voxel scenes with Blender's Python module
    (`pip install bpy scipy`) from `art/voxel/source/*.vox` into `renders/`.
 2. HD planets come from the game's planet renderer (needs a display; use `xvfb-run` on a server):
@@ -17,5 +17,9 @@ re-rendered whenever ships or planets change.
    screens alone.
 
 To add a loading screen, add a scene to `brand_scenes.py` and a function to `SCREENS` in `brand.py`.
+`tools/brand_cast.py` stands people in armour, animals, giants, space animals and ships in a scene. A
+giant's pose is kept in `poses/`; a new one is taken from the game by `godot/tools/pose_dump.gd`.
+Keep the title's corner free, and what matters above y 800: a wide phone shows only the top 880 and draws
+the progress bar under that.
 
 Names, factions and ships are our own. Never use other games' names or logos.
