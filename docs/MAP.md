@@ -25,6 +25,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `burrows` (`vx_bu_*`: where the wild animals live: burrows, clay mounds, nests, lairs of rock)
 - `terrain` (landing-zone buildings)
 - `city_depth` (street depth)
+- `lowtown` (the Kettle, the air tanks and moss beds of Lowtown)
 - `city_edges` (a capital's edge, the posts along it and its one landmark, in the people's block size) + `city_blocks` (the older housing, drawn only for a look without houses of its own)
 - `buildkit` (parts for any building: wall and roof textures, windows, shop fronts, roofs) + `city_plain` (ordinary housing of every capital, a row a kind) + `city_skins` (each city's colours for it) + `city_towers` (the towers behind every capital, the port's terminal and control tower) + `city_houses` (builds them all; the neon cities' feature buildings) + `city_hive` (the Vharr city's, grown) + `city_rust` (the furnace cities') + `city_ice` (the ice cities') + `city_sand` (the walled desert cities') + `city_glass` (the crystal cities')
 - `wonders` + `wonders_cities` + `wonders_stations` + `wonders_decks` + `wonder_kit` (the one great piece of each place and its small finds; the capitals' machines, water and gardens; the stations' pieces; those of the criminal bases, motherships and war bases; what they are drawn with)
@@ -603,7 +604,9 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - volcano_crab + crab_body + lava_lake (the Volcano crab and the lava it lives in)
 - learned (attack orders, dodges and openings for giants, as in the boss fights)
 - survey (field surveys: record plants, animals, clues)
+- boxes (`planets/boxes.gd`: does a rect touch any rect of a list, by a grid. On between `start()` and `stop()`, round a city with streets of its own; meanwhile `m.solids`, `m.keep` and the `keep_clear()` lists may only grow at the end or be replaced by a new Array)
 - capitals + city_gen (the three districts) + city_form (one city per planet in a shape that fits it: outline, streets, housing) + city_lowtown (Lowtown's own streets, a file a city, named in `city_form.OWN`) + city_plans (street plans of other capitals as data, a row a city) + city_plan (builds a city from its row) + city_air (that shape from the air) + city_depth (walls, light strings, cast shadows, air traffic)
+- brood_yard → `scene.brood_yard` (the Vharr at work in the yards of their own capital, instead of city_day: workers with loads, tenders)
 - city_wonders (where a city's great piece and small finds stand)
 - city_paving (what each capital's ground is paved with; patterns in `shaders/paving.gdshaderinc`)
 - city_shop

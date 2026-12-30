@@ -2,7 +2,7 @@
 // planet, in three passes (layer):
 //   0: albedo rgb
 //   1: surface normal xyz (planet frame, 0..1), specular mask a (water, ice)
-//   2: cloud cover r, city lights g, emissive b, terrain height a
+//   2: cloud cover r, (g free), emissive b, terrain height a
 // planet_hd.gdshader then only samples these, so it stays cheap every frame.
 //
 // Not a shader on its own: planet_hd.gd compiles one small program per layer
@@ -26,7 +26,6 @@ uniform float cloud_amt = 0.0;
 uniform float sea = 0.5;
 uniform float seed = 0.0;
 uniform float relief = 0.7;       // 0 flat .. 1 strong terrain shading
-uniform float cities = 0.0;       // how built-up the land is (0..1)
 
 // Smooth palette ramp over count entries from start.
 vec3 sramp(float v, int start, int count) {
@@ -380,33 +379,6 @@ float cloud_cover(vec3 d) {
 	return clamp((c + puffs * 0.5 + tufts * 0.11 - th) * 6.0, 0.0, 1.0);
 }
 
-float city_lights(vec3 d) {
-	if (cities <= 0.0) {
-		return 0.0;
-	}
-	vec3 sp = d * 2.3 + vec3(seed);
-	bool seas = kind == 0 || kind == 4 || kind == 9;
-	float h = seas ? continents(sp) : 1.0;
-	if (seas && h < sea) {
-		return 0.0;
-	}
-	float e = seas ? (h - sea) / (1.0 - sea) : 0.3;
-	if (abs(d.z) > 0.82) {
-		return 0.0;
-	}
-	// regions: coasts and lowlands, clustered into metro areas
-	float region = smoothstep(0.45, 0.7, pfbm(sp * 2.4 + 7.0, 4)) * (1.0 - smoothstep(0.15, 0.45, e));
-	region = max(region, smoothstep(0.62, 0.8, pfbm(sp * 3.1 + 2.0, 4)) * 0.6);
-	vec3 v = pvoro(sp * 28.0);
-	float town = smoothstep(0.45, 0.05, v.x) * step(0.3, v.z);
-	vec3 v2 = pvoro(sp * 75.0);
-	float spark = smoothstep(0.4, 0.05, v2.x) * step(0.45, v2.z);
-	float sprawl = smoothstep(0.55, 0.75, pfbm(sp * 40.0, 3)) * 0.35;
-	// roads: thin lit lines joining the regions
-	float road = (1.0 - smoothstep(0.0, 0.05, pvoro(sp * 9.0).y)) * smoothstep(0.5, 0.58, pfbm(sp * 2.4 + 7.0, 4)) * 0.3;
-	return clamp((region * (town + spark * 0.7 + sprawl) + road) * cities * 1.6, 0.0, 1.0);
-}
-
 // What glows by itself; h: land(d).
 float emissive(vec3 d, float h) {
 	vec3 sp = seeded(d);
@@ -478,6 +450,6 @@ void fragment() {
 	} else {
 		// alpha: terrain height for the voxel planet (planet_hd.gdshader)
 		float h = land(d);
-		COLOR = vec4(cloud_cover(d), city_lights(d), emissive(d, h), h);
+		COLOR = vec4(cloud_cover(d), 0.0, emissive(d, h), h);
 	}
 }

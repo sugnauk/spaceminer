@@ -188,7 +188,7 @@ func test_lowtown():
 	var yard := PackedVector2Array(Low.WALL)
 	ok(not m.houses.any(func(h): return Geometry2D.is_point_in_polygon(Vector2(h.get_center()), yard)), "no house among the ships")
 	var near: Array = m.areas.filter(func(a): return absf(m.stops[a.d].x / 24.0 - (a.r as Rect2i).get_center().x) < 6.0 and absf(m.stops[a.d].y / 24.0 - 88.0) < 16.0)
-	ok(near.size() == 3, "the train stops in the middle of every district (%d)" % near.size())
+	ok(near.size() == 4, "the train stops in the middle of every district (%d)" % near.size())
 	var air: Image = CityAir.paint(s)
 	var dry: Array = []                  # the moon garden and its boats lie in the pool
 	for a in m.wonders:
@@ -236,6 +236,8 @@ func test_own_streets():
 		shops.sort()
 		ok(shops == want, "%s: it has the same shops as any capital (%d of %d)" % [nm, shops.size(), want.size()])
 		ok((m.pads as Array).size() == 14 and (m.displays as Array).size() == 17, "%s: fourteen pads and seventeen ships" % nm)
+		var bare: Array = m.pads.filter(func(k): return m.surf[(k.r as Rect2i).get_center().y * W + (k.r as Rect2i).get_center().x] != Gen.SURF_PAD) + m.displays.filter(func(k): return m.surf[Gen.tile_of(k.p).y * W + Gen.tile_of(k.p).x] != Gen.SURF_DAIS)
+		ok(bare.is_empty() and W == int(kit.row.get("w", 608)), "%s: its pads and plinths are paved where they stand (%d not), %d wide" % [nm, bare.size(), W])
 		ok(not form.has("mark") or m.has("landmark"), "%s: its landmark stands" % nm)
 		ok(m.houses.size() > 60, "%s: housing round it (%d)" % [nm, m.houses.size()])
 		ok(m.wonders.size() == load("res://src/planets/city_wonders.gd").OF_CITY.get(key, []).size(), "%s: its wonders have room (%d)" % [nm, m.wonders.size()])
@@ -247,7 +249,8 @@ func test_own_streets():
 ## more building than floor. [stops west to east, the food stop's name, yards]
 const WIDE := {"city_mercato": [["show", "market", "food", "port"], "Lantern Quay", 2],
 	"city_resinhold": [["port", "show", "food", "market"], "Feeding Hall", 2],
-	"city_boreal": [["port", "market", "food", "show"], "Soup Street", 2]}
+	"city_boreal": [["port", "market", "food", "show"], "Soup Street", 2],
+	"city_gibbet": [["market", "port", "food", "show"], "The Bends", 0]}
 
 func test_wide_city():
 	for key in WIDE:
@@ -274,9 +277,39 @@ func test_wide_city():
 		var G: Dictionary = kit.ground()
 		var share := float(Array(G.open).count(1)) / Array(G.ins).count(1)
 		ok(share < 0.56, "%s: about half of it is floor (%d%%)" % [nm, int(share * 100.0)])
-		ok(sc.day != null and sc.day.sites.size() == 2 + WIDE[key][2], "%s: crates are carried in the cargo yard and its own yards (%d)" % [nm, sc.day.sites.size()])
+		if str(sc.site.get("faction", "")) == "vharr":      # they keep no hours, but they work
+			_brood_yard(nm, sc, WIDE[key][2])
+		else:
+			var at: int = sc.day.sites.size() if sc.day != null else 0
+			ok(at == 2 + WIDE[key][2], "%s: crates are carried in the cargo yard and its own yards (%d)" % [nm, at])
 		sc._ride("food")
 		ok(sc.district_now() == "food", "%s: and you can ride there" % nm)
+
+## The Vharr at work in the yards of their capital (brood_yard.gd).
+func _brood_yard(nm: String, sc, own: int):
+	var b = sc.brood_yard
+	var at := {}
+	for y in (b.yards if b != null else []):
+		at[y.r] = true
+	ok(sc.day == null and at.size() == own, "%s: Vharr work in each of its yards (%d)" % [nm, at.size()])
+	if b == null:
+		return
+	var was: Array = b.folk.map(func(n): return n.p)
+	var carried := {}
+	var set_down := {}
+	var lost := 0
+	for i in range(600):
+		b.step(0.1)
+		for n in b.folk:
+			if n.load:
+				carried[n.i] = true
+			elif carried.has(n.i):
+				set_down[n.i] = true
+			if not Rect2(Vector2(n.yard.r.position) * 24.0, Vector2(n.yard.r.size) * 24.0).has_point(n.p) or sc.blocked(n.p, 2.0):
+				lost += 1
+	var workers: int = b.folk.filter(func(n): return n.k == "worker").size()
+	ok(set_down.size() > workers * 0.8, "%s: the workers fetch and carry (%d of %d in a minute)" % [nm, set_down.size(), workers])
+	ok(lost == 0 and b.folk.all(func(n): return n.k == "worker" or n.p != was[n.i]), "%s: nobody walks through a vat or out of the yard (%d)" % [nm, lost])
 
 ## The houses of a capital (houses.gd): every design is there, none stands
 ## beside its like, feature buildings are few and stand in quarters, and two cities don't build the same street.

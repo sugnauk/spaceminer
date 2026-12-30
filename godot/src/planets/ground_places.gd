@@ -15,7 +15,7 @@ const Air := preload("res://src/planets/city_air.gd")
 const Outposts := preload("res://src/planets/outposts.gd")
 const MAX := 12                     # as many as the shader holds
 const S := 96                       # blocks along a small place's side
-const SHEET := 704                  # width of the packed sheet
+const SHEET := 704                  # width of the packed sheet, at least
 const GAP := 8                      # empty blocks between plans on the sheet
 const CITY_W := 2700.0              # a city's width over the ground, world units ...
 const CITY_SHARE := Vector2(0.19, 0.3)       # ... within this share of the globe's radius
@@ -166,8 +166,8 @@ func step():
 	pack(m, _todo, spots, g.planet_view.look_tilt(0.0), g.planet_view.radius)
 	_todo = []
 
-## Picks places out in their light's own colour: every one a little, the one
-## you are over or heading for in full, those with a contract in between.
+## Picks places out in their light's own colour: the one you are over or
+## heading for in full, those with a contract at half. The rest stay dark.
 func _light(m: ShaderMaterial):
 	if _keys.is_empty():
 		return
@@ -181,7 +181,7 @@ func _light(m: ShaderMaterial):
 			hot.append(Vector4.ZERO)
 			continue
 		var k := str(_keys[i][0])
-		var want := 1.0 if k in [at, to] else (0.5 if k in job else 0.1)
+		var want := 1.0 if k in [at, to] else (0.5 if k in job else 0.0)
 		if g.landing.landed():
 			want = 0.0
 		_hot[i] = lerpf(_hot[i], want, 0.08)
@@ -211,22 +211,26 @@ func pack(m: ShaderMaterial, list: Array, spots: Dictionary, tilt: float, radius
 	var x := 0
 	var y := 0
 	var row := 0
+	var across := SHEET                  # a wide city (city_plans.gd `w`) needs more
+	for s in list:
+		across = maxi(across, made[look_key(s)].w)
 	for s in list:
 		var p: Plan = made[look_key(s)]
-		if x + p.w > SHEET:
+		if x + p.w > across:
 			x = 0
 			y += row + GAP
 			row = 0
 		rects.append(Rect2i(x, y, p.w, p.h))
 		x += p.w + GAP
 		row = maxi(row, p.h)
-	var size := Vector2i(SHEET, y + row)
+	var size := Vector2i(across, y + row)
 	var col := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 	var lit := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 	var pose: Basis = m.get_shader_parameter("pose") * Basis(Vector3.RIGHT, -tilt)
 	var at := PackedVector4Array()
 	var east := PackedVector4Array()
 	var part := PackedVector4Array()
+	var city := PackedFloat32Array()
 	for i in list.size():
 		var p: Plan = made[look_key(list[i])]
 		var r: Rect2i = rects[i]
@@ -241,10 +245,12 @@ func pack(m: ShaderMaterial, list: Array, spots: Dictionary, tilt: float, radius
 		at.append(Vector4(up.x, up.y, up.z, width(list[i], radius) / p.w * g.planet_view.FACE_K))
 		east.append(Vector4(side.x, side.y, side.z, p.top))
 		part.append(Vector4(r.position.x, r.position.y, p.w, p.h))
+		city.append(1.0 if str(list[i].kind) == "city" else 0.0)
 	while at.size() < MAX:
 		at.append(Vector4.ZERO)
 		east.append(Vector4.ZERO)
 		part.append(Vector4.ZERO)
+		city.append(0.0)
 	# where each place is, blurred: its outline when it is picked out
 	var halo := Image.create(ceili(size.x / 4.0), ceili(size.y / 4.0), false, Image.FORMAT_L8)
 	for i in list.size():
@@ -261,6 +267,7 @@ func pack(m: ShaderMaterial, list: Array, spots: Dictionary, tilt: float, radius
 	m.set_shader_parameter("place_at", at)
 	m.set_shader_parameter("place_east", east)
 	m.set_shader_parameter("place_part", part)
+	m.set_shader_parameter("place_city", city)
 	m.set_shader_parameter("place_n", list.size())
 
 ## How built-up a plan is round each point, a quarter its size.

@@ -11,6 +11,7 @@ extends RefCounted
 ## mag-train is flat, 12 rows deep, right through the city.
 
 const Gen := preload("res://src/planets/surface_gen.gd")
+const Boxes := preload("res://src/planets/boxes.gd")
 const Depth := preload("res://src/planets/city_depth.gd")
 const Low := preload("res://src/planets/city_lowtown.gd")
 const Plans := preload("res://src/planets/city_plans.gd")
@@ -26,7 +27,7 @@ const HIGH := [["vx_cd_stall", Vector2(66, 26)], ["vx_cd_stall_v2", Vector2(66, 
 const VERGE := [["vx_cd_stall", Vector2(66, 26)], ["vx_cd_tree", Vector2(26, 24)], ["vx_city_bench", Vector2(40, 10)], ["vx_cd_planter", Vector2(72, 26)], ["vx_city_foodcart", Vector2(44, 22)], ["vx_cd_booth", Vector2(28, 24)], ["vx_cd_stall_v2", Vector2(66, 26)], ["vx_cd_tree_v2", Vector2(26, 24)], ["vx_cd_seats", Vector2(80, 14)]]
 const GROUPS := {"market": 11, "port": 6, "show": 5, "food": 8}      # groups of street furniture out on the paving
 const GROUP := Vector2i(5, 3)                               # half of one, in tiles
-var W := Low.W
+var W := 608
 var key: String
 var row: Dictionary
 var AREAS: Array = []
@@ -39,7 +40,7 @@ var problems: Array = []             # what doesn't fit, for the tests and plan_
 func _init(k: String):
 	key = k
 	row = Plans.PLANS[k]
-	W = int(row.get("w", Low.W))
+	W = int(row.get("w", 608))
 	for a in row.areas:
 		AREAS.append({"d": a[0], "r": Rect2i(a[1], 0, a[2] - a[1], 166)})
 	PADS = row.pads
@@ -277,6 +278,8 @@ func generate(site: Dictionary, form: Dictionary, fk: String) -> Dictionary:
 	_port(m, site, at)
 	_show(m, site, at)
 	var open: PackedByteArray = G.open
+	var clear: Array = row.get("clear", []).map(func(r): return Rect2(r[0] * T, r[1] * T, r[2] * T, r[3] * T))
+	m.keep += clear                   # for a wonder, until the streets are furnished
 	_landmark(m, form, open)
 	_sights(m)
 	var p0: Dictionary = m.pads[0]
@@ -319,6 +322,10 @@ func generate(site: Dictionary, form: Dictionary, fk: String) -> Dictionary:
 		var n: Array = row.neon
 		m.neon = Rect2(n[0] * T, n[1] * T, n[2] * T, n[3] * T)
 	load("res://src/planets/city_adverts.gd").city(m, form, m.areas, open, W, site)
+	m.keep = m.keep.filter(func(k): return not clear.has(k))
+	for r in clear:                   # and what stood against the wall there goes
+		m.props = m.props.filter(func(q): return not r.has_point(q[1]))
+		m.solids = m.solids.filter(func(q): return not r.has_point(q.get_center()))
 	load("res://src/planets/city_wonders.gd").city(m, m.areas, W, site)
 	m.paving = load("res://src/planets/city_paving.gd").of(site)
 	load("res://src/planets/city_wear.gd").city(m, form, open, W, site)
@@ -429,7 +436,7 @@ func _gathered(m: Dictionary, open: PackedByteArray, avoid: Array, rng: RandomNu
 				break
 			var c := Vector2i(r.position.x + 8 + rng.randi() % (r.size.x - 16), 20 + rng.randi() % (H - 34))
 			var box := Rect2(Vector2(c - GROUP) * T, Vector2(GROUP * 2) * T)
-			if spots.any(func(q): return (Vector2(q - c) * Vector2(1.0, 1.4)).length() < 38.0) or avoid.any(func(q): return (q as Rect2).intersects(box)) or not _level_ground(m, open, Rect2i(c - GROUP, GROUP * 2)):
+			if spots.any(func(q): return (Vector2(q - c) * Vector2(1.0, 1.4)).length() < 38.0) or Boxes.hit(avoid, box) or not _level_ground(m, open, Rect2i(c - GROUP, GROUP * 2)):
 				continue
 			spots.append(c)
 			for y in range(c.y - GROUP.y, c.y + GROUP.y):
@@ -442,13 +449,32 @@ func _yard(m: Dictionary, open: PackedByteArray):
 	var r: Rect2i = AREAS.filter(func(a): return a.d == "port")[0].r
 	var c: Vector2 = m.pads[0].c / T
 	m.cargo = Rect2i()
+	var run := PackedInt32Array()         # from each tile, how many free ones of one height lie in a row to the east
+	run.resize(W * H)
+	var lv: PackedByteArray = m.lv
+	var block: PackedByteArray = m.block
+	var ramp: PackedByteArray = m.ramp
+	for y in range(H):
+		var n := 0
+		for i in range(y * W + W - 1, y * W - 1, -1):
+			if open[i] == 0 or block[i] != 0 or ramp[i] != 0:
+				n = 0
+			else:
+				n = n + 1 if n > 0 and lv[i + 1] == lv[i] else 1
+			run[i] = n
+	var level := func(b: Rect2i) -> bool:
+		var at := b.position.y * W + b.position.x
+		for i in range(at, at + b.size.y * W, W):
+			if run[i] < b.size.x or lv[i] != lv[at]:
+				return false
+		return true
 	for size in [Vector2i(36, 10), Vector2i(28, 9), Vector2i(22, 14)]:
 		var bd := INF
 		for y in range(12, H - 6 - size.y, 2):
 			for x in range(r.position.x + 2, r.end.x - size.x - 2, 2):
 				var b := Rect2i(Vector2i(x, y), size)
 				var d := Vector2(b.get_center()).distance_to(c)
-				if d < bd and _level_ground(m, open, b) and not m.pads.any(func(p): return (p.r as Rect2i).grow(1).intersects(b)):
+				if d < bd and level.call(b) and _bare(m, b) and not m.pads.any(func(p): return (p.r as Rect2i).grow(1).intersects(b)):
 					bd = d
 					m.cargo = b
 		if m.cargo.size.x > 0:
@@ -461,8 +487,12 @@ func _level_ground(m: Dictionary, open: PackedByteArray, b: Rect2i) -> bool:
 			var i := y * W + x
 			if open[i] == 0 or m.block[i] != 0 or m.ramp[i] != 0 or m.lv[i] != l:
 				return false
+	return _bare(m, b)
+
+## Does nothing stand on these tiles, and need they not be kept clear?
+func _bare(m: Dictionary, b: Rect2i) -> bool:
 	var box := Rect2(Vector2(b.position) * T, Vector2(b.size) * T)
-	return not (m.solids + m.keep).any(func(s): return (s as Rect2).intersects(box))
+	return not Boxes.hit(m.solids, box) and not Boxes.hit(m.keep, box)
 
 ## How well off a street is (city_wear.gd): better the higher it lies, best
 ## among the ships on sale, worst on the apron and in the back lanes.
@@ -496,12 +526,14 @@ func _lay(m: Dictionary, G: Dictionary, site: Dictionary, form: Dictionary):
 	block.resize(W * H)
 	var lv: PackedByteArray = G.lv
 	var surf: PackedByteArray = G.surf
+	var open: PackedByteArray = G.open
+	var ins: PackedByteArray = G.ins
 	var sea := bool(form.get("sea", false))
 	for y in range(H):
 		for x in range(W):
 			var i := y * W + x
-			block[i] = int(G.open[i] == 0 or x < Gen.EDGE or x >= W - Gen.EDGE or y >= H - Gen.EDGE)
-			if G.ins[i] == 1 or G.open[i] == 1 or int(surf[i]) == RIVER:
+			block[i] = int(open[i] == 0 or x < Gen.EDGE or x >= W - Gen.EDGE or y >= H - Gen.EDGE)
+			if ins[i] == 1 or open[i] == 1 or surf[i] == RIVER:
 				continue
 			if sea:
 				lv[i] = 0
@@ -745,14 +777,17 @@ func _landmark(m: Dictionary, form: Dictionary, open: PackedByteArray):
 
 ## Rails wherever you walk beside water or open country.
 func _banks(m: Dictionary, open: PackedByteArray):
+	var ramp: PackedByteArray = m.ramp
+	var block: PackedByteArray = m.block
+	var surf: PackedByteArray = m.surf
 	for y in range(12, H - 1):
 		for x in range(1, W - 1):
 			var i := y * W + x
-			if open[i] == 0 or m.ramp[i] != 0:
+			if open[i] == 0 or ramp[i] != 0 or block[i - 1] == 0 and block[i + 1] == 0 and block[i + W] == 0 and block[i - W] == 0:
 				continue
 			for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 				var j: int = i + d.y * W + d.x
-				if m.block[j] == 0 or not int(m.surf[j]) in [RIVER, WILD]:
+				if block[j] == 0 or surf[j] != RIVER and surf[j] != WILD:
 					continue
 				if d.x != 0:
 					_prop(m, "vx_city_rail_y_side", Vector2(float(x) + 0.5 + 0.5 * d.x, float(y) + 0.5), Vector2.ZERO, 1.5)

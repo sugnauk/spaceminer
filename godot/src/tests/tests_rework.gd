@@ -10998,6 +10998,17 @@ func test_landings():
 			drawn_ok = false
 			print("  a poor plan: ", k, " ", built, " blocks, ", plan.top, " high")
 	ok(kinds.size() >= 9 and drawn_ok, "every kind of landing site has something built to see from space")
+	var globe = Places.new(g)               # a wide city's plan is on the sheet whole
+	var far_city: Dictionary = g.sites.site("city_gibbet")
+	var wide_plan = Places.City.new(far_city)
+	while wide_plan is Places.City:
+		var done = wide_plan.work()
+		wide_plan = done if done != null else wide_plan
+	globe.made[Places.look_key(far_city)] = wide_plan
+	var sheet := ShaderMaterial.new()
+	sheet.set_shader_parameter("pose", Basis.IDENTITY)
+	globe.pack(sheet, [far_city], {}, 0.0, 400.0)
+	ok(wide_plan.w > Places.SHEET and sheet.get_shader_parameter("place_tex").get_width() >= wide_plan.w, "a wide city is drawn whole on its globe (%d)" % wide_plan.w)
 	var bare: Dictionary = kinds["claim"].duplicate(true)
 	bare.modules.pop_back()
 	ok(Places.look_key(bare) != Places.look_key(kinds["claim"]), "a claim is drawn again when you build on it")
