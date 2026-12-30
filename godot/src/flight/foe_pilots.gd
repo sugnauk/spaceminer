@@ -145,17 +145,19 @@ func circle(s: Dictionary, dt: float):
 		st.tack = rng.randf_range(TACK.x, TACK.y)
 		st.about = -float(st.about)
 	var sz: String = df.size_of(s)
-	var from: Vector2 = s.p - g.S.player
+	var me: Vector2 = g.cover.aim_at(s)
+	var from: Vector2 = s.p - me
 	var d := maxf(1.0, from.length())
 	var want: float = g.combat.reach(s) * NEAR + df.half(s).y
 	var close: bool = d < g.combat.reach(s)
 	var heavy := sz in ["heavy", "capital"]
 	if not (heavy and close):                  # turret_fire() turns a heavy ship's broadside to you
-		var to: Vector2 = g.S.player + (from / d).rotated((0.7 if close else 0.25) * float(st.about)) * want
+		var to: Vector2 = me + (from / d).rotated((0.7 if close else 0.25) * float(st.about)) * want
+		to = g.cover.way(s.p, to, df.half(s).y)
 		var turn: float = df.TURN.get(sz, 1.5) * 0.8
 		s.a = float(s.get("a", 0.0)) + clampf(wrapf((to - s.p).angle() - float(s.get("a", 0.0)), -PI, PI), -turn * dt, turn * dt)
 	var v := Vector2.from_angle(float(s.a)) * top * (float(PACE.get(sz, 0.7)) if close else 1.0)
 	if heavy and close:
 		v += from / d * clampf((want - d) * 0.8, -0.5 * top, 0.5 * top)
 	st.way = (st.way as Vector2).lerp(v, minf(1.0, dt * float(DRIFT.get(sz, 1.5))))
-	s.p = s.p + (st.way as Vector2) * dt
+	s.p = g.cover.keep_out(s.p + (st.way as Vector2) * dt, df.half(s).y)

@@ -255,11 +255,12 @@ func step_flee(wi: int, w: Dictionary, s: Dictionary, dt: float) -> bool:
 	spd = minf(spd, float(g.ship.st.top) * FLEE_K)
 	if s.get("burnt", false):
 		spd *= 0.3
+	away = (g.cover.way(s.p, s.p + away * 300.0, g.dogfight.half(s).y) - s.p).normalized()
 	var a := float(s.get("a", away.angle()))
 	var turn: float = g.dogfight.TURN.get(g.dogfight.size_of(s), 2.0)
 	a += clampf(wrapf(away.angle() - a, -PI, PI), -turn * dt, turn * dt)
 	s.a = a
-	s.p = s.p + Vector2.from_angle(a) * spd * dt
+	s.p = g.cover.keep_out(s.p + Vector2.from_angle(a) * spd * dt, g.dogfight.half(s).y)
 	s.state = "flee"
 	if g.combat.esub(s, "engines") < SPOOL_ENGINES:
 		# a damaged drive won't spool; what it had bleeds away

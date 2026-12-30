@@ -546,7 +546,7 @@ func step_missiles(dt: float):
 		m_vel[i] = v
 		var was: Vector2 = m_pos[i]
 		m_pos[i] += v * dt
-		var wall: Vector2 = g.bfields.stop(was, m_pos[i])
+		var wall: Vector2 = g.cover.stop(was, m_pos[i])
 		if wall != Vector2.INF:
 			g.fx_explosion(wall, 9.0, -1)
 			_remove_missile(i)
@@ -610,7 +610,7 @@ func enemy_missiles(w: Dictionary, dt: float):
 		if float(o.mcool) > 0.0:
 			continue
 		var d: float = o.p.distance_to(g.S.player)
-		if d < 650.0 and d > 120.0:
+		if d < 650.0 and d > 120.0 and g.cover.sees(o):
 			o.mcool = rng.randf_range(8.0, 12.0)
 			# stage 3: heavier ships fire volleys (tactics.gd VOLLEY)
 			var n: int = g.tactics.volley(o) if g.get("tactics") != null else 1
