@@ -10998,6 +10998,17 @@ func test_landings():
 			drawn_ok = false
 			print("  a poor plan: ", k, " ", built, " blocks, ", plan.top, " high")
 	ok(kinds.size() >= 9 and drawn_ok, "every kind of landing site has something built to see from space")
+	var globe = Places.new(g)               # a wide city's plan is on the sheet whole
+	var far_city: Dictionary = g.sites.site("city_gibbet")
+	var wide_plan = Places.City.new(far_city)
+	while wide_plan is Places.City:
+		var done = wide_plan.work()
+		wide_plan = done if done != null else wide_plan
+	globe.made[Places.look_key(far_city)] = wide_plan
+	var sheet := ShaderMaterial.new()
+	sheet.set_shader_parameter("pose", Basis.IDENTITY)
+	globe.pack(sheet, [far_city], {}, 0.0, 400.0)
+	ok(wide_plan.w > Places.SHEET and sheet.get_shader_parameter("place_tex").get_width() >= wide_plan.w, "a wide city is drawn whole on its globe (%d)" % wide_plan.w)
 	var bare: Dictionary = kinds["claim"].duplicate(true)
 	bare.modules.pop_back()
 	ok(Places.look_key(bare) != Places.look_key(kinds["claim"]), "a claim is drawn again when you build on it")
@@ -11031,6 +11042,19 @@ func test_landings():
 	ok(B.land_t < 0.0 and B.bound == "", "taking the stick on the way calls the landing off")
 	g.waypoint = null
 	ok(L.beacons.snap(click) == L.site_pos(camp) and L.beacons.snap(L.site_pos(camp) + Vector2(5000, 0)) != L.site_pos(camp), "a waypoint set near a site snaps to it")
+	# --- from orbit you click what is drawn: the mark on the globe
+	var was := [g.zoom, g.tilt]
+	g.zoom = 0.05
+	g.tilt = 1.0
+	var finger := Vector2(1.0 / g.zoom, 1.0 / (g.zoom * g.tilt_sy()))
+	var on_globe: Vector2 = B.mark(camp)
+	ok(B.snap(on_globe + Vector2(12, 8) * finger, true) == L.site_pos(camp), "from orbit, a click by a site's mark on the globe means that site")
+	ok(B.shown(L.site_pos(camp)) == on_globe, "and the waypoint is drawn on that mark")
+	B.plates = {camp: Rect2(Vector2(9000, 9000), Vector2(120, 34))}
+	ok(B.snap(Vector2(9060, 9017) * finger, true) == L.site_pos(camp), "as does a click on its name plate")
+	B.plates = {}
+	g.zoom = was[0]
+	g.tilt = was[1]
 	# --- a landing: fee, landed state, hand-off, events off
 	g.S.player = L.corridor("terra", terra)
 	var cr := float(g.S.credits)
