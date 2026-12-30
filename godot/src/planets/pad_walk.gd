@@ -10,7 +10,7 @@ const HANGAR := "res://src/stations/hangar.tscn"
 const Dropships := preload("res://src/planets/dropships.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const Air := preload("res://src/art/air.gd")
-const WAY_W := 18.0      # half the width of the ramp's foot you walk into
+const WAY_W := 30.0      # half the width of the ramp's foot you walk into
 const FOE_R := 420.0     # nobody goes in with an enemy this near the ramp
 
 ## Whether your ship can be walked into here and now.
@@ -23,12 +23,19 @@ static func can(s) -> bool:
 		return false
 	return not s.enemies.any(func(e): return not e.dead and (e.p as Vector2).distance_to(s.ramp_p) < FOE_R)
 
-## Walking north into the ramp's foot takes you up it.
+## Walking north into the ramp's foot takes you up it. A long ship's ramp can
+## end among a city's rails, posts and ledges, so walking into one of those
+## right by the ramp takes you aboard too.
 static func step_in(s):
 	var p: Vector2 = s.player.p
-	if p.y >= s.ramp_p.y - 14.0 or p.y < s.ship_solid.position.y or absf(p.x - s.ship_pad.c.x) > WAY_W:
+	if p.y >= s.ramp_p.y + 24.0 or p.y < s.ship_solid.position.y or absf(p.x - s.ship_pad.c.x) > WAY_W:
 		return
-	if s.g.controls.move_vector().y < -0.5 and can(s):
+	if s.g.controls.move_vector().y >= -0.5:
+		return
+	var on := p + Vector2(0, -6)
+	if p.y >= s.ramp_p.y - 14.0 and not s.blocked(on, 7.0) and s.step_ok(p, on, 7.0):
+		return
+	if can(s):
 		board(s)
 
 static func board(s):
