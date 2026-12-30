@@ -571,10 +571,12 @@ func step_missiles(dt: float):
 				var had := float(t.get("sh", 0.0))
 				var hp0 := float(t.get("hp", 0.0))
 				var killed := false
+				g.fparts.mark(t, at, v, aim_sub)
 				if m_kind[i] > 0 and g.get("crafting") != null:
 					g.crafting.missile_hit(wi, t, m_kind[i])
 				else:
 					killed = g.combat.player_damage(wi, t, MISSILE_DMG)
+				g.fparts.on = {}
 				if not killed and g.get("cfx") != null and g.combat.find(w, int(t.get("id", -1))) == t:
 					g.cfx.landed(t, at, had > 0.0, float(t.get("hp", 0.0)) < hp0, false, g.dogfight.HIT_R.get(g.dogfight.size_of(t), 14.0))
 			if i >= m_pos.size():

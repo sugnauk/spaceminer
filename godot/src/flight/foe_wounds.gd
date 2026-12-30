@@ -64,7 +64,8 @@ func clear():
 	marks.src.clear()
 	puffs.clear()
 	for p in pieces:
-		_forget(str(p.name))
+		if not p.get("shared", false):
+			_forget(str(p.name))
 	pieces.clear()
 
 ## Your damage got to ship s (combat.player_damage).
@@ -138,7 +139,7 @@ func step(dt: float):
 		p.t = float(p.t) + dt
 		p.p += (p.v as Vector2) * dt
 		p.a = float(p.a) + float(p.av) * dt
-		if float(p.t) >= PIECE_T:
+		if float(p.t) >= PIECE_T and not p.get("shared", false):
 			_forget(str(p.name))
 	pieces = pieces.filter(func(p): return float(p.t) < PIECE_T)
 	_next()
@@ -163,6 +164,33 @@ func _tear(e: Dictionary, r: float):
 	g.blasts.scraps(p, clampf(big, 9.0, 30.0), 5 + 3 * e.list.size())
 	g.audio.play("explode", p, -9.0)
 	g.shake(clampf(big / 22.0, 0.5, 1.6))
+
+## A part of ship s comes off (foe_parts.gd): its own voxels, and a turret that
+## is a model of its own whole. The hole burns from then on.
+func shear(s: Dictionary, part: Dictionary, r: float):
+	touch(s)
+	var e = ships.get(int(s.get("id", -1)))
+	if e == null:
+		return
+	var w := {"x": clampf(float(part.x), -0.9, 0.9), "y": clampf(float(part.y), -0.8, 0.8), "r": r, "s": rng.randi() % 100000, "hot": true, "z": float(part.z)}
+	e.list.append(w)
+	if g.smoke or not g.blasts.ready():
+		return
+	var p := spot(s, w)
+	var h: Vector2 = g.dogfight.half(s)
+	var big := sqrt(h.x * h.y) * r * 6.0
+	g.blasts.add(p, clampf(big, 14.0, 34.0), 0.0, float(part.z), "ball", g.dogfight.vel(s) * 0.6)
+	g.blasts.scraps(p, clampf(big, 12.0, 34.0), 14)
+	g.audio.play("explode", p, -5.0)
+	g.shake(clampf(big / 16.0, 1.0, 2.4))
+	if int(part.works) < 0:
+		return
+	var v = g.vworld.layer
+	var hull: Array = g.combat_view.hull_of(v, s)
+	var tur: Dictionary = Parts.works(v, str(hull[0]))[int(part.works)]
+	var out: Vector2 = (p - s.p).normalized() if absf(float(part.y)) > 0.1 else Vector2.from_angle(float(s.a) + PI * (0.5 if rng.randf() < 0.5 else -0.5))
+	pieces.append({"p": p, "v": g.dogfight.vel(s) * 0.5 + out.rotated(rng.randf_range(-0.4, 0.4)) * rng.randf_range(40.0, 60.0), "a": float(s.a),
+		"av": rng.randf_range(1.2, 2.8) * (1.0 if rng.randf() < 0.5 else -1.0), "t": 0.0, "name": str(tur.model), "shared": true, "z": float(part.z), "sc": float(hull[1])})
 
 ## Where a hole is in the world.
 func spot(s: Dictionary, w: Dictionary) -> Vector2:
@@ -346,20 +374,23 @@ func draw_voxel(v):
 			Energy.puff(v, p.p, 0.42 + 0.55 * u, float(p.r) * (0.6 + 0.9 * u) / 12.0, Energy.NONE, 6.0, p.p.y - 40.0)
 	for p in pieces:
 		if g.drawer.visible(p.p, 60.0) and v.has_sprite(str(p.name)):
-			v.put(str(p.name), p.p, float(p.a), float(p.sc) * clampf((PIECE_T - float(p.t)) * 1.5, 0.0, 1.0), Color(0, 0, 0, 1), 10.0)
+			v.put(str(p.name), p.p, float(p.a), float(p.sc) * clampf((PIECE_T - float(p.t)) * 1.5, 0.0, 1.0), Color(0, 0, 0, 1), float(p.get("z", 10.0)))
 	for id in ships:
 		var e: Dictionary = ships[id]
 		var s: Dictionary = e.s
-		if e.list.is_empty() or float(e.gone) > 0.0 or left(s) > BURNS or not g.drawer.visible(s.p, 160.0):
+		if e.list.is_empty() or float(e.gone) > 0.0 or not g.drawer.visible(s.p, 160.0):
 			continue
 		if g.foeab.hidden(s):
 			continue
 		var half: Vector2 = g.dogfight.half(s)
-		var hot := 1.0 - left(s) / BURNS
+		var low := left(s) <= BURNS
+		var hot := maxf(0.0, 1.0 - left(s) / BURNS)
 		for i in range(e.list.size()):
 			var w: Dictionary = e.list[i]
+			if not low and not w.get("hot", false):
+				continue
 			var q := spot(s, w)
 			var sc := clampf(sqrt(half.x * half.y) * float(w.r) / 10.5, 0.24, 0.95) * (0.7 + 0.5 * hot) * (0.88 + 0.12 * sin(t * 5.0 + i))
-			g.blasts.flame(v, q, t + i * 0.23 + id * 0.1, sc, i * 1.9, 9.0, s.p.y + half.x + 2.0)
+			g.blasts.flame(v, q, t + i * 0.23 + id * 0.1, sc, i * 1.9, float(w.get("z", 9.0)), s.p.y + half.x + 2.0)
 			if i == e.list.size() - 1:
 				v.add_light(q, 16.0, 50.0 + 130.0 * sc, Color(1.0, 0.5, 0.18), 1.2)

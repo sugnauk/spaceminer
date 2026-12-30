@@ -121,7 +121,8 @@ const TURRET_ZOOM := 0.3       # further out than this a warship's turrets stay 
 ## A warship's turrets: on what it last shot at, ahead when that was a while
 ## ago. null: too small on screen to tell, so it is drawn in one piece.
 func war_parts(v, s: Dictionary, model: String, a: float):
-	if float(g.zoom) < TURRET_ZOOM or g.vworld.fit.Parts.works(v, model).is_empty():
+	var lost = g.fparts.gone(s)
+	if lost == null and (float(g.zoom) < TURRET_ZOOM or g.vworld.fit.Parts.works(v, model).is_empty()):
 		return null
 	var at = null
 	var since: float = float(g.time) - float(s.get("fx_t", -99.0))
@@ -129,6 +130,7 @@ func war_parts(v, s: Dictionary, model: String, a: float):
 		at = ((s.fx_to as Vector2) - (s.p as Vector2)).angle()
 	var st: Dictionary = g.vworld.fit.parts.of_ship(v, model, int(s.id), a, at, since < 0.15, 1.0)
 	st.skin = g.fwounds.skin(s)
+	st.gone = lost
 	return st
 
 ## Voxel pass (called from the voxel layer).
@@ -164,14 +166,15 @@ func draw_voxel(v, wi: int):
 			v.put(g.fwounds.worn(s, str(cs[0])), s.p, sa, float(cs[1]), Color(0, 0, maxf(g.gheat.glow(s), clampf(float(s.get("hit_t", 0.0)), 0.0, 1.0)), 1), up)
 			var cd: Dictionary = FStyle.CREWS.get(crew(s), FStyle.fx(fac))
 			if not s.get("disabled", false):
-				g.vworld.crew_plumes(cd.plume, str(cs[0]), s.p, sa, 0.8, float(cs[1]))
+				g.vworld.crew_plumes(cd.plume, str(cs[0]), s.p, sa, 0.8, float(cs[1]), {"gone": g.fparts.gone(s)})
 				if cd.get("beacons", false):
 					beacons(v, s.p, sa, v.size_of(str(cs[0])).y * float(cs[1]))
 		elif nm != "" and g.vworld.has_method("draw_ship"):
 			var hitf: float = maxf(g.gheat.glow(s), clampf(float(s.get("hit_t", 0.0)), 0.0, 1.0))
-			g.vworld.draw_ship(v, fac, "turret" if str(s.cls) == "pdturret" else str(s.cls), s.p, sa, hitf, up, war_parts(v, s, nm, sa), g.fwounds.worn(s, nm))
+			var wp = war_parts(v, s, nm, sa)
+			g.vworld.draw_ship(v, fac, "turret" if str(s.cls) == "pdturret" else str(s.cls), s.p, sa, hitf, up, wp, g.fwounds.worn(s, nm))
 			if str(s.cls) != "pdturret" and (str(s.state) != "idle" or fac != "you"):
-				g.vworld.ship_plumes(fac, nm, s.p, sa, 0.8, g.vworld.fit.parts.foes.get(int(s.id)))
+				g.vworld.ship_plumes(fac, nm, s.p, sa, 0.8, wp if wp != null else g.vworld.fit.parts.foes.get(int(s.id)))
 		else:
 			var m := model(s)
 			if not v.has_sprite(str(m[0])):

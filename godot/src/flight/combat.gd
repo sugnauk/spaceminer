@@ -252,9 +252,12 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 		t.assaulted = true
 		g.law.report("police_assault" if t.get("police", false) else "assault", wi, t.p, {"victim": str(t.fac)})
 		g.kith.harmed(t, "assault")
-	if pilot_aim() != "":
+	var part := pilot_aim()
+	if part == "" and int(g.fparts.on.get("id", -1)) == int(t.id):
+		part = str(g.fparts.defs(t)[int(g.fparts.on.i)].k)       # the shot is on it (foe_parts.gd)
+	if part != "":
 		var g_k: float = g.bgoals.guard(t, true) if t.has("row") else 1.0
-		amt = aimed_hit(t, amt * g_k, pilot_aim()) / g_k
+		amt = aimed_hit(t, amt * g_k, part) / g_k
 	if g.get("abilities") != null:
 		amt *= g.abilities.paint_mult(t)      # Target Painter
 	amt *= g.gheat.hurt(t)                # guns too hot: caught venting
@@ -318,7 +321,8 @@ func aimed_hit(t: Dictionary, amt: float, k: String) -> float:
 	if not t.has("sub"):
 		t.sub = {"engines": 1.0, "weapons": 1.0, "shields": 1.0}
 	var was := esub(t, k)
-	t.sub[k] = maxf(0.0, was - through / maxf(1.0, hp_cap(t)) * AIM_WEAR)
+	var w := through / maxf(1.0, hp_cap(t)) * AIM_WEAR
+	t.sub[k] = g.fparts.wear(t, k, w) if g.fparts.has(t) else maxf(0.0, was - w)
 	if was > 0.0 and float(t.sub[k]) <= 0.0:
 		var nm := str(cls(str(t.cls)).name)
 		if k == "weapons":
@@ -326,7 +330,9 @@ func aimed_hit(t: Dictionary, amt: float, k: String) -> float:
 		elif k == "shields":
 			t.sh = 0.0
 			g.notify("%s shield emitter knocked out: no more shields" % nm, Color("#ffd27a"))
-	return amt - through * (1.0 - AIM_HULL)
+	amt += g.fparts.burst
+	g.fparts.burst = 0.0
+	return amt - through * (1.0 - AIM_HULL) if pilot_aim() != "" else amt       # not chosen: it costs you nothing
 
 func disable(t: Dictionary, why := ""):
 	if t.get("cmdr", false) and g.finale.holds(t):
