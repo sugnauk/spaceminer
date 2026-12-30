@@ -79,6 +79,14 @@ func ship():
 
 # What the home base answers in its own way (base_decor.gd):
 
+## More to put up than what you own as decor, over the list of it.
+func extras():
+	pass
+
+## Drawn onto a piece once it stands: a photo in its frame.
+func onto(_v, _e: Dictionary, _p: Vector2):
+	pass
+
 ## There is somewhere to decorate.
 func here() -> bool:
 	return ship() != null
@@ -147,6 +155,7 @@ func rebuild():
 		list.add_child(_wrap(g.controls.fill("Pick a piece with the d-pad and [A], move the cursor with {move}, {decor_place} places it. {decor_turn} turns it. {decor_place} on a placed piece moves it, {decor_remove} takes it back. {decor_done} to finish.")))
 	else:
 		list.add_child(_wrap(g.controls.fill("Pick a piece, click a tile to place it. {decor_turn} turns it. Click a placed piece to move it, {decor_remove} takes it back. Esc to finish.") if g != null and g.get("controls") != null else "Pick a piece, click a tile to place it. R turns it. Click a placed piece to move it, X takes it back. Esc to finish."))
+	extras()
 	var inv: Array = decor().inventory()
 	if inv.is_empty():
 		list.add_child(_wrap("You have nothing left to place. Buy plants and furniture at GREEN THUMB on Industrial Row, and each station's own special at HABITAT WORKS."))
@@ -447,6 +456,7 @@ func draw(v):
 			continue
 		if Decor.draw_entry(v, e, p, lift(p), room.t, Color(0, 0, 0, 1), 0.0, lit < 4):
 			lit += 1
+		onto(v, e, p)
 	if not active:
 		return
 	var k := held_key()
@@ -456,6 +466,7 @@ func draw(v):
 	var ge := {"key": k, "x": a.x, "y": a.y, "rot": rot}
 	var gp := Decor.centre(ge, tiles_of(ge))
 	Decor.draw_entry(v, ge, gp, lift(gp), room.t, Color(0, 0, 0, 1), 0.5, false)
+	onto(v, ge, gp)
 
 ## Tile outlines under the ghost (screen space).
 func _draw():

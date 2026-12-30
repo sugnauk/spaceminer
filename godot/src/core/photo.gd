@@ -690,7 +690,8 @@ func capture():
 	var img := grab()
 	capturing = false
 	_show_panel()
-	save_image(img)
+	if save_image(img) != "":
+		keep(cropped(img))
 
 ## The picture on screen now, or null where there is none (headless).
 func grab() -> Image:
@@ -705,13 +706,7 @@ func save_image(img: Image, dir := DIR, when := {}) -> String:
 	if img == null or img.is_empty():
 		_toast("Couldn't capture the screen", Color("#ff6b4a"))
 		return ""
-	var out := img
-	var aspect := float(FRAMES[frame][2])
-	if aspect > 0.0:
-		var r := frame_rect(Vector2(img.get_width(), img.get_height()), aspect)
-		var px := Rect2i(roundi(r.position.x * img.get_width()), roundi(r.position.y * img.get_height()),
-			maxi(1, roundi(r.size.x * img.get_width())), maxi(1, roundi(r.size.y * img.get_height())))
-		out = img.get_region(px)
+	var out := cropped(img)
 	var fname := file_name(when if not when.is_empty() else Time.get_datetime_dict_from_system())
 	if OS.has_feature("web"):
 		# user:// lives inside the browser's storage: hand the file over instead
@@ -732,6 +727,22 @@ func save_image(img: Image, dir := DIR, when := {}) -> String:
 	g.audio.play("tick", Vector2.ZERO)
 	_toast("Screenshot saved: " + ProjectSettings.globalize_path(path), Color("#8fe07a"))
 	return path
+
+## What the chosen frame leaves of the picture.
+func cropped(img: Image) -> Image:
+	var aspect := float(FRAMES[frame][2])
+	if aspect <= 0.0:
+		return img
+	var r := frame_rect(Vector2(img.get_width(), img.get_height()), aspect)
+	return img.get_region(Rect2i(roundi(r.position.x * img.get_width()), roundi(r.position.y * img.get_height()),
+		maxi(1, roundi(r.size.x * img.get_width())), maxi(1, roundi(r.size.y * img.get_height()))))
+
+## A small one goes in your album, to hang at your base (stations/pictures.gd).
+func keep(img: Image):
+	if g.pictures.add(img) >= 0:
+		_toast(toast_lbl.text + "\nIt is in your album too: hang it at your base with Decorate", Color("#8fe07a"))
+	else:
+		_toast(toast_lbl.text + "\nYour album is full of photos on your walls: take one down to keep more", Color("#ffb347"))
 
 func open_folder():
 	DirAccess.make_dir_recursive_absolute(DIR)

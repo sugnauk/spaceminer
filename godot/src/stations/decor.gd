@@ -131,6 +131,7 @@ static func _all() -> Dictionary:
 	out.merge(Keepsakes.rows())
 	out.merge(preload("res://src/stations/festivals.gd").rows())      # from a festival's stalls, and its thanks
 	out.merge(preload("res://src/broadside/cup.gd").rows())      # trophies
+	out.merge(preload("res://src/stations/pictures.gd").rows())      # the frames your photos hang in
 	out.merge(preload("res://src/galaxy/odd_rocks.gd").rows())      # what you broke out of a rock yourself
 	return out
 
@@ -193,6 +194,8 @@ func price(key: String) -> float:
 func buy_lock(key: String) -> String:
 	if not CATALOGUE.has(key):
 		return "Unknown item"
+	if str(CATALOGUE[key].cat) == "photo":
+		return "Hung with one of your own photos, never sold"
 	if str(CATALOGUE[key].cat) == "find":
 		return "Found inside big rocks, never sold"
 	if str(CATALOGUE[key].cat) == "cup":
@@ -307,6 +310,16 @@ func place(key: String, space: String, x: int, y: int, rot := 0, ok_tile: Callab
 	s.placed.append(e)
 	return int(e.id)
 
+## Hang one of your photos (pictures.gd) in the frame `key`. Its id, or -1.
+func hang(shot: int, key: String, space: String, x: int, y: int, ok_tile: Callable = Callable()) -> int:
+	if g.pictures.shot(shot).is_empty() or shot in g.pictures.hanging() or not fits(space, key, x, y, 0, -1, ok_tile):
+		return -1
+	var s := st()
+	var e := {"id": int(s.next), "key": key, "space": space, "x": x, "y": y, "rot": 0, "shot": shot}
+	s.next = int(s.next) + 1
+	s.placed.append(e)
+	return int(e.id)
+
 ## Move (and turn) a placed piece within its space, or into another one.
 func move(id: int, x: int, y: int, rot: int, ok_tile: Callable = Callable(), space := "") -> bool:
 	var e := entry(id)
@@ -337,7 +350,8 @@ func remove(id: int) -> bool:
 	var s := st()
 	for i in range(s.placed.size()):
 		if int(s.placed[i].id) == id:
-			grant(str(s.placed[i].key))
+			if not s.placed[i].has("shot"):          # a photo goes back to your album (pictures.gd)
+				grant(str(s.placed[i].key))
 			s.placed.remove_at(i)
 			return true
 	return false
@@ -359,7 +373,7 @@ static func centre(e: Dictionary, tile_fn: Callable) -> Vector2:
 	var k := str(e.key)
 	var f := footprint(k, int(e.rot))
 	if layer_of(k) == "wall":
-		return tile_fn.call(float(e.x) + 0.5, float(e.y) + 0.06)
+		return tile_fn.call(float(e.x) + f.x * 0.5, float(e.y) + 0.06)
 	return tile_fn.call(float(e.x) + f.x * 0.5, float(e.y) + f.y * 0.5)
 
 ## Solid blocker of a placed piece (Rect2(), size zero, for rugs and walls).

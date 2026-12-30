@@ -16,7 +16,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_no_overlap, test_regional_food, test_regional_goods, test_buying, test_in_a_fight, test_local_stims, test_local_throwables, test_station_specials, test_decorate_base]
+	return [test_no_overlap, test_regional_food, test_regional_goods, test_buying, test_in_a_fight, test_local_stims, test_local_throwables, test_station_specials, test_decorate_base, test_hang_photos]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -569,4 +569,79 @@ func test_decorate_base():
 	ok(ui.tidy() == 1 and d.owned("keep_kepler") == 1, "a piece whose room is gone is back in your inventory")
 	ui.leave()
 	d.st().inv = {}
+	g.exchange.step_out()
+
+## Your photos in frames on the base's walls (stations/pictures.gd).
+func test_hang_photos():
+	var pc = g.pictures
+	var d = g.decor
+	pc.st().shots = []
+	d.st().placed = []
+	d.st().inv = {}
+	# a noisy picture is the worst case for its size in the save
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var img := Image.create(1280, 720, false, Image.FORMAT_RGBA8)
+	for y in range(0, 720, 8):
+		for x in range(0, 1280, 8):
+			img.fill_rect(Rect2i(x, y, 8, 8), Color(rng.randf(), rng.randf(), rng.randf()))
+	var id: int = pc.add(img)
+	var s: Dictionary = pc.shot(id)
+	ok(id > 0 and str(s.shape) == "wide" and maxi(pc.texture(id).get_width(), pc.texture(id).get_height()) == pc.LONG, "a photo lands in your album, made small")
+	ok((s.pic as PackedByteArray).size() < 40000, "even a noisy one stays small (%d bytes)" % s.pic.size())
+	ok([2.2, 1.0, 0.8, 1.6].map(func(a): return pc.shape_for(a)) == ["pano", "square", "tall", "wide"], "each shape of photo has its frame")
+	for k in pc.rows():
+		var o: Dictionary = pc.rows()[k]
+		ok(ResourceLoader.exists("res://assets/voxel/%s.png" % o.model), "frame %s exists" % k)
+	ok(d.inventory().is_empty() and d.buy_lock("photo_oak_wide_l") != "", "frames are not something you own or buy")
+	# on a wall
+	var wi: int = g.base.base_wi()
+	g.travel(wi)
+	g.exchange._swap(g.exchange.BASE, {"wi": wi, "home": true, "label": "HOME BASE", "sub": ""})
+	var node = g.exchange.node
+	var ui = node.decor_ui
+	var r: Dictionary = node.first_room("quarters")
+	node.player.p = node.at(r, 5.0, 4.0)
+	ui.enter()
+	ui.pick_photo(id)
+	ui.hroom = int(r.id)
+	var spot := Vector2i(-1, -1)
+	for x in range(r.rect.size.x):
+		ui.hover = Vector2i(x, 0)
+		if spot.x < 0 and ui.ghost_fits():
+			spot = ui.hover
+	ok(spot.x >= 0, "the quarters have a wall for a large photo")
+	ui.hover = spot
+	ui.click()
+	ok(pc.hanging() == [id] and pc.loose().is_empty() and ui.sel_key == "", "a click hangs it")
+	var e: Dictionary = d.st().placed[0]
+	ok(not node.blocked(d.centre(e, ui.tiles_of(e)) + Vector2(0, 28), 4.0), "you can still stand before it")
+	ok(ui.tidy() == 0 and pc.near(ui, d.centre(e, ui.tiles_of(e)) + Vector2(0, 28)) == null, "it stays, and there is no prompt while you decorate")
+	ui.click()
+	ui.turn()
+	ok(ui.carry == int(e.id) and str(e.key) == "photo_brass_wide_l", "in your hand, R changes its frame")
+	ui.reframe(ui.look, false)
+	ui.put_back()
+	ok(str(e.key) == "photo_oak_wide_l" and int(e.x) == ui.anchor_for(e.key, 0).x, "putting it back undoes that")
+	ui.leave()
+	var n = pc.near(ui, d.centre(e, ui.tiles_of(e)) + Vector2(0, 28))
+	ok(n != null and str(n.kind) == "photo", "you can look at it")
+	# the album's room: the one on the wall is never dropped
+	var tiny := Image.create(64, 64, false, Image.FORMAT_RGB8)
+	for i in range(pc.MOST + 3):
+		pc.add(tiny)
+	ok((pc.st().shots as Array).size() == pc.MOST and not pc.shot(id).is_empty(), "a full album drops the oldest loose photo, not one on a wall")
+	# in the save, and so in a copy of it
+	var path := "user://test_pictures.save"
+	ok(g.saver.save(path), "photos save")
+	var back: Dictionary = g.saver.read(path)
+	ok(back.pictures.shots[0].pic == s.pic and int(back.decor.placed[0].shot) == id, "and come back byte for byte, on their wall")
+	for x in ["", ".bak1", ".bak2"]:
+		if FileAccess.file_exists(path + x):
+			DirAccess.remove_absolute(path + x)
+	var old := {"credits": 1.0}
+	g.stores.migrate(old, 15)
+	ok((old.pictures.shots as Array).is_empty(), "an older save starts with an empty album")
+	ok(d.remove(int(e.id)) and d.owned("photo_oak_wide_l") == 0 and pc.loose().size() == pc.MOST, "taken down, it is back in your album")
+	pc.st().shots = []
 	g.exchange.step_out()

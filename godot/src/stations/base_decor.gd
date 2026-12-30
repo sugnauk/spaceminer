@@ -6,13 +6,20 @@ extends "res://src/stations/decor_mode.gd"
 ##  * It stands on open floor: not in a doorway or the tile inside it, not on
 ##    anything the room has, nor where you stand to use something. Bays, the
 ##    cargo bay, the firing range and corridors stay clear (CLEAR).
+##  * Your photos (pictures.gd) hang here too: pick one under "Your photos", R
+##    changes its frame, and it goes back to your album when you take it down.
 ##  * tidy() runs when the base opens: a piece whose room is gone, or whose tile
 ##    has since been built on, goes back into your inventory.
 
 const CLEAR := ["corridor", "cargo", "range", "hangar_s", "hangar_m", "hangar_l", "hangar_xl", "ore"]
+const Pictures := preload("res://src/stations/pictures.gd")
 const USE_GAP := 0.75             # tiles kept free round where you use things
 
 var hroom := -1                  # the room under the cursor
+
+var shot := -1                   # the photo you picked, while sel_key is a frame
+var look := 0                    # its frame and size, kept for the next
+var large := true
 
 func prefix() -> String:
 	return "base:%d:" % int(g.home.site)
@@ -123,3 +130,120 @@ func tidy() -> int:
 	if not gone.is_empty():
 		_changed()
 	return gone.size()
+
+# ------------------------------------------------------------- your photos
+
+## The photo in your hand (picked, or taken off the wall to move), or -1.
+func in_hand() -> int:
+	if carry >= 0:
+		return int(decor().entry(carry).get("shot", -1))
+	return shot if Pictures.is_key(sel_key) else -1
+
+func _frame_key(id: int) -> String:
+	return Pictures.key(Pictures.LOOKS[look][0], str(g.pictures.shot(id).get("shape", "wide")), large)
+
+func pick_photo(id: int):
+	if carry >= 0:
+		put_back()
+	if shot == id and Pictures.is_key(sel_key):
+		sel_key = ""
+	else:
+		shot = id
+		sel_key = _frame_key(id)
+	rot = 0
+	rebuild()
+
+## Another frame, or the other size, for the photo in your hand.
+func reframe(next_look: int, big: bool):
+	look = posmod(next_look, Pictures.LOOKS.size())
+	large = big
+	var id := in_hand()
+	if carry >= 0 and id >= 0:
+		decor().entry(carry).key = _frame_key(id)
+	elif id >= 0:
+		sel_key = _frame_key(id)
+	_tick()
+	rebuild()
+
+func turn():
+	if in_hand() >= 0:
+		reframe(look + 1, large)
+	else:
+		super()
+
+func click():
+	var id := in_hand()
+	if carry < 0 and id >= 0:
+		var a := anchor_for(sel_key, 0)
+		if decor().hang(id, sel_key, space(), a.x, a.y, ok_tile) >= 0:
+			Air.pulse(room, tile_fn().call(hover.x + 0.5, hover.y + 0.5), Color(1.0, 0.82, 0.55), 80.0)
+			sel_key = ""
+			_changed()
+			_tick()
+			rebuild()
+		return
+	super()
+	id = in_hand()
+	if carry >= 0 and id >= 0:             # off the wall: its frame is the one R changes
+		var part := str(decor().entry(carry).key).split("_")
+		carry_from["key"] = str(decor().entry(carry).key)
+		large = part[3] == "l"
+		for i in range(Pictures.LOOKS.size()):
+			if Pictures.LOOKS[i][0] == part[1]:
+				look = i
+	if id >= 0 or carry < 0:
+		rebuild()
+
+func put_back():
+	if carry >= 0 and carry_from.has("key"):
+		decor().entry(carry).key = carry_from.key
+	super()
+
+func tile_fn() -> Callable:
+	return tiles_of({})
+
+func onto(v, e: Dictionary, p: Vector2):
+	var id := int(e.get("shot", in_hand() if Pictures.is_key(str(e.key)) else -1))
+	if id >= 0:
+		g.pictures.paint(v, {"key": e.key, "shot": id}, p, lift(p) + Decor.WALL_Z, p.y - T() * 0.4)
+
+func extras():
+	var loose: Array = g.pictures.loose()
+	var up: int = (g.pictures.st().shots as Array).size() - loose.size()
+	list.add_child(_lbl("YOUR PHOTOS", 9, Pictures.COL))
+	if in_hand() >= 0:
+		list.add_child(_wrap("Tap a wall to hang it." if g.touch else "Click a wall to hang it."))
+		_button("Frame: " + str(Pictures.LOOKS[look][1]), func(): reframe(look + 1, large))
+		_button("Size: " + ("large" if large else "small"), func(): reframe(look, not large))
+		if carry >= 0:
+			_button("Take it down", take_back)
+	if loose.is_empty() and up == 0:
+		list.add_child(_wrap("Take a picture in photo mode and it waits here, ready to hang."))
+		return
+	if not loose.is_empty():
+		var grid := GridContainer.new()
+		grid.columns = 3
+		list.add_child(grid)
+		for s in loose:
+			var b := Button.new()
+			b.icon = g.pictures.hung(int(s.id))
+			b.expand_icon = true
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.custom_minimum_size = Vector2(76, 56)
+			b.tooltip_text = g.pictures.caption(s)
+			if in_hand() >= 0 and (carry >= 0 or in_hand() != int(s.id)):
+				b.modulate = Color(1, 1, 1, 0.45)
+			b.pressed.connect(pick_photo.bind(int(s.id)))
+			grid.add_child(b)
+	list.add_child(_wrap("%d in your album, %d on your walls. There is room for %d in all; a new one replaces the oldest that isn't hanging." % [loose.size(), up, Pictures.MOST]))
+
+func _button(text: String, cb: Callable):
+	var b := Button.new()
+	b.text = text
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.pressed.connect(cb)
+	list.add_child(b)
+
+func _exit_tree():
+	if g != null and g.get("pictures") != null:
+		g.pictures.rest()
