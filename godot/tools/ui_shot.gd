@@ -199,6 +199,7 @@ func _process(_dt: float) -> bool:
 		bn.pick = pg.get_slice(":", 1)
 		bn.rebuild()
 	elif pg.begins_with("fac:"):
+		game.opening.st().all = true       # a new pilot's Wristlink has it locked
 		ui.dip_page(pg.trim_prefix("fac:"))
 		ui.open("factions")
 	elif pg == "market":

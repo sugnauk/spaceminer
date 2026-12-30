@@ -492,7 +492,7 @@ func _place(key: String) -> bool:
 			return g.ground.board()
 		"druglab":
 			var r := RandomNumberGenerator.new()
-			r.randomize()
+			r.seed = randi()       # the game's own dice, so a seeded test gets the same lab every time
 			var m: Dictionary = g.bmarket.offer(r, "hit_lab", true, {"lab": id})
 			g.ground.st().active = m
 			_travel(int(m.wi))
