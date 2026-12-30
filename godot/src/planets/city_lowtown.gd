@@ -24,15 +24,15 @@ extends RefCounted
 const Gen := preload("res://src/planets/surface_gen.gd")
 const Depth := preload("res://src/planets/city_depth.gd")
 const T := 24.0
-const W := 608
+const W := 944
 const H := 176
 const OUT := -1                      # outside the city's outline
 const LINE := 90.4                   # the train's row
 const BAND := Vector2i(86, 98)       # rows of the flat way it runs along, from and to
 const SINK := Vector2(108, 97)       # middle of the pool
-const DOCKS := Vector2(304, 88)
-const YARD := Vector2(500, 88)
-const AREAS := [{"d": "market", "r": Rect2i(18, 0, 180, 166)}, {"d": "port", "r": Rect2i(198, 0, 206, 166)}, {"d": "show", "r": Rect2i(408, 0, 184, 166)}]
+const DOCKS := Vector2(416, 88)
+const YARD := Vector2(836, 88)
+const AREAS := [{"d": "market", "r": Rect2i(18, 0, 180, 166)}, {"d": "port", "r": Rect2i(310, 0, 206, 166)}, {"d": "food", "r": Rect2i(516, 0, 224, 166)}, {"d": "show", "r": Rect2i(744, 0, 184, 166)}]
 
 # ------------------------------------------------------------------ the Sink
 
@@ -43,8 +43,8 @@ const POOL := 20.0
 const RINGS := [[34.0, 0.0, 180.0], [47.0, 11.0, 169.0], [59.0, 24.0, 156.0], [71.0, 36.0, 144.0], [84.0, 48.0, 132.0]]
 ## The shops of each ring: [zone, tiles east of the middle].
 const SHOPS := [
-	[["grill", -31], ["noodles", -14], ["cafe", 14], ["bar", 31]],
-	[["food2", -41], ["rations", -21], ["pharmacy", 10], ["decor", 41]],
+	[["rations", -31], ["pharmacy", 31]],
+	[["food2", -41], ["decor", 41]],
 	[["haulers", -44], ["bots", -13], ["modules", 4], ["law", 44]],
 	[["armour", -36], ["guns", -8], ["barber", 36]],
 	[["threads", -13], ["helmets", 13]]]
@@ -62,42 +62,70 @@ const PADS := [[-73, -22], [-60, -42], [-38, -56], [-12, -60], [14, -60], [39, -
 const COUNTERS := [["sf_contracts", "Contract board", "vx_int_mission_board", Vector2(60, 10), -42, -21], ["sf_med", "Med bay", "vx_int_med_station", Vector2(26, 12), -24, -29],
 	["sf_trade", "Ore & salvage buyer", "vx_int_terminal", Vector2(14, 12), 16, -29], ["sf_fab", "Fabricator", "vx_int_craft_bench", Vector2(26, 14), 34, -21],
 	["sf_galley", "Galley", "vx_int_galley", Vector2(30, 14), -39, 14], ["sf_outfit", "Outfitter", "vx_int_kiosk_brand", Vector2(14, 12), 31, 14]]
-const ENDS := [221, 387]
+## Freight sheds and dockers' houses between the round deck and the pads: x, y, w, h from the centre.
+const SHEDS := [[-56, -34, 17, 8], [-27, -48, 18, 8], [3, -48, 20, 8], [34, -46, 13, 8], [-54, 28, 15, 9], [-27, 44, 17, 6], [6, 45, 18, 6], [34, 36, 14, 10], [-94, -8, 10, 6], [72, -10, 18, 7], [74, 10, 16, 8]]
+const ENDS := [333, 499]
 const GANGWAYS := [[-33, 5], [-4, 8], [28, 5]]     # stairs up to the north pads and down to the south ones
 
 # ----------------------------------------------------------- the Breaker Yard
 
-const WALL := [Vector2(422, 74), Vector2(444, 42), Vector2(474, 25), Vector2(512, 18), Vector2(548, 27), Vector2(576, 48), Vector2(588, 88), Vector2(576, 118), Vector2(548, 141), Vector2(512, 152), Vector2(474, 144), Vector2(444, 130), Vector2(416, 104)]
-const LEDGE := [Vector2(422, 74), Vector2(444, 42), Vector2(474, 25), Vector2(512, 18), Vector2(548, 27), Vector2(576, 48), Vector2(582, 64), Vector2(566, 66), Vector2(550, 52), Vector2(530, 44), Vector2(510, 38), Vector2(490, 41), Vector2(470, 50), Vector2(452, 63), Vector2(434, 78)]
-const LOW := [Vector2(400, 128), Vector2(446, 122), Vector2(476, 128), Vector2(506, 124), Vector2(534, 130), Vector2(560, 120), Vector2(600, 114), Vector2(600, 176), Vector2(400, 176)]
-const SELLERS := [["outfit", 440, 54], ["outfit2", 457, 42], ["paint", 475, 33], ["systems", 497, 25], ["ordnance", 517, 25], ["gear", 537, 31], ["fleet", 556, 43]]
-const HERO := Vector2(504, 68)
+const WALL := [Vector2(758, 74), Vector2(780, 42), Vector2(810, 25), Vector2(848, 18), Vector2(884, 27), Vector2(912, 48), Vector2(924, 88), Vector2(912, 118), Vector2(884, 141), Vector2(848, 152), Vector2(810, 144), Vector2(780, 130), Vector2(752, 104)]
+const LEDGE := [Vector2(758, 74), Vector2(780, 42), Vector2(810, 25), Vector2(848, 18), Vector2(884, 27), Vector2(912, 48), Vector2(918, 64), Vector2(902, 66), Vector2(886, 52), Vector2(866, 44), Vector2(846, 38), Vector2(826, 41), Vector2(806, 50), Vector2(788, 63), Vector2(770, 78)]
+const LOW := [Vector2(736, 128), Vector2(782, 122), Vector2(812, 128), Vector2(842, 124), Vector2(870, 130), Vector2(896, 120), Vector2(936, 114), Vector2(936, 176), Vector2(736, 176)]
+const SELLERS := [["outfit", 776, 54], ["outfit2", 793, 42], ["paint", 811, 33], ["systems", 833, 25], ["ordnance", 853, 25], ["gear", 873, 31], ["fleet", 892, 43]]
+const HERO := Vector2(840, 68)
 ## Where the other hulls stand, set down as the breakers left them.
-const HULLS := [[452, 78], [466, 64], [481, 78], [527, 78], [538, 60], [552, 74], [570, 80],
-	[438, 108], [456, 113], [476, 108], [530, 108], [550, 112], [568, 104], [468, 136], [492, 140], [536, 138]]
+const HULLS := [[788, 78], [802, 64], [817, 78], [863, 78], [874, 60], [888, 74], [906, 80],
+	[774, 108], [792, 113], [812, 108], [866, 108], [886, 112], [904, 104], [804, 136], [828, 140], [872, 138]]
 ## What is being broken up between them: [model, solid (world units), x, y, scale].
-const BREAKING := [["vx_ld_wreck_0", Vector2(270, 130), 484, 56, 1.0], ["vx_ld_wreck_1", Vector2(270, 130), 526, 51, 1.0], ["vx_ld_wreck_2", Vector2(270, 130), 503, 112, 1.0], ["vx_ld_wreck_1", Vector2(270, 130), 514, 141, 1.0],
-	["vx_ld_hook", Vector2(60, 40), 495, 54, 1.15], ["vx_ld_hook", Vector2(60, 40), 515, 109, 1.15], ["vx_ld_hook", Vector2(60, 40), 503, 137, 1.15],
-	["vx_ld_torch", Vector2(70, 40), 474, 58, 1.0], ["vx_ld_torch", Vector2(70, 40), 492, 113, 1.0], ["vx_dw_bow", Vector2(110, 230), 455, 104, 1.0],
-	["vx_dw_engine", Vector2(80, 70), 519, 63, 1.0], ["vx_dw_engine", Vector2(80, 70), 488, 65, 1.0], ["vx_dw_reactor_off", Vector2(96, 74), 545, 121, 1.0], ["vx_dw_engine", Vector2(80, 70), 466, 118, 1.0],
-	["vx_ld_plates_0", Vector2(130, 40), 541, 74, 1.0], ["vx_ld_sorted", Vector2(100, 28), 461, 84, 1.0], ["vx_dw_gun", Vector2(100, 50), 565, 88, 1.0], ["vx_ld_plates_1", Vector2(130, 40), 480, 119, 1.0],
-	["vx_ld_hung", Vector2(170, 60), 494, 103, 1.0], ["vx_dw_reactor_off", Vector2(96, 74), 474, 54, 1.0], ["vx_dw_gun", Vector2(100, 50), 510, 48, 1.0], ["vx_ld_plates_0", Vector2(130, 40), 498, 47, 1.0], ["vx_dw_engine", Vector2(80, 70), 558, 64, 1.0],
-	["vx_ld_sorted", Vector2(100, 28), 482, 88, 1.0], ["vx_ld_plates_0", Vector2(130, 40), 478, 137, 1.0]]
-const FLOODS := [[472, 70], [490, 78], [519, 79], [534, 66], [545, 82], [446, 104], [466, 104], [488, 108], [520, 106], [541, 107], [560, 108], [480, 131], [526, 134], [546, 133], [515, 47], [487, 47]]
+const BREAKING := [["vx_ld_wreck_0", Vector2(270, 130), 820, 56, 1.0], ["vx_ld_wreck_1", Vector2(270, 130), 862, 51, 1.0], ["vx_ld_wreck_2", Vector2(270, 130), 839, 112, 1.0], ["vx_ld_wreck_1", Vector2(270, 130), 850, 141, 1.0],
+	["vx_ld_hook", Vector2(60, 40), 831, 54, 1.15], ["vx_ld_hook", Vector2(60, 40), 851, 109, 1.15], ["vx_ld_hook", Vector2(60, 40), 839, 137, 1.15],
+	["vx_ld_torch", Vector2(70, 40), 810, 58, 1.0], ["vx_ld_torch", Vector2(70, 40), 828, 113, 1.0], ["vx_dw_bow", Vector2(110, 230), 791, 104, 1.0],
+	["vx_dw_engine", Vector2(80, 70), 855, 63, 1.0], ["vx_dw_engine", Vector2(80, 70), 824, 65, 1.0], ["vx_dw_reactor_off", Vector2(96, 74), 881, 121, 1.0], ["vx_dw_engine", Vector2(80, 70), 802, 118, 1.0],
+	["vx_ld_plates_0", Vector2(130, 40), 877, 74, 1.0], ["vx_ld_sorted", Vector2(100, 28), 797, 84, 1.0], ["vx_dw_gun", Vector2(100, 50), 901, 88, 1.0], ["vx_ld_plates_1", Vector2(130, 40), 816, 119, 1.0],
+	["vx_ld_hung", Vector2(170, 60), 830, 103, 1.0], ["vx_dw_reactor_off", Vector2(96, 74), 810, 54, 1.0], ["vx_dw_gun", Vector2(100, 50), 846, 48, 1.0], ["vx_ld_plates_0", Vector2(130, 40), 834, 47, 1.0], ["vx_dw_engine", Vector2(80, 70), 894, 64, 1.0],
+	["vx_ld_sorted", Vector2(100, 28), 818, 88, 1.0], ["vx_ld_plates_0", Vector2(130, 40), 814, 137, 1.0]]
+const FLOODS := [[808, 70], [826, 78], [855, 79], [870, 66], [881, 82], [782, 104], [802, 104], [824, 108], [856, 106], [877, 107], [896, 108], [816, 131], [862, 134], [882, 133], [851, 47], [823, 47]]
 ## Worn ways across the yard, from the stop to the stairs and the low end.
-const WAYS := [[Vector2(500, 98), Vector2(515, 82), Vector2(526, 62), Vector2(525, 44)], [Vector2(500, 86), Vector2(486, 70), Vector2(474, 62), Vector2(462, 60)], [Vector2(508, 97), Vector2(518, 112), Vector2(508, 128), Vector2(504, 146)],
-	[Vector2(515, 84), Vector2(546, 82), Vector2(560, 66)], [Vector2(496, 98), Vector2(480, 104), Vector2(458, 124), Vector2(470, 142)], [Vector2(518, 112), Vector2(540, 116), Vector2(549, 132)]]
-const STEPS := [[461, 5], [487, 5], [525, 5], [558, 5], [456, 5], [508, 7], [548, 5]]      # four off the ledge, three to the low end
+const WAYS := [[Vector2(836, 98), Vector2(851, 82), Vector2(862, 62), Vector2(861, 44)], [Vector2(836, 86), Vector2(822, 70), Vector2(810, 62), Vector2(798, 60)], [Vector2(844, 97), Vector2(854, 112), Vector2(844, 128), Vector2(840, 146)],
+	[Vector2(851, 84), Vector2(882, 82), Vector2(896, 66)], [Vector2(832, 98), Vector2(816, 104), Vector2(794, 124), Vector2(806, 142)], [Vector2(854, 112), Vector2(876, 116), Vector2(885, 132)]]
+const STEPS := [[797, 5], [823, 5], [861, 5], [894, 5], [792, 5], [844, 7], [884, 5]]      # four off the ledge, three to the low end
+
+# ------------------------------------------------- the Lungs (Sink to docks)
+
+## The city's air works: two courts like a pair of lungs either side of the
+## Windpipe, the stairs up from the train line; below it the Stacks, rows of
+## houses with back lanes between them.
+const LUNGS := 254.0
+const LOBES := [[Vector2(231, 53), Vector2(17, 25)], [Vector2(277, 53), Vector2(17, 25)]]
+const WINDPIPE := [Vector2(254, 86), Vector2(254, 20)]
+const BRONCHI := [[Vector2(254, 34), Vector2(231, 42)], [Vector2(254, 34), Vector2(277, 42)], [Vector2(231, 62), Vector2(277, 62)], [Vector2(280, 62), Vector2(303, 62), Vector2(303, 82), Vector2(324, 82)]]
+const HIGH_WAY := [Vector2(164, 73), Vector2(182, 66), Vector2(198, 68), Vector2(218, 60)]          # from the Sink's third ring
+const STACKS := [[Vector2(222, 98), Vector2(222, 114), Vector2(230, 128), Vector2(226, 146), Vector2(240, 154), Vector2(262, 150), Vector2(276, 154), Vector2(290, 142), Vector2(286, 126), Vector2(292, 112), Vector2(286, 98)], [Vector2(254, 98), Vector2(254, 112), Vector2(248, 124), Vector2(256, 138), Vector2(262, 150)], [Vector2(222, 112), Vector2(254, 109), Vector2(292, 112)], [Vector2(228, 139), Vector2(256, 138), Vector2(289, 141)]]
+
+# --------------------------------------------- the Bends (docks to the yard)
+
+## The food street: one street bent like the pipe under a sink, five bends in
+## all, over the train line and back. The Kettle stands in the middle one.
+const BENDS := 628.0
+const RUNS := [523, 565, 607, 649, 691, 733]          # columns of its straight parts
+const TURN := 21.0
+const TURNS := [48.0, 122.0, 40.0, 132.0, 44.0]      # the row each bend turns round, north and south of the line in turn
+const PIPE := 11.0                   # how wide the street is
+const COURTS := [[Vector2(544, 37), Vector2(17, 11)], [Vector2(628, 36), Vector2(20, 19)], [Vector2(712, 33), Vector2(17, 11)], [Vector2(586, 134), Vector2(17, 11)], [Vector2(670, 143), Vector2(17, 13)]]
+## The places to eat: [zone, west side, level, from row].
+const FOOD := [["cafe", 540, 4, 15], ["noodles", 612, 4, 15], ["bar", 636, 4, 15], ["grill", 708, 4, 15]]
+const ALLEYS := [[Vector2(544, 42), Vector2(544, 86)], [Vector2(628, 50), Vector2(628, 86)], [Vector2(712, 40), Vector2(712, 86)], [Vector2(586, 98), Vector2(586, 126)], [Vector2(670, 98), Vector2(670, 132)], [Vector2(565, 62), Vector2(607, 62)], [Vector2(649, 62), Vector2(691, 62)]]
 
 # ------------------------------------------------------------------ the lanes
 
 const LANE := 5.0
-const CUT := [Vector2(132, 112), Vector2(146, 121), Vector2(148, 136), Vector2(164, 141), Vector2(178, 132), Vector2(190, 135), Vector2(203, 125), Vector2(214, 126), Vector2(226, 118)]
+const CUT := [Vector2(132, 112), Vector2(146, 121), Vector2(148, 136), Vector2(164, 141), Vector2(178, 132), Vector2(190, 135), Vector2(206, 124), Vector2(238, 128), Vector2(262, 122), Vector2(290, 130), Vector2(310, 122), Vector2(338, 118)]
 const DRAIN := [Vector2(108, 118), Vector2(106, 136), Vector2(122, 146), Vector2(148, 140)]          # the back ways round the pit's south side
 const GUTTER := [Vector2(78, 112), Vector2(64, 119), Vector2(60, 131), Vector2(74, 142), Vector2(92, 140), Vector2(106, 137)]
 ## Where somebody might lie low, for the street jobs: far ends with two ways to the Sink.
-const BACK_ENDS := [Vector2(226, 120), Vector2(236, 124), Vector2(250, 128), Vector2(272, 142), Vector2(304, 138), Vector2(66, 34), Vector2(150, 34), Vector2(108, 20)]
-const WALK := [Vector2(384, 122), Vector2(396, 128), Vector2(410, 124), Vector2(422, 132), Vector2(438, 126)]
+const BACK_ENDS := [Vector2(338, 120), Vector2(348, 124), Vector2(362, 128), Vector2(384, 142), Vector2(416, 138), Vector2(66, 34), Vector2(150, 34), Vector2(108, 20)]
+const WALK := [Vector2(496, 122), Vector2(508, 128), Vector2(523, 122), Vector2(548, 116), Vector2(586, 122), Vector2(628, 112), Vector2(670, 122), Vector2(708, 116), Vector2(733, 124), Vector2(746, 124), Vector2(758, 132), Vector2(774, 126)]
 
 static func City():
 	return load("res://src/planets/city_gen.gd")
@@ -108,13 +136,16 @@ static func Form():
 ## The city's outline: three bowls and the necks between them.
 static func outline() -> Array:
 	var out: Array = []
-	for e in [[Vector2(108, 86), Vector2(96, 80)], [Vector2(304, 87), Vector2(108, 80)], [Vector2(500, 86), Vector2(98, 80)]]:
+	for e in [[Vector2(108, 86), Vector2(96, 80)], [Vector2(LUNGS, 86), Vector2(62, 78)], [Vector2(416, 87), Vector2(108, 80)], [Vector2(836, 86), Vector2(98, 80)]]:
 		var p := PackedVector2Array()
 		for i in range(72):
 			p.append(e[0] + Vector2.from_angle(TAU * i / 72.0) * e[1])
 		out.append(p)
-	out.append(PackedVector2Array([Vector2(170, 74), Vector2(230, 74), Vector2(230, 146), Vector2(196, 150), Vector2(150, 156)]))
-	out.append(PackedVector2Array([Vector2(380, 74), Vector2(434, 74), Vector2(434, 146), Vector2(380, 146)]))
+	out.append(PackedVector2Array([Vector2(170, 74), Vector2(342, 74), Vector2(342, 146), Vector2(340, 158), Vector2(300, 160), Vector2(206, 160), Vector2(150, 162)]))
+	out.append(PackedVector2Array([Vector2(160, 26), Vector2(214, 26), Vector2(214, 90), Vector2(160, 90)]))
+	out.append(PackedVector2Array([Vector2(294, 30), Vector2(346, 30), Vector2(346, 90), Vector2(294, 90)]))
+	out.append(PackedVector2Array([Vector2(484, 34), Vector2(512, 28), Vector2(530, 14), Vector2(558, 14), Vector2(586, 28), Vector2(604, 7), Vector2(652, 7), Vector2(670, 28), Vector2(698, 11), Vector2(726, 11), Vector2(744, 28), Vector2(782, 32),
+		Vector2(782, 156), Vector2(724, 156), Vector2(700, 165), Vector2(644, 165), Vector2(628, 148), Vector2(612, 156), Vector2(558, 156), Vector2(540, 156), Vector2(484, 156)]))
 	return out
 
 # ================================================================= the ground
@@ -159,16 +190,22 @@ static func ground() -> Dictionary:
 					open[i] = int(a >= float(RINGS[l][1]) and a <= float(RINGS[l][2]))
 				elif y >= BAND.y and r < 32.0:
 					open[i] = 1
-			elif x < 404:
+			elif x < 310:                   # the Lungs and the Stacks
+				lv[i] = 1 if band else ((3 if y < 79 else 2) if y < BAND.x else 0)
+				open[i] = int(band or LOBES.any(func(o): return ((p - o[0]) / o[1]).length_squared() < 1.0))
+			elif x < 516:
 				var q := p - DOCKS
 				var hub := (q / HUB).length_squared() < 1.0
 				lv[i] = 1 if band or hub else (2 if y < BAND.x else 0)
-				open[i] = int(band or (q / APRON).length_squared() < 1.0)
+				open[i] = int(band or ((q / APRON).length_squared() < 1.0 and not SHEDS.any(func(b): return Rect2(b[0], b[1], b[2], b[3]).has_point(q))))
 				if hub and not band:             # the deck is laid in rings round the stop
 					var k := (q / HUB).length()
 					surf[i] = Gen.SURF_CHANNEL if absf(k - 0.62) < 0.014 or absf(k - 0.965) < 0.012 else (Gen.SURF_PLAZA if k < 0.62 else Gen.SURF_GROUND)
 				elif not band and open[i] == 1 and absf((q / APRON).length() - 0.955) < 0.007:
 					surf[i] = Gen.SURF_CHANNEL
+			elif x < 740:                   # the Bends
+				lv[i] = 1 if band else ((4 if y < 46 else (3 if y < 60 else 2)) if y < BAND.x else 0)
+				open[i] = int(band or _in_bends(p))
 			else:
 				lv[i] = 1 if band else (3 if ledge[i] == 1 or (wall[i] == 0 and y < 76) else (0 if low[i] == 1 else 1))
 				open[i] = int(band or wall[i] == 1)
@@ -187,6 +224,9 @@ static func ground() -> Dictionary:
 	G.open = open
 	_lane(G, DRAIN, -1)
 	_lane(G, GUTTER, -1)
+	for w in BRONCHI + STACKS + ALLEYS + [WINDPIPE]:
+		_lane(G, w, -1)
+	_lane(G, HIGH_WAY, 3)
 	_lane(G, CUT, -1)
 	_lane(G, WALK, 0)
 	for w in WAYS:
@@ -203,10 +243,40 @@ static func ground() -> Dictionary:
 		_flight(G, x, 5, 0, BAND.y, 110)
 	for k in range(STEPS.size()):
 		_flight(G, int(STEPS[k][0]), int(STEPS[k][1]), 1 if k < 4 else 0, 30 if k < 4 else BAND.y, BAND.x if k < 4 else 145)
+	for f in [[254, 7, 2, 66, 82], [254, 7, 1, 80, 90], [303, 5, 2, 66, 82]]:   # the Windpipe, and the way on to the docks
+		_flight(G, f[0], f[1], f[2], f[3], f[4])
+	for x in [222, 254, 286]:                          # and down into the Stacks
+		_flight(G, x, 5, 0, BAND.y, 106)
+	for x in RUNS:                                     # the Bends climb and fall with every run
+		_flight(G, x, 9, 3, 40, 52)
+		_flight(G, x, 9, 2, 54, 66)
+		_flight(G, x, 9, 1, 78, 90)
+		_flight(G, x, 9, 0, BAND.y, 106)
+	for x in [544, 628, 712]:                          # the alleys inside them
+		_flight(G, x, 7 if x == 628 else 5, 3, 40, 52)
+		_flight(G, x, 5, 2, 54, 66)
+		_flight(G, x, 5, 1, 78, 90)
+	for x in [586, 670]:
+		_flight(G, x, 5, 0, BAND.y, 106)
 	_flight(G, 146, 5, 0, 118, 140)                   # down into Smugglers' Cut
 	_flight(G, 104, 5, 0, 118, 140)
 	_flight(G, 60, 5, 0, 118, 140)
 	return G
+
+## The street of the Bends: straight runs, half circles joining them, a court in
+## every bend.
+static func _in_bends(p: Vector2) -> bool:
+	for x in RUNS:
+		if absf(p.x - x) < PIPE * 0.5 and p.y > 48.0 and p.y < 126.0:
+			return true
+	for k in range(5):
+		var c := Vector2(RUNS[k] + TURN, TURNS[k])
+		var beyond := c.y - p.y if k % 2 == 0 else p.y - c.y
+		if beyond >= 0.0 and absf(p.distance_to(c) - TURN) < PIPE * 0.5:
+			return true
+		if beyond < 0.0 and beyond > -14.0 and absf(absf(p.x - c.x) - TURN) < PIPE * 0.5 and absf(p.y - 92.0) > 28.0:
+			return true
+	return COURTS.any(func(o): return ((p - o[0]) / o[1]).length_squared() < 1.0)
 
 static func _mask(polys: Array) -> PackedByteArray:
 	return Form().mask({"shape": "own", "outline": polys.map(func(p): return PackedVector2Array(p))}, W)
