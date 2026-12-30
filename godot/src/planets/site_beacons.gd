@@ -259,16 +259,62 @@ const CAM_WIDE := 0.24       # and opens no wider than this
 var cam_was := -1.0          # your own zoom, given back on arrival
 var cam_set := -1.0
 
-## A click near a site means the site: the waypoint snaps to it.
-func snap(p: Vector2) -> Vector2:
-	if g.S.is_empty() or g.landing.landed():
+## Where a site's mark is drawn: over its spot in play, and down on the globe
+## itself as the view tilts into orbit.
+func mark(key: String) -> Vector2:
+	return spot(key).lerp(foot(key), clampf(g.tilt * 1.6, 0.0, 1.0))
+
+## Where to draw a point you are heading for: a site's spot is drawn at its mark.
+func shown(p: Vector2) -> Vector2:
+	if g.tilt < TILTED or g.S.is_empty() or g.landing.landed():
 		return p
 	for b in g.landing.bodies(int(g.S.current)):
 		for s in g.landing.sites_on(b.key):
-			var k := str(s.key)
-			if known(s) and minf(p.distance_to(spot(k)), p.distance_to(foot(k))) < (110.0 if b.kind == "moon" else R):
-				return spot(k)
+			if spot(str(s.key)).distance_to(p) < 2.0:
+				return mark(str(s.key))
 	return p
+
+const TILTED := 0.02         # past this the marks leave their spots for the globe
+const PICK_PX := 30.0        # a click this close to a mark on screen means it
+var plates := {}             # site key -> its name plate, in screen pixels from the world's origin
+
+## The site you clicked on the flight view ("" for none): its name plate, or
+## else the nearest mark within a finger's width of the click. `p` is in the
+## flight plane; `seen` false for clicks on a map, which shows spots, not marks.
+func picked(p: Vector2, seen := true) -> String:
+	if g.S.is_empty() or g.landing.landed():
+		return ""
+	var px := Vector2(g.zoom, g.zoom * g.tilt_sy())
+	var tilted: bool = seen and g.tilt >= TILTED
+	var best := ""
+	var bd := INF
+	for b in g.landing.bodies(int(g.S.current)):
+		var r: float = 110.0 if b.kind == "moon" else R
+		for s in g.landing.sites_on(b.key):
+			var k := str(s.key)
+			if not known(s):
+				continue
+			if seen and plates.has(k) and (plates[k] as Rect2).has_point(p * px):
+				return k
+			# the spots are invisible from orbit, so only what is drawn counts
+			var d: float
+			if tilted:
+				d = ((p - mark(k)) * px).length()
+				if d >= PICK_PX:
+					continue
+			else:
+				d = minf(p.distance_to(spot(k)), p.distance_to(foot(k)))
+				if d >= r:
+					continue
+			if d < bd:
+				bd = d
+				best = k
+	return best
+
+## A click near a site means the site: the waypoint snaps to it.
+func snap(p: Vector2, seen := false) -> Vector2:
+	var k := picked(p, seen)
+	return spot(k) if k != "" else p
 
 ## While the autopilot flies you to a site the view opens to hold both you
 ## and it, and closes in as you arrive. Zooming yourself takes it over.
@@ -345,6 +391,7 @@ func draw_fx(fx: Node2D):
 ## to read over cloud).
 func draw_names(ci: Node2D):
 	var used: Array = []
+	plates = {}
 	for it in _shown():
 		_name(ci, it[2], int(it[0]) < 3, it[4], float(it[1]), it[3], maxf(g.zoom, 0.02), used)
 
@@ -368,10 +415,8 @@ func _shown() -> Array:
 
 func _beacon(fx: Node2D, s: Dictionary, pri: int, d: float, moon: bool, z: float, job: bool):
 	var key := str(s.key)
-	var top := spot(key)
+	var top := mark(key)      # from orbit the globe is a globe again: it sits on it
 	var base := foot(key)
-	# from orbit the globe is a globe again: the mark sits on it
-	top = top.lerp(base, clampf(g.tilt * 1.6, 0.0, 1.0))
 	if not g.drawer.visible(top, 500.0) and not g.drawer.visible(base, 500.0):
 		return
 	var col: Color = MISSION if job else COLS.get(str(s.kind), Color("#7fd3ff"))
@@ -406,7 +451,7 @@ func _beacon(fx: Node2D, s: Dictionary, pri: int, d: float, moon: bool, z: float
 func _name(fx: Node2D, s: Dictionary, hot: bool, job: bool, d: float, moon: bool, z: float, used: Array):
 	var r: float = 110.0 if moon else R
 	var px := 1.0 / z
-	var top := spot(str(s.key)).lerp(foot(str(s.key)), clampf(g.tilt * 1.6, 0.0, 1.0))
+	var top := mark(str(s.key))
 	if not g.drawer.visible(top, 500.0):
 		return
 	var col: Color = MISSION if job else COLS.get(str(s.kind), Color("#7fd3ff"))
@@ -437,6 +482,7 @@ func _name(fx: Node2D, s: Dictionary, hot: bool, job: bool, d: float, moon: bool
 		if not hit:
 			break
 	used.append(rc)
+	plates[str(s.key)] = rc
 	fx.draw_set_transform(Vector2(rc.position.x / z, rc.position.y / (z * sy)), 0.0, Vector2(px, px / sy))
 	var a := 1.0 if hot else 0.75
 	fx.draw_rect(Rect2(0, 0, w, 34), Color(0.02, 0.035, 0.06, 0.78))

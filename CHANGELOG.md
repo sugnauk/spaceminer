@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.417.2 (2026-12-30)
+
+- Zoomed out over a planet, clicking or tapping a place on the globe or its name now sets your course there, and the waypoint is drawn on the spot you picked.
+
 ## v0.417.1 (2026-12-30)
 
 - Vharr work in Kethmaw's two yards now, day and night. Workers carry loads to the growth vats and the broods, and tenders look after them. They stop to look at you when you come close.
