@@ -184,6 +184,8 @@ func _advance():
 		"swap":
 			good = _swap(path)
 			if good:
+				if g.page_saver != null:
+					g.page_saver.keep(path)
 				job = {}
 				failed = false
 				told = false
@@ -444,6 +446,51 @@ func copy_file(from: String, to: String) -> bool:
 	_remove(to)
 	return false
 
+## Why this file can't be played here, "" when it can.
+func look(path: String) -> String:
+	var s := read(path)
+	if s.is_empty():
+		return "This file isn't a save of this game, or it is damaged."
+	if int(s.get("version", 0)) > VERSION:
+		return "This save is from a newer version of the game. Update the game first."
+	if int(s.get("version", 0)) < ATLAS_VERSION:
+		return "This save is from the old galaxy and can't be played any more."
+	return ""
+
+## One line on a save that read() returned: ship, credits, time played, when.
+func about(s: Dictionary) -> String:
+	if s.is_empty():
+		return ""
+	var id := int(s.get("hull_id", 0))
+	var t := int(s.get("play_time", 0))
+	var bias := int(Time.get_time_zone_from_system().bias) * 60
+	return "%s  •  ₢%s  •  %dh %02dm played  •  saved %s" % [str(g.db.data.HULLS[id].name) if id >= 0 and id < g.db.data.HULLS.size() else "Unknown ship",
+		g.fmt(float(s.get("credits", 0.0))), t / 3600, t / 60 % 60,
+		Time.get_datetime_string_from_unix_time(int(s.get("time_saved", 0.0)) + bias, true).left(16)]
+
+## Put the save in `from` in the place of `path`, whose file is backed up first
+## as start_fresh() does. Returns the backup ("" if there was nothing to back
+## up), or "-" when something failed and `path` is as it was.
+func put_in(from: String, path: String) -> String:
+	if look(from) != "":
+		return "-"
+	# first: the backup may be the fourth, and `from` the oldest that goes for it
+	if not copy_file(from, path + ".tmp"):
+		return "-"
+	var mine := backup_current(path)
+	if (mine == "" and FileAccess.file_exists(path)) or not _swap(path):
+		_remove(path + ".tmp")
+		return "-"
+	return mine
+
+## The game you had before the last Start fresh or loaded copy, "" if none.
+func newest_fresh(path := here()) -> String:
+	var found := ""
+	for f in DirAccess.get_files_at(path.get_base_dir()):
+		if f.begins_with(path.get_file().get_basename() + ".fresh-") and f.ends_with(".save") and f > found:
+			found = f
+	return "" if found == "" else path.get_base_dir().path_join(found)
+
 ## Start fresh (menu): the current save is copied aside as
 ## beltbreaker.fresh-<date>-<time>.save (kept, never rotated away), then the
 ## game resets as a brand new one. If the backup can't be made nothing is
@@ -476,13 +523,14 @@ func back_up_first(path := here()) -> bool:
 		return true
 	return saved and backup_current(path) != ""
 
-## False when the backup failed: the game goes on as it was.
-func start_fresh() -> bool:
+## False when the backup failed: the game goes on as it was. In a browser the
+## backup has to arrive there first; bad() is called if it doesn't.
+func start_fresh(bad: Callable) -> bool:
 	if not back_up_first():
 		return false
-	if OS.has_feature("web"):
-		# give the browser's file store a moment to take the backup first
-		g.get_tree().create_timer(1.0).timeout.connect(g.reset_progress)
+	var mine := newest_fresh()
+	if g.page_saver != null and mine != "":
+		g.page_saver.keep(mine, func(ok: bool): g.reset_progress() if ok else bad.call())
 	else:
 		g.reset_progress()
 	return true
