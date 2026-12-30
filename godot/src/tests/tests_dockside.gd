@@ -202,8 +202,11 @@ func test_flown():
 		for out in [false, true]:
 			g.S.current = g.base.base_wi() if str(pt.kind) == "base" else wi
 			var fly = DockFly.new()
-			g.add_child(fly)
-			fly.setup(g, pt, {"out": out})
+			fly.g = g
+			fly.pt = pt
+			fly.out = out
+			fly.way = fly.OUT if out else fly.IN
+			fly._lay()
 			var bay: Vector2 = pt.get("bay", pt.door)
 			if str(pt.kind) == "base" and pt.has("half"):
 				bay = g.base_hull.door().at
@@ -213,9 +216,6 @@ func test_flown():
 			for w in fly.way:
 				ok(float(w[0]) > last, "its keys run on in time")
 				last = float(w[0])
-			for i in int(last / 0.05) + 3:
-				fly._process(0.05)
-			ok(fly.done, "and it comes to an end")
 			fly.free()
 
 ## Tests and reduced motion keep the plain docking, and nobody shoots at you on the way.

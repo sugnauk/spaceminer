@@ -670,6 +670,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - local_shops (the shops, floors and stalls only one great station has)
 - deck_slants (long straight and slanted walls round the great stations; corners in station_outline)
 - wall_bays (puts the wide wall pieces and the big things outside the rooms into mission sites and stations)
+- dock_fly (the flight into a dock and out of it, seen from behind your ship: keys, path, camera) + dock_run → `exchange.run` (plays it over the change of scene). Stills: `godot/tools/dock_shot.gd`
 - ship_repair → `room.repair` (mending your ship by hand aboard: holes in the deck, fires, fuses, air per room, bulkhead doors) + hangar (+ sizes, hangar_kit (floor, bays, lanes per station style), bay_door, flight_deck, bay_fly)
 - lift_car (a lift you walk into) + lift_bank (a room's lifts) + lift_ride (the ride) + lift_panel (floor picker)
 - dock_lift → `room.bays` (the cargo lift in each dock's loading bay on a station deck, worked by the dock hands; your own dock's post moves your cargo)
@@ -916,6 +917,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - hull_marks → `damage.marks` (holes and welded plates cut into your own hull's voxels)
 - ship_parts → `vworld.fit.parts` (everything on a ship that moves with what it does; `put_hull()` draws a hull with its parts)
 - ship_view (your ship seen from any side, with its paint, plumes and the fire of coming into air: for any camera that isn't overhead)
+- place_view (a station, base or giant ship seen from any side in real 3D, from the models the space layer draws) + place_record (what the space layer would draw there)
 - landing_gear (each maker's legs, clamps and jets fitted to any hull)
 - ship_moves → `ship.moves` (what moves inside a ship besides her ramp and doors: cupboards, screens, seats, fans, machines; table `godot/ship_moves.json`)
 - room_moves → `room.moves`, `scene.moves` (what moves in rooms and streets: vending machines, lockers, kitchens, stalls, dishes, drills; table `godot/room_moves.json`)
