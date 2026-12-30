@@ -54,7 +54,7 @@ func _process(_dt: float) -> bool:
 	var room = g.exchange.node
 	match VIEWS[at]:
 		"stops":
-			room.open_tube()
+			room.open_transit()
 		"market":
 			room.modal.closed.emit()
 			room.get_child(-1).queue_free()

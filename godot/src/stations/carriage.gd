@@ -158,6 +158,15 @@ func step(dt: float, player: Dictionary, idle_open := false):
 	if (was <= 0.0 and k > 0.0) or (was >= 1.0 and k < 1.0):
 		sound = "tick"
 
+## Is a point of the ground view on the car, or the ones coupled to it (long:
+## half the length of them all)? vt: how far up the screen height goes.
+func struck(q: Vector2, vt: float, long := 0.0) -> bool:
+	for h in [0.0, 0.35, 0.7, 1.0]:
+		var v := q + Vector2(0, (z + float(d.tall) * V * h) * vt) - p
+		if absf(v.dot(along())) < maxf(long, float(d.len) * V) and absf(v.dot(out())) < float(d.half) * V + 6.0:
+			return true
+	return false
+
 ## How far inside a point is: 0 out on the platform, 1 past the doorway.
 func inside(q: Vector2) -> float:
 	var v := q - p

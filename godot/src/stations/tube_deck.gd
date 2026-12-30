@@ -13,7 +13,6 @@ const Tube := preload("res://src/stations/tube_plans.gd")
 const Sights := preload("res://src/stations/tube_sights.gd")
 const Rooms := preload("res://src/stations/tube_rooms.gd")
 const TubeCrowd := preload("res://src/stations/tube_crowd.gd")
-const TubeMap := preload("res://src/stations/tube_map.gd")
 const Stores := preload("res://src/stations/station_stores.gd")
 const Houses := preload("res://src/art/houses.gd")
 
@@ -54,6 +53,7 @@ var here := 0                   # the stop your platform's train calls at
 var way_ := 1.0                 # which way it is going
 var mode := "stand"             # "off", "in", "stand", "out"
 var trip := {}                  # {from, far (signed), v, T, t}: the ride you are on
+var strip: Array = []           # the stops of that ride (transit_hud.gd)
 var express: Array = []         # how far along each is
 var towers := {}                # cell -> [[model, p, order, half, high]]
 var sights
@@ -591,10 +591,6 @@ func ride_time(from: int, to: int) -> float:
 func _pace(from: int, to: int) -> float:
 	return ONE_STOP if absi(from - to) in [1, areas.size() - 1] else TWO_STOPS
 
-## The stops you can pick, for the map on the platform (tube_map.gd).
-func tube_dests() -> Array:
-	return range(areas.size()).map(func(i): return {"to": i, "name": str(areas[i].name), "sub": str(areas[i].sub), "col": Color(str(areas[i].col)), "here": i == here, "time": ride_time(here, i) if i != here else 0.0, "shut": i == sales and not g.first_ship.complete()})
-
 func ride_tube(to: int) -> bool:
 	if to == sales and g.first_ship.shut():
 		return false
@@ -675,18 +671,60 @@ func _alight(tr: Dictionary):
 	if buddy != null and buddy.has_method("place_near"):
 		buddy.place_near()
 
-func ride_tram(_line: int, _from_end: int):
-	open_tube()
+func transit() -> Dictionary:
+	here = maxi(0, area_here()) if riding < 0 else here
+	var ring := PackedVector2Array(pts)
+	ring.append(pts[0])
+	var rows: Array = range(areas.size()).map(func(i): return {"to": i, "name": str(areas[i].name), "sub": str(areas[i].sub), "col": Color(str(areas[i].col)), "here": i == here,
+		"time": ride_time(here, i) if i != here else 0.0, "shut": "Opens when your Cruiser is finished" if i == sales and not g.first_ship.complete() else "", "p": along(stop_at(i))[0]})
+	return {"title": "THE TUBE", "sub": "Trains run both ways round. Pick a stop.", "train": tram_train(), "lines": [ring], "stops": rows, "way": _way_round}
 
-func open_tube():
-	here = maxi(0, area_here())
-	open_modal(TubeMap.new(g, self))
+## The stretch of the ring you'd ride to a stop.
+func _way_round(to) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in range(25):
+		out.append(along(stop_at(here) + between(here, int(to)) * i / 24.0)[0])
+	return out
+
+func open_transit():
+	if riding < 0:
+		open_modal(TransitMap.new(g, self))
+
+func ride_stop(to):
+	ride_tube(int(to))
+
+func transit_ride() -> Dictionary:
+	if riding < 0:
+		return {}
+	var car: Carriage = trams[0].car
+	if ride_stage(car) == "off":
+		return {"title": "THE TUBE", "u": 1.0, "left": 0.0, "stage": "off", "stops": strip}
+	if trip.is_empty():
+		strip = _passed(here, ride_end)
+		return {"title": "THE TUBE", "u": 0.0, "left": ride_time(here, ride_end), "stage": ride_stage(car), "stops": strip}
+	return {"title": "THE TUBE", "u": eased(trip.t, trip.T, trip.v) / absf(trip.far), "left": float(trip.T) - float(trip.t), "stage": "ride", "stops": strip}
+
+## The stops from one to another the short way round, and how far along each is.
+func _passed(from: int, to: int) -> Array:
+	var far := between(from, to)
+	var out: Array = []
+	for i in range(areas.size()):
+		var u := fposmod((stop_at(i) - stop_at(from)) * signf(far), loop) / absf(far)
+		if i == to or u < 0.999:
+			out.append({"name": str(areas[i].name), "col": Color(str(areas[i].col)), "u": 1.0 if i == to else u})
+	out.sort_custom(func(p, q): return p.u < q.u)
+	return out
+
+func _at_stop(_tr: Dictionary, _e: int) -> bool:
+	return mode == "stand"
+
+func train_long() -> float:
+	return CAR + TRAM_L
 
 func update_near():
 	super()
 	if near is Dictionary and near.has("line"):
 		near.title = "THE TUBE"
-		near.what = "Pick a stop"
 	if near == null and rooms != null and riding < 0:
 		near = rooms.near(player.p)
 
