@@ -161,7 +161,7 @@ func _picture(key: String, on: bool, w: float) -> Control:
 	var spec: Dictionary = (d.spec as Dictionary).merged({"glow": Color(ui.C_CYAN, 0.7 if on else 0.35), "room": float(d.spec.room) * 0.9, "dim": 0.0 if on else 0.94}, true)
 	return PageStage.plate(PageStage.showpiece(str(d.model), spec, px), ui.C_CYAN, on)
 
-const GLOBE := {"body": 0.86, "tilt": 0.5, "lights": 0.8, "ring_in": 50.0, "ring_out": 51.0}
+const GLOBE := {"body": 0.86, "tilt": 0.5, "ring_in": 50.0, "ring_out": 51.0}
 
 ## A world of that kind.
 func _globe(kind: String, px: Vector2) -> Control:
