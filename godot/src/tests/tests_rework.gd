@@ -8141,7 +8141,7 @@ func test_crafting_v26():
 		tabs_ok = tabs_ok and not shown.is_empty() and bench.view != null and bench.pick != ""
 	ok(tabs_ok and bench.kiosk_tabs().size() >= 4, "every page of the bench shows cards and the piece in the middle")
 	bench.pick_tab("mods")
-	ok(bench.cards().size() == cr.MOD_MODEL.size(), "mods are one card each, not one per grade")
+	ok(bench.cards().size() == cr.MOD_MODEL.size() + g.ftech.DEFS.size(), "mods are one card each, not one per grade, and the foreign parts")
 	bench.free()
 	# ---- ship parts are built on the bench too
 	var part: Dictionary = cr.parts().filter(func(q): return not g.S.owned[str(q.slot)].has(int(q.eq)))[0]

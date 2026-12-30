@@ -175,6 +175,7 @@ func _launch(e: Dictionary):
 func _fit(e: Dictionary, s: Dictionary):
 	var c: Dictionary = g.crew.by_id(int(e.crew))
 	s.tough = maxf(1.0, g.combat.flag_max(int(e.hull)) / g.combat.max_hp("you", str(s.cls)))
+	s.own = int(e.hull)
 	s.punch = float(PUNCH[0]) + float(PUNCH[1]) * int(g.bonds.stars(c))
 
 # ----------------------------------------------------------------- batteries

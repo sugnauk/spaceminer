@@ -64,16 +64,6 @@ const COUNTER := {
 	"pdturret":    {"small": 2.4, "light": 1.4, "medium": 0.7, "heavy": 0.4, "capital": 0.3},
 }
 const RETREAT := 0.3          # ships fall back to repair below this share of hull
-## Faction modules unlocked by salvage (four fragments each).
-const TECH := {
-	"vharr_lance":    {"fac": "vharr", "name": "Vharr lance emitters", "desc": "+25% warship damage (energy weapons)."},
-	"vharr_regen":    {"fac": "vharr", "name": "Self-repairing armour", "desc": "Warships regenerate 1% hull a second out of combat."},
-	"rust_scrap":     {"fac": "rust", "name": "Salvaged plating", "desc": "Repairs at the station are free and twice as fast."},
-	"rust_salvage":   {"fac": "rust", "name": "Scavenger rigs", "desc": "+50% salvage from wrecks."},
-	"concord_shield": {"fac": "concord", "name": "Concord shield lattice", "desc": "+40% warship shields."},
-	"concord_focus":  {"fac": "concord", "name": "Precision focusing", "desc": "+30% weapon range."},
-}
-const FRAGMENTS := 4
 const STATION_SAFE := 420.0   # raiders never enter this radius of the station
 const REPAIR_RADIUS := 260.0
 const WARNING := 45.0
@@ -96,34 +86,20 @@ func cls(k: String) -> Dictionary:
 
 # ------------------------------------------------------------ player state
 
-## Ship ids and what saves from before foreign tech had salvaged. The company
-## navy that shipyards built is gone (core/save.gd refund_company).
+## Ship ids. The company navy that shipyards built is gone (core/save.gd
+## refund_company).
 func navy() -> Dictionary:
 	if not g.S.has("navy"):
 		g.S.navy = {}
 	var n: Dictionary = g.S.navy
 	if not n.has("next"):
 		n.next = 1
-	if not n.has("tech"):
-		n.tech = {}
-		n.frag = {}
 	return n
 
-## Foreign tech (factions/ftech.gd) owns the store; only integrated tech works.
-func _ftech():
-	return g.get("ftech")
-
-func has_tech(k: String) -> bool:
-	var f = _ftech()
-	if f != null:
-		return f.active(k)
-	return navy().tech.get(k, false)
-
-func owns_tech(k: String) -> bool:
-	var f = _ftech()
-	if f != null:
-		return f.owned(k)
-	return navy().tech.get(k, false)
+## A ship of yours with a foreign part on its hull (factions/ftech.gd). Guards
+## and ships out of your bay carry their hull in `own`.
+func has_part(s: Dictionary, k: String) -> bool:
+	return s.has("own") and str(s.fac) == "you" and g.ftech.on(int(s.own)) == k
 
 ## Diplomacy (stage 4) can forbid raids during truces and pacts.
 func raids_allowed(fac: String, wi: int) -> bool:
@@ -192,7 +168,7 @@ func hp_cap(s: Dictionary) -> float:
 	return max_hp(str(s.fac), str(s.cls)) * float(s.get("tough", 1.0))
 
 func sh_cap(s: Dictionary) -> float:
-	return max_sh(str(s.fac), str(s.cls)) * float(s.get("tough", 1.0))
+	return max_sh(str(s.fac), str(s.cls)) * float(s.get("tough", 1.0)) * (g.ftech.SHIELD if has_part(s, "concord_shield") else 1.0)
 
 ## v0.86 mission difficulty: raiders posted by a mission of tier 0-4 (Easy
 ## to Elite) carry more hull and shields and hit harder. Raider classes are
@@ -215,25 +191,22 @@ func toughen(s: Dictionary, tier: int, hunt := true) -> Dictionary:
 	return s
 
 func max_sh(fac: String, k: String) -> float:
-	var m := 1.0
-	if fac == "concord":
-		m = 1.6
-	elif fac == "you" and has_tech("concord_shield"):
-		m = 1.4
-	return float(cls(k).sh) * m
+	return float(cls(k).sh) * (1.6 if fac == "concord" else 1.0)
 
 func dps(s: Dictionary) -> float:
 	var d := float(cls(str(s.cls)).dps) * esub_guns(s) * float(s.get("punch", 1.0))
-	if str(s.fac) == "vharr" or (str(s.fac) == "you" and has_tech("vharr_lance")):
+	if str(s.fac) == "vharr":
 		d *= 1.25
-	if str(s.fac) == "you" and has_tech("rust_jury"):
-		d *= 1.15
+	elif has_part(s, "vharr_lance") or has_part(s, "rust_jury"):
+		d *= g.ftech.LANCE
 	return d
 
 func reach(s: Dictionary) -> float:
 	var r := float(cls(str(s.cls)).rng)
-	if str(s.fac) == "concord" or (str(s.fac) == "you" and has_tech("concord_focus")):
+	if str(s.fac) == "concord":
 		r *= 1.3
+	elif has_part(s, "concord_focus"):
+		r *= g.ftech.REACH
 	return r
 
 func hostile(a: String, b: String) -> bool:
@@ -453,8 +426,10 @@ func step_world(wi: int, dt: float, vis: bool):
 		if float(s.calm) > 4.0 and not (ab != null and ab.emp_locked(s)):
 			var shf := esub(s, "shields")    # a worn emitter holds and recharges less
 			s.sh = minf(sh_cap(s) * shf, float(s.sh) + sh_cap(s) * 0.08 * shf * dt)
-			if str(s.fac) == "vharr" or (str(s.fac) == "you" and has_tech("vharr_regen")):
+			if str(s.fac) == "vharr":
 				s.hp = minf(hp_cap(s), float(s.hp) + hp_cap(s) * 0.01 * dt)
+		if has_part(s, "vharr_regen"):
+			s.hp = minf(hp_cap(s), float(s.hp) + hp_cap(s) * g.ftech.HEAL * dt)
 		if s.get("disabled", false):
 			s.tid = -1
 			continue
@@ -639,7 +614,7 @@ func patrol_spot(s: Dictionary, centre: Vector2) -> Vector2:
 ## A ship guarding your station is patched up there for nothing.
 func repair(wi: int, s: Dictionary, dt: float):
 	var mh := hp_cap(s)
-	var k := (2.0 if has_tech("rust_scrap") else 1.0) * (2.0 if g.colonies.has_bonus(wi, "fortress") else 1.0)
+	var k := 2.0 if g.colonies.has_bonus(wi, "fortress") else 1.0
 	s.hp = minf(mh, float(s.hp) + mh * 0.05 * k * dt)
 
 # -------------------------------------------------------------------- AI
@@ -894,7 +869,7 @@ func salvage(wi: int, x: Dictionary):
 	var w: Dictionary = g.S.worlds[wi]
 	w.wrecks.erase(x)
 	var c := cls(str(x.cls))
-	var mult := 1.5 if has_tech("rust_salvage") else 1.0
+	var mult: float = g.ftech.salvage_k()
 	if g.get("salvage") != null:
 		mult *= g.salvage.rating()   # the Scrapjaw strips far more than other hulls
 	g.earn(float(c.cost) * 0.2 * mult)
@@ -905,30 +880,10 @@ func salvage(wi: int, x: Dictionary):
 	if g.get("salvage") != null:
 		g.salvage.on_wreck(x)
 	var fac := str(x.fac)
-	var n2 := navy()
 	var gain := 2 if SIZE[str(x.cls)] in ["heavy", "capital"] else 1
-	if _ftech() != null:
-		_ftech().add_salvage(fac, gain)
-		g.notify("Salvaged a %s %s: parts and %s goods recovered" % [str(x.get("whose", g.factions.def(fac).short)), c.name, g.factions.def(fac).short], g.factions.color(fac))
-		return
-	n2.frag[fac] = int(n2.frag.get(fac, 0)) + gain
-	g.notify("Salvaged a %s %s: parts recovered, +%d %s tech fragment%s" % [str(x.get("whose", g.factions.def(fac).short)), c.name, gain, g.factions.def(fac).short, "" if gain == 1 else "s"], g.factions.color(fac))
-	check_fragments(fac)
-
-## Four fragments of a faction unlock its next technology.
-func check_fragments(fac: String):
-	var n2 := navy()
-	while int(n2.frag.get(fac, 0)) >= FRAGMENTS:
-		var next := ""
-		for k in TECH:
-			if TECH[k].fac == fac and not has_tech(k):
-				next = k
-				break
-		if next == "":
-			break
-		n2.frag[fac] = int(n2.frag[fac]) - FRAGMENTS
-		n2.tech[next] = true
-		alert("Reverse-engineered %s: %s" % [TECH[next].name, TECH[next].desc], g.factions.color(fac), false)
+	g.ftech.add_goods(fac, gain)
+	var gd: Dictionary = g.ftech.GOODS.get(fac, {})
+	g.notify("Salvaged a %s %s: parts%s recovered" % [str(x.get("whose", g.factions.def(fac).short)), c.name, "" if gd.is_empty() else " and %d %s" % [gain, gd.one if gain == 1 else gd.name]], g.factions.color(fac))
 
 # ---------------------------------------------------------------- offline
 
@@ -1041,6 +996,8 @@ func step_player(wi: int, dt: float, trigger: bool):
 	g.S.flag_calm = float(g.S.get("flag_calm", 99.0)) + dt
 	# the hull patches itself up in flight, but not its structural damage
 	var cap: float = g.damage.hull_cap() if g.get("damage") != null else flag_max()
+	if g.ftech.flown("vharr_regen") and flag_hp() < cap and g.damage.spread.crit() <= 0.0:
+		g.S.flag_hp = minf(cap, flag_hp() + flag_max() * g.ftech.HEAL * dt)
 	if float(g.S.flag_calm) > 5.0 and flag_hp() < cap and g.damage.spread.crit() <= 0.0:
 		g.S.flag_hp = minf(cap, flag_hp() + flag_max() * 0.05 * dt)
 	var w: Dictionary = g.S.worlds[wi]
@@ -1061,7 +1018,7 @@ func step_player(wi: int, dt: float, trigger: bool):
 	# the ship your guns are on: the locked one while it is in range,
 	# otherwise the nearest (the lead marker sits on it)
 	var best: Dictionary = {}
-	var bd := GUN_REACH * GUN_REACH
+	var bd: float = pow(GUN_REACH * g.ftech.reach_k(), 2.0)
 	var lk: Dictionary = find(w, int(g.pilot.lock_id))
 	if not lk.is_empty() and g.pilot.targetable(lk) and lk.p.distance_squared_to(g.S.player) < bd:
 		best = lk
