@@ -15,7 +15,7 @@ const Air := preload("res://src/planets/city_air.gd")
 const Outposts := preload("res://src/planets/outposts.gd")
 const MAX := 12                     # as many as the shader holds
 const S := 96                       # blocks along a small place's side
-const SHEET := 704                  # width of the packed sheet
+const SHEET := 704                  # width of the packed sheet, at least
 const GAP := 8                      # empty blocks between plans on the sheet
 const CITY_W := 2700.0              # a city's width over the ground, world units ...
 const CITY_SHARE := Vector2(0.19, 0.3)       # ... within this share of the globe's radius
@@ -211,16 +211,19 @@ func pack(m: ShaderMaterial, list: Array, spots: Dictionary, tilt: float, radius
 	var x := 0
 	var y := 0
 	var row := 0
+	var across := SHEET                  # a wide city (city_plans.gd `w`) needs more
+	for s in list:
+		across = maxi(across, made[look_key(s)].w)
 	for s in list:
 		var p: Plan = made[look_key(s)]
-		if x + p.w > SHEET:
+		if x + p.w > across:
 			x = 0
 			y += row + GAP
 			row = 0
 		rects.append(Rect2i(x, y, p.w, p.h))
 		x += p.w + GAP
 		row = maxi(row, p.h)
-	var size := Vector2i(SHEET, y + row)
+	var size := Vector2i(across, y + row)
 	var col := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 	var lit := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 	var pose: Basis = m.get_shader_parameter("pose") * Basis(Vector3.RIGHT, -tilt)
