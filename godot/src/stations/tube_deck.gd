@@ -356,18 +356,19 @@ func _roof(foot: Vector2, w: int, deep: int, top: float):
 		yards.roof(foot, w, deep, top)
 
 func _between_floor(x: int, y: int) -> String:
-	if plan.has("yards"):
-		return Yards.ground(x, y)
+	if yards != null:
+		return yards.ground(x, y)
 	return "vx_sm_roof" + str({0: "_v2", 1: "_v3", 2: "_v4", 3: "_v5"}.get(Vary.cell_hash(x, y, 8) % 23, ""))
 
 ## What fills the ground by the line: houses, and blocks of neon.
 func _between():
+	if plan.has("yards"):
+		yards = Yards.of(self)
 	for y in range(row_of.size()):
 		for x in range(row_of[y].length()):
 			if row_of[y][x] == ":":
 				add_static(_between_floor(x, y), at(0, x + 0.5, y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + y * T)
-	if plan.has("yards"):
-		yards = Yards.new(self)
+	if yards != null:
 		yards.build()
 	var deal := Houses.deal(str(plan.look), int(plan.seed))
 	for b in plan.blocks:
@@ -382,7 +383,7 @@ func _between():
 		var p := foot + Vector2(b[2] * T * 0.5, -float(w[1]) * T * 0.5)
 		for y in range(int(b[3])):         # its yard
 			for x in range(int(b[2])):
-				add_static("vx_sm_roof" if yards == null else Yards.ground(b[0] + x, b[1] + y), at(0, b[0] + x + 0.5, b[1] + y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + (b[1] + y) * T)
+				add_static("vx_sm_roof" if yards == null else yards.ground(b[0] + x, b[1] + y), at(0, b[0] + x + 0.5, b[1] + y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + (b[1] + y) * T)
 		var r := Rect2(p.x - w[2], p.y - w[3] - 60.0, w[2] * 2.0, w[3] + 120.0)
 		for cy in range(floori(r.position.y / (CELL * T)), floori(r.end.y / (CELL * T)) + 1):
 			for cx in range(floori(r.position.x / (CELL * T)), floori(r.end.x / (CELL * T)) + 1):

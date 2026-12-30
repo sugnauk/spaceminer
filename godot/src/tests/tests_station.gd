@@ -441,12 +441,13 @@ func test_tube_more():
 	room = _tube({"zone": "", "from_auction": true}, "free_port")
 	ok(room.player.p.distance_to(room.gate_point()) < 60.0 and not room.blocked(room.player.p, 6.0), "and you come back out by them")
 	_common(room, "Free Port")
+	_yards(room, 3)
 	room = _tube({}, "kepler")
 	_tube_areas(room, "Kepler", 3)
 	ok(room.sales == -1 and not room.has_hall() and room.transit().stops.all(func(d): return d.shut == ""), "nothing at Kepler waits for your first ship")
 	ok(room.shelter != null, "the animal shelter has its counter")
 	_common(room, "Kepler")
-	_yards(room)
+	_yards(room, 2)
 	var f: Dictionary = g.area_map.current().floors[-1]
 	ok(f.areas.size() == 3 and str(f.sub).begins_with("Three"), "the map knows its three areas")
 	# taken by another power it gets that one's hull, and the line doesn't fit in it
@@ -455,9 +456,9 @@ func test_tube_more():
 	ok(Tube.plan_of(g, g.S.current) == ("kepler" if g.exchange.shape(g.S.current) == body else ""), "the line is there while its hull is")
 	_off()
 
-## The neighbourhood by Kepler's line: small places between the houses, people in
-## them, a market by the stops and gardens between, on ground nothing else has.
-func _yards(room):
+## The neighbourhood by a line (Kepler, Free Port): small places between the houses, people in
+## them, other streets by the stops than between, on ground nothing else has.
+func _yards(room, ways: int):
 	var y = room.yards
 	ok(y != null and y.folk.size() > 60, "people live along the line")
 	var kinds := {}
@@ -471,14 +472,14 @@ func _yards(room):
 				bad.append(q)
 	for q in room.plan.road:
 		looks[y.look(q[0] + q[2] * 0.5, q[1])] = true
-	ok(kinds.size() == y.FLOOR.size() and looks.size() == 2, "every kind of place, and both streets")
+	ok(kinds.size() == y.floors.size() and looks.size() == ways, "every kind of place, and all %d kinds of street" % ways)
 	ok(bad.is_empty(), "no house stands in a yard (%s)" % str(bad))
 	var gone: Array = []
-	for st in y.STREETS.values():
+	for st in y.streets.values():
 		for nm in st.front + st.tree + st.tub + [st.lamp, st.string]:
 			if not ResourceLoader.exists("res://assets/voxel/%s.png" % nm):
 				gone.append(nm)
-	for q in y.ROOFS:
+	for q in y.roofs:
 		for nm in q[1].map(func(e): return e[0]) + [q[0] if not str(q[0]).begins_with("/") else "vx_sm_eave" + str(q[0]).substr(1)]:
 			if not ResourceLoader.exists("res://assets/voxel/%s.png" % nm):
 				gone.append(nm)
