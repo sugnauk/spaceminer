@@ -77,6 +77,9 @@ func fresh():
 	g.runs.rng.seed = 7273        # linked runs: their contacts, places and guards
 	g.smuggling.rng.seed = 6565   # bribes and contact runs
 	g.drops.rng.seed = 7741      # mid-space drop-offs
+	g.drops.lights.rng.seed = 9173
+	g.drops.lights.t = 0.0
+	g.drops.lights.was = false
 	g.auctions.rng.seed = 4646     # ship auctions: how long rivals think
 	g.auctions.bid = {}
 	g.people.rng.seed = 1003      # rival hunts and freight runs (10.3)

@@ -11,7 +11,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_offers, test_clean, test_patrol, test_trap, test_leaving, test_robbing_the_buyer, test_screens]
+	return [test_offers, test_clean, test_lights, test_patrol, test_trap, test_leaving, test_robbing_the_buyer, test_screens]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -100,6 +100,34 @@ func test_clean():
 	ok(g.merchant.contra_have(str(j.res)) == 0 and g.drops.st().done == 1, "nothing left aboard")
 	ok(g.S.worlds[int(j.drop.wi)].warships.is_empty(), "and they are gone")
 	ok(g.drops.sig_k() == 1.0, "your lights are back on")
+
+## Cutting the lights is a sequence, and says how fast you may go.
+func test_lights():
+	var j := _at_mark("clean")
+	var L = g.drops.lights
+	ok(L.lamp(0.0) == 1.0 and L.heat() == 1.0 and L.dim() == 0.0, "all lit at the mark")
+	g.S.velocity = Vector2(60, 0)
+	ok(str(g.drops.prompt().held).contains("45") and g.drops.label(j).contains("45"), "too fast to cut them, and it says how slow")
+	g.S.velocity = Vector2.ZERO
+	g.drops.cut(j)
+	for i in range(14):
+		g.drops.step(DT)
+	ok(L.lamp(0.0) == 0.0 and L.lamp(1.0) == 1.0, "the bow is out while the stern still burns")
+	ok(L.heat() < 1.0 and L.heat() > 0.0, "and the engines are running down")
+	for i in range(30):
+		g.drops.step(DT)
+	ok(L.lamp(1.0) == 0.0 and L.heat() == 0.0 and L.dim() == 1.0, "then everything is out")
+	g.comms.said.clear()
+	for i in range(80):
+		g.drops.step(DT)
+	ok(str(j.drop.st) == "wait" and L.SCRAPS.clean.has(str(g.comms.said.back() if not g.comms.said.is_empty() else "")), "you overhear a radio in the dark")
+	g.S.velocity = Vector2(80, 0)
+	g.drops.step(DT)
+	ok(g.drops.dark(), "drifting is fine")
+	g.S.velocity = Vector2(120, 0)
+	for i in range(30):
+		g.drops.step(DT)
+	ok(not g.drops.dark() and L.lamp(1.0) == 1.0 and L.heat() == 1.0, "too fast, and they are all back")
 
 func test_patrol():
 	var j := _at_mark("patrol")

@@ -154,6 +154,7 @@ const REAL := {
 	"deliver": ["deliver", 0, -2.0], "upgrade": ["upgrade", 0, -1.5], "build": ["build", 0, -6.5], "research": ["research", 0, -3.0], "discover": ["discover", 0, -1.0], "discover_big": ["discover_big", 0, -2.0],
 	"clear": ["clear", 0, -1.5], "achievement": ["achievement", 0, -2.5], "skin": ["skin", 0, -4.0], "clamp": ["clamp", 2, -5.5], "launch": ["launch", 0, 0.0], "hangar_door": ["hangar_door", 0, -5.0],
 	"hangar_seal": ["hangar_seal", 0, -4.5], "hangar_klaxon": ["hangar_klaxon", 0, -1.0], "hull_alarm": ["hull_alarm", 0, -1.5], "rock_alarm": ["rock_alarm", 0, -2.0], "overheat": ["overheat", 0, -1.0], "radio_crackle": ["radio_crackle", 0, 0.5],
+	"dark_cut": ["dark_cut", 0, 0.0], "dark_lamp": ["dark_lamp", 3, 0.0], "dark_cool": ["dark_cool", 3, 0.0], "dark_ping": ["dark_ping", 0, 0.0], "dark_sweep": ["dark_sweep", 0, 0.0], "dark_whisper": ["dark_whisper", 3, 0.0],      # your lights off (careers/lights_out.gd)
 	"light_on": ["light_on", 0, -0.5], "warp": ["warp", 0, -1.5], "pulse": ["pulse", 3, -0.5], "explode": ["explode", 2, -3.0], "break": ["break", 3, -3.5], "break_big": ["break_big", 2, -1.5],
 	"laser_spool": ["laser_spool", 0, -1.0], "fracture": ["fracture", 0, 0.5], "rock_creak": ["rock_creak", 2, -1.0], "rock_clean": ["rock_clean", 0, -0.5], "glint": ["glint", 3, -7.0], "crunch": ["crunch", 3, -3.5], "wash_tick": ["wash_tick", 3, -2.0], "wash_clunk": ["wash_clunk", 2, -3.5],
 	"wash_done": ["wash_done", 0, -1.0], "foot_hit": ["foot_hit", 3, -4.5], "foot_squelch": ["foot_squelch", 3, -5.0], "foot_kill": ["foot_kill", 3, -4.5], "foot_ward": ["foot_ward", 3, -5.0], "foot_hurt": ["foot_hurt", 3, -2.5],
@@ -462,7 +463,7 @@ func tick(dt: float):
 		var wash: bool = g.salvage.beam_on
 		wp.volume_db = lerpf(wp.volume_db, -19.0 + 7.0 * float(jet.bite) if wash else -80.0, minf(1.0, dt * (12.0 if wash else 7.0)))
 		wp.pitch_scale = lerpf(1.45, 0.95, float(jet.bite)) * (0.7 + 0.3 * float(jet.spool))
-	if ship != null and flying():
+	if ship != null and flying() and not g.drops.dark():      # (engines out: careers/lights_out.gd)
 		var top := maxf(1.0, float(g.ship.st.get("top", 200.0)))
 		ship.fly(maxf(float(g.ship.throttle), minf(1.0, float(g.ship.thrust_vis))), bool(g.ship.boost) and float(g.ship.throttle) > 0.05, (g.S.velocity as Vector2).length() / (top * 1.6))
 	# industrial ambience: nearby working machinery and capital units

@@ -1855,12 +1855,13 @@ func _draw_fx():
 			halo(pp, 5.0 + 3.0 * fill, Color(0.3, 0.95, 1.0), 0.25 + 0.3 * fill * pulse)
 	# ship nav lamps
 	if ship_shown():
+		g.drops.lights.bulbs(self)
 		var i2 := 0
 		for lamp in fit.parts.ride(layer, hull_name(), "lights", fit.parts.me):
 			var l: Vector2 = g.S.player + (lamp as Vector2).rotated(float(g.S.facing))
 			var on := fmod(t + i2 * 0.45, 1.3) < 0.2
 			# battle damage: lamps flicker and drop out
-			var lk: float = g.damage.lamp_k(i2) if g.get("damage") != null else 1.0
+			var lk: float = (g.damage.lamp_k(i2) if g.get("damage") != null else 1.0) * g.drops.lights.lamp_at((lamp as Vector2).x)
 			halo(l, 7.0 if on else 3.5, [Color(1.0, 0.7, 0.3), Color(1, 0.25, 0.25), Color(0.3, 1.0, 0.45)][i2 % 3], (0.7 if on else 0.25) * lk)
 			i2 += 1
 		if g.get("damage") != null:
