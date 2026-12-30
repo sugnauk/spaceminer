@@ -597,6 +597,7 @@ func home_fleet() -> Array:
 ## across the cabins as she turns; at lightspeed the stars stream by outside
 ## and their light runs aft over the deck (art/air.gd).
 const SUN_WAY := -2.2            # where the sun stands in space, as the voxel light has it
+const WALL_UP := 16.5            # how high her partitions stand off the deck (ship_cabin.py WALL)
 const COOLING := 50.0             # seconds her drives glow after she has set down
 var set_down := -COOLING         # when that was
 ## The sky outside, turned as she is turned: nose up, the star goes round you.
@@ -623,18 +624,21 @@ func air_lights(air):
 		return
 	var way := Vector2.from_angle(SUN_WAY + PI - float(g.S.facing) - PI * 0.5)      # the way the light falls, nose up
 	var warp: bool = g.lightspeed.busy()
+	var walls: Array = ship.light_walls((WALL_UP * float(vox.view_tan)))
+	var inside: Callable = ship.on_deck
 	for r in range(1, ship.rows.size() - 1):
 		var row: Array = ship.rows[r]
 		if str(row[2]) in ["cargo", "bay", "engine", "nose"]:
 			continue
 		if warp:
 			var u := fposmod(t * 2.6 + float(r) * 0.21, 1.0)
-			for x in [float(row[0]), float(row[1]) + 1.0]:
-				air.light(Life.POOL, ship.tile(x, r + u) - up, Vector2(46, 20), Color(0.5, 0.8, 1.0), 0.8 * (1.0 - u))
+			for side in [[float(row[0]), 1.0], [float(row[1]) + 1.0, -1.0]]:
+				var p: Vector2 = ship.tile(side[0], r + u) + Vector2(float(side[1]) * 4.0, 0)     # (inside her hull)
+				air.walled(Life.POOL, p - Vector2(0, 20), p + Vector2(0, 20), Vector2(float(side[1]) * 42.0, 0), Color(0.5, 0.8, 1.0), 0.8 * (1.0 - u), walls, inside, up)
 		elif r % 3 == 1 and absf(way.x) > 0.12:
 			var x := float(row[0]) + 0.4 if way.x > 0.0 else float(row[1]) + 0.6
 			var len := clampf(1.0 / absf(way.x), 1.0, 2.2) * 62.0
-			air.beam(ship.tile(x, r + 0.1) - up, ship.tile(x, r + 1.5) - up, way * len, air.star, 0.95 * smoothstep(0.12, 0.45, absf(way.x)))
+			air.walled(-1, ship.tile(x, r + 0.1), ship.tile(x, r + 1.5), way * len, air.star, 0.95 * smoothstep(0.12, 0.45, absf(way.x)), walls, inside, up)
 
 ## v0.47 aboard mode: the room is just your ship with open space round it.
 func build_aboard():
