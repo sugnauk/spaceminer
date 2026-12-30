@@ -338,7 +338,7 @@ func draw_world(d, wi: int):
 			diamond(ci, at, r * 0.35, col, true, 1.0 * k)
 			d.label(at + Vector2(0, -r - 9.0 * k), str(t.label), col, 12)
 		if is_t:
-			_nav_arrow(ci, p, k)
+			_nav_arrow(ci, g.landing.beacons.shown(p), k)
 
 func _nav_arrow(ci: CanvasItem, target: Vector2, k: float):
 	var me: Vector2 = g.S.player

@@ -153,7 +153,7 @@ func draw_world(node):
 	if g.overlay:
 		draw_overlay(w, wi)
 	if g.waypoint != null:
-		var wp: Vector2 = g.waypoint
+		var wp: Vector2 = g.landing.beacons.shown(g.waypoint)
 		var s := 10.0 + sin(g.time * 5.0) * 2.0
 		ci.draw_arc(wp, s / g.zoom * 0.6, 0, TAU, 16, Color("#ffe08a"), 2.0 / g.zoom)
 		_course(g.S.player, wp)
