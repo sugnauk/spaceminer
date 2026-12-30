@@ -120,7 +120,7 @@ func _init(game):
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"pack": [], "locker": {}, "boxes": []}
+	return {"pack": [], "locker": {}, "boxes": [], "keep": {}}
 
 func store_migrate(_s: Dictionary, _from_version: int):
 	pass
@@ -130,6 +130,22 @@ func st() -> Dictionary:
 
 func p():
 	return g.personal
+
+# ------------------------------------------------------------------- keep
+
+## What the sell-everything buttons leave alone, by kind: a loot key or a
+## hold id ("ore:2", "goods:food", "illicit:rift"). Rare finds you can put
+## on show are kept until you say otherwise; only your own choices are saved.
+func kept(k: String) -> bool:
+	return bool(st().get("keep", {}).get(k, g.odd.showable(k)))
+
+func set_keep(k: String, on: bool):
+	var marks: Dictionary = st().get("keep", {})
+	if on == g.odd.showable(k):
+		marks.erase(k)
+	else:
+		marks[k] = on
+	st()["keep"] = marks
 
 # ------------------------------------------------------------------ items
 
@@ -787,14 +803,14 @@ func sell(k: String, n: int, from_locker_too := true) -> float:
 func sell_value() -> float:
 	var v := 0.0
 	for it in pack():
-		if LOOT.has(str(it.k)):
+		if LOOT.has(str(it.k)) and not kept(str(it.k)):
 			v += value_of(str(it.k)) * int(it.n)
 	return v
 
 func sell_all() -> float:
 	var t := 0.0
 	for it in pack().duplicate():
-		if LOOT.has(str(it.k)):
+		if LOOT.has(str(it.k)) and not kept(str(it.k)):
 			t += sell(str(it.k), int(it.n), false)
 	return t
 

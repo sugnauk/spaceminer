@@ -11,7 +11,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_offers, test_hot, test_live, test_core, test_refine, test_refine_limits, test_deals]
+	return [test_offers, test_hot, test_live, test_core, test_refine, test_refine_limits, test_deals, test_keep]
 
 func ok(cond: bool, msg: String):
 	t.ok(cond, "cargo: " + msg)
@@ -162,3 +162,29 @@ func test_deals():
 	var ev: Dictionary = g.merchant.st().events.values()[0]
 	ev.until = float(g.S.play_time) - 1.0
 	ok(g.deals.list().size() == ds.size() - 1 or ds.is_empty(), "and it ends when the clock runs out")
+
+## "Sell all" leaves what you're keeping.
+func test_keep():
+	_fresh()
+	var lo = g.loadout
+	lo.st().pack.clear()
+	lo.st().keep = {}
+	ok(lo.kept("star") and not lo.kept("chip"), "rare finds are kept until you say otherwise")
+	lo.pack_add("star", 1)
+	lo.pack_add("chip", 2)
+	lo.pack_add("tags", 3)
+	lo.set_keep("tags", true)
+	ok(is_equal_approx(lo.sell_value(), lo.value_of("chip") * 2), "the price on the button leaves them out")
+	ok(lo.sell_all() > 0.0 and lo.pack_count("chip") == 0, "the rest sells")
+	ok(lo.pack_count("star") == 1 and lo.pack_count("tags") == 3, "what you're keeping stays")
+	lo.set_keep("star", false)
+	lo.set_keep("tags", false)
+	ok(lo.sell_all() > 0.0 and lo.pack_count("star") == 0 and lo.pack_count("tags") == 0, "until you stop keeping it")
+	ok(lo.st().keep == {"star": false}, "only your own choices are saved")
+	var cs: Dictionary = g.contraband.st()
+	cs.hold = {"starsalt": 4}
+	ok(g.contraband.sale_units_of("starsalt") == 4, "contraband is offered to a fence")
+	lo.set_keep("illicit:starsalt", true)
+	ok(g.contraband.sale_units_of("starsalt") == 0 and g.contraband.sale_value() == 0.0, "but not what you're keeping")
+	lo.set_keep("illicit:starsalt", false)
+	cs.hold = {}
