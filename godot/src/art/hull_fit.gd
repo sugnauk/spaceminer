@@ -78,7 +78,7 @@ static func mounts(v, hull: String, key: String) -> Array:
 ## Draw a hull's fittings. pos/ang/sc place the hull as it was drawn, lift is
 ## the hull's own height off the ground plane and order its sort key. aim:
 ## turret angles relative to the hull (empty = all facing forward). heat 0..1
-## warms the radiator fins. guns_back: each fixed gun's recoil; charge: the
+## warms the radiator fins and, high up, the fixed guns. guns_back: each fixed gun's recoil; charge: the
 ## railgun's, 0..1; out: how far folding turrets (FOLDS) are up, 0..1.
 static func draw_on(v, S: Dictionary, h: Dictionary, hull: String, pos: Vector2, ang: float, sc: float,
 		lift: float, order: float, tint: Color, aim: Array = [], recoil: Array = [], heat := 0.0, t := 0.0,
@@ -107,7 +107,9 @@ static func draw_on(v, S: Dictionary, h: Dictionary, hull: String, pos: Vector2,
 			if key == "fit_turret":
 				put_turret(v, model, p, a, sc * lerpf(0.6, 1.0, tall), tint, lift + float(m[2]) * sc, order + 1.0 + k * 0.01, float(recoil[i]) if i < recoil.size() else 0.0)
 			else:
-				v.put(model, p, a, sc, tint, lift + float(m[2]) * sc, order + 1.0 + k * 0.01)
+				var hot := tint                  # the metal glows (flight/gun_heat.gd)
+				hot.b = maxf(tint.b, clampf((heat - 0.35) / 0.65, 0.0, 1.0) * 0.95)
+				v.put(model, p, a, sc, hot, lift + float(m[2]) * sc, order + 1.0 + k * 0.01)
 			k += 1
 	var rad := rad_model(S)
 	var kk: float = sc * float(KIT_K.get(str(h.get("cls", "S")), 1.0))
@@ -192,7 +194,7 @@ func fired(i: int):
 func draw_voxel(v):
 	step()
 	var vw = g.vworld
-	var heat := clampf(float(g.S.get("heat", 0.0)) / maxf(1.0, float(g.ship.st.get("heat_cap", 1.0))), 0.0, 1.0)
+	var heat: float = g.gheat.frac()
 	var back: Array = []
 	for i in range(kick.size()):
 		back.append(float(kick[i]) * float(side[i]))

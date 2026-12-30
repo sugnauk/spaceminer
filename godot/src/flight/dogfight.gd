@@ -88,6 +88,7 @@ func clear():
 		g.cfx.clear()
 	if g.get("fwounds") != null:
 		g.fwounds.clear()
+		g.gheat.clear()
 	if g.get("abilities") != null:
 		g.abilities.clear()
 	if g.get("foeab") != null:
@@ -284,6 +285,11 @@ func attack_run(wi: int, s: Dictionary, dt: float):
 	# stage 3 (tactics.gd): you on its tail with guns firing: it breaks
 	if tc != null and st.phase in ["run", "tail", "hold"] and float(st.ecd) <= 0.0 and tc.threatened(s):
 		tc.start_evade(s, st)
+	# its guns are too hot: away until they have cooled (gun_heat.gd)
+	if st.phase in ["run", "tail"] and g.gheat.venting(s):
+		st.phase = "break"
+		st.t = 0.0
+		st.brk = me + (s.p - me).normalized().rotated(0.9 * float(st.side)) * rng.randf_range(320.0, 440.0)
 	# stage 3: a wing takes turns (tactics.gd may_run): the rest circle
 	if tc != null and st.phase == "run" and not st.get("ok", false):
 		if tc.may_run(wi, s):
@@ -430,6 +436,8 @@ func enemy_shot(s: Dictionary, dir: Vector2, cad: float, at := Vector2.INF):
 	var dmg: float = c.dps(s) * float(c.COUNTER[str(s.cls)][c.flag_size()]) * float(OWN_EASE[c.flag_size()]) * cad
 	if dmg <= 0.0:
 		return   # guns knocked out
+	if not g.gheat.foe_shot(s, cad):
+		return   # too hot: venting (gun_heat.gd)
 	var from: Vector2 = s.p + dir * HitShape.edge(float(s.get("a", 0.0)), half(s), dir) if at == Vector2.INF else at + dir * 6.0
 	# stage 2: each faction flies its own gun (ship_guns.gd FAC_GUN)
 	var k: String = g.sguns.enemy_kind(str(s.fac), size_of(s))
@@ -472,6 +480,7 @@ func step(wi: int, dt: float):
 	step_bolts(wi, ws, dt)
 	g.cfx.step(dt)
 	g.fwounds.step(dt)
+	g.gheat.step(dt)
 	if g.get("abilities") != null:
 		g.abilities.step(wi, dt)
 	if g.get("foeab") != null:

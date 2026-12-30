@@ -257,6 +257,7 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 		amt = aimed_hit(t, amt * g_k, pilot_aim()) / g_k
 	if g.get("abilities") != null:
 		amt *= g.abilities.paint_mult(t)      # Target Painter
+	amt *= g.gheat.hurt(t)                # guns too hot: caught venting
 	if t.has("row"):
 		amt *= g.bgoals.guard(t, true)        # a flagship behind its pylons (battle_goals.gd)
 		g.battle.hurt(t, amt)

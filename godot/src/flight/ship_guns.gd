@@ -212,6 +212,9 @@ func fire(tgt: Dictionary, dps: float, dt: float) -> bool:
 	var face := float(g.S.facing)
 	var nose := Vector2.from_angle(face)
 	var fired := false
+	if g.gheat.locked:            # too hot (gun_heat.gd)
+		idle(dt)
+		return false
 	var a := ammo_list() if not hardpoints().is_empty() else [-1]
 	if f.has("rail"):
 		if charge <= 0.0:
@@ -229,7 +232,7 @@ func fire(tgt: Dictionary, dps: float, dt: float) -> bool:
 		if int(a[i]) == 0:
 			continue          # cannon dry
 		var share: float = float(g.ship.SIZE_DMG.get(str(sizes[i]), 1.0)) / maxf(0.01, total)
-		var per: float = dps * share * float(d.dps) * float(d.cad) * g.ftech.gun_k(k)
+		var per: float = dps * share * float(d.dps) * float(d.cad) * g.ftech.gun_k(k) * g.gheat.GUN_K
 		var spd := float(d.spd)
 		# out of the gun's own barrels, taken in turn; a set spot by the nose
 		# when the hull isn't drawn
@@ -257,6 +260,7 @@ func fire(tgt: Dictionary, dps: float, dt: float) -> bool:
 		if not tips.is_empty():
 			g.vworld.fit.fired(i)
 		cds[i] = float(d.cad)
+		g.gheat.shot(k, float(d.cad), share)
 		if k == "rail":
 			charge = 0.0
 		if int(a[i]) > 0:

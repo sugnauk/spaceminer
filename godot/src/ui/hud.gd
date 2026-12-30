@@ -716,12 +716,13 @@ func refresh_hud():
 	var hull_f: float = g.combat.flag_hp() / maxf(1.0, g.combat.flag_max())
 	var sh_f: float = (pl.shield("f") + pl.shield("r")) / maxf(1.0, 2.0 * pl.shield_max())
 	var en_f: float = float(S.energy) / maxf(1.0, float(st.capacitor))
-	var ht_f: float = float(S.heat) / maxf(1.0, float(st.heat_cap))
+	var ht_f: float = g.gheat.frac()       # guns or mining laser, whichever is hotter
+	var hot: bool = g.ship.overheated or g.gheat.locked
 	var hull_t: String = ("PREP %ds" % int(float(S.get("relaunch", 0.0)))) if claim else str(int(g.combat.flag_hp()))
 	ui.set_bar("hull", hull_f, hull_t)
 	ui.set_bar("shield", sh_f, "%d / %d" % [int(pl.shield("f")), int(pl.shield("r"))])
 	ui.set_bar("energy", en_f, str(int(S.energy)) + ("  BROWNOUT" if g.ship.brownout < 1.0 else ""))
-	ui.set_bar("heat", ht_f, "OVERHEAT" if g.ship.overheated else str(int(S.heat)))
+	ui.set_bar("heat", ht_f, "OVERHEAT" if hot else str(int(ht_f * float(st.heat_cap))))
 	ui.set_bar("cargo", float(c) / maxf(1, int(st.cap)), str(c) + "/" + str(st.cap))
 	var h: Dictionary = g.db.hull(int(S.hull_id))
 	if visor:
@@ -732,11 +733,11 @@ func refresh_hud():
 		gauges.t.shield = "SHD %d" % int(sh_f * 100.0)
 		gauges.t.hull = hull_t if claim else "HULL %d" % int(hull_f * 100.0)
 		gauges.t.energy = "BROWNOUT" if g.ship.brownout < 1.0 else "NRG %d" % int(en_f * 100.0)
-		gauges.t.heat = "OVERHEAT" if g.ship.overheated else "HEAT %d" % int(ht_f * 100.0)
+		gauges.t.heat = "OVERHEAT" if hot else "HEAT %d" % int(ht_f * 100.0)
 		gauges.warn.hull = hull_f < 0.3
 		gauges.warn.shield = sh_f < 0.15 and pl.shield_max() > 0.0
 		gauges.warn.energy = g.ship.brownout < 1.0
-		gauges.warn.heat = g.ship.overheated or ht_f > 0.85
+		gauges.warn.heat = hot or ht_f > 0.85
 		gauges.tiles = not g.touch      # on touch the abilities are buttons
 		gauges.abil = g.abilities.hud_slots() if g.get("abilities") != null else []
 		gauges.ult = g.ults.hud() if g.get("ults") != null else {}
