@@ -8,6 +8,7 @@ const Items := preload("res://src/stations/shop_items.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
 const LocalShops := preload("res://src/stations/local_shops.gd")
 const Signs := preload("res://src/stations/shop_signs.gd")
+const TransitMap := preload("res://src/stations/transit_map.gd")
 const LairDeck := preload("res://src/stations/lair_deck.gd")
 const MotherDeck := preload("res://src/stations/mother_deck.gd")
 const FS := preload("res://src/factions/faction_style.gd")
@@ -25,7 +26,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_slants, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_dressed_shops, test_browse_zoom, test_tube, test_tube_more, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
+	return [test_plans, test_decks, test_slants, test_trams, test_picker, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_dressed_shops, test_browse_zoom, test_tube, test_tube_more, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -258,6 +259,52 @@ func test_trams():
 	ok(room.near is Dictionary and str(room.near.kind) == "tram", "stand at a stop to get on")
 	_off()
 
+## Every train and tram has the same stop picker and the same strip over the
+## ride: a tram's line here, and the tube.
+func test_picker():
+	for key in ["clan_hold", "vharr_hive", "tube"]:
+		var tube: bool = key == "tube"
+		var room = _tube() if tube else _enter(key)
+		room.player.p = room.stops[0].p + Vector2(4, 4)
+		room.update_near()
+		ok(room.near is Dictionary and str(room.near.what) == "Pick a stop", "%s: the card at a stop asks you to pick" % key)
+		if tube:
+			room.mode = "stand"
+			room.trams[0].at = room.stop_at(0)
+		else:
+			room.trams[0].at = room.trams[0].lo
+		room._place_tram(room.trams[0])
+		room.update_near()
+		ok(str(room.near.verb) == "Get on" and room.on_train(room.to_screen(room.trams[0].car.p, 30.0)) and not room.on_train(room.to_screen(room.trams[0].car.p + Vector2(0, 400))), "%s: you press the train itself, not a machine" % key)
+		room.interact()
+		var m = room.modal
+		ok(m != null and m.get_script() == TransitMap and m.rows.size() == (room.stops.size() if tube else 2), "%s: using it opens the stop picker" % key)
+		if m == null:
+			continue
+		ok(m.rows.filter(func(r): return r.here).size() == 1 and m.rows.all(func(r): return r.here or float(r.time) > 0.0) and m.open(m.sel), "it knows where you are, how long each ride is, and has one picked")
+		var to: int = m.sel
+		var way: PackedVector2Array = m.tr.way.call(m.rows[to].to)
+		var i: int = m.rows.find(m.rows.filter(func(r): return r.here)[0])
+		ok(way[0].distance_to(m.rows[i].p) < 1.0 and way[-1].distance_to(m.rows[to].p) < 1.0, "the way it lights runs from your stop to that one")
+		var goal: String = m.rows[to].name
+		m.ride(to)
+		var seen: Array = []
+		var back := false
+		var last := 0.0
+		var secs := 0.0
+		while room.riding >= 0 and secs < 60.0:
+			var d: Dictionary = room.transit_ride()
+			if seen.is_empty() or seen[-1] != d.stage:
+				seen.append(d.stage)
+			back = back or float(d.u) < last - 0.001 or str(d.stops[-1].name) != goal
+			last = d.u
+			room._step_trams(0.05)
+			secs += 0.05
+		if seen[0] == "coming":
+			seen.pop_front()
+		ok(seen == ["aboard", "ride", "off"] and not back and last > 0.999 and room.transit_ride().is_empty(), "the strip follows you to %s and goes when you step off %s" % [goal, str(seen)])
+		_off()
+
 ## A tram stops you at its nose and its tail as it does at its sides, and lets
 ## you out if you are ever inside it.
 func test_tram_solid():
@@ -397,7 +444,7 @@ func test_tube_more():
 	_yards(room, 3)
 	room = _tube({}, "kepler")
 	_tube_areas(room, "Kepler", 3)
-	ok(room.sales == -1 and not room.has_hall() and room.tube_dests().all(func(d): return not d.shut), "nothing at Kepler waits for your first ship")
+	ok(room.sales == -1 and not room.has_hall() and room.transit().stops.all(func(d): return d.shut == ""), "nothing at Kepler waits for your first ship")
 	ok(room.shelter != null, "the animal shelter has its counter")
 	_common(room, "Kepler")
 	_yards(room, 2)

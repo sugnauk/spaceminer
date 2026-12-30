@@ -2,6 +2,33 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.421.0 (2026-12-30)
+
+- The homes beside Kepler's tube are a real neighbourhood now: varied houses with their own roofs along winding streets, instead of rows of walled boxes.
+- A night market glows round Kepler's stops, with garden lanes, cafes, washing lines and little greens further along the ride.
+- People live there: they stroll, eat, trade, mend things and mostly go to bed at night.
+
+## v0.420.0 (2026-12-30)
+
+- Every tube, tram and mag-train now has the same screen: the train in 3D, the line in its real shape, and a key for each stop with how long the ride takes.
+- A strip over the ride shows your next stop, the ones you pass and the seconds left.
+- To board, walk up to the train and press it. The consoles on city platforms are gone.
+
+## v0.419.0 (2026-12-30)
+
+- On planets, the route on your map now goes up and down the stairs instead of straight over the edge of a terrace.
+- Routes use the mag-train in cities and the trams in stations when they save you a long walk, and tell you which stop to take and where to get off.
+- Stairs, tram lines and the mag-train with its stops are now drawn on the maps, and the stairs you need light up.
+- The arrow on the small map points to your next turn, not through the walls.
+
+## v0.418.2 (2026-12-30)
+
+- Walking around inside a ship no longer turns walls and fittings see-through.
+
+## v0.418.1 (2026-12-30)
+
+- Your backpack and guns swing about far less when you run. Your chest stays steadier, you bounce a little less, and a holstered pistol stays put at your hip.
+
 ## v0.418.0 (2026-12-30)
 
 - You can walk into your ship on any planet pad: walk up the ramp, look around, and walk back down to step out

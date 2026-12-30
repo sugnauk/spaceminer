@@ -8,6 +8,7 @@ const Towns := preload("res://src/planets/towns.gd")
 const Kit := preload("res://src/planets/towns/kit.gd")
 const CityForm := preload("res://src/planets/city_form.gd")
 const CityAir := preload("res://src/planets/city_air.gd")
+const TransitMap := preload("res://src/stations/transit_map.gd")
 const CityShop := preload("res://src/planets/city_shop.gd")
 const PadWalk := preload("res://src/planets/pad_walk.gd")
 
@@ -475,7 +476,20 @@ func test_city_hall():
 	var pad: int = int(sc.ship_pad.n)
 	var rides: Array = sc.kiosks.filter(func(k): return str(k.kind) == "sf_train" and str(k.to) == "show" and k.p.distance_to(sc.map.stops.port) < 400.0)
 	ok(rides.size() == 1 and sc.district_now() == "port", "the spaceport's mag-train goes to the showroom")
+	sc.player.p = sc.map.stops.port
+	sc.near = null
+	sc.update_near()
+	ok(sc._by_train(), "where the map's route ends you can get on (%s)" % str(sc.near))
+	sc.player.p = sc._train("port").front(0.0) + Vector2(30, 6)
+	sc.near = null
+	sc.update_near()
+	ok(sc.on_train(sc.world.position + (sc._train("port").p - Vector2(0, (sc._train("port").z + 30.0) * sc.vox.view_tan)) * sc.world.scale), "walk up to the train and press it (%s)" % str(sc.near))
 	sc.use_kiosk(rides[0])
+	var pick = sc.modal
+	ok(pick != null and pick.get_script() == TransitMap and pick.rows.size() == sc.map.stops.size() and str(pick.tr.title) == "MAG-TRAIN", "it has the same stop picker as a station's trams")
+	if pick == null:
+		return
+	pick.ride(pick.rows.find(pick.rows.filter(func(r): return str(r.to) == "show")[0]))
 	sc = g.sites.scene()
 	ok(sc != null and sc.district_now() == "show" and int(sc.ship_pad.n) == pad, "ride the mag-train to the showroom; your ship stays on its pad")
 	# the ride as you see it: on through the doors, down the line, off again
@@ -510,7 +524,8 @@ func test_city_hall():
 	ok(g.scenes.mode == "surface" and back != null and str(back.site_key_now()) == "city_forgeheart" and back.district_now() == "show", "the hall's doors lead back into the city showroom")
 	if back != null:
 		var home: Array = back.kiosks.filter(func(k): return str(k.kind) == "sf_train" and str(k.to) == "port")
-		back.use_kiosk(home[0])
+		ok(home.size() == sc.map.stops.size() - 1, "every other platform has a machine for it")
+		back.ride_stop("port")
 		back = g.sites.scene()
 		ok(back != null and back.district_now() == "port" and int(back.ship_pad.n) == pad, "the mag-train takes you back to your ship")
 	if back != null:

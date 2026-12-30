@@ -1121,10 +1121,6 @@ func _process(dt: float):
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
 	bg.size = vs
 	vox.view_tan = vt
-	if ship_mode:
-		# v0.170: a boarded ship's walls fade where they would hide you
-		vox.xray_k = FootZoom.xray(vox.xray_k, true, dt)
-		vox.xray_p = player.p
 	if FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled() and view_deg == g.cams.foot_want(self)):
 		baked_scale = world.scale
 		floor_layer.bake(world.scale, vt)

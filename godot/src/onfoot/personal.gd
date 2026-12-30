@@ -1068,12 +1068,15 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	var guns_at: int = v.queue.size()
 	var backs := []
 	var hold := []
-	Carry.put_guns(v, p, face, lift, order, guns, drawn, tor, pk, legs, arms if act.is_empty() else str(act.arms), 1.0, Color(0, 0, 0, 1), kick, backs, hold)
+	var thigh := []
+	Carry.put_guns(v, p, face, lift, order, guns, drawn, tor, pk, legs, arms if act.is_empty() else str(act.arms), 1.0, Color(0, 0, 0, 1), kick, backs, hold, thigh)
 	if posed:
 		for i in hold:
 			marks[i] = "gun"
 	for i in backs:
 		marks[i] = "sling"
+	for i in thigh:
+		marks[i] = "holster"          # at your hip: not swung about with your chest
 	var guns_to: int = v.queue.size()
 	if not held.is_empty():
 		Carry.put_guns(v, p, face, lift, order, held, 0, tor, pk, legs, str(act.get("arms", "")), 1.0, Color(0, 0, 0, 1), kick)
