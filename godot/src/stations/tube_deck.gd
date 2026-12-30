@@ -347,6 +347,14 @@ func _line():
 		lamp(q[0] + side * (88.0 if i % 2 else -88.0))
 		add_prop("vx_sm_arch", q[0], HALL_SLOT, q[1], Vector2.ZERO, 0.0, q[0].y + 130.0)
 
+## Roofs that differ from house to house (tube_yards.gd ROOFS), not the plain
+## ones of the other stations.
+func _roof(foot: Vector2, w: int, deep: int, top: float, slope: bool):
+	if yards == null or kit == "hive":
+		super(foot, w, deep, top, slope)
+	else:
+		yards.roof(foot, w, deep, top)
+
 ## What fills the ground by the line: houses, and blocks of neon.
 func _between():
 	for y in range(row_of.size()):

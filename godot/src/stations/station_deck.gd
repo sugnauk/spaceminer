@@ -606,7 +606,12 @@ func _house(foot: Vector2, w: int, deep: int, n: int, salt: int):
 		_roof(foot, w, deep, top, salt % 5 < 2)
 	depth.shades[0].append([foot + Vector2(w, -deep) * T * 0.5, Vector2(w, deep) * T, ROOF * n, WALK_Z])
 
+## A roof: flat with a low edge, or sloping to its edges. sheet: "" for the
+## station's own, or another style's ("_gilt").
 func _roof(foot: Vector2, w: int, deep: int, top: float, slope: bool):
+	_sheet(foot, w, deep, top, slope, "")
+
+func _sheet(foot: Vector2, w: int, deep: int, top: float, slope: bool, sheet: String, bare := false):
 	for y in range(deep):
 		for x in range(w):
 			var p := foot + Vector2(x + 0.5, y + 0.5 - deep) * T
@@ -615,21 +620,21 @@ func _roof(foot: Vector2, w: int, deep: int, top: float, slope: bool):
 			var end := -1 if y == 0 else (1 if y == deep - 1 else 0)
 			if slope and (side != 0 or end != 0):
 				if side != 0 and end != 0:
-					add_static("vx_sm_eavecorner", p, HALL_SLOT, {Vector2i(-1, 1): 0.0, Vector2i(-1, -1): PI * 0.5, Vector2i(1, -1): PI, Vector2i(1, 1): -PI * 0.5}[Vector2i(side, end)], top, order)
+					add_static("vx_sm_eavecorner" + sheet, p, HALL_SLOT, {Vector2i(-1, 1): 0.0, Vector2i(-1, -1): PI * 0.5, Vector2i(1, -1): PI, Vector2i(1, 1): -PI * 0.5}[Vector2i(side, end)], top, order)
 				else:
-					add_static("vx_sm_eave", p, HALL_SLOT, 0.0 if end > 0 else (PI if end < 0 else -side * PI * 0.5), top, order)
+					add_static("vx_sm_eave" + sheet, p, HALL_SLOT, 0.0 if end > 0 else (PI if end < 0 else -side * PI * 0.5), top, order)
 				continue
 			# one thing to a roof, in the same place on every one
 			var kit_ := "_v%d" % (2 + Vary.cell_hash(int(foot.x / T), int(foot.y / T), 23) % 4) if x == w / 2 and y == (deep - 1) / 2 else ""
-			add_static("vx_sm_top" + kit_, p, HALL_SLOT, 0.0, top + (4.5 * 1.5 if slope else 0.0), order)
+			add_static("vx_sm_top" + ("" if bare else kit_) + sheet, p, HALL_SLOT, 0.0, top + (4.5 * 1.5 if slope else 0.0), order)
 	if slope:
 		return
 	for y in range(deep):
 		for e in [0, 1]:
-			add_static("vx_sm_lip", foot + Vector2(2.0 if e == 0 else w * T - 2.0, (y + 0.5 - deep) * T), HALL_SLOT, PI * 0.5 if e == 0 else -PI * 0.5, top + 3.0, -4993.0 + foot.y)
+			add_static("vx_sm_lip" + sheet, foot + Vector2(2.0 if e == 0 else w * T - 2.0, (y + 0.5 - deep) * T), HALL_SLOT, PI * 0.5 if e == 0 else -PI * 0.5, top + 3.0, -4993.0 + foot.y)
 	for x in range(w):
-		add_static("vx_sm_lip", foot + Vector2((x + 0.5) * T, -1.0), HALL_SLOT, 0.0, top + 3.0, -4990.0 + foot.y)
-		add_static("vx_sm_lip", foot + Vector2((x + 0.5) * T, 2.0 - deep * T), HALL_SLOT, PI, top + 3.0, -4999.0 + foot.y + 0.05)
+		add_static("vx_sm_lip" + sheet, foot + Vector2((x + 0.5) * T, -1.0), HALL_SLOT, 0.0, top + 3.0, -4990.0 + foot.y)
+		add_static("vx_sm_lip" + sheet, foot + Vector2((x + 0.5) * T, 2.0 - deep * T), HALL_SLOT, PI, top + 3.0, -4999.0 + foot.y + 0.05)
 
 ## Posts and strings of light along the streets, a gate at the end of each. Three
 ## of them have a tram (tram_lines.gd); trees and benches stand down the middle

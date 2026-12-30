@@ -14,6 +14,22 @@ const PACE := 24.0              # how fast they stroll
 const REST := 5.0               # and how long they stand at the end of it
 const NEAR := Vector2(760, 520) # who is drawn, from the middle of the screen
 
+## What the station flats have for a roof: its floor ("/x" a sloping one in that
+## style's colours, or a tile), and what stands on it from west to east:
+## [model, how far along]. The big ones only fit a wide house.
+const ROOFS := [
+	["/_gilt", []], ["vx_rf_tar", [["vx_rf_solar", 0.25], ["vx_rf_solar", 0.68]]], ["vx_rf_pave", [["vx_rf_garden", 0.28], ["vx_decor_tree_small", 0.62], ["vx_decor_flowers", 0.84]]],
+	["/", []], ["vx_rf_metal", [["vx_rf_washing", 0.5]]], ["vx_rf_tar", [["vx_rf_tarp", 0.5]]], ["/_white", []], ["vx_rf_basalt", [["vx_rf_skylight", 0.32], ["vx_rf_dish", 0.8]]],
+	["vx_sd_floor_stone", [["vx_rf_coop", 0.26], ["vx_rf_garden", 0.7]]], ["vx_rf_metal", [["vx_rf_tower", 0.3], ["vx_rf_solar", 0.74]]], ["/_clan", []]]
+const STREETS := {
+	"garden": {"front": ["vx_decor_flowers", "vx_cd_planter", "vx_decor_bamboo", "vx_decor_palm", "vx_fl_tub", "vx_city_bench", "vx_decor_flowers"], "string": "vx_int_dp_festoon",
+		"lamp": "vx_ob_lamppost", "tree": ["vx_cd_tree", "vx_cd_tree_v2", "vx_fl_birch"], "tub": ["vx_fl_pond", "vx_fl_tub", "vx_cd_planter"]},
+	"market": {"front": ["vx_int_vending", "vx_cd_sign_bowl", "vx_cd_steamer", "vx_cd_booth", "vx_cd_sign_cup", "vx_cd_pole", "vx_cd_sign_planet", "vx_city_foodcart", "vx_city_vent"], "string": "vx_cd_festoon",
+		"lamp": "vx_city_neonpost", "tree": ["vx_city_glowtree", "vx_cd_tree_v2", "vx_city_sign_v"], "tub": ["vx_int_holo_globe", "vx_cd_planter", "vx_cd_spec"]}}
+const NEON := [Color(1.0, 0.35, 0.7), Color(0.3, 0.85, 1.0), Color(1.0, 0.65, 0.25), Color(0.6, 0.45, 1.0)]
+
+var look := "garden"
+var last_roof := -1
 var room
 var T := 24.0
 var folk: Array = []            # {who, p, face, act, legs}, and {to} for who walks
@@ -22,17 +38,47 @@ func _init(r):
 	room = r
 	T = r.T
 
+## Never the one next door has.
+func roof(foot: Vector2, w: int, deep: int, top: float):
+	var k := Vary.cell_hash(int(foot.x / T), int(foot.y / T), 29) % ROOFS.size()
+	while k == last_roof or w < 5 and k in [1, 5, 9]:
+		k = (k + 1) % ROOFS.size()
+	last_roof = k
+	var r: Array = ROOFS[k]
+	if str(r[0]).begins_with("/"):
+		room._sheet(foot, w, deep, top, true, str(r[0]).substr(1))
+		return
+	room._sheet(foot, w, deep, top, false, "", true)
+	for y in range(deep):
+		for x in range(w):
+			room.add_static(r[0], foot + Vector2(x + 0.5, y + 0.5 - deep) * T, room.HALL_SLOT, 0.0, top + 1.5, -4998.0 + foot.y + y * 0.1)
+	for q in r[1]:
+		var p := foot + Vector2(w * T * float(q[1]), -T * (deep * 0.5 - 0.1))
+		room.add_prop(q[0], p, room.HALL_SLOT, 0.0, Vector2.ZERO, top + 3.0)
+
 func build():
+	if OS.get_environment("STREET") != "":
+		look = OS.get_environment("STREET")
+	var st: Dictionary = STREETS[look]
 	for q in room.plan.road:
 		for i in range(int(q[2])):
 			for j in range(2):
-				_tile("tile", q[0] + i, q[1] + j)
+				var k := Vary.cell_hash(q[0] + i, q[1] + j, 5)
+				if look == "market":
+					room.add_static("vx_rf_basalt" + ["", "", "", "_v2", "_v3"][k % 5], room.at(0, q[0] + i + 0.5, q[1] + j + 0.5), room.HALL_SLOT, 0.0, 0.0, -9700.0 + (q[1] + j) * T)
+				else:
+					_tile("tile", q[0] + i, q[1] + j)
+		_front(q, st)
 	for q in room.plan.street:
 		var p: Vector2 = room.at(0, q[0], q[1])
-		_put(["vx_ob_lamppost", "vx_fl_tub", "vx_fl_birch", "vx_decor_tree_small", "vx_city_bench"][int(q[2])], p)
-		if int(q[2]) == 0:
+		var h := Vary.cell_hash(q[0], q[1], 13)
+		var kind := int(q[2])
+		_put([st.lamp, st.tub[h % 3], st.tree[h % 3], st.tub[(h / 3) % 3], "vx_city_bench"][kind], p)
+		if kind == 0:
 			room.lamp(p + Vector2(0, 14))
-		elif int(q[2]) == 4 and int(q[0]) % 2 == 0:
+			if look == "market":
+				room.glow(p, 100.0, Color(NEON[h % 4], 0.2))
+		elif kind == 4 and int(q[0]) % 2 == 0:
 			_who("town", p + Vector2(6, 1), PI * 0.5, "sit", int(q[0]) * 11 + int(q[1]), "sit")
 	for q in room.plan.yards:
 		for y in range(int(q[4])):
@@ -45,11 +91,40 @@ func build():
 		var a: Vector2 = room.at(0, q[0], q[2] - 0.7)
 		_who("town", a, 0.0, "", int(q[0]) * 7 + int(q[2]) * 13)
 		folk[-1]["to"] = room.at(0, q[1], q[2] - 0.7)
+		if look == "market":           # company, and somebody the other way
+			_who("town", room.at(0, q[1], q[2] - 1.1), PI, "", int(q[0]) * 5 + int(q[2]) * 3)
+			folk[-1]["to"] = room.at(0, q[0], q[2] - 1.1)
 
 ## Slabs the size of the path's own; here and there something grows between them.
 static func ground(x: int, y: int) -> String:
 	var k := Vary.cell_hash(x, y, 8) % 40
 	return "vx_rf_pave" + ("_v2" if k == 0 else "_v3" if k < 4 else "")
+
+## What people have put out before their doors, and strings of light over the way.
+func _front(q: Array, st: Dictionary):
+	var x := 1.0
+	var n := int(q[0]) + int(q[1])
+	var posts: Array = room.plan.street.filter(func(s): return int(s[2]) == 0 and s[1] == q[1])
+	while x < float(q[2]) - 1.0:
+		if posts.any(func(s): return absf(s[0] - q[0] - x) < 1.6):       # a lamp has the spot
+			x += 1.5
+			continue
+		var h := Vary.cell_hash(int(q[0]) + int(x), q[1], 19)
+		if h % 5 < 3:
+			var nm: String = st.front[(n + h / 7) % st.front.size()]
+			var p: Vector2 = room.at(0, q[0] + x, q[1] - 0.35)
+			var hung := nm.begins_with("vx_cd_sign")
+			room.add_prop(nm, p - Vector2(0, 6 if hung else 0), room.ZONE_SLOT + h % 6, 0.0, Vector2.ZERO, 26.0 if hung else 0.0)
+			if look == "market":
+				room.glow(p + Vector2(0, 12), 70.0, Color(NEON[h % 4], 0.15))
+		n += 1
+		x += 2.5 + float(h % 4)
+	var many := int(q[2]) / (9 if look == "garden" else 6)
+	for i in range(many):
+		var p: Vector2 = room.at(0, q[0] + (i + 0.5) * q[2] / float(many), q[1] + 1.2)
+		room.add_prop(st.string, p, room.HALL_SLOT, 0.0, Vector2.ZERO, 34.0, p.y + 20.0)
+		if i % 2:
+			room.lamp(p)
 
 func _tile(kind: String, x: int, y: int):
 	room.add_static("vx_sd_floor_" + kind + ("_v2" if posmod(x * 7 + y * 5, 3) == 0 else ""), room.at(0, x + 0.5, y + 0.5), room.HALL_SLOT, 0.0, 0.0, -9700.0 + y * T)
@@ -101,7 +176,7 @@ func _stall(p: Vector2, half: float, k: int):
 
 ## A tree to sit under.
 func _green(p: Vector2, _half: float, k: int):
-	_put("vx_decor_tree_big", p + Vector2(0, -78))
+	_put("vx_city_fountain" if k % 2 else "vx_decor_tree_big", p + Vector2(0, -78))
 	_put("vx_city_bench", p + Vector2(-42, -24))
 	_put("vx_fl_tub", p + Vector2(54, -92))
 	_who("town", p + Vector2(-48, -23), PI * 0.5, "sit", k, "sit")
@@ -140,7 +215,7 @@ func draw(v):
 			gone = minf(fmod(u, leg) * PACE, L)
 			going = gone < L
 			p = (n.to as Vector2).move_toward(p, gone) if back else p.move_toward(n.to, gone)
-			face = (PI if back else 0.0) if going else PI * 0.5
+			face = (float(n.face) + (PI if back else 0.0)) if going else PI * 0.5
 			if absf(p.x - room.cam.x) > NEAR.x:
 				continue
 		Folk.draw(v, n.who, p, face, 0.0, p.y, gone, going, "" if going else Folk.doing(n.who, str(n.act) if n.act != "" else "idle", t), n.legs, 0.0 if going else Folk.glance(n.who, t))

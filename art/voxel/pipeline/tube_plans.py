@@ -59,7 +59,7 @@ NEON = [(-1, 5, 9), (-2, 5, 6), (-3, 5, 9), (-4, 4, 7), (-5, 5, 10)]
 # homes grown along streets that run roughly east and west, PITCH tiles apart: what may stand there
 # (kind, tiles deep with what it hides, narrowest, widest, how often). A tall one needs the street behind it kept clear
 PITCH = 9
-HOMES = [(1, 4, 3, 6, 3), (2, 5, 3, 7, 5), (2, 6, 4, 6, 2), (3, 7, 4, 6, 3), (4, 8, 3, 4, 1), (-2, 6, 5, 5, 8), (-1, 9, 5, 5, 3)]
+HOMES = [(1, 4, 3, 6, 2), (2, 5, 3, 7, 3), (2, 6, 4, 6, 1), (3, 7, 4, 6, 2), (4, 8, 3, 4, 1), (-2, 6, 5, 5, 11), (-1, 9, 5, 5, 4)]
 YARDS = {"cafe": 7, "washing": 5, "garden": 6, "stall": 6, "green": 6, "work": 6}      # small open places between them, and how wide
 YARD = 5                       # tiles deep
 
