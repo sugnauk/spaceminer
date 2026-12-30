@@ -30,6 +30,11 @@ func go():
 		var got = p.work()
 		if got != null:
 			p = got
+	p.tiles = Places.Tiles.new(p)
+	var t1 := Time.get_ticks_msec()
+	while not p.tiles.work(p):
+		pass
+	print("small blocks laid out in ", Time.get_ticks_msec() - t1, " ms")
 	await hd.baked
 	var fly := Fly.new()
 	fly.size = V

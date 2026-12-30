@@ -560,7 +560,7 @@ func flight_ready() -> bool:
 	var s := site(str(pending.get("site", landed_site())))
 	if s.is_empty():
 		return true
-	var painted: bool = g.planet_view.places.want(s) != null
+	var painted: bool = g.planet_view.places.want(s, 24000, true) != null
 	return is_equal_approx(float(_globe(s).material.get_shader_parameter("ready")), 1.0) and painted
 
 func _globe(s: Dictionary):
@@ -577,7 +577,7 @@ func _globe(s: Dictionary):
 func show_flight(fly, s: Dictionary, pad: int):
 	var bk := str(s.body)
 	var hd = _globe(s)
-	var plan = g.planet_view.places.want(s, 60000000)
+	var plan = g.planet_view.places.want(s, 60000000, true)
 	var way: Array = GroundPlaces.stand(hd.material, beacons.on_disc(bk).get(str(s.key), Vector2.ZERO), g.planet_view.look_tilt(0.0))
 	var wide: float = GroundPlaces.width(s, g.planet_view.radius) * g.planet_view.FACE_K
 	fly.town = GroundPlaces.glow(s)

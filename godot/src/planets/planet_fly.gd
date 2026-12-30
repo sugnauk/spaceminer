@@ -77,7 +77,8 @@ func _init():
 
 ## The planet as it was baked for the globe, and one place on it. at_up, at_east:
 ## planet space, as in ground_places.gd pack(). wide: radii across the plan.
-## pad_cell: the block of the plan the ship comes down on.
+## pad_cell: the block of the plan the ship comes down on. The plan needs its
+## small blocks (ground_places.gd want(..., true)).
 func show_place(hd, at_up: Vector3, at_east: Vector3, plan, wide: float, pad_cell: Vector2, airless := false):
 	up = at_up.normalized()
 	east = (at_east - up * at_east.dot(up)).normalized()
@@ -93,8 +94,12 @@ func show_place(hd, at_up: Vector3, at_east: Vector3, plan, wide: float, pad_cel
 	mat.set_shader_parameter("site_size", Vector3(plan.w, plan.h, cell))
 	mat.set_shader_parameter("plan_tex", _tex(plan.w, plan.h, plan.col))
 	mat.set_shader_parameter("plan_lit", _tex(plan.w, plan.h, plan.lit))
-	mat.set_shader_parameter("plan_max", tallest(plan))
-	mat.set_shader_parameter("plan_top", float(plan.top))
+	plan.clear_pad(pad_cell)
+	var tiles = plan.tiles
+	mat.set_shader_parameter("plan_map", _tex(plan.w, plan.h, tiles.map))
+	mat.set_shader_parameter("sheet", ImageTexture.create_from_image(tiles.sheet))
+	mat.set_shader_parameter("plan_max", ImageTexture.create_from_image(Image.create_from_data(tiles.across, tiles.most.size() / tiles.across, false, Image.FORMAT_R8, tiles.most)))
+	mat.set_shader_parameter("plan_top", float(plan.top) + 3.0)
 	mat.set_shader_parameter("town", town)
 	var rim: Color = hd.material.get_shader_parameter("rim")
 	mat.set_shader_parameter("haze", rim.lerp(Color(0.55, 0.72, 0.95), 0.45))
@@ -103,23 +108,6 @@ func show_place(hd, at_up: Vector3, at_east: Vector3, plan, wide: float, pad_cel
 
 static func _tex(w: int, h: int, d: PackedByteArray) -> ImageTexture:
 	return ImageTexture.create_from_image(Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, d))
-
-## The tallest block in every 8 x 8 of a plan, so the shader can step over the
-## empty air above the rest.
-static func tallest(plan) -> ImageTexture:
-	var w := ceili(plan.w / 8.0)
-	var h := ceili(plan.h / 8.0)
-	var out := PackedByteArray()
-	out.resize(w * h)
-	var col: PackedByteArray = plan.col
-	for y in plan.h:
-		var row: int = (y >> 3) * w
-		var i: int = y * plan.w * 4 + 3
-		for x in plan.w:
-			var a := col[i + x * 4]
-			if a > out[row + (x >> 3)]:
-				out[row + (x >> 3)] = a
-	return ImageTexture.create_from_image(Image.create_from_data(w, h, false, Image.FORMAT_R8, out))
 
 ## A way at time t: the keys above, run through smoothly.
 static func on(way: Array, t: float) -> Array:

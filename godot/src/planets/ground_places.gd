@@ -12,6 +12,8 @@ extends RefCounted
 
 const Form := preload("res://src/planets/city_form.gd")
 const Air := preload("res://src/planets/city_air.gd")
+const Tiles := preload("res://src/planets/fly_tiles.gd")
+const Paving := preload("res://src/planets/city_paving.gd")
 const Outposts := preload("res://src/planets/outposts.gd")
 const MAX := 12                     # as many as the shader holds
 const S := 96                       # blocks along a small place's side
@@ -42,12 +44,17 @@ class Plan:
 	var lit := PackedByteArray()
 	var top := 1                    # the tallest block
 	var pads: Array = []            # the middle of each landing pad
+	var kind := PackedByteArray()   # what each block is, for the flight down (fly_tiles.gd)
+	var parts: Array = []           # and what is bigger than one: ["pad", middle, tiles, ship, height], ["dome", middle, radius, lit]
+	var fans := false               # paved in fans, not flags
+	var tiles = null                # its fly_tiles.gd, once somebody flies down to it
 
 	func _init(ww: int, hh: int):
 		w = ww
 		h = hh
 		col.resize(w * h * 4)
 		lit.resize(w * h * 4)
+		kind.resize(w * h)
 
 	## `l`: light in the windows down its walls; with `roof` its top glows too.
 	## Flat ground covers the planet's own by `solid`, 0 to 1: a dirt yard is
@@ -64,7 +71,23 @@ class Plan:
 		lit[i + 1] = l.g8
 		lit[i + 2] = l.b8
 		lit[i + 3] = int(solid * 255.0) if up < 2 else (255 if roof else 128)
+		kind[y * w + x] = Tiles.BUILT if up > 1 else Tiles.GROUND
 		top = maxi(top, up)
+
+	func mark(x: int, y: int, k: int):
+		if x >= 0 and y >= 0 and x < w and y < h:
+			kind[y * w + x] = k
+
+	func mark_box(r: Rect2i, k: int):
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				mark(x, y, k)
+
+	## Nobody else stands on the pad you come down on.
+	func clear_pad(at: Vector2):
+		for p in parts:
+			if p[0] == "pad" and p[1].distance_to(at) < 1.0:
+				tiles.pad(self, p[1], p[2], "", p[4])
 
 	func up_at(x: int, y: int) -> int:
 		return 0 if x < 0 or y < 0 or x >= w or y >= h else col[(y * w + x) * 4 + 3] / HEIGHT
@@ -84,6 +107,7 @@ class Plan:
 					put(x, y, c, up, l)
 
 	func dome(at: Vector2, r: float, c: Color, l := Color.BLACK):
+		parts.append(["dome", at, r, l != Color.BLACK])
 		for y in range(floori(at.y - r), ceili(at.y + r) + 1):
 			for x in range(floori(at.x - r), ceili(at.x + r) + 1):
 				var d := Vector2(x, y).distance_to(at) / r
@@ -91,17 +115,17 @@ class Plan:
 					var rib := (x - int(at.x)) % 3 == 0
 					put(x, y, c * (0.82 if rib else 1.0), 2 + int(sqrt(1.0 - d * d) * r * 0.8), l if rib and d > 0.5 else Color.BLACK)
 
-	## A landing pad: dark deck, a painted ring and lamps round it.
-	func pad(at: Vector2, r: float, lamp: Color, up := 2):
+	## A landing pad: a dark square deck, a painted ring and lamps round it.
+	func pad(at: Vector2, r: float, lamp: Color, up := 2, ship := ""):
 		pads.append(at)
-		disc(at, r, Color("#4a4f5a"), up)
-		for y in range(floori(at.y - r), ceili(at.y + r) + 1):
-			for x in range(floori(at.x - r), ceili(at.x + r) + 1):
-				var d := Vector2(x, y).distance_to(at)
-				if d <= r and d > r - 1.3:
-					put(x, y, Color("#c4ad6c"), up, lamp if (x + y) % 3 == 0 else Color.BLACK)
-				elif d < r * 0.35 and (x == int(at.x) or y == int(at.y)):
-					put(x, y, Color("#d8dde4"), up)
+		parts.append(["pad", at, int(r) * 2 + 1 if r < 11.0 else 24, ship, maxi(0, up - 2)])
+		var n := int(r) if r < 11.0 else 12
+		for y in range(-n, n + 1 if r < 11.0 else n):
+			for x in range(-n, n + 1 if r < 11.0 else n):
+				var d := Vector2(x, y).length() / r
+				var rim := maxi(absi(x), absi(y)) >= n
+				var mark_ := absf(d - 0.62) < 0.07 or (d < 0.3 and (x == 0 or y == 0))
+				put(floori(at.x) + x, floori(at.y) + y, Color("#8f7a4c") if rim else (Color("#aeb3bc") if mark_ else Color("#4a4d5c")), up, lamp if rim and (x + y) % 3 == 0 else Color.BLACK)
 
 	## Worn ground with a ragged edge under everything that is built.
 	func clearing(at: Vector2, r: Vector2, c: Color, rng: RandomNumberGenerator):
@@ -113,6 +137,7 @@ class Plan:
 				var d := ((Vector2(x, y) - at) / r).length() + nz.get_noise_2d(x, y) * 0.45
 				if d < 1.3:
 					put(x, y, c * (0.9 + 0.002 * (hash(Vector2i(x, y)) % 100)), 1, Color.BLACK, false, clampf((1.0 - d) * 1.5, 0.0, 0.62))
+					mark(x, y, Tiles.DIRT)
 
 	## A road or a track, `wide` blocks across, over the ground only.
 	func road(a: Vector2, b: Vector2, c: Color, wide := 2, lamp := Color.BLACK):
@@ -123,6 +148,7 @@ class Plan:
 				for dy in wide:
 					if up_at(int(p.x) + dx, int(p.y) + dy) < 2:
 						put(int(p.x) + dx, int(p.y) + dy, c, 1, lamp if i % 9 == 0 and dx + dy == 0 else Color.BLACK)
+						mark(int(p.x) + dx, int(p.y) + dy, Tiles.ROAD)
 
 var g
 var budget := 3000           # microseconds of painting a frame (dev shots raise it)
@@ -170,8 +196,8 @@ func step():
 	_todo = []
 
 ## Paints a site's plan a bit further, for a flight down to it (landing.gd): the
-## Plan once it is done, null until then.
-func want(s: Dictionary, usec := 12000):
+## Plan once it is done, null until then. near: with its small blocks too.
+func want(s: Dictionary, usec := 12000, near := false):
 	var k := look_key(s)
 	if not made.has(k):
 		made[k] = City.new(s) if str(s.kind) == "city" else paint(s)
@@ -180,7 +206,16 @@ func want(s: Dictionary, usec := 12000):
 		var done = made[k].work()
 		if done != null:
 			made[k] = done
-	return null if made[k] is City else made[k]
+	if made[k] is City:
+		return null
+	var plan: Plan = made[k]
+	if near:                         # and what its blocks are made of close to
+		if plan.tiles == null:
+			plan.tiles = Tiles.new(plan)
+		while not plan.tiles.work(plan):
+			if Time.get_ticks_usec() - t0 > usec:
+				return null
+	return plan
 
 ## Which way is up at a site, and which way its plan lies, in planet space.
 static func stand(m: ShaderMaterial, off: Vector2, tilt: float) -> Array:
@@ -363,6 +398,7 @@ static func _port(p: Plan, rng: RandomNumberGenerator, dirt: Color, wall: Color,
 			var rim := minf(minf(x - 9, 88 - x), minf(y - 36, 78 - y)) * 0.13 + worn.get_noise_2d(x, y) * 0.7
 			if rim > 0.0:
 				p.put(x, y, tar.lerp(dirt, 0.25), 1, Color.BLACK, false, minf(rim, 0.78))
+				p.mark(x, y, Tiles.APRON)
 	p.road(mid + Vector2(0, 20), Vector2(50, 95), tar, 3, WARM)
 	p.road(Vector2(16, 40), Vector2(0, 18), tar, 2, WARM)
 	for i in 4:
@@ -396,7 +432,9 @@ static func _outpost(p: Plan, rng: RandomNumberGenerator, dirt: Color, wall: Col
 	for i in 3:
 		p.box(Rect2i(int(fx.call(46.0)) - 3, 52 + i * 8, 8, 5), roof if i != 1 else wall, 5 + i, WARM, 0.2)
 	for i in 5:
-		p.box(Rect2i(int(fx.call(70.0 + (i % 3) * 7.0)) - 2, 30 + (i / 3) * 7, 5, 4), Color("#27406e"), 3)
+		var q := Rect2i(int(fx.call(70.0 + (i % 3) * 7.0)) - 2, 30 + (i / 3) * 7, 5, 4)
+		p.box(q, Color("#27406e"), 3)
+		p.mark_box(q, Tiles.PANEL)
 	p.box(Rect2i(int(fx.call(28.0)), 26, 2, 2), wall, 17, RED, 1.0)
 
 ## Your claim, module by module where you put them (outposts.gd, 10 x 10).
@@ -426,6 +464,7 @@ static func _claim(p: Plan, rng: RandomNumberGenerator, s: Dictionary, dirt: Col
 				p.pad(c0, r.size.x * 0.48, COOL)
 			"solar":
 				p.box(r, Color("#27406e"), 3)
+				p.mark_box(r, Tiles.PANEL)
 			"hab", "lifesup":
 				p.dome(c0, 3.4, hull.lerp(c, 0.35), glow)
 			"silo", "geo":
@@ -547,9 +586,11 @@ class City:
 	var land: Color
 	var trees: Color
 	var own := {}                   # the ground of a city with streets of its own
+	var fans := false
 	var open := true                # houses may spread past the outline
 
 	func _init(s: Dictionary):
+		fans = Paving.of(s) in [Paving.FANS, Paving.SCALES, Paving.WAVES]
 		form = Form.of(s)
 		wide = Form.width(form)
 		land = Color((LAND.get(str(s.get("ptype", "")), GREEN) as Array)[0])
@@ -567,6 +608,7 @@ class City:
 			own = Air._own(form)
 			street = own.open if not own.is_empty() else Form._streets(form, ar, ins, wide)
 			plan = Plan.new(wide + M * 2, Form.H + M * 2)
+			plan.fans = fans
 			roof = ROOFS[str(form.look)].lerp(land, 0.25)
 			lit = Air.LIT[str(form.look)]
 			liq = Air.LIQ.get(int(form.liquid), Air.LIQ[0])
@@ -650,6 +692,10 @@ class City:
 	func _road(x: int, yy: int):
 		var lamp := x % 6 == 0 and yy % 5 == 0
 		put(x, yy, Color("#8d8a86").lerp(land, 0.35), 1, Color("#ffc987") if lamp else Color("#6b4620"), true, 0.75)
+		mark(x, yy, Tiles.ROAD)
+
+	func mark(x: int, yy: int, k: int):
+		plan.mark(x + M, yy + M, k)
 
 	## A plot of 12 x 9 tiles: one or two houses with a lane round them, or a
 	## park. `k` under 1 is the edge of town: fewer, lower, with fields and
@@ -658,10 +704,12 @@ class City:
 		if float(h % 97) / 97.0 > k * 1.05:
 			if k > 0.02 and h % 3 == 0 and lx < 11 and ly < 8:        # a field, in furrows
 				put(x, yy, trees.lerp(land, 0.2 * (h % 5)), 1, Color.BLACK, false, 0.32 if ly % 2 else 0.2)
+				mark(x, yy, Tiles.FIELD)
 			return
 		var town := k > 0.6
 		if lx >= 11 or ly >= 8:
 			put(x, yy, land.lerp(Color("#77777c"), 0.4), 1, Color("#3a2814") if town else Color.BLACK, true, 0.55 if town else 0.25)
+			mark(x, yy, Tiles.ROAD)
 			return
 		if h % 9 == 0:
 			_park(x, yy)
@@ -671,6 +719,7 @@ class City:
 		var hh := (h / 13 if right else h / 5) % 10
 		if lx == split or (not town and (lx in [0, 10] or ly in [0, 7])):
 			put(x, yy, land.lerp(Color("#77777c"), 0.35), 1, Color.BLACK, false, 0.4 if town else 0.1)
+			mark(x, yy, Tiles.ROAD)
 			return
 		var up := 4 + hh / 2
 		if town and yy < 12:
@@ -680,10 +729,14 @@ class City:
 		if not town:
 			up = 2 + hh / 4
 		_wall(x, yy, Color(roof.lerp(land, 0.5 if h % 4 == 1 else 0.15) * (0.82 + 0.03 * hh), 1), up, h)
+		if up < 9 and hh % 4 != 3 and str(form.look) not in ["sand", "hive"]:      # a pitched roof, its ridge along the street
+			mark(x, yy, (Tiles.RED_PITCH if hh % 3 == 0 and str(form.look) != "ice" else Tiles.PITCH) + ly)
 
 	func _park(x: int, yy: int):
 		var t := hash(Vector2i(x / 2, yy / 2)) % 10
 		put(x, yy, Color(trees * (0.7 + 0.05 * t), 1), 2 + t / 4 if t > 3 else 1, Color.BLACK, false, 0.2)
+		if t > 3:
+			mark(x, yy, Tiles.TREE)
 
 	## One block of a building: a calm roof, windows down its walls.
 	func _wall(x: int, yy: int, c: Color, up: int, h: int, share := 45):
@@ -708,10 +761,12 @@ class City:
 				var edge: bool = int(own.lv[i - wide]) != l or own.ramp[i] != 0
 				var g: Color = glow[d]
 				put(x, yy, Color(Color("#5c6070").lerp(g, 0.06 + 0.03 * l).lerp(land, 0.25), 1), 1 + l * 2, Color(g * 0.9, 1) if edge or hash(Vector2i(x / 2, yy / 2)) % 23 == 0 else Color.BLACK, true, 0.8)
+				if not edge:
+					mark(x, yy, Tiles.APRON)
 		var kit = Form.kit(str(form.own))
 		for i in kit.PADS.size():
 			var c: Vector2 = kit.DOCKS + Vector2(kit.PADS[i][0], kit.PADS[i][1]) + Vector2(M, M)
-			plan.pad(c, 7.0 if i < 12 else 11.0, COOL, maxi(2, plan.up_at(int(c.x), int(c.y))))
+			plan.pad(c, 7.0 if i < 12 else 11.0, COOL, maxi(2, plan.up_at(int(c.x), int(c.y))), Tiles.SHIPS[i / 3 % 3] if i % 3 == 1 else "")
 			if i % 3 == 1:
 				plan.box(Rect2i(Vector2i(c) - Vector2i(1, 4), Vector2i(3, 9)), Color("#dfe4ea"), 9)
 				plan.box(Rect2i(Vector2i(c) - Vector2i(4, 0), Vector2i(9, 3)), [Color("#c85a3c"), Color("#4a86b8")][i % 2], 8)
@@ -771,6 +826,7 @@ class City:
 				var iy := yy % ph
 				if ix >= pw - 2 or iy >= ph - 2:
 					put(x, yy, land.lerp(Color("#5c5c66"), 0.6).lerp(glow, 0.12), 1, Color(glow * (0.95 if (lx + yy) % 4 == 0 else 0.4), 1), true, 0.8)
+					mark(x, yy, Tiles.ROAD)
 					continue
 				if h % 14 == 0:
 					_park(x, yy)
@@ -799,10 +855,14 @@ class City:
 				var worn := rim * 0.09 + rough.get_noise_2d(x * 2.5, yy * 2.5) * 1.1
 				var lane := yy in [46, 47, 91, 92] or lx in [5, 6, 146, 147]
 				put(x, yy, Color("#a39a72") if lane else Color(Color("#666b76").lerp(land, 0.4) * (0.97 + 0.012 * n), 1), 1, Color("#4aa8ff") if lane and (lx + yy) % 6 == 0 else Color.BLACK, true, clampf(worn, 0.12, 0.8))
+				mark(x, yy, Tiles.ROAD if lane else Tiles.APRON)
 		for i in 14:
 			var c := Vector2(17.5 + 22.0 * (i % 6), 58.5 + 22.0 * (i / 6)) if i < 12 else Vector2(166.0, 60.0 + 27.0 * (i - 12))
 			plan.disc(c + Vector2(o), 9.0 if i < 12 else 13.0, Color("#5a5e69"), 1, Color("#20303c"))
-			plan.pad(c + Vector2(o), 7.0 if i < 12 else 11.0, COOL)
+			plan.pad(c + Vector2(o), 7.0 if i < 12 else 11.0, COOL, 2, Tiles.SHIPS[i / 3 % 3] if i % 3 == 1 else "")
+			for k in 16:                   # freight down both sides of it
+				if hash(Vector2i(i, k)) % 5 < 2:
+					plan.mark(int(c.x) + o.x + (-10 if k % 2 else 9), int(c.y) + o.y - 6 + k * 3 / 4, Tiles.LOAD)
 			if i % 3 == 1:                 # a ship standing on it
 				var q := Vector2i(c) + o
 				plan.box(Rect2i(q - Vector2i(1, 4), Vector2i(3, 9)), Color("#dfe4ea"), 5)

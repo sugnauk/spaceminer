@@ -616,6 +616,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - site_beacons → `landing.beacons` (where each site is on its globe and in flight, its light and name, approach camera, landing at the end of a trip)
 - landing
 - descent (the flight down to a planet and back up, behind your ship)
+- fly_tiles (the small blocks a place is made of close to: roofs, windows, pads, parked ships)
 - planet_fly (the world as that camera sees it: ground, clouds and the place in blocks)
 - pad_fly
 - surface + surface_gen + terrain

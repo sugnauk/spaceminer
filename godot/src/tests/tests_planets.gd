@@ -1321,12 +1321,18 @@ func test_planet_flight():
 	ok(Gen._early.is_empty() and m.pads.size() >= 8, "a capital laid out early is the one you land in")
 	var plan = null
 	while plan == null:
-		plan = g.planet_view.places.want(s, 200000)
+		plan = g.planet_view.places.want(s, 200000, true)
 	var off := 0.0
 	for i in m.pads.size():
 		var q: Vector2 = Places.pad_cell(plan, i + 1) - Vector2(Places.City.M, Places.City.M)
 		off = maxf(off, q.distance_to(m.pads[i].c / 24.0))
 	ok(off < 4.0, "each pad is where the city from the air shows it (%.1f tiles off at most)" % off)
+	var T = Places.Tiles
+	ok(plan.tiles.y == plan.h and plan.kind.count(T.TREE) > 50 and plan.kind.count(T.APRON) > 1000, "every block of it is cut into small ones")
+	var bare: int = plan.tiles._parts["pad15"][0]
+	plan.clear_pad(plan.pads[1])
+	var mid: int = (int(plan.pads[1].y) * plan.w + int(plan.pads[1].x)) * 4
+	ok(plan.tiles.map[mid] == bare + 7 and plan.tiles.map[mid + 3] <= 2, "nobody is parked on the pad you come down on")
 	var globe := {"pose": Basis.IDENTITY, "rim": Color.SKY_BLUE, "atmo": 1.0}      # it isn't drawn without a screen
 	for k in globe:
 		g.planet_view.hd.material.set_shader_parameter(k, globe[k])

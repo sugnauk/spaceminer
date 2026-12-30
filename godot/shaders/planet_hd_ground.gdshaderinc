@@ -31,7 +31,14 @@ varying flat float site_h;
 float level_k(vec3 u) {
 	if (dot(u, site_up) < 0.0) return 0.0;
 	vec2 q = vec2(dot(u, site_east), dot(u, cross(site_up, site_east))) / (site_size.xy * site_size.z * 0.5);
-	return 1.0 - smoothstep(0.7, 1.35, length(q));
+	return 1.0 - smoothstep(1.0, 1.6, length(q));
+}
+
+// How far from there the ground stays level, radii.
+float level_room(vec3 u) {
+	vec2 half_ = site_size.xy * site_size.z * 0.5;
+	vec2 q = vec2(dot(u, site_east), dot(u, cross(site_up, site_east))) / half_;
+	return dot(u, site_up) < 0.0 ? 0.0 : (1.0 - length(q)) * min(half_.x, half_.y) * 0.95;
 }
 #endif
 
@@ -144,6 +151,16 @@ int vox_march(vec3 ro, vec3 rd, float nf, float k, float hl, out vec3 cdir, out 
 		vec2 f;
 		vec2 auv;
 		vec3 id = col_id(p, nf, f, auv);
+#ifdef FLOWN
+		// over the level ground of the place: down to it in one go
+		float room = level_room(u);
+		float flat_top = 1.0 + k * site_h * 0.98;
+		if (room > 1.0 / nf && r > flat_top) {
+			t += min((r - flat_top) / down + 0.01 / nf, room);
+			pid = vec3(-1.0);
+			continue;
+		}
+#endif
 		// above the highest ground nearby: stride down to it, at most half a cell
 		float hm = textureLod(hmax, auv, 0.0).r;
 		hm += fine_top * (0.45 + hm);

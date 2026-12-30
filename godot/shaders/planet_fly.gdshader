@@ -40,6 +40,10 @@ uniform sampler2D plan_tex : filter_nearest, repeat_disable, hint_default_transp
 uniform sampler2D plan_lit : filter_nearest, repeat_disable, hint_default_black;
 uniform sampler2D plan_max : filter_nearest, repeat_disable, hint_default_white;
 uniform float plan_top = 1.0;
+// each block cut into 8 x 8 x 8, once it is big enough to see (src/planets/fly_tiles.gd)
+uniform sampler2D plan_map : filter_nearest, repeat_disable, hint_default_black;
+uniform sampler2D sheet : filter_nearest, repeat_disable, hint_default_black;
+uniform float fine_px = 2.5;                // from how many picture points a block
 uniform vec3 town : source_color = vec3(0.0);     // a city's own glow, once the sun is low
 
 const float CL_LO = 0.032;                  // the cloud deck: its floor, a block, blocks round the globe
@@ -54,6 +58,13 @@ float h31(vec3 p) { return fract(sin(dot(p, vec3(17.13, 127.1, 311.7))) * 43758.
 
 float up_of(vec2 c) {
 	return floor(texelFetch(plan_tex, ivec2(clamp(c, vec2(0.0), site_size.xy - 1.0)), 0).a * 42.5 + 0.5) - 1.0;
+}
+
+// the height of the small block at c, in blocks of the plan
+float fine_up(vec2 c) {
+	vec2 b = clamp(floor(c), vec2(0.0), site_size.xy - 1.0);
+	vec4 m = texelFetch(plan_map, ivec2(b), 0) * 255.0 + 0.5;
+	return floor(m.b) + mod(floor(texelFetch(sheet, ivec2(floor(m.rg)) * 8 + ivec2(clamp((c - b) * 8.0, vec2(0.0), vec2(7.9))), 0).a * 255.0 + 0.5), 128.0) / 8.0;
 }
 
 // the sky from inside or above the air
@@ -196,17 +207,42 @@ void fragment() {
 					vec3 p1 = ro + rd * tx;
 					float h0 = (length(p0) - rc) / site_size.z;
 					float h1 = (length(p1) - rc) / site_size.z;
-					if (h0 < -3.0) break;
+					if (h0 < -0.3) break;                // under the edge of it: the land there
 					ivec2 uv = ivec2(cell_i);
 					vec4 pc = texelFetch(plan_tex, uv, 0);
 					float up_ = floor(pc.a * 42.5 + 0.5) - 1.0;
 					vec4 pl = texelFetch(plan_lit, uv, 0);
+					bool fine = up_ >= -0.5 && site_size.z > t * pa * fine_px;
+					vec4 pm = fine ? floor(texelFetch(plan_map, uv, 0) * 255.0 + 0.5) : vec4(0.0);
+					float tall = up_;                   // of the plan's own block
+					if (fine) up_ = pm.b;
 					bool wall = up_ > 0.5 && h0 < up_ && in_;
-					bool roof = up_ >= -0.5 && !wall && h1 <= up_;
+					bool roof = up_ >= -0.5 && !wall && h1 <= up_ + pm.a / 8.0;
+					vec4 st = vec4(0.0); bool small = false; vec2 sc = vec2(0.0);
+					if ((wall || roof) && !wall && up_ < 0.5 && tall < 0.5 && pl.a < 0.12) { t = tx; in_ = true; side_ax = tn.x < tn.y ? 0.0 : 1.0; continue; }
+					float th = wall ? t : mix(t, tx, clamp((h0 - up_) / max(h0 - h1, 1e-5), 0.0, 1.0));
+					if (fine && roof) {
+						// down among its small blocks, one after the other
+						vec2 s0 = (q0 - cell_i) * 8.0; vec2 ds = dq * 8.0; vec2 is = inv / 8.0;
+						float a = t; bool from = in_; float ax = side_ax;
+						roof = false;
+						for (int j = 0; j < 24; j++) {
+							sc = clamp(floor(s0 + ds * (a + 1e-7)), vec2(0.0), vec2(7.0));
+							vec2 sn = (sc + step(vec2(0.0), dq) - s0) * is;
+							float z = min(max(min(sn.x, sn.y), a) + 1e-7, tx);
+							st = texelFetch(sheet, ivec2(pm.rg) * 8 + ivec2(sc), 0);
+							float su_ = up_ + mod(floor(st.a * 255.0 + 0.5), 128.0) / 8.0;
+							float ha = mix(h0, h1, (a - t) / (tx - t));
+							float hb = mix(h0, h1, (z - t) / (tx - t));
+							if (ha < su_ && from && ha > -0.3) { wall = true; th = a; side_ax = ax; }
+							else if (hb <= su_ && (up_ > 0.5 || tall > 0.5 || pl.a > 0.12 + 0.5 * h31(vec3(cell_i * 8.0 + sc, 4.0)))) { roof = true; th = mix(a, z, clamp((ha - su_) / max(ha - hb, 1e-6), 0.0, 1.0)); }
+							if (wall || roof) { small = true; up_ = su_; break; }
+							ax = sn.x < sn.y ? 0.0 : 1.0; from = true; a = z;
+							if (a >= tx - 1e-7) break;
+						}
+					}
 					if (wall || roof) {
-						float over = !wall && up_ < 0.5 ? pl.a : 1.0;
-						if (over < 0.12) { t = tx; in_ = true; side_ax = tn.x < tn.y ? 0.0 : 1.0; continue; }
-						float th = wall ? t : mix(t, tx, clamp((h0 - up_) / max(h0 - h1, 1e-5), 0.0, 1.0));
+						if (small) h0 = (length(ro + rd * th) - rc) / site_size.z;
 						vec3 P = ro + rd * th;
 						vec3 nn = wall ? (side_ax < 0.5 ? site_east * -sign(dq.x) : S * -sign(dq.y)) : normalize(P);
 						float nl = dot(site_up, sun);
@@ -215,7 +251,7 @@ void fragment() {
 						float sh = 1.0;
 						vec2 su = vec2(dot(sun, site_east), dot(sun, S)); float sz = max(nl, 0.08);
 						vec2 qh = q0 + dq * th + (wall ? (side_ax < 0.5 ? vec2(-sign(dq.x), 0.0) : vec2(0.0, -sign(dq.y))) * 0.5 : vec2(0.0));
-						float hh = wall ? h0 : up_;
+						float hh = small ? max(h0, tall) : (wall ? h0 : up_);
 						for (int k = 1; k < 16; k++) {
 							vec2 c2 = qh + su * float(k) * 0.9;
 							if (up_of(c2) > hh + float(k) * 0.9 * sz + 0.3) { sh = 0.0; break; }
@@ -223,14 +259,44 @@ void fragment() {
 						vec3 sunc = sun_col(nl);
 						vec3 base = pc.rgb * (0.9 + 0.2 * h31(vec3(cell_i, wall ? floor(h0) : 99.0)));
 						float ao = wall ? mix(0.55, 1.0, clamp(h0 / 6.0, 0.0, 1.0)) : 1.0;
+						float glass = 0.0; float own_lamp = 0.0;
+						if (small) {
+							base = st.a > 0.5 ? st.rgb : pc.rgb * st.rgb * 2.0;
+							own_lamp = st.a > 0.5 && st.r > 0.99 ? 1.0 : 0.0;
+							ao = wall ? 0.8 : 1.0;
+							// the small blocks' own shadows
+							vec2 q1 = q0 + dq * th + (wall ? (side_ax < 0.5 ? vec2(-sign(dq.x), 0.0) : vec2(0.0, -sign(dq.y))) * 0.02 : vec2(0.0));
+							float h9 = wall ? h0 : up_;
+							for (int k = 1; k < 6; k++) {
+								float d9 = float(k) * 0.14;
+								if (sh > 0.0 && fine_up(q1 + su * d9) > h9 + d9 * sz + 0.03) sh = 0.15;
+							}
+						} else if (fine && wall) {
+							// a house wall: floors two blocks high, windows with frames and sills, a door here and there
+							vec2 w8 = floor(vec2(fract(side_ax < 0.5 ? qc.y : qc.x), fract(h0)) * 8.0);
+							float fl = floor(h0); float up2 = mod(fl, 2.0);
+							float bay = h31(vec3(cell_i, side_ax + 5.0));
+							float hs = fract(pc.r * 91.7 + pc.b * 37.3);
+							base = pc.rgb * (0.94 + 0.1 * h31(vec3(w8, bay * 9.0)));
+							bool pane = up2 > 0.5 && w8.y > 0.5 && w8.y < 6.5 && (hs < 0.3 || (w8.x > 0.5 && w8.x < 6.5 && (hs > 0.65 || abs(w8.x - 3.5) > 0.9 || bay > 0.5)));
+							if (pane) { glass = 1.0; base = vec3(0.10, 0.14, 0.20) + haze * 0.10 * (w8.y / 7.0); }
+							else if (up2 > 0.5 && w8.y < 0.5) base *= 1.25;
+							else if (up2 > 0.5 && w8.y > 6.5) base *= 0.72;
+							else if (up2 < 0.5 && w8.y > 6.5) base *= 1.18;
+							else if (w8.x < 0.5) base *= 0.88;
+							if (fl < 0.5 && bay > 0.72 && w8.x > 1.5 && w8.x < 5.5 && w8.y < 6.5) { base = vec3(0.16, 0.13, 0.12); glass = w8.y > 3.5 && w8.x > 2.5 && w8.x < 4.5 ? 0.6 : 0.0; }
+						}
 						lit = base * ao * (sunc * max(dot(nn, sun), 0.0) * sh * day * 1.5 + haze * 0.3 * (0.35 + day) + vec3(0.03, 0.03, 0.05));
 						float shown = wall ? step(0.5, mod(floor(h0), 2.0)) * step(0.28, h31(vec3(cell_i.x + cell_i.y, floor(h0), 3.0))) : (up_ < 0.5 ? smoothstep(0.05, 0.5, pl.a) : smoothstep(0.6, 0.95, pl.a));
+						if (small) shown = own_lamp > 0.0 ? 0.0 : (tall < 0.5 ? smoothstep(0.05, 0.5, pl.a) * step(0.5, h31(vec3(cell_i * 8.0 + sc, 2.0))) : 0.0);
+						else if (fine && wall) shown *= glass * (0.45 + 0.55 * h31(vec3(cell_i, floor(h0) + 17.0)));
 						// the signs' light lies in pools, thickest between the houses
 						vec2 pq = cell_i / 15.0; vec2 pf = fract(pq); pf = pf * pf * (3.0 - 2.0 * pf); pq = floor(pq);
 						float pool = mix(mix(h31(vec3(pq, 7.0)), h31(vec3(pq + vec2(1.0, 0.0), 7.0)), pf.x), mix(h31(vec3(pq + vec2(0.0, 1.0), 7.0)), h31(vec3(pq + 1.0, 7.0)), pf.x), pf.y);
 						vec2 rimq = abs(cell_i / site_size.xy - 0.5) * 2.0;
 						lit += base * town * ao * (0.2 + 1.1 * pool * pool) * (1.0 - smoothstep(0.1, 0.55, nl)) * (1.0 - smoothstep(0.6, 0.95, max(rimq.x, rimq.y)));
 						lit += pl.rgb * shown * lamps * (wall ? 0.9 : 0.4) * mix(1.5, 0.55, smoothstep(0.15, 0.7, nl));
+						lit += st.rgb * own_lamp * lamps * 1.1;
 						T = th; got = true; water = 0.0;
 						break;
 					}
