@@ -698,22 +698,24 @@ func _sights(m: Dictionary):
 		var c := Vector2(row.fountain[0], row.fountain[1])          # no m.fountain: that brings the holo fish
 		_prop(m, "vx_city_fountain", c, Vector2(130, 96))
 		m.lamps.append((c + Vector2(0, 3)) * T)
+	var set_: Array = row.get("set", ["vx_city_bench", "vx_decor_table_round", "vx_cd_tree"])
 	for r in row.get("tables", []):
 		for y in range(r[1] + 2, r[1] + r[3], 5):
 			for x in range(r[0] + 2, r[0] + r[2] - 1, 5):
 				var p := Vector2(x, y)
 				if (x / 5 + y / 5) % 4 == 3:
 					if _clear(m, p, Vector2(26, 24)):
-						_prop(m, "vx_cd_tree", p, Vector2(26, 24))
+						_prop(m, set_[2], p, Vector2(26, 24))
 				elif _clear(m, p, Vector2(44, 62)):
-					_prop(m, "vx_city_bench", p - Vector2(0, 1.0), Vector2(40, 10))
-					_prop(m, "vx_decor_table_round", p + Vector2(0, 0.2), Vector2(20, 16))
+					_prop(m, set_[0], p - Vector2(0, 1.0), Vector2(40, 10))
+					_prop(m, set_[1], p + Vector2(0, 0.2), Vector2(20, 16))
 					_lamp(m, p)
+	var stand: Array = row.stand.map(func(e): return [e[0], Vector2(e[1], e[2])]) if row.has("stand") else VERGE
 	for v in row.get("verge", []):
 		for k in 2:
 			var i := k * 3
 			for x in range(v[0] + 2 + k * 2, v[1] - 1, 5):
-				var e: Array = VERGE[i % VERGE.size()]
+				var e: Array = stand[i % stand.size()]
 				var p := Vector2(x, top_row + 2.0 if k == 0 else low_row - 2.0)
 				if (x / 5) % 6 != 5 and _clear(m, p, e[1]):          # a gap now and then to cross by
 					_prop(m, e[0], p, e[1])
