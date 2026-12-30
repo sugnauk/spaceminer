@@ -10,6 +10,7 @@ const Folk := preload("res://src/onfoot/folk.gd")
 const Routines := preload("res://src/stations/routines.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 const FLOOR := {"cafe": "tile", "washing": "stone", "garden": "stone", "stall": "tile", "green": "stone", "work": "decking"}
+const MARKET := 26.0            # how far from a stop's area its night market goes, tiles
 const PACE := 24.0              # how fast they stroll
 const REST := 5.0               # and how long they stand at the end of it
 const NEAR := Vector2(760, 520) # who is drawn, from the middle of the screen
@@ -28,15 +29,26 @@ const STREETS := {
 		"lamp": "vx_city_neonpost", "tree": ["vx_city_glowtree", "vx_cd_tree_v2", "vx_city_sign_v"], "tub": ["vx_int_holo_globe", "vx_cd_planter", "vx_cd_spec"]}}
 const NEON := [Color(1.0, 0.35, 0.7), Color(0.3, 0.85, 1.0), Color(1.0, 0.65, 0.25), Color(0.6, 0.45, 1.0)]
 
-var look := "garden"
 var last_roof := -1
 var room
 var T := 24.0
+var doors := {}                 # Vector2i(x, y of the street side) -> true: a house's wall is there
 var folk: Array = []            # {who, p, face, act, legs}, and {to} for who walks
 
 func _init(r):
 	room = r
 	T = r.T
+	for b in room.plan.blocks:
+		if int(b[4]) > 0:
+			for x in range(int(b[2])):
+				doors[Vector2i(b[0] + x, b[1] + b[3])] = true
+
+## A night market round the stops, garden lanes on the way between them.
+func look(x: float, y: float) -> String:
+	for a in room.plan.areas:
+		if Rect2(a[0], a[1], a[2], a[3]).grow(MARKET).has_point(Vector2(x, y)):
+			return "market"
+	return "garden"
 
 ## Never the one next door has.
 func roof(foot: Vector2, w: int, deep: int, top: float):
@@ -46,9 +58,9 @@ func roof(foot: Vector2, w: int, deep: int, top: float):
 	last_roof = k
 	var r: Array = ROOFS[k]
 	if str(r[0]).begins_with("/"):
-		room._sheet(foot, w, deep, top, true, str(r[0]).substr(1))
+		_sheet(foot, w, deep, top, true, str(r[0]).substr(1))
 		return
-	room._sheet(foot, w, deep, top, false, "", true)
+	_sheet(foot, w, deep, top, false)
 	for y in range(deep):
 		for x in range(w):
 			room.add_static(r[0], foot + Vector2(x + 0.5, y + 0.5 - deep) * T, room.HALL_SLOT, 0.0, top + 1.5, -4998.0 + foot.y + y * 0.1)
@@ -56,27 +68,54 @@ func roof(foot: Vector2, w: int, deep: int, top: float):
 		var p := foot + Vector2(w * T * float(q[1]), -T * (deep * 0.5 - 0.1))
 		room.add_prop(q[0], p, room.HALL_SLOT, 0.0, Vector2.ZERO, top + 3.0)
 
+## The sheet of a roof with its edge: sloping to its sides in a style's colours
+## ("_gilt", "" for the station's own), or bare with a low lip.
+func _sheet(foot: Vector2, w: int, deep: int, top: float, slope: bool, sheet := ""):
+	var slot: int = room.HALL_SLOT
+	for y in range(deep):
+		for x in range(w):
+			var p := foot + Vector2(x + 0.5, y + 0.5 - deep) * T
+			var order := -4999.0 + foot.y + y * 0.1
+			var side := -1 if x == 0 else (1 if x == w - 1 else 0)
+			var end := -1 if y == 0 else (1 if y == deep - 1 else 0)
+			if slope and side != 0 and end != 0:
+				room.add_static("vx_sm_eavecorner" + sheet, p, slot, {Vector2i(-1, 1): 0.0, Vector2i(-1, -1): PI * 0.5, Vector2i(1, -1): PI, Vector2i(1, 1): -PI * 0.5}[Vector2i(side, end)], top, order)
+			elif slope and (side != 0 or end != 0):
+				room.add_static("vx_sm_eave" + sheet, p, slot, 0.0 if end > 0 else (PI if end < 0 else -side * PI * 0.5), top, order)
+			elif slope:
+				# one thing to a roof, in the same place on every one
+				var kit := "_v%d" % (2 + Vary.cell_hash(int(foot.x / T), int(foot.y / T), 23) % 4) if x == w / 2 and y == (deep - 1) / 2 else ""
+				room.add_static("vx_sm_top" + kit + sheet, p, slot, 0.0, top + 6.75, order)
+	if slope:
+		return
+	for y in range(deep):
+		for e in [0, 1]:
+			room.add_static("vx_sm_lip", foot + Vector2(2.0 if e == 0 else w * T - 2.0, (y + 0.5 - deep) * T), slot, PI * 0.5 if e == 0 else -PI * 0.5, top + 3.0, -4993.0 + foot.y)
+	for x in range(w):
+		room.add_static("vx_sm_lip", foot + Vector2((x + 0.5) * T, -1.0), slot, 0.0, top + 3.0, -4990.0 + foot.y)
+		room.add_static("vx_sm_lip", foot + Vector2((x + 0.5) * T, 2.0 - deep * T), slot, PI, top + 3.0, -4999.0 + foot.y + 0.05)
+
 func build():
-	if OS.get_environment("STREET") != "":
-		look = OS.get_environment("STREET")
-	var st: Dictionary = STREETS[look]
 	for q in room.plan.road:
+		var kind := look(q[0] + q[2] * 0.5, q[1])
 		for i in range(int(q[2])):
 			for j in range(2):
 				var k := Vary.cell_hash(q[0] + i, q[1] + j, 5)
-				if look == "market":
+				if kind == "market":
 					room.add_static("vx_rf_basalt" + ["", "", "", "_v2", "_v3"][k % 5], room.at(0, q[0] + i + 0.5, q[1] + j + 0.5), room.HALL_SLOT, 0.0, 0.0, -9700.0 + (q[1] + j) * T)
 				else:
 					_tile("tile", q[0] + i, q[1] + j)
-		_front(q, st)
+		_front(q, kind)
 	for q in room.plan.street:
 		var p: Vector2 = room.at(0, q[0], q[1])
 		var h := Vary.cell_hash(q[0], q[1], 13)
 		var kind := int(q[2])
+		var market := look(q[0], q[1]) == "market"
+		var st: Dictionary = STREETS["market" if market else "garden"]
 		_put([st.lamp, st.tub[h % 3], st.tree[h % 3], st.tub[(h / 3) % 3], "vx_city_bench"][kind], p)
 		if kind == 0:
 			room.lamp(p + Vector2(0, 14))
-			if look == "market":
+			if market:
 				room.glow(p, 100.0, Color(NEON[h % 4], 0.2))
 		elif kind == 4 and int(q[0]) % 2 == 0:
 			_who("town", p + Vector2(6, 1), PI * 0.5, "sit", int(q[0]) * 11 + int(q[1]), "sit")
@@ -91,7 +130,7 @@ func build():
 		var a: Vector2 = room.at(0, q[0], q[2] - 0.7)
 		_who("town", a, 0.0, "", int(q[0]) * 7 + int(q[2]) * 13)
 		folk[-1]["to"] = room.at(0, q[1], q[2] - 0.7)
-		if look == "market":           # company, and somebody the other way
+		if look((q[0] + q[1]) * 0.5, q[2]) == "market":           # company, and somebody the other way
 			_who("town", room.at(0, q[1], q[2] - 1.1), PI, "", int(q[0]) * 5 + int(q[2]) * 3)
 			folk[-1]["to"] = room.at(0, q[0], q[2] - 1.1)
 
@@ -101,7 +140,8 @@ static func ground(x: int, y: int) -> String:
 	return "vx_rf_pave" + ("_v2" if k == 0 else "_v3" if k < 4 else "")
 
 ## What people have put out before their doors, and strings of light over the way.
-func _front(q: Array, st: Dictionary):
+func _front(q: Array, kind: String):
+	var st: Dictionary = STREETS[kind]
 	var x := 1.0
 	var n := int(q[0]) + int(q[1])
 	var posts: Array = room.plan.street.filter(func(s): return int(s[2]) == 0 and s[1] == q[1])
@@ -114,12 +154,15 @@ func _front(q: Array, st: Dictionary):
 			var nm: String = st.front[(n + h / 7) % st.front.size()]
 			var p: Vector2 = room.at(0, q[0] + x, q[1] - 0.35)
 			var hung := nm.begins_with("vx_cd_sign")
+			if hung and not (doors.has(Vector2i(q[0] + int(x) - 1, q[1] - 1)) and doors.has(Vector2i(q[0] + int(x) + 1, q[1] - 1))):
+				nm = "vx_cd_planter"           # a sign needs a wall to hang on
+				hung = false
 			room.add_prop(nm, p - Vector2(0, 6 if hung else 0), room.ZONE_SLOT + h % 6, 0.0, Vector2.ZERO, 26.0 if hung else 0.0)
-			if look == "market":
+			if kind == "market":
 				room.glow(p + Vector2(0, 12), 70.0, Color(NEON[h % 4], 0.15))
 		n += 1
 		x += 2.5 + float(h % 4)
-	var many := int(q[2]) / (9 if look == "garden" else 6)
+	var many := int(q[2]) / (9 if kind == "garden" else 6)
 	for i in range(many):
 		var p: Vector2 = room.at(0, q[0] + (i + 0.5) * q[2] / float(many), q[1] + 1.2)
 		room.add_prop(st.string, p, room.HALL_SLOT, 0.0, Vector2.ZERO, 34.0, p.y + 20.0)

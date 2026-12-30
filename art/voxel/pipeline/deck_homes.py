@@ -17,6 +17,9 @@ where the old lamp tones burnt out white.
 | vx_sm_house, _v2.._v6 | 16x6x32 | a storey of housing, a tile wide: door, window, balcony, blank plate, arcade, sign |
 | vx_sm_roof, _v2.._v5 | 16x16x15 | housing roof, a tile: bare, air plant, garden, skylight, tank |
 | vx_sm_parapet | 16x4x7 | its edge |
+| vx_sm_top, _v2.._v5 | 16x16 | sheet roof, a tile: plain, or with one thing on it (Kepler, tube_yards.gd) |
+| vx_sm_eave, vx_sm_eavecorner | 16x16 | its sloping edge and corner; these and the top also in _white, _clan, _gilt |
+| vx_sm_lip | 16x4 | the low edge of a flat one |
 | vx_sm_tram_l, _r | 79x38x46 each | street tram, faces +x, hollow, doorways open; its rear and front half |
 | vx_sm_tramdoor | 10x4x28 | one leaf of its doors |
 | vx_sm_rail | 16x44x3 | its track, let into the paving |

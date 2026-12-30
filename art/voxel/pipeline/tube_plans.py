@@ -18,9 +18,10 @@ Writes godot/src/stations/tube_plans.gd (tube_deck.gd reads it), for each statio
     sights and beside the line: [kind, x, y, w, h]
     stores zone id: [x, y, w, h], a big store (station_stores.gd), its front to the south
     plots  kept clear for a big store: [area, x, y, w, h]
-    blocks what fills the ground by the line: [x, y, w, h, kind], kind 1 to 4 a
+    blocks what fills the ground by the line: [x, y, w, h, kind], kind 1 to 5 a
            house that many storeys high, below 0 a neon block (TOWERS); the ground
            its height hides is included
+    yards, street, road, walks: only where the layout says "grown"
     yards  small places people use between the houses: [kind, x, y, w, h] (tube_yards.gd)
     street what stands along the way: [x, y, 0 a lamp, 1 a tub, 2 a tree, 3 a planter or 4 a bench]
     road   its paving, two tiles deep: [x, y, tiles long]
@@ -32,7 +33,7 @@ Writes godot/src/stations/tube_plans.gd (tube_deck.gd reads it), for each statio
     squares, tower  as in station_plans.py: where a festival or a cup is held
     look, seed  the houses beside the line (houses.gd)
     rows   one string per tile row: " " space or hull nobody comes near, "h" that
-           hull where the map needs its outline, ":" streets, "r" the track bed,
+           hull where the map needs its outline, ":" streets or roofs, "r" the track bed,
            "B" a block, "S" a sight; inside the areas "=" paving, "P" a platform's
            edge (no wall), "a".."e" the raised floor of area 0 to 4
 """
@@ -56,6 +57,8 @@ BED = 2.9                      # half the track bed, tiles: two tracks
 SEEN = (18, 18)                # how far from the line you can see, tiles east-west and north-south
 # neon blocks (tube_deck.gd TOWERS): kind, tiles wide, tiles deep with what they hide
 NEON = [(-1, 5, 9), (-2, 5, 6), (-3, 5, 9), (-4, 4, 7), (-5, 5, 10)]
+# plain housing, packed close (the stations without "grown")
+HOUSES = [(5, 13, 13), (4, 11, 12), (4, 8, 12), (3, 9, 10), (3, 6, 9), (2, 7, 7), (2, 4, 6), (1, 5, 5), (1, 3, 4)]
 # homes grown along streets that run roughly east and west, PITCH tiles apart: what may stand there
 # (kind, tiles deep with what it hides, narrowest, widest, how often). A tall one needs the street behind it kept clear
 PITCH = 9
@@ -133,7 +136,7 @@ LAYOUTS = {
     },
     # where careers start: three stops, homes in between
     "kepler": {
-        "body": "colony", "seed": 5, "neon": (0.04, 0.14), "kinds": ["port", "shops", "exchange"], "big": ["systems", "modules", "armour", "pharmacy", "law"],
+        "body": "colony", "seed": 5, "grown": True, "neon": (0.04, 0.14), "kinds": ["port", "shops", "exchange"], "big": ["systems", "modules", "armour", "pharmacy", "law"],
         "names": [["Ring Docks", "The Ring Docks", "Your ship · shipworks"], ["Town Market", "Town Market", "Food · clothes · armour · guns"], ["Pilots' Hall", "The Pilots' Hall", "Contracts · ore and cargo"]],
         "stops": [(200, 292, 180, -1, 54, 54), (90, 115, 0, -1, 62, 64), (267, 203, 90, -1, 28, 28)],
         "via": [[(96, 266), (50, 212), (22, 150)], [(184, 140), (236, 152)], [(264, 268)]],
@@ -206,58 +209,35 @@ def ring(lay):
     return line, stops, cum[-1], leg, part
 
 
-def plan(name):
-    lay = LAYOUTS[name]
-    p, m, _ = S.body(lay["body"])
-    x0, y0 = float(p.X.min()), float(p.Y.min())
-    W, H = int(np.ptp(p.X) / K) + 1, int(np.ptp(p.Y) / K) + 1
-    xs, ys = (np.arange(W) + 0.5) * K + x0, (np.arange(H) + 0.5) * K + y0
-    ii = np.clip(((xs - p.X[0, 0]) / S.U).round().astype(int), 0, m.shape[0] - 1)
-    jj = np.clip(((p.Y[0, 0] - ys) / S.U).round().astype(int), 0, m.shape[1] - 1)
-    hull = m[np.ix_(ii, jj)].T
-    line, stops, L, leg, part = ring(lay)
-    X, Y = np.meshgrid(np.arange(W) + 0.5, np.arange(H) + 0.5)
-    dist, who = np.full(hull.shape, 1e9), np.zeros(hull.shape, int)
-    seen = np.zeros_like(hull)
-    for i, (px, py) in enumerate(line):
-        d = np.hypot(X - px, Y - py)
-        who = np.where(d < dist, i, who)
-        dist = np.minimum(dist, d)
-        seen |= (np.abs(X - px) < SEEN[0]) & (np.abs(Y - py) < SEEN[1])
-    g = np.full(hull.shape, " ")
-    g[hull] = "h"
-    area = np.zeros_like(hull)
-    shops, spots, plots, stores = {}, [], [], {}
-    for i, (ax, ay, aw, ah) in enumerate(lay["areas"]):
-        if not hull[ay:ay + ah, ax:ax + aw].all():
-            raise SystemExit("%s: area %d leaves the hull" % (name, i))
-        if dist[ay:ay + ah, ax:ax + aw].min() < BED:
-            raise SystemExit("%s: area %d is on the track" % (name, i))
-        area[ay:ay + ah, ax:ax + aw] = True
-        seen[max(0, ay - SEEN[1]):ay + ah + SEEN[1], max(0, ax - SEEN[0]):ax + aw + SEEN[0]] = True
-    for _, x, y, w, h in [q[1:] for q in lay["sights"]]:
-        seen[max(0, y - 14):y + h + 14, max(0, x - 14):x + w + 14] = True
-    seen &= hull
-    # space beside an open stretch
-    nxt = np.roll(line, -1, 0) - line
-    right = (X - line[who][..., 0]) * -nxt[who][..., 1] + (Y - line[who][..., 1]) * nxt[who][..., 0]
-    void = np.zeros_like(hull)
-    for k, a, b in lay["open"]:
-        void |= (leg[who] == k) & (part[who] > a) & (part[who] < b) & (right < 0) & (dist < 60)
-    seen &= ~void
-    bed = (dist < BED + 0.4) & ~area
-    sights = [list(q[1:]) for q in lay["sights"]]
-    used = ~seen | bed | area
-    for kind, x, y, w, h in sights:
-        if bed[y:y + h, x:x + w].any():
-            raise SystemExit("%s: %s is on the track" % (name, kind))
-        used[y:y + h, x:x + w] = True
-    # keep a tile clear by the bed and the areas, so nothing touches a train
-    keep = (dist < BED + 1.2) | (np.pad(area, 1)[2:, 1:-1] | np.pad(area, 1)[:-2, 1:-1] | np.pad(area, 1)[1:-1, 2:] | np.pad(area, 1)[1:-1, :-2])
-    used |= keep
-    rng = random.Random(name)
+def packed(lay, rng, used, g, area):
+    """Blocks side by side over all the ground."""
+    H, W = used.shape
+    blocks = []
+    for r in range(H):
+        for c in range(W):
+            if used[r, c]:
+                continue
+            # neon where the shops and the food are, plain homes toward the docks
+            north = 1.0 - r / H
+            low, more = lay.get("neon", (0.3, 0.55))
+            pool = NEON if rng.random() < low + north * more else HOUSES
+            for kind, w, h in rng.sample(pool, len(pool)) + HOUSES[-4:]:
+                # nothing tall just south of an area: it would hide its floor
+                if kind < 0 and "court" in lay and area[max(0, r + h - 15):r, c:c + w].any():
+                    continue
+                if r + h <= H and c + w <= W and not used[r:r + h, c:c + w].any():
+                    used[r:r + h, c:c + w] = True
+                    g[r:r + h, c:c + w] = "B"
+                    blocks.append([c, r, w, h, kind])
+                    break
+    return blocks, {}
+
+
+def grown(lay, rng, used, g, area):
+    """A neighbourhood along bending streets: blocks, and what lies between them."""
     blocks, yards, street, road, walks = [], [], [], [], []
     low, more = lay.get("neon", (0.3, 0.55))
+    H, W = used.shape
     front = np.full(W, -9)           # how far south each column is built
     last = {}
     for base in range(7, H + PITCH, PITCH):
@@ -325,6 +305,60 @@ def plan(name):
             if not free[y - 3:y + 1, x - 2:x + 2].any() and rng.random() < 0.7:
                 street.append([x, y, rng.choice((1, 2, 2, 3, 4))])
                 free[max(0, y - 3):y + 3, max(0, x - 3):x + 4] = True
+    return blocks, {"yards": yards, "street": street, "road": road, "walks": walks}
+
+
+def plan(name):
+    lay = LAYOUTS[name]
+    p, m, _ = S.body(lay["body"])
+    x0, y0 = float(p.X.min()), float(p.Y.min())
+    W, H = int(np.ptp(p.X) / K) + 1, int(np.ptp(p.Y) / K) + 1
+    xs, ys = (np.arange(W) + 0.5) * K + x0, (np.arange(H) + 0.5) * K + y0
+    ii = np.clip(((xs - p.X[0, 0]) / S.U).round().astype(int), 0, m.shape[0] - 1)
+    jj = np.clip(((p.Y[0, 0] - ys) / S.U).round().astype(int), 0, m.shape[1] - 1)
+    hull = m[np.ix_(ii, jj)].T
+    line, stops, L, leg, part = ring(lay)
+    X, Y = np.meshgrid(np.arange(W) + 0.5, np.arange(H) + 0.5)
+    dist, who = np.full(hull.shape, 1e9), np.zeros(hull.shape, int)
+    seen = np.zeros_like(hull)
+    for i, (px, py) in enumerate(line):
+        d = np.hypot(X - px, Y - py)
+        who = np.where(d < dist, i, who)
+        dist = np.minimum(dist, d)
+        seen |= (np.abs(X - px) < SEEN[0]) & (np.abs(Y - py) < SEEN[1])
+    g = np.full(hull.shape, " ")
+    g[hull] = "h"
+    area = np.zeros_like(hull)
+    shops, spots, plots, stores = {}, [], [], {}
+    for i, (ax, ay, aw, ah) in enumerate(lay["areas"]):
+        if not hull[ay:ay + ah, ax:ax + aw].all():
+            raise SystemExit("%s: area %d leaves the hull" % (name, i))
+        if dist[ay:ay + ah, ax:ax + aw].min() < BED:
+            raise SystemExit("%s: area %d is on the track" % (name, i))
+        area[ay:ay + ah, ax:ax + aw] = True
+        seen[max(0, ay - SEEN[1]):ay + ah + SEEN[1], max(0, ax - SEEN[0]):ax + aw + SEEN[0]] = True
+    for _, x, y, w, h in [q[1:] for q in lay["sights"]]:
+        seen[max(0, y - 14):y + h + 14, max(0, x - 14):x + w + 14] = True
+    seen &= hull
+    # space beside an open stretch
+    nxt = np.roll(line, -1, 0) - line
+    right = (X - line[who][..., 0]) * -nxt[who][..., 1] + (Y - line[who][..., 1]) * nxt[who][..., 0]
+    void = np.zeros_like(hull)
+    for k, a, b in lay["open"]:
+        void |= (leg[who] == k) & (part[who] > a) & (part[who] < b) & (right < 0) & (dist < 60)
+    seen &= ~void
+    bed = (dist < BED + 0.4) & ~area
+    sights = [list(q[1:]) for q in lay["sights"]]
+    used = ~seen | bed | area
+    for kind, x, y, w, h in sights:
+        if bed[y:y + h, x:x + w].any():
+            raise SystemExit("%s: %s is on the track" % (name, kind))
+        used[y:y + h, x:x + w] = True
+    # keep a tile clear by the bed and the areas, so nothing touches a train
+    keep = (dist < BED + 1.2) | (np.pad(area, 1)[2:, 1:-1] | np.pad(area, 1)[:-2, 1:-1] | np.pad(area, 1)[1:-1, 2:] | np.pad(area, 1)[1:-1, :-2])
+    used |= keep
+    rng = random.Random(name)
+    blocks, between = (grown if lay.get("grown") else packed)(lay, rng, used, g, area)
     g[seen & (g == "h")] = ":"
     for _, x, y, w, h in sights:
         g[y:y + h, x:x + w] = "S"
@@ -365,7 +399,7 @@ def plan(name):
             "line": [[round(float(a), 2), round(float(b), 2)] for a, b in line],
             "stops": [[round(float(s), 2), q[0], q[1], side[i]] for i, (s, q) in enumerate(zip(stops, lay["stops"]))],
             "areas": [list(a) for a in lay["areas"]], "lifts": [[hx + a, hy + b] for a, b in lay["lifts"]],
-            "shops": shops, "spots": spots, "sights": sights, "plots": plots, "stores": stores, "blocks": blocks, "yards": yards, "street": street, "road": road, "walks": walks,
+            "shops": shops, "spots": spots, "sights": sights, "plots": plots, "stores": stores, "blocks": blocks, **between,
             "docks": [[round((x - x0) / K, 2), round((y - y0) / K, 2), deg] for deg, x, y in S.SHAPES[lay["body"]]["docks"]],
             "rows": ["".join(r).rstrip() for r in g]}
 
