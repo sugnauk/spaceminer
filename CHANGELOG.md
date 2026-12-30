@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.416.2 (2026-12-30)
+
+- Port Mercato, Kethmaw and Hearthmoor load faster. Their streets are worked out in well under half the time, and every other capital gains too. Nothing in them has moved.
+
 ## v0.416.1 (2026-12-30)
 
 - Planets seen from space no longer have made-up lights scattered over them: after dark only the real cities glow, right where you land.
