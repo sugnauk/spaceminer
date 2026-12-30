@@ -24,6 +24,7 @@ extends RefCounted
 const Items := preload("res://src/stations/shop_items.gd")
 const Path := preload("res://src/onfoot/area_path.gd")
 const Photo := preload("res://src/ui/map_photo.gd")
+const Ground := preload("res://src/onfoot/area_ground.gd")
 const CityForm := preload("res://src/planets/city_form.gd")
 const CityAir := preload("res://src/planets/city_air.gd")
 const T := 24.0
@@ -31,6 +32,7 @@ const WU_M := 0.06              # metres per world unit (people: 0.09 m per 1.5 
 const MAX_PX := 360             # longest side of a floor image
 const CITY_PX := 760            # the same for a whole capital city
 const ARRIVE := 34.0            # this close to a route's end and you're there
+const RIDE := {"tram": 350.0, "train": 900.0}       # worth waiting for when it saves this much walking
 const FOG_R := 9.0              # tiles you can see round you in an unmapped site
 
 const SHOP_W := 8.0             # exchange.gd's shops, in tiles
@@ -53,7 +55,7 @@ const C_STAIRS := Color(0.3, 0.42, 0.5)
 const POI_COL := {"lift": Color("#56d8ff"), "exit": Color("#8fe07a"), "stairs": Color("#8d99a8"), "door": Color("#f6e3a6"),
 	"desk": Color("#f6e3a6"), "shop": Color("#f6e3a6"), "ship": Color("#8fe07a"), "seat": Color("#8fe07a"), "bench": Color("#dff2fa"),
 	"objective": Color("#ff5468"), "box": Color("#4dffe6"), "pad": Color("#e1cf82"), "service": Color("#bc9ef9"), "kiosk": Color("#f6e3a6"),
-	"game": Color("#a07cff")}
+	"game": Color("#a07cff"), "tram": Color("#ff8a7c"), "train": Color("#ff8a7c")}
 ## Room colours by the exchange's sectors (shop_items.gd SECTORS order).
 const SECTOR_COL := [Color("#ff7ab8"), Color("#ff6a4a"), Color("#ffb04a"), Color("#56d8ff"), Color("#8fe07a"), Color("#c9a6ff"), Color("#7ce08a")]
 const SECTOR_NAME := ["Looks", "Arms and armour", "Food and supplies", "Ship parts", "Fleet and base", "Services", "Decor"]
@@ -61,8 +63,8 @@ const SHOP_ICON := {"contracts": "jobs", "hidden": "backroom", "yard": "ship", "
 	"food2": "power", "rations": "grenade", "barber": "people", "threads": "cloth", "helmets": "helmet", "armour": "armour", "guns": "gun", "pharmacy": "medpen",
 	"outfit": "gear", "outfit2": "ore", "gear": "industry", "systems": "module", "ordnance": "combat", "fleet": "fleet", "modules": "home", "haulers": "crate",
 	"bots": "chip", "decor": "leaf", "paint": "drop"}
-const POI_ICON := {"lift": "exchange", "exit": "ship", "ship": "ship", "seat": "play", "door": "fleet", "stairs": "exchange", "desk": "coin", "shop": "coin", "bench": "craft",
-	"objective": "alert", "box": "armour", "pad": "ship", "service": "gear", "kiosk": "cell", "game": "play"}
+const POI_ICON := {"lift": "lift", "exit": "ship", "ship": "ship", "seat": "play", "door": "fleet", "stairs": "exchange", "desk": "coin", "shop": "coin", "bench": "craft",
+	"objective": "alert", "box": "armour", "pad": "ship", "service": "gear", "kiosk": "cell", "game": "play", "tram": "tram", "train": "tram"}
 const ROOM_ICON := {"cargo": "crate", "med": "medpen", "hangar": "ship", "bay": "ship", "hold": "crate", "armoury": "gun", "workshop": "craft", "quarters": "home", "cabin": "home", "common": "people",
 	"crew": "people", "hub": "overlay", "bridge": "play", "cockpit": "play", "hydro": "leaf", "trophy": "trophy", "cells": "cuffs", "engine": "power", "pad": "ship", "airlock": "ship",
 	"observ": "galaxy", "refin": "ingot", "hire": "people", "market": "coin", "district": "map"}
@@ -324,16 +326,36 @@ func _station_deck(d: Dictionary, n) -> Dictionary:
 			if not fronts.is_empty():
 				q.p = fronts[0]
 		pois.append(q)
+	var lines: Array = []
 	if n != null and not d.has("line"):
-		for st in n.stops:
-			pois.append({"p": st.p, "kind": "service", "name": "Tram stop", "minor": true})
+		for i in range(n.trams.size()):
+			var dock: String = str(n.DOCK_NAMES[int(n.trams[i].dock)]).capitalize()
+			var ends: Array = n.stops.filter(func(s): return int(s.line) == i)
+			ends.sort_custom(func(u, v): return int(u.end) < int(v.end))
+			lines.append({"kind": "tram", "pts": n.trams[i].pts, "stops": [{"p": ends[0].p, "name": "Tower hall"}, {"p": ends[1].p, "name": dock}]})
+			pois.append({"p": ends[0].p, "kind": "tram", "name": "Tram to the " + dock.to_lower(), "sub": "Leaves from the tower hall"})
+			pois.append({"p": ends[1].p, "kind": "tram", "name": dock + " tram", "sub": "To the tower hall"})
 	if n != null:
 		pois.append_array(_play(n))
 	var areas: Array = []
 	for a in d.get("areas", []):
 		areas.append({"r": Rect2((a.r as Rect2).position * T, (a.r as Rect2).size * T), "name": a.name, "stop": (a.stop as Vector2) * T})
-	return {"id": "deck", "name": "MAIN DECK", "label": "Main deck", "short": "Deck", "sub": "Shops · trams · docks" if areas.is_empty() else load("res://src/stations/tube_deck.gd").COUNT[areas.size()] + " areas · take the tube", "areas": areas, "line": _scaled(d.get("line", PackedVector2Array())),
+	return {"id": "deck", "name": "MAIN DECK", "label": "Main deck", "short": "Deck", "sub": "Shops · trams · docks" if areas.is_empty() else load("res://src/stations/tube_deck.gd").COUNT[areas.size()] + " areas · take the tube", "areas": areas, "lines": lines, "stairs": _grid_stairs(gr, Vector2.ZERO), "line": _scaled(d.get("line", PackedVector2Array())),
 		"rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img, "rooms": rooms, "pois": pois}
+
+## The flights of stairs of a deck grid, two rows deep: [{r, up}].
+func _grid_stairs(gr, o: Vector2) -> Array:
+	var out: Array = []
+	for y in range(gr.h - 1):
+		var x := 0
+		while x < gr.w:
+			var x0 := x
+			while x < gr.w and gr.at(x, y) == gr.STAIR and gr.at(x, y + 1) == gr.STAIR and (gr.at(x, y - 1) != gr.STAIR or gr.za[y * gr.w + x] < gr.zb[(y - 1) * gr.w + x] - 0.1):
+				x += 1
+			if x > x0:
+				out.append({"r": Rect2(Vector2(x0, y) * T + o, Vector2(x - x0, 2) * T), "up": Vector2.UP})
+			x += 1
+	return out
 
 ## A deck's tiles (deck_grid.gd): floor, raised floor and stairs.
 func _paint_grid(r: Raster, gr, o: Vector2):
@@ -418,7 +440,8 @@ func _exchange_floors(n, wi: int, only := []) -> Array:
 			pois.append_array(_play(n, rect))
 		var fname: String = str(n.floor_name(f)) if n != null and n.has_method("floor_name") else str(fd.name)   # task 5.7: regional floor names
 		out.append({"id": str(fd.id), "name": "L%d %s" % [int(fd.lv), fname], "label": "L%d %s" % [int(fd.lv), fname.capitalize()], "short": "L%d" % int(fd.lv), "sub": str(fd.sub),
-			"rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img, "rooms": rooms, "pois": pois})
+			"rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img, "rooms": rooms, "pois": pois,
+			"stairs": (fd.stairs as Array).map(func(sx): return {"r": Rect2(float(sx) * T, o + Ex.DECK_D * T, 2.0 * T, 2.0 * T), "up": Vector2.UP})})
 	return out
 
 ## What there is to play: old machines, pool tables (arcade/spots.gd) and, on a
@@ -468,7 +491,7 @@ func _deck_floor(n, f: int) -> Dictionary:
 	pois.append_array(n.map_pois(f))
 	pois.append_array(_play(n, rect))
 	return {"id": str(fd.id), "name": "L%d %s" % [int(fd.lv), str(fd.name)], "label": "L%d %s" % [int(fd.lv), str(fd.name).capitalize()], "short": "L%d" % int(fd.lv), "sub": str(fd.sub),
-		"rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img, "rooms": rooms, "pois": pois}
+		"rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img, "rooms": rooms, "pois": pois, "stairs": _grid_stairs(gr, o)}
 
 ## A hangar deck and the walkable interior of your ship on it (or just the
 ## ship, walked in open space or at your base).
@@ -560,7 +583,8 @@ func _sales_hall(n: Node) -> Dictionary:
 		{"p": n.CAP_P * T, "kind": "ship", "name": "Capital ships"}]
 	for k in range(n.STAGE_LIFTS.size()):
 		pois.append({"p": (n.STAGE_LIFTS[k] as Vector2) * T, "kind": "lift", "to": "", "name": "Floor lift"})
-	return {"id": "hall", "name": "SALES HALL", "label": "Sales hall", "short": "Hall", "sub": "", "rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img,
+	return {"id": "hall", "name": "SALES HALL", "label": "Sales hall", "short": "Hall", "sub": "",
+		"stairs": (n.STAIRS as Array).map(func(st): return {"r": Rect2(float(st[0]) * T, float(n.DECK_D) * T - T, float(st[1]) * T, 2.0 * T), "up": Vector2.UP}), "rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img,
 		"rooms": rooms, "pois": pois}
 
 func _home(n: Node) -> Dictionary:
@@ -696,8 +720,17 @@ func _surface(n: Node) -> Dictionary:
 	if n.get("dealer") != null and n.dealer.on():
 		pois.append({"p": n.dealer.p, "kind": "service", "name": n.dealer.who(), "sub": "Buys drugs, a few at a time"})
 	pois.append_array(_play(n))
+	var lines: Array = []
+	if (m.get("stops", {}) as Dictionary).size() > 1:      # the mag-train: one line, a pin for each stop
+		var halts: Array = []
+		for d in m.stops:
+			halts.append({"p": m.stops[d], "name": str(CityForm.city().name_of(m, d)), "d": str(d)})
+			pois.append({"p": m.stops[d], "kind": "train", "name": "%s stop" % halts[-1].name, "sub": "Mag-train"})
+		halts.sort_custom(func(a, b): return a.p.x < b.p.x)
+		var ty := float(m.get("train_y", n.TRAIN_Y))
+		lines.append({"kind": "train", "pts": PackedVector2Array([Vector2(halts[0].p.x, ty), Vector2(halts[-1].p.x, ty)]), "stops": halts})
 	for k in n.get("kiosks"):
-		if k.get("twin", false):
+		if str(k.kind) == "sf_train" and not lines.is_empty():
 			continue
 		var lab := str(k.get("label", "Kiosk"))
 		var parts := lab.split(" · ", true, 1)
@@ -717,7 +750,7 @@ func _surface(n: Node) -> Dictionary:
 	if ob.has("p") and str(ob.get("kind", "none")) != "none" and not ob.get("done", false):
 		pois.append({"p": ob.p, "kind": "objective", "name": "Contract objective", "live": true})
 	_boxes(n, pois)
-	return {"id": "site", "name": "SITE", "label": "Site", "short": "Site", "sub": "", "rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img,
+	return {"id": "site", "name": "SITE", "label": "Site", "short": "Site", "sub": "", "ground": m, "solids": n.solids, "lines": lines, "stairs": Ground.stairs(m), "rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img,
 		"rooms": rooms, "pois": pois}
 
 # ------------------------------------------------------------------- fog
@@ -817,9 +850,13 @@ func set_dest(info: Dictionary, floor_i: int, p: Vector2, name: String):
 
 func clear_dest():
 	dest = {}
+	_way = {}
+	_after = {}
+	Path.forget()
 
 ## The route for this map: {p (where to walk on your floor), name, text,
-## dist (metres, or -1 on another floor), floor (index of the end)}; {}
+## how (what to take, "" when you just walk), dist (metres on foot, or -1 when
+## there is no way), stairs (flights on the way), floor (index of the end)}; {}
 ## when there is none or it belongs to somewhere else.
 func guide(info: Dictionary) -> Dictionary:
 	if dest.is_empty() or info.is_empty() or str(dest.venue) != str(info.venue):
@@ -829,6 +866,10 @@ func guide(info: Dictionary) -> Dictionary:
 		return {}
 	var here := int(info.fl)
 	var me: Vector2 = info.player
+	var on := _aboard(info)
+	if not on.is_empty():
+		return {"p": on.p, "name": str(dest.name), "dist": 0.0, "stairs": 0, "floor": di, "how": "Get off at " + str(on.name), "aboard": true,
+			"text": "%s  ·  Get off at %s" % [str(dest.name), str(on.name)]}
 	if di == here:
 		var d := me.distance_to(dest.p)
 		if d < ARRIVE:
@@ -840,10 +881,11 @@ func guide(info: Dictionary) -> Dictionary:
 		var from := _area_at(info.floors[di], me)
 		var to := _area_at(info.floors[di], dest.p)
 		if not from.is_empty() and not to.is_empty() and from.name != to.name:
-			return {"p": from.stop, "name": str(dest.name), "dist": me.distance_to(from.stop) * WU_M, "floor": di,
-				"text": "%s  ·  Take the tube to %s" % [str(dest.name), str(to.name)]}
-		return {"p": dest.p, "name": str(dest.name), "dist": d * WU_M, "floor": di,
-			"text": "%s  ·  %d m" % [str(dest.name), int(round(d * WU_M))]}
+			return _told(info, from.stop, di, "Take the tube to %s" % str(to.name))
+		var r := _ride(info.floors[di], me, dest.p)
+		if not r.is_empty():
+			return _told(info, r.a.p, di, "Take the %s to %s" % ["mag-train" if r.line.kind == "train" else "tram", str(r.b.name)])
+		return _told(info, dest.p, di, "")
 	var hop := _first_hop(info, here, di)
 	var fd: Dictionary = info.floors[di]
 	if hop.is_empty():
@@ -852,8 +894,59 @@ func guide(info: Dictionary) -> Dictionary:
 	if str(hop.kind) == "lift":
 		var via: Dictionary = info.floors[floor_index(info, str(hop.to))]
 		how = "Take the lift to " + str(fd.label if hop.to == fd.id else via.label)
-	return {"p": hop.p, "name": str(dest.name), "dist": me.distance_to(hop.p) * WU_M, "floor": di, "hop": hop,
-		"text": "%s  ·  %s" % [str(dest.name), how]}
+	# a lift at the far end of a tram line
+	var r := _ride(info.floors[here], me, hop.p)
+	if not r.is_empty():
+		how = "Take the tram to " + str(r.b.name)
+	var out := _told(info, hop.p if r.is_empty() else r.a.p, di, how)
+	out.hop = hop
+	return out
+
+## One leg of a route in words and numbers: to p on your floor, then what to take.
+func _told(info: Dictionary, p: Vector2, di: int, how: String) -> Dictionary:
+	var pts := way(info, {"p": p})
+	var m := Path.length(pts) * WU_M
+	if _climb.get("pts") != _way.get("pts") or info.get("fog", false):
+		_climb = {"pts": _way.get("pts"), "n": 0 if info.get("fog", false) else Path.stairs(info.floors[int(info.fl)], pts).size()}
+	var n := int(_climb.n)
+	var walk := "%d m" % int(round(m))
+	if n > 0:
+		walk += ", %s" % ("one flight of stairs" if n == 1 else "%d flights of stairs" % n)
+	return {"p": p, "name": str(dest.name), "dist": m, "stairs": n, "floor": di, "how": how, "walk": walk, "text": "%s  ·  %s" % [str(dest.name), how if how != "" else walk]}
+
+var _climb := {}
+
+## The tram or train worth taking from p to q on floor f: {line, a, b} (the
+## stops to get on and off at), or {} when you may as well walk. Judged as the
+## crow flies, so following either choice never changes it on the way.
+func _ride(f: Dictionary, p: Vector2, q: Vector2) -> Dictionary:
+	var best := {}
+	var most := 0.0
+	for line in f.get("lines", []):
+		for a in line.stops:
+			for b in line.stops:
+				if is_same(a, b):
+					continue
+				var saves: float = p.distance_to(q) - p.distance_to(a.p) - q.distance_to(b.p) - RIDE[line.kind]
+				if saves > most:
+					most = saves
+					best = {"line": line, "a": a, "b": b}
+	return best
+
+## The stop you are on your way to, while you ride: {p, name}, or {}.
+func _aboard(info: Dictionary) -> Dictionary:
+	var n := scene()
+	var lines: Array = info.floors[int(info.fl)].get("lines", [])
+	if lines.is_empty():
+		return {}
+	if str(info.kind) == "surface":
+		if not (n.ride as Dictionary).is_empty():
+			for s in lines[0].stops:
+				if str(s.d) == str(n.ride.d):
+					return s
+	elif int(n.riding) >= 0:
+		return lines[int(n.riding)].stops[int(n.ride_end)]
+	return {}
 
 func _scaled(line: PackedVector2Array) -> PackedVector2Array:
 	var out := PackedVector2Array()
@@ -873,7 +966,7 @@ func way(info: Dictionary, gd: Dictionary) -> PackedVector2Array:
 	if gd.is_empty():
 		return PackedVector2Array()
 	var me: Vector2 = info.player
-	if info.get("fog", false):
+	if info.get("fog", false) or gd.get("aboard", false):
 		return PackedVector2Array([me, gd.p])        # no path through rooms you haven't seen
 	var f: Dictionary = info.floors[int(info.fl)]
 	if _way.get("to") != gd.p or _way.get("f") != f.id or (_way.at as Vector2).distance_to(me) > T * 0.75:
@@ -887,7 +980,11 @@ var _way := {}
 ## The rest of a route by tube: [the ride, the walk from that platform].
 func ride_on(info: Dictionary) -> Array:
 	var f: Dictionary = info.floors[int(info.fl)]
-	if dest.is_empty() or str(dest.floor) != str(f.id):
+	if dest.is_empty():
+		return []
+	if not (f.get("lines", []) as Array).is_empty():
+		return _ride_on(info, f)
+	if str(dest.floor) != str(f.id):
 		return []
 	var a := _area_at(f, info.player)
 	var b := _area_at(f, dest.p)
@@ -907,6 +1004,29 @@ func ride_on(info: Dictionary) -> Array:
 	ride.append(line[j])
 	if _after.get("to") != dest.p:
 		_after = {"to": dest.p, "pts": Path.way(f, b.stop, dest.p)}
+	return [ride, _after.pts]
+
+## The same by tram or mag-train.
+func _ride_on(info: Dictionary, f: Dictionary) -> Array:
+	var end: Vector2 = dest.p
+	if str(dest.floor) != str(f.id):
+		var hop := _first_hop(info, int(info.fl), floor_index(info, str(dest.floor)))
+		if hop.is_empty():
+			return []
+		end = hop.p
+	var b := _aboard(info)
+	var ride := PackedVector2Array([info.player])
+	if b.is_empty():
+		var r := _ride(f, info.player, end)
+		if r.is_empty():
+			return []
+		b = r.b
+		ride = PackedVector2Array([r.a.p])
+		for q: Vector2 in [r.a.p, r.b.p]:      # out to the track, along it, and in again
+			ride.append(Geometry2D.get_closest_point_to_segment(q, r.line.pts[0], r.line.pts[-1]))
+	ride.append(b.p)
+	if _after.get("to") != end or _after.get("from") != b.p:
+		_after = {"to": end, "from": b.p, "pts": Path.way(f, b.p, end)}
 	return [ride, _after.pts]
 
 var _after := {}
@@ -945,13 +1065,16 @@ func _first_hop(info: Dictionary, a: int, b: int) -> Dictionary:
 	var target: String = fs[b].id
 	var best := {}
 	var best_d := 99
+	var near := INF
 	for poi in fs[a].pois:
 		for to in _tos(poi):
 			if floor_index(info, to) < 0:
 				continue
 			var d := _hops(info, to, target)
-			if d >= 0 and d < best_d:
+			var far: float = (info.player as Vector2).distance_to(poi.p) if a == int(info.fl) else 0.0
+			if d >= 0 and (d < best_d or d == best_d and far < near):      # of two lifts, the nearer
 				best_d = d
+				near = far
 				best = poi.duplicate()
 				best["to"] = to
 	return best
@@ -1003,7 +1126,7 @@ func places(info: Dictionary, fi: int) -> Array:
 		if poi.get("minor", false) or not seen_at(info, f, poi.p):
 			continue
 		out.append({"name": str(poi.name), "sub": str(poi.get("sub", "")), "p": poi.p, "col": poi.get("col", POI_COL.get(str(poi.kind), Color.WHITE)), "kind": str(poi.kind),
-			"icon": str(poi.get("icon", POI_ICON.get(str(poi.kind), "map"))), "group": str(poi.get("group", "Getting around" if str(poi.kind) in ["lift", "exit", "door", "stairs", "ship"] else "Places")), "id": str(poi.get("tag", ""))})
+			"icon": str(poi.get("icon", POI_ICON.get(str(poi.kind), "map"))), "group": str(poi.get("group", "Getting around" if str(poi.kind) in ["lift", "exit", "door", "stairs", "ship", "tram", "train"] else "Places")), "id": str(poi.get("tag", ""))})
 	# one list a group, in the order the groups first come
 	var order: Array = []
 	for p in out:

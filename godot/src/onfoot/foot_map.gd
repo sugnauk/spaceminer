@@ -132,6 +132,10 @@ class MiniView extends Control:
 		var gd: Dictionary = am.guide(info)
 		if not gd.is_empty():
 			var tp: Vector2 = gd.p
+			for q in am.way(info, gd):         # where the way leaves the map, not where it ends
+				if not view.grow(-30.0).has_point(q):
+					tp = q
+					break
 			if not view.grow(-30.0).has_point(tp) and tp.distance_to(me) > 1.0:
 				var dir := (tp - me).normalized()
 				var c := box.get_center()
@@ -187,7 +191,7 @@ class Mini extends AreaMap.View:
 	func on_me(now: Dictionary):
 		info = now
 		k = size.x / float(now.get("span", SPAN))
-		at = now.player
+		at = now.player - Vector2(0, rise(now.player))
 
 	func _process(dt: float):
 		t += dt

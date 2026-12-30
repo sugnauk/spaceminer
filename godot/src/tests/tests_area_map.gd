@@ -13,7 +13,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_station_map, test_tube_route, test_belt_map, test_station_identity, test_other_maps, test_derelict_fog]
+	return [test_station_map, test_tube_route, test_city_ways, test_tram_ways, test_belt_map, test_station_identity, test_other_maps, test_derelict_fog]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -146,6 +146,88 @@ func test_tube_route():
 	ok(on.size() == 2 and on[0].size() > 2 and on[1][-1].distance_to(far.p) < 60.0, "the route shows the ride and the walk after it")
 	am.clear_dest()
 	ex._swap(ex.SCENE, o) if ex.node == null else null
+	ex.undock()
+	if ex.node != null and ex.node.has_method("start_launch"):
+		ex.node.start_launch()
+		ex.launch_done()
+
+## A capital's routes keep to its stairs, and take the mag-train when it is far.
+func test_city_ways():
+	var Gen = load("res://src/planets/surface_gen.gd")
+	var am = g.area_map
+	for key in ["city_forgeheart", "city_mercato"]:
+		if g.scenes.in_mode():
+			g.scenes.exit({})
+		if g.sites.site(key).is_empty():
+			continue
+		ok(g.sites.enter(key, 0, {"district": "port"}), "land in %s" % key)
+		var sc = g.scenes.mode_node
+		var m: Dictionary = sc.map
+		var info: Dictionary = am.current()
+		var f: Dictionary = info.floors[0]
+		ok((f.stairs as Array).size() > 3, "%s: the map marks its stairs (%d)" % [key, f.stairs.size()])
+		ok(f.lines.size() == 1 and f.lines[0].stops.size() == m.stops.size(), "%s: and the mag-train with its stops" % key)
+		var bad := 0
+		var lost: Array = []
+		var up := 0
+		var n := 0
+		for p in am.places(info, 0):
+			if p.group == "Places" or not (m.stops as Dictionary).values().any(func(s): return s.distance_to(p.p) < 2400.0):
+				continue
+			var from: Vector2 = (m.stops as Dictionary).values().reduce(func(a, b): return a if a.distance_to(p.p) < b.distance_to(p.p) else b)
+			var pts: PackedVector2Array = Path.way(f, from, p.p)
+			n += 1
+			if pts.size() < 3 and from.distance_to(p.p) > 900.0:
+				lost.append(p.name)
+			up += Path.stairs(f, pts).size()
+			for i in range(1, pts.size() - 2):      # (its two ends may lie in a counter or a doorway)
+				var was: Vector2 = pts[i]
+				for k in range(1, ceili(was.distance_to(pts[i + 1]) / 3.0) + 1):
+					var q: Vector2 = pts[i].move_toward(pts[i + 1], k * 3.0)
+					if sc.floor_at(q) == false or absf(sc.elev(q) - sc.elev(was)) > sc.STEP_UP:
+						bad += 1
+					was = q
+		ok(n > 10 and lost.is_empty(), "%s: a way to each of %d places %s" % [key, n, str(lost)])
+		ok(bad == 0 and up > 0, "%s: by the stairs (%d flights), never over an edge (%d)" % [key, up, bad])
+		# across the city: on foot to the platform, then the train
+		var far: Vector2 = f.lines[0].stops[0].p if sc.player.p.x > f.rect.get_center().x else f.lines[0].stops[-1].p
+		am.set_dest(info, 0, far + Vector2(0, 60), "Marker")
+		var gd: Dictionary = am.guide(info)
+		var here: Vector2 = f.lines[0].stops.map(func(s): return s.p).reduce(func(a, b): return a if a.distance_to(sc.player.p) < b.distance_to(sc.player.p) else b)
+		ok(str(gd.how).begins_with("Take the mag-train to") and (gd.p as Vector2) == here, "%s: far across town it says to take the train (%s)" % [key, gd.text])
+		ok(am.ride_on(info).size() == 2, "%s: and the map draws the ride" % key)
+		sc.player.p = far
+		am.set_dest(info, 0, far + Vector2(200, 40), "Marker")
+		ok(str(am.guide(am.current()).how) == "", "%s: round the corner you walk" % key)
+		am.clear_dest()
+	if g.scenes.in_mode():
+		g.scenes.exit({})
+
+## A station's trams: on its map, and taken when they save you a walk.
+func test_tram_ways():
+	var am = g.area_map
+	var ex = g.exchange
+	var wi: int = g.db.capital_planet(g.db.system_by_key("crossroads"))
+	g.S.current = wi
+	var o := {"wi": wi, "label": "CROSSROADS", "region": ex.FStyle.station_key(g, g.galaxy.system_of(wi))}
+	ex._swap(ex.hall_scene(o), o)
+	var room = ex.node
+	var info: Dictionary = am.current()
+	var f: Dictionary = info.floors[int(info.fl)]
+	ok(room.trams.size() > 0 and f.lines.size() == room.trams.size(), "the map draws each of its %d trams" % room.trams.size())
+	var line: Dictionary = f.lines.reduce(func(a, b): return a if a.stops[0].p.distance_to(a.stops[1].p) > b.stops[0].p.distance_to(b.stops[1].p) else b)
+	room.player.p = line.stops[0].p + Vector2(0, 40)
+	am.set_dest(info, int(info.fl), line.stops[1].p + Vector2(0, 60), "Marker")
+	info = am.current()
+	var gd: Dictionary = am.guide(info)
+	ok(str(gd.how) == "Take the tram to " + str(line.stops[1].name) and am.ride_on(info).size() == 2, "to the far end you take the tram (%s)" % str(gd.text))
+	room.ride_tram(f.lines.find(line), 0)
+	ok(str(am.guide(am.current()).how) == "Get off at " + str(line.stops[1].name), "aboard it says where to get off")
+	room.riding = -1
+	room.player.p = line.stops[1].p
+	am.set_dest(info, int(info.fl), line.stops[1].p + Vector2(200, 0), "Marker")
+	ok(str(am.guide(am.current()).how) == "", "and from there you walk")
+	am.clear_dest()
 	ex.undock()
 	if ex.node != null and ex.node.has_method("start_launch"):
 		ex.node.start_launch()

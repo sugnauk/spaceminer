@@ -558,7 +558,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - crew_bonds (what is left to build: `docs/CREW_STORIES.md`) → `g.bonds` (how at home your crew are, and the story each tells you once they trust you: who wants a word, their mission, who comes along on it) + crew_tales (the stories themselves: `TRADE`, one for each job) + crew_tales_own (the hand-made people's: `OWN`, `PEOPLE`) + crew_deeds → `g.bonds.deeds` (what the endings change)
 - foot_bot
 - foot_zoom
-- area_map + area_path (the walk round walls)
+- area_map + area_path (the walk round walls) + area_ground (the same on a planet, by its stairs)
 - foot_map (its minimap)
 - wristlink
 
@@ -617,6 +617,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - landing
 - descent
 - pad_fly
+- pad_walk (walking into your ship on a planet pad: up the ramp, round the deck, out again or take off)
 - surface + surface_gen + terrain
 - city_adverts (adverts, news and graffiti in cities and outposts; `_grand`: Meridian's giant pieces, `_giants`: the other capitals')
 - city_wear (wear and mess by how rich or poor a street is: `wealth()`)

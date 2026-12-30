@@ -111,7 +111,7 @@ static func tube_chart(key: String, dock: int, closed: Array) -> Dictionary:
 	for i in range(areas_.size()):
 		var a: Array = pl.areas[i]
 		rooms_.append({"r": Rect2(a[0], a[1], a[2], a[3]), "name": areas_[i].long, "sub": areas_[i].sub})
-		pois.append({"p": stop_point(pl, i), "kind": "service", "name": areas_[i].name + " stop", "sub": "Tube"})
+		pois.append({"p": stop_point(pl, i), "kind": "train", "name": areas_[i].name + " stop", "sub": "Tube", "icon": "tram", "group": "Getting around"})
 	for i in range(pl.lifts.size()):
 		var poi := {"p": Vector2(pl.lifts[i][0], pl.lifts[i][1] + 1.4), "kind": "exit" if i == dock else "door", "name": str(DOCK_NAMES[i]).capitalize(), "sub": "Lift to your ship" if i == dock else str(DOCK_SUBS[i])}
 		if i == dock:
