@@ -448,7 +448,7 @@ func _init(scene):
 	if whole:
 		drones = DRONES_CITY
 		var ar: Array = sc.map.areas
-		for i in range(3):
+		for i in range(ar.size()):
 			if str(ar[i].d) == "market":
 				var r: Rect2i = ar[i].r
 				run_x = Vector2(0.0, float(r.end.x + 4) * T) if i == 0 else Vector2(Gen.W * T, float(r.position.x - 4) * T)

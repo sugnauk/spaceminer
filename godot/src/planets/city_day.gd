@@ -157,28 +157,34 @@ func _way(kp: Vector2, r: Rect2) -> Array:
 				return [Vector2(x, kp.y), Vector2(x, kp.y + 38.0), Vector2(r.get_center().x, r.end.y - 30.0), Vector2(r.get_center().x, r.end.y + 16.0)]
 	return [Vector2(r.get_center().x, r.end.y + 16.0)]
 
-## Room for two pallets in the cargo yard, twice.
+## Room for two pallets in the cargo yard, twice, and once in each of a city's
+## own working yards (m.haul: city_plan.gd).
 func _yard():
-	if not s.map.has("cargo"):
+	if s.map.has("cargo"):
+		var c := Rect2(s.map.cargo)
+		var mid := Vector2(s.ship_pad.c.x if s.ship_pad.has("c") else c.get_center().x * T, (c.position.y + 5.0) * T)
+		for i in range(SITES):
+			_pallets(c, mid)
+	for r in s.map.get("haul", []):
+		_pallets(Rect2(r), Rect2(r).get_center() * T)
+
+## The free spot for two pallets that is nearest to mid.
+func _pallets(c: Rect2, mid: Vector2):
+	var best := {}
+	var bd := INF
+	for y in range(int(c.position.y) + 2, int(c.end.y) - 2):
+		for x in range(int(c.position.x) + 3, int(c.end.x) - 9):
+			var a := Vector2(x + 0.5, y + 0.5) * T
+			var d := a.distance_to(mid)
+			if d < bd and _clear(a) and sites.all(func(q): return (q.a as Vector2).distance_to(a) > 260.0):
+				bd = d
+				best = {"a": a, "b": a + Vector2(APART, 0)}
+	if best.is_empty():
 		return
-	var c: Rect2 = Rect2(s.map.cargo)
-	var mid := Vector2(s.ship_pad.c.x if s.ship_pad.has("c") else c.get_center().x * T, (c.position.y + 5.0) * T)
-	for i in range(SITES):
-		var best := {}
-		var bd := INF
-		for y in range(int(c.position.y) + 2, int(c.end.y) - 2):
-			for x in range(int(c.position.x) + 3, int(c.end.x) - 9):
-				var a := Vector2(x + 0.5, y + 0.5) * T
-				var d := a.distance_to(mid)
-				if d < bd and _clear(a) and sites.all(func(q): return (q.a as Vector2).distance_to(a) > 260.0):
-					bd = d
-					best = {"a": a, "b": a + Vector2(APART, 0)}
-		if best.is_empty():
-			return
-		best.merge({"n": [CRATES, 0], "from": 0})
-		sites.append(best)
-		for p in [best.a, best.b]:
-			s.solids.append(Rect2(p - Vector2(18, 13), Vector2(36, 26)))
+	best.merge({"n": [CRATES, 0], "from": 0})
+	sites.append(best)
+	for p in [best.a, best.b]:
+		s.solids.append(Rect2(p - Vector2(18, 13), Vector2(36, 26)))
 
 func _clear(a: Vector2) -> bool:
 	var l: float = s.ground_lift(a)

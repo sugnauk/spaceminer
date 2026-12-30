@@ -652,7 +652,7 @@ class City:
 	## A city with streets of its own (city_form.gd OWN): its rings, ledges and
 	## stairs a step up each level, its water, its pads and its line.
 	func _own_streets():
-		var glow := {"market": NEON[str(form.look)][0], "port": Color("#8fd8ff"), "show": NEON[str(form.look)][1]}
+		var glow := {"market": NEON[str(form.look)][0], "port": Color("#8fd8ff"), "show": NEON[str(form.look)][1], "food": Color("#ffb45a")}
 		for yy in Form.H:
 			for x in wide:
 				var i := yy * wide + x

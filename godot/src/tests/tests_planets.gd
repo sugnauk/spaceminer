@@ -18,7 +18,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_form, test_lowtown, test_own_streets, test_houses, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_outpost_stores, test_outpost_town, test_wilds, test_wild_plans, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
+	return [test_capitals, test_city_sites, test_city_map, test_city_form, test_lowtown, test_own_streets, test_wide_city, test_houses, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_outpost_stores, test_outpost_town, test_wilds, test_wild_plans, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -241,6 +241,31 @@ func test_own_streets():
 		var h := hash(kit.ground().open)
 		ok(not grounds.has(h), "%s: no other capital has its streets" % nm)
 		grounds[h] = true
+
+## Port Mercato is a wide city: a fourth stop where you eat, rides you can look
+## out on, and more building than floor.
+func test_wide_city():
+	ok(g.sites.enter("city_mercato", 0, {"district": "port"}), "you land in Port Mercato")
+	var sc = g.scenes.mode_node
+	var m: Dictionary = sc.map
+	ok(m.stops.keys() == ["show", "market", "food", "port"] and int(m.w) > 900, "four stops across %d tiles" % int(m.w))
+	for d in m.stops:
+		var to: Array = m.kiosks.filter(func(k): return str(k.kind) == "sf_train" and (k.p as Vector2).distance_to(m.stops[d]) < 400.0).map(func(k): return str(k.to))
+		ok(to.size() == 3 and not d in to, "%s: the train goes to the other three" % d)
+	for z in ["cafe", "noodles", "grill", "bar"]:
+		ok(m.kiosks.any(func(k): return str(k.get("zone", "")) == z and str(CityForm.area_at(m, k.p).d) == "food"), "%s is on Lantern Quay" % z)
+	for q in [["show", "market"], ["market", "food"], ["food", "port"]]:
+		var t: float = sc.ride_time(m.stops[q[0]], m.stops[q[1]])
+		ok(t > 9.0 and t < 15.0, "%s to %s takes %.1f s" % [q[0], q[1], t])
+	ok(sc.ride_time(m.stops.port, m.stops.show) < 21.0, "the express runs right across in %.1f s" % sc.ride_time(m.stops.port, m.stops.show))
+	ok(CityForm.city().name_of(m, "food") == "Lantern Quay", "it goes by its own name")
+	var kit = CityForm.kit(str(CityForm.of(g.sites.site("city_mercato")).own))
+	var G: Dictionary = kit.ground()
+	var share := float(Array(G.open).count(1)) / Array(G.ins).count(1)
+	ok(share < 0.56, "about half of it is floor (%d%%)" % int(share * 100.0))
+	ok(sc.day != null and sc.day.sites.size() == 4, "crates are carried in the cargo yard and both breakers' yards")
+	sc._ride("food")
+	ok(sc.district_now() == "food", "and you can ride there")
 
 ## The houses of a capital (houses.gd): every design is there, none stands
 ## beside its like, feature buildings are few and stand in quarters, and two cities don't build the same street.

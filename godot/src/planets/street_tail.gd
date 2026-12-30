@@ -351,7 +351,7 @@ func _go(dt: float):
 			ride = {"to": str(st.to), "t": 0.0, "out": false}
 			lost_t = 0.0
 			h.g.audio.play("launch", Vector2.ZERO, -4.0)
-			h.g.notify("They've taken the train to the %s: take the next one" % str(s.CityGen.NAMES.get(st.to, "next stop")), h.WARN)
+			h.g.notify("They've taken the train to the %s: take the next one" % s.CityGen.name_of(s.map, str(st.to)), h.WARN)
 		"meet":
 			plan.pop_front()
 			_arrive()
@@ -583,7 +583,7 @@ func text() -> String:
 			return "Find them: " + clue_text()
 		"follow":
 			if not ride.is_empty():
-				return "Take the train to the %s" % str(s.CityGen.NAMES.get(str(ride.to), "next stop"))
+				return "Take the train to the %s" % s.CityGen.name_of(s.map, str(ride.to))
 			return "Follow the one with the case" if split_done else "Follow them without being seen"
 		"meet":
 			return "Record the meeting: %d%%" % int(rec * 100.0)
