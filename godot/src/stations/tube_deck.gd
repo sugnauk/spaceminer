@@ -11,6 +11,7 @@ extends "res://src/stations/station_deck.gd"
 
 const Tube := preload("res://src/stations/tube_plans.gd")
 const Sights := preload("res://src/stations/tube_sights.gd")
+const Yards := preload("res://src/stations/tube_yards.gd")
 const Rooms := preload("res://src/stations/tube_rooms.gd")
 const TubeCrowd := preload("res://src/stations/tube_crowd.gd")
 const Stores := preload("res://src/stations/station_stores.gd")
@@ -57,6 +58,7 @@ var strip: Array = []           # the stops of that ride (transit_hud.gd)
 var express: Array = []         # how far along each is
 var towers := {}                # cell -> [[model, p, order, half, high]]
 var sights
+var yards                       # the streets by the line and who is in them, where the plan has them
 var rooms
 var stores                      # the big stores in it (station_stores.gd)
 
@@ -345,13 +347,28 @@ func _line():
 		lamp(q[0] + side * (88.0 if i % 2 else -88.0))
 		add_prop("vx_sm_arch", q[0], HALL_SLOT, q[1], Vector2.ZERO, 0.0, q[0].y + 130.0)
 
+## Roofs that differ from house to house (tube_yards.gd ROOFS), not the plain
+## ones of the other stations.
+func _roof(foot: Vector2, w: int, deep: int, top: float):
+	if yards == null or kit == "hive":
+		super(foot, w, deep, top)
+	else:
+		yards.roof(foot, w, deep, top)
+
+func _between_floor(x: int, y: int) -> String:
+	if plan.has("yards"):
+		return Yards.ground(x, y)
+	return "vx_sm_roof" + str({0: "_v2", 1: "_v3", 2: "_v4", 3: "_v5"}.get(Vary.cell_hash(x, y, 8) % 23, ""))
+
 ## What fills the ground by the line: houses, and blocks of neon.
 func _between():
 	for y in range(row_of.size()):
 		for x in range(row_of[y].length()):
 			if row_of[y][x] == ":":
-				var k := Vary.cell_hash(x, y, 8) % 23
-				add_static("vx_sm_roof" + str({0: "_v2", 1: "_v3", 2: "_v4", 3: "_v5"}.get(k, "")), at(0, x + 0.5, y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + y * T)
+				add_static(_between_floor(x, y), at(0, x + 0.5, y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + y * T)
+	if plan.has("yards"):
+		yards = Yards.new(self)
+		yards.build()
 	var deal := Houses.deal(str(plan.look), int(plan.seed))
 	for b in plan.blocks:
 		var kind := int(b[4])
@@ -365,7 +382,7 @@ func _between():
 		var p := foot + Vector2(b[2] * T * 0.5, -float(w[1]) * T * 0.5)
 		for y in range(int(b[3])):         # its yard
 			for x in range(int(b[2])):
-				add_static("vx_sm_roof", at(0, b[0] + x + 0.5, b[1] + y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + (b[1] + y) * T)
+				add_static("vx_sm_roof" if yards == null else Yards.ground(b[0] + x, b[1] + y), at(0, b[0] + x + 0.5, b[1] + y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + (b[1] + y) * T)
 		var r := Rect2(p.x - w[2], p.y - w[3] - 60.0, w[2] * 2.0, w[3] + 120.0)
 		for cy in range(floori(r.position.y / (CELL * T)), floori(r.end.y / (CELL * T)) + 1):
 			for cx in range(floori(r.position.x / (CELL * T)), floori(r.end.x / (CELL * T)) + 1):
@@ -737,6 +754,8 @@ func interact():
 func draw_more(v):
 	super(v)
 	sights.draw(v)
+	if yards != null:
+		yards.draw(v)
 	rooms.draw(v)
 	if stores != null:
 		stores.draw(v)

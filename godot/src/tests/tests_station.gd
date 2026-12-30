@@ -446,6 +446,7 @@ func test_tube_more():
 	ok(room.sales == -1 and not room.has_hall() and room.transit().stops.all(func(d): return d.shut == ""), "nothing at Kepler waits for your first ship")
 	ok(room.shelter != null, "the animal shelter has its counter")
 	_common(room, "Kepler")
+	_yards(room)
 	var f: Dictionary = g.area_map.current().floors[-1]
 	ok(f.areas.size() == 3 and str(f.sub).begins_with("Three"), "the map knows its three areas")
 	# taken by another power it gets that one's hull, and the line doesn't fit in it
@@ -453,6 +454,35 @@ func test_tube_more():
 	var body: String = Tube.Tube.PLANS.kepler.body
 	ok(Tube.plan_of(g, g.S.current) == ("kepler" if g.exchange.shape(g.S.current) == body else ""), "the line is there while its hull is")
 	_off()
+
+## The neighbourhood by Kepler's line: small places between the houses, people in
+## them, a market by the stops and gardens between, on ground nothing else has.
+func _yards(room):
+	var y = room.yards
+	ok(y != null and y.folk.size() > 60, "people live along the line")
+	var kinds := {}
+	var looks := {}
+	var bad: Array = []
+	for q in room.plan.yards:
+		kinds[q[0]] = true
+		var r := Rect2(q[1], q[2], q[3], q[4])
+		for b in room.plan.blocks:
+			if r.intersects(Rect2(b[0], b[1], b[2], b[3])):
+				bad.append(q)
+	for q in room.plan.road:
+		looks[y.look(q[0] + q[2] * 0.5, q[1])] = true
+	ok(kinds.size() == y.FLOOR.size() and looks.size() == 2, "every kind of place, and both streets")
+	ok(bad.is_empty(), "no house stands in a yard (%s)" % str(bad))
+	var gone: Array = []
+	for st in y.STREETS.values():
+		for nm in st.front + st.tree + st.tub + [st.lamp, st.string]:
+			if not ResourceLoader.exists("res://assets/voxel/%s.png" % nm):
+				gone.append(nm)
+	for q in y.ROOFS:
+		for nm in q[1].map(func(e): return e[0]) + [q[0] if not str(q[0]).begins_with("/") else "vx_sm_eave" + str(q[0]).substr(1)]:
+			if not ResourceLoader.exists("res://assets/voxel/%s.png" % nm):
+				gone.append(nm)
+	ok(gone.is_empty(), "every model in it is there (%s)" % str(gone))
 
 func _common(room, what: String):
 	ok(not room.wonders.list.is_empty(), "%s: its landmark stands" % what)
