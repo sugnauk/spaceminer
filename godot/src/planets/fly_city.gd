@@ -133,7 +133,10 @@ func _row(yy: int):
 		plan.raise[c] = 1 + l * RISE
 
 func _stand(p: Array):
-	var part: Array = plan.tiles.kit(str(p[0]))
+	var nm := str(p[0])
+	if nm == "vx_city_shop_shell":       # their roofs differ
+		nm += ["", "_v2", "_v3"][absi(int(p[1].x / T) + int(p[1].y / T) / 3) % 3]
+	var part: Array = plan.tiles.kit(nm)
 	if part.is_empty():
 		return
 	var at: Vector2 = p[1] / T

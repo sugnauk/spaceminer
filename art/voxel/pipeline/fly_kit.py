@@ -94,8 +94,105 @@ def whole(name):
     return out, u, -lo, book
 
 
-SHELLS = ("vx_city_shop_shell",)
-ROOF = np.array([5, 40])
+SHELL = "vx_city_shop_shell"
+# awning stripes, sign, wall, roof slabs, what stands on the roof
+SHOPS = {SHELL: ((54, 59), 52, 34, (39, 5), "skylight"), SHELL + "_v2": ((43, 59), 11, 33, (35, 34), "garden"), SHELL + "_v3": ((23, 59), 73, 36, (38, 40), "solar")}
+SHIPS = ("vx_ship_harrow", "vx_ship_badger", "vx_ship_albatross")
+PADS = (15, 24)                 # surface_gen.gd PAD and PAD_L
+SHIP_LONG = 0.92                # of its pad: fly_tiles.gd
+
+
+def shop(style):
+    """The walk-in shops have no roof and no front, so that you see into them on
+    foot. From the air they get both: lit windows under an awning and a roof
+    with something on it."""
+    v, u, mid, book = whole(SHELL)
+    awning, sign, wall, slabs, roof = SHOPS[style]
+    d, h, w = v.shape
+    v = np.concatenate([v[:27], np.zeros((17, h, w), np.uint8)])
+    v = np.concatenate([v, np.zeros((44, 6, w), np.uint8)], axis=1)
+    zz, yy, xx = np.mgrid[0:44, 0:h + 6, 0:w]
+    s = h - 3                   # the front wall
+    v[:28, s, :] = wall
+    v[:28, 2:s, :4] = v[:28, 2:s, -4:] = wall
+    glass = (yy == s) & (zz >= 5) & (zz < 19) & (xx >= 5) & (xx < w - 5)
+    v[glass] = np.where((zz[glass] - 5) % 7 == 0, 45, np.where((xx[glass] * 7 + zz[glass] // 7 * 5) % 11 < 4, 11, 18))
+    r = np.random.RandomState(len(style))
+    for x in range(7, w - 10, 7):               # wares on the shelves
+        for z in (6, 13):
+            v[z:z + 2 + r.randint(4), s, x:x + 2 + r.randint(3)] = (45, 46, 35, 22, 43)[r.randint(5)]
+    v[glass & ((xx - 5) % 15 == 0)] = 20
+    door = (yy == s) & (zz >= 1) & (zz < 18) & (abs(xx - w // 2) < 7)
+    v[door] = np.where((abs(xx[door] - w // 2) == 6) | (xx[door] == w // 2) | (zz[door] > 15), 20, 11)
+    hood = (yy > s) & (yy < s + 7) & (zz == 23 - (yy - s) // 2) & (xx >= 3) & (xx < w - 3)
+    v[hood] = np.where(xx[hood] // 5 % 2 == 0, awning[0], awning[1])
+    v[24:30, s + 1, 30:w - 30] = 20
+    for x in range(34, w - 34):  # letters
+        if x % 7 < 5:
+            v[25:29, s + 1, x] = np.where(np.arange(4) == x // 7 * 3 % 4, 20, sign)
+    v[27, :s + 1, :] = np.where((yy[0, :s + 1] // 12 + xx[0, :s + 1] // 12) % 2 == 0, slabs[0], slabs[1])
+    for part in (np.s_[27:30, :3, :], np.s_[27:30, s - 2:s + 1, :], np.s_[27:30, :s, :3], np.s_[27:30, :s, -3:]):
+        v[part] = 36 if wall != 36 else 32
+
+    def box(x, y, z, a, b, c, m):
+        v[27:27 + z + c, y:y + b, x:x + a] = m
+    if roof == "skylight":
+        v[27:31, 20:56, 34:96] = 7
+        panes = np.where((xx[0, 22:54, 36:94] % 10 == 0) | (yy[0, 22:54, 36:94] % 11 == 0), 7, np.where(xx[0, 22:54, 36:94] // 10 % 3 == 1, 18, 11))
+        v[30, 22:54, 36:94] = panes
+        for x in (8, 104):
+            box(x, 16, 2, 16, 14, 4, 26)
+            box(x + 3, 19, 6, 10, 8, 1, 6)
+        box(106, 46, 0, 12, 12, 9, 7)
+    elif roof == "garden":
+        for x, y, a, b in ((8, 10, 46, 16), (8, 52, 46, 14), (76, 52, 46, 14)):
+            box(x, y, 0, a, b, 4, 33)
+            r = np.random.RandomState(x + y)
+            for _ in range(a * b // 9):
+                px, py = x + 2 + r.randint(a - 5), y + 2 + r.randint(b - 5)
+                v[27:32 + r.randint(5), py:py + 3, px:px + 3] = (51, 51, 43, 51, 54, 19)[r.randint(6)]
+        for x in range(8, 122, 8):      # a string of lamps
+            box(x, 38, 0, 2, 2, 8, 18)
+        box(80, 10, 0, 34, 20, 8, 45)
+        box(84, 14, 8, 26, 12, 2, 59)
+    else:
+        for x in (10, 34, 58):
+            for y in (12, 42):
+                box(x, y, 0, 20, 24, 4, 24)
+                v[30, y + 1:y + 23, x + 1:x + 19] = np.where((xx[0, y + 1:y + 23, x + 1:x + 19] % 6 == 0) | (yy[0, y + 1:y + 23, x + 1:x + 19] % 8 == 0), 24, 13)
+        box(90, 12, 0, 26, 26, 12, 22)
+        box(94, 16, 12, 18, 18, 1, 45)
+        box(92, 50, 0, 24, 14, 5, 26)
+        box(95, 53, 5, 7, 8, 1, 6)
+        box(106, 53, 5, 7, 8, 1, 6)
+    return v, u, mid, book
+
+
+def ship_sides(pal, name, pad):
+    """A ship on a pad seen from behind, then from its side, a pad's width
+    each; the side begins half a tile on (planet_fly.gdshader's corners)."""
+    v, _, _, book = whole(name)
+    long = int(pad * N * SHIP_LONG)
+    k = v.shape[2] / long       # voxels to a small block
+    pp = k * N / C              # to a point
+    rows = int(v.shape[0] / pp) + 6
+    out = np.zeros((rows, pad * C * 2, 4), np.uint8)
+    for side in (0, 1):
+        w = v.swapaxes(1, 2)[:, :, :] if side == 0 else v       # [z, away from you, across]
+        first = np.argmax(w > 0, axis=1)
+        face = np.take_along_axis(w, first[:, None], axis=1)[:, 0]
+        if side:
+            face = face[:, ::-1]                                # its nose is up the page
+        rgb, _, glow = colours(pal, face, book, False)
+        n = int(face.shape[1] / pp)
+        x0 = (pad * C - n) // 2 + side * (pad * C + C // 2)
+        for y in range(rows - 5):
+            for x in range(n):
+                z, i = int((y + 0.5) * pp), int((x + 0.5) * pp)
+                if z < face.shape[0] and face[z, i] and x0 + x < out.shape[1]:
+                    out[rows - 5 - y, x0 + x, :3] = np.clip(rgb[z, i] * 255.0, 0, 255)
+                    out[rows - 5 - y, x0 + x, 3] = 128 + int(min(127, glow[z, i] * 60))
+    return out
 
 
 def colours(pal, mat, book, house):
@@ -113,7 +210,7 @@ def colours(pal, mat, book, house):
 
 
 def bake(pal, name, k, house):
-    v, u, mid, book = whole(name)
+    v, u, mid, book = shop(name) if name in SHOPS else whole(name)
     u *= k
     d, h, w = v.shape
     if not v.any():
@@ -129,9 +226,6 @@ def bake(pal, name, k, house):
         tw = max(1, int(round((xs.max() - xs.min() + 1) * u / TILE)))
         th = max(1, int(round((ys.max() - ys.min() + 1) * u / TILE)))
     # from above
-    if name in SHELLS:                      # its roof lifts off for the player: on again
-        v = v.copy()
-        v[d - 2, 1:-1, 1:-1] = np.where(v[d - 2, 1:-1, 1:-1] > 0, v[d - 2, 1:-1, 1:-1], ROOF[(np.add.outer(np.arange(h - 2) // 8, 0 * np.arange(w - 2))) % 2])
     top = np.zeros((th * N, tw * N, 4), np.uint8)
     zs = np.arange(1, d + 1)[:, None, None]
     high = (np.where(v > 0, zs, 0)).max(axis=0)
@@ -177,7 +271,7 @@ def bake(pal, name, k, house):
             if xi < 0 or xi >= w or face[zi, xi] == 0:
                 continue
             front[fh - 1 - z, x, :3] = np.clip(rgb[zi, xi] * 255.0, 0, 255)
-            front[fh - 1 - z, x, 3] = 64 if paint[zi, xi] else 128 + int(min(127, glow[zi, xi] * 60))
+            front[fh - 1 - z, x, 3] = 64 if paint[zi, xi] else 128 + int(min(127, glow[zi, xi] * (15 if name in SHOPS else 60)))
     return top, front
 
 
@@ -199,6 +293,10 @@ def write(pal, group, names):
         b = bake(pal, n, k, house)
         if b:
             got[n] = b
+    if group == "common":
+        for n in SHIPS:
+            for pad in PADS:
+                got["%s@%d" % (n, pad)] = np.zeros((N, N, 4), np.uint8), ship_sides(pal, n, pad)
     ta, th = pack([(n, b[0].shape[1], b[0].shape[0]) for n, b in got.items()], 512)
     fa, fh = pack([(n, b[1].shape[1], b[1].shape[0]) for n, b in got.items()], 1024)
     top = np.zeros((th, 512, 4), np.uint8)
@@ -231,6 +329,7 @@ def main():
             stem = re.sub(r"(_v\d+)?(_\d+)?(_[lr])?$", "", n)
             if n in src or stem in src or n.rsplit("_", 1)[0] in src:
                 names[n] = 1.0
+    names.update({n: 1.0 for n in SHOPS})
     write(pal, "common", [(n, k, False) for n, k in sorted(names.items())])
     for look in LOOKS:
         houses = [os.path.basename(p)[:-5] for p in glob.glob(os.path.join(VOX, "vx_ho_%s_*.json" % look))]
