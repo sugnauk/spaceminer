@@ -315,6 +315,8 @@ func setup(game, o := {}):
 		if bay < doors.size():
 			doors[bay].set_open(true)
 		start_fly("in")
+		if bool(o.get("over_pad", false)):
+			fly.over_the_pad()             # you came in seen from outside (dock_run.gd)
 	elif bool(o.get("arrive", false)) and not g.smoke:
 		arrive = float(o.get("arrive_k", 0.3))
 		if bay < doors.size():
@@ -1645,6 +1647,7 @@ func start_launch():
 			g.aboard.take_seat()
 		return
 	launch = 0.0
+	g.exchange.run.warm()
 	player.seated = true
 	if ops != null:
 		ops.flush()                     # paid crew work is done before you go

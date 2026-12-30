@@ -20,6 +20,7 @@ const BASE := "res://src/stations/home_base.tscn"   # your walkable home base (v
 const APPROACH_T := 2.6       # seconds the autopilot takes to bring you in
 const ART_WAIT := 1.0         # over your bay, the longest you wait for art still loading
 const AirlockSeq := preload("res://src/stations/airlock_seq.gd")
+const DockRun := preload("res://src/stations/dock_run.gd")
 const LiftRide := preload("res://src/stations/lift_ride.gd")
 const TramLines := preload("res://src/stations/tram_lines.gd")
 const Air := preload("res://src/art/air.gd")
@@ -78,6 +79,7 @@ var bay := 0                  # last bay you were given
 var last_home := false        # the last dock was at your base
 var last_port := {}           # and the dock itself (you come out of the one you went into)
 var auto_in := true           # the autopilot docks and lands you (off in tests unless one turns it on)
+var run                       # the flight in and out, seen from behind your ship (dock_run.gd)
 var due := {}                 # the dock the autopilot brought you to: {pt, wi, idle}
 
 func _init(game):
@@ -93,6 +95,7 @@ func _init(game):
 	veil.draw.connect(draw_veil)
 	add_child(veil)
 	auto_in = not g.smoke
+	run = DockRun.new(g, self)
 
 func _ready():
 	var sc = g.get("scenes")
@@ -159,7 +162,7 @@ func inside() -> bool:
 	return node != null or (g.get("scenes") != null and g.scenes.has_method("in_mode") and g.scenes.in_mode() and str(g.scenes.mode) == "station_interior")
 
 func busy() -> bool:
-	return not tr.is_empty() or not appr.is_empty() or (g.get("scenes") != null and g.scenes.has_method("busy") and g.scenes.busy())
+	return not tr.is_empty() or not appr.is_empty() or run.holds() or (g.get("scenes") != null and g.scenes.has_method("busy") and g.scenes.busy())
 
 # ------------------------------------------------------- shopping rules
 
@@ -440,6 +443,7 @@ func _ready_to_dock(pt: Dictionary) -> bool:
 func _process(dt: float):
 	if g.S.is_empty():
 		return
+	run.step(dt)
 	_near_zoom()
 	if inside():
 		g.msiege.aboard(dt)
@@ -693,6 +697,12 @@ func dock(pt := {}) -> bool:
 			path = [join, pt.door, pt.bay]
 			opts["dock_cls"] = str(pt.cls[0])
 	appr = {"t": 0.0, "path": path, "face": float(pt.get("face", -PI * 0.5)), "home": home, "opts": opts, "k": 0.0, "scene": dest, "flown": flown, "gate": [pt.get("c"), pt.get("i")]}
+	if run.shows(pt):
+		# seen from behind your ship, into the place itself; the hangar takes over with her over the pad
+		appr.path = []
+		appr.run = true
+		opts["over_pad"] = true
+		run.into(pt)
 	g.audio.play("tick", Vector2.ZERO)
 	return true
 
@@ -741,6 +751,9 @@ func enter_base() -> bool:
 ## in through the door (or down onto the pad), slowing as it goes; the
 ## station's docking card ticks through and the art loads meanwhile.
 func step_approach(dt: float):
+	if bool(appr.get("run", false)):
+		_step_run(dt)
+		return
 	if _taken_over(dt):
 		return
 	appr.t += dt
@@ -782,6 +795,28 @@ func step_approach(dt: float):
 		var o: Dictionary = appr.opts
 		appr = {}
 		_begin(dest, o, "fade")
+
+## The same, flown behind your ship (dock_run.gd): she hangs over her bay until
+## the scene is there, and it comes up behind the picture.
+func _step_run(dt: float):
+	appr.t += dt
+	g.S.velocity = Vector2.ZERO
+	if run.k >= 1.0 and last_port.has("door"):
+		g.S.player = last_port.door
+		g.S.facing = float(appr.face)
+		if g.get("camera") != null:
+			g.camera.position = g.S.player
+	if not run.there():
+		return
+	appr.wait = float(appr.get("wait", 0.0)) + dt
+	var dest: String = str(appr.scene)
+	var ld = g.get("loader")
+	if ResourceLoader.load_threaded_get_status(dest) == ResourceLoader.THREAD_LOAD_IN_PROGRESS or (ld != null and ld.busy() and float(appr.wait) < ART_WAIT):
+		return
+	var o: Dictionary = appr.opts
+	appr = {}
+	_swap(dest, o)
+	run.fade_off()
 
 ## The walkable scene of the station you are docked at.
 func hall_scene(o: Dictionary) -> String:
@@ -886,13 +921,24 @@ func can_dock_run(pt: Dictionary) -> bool:
 
 ## The hangar's launch animation has finished: fade back out to space.
 func launch_done() -> bool:
-	if node == null or not tr.is_empty():
+	if node == null or not tr.is_empty() or run.holds():
 		return false
 	if g.smoke:
 		_unmount()
 		return true
-	_begin("", {}, "fade")
+	if run.able() and not port_leaving().is_empty():
+		run.away()
+	else:
+		_begin("", {}, "fade")
 	return true
+
+## The dock you fly out of now, your base's among them.
+func port_leaving() -> Dictionary:
+	if last_home:
+		for pt in ports(int(g.S.current)):
+			if str(pt.kind) == "base":
+				return pt
+	return port_out()
 
 ## Out of whatever you are docked at without going back to space, for a scene of
 ## its own (careers/pit.gd), and back in with the same opts.
@@ -1049,7 +1095,7 @@ func _unmount():
 
 func draw_veil():
 	g.msiege.draw_veil(veil)
-	if not appr.is_empty():
+	if not appr.is_empty() and not appr.get("run", false):
 		_draw_card(veil, 0.0, float(appr.t))
 	if tr.is_empty():
 		return

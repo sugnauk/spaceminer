@@ -85,6 +85,7 @@ var steer_v := 0.0
 var name_ := ""
 var spot_name := ""
 var model := ""
+var seen := false              # flown before: you can skip it
 
 func setup(game, port: Dictionary, o := {}):
 	g = game
@@ -92,6 +93,7 @@ func setup(game, port: Dictionary, o := {}):
 	out = bool(o.get("out", false))
 	giant = str(pt.kind) in ["mother", "fermata"]
 	way = (OUT_GIANT if giant else OUT) if out else (IN_GIANT if giant else IN)
+	seen = bool(o.get("seen", false))
 	name_ = str(o.get("name", "Home base" if str(pt.kind) == "base" else g.exchange.port_label(pt))).to_upper()
 	spot_name = str(o.get("spot", "YOUR BAY" if str(pt.kind) == "base" else g.exchange.dock_name(pt))).to_upper()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -214,7 +216,7 @@ func length_of() -> float:
 	return float(way[way.size() - 1][0])
 
 func _process(dt: float):
-	if g == null or place == null or done:
+	if g == null or place == null:
 		return
 	place.pace(dt)
 	dt = 0.0 if freeze else minf(dt, 0.05)
@@ -230,8 +232,10 @@ func _process(dt: float):
 	if g.audio != null and g.audio.get("ship") != null and dt > 0.0:
 		g.audio.ship.fly(clampf(ship.burn, 0.0, 1.0), false, 0.4)
 	if t >= end:
-		done = true
-		finished.emit()
+		t = end                   # she holds here until the next scene is up
+		if not done:
+			done = true
+			finished.emit()
 
 ## Heading, clockwise from north, of a way along the plan.
 static func _turn(v: Vector3) -> float:
@@ -318,3 +322,22 @@ func _draw_hud():
 	HudKit.neon_box(Style.NEON, true, 0.72).draw(hud.get_canvas_item(), Rect2(tl - Vector2(10, 6) * s, Vector2(maxf(250.0, 24.0 + nm.length() * 8.5) * s, 56 * s)))
 	_txt(tl + Vector2(0, 20) * s, word, 16, Style.NEON)
 	_txt(tl + Vector2(0, 42) * s, nm, 8, Style.TEXT)
+	if seen and not done:
+		_txt(Vector2(0, hud.size.y - 38 * s), "Tap to skip" if g.touch else g.controls.prompt("use") + " skip", 8, Style.DIM, HORIZONTAL_ALIGNMENT_CENTER, hud.size.x)
+
+## Where she is along the way, on the plane she flies in.
+func flat_at(k: float) -> Vector2:
+	return _flat(path.sample_baked(path.get_baked_length() * k))
+
+## Her heading at the end of it.
+func last_way() -> Vector2:
+	return (flat_at(1.0) - flat_at(0.97)).normalized()
+
+func _input(event):
+	if g == null or done or freeze or g.controls == null:
+		return
+	var tap: bool = g.touch and event is InputEventScreenTouch and event.pressed
+	if tap or g.controls.hit(event, "use") or g.controls.hit(event, "interact"):
+		if seen and t > 0.6:
+			t = length_of()
+		get_viewport().set_input_as_handled()

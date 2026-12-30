@@ -11,7 +11,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_layout, test_in_and_out, test_tugs, test_fuel, test_your_way, test_trouble, test_phone]
+	return [test_layout, test_in_and_out, test_tugs, test_fuel, test_your_way, test_trouble, test_phone, test_flown, test_run]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -188,3 +188,46 @@ func test_phone():
 		for b in ds.berths:
 			b.model = ""
 		ok(ds.hulls(cls, true).size() == 1 and ds.hulls(cls, false).size() == ds.PARKED[cls].size(), "one when there are none, all of them elsewhere")
+
+## The flight in and out, seen from behind your ship (stations/dock_fly.gd):
+## it ends over your bay, and out beyond the mouth on the way out.
+func test_flown():
+	_start()
+	var DockFly = load("res://src/stations/dock_fly.gd")
+	var pts: Array = g.exchange.ports(wi)
+	g.S.current = g.base.base_wi()
+	pts.append_array(g.exchange.ports(int(g.S.current)).filter(func(p): return str(p.kind) == "base"))
+	ok(pts.size() >= 2, "a station and your base to fly into")
+	for pt in pts:
+		for out in [false, true]:
+			g.S.current = g.base.base_wi() if str(pt.kind) == "base" else wi
+			var fly = DockFly.new()
+			g.add_child(fly)
+			fly.setup(g, pt, {"out": out})
+			var bay: Vector2 = pt.get("bay", pt.door)
+			if str(pt.kind) == "base" and pt.has("half"):
+				bay = g.base_hull.door().at
+			ok(fly.flat_at(0.0 if out else 1.0).distance_to(bay) < 2.0, "%s: the flight %s at your bay" % [pt.kind, "starts" if out else "ends"])
+			ok(fly.flat_at(1.0 if out else 0.0).distance_to(bay) > 300.0, "and well clear of it at its other end")
+			var last := -1.0
+			for w in fly.way:
+				ok(float(w[0]) > last, "its keys run on in time")
+				last = float(w[0])
+			for i in int(last / 0.05) + 3:
+				fly._process(0.05)
+			ok(fly.done, "and it comes to an end")
+			fly.free()
+
+## Tests and reduced motion keep the plain docking, and nobody shoots at you on the way.
+func test_run():
+	_start()
+	var run = g.exchange.run
+	ok(not run.shows(g.exchange.ports(wi)[0]) and not run.holds(), "no flight in the tests")
+	var hp: float = g.combat.flag_hp()
+	run.way = "in"
+	ok(run.holds() and g.exchange.busy() and g.ship.docking(), "while it plays you are docking")
+	ok(not g.pilot.take_hit(50.0, Vector2.ZERO, "vharr") and g.combat.flag_hp() == hp, "and can't be hit")
+	run.going = true
+	ok(not run.holds() and not g.exchange.busy(), "yours again as it fades")
+	run.way = ""
+	run.going = false
