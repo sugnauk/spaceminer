@@ -1037,7 +1037,7 @@ func quick_entries() -> Array:
 		if g.get("aboard") != null:
 			out.append(["Leave the pilot seat", func(): g.do_action("leave_seat"), "leave_seat", "flight", false])
 	# shops stage 3: on foot, eat from your pouch (pads have no button for it)
-	var mn = g.scenes.mode_node if g.scenes != null and g.scenes.in_mode() else null
+	var mn = g.scenes.room() if g.scenes != null and g.scenes.in_mode() else null
 	if mn != null and is_instance_valid(mn) and mn.has_method("eat_food"):
 		out.append(["Eat or drink from your pouch", func(): _foot("eat_food"), "eat", "flight", false])
 		var bo = g.boosts
@@ -1071,7 +1071,7 @@ func quick_entries() -> Array:
 
 ## A command of the scene you are in now: the console can outlast the one it was opened in.
 func _foot(what: String):
-	var mn = g.scenes.mode_node if g.scenes.in_mode() else null
+	var mn = g.scenes.room() if g.scenes.in_mode() else null
 	if is_instance_valid(mn) and mn.has_method(what):
 		mn.call(what)
 

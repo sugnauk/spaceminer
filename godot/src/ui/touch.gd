@@ -376,7 +376,7 @@ class Foot extends Control:
 	## The scene you're walking in, or null.
 	func scene():
 		if g.get("scenes") != null and g.scenes.in_mode():
-			return g.scenes.mode_node
+			return g.scenes.room()
 		if g.get("exchange") != null and g.exchange.node != null:
 			return g.exchange.node
 		return null

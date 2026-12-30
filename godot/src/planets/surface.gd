@@ -52,6 +52,7 @@ const RoomMoves := preload("res://src/stations/room_moves.gd")
 const Liquid := preload("res://src/art/liquid.gd")
 const Terrain := preload("res://src/planets/terrain.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
+const PadWalk := preload("res://src/planets/pad_walk.gd")
 const Refit := preload("res://src/core/refit.gd")
 const SKY_SHADER := preload("res://shaders/surface_sky.gdshader")
 const CityShop := preload("res://src/planets/city_shop.gd")
@@ -79,6 +80,7 @@ const FieldLife := preload("res://src/planets/field_life.gd")
 const FieldJobs := preload("res://src/planets/field_jobs.gd")
 var way_k := 1.0                 # your ship's ramp or stairs: 1 down (you have just come out), 0 away
 var pfly = null                  # v0.181 the flown final approach or lift-off here (pad_fly.gd)
+var inside = null                # your ship's deck while you are aboard here (pad_walk.gd)
 
 const SF_ZOOM := 3.0             # a little further out than the stations (3.4)
 var zoom := SF_ZOOM               # dev: --surface-zoom for wide review shots
@@ -458,6 +460,18 @@ func _small_finds():
 		var out := func(p: Vector2, r: float) -> bool:      # in the street, not in a shop or among the ships for sale
 			return free.call(p, r) and not map.kiosks.any(func(k): return k.has("room") and (k.room as Rect2).grow(T).has_point(p))
 		solids.append_array(games.seat(by, out))
+
+func _unhandled_input(e: InputEvent):
+	if inside == null:           # aboard, the deck has the keys
+		super(e)
+
+## Down the ramp again (the deck asks, pad_walk.gd).
+func disembark():
+	PadWalk.leave_ship(self)
+
+## The pilot seat asks to lift off.
+func fly_home():
+	PadWalk.take_off(self)
 
 ## Your ship's ramp or stairs on the pad (art/gangway.gd): down while you are
 ## near, away as you walk off, and up before she lifts.
@@ -1655,6 +1669,9 @@ func _process(dt: float):
 	t += dt
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
+	if inside != null:
+		PadWalk.follow(self, dt)     # aboard: the site holds still round you
+		return
 	step_way(dt)
 	if pfly != null:
 		pfly.step(dt)             # aboard and flying in or out: the site holds still
@@ -1669,6 +1686,9 @@ func _process(dt: float):
 			pass
 		elif street == null or not street.leaping(dt):
 			step_player(dt)
+			PadWalk.step_in(self)
+			if inside != null:
+				return
 	for e in enemies:
 		if not e.dead and not calm and pfly == null and (giant == null or not giant.drives(e, dt)):
 			step_enemy(e, dt)
@@ -2290,6 +2310,8 @@ func update_near():
 			prompt = g.controls.prompt("interact") + " Stow %s in the hold" % g.sites.pack_text()
 		else:
 			prompt = g.controls.prompt("interact") + " Board and take off" + (" (finishes the contract)" if not contract.is_empty() and objective.done and not GiantHunt.wild(contract) and not contract.get("stray", false) else "")
+		if PadWalk.can(self) and not Dropships.spooling(self):
+			prompt += "  ·  walk up the ramp to go aboard"
 		return
 	if mech != null and not mech.wrecked and not SiteOffer.laden(self) and p.distance_to(mech.p) < Mech.BOARD_R:
 		near = {"kind": "sf_mech", "at": mech.p}
@@ -2751,7 +2773,7 @@ func draw_room(v):
 	var c0: Vector2 = ship_pad.c
 	if pfly != null:
 		pfly.draw_ship(v)
-	elif visible_at(c0, ship_len):
+	elif inside == null and visible_at(c0, ship_len):
 		var paint := ship_paint()
 		Parts.put_hull(v, ship_model, c0, -PI * 0.5, ship_k, paint, ground_lift(c0) + 3.0, c0.y + ship_len * 0.45, g.vworld.fit.parts.parked() if g != null and g.get("vworld") != null and not g.S.is_empty() else null)
 		Gear.draw(v, ship_model, c0, -PI * 0.5, ship_k, 1.0, 0.0, ground_lift(c0), c0.y + ship_len * 0.45, paint)
@@ -2833,7 +2855,7 @@ func draw_room(v):
 	for a in allies:
 		if visible_at(a.p, 30.0):
 			acts.person(v, a, ground_lift(a.p), a.p.y + 0.1)
-	if not dead and not driving() and pfly == null and not might.under():
+	if inside == null and not dead and not driving() and pfly == null and not might.under():
 		var pose := player_pose()
 		var lift: float = ground_lift(player.p) + player_bob(pose) + (street.lift() if street != null else 0.0)
 		var ord: float = vaults.order(player.p.y) + 0.1
@@ -3042,7 +3064,8 @@ func draw_fx():
 		survey.draw_fx(fx_node, vt)
 	# the pad ring under your ship's ramp, so you can always find the way home
 	var rl := Vector2(0, -ground_lift(ramp_p) * vt)
-	fx_node.draw_arc(ramp_p + rl, 16.0 + sin(t * 3.0) * 1.5, 0.0, TAU, 40, Color(0.45, 0.9, 1.0, 0.55), 1.2)
+	if inside == null:
+		fx_node.draw_arc(ramp_p + rl, 16.0 + sin(t * 3.0) * 1.5, 0.0, TAU, 40, Color(0.45, 0.9, 1.0, 0.55), 1.2)
 	# aerial haze over the back ridge: the far terrain melts into the sky
 	var fog: Color = look.fog
 	if fog.a > 0.0:

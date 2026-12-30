@@ -9,6 +9,7 @@ const Kit := preload("res://src/planets/towns/kit.gd")
 const CityForm := preload("res://src/planets/city_form.gd")
 const CityAir := preload("res://src/planets/city_air.gd")
 const CityShop := preload("res://src/planets/city_shop.gd")
+const PadWalk := preload("res://src/planets/pad_walk.gd")
 
 var t
 var g
@@ -18,7 +19,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_form, test_lowtown, test_own_streets, test_wide_city, test_houses, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_outpost_stores, test_outpost_town, test_wilds, test_wild_plans, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
+	return [test_capitals, test_city_sites, test_city_map, test_city_form, test_lowtown, test_own_streets, test_wide_city, test_houses, test_city_depth, test_city_landing, test_walk_aboard, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_outpost_stores, test_outpost_town, test_wilds, test_wild_plans, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -391,6 +392,29 @@ func test_city_landing():
 		sc.player.p = here
 		ok(sc.shop_here().is_empty() and not sc.open_terminal(), "there is no shop terminal out on the pads")
 		sc.leave()
+	if g.get("scenes") != null and g.scenes.in_mode():
+		g.scenes.exit()
+	g.landing.st().site = ""
+
+## Walking into your ship on a planet pad and out again (pad_walk.gd).
+func test_walk_aboard():
+	g.S.credits = 100000.0
+	g.landing.choose("city_terra")
+	var sc = g.sites.scene()
+	ok(sc != null and sc.ship_len > 0.0, "land on a pad at Meridian")
+	if sc != null:
+		sc.enemies.clear()
+		ok(PadWalk.can(sc), "your ship can be walked into on the pad")
+		PadWalk.board(sc)
+		var room = sc.inside
+		ok(room != null and g.scenes.room() == room and g.scenes.mode_node == sc and str(g.scenes.mode) == "surface", "aboard, the deck is the room you are in")
+		ok(room != null and room.ship != null and room.ship.on_deck(room.player.p), "you start on your own ramp")
+		ok(g.personal.bareheaded() == bool(g.personal.look().get("bare", false)), "indoors aboard")
+		sc.disembark()
+		ok(sc.inside == null and g.scenes.room() == sc and sc.player.p.distance_to(sc.ramp_p) < sc.SHIP_R, "down the ramp, beside your ship")
+		PadWalk.board(sc)
+		sc.inside.start_launch()
+		ok(sc.leaving or not g.scenes.in_mode() or g.sites.scene() != sc, "the pilot seat takes off")
 	if g.get("scenes") != null and g.scenes.in_mode():
 		g.scenes.exit()
 	g.landing.st().site = ""
