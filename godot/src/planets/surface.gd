@@ -637,13 +637,13 @@ func _ride(to: String):
 		# one city: the train carries you along its line, no loading
 		var a: Vector2 = map.stops[CityForm.area_at(map, player.p).d]
 		var b: Vector2 = map.stops[to]
-		ride = {"from": a, "to": b, "at": str(CityForm.area_at(map, player.p).d), "d": to, "t": 0.0, "dur": clampf(a.distance_to(b) / RIDE_SPEED, 3.0, 8.0)}
+		ride = {"from": a, "to": b, "at": str(CityForm.area_at(map, player.p).d), "d": to, "t": 0.0, "dur": ride_time(a, b)}
 		near = null
 		if g.smoke or bool(g.settings.get("motion", false)):
 			_ride_end(_free_spot(b))
 		else:
 			_train(ride.at).board(player.p, func(): g.audio.play("launch", Vector2.ZERO))
-			g.notify("Mag-train to the %s" % str(CityGen.NAMES.get(to, "")), Color("#7fe0ff"))
+			g.notify("Mag-train to the %s" % CityGen.name_of(map, to), Color("#7fe0ff"))
 		return
 	var o := opts.duplicate()
 	o.district = to
@@ -660,11 +660,22 @@ func _ride(to: String):
 ## (stations/carriage.gd), the camera follows it down the line, and you walk off
 ## at the other end. Use or Esc hurries it.
 const RIDE_SPEED := 1000.0        # world units a second
+const RIDE_LONG := 640.0          # to the next stop of a wide city, so that you see what you pass
+const RIDE_GATHER := 2.0          # seconds of speeding up and slowing down there
 const TRAIN_Y := 10.4 * 24.0      # the line, where the map has no `train_y` of its own
 var giants: Array = []            # the giant adverts here (art/ad_giants.gd)
 var cam_rate := 6.0               # how fast the camera catches up (faster aboard)
 var ride := {}                    # {from, to, at (district you got on in), d (and off), t, dur}
 var trains := {}                  # district -> the middle car of the train at its platform
+
+## How long the train takes from stop a to stop b. In a wide city (more than
+## three stops) it is a real journey; past the next stop it runs express.
+func ride_time(a: Vector2, b: Vector2) -> float:
+	var far := a.distance_to(b)
+	if map.stops.size() <= 3:
+		return clampf(far / RIDE_SPEED, 3.0, 8.0)
+	var next: bool = not map.stops.values().any(func(s): return s.x > minf(a.x, b.x) + 1.0 and s.x < maxf(a.x, b.x) - 1.0)
+	return far / (RIDE_LONG if next else RIDE_SPEED) + RIDE_GATHER
 
 func _train(at: String) -> Carriage:
 	if not trains.has(at):

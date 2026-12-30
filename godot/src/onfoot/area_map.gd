@@ -69,7 +69,7 @@ const ROOM_ICON := {"cargo": "crate", "med": "medpen", "hangar": "ship", "bay": 
 const KIOSK_ICON := {"tower": "records", "contract": "jobs", "mission": "jobs", "med": "medpen", "ore": "ore", "fabric": "craft", "galley": "food", "food": "food", "outfit": "gear", "fuel": "canister",
 	"repair": "gear", "claim": "industry", "law": "law", "security": "law", "trade": "coin", "market": "coin", "storage": "crate", "cargo": "crate", "craft": "craft"}
 const DARK := Color("#050b12")        # rooms you haven't seen yet
-const DISTRICT_COL := {"port": Color("#e1cf82"), "market": Color("#ff7ab8"), "show": Color("#56d8ff")}
+const DISTRICT_COL := {"port": Color("#e1cf82"), "market": Color("#ff7ab8"), "show": Color("#56d8ff"), "food": Color("#ffb45a")}
 const SHIP_ROOM := {"nose": "Cockpit", "bridge": "Bridge", "hab": "Quarters", "cargo": "Cargo bay", "hall": "Cabin", "cell": "Cells",
 	"crew": "Crew bay", "med": "Med bay", "bay": "Shuttle bay", "engine": "Engine room", "magazine": "Magazine"}
 
@@ -684,7 +684,7 @@ func _surface(n: Node) -> Dictionary:
 	if whole:
 		for a in m.areas:
 			var ar := Rect2(a.r)
-			rooms.append({"r": Rect2(ar.position * T, ar.size * T), "name": str(CityForm.city().NAMES[a.d]).capitalize(), "sub": "District", "col": DISTRICT_COL[a.d],
+			rooms.append({"r": Rect2(ar.position * T, ar.size * T), "name": str(CityForm.city().name_of(m, a.d)).capitalize(), "sub": "District", "col": DISTRICT_COL[a.d],
 				"entry": n._free_spot(ar.get_center() * T)})
 	for pd in m.pads:
 		var pr: Rect2i = pd.r

@@ -199,7 +199,7 @@ func test_advert_giants():
 	ok(wrong.is_empty(), "two in the river and one before each great tower %s" % str(wrong))
 	for s in planned.values():
 		if "#" in str(CityForm.of(s).own):
-			ok(CityForm.generate(s).giants.size() == 3, "%s: one behind each district" % s.name)
+			ok(CityForm.generate(s).giants.size() == CityForm.areas(CityForm.of(s)).size(), "%s: one behind each district" % s.name)
 
 func _count(room) -> Dictionary:
 	var n := {}
