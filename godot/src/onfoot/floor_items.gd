@@ -67,8 +67,8 @@ func list(area: String) -> Array:
 ## The on-foot scene you're in, if it has a floor to drop things on.
 func host():
 	var sc = g.get("scenes")
-	if sc != null and sc.has_method("in_mode") and sc.in_mode() and sc.get("mode_node") != null and is_instance_valid(sc.mode_node) and sc.mode_node.has_method("floor_area"):
-		return sc.mode_node
+	if sc != null and sc.has_method("in_mode") and sc.in_mode() and sc.get("mode_node") != null and is_instance_valid(sc.mode_node) and sc.room().has_method("floor_area"):
+		return sc.room()
 	var ex = g.get("exchange")
 	if ex != null and ex.get("node") != null and is_instance_valid(ex.node) and ex.node.has_method("floor_area"):
 		return ex.node

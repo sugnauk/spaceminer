@@ -617,6 +617,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - landing
 - descent
 - pad_fly
+- pad_walk (walking into your ship on a planet pad: up the ramp, round the deck, out again or take off)
 - surface + surface_gen + terrain
 - city_adverts (adverts, news and graffiti in cities and outposts; `_grand`: Meridian's giant pieces, `_giants`: the other capitals')
 - city_wear (wear and mess by how rich or poor a street is: `wealth()`)
