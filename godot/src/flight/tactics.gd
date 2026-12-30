@@ -8,7 +8,7 @@ extends RefCounted
 ##    flanker that swings out to the side your weaker shield faces before it
 ##    turns in.
 ##  * Defensive breaks: a fighter with you on its tail and your guns firing
-##    breaks hard to one side, boosting and scissoring for a moment.
+##    tries to lose you (the tricks are foe_pilots.gd's, and so is getting on yours).
 ##  * Running: a ship whose hull drops under 25%, or whose wing lost its
 ##    leader, may run. It limps away (FLEE_K) and spools a jump; after SPOOL seconds
 ##    it jumps out (no wreck, no bounty). Hits on its engines (under half)
@@ -38,7 +38,7 @@ const FLANK_R := 260.0
 const EVADE_R := 380.0
 const EVADE_CONE := 0.3         # radians off your nose that counts as "on its tail"
 const ATTACKERS := 2            # fighters on an attack run at you at once
-const HOLD_R := 520.0           # where the others circle while they wait
+const HOLD_R := 440.0           # where the others circle while they wait
 const ACE_ODDS := 0.06
 const ACE_TOUGH := 1.6
 const ACE_TURN := 1.35
@@ -132,6 +132,7 @@ func start_evade(s: Dictionary, st: Dictionary):
 	st.side = -float(st.side) if rng.randf() < 0.5 else float(st.side)
 	st.ecd = rng.randf_range(4.0, 7.0) * (0.7 if s.has("ace") else 1.0)
 	stats.evade = int(stats.evade) + 1
+	g.fpilots.start(s, st)
 
 ## The point an evading ship turns for: across your nose, side to side.
 func evade_point(s: Dictionary, st: Dictionary) -> Vector2:
@@ -155,7 +156,7 @@ func may_run(wi: int, s: Dictionary) -> bool:
 			continue
 		var st: Dictionary = df.ai[id]
 		var ph := str(st.get("phase", ""))
-		if not (ph == "evade" or (ph == "run" and st.get("ok", false))):
+		if not (ph == "evade" or ((ph == "run" or ph == "tail") and st.get("ok", false))):
 			continue
 		var o: Dictionary = g.combat.find(w, int(id))
 		if o.is_empty() or o.get("disabled", false) or o.get("flee", false) or str(o.get("state", "")) != "engage":

@@ -452,6 +452,7 @@ func test_combat_feedback():
 	test_support_abilities()
 	test_foe_abilities()
 	test_foe_wounds()
+	test_foe_pilots()
 
 ## Space combat overhaul stage 3 (tactics.gd): wings, breaks, running, aces.
 func test_enemy_tactics():
@@ -1107,6 +1108,61 @@ func test_foe_wounds():
 	g.tactics.step_flee(int(g.S.current), w, f, 0.05)
 	ok(f.get("burnt", false) and w.warships.has(f), "a beaten job ship burns its drive out instead of jumping")
 	w.warships.erase(f)
+
+## How they fly (foe_pilots.gd): on your tail, off yours, and never parked.
+func test_foe_pilots():
+	var fp = g.fpilots
+	var df = g.dogfight
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	w.warships = []
+	df.clear()
+	df.trigger_held = false
+	g.S.player = Vector2(2000, 0)
+	g.S.velocity = Vector2(150, 0)
+	g.S.facing = 0.0
+	var f: Dictionary = g.combat.spawn(wi, "vharr", "fighter", Vector2(2300, 0))
+	f.aggro = true
+	f.ace_rolled = true
+	f.a = PI
+	df.attack_run(wi, f, 0.05)
+	fp.start_tail(df.ai[int(f.id)])
+	df.ai[int(f.id)].dur = 20.0
+	var behind := 0
+	for i in range(200):
+		g.S.player += g.S.velocity * 0.05
+		df.attack_run(wi, f, 0.05)
+		behind += 1 if fp.on_tail(f) else 0
+	ok(behind > 60 and f.p.x < g.S.player.x, "a fighter gets on your tail and stays there (%d of 200)" % behind)
+	# your guns on it: it tries something, then something else
+	g.S.facing = PI
+	df.trigger_held = true
+	f.p = g.S.player - Vector2(200, 0)
+	df.ai[int(f.id)].ecd = 0.0
+	df.attack_run(wi, f, 0.05)
+	var st: Dictionary = df.ai[int(f.id)]
+	ok(str(st.phase) == "evade" and str(st.how) in fp.TRICKS, "with you on it, it tries to lose you")
+	for i in range(fp.MAX_TRICKS + 1):
+		f.p = g.S.player - Vector2(200, 0)
+		if str(st.phase) == "evade":
+			fp.after(f, st)
+	ok(str(st.phase) != "evade", "and gives up tricks after a few")
+	df.trigger_held = false
+	# a gunship circles you: it never stops, and keeps its range
+	w.warships = []
+	df.clear()
+	g.S.velocity = Vector2.ZERO
+	var c: Dictionary = g.combat.spawn(wi, "vharr", "gunship", g.S.player + Vector2(400, 0))
+	var slow := 0
+	for i in range(240):
+		var p0: Vector2 = c.p
+		fp.circle(c, 0.05)
+		if i > 60 and c.p.distance_to(p0) < 1.0:
+			slow += 1
+	var d: float = c.p.distance_to(g.S.player)
+	ok(slow == 0 and d > 60.0 and d < g.combat.reach(c) * 1.2, "a gunship keeps moving round you at its range (%d)" % int(d))
+	w.warships = []
+	df.clear()
 
 func test_foe_abilities():
 	var fe = g.foeab
