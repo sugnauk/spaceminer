@@ -17,6 +17,7 @@ extends RefCounted
 ## ground with its shade (terrain.gd `cover`).
 
 const Gen := preload("res://src/planets/surface_gen.gd")
+const Boxes := preload("res://src/planets/boxes.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
 const Lively := preload("res://src/art/lively.gd")
 const Packed := preload("res://src/art/packed_tex.gd")
@@ -268,11 +269,7 @@ static func _room(m: Dictionary, avoid: Array, p: Vector2, size: Vector2) -> boo
 			var i := Gen.idx(x, y)
 			if m.lv[i] != lv or m.ramp[i] != 0 or m.block[i] != 0 or not int(m.surf[i]) in [Gen.SURF_GROUND, Gen.SURF_PLAZA]:
 				return false
-	for l in [avoid, m.solids, m.covers]:
-		for r in l:
-			if (r as Rect2).intersects(box):
-				return false
-	return true
+	return not (Boxes.hit(avoid, box) or Boxes.hit(m.solids, box) or Boxes.hit(m.covers, box))
 
 # ================================================================= the scene
 
