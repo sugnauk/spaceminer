@@ -586,10 +586,16 @@ static func _lungs(m: Dictionary, rng: RandomNumberGenerator):
 		m.keep.append(Rect2(Vector2(r.position) * T, Vector2(r.size) * T))
 	for o in LOBES:
 		var c: Vector2 = o[0]
-		for q in [[-7, -14], [2, -16], [9, -9], [-11, -5], [-2, -5], [9, 1], [-10, 4], [0, 4], [-8, 15], [8, 14]]:       # tanks of moss under glass
-			_stand(m, "vx_ltn_lung", c + Vector2(q[0], q[1]), Vector2(56, 50))
-		for q in [[-2, -20.5], [-7, -9.5], [3, -10.5], [-6, -0.5], [4, -1.5], [12, -4], [-13, 0], [5, 5], [-4, 13], [2, 13], [-3, 18], [3, 18], [0, 22]]:      # beds of what goes into them
-			_stand(m, "vx_ltn_moss" if q[0] % 2 == 0 else "vx_ltn_moss_v2", c + Vector2(q[0], q[1]), Vector2(64, 28))
+		var n := 0
+		for y in range(-21, 23, 4):              # tanks of moss under glass, and beds of what goes into them
+			for x in range(-15 + (absi(y) / 4 % 2) * 2, 16, 5):
+				var p := c + Vector2(x + rng.randf_range(-0.6, 0.6), y + rng.randf_range(-0.4, 0.4))
+				n += 1
+				if n % 5 in [0, 2]:
+					_stand(m, "vx_ltn_lung", p, Vector2(56, 50))
+				elif n % 5 != 4:             # and room to get by
+					_stand(m, "vx_ltn_moss" if n % 2 else "vx_ltn_moss_v2", p, Vector2(64, 28))
+		City()._crowd(m, Rect2((c - Vector2(10, 14)) * T, Vector2(20, 28) * T), 7, rng)
 		for i in range(26):                   # pipework, seats and green against the walls
 			var p := c + Vector2.from_angle(TAU * i / 26.0) * ((o[1] as Vector2) - Vector2(2.4, 2.4))
 			var e: Array = [["vx_cd_tree", Vector2(26, 22)], ["vx_ter_tanks", Vector2(62, 36)], ["vx_cd_seats", Vector2(80, 14)], ["vx_cd_planter", Vector2(72, 24)], ["vx_rn_pump", Vector2(96, 44)], ["vx_cd_tree_v2", Vector2(26, 22)]][i % 6]

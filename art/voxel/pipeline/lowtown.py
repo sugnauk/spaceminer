@@ -110,7 +110,7 @@ def kettle():
     m.bar((36, 26, 0), (36, 26, 60), 1.4, "opt_iron")
     m.bar((-36, 26, 0), (-36, 26, 60), 1.4, "opt_iron")
     m.bar((-37, 26, 59), (37, 26, 59), 1.4, "opt_iron")
-    for x, c in ((-24, "lamp_amber"), (-8, "neon_pink"), (8, "lamp_amber"), (24, "neon_pink")):      # paper lanterns
+    for x, c in ((-24, "neon_amber2"), (-8, "neon_pink2"), (8, "neon_amber2"), (24, "neon_pink2")):      # paper lanterns
         m.bar((x, 26, 55), (x, 26, 58), 0.4, "dark")
         m.ellipsoid((x, 26, 51.5), (3.4, 3.4, 4), c)
         m.fill((np.hypot(X - x, Y - 26) < 2.2) & ((np.abs(Z - 55.4) < 0.6) | (np.abs(Z - 47.6) < 0.6)), "dark")
