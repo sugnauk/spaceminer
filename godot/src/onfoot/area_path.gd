@@ -1,8 +1,10 @@
 extends RefCounted
 ## The way on foot across one floor of an area map: round the counters and
 ## houses, along the streets. Built from the plan's own raster (area_map.gd
-## Raster leaves its codes on the image), once a floor.
+## Raster leaves its codes on the image), once a floor. Open ground with
+## terraces has a finer one, area_ground.gd.
 
+const Ground := preload("res://src/onfoot/area_ground.gd")
 const REACH := 9                # a goal inside a wall counts from this many cells away
 const AWAY := 3.0               # how much dearer a step beside a wall is
 
@@ -46,14 +48,30 @@ static func _free(a: AStarGrid2D, q: Vector2i) -> Vector2i:
 			return best
 	return Vector2i(-1, -1)
 
+## The last piece of open ground laid out: {m, win, a}. Only one is kept.
+static var _ground := {}
+
+static func forget():
+	_ground = {}
+
+static func _open_ground(f: Dictionary, p: Vector2, q: Vector2) -> PackedVector2Array:
+	var need := Ground.window(p, q, 6)
+	if not is_same(_ground.get("m"), f.ground) or not (_ground.win as Rect2i).encloses(need):
+		_ground = {}
+		var win := Ground.window(p, q)
+		_ground = {"m": f.ground, "win": win, "a": Ground.grid(f.ground, f.solids, win)}
+	return _find(_ground.a, p, q, Ground.ORIGIN, Ground.CELL)
+
 ## World points from p to q, or just the two when there is no way known.
 static func way(f: Dictionary, p: Vector2, q: Vector2) -> PackedVector2Array:
-	var straight := PackedVector2Array([p, q])
+	if f.has("ground"):
+		return _open_ground(f, p, q)
 	if not (f.img as Image).has_meta("codes"):
-		return straight
-	var a := _grid(f)
-	var o: Vector2 = (f.rect as Rect2).position
-	var cell: float = f.cell
+		return PackedVector2Array([p, q])
+	return _find(_grid(f), p, q, (f.rect as Rect2).position, f.cell)
+
+static func _find(a: AStarGrid2D, p: Vector2, q: Vector2, o: Vector2, cell: float) -> PackedVector2Array:
+	var straight := PackedVector2Array([p, q])
 	var s := _free(a, Vector2i(((p - o) / cell).floor()))
 	var e := _free(a, Vector2i(((q - o) / cell).floor()))
 	if s.x < 0 or e.x < 0:
@@ -86,7 +104,7 @@ static func _clear(a: AStarGrid2D, p: Vector2, q: Vector2) -> bool:
 	var n := ceili(p.distance_to(q) * 1.5)
 	for k in range(1, n):
 		var c := Vector2i(p.lerp(q, float(k) / n).floor())
-		if not a.region.has_point(c) or a.is_point_solid(c) or a.get_point_weight_scale(c) > 1.5:
+		if not a.region.has_point(c) or a.is_point_solid(c) or a.get_point_weight_scale(c) > 1.6:
 			return false
 	return true
 
@@ -95,3 +113,17 @@ static func length(pts: PackedVector2Array) -> float:
 	for i in range(pts.size() - 1):
 		d += pts[i].distance_to(pts[i + 1])
 	return d
+
+## The flights of stairs (area_map.gd f.stairs) a walk goes over.
+static func stairs(f: Dictionary, pts: PackedVector2Array) -> Array:
+	var out: Array = []
+	for st in f.get("stairs", []):
+		var r: Rect2 = st.r
+		for i in range(pts.size() - 1):
+			var n := ceili(pts[i].distance_to(pts[i + 1]) / 8.0)
+			if not r.grow(1.0).intersects(Rect2(pts[i], Vector2.ZERO).expand(pts[i + 1]).grow(0.5)):
+				continue
+			if range(n + 1).any(func(k): return r.has_point(pts[i].lerp(pts[i + 1], float(k) / maxi(n, 1)))):
+				out.append(st)
+				break
+	return out
