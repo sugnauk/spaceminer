@@ -156,6 +156,7 @@ var regulars = null               # those who are always here and know you (stat
 var moves := RoomMoves.new()      # machines, stalls and dishes that move
 var dealer = null                 # who buys drugs in a back street (street_dealer.gd)
 var day = null                    # a city's hours: shops, shifts, who sleeps (city_day.gd)
+var brood_yard = null             # the Vharr at work in their own capital (brood_yard.gd)
 var outpost_day := false          # ... an outpost's (town_day.gd)
 var hours = null                  # wild country: the light of the hour (daylight.gd)
 var tracks = null                 # prints in the ground (tracks.gd)
@@ -351,8 +352,11 @@ func setup(game, o := {}):
 	terrain.lamps = []
 	if str(map.kind) == "city":
 		city_light()
-		if street == null and map.has("keepers") and bool(map.get("whole", false)) and g.get("routines") != null and str(site.get("faction", "")) != "vharr":
-			day = load("res://src/planets/city_day.gd").new(self)
+		if street == null and map.has("keepers") and bool(map.get("whole", false)) and g.get("routines") != null:
+			if str(site.get("faction", "")) == "vharr":
+				brood_yard = load("res://src/planets/brood_yard.gd").new(self)
+			else:
+				day = load("res://src/planets/city_day.gd").new(self)
 	else:
 		for l in map.lamps:
 			terrain.lamps.append([l, 30.0, float(look.get("lamp_r", 110.0)), look.lamp, float(look.lamp_k)])
@@ -1683,6 +1687,8 @@ func _process(dt: float):
 	moves.step_all(dt, player.p, npcs.filter(func(n): return not bool(n.get("moving", false)) and visible_at(n.p, 60.0)).map(func(n): return n.p), g.settings.get("motion", false), g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	if day != null and not calm:
 		day.step(dt)
+	if brood_yard != null:
+		brood_yard.step(dt)
 	if hours != null:
 		hours.step(dt)
 	if dealer != null and pfly == null:
@@ -2768,6 +2774,8 @@ func draw_room(v):
 		Gen.towns().draw(self, v)
 	if day != null:
 		day.draw(v)
+	if brood_yard != null:
+		brood_yard.draw(v)
 	if dealer != null:
 		dealer.draw(v)
 	flora.draw(v)
@@ -2968,6 +2976,8 @@ func draw_shade():
 		Gen.towns().shade(self, shade)
 	if day != null:
 		day.shade(shade)
+	if brood_yard != null:
+		brood_yard.shade()
 	if dealer != null:
 		dealer.shade()
 	fauna.shade()
