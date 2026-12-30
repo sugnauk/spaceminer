@@ -27,6 +27,8 @@ const CityForm := preload("res://src/planets/city_form.gd")
 const Houses := preload("res://src/art/houses.gd")
 const CityDepth := preload("res://src/planets/city_depth.gd")
 const Carriage := preload("res://src/stations/carriage.gd")
+const TransitMap := preload("res://src/stations/transit_map.gd")
+const TransitHud := preload("res://src/stations/transit_hud.gd")
 const WildDepth := preload("res://src/planets/wild_depth.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
 const Flora := preload("res://src/planets/flora.gd")
@@ -52,6 +54,7 @@ const RoomMoves := preload("res://src/stations/room_moves.gd")
 const Liquid := preload("res://src/art/liquid.gd")
 const Terrain := preload("res://src/planets/terrain.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
+const PadWalk := preload("res://src/planets/pad_walk.gd")
 const Refit := preload("res://src/core/refit.gd")
 const SKY_SHADER := preload("res://shaders/surface_sky.gdshader")
 const CityShop := preload("res://src/planets/city_shop.gd")
@@ -79,6 +82,7 @@ const FieldLife := preload("res://src/planets/field_life.gd")
 const FieldJobs := preload("res://src/planets/field_jobs.gd")
 var way_k := 1.0                 # your ship's ramp or stairs: 1 down (you have just come out), 0 away
 var pfly = null                  # v0.181 the flown final approach or lift-off here (pad_fly.gd)
+var inside = null                # your ship's deck while you are aboard here (pad_walk.gd)
 
 const SF_ZOOM := 3.0             # a little further out than the stations (3.4)
 var zoom := SF_ZOOM               # dev: --surface-zoom for wide review shots
@@ -463,6 +467,18 @@ func _small_finds():
 			return free.call(p, r) and not map.kiosks.any(func(k): return k.has("room") and (k.room as Rect2).grow(T).has_point(p))
 		solids.append_array(games.seat(by, out))
 
+func _unhandled_input(e: InputEvent):
+	if inside == null:           # aboard, the deck has the keys
+		super(e)
+
+## Down the ramp again (the deck asks, pad_walk.gd).
+func disembark():
+	PadWalk.leave_ship(self)
+
+## The pilot seat asks to lift off.
+func fly_home():
+	PadWalk.take_off(self)
+
 ## Your ship's ramp or stairs on the pad (art/gangway.gd): down while you are
 ## near, away as you walk off, and up before she lifts.
 func step_way(dt: float):
@@ -647,7 +663,6 @@ func _ride(to: String):
 			_ride_end(_free_spot(b))
 		else:
 			_train(ride.at).board(player.p, func(): g.audio.play("launch", Vector2.ZERO))
-			g.notify("Mag-train to the %s" % CityGen.name_of(map, to), Color("#7fe0ff"))
 		return
 	var o := opts.duplicate()
 	o.district = to
@@ -666,7 +681,9 @@ func _ride(to: String):
 const RIDE_SPEED := 1000.0        # world units a second
 const RIDE_LONG := 640.0          # to the next stop of a wide city, so that you see what you pass
 const RIDE_GATHER := 2.0          # seconds of speeding up and slowing down there
+const TRAIN_LONG := 280.0         # half a train
 const TRAIN_Y := 10.4 * 24.0      # the line, where the map has no `train_y` of its own
+var thud                          # the stop's card and the strip over a ride
 var giants: Array = []            # the giant adverts here (art/ad_giants.gd)
 var cam_rate := 6.0               # how fast the camera catches up (faster aboard)
 var ride := {}                    # {from, to, at (district you got on in), d (and off), t, dur}
@@ -680,6 +697,39 @@ func ride_time(a: Vector2, b: Vector2) -> float:
 		return clampf(far / RIDE_SPEED, 3.0, 8.0)
 	var next: bool = not map.stops.values().any(func(s): return s.x > minf(a.x, b.x) + 1.0 and s.x < maxf(a.x, b.x) - 1.0)
 	return far / (RIDE_LONG if next else RIDE_SPEED) + RIDE_GATHER
+
+## What is at each stop, for the picker and the strip over the ride.
+const STOPS := {"port": ["Your ship · contracts", "ship"], "market": ["Clothes · armour · guns · supplies", "shops"], "show": ["Ships · fitters · paint", "ships"], "food": ["Food and drink", "food"]}
+
+## The stop picker (stations/transit_map.gd), as on a station's tube and trams.
+func open_transit():
+	if ride.is_empty() and modal == null:
+		open_modal(TransitMap.new(g, self))
+
+func ride_stop(to):
+	_ride(str(to))
+
+## The city's stops along the line, west to east.
+func transit() -> Dictionary:
+	var here := str(CityForm.area_at(map, player.p).get("d", "port"))
+	var y := float(map.get("train_y", TRAIN_Y))
+	var rows: Array = map.stops.keys().map(func(d): return {"to": d, "name": CityGen.name_of(map, d), "sub": STOPS.get(d, [""])[0], "col": TransitMap.COL[STOPS.get(d, ["", "plain"])[1]],
+		"here": d == here, "time": ride_time(map.stops[here], map.stops[d]), "shut": "", "p": Vector2(map.stops[d].x, y)})
+	rows.sort_custom(func(a, b): return a.p.x < b.p.x)
+	return {"title": "MAG-TRAIN", "sub": "Runs the length of %s. Pick a stop." % str(site.name), "train": [["vx_city_train", 0.0], ["vx_city_train_nose", CityGen.TRAIN_CAR]],
+		"lines": [PackedVector2Array([rows[0].p, rows[-1].p])], "stops": rows, "way": func(to): return PackedVector2Array([Vector2(map.stops[here].x, y), Vector2(map.stops[to].x, y)])}
+
+## The ride you are on, for the strip at the top (stations/transit_hud.gd).
+func transit_ride() -> Dictionary:
+	if ride.is_empty():
+		return {}
+	if not ride.has("stops"):
+		var far: float = ride.to.x - ride.from.x
+		ride.stops = transit().stops.map(func(s): return {"name": s.name, "col": s.col, "u": (s.p.x - ride.from.x) / far}).filter(func(s): return s.u > -0.001 and s.u < 1.001)
+		ride.stops.sort_custom(func(a, b): return a.u < b.u)
+	var u := clampf(float(ride.t) / float(ride.dur), 0.0, 1.0)
+	return {"title": "MAG-TRAIN", "u": smoothstep(0.0, 1.0, u), "left": float(ride.dur) * (1.0 - u), "stops": ride.stops,
+		"stage": {"ride": "ride", "open": "off", "out": "off"}.get(_train(ride.at).stage, "aboard")}
 
 func _train(at: String) -> Carriage:
 	if not trains.has(at):
@@ -729,12 +779,13 @@ func _trains_draw(v):
 		if not ride.is_empty() and at != ride.at and (at == ride.d or _train(ride.at).riding()):
 			continue                      # one track: nobody stands in your way
 		var c := _train(at)
+		var glow := Color(0, 0, 0.14 if _by_train() and near.k.p == c.p else 0.0, 1)      # yours to press
 		for e in [-1.0, 1.0]:
 			var p := c.p + Vector2(e * CityGen.TRAIN_CAR, 0)
 			if visible_at(p, 200.0):
-				v.put("vx_city_train_nose", p, 0.0 if e > 0.0 else PI, 1.0, Color(0, 0, 0, 1), c.z, c.order())
+				v.put("vx_city_train_nose", p, 0.0 if e > 0.0 else PI, 1.0, glow, c.z, c.order())
 		if visible_at(c.p, 200.0):
-			c.draw(v)
+			c.draw(v, glow)
 			c.light(v, Color(0.5, 0.9, 1.0))
 		if c.riding():
 			v.add_light(c.p + Vector2(signf(ride.to.x - ride.from.x) * 300.0, 0), c.z + 24.0, 170.0, Color(0.8, 0.95, 1.0), 1.4)
@@ -1050,6 +1101,9 @@ func generate():
 			pr[0] = nm
 		props.append(pr)
 	for k in map.kiosks:
+		if str(k.kind) == "sf_train" and map.has("stops"):     # one train, one picker
+			k = (k as Dictionary).duplicate()
+			k.label = "Mag-train · Pick a stop"
 		kiosks.append(k)
 		if k.has("zone") and g != null:
 			props.append_array(ShopSigns.city(g, k, site))
@@ -1659,6 +1713,9 @@ func _process(dt: float):
 	t += dt
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
+	if inside != null:
+		PadWalk.follow(self, dt)     # aboard: the site holds still round you
+		return
 	step_way(dt)
 	if pfly != null:
 		pfly.step(dt)             # aboard and flying in or out: the site holds still
@@ -1673,6 +1730,9 @@ func _process(dt: float):
 			pass
 		elif street == null or not street.leaping(dt):
 			step_player(dt)
+			PadWalk.step_in(self)
+			if inside != null:
+				return
 	for e in enemies:
 		if not e.dead and not calm and pfly == null and (giant == null or not giant.drives(e, dt)):
 			step_enemy(e, dt)
@@ -2296,6 +2356,8 @@ func update_near():
 			prompt = g.controls.prompt("interact") + " Stow %s in the hold" % g.sites.pack_text()
 		else:
 			prompt = g.controls.prompt("interact") + " Board and take off" + (" (finishes the contract)" if not contract.is_empty() and objective.done and not GiantHunt.wild(contract) and not contract.get("stray", false) else "")
+		if PadWalk.can(self) and not Dropships.spooling(self):
+			prompt += "  ·  walk up the ramp to go aboard"
 		return
 	if mech != null and not mech.wrecked and not SiteOffer.laden(self) and p.distance_to(mech.p) < Mech.BOARD_R:
 		near = {"kind": "sf_mech", "at": mech.p}
@@ -2321,7 +2383,7 @@ func update_near():
 			prompt = g.controls.prompt("interact") + " %s: %s" % [str(si.verb), str(si.name)]
 			return
 	for k in kiosks:
-		if p.distance_to(k.p) < 34.0:
+		if p.distance_to(k.p) < 34.0 and not (str(k.kind) == "sf_train" and map.has("stops")):
 			near = {"kind": "sf_kiosk", "k": k, "at": k.p}
 			prompt = g.controls.prompt("interact") + " " + str(k.label)
 			return
@@ -2382,6 +2444,20 @@ func update_near():
 		prompt = g.controls.prompt("interact") + " %s  ·  %s" % [str(pet.what), str(pet.name)]
 	if near == null:
 		_everyday_near()
+	if near == null and map.has("stops") and ride.is_empty() and pfly == null and not driving():
+		for d in map.stops:            # anywhere along the train: you press the train itself
+			var c := _train(d)
+			if absf(p.x - c.p.x) < TRAIN_LONG and p.y - c.front(0.0).y > -62.0 and p.y < map.stops[d].y + 34.0:     # as far back as the stop on the map
+				near = {"kind": "sf_kiosk", "k": {"kind": "sf_train", "p": c.p}, "at": Vector2(clampf(p.x, c.p.x - 200.0, c.p.x + 200.0), c.p.y - 14.0)}
+
+## Is this point of the screen on the train you stand by?
+func on_train(s: Vector2) -> bool:
+	if not _by_train():
+		return false
+	return _train(CityForm.area_at(map, player.p).d).struck((s - world.position) / world.scale, vox.view_tan, TRAIN_LONG)
+
+func _by_train() -> bool:
+	return near is Dictionary and near.has("k") and str(near.k.kind) == "sf_train" and map.has("stops") and modal == null and pfly == null and ride.is_empty()
 
 ## What is there for anybody: a machine, a stall, a free seat (onfoot/everyday.gd).
 func _everyday_near():
@@ -2516,7 +2592,10 @@ func use_kiosk(k: Dictionary):
 	var wi: int = g.sites.planet_of(site)
 	match str(k.kind):
 		"sf_train":
-			_ride(str(k.get("to", "port")))
+			if map.has("stops"):
+				open_transit()
+			else:
+				_ride(str(k.get("to", "port")))
 			return
 		"sf_shop", "sf_showroom", "sf_workshop":
 			open_shop(str(k.get("zone", "")), str(k.kind) == "sf_workshop", "", int(k.get("hull", -1)))
@@ -2757,7 +2836,7 @@ func draw_room(v):
 	var c0: Vector2 = ship_pad.c
 	if pfly != null:
 		pfly.draw_ship(v)
-	elif visible_at(c0, ship_len):
+	elif inside == null and visible_at(c0, ship_len):
 		var paint := ship_paint()
 		Parts.put_hull(v, ship_model, c0, -PI * 0.5, ship_k, paint, ground_lift(c0) + 3.0, c0.y + ship_len * 0.45, g.vworld.fit.parts.parked() if g != null and g.get("vworld") != null and not g.S.is_empty() else null)
 		Gear.draw(v, ship_model, c0, -PI * 0.5, ship_k, 1.0, 0.0, ground_lift(c0), c0.y + ship_len * 0.45, paint)
@@ -2841,7 +2920,7 @@ func draw_room(v):
 	for a in allies:
 		if visible_at(a.p, 30.0):
 			acts.person(v, a, ground_lift(a.p), a.p.y + 0.1)
-	if not dead and not driving() and pfly == null and not might.under():
+	if inside == null and not dead and not driving() and pfly == null and not might.under():
 		var pose := player_pose()
 		var lift: float = ground_lift(player.p) + player_bob(pose) + (street.lift() if street != null else 0.0)
 		var ord: float = vaults.order(player.p.y) + 0.1
@@ -3052,7 +3131,8 @@ func draw_fx():
 		survey.draw_fx(fx_node, vt)
 	# the pad ring under your ship's ramp, so you can always find the way home
 	var rl := Vector2(0, -ground_lift(ramp_p) * vt)
-	fx_node.draw_arc(ramp_p + rl, 16.0 + sin(t * 3.0) * 1.5, 0.0, TAU, 40, Color(0.45, 0.9, 1.0, 0.55), 1.2)
+	if inside == null:
+		fx_node.draw_arc(ramp_p + rl, 16.0 + sin(t * 3.0) * 1.5, 0.0, TAU, 40, Color(0.45, 0.9, 1.0, 0.55), 1.2)
 	# aerial haze over the back ridge: the far terrain melts into the sky
 	var fog: Color = look.fog
 	if fog.a > 0.0:
@@ -3129,6 +3209,16 @@ func feed_suit():
 	if not acts.held.is_empty():
 		# clear of the work itself: under your feet
 		at = world.position + (player.p + Vector2(0, 46.0 - ground_lift(player.p) * vox.view_tan)) * world.scale
+	# a train's stop has the card a station's has
+	var stop := _by_train()
+	if thud == null and (stop or not ride.is_empty()):
+		thud = TransitHud.new(g, suit, interact, on_train)
+		hud.add_child(thud)
+	if thud != null:
+		thud.show_stop("MAG-TRAIN" if stop else "", "Pick a stop", at if at != null else Vector2.ZERO)
+		thud.show_ride(transit_ride())
+	if stop:
+		prompt = ""
 	suit.set_prompt(prompt if prompt != "" else doorways.prompt(), at)
 
 func die():

@@ -175,6 +175,8 @@ const BOT_SPEED := 64.0
 var rng := RandomNumberGenerator.new()
 var view_deg := VIEW_DEG        # v0.55: eases to FootZoom.SHIP_DEG while you're inside the ship
 var aboard := false             # v0.47: walking your ship in space (no hangar around it)
+var ground = null               # ... or on a planet pad: the site round you (planets/pad_walk.gd)
+var stepped_out := false
 ## v0.191 your parked ship as its whole hull until you walk up to it, then
 ## cut open to its deck (hull_cut.gd); null moored outside.
 var cut
@@ -201,6 +203,7 @@ func setup(game, o := {}):
 	opts = o
 	rng.seed = 777 + int(o.get("wi", 0)) * 13
 	aboard = bool(o.get("aboard", false))
+	ground = o.get("ground")
 	home = bool(o.get("home", false)) and not aboard
 	pick_size()
 	for b in range(BAYS):
@@ -210,7 +213,8 @@ func setup(game, o := {}):
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
 	stars = Stars.new(self)
-	stars.visible = external or aboard
+	stars.visible = external or (aboard and ground == null)
+	bg.visible = ground == null       # on a pad the site shows round the ship
 	add_child(stars)
 	world = Node2D.new()
 	add_child(world)
@@ -255,8 +259,8 @@ func setup(game, o := {}):
 	if ship != null and not external:
 		cut = HullCut.new(vox, world)
 		cut.light(lmap, cabin)
-		cut.landed = not aboard
-		cut.fold = 0.0 if aboard else 1.0      # under way her wings are out; parked they fold
+		cut.landed = not aboard or ground != null
+		cut.fold = 0.0 if aboard and ground == null else 1.0      # under way her wings are out; parked they fold
 	port = PortFx.new(vox, Color(0.74, 0.78, 0.82))
 	if not external and not aboard:
 		world.add_child(BayDoor.Field.new(self))
@@ -282,7 +286,10 @@ func setup(game, o := {}):
 		ship.mends = repair
 	# where you start: at the helm after a landing, at the lift coming down
 	# from the concourse, beside a whole-parked hull otherwise
-	if aboard and ship != null:
+	if ground != null and ship != null:
+		player.p = ship.tile(ship.cc, ship.deck + 1.3)      # up your own ramp
+		player.face = -PI * 0.5
+	elif aboard and ship != null:
 		# up from the seat (or out of a ship just landed in the bay)
 		player.p = ship.seat_p + Vector2(0, 14)
 		player.face = PI * 0.5
@@ -903,7 +910,7 @@ func blocked(p: Vector2, r: float) -> bool:
 			return true
 	if ship != null and ship.blocked(box, p):
 		return true
-	if aboard and ship != null:
+	if aboard and ground == null and ship != null:
 		# open space round the hull, and the ramp is shut: only the deck holds you
 		for q in [box.position, box.position + Vector2(box.size.x, 0), box.position + Vector2(0, box.size.y), box.end]:
 			if not ship.on_deck(q) or ship.floor_z(q) < ShipLayout.DECK_Z - 0.1:
@@ -1044,6 +1051,10 @@ func _process(dt: float):
 	step_lifts(dt)
 	if arrive < 0.0 and launch < 0.0 and not player.seated and not busy and modal == null and not fixing and not lift_busy():
 		walk(dt)
+		# down the ramp of a ship on a pad: out onto the ground
+		if ground != null and not stepped_out and ship.floor_z(player.p) <= 0.0:
+			stepped_out = true
+			ground.call_deferred("disembark")
 	# hold thrust in the pilot seat to launch (controls audit)
 	if g.controls.seat_launch(dt, bool(player.seated) and arrive < 0.0 and launch < 0.0 and not busy and modal == null and not fixing and fly == null):
 		start_launch()
@@ -1068,9 +1079,8 @@ func _process(dt: float):
 	var sy := cos(deg_to_rad(view_deg))
 	var vt := tan(deg_to_rad(view_deg))
 	var focus: Vector2 = player.p - Vector2(0, floor_z(player.p) * vt)
-	# v0.170: the ship keeps the on-foot angle; walls and fittings between
-	# the camera and you fade out instead (voxel.gd xray_*)
-	vox.xray_k = FootZoom.xray(vox.xray_k, inside, dt)
+	# nothing aboard fades; this only eases out what a drone race turned on
+	vox.xray_k = FootZoom.xray(vox.xray_k, false, dt)
 	vox.xray_p = focus
 	var wide := arrive >= 0.0 or launch >= 0.0
 	if wide:
@@ -1214,9 +1224,9 @@ func step_cut(dt: float):
 		var people: Array = [player.p] + comers
 		if mates != null:
 			people.append_array(mates.folk.map(func(b): return b.p))
-		ship.way.step(dt, comers, people, not aboard, g.smoke, g.audio.ship.ramp.bind(ship.maker), func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
+		ship.way.step(dt, comers, people, not aboard or ground != null, g.smoke, g.audio.ship.ramp.bind(ship.maker), func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 		ship.moves.still = bool(g.settings.get("motion", false))
-		ship.moves.step(dt, people, aboard, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
+		ship.moves.step(dt, people, aboard and ground == null, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	var open: bool = arrive < 0.0 and launch < 0.0 and (aboard or in_ship() or cut.near(player.p) or (ship.way != null and ship.way.busy()))
 	cut.step(dt, open)
 
@@ -1620,6 +1630,16 @@ func fly_done():
 ## Request launch: the bay door opens, the hull lifts and leaves through it.
 func start_launch():
 	if launch >= 0.0:
+		return
+	if ground != null:
+		player.seated = true
+		player.p = ship.seat_p
+		if not stepped_out:
+			stepped_out = true
+			if g.smoke:
+				ground.fly_home()
+			else:
+				ground.call_deferred("fly_home")
 		return
 	if aboard:                          # already in space: back to the helm, no launch
 		player.seated = true
@@ -2209,7 +2229,9 @@ class Hud extends Control:
 			return
 		suit_t = 0.0
 		var g = room.g
-		if room.aboard:
+		if room.ground != null:
+			suit.set_place("ABOARD  ·  " + str(g.db.hull(int(g.S.hull_id)).name).to_upper(), "LANDED  ·  " + str(room.ground.site.get("name", "")))
+		elif room.aboard:
 			var ab = g.get("aboard")
 			suit.set_place("ABOARD  ·  " + str(g.db.hull(int(g.S.hull_id)).name).to_upper(), "%s  ·  %s" % [ab.status() if ab != null else "", str(g.db.planets[int(g.S.current)].name) + ("  ·  " + room.repair.air_line() if room.repair != null and room.repair.air_line() != "" else "")])
 		var where: String = "Docking arm A" if room.external else ("Pad 0%d" if room.size == "S_pad" else "Bay 0%d") % (room.bay + 1)
@@ -2247,14 +2269,14 @@ class Hud extends Control:
 		elif room.aboard and g.get("aboard") != null and g.aboard.alert_text() != "" and not (room.near is Dictionary and str(room.near.kind) == "seat"):
 			msg = g.aboard.alert_text()
 		elif room.player.seated:
-			msg = g.controls.fill("{interact} Leave pilot seat   Hold {launch} Launch")
+			msg = g.controls.fill("{interact} Leave pilot seat   Hold {launch} " + ("Take off" if room.ground != null else "Launch"))
 		elif room.near is Dictionary:
 			msg = str(room.near.label) if str(room.near.kind) in ["repair", "floor", "bulkhead"] else "{interact} " + str(room.near.label) if str(room.near.kind) in ["mate", "play"] or room.near.has("who") else {"seat": "{interact} Take the pilot seat", "bench": "{interact} Crafting bench", "cargo": "{interact} Cargo hold and crates", "storage": "{interact} Ship storage",
 				"lift": "{interact} Lift into your base" if room.home else "{interact} Lift to the concourse", "board": "{interact} Board and launch",
 				"bunk": "{interact} Rest in the bunk", "med_bed": "{interact} Med bay: heal up", "flight_deck": "{interact} Flight deck: launch and stow ships",
 				"cards": "{interact} " + CardTable.PROMPT, "terminal": "{interact} Bay services: repair, rearm, refuel"}.get(str(room.near.kind), "")
 			if room.aboard and str(room.near.kind) == "seat":
-				msg = "{interact} Take the pilot seat and fly"
+				msg = "{interact} Take the pilot seat" + ("" if room.ground != null else " and fly")
 			elif str(room.near.kind) == "gun_bay":
 				msg = "{interact} " + Armoury.bay_prompt(g, "ship", int(room.near.i))
 			elif str(room.near.kind) == "pod":
