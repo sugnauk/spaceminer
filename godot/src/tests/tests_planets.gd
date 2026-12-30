@@ -252,6 +252,8 @@ func test_wide_city():
 	for key in WIDE:
 		var nm := str(g.sites.site(key).name)
 		var line: Array = WIDE[key][0]
+		if g.scenes.in_mode():
+			g.scenes.exit({})
 		ok(g.sites.enter(key, 0, {"district": "port"}), "you land in %s" % nm)
 		var sc = g.scenes.mode_node
 		var m: Dictionary = sc.map
@@ -306,7 +308,8 @@ func test_houses():
 		var shown: int = hs.filter(func(pr): return pr[0] not in plain).size()
 		ok(shown > 0 and shown * 5 < hs.size(), "%s: mostly ordinary housing, %d feature buildings among %d" % [key, shown, hs.size()])
 		var full: int = m.quarters.filter(func(q): return hs.filter(func(pr): return pr[0] not in plain and (((pr[1] as Vector2) / CityForm.T - q[0]) / Houses.WIDE).length() < 1.3).size() >= (2 if m.has("run_spots") else 3)).size()      # terraces cut on the slant have fewer plots to a street
-		ok(m.quarters.size() == 3 and full >= (2 if m.has("run_spots") else 3), "%s: a high street for each of its three areas, %d well filled %s" % [key, full, str(m.quarters.map(func(q): return [q, hs.filter(func(pr): return pr[0] not in plain and (((pr[1] as Vector2) / CityForm.T - q[0]) / Houses.WIDE).length() < 1.3).size()]))])
+		var areas: int = m.areas.size()
+		ok(m.quarters.size() == areas and full >= (areas - 1 if m.has("run_spots") else areas), "%s: a high street for each of its areas, %d well filled %s" % [key, full, str(m.quarters.map(func(q): return [q, hs.filter(func(pr): return pr[0] not in plain and (((pr[1] as Vector2) / CityForm.T - q[0]) / Houses.WIDE).length() < 1.3).size()]))])
 		kinds = kinds.keys().filter(func(n): return n in plain)
 		ok(kinds.size() == set_.tall.size() + set_.low.size(), "%s: every kind of ordinary house is built somewhere (%d)" % [key, kinds.size()])
 		streets.append(hs.slice(0, 40).map(func(pr): return pr[0]))

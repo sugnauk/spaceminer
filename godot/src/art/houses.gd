@@ -100,6 +100,7 @@ const PAINTS := {
 }
 const ALONE := 20.0                     # tiles from one feature building to the next
 const ONCE := 100.0                     # and to another of the same design
+const TWIN := 10.2                      # no two alike this near
 const FEW := 5                          # tall ones a city has, and low ones
 const ROW := 24.0                       # one row of tiles
 
@@ -177,6 +178,8 @@ class Deal extends RefCounted:
 	var shown: Array = []               # where one stands
 	var parts: Array = []               # its quarters, [middle, name, tall, low]; with none, features stand alone here and there
 
+	var gardens := false                # may next() answer [], where a garden does better than one more house?
+
 	func _init(tall_: Array, low_: Array, seed_: int):
 		tall = tall_
 		low = low_
@@ -210,6 +213,10 @@ class Deal extends RefCounted:
 			return []
 		if not small and can.all(func(c): return placed.get(c, []).any(func(p): return _off(p, at) < 14.5)):
 			can += low.map(func(q): return q[0])      # every tall one that fits has its like next door
+		if gardens:                       # none has its like next door; deep in a block that can leave none at all
+			can = can.filter(func(c): return not placed.get(c, []).any(func(p): return at.distance_to(p) < TWIN))
+			if can.is_empty():
+				return []
 		var nm: String = _far(placed, can, at, 3)
 		return [nm, int(_far(inked, SLOTS, at, 2))]
 

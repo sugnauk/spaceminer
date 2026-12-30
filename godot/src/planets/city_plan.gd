@@ -698,12 +698,14 @@ func _sights(m: Dictionary):
 		var c := Vector2(row.fountain[0], row.fountain[1])          # no m.fountain: that brings the holo fish
 		_prop(m, "vx_city_fountain", c, Vector2(130, 96))
 		m.lamps.append((c + Vector2(0, 3)) * T)
+	m.steam = row.get("steam", []).map(func(q): return [Vector2(q[0], q[1]) * T, 10.0, 1.1, Color(0.86, 0.93, 1.0)])
 	var set_: Array = row.get("set", ["vx_city_bench", "vx_decor_table_round", "vx_cd_tree"])
+	var by: Array = row.get("step", [5, 5])
 	for r in row.get("tables", []):
-		for y in range(r[1] + 2, r[1] + r[3], 5):
-			for x in range(r[0] + 2, r[0] + r[2] - 1, 5):
+		for y in range(r[1] + 2, r[1] + r[3], by[1]):
+			for x in range(r[0] + 2, r[0] + r[2] - 1, by[0]):
 				var p := Vector2(x, y)
-				if (x / 5 + y / 5) % 4 == 3:
+				if (x / int(by[0]) + y / int(by[1])) % 4 == 3:
 					if _clear(m, p, Vector2(26, 24)):
 						_prop(m, set_[2], p, Vector2(26, 24))
 				elif _clear(m, p, Vector2(44, 62)):

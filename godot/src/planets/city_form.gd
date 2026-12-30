@@ -671,10 +671,7 @@ static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByte
 			var c := Vector2(float(x) + HOUSE * 0.5, float(y) + float(d) * 0.5) * T
 			var v := rng.randi()
 			if d == 3 and v % 9 == 5:            # a pocket garden between the houses
-				for q in [Vector2(-38, -10), Vector2(34, 4), Vector2(-4, 18)]:
-					_prop(m, "vx_cd_tree" if q.x > 0.0 else "vx_cd_tree_v2", c + q, Vector2(24, 20), rng.randf_range(0.95, 1.25))
-				_prop(m, "vx_cd_planter", c + Vector2(-2, -24), Vector2(72, 20))
-				m.lamps.append(c)
+				_garden(m, c, rng)
 				x += HOUSE
 				continue
 			if deal != null:
@@ -690,15 +687,27 @@ static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByte
 			x += HOUSE
 	if deal == null:
 		return
+	deal.gardens = true
 	_quarters(m, deal, look, plots, ar if near.is_empty() else near)
 	var plain: Array = Houses.models(look) + Houses.models(look, true)
 	m.shows = {}                         # where feature buildings stand: nothing hangs in front of them
 	for p in plots:
 		var h: Array = deal.next(p[0], p[1], p[2], p[3])
+		if h.is_empty():
+			_garden(m, p[4], rng)
+			m.houses.erase(Rect2i(Vector2i(p[0]), Vector2i(HOUSE, 3)))
+			continue
 		if h[0] not in plain:
 			m.shows[Vector2i(p[0])] = true
 		Gen._prop(m, h[0], p[4], 0.0, 1.0, Vector2(118, 66 if p[2] else 92), h[1])
 	_quarter_lights(m, street, W)
+
+## A pocket garden on a house's plot, about c.
+static func _garden(m: Dictionary, c: Vector2, rng: RandomNumberGenerator):
+	for q in [Vector2(-38, -10), Vector2(34, 4), Vector2(-4, 18)]:
+		_prop(m, "vx_cd_tree" if q.x > 0.0 else "vx_cd_tree_v2", c + q, Vector2(24, 20), rng.randf_range(0.95, 1.25))
+	_prop(m, "vx_cd_planter", c + Vector2(-2, -24), Vector2(72, 20))
+	m.lamps.append(c)
 
 ## Where a city's quarters (houses.gd QUARTERS) lie: one high street for each
 ## of its areas, on the stretch near it with the most houses facing the street.
