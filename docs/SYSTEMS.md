@@ -534,7 +534,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 - `city_shop`,
 - `sites`,
 - `site_map`,
-- `site_beacons` (`landing.beacons`: `on_disc()` each site's fixed spot on its globe (on dry land once `planet_hd` has baked: `_read_land()` samples the terrain height, `ashore()` moves it to the nearest shore; headless keeps the first spot), `look_of()` the real planet for the Landing map, `spot()` the point in flight right over it, `foot()` where it is drawn now, the lights and name plates, `snap()` for waypoints, `step()` the approach camera and the 3 s countdown that lands you when an autopilot trip ends; `nav_shot.gd` photographs it),
+- `site_beacons` (`landing.beacons`: `on_disc()` each site's fixed spot on its globe (on dry land once `planet_hd` has baked: `_read_land()` samples the terrain height, `ashore()` moves it to the nearest shore; headless keeps the first spot), `look_of()` the real planet for the Landing map, `spot()` the point in flight right over it, `foot()` where it is drawn now, the lights and name plates, `snap()` for waypoints; past `TILTED` the marks sit on the globe (`mark()`), a click on the flight view takes what is drawn there (`picked()`: name plate or mark) and `shown()` draws the waypoint on it, `step()` the approach camera and the 3 s countdown that lands you when an autopilot trip ends; `nav_shot.gd` photographs it),
 - `landing`,
 - `descent` (entry and cloud break, then hands over: the final approach and lift-off are flown in the surface scene by `pad_fly`),
 - `surface` (+ `MISSION_LOOKS`: contract sites set their own hour and mood) + `surface_gen` + `terrain`,

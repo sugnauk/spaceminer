@@ -11042,6 +11042,19 @@ func test_landings():
 	ok(B.land_t < 0.0 and B.bound == "", "taking the stick on the way calls the landing off")
 	g.waypoint = null
 	ok(L.beacons.snap(click) == L.site_pos(camp) and L.beacons.snap(L.site_pos(camp) + Vector2(5000, 0)) != L.site_pos(camp), "a waypoint set near a site snaps to it")
+	# --- from orbit you click what is drawn: the mark on the globe
+	var was := [g.zoom, g.tilt]
+	g.zoom = 0.05
+	g.tilt = 1.0
+	var finger := Vector2(1.0 / g.zoom, 1.0 / (g.zoom * g.tilt_sy()))
+	var on_globe: Vector2 = B.mark(camp)
+	ok(B.snap(on_globe + Vector2(12, 8) * finger, true) == L.site_pos(camp), "from orbit, a click by a site's mark on the globe means that site")
+	ok(B.shown(L.site_pos(camp)) == on_globe, "and the waypoint is drawn on that mark")
+	B.plates = {camp: Rect2(Vector2(9000, 9000), Vector2(120, 34))}
+	ok(B.snap(Vector2(9060, 9017) * finger, true) == L.site_pos(camp), "as does a click on its name plate")
+	B.plates = {}
+	g.zoom = was[0]
+	g.tilt = was[1]
 	# --- a landing: fee, landed state, hand-off, events off
 	g.S.player = L.corridor("terra", terra)
 	var cr := float(g.S.credits)

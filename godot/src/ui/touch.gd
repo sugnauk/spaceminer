@@ -212,7 +212,7 @@ func lift(i: int, pos: Vector2):
 				g.ui.toggle("win_map")
 				g.audio.play("tick", Vector2.ZERO, -8.0)
 			elif quick and free_fingers().is_empty() and pinch_dist == 0.0:
-				g.set_waypoint(g.to_local(g.get_canvas_transform().affine_inverse() * pos))
+				g.set_waypoint(g.to_local(g.get_canvas_transform().affine_inverse() * pos), true)
 			if free_fingers().size() < 2:
 				pinch_dist = 0.0
 	queue_redraw()
