@@ -35,7 +35,6 @@ func _initialize():
 	m.set_shader_parameter("light_dir", Vector3(float(l[0]), float(l[1]), float(l[2])).normalized())
 	m.set_shader_parameter("ring_in", float(a[6]) if a.size() > 6 else 50.0)
 	m.set_shader_parameter("ring_out", float(a[7]) if a.size() > 7 else 51.0)
-	m.set_shader_parameter("lights", float(a[8]) if a.size() > 8 else 0.6)
 	hd.baked.connect(func(): done = true)
 	hd.show_planet(PlanetHD.describe({"type": a[2], "seed": int(a[3]), "color": "#ffffff"}))
 

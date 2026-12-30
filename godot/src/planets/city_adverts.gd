@@ -18,6 +18,7 @@ extends RefCounted
 ## with bills on them stand on the paving. Names are sprayed on the ground where it is widest.
 
 const Gen := preload("res://src/planets/surface_gen.gd")
+const Boxes := preload("res://src/planets/boxes.gd")
 const Depth := preload("res://src/planets/city_depth.gd")
 const Picks := preload("res://src/art/ad_picks.gd")
 const Items := preload("res://src/stations/shop_items.gd")
@@ -131,12 +132,8 @@ static func _stand(m: Dictionary, kind: String, what: String, p: Vector2, size: 
 ## Level, dry, walkable ground with nothing on it, and room to walk round.
 static func _fits(m: Dictionary, p: Vector2, size: Vector2, keep: Array, room := 22.0) -> bool:
 	var box := Rect2(p - size * 0.5, size).grow(room)
-	for a in keep:
-		if (a as Rect2).intersects(box):
-			return false
-	for s in m.solids:
-		if (s as Rect2).intersects(box):
-			return false
+	if Boxes.hit(keep, box) or Boxes.hit(m.solids, box):
+		return false
 	var a := Gen.tile_of(box.position)
 	var b := Gen.tile_of(box.end) + Vector2i(0, 1)
 	if a.x < 1 or a.y < 2 or b.x >= Gen.W - 1 or b.y >= Gen.H - 1:
@@ -209,13 +206,19 @@ static func wall_runs(m: Dictionary) -> Array:
 				rows[k] = []
 			var w: float = 64.0 if str(pr[0]).contains("cb_") else (12.0 if str(pr[0]).contains("drape") else 26.0)
 			rows[k].append(Vector2(q.x - w, q.x + w))
+	var W: int = Gen.W
+	var lv: PackedByteArray = m.lv
+	var ramp: PackedByteArray = m.ramp
+	var block: PackedByteArray = m.block
 	for y in range(Gen.RIDGE + 5, Gen.H - 3):
 		var x := 3
-		while x < Gen.W - 6:
+		while x < W - 6:
 			var x1 := x
-			var drop := Depth._lv(m, x, y - 1) - Depth._lv(m, x, y)
-			while x1 < Gen.W - 4 and drop > 0 and Depth._lv(m, x1, y - 1) - Depth._lv(m, x1, y) == drop and Depth._flat(m, x1, y) and Depth._flat(m, x1, y - 1) and m.block[Gen.idx(x1, y)] == 0:
+			var i := y * W + x
+			var drop := lv[i - W] - lv[i]
+			while x1 < W - 4 and drop > 0 and lv[i - W] - lv[i] == drop and ramp[i] == 0 and ramp[i - W] == 0 and block[i] == 0:
 				x1 += 1
+				i += 1
 			if x1 - x < 2:
 				x = maxi(x1, x + 1)
 				continue

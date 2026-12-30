@@ -114,7 +114,6 @@ func _hold(i: int, pi: int, borrowed: bool) -> bool:
 			add_child(hds[i])
 			rects[i].material = hds[i].material
 		hds[i].show_planet(PlanetHD.describe(g.db.planets[pi]))
-		rects[i].material.set_shader_parameter("lights", clampf((g.rocks.development(pi) - 0.05) * 1.25, 0.0, 1.0))
 	if int(shows[i]) != pi:
 		shows[i] = pi
 		seen[i] = 0.0

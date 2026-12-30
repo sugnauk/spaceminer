@@ -24,6 +24,7 @@ extends RefCounted
 
 const Gen := preload("res://src/planets/surface_gen.gd")
 const Houses := preload("res://src/art/houses.gd")
+const Boxes := preload("res://src/planets/boxes.gd")
 const T := 24.0
 const H := 176
 const MARGIN := 48
@@ -211,7 +212,12 @@ static func mask(form: Dictionary, w: int) -> PackedByteArray:
 	out.resize(w * H)
 	for poly: PackedVector2Array in outline(form):
 		var n := poly.size()
-		for y in range(H):
+		var y0 := INF
+		var y1 := -INF
+		for p in poly:
+			y0 = minf(y0, p.y)
+			y1 = maxf(y1, p.y)
+		for y in range(maxi(0, floori(y0) - 1), mini(H, ceili(y1) + 1)):
 			var yy := float(y) + 0.5
 			var xs: Array = []
 			for i in range(n):
@@ -231,7 +237,10 @@ static func generate(site: Dictionary) -> Dictionary:
 	var fk := form_of(site)
 	var form: Dictionary = of(site)
 	if form.has("own"):
-		return kit(str(form.own)).generate(site, form, fk)
+		Boxes.start()
+		var own: Dictionary = kit(str(form.own)).generate(site, form, fk)
+		Boxes.stop()
+		return own
 	var ar := areas(form)
 	var parts: Array = []
 	for a in ar:
@@ -652,6 +661,7 @@ static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByte
 	var lv: PackedByteArray = m.lv
 	m.houses = []
 	var keep: Array = ar + (m.built as Array).map(func(b): return {"d": "mark", "r": b})     # in sight: districts, the landmark
+	var behind := _behind(keep, street, W)
 	var plots: Array = []                # for the dealt houses: [tile, clear rows, low, seen from a street, middle]
 	for y in range(from, H - 5):
 		var x := 2
@@ -660,7 +670,9 @@ static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByte
 				x += 1
 				continue
 			# as tall as it can be without hiding the street or district behind it
-			var clear := _clear(keep, street, W, x, y)
+			var clear := 12
+			for xx in range(x, x + HOUSE):
+				clear = mini(clear, y - behind[y * W + xx] - 1)
 			var most := -1
 			while most < TALL.size() - 1 and TALL[most + 1] * 0.056 <= float(clear):
 				most += 1
@@ -714,9 +726,15 @@ static func _garden(m: Dictionary, c: Vector2, rng: RandomNumberGenerator):
 static func _quarters(m: Dictionary, deal, look: String, plots: Array, areas: Array):
 	var fronts: Array = plots.filter(func(p): return p[3])
 	var spots: Array = []                # [middle, how many fronts it has]
+	var from := 0
 	for p in fronts:
 		var n := 0.0
-		for q in fronts:
+		while fronts[from][0].y < p[0].y - Houses.WIDE.y:      # they come row by row
+			from += 1
+		for i in range(from, fronts.size()):
+			var q: Array = fronts[i]
+			if q[0].y > p[0].y + Houses.WIDE.y:
+				break
 			if ((q[0] - p[0]) / Houses.WIDE).length_squared() < 1.0:
 				n += 1.0 if q[2] else 1.5        # room for a tall one
 		spots.append([p[0] + Vector2(HOUSE * 0.5, 2.0), n])
@@ -757,6 +775,28 @@ static func _open(lv: PackedByteArray, used: PackedByteArray, W: int, x: int, y:
 			if used[i] == 1 or lv[i] != l:
 				return false
 	return true
+
+## For every tile, the nearest row north of it with ground you walk on: what
+## _clear() looks for, worked out once for a whole city. Far off the map if none.
+static func _behind(ar: Array, street: PackedByteArray, W: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	out.resize(W * H)
+	var south := PackedInt32Array()      # by column, the last row of any area in it
+	south.resize(W)
+	south.fill(-99)
+	for a in ar:
+		var r: Rect2i = a.r
+		for x in range(maxi(0, r.position.x), mini(W, r.end.x)):
+			south[x] = maxi(south[x], r.end.y - 1)
+	for x in range(W):
+		var last := -99
+		var i := x
+		for y in range(H):
+			out[i] = last
+			if street[i] == 1 or y <= south[x]:
+				last = y
+			i += W
+	return out
 
 ## How many rows north of here before there is ground you walk on (12 at most).
 static func _clear(ar: Array, street: PackedByteArray, W: int, x: int, y: int) -> int:

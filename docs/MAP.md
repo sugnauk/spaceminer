@@ -604,6 +604,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - volcano_crab + crab_body + lava_lake (the Volcano crab and the lava it lives in)
 - learned (attack orders, dodges and openings for giants, as in the boss fights)
 - survey (field surveys: record plants, animals, clues)
+- boxes (`planets/boxes.gd`: does a rect touch any rect of a list, by a grid. On between `start()` and `stop()`, round a city with streets of its own; meanwhile `m.solids`, `m.keep` and the `keep_clear()` lists may only grow at the end or be replaced by a new Array)
 - capitals + city_gen (the three districts) + city_form (one city per planet in a shape that fits it: outline, streets, housing) + city_lowtown (Lowtown's own streets, a file a city, named in `city_form.OWN`) + city_plans (street plans of other capitals as data, a row a city) + city_plan (builds a city from its row) + city_air (that shape from the air) + city_depth (walls, light strings, cast shadows, air traffic)
 - city_wonders (where a city's great piece and small finds stand)
 - city_paving (what each capital's ground is paved with; patterns in `shaders/paving.gdshaderinc`)

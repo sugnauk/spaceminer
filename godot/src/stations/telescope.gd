@@ -154,7 +154,6 @@ func _show():
 	sub.text = str(list[i].sub)
 	if int(list[i].pi) >= 0:
 		hd.show_planet(PlanetHD.describe(g.db.planets[int(list[i].pi)]))
-		hd.material.set_shader_parameter("lights", clampf((g.rocks.development(int(list[i].pi)) - 0.05) * 1.25, 0.0, 1.0))
 	_blend()
 
 func _process(dt: float):

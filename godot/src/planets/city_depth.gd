@@ -18,6 +18,7 @@ extends RefCounted
 ## [6] its sort row and [7] how high it hangs above the ground (world units).
 
 const Gen := preload("res://src/planets/surface_gen.gd")
+const Boxes := preload("res://src/planets/boxes.gd")
 const ShopDepth := preload("res://src/stations/shop_depth.gd")
 const T := 24.0
 const SHOP_W := 8               # a walk-in shop's width and the rows its stage takes up (tiles)
@@ -107,9 +108,8 @@ static func _hang(m: Dictionary, model: String, p: Vector2, z: float, row: float
 	m.props[-1].append(z)
 
 static func _free(m: Dictionary, r: Rect2) -> bool:
-	for s in m.solids:
-		if (s as Rect2).intersects(r):
-			return false
+	if Boxes.hit(m.solids, r):
+		return false
 	for k in m.kiosks:
 		if r.grow(20.0).has_point(k.p + Vector2(0, 14)):
 			return false
@@ -138,13 +138,18 @@ const DRAPES := ["vx_cd_drape", "vx_cd_drape", "vx_cd_drape_v2", "vx_cd_drape_v3
 ## Compose the building fronts along every terrace wall: runs of wall are
 ## cut into bays, and each bay is one kind of front.
 static func walls(m: Dictionary, rng: RandomNumberGenerator):
+	var W: int = Gen.W
+	var lv: PackedByteArray = m.lv
+	var ramp: PackedByteArray = m.ramp
 	for y in range(Gen.RIDGE + 5, Gen.H - 3):
 		var x := 4
-		while x < Gen.W - 6:
+		while x < W - 6:
 			var x1 := x
-			var drop := _lv(m, x, y - 1) - _lv(m, x, y)
-			while x1 < Gen.W - 4 and drop > 0 and _lv(m, x1, y - 1) - _lv(m, x1, y) == drop and _flat(m, x1, y) and _flat(m, x1, y - 1) and not near_stair(m, x1, y, 1):
+			var i := y * W + x
+			var drop := lv[i - W] - lv[i]
+			while x1 < W - 4 and drop > 0 and lv[i - W] - lv[i] == drop and ramp[i] == 0 and ramp[i - W] == 0 and not near_stair(m, x1, y, 1):
 				x1 += 1
+				i += 1
 			if x1 - x < 3:
 				x = maxi(x1, x + 1)
 				continue
@@ -574,21 +579,25 @@ func _quad(by: Dictionary, pts: Array, cols: Array):
 func _cast_walls(by: Dictionary):
 	var m: Dictionary = sc.map
 	var vt: float = sc.vox.view_tan
+	var W: int = Gen.W
+	var lv: PackedByteArray = m.lv
+	var ramp: PackedByteArray = m.ramp
+	var surf: PackedByteArray = m.surf
 	for y in range(Gen.RIDGE + 3, Gen.H - 1):
-		for x in range(1, Gen.W - 1):
-			var i: int = y * Gen.W + x
-			if m.ramp[i] != 0:
-				continue
-			var l := int(m.lv[i])
+		for x in range(1, W - 1):
+			var i := y * W + x
+			var l := lv[i]
+			if ramp[i] != 0 or lv[i - W] <= l and lv[i - 1] <= l and surf[i - W] != Gen.SURF_DAIS:
+				continue                     # nothing here stands over it
 			var o := Vector2(x, y) * T - Vector2(0, sc.ground_lift((Vector2(x, y) + Vector2(0.5, 0.5)) * T) * vt)
-			var up := int(m.lv[i - Gen.W]) - l
-			if up > 0 and m.ramp[i - Gen.W] == 0:
+			var up := lv[i - W] - l
+			if up > 0 and ramp[i - W] == 0:
 				var d := 13.0 + 8.0 * mini(up, 3)
 				_quad(by, [o, o + Vector2(T, 0), o + Vector2(T, d), o + Vector2(0, d)], [0.5, 0.5, 0.0, 0.0])
-			elif m.surf[i - Gen.W] == Gen.SURF_DAIS and m.surf[i] != Gen.SURF_DAIS and up == 0:
+			elif surf[i - W] == Gen.SURF_DAIS and surf[i] != Gen.SURF_DAIS and up == 0:
 				_quad(by, [o, o + Vector2(T, 0), o + Vector2(T, 9), o + Vector2(0, 9)], [0.45, 0.45, 0.0, 0.0])
-			var left := int(m.lv[i - 1]) - l
-			if left > 0 and m.ramp[i - 1] == 0:
+			var left := lv[i - 1] - l
+			if left > 0 and ramp[i - 1] == 0:
 				var w := 10.0 + 5.0 * mini(left, 3)
 				_quad(by, [o, o + Vector2(w, 0), o + Vector2(w, T), o + Vector2(0, T)], [0.42, 0.0, 0.0, 0.42])
 

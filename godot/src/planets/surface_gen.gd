@@ -1053,17 +1053,24 @@ static func reach(m: Dictionary, from: Vector2i) -> PackedByteArray:
 	if blocked_tile(m, from):
 		return seen
 	var q: Array = [from]
+	var lv: PackedByteArray = m.lv
+	var ramp: PackedByteArray = m.ramp
+	var block: PackedByteArray = m.block
+	var plain := not m.has("span")
 	seen[from.y * W + from.x] = 1
 	var head := 0
 	while head < q.size():
 		var a: Vector2i = q[head]
+		var ia := a.y * W + a.x
 		head += 1
-		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 			var b: Vector2i = a + d
 			if b.x < 0 or b.y < 0 or b.x >= W or b.y >= H:
 				continue
 			var ib := b.y * W + b.x
-			if seen[ib] == 0 and _walk_step(m, a, b):
+			if seen[ib] != 0 or block[ib] != 0:
+				continue
+			if (lv[ia] == lv[ib]) if plain and ramp[ia] == 0 and ramp[ib] == 0 else _walk_step(m, a, b):
 				seen[ib] = 1
 				q.append(b)
 	return seen

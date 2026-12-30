@@ -23,6 +23,7 @@ extends RefCounted
 ## Static, called from surface_gen.gd with the map being built.
 
 const Gen := preload("res://src/planets/surface_gen.gd")
+const Boxes := preload("res://src/planets/boxes.gd")
 const Depth := preload("res://src/planets/city_depth.gd")      # terraces, channels, walls, lights
 const T := 24.0
 const PORT_W := 192
@@ -386,26 +387,30 @@ static func _billboard(m: Dictionary, p: Vector2):
 static func _dress_walls(m: Dictionary, rng: RandomNumberGenerator):
 	var W: int = Gen.W
 	var H: int = Gen.H
+	var lv: PackedByteArray = m.lv
+	var ramp: PackedByteArray = m.ramp
 	for y in range(Gen.RIDGE + 3, H - 1):
 		for x in range(1, W - 1):
 			var i := y * W + x
-			var l := int(m.lv[i])
-			var r := int(m.ramp[i])
+			var l := lv[i]
+			var r := ramp[i]
 			if r == 0:
+				if lv[i - W] <= l and lv[i - 1] <= l and lv[i + 1] <= l:
+					continue             # level ground
 				# a brink: railing along the top edge of the wall
-				if int(m.lv[i - W]) > l and m.ramp[i - W] == 0:
+				if lv[i - W] > l and ramp[i - W] == 0:
 					_prop(m, "vx_city_rail_y", Vector2((float(x) + 0.5) * T, float(y) * T - 5.0), 1.5)
 				# a jog: railing down the side of the higher terrace
 				for dx in [-1, 1]:
 					var j: int = i + dx
-					if int(m.lv[j]) > l and m.ramp[j] == 0:
+					if lv[j] > l and ramp[j] == 0:
 						_prop(m, "vx_city_rail_y_side", Vector2((float(x) + 0.5 + 0.5 * dx) * T, (float(y) + 0.5) * T), 1.5)
 			else:
 				# a stair: rails along both sides of the flight
 				var up := Vector2i(0, -1) if r == 1 else (Vector2i(1, 0) if r == 2 else Vector2i(-1, 0))
 				for sd in [Vector2i(up.y, up.x), Vector2i(-up.y, -up.x)]:
 					var j2: int = i + sd.y * W + sd.x
-					if m.ramp[j2] == r:
+					if ramp[j2] == r:
 						continue
 					if sd.x != 0:
 						_prop(m, "vx_city_rail_y_side", Vector2((float(x) + 0.5 + 0.5 * sd.x) * T, (float(y) + 0.5) * T), 1.5)
@@ -491,17 +496,7 @@ static func _fill_one(m: Dictionary, rng: RandomNumberGenerator, avoid: Array, p
 	var pick: Array = pool[rng.randi() % pool.size()]
 	var sz: Vector2 = pick[1]
 	var box := Rect2(p - sz * 0.5 - Vector2(14, 14), sz + Vector2(28, 28))
-	var ok := true
-	for a in avoid:
-		if (a as Rect2).intersects(box):
-			ok = false
-			break
-	if ok:
-		for s0 in m.solids:
-			if (s0 as Rect2).intersects(box):
-				ok = false
-				break
-	if not ok:
+	if Boxes.hit(avoid, box) or Boxes.hit(m.solids, box):
 		return
 	# never on a wall's brink or foot
 	var t := Gen.tile_of(p)

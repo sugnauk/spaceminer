@@ -179,7 +179,6 @@ func step():
 	# a planet's look is its fixed default (v0.71), not how much is mined
 	var dev: float = g.rocks.development(wi)
 	var pm: ShaderMaterial = planet_rect.material
-	pm.set_shader_parameter("lights", clampf((dev - 0.05) * 1.25, 0.0, 1.0))
 	ring_rect.material.set_shader_parameter("clear", 0.0)
 	pm.set_shader_parameter("clear", dev)
 	places.step()
