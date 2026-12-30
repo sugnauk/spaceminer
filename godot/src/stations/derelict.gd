@@ -4490,7 +4490,9 @@ func draw_room(v):
 		var pose := player_pose()
 		var lift := deck_z + player_bob(pose)
 		rolls.draw(v)
+		var n0: int = v.queue.size()
 		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, vaults.order(player.p.y) + 0.1, pose, player_look(), feel.your_kick(), acts.spin(), acts.joints(pose))
+		duel.mine(v, n0)
 	else:
 		g.personal.draw(v, player.p, float(player.face), deck_z, player.p.y + 0.1, "act:work1:kneel", player_look())
 	pair.draw(v)

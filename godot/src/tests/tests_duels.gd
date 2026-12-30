@@ -20,7 +20,7 @@ const PLACES := ["dax", "vesna", "malo", "thorn", "ivy", "vale", "tinman", "keep
 
 func suites() -> Array:
 	return [test_duel_tables, test_duel_arena, test_duel_start, test_duel_plate, test_duel_dodge, test_duel_moves, test_duel_phases, test_duel_tries, test_duel_win,
-		test_duel_rules, test_duel_scars, test_duel_furnace, test_duel_ivy, test_duel_dax, test_duel_keeper,
+		test_duel_rules, test_duel_wait, test_duel_scars, test_duel_furnace, test_duel_ivy, test_duel_dax, test_duel_keeper,
 		test_duel_vale, test_duel_greenwing, test_duel_marshal, test_duel_king,
 		test_duel_malo, test_duel_vesna, test_duel_thorn, test_duel_warden, test_duel_doukas, test_duel_doukas_ground]
 
@@ -404,6 +404,9 @@ func test_duel_rules():
 		for n in bo.MOVES:
 			var m: Dictionary = bo.MOVES[n]
 			var one: float = Duel.first(m)
+			var more: float = Duel.extra(m)
+			if one != INF and one + more < 1.1 or more > Duel.LATE_MOST or one != INF and one >= Duel.LATE_BY and more > 0.0:
+				bad.append("%s comes %.2f late" % [n, more])
 			if one < 0.8 or m.has("held") and one > 1.61:
 				bad.append("%s falls at %.2f" % [n, one])
 		for k in bo.OPENS:
@@ -440,6 +443,25 @@ func test_duel_rules():
 						bad.append("%s in no %s" % [x.k, n])
 		ok(bad.is_empty(), "%s: keeps to the rules %s" % [key, str(bad)])
 	ok(redone >= 10, "%d bosses are redone" % redone)
+
+## A quick blow takes longer to come than its table says, and until() knows it.
+func test_duel_wait():
+	enter("ivy")
+	begin()
+	d.stop()
+	d.b.reset()
+	d.rest = 99.0
+	room.player.p = d.at + Vector2(0, 50)
+	d.seq = ["sweep"]
+	d.ending = ""
+	run(1.0, func(): return d.mv == "sweep")
+	var at: float = Duel.first(d.b.MOVES.sweep)
+	var said: float = d.until(at)
+	var from: float = d.pt
+	run(3.0, func(): return d.mt >= at)
+	ok(absf(d.pt - from - said) < 0.08 and said > at + 0.15, "the sweep falls after %.2f s, as until() said (%.2f), not %.2f" % [d.pt - from, said, at])
+	ok(d.hush >= 1.0, "and the room has stepped back")
+	leave()
 
 ## Dust falls on just the ground that hurt; a stagger; you can't stay away.
 func test_duel_scars():

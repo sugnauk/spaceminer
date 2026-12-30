@@ -301,10 +301,10 @@ func light(v):
 		var c: Color = l[3]
 		lamps.append(Vector4(l[0].x - origin.x, l[0].y - origin.y, maxf(1.0, float(l[2])), float(l[4])))
 		cols.append(Vector4(c.r, c.g, c.b, 1))
-	for q in [["t", float(s.t)], ["rings_n", at.size()], ["rings", at], ["lamp_n", lamps.size()], ["lamps", lamps], ["lamp_cols", cols], ["tone", tone],
+	for q in [["t", float(s.t)], ["rings_n", at.size()], ["rings", at], ["lamp_n", lamps.size()], ["lamps", lamps], ["lamp_cols", cols], ["tone", tone], ["hush", d.hush],
 			["still", 1.0 if s.g.settings.get("motion", false) else 0.0]]:
 		mat.set_shader_parameter(q[0], q[1])
 		skin.set_shader_parameter(q[0], q[1])
 	skin.set_shader_parameter("corner", node.position)
 	if not posts.is_empty():
-		s.vox.material.set_shader_parameter("picture_tone", Vector3.ONE.lerp(tone, 0.7))
+		s.vox.material.set_shader_parameter("picture_tone", Vector3.ONE.lerp(tone, 0.7) * (1.0 - 0.5 * d.hush))
