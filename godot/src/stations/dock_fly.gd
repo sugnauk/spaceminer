@@ -41,17 +41,18 @@ const IN := [
 	[7.9, 1.0, -1.0, 65.0, 1.0, 0.0]]
 const OUT := [
 	[0.0, 0.0, -1.0, 65.0, 1.0, 0.0],
-	[1.7, 0.10, 0.0, 14.0, 1.0, 0.0],
-	[3.4, 0.45, 0.02, 9.0, 1.0, 0.6],
-	[5.2, 0.85, 0.12, 20.0, 1.0, 1.0],
-	[7.0, 1.0, 1.0, 62.0, 0.0, 0.0]]
+	[1.7, 0.12, 0.0, 14.0, 1.0, 0.0],
+	[3.2, 0.50, 0.06, 10.0, 1.0, 0.3],
+	[5.0, 0.86, 0.20, 13.0, 1.0, 1.0],
+	[5.8, 0.93, 0.36, 20.0, 1.0, 1.0],
+	[7.6, 1.0, 1.0, 62.0, 0.0, 0.0]]
 
 ## Into something longer than the picture is wide: farther out to the side first,
 ## so you see all of it, then in to its harbour.
 const IN_GIANT := [
 	[0.0, 0.0, 1.0, 62.0, 0.0, 0.0],
-	[2.6, 0.04, 0.80, 15.0, 1.0, 1.0],
-	[3.8, 0.12, 0.62, 12.0, 1.0, 0.92],
+	[2.6, 0.04, 0.70, 15.0, 1.0, 1.0],
+	[3.8, 0.12, 0.50, 12.0, 1.0, 0.92],
 	[6.0, 0.48, 0.0, 9.0, 1.0, 0.35],
 	[7.6, 0.82, 0.0, 14.0, 1.0, 0.0],
 	[9.3, 1.0, -1.0, 65.0, 1.0, 0.0]]
@@ -113,7 +114,7 @@ func setup(game, port: Dictionary, o := {}):
 	hud.draw.connect(_draw_hud)
 	add_child(hud)
 	high_d = 2100.0 if giant else maxf(long * 6.0, get_viewport_rect().size.y / maxf(0.2, float(g.zoom)) / (2.0 * FOV))
-	side = float(o.get("side", 1.12 if giant else 0.55))
+	side = float(o.get("side", (1.9 if giant else 2.2) if out else (1.12 if giant else 0.55)))       # leaving, you look back at it
 	_lay()
 	if o.has("dev_t"):
 		t = float(o.dev_t)
@@ -145,7 +146,7 @@ func _fill(v):
 				v.queue[i][9] *= float(pt.grown)
 	g.vworld.fx_q.clear()
 
-const TRUE_SIZE := {"frigate": 1.5, "destroyer": 1.9, "cruiser": 2.6, "battleship": 3.2, "carrier": 3.4, "dreadnought": 3.8}
+const TRUE_SIZE := {"frigate": 2.0, "destroyer": 2.8, "cruiser": 4.0, "battleship": 4.6, "carrier": 5.0, "dreadnought": 5.4}
 
 ## A ship lying still in space as a dock: you come alongside its nearer flank.
 static func ship_port(game, o: Dictionary) -> Dictionary:
@@ -197,7 +198,10 @@ func _lay():
 		var d2: Vector2 = pt.door - dir * 20.0
 		var line: Vector2 = bay + dir * minf(110.0, bay.distance_to(pt.door) * 0.5)
 		pts = [Vector3(s.x, up + 26.0, s.y), Vector3(d1.x, up + 10.0, d1.y), Vector3(d2.x, up + 4.0, d2.y), Vector3(line.x, up + 2.0, line.y), Vector3(bay.x, up, bay.y)]
-	if out:
+	if out and home:              # up through the door and away north, as she stood
+		var low: Vector3 = pts[3]
+		pts = [low, low + Vector3(0, 34, -10), low + Vector3(0, 80, -230), low + Vector3(0, 110, -560)]
+	elif out:
 		pts.reverse()
 	for i in pts.size():
 		var tan_: Vector3 = ((pts[mini(i + 1, pts.size() - 1)] as Vector3) - pts[maxi(i - 1, 0)]) * 0.5
@@ -281,7 +285,10 @@ func _lean() -> float:
 	if pt.has("c") and pt.has("dir"):
 		var d: Vector2 = pt.dir
 		var x := (Vector2(pt.c) - Vector2(pt.door)).dot(d.orthogonal())
-		return 1.0 if x >= 0.0 else -1.0
+		var on := 1.0 if x >= -1.0 else -1.0
+		if giant and absf(x) > 60.0:         # its hull lies beside the lane: stay out in the lane, clear of it
+			return on * (-0.8 if out else 0.45)
+		return on
 	return 1.0
 
 ## The lane's own lights, running in.

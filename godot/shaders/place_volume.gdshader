@@ -22,9 +22,9 @@ uniform sampler2D tints : filter_nearest;
 uniform sampler2D coats : filter_nearest;
 uniform vec3 eye = vec3(0.0);                   // the camera, in the place
 uniform vec3 sun = vec3(-0.55, 0.58, -0.6);     // toward the sun
-uniform vec3 sun_col = vec3(1.45, 1.36, 1.20);
-uniform vec3 sky_col = vec3(0.20, 0.25, 0.34);  // from above
-uniform vec3 low_col = vec3(0.10, 0.13, 0.20);  // off the planet below
+uniform vec3 sun_col = vec3(1.70, 1.58, 1.38);
+uniform vec3 sky_col = vec3(0.31, 0.37, 0.48);  // from above
+uniform vec3 low_col = vec3(0.19, 0.23, 0.33);  // off the planet below
 uniform float pa = 0.002;                       // how much one picture point sees, at 1 away
 uniform vec4 lamp_at[8];                        // place, and how far it reaches
 uniform vec4 lamp_col[8];
