@@ -251,7 +251,53 @@ static func pulse(scene, p: Vector2, col: Color, reach := 90.0, secs := 0.9):
 ## Daylight through an opening from a to b on the floor, falling along `way`
 ## (a scene's own, given again every frame).
 func beam(a: Vector2, b: Vector2, way: Vector2, col: Color, k: float):
-	own.append([-1, a, b, col, k, way])
+	own.append([-1, a, b, col, k, way, Rect2(-1, -1, 2, 2)])
+
+## Light that comes in at a wall from a to b and reaches along `way`, stopped
+## by whatever stands in it (given again every frame). Drawn in thin strips,
+## each cut off at the first of `walls` (Rect2) or where `inside` (a point to
+## bool) ends. up: how far above the floor plan it is drawn. A kind of -1 is
+## daylight through a window; a pool is half of one, centred on a-b.
+const STRIP := 3.0
+func walled(kind: int, a: Vector2, b: Vector2, way: Vector2, col: Color, k: float, walls: Array, inside: Callable, up := Vector2.ZERO):
+	var box := Rect2(a, Vector2.ZERO).expand(b).expand(a + way).expand(b + way).grow(1.0)
+	var near := walls.filter(func(w): return box.intersects(w))
+	var n := maxi(1, ceili(a.distance_to(b) / STRIP))
+	for i in range(n):
+		var u0 := float(i) / n
+		var u1 := float(i + 1) / n
+		var f := reach(a.lerp(b, (u0 + u1) * 0.5), way, near, inside)
+		if f <= 0.0:
+			continue
+		var p := a.lerp(b, u0) - up
+		var q := a.lerp(b, u1) - up
+		if kind == -1:
+			own.append([-1, p, q, col, k, way * f, Rect2(u0 * 2.0 - 1.0, -1.0, (u1 - u0) * 2.0, f * 2.0)])
+		else:
+			own.append([-2, p, q, col, k, way * f, Rect2(0.0, u0 * 2.0 - 1.0, f, (u1 - u0) * 2.0), kind])
+
+## How much of the way from p is clear, 0..1.
+static func reach(p: Vector2, way: Vector2, walls: Array, inside: Callable) -> float:
+	var f := 1.0
+	for w: Rect2 in walls:
+		var t0 := 0.0
+		var t1 := f
+		for axis in 2:
+			if absf(way[axis]) < 0.001:
+				if p[axis] < w.position[axis] or p[axis] > w.end[axis]:
+					t0 = INF
+			else:
+				var e0 := (w.position[axis] - p[axis]) / way[axis]
+				var e1 := (w.end[axis] - p[axis]) / way[axis]
+				t0 = maxf(t0, minf(e0, e1))
+				t1 = minf(t1, maxf(e0, e1))
+		if t0 <= t1:
+			f = t0
+	var steps := ceili(way.length() * f / 4.0)
+	for i in range(steps + 1):
+		if not inside.call(p + way * (f * i / maxi(1, steps))):
+			return f * maxi(0, i - 1) / maxi(1, steps)
+	return f
 
 ## The air over a scene, or null.
 static func over(scene):
@@ -384,17 +430,17 @@ func waver(k: float, seed_: float) -> float:
 
 # ---------------------------------------------------------------- the drawing
 
-func _quad(kind: int, a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color, num: float, seed_: int):
+func _quad(kind: int, a: Vector2, b: Vector2, c: Vector2, d: Vector2, col: Color, num: float, seed_: int, uv := Rect2(-1, -1, 2, 2)):
 	var i := pts.size()
 	pts.append(a)
 	pts.append(b)
 	pts.append(c)
 	pts.append(d)
 	var o := Vector2(kind, seed_ % 64) * 4.0
-	uvs.append(o + Vector2(-1, -1))
-	uvs.append(o + Vector2(1, -1))
-	uvs.append(o + Vector2(1, 1))
-	uvs.append(o + Vector2(-1, 1))
+	uvs.append(o + uv.position)
+	uvs.append(o + Vector2(uv.end.x, uv.position.y))
+	uvs.append(o + uv.end)
+	uvs.append(o + Vector2(uv.position.x, uv.end.y))
 	col.a = num
 	for k in range(4):
 		cols.append(col)
@@ -449,7 +495,9 @@ func _draw_lights():
 			_quad(5, top + up - Vector2(r.x * 0.8, 0), top + up + Vector2(r.x * 0.8, 0), q[0] + Vector2(r.x + lean * 0.4, r.y * 0.5), q[0] + Vector2(-r.x + lean * 0.4, r.y * 0.5), _k(star, 0.13), 1.0, 7)
 	for o in own:
 		if o[0] == -1:
-			_quad(1, o[1], o[2], o[2] + o[5], o[1] + o[5], _k(o[3], o[4]), 0.0, 3)
+			_quad(1, o[1], o[2], o[2] + o[5], o[1] + o[5], _k(o[3], o[4]), 0.0, 3, o[6])
+		elif o[0] == -2:                 # half a pool: across it from a to b, out along way
+			_quad(_shape(o[7]), o[1], o[1] + o[5], o[2] + o[5], o[2], _k(o[3], o[4]), 0.0, 3, o[6])
 		elif o[0] == Life.HEAT:
 			continue                     # _draw_swim()
 		elif o[0] in [Life.SHAFT, Life.STEAM, Life.EMBERS, Life.GLINT]:

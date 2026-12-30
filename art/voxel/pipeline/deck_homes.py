@@ -17,6 +17,9 @@ where the old lamp tones burnt out white.
 | vx_sm_house, _v2.._v6 | 16x6x32 | a storey of housing, a tile wide: door, window, balcony, blank plate, arcade, sign |
 | vx_sm_roof, _v2.._v5 | 16x16x15 | housing roof, a tile: bare, air plant, garden, skylight, tank |
 | vx_sm_parapet | 16x4x7 | its edge |
+| vx_sm_top, _v2.._v5 | 16x16 | sheet roof, a tile: plain, or with one thing on it (Kepler, tube_yards.gd) |
+| vx_sm_eave, vx_sm_eavecorner | 16x16 | its sloping edge and corner; these and the top also in _white, _clan, _gilt |
+| vx_sm_lip | 16x4 | the low edge of a flat one |
 | vx_sm_tram_l, _r | 79x38x46 each | street tram, faces +x, hollow, doorways open; its rear and front half |
 | vx_sm_tramdoor | 10x4x28 | one leaf of its doors |
 | vx_sm_rail | 16x44x3 | its track, let into the paving |
@@ -187,12 +190,53 @@ def build_house(st, v):
     return m
 
 
-def build_roof(st, v):
+# what the houses are roofed with: sheet, its seams, its light edge
+SHEET = {"": ("deck", "deck2", "hdeck3"), "white": ("deck2", "floor3", "hdeck"), "clan": ("opt_iron2", "soot", "opt_iron"), "gilt": ("atlas_green2", "pine2", "atlas_green")}
+
+
+def build_top(st, v):
+    """A house's own roof, darker than the ground it stands on."""
+    return build_roof(st, v, SHEET[st])
+
+
+def build_eave(st, corner):
+    """The edge of that roof, sloping down to the south (a corner: to the west
+    as well). It hangs two voxels over the wall."""
+    a, seam, light = SHEET[st]
     s = style(st)
+    m = model(20, 20, 8)
+    m.soft = False
+    X, Y, Z = m._grid()
+    on = (X < 8) & (Y < 8) & (X > (-10 if corner else -8))
+    rise = np.minimum(X, Y) if corner else Y                # which way is down
+    h = 1 + (rise + 10) / 18 * 5.5
+    m.fill(on & (Z < h) & (Z > h - 2.5), a)
+    run = np.where(Y < X, X, Y) if corner else X
+    m.fill(on & (Z < h) & (Z > h - 1) & (np.abs(np.mod(run, 4) - 0.25) < 0.25), seam)
+    m.fill(on & (Z < h) & (Z > h - 1) & (rise < -9), light)      # the gutter
+    if corner:
+        m.fill(on & (Z < h + 0.5) & (Z > h - 1) & (np.abs(X - Y) < 0.6), light)
+    return m
+
+
+def build_lip(st):
+    """A low edge for a flat roof."""
+    a, _seam, light = SHEET[st]
+    m = model(16, 4, 3)
+    m.soft = False
+    m.box(-8, -2, 0, 8, 0.5, 1, a)
+    m.box(-8, -2, 0.5, 8, -0.5, 1, light)
+    return m
+
+
+def build_roof(st, v, sheet=None):
+    s = style(st)
+    if sheet:
+        s["joint"] = sheet[1]
     m = model(16, 16, 15)
     m.soft = False
     rnd = random.Random(name_seed(st) + v * 7)
-    slab = s["slab"][0] if st != "white" else "rock3"
+    slab = sheet[0] if sheet else s["slab"][0] if st != "white" else "rock3"
     m.box(-8, -8, 0, 8, 8, 2, slab)
     X, Y, Z = m._grid()                                      # sheets of roofing, lapped
     m.box(-8, -8, 1.5, 8, -7.5, 2, s["joint"])
@@ -598,6 +642,12 @@ for _st in ("", "white", "clan", "hive", "gilt"):
     for _n, _b, _c in (("house", build_house, 6), ("roof", build_roof, 5)):
         for _v in range(_c):
             MODELS["vx_sm_%s%s%s" % (_n, "_v%d" % (_v + 1) if _v else "", _x)] = lambda s=_st, b=_b, v=_v: b(s, v)
+for _st in SHEET:
+    _x = "_" + _st if _st else ""
+    for _v in range(5):
+        MODELS["vx_sm_top%s%s" % ("_v%d" % (_v + 1) if _v else "", _x)] = lambda s=_st, v=_v: build_top(s, v)
+    for _n, _b in (("eave", lambda s: build_eave(s, False)), ("eavecorner", lambda s: build_eave(s, True)), ("lip", build_lip)):
+        MODELS["vx_sm_%s%s" % (_n, _x)] = lambda s=_st, b=_b: b(s)
 for _st in ("", "white", "clan", "hive", "gilt", "oruun"):
     MODELS["vx_sm_arch%s" % ("_" + _st if _st else "")] = lambda s=_st: build_arch(s)
 MODELS.update({"vx_sm_loop": build_loop, "vx_sm_train": build_train})

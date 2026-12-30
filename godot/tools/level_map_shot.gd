@@ -6,7 +6,7 @@ extends SceneTree
 ## station's deck from inside, site:<key> a planet site or city, ship[:<hull>],
 ## base, hangar, hall (ship sales), wreck, mother:<id>, den:<id>, near:<den id>. "hud" after a place (local:0:hud) leaves the
 ## window shut, for the minimap. In the environment: ORE=<index> lights that
-## ore up, TO="<place>" sets a route there, ZOOM=whole or a number, HOLD=<frames> waits longer. Saves out_dir/<stop>.png.
+## ore up, TO="<place>" sets a route there, AT="<place>" stands you at one first (AT=stairs:<n> below a flight of stairs), ZOOM=whole or a number, HOLD=<frames> waits longer. Saves out_dir/<stop>.png.
 
 var game: Node
 var frame := 0
@@ -104,6 +104,15 @@ func _process(_dt: float) -> bool:
 	if since == 24 and ore != "" and str(stops[at]).begins_with("local"):
 		load("res://src/ui/belt_map.gd").ore = int(ore)
 		g.ui.refresh()
+	if since == 15 and OS.get_environment("AT") != "":
+		var now: Dictionary = g.area_map.current()
+		var by := OS.get_environment("AT").split(":")
+		if by[0] == "stairs":
+			var st: Dictionary = now.floors[int(now.fl)].stairs[int(by[1])]
+			g.area_map.scene().player.p = st.r.get_center() - st.up * 50.0
+		for p in g.area_map.places(now, int(now.fl)):
+			if str(p.name) == OS.get_environment("AT"):
+				g.area_map.scene().player.p = p.p + Vector2(0, 30)
 	if since == 23 and OS.get_environment("TO") != "":
 		var am = g.area_map
 		var info: Dictionary = am.current()
@@ -118,7 +127,7 @@ func _process(_dt: float) -> bool:
 				if z == "whole":
 					b.look(b.rect.get_center(), b.whole())
 				else:
-					b.look(b.to_at, float(z))
+					b.look(g.area_map.current().player if OS.get_environment("AT") != "" else b.to_at, float(z))
 	if at < 0 or since > hold_for:
 		if at >= 0:
 			root.get_texture().get_image().save_png("%s/%s.png" % [out, str(stops[at]).replace(":", "_")])
@@ -135,6 +144,8 @@ func _process(_dt: float) -> bool:
 	if g.exchange.busy() or g.scenes.busy():
 		return false
 	since += 1
+	if g.comms is CanvasItem or g.comms is CanvasLayer:
+		g.comms.visible = false          # nobody calls across the picture
 	if since == 20 and not str(stops[at]).ends_with("hud"):
 		g.ui.open("local" if str(stops[at]).split(":")[0] in ["local", "near"] else "area")
 	return false
