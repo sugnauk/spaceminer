@@ -350,8 +350,13 @@ func _between():
 	for y in range(row_of.size()):
 		for x in range(row_of[y].length()):
 			if row_of[y][x] == ":":
-				var k := Vary.cell_hash(x, y, 8) % 23
-				add_static("vx_sm_roof" + str({0: "_v2", 1: "_v3", 2: "_v4", 3: "_v5"}.get(k, "")), at(0, x + 0.5, y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + y * T)
+				# boards to walk on, a paved way down the middle of each street
+				add_static("vx_int_dp_isle" if y % 10 in [2, 3] else "vx_sm_roof", at(0, x + 0.5, y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + y * T)
+	for q in plan.street:
+		var p := at(0, q[0], q[1])
+		add_static(["vx_ob_lamppost", "vx_int_dp_trough", "vx_decor_tree_big"][int(q[2])], p, HALL_SLOT, 0.0, 0.0, -5000.0 + p.y)
+		if int(q[2]) == 0:
+			lamp(p + Vector2(0, 14))
 	var deal := Houses.deal(str(plan.look), int(plan.seed))
 	for b in plan.blocks:
 		var kind := int(b[4])

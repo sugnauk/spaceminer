@@ -18,9 +18,10 @@ Writes godot/src/stations/tube_plans.gd (tube_deck.gd reads it), for each statio
     sights and beside the line: [kind, x, y, w, h]
     stores zone id: [x, y, w, h], a big store (station_stores.gd), its front to the south
     plots  kept clear for a big store: [area, x, y, w, h]
-    blocks what fills the ground by the line: [x, y, w, h, kind], kind 1 to 5 a
+    blocks what fills the ground by the line: [x, y, w, h, kind], kind 2 or 3 a
            house that many storeys high, below 0 a neon block (TOWERS); the ground
            its height hides is included
+    street what stands along the pavements: [x, y, 0 a lamp, 1 a trough of green or 2 a tree]
     kinds  what each area is (tube_deck.gd KINDS); "port" is a hangar stop with the
            ship shops in it, for a station of three stops
     names  what they are called here: [on the map, on the wall, what is there]
@@ -28,7 +29,7 @@ Writes godot/src/stations/tube_plans.gd (tube_deck.gd reads it), for each statio
     squares, tower  as in station_plans.py: where a festival or a cup is held
     look, seed  the houses beside the line (houses.gd)
     rows   one string per tile row: " " space or hull nobody comes near, "h" that
-           hull where the map needs its outline, ":" roofs, "r" the track bed,
+           hull where the map needs its outline, ":" streets, "r" the track bed,
            "B" a block, "S" a sight; inside the areas "=" paving, "P" a platform's
            edge (no wall), "a".."e" the raised floor of area 0 to 4
 """
@@ -52,7 +53,11 @@ BED = 2.9                      # half the track bed, tiles: two tracks
 SEEN = (18, 18)                # how far from the line you can see, tiles east-west and north-south
 # neon blocks (tube_deck.gd TOWERS): kind, tiles wide, tiles deep with what they hide
 NEON = [(-1, 5, 9), (-2, 5, 6), (-3, 5, 9), (-4, 4, 7), (-5, 5, 10)]
-HOUSES = [(5, 13, 13), (4, 11, 12), (4, 8, 12), (3, 9, 10), (3, 6, 9), (2, 7, 7), (2, 4, 6), (1, 5, 5), (1, 3, 4)]
+# the homes stand in terraces along streets that run east and west: every front of
+# a street on one line, PITCH tiles to the next one, a lane every BLOCK columns
+PITCH, BLOCK, LANE = 10, 24, 3
+HOMES = {2: 5, 3: 7}           # storeys: tiles deep, with what they hide (tube_deck.gd: a roof two deep)
+WIDE = (4, 8)                  # tiles to a house
 
 LAYOUTS = {
     "concord_prime": {
@@ -247,23 +252,46 @@ def plan(name):
     used |= keep
     rng = random.Random(name)
     blocks = []
-    for r in range(H):
-        for c in range(W):
-            if used[r, c]:
-                continue
-            # neon where the shops and the food are, plain homes toward the docks
-            north = 1.0 - r / H
-            low, more = lay.get("neon", (0.3, 0.55))
-            pool = NEON if rng.random() < low + north * more else HOUSES
-            for kind, w, h in rng.sample(pool, len(pool)) + HOUSES[-4:]:
-                # nothing tall just south of an area: it would hide its floor
-                if kind < 0 and "court" in lay and area[max(0, r + h - 15):r, c:c + w].any():
+    street = []
+    low, more = lay.get("neon", (0.3, 0.55))
+    for foot in range(PITCH, H + 1, PITCH):
+        for c0 in range(0, W, BLOCK):
+            c1 = min(W, c0 + BLOCK - LANE)
+            # one kind of building to a terrace; neon where the shops and the food are, plain homes toward the docks
+            neon = rng.random() < low + (1.0 - foot / H) * more
+            up = rng.choice((2, 2, 3))
+            c = c0
+            while c < c1:
+                if neon:
+                    kind, w, h = rng.choice([q for q in NEON if q[2] < PITCH])
+                    # nothing tall just south of an area: it would hide its floor
+                    if c + w <= c1 and not used[foot - h:foot, c:c + w].any() and not ("court" in lay and area[max(0, foot - 15):foot, c:c + w].any()):
+                        used[foot - h:foot, c:c + w] = True
+                        g[foot - h:foot, c:c + w] = "B"
+                        blocks.append([c, foot - h, w, h, kind])
+                        c += w
+                        continue
+                h = HOMES[up]
+                run = 0
+                while c + run < c1 and not used[foot - h:foot, c + run].any():
+                    run += 1
+                if run < WIDE[0]:
+                    c += max(run, 1)
                     continue
-                if r + h <= H and c + w <= W and not used[r:r + h, c:c + w].any():
-                    used[r:r + h, c:c + w] = True
-                    g[r:r + h, c:c + w] = "B"
-                    blocks.append([c, r, w, h, kind])
-                    break
+                w = 7 if run >= 7 + WIDE[0] or run == 7 else run if run <= WIDE[1] else run - WIDE[0]
+                used[foot - h:foot, c:c + w] = True
+                g[foot - h:foot, c:c + w] = "B"
+                blocks.append([c, foot - h, w, h, up])
+                c += w
+            # what stands in the street before it, evenly: a lamp at each end and the middle, green between
+            for k, x in enumerate(range(c0, c0 + BLOCK - LANE + 1, 5)):
+                if foot < H and 0 < x < W and not used[foot:foot + 3, x - 1:x + 1].any():
+                    street.append([x, foot + 1, k % 2])
+    # and a tree wherever a terrace found no room
+    for foot in range(PITCH, H + 1, PITCH):
+        for x in range(2, W - 2, 4):
+            if not used[foot - 5:foot, x - 2:x + 2].any():
+                street.append([x, foot - 2, 2])
     g[seen & (g == "h")] = ":"
     for _, x, y, w, h in sights:
         g[y:y + h, x:x + w] = "S"
@@ -304,7 +332,7 @@ def plan(name):
             "line": [[round(float(a), 2), round(float(b), 2)] for a, b in line],
             "stops": [[round(float(s), 2), q[0], q[1], side[i]] for i, (s, q) in enumerate(zip(stops, lay["stops"]))],
             "areas": [list(a) for a in lay["areas"]], "lifts": [[hx + a, hy + b] for a, b in lay["lifts"]],
-            "shops": shops, "spots": spots, "sights": sights, "plots": plots, "stores": stores, "blocks": blocks,
+            "shops": shops, "spots": spots, "sights": sights, "plots": plots, "stores": stores, "blocks": blocks, "street": street,
             "docks": [[round((x - x0) / K, 2), round((y - y0) / K, 2), deg] for deg, x, y in S.SHAPES[lay["body"]]["docks"]],
             "rows": ["".join(r).rstrip() for r in g]}
 

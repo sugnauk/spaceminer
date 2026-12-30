@@ -619,10 +619,9 @@ func _roof(foot: Vector2, w: int, deep: int, top: float, slope: bool):
 				else:
 					add_static("vx_sm_eave", p, HALL_SLOT, 0.0 if end > 0 else (PI if end < 0 else -side * PI * 0.5), top, order)
 				continue
-			var k := Vary.cell_hash(int(p.x / T), int(p.y / T), 23) % 13
-			if x == 0 or y == 0 or x == w - 1 or y == deep - 1:
-				k += 4
-			add_static("vx_sm_top" + str({0: "_v2", 1: "_v3", 2: "_v3", 3: "_v4", 4: "_v5"}.get(k, "")), p, HALL_SLOT, 0.0, top + (4.5 * 1.5 if slope else 0.0), order)
+			# one thing to a roof, in the same place on every one
+			var kit_ := "_v%d" % (2 + Vary.cell_hash(int(foot.x / T), int(foot.y / T), 23) % 4) if x == w / 2 and y == (deep - 1) / 2 else ""
+			add_static("vx_sm_top" + kit_, p, HALL_SLOT, 0.0, top + (4.5 * 1.5 if slope else 0.0), order)
 	if slope:
 		return
 	for y in range(deep):
