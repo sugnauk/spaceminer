@@ -178,6 +178,9 @@ class Deal extends RefCounted:
 	var shown: Array = []               # where one stands
 	var parts: Array = []               # its quarters, [middle, name, tall, low]; with none, features stand alone here and there
 
+	var by_row := true                  # has every house been south of the last, or beside it? Then the near ones are at the end of each list
+	var last_y := -INF
+
 	var gardens := false                # may next() answer [], where a garden does better than one more house?
 
 	func _init(tall_: Array, low_: Array, seed_: int):
@@ -195,6 +198,8 @@ class Deal extends RefCounted:
 	## A house at `at` (tiles) with `rows` free behind it.
 	## `seen`: it stands right on a street.
 	func next(at: Vector2, rows: float, small: bool, seen := true) -> Array:
+		by_row = by_row and at.y >= last_y
+		last_y = at.y
 		for q in (parts if seen else []):      # in a quarter: each of its buildings once, on the street, then ordinary ones
 			if ((at + Vector2(2.5, 2.0) - q[0]) / WIDE).length_squared() > 1.0:
 				continue
@@ -211,10 +216,10 @@ class Deal extends RefCounted:
 		var can: Array = (low if small else tall).filter(func(q): return small or q[1] <= rows).map(func(q): return q[0])
 		if can.is_empty():
 			return []
-		if not small and can.all(func(c): return placed.get(c, []).any(func(p): return _off(p, at) < 14.5)):
+		if not small and can.all(func(c): return _near(placed.get(c, []), at, 14.5) < 14.5):
 			can += low.map(func(q): return q[0])      # every tall one that fits has its like next door
 		if gardens:                       # none has its like next door; deep in a block that can leave none at all
-			can = can.filter(func(c): return not placed.get(c, []).any(func(p): return at.distance_to(p) < TWIN))
+			can = can.filter(func(c): return not _twin(placed.get(c, []), at))
 			if can.is_empty():
 				return []
 		var nm: String = _far(placed, can, at, 3)
@@ -223,14 +228,30 @@ class Deal extends RefCounted:
 	func _off(a: Vector2, b: Vector2) -> float:
 		return ((a - b) * Vector2(1.0, 1.3)).length()
 
+	## How far the nearest of these is, or `d` if none is nearer.
+	func _near(of: Array, at: Vector2, d: float) -> float:
+		for i in range(of.size() - 1, -1, -1):
+			var p: Vector2 = of[i]
+			if by_row and (at.y - p.y) * 1.3 > d + 0.1:
+				break                    # and so are all before it
+			d = minf(d, ((p - at) * Vector2(1.0, 1.3)).length())
+		return d
+
+	func _twin(of: Array, at: Vector2) -> bool:
+		for i in range(of.size() - 1, -1, -1):
+			var p: Vector2 = of[i]
+			if by_row and at.y - p.y > TWIN + 0.1:
+				return false
+			if at.distance_to(p) < TWIN:
+				return true
+		return false
+
 	## One of the `n` whose nearest like is furthest away.
 	func _far(book: Dictionary, can: Array, at: Vector2, n: int):
 		var by: Array = []
 		for c in can:
 			var d := 400.0 + rng.randf() * 50.0
-			for p: Vector2 in book.get(c, []):
-				d = minf(d, _off(p, at))
-			by.append([d, c])
+			by.append([_near(book.get(c, []), at, d), c])
 		by.sort_custom(func(a, b): return a[0] > b[0])
 		var top := by.slice(0, n).filter(func(q): return q[0] >= minf(by[0][0], maxf(by[0][0] * 0.7, 16.0)))
 		var c = top[rng.randi() % top.size()][1]

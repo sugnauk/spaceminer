@@ -18,6 +18,7 @@ extends RefCounted
 ## [6] its sort row and [7] how high it hangs above the ground (world units).
 
 const Gen := preload("res://src/planets/surface_gen.gd")
+const Boxes := preload("res://src/planets/boxes.gd")
 const ShopDepth := preload("res://src/stations/shop_depth.gd")
 const T := 24.0
 const SHOP_W := 8               # a walk-in shop's width and the rows its stage takes up (tiles)
@@ -107,9 +108,8 @@ static func _hang(m: Dictionary, model: String, p: Vector2, z: float, row: float
 	m.props[-1].append(z)
 
 static func _free(m: Dictionary, r: Rect2) -> bool:
-	for s in m.solids:
-		if (s as Rect2).intersects(r):
-			return false
+	if Boxes.hit(m.solids, r):
+		return false
 	for k in m.kiosks:
 		if r.grow(20.0).has_point(k.p + Vector2(0, 14)):
 			return false
@@ -138,13 +138,18 @@ const DRAPES := ["vx_cd_drape", "vx_cd_drape", "vx_cd_drape_v2", "vx_cd_drape_v3
 ## Compose the building fronts along every terrace wall: runs of wall are
 ## cut into bays, and each bay is one kind of front.
 static func walls(m: Dictionary, rng: RandomNumberGenerator):
+	var W: int = Gen.W
+	var lv: PackedByteArray = m.lv
+	var ramp: PackedByteArray = m.ramp
 	for y in range(Gen.RIDGE + 5, Gen.H - 3):
 		var x := 4
-		while x < Gen.W - 6:
+		while x < W - 6:
 			var x1 := x
-			var drop := _lv(m, x, y - 1) - _lv(m, x, y)
-			while x1 < Gen.W - 4 and drop > 0 and _lv(m, x1, y - 1) - _lv(m, x1, y) == drop and _flat(m, x1, y) and _flat(m, x1, y - 1) and not near_stair(m, x1, y, 1):
+			var i := y * W + x
+			var drop := lv[i - W] - lv[i]
+			while x1 < W - 4 and drop > 0 and lv[i - W] - lv[i] == drop and ramp[i] == 0 and ramp[i - W] == 0 and not near_stair(m, x1, y, 1):
 				x1 += 1
+				i += 1
 			if x1 - x < 3:
 				x = maxi(x1, x + 1)
 				continue
