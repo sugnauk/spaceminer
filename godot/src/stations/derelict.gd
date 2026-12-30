@@ -1022,6 +1022,47 @@ func los(a: Vector2, b: Vector2) -> bool:
 				return false
 	return true
 
+## Does a wall stop a round that flies from a to b? Ship walls are thinner than
+## a round travels in one frame, so the whole line is tested, far end and all:
+## los() only looks at points along it, which is enough for eyes. h is the
+## height of the ground the round was fired from (height_at).
+func walled(a: Vector2, b: Vector2, _h := 0.0) -> bool:
+	if doorways.stops(a, b):
+		return true
+	var n := maxi(1, ceili(a.distance_to(b) / 4.0))
+	for i in range(1, n + 1):
+		if not floor_at(a.lerp(b, float(i) / n)):
+			return true
+	return _solid_across(solids, a, b)
+
+## A solid lies across a to b. Not one the round starts in (a turret fires out
+## of its own fitting), nor one somebody stands in (they can still be hit).
+func _solid_across(list: Array, a: Vector2, b: Vector2) -> bool:
+	for s: Rect2 in list:
+		if _crosses(s, a, b) and not s.has_point(a) and not s.has_point(player.p) \
+				and not enemies.any(func(e): return not e.dead and s.has_point(e.p)):
+			return true
+	return false
+
+static func _crosses(r: Rect2, a: Vector2, b: Vector2) -> bool:
+	if maxf(a.x, b.x) < r.position.x or minf(a.x, b.x) > r.end.x or maxf(a.y, b.y) < r.position.y or minf(a.y, b.y) > r.end.y:
+		return false
+	var d := b - a
+	var t0 := 0.0
+	var t1 := 1.0
+	for k in range(2):
+		if absf(d[k]) < 0.001:
+			continue
+		var u := (r.position[k] - a[k]) / d[k]
+		var w := (r.end[k] - a[k]) / d[k]
+		t0 = maxf(t0, minf(u, w))
+		t1 = minf(t1, maxf(u, w))
+	return t0 <= t1
+
+## The height a round leaves from: flat aboard, terraces on a planet.
+func height_at(_p: Vector2) -> float:
+	return 0.0
+
 ## Damage scale for a target at p shot from `from`: cover between halves it.
 func cover_mult(p: Vector2, from: Vector2) -> float:
 	for c in covers:
@@ -1652,7 +1693,7 @@ func shoot(gs: Dictionary):
 	# up against a wall or a crate the muzzle is inside it: fire from the body
 	var reach := 22.0 if str(gs.get("hold", "rifle")) == "rifle" else 14.0
 	var muzzle: Vector2 = player.p + aim * reach
-	if not los(player.p, muzzle):
+	if walled(player.p, muzzle, height_at(player.p)):
 		muzzle = player.p
 	var shot := str(gs.get("shot", "tracer"))
 	var gk := str(g.personal.gun().get("key", ""))
@@ -2583,9 +2624,10 @@ func leave_body(e: Dictionary):
 func ricochet(b: Dictionary, dt: float):
 	b.bounce = int(b.bounce) - 1
 	var v: Vector2 = b.v
-	if not los(b.p, b.p + Vector2(v.x * dt, 0)):
+	var h: float = b.get("h", height_at(b.p))
+	if walled(b.p, b.p + Vector2(v.x * dt, 0), h):
 		v.x = -v.x
-	if not los(b.p, b.p + Vector2(0, v.y * dt)):
+	if walled(b.p, b.p + Vector2(0, v.y * dt), h):
 		v.y = -v.y
 	b.v = -v if v == b.v else v
 	sparks.append({"p": b.p, "t": 0.15, "col": b.col})
@@ -2597,6 +2639,13 @@ func step_bullets(dt: float):
 	for b in bullets:
 		if not b.has("o"):
 			b["o"] = b.p              # where it was fired from: a beam's trail starts there
+		if not b.has("h"):
+			var from: Vector2 = b.p - (b.v as Vector2).normalized() * 12.0       # the shooter, a muzzle's length back
+			b["h"] = height_at(from)
+			# their gun can poke through a thin wall: the round stays on their side
+			if not b.player and walled(from, b.p, b.h):
+				b.life = -1.0
+				continue
 		if b.has("trick"):
 			tricks.steer(b, dt)
 		var np: Vector2 = b.p + b.v * dt
@@ -2612,11 +2661,12 @@ func step_bullets(dt: float):
 					hit_body = true
 					break
 			hit_body = hit_body or wild_hit(b.p, np)
-			if not hit_body and float(b.life) > 0.0 and int(b.get("bounce", 0)) > 0 and not los(b.p, np):
+			var into: bool = walled(b.p, np, b.h)
+			if not hit_body and float(b.life) > 0.0 and int(b.get("bounce", 0)) > 0 and into:
 				ricochet(b, dt)
 				continue
-			if float(b.life) <= 0.0 or hit_body or not los(b.p, np):
-				var at: Vector2 = b.p if not los(b.p, np) else np
+			if float(b.life) <= 0.0 or hit_body or into:
+				var at: Vector2 = b.p if into else np
 				explode(at, true, float(b.blast), float(b.dmg), str(b.get("gun", "")))
 				tricks.burst(b, at)
 				b.life = -1.0
@@ -2633,17 +2683,22 @@ func step_bullets(dt: float):
 				sparks.append({"p": b.p, "t": 0.2, "col": b.col})
 				b.life = -1.0
 				continue
-		if not los(b.p, np) and not (b.has("trick") and tricks.through(b, b.p, np)):
+		var wall: bool = walled(b.p, np, b.h) and not (b.has("trick") and tricks.through(b, b.p, np))
+		if wall:
 			# ricochet rounds (Caromel) bounce off the wall instead
 			if int(b.get("bounce", 0)) > 0:
 				ricochet(b, dt)
 				continue
-			b.life = -1.0
-			sparks.append({"p": b.p, "t": 0.2, "col": b.col})
-			if not gfx.hit(str(b.get("gun", "")), b.p, (b.v as Vector2).angle(), GUN_H):
-				acts.splash(b.p, (b.v as Vector2).angle(), GUN_H)
-			feel.wall(b.p, b.v, GUN_H, str(b.get("shot", "tracer")))
-			continue
+			# it flies as far as the wall, and can still hit whoever stands against it
+			var clear: Vector2 = b.p
+			var past := np
+			for i in range(4):
+				var mid: Vector2 = clear.lerp(past, 0.5)
+				if walled(b.p, mid, b.h):
+					past = mid
+				else:
+					clear = mid
+			np = clear
 		if b.player:
 			for ei in range(enemies.size()):
 				var e: Dictionary = enemies[ei]
@@ -2707,6 +2762,12 @@ func step_bullets(dt: float):
 			if float(b.life) > 0.0:
 				feel.passing(b, b.p, np)
 		b.p = np
+		if wall and float(b.life) > 0.0:
+			b.life = -1.0
+			sparks.append({"p": b.p, "t": 0.2, "col": b.col})
+			if not gfx.hit(str(b.get("gun", "")), b.p, (b.v as Vector2).angle(), GUN_H):
+				acts.splash(b.p, (b.v as Vector2).angle(), GUN_H)
+			feel.wall(b.p, b.v, GUN_H, str(b.get("shot", "tracer")))
 	bullets.append_array(frags)
 	for b in bullets:
 		if float(b.life) <= 0.0 and str(b.get("shot", "")) == "beam":

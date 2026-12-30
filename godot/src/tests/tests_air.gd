@@ -17,7 +17,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_air_rows, test_air_wilds, test_air_room, test_skies, test_space_weather, test_far_life, test_sky_outside, test_sky_home, test_packed_models]
+	return [test_air_rows, test_air_wilds, test_air_room, test_skies, test_space_weather, test_far_life, test_sky_outside, test_sky_home, test_packed_models, test_window_light]
 
 ## The browser's quarter-size models (art/packed_tex.gd) hold every voxel: one
 ## row, two rows, a corner that carries flags, one that is solid.
@@ -37,6 +37,22 @@ func test_packed_models():
 		want.blit_rect_mask(im, im, Rect2i(Vector2i.ZERO, im.get_size()), Vector2i.ZERO)      # nothing in what is empty
 		want.blit_rect(im, map, Vector2i.ZERO)
 		ok(Packed.unpack(small, int(s.w), int(s.h), int(s.depth)).get_data() == want.get_data(), "%s comes back voxel for voxel" % n)
+
+## Light in at a ship's side window stops at her walls (art/air.gd walled).
+func test_window_light():
+	var all := func(_p): return true
+	var wall := [Rect2(40, -10, 8, 20)]
+	ok(is_equal_approx(Air.reach(Vector2.ZERO, Vector2(100, 0), wall, all), 0.4), "it stops at a wall in its way")
+	ok(Air.reach(Vector2(0, 30), Vector2(100, 0), wall, all) == 1.0 and Air.reach(Vector2.ZERO, Vector2(-100, 0), wall, all) == 1.0, "and not at one beside or behind it")
+	ok(Air.reach(Vector2.ZERO, Vector2(100, 0), [], func(p): return p.x < 50.0) <= 0.5, "nor past her side")
+	var L = load("res://src/stations/ship_layout.gd")
+	var room = L.new("cruiser", Vector2.ZERO)
+	room.rows = [[0, 4, "hab"], [0, 4, "hab"], [0, 4, "crew"], [0, 4, "crew"]]
+	room.deck = 4
+	room.drawn = {}
+	var walls: Array = room.light_walls(8.0)
+	var p: Vector2 = room.tile(2.5, 1.5)
+	ok(Air.reach(p, Vector2(0, 2.0 * L.T), walls, all) < 0.25, "a bulkhead keeps it in its own room")
 
 func test_air_rows():
 	var lost: Array = []
