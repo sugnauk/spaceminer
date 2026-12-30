@@ -273,9 +273,39 @@ func test_wide_city():
 		var G: Dictionary = kit.ground()
 		var share := float(Array(G.open).count(1)) / Array(G.ins).count(1)
 		ok(share < 0.56, "%s: about half of it is floor (%d%%)" % [nm, int(share * 100.0)])
-		ok(sc.day != null and sc.day.sites.size() == 2 + WIDE[key][2], "%s: crates are carried in the cargo yard and its own yards (%d)" % [nm, sc.day.sites.size()])
+		if str(sc.site.get("faction", "")) == "vharr":      # they keep no hours, but they work
+			_brood_yard(nm, sc, WIDE[key][2])
+		else:
+			var at: int = sc.day.sites.size() if sc.day != null else 0
+			ok(at == 2 + WIDE[key][2], "%s: crates are carried in the cargo yard and its own yards (%d)" % [nm, at])
 		sc._ride("food")
 		ok(sc.district_now() == "food", "%s: and you can ride there" % nm)
+
+## The Vharr at work in the yards of their capital (brood_yard.gd).
+func _brood_yard(nm: String, sc, own: int):
+	var b = sc.brood_yard
+	var at := {}
+	for y in (b.yards if b != null else []):
+		at[y.r] = true
+	ok(sc.day == null and at.size() == own, "%s: Vharr work in each of its yards (%d)" % [nm, at.size()])
+	if b == null:
+		return
+	var was: Array = b.folk.map(func(n): return n.p)
+	var carried := {}
+	var set_down := {}
+	var lost := 0
+	for i in range(600):
+		b.step(0.1)
+		for n in b.folk:
+			if n.load:
+				carried[n.i] = true
+			elif carried.has(n.i):
+				set_down[n.i] = true
+			if not Rect2(Vector2(n.yard.r.position) * 24.0, Vector2(n.yard.r.size) * 24.0).has_point(n.p) or sc.blocked(n.p, 2.0):
+				lost += 1
+	var workers: int = b.folk.filter(func(n): return n.k == "worker").size()
+	ok(set_down.size() > workers * 0.8, "%s: the workers fetch and carry (%d of %d in a minute)" % [nm, set_down.size(), workers])
+	ok(lost == 0 and b.folk.all(func(n): return n.k == "worker" or n.p != was[n.i]), "%s: nobody walks through a vat or out of the yard (%d)" % [nm, lost])
 
 ## The houses of a capital (houses.gd): every design is there, none stands
 ## beside its like, feature buildings are few and stand in quarters, and two cities don't build the same street.
