@@ -352,7 +352,7 @@ func _between():
 	for y in range(row_of.size()):
 		for x in range(row_of[y].length()):
 			if row_of[y][x] == ":":
-				add_static("vx_sm_roof", at(0, x + 0.5, y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + y * T)
+				add_static(Yards.ground(x, y), at(0, x + 0.5, y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + y * T)
 	yards = Yards.new(self)
 	yards.build()
 	var deal := Houses.deal(str(plan.look), int(plan.seed))
@@ -368,7 +368,7 @@ func _between():
 		var p := foot + Vector2(b[2] * T * 0.5, -float(w[1]) * T * 0.5)
 		for y in range(int(b[3])):         # its yard
 			for x in range(int(b[2])):
-				add_static("vx_sm_roof", at(0, b[0] + x + 0.5, b[1] + y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + (b[1] + y) * T)
+				add_static(Yards.ground(b[0] + x, b[1] + y), at(0, b[0] + x + 0.5, b[1] + y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + (b[1] + y) * T)
 		var r := Rect2(p.x - w[2], p.y - w[3] - 60.0, w[2] * 2.0, w[3] + 120.0)
 		for cy in range(floori(r.position.y / (CELL * T)), floori(r.end.y / (CELL * T)) + 1):
 			for cx in range(floori(r.position.x / (CELL * T)), floori(r.end.x / (CELL * T)) + 1):

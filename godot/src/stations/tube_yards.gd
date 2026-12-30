@@ -8,7 +8,8 @@ extends RefCounted
 
 const Folk := preload("res://src/onfoot/folk.gd")
 const Routines := preload("res://src/stations/routines.gd")
-const FLOOR := {"cafe": "timber", "washing": "stone", "garden": "stone", "stall": "brick", "green": "stone", "work": "decking"}
+const Vary := preload("res://src/art/vx_vary.gd")
+const FLOOR := {"cafe": "tile", "washing": "stone", "garden": "stone", "stall": "tile", "green": "stone", "work": "decking"}
 const PACE := 24.0              # how fast they stroll
 const REST := 5.0               # and how long they stand at the end of it
 const NEAR := Vector2(760, 520) # who is drawn, from the middle of the screen
@@ -44,6 +45,11 @@ func build():
 		var a: Vector2 = room.at(0, q[0], q[2] - 0.7)
 		_who("town", a, 0.0, "", int(q[0]) * 7 + int(q[2]) * 13)
 		folk[-1]["to"] = room.at(0, q[1], q[2] - 0.7)
+
+## Slabs the size of the path's own; here and there something grows between them.
+static func ground(x: int, y: int) -> String:
+	var k := Vary.cell_hash(x, y, 8) % 40
+	return "vx_rf_pave" + ("_v2" if k == 0 else "_v3" if k < 4 else "")
 
 func _tile(kind: String, x: int, y: int):
 	room.add_static("vx_sd_floor_" + kind + ("_v2" if posmod(x * 7 + y * 5, 3) == 0 else ""), room.at(0, x + 0.5, y + 0.5), room.HALL_SLOT, 0.0, 0.0, -9700.0 + y * T)
