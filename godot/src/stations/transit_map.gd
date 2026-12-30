@@ -46,6 +46,8 @@ func leave_text() -> String:
 func rebuild():
 	clear()
 	tr = room.transit()
+	if g.touch and not is_in_group("full_panel"):     # it fills a phone: no Wristlink chip on top (onfoot/wristlink.gd)
+		add_to_group("full_panel")
 	rows = tr.stops
 	keys = []
 	heading(str(tr.title), str(tr.sub))
