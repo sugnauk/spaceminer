@@ -2447,7 +2447,7 @@ func update_near():
 	if near == null and map.has("stops") and ride.is_empty() and pfly == null and not driving():
 		for d in map.stops:            # anywhere along the train: you press the train itself
 			var c := _train(d)
-			if absf(p.x - c.p.x) < TRAIN_LONG and absf(p.y - c.front(0.0).y) < 62.0:
+			if absf(p.x - c.p.x) < TRAIN_LONG and p.y - c.front(0.0).y > -62.0 and p.y < map.stops[d].y + 34.0:     # as far back as the stop on the map
 				near = {"kind": "sf_kiosk", "k": {"kind": "sf_train", "p": c.p}, "at": Vector2(clampf(p.x, c.p.x - 200.0, c.p.x + 200.0), c.p.y - 14.0)}
 
 ## Is this point of the screen on the train you stand by?

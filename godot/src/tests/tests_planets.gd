@@ -476,6 +476,10 @@ func test_city_hall():
 	var pad: int = int(sc.ship_pad.n)
 	var rides: Array = sc.kiosks.filter(func(k): return str(k.kind) == "sf_train" and str(k.to) == "show" and k.p.distance_to(sc.map.stops.port) < 400.0)
 	ok(rides.size() == 1 and sc.district_now() == "port", "the spaceport's mag-train goes to the showroom")
+	sc.player.p = sc.map.stops.port
+	sc.near = null
+	sc.update_near()
+	ok(sc._by_train(), "where the map's route ends you can get on (%s)" % str(sc.near))
 	sc.player.p = sc._train("port").front(0.0) + Vector2(30, 6)
 	sc.near = null
 	sc.update_near()
