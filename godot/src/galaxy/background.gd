@@ -128,13 +128,11 @@ func set_planet(i: int):
 	var p: Dictionary = g.db.planets[i]
 	var md: Dictionary = PlanetHD.describe({"seed": int(p.seed) + 7}, "rogue" if i % 2 == 0 else "frozen")
 	md.cloud_amt = 0.0
-	md.base_lights = 0.0
 	md.atmo = 0.25
 	md.spin = 0.003
 	md.turning = 1.0
 	moon_hd.show_planet(md)
 	var mm: ShaderMaterial = moon_hd.material
-	mm.set_shader_parameter("lights", 0.0)
 	mm.set_shader_parameter("ring_in", 50.0)
 	mm.set_shader_parameter("ring_out", 51.0)
 	mm.set_shader_parameter("tilt", 0.6)
@@ -205,10 +203,8 @@ func bake_giant(si: int, p: Dictionary):
 	d.spin = 0.002
 	d.turning = 1.0
 	d.atmo = 0.8
-	d.base_lights = 0.0
 	giant_hd.show_planet(d)
 	var m: ShaderMaterial = giant_hd.material
-	m.set_shader_parameter("lights", 0.0)
 	m.set_shader_parameter("ring_in", 50.0)
 	m.set_shader_parameter("ring_out", 51.0)
 	m.set_shader_parameter("tilt", 0.0)

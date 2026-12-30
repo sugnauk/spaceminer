@@ -9,7 +9,7 @@ extends Node
 ##   hd.show_planet(PlanetHD.describe(planet_dict))
 ##
 ## show_planet() bakes the planet's surface into three cube-sphere atlases
-## (albedo + height, normals + specular, clouds / cities / emissive) on the
+## (albedo + height, normals + specular, clouds / emissive) on the
 ## GPU, one face per frame (18 frames), copies them into mipmapped textures and frees the
 ## bake target; drawing then only samples them. Rebaking happens only when the
 ## planet changes. Detail beyond the atlas fades in procedurally when the
@@ -123,7 +123,7 @@ static func _fine() -> ImageTexture:
 	return ImageTexture.create_from_image(img)
 
 ## Everything the bake and the shader need for one planet, from its database
-## entry: palette, kind, clouds, sea level, lights. Pure data, so landings and
+## entry: palette, kind, clouds, sea level. Pure data, so landings and
 ## tools can call it too. `type_override` paints another planet type
 ## (the backdrop giant).
 static func describe(p: Dictionary, type_override := "") -> Dictionary:
@@ -134,22 +134,18 @@ static func describe(p: Dictionary, type_override := "") -> Dictionary:
 	var hi := Color(pal.get("rim", "#ffffff"))
 	var cloud_amt := 0.0
 	var sea := 0.5
-	var cities := 0.0
 	match kind:
 		"temperate", "ocean":
 			cols = [pal.deep, pal.sea, pal.shore] + pal.land + [pal.ice]
 			sea = 0.5 if kind == "temperate" else 0.56
 			cloud_amt = 0.36 if kind == "temperate" else 0.44
-			cities = 1.0
 		"volcanic":
 			cols = pal.crust + [pal.lava[0], pal.lava[2]]
 			hi = Color(pal.lava[0]).lerp(Color(pal.lava[1]), 0.5)
 			cloud_amt = 0.2
-			cities = 0.25
 		"frozen":
 			cols = pal.ice + [pal.crack]
 			cloud_amt = 0.25
-			cities = 0.35
 		"gas":
 			var fam: Array = GAS[int(p.get("seed", 0)) % GAS.size()]
 			cols = fam[0].duplicate()
@@ -159,28 +155,23 @@ static func describe(p: Dictionary, type_override := "") -> Dictionary:
 			hi = Color(pal.bands[4])
 			sea = 0.46
 			cloud_amt = 0.4
-			cities = 0.3
 		"crystalline":
 			cols = pal.facets.duplicate()
 			hi = Color(pal.glow[0])
 			sea = 0.44
 			cloud_amt = 0.22
-			cities = 0.35
 		"metallic":
 			cols = pal.plates.duplicate()
 			cloud_amt = 0.1
-			cities = 0.5
 		"anomalous":
 			cols = pal.swirl.duplicate()
 			hi = Color(pal.glow[0])
 		"desert":
 			cols = pal.dunes.duplicate()
 			cloud_amt = 0.14
-			cities = 0.6
 		_:
 			cols = pal.crust + pal.aurora.slice(0, 2)
 			hi = Color(pal.aurora[0])
-			cities = 0.3
 	var packed := PackedColorArray()
 	for c in cols:
 		packed.append(Color(c).lerp(tint, 0.12))
@@ -200,14 +191,12 @@ static func describe(p: Dictionary, type_override := "") -> Dictionary:
 		"rim": Color(pal.get("rim", "#9fd0ff")),
 		"cloud_amt": cloud_amt,
 		"sea": sea,
-		"cities": cities,
 		"pose": pose_for(seed_v),
 		"turning": 1.0 if kind == "gas" else 0.0,
 		"seed": float(seed_v % 97) * 1.37,
 		"spin": 0.004 + float(seed_v % 5) * 0.001,
 		"relief": 0.12 if kind == "gas" else 0.75,
 		"atmo": 0.4 if kind == "rogue" else (0.7 if kind in ["metallic", "crystalline"] else 1.0),
-		"base_lights": 0.3 if kind in ["temperate", "ocean"] else 0.0,
 	}
 
 ## How the planet leans: view directions to planet directions. Its axis points
@@ -247,7 +236,7 @@ func show_planet(d: Dictionary):
 	if resting:
 		return
 	var m := material
-	for k in ["kind", "hi", "cloud", "rim", "cloud_amt", "spin", "atmo", "base_lights", "pose", "turning"]:
+	for k in ["kind", "hi", "cloud", "rim", "cloud_amt", "spin", "atmo", "pose", "turning"]:
 		m.set_shader_parameter(k, d[k])
 	var want := "%s|%s|%s|%s|%s" % [d.type, d.seed, d.pal, d.sea, d.cloud_amt]
 	if want == key:
@@ -283,7 +272,7 @@ func _bake(d: Dictionary, my_gen: int):
 		b.shader = bake_shader(layer, int(d.kind))
 		b.set_shader_parameter("F", float(face))
 		b.set_shader_parameter("G", float(GUTTER))
-		for k in ["pal", "hi", "cloud_amt", "sea", "seed", "relief", "cities"]:
+		for k in ["pal", "hi", "cloud_amt", "sea", "seed", "relief"]:
 			b.set_shader_parameter(k, d[k])
 	var out: Array = []
 	# 3 layers x 6 faces, one face per frame, so no single frame stalls the

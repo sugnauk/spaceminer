@@ -1,11 +1,11 @@
 shader_type canvas_item;
 // HD planet. Samples the cube-sphere atlases baked once per planet by
-// planet_hd_bake.gdshader (albedo, normals, clouds / cities / emissive) and
+// planet_hd_bake.gdshader (albedo, normals, clouds / emissive) and
 // lights them smoothly every frame: terrain relief under a soft day/night
 // terminator with a warm scattering band, Rayleigh-style atmosphere (blue
 // limb haze on the day side, an outer glow that reddens at the terminator),
 // a cloud deck that floats above the ground with parallax and casts shadows,
-// ocean sun glint, city lights that glow on the night side, emissive lava or
+// ocean sun glint, real cities that glow on the night side, emissive lava or
 // aurora, and the asteroid ring's shadow. Close up (photo mode, flying low,
 // future landings) procedural detail fades in under the baked texels.
 
@@ -26,10 +26,7 @@ uniform int kind = 0;
 uniform vec4 hi : source_color = vec4(1.0, 0.5, 0.2, 1.0);
 uniform vec4 cloud : source_color = vec4(1.0);
 uniform vec4 rim : source_color = vec4(0.5, 0.8, 1.0, 1.0);
-uniform vec4 city_col : source_color = vec4(1.0, 0.78, 0.45, 1.0);
 uniform float cloud_amt = 0.0;
-uniform float lights = 0.0;       // city lights from ring clearance (0..1)
-uniform float base_lights = 0.0;  // lights the world has before you clear anything
 uniform float spin = 0.006;       // how fast the weather drifts round (radians a second)
 uniform float turning = 0.0;      // 1: the ground turns too. 0 keeps one face to you, so sites stay put
 uniform mat3 pose = mat3(1.0);    // view directions to planet directions: how the axis leans
@@ -67,6 +64,7 @@ uniform vec4 place_east[12];      // which way its plan lies, tallest block
 uniform sampler2D place_halo : filter_linear, repeat_disable, hint_default_black;     // how much of the place is near, a quarter the size
 uniform vec4 place_hot[12];       // the colour it is picked out in, and how strongly
 uniform vec4 place_part[12];      // where its plan is on the sheet: x, y, width, height
+uniform float place_city[12];     // 1 for a city: only those are lit after dark
 
 float rh1(float x) {
 	return fract(sin(x * 127.1 + ring_seed * 3.7) * 43758.5453);
@@ -301,8 +299,8 @@ float place_up(vec2 q, vec4 part, float lod) {
 // What a ray (planet space) meets of the places: x = 0 nothing, 1 a roof or
 // the ground, 2 a wall; y = how built-up it is round there (thins the
 // clouds). halo: the glow of one picked out. uv: the block on the sheet; fn: its face; sh: sunlight on it.
-vec2 place_hit(vec3 ro, vec3 rd, vec3 L, float relief, float rpx, out ivec2 uv, out vec3 fn, out vec3 hp, out float sh, out int lodi, out float storey, out vec4 halo) {
-	storey = 0.0; halo = vec4(0.0); uv = ivec2(0); fn = vec3(0.0, 0.0, 1.0); hp = fn; sh = 1.0; lodi = 0;
+vec2 place_hit(vec3 ro, vec3 rd, vec3 L, float relief, float rpx, out ivec2 uv, out vec3 fn, out vec3 hp, out float sh, out int lodi, out float storey, out vec4 halo, out float city, out float air) {
+	city = 0.0; air = 0.0; storey = 0.0; halo = vec4(0.0); uv = ivec2(0); fn = vec3(0.0, 0.0, 1.0); hp = fn; sh = 1.0; lodi = 0;
 	float b = dot(ro, rd);
 	float near = 0.0;
 	for (int i = 0; i < place_n; i++) {
@@ -327,11 +325,13 @@ vec2 place_hit(vec3 ro, vec3 rd, vec3 L, float relief, float rpx, out ivec2 uv, 
 		vec2 bend = vec2(sin(way.y * 1.9 + turnp.y) + 0.5 * sin(way.y * 4.1 + way.x), sin(way.x * 0.9 + turnp.x) + 0.45 * sin(way.x * 2.3 + turnp.y)) * part.z * 0.014;
 		q += bend + half_size;
 		vec4 hot = place_hot[i];
-		if (hot.a > 0.01) {
+		city = place_city[i];
+		if (hot.a > 0.01 || city > 0.0) {
 			vec2 hq = clamp(q, vec2(2.0), part.zw - 2.0);
 			float f = textureLod(place_halo, (part.xy + hq) / vec2(textureSize(place_tex, 0)), 0.0).r;
 			vec2 rim_d = min(q, part.zw - q);
 			f *= smoothstep(0.0, 12.0, min(rim_d.x, rim_d.y));
+			air = f * city;      // the sky glow over its streets
 			// a line round the edge of town, a wash over it, and a wave of light
 			// running out from the middle
 			float edge = smoothstep(0.1, 0.17, f) * (1.0 - smoothstep(0.19, 0.32, f));
@@ -467,10 +467,12 @@ void fragment() {
 		float storey = 0.0;
 		int plod = 0;
 		vec4 halo = vec4(0.0);
+		float city = 0.0;                   // 1 in a city: only cities are lit after dark
+		float air = 0.0;
 		float over = 0.0;                   // how much of the ground is built over
 		if (place_n > 0 && vox && r < 1.0) {
 			vec3 po = vec3(qk, 2.0);
-			place = place_hit(to_planet(vec3(po.x, po.y * ct + po.z * st, -po.y * st + po.z * ct), ang), to_planet(vec3(0.0, -st, -ct), ang), to_planet(L, ang), vamp, rpx, puv, pfn, php, psh, plod, storey, halo);
+			place = place_hit(to_planet(vec3(po.x, po.y * ct + po.z * st, -po.y * st + po.z * ct), ang), to_planet(vec3(0.0, -st, -ct), ang), to_planet(L, ang), vamp, rpx, puv, pfn, php, psh, plod, storey, halo, city, air);
 		}
 		if (vox) {
 			// blocks per radius: about vox_px screen pixels a block, in powers of two
@@ -588,9 +590,6 @@ void fragment() {
 				vec3 cut = kind == 0 ? vec3(grey) * vec3(1.35, 1.02, 0.74) : (kind == 2 ? vec3(0.25, 0.55, 0.78) : col * 0.8);
 				col = mix(col, cut, 0.55 - 0.3 * smoothstep(500.0, 1500.0, nblk * 1.5)) * (vf2.y > 0.8 ? 1.2 : 0.95);
 			}
-			// cities show by day as well: pale streets and roofs
-			float built = smoothstep(0.35, 0.75, M.g) * clamp(lights + base_lights, 0.0, 1.0);
-			col = mix(col, vec3(0.56, 0.58, 0.62) * (0.7 + 0.6 * block_rand(bid + 3.0)), built * 0.75);
 		}
 		float water_was = water;
 		if (place.x > 0.5) {
@@ -641,6 +640,9 @@ void fragment() {
 		float dif = clamp(dot(nb, L) * 0.85 + 0.15, 0.0, 1.0) * term;
 		// open sky lights a bank that faces away from the sun
 		dif = mix(dif, max(dif, 0.58 * term), vside);
+		// where the sun is setting, banks that still face it catch no more than
+		// a little of it, or their edges shine like rows of lamps
+		dif = min(dif, clamp(ndl_s * 0.85 + 0.15, 0.0, 1.0) * term * 1.5 + 0.05);
 		vsh = mix(vsh, max(vsh, 0.75), vside);
 		// clouds: a deck floating above the ground (parallax), with shadows
 		float cl = 0.0;
@@ -746,20 +748,16 @@ void fragment() {
 			vec3 glow = hi.rgb * em + hi.rgb.grr * vec3(1.0, 0.8, 0.4) * pow(em, 4.0) * (kind == 1 ? 0.9 : 0.0);
 			lit += glow * pulse * mix(1.3, 0.8, term) * (1.0 - cl * 0.8);
 		}
-		// city lights on the night side, with a soft glow from a blurrier mip
-		float lights_on = clamp(lights + base_lights, 0.0, 1.0);
-		if (lights_on > 0.0) {
-			float dark = 1.0 - smoothstep(-0.12, 0.1, ndl_s);
-			float cg = M.g + textureLod(misc, auv, lod + 2.5).g * 0.9;
-			lit += city_col.rgb * cg * dark * lights_on * (1.0 - cl * 0.85) * 1.3;
-		}
-		// lamps, windows and signs: faint by day, bright after dark
+		// a city's lamps, windows and signs: faint by day, bright after dark.
+		// Nothing else on a world is lit, but a place you are over or aim for
 		float dusk = 1.0 - smoothstep(-0.1, 0.35, ndl_s);
 		halo.a *= mix(1.0, 0.06, water_was);
 		lit += (halo.rgb + col * halo.rgb * over * 2.2) * halo.a * (0.55 + 0.35 * dusk) * (1.0 - cl * 0.6);
 		// picked out: every lamp and window turned up
 		lit += place_glow * min(halo.a * 2.0, 1.0) * 0.6;
-		lit += (place_glow * mix(0.12, 1.2, dusk) + col * vec3(0.3, 0.23, 0.2) * dusk * over) * (1.0 - cl * 0.85);
+		lit += (place_glow * mix(0.12, 1.5, dusk) * city + col * vec3(0.3, 0.23, 0.2) * dusk * over) * (1.0 - cl * 0.85);
+		// and the light of its streets spills onto the land and cloud round it
+		lit += (col * 0.8 + 0.06) * vec3(1.0, 0.74, 0.5) * air * air * dusk * (1.0 - over) * (1.0 - water_was * 0.85) * 1.4;
 		// atmosphere seen through the limb: blue haze on the day side
 		// the same haze over sea and blocks, or coasts near the limb look torn
 		float limb = pow(1.0 - edge, 2.2) * (vox ? 0.5 : 1.0);
