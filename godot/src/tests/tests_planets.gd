@@ -235,6 +235,8 @@ func test_own_streets():
 		shops.sort()
 		ok(shops == want, "%s: it has the same shops as any capital (%d of %d)" % [nm, shops.size(), want.size()])
 		ok((m.pads as Array).size() == 14 and (m.displays as Array).size() == 17, "%s: fourteen pads and seventeen ships" % nm)
+		var bare: Array = m.pads.filter(func(k): return m.surf[(k.r as Rect2i).get_center().y * W + (k.r as Rect2i).get_center().x] != Gen.SURF_PAD) + m.displays.filter(func(k): return m.surf[Gen.tile_of(k.p).y * W + Gen.tile_of(k.p).x] != Gen.SURF_DAIS)
+		ok(bare.is_empty() and W == int(kit.row.get("w", 608)), "%s: its pads and plinths are paved where they stand (%d not), %d wide" % [nm, bare.size(), W])
 		ok(not form.has("mark") or m.has("landmark"), "%s: its landmark stands" % nm)
 		ok(m.houses.size() > 60, "%s: housing round it (%d)" % [nm, m.houses.size()])
 		ok(m.wonders.size() == load("res://src/planets/city_wonders.gd").OF_CITY.get(key, []).size(), "%s: its wonders have room (%d)" % [nm, m.wonders.size()])

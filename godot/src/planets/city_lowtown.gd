@@ -444,10 +444,12 @@ static func _lay(m: Dictionary, G: Dictionary, site: Dictionary):
 	m.surf = surf
 	m.block = block
 
+## This and the others city_plan.gd borrows go by the city's own width (m.w).
 static func _surf(m: Dictionary, r: Rect2i, s: int):
+	var w: int = m.w
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
-			m.surf[y * W + x] = s
+			m.surf[y * w + x] = s
 
 static func _prop(m: Dictionary, nm: String, p: Vector2, solid := Vector2.ZERO, sc := 1.0, ang := 0.0, slot := 0):
 	Gen._prop(m, nm, p * T, ang, sc, solid, slot)
@@ -727,10 +729,11 @@ static func _booth(m: Dictionary, r: Rect2):
 static func _try_level(m: Dictionary, nm: String, p: Vector2, solid: Vector2) -> bool:
 	var a := Vector2i((p - solid / T * 0.5).floor()) - Vector2i.ONE
 	var b := Vector2i((p + solid / T * 0.5).ceil()) + Vector2i.ONE
-	var l := int(m.lv[a.y * W + a.x])
+	var w: int = m.w
+	var l := int(m.lv[a.y * w + a.x])
 	for y in range(a.y, b.y):
 		for x in range(a.x, b.x):
-			var i := y * W + x
+			var i := y * w + x
 			if m.block[i] != 0 or int(m.lv[i]) != l or m.ramp[i] != 0 or int(m.surf[i]) == Gen.SURF_PAD:
 				return false
 	if not Depth._try(m, nm, p * T, solid):
@@ -795,6 +798,7 @@ static func _yard(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 ## Fronts, rails and columns on the walls of the streets, as in the other
 ## capitals; none where only houses stand.
 static func _walls(m: Dictionary, open: PackedByteArray, rng: RandomNumberGenerator):
+	var w: int = m.w
 	var np: int = m.props.size()
 	var ns: int = m.solids.size()
 	var nl: int = m.lamps.size()
@@ -802,8 +806,8 @@ static func _walls(m: Dictionary, open: PackedByteArray, rng: RandomNumberGenera
 	var near := func(p: Vector2) -> bool:
 		var t := Gen.tile_of(p)
 		for y in range(maxi(0, t.y - 1), mini(H, t.y + 2)):
-			for x in range(maxi(0, t.x - 1), mini(W, t.x + 2)):
-				if open[y * W + x] == 1:
+			for x in range(maxi(0, t.x - 1), mini(w, t.x + 2)):
+				if open[y * w + x] == 1:
 					return true
 		return false
 	m.props = m.props.slice(0, np) + m.props.slice(np).filter(func(q): return near.call(q[1]) and int(m.surf[Gen.idx(int(q[1].x / T), int(q[1].y / T))]) != 7)
