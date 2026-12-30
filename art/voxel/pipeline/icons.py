@@ -224,6 +224,32 @@ def exchange():
     return b
 
 
+def tram():
+    """A tram's front, on its rails."""
+    b = B()
+    b.box(-9, 9, -8, 11, -9, 11, "white", 2.5)
+    b.box(-9.5, 9.5, -8.5, 11, -5, -1.5, "orange")
+    b.box(-7, 7, -9, -7, 0.5, 8, "cyan", 0.8).box(-0.5, 0.5, -9.5, -7, 0, 8.5, "gunmetal2")
+    b.box(-5, 5, -9, -7, 9, 10.5, "orange")
+    for s in (-1, 1):
+        b.ball((s * 6, -8.5, -6.8), 1.5, "cyan")
+        b.box(s * 6 - 1, s * 6 + 1, -13, 13, -13, -11.5, "steel2")
+        b.box(s * 6 - 2, s * 6 + 2, -6, 8, -11.5, -9, "gunmetal")
+    return b
+
+
+def lift():
+    """A lift: its two doors in their frame, and which way it goes."""
+    b = B()
+    b.box(-10, 10, -4, 6, -13, 13, "steel2", 1)
+    b.box(-7.5, 7.5, -5, 0, -12, 4.5, "gunmetal")
+    for s in (-1, 1):
+        b.box(min(s * 0.5, s * 7), max(s * 0.5, s * 7), -5.5, -3, -11.5, 4, "white")
+        t = (Z - 6.5) if s > 0 else (11.5 - Z)
+        b.fill((Y > -6.5) & (Y < -3) & (t > 0) & (t < 5) & (np.abs(X - s * 4) < (5 - t) * 0.75), "orange")
+    return b
+
+
 def records():
     b = B()
     for s in (-1, 1):
@@ -825,7 +851,7 @@ NAMES = ["ship", "fleet", "industry", "research", "factions", "galaxy", "exchang
          "armour", "helmet", "legs", "backpack", "food", "medpen", "grenade", "mag", "crate", "gem", "ore", "module",
          "coin", "hide", "horn", "meat", "drop", "cloud", "leaf", "canister", "ingot", "gear", "cloth", "chip",
          "shield", "people", "news", "law", "play", "save", "power", "trophy", "cuffs", "badge", "scan", "cell",
-         "pick", "missile", "flare", "boost", "roll", "fist", "hand", "wrist", "bolt", "burst", "dash", "mine", "drone", "ghost"]
+         "pick", "missile", "flare", "boost", "roll", "fist", "hand", "wrist", "bolt", "burst", "dash", "mine", "drone", "ghost", "tram", "lift"]
 VIEW = {"galaxy": (52, -20), "map": (34, -24), "ship": (48, 0), "fleet": (48, 0), "gun": (14, -16), "salvage": (14, -14),
         "onfoot": (14, -20), "armour": (14, -20), "helmet": (14, -28), "people": (12, -22), "combat": (14, -24), "overlay": (14, -24),
         "ore": (28, -24), "crate": (30, -30), "inventory": (30, -30), "gem": (24, -14),
