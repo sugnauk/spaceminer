@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.416.1 (2026-12-30)
+
+- Planets seen from space no longer have made-up lights scattered over them: after dark only the real cities glow, right where you land.
+- Outposts, camps and other landing sites stay dark until you fly over one, aim for it or have a contract there.
+- The edge between day and night on a planet is smooth, without rows of bright orange specks.
+
 ## v0.416.0 (2026-12-30)
 
 - Kethmaw and Hearthmoor are half as big again. The mag-train takes 10 to 14 seconds between stops, past new streets of houses and yards where people work.
