@@ -2,6 +2,19 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.418.1 (2026-12-30)
+
+- Your backpack and guns swing about far less when you run. Your chest stays steadier, you bounce a little less, and a holstered pistol stays put at your hip.
+
+## v0.418.0 (2026-12-30)
+
+- You can walk into your ship on any planet pad: walk up the ramp, look around, and walk back down to step out
+- Hold launch in the pilot seat to take off from inside, or press E at the ramp as before
+
+## v0.417.2 (2026-12-30)
+
+- Zoomed out over a planet, clicking or tapping a place on the globe or its name now sets your course there, and the waypoint is drawn on the spot you picked.
+
 ## v0.417.1 (2026-12-30)
 
 - Vharr work in Kethmaw's two yards now, day and night. Workers carry loads to the growth vats and the broods, and tenders look after them. They stop to look at you when you come close.

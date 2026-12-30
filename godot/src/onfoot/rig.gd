@@ -208,6 +208,9 @@ static func joint(v, from: int, marks: Dictionary, p: Vector2, face: float, z: f
 			mid = at - (o[k][2] as Basis).z * 3.0
 		near[k] = v.near(world * mid)
 	near.sling = near.chest
+	# the holster is at your hip, over the leg when that side faces you
+	o.holster = o.hips
+	near.holster = maxf(near.hips, near.thighr) + 0.01 if f.x > -0.2 else minf(near.hips, near.thighr) - 0.01
 	if o.has("gun"):                  # over your chest and in your hands, or behind you if you face away
 		near.gun = maxf(near.chest, maxf(near.forel, near.forer)) + 0.02 if f.y > -0.3 else minf(near.chest, minf(near.armr, near.arml)) - 0.02
 	near.head = maxf(near.head, near.chest + 0.01) if near.head > near.chest - 6.0 else near.head
