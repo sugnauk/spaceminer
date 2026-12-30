@@ -604,8 +604,6 @@ func draw(dr, wi: int):
 	var w: Dictionary = g.S.worlds[wi]
 	if g.get("abilities") != null:
 		g.abilities.draw(ci, w, lw)
-		if g.get("foeab") != null:
-			g.foeab.draw(ci, w, lw)
 		if g.get("ults") != null:
 			g.ults.draw(ci, w, lw)
 	# shield bubbles on the ships you hit

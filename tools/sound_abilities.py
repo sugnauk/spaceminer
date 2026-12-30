@@ -65,6 +65,141 @@ def ult_charge(r, i):
     return hull(x, 0.25, 1.0, 1700, 2)
 
 
+# --------------------------------------------- an enemy winding up (foe_tells.gd)
+# One each, as long as the wind-up in foe_abilities.gd DEFS, so a pilot can tell
+# them apart by ear: what the machine does, over a bed of the coil filling.
+def tell(d, r, bed, *parts, cut_hz=2600):
+    """`bed`: how much of the charging coil is under it."""
+    layers = [(charge(d, r, 1.2), 0, bed)] if bed else []
+    return hull(fades(mix(d, *layers, *parts), 0.004, 0.02), 0.16, 0.4, cut_hz, 3)
+
+
+def rising(d, power=1.5):
+    return (ts(d) / d)[:, None] ** power
+
+
+@make(-14, 1, 0.3)
+def tell_rockets(r, i):
+    """Four tube doors, one after another."""
+    return tell(0.6, r, 0.2, *[(steel("breech", 0.85 + 0.06 * k, 0.04, 0.03), 0.02 + 0.13 * k, 0.7) for k in range(4)], *[(thump(150, 70, 0.1, 0.03), 0.02 + 0.13 * k, 0.4) for k in range(4)])
+
+
+@make(-14, 1, 0.3)
+def tell_ion(r, i):
+    """An arc stuttering between two prongs."""
+    d = 0.5
+    gate = lowpass((r.random(int(d * 32) + 1) < 0.6).repeat(int(SR / 32) + 1)[:int(SR * d)].astype(float), 500)[:, None]
+    return tell(d, r, 0.25, (drive(some("em_tear", d, 1.1, r, (200, 6000)), 2) * gate * rising(d, 0.6), 0, 0.7), (some("crackle", d, 1.3, r, (900, 9000)) * gate, 0, 0.5), cut_hz=3400)
+
+
+@make(-14, 1, 0.3)
+def tell_overdrive(r, i):
+    """Feed motors running up."""
+    d = 0.5; n = int(SR * d); u = ts(d)[:n] / d
+    return tell(d, r, 0.2, (drive(loop(src("gear"), n, 0.5 + 1.0 * u, r), 2) * rising(d, 0.8), 0, 0.8), (some("burn", d, 0.9, r, (60, 900)) * rising(d), 0, 0.5), (steel("ar_bolt", 0.7, 0.04, 0.03), 0, 0.5))
+
+
+@make(-14, 1, 0.3)
+def tell_mines(r, i):
+    """A ratchet feeding a rack out of the stern."""
+    d = 0.4
+    return tell(d, r, 0.0, (motor("ratchet", d, 0.8, r, 0.02), 0, 0.7), (steel("thunk", 0.8, 0.05, 0.04), 0.04, 0.7), (steel("thunk", 0.74, 0.05, 0.04), 0.16, 0.7), (steel("thunk", 0.68, 0.05, 0.04), 0.28, 0.7))
+
+
+@make(-15, 1, 0.3)
+def tell_overcharge(r, i):
+    """A steady clean hum climbing, no crackle: help for somebody else."""
+    d = 0.7; u = ts(d) / d
+    tone = stereo(np.sin(6.283 * np.cumsum(110 + 55 * u) / SR) + 0.5 * np.sin(6.283 * np.cumsum(220 + 110 * u) / SR))
+    return tell(d, r, 0.15, (tone * rising(d, 0.7), 0, 0.5), (coil(d, r, 0.5, 0.9, 1.0, "em_low") * rising(d, 0.6), 0, 0.6))
+
+
+@make(-13, 1, 0.3)
+def tell_torpedo(r, i):
+    """Gas drawn in, thicker and thicker."""
+    d = 1.0
+    return tell(d, r, 0.25, (some("gas", d, 0.6, r, (150, 3000)) * rising(d, 1.8), 0, 0.8), (some("boiling", d, 0.7, r, (80, 1800)) * rising(d, 0.8), 0, 0.6), (steel("hydraulic", 0.8, 0.3, 0.2), 0, 0.4))
+
+
+@make(-13, 1, 0.3)
+def tell_emp(r, i):
+    """A throb that quickens."""
+    d = 1.3; u = ts(d) / d
+    beat = (0.5 + 0.5 * np.sin(6.283 * np.cumsum(3 + 15 * u ** 1.5) / SR - 1.57))[:, None]
+    return tell(d, r, 0.15, (coil(d, r, 0.3, 0.8, 1.2, "em_low") * beat, 0, 0.9), (stereo(np.sin(6.283 * np.cumsum(70 + 50 * u) / SR)) * beat, 0, 0.5))
+
+
+@make(-13.5, 1, 0.3)
+def tell_arc(r, i):
+    """Static all over a hull, denser and denser."""
+    d = 0.9
+    gate = lowpass((r.random(int(d * 40) + 1) < np.linspace(0.2, 0.95, int(d * 40) + 1)).repeat(int(SR / 40) + 1)[:int(SR * d)].astype(float), 600)[:, None]
+    return tell(d, r, 0.2, (some("crackle", d, 1.0, r, (500, 9000)) * gate, 0, 0.9), (some("em_ticks", d, 1.0, r, (900, 9000)) * gate, 0, 0.5), (some("rumble", d, 0.8, r, (30, 260)) * rising(d), 0, 0.4), cut_hz=3600)
+
+
+@make(-13, 1, 0.3)
+def tell_lance(r, i):
+    """The long one: a bank filling, then the breech locks as the aim does."""
+    d = 1.6
+    return tell(d, r, 0.9, (steel("breech", 0.6, 0.08, 0.06), 1.25, 0.8), (thump(90, 45, 0.2, 0.06), 1.25, 0.6))
+
+
+@make(-13, 1, 0.3)
+def tell_broadside(r, i):
+    """Gunports thrown open down the whole side."""
+    d = 1.1
+    return tell(d, r, 0.15, *[(steel("plate_a", 0.62 + 0.03 * k, 0.05, 0.05), 0.04 + 0.16 * k, 0.6) for k in range(6)], *[(thump(105, 45, 0.16, 0.05), 0.04 + 0.16 * k, 0.6) for k in range(6)])
+
+
+@make(-15, 1, 0.3)
+def tell_flak(r, i):
+    """A belt being run in, quick and light."""
+    d = 0.5
+    return tell(d, r, 0.1, (some("belt", d, 1.2, r, (300, 6000)), 0, 0.8), (steel("button", 0.8, 0.03, 0.02), 0.02, 0.5), (steel("button", 0.9, 0.03, 0.02), 0.42, 0.6))
+
+
+@make(-14, 1, 0.3)
+def tell_drones(r, i):
+    """Deck clamps off, then little motors."""
+    d = 0.6
+    return tell(d, r, 0.0, (steel("knock_a", 0.7, 0.04, 0.03), 0, 0.7), (steel("knock_b", 0.75, 0.04, 0.03), 0.12, 0.7), (steel("knock_a", 0.8, 0.04, 0.03), 0.24, 0.7), (motor("servo", d - 0.1, 1.3, r, 0.05), 0.08, 0.7), (some("fan", d, 1.6, r, (200, 5000)) * rising(d), 0, 0.5))
+
+
+@make(-13, 1, 0.3)
+def tell_gravity(r, i):
+    """The frame groaning towards something heavy; the pitch sinks."""
+    d = 1.3; u = ts(d) / d
+    return tell(d, r, 0.0, (steel("groan", 0.45, 0.9, 0.3), 0, 0.7), (stereo(np.sin(6.283 * np.cumsum(120 - 75 * u) / SR)) * rising(d, 0.7), 0, 0.6), (coil(d, r, 0.7, 0.2, 0.8, "em_low") * rising(d, 0.5), 0, 0.7), cut_hz=1700)
+
+
+@make(-14, 1, 0.3)
+def tell_hook(r, i):
+    """Chain off a drum."""
+    d = 0.6
+    return tell(d, r, 0.1, (some("chain_a", d, 1.0, r, (150, 7000)), 0, 0.9), (motor("ratchet", d, 0.6, r, 0.04), 0, 0.4))
+
+
+@make(-13, 1, 0.3)
+def tell_ram(r, i):
+    """Engines opened right up behind a shield."""
+    d = 0.7
+    return tell(d, r, 0.3, (roar(d, r, lambda u: u ** 1.2, lambda u: 0.25 + 0.4 * u), 0, 1.0), (steel("slam", 0.6, 0.05, 0.05), 0, 0.5))
+
+
+@make(-13.5, 1, 0.3)
+def tell_thermal(r, i):
+    """A burner catching: it coughs, then roars."""
+    d = 0.8
+    return tell(d, r, 0.0, (cut(play(src("puff"), 0.7), 0.08, 0.08), 0.02, 0.8), (cut(play(src("puff"), 0.8), 0.08, 0.08), 0.2, 0.8), (some("burn", d, 0.9, r, (60, 2600)) * rising(d, 1.2), 0, 0.9), (some("gas", d, 0.7, r, (400, 5000)) * rising(d), 0, 0.4))
+
+
+@make(-16, 1, 0.3)
+def tell_cloak(r, i):
+    """Fans running down to nothing."""
+    d = 0.4; n = int(SR * d); u = ts(d)[:n] / d
+    return tell(d, r, 0.0, (loop(src("fan"), n, 1.2 - 0.9 * u, r) * (1 - 0.7 * u)[:, None], 0, 0.8), (coil(d, r, 0.8, 0.2, 0.8, "em_low") * (1 - 0.6 * u)[:, None], 0, 0.5), cut_hz=1500)
+
+
 # ----------------------------------------------------------- energy, attack
 @make(-11.5, 2, 0.4)
 def ab_arc(r, i):
