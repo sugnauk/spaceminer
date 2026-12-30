@@ -8,15 +8,15 @@ extends "res://src/stations/tube_yards.gd"
 const Oruun := preload("res://src/stations/oruun.gd")
 const Thessil := preload("res://src/stations/thessil.gd")
 
-const LAID := {"spice": "tile", "silk": "mosaic", "rugs": "tile", "dyers": "tile", "tea": "mosaic", "pool": "mosaic", "scales": "steel", "bales": "works", "crates": "works", "stall": "tile", "garden": "stone", "washing": "tile", "cart": "tile", "lounge": "mosaic", "stack": "works"}
+const LAID := {"spice": "tile", "silk": "mosaic", "rugs": "tile", "dyers": "tile", "tea": "mosaic", "pool": "lawn", "orchard": "lawn", "vines": "lawn", "grove": "lawn", "scales": "steel", "bales": "works", "crates": "works", "stall": "tile", "cart": "tile", "stack": "works"}
 const TOPS := [
 	["/_gilt", []], ["vx_sd_floor_brick", [["vx_rf_tarp", 0.5]]], ["vx_sd_floor_terrazzo", [["vx_rf_garden", 0.3], ["vx_decor_palm", 0.74]]],
 	["vx_rf_tar", [["vx_rf_skylight", 0.34], ["vx_rf_dish", 0.8]]], ["/_clan", []], ["vx_sd_floor_stone", [["vx_rf_washing", 0.5]]],
 	["vx_sd_floor_mosaic", [["vx_decor_table_round", 0.3], ["vx_fl_tub", 0.72]]], ["/", []], ["vx_rf_metal", [["vx_rf_tower", 0.3], ["vx_rf_solar", 0.74]]],
 	["vx_sd_floor_brick", [["vx_ob_dryrack_0", 0.5]]], ["vx_rf_pave", [["vx_rf_coop", 0.28], ["vx_decor_tree_small", 0.72]]]]
 const WAYS := {
-	"bazaar": {"busy": true, "many": 7, "front": ["vx_ob_grain_0", "vx_ob_potrack_0", "vx_cd_steamer", "vx_ob_stall_3", "vx_decor_palm", "vx_ob_grain_1", "vx_cd_sign_cup", "vx_sh_fold_table", "vx_cd_sign_bowl"],
-		"string": "vx_cd_festoon", "lamp": "vx_ob_lamppost", "tree": ["vx_decor_palm", "vx_ob_datepalm_0", "vx_cd_tree"], "tub": ["vx_ob_grain_2", "vx_fl_tub", "vx_ob_potrack_1"]},
+	"bazaar": {"busy": true, "many": 7, "front": ["vx_fl_tub", "vx_ob_potrack_0", "vx_decor_flowers", "vx_city_bench", "vx_decor_palm", "vx_cd_sign_cup", "vx_cd_planter", "vx_ob_grain_1", "vx_cd_sign_bowl"],
+		"string": "vx_cd_festoon", "lamp": "vx_ob_lamppost", "tree": ["vx_decor_palm", "vx_ob_datepalm_0", "vx_cd_tree"], "tub": ["vx_cd_planter", "vx_fl_tub", "vx_ob_potrack_1"]},
 	"wharf": {"many": 12, "front": ["vx_ob_boxstack_1", "vx_cd_trolley", "vx_ob_barrels_1", "vx_ob_woolbale_1", "vx_cargo_pod_1", "vx_ob_barrow_1", "vx_ob_ropecoil_0"],
 		"string": "vx_ob_lampstring", "lamp": "vx_ob_yardlight", "tree": ["vx_ob_boxstack_0", "vx_ob_barrels_0", "vx_ob_datepalm_1"], "tub": ["vx_ob_ropecoil_1", "vx_cargo_pod_2", "vx_ob_barrow_0"]},
 	"court": {"many": 10, "front": ["vx_fl_tub", "vx_decor_palm", "vx_city_bench", "vx_ob_potrack_1", "vx_decor_bloom", "vx_cd_planter", "vx_decor_flowers"],
@@ -41,6 +41,12 @@ func look(x: float, y: float) -> String:
 ## Dark stone with a gilt line, the merchant houses' own.
 func ground(x: int, y: int) -> String:
 	return "vx_sd_floor_terrazzo" + ("_v2" if posmod(x * 7 + y * 5, 3) == 0 else "")
+
+func _tile(kind: String, x: int, y: int):
+	if kind == "lawn":
+		_lay("vx_sm_lawn" + ["", "", "_v2", "_v3"][Vary.cell_hash(x, y, 7) % 4], x, y)
+	else:
+		super(kind, x, y)
 
 func _pave(kind: String, x: int, y: int):
 	_tile({"bazaar": "brick", "wharf": "steel", "court": "tile"}[kind], x, y)
@@ -133,6 +139,34 @@ func _tea(p: Vector2, half: float, k: int):
 			if (k + i * 2 + int(s)) % 4 != 0:
 				_who("town", q + Vector2(s * 15.0, 0.5), 0.0 if s < 0.0 else PI, "eat", k + i * 5 + int(s) * 3, "sit")
 
+## Fruit trees in rows, hedged from the street.
+func _orchard(p: Vector2, half: float, k: int):
+	for i in range(6):
+		_put(["vx_decor_tree_small", "vx_ob_datepalm_0", "vx_decor_tree_small", "vx_fl_birch", "vx_decor_tree_big", "vx_decor_tree_small"][(i + k) % 6], p + Vector2((i % 3 - 1) * 70 + (i / 3) * 14, -128 + (i / 3) * 62))
+	for s in [-1.0, 1.0]:
+		_put("vx_fl_hedge", p + Vector2(s * (half - 30), -10))
+	_put("vx_city_bench", p + Vector2(2, -30))
+	_who("town", p + Vector2(-4, -29), PI * 0.5, "sit", k, "sit")
+	_who("overalls", p + Vector2(44, -92), PI, "work", k + 1)
+	if k % 2:
+		_who("kid", p + Vector2(-46, -44), 0.0, "talk", k)
+
+## Vines on their wires and whoever ties them up.
+func _vines(p: Vector2, half: float, k: int):
+	for i in range(4):
+		_put("vx_ob_vinerow_%d" % ((k + i) % 3), p + Vector2(-half * 0.36, -138 + i * 36))
+		_put("vx_decor_flowers" if i % 2 else "vx_ob_vinerow_%d" % ((k + i + 1) % 3), p + Vector2(half * 0.5, -138 + i * 36))
+	_put("vx_ob_barrow_0", p + Vector2(half - 28, -14))
+	_who("overalls", p + Vector2(10, -84), PI, "work", k)
+
+## A bit of green with a seat in it.
+func _grove(p: Vector2, half: float, k: int):
+	_put(["vx_decor_tree_small", "vx_fl_birch", "vx_cd_tree"][k % 3], p + Vector2(-half + 24, -42))
+	_put("vx_decor_flowers", p + Vector2(half - 28, -48))
+	_put("vx_city_bench", p + Vector2(14, -20))
+	if k % 3:
+		_who("town", p + Vector2(8, -19), PI * 0.5, "sit", k, "sit")
+
 ## Water, and palms to sit under.
 func _pool(p: Vector2, half: float, k: int):
 	_put("vx_sm_pond", p + Vector2(0, -82))
@@ -174,15 +208,6 @@ func _cart(p: Vector2, half: float, k: int):
 	_put("vx_ob_potrack_%d" % (k % 2), p + Vector2(half - 20, -36))
 	_who("vendor", p + Vector2(22, -40), PI * 0.5, "serve", k)
 	_who("town", p + Vector2(-12, -16), -PI * 0.5, "queue", k + 1)
-
-## friends on a carpet,
-func _lounge(p: Vector2, half: float, k: int):
-	_rug("vx_dr_weave", p + Vector2(0, -24), room.ZONE_SLOT + k % 6)
-	_put("vx_decor_palm" if k % 2 else "vx_fl_tub", p + Vector2(-half + 16, -44))
-	for s in [-1.0, 1.0]:
-		_put("vx_decor_stool", p + Vector2(s * 24.0, -26))
-		_who("town", p + Vector2(s * 23.0, -25.5), 0.0 if s < 0.0 else PI, "eat", k + int(s) * 3, "sit")
-	_put("vx_decor_table_round", p + Vector2(0, -26))
 
 ## and goods nobody has fetched yet.
 func _stack(p: Vector2, half: float, k: int):

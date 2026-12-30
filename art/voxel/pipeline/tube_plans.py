@@ -71,14 +71,22 @@ MARKET = 26                    # how far from a stop's area its own streets go, 
 # (each for its own part of the station, QUARTERS) take the room of every third house
 GROWTH = {
     "streets": {"pitch": PITCH, "homes": HOMES, "yards": YARDS, "yard": YARD, "every": 3, "chance": 0.5},
-    "courts": {"pitch": 10, "yard": 7, "every": 2, "chance": 0.75, "neon": (-4,), "green": 0.95,
-               "homes": [(1, 4, 3, 5, 2), (2, 5, 3, 6, 3), (2, 6, 4, 6, 2), (3, 7, 3, 5, 2), (-2, 6, 5, 5, 12), (-1, 9, 5, 5, 4)],
-               "yards": {"spice": 9, "silk": 8, "rugs": 8, "dyers": 9, "tea": 9, "pool": 9, "scales": 9, "bales": 9, "crates": 9},
-               # small ones for the corners left over: how wide, how deep, and where
-               "clear": 3, "corners": {"stall": (6, 5, ("bazaar", "wharf")), "garden": (6, 5, ("court",)), "washing": (5, 5, ("court", "bazaar", "wharf")),
-                                       "cart": (5, 3, ("bazaar", "wharf")), "lounge": (6, 3, ("court", "bazaar")), "stack": (6, 3, ("wharf", "court"))}},
+    "courts": {"pitch": 9, "yard": 7, "every": 1, "chance": 0.8, "neon": (-4,), "green": 0.95, "clear": 3,
+               "homes": [(1, 4, 3, 5, 1), (2, 5, 3, 6, 3), (2, 6, 4, 6, 3), (3, 7, 3, 6, 4), (-2, 6, 5, 5, 12)],
+               "yards": {"spice": 9, "silk": 8, "rugs": 8, "dyers": 9, "tea": 9, "scales": 9, "bales": 9, "crates": 9, "pool": 9, "orchard": 9, "vines": 8},
+               # homes for the ground the rows leave, deepest first (kind, wide, deep)
+               "infill": [(3, 5, 7), (3, 4, 7), (-2, 5, 6), (-2, 5, 6), (2, 6, 6), (2, 4, 6), (2, 4, 5), (2, 3, 5), (1, 4, 4), (1, 3, 4)],
+               # small ones for the corners left over: how wide, how deep
+               "corners": {"stall": (6, 5), "cart": (5, 3), "stack": (6, 3), "grove": (6, 3)}},
 }
-QUARTERS = {"wharf": ("scales", "bales", "crates", "tea"), "bazaar": ("spice", "silk", "rugs", "tea"), "court": ("dyers", "pool", "tea", "rugs", "bales")}
+# Which places each part of a station has, and how much of what is built there they may take, gardens and trade
+# (the rest is homes; the corners get what the rows leave of it): Angus's 60 % homes, 20 % market, 20 % garden
+GARDENS = ("pool", "orchard", "vines", "grove")
+QUARTERS = {"wharf": (("scales", "bales", "crates", "stack", "stall") + GARDENS, 0.18, 0.21),
+            "bazaar": (("spice", "silk", "rugs", "tea", "stall", "cart") + GARDENS, 0.18, 0.22),
+            "court": (("dyers", "tea", "rugs", "cart") + GARDENS, 0.22, 0.18)}
+APART = (13, 13)              # tiles from one garden to the next, or one market
+ROWS = 1.1                    # of that share, what the rows along the streets may take: a little over, as not every place fits
 
 
 LAYOUTS = {
@@ -258,6 +266,31 @@ def grown(lay, rng, used, g, area):
             if ax - MARKET <= x < ax + aw + MARKET and ay - MARKET <= y < ay + ah + MARKET:
                 return k
         return "court"
+    built = {k: {"home": 1.0, "garden": 0.0, "trade": 0.0} for k in QUARTERS}
+
+    def room_for(k, x, y, part=1.0):
+        """Whether this part of the station has fewer places like k than its share."""
+        if "quarters" not in lay:
+            return True
+        q = here(x, y)
+        names, green, trade = QUARTERS[q]
+        sort, share = ("garden", green) if k in GARDENS else ("trade", trade)
+        for o, ox, oy, ow, oh in yards:              # one garden or market in sight, then homes, not one behind another
+            dx, dy = abs(ox + ow / 2 - x), abs(oy + oh - y)
+            if dx < APART[0] and dy < APART[1] and (o in GARDENS) == (k in GARDENS) or o == k and dx < 28 and dy < 20:
+                return False
+        return k in names and built[q][sort] < part * share / (1 - green - trade) * built[q]["home"]
+
+    def lack(k, x, y):
+        """How much of its share the sort of k has here, to give the one with least a turn."""
+        if "quarters" not in lay:
+            return 0
+        q = here(x, y)
+        return built[q]["garden"] / QUARTERS[q][1] if k in GARDENS else built[q]["trade"] / QUARTERS[q][2]
+
+    def count(sort, x, y, tiles):
+        if "quarters" in lay:
+            built[here(x, y)][sort] += tiles
     blocks, yards, street, road, walks = [], [], [], [], []
     low, more = lay.get("neon", (0.3, 0.55))
     H, W = used.shape
@@ -278,11 +311,12 @@ def grown(lay, rng, used, g, area):
             def fits(w, h):
                 return c + w <= W and foot >= h and not used[foot - h:foot, c:c + w].any() and front[c:c + w].max() + 2 <= foot - h
             if since > way["every"] and rng.random() < way["chance"]:
-                kinds = [k for k in YARDS if fits(YARDS[k], YARD) and ("quarters" not in lay or k in QUARTERS[here(c + YARDS[k] / 2, foot)])]
+                kinds = [k for k in YARDS if fits(YARDS[k], YARD) and room_for(k, c + YARDS[k] / 2, foot, ROWS)]
                 if kinds:
-                    k = min(kinds, key=lambda q: (last.get(q, -1), rng.random()))      # the one not seen for longest
+                    k = min(kinds, key=lambda q: (lack(q, c + YARDS[q] / 2, foot), last.get(q, -1), rng.random()))      # the one not seen for longest
                     last[k] = len(yards)
                     yards.append([k, c, foot - YARD, YARDS[k], YARD])
+                    count("garden" if k in GARDENS else "trade", c + YARDS[k] / 2, foot, YARDS[k] * YARD)
                     used[foot - YARD:foot, c:c + YARDS[k]] = True
                     front[c:c + YARDS[k]] = foot
                     c, since = c + YARDS[k], 0
@@ -292,6 +326,9 @@ def grown(lay, rng, used, g, area):
             for kind, h, a, b, n in HOMES if not neon else [(q[0], q[2], q[1], q[1], 1) for q in NEON if q[0] in way.get("neon", (-3, -4, -5))]:
                 w = next((w for w in range(rng.randint(a, b), a - 1, -1) if fits(w, h)), 0)
                 # nothing tall just south of an area: it would hide its floor
+                # nor before a small place, whose people would stand on its roof
+                if kind == -4 and "corners" in way and any(q[1] < c + w and q[1] + q[3] > c and q[2] + q[4] > foot - h - 5 for q in yards):
+                    continue
                 if w and not (kind in (-1, -3, -4, -5) and "court" in lay and area[max(0, foot - 15):foot, c:c + w].any()) and not (blocks and blocks[-1][4] == kind and kind > 0):
                     can += [(kind, w, h)] * n
             if not can:
@@ -301,6 +338,7 @@ def grown(lay, rng, used, g, area):
             used[foot - h:foot, c:c + w] = True
             g[foot - h:foot, c:c + w] = "B"
             blocks.append([c, foot - h, w, h, kind])
+            count("home", c + w / 2, foot, w * h)
             front[c:c + w] = foot
             since += 1
             c += w + (rng.choice((1, 1, 2, 3)) if rng.random() < 0.4 else 0)       # an alley now and then
@@ -328,19 +366,32 @@ def grown(lay, rng, used, g, area):
         for x, y, w, h, kind in blocks:        # what stands behind a tower would show on top of it
             if kind in (-1, -4):
                 free[max(0, y - 5):y, x:x + w] = True
-    for d in sorted({q[1] for q in way.get("corners", {}).values()}, reverse=True):
-        for k, n in enumerate(range(3, H - d - 1)):        # one row at a time, so they lie where the ground does
-            x = 1 + k * 7 % 5
+        lines = list(range(3, H - 4))
+        rng.shuffle(lines)                       # all over the station, not from the north until a share is used up
+        for n in lines:
+            x = 1 + n * 7 % 5
             while x < W - 8:
-                can = [q for q, (w, deep, where) in way["corners"].items() if deep == d and here(x + w / 2, n) in where and not free[n - 1:n + d + (d > 3), x - 1:x + w + 1].any()]
+                def open_(w, d):
+                    return x + w < W and n + d + 2 < H and not free[n - 1:n + d + 1, x - 1:x + w + 1].any()
+                can = [q for q, (w, d) in way["corners"].items() if room_for(q, x + w / 2, n) and open_(w, d)]
+                homes = [q for q in way["infill"] if open_(q[1], q[2])]
                 if can:
-                    q = min(can, key=lambda q: (last.get(q, -1), rng.random()))
-                    w = way["corners"][q][0]
+                    q = min(can, key=lambda q: (lack(q, x + 3, n), -way["corners"][q][1], last.get(q, -1), rng.random()))
+                    w, d = way["corners"][q]
                     last[q] = len(yards)
                     yards.append([q, x, n, w, d])
-                    free[n:n + d, x:x + w] = True
-                    x += w + (0 if d > 3 else rng.randint(1, 5))
-                x += 1
+                    count("garden" if q in GARDENS else "trade", x + w / 2, n, w * d)
+                elif homes:
+                    kind, w, d = rng.choice([q for q in homes if q[2] == homes[0][2]])
+                    g[n:n + d, x:x + w] = "B"
+                    blocks.append([x, n, w, d, kind])
+                    count("home", x + w / 2, n, w * d)
+                else:
+                    x += 1
+                    continue
+                free[n:n + d, x:x + w] = True
+                x += w + rng.randint(1, 3)
+        blocks.sort(key=lambda b: b[1] + b[3])    # the dealer of houses wants them from north to south
     for y in range(4, H - 1):
         for x in range(2, W - 2):
             if not free[y + 1 - clear:y + 1, x - 2:x + 2].any() and rng.random() < way.get("green", 0.7):
