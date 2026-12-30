@@ -412,6 +412,9 @@ func _stop(i: int):
 		lamp(p)
 		glow(p, 80.0, Color(Color(str(areas[i].col)), 0.3))
 		add_prop("vx_sm_stoppost", p, HALL_SLOT, 0.0, Vector2(12, 8))
+		if str(rs.get("dress", "")) == "banners":
+			for u in [44.0, 210.0]:
+				add_prop("vx_int_banner", p + f * s * u + n * 14.0, ZONE_SLOT + 6, 0.0, Vector2(10, 6))
 		decor("bench", p + f * s * 60.0, ang if absf(sin(ang)) > 0.5 else 0.0, Vector2(20, 10))
 		for k in range(3):
 			add_spot("watch", q[0] + n * (PLAT_AT + 6.0) + f * s * (84.0 + k * 26.0), (-n).angle(), 0)

@@ -209,7 +209,7 @@ func _promenade(r: Rect2):
 ## between them under strings of light.
 func _market(r: Rect2):
 	var c := r.get_center()
-	var f := _put("vx_city_fountain", c.x, c.y, Vector2(230, 170))
+	var f := _put("vx_vh_pool_0" if room.kit == "hive" else "vx_city_fountain", c.x, c.y, Vector2(230, 170))
 	room.glow(f, 220.0, Color(ICE, 0.3))
 	room.lamp(f)
 	var n := 0
