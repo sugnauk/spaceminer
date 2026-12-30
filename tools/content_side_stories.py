@@ -241,7 +241,7 @@ SIDE_STORIES = {
                  hunt=dict(mode="alpha", kind="ravager", name="The White Ravager"), weaker={"ravager_baited": 0.65},
                  text="Land at the High Den on Whitewake and kill the White Ravager. Its hide is yours",
                  brief="It's killed two of us. Forty years is a long time, but two is two. If you do it, do it clean, and bring the hide to town. People need to see that it's over.",
-                 start=[["merriweather", "Pale Reach", "When it crouches, roll. My husband used to say that. He was right every time but one."]],
+                 start=[["merriweather", "Pale Reach", "When it crouches, slide. My husband used to say that. He was right every time but one."]],
                  done=[["merriweather", "Pale Reach", "So that's all it was, in the end. An old animal. Thank you. I'd like to be by myself a while."]],
                  stand={"frontier": 110, "meridian": -90}, credits=16000,
                  deeds={"merriweather": "Buried the White Ravager's victims, and then hung its hide in the town hall"},

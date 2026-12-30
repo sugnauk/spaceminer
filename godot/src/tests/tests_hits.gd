@@ -14,7 +14,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_shape, test_ship_hits, test_own_hull, test_hull_contact, test_foot_hits]
+	return [test_shape, test_ship_hits, test_own_hull, test_roll, test_roll_slide, test_cameras, test_hull_contact, test_foot_hits]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -55,6 +55,141 @@ func test_own_hull():
 	_models(true)
 	_own_hull()
 	_models(false)
+
+## Every class slides to the side it rolls to, flown by ship.fly() with nobody
+## steering, and lets you go again after.
+func test_roll_slide():
+	var r = g.sroll
+	var was = g.S.hull_id
+	var done := {}
+	for i in range(g.db.data.HULLS.size()):
+		var c := str(g.db.hull(i).get("cls", "S"))
+		if done.has(c):
+			continue
+		done[c] = true
+		g.S.hull_id = i
+		g.rebuild_all()
+		for to in [-1.0, 1.0]:
+			for face in [0.0, -PI * 0.5]:
+				g.S.player = AT
+				g.S.velocity = Vector2.ZERO
+				g.S.facing = face
+				g.S.fuel = 1e6
+				g.S.worlds[int(g.S.current)]["warships"] = []
+				g.S.worlds[int(g.S.current)].rocks.clear()
+				g.rocks.rebuild(int(g.S.current))
+				r.t0 = -99.0
+				r.roll(to)
+				var right := Vector2.from_angle(face + PI * 0.5)
+				for k in range(int(r.kind.secs * 60.0) + 4):
+					g.time += 1.0 / 60.0
+					g.ship.fly(Vector2.ZERO, 1.0 / 60.0)
+				var d: Vector2 = g.S.player - AT
+				ok(absf(d.dot(right) * to - r.reach()) < 4.0 and absf(d.dot(right.orthogonal())) < 4.0, "%s rolls %s and slides %.0f that way (moved %s)" % [c, "right" if to > 0.0 else "left", d.dot(right) * to, d])
+	g.S.hull_id = was
+	g.rebuild_all()
+	r.t0 = -99.0
+
+## The ship's roll (flight/ship_roll.gd): shots go by a small one, a big one
+## takes less, and it costs energy only in a fight.
+func test_roll():
+	var r = g.sroll
+	var was = g.S.hull_id
+	var by := {}
+	for i in range(g.db.data.HULLS.size()):
+		var c := str(g.db.hull(i).get("cls", "S"))
+		if not by.has(c):
+			by[c] = i
+	ok(by.keys().all(func(c): return r.KINDS.has(c)), "every class of hull has a roll")
+	g.S.hull_id = by.S
+	g.rebuild_all()
+	g.S.player = AT
+	g.S.velocity = Vector2.ZERO
+	g.S.facing = 0.0
+	g.S.fuel = 1e6
+	r.t0 = -99.0
+	g.S.worlds[int(g.S.current)]["warships"] = []
+	var full: float = g.ship.st.capacitor
+	g.S.energy = full
+	g.input_dir = Vector2.DOWN
+	ok(r.press() and r.side == 1.0 and r.way.y > 0.0, "steering down with the nose to the right rolls to starboard")
+	ok(is_equal_approx(float(g.S.energy), full), "out of a fight it is free")
+	ok(not r.press(), "and not again straight away")
+	var df = g.dogfight
+	ok(df.crosses_me(AT + Vector2(0, -90), AT + Vector2(0, 90)), "it doesn't count at the very start")
+	var foe := _foe("fighter", AT + Vector2(260, 0))
+	foe.state = "engage"
+	r.t0 = -99.0
+	ok(df.in_fight() and r.press() and is_equal_approx(float(g.S.energy), full - r.KINDS.S.cost), "in a fight it costs energy")
+	g.time += r.KINDS.S.secs * 0.5
+	ok(not df.crosses_me(AT + Vector2(0, -90), AT + Vector2(0, 90)) and g.abilities.phased(), "half way over, a shot goes by")
+	ok(is_equal_approx(float(g.S.energy), full - r.KINDS.S.cost * 0.5), "and half the energy comes back")
+	g.time += r.KINDS.S.secs
+	ok(not r.on() and r.angle() == 0.0 and df.crosses_me(AT + Vector2(0, -90), AT + Vector2(0, 90)), "then it is over")
+	r.t0 = -99.0
+	g.pilot.launch_missile(AT + Vector2(80, 0), Vector2.LEFT, -1, 1)
+	g.pilot.launch_missile(AT + Vector2(600, 0), Vector2.LEFT, -1, 1)
+	var at: int = g.pilot.m_tgt.size() - 2
+	r.press()
+	ok(g.pilot.m_tgt[at] == -2 and g.pilot.m_tgt[at + 1] == -1, "a missile about to hit loses you, one far off doesn't")
+	g.pilot.clear_missiles()
+	if by.has("XL"):
+		g.S.hull_id = by.XL
+		g.rebuild_all()
+		r.t0 = -99.0
+		g.S.energy = float(g.ship.st.capacitor)
+		ok(r.press(), "a big ship rolls too")
+		g.time += r.KINDS.XL.secs * 0.5
+		ok(df.crosses_me(AT + Vector2(0, -90), AT + Vector2(0, 90)) and is_equal_approx(r.eased(), r.KINDS.XL.hurt), "but it is still hit, for less")
+	g.S.worlds[int(g.S.current)]["warships"] = []
+	g.S.hull_id = was
+	g.rebuild_all()
+	r.t0 = -99.0
+	r.gone = 1.0
+	g.input_dir = Vector2.ZERO
+	df.now.clear()
+
+## The camera comes down for its moments and stays out of ordinary fights.
+func test_cameras():
+	var c = g.cams
+	var vx: bool = g.voxel
+	g.voxel = true
+	var was: Dictionary = g.settings.duplicate()
+	g.settings.erase("motion")
+	g.settings.space_cam = "moves"
+	g.S.worlds[int(g.S.current)]["warships"] = []
+	g.S.player = AT
+	g.ship.cruise_k = 0.0
+	c.won = 0.0
+	c.fought = false
+	ok(c.want(false) == 0.0, "the camera stands where it always did in open space")
+	g.ship.cruise_k = 1.0
+	ok(c.want(false) == c.CRUISE, "cruising brings it down")
+	ok(c.want(true) == 0.0, "not in a fight")
+	g.ship.cruise_k = 0.0
+	c.fought = true
+	c.downed = g.time
+	c.step(1.0 / 60.0, 28.0)
+	ok(c.won > 0.0 and c.want(false) == c.WON, "a won fight brings it down for a moment")
+	c.won = 0.0
+	g.S.player = (g.exchange.spots(int(g.S.current))[0] as Vector2) + Vector2(0, 500)
+	ok(c.want(false) > c.CRUISE - 5.0, "so does coming up to a station")
+	c.deg = 28.0
+	for i in range(600):
+		c.step(1.0 / 60.0, 28.0)
+	ok(absf(c.deg - c.want(false)) < 0.5 and g.play_angle() >= c.deg, "and it gets there")
+	g.settings.space_cam = "still"
+	ok(c.want(false) == 0.0 and c.bank() == 0.0, "never when you ask it not to")
+	g.settings.space_cam = "low"
+	g.S.player = AT
+	ok(c.want(true) == c.LOW, "or always, fights too")
+	g.settings.space_cam = "moves"
+	g.settings["motion"] = true
+	ok(c.want(true) == 0.0 and c.mode() == "still", "reduced motion keeps it still")
+	g.settings.clear()
+	g.settings.merge(was)
+	c.deg = 0.0
+	g.voxel = vx
 
 func test_hull_contact():
 	_models(true)

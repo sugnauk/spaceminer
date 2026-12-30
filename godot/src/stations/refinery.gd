@@ -23,6 +23,8 @@ extends "res://src/stations/deep_site.gd"
 ##   crucible   turns towards you and pours, every CYCLE seconds you are near
 ##   control    three levers, once each: all the steam, all the valves, the pot
 ##
+## Who sits about and who still works there: works_life.gd.
+##
 ## There is always a way on without any valve: up the west stairs, over the
 ## north pipe, down the east stairs, and back over the catwalk. The valves
 ## make short cuts, and open the far end of each island.
@@ -100,11 +102,26 @@ var stage_p := Vector2.ZERO      # for stills
 var stair_x := []
 var trough := {}                 # tiles of the troughs between the terraces
 
+func make_life():
+	return load("res://src/stations/works_life.gd").new(self, int(mission.seed) ^ 0x51f9)
+
 func theme_name() -> String:
 	return "refinery"
 
 func site_theme() -> String:
 	return "refinery"
+
+## Billets and slag skips.
+func low_kit() -> Dictionary:
+	return {"look": "refinery", "per": 90}
+
+## Nothing on the grating beside a channel (free_at() says why).
+func low_keep() -> Array:
+	var out: Array = [Rect2(pot.p, Vector2.ZERO).grow(POT_R + 20.0)]
+	for q: Vector2i in tiles:
+		if gr.model(q.x, q.y) == "grate":
+			out.append(Rect2(Vector2(q) * T, Vector2(T, T)).grow(6.0))
+	return out
 
 func isles() -> Array:
 	return FALLS if second() else ISLES

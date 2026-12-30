@@ -448,7 +448,7 @@ func _init(scene):
 	if whole:
 		drones = DRONES_CITY
 		var ar: Array = sc.map.areas
-		for i in range(3):
+		for i in range(ar.size()):
 			if str(ar[i].d) == "market":
 				var r: Rect2i = ar[i].r
 				run_x = Vector2(0.0, float(r.end.x + 4) * T) if i == 0 else Vector2(Gen.W * T, float(r.position.x - 4) * T)
@@ -496,10 +496,13 @@ func _cast_prop(by: Dictionary, pr: Array):
 	var s = sc.vox.sprite(nm)
 	if s == null or s.get("clear", false) or nm.begins_with("vx_ad#poster") or nm.begins_with("vx_we_lit"):      # paint and paper throw none
 		return
-	var foot := Vector2(float(s.w) - 2.0, float(s.h) - 2.0) * V * k * float(s.get("fine", 1.0)) * 0.86
+	var dims := Vector3(float(s.w), float(s.h), float(s.get("depth", 16)))
+	if s.has("whole") and (s.whole as Array).size() > 2:       # drawn in parts (finer.py export_cut): all of them
+		dims = Vector3(s.whole[0], s.whole[1], s.whole[2])
+	var foot := Vector2(dims.x - 2.0, dims.y - 2.0) * V * k * float(s.get("fine", 1.0)) * 0.86
 	if pr[5] != Vector2.ZERO:
 		foot = foot.min((pr[5] as Vector2) * 1.1)
-	_cast(by, pr[1], foot, z, float(s.get("depth", 16)) * V * k * float(s.get("fine", 1.0)) * 0.9)
+	_cast(by, pr[1], foot, z, dims.z * V * k * float(s.get("fine", 1.0)) * 0.9)
 
 const SQUARE: PackedVector2Array = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
 

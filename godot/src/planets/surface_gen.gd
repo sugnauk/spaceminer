@@ -70,6 +70,10 @@ static func flora():
 static func towns():
 	return load("res://src/planets/towns.gd")
 
+## Low cover and yards for the places ground contracts are fought on.
+static func ground_rows():
+	return load("res://src/planets/ground_rows.gd")
+
 ## The hand-drawn plans of the wild sites (wild_plans.gd).
 static func wild_plans():
 	return load("res://src/planets/wild_plans.gd")
@@ -87,6 +91,10 @@ static func field_gen():
 ## The ground of a named boss who has to be learned.
 static func lair_gen():
 	return load("res://src/planets/lair_gen.gd")
+
+## The ground beside a canyon.
+static func canyon_gen():
+	return load("res://src/planets/canyon_gen.gd")
 
 ## Pad sizes in tiles (ships stand on them at true scale, ship_layout.gd).
 const PAD := 15
@@ -113,13 +121,13 @@ static func generate(site: Dictionary) -> Dictionary:
 		return load("res://src/planets/city_form.gd").generate(site)      # the whole city
 	var dm: Vector2i = city_gen().dims(site) if str(site.get("kind", "")) == "city" else towns().of(site).get("size", Vector2i(MAP_W, MAP_H))
 	W = dm.x
-	H = dm.y
+	H = dm.y + int(site.get("yard", 0))
 	# a city is as tall as the ground can be: terrain heights cap at 250 texels
 	# (BASE_H + 5 levels, times RES 2), so 24 is the most a level can take
-	LEVEL_H = 24.0 if str(site.get("kind", "")) == "city" else (LEVEL_WILD if towns().of(site).is_empty() and wild_plans().plan_of(site) == "" else towns().LEVEL)
+	LEVEL_H = 24.0 if str(site.get("kind", "")) in ["city", "canyon"] else (LEVEL_WILD if towns().of(site).is_empty() and wild_plans().plan_of(site) == "" else towns().LEVEL)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(site.get("seed", 1))
-	var m := {"w": W, "h": H, "district": str(site.get("district", "port")), "joined": bool(site.get("joined", false)), "biome": biome_of(site), "style": style_of(site), "shops": bool(site.get("shops", false)), "kind": str(site.get("kind", "outpost")), "beast": str(site.get("beast", "")), "pads": [], "npc_zones": [], "props": [], "solids": [],
+	var m := {"w": W, "h": H, "district": str(site.get("district", "port")), "joined": bool(site.get("joined", false)), "biome": biome_of(site), "style": style_of(site), "shops": bool(site.get("shops", false)), "kind": str(site.get("kind", "outpost")), "beast": str(site.get("beast", "")), "den_of": str(site.get("den_of", "")), "pads": [], "npc_zones": [], "props": [], "solids": [],
 		"covers": [], "kiosks": [], "ore": [], "salvage": [], "lamps": [], "rooms": [], "foes": [], "crates": [], "npcs": [],
 		"survivors": [], "boss_p": Vector2.ZERO, "stamps": []}
 	m.land = biomes().of(site)
@@ -149,6 +157,7 @@ static func generate(site: Dictionary) -> Dictionary:
 	else:
 		_ramps(m, rng)
 	if str(m.kind) != "city":
+		ground_rows().lay(m, site)
 		wild_depth().land(m, site)
 	_scatter(m, site, rng)
 	if str(m.kind) != "city":
@@ -158,6 +167,7 @@ static func generate(site: Dictionary) -> Dictionary:
 		flora().greens(m, site, city_gen().keep_clear(m))
 	if str(m.kind) == "outpost" and bool(m.shops):
 		load("res://src/planets/city_adverts.gd").outpost(m, site)
+	ground_rows().soften(m)
 	return m
 
 # ------------------------------------------------------------------ access
@@ -304,13 +314,18 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 		"den":
 			# where a giant beast lives: one wide floor under the back cliffs, with
 			# the landing patch out of its way to the south (giants/giant_hunt.gd)
-			m.field = Rect2i(cx - 50, 21, 100, 40)
+			# (yard: rows of the same ground outside a beast's own, giants/old_stand.gd)
+			var yard := int(site.get("yard", 0))
+			m.field = Rect2i(cx - 50, 21, 100, 40 + yard)
+			m.clear = (site.get("clear", []) as Array).map(func(r): return Rect2i(m.field.position + r.position, r.size))
 			_stamp(m, m.field, 2, SURF_GROUND)
-			_landing_patch(m, Rect2i(cx - 12, 68, 24, 20), 1)
+			_landing_patch(m, Rect2i(cx - 12, 68 + yard, 24, 20), 1)
 		"settlement", "gorge", "fortress", "fallen":
 			field_gen().plan(m, site, rng)
 		"lair":
 			lair_gen().plan(m, site)
+		"canyon":
+			canyon_gen().plan(m, site)
 		"cave":
 			# v0.57: a rock basin tucked under the back cliffs
 			m.cave = Rect2i(cx - 26 + rng.randi_range(-8, 8), 15, 52, 22)
@@ -353,6 +368,9 @@ static func _terraces(m: Dictionary, site: Dictionary, rng: RandomNumberGenerato
 		return
 	if str(m.kind) in ["settlement", "gorge", "fortress", "fallen"]:
 		field_gen().levels(m, rng)
+		return
+	if str(m.kind) == "canyon":
+		canyon_gen().levels(m, site)
 		return
 	var lunar: bool = m.biome == 1
 	var nz := FastNoiseLite.new()
@@ -423,6 +441,19 @@ static func _pinned(m: Dictionary, _k: int, x: int) -> bool:
 
 # --------------------------------------------------------------- content
 
+## A road across a giant's field (m.field): `line` is places on it, 0..1.
+static func _road(m: Dictionary, line: Array):
+	var f := Rect2(m.field)
+	for y in range(m.field.position.y, m.field.end.y):
+		for x in range(m.field.position.x, m.field.end.x):
+			var p := Vector2(x, y) + Vector2(0.5, 0.5)
+			for k in range(line.size() - 1):
+				var a := f.position + f.size * Vector2(line[k][0], line[k][1])
+				var b := f.position + f.size * Vector2(line[k + 1][0], line[k + 1][1])
+				if Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) < 1.25 and m.surf[idx(x, y)] == SURF_GROUND:
+					m.surf[idx(x, y)] = SURF_PATH
+					m.road.append(Vector2i(x, y))
+
 static func _fill_surf(m: Dictionary, r: Rect2i, s: int):
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
@@ -491,11 +522,15 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 			wild_depth().camp(m, rng)
 			_story_props(m, site, Vector2((m.camp as Rect2i).get_center()) * T)
 		"den":
-			pass
+			m.road = []
+			for l in site.get("roads", []):
+				_road(m, l)
 		"settlement", "gorge", "fortress", "fallen":
 			field_gen().content(m, site, rng)
 		"lair":
 			lair_gen().content(m, rng)
+		"canyon":
+			canyon_gen().content(m, site, rng)
 		"cave":
 			_cave(m, site, rng)
 			wild_depth().cave(m, rng)
@@ -1095,7 +1130,7 @@ static func _free(m: Dictionary, p: Vector2, r: float) -> bool:
 		if Rect2(Vector2(st.r.position) * T, Vector2(st.r.size) * T).grow(r).has_point(p):
 			return false
 	var box := Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0)
-	for s in m.solids:
+	for s in m.solids + m.get("keep_off", []):
 		if s.intersects(box):
 			return false
 	# keep clear of cliff edges and ramps so nothing hangs over a drop

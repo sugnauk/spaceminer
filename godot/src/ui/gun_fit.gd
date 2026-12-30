@@ -17,7 +17,7 @@ const Voxel := preload("res://src/art/voxel.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
 
 ## [label, stat, higher is better, format]
-const ROWS := [["Damage", "dmg", true], ["Range (m)", "range", true], ["Spread, hip", "hip", false], ["Spread, aimed", "sight", false],
+const ROWS := [["Damage", "dmg", true], ["Range (m)", "range", true], ["Spread, hipfire", "hip", false], ["Spread, aimed", "sight", false],
 	["Kick", "kick", false], ["Reload (s)", "reload", false], ["Noise", "quiet", false]]
 
 var g
@@ -62,8 +62,8 @@ static func guns(game) -> Array:
 func numbers(d: Dictionary) -> Dictionary:
 	var s: Dictionary = g.personal.gun_stats(d)
 	var still := {"aim": true, "aim_t0": -99.0}
-	return {"dmg": float(s.dmg) * float(s.get("pellets", 1)), "range": float(s.range) / 10.0, "hip": rad_to_deg(float(s.spread) * GunMods.steady(s, {}, 0.0)),
-		"sight": rad_to_deg(float(s.spread) * GunMods.steady(s, still, 0.0)), "kick": float(s.get("kick", 0.1)) * 100.0, "reload": float(s.reload), "quiet": float(s.get("quiet", 1.0)) * 100.0}
+	return {"dmg": float(s.dmg) * float(s.get("pellets", 1)), "range": float(s.range) / 10.0, "hip": rad_to_deg(GunMods.scatter(s, {}, 0.0)),
+		"sight": rad_to_deg(GunMods.scatter(s, still, 0.0)), "kick": float(s.get("kick", 0.1)) * 100.0, "reload": float(s.reload), "quiet": float(s.get("quiet", 1.0)) * 100.0}
 
 ## What the gun does against the same gun bare; pointing at an attachment:
 ## what it would do with that on, against now.
@@ -279,7 +279,7 @@ func card(m: String, w: float) -> Control:
 	elif n > 0:
 		bt = ui.btn("Fit", func(): _fit(m, "equip"), false, "", 8)
 	elif price_k > 0.0:
-		bt = ui.btn("Buy %s CR" % g.fmt(cost), func():
+		bt = ui.btn("Buy ₢%s" % g.fmt(cost), func():
 			if g.gmods.buy(m, cost):
 				_fit(m, "purchase"), float(g.S.credits) < cost, "Not enough credits" if float(g.S.credits) < cost else "Buy it and fit it", 8)
 	if bt != null:
@@ -434,6 +434,6 @@ class Bench extends CharPanels.Base:
 
 	func rebuild():
 		clear()
-		heading("ATTACHMENTS", "%s CR" % g.fmt(float(g.S.credits)))
+		heading("ATTACHMENTS", "₢%s" % g.fmt(float(g.S.credits)))
 		var vs: Vector2 = g.get_viewport().get_visible_rect().size
 		page.build(box, rebuild, minf(1300.0, vs.x - 32.0) - 50.0, minf(860.0, vs.y - 28.0) - 130.0)

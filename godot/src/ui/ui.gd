@@ -47,7 +47,6 @@ var pilot_lbl: Label
 var law_lbl: Label
 var prison_box: Control
 var prison_lbl: Label
-var prison_btn: Button
 var fence_box: Control
 var fence_btn: Button
 var comp_btn: Button
@@ -341,8 +340,8 @@ func build_guide():
 		var afford := cr >= price
 		var b := btn("Route to " + str(a.shop), func(): g.exchange.route_to(str(a.zone)); close(), g.exchange.can_buy(), "", 8)
 		b.add_theme_color_override("font_color", C_CYAN)
-		grid.add_child(Page.tile(self, Page.cell_w(grid), 150.0, {"title": "%d. %s" % [i + 1, str(a.title)], "tag": g.fmt(price) + " CR", "tag_col": C_GOLD if afford else C_DIM, "sub": str(a.why),
-			"lines": [] if afford else [["Need %s CR more" % g.fmt(price - cr), C_DIM]], "acts": [b]}.merged(Models.advice(g, a))))
+		grid.add_child(Page.tile(self, Page.cell_w(grid), 150.0, {"title": "%d. %s" % [i + 1, str(a.title)], "tag": "₢" + g.fmt(price), "tag_col": C_GOLD if afford else C_DIM, "sub": str(a.why),
+			"lines": [] if afford else [["Need ₢%s more" % g.fmt(price - cr), C_DIM]], "acts": [b]}.merged(Models.advice(g, a))))
 
 func lbl(text: String, size := 8, col := C_TEXT) -> Label:
 	var l := Label.new()
@@ -614,7 +613,7 @@ func tick(dt: float):
 	live_t += dt
 	if live_t > 0.25 and win.visible:
 		live_t = 0.0
-		win_credits.text = g.fmt(float(g.S.credits)) + " CR"
+		win_credits.text = "₢" + g.fmt(float(g.S.credits))
 		for e in live:
 			if is_instance_valid(e[0]):
 				var v = e[1].call()
@@ -747,10 +746,52 @@ func refresh():
 	for c in body.get_children():
 		body.remove_child(c)
 		c.queue_free()
+	late.clear()
+	room = FIRST if tab != built and keep == 0 and not g.smoke else WHOLE
+	built = tab
 	hub.dress(tab)
 	build_page(tab)
+	room = WHOLE
+	_pour()
 	await get_tree().process_frame
 	scroll.scroll_vertical = keep
+
+## Long pages of cards (every ship, every achievement) open with their first
+## screens and get the rest over the next frames: later(box, make) in place of
+## box.add_child(make.call()). Pressing something on the page builds it whole.
+const FIRST := 24
+const WHOLE := 1 << 30
+const POUR_MS := 8.0
+var room := WHOLE                # cards that may still be made at once
+var late: Array = []             # [box, make] still to come, in order
+var built := ""                  # the page that was built last
+var pours := 0
+
+func later(box: Container, make: Callable):
+	if room > 0:
+		room -= 1
+		box.add_child(make.call())
+	else:
+		late.append([box, make])
+
+func _pour():
+	pours += 1
+	var mine := pours
+	var n := 0
+	while not late.is_empty():
+		await get_tree().process_frame
+		if mine != pours:
+			return
+		var until := Time.get_ticks_usec() + int(POUR_MS * 1000.0)
+		while not late.is_empty() and Time.get_ticks_usec() < until:
+			var x: Array = late.pop_front()
+			if is_instance_valid(x[0]):
+				x[0].add_child(x[1].call())
+		n += 1
+		if late.is_empty() or n % 15 == 0:
+			for c in body.get_children():
+				if c is PageStage:
+					c.gather()          # their 3D pictures
 
 ## Fill body with one page. Today's builders first, then the hub's own.
 func build_page(t: String):
@@ -765,15 +806,15 @@ func build_page(t: String):
 ## Pages made of cards with 3D pictures (page_stage.gd). Home, the hangar, the
 ## ship market and the Codex put themselves on one.
 const STAGED := ["upgrades", "fleet", "industry", "market", "factions", "colonies", "goals", "guide", "trade", "career", "achievements",
-	"craft", "insurance", "base", "crew", "people", "outposts"]
+	"craft", "insurance", "base", "crew", "people", "outposts", "c_trade"]
 
 func _build_page(t: String):
 	match t:
 		"upgrades": build_upgrades()
 		"shipyard": build_shipyard()
 		"fleet":
+			load("res://src/ui/win_guards.gd").new(self).build()
 			build_fleet_tab()
-			w_factions.build_warships()
 		"industry": build_industry()
 		"market": build_market()
 		"galaxy", "system": build_galaxy()
@@ -787,6 +828,7 @@ func _build_page(t: String):
 		"trade": g.career_ui.build_trade(body)
 		"career": g.career_ui.build_career(body)
 		"inventory": w_inventory.build(body)
+		"c_trade": preload("res://src/ui/trade_board.gd").build(g, body)
 		_:
 			if t.begins_with("c_"):
 				g.contracts_app.build(body, t)

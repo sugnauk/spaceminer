@@ -12,8 +12,7 @@ extends RefCounted
 const Wonders := preload("res://src/stations/deck_wonders.gd")
 const Players := preload("res://src/broadside/people.gd")
 const Layouts := preload("res://src/stations/station_layouts.gd")
-const Folk := preload("res://src/onfoot/folk.gd")
-const SEAT := Vector2(-33, 3)      # from the games table to whoever plays there
+const Group := preload("res://src/broadside/group.gd")
 const R := 9.0                  # tiles from the middle to the court's edge
 const TILE := 24.0
 const LANE := 2.1               # half the width of a path
@@ -150,7 +149,7 @@ static func _shorter(r: Rect2i, cut: Dictionary) -> Rect2i:
 	return best if best.size.x >= 4 else Rect2i()
 
 static func _in_shop(pl: Dictionary, q: Vector2, more: float) -> bool:
-	return pl.shops.values().any(func(s): return Rect2(s[0], s[1], 8, 5).grow(more).has_point(q))
+	return pl.shops.values().any(func(s): return Rect2(s[0], s[1], s[3] if s.size() > 4 else 8, s[4] if s.size() > 4 else 5).grow(more).has_point(q))
 
 ## The district most of the open ground round c belongs to.
 static func _district(pl: Dictionary, c: Vector2) -> String:
@@ -174,7 +173,7 @@ static func _paths(pl: Dictionary, c: Vector2, tower: Vector2) -> Array:
 		var dock := Vector2(d[0], d[1])
 		var knee := dock - Vector2.from_angle(deg_to_rad(float(d[2]))) * KNEE
 		to.append(Geometry2D.get_closest_point_to_segment(c, tower, knee))
-	var fronts: Array = pl.shops.values().map(func(s): return Vector2(s[0] + 4.0, s[1] + (6.5 if s[2] == "n" else -1.5)))
+	var fronts: Array = pl.shops.values().map(func(s): return Vector2(s[0] + (s[3] if s.size() > 4 else 8) * 0.5, s[1] + ((s[4] if s.size() > 4 else 5) + 1.5 if s[2] == "n" else -1.5)))
 	fronts.sort_custom(func(a, b): return a.distance_to(c) < b.distance_to(c))
 	to.append_array(fronts)
 	var out: Array = []
@@ -232,7 +231,7 @@ static func walk(room_, gr, place: String):
 	var same := on.keys().filter(func(t): return open.call(t.x, t.y) and gr.model(t.x, t.y) == "vx_int_dp_isle").size()
 	var stone := "vx_int_floor_walk" if same * 2 > on.size() else "vx_int_dp_isle"
 	if room_.kit == "hive":
-		stone = "vx_int_floor_walk_clan"
+		stone = "vx_int_floor_shop"      # hive_look.gd FLOORS
 	for t in on:
 		if open.call(t.x, t.y):
 			gr.tile[t.y * gr.w + t.x] = stone
@@ -244,6 +243,7 @@ var c := Vector2.INF
 
 var cards_at := Vector2.INF      # the Broadside table
 var host := ""                   # who plays at it
+var group: Group                 # the people round it (card_corners.gd draws them all)
 
 func _init(r):
 	room = r
@@ -260,13 +260,13 @@ func lay(gr, foot: Rect2):
 		return
 	var half: Vector2 = foot.size * 0.5 / room.T + Vector2(1.0, 1.0)
 	var mid: Vector2 = c + foot.get_center() / room.T
-	var stone := "vx_int_floor_walk_clan" if room.kit == "hive" else "vx_int_dp_isle"
+	var stone := "vx_int_floor_walk" if room.kit == "hive" else "vx_int_dp_isle"
 	for y in range(gr.h):
 		for x in range(gr.w):
 			var q := Vector2(x + 0.5, y + 0.5)
 			if q.distance_to(c) > FAR or gr.at(x, y) != gr.FLOOR or gr.za[y * gr.w + x] != 0.0 or not (room.ch(x, y) in ["=", "-", "O"]):
 				continue
-			var kind: String = "Tower hall" if room.ch(x, y) == "O" else "street"
+			var kind: String = gr.place(x, y)
 			var off := ((q - mid) / half).length()
 			if off < 1.08:
 				gr.put(x, y, room.WALK_Z, "vx_int_dp_isle", kind)
@@ -284,8 +284,8 @@ func furnish():
 	for k in range(16):
 		var d := Vector2.from_angle((k + 0.5) * TAU / 16.0)
 		var q: Vector2 = c + d * (R - 1.1)
-		var open := false
-		for u in [1.6, 3.0]:             # a way in, or the street going by
+		var open: bool = room.plan.has("line") and k % 4 in [0, 3]      # on a station with a tube there is floor all round: seats in the corners
+		for u in [] if room.plan.has("line") else [1.6, 3.0]:             # a way in, or the street going by
 			var o: Vector2 = c + d * (R + u)
 			open = open or room.ch(floori(o.x), floori(o.y)) in ["=", "-", "O", "+"]
 		var p: Vector2 = room.at(0, q.x, q.y)
@@ -296,8 +296,8 @@ func furnish():
 		if n % 2 == 0:
 			room.lamp(p + Vector2(0, 14))
 
-## A games table by the walk, and whoever plays Broadside here beside it
-## (broadside/people.gd host()). You step up to it from the south.
+## A games table by the walk, with whoever plays Broadside here
+## (broadside/people.gd host()) and some company. You step up to it from the south.
 func _card_table():
 	var who := Players.host(str(room.g.db.systems[room.g.db.system_of(int(room.opts.get("wi", room.g.S.current)))].key))
 	if who == "":
@@ -307,28 +307,18 @@ func _card_table():
 		var d := Vector2.from_angle((order[i % 16] + 0.5) * TAU / 16.0)
 		var q: Vector2 = c + d * (R - [2.7, 3.6, 1.8, 0.9][i / 16])
 		var p: Vector2 = room.at(0, q.x, q.y)
-		if room.on_track(p) or [Vector2.ZERO, Vector2(-22, 0), Vector2(22, 0), Vector2(0, -20), Vector2(0, 26), Vector2(0, 40)].any(func(o): return room.blocked(p + o, 9.0)):
+		if not Group.fits(room, p):
 			continue
 		cards_at = p
 		host = who
-		room.add_prop("vx_decor_cards", p, 0, 0.0, Vector2(44, 18))
-		room.lamp(p + Vector2(0, -10))
-		room.glow(p, 70.0, Color(1.0, 0.72, 0.36, 0.2))
-		room.solids.append(Rect2(p + SEAT - Vector2(7, 5), Vector2(14, 10)))
-		room.doorways.append(Rect2(p - Vector2(56, 40), Vector2(112, 130)))     # nothing else goes there
+		group = Group.new(room, p, host, _guest())
 		return
 
-## Whoever plays there takes their place, once the shops' own people have theirs
-## (day_shift.gd counts only those).
-func sit():
-	if cards_at == Vector2.INF:
-		return
-	var at := cards_at + SEAT
-	room.keepers.append({"p": at, "zone": -1, "fl": 0, "room": Rect2(cards_at - Vector2(60, 40), Vector2(120, 110)), "face": 0.25, "state": "idle", "st": 0.0, "inside": false,
-		"z": room.floor_z(at), "folk": Folk.make(str(Players.who(host).folk), 7 + host.hash() % 50)})
+## Station days go by in twos: then somebody else plays there.
+func day() -> int:
+	return floori(float(room.g.S.get("play_time", 0.0)) / 2880.0)
 
-## The table as a thing to use, if you stand at it (station_deck.gd near).
-func table_near(p: Vector2):
-	if cards_at == Vector2.INF or p.distance_to(cards_at + Vector2(0, 14)) > 34.0:
-		return null
-	return {"kind": "tram", "p": cards_at, "cards": true, "title": "BROADSIDE", "what": "Play cards against %s" % Players.who(host).name}
+## Who plays the host until you sit down: one of the others you meet at a table.
+func _guest() -> String:
+	var l: Array = Players.LIST.keys().filter(func(k): return k != host)
+	return str(l[posmod(hash([host, day()]), l.size())])

@@ -1,0 +1,16 @@
+{
+ "name": "vx_dp_dead_duct",
+ "voxel": 1.5,
+ "w": 204,
+ "h": 30,
+ "pad": 1,
+ "depth": 3,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  0.0,
+  0.0,
+  2.0
+ ]
+}

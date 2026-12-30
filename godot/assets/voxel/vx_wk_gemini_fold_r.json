@@ -8,5 +8,6 @@
  "name": "vx_wk_gemini_fold_r",
  "w": 46,
  "h": 24,
- "depth": 12
+ "depth": 12,
+ "belly": true
 }

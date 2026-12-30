@@ -507,9 +507,9 @@ func draw(d, o: Dictionary, col: Color, k: float):
 		return
 	if o.get("full", false):
 		var u := clampf(float(o.get("unload", 0.0)) / HOME_T, 0.0, 1.0)
-		d.ci.draw_arc(o.home, HOME_R, 0, TAU, 64, Color(gold, 0.5), 1.5 * k)
+		g.jrings.ring(o.home, HOME_R, Color(gold, 0.5), true)
 		if u > 0.0:
-			d.ci.draw_arc(o.home, HOME_R, -PI / 2, -PI / 2 + TAU * u, 64, gold, 3.5 * k)
+			g.jrings.fill(o.home, HOME_R, u, gold)
 		d.label((o.home as Vector2) + Vector2(0, -HOME_R - 10.0 * k), "HOLD HERE, OR DOCK", gold, 11)
 		return
 	for i in range(o.get("spots", []).size()):
@@ -519,21 +519,21 @@ func draw(d, o: Dictionary, col: Color, k: float):
 		match str(o.kind):
 			"fguests":
 				var u := float(sp.t) / BOARD_T
-				d.ci.draw_arc(sp.p, BOARD_R, 0, TAU, 48, Color(col, 0.5), 1.5 * k)
+				g.jrings.ring(sp.p, BOARD_R, Color(col, 0.5))
 				if u > 0.0:
-					d.ci.draw_arc(sp.p, BOARD_R, -PI / 2, -PI / 2 + TAU * clampf(u, 0.0, 1.0), 48, gold, 3.5 * k)
+					g.jrings.fill(sp.p, BOARD_R, clampf(u, 0.0, 1.0), gold)
 				d.label((sp.p as Vector2) + Vector2(0, -BOARD_R - 10.0 * k), "RAIDERS TOO CLOSE" if o.get("jam", false) else ("CLIMBING ACROSS" if u > 0.0 else "COME ALONGSIDE"), gold, 11)
 			"ffetch":
 				var fast: bool = (g.S.velocity as Vector2).length() > CATCH_V
-				d.ci.draw_arc(sp.p, CATCH_R, 0, TAU, 32, Color(HARD if fast and me.distance_to(sp.p) < 260.0 else gold, 0.6), 1.5 * k)
+				g.jrings.ring(sp.p, CATCH_R, Color(HARD if fast and me.distance_to(sp.p) < 260.0 else gold, 0.6))
 				if fast and me.distance_to(sp.p) < 260.0:
 					d.label((sp.p as Vector2) + Vector2(0, -CATCH_R - 10.0 * k), "TOO FAST", HARD, 11)
 			"flights":
 				if i == int(o.at):
-					d.ci.draw_arc(sp.p, MARK_R, 0, TAU, 48, Color(gold, 0.8), 2.0 * k)
+					g.jrings.ring(sp.p, MARK_R, Color(gold, 0.8))
 					if i > 0:
-						d.ci.draw_arc(sp.p, MARK_R + 7.0 * k, -PI / 2, -PI / 2 + TAU * clampf(float(o.wait) / MARK_T[clampi(int(o.tier), 0, 4)], 0.0, 1.0), 48, gold, 3.0 * k)
+						g.jrings.fill(sp.p, MARK_R, clampf(float(o.wait) / MARK_T[clampi(int(o.tier), 0, 4)], 0.0, 1.0), gold)
 					d.label((sp.p as Vector2) + Vector2(0, -MARK_R - 14.0 * k), "%d OF %d" % [i + 1, int(o.n)], gold, 11)
 				elif i == int(o.at) + 1:
-					d.ci.draw_arc(sp.p, MARK_R, 0, TAU, 48, Color(gold, 0.25), 1.5 * k)
-					d.ci.draw_dashed_line(o.spots[i - 1].p, sp.p, Color(gold, 0.22), 1.5 * k, 14.0 * k)
+					g.jrings.ring(sp.p, MARK_R, Color(gold, 0.25))
+					g.jrings.line(o.spots[i - 1].p, sp.p, Color(gold, 0.15))

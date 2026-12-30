@@ -2,10 +2,45 @@
  "name": "vx_ld_torch",
  "voxel": 1.5,
  "w": 58,
- "h": 42,
+ "h": 56,
  "pad": 1,
- "depth": 62,
+ "depth": 23,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_ld_torch",
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_ld_torch_c1",
+   -1.875,
+   -1.5,
+   15.0,
+   0.0005
+  ],
+  [
+   "vx_ld_torch_c2",
+   -11.625,
+   -1.125,
+   36.0,
+   0.001
+  ],
+  [
+   "vx_ld_torch_c3",
+   19.5,
+   0.75,
+   41.25,
+   0.0015
+  ]
+ ],
+ "whole": [
+  104,
+  56
+ ]
 }

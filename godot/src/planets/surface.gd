@@ -7,7 +7,7 @@ extends "res://src/stations/derelict.gd"
 ## walk back aboard and take off.
 ##
 ## Built on the derelict scene (src/stations/derelict.gd): it inherits the
-## whole on-foot shooter (movement, roll, guns, cover, enemy AI, hired crew,
+## whole on-foot shooter (movement, roll, guns, cover, enemy AI, your crew,
 ## loot crates, the Suit HUD) and swaps the generated station for terraced
 ## ground: terraces you can't walk or see over except by ramps, props that
 ## stand on the ground at its height, a sky behind the back ridge, and the
@@ -30,16 +30,25 @@ const Carriage := preload("res://src/stations/carriage.gd")
 const WildDepth := preload("res://src/planets/wild_depth.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
 const Flora := preload("res://src/planets/flora.gd")
+const Meadow := preload("res://src/planets/meadow.gd")
+const DenFloor := preload("res://src/planets/giants/den_floor.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
 const AdGiants := preload("res://src/art/ad_giants.gd")
 const Wonders := preload("res://src/art/wonders.gd")
 const SmallFinds := preload("res://src/art/small_finds.gd")
+const Spots := preload("res://src/arcade/spots.gd")
+const Discs := preload("res://src/core/discs.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
-	"walk": preload("res://src/planets/giants/hill_walk.gd")}      # a story's own (hunt.scene)
+	"walk": preload("res://src/planets/giants/hill_walk.gd"), "stand": preload("res://src/planets/giants/old_stand.gd"), "den": preload("res://src/planets/giants/den_home.gd")}      # a story's own, or a home's (hunt.scene)
+const Canyon := preload("res://src/planets/canyon.gd")
+const Kettle := preload("res://src/planets/kettle.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
+const Daylight := preload("res://src/planets/daylight.gd")
+const Tracks := preload("res://src/planets/tracks.gd")
 const Survey := preload("res://src/planets/survey.gd")
 const Lively := preload("res://src/art/lively.gd")
+const RoomMoves := preload("res://src/stations/room_moves.gd")
 const Liquid := preload("res://src/art/liquid.gd")
 const Terrain := preload("res://src/planets/terrain.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
@@ -48,7 +57,9 @@ const SKY_SHADER := preload("res://shaders/surface_sky.gdshader")
 const CityShop := preload("res://src/planets/city_shop.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
+const StreetDealer := preload("res://src/planets/street_dealer.gd")
 const CityCompany := preload("res://src/planets/city_company.gd")
+const Roster := preload("res://src/stations/roster.gd")
 const Regulars := preload("res://src/stations/regulars.gd")
 const CityAdverts := preload("res://src/planets/city_adverts.gd")
 const ShopSigns := preload("res://src/stations/shop_signs.gd")
@@ -64,6 +75,7 @@ const FactionStyle := preload("res://src/factions/faction_style.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const Parts := preload("res://src/art/ship_parts.gd")
 const StreetJobs := preload("res://src/planets/street_jobs.gd")
+const FieldLife := preload("res://src/planets/field_life.gd")
 const FieldJobs := preload("res://src/planets/field_jobs.gd")
 var way_k := 1.0                 # your ship's ramp or stairs: 1 down (you have just come out), 0 away
 var pfly = null                  # v0.181 the flown final approach or lift-off here (pad_fly.gd)
@@ -103,6 +115,9 @@ var ridge_y := 0.0               # world y of the ridge line drawn against the s
 var started := false
 var calm := false                # dev: --surface-calm holds everyone still for review shots
 var modal = null                 # an open shop counter (city_shop.gd), v0.48
+var gaze = null                  # what the camera looks at in your place, at a shooting gallery (a Vector2)
+var gaze_see := 0.0              # and how much of the world it sees then, top to bottom
+var gaze_k := 0.0
 var showcase: Array = []         # capital showroom displays: [{p, model, k}]
 var stands: Array = []           # v0.85: street display stands: [{p, zone, n, item, info, t}]
 var stand_items                  # shop_items.gd for the stands (a city counter's stock)
@@ -121,24 +136,43 @@ var traffic: Array = []           # v0.94 city spaceport: ships landing, parked,
 var depth = null                  # cast shadows and what moves: city streets (city_depth.gd), every other site (wild_depth.gd)
 var flora = null                  # what grows here (flora.gd)
 var duel_zoom := 1.0
+var meadow = null                 # a field of flowers in the wind (meadow.gd)
+var canyon = null                 # the drop beside the ground, and all that is in it (canyon.gd)
+var kettle = null                 # who waits beside the Kettle, and its lookout (kettle.gd)
+var den_floor = null              # the ground of a giant's own place (giants/den_floor.gd)
 var giant = null                  # a giant beast's hunt (giants/giant_hunt.gd)
 var survey = null                 # a field survey's marks (survey.gd)
 var water = null                  # rivers, streams and puddles: what they mirror, who wades in them (art/liquid.gd)
 const Flagship := preload("res://src/planets/flagship.gd")
 var store = null                  # the walk-in flagship stores of an outpost (flagship.gd)
+var shopkeep                      # what the shopkeepers do (stations/shopkeep.gd)
 var keepers: Array = []           # v0.94 shopkeepers behind the city counters
 var street = null                 # a job in a city's streets: tail, chase, witness (street_jobs.gd)
+var pets = null                   # the animals people keep (town_pets.gd)
+var fun = null                    # music, cards, painters and a city's children (street_play.gd)
 var mingle = null                 # who stops to talk (city_company.gd)
+var roster = null                 # who works here, by name (stations/roster.gd)
 var regulars = null               # those who are always here and know you (stations/regulars.gd)
+var moves := RoomMoves.new()      # machines, stalls and dishes that move
+var dealer = null                 # who buys drugs in a back street (street_dealer.gd)
 var day = null                    # a city's hours: shops, shifts, who sleeps (city_day.gd)
+var outpost_day := false          # ... an outpost's (town_day.gd)
+var hours = null                  # wild country: the light of the hour (daylight.gd)
+var tracks = null                 # prints in the ground (tracks.gd)
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
 var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
 var xfil := {}                    # ... the way out: their reaction force, your engines spooling
+
+## Only a street is; open ground gives dust.
+func hard_floor() -> bool:
+	return street != null
 
 func setup(game, o := {}):
 	g = game
 	opts = o
 	site = g.sites.site(str(o.get("site_key", "greenfall")))
+	if o.has("site"):
+		site = o.site             # ground no map shows: the ice round Gravelock (prison_run.gd)
 	if site.is_empty():
 		site = g.sites.all()[0]
 	var gsite := site
@@ -149,11 +183,16 @@ func setup(game, o := {}):
 			gsite.district = district_for(o)
 	# a ground contract for this site, or the site's own trouble
 	var act: Dictionary = g.ground.active() if g.get("ground") != null else {}
-	if str(act.get("site_key", "")) == str(site.key):
+	if o.has("run"):
+		contract = o.run
+		mission = contract
+	elif str(act.get("site_key", "")) == str(site.key):
 		contract = act
 		mission = act
 	else:
-		var wild: Dictionary = g.bhunts.stray_for(site)      # a giant with no contract on it
+		var wild: Dictionary = g.haunts.visit(site)          # a boss lives here (haunts.gd)
+		if wild.is_empty():
+			wild = g.bhunts.stray_for(site)      # a giant with no contract on it
 		if not wild.is_empty():
 			contract = wild
 			mission = wild
@@ -161,6 +200,13 @@ func setup(game, o := {}):
 		gsite = site.duplicate()
 		gsite.kind = "den"
 		gsite.beast = str(contract.hunt.get("kind", ""))
+		gsite.den_of = DenFloor.place_of(contract.hunt)
+		if str(contract.hunt.get("scene", "")) == "stand":
+			gsite.clear = HuntScenes.stand.clear(contract.hunt)
+			gsite.yard = HuntScenes.stand.YARD
+		elif str(contract.hunt.get("scene", "")) == "den" and gsite.den_of == "":
+			gsite.clear = HuntScenes.den.clear(contract.hunt)
+			gsite.roads = HuntScenes.den.roads(contract.hunt)
 	if FieldJobs.wants(self):
 		gsite = FieldJobs.ground_for(self)      # a settlement or a gorge road, for this contract alone
 		site = site.duplicate()
@@ -169,6 +215,14 @@ func setup(game, o := {}):
 		gsite = site.duplicate()
 		gsite.kind = "lair"
 		gsite.lair = str(contract.named)
+	elif site.has("lair"):                     # ... who lives here, and is dead (haunts.gd)
+		gsite = site.duplicate()
+		gsite.kind = "lair"
+		gsite.after = true
+	if site.has("canyon"):
+		gsite = site.duplicate()
+		gsite.kind = "canyon"                  # a place with ground of its own (canyon_gen.gd)
+		gsite.after = g.haunts.beaten(str(site.get("home", "")))
 	map = Gen.generate(Gen.wild_plans().as_left(gsite, g.get("story")))
 	map.seed = int(site.seed)
 	nofire = str(site.get("law", "")) == "nofire"
@@ -176,10 +230,12 @@ func setup(game, o := {}):
 		var tier := 1 + mini(3, g.pay.rank() / 2)
 		mission = {"type": "none", "foe": str(site.get("foe", "")) if str(site.get("foe", "")) != "" else "bandit", "tier": tier, "seed": int(site.seed),
 			"illegal": false, "name": str(site.name), "site": str(site.name), "wi": g.sites.planet_of(site), "reward": 0}
+		if gsite.get("after", false) and site.has("lair"):
+			mission.after_of = str(site.lair)
 	foe = g.ground.FOES.get(str(mission.foe), g.ground.FOES.bandit)
 	rng.seed = int(site.seed) ^ int(mission.get("seed", 0))
 	look = site_look()
-	if not contract.is_empty():
+	if not contract.is_empty() and not o.has("run"):
 		mission_look(look)
 		if NightOps.is_night(self):
 			NightOps.look(self, look)       # a night job: moonlight (missions play item 7)
@@ -225,6 +281,8 @@ func setup(game, o := {}):
 	vox.draw_fn = draw_room
 	vox.material.set_shader_parameter("palette", Biomes.palette(map.land))
 	terrain.plants = vox
+	if map.has("lair"):               # who fights there is lit as the place is; the land round it stays dark
+		look = Gen.lair_gen().lit(look, str(map.lair))
 	vox.material.set_shader_parameter("sun_dir", look.sun_dir)
 	vox.material.set_shader_parameter("sun_col", look.sun_col)
 	vox.material.set_shader_parameter("sun_power", float(look.sun_power))
@@ -250,16 +308,31 @@ func setup(game, o := {}):
 	generate()
 	if bool(map.get("whole", false)):
 		_file_props()
+	if str(map.get("den_of", "")) != "":
+		den_floor = DenFloor.new(self, low)
 	flora.build()
+	if map.has("meadow"):
+		meadow = Meadow.new(self, low)
 	water = Liquid.new(self)
 	terrain.liquid = water.mat
+	if str(map.kind) != "city" and not giant_job():
+		tracks = Tracks.new(self)
+		world.add_child(tracks)
+		world.move_child(tracks, shade.get_index())
 	fauna = Wildlife.new(self)
 	if giant_job():
 		giant = HuntScenes.get(str(contract.hunt.get("scene", "")), GiantHunt).new(self, low)
 	if str(contract.get("type", "")) == "survey":
 		survey = Survey.new(self)
-	vox.view_tan = tan(deg_to_rad(VIEW_DEG))
+	vox.view_tan = tan(deg_to_rad(view_deg))
+	if map.has("canyon"):
+		canyon = Canyon.new(self)
+		low.add_child(canyon)
+		if str(map.canyon) == "kettle":
+			kettle = Kettle.new(self, low)
 	duel.setup()
+	if site.has("lair"):
+		home_folk = HomeFolk.new(self, str(site.lair) + (":after" if mission.has("after_of") else ""))
 	if store != null:
 		store.setup()
 	if depth != null:
@@ -270,6 +343,7 @@ func setup(game, o := {}):
 		street = FieldJobs.new(self)
 	Dropships.setup(self)
 	NightOps.setup(self)
+	doorways.hang(map.get("yards", []).map(func(y): return y.door))
 	SiteOffer.setup(self)
 	g.casting.hand_kit(mission)
 	SiteRun.setup(self)
@@ -284,10 +358,16 @@ func setup(game, o := {}):
 			terrain.lamps.append([l, 30.0, float(look.get("lamp_r", 110.0)), look.lamp, float(look.lamp_k)])
 		for l in look.get("fires", []):
 			terrain.lamps.append([l, 20.0, 230.0, Color(1.0, 0.42, 0.12), 1.8])
+		if str(map.kind) == "outpost" and contract.is_empty() and giant == null and street == null and bool(site.get("shops", false)) and g.get("routines") != null:
+			outpost_day = true
+	if life == null:
+		life = FieldLife.make(self)      # what they do until you turn up
 	if contract.is_empty() and giant == null and street == null:
 		_small_finds()
 	floor_layer = terrain           # the parent's bake hook is ours now
 	world.add_child(vox)
+	if meadow != null:
+		world.add_child(meadow.over)
 	fx_node = Node2D.new()
 	fx_node.draw.connect(draw_fx)
 	world.add_child(fx_node)
@@ -296,6 +376,10 @@ func setup(game, o := {}):
 	shock_node.draw.connect(draw_shocks)
 	world.add_child(shock_node)
 	_weather_setup()
+	if outpost_day:
+		day = load("res://src/planets/town_day.gd").new(self)
+	elif Daylight.fits(self):
+		hours = Daylight.new(self)
 	_spawn_mech()
 	hud = Control.new()
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -304,10 +388,17 @@ func setup(game, o := {}):
 	if map.has("keepers"):
 		talk = CrowdTalk.new(g, g.db.system_of(int(g.S.current)), func(p): return world.position + (p - Vector2(0, (ground_lift(p) + 34.0) * vox.view_tan)) * world.scale)
 		add_child(talk)
+		if street == null and contract.is_empty() and str(site.get("faction", "")) != "vharr":
+			roster = Roster.new(self, talk, func(n): return visible_at(n.p, 0.0) and not _behind(n.p))
 	if street == null and contract.is_empty() and not npcs.is_empty() and str(site.get("faction", "")) != "vharr":
-		if day != null:
+		if day != null and not outpost_day:
 			_regulars()
 		mingle = CityCompany.new(self)
+		if contract.is_empty() and giant == null and (outpost_day or str(map.kind) == "city"):
+			pets = load("res://src/planets/town_pets.gd").new(self)
+			fun = load("res://src/planets/street_play.gd").new(self)
+	if StreetDealer.here(self):
+		dealer = StreetDealer.new(self)
 	add_child(hud)
 	suit = SuitHud.new(g)
 	hud.add_child(suit)
@@ -350,6 +441,23 @@ func _small_finds():
 	small = SmallFinds.seat(g, str(site.get("key", "")), map.lamps, free, str(site.get("faction", "")) == "vharr")
 	for a in small:
 		solids.append(SmallFinds.solid(a))
+	record = g.discs.seat(str(site.get("key", "")), map.lamps, free, small)
+	if not record.is_empty():
+		solids.append(Discs.solid(record))
+	if Spots.AT.has(str(site.get("key", ""))):
+		games = Spots.new(g, str(site.key))
+		games.level = ground_lift
+		games.wet = water.at
+		games.dry = func(p: Vector2) -> bool: return not water.at(p) and (str(map.kind) == "city" or int(map.surf[Gen.idx(Gen.tile_of(p).x, Gen.tile_of(p).y)]) == Gen.SURF_GROUND)      # nor across a road
+		games.clear = func(r: Rect2) -> bool: return not map.get("flora", []).any(func(e): return r.has_point(e[1]) and Flora.kind_of(Flora.TREES, e[0]) != null)
+		var by: Array = map.lamps.duplicate()
+		var r := RandomNumberGenerator.new()
+		r.seed = hash(games.place)
+		var c: Vector2 = by[r.randi() % by.size()]
+		by.sort_custom(func(a, b): return a.distance_squared_to(c) < b.distance_squared_to(c))
+		var out := func(p: Vector2, r: float) -> bool:      # in the street, not in a shop or among the ships for sale
+			return free.call(p, r) and not map.kiosks.any(func(k): return k.has("room") and (k.room as Rect2).grow(T).has_point(p))
+		solids.append_array(games.seat(by, out))
 
 ## Your ship's ramp or stairs on the pad (art/gangway.gd): down while you are
 ## near, away as you walk off, and up before she lifts.
@@ -407,6 +515,8 @@ const TRAFFIC_Z := 560.0          # height a ship comes down from (wu)
 func _traffic_setup():
 	traffic = []
 	keepers = (map.get("keepers", []) as Array).duplicate()
+	if not keepers.is_empty() or store != null:
+		shopkeep = preload("res://src/stations/shopkeep.gd").new(self, preload("res://src/factions/faction_style.gd").station_key(g, int(g.db.system_of(int(g.S.current)))))
 	if str(map.get("kind", "")) != "city" or (map.pads as Array).is_empty():
 		return
 	var small: Array = []
@@ -527,13 +637,13 @@ func _ride(to: String):
 		# one city: the train carries you along its line, no loading
 		var a: Vector2 = map.stops[CityForm.area_at(map, player.p).d]
 		var b: Vector2 = map.stops[to]
-		ride = {"from": a, "to": b, "at": str(CityForm.area_at(map, player.p).d), "d": to, "t": 0.0, "dur": clampf(a.distance_to(b) / RIDE_SPEED, 3.0, 8.0)}
+		ride = {"from": a, "to": b, "at": str(CityForm.area_at(map, player.p).d), "d": to, "t": 0.0, "dur": ride_time(a, b)}
 		near = null
 		if g.smoke or bool(g.settings.get("motion", false)):
 			_ride_end(_free_spot(b))
 		else:
 			_train(ride.at).board(player.p, func(): g.audio.play("launch", Vector2.ZERO))
-			g.notify("Mag-train to the %s" % str(CityGen.NAMES.get(to, "")), Color("#7fe0ff"))
+			g.notify("Mag-train to the %s" % CityGen.name_of(map, to), Color("#7fe0ff"))
 		return
 	var o := opts.duplicate()
 	o.district = to
@@ -550,11 +660,22 @@ func _ride(to: String):
 ## (stations/carriage.gd), the camera follows it down the line, and you walk off
 ## at the other end. Use or Esc hurries it.
 const RIDE_SPEED := 1000.0        # world units a second
+const RIDE_LONG := 640.0          # to the next stop of a wide city, so that you see what you pass
+const RIDE_GATHER := 2.0          # seconds of speeding up and slowing down there
 const TRAIN_Y := 10.4 * 24.0      # the line, where the map has no `train_y` of its own
 var giants: Array = []            # the giant adverts here (art/ad_giants.gd)
 var cam_rate := 6.0               # how fast the camera catches up (faster aboard)
 var ride := {}                    # {from, to, at (district you got on in), d (and off), t, dur}
 var trains := {}                  # district -> the middle car of the train at its platform
+
+## How long the train takes from stop a to stop b. In a wide city (more than
+## three stops) it is a real journey; past the next stop it runs express.
+func ride_time(a: Vector2, b: Vector2) -> float:
+	var far := a.distance_to(b)
+	if map.stops.size() <= 3:
+		return clampf(far / RIDE_SPEED, 3.0, 8.0)
+	var next: bool = not map.stops.values().any(func(s): return s.x > minf(a.x, b.x) + 1.0 and s.x < maxf(a.x, b.x) - 1.0)
+	return far / (RIDE_LONG if next else RIDE_SPEED) + RIDE_GATHER
 
 func _train(at: String) -> Carriage:
 	if not trains.has(at):
@@ -683,6 +804,9 @@ func _city_look() -> Dictionary:
 ## a bunker raid at night under cold floodlights, a cave in grey overcast
 ## gloom with lanterns at the mouth, a crash under a smoky red sky with the
 ## wreck still burning. Airless worlds keep their black sky.
+## First light, over whatever a mission's place looks like (contract key `dawn`).
+const DAWN := {"sun_dir": Vector3(0.82, 0.24, 0.5), "sun_col": Color(1.0, 0.78, 0.66), "sun_power": 0.56, "amb_col": Color(0.15, 0.18, 0.27), "fill_col": Color(0.28, 0.32, 0.43),
+	"rim_col": Color(1.0, 0.74, 0.6), "zenith": Color(0.24, 0.32, 0.52), "haze": Color(0.95, 0.72, 0.62), "ranges": Color(0.34, 0.35, 0.47), "fog": Color(0.72, 0.68, 0.72, 0.6)}
 const MISSION_LOOKS := {
 	# a base on a plateau at dusk: the sun behind the cliff, their lamps already lit
 	"fortress": {"sun_dir": Vector3(-0.78, 0.3, 0.55), "sun_col": Color(1.0, 0.66, 0.44), "sun_power": 0.72, "amb_col": Color(0.17, 0.17, 0.25),
@@ -720,6 +844,10 @@ const MISSION_LOOKS := {
 	"den_wood": {"sun_dir": Vector3(-0.66, 0.34, 0.67), "sun_col": Color(1.0, 0.88, 0.62), "sun_power": 0.86, "amb_col": Color(0.17, 0.22, 0.20),
 		"fill_col": Color(0.26, 0.34, 0.30), "rim_col": Color(1.0, 0.86, 0.5), "zenith": Color(0.12, 0.22, 0.24), "haze": Color(0.62, 0.72, 0.5),
 		"ranges": Color(0.16, 0.26, 0.2), "fog": Color(0.55, 0.68, 0.48, 0.5), "lamp": Color(1.0, 0.68, 0.34), "lamp_k": 0.95, "lamp_r": 150.0},
+	# ... and the giant stag's: the last blue of the evening, so its own light is the brightest thing there
+	"den_meadow": {"sun_dir": Vector3(-0.62, 0.30, 0.72), "sun_col": Color(0.96, 0.88, 1.0), "sun_power": 0.72, "amb_col": Color(0.20, 0.20, 0.29),
+		"fill_col": Color(0.31, 0.29, 0.42), "rim_col": Color(0.74, 0.70, 1.0), "zenith": Color(0.07, 0.07, 0.2), "haze": Color(0.40, 0.33, 0.62),
+		"ranges": Color(0.15, 0.13, 0.28), "fog": Color(0.38, 0.32, 0.62, 0.5), "lamp": Color(1.0, 0.68, 0.40), "lamp_k": 1.0, "lamp_r": 150.0},
 	"camp": {"sun_dir": Vector3(-0.86, 0.12, 0.5), "sun_col": Color(1.0, 0.56, 0.32), "sun_power": 0.55, "amb_col": Color(0.12, 0.1, 0.16),
 		"fill_col": Color(0.25, 0.2, 0.28), "rim_col": Color(1.0, 0.5, 0.25), "zenith": Color(0.16, 0.12, 0.3), "haze": Color(0.95, 0.52, 0.3),
 		"ranges": Color(0.3, 0.2, 0.25), "fog": Color(0.9, 0.5, 0.3, 0.4), "lamp": Color(1.0, 0.55, 0.2), "lamp_k": 1.0, "lamp_r": 170.0},
@@ -741,7 +869,7 @@ const MISSION_LOOKS := {
 const WILD_AIRS := {"meadow": [0.34, 0.25, 0.25], "woodland": [0.2, 0.75, 0.5], "savanna": [0.3, 0.3, 0.4], "marsh": [0.22, 0.55, 0.5],
 	"beach": [0.24, 0.2, 0.0], "jungle": [0.14, 0.95, 0.6], "desert": [0.12, 0.0, 0.3], "oasis": [0.12, 0.35, 0.3], "badlands": [0.26, 0.15, 0.3],
 	"ironwood": [0.28, 0.35, 0.4], "ashland": [0.36, 0.0, 0.6], "emberwood": [0.26, 0.4, 0.7], "fungal": [0.22, 0.6, 0.9], "mire": [0.3, 0.5, 0.7],
-	"snowfield": [0.34, 0.1, 0.35], "taiga": [0.24, 0.6, 0.4], "tundra": [0.36, 0.15, 0.2], "crystal": [0.18, 0.4, 0.7], "glowwild": [0.12, 0.45, 1.0]}
+	"snowfield": [0.34, 0.1, 0.35], "taiga": [0.24, 0.6, 0.4], "tundra": [0.36, 0.15, 0.2], "crystal": [0.18, 0.4, 0.7], "glowwild": [0.12, 0.45, 1.0], "crags": [0.2, 0.2, 0.2]}
 const DRY_CITIES := ["desert", "metallic", "volcanic"]          # it hasn't rained here in years
 func air_mood() -> Dictionary:
 	if map.has("areas"):
@@ -752,6 +880,8 @@ func air_mood() -> Dictionary:
 	var a: Array = WILD_AIRS.get(Biomes.key_of(site), [0.2, 0.2, 0.2])
 	var clear := 1.0 - float(wx.strength)
 	var day := clampf(float(look.sun_power) * 2.2 - 0.6, 0.0, 1.0) * clear
+	if outpost_day or hours != null:                   # no shafts of sun at night
+		day *= clampf(float((self.day if outpost_day else hours).sun), 0.0, 1.0)
 	return {"clouds": float(a[0]) * day, "rays": float(a[1]) * day, "motes": float(a[2]) * clear,
 		"haze_col": (look.haze as Color).lerp(look.sun_col, 0.5), "haze": 0.08 + 0.1 * float(a[1]) * clear}
 
@@ -765,6 +895,8 @@ func mission_look(lk: Dictionary):
 		kind = "den_lava"
 	elif kind == "den" and str(map.get("beast", "")) == "stilt":
 		kind = "den_wood"
+	elif kind == "den" and str(map.get("beast", "")) == "stag":
+		kind = "den_meadow"
 	var ml: Dictionary = MISSION_LOOKS.get(kind, {})
 	if ml.is_empty():
 		return
@@ -788,6 +920,10 @@ func mission_look(lk: Dictionary):
 	elif kind == "camp" and map.has("camp"):
 		fires.append(Vector2(map.camp.get_center()) * T)
 	lk.fires = fires
+	if bool(contract.get("dawn", false)):
+		for k in DAWN:
+			if not (airless and k in ["zenith", "haze", "ranges", "fog"]):
+				lk[k] = DAWN[k]
 
 func _base_look() -> Dictionary:
 	if int(map.biome) == 1:
@@ -828,16 +964,23 @@ func _weather_setup():
 var _dev_storm := -1.0            # dev: --surface-storm 0..1 holds the storm at that strength
 
 const CITY_STORM := 0.15
+const STORM_JOB := 0.8
+const CLIFF_STORM := 0.2
 
 func _weather_step():
 	wx = Weather.state(site, float(g.S.get("play_time", 0.0)))
 	if _dev_storm >= 0.0 and str(wx.kind) != "":
 		wx.strength = _dev_storm
 		wx.phase = "storm" if _dev_storm > 0.0 else "calm"
+	elif str(wx.kind) != "" and bool(contract.get("storm", false)):
+		wx.strength = maxf(float(wx.strength), STORM_JOB)      # this one was always going to be wet
+		wx.phase = "storm"
 	if giant != null and giant.rain() >= 0.0:
 		wx = {"kind": "thunder", "phase": "storm", "strength": giant.rain(), "left": 0.0}
 	if map.has("areas"):
 		wx.strength = float(wx.strength) * CITY_STORM      # the walls and towers of a capital break the storm
+	elif map.has("platform"):
+		wx.strength = float(wx.strength) * CLIFF_STORM     # every wind-up has to be read, storm or not
 	if veil == null:
 		return
 	var s := float(wx.strength)
@@ -860,7 +1003,9 @@ func see_mult() -> float:
 
 ## the mech rides down in your ship's bay (ground_kit.gd).
 func _spawn_mech():
-	mech = null
+	mech = street.vehicle() if street != null else null
+	if mech != null:
+		return
 	if "--surface-mech" in OS.get_cmdline_user_args():
 		# dev: a mech on the ground whatever you fly, for review shots
 		g.sites.kit.rv().owned = true
@@ -942,6 +1087,7 @@ func generate():
 	_place_ship()
 	exit_p = ramp_p
 	player.p = ramp_p + Vector2(18, 10)
+	everyday = Everyday.new(g, self)
 	if (map.pads as Array).is_empty() and map.has("train_p"):
 		player.p = map.train_p
 	elif map.has("stops"):
@@ -1165,13 +1311,18 @@ func use_stand(st: Dictionary):
 	if str(inf.lock) != "" or inf.get("short", false):
 		g.notify(str(inf.lock) if str(inf.lock) != "" else "Not enough credits", Color("#ff8a4a"))
 		g.audio.play("tick", Vector2.ZERO)
+		if shopkeep != null:
+			shopkeep.refused(st.zone, keepers + (store.staff if store != null else []))
 		return
+	var before := float(g.S.credits)
 	if g.sites.capitals.makes.buy(st.item) if CityShop.local(st.item) else stand_items.buy(st.item):
 		if str(st.item.kind) == "hull":
 			_replace_ship()
 		st.t = t
 		g.audio.play("purchase", Vector2.ZERO, -4.0)
 		g.notify("Bought: %s" % str(inf.name), Color("#8fe07a"))
+		if shopkeep != null:
+			shopkeep.sold(st.zone, before - float(g.S.credits), keepers + (store.staff if store != null else []))
 		g.personal.apply_tints(vox)
 		var was: Dictionary = st
 		_stands()
@@ -1378,7 +1529,7 @@ func elev(p: Vector2) -> float:
 	return Gen.elev(map, p)
 
 func ground_lift(p: Vector2) -> float:
-	return Gen.lift_at(map, p) + (giant.rise(p) if giant != null else (street.rise(p) if street != null else 0.0))
+	return Gen.lift_at(map, p) + (den_floor.height(p) if den_floor != null else 0.0) + (giant.rise(p) if giant != null else (street.rise(p) if street != null else 0.0))
 
 ## The site's own ground, whatever a giant beast has made of it.
 func site_lift(p: Vector2) -> float:
@@ -1387,6 +1538,10 @@ func site_lift(p: Vector2) -> float:
 ## A boss's ground gets darker as they do away with the light.
 var dusk_k := 1.0
 var small: Array = []            # small finds (art/small_finds.gd)
+const Everyday := preload("res://src/onfoot/everyday.gd")
+var everyday                     # vending machines, food stalls and seats in the street, or null
+var record := {}                 # one left lying here (core/discs.gd): {key, p}
+var games: Spots                 # old machines and pool tables (arcade/spots.gd), or null
 func _dusk(dt: float):
 	var k: float = duel.b.dusk() if duel.b != null and (duel.box as Rect2).grow(T * 4.0).has_point(player.p) else 1.0
 	if absf(k - dusk_k) < 0.002:
@@ -1443,6 +1598,8 @@ func _move(p: Vector2, step: Vector2, r: float) -> Vector2:
 ## Sight and shots: higher ground in between blocks them (you can shoot
 ## down off a terrace, and up at its edge), so do solid props.
 func los(a: Vector2, b: Vector2) -> bool:
+	if doorways.stops(a, b):
+		return false
 	var top := maxf(elev(a), elev(b)) + SEE_OVER
 	var d := b - a
 	var n := int(d.length() / 8.0) + 1
@@ -1494,7 +1651,7 @@ func _city_los(a: Vector2, d: Vector2, n: int, top: float) -> bool:
 func _process(dt: float):
 	if g == null or not started:
 		return
-	dt = rolls.slow(feel.slow(dt))
+	dt = g.highs.slow(rolls.slow(feel.slow(dt)), self)
 	t += dt
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
@@ -1502,12 +1659,14 @@ func _process(dt: float):
 	if pfly != null:
 		pfly.step(dt)             # aboard and flying in or out: the site holds still
 	busy = busy or (g.get("entrances") != null and g.entrances.on())      # looking out over a new city
-	busy = busy or giant != null and giant.down > 0.0
+	busy = busy or giant != null and giant.grips()
 	if pfly == null and not dead and not leaving and not busy and modal == null and not duel.holds():
 		if not ride.is_empty():
 			_ride_step(dt)
 		elif driving():
 			mech.drive(dt)
+		elif everyday != null and alive() == 0 and everyday.hold(g.controls.move_vector()):
+			pass
 		elif street == null or not street.leaping(dt):
 			step_player(dt)
 	for e in enemies:
@@ -1519,18 +1678,46 @@ func _process(dt: float):
 	step_bullets(dt)
 	step_nades(dt)
 	step_npcs(dt)
+	if shopkeep != null and pfly == null:
+		shopkeep.step(dt, keepers + (store.staff if store != null else []))
+	moves.step_all(dt, player.p, npcs.filter(func(n): return not bool(n.get("moving", false)) and visible_at(n.p, 60.0)).map(func(n): return n.p), g.settings.get("motion", false), g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	if day != null and not calm:
 		day.step(dt)
+	if hours != null:
+		hours.step(dt)
+	if dealer != null and pfly == null:
+		dealer.step(dt)
 	if street != null and pfly == null:
 		street.step(dt)
+	if life is FieldLife and pfly == null:
+		life.step(dt)
 	if talk != null:
 		var hush: bool = leaving or modal != null or pfly != null or driving()
 		talk.step(dt, player.p, npcs, hush or near is Dictionary)
+		if roster != null:
+			roster.step(dt, player.p, hush)
 		if regulars != null:
 			regulars.step(dt, player.p, hush)
 	fauna.step(dt)
+	if pets != null:
+		pets.step(dt)
+	if fun != null:
+		fun.step(dt)
+	if tracks != null:
+		tracks.step(dt)
+	flora.shots()
+	if meadow != null:
+		meadow.step()
+	if den_floor != null:
+		den_floor.step()
 	if giant != null:
 		giant.step(dt)
+	if canyon != null:
+		canyon.step(dt)
+	if kettle != null:
+		kettle.step(dt)
+	if home_folk != null:
+		home_folk.step(dt)
 	if not calm:
 		_traffic_step(dt)
 	step_crew(dt)
@@ -1539,6 +1726,7 @@ func _process(dt: float):
 	sprig.step(dt)
 	feel.step(dt)
 	rolls.step(dt)
+	doorways.step(dt)
 	tactics.step(dt)
 	brood.step(dt)
 	robots.step(dt)
@@ -1561,6 +1749,8 @@ func _process(dt: float):
 	SiteRun.step(self, dt)
 	if not duel.shut_in():
 		SiteTwist.step(self, dt)      # the bonus objective's record (missions play item 1)
+	if everyday != null:
+		everyday.step(dt)
 	update_near()
 	stand_card_update()
 	term_update()
@@ -1568,8 +1758,9 @@ func _process(dt: float):
 	# camera: low and fixed like the stations, clamped to the site; at the
 	# back the sky shows over the ridge
 	var vs := get_viewport_rect().size
-	var sy := cos(deg_to_rad(VIEW_DEG))
-	var vt := tan(deg_to_rad(VIEW_DEG))
+	view_deg = g.cams.foot(self, view_deg, dt)
+	var sy := cos(deg_to_rad(view_deg))
+	var vt := tan(deg_to_rad(view_deg))
 	var focus: Vector2 = player.p - Vector2(0, (GUN_H + ground_lift(player.p)) * vt) + (aim * 70.0 if player.aim else aim * 24.0)
 	if pfly != null:
 		focus = pfly.focus()
@@ -1583,10 +1774,14 @@ func _process(dt: float):
 		focus = ent.city_focus(self, focus)
 	if giant != null and pfly == null:
 		focus = giant.focus(focus)
-	focus = duel.frame(focus)
+	elif canyon != null and pfly == null:
+		focus = canyon.focus(focus)
+	focus = duel.frame(focus) if gaze == null else gaze
 	cam = cam.lerp(focus, minf(1.0, dt * cam_rate)) if dt > 0.0 else focus
 	duel_zoom = move_toward(duel_zoom, duel.wide(), dt * 0.4) if dt > 0.0 else duel.wide()
-	world.scale = Vector2(zoom, zoom * sy) * (pfly.zoom_k() if pfly != null else 1.0) * (ent.city_zoom(self) if ent != null else 1.0) * (giant.zoom() if giant != null else 1.0) * duel_zoom
+	gaze_k = move_toward(gaze_k, 0.0 if gaze == null else 1.0, dt * 2.0)
+	var nearer := lerpf(1.0, vs.y / maxf(1.0, gaze_see * sy) / zoom, smoothstep(0.0, 1.0, gaze_k)) if gaze_k > 0.0 else 1.0
+	world.scale = Vector2(zoom, zoom * sy) * (pfly.zoom_k() if pfly != null else 1.0) * (ent.city_zoom(self) if ent != null else 1.0) * (giant.zoom() if giant != null else canyon.zoom() if canyon != null else 1.0) * duel_zoom * nearer
 	var half := vs / world.scale * 0.5
 	ridge_y = -(Gen.BASE_H + Gen.MAX_LV * Gen.LEVEL_H) * Gen.VOX * vt
 	var x0 := float(Gen.EDGE) * T + half.x
@@ -1604,9 +1799,11 @@ func _process(dt: float):
 	sm.set_shader_parameter("t", t)
 	vox.view_tan = vt
 	# a crown between you and the camera thins out
-	vox.xray_k = FootZoom.xray(vox.xray_k, flora.hiding, dt)
+	vox.xray_k = FootZoom.xray(vox.xray_k, flora.hiding or giant != null and giant.hides(player.p), dt)
 	vox.xray_p = player.p - Vector2(0, ground_lift(player.p) * vt)
 	_weather_step()
+	if den_floor != null:
+		den_floor.place_it(vt, dt, vox.lights)
 	if giant != null:
 		giant.place_sand(vt)
 	water.step(dt)
@@ -1666,7 +1863,7 @@ func step_npcs(dt: float):
 			if n.has("zone"):
 				var zr: Rect2 = n.zone
 				n.to = zr.position + Vector2(rng.randf() * zr.size.x, rng.randf() * zr.size.y)
-			if blocked(n.to, 6.0):
+			if blocked(n.to, 6.0) or fun != null and fun.taken(n.to):
 				n.to = n.p
 			n.wait = rng.randf_range(4.0, 9.0)
 		var d: Vector2 = n.to - n.p
@@ -1725,6 +1922,11 @@ func wild_melee(r := float(MELEE.r), arc := float(MELEE.arc), dmg := float(MELEE
 	return super(r, arc, dmg)
 
 func wild_blast(p: Vector2, r: float, dmg: float):
+	if meadow != null:
+		meadow.struck(p, r)
+	if den_floor != null:
+		den_floor.struck(p, r)
+	flora.struck(p, r)
 	if giant != null:
 		giant.blast(p, r, dmg)
 	super(p, r, dmg)
@@ -1747,11 +1949,27 @@ func chase(e: Dictionary, to: Vector2, sp: float, dt: float, see := false):
 func pace_mult() -> float:
 	return super() * (street.pace() if street != null else 1.0)
 
+## What stands inside a hull (crashed_ship.gd draws it, props doesn't hold it), as props has things: for vault.gd.
+var _within = null
+func within() -> Array:
+	if _within == null:
+		_within = map.get("fallen", {}).get("inside", []).map(func(q): return [q[0], q[1], q[2], 1.0, 0, Vector2.ZERO])
+	return _within
+
+## The ways round a wild site without a contract, once somebody needs them.
+var yard_nav
+
 ## A street job's people know the whole city's streets (street_nav.gd).
 func path_to(a: Vector2, b: Vector2) -> Array:
-	if street == null:
-		return super(a, b)
-	var r: Array = street.nav.route(a, b)
+	var nav = street.nav if street != null else (life.nav if life is FieldLife else yard_nav)
+	if nav == null:
+		if map.get("yards", []).is_empty():
+			return super(a, b)
+		if not map.has("reached"):       # nobody hired you: still the way in and out of a yard is its door
+			map.reached = Gen.reach(map, Gen.tile_of(map.spawn))
+		yard_nav = FieldLife.Nav.new(map, solids + covers, [])
+		nav = yard_nav
+	var r: Array = nav.route(a, b)
 	return r if not r.is_empty() else [b]
 
 func grenade() -> bool:
@@ -1823,6 +2041,16 @@ func sos_spot(r: RandomNumberGenerator) -> Vector2:
 		best = p
 		break
 	return best if best != Vector2.INF else clear_spot(map.focus + Vector2(400.0, 0.0))
+
+## A job can dress you: an inmate's jumpsuit (prison_run.gd).
+func player_look() -> Dictionary:
+	return street.look() if street != null else {}
+
+func in_stance() -> bool:
+	return player_look().is_empty() and super()
+
+func gun_out() -> bool:
+	return player_look().is_empty() and super()
 
 func roll():
 	if driving():
@@ -1991,7 +2219,7 @@ func objective_text() -> String:
 	if objective.done:
 		if bool(objective.get("raid", false)):
 			return ""
-		return "Done: walk back to your ship and take off to finish the contract"
+		return "Done: walk back to your ship and take off" + ("" if contract.get("stray", false) else " to finish the contract")
 	match str(objective.kind):
 		"fetch":
 			return "%s, %d m" % [str(contract.item.where), int((objective.p as Vector2).distance_to(player.p) / 10.0)]
@@ -2042,9 +2270,15 @@ func update_near():
 		return
 	if giant != null and giant.near():
 		return
+	if kettle != null and kettle.near() or home_folk != null and home_folk.near():
+		return
 	if SiteOffer.near(self):
 		return
 	if street != null and street.near():
+		return
+	if life is FieldLife and life.near():
+		return
+	if dealer != null and dealer.near():
 		return
 	if SiteTwist.near(self):
 		return            # a downed pilot (the distress twist)
@@ -2055,15 +2289,24 @@ func update_near():
 		elif g.sites.pack_units() > 0 and g.sites.hold_room() > 0:
 			prompt = g.controls.prompt("interact") + " Stow %s in the hold" % g.sites.pack_text()
 		else:
-			prompt = g.controls.prompt("interact") + " Board and take off" + (" (finishes the contract)" if not contract.is_empty() and objective.done and not GiantHunt.wild(contract) else "")
+			prompt = g.controls.prompt("interact") + " Board and take off" + (" (finishes the contract)" if not contract.is_empty() and objective.done and not GiantHunt.wild(contract) and not contract.get("stray", false) else "")
 		return
 	if mech != null and not mech.wrecked and not SiteOffer.laden(self) and p.distance_to(mech.p) < Mech.BOARD_R:
 		near = {"kind": "sf_mech", "at": mech.p}
-		prompt = g.controls.prompt("interact") + " Climb into the mech" + ("  ·  ore bin %s" % g.sites.kit.hopper_text() if g.sites.kit.hopper_units() > 0 else "")
+		prompt = g.controls.prompt("interact") + " " + mech.board_text() + ("  ·  ore bin %s" % g.sites.kit.hopper_text() if g.sites.kit.hopper_units() > 0 else "")
 		return
 	if str(objective.get("kind", "")) == "fetch" and not objective.taken and p.distance_to(objective.p) < 34.0:
 		near = {"kind": "sf_fetch", "at": objective.p}
 		prompt = g.controls.prompt("interact") + " Take %s" % str(contract.item.name)
+		return
+	if games != null and not games.near(p).is_empty():
+		var m: Dictionary = games.near(p)
+		near = {"kind": "machine", "m": m, "at": m.p}
+		prompt = g.controls.prompt("interact") + " " + games.ask(m)
+		return
+	if Discs.close_to(record, p):
+		near = {"kind": "record", "at": record.p}
+		prompt = g.controls.prompt("interact") + " Take the record"
 		return
 	for st in stands:
 		if p.distance_to(st.p + Vector2(0, 10)) < STAND_R:
@@ -2127,14 +2370,47 @@ func update_near():
 		near = g.crew.beside(self, npcs)
 		if near != null:
 			prompt = g.controls.prompt("interact") + " Talk to %s  ·  %s" % [str(near.c.name), str(near.what)]
+	var pet = pets.near() if pets != null and modal == null and pfly == null and (near == null or near.has("p") and str(near.kind) == "person") else null
+	if pet != null and (near == null or float(pet.d) < (near.p as Vector2).distance_to(p)):
+		near = pet
+		prompt = g.controls.prompt("interact") + " %s  ·  %s" % [str(pet.what), str(pet.name)]
+	if near == null:
+		_everyday_near()
+
+## What is there for anybody: a machine, a stall, a free seat (onfoot/everyday.gd).
+func _everyday_near():
+	if everyday == null or modal != null or pfly != null or driving() or alive() > 0:
+		return
+	var a: Dictionary = everyday.near()
+	if not a.is_empty():
+		near = {"kind": "thing", "at": a.p, "thing": a}
+		prompt = "%s %s  ·  %s" % [g.controls.prompt("interact"), everyday.title(a), everyday.what(a)]
+		return
+	var s: Dictionary = everyday.near_seat([], npcs.filter(func(n): return (n.p as Vector2).distance_to(player.p) < 80.0).map(func(n): return n.p))
+	if not s.is_empty():
+		near = {"kind": "seat", "at": s.p, "seat": s}
+		prompt = g.controls.prompt("interact") + " Sit down"
+
+func player_pose() -> String:
+	var ps := super()
+	var mine: String = everyday.pose(ps) if everyday != null else ""
+	if games != null and games.pose() != "":
+		return games.pose()
+	return ps if mine == "" else mine
 
 func interact():
+	if everyday != null and everyday.sat():
+		everyday.rise()
+		return
 	if near == null:
 		open_terminal()
 	if near == null or leaving or modal != null:
 		return
 	if str(near.kind).begins_with("mech_"):
 		mech.interact(near)
+		return
+	if near.has("pet"):
+		pets.pet(near.pet)
 		return
 	if str(near.kind) == "person":
 		CrewUI.talk_to(g, self, near)
@@ -2143,8 +2419,24 @@ func interact():
 	match str(near.kind):
 		"giant":
 			giant.use(near)
+		"kettle":
+			kettle.use(near)
+		"folk":
+			home_folk.use(near)
+		"machine":
+			games.open(self, near.m)
+		"thing":
+			everyday.use(near.thing)
+		"seat":
+			everyday.sit(near.seat)
+		"record":
+			g.discs.take(record)
 		"street":
 			street.use(near)
+		"life":
+			life.use(near)
+		"dealer":
+			dealer.use()
 		"sf_mech":
 			mech.board()
 		"sf_revive":
@@ -2239,26 +2531,26 @@ func use_kiosk(k: Dictionary):
 				g.notify("The medic waves you through: nothing to patch up", Color("#a7e2d6"))
 				return
 			if float(g.S.credits) < fee:
-				g.notify("The med bay wants %s CR" % g.fmt(fee), Color("#ff8a4a"))
+				g.notify("The med bay wants ₢%s" % g.fmt(fee), Color("#ff8a4a"))
 				return
 			g.S.credits = float(g.S.credits) - fee
 			player.hp = g.personal.max_hp()
 			if g.get("roles") != null:
 				g.roles.set_injury(0.0)
-			g.notify("Patched up (%s CR)" % g.fmt(fee), Color("#8fe07a"))
+			g.notify("Patched up (₢%s)" % g.fmt(fee), Color("#8fe07a"))
 		"sf_galley":
 			if float(g.S.credits) < 30.0:
 				return
 			g.S.credits = float(g.S.credits) - 30.0
 			player.hp = minf(g.personal.max_hp(), float(player.hp) + 25.0)
 			g.needs.fill({"food": 60.0, "water": 60.0})
-			g.notify("A hot meal at the galley (30 CR)", Color("#8fe07a"))
+			g.notify("A hot meal at the galley (₢30)", Color("#8fe07a"))
 		"sf_fuel":
 			g.S.fuel = g.fuel.cap()
 			var cost: float = g.pilot.repair_cost() if g.get("pilot") != null else 0.0
 			if cost > 0.0 and float(g.S.credits) >= cost:
 				g.pilot.repair_all()
-				g.notify("Refuelled and repaired (%s CR)" % g.fmt(cost), Color("#8fe07a"))
+				g.notify("Refuelled and repaired (₢%s)" % g.fmt(cost), Color("#8fe07a"))
 			else:
 				g.notify("Refuelled", Color("#8fe07a"))
 		"sf_claim":
@@ -2284,7 +2576,7 @@ func use_kiosk(k: Dictionary):
 			var v: float = g.sites.sell_pack(wi)
 			var r: float = g.salvage.sell_rack() if g.get("salvage") != null else 0.0
 			if v > 0.0:
-				g.notify("Ore sold: +%s CR" % g.fmt(v), Color("#ffd27a"))
+				g.notify("Ore sold: +₢%s" % g.fmt(v), Color("#ffd27a"))
 			elif r <= 0.0:
 				g.notify("Nothing to sell: bring ore in your backpack or salvage on your rack", Color("#a7e2d6"))
 	g.audio.play("tick", Vector2.ZERO)
@@ -2339,14 +2631,14 @@ func _replace_ship():
 	exit_p = ramp_p
 
 func leave():
-	if leaving:
+	if leaving or street != null and street.leaves():
 		return
 	var note := ""
 	SiteOffer.leaving(self)
 	if street != null:
 		street.left()
 	if g.get("roles") != null:
-		g.roles.squad_back(downed(true), objective.done)
+		g.roles.squad_back(allies, objective.done)
 		g.roles.set_injury(g.personal.max_hp() - float(player.hp))
 	if g.sites.pack_units() > 0:
 		g.sites.stow()
@@ -2356,7 +2648,10 @@ func leave():
 			g.notify(rn, Color("#a7e2d6"))
 	if str(contract.get("type", "")) == "hunt" and objective.done and giant == null and not fauna.hunt.hand_over():
 		objective.done = false        # sold or dropped some of the hides since
-	if not contract.is_empty() and objective.done and not GiantHunt.wild(contract):
+	var visit: bool = bool(contract.get("stray", false))      # a boss at home, whom nobody pays for (haunts.gd)
+	if visit:
+		g.haunts.left(contract)
+	elif not contract.is_empty() and objective.done and not GiantHunt.wild(contract):
 		if not loot_log.is_empty():
 			note = " · loot: " + ", ".join(loot_log.slice(0, 4))
 		g.ground.complete(note)
@@ -2393,11 +2688,20 @@ func draw_room(v):
 			var fl := 0.0
 			if near is Dictionary and near.has("k") and near.k.p == p:
 				fl = 0.22
-			v.put(pr[0] if still else Lively.pose(v, pr[0], p, t), p, pr[2], pr[3], Color(float(pr[4]) / 255.0, 0, fl, 1), ground_lift(p) + (float(pr[7]) if pr.size() > 7 else 0.0), pr[6] if pr.size() > 6 else p.y)
+			var tn := Color(float(pr[4]) / 255.0, 0, fl, 1)
+			var gz := ground_lift(p) + (float(pr[7]) if pr.size() > 7 else 0.0)
+			var ord: float = pr[6] if pr.size() > 6 else p.y
+			var nm := moves.skin_at(pr[0], p, pr[2], pr[3], tn, gz, ord)
+			v.put(nm if still else Lively.pose(v, nm, p, t), p, pr[2], pr[3], tn, gz, ord)
+	moves.draw_seen(v)
 	for a in giants:
 		if view_rect.grow_individual(AdGiants.REACH.x, 40.0, AdGiants.REACH.x, AdGiants.REACH.y).has_point(a.p):
 			AdGiants.draw(v, a, ground_lift(a.p), 0.0 if still else t)
 	SmallFinds.draw(v, small, view_rect, ground_lift)
+	if games != null:
+		games.draw(v, view_rect, ground_lift, 0.0 if still else t)
+	if not record.is_empty() and visible_at(record.p, 60.0):
+		Discs.draw(v, record, ground_lift(record.p), 0.0 if still else t)
 	for a in map.get("wonders", []):
 		if Wonders.seen(a, view_rect):
 			Wonders.draw(v, a, ground_lift(a.p), 0.0 if still else t)
@@ -2464,16 +2768,32 @@ func draw_room(v):
 		Gen.towns().draw(self, v)
 	if day != null:
 		day.draw(v)
+	if dealer != null:
+		dealer.draw(v)
 	flora.draw(v)
+	if den_floor != null:
+		den_floor.draw(v)
+	if meadow != null:
+		meadow.draw(v)
 	fauna.draw(v)
+	if pets != null:
+		pets.draw(v)
+	if fun != null:
+		fun.draw(v)
 	if giant != null:
 		giant.draw(v)
+	if kettle != null:
+		kettle.draw(v)
+	if home_folk != null:
+		home_folk.draw(v)
 	if survey != null:
 		survey.draw(v)
 	if mech != null:
 		mech.draw(v)
 	if street != null:
 		street.draw(v)
+	if life is FieldLife:
+		life.draw_place(v)
 	for e in enemies:
 		if not e.dead and visible_at(e.p, 30.0):
 			draw_enemy(v, e)
@@ -2516,16 +2836,20 @@ func draw_room(v):
 	if not dead and not driving() and pfly == null and not might.under():
 		var pose := player_pose()
 		var lift: float = ground_lift(player.p) + player_bob(pose) + (street.lift() if street != null else 0.0)
-		var ord: float = player.p.y + 0.1
+		var ord: float = vaults.order(player.p.y) + 0.1
 		if not ride.is_empty():           # on the train's floor, over its cut side
 			var car := _train(ride.at)
 			lift += car.lift(player.p) - car.z
 			ord = car.your_order(player.p)
 		rolls.draw(v)
-		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, {}, feel.your_kick(), acts.spin())
+		if everyday != null:
+			lift += everyday.up()
+			everyday.draw(v, lift, ord)
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, player_look() if games == null or games.look().is_empty() else games.look(), feel.your_kick(), acts.spin(), acts.joints(pose))
 	if not driving() and pfly == null:
 		pair.draw(v)
 		might.draw(v)
+	doorways.draw(v)
 	feel.draw(v)
 	acts.draw(v)
 	glimmer.draw(v)
@@ -2535,7 +2859,7 @@ func draw_room(v):
 	var ls: Array = (map.lamps as Array).duplicate() if lmap == null else []
 	ls.sort_custom(func(a, b): return a.distance_to(player.p) < b.distance_to(player.p))
 	for i in range(mini(4, ls.size())):
-		v.add_light(ls[i], 30.0 + ground_lift(ls[i]), 110.0, look.lamp, float(look.lamp_k))
+		v.add_light(ls[i], 30.0 + ground_lift(ls[i]), 110.0, look.lamp, float(look.lamp_k) if not outpost_day else maxf(float(look.lamp_k), day.lamp_k() * (1.0 - day.sun)))
 	v.add_light(player.p, 30.0 + ground_lift(player.p), 100.0, Color(0.7, 0.85, 1.0), 0.3)
 	var nb := 0
 	for b in bullets:
@@ -2571,10 +2895,10 @@ func _props_near() -> Array:
 func _solids_near(p: Vector2) -> Array:
 	if not bool(map.get("whole", false)):
 		return solids
-	if solid_n != solids.size():
-		solid_n = solids.size()
+	if solid_n != solids.size() + covers.size():
+		solid_n = solids.size() + covers.size()
 		solid_cells = {}
-		for s: Rect2 in solids:
+		for s: Rect2 in solids + covers:
 			if s.size.x > CELL * 12.0:          # the rail: a band across the map
 				solid_cells.get_or_add("wide", []).append(s)
 				continue
@@ -2582,6 +2906,23 @@ func _solids_near(p: Vector2) -> Array:
 				for x in range(floori((s.position.x - 16.0) / CELL), floori((s.end.x + 16.0) / CELL) + 1):
 					solid_cells.get_or_add(Vector2i(x, y), []).append(s)
 	return solid_cells.get(Vector2i(floori(p.x / CELL), floori(p.y / CELL)), []) + solid_cells.get("wide", [])
+
+## Everything that stops your feet within a couple of steps of p.
+func low_near(p: Vector2) -> Array:
+	var out: Array = []
+	var seen := {}
+	for d in [Vector2(-70, -70), Vector2(70, -70), Vector2(-70, 70), Vector2(70, 70)]:
+		var c := Vector2i(floori((p.x + d.x) / CELL), floori((p.y + d.y) / CELL))
+		if not seen.has(c):
+			seen[c] = true
+			out.append_array(_solids_near(p + d))
+	return out
+
+## After props and covers were put down in a city already standing (street_rows.gd).
+func sort_low():
+	if bool(map.get("whole", false)):
+		_file_props()
+		solid_n = -1
 
 func blocked(p: Vector2, r: float) -> bool:
 	if not bool(map.get("whole", false)):
@@ -2627,9 +2968,21 @@ func draw_shade():
 		Gen.towns().shade(self, shade)
 	if day != null:
 		day.shade(shade)
+	if dealer != null:
+		dealer.shade()
 	fauna.shade()
+	if pets != null:
+		pets.shade(func(p, r): _shadow(p, r))
+	if fun != null:
+		fun.shade(func(p, r): _shadow(p, r))
 	if giant != null:
 		giant.shade()
+	if kettle != null:
+		kettle.shade()
+	if home_folk != null:
+		home_folk.shade()
+	if duel.on():
+		duel.b.shade_more()
 	for o in ore_nodes:
 		if visible_at(o.p, 30.0):
 			_shadow(o.p, 22.0 if o.big else 15.0, 0.7)
@@ -2661,15 +3014,14 @@ func draw_shade():
 func draw_fx():
 	var vt: float = vox.view_tan
 	draw_combat_fx(func(p): return Vector2(0, -(GUN_H + ground_lift(p)) * vt))
+	draw_cone(Vector2(0, -(GUN_H + ground_lift(player.p)) * vt))
 	Dropships.fx(self, vt)
 	if depth != null:
 		depth.fx(fx_node, vt)
 	NightOps.fx(self, vt)
 	if mech != null:
 		mech.draw_fx(fx_node, vt)
-	if player.aim and not dead:
-		var pl := Vector2(0, -(GUN_H + ground_lift(player.p)) * vt)
-		fx_node.draw_line(player.p + pl + aim * 14.0, player.p + pl + aim * 140.0, Color(1.0, 0.3, 0.2, 0.35), 1.0)
+	draw_aim(Vector2(0, -(GUN_H + ground_lift(player.p)) * vt))
 	for e in enemies:
 		if not e.dead and not e.has("duel") and (e.boss or float(e.hp) < float(e.max_hp)) and visible_at(e.p, 20.0):
 			var top: Vector2 = e.p + Vector2(-10, -(40.0 + ground_lift(e.p)) * vt - 6.0)
@@ -2682,6 +3034,10 @@ func draw_fx():
 		fauna.hunt.bars(fx_node, vt)
 	if street != null:
 		street.fx()
+	if life is FieldLife:
+		life.fx()
+	if dealer != null:
+		dealer.fx()
 	if survey != null:
 		survey.draw_fx(fx_node, vt)
 	# the pad ring under your ship's ramp, so you can always find the way home
@@ -2703,7 +3059,12 @@ func hud_tiles() -> Array:
 	if NightOps.on(self):
 		var n: int = NightOps.flares(self)
 		out.append({"icon": "flare", "name": "Flare", "col": Color("#ff7a4a"), "key": g.controls.label("foot_flare"), "count": str(n), "dim": n <= 0})
+	if not player_look().is_empty():        # an inmate has what a body can do, no more
+		out = out.filter(func(d): return not str(d.icon) in ["grenade", "light", "melee"] and not d.has("boost"))
 	return out
+
+func hud_guns() -> Array:
+	return [] if not player_look().is_empty() else super()
 
 func feed_suit():
 	if suit == null:
@@ -2715,6 +3076,8 @@ func feed_suit():
 		lines.append([objective_text(), Style.GOLD if objective.done else Color("#a7e2d6")])
 		if street != null:
 			lines.append_array(street.hud())
+		if life is FieldLife:
+			lines.append_array(life.hud())
 		lines.append_array(SiteOffer.hud(self))
 		lines.append_array(SiteTwist.hud(self))
 		lines.append_array(SiteRun.hud(self))
@@ -2731,12 +3094,12 @@ func feed_suit():
 			left += 1
 	if not salvage_pts.is_empty():
 		lines.append([("%d places to dig" if contract.has("parts") else "Salvage: %d to cut") % left if left > 0 else "Wreck stripped", Color("#8fe07a")])
-	lines.append(["%s: pad %d" % ["Shuttle" if by_shuttle() else "Your ship", int(ship_pad.n)] if not ship_pad.get("bare", false) else "Your ship is on the flats", Color("#7fd3ff")])
+	lines.append(["%s: pad %d" % ["Shuttle" if by_shuttle() else "Your ship", int(ship_pad.n)] if not ship_pad.get("bare", false) else "Your ship is across the ice" if opts.has("run") else "Your ship is on the flats", Color("#7fd3ff")])
 	if mech != null:
 		lines.append(mech.hud_line())
 	if str(wx.kind) != "":
 		lines.append([Weather.forecast(site, float(g.S.get("play_time", 0.0))) if _dev_storm < 0.0 else "%s (held)" % str(Weather.info(str(wx.kind)).name), Color("#ffb347") if float(wx.strength) > 0.0 else Color("#a7e2d6")])
-	suit.set_objective("CONTRACT" if not contract.is_empty() and not GiantHunt.wild(contract) else "SITE", lines)
+	suit.set_objective("BREAKOUT" if opts.has("run") else "CONTRACT" if not contract.is_empty() and not GiantHunt.wild(contract) else "SITE", lines)
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "DRIVING" if driving() else "LOCKED" if nofire else ("RELOADING" if float(player.reload) > 0.0 else ammo_text())
 	var squad := ""
@@ -2744,7 +3107,7 @@ func feed_suit():
 		squad = "SQUAD  %d/%d STANDING" % [allies.size() - downed(), allies.size()]
 	suit.set_combat({"hp": player.hp, "max_hp": g.personal.max_hp(), "shield": player.shield, "max_shield": g.personal.max_shield(),
 		"stam": float(player.get("stam", -1.0)), "stam_cap": g.personal.stamina_cap(), "sprint": bool(player.get("sprint", false)),
-		"gun": g.personal.gun_name(gd), "gun_col": Color(g.personal.RARITY_COL[int(gd.get("r", 0))]), "ammo": ammo,
+		"gun": g.personal.gun_name(gd) if player_look().is_empty() else "Impounded", "gun_col": Color(g.personal.RARITY_COL[int(gd.get("r", 0))]), "ammo": ammo,
 		"load": -1.0 if driving() or nofire else ammo_load(), "hints": [] if driving() or nofire else hud_hints(), "guns": hud_guns(), "tiles": hud_tiles(),
 		"squad": squad, "squad_col": Style.CYAN if downed() == 0 else Color("#ffb347")})
 	var at = null
@@ -2756,10 +3119,12 @@ func feed_suit():
 	if not acts.held.is_empty():
 		# clear of the work itself: under your feet
 		at = world.position + (player.p + Vector2(0, 46.0 - ground_lift(player.p) * vox.view_tan)) * world.scale
-	suit.set_prompt(prompt, at)
+	suit.set_prompt(prompt if prompt != "" else doorways.prompt(), at)
 
 func die():
 	if dead or might.fall():
+		return
+	if street != null and street.falls():
 		return
 	if giant != null:
 		if giant.fall():

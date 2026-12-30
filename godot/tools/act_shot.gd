@@ -4,14 +4,15 @@ extends SceneTree
 ## Run under xvfb-run with --fixed-fps 60:
 ##   godot --path godot --fixed-fps 60 -s res://tools/act_shot.gd -- out.png <what> [armour set] [zoom]
 ## what: hostage, crate, body, hack, cut, relay, breaker, revive, heal, eat,
-## strike, throw, reload, slide (the dodge roll), barge (one in heavy armour into two guards: colossus), clean (one a round goes through), dash (the blade and shield's charge or lunge: give a set that has them, dread or mantis), plant, prisoner, fight, foes, tag,
+## strike, throw, reload, slide, sprint, armedrun (with the blade or power of the set out: dread, colossus), slideshot (firing back the way you came), barge (one in heavy armour into two guards: colossus), clean (one a round goes through), dash (the blade and shield's charge or lunge: give a set that has them, dread or mantis), plant, prisoner, fight, foes, tag,
+## tackle (a slide into two guards), kick, slidein (a door, with two guards behind it), door (pushed open), quickload (the ring, and the tap),
 ## shock, smoke, flash, foam, nail, resin, decoy, stim, salvage, drill (every pose in a row, no site)
 
 const KIND := {"hostage": "hostage", "hack": "vault", "relay": "raid", "plant": "raid", "breaker": "clear", "crate": "vault"}
 const TIMES := {
 	"hostage": [0.1, 0.35, 0.6, 1.3], "crate": [0.04, 0.12, 0.3, 0.42], "body": [0.1, 0.3, 0.6, 0.8], "hack": [0.5, 2.0, 4.0, 5.4], "cut": [0.6, 2.0, 3.5, 4.2], "relay": [0.4, 1.4, 2.6, 3.2],
 	"breaker": [0.1, 0.3, 0.6, 1.0], "revive": [0.1, 0.3, 0.6, 1.1], "heal": [0.05, 0.2, 0.4, 0.7], "eat": [0.05, 0.2, 0.5, 0.9], "strike": [0.03, 0.1, 0.16, 0.28], "throw": [0.08, 0.2, 0.3, 0.6],
-	"reload": [0.1, 0.5, 1.0, 1.4], "slide": [0.03, 0.14, 0.26, 0.42], "clean": [0.04, 0.12, 0.2, 0.5], "barge": [0.04, 0.16, 0.34, 0.9], "dash": [0.03, 0.1, 0.16, 0.21], "plant": [0.1, 0.4, 1.0, 3.2], "prisoner": [0.0, 0.2, 0.5, 1.2], "fight": [0.1, 0.25, 0.3, 0.8], "foes": [0.05, 0.2, 0.4, 1.2], "tag": [0.1, 0.3, 0.6, 1.0],
+	"reload": [0.1, 0.5, 1.0, 1.4], "slide": [0.03, 0.14, 0.26, 0.42], "slideshot": [0.03, 0.1, 0.18, 0.3], "sprint": [0.25, 0.32, 0.39, 0.46], "armedrun": [0.25, 0.32, 0.39, 0.46], "clean": [0.04, 0.12, 0.2, 0.5], "barge": [0.04, 0.16, 0.34, 0.9], "tackle": [0.05, 0.16, 0.3, 0.8], "kick": [0.04, 0.085, 0.15, 0.3], "slidein": [0.03, 0.12, 0.26, 0.7], "door": [0.02, 0.1, 0.2, 0.4], "quickload": [0.5, 0.85, 1.0, 1.1], "dash": [0.03, 0.1, 0.16, 0.21], "plant": [0.1, 0.4, 1.0, 3.2], "prisoner": [0.0, 0.2, 0.5, 1.2], "fight": [0.1, 0.25, 0.3, 0.8], "foes": [0.05, 0.2, 0.4, 1.2], "tag": [0.1, 0.3, 0.6, 1.0],
 	"shock": [0.3, 1.25, 1.4, 2.2], "smoke": [0.3, 1.4, 2.4, 5.0], "flash": [0.3, 1.24, 1.34, 2.4], "foam": [0.3, 1.3, 1.7, 3.0], "nail": [0.3, 1.25, 1.4, 2.6], "resin": [0.3, 1.3, 1.8, 3.0], "decoy": [0.3, 1.4, 2.4, 3.6], "stim": [0.05, 0.2, 0.4, 0.7],
 	"salvage": [0.5, 1.5, 2.5, 4.2], "drill": [0.3, 0.6, 1.0, 1.5]}
 
@@ -75,14 +76,24 @@ func board():
 	m.tier = 3
 	m.seed = 4242
 	m.wi = int(g.S.current)
+	if what in ["kick", "slidein", "door", "tackle", "quickload", "slide", "sprint", "armedrun"]:
+		m.theme = "facility"          # the lamps are on there
 	gr.st().active = m
 	gr.board()
+
+## How many spots around p, out to r, you could stand on.
+func _open(p: Vector2, r: float) -> float:
+	var n := 0.0
+	for i in range(48):
+		if not room.blocked(p + Vector2.from_angle(i * TAU / 16.0) * r * (1.0 + i / 16) / 3.0, 8.0):
+			n += 1.0
+	return n
 
 func start():
 	var s = room
 	var p: Vector2 = s.player.p
 	for e in s.enemies:
-		if what not in ["foes", "fight", "barge", "clean"]:
+		if what not in ["foes", "fight", "barge", "clean", "tackle", "kick", "slidein", "door"]:
 			e.p = Vector2(-900, -900)
 			e.state = "patrol"
 	match what:
@@ -116,23 +127,92 @@ func start():
 			s.player.ammo = 1
 			s.reload()
 			return
-		"barge", "clean":
+		"kick", "slidein", "door":
+			var d: Dictionary = s.doorways.list[0]
+			var most := -1.0
+			for q in s.doorways.list:            # one across the screen with room around it shows best
+				var free: float = _open(q.p, 90.0) + (25.0 if absf((q.n as Vector2).x) > 0.5 else 0.0)
+				if free > most:
+					most = free
+					d = q
+			var n: Vector2 = d.n
+			var k := 0
+			for e in s.enemies:
+				e.p = Vector2(-900, -900)
+				if str(e.role) in ["drone", "turret"] or k > 1:
+					continue
+				e.p = d.p + n * (16.0 + 34.0 * k) + n.orthogonal() * (4.0 - 14.0 * k)
+				e.face = (-n).angle()
+				e.hp = 500.0
+				e.stagger = 0.2
+				k += 1
+			s.player.p = d.p - n * (26.0 if what != "slidein" else 34.0)
+			s.cam = s.player.p
+			s.aim = n
+			s.player.face = n.angle()
+			if what == "kick":
+				s.doorways.kick()
+			elif what == "slidein":
+				s.rolls.begin(n)
+			else:
+				s.player.p = d.p - n * 12.0
+			return
+		"quickload":
+			var most := -1.0
+			for i in range(s.rooms.size()):
+				var c: Vector2 = s.room_centre(i)
+				if not s.blocked(c, 12.0) and _open(c, 90.0) > most:
+					most = _open(c, 90.0)
+					s.player.p = c
+			s.cam = s.player.p
+			s.player.ammo = 1
+			s.reload()
+			return
+		"barge", "clean", "tackle":
+			if what == "tackle":
+				var most := -1.0
+				for i in range(s.rooms.size()):
+					var c: Vector2 = s.room_centre(i)
+					if not s.blocked(c, 12.0) and _open(c + Vector2(50, 0), 90.0) > most:
+						most = _open(c + Vector2(50, 0), 90.0)
+						p = c
+				s.player.p = p
+				s.cam = p
 			var k := 0
 			for e in s.enemies:
 				if str(e.role) in ["drone", "turret"] or k > 1 or what == "clean" and k > 0:
 					continue
-				e.p = p + (Vector2(44 + 16 * k, 12 * k - 4) if what == "barge" else Vector2(120, 0))
+				e.p = p + (Vector2(44 + 16 * k, 12 * k - 4) if what != "clean" else Vector2(120, 0))
 				e.face = PI
-				e.stagger = 0.3 if what == "barge" else 9.0
+				e.stagger = 0.3 if what != "clean" else 9.0
 				e.hp = 500.0
 				k += 1
-			s.rolls.begin(Vector2.RIGHT if what == "barge" else Vector2.LEFT)
+			s.rolls.begin(Vector2.RIGHT if what != "clean" else Vector2.LEFT)
 			if what == "clean":
 				s.g.settings[s.g.devmode.GOD] = false
 				s.bullets.append({"p": p + Vector2(60, 6), "v": Vector2(-900, 0), "dmg": 10.0, "player": false, "life": 0.4, "col": Color(1.0, 0.6, 0.25), "shot": "tracer"})
 			return
 		"slide":
 			s.roll()
+			return
+		"sprint":                    # and into a slide
+			Input.action_press("sprint")
+			Input.action_press("move_right")
+			return
+		"armedrun":
+			if s.pair.key != "":
+				s.pair.toggle()
+				s.pair.wake = 1.0
+			else:
+				s.might.press()
+			Input.action_press("sprint")
+			Input.action_press("move_right")
+			return
+		"slideshot":                 # shooting back the way you came
+			s.rolls.begin(Vector2.RIGHT)
+			s.player.ammo = 9
+			s.g.smoke = true          # or the mouse has the aim back
+			s.shoot_at(p + Vector2(-90, 50))
 			return
 		"dash":
 			s.pair.toggle()
@@ -232,10 +312,15 @@ func _process(_dt: float) -> bool:
 			for e in room.enemies:
 				if e.hp <= 5.0 and str(e.role) != "turret":
 					room.hurt_enemy(e, 99.0, room.player.p, true)
+	if what == "quickload":
+		room.hud.visible = true
+		room.g.controls.device = "pad"       # over your head, not at a mouse nobody holds
+	if what == "quickload" and next == 2 and room.loader.now():
+		room.reload()
 	var ts: Array = TIMES[what]
 	if next < ts.size() and room.t - t0 >= float(ts[next]):
 		RenderingServer.render_loop_enabled = true
-		room.hud.visible = room.loot_ui != null
+		room.hud.visible = room.loot_ui != null or what == "quickload"
 		RenderingServer.force_draw(false)
 		var im := root.get_texture().get_image()
 		var w := int(1280 / zoom)

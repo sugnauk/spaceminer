@@ -15,19 +15,22 @@ extends RefCounted
 ## achievements their counters already earned are granted quietly on the
 ## first check after loading (silent), so nobody gets thirty toasts at once.
 
+const Suits := preload("res://src/onfoot/suits.gd")
 const TIER_COL := {"bronze": Color("#d9a58c"), "silver": Color("#c9d6e3"), "gold": Color("#ffcf4a")}
 const TIER_NAMES := {"bronze": "Bronze", "silver": "Silver", "gold": "Gold"}
 ## Fallback category (since v0.79 every achievement names its own).
 const OLD_CAT := "Corporation"
 const CAT_ORDER := ["Combat", "Bounties & law", "Mining", "Trade & hauling", "Salvage & exploration", "Underworld",
-	"Crew & rescue", "Crafting & home", "Reputation", "Travel", "Ships", OLD_CAT]   # OLD_CAT: unused fallback
+	"Crew & rescue", "Bosses & giants", "Games & nights out", "Crafting & home", "Reputation", "Travel", "Ships", OLD_CAT]   # OLD_CAT: unused fallback
 
 ## Every metric metric() understands (plus ladder_<rung>).
 const METRICS := ["warlords", "kills", "sites_cleared", "ground", "ground_illegal", "bounties", "escorts", "boarded", "hunters",
 	"served", "escapes", "rocks", "mined", "surveyed", "plot_mined", "hauls", "profit", "salvaged", "satellites", "debris", "boxes", "charted", "signals",
 	"data_sold", "codex", "codex_left", "smuggled", "rescued", "crew_missions", "revives", "crafted", "cooked", "blueprints",
 	"base_modules", "base_kinds", "decor_placed", "companions", "rep_best", "rep_friends", "tev_rescues", "tev_won", "tev_escaped",
-	"tev_derelicts", "tev_storms", "tev_kinds", "ships", "ship_large", "ship_capital", "makers"]
+	"tev_derelicts", "tev_storms", "tev_kinds", "ships", "ship_large", "ship_capital", "makers",
+	"bosses", "giants", "deep", "cards_won", "cups", "cups_captains", "casino_wins", "arcade", "festivals", "heists",
+	"casino_heist", "hands", "captains", "captains_saved", "exhibits", "shelves", "full_sets"]
 
 var g
 var cache := {}        # metric -> value, rebuilt each check
@@ -148,7 +151,43 @@ func _metric(m: String) -> float:
 		"ship_large": return float(_owned().filter(func(i): return str(g.db.hull(i).cls) == "L").size())
 		"ship_capital": return float(_owned().filter(func(i): return str(g.db.hull(i).cls) in ["XL", "X"]).size())
 		"makers": return float(_makers_owned().size())
+		"bosses": return float(_dict(_store("bosses"), "wins").size())
+		"giants":
+			var got := {}
+			for k in _dict(_store("giants"), "kills"):
+				got[{"stone": "ray", "spotted": "ray"}.get(str(k), str(k))] = true
+			return float(got.size())
+		"deep": return float(_dict(_store("dhunts"), "kills").size())
+		"cards_won":
+			var n := 0
+			for l in _dict(_store("broadside"), "tally").values():
+				n += int(l[0])
+			return float(n)
+		"cups":
+			var n := 0
+			for v in _dict(_dict(_store("broadside"), "cup"), "won").values():
+				n += int(v)
+			return float(n)
+		"cups_captains": return _n(_dict(_dict(_store("broadside"), "cup"), "won"), "captains")
+		"casino_wins":      # tally: game -> [put on, given back, best single win]
+			return float(_dict(_store("casino"), "tally").values().filter(func(l): return float(l[2]) > 0.0).size())
+		"arcade": return _n(_store("arcade"), "tried")
+		"festivals": return float(_dict(_store("festivals"), "best").values().filter(func(v): return int(v) > 0).size())
+		"heists": return _n(_store("heists"), "done")
+		"casino_heist": return _n(_store("casino_heist"), "done")
+		"hands": return _n(_store("crew"), "list")
+		"captains": return float(_dict(_store("captains"), "met").values().filter(func(r): return int(r.get("met", 0)) > 0).size())
+		"captains_saved": return _n(_store("captains"), "saved")
+		"exhibits": return _n(_store("museum"), "got")
+		"shelves": return float(range(g.museum.shelves().size()).filter(func(i): return g.museum.mine("ships:%d" % i).size() == g.museum.ids("ships:%d" % i).size()).size())
+		"full_sets":
+			var owned := _dict(_store("personal"), "owned")
+			return float(Suits.SETS.keys().filter(func(k): return Suits.SLOTS.all(func(s): return (owned.get(s, []) as Array).has(k))).size())
 	return 0.0
+
+func _dict(d: Dictionary, k: String) -> Dictionary:
+	var v = d.get(k)
+	return v if v is Dictionary else {}
 
 func _owned() -> Array:
 	var out: Array = []

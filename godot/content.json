@@ -2643,7 +2643,7 @@
     "n": 1,
     "ref": 0,
     "name": "Great worm core",
-    "desc": "Never sold. Heavy Mk III shell, the worm's teeth stood round your neck. Break its jaws and belly for the parts.",
+    "desc": "Never sold. Heavy Mk III shell, the worm's teeth stood round your neck.",
     "tier": 3,
     "sources": [],
     "price": 0,
@@ -2703,7 +2703,7 @@
     "n": 1,
     "ref": 0,
     "name": "Hillback core",
-    "desc": "Never sold. Heavy Mk III plate of shell stone, the grass still on it. Break its shell and horns for the parts.",
+    "desc": "Never sold. Heavy Mk III plate of shell stone, the grass still on it.",
     "tier": 3,
     "sources": [],
     "price": 0,
@@ -2763,7 +2763,7 @@
     "n": 1,
     "ref": 0,
     "name": "Ice kraken core",
-    "desc": "Never sold. Medium Mk III hide lit from inside, four of its arms down your back. Cut an arm and its eye for the parts.",
+    "desc": "Never sold. Medium Mk III hide lit from inside, four of its arms down your back.",
     "tier": 3,
     "sources": [],
     "price": 0,
@@ -2823,7 +2823,7 @@
     "n": 1,
     "ref": 0,
     "name": "Storm ray core",
-    "desc": "Never sold. A light Mk III coat with the ray's wings for a cloak. Break both its wings for the veins.",
+    "desc": "Never sold. A light Mk III coat with the ray's wings for a cloak.",
     "tier": 3,
     "sources": [],
     "price": 0,
@@ -2882,7 +2882,7 @@
     "n": 1,
     "ref": 0,
     "name": "Volcano crab core",
-    "desc": "Never sold. Heavy Mk III plate of living basalt, the crab's claw on your shoulder. Break its back and crusher for the parts.",
+    "desc": "Never sold. Heavy Mk III plate of living basalt, the crab's claw on your shoulder.",
     "tier": 3,
     "sources": [],
     "price": 0,
@@ -2942,7 +2942,7 @@
     "n": 1,
     "ref": 0,
     "name": "Stiltwalker core",
-    "desc": "Never sold. Medium Mk III bark under a cloak of leaves. Break a leg and cut its point for the parts.",
+    "desc": "Never sold. Medium Mk III bark under a cloak of leaves.",
     "tier": 3,
     "sources": [],
     "price": 0,
@@ -3012,6 +3012,124 @@
      "lumen": 2,
      "prime": 2,
      "gland": 4
+    },
+    "time": 60
+   },
+   {
+    "key": "hide_stone_helmet",
+    "kind": "hide",
+    "item": "suit:helmet:stoneray",
+    "n": 1,
+    "ref": 0,
+    "name": "Stone stingray helmet",
+    "desc": "Never sold. A light Mk III helm, grey as the rock a Stone stingray lies under.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "sr_scoop": 1,
+     "sr_spark": 1,
+     "wingskin": 2
+    },
+    "time": 60
+   },
+   {
+    "key": "hide_stone_torso",
+    "kind": "hide",
+    "item": "suit:torso:stoneray",
+    "n": 1,
+    "ref": 0,
+    "name": "Stone stingray core",
+    "desc": "Never sold. A light Mk III coat with a Stone stingray's wings for a cloak.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "sr_vein": 2,
+     "sr_spark": 1,
+     "wingskin": 4
+    },
+    "time": 90
+   },
+   {
+    "key": "hide_stone_legs",
+    "kind": "hide",
+    "item": "suit:legs:stoneray",
+    "n": 1,
+    "ref": 0,
+    "name": "Stone stingray legs",
+    "desc": "Never sold. Light Mk III leggings, strung with a Stone stingray's sting.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "sr_sting": 1,
+     "wingskin": 2
+    },
+    "time": 60
+   },
+   {
+    "key": "hide_eagle_helmet",
+    "kind": "hide",
+    "item": "suit:helmet:eagleray",
+    "n": 1,
+    "ref": 0,
+    "name": "Spotted eagle ray helmet",
+    "desc": "Never sold. A light Mk III helm, near black, with a pale edge to it.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "sr_scoop": 1,
+     "sr_spark": 1,
+     "wingskin": 2
+    },
+    "time": 60
+   },
+   {
+    "key": "hide_eagle_torso",
+    "kind": "hide",
+    "item": "suit:torso:eagleray",
+    "n": 1,
+    "ref": 0,
+    "name": "Spotted eagle ray core",
+    "desc": "Never sold. A light Mk III coat with a Spotted eagle ray's wings for a cloak.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "sr_vein": 2,
+     "sr_spark": 1,
+     "wingskin": 4
+    },
+    "time": 90
+   },
+   {
+    "key": "hide_eagle_legs",
+    "kind": "hide",
+    "item": "suit:legs:eagleray",
+    "n": 1,
+    "ref": 0,
+    "name": "Spotted eagle ray legs",
+    "desc": "Never sold. Light Mk III leggings, strung with a Spotted eagle ray's sting.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "sr_sting": 1,
+     "wingskin": 2
     },
     "time": 60
    },
@@ -3368,14 +3486,6 @@
    "base": 300,
    "grow": 1.6,
    "max": 15
-  },
-  {
-   "key": "fleetPower",
-   "name": "Fleet power routing",
-   "desc": "-7% vehicle power draw per level.",
-   "base": 500,
-   "grow": 1.7,
-   "max": 8
   },
   {
    "key": "fuel",
@@ -4360,7 +4470,13 @@
    "color": "#f2c230",
    "desc": "Optimus ore ferry: a bubble cab, a laser, a gun and an open ore skip. The usual first ship to buy after the Cruiser.",
    "value": 10000,
-   "hours": 1.0
+   "hours": 1.0,
+   "paths": [
+    "extraction",
+    "hunting",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "mule",
@@ -4393,7 +4509,12 @@
    "color": "#6fae5a",
    "desc": "Atlas box truck with a tall cargo box. Cheap space for small hauls.",
    "value": 10000,
-   "hours": 1.0
+   "hours": 1.0,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "cutter",
@@ -4429,7 +4550,12 @@
    "color": "#f2c230",
    "desc": "Optimus drill-jawed miner with an ore intake and hopper.",
    "value": 15000,
-   "hours": 1.1
+   "hours": 1.1,
+   "paths": [
+    "extraction",
+    "hunting",
+    "gunnery"
+   ]
   },
   {
    "key": "nomad",
@@ -4464,7 +4590,12 @@
    "color": "#7fe6ff",
    "desc": "Helix lifting-body explorer with a habitat module and long tanks.",
    "value": 70000,
-   "hours": 3.1
+   "hours": 3.1,
+   "paths": [
+    "exploration",
+    "hauling",
+    "gunnery"
+   ]
   },
   {
    "key": "dreadminer",
@@ -4501,7 +4632,12 @@
    "color": "#f2c230",
    "desc": "Optimus stag-beetle capital miner: a great digging wheel between two drill jaws.",
    "value": 450000,
-   "hours": 8.6
+   "hours": 8.6,
+   "paths": [
+    "extraction",
+    "hunting",
+    "hauling"
+   ]
   },
   {
    "key": "wraith",
@@ -4538,7 +4674,12 @@
    "color": "#9a6cff",
    "desc": "Umbra flat-black manta that mines quietly.",
    "value": 140000,
-   "hours": 3.6
+   "hours": 3.6,
+   "paths": [
+    "extraction",
+    "hunting",
+    "exploration"
+   ]
   },
   {
    "key": "sparrow",
@@ -4572,7 +4713,11 @@
    "color": "#7fe6ff",
    "desc": "Helix teardrop interceptor: the fastest, most agile ship.",
    "value": 12000,
-   "hours": 1.0
+   "hours": 1.0,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "pilgrim",
@@ -4606,7 +4751,12 @@
    "color": "#d8b25a",
    "desc": "Corvane two-seat drone tender with two cradles.",
    "value": 20000,
-   "hours": 1.2
+   "hours": 1.2,
+   "paths": [
+    "command",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "packhorse",
@@ -4639,7 +4789,12 @@
    "color": "#6fae5a",
    "desc": "Atlas open-frame freighter with container racks. Most cargo per credit.",
    "value": 60000,
-   "hours": 3.0
+   "hours": 3.0,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "kestrel",
@@ -4674,7 +4829,11 @@
    "color": "#c8323a",
    "desc": "WarTech delta fighter with twin M cannons and missile rails.",
    "value": 35000,
-   "hours": 1.6
+   "hours": 1.6,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "forge",
@@ -4711,7 +4870,12 @@
    "color": "#f2c230",
    "desc": "Optimus radiator-wrapped heat miner for plasma and volcanic rock.",
    "value": 260000,
-   "hours": 8.0
+   "hours": 8.0,
+   "paths": [
+    "extraction",
+    "hunting",
+    "gunnery"
+   ]
   },
   {
    "key": "tender",
@@ -4746,7 +4910,12 @@
    "color": "#d8b25a",
    "desc": "Corvane fleet command ship with six drone cradles.",
    "value": 300000,
-   "hours": 8.1
+   "hours": 8.1,
+   "paths": [
+    "command",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "lodestar",
@@ -4779,7 +4948,12 @@
    "color": "#6fae5a",
    "desc": "Atlas collector with a giant tractor ring.",
    "value": 115000,
-   "hours": 3.4
+   "hours": 3.4,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "seeker",
@@ -4812,7 +4986,11 @@
    "color": "#7fe6ff",
    "desc": "Helix long-range scanner bristling with dishes.",
    "value": 85000,
-   "hours": 3.2
+   "hours": 3.2,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "leviathan",
@@ -4850,7 +5028,12 @@
    "color": "#6fae5a",
    "desc": "Atlas capital container ship; your haulers dock with it in the field.",
    "value": 750000,
-   "hours": 20.0
+   "hours": 20.0,
+   "paths": [
+    "hauling",
+    "command",
+    "gunnery"
+   ]
   },
   {
    "key": "bastion",
@@ -4890,7 +5073,12 @@
    "color": "#f2c230",
    "desc": "Optimus x WarTech star-fort: four L turrets round a pair of drills.",
    "value": 1100000,
-   "hours": 23.9
+   "hours": 23.9,
+   "paths": [
+    "gunnery",
+    "extraction",
+    "hunting"
+   ]
   },
   {
    "key": "monarch",
@@ -4927,7 +5115,12 @@
    "color": "#d8b25a",
    "desc": "Corvane carrier with launch bays for ten drones.",
    "value": 1400000,
-   "hours": 27.2
+   "hours": 27.2,
+   "paths": [
+    "command",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "eclipse",
@@ -4963,7 +5156,11 @@
    "color": "#b38cff",
    "desc": "Helix x Umbra stealth flying wing.",
    "value": 320000,
-   "hours": 5.0
+   "hours": 5.0,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "paragon",
@@ -5000,7 +5197,12 @@
    "color": "#c8323a",
    "desc": "WarTech x Corvane flagship: two XL guns and two L turrets.",
    "value": 1600000,
-   "hours": 12.0
+   "hours": 12.0,
+   "paths": [
+    "gunnery",
+    "command",
+    "hauling"
+   ]
   },
   {
    "key": "worldbreaker",
@@ -5039,7 +5241,12 @@
    "color": "#f2c230",
    "desc": "Colossal Optimus formation breaker; docks outside stations.",
    "value": 3500000,
-   "hours": 40.0
+   "hours": 40.0,
+   "paths": [
+    "gunnery",
+    "extraction",
+    "hunting"
+   ]
   },
   {
    "key": "hound",
@@ -5075,7 +5282,11 @@
    "color": "#c8323a",
    "desc": "WarTech twin-boom bounty hunter with a tracking dish and prisoner cell.",
    "value": 28000,
-   "hours": 1.4
+   "hours": 1.4,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "halberd",
@@ -5112,7 +5323,11 @@
    "color": "#c8323a",
    "desc": "WarTech gunship with two L cannons and a dorsal turret.",
    "value": 180000,
-   "hours": 3.9
+   "hours": 3.9,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "harrow",
@@ -5144,12 +5359,16 @@
    "drones": 0,
    "cool": 1.6,
    "energy": 1.5,
-   "gear": "Crew bay with 4 seats for hired crew",
+   "gear": "Crew bay with 4 seats for landing with your crew",
    "crew": 4,
    "color": "#c8323a",
    "desc": "WarTech x Corvane dropship with a rear ramp and a crew bay.",
    "value": 340000,
-   "hours": 8.2
+   "hours": 8.2,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "scrapjaw",
@@ -5185,7 +5404,12 @@
    "color": "#d9b13a",
    "desc": "Optimus x Atlas salvager with grabbing claws and a strip beam.",
    "value": 150000,
-   "hours": 3.7
+   "hours": 3.7,
+   "paths": [
+    "hauling",
+    "extraction",
+    "hunting"
+   ]
   },
   {
    "key": "ghostrunner",
@@ -5222,7 +5446,12 @@
    "color": "#9a6cff",
    "desc": "Umbra smuggler with a hidden hold and quiet engines.",
    "value": 110000,
-   "hours": 3.4
+   "hours": 3.4,
+   "paths": [
+    "exploration",
+    "hauling",
+    "gunnery"
+   ]
   },
   {
    "key": "lifeline",
@@ -5257,7 +5486,11 @@
    "color": "#7fe6ff",
    "desc": "Helix medical ship with a med bay and rescue light bars.",
    "value": 95000,
-   "hours": 3.3
+   "hours": 3.3,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "talon",
@@ -5292,7 +5525,11 @@
    "color": "#c8323a",
    "desc": "WarTech forward-swept interceptor with big canards and a single huge engine.",
    "value": 30000,
-   "hours": 1.4
+   "hours": 1.4,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "swift",
@@ -5326,7 +5563,11 @@
    "color": "#7fe6ff",
    "desc": "Helix white-and-cyan canard delta built for raw speed.",
    "value": 26000,
-   "hours": 1.4
+   "hours": 1.4,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "vesper",
@@ -5362,7 +5603,11 @@
    "color": "#9a6cff",
    "desc": "Umbra faceted black arrowhead with canted tails and violet seams.",
    "value": 48000,
-   "hours": 1.8
+   "hours": 1.8,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "gemini",
@@ -5397,7 +5642,11 @@
    "color": "#c8323a",
    "desc": "Twin gun fuselages joined by a Corvane centre wing and cockpit pod.",
    "value": 55000,
-   "hours": 2.0
+   "hours": 2.0,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "lancer",
@@ -5433,7 +5682,11 @@
    "color": "#c8323a",
    "desc": "WarTech armoured heavy fighter with a nose cannon and twin nacelles.",
    "value": 120000,
-   "hours": 3.5
+   "hours": 3.5,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "nightjar",
@@ -5470,7 +5723,11 @@
    "color": "#9a6cff",
    "desc": "Umbra flying-wing stealth bomber with buried engines and a bomb bay.",
    "value": 210000,
-   "hours": 4.2
+   "hours": 4.2,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "skiff",
@@ -5503,7 +5760,13 @@
    "cool": 1.0,
    "energy": 0.9,
    "color": "#f2c230",
-   "desc": "Little Optimus ore runabout: a laser, a gun and a pocket-sized skip. Long ago every new freelancer was handed one."
+   "desc": "Little Optimus ore runabout: a laser, a gun and a pocket-sized skip. Long ago every new freelancer was handed one.",
+   "paths": [
+    "extraction",
+    "hunting",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "barnacle",
@@ -5538,7 +5801,12 @@
    "color": "#2fa392",
    "desc": "Tidewright salvage boat with grabbing arms and a winch. The cheapest way into the wreck trade.",
    "value": 23500,
-   "hours": 1.3
+   "hours": 1.3,
+   "paths": [
+    "hauling",
+    "extraction",
+    "hunting"
+   ]
   },
   {
    "key": "stevedore",
@@ -5575,7 +5843,12 @@
    "color": "#2fa392",
    "desc": "Tidewright freighter: a bare spine whose ribs clutch six drums. The biggest hold short of a Leviathan.",
    "value": 371000,
-   "hours": 8.3
+   "hours": 8.3,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "sojourn",
@@ -5613,7 +5886,12 @@
    "color": "#c23a3e",
    "desc": "Halcyon liner for one captain and a few guests: the longest legs of any ship, and a med bay on board.",
    "value": 628500,
-   "hours": 9.1
+   "hours": 9.1,
+   "paths": [
+    "exploration",
+    "command",
+    "gunnery"
+   ]
   },
   {
    "key": "outrider",
@@ -5650,7 +5928,11 @@
    "color": "#4f8fe0",
    "desc": "A retired patrol interceptor, signed over by System Security to pilots who bring people in. Never sold.",
    "value": 36000,
-   "hours": 1.6
+   "hours": 1.6,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "gaff",
@@ -5686,7 +5968,11 @@
    "color": "#d8842c",
    "desc": "A pirate raider built from three wrecks and a grudge. Nobody sells one; the crews give it to their own.",
    "value": 33000,
-   "hours": 1.5
+   "hours": 1.5,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "starling",
@@ -5722,7 +6008,11 @@
    "color": "#9a6cff",
    "desc": "One Umbra ramjet with a seat on top: a spiked intake, a ragged little delta and nothing to spare.",
    "value": 44000,
-   "hours": 1.8
+   "hours": 1.8,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "flint",
@@ -5758,7 +6048,11 @@
    "color": "#9a6cff",
    "desc": "Umbra strike bomber of flat black panes with a vee tail: one heavy gun, one bomb bay and a quiet way home.",
    "value": 50000,
-   "hours": 1.9
+   "hours": 1.9,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "blackcap",
@@ -5795,7 +6089,11 @@
    "color": "#9a6cff",
    "desc": "Umbra needle with two huge spiked engines. It outruns whatever it can't hide from.",
    "value": 300000,
-   "hours": 4.8
+   "hours": 4.8,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "hawkmoth",
@@ -5833,7 +6131,11 @@
    "color": "#9a6cff",
    "desc": "Umbra gull-winged bomber with a broad smooth back, no tail and two long bomb bays.",
    "value": 225000,
-   "hours": 4.3
+   "hours": 4.3,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "duskwing",
@@ -5871,7 +6173,11 @@
    "color": "#8a90a8",
    "desc": "Umbra raider in slate grey: a slim body, long narrow wings and the tanks to come home from deep space.",
    "value": 250000,
-   "hours": 4.5
+   "hours": 4.5,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "strix",
@@ -5908,7 +6214,11 @@
    "color": "#9a6cff",
    "desc": "Umbra fast bomber with diamond wings and leaning tails. In, drop, and gone.",
    "value": 265000,
-   "hours": 4.6
+   "hours": 4.6,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "nocturne",
@@ -5946,7 +6256,11 @@
    "color": "#9a6cff",
    "desc": "Umbra's great black flying wing: a crew bridge, two heavy guns and a double sawtooth behind.",
    "value": 850000,
-   "hours": 9.8
+   "hours": 9.8,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "cormorant",
@@ -5984,7 +6298,11 @@
    "color": "#9a6cff",
    "desc": "Umbra's fastest big ship: a swan neck, a folded delta and six engines side by side.",
    "value": 1050000,
-   "hours": 10.4
+   "hours": 10.4,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "tusker",
@@ -6020,7 +6338,11 @@
    "color": "#c8323a",
    "desc": "WarTech ground-attack ship: a rotary L cannon with an armoured tub, two engines and a pilot bolted to it.",
    "value": 46000,
-   "hours": 1.8
+   "hours": 1.8,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "stiletto",
@@ -6056,7 +6378,11 @@
    "color": "#c8323a",
    "desc": "WarTech needle with one enormous engine. Nothing in its class is faster in a straight line.",
    "value": 31500,
-   "hours": 1.5
+   "hours": 1.5,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "partisan",
@@ -6092,7 +6418,11 @@
    "color": "#c8323a",
    "desc": "WarTech duellist: a needle cabin between two charged tines that reach forward as they load, and four burners.",
    "value": 52000,
-   "hours": 1.9
+   "hours": 1.9,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "broadsword",
@@ -6129,7 +6459,11 @@
    "color": "#c8323a",
    "desc": "WarTech fleet interceptor. The wings swing back as it runs, and it runs a long way from home.",
    "value": 240000,
-   "hours": 4.4
+   "hours": 4.4,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "cataphract",
@@ -6162,13 +6496,17 @@
    "drones": 0,
    "cool": 1.3,
    "energy": 1.2,
-   "gear": "Lift fans, rocket pods, 2 seats for hired crew",
+   "gear": "Lift fans, rocket pods, 2 seats for landing with your crew",
    "crew": 2,
    "deck_w": 0.32,
    "color": "#c8323a",
    "desc": "WarTech gunship with two lift fans, a chin gun and room for a boarding party.",
    "value": 165000,
-   "hours": 3.8
+   "hours": 3.8,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "warhammer",
@@ -6207,7 +6545,11 @@
    "color": "#c8323a",
    "desc": "WarTech heavy bomber: eight engines, two bays of bombs and wings like barn doors.",
    "value": 520000,
-   "hours": 8.8
+   "hours": 8.8,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "bombard",
@@ -6245,7 +6587,11 @@
    "color": "#c8323a",
    "desc": "WarTech missile ship: six tubes on its back, each with a warhead the size of a Sparrow.",
    "value": 460000,
-   "hours": 8.6
+   "hours": 8.6,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "poleaxe",
@@ -6283,7 +6629,11 @@
    "color": "#c8323a",
    "desc": "WarTech assault bomber: a hammerhead of launch cells driven by three bare reactors that spin faster the harder it burns.",
    "value": 780000,
-   "hours": 9.6
+   "hours": 9.6,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "culverin",
@@ -6321,7 +6671,11 @@
    "color": "#c8323a",
    "desc": "WarTech siege ship: one coil gun as long as the hull, six spinning coils, and a ship hung on it wherever it would fit.",
    "value": 1080000,
-   "hours": 10.4
+   "hours": 10.4,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "halyard",
@@ -6357,7 +6711,12 @@
    "color": "#d8b25a",
    "desc": "Corvane courier built round a catapult: the sled runs out between the prongs and throws a drone ahead of the ship.",
    "value": 30000,
-   "hours": 1.4
+   "hours": 1.4,
+   "paths": [
+    "hauling",
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "castellan",
@@ -6395,7 +6754,12 @@
    "color": "#d8b25a",
    "desc": "Corvane escort with a ring of guns round its dome. The ring turns until one faces the trouble, and that one fires.",
    "value": 160000,
-   "hours": 3.8
+   "hours": 3.8,
+   "paths": [
+    "gunnery",
+    "exploration",
+    "command"
+   ]
   },
   {
    "key": "consul",
@@ -6431,7 +6795,12 @@
    "color": "#d8b25a",
    "desc": "Corvane command gunship. Its tail of gold vanes opens to listen or to charge, and closes when it has somewhere to be.",
    "value": 235000,
-   "hours": 4.3
+   "hours": 4.3,
+   "paths": [
+    "gunnery",
+    "exploration",
+    "command"
+   ]
   },
   {
    "key": "chamberlain",
@@ -6466,7 +6835,12 @@
    "color": "#d8b25a",
    "desc": "Corvane drone hospital: an open dock in its lap and two long arms to bring the patients in.",
    "value": 120000,
-   "hours": 3.5
+   "hours": 3.5,
+   "paths": [
+    "command",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "seneschal",
@@ -6505,7 +6879,12 @@
    "color": "#d8b25a",
    "desc": "Corvane light carrier: a revolver the size of a house turns a fresh drone into the launch trough each time one leaves.",
    "value": 620000,
-   "hours": 9.1
+   "hours": 9.1,
+   "paths": [
+    "command",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "palatine",
@@ -6544,7 +6923,12 @@
    "color": "#d8b25a",
    "desc": "Corvane battlecruiser: a halo of guns turns round the citadel and answers whoever is nearest, one battery at a time.",
    "value": 1100000,
-   "hours": 10.5
+   "hours": 10.5,
+   "paths": [
+    "gunnery",
+    "command",
+    "exploration"
+   ]
   },
   {
    "key": "petrel",
@@ -6580,7 +6964,11 @@
    "color": "#7fe6ff",
    "desc": "Helix long-range scout. The wings gather sunlight at a cruise and sweep back out of the way when you boost.",
    "value": 24000,
-   "hours": 1.3
+   "hours": 1.3,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "tern",
@@ -6617,7 +7005,11 @@
    "color": "#7fe6ff",
    "desc": "The only ship Helix will admit is a warship. The nose opens, the nose glows, and then it is somebody else's problem.",
    "value": 39000,
-   "hours": 1.6
+   "hours": 1.6,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "heron",
@@ -6653,7 +7045,11 @@
    "color": "#7fe6ff",
    "desc": "Helix surveyor on a long neck. The dish opens like a flower and hears a rock turn over three belts away.",
    "value": 150000,
-   "hours": 3.7
+   "hours": 3.7,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "albatross",
@@ -6690,7 +7086,12 @@
    "color": "#7fe6ff",
    "desc": "Helix explorer for journeys counted in years. The crew live in the wheel, where soup stays in the bowl.",
    "value": 560000,
-   "hours": 8.9
+   "hours": 8.9,
+   "paths": [
+    "exploration",
+    "hauling",
+    "command"
+   ]
   },
   {
    "key": "condor",
@@ -6726,7 +7127,12 @@
    "color": "#7fe6ff",
    "desc": "Helix observatory: two hulls holding up one very good telescope. It looks at whatever you look at, only better.",
    "value": 600000,
-   "hours": 9.0
+   "hours": 9.0,
+   "paths": [
+    "exploration",
+    "command",
+    "gunnery"
+   ]
   },
   {
    "key": "badger",
@@ -6763,7 +7169,12 @@
    "color": "#f2c230",
    "desc": "Optimus miner with the laser for a nose. Six beams turn together, meet at one point, and the rock is at that point.",
    "value": 26000,
-   "hours": 1.4
+   "hours": 1.4,
+   "paths": [
+    "extraction",
+    "hunting",
+    "hauling"
+   ]
   },
   {
    "key": "quarryman",
@@ -6800,7 +7211,12 @@
    "color": "#f2c230",
    "desc": "Optimus stone cutter with a laser in each arm. It takes rock home in slices.",
    "value": 145000,
-   "hours": 3.7
+   "hours": 3.7,
+   "paths": [
+    "extraction",
+    "hunting",
+    "hauling"
+   ]
   },
   {
    "key": "mattock",
@@ -6837,7 +7253,12 @@
    "color": "#f2c230",
    "desc": "Optimus war miner: a laser lance between two armoured cheeks. Built for rock, and nobody has told it about hulls.",
    "value": 190000,
-   "hours": 4.0
+   "hours": 4.0,
+   "paths": [
+    "gunnery",
+    "extraction",
+    "hunting"
+   ]
   },
   {
    "key": "dragline",
@@ -6877,7 +7298,12 @@
    "color": "#f2c230",
    "desc": "Optimus open-cast digger. The wheel digs, the belt carries, the hopper fills, and the crew argue about the radio.",
    "value": 420000,
-   "hours": 8.5
+   "hours": 8.5,
+   "paths": [
+    "extraction",
+    "hunting",
+    "hauling"
+   ]
   },
   {
    "key": "cauldron",
@@ -6914,7 +7340,12 @@
    "color": "#f2c230",
    "desc": "Optimus smelter: fire down the sides and a crucible in the middle that turns its heat on the rock. Do not brake hard.",
    "value": 540000,
-   "hours": 8.8
+   "hours": 8.8,
+   "paths": [
+    "extraction",
+    "hunting",
+    "hauling"
+   ]
   },
   {
    "key": "derrick",
@@ -6954,7 +7385,12 @@
    "color": "#f2c230",
    "desc": "Optimus drill rig. It takes hold of an asteroid with both arms and does not let go until the middle is gone.",
    "value": 1000000,
-   "hours": 22.8
+   "hours": 22.8,
+   "paths": [
+    "extraction",
+    "hunting",
+    "command"
+   ]
   },
   {
    "key": "kingfisher",
@@ -6991,7 +7427,12 @@
    "color": "#7fe6ff",
    "desc": "Helix rescue ship. A stretcher pod slides out of its side to meet a lifepod, and slides back in twice as fast.",
    "value": 130000,
-   "hours": 3.5
+   "hours": 3.5,
+   "paths": [
+    "exploration",
+    "gunnery",
+    "command"
+   ]
   },
   {
    "key": "drover",
@@ -7026,7 +7467,12 @@
    "color": "#7fc268",
    "desc": "Atlas courier with six canisters on a turning drum. The one you want is always the sixth.",
    "value": 21000,
-   "hours": 1.2
+   "hours": 1.2,
+   "paths": [
+    "hauling",
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "bullock",
@@ -7061,7 +7507,12 @@
    "color": "#7fc268",
    "desc": "Atlas tug: two engines, one reel of cable and nothing to prove. It pulls things far bigger than itself.",
    "value": 98000,
-   "hours": 3.3
+   "hours": 3.3,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "percheron",
@@ -7099,7 +7550,12 @@
    "color": "#7fc268",
    "desc": "Atlas freighter that got tired of pirates. The cargo lids slide back, and it isn't cargo.",
    "value": 205000,
-   "hours": 4.1
+   "hours": 4.1,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "dray",
@@ -7137,7 +7593,12 @@
    "color": "#7fc268",
    "desc": "Atlas flatbed. The whole back is cargo, and a crane rolls up and down it so nobody has to.",
    "value": 330000,
-   "hours": 8.2
+   "hours": 8.2,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "teamster",
@@ -7173,7 +7634,12 @@
    "color": "#7fc268",
    "desc": "Atlas tractor with two wagons on behind. They follow it round every corner, a moment late.",
    "value": 420000,
-   "hours": 8.5
+   "hours": 8.5,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "clydesdale",
@@ -7211,7 +7677,12 @@
    "color": "#7fc268",
    "desc": "Atlas heavy lifter: eight tanks the size of houses, held on by arms the size of ships.",
    "value": 920000,
-   "hours": 21.9
+   "hours": 21.9,
+   "paths": [
+    "hauling",
+    "command",
+    "gunnery"
+   ]
   },
   {
    "key": "limpet",
@@ -7247,7 +7718,12 @@
    "color": "#2fc3ae",
    "desc": "Tidewright wrecker: a domed shell with a ring of cutters running round the rim. It settles on a wreck and leaves a smaller one.",
    "value": 29000,
-   "hours": 1.4
+   "hours": 1.4,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "cuttle",
@@ -7282,7 +7758,12 @@
    "color": "#2fc3ae",
    "desc": "Tidewright courier that swims. The fins ripple when it moves, and nobody at the yard will say what they do.",
    "value": 26000,
-   "hours": 1.4
+   "hours": 1.4,
+   "paths": [
+    "hauling",
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "trawler",
@@ -7319,7 +7800,12 @@
    "color": "#2fc3ae",
    "desc": "Tidewright salvager. Two booms swing out with a magnet on each, and the hold fills itself.",
    "value": 125000,
-   "hours": 3.5
+   "hours": 3.5,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "floe",
@@ -7359,7 +7845,11 @@
    "color": "#2fc3ae",
    "desc": "Tidewright icebreaker built round one harpoon gun. The gun kicks back half its own length every time.",
    "value": 215000,
-   "hours": 4.2
+   "hours": 4.2,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "dredger",
@@ -7399,7 +7889,12 @@
    "color": "#2fc3ae",
    "desc": "Tidewright shipbreaker: two hulls, a bin between them, and a crane that turns its claw to whatever is left.",
    "value": 460000,
-   "hours": 8.6
+   "hours": 8.6,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "capstan",
@@ -7438,7 +7933,12 @@
    "color": "#2fc3ae",
    "desc": "Tidewright tug: a horseshoe of hull round one enormous winch. If it can be pulled, it has been.",
    "value": 520000,
-   "hours": 8.8
+   "hours": 8.8,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "mistral",
@@ -7474,7 +7974,11 @@
    "color": "#d8464f",
    "desc": "Halcyon racer with a folded fan on each shoulder. Open the throttle and both spread wide, mostly for the photographs.",
    "value": 36000,
-   "hours": 1.6
+   "hours": 1.6,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "aurelia",
@@ -7510,7 +8014,11 @@
    "color": "#d8464f",
    "desc": "Halcyon cruiser shaped like something from a deep sea: a lit glass bell, and four long ribbons that taste the space behind it.",
    "value": 215000,
-   "hours": 4.2
+   "hours": 4.2,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "cantor",
@@ -7547,7 +8055,12 @@
    "color": "#8a5cc8",
    "desc": "An Oruun courier built like a tuning fork: two long tines either side of the pilot, humming one note between them. Never sold.",
    "value": 36000,
-   "hours": 1.6
+   "hours": 1.6,
+   "paths": [
+    "exploration",
+    "hauling",
+    "gunnery"
+   ]
   },
   {
    "key": "chorale",
@@ -7584,7 +8097,11 @@
    "color": "#8a5cc8",
    "desc": "An Oruun ship that carries freight and keeps its neighbours safe: a great ring round a slim hull, and a strong shield. Never sold.",
    "value": 175000,
-   "hours": 3.9
+   "hours": 3.9,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "samara",
@@ -7621,7 +8138,11 @@
    "color": "#2f6b47",
    "desc": "A Thessil scout named for a winged seed: a round dark green hull in one smooth crescent of a wing, edged in copper. Never sold.",
    "value": 34000,
-   "hours": 1.5
+   "hours": 1.5,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "arbour",
@@ -7658,7 +8179,12 @@
    "color": "#2f6b47",
    "desc": "A Thessil freighter that carries its own weather: a long dark green hull with a garden under glass between two cargo bays. Never sold.",
    "value": 165000,
-   "hours": 3.8
+   "hours": 3.8,
+   "paths": [
+    "hauling",
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "merlin",
@@ -7695,7 +8221,11 @@
    "color": "#9a6cff",
    "desc": "Umbra duellist drawn in one line from nose to wing tip. Two M guns, no patience, and gone before the echo.",
    "value": 55000,
-   "hours": 2.0
+   "hours": 2.0,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "goshawk",
@@ -7734,7 +8264,11 @@
    "color": "#9a6cff",
    "desc": "Umbra's black diamond with claws: two L guns on its faces and a turret that stays under the floor until it is wanted.",
    "value": 290000,
-   "hours": 4.8
+   "hours": 4.8,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "gyrfalcon",
@@ -7773,7 +8307,11 @@
    "color": "#9a6cff",
    "desc": "The largest ship Umbra will not confirm. Four L guns, eight flush hatches and a hold of silence.",
    "value": 1400000,
-   "hours": 27.2
+   "hours": 27.2,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "buckler",
@@ -7809,7 +8347,11 @@
    "color": "#c8323a",
    "desc": "WarTech shield fighter with a point at the front and an emitter two sizes too big behind the seat. It goes in first.",
    "value": 50000,
-   "hours": 1.9
+   "hours": 1.9,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "mace",
@@ -7847,7 +8389,11 @@
    "color": "#c8323a",
    "desc": "WarTech brawler: four M guns, forward wings and a bow made to be the first thing anyone meets.",
    "value": 255000,
-   "hours": 4.5
+   "hours": 4.5,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "claymore",
@@ -7888,7 +8434,11 @@
    "color": "#c8323a",
    "desc": "WarTech battleship shaped like the thing it is named after: a long blade, two XL guns and a bridge where the hand would go.",
    "value": 1350000,
-   "hours": 26.7
+   "hours": 26.7,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "margrave",
@@ -7928,7 +8478,12 @@
    "color": "#d8b25a",
    "desc": "Corvane dreadnought: a dagger of stacked decks built round one gun as long as most ships. Four turrets see to everything the gun is not pointed at.",
    "value": 1650000,
-   "hours": 30.0
+   "hours": 30.0,
+   "paths": [
+    "gunnery",
+    "command",
+    "exploration"
+   ]
   },
   {
    "key": "turbot",
@@ -7967,7 +8522,12 @@
    "color": "#2fc3ae",
    "desc": "Tidewright runabout with too much engine: a flat round hull, two stubby prongs, a cockpit hung out on the side and a hold the paperwork leaves out.",
    "value": 185000,
-   "hours": 4.0
+   "hours": 4.0,
+   "paths": [
+    "hauling",
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "scythe",
@@ -8004,7 +8564,11 @@
    "color": "#d8d2c0",
    "desc": "A black raider with bone on every edge and two lit eyes over a beak. Umbra says WarTech built it. WarTech says Umbra did. Both will sell you one.",
    "value": 225000,
-   "hours": 4.3
+   "hours": 4.3,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "sirocco",
@@ -8040,7 +8604,11 @@
    "color": "#d8464f",
    "desc": "Halcyon racer drawn as one crescent of crimson wing round a slim ivory hull. It wins often, and is late to the prize giving on purpose.",
    "value": 42000,
-   "hours": 1.7
+   "hours": 1.7,
+   "paths": [
+    "exploration",
+    "gunnery"
+   ]
   },
   {
    "key": "katar",
@@ -8076,7 +8644,11 @@
    "color": "#c8323a",
    "desc": "WarTech strike fighter, shut like a fist until somebody shoots. Then both wings slide out on their rails and let the heat go.",
    "value": 51000,
-   "hours": 1.9
+   "hours": 1.9,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "glaive",
@@ -8114,7 +8686,11 @@
    "color": "#c8323a",
    "desc": "WarTech dogfighter with two blades a side stacked on one great pivot. In a fight they scissor apart, a gun on the end of each.",
    "value": 52000,
-   "hours": 1.9
+   "hours": 1.9,
+   "paths": [
+    "gunnery",
+    "exploration"
+   ]
   },
   {
    "key": "cruiser",
@@ -8189,6 +8765,12 @@
      "spd": 0.95,
      "thrust": 0.9
     }
+   ],
+   "paths": [
+    "extraction",
+    "hunting",
+    "gunnery",
+    "exploration"
    ]
   }
  ],
@@ -8200,7 +8782,6 @@
    "desc": "Cuts small and medium rocks into loose ore.",
    "price": 420,
    "grow": 1.38,
-   "power": 0.4,
    "spd": 205,
    "dmg": 17,
    "cap": 0,
@@ -8214,7 +8795,6 @@
    "desc": "Collects floating ore and returns it to a drop-off.",
    "price": 340,
    "grow": 1.38,
-   "power": 0.3,
    "spd": 225,
    "dmg": 0,
    "cap": 16,
@@ -8227,7 +8807,6 @@
    "desc": "Lands on a rock and strips its surface, spilling ore.",
    "price": 1100,
    "grow": 1.45,
-   "power": 0.8,
    "spd": 137,
    "dmg": 40,
    "cap": 0,
@@ -8241,7 +8820,6 @@
    "desc": "Collects ore and accepts transfers from miners in the field.",
    "price": 950,
    "grow": 1.42,
-   "power": 0.6,
    "spd": 185,
    "dmg": 0,
    "cap": 60,
@@ -8254,7 +8832,6 @@
    "desc": "Mines and carries its own ore; unloads into transports.",
    "price": 1200,
    "grow": 1.52,
-   "power": 1.2,
    "spd": 112,
    "dmg": 120,
    "cap": 75,
@@ -8268,7 +8845,6 @@
    "desc": "Huge field transport and collector.",
    "price": 2200,
    "grow": 1.52,
-   "power": 1.5,
    "spd": 145,
    "dmg": 0,
    "cap": 220,
@@ -8282,7 +8858,6 @@
    "desc": "Swallows fragments whole and grinds large rocks with drum cutters.",
    "price": 5400,
    "grow": 1.6,
-   "power": 3,
    "spd": 100,
    "dmg": 350,
    "cap": 180,
@@ -8297,7 +8872,6 @@
    "desc": "Launches its own drone wing and mines large rocks.",
    "price": 11000,
    "grow": 1.65,
-   "power": 5,
    "spd": 125,
    "dmg": 650,
    "cap": 320,
@@ -8312,7 +8886,6 @@
    "desc": "Collects ore and refines it in place; no return trips.",
    "price": 3800,
    "grow": 1.55,
-   "power": 2.5,
    "spd": 125,
    "dmg": 0,
    "cap": 90,
@@ -8326,7 +8899,6 @@
    "desc": "Wide-area extraction arm with immense storage.",
    "price": 18000,
    "grow": 1.75,
-   "power": 6,
    "spd": 85,
    "dmg": 1200,
    "cap": 700,
@@ -8342,7 +8914,6 @@
    "desc": "Drills deep: works through hard rocks and formation cores.",
    "price": 900,
    "grow": 1.5,
-   "power": 1,
    "spd": 120,
    "dmg": 70,
    "cap": 0,
@@ -8358,7 +8929,6 @@
    "desc": "Clamps onto large rocks only and processes them in bulk.",
    "price": 2600,
    "grow": 1.55,
-   "power": 2,
    "spd": 95,
    "dmg": 210,
    "cap": 0,
@@ -8374,7 +8944,6 @@
    "desc": "Colossal stationary installation: anchors in the densest field and mines everything around it.",
    "price": 42000,
    "grow": 1.8,
-   "power": 10,
    "spd": 40,
    "dmg": 900,
    "cap": 900,
@@ -8393,7 +8962,6 @@
    "desc": "Pure logistics: shuttles stock between field transports and drop-offs.",
    "price": 1600,
    "grow": 1.5,
-   "power": 1.2,
    "spd": 170,
    "dmg": 0,
    "cap": 360,
@@ -8408,7 +8976,6 @@
    "desc": "Escorts your ship and tops up its fuel. Carries 120 fuel, then must fly home to refill.",
    "price": 1800,
    "grow": 1.6,
-   "power": 0.4,
    "spd": 260,
    "dmg": 0,
    "cap": 0,
@@ -8422,7 +8989,6 @@
    "key": "depot",
    "name": "Storage depot",
    "cost": 650,
-   "power": 1,
    "storage": 600,
    "dropoff": 1,
    "field": 1,
@@ -8433,7 +8999,6 @@
    "key": "refinery",
    "name": "Refinery",
    "cost": 1800,
-   "power": 3,
    "dropoff": 1,
    "field": 1,
    "color": "#f0bf6f",
@@ -8443,7 +9008,6 @@
    "key": "factory",
    "name": "Manufacturing plant",
    "cost": 3200,
-   "power": 5,
    "color": "#be9ef8",
    "desc": "Runs manufacturing recipes. Each plant cuts vehicle prices 10% (max 40%)."
   },
@@ -8451,32 +9015,13 @@
    "key": "dronefab",
    "name": "Drone factory",
    "cost": 2400,
-   "power": 4,
    "color": "#8ff0c8",
    "desc": "Required for advanced vehicles. Cuts vehicle prices 10% (max 40% with plants)."
-  },
-  {
-   "key": "power",
-   "name": "Power station",
-   "cost": 1500,
-   "power": -20,
-   "color": "#ffe46b",
-   "desc": "Supplies 20 power to this planet's installations."
-  },
-  {
-   "key": "lab",
-   "name": "Assay laboratory",
-   "cost": 2000,
-   "power": 3,
-   "cr": 6.0,
-   "color": "#a6c8ff",
-   "desc": "Runs ore assays for clients: 6 credits a second while powered, paid into your station account (collect in person, holds 10 minutes)."
   },
   {
    "key": "shipyard",
    "name": "Shipyard",
    "cost": 6000,
-   "power": 6,
    "color": "#ffb08a",
    "desc": "Builds tier 3+ hulls and capital vehicles; -10% hull prices."
   },
@@ -8484,7 +9029,6 @@
    "key": "terminal",
    "name": "Logistics terminal",
    "cost": 2800,
-   "power": 2,
    "storage": 300,
    "dropoff": 1,
    "field": 1,
@@ -8495,7 +9039,6 @@
    "key": "tradeport",
    "name": "Orbital trade port",
    "cost": 5200,
-   "power": 2,
    "color": "#ffd08a",
    "desc": "+8% sale prices on this planet; doubles contract offers."
   }
@@ -9827,7 +10370,7 @@
   {
    "key": "prison_serve",
    "name": "Time served",
-   "desc": "Serve a sentence in Gravelock.",
+   "desc": "Serve a prison sentence to the end.",
    "cat": "Bounties & law",
    "tier": "bronze",
    "metric": "served",
@@ -9836,7 +10379,7 @@
   {
    "key": "prison_escape",
    "name": "Over the wall",
-   "desc": "Break out of Gravelock.",
+   "desc": "Break out of a prison.",
    "cat": "Bounties & law",
    "tier": "silver",
    "metric": "escapes",
@@ -9917,7 +10460,7 @@
   {
    "key": "profit100k",
    "name": "In the black",
-   "desc": "Make 100,000 CR of trading profit.",
+   "desc": "Make \u20a2100,000 of trading profit.",
    "cat": "Trade & hauling",
    "tier": "silver",
    "metric": "profit",
@@ -9926,7 +10469,7 @@
   {
    "key": "profit1m",
    "name": "Market maker",
-   "desc": "Make 1,000,000 CR of trading profit.",
+   "desc": "Make \u20a21,000,000 of trading profit.",
    "cat": "Trade & hauling",
    "tier": "gold",
    "metric": "profit",
@@ -10016,7 +10559,7 @@
   {
    "key": "data50k",
    "name": "Data broker",
-   "desc": "Sell 50,000 CR of exploration data.",
+   "desc": "Sell \u20a250,000 of exploration data.",
    "cat": "Salvage & exploration",
    "tier": "silver",
    "metric": "data_sold",
@@ -10042,7 +10585,7 @@
   },
   {
    "key": "codex_all",
-   "name": "Encyclopaedia Beltica",
+   "name": "The Complete Contractor",
    "desc": "Fill in every codex entry.",
    "cat": "Salvage & exploration",
    "tier": "gold",
@@ -10061,7 +10604,7 @@
   {
    "key": "smuggle100k",
    "name": "Kingpin",
-   "desc": "Earn 100,000 CR from contraband.",
+   "desc": "Earn \u20a2100,000 from contraband.",
    "cat": "Underworld",
    "tier": "gold",
    "metric": "smuggled",
@@ -10354,6 +10897,186 @@
    "tier": "gold",
    "metric": "makers",
    "goal": 6
+  },
+  {
+   "key": "boss1",
+   "name": "Wanted no longer",
+   "desc": "Beat one of the named bosses.",
+   "cat": "Bosses & giants",
+   "tier": "bronze",
+   "metric": "bosses",
+   "goal": 1
+  },
+  {
+   "key": "boss_all",
+   "name": "Every name crossed off",
+   "desc": "Beat all twelve named bosses.",
+   "cat": "Bosses & giants",
+   "tier": "gold",
+   "metric": "bosses",
+   "goal": 12
+  },
+  {
+   "key": "giant1",
+   "name": "Bigger than it looked",
+   "desc": "Bring down a giant beast.",
+   "cat": "Bosses & giants",
+   "tier": "silver",
+   "metric": "giants",
+   "goal": 1
+  },
+  {
+   "key": "giant_all",
+   "name": "Six of the biggest",
+   "desc": "Bring down all six kinds of giant beast.",
+   "cat": "Bosses & giants",
+   "tier": "gold",
+   "metric": "giants",
+   "goal": 6
+  },
+  {
+   "key": "deep1",
+   "name": "Small ship, large animal",
+   "desc": "Kill one of the giants of space for Hedda.",
+   "cat": "Bosses & giants",
+   "tier": "silver",
+   "metric": "deep",
+   "goal": 1
+  },
+  {
+   "key": "deep_all",
+   "name": "Nothing left out there",
+   "desc": "Kill all ten giants of space.",
+   "cat": "Bosses & giants",
+   "tier": "gold",
+   "metric": "deep",
+   "goal": 10
+  },
+  {
+   "key": "cards1",
+   "name": "Dealt in",
+   "desc": "Win a match of Broadside.",
+   "cat": "Games & nights out",
+   "tier": "bronze",
+   "metric": "cards_won",
+   "goal": 1
+  },
+  {
+   "key": "cup1",
+   "name": "Silverware",
+   "desc": "Win a Broadside cup.",
+   "cat": "Games & nights out",
+   "tier": "silver",
+   "metric": "cups",
+   "goal": 1
+  },
+  {
+   "key": "cup_top",
+   "name": "Champion's table",
+   "desc": "Win the Captains' Cup.",
+   "cat": "Games & nights out",
+   "tier": "gold",
+   "metric": "cups_captains",
+   "goal": 1
+  },
+  {
+   "key": "casino1",
+   "name": "Beginner's luck",
+   "desc": "Win a bet at the Perihelion.",
+   "cat": "Games & nights out",
+   "tier": "bronze",
+   "metric": "casino_wins",
+   "goal": 1
+  },
+  {
+   "key": "arcade4",
+   "name": "Pocket full of nothing",
+   "desc": "Try all four of the old arcade machines.",
+   "cat": "Games & nights out",
+   "tier": "bronze",
+   "metric": "arcade",
+   "goal": 4
+  },
+  {
+   "key": "fest1",
+   "name": "One of the crowd",
+   "desc": "Make a festival grow.",
+   "cat": "Games & nights out",
+   "tier": "bronze",
+   "metric": "festivals",
+   "goal": 1
+  },
+  {
+   "key": "vault1",
+   "name": "Inside job",
+   "desc": "Finish a break-in planned at the Last Call.",
+   "cat": "Underworld",
+   "tier": "silver",
+   "metric": "heists",
+   "goal": 1
+  },
+  {
+   "key": "casino_job",
+   "name": "The house always loses once",
+   "desc": "Pull off the heist on the Perihelion.",
+   "cat": "Underworld",
+   "tier": "gold",
+   "metric": "casino_heist",
+   "goal": 1
+  },
+  {
+   "key": "crew3",
+   "name": "Not flying alone",
+   "desc": "Have three crew of your own.",
+   "cat": "Crew & rescue",
+   "tier": "bronze",
+   "metric": "hands",
+   "goal": 3
+  },
+  {
+   "key": "captains10",
+   "name": "Familiar faces",
+   "desc": "Get to know ten of the captains.",
+   "cat": "Crew & rescue",
+   "tier": "silver",
+   "metric": "captains",
+   "goal": 10
+  },
+  {
+   "key": "captain_saved",
+   "name": "Pod in the dark",
+   "desc": "Pick up a captain's escape pod.",
+   "cat": "Crew & rescue",
+   "tier": "bronze",
+   "metric": "captains_saved",
+   "goal": 1
+  },
+  {
+   "key": "museum25",
+   "name": "Worth the ticket",
+   "desc": "Get 25 things on record for your museum.",
+   "cat": "Crafting & home",
+   "tier": "silver",
+   "metric": "exhibits",
+   "goal": 25
+  },
+  {
+   "key": "shelf",
+   "name": "The whole range",
+   "desc": "Fill one maker's shelves in your museum: own every ship they build.",
+   "cat": "Crafting & home",
+   "tier": "gold",
+   "metric": "shelves",
+   "goal": 1
+  },
+  {
+   "key": "full_set",
+   "name": "Matching",
+   "desc": "Own all three pieces of an armour set.",
+   "cat": "Crafting & home",
+   "tier": "bronze",
+   "metric": "full_sets",
+   "goal": 1
   }
  ],
  "MASTERY": [
@@ -10362,9 +11085,9 @@
    "name": "Extraction",
    "desc": "Manual mining",
    "ranks": [
-    "+15% weapon damage",
-    "-20% weapon heat",
-    "+25% weapon damage, beams crit"
+    "+15% mining damage",
+    "-20% mining heat",
+    "+44% mining damage"
    ]
   },
   {
@@ -10374,7 +11097,7 @@
    "ranks": [
     "+20% cargo",
     "Cargo weighs 30% less",
-    "+40% cargo, instant docking"
+    "+40% cargo"
    ]
   },
   {
@@ -10394,7 +11117,17 @@
    "ranks": [
     "+15% rare finds",
     "Rare ore shows on minimap",
-    "+35% rare finds, rarer veins"
+    "+35% rare finds"
+   ]
+  },
+  {
+   "key": "gunnery",
+   "name": "Gunnery",
+   "desc": "Fighting",
+   "ranks": [
+    "+10% gun damage",
+    "Shields recharge 25% faster",
+    "+20% gun damage, +15% shields"
    ]
   },
   {
@@ -10404,7 +11137,7 @@
    "ranks": [
     "+10% top speed",
     "+20% thrust, -30% engine energy",
-    "+20% top speed, afterburner free"
+    "+32% top speed, afterburner free"
    ]
   }
  ],
@@ -11652,8 +12385,22 @@
    "key": "place_gravelock",
    "cat": "places",
    "title": "Gravelock",
-   "text": "The Concord's prison rock off Glacier Drift. Inmates drill the ore tunnels for merits off their sentences, the commissary sells anything for merits, and the old workings behind the shaft hatch go further than the warden admits.",
+   "text": "The Concord's prison under the ice of Hoarfrost. Inmates mop, wash and serve meals for time off their sentences. Now and then somebody gets out through the air shafts and over the lake, and then the Concord keeps a file on them until somebody deletes it.",
    "hint": "End up in Gravelock."
+  },
+  {
+   "key": "place_deadweight",
+   "cat": "places",
+   "title": "Deadweight",
+   "text": "The Clans don't lock you up, they weigh you. In a mine under Ironwake you owe a weight of ore, and every cart on the scale brings you closer to the door. The old hands say the closed drift still goes all the way through.",
+   "hint": "End up in Deadweight."
+  },
+  {
+   "key": "place_larder",
+   "cat": "places",
+   "title": "The Larder",
+   "text": "What the Swarm catches it keeps, alive, in cells of wax under Vharr Gate. Nobody is sentenced to anything. A little blood goes to the vats, and what grows there knows your walk. A few have torn their way out on the heartbeat, smelling like one of them.",
+   "hint": "End up in the Larder."
   },
   {
    "key": "place_home",
@@ -12177,7 +12924,7 @@
    "key": "guide_war",
    "cat": "guide",
    "title": "Going to war, and calling it off",
-   "text": "Once you declare war on a side it stays Hostile, whatever favours you do it. The way out is a truce: 25,000 CR, paid from the Contracts app. They go back to Unfriendly, the friends who stood with you think less of you, and you can choose an enemy again. Everyone in the cluster has a price for peace. The Clans at least print theirs.",
+   "text": "Once you declare war on a side it stays Hostile, whatever favours you do it. The way out is a truce: \u20a225,000, paid from the Contracts app. They go back to Unfriendly, the friends who stood with you think less of you, and you can choose an enemy again. Everyone in the cluster has a price for peace. The Clans at least print theirs.",
    "hint": "Declare war on somebody."
   },
   {
@@ -12256,6 +13003,328 @@
    "title": "Insurance and the med bay",
    "text": "Lose your ship and the insurer replaces it for a tenth of its price, after a wait. It does not replace anything else: the cargo, what was in the lockers and what you were wearing are gone for good. Your credits and everything at your base are safe. You wake up in the med bay, or in Gravelock if you were wanted enough.",
    "hint": "Lose a ship."
+  },
+  {
+   "key": "place_casino",
+   "cat": "places",
+   "title": "The Perihelion",
+   "text": "The only casino in the galaxy, hung in Ember Verge with its own dock. The house runs Orbit, Redline, Meteors and the Ore Reels, and a Broadside table for high stakes. The lights never go down, and nobody can find a clock.",
+   "hint": "Dock at the casino."
+  },
+  {
+   "key": "place_line_works",
+   "cat": "places",
+   "title": "The Works",
+   "text": "The first stop on the old freight line, left behind by a dead company. Opened again under Posy Lund, it mends and upgrades any ship you own, wherever it lies.",
+   "hint": "Open the old line's works."
+  },
+  {
+   "key": "place_line_trade",
+   "cat": "places",
+   "title": "The Trade House",
+   "text": "The freight line's counting room. With Ida Penrose running it, boats fetch your ore home from any station while you get on with something else.",
+   "hint": "Open the old line's trade house."
+  },
+  {
+   "key": "place_line_gate",
+   "cat": "places",
+   "title": "The Gatehouse",
+   "text": "The last lamp on the old line. Dr. Winifred Sloane answers a call for help in a fight, patches you up and passes on word of rare finds.",
+   "hint": "Open the old line's gatehouse."
+  },
+  {
+   "key": "place_arcade",
+   "cat": "places",
+   "title": "Arcade machines",
+   "text": "Old cabinets and pool tables that stand about in stations and cities: Swarm Watch, Loose Rock, Bulkhead and Long Haul. They cost nothing, pay nothing and keep your best score.",
+   "hint": "Play an arcade machine."
+  },
+  {
+   "key": "place_song",
+   "cat": "places",
+   "title": "Song Night",
+   "text": "An Oruun festival held on the great stations in turn. A choir sings on the steps, lanterns go up, and the more you do for it the bigger it grows.",
+   "hint": "Help at Song Night."
+  },
+  {
+   "key": "place_bloom",
+   "cat": "places",
+   "title": "The Bloom",
+   "text": "A Thessil festival held on the great stations in turn, built round one great flower. It opens further the more people help it along.",
+   "hint": "Help at The Bloom."
+  },
+  {
+   "key": "place_cups",
+   "cat": "places",
+   "title": "The Broadside cups",
+   "text": "Three cups go from station to station: Dockside, Lanes and Captains'. Odile Fenn runs them. Pay your way in and the cup waits for you; everybody you beat lets you take one of their cards.",
+   "hint": "Enter a Broadside cup."
+  },
+  {
+   "key": "thr_giant_worm",
+   "cat": "threats",
+   "title": "Great worm",
+   "text": "It lives under desert and badland sand and hears you walking on it. Hunters lay bait and stand very still.",
+   "hint": "Bring one down in a big hunt."
+  },
+  {
+   "key": "thr_giant_hill",
+   "cat": "threats",
+   "title": "Hillback",
+   "text": "It sleeps on the savanna with grass on its back and passes for a hill until it gets up. The way to its weak spot is over the top of it.",
+   "hint": "Bring one down in a big hunt."
+  },
+  {
+   "key": "thr_giant_kraken",
+   "cat": "threats",
+   "title": "Ice kraken",
+   "text": "It lives under frozen lakes in the cold country, and the ice you stand on is its roof.",
+   "hint": "Bring one down in a big hunt."
+  },
+  {
+   "key": "thr_giant_ray",
+   "cat": "threats",
+   "title": "Storm ray",
+   "text": "It never lands. It drinks lightning and hangs more under itself. Hunters have also met stone and spotted cousins of it.",
+   "hint": "Bring one down in a big hunt."
+  },
+  {
+   "key": "thr_giant_crab",
+   "cat": "threats",
+   "title": "Volcano crab",
+   "text": "A small volcano that was not on last year's map. It sleeps in the lava until somebody wakes it.",
+   "hint": "Bring one down in a big hunt."
+  },
+  {
+   "key": "thr_giant_stilt",
+   "cat": "threats",
+   "title": "Stiltwalker",
+   "text": "It walks the woods at night, taller than the trees, and by day nobody can say where it went.",
+   "hint": "Bring one down in a big hunt."
+  },
+  {
+   "key": "thr_giant_stag",
+   "cat": "threats",
+   "title": "Lantern stag",
+   "text": "It grazes alone in the flower meadows of the glowing wilds. When its antlers light up, it has already chosen you.",
+   "hint": "Bring one down in a big hunt."
+  },
+  {
+   "key": "thr_deep_moon",
+   "cat": "threats",
+   "title": "Moon worm",
+   "text": "It hollows out a dead moon and lights it from inside. Watch the walls: they glow before it comes through.",
+   "hint": "Kill it for Hedda."
+  },
+  {
+   "key": "thr_deep_nebula",
+   "cat": "threats",
+   "title": "Nebula leviathan",
+   "text": "It swims in a cloud among the bones of older ones, with its lamps on.",
+   "hint": "Kill it for Hedda."
+  },
+  {
+   "key": "thr_deep_ring",
+   "cat": "threats",
+   "title": "Ring eel",
+   "text": "It goes round inside a gap in a planet's rings and never stops. Only a small, fast ship can stay in its wake.",
+   "hint": "Kill it for Hedda."
+  },
+  {
+   "key": "thr_deep_storm",
+   "cat": "threats",
+   "title": "Storm cloud ray",
+   "text": "A wing as wide as a dock, in the eye of a storm that has not moved in sixty years.",
+   "hint": "Kill it for Hedda."
+  },
+  {
+   "key": "thr_deep_hole",
+   "cat": "threats",
+   "title": "Black hole nautilus",
+   "text": "It floats closer to a black hole than anything should, with lamps lit in its shell.",
+   "hint": "Kill it for Hedda."
+  },
+  {
+   "key": "thr_deep_sun",
+   "cat": "threats",
+   "title": "Sunwing",
+   "text": "A moth at a drifting star, with eyes on its wings. The only shade out there is behind it.",
+   "hint": "Kill it for Hedda."
+  },
+  {
+   "key": "thr_deep_grave",
+   "cat": "threats",
+   "title": "Ship eater",
+   "text": "A red light among wrecks that looks exactly like a ship in trouble.",
+   "hint": "Kill it for Hedda."
+  },
+  {
+   "key": "thr_deep_wound",
+   "cat": "threats",
+   "title": "Moon drinker",
+   "text": "It sits on a moon and drinks it soft. Its dome gets brighter as the moon gets colder.",
+   "hint": "Kill it for Hedda."
+  },
+  {
+   "key": "thr_deep_ram",
+   "cat": "threats",
+   "title": "Old Ram",
+   "text": "A whale that outlived the whalers. It breaks ships with its brow, so give it your side and never your nose.",
+   "hint": "Kill it for Hedda, in a big ship of your own."
+  },
+  {
+   "key": "thr_deep_squat",
+   "cat": "threats",
+   "title": "Squatter",
+   "text": "A hermit crab that lives in a gutted warship and drags it along. Its back is soft, and it shows through the holes in the deck.",
+   "hint": "Kill it for Hedda, in a big ship of your own."
+  },
+  {
+   "key": "thr_boss_ivy",
+   "cat": "threats",
+   "title": "Ivy Sorrow",
+   "text": "A grave robber who robs the diggers too. Red demon mask, and an Umbra Leech that drinks from whoever it hits.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_dax",
+   "cat": "threats",
+   "title": "Dax Hollow",
+   "text": "He takes ships in the Narrows and never pays the toll. Fights with the lights out.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_tinman",
+   "cat": "threats",
+   "title": "The Tinman",
+   "text": "Nobody has seen him out of his Colossus plate. He runs scrap and guns out of a bunker.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_vesna",
+   "cat": "threats",
+   "title": "Sanna Kroll",
+   "text": "A scout who sold out three armies. Moves fast and bounces rounds off the walls.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_doukas",
+   "cat": "threats",
+   "title": "Theron Doukas",
+   "text": "A general whose war ended without him. He holds a cliff road from a chariot, and his spear comes back when he throws it.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_king",
+   "cat": "threats",
+   "title": "The Crownless King",
+   "text": "Something in black iron and six horns that the husks kneel to.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_keeper",
+   "cat": "threats",
+   "title": "The Gravekeeper",
+   "text": "He buries the Graveyard's dead a second time, and salvagers with them.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_malo",
+   "cat": "threats",
+   "title": "Rask \"Two-Coat\" Malo",
+   "text": "Sold the Clans to the Concord and back, twice each. His saw blades come back.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_vale",
+   "cat": "threats",
+   "title": "Orrin Vale",
+   "text": "A fixer who buys judges, prices and people, behind hired guards.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_marshal",
+   "cat": "threats",
+   "title": "The Glass Marshal",
+   "text": "A Concord marshal who kept the badge and stopped answering calls.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_greenwing",
+   "cat": "threats",
+   "title": "Greenwing",
+   "text": "Leaves a light on, and the crews who follow it do not come out.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_thorn",
+   "cat": "threats",
+   "title": "Thornmother",
+   "text": "Stole the scent the Swarm's hunting animals obey, and wears it.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "thr_boss_warden",
+   "cat": "threats",
+   "title": "The Brood Warden",
+   "text": "Bred never to sleep, it tends the hatchery of a Vharr war base.",
+   "hint": "Beat this boss."
+  },
+  {
+   "key": "lore_captains",
+   "cat": "lore",
+   "title": "The captains",
+   "text": "Two hundred captains fly these lanes, each with a ship, a home and a timetable of their own. They eat, shop and turn up at festivals, and they remember what you did to them. One who likes you may fly as your wingman.",
+   "hint": "Get to know a captain."
+  },
+  {
+   "key": "guide_pod",
+   "cat": "guide",
+   "title": "Escape pods",
+   "text": "When a ship is lost the seat fires you clear in a pod you can steer a little. A station, a friendly ship or a rescue tug can take you in. Pirates and the Swarm may find you first.",
+   "hint": "Leave a ship in a pod."
+  },
+  {
+   "key": "guide_crew",
+   "cat": "guide",
+   "title": "Crew",
+   "text": "Anyone looking for a ship in a station or city can be talked to and hired. Each has a job: pilot, gunner, engineer, medic, cook and more. Larger ships hold more of them, and the rest live at your base. They take turrets that have no bot, and a dropship's crew land with you on foot. Losing a ship never kills them outright: collect their pod or pay for a rescue.",
+   "hint": "Hire somebody."
+  },
+  {
+   "key": "guide_needs",
+   "cat": "guide",
+   "title": "Food and water",
+   "text": "Hunger and thirst run down as you play. Nothing happens until a bar is half empty; below that, health and stamina come back more slowly. They never kill you. Eat and drink from your pouch, a galley or a stall.",
+   "hint": "Get a little hungry."
+  },
+  {
+   "key": "guide_roll",
+   "cat": "guide",
+   "title": "Sliding",
+   "text": "You can slide anywhere on foot, and where nobody is after you it costs nothing. In a fight it spends stamina, and nothing can touch you for the first part of it. Set off just as a blow lands for a clean slide, which pays some back and gives your next shots an edge. Heavy armour slides shorter and knocks people over.",
+   "hint": "Go on foot somewhere dangerous."
+  },
+  {
+   "key": "guide_street",
+   "cat": "guide",
+   "title": "Street prices",
+   "text": "Every back market pays its own price for contraband, and it changes over the hours. A crew boss takes the lot for a low flat price. City dealers pay best for the two goods they are short of, but watch the guards.",
+   "hint": "Carry or sell contraband."
+  },
+  {
+   "key": "guide_broadside",
+   "cat": "guide",
+   "title": "Broadside",
+   "text": "Two fleets of three ships and a pack of cards. Each ship makes a hand of poker with the cards in the middle, and the better hand hits the ship opposite. Raise the battles you fancy, fold the ones you don't. Three of theirs sunk wins.",
+   "hint": "Play a match."
+  },
+  {
+   "key": "guide_casino",
+   "cat": "guide",
+   "title": "The casino",
+   "text": "Orbit, Redline, Meteors and the Ore Reels, all at the Perihelion. A bet leaves your account when it is played and winnings are paid at once. There is no highest bet, and every game favours the house a little.",
+   "hint": "Visit the casino."
   }
  ],
  "CODEX_CATS": [
@@ -12655,6 +13724,250 @@
     ]
    ],
    "desc": "A Thessil garden ship that never got off the ground, on the bare plain of the world the Vharr call Maw."
+  },
+  {
+   "key": "old_stand",
+   "story": true,
+   "home": "stilt",
+   "name": "The Old Stand",
+   "body": "terra",
+   "planet": "terra",
+   "kind": "camp",
+   "seed": 41902,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "meadow",
+   "ptype": "temperate",
+   "ore": 0,
+   "foe": "bandit",
+   "faction": "",
+   "desc": "The oldest wood on Terra. Three crews have come here to cut it, and three have walked out."
+  },
+  {
+   "key": "kettle",
+   "story": true,
+   "home": "doukas",
+   "canyon": "kettle",
+   "name": "The Kettle",
+   "body": "steadfast",
+   "planet": "steadfast",
+   "kind": "camp",
+   "seed": 52811,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "meadow",
+   "ptype": "metallic",
+   "ore": 0,
+   "foe": "bandit",
+   "faction": "",
+   "desc": "The deepest canyon on Steadfast. The miners call it the Kettle, for the mist that never stops coming off the river. The only road to the mine runs along its edge."
+  },
+  {
+   "key": "twocoat",
+   "story": true,
+   "home": "malo",
+   "lair": "malo",
+   "name": "Two-Coat Camp",
+   "body": "ashfall",
+   "planet": "ashfall",
+   "kind": "camp",
+   "seed": 60931,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "sand",
+   "ptype": "desert",
+   "ore": 0,
+   "foe": "rust",
+   "faction": "",
+   "desc": "A camp across the only road between the Concord side of Ashfall and the Clan side. It flies both flags, and takes a toll for each."
+  },
+  {
+   "key": "last_marker",
+   "story": true,
+   "home": "vesna",
+   "lair": "vesna",
+   "name": "Last Marker",
+   "body": "vigil",
+   "planet": "vigil",
+   "kind": "camp",
+   "seed": 61277,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "snow",
+   "ptype": "frozen",
+   "ore": 0,
+   "foe": "bandit",
+   "faction": "",
+   "desc": "The end of a road on Vigil that goes nowhere. Every marker on the way here says it is the road to town."
+  },
+  {
+   "key": "motherwood",
+   "story": true,
+   "home": "thorn",
+   "lair": "thorn",
+   "name": "The Motherwood",
+   "body": "cradle",
+   "planet": "cradle",
+   "kind": "camp",
+   "seed": 61913,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "meadow",
+   "ptype": "temperate",
+   "ore": 0,
+   "foe": "husk",
+   "faction": "",
+   "desc": "Old woods on Cradle where the Swarm's hunters used to run. They stopped coming back out."
+  },
+  {
+   "key": "barefoot_sands",
+   "story": true,
+   "home": "worm",
+   "name": "The Barefoot Sands",
+   "body": "shale",
+   "planet": "shale",
+   "kind": "camp",
+   "seed": 61127,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "sand",
+   "ptype": "desert",
+   "ore": 0,
+   "foe": "bandit",
+   "faction": "",
+   "desc": "Dunes on the old herding road across Shale. The herds have started going the long way round."
+  },
+  {
+   "key": "cold_road",
+   "story": true,
+   "home": "kraken",
+   "name": "The Cold Road",
+   "body": "hoarfrost",
+   "planet": "hoarfrost",
+   "kind": "camp",
+   "seed": 52081,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "snow",
+   "ptype": "frozen",
+   "ore": 0,
+   "foe": "bandit",
+   "faction": "",
+   "desc": "The ice road over Hoarfrost's biggest lake. The lamps go half way."
+  },
+  {
+   "key": "press_floor",
+   "story": true,
+   "home": "stone",
+   "name": "The Pressing Ground",
+   "body": "redmarch",
+   "planet": "redmarch",
+   "kind": "camp",
+   "seed": 77313,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "ash",
+   "ptype": "volcanic",
+   "ore": 0,
+   "foe": "bandit",
+   "faction": "",
+   "desc": "A shelf of black slate on Redmarch where it never stops raining. Two drilling rigs stood here."
+  },
+  {
+   "key": "quiet_glass",
+   "story": true,
+   "home": "spotted",
+   "name": "The Quiet Glass",
+   "body": "lyceum",
+   "planet": "lyceum",
+   "kind": "camp",
+   "seed": 88461,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "lunar",
+   "ground": "crystal",
+   "ptype": "crystalline",
+   "ore": 0,
+   "foe": "bandit",
+   "faction": "",
+   "desc": "An observatory among the crystal drifts of Lyceum. Its dome has been shut for weeks."
+  },
+  {
+   "key": "long_bend",
+   "story": true,
+   "home": "hill",
+   "name": "The Long Bend",
+   "body": "waymark",
+   "planet": "waymark",
+   "kind": "camp",
+   "seed": 33719,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "meadow",
+   "ptype": "temperate",
+   "ore": 0,
+   "foe": "bandit",
+   "faction": "",
+   "desc": "Open plains on Waymark, and the road across them. On the map it's a straight one."
+  },
+  {
+   "key": "last_survey",
+   "story": true,
+   "home": "crab",
+   "name": "The Last Survey",
+   "body": "emberlode",
+   "planet": "emberlode",
+   "kind": "camp",
+   "seed": 70463,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "ash",
+   "ptype": "volcanic",
+   "ore": 0,
+   "foe": "bandit",
+   "faction": "",
+   "desc": "A lava lake on Emberlode. It has been surveyed nine times, and no two of the maps agree."
+  },
+  {
+   "key": "tally_meadow",
+   "story": true,
+   "home": "stag",
+   "name": "The Tally Meadow",
+   "body": "lattice",
+   "planet": "lattice",
+   "kind": "camp",
+   "seed": 18257,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "lunar",
+   "ground": "glass",
+   "ptype": "anomalous",
+   "ore": 0,
+   "foe": "bandit",
+   "faction": "",
+   "desc": "The glowing wilds of Lattice, where the rangers count the herds. There is nothing left to count."
   }
  ],
  "MOONS": [
@@ -16040,6 +17353,10 @@
      1,
      0
     ],
+    "high": [
+     0,
+     250
+    ],
     "illegal_mining": [
      0,
      300
@@ -16123,6 +17440,10 @@
     "bribery": [
      0,
      1000
+    ],
+    "high": [
+     0,
+     250
     ],
     "illegal_mining": [
      0,
@@ -16209,6 +17530,10 @@
      0,
      800
     ],
+    "high": [
+     0,
+     250
+    ],
     "illegal_mining": [
      0,
      0
@@ -16291,6 +17616,10 @@
     "bribery": [
      0,
      500
+    ],
+    "high": [
+     0,
+     250
     ],
     "illegal_mining": [
      0,
@@ -16375,6 +17704,10 @@
      2,
      0
     ],
+    "high": [
+     0,
+     250
+    ],
     "illegal_mining": [
      1,
      0
@@ -16456,6 +17789,10 @@
      0,
      0
     ],
+    "high": [
+     0,
+     0
+    ],
     "illegal_mining": [
      0,
      0
@@ -16534,6 +17871,10 @@
      0
     ],
     "bribery": [
+     0,
+     0
+    ],
+    "high": [
      0,
      0
     ],
@@ -23329,7 +24670,7 @@
       [
        "merriweather",
        "Pale Reach",
-       "When it crouches, roll. My husband used to say that. He was right every time but one."
+       "When it crouches, slide. My husband used to say that. He was right every time but one."
       ]
      ],
      "done": [

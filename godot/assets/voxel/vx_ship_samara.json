@@ -219,5 +219,6 @@
    "fold": 1.72
   }
  ],
- "bare": true
+ "bare": true,
+ "belly": true
 }

@@ -36,6 +36,7 @@ const TYPES := {
 	"bounty": {"name": "Bounty", "desc": "A wanted leader is hiding in an asteroid cave hideout with %s. Take them down.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.3},
 	"core": {"name": "Steal a data core", "desc": "Hidden sources want a data core from a facility guarded by %s. Grab it and get out.", "legal": false, "foes": ["guard"], "pay": 2.1},
 	"rob": {"name": "Rob the store", "desc": "%s keep their goods here. Have your loader robots carry them out.", "legal": false, "foes": ["guard"], "pay": 0.9},      # blackmarket.gd
+	"store": {"name": "Rob the station", "desc": "%s watch the storage deck. Get in, open the loading lock, and be gone before the patrols.", "legal": false, "foes": ["guard"], "pay": 1.0},      # station_raid.gd
 	"vault": {"name": "Crack the vault", "desc": "A guarded facility's vault holds relic gear. %s stand in the way. Rare loot, big crimestat.", "legal": false, "foes": ["guard"], "pay": 2.4},
 	# v0.47 mission types
 	"raid": {"name": "Bunker raid", "desc": "%s run a fortified bunker. Plant charges on its three relay cores and get out.", "legal": true, "foes": ["rust", "bandit", "machine"], "pay": 1.35},
@@ -60,6 +61,7 @@ const FIXERS := ["Anselm Drury", "Celia Marsh-Ko", "Dorian Pike", "Halvard Crane
 const Tiers := preload("res://src/careers/tiers.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const Survey := preload("res://src/planets/survey.gd")
+const Weather := preload("res://src/planets/weather.gd")
 const PAY_TIER := [0, 0, 1, 2, 3, 4]
 const MINUTES := [0.0, 6.0, 8.0, 10.0, 13.0, 18.0]
 const MAX_PAY := 400000.0       # top of the late-game band (issue #91)
@@ -107,6 +109,9 @@ const FIELD_FOES := {"settle": ["husk", "bandit", "husk", "rust", "wrecker"], "c
 const FIELD_WHO := {"wrecker": "the Wreckers", "husk": "Vharr", "bandit": "pirates", "rust": "Clan outcasts", "guard": "a company"}
 const EVAC_ODDS := 0.3
 const BASE_NIGHT := 0.6          # share of base assaults that go in after dark
+const BASE_DAWN := 0.5           # ... of the others, at first light
+const SHIP_DAWN := 0.35
+const BASE_STORM := 0.25         # ... of all of them, in a storm where the world has any
 const VILLAGES := ["Larkwell", "Tilly's Rest", "Fennel Cross", "Three Kettles", "Candlemere", "Low Harbour", "Osk's Landing", "Second Orchard"]
 const GORGES := ["Rattle Cut", "Saddler's Gorge", "The Narrow Mile", "Fiddler's Pass", "Copperback Cut", "Whistling Gap"]
 const BASES := ["Fort Harrow", "Bastion Nine", "Blackgate", "The Anvil", "Coldiron Keep", "Fort Sallow", "Highwatch", "Redoubt Sixteen"]
@@ -184,7 +189,6 @@ const NIGHT_ODDS := {"bunker": 1.0, "camp": 0.5, "ore": 0.5, "cave": 0.4, "crash
 const WRECKERS := 0.4            # share of bandit jobs that turn out to be theirs
 const SITE_NAMES := ["Hollow Spoke", "Old Tether", "Saint Ash Relay", "Kilnworks 9", "Drift Chapel", "Mire Depot", "Coldlight Annex",
 	"Quarry Tower", "Pale Lantern", "Ferrous Rest", "Sable Yard", "Gantry Seven"]
-const BOSS_NAMES := ["Hob Carrow", "Sister Lark", "Old Pell", "Marrow Quint", "The Plumber", "Jory Sands"]
 
 var g
 var store_key := "ground"
@@ -211,7 +215,13 @@ func ensure_mode():
 		sc.register_mode("hulk", {"scene": "res://src/stations/prison_ship.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("refinery", {"scene": "res://src/stations/refinery.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("nest", {"scene": "res://src/stations/vharr_nest.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
+		sc.register_mode("store", {"scene": "res://src/stations/store_deck.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("afterhours", {"scene": "res://src/planets/after_hours.gd", "sequence": "fade", "exit_sequence": seq, "keep_sim": true})
+		sc.register_mode("range", {"scene": "res://src/stations/training_range.gd", "sequence": "fade", "exit_sequence": "fade", "keep_sim": true})
+		sc.register_mode("loaddock", {"scene": "res://src/stations/loading_dock.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
+		for k in ["drugvault", "burnroom", "druglab"]:
+			sc.register_mode(k, {"scene": "res://src/stations/%s.gd" % {"drugvault": "drug_vault", "burnroom": "burn_room", "druglab": "drug_lab"}[k], "sequence": seq, "exit_sequence": seq, "keep_sim": true})
+		sc.register_mode("casinovault", {"scene": "res://src/stations/casino_vault.gd", "sequence": "fade", "exit_sequence": "fade", "keep_sim": true})
 
 func store_default() -> Dictionary:
 	return {"offers": {"legal": [], "illegal": []}, "made": {"legal": -99999.0, "illegal": -99999.0}, "made_si": {"legal": -1, "illegal": -1},
@@ -294,7 +304,7 @@ func make_offer(illegal: bool, force := "") -> Dictionary:
 	var cu: Dictionary = g.galaxy.culture(system_here()) if g.get("galaxy") != null else {}
 	var keys: Array = []
 	for k in TYPES:
-		if bool(TYPES[k].legal) != illegal and k != "rob":
+		if bool(TYPES[k].legal) != illegal and not k in ["rob", "store"]:
 			keys.append(k)
 	var ty: String = keys[rng.randi() % keys.size()]
 	if force != "":
@@ -327,7 +337,7 @@ func make_offer(illegal: bool, force := "") -> Dictionary:
 		m.desc = "The beam deck at %s is out of true. Walk the \"%s\" chamber, set its mirrors and cubes, and bring the beam home. Safe work, no one's shooting. Tidy pay at %d moves." % [site, str(ch.name), int(ch.par)]
 		return m
 	if ty == "bounty":
-		m["boss"] = BOSS_NAMES[rng.randi() % BOSS_NAMES.size()]
+		m["boss"] = g.leaders.pick(rng)
 		m.desc = "%s is hiding with %s in a cave hideout at %s. Take them down." % [m.boss, str(FOES[foe].name).to_lower(), site]
 	if ty == "assassin":
 		m["boss"] = FIXERS[rng.randi() % FIXERS.size()]
@@ -458,7 +468,7 @@ func surface_offer(at := -1, force := "") -> Dictionary:
 		"clear":
 			m.desc = str(td.desc) % [fname, str(site.name), body]
 		"bounty":
-			m["boss"] = BOSS_NAMES[rng.randi() % BOSS_NAMES.size()]
+			m["boss"] = g.leaders.pick(rng)
 			m.desc = str(td.desc) % [str(m.boss), fname.to_lower(), str(site.name), body]
 		_:
 			m.desc = str(td.desc) % [str(site.name), body, fname]
@@ -547,13 +557,41 @@ func field_offer(si: int, salt: int, force := "", illegal := false) -> Dictionar
 		m.sv = str(kinds.keys()[r.randi() % kinds.size()])
 		var who := str(FIELD_WHO[foe])
 		m.desc = str(kinds[m.sv]) % [place, g.sites.body_name(site), who if ty == "assault" else who.left(1).to_upper() + who.substr(1)]
-		if ty == "assault" and r.randf() < BASE_NIGHT:
-			m.night = true
+		if ty == "assault":
+			if r.randf() < BASE_NIGHT:
+				m.night = true
+			_base_hour(m)
+		else:
+			_ship_hour(m)
 	else:
 		m.desc = str(FIELD_DESC[card]) % [place, g.sites.body_name(site), "The company" if illegal else str(FIELD_WHO[foe])]
 	rng = was
 	extras(m)
 	return m
+
+## When you come down on a base: by night, at first light or in the evening
+## (planets/base_life.gd: what they are all doing then), some of it in a storm.
+## Its own dice, so the board rolls as it did.
+func _base_hour(m: Dictionary):
+	var r := RandomNumberGenerator.new()
+	r.seed = int(m.seed) ^ 0xda77
+	if not m.get("night", false) and r.randf() < BASE_DAWN:
+		m.dawn = true
+	if r.randf() < BASE_STORM and Weather.kind_of(g.sites.site(str(m.site_key))) != "":
+		m.storm = true
+	var when := "You land after dark, with half of them asleep." if m.get("night", false) else "You land at first light, as the watch changes." if m.has("dawn") else "You land in the evening, with most of them off duty."
+	m.desc = str(m.desc) + " " + when + (" There's a storm over it: they'll see little, and so will you." if m.has("storm") else "")
+
+## A fallen ship at first light, or in a storm, now and then. Its own dice too.
+func _ship_hour(m: Dictionary):
+	var r := RandomNumberGenerator.new()
+	r.seed = int(m.seed) ^ 0xda78
+	if r.randf() < SHIP_DAWN:
+		m.dawn = true
+		m.desc = str(m.desc) + " You land at first light."
+	if r.randf() < BASE_STORM and Weather.kind_of(g.sites.site(str(m.site_key))) != "":
+		m.storm = true
+		m.desc = str(m.desc) + " There's a storm over it: they'll see little, and so will you."
 
 ## The rooftops and the big places in space have two maps each: which one this
 ## contract gets (not off the last bit of its seed, which mirrors the map).
@@ -643,8 +681,12 @@ func surface_pay(tier: int, mult := 1.0) -> float:
 
 ## Where the site of a contract is (world position at its planet).
 func site_pos(m: Dictionary) -> Vector2:
+	if m.has("at"):
+		return m.at                  # picked by whoever posted it (progression/first_job.gd)
 	if m.has("warbase"):
 		return g.wjobs.hatch(int(m.wi))
+	if str(m.get("type", "")) == "store":
+		return g.sraid.port(int(m.wi), "hatch").p
 	if str(m.get("scene", "")) == "supper":      # off the harbour mouth of the base itself
 		return g.dens.port(g.dens.one("kitchens").merged({"p": g.dens.pos("kitchens")})).door
 	var rg: Dictionary = g.rocks.ring(int(m.wi))
@@ -726,10 +768,14 @@ func fail(why: String):
 
 # ------------------------------------------------------------ strike picket
 
+## A strike's picket, or the one lookout drone of the first of these a new pilot does.
+func has_picket(m: Dictionary) -> bool:
+	return str(m.get("type", "")) == "strike" or m.has("lookout")
+
 ## Picket ships of a strike contract still in space.
 func picket(m: Dictionary) -> Array:
 	var out: Array = []
-	if m.is_empty() or str(m.get("type", "")) != "strike":
+	if not has_picket(m):
 		return out
 	var wi := int(m.wi)
 	if wi < 0 or wi >= g.S.worlds.size():
@@ -740,7 +786,7 @@ func picket(m: Dictionary) -> Array:
 	return out
 
 func clear_picket(m: Dictionary):
-	if m.is_empty() or str(m.get("type", "")) != "strike":
+	if not has_picket(m):
 		return
 	var w: Dictionary = g.S.worlds[int(m.wi)]
 	for s in picket(m):
@@ -748,13 +794,21 @@ func clear_picket(m: Dictionary):
 
 ## Why you can't board yet ("" when you can).
 func board_lock(m: Dictionary) -> String:
-	if str(m.get("type", "")) == "strike" and not m.get("picket_done", false):
-		return "Break the picket first"
+	if has_picket(m) and not m.get("picket_done", false):
+		return "Break the picket first" if not m.has("lookout") else "Shoot down the lookout drone first"
 	return g.bmarket.board_lock(m)
 
 func spawn_picket(m: Dictionary):
 	var wi := int(m.wi)
 	var p := site_pos(m)
+	if m.has("lookout"):
+		var one: Dictionary = g.combat.spawn_pirate(wi, "fighter", p + Vector2(0, -240))
+		g.combat.toughen(one, 0)
+		one.home = p
+		one.aggro = true
+		one.gpick = str(m.id)
+		m.picket_up = true
+		return
 	var tier := int(m.tier)
 	var n := 2 + clampi(tier, 1, MAX_TIER)
 	for k in range(n):
@@ -776,7 +830,7 @@ func step_picket(m: Dictionary):
 		return
 	if picket(m).is_empty():
 		m.picket_done = true
-		g.combat.alert("Picket broken: fly in and board the bunker", Color("#8fe07a"), false)
+		g.combat.alert("Picket broken: fly in and board the bunker" if not m.has("lookout") else "The lookout is down: fly up to the dock and slow down", Color("#8fe07a"), false)
 
 ## Called by the derelict scene when the objective is done and you've left.
 func complete(loot_note := "") -> float:
@@ -802,11 +856,15 @@ func complete(loot_note := "") -> float:
 	s.active = {}
 	_log(m, "done")
 	g.dilemmas.after(m)
-	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "done", "wi": int(m.wi), "illegal": bool(m.illegal), "type": str(m.get("type", "")), "foe": str(m.get("foe", "")), "grade": int(m.get("tier", 1)) - 1})
+	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "done", "wi": int(m.wi), "file": str(m.get("file", "")), "illegal": bool(m.illegal), "type": str(m.get("type", "")), "foe": str(m.get("foe", "")), "grade": int(m.get("tier", 1)) - 1})
 	if m.has("story_job"):
 		g.story.on_ground(m, true)        # the story's board job pays
 		return pay
-	g.notify("Contract complete: +%s CR%s%s" % [g.fmt(pay), " (bonus +%s)" % g.fmt(extra) if extra > 0.0 else "", loot_note], Color("#8fe07a"))
+	if m.has("file"):
+		return pay                        # careers/records_job.gd: nobody pays for this one
+	g.notify("Contract complete: +₢%s%s%s" % [g.fmt(pay), " (bonus +%s)" % g.fmt(extra) if extra > 0.0 else "", loot_note], Color("#8fe07a"))
+	if m.has("lab"):
+		g.bmarket.paid(m)
 	if m.has("run"):
 		g.runs.on_ground(m, true, pay)
 	if m.has("mate"):
@@ -820,6 +878,9 @@ func complete(loot_note := "") -> float:
 func crime(m: Dictionary):
 	if not bool(m.get("illegal", false)) or bool(m.get("outlaws", false)) or g.get("law") == null:
 		return
+	if str(m.type) == "store":
+		g.sraid.crime(m)
+		return
 	var si: int = g.db.system_of(int(m.wi))
 	var lvl: int = mini(g.law.MAX_WANTED, g.law.wanted(si) + (2 if str(m.type) in ["vault", "assassin"] and str(m.get("dil_end", "")) != "take" else 1))
 	var added: int = lvl - g.law.wanted(si)
@@ -828,14 +889,14 @@ func crime(m: Dictionary):
 		g.reputation.on_crime("contraband_heavy" if str(m.type) == "vault" else "trespass", si, "concord", added)
 	g.combat.alert("Facility security logged you: crimestat %d" % lvl, Color("#ff6b4a"))
 
-## You went down on foot. With any crimestat you wake up in prison;
-## otherwise in the med bay. What it costs is what you had on you
+## You went down on foot. Wanted at prison level where there is law, you wake up
+## in prison; otherwise in the med bay. What it costs is what you had on you
 ## (careers/losses.gd), never credits. Returns "prison" or "med".
 func on_death() -> String:
 	var s := st()
 	s.deaths = int(s.deaths) + 1
 	g.S.stats["deaths"] = int(g.S.stats.get("deaths", 0)) + 1
-	if g.get("law") != null and g.law.max_wanted() >= 1:
+	if g.get("law") != null and g.law.arrests_here() != "":
 		g.law.imprison()
 		return "prison"
 	var med := int(g.pilot.st().get("med_wi", 0))
@@ -854,7 +915,9 @@ func step(_dt: float):
 	if g.get("law") != null and g.law.in_prison():
 		return
 	step_picket(m)
-	if board_lock(m) != "":
+	if m.has("home"):                 # you go in by the front door (strongholds.gd)
+		return
+	if board_lock(m) != "" or str(m.type) == "store":      # two ways into a store: you pick (station_raid.gd)
 		return
 	var d: float = g.S.player.distance_to(site_pos(m))
 	if not armed:
@@ -897,12 +960,14 @@ func draw_voxel(v, wi: int):
 		if not m.has("story_job"):
 			g.wjobs.way_in(v, str(m.warbase), p)
 		return                   # else war_jobs.gd draws it
+	if m.has("home"):
+		return                   # it stands there anyway (strongholds.gd)
 	if DEEP_TYPES.has(str(m.type)):
 		var td: Dictionary = DEEP_TYPES[str(m.type)]
 		v.put(deep_model(m), p, 0.25 if str(m.type) == "hulk" else 0.0, float(td.scale), Color(0, 0, 0, 1))
 		v.add_light(p + Vector2(0, 40), 120.0, 340.0, Color(1.0, 0.55, 0.25) if str(m.type) != "nest" else Color(1.0, 0.3, 0.22), 0.9)
 		return
-	if m.has("scene"):
+	if str(m.get("scene", "")) == "supper":
 		return                   # the place is there already
 	if v.has_sprite(WRECK_MODEL):
 		v.put(WRECK_MODEL, p + Vector2(60, 30), 0.7, 2.2, Color(0, 0, 0, 1))

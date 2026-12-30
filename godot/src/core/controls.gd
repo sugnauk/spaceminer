@@ -55,6 +55,7 @@ const OVERLAP := {
 	"flight": ["flight", "windows", "global"],
 	"windows": ["windows", "flight", "global", "map"],
 	"map": ["map", "windows", "global"],   # the galaxy map window (a pad drives the menu, not the ship)
+	"slide": ["slide", "foot", "combat", "hangar", "shop", "global"],      # not while you decorate: a pad's B ends that
 	"foot": ["foot", "combat", "hangar", "shop", "decor", "global"],
 	"combat": ["combat", "foot", "global"],
 	"offer": ["offer", "global"],      # an offer on a job (site_offer.gd): its keys come first while one is up
@@ -87,6 +88,7 @@ const DEFS := [
 	["lightspeed", "Lightspeed hop (waypoint, else the far marker ahead; again cancels)", "Flight", "flight", [KEY_B], [], {"pad": "quick"}],
 	["nav", "Course to the tracked mission (resumes a paused course; again clears it)", "Flight", "flight", [KEY_N], [JOY_BUTTON_Y], {}],
 	["use", "Interact: dock, land, board (flight)", "Flight", "flight", [KEY_E], [JOY_BUTTON_A], {}],
+	["ship_roll", "Roll the way you steer (or tap a direction twice)", "Flight", "flight", [KEY_H], [], {"pad": "move"}],
 	["missile", "Fire missile (needs lock)", "Flight", "flight", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER], {}],
 	["flares", "Drop flares", "Flight", "flight", [KEY_G], [JOY_BUTTON_RIGHT_SHOULDER], {}],
 	# spread.gd: whatever saves the ship right now, and the way out when nothing does
@@ -122,14 +124,14 @@ const DEFS := [
 	["fire", "Fire weapon", "Combat on foot", "combat", ["m1"], ["a5+"], {}],
 	["ads", "Aim down sights (slower, steadier)", "Combat on foot", "combat", ["m2"], ["a4+"], {}],
 	["reload", "Reload", "Combat on foot", "combat", [KEY_R], [JOY_BUTTON_X], {}],
-	["roll", "Dodge roll", "Combat on foot", "combat", [KEY_SPACE], [JOY_BUTTON_B], {}],
+	["roll", "Slide (anywhere on foot; dodges in a fight)", "On foot", "slide", [KEY_SPACE], [JOY_BUTTON_B], {}],
 	["medpen", "Health shot", "Combat on foot", "combat", [KEY_C], [JOY_BUTTON_LEFT_SHOULDER], {}],
 	["grenade", "Throw grenade (at the cursor)", "Combat on foot", "combat", [KEY_Q], [JOY_BUTTON_RIGHT_SHOULDER], {}],
 	["nade_next", "Change grenade (frag, shock, smoke)", "Combat on foot", "combat", [KEY_Y], [], {"pad": "quick"}],
 	["stim", "Take a combat stim", "Combat on foot", "combat", [KEY_N], [], {"pad": "quick"}],
 	["shield_cell", "Use a shield cell", "Combat on foot", "combat", [KEY_U], [], {"pad": "quick"}],
 	["melee", "Melee strike", "Combat on foot", "combat", [KEY_V], [JOY_BUTTON_RIGHT_STICK], {}],
-	["sprint", "Sprint (hold; spends stamina. Pad: push the stick all the way)", "Combat on foot", "combat", [KEY_SHIFT], [], {"pad": "stick"}],
+	["sprint", "Sprint (hold, anywhere on foot; spends stamina in a fight. Pad: push the stick all the way)", "On foot", "slide", [KEY_SHIFT], [], {"pad": "stick"}],
 	["offer_keep", "Hold: do the job as agreed (when someone makes you an offer)", "Combat on foot", "offer", [KEY_F], [JOY_BUTTON_DPAD_LEFT], {}],
 	["offer_take", "Hold: take the offer", "Combat on foot", "offer", [KEY_T], [JOY_BUTTON_DPAD_RIGHT], {}],
 	["eat", "Eat from your food pouch (whatever you need most)", "Combat on foot", "combat", [KEY_H], [], {"pad": "quick"}],
@@ -487,6 +489,8 @@ func label(action: String, dev := "") -> String:
 			return "Mouse"
 		if v == "aim":
 			return "RS"
+		if v == "move":
+			return "LS twice"
 		if v == "stick":
 			return "LS all the way"
 		if v == "quick":
@@ -666,6 +670,15 @@ func move_vector() -> Vector2:
 	if g.ui != null and g.ui.win != null and g.ui.win.visible and _stick_owned("galaxy_map"):
 		return Vector2.ZERO      # WASD pans the open galaxy map instead (galaxy_map.gd)
 	return _shape(Input.get_vector("move_left", "move_right", "move_up", "move_down"))
+
+## Sprinting on foot: the key held, or on a pad or touch the stick (raw, your
+## move_vector()) pushed right over.
+func sprinting(raw: Vector2) -> bool:
+	if ui_captures_any():
+		return false
+	if by_id.has("sprint") and Input.is_action_pressed("sprint"):
+		return true
+	return (device == "pad" or g.touch) and raw.length() > 0.97
 
 ## The right stick (or keys bound to aim), zero when centred.
 func aim_vector() -> Vector2:
@@ -989,6 +1002,7 @@ func quick_entries() -> Array:
 				out.append(["Ability: " + str(g.abilities.def(g.abilities.given()).name), func(): g.abilities.use(g.abilities.GIVEN_SLOT), "ability_4", "flight", false])
 			if g.ults.ready():
 				out.append(["Ultimate: " + str(g.ults.def(g.ults.kind()).name), func(): g.ults.use(), "ult", "flight", false])
+		out.append(["Camera: " + g.cams.mode_name(), func(): g.cams.cycle(), "", "ship", true])
 		out.append(["Aim at: " + pl.aim_name(), func(): g.do_action("sub_aim"), "sub_aim", "ship", true])
 		var sp: String = g.crafting.hud_text() if g.get("crafting") != null else ""
 		out.append(["Cycle special missiles" + ((": " + sp) if sp != "" else ""), func(): g.do_action("missile_cycle"), "missile_cycle", "ship", true])
@@ -1025,14 +1039,14 @@ func quick_entries() -> Array:
 	# shops stage 3: on foot, eat from your pouch (pads have no button for it)
 	var mn = g.scenes.mode_node if g.scenes != null and g.scenes.in_mode() else null
 	if mn != null and is_instance_valid(mn) and mn.has_method("eat_food"):
-		out.append(["Eat or drink from your pouch", func(): mn.eat_food(), "eat", "flight", false])
+		out.append(["Eat or drink from your pouch", func(): _foot("eat_food"), "eat", "flight", false])
 		var bo = g.boosts
 		if bo.ready_stim() != "":
-			out.append(["Take a stim: " + str(bo.ITEMS[bo.ready_stim()].name), func(): mn.stim(), "stim", "flight", false])
+			out.append(["Take a stim: " + str(bo.ITEMS[bo.ready_stim()].name), func(): _foot("stim"), "stim", "flight", false])
 		if bo.count("cell") > 0:
-			out.append(["Use a shield cell", func(): mn.shield_cell(), "shield_cell", "flight", false])
+			out.append(["Use a shield cell", func(): _foot("shield_cell"), "shield_cell", "flight", false])
 		if bo.NADES.any(func(k): return k != "frag" and bo.count(k) > 0):
-			out.append(["Grenade: " + bo.nade_name(bo.nade()), func(): mn.nade_next(), "nade_next", "ship", true])
+			out.append(["Grenade: " + bo.nade_name(bo.nade()), func(): _foot("nade_next"), "nade_next", "ship", true])
 	var sp = g.damage.spread
 	if sp.can() != "":
 		out.append(["Vent the ship" if sp.can() == "vent" else "Shut the reactor down", func(): g.do_action("damage_control"), "damage_control", "alarm", false])
@@ -1042,7 +1056,7 @@ func quick_entries() -> Array:
 			g.do_action("eject"), "eject", "alarm", false])
 	var node = g.exchange.node if g.exchange != null else null
 	if node != null and node.get("decor_ui") != null and node.decor_ui.can_decorate() and not node.decor_ui.active:
-		out.append(["Decorate", func(): node.decor_ui.enter(), "", "flight", false])
+		out.append(["Decorate", func(): _decorate(), "", "flight", false])
 	# the Wristlink's apps (v0.28: every screen lives there)
 	var keys := {"map": "win_map", "inventory": "win_inventory", "contracts": "win_contracts", "records": "win_codex"}
 	for a in preload("res://src/ui/routes.gd").APPS:
@@ -1054,6 +1068,17 @@ func quick_entries() -> Array:
 	out.append(["Settings", func(): g.ui.open("settings"), "", "apps", false])
 	out.append(["Pause the game" if not g.paused else "Resume the game", func(): g.do_action("pause"), "pause", "apps", false])
 	return out
+
+## A command of the scene you are in now: the console can outlast the one it was opened in.
+func _foot(what: String):
+	var mn = g.scenes.mode_node if g.scenes.in_mode() else null
+	if is_instance_valid(mn) and mn.has_method(what):
+		mn.call(what)
+
+func _decorate():
+	var node = g.exchange.node
+	if node != null and node.get("decor_ui") != null and node.decor_ui.can_decorate():
+		node.decor_ui.enter()
 
 const QUICK_SECTIONS := [["alarm", "DAMAGE CONTROL"], ["ship", "SHIP SETTINGS"], ["flight", "FLIGHT"], ["apps", "APPS AND GAME"]]
 

@@ -154,5 +154,6 @@
  "parts": {},
  "fine": 0.46,
  "rcs_k": 1.05,
- "rcs_low": false
+ "rcs_low": false,
+ "belly": true
 }

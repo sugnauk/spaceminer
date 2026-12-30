@@ -21,6 +21,7 @@ extends RefCounted
 const Routines := preload("res://src/stations/routines.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
+const Roster := preload("res://src/stations/roster.gd")
 const Neighbours := preload("res://src/stations/neighbours.gd")
 const Circle := preload("res://src/stations/circle.gd")
 const T := 24.0
@@ -124,8 +125,9 @@ func _shop(k: Dictionary):
 	var x := {"id": id, "k": k, "r": r, "door": door, "street": _street(door), "staff": [], "on": -1, "shut": true, "way": _way(k.p, r)}
 	shops.append(x)
 	k["away"] = true
+	var more := shops.filter(func(q): return str(q.id) == id).size() - 1       # a second shop of the kind has people of its own
 	for i in range(2 if Routines.RELIEF.has(id) else 1):
-		var n := _person("k%s:%d" % [id, i], "keeper", Neighbours.make(mix, Folk.keeper_job(id), int(k.p.x + k.p.y) + i * 501))
+		var n := _person("k%s:%d" % [id + ("" if more == 0 else "#%d" % more), i], "keeper", Neighbours.make(mix, Folk.keeper_job(id), int(k.p.x + k.p.y) + i * 501))
 		n.rt.merge({"shop": x, "nr": i})
 		x.staff.append(n)
 
@@ -155,28 +157,34 @@ func _way(kp: Vector2, r: Rect2) -> Array:
 				return [Vector2(x, kp.y), Vector2(x, kp.y + 38.0), Vector2(r.get_center().x, r.end.y - 30.0), Vector2(r.get_center().x, r.end.y + 16.0)]
 	return [Vector2(r.get_center().x, r.end.y + 16.0)]
 
-## Room for two pallets in the cargo yard, twice.
+## Room for two pallets in the cargo yard, twice, and once in each of a city's
+## own working yards (m.haul: city_plan.gd).
 func _yard():
-	if not s.map.has("cargo"):
+	if s.map.has("cargo"):
+		var c := Rect2(s.map.cargo)
+		var mid := Vector2(s.ship_pad.c.x if s.ship_pad.has("c") else c.get_center().x * T, (c.position.y + 5.0) * T)
+		for i in range(SITES):
+			_pallets(c, mid)
+	for r in s.map.get("haul", []):
+		_pallets(Rect2(r), Rect2(r).get_center() * T)
+
+## The free spot for two pallets that is nearest to mid.
+func _pallets(c: Rect2, mid: Vector2):
+	var best := {}
+	var bd := INF
+	for y in range(int(c.position.y) + 2, int(c.end.y) - 2):
+		for x in range(int(c.position.x) + 3, int(c.end.x) - 9):
+			var a := Vector2(x + 0.5, y + 0.5) * T
+			var d := a.distance_to(mid)
+			if d < bd and _clear(a) and sites.all(func(q): return (q.a as Vector2).distance_to(a) > 260.0):
+				bd = d
+				best = {"a": a, "b": a + Vector2(APART, 0)}
+	if best.is_empty():
 		return
-	var c: Rect2 = Rect2(s.map.cargo)
-	var mid := Vector2(s.ship_pad.c.x if s.ship_pad.has("c") else c.get_center().x * T, (c.position.y + 5.0) * T)
-	for i in range(SITES):
-		var best := {}
-		var bd := INF
-		for y in range(int(c.position.y) + 2, int(c.end.y) - 2):
-			for x in range(int(c.position.x) + 3, int(c.end.x) - 9):
-				var a := Vector2(x + 0.5, y + 0.5) * T
-				var d := a.distance_to(mid)
-				if d < bd and _clear(a) and sites.all(func(q): return (q.a as Vector2).distance_to(a) > 260.0):
-					bd = d
-					best = {"a": a, "b": a + Vector2(APART, 0)}
-		if best.is_empty():
-			return
-		best.merge({"n": [CRATES, 0], "from": 0})
-		sites.append(best)
-		for p in [best.a, best.b]:
-			s.solids.append(Rect2(p - Vector2(18, 13), Vector2(36, 26)))
+	best.merge({"n": [CRATES, 0], "from": 0})
+	sites.append(best)
+	for p in [best.a, best.b]:
+		s.solids.append(Rect2(p - Vector2(18, 13), Vector2(36, 26)))
 
 func _clear(a: Vector2) -> bool:
 	var l: float = s.ground_lift(a)
@@ -220,6 +228,10 @@ func _staff():
 func _worker(kind: String, i: int, z: Rect2) -> Dictionary:
 	var n := _person("w%d" % i, kind, Folk.make("cleaner" if kind == "clean" else "officer", _wi() * 91 + i * 37))
 	n.rt["zone"] = z
+	if kind == "clean":                 # the same one every visit, by day and by night
+		n["stretch"] = str(n.rt.id)
+		n["turn"] = Roster.shift(hour())
+		n.folk = Roster.cleaner(str(n.stretch), int(n.turn))
 	n.rt.at = "beat"
 	n.rt.t = rng.randf() * 3.0
 	n.p = z.get_center()
@@ -245,6 +257,7 @@ func _straight(a: Vector2, b: Vector2) -> bool:
 
 ## Everyone where the hour has them, at once.
 func settle():
+	_brooms(true)
 	for q in places:
 		q.taken = null
 	for x in sites:
@@ -278,17 +291,8 @@ func _want(n: Dictionary) -> String:
 	return "bar" if Routines.within(hour(), n.rt.from, n.rt.to) else "home"
 
 func step(dt: float):
-	for n in faces + s.npcs.filter(func(q): return q.has("rt")):
+	for n in faces + s.npcs.filter(func(q): return q.has("rt") and not q.has("post")):      # those with a post: roster.gd
 		_greet(n, dt)
-	for x in shops:
-		if x.k.has("wave_t"):
-			x.k.wave_t = float(x.k.wave_t) - dt
-			x.k["st"] = x.k.wave_t
-			if float(x.k.wave_t) <= 0.0:
-				for q in ["wave_t", "state", "st"]:
-					x.k.erase(q)
-		elif int(x.on) >= 0:
-			_greet_keeper(x)
 	for n in faces:
 		if str(n.bot) != "":
 			n.bot_p = (n.bot_p as Vector2).lerp(n.p - Vector2.from_angle(float(n.face)) * 13.0 + Vector2(0, 5), minf(1.0, dt * 3.0))
@@ -297,6 +301,7 @@ func step(dt: float):
 		return
 	tick = 0.25
 	_daylight()
+	_brooms(false)
 	for x in shops:
 		_shop_step(x)
 	for n in hands + guests:
@@ -391,6 +396,7 @@ func _serve(n: Dictionary):
 	n.rt.path = []
 	x.on = int(n.rt.nr)
 	x.k["folk"] = n.folk
+	x.k["post_id"] = n.rt.id
 	x.k.erase("away")
 	_shut(x, false)
 
@@ -652,6 +658,19 @@ func _shift(n: Dictionary):
 
 # ------------------------------------------------------------------- greeting
 
+## The day's cleaners and the night's change over where you don't see it.
+func _brooms(now: bool):
+	var nr := Roster.shift(hour())
+	for n in staff:
+		if n.has("stretch") and int(n.turn) != nr and s.get("roster") != null and (now or _unseen(n.p)):
+			s.roster.hand_over(n, nr)
+
+## Stops sweeping to say hello.
+func pause(n: Dictionary, you: Vector2):
+	n.rt.t = 3.2
+	n.to = n.p
+	n.face = (you - (n.p as Vector2)).angle()
+
 func _met(id: String) -> bool:
 	seen[id] = true
 	return clock.meet(id) >= Routines.KNOWN
@@ -665,16 +684,12 @@ func _greet(n: Dictionary, dt: float):
 	if not seen.has(id) and (n.p as Vector2).distance_to(s.player.p) < GREET and _met(id):
 		n["hail"] = 2.0
 
-func _greet_keeper(x: Dictionary):
-	var id := str(x.staff[int(x.on)].rt.id)
-	if not seen.has(id) and (x.r as Rect2).has_point(s.player.p) and _met(id):
-		x.k["state"] = "wave"
-		x.k["wave_t"] = 2.0
-
 ## The arms of somebody of ours, or "-" for whatever the crowd would do.
 func arms(n: Dictionary) -> String:
 	if n.has("hail"):
 		return "wave%d" % (int(float(n.hail) * 5.0) % 2)
+	if n.get("child", false) and n.moving:       # a hand for the child (street_play.gd)
+		return ""
 	if n.get("bag", false):
 		return "bag"
 	if not n.has("rt"):

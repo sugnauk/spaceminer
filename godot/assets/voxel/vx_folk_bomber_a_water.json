@@ -1,0 +1,14 @@
+{
+ "name": "vx_folk_bomber_a_water",
+ "voxel": 1.5,
+ "w": 38,
+ "h": 24,
+ "pad": 1,
+ "depth": 22,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.5,
+ "base": 8
+}

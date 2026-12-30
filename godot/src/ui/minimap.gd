@@ -61,7 +61,9 @@ func focus() -> Vector2:
 	return Vector2(g.S.player)
 
 func to_map(p: Vector2) -> Vector2:
-	return size * 0.5 + (p - focus()) * scale_f()
+	return size * 0.5 + (p - focus()) * (sc if sc > 0.0 else scale_f())
+
+var sc := 0.0          # scale_f() while the map draws: every rock in the system asks
 
 func _gui_input(e):
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
@@ -84,6 +86,11 @@ func _draw():
 ## The map itself, clipped to the disc: smooth planet and ring band, a soft
 ## asteroid heat map, and anti-aliased markers.
 func _draw_inner():
+	sc = scale_f()
+	_draw_map()
+	sc = 0.0
+
+func _draw_map():
 	var ci: Control = inner
 	var wi := int(g.S.current)
 	var w: Dictionary = g.S.worlds[wi]
@@ -142,6 +149,10 @@ func _draw_inner():
 			var fq := to_map(q[0])
 			if inside(fq):
 				ci.draw_circle(fq, maxf(1.5, float(q[1]) * s), g.fermata.COL, true, -1.0, true)
+	for q in g.casino.space.bodies(wi).slice(0, 30):
+		var cq := to_map(q[0])
+		if inside(cq):
+			ci.draw_circle(cq, maxf(1.5, float(q[1]) * s), g.casino.space.COL, true, -1.0, true)
 	for m in g.yards.here(wi):
 		for q in g.yards.layout(str(m.model)).solid.slice(0, 30):
 			var yq := to_map((m.p as Vector2) + Vector2(q[0], q[1]))
@@ -191,6 +202,22 @@ func _draw_inner():
 			var fk := 1.7 if f.big else 1.0
 			ci.draw_circle(fq, 1.8 * fk, f.col, true, -1.0, true)
 			ci.draw_colored_polygon(PackedVector2Array([fq + Vector2(-1.2, 0) * fk, fq + Vector2(-4.2, -2.2) * fk, fq + Vector2(-4.2, 2.2) * fk]), f.col)
+	# the Chain, once you have met it (flight/drifter.gd): a ring
+	for p in g.drifter.marks(wi):
+		var dq := to_map(p)
+		if inside(dq):
+			ci.draw_arc(dq, 3.2, 0.6, TAU, 14, g.drifter.COL, 1.4, true)
+	# giants whose homes in space you have found (careers/haunts.gd): a ring round a dot
+	for h in g.haunts.marks(wi):
+		var hq := to_map(h.p)
+		if inside(hq):
+			ci.draw_arc(hq, 3.8, 0.0, TAU, 18, h.col, 1.3, true)
+			ci.draw_circle(hq, 1.3, h.col, true, -1.0, true)
+	# gentle animals you have seen (flight/gentle.gd): a small open ring
+	for f in g.gentle.marks(wi):
+		var gq := to_map(f.p)
+		if inside(gq):
+			ci.draw_arc(gq, 2.4, 0, TAU, 12, f.col, 1.2, true)
 	# active jobs (every board): diamonds, edge pips when off the map; the
 	# tracked one is bigger, pulses and has a line from you (mission_marks.gd)
 	var MM = preload("res://src/ui/mission_marks.gd")

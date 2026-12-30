@@ -229,7 +229,7 @@ func fire(tgt: Dictionary, dps: float, dt: float) -> bool:
 		if int(a[i]) == 0:
 			continue          # cannon dry
 		var share: float = float(g.ship.SIZE_DMG.get(str(sizes[i]), 1.0)) / maxf(0.01, total)
-		var per: float = dps * share * float(d.dps) * float(d.cad)
+		var per: float = dps * share * float(d.dps) * float(d.cad) * g.ftech.gun_k(k)
 		var spd := float(d.spd)
 		# out of the gun's own barrels, taken in turn; a set spot by the nose
 		# when the hull isn't drawn
@@ -242,7 +242,7 @@ func fire(tgt: Dictionary, dps: float, dt: float) -> bool:
 			if absf(wrapf((at - g.S.player).angle() - face, -PI, PI)) < df.GIMBAL:
 				# wide guns toe in on the target, unless it is right on the nose
 				dir = (at - (from if not tips.is_empty() and (at - from).dot(nose) > 40.0 else g.S.player)).normalized()
-		var life := float(d.rng) / spd
+		var life: float = float(d.rng) * g.ftech.reach_k() / spd
 		var kid := int(KIND_ID[k])
 		if d.has("pellets"):
 			var n := int(d.pellets)

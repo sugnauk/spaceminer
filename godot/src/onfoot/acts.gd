@@ -34,7 +34,7 @@ const LOW := ["work0", "work1", "bound", "up"]
 const QUICK := {
 	"search": [0.9, true], "take": [0.35, true], "free": [0.75, true], "patch": [0.9, true], "plant": [0.7, true], "cuff": [0.7, true],
 	"use": [0.6, false], "tag": [0.6, false], "breaker": [0.9, false], "heal": [0.6, false], "eat": [0.8, false],
-	"swing": [0.3, false], "throw": [0.34, false],
+	"swing": [0.3, false], "kick": [0.34, false], "throw": [0.34, false],
 }
 const RISE_T := 0.55             # s to get up off the floor
 const MAX_BITS := 150
@@ -116,30 +116,55 @@ func at() -> Vector2:
 
 ## Which way you face while you do it.
 func face(was: float) -> float:
+	if s.vaults.going():
+		return was
 	if s.rolls.busy():
-		return (s.player.get("roll_dir", Vector2.RIGHT) as Vector2).angle()
+		return s.rolls.face
 	var k := doing()
 	if k == "" or k in ["heal", "eat"]:
 		return was
 	var d: Vector2 = at() - s.player.p
 	return d.angle() if d.length() > 2.0 else was
 
-## How far through a dodge roll you are, 0..1.
+## How far through a slide you are, 0..1.
 func rolled() -> float:
 	return s.rolls.through()
 
-## How far you have gone over in one, radians: personal.gd draw() turns you.
+## How far back you lean in one, radians: personal.gd draw() turns you.
 func spin() -> float:
-	return Tumble.angle(rolled()) if s.rolls.busy() else 0.0
+	if s.vaults.going():
+		return 0.0                             # rig.gd has you
+	return Tumble.angle(rolled(), s.rolls.on) if s.rolls.busy() and not s.rolls.motion.on() else 0.0
+
+## In cover, with nothing else in your hands.
+func tucked() -> bool:
+	return s.tuck.on and held.is_empty() and cur.is_empty()
+
+## Where every joint of you is (rig.gd), or {} to go by the pose: over
+## something, in cover, or running and sliding (motion.gd).
+func joints(like: String) -> Dictionary:
+	var held_: Dictionary = held_joints()
+	if held_.is_empty():
+		return s.rolls.joints(like)
+	return s.loader.over(held_) if s.loader.shows() and not s.vaults.going() else held_
+
+func held_joints() -> Dictionary:
+	if s.vaults.going():
+		return s.vaults.joints()
+	return s.tuck.joints() if tucked() else {}
 
 ## Your pose, or "" to leave it to the walk and the aim.
 func pose() -> String:
+	if s.vaults.going():
+		return "low" if s.slide_arms() != "" else "idle"
+	if tucked() and not s.loader.shows():      # a fresh magazine goes in down there too
+		return s.tuck.pose()
 	var pl: Dictionary = s.player
 	var legs := "idle"
 	if pl.moving:
 		legs = Gait.pose(float(pl.walk), true)
 	if s.rolls.busy():
-		return Tumble.pose(rolled())
+		return s.rolls.Motion.arms(s.slide_arms()) if s.rolls.motion.on() else Tumble.pose(rolled(), s.slide_arms(), s.rolls.on)
 	var hand := int(t() * 6.0) % 2
 	if not held.is_empty():
 		match str(held.kind):
@@ -168,34 +193,41 @@ func pose() -> String:
 				return "act:heal:%s:medpen" % legs
 			"eat":
 				return "act:heal:%s:snack" % legs
+			"kick":                    # a boot at a door: your legs are motion.gd's
+				return ""
 			"swing":
 				var k := 0 if u < 0.3 else 1
 				return "act:swing%d:%s:baton_%d" % [k, legs, k]
 			"throw":
 				return "act:swing%d:%s" % [0 if u < 0.45 else 1, legs]
-	if float(pl.reload) > 0.0:
+	if float(pl.reload) > 0.0 and not (s.get("rolls") != null and s.rolls.loads()):
 		var full := maxf(0.05, float(s.stats().reload))
 		var r := 1.0 - float(pl.reload) / full
 		if (r > 0.12 and r < 0.55) or (r > 0.7 and r < 0.82):
 			return "act:%s:%s:gun" % ["load" if str(s.stats().get("hold", "rifle")) == "rifle" else "loadp", legs]
 	return ""
 
-## On one knee, tucked up: how pose() is worn. {} if it isn't one of ours.
+## On one knee, in a slide: how pose() is worn. {} if it isn't one of ours.
 static func parse(ps: String) -> Dictionary:
 	if not ps.begins_with("act:"):
 		return {}
 	var w := ps.split(":")
-	return {"arms": w[1], "legs": w[2], "tool": w[3] if w.size() > 3 else "", "low": w[2] in ["kneel", "tuck"]}
+	return {"arms": w[1], "legs": w[2], "tool": w[3] if w.size() > 3 else "", "low": w[2] in ["kneel", "slide"]}
+
+## Arms made for somebody standing: they come down with you (figure.py LOW_ARMS
+## are made for one knee).
+static func standing(a: Dictionary) -> bool:
+	return bool(a.low) and not str(a.arms) in ["work0", "work1", "bound", "up"]
 
 static func body_model(a: Dictionary) -> String:
 	var n := str(a.arms) + ("" if str(a.legs) == "idle" else "_" + str(a.legs))
-	return ("vx_chr_body_" if str(a.arms) in ["rifle", "aim"] else "vx_act_body_") + n
+	return ("vx_chr_body_" if str(a.arms) in ["rifle", "aim"] and not a.low else "vx_act_body_") + n
 
 static func legs_model(a: Dictionary, lg: String) -> String:
 	return ("vx_act_legs_%s_%s" if bool(a.low) else "vx_chr_legs_%s_%s") % [lg, str(a.legs)]
 
 static func arms_model(a: Dictionary, tor: String) -> String:
-	return ("vx_chr_arms_%s_%s" if str(a.arms) in ["rifle", "aim", "sit", "idle"] else "vx_act_arms_%s_%s") % [tor, str(a.arms)]
+	return ("vx_chr_arms_%s_%s" if str(a.arms) in ["rifle", "aim", "low", "lowp", "sit", "idle"] else "vx_act_arms_%s_%s") % [tor, str(a.arms)]
 
 ## What is in the hands of someone at p, drawn like the gun would be.
 static func put_tool(v, a: Dictionary, p: Vector2, fc: float, lift: float, order: float):

@@ -48,6 +48,7 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 	var n := mini(int(o.get("n", LONG)), LONG)
 	var spots := _strung(line, n, o.get("shift", Callable()))
 	var lit: float = o.get("lit", 1.0)
+	var gild: Dictionary = o.get("gild", {})      # {length: how strongly it glows gold}
 	if bool(o.get("mouth", true)) and not spots.is_empty() and (not clear.is_valid() or clear.call(line[0])):
 		_head(v, line[0], o.get("look", (line[0] - line[mini(2, line.size() - 1)]).normalized()), spots[0][2], o, flash)
 	for i in range(int(o.get("from", 0)), mini(spots.size(), int(o.get("to", LONG)))):
@@ -61,6 +62,7 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 		if swell.is_valid():
 			s *= float(swell.call(i))
 		var fl := maxf(flash, float(hot.get(i, 0.0)))
+		v.gild = float(gild.get(i, 0.0))
 		if i == n - 1 and bool(o.get("tail", true)):
 			_part(v, "tail", p, w, Vector3(22, 0, AXIS), s * 0.98, fl)
 			continue
@@ -69,6 +71,7 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 			var b := Basis(w.x, (Worm.lot(i, 1) - 0.5) * 0.7) * w
 			b = Basis(b.y, -(Worm.lot(i, 2) - 0.35) * 0.4) * b
 			_stand(v, "fin_%d" % int(Worm.lot(i, 5) * 2.99), p + b.z * 33.0 * VOX * s, b, Vector3(20, 0, 4), s * lerpf(0.45, 1.15, Worm.lot(i, 3)) * (1.0 - 0.5 * smoothstep(20.0, float(LONG), float(i))), fl, 14.0, -18.0)
+	v.gild = 0.0
 
 ## Its light on what is round it: [[place (Vector3), strength], ...] for the
 ## cave's picture and the ship, the nearest to `near` first.

@@ -10,6 +10,7 @@ extends RefCounted
 ##   Page.face("vosk", "leader", "rust", 5)         # a drawn portrait
 
 const Cast := preload("res://src/onfoot/cast.gd")
+const Portrait := preload("res://src/ui/portrait.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const PageStage := preload("res://src/ui/page_stage.gd")
 const GAP := 8
@@ -179,14 +180,14 @@ static func intro(ui, text: String) -> Label:
 ## The systems' career_lines() ("Escorts 3  //  bounties 1") as a card: every
 ## "name number" part becomes a stat, everything else stays a line.
 static func stat_card(ui, w: float, look: Dictionary, col: Color, title: String, lines: Array) -> PanelContainer:
-	var re := RegEx.create_from_string("^([^\\d]+?):? ([x+-]?\\d[\\d.,KMBT]*(?: (?:of \\d+|CR))?(?: \\([^)]*\\))?)$")
+	var re := RegEx.create_from_string("^([^\\d]+?):? ([x+-]?₢?\\d[\\d.,KMBT]*(?: of \\d+)?(?: \\([^)]*\\))?)$")
 	var chips: Array = []
 	var rest: Array = []
 	for ln in lines:
 		for part in str(ln).replace("  ·  ", "  //  ").split("  //  "):
 			var m := re.search(part.strip_edges())
 			if m != null:
-				var zero := m.get_string(2) in ["0", "0 CR"]
+				var zero := m.get_string(2) in ["0", "₢0"]
 				chips.append(["%s  %s" % [m.get_string(1).left(1).to_upper() + m.get_string(1).substr(1), m.get_string(2)], Style.DIM if zero else col])
 			elif part.strip_edges() != "":
 				rest.append([part.strip_edges(), Style.TEXT])
@@ -228,6 +229,8 @@ static func face_pic(who: String, role: String, side: String, scale := 5) -> Tex
 	if not _faces.has(key):
 		var px := FACE_N * scale / 2
 		var pic := Cast.portrait(who if Cast.has(who) else Cast.key_of(who))      # the stories' own people
+		if pic == null:
+			pic = Portrait.of(Portrait.person(who))
 		_faces[key] = pic if pic != null else DPITexture.create_from_string(_face_svg(who, role, side, px))
 	return _faces[key]
 

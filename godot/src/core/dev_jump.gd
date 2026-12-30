@@ -57,7 +57,12 @@ func list(cat: String) -> Array:
 				out.append([k, str(g.bosses.TABLE[k].name)])
 		"giant", "wild":
 			for k in g.giants.KINDS:
-				out.append([k, str(g.giants.KINDS[k].name)])
+				var forms: Dictionary = g.giants.KINDS[k].get("forms", {})
+				if forms.size() < (g.giants.KINDS[k].biomes as Array).size():
+					out.append([k, str(g.giants.KINDS[k].name)])
+				for f in g.giants.FORMS:
+					if f in forms.values():
+						out.append([k + ":" + str(f), str(g.giants.FORMS[f].name)])
 		"foot":
 			for k in g.ground.TYPES:
 				out.append(["site:" + k, "%s  (in space)" % str(g.ground.TYPES[k].name)])
@@ -99,6 +104,18 @@ func list(cat: String) -> Array:
 				out.append(["mother:" + str(m.id), "%s: %s" % ["Mothership" if str(m.kind) == "ship" else "War base", str(m.name)]])
 			if g.fermata.wi() >= 0:
 				out.append(["fermata", "Home ship: the Fermata"])
+			for k in g.haunts.HOMES:
+				out.append(["boss_home:" + k, "Where a boss lives: %s" % str(g.haunts.HOMES[k].name)])
+				out.append(["boss_home:%s:after" % k, "... and once it is dead: %s" % str(g.haunts.HOMES[k].name)])
+			out.append(["casino", "Casino: the Perihelion"])
+			for w in g.bigjob.WAYS:
+				out.append(["bigjob:" + w, "The heist on the casino: %s" % str(g.bigjob.WAYS[w].name).to_lower()])
+			for c in ["cinder_hand", "lantern"]:
+				var job: Dictionary = g.crewwork.LADDER[c].jobs[3]
+				for w in g.crewwork.WAYS[job.k]:
+					out.append(["%s:%s" % [job.k, w], "%s: %s" % [job.name, str(g.crewwork.WAYS[job.k][w].name).to_lower()]])
+			for k in g.bmarket.LABS:
+				out.append(["druglab:" + k, "Hit the lab: %s" % str(g.bmarket.LABS[k][0])])
 			for id in g.yards.PLACES:
 				out.append(["line:" + id, "Old freight line: %s" % str(g.line.STATIONS[id].name)])
 			for id in g.dens.DENS:
@@ -164,7 +181,10 @@ func _go(spec: Dictionary) -> bool:
 			if key.begins_with("deep:"):
 				ok = _mission(g.ground.deep_offer(g.ground.system_here(), randi() % 100000, key.get_slice(":", 1).get_slice("/", 0), false, key.get_slice("/", 1)), tier, kit)
 			else:
-				ok = _mission(_foot(key.get_slice(":", 0) == "site", key.get_slice(":", 1), tier), tier, kit)
+				var m := _foot(key.get_slice(":", 0) == "site", key.get_slice(":", 1), tier)
+				if spec.get("by_day", false) and not m.is_empty():       # for stills (tools/rows_shot.gd)
+					m.merge({"night": false, "storm": false}, true)
+				ok = _mission(m, tier, kit)
 		"run":
 			ok = _run(key.get_slice(":", 0), int(key.get_slice(":", 1)), tier, kit)
 		"story":
@@ -208,15 +228,19 @@ func _boss(key: String) -> Dictionary:
 			return m
 	return {}
 
-func _den(kind: String) -> Dictionary:
-	var lands: Array = g.sites.all().filter(func(s): return bool(s.get("wild", false)) and not s.get("story", false) and g.giants.Biomes.key_of(s) in g.giants.KINDS[kind].biomes)
+## "ray", or "ray:stone" for a cousin of it, where that one lives.
+func _den(key: String) -> Dictionary:
+	var kind := key.get_slice(":", 0)
+	var forms: Dictionary = g.giants.KINDS[kind].get("forms", {})
+	var lands: Array = g.sites.all().filter(func(s): return bool(s.get("wild", false)) and not s.get("story", false) and g.giants.Biomes.key_of(s) in g.giants.KINDS[kind].biomes \
+		and str(forms.get(g.giants.Biomes.key_of(s), "")) == (key.get_slice(":", 1) if key.contains(":") else ""))
 	if lands.is_empty():
 		return {}
 	return lands[randi() % lands.size()]
 
 func _giant(kind: String) -> Dictionary:
 	var s := _den(kind)
-	return {} if s.is_empty() else g.giants.make(kind, g.db.system_of(g.sites.planet_of(s)), s)
+	return {} if s.is_empty() else g.giants.make(kind.get_slice(":", 0), g.db.system_of(g.sites.planet_of(s)), s)
 
 ## Somewhere wild, and one of these is about.
 func _wild(kind: String, tier: int, kit: String) -> bool:
@@ -225,13 +249,18 @@ func _wild(kind: String, tier: int, kit: String) -> bool:
 		return false
 	_drop()
 	gear(kit, tier if tier > 0 else 3)
-	var m: Dictionary = g.bhunts.put_stray(s, kind)
+	var m: Dictionary = g.bhunts.put_stray(s, kind.get_slice(":", 0))
 	if tier > 0:
 		m.tier = tier
 	return _land(str(s.key))
 
 ## Beside the way in to where it lives.
 func _deep(key: String, tier: int) -> bool:
+	if key == "chain":                 # no hunt: it is met in open space
+		_stand(Vector2(2600, 300))
+		g.drifter.st().gone = ""
+		g.drifter.come("%d:dev" % int(g.S.current), Vector2(2600, -300))
+		return true
 	for o in g.S.contracts.active.duplicate():
 		if g.dhunts.mine(o) or g.S.contracts.active.size() >= g.jobs.MAX_ACTIVE:
 			g.economy.abandon(int(o.id))
@@ -239,7 +268,15 @@ func _deep(key: String, tier: int) -> bool:
 	g.dhunts.st().open = o
 	return g.dhunts.take() and _to_job(o)
 
+## type: "clear", or "clear/ford" for one plan of wild site (planets/wild_plans.gd).
 func _foot(in_space: bool, type: String, tier: int) -> Dictionary:
+	var want := type.get_slice("/", 1) if "/" in type else ""
+	type = type.get_slice("/", 0)
+	var Plans = load("res://src/planets/wild_plans.gd")
+	if type == "store":                # only at a station with a storage deck to rob
+		var at: Array = [int(g.S.current)] + range(g.db.systems.size()).map(func(si): return g.universe.station_planet(si))
+		at = at.filter(func(wi): return wi >= 0 and not g.exchange.spots(wi).is_empty() and g.sraid.here(wi))
+		return {} if at.is_empty() else g.sraid.offer_at(at[0], randi())
 	if in_space:
 		return g.ground.make_offer(not bool(g.ground.TYPES[type].legal), type)
 	var kinds: Array = ["city"] if _city(type) else g.ground.SURFACE_TYPES[type].kinds
@@ -248,7 +285,7 @@ func _foot(in_space: bool, type: String, tier: int) -> Dictionary:
 		kinds = ["camp", "crash", "ore", "cave", "bunker"]
 	var systems := {}
 	for s in g.sites.all():
-		if not s.get("story", false) and str(s.kind) in kinds and (_city(type) or field or str(s.get("foe", "")) != ""):
+		if not s.get("story", false) and str(s.kind) in kinds and (_city(type) or field or str(s.get("foe", "")) != "") and (want == "" or Plans.plan_of(s) == want):
 			systems[g.db.system_of(g.sites.planet_of(s))] = true
 	var order: Array = systems.keys()
 	order.shuffle()
@@ -259,7 +296,10 @@ func _foot(in_space: bool, type: String, tier: int) -> Dictionary:
 		elif field:
 			m = g.ground.field_offer(si, randi() % 100000, type)
 		else:
-			m = g.ground.surface_offer(si, type)
+			for i in range(1 if want == "" else 40):
+				m = g.ground.surface_offer(si, type)
+				if want == "" or Plans.plan_of(g.sites.site(str(m.get("site_key", "")))) == want:
+					break
 		if not m.is_empty():
 			return m
 	return {}
@@ -414,6 +454,18 @@ func _place(key: String) -> bool:
 				return false
 			_travel(hw)
 			return _inside(ex.BASE, {"wi": hw, "home": true, "bay": 1, "label": "HOME BASE", "sub": ""}, "base")
+		"boss_home":
+			var k := id.get_slice(":", 0)
+			g.haunts.st().beaten.erase(k)
+			g.once.st().dead.erase(k)
+			if id.ends_with(":after"):
+				g.haunts.beat(k)
+			if g.haunts.on_ground(k):
+				_drop()
+				return _land(str(g.haunts.HOMES[k].site))
+			_travel(g.haunts.planet(k))
+			_stand(g.haunts.spot(k) + Vector2(0, 260))
+			return true
 		"station":
 			var wi: int = g.universe.station_planet(int(id))
 			if wi < 0:
@@ -424,6 +476,27 @@ func _place(key: String) -> bool:
 		"fermata":
 			_travel(g.fermata.wi())
 			return _inside(ex.FERMATA, (g.fermata.dock_opts() as Dictionary).merged({"wi": g.fermata.wi()}), "fermata")
+		"casino":
+			_travel(g.casino.space.wi())
+			return _inside(ex.CASINO, (g.casino.space.dock_opts() as Dictionary).merged({"wi": g.casino.space.wi()}), "casino")
+		"bigjob":                                # at the door downstairs, the job settled
+			g.bigjob.st().merge({"stage": "go", "found": g.bigjob.WAYS.keys(), "way": id, "crew": [], "tier": g.bigjob.tier()}, true)
+			return _place("casino")
+		"drug_vault", "burn_room":
+			g.ground.st().active = {}
+			var c := "cinder_hand" if kind == "drug_vault" else "lantern"
+			g.crewwork.st().step[c] = maxi(3, g.crewwork.step(c))
+			var m: Dictionary = g.crewwork.make(c, id)
+			g.ground.st().active = m
+			_travel(int(m.wi))
+			return g.ground.board()
+		"druglab":
+			var r := RandomNumberGenerator.new()
+			r.seed = randi()       # the game's own dice, so a seeded test gets the same lab every time
+			var m: Dictionary = g.bmarket.offer(r, "hit_lab", true, {"lab": id})
+			g.ground.st().active = m
+			_travel(int(m.wi))
+			return g.ground.board()
 		"line":                                  # opens it, if it was still shut
 			if not g.line.open(id):
 				g.story.st().flags[g.line.STATIONS[id].flags[0]] = true

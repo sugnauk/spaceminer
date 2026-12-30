@@ -1,0 +1,17 @@
+{
+ "name": "vx_dp_squat_lip",
+ "voxel": 1.5,
+ "w": 90,
+ "h": 184,
+ "pad": 1,
+ "depth": 43,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  9.0,
+  0.0,
+  -27.0
+ ],
+ "true_shade": true
+}

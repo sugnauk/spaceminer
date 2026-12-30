@@ -1,0 +1,17 @@
+{
+ "name": "vx_dp_squat_shin",
+ "voxel": 1.5,
+ "w": 132,
+ "h": 44,
+ "pad": 1,
+ "depth": 38,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  -52.0,
+  -2.0,
+  12.0
+ ],
+ "true_shade": true
+}

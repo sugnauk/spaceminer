@@ -90,6 +90,10 @@ const TRUST := 1               # a contact this sure of you talks
 const FRIENDS := [0.0, 0.0, 0.0, 0.04, 0.08, 0.12]      # off its shops, by standing
 const OWN_K := 1.25            # what the crew pays more for its own trade
 const MODEL_K := 2.0           # world units in one of the models' layout lights
+const LIFT := 0.065            # how far its own dark is lightened, so the hull reads
+const SUN := 1.9               # the cold light on it
+const EDGE := Color("#ffb060") # its lamps along the edge
+const RIM := Color("#e06248")  # and along its edges
 const ORDER := -1.2e6          # under every ship, over the stations' floors
 
 var store_key := "dens"
@@ -300,11 +304,12 @@ func offers(id: String) -> Array:
 		slips[id] = s
 	return s.list
 
-func job(id: String, kind: String) -> Dictionary:
+func job(id: String, kind: String, more := {}) -> Dictionary:
 	var c: Dictionary = g.S.contracts
 	var top := mini(int(g.S.unlocked), g.db.planets.size()) - 1
 	var tier := int(g.jobs.roll_tier())
 	var o := {"id": int(c.get("next", 1)), "faction": str(DENS[id].org), "kind": kind, "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": tier, "den": id}
+	o.merge(more, true)
 	c.next = int(o.id) + 1
 	var reward := {"credits": 0.0, "items": {}, "rep": (10.0 + top * 2.0) * (1.0 + 0.5 * tier)}
 	if not g.jobs.make(o, reward, top):
@@ -315,6 +320,13 @@ func job(id: String, kind: String) -> Dictionary:
 
 ## "" or why not.
 func take(id: String, o: Dictionary) -> String:
+	var why := sign_on(o)
+	if why == "":
+		(slips[id].list as Array).erase(o)
+	return why
+
+## A job of theirs onto your list, from the table or not. "" or why not.
+func sign_on(o: Dictionary) -> String:
 	if g.S.contracts.active.size() >= g.jobs.MAX_ACTIVE:
 		return "You already have %d space missions" % g.jobs.MAX_ACTIVE
 	var lock: String = g.jobs.lock_text(o)
@@ -324,7 +336,6 @@ func take(id: String, o: Dictionary) -> String:
 	if not g.economy.accept(int(o.id)):
 		g.S.contracts.offers.erase(o)
 		return "Not now"
-	(slips[id].list as Array).erase(o)
 	return ""
 
 ## The crew's fixer packs these at the same table (careers/smuggling.gd).
@@ -429,7 +440,7 @@ func gloom() -> float:
 	var k := 0.0
 	for m in here(int(g.S.current)):
 		k = maxf(k, 1.0 - smoothstep(REACH * 0.7, DARK_R, (g.S.player as Vector2).distance_to(m.p)))
-	return k
+	return maxf(k, g.drops.shade)      # (or your lights are off at a drop-off: careers/dead_drop.gd)
 
 func step(dt: float):
 	g.chop.step(dt)
@@ -450,7 +461,7 @@ func step(dt: float):
 		var foe := hostile(id)
 		if d < HAIL_R and not hailed.has(id):
 			hailed[id] = true
-			g.comms.say(str(m.name) if found(id) else "Unknown caller", "NO TRANSPONDER", str(DENS[id].warn if foe else DENS[id].hail), Color("#ff4a4a") if foe else (DENS[id].glow as Color), foe)
+			g.comms.say(g.people.name_of(str(DENS[id].boss)) if found(id) else "Unknown caller", str(m.name).to_upper() if found(id) else "NO TRANSPONDER", str(DENS[id].warn if foe else DENS[id].hail), Color("#ff4a4a") if foe else (DENS[id].glow as Color), foe)
 		if foe and d < GUN_R:
 			close = true
 			warm += dt
@@ -493,22 +504,24 @@ func _set_light(v):
 	var sa = g.get("space_air")          # the light of this system
 	var amb: Color = sa.shade if sa != null else Color("#1a2a4d")
 	for m in here(int(g.S.current)):
-		amb = amb.lerp(DENS[m.id].amb, k)
-	v.material.set_shader_parameter("sun_power", lerpf(sa.power if sa != null else 1.35, 1.5, k))
+		amb = amb.lerp((DENS[m.id].amb as Color).lightened(LIFT), k)
+	amb = amb.lerp(Color("#0c1226"), g.drops.shade)
+	v.material.set_shader_parameter("sun_power", lerpf(sa.power if sa != null else 1.35, SUN if g.drops.shade <= 0.0 else 0.4, k))
 	v.material.set_shader_parameter("sun_col", (sa.sun if sa != null else Color("#fff1d6")).lerp(Color("#b9c4d8"), k))
-	v.material.set_shader_parameter("rim_col", Color("#ff7a33").lerp(Color("#c23a34"), k))
+	v.material.set_shader_parameter("rim_col", Color("#ff7a33").lerp(RIM, k))
 	v.material.set_shader_parameter("amb_col", amb)
 	v.material.set_shader_parameter("room_lights", k > 0.0)      # its lamps shine on hulls this long only by place
 
 ## Behind everything (voxel_world.gd): the sky blacked out and its dirty haze.
 func draw_haze(ci: Node2D):
+	g.drops.draw_dark(ci)
 	var k := gloom()
 	if k <= 0.0:
 		return
 	var tx: Texture2D = g.vworld.disc_soft()
 	for m in here(int(g.S.current)):
 		var c: Vector2 = m.p
-		ci.draw_texture_rect(tx, Rect2(c - Vector2(5200, 5200), Vector2(10400, 10400)), false, Color(0.0, 0.0, 0.0, 0.8 * k))
+		ci.draw_texture_rect(tx, Rect2(c - Vector2(5200, 5200), Vector2(10400, 10400)), false, Color(0.0, 0.0, 0.0, 0.75 * k))
 		var col: Color = DENS[m.id].haze
 		for q in [[0, 100, 4600, 2500, 0.5], [-900, 520, 2300, 1500, 0.42], [1100, -460, 2500, 1600, 0.4], [600, 620, 1900, 1100, 0.4]]:
 			var drift := Vector2(sin(g.time * 0.05 + q[0]), cos(g.time * 0.04 + q[1])) * 60.0
@@ -573,13 +586,21 @@ func _draw(v, m: Dictionary):
 				g.vworld._defer_fx("halo", [p + Vector2((s - 1.5) * 26.0 * u, 50.0 * u * u - 14.0 * u), 4.0, Color(1.0, 0.6, 0.25), 0.9 * (1.0 - u)])
 	# one of theirs on the last pad
 	if d.has("parked"):
-		v.put("vx_pirate_marlinspike", c + Vector2(float(d.parked), float(h.berth[1])), PI, 0.52, Color(0, 0, 0, 1), 4.0, ORDER + 100.0)
+		v.put("vx_pirate_marlinspike", c + Vector2(float(d.parked), float(h.berth[1])), PI, g.traffic.scale_of("vx_pirate_marlinspike"), Color(0, 0, 0, 1), 4.0, ORDER + 100.0)
 	# two of the crew's own, no lights, round and round
 	for s in range(2):
 		var w := t * 0.05 + s * PI
 		var q := c + Vector2(cos(w) * 1750.0, sin(w) * 900.0)
 		if g.drawer.visible(q, 90.0):
-			v.put(str(d.patrol[s]), q, Vector2(-sin(w) * 1750.0, cos(w) * 900.0).angle(), 0.48, Color(0, 0, 0, 1), 0.0, q.y)
+			v.put(str(d.patrol[s]), q, Vector2(-sin(w) * 1750.0, cos(w) * 900.0).angle(), g.traffic.scale_of(str(d.patrol[s])), Color(0, 0, 0, 1), 0.0, q.y)
+	# work lamps along the edge you see, one in nine out
+	for e_i in range(l.edge.size()):
+		var e: Array = l.edge[e_i]
+		var p := c + Vector2(e[0], e[1]) - Vector2(0, (float(e[2]) - deck) * v.view_tan)
+		if e_i % 9 != 4 and g.drawer.visible(p, 60.0):
+			var lamp: Color = d.glow if e_i % 4 == 0 else EDGE
+			g.vworld._defer_fx("halo", [p, 34.0, lamp, 0.14])
+			g.vworld._defer_fx("halo", [p, 9.0, lamp.lightened(0.5), 0.55])
 	# red lamps on its highest points, slow and never together
 	for b_i in range(l.blink.size()):
 		var f := fmod(t + b_i * 0.71, 4.2)

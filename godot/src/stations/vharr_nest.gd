@@ -7,6 +7,8 @@ extends "res://src/stations/deep_site.gd"
 ##   crew    three people in resin, cut free and walked back
 ##   map     sensors in five chambers; pays less if you wake the place
 ##   egg     (illegal) carry a royal egg out before noise hatches it
+##   scent   smash the glass that remembers yours (careers/records_job.gd,
+##           after a way out of the Larder: larder.gd). They all hear it go
 ##
 ## What is only here:
 ##
@@ -21,6 +23,8 @@ extends "res://src/stations/deep_site.gd"
 ##   heart    shut behind its plates but for the beat. Three arteries hold them
 ##   dying    with the heart gone the doors hang slack, the lights go out from
 ##            the heart outwards, and after DYE_T seconds acid comes up
+##
+## Who goes about their work in it: nest_life.gd.
 ##
 ## The shape is a field (f()): so many tiles inside the wall, less than nothing
 ## outside it. Feet, eyes and walls all ask it, so nothing here follows the
@@ -187,11 +191,27 @@ var carry := {}                  # the egg on your back: {stir}
 var lost_eggs := 0
 var woke := false
 
+## The Larder and what else is built on this have people of their own.
+func make_life():
+	return load("res://src/stations/nest_life.gd").new(self, int(mission.seed) ^ 0x51fa) if str(get_script().resource_path) == "res://src/stations/vharr_nest.gd" else null
+
 func theme_name() -> String:
 	return "nest"
 
 func site_theme() -> String:
 	return "nest"
+
+## Roots and cast shells.
+func low_kit() -> Dictionary:
+	return {"look": "nest", "per": 90}
+
+## The acid, where it runs out to, and the ground in front of the heart.
+func low_keep() -> Array:
+	var c := at(pool_c.x, pool_c.y)
+	var out: Array = [Rect2(c - POOL_R * T * SURGE, POOL_R * T * SURGE * 2.0), Rect2(heart_p, Vector2.ZERO).grow(HEART_R + 40.0)]
+	for d in doors:
+		out.append(Rect2(d.p, Vector2.ZERO).grow(60.0))
+	return out
 
 # ------------------------------------------------------------------ its shape
 
@@ -476,7 +496,7 @@ func _step_doors(dt: float):
 		var want := 0.0 if open else 1.0
 		if stopped:
 			want = 0.0
-		elif not open and enemies.any(func(e): return not e.dead and not e.get("asleep", false) and not e.has("heart") and (e.p as Vector2).distance_to(d.p) < 44.0):
+		elif not open and enemies.any(func(e): return not e.dead and not e.get("asleep", false) and not e.has("heart") and (e.p as Vector2).distance_to(d.p) < 44.0) or not open and life != null and life.at_door(d.p):
 			want = 0.0                       # it knows its own
 		var was: float = d.k
 		d.k = move_toward(was, want, dt / (0.42 if want < was else 0.75))
@@ -853,7 +873,7 @@ func raise_alarm():
 		if not mission.get("nest_woke", false):
 			mission.nest_woke = true
 			mission.reward = g.pay.tidy(float(mission.reward) * MAP_CUT)
-		g.notify("They wanted it mapped asleep. This pays %s CR now" % g.fmt(mission.reward), Color("#ffb347"))
+		g.notify("They wanted it mapped asleep. This pays ₢%s now" % g.fmt(mission.reward), Color("#ffb347"))
 	relight()
 
 ## Each of a squad comes out of a vat that is still alive; two empty it.
@@ -1002,6 +1022,10 @@ func _job():
 			var p := in_room_at(5, 0.0, -1.4)
 			covers.append(Rect2(p - Vector2(16, 10), Vector2(32, 20)))
 			use("royal", p + Vector2(0, 28), 2.2, "Lift %s out" % str(mission.carry.name), "Loosening the roots", {"at": p, "mark": true, "gone": false})
+		"scent":
+			var p := in_room_at(5, 0.0, -1.4)
+			covers.append(Rect2(p - Vector2(22, 14), Vector2(44, 28)))
+			use("glass", p + Vector2(0, 30), 1.6, "Smash the glass", "Smashing it", {"at": p, "mark": true})
 		"egg":
 			for q in [[5, Vector2(0, -1.4)], [9, Vector2(3.4, -2.2)], [11, Vector2(-4.6, 4.6)]]:
 				var p := in_room_at(q[0], q[1].x, q[1].y)
@@ -1097,6 +1121,13 @@ func used(u: Dictionary):
 				g.notify("Artery %d of 3. Its plates open wider" % cuts, Color("#8fe07a"))
 		"finish":
 			kill_heart()
+		"glass":
+			u.shut = true
+			u.mark = false
+			g.audio.play("break_big", Vector2.ZERO)
+			shake = maxf(shake, 0.5)
+			raise_alarm()
+			win("They have forgotten you. Get back to the hole you cut")
 		"free":
 			u.shut = true
 			hostages.append({"p": u.p, "following": true, "face": PI * 0.5, "walk": 0.0, "v": Vector2.ZERO, "moving": false, "name": str(u.name), "folk": u.who})
@@ -1170,6 +1201,8 @@ func objective_text() -> String:
 			return "Get out: %d m to the hole you cut%s" % [metres(hatch), ", %d s before the acid" % int(DYE_T - dying) if dying < DYE_T else ". The acid is up"]
 		return "Done: leave through the hole you cut"
 	match sv():
+		"scent":
+			return "Smash the glass in the royal chamber, %d m" % metres(nearest("glass").p)
 		"heart":
 			if cuts >= 3:
 				return "Its plates are open. Cut the heart out, %d m" % metres(heart_p)
@@ -1206,6 +1239,8 @@ func bot_wants() -> Array:
 		"map":
 			var l := _todo(["sensor"])
 			return l if not l.is_empty() else [[player.p, {}]]
+		"scent":
+			return _todo(["glass"])
 		"egg":
 			return _todo(["royal"]) if carry.is_empty() else [[hatch, {}]]
 	return []
@@ -1284,11 +1319,24 @@ func gen_cargo():
 		var l: Array = []
 		while l.is_empty() and not free.is_empty():
 			l = scatter("", free.pop_at(r.randi() % free.size()), 1, Vector2(24, 18))
+			if not l.is_empty() and enemies.any(func(e): return (e.p as Vector2).distance_to(l[0]) < 30.0):
+				props.pop_back()                # not at somebody's feet
+				covers.pop_back()
+				l = []
 		if not l.is_empty():
 			props.pop_back()
 			if c.gone:
 				covers.pop_back()
 			c.p = l[0]
+
+## Nobody is posted in the acid: burnt at once, they had the whole nest up.
+func _in_place(i: int) -> Vector2:
+	var p := super(i)
+	for k in range(30):
+		if not pool_at(p, 1.3):
+			break
+		p = super(i)
+	return p
 
 func _people():
 	var tier := tier_n()
@@ -1463,6 +1511,10 @@ func draw_room(v):
 				v.put("vx_vn_artery_cut" if u.shut else "vx_vn_artery", p, 0.0, 1.0 + 0.05 * k, NONE, 0.0, p.y + 6.0)
 				if not u.shut:
 					v.add_light(p + Vector2(0, 12), 34.0, 100.0, BLOOD, 0.5 + 1.0 * k)
+			"glass":
+				v.put("vx_vl_glass_broken" if u.shut else "vx_vl_glass", p, 0.0, 1.0, NONE, 0.0, p.y + 4.0)
+				if not u.shut:
+					v.add_light(p + Vector2(0, 16), 36.0, 130.0, VIOLET, 1.0 + 0.2 * sin(t * 2.0))
 			"free":
 				v.put("vx_vn_cocoon_open" if u.shut else ("vx_vn_cocoon" if int(u.k2) % 2 == 0 else "vx_vn_cocoon_b"), p, 0.0, 1.0, NONE, 0.0, p.y)
 				if not u.shut:

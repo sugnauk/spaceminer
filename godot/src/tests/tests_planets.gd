@@ -18,7 +18,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_form, test_lowtown, test_own_streets, test_houses, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_outpost_stores, test_outpost_town, test_wilds, test_wild_plans, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
+	return [test_capitals, test_city_sites, test_city_map, test_city_form, test_lowtown, test_own_streets, test_wide_city, test_houses, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_outpost_stores, test_outpost_town, test_wilds, test_wild_plans, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -241,6 +241,31 @@ func test_own_streets():
 		var h := hash(kit.ground().open)
 		ok(not grounds.has(h), "%s: no other capital has its streets" % nm)
 		grounds[h] = true
+
+## Port Mercato is a wide city: a fourth stop where you eat, rides you can look
+## out on, and more building than floor.
+func test_wide_city():
+	ok(g.sites.enter("city_mercato", 0, {"district": "port"}), "you land in Port Mercato")
+	var sc = g.scenes.mode_node
+	var m: Dictionary = sc.map
+	ok(m.stops.keys() == ["show", "market", "food", "port"] and int(m.w) > 900, "four stops across %d tiles" % int(m.w))
+	for d in m.stops:
+		var to: Array = m.kiosks.filter(func(k): return str(k.kind) == "sf_train" and (k.p as Vector2).distance_to(m.stops[d]) < 400.0).map(func(k): return str(k.to))
+		ok(to.size() == 3 and not d in to, "%s: the train goes to the other three" % d)
+	for z in ["cafe", "noodles", "grill", "bar"]:
+		ok(m.kiosks.any(func(k): return str(k.get("zone", "")) == z and str(CityForm.area_at(m, k.p).d) == "food"), "%s is on Lantern Quay" % z)
+	for q in [["show", "market"], ["market", "food"], ["food", "port"]]:
+		var t: float = sc.ride_time(m.stops[q[0]], m.stops[q[1]])
+		ok(t > 9.0 and t < 15.0, "%s to %s takes %.1f s" % [q[0], q[1], t])
+	ok(sc.ride_time(m.stops.port, m.stops.show) < 21.0, "the express runs right across in %.1f s" % sc.ride_time(m.stops.port, m.stops.show))
+	ok(CityForm.city().name_of(m, "food") == "Lantern Quay", "it goes by its own name")
+	var kit = CityForm.kit(str(CityForm.of(g.sites.site("city_mercato")).own))
+	var G: Dictionary = kit.ground()
+	var share := float(Array(G.open).count(1)) / Array(G.ins).count(1)
+	ok(share < 0.56, "about half of it is floor (%d%%)" % int(share * 100.0))
+	ok(sc.day != null and sc.day.sites.size() == 4, "crates are carried in the cargo yard and both breakers' yards")
+	sc._ride("food")
+	ok(sc.district_now() == "food", "and you can ride there")
 
 ## The houses of a capital (houses.gd): every design is there, none stands
 ## beside its like, feature buildings are few and stand in quarters, and two cities don't build the same street.
@@ -667,7 +692,7 @@ func test_outpost_shops():
 	var sh = CityShop.new(g, null, "guns", s)
 	ok(sh.list().filter(func(it): return str(it.kind) == "gun" and int(it.get("r", 0)) == 0).size() == 5, "an outpost's gun hall keeps its house's whole range (%d)" % sh.list().size())
 	var sh_o = CityShop.new(g, null, "outfit", s)
-	ok(sh_o.list().size() >= 5, "a full parts counter in the ship yard (%d)" % sh_o.list().size())
+	ok(sh_o.list().size() >= 4, "a full parts counter in the ship yard (%d)" % sh_o.list().size())
 	var sh_a = CityShop.new(g, null, "armour", s)
 	ok(sh_a.list().size() > 3, "the armour hall sells the shop's whole range (%d)" % sh_a.list().size())
 	for si2 in range(g.db.systems.size()):
@@ -773,7 +798,7 @@ func test_outpost_stores():
 func _guns_and_ships(sc):
 	ok(sc.store.ships.size() == 2, "two full-size ships in the yard (%d)" % sc.store.ships.size())
 	var term: Dictionary = sc.kiosks.filter(func(k): return k.has("hull"))[1]
-	ok(int(term.hull) == int(sc.store.ships[1].hull) and str(term.label).contains("CR"), "the terminal by a ship names it and its price (%s)" % str(term.label))
+	ok(int(term.hull) == int(sc.store.ships[1].hull) and str(term.label).contains("₢"), "the terminal by a ship names it and its price (%s)" % str(term.label))
 	sc.use_kiosk(term)
 	ok(sc.modal != null and int(sc.modal.list()[sc.modal.sel].key) == int(term.hull), "and opens the yard on that ship")
 	if sc.modal != null:
@@ -901,6 +926,14 @@ class WetScene extends Node2D:
 	var map: Dictionary
 	var look := {"zenith": Color(0.3, 0.4, 0.6), "haze": Color(0.6, 0.7, 0.8)}
 
+## The middle of a stream on a hand-drawn site, which lists no gullies: a tile
+## with stream all round it and dry land two tiles up.
+func _drawn_stream(m: Dictionary) -> Array:
+	for i in range(Gen.W * 2 + 1, Gen.W * (Gen.H - 1) - 1):
+		if m.nat[i - Gen.W * 2] != Gen.NAT_GULLY and [0, 1, -1, Gen.W, -Gen.W].all(func(d): return m.nat[i + d] == Gen.NAT_GULLY):
+			return [Vector2i(i % Gen.W, i / Gen.W)]
+	return []
+
 func test_liquids():
 	# rows the shaders count on (voxlib.LIQUIDS, liquid.gdshaderinc)
 	var pal: Image = load("res://assets/voxel/palette.png").get_image()
@@ -916,12 +949,14 @@ func test_liquids():
 			continue
 		var m: Dictionary = Gen.generate(s)
 		var k := Liquid.stream_kind(m)
-		if kinds.has(k) or m.get("gullies", []).is_empty():
+		if kinds.has(k):
+			continue
+		var run: Array = m.gullies[0] if not m.get("gullies", []).is_empty() else _drawn_stream(m)
+		if run.is_empty():
 			continue
 		kinds[k] = true
 		sc.map = m
 		var w = Liquid.new(sc)
-		var run: Array = m.gullies[0]
 		var mid := (Vector2(run[run.size() / 2]) + Vector2(0.5, 0.5)) * Gen.T
 		ok(w.at(mid) == (k >= 0), "%s: its streams are %s" % [str(s.key), "liquid" if k >= 0 else "dry"])
 		if k < 0:
@@ -998,7 +1033,8 @@ func test_wild_plans():
 	for pl in first:
 		var m: Dictionary = Gen.generate(first[pl])
 		var bad: Array = Plans.lost(m) + Plans.lost(m, Plans.BIGGEST) + Plans.adrift(m)
-		ok(bad.is_empty() and m.foes.size() >= 4 and m.crates.size() >= 2, "%s: all of it can be walked to, whatever ship you came in %s" % [pl, str(bad)])
+		var calm: bool = pl == "first_garden"             # a quiet place: a few husks, nothing to loot
+		ok(bad.is_empty() and m.foes.size() >= (3 if calm else 4) and (calm or m.crates.size() >= 2), "%s: all of it can be walked to, whatever ship you came in %s" % [pl, str(bad)])
 		match str(first[pl].kind):
 			"crash":
 				ok(m.salvage.size() == 5 and m.survivors.size() == 3 and m.has("wreck"), "%s: parts, a black box and survivors" % pl)

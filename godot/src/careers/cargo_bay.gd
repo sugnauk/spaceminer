@@ -11,6 +11,8 @@ extends RefCounted
 ##              More floor: buy_rows().
 ##   "<si>"     a storage lot by the landing bays of the station in system si
 ##              (free, STATION_CELLS cells; its crates pile by your pad).
+##   "den:<id>" what a crime crew keeps for you at its base (galaxy/dens.gd);
+##              DEN_CELLS by your standing, and so at Gallows Rock.
 ##
 ## While your ship is parked (your base's gallery bay, a station hangar),
 ## loader robots carry the crates: the cargo control panel
@@ -31,12 +33,20 @@ extends RefCounted
 ## freeport, Gallows Rock or a lawless port of yours; nearest_fence()).
 ##
 ## Items use the hold's ids: "ore:<res>", "goods:<key>", "illicit:<key>".
-## Contract loads stay aboard. Illicit goods only store at your base and at
-## Gallows Rock. One cell holds hold.cell_units() units, as in the hold.
+## Contract loads stay aboard. Illicit goods only store at your base, a
+## criminal base and Gallows Rock. One cell holds hold.cell_units() units, as in the hold.
+##
+## Smuggling runs: a crew carries contraband between those places for a share
+## of the crates (RUN_CUT) instead of a fee, one run at a time. The police in
+## every system on the way that bans the stuff may stop them (run_risk(),
+## shown before you send). It is decided when they leave and told when they
+## are due (settle()): the load is gone, nobody comes after you, and no crew
+## runs for you for RUN_SHY seconds.
 ##
 ## State: S.cbay (store): {"base": {id: units}, "sta": {"<si>": {id: units}},
 ## "ship": [{from, to, items: {id: units}, eta}], "auto": {ore, goods},
-## "rows": extra floor bought}.
+## "rows": extra floor bought, "shy": time crews carry contraband again}. A
+## smuggling run's shipment also has "run": the system it is caught in, or -1.
 
 var g
 var store_key := "cbay"
@@ -49,12 +59,26 @@ const ROW_STEP := 2
 const ROW_PRICE := [6000, 10000, 15000, 22000]
 ## A station's storage lot.
 const STATION_CELLS := 24
+## What a crime crew keeps for you, by standing (Hostile .. Honoured): from
+## Neutral on a good stash, for a friend the biggest there is.
+const DEN_CELLS := [0, 60, 120, 200, 280, 340]
 ## Freight crews between your places: a fee per unit per jump (and a floor),
 ## a base time and a time per jump (galaxy seconds).
 const FEE_UNIT := 2.0
 const FEE_MIN := 250.0
 const ETA_BASE := 90.0
 const ETA_JUMP := 60.0
+## A smuggling run: the crew's share, the least they go out for, the chance of
+## being stopped (a base, then per system by its security, times up to
+## RUN_BIG for RUN_FULL units or more) and how long nobody runs after that.
+const RUN_CUT := 0.15
+const RUN_MIN := 10
+const RUN_BASE := 0.03
+const RUN_SEC := {"core": 0.06, "frontier": 0.03}
+const RUN_BIG := 2.0
+const RUN_FULL := 300.0
+const RUN_CAP := 0.4
+const RUN_SHY := 1200.0
 ## The deck crew's unloading fee at public storage.
 const UNLOAD_UNIT := 1.0
 const UNLOAD_MIN := 25.0
@@ -87,15 +111,24 @@ static func sta(si: int) -> String:
 
 ## The system a place is in.
 func si_of(place: String) -> int:
+	if is_den(place):
+		return g.dens.si_of(place.substr(4))
 	return g.home.base_si() if place == "base" else int(place)
+
+static func is_den(place: String) -> bool:
+	return place.begins_with("den:")
 
 func place_name(place: String) -> String:
 	if place == "base":
 		return "Your base's cargo bay"
+	if is_den(place):
+		return "Your store at %s" % str(g.dens.DENS[place.substr(4)].name)
 	return "%s storage" % g.universe.station_name(int(place))
 
 ## The station place where you are now (the system's station).
 func here_station() -> String:
+	if g.dens.aboard() != "":
+		return "den:" + g.dens.aboard()
 	return sta(g.industry.exchange_si())
 
 ## What is stored at a place: {id: units} (the live dictionary).
@@ -113,7 +146,7 @@ func places() -> Array:
 	settle()
 	var out: Array = ["base"]
 	var ks: Array = st().sta.keys()
-	ks.sort_custom(func(a, b): return int(a) < int(b))
+	ks.sort_custom(func(a, b): return si_of(str(a)) < si_of(str(b)))
 	for k in ks:
 		if not (st().sta[k] as Dictionary).is_empty() or not inbound(str(k)).is_empty():
 			out.append(str(k))
@@ -142,7 +175,13 @@ func rows() -> int:
 
 ## Cells a place holds.
 func cells(place: String) -> int:
-	return BAY_W * rows() if place == "base" else STATION_CELLS
+	if place == "base":
+		return BAY_W * rows()
+	if is_den(place):
+		return DEN_CELLS[g.dens.rank(place.substr(4))]
+	if int(place) == g.universe.outlaw_si():
+		return maxi(STATION_CELLS, DEN_CELLS[g.orgs.rank(g.btrade.ROCK_ORG)])
+	return STATION_CELLS
 
 ## Cells a load of units takes (every lot rounds up to whole cells).
 func cells_for(units: int) -> int:
@@ -168,7 +207,7 @@ func room(place: String, id: String) -> int:
 
 ## The crate layout at a place (hold.gd pack() on the place's grid).
 func layout(place: String) -> Dictionary:
-	var w := BAY_W if place == "base" else 6
+	var w := BAY_W if cells(place) > 40 else 6
 	return g.hold.pack(lots(place), cells(place), w)
 
 ## Floor extensions for the base bay.
@@ -198,8 +237,8 @@ func store_lock(place: String, id: String) -> String:
 	var kind := id.split(":")[0]
 	if not kind in ["ore", "goods", "illicit"]:
 		return "Contract loads stay aboard"
-	if kind == "illicit" and place != "base" and int(place) != g.universe.outlaw_si():
-		return "Contraband only stores at your base or Gallows Rock"
+	if kind == "illicit" and place != "base" and not is_den(place) and int(place) != g.universe.outlaw_si():
+		return "Contraband only stores at your base or with a crime crew"
 	return ""
 
 ## What the deck crew charge to unload units at a place (0 at your base).
@@ -325,11 +364,19 @@ func send_lock(a: String, b: String, id: String, n: int) -> String:
 	var lk := store_lock(b, id)
 	if lk != "":
 		return lk
+	var run := is_run(id)
+	if run:
+		if run_shy() > 0.0:
+			return "No crew will risk it for another %d min" % ceili(run_shy() / 60.0)
+		if (st().ship as Array).any(func(s): return s.has("run")):
+			return "The crew who would do it are out on a run"
+		if n < RUN_MIN:
+			return "Not worth their while under %d units" % RUN_MIN
 	if jumps(a, b) < 0:
 		return "No known route"
-	if room(b, id) < n:
+	if room(b, id) < n - (run_cut(n) if run else 0):
 		return "No room there"
-	if float(g.S.credits) < fee(a, b, n):
+	if not run and float(g.S.credits) < fee(a, b, n):
 		return "Not enough credits"
 	return ""
 
@@ -338,13 +385,61 @@ func send_lock(a: String, b: String, id: String, n: int) -> String:
 func send(a: String, b: String, id: String, n: int) -> bool:
 	if send_lock(a, b, id, n) != "":
 		return false
-	g.S.credits = float(g.S.credits) - fee(a, b, n)
+	var run := is_run(id)
+	if not run:
+		g.S.credits = float(g.S.credits) - fee(a, b, n)
 	var it := items(a)
 	it[id] = int(it[id]) - n
 	if int(it[id]) <= 0:
 		it.erase(id)
-	(st().ship as Array).append({"from": a, "to": b, "items": {id: n}, "eta": now() + eta(a, b)})
+	var s := {"from": a, "to": b, "items": {id: n - (run_cut(n) if run else 0)}, "eta": now() + eta(a, b)}
+	if run:
+		s["run"] = _run_stopped(a, b, id, n)
+	(st().ship as Array).append(s)
 	return true
+
+static func is_run(id: String) -> bool:
+	return id.begins_with("illicit:")
+
+## Units the crew keep of a run of n.
+func run_cut(n: int) -> int:
+	return ceili(n * RUN_CUT)
+
+## Seconds until a crew will run contraband again.
+func run_shy() -> float:
+	return maxf(0.0, float(st().get("shy", 0.0)) - now())
+
+## The systems on the way that ban the stuff: [[si, chance], ...].
+func _run_police(a: String, b: String, id: String) -> Array:
+	var out: Array = []
+	for si in g.galaxy.route(si_of(a), si_of(b), false):
+		var p := float(RUN_SEC.get(g.universe.security(si), 0.0))
+		if p > 0.0 and g.contraband.illegal_here(id.split(":")[1], si):
+			out.append([int(si), p])
+	return out
+
+## The chance that a run of n units is stopped on the way.
+func run_risk(a: String, b: String, id: String, n: int) -> float:
+	var p := RUN_BASE
+	for q in _run_police(a, b, id):
+		p += float(q[1])
+	return minf(RUN_CAP, p * lerpf(1.0, RUN_BIG, clampf(n / RUN_FULL, 0.0, 1.0)))
+
+## Where this run is stopped: a system on the way, or -1 if it gets through.
+func _run_stopped(a: String, b: String, id: String, n: int) -> int:
+	if randf() >= run_risk(a, b, id, n):
+		return -1
+	var on_way := _run_police(a, b, id)
+	return int(on_way.pick_random()[0]) if not on_way.is_empty() else si_of(b)
+
+func _run_lost(s: Dictionary):
+	st()["shy"] = float(s.eta) + RUN_SHY
+	for k in s.items:
+		var n := int(s.items[k])
+		g.contraband.st().confiscated = int(g.contraband.st().confiscated) + n
+		if not g.smoke:
+			var law: bool = g.contraband.illegal_here(str(k).split(":")[1], int(s.run))
+			g.notify("Your smuggling crew were %s %s: %d %s gone%s" % ["caught and jailed in" if law else "robbed near", str(g.galaxy.sys(int(s.run)).name), n, item_name(str(k)), ". They didn't name you" if law else ""], Color("#ff5a5a"))
 
 ## Shipments on their way to a place.
 func inbound(place: String) -> Array:
@@ -367,6 +462,9 @@ func settle():
 		return
 	st().ship = keep
 	for s in done:
+		if int(s.get("run", -1)) >= 0:
+			_run_lost(s)
+			continue
 		var to := str(s.to)
 		var it: Dictionary = st().base if to == "base" else _sta(to)
 		var n := 0
@@ -525,6 +623,8 @@ func sell_offer(where: String, id: String) -> float:
 	if sell_lock(id, n) != "":
 		return 0.0
 	var cr := roundf(sell_price(id, n) * n)
+	if id.begins_with("illicit:"):
+		cr = g.btrade.quote(id.substr(8), n)       # the price falls as you sell
 	return cr - (unload_fee("x", n) if where == "hold" else 0.0)
 
 # ------------------------------------------------------------------- names

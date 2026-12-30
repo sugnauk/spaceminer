@@ -22,6 +22,7 @@ const Voxel := preload("res://src/art/voxel.gd")
 const Gen := preload("res://src/planets/surface_gen.gd")
 const GEN_SHADER := preload("res://shaders/terrain_gen.gdshader")
 
+const Daylight := preload("res://src/planets/daylight.gd")
 const Liquid := preload("res://src/art/liquid.gd")
 
 const CHUNK := 16                       # tiles per chunk side
@@ -56,6 +57,7 @@ var gen_n := 0
 var mats := {}
 var liquid: ShaderMaterial              # what draws the water in the baked ground (art/liquid.gd)
 var plants                              # the scene's Voxel: the look of the ground cover baked in (flora.gd)
+var noon := {}                          # the look the ground is lit with; the hour goes over it (daylight.gd)
 var cover := {}                         # Vector2i -> [[model, p, angle, scale]] of map.cover
 
 func _init(m: Dictionary, look: Dictionary):
@@ -69,6 +71,7 @@ func _init(m: Dictionary, look: Dictionary):
 	live = Voxel.new(null)
 	live.show_behind_parent = false
 	_look(look)
+	noon = look
 	var img := Image.create(Gen.W, Gen.H, false, Image.FORMAT_RGBA8)
 	for y in range(Gen.H):
 		for x in range(Gen.W):
@@ -192,6 +195,8 @@ func update(view: Rect2, world_scale: Vector2, vt: float):
 	want.sort_custom(func(a, b): return core_rect(a).get_center().distance_to(mid) < core_rect(b).get_center().distance_to(mid))
 	var gens := 0
 	var bakes := 0
+	var worst := 0.0
+	var stale := {}
 	for c in want:
 		var ch: Dictionary = chunks.get(c, {})
 		if ch.is_empty():
@@ -207,9 +212,14 @@ func update(view: Rect2, world_scale: Vector2, vt: float):
 					_bake(ch, world_scale, vt)
 					bakes += 1
 			1:
-				if ch.baked.baked_scale != world_scale and bakes < 1:
-					_bake(ch, world_scale, vt)
-					bakes += 1
+				# while the camera is on the move they take turns: the one
+				# furthest from what it should be first
+				var off: float = (ch.baked.baked_scale as Vector2).distance_squared_to(world_scale)
+				if off > worst:
+					worst = off
+					stale = ch
+	if bakes < 1 and not stale.is_empty():
+		_bake(stale, world_scale, vt)
 	_evict()
 
 ## Is every chunk the view needs baked (the scene waits behind the veil)?
@@ -267,9 +277,10 @@ func _make(c: Vector2i) -> Dictionary:
 	mt.set_shader_parameter("base_h", Gen.BASE_H)
 	mt.set_shader_parameter("level_h", Gen.LEVEL_H)
 	mt.set_shader_parameter("tile_tx", 16)
-	if str(map.get("kind", "")) == "den" and not str(map.get("beast", "")) in ["hill", "kraken", "ray", "stilt", "crab"]:      # swept sand
+	if str(map.get("kind", "")) == "den" and not str(map.get("beast", "")) in ["hill", "kraken", "ray", "stilt", "crab", "stag"]:      # swept sand
 		var f := Rect2(map.field)
 		mt.set_shader_parameter("dune", Vector4(f.get_center().x, f.get_center().y, f.size.x * 0.5 + 1.0, f.size.y * 0.5 + 1.0) * 16.0)
+	mt.set_shader_parameter("pits", 0.0 if str(map.get("kind", "")) == "den" else 1.0)      # a giant's blows leave the only marks there
 	mt.set_shader_parameter("res", float(RES))
 	var pr := PackedVector4Array()
 	for pd in map.pads:
@@ -301,6 +312,7 @@ func _make(c: Vector2i) -> Dictionary:
 		mt.set_shader_parameter("tidy", load("res://src/planets/city_wear.gd").tidy(map, Rect2i(c * CHUNK, Vector2i(CHUNK, CHUNK))))
 		mt.set_shader_parameter("chunk", Vector2(c))
 	# v0.48: a ground style swaps the meadow materials for sand, ash or snow
+	mt.set_shader_parameter("crag", int(str(map.get("style", "")) == "crags"))
 	var swap: Dictionary = map.get("mat_swap", {})
 	for k in MAT:
 		mt.set_shader_parameter("m_" + str(k), int(MAT[str(swap.get(k, k))]))
@@ -350,6 +362,7 @@ func _bake(ch: Dictionary, world_scale: Vector2, vt: float):
 	if ch.has("low"):
 		ch.low.material = plants.material.duplicate()
 		ch.low.material.set_shader_parameter("xray_k", 0.0)
+		Daylight.full(ch.low.material, noon)
 		ch.low.view_tan = vt
 		ch.low.queue_redraw()
 	ch.baked.bake(world_scale, vt)

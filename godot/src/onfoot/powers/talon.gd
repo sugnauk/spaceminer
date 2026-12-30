@@ -1,5 +1,5 @@
 extends "res://src/onfoot/powers/power.gd"
-## Talon: a hunting spear of light. The melee key throws it along your aim; it
+## Thornback (key `talon`): a hunting spear of light. The melee key throws it along your aim; it
 ## takes the first enemy it meets along with it and nails them to the wall
 ## behind, or to the floor when there is none. Those it passes on the way are
 ## cut. Your gun stays in your hands.

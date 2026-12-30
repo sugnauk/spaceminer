@@ -240,10 +240,8 @@ func mission_for(o: Dictionary) -> Dictionary:
 		"breach": o.get("board_breach", {})}
 	if o.has("ghost"):
 		g.travel_events.calls.fill(m, o)
-	if o.has("boss_key"):            # a named boss's ship (flight/ambush.gd)
-		m.named = str(o.boss_key)
-		m.boss = str(o.captain)
-		m.tier = maxi(int(m.tier), int(g.bosses.TABLE[m.named].tier))
+	if o.has("boss_key"):            # a named boss's ship, one of their captains aboard (flight/ambush.gd)
+		m.tier = maxi(int(m.tier), int(g.bosses.TABLE[str(o.boss_key)].tier))
 	return m
 
 ## Dock and go aboard. Robbing a lawful ship is piracy.
@@ -307,10 +305,10 @@ func on_leave(m: Dictionary, r: Dictionary) -> float:
 			pay = captain_bounty(m, true)
 			st().captured = int(st().captured) + 1
 			g.merc.st().captured = int(g.merc.st().get("captured", 0)) + 1
-			g.notify("%s is in your prisoner cell: +%s CR bounty" % [str(m.captain), g.fmt(pay)], Color("#8fe07a"))
+			g.notify("%s is in your prisoner cell: +₢%s bounty" % [str(m.captain), g.fmt(pay)], Color("#8fe07a"))
 		elif cap == "dead":
 			pay = captain_bounty(m, false)
-			g.notify("%s is dead: +%s CR (half the bounty)" % [str(m.captain), g.fmt(pay)], Color("#ffd27a"))
+			g.notify("%s is dead: +₢%s (half the bounty)" % [str(m.captain), g.fmt(pay)], Color("#ffd27a"))
 	if cap == "dead" and cap != was:
 		st().captains_killed = int(st().captains_killed) + 1
 	if pay > 0.0:

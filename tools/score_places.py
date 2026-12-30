@@ -4,6 +4,7 @@
   <mission>_calm / _war / _peak   three loops locked together, like the clans'
   named_<boss>                    the boss's own instrument, over all three
   land_<kind>, city_<shape>       one calm loop each (score.gd LANDS, city_form.gd FORMS)
+  house_0, house_1                the casino's band, and the same band when you win big
   sting_<call>                    a boss walks in, an offer, a job done or lost
 
 Writes godot/assets/music/score/*.ogg; godot/src/core/score.gd says what plays
@@ -35,6 +36,11 @@ E.STORY.update({
     "named": {"bpm": 120, "form": "AABA",
         "A": ("Fm Fm Db C Fm Bbm Db C", "F4:1 r:.5 F4:.5 Ab4:1 C5:1 | B4:.5 C5:.5 Ab4:1 F4:2 | Db5:1.5 C5:.5 Ab4:2 | G4:2 E4:2 | F4:1 r:.5 F4:.5 Ab4:1 C5:1 | Db5:1.5 C5:.5 Bb4:2 | Ab4:1 Db5:1 F5:2 | E5:2 C5:2"),
         "B": ("Db Ab Bbm Fm Db Ab C C", "F5:3 Db5:1 | Eb5:2 C5:2 | Db5:1 F5:1 Db5:1 Bb4:1 | C5:4 | F5:2 Ab5:2 | Eb5:3 C5:1 | E5:2 G5:2 | C5:4")},
+    # the casino after midnight: a small band that has all the time in the world
+    "house": {"bpm": 72, "form": "AABCA",
+        "A": ("Dm Gm C F Bb Gm A Dm", "A4:1.67 F4:.33 D4:2 | Bb4:1.67 A4:.33 G4:2 | r:1 E4:.67 G4:.33 C5:2 | A4:3 r:1 | D5:1.67 C5:.33 Bb4:2 | r:1 G4:.67 Bb4:.33 D5:2 | C#5:1.67 A4:.33 E4:2 | D4:3 r:1"),
+        "B": ("Bb C Am Dm Gm C F A", "F5:1.67 D5:.33 Bb4:2 | E5:3 C5:1 | C5:1.67 A4:.33 E4:2 | F4:3 A4:1 | Bb4:1 D5:.67 G5:.33 F5:2 | E5:2 G4:2 | A4:3 C5:1 | C#5:4"),
+        "C": ("F Am Bb F Gm Dm Bb A", "C5:.67 A4:.33 F4:3 | E5:2 C5:2 | D5:1.67 F5:.33 D5:2 | C5:4 | r:1 D5:.67 Bb4:.33 G4:2 | A4:3 F4:1 | Bb4:1.67 D5:.33 F5:2 | E5:2 C#5:2")},
     # grass, wind, nobody shooting
     "green": {"bpm": 76, "form": "ABA",
         "A": ("F Dm Bb C F Am Bb C", "A4:1 C5:1 F5:2 | E5:1 D5:1 A4:2 | Bb4:1 D5:1 F5:1.5 D5:.5 | C5:4 | A4:1 C5:1 F5:2 | E5:1.5 D5:.5 C5:2 | D5:2 Bb4:2 | G4:2 C5:2"),
@@ -239,6 +245,8 @@ def parts(name, t, b):
         return [(sf(b, 77, t.mel(None, 0, 16)), -17, -.1, .7), (sf(b, 110, t.mel([1, 2, 3], -12, 5)), -21, .25, .5), (sf(b, 115, t.hits([(0, 70, 85), (.5, 74, 60), (1.5, 70, 75), (2.5, 74, 80)])), -27, .4, .6)]
     if name == "named_warden":      # something singing to its young
         return [(sf(b, 52, t.mel(None, -12, 10)), -19, 0, .8), (syn(b, t.mel(None, -24, 5), a=.04, d=.6, s=.7, r=.25, det=.02, voices=7, fc=900), -18, 0, .4), (sf(b, 10, t.mel([1, 2, 3], 12, -30)), -27, -.4, 1)]
+    if name == "named_doukas":      # a lyre, low horns and an army that isn't there any more
+        return [(sf(b, 60, t.mel(None, -12, 12)), -18, .1, .6), (sf(b, 46, t.mel([1, 2, 3], 0, -5)), -20, -.3, .5), (sf(b, 52, t.pads([2, 3], -12, 70)), -26, 0, .8), (sf(b, 116, t.hits([(0, 41, 88), (1.5, 41, 58), (2, 43, 80), (3.5, 41, 60)])), -24, .1, .5)]
     if name == "land_desert":       # strings that bend in the heat
         return [(sf(b, 104, t.run(.5, [0, None, 3, 4, None, 3, 5, None], None, 0, 58)), -21, -.35, .4), (sf(b, 69, t.mel([0], 0, -20)), -20, .15, .8), (sf(b, 75, t.mel([1], 0, -20)), -20, .2, .8), (sf(b, 42, t.mel([2], 0, -20)), -20, .1, .6), (sf(b, 116, t.hits([(0, 50, 48), (1.5, 55, 34), (2.5, 52, 40)], [1, 2])), -26, .3, .6), (sf(b, 49, t.pads(None, 0, 45, False, True)), -24, 0, .6), (syn(b, low(t, 60), a=1.2, r=1, fc=300), -25, 0, .3), (wind(b, 650), -33, 0, .2)]
     if name == "land_fire":         # low, slow, lit from underneath
@@ -251,6 +259,14 @@ def parts(name, t, b):
     if name == "city_dome":         # a lounge band under the lamps
         return [(sf(b, 32, t.run(1, [0, 2, 3, 4], None, -12, 72, 6, .95)), -19, 0, .15), (sf(b, 0, t.hits([(0, 40, 42), (1, 38, 55), (2, 40, 42), (3, 38, 58), (0, 51, 42), (1, 51, 50), (1.67, 51, 34), (2, 51, 42), (3, 51, 50), (3.67, 51, 34)]), 128), -25, .2, .25), (sf(b, 4, t.pads(None, 0, 52)), -23, -.35, .35), (sf(b, 11, t.mel([0, 3], 0, -20)), -20, .25, .6),
             (sf(b, 66, t.mel([1], -12, -15)), -20, .1, .5), (sf(b, 71, t.mel([2], 0, -20)), -20, -.1, .5), (sf(b, 49, t.pads([1, 2, 3], 0, 50, True)), -25, 0, .6), (sf(b, 9, t.mel([3], 12, -50)), -31, .4, .9)]
+    if name == "house_0":           # the casino: brushes, a bass, a piano and whoever feels like a solo
+        swing = [(0, 40, 40), (1, 38, 50), (2, 40, 40), (3, 38, 52), (0, 51, 38), (1, 51, 46), (1.67, 51, 30), (2, 51, 38), (3, 51, 46), (3.67, 51, 30)]
+        return [(sf(b, 32, t.run(1, [0, 3, 4, 2, 0, 4, 3, 2], None, -12, 74, 6, .95)), -18.5, 0, .15), (sf(b, 0, t.hits(swing), 128), -25, .2, .25), (sf(b, 0, stabs(t, [1.67], 46, 0, 1.2) + stabs(t, [0], 40, 0, .9)), -23, -.35, .35), (sf(b, 11, t.mel([0, 4], 0, -22)), -20, .25, .6),
+            (sf(b, 66, t.mel([1], -12, -12)), -19.5, .1, .5), (sf(b, 59, t.mel([2], 0, -22)), -21, -.15, .55), (sf(b, 26, t.mel([3], 0, -20)), -20.5, .3, .45), (sf(b, 49, t.pads([2, 3], 0, 46, True)), -26, 0, .6), (sf(b, 11, t.run(1, [None, None, 5, None], [1, 2, 3], 12, 38)), -30, .4, .8)]
+    if name == "house_1":           # somebody has won: the whole band is on its feet, over house_0
+        kicks = [(0, 36, 84), (2, 36, 74), (1, 38, 70), (3, 38, 80), (3.67, 38, 44), (0, 59, 66), (1, 59, 60), (1.67, 59, 46), (2, 59, 66), (3, 59, 60), (3.67, 59, 48)]
+        return [(sf(b, 61, stabs(t, [0, 1.67, 3.67], 98, 0, .3)), -19, 0, .4), (sf(b, 56, t.mel(None, 0, 0)), -20, .25, .5), (sf(b, 57, t.mel(None, -12, -5)), -21.5, -.3, .5), (sf(b, 65, t.mel([2, 3], 0, -5)), -22, .1, .5), (sf(b, 0, t.hits(kicks), 128), -21, .1, .3), (sf(b, 48, t.pads(None, 12, 62)), -24, 0, .6),
+            (sf(b, 9, t.run(.5, [5, None, 4, None, 5, None, 3, None], None, 12, 48)), -29, .45, .8)]
     if name == "city_spire":        # light going round and round inside the glass
         return [(syn(b, t.run(.25, [1, 3, 4, 5, 4, 3, 5, 4], None, 12, 58, 14), "sq", .003, .12, .25, .12, voices=3, fc=2400), -23, -.4, .55), (syn(b, t.run(.5, [0, 0, None, 0, 1, None, 0, None], None, 0, 82), a=.004, d=.16, s=.4, r=.06, fc=760), -19, 0, .08), (syn(b, t.pads(None, 0, 66), a=.8, r=.8, det=.01, voices=7, fc=1900), -23, 0, .5), (sf(b, 98, t.mel([0, 2], 0, -20)), -21, .25, .8),
             (sf(b, 48, t.mel([1, 3], 0, -20)), -21, .1, .6), (sf(b, KIT808, t.hits([(0, 36, 84), (2, 36, 80), (1, 39, 48), (3, 39, 52)] + [(k * .5 + .25, 42, 40) for k in range(8)]), 128), -24, 0, .3), (sf(b, 53, t.pads([2, 3], 12, 55)), -26, 0, .8), (sf(b, 9, t.run(1, [5, None, 4, None], [1, 2, 3], 12, 45)), -30, .45, .9)]
@@ -271,13 +287,13 @@ def parts(name, t, b):
         (sf(b, 57, t.mel([2], 0, -5)), -20, 0, .45), (sf(b, 49, t.pads([1, 2, 3], 0, 58)), -25, 0, .5), (sf(b, 15, t.run(.5, [None, 4, None, 5, None, 3, None, 4], [1, 2, 3], 0, 60)), -27, -.45, .4), (wind(b, 350, 8), -33, 0, .2)]
 
 MISSIONS = ["followed", "runner", "rooflines", "cold", "pressure", "line", "game", "named"]
-BOSSES = ["ivy", "dax", "tinman", "vesna", "king", "keeper", "malo", "vale", "marshal", "greenwing", "thorn", "warden"]
+BOSSES = ["ivy", "dax", "tinman", "vesna", "king", "keeper", "malo", "vale", "marshal", "greenwing", "thorn", "warden", "doukas"]
 LANDS = ["green", "desert", "fire", "ice", "glass", "airless"]
 CITIES = ["river", "crater", "dome", "spire", "fort", "island", "isles", "moon"]
 CALLS = ["boss", "offer", "done", "lost"]
 LEVELS = {"%s_%s" % (m, k): v for m in MISSIONS for k, v in (("calm", -22), ("war", -18), ("peak", -19.5))}
 LEVELS.update({"named_" + k: -21 for k in BOSSES} | {"land_" + k: -22 for k in LANDS} | {"city_" + k: -21 for k in CITIES})
-LEVELS.update({"named_war": -18.5, "named_peak": -20.5, "followed_war": -20, "followed_peak": -19, "line_calm": -23, "line_peak": -19, "rooflines_war": -20, "game_calm": -24, "cold_calm": -30, "cold_war": -25, "cold_peak": -20, "land_glass": -23, "land_ice": -23, "land_airless": -24})
+LEVELS.update({"house_0": -23, "house_1": -21, "named_war": -18.5, "named_peak": -20.5, "followed_war": -20, "followed_peak": -19, "line_calm": -23, "line_peak": -19, "rooflines_war": -20, "game_calm": -24, "cold_calm": -30, "cold_war": -25, "cold_peak": -20, "land_glass": -23, "land_ice": -23, "land_airless": -24})
 WIDE = ["line_calm", "game_calm", "cold_calm", "cold_war"]       # keep their quiet and loud, like the lands
 
 def loop(name):

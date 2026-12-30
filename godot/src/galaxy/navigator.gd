@@ -58,7 +58,7 @@ func start(k := "") -> String:
 	if t.is_empty():
 		return "no tracked mission"
 	if g.get("law") != null and g.law.in_prison():
-		return "not from Gravelock"
+		return "not from prison"
 	if int(t.si) != _here_si() and not g.galaxy.reachable(int(t.si)):
 		return "no known route to %s" % str(g.db.systems[int(t.si)].name)
 	g.marks.track(k)
@@ -226,6 +226,13 @@ func _arrive(t: Dictionary):
 	if g.waypoint != null and g.ship.autopilot:
 		g.ship.autopilot = false
 	g.waypoint = null
+	if str(t.place) == "station" and g.exchange.auto_in and int(t.wi) == int(g.S.current):
+		var dock = dest_of(t)
+		if dock != null and dock != Vector2.ZERO:
+			g.waypoint = dock             # the last stretch: the autopilot docks you there
+			g.ship.autopilot = true
+			g.notify("Arrived: %s: docking" % what, COL)
+			return
 	var tail := {"station": ": dock to finish", "surface": g.controls.fill(": {use} to land")}
 	g.notify("Arrived: %s%s" % [what, str(tail.get(str(t.place), ""))], COL)
 

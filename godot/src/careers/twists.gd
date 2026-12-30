@@ -250,7 +250,7 @@ func _step_distress(o: Dictionary, wi: int, pos: Vector2, dt: float):
 	var pay := tw_pay(o)
 	g.earn(pay)
 	if not g.smoke:
-		g.notify("You took the stranded crew aboard: +%s CR" % g.fmt(pay), Color("#8fe07a"))
+		g.notify("You took the stranded crew aboard: +₢%s" % g.fmt(pay), Color("#8fe07a"))
 
 ## What answering a distress call pays.
 func tw_pay(o: Dictionary) -> float:
@@ -290,9 +290,9 @@ func line(o: Dictionary) -> Dictionary:
 				"":
 					var d := int(g.S.player.distance_to(o.tw_p) / 10.0) if int(g.S.current) == int(o.get("planet", -1)) else -1
 					var left := int(float(o.get("tw_left", 0.0)))
-					return {"text": "Optional: answer the distress call%s  (%d:%02d left)  +%s CR" % [("  %d m" % d) if d >= 0 else "", left / 60, left % 60, g.fmt(tw_pay(o))], "state": "bonus"}
+					return {"text": "Optional: answer the distress call%s  (%d:%02d left)  +₢%s" % [("  %d m" % d) if d >= 0 else "", left / 60, left % 60, g.fmt(tw_pay(o))], "state": "bonus"}
 				"met":
-					return {"text": "Answered the distress call  +%s CR" % g.fmt(tw_pay(o)), "state": "met"}
+					return {"text": "Answered the distress call  +₢%s" % g.fmt(tw_pay(o)), "state": "met"}
 				"lure":
 					return {"text": "The distress call was a pirate lure", "state": "missed"}
 			return {"text": "The distress call went unanswered", "state": "missed"}
@@ -312,7 +312,7 @@ func debrief(o: Dictionary) -> String:
 		"distress":
 			match str(o.get("tw_end", "")):
 				"met":
-					return "⚑ Twist: you answered a distress call (+%s CR)" % g.fmt(tw_pay(o))
+					return "⚑ Twist: you answered a distress call (+₢%s)" % g.fmt(tw_pay(o))
 				"lure":
 					return "⚑ Twist: you flew into a pirate lure and lived"
 			return "⚑ Twist: a distress call went unanswered"
@@ -320,7 +320,6 @@ func debrief(o: Dictionary) -> String:
 
 ## The distress beacon on the planet view.
 func draw(d, wi: int):
-	var ci = d.ci
 	var k := 1.0 / maxf(0.3, g.zoom)
 	for o in g.S.contracts.active:
 		if str(o.get("mtwist", "")) != "distress" or not bool(o.get("tw_on", false)) or str(o.get("tw_end", "")) != "" or int(o.get("planet", -1)) != wi:
@@ -330,9 +329,9 @@ func draw(d, wi: int):
 			continue
 		var col := Color("#ffd27a")
 		var pulse := fmod(g.time * 0.8, 1.0)
-		ci.draw_arc(p, DISTRESS_R * pulse, 0, TAU, 40, Color(col, 0.7 * (1.0 - pulse)), 2.0 * k)
-		ci.draw_arc(p, DISTRESS_R, 0, TAU, 48, Color(col, 0.25), 1.5 * k)
-		ci.draw_circle(p, 3.0 * k, col)
+		g.jrings.pulse(p, DISTRESS_R, pulse, col)
+		g.jrings.ring(p, DISTRESS_R, Color(col, 0.25))
+		g.jrings.buoy(p, col, 1.0)
 		d.label(p + Vector2(0, -DISTRESS_R - 10.0 * k), "DISTRESS CALL", col, 12)
 
 ## The on-foot debrief line ("" when nothing happened).

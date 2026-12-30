@@ -3,6 +3,7 @@ extends RefCounted
 ## Each check exercises real game systems on a fresh in-memory state. The
 ## process exits with code 0 when every check passes and 1 otherwise.
 
+const Odd := preload("res://src/galaxy/odd_rocks.gd")
 var g
 var failures: Array = []
 var passed := 0
@@ -67,9 +68,15 @@ func fresh():
 	g.deep.then = Callable()
 	g.life.rng.seed = 90210       # the animals of space: who goes where, what a body gives
 	g.life.clear()
+	g.flutter.clear()
+	g.drifter.clear()
+	g.haunts.clear()
+	g.gentle.clear()
+	g.gentle.rng.seed = 5533
 	g.bhunts.rng.seed = 2929      # the big hunt: who turns up in the wild, what Hedda says
 	g.runs.rng.seed = 7273        # linked runs: their contacts, places and guards
 	g.smuggling.rng.seed = 6565   # bribes and contact runs
+	g.drops.rng.seed = 7741      # mid-space drop-offs
 	g.auctions.rng.seed = 4646     # ship auctions: how long rivals think
 	g.auctions.bid = {}
 	g.people.rng.seed = 1003      # rival hunts and freight runs (10.3)
@@ -85,6 +92,8 @@ func fresh():
 		g.battle.gone.clear()
 		g.bgoals.rng.seed = 6666   # battle objectives
 		g.bgoals.clear()
+		g.bmoves.clear()
+		g.bfields.clear()
 		g.titans.rng.seed = 7171
 		g.titans.clear()
 		g.msiege.clear()
@@ -115,7 +124,6 @@ func fresh():
 	g.dropped.areas = {}
 	g.S = g.new_state(true)
 	g.fleet.urt = {}
-	g.fleet.c_pr = {}
 	g.industry.flow = {}
 	g.rebuild_all()
 	g.ship.autopilot = false
@@ -135,6 +143,7 @@ const GROUPS := {
 	"core": "",
 	"rework": "res://src/tests/tests_rework.gd",
 	"diplomacy": "res://src/tests/tests_diplomacy.gd",
+	"guards": "res://src/tests/tests_guards.gd",
 	"suits": "res://src/tests/tests_suits.gd",
 	"beasts": "res://src/tests/tests_beasts.gd",
 	"robots": "res://src/tests/tests_robots.gd",
@@ -146,6 +155,7 @@ const GROUPS := {
 	"harbour": "res://src/tests/tests_harbour.gd",
 	"line": "res://src/tests/tests_line.gd",
 	"bighunt": "res://src/tests/tests_bighunt.gd",
+	"haunts": "res://src/tests/tests_haunts.gd",
 	"hollow": "res://src/tests/tests_hollow.gd",
 	"relay": "res://src/tests/tests_relay.gd",
 	"lake": "res://src/tests/tests_lake.gd",
@@ -156,6 +166,7 @@ const GROUPS := {
 	"freight": "res://src/tests/tests_freight.gd",
 	"boosts": "res://src/tests/tests_boosts.gd",
 	"bosses": "res://src/tests/tests_bosses.gd",
+	"once": "res://src/tests/tests_once.gd",
 	"duels": "res://src/tests/tests_duels.gd",
 	"runs": "res://src/tests/tests_runs.gd",
 	"guns": "res://src/tests/tests_guns.gd",
@@ -165,6 +176,8 @@ const GROUPS := {
 	"planets": "res://src/tests/tests_planets.gd",
 	"outposts": "res://src/tests/tests_outposts.gd",
 	"ground": "res://src/tests/tests_ground.gd",
+	"vault": "res://src/tests/tests_vault.gd",
+	"training": "res://src/tests/tests_training.gd",
 	"missions": "res://src/tests/tests_missions.gd",
 	"offers": "res://src/tests/tests_offers.gd",
 	"casting": "res://src/tests/tests_casting.gd",
@@ -175,8 +188,15 @@ const GROUPS := {
 	"wonders": "res://src/tests/tests_wonders.gd",
 	"roofs": "res://src/tests/tests_roofs.gd",
 	"deep": "res://src/tests/tests_deep.gd",
+	"deeplife": "res://src/tests/tests_deeplife.gd",
+	"prison": "res://src/tests/tests_prison.gd",
+	"deadweight": "res://src/tests/tests_deadweight.gd",
+	"larder": "res://src/tests/tests_larder.gd",
 	"fields": "res://src/tests/tests_fields.gd",
 	"big": "res://src/tests/tests_big.gd",
+	"hideout": "res://src/tests/tests_hideout.gd",
+	"shift": "res://src/tests/tests_shift.gd",
+	"camps": "res://src/tests/tests_field.gd",
 	"side": "res://src/tests/tests_side.gd",
 	"marks": "res://src/tests/tests_marks.gd",
 	"flagship": "res://src/tests/tests_flagship.gd",
@@ -188,10 +208,19 @@ const GROUPS := {
 	"puzzles": "res://src/tests/tests_puzzles.gd",
 	"broadside": "res://src/tests/tests_broadside.gd",
 	"cups": "res://src/tests/tests_cup.gd",
+	"arcade": "res://src/tests/tests_arcade.gd",
+	"records": "res://src/tests/tests_records.gd",
+	"casino": "res://src/tests/tests_casino.gd",
 	"finale": "res://src/tests/tests_finale.gd",
 	"aboard": "res://src/tests/tests_aboard.gd",
 	"crime": "res://src/tests/tests_crime.gd",
+	"trade": "res://src/tests/tests_trade.gd",
+	"drops": "res://src/tests/tests_drops.gd",
+	"highs": "res://src/tests/tests_highs.gd",
+	"sraid": "res://src/tests/tests_raid_deck.gd",
 	"dens": "res://src/tests/tests_dens.gd",
+	"ladders": "res://src/tests/tests_ladders.gd",
+	"labs": "res://src/tests/tests_labs.gd",
 	"kith": "res://src/tests/tests_kith.gd",
 	"festivals": "res://src/tests/tests_festivals.gd",
 	"joint": "res://src/tests/tests_joint.gd",
@@ -203,8 +232,11 @@ const GROUPS := {
 	"mend": "res://src/tests/tests_mend.gd",
 	"crew": "res://src/tests/tests_crew.gd",
 	"mates": "res://src/tests/tests_mates.gd",
+	"everyday": "res://src/tests/tests_everyday.gd",
+	"ownpets": "res://src/tests/tests_own_pets.gd",
 	"captains": "res://src/tests/tests_captains.gd",
 	"reactions": "res://src/tests/tests_reactions.gd",
+	"dockside": "res://src/tests/tests_dockside.gd",
 	"tales": "res://src/tests/tests_tales.gd",
 	"war": "res://src/tests/tests_war.gd",
 	"auctions": "res://src/tests/tests_auctions.gd",
@@ -305,6 +337,10 @@ func run():
 		return
 	if "--loops" in OS.get_cmdline_user_args():
 		preload("res://src/tests/loop_probe.gd").new(g, self).run()
+		g.get_tree().quit(0)
+		return
+	if "--moves" in OS.get_cmdline_user_args():
+		load("res://src/tests/moves_probe.gd").new(g, self).run()
 		g.get_tree().quit(0)
 		return
 	if "--relay-bot" in OS.get_cmdline_user_args():
@@ -429,7 +465,7 @@ func test_content():
 	for h in d.HULLS:
 		tiers[int(h.tier)] = true
 	ok(tiers.size() == 5, "five hull tiers")
-	ok(d.STRUCTURES.size() >= 9, "9 structure types")
+	ok(d.STRUCTURES.size() >= 7, "7 structure types")
 	ok(g.db.systems.size() >= 5, "5+ star systems")
 	for si in range(g.db.home_systems):
 		var s: Dictionary = g.db.systems[si]
@@ -1063,7 +1099,6 @@ func test_processing():
 	var in0 := {}
 	for k in rec.inp:
 		in0[int(k)] = int(g.S.stock[int(k)])
-	g.industry.build("power", 0)
 	for i in range(int(ceil(float(rec.time) * 2.5 * 10)) + 20):
 		g.industry.step(0.1)
 	var outs := 0
@@ -1433,8 +1468,7 @@ func test_claims():
 	ok(cl.owned_count(0) == 3, "saves without sectors start with the home sectors")
 	for e in ["", ".bak1", ".bak2"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
-## Mass fleets: prices and power draw climb steeply, an underpowered grid
-## weakens the fleet, and upgrades are the efficient way to scale.
+## Mass fleets: prices climb steeply, and upgrades are the efficient way to scale.
 func test_fleet_scaling():
 	var w: Dictionary = g.world()
 	var c0: int = g.unit_cost(0)
@@ -1446,23 +1480,7 @@ func test_fleet_scaling():
 	var c30: int = g.unit_cost(0)
 	print("  drone price: 1st %d, 11th %d, 31st %d" % [c0, c10, c30])
 	ok(c10 >= c0 * 8 and c30 >= c10 * 6, "drone prices climb steeply with fleet size")
-	var p30: float = g.industry.fleet_power(0)
-	for i in range(30):
-		w.units.append(g.fleet.new_unit(0, Vector2.ZERO))
-	var p60: float = g.industry.fleet_power(0)
-	ok(p60 > p30 * 3.0, "fleet power draw grows faster than fleet size (%.1f -> %.1f)" % [p30, p60])
-	g.fleet.c_pr.erase(0)
-	var dm_low: float = g.fleet.damage_mult(0)
-	ok(g.industry.power_ratio(0) < 1.0 and dm_low < 1.0, "an underpowered grid weakens the fleet (x%.2f)" % dm_low)
-	g.S.upgrades.fleetPower = 8
-	ok(g.industry.fleet_power(0) < p60 * 0.5, "Fleet power routing cuts vehicle draw")
-	g.S.upgrades.fleetPower = 0
-	for i in range(4):
-		w.structures.append({"key": "power", "p": Vector2.ZERO, "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
-	g.fleet.c_pr.erase(0)
-	ok(is_equal_approx(g.fleet.damage_mult(0), 1.0), "power stations restore full fleet output")
 	g.S.upgrades.droneTech = 4
-	g.fleet.c_pr.erase(0)
 	ok(is_equal_approx(g.fleet.damage_mult(0), 2.4), "Drone engineering gives +35% per level")
 
 # --------------------------------------------------------------- factions
@@ -1615,11 +1633,9 @@ func battle(wi: int, a: Array, b: Array, limit := 120.0) -> String:
 	g.S.worlds[wi].warships = []
 	for i in range(a.size()):
 		var s: Dictionary = cb.spawn(wi, "you", a[i], Vector2(2000 + i * 20, 2000))
-		s.fleet = 0
+		s.retreat = 0.0               # to the last ship
 	for i in range(b.size()):
 		cb.spawn(wi, "vharr", b[i], Vector2(2000 + i * 20, 2150))
-	cb.navy().fleets[0].retreat = 0.0
-	cb.navy().fleets[0].auto = false
 	var t := 0.0
 	while t < limit:
 		cb.step_world(wi, 0.1, false)
@@ -1633,33 +1649,14 @@ func battle(wi: int, a: Array, b: Array, limit := 120.0) -> String:
 
 func test_combat():
 	var cb = g.combat
-	ok(cb.ORDER.size() == 11, "ten warship classes plus point defence")
+	ok(cb.CLASSES.size() == 11, "ten warship classes plus point defence")
 	var special := ["frigate", "carrier", "cruiser"]
-	for k in cb.ORDER:
+	for k in cb.CLASSES:
 		var best := 0.0
 		for sz in cb.COUNTER[k]:
 			best = maxf(best, float(cb.COUNTER[k][sz]))
 		ok(best >= 1.4 or k in special, "%s has a job it is best at" % k)
 	ok(cb.threat(0).is_empty() and cb.escalation() < 1.0, "the home planet starts peaceful")
-	# shipyard queue
-	ok(cb.build_lock("fighter", 0).begins_with("Needs a shipyard"), "warships need a shipyard")
-	g.S.worlds[0].structures.append({"key": "shipyard", "p": Vector2(0, -200), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
-	g.S.credits = 1e7
-	ok(cb.build_lock("fighter", 0) != "", "warships need factory parts")
-	for i in range(g.db.res_count):
-		g.S.stock[i] = 500
-	var steel0 := int(g.S.stock[33])
-	ok(cb.order("gunship", 0), "a gunship can be ordered with credits and parts")
-	ok(int(g.S.stock[33]) == steel0 - 4, "parts are taken from stock")
-	ok(not cb.building(0).is_empty(), "the hull shows in the shipyard while it is built")
-	ok(cb.build_lock("dreadnought", 0) != "", "capital ships need progress and faction tech")
-	for i in range(50):
-		cb.step_queue(1.0)
-	var built := 0
-	for s in g.S.worlds[0].get("warships", []):
-		if str(s.cls) == "gunship":
-			built += 1
-	ok(built == 1 and cb.building(0).is_empty(), "the gunship launches when finished")
 	# counters (Eidolon Rift: the Vharr broods live there)
 	var vp := int(g.db.systems[4].first)
 	g.S.unlocked = vp + 1
@@ -1707,14 +1704,13 @@ func test_combat():
 	ok(waits.size() >= 8 and int(fl[0].tid) >= 0, "a fleet that arrives together picks targets at once, then searches out of step")
 	# retreat and repair
 	g.S.worlds[vp].warships = []
-	cb.navy().fleets[0].retreat = 0.3
 	var dmg: Dictionary = cb.spawn(vp, "you", "corvette", Vector2(1500, 0))
 	dmg.hp = 30.0
 	var c0 := float(g.S.credits)
 	for i in range(200):
 		cb.step_world(vp, 0.1, false)
 	ok(dmg.p.length() < cb.REPAIR_RADIUS + 20.0 and float(dmg.hp) > 30.0, "damaged ships retreat to the station and repair")
-	ok(float(g.S.credits) < c0, "repairs cost credits")
+	ok(float(g.S.credits) == c0, "and repairs are free")
 	# salvage and faction tech
 	g.S.worlds[vp].warships = []
 	g.S.worlds[vp].wrecks = []
@@ -1724,13 +1720,7 @@ func test_combat():
 	g.S.player = Vector2(100, 0)
 	for i in range(5):
 		cb.step_wrecks(vp, 0.1)
-	ok(g.S.worlds[vp].wrecks.is_empty() and cb.has_tech("vharr_lance"), "four salvaged wrecks reverse-engineer a Vharr module")
-	ok(cb.build_lock("carrier", 0) == "" or not cb.build_lock("carrier", 0).begins_with("Needs a faction"), "faction tech opens capital ships")
-	# your own wrecks are recovered when you hold the field
-	var e0 := float(g.S.credits)
-	g.S.worlds[vp].wrecks.append({"p": Vector2(900, 900), "fac": "you", "cls": "frigate", "t": 0.0})
-	cb.step_wrecks(vp, 25.0)
-	ok(g.S.worlds[vp].wrecks.is_empty() and float(g.S.credits) - e0 >= 5999.0, "holding the field recovers half the cost of your losses")
+	ok(g.S.worlds[vp].wrecks.is_empty() and g.ftech.goods_of("vharr") == 4, "four salvaged wrecks give four Vharr cores")
 	g.S.current = 0
 	g.S.player = Vector2.ZERO
 	# raids: warned first, steal and disable, never destroy, never at the station
@@ -1759,12 +1749,6 @@ func test_combat():
 		cb.step_world(vp, 0.1, false)
 	ok(int(far.cargo[1]) == 0 and float(far.get("disabled", 0.0)) > 0.0 and int(g.S.stats.get("raided", 0)) >= 30, "raiders steal cargo and disable vehicles")
 	ok(w.units.size() == 2 and int(safe.cargo[1]) == 30, "vehicles are never destroyed and the station is safe")
-	# v0.79: war fleets and doctrines are gone; an old save's fleets fold into one group
-	cb.navy().fleets = [{"name": "Home guard", "doctrine": "siege", "retreat": 0.3, "target": [vp, 6], "auto": true}, {"name": "B", "doctrine": "escort"}]
-	ok(cb.navy().fleets.size() == 1 and not cb.navy().fleets[0].has("doctrine") and cb.war_order(vp) == "guard", "old war fleets fold into one group that guards")
-	cb.set_war_order(vp, "escort")
-	ok(cb.war_order(vp) == "escort", "warships can be ordered to escort you")
-	cb.set_war_order(vp, "guard")
 	# your own ship can be shot down: cargo lost, you wake in the med bay at
 	# the last station and the insurer replaces the hull after a claim wait
 	g.S.current = vp
@@ -1798,8 +1782,8 @@ func test_combat():
 	# performance: a 120-ship battle
 	w.warships = []
 	for i in range(60):
-		cb.spawn(vp, "you", cb.ORDER[i % 10], Vector2(2000 + (i % 10) * 30, 2000 + (i / 10) * 30))
-		cb.spawn(vp, "vharr", cb.ORDER[(i + 3) % 10], Vector2(2000 + (i % 10) * 30, 2600 + (i / 10) * 30))
+		cb.spawn(vp, "you", cb.CLASSES.keys()[i % 10], Vector2(2000 + (i % 10) * 30, 2000 + (i / 10) * 30))
+		cb.spawn(vp, "vharr", cb.CLASSES.keys()[(i + 3) % 10], Vector2(2000 + (i % 10) * 30, 2600 + (i / 10) * 30))
 	var t0 := Time.get_ticks_usec()
 	for i in range(20):
 		cb.step_world(vp, 0.05, false)
@@ -1823,7 +1807,7 @@ func test_combat():
 	g.saver.save(path)
 	g.S = g.new_state(true)
 	g.saver.load_game(path)
-	ok(g.S.worlds[vp].get("warships", []).size() == ships and cb.has_tech("vharr_lance"), "warships, raiders and tech survive a save")
+	ok(g.S.worlds[vp].get("warships", []).size() == ships and g.ftech.goods_of("vharr") == 4, "warships, raiders and salvaged goods survive a save")
 	for e in ["", ".bak1", ".bak2"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
 
@@ -1846,12 +1830,12 @@ func test_colonies():
 		g.S.stock[i] = 500
 	ok(co.found_lock(0) == "", "a station can be opened at a charted planet with no sectors held (%s)" % co.found_lock(0))
 	var cost0: float = co.colony_cost(0)
-	var cap0: int = g.combat.based_cap(0)
+	var cap0: int = g.guards.slots(0)
 	ok(co.found(0, "fortress") and co.stage(0) == 1 and co.template(0) == "fortress", "open a fortress station")
 	ok(cost0 > 0.0 and int(g.S.stock[33]) == 460, "the station kit costs credits and materials")
 	ok(co.colony_look(0).template == "fortress" and co.colony_look(0).seed != co.colony(1).seed, "each station has its own look and seed")
 	ok(co.colony_look(0).form == "orbital" and co.FORMS.mining == "asteroid" and co.FORMS.balanced == "ring", "stations are orbital, ring habitats or asteroid stations")
-	ok(g.combat.based_cap(0) == cap0 + 6, "a fortress bases 6 more warships")
+	ok(g.guards.slots(0) == cap0 + 2, "a fortress has room for two more ships on guard")
 	if g.get("traffic") != null:
 		ok(bool(g.traffic.st_by_wi.get(0, {}).get("own", false)) or g.exchange.spots(0).size() > 0, "your station joins the traffic network")
 	# growth from supplied goods
@@ -1978,31 +1962,9 @@ func test_colonies():
 func test_endgame():
 	var eg = g.endgame
 	ok(not eg.has_method("check_milestones") and not eg.has_method("check_victory"), "no milestones or victory paths: the late game is an open sandbox (v0.71)")
-	# war arc
 	var vp := 19
 	g.S.unlocked = 20
 	g.S.worlds[vp].stub = false
-	for k in range(12):
-		g.claims.sectors(vp)[k].owner = "you"
-	for wi in [20, 21, 22]:
-		g.S.worlds[wi].stub = false
-		for k in range(12):
-			g.claims.sectors(wi)[k].owner = "you"
-	g.S.standing["vharr"] = -80.0
-	ok(g.combat.escalation() >= eg.ARC_ESCALATION, "large territory raises escalation (%.1f)" % g.combat.escalation())
-	eg.step_arc(1.0)
-	var a: Dictionary = eg.state().arc
-	ok(not a.is_empty() and int(a.wave) == 0, "the Vharr incursion is announced")
-	eg.step_arc(100.0)
-	ok(a.get("live", false) and g.gevents.event_at(int(a.wi)).has("arc"), "wave one strikes, as a fleet battle at the planet")
-	for wave in range(eg.ARC_WAVES):
-		var ev: Dictionary = g.gevents.get_event(int(a.ev))
-		ev.bt = {"over": "concord", "live": false}
-		g.gevents.close(ev, "concord")
-		eg.step_arc(1.0)
-		if not a.get("done", false):
-			eg.step_arc(200.0)
-	ok(a.get("done", false) and int(g.S.stats.get("arc_won", 0)) == 1, "beating three waves breaks the incursion")
 	# relic sites
 	ok(eg.relic(0).is_empty(), "no relic sites on the first planets")
 	var r: Dictionary = eg.relic(vp)
@@ -2018,7 +1980,7 @@ func test_endgame():
 	g.saver.save(path)
 	g.S = g.new_state(true)
 	g.saver.load_game(path)
-	ok(eg.state().arc.get("done", false), "the arc survives a save")
+	ok(eg.state().relics.size() > 0, "relic sites survive a save")
 	for e in ["", ".bak1", ".bak2"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
 
@@ -2128,7 +2090,7 @@ func test_bay_exit(ex):
 			gp = q
 	if not gp.is_empty():
 		var was: Vector2 = g.S.player
-		for a in g.traffic.agents.filter(func(x): return str(x.role) == "visitor"):
+		for a in g.traffic.agents.filter(func(x): return str(x.role) == "visitor" and not x.has("berth")):
 			g.traffic.remove(a)          # a ship following you out holds the gate open
 		ex.gates.clear()
 		g.S.player = gp.door + gp.dir * ex.LANE * 6.0
@@ -2142,6 +2104,59 @@ func test_bay_exit(ex):
 		g.time = t0
 		g.S.player = was
 	test_bay_dock(ex)
+	test_brought_in(ex)
+
+## A trip on the autopilot ends in the dock, unless you take the stick.
+func test_brought_in(ex):
+	var was: Vector2 = g.S.player
+	var way = g.waypoint
+	g.S.worlds[int(g.S.current)].warships = []
+	g.S.velocity = Vector2.ZERO
+	ex.auto_in = true
+	for pt in ex.ports(int(g.S.current)).filter(func(q): return str(q.kind) in ["exchange", "base"]):
+		var home: bool = str(pt.kind) == "base"
+		var to: Vector2 = pt.door if home else pt.entry
+		if home:
+			to = ex.home_point()
+			g.waypoint = null
+			g.S.fuel = float(g.ship.st.fuel_cap) * 0.4       # low: home, whatever stands nearer
+		else:
+			g.set_waypoint(pt.c + Vector2(30, 0))
+			ok((g.waypoint as Vector2).distance_to(to) < 1.0, "a waypoint on a station means its dock")
+		g.S.player = to + Vector2(15, 0)
+		g.ship.autopilot = true
+		g.sim_step(1.0 / 60.0)
+		ok(not g.ship.autopilot and not ex.due.is_empty(), "%s: the autopilot has you at the dock" % pt.kind)
+		Input.action_press("move_left")
+		ex._process(0.5)
+		ok(not ex.inside() and not ex.due.is_empty(), "%s: on the stick, you are not taken in" % pt.kind)
+		Input.action_release("move_left")
+		ex._process(0.5)
+		ex._process(0.5)
+		ok(ex.inside() and ex.last_home == home, "%s: hands off, you are docked" % pt.kind)
+		if ex.inside():
+			ex._unmount()
+	# the way in: a push on the stick held since you pressed dock doesn't count
+	var p2: Dictionary = ex.ports(int(g.S.current))[0]
+	ex.last_port = p2
+	ex.appr = {"t": 0.0, "path": [p2.door], "face": 0.0, "home": false, "opts": {}, "k": 0.0, "scene": ex.HANGAR}
+	g.S.player = p2.entry
+	Input.action_press("move_left")
+	ex.step_approach(0.3)
+	ok(not ex.appr.is_empty(), "a stick held since before docking doesn't stop it")
+	Input.action_release("move_left")
+	ex.step_approach(0.05)
+	Input.action_press("move_left")
+	ex.step_approach(0.3)
+	Input.action_release("move_left")
+	ok(ex.appr.is_empty() and not ex.due.is_empty(), "the stick takes over on the way in, and letting go hands it back")
+	ex.due = {}
+	ex.want_zone = ""
+	ex.auto_in = false
+	g.waypoint = way
+	g.ship.autopilot = false
+	g.S.fuel = float(g.ship.st.fuel_cap)
+	g.S.player = was
 
 ## Landing gear (art/landing_gear.gd): every hull gets legs at its four
 ## corners, on its own flanks, and a third pair amidships on the big classes,
@@ -2189,6 +2204,14 @@ func test_bay_dock(ex):
 	var run = hg.fly
 	ok(run != null and run.mode == "in" and ex.inside(), "docking opens the hangar with you flying in")
 	ok(run.stage == "approach" and run.outside_k() >= 1.0, "the run starts out beyond the door")
+	ok(run.auto, "the autopilot flies her in")
+	Input.action_press("move_left")
+	hg._process(1.0 / 30.0)
+	ok(not run.auto, "touch the stick and she is yours")
+	Input.action_release("move_left")
+	for i in range(30):
+		hg._process(1.0 / 30.0)
+	ok(run.auto, "let go and the autopilot has her again")
 	ok(hg.doors[hg.bay].open(), "your bay's door stands open")
 	var held := false
 	var hovered := false
@@ -2475,13 +2498,13 @@ func test_shop_depth(room):
 		if absf(room.floor_z(s.get_center()) - base - sd.STAGE_Z) > 0.01 or absf(room.floor_z(Vector2(s.get_center().x, s.end.y + sd.RAMP + 1.0)) - base) > 0.01:
 			flat.append(id)
 		var r: Rect2 = room.shop_rect(z)
-		if not room.props[f].any(func(pr): return str(pr[0]).begins_with("vx_sd_wall") and absf(pr[1].x - r.position.x) < 1.0 and r.grow(8.0).has_point(pr[1])):
+		if not room.props[f].any(func(pr): return (str(pr[0]).begins_with("vx_sd_wall") or str(pr[0]).begins_with("vx_hh_part")) and absf(pr[1].x - r.position.x) < 1.0 and r.grow(8.0).has_point(pr[1])):
 			flat.append(id + " wall")
 		for k in room.keepers:
 			if int(k.zone) == z and absf(float(k.z) - room.floor_z(k.p)) > 0.01:
 				sunk.append(id + " keeper")
 		for pr in room.props[f]:
-			if s.grow(-sd.RAMP).has_point(pr[1]) and absf(float(pr[4]) - base) < 0.01 and not str(pr[0]).begins_with("vx_sd_wall"):
+			if s.grow(-sd.RAMP).has_point(pr[1]) and absf(float(pr[4]) - base) < 0.01 and not str(pr[0]).begins_with("vx_sd_wall") and not str(pr[0]).begins_with("vx_hh_part"):
 				sunk.append("%s %s" % [id, pr[0]])
 	ok(flat.is_empty(), "every shop has a raised stage and walls %s" % str(flat))
 	ok(sunk.is_empty(), "keepers and fittings stand on it, not in it %s" % str(sunk))
@@ -2650,7 +2673,7 @@ func test_hangar_ops(hg):
 		if not hg.home and not pt.is_empty():
 			dep.arrive()
 			dep.emerge(hg, pt)
-			var out: Array = g.traffic.agents.filter(func(a): return str(a.role) == "visitor")
+			var out: Array = g.traffic.agents.filter(func(a): return str(a.role) == "visitor" and not a.has("berth"))
 			ok(out.any(func(a): return str(a.model) == str(tr.model)), "launch before it does and it follows you out")
 			for a in out:
 				g.traffic.remove(a)
@@ -3057,19 +3080,6 @@ func test_plans():
 	ok(not old.has("research") and not old.has("rp") and not old.has("blueprints"), "research fields are cleared")
 	ok(is_equal_approx(pl.migrate(old), 0.0), "migrating twice refunds nothing more")
 	g.S.current = 0
-	# the assay lab pays into the station account, never straight to you
-	g.industry.build("power", 0)
-	g.industry.build("lab", 0)
-	var c0 := float(g.S.credits)
-	var a0 := float(g.accounts.account(0).get("assay", 0.0))
-	g.industry.step(1.0)
-	ok(float(g.S.credits) == c0 and float(g.accounts.account(0).get("assay", 0.0)) > a0, "assay fees wait in the station account")
-	for k in range(60):
-		g.industry.step(60.0)
-	ok(float(g.accounts.account(0).get("assay", 0.0)) <= 6.0 * 1.25 * 600.0 + 1.0, "the account holds about ten minutes of fees")
-	g.accounts.account(0).assay = 0.0
-	g.saver.offline(3600.0)
-	ok(float(g.accounts.account(0).get("assay", 0.0)) == 0.0, "no assay fees build up while you are away")
 
 func test_progression():
 	g.S.credits = 1e7
@@ -3096,8 +3106,9 @@ func test_progression():
 	# mastery
 	g.progress.mastery_xp(100000.0)
 	ok(g.progress.mastery_level() == 5, "mastery levels up")
-	g.progress.choose_spec(g.db.data.MASTERY[0].key)
-	ok(g.ship.spec(g.db.data.MASTERY[0].key) == 3, "specialisation ranks follow mastery")
+	var path: String = g.progress.paths()[0].key      # a path this hull offers
+	g.progress.choose_spec(path)
+	ok(g.ship.spec(path) == 3, "specialisation ranks follow mastery")
 	# loadouts
 	g.save_loadout(0, "Test")
 	g.select_hull(0)
@@ -3215,7 +3226,11 @@ func test_autoplay():
 		elif not loose.is_empty():
 			target = loose.p
 		else:
-			var r: Dictionary = g.rocks.nearest(0, g.S.player, 4000.0)
+			# with the guns held for the wing check it would trail the nearest
+			# rock for ever, even one the wing may not cut (odd, or in a
+			# sector somebody holds): fly to one that is work for the wing
+			var work := func(x): return g.claims.can_mine(0, x.p) and Odd.kind(x) == "" and g.rocks.query(0, x.p, 420.0).size() >= 3
+			var r: Dictionary = g.rocks.nearest(0, g.S.player, 4000.0, work if auto_check >= 0.0 else Callable())
 			target = r.p if not r.is_empty() else Vector2.ZERO
 		var to: Vector2 = target - g.S.player
 		var dir := to.normalized() if to.length() > (40.0 if full or not loose.is_empty() else 70.0) else Vector2.ZERO
@@ -3564,13 +3579,6 @@ func test_loops():
 	var cut := int(g.S.stats.get("salvaged", 0))
 	cb.salvage(0, wr[wr.size() - 1])
 	ok(int(g.S.stats.get("salvaged", 0)) == cut + 1, "the wreck can be salvaged")
-	# warship goal once a shipyard stands
-	g.S.worlds[0].structures.append({"key": "shipyard", "p": Vector2(-260, -120), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
-	var ship_goal := ""
-	for k in g.goals.candidates():
-		if str(k).begins_with("ship:"):
-			ship_goal = str(k)
-	ok(ship_goal != "" and not g.goals.goal_def(ship_goal).is_empty(), "a shipyard puts a warship on the goal list (%s)" % ship_goal)
 	# exploration
 	var open: Array = g.discoveries.open(0)
 	if not open.is_empty():

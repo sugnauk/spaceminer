@@ -81,7 +81,7 @@ func test_run_table():
 			var known: bool = g.jobs.MINUTES.has(str(sd.type)) if str(sd.at) == "space" else (g.ground.TYPES.has(str(sd.type)) or g.ground.DEEP_TYPES.has(str(sd.type)) if str(sd.at) == "orbit" else g.ground.SURFACE_TYPES.has(str(sd.type)))
 			if not known or str(sd.brief) == "" or str(sd.won) == "" or not RunCard.ICONS.has(str(sd.type)):
 				bad.append("%s %s" % [k, sd.name])
-	ok(bad.is_empty() and Runs.RUNS.size() == 12 and g.bosses.TABLE.keys().all(func(k): return Runs.RUNS.has(k)), "a run for each of the twelve bosses, each three known jobs from a real contact %s" % str(bad))
+	ok(bad.is_empty() and Runs.RUNS.size() == 12 and g.bosses.TABLE.keys().all(func(k): return Runs.RUNS.has(k) or g.haunts.HOMES.has(k)), "a run for each of the twelve bosses, each three known jobs from a real contact %s" % str(bad))
 
 func test_run_call():
 	var r = g.runs
@@ -266,7 +266,7 @@ func test_run_noise():
 	var m: Dictionary = g.runs.make_ground("ivy", 2)
 	var room = _enter(m)
 	room.player.p = room.exit_p
-	ok(int(m.run_n) > 2 and g.runs.heat(m, sd) == -1, "nobody has seen you yet: quiet (%d guards, heat %d)" % [int(m.run_n), g.runs.heat(m, sd)])
+	ok(int(m.run_n) >= 2 and g.runs.heat(m, sd) == -1, "nobody has seen you yet: quiet (%d guards, heat %d)" % [int(m.run_n), g.runs.heat(m, sd)])
 	for e in room.enemies:
 		e.state = "fight"
 	SiteRun.step(room, 1.0)

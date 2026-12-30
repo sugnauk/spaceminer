@@ -8,5 +8,6 @@
  "name": "vx_wk_starling_fold_r",
  "w": 58,
  "h": 22,
- "depth": 13
+ "depth": 13,
+ "belly": true
 }

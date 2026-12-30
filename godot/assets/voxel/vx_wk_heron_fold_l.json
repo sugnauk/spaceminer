@@ -8,5 +8,6 @@
  "name": "vx_wk_heron_fold_l",
  "w": 24,
  "h": 58,
- "depth": 17
+ "depth": 17,
+ "belly": true
 }

@@ -11,8 +11,8 @@ extends RefCounted
 ##    you pay it (Wristlink Insurance app, the bay services terminal). A rush
 ##    (RUSH_MULT times the fee) halves the time left, once. The free starter
 ##    has no claim: it is always on the pad.
-##  * A copy is "at hand" when it is neither in a claim nor stowed in a
-##    capital's hangar (flagship.gd); "free" when it is also not the ship you
+##  * A copy is "at hand" when it is neither in a claim, stowed in a
+##    capital's hangar (flagship.gd) nor guarding a station (guards.gd); "free" when it is also not the ship you
 ##    fly. You can only fly or stow a free copy.
 ##
 ## Prices are hours of play (tools/content.py price_hulls); `value` on a hull
@@ -71,9 +71,9 @@ func ready_copies(i: int) -> int:
 func stowed_total(i: int) -> int:
 	return g.flagship.stowed_count(i) if g.get("flagship") != null else 0
 
-## Copies at your base or flown: not in a claim, not in a hangar.
+## Copies at your base or flown: not in a claim, a hangar or on guard.
 func at_hand(i: int) -> int:
-	return ready_copies(i) - stowed_total(i)
+	return ready_copies(i) - stowed_total(i) - g.guards.count(i)
 
 ## Copies you could switch to or stow now (not the one you fly).
 func free_copies(i: int) -> int:
@@ -190,7 +190,7 @@ func claim_note(i: int) -> String:
 	if c.is_empty():
 		return ""
 	if not bool(c.paid):
-		return "Claim unpaid: %s CR" % g.fmt(float(c.fee))
+		return "Claim unpaid: ₢%s" % g.fmt(float(c.fee))
 	return "In an insurance claim: back in %s" % clock(float(c.left))
 
 static func clock(s: float) -> String:
@@ -228,7 +228,7 @@ func best_at_hand(skip := -1) -> int:
 
 func career_lines() -> Array:
 	var s := st()
-	var out: Array = ["Fleet and insurance", "Claims filed %d  //  claim fees paid %s CR" % [int(s.filed), g.fmt(float(s.paid_total))]]
+	var out: Array = ["Fleet and insurance", "Claims filed %d  //  claim fees paid ₢%s" % [int(s.filed), g.fmt(float(s.paid_total))]]
 	for c in s.claims:
-		out.append("%s: %s" % [str(g.db.hull(int(c.hull)).name), ("back in " + clock(float(c.left))) if bool(c.paid) else ("unpaid, %s CR" % g.fmt(float(c.fee)))])
+		out.append("%s: %s" % [str(g.db.hull(int(c.hull)).name), ("back in " + clock(float(c.left))) if bool(c.paid) else ("unpaid, ₢%s" % g.fmt(float(c.fee)))])
 	return out

@@ -54,6 +54,20 @@ func styled(v, s: Dictionary) -> String:
 		name = FStyle.ship(str(s.fac), "frigate")
 	return name if v.has_sprite(name) else ""
 
+## [model, scale] that draw_voxel() shows ship s with, ["", 1.0] for none
+## (foe_tells.gd puts its lights on it).
+func hull_of(v, s: Dictionary) -> Array:
+	if s.has("model") and v.has_sprite(str(s.model)):
+		return [str(s.model), float(s.get("sc", 1.0))]
+	var cs := crew_ship(v, s)
+	if not cs.is_empty():
+		return [str(cs[0]), float(cs[1])]
+	var nm := styled(v, s)
+	if nm != "":
+		return [nm, 1.0]
+	var m := model(s)
+	return [str(m[0]), float(m[1])] if v.has_sprite(str(m[0])) else ["", 1.0]
+
 ## Whose ship this is: "police", "pirate", "hunter", "vharr" (the Swarm's newer
 ## broods) or "" for a fleet's.
 func crew(s: Dictionary) -> String:
@@ -172,6 +186,7 @@ func draw_voxel(v, wi: int):
 			g.vworld.faction_beam(fac, g.vworld.fit.parts.foe_muzzle(v, nm, int(s.id), s.p, sa, int(float(s.fx_t) * 7.0)) if nm != "" and cs.is_empty() else s.p, s.fx_to, clampf(sqrt(g.combat.dps(s)) * 0.25, 0.6, 3.0))
 	if g.get("battle") != null:
 		g.battle.draw_voxel(v)
+		g.bfields.draw_voxel(v)
 	g.epod.draw_voxel(v)
 	for x in w.get("wrecks", []):
 		var wm := wreck_model(x)
@@ -183,22 +198,6 @@ func draw_voxel(v, wi: int):
 			var jm := salvage_model(o)
 			if d.visible(o.site, 80.0) and not d.behind(o.site) and v.has_sprite(jm):
 				v.put(jm, o.site, float(o.id) * 0.7, 1.4)
-	# the hull taking shape in each shipyard
-	var q: Dictionary = g.combat.building(wi)
-	var yard: Dictionary = g.combat.shipyard(wi)
-	if not q.is_empty() and not yard.is_empty() and str(q.cls) != "pdturret":
-		var c0: Vector2 = yard.p + Vector2(0, -70)
-		if v.has_sprite(FStyle.BUILD_SCAFFOLD):
-			v.put(FStyle.BUILD_SCAFFOLD, c0, 0.0, 1.0)
-			var stage := clampi(int(float(q.prog) * 3.0), 0, 2)
-			if float(q.prog) < 0.85 and v.has_sprite(FStyle.BUILD_STAGES[stage]):
-				v.put(FStyle.BUILD_STAGES[stage], c0, 0.0, 1.0)
-			elif v.has_sprite(FStyle.ship("you", str(q.cls))):
-				v.put(FStyle.ship("you", str(q.cls)), c0, 0.0, 1.0)
-			return
-		var nm: String = "vx_war_" + str(PLAYER_MODEL.get(str(q.cls), ["fighter"])[0])
-		if v.has_sprite(nm):
-			v.put(nm, yard.p + Vector2(0, -70), 0.0, float(PLAYER_MODEL[str(q.cls)][1]) * (0.55 + 0.45 * float(q.prog)))
 
 ## 2D pass: fallback silhouettes, bars, wrecks and warnings.
 func draw(d, wi: int):
@@ -237,21 +236,6 @@ func draw(d, wi: int):
 			ci.draw_arc(s.p, 16.0 + size * 5.0, 0, TAU, 16, Color(glow(str(s.fac)), 0.5), 1.5 * px * 0.5 + 1.0)
 	if g.get("battle") != null:
 		g.battle.draw(d)
-	# shipyard scaffold around the hull being built
-	var q: Dictionary = g.combat.building(wi)
-	var yard: Dictionary = g.combat.shipyard(wi)
-	if not q.is_empty() and not yard.is_empty() and str(q.cls) != "pdturret":
-		var c0: Vector2 = yard.p + Vector2(0, -70)
-		var r := 26.0 + sqrt(float(g.combat.cls(str(q.cls)).hp)) * 0.8
-		var sc := Color(0.35, 0.75, 1.0, 0.55)
-		for i in range(4):
-			var a := PI / 4.0 + i * PI / 2.0
-			ci.draw_line(c0 + Vector2.from_angle(a) * r, c0 + Vector2.from_angle(a) * r * 0.6, sc, 2.0)
-		ci.draw_rect(Rect2(c0 - Vector2(r, r * 0.6), Vector2(r * 2.0, r * 1.2)), sc, false, 1.5)
-		if not has_model({"fac": "you", "cls": str(q.cls)}):
-			draw_player_ship(ci, {"p": c0, "a": 0.0}, (sqrt(float(g.combat.cls(str(q.cls)).hp)) / 8.0) * (0.5 + 0.5 * float(q.prog)))
-		ci.draw_rect(Rect2(c0 + Vector2(-r, r * 0.6 + 4.0), Vector2(r * 2.0 * float(q.prog), 3.0)), Color("#ffc457"))
-		d.label(c0 + Vector2(0, r * 0.6 + 18.0), "BUILDING %s %d%%" % [str(g.combat.cls(str(q.cls)).name).to_upper(), int(float(q.prog) * 100.0)], Color("#ffc457"), 8)
 	# raid warning: where the attack will come from
 	var rd: Dictionary = w.get("raid", {})
 	if rd.get("warned", false) and rd.has("at"):

@@ -8,7 +8,10 @@ extends RefCounted
 ##     wherever there is room, whatever the city's layout. Both have their own
 ##     random numbers, so sites keep their layout, foes and loot;
 ##   * one instance per scene (surface.gd `flora`): draws what stands, bucketed
-##     by map chunk, and nudges people round the trunks.
+##     by map chunk, nudges people round the trunks, and parts the grass (SOFT)
+##     round whoever walks through it, you, people and animals. Where they went
+##     it stays down for a while, as it does after a shot, a blast, a giant or a
+##     vehicle (lay(), gust(), struck(); pressed.gd remembers it).
 ##
 ## What is lower than your knees costs nothing per frame: it is baked into the
 ## ground with its shade (terrain.gd `cover`).
@@ -17,6 +20,8 @@ const Gen := preload("res://src/planets/surface_gen.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
 const Lively := preload("res://src/art/lively.gd")
 const Packed := preload("res://src/art/packed_tex.gd")
+const Meadow := preload("res://src/planets/meadow.gd")
+const Pressed := preload("res://src/planets/pressed.gd")
 const T := 24.0
 const CHUNK := 16
 ## Undergrowth low enough to bake into the ground with the cover.
@@ -32,6 +37,21 @@ const TREES := {
 	"vx_fl_crystal": [9.0, 0.0, 0.0, 38.0], "vx_fl_crystal_v2": [8.0, 0.0, 0.0, 20.0], "vx_fl_lumen": [5.0, 15.0, 36.0, 10.0]}
 const HARD := {"log": 9.0, "vx_ter_bush": 4.0}      # undergrowth you walk round
 const TUB_Z := 10.5
+## Soft enough to part round whoever walks through it: how far it gives.
+const SOFT := {"vx_fl_tallgrass": 1.0, "vx_fl_reeds": 0.85, "vx_fl_bloom": 0.8, "vx_fl_fern": 0.8, "vx_fl_broad": 0.6, "vx_ter_grass": 0.9, "vx_ter_bush": 0.3, "vx_fl_tubes": 0.35, "vx_fl_heath": 0.4}
+const REACH := 21.0              # how near a walker's feet push it over
+const BEND := 0.95               # how far its top goes over for its height
+const PRESS := 0.42              # how much of its height goes, right under a foot
+const RISE := 1.5                # how fast it stands up again (most of it in a second and a half)
+## What stays behind whoever passes: [how wide, how flat it is laid (and so for how long)].
+const WALKED := [15.0, 0.42]
+const RAN := [19.0, 0.72]
+const SLID := [25.0, 0.95]
+const DROVE := [30.0, 0.95]
+const SHOT := [14.0, 0.55]
+const FAST := 135.0              # wu a second: this is running
+const STEP := 9.0                # wu between two looks at where somebody went
+const LEAF := ["vx_fl_snip", "vx_fl_snip_v2"]
 
 # =================================================================== the map
 
@@ -53,7 +73,7 @@ static func native(land: Dictionary, nm: String, p: Vector2) -> String:
 		return Biomes.model(str(land.cover[int(u * land.cover.size())]))
 	return Biomes.model(str(Biomes.pick(land.trees if nm != "vx_ter_bush" else land.under, u)[0]))
 
-## Where plants may go: 0 anything, 1 low cover only, 2 nothing.
+## Where plants may go: 0 anything, 1 low cover only, 2 nothing, 3 only the flowers of a meadow.
 static func _ground(m: Dictionary) -> PackedByteArray:
 	var W: int = Gen.W
 	var H: int = Gen.H
@@ -82,11 +102,17 @@ static func _ground(m: Dictionary) -> PackedByteArray:
 	for pd in m.pads:
 		mark.call((pd.r as Rect2i).grow(4), 2)
 	if str(m.kind) == "den":
-		mark.call(m.field, 1 if str(m.get("beast", "")) in ["hill", "stilt"] else 2)        # bare: the beast keeps it so
+		mark.call(m.field, 1 if str(m.get("beast", "")) in ["hill", "stilt"] else 3 if Meadow.fits(m) else 2)        # bare: the beast keeps it so, or there are flowers (3)
 	if m.has("arena"):
 		mark.call(m.arena, 2)         # a boss fights here: nothing over the marks on the floor
 	for r in m.get("bare", []):
 		mark.call(r, 1)               # a village: nothing tall inside its wall
+	for r in m.get("keep_off", []):
+		mark.call(tiles.call(r), 1)   # nobody vaults into a tree (ground_rows.gd)
+	for r in m.get("clear", []):
+		mark.call(r, 2)               # trodden down to the grass
+	for q in m.get("road", []):
+		mark.call(Rect2i(q, Vector2i.ONE).grow(1), 2)          # nothing hangs over it either
 	if m.has("plot"):
 		mark.call((m.plot as Rect2i).grow(1), 2)
 	for r in m.solids + m.covers:
@@ -134,7 +160,7 @@ static func grow(m: Dictionary, site: Dictionary):
 		for x in range(1, W - 1):
 			var i := y * W + x
 			var k := b[i]
-			if k == 2:
+			if k >= 2:
 				if wet and gullies.has(Vector2i(x, y)) and rng.randf() < 0.13:
 					m.cover.append(["vx_fl_c_pads" if rng.randf() < 0.5 else "vx_fl_c_pads_v2", _in(rng, x, y), rng.randf() * TAU, rng.randf_range(0.8, 1.2)])
 				continue
@@ -162,13 +188,17 @@ static func grow(m: Dictionary, site: Dictionary):
 				m.cover.append([Biomes.model(str(land.cover[rng.randi() % land.cover.size()])), _in(rng, x, y), rng.randf() * TAU, rng.randf_range(0.8, 1.35)])
 
 	if str(m.kind) == "den" and str(m.get("beast", "")) == "hill":
-		_long_grass(m, land, rng, nz)
+		_long_grass(m, land, rng, nz, b)
+	if Meadow.fits(m):
+		Meadow.grow(m, b, int(site.get("seed", 1)))
 
 ## Long grass in drifts over a Hillback's plain. It goes flat where it runs.
-static func _long_grass(m: Dictionary, land: Dictionary, rng: RandomNumberGenerator, nz: FastNoiseLite):
+static func _long_grass(m: Dictionary, land: Dictionary, rng: RandomNumberGenerator, nz: FastNoiseLite, b: PackedByteArray):
 	var f := Rect2(m.field)
 	for i in range(1500):
 		var p := f.position + f.size * Vector2(rng.randf(), rng.randf())
+		if m.has("road") and b[int(p.y) * Gen.W + int(p.x)] >= 2:      # its home: not on the road, nor in a tent
+			continue
 		if nz.get_noise_2d(p.x * 1.6 + 300.0, p.y * 2.2) > 0.02 - (0.12 if p.y < f.position.y + 7.0 or p.y > f.end.y - 7.0 else 0.0):
 			_plant(m, rng, Biomes.model("tallgrass" if rng.randf() < 0.6 else "tallgrass_v2"), p * T)
 
@@ -248,10 +278,21 @@ static func _room(m: Dictionary, avoid: Array, p: Vector2, size: Vector2) -> boo
 
 var sc                           # the surface scene
 var land: Dictionary
-var by := {}                     # chunk -> [[model, p, cut, scale, lift]]
+var by := {}                     # chunk -> [[model, p, cut, scale, lift, how soft, its lean, how flat, its square, fore]]
 var trunks := {}                 # tile -> [[p, radius]]
 var kinds := {}                  # the models among them
 var trees := {}                  # ... that are trees
+var feet := {}                   # tile -> [[p, how wide]] of who is walking about this frame
+var was_t := 0.0
+var laid: Pressed = null         # what lies flat; none in a city, or where nothing bends
+var turf := PackedByteArray()    # per tile: 1 = low grass that is part of the ground's picture (liquid.gdshader combs it flat)
+var sent := -1.0                 # when that shader last got the picture, and until when it needs one
+var until := -1.0
+var soft_at := {}                # tile -> true: something soft grows there or right beside it
+var awake := {}                  # chunk -> until when anything lies flat in it; the others aren't asked
+var winds := PackedVector4Array()
+var mine := {}                   # your own last step, and the mech's
+var suit := {}
 var hiding := false              # one stands between the camera and the player
 
 func _init(scene):
@@ -263,19 +304,72 @@ func build():
 	for e in sc.map.get("flora", []):
 		var p: Vector2 = e[1]
 		var c := Vector2i(floori(p.x / (CHUNK * T)), floori(p.y / (CHUNK * T)))
+		var soft: Variant = kind_of(SOFT, e[0])
 		if not by.has(c):
 			by[c] = []
-		by[c].append([e[0], p, e[3], e[2], sc.ground_lift(p)])
+		if soft != null and laid == null and str(sc.map.kind) != "city":
+			laid = Pressed.new(Rect2(0, 0, Gen.W * T, Gen.H * T))
+		var own := Vector2i.ZERO         # its square of what lies flat: a little beside it, or the squares show
+		if soft != null and laid != null:
+			own = laid.square(p + 6.0 * Vector2(sin(p.x * 3.7), cos(p.y * 5.3)))
+			var at := Gen.tile_of(p)
+			for y in range(at.y - 1, at.y + 2):
+				for x in range(at.x - 1, at.x + 2):
+					soft_at[Vector2i(x, y)] = true
+		by[c].append([e[0], p, e[3], e[2], sc.ground_lift(p), float(soft) if soft != null else 0.0, 0.0, 0.0, own, 0.0])
 		kinds[e[0]] = true
 		var t: Variant = kind_of(TREES, e[0])
 		if t != null:
-			trees[e[0]] = true
+			trees[e[0]] = leafy(e[0])
 		var r: float = t[0] * e[2] if t != null else float(HARD.get(str(e[0]).trim_prefix("vx_fl_").trim_suffix("_v2"), 0.0))
 		if r > 0.0:
 			var q := Gen.tile_of(p)
 			trunks[q] = trunks.get(q, []) + [[p, r]]
 	for c in by:
 		by[c].sort_custom(func(a, b): return a[1].y < b[1].y)
+	if str(sc.map.kind) != "city" and str(sc.map.get("style", "meadow")) == "meadow" and not sc.map.has("meadow"):
+		_sow()
+
+## Where low grass covers the ground, and how high that is, for the ground's shader.
+func _sow():
+	if laid == null:
+		laid = Pressed.new(Rect2(0, 0, Gen.W * T, Gen.H * T))
+	turf.resize(Gen.W * Gen.H)
+	var k := int(T / Pressed.CELL)
+	var m: Dictionary = sc.map
+	var nat: PackedByteArray = m.get("nat", PackedByteArray())
+	var beside := [-Gen.W, -1, 1]
+	for i in range(turf.size()):
+		var x := i % Gen.W
+		var y := i / Gen.W
+		if int(m.surf[i]) != Gen.SURF_GROUND or m.block[i] != 0 or m.ramp[i] != 0 or not nat.is_empty() and nat[i] > Gen.NAT_SHELF:
+			continue
+		if x < 1 or y < 1 or x >= Gen.W - 1 or y >= Gen.H - 1 or beside.any(func(o): return m.lv[i + o] > m.lv[i] or not nat.is_empty() and nat[i + o] > Gen.NAT_SHELF):
+			continue                     # under a cliff, whose rock would be combed too
+		turf[i] = 1
+		var q := Vector2i(x, y)
+		laid.img.fill_rect(Rect2i(q * k, Vector2i(k, k)), Color(0, 0, sc.site_lift((Vector2(q) + Vector2(0.5, 0.5)) * T), 0))
+
+## Does anything grow there that gives way?
+func grows(p: Vector2) -> bool:
+	var q := Gen.tile_of(p)
+	return soft_at.has(q) or not turf.is_empty() and q.x >= 0 and q.y >= 0 and q.x < Gen.W and q.y < Gen.H and turf[q.y * Gen.W + q.x] == 1
+
+## What the ground's shader needs of it, ten times a second, while anything lies flat.
+func _comb(tan_: float):
+	if turf.is_empty() or sc.get("water") == null:
+		return
+	var mat: ShaderMaterial = sc.water.mat
+	if float(sc.t) > until:
+		if sent >= 0.0:
+			sent = -1.0
+			mat.set_shader_parameter("laid_k", 0.0)
+		return
+	if sent < 0.0 or absf(float(sc.t) - sent) > 0.1:
+		sent = sc.t
+		laid.give(sc.t, [mat])
+		mat.set_shader_parameter("laid_k", 1.0)
+		mat.set_shader_parameter("laid_tan", tan_)
 
 ## Shadows, into the scene's shadow mesh (city_depth.gd build()).
 func cast(depth, into: Dictionary):
@@ -378,6 +472,11 @@ func _paint(scale: Vector2, vt: float):
 		sheet.add_child(painter)
 	painter.material = sc.vox.material.duplicate()
 	painter.material.set_shader_parameter("room_lights", false)
+	load("res://src/planets/daylight.gd").full(painter.material, sc.look)       # lit for the day: the hour goes over it
+	painter.material.set_shader_parameter("picture_tone", Vector3.ONE)
+	if sc.map.has("meadow") and str(sc.map.get("den_of", "")) == "":      # petals, not blocks
+		for k in [["grid_k", 0.05], ["grain", 0.05], ["shade_min", 0.45]]:
+			painter.material.set_shader_parameter(k[0], k[1])
 	painter.view_tan = vt
 	painter.scale = px
 	painter.draw_fn = func(v):
@@ -401,7 +500,8 @@ func _thin_down(mine: int):
 		sheet.size = Vector2i(2, 2)
 
 func draw(v):
-	if by.is_empty():
+	_comb(v.view_tan)
+	if by.is_empty() and kinds.is_empty():
 		return
 	# once the picture's size has settled (the camera pulls in on landing)
 	var scale: Vector2 = sc.world.scale
@@ -417,8 +517,13 @@ func draw(v):
 	var feet: float = sc.player.p.y + 4.0
 	var body: Vector2 = sc.player.p - Vector2(0, (sc.ground_lift(sc.player.p) + 16.0) * v.view_tan)
 	hiding = false
+	_feet()
+	var dt := clampf(float(sc.t) - was_t, 0.0, 0.1)
+	was_t = sc.t
+	winds = laid.waves(sc.t) if laid != null and not still else PackedVector4Array()
 	for cy in range(floori(vr.position.y / s), floori(vr.end.y / s) + 1):
 		for cx in range(floori(vr.position.x / s), floori(vr.end.x / s) + 1):
+			var lies: bool = float(awake.get(Vector2i(cx, cy), 0.0)) > float(sc.t)
 			for e in by.get(Vector2i(cx, cy), []):
 				if not vr.has_point(e[1]):
 					continue
@@ -428,18 +533,181 @@ func draw(v):
 				var cell: Array = cells[nm][e[2]]
 				var at := Rect2(e[1] + cell[1] - Vector2(0, e[4] * v.view_tan), cell[2])
 				var front: bool = e[1].y > feet
-				v.put_picture(tex, at, cell[0], e[1].y, front)
+				if e[5] > 0.0 and _parts(e, dt, lies):
+					v.put_picture(tex, at, cell[0], e[1].y, front, 0.0, Vector3(e[6], 1.0 - PRESS * e[7] - e[9], -cell[1].y))
+				elif not winds.is_empty() and trees.get(e[0], false):          # its crown shudders
+					v.put_picture(tex, at, cell[0], e[1].y, front, 0.0, Vector3(0.09 * Pressed.wave(winds, e[1]).x, 1.0, -cell[1].y))
+				else:
+					v.put_picture(tex, at, cell[0], e[1].y, front)
 				if front and not hiding and at.grow(-6.0).has_point(body) and trees.has(e[0]):
 					hiding = true
 
-## Grass and scrub trodden flat, for as long as you stay.
-func flatten(p: Vector2, r: float):
+## Who is on their feet near the view, filed by tile.
+func _feet():
+	feet.clear()
+	var near := func(p: Vector2, r: float):
+		var q := Gen.tile_of(p)
+		for y in range(q.y - 1, q.y + 2):
+			for x in range(q.x - 1, q.x + 2):
+				feet.get_or_add(Vector2i(x, y), []).append([p, r])
+	if sc.driving():
+		near.call(sc.mech.p, 1.6)
+		tread(suit, sc.mech.p, 1.0, true)
+	elif not sc.dead and sc.pfly == null:
+		near.call(sc.player.p, 1.0)
+		mine["roll"] = sc.player.roll
+		tread(mine, sc.player.p)
+	for l in [sc.npcs, sc.enemies, sc.allies]:
+		for n in l:
+			if not n.get("dead", false) and sc.visible_at(n.p, 30.0):
+				near.call(n.p, 1.0)
+				tread(n, n.p)
+	if sc.fauna != null:
+		for a in sc.fauna.beasts:
+			if a.kind != "bird" and not a.get("deep", false) and float(a.z) < 6.0 and sc.visible_at(a.p, 30.0):
+				var wide := clampf(float(sc.fauna.SPEC[a.kind][6]) / 8.0, 0.5, 1.4)
+				near.call(a.p, wide)
+				tread(a, a.p, wide)
+	if sc.pets != null:
+		for a in sc.pets.list:
+			if sc.visible_at(a.p, 20.0):
+				near.call(a.p, 1.2 if a.kind == "ox" else 0.6)
+				tread(a, a.p, 1.2 if a.kind == "ox" else 0.6)
+
+## Push one plant over, or let it up again. False: it stands as it grew.
+## lies: something in its chunk has been laid flat.
+func _parts(e: Array, dt: float, lies := false) -> bool:
+	var here: Variant = feet.get(Gen.tile_of(e[1]))
+	if here == null and not lies and winds.is_empty() and e[7] <= 0.02 and absf(e[6]) <= 0.02 and absf(e[9]) <= 0.02:
+		return false
+	var lean := 0.0
+	var down := 0.0
+	var fore := 0.0              # over towards you, or away from you
+	if lies:
+		var way: Vector2 = laid.lie(sc.t, e[8]) * e[5]
+		down = way.length() * 1.45
+		lean = way.x
+		fore = way.y * 0.5
+	if not winds.is_empty():
+		var way: Vector2 = Pressed.wave(winds, e[1]) * e[5] * (1.0 - minf(1.0, down))
+		lean += way.x
+		fore += way.y * 0.4
+		down = maxf(down, way.length() * 0.5)
+	for f in here if here != null else []:
+		var d: Vector2 = e[1] - f[0]
+		var k: float = 1.0 - d.length() / (REACH * f[1])
+		if k > 0.0:
+			k = minf(1.0, k * 1.5) * e[5]
+			if k > absf(lean):
+				lean = k * (d.x / maxf(d.length(), 1.0) if absf(d.x) > 2.0 else (0.3 if int(e[1].x) % 2 else -0.3))
+			down = maxf(down, k)
+	var fast: bool = down > float(e[7])
+	var u := 1.0 - exp(-dt * (14.0 if fast else RISE))
+	e[6] = lerpf(e[6], lean * BEND, u if down > 0.0 or fast else 1.0 - exp(-dt * RISE))
+	e[7] = lerpf(e[7], down, u)
+	e[9] = lerpf(e[9], fore, u)
+	return e[7] > 0.02 or absf(e[6]) > 0.02 or absf(e[9]) > 0.02
+
+## Lays flat what grows along a line (one place: a twice); it slowly stands up again.
+func lay(a: Vector2, b: Vector2, r: float, hard: float, way := Vector2.ZERO):
+	if laid == null or r <= T and not grows(b) and not grows(a):
+		return
+	laid.press(sc.t, a, b, r, hard, way)
+	var box := Rect2(a, Vector2.ZERO).expand(b).grow(r + 8.0)
+	var s := CHUNK * T
+	var up: float = float(sc.t) + Pressed.lasts(hard) + 0.7
+	until = maxf(until, up)
+	for y in range(floori(box.position.y / s), floori(box.end.y / s) + 1):
+		for x in range(floori(box.position.x / s), floori(box.end.x / s) + 1):
+			awake[Vector2i(x, y)] = maxf(up, awake.get(Vector2i(x, y), 0.0))
+
+## A wave of wind out from p, through grass and crowns.
+func gust(p: Vector2, r: float, hard: float):
+	if laid != null:
+		laid.gust(sc.t, p, r, hard)
+
+## Somebody is at p now, on foot or in the mech: a faint trail walking, a clear one running or
+## sliding. who keeps "trod": [where they were, when].
+func tread(who: Dictionary, p: Vector2, k := 1.0, drives := false):
+	if laid == null:
+		return
+	var was: Array = who.get("trod", [])
+	if was.is_empty():
+		who["trod"] = [p, sc.t]
+		return
+	var on := p.distance_to(was[0])
+	if on < STEP:
+		return
+	who["trod"] = [p, sc.t]
+	if on > 80.0 or not grows(p):         # put there, not walked; or nothing to tread on
+		return
+	var slides: bool = float(who.get("roll", 0.0)) > 0.0
+	var how: Array = DROVE if drives else SLID if slides else RAN if on / maxf(0.001, float(sc.t) - float(was[1])) > FAST else WALKED
+	lay(was[0], p, maxf(9.0, how[0] * k), how[1] * minf(1.0, 0.4 + 0.6 * k), p - (was[0] as Vector2) if slides or drives else Vector2.ZERO)
+	if slides:
+		leaves(p, 1, 0.5, (p - (was[0] as Vector2)).normalized() * 50.0)
+
+## A shot clips what it goes through: a thin line, and a leaf now and then.
+func shots():
+	if laid == null or sc.meadow != null:               # the meadow has its own (meadow.gd)
+		return
+	for b in sc.bullets:
+		var to: Vector2 = b.p
+		var from: Vector2 = b.get("mown", b.get("o", to))
+		if to.distance_to(from) < T:
+			continue
+		b.mown = to
+		if not sc.visible_at(to, 60.0):
+			continue
+		from = to - (to - from).limit_length(160.0)
+		var n := ceili(to.distance_to(from) / T)
+		for i in range(n):                             # only the squares something grows in
+			var q := from.lerp(to, (i + 1.0) / n)
+			if soft_at.has(Gen.tile_of(q)):
+				lay(from.lerp(to, float(i) / n), q, SHOT[0], SHOT[1], to - from)
+				if randf() < 0.12:
+					leaves(q, 1, 0.45, (to - from).normalized() * 60.0)
+
+## Something went off: a circle laid flat, wind out from it, leaves off what stood there and out of
+## the trees round it.
+func struck(p: Vector2, r: float):
+	if laid == null:
+		return
+	lay(p, p, r * 1.1, 0.95)
+	gust(p, r * 2.2, 0.75)
+	for i in range(12):
+		var q := p + Vector2.from_angle(randf() * TAU) * r * sqrt(randf())
+		if grows(q):
+			leaves(q, 1, 1.1, (q - p) * 0.6)
+	var c := Vector2i((p / (CHUNK * T)).floor())
+	for e in by.get(c, []):
+		if (e[1] as Vector2).distance_to(p) < r * 1.3 and trees.get(e[0], false):
+			leaves(e[1], 3, 0.4, Vector2.ZERO, 50.0)
+
+## Has it a crown of leaves to shake?
+static func leafy(nm: String) -> bool:
+	var t: Variant = kind_of(TREES, nm)
+	return t != null and t[1] > 10.0 and not nm.begins_with("vx_fl_shroom") and not nm.begins_with("vx_fl_lumen")
+
+func leaves(p: Vector2, n: int, force := 1.0, push := Vector2.ZERO, z := 0.0):
+	for i in range(n):
+		var v := Vector2.from_angle(randf() * TAU) * randf_range(20.0, 110.0) * force + push * randf_range(0.3, 1.0)
+		sc.acts.bit("", p + v * 0.1, sc.ground_lift(p) + z + randf_range(6.0, 22.0), v, randf_range(80.0, 190.0) * force, randf_range(0.8, 1.5), randf_range(0.8, 1.2), LEAF[randi() % 2])
+
+## A giant's foot, or its whole weight: what bends is laid flat, and what doesn't is gone.
+func trample(p: Vector2, r: float, crush := true):
+	lay(p, p, r * 1.15, 0.95)
+	if crush:
+		flatten(p, r, true)
+
+## Grass and scrub gone, for as long as you stay. stiff: only what can't be laid flat.
+func flatten(p: Vector2, r: float, stiff := false):
 	var s := CHUNK * T
 	for cy in range(floori((p.y - r) / s), floori((p.y + r) / s) + 1):
 		for cx in range(floori((p.x - r) / s), floori((p.x + r) / s) + 1):
 			var c := Vector2i(cx, cy)
 			if by.has(c):
-				by[c] = by[c].filter(func(e): return trees.has(e[0]) or (e[1] as Vector2).distance_squared_to(p) > r * r)
+				by[c] = by[c].filter(func(e): return trees.has(e[0]) or stiff and e[5] > 0.0 or (e[1] as Vector2).distance_squared_to(p) > r * r)
 
 ## Trunks are round and give way: whoever walks into one slides past it.
 func nudge(p: Vector2, r: float) -> Vector2:

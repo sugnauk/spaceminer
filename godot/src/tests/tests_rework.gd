@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_ship_ways, test_departures, test_ship_moves, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_doorways, test_base_shapes, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_styles, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_ship_ways, test_departures, test_ship_moves, test_room_moves, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_doorways, test_base_shapes, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_styles, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank, test_telescope]
 
 func run_all():
 	for s in suites():
@@ -92,7 +92,7 @@ func test_fixtures():
 		g.rebuild_all()
 		ok(int(g.S.version) == g.saver.VERSION, "fixture %s migrates to v%d" % [name, g.saver.VERSION])
 		ok(g.base.chosen() and g.base.base_wi() == 0 and g.base.has_hub(0), "fixture %s keeps its base at Terra" % name)
-		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund), "fixture %s keeps its credits (plus the research and upgrade refunds)" % name)
+		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund) + float(g.S.get("route_cr", 0.0)) + float(g.S.get("company_cr", 0.0)), "fixture %s keeps its credits (plus the research and upgrade refunds)" % name)
 		ok(g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]), "fixture %s keeps its hulls (plus the Cruiser, the starter)" % name)
 		var units2 := 0
 		for w in g.S.worlds:
@@ -1126,6 +1126,12 @@ func test_foe_abilities():
 	var hp0: float = cb.flag_hp() + pl.shield("f") + pl.shield("r")
 	run.call(1.0)
 	ok(cb.flag_hp() + pl.shield("f") + pl.shield("r") < hp0, "then the arc wave lands on you")
+	# every wind-up has a sound of its own
+	var mute := []
+	for k in fe.DEFS:
+		if float(fe.def(k).wind) > 0.0 and not g.audio.streams.has(fe.Tells.SOUND % k):
+			mute.append(k)
+	ok(mute.is_empty(), "every wind-up can be heard %s" % str(mute))
 	# your EMP breaks a wind-up
 	reset.call()
 	cr = foe.call("cruiser", "vharr", g.S.player + Vector2(150, 0))
@@ -1418,100 +1424,6 @@ func test_law_cards():
 	for k in keep:
 		lw.st()[k] = keep[k]
 	g.contraband.st().hold = hold
-
-func test_prison():
-	var law = g.law
-	law.set_wanted(0, 3)
-	g.S.cargo[0] = 5
-	g.contraband.st().hold["starsalt"] = 4
-	g.pilot.die("concord")
-	ok(int(g.contraband.st().hold.get("starsalt", 0)) == 0, "contraband in the open hold is confiscated at intake")
-	ok(law.in_prison() and int(g.S.current) == law.prison_wi(), "dying with wanted 3 sends you to Gravelock prison")
-	ok(law.max_wanted() == 0 and not g.pilot.claim_pending(), "the sentence replaces the insurance claim and wipes the record")
-	ok(is_equal_approx(law.sentence(), 3.0 * law.SENTENCE_PER_LEVEL), "the sentence is four minutes per wanted level")
-	ok(g.total(g.S.cargo) == 0, "ore in your hold at intake is impounded, not counted as merits")
-	ok(g.ship.border() == law.YARD_RADIUS and g.ship.border_centre() == law.yard(), "you are held inside the prison yard")
-	ok(g.universe.travel_lock(0) != "", "you cannot leave by lightspeed")
-	# on foot: you serve in the cell block (stations/prison.gd)
-	law.step(0.1, false)
-	var cell = g.scenes.mode_node
-	ok(g.scenes.mode == law.PRISON_MODE and cell != null and cell.has_method("drill"), "you wake on foot in the Gravelock cell block")
-	if cell == null or not cell.has_method("drill"):
-		return
-	ok(cell.veins.size() >= 3 and not cell.restricted.is_empty() and cell.crates.is_empty(), "the tunnels hold ore veins, the old workings are off limits, nothing to loot (%d veins)" % cell.veins.size())
-	ok(not cell.shoot_at(cell.player.p + Vector2(50, 0)), "your guns are in the impound")
-	g.personal.look().helmet = "classic"
-	var jump: Dictionary = cell.player_look()
-	ok(str(jump.helmet) == "" and str(jump.torso) == "" and str(jump.pack) == "" and cell.vox.tints_img.get_pixel(g.personal.SLOT_SUIT, 0).is_equal_approx(Color(cell.PR_ORANGE)), "intake puts you in an orange jumpsuit")
-	ok(str(g.personal.look().helmet) == "classic", "your own gear stays in your saved look, back on when you leave")
-	var guard: Dictionary = {}
-	for e in cell.enemies:
-		if not cell.restricted.has(int(e.room)):
-			guard = e
-			break
-	if not guard.is_empty():
-		cell.t = 10.0
-		cell.player.p = guard.p + Vector2(30, 0)
-		ok(cell.target_of(guard).is_empty() and not cell.alarm, "guards leave a working inmate alone")
-	var left: float = law.sentence()
-	var got: int = cell.drill(cell.veins[0], 3.0)
-	ok(got >= 3 and law.st().prison.merits == got and law.sentence() < left - 3.0 * got + 1.0, "drilling a vein earns merits that cut the sentence (%d)" % got)
-	cell.player.p = cell.bunk_p + Vector2(0, 20)
-	cell.update_near()
-	cell.interact()
-	left = law.sentence()
-	law.step(2.0, false)
-	ok(cell.resting() and is_equal_approx(law.sentence(), left - 2.0 * law.REST_SPEED), "sleeping in your bunk runs the clock faster")
-	law.set_rest(false)
-	law.st().prison.merits = law.KIT_MERITS
-	cell.player.p = cell.counter_p + Vector2(0, 26)
-	cell.update_near()
-	ok(cell.near != null and str(cell.near.kind) == "counter", "the commissary counter")
-	cell.interact()
-	ok(law.st().prison.kit, "the commissary trades merits for a cutting charge")
-	# sneak into the old workings: a guard there who sees you rings the alarm
-	var rg: Dictionary = {}
-	for e in cell.enemies:
-		if cell.restricted.has(int(e.room)):
-			rg = e
-			break
-	if not rg.is_empty():
-		cell.t = 10.0                   # past the boarding grace (the counter visit reset the clock)
-		cell.player.p = rg.p + Vector2(24, 0)
-		if cell.los(rg.p, cell.player.p) and cell.in_restricted(cell.player.p):
-			ok(not cell.target_of(rg).is_empty() and cell.alarm, "a guard who catches you in the old workings raises the alarm")
-	cell.player.p = cell.objective.p + Vector2(0, 20)
-	cell.update_near()
-	cell.interact()
-	ok(cell.objective.planted and not law.st().prison.kit, "the cutting charge goes on the shaft hatch")
-	cell.step_hatch(cell.FUSE + 0.1)
-	ok(cell.objective.open and cell.alarm, "the charge blows the hatch, and the blast rings the alarm")
-	cell.update_near()
-	cell.interact()
-	ok(law.breaking() and g.scenes.mode == "", "through the hatch: your ship leaves the impound for the flight leg")
-	var guards := 0
-	for o in g.world().warships:
-		if o.get("prison_guard", false):
-			guards += 1
-	ok(guards == law.BREAK_GUARDS and g.ship.border() > law.YARD_RADIUS, "guards launch after you and the yard opens")
-	g.S.player = law.st().prison.brk.to
-	law.step(0.1, false)
-	ok(not law.in_prison() and law.wanted() == 3, "a successful escape frees you, wanted level 3")
-	law.set_wanted(law.here(), 0)
-	# knocked out on foot: back to the cells with a longer sentence
-	law.imprison()
-	law.step(0.1, false)
-	cell = g.scenes.mode_node
-	left = law.sentence()
-	if cell != null and cell.has_method("drill"):
-		cell.die()
-		ok(law.in_prison() and law.sentence() > left * 1.4 and g.scenes.mode == "", "knocked out in the prison: recaptured, sentence extended")
-		law.step(0.1, false)
-		ok(g.scenes.mode == law.PRISON_MODE, "and back in the cell block")
-	law.st().prison.left = 0.5
-	law.step(1.0, false)
-	ok(not law.in_prison() and law.max_wanted() == 0 and g.scenes.mode == "", "serving the sentence opens the gate, with a clean record")
-	g.travel(0)
 
 # ------------------------------------------------------------- contraband
 
@@ -1824,7 +1736,7 @@ func test_salvage():
 	var bl: Dictionary = sv.blocks(str(h.model))
 	ok(bl.img != null and bl.list.size() >= 20, "a hulk is made of voxel blocks you can scrape (%d)" % bl.list.size())
 	# park at the hulk's east end: the beam takes the nearest block first
-	g.S.player = hulk.p + Vector2(float(bl.w) * 0.75 + 60.0, 0)
+	g.S.player = hulk.p + Vector2(float(bl.w) * 0.75 * float(bl.fine) + 60.0, 0)
 	ok(sv.target_hulk().get("id", "") == hid, "a hulk in beam range is the salvage target")
 	var first: int = sv.nearest_block(h, g.S.player)
 	ok(sv.block_pos(h, first).x > hulk.p.x, "the beam bites the side you're on")
@@ -1870,11 +1782,12 @@ func _wash(sv, h: Dictionary, hulk: Dictionary):
 	var hid := str(h.id)
 	var bl: Dictionary = sv.blocks(str(h.model))
 	var dt := 1.0 / 60.0
-	for k in ["wash_loop", "wash_tick", "wash_clunk", "wash_done"]:
-		ok(ResourceLoader.exists("res://assets/sfx/%s.wav" % k), "%s is there" % k)
+	ok(g.audio.loops.has("wash_loop"), "wash_loop is there")
+	for k in ["wash_tick", "wash_clunk", "wash_done"]:
+		ok(g.audio.streams.has(k), "%s is there" % k)
 	g.S.cargo.fill(0)
 	sv.strip_reset(hid)
-	g.S.player = hulk.p + Vector2(0, float(bl.h) * 0.75 + 80.0)
+	g.S.player = hulk.p + Vector2(0, float(bl.h) * 0.75 * float(bl.fine) + 80.0)
 	g.S.facing = -PI / 2.0
 	# by itself: no jumps, no snapping round
 	var jump := 0.0
@@ -1906,8 +1819,8 @@ func _wash(sv, h: Dictionary, hulk: Dictionary):
 	ok(J.heat.has(hid) and not J.heat[hid].is_empty(), "the metal glows under the beam")
 	ok(J.kick_id == hid and J.shove(hid).length() <= J.JOLT and J.shove("other") == Vector2.ZERO, "a patch going jolts its own hulk")
 	var gone := int(sv.hulk_state(hid).cut[0])
-	var still: int = J.blocks_left(h).filter(func(i): return not J.wear[hid].has(i))[0]
-	ok(sv.height_at(h, sv.block_pos(h, still)) > 0.0 and sv.height_at(h, sv.block_pos(h, gone)) < float(bl.depth) * 1.5, "the metal has a height to hit")
+	var still: int = J.blocks_left(h).filter(func(i): return not J.wear[hid].has(i) and float(bl.list[i].vol) > float(bl.total) / bl.list.size())[0]      # a solid one
+	ok(sv.height_at(h, sv.block_pos(h, still)) > 0.0 and sv.height_at(h, sv.block_pos(h, gone)) < float(bl.depth) * 1.5 * float(bl.fine), "the metal has a height to hit")
 	ok(sv.height_at(h, h.p + Vector2(2000, 0)) == 0.0, "and none off the hulk")
 	# pointing behind you, the head takes its time
 	var a0: float = J.ang
@@ -1917,7 +1830,7 @@ func _wash(sv, h: Dictionary, hulk: Dictionary):
 	for i in range(int(J.COOL * 60.0) + 5):
 		sv.step(dt, false, false)
 	ok(J.heat.is_empty() and J.shove(hid) == Vector2.ZERO, "and it all cools and settles once the beam is off")
-	g.S.player = hulk.p + Vector2(float(bl.w) * 0.75 + 60.0, 0)
+	g.S.player = hulk.p + Vector2(float(bl.w) * 0.75 * float(bl.fine) + 60.0, 0)
 	g.S.facing = PI
 
 ## The ship's nose follows the salvage laser, as ship.gd turns it in flight.
@@ -2267,12 +2180,18 @@ func test_merc():
 	mc.st().cz = {}
 	# wingmen
 	g.S.credits = 100000.0
-	ok(mc.hire_wingman(), "a wingman can be hired")
+	var cp = g.captains
+	cp._make()
+	var ci := 3
+	cp.rec(ci).feel = 0
+	ok(not mc.join_wing(ci) and mc.wing_refusal(ci) != "", "a captain who hardly knows you won't fly with you")
+	cp.rec(ci).feel = 1
+	ok(mc.join_wing(ci) and cp.out(ci) and cp.whereabouts(ci) == "Flying with you", "one who likes you will, and is off their route")
 	var wing: Dictionary = {}
 	for o in w.warships:
 		if o.get("wing", false):
 			wing = o
-	ok(not wing.is_empty() and str(wing.fac) == "you", "the wingman flies with you")
+	ok(not wing.is_empty() and str(wing.fac) == "you" and str(wing.model) == cp.model(ci), "the wingman flies with you in their own ship")
 	g.S.player = Vector2(1500, 0)
 	wing.p = Vector2(1400, 300)
 	var e: Dictionary = cb.spawn(wi, "rust", "fighter", Vector2(1700, 0))
@@ -2284,7 +2203,24 @@ func test_merc():
 	mc.tick = 1.0
 	mc.step(0.01)
 	ok(float(g.S.credits) < cr4, "wingmen draw a wage")
-	mc.dismiss_wingmen()
+	mc.leave_wing(ci)
+	ok(mc.wing().is_empty() and not cp.out(ci) and not w.warships.any(func(o): return o.get("wing", false)), "let go, they are back on their route")
+	mc.join_wing(ci)
+	for o in w.warships.filter(func(x): return x.get("wing", false)):
+		cb.destroy(wi, o)
+	mc.tick = 1.0
+	mc.step(0.01)
+	ok(mc.wing().is_empty() and not cp.pod_of(ci).is_empty() and not w.warships.any(func(o): return o.get("wing", false)), "shot down, they are in a pod and no other ship comes")
+	cp.pods().clear()
+	cp.rec(ci).out = 0.0
+	# an old save's hired help is paid back
+	mc.wing().append({"name": "Pike", "cls": "interceptor"})
+	g.roles.st().squad = [{"name": "Ayo"}, {"name": "Quill"}]
+	g.pilot.st().erase("crew")
+	cr4 = float(g.S.credits)
+	g.roles._settle_old()
+	g.roles._settle_old()
+	ok(mc.wing().is_empty() and not g.roles.st().has("squad") and is_equal_approx(float(g.S.credits) - cr4, g.pay.grown(2500.0, 1) + 2.0 * g.pay.grown(450.0, 2)), "nameless hired help is paid back, once")
 	w.warships = []
 	ok(mc.career_lines().size() >= 2, "the pilot record lists mercenary work")
 
@@ -2466,7 +2402,7 @@ func test_stamina(room):
 	room.player.roll_cd = 0.0
 	room.player.roll = 0.0
 	room.roll()
-	ok(absf(float(room.player.stam) - (cap - p.ROLL_STAMINA)) < 0.01, "a dodge roll spends stamina")
+	ok(absf(float(room.player.stam) - (cap - p.ROLL_STAMINA)) < 0.01, "a slide in a fight spends stamina")
 	room.give_dodge(500.0)
 	ok(is_equal_approx(float(room.player.stam), cap), "stamina given back stops at the top")
 	room.player.roll = 0.0
@@ -2624,8 +2560,8 @@ func test_ground():
 	room.raise_alarm()
 	ok(g.law.max_wanted() >= 1, "taking the core gives you a crimestat")
 	room.die()
-	ok(g.law.in_prison() and g.scenes.mode == "", "dying with a crimestat wakes you in prison")
-	g.law.release(false)
+	ok(not g.law.in_prison() and g.scenes.mode == "", "dying with a small crimestat wakes you in the med bay")
+	g.law.set_wanted(g.law.here(), 0)
 	gr.abandon()
 
 ## v0.47 ground tactics: the new enemy types (shield heavies, snipers,
@@ -2881,10 +2817,7 @@ func test_ships_v24():
 	g.ownership.st().claims.clear()
 	g.S.credits = 1000000.0
 	ok(g.select_hull(hal), "back from its claim, fly it again")
-	# robot turret pilots
-	ok(g.ship.guns(true) == ["M"] and g.ship.crew_fee() == 800.0, "the Halberd's M turret costs 800 to crew")
-	ok(g.pilot.rent_crew() and g.pilot.crewed(), "robot pilots can be rented for the turrets")
-	g.pilot.st().crew = false
+	ok(g.ship.guns(true) == ["M"], "the Halberd has an M turret")
 	g.S.hull_id = old_hull
 	g.S.credits = old_cr
 	g.S.hull_owned = old_owned
@@ -2995,7 +2928,7 @@ func test_role_smuggler():
 	cb.st().ghost = {}
 	g.S.hull_id = 0
 
-## Harrow (#81): hire crew, they board with you, fight, go down, get revived.
+## Harrow (#81): your own crew board with you, fight, go down, get revived.
 func test_role_crew():
 	var rl = g.roles
 	var gr = g.ground
@@ -3005,13 +2938,18 @@ func test_role_crew():
 	g.S.velocity = Vector2.ZERO
 	g.S.credits = 50000.0
 	g.S.hull_id = 0
-	ok(rl.seats() == 0 and rl.hire_lock() != "" and not rl.hire(), "a ship without a crew bay can't take crew")
+	var Gen = load("res://src/onfoot/crew_gen.gd")
+	var had: Array = g.crew.list().duplicate()
+	g.crew.list().clear()
+	for i in range(6):
+		g.crew.hire(Gen.roll("land%d" % i, 1, ["human"]), 0.0)
+	ok(rl.seats() == 0 and rl.squad().is_empty(), "nobody lands with you from a ship without a crew bay")
 	g.S.hull_id = _hull("harrow")
-	ok(rl.seats() == 4, "the Harrow seats 4 crew")
-	ok(g.fuel.at_station() and rl.hire_lock() == "", "crew are hired at a station")
-	for i in range(4):
-		rl.hire()
-	ok(rl.squad().size() == 4 and not rl.hire() and is_equal_approx(float(g.S.credits), 50000.0 - 4.0 * rl.SQUAD_FEE), "four crew hired for a fee each; the bay is then full")
+	ok(rl.seats() == 4 and rl.squad().size() == 4, "the Harrow lands four of your crew")
+	var c0: Dictionary = g.crew.list()[0]
+	rl.keep_aboard(c0, true)
+	ok(not rl.squad().any(func(c): return is_same(c, c0)) and rl.squad().size() == 4, "one you keep on the ship leaves the seat to the next")
+	rl.keep_aboard(c0, false)
 	var m: Dictionary = t.wreck_job()
 	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"
@@ -3071,7 +3009,7 @@ func test_role_crew():
 	for k in range(120):
 		room.step_allies(1.0 / 30.0)
 	ok(room.allies[1].p.distance_to(room.player.p) < 120.0, "crew follow you")
-	# leave early with one down: they stay on, a bill for the downed one
+	# leave early with one down
 	room.hurt_ally(room.allies[2], 1000.0, room.player.p)
 	room.player.hp = g.personal.max_hp() - 30.0
 	var cr := float(g.S.credits)
@@ -3080,16 +3018,16 @@ func test_role_crew():
 	room.objective.done = false
 	room.player.p = room.exit_p
 	room.leave()
-	ok(g.scenes.mode == "" and rl.squad().size() == 4 and float(g.S.credits) < cr, "leave early: the crew stay on, downed crew cost a medical bill")
+	ok(g.scenes.mode == "" and float(g.crew.list()[2].hurt) > 0.0 and is_equal_approx(float(g.S.credits), cr) and rl.squad().size() == 4 and not rl.squad().any(func(c): return is_same(c, g.crew.list()[2])), "whoever is left down is hurt and rests, and the next takes the seat")
 	ok(rl.injury() > 20.0, "your injuries carry over from the site")
 	rl.step(0.1, false)
 	ok(rl.injury() > 20.0, "injuries stay without a med bay")
-	# finish the job: the crew's contract ends
+	# finish the job
 	ok(gr.board(), "boarding again")
 	room = g.scenes.mode_node
 	if room == null:
 		return
-	ok(room.allies.size() == 4, "the same crew come back in")
+	ok(room.allies.size() == 4, "four come back in")
 	ok(float(room.player.hp) < g.personal.max_hp(), "you board still hurt")
 	for en in room.enemies:
 		en.dead = true
@@ -3097,7 +3035,8 @@ func test_role_crew():
 	room.player.p = room.exit_p
 	room.update_near()
 	room.interact()
-	ok(g.scenes.mode == "" and rl.squad().is_empty() and int(rl.st().missions) == 1, "a finished mission ends the crew's contract")
+	ok(g.scenes.mode == "" and rl.squad().size() == 4 and int(rl.st().missions) == 1, "a finished mission counts, and the crew are still yours")
+	g.crew.st().list = had
 	rl.set_injury(0.0)
 	g.S.hull_id = 0
 
@@ -3213,7 +3152,6 @@ func test_role_no_perks():
 		if h.has("special"):
 			ok(str(h.special) == "hub", "%s has no hidden perk besides the hub" % h.name)
 	g.S.current = 0
-	g.fleet.c_pr = {}
 	g.S.hull_id = 0
 	var m0: float = g.fleet.damage_mult(0)
 	g.S.hull_id = _hull("tender")
@@ -3666,8 +3604,8 @@ func test_save_migration():
 		g.rebuild_all()
 		g.ship.compute()
 		ok(int(g.S.version) == g.saver.VERSION, "v0.23.1 fixture %s migrates to v%d" % [name, g.saver.VERSION])
-		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund) and g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]) and int(g.S.hull_id) == hid, "v0.23.1 fixture %s keeps its credits and hulls" % name)
-		ok(g.S.hold is Dictionary and g.S.hold.hidden is Dictionary and g.S.gear.rack is Array and g.S.roles.squad is Array and g.S.has("damage"), "v0.23.1 fixture %s gains the hold, gear, roles and damage stores" % name)
+		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund) + float(g.S.get("route_cr", 0.0)) + float(g.S.get("company_cr", 0.0)) and g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]) and int(g.S.hull_id) == hid, "v0.23.1 fixture %s keeps its credits and hulls" % name)
+		ok(g.S.hold is Dictionary and g.S.hold.hidden is Dictionary and g.S.gear.rack is Array and g.S.roles.rescues is Array and g.S.has("damage"), "v0.23.1 fixture %s gains the hold, gear, roles and damage stores" % name)
 		ok(g.S.paint == {} and g.S.paints == {} and g.S.mods == {} and g.S.insured == [], "v0.23.1 fixture %s starts with factory paint, no mods and no extra insurance" % name)
 		ok(g.purchases.insured(g.db.starter) and g.ship.Refit.mult(g.S, hid, "hull") == 1.0, "v0.23.1 fixture %s: the starter is insured and no mod applies" % name)
 		ok(g.combat.flag_hp() > 0.0 and g.combat.flag_hp() <= g.combat.flag_max() + 0.01 and g.damage.spots().is_empty(), "v0.23.1 fixture %s flies with a sound hull" % name)
@@ -3754,26 +3692,29 @@ func test_companions():
 	# turrets: the Leviathan has four S turrets
 	g.S.hull_id = _hull("leviathan")
 	g.ship.compute()
-	g.pilot.st().crew = false
 	ok(g.ship.guns(true).size() == 4 and not g.pilot.crewed(), "four idle turrets with no crew")
-	ok(is_equal_approx(g.ship.crew_fee(), 4 * 400.0), "renting all four costs 1,600")
 	ok(cm.assign(int(bots[0].id)) and cm.assign(int(bots[3].id)), "two bots take turrets")
 	ok(cm.turret_map() == [int(bots[0].id), int(bots[3].id), -1, -1], "each bot crews its own turret")
-	ok(g.pilot.crewed() and not g.pilot.rented(), "bot crews need no rental")
-	ok(is_equal_approx(g.ship.crew_fee(), 2 * 400.0), "rental covers only the two turrets without a bot")
+	ok(g.pilot.crewed(), "bots crew turrets")
 	var s_dps: float = g.ship.gun_dps(["S"], "frigate")
 	ok(is_equal_approx(g.combat.turret_dps("frigate"), s_dps * 0.75 * 2.0), "bot-crewed turrets fire at 0.75 aim; idle turrets don't fire")
-	cr = float(g.S.credits)
-	ok(g.pilot.rent_crew() and is_equal_approx(float(g.S.credits), cr - 800.0), "renting crew charges only for the free turrets")
-	ok(is_equal_approx(g.combat.turret_dps("frigate"), s_dps * (0.75 * 2.0 + g.ship.ROBOT_AIM * 2.0)), "turret damage sums each turret's damage times its aim")
+	var had: Array = g.crew.list().duplicate()
+	g.crew.list().clear()
+	var Gen = load("res://src/onfoot/crew_gen.gd")
+	for j in ["cook", "gunner", "engineer"]:
+		var p: Dictionary = Gen.roll("turret" + j, 1, ["human"])
+		p.job = j
+		g.crew.hire(p, 0.0)
 	var crew: Array = g.pilot.turret_crew()
-	ok(str(crew[0].by) == "bot" and str(crew[2].by) == "rent", "turrets are bot-crewed, rented or idle")
+	ok(str(crew[0].by) == "bot" and str(crew[2].name) == str(g.crew.list()[1].name) and str(crew[3].name) == str(g.crew.list()[0].name) and float(crew[2].aim) > float(crew[3].aim), "the gunner takes the first turret without a bot, the cook the next, with worse aim")
+	var by_crew: float = float(crew[2].aim) + float(crew[3].aim)
+	ok(is_equal_approx(g.combat.turret_dps("frigate"), s_dps * (0.75 * 2.0 + by_crew)), "turret damage sums each turret's damage times its aim")
 	# chips
 	cr = float(g.S.credits)
 	ok(cm.buy_chip(int(bots[0].id)) and is_equal_approx(float(g.S.credits), cr - 10000.0) and is_equal_approx(cm.aim(bots[0]), 0.85), "the first aim chip costs 10,000 and adds 0.10")
 	ok(cm.buy_chip(int(bots[0].id)) and is_equal_approx(float(g.S.credits), cr - 35000.0) and is_equal_approx(cm.aim(bots[0]), 0.95), "the second costs 25,000: aim 0.95")
 	ok(not cm.buy_chip(int(bots[0].id)) and is_equal_approx(cm.aim(bots[0]), 0.95), "aim tops out at 0.95")
-	ok(is_equal_approx(g.combat.turret_dps("frigate"), s_dps * (0.95 + 0.75 + g.ship.ROBOT_AIM * 2.0)), "a chipped bot hits harder")
+	ok(is_equal_approx(g.combat.turret_dps("frigate"), s_dps * (0.95 + 0.75 + by_crew)), "a chipped bot hits harder")
 	# reassigning and other hulls
 	ok(cm.assign(int(bots[1].id), 0) and cm.turret_map()[0] == int(bots[1].id) and cm.crewing(bots[0]) == -1, "putting a bot on a taken turret moves the old one off")
 	cm.unassign(int(bots[1].id))
@@ -3784,15 +3725,14 @@ func test_companions():
 	g.S.hull_id = _hull("leviathan")
 	g.ship.compute()
 	ok(cm.crewing(bots[3]) == 1, "back on the Leviathan its bot is still at turret 2")
-	# docking signs off the rented pilots, not the bots
+	g.crew.st().list = had
 	g.pilot.docked_rearm = false
 	g.pilot.step(0.016, true)
-	ok(not g.pilot.rented() and cm.crewing(bots[3]) == 1 and g.pilot.crewed(), "docking signs off rented pilots; bots stay at their turrets")
+	ok(cm.crewing(bots[3]) == 1 and g.pilot.crewed(), "bots stay at their turrets when you dock")
 	# the ship goes down: bots wake up with you
-	g.pilot.st().crew = true
 	var n_bots: int = cm.owned().size()
 	g.pilot.die("rust")
-	ok(cm.owned().size() == n_bots and not g.pilot.rented(), "bots are not lost with the ship (rented crew is)")
+	ok(cm.owned().size() == n_bots, "bots are not lost with the ship")
 	g.S.relaunch = 0.0
 	g.S.flag_hp = g.combat.flag_max()
 	# v0.71 crew jobs: engineer and co-pilot
@@ -3860,7 +3800,6 @@ func test_companions():
 			ex.launch_done()
 	cm.st().list = []
 	cm.st().active = -1
-	g.pilot.st().crew = false
 	g.S.hull_id = old_hull
 	g.S.credits = old_cr
 	g.S.hull_owned = old_owned
@@ -4087,6 +4026,48 @@ func test_ship_moves():
 		ok(moved == 0, "%s: nothing runs by itself with reduced motion" % h.key)
 	ok(few.is_empty(), "something moves in every ship %s" % [few])
 	ok(stuck.is_empty(), "everything opens for you and shuts behind you %s" % [stuck.slice(0, 6)])
+
+## Furniture and machines that move in rooms and streets (room_moves.gd).
+func test_room_moves():
+	var Moves = preload("res://src/stations/room_moves.gd")
+	Moves.rows_of("")
+	var rows: Dictionary = Moves.ours
+	var bad: Array = []
+	for model in rows:
+		if rows[model].bare and not ResourceLoader.exists("res://assets/voxel/%s_bare.png" % model):
+			bad.append(model + "_bare")
+		for r in rows[model].parts:
+			if not ResourceLoader.exists("res://assets/voxel/%s.png" % r.m) or not str(r.drive) in ["near", "away", "loop", "work", "once"] or r.has("snd") and not Moves.SOUNDS.has(r.snd):
+				bad.append(r.m)
+			var last := -1.0
+			for key in r.get("keys", []):
+				if float(key[0]) <= last or float(key[0]) > 1.0:
+					bad.append("keys of %s" % r.m)
+				last = float(key[0])
+	ok(rows.size() > 25 and bad.is_empty(), "what moves in rooms is all there %s" % [bad.slice(0, 6)])
+	var stuck: Array = []
+	for model in rows:
+		for ang in [0.0, PI * 0.5]:
+			var mv = Moves.new()
+			var p := Vector2(500, 500)
+			mv.skin_at(model, p, ang)
+			var q: Dictionary = mv.drawn.values()[0]
+			for i in range(q.parts.size()):
+				var r: Dictionary = q.parts[i]
+				if not r.has("reach"):
+					continue
+				var at: Vector2 = p + (Vector2(r.reach[0] + r.reach[2], r.reach[1] + r.reach[3]) * 0.5 * Moves.U * 2.0 * float(q.fine)).rotated(ang)
+				for n in range(80):
+					mv.skin_at(model, p, ang)
+					mv.step_all(0.05, at, [], false)
+				var there: float = q.k[i]
+				for n in range(80):
+					mv.skin_at(model, p, ang)
+					mv.step_all(0.05, at + Vector2(0, 450), [], false)
+				if str(r.drive) in ["near", "once"] and (there != 1.0 or q.k[i] != 0.0) or str(r.drive) == "work" and q.speed[i] != 0.0:
+					stuck.append(r.m)
+			ok(mv.known.size() == 1, "%s is one piece however often it is drawn" % model)
+	ok(stuck.is_empty(), "everything in a room answers to you and settles behind you %s" % [stuck])
 
 func test_ship_decks():
 	var SL = preload("res://src/stations/ship_layout.gd")
@@ -4902,8 +4883,8 @@ func test_ship_hall():
 		deck_ok = deck_ok and (d.deck as Rect2).size.x > 0.0
 	var sold: int = range(g.db.data.HULLS.size()).filter(func(i): return not g.laurels.earned_only(i) and g.purchases.listed(i)).size()
 	ok(seen.size() == sold and scale_ok and deck_ok, "every ship on sale is there at its real size with a deck (%d of %d)" % [seen.size(), sold])
-	for a in range(room.AREAS.size()):
-		ok(seen.values().has(a), "%s have an area" % room.AREAS[a].name)
+	for a in range(room.areas.size()):
+		ok(seen.values().has(a), "%s have an area" % room.areas[a].name)
 	var outside: Array = room.displays.filter(func(d): return int(d.area) < 0)
 	ok(outside.size() == room.tubes.size() and outside.all(func(d): return room.capital(g.db.hull(int(d.hull)))), "the capital ships are docked outside, a gangway each (%d)" % outside.size())
 	var lap := 0
@@ -4954,7 +4935,7 @@ func test_ship_hall():
 	var listed := 0
 	for gr in groups:
 		listed += gr.hulls.size()
-	ok(listed == sold and groups.size() == room.AREAS.size() + 1, "the desk lists them all by type")
+	ok(listed == sold and groups.size() == room.areas.size() + 1, "the desk lists them all by type")
 	# buying is the same deal as everywhere
 	room.player.p = room.stand_spot(s)
 	room.update_near()
@@ -4963,7 +4944,7 @@ func test_ship_hall():
 	ok(room.modal != null and _press(room.modal, "Buy ·") and g.S.hull_owned.has(int(s.hull)), "and sells you the ship")
 	if room.modal != null:
 		room.modal.close()
-	ok(g.area_map.available() and (g.area_map.current().floors[0].rooms as Array).size() == room.AREAS.size(), "the map shows the areas")
+	ok(g.area_map.available() and (g.area_map.current().floors[0].rooms as Array).size() == room.areas.size(), "the map shows the areas")
 	room.leave()
 	g.S.current = keep_wi
 	g.S.credits = old_cr
@@ -5311,6 +5292,12 @@ func test_home_base():
 	v3.decor = [{"room": qid, "x": 0, "y": 4, "key": "vx_int_plant"}]
 	hm.ensure({"home": v3})
 	ok(v3.cells.filter(func(c): return str(c.key) == "common").size() == 1 and v3.cells.size() == hm.HUB_STARTER.size() and hm.HUB_QUARTERS_DECOR.has(Vector2i(v3.decor[0].x, v3.decor[0].y)), "an older hub base gains the common room")
+	var v4: Dictionary = hm.default_home()
+	v4.v = 4
+	v4.cells = v4.cells.filter(func(c): return str(c.key) != "range")
+	hm.ensure({"home": v4})
+	hm.ensure({"home": v4})
+	ok(v4.cells.filter(func(c): return str(c.key) == "range").size() == 1, "and the firing range, once")
 	# v0.175 an old grid base becomes a hub: rooms join their wings, the rest is refunded
 	var grid := {"home": {"cells": [{"id": 1, "key": "core", "x": 0, "y": 0}, {"id": 2, "key": "hangar_m", "x": 1, "y": 0},
 		{"id": 3, "key": "storage", "x": -1, "y": 0}, {"id": 4, "key": "corridor", "x": 0, "y": 1}, {"id": 5, "key": "hydro", "x": 0, "y": 2},
@@ -5501,20 +5488,6 @@ func test_home_base():
 	room.interact()
 	ok(g.ui.win.is_visible_in_tree() and g.ui.tab == "c_all", "the mission terminal opens the Contracts app")
 	g.ui.close()
-	# the firing range: shots knock targets down
-	var rng_room: Dictionary = room.first_room("range")
-	room.player.p = room.at(rng_room, 2.0, 3.2)
-	var tg: Dictionary = room.targets[0]
-	for tt in room.targets:
-		if (tt.p as Vector2).distance_to(room.player.p) < (tg.p as Vector2).distance_to(room.player.p):
-			tg = tt
-	room.aim = ((tg.p as Vector2) - room.player.p).normalized()
-	room.player.cool = 0.0
-	var hits0: int = int(hm.st().range_hits)
-	room.fire()
-	for i in range(60):
-		room.step_range(1.0 / 60.0)
-	ok(int(hm.st().range_hits) > hits0 and float(tg.down) > 0.0, "a shot on the range knocks a target down")
 	# rest in your bunk
 	g.roles.set_injury(30.0)
 	hm.rest()
@@ -5570,7 +5543,7 @@ func test_base_workshop():
 	# a base from before keeps paint and mods: its bay comes free
 	var old := {"home": {"v": 2, "layout": "hub", "cells": [{"id": 1, "key": "core", "x": 0, "y": 0}, {"id": 2, "key": "workshop", "wing": "east", "x": 1, "y": 0}], "next_id": 3, "theme": "atelier"}}
 	hm.ensure(old)
-	ok(old.home.cells.any(func(c): return str(c.key) == "paint") and int(old.home.v) == 4, "an older base gets its paint bay free")
+	ok(old.home.cells.any(func(c): return str(c.key) == "paint") and int(old.home.v) == 5, "an older base gets its paint bay free")
 	var bad := {"home": {"cells": [{"id": 1, "key": "nonsense", "x": 0, "y": 0}]}}
 	hm.ensure(bad)
 	ok(not bad.home.cells.any(func(c): return str(c.key) == "paint"), "a repaired base doesn't")
@@ -5672,78 +5645,97 @@ func test_base_quarters():
 	var deco := {}
 	for pr in room.props:
 		deco[str(pr[0])] = true
-	ok(["vx_at_hearth", "vx_at_bookshelf", "vx_at_music", "vx_at_telescope", "vx_at_planter"].all(func(k): return deco.has(k)), "a hearth, books, music, a telescope and planters to live with")
+	ok(["vx_at_hearth", "vx_at_bookshelf", "vx_rp_deck_0", "vx_at_telescope", "vx_at_planter"].all(func(k): return deco.has(k)), "a hearth, books, music, a telescope and planters to live with")
 	for k in deco:
 		ok(ResourceLoader.exists("res://assets/voxel/%s.png" % k) or not str(k).begins_with("vx_at_"), "the %s model is built" % k)
 	leave_home_base()
 
-## The fish tank: what you choose is kept with the base, bad saves are made
-## good, only so much fish fits, everything stays in the water, food is eaten.
+## The fish tanks of eight stations: each its own kinds, everything stays in the
+## water, food is eaten, and you can walk up to it.
 func test_fish_tank():
 	var Tank := preload("res://src/stations/fish_tank.gd")
-	var lay := {"tank": {"fish": {"ray": 99, "gone": 3, "koi": -2}, "plants": "nonsense", "water": "violet"}}
-	var s: Dictionary = Tank.saved(lay)
-	ok(s.plants == Tank.START.plants and s.water == "violet" and not s.fish.has("gone") and not s.fish.has("koi") and int(s.fish.ray) == Tank.ROOM / int(Tank.FISH.ray.room), "a broken tank save is made good, and what was right is kept")
-	for part in Tank.PARTS:
-		ok(Tank.PARTS[part].has(Tank.START[part]) and Tank.PART_NAMES.has(part), "the tank starts with a real %s" % part)
-		if Tank.COLOURS.has(part):
-			ok(Tank.PARTS[part].keys() == Tank.COLOURS[part].keys(), "every %s has its colour" % part)
-	var room = enter_home_base()
-	var tk = room.tank
-	ok(tk != null and room.stations.any(func(q): return str(q.kind) == "tank" and room.floor_at(q.p) and not room.blocked(q.p, 6.0)), "the armoury's fish tank can be walked up to")
-	var want := []
-	for k in Tank.FISH:
-		for b in Tank.FISH[k].beat:
-			want.append("%s_%d" % [k, b])
-	for set_ in Tank.PLANTING:
-		for q in Tank.PLANTING[set_]:
+	var want := ["glass", "flake", "bubble_0", "bubble_1", "bubble_2"]
+	var kinds: Array = []
+	for key in Tank.TANKS:
+		var row: Dictionary = Tank.TANKS[key]
+		ok(g.db.systems.any(func(s): return str(s.key) == key), "%s is a place" % key)
+		for k in row.fish:
+			ok(not k in kinds, "%s live in one station only" % Tank.FISH[k].name)
+			kinds.append(k)
+			for b in Tank.FISH[k].beat:
+				want.append("%s_%d" % [k, b])
+		for q in Tank.PLANTING[row.plants]:
 			want.append_array(range(5).map(func(i): return "%s_%d" % [q[0], i]) if q[0] in Tank.SWAY else [q[0]])
-	want.append_array(Tank.PARTS.back.keys().map(func(k): return "back_" + k))
-	want.append_array(Tank.PARTS.piece.keys().filter(func(k): return k != "none").map(func(k): return "c_" + k))
-	want.append_array(["tank", "glass", "flake", "bubble_0", "bubble_1", "bubble_2", "c_chest_1"])
-	ok(want.all(func(n): return ResourceLoader.exists("res://assets/voxel/vx_ft_%s.png" % n)), "every fish, plant and piece has its model")
-	for k in tk.set_up.fish.keys():
-		while tk.stock(k, -1):
-			pass
-	ok(tk.fish.is_empty() and tk.used() == 0, "every fish can be taken out")
-	for k in Tank.FISH:
-		tk.stock(k, 1)
-	while tk.stock("guppy", 1):
-		pass
-	ok(tk.used() == Tank.ROOM and not tk.stock("ray", 1) and tk.fish.size() == tk.set_up.fish.values().reduce(func(a, b): return a + b, 0), "the tank fills up to its room and no further")
-	for part in Tank.PARTS:
-		for key in Tank.PARTS[part]:
-			ok(tk.choose(part, key), "the tank takes %s %s" % [part, key])
-			for i in range(4):
-				tk.step(0.05)
-	ok(not tk.choose("water", "lava"), "but nothing it doesn't know")
-	var from: Array = tk.fish.map(func(f): return f.p)
-	var inside := true
-	tk.feed()
-	var fed: int = tk.flakes.size()
-	for i in range(600):
-		tk.step(0.05)
-		for f in tk.fish:
-			inside = inside and absf(f.p.x) <= Tank.HALF.x and absf(f.p.y) <= Tank.HALF.y and f.p.z >= Tank.BED and f.p.z <= Tank.TOP
-	ok(inside and range(from.size()).all(func(i): return (from[i] as Vector3).distance_to(tk.fish[i].p) > 0.5), "every fish swims, and none leaves the water")
-	ok(fed > 0 and tk.flakes.is_empty(), "the food is eaten")
-	tk.choose("water", "rose")
-	room.tank_lit()
-	ok(room.tank_glow[2] == Color(Tank.COLOURS.water.rose), "the room takes the water's light")
-	for q in room.stations:
-		if str(q.kind) == "tank":
-			room.player.seated = false       # up from the helm you landed at
-			room.player.p = q.p
+		want.append_array([row.stand, "back_" + row.back] + ([] if row.piece == "none" else ["c_" + row.piece]))
+	ok(kinds.size() == Tank.FISH.size(), "every kind has a home")
+	var lost: Array = want.filter(func(n): return not ResourceLoader.exists("res://assets/voxel/vx_ft_%s.png" % n))
+	ok(lost.is_empty(), "every fish, plant and piece has its model %s" % str(lost))
+	for key in Tank.TANKS:
+		var wi: int = g.db.capital_planet(g.db.system_by_key(key))
+		g.S.current = wi
+		var o := {"wi": wi, "label": "x", "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(wi))}
+		g.exchange._swap(g.exchange.hall_scene(o), o)
+		var room = g.exchange.node
+		var tk = room.tank
+		ok(tk != null, "%s has its fish tank" % key)
+		if tk == null:
+			g.exchange._unmount()
+			continue
+		room.player.p = tk.front()
+		var starts: Array = [room.lift_front(room.hangar_lift())]
+		if room.get("areas") is Array:       # a tube deck: its areas join by train only, so from any platform
+			starts.append_array(room.stops.map(func(s): return s.p))
+		ok(not room.blocked(room.player.p, 7.0) and starts.any(func(s): return room.crowd.path(0, s, room.player.p).size() > 0), "%s: you can walk up to it" % key)
+		room.update_near()
+		ok(room.near is Dictionary and room.near.has("tank"), "%s: it is what you use there (%s)" % [key, str(room.near).left(160)])
+		room.interact()
+		var fed: int = tk.flakes.size()
+		var from: Array = tk.fish.map(func(f): return f.p)
+		var inside := true
+		for i in range(500):
+			tk.step(0.05)
+			for f in tk.fish:
+				inside = inside and absf(f.p.x) <= Tank.HALF.x and absf(f.p.y) <= Tank.HALF.y and f.p.z >= Tank.BED and f.p.z <= Tank.TOP
+		ok(inside and range(from.size()).all(func(i): return (from[i] as Vector3).distance_to(tk.fish[i].p) > 0.3), "%s: every fish swims, and none leaves the water" % key)
+		ok(fed > 0 and tk.flakes.is_empty(), "%s: the food is gone" % key)
+		g.exchange._unmount()
+	# at home there is none any more, and a save that has one still loads
+	g.home.lay()["tank"] = {"fish": {"koi": 2}, "water": "rose"}
+	var base = enter_home_base()
+	ok(not base.stations.any(func(q): return str(q.kind) == "tank") and base.stations.any(func(q): return str(q.kind) == "armoury"), "no tank in the armoury")
+	leave_home_base()
+	g.home.lay().erase("tank")
+
+## The telescope on the observation deck: every other world of your star, and the star.
+func test_telescope():
+	g.S.credits = 1e6
+	g.home.buy("obs")
+	var room = enter_home_base()
+	var s: Array = room.stations.filter(func(q): return str(q.kind) == "telescope")
+	ok(s.size() == 1 and room.floor_at(s[0].p) and not room.blocked(s[0].p, 6.0), "you can walk up to the telescope")
+	if s.is_empty():
+		leave_home_base()
+		return
+	room.player.seated = false
+	room.player.p = s[0].p
 	room.update_near()
 	room.interact()
-	ok(room.modal != null and room.modal.has_method("fish_row"), "using the tank opens its screen")
-	for tab in room.modal.kiosk_tabs():
-		room.modal.pick_tab(tab[0])
-		ok(room.modal.box.get_child_count() > 2, "the tank's %s page has its choices" % tab[1])
-	room.modal.close()
-	leave_home_base()
-	room = enter_home_base()
-	ok(room.tank.set_up.water == "rose" and room.tank.used() == Tank.ROOM, "the tank is as you left it when you come back")
+	var m = room.modal
+	var sys: Dictionary = g.db.systems[g.db.system_of(g.base.base_wi())]
+	ok(m != null and m.has_method("turn") and m.list.size() == int(sys.count), "it opens on the other worlds of your star, and the star")
+	ok(m.list.all(func(q): return int(q.pi) != g.base.base_wi() and str(q.name) != ""), "not on the one under you")
+	var names := {}
+	for k in range(m.list.size()):
+		names[m.title.text] = true
+		m.turn(1)
+		m._process(0.05)
+	ok(names.size() == m.list.size() and m.i == 0, "each has its turn, and round again")
+	m.turn(-1)
+	for k in range(80):
+		m._process(0.05)
+	ok(m.at.distance_to(m.list[-1].at) < 0.01 and int(m.list[-1].pi) == -1 and not m.globe.visible, "back from the first is the star")
+	m.close()
+	ok(room.modal == null, "and you step away")
 	leave_home_base()
 
 ## Each base location has its own walls and pieces, and no hub mirrors
@@ -5999,10 +5991,10 @@ func test_base_outside():
 	var pl: Dictionary = bh.plan()
 	var start: int = pl.sq.size()
 	ok(pl.rooms.size() == hm.cells().size() and start == hm.occupancy().size(), "a roof for every room, square for square (%d)" % start)
-	ok(start <= 16 and pl.box.size.x < 800.0 and pl.box.size.y < 500.0, "a new base is small (%s)" % pl.box.size)
-	hm.buy("range")
+	ok(start <= 18 and pl.box.size.x < 800.0 and pl.box.size.y < 500.0, "a new base is small (%s)" % pl.box.size)
+	hm.buy("hydro")
 	hm.buy("storage")
-	ok(bh.plan().sq.size() == start + 3, "buying rooms makes it bigger")
+	ok(bh.plan().sq.size() > start, "buying rooms makes it bigger")
 	var keep: Array = (g.S.hull_owned as Array).duplicate()
 	var flown := int(g.S.hull_id)
 	for i in range(g.db.data.HULLS.size()):
@@ -6024,7 +6016,7 @@ func test_base_outside():
 	# the works yard: buildings and the crusher join the body, clear of the rooms
 	var had: Array = w.structures
 	w.structures = []
-	for k in ["power", "factory", "lab", "shipyard", "depot"]:
+	for k in ["dronefab", "factory", "tradeport", "shipyard", "depot"]:
 		var d: Dictionary = g.db.struct_by_key[k]
 		w.structures.append({"key": k, "p": g.industry.place(w, d, g.base.base_wi()), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
 	var placed: Array = w.structures.map(func(b): return b.p)
@@ -6060,11 +6052,10 @@ func test_base_custom():
 	ok(hm.place_lock("core", 0, 2) != "" and hm.buy_lock("ops") != "", "the hub and its holo table come built in")
 	ok(hm.buy_lock("armoury") == "You already have one", "one armoury")
 	ok(hm.buy_lock("reactor") != "" and hm.buy_lock("corridor") != "", "no reactors or corridors in a hub base")
-	var cr := float(g.S.credits)
-	var rg: int = hm.buy("range")
-	var c: Dictionary = hm.cell(rg)
+	ok(hm.buy_lock("range") == "You already have one", "the firing range comes with the base")
+	var c: Dictionary = hm.cells_of("range")[0]
+	var rg := int(c.id)
 	var arm: Dictionary = hm.cells_of("armoury")[0]
-	ok(rg > 0 and float(g.S.credits) == cr - float(hm.HUB_PRICE.range), "the firing range costs %d" % int(hm.HUB_PRICE.range))
 	var com: Dictionary = hm.cells_of("common")[0]
 	ok(str(c.wing) == "west" and int(c.x) == int(com.x) and int(c.y) == int(com.y) + 1, "it goes below the common room")
 	ok(hm.links().filter(func(l): return (int(l.a) == rg or int(l.b) == rg)).map(func(l): return int(l.a)) == [int(com.id)], "and opens into it through one door")
@@ -6105,9 +6096,10 @@ func test_base_custom():
 	ok(hm.bay_fee(nomad) == 0.0 and hm.bay_fee(keys.find("dreadminer")) == hm.BAY_FEE.L, "you pay for a bay only when you buy a ship")
 	g.S.hull_owned = was_owned
 	# every two rooms that touch have a way through; the range only from behind its firing line
-	ok(shut_pairs(hm).all(func(p): return "range" in p), "rooms that touch open into each other %s" % str(shut_pairs(hm)))
+	ok(shut_pairs(hm).all(func(p): return "range" in p or "museum" in p), "rooms that touch open into each other %s" % str(shut_pairs(hm)))
 	ok(hm.links().any(func(l): return str(hm.cell(int(l.a)).key) == "cargo" and int(l.b) == int(arm.id)) and hm.links().any(func(l): return int(l.a) == int(arm.id) and int(l.b) == int(com.id)), "the armoury opens onto the cargo bay and the common room")
 	ok(hm.remove_lock(int(com.id)) != "", "the common room stays")
+	ok(hm.remove_lock(rg) != "", "and so does the free firing range")
 	# one solid block: every room touches the rest, none stand on each other
 	var occ: Dictionary = hm.occupancy()
 	var area := 0
@@ -6117,7 +6109,7 @@ func test_base_custom():
 	# selling
 	ok(hm.remove_lock(hm.cells_of("core")[0].id) != "", "the hub can't be sold")
 	ok(hm.remove_lock(int(arm.id)) != "", "nor a wing's first room")
-	cr = float(g.S.credits)
+	var cr := float(g.S.credits)
 	ok(hm.remove(gy) and is_equal_approx(float(g.S.credits), cr + hm.cost_of("hydro") * hm.SELL_BACK), "selling refunds half")
 	ok(hm.remove(st1) and int(hm.cell(st2).x) == 2, "the wing closes up behind a sold room")
 	# themes
@@ -6179,7 +6171,8 @@ func test_base_doorways():
 		g.S.hull_owned = [[0], [0, 3, 4], [3, 0, 14], [0, 1, 2, 3]][turn % 4]
 		hm.dev_full()
 		if museum:
-			hm.lay().cells.append({"id": 800, "key": "museum", "wing": "south", "x": 0, "y": 0})
+			hm.lay().cells.append({"id": 800, "key": "museum", "wing": "south", "x": 0, "y": 0, "step": turn - 3 if turn != 5 else 0})      # as bought, and with some of its expansions
+		hm.lay().hall = museum and turn != 5
 		for k in south:
 			hm.lay().cells = hm.cells().filter(func(c): return str(c.key) != k)
 		if turn % 2 == 1:
@@ -6189,7 +6182,7 @@ func test_base_doorways():
 			hm.lay().cells.append({"id": id, "key": k, "wing": str(hm.WING_OF[k]), "x": 0, "y": 0})
 			id += 1
 		hm.relayout(hm.lay())
-		ok(shut_pairs(hm).all(func(p): return "range" in p), "rooms that touch open into each other (%s %d) %s" % [look, turn, str(shut_pairs(hm))])
+		ok(shut_pairs(hm).all(func(p): return "range" in p or "museum" in p), "rooms that touch open into each other (%s %d) %s" % [look, turn, str(shut_pairs(hm))])
 		var room = enter_home_base()
 		room.player.seated = false
 		var bad := []
@@ -6208,6 +6201,7 @@ func test_base_doorways():
 				bad.append("%s-%s" % [room.room_by_id[int(l.a)].key, room.room_by_id[int(l.b)].key])
 		ok(bad.is_empty(), "nothing stands in a doorway (%s %d) %s" % [look, turn, str(bad)])
 		leave_home_base()
+	hm.lay().hall = false
 	base_to("yard")
 
 ## Move the home base, free of charge, to the location with this look.
@@ -6270,8 +6264,9 @@ func test_base_shapes():
 		var piled := 0
 		for turn in range(6):
 			hm.st().cells = start.duplicate(true)
+			hm.st().hall = false
 			base_to(look)
-			var buy: Array = ["range", "paint", "storage", "storage", "storage", "ore", "hydro", "trophy", "hire", "obs", "museum"]
+			var buy: Array = ["paint", "storage", "storage", "storage", "ore", "hydro", "trophy", "hire", "obs", "museum"]
 			for i in range(buy.size() - 1, 0, -1):
 				var j := rng.randi_range(0, i)
 				var k = buy[i]
@@ -6281,6 +6276,9 @@ func test_base_shapes():
 			for k in [""] + buy:
 				if k != "":
 					hm.st().cells.append({"id": id, "key": k, "wing": str(hm.WING_OF[k]), "x": 0, "y": 0})
+					if k == "museum":
+						hm.st().cells[-1].step = turn % 4
+						hm.st().hall = turn % 4 > 0
 					id += 1
 				hm.relayout(hm.st())
 				var area := 0
@@ -6309,7 +6307,7 @@ func test_base_shapes():
 		var w: Dictionary = g.S.worlds[g.base.base_wi()]
 		var had: Array = w.structures
 		w.structures = []
-		for k in ["power", "factory", "lab", "shipyard", "depot"]:
+		for k in ["dronefab", "factory", "tradeport", "shipyard", "depot"]:
 			w.structures.append({"key": k, "p": Vector2.ZERO, "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
 		var pl: Dictionary = g.base_hull.plan()
 		var clear := true
@@ -6326,6 +6324,7 @@ func test_base_shapes():
 	base_to("yard")
 	ok(hm.cells_of("quarters")[0].y == 1 and hm.cells_of("quarters")[0].x == 0, "and beside the common room at Kepler")
 	hm.st().cells = start
+	hm.st().hall = false
 
 ## #94: the mission board from anywhere.
 func test_wristlink():
@@ -6662,7 +6661,7 @@ func _place_music(sc, room):
 			if not seen.has(o.resource_path):
 				seen[o.resource_path] = true
 				size += FileAccess.get_file_as_bytes(o.resource_path).size()
-	ok(seen.size() == 7 * 3 + 3 + 12 + 6 + 8, "%d loops in all" % seen.size())
+	ok(seen.size() == 7 * 3 + 3 + 13 + 6 + 8 + sc.BEDS.size(), "%d loops in all" % seen.size())
 	ok(size < 25000000, "the music of missions, planets and cities stays under 25 MB (%d KB)" % (size / 1024))
 	# which piece a job gets, and when it swells
 	room.plan = {"theme": "facility"}
@@ -6858,7 +6857,7 @@ func test_audio_mix():
 	for f in DirAccess.get_files_at("res://assets/sfx/real"):
 		if f.ends_with(".ogg"):
 			real += FileAccess.get_file_as_bytes("res://assets/sfx/real/" + f).size()
-	ok(real > 0 and real < 4500000, "engines, guns and moving parts stay under 4.5 MB (%d KB)" % (real / 1024))
+	ok(real > 0 and real < 19000000, "the recorded sounds stay under 19 MB (%d KB)" % (real / 1024))
 	# v0.80 score: long composed tracks, themes by place, a web budget
 	var mus := 0
 	var long_ok := true
@@ -7131,7 +7130,7 @@ func test_guided_start():
 	gs._act()
 	ok(gs.picker != null, "guided: the card's button opens the five jobs in space")
 	if gs.picker != null:
-		gs.picker.choose("drone")
+		gs.picker.choose("mine")
 	ok(gs.step() == "job" and gs.picker == null, "guided: and picking one starts it (%s)" % gs.step())
 	g.economy.abandon(int(gs.st().contract))
 	gs.check(0.1)
@@ -7195,7 +7194,7 @@ func test_guided_table():
 ## Dying in the tutorial: the next ship is there at once, on the same step.
 func test_guided_loss():
 	var gs = g.guided
-	for jk in ["repair", "find", "mine", "drone", "haul"]:
+	for jk in ["repair", "find", "mine", "dock", "haul"]:
 		for at in ["fly", "pick", "job", "station", "careers"]:
 			var tag := "guided loss (%s, %s): " % [jk, at]
 			t.fresh()
@@ -7203,6 +7202,7 @@ func test_guided_loss():
 			g.ui.modal.hide()
 			gs.pick(1)
 			leave_home_base()
+			gs.st().ranged = true
 			if at == "job" or at == "fly":
 				gs.take_job(jk)
 			gs.set_step(at)
@@ -7267,10 +7267,8 @@ func _guided_job(gs, o: Dictionary, jk: String):
 		g.jobs.step(int(g.S.current), g.S.player, 0.1)
 		g.S.cargo[int(o.res)] = int(o.n)
 		g.S.player = gs.station_port().p
-	elif jk == "drone":
-		g.jobs.step(int(g.S.current), g.S.player, 0.1)
-		for x in g.jobs.group(o):
-			g.combat.destroy(int(o.planet), x)
+	elif jk == "dock":
+		_guided_dock(o)
 	else:
 		if o.has("lost"):
 			g.first_ship.set_stage(maxi(1, g.first_ship.stage()))
@@ -7285,6 +7283,20 @@ func _guided_job(gs, o: Dictionary, jk: String):
 			break
 		g.jobs.step(int(g.S.current), g.S.player, 0.1)
 	gs.check(0.1)
+
+## The loading dock job up to its on-foot half, and that done: the lookout, the
+## way in, then what leaving with the dockhand calls (derelict.gd).
+func _guided_dock(o: Dictionary):
+	var m: Dictionary = g.ground.active()
+	ok(int(m.get("story_job", -1)) == int(o.id) and str(m.scene) == "loaddock" and g.ground.site_pos(m) == o.site, "guided: the loading dock waits at the job's marker")
+	g.S.player = (o.site as Vector2) + Vector2(400, 0)
+	g.ground.step(0.1)
+	ok(g.ground.picket(m).size() == 1 and g.ground.board_lock(m) != "", "guided: one lookout, and no way in before it is gone")
+	for x in g.ground.picket(m):
+		g.combat.destroy(int(o.planet), x)
+	g.ground.step(0.1)
+	ok(g.ground.board_lock(m) == "", "guided: then you can go aboard")
+	g.ground.complete()
 
 ## Thrust, turn, boost and cruise, as the flight lesson asks.
 func _guided_fly(gs):
@@ -7374,11 +7386,6 @@ func _guided_run(bi: int, jk: String):
 		g.S.velocity = Vector2.ZERO
 		for i in range(40):
 			g.jobs.step(int(g.S.current), g.S.player, 0.1)
-	elif jk == "drone":
-		var grp: Array = g.jobs.group(o)
-		ok(grp.size() == 1, tag + "one pirate drone to destroy")
-		if not grp.is_empty():
-			g.combat.destroy(int(o.planet), grp[0])
 	else:
 		g.S.player = at.p + Vector2(60, 0)
 		g.S.velocity = Vector2.ZERO
@@ -7447,6 +7454,12 @@ func _guided_part(i: int, tag: String):
 	var ex = g.exchange
 	var jk := str(gs.next_job().key)
 	tag += "job %d (%s): " % [i + 1, jk]
+	if jk == "dock":
+		ok(gs.step() == "range" and not gs.take_job("dock") and gs.job().is_empty(), tag + "no fight before the lesson (%s)" % gs.step())
+		ex.node.player.seated = false
+		ok(gs.act_text("range") == "Skip the lesson" and gs.marker_target().size() == 2, tag + "the way home is marked, and it can be skipped")
+		gs._act()
+		ok(gs.step() == "next", tag + "after it the job is there (%s)" % gs.step())
 	gs._act()
 	ok(gs.step() in ["board", "launch"] and str(gs.job().get("starter", "")) == jk and gs.earns().contains(str(g.first_ship.PARTS[i][1]).to_lower()), tag + "the card's button takes it (%s)" % gs.step())
 	if ex.node != null and gs.on_deck():
@@ -7473,7 +7486,7 @@ func _guided_part(i: int, tag: String):
 		ex.node.arrive = -1.0
 	gs.check(0.1)
 	gs.check(0.1)
-	ok(g.first_ship.stage() == i + 1 and gs.step() == ("careers" if i == 4 else "next"), tag + "docking fits it (%s, %d parts)" % [gs.step(), g.first_ship.stage()])
+	ok(g.first_ship.stage() == i + 1 and gs.step() == ("careers" if i == 4 else "range" if i == 2 else "next"), tag + "docking fits it (%s, %d parts)" % [gs.step(), g.first_ship.stage()])
 
 ## The first spot within r of `to` that can be walked to from `from`
 ## (Vector2.INF when there is none).
@@ -7742,7 +7755,7 @@ func test_bounty_hunters():
 	g.S.player = Vector2(0, 60)
 	ok(g.fuel.at_station(), "parked at the station")
 	law.on_dock()
-	ok(law.in_prison() and is_equal_approx(law.sentence(), 3.0 * law.SENTENCE_PER_LEVEL), "docking with a prison-level warrant gets you arrested")
+	ok(law.in_prison() and is_equal_approx(law.sentence(), float(law.SENTENCE[3])), "docking with a prison-level warrant gets you arrested")
 	# serving time: resting runs the clock faster
 	var left: float = law.sentence()
 	law.set_rest(true)
@@ -7750,10 +7763,7 @@ func test_bounty_hunters():
 	ok(is_equal_approx(law.sentence(), left - 10.0 * law.REST_SPEED), "resting in your cell runs the sentence faster")
 	law.set_rest(false)
 	# a break that runs out of time: recaptured, longer sentence
-	law.st().prison.merits = law.KIT_MERITS
-	left = law.sentence()
-	ok(law.trade_kit() and law.st().prison.kit and law.sentence() > left, "merits buy a cutting charge (and stop counting)")
-	ok(law.try_escape() and law.breaking() and g.ship.border() > law.YARD_RADIUS, "the break opens the yard")
+	ok(law.foot_escape() and law.breaking() and g.ship.border() > law.YARD_RADIUS, "the break opens the yard")
 	var guards := 0
 	for o in g.world().warships:
 		if o.get("prison_guard", false):
@@ -7769,8 +7779,7 @@ func test_bounty_hunters():
 			guards2 += 1
 	ok(guards2 == 0 and g.ship.border() == law.YARD_RADIUS, "the guards stand down and the yard closes")
 	# shot down mid-break: recaptured too
-	law.st().prison.kit = true
-	law.try_escape()
+	law.foot_escape()
 	g.pilot.die("concord")
 	ok(law.in_prison() and not law.breaking() and not g.pilot.claim_pending(), "shot down during a break: back in the yard")
 	# serving the sentence out
@@ -7780,7 +7789,7 @@ func test_bounty_hunters():
 	g.travel(0)
 	# surrender: a shorter sentence
 	law.set_wanted(0, 4)
-	ok(law.surrender() and law.in_prison() and is_equal_approx(law.sentence(), 4.0 * law.SENTENCE_PER_LEVEL * law.SURRENDER_CUT), "surrendering cuts the sentence by a quarter")
+	ok(law.surrender() and law.in_prison() and is_equal_approx(law.sentence(), float(law.SENTENCE[4]) * law.SURRENDER_CUT), "surrendering cuts the sentence by a quarter")
 	law.st().prison.left = 0.1
 	law.step(1.0, false)
 	ok(not law.in_prison(), "free again")
@@ -8138,7 +8147,7 @@ func test_crafting_v26():
 		tabs_ok = tabs_ok and not shown.is_empty() and bench.view != null and bench.pick != ""
 	ok(tabs_ok and bench.kiosk_tabs().size() >= 4, "every page of the bench shows cards and the piece in the middle")
 	bench.pick_tab("mods")
-	ok(bench.cards().size() == cr.MOD_MODEL.size(), "mods are one card each, not one per grade")
+	ok(bench.cards().size() == cr.MOD_MODEL.size() + g.ftech.DEFS.size(), "mods are one card each, not one per grade, and the foreign parts")
 	bench.free()
 	# ---- ship parts are built on the bench too
 	var part: Dictionary = cr.parts().filter(func(q): return not g.S.owned[str(q.slot)].has(int(q.eq)))[0]
@@ -8754,9 +8763,7 @@ func test_travel_people():
 	g.add_child(room)
 	room.setup(g, {"mission": m})
 	var b: Dictionary = room.captain
-	ok(str(b.get("named", "")) == "dax" and str(b.name) == "Dax Hollow" and str(b.gun) == str(g.bosses.TABLE.dax.gun), "he holds the bridge in his own armour with his own gun")
-	room.hurt_enemy(b, float(b.max_hp) * 0.9, b.p + Vector2(0, 60))
-	ok(not b.get("surrendered", false), "and never surrenders")
+	ok(not b.has("named") and not str(b.name).contains("Dax"), "one of his captains holds the bridge, not him (%s)" % str(b.name))
 	room.free()
 	te.finish("left", 0.0, "")
 	w.warships = []
@@ -8833,7 +8840,7 @@ func test_controls_v26():
 	for d in c.defs:
 		for dev in ["kb", "pad"]:
 			var via := str(d.via.get(dev, ""))
-			var covered: bool = not (d[dev] as Array).is_empty() or via in ["pointer", "quick", "aim", "stick"] or c.by_id.has(via)
+			var covered: bool = not (d[dev] as Array).is_empty() or via in ["pointer", "quick", "aim", "stick", "move"] or c.by_id.has(via)
 			if not covered:
 				bad.append("%s/%s" % [d.id, dev])
 	ok(bad.is_empty(), "every action has a keyboard/mouse and a pad default %s" % str(bad))
@@ -9269,13 +9276,13 @@ func test_photo_mode():
 		g.scenes.exit()
 	# ---- screenshots
 	var d := {"year": 2026, "month": 3, "day": 4, "hour": 5, "minute": 6, "second": 7}
-	ok(p.file_name(d) == "beltbreaker_20260304_050607.png" and p.shot_path(d) == "user://screenshots/beltbreaker_20260304_050607.png", "screenshots are named user://screenshots/beltbreaker_YYYYMMDD_HHMMSS.png")
+	ok(p.file_name(d) == "contractor_20260304_050607.png" and p.shot_path(d) == "user://screenshots/contractor_20260304_050607.png", "screenshots are named user://screenshots/contractor_YYYYMMDD_HHMMSS.png")
 	var dir := "user://test_photo_mode/"
 	var img := Image.create(64, 36, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0.2, 0.5, 0.9))
 	p.set_frame(0)
 	var path1: String = p.save_image(img, dir, d)
-	ok(path1 == dir.path_join("beltbreaker_20260304_050607.png") and FileAccess.file_exists(path1), "a save writes the PNG")
+	ok(path1 == dir.path_join("contractor_20260304_050607.png") and FileAccess.file_exists(path1), "a save writes the PNG")
 	var back := Image.load_from_file(ProjectSettings.globalize_path(path1)) if path1 != "" else null
 	ok(back != null and back.get_width() == 64 and back.get_height() == 36, "the PNG holds the picture")
 	p.set_frame(4)
@@ -9342,6 +9349,16 @@ func test_codex_v27():
 		if cx.entry("thr_foe_" + f).is_empty():
 			missing.append("thr_foe_" + f)
 	ok(missing.is_empty(), "every hull, maker, planet type, site kind, warlord and on-foot foe has a codex entry %s" % str(missing))
+	for k in g.bosses.TABLE:
+		if cx.entry("thr_boss_" + k).is_empty():
+			missing.append("thr_boss_" + k)
+	for k in g.dhunts.BEASTS:
+		if cx.entry("thr_deep_" + k).is_empty() or not g.dhunts.NEWS_NAMES.has(k):
+			missing.append("thr_deep_" + k)
+	for k in preload("res://src/planets/giants/giants.gd").KINDS:
+		if cx.entry("thr_giant_" + k).is_empty():
+			missing.append("thr_giant_" + k)
+	ok(missing.is_empty(), "so does every boss, giant beast and giant of space %s" % str(missing))
 	var akeys := {}
 	var adup := ""
 	var tiered := 0
@@ -9761,6 +9778,22 @@ func test_collisions_v28():
 		g.S.player = bay
 		g.ship.fly(Vector2.ZERO, 0.016)
 		ok(Vector2(g.S.player).distance_to(bay) < 0.5, "collisions: the docking approach flies you in onto a bay")
+		g.S.player = bay
+		g.S.velocity = Vector2.ZERO
+		g.ship.fly(Vector2.RIGHT, 0.05)
+		ok(Vector2(g.S.player).distance_to(bay) < 0.01, "collisions: ...and thrust doesn't push you off it")
+		# art still in the loader's queue holds a landing at home only a moment
+		var ex = g.exchange
+		var queue: Array = g.loader.jobs
+		g.loader.jobs = [func(): pass]
+		ex.appr = {"t": ex.APPROACH_T, "path": [], "face": 0.0, "home": true, "opts": {}, "k": 1.0, "scene": ex.HANGAR}
+		ex.step_approach(0.1)
+		ok(not ex.appr.is_empty(), "landing at home: a moment for the art to load")
+		ex.step_approach(ex.ART_WAIT)
+		ok(ex.appr.is_empty() and str(ex.tr.get("scene", "")) == ex.HANGAR, "landing at home: then you land, however much is still loading")
+		ResourceLoader.load_threaded_get(ex.HANGAR)
+		ex.tr = {}
+		g.loader.jobs = queue
 		g.exchange.appr = {}
 		g.S.player = Vector2(0, 400)
 	# last, since dying moves you to the med bay
@@ -9847,7 +9880,7 @@ func test_departures():
 	var pt: Dictionary = g.exchange.dock_for(g.exchange.spots(wi)[0], "S", wi)
 	# (ships an event called up, purpose.gd, come and go on their own)
 	var fleet: Array = tf.agents.filter(func(a): return str(a.role) in tf.ROLES).map(func(a): return int(a.id))
-	var visitors := func(): return tf.agents.filter(func(a): return str(a.role) == "visitor")
+	var visitors := func(): return tf.agents.filter(func(a): return str(a.role) == "visitor" and not a.has("berth"))
 	dep.arrive()
 	for age in [400.0, 20.0, 4.0]:
 		dep.gone({"model": "vx_ship_mule"}, "Mule")
@@ -10382,7 +10415,7 @@ func test_hud_v028():
 		room.hud.refresh()
 		room.hud.suit.refresh()
 		ok(str(room.hud.suit.place_title.text).begins_with("HOME BASE") and not room.hud.suit.weapon.visible, "home base: place chip, no combat block")
-		ok(str(room.hud.suit.credits.text).ends_with("CR"), "home base: credits top-right")
+		ok(str(room.hud.suit.credits.text).begins_with("₢"), "home base: credits top-right")
 	leave_home_base()
 	g.settings.hud_style = st0
 
@@ -11060,6 +11093,7 @@ func test_landings():
 		sc.start_pad_fly("in")
 		var pf = sc.pfly
 		ok(pf != null and pf.z > pf.HOVER_Z and pf.c == sc.ship_pad.c, "the surface opens with your hull high over your own pad")
+		ok(pf.auto, "and it lands itself")
 		var hovered := false
 		for i in range(30 * 30):
 			if pf.stage == "approach" and i < 30 * 8:

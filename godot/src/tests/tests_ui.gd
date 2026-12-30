@@ -135,7 +135,7 @@ func test_dev_jumps():
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	for c in dm.Jump.CATS:
 		ok(dm.jump.list(str(c[0])).size() >= 3, "dev jumps: %s has a list" % c[1])
-	var trips := [["boss", "ivy", "derelict"], ["boss", "vesna", "surface"], ["boss", "warden", "warbase"], ["giant", "worm", "surface"], ["giant", "hill", "surface"],
+	var trips := [["boss", "ivy", "derelict"], ["boss", "vesna", "surface"], ["boss", "warden", "warbase"], ["giant", "worm", "surface"], ["giant", "hill", "surface"], ["giant", "ray:stone", "surface"], ["giant", "ray:spotted", "surface"],
 		["foot", "site:vault", "derelict"], ["foot", "land:hunt", "surface"], ["foot", "land:chase", "surface"], ["foot", "land:rooftop", "roofs"], ["foot", "land:settle", "surface"],
 		["run", "ivy:1", "derelict"], ["run", "dax:0", ""], ["run", "ivy:3", "derelict"], ["story", "dead_air:0", ""], ["story", "the_hunt:3", "surface"], ["story", "sixth_ship:%d" % g.story.steps("sixth_ship").size(), ""], ["story", "patient_light:%d" % g.story.steps("patient_light").size(), ""], ["story", "first_hands:%d" % g.story.steps("first_hands").size(), ""], ["event", "storm", ""]]
 	for x in trips:
@@ -198,7 +198,7 @@ func test_codex_models():
 		var d: Dictionary = CM.of(g, str(e.key))
 		if d.has("world"):
 			continue
-		if d.is_empty() or (st._lay(d.spec.figure, d.spec.draw) if d.spec.has("figure") else st.volume(str(d.model))).is_empty():
+		if d.is_empty() or (st.person(d.spec.look) if d.spec.has("look") else (st._lay(d.spec.figure, d.spec.draw) if d.spec.has("figure") else st.volume(str(d.model)))).is_empty():
 			bad.append(str(e.key))
 	ok(bad.is_empty(), "every Codex entry has a model (without: %s)" % [bad])
 	st.free()
@@ -212,6 +212,7 @@ func _gather():
 ## The card pages: their pictures are 3D slots on two stages, only what is in
 ## sight is read, and a page nobody touches is not drawn again and again.
 func test_page_stage():
+	g.S.bmarket = {"done": 3, "open": true}      # Street prices is shut until then
 	g.S.discovered["1"] = true          # an ore for the price cards
 	g.codex.discover("fac_concord", true)
 	g.codex.ui_cat = "factions"
@@ -223,6 +224,16 @@ func test_page_stage():
 		ok(two[0].items.size() + two[1].items.size() > 0, "%s shows models" % p)
 		if p == "ships":
 			ok(two[0].items.size() == range(g.db.data.HULLS.size()).filter(func(i): return g.purchases.listed(i)).size(), "every ship on the market has its model")
+	# a long page may open with its first cards and get the rest later, in order
+	g.ui.later(g.ui.body, func(): return Label.new())
+	ok(g.ui.late.is_empty(), "cards go on at once in the tests")
+	g.ui.room = 1
+	for i in range(3):
+		g.ui.later(g.ui.body, func(): return g.ui.lbl(str(i)))
+	ok(g.ui.late.size() == 2 and g.ui.late[0][1].call().text == "1", "the first card at once, two wait in order")
+	g.ui.room = g.ui.WHOLE
+	g.ui.refresh()
+	ok(g.ui.late.is_empty(), "a page built again drops what was waiting")
 	# ships in different paint keep their own colours side by side
 	g.S.hull_owned = [0, 1]
 	g.S.paint = {"0": "warcrimson", "1": "glacier"}

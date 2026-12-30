@@ -48,7 +48,7 @@ const ACT_NAMES := {"weapons": "Weapons and violence", "contraband": "Contraband
 	"salvage": "Salvage", "trespass": "Trespass"}
 const ACT_GROUPS := {
 	"weapons": ["assault", "murder", "police_assault", "police_kill", "piracy", "hunter_kill", "reckless"],
-	"contraband": ["contraband", "contraband_heavy", "evade_scan", "bribery"],
+	"contraband": ["contraband", "contraband_heavy", "evade_scan", "bribery", "high"],
 	"mining": ["illegal_mining", "restricted_ore"],
 	"salvage": ["salvage", "sat_theft"],
 	"trespass": ["trespass", "prison_escape"],
@@ -129,7 +129,7 @@ func penalty_text(kind: String, si: int) -> String:
 		return "Legal"
 	if int(p[0]) > 0:
 		return "Wanted %d" % int(p[0])
-	return "Fine %s CR" % g.fmt(float(p[1]))
+	return "Fine ₢%s" % g.fmt(float(p[1]))
 
 ## The law page: [label, text] for each act the Security office lists.
 func law_rows(si: int) -> Array:

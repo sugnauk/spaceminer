@@ -171,7 +171,7 @@ func refresh():
 	var UI = g.ui
 	var dt := get_process_delta_time()
 	nope_t = maxf(0.0, nope_t - dt)
-	credits.text = g.fmt(float(g.S.credits)) + " CR"
+	credits.text = "₢" + g.fmt(float(g.S.credits))
 	hint.position.y = get_viewport_rect().size.y - 30
 	hint.visible = not g.touch     # on touch the stick, USE and the bar say it
 	# prompts follow the device in use (keyboard or pad)
@@ -265,6 +265,10 @@ func refresh():
 		card.position = (at - Vector2(card.size.x * 0.5, card.size.y + 10.0)).round()
 		card.position.x = clampf(card.position.x, 6.0, vs.x - card.size.x - 6.0)
 		card.position.y = maxf(card.position.y, 6.0)
+		if not key.begins_with("door") and "lean" in room:
+			# looking closer (browse_zoom.gd): beside the thing, not over it, clear of the buttons
+			var side := Vector2(vs.x - card.size.x - 202.0, clampf((vs.y - card.size.y) * 0.5, 6.0, 50.0))
+			card.position = card.position.lerp(side, room.lean.k).round()
 	else:
 		# v0.28: the display card is a kiosk on the right (world on the left)
 		# v0.85: from the top, clear of the minimap in the bottom corner
@@ -337,7 +341,7 @@ func build_door_card(n):
 		what = str(n.what)
 	card_box.add_child(Kiosk.caps(g, title, Style.EXCHANGE.lightened(0.4)))
 	card_box.add_child(UI.lbl(what, 8, UI.C_TEXT))
-	card_box.add_child(use_bar(what if g.touch else ("Talk" if n is Dictionary and n.has("c") else "Use"), Style.EXCHANGE, true))
+	card_box.add_child(use_bar(what if g.touch else ("Talk" if n is Dictionary and n.has("c") else str(n.get("verb", "Use")) if n is Dictionary else "Use"), Style.EXCHANGE, true))
 
 ## The display card (v0.28 kiosk style; v0.85 the shared shop card,
 ## shop_card.gd, so city and outpost shops show the same): brand header and

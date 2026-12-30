@@ -4,7 +4,7 @@ It stands by their bunk.
 
     python3 art/voxel/pipeline/crew_things.py [names...] [--fast]
 
-vx_mate_<key>, and vx_ct_<key> for what you carry in their stories. Built like keepsakes.py: a tile is 48 cells wide, three cells to
+vx_mate_<key> (cards: the game they play at the table), and vx_ct_<key> for what you carry in their stories. Built like keepsakes.py: a tile is 48 cells wide, three cells to
 a game voxel, x = east, +y = north, z = up; the camera sees tops and SOUTH faces.
 """
 import math
@@ -481,8 +481,25 @@ def log():
     return m.done((0, 0))
 
 
+def cards():
+    """A match laid out on their table: the felt, five cards up, a pile and two
+    hands' worth of chips (stations/crew_game.gd)."""
+    m = Piece()
+    m.slabr(-19, -12, 19, 12, 0, 1, 3, "gold")
+    m.slabr(-18, -11, 18, 11, 0, 1, 2.4, "corv_navy")
+    for i in range(5):
+        x = -13 + i * 6
+        m.box(x, -3, 1, x + 5, 4, 2, "ivory")
+        m.box(x + 1.5, -1, 1.4, x + 3.5, 2, 2, "war_red" if i in (1, 3) else "soot", only_solid=True)
+    m.box(-16, 5, 1, -11, 10, 4, "corv_navy2")
+    m.box(-15, 6, 3, -12, 9, 4, "gold")
+    for x, y, h, c in ((13, 7, 3, "war_red"), (9, 8, 2, "teal"), (-13, -8, 2, "teal"), (-9, -8, 4, "war_red"), (6, -8, 2, "gold")):
+        m.disc(x, y, 1.9, 1, 1 + h, c)
+    return m.done((0, 0))
+
+
 KEYS = ("marlow", "sparrow", "bartholomew", "hexley", "ginger", "solenne", "fennel", "tock", "velvet", "gus", "nightshift",
-        "pilot", "gunner", "engineer", "medic", "cook", "navigator", "trader")
+        "pilot", "gunner", "engineer", "medic", "cook", "navigator", "trader", "cards")
 
 
 LOOSE = ("fern", "log")            # what their stories have you carry: vx_ct_<key>

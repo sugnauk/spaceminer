@@ -106,5 +106,6 @@
   ]
  },
  "parts": {},
- "fine": 0.5
+ "fine": 0.5,
+ "belly": true
 }

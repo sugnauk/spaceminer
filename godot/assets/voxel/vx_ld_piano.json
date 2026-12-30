@@ -1,11 +1,12 @@
 {
  "name": "vx_ld_piano",
  "voxel": 1.5,
- "w": 64,
- "h": 60,
+ "w": 108,
+ "h": 116,
  "pad": 1,
- "depth": 34,
+ "depth": 69,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

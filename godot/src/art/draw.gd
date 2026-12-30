@@ -84,7 +84,6 @@ func draw_world(node):
 	g.endgame.draw(self, wi)
 	g.claims.draw(self, wi)
 	g.factions.draw(self, wi)
-	g.trade.draw(self, wi)
 	occ_on = g.tilt > 0.01
 	if occ_on:
 		occ_c = g.planet_view.centre()
@@ -137,8 +136,10 @@ func draw_world(node):
 		g.dogfight.draw(self, wi)
 	g.contraband.draw(self, wi)
 	g.watch.draw(self, wi)
+	g.drops.draw(self, wi)
 	g.salvage.draw(self, wi)
 	g.life.draw(self)
+	g.gentle.draw(self)
 	g.roles.draw(self, wi)
 	g.crew.draw(self, wi)
 	g.captains.draw(self, wi)
@@ -776,7 +777,7 @@ func draw_grinder_readouts(w: Dictionary):
 		ci.draw_set_transform(anchor_p, 0.0, Vector2(1.0 / g.zoom, 1.0 / (g.zoom * g.tilt_sy())))
 		var lines: Array = []
 		if float(ty.cr) > 0.0:
-			lines.append(["+" + g.fmt(float(ty.cr)) + " CR", Color("#ffd27a")])
+			lines.append(["+₢" + g.fmt(float(ty.cr)), Color("#ffd27a")])
 		if int(ty.stock) > 0:
 			lines.append(["+" + str(int(ty.stock)) + " to stock", Color("#9fe8ff")])
 		var wpx := 168.0

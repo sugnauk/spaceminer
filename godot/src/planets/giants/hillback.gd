@@ -25,7 +25,13 @@ extends RefCounted
 ## What is broken takes its attacks with it (_can, INSTEAD).
 ##
 ## Openings: wind (down on its knees, head low), stuck (its horns are fast in
-## the ground), pant (it stands with its shell parted), stun.
+## the ground), pant (it stands with its shell parted), stun, kneel (its brow has
+## given, or it is hurt), over (on its back).
+##
+## While it is down on its belly or knees you can run up a leg and fight on its
+## back (hill_ride.gd): break the shell along its spine there and it splits;
+## then it throws itself on its back to be rid of you. If you never climb, it
+## splits by itself once it is hurt enough. What glows: TARGETS (learned.gd).
 ##
 ## hill_body.gd draws it from the pose kept here: where it stands, which way it
 ## points, how high it carries itself, where each foot is planted.
@@ -33,8 +39,9 @@ extends RefCounted
 const SandBed := preload("res://src/planets/giants/sand_bed.gd")
 const Body := preload("res://src/planets/giants/hill_body.gd")
 const Learned := preload("res://src/planets/giants/learned.gd")
+const Ride := preload("res://src/planets/giants/hill_ride.gd")
 const V := 1.5
-const HP := [4900.0, 7600.0, 9000.0]
+const HP := [6300.0, 9800.0, 11600.0]
 const WARN := [1.2, 1.0, 0.92]
 const OPEN := [1.0, 0.9, 0.85]
 const BITE := [84.0, 138.0, 144.0]                   # its biggest blow, before armour
@@ -66,8 +73,12 @@ const DROP_R := 152.0
 const SAP_R := 46.0
 const POOL_R := 34.0
 const POOL_T := 4.5
-const OPENS := {"wind": 3.8, "stuck": 3.8, "pant": 4.2, "stun": 4.2}
-const HEADS := ["wind", "stuck", "stun"]             # ... where its head is what lies open
+const OPENS := {"wind": 3.8, "stuck": 3.8, "pant": 4.2, "stun": 4.2, "kneel": 6.0, "over": 5.0}
+const TARGETS := [["brow"], ["spine"], ["throat"]]      # what glows in each stage (learned.gd); its scutes, only from up there
+const OWN := {"spine": 0.11, "throat": 0.06}         # of its health
+const OVER_T := 0.95                                 # s it takes to go over
+const UP_T := 1.2                                    # ... and to get back on its feet
+const HEADS := ["wind", "stuck", "stun", "kneel"]             # ... where its head is what lies open
 ## How near it comes before each: [no further than, no nearer than, how squarely it faces you].
 const NEAR := {"charge": [900.0, 250.0, 0.25], "charge_late": [900.0, 250.0, 0.25], "stamp": [300.0, 0.0, 0.7], "stamp_late": [300.0, 0.0, 0.7], "tread": [330.0, 0.0, 0.5],
 	"hook": [265.0, 0.0, 0.5], "hook_back": [265.0, 0.0, 0.5], "whip": [285.0, 0.0, 9.0], "rake": [400.0, 170.0, 0.3], "shake": [480.0, 0.0, 9.0],
@@ -165,6 +176,9 @@ var told := {}
 var o := {}                                          # the pose, for hill_body.gd
 var step_t := 0.0
 var beat := 0                                        # its gait: which pair of feet is next
+var ride: Ride                                       # you on its back
+var tumble := 0.0                                    # how far it has gone over, 0..1
+var lies := false                                    # ... and it lies there
 var early := false                                   # you shot it awake
 
 func _init(hunt):
@@ -174,6 +188,10 @@ func _init(hunt):
 	brain = Learned.new(h)
 	top = h.by_tier(HP) * float(h.terms.get("weak", 1.0))      # a story's can be a smaller one
 	hp = top
+	brain.aims = TARGETS
+	for k in OWN:
+		brain.own[k] = top * float(OWN[k])
+	ride = Ride.new(self)
 	for q in PARTS:
 		part[q[0]] = part_top(q[0])
 	for k in h.terms.get("broken", []):
@@ -219,7 +237,7 @@ func bite() -> float:
 	return h.by_tier(BITE)
 
 func open() -> float:
-	if st in HEADS:
+	if st in HEADS or lies:
 		return 1.0
 	return clampf((split - 0.4) / 0.4, 0.0, 1.0) if st in ["pant", "burst", "sap"] else 0.0
 
@@ -237,6 +255,8 @@ func rising() -> float:
 	return smoothstep(2.0, 4.2, t) if st == "stir" else 1.0 - smoothstep(0.0, 0.9, 1.0 + t / (warn() + 0.1)) if st == "paw" and h.phase == "wake" else 0.0
 
 func look_at() -> Vector2:
+	if ride.going():
+		return sc.player.p - Vector2(0, ride.z * sc.vox.view_tan)
 	if h.phase == "wake":
 		return (h.bait_at as Vector2).lerp(p, 0.6 + 0.4 * rising())
 	return p + fwd() * 70.0 - Vector2(0, 60.0)
@@ -250,7 +270,24 @@ func text() -> String:
 		"last":
 			if st == "last":
 				return "Finish %s. Rocks shield you from its roar" % h.terms.name
+	if ride.going():
+		match ride.act_:
+			"shake", "shake_two":
+				return "It's about to shake itself: slide, or get to the spine"
+			"lean":
+				return "It's leaning over: walk uphill"
+			"spit":
+				return "Hot sap: keep moving"
+			"tip":
+				return "It's going over. Jump clear!"
+		return "Shoot into the crack along its spine" if changed else "Break the glowing shell along its spine: %d left" % ride.whole()
+	if ride.can():
+		return "It's down. Shoot its head, or run up one of its legs"
 	match st:
+		"over":
+			return "It's on its back: shoot it anywhere!" if lies else "It's going over. Keep clear!"
+		"kneel":
+			return "It's on its knees: shoot its head!"
 		"stun":
 			return "It's stunned: shoot its head!"
 		"wind":
@@ -262,19 +299,19 @@ func text() -> String:
 		"charge":
 			return "Get out of its line!"
 		"stamp":
-			return "Roll through the ring as it reaches you"
+			return "Slide through the ring as it reaches you"
 		"tread":
 			return "It stamps to a beat: keep moving, and learn it"
 		"hook":
-			return "Its horns come round, and then back: roll through them"
+			return "Its horns come round, and then back: slide through them"
 		"whip":
-			return "Its tail is coming right round: roll through it"
+			return "Its tail is coming right round: slide through it"
 		"rake":
 			return "Stand between the cracks, or behind a rock"
 		"shake", "sap":
 			return "Its back is open while it spits: shoot the glowing spine" if st == "sap" else "Stones off its back: keep moving. They're cover later"
 		"drop":
-			return "It's coming down on you: get out from under it, then roll through the ring"
+			return "It's coming down on you: get out from under it, then slide through the ring"
 		"roar":
 			return "It's roaring: aim for its open mouth, or get behind a rock"
 	if open() > 0.4:
@@ -315,7 +352,12 @@ func _next():
 ## Hurt this far it is another fight.
 func _turns() -> bool:
 	if not changed and frac() <= TURN + 0.001:
-		_burst()
+		if not told.has("knelt"):                      # your chance to get up there
+			told["knelt"] = true
+			_open("kneel")
+			sc.g.notify("It's on its knees. Run up one of its legs and break the shell on its back", Learned.GOLD)
+		else:
+			_burst()
 		return true
 	if changed and frac() <= FLEE + 0.001:
 		_run()
@@ -436,12 +478,72 @@ func _open(k: String):
 		side = 1.0 if rng.randf() < 0.5 else -1.0
 	move = ""
 	_to(k)
-	wane = float(OPENS[k]) * h.by_tier(OPEN)
+	wane = brain.long(float(OPENS[k]) * h.by_tier(OPEN))
 	h.sound("giant_tired", 0.0)
+
+## All that glowed is broken: down it goes, as soon as it can (learned.gd).
+func topple():
+	if st == "stun":
+		t = minf(t, -brain.long(0.0))
+	elif st == "over":
+		if lies:
+			wane = brain.long(wane)
+	elif st in OPENS:
+		wane = brain.long(wane)
+	elif st in ["prowl", "close", "skid", "last"]:
+		speed = 0.0
+		brain.stop()
+		_open("kneel")
+
+func holds() -> bool:
+	return ride.going()
+
+## You are on your way up or down, and can do nothing else.
+func grips() -> bool:
+	return ride.mode in ["climb", "off"]
+
+func carry(x: Vector2) -> float:
+	return ride.carry(x)
+
+## How far the camera comes in while you are up there.
+func close_by() -> float:
+	return 0.55 if ride.going() else 0.0
+
+## What the interact key does by it (giant_hunt.gd near()).
+func near() -> bool:
+	var key: String = sc.g.controls.prompt("interact")
+	if ride.on() and (ride.act_ == "tip" or ride.edge() > 0.78):
+		sc.near = {"kind": "giant", "beast": "leap", "at": sc.player.p}
+		sc.prompt = key + (" Jump clear" if ride.act_ == "tip" else " Jump off")
+		return true
+	if ride.can():
+		var q: Vector2 = ride.leg_near(sc.player.p)
+		if q.distance_to(sc.player.p) < 52.0:
+			sc.near = {"kind": "giant", "beast": "climb", "at": q}
+			sc.prompt = key + " Run up its leg"
+			return true
+	return false
+
+func use(what: String):
+	if what == "climb":
+		ride.climb()
+	elif ride.act_ == "tip":
+		ride.leap(ride.out())
+	elif ride.on():
+		ride.leap(ride.seat)
+		_rest(1.0)
+
+func _st_ride(dt: float):
+	ride.act(dt)
 
 ## You are back on your feet at the camp (giant_hunt.gd fall()): this part of
 ## the fight starts again, what you broke stays broken.
 func again():
+	ride.drop()
+	told.erase("knelt")
+	tumble = 0.0
+	lies = false
+	brain.again()
 	wave = {}
 	rows = []
 	pools = []
@@ -454,8 +556,6 @@ func again():
 	want_gape = 0.0
 	want_split = 0.12 if changed else 0.0
 	lift = Body.STAND
-	brain.stop()
-	brain.recent = []
 	sc.rolls.edge = 0.0
 	wary = 0
 	if h.phase == "last":
@@ -524,6 +624,7 @@ func step(dt: float, off: bool):
 	_gait(dt)
 	_heave(dt)
 	_pose()
+	ride.step(dt)
 	_push()
 	_gulp(dt)
 	_aim_points()
@@ -634,7 +735,7 @@ func _gait(dt: float):
 				_footfall(i, f.p, run)
 			else:
 				busy[0 if i in [0, 3] else 1] = true
-	if down or st in ["dead", "dying"] and t > 2.0:
+	if down or st in ["dead", "dying"] and t > 2.0 or tumble > 0.0:
 		return
 	var pair := [[0, 3], [1, 2]]
 	if busy[0] or busy[1]:
@@ -735,6 +836,23 @@ func _pose():
 		"lost": {}, "open": gape, "shut": shut, "roll": nod, "flash": flash * 0.24, "skull": 1.12}
 	for k in broken_parts():
 		o.lost[k] = true
+	for i in range(ride.plate.size()):
+		if float(ride.plate[i]) <= 0.0:
+			o.lost[Body.HOLDS[i]] = true
+	o.gild = brain.glows(["spine"] if ride.going() else ["brow", "spine", "throat"])
+	for i in range(ride.plate.size()):
+		o.gild["plate%d" % i] = ride.glow(i)
+	var ft: Array = []
+	var tn: Array = []
+	for i in range(feet.size()):
+		var q: Vector2 = feet[i].p
+		ft.append(Vector3(q.x, q.y, h.ground(q) + float(feet[i].up)))
+		tn.append(float(feet[i].turn) + Body.LEGS[i].y * (0.12 if i < 2 else 0.2))
+	o.feet = ft
+	o.turn = tn
+	if tumble > 0.0 and ft.size() == 4:
+		Body.turn_over(o, tumble, side, range(4).map(func(i): return 0.45 + 0.5 * sin(sc.t * (7.0 + i) + i * 2.1)))
+		o.roll = nod + PI * tumble * side
 	var ha := head_a + _hang("head")
 	var a := yaw + ha
 	var reach := 74.0 + (head_out + _hang("head_x")) * cos(ha)
@@ -749,17 +867,11 @@ func _pose():
 	o.neck = st != "sleep" and not (st == "stir" and t < 3.2)
 	if st != "sleep" and not (st == "stir" and t < 4.4):
 		o.tail = Body.hang(o, tail_k + 0.25 * sin(sc.t * 1.3) + _hang("tail"), maxf(6.0, tail_up + _hang("tail_z")))
-	var ft: Array = []
-	var tn: Array = []
-	for i in range(feet.size()):
-		var q: Vector2 = feet[i].p
-		ft.append(Vector3(q.x, q.y, h.ground(q) + float(feet[i].up)))
-		tn.append(float(feet[i].turn) + Body.LEGS[i].y * (0.12 if i < 2 else 0.2))
-	o.feet = ft
-	o.turn = tn
 
 ## Its middle line at the player's side of things: what stands south of it is in front.
 func _order() -> float:
+	if ride.going():                                   # under everything that is up there with you
+		return sc.player.p.y - (absf(cos(yaw)) * Body.WY + absf(sin(yaw)) * Body.LX) * V
 	var f := fwd()
 	var l := Body.LX * V
 	var d: float = clampf((sc.player.p.x - p.x) / f.x, -l, l) if absf(f.x) > 0.25 else 0.0
@@ -1120,6 +1232,82 @@ func _st_wind(dt: float):
 		var m := _mouth_p() + fwd() * 20.0
 		h.dust(m, 2.0, rng.randf_range(0.4, 0.8), 10.0)
 	_low(dt, 0.16 * side)
+
+## Its legs have gone from under it: lower than winded, and for longer.
+func _st_kneel(dt: float):
+	var b := sin(t * 3.6)
+	var rise := 1.0 - smoothstep(0.6, 0.0, wane)
+	_stance(dt, lerpf(Body.STAND, 7.0 + 1.5 * b, rise), -0.05 * rise, lerpf(54.0, 14.0 + 2.0 * b, rise), -0.2, 5.0, 52.0)
+	roll = lerpf(roll, 0.05 * side, minf(1.0, dt * 4.0))
+	nod = lerpf(nod, 0.22 * side + 0.05 * b, minf(1.0, dt * 4.0))
+	want_gape = 0.4 + 0.15 * b
+	if not struck and t > 0.35:
+		struck = true
+		_kick({"z": -40.0, "head_z": -40.0, "sway": 6.0})
+		h.quake(0.8, p, 600.0)
+		h.sound("giant_slam", -4.0)
+		_clods(p + fwd() * 80.0, fwd(), 50, 0.9, 1.2)
+	_low(dt, 0.18 * side)
+
+## Right over on its back, where you were a moment ago, to its side.
+func go_over(way: float):
+	side = way
+	_to("over")
+	brain.fresh()
+	lies = false
+	from_p = p
+	hit_p = _inside(p + fwd().orthogonal() * side * 66.0)
+	wane = INF
+
+func _st_over(dt: float):
+	speed = 0.0
+	want_split = 0.0
+	want_gape = 0.7
+	head_a = lerpf(head_a, 0.0, minf(1.0, dt * 4.0))
+	pitch = lerpf(pitch, 0.0, minf(1.0, dt * 6.0))
+	_stance(dt, 30.0, 0.0, 44.0 + 6.0 * sin(t * 6.0), 0.05, 5.0)
+	if t < OVER_T:
+		var u := t / OVER_T
+		roll = lerpf(roll, 0.0, minf(1.0, dt * 9.0))
+		tumble = ease(u, 2.2)
+		p = from_p.lerp(hit_p, u)
+		for f in feet:
+			f.up = 0.0
+			f.t = 1.0
+		return
+	if not struck:                                     # all of it at once
+		struck = true
+		lies = true
+		tumble = 1.0
+		p = hit_p
+		wane = brain.long(float(OPENS.over) * h.by_tier(OPEN))
+		for i in range(stones.size()):
+			stones[i] = false
+		_hit("over", p, DROP_R, bite() * 0.7, 60.0)
+		for i in range(16):
+			var d := Vector2.from_angle(TAU * i / 16.0)
+			h.burst_turf(p + d * Vector2(150, 125), 4, 1.2)
+			_clods(p + d * Vector2(150, 125), d, 40, 1.3, 0.4)
+		h.bed.leave(h.bed.HOLE, p, Vector2(250, 205), 17.0, 14.0, 26.0, yaw)
+		h.bed.crown(p, 130.0, 1.7, Vector2.ZERO, 0.6)
+		_cracks(p, 140.0, 11, 210.0)
+		h.trample(p, 200.0)
+		h.quake(1.7, p, 1200.0)
+		h.sound("giant_slam", 4.0)
+		h.sound("hill_hurt", 2.0)
+		sc.feel.hold = maxf(float(sc.feel.hold), 0.10)
+	if wane > 0.0:
+		wane -= dt
+		if rng.randf() < 0.1:
+			_shed(1)
+		return
+	lies = false
+	tumble = maxf(0.0, tumble - dt / UP_T)
+	if tumble <= 0.0:
+		_plant()
+		h.quake(0.6, p, 600.0)
+		h.sound("hill_step", 0.0)
+		_rest(0.9)
 
 ## Its horns went in and don't come out: it heaves at them.
 func _st_stuck(dt: float):
@@ -1714,18 +1902,28 @@ func sheltered(q: Vector2) -> bool:
 # ------------------------------------------------------- it changes, it runs
 
 func _burst():
+	split_open()
+	move = ""
+	_to("burst")
+	want_split = 1.0
+
+## The scutes that held its shell together are gone, broken by you (then so is
+## the shell) or burst off.
+func split_open():
 	changed = true
 	brain.stop()
 	brain.recent = []
 	brain.mags()
 	wary = 0
-	move = ""
-	_to("burst")
-	want_split = 1.0
 	_kick({"z": 90.0, "pitch": 0.7, "sway": 12.0, "tail_z": 260.0, "head_z": 120.0})
 	h.sound("hill_roar", 2.0)
 	h.sound("giant_crack", 1.0)
 	sc.g.notify("%s's shell has split along the spine. It has new tricks now, and its back lies open when it is winded" % h.terms.name, Color("#ff8a4a"))
+	if ride.whole() == 0 and not broken("shell"):
+		part.shell = 0.0
+		_break("shell")
+	for i in range(ride.plate.size()):
+		ride.plate[i] = 0.0
 
 func _st_burst(dt: float):
 	speed = 0.0
@@ -1867,11 +2065,11 @@ func _mouth_p() -> Vector2:
 # ----------------------------------------------------------------- being hit
 
 func _solid_body() -> bool:
-	return lift < 16.0
+	return lift < 16.0 or tumble > 0.0
 
 ## You can run between its legs, but not through them, nor through it when it's down.
 func _push():
-	for who in [sc.player] + sc.allies:
+	for who in ([] if ride.going() else [sc.player]) + sc.allies:
 		if who.has("down") and bool(who.down):
 			continue
 		if _solid_body():
@@ -1908,6 +2106,14 @@ func _aim_points():
 		return
 	if not bool(o.neck):
 		return
+	if ride.going():
+		spots = ride.spots()
+		return
+	if lies:
+		for x in [-56.0, -20.0, 20.0, 56.0]:
+			_spot(Body.point(o, Vector3(x, 0, 2)), "belly", 48.0)
+	if h.phase == "last":
+		_spot(Body.skull_at(o, Vector3(34, 0, -12)), "throat", 22.0)
 	_spot(Body.skull_at(o, Vector3(24, 0, 8)), "brow", 34.0)
 	_spot(Body.skull_at(o, Vector3(50, 0, 2)), "brow", 25.0)
 	for s in [-1.0, 1.0]:
@@ -1918,9 +2124,9 @@ func _aim_points():
 			var b := Body.bones(o, i)
 			_spot(b[1], "knees" if i < 2 else "hide", 19.0)
 			_spot((b[1] as Vector3).lerp(b[2], 0.6), "hide", 14.0)
-	for x in [-52.0, 0.0, 52.0]:
+	for x in ([] if tumble > 0.5 else [-52.0, 0.0, 52.0]):
 		_spot(Body.point(o, Vector3(x, 0, 56)), "shell", 62.0 if x == 0.0 else 54.0)
-	if split > 0.4:
+	if split > 0.4 and tumble < 0.3:
 		for x in [-48.0, -16.0, 16.0, 48.0]:
 			_spot(Body.point(o, Vector3(x, 0, 78)), "spine", 27.0)
 	if gape > 0.4:
@@ -1969,6 +2175,10 @@ func soft(key: String) -> float:
 			k = 1.6 if h.phase == "last" else 0.8
 		"spine":
 			k = 1.1
+		"plate0", "plate1", "plate2", "belly":
+			k = 1.0
+		"throat":
+			k = 0.5
 		"brow":
 			k = 0.6 if broken("brow") else 0.2
 		"horns":
@@ -1977,17 +2187,26 @@ func soft(key: String) -> float:
 			k = 0.65 if broken("knees") else 0.55
 		"shell":
 			k = 0.55 if broken("shell") else 0.08
-	if st in HEADS or reel > 0.0:
+	if st in HEADS or reel > 0.0 or lies:
 		k = maxf(k, {"brow": 1.0, "hide": 0.85, "horns": 0.7, "knees": 0.8}.get(key, k))
 	elif h.phase == "last" and key != "mouth":
 		k *= 0.65
-	return minf(k, 0.05) if h.phase == "wake" and not st in HEADS else k
+	if h.phase == "wake" and not st in HEADS:
+		return minf(k, 0.05)
+	return brain.worth("throat" if key == "mouth" else key, k)
 
 func _strike(key: String, dmg: float) -> float:
 	var k := soft(key)
 	if k > 0.45:
 		sc.feel.mark("hit")
 	_wound(dmg * k)
+	if key.begins_with("plate"):
+		ride.hurt(int(key.right(1)), dmg * k)
+	elif brain.hurt_own("throat" if key == "mouth" else key, dmg * k):
+		h.sound("giant_crack", 2.0)
+		h.sound("hill_hurt", 1.0)
+		sc.feel.hold = maxf(float(sc.feel.hold), 0.12)
+		flash = 1.0
 	var on: String = {"mouth": "brow", "spine": "shell"}.get(key, key)
 	if part.has(on) and not broken(on):
 		part[on] = float(part[on]) - dmg * maxf(k * (0.5 if key == "spine" else 1.0), 0.3 if key != "shell" else 0.16)
@@ -2041,12 +2260,18 @@ func swing(r: float, arc: float, dmg: float) -> bool:
 	for x in spots:
 		var c: Vector3 = x[2]
 		var d := Vector2(c.x, c.y) - (sc.player.p as Vector2)
-		if d.length() < r + float(x[3]) and c.z - h.ground(Vector2(c.x, c.y)) < 95.0 and absf(angle_difference(sc.aim.angle(), d.angle())) < arc + 0.4:
+		if d.length() < r + float(x[3]) and (ride.on() or c.z - h.ground(Vector2(c.x, c.y)) < 95.0) and absf(angle_difference(sc.aim.angle(), d.angle())) < arc + 0.4:
 			_strike(str(x[1]), dmg * brain.bonus())
 			return true
 	return false
 
 func blast(at: Vector2, r: float, dmg: float):
+	if ride.going():
+		for x in ride.spots():
+			var gd: float = (x[0] as Vector2).distance_to(at)
+			if gd < r + float(x[3]) and str(x[1]) != "spine":
+				_strike(str(x[1]), dmg * (1.0 - 0.5 * gd / (r + float(x[3]))))
+		return
 	var best := {}
 	for x in spots:
 		var c: Vector3 = x[2]
@@ -2099,7 +2324,7 @@ func _gulp(dt: float):
 			return
 
 func _allies():
-	if (open() < 0.3 and st != "roar") or spots.is_empty() or not h.fighting():
+	if ride.going() or (open() < 0.3 and st != "roar") or spots.is_empty() or not h.fighting():
 		return
 	for a in sc.allies:
 		if a.down or sc.t < float(a.get("giant_t", 0.0)):
@@ -2115,6 +2340,8 @@ func _allies():
 
 func _die():
 	hp = 0.0
+	tumble = 0.0
+	lies = false
 	fly = []
 	wave = {}
 	rows = []
@@ -2212,6 +2439,9 @@ func marks() -> Array:
 	var out: Array = []
 	var k := clampf(1.0 + t / maxf(windup, 0.1), 0.0, 1.0)
 	match st:
+		"over":
+			if t < OVER_T:
+				out.append({"p": hit_p, "r": DROP_R, "id": "over", "k": t / OVER_T})
 		"paw":
 			out.append({"p": p + fwd() * 60.0, "to": aim_to + fwd() * NOSE * 0.6, "r": LANE, "k": k})
 		"charge":
@@ -2250,13 +2480,11 @@ func marks() -> Array:
 
 ## The ring in the ground, and the reach of its roar.
 func fx(ci: CanvasItem, vt: float):
-	var hot := Color(1.0, 0.42, 0.16)
 	if not wave.is_empty():
 		var c: Vector2 = wave.p - Vector2(0, h.ground(wave.p) * vt)
 		var f := 1.0 - float(wave.r) / float(wave.far)
-		ci.draw_arc(c, float(wave.r), 0.0, TAU, 72, Color(hot, 0.35 + 0.5 * f), 5.0)
-		ci.draw_arc(c, float(wave.r) - 9.0, 0.0, TAU, 72, Color(hot, 0.22 * f), 12.0)
-	if st == "roar" and reel <= 0.0:
+		h.after.wave(ci, c, float(wave.r), f)
+	if st == "roar" and reel <= 0.0 and t > 0.0:
 		var m := _mouth_p() - Vector2(0, h.ground(p) * vt)
 		var a := Vector2(look.x, look.y).angle()
 		var on := clampf(t * 4.0, 0.0, 1.0)
@@ -2264,9 +2492,7 @@ func fx(ci: CanvasItem, vt: float):
 		var pts := PackedVector2Array([from])
 		for i in range(17):
 			pts.append(m + Vector2.from_angle(a - CONE + CONE * 2.0 * i / 16.0) * GALE)
-		ci.draw_colored_polygon(pts, Color(hot, 0.09 + 0.08 * on))
-		for s in [-1.0, 1.0]:
-			ci.draw_line(from, m + Vector2.from_angle(a + CONE * s) * GALE, Color(hot, 0.55), 2.0)
+		ci.draw_colored_polygon(pts, Color(h.after.tone, 0.16 * on))      # the dust it blows before it
 		if on > 0.0:
 			for i in range(5):                             # rings of sound going out
 				var r := fmod(sc.t * 520.0 + i * GALE / 5.0, GALE)
@@ -2325,6 +2551,9 @@ func draw(v):
 	o.ground = low
 	o.order = _order()
 	Body.draw(v, o)
+	ride.draw(v)
+	if not ride.going():
+		brain.shine(v, {"brow": Body.skull_at(o, Vector3(24, 0, 12)), "throat": Body.skull_at(o, Vector3(40, 0, -8))})
 	if not shut and bool(o.neck):
 		var e := Body.skull_at(o, Vector3(42, 0, 8))
 		v.add_light(Vector2(e.x, e.y), e.z, 80.0, Color(0.85, 1.0, 0.4), 0.7)

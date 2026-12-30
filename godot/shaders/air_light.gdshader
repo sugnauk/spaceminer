@@ -13,6 +13,7 @@ uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mi
 uniform float clock = 0.0;
 uniform float passer = -1e5;       // a ship going by outside: where its shadow is on the floor (room x)
 uniform float passer_w = 60.0;
+uniform float dusk = 0.0;          // how much darker the room lies away from its lamps
 
 varying vec2 room;
 varying flat vec2 what;
@@ -51,7 +52,7 @@ void fragment() {
 	vec3 col = ink.rgb;
 	vec3 air = vec3(0.0);       // light in the air, over whatever is there
 	float dark = 0.0;
-	if (kind == 0 || kind == 13) {   // a pool of light, or a flash that reaches what was dark
+	if (kind == 0 || kind == 13 || kind == 18) {   // a pool of light, or a flash that reaches what was dark
 		k = fall(r);
 	} else if (kind == 1) {     // daylight through a window: panes, a soft edge that widens with the way it has come
 		float soft = 0.05 + 0.09 * (q.y * 0.5 + 0.5);
@@ -110,6 +111,14 @@ void fragment() {
 		vec2 c = abs(q);
 		float s = smoothstep(on, 0.0, c.x) * smoothstep(0.10, 0.0, c.y) + smoothstep(on, 0.0, c.y) * smoothstep(0.10, 0.0, c.x);
 		air = col * s * on;
+	} else if (kind == 17) {    // the glow in the air round a lamp: bright close in, then a wide soft edge
+		vec3 there = textureLod(screen, SCREEN_UV, 0.0).rgb;
+		float f = clamp(1.0 - r, 0.0, 1.0);
+		air = col * (0.35 * f * f + 0.65 * f * f * f * f) * (1.0 - 0.8 * smoothstep(0.35, 1.0, max(there.r, max(there.g, there.b))));
+	} else if (kind == 19) {    // the evening of a room: a little darker all over, but for what shines by itself
+		vec3 there = textureLod(screen, SCREEN_UV, 0.0).rgb;
+		float hi = max(there.r, max(there.g, there.b));
+		dark = ink.a * (1.0 - 0.9 * smoothstep(0.8, 1.0, hi) * smoothstep(0.25, 0.6, hi - min(there.r, min(there.g, there.b))));
 	}
 	vec3 out_col = air;
 	if (k > 0.002) {
@@ -117,7 +126,17 @@ void fragment() {
 		// roughly what colour the surface has, whatever light it is in now
 		float light = dot(textureLod(screen, SCREEN_UV, 4.0).rgb, vec3(0.3, 0.55, 0.15));
 		vec3 body = scr / ((kind == 13 ? 0.09 : 0.38) + 1.1 * light);
-		out_col += body * col * k * (1.0 - smoothstep(0.3, 1.0, max(scr.r, max(scr.g, scr.b))));
+		float room_left = 1.0 - smoothstep(0.3, 1.0, max(scr.r, max(scr.g, scr.b)));
+		if (kind == 18 || kind == 7) {
+			// lamplight is amber on a violet floor too, not pink; and where it
+			// falls the evening is gone, so a pale floor has its pool of light as well
+			body = mix(body, vec3(dot(body, vec3(0.3, 0.55, 0.15))), 0.65);
+			room_left = 1.0 - smoothstep(0.34, 0.92, max(scr.r, max(scr.g, scr.b)));
+			// a hall's lamps (own number) overlap, so they leave what is bright as it is
+			float lift = min(k * 1.6, 1.0) * (0.4 + 0.6 * room_left) + ink.a * fall(r) * room_left;
+			out_col += scr * min(lift, 1.0) * dusk * vec3(1.12, 1.0, 0.8);
+		}
+		out_col += body * col * k * room_left;
 	}
 	COLOR = vec4(out_col, dark);
 }

@@ -100,10 +100,12 @@ class Bench extends CharPanels.Base:
 			if cr().KIND_TAB[k] == tab:
 				kind = k
 				list += cr().of_kind(k)
-		if kind == "mod":
+		if tab == "mods":
 			var by := {}
 			for b in list:
-				if not by.has(str(b.stat)):
+				if str(b.kind) != "mod":
+					by[str(b.key)] = b
+				elif not by.has(str(b.stat)):
 					by[str(b.stat)] = _next_mk(str(b.stat), list)
 			list = by.values()
 		var order := {}
@@ -114,7 +116,7 @@ class Bench extends CharPanels.Base:
 
 	func _next_mk(stat: String, list: Array) -> Dictionary:
 		var on: int = cr().mod_mk(int(g.S.hull_id), stat)
-		var grades: Array = list.filter(func(b): return str(b.stat) == stat)
+		var grades: Array = list.filter(func(b): return str(b.get("stat", "")) == stat)
 		grades.sort_custom(func(a, b): return int(a.mk) < int(b.mk))
 		var next := {}
 		for b in grades:
@@ -134,6 +136,8 @@ class Bench extends CharPanels.Base:
 		var key := str(b.key)
 		if str(b.kind) == "mod" and cr().mod_mk(int(g.S.hull_id), str(b.stat)) >= int(b.mk):
 			return ["Fitted  ·  " + _fin_name(b), Style.CYAN] if cr().mod_mk(int(g.S.hull_id), str(b.stat)) == int(b.mk) and _fin_name(b) != "" else ["Fitted", Style.CYAN]
+		if str(b.kind) == "alien" and not cr().queued(key) and (g.ftech.flown(key) or g.ftech.loose(key) > 0):
+			return ["Fitted", Style.CYAN] if g.ftech.flown(key) else ["Ready to fit", Style.GOOD]
 		if cr().queued(key) and not str(b.kind) in ["munition", "meal", "gunmod"]:
 			return ["Building", Style.CYAN]
 		if not cr().has(key):
@@ -219,7 +223,7 @@ class Bench extends CharPanels.Base:
 		jobs = []
 		view = null
 		queue_n = cr().st().queue.size()
-		heading("GALLEY" if ctx == "galley" else "CRAFTING BENCH", "%s  ·  %s  ·  %s CR" % [str(cr().CTX_NAMES.get(ctx, ctx)), str(g.db.hull(int(g.S.hull_id)).name), g.fmt(float(g.S.credits))])
+		heading("GALLEY" if ctx == "galley" else "CRAFTING BENCH", "%s  ·  %s  ·  ₢%s" % [str(cr().CTX_NAMES.get(ctx, ctx)), str(g.db.hull(int(g.S.hull_id)).name), g.fmt(float(g.S.credits))])
 		if tab == "apart":
 			build_apart()
 			build_queue()
@@ -236,7 +240,7 @@ class Bench extends CharPanels.Base:
 			var cd := card(c, side - 14.0)
 			left.add_child(cd)
 			# a mod of another grade is open: its card stays lit
-			if str(b.get("kind", "")) == "mod" and str(c.stat) == str(b.stat):
+			if str(b.get("kind", "")) == "mod" and str(c.get("stat", "")) == str(b.stat):
 				cd.add_theme_stylebox_override("normal", Kiosk.bar("sel", Style.ACCENT))
 		if tab == "parts":
 			var hidden: int = cr().parts().size() - list.size()
@@ -308,6 +312,8 @@ class Bench extends CharPanels.Base:
 		match str(b.kind):
 			"mod":
 				mod_stats(v, b)
+			"alien":
+				foreign(v, b)
 			"part":
 				v.add_child(Kiosk.stat_sheet(g, Kiosk.equipment_rows(g, str(b.slot), int(b.eq))))
 				var cur := Kiosk.fitted_name(g, str(b.slot))
@@ -385,10 +391,39 @@ class Bench extends CharPanels.Base:
 			finishes(v, b)
 			if was < int(b.mk) and Refit.mult(S2, hid, stat) <= Refit.mult(g.S, hid, stat) + 0.0005:
 				v.add_child(para("A mod you bought long ago already gives as much here. The two don't stack.", Style.WARN))
-		# the craft slots of the ship you fly
+		slot_row(v)
+
+	## A foreign part: what is on this ship, and the button that fits it.
+	func foreign(v: VBoxContainer, b: Dictionary):
+		var ui = g.ui
+		var ft = g.ftech
+		var key := str(b.key)
+		var hid := int(g.S.hull_id)
+		var ship := str(g.db.hull(hid).name)
+		var n: int = ft.loose(key)
+		var has: Array = ft.ships(key)
+		v.add_child(para("One foreign part to a ship. It takes a mod slot and comes off whole.", Style.DIM))
+		if not has.is_empty():
+			v.add_child(ui.lbl("On your " + ", ".join(has), 8, Style.CYAN))
+		if n > 0:
+			var no: String = ft.fit_lock(key, hid)
+			if no != "Already fitted":
+				var bt := Kiosk.action_bar(g, "Fit it to your " + ship, func():
+					ft.fit(key, hid)
+					rebuild(), Style.ACCENT, "", true, no != "", no)
+				bt.set_meta("fit", true)
+				v.add_child(bt)
+				var old: String = ft.on(hid)
+				v.add_child(ui.lbl(no if no != "" else ("You have %d. The %s comes off." % [n, ft.def(old).name] if old != "" else "You have %d ready." % n), 8, Style.DIM))
+		slot_row(v)
+
+	## The craft slots of the ship you fly.
+	func slot_row(v: VBoxContainer):
+		var ui = g.ui
+		var hid := int(g.S.hull_id)
 		var fit: Dictionary = cr().fitted(hid)
 		var f := Page.flow()
-		f.add_child(ui.lbl("Mod slots on your %s  %d / %d" % [str(g.db.hull(hid).name), fit.size(), cr().slots(hid)], 8, Style.CYAN))
+		f.add_child(ui.lbl("Mod slots on your %s  %d / %d" % [str(g.db.hull(hid).name), cr().used_slots(hid), cr().slots(hid)], 8, Style.CYAN))
 		for s in fit:
 			var s2: String = s
 			var id := "mod:" + s2
@@ -403,6 +438,10 @@ class Bench extends CharPanels.Base:
 			if sure == id:
 				bt.add_theme_color_override("font_color", Style.WARN)
 			f.add_child(bt)
+		if g.ftech.on(hid) != "":
+			f.add_child(ui.btn("%s   ×" % g.ftech.def(g.ftech.on(hid)).name, func():
+				g.ftech.take_off(hid)
+				rebuild(), false, "Take it off. You keep the part.", 8))
 		v.add_child(f)
 
 	## The metal the mod is finished in: three buttons, the picked one lit.
@@ -478,23 +517,25 @@ class Bench extends CharPanels.Base:
 			var fm := "vx_int_food_" + str(k)
 			var fp: Control = ui.vicon(g.vworld.thumb(fm, Vector2i(24, 24)), Vector2(24, 24)) if g.vworld != null and g.vworld.layer.has_sprite(fm) else Style.icon_rect("inventory", 2, Style.CYAN)
 			v.add_child(mat_row(fp, c.food_name(str(k)), c.food_have(str(k)), int(b.ing[k]), w))
+		if str(b.kind) == "alien":
+			v.add_child(mat_row(Style.icon_rect("gem", 2, g.ftech.GOODS[b.fac].col), g.ftech.GOODS[b.fac].name, g.ftech.goods_of(str(b.fac)), g.ftech.need(key), w))
 		for r in mats:
 			v.add_child(mat_row(Page.res_pic(g, int(r), 24.0), str(g.db.res(int(r)).name), c.have(int(r)), int(mats[r]), w))
 		v.add_child(ui.spacer(2))
 		var lines: Array = [["Bench time", c.time_text(c.craft_time(b)), "", null]]
-		if not mats.is_empty():
+		if not mats.is_empty() and str(b.kind) != "alien":
 			var lc: Dictionary = c.local_cost(b)
-			lines.append(["Worth to make", g.fmt(float(lc.cr)) + " CR", "", null])
+			lines.append(["Worth to make", "₢" + g.fmt(float(lc.cr)), "", null])
 		var shop: float = c.shop_price(b)
 		if shop > 0.0:
-			lines.append(["Same from a shop", g.fmt(shop) + " CR", "", null])
+			lines.append(["Same from a shop", "₢" + g.fmt(shop), "", null])
 		v.add_child(Kiosk.stat_sheet(g, lines))
 		v.add_child(ui.spacer(2))
 		if not c.has(key):
 			v.add_child(ui.wrap_lbl("You don't have this blueprint. It comes from %s." % c.source_text(b), 8, Style.GOLD, w))
 			if int(b.get("price", 0)) > 0:
 				var bl: String = c.buy_lock(key, ctx)
-				var bb := Kiosk.action_bar(g, "Buy blueprint  %s CR" % g.fmt(float(b.price)), func():
+				var bb := Kiosk.action_bar(g, "Buy blueprint  ₢%s" % g.fmt(float(b.price)), func():
 					c.buy(key, ctx)
 					rebuild(), Style.ACCENT, "", true, bl != "", bl)
 				v.add_child(bb)
@@ -502,7 +543,7 @@ class Bench extends CharPanels.Base:
 					v.add_child(ui.wrap_lbl(bl, 8, Style.DIM, w))
 			return
 		var lock: String = c.lock(key, ctx)
-		var word := "Cook it" if str(b.kind) == "meal" else "Build it"
+		var word := "Cook it" if str(b.kind) == "meal" else ("Build another" if str(b.kind) == "alien" and (c.queued(key) or g.ftech.loose(key) > 0 or not g.ftech.ships(key).is_empty()) else "Build it")
 		if c.refinish(b, int(g.S.hull_id)):
 			word = "Change the finish"
 		elif str(b.kind) == "mod" and int(b.mk) > 1:
@@ -520,7 +561,7 @@ class Bench extends CharPanels.Base:
 			var ml: String = g.industry.buy_missing_lock(mats)
 			v.add_child(ui.shop_gate(ui.btn("Buy missing", func():
 				g.industry.buy_missing(mats)
-				rebuild(), ml != "", ml if ml != "" else "%s CR from the station stores" % g.fmt(g.industry.buy_missing_cost(mats)), 8), "gear", true))
+				rebuild(), ml != "", ml if ml != "" else "₢%s from the station stores" % g.fmt(g.industry.buy_missing_cost(mats)), 8), "gear", true))
 			var off: Array = c.local_cost(b).off
 			if not off.is_empty():
 				v.add_child(ui.wrap_lbl("Not sold here, mine or fetch: " + ", ".join(off), 8, Style.DIM, w))
@@ -546,7 +587,7 @@ class Bench extends CharPanels.Base:
 		for r in next.mats:
 			v.add_child(mat_row(Page.res_pic(g, int(r), 24.0), str(g.db.res(int(r)).name), c.have(int(r)), int(next.mats[r]), w))
 		var no: String = c.bench_lock()
-		var bt := Kiosk.action_bar(g, "Fit another arm  %s CR" % g.fmt(float(next.cost)), func():
+		var bt := Kiosk.action_bar(g, "Fit another arm  ₢%s" % g.fmt(float(next.cost)), func():
 			c.bench_upgrade()
 			rebuild(), Style.ACCENT, "", true, no != "", no if no != "" else "Opens %s mods" % MK[c.bench_level() + 1])
 		bt.set_meta("arm", true)

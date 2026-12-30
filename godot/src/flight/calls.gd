@@ -235,7 +235,7 @@ func _rescue(mult: float, aboard: bool):
 		return
 	say("I see you! Oh, I see you. Coming over.", true)
 	_let_go()
-	te.finish("rescue", 0.0, "Pilot found: %s CR when you next dock" % g.fmt(float(r.pay)))
+	te.finish("rescue", 0.0, "Pilot found: ₢%s when you next dock" % g.fmt(float(r.pay)))
 
 ## The captain who called won't forget it.
 func _remember(what: String):
@@ -269,7 +269,7 @@ func _raid(d: float) -> bool:
 		say("You beautiful thing! Take those crates, they're yours.", true)
 		te._cue("contract")
 		te.amb.send_off(o, 6.0)
-		te.finish("won", pay, "The %s is safe: +%s CR, and they left you cargo" % [ev.name, g.fmt(pay)])
+		te.finish("won", pay, "The %s is safe: +₢%s, and they left you cargo" % [ev.name, g.fmt(pay)])
 		return true
 	o.hp = maxf(1.0, g.combat.hp_cap(o) * left() / float(ev.limit))
 	for r in foes:
@@ -414,7 +414,7 @@ func searched(m: Dictionary, died := false):
 		g.earn(pay)
 		s.earned = float(s.earned) + pay
 		g.factions.change("concord", te.RESCUE_REP, "told a crew's families what happened")
-		text = "Now somebody knows what happened to the %s: +%s CR for its log" % [te.ev.name, g.fmt(pay)]
+		text = "Now somebody knows what happened to the %s: +₢%s for its log" % [te.ev.name, g.fmt(pay)]
 		var bp: String = g.salvage.grant_bp() if te.rng.randf() < te.DERELICT_BP else ""
 		if bp != "":
 			text += ", and a blueprint"
@@ -433,11 +433,11 @@ func draw(dr, lw: float, pulse: float):
 	var p: Vector2 = ev.p
 	var c := col()
 	if str(ev.stage) == "blow":
-		dr.ci.draw_arc(p, BLOW_R, 0, TAU, 64, Color("#ff5a4a", 0.35 + 0.4 * pulse), lw * 2.0)
+		g.jrings.ring(p, BLOW_R, Color("#ff5a4a", 0.35 + 0.4 * pulse))
 	elif ev.call in ["air", "core", "fake"]:
-		dr.ci.draw_arc(p, NEAR_R, 0, TAU, 40, Color(c, 0.2 + 0.3 * pulse), lw)
+		g.jrings.ring(p, NEAR_R, Color(c, 0.2 + 0.3 * pulse))
 	if str(ev.stage) == "cross":
-		dr.ci.draw_arc(p, NEAR_R * 0.8, -PI / 2, -PI / 2 + TAU * float(ev.cross) / CROSS_T, 40, Color("#8fe07a"), lw * 3.0)
+		g.jrings.fill(p, NEAR_R * 0.8, float(ev.cross) / CROSS_T, Color("#8fe07a"))
 	dr.label(p + Vector2(0, -52), "DISTRESS BEACON" if ev.call == "fake" else str(ev.name).to_upper(), c, 9)
 	if ev.call == "raid" or str(ev.stage) == "fight":
 		for r in te.pirates_left():

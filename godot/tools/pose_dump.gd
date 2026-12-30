@@ -1,7 +1,7 @@
 extends "res://tools/giant_sheet.gd"
 ## Dev tool: where every part of a duel boss's body (src/onfoot/duels/), or of a
 ## giant beast (worm, hill, krak, ray, stilt, crab, levi: the poses of giant_sheet.gd), is in one
-## pose, for tools/murals.py to build the same body in Blender.
+## pose, for art/voxel/pipeline/mural_boards.py to build the same body.
 ##   godot --headless --path godot -s res://tools/pose_dump.gd -- out.json boss pose [heat 0-2]
 ## Writes [[model, [x, y, z], [the way's three axes], [pivot], scale], ...], the boss
 ## at 0, 0 facing +x, in the game's own space (y towards the camera). A model that
@@ -13,13 +13,14 @@ const Bent := preload("res://src/art/bent.gd")
 ## Stands in for the voxel layer and only takes notes.
 class Notes:
 	var rows: Array = []
+	var gild := 0.0
 	var view_tan := 1.43
 	var real = load("res://src/art/voxel.gd").new(null)
 	func sprite(m: String):
 		return real.sprite(m)
 	func near(p: Vector3) -> float:
 		return p.y + p.z / view_tan
-	func put_limb(m: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, k := 1.0, _f := 0.0, _o = null, _g := 0.0, _u := 0.0, _l := 0.0, b := []):
+	func put_limb(m: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, k := 1.0, _f := 0.0, _o = null, _g := 0.0, _u := 0.0, _l := 0.0, b := [], _on := [], _gold := 0.0):
 		var row := [m, v3(at), [v3(way.x), v3(way.y), v3(way.z)], v3(pivot), k]
 		if not b.is_empty():
 			var e: int = int(b[0]) * Bent.WIDE * 4

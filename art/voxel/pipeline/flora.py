@@ -508,6 +508,21 @@ def tallgrass(v):
     return m
 
 
+def snip(v):
+    """What a shot or a blast tears off: a few blades, or a leaf."""
+    m = V.Model(11, 9, 5)
+    if v:
+        m.bar((-3.6, 0, 1.4), (3.4, 0.4, 1.4), 0.55, "leaf2")
+        m.bar((-1.8, 1.0, 1.6), (2.0, 1.2, 1.6), 0.8, "leaf1")
+        m.bar((-1.6, -1.0, 1.6), (2.2, -0.6, 1.6), 0.8, "leaf3")
+    else:
+        m.bar((-4.0, -1.4, 1.2), (3.2, 0.4, 1.8), 0.55, "ter_grass1")
+        m.bar((-2.6, 1.6, 1.2), (3.8, -0.8, 2.2), 0.55, "ter_tip")
+        m.bar((-1.0, 2.2, 1.0), (2.4, 2.6, 1.4), 0.55, "ter_grass2")
+    m.soft = False
+    return m
+
+
 def heath(v):
     """Low cushions in flower."""
     m = V.Model(20, 16, 9)
@@ -859,7 +874,7 @@ MODELS = {
     "heath": (lambda: heath(0), 0), "heath_v2": (lambda: heath(1), 0), "bloom": (bloom, 2.0), "thorn": (thorn, 0),
     "agave": (agave, 0), "tubes": (lambda: tubes(0), 0), "tubes_v2": (lambda: tubes(1), 0),
     "lichen": (lambda: lichen(0), 0), "lichen_v2": (lambda: lichen(1), 0), "shards": (shards, 0), "log": (log, 0), "stump": (stump, 0),
-    "tub": (tub, 0), "hedge": (lambda: hedge(0), 0), "hedge_v2": (lambda: hedge(1), 0),
+    "snip": (lambda: snip(0), 0), "snip_v2": (lambda: snip(1), 0), "tub": (tub, 0), "hedge": (lambda: hedge(0), 0), "hedge_v2": (lambda: hedge(1), 0),
     "basket": (basket, 0), "pond": (pond, 0),
 }
 for _i, _k in enumerate(("tuft", "dry", "petals", "clover", "buttons", "moss", "shells", "twigs", "litter", "frost", "cinder", "chips", "pads")):

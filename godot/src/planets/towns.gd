@@ -248,7 +248,9 @@ static func draw(s, v):
 		var z: float = ((Gen.BASE_H + float(k.up) * Gen.LEVEL_H) * Gen.VOX if k.has("up") else s.ground_lift(p)) + float(k.get("z", 0.0))
 		if k.has("model"):
 			var n := int(k.get("n", 1))
-			v.put(str(k.model) + ("_%d" % posmod(int(s.t * float(k.fps)) + int(k.get("ph", 0)), n) if n > 1 else ""), p, float(k.get("a", 0.0)), float(k.sc), Color(0, 0, 0, 1), z, p.y + float(k.get("order", 0.0)))
+			var nm := str(k.model) + ("_%d" % posmod(int(s.t * float(k.fps)) + int(k.get("ph", 0)), n) if n > 1 else "")
+			var ord := p.y + float(k.get("order", 0.0))
+			s.moves.put_whole(v, nm, p, float(k.get("a", 0.0)), float(k.sc), Color(0, 0, 0, 1), z, ord)
 		if k.has("light"):
 			var q := p
 			if k.has("sweep"):               # a lamp that goes round
@@ -263,7 +265,7 @@ static func shade(s, ci: CanvasItem):
 		for i in range(l.size() - 1):
 			if s.visible_at(l[i], 120.0):
 				var down := Vector2(12, 22 - (Gen.BASE_H + float(b.under) * Gen.LEVEL_H) * Gen.VOX * s.vox.view_tan)
-				ci.draw_colored_polygon(PackedVector2Array([l[i] + down, l[i + 1] + down, r[i + 1] + down, r[i] + down]), Color(0, 0, 0, 0.38))
+				ci.draw_primitive(PackedVector2Array([l[i] + down, l[i + 1] + down, r[i + 1] + down, r[i] + down]), [Color(0, 0, 0, 0.38)], [])      # (a polygon fails where a step is folded)
 
 # ------------------------------------------------------ how far things are
 

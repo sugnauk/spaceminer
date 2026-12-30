@@ -48,6 +48,8 @@ var no_edge := {}                # tiles without a wall on their edges (stairs, 
 class Quilt extends Node2D:
 	const N := 16                # tiles a side
 	const KEEP := 16
+	const KEEP_LEAN := 11        # on a phone, which also paints LAY_LEAN a frame:
+	const LAY_LEAN := 3          # each needs twice its memory until it is done
 	var s
 	var calm := false
 	var live
@@ -88,11 +90,13 @@ class Quilt extends Node2D:
 			return
 		var a := ((view.position / (N * T)) - Vector2(0.4, 0.4)).floor()
 		var z := ((view.end / (N * T)) + Vector2(0.4, 0.4)).floor()
+		var lean := Voxel.Packed.lean()
+		var before := parts.size()
 		for y in range(int(a.y), int(z.y) + 1):
 			for x in range(int(a.x), int(z.x) + 1):
-				if not parts.has(Vector2i(x, y)):
+				if not parts.has(Vector2i(x, y)) and not (lean and parts.size() - before >= LAY_LEAN):
 					_part(Vector2i(x, y))
-		if parts.size() > KEEP:
+		if parts.size() > (KEEP_LEAN if lean else KEEP):
 			for c in parts.keys():
 				if not Rect2i(Vector2i(a) - Vector2i.ONE, Vector2i(z - a) + Vector2i(3, 3)).has_point(c):
 					parts[c].queue_free()
@@ -270,7 +274,7 @@ func _step_below():
 		return
 	below.position = (cam - Vector2(mw, mh) * T * 0.5) * SLIDE
 	var b = below.get_meta("bake")
-	if b.baked_scale == Vector2.ZERO and is_inside_tree():
+	if is_inside_tree() and (b.baked_scale == Vector2.ZERO or absf(deep.view_tan - vox.view_tan) > 0.005 and view_deg == g.cams.foot_want(self)):
 		_far_light(deep.material)
 		deep.view_tan = vox.view_tan
 		var k := 0.42
@@ -324,6 +328,9 @@ func settle(names: Array):
 
 func theme_name() -> String:
 	return "roofs"
+
+func low_kit() -> Dictionary:
+	return {}
 
 func _skyline():
 	skyline.resize(mw * mh)
@@ -457,7 +464,7 @@ func los(a: Vector2, b: Vector2) -> bool:
 			continue
 		if _crosses(s, a, b):
 			return false
-	return true
+	return not doorways.stops(a, b)
 
 static func _crosses(r: Rect2, a: Vector2, b: Vector2) -> bool:
 	if maxf(a.x, b.x) < r.position.x or minf(a.x, b.x) > r.end.x or maxf(a.y, b.y) < r.position.y or minf(a.y, b.y) > r.end.y:
@@ -551,7 +558,7 @@ func leave():
 	close_loot()
 	SiteOffer.leaving(self)
 	if g.get("roles") != null:
-		g.roles.squad_back(downed(true), objective.done)
+		g.roles.squad_back(allies, objective.done)
 		g.roles.set_injury(g.personal.max_hp() - float(player.hp))
 	if objective.done:
 		g.ground.complete(" · loot: " + ", ".join(loot_log.slice(0, 4)) if not loot_log.is_empty() else "")

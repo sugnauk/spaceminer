@@ -27,6 +27,8 @@ extends "res://src/stations/deep_site.gd"
 ##                wings, until the post's power is cut
 ##   the bridge   three levers, once each: locks, lights, air
 ##
+## Who is on duty, off duty and let out to work: hulk_life.gd.
+##
 ## Two maps (`m.map`): the spine with its six wings, and the wheel. In the wheel
 ## the cells stand in a ring round an open well, four wings of six, with the
 ## watch post on an island in the middle of it. Two bridges lead over the well
@@ -84,6 +86,9 @@ var doc := {}                    # Doc Hexley, out of the fight while at work
 var bed := {}                    # the patient's cell
 var jam := false
 
+func make_life():
+	return load("res://src/stations/hulk_life.gd").new(self, int(mission.seed) ^ 0x51f8)
+
 func riot() -> bool:
 	return sv() in ["riot", "trapped"]
 
@@ -92,6 +97,18 @@ func theme_name() -> String:
 
 func site_theme() -> String:
 	return "hulk"
+
+## Cast blocks and laundry bins, and a door in each narrow way.
+func low_kit() -> Dictionary:
+	return {"look": "prison", "per": 70, "door": "steel", "named": true}
+
+## The gates and the wings' shutters come down there.
+func low_keep() -> Array:
+	var out: Array = gates.map(func(q): return (q.r as Rect2).grow(30.0))
+	for w in wings:
+		for m in w.mouths:
+			out.append((m.r as Rect2).grow(30.0))
+	return out
 
 # -------------------------------------------------------------------- build
 
@@ -933,7 +950,7 @@ func _operate(dt: float):
 	if bed.is_empty():
 		return
 	if doc.is_empty():
-		var near_it: Array = allies.filter(func(a): return a.has("mate") and not a.down and (a.p as Vector2).distance_to(bed.p) < 130.0)
+		var near_it: Array = allies.filter(func(a): return a.has("mate") and not a.get("squad", false) and not a.down and (a.p as Vector2).distance_to(bed.p) < 130.0)
 		if near_it.is_empty():
 			return
 		doc = near_it[0]
@@ -1082,6 +1099,8 @@ func draw_room(v):
 		v.put("vx_ph_bars_open" if c.open else "vx_ph_bars", p, 0.0, 1.0, z0, 0.0, p.y)
 		if str(c.kind) != "":
 			var who: Dictionary = c.who
+			if life != null and not c.get("asleep", false) and life.draw_cell(v, c):
+				continue
 			v.begin_group()
 			var to: float = ((player.p as Vector2) - (c.at as Vector2)).angle()
 			var near_you: bool = (player.p as Vector2).distance_to(c.at) < 110.0

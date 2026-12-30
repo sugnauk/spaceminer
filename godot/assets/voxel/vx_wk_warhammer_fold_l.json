@@ -8,5 +8,6 @@
  "name": "vx_wk_warhammer_fold_l",
  "w": 46,
  "h": 28,
- "depth": 11
+ "depth": 11,
+ "belly": true
 }

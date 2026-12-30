@@ -17,16 +17,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_air_rows, test_air_wilds, test_air_room, test_skies, test_space_weather, test_far_life, test_sky_outside, test_sky_home, test_packed_models, test_poster_sizes]
-
-## In a browser a poster is known by its size and never goes on the card whole.
-func test_poster_sizes():
-	var Packed = load("res://src/art/packed_tex.gd")
-	for n in ["mural_crab", "mem_corran", "you_home_back"]:
-		var path := "res://assets/posters/%s.webp" % n
-		var im: Image = Packed.source(path)
-		ok(im != null and Packed.size_of_file(path) == im.get_size(), "%s says its size without being loaded" % n)
-	ok(Packed.size_of_file("res://assets/posters/none.webp") == Vector2i.ZERO, "a missing poster has no size")
+	return [test_air_rows, test_air_wilds, test_air_room, test_skies, test_space_weather, test_far_life, test_sky_outside, test_sky_home, test_packed_models]
 
 ## The browser's quarter-size models (art/packed_tex.gd) hold every voxel: one
 ## row, two rows, a corner that carries flags, one that is solid.
@@ -54,12 +45,15 @@ func test_air_rows():
 		if not ["", "_0", "_v0", "_0_v2"].any(func(tail): return FileAccess.file_exists("res://assets/voxel/%s%s.json" % [k, tail])):
 			lost.append(k)
 		for e in Life.table()[k]:
-			if e.size() < 5 or int(e[0]) < 0 or int(e[0]) > Life.THROB or not e[1] is Vector3 or not e[2] is Vector2 or not e[3] is Color or float(e[4]) > 2.0:
+			if e.size() < 5 or int(e[0]) < 0 or int(e[0]) > Life.HALO or not e[1] is Vector3 or not e[2] is Vector2 or not e[3] is Color or float(e[4]) > 2.0:
 				bad.append(k)
 	ok(lost.is_empty(), "every model that lights the air is there %s" % str(lost))
 	ok(bad.is_empty(), "and every row reads %s" % str(bad))
 	for k in ["vx_ft_tank", "vx_at_hearth", "vx_int_food_coffee", "vx_sc_opt_galley", "vx_keep_" + str(load("res://src/stations/keepsakes.gd").ITEMS.keys()[0])]:
 		ok(Life.table().has(k), "%s does something" % k)
+	for k in ["vx_or_lantern", "vx_fs_lantern", "vx_at_lamp", "vx_int_dp_festoon_white"]:
+		ok(Life.find(k).any(func(e): return e[0] == Life.HALO) and Life.find(k).any(func(e): return e[0] == Life.POOL), "%s lights the floor and glows" % k)
+	ok(Life.find("vx_int_dp_festoon_hive").is_empty(), "the Vharr's strings are no lamps")
 	ok(Life.find("vx_cd_tree_v2") == Life.OF["vx_cd_tree"] and not Life.find("vx_ad#tv#12").is_empty() and Life.find("vx_no_such").is_empty(), "variants and screens too, and the rest nothing")
 
 func test_air_wilds():

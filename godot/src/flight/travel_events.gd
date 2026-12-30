@@ -262,7 +262,7 @@ func roll_trip(sec: String, how: String) -> String:
 	var kind := pick(sec, rng.randf())
 	if kind != "ambush" and amb.hunted() and rng.randf() < HUNT_SHARE:
 		kind = "ambush"          # somebody you wronged has found you
-	if kind == "ambush" and first_trip():
+	if kind == "ambush" and (first_trip() or g.holds.guarded(int(g.db.system_of(int(g.S.current)))) and rng.randf() < g.holds.SAFER):
 		return ""
 	count(kind)
 	return kind
@@ -325,7 +325,7 @@ func on_job(wi: int) -> bool:
 func busy() -> bool:
 	if g.pilot.engaged() or g.lightspeed.busy():
 		return true
-	return str(ev.kind) != "ambush" and on_job(int(ev.wi))
+	return not ev.is_empty() and str(ev.kind) != "ambush" and on_job(int(ev.wi))
 
 func _on_destroyed(info: Dictionary):
 	if str(info.get("who", "")) == "player" and not ev.is_empty():
@@ -615,7 +615,7 @@ func _step_fight():
 		st().earned = float(st().earned) + pay
 		g.bus.emit_event("contract", {"id": "tev:%d" % int(st().fired), "kind": "bounty", "state": "done", "wi": int(ev.wi), "pay": pay})
 		_cue("contract")
-		finish("won", pay, "Raiders cleared: +%s CR bounty (strip the wrecks for salvage)" % g.fmt(pay))
+		finish("won", pay, "Raiders cleared: +₢%s bounty (strip the wrecks for salvage)" % g.fmt(pay))
 		return
 	if far and amb.on():
 		amb.away("Broke contact: the raiders lost you")

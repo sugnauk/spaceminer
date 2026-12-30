@@ -8,7 +8,8 @@ extends "res://src/stations/exchange.gd"
 ##   func make_plan() -> Dictionary:
 ##     floors   [{id, name, lv, sub, crowd, grid: DeckGrid}], all in the same tile grid
 ##     shops    zone id (shop_items.gd ZONES) -> [floor, first column, first row]; a
-##              shop stands at the height of the tiles under it
+##              shop stands at the height of the tiles under it; then its width and
+##              depth in tiles, if not the usual ones
 ##     lifts    [{fl, x, y, to: -1 out | a floor, label, sign}], x and y in tiles; the
 ##              first way out is where you arrive
 ##     outside  {model, pieces, piece, at: Vector2 (its middle, tiles), lift: [per floor], scale}
@@ -22,16 +23,24 @@ extends "res://src/stations/exchange.gd"
 const Grid := preload("res://src/stations/deck_grid.gd")
 const DeckCrowd := preload("res://src/stations/deck_crowd.gd")
 const DeckShade := preload("res://src/stations/deck_shade.gd")
+const Slant := preload("res://src/art/slant.gd")
+const DeckSlants := preload("res://src/stations/deck_slants.gd")
+const WallBays := preload("res://src/stations/wall_bays.gd")
+const DeckDay := preload("res://src/stations/deck_day.gd")
+const ShopDress := preload("res://src/stations/shop_dress.gd")
+const Discs := preload("res://src/core/discs.gd")
 
 const CELL := 14                # tiles in a baked piece of floor, each way
 const KEEP := 700.0             # a baked piece is let go this far outside the view
 const UP := 90.0                # room over a piece for what stands on its north edge
 const STARS := 170
 
+var dressed := {}                 # shop -> the pieces shop_dress.gd put in it
 var lift_hint := "other floors and your ship; press M for the map"
 var deck: Dictionary = {}       # make_plan()'s answer
 var span := 60                  # tiles from one floor's origin to the next
 var edge_of: Array = []         # per floor: its grid's edges
+var cuts: Array = []            # and its slanted walls (deck_slants.gd)
 var cells := {}                 # Vector3i(floor, column, row) -> [statics, props, lamps]
 var shown := {}                 # Vector2i(column, row) -> Voxel.Baked
 var bake_at := Vector2.ZERO     # the scale the pieces were baked at
@@ -39,6 +48,7 @@ var hit := {}                   # Vector3i(floor, x, y) -> blockers touching tha
 var hits := 0                   # blockers in it so far
 var sky: Node2D
 var stars: Array = []
+var record := {}                # one left lying here (core/discs.gd): {key, p}
 
 func make_plan() -> Dictionary:
 	return {}
@@ -56,6 +66,14 @@ func map_pois(_f: int) -> Array:
 ## Do the makers advertise here?
 func adverts() -> bool:
 	return true
+
+## Do its back walls get the wide pieces (wall_bays.gd)?
+func wall_bays() -> bool:
+	return false
+
+## The corners its deck runs between, where that has slanted walls (station_outline.gd).
+func outline() -> Array:
+	return []
 
 ## Where the parcel drones cross floor f.
 func flyway(f: int) -> Vector2:
@@ -87,11 +105,20 @@ func setup(game, o := {}):
 func make_crowd(seed_: int):
 	return DeckCrowd.new(self, seed_)
 
+## Give a crowd the hours of this kind of place (deck_day.gd KINDS), from make_crowd().
+func keep_hours(c, kind: String):
+	if g.get("routines") != null:
+		day = DeckDay.new(self, kind)
+		day.people(c)
+	return c
+
 func make_depth():
 	return DeckShade.new(self)
 
 func build():
+	Slant.made.clear()
 	for f in range(FLOORS.size()):
+		cuts.append(DeckSlants.cut(FLOORS[f].grid, outline()) if f == 0 and not outline().is_empty() else [])
 		edge_of.append(FLOORS[f].grid.edges())
 	depth = make_depth()
 	for f in range(FLOORS.size()):
@@ -105,15 +132,19 @@ func build():
 		bf = f
 		_lay_floor(f)
 		_raise_walls(f)
+		DeckSlants.raise(self, f, cuts[f])
 	for l in deck.lifts:
 		_add_lift(l)
 	for z in range(Items.ZONES.size()):
 		if zone_open(z):
 			var from: Dictionary = depth.shops.marks(zone_floor(z))
+			lent = str(Items.ZONES[z].id) == HiveLook.TRADER
 			build_shop(z)
 			depth.shops.settle(z, from)
+			ShopDress.dress(self, z)
 			staff(z, int(from.keepers))
 			depth.shops.build(z)
+			lent = false
 	for f in range(FLOORS.size()):
 		bf = f
 		furnish(f)
@@ -123,6 +154,8 @@ func build():
 	ads.build()
 	if adverts():
 		HallAdverts.new(self).build()
+	if wall_bays():
+		WallBays.hall(self)
 	door = hangar_lift().p
 	_sort_cells()
 
@@ -144,8 +177,9 @@ func _lay_floor(f: int):
 	for z in range(Items.ZONES.size()):
 		if zone_open(z) and zone_floor(z) == f and not big_store(z):
 			var s: Array = deck.shops[str(Items.ZONES[z].id)]
-			for y in range(SHOP_D):
-				for x in range(SHOP_W):
+			var sz := shop_size(z)
+			for y in range(sz.y):
+				for x in range(sz.x):
 					shop[Vector2i(int(s[1]) + x, int(s[2]) + y)] = z
 	for y in range(gr.h):
 		for x in range(gr.w):
@@ -155,15 +189,20 @@ func _lay_floor(f: int):
 			var z: float = gr.za[y * gr.w + x]
 			var ord := -9000.0 + z * 10.0 + y * T
 			if shop.has(Vector2i(x, y)):
+				lent = str(Items.ZONES[int(shop[Vector2i(x, y)])].id) == HiveLook.TRADER
 				depth.shops.floor_tile(int(shop[Vector2i(x, y)]), f, x, y, z, ord)
+				lent = false
 			elif k == Grid.STAIR:
 				# a flight is two tiles wide and two deep, drawn from its north-west tile
 				if gr.at(x, y - 1) != Grid.STAIR and _stair_col(gr, x, y) % 2 == 0:
-					add_prop("vx_int_stairs_wide", at(f, x + 1.0, y + 1.0), HALL_SLOT, 0.0, Vector2.ZERO, gr.zb[(y + 1) * gr.w + x], oy(f) + (y + 2) * T - 1.0)
+					add_prop(stair_model(), at(f, x + 1.0, y + 1.0), HALL_SLOT, 0.0, Vector2.ZERO, gr.zb[(y + 1) * gr.w + x], oy(f) + (y + 2) * T - 1.0)
 			else:
 				var nm := str(gr.model(x, y))
 				if nm != "":
 					add_static(Vary.tile(nm, x, y, f), at(f, x + 0.5, y + 0.5), HALL_SLOT, 0.0, z, ord)
+					if gr.slant.has(Vector2i(x, y)):
+						var st: Array = statics[f].back()
+						st[0] = DeckSlants.tile(gr, x, y, st[0])
 
 func _stair_col(gr, x: int, y: int) -> int:
 	var n := 0
@@ -183,6 +222,9 @@ func wall_model(what: String, x: int, y: int) -> String:
 		"drop":
 			return Vary.tile("vx_int_deck_front", x, y, 25)
 	return {"front": "vx_int_wall_front", "side": "vx_int_wall_side", "rail": "vx_int_rail", "rail_side": "vx_int_rail_side"}.get(what, "")
+
+func stair_model() -> String:
+	return "vx_int_stairs_wide"
 
 func _raise_walls(f: int):
 	for e in edge_of[f]:
@@ -233,17 +275,26 @@ func floor_of(p: Vector2) -> int:
 func _tiles(p: Vector2) -> Vector2:
 	return Vector2(p.x, p.y - oy(floor_of(p))) / T
 
+## Only a great station has local shops (station_deck.gd).
+func local_key() -> String:
+	return ""
+
 func zone_open(z: int) -> bool:
 	return (deck.shops as Dictionary).has(str(Items.ZONES[z].id))
 
 func zone_floor(z: int) -> int:
 	return int(deck.shops[str(Items.ZONES[z].id)][0]) if zone_open(z) else -1
 
+## A shop is as big as the plan says, after its place: [floor, column, row, wide, deep].
+func shop_size(z: int) -> Vector2i:
+	var s: Array = deck.shops.get(str(Items.ZONES[z].id), [])
+	return Vector2i(int(s[3]), int(s[4])) if s.size() > 4 else super(z)
+
 func shop_rect(z: int) -> Rect2:
 	if not zone_open(z):
 		return Rect2(-1e6, -1e6, SHOP_W * T, SHOP_D * T)
 	var s: Array = deck.shops[str(Items.ZONES[z].id)]
-	return Rect2(at(int(s[0]), float(s[1]), float(s[2])), Vector2(SHOP_W, SHOP_D) * T)
+	return Rect2(at(int(s[0]), float(s[1]), float(s[2])), Vector2(shop_size(z)) * T)
 
 func shop_z(z: int) -> float:
 	return base_z(shop_rect(z).get_center()) if zone_open(z) else 0.0
@@ -306,10 +357,35 @@ func blocked(p: Vector2, r: float) -> bool:
 	var box := Rect2(p - Vector2(r, r * 0.6), Vector2(r * 2.0, r * 1.2))
 	for y in range(floori((box.position.y - o) / T), floori((box.end.y - o) / T) + 1):
 		for x in range(floori(box.position.x / T), floori(box.end.x / T) + 1):
-			for s in hit.get(Vector3i(f, x, y), []):
-				if (s as Rect2).intersects(box):
+			var there = hit.get(Vector3i(f, x, y))
+			if there == null:
+				continue
+			for s: Rect2 in there:
+				if s.intersects(box):
 					return true
-	return false
+	return not FLOORS[f].grid.slant.is_empty() and _slant_at(p, r) != null
+
+## Walking into a slanted wall takes you along it.
+func slide(p: Vector2, step: Vector2) -> Vector2:
+	var s = _slant_at(p + step, 7.0)
+	if s == null:
+		return step
+	var on := step.project(Vector2(1.0, float(s.slope)).normalized())
+	return step if blocked(p + on, 7.0) else on
+
+## The slanted wall that is in the way there, or null.
+func _slant_at(p: Vector2, r: float):
+	var f := floor_of(p)
+	var gr = FLOORS[f].grid
+	if gr.slant.is_empty():
+		return null
+	var box := Rect2((p - Vector2(r, r * 0.6) - Vector2(0, oy(f))) / T, Vector2(r * 2.0, r * 1.2) / T)
+	for y in range(floori(box.position.y), floori(box.end.y) + 1):
+		for x in range(floori(box.position.x), floori(box.end.x) + 1):
+			var s = gr.slant.get(Vector2i(x, y))
+			if s != null and DeckSlants.hits(s, box):
+				return s
+	return null
 
 func rand_spot(_up, f := -1) -> Vector2:
 	return crowd._anywhere(fl if f < 0 else f)
@@ -334,6 +410,15 @@ func update_near():
 		for l in lifts:
 			if l.p == near.p:
 				near.to = l.to
+	if near == null and Discs.close_to(record, player.p) and floor_of(record.p) == fl:
+		near = {"kind": "tram", "p": record.p, "record": record, "title": "A RECORD", "what": "Take it home with you"}
+
+func interact():
+	if near is Dictionary and near.has("record"):
+		g.discs.take(near.record)
+		near = null
+		return
+	super()
 
 func lift_dests() -> Array:
 	var out: Array = []
@@ -392,7 +477,49 @@ func near_props() -> Array:
 	return _near(1, view_rect.grow(140.0))
 
 func near_lamps(p: Vector2) -> Array:
-	return _near(2, Rect2(p - Vector2(330, 330), Vector2(660, 660)))
+	var l := _near(2, Rect2(p - Vector2(330, 330), Vector2(660, 660)))
+	var dark: Array = day.dark_shops() if day != null else []
+	return l if dark.is_empty() else l.filter(func(q): return not dark.any(func(r): return r.has_point(q)))
+
+func lay_record(a: Dictionary):
+	record = a
+	if not a.is_empty():
+		solids.append(Discs.solid(a))
+
+## The tiles of floor 0 you can walk to.
+func on_foot() -> Dictionary:
+	var from: Vector2 = lift_front(hangar_lift())
+	return FLOORS[0].grid.reach(floori(from.x / T), floori((from.y - oy(0)) / T))
+
+## Put down the machines and pool tables this place has (arcade/spots.gd AT), and
+## its animal shelter (pet_shelter.gd) and fish tank (fish_tank.gd):
+## on floor 0, clear of shops, lifts, seats and whatever `off`(point) says is
+## taken, as near `by` as there is room.
+func seat_games(place: String, by := Vector2.ZERO, off := Callable(), corner := Vector2.ZERO):
+	games = Spots.new(g, place)
+	games.level = floor_z
+	if not Spots.AT.has(place) and not place in Shelter.AT and not FishTank.TANKS.has(place):
+		return
+	var ground := on_foot()
+	var open: Array = range(Items.ZONES.size()).filter(func(z): return zone_open(z) and zone_floor(z) == 0)
+	var shops: Array = open.map(func(z): return shop_rect(z).grow(T))
+	var fronts: Array = open.map(func(z): return shop_front(z))
+	var free := func(p: Vector2, r: float) -> bool:
+		return ground.has(Vector2i(floori(p.x / T), floori((p.y - oy(0)) / T))) and not blocked(p, r) and not (off.is_valid() and off.call(p)) \
+			and not shops.any(func(q): return q.has_point(p)) and not fronts.any(func(q): return p.distance_to(q) < 84.0) and not lifts.any(func(l): return p.distance_to(l.p) < 90.0) \
+			and not spots[0].any(func(q): return p.distance_to(q.p) < 16.0)
+	if by != Vector2.ZERO:
+		games.at_z = floor_z(by)       # the bar's
+	var l: Array = lamps[0].duplicate()
+	l.sort_custom(func(a, b): return a.distance_squared_to(by) < b.distance_squared_to(by))
+	var put: Array = games.seat(l, free, corner)
+	solids.append_array(put)
+	shelter = Shelter.seat(self, place, free)
+	tank = FishTank.seat(self, place, by, free)
+	if tank != null:
+		put.append(Rect2(tank.p - FishTank.SIZE * 0.5, FishTank.SIZE))
+	if crowd is DeckCrowd:
+		crowd.make_way(put)
 
 func rebake_floor():
 	for k in shown:
@@ -457,7 +584,7 @@ func draw_statics_chunk(v, f: int, r: Rect2, _pool := false):
 	var ls := _near(2, r.grow(150.0), f)
 	ls.sort_custom(func(p, q): return p.distance_squared_to(c) < q.distance_squared_to(c))
 	for i in range(mini(12, ls.size())):
-		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, lamp_col, lamp_k)
+		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, lamp_col, lamp_k * lamp_share(ls[i]))
 
 func _draw_outside(v, f: int, r: Rect2):
 	var o: Dictionary = deck.get("outside", {})
@@ -491,4 +618,8 @@ func _draw_sky():
 
 func draw_room(v):
 	super(v)
+	if day is DeckDay:
+		day.draw(v)
+	if not record.is_empty() and floor_of(record.p) == fl and view_rect.grow(60.0).has_point(record.p):
+		Discs.draw(v, record, floor_z(record.p), t)
 	draw_more(v)

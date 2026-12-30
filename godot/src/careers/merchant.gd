@@ -20,7 +20,6 @@ extends RefCounted
 ##    contraband: pays best, and a scan will find it).
 ##  * Cargo insurance: 6% of the hold's value; if you die, 80% is refunded.
 ##  * Warehouses: store freight at any station (500 units each).
-##  * Automated routes are the freighter routes in trade.gd.
 ##  * v0.47 trading through risk, not spreadsheets: stations in lawless and
 ##    frontier space pay a risk premium (RISK_PREMIUM) and safe core
 ##    stations pay less, so the best margins run through hostile space.
@@ -263,7 +262,7 @@ func sell(k: String, n: int) -> float:
 		st().paid.erase(k)
 	g.earn(got)
 	st().profit = float(st().profit) + got - avg * n
-	g.bus.emit_event("cargo_sold", {"wi": int(g.S.current), "station": str(si), "res": k, "amount": n, "credits": got, "illegal": false})
+	g.bus.emit_event("cargo_sold", {"wi": int(g.S.current), "station": str(si), "res": k, "amount": n, "credits": got, "illegal": false, "profit": got - avg * n})
 	observe(si)
 	return got
 
@@ -323,7 +322,7 @@ func insure() -> bool:
 		return false
 	g.S.credits = float(g.S.credits) - fee
 	st().insured = v
-	g.notify("Cargo insured for %s CR" % g.fmt(v), Color("#8fe07a"))
+	g.notify("Cargo insured for ₢%s" % g.fmt(v), Color("#8fe07a"))
 	return true
 
 ## Why the underwriters won't cover you now ("" when they will): task 6.5,
@@ -380,8 +379,11 @@ func offers(si: int) -> Array:
 		if not sig.is_empty():
 			o[str(si)].append(sig)
 	# task 6.5: a smuggler contact you have met posts runs here
-	if g.get("smuggling") != null and o[str(si)].filter(func(x): return x.has("contact")).is_empty():
+	if g.get("smuggling") != null and o[str(si)].filter(func(x): return x.has("contact") and not x.has("drop")).is_empty():
 		o[str(si)].append_array(g.smuggling.runs_for(si))
+	# loads to hand over in empty space (dead_drop.gd)
+	if docked() and si == here_si() and not o[str(si)].any(func(x): return x.has("drop")):
+		o[str(si)].append_array(g.drops.offers_for(si))
 	# task 6.6: who posted each run, its pay by their view of you
 	if g.get("orgs") != null:
 		g.orgs.tag_offers(o[str(si)], si)
@@ -530,14 +532,23 @@ func accept(id: int) -> bool:
 				g.contraband.add(str(j.res), int(j.n))
 			g.bus.emit_event("contract", {"id": "haul:%d" % id, "kind": "haul", "state": "accepted"})
 			_log(j, "taken")
-			g.notify("Contract accepted: %d %s to %s" % [int(j.n), load_name(j), g.universe.station_name(int(j.to))], Color("#8fe07a"))
+			g.notify("Contract accepted: %d %s to %s" % [int(j.n), load_name(j), drop_name(j)], Color("#8fe07a"))
 			return true
 	return false
 
 ## Mission record (mission_log.gd): one type per twist.
 func _log(j: Dictionary, what: String):
 	if g.get("mlog") != null:
-		g.mlog.note("cargo:" + (str(j.get("twist", "")) if str(j.get("twist", "")) != "" else "plain"), what)
+		g.mlog.note(log_key(j), what)
+
+func log_key(j: Dictionary) -> String:
+	if j.has("drop"):
+		return "cargo:drop"
+	return "cargo:" + (str(j.get("twist", "")) if str(j.get("twist", "")) != "" else "plain")
+
+## Where a run goes, in words: a station, or a mark in empty space.
+func drop_name(j: Dictionary) -> String:
+	return g.drops.place(j) if j.has("drop") else g.universe.station_name(int(j.to))
 
 ## Name of a contract's goods (smuggled loads are contraband).
 ## What a contract carries, by name.
@@ -635,32 +646,37 @@ func step_jobs():
 			# tier above Hard on either
 			for i in range(maxi(0, tier_of(j) - 2)):
 				g.pilot.spring_ambush(int(g.S.current))
-		if at and int(j.to) == si:
-			if str(j.twist) == "smuggle":
-				if contra_have(str(j.res)) < int(j.n):
-					fail(j, "the load is gone")
-					continue
-				contra_take(str(j.res), int(j.n))
-			var pay := payout(j)
-			g.earn(pay)
-			st().jobs.erase(j)
-			# task 8.5: the load fills the buyer's store
-			if is_econ(j) and g.get("market") != null:
-				g.market.unload_contract(si, str(j.res), int(j.n))
-			# step 3: a supply run's lot lands at the front or colony
-			if j.has("sup") and g.get("sruns") != null:
-				g.sruns.deliver(j)
-			st().delivered = int(st().delivered) + 1
-			if g.get("smuggling") != null:
-				g.smuggling.on_run(j, true)
-			_log(j, "done")
-			g.bus.emit_event("contract", _event(j, "done"))
-			g.notify("Delivered %d %s: +%s CR" % [int(j.n), load_name(j), g.fmt(pay)], Color("#8fe07a"))
+		if at and int(j.to) == si and not j.has("drop"):
+			hand_over(j, si)
+
+## The load goes to its buyer and you are paid.
+func hand_over(j: Dictionary, si: int):
+	if str(j.twist) == "smuggle":
+		if contra_have(str(j.res)) < int(j.n):
+			fail(j, "the load is gone")
+			return
+		contra_take(str(j.res), int(j.n))
+	var pay := payout(j)
+	g.earn(pay)
+	st().jobs.erase(j)
+	# task 8.5: the load fills the buyer's store
+	if is_econ(j) and g.get("market") != null:
+		g.market.unload_contract(si, str(j.res), int(j.n))
+	# step 3: a supply run's lot lands at the front or colony
+	if j.has("sup") and g.get("sruns") != null:
+		g.sruns.deliver(j)
+	st().delivered = int(st().delivered) + 1
+	if g.get("smuggling") != null:
+		g.smuggling.on_run(j, true)
+	_log(j, "done")
+	g.bus.emit_event("contract", _event(j, "done"))
+	g.notify("Delivered %d %s: +₢%s" % [int(j.n), load_name(j), g.fmt(pay)], Color("#8fe07a"))
 
 ## The bus contract event for a run (a supply run names its faction poster).
 func _event(j: Dictionary, state: String) -> Dictionary:
 	var e := {"id": "haul:%d" % int(j.id), "kind": "haul", "state": state, "hidden": state == "done" and str(j.twist) == "hidden",
-		"org": str(j.get("org", "")), "contact": str(j.get("contact", "")), "grade": tier_of(j)}
+		"org": str(j.get("org", "")), "contact": str(j.get("contact", "")), "grade": tier_of(j),
+		"minutes": HAUL_MIN + HAUL_HOP * int(j.get("hops", 1))}
 	if j.has("sup"):
 		e.tier = tier_of(j)
 		e.fac = str(j.get("fac", ""))
@@ -677,7 +693,7 @@ func _on_destroyed(info: Dictionary):
 	if float(s.insured) > 0.0 and lost > 0.0:
 		var refund := roundf(minf(lost, float(s.insured)) * INSURE_REFUND)
 		g.earn(refund)
-		g.notify("Cargo insurance paid out %s CR" % g.fmt(refund), Color("#8fe07a"))
+		g.notify("Cargo insurance paid out ₢%s" % g.fmt(refund), Color("#8fe07a"))
 	s.hold = {}
 	s.paid = {}
 	s.insured = 0.0

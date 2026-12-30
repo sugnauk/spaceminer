@@ -9,7 +9,9 @@ extends "res://src/stations/char_panels.gd".Base
 ##   find    the same, but nobody knows where it is: ping the scanner near by
 ##           (`lost` holds the true place until then)
 ##   mine    cut ore and take it to the station
-##   drone   shoot one pirate drone
+##   dock    shoot down the one lookout, go aboard an old loading dock and fight
+##           (stations/loading_dock.gd). Only after the lesson on your firing
+##           range (guided_start.gd step "range"), done or skipped
 ##   haul    pick up a drifting container and take it to the station
 
 const Page := preload("res://src/ui/page_kit.gd")
@@ -23,14 +25,14 @@ const JOBS := [
 		"what": "It drifted off and nobody knows where. Fly to where it was last seen, ping your new scanner, then wake it."},
 	{"key": "mine", "kind": "extract", "model": "vx_ore_spire_2_0", "col": Color("#d49cff"), "name": "Cut your first ore", "ease": "EASY · NO FIGHTING",
 		"what": "Hold your mining laser on a marked rock, scoop up what breaks off and take it to the station."},
-	{"key": "drone", "kind": "combat", "model": "vx_pirate_gaff", "col": Color("#ff8a7a"), "name": "Swat a pirate drone", "ease": "EASY · ONE SMALL FIGHT",
-		"what": "One lone drone is bothering the miners. Your guns aim themselves: get close and hold the trigger."},
+	{"key": "dock", "kind": "aboard", "model": "vx_int_crate_2x2", "col": Color("#ff8a7a"), "name": "Clear the loading dock", "ease": "EASY · ONE SMALL FIGHT",
+		"what": "Scavengers are holding a dockhand in an old loading dock. Shoot down their lookout, go aboard and bring the dockhand home. First, a lesson on your firing range."},
 	{"key": "haul", "kind": "repair", "model": "vx_int_crate_2x2", "col": Color("#ffd98a"), "name": "Bring a container home", "ease": "EASY · NO FIGHTING",
 		"what": "A container broke loose from a freighter. Stop beside it while it's winched into your holds and bring it to the station."},
 ]
 const ORE := 8                   # units the mining job asks for
 const LOST := 1000.0             # how far a lost satellite is from where it was last seen
-const OUT := {"repair": 2300.0, "find": 2200.0, "mine": 1900.0, "drone": 2600.0, "haul": 2400.0}      # how far from home
+const OUT := {"repair": 2300.0, "find": 2200.0, "mine": 1900.0, "dock": 2600.0, "haul": 2400.0}      # how far from home
 
 # ---------------------------------------------------------------- the jobs
 
@@ -95,34 +97,41 @@ static func open_at(g, wi: int, p: Vector2) -> bool:
 ## Post one of JOBS at this planet and take it. {} when your list is full.
 static func take(g, key: String) -> Dictionary:
 	var d := def(key)
-	if d.is_empty() or g.S.contracts.active.size() >= g.jobs.MAX_ACTIVE:
+	if d.is_empty() or g.S.contracts.active.size() >= g.jobs.MAX_ACTIVE or (key == "dock" and not g.ground.active().is_empty()):
 		return {}
 	var wi := int(g.S.current)
-	var o: Dictionary
-	if key == "drone":
-		o = g.ladder.make_offer(0, wi)
+	var c: Dictionary = g.S.contracts
+	var id := int(c.get("next", 1))
+	c.next = id + 1
+	var o := {"id": id, "faction": "concord", "org": "kma", "kind": str(d.kind), "tier": 0, "res": -1, "n": 1, "need": 1, "got": 0, "planet": wi, "sector": -1, "key": "", "wait": 0.0}
+	if key != "mine":
+		o.foe = "pirates"
+		o.text = str({"dock": "Clear scavengers out of an old loading dock off %s", "repair": "Mend a dead satellite off %s", "find": "Find a lost satellite off %s and mend it", "haul": "Bring in a lost container off %s"}[key]) % str(g.db.planets[wi].name)
 	else:
-		var c: Dictionary = g.S.contracts
-		var id := int(c.get("next", 1))
-		c.next = id + 1
-		o = {"id": id, "faction": "concord", "org": "kma", "kind": str(d.kind), "tier": 0, "res": -1, "n": 1, "need": 1, "got": 0, "planet": wi, "sector": -1, "key": "", "wait": 0.0}
-		if key != "mine":
-			o.foe = "pirates"
-			o.text = str({"repair": "Mend a dead satellite off %s", "find": "Find a lost satellite off %s and mend it", "haul": "Bring in a lost container off %s"}[key]) % str(g.db.planets[wi].name)
-		else:
-			o.res = plain_ore(g, wi)
-			o.n = ORE
-			o.rock_id = -1
-			o.guards = 0
-			o.text = "Mine %d %s and bring it to the station" % [ORE, g.db.res(int(o.res)).name]
+		o.res = plain_ore(g, wi)
+		o.n = ORE
+		o.rock_id = -1
+		o.guards = 0
+		o.text = "Mine %d %s and bring it to the station" % [ORE, g.db.res(int(o.res)).name]
 	o.site = spot(g, key)
+	if key == "dock":
+		o.place = "the old loading dock"
 	if key == "find":
 		o.lost = near(g, wi, o.site, LOST)
 	o.reward = {"credits": pay(g), "items": {}, "rep": 4.0}
 	o.cname = str(d.name)
 	o.starter = key
 	g.S.contracts.offers.push_front(o)
-	return o if g.economy.accept(int(o.id)) else {}
+	if not g.economy.accept(int(o.id)):
+		return {}
+	if key == "dock":
+		g.ground.give(aboard(g, o))
+	return o
+
+## What waits inside: the on-foot contract that finishes job o (story.gd on_ground).
+static func aboard(_g, o: Dictionary) -> Dictionary:
+	return {"id": "s%d" % int(o.id), "story_job": int(o.id), "type": "hostage", "scene": "loaddock", "theme": "dock", "illegal": false, "foe": "wrecker", "tier": 1, "tutorial": true,
+		"lookout": true, "at": o.site, "wi": int(o.planet), "reward": 0.0, "seed": 7, "site": "The old loading dock", "name": str(o.cname), "desc": str(o.text)}
 
 ## Something this planet's rocks really hold, and nothing rare.
 static func plain_ore(g, wi: int) -> int:
@@ -193,7 +202,7 @@ func _card(i: int) -> Control:
 	tx.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(tx)
 	if on:
-		v.add_child(g.ui.lbl("Pays %s CR" % g.fmt(pay(g)), 8, g.ui.C_GOLD))
+		v.add_child(g.ui.lbl("Pays ₢%s" % g.fmt(pay(g)), 8, g.ui.C_GOLD))
 		var b: Button = g.ui.btn("Take this job", func(): choose(key), false, str(d.what), 8)
 		b.set_meta("job", key)
 		b.custom_minimum_size.y = 38.0

@@ -156,6 +156,8 @@ func fill_galaxy_side(side: VBoxContainer):
 		side.add_child(ui.lbl("%s: %s" % ["Mothership" if str(m.kind) == "ship" else "War base", str(m.name)], 8, g.factions.color(str(m.fac))))
 	if si == g.fermata.si():
 		side.add_child(ui.lbl("Home ship: the %s" % g.fermata.NAME, 8, g.fermata.COL))
+	if si == g.casino.space.si():
+		side.add_child(ui.lbl("%s: the only casino in the galaxy" % g.casino.space.NAME, 8, g.casino.space.COL))
 	for m in g.yards.in_system(si):
 		side.add_child(ui.lbl("%s: %s" % [str(m.name), str(g.line.STATIONS[m.id].does).to_lower() if m.open else "shut, part of the old freight line"], 8, g.yards.COL if m.open else ui.C_DIM))
 	for m in g.dens.known_in(si):
@@ -290,6 +292,8 @@ func system_facts(si: int) -> Array:
 	var fest: String = g.festivals.text(si)
 	if fest != "":
 		out.append(["Festival", fest])
+	if g.casino.night.gala_text(si) != "":
+		out.append(["Casino", g.casino.night.gala_text(si)])
 	if g.broadside.cup.text(si) != "":
 		out.append(["Broadside", g.broadside.cup.text(si)])
 	var jobs: int = g.marks.in_system(si).size() if g.get("marks") != null and kn >= 1 else 0
@@ -315,7 +319,7 @@ func local_facts(si: int) -> Array:
 			dishes.append(str(g.personal.FOODS[d].name))
 	var special := ""
 	if k != "":
-		special = "%s, %s CR at Habitat Works%s" % [str(g.decor.info(k).name), g.fmt(g.decor.price(k)), " (you have it)" if g.decor.total(k) > 0 else ""]
+		special = "%s, ₢%s at Habitat Works%s" % [str(g.decor.info(k).name), g.fmt(g.decor.price(k)), " (you have it)" if g.decor.total(k) > 0 else ""]
 	return [special, ", ".join(dishes)]
 
 ## What the system pays for mined ore, from what it does with bulk ore
@@ -405,6 +409,8 @@ func _side_header(side: VBoxContainer, si: int, here: int, kn: int):
 	var fest: String = g.festivals.text(si)
 	if fest != "":
 		v.add_child(ui.wrap_lbl(fest, 8, g.festivals.COL[g.festivals.cur().kind], 260))
+	if g.casino.night.gala_text(si) != "":
+		v.add_child(ui.wrap_lbl(g.casino.night.gala_text(si), 8, Color("#ffcf6a"), 260))
 	if g.broadside.cup.text(si) != "":
 		v.add_child(ui.wrap_lbl(g.broadside.cup.text(si), 8, g.broadside.cup.COL, 260))
 	var path: Array = g.galaxy.route(here, si, false)
@@ -504,7 +510,7 @@ func jumps_text(si: int, here: int) -> String:
 				kinds.append(g.routes.class_name_of(r))
 		var t := "%d via %s" % [path.size() - 1, ", ".join(kinds).to_lower()]
 		if float(pc.toll) > 0.0:
-			t += ", toll %s CR" % g.fmt(float(pc.toll))
+			t += ", toll ₢%s" % g.fmt(float(pc.toll))
 		return t
 	if g.galaxy.drive_jump(si):
 		return "No route: one jump drive jump"

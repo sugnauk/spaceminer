@@ -3,13 +3,20 @@ extends SceneTree
 ## import needed), with you beside them for scale. Run under xvfb-run:
 ##   godot --path godot -s res://tools/giant_sheet.gd -- out.png worm [pose,pose...] [zoom] [cell w x h] [columns]
 ## worm poses: rear, mouth, shut, arch, stun, broken, parts
-## hill poses: stand, walk, charge, sleep, split, stun, roar, broken, parts, each
+## hill poses: gold, plates, spine, tip, over, stand, walk, charge, sleep, split, stun, roar, broken, parts, each
 ## kraken poses (kind krak): rise, lie, haul, back, broken, up, rear, slam, sweep,
 ## throw, stump, dead, parts, props
 ## ray poses: glide, up, down, bank, dive, feed, coil, lash, crash, dead, broken,
 ## bolt, parts, props. moon poses (the Moon worm): lunge, open, shut, up, coil,
 ## broken, parts, crystal, moon
 ## eel poses (the Ring eel): cold, hot, bend, jaws, parts
+## moth poses (the Sun moth): wide, guard, dart, high, torn, blind, parts (a butterfly)
+## eater poses (the Ship eater): hang, lean, beat, full, broken, parts;
+## field and wrecks are what art/voxel/pipeline/grave_outside.py makes its pictures of
+## drinker poses (the Moon drinker): sit, full, low, shut, whirl, broken, empty, parts
+## chain poses (the Chain): ring, lit, broken, parts
+## squat poses (the Squatter): walk, hide, bare, field, wrecks (its station from space: ram_outside.py squat)
+## ram poses (the Old Ram): swim, turn, charge, call, cracked, broken, parts, field, wrecks (its ground from space, with it and without: ram_outside.py)
 ## levi poses (the Nebula leviathan): swim, roar, breach, broken, turn, parts, heart
 ## stilt poses: stand, walk, spear, stuck, sleep, grab, held, crawl, crash, broken,
 ## parts, props
@@ -23,6 +30,13 @@ const Kraken = preload("res://src/planets/giants/kraken_body.gd")
 const Ray = preload("res://src/planets/giants/ray_body.gd")
 const Limbs = preload("res://src/art/limbs.gd")
 const Moon = preload("res://src/galaxy/deep/moon_body.gd")
+const Moth = preload("res://src/galaxy/deep/moth_body.gd")
+const Eater = preload("res://src/galaxy/deep/eater_body.gd")
+const Drinker = preload("res://src/galaxy/deep/drinker_body.gd")
+const Chain = preload("res://src/galaxy/deep/chain_body.gd")
+const Ram = preload("res://src/galaxy/deep/ram_body.gd")
+const Squat = preload("res://src/galaxy/deep/squat_body.gd")
+const DeadBase = preload("res://src/galaxy/deep/dead_base.gd")
 const Levi = preload("res://src/galaxy/deep/levi_body.gd")
 const Eel = preload("res://src/galaxy/deep/eel_body.gd")
 const Crab = preload("res://src/planets/giants/crab_body.gd")
@@ -35,6 +49,7 @@ var poses: PackedStringArray = ["rear"]
 var zoom := 2.2
 var cell := Vector2(440, 440)
 var cols := 1
+var step := 0.0                    # how far the cell drawn is into a movement
 var layer
 var vp: SubViewport
 
@@ -56,7 +71,7 @@ func _initialize():
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vp)
 	var bg := ColorRect.new()
-	bg.color = Color("#b79b69") if kind == "worm" else Color("#9fb8ca") if kind == "krak" else Color("#10162a") if kind == "moon" else Color("#2a2748") if kind == "levi" else Color("#22385a") if kind == "eel" else Color("#6d6862") if kind == "ray" else Color("#4b7038") if kind == "stilt" else Color("#6b6360") if kind == "crab" else Color("#8f8040")
+	bg.color = Color("#b79b69") if kind == "worm" else Color("#9fb8ca") if kind == "krak" else Color("#10162a") if kind == "moon" else Color("#2a2748") if kind == "levi" else Color("#5a2415") if kind == "moth" else Color("#101c2e") if kind == "eater" else Color("#3a3d48") if kind == "drinker" else Color("#0f2027") if kind == "ram" else Color("#1a1210") if kind == "squat" else Color("#120c26") if kind == "chain" else Color("#22385a") if kind == "eel" else Color("#6d6862") if kind == "ray" else Color("#4b7038") if kind == "stilt" else Color("#6b6360") if kind == "crab" else Color("#8f8040")
 	bg.size = Vector2(20000, 20000)
 	bg.position = Vector2(-10000, -10000)
 	var w := Node2D.new()
@@ -70,7 +85,7 @@ func _initialize():
 	w.add_child(layer)
 	var dir := ProjectSettings.globalize_path("res://assets/voxel/")
 	for f in DirAccess.get_files_at(dir):
-		if f.ends_with(".png") and (f.begins_with("vx_dp_worm_" if kind == "moon" else "vx_dp_levi_" if kind == "levi" else "vx_dp_eel_" if kind == "eel" else "vx_gb_" + kind) or f.begins_with("vx_fx_bolt_") or f in ["vx_fl_acacia.png", "vx_ter_tree_0.png", "vx_chr_legs_marine_idle.png", "vx_chr_torso_marine.png", "vx_chr_helmet_marine.png"]):
+		if f.ends_with(".png") and (f.begins_with("vx_dp_worm_" if kind == "moon" else "vx_dp_levi_" if kind == "levi" else "vx_dp_eel_" if kind == "eel" else "vx_dp_moth_" if kind == "moth" else "vx_dp_eater_" if kind == "eater" else "vx_dp_drinker_" if kind == "drinker" else "vx_dp_ram_" if kind == "ram" else "vx_dp_squat_" if kind == "squat" else "vx_dp_chain_" if kind == "chain" else "vx_gb_" + kind) or kind in ["ram", "squat"] and (f.begins_with("vx_ww_") or f.begins_with("vx_wreck_chunk")) or kind == "eater" and (f.begins_with("vx_ww_") or f == "vx_ship_halberd.png") or f.begins_with("vx_fx_bolt_") or f in ["vx_fl_acacia.png", "vx_ter_tree_0.png", "vx_chr_legs_marine_idle.png", "vx_chr_torso_marine.png", "vx_chr_helmet_marine.png"]):
 			layer.adopt(f.get_basename(), ImageTexture.create_from_image(Image.load_from_file(dir + f)))
 	layer.material.set_shader_parameter("palette", ImageTexture.create_from_image(Image.load_from_file(dir + "palette.png")))
 	layer.set_tint(57, Color("#3b4049"))
@@ -162,6 +177,151 @@ func _eel(v, o: Vector2, pose: String, face: float):
 			return
 	Eel.draw(v, Worm.even(Worm.curve(pts, 12), 20.0, 2900.0), opt)
 
+func _eater(v, o: Vector2, pose: String):
+	var field := pose == "field"
+	if pose in ["field", "wrecks"]:
+		var i := 0
+		for w in [["war_stern_p0", -760, 420, 1.9], ["haul_mid", -330, 660, 1.7], ["war_bow", 330, 640, 2.1], ["war_mid_p1", 800, 380, 1.8], ["haul_stern_p0", 800, -330, 1.4], ["haul_bow_p0", -830, -260, 1.5], ["war_bow", -420, -640, 1.4], ["fast_tail_p0", 400, -680, 1.4]]:
+			i += 1
+			Eater.hulk(v, {"m": "vx_ww_" + str(w[0]), "s": w[3], "turn": i * 2.1, "roll": i * 1.7}, Vector3(o.x + float(w[1]), o.y - 130 + float(w[2]), 0 if int(w[2]) > 0 else -120))
+		if pose == "wrecks":
+			return
+		v.add_light(o + Vector2(0, -60), 160.0, 900.0, Color(1.0, 0.24, 0.14), 1.0)
+		pose = "hang"
+	if pose == "parts":
+		var list := ["bell_b", "bell_f", "lobe_0", "lobe_x", "hub", "long_a", "long_b", "mouth_0", "mouth_1", "thin", "hair_0", "knot", "knot_x", "grip", "glob", "rag_0"]
+		for i in range(list.size()):
+			v.glass = list[i].begins_with("bell")
+			v.put_limb("vx_dp_eater_" + list[i], Vector3(o.x - cell.x * 0.42 + (i % 4 + 0.5) * cell.x * 0.21, o.y - cell.y * 0.4 + (i / 4) * cell.y * 0.27, 0), Basis(), Vector3.ZERO, 0.6)
+			v.glass = false
+		return
+	var full := pose == "full"
+	var ax := Eater.axis({"lean": 0.5}.get(pose, 0.1), 0.5 if full else 0.0)
+	var q := {"p": Vector3(o.x, o.y - 60, 40), "way": Eater.frame(ax), "scale": 1.5, "t": 1.0, "sq": 1.0 if pose == "beat" else 0.0, "ship": 0.0, "fat": 1.0 if full else 0.0}
+	var lag := Vector3(0.2, 0.1, 0) if pose == "lean" else Vector3.ZERO
+	q.lag = lag
+	q.lobes = [{"on": pose != "broken", "gild": 0.7 if full else 0.0}, {"on": true, "gild": 0.7 if full else 0.0}]
+	Eater.hang(q, lag)
+	q.arms = []
+	var tips := [Vector3(-470, 270, 10), Vector3(470, 270, 10), Vector3(-720, 20, 0), Vector3(720, 20, 0), Vector3(-560, -230, -50), Vector3(560, -230, -50)]
+	for i in range(6):
+		var w := {"m": ["vx_ww_war_bow", "vx_ww_haul_mid", "vx_ww_war_stern_p0", "vx_ww_war_mid_p0"][i % 4], "s": 0.95, "r": 74.0, "turn": i * 1.3, "roll": i * 2.0}
+		q.arms.append({"line": Eater.arm(q, i, Vector3(o.x, o.y - 60, 0) + tips[i]), "dead": pose == "broken" and i % 2 == 0, "hulk": w if i < 4 else {}, "gild": 0.6 if i < 2 and not full and not field else 0.0})
+	Eater.draw(v, q)
+
+func _ram(v, o: Vector2, pose: String, face: float):
+	if pose == "parts":
+		var list := ["head", "ram_0", "ram_1", "ram_2", "jaw", "fin", "fluke", "seg_0", "seg_3", "vein_0", "vein_1", "vein_2", "vein_0_x", "spear", "float", "bit_0", "rag_0", "cord", "rock_0", "rock_1"]
+		for i in range(list.size()):
+			v.put_limb("vx_dp_ram_" + list[i], Vector3(o.x - cell.x * 0.42 + (i % 5 + 0.5) * cell.x * 0.17, o.y - cell.y * 0.34 + (i / 5) * cell.y * 0.27, 0), Limbs.aim(Vector3(0.3, 0.9, 0)) if i < 5 else Basis(), Vector3.ZERO, 0.8)
+		return
+	if pose in ["field", "wrecks"]:
+		face = 24.0
+		for q in [["vx_ww_haul_bow_p0", Vector2(-520, 330), 1.4, 0.4], ["vx_ww_war_mid_p1", Vector2(560, -360), 1.4, 1.9], ["vx_ww_old_p1", Vector2(-640, -260), 1.5, 2.6], ["vx_ww_barge_tug", Vector2(300, 430), 1.3, 5.2], ["vx_ww_haul_stern_p0", Vector2(690, 260), 1.2, 3.5]]:
+			Eater.hulk(v, {"m": q[0], "s": q[2], "turn": q[3], "roll": float(q[3]) * 2.0}, Vector3(o.x + q[1].x, o.y + q[1].y, -160.0))
+		for q in [Vector2(-180, -400), Vector2(720, 40), Vector2(-760, 90), Vector2(20, 460)]:
+			v.put_limb("vx_dp_ram_float", Vector3(o.x + q.x, o.y + q.y, -60), Limbs.aim(Vector3(0.3, 0.2, 1.0)), Vector3(0, 0, 14), 1.4)
+		if pose == "wrecks":
+			return
+	var d := Vector3(cos(deg_to_rad(face)), sin(deg_to_rad(face)), 0)
+	var side := Vector3(-d.y, d.x, 0)
+	var line := PackedVector3Array()
+	for i in range(60):
+		var u := i * 20.0
+		var bend := 260.0 * pow(u / 1100.0, 2.0) if pose == "turn" else 0.0
+		line.append(Vector3(o.x, o.y, 0) + d * (420.0 - u) + side * bend + Vector3(0, 0, 40.0 * pow(u / 1100.0, 2.0) * sin(u * 0.004 + 1.0)))
+	var f := Ram.frames(line, 20.0, Vector2(0.12, 0.05) if pose == "turn" else Vector2.ZERO)
+	var veins: Array = range(6).map(func(i): return {"on": not (pose == "cracked" and i % 3 == 0 or pose == "broken" and i % 3 < 2), "gild": 0.6 if pose == "cracked" and i % 3 == 1 else 0.0})
+	var lines: Array = []
+	for k in range(Ram.LINES):
+		var a := Ram.ring(f, k)
+		var L := PackedVector3Array([a])
+		for i in range(1, 12):
+			L.append(a - d * 26.0 * i + side * (18.0 * sin(i * 0.6 + k) + (k - 1) * 9.0 * i) - Vector3(0, 0, 3.0 * i))
+		lines.append(L)
+	Ram.draw(v, f, {"jaw": 1.0 if pose == "call" else 0.15 if pose == "charge" else 0.0, "ram": 1 if pose == "cracked" else 2 if pose == "broken" else 0, "veins": veins, "fins": [0.2, 0.2], "sweep": 0.7 if pose == "charge" else 0.1, "tail": 0.3, "lines": lines})
+
+func _squat(v, o: Vector2, pose: String, face: float):
+	if pose in ["field", "wrecks"]:
+		face = 32.0
+		o.y -= 600.0
+		DeadBase.build(v, o + Vector2(0, 60), -5, 8)
+		if pose == "wrecks":
+			return
+	var yaw := deg_to_rad(face)
+	var f := Vector3(cos(yaw), sin(yaw), 0)
+	var w := Limbs.aim(f)
+	var out := 1.0 if pose != "hide" else 0.0
+	var mouth := Vector3(o.x, o.y, -20)
+	var at := mouth + f * (Squat.NECK if pose != "hide" else Squat.IN) * Squat.U - Vector3(0, 0, 6)
+	var p := func(q: Vector3) -> Vector3: return at + w.x * q.x + w.y * q.y + w.z * q.z
+	var feet: Array = range(4).map(func(i):
+		var h := Squat.home(Vector2(at.x, at.y), yaw, i)
+		return Vector3(h.x, h.y, -150) if out > 0.0 else p.call(Vector3(142.0 - 10.0 * (i % 2), (-22.0 if i < 2 else 22.0) * (1.0 + 0.9 * (i % 2)), -26.0) * Squat.U * Vector3(1, -1, 1)))
+	var claws := [[p.call(Vector3(284, 146, -14)), w * Vector3(1, -0.10, -0.04).normalized(), w.z, 0.75], [p.call(Vector3(268, -128, -26)), w * Vector3(1, 0.14, -0.08).normalized(), w.z, 0.65]]
+	if pose == "hide":
+		claws = [[p.call(Vector3(236, 122, -14)), w * Vector3(0.06, -1, 0).normalized(), w.x, 0.0], [p.call(Vector3(196, -92, -30)), w * Vector3(0.75, 0.65, -0.1).normalized(), w.z, 0.0]]
+	Squat.draw(v, {"at": at, "way": w, "hull": [mouth, w], "in": pose == "hide", "feet": feet, "claws": claws,
+		"spots": [2, 2, 2, 2, 1, 1] if pose == "torn" else [1, 0, 0, 1, -1, -1], "swell": 1.0 - 0.6 * out, "hot": [0, 0, 0, 0, 0, 0], "feel": [Squat.feeler(at, w, 1.0, 0.4), Squat.feeler(at, w, -1.0, -0.3)], "shut": 1.0 - out})
+
+func _chain(v, o: Vector2, pose: String):
+	if pose == "parts":
+		var list := ["bell", "gut", "gut_hot", "gut_x", "sting_0", "sting_1", "sting_x", "tuft_0", "tuft_1", "pearl", "head_f", "head_b", "heart", "heart_x", "collar", "rag_0"]
+		for i in range(list.size()):
+			v.glass = list[i] in ["bell", "head_f", "head_b"]
+			v.put_limb("vx_dp_chain_" + list[i], Vector3(o.x - cell.x * 0.42 + (i % 4 + 0.5) * cell.x * 0.21, o.y - cell.y * 0.4 + (i / 4) * cell.y * 0.27, 0), Basis(), Vector3.ZERO, 0.6)
+			v.glass = false
+		return
+	var line := Chain.lie({"c": o + Vector2(20, -20), "rx": 860.0, "ry": 900.0, "a0": 2.05, "way": -1.0, "gap": 0.95, "curl": 1500.0, "t": 1.0})
+	var h := {"p": Vector3(o.x - 300, o.y + 560, 60), "face": Vector3(0.80, -0.50, 0.25).normalized(), "open": 0.6}
+	Chain.lead(line, h.p, h.face, 1.0)
+	var q := {"line": line, "way": -1.0, "t": 1.0, "reach": 1.25, "head": h, "bright": {}, "glow": {}}
+	for i in range(0, Chain.BELLS, 4):
+		q.bright[i] = true
+	if pose == "lit":
+		q.gild = {8: 0.6, 24: 0.6}
+	if pose == "broken":
+		q.dead = {7: true, 8: true, 9: true}
+	v.add_light(Vector2(h.p.x, h.p.y) + Vector2(120, -90), 90.0, 420.0, Chain.PINK, 1.0)
+	for i in range(3, 40, 4):
+		var b := Chain.bell(line, i, -1.0, 1.0)
+		v.add_light(Vector2(b.x, b.y), 60.0, 330.0, Chain.VIOLET, 0.7)
+	Chain.draw(v, q)
+
+func _drinker(v, o: Vector2, pose: String):
+	if pose == "parts":
+		var list := ["dome_b", "dome_f", "melt", "hub", "plate_0", "plate_1", "arm_a", "arm_b", "stump", "bulge", "tent", "curl_0", "glob", "spout_0", "spout_1", "slab_0", "slab_1", "slab_2", "shard_0", "shard_1"]
+		for i in range(list.size()):
+			v.glass = list[i].begins_with("dome")
+			v.put_limb("vx_dp_drinker_" + list[i], Vector3(o.x - cell.x * 0.42 + (i % 5 + 0.5) * cell.x * 0.17, o.y - cell.y * 0.38 + (i / 5) * cell.y * 0.25, 0), Basis(), Vector3.ZERO, 0.6)
+			v.glass = false
+		return
+	var q := {"p": Vector3(o.x, o.y + 130, 450), "way": Eater.frame(Drinker.axis(0.0, 0.0)), "scale": 1.35, "t": 1.0, "fill": {"full": 1.0, "low": 0.1, "empty": 0.0}.get(pose, 0.55), "whirl": 1.0 if pose == "whirl" else 0.0, "glow": 0.6 if pose == "full" else 0.0, "empty": pose == "empty"}
+	q.crown = range(Drinker.PLATES).map(func(i): return null if pose == "broken" and i % 3 == 0 else {"shut": -1.0, "whirl": 1.0, "full": 0.8}.get(pose, 0.0))
+	q.arms = []
+	for i in range(6):
+		var a: float = Drinker.ROOTS[i]
+		q.arms.append({"line": Drinker.arm(q, i, Vector3(o.x + cos(a) * 120.0, o.y + 130 + sin(a) * 90.0, -130)), "dead": pose == "broken" and i < 2, "gild": 0.6 if i < 2 and pose == "sit" else 0.0, "gulps": [0.3, 0.75] if i % 2 == 0 else [0.5]})
+	v.add_light(o + Vector2(0, 130), -60.0, 420.0, Color(1.0, 0.55, 0.15), 1.0)
+	Drinker.draw(v, q)
+
+func _moth(v, o: Vector2, pose: String, face: float):
+	if pose == "parts":
+		var list := ["fore", "hind", "fore_x", "hind_x", "eye_f", "eye_h", "dim_f", "dim_h", "slit", "head", "lamp", "chest", "ring", "tuft", "horn", "leg", "claw", "shred_0", "shred_1", "shred_2", "scale_0", "bf_wings", "bf_body"]
+		for i in range(list.size()):
+			v.put_limb("vx_dp_moth_" + list[i], Vector3(o.x - cell.x * 0.44 + (i % 6 + 0.4) * cell.x * 0.16, o.y - cell.y * 0.4 + (i / 6) * cell.y * 0.27, 0), Basis(), Vector3.ZERO, 0.6)
+		return
+	var d := Vector3(cos(deg_to_rad(face)), sin(deg_to_rad(face)), 0)
+	var way := Limbs.aim(d, Vector3(0, 0.35, 1).normalized())
+	var fore: Dictionary = {"wide": {"lift": 0.18, "fan": 0.10}, "guard": {"lift": -0.1, "fan": -0.75, "curl": -0.4}, "dart": {"lift": 0.3, "fan": -1.0}, "high": {"lift": 1.15, "curl": 0.3}, "torn": {"lift": 0.35}, "blind": {"lift": 0.05}}[pose]
+	var hind := fore.duplicate()
+	hind.lift = float(hind.lift) * 0.7
+	hind.fan = float(hind.get("fan", 0.0)) * 0.3
+	var eyes: Array = {"torn": [-1.0, 1.0, 1.0, 1.0, 1.0, 1.0], "blind": [-1.0, -1.0, -1.0, -1.0, 1.0, 1.0], "guard": [0.0, 0.0, 0.0, 0.0, 0.3, 0.3]}.get(pose, [1.0, 1.0, 1.0, 1.0, 1.0, 1.0])
+	v.add_light(o + Vector2(d.x, d.y) * 150, 90.0, 320.0, Color(1.0, 0.5, 0.2), 0.7)
+	Moth.draw(v, {"p": Vector3(o.x, o.y - 40, 20), "way": way, "look": Limbs.aim(d, Vector3(0, 0.1, 1).normalized()), "t": 0.6, "eyes": eyes, "see": Vector3(o.x + 60, o.y + 300, 0),
+		"wings": {"fore": [Moth.wing(fore), Moth.wing(fore)], "hind": [Moth.wing(hind), Moth.wing(hind)]}})
+
 func _worm(v, o: Vector2, pose: String):
 	var at := func(x, y, z): return Vector3(o.x + x * 1.45, o.y + y * 1.45, z * 1.45)
 	var flat := func(_p): return 0.0
@@ -249,6 +409,22 @@ func _hill(v, o: Vector2, pose: String, yaw: float):
 			q.lost = {"brow": true, "horns": true, "knees": true, "shell": true}
 			q.stones = [false, true, false, false, true]
 			q.trees = [true, false, false, true, false]
+		"gold":
+			q.gild = {"brow": 0.6, "plate0": 0.6, "plate1": 0.6, "plate2": 0.6}
+			q.trees = [false, false, false, false, false]
+		"plates":
+			q.lost = {"shell_f": true}
+			q.trees = [false, false, false, false, false]
+		"spine":
+			q.split = 1.0
+			q.gild = {"spine": 0.6}
+			q.trees = [false, false, false, false, false]
+		"tip", "over":
+			q.trees = [false, false, false, false, false]
+			Hill.turn_over(q, 0.45 if pose == "tip" else 1.0, 1.0, [0.2, 0.9, 0.7, 0.1])
+			q.head = Hill.point(q, Vector3(120, 0, 40))
+			q.look = f + Vector3(0, 0, 0.1)
+			q.roll = PI * (0.45 if pose == "tip" else 1.0)
 	if pose != "sleep":
 		q.tail = Hill.hang(q, 0.5)
 	else:
@@ -315,12 +491,14 @@ func _krak(v, o: Vector2, pose: String, yaw: float):
 	Kraken.draw(v, q)
 
 func _ray(v, o: Vector2, pose: String, yaw: float):
+	var form := pose.get_slice("-", 0) if pose.contains("-") else "storm"      # stone-up
+	pose = pose.get_slice("-", 1) if pose.contains("-") else pose
 	var flat := func(_p): return 0.0
 	if pose in ["parts", "props"]:
 		var i := 0
 		var names := ["jaw", "eye", "eye_x", "horn", "horn_x", "tail_a", "tail_b", "tail_x", "blade", "bust", "rod"]
 		if pose == "props":
-			names = ["spire_0", "spire_1", "spire_0_h", "spire_1_h", "spire_0_c", "spire_1_c", "spire_0_r", "spire_1_r", "rod", "rod_x", "wreck", "roost", "scar", "scorch_0", "scorch_1", "scorch_2", "shard_0", "shard_1", "shard_2", "shard_3"]
+			names = ["st_plate_0", "st_plate_1", "st_plate_2", "st_plate_3", "st_eye", "st_eye_x", "st_blade", "st_tail_a", "st_tail_b", "st_tail_x", "st_bust"] if form == "stone" else ["sp_eye", "sp_eye_x", "sp_blade", "sp_tail_a", "sp_tail_x", "sp_bust", "sp_star"] if form == "spotted" else ["spire_0", "spire_1", "spire_0_h", "spire_1_h", "spire_0_c", "spire_1_c", "spire_0_r", "spire_1_r", "rod", "rod_x", "wreck", "roost", "scar", "scorch_0", "scorch_1", "scorch_2", "shard_0", "shard_1", "shard_2", "shard_3"]
 		for n in names:
 			var p := o + Vector2(-440 + (i % 5) * 220, -390 + (i / 5) * 230)
 			if pose == "props":
@@ -330,7 +508,7 @@ func _ray(v, o: Vector2, pose: String, yaw: float):
 			i += 1
 		return
 	var h := 60.0
-	var q := {"yaw": yaw, "pitch": 0.0, "roll": 0.0, "ground": flat, "order": o.y, "t": 1.0, "beat": 1.0, "veins": [[1, 1, 1], [1, 1, 1]], "grip": 0.3, "open": 0.3,
+	var q := {"form": form, "yaw": yaw, "pitch": 0.0, "roll": 0.0, "ground": flat, "order": o.y, "t": 1.0, "beat": 1.0, "veins": [[1, 1, 1], [1, 1, 1]], "grip": 0.3, "open": 0.3,
 		"wings": [Ray.wing({"lift": 0.08}), Ray.wing({"lift": 0.08})], "tail": {"turn": 0.3, "lift": 0.1, "t": 1.0, "wave": 0.4}}
 	match pose:
 		"up":
@@ -357,6 +535,14 @@ func _ray(v, o: Vector2, pose: String, yaw: float):
 		"coil":
 			q.tail = {"turn": 1.0, "late": 1.6, "lift": 0.7, "t": 1.0, "wave": 0.1}
 			q.roll = 0.25
+		"sting", "stab":
+			h = 80.0
+			q.tail = {"turn": 0.0, "lift": 0.0, "t": 1.0, "wave": 0.2, "aimed": 1.0, "aim": Vector3(o.x, o.y, 0) + Basis(Vector3(0, 0, 1), yaw) * Vector3(-330, 40, 190 if pose == "sting" else 4)}
+			q.gild = {"tail": 0.6}
+		"gold":
+			q.gild = {"back": 0.6}
+		"bare":
+			q.lost = {"back": true}
 		"lash":
 			q.tail = {"turn": -1.6, "late": 0.2, "lift": -0.3, "t": 1.0, "wave": 0.1}
 			q.roll = -0.2
@@ -381,6 +567,11 @@ func _ray(v, o: Vector2, pose: String, yaw: float):
 			q.charge = 0.7
 	q.p = Vector3(o.x, o.y, h)
 	Ray.settle(q)
+	if form == "cloud":                                    # each cell a moment later
+		q.veil = {"rise": [9.0, 0.0, 0.0, -14.0], "fall": [9.0, 0.0, 0.0, 16.0], "turn": [9.0, 0.0, 18.0, 0.0]}.get(pose, [12.0, 0.0, 0.0, 0.0])
+		q.veil[1] = step
+		q.t = 1.0 + step * 0.35
+		q.wings.map(func(w): w.merge({"amp": 0.30, "beat": step * 0.8}, true))
 	Ray.draw(v, q)
 	if pose == "bolt":
 		for s in range(2):
@@ -397,6 +588,18 @@ func _sheet(v):
 			_moon(v, o, poses[i].get_slice(":", 0), float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 20.0)
 		elif kind == "eel":
 			_eel(v, o, poses[i].get_slice(":", 0), float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 0.0)
+		elif kind == "eater":
+			_eater(v, o, poses[i])
+		elif kind == "drinker":
+			_drinker(v, o, poses[i])
+		elif kind == "ram":
+			_ram(v, o, poses[i].get_slice(":", 0), float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 0.0)
+		elif kind == "squat":
+			_squat(v, o, poses[i].get_slice(":", 0), float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 0.0)
+		elif kind == "chain":
+			_chain(v, o, poses[i])
+		elif kind == "moth":
+			_moth(v, o, poses[i].get_slice(":", 0), float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 90.0)
 		elif kind == "levi":
 			_levi(v, o, poses[i].get_slice(":", 0), float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0)
 		elif kind == "hill":
@@ -404,6 +607,7 @@ func _sheet(v):
 		elif kind == "krak":
 			_krak(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
 		elif kind == "ray":
+			step = i * 0.9
 			_ray(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
 		elif kind == "crab":
 			_crab(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
@@ -413,6 +617,8 @@ func _sheet(v):
 			_parts(v, o)
 		else:
 			_worm(v, o, poses[i])
+		if poses[i] in ["field", "wrecks"]:
+			continue
 		_you(v, o + (Vector2(190, 210) if kind != "worm" else Vector2(190, 215)), -2.0)
 
 func _crab(v, o: Vector2, pose: String, yaw: float):

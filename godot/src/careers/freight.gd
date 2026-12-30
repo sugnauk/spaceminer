@@ -101,7 +101,7 @@ func make(o: Dictionary, reward: Dictionary) -> bool:
 	o.load = LOAD[tier]
 	o.per = g.pay.tidy(g.pay.job_pay(tier, MINUTES * (1.35 + 0.6 * g.jobs.jumps(from, int(o.to)))) / PER[tier])
 	reward.credits = float(o.per) * can_take(o)
-	o.text = "Tow up to %d containers of %s from %s to %s: %s CR for each that arrives" % [int(o.load), str(o.cargo), _name(from), _name(int(o.to)), g.fmt(float(o.per))]
+	o.text = "Tow up to %d containers of %s from %s to %s: ₢%s for each that arrives" % [int(o.load), str(o.cargo), _name(from), _name(int(o.to)), g.fmt(float(o.per))]
 	return true
 
 func cars(o: Dictionary, st := "on") -> Array:
@@ -395,7 +395,7 @@ func interact() -> Dictionary:
 	for o in g.S.contracts.active:
 		if mine(o) and not o.get("left", false) and not o.has("esc") and int(o.from) == int(g.S.current) and (g.S.player as Vector2).distance_to(o.site) < LOAD_R + 120.0:
 			var fee := escort_fee(o)
-			return {"kind": "escort", "text": "Hire two fighters to fly along: %s CR" % g.fmt(fee), "short": "ESCORT", "pos": null,
+			return {"kind": "escort", "text": "Hire two fighters to fly along: ₢%s" % g.fmt(fee), "short": "ESCORT", "pos": null,
 				"held": "" if float(g.S.credits) >= fee else "Not enough credits", "run": func(): return hire(o)}
 	return {}
 
@@ -512,8 +512,8 @@ func draw_marks(ci: CanvasItem, wi: int):
 			continue
 		var left: bool = o.get("left", false)
 		if wi == int(o.to if left else o.from):
-			ci.draw_arc(o.site, DROP_R if left else LOAD_R, 0, TAU, 80, Color(COL, 0.35), 2.0)
+			g.jrings.ring(o.site, DROP_R if left else LOAD_R, Color(COL, 0.4), true)
 	for k in cuts:
 		var p: Vector2 = k[1]
-		ci.draw_arc(p, 30.0, 0, TAU, 40, Color(BAD, 0.3), 4.0)
-		ci.draw_arc(p, 30.0, -PI / 2, -PI / 2 + TAU * float(k[2]), 40, BAD, 4.0)
+		g.jrings.ring(p, 30.0, Color(BAD, 0.3))
+		g.jrings.fill(p, 30.0, float(k[2]), BAD)

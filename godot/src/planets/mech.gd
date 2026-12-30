@@ -87,6 +87,9 @@ func board():
 	g.audio.play("clamp", Vector2.ZERO)
 	g.notify(g.controls.fill("In the mech: {interact} at ore to drill, at a wreck to pull parts free, anywhere else to climb out"), Color("#7fd3ff"))
 
+func board_text() -> String:
+	return "Climb into the mech"
+
 func climb_out():
 	if not driving:
 		return
@@ -292,7 +295,7 @@ func wreck():
 	if lent:
 		g.notify("Mech wrecked! You bailed out. It was the client's: the rest is up to your hands", Color("#ff8a4a"))
 		return
-	g.notify("Mech wrecked! You bailed out. The crew will winch it aboard when you take off (%s CR to patch up)" % g.fmt(kit().repair_fee()), Color("#ff8a4a"))
+	g.notify("Mech wrecked! You bailed out. The crew will winch it aboard when you take off (₢%s to patch up)" % g.fmt(kit().repair_fee()), Color("#ff8a4a"))
 
 # ------------------------------------------------------------- prompts
 

@@ -21,7 +21,7 @@ const APPS := [
 	["home", "Home", "home", [["home", "Overview"], ["news", "News"], ["people", "People"], ["goals", "Goals"], ["log", "Log"]]],
 	["contracts", "Contracts", "jobs", [["c_all", "All"], ["c_active", "Active"], ["c_combat", "Combat"], ["c_mining", "Mining"],
 		["c_cargo", "Cargo"],
-		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["c_backroom", "Black Market"]]],
+		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["c_backroom", "Black Market"], ["c_trade", "Street prices"]]],
 	["map", "Map", "map", [["galaxy", "Galaxy"], ["system", "System"], ["local", "Local"], ["area", "Area"], ["landing", "Landing"]]],
 	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["inventory", "Inventory"], ["shipyard", "Hangar"], ["collection", "Collection"], ["craft", "Blueprints"],
 		["craft_bench", "Bench"], ["insurance", "Insurance"]]],
@@ -60,10 +60,10 @@ const FEATURES := {
 	"contracts": "c_all", "missions": "c_all", "jobs": "c_combat", "combat_ladder": "c_combat", "mission_board": "c_all",
 	"active_contracts": "c_active", "merc_board": "c_combat", "bounties": "c_combat",
 	"cargo_contracts": "c_cargo", "mining_contracts": "c_mining", "rescue_calls": "c_salvage", "salvage_jobs": "c_salvage",
-	"contracts_onfoot": "c_onfoot", "contract_hub": "c_onfoot", "back_room": "c_backroom",
+	"contracts_onfoot": "c_onfoot", "contract_hub": "c_onfoot", "back_room": "c_backroom", "street_prices": "c_trade", "dealers": "c_trade",
 	# Standing
 	"factions": "factions", "reputation": "factions", "diplomacy": "factions",
-	"trade_routes": "factions", "foreign_tech": "factions",
+	"foreign_tech": "factions",
 	"law": "law", "criminal_record": "law", "fines": "law", "prison": "law", "contraband": "law", "bounty_on_you": "law",
 	# Market
 	"guide": "guide", "buyers_guide": "guide", "ships": "ships", "ship_catalogue": "ships",
@@ -116,11 +116,11 @@ const KIOSKS := {
 	"missions": ["Contract Hub / Black Market", "c_onfoot"], "oruun": ["Oruun exhibit or storyteller", "codex"], "kith": ["The Oruun and Thessil envoys", "c_all"], "lift": ["Lift", "galaxy"], "stage_lift": ["Stage lift (any floor)", "galaxy"],
 	# home base (stations/home_base.gd)
 	"planner": ["Base planner", "base"], "bay": ["Hangar bay console", "shipyard"], "armoury": ["Armoury", "inventory"],
-	"giant_head": ["Giant beast trophy (base armoury)", "achievements"], "gun_bay": ["Gun wall bay (base and ship)", "inventory"], "pod": ["Suit pod (base and ship)", "inventory"], "suitbench": ["Armour bench (base workshop)", "inventory"], "tank": ["Fish tank (base armoury)", "home"],
+	"giant_head": ["Giant beast trophy (base armoury)", "achievements"], "gun_bay": ["Gun wall bay (base and ship)", "inventory"], "pod": ["Suit pod (base and ship)", "inventory"], "suitbench": ["Armour bench (base workshop)", "inventory"], "telescope": ["Telescope (base observation deck)", "home"], "records": ["Record player (home base)", "base"],
 	"storage": ["Storage room / ship lockers", "inventory"], "workshop": ["Workshop", "shipyard"], "craft": ["Workshop bench", "craft_bench"],
 	"galley": ["Galley", "craft_bench"], "trophy": ["Trophy pedestal", "achievements"], "ops": ["Mission terminal / hub holo table", "c_all"], "map": ["Hub galaxy map console", "galaxy"], "hterm": ["Hangar terminal (base gallery)", "shipyard"], "fit": ["Empty armoury slot (fit a gun wall or suit pod)", "base"], "paint": ["Paint and mods bay (base)", "shipyard"],
-	"hire": ["Hire hall", "crew"], "hydro": ["Hydroponics", "base"], "bunk": ["Bunk", "base"], "mirror": ["Mirror", "career"],
-	"cards": ["Games table (base and ship)", "base"], "curator": ["Museum curator (home base)", "base"], "exhibit": ["Museum exhibit (home base)", "base"], "range": ["Firing range", "career"], "ore": ["Ore line", "industry"], "utility": ["Utility room", "base"],
+	"pet_bed": ["Your cat's or dog's bed (home base)", "base"], "hire": ["Hire hall", "crew"], "hydro": ["Hydroponics", "base"], "bunk": ["Bunk", "base"], "mirror": ["Mirror", "career"],
+	"cards": ["Games table (base and ship)", "base"], "play": ["Reel machine, arcade machine or pool table you placed", "base"], "curator": ["Museum curator (home base)", "base"], "exhibit": ["Museum exhibit (home base)", "base"], "range": ["Firing range", "career"], "ore": ["Ore line", "industry"], "utility": ["Utility room", "base"],
 	# sales hall (stations/sales_hall.gd)
 	"desk": ["Sales desk", "ships"], "deal": ["Ship display", "ships"],
 	"hull": ["Hull display (Concord Yards)", "ships"], "unit": ["Drone and vehicle display", "fleet"],
@@ -134,7 +134,7 @@ const KIOSKS := {
 	# your crew (onfoot/crew.gd): someone to hire or the rescue desk, and one of yours
 	"person": ["Someone in a crowd / rescue desk", "crew"], "mate": ["One of your crew", "crew"],
 	# space
-	"fence": ["Black-market fence", "law"],
+	"fence": ["Black-market fence", "c_trade"], "dealer": ["City dealer (a back street of a capital)", "c_trade"], "store": ["Your store at a criminal base", "inventory"],
 	# v0.29 planet surfaces (planets/surface.gd): what you can use on foot
 	"sf_ship": ["Your landed ship (stow ore, take off)", "inventory"], "sf_kiosk": ["Landing-zone counter", "c_onfoot"],
 	"sf_ore": ["Ore node (hand drill)", "inventory"], "sf_salvage": ["Wreck salvage point", "c_salvage"], "sf_scan": ["Field survey mark", "c_onfoot"],

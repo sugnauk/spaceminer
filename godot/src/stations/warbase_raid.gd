@@ -19,6 +19,7 @@ extends "res://src/stations/derelict.gd"
 ## and give cover but not sight.
 
 const Plans := preload("res://src/stations/mother_plans.gd")
+const MotherDeck := preload("res://src/stations/mother_deck.gd")
 const Grid := preload("res://src/stations/deck_grid.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 
@@ -105,6 +106,22 @@ func prepare(_src):
 func skip(_m: Array) -> bool:
 	return false
 
+## Low cover in the fleet's own make, and doors between its halls (big_rows.gd).
+## The Vharr have none that a boot would open.
+func low_kit() -> Dictionary:
+	return {"look": {"concord": "facility", "rust": "derelict"}.get(side, "nest"), "per": 90, "door": "" if side == "vharr" else "steel"}
+
+## Where squads and bosses come in, and the ground a boss is fought on.
+func low_keep() -> Array:
+	var out: Array = [Rect2(from, Vector2.ZERO).grow(40.0)]
+	for i in range(rooms.size()):
+		if str(bs.posts[i][0]) == DEN:
+			out.append(Rect2(Vector2(rooms[i].position) * T, Vector2(rooms[i].size) * T).grow(T * DEN_WAY))
+	if bs.has("heart"):
+		var h: Rect2 = bs.heart
+		out.append(Rect2(at_deck(h.position), h.size * T).grow(T))
+	return out
+
 func generate():
 	side = str(mission.get("warbase", "vharr"))
 	bs = piece()
@@ -182,7 +199,7 @@ func sk(nm: String) -> String:
 	return nm + "_" + str(bs.kit) if vox.has_sprite(nm + "_" + str(bs.kit)) else nm
 
 func md(nm: String) -> String:
-	return "vx_md_%s_%s" % [side, nm]
+	return MotherDeck.model_of(side, nm)
 
 ## A piece at height z (from the deck's zero), whatever the floor under it does.
 func stand(nm: String, p: Vector2, z: float, order: float):
@@ -254,8 +271,8 @@ func _edges():
 		if tiles.has(Vector2i(floori(m.x - 0.3), floori(m.y - 0.3))) and tiles.has(Vector2i(floori(m.x + 0.3), floori(m.y + 0.3))):
 			covers.append(box)
 
-func _add(nm: String, kind: String, p: Vector2, lift := 0.0):
-	props.append([nm, p, 0.0, RUST_SLOT, lift, p.y])
+func _add(nm: String, kind: String, p: Vector2, lift := 0.0, off_by := Vector2.ZERO):
+	props.append([nm, p + off_by, 0.0, RUST_SLOT, lift, p.y])
 	var d: Array = STANDS.get(kind, [Vector2(32, 24), false])
 	var box := Rect2(p - (d[0] as Vector2) * 0.5, d[0])
 	if bool(d[1]):
@@ -277,7 +294,10 @@ func _dress():
 				hearts.append(p)
 				lamps.append(p + Vector2(0, 40))
 			"engine", "column", "garden", "banner", "crane", "ribs":
-				_add(md(str(m[0])), str(m[0]), p)
+				var js: Array = MotherDeck.JOINS.get(m[0], [[m[0], Vector2.ZERO, 0.0]])
+				_add(md(js[0][0]), str(m[0]), p, 0.0, js[0][1])
+				for j in js.slice(1):
+					props.append([md(j[0]), p + j[1], 0.0, RUST_SLOT, float(j[2]), p.y])
 				if str(m[0]) in ["column", "engine"]:
 					lamps.append(p + Vector2(0, 20))
 			"rail_gun":
@@ -689,9 +709,9 @@ func draw_fx():
 	draw_ally_fx()
 	draw_combat_fx(Callable())
 	var up := func(p: Vector2, h: float) -> Vector2: return p - Vector2(0, (h + floor_rise(p)) * vox.view_tan)
-	if player.aim and not dead:
-		var a: Vector2 = up.call(player.p, GUN_H)
-		fx_node.draw_line(a + aim * 14.0, a + aim * 140.0, Color(1.0, 0.3, 0.2, 0.35), 1.0)
+	var gun_up: Vector2 = up.call(player.p, GUN_H) - player.p
+	draw_cone(gun_up)
+	draw_aim(gun_up)
 	for e in enemies:
 		if e.dead or e.has("duel") or not visible_at(e.p, 80.0):
 			continue
@@ -700,14 +720,14 @@ func draw_fx():
 			fx_node.draw_rect(Rect2(top + Vector2(-10, 2), Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
 			fx_node.draw_rect(Rect2(top + Vector2(-10, 2), Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
 		var n := clampf(float(e.get("notice", 0.0)), 0.0, 1.0)
-		if str(e.state) == "patrol" and not alarm and not e.get("asleep", false):
+		if str(e.state) == "patrol" and not alarm and not e.get("asleep", false) and not e.has("dog") and not (life != null and life.doing(e) == "sleep"):
 			# what it can see, on the floor in front of it
 			var c: Vector2 = up.call(e.p, 0.0)
 			var pts := PackedVector2Array([c])
 			for i in range(9):
 				var a2 := float(e.face) + lerpf(-CONE, CONE, i / 8.0)
 				var r := 20.0
-				while r < LOOK_R * 0.62 and floor_at((e.p as Vector2) + Vector2.from_angle(a2) * r):
+				while r < LOOK_R * (0.62 if life == null or life.doing(e) == "" else 0.36) and floor_at((e.p as Vector2) + Vector2.from_angle(a2) * r):
 					r += 12.0
 				pts.append(c + Vector2.from_angle(a2) * r)
 			fx_node.draw_colored_polygon(pts, Color(1.0, 0.85, 0.5, 0.09).lerp(Color(1.0, 0.35, 0.2, 0.22), n))

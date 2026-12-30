@@ -57,7 +57,7 @@ const CALL_T := 14.0                # s from the bunker being alerted to the fir
 const WAVE_GAP := 40.0              # s between squads while the relay is up
 
 static func applies(s) -> bool:
-	return not s.ship_mode and not s.plan.is_empty() and str(s.plan.get("theme", "")) == "bunker"
+	return not s.ship_mode and not s.plan.is_empty() and not s.mission.has("after_of") and str(s.plan.get("theme", "")) == "bunker"
 
 ## How many squads the relay calls up before the rear trenches run dry.
 static func waves(s) -> int:
@@ -130,10 +130,23 @@ static func setup(s):
 	var want := mini(spots.size(), 1 + (1 if tier >= 2 else 0) + (1 if tier >= 3 else 0) + (1 if tier >= 4 else 0))
 	var goal_spot := spots.filter(func(sp): return int(sp.room) == s.goal_room)
 	var line := spots.filter(func(sp): return int(sp.room) != s.goal_room)
+	# the open ground before the second line has the first of them at its far end
+	var ground := range(s.rooms.size()).filter(func(i): return s.site_kind(i) == "field")
+	var field := Vector2.INF
+	if not ground.is_empty():
+		var fr: Rect2i = s.rooms[ground[0]]
+		field = Vector2(fr.position.x + fr.size.x * 0.5, fr.position.y + 0.9) * T
+		if s.los(field, s.exit_p) or s.los(field, s.room_centre(s.start_room)):
+			field = Vector2.INF
+		else:
+			want = maxi(1, want)
+			line = line.filter(func(sp): return (sp.p as Vector2).distance_to(field) > 8.0 * T)
 	line.sort_custom(func(a, b): return a.p.y > b.p.y)          # the first line first
 	var pick: Array = []
 	if tier >= 3 and not goal_spot.is_empty() and not bk.locks.is_empty():
 		pick.append(goal_spot[0])          # one more covering the doors you blow
+	if field.is_finite():
+		pick.append({"p": field, "room": ground[0]})
 	var n_line := mini(line.size(), want - pick.size())
 	for k in range(n_line):
 		# spread down the lines, the first one always on the first line
@@ -275,13 +288,18 @@ static func _blow(s, c: Dictionary):
 	s.explode(p, true, BLAST_R, BLAST_DMG)
 	s.shake = maxf(float(s.shake), 1.0)
 	if c.get("lock") != null:
+		var lk: Rect2 = Rect2(c.lock.rects[0])
+		for rc in c.lock.rects:
+			lk = lk.merge(rc)
+		var way := Vector2(0, signf(lk.get_center().y - p.y)) if lk.size.x >= lk.size.y else Vector2(signf(lk.get_center().x - p.x), 0)
+		s.doorways.shock(lk.get_center(), way, maxf(lk.size.x, lk.size.y) * 0.5, STUN, p)
 		var n := 0
 		for e in s.enemies:
 			if e.dead or e.get("surrendered", false):
 				continue
 			if s.in_room(e.p, s.goal_room) or e.p.distance_to(p) < BLAST_R * 2.5:
-				e.stagger = STUN
-				e.shield_down = STUN
+				e.stagger = maxf(float(e.get("stagger", 0.0)), STUN)
+				e.shield_down = maxf(float(e.get("shield_down", 0.0)), STUN)
 				e.state = "fight"
 				n += 1
 		s.g.notify("Breach! The door's down%s" % (": they're stunned, go now" if n > 0 else ""), Color("#ffb347"))

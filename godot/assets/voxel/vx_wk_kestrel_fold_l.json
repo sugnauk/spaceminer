@@ -8,5 +8,6 @@
  "name": "vx_wk_kestrel_fold_l",
  "w": 80,
  "h": 18,
- "depth": 11
+ "depth": 11,
+ "belly": true
 }

@@ -7,6 +7,7 @@ const Weather := preload("res://src/planets/weather.gd")
 const Kit := preload("res://src/planets/ground_kit.gd")
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
+const Glide := preload("res://src/onfoot/glide.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
 const Personal := preload("res://src/onfoot/personal.gd")
 
@@ -18,7 +19,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models, test_gun_feel, test_rolls, test_foe_tactics]
+	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models, test_gun_feel, test_rolls, test_tackle, test_quick_reload, test_site_doors, test_skid, test_motion, test_glide, test_foe_tactics]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -314,8 +315,46 @@ func test_foe_looks():
 	ok(FoeLook.look_of({"role": "", "n": 1}, "bandit") == "b" and FoeLook.look_of({"role": "", "n": 2}, "bandit") == "", "troopers alternate between two looks")
 	ok(FoeLook.look_of({"role": "sniper"}, "husk") == "", "a look the crew lacks falls back to the trooper")
 
-## The dodge roll (onfoot/rolls.gd): safe while you're over, not while you get
+## The slide in a fight (onfoot/rolls.gd): safe while you're down, not while you get
 ## up; a late one pays; armour says how far, and heavy armour bowls people over.
+## The assault walk: planted feet stay put, legs reach no further than they
+## can and never cross, at every speed and in every direction.
+func test_glide():
+	const DT := 1.0 / 60.0
+	for speed in [30.0, 67.0, 112.0]:
+		for deg in [0, 45, 90, 135, 180, 270]:
+			var w := Glide.new()
+			var p := Vector2(50, 50)
+			var skate := 0.0
+			var far := 0.0
+			var apart := 99.0
+			var steps := 0
+			w.step(p, 0.0, DT)
+			for i in range(150):
+				var at := [w.feet[0].at, w.feet[1].at]
+				var down := [w.feet[0].down, w.feet[1].down]
+				p += Vector2.from_angle(deg_to_rad(deg)) * speed * DT
+				w.step(p, 0.0, DT)
+				for k in range(2):
+					if down[k] and w.feet[k].down:
+						skate = maxf(skate, w.feet[k].at.distance_to(at[k]))
+					steps += int(w.feet[k].down and not down[k])
+					far = maxf(far, w.feet[k].at.distance_to(p) / Glide.PX)
+				var f := Vector2.from_angle(w.hips)
+				apart = minf(apart, (w.feet[0].at - w.feet[1].at).dot(Vector2(f.y, -f.x)))
+			var how := " at %d, %d degrees" % [int(speed), deg]
+			ok(steps > 5 and skate < 0.01, "a planted foot stays put" + how)
+			ok(far < 17.0 and apart > 0.0, "the feet stay within reach and never cross (%.1f, %.1f)" % [far, apart] + how)
+			ok(absf(w.hips) <= Glide.TWIST + 0.01, "the waist twists no further than it can" + how)
+			for i in range(60):
+				w.step(p, 0.0, DT)
+			ok(w.feet[0].down and w.feet[1].down and not w.going, "you come to a stop on both feet" + how)
+	var still := Glide.new()
+	still.step(Vector2.ZERO, 0.0, DT)
+	for i in range(90):
+		still.step(Vector2.ZERO, PI * 0.5, DT)
+	ok(absf(angle_difference(still.feet[0].turn, PI * 0.5)) < Glide.LATE, "turn on the spot and your feet step round after you")
+
 func test_rolls():
 	const Rolls := preload("res://src/onfoot/rolls.gd")
 	var gr = g.ground
@@ -385,7 +424,19 @@ func test_rolls():
 	room.hurt_player(20.0, from, true)
 	ok(life.call() == hp and r.cleans == 1, "an early one only keeps you safe")
 	room.player.roll = 0.0
-	ok(r.getting_up() and not room.fire() and not room.melee(), "getting up, your hands are busy")
+	ok(r.getting_up() and not room.melee(), "getting up, you can't strike")
+	room.player.reload = 0.0
+	room.player.ammo = 5
+	r.begin(dir)
+	var shots: int = room.bullets.size()
+	ok(room.shoot_at(home - dir * 90.0) and room.bullets.size() > shots and int(room.player.ammo) == 4, "you can shoot in a slide")
+	for i in range(10):
+		r.move(home, 0.02)
+	ok(absf(angle_difference(r.face, (-dir).angle())) < 0.3 and room.player.roll_dir == dir, "turned to your aim, sliding on the way you went")
+	ok(not room.melee() and not room.grenade(), "but not strike or throw")
+	room.player.last_shot = -99.0
+	room.player.roll = 0.0
+	room.player.roll_cd = 0.1
 	room.roll()
 	ok(float(room.player.roll) == 0.0 and r.keep > 0.0, "a roll asked for early waits")
 	room.hurt_player(20.0, from, true)
@@ -394,26 +445,329 @@ func test_rolls():
 	room.player.stam = 60.0
 	r.step(0.01)
 	ok(r.going(), "then it comes")
-	# in heavy armour
-	var e: Dictionary = room.enemies.filter(func(x): return str(x.role) == "" and not x.boss)[0]
-	for k in ["co", "bot", "wr", "brood"]:      # a plain guard
-		e.erase(k)
-	for k in ["marine", "colossus"]:
-		wear.call(k)
-		e.hp = 500.0
-		e.p = home + dir * 12.0
-		e.stagger = 0.0
+	# nobody left to fight
+	room.player.roll = 0.0
+	room.player.roll_cd = 0.0
+	room.player.since_hit = 99.0
+	ok(not r.at_ease(), "with hostiles about, a slide costs")
+	var run := func() -> Array:        # what half a second of sprinting costs, and how far it takes you
 		room.player.p = home
-		r.begin(dir)
-		r.move(home, 0.02)
-		ok((float(e.stagger) >= r.DOWN_T) == (k == "colossus"), "%s: %s" % [k, "bowls them over" if k == "colossus" else "goes past"])
-	room.t += 0.4
-	ok(r.fallen(e) == 1.0, "flat on their back")
-	room.t += 2.0
-	ok(r.fallen(e) == 0.0, "and up again")
+		room.player.stam = 50.0
+		room.player.stam_t = room.t
+		Input.action_press("sprint")
+		Input.action_press("move_right" if dir.x > 0.0 else "move_left" if dir.x < 0.0 else "move_down" if dir.y > 0.0 else "move_up")
+		for i in range(25):
+			room.player.since_hit = 99.0
+			room.step_player(0.02)
+		for a in ["sprint", "move_right", "move_left", "move_down", "move_up"]:
+			Input.action_release(a)
+		return [50.0 - float(room.player.stam), room.player.p.distance_to(home)]
+	var hard: Array = run.call()
+	ok(hard[0] > 5.0 and hard[1] > 50.0, "and so does a sprint (%.1f stamina, %.0f units)" % hard)
+	for x in room.enemies:
+		x.dead = true
+	var easy: Array = run.call()
+	ok(easy[0] <= 0.0 and easy[1] > 50.0, "with nobody left you run for free (%.1f, %.0f)" % easy)
+	room.player.stam = 50.0
+	room.roll()
+	ok(r.at_ease() and r.going() and float(room.player.stam) == 50.0 and r.whole() < 0.6, "with nobody after you it is free and quick")
 	look.clear()
 	look.merge(was)
 	g.scenes.exit()
+
+## A site of this type with your slide's armour on, and a way to go in it.
+func _site(type: String, foe := "guard", sd := 77) -> Array:
+	var gr = g.ground
+	gr.st().active = {}
+	var m: Dictionary = gr.make_offer(false)
+	m.merge({"type": type, "foe": foe, "tier": 2, "seed": sd, "wi": int(g.S.current)}, true)
+	m.erase("theme")
+	gr.st().active = m
+	ok(gr.board(), "board a site")
+	return [g.scenes.mode_node, m]
+
+## Sliding into people (tackle.gd): down they go, once.
+func test_tackle():
+	var room = _site("clear")[0]
+	var tk = room.tackles
+	var home: Vector2 = room.room_centre(room.start_room)
+	var dir := Vector2.RIGHT
+	for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.DOWN, Vector2.UP]:
+		if not room.blocked(home + d * 60.0, 7.0) and room.los(home, home + d * 60.0):
+			dir = d
+	var plain: Array = room.enemies.filter(func(x): return str(x.role) == "" and not x.boss)
+	ok(plain.size() >= 3, "three plain guards to slide into")
+	if plain.size() < 3:
+		g.scenes.exit()
+		return
+	for e in room.enemies:
+		e.p = Vector2(-900, -900)
+	for e in plain:
+		for k in ["co", "bot", "wr", "brood"]:
+			e.erase(k)
+	var look: Dictionary = g.personal.look()
+	var was := look.duplicate()
+	var falls := {}
+	for w in [["light", "nightblade"], ["medium", "marine"], ["heavy", "colossus"]]:
+		for sl in ["torso", "legs", "helmet"]:
+			look[sl] = w[1]
+		for i in range(3):
+			plain[i].merge({"hp": 500.0, "p": home + dir * (10.0 + 4.0 * i), "stagger": 0.0, "shield_down": 0.0, "face": (-dir).angle()}, true)
+			plain[i].erase("down_t")
+		room.player.p = home
+		room.rolls.begin(dir)
+		room.rolls.move(home, 0.02)
+		falls[w[0]] = plain.slice(0, 3).filter(func(e): return tk.down(e)).size()
+	ok(falls.light == 1 and falls.medium == 2 and falls.heavy == 3, "heavier armour takes more of them down (%s)" % str(falls))
+	var e: Dictionary = plain[0]
+	room.t += 0.4
+	ok(room.rolls.fallen(e) == 1.0, "flat on their back")
+	var hp := float(e.hp)
+	room.hurt_enemy(e, 10.0, e.p - dir * 40.0, true)
+	ok(is_equal_approx(hp - float(e.hp), 10.0 * tk.DOWN_K), "a hit on somebody down is worth more")
+	room.t += 2.0
+	e.stagger = 0.0
+	e.p = home + dir * 12.0
+	ok(room.rolls.fallen(e) == 0.0, "and up again")
+	room.rolls.begin(dir)
+	room.rolls.move(home, 0.02)
+	ok(float(e.stagger) == 0.0 and not tk.down(e), "with their feet planted: no second time so soon")
+	# a riot shield, met from the front in light armour
+	for sl in ["torso", "legs", "helmet"]:
+		look[sl] = "nightblade"
+	e.erase("down_t")
+	e.merge({"role": "heavy", "p": home + dir * 12.0, "face": (-dir).angle(), "stagger": 0.0, "shield_down": 0.0}, true)
+	for q in plain.slice(1):
+		q.p = Vector2(-900, -900)
+	room.rolls.begin(dir)
+	room.rolls.move(home, 0.02)
+	ok(not tk.down(e) and float(e.shield_down) > 0.0, "a riot shield stops you, and swings aside")
+	look.clear()
+	look.merge(was)
+	g.scenes.exit()
+
+## Reload again at the right moment (quick_load.gd).
+func test_quick_reload():
+	var room = _site("clear")[0]
+	for e in room.enemies:
+		e.dead = true
+	var ld = room.loader
+	var full: float = ld.full()
+	var begin := func():
+		room.player.ammo = 1
+		room.player.reload = 0.0
+		room.reload()
+		ok(ld.going(), "a reload begins")
+	begin.call()
+	room.reload()
+	ok(not ld.tried, "a nervous second press doesn't count")
+	room.player.reload = full * (1.0 - float(ld.window()[0]) - 0.03)
+	ok(ld.now(), "the moment comes")
+	room.reload()
+	ok(ld.got == 1 and float(room.player.reload) <= ld.REST, "and it is as good as done")
+	var going_in: Dictionary = Glide.refill(ld.FROM + 0.02)
+	ok(float(going_in.belt) < 0.05 and float(going_in.slam) > 0.3 and Glide.refill(0.3).belt > 0.95, "your hand is at your belt, and home as the moment comes")
+	ok(Glide.refill(0.0).over == 0.0 and Glide.refill(1.0).over == 0.0 and Glide.refill(1.0).bolt == 0.0, "from and back to how you hold it")
+	for n in range(12):
+		room.rolls.animate(1.0 / 60.0)
+	var q: Dictionary = room.rolls.joints("aim")
+	ok(room.rolls.loads() == q.has("gun") and room.gfx.muzzle_at().is_finite(), "with the gun in your hands")
+	room.step_player(ld.REST + 0.01)
+	ok(int(room.player.ammo) == int(room.stats().mag), "loaded")
+	begin.call()
+	room.player.reload = full * 0.7
+	room.reload()
+	ok(ld.got == 1 and is_equal_approx(float(room.player.reload), full * 0.7), "too early costs you nothing")
+	room.player.reload = full * (1.0 - float(ld.window()[0]) - 0.03)
+	room.reload()
+	ok(ld.got == 1 and float(room.player.reload) > ld.REST, "but the chance")
+	for k in Personal.WEAPONS:
+		var secs := maxf(0.05, float(Personal.WEAPONS[k].get("reload", 1.0)))
+		var w := clampf(ld.LEAST / secs, ld.WIDE, ld.MOST)
+		ok(ld.FROM + w < 0.8, "%s leaves something to gain" % k)
+	g.scenes.exit()
+
+## Doors you push open or kick in (stations/site_doors.gd).
+func test_site_doors():
+	var had := 0
+	for q in [["clear", "bandit"], ["vault", "guard"], ["defend", "bandit"], ["bounty", "bandit"]]:
+		for sd in [5, 77]:
+			var room = _site(q[0], q[1], sd)[0]
+			var dw = room.doorways
+			var cave: bool = str(room.plan.get("theme", "")) == "cave"
+			ok(not cave or dw.list.is_empty(), "no doors in a cave")
+			had += 0 if dw.list.is_empty() else 1
+			var locked: Dictionary = dw._locked()
+			for d in dw.list:
+				var tile := Vector2i(((d.p as Vector2) / 24.0).floor())
+				ok(not locked.has(tile), "never where there is a lock")
+				ok(room.vox.has_sprite("vx_kd_%s_%d" % [dw.look, int(round(float(d.half) / 12.0))]), "with a leaf that fits")
+			g.scenes.exit()
+	ok(had >= 4, "most sites with rooms have some (%d of 6)" % had)
+	var room = null
+	for sd in [5, 77, 78, 79, 80]:
+		room = _site("clear", "bandit", sd)[0]
+		if not room.doorways.list.is_empty():
+			break
+		g.scenes.exit()
+	var dw = room.doorways
+	var d: Dictionary = dw.list[0]
+	var p: Vector2 = d.p
+	var n: Vector2 = d.n
+	var foes: Array = room.enemies.filter(func(x): return str(x.role) == "" and not x.boss)
+	for e in room.enemies:
+		e.p = Vector2(-900, -900)
+		e.state = "patrol"
+	var a := p - n * 20.0
+	var b := p + n * 20.0
+	ok(not room.los(a, b) and dw.at(p), "shut, you can't see through")
+	ok(not room.blocked(p, 6.0), "but it bars nobody's way")
+	# walking in is quiet
+	room.player.p = p - n * 40.0
+	dw.step(0.02)
+	for i in range(30):
+		room.player.p += n * 2.0
+		dw.step(0.02)
+	ok(float(d.k) > 0.5 and float(d.burst) < 0.0 and room.los(a, b), "walk up and it opens")
+	ok(foes[0].state == "patrol", "and nobody hears")
+	room.player.p = p - n * 200.0
+	for i in range(120):
+		dw.step(0.02)
+	ok(float(d.k) == 0.0 and not room.los(a, b), "then it swings shut")
+	# a kick
+	var near: Dictionary = foes[0]
+	var far: Dictionary = foes[1]
+	for k in ["co", "bot", "wr", "brood", "dog"]:
+		near.erase(k)
+		far.erase(k)
+	near.merge({"p": p + n * 14.0, "hp": 500.0, "stagger": 0.0}, true)
+	far.merge({"p": p + n * 52.0, "hp": 500.0, "stagger": 0.0}, true)
+	room.player.p = p - n * 26.0
+	room.aim = -n
+	ok(not dw.kick(), "not with your back to it")
+	room.aim = n
+	room.melee_cd = 0.0
+	room.melee()
+	ok(not dw.boot.is_empty(), "the strike key kicks it")
+	for i in range(6):
+		dw.step(0.02)
+	ok(float(d.burst) >= 0.0 and room.los(a, b), "and it bursts")
+	ok(room.tackles.down(near), "whoever stood behind it is flat")
+	ok(is_equal_approx(float(far.stagger), dw.STUN_T) or not room.los(p + n * 8.0, far.p), "whoever is further in is stunned for a second")
+	ok(near.state == "fight", "and knows about you")
+	# a slide
+	if dw.list.size() > 1:
+		var d2: Dictionary = dw.list[1]
+		room.player.p = (d2.p as Vector2) - (d2.n as Vector2) * 12.0
+		room.rolls.begin(d2.n)
+		dw.step(0.02)
+		ok(float(d2.burst) >= 0.0, "a slide goes through one")
+	g.scenes.exit()
+
+## The slide in a station (skid.gd): faster than walking, one into the next,
+## up again at a wall.
+func test_skid():
+	g.exchange._swap(g.exchange.HANGAR, {"wi": int(g.S.current), "bay": 1, "label": "TEST", "sub": ""})
+	var x = g.exchange.node
+	ok(x != null and "skid" in x, "aboard a station")
+	if x == null:
+		return
+	var sk = x.skid
+	x.player.seated = false
+	x.player.face = 0.0
+	sk.press()
+	ok(sk.going() and sk.dir.is_equal_approx(Vector2.RIGHT), "you slide the way you face")
+	ok(sk.lead(Vector2.ZERO, 0.02).length() > 2.0, "twice as fast as a walk")
+	for i in range(12):
+		x.player.p += Vector2(20, 0)
+		sk.lead(Vector2.ZERO, 0.02)
+	sk.press()
+	ok(sk.count == 1 and sk.keep > 0.0, "asked for early, the next waits")
+	for i in range(10):
+		x.player.p += Vector2(20, 0)
+		sk.lead(Vector2.ZERO, 0.02)
+	ok(sk.count == 2 and sk.on and sk.going(), "and follows straight on")
+	for i in range(6):
+		sk.lead(Vector2.ZERO, 0.02)
+	ok(not sk.going() and sk.lead(Vector2.RIGHT, 0.02) == Vector2.RIGHT, "a wall stops you, and you walk on")
+	Input.action_press("sprint")
+	for i in range(12):
+		sk.lead(Vector2.RIGHT, 0.02)
+	ok(is_equal_approx(sk.lead(Vector2.RIGHT, 0.02).x, g.personal.SPRINT_MULT), "sprint held: you run")
+	sk.press()
+	ok(sk.lead(Vector2.RIGHT, 0.02).x > sk.FAST, "a slide out of a run is faster")
+	Input.action_release("sprint")
+	for i in range(12):
+		sk.lead(Vector2.RIGHT, 0.02)
+	sk.stop()
+	ok(sk.lead(Vector2.RIGHT, 0.02) == Vector2.RIGHT, "let go, and you walk again")
+	g.exchange._unmount()
+
+## Your joints (rig.gd) and the moves they play (motion.gd): never a jump
+## from one frame to the next, whatever follows what.
+func test_motion():
+	var Rig = load("res://src/onfoot/rig.gd")
+	var o: Dictionary = Rig.joints({})
+	var stands := true
+	for k in o:
+		stands = stands and ((o[k][0] as Vector3) - (o[k][1] as Vector3)).length() < 0.6
+	ok(stands, "with nothing asked, every joint is where it stands")
+	var Heft = load("res://src/onfoot/heft.gd")
+	var into := {}                        # how far each has got into a slide two frames after the key
+	for w in Heft.KINDS:
+		var m = load("res://src/onfoot/motion.gd").new()
+		m.heft = Heft.KINDS[w]
+		var was := {}
+		var worst := 0.0
+		var i := 0
+		var steps := 0
+		var walk = load("res://src/onfoot/glide.gd").new()
+		walk.heft = Heft.KINDS[w]
+		for step in [["", 0], ["run", 30], ["slide", 21], ["slide", 21], ["run", 20], ["glide", 20], ["run", 15], ["glide", 15], ["slide", 21], ["glide", 15], ["kick", 21], ["glide", 15], ["", 24]]:
+			for n in range(int(step[1])):
+				i += 1
+				walk.step(Vector2(i * 1.2, 0), 0.6, 1.0 / 60.0)
+				m.tread = walk.pose(Vector2(i * 1.2, 0), 0.6)
+				m.play(step[0], i * 2.6 if step[0] == "run" else float(n) / 21.0, 0.6 if step[0] == "glide" else 0.0, 1.0 / 60.0, 0.6)
+				steps += int(m.landed())
+				if step[0] == "slide" and n == 1 and not into.has(w):
+					into[w] = m.k
+				var j: Dictionary = Rig.joints(m.pose())
+				for k in j:
+					if was.has(k):
+						# (a kicking foot may have come from right behind you: it is the fastest thing you do)
+						worst = maxf(worst, (j[k][1] as Vector3).distance_to(was[k][1]) * (0.75 if step[0] == "kick" else 1.0))
+				was = j
+		ok(worst > 0.5 and worst < 10.0, "%s: run, slide, slide, run, aim, run, aim, slide, aim, kick, aim, walk without a jump (%.1f)" % [w, worst])
+		ok(steps >= 3 and m.pose().is_empty(), "%s: feet land, and then you stand as ever (%d)" % [w, steps])
+		var low := INF
+		var top := 0.0
+		for n in range(32):
+			var z: float = (Rig.joints(m.Moves.run(n / 32.0, false, Heft.KINDS[w])).head[1] as Vector3).z
+			low = minf(low, z)
+			top = maxf(top, z)
+		ok(top - low < 3.5, "%s: your head stays level in a run (%.1f)" % [w, top - low])
+	ok(into.light == into.heavy and into.medium == into.heavy, "heavy answers the key as fast as light")
+	# the gun: from low to the hip to the sights and back, your hands on it all the way
+	for long in [true, false]:
+		var walk = load("res://src/onfoot/glide.gd").new()
+		var gun := Vector3.INF
+		var jump := 0.0
+		var off := 0.0
+		var sights := 0.0
+		for n in range(90):
+			sights = move_toward(sights, 1.0 if n > 20 and n < 50 else 0.0, 1.0 / 9.0)
+			walk.carry(1.0 / 60.0, n < 75, sights)
+			var j: Dictionary = Rig.joints(walk.hold({}, long, 1.0))
+			if gun != Vector3.INF:
+				jump = maxf(jump, gun.distance_to(j.gun[1]))
+			gun = j.gun[1]
+			var fore: Array = j.forer
+			off = maxf(off, ((fore[1] as Vector3) + (fore[2] as Basis) * Vector3(0, 0, Rig.HAND - Rig.ELBOW)).distance_to(gun))
+			if n == 49:
+				ok(gun.distance_to(walk.HOLDS[long].eye[0]) < 1.6, "aiming, it is where the gun's model has it")
+		ok(jump > 0.3 and jump < 3.0, "a gun comes up and goes down without a jump (%.1f)" % jump)
+		ok(off < 4.0, "and stays in your hand (%.1f)" % off)
 
 ## Recoil, hits, near misses and their sounds (gun_feel.gd): they answer
 ## what happens and never touch the site's dice.
@@ -566,7 +920,7 @@ func test_act_models():
 			trousers.append(n.trim_prefix("vx_chr_legs_").trim_suffix("_idle.png"))
 	ok(torsos.size() > 20 and trousers.size() > 20, "found the suits to check")
 	var steps := ["idle", "walk0", "walk0h", "walk1", "walk1h"]
-	var poses: Array = ["act:sit:tuck", "act:work0:kneel:low_torch_0", "act:work1:kneel:low_torch_1", "act:work0:kneel:low_blade_0", "act:work1:kneel:low_blade_1"]
+	var poses: Array = ["act:swing1:slide", "act:swing1:kneel", "act:rifle:slide:gun", "act:aim:slide:gun", "act:low:slide:gun", "act:lowp:slide:gun", "act:rifle:kneel:gun", "act:work0:kneel:low_torch_0", "act:work1:kneel:low_torch_1", "act:work0:kneel:low_blade_0", "act:work1:kneel:low_blade_1"]
 	for legs in steps:
 		for a in ["type0", "type1", "swing0:baton_0", "swing1:baton_1", "heal:medpen", "heal:snack", "load:gun", "loadp:gun", "rifle:tool_cutter", "rifle:tool_drill_0", "rifle:tool_drill_1", "type1:slate"]:
 			var w: PackedStringArray = a.split(":")
@@ -585,13 +939,20 @@ func test_act_models():
 			for k in ["fall0", "fall1", "down"]:
 				art.call("vx_act_foe_%s%s_%s" % [crew, "" if look == "" else "_" + str(look), k])
 	ok(missing.is_empty(), "every action pose and fall has its models (%d missing: %s)" % [missing.size(), str(missing.slice(0, 5))])
-	# the dodge roll: once right over, feet on the floor at both ends, all of you
+	# the slide: on your feet at both ends, leaning back between them, all of you, and your gun with you
 	var Tumble := Acts.Tumble
-	ok(is_zero_approx(Tumble.angle(0.0)) and is_equal_approx(Tumble.angle(1.0), TAU) and absf(Tumble.lift(0.0)) < 0.01 and absf(Tumble.lift(1.0)) < 0.01, "a dodge roll goes once round and ends on your feet")
+	ok(absf(Tumble.angle(0.0)) < 0.01 and absf(Tumble.angle(1.0)) < 0.01 and Tumble.angle(0.5) < -0.4 and absf(Tumble.lift(0.0)) < 0.01 and absf(Tumble.lift(1.0)) < 0.01, "a slide leans you back and ends on your feet")
 	var vox = preload("res://src/art/voxel.gd").new(g)
 	vox.view_tan = 1.6
 	var look := {"torso": "oni", "legs": "oni", "helmet": "oni", "pack": "fieldpack", "guns": [{"key": "rifle"}, {"key": "pistol"}], "gun": 0}
 	g.personal.draw(vox, Vector2.ZERO, 0.0, 0.0, 0.0, Tumble.pose(0.5), look, 0.0, Tumble.angle(0.5))
-	ok(vox.queue.size() > 6 and vox.queue.all(func(q): return q.size() > 10 and absf(q[5].g - vox.LIMB_G) < 0.001), "every piece you wear turns over with you")
+	ok(vox.queue.size() > 6 and vox.queue.all(func(q): return q.size() > 10 and absf(q[5].g - vox.LIMB_G) < 0.001), "every piece you wear leans back with you")
+	var had: Array = []
+	for hands in ["", "rifle"]:
+		vox.queue.clear()
+		look.guns = [] if hands == "" else [{"key": "rifle"}]
+		g.personal.draw(vox, Vector2.ZERO, 0.0, 0.0, 0.0, Tumble.pose(0.5, hands), look, 0.0, Tumble.angle(0.5))
+		had.append(vox.queue.size())
+	ok(had[1] == had[0] + 1, "and the gun in your hands (%s)" % str(had))
 	vox.free()
 	ok(Acts.parse("rifle_walk0").is_empty(), "an ordinary pose is left alone")

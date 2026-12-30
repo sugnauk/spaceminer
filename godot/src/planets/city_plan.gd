@@ -23,7 +23,8 @@ const COUNTERS := Low.COUNTERS
 
 const HIGH_DEEP := 15                # rows a terrace needs for a high street
 const HIGH := [["vx_cd_stall", Vector2(66, 26)], ["vx_cd_stall_v2", Vector2(66, 26)], ["vx_cd_stall", Vector2(66, 26)], ["vx_city_foodcart", Vector2(44, 22)], ["vx_cd_steamer", Vector2(38, 26)], ["vx_city_stall", Vector2(40, 22)], ["vx_int_vending", Vector2(20, 12)]]      # what stands along one
-const GROUPS := {"market": 11, "port": 6, "show": 5}      # groups of street furniture out on the paving
+const VERGE := [["vx_cd_stall", Vector2(66, 26)], ["vx_cd_tree", Vector2(26, 24)], ["vx_city_bench", Vector2(40, 10)], ["vx_cd_planter", Vector2(72, 26)], ["vx_city_foodcart", Vector2(44, 22)], ["vx_cd_booth", Vector2(28, 24)], ["vx_cd_stall_v2", Vector2(66, 26)], ["vx_cd_tree_v2", Vector2(26, 24)], ["vx_cd_seats", Vector2(80, 14)]]
+const GROUPS := {"market": 11, "port": 6, "show": 5, "food": 8}      # groups of street furniture out on the paving
 const GROUP := Vector2i(5, 3)                               # half of one, in tiles
 var W := Low.W
 var key: String
@@ -38,6 +39,7 @@ var problems: Array = []             # what doesn't fit, for the tests and plan_
 func _init(k: String):
 	key = k
 	row = Plans.PLANS[k]
+	W = int(row.get("w", Low.W))
 	for a in row.areas:
 		AREAS.append({"d": a[0], "r": Rect2i(a[1], 0, a[2] - a[1], 166)})
 	PADS = row.pads
@@ -266,8 +268,9 @@ func generate(site: Dictionary, form: Dictionary, fk: String) -> Dictionary:
 			var n := int(a.distance_to(b) / 1.5) + 1
 			for j in range(n + 1):
 				m.keep.append(Rect2((a.lerp(b, float(j) / n) - Vector2(1.3, 1.3)) * T, Vector2(2.6, 2.6) * T))
-	for i in range(3):
-		Low._stop(m, str(AREAS[i].d), float(row.stops[i]), LINE)
+	m.names = row.get("names", {})
+	for i in range(AREAS.size()):
+		Low._stop(m, str(AREAS[i].d), float(row.stops[i]), LINE, AREAS.map(func(a): return str(a.d)))
 	_line(m)
 	for s in at.shops + at.sellers:
 		Low._shop(m, str(s[0]), s[1].x, s[1].y)
@@ -275,6 +278,7 @@ func generate(site: Dictionary, form: Dictionary, fk: String) -> Dictionary:
 	_show(m, site, at)
 	var open: PackedByteArray = G.open
 	_landmark(m, form, open)
+	_sights(m)
 	var p0: Dictionary = m.pads[0]
 	m.train_p = m.stops.port
 	m.landing = p0.c
@@ -293,9 +297,9 @@ func generate(site: Dictionary, form: Dictionary, fk: String) -> Dictionary:
 	var avoid: Array = _city().keep_clear(m) + [Rect2(Vector2(m.cargo.position) * T, Vector2(m.cargo.size) * T)]
 	var where := _gathered(m, open, avoid, rng)
 	for a in AREAS:
-		m.district = "" if a.d == "show" else str(a.d)
+		m.district = {"show": "", "food": "market"}.get(a.d, str(a.d))
 		var r := Rect2(a.r)
-		for i in range({"market": 1500, "port": 900, "show": 600}[a.d]):
+		for i in range({"market": 1500, "port": 900, "show": 600, "food": 1500}[a.d]):
 			var p := r.position + Vector2(rng.randf(), rng.randf()) * r.size
 			if where[int(p.y) * W + int(p.x)] == 1:
 				_city()._fill_one(m, rng, avoid, p * T)
@@ -310,6 +314,7 @@ func generate(site: Dictionary, form: Dictionary, fk: String) -> Dictionary:
 	m.areas = AREAS.duplicate(true)
 	m.back_ends = _back_ends(m)
 	_runs(m)
+	m.high += row.get("bright", []).map(func(r): return Rect2(r[0] * T, r[1] * T, r[2] * T, r[3] * T))
 	if row.has("neon"):
 		var n: Array = row.neon
 		m.neon = Rect2(n[0] * T, n[1] * T, n[2] * T, n[3] * T)
@@ -324,11 +329,17 @@ func generate(site: Dictionary, form: Dictionary, fk: String) -> Dictionary:
 ## one on another level, where the most shops stand; the rest is ordinary
 ## streets, and it is quiet behind the houses.
 func _high_streets(m: Dictionary, at: Dictionary, open: PackedByteArray, rng: RandomNumberGenerator):
+	m.alleys = row.get("alleys", []).map(func(r): return Rect2i(r[0], r[1], r[2], r[3]))      # tiles
 	m.high = []                       # where they are (Rect2, world units), for the adverts
+	_busy(m, at, open, rng, "market", [80, 44], row.high[0] if row.has("high") else [])      # the plan may say where the busy one runs
+	if AREAS.any(func(a): return a.d == "food"):
+		_busy(m, at, open, rng, "food", [80], [])
+
+## The busy streets of one district, one for each length in `long`, the first at `hi` if that is said.
+func _busy(m: Dictionary, at: Dictionary, open: PackedByteArray, rng: RandomNumberGenerator, d: String, long: Array, hi: Array):
 	var used: Array = []
-	var r: Rect2i = AREAS.filter(func(a): return a.d == "market")[0].r
+	var r: Rect2i = AREAS.filter(func(a): return a.d == d)[0].r
 	var feet: Array = []              # level -> column -> the first row of that terrace, -1 if it is too shallow for a street
-	var hi: Array = row.high[0] if row.has("high") else []       # the plan may say where the busy one runs
 	var hi_lv := int(m.lv[(int(hi[1]) + 6) * W + int(hi[0]) + int(hi[2]) / 2]) if not hi.is_empty() else -1
 	for l in range(6):
 		var row_of := PackedInt32Array()
@@ -343,7 +354,7 @@ func _high_streets(m: Dictionary, at: Dictionary, open: PackedByteArray, rng: Ra
 					row_of[x] = y - HIGH_DEEP + 1
 					break
 		feet.append(row_of)
-	for n: int in [80, 44]:
+	for n: int in long:
 		var best: Array = []
 		if n == 80 and hi_lv >= 0:
 			best = [INF, hi_lv, int(hi[0])]
@@ -458,6 +469,9 @@ func _level_ground(m: Dictionary, open: PackedByteArray, b: Rect2i) -> bool:
 func wealth(m: Dictionary, t: Vector2i) -> float:
 	if t.y >= top_row and t.y < low_row:
 		return 0.55
+	for q in row.get("rough", []):
+		if t.x >= q[0] and t.x < q[1]:
+			return q[2]
 	var i := t.y * W + t.x
 	var l: int = m.lv[i]
 	var d := "market"
@@ -667,6 +681,47 @@ func _market(m: Dictionary, at: Dictionary, rng: RandomNumberGenerator):
 		if rng.randf() < 0.4:
 			Depth.stalls(m, rng, [s])
 
+## What stands in the built-up quarters for you to pass (`sights`, `fountain`),
+## and the ground kept free of houses so that you see it (`bare`).
+func _sights(m: Dictionary):
+	m.haul = row.get("yards", []).map(func(r): return Rect2i(r[0], r[1], r[2], r[3]))
+	for r in row.get("yards", []):
+		for y in range(r[1], r[1] + r[3]):
+			for x in range(r[0], r[0] + r[2]):
+				if m.block[y * W + x] == 0:
+					m.surf[y * W + x] = Gen.SURF_FIELD
+	for s in row.get("sights", []):
+		var p := Vector2(s[3], s[4])
+		_prop(m, s[0], p, Vector2(s[1], s[2]) * float(s[5]), s[5])
+		m.lamps.append((p + Vector2(0, 2)) * T)
+	if row.has("fountain"):
+		var c := Vector2(row.fountain[0], row.fountain[1])          # no m.fountain: that brings the holo fish
+		_prop(m, "vx_city_fountain", c, Vector2(130, 96))
+		m.lamps.append((c + Vector2(0, 3)) * T)
+	for r in row.get("tables", []):
+		for y in range(r[1] + 2, r[1] + r[3], 5):
+			for x in range(r[0] + 2, r[0] + r[2] - 1, 5):
+				var p := Vector2(x, y)
+				if (x / 5 + y / 5) % 4 == 3:
+					if _clear(m, p, Vector2(26, 24)):
+						_prop(m, "vx_cd_tree", p, Vector2(26, 24))
+				elif _clear(m, p, Vector2(44, 62)):
+					_prop(m, "vx_city_bench", p - Vector2(0, 1.0), Vector2(40, 10))
+					_prop(m, "vx_decor_table_round", p + Vector2(0, 0.2), Vector2(20, 16))
+					_lamp(m, p)
+	for v in row.get("verge", []):
+		for k in 2:
+			var i := k * 3
+			for x in range(v[0] + 2 + k * 2, v[1] - 1, 5):
+				var e: Array = VERGE[i % VERGE.size()]
+				var p := Vector2(x, top_row + 2.0 if k == 0 else low_row - 2.0)
+				if (x / 5) % 6 != 5 and _clear(m, p, e[1]):          # a gap now and then to cross by
+					_prop(m, e[0], p, e[1])
+					_lamp(m, p + Vector2(0, 1))
+				i += 1
+	for b in row.get("bare", []):
+		m.built.append(Rect2i(b[0], b[1], b[2], b[3]))
+
 ## The city's landmark, where its row says; housing keeps clear of it.
 func _landmark(m: Dictionary, form: Dictionary, open: PackedByteArray):
 	m.built = []
@@ -719,6 +774,11 @@ func _skyline(m: Dictionary, G: Dictionary, rng: RandomNumberGenerator):
 				_prop(m, _city().next_tower(m, rng), Vector2(x, y + rng.randf_range(0.6, 2.0)), Vector2(128, 40), rng.randf_range(1.7, 2.2))
 				m.built.append(b)
 
+	for q in row.get("towers", []):       # neon towers right behind the way along the train
+		var c := Vector2(q[0], q[1])
+		_prop(m, _city().next_tower(m, rng), c, Vector2(128, 40), rng.randf_range(1.7, 2.0))
+		m.built.append(Rect2i(int(c.x) - 3, int(c.y) - 1, 7, 3))
+
 ## The first row of the city in a column.
 func _back_row(G: Dictionary, x: float) -> float:
 	var y := 6.0
@@ -733,8 +793,10 @@ func _people(m: Dictionary, open: PackedByteArray, rng: RandomNumberGenerator):
 			var x: float = s + dx
 			if m.block[(low_row - 3) * W + clampi(int(x), 0, W - 1)] == 0 and m.block[(low_row - 3) * W + clampi(int(x) + 24, 0, W - 1)] == 0:
 				_city()._crowd(m, Rect2(x * T, (low_row - 5) * T, 24.0 * T, 4.0 * T), 5, rng)
+	for r in row.get("yards", []) + row.get("tables", []):
+		_city()._crowd(m, Rect2(Vector2(r[0] + 1, r[1] + 1) * T, Vector2(r[2] - 2, r[3] - 2) * T), clampi(r[2] * r[3] / 60, 3, 8), rng)
 	for a in AREAS:
-		var left: int = {"market": 18, "port": 16, "show": 13}[a.d]
+		var left: int = {"market": 18, "port": 16, "show": 13, "food": 22}[a.d] * maxi(1, roundi(a.r.size.x / 210.0))
 		var r: Rect2i = a.r
 		for k in range(5000):
 			if left == 0:
@@ -745,7 +807,7 @@ func _people(m: Dictionary, open: PackedByteArray, rng: RandomNumberGenerator):
 				for i in range(y * W + t.x, y * W + t.x + 6):
 					ok = ok and open[i] == 1 and int(m.lv[i]) == int(m.lv[t.y * W + t.x]) and m.ramp[i] == 0 and int(m.surf[i]) != Gen.SURF_PAD
 			if ok:
-				_city()._crowd(m, Rect2(Vector2(t) * T, Vector2(6, 3) * T), 3 if a.d == "market" else 2, rng)
+				_city()._crowd(m, Rect2(Vector2(t) * T, Vector2(6, 3) * T), 3 if a.d in ["market", "food"] else 2, rng)
 				left -= 1
 
 ## The way a courier runs (street_chase.gd): one spot a level, top to bottom,
@@ -758,13 +820,13 @@ func _runs(m: Dictionary):
 	for y in range(14, H - 8, 2):
 		for x in range(r.position.x + 6, r.end.x - 6, 2):
 			var i := y * W + x
-			if m.reached[i] == 0 or m.ramp[i] != 0 or not Depth._free(m, Rect2((Vector2(x, y) - Vector2(0.3, 0.3)) * T, Vector2(1.6, 1.6) * T)):
+			if m.reached[i] == 0 or m.ramp[i] != 0:
 				continue
 			var d := 60.0
 			for s: Rect2i in m.stairs:
 				d = minf(d, (Vector2(s.get_center()) - Vector2(x, y)).length())
 			var at := [int(m.lv[i]), x > mid]
-			if d > float(best.get(at, [0.0])[0]):
+			if d > float(best.get(at, [0.0])[0]) and Depth._free(m, Rect2((Vector2(x, y) - Vector2(0.3, 0.3)) * T, Vector2(1.6, 1.6) * T)):      # the slow check last
 				best[at] = [d, (Vector2(x, y) + Vector2(0.5, 0.5)) * T]
 	m.run_spots = [[], []]
 	for l in range(5, -1, -1):

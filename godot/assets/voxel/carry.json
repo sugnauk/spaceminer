@@ -131,6 +131,12 @@
   "sling": 3,
   "sling2": 3
  },
+ "eagleray": {
+  "hip": 0,
+  "pack": 1,
+  "sling": 3,
+  "sling2": 3
+ },
  "flannel": {
   "hip": 0,
   "pack": 0,
@@ -261,6 +267,12 @@
   "pack": 1,
   "sling": 4,
   "sling2": 4
+ },
+ "hoplite": {
+  "hip": 0,
+  "pack": 1,
+  "sling": 3,
+  "sling2": 3
  },
  "imp": {
   "hip": 0,
@@ -528,7 +540,19 @@
   "sling": 5,
   "sling2": 5
  },
+ "stoneray": {
+  "hip": 0,
+  "pack": 1,
+  "sling": 3,
+  "sling2": 3
+ },
  "stormray": {
+  "hip": 0,
+  "pack": 1,
+  "sling": 3,
+  "sling2": 3
+ },
+ "strategos": {
   "hip": 0,
   "pack": 1,
   "sling": 3,

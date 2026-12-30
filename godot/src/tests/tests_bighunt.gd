@@ -18,7 +18,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_hedda_rings, test_hunt_card, test_hunt_camp, test_hunt_bait, test_stray_roll, test_stray_asleep, test_stray_shot, test_elite_head]
+	return [test_hedda_rings, test_hunt_card, test_hunt_camp, test_hunt_bait, test_stray_roll, test_stray_asleep, test_stray_shot, test_elite_head, test_deep_trophies]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -101,6 +101,7 @@ func test_hedda_rings():
 	b.st().open = {}
 	b.st().tip = "worm"
 	var got := false
+	g.progress.open_system(g.db.system_of(g.haunts.planet("worm")))
 	for x in range(g.db.systems.size()):
 		if not g.giants.places("worm", x).is_empty():
 			g.S.current = g.db.capital_planet(x)
@@ -184,7 +185,7 @@ func test_hunt_bait():
 	h.near()
 	h.use(sc.near)
 	ok(m.hunt.mix == "meat" and g.loadout.pack_count("meat") == 0, "and she makes it up")
-	g.loadout.pack_add("gland", 2)
+	g.loadout.pack_add("gland", 4)
 	sc.player.p = h.pots[1].p + Vector2(0, 8)
 	h.near()
 	h.use(sc.near)
@@ -196,10 +197,7 @@ func test_hunt_bait():
 	sc.player.p = h.slabs[0].p
 	_run(sc, h.WAKE_T + 6.0, func(): return h.phase == "fight")
 	ok(h.phase == "fight" and h.beast.hp <= h.beast.top * Hunts.POISON + 1.0, "bitter bait costs it a tenth of its health")
-	var always := str(Giants.KINDS.worm.always)
-	ok(not g.giants.loot(m.hunt).any(func(x): return str(x.k) == always), "and spoils its rarest part")
-	m.hunt.mix = "meat"
-	ok(g.giants.loot(m.hunt).any(func(x): return str(x.k) == always), "which fresh meat doesn't")
+	ok(g.giants.loot(m.hunt).any(func(x): return str(x.k) == str(Giants.KINDS.worm.always)), "and none of its parts")
 	_leave()
 
 func test_stray_roll():
@@ -209,18 +207,18 @@ func test_stray_roll():
 	ok(b.stray_for(s).is_empty(), "nothing turns up by itself in tests")
 	b.auto = true
 	g.S.play_time = 5000.0
+	# every giant has a home of its own now (haunts.gd), and is met nowhere else: a kind without one would be
+	var free: Array = Giants.KINDS.keys().filter(func(k): return not (([k] + (Giants.KINDS[k].get("forms", {}) as Dictionary).values()).any(func(f): return g.haunts.HOMES.has(f))))
 	var got := 0
-	var twice := true
 	for i in range(400):
 		b.st().stray = {}
 		b.st().last = -Hunts.APART * 9.0
 		b.st().rolled = {}
-		var m: Dictionary = b.stray_for(s)
-		if not m.is_empty():
-			got += 1
-			twice = twice and str(b.stray_for(s).id) == str(m.id)
-	ok(got > 15 and got < 80, "a wild landing in the right country now and then meets one (%d of 400)" % got)
-	ok(twice, "the same one, if you come back to it")
+		got += int(not b.stray_for(s).is_empty())
+	ok(free.is_empty() and got == 0 and g.sites.all().all(func(q): return b.kinds_at(q).is_empty()), "no giant is met by chance once they all live somewhere (%d of 400, %s)" % [got, str(free)])
+	b.st().stray = {}
+	var m: Dictionary = b.put_stray(s, "ray")
+	ok(not m.is_empty() and str(b.stray_for(s).id) == str(m.id), "put one there, and it is the same one if you come back to it")
 	b.st().stray = {}
 	b.st().rolled = {}
 	b.st().last = 4900.0
@@ -290,4 +288,22 @@ func test_elite_head():
 	var moving := ["snow", "sand", "ember", "leaf", "firefly", "bird0", "bird1", "bolt0", "bolt1", "smoke0", "smoke1", "smoke2", "mist0", "mist1", "mist2"].filter(func(k): return not _model("vx_gb_toy_" + k))
 	ok(moving.is_empty(), "and what drifts through their scenes has its models: missing %s" % str(moving))
 	ok(str(g.mlog.type_name("surface:hunt")) == "Big hunt" and g.mlog.TYPES.has("foot:beam") and g.mlog.TYPES.has("surface:survey"), "and your mission record knows hunts by name")
-	ok(g.devmode.jump.list("wild").size() == Giants.KINDS.size(), "a dev jump to each of them")
+	ok(g.devmode.jump.list("wild").size() == Giants.KINDS.size() - 1 + Giants.FORMS.size(), "a dev jump to each of them, and their cousins, which have taken the Storm ray's places")
+
+## Each giant of space you kill leaves its figure in the base's common room, and you can still get about in there.
+func test_deep_trophies():
+	var h = g.dhunts
+	var bare: Array = h.BEASTS.keys().filter(func(k): return not _model("vx_gb_trophy_" + str(k)) or not h.NAMES.has(k))
+	ok(bare.is_empty(), "every giant of space has its figure: missing %s" % str(bare))
+	var was: Dictionary = h.st().duplicate(true)
+	h.st().merge(h.store_default(), true)
+	h.st().kills = {"moon": 2}
+	ok(h.heads().size() == 1 and h.about_head(h.heads()[0]).begins_with("Killed for Hedda"), "one killed before they were kept count of has its figure too")
+	h.st().open = h.make(-1, "ring")
+	ok(h.take(), "a hunt is taken")
+	h.came_out("won")
+	var hd: Array = h.heads()
+	ok(hd.size() == 2 and str(hd[0].kind) == "ring" and h.about_head(hd[0]).begins_with("Killed on "), "a kill stands first, with its day and place: " + h.about_head(hd[0]))
+	g.museum._sweep(false)
+	ok(g.museum.has("giants", "ring") and g.museum.has("giants", "moon") and not g.museum.has("giants", "sun") and g.museum.when("giants", "ring").contains(","), "both are in the museum, with a date where there is one: %s" % g.museum.when("giants", "ring"))
+	h.st().merge(was, true)

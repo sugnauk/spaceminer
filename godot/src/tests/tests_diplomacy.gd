@@ -1,5 +1,5 @@
 extends RefCounted
-## Stage 4 checks (diplomacy, trade routes, foreign technology), run as part
+## Stage 4 checks (diplomacy, foreign ship parts), run as part
 ## of the headless suite in tests.gd. Each suite starts from a fresh state.
 
 var t
@@ -10,7 +10,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_ftech, test_ftech_salvage, test_treaties, test_truce, test_no_land, test_trade, test_trade_raids, test_trade_offline, test_diplo_save, test_diplo_perf]
+	return [test_ftech, test_ftech_salvage, test_ftech_refund, test_treaties, test_truce, test_no_land, test_route_refund, test_diplo_save, test_diplo_perf]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -34,74 +34,92 @@ func first_sector(wi: int, fac: String) -> int:
 
 func test_ftech():
 	var ft = g.ftech
-	ok(ft.DEFS.size() == 12, "twelve foreign technologies (%d)" % ft.DEFS.size())
-	for fac in ["vharr", "rust", "concord"]:
-		ok(ft.of_faction(fac).size() == 4, "four technologies for the %s" % fac)
-	for k in ["vharr_lance", "vharr_regen", "rust_scrap", "rust_salvage", "concord_shield", "concord_focus"]:
-		ok(ft.by_key.has(k), "combat tech %s is defined" % k)
-	ok(ft.buy_lock("vharr_lance") != "", "the Vharr never sell technology")
-	ok(ft.slots() == 2, "two integration slots to start")
-	# buying from the Clans at neutral standing
-	g.S.credits = 1e6
-	var price: float = ft.price("rust_salvage")
-	var c0 := float(g.S.credits)
-	var e0 := float(g.factions.econ("rust").credits)
-	var rate0 := float(g.ship.st.rate)
-	ok(ft.buy("rust_salvage"), "buy a Clan technology")
-	ok(absf(c0 - float(g.S.credits) - price) < 0.01 and absf(float(g.factions.econ("rust").credits) - e0 - price) < 0.01, "the price moves from you to their treasury")
-	ok(ft.owned("rust_salvage") and ft.active("rust_salvage"), "bought tech is integrated while a slot is free")
-	ok(absf(float(g.ship.st.rate) / rate0 - 1.25) < 0.01, "Scavenger rigs pull 25%% faster (%.2f)" % (float(g.ship.st.rate) / rate0))
-	ok(g.combat.has_tech("rust_salvage") and g.combat.owns_tech("rust_salvage"), "combat reads integrated foreign tech")
-	# the Concord sell only to friends
-	g.S.standing["concord"] = 10.0
-	ok(ft.buy_lock("concord_shield").begins_with("Needs standing"), "the Concord will not sell below Friendly")
-	g.S.standing["concord"] = 60.0
-	var cheap: float = ft.price("concord_shield")
-	g.S.standing["concord"] = 20.0
-	ok(cheap < ft.price("concord_shield"), "better standing, lower price")
-	g.S.standing["concord"] = 60.0
-	ok(ft.buy("concord_harmonic"), "buy a Concord technology at high standing")
-	# slots run out
-	ok(ft.buy("rust_mercs") and ft.owned("rust_mercs") and not ft.active("rust_mercs"), "a third technology waits for a free slot")
-	ok(not ft.toggle("rust_mercs"), "cannot integrate past the slot limit")
-	ok(ft.toggle("rust_salvage") and not g.combat.has_tech("rust_salvage") and g.combat.owns_tech("rust_salvage"), "removing tech switches its effect off but keeps it owned")
-	ok(ft.toggle("rust_mercs") and ft.active("rust_mercs"), "the freed slot takes another technology")
-	for k in g.plans.by_key.keys().slice(0, 4):
-		g.S.plans[k] = true
-	ok(ft.slots() == 3, "four plans add a slot (%d)" % ft.slots())
-	# economy effects
-	var pw: Vector2 = g.industry.power(0)
-	ft.st().active.erase("concord_harmonic")
-	var pw0: Vector2 = g.industry.power(0)
-	ok(absf(pw.x / pw0.x - 1.2) < 0.01, "Harmonic reactors give 20% more grid power")
-	var cc0: float = g.colonies.colony_cost(0)
-	ft.grant("vharr_spawn", "researched")
-	ft.st().active["vharr_spawn"] = true
-	ok(absf(g.colonies.colony_cost(0) / cc0 - 0.7) < 0.02, "Spawning pods cut the cost of a station by 30%")
-	# reverse-engineering needs that faction's goods
-	ok(ft.reverse_lock("concord_relic").begins_with("Needs"), "reverse-engineering needs relic shards")
-	ft.add_goods("concord", 20)
-	g.S.credits = 10000.0
-	ok(ft.reverse_engineer("concord_relic") and ft.goods_of("concord") == 6 and absf(float(g.S.credits) - 2000.0) < 0.01, "reverse-engineering spends credits and goods")
+	var cr = g.crafting
+	var hid := int(g.S.hull_id)
+	g.S.stock.fill(0)
+	ok(ft.DEFS.size() == 6 and ["vharr", "rust", "concord"].all(func(f): return ft.of_faction(f).size() == 2), "six foreign parts, two from each faction")
+	for b in ft.bps():
+		for r in b.mats:
+			ok(int(r) >= 0, "%s: a material the game has" % b.key)
+	# building one
+	ok(cr.lock("concord_shield", "station") != "" and cr.lock("concord_shield", "workshop").contains("relic shards"), "only your own bench builds it, from their goods")
+	ft.add_goods("concord", 10)
+	ok(cr.lock("concord_shield", "workshop").begins_with("Short of"), "and it takes materials too")
+	for r in cr.bp("concord_shield").mats:
+		g.S.stock[int(r)] = int(cr.bp("concord_shield").mats[r])
+	var sh0: float = g.pilot.shield_max()
+	ok(cr.craft("concord_shield", "workshop") and ft.goods_of("concord") == 0 and int(g.S.stock[40]) == 0, "building it uses both")
+	cr.step(1000.0)
+	ok(ft.on(hid) == "concord_shield" and ft.loose("concord_shield") == 0 and cr.used_slots(hid) == 1, "it goes on the ship you fly and takes a mod slot")
+	ok(is_equal_approx(g.pilot.shield_max() / sh0, 1.25), "25% more shield")
+	# one to a ship, and it comes off whole
+	ft.add_part("concord_focus")
+	ok(ft.fit("concord_focus", hid) and ft.loose("concord_shield") == 1 and cr.used_slots(hid) == 1, "another part takes its place, and the first is yours to keep")
+	ok(is_equal_approx(g.pilot.shield_max(), sh0) and ft.reach_k() == 1.2, "its effect goes with it: the guns reach further instead")
+	ft.take_off(hid)
+	ok(ft.on(hid) == "" and ft.loose("concord_focus") == 1 and ft.reach_k() == 1.0, "taken off")
+	cr.st().fitted[str(hid)] = {"speed": 1, "turn": 1, "hull": 1, "regen": 1}
+	ok(ft.fit_lock("concord_focus", hid).contains("slots are full"), "no free slot, no part")
+	cr.st().fitted[str(hid)] = {}
+	# guns
+	ft.add_part("vharr_lance")
+	ft.fit("vharr_lance", hid)
+	ok(ft.gun_k("laser") == 1.15 and ft.gun_k("cannon") == 1.0, "lances help energy guns only")
+	ft.add_part("rust_jury")
+	ft.fit("rust_jury", hid)
+	ok(ft.gun_k("laser") == 1.0 and ft.gun_k("cannon") == 1.15, "flingers help ballistic guns only")
+	# living armour, in a fight
+	ft.add_part("vharr_regen")
+	ft.fit("vharr_regen", hid)
+	g.S.flag_hp = g.combat.flag_max() * 0.5
+	g.S.flag_calm = 0.0
+	g.combat.step_player(int(g.S.current), 2.0, false)
+	ok(absf(g.combat.flag_hp() / g.combat.flag_max() - 0.51) < 0.001, "living armour heals 1% in two seconds, even in a fight")
+	# your ships on guard have theirs too
+	var s: Dictionary = g.combat.spawn(0, "you", "corvette", Vector2.ZERO)
+	var cap: float = g.combat.sh_cap(s)
+	s.own = hid
+	ft.fit("concord_shield", hid)
+	ok(is_equal_approx(g.combat.sh_cap(s) / cap, 1.25), "a ship of yours on guard has its part")
+	g.purchases.refit.strip(hid)
+	ok(ft.on(hid) == "", "a lost ship takes its part with it")
 
 func test_ftech_salvage():
 	var ft = g.ftech
-	for i in range(4):
-		ft.add_salvage("vharr", 1)
-	ok(ft.goods_of("vharr") == 4, "salvage yields Vharr cores")
-	var got := ""
-	for d in ft.of_faction("vharr"):
-		if ft.owned(d.key):
-			got = d.key
-	ok(got != "" and ft.def(got).get("combat", false), "four fragments rebuild a Vharr combat technology (%s)" % got)
-	ok(str(ft.st().src.get(got, "")) == "salvaged", "it is marked as salvaged")
-	# stage 3 saves kept fragments in S.navy: they carry over
-	t.fresh()
-	g.S.navy = {"tech": {"concord_focus": true}, "frag": {"rust_scrap": 3}}
-	g.S.erase("ftech")
-	ok(g.ftech.owned("concord_focus") and g.ftech.fragments("rust_scrap") == 3, "stage 3 salvaged tech and fragments migrate")
-	g.ftech.add_fragment("rust_scrap", 1)
-	ok(g.ftech.owned("rust_scrap"), "the fourth fragment completes it")
+	var hid := int(g.S.hull_id)
+	var pay := []
+	for i in range(2):
+		g.S.worlds[0].wrecks = [{"p": Vector2.ZERO, "fac": "rust", "cls": "corvette", "t": 0.0}]
+		var c0 := float(g.S.credits)
+		g.combat.salvage(0, g.S.worlds[0].wrecks[0])
+		pay.append(float(g.S.credits) - c0)
+		ft.add_part("rust_salvage")
+		ft.fit("rust_salvage", hid)
+	ok(ft.goods_of("rust") == 2, "their wrecks give their goods")
+	ok(absf(pay[1] / pay[0] - 1.5) < 0.01, "scavenger rigs: half as much again (%.2f)" % (pay[1] / pay[0]))
+
+## Foreign technology from before it was ship parts.
+func test_ftech_refund():
+	var s: Dictionary = g.S
+	s.credits = 100.0
+	s.fgoods = {"vharr": 1, "rust": 0, "concord": 0}
+	s.ftech = {"owned": {"vharr_lance": true, "rust_salvage": true, "rust_scrap": true, "concord_relic": true, "vharr_spawn": true}, "active": {"vharr_lance": true},
+		"src": {"vharr_lance": "salvaged", "rust_salvage": "bought", "rust_scrap": "bought", "concord_relic": "reversed", "vharr_spawn": "salvaged"}, "frag": {"vharr_swarm": 3}}
+	g.saver.refund_tech(s)
+	ok(g.ftech.loose("vharr_lance") == 1 and g.ftech.loose("rust_salvage") == 1 and g.ftech.st().parts.size() == 2, "the ones that stayed are finished parts")
+	ok(is_equal_approx(float(s.credits), 100.0 + 7500.0 + 8000.0), "the ones that went pay back their credits (%s)" % g.fmt(float(s.credits)))
+	ok(g.ftech.goods_of("concord") == 14 and g.ftech.goods_of("vharr") == 1 + 8 + 3 and g.ftech.goods_of("rust") == 0, "and their goods, with what was salvaged towards one")
+	ok(str(s.tech_refund).contains("Vharr lance emitters") and str(s.tech_refund).contains("3 that are gone"), "the player is told")
+	g.saver.refund_tech(s)
+	ok(is_equal_approx(float(s.credits), 15600.0) and g.ftech.loose("vharr_lance") == 1, "once only")
+	# older still: what the navy salvaged
+	s.erase("ftech")
+	s.erase("fgoods")
+	s.navy = {"next": 5, "tech": {"concord_focus": true}, "frag": {"rust_scrap": 3}}
+	g.saver.refund_tech(s)
+	ok(g.ftech.loose("concord_focus") == 1 and g.ftech.goods_of("rust") == 3 and int(s.navy.next) == 5 and not s.navy.has("tech"), "salvage from before that carries over")
+	for k in ["tech_refund", "company_cr"]:
+		s.erase(k)
 
 # --------------------------------------------------------------- treaties
 
@@ -118,8 +136,7 @@ func test_treaties():
 	ok(dp.sign_treaty("rust", "border") and dp.border_frozen("rust") and dp.border_pact("rust"), "a border pact freezes the border")
 	ok(dp.treaty_lock("rust", "trade").begins_with("Needs"), "open trade needs better standing")
 	g.S.standing["rust"] = 20.0
-	var tp: float = g.trade.unit_price("rust", 1)
-	ok(dp.sign_treaty("rust", "trade") and g.trade.unit_price("rust", 1) > tp, "open trade removes the tariff")
+	ok(g.ftech.need("rust_jury") == 6 and dp.sign_treaty("rust", "trade") and g.ftech.need("rust_jury") == 5, "open trade: their parts take fewer of their goods")
 	# collapse of standing breaks treaties
 	g.S.standing["rust"] = -40.0
 	dp.tick = 0.0
@@ -170,236 +187,65 @@ func test_no_land():
 	ok(cl.can_mine(kp, cl.centre(kp, k)) and not g.plots.illegal(kp, k), "a mining contract gives rights to the plot")
 	g.plots.st().jobs.clear()
 
-# ------------------------------------------------------------------ trade
+# ----------------------------------------------------------- cut routes
 
-func setup_route() -> Dictionary:
-	var tr = g.trade
-	var kp := chart(0, 1)
-	g.S.credits = 1e6
-	ok(tr.freighter_lock().begins_with("Needs"), "freighters need refined iron and copper wire")
-	g.S.stock[32] = 100
-	g.S.stock[34] = 100
-	ok(tr.buy_freighter() and int(g.S.stock[32]) == 90 and int(g.S.stock[34]) == 94, "build a freighter from credits and materials")
-	tr.buy_freighter()
-	var ports: Array = tr.ports()
-	ok(ports.size() >= 1 and str(ports[0].fac) == "rust" and int(ports[0].wi) == kp, "the Clans' port on the second planet is listed")
-	var r: Dictionary = tr.open_route(0, int(ports[0].wi), int(ports[0].k))
-	ok(not r.is_empty() and tr.idle() == 1, "open a route with one freighter")
-	ok(tr.set_freighters(int(r.id), 2) and tr.idle() == 0, "assign the second freighter")
-	ok(not tr.set_freighters(int(r.id), 3), "cannot assign freighters you do not have")
-	return r
-
-func test_trade():
-	var tr = g.trade
-	var r := setup_route()
-	for i in range(g.db.res_count):
-		g.S.stock[i] = 0
-	g.S.stock[1] = 1000         # iron: the Clans want common raw ore
-	ok(tr.unit_price("rust", 1) / float(g.db.res(1).value) > tr.unit_price("rust", 37) / float(g.db.res(37).value), "the Clans pay a premium for common ore over refined goods")
-	ok(tr.unit_price("concord", 37) / float(g.db.res(37).value) > tr.unit_price("concord", 1) / float(g.db.res(1).value), "the Concord pay a premium for refined goods")
-	g.S.stock[2] = 10
-	ok(tr.export_list(r)[0] == 2, "auto export loads the best-paying goods first")
-	var s0: Array = g.S.stock.duplicate()
-	var c0 := float(g.S.credits)
-	var st0: float = g.factions.standing("rust")
-	seed(7)
-	var o: Dictionary = tr.trip(r)
-	var left := 0
-	for i in range(g.db.res_count):
-		left += int(s0[i]) - int(g.S.stock[i])
-	ok(left == int(o.sold) + int(o.stolen) and left == 2 * tr.CAP, "a trip moves exactly two holds out of stock (%d)" % left)
-	ok(float(g.S.credits) == c0 and absf(float(g.accounts.account(0).trade) - float(o.credits)) < 0.01 and float(o.credits) > 0.0, "an unescorted sale waits in the home station's account")
-	ok(int(r.unclaimed) == 1 and not tr.waiting(r), "one trip unclaimed")
-	ok(absf(g.accounts.collect(0, true) - float(o.credits)) < 0.01 and absf(float(g.S.credits) - c0 - float(o.credits)) < 0.01 and int(r.unclaimed) == 0, "collecting at the station pays the sale and clears the route")
-	ok(int(o.goods) >= 2 and g.ftech.goods_of("rust") == int(o.goods), "freighters bring back contraband (%d)" % int(o.goods))
-	ok(g.factions.standing("rust") > st0, "trade raises standing")
-	# the clock drives trips
-	var trips := int(r.trips)
-	r.t = 0.0
-	for i in range(int(tr.trip_time(r) / 0.5) + 2):
-		tr.step(0.5)
-	ok(int(r.trips) == trips + 1, "a trip completes every %ds" % int(tr.trip_time(r)))
-	# unclaimed trips: the freighters wait at port until you collect
-	g.S.stock[1] = 5000
-	r.unclaimed = tr.HOLD_TRIPS
-	ok(tr.waiting(r), "after %d unclaimed trips the freighters wait at port" % tr.HOLD_TRIPS)
-	trips = int(r.trips)
-	r.t = 0.0
-	for i in range(int(tr.trip_time(r) / 0.5) + 2):
-		tr.step(0.5)
-	ok(int(r.trips) == trips, "a waiting route makes no trips")
-	g.accounts.collect(0, true)
-	ok(not tr.waiting(r), "collecting sends them back out")
-	# escort a convoy yourself: no raid, a bonus, paid on arrival
-	g.S.current = 0
-	ok(tr.convoy_lock(r) == "", "you can escort the next convoy from the home planet")
-	var cv: float = tr.convoy_value(r)
-	var c1 := float(g.S.credits)
-	var st1: float = g.factions.standing("rust")
-	ok(tr.start_convoy(int(r.id)) and tr.convoy_active(r), "launch an escorted convoy")
-	ok(tr.convoy_lock(r) == "A convoy is already under way", "one convoy at a time")
-	var held1: float = g.accounts.held(0)
-	r.t = tr.trip_time(r) - 0.1
-	tr.step(1.0)
-	ok(g.accounts.held(0) == held1, "the route's clock waits while you escort its convoy")
-	var j: Dictionary = {}
-	for jj in g.merc.st().jobs:
-		if int(jj.get("route", -1)) == int(r.id):
-			j = jj
-	ok(not j.is_empty() and str(j.kind) == "escort" and g.merc.describe(j).begins_with("escort your convoy"), "the convoy is an escort contract on your own freighter")
-	g.merc.finish(j, true)
-	ok(absf(float(g.S.credits) - c1 - cv) < 1.0 and cv > 0.0, "a delivered convoy pays %d%% more, straight to you (%s CR)" % [roundi(tr.CONVOY_BONUS * 100.0), g.fmt(cv)])
-	ok(g.factions.standing("rust") - st1 > 0.5, "and earns double standing")
-	ok(not tr.convoy_active(r) and int(r.unclaimed) == 0, "the convoy is done and nothing waits at the station")
-	tr.start_convoy(int(r.id))
-	for jj in g.merc.st().jobs.duplicate():
-		if int(jj.get("route", -1)) == int(r.id):
-			g.merc.finish(jj, false, "test")
-	ok(int(r.down) == 1, "a lost convoy puts the freighter in repair")
-	r.down = 0
-	g.S.current = 0
-	ok(tr.convoy_lock(r) == "", "convoys can run again")
-	g.S.current = 1
-	ok(tr.convoy_lock(r).begins_with("Fly to"), "convoys leave from the route's home planet")
-	g.S.current = 0
-	# nothing to export: the trip sells nothing
-	for i in range(g.db.res_count):
-		g.S.stock[i] = 0
-	var o2: Dictionary = tr.trip(r)
-	ok(int(o2.sold) == 0 and float(o2.credits) == 0.0, "an empty stock ships nothing")
-	# route timing
-	var far := {"from": 0, "to": int(g.db.systems[4].first), "sec": 6, "fac": "concord", "mercs": false}
-	ok(tr.trip_time(far) > tr.trip_time(r), "longer routes take longer")
-	ok(float(tr.risk(r).risk) < 0.02, "the home route is almost safe (%.3f)" % float(tr.risk(r).risk))
-	ok(float(tr.risk(far).risk) > float(tr.risk(r).risk) * 3.0, "routes into Vharr space are riskier")
-
-func test_trade_raids():
-	var tr = g.trade
-	var r := setup_route()
-	var ep := chart(4)
-	r.to = ep
-	r.sec = first_sector(ep, "concord")
-	r.fac = "concord"
-	# a big empire (many stations of your own) draws raiders
-	for wi in range(4):
-		g.colonies.colony(wi).stage = 1
-		g.colonies.colony(wi).template = "commercial"
-	var base: float = tr.risk(r).risk
-	ok(base > 0.15, "a large empire's route into Vharr space is risky (%.2f)" % base)
-	r.mercs = true
-	g.S.standing["rust"] = 10.0
-	ok(float(tr.risk(r).risk) < base * 0.4, "mercenaries cut the risk")
-	r.mercs = false
-	g.S.stock[1] = 5000
-	g.S.stock[2] = 2000
-	g.diplomacy.pay_truce()
-	ok(float(tr.risk(r).risk) < base * 0.3, "a Vharr truce removes the Vharr threat")
-	g.diplomacy.st().truce = 0.0
-	g.S.stock[37] = 100000
-	var raids := 0
-	var stolen := 0
-	var out0 := 0
-	var s0 := int(g.S.stock[37]) + int(g.S.stock[1]) + int(g.S.stock[2])
-	seed(11)
-	for i in range(40):
-		r.down = 0
-		var o: Dictionary = tr.trip(r)
-		if o.raided:
-			raids += 1
-			stolen += int(o.stolen)
-		out0 += int(o.sold) + int(o.stolen)
-	ok(raids > 0 and raids < 30, "raids happen at roughly the stated rate (%d of 40)" % raids)
-	ok(s0 - (int(g.S.stock[37]) + int(g.S.stock[1]) + int(g.S.stock[2])) == out0, "raided cargo is taken from what left stock, nothing more")
-	ok(stolen > 0 and stolen <= raids * tr.CAP, "a raid takes one freighter's cargo at most")
-	r.down = 0
-	seed(3)
-	while true:
-		var o: Dictionary = tr.trip(r)
-		if o.raided:
-			break
-	ok(int(r.down) == 1 and int(r.freighters) == 2, "a raided freighter goes into repair, never lost")
-	for i in range(int(tr.REPAIR) + 2):
-		tr.step(1.0)
-	ok(int(r.down) == 0, "it is back after repairs")
-
-func test_trade_offline():
-	var tr = g.trade
-	var r := setup_route()
-	var ep := chart(4)
-	r.to = ep
-	r.sec = first_sector(ep, "concord")
-	r.fac = "concord"
-	for k in range(g.claims.SECTORS):
-		if g.claims.owner(0, k) == "":
-			g.claims.sectors(0)[k].owner = "you"
-	g.S.stock[37] = 100000
-	var s0 := int(g.S.stock[37])
-	var trips0 := int(r.trips)
-	var goods0: int = g.ftech.goods_of("concord")
-	var rep: Dictionary = g.saver.offline(8.0 * 3600.0)
-	ok(not rep.has("trade") and int(r.trips) == trips0, "routes stand still while you are away (v0.47)")
-	ok(int(g.S.stock[37]) == s0 and g.accounts.held(0) == 0.0, "nothing ships or sells offline")
-	ok(int(r.down) == 0 and int(r.freighters) == 2, "no freighter is put out of action offline")
-	ok(g.ftech.goods_of("concord") == goods0, "no relic shards arrive while away")
+## The company freighter routes were cut: an older save gets its money back.
+func test_route_refund():
+	var s: Dictionary = g.S
+	s.credits = 100.0
+	s.stock[32] = 0
+	s.stock[34] = 0
+	s.trade = {"freighters": 2, "bought": 2, "next": 2, "routes": [{"id": 1, "from": 0, "to": 1}]}
+	s.ftech = {"owned": {"rust_mercs": true}, "active": {"rust_mercs": true}, "src": {"rust_mercs": "bought"}, "frag": {}}
+	g.merc.st().jobs.append({"id": 77, "kind": "escort", "wi": 0, "route": 1})
+	g.saver.refund_routes(s)
+	var back := 100.0 + 2500.0 + 2950.0 + 8000.0
+	ok(absf(float(s.credits) - back) < 0.01, "freighters and the charter are refunded (%s)" % g.fmt(float(s.credits)))
+	ok(int(s.stock[32]) == 20 and int(s.stock[34]) == 12, "and the freighters' materials come back")
+	ok(not s.has("trade") and s.ftech.owned.is_empty() and s.ftech.active.is_empty() and g.merc.st().jobs.is_empty(), "nothing of the routes is left")
+	ok(str(s.get("route_refund", "")).contains("2 freighters"), "the player is told")
+	g.saver.refund_routes(s)
+	ok(absf(float(s.credits) - back) < 0.01, "once only")
+	s.erase("route_refund")
 
 # ------------------------------------------------------------------- save
 
 func test_diplo_save():
 	g.S.credits = 1e7
-	var r := setup_route()
-	var kp := int(r.to)
 	g.diplomacy.sign_treaty("concord", "border")
 	g.S.stock[1] = 5000
 	g.diplomacy.pay_truce()
-	g.ftech.buy("rust_jury")
+	g.ftech.add_part("rust_jury", 2)
+	g.ftech.fit("rust_jury", int(g.S.hull_id))
 	g.ftech.add_goods("vharr", 3)
 	var path := "user://test_diplo.save"
 	g.saver.save(path)
 	g.S = g.new_state(true)
 	g.saver.load_game(path)
-	ok(g.trade.routes().size() == 1 and int(g.trade.routes()[0].freighters) == 2 and int(g.trade.st().freighters) == 2, "routes and freighters survive a save")
 	ok(g.diplomacy.has_treaty("concord", "border") and g.diplomacy.truce_left() > 0.0, "treaties and truces survive a save")
-	ok(g.ftech.active("rust_jury") and g.ftech.goods_of("vharr") == 3, "foreign tech and goods survive a save")
-	ok(int(r.to) == kp, "route target unchanged")
+	ok(g.ftech.flown("rust_jury") and g.ftech.loose("rust_jury") == 1 and g.ftech.goods_of("vharr") == 3, "foreign tech and goods survive a save")
 	# a stage 3 save has none of these keys: the modules create them
-	for key in ["trade", "diplo", "ftech", "fgoods"]:
+	for key in ["diplo", "ftech", "fgoods"]:
 		g.S.erase(key)
 	g.saver.save(path)
 	g.S = g.new_state(true)
 	ok(g.saver.load_game(path), "a save without stage 4 data loads")
-	ok(g.trade.routes().is_empty() and g.ftech.owned_count() == 0 and g.diplomacy.raids_allowed("concord", 0), "stage 4 starts empty on an older save")
+	ok(g.ftech.st().parts.is_empty() and g.diplomacy.raids_allowed("concord", 0), "stage 4 starts empty on an older save")
 	for e in ["", ".bak1", ".bak2"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
 
 # ------------------------------------------------------------ performance
 
-## The stage 4 systems at their limits (six full routes) must cost next to
-## nothing per frame.
+## The stage 4 systems must cost next to nothing per frame.
 func test_diplo_perf():
-	g.S.credits = 1e9
-	g.S.stock[32] = 1000
-	g.S.stock[34] = 1000
-	g.S.stock[1] = 100000
 	for si in range(3):
 		chart(si, 1)
-	for i in range(36):
-		g.trade.buy_freighter()
-	var n := 0
-	for p in g.trade.ports():
-		for from in range(3):
-			if n < g.trade.MAX_ROUTES:
-				var r: Dictionary = g.trade.open_route(from, int(p.wi), int(p.k))
-				if not r.is_empty():
-					g.trade.set_freighters(int(r.id), g.trade.MAX_PER_ROUTE)
-					n += 1
 	g.S.standing["rust"] = 40.0
 	g.S.standing["concord"] = 40.0
 	var frames := 12000
 	var t0 := Time.get_ticks_usec()
 	for i in range(frames):
-		g.trade.step(1.0 / 60.0)
 		g.diplomacy.step(1.0 / 60.0)
 	var per := float(Time.get_ticks_usec() - t0) / frames / 1000.0
-	print("  stage 4 per frame: %.4f ms (%d routes, %d trips)" % [per, n, int(g.trade.routes()[0].trips)])
-	ok(n == g.trade.MAX_ROUTES, "perf setup: six full routes")
-	ok(per < 0.5, "trade and diplomacy cost under 0.5 ms a frame (%.4f)" % per)
+	print("  stage 4 per frame: %.4f ms" % per)
+	ok(per < 0.5, "diplomacy costs under 0.5 ms a frame (%.4f)" % per)

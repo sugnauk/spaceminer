@@ -6,6 +6,7 @@ const Plans := preload("res://src/stations/station_plans.gd")
 const Shapes := preload("res://src/stations/station_shapes.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
+const LocalShops := preload("res://src/stations/local_shops.gd")
 const Signs := preload("res://src/stations/shop_signs.gd")
 const LairDeck := preload("res://src/stations/lair_deck.gd")
 const MotherDeck := preload("res://src/stations/mother_deck.gd")
@@ -24,7 +25,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_hangar_staff, test_hangar_south]
+	return [test_plans, test_decks, test_slants, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_dressed_shops, test_browse_zoom, test_tube, test_tube_more, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -42,17 +43,51 @@ func _enter(sys_key: String, more := {}):
 	ex._swap(ex.SCENE, o)
 	return ex.node
 
-## Onto the tube at Concord Prime (stations/tube_deck.gd).
-func _tube(more := {}):
+## Onto the tube at Concord Prime, or another station that has one (stations/tube_deck.gd).
+func _tube(more := {}, key := "concord_prime"):
 	var ex = g.exchange
 	if ex.node != null:
 		ex._unmount()
-	var wi: int = g.db.capital_planet(g.db.system_by_key("concord_prime"))
+	var wi: int = g.db.capital_planet(g.db.system_by_key(key))
 	g.S.current = wi
-	var o := {"wi": wi, "label": ex.label(wi).to_upper(), "region": "concord"}
+	var o := {"wi": wi, "label": ex.label(wi).to_upper(), "region": FS.station_key(g, g.db.system_by_key(key))}
 	o.merge(more, true)
 	ex._swap(ex.hall_scene(o), o)
 	return ex.node
+
+## Round decks have slanted walls: nobody gets through one, and you slide along it.
+func test_slants():
+	for key in ["kepler", "clan_hold", "vharr_hive", "free_port"]:
+		var room = _enter(key)
+		var l: Array = room.cuts[0]
+		ok(l.size() > 8 and l.any(func(s): return s.back) and l.any(func(s): return not s.back), "%s: slanted walls at the back and the front" % key)
+		var gr = room.FLOORS[0].grid
+		ok(range(room.row_of.size()).all(func(y): return range(room.row_of[y].length()).all(func(x): return room.row_of[y][x] in [" ", "#"] or gr.at(x, y) != 0)), "%s: they leave nothing of the plan outside" % key)
+		ok(l.all(func(s): return not s.props.is_empty() and s.props.all(func(pr): return room.vox.has_sprite(pr[0].get_slice("#", 2)))), "%s: every one of them stands" % key)
+		var held := true
+		var slid := 0
+		var tried := 0
+		for s in l:
+			var x: float = s.x + s.n * 0.5
+			var up := -1.0 if s.back else 1.0
+			var p: Vector2 = room.at(0, x, room.DeckSlants.line(s, x)) - Vector2(0, up * (6.0 + 7.0 * absf(s.slope)))
+			held = held and room.blocked(p + Vector2(0, up * 14.0), 7.0) and room.blocked(p + Vector2(0, up * 24.0), 7.0)
+			if room.blocked(p, 7.0):
+				continue                       # something stands there
+			tried += 1
+			room.player.p = p
+			var q := p
+			for i in range(30):
+				var step: Vector2 = room.slide(q, Vector2(0, up * 1.5))
+				if room.blocked(q + step, 7.0):
+					break
+				q += step
+				held = held and (q.x < s.x * T or q.x > (s.x + s.n) * T or (q.y - room.at(0, 0, room.DeckSlants.line(s, q.x / T)).y) * up < 0.0)
+			if absf(q.x - p.x) > 4.0:
+				slid += 1
+		ok(held, "%s: nobody gets through a slanted wall" % key)
+		ok(tried > 3 and slid * 10 >= tried * 7, "%s: walking into one takes you along it (%d of %d)" % [key, slid, tried])
+	_off()
 
 func _off():
 	g.exchange._unmount()
@@ -338,7 +373,61 @@ func test_map():
 ## from its platform, and nothing outside it.
 func test_tube():
 	var room = _tube()
-	ok(room.has_method("ride_tube") and room.stops.size() == 5, "Concord Prime has a tube with five stops")
+	_tube_areas(room, "Concord Prime", 5)
+	ok(room.has_hall(), "the hall of big ships opens off the sales stop")
+	room.player.p = room.gate_point()
+	room.update_near()
+	ok(room.near is Dictionary and int(room.near.get("to", 0)) == -2, "through its gate")
+	room = _tube({"zone": "yard", "from_hall": true})
+	ok(room.player.p.distance_to(room.gate_point()) < 60.0 and not room.blocked(room.player.p, 6.0), "and you come back out of the hall by the gate")
+	_off()
+
+## The two built after it: the great market with five stops, a middling one with
+## three, and what their decks had is still there.
+func test_tube_more():
+	var room = _tube({}, "free_port")
+	_tube_areas(room, "Free Port", 5)
+	ok(room.has_hall() and room.house() == "round", "the ship auction is held at the Free Port")
+	room.player.p = room.gate_point()
+	room.update_near()
+	ok(room.near is Dictionary and int(room.near.get("to", 0)) == -2, "through its own doors")
+	room = _tube({"zone": "", "from_auction": true}, "free_port")
+	ok(room.player.p.distance_to(room.gate_point()) < 60.0 and not room.blocked(room.player.p, 6.0), "and you come back out by them")
+	_common(room, "Free Port")
+	room = _tube({}, "kepler")
+	_tube_areas(room, "Kepler", 3)
+	ok(room.sales == -1 and not room.has_hall() and room.tube_dests().all(func(d): return not d.shut), "nothing at Kepler waits for your first ship")
+	ok(room.shelter != null, "the animal shelter has its counter")
+	_common(room, "Kepler")
+	var f: Dictionary = g.area_map.current().floors[-1]
+	ok(f.areas.size() == 3 and str(f.sub).begins_with("Three"), "the map knows its three areas")
+	# taken by another power it gets that one's hull, and the line doesn't fit in it
+	var Tube = load("res://src/stations/tube_deck.gd")
+	var body: String = Tube.Tube.PLANS.kepler.body
+	ok(Tube.plan_of(g, g.S.current) == ("kepler" if g.exchange.shape(g.S.current) == body else ""), "the line is there while its hull is")
+	_off()
+
+func _common(room, what: String):
+	ok(not room.wonders.list.is_empty(), "%s: its landmark stands" % what)
+	ok(room.court.cards_at != Vector2.INF and room.corners.groups.size() >= 2, "%s: people play Broadside (%d tables)" % [what, room.corners.groups.size()])
+	ok(not room.games.list.is_empty(), "%s: the old machines are there" % what)
+	var bad: Array = []
+	for a in range(room.stops.size()):
+		for b in range(room.stops.size()):
+			if a == b:
+				continue
+			room.player.p = room.stops[a].p
+			var secs := 0.0
+			var went: bool = room.ride_tube(b)
+			while room.riding >= 0 and secs < 60.0:
+				room._step_trams(0.1)
+				secs += 0.1
+			if not went or room.area_here() != b or secs < 6.0 or secs > 36.0:
+				bad.append([a, b, went, room.area_here(), secs])
+	ok(bad.is_empty(), "%s: every ride ends where you asked %s" % [what, str(bad)])
+
+func _tube_areas(room, what: String, many: int):
+	ok(room.has_method("ride_tube") and room.stops.size() == many, "%s has a tube with %d stops" % [what, many])
 	var lost: Array = []
 	var out: Array = []
 	for i in range(room.stops.size()):
@@ -357,15 +446,17 @@ func test_tube():
 			for c in room.bank.cars:
 				if not _near(seen, c.front(), 12.0):
 					lost.append("a lift")
-		if i == 1 and not _near(seen, room.rooms.desk, 50.0):
+		if room.plan.kinds[i] == "exchange" and not _near(seen, room.rooms.desk, 50.0):
 			lost.append("the ore market")
-		if i == 4 and not _near(seen, room.gate_point(), 12.0):
+		if room.plan.kinds[i] == "sales" and not _near(seen, room.gate_point(), 12.0):
 			lost.append("the Sales Hall")
 	ok(lost.is_empty(), "every shop, shelf, lift and counter can be walked to from its stop %s" % str(lost))
 	ok(out.is_empty(), "and the only way from one area to the next is the tube %s" % str(out))
 	var homeless := range(Items.ZONES.size()).filter(func(z): return room.zone_open(z) and room.area_of(room.shop_entry(z) / T) < 0)
 	ok(homeless.is_empty(), "every shop is in one of the areas %s" % str(homeless))
-	var per: Array = [0, 0, 0, 0, 0]
+	var per: Array = []
+	per.resize(many)
+	per.fill(0)
 	var stray := 0
 	for n in room.crowd.floors[0]:
 		var a: int = room.area_of(n.p / T)
@@ -373,22 +464,15 @@ func test_tube():
 			stray += 1
 		else:
 			per[a] += 1
-	ok(stray == 0 and per.all(func(n): return n >= 12), "there are people in all five %s" % str(per))
+	ok(stray == 0 and per.all(func(n): return n >= 12), "there are people in all of them %s" % str(per))
 	var gone := {}
 	for pr in room.props[0]:
 		if not room.vox.has_sprite(str(pr[0])):
 			gone[str(pr[0])] = true
 	ok(gone.is_empty(), "everything along the line has a model %s" % str(gone.keys()))
-	ok(room.has_hall(), "the hall of big ships opens off the sales stop")
-	room.player.p = room.gate_point()
-	room.update_near()
-	ok(room.near is Dictionary and int(room.near.get("to", 0)) == -2, "through its gate")
 	room.player.p = room.rooms.desk + Vector2(0, 40)
 	room.update_near()
 	ok(room.near is Dictionary and room.near.has("market"), "ore is sold at the counter on the trade floor")
-	room = _tube({"zone": "yard", "from_hall": true})
-	ok(room.player.p.distance_to(room.gate_point()) < 60.0 and not room.blocked(room.player.p, 6.0), "and you come back out of the hall by the gate")
-	_off()
 
 func test_tube_rides():
 	var room = _tube()
@@ -492,6 +576,9 @@ func test_shop_signs():
 			names.append(str(z.name))
 	for h in Items.GunData.HOUSES:
 		names.append(str(Items.GunData.HOUSES[h].name))
+	for key in LocalShops.SHOPS:
+		for k in LocalShops.SHOPS[key]:
+			names.append(str(LocalShops.SHOPS[key][k][0]))
 	for fac in MotherDeck.SIGNS:
 		for k in MotherDeck.SIGNS[fac]:
 			names.append(str(MotherDeck.SIGNS[fac][k][0]))
@@ -526,6 +613,109 @@ func test_shop_signs():
 	var before := {"p": Vector2(med.get_center().x, med.end.y + 6.0), "z": room.shop_z(z0) + 30.0, "fl": room.zone_floor(z0)}
 	before["covers"] = room.shop_signs._covers(before)
 	ok(room.shop_signs.aside(before, med.get_center()) and not room.shop_signs.aside(before, before.p + Vector2(0, 60)), "a sign steps aside while you are in the shop behind it")
+	_off()
+
+## Each great station has two or three shops of its own among the chains, on
+## their own floor, and its own stalls; the Swarm's and your own stations don't.
+## A shop with more room (layouts/kepler.json): wider lanes, and nothing of the
+## deck's own standing on its floor.
+func test_roomy_shop():
+	var room = _enter("kepler")
+	var z: int = Items.zone_index("guns")
+	var r: Rect2 = room.shop_rect(z)
+	ok(room.shop_size(z) == Vector2i(10, 7) and r.size.is_equal_approx(Vector2(10, 7) * room.T), "Kepler's gun shop has more floor than the usual 8 x 5")
+	var out: Array = room.displays.filter(func(d): return int(d.zone) == z and not r.has_point(d.p)).map(func(d): return str(d.item.key))
+	ok(out.is_empty(), "all it sells is inside it %s" % str(out))
+	var odd: Array = room.props[0].filter(func(pr): return r.grow(-4.0).has_point(pr[1]) and (str(pr[0]).begins_with("vx_decor_") or str(pr[0]).begins_with("vx_ls_"))).map(func(pr): return pr[0])
+	ok(odd.is_empty(), "no trees or stalls grow in it %s" % str(odd))
+	var c: Dictionary = room.displays.filter(func(d): return int(d.zone) == z and str(d.base) == "case")[0]
+	var tight := 0
+	for by in [Vector2(28, 0), Vector2(-28, 0), Vector2(0, 15), Vector2(0, -15)]:      # past the glass case on every side
+		if room.blocked(c.p + by, 6.5):
+			tight += 1
+	ok(tight == 0, "you can walk right round the glass case (%d places blocked)" % tight)
+
+## The room is furnished for the trade, and you still get to all the goods.
+func test_dressed_shops():
+	for key in ["kepler", "vharr_hive", "highbank"]:
+		var room = _enter(key)
+		var bare: Array = []
+		var lost: Array = []
+		for z in range(Items.ZONES.size()):
+			if not room.zone_open(z) or room.shop_size(z).x * room.shop_size(z).y <= 40:
+				continue
+			if room.dressed.get(z, []).size() < 2:
+				bare.append(str(Items.ZONES[z].id))
+			var been := _walk_from(room, room.shop_entry(z), room.shop_rect(z).grow(40.0))
+			for d in room.displays:              # (the contract hub lays out its own floor)
+				if int(d.zone) == z and str(Items.ZONES[z].id) != "contracts" and not been.any(func(p): return p.distance_to(d.get("ap", d.p)) < 26.0):
+					lost.append("%s:%s" % [Items.ZONES[z].id, d.item.get("key", d.item.kind)])
+		ok(bare.size() <= 4, "%s: the bigger shops are furnished, but for a few full of goods %s" % [key, str(bare)])
+		ok(lost.is_empty(), "%s: you can walk to everything on sale %s" % [key, str(lost)])
+	_off()
+
+func _walk_from(room, from: Vector2, inside: Rect2) -> Array:
+	var seen := {}
+	var todo: Array = []
+	for k in range(-8, 9):                 # in from anywhere along the front
+		todo.append(Vector2i(k * 3, 0))
+	todo = todo.filter(func(c): return not room.blocked(from + Vector2(c) * 4.0, 6.5))
+	var out: Array = []
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		var p := from + Vector2(c) * 4.0
+		if seen.has(c) or not inside.has_point(p):
+			continue
+		seen[c] = true
+		if not room.blocked(p, 6.5):
+			out.append(p)
+			for s in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				todo.append(c + s)
+	return out
+
+## The camera leans in when you stop at something, not when you walk by.
+func test_browse_zoom():
+	var b = preload("res://src/stations/browse_zoom.gd").new()
+	var d := {"item": {}}
+	for i in range(60):
+		b.step(0.05, d, Vector2(50, 50), true, true, false)
+	ok(b.factor() == 1.0 and b.focus(Vector2.ZERO, Vector2(100, 60), true) == Vector2.ZERO, "walking past a display moves nothing")
+	for i in range(60):
+		b.step(0.05, d, Vector2(50, 50), false, true, false)
+	ok(b.settled() and b.factor() > 1.3, "standing at one brings the camera in (%.2f)" % b.factor())
+	for i in range(8):
+		b.step(0.05, {}, Vector2.ZERO, true, true, false)
+	ok(b.on, "it stays while you step to the next one")
+	for i in range(80):
+		b.step(0.05, {}, Vector2.ZERO, true, true, false)
+	ok(b.settled() and b.factor() == 1.0, "and goes back out when you walk on")
+	for i in range(60):
+		b.step(0.05, d, Vector2(50, 50), false, false, false)
+	ok(b.factor() == 1.0, "reduced motion keeps it still")
+
+func test_local_shops():
+	var bad: Array = []
+	var seen := {}
+	for key in LocalShops.SHOPS:
+		var own: Dictionary = LocalShops.SHOPS[key]
+		if g.db.system_by_key(key) < 0 or own.size() < 2 or own.size() > 3 or not FileAccess.file_exists("res://assets/voxel/%s.json" % LocalShops.stall(key)):
+			bad.append(key)
+		for z in own:
+			if Items.zone_index(z) < 0 or seen.has(own[z][0]):
+				bad.append(own[z][0])
+			seen[own[z][0]] = true
+	ok(bad.is_empty(), "%d shops only one station has %s" % [seen.size(), str(bad)])
+	var chains := Items.ZONES.map(func(z): return str(z.name))
+	for key in ["clan_hold", "narrows"]:
+		var room = _enter(key)
+		var shut: Array = LocalShops.SHOPS[key].keys().filter(func(z): return not room.zone_open(Items.zone_index(z)))
+		var wrong: Array = LocalShops.SHOPS[key].keys().filter(func(z): return room.shop_sign(Items.zone_index(z))[0] != LocalShops.SHOPS[key][z][0] or Items.title(g, Items.zone_index(z))[0] != LocalShops.SHOPS[key][z][0] or room.depth.shops.laid(Items.zone_index(z)) != LocalShops.floor_of(room.kit))
+		ok(shut.is_empty() and wrong.is_empty(), "%s: its own shops are open under their own names %s %s" % [key, str(shut), str(wrong)])
+		var kept := range(Items.ZONES.size()).filter(func(z): return room.zone_open(z) and chains.has(str(room.shop_sign(z)[0]))).size()
+		ok(kept >= 8, "%s: the chains are still there (%d)" % [key, kept])
+		ok(not room.props[0].any(func(q): return str(q[0]) == "vx_city_stall"), "%s: no striped stall from elsewhere" % key)
+	var hive = _enter("vharr_hive")
+	ok(hive.local_key() == "", "the Swarm keeps its own names")
 	_off()
 
 # ----------------------------------------------------------- people's days
@@ -591,6 +781,87 @@ func test_hours():
 		r.meet("x%d" % i)
 	ok(g.S.routines.met.size() == Routines.MOST and r.met("x5") == 0 and r.meet("x100") == 2, "who you met is remembered, the oldest forgotten")
 	g.S.routines = r.store_default()
+
+## Shopkeepers notice you: a greeting, a sale by its size, goods you look at,
+## no sale, regulars, the wanted (stations/shopkeep.gd).
+func test_shopkeep():
+	_at_hour(12.0)
+	var room = _enter("free_port")
+	var sk = room.shopkeep
+	var k: Dictionary = _shop_of(room, "guns").k
+	var run := func(sec: float) -> Array:
+		var l: Array = []
+		for i in range(int(sec * 20.0)):
+			sk.step(0.05, [k])
+			if l.is_empty() or l[-1] != k.state:
+				l.append(k.state)
+		return l
+	var away: Vector2 = k.p + Vector2(900, 0)
+	var at: Vector2 = (k.room as Rect2).get_center()
+	var was_wanted = g.S.law.wanted.duplicate()
+	g.S.law.wanted.clear()
+	room.near = null
+	room.player.p = away
+	run.call(3.0)
+	room.player.p = at
+	ok(run.call(3.0) == ["wave", "idle"], "a keeper waves when you come in")
+	sk.manner = "salute"
+	ok(sk.hello(k) == ["salute", "wave"], "with a salute in the Concord")
+	sk.manner = ""
+	for q in [[50.0, "nod"], [900.0, "clap"], [9000.0, "pump"], [90000.0, "cheer"]]:
+		sk.sold(k.zone, q[0], [k])
+		ok(k.state == q[1], "a sale of %d: %s" % [int(q[0]), k.state])
+	ok(run.call(9.0)[-1] == "idle", "and calms down")
+	sk.refused(k.zone, [k])
+	ok(k.state == "shrug", "a shrug when you can't pay")
+	run.call(3.0)
+	var goods: Array = room.displays.filter(func(d): return d.zone == k.zone)
+	room.near = goods[0]
+	ok(run.call(5.0) == ["point", "lean"], "points at what you look at, then leans and watches")
+	room.near = null
+	room.player.p = away
+	ok(run.call(2.0)[0] == "wave", "waves a customer off")
+	room.player.p = at
+	run.call(9.0)
+	room.player.p = away
+	ok(run.call(0.5) == ["sigh"], "sighs when you leave with nothing")
+	run.call(3.0)
+	# a menu: seen by the credits
+	room.player.p = at
+	run.call(3.0)
+	var had := float(g.S.credits)
+	g.S.credits = 50000.0
+	var menu := Control.new()
+	room.modal = menu
+	run.call(0.1)
+	g.S.credits = 41000.0
+	ok(run.call(0.2) == ["pump"], "sees what you buy in a menu")
+	run.call(9.0)
+	room.modal = null
+	menu.free()
+	ok(run.call(0.2) == ["pump"], "and shows it again as the menu closes")
+	g.S.credits = had
+	# regulars, and the wanted
+	run.call(9.0)
+	for i in range(sk.REGULAR):
+		g.routines.meet(sk._id(k))
+	ok(sk.hello(k) == ["open", "wave"], "a regular gets open arms")
+	room.player.p = away
+	run.call(3.0)
+	g.S.law.wanted[str(g.law.here())] = 3
+	room.player.p = at
+	ok(run.call(1.0) == ["idle"] and k.scared, "no wave for the wanted")
+	g.S.law.wanted = was_wanted
+	# every pose has its model
+	var Folk := preload("res://src/onfoot/folk.gd")
+	var none: Array = []
+	for job in Folk.KEEPERS.values() + ["vendor"]:
+		for a in Folk.STAND_IN.keys():
+			var own: bool = not a.left(-1) in Folk.WORKED
+			if own or a.left(-1) == str(Folk.CRAFTS.get(job, "")) or job == "armourer" and a.left(-1) == "polish":
+				if not FileAccess.file_exists("res://assets/voxel/vx_folk_%s_a_%s.json" % [job, a]):
+					none.append(job + " " + a)
+	ok(none.is_empty(), "every keeper has every pose, missing %s" % str(none.slice(0, 6)))
 
 ## A shop shuts and opens, two keepers change over, dock hands go for a drink:
 ## all of it on foot while you watch.
@@ -823,6 +1094,83 @@ func test_regulars():
 	ok(hive.regulars == null, "nobody greets you among the Swarm")
 	_off()
 	g.S.routines = g.routines.store_default()
+
+## Whoever keeps a shop or sweeps a stretch is the same person every visit.
+func test_roster():
+	g.S.routines = g.routines.store_default()
+	var first := {}
+	for visit in range(2):
+		_at_hour(9.0)
+		var room = _enter("free_port")
+		var r = room.roster
+		var who := {}
+		for x in room.day.shops:
+			for n in x.staff:
+				who[r.id_of(n)] = [r.called(n), str(n.folk.head), int(n.folk.cloth)]
+		for n in r._cleaners():
+			who[r.id_of(n)] = [r.called(n), str(n.folk.head), (n.duty.own as Vector2).round()]
+		if visit == 0:
+			first = who
+			ok(who.size() >= 24 and r._cleaners().size() == room.day.CLEANERS, "shopkeepers and cleaners have a post each (%d)" % who.size())
+		else:
+			ok(who == first, "the same people in the same places when you come back")
+		var x := _shop_of(room, "law")
+		var k: Dictionary = x.k
+		var id: String = r.id_of(k)
+		ok(id == str(x.staff[int(x.on)].rt.id) and r.called(k) == r.called(x.staff[int(x.on)]), "whoever is on duty is behind the counter")
+		ok(r.pal(k) == r.called(x.staff[1 - int(x.on)]).get_slice(" ", 0), "and knows who has the other shift")
+		k = _shop_of(room, "yard").k
+		id = r.id_of(k)
+		for q in room.keepers:
+			q["inside"] = is_same(q, k)
+		r.greeted.clear()
+		r.step(0.1, k.p, true)
+		ok(not room.talk.greeting(), "nothing while you are busy")
+		r.step(0.1, k.p, false)
+		ok(room.talk.greeting() and is_same(room.talk.cur.who, k) and room.talk.tag == r.called(k), "%s says: %s" % [room.talk.tag, room.talk.cur.get("line", "")])
+		ok(g.routines.met(id) == visit + 1, "and remembers you")
+		room.talk._end()
+		r.step(0.1, k.p, false)
+		ok(not room.talk.greeting(), "once a visit")
+		if visit == 0:
+			r.bought(k, 90000.0)
+			ok(r.last_of(id) == r.BIG and r.mood(k, 4) == "big" and r.mood(k, 5) == "friend", "a big sale isn't forgotten")
+			r.looked(k)
+			ok(r.mood(k, 4) == "looked", "nor is leaving with nothing")
+		# a cleaner stops for you
+		var c: Dictionary = r._cleaners()[0]
+		_stand(room, c.p + Vector2(20, 0))
+		c.vis = true
+		for q in room.keepers:
+			q["inside"] = false
+		for m in r._staff() + r._cleaners():
+			if not is_same(m, c):
+				r.greeted[r.id_of(m)] = true
+		r.step(0.1, room.player.p, false)
+		ok(c.has("hail") and room.talk.tag == r.called(c) and room.day.arms(c, false).begins_with("wave"), "a cleaner says: %s" % str(room.talk.cur.get("line", "")))
+		var d: Dictionary = {"kind": "person", "n": c, "c": g.crew.person(room, c)}
+		ok(str(d.c.name) == r.called(c), "they go by that name when you talk to them")
+		room.talk._end()
+		preload("res://src/ui/crew_ui.gd").talk_to(g, room, d)
+		ok(room.talk.greeting() and room.modal == null, "and have work already")
+		var day_one: String = r.called(c)
+		_at_hour(23.0)
+		room.day.settle()
+		ok(r.called(c) != day_one and r.pal(c) == day_one.get_slice(" ", 0), "somebody else sweeps at night")
+		for m in r._staff() + r._cleaners() + room.keepers:
+			for asked in [false, true]:
+				for times in range(1, 9):
+					for sc in [false, true]:
+						m["scared"] = sc
+						var s: String = r.line(m, times, asked)
+						if s == "" or s.contains("{"):
+							ok(false, "a hello with a gap: " + s)
+			m.erase("scared")
+		_off()
+	ok(_enter("vharr_hive").roster == null, "nobody introduces themselves among the Swarm")
+	_off()
+	g.S.routines = g.routines.store_default()
+	_at_hour(Routines.FIRST)
 
 ## Gallows Rock lives by night: the same day, turned round.
 func test_day_den():

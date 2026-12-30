@@ -1,11 +1,12 @@
 {
  "name": "vx_fm_trellis_pink",
  "voxel": 1.5,
- "w": 94,
- "h": 16,
+ "w": 140,
+ "h": 23,
  "pad": 1,
- "depth": 66,
+ "depth": 94,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.666667
 }

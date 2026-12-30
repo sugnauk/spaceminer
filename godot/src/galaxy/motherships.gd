@@ -24,6 +24,7 @@ extends RefCounted
 ## Models: art/voxel/pipeline/motherships.py and warbases.py, eight pieces each,
 ## with a json that says where the harbour, engines, lights and solid parts are.
 
+const Portrait := preload("res://src/ui/portrait.gd")
 const FStyle := preload("res://src/factions/faction_style.gd")
 
 const FLEETS := ["concord", "vharr", "rust"]
@@ -243,7 +244,7 @@ func pos(wi: int, kind: String) -> Vector2:
 ## signal), moved off the two berths where a mothership or a war base may
 ## stand. A mothership can come to any station planet outside the home cluster.
 func clear_spot(wi: int, p: Vector2) -> Vector2:
-	return g.yards.clear_spot(wi, g.fermata.clear_spot(wi, g.dens.clear_spot(wi, _clear(wi, p))))
+	return g.casino.space.clear_spot(wi, g.yards.clear_spot(wi, g.fermata.clear_spot(wi, g.dens.clear_spot(wi, _clear(wi, p)))))
 
 func _clear(wi: int, p: Vector2) -> Vector2:
 	var si: int = g.db.system_of(wi)
@@ -462,7 +463,7 @@ func step(dt: float):
 			hailed[id] = true
 			# in the last battle everyone knows whose side you are on
 			if not (m.war and g.battle.cur.has("last")):
-				g.comms.say(str(m.name), str(m.sub).to_upper(), str((WARNS if foe else HAILS)[m.fac]), g.factions.color(str(m.fac)), foe)
+				g.comms.say(str(m.name), str(m.sub).to_upper(), str((WARNS if foe else HAILS)[m.fac]), g.factions.color(str(m.fac)), foe, false, "", Portrait.officer(str(m.fac), str(m.name)))
 		if foe and d < GUN_R and not m.war and not g.wjobs.quiet(id) and not g.wjobs.blind(m, pl):
 			close = true
 			warm += dt

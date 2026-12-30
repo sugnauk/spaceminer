@@ -36,6 +36,7 @@ const GROUND_SHADER := preload("res://shaders/site_ground.gdshader")
 
 const VIEW_DEG := 65.0              # the on-foot camera (exchange, hangar, surface)
 const SHIP_TAN := 0.55              # perspective stages: the camera above and behind the ship
+const LET_GO := 0.8             # s off the stick before the autopilot has her again
 const ENTRY_T := 8.5
 const BURN_T := 4.2
 const CLOUD_T := 2.6
@@ -96,7 +97,7 @@ var sp := Vector2.ZERO              # approach: ground position
 var sz := 0.0                       # approach: height (wu)
 var sv := Vector2.ZERO
 var heading := -PI * 0.5
-var auto := false
+var auto := true                    # nobody on the stick: the ship flies itself
 var idle_t := 0.0
 var cam := Vector2.ZERO
 var zoom := 1.6
@@ -439,7 +440,7 @@ func _start(s: String):
 			sp = pad_pos() + Vector2(rng.randf_range(-160.0, 160.0), 330.0)
 			sz = APPROACH_Z
 			sv = Vector2(0, -40.0)
-			auto = reduced
+			auto = true
 			cam = (sp + pad_pos()) * 0.5
 			zoom = 1.25
 			_tower_call()
@@ -468,7 +469,7 @@ func _tower_call():
 	var nm := str(site.get("name", "Tower")).split(" ")[0]
 	if kind in ["lz", "outpost", "city"]:
 		var f: float = g.landing.fee(site)
-		var fee_txt := ("  Landing fee %s CR." % g.fmt(f)) if f > 0.0 else ""
+		var fee_txt := ("  Landing fee ₢%s." % g.fmt(f)) if f > 0.0 else ""
 		_say(nm.to_upper() + " TOWER", "%s, %s Tower: pad %d, clear to land.%s" % [call, nm, pad, fee_txt], 7.0)
 	else:
 		_say("NO TOWER", "No tower here. Set down on the marked ground.", 6.0)
@@ -532,6 +533,10 @@ func _step_entry(dt: float):
 	alt_km = 140.0 * pow(9.0 / 140.0, k)
 	spd = lerpf(7.8, 0.6, k * k)
 	var dir: Vector2 = g.controls.move_vector()
+	idle_t = 0.0 if dir.length() > 0.1 else idle_t + dt
+	auto = idle_t > LET_GO or (auto and dir.length() <= 0.1)
+	if auto:
+		dir.x = clampf((corridor_x - steer) * 6.0, -1.0, 1.0)      # down the smooth line
 	steer_v = lerpf(steer_v, dir.x * 1.2, minf(1.0, dt * 3.0))
 	steer = clampf(steer + steer_v * dt, -1.0, 1.0)
 	corridor_x = sin(clock * 0.55) * 0.45 + sin(clock * 1.35 + 1.0) * 0.2
@@ -697,6 +702,7 @@ func _step_approach(dt: float):
 		sv = sv.lerp(to.limit_length(150.0) * 1.4, minf(1.0, dt * 1.8))
 	else:
 		idle_t += dt
+		auto = idle_t > LET_GO
 		sv = sv.lerp(Vector2.ZERO, minf(1.0, dt * 1.2))
 	sp += sv * dt
 	var over := sp.distance_to(target) < pad_r() * 0.45
@@ -909,7 +915,9 @@ func _draw_hud():
 				hud.draw_rect(Rect2(bar.position, Vector2(bar.size.x * heat, bar.size.y)), hc)
 				hud.draw_rect(bar, Color(hc, 0.9), false, 1.0)
 				_txt(bar.position + Vector2(bar.size.x + 8 * s, 10 * s), "HEAT", 8, hc)
-			if stage == "entry":
+			if stage == "entry" and auto:
+				_txt(Vector2(0, vs.y * 0.6 + 120 * s), "AUTOPILOT  ·  " + g.controls.prompt("move") + " take over", 8, Color(cyan, 0.8), HORIZONTAL_ALIGNMENT_CENTER, vs.x)
+			elif stage == "entry":
 				# corridor chevrons: where the smooth line is
 				var d := corridor_x - steer
 				var cy := vs.y * 0.6
@@ -930,7 +938,7 @@ func _draw_hud():
 			var dist := sp.distance_to(pad_pos())
 			_txt(r.position + Vector2(12, 22) * s, "FINAL APPROACH  ·  PAD %d" % pad, 8, Color.WHITE)
 			_txt(r.position + Vector2(12, 44) * s, "ALT %d m  ·  %s" % [int(sz * 0.25), "OVER PAD" if dist < pad_r() * 0.45 else "%d m TO PAD" % int(dist * 0.25)], 8, Style.GOOD)
-			var mode_txt: String = "AUTO-LAND ENGAGED" if auto else g.controls.prompt("use") + " auto-land  ·  " + g.controls.prompt("move") + " line up"
+			var mode_txt: String = "AUTOPILOT  ·  " + g.controls.prompt("move") + " take over" if auto else "YOU HAVE THE STICK  ·  let go for autopilot"
 			_txt(r.position + Vector2(12, 66) * s, mode_txt, 8, Style.DIM)
 			if stage == "approach" and not auto and sz <= HOVER_Z + 1.0 and dist >= pad_r() * 0.45 and not comms.visible:
 				_txt(Vector2(0, vs.y - 90 * s), "HOLDING HOVER: LINE UP WITH PAD %d" % pad, 8, Style.GOLD, HORIZONTAL_ALIGNMENT_CENTER, vs.x)
@@ -960,7 +968,7 @@ func _unhandled_input(event):
 				flash_col = Color(0.93, 0.96, 1.0) if not airless else Color(0.55, 0.54, 0.52)
 				_start("approach")
 		"approach":
-			auto = not auto
+			auto = true
 			g.audio.play("tick", Vector2.ZERO)
 		"parked":
 			if g.get("landing") != null:

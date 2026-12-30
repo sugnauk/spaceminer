@@ -391,7 +391,7 @@ func on_lost(s: Dictionary):
 	sink_hangar(cap)
 	var on_ship: Array = g.losses.clear_ship(cap)
 	var c: Dictionary = g.ownership.file(cap)
-	var how := ("claim paid, back at your base in %s" % g.ownership.clock(float(c.get("left", 0.0)))) if bool(c.get("paid", false)) else ("claim filed: pay %s CR to start it" % g.fmt(float(c.get("fee", 0.0))))
+	var how := ("claim paid, back at your base in %s" % g.ownership.clock(float(c.get("left", 0.0)))) if bool(c.get("paid", false)) else ("claim filed: pay ₢%s to start it" % g.fmt(float(c.get("fee", 0.0))))
 	g.combat.alert("Your %s was destroyed. Insurance %s" % [nm, how], Color("#ff5a4a"))
 	if not on_ship.is_empty():
 		g.losses.tell("%s destroyed" % nm, "You weren't aboard. What you kept there was.", [], on_ship)
@@ -470,6 +470,7 @@ func launch_wing() -> int:
 		var i := int(left[n])
 		var s: Dictionary = g.combat.spawn(wi, "you", wing_cls(i), at + Vector2.from_angle(TAU * float(n) / float(left.size())) * WING_OUT)
 		s.bay_wing = i
+		s.own = i
 		s.bay_cap = cap
 		s.scripted = true
 		s.from = "bay"          # no automatic shipyard reinforcement (combat.destroy)

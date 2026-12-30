@@ -1,0 +1,23 @@
+{
+ "name": "vx_int_kiosk_brand_bare",
+ "voxel": 1.5,
+ "w": 22,
+ "h": 16,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    0.75
+   ],
+   [
+    -0.75,
+    3.75
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

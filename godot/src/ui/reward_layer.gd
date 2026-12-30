@@ -117,9 +117,9 @@ func show_debrief(c: Dictionary):
 		var row := HBoxContainer.new()
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_theme_constant_override("separation", 8)
-		row.add_child(chip("+" + g.fmt(float(c.credits)) + " CR", "paid"))
+		row.add_child(chip("+₢" + g.fmt(float(c.credits)), "paid"))
 		if float(c.get("bonus", 0.0)) > 0.0:
-			row.add_child(chip("+" + g.fmt(float(c.bonus)) + " CR", "bonus"))
+			row.add_child(chip("+₢" + g.fmt(float(c.bonus)), "bonus"))
 		k.box.add_child(row)
 		k.box.move_child(row, k.body.get_index())
 		var obs := VBoxContainer.new()

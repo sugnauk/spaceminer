@@ -7,13 +7,16 @@ extends RefCounted
 ## Told NOTICE ahead by the news, a call and the galaxy map, then LAST long. Once
 ## you have paid your way in it waits for you, however long you take.
 ##
-## The other matches of a round are decided when you have played yours, by how
+## The other matches of a round are decided when you have played yours: the one
+## you watched to the end (cup_deck.gd) went as you saw it, the rest go by how
 ## well the two play (chance()), from a number kept in the save. Everybody you
 ## beat lets you take one of three of their cards.
 ##
-## State: S.broadside.cup = {n, cur: {n, si, kind, deck, t0, t1, told, field:
+## State: S.broadside.cup = {n, cur: {n, si, kind, t0, t1, told, field:
 ## [ids, "you" one of them], rounds: [[who came through]...], champ, prize: a
-## ship id, seed, in: you paid, spoils: [{id, ed}] to choose from, from: whose},
+## ship id, seed, in: you paid, spoils: [{id, ed}] to choose from, from: whose,
+## seen: {round:player -> who won the match you watched}, rank: yours when
+## you paid, which the prizes keep to},
 ## won: {kind: times}, past: [systems], next: s of play time}.
 ## S.broadside.for_cup: the match under way is one of cup n (0: it isn't).
 
@@ -23,7 +26,6 @@ const Courts := preload("res://src/stations/deck_courts.gd")
 const Fest := preload("res://src/stations/festival_deck.gd")
 
 const YOU := "you"
-const FACE := 3 * 13 + 10        # yours, among the picture cards
 const COL := Color("#7fb4ff")
 const KEEPER := "Odile Fenn"     # who runs it
 const FIRST := 2400.0            # s of play before the first is announced
@@ -36,7 +38,8 @@ const TURNS := 4                 # stations that must have had one since
 
 ## wins: in a row, to take it; seats: how many are drawn, the rest is the
 ## champion's match; fee, purse: what you pay, what the winner is paid (the
-## fees together); second: for losing the last match; rare: how rare the ship on
+## fees together); second: for losing the last match (these three for a new
+## pilot; stake() is what they are at your rank); rare: how rare the ship on
 ## the winner's card is (album.gd RARITY); who: they come from these.
 const KINDS := {
 	"dock": {"name": "The Dockside Cup", "wins": 2, "seats": 4, "fee": 200, "purse": 800, "second": 200, "rare": [1, 2], "trophy": "vx_cup_orbit", "luck": 1.4,
@@ -55,7 +58,7 @@ const DECOR := {
 	"cup_captains": {"name": "Captains' trophy", "model": "vx_cup_prow", "desc": "The Prow. Four wins in a row, the last against the champion. She points at the door."},
 }
 ## How well they play, as odds (docs/BROADSIDE.md: measured match by match).
-const SKILL := {"casual": 0.0, "regular": 0.94, "veteran": 1.65, "master": 2.4}
+const SKILL := {"casual": 0.0, "regular": 0.62, "veteran": 1.09, "master": 1.42}
 const SAY := {
 	"soon": "Tables are going up at {place}. {cup}, {wins} wins in a row takes it, and there's a {ship} on the winner's card. I've kept a seat empty, captain.",
 	"open": "Cards are out at {place}. {cup} has begun. Your seat is the empty one. They keep looking at it.",
@@ -92,6 +95,14 @@ func now() -> float:
 
 func kind() -> Dictionary:
 	return KINDS[cur().kind]
+
+## "fee", "purse" or "second" of this cup: worth the same minutes of work at
+## every rank, as jobs are (payscale.gd). Once you have paid it stays as it was.
+func stake(what: String) -> int:
+	return stake_at(what, int(cur().get("rank", 0)) if bool(cur().in) else g.pay.rank())
+
+func stake_at(what: String, rank: int) -> int:
+	return int(g.pay.grown(float(kind()[what]), 0, rank))
 
 static func chance(a: String, b: String) -> float:
 	return 1.0 / (1.0 + exp(SKILL[People.who(b).level] - SKILL[People.who(a).level]))
@@ -137,6 +148,9 @@ func fits(si: int) -> bool:
 	return square(si) >= 0
 
 func square(si: int) -> int:
+	var tube: String = load("res://src/stations/tube_deck.gd").plan_of(g, g.universe.station_planet(si))
+	if tube != "":
+		return Fest.pick(load("res://src/stations/tube_plans.gd").PLANS[tube])
 	var Deck = load("res://src/stations/station_deck.gd")
 	var shape: String = Deck.shape_of(g, g.exchange.FStyle.station_key(g, si), g.universe.station_planet(si))
 	return Fest.pick(Courts.apply(shape, str(g.db.systems[si].key)))
@@ -183,10 +197,8 @@ func plan(k := "", si := -1, wait := NOTICE, seed_ := -1) -> bool:
 	r.seed = seed_ if seed_ >= 0 else hash([int(s.n), si, floori(now())])
 	var who := _mix((KINDS[k].who as Array).duplicate(), r).slice(0, int(KINDS[k].seats) - 1)
 	who.append(YOU)
-	var here := People.host(str(g.db.systems[si].key))
-	var deck := str(People.who(here).decks[r.randi() % 2]) if here != "" else "galactic"
-	s.cur = {"n": int(s.n), "si": si, "kind": k, "deck": deck, "t0": now() + wait, "t1": now() + wait + LAST, "told": 0, "field": _mix(who, r), "rounds": [],
-		"champ": CHAMPS[int(s.won.get(k, 0)) % CHAMPS.size()] if int(KINDS[k].wins) > _rounds(int(KINDS[k].seats)) else "", "prize": _prize(k, deck, r), "seed": r.randi() & 0x7ffffff, "in": false, "spoils": [], "from": ""}
+	s.cur = {"n": int(s.n), "si": si, "kind": k, "t0": now() + wait, "t1": now() + wait + LAST, "told": 0, "field": _mix(who, r), "rounds": [],
+		"champ": CHAMPS[int(s.won.get(k, 0)) % CHAMPS.size()] if int(KINDS[k].wins) > _rounds(int(KINDS[k].seats)) else "", "prize": _prize(k, r), "seed": r.randi() & 0x7ffffff, "in": false, "spoils": [], "from": ""}
 	s.past.append(si)
 	s.past = s.past.slice(maxi(0, s.past.size() - TURNS * 2))
 	return true
@@ -202,15 +214,13 @@ static func _mix(l: Array, r: RandomNumberGenerator) -> Array:
 static func _rounds(seats: int) -> int:
 	return roundi(log(seats) / log(2.0))
 
-## The ship on the winner's card: one you have no Champion of, from the cup's
-## deck when it can be.
-func _prize(k: String, deck: String, r: RandomNumberGenerator) -> String:
+## The ship on the winner's card: one you have no Champion of, if there is.
+func _prize(k: String, r: RandomNumberGenerator) -> String:
 	var rare := func(id): return KINDS[k].rare.has(table.album.rarity(Ships.card(id)))
-	for l in [Ships.deck(deck).filter(func(id): return rare.call(id) and not table.album.has(id, "cup")),
-			Ships.ids().filter(func(id): return rare.call(id) and not table.album.has(id, "cup")), Ships.ids().filter(rare)]:
+	for l in [Ships.ids().filter(func(id): return rare.call(id) and not table.album.has(id, "cup")), Ships.ids().filter(rare)]:
 		if not l.is_empty():
 			return str(l[r.randi() % l.size()])
-	return "skiff"
+	return "claymore"
 
 func step(dt: float):
 	tick -= dt
@@ -249,7 +259,7 @@ func _over():
 func _call_off():
 	var s := st()
 	if foe() != "":
-		g.S.credits = float(g.S.credits) + int(kind().fee)
+		g.S.credits = float(g.S.credits) + stake("fee")
 		_news("%s at %s is called off. Everybody gets their money back." % [kind().name, where()])
 	s.cur = {}
 	s.next = now() + GAP
@@ -312,12 +322,13 @@ func foe() -> String:
 	return str(l[i ^ 1]) if i >= 0 and l.size() > 1 else ""
 
 func can_enter() -> bool:
-	return phase() == "on" and not bool(cur().in) and round_now() == 0 and int(g.S.credits) >= int(kind().fee)
+	return phase() == "on" and not bool(cur().in) and round_now() == 0 and int(g.S.credits) >= stake("fee")
 
 func enter() -> bool:
 	if not can_enter():
 		return false
-	g.S.credits = float(g.S.credits) - int(kind().fee)
+	g.S.credits = float(g.S.credits) - stake("fee")
+	cur()["rank"] = g.pay.rank()
 	cur().in = true
 	return true
 
@@ -342,11 +353,26 @@ func played(w: int) -> int:
 		_play_out()
 		_news("%s took %s at %s." % [_name(winner()), _low(str(kind().name)), where()])
 		if last:
-			g.S.credits = float(g.S.credits) + int(kind().second)
-		return int(kind().second) if last else 0
-	c.spoils = table.album.spoils(who, float(kind().luck))
+			g.S.credits = float(g.S.credits) + stake("second")
+		return stake("second") if last else 0
+	c.spoils = table.album.spoils(float(kind().luck))
 	c.from = who
 	return _won() if last else 0
+
+## A match of this round was played out before your eyes.
+func watched(a: String, b: String, won: String):
+	var l := round_(round_now())
+	var i := l.find(a)
+	if winner() == "" and i >= 0 and l.size() > 1 and l[i ^ 1] == b and seen(a) == "" and won in [a, b]:
+		if not cur().has("seen"):
+			cur().seen = {}
+		cur().seen["%d:%s" % [round_now(), l[i - i % 2]]] = won
+
+## Who came out of a's match this round, if it has been seen.
+func seen(a: String) -> String:
+	var l := round_(round_now())
+	var i := l.find(a)
+	return str(cur().get("seen", {}).get("%d:%s" % [round_now(), l[i - i % 2]], "")) if i >= 0 else ""
 
 func _round(you_won: bool):
 	var c := cur()
@@ -361,7 +387,7 @@ func _round(you_won: bool):
 		if a == YOU or b == YOU:
 			on.append(YOU if you_won else (b if a == YOU else a))
 		else:
-			on.append(a if u < chance(a, b) else b)
+			on.append(seen(a) if seen(a) != "" else (a if u < chance(a, b) else b))
 	c.rounds.append(on)
 
 ## The rest of it, once you are out.
@@ -372,13 +398,13 @@ func _play_out():
 func _won() -> int:
 	var c := cur()
 	st().won[c.kind] = int(st().won.get(c.kind, 0)) + 1
-	g.S.credits = float(g.S.credits) + int(kind().purse)
+	g.S.credits = float(g.S.credits) + stake("purse")
 	table.album.give(str(c.prize), "cup")
 	g.decor.grant("cup_" + str(c.kind))
 	_news("A new name on %s: %s wins in a row at %s, and the whole deck on its feet." % [_low(str(kind().name)), _word(int(kind().wins)), where()])
 	_call("won")
 	g.notify("%s is yours. Place the trophy in your ship or your base" % kind().name, COL)
-	return int(kind().purse)
+	return stake("purse")
 
 ## Take one of the three they laid out.
 func take(i: int) -> Dictionary:

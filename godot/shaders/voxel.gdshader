@@ -120,6 +120,7 @@ uniform bool room_lights = false;
 // the ground, overlapping them on screen) fades to xray_min, so walls and
 // tall fittings never hide you. xray_k eases it in (0 = off). Room space,
 // like the room lights (voxel.gd sets room_inv_* while it is on).
+uniform vec3 picture_tone = vec3(1.0);         // the hour, on pictures lit for the day (planets/daylight.gd)
 uniform float xray_k = 0.0;
 uniform vec2 xray_p = vec2(0.0);                // the player's feet
 uniform float xray_head = 30.0;                 // world units: the middle of the body on screen
@@ -248,9 +249,11 @@ int cloth_vox(sampler2D tex, ivec2 c, int z, ivec4 size, int row, vec4 h0, vec4 
 	int s = int(b.x);
 	if (sy < 0 || sy >= size.y) return 0;
 	int m = 0;
-	for (int i = 0; i < 3 && m == 0; i++) {      // flying out: fill in down to the next row
-		m = vox(tex, ivec2(c.x - int(floor(dx + b.z * 0.5 * float(i) + 0.5)), sy), s, size);
-		if (abs(b.z) < 0.6) break;
+	float reach = abs(b.z);
+	for (int i = 0; i < 16 && m == 0; i++) {     // flying out: fill in down to the next row, voxel by voxel, or it tears
+		float on = min(float(i) * max(1.0, reach / 15.0), reach);
+		m = vox(tex, ivec2(c.x - int(floor(dx + sign(b.z) * on + 0.5)), sy), s, size);
+		if (reach < 0.6 || on >= reach) break;
 	}
 	return m;
 }
@@ -259,21 +262,32 @@ int cloth_vox(sampler2D tex, ivec2 c, int z, ivec4 size, int row, vec4 h0, vec4 
 // body in one. Where the bent thing has a voxel at p, which of the flat model
 // that is. A row of skins: 0 = (first knot's y, one over the step, knots,
 // middle x), 1 and 2 = how bright veins 1-3 are and the beat's phase, a side
-// each, 3 = (charge, middle z, , ), 4 and 5 = the box it all fits in, then a
+// each, 3 = (charge, middle z, , ), 4 and 5 = the box it all fits in,
+// 6 = its veil, what of it is behind (how far that ripples, the time in the
+// ripple, how far it is blown aside, how far up), then a
 // knot a texel: (y in the model, height there, height gained per voxel of x,
 // how far back it is swept).
 vec3 skin_at(vec3 p, int skin) {
 	vec4 a = texelFetch(skins, ivec2(0, skin), 0);
+	vec4 veil = texelFetch(skins, ivec2(6, skin), 0);
+	float up = 0.0;
+	if (veil.x > 0.0) {
+		float off = p.y - a.x - 0.5 * (a.z - 1.0) / a.y;
+		float s = clamp(1.12 - p.x / a.w * 0.78, 0.0, 1.0);
+		s *= s * (0.2 + 0.8 * smoothstep(20.0, 85.0, abs(off)));
+		up = s * (veil.w + veil.x * (sin(p.x * 0.045 - abs(off) * 0.055 + veil.y) + 0.4 * s * sin(p.x * 0.05 - off * 0.15 + veil.y * 1.43)));
+		p.y -= s * s * (1.0 - smoothstep(130.0, 225.0, abs(off))) * (veil.z + 0.4 * veil.x * sin(p.x * 0.045 + off * 0.055 + veil.y * 0.8));
+	}
 	float u = (p.y - a.x) * a.y;
 	float i = floor(u);
 	if (i < 0.0 || i >= a.z - 1.0) return vec3(-1.0);
-	vec4 k0 = texelFetch(skins, ivec2(6 + int(i), skin), 0);
-	vec4 k1 = texelFetch(skins, ivec2(7 + int(i), skin), 0);
+	vec4 k0 = texelFetch(skins, ivec2(7 + int(i), skin), 0);
+	vec4 k1 = texelFetch(skins, ivec2(8 + int(i), skin), 0);
 	vec4 k = mix(k0, k1, u - i);
 	float mz = texelFetch(skins, ivec2(3, skin), 0).y;
 	float flatness = clamp(1.0 / max((k1.x - k0.x) * a.y, 1.0), 0.2, 1.0);       // a steep wing is no thicker for it
 	float x = p.x - k.w;
-	return vec3(x, k.x, mz + (p.z - mz - k.y - k.z * (x - a.w)) * flatness);
+	return vec3(x, k.x, mz + (p.z - mz - up - k.y - k.z * (x - a.w)) * flatness);
 }
 
 // A limb (modulate g 0.81; b = its row in the limb table + 1): a model turned
@@ -281,19 +295,22 @@ vec3 skin_at(vec3 p, int skin) {
 // the world: each one looks up which voxel of the model has turned to there.
 // Row: 0 = (height of the box it turns in, the model's own depth, the ground: nothing
 // under this height shows, nor the model past this x);
-// 1-3 = the turn and shift from the box back into the model.
-int limb_vox(sampler2D tex, ivec2 c, int z, ivec4 size, int depth, mat3 turn, vec3 shift, ivec2 cut, int skin) {
+// 1-3 = the turn and shift from the box back into the model; 6-7 = the corners of
+// the only part of the model it shows (7.x 0: all of it).
+int limb_vox(sampler2D tex, ivec2 c, int z, ivec4 size, int depth, mat3 turn, vec3 shift, ivec2 cut, int skin, ivec3 from, ivec3 upto) {
 	if (z < cut.x) return 0;
 	vec3 at = turn * (vec3(vec2(c), float(z)) + 0.5) + shift;
 	if (skin >= 0) at = skin_at(at, skin);
 	ivec3 q = ivec3(floor(at));
-	if (q.x < 0) return 0;
+	if (any(lessThan(q, from)) || any(greaterThanEqual(q, upto))) return 0;
 	if (q.z >= depth || q.x >= cut.y) return 0;
 	return vox(tex, q.xy, q.z, size);
 }
 
-// is column c liquid at height z?
+// is column c liquid at height z? Past the model's own edge it goes on: a tile
+// of water laid beside another has no bank between them
 bool liquid_at(sampler2D tex, ivec2 c, int z, ivec4 size, bool atlas) {
+	if (c.x < 0 || c.y < 0 || c.x >= size.x || c.y >= size.y) return true;
 	int m = atlas ? vox(tex, c, z, size) : int(cell(tex, c, size).g * 255.0 + 0.5);
 	return m >= LIQ0 && m < LIQ0 + LIQ_N;
 }
@@ -304,8 +321,10 @@ bool liquid_at(sampler2D tex, ivec2 c, int z, ivec4 size, bool atlas) {
 int book_row(float corner, int m, bool atlas) {
 	if (!atlas || m < 192 || m >= LIQ0) return 0;
 	float a = corner * 255.0;
-	return a < 32.0 ? int(a + 0.5) * 2 : 0;
+	return a < 128.0 ? int(a + 0.5) * 2 : 0;
 }
+
+const ivec2 AROUND[4] = ivec2[](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1));
 
 bool in_rect(ivec2 c, vec4 r) {
 	return float(c.x) >= r.x && float(c.y) >= r.y && float(c.x) < r.z && float(c.y) < r.w;
@@ -338,35 +357,38 @@ bool in_hole(ivec2 c) {
 // real side; 2 = where the hull runs on past the deck, raised to wall_z.
 // 0 = hollow: over the deck itself nothing of the hull is left, or its
 // ribs and nacelles would stand about in the rooms (or the way in).
-int wall(sampler2D tex, ivec2 c, ivec4 size) {
-	if (hgt(tex, c, size) <= 0.0 || in_rect(c, door_rect)) return 0;
-	if (in_nose(c)) {
-		for (int d = 1; d <= int(nose_w.y); d++) {
-			if (hgt(tex, c + ivec2(d, 0), size) <= 0.0 || hgt(tex, c + ivec2(0, d), size) <= 0.0 || hgt(tex, c - ivec2(0, d), size) <= 0.0) return 2;
+int wall(sampler2D tex, ivec2 c, ivec4 size, float h) {
+	if (h <= 0.0 || in_rect(c, door_rect)) return 0;
+	bool nose = in_nose(c);
+	if (!nose) {
+		if (float(c.x) < stern_x || float(c.x) >= bow_x) return 2;
+		vec4 band = vec4(1.0, 1.0, -1.0, -1.0) * float(wall_w);
+		if (holes_n > 0) {
+			for (int i = 0; i < holes_n; i++) if (in_rect(c, holes[i] + band)) return 0;
+			return 2;
 		}
-		return 0;
+		if (in_rect(c, vec4(max(hole_rect.x + band.x, stern_x), hole_rect.yzw + band.yzw)) || in_rect(c, vec4(hole_rect2.xy + band.xy, min(hole_rect2.z + band.z, bow_x), hole_rect2.w + band.w))) return 0;
 	}
-	if (float(c.x) < stern_x || float(c.x) >= bow_x) return 2;
-	vec4 band = vec4(1.0, 1.0, -1.0, -1.0) * float(wall_w);
-	if (holes_n > 0) {
-		for (int i = 0; i < holes_n; i++) if (in_rect(c, holes[i] + band)) return 0;
-		return 2;
-	} else if (in_rect(c, vec4(max(hole_rect.x + band.x, stern_x), hole_rect.yzw + band.yzw)) || in_rect(c, vec4(hole_rect2.xy + band.xy, min(hole_rect2.z + band.z, bow_x), hole_rect2.w + band.w))) return 0;
-	for (int d = 1; d <= wall_w; d++) {
-		if (hgt(tex, c + ivec2(d, 0), size) <= 0.0 || hgt(tex, c - ivec2(d, 0), size) <= 0.0
-			|| hgt(tex, c + ivec2(0, d), size) <= 0.0 || hgt(tex, c - ivec2(0, d), size) <= 0.0) return 1;
+	int far = nose ? int(nose_w.y) : wall_w;
+	for (int i = 0; i < far * 4; i++) {
+		int s = i % 4;
+		if (nose && s == 1) continue;              // the nose is open aft
+		if (hgt(tex, c + AROUND[s] * (i / 4 + 1), size) <= 0.0) return nose ? 2 : 1;
 	}
-	return 2;
+	return nose ? 0 : 2;
 }
 
-// a column's top under the cut: in the hole its wall or what the slice
+// a column's top (h) under the cut: in the hole its wall or what the slice
 // leaves; outside it whole on the cut-hull layer
-float hgt_cut(sampler2D tex, ivec2 c, ivec4 size, float cutz) {
-	float h = hgt(tex, c, size);
+float cut_top(float h, bool inside, int w, float cutz) {
 	if (!hole_on) return min(h, cutz);
-	if (!in_hole(c)) return h;
-	int w = wall(tex, c, size);
+	if (!inside) return h;
 	return w == 1 ? max(wall_z, h) : (w == 2 ? max(wall_z, min(h, cutz)) : min(h, cutz));
+}
+
+float hgt_cut(sampler2D tex, ivec2 c, ivec4 size, float cutz, float h) {
+	bool inside = in_hole(c);
+	return cut_top(h, inside, inside ? wall(tex, c, size, h) : 0, cutz);
 }
 
 // What the walls of a city's fronts are built of, four kinds a look (wall,
@@ -514,6 +536,7 @@ void fragment() {
 		// see-through patch round the player is worked out here. vcol.r: it
 		// stands in front of them.
 		COLOR = texture(TEXTURE, UV);
+		COLOR.rgb *= picture_tone;
 		vec2 off = (room_pos - (xray_p - vec2(0.0, xray_head * view_tan))) * vec2(1.0, inversesqrt(1.0 + view_tan * view_tan));
 		COLOR.a *= mix(1.0, xray_min, (1.0 - smoothstep(xray_r * 0.55, xray_r, length(off))) * vcol.r * xray_k);
 	} else {        // not indented further: everything below is the model's own ray march
@@ -525,6 +548,8 @@ void fragment() {
 	bool atlas = vcol.g > 0.8;
 	bool limb = atlas && vcol.g < 0.816;
 	bool gold = limb ? vcol.g < 0.807 : (vcol.g > 0.983 && vcol.g < 0.989);      // voxel.gd GOLD_LIMB, GOLD_PUT
+	bool gold_big = limb && vcol.g < 0.803;       // GOLD_BIG
+	bool glass = limb && vcol.g > 0.8145;         // GLASS
 	bool cloth = atlas && !limb && vcol.g < 0.88;
 	bool person = atlas && !limb && (cloth ? vcol.g > 0.84 : vcol.g < 0.98);
 	int crow = 0;                               // cloth: its row in the table
@@ -539,7 +564,9 @@ void fragment() {
 	vec3 shift = vec3(0.0);
 	int ldepth = 0;
 	ivec2 lcut = ivec2(0);
+	ivec3 lfrom = ivec3(0), lupto = ivec3(4096);     // the part of its model it shows (a joint of a person, onfoot/rig.gd)
 	int skin = -1;
+	bool joint = false;                         // such a part: lit voxel by voxel, just like the whole suit it was cut from
 	if (limb) {
 		int row = int(zmax + 0.5) - 1;
 		vec4 l0 = texelFetch(limbs, ivec2(0, row), 0);
@@ -552,6 +579,12 @@ void fragment() {
 		ldepth = int(l0.y + 0.5) % 1000;            // and over that, its row of skins + 1
 		skin = int(l0.y + 0.5) / 1000 - 1;
 		lcut = ivec2(l0.zw);
+		vec4 part = texelFetch(limbs, ivec2(7, row), 0);
+		joint = part.x > 0.0;
+		if (joint) {
+			lfrom = ivec3(texelFetch(limbs, ivec2(6, row), 0).xyz);
+			lupto = ivec3(part.xyz);
+		}
 	}
 	float cutz = 1e6;
 	if (vcol.a < 0.495) {
@@ -620,7 +653,7 @@ void fragment() {
 	// ---- ray through the height field ---------------------------------
 	// A point at height z seen at this pixel lies on the ground at p0 + dn * z * tan.
 	vec2 dn = normalize(J * vec2(0.0, 1.0));    // texel direction of "toward the camera"
-	if (limb) dn = vec2(0.0, 1.0);              // never drawn turned
+	if (limb && !joint) dn = vec2(0.0, 1.0);    // never drawn turned; a joint is, the way it faces
 	if (cloth) dn = c1.zw;                      // it knows: at the very corners of a turning quad the derivatives stray
 	float k = view_tan;
 	bool hit = false;
@@ -634,9 +667,7 @@ void fragment() {
 	if (casting) {
 		hit = true;                             // settled above
 	} else if (k < 1e-3) {
-		float h0 = cutting ? hgt_cut(TEXTURE, c, size, cutz) : hgt(TEXTURE, c, size);
-		hit = h0 > 0.0;
-		hz = h0;
+		hit = true;                             // or not: once its height is known, below
 	} else {
 		vec2 a = p0 + dn * zmax * k;            // ray start (top of the bound)
 		vec2 dir = -dn;                         // ground travel per unit of t
@@ -647,8 +678,8 @@ void fragment() {
 			vec3 o = turn * vec3(a, zmax) + shift;
 			vec3 r = turn * vec3(dir, -1.0 / k);
 			vec3 iv = 1.0 / mix(r, vec3(1e-5), lessThan(abs(r), vec3(1e-5)));
-			vec3 b0 = skin < 0 ? vec3(0.0) : texelFetch(skins, ivec2(4, skin), 0).xyz;
-			vec3 b1 = skin < 0 ? vec3(vec2(size.xy), float(depth)) : texelFetch(skins, ivec2(5, skin), 0).xyz;
+			vec3 b0 = skin < 0 ? vec3(lfrom) : texelFetch(skins, ivec2(4, skin), 0).xyz;
+			vec3 b1 = skin < 0 ? min(vec3(lupto), vec3(vec2(size.xy), float(depth))) : texelFetch(skins, ivec2(5, skin), 0).xyz;
 			vec3 u0 = (b0 - o) * iv;
 			vec3 u1 = (b1 - o) * iv;
 			vec3 lo = min(u0, u1);
@@ -673,6 +704,14 @@ void fragment() {
 			float tout = min(tmax.x, tmax.y);
 			float tend = min(tout, len);
 			float zout = ztop - tend / k;
+			bool ih = false;
+			int w = 0;
+			float hc = 0.0;
+			if (cutting) {
+				hc = hgt(TEXTURE, c, size);
+				ih = in_hole(c);
+				if (ih) w = wall(TEXTURE, c, size, hc);
+			}
 			if (atlas && !cloth && !limb && ((c.x < 0 && stp.x <= 0.0) || (c.y < 0 && stp.y <= 0.0) || (c.x >= size.x && stp.x >= 0.0) || (c.y >= size.y && stp.y >= 0.0))) {
 				break;                          // past the model and heading away: nothing left to hit
 			} else if (atlas) {
@@ -687,11 +726,9 @@ void fragment() {
 				for (int zz = 0; zz < 4; zz++) {
 					int z = z0 - zz;
 					if (over || z < z1 || z < 0) break;
-					int m = cloth ? cloth_vox(TEXTURE, c, z, size, crow, c0, c1) : limb ? limb_vox(TEXTURE, c, z, size, depth, turn, shift, lcut, skin) : vox(TEXTURE, c, z, size);
+					int m = cloth ? cloth_vox(TEXTURE, c, z, size, crow, c0, c1) : limb ? limb_vox(TEXTURE, c, z, size, depth, turn, shift, lcut, skin, lfrom, lupto) : vox(TEXTURE, c, z, size);
 					if (melt > 0.0 && m > 0 && hash(vec2(c) + float(z) * 7.31) < melt) m = 0;
 					if (cutting) {
-						bool ih = in_hole(c);
-						int w = ih ? wall(TEXTURE, c, size) : 0;
 						if (w > 0 && float(z) < wall_z) m = m > 0 ? m : int(cell(TEXTURE, c, size).g * 255.0 + 0.5);
 						else if (w != 1 && float(z) >= cutz && (ih || !hole_on)) m = 0;
 					}
@@ -712,7 +749,7 @@ void fragment() {
 			} else {
 				vec4 dd = cell(TEXTURE, c, size);
 				float h = dd.a > 0.5 ? dd.r * 255.0 : 0.0;
-				if (cutting) h = hgt_cut(TEXTURE, c, size, cutz);
+				if (cutting) h = cut_top(hc, ih, w, cutz);
 				float b = (1.0 - dd.a) * 255.0;          // column bottom
 				if (h > 0.0 && zout <= h && zin >= b) {
 					if (blocky && dd.g > 0.94) {
@@ -752,8 +789,27 @@ void fragment() {
 	if (front_on && rp.y + lift * view_tan < front_y) discard;
 
 	vec4 d = cell(TEXTURE, c, size);
+	// This column's top and its neighbours' (AROUND), all from one place: the
+	// functions are copied in wherever they are called, and a shader too long
+	// takes some computers so long to compile that the browser gives up on it
+	// ("Shaders and start-up" in docs/SYSTEMS.md).
 	float h = d.r * 255.0;
-	if (cutting) h = hgt_cut(TEXTURE, c, size, cutz);
+	vec4 hn = vec4(0.0);
+	bool flat_down = k < 1e-3 && !casting;
+	vec4 hn_whole = vec4(0.0);                  // before any cut
+	for (int i = 4; i >= (side ? 4 : 0); i--) {
+		ivec2 at = i < 4 ? c + AROUND[i] : c;
+		float top = hgt(TEXTURE, at, size);
+		if (i < 4) hn_whole[i] = top;
+		if (cutting) top = hgt_cut(TEXTURE, at, size, cutz, top);
+		else if (cloth && i < 4) top = float(cloth_vox(TEXTURE, at, int(hz + 0.01) - 1, size, crow, c0, c1));
+		if (i < 4) hn[i] = top;
+		else {
+			if (cutting) h = top;
+			if (flat_down) hz = top;
+		}
+	}
+	if (flat_down && hz <= 0.0) discard;
 	int mat = int(d.g * 255.0 + 0.5);
 	float ao = d.b;
 	if (under.a > 0.0) {                        // an asteroid's column topped with ore
@@ -806,20 +862,9 @@ void fragment() {
 		ao = mix(ao, 1.0, 0.3) * (0.75 + 0.25 * clamp(hz / max(h, 1.0), 0.0, 1.0));
 	} else {
 		// top face: crisp bevels when voxels are big on screen, smooth slope otherwise
-		float hl = hgt(TEXTURE, c + ivec2(-1, 0), size), hr = hgt(TEXTURE, c + ivec2(1, 0), size);
-		float hu = hgt(TEXTURE, c + ivec2(0, -1), size), hd = hgt(TEXTURE, c + ivec2(0, 1), size);
-		if (cloth) {
-			int zt = int(hz + 0.01) - 1;
-			hl = cloth_vox(TEXTURE, c + ivec2(-1, 0), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
-			hr = cloth_vox(TEXTURE, c + ivec2(1, 0), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
-			hu = cloth_vox(TEXTURE, c + ivec2(0, -1), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
-			hd = cloth_vox(TEXTURE, c + ivec2(0, 1), zt, size, crow, c0, c1) > 0 ? h : h - 1.0;
-		}
-		if (limb) { hl = h; hr = h; hu = h; hd = h; }
-		if (cutting) {
-			hl = hgt_cut(TEXTURE, c + ivec2(-1, 0), size, cutz); hr = hgt_cut(TEXTURE, c + ivec2(1, 0), size, cutz);
-			hu = hgt_cut(TEXTURE, c + ivec2(0, -1), size, cutz); hd = hgt_cut(TEXTURE, c + ivec2(0, 1), size, cutz);
-		}
+		if (cloth && !cutting) hn = mix(vec4(h - 1.0), vec4(h), greaterThan(hn, vec4(0.0)));
+		if (limb && !cutting) hn = vec4(h);
+		float hl = hn.y, hr = hn.x, hu = hn.w, hd = hn.z;
 		if (flush_edges) {
 			hl = hl > 0.0 ? hl : h; hr = hr > 0.0 ? hr : h;
 			hu = hu > 0.0 ? hu : h; hd = hd > 0.0 ? hd : h;
@@ -848,26 +893,44 @@ void fragment() {
 
 	if (limb) {
 		// the lie of the surface round here, felt out both near and further off,
-		// so a round body is lit round and its ridges and hollows show
+		// so a round body is lit round and its ridges and hollows show. A joint
+		// feels its four neighbours instead (beside it, then a voxel up), for the
+		// crisp edges every standing model has.
 		vec3 at = vec3(hp, hz) - vec3(sn, 0.0) * 0.5 - vec3(0.0, 0.0, side ? 0.0 : 0.5);
 		vec3 away = vec3(0.0);
 		float full = 0.0;
+		vec4 near = vec4(-4.0);                 // how much higher each neighbour stands
 		for (int i = 0; i < 14; i++) {
 			vec3 o = i < 6 ? vec3(i / 2 == 0 ? 1.0 : 0.0, i / 2 == 1 ? 1.0 : 0.0, i / 2 == 2 ? 1.0 : 0.0) * (i % 2 == 0 ? 2.2 : -2.2)
 				: vec3(i % 2 == 0 ? 1.0 : -1.0, (i / 2) % 2 == 0 ? 1.0 : -1.0, i < 10 ? 1.0 : -1.0) * 3.1;
+			if (joint && i < 8) o = vec3(vec2(AROUND[i % 4]), i < 4 ? 0.0 : 1.0);
 			vec3 s = at + o;
-			if (s.z > 0.0 && limb_vox(TEXTURE, ivec2(floor(s.xy)), int(floor(s.z)), size, depth, turn, shift, lcut, skin) > 0) {
+			if (s.z > 0.0 && limb_vox(TEXTURE, ivec2(floor(s.xy)), int(floor(s.z)), size, depth, turn, shift, lcut, skin, lfrom, lupto) > 0) {
 				away -= o;
 				full += 1.0;
+				if (i < 8) near[i % 4] = i < 4 ? max(near[i % 4], 0.0) : 4.0;
 			}
 		}
 		ao = clamp(1.35 - full / 14.0, 0.25, 1.0);
-		if (dot(away, away) > 0.5) n = normalize(mix(n, normalize(away), 0.72));
+		if (joint) {
+			ao = (side ? mix(ao, 1.0, 0.3) * 0.75 : ao) * (0.5 + 0.5 * clamp((turn * vec3(hp, hz) + shift).z / 10.0, 0.0, 1.0));     // darker toward its foot
+			if (!side) {
+				float e = clamp(1.6 * px, 0.12, 0.3);
+				vec2 tilt = vec2(0.0);
+				if (f.x < e) tilt.x -= near.y < 0.0 ? 1.0 : grid_k;
+				if (f.x > 1.0 - e) tilt.x += near.x < 0.0 ? 1.0 : grid_k;
+				if (f.y < e) tilt.y -= near.w < 0.0 ? 1.0 : grid_k;
+				if (f.y > 1.0 - e) tilt.y += near.z < 0.0 ? 1.0 : grid_k;
+				grad = clamp(vec2(near.x - near.y, near.z - near.w) * 0.5, vec2(-3.0), vec2(3.0));
+				n = normalize(vec3(tilt * 1.1 * smoothstep(0.55, 0.3, px) - grad * 0.55, 1.0));
+			}
+		} else if (dot(away, away) > 0.5) n = normalize(mix(n, normalize(away), 0.72));
 	}
 
 	// albedo
 	vec3 albedo;
-	int book = book_row(cell(TEXTURE, ivec2(0), size).a, mat, atlas);
+	vec4 first = cell(TEXTURE, ivec2(0), size);      // the empty corner, where a model says things about itself
+	int book = book_row(first.a, mat, atlas);
 	vec4 prow = texelFetch(palette, ivec2(mat, book + 1), 0);
 	float emit = prow.r * 4.0;
 	float metal = prow.g;
@@ -920,7 +983,7 @@ void fragment() {
 						}
 						bool rim = side && !limb && d.r * 255.0 - hz < 1.0 && (pat == 4 || pat == 5) && d.r * 255.0 - hgt(TEXTURE, c + ivec2(sn), size) >= 4.0;
 						if (!side && !limb && (pat == 4 || pat == 5))
-							rim = h - min(min(hgt(TEXTURE, c + ivec2(-1, 0), size), hgt(TEXTURE, c + ivec2(1, 0), size)), min(hgt(TEXTURE, c + ivec2(0, -1), size), hgt(TEXTURE, c + ivec2(0, 1), size))) >= 4.0;
+							rim = h - min(min(hn_whole.x, hn_whole.y), min(hn_whole.z, hn_whole.w)) >= 4.0;
 						paint.rgb = ship_pattern(pat, tints, li, at, box, coat.r > 0.6, rim, px, paint.rgb);
 					}
 					float s = coat.g * 255.0 / 128.0;
@@ -953,18 +1016,49 @@ void fragment() {
 			}
 		}
 	}
+	vec3 on_skin = vec3(0.0);
+	if (skin >= 0 && mat >= 192 && mat <= 203) on_skin = skin_at(turn * vec3(hp - sn * 0.5, max(hz - (side ? 0.0 : 0.5), 0.0)) + shift, skin);
+	if (skin >= 0 && mat == 203) {                  // the Storm ray's shoulders, gold when they are what to shoot at
+		float k3 = texelFetch(skins, ivec2(3, skin), 0).w;
+		vec3 at = on_skin;
+		vec2 d3 = vec2(at.x - float(size.x) * 0.5, abs(at.y - float(size.y) * 0.5));
+		d3 = size.y == 532 ? (d3 - vec2(42.0, 35.0)) / vec2(19.0, 40.0) : (d3 - vec2(-6.0, 22.0)) / vec2(66.0, 62.0);      // its cousins have it further back, and their skins are not as wide
+		bool one = size.x > 312;                    // the storm cloud ray's is one heart, deep in its dark middle
+		if (one) d3 = vec2(at.x - float(size.x) * 0.5 - 18.0, at.y - float(size.y) * 0.5) / vec2(44.0, 36.0);
+		float core = clamp(1.0 - dot(d3, d3) + 0.16 * sin(at.y * 0.55 + at.x * 0.25), 0.0, 1.0);        // hot in the middle, embers at the rim
+		albedo = mix(albedo, mix(vec3(0.80, 0.24, 0.03), vec3(1.0, 0.80, 0.46), core), min(1.0, k3 * 1.4) * (one ? smoothstep(0.02, 0.30, core) : 1.0));
+		emit = max(emit, k3 * mix(one ? 0.0 : 0.45, 1.05, core));
+	}
 	if (skin >= 0 && mat >= 192 && mat < 198) {
 		// a vein: as bright as its wing's, the beat running out along it
-		vec3 at = skin_at(turn * vec3(hp - sn * 0.5, max(hz - (side ? 0.0 : 0.5), 0.0)) + shift, skin);
+		vec3 at = on_skin;
 		float off = at.y - float(size.y) * 0.5;
 		vec4 own = texelFetch(skins, ivec2(off < 0.0 ? 1 : 2, skin), 0);
-		float charge = texelFetch(skins, ivec2(3, skin), 0).x;
+		vec4 of_it = texelFetch(skins, ivec2(3, skin), 0);
+		float charge = of_it.x;
 		int vein = (mat - 192) / 2;
 		float lv = vein == 0 ? own.x : vein == 1 ? own.y : own.z;
 		float beat = pow(0.5 + 0.5 * sin(abs(off) * 0.045 - own.w - float(vein) * 0.9), 5.0);
 		float k2 = lv * (0.62 + 0.75 * beat) * (1.0 + charge);
+		if (of_it.z > 0.0) {
+			// lightning that never holds still: each stretch of a branch stutters by itself,
+			// and strokes run out along it from the heart, a glow dying behind each
+			float far = abs(off);
+			float branch = float(vein) + (off < 0.0 ? 0.0 : 3.0);
+			float tick = floor(TIME * 15.0 + branch * 0.37);
+			float jump = hash(vec2(branch * 7.0 + floor(far / 38.0 + at.x / 70.0), tick));
+			float run = 0.0;
+			for (int i = 0; i < 2; i++) {
+				float go = TIME * (1.25 + 0.21 * branch) + float(i) * 0.5 + branch * 0.31;
+				float head = (fract(go) * 1.5 - 0.1) * 250.0 * (0.8 + 0.4 * hash(vec2(branch, floor(go))));
+				run += far > head ? smoothstep(16.0, 0.0, far - head) : exp((far - head) / 48.0);
+			}
+			k2 *= mix(1.0, 0.16 + 0.80 * jump * jump * jump + 1.9 * run, of_it.z);
+		}
 		vec3 cold = mat % 2 == 0 ? vec3(0.10, 0.09, 0.20) : vec3(0.07, 0.10, 0.22);       // gone out: a dark scar
 		albedo = mix(cold, mix(albedo, vec3(1.0), clamp(charge * 0.45, 0.0, 0.7)), clamp(lv * 1.6, 0.0, 1.0));
+		albedo = mix(albedo, vec3(1.0, 0.20, 0.13), texelFetch(skins, ivec2(off < 0.0 ? 4 : 5, skin), 0).w * step(0.02, lv));       // to shoot at: it burns red
+		if (of_it.z > 0.0) albedo *= mix(1.0, clamp(0.20 + 0.85 * k2, 0.0, 1.0), of_it.z * step(0.02, lv));
 		emit *= k2;
 	}
 	if (energy >= 0) {
@@ -990,11 +1084,11 @@ void fragment() {
 	float shadow = 1.0;
 	vec2 q = hp + (side ? sn * 0.05 : vec2(0.0));
 	if (limb) {
-		vec3 s = vec3(hp, hz) + n * 1.6;
-		vec3 to = normalize(vec3(sun_dir.xy * vec2(1.0, 1.0), sun_dir.z));
+		vec3 s = vec3(hp, hz) + (joint ? vec3(sn * 0.05, 0.05) : n * 1.6);
+		vec3 to = normalize(vec3(lt * length(sun_dir.xy), sun_dir.z));
 		for (int i = 1; i <= 16; i++) {
-			s += to * (1.0 + 0.16 * float(i));
-			if (limb_vox(TEXTURE, ivec2(floor(s.xy)), int(floor(s.z)), size, depth, turn, shift, lcut, skin) > 0) { shadow = mix(shade_min, 0.7, float(i) / 16.0); break; }
+			s += to * (1.0 + 0.16 * float(i)) * (joint ? 0.75 : 1.0);
+			if (limb_vox(TEXTURE, ivec2(floor(s.xy)), int(floor(s.z)), size, depth, turn, shift, lcut, skin, lfrom, lupto) > 0) { shadow = joint ? shade_min : mix(shade_min, 0.7, float(i) / 16.0); break; }
 		}
 	}
 	bool unsunned = side && n.z == 0.0 && diff <= 0.0 && dot(sn, lt) <= 0.0;      // a wall facing away from the sun is as dark with a shadow on it as without
@@ -1002,12 +1096,13 @@ void fragment() {
 		q += lt * 0.6;
 		float rise = hz + slope * 0.6 * float(i);
 		if (casting || cloth || limb || unsunned || rise > zmax || 0.6 * float(i) > shade_reach) break;
-		float hq = cutting ? hgt_cut(TEXTURE, ivec2(floor(q)), size, cutz) : hgt(TEXTURE, ivec2(floor(q)), size);
+		float hq = hgt(TEXTURE, ivec2(floor(q)), size);
+		if (cutting) hq = hgt_cut(TEXTURE, ivec2(floor(q)), size, cutz, hq);
 		if (hq > rise + 0.05) {
 			// a model that asks for it (voxlib "true_shade": red in its empty
 			// corner texel) is only shaded where a voxel really is in the way,
 			// so a nose or a hat brim doesn't grey out everything below it
-			if (atlas && !cutting && cell(TEXTURE, ivec2(0), size).r > 0.5) {
+			if (atlas && !cutting && first.r > 0.5) {
 				int sv = vox(TEXTURE, ivec2(floor(q)), int(floor(rise)), size);
 				if (sv == 0 || sv == 238) continue;
 			}
@@ -1109,7 +1204,7 @@ void fragment() {
 						float s = float(i) * 1.25;
 						int m = vox(TEXTURE, ivec2(floor(q2 - dn * s)), int(floor(hz + s / k)), size);
 						if (m > 0 && (m < LIQ0 || m >= LIQ0 + LIQ_N)) {
-							int mb = book_row(cell(TEXTURE, ivec2(0), size).a, m, atlas);
+							int mb = book_row(first.a, m, atlas);
 							vec4 e = texelFetch(palette, ivec2(m, mb + 1), 0);
 							refl = vec4(texelFetch(palette, ivec2(m, mb), 0).rgb * (0.7 * min(lum, 1.2) + e.r * 3.0), 1.0);
 							break;
@@ -1125,7 +1220,12 @@ void fragment() {
 	col = mix(col, vec3(1.0, 0.75, 0.45), liquid_bake == 1 && alpha < 0.999 ? 0.0 : flash * 0.6);
 	if (lit_gold > 0.0) {
 		float form = clamp(dot(col, vec3(0.35, 0.5, 0.15)) * 1.6, 0.0, 1.0);          // its own light and dark still show its shape
-		col = mix(col, mix(vec3(1.0, 0.52, 0.04), vec3(1.0, 0.92, 0.45), form), min(1.0, lit_gold * 1.25));
+		if (gold_big) {      // so much of it: a red light inside, that comes through where it is dark; its own colours stay
+			float heart = min(1.0, lit_gold * 1.45);
+			bool pale = vcol.r > 0.004 && vcol.r < 0.02;          // voxel.gd gild_pale: yellow, where red would be lost
+			col = mix(col, (pale ? mix(vec3(1.35, 0.70, 0.02), vec3(1.75, 1.25, 0.25), min(1.0, form * 4.0)) : mix(vec3(0.62, 0.20, 0.42), vec3(1.0, 0.36, 0.26), heart)) * (pale ? 1.0 + min(form, 0.32) : 0.46 + 0.85 * form), (pale ? sqrt(heart) : heart) * mix(pale ? 0.86 : 0.80, pale ? 0.0 : 0.16, pale ? min(1.0, form * 1.7) : form));
+		} else
+			col = mix(col, mix(vec3(1.0, 0.52, 0.04), vec3(1.0, 0.92, 0.45), form), min(1.0, lit_gold * 1.25));
 		col = mix(col, vec3(1.0), smoothstep(0.8, 1.0, lit_gold) * 0.8);
 	}
 	if (xray_k > 0.0) {
@@ -1140,6 +1240,12 @@ void fragment() {
 		float front = smoothstep(2.0, 8.0, rpx.y - xray_p.y);
 		float up = smoothstep(3.0, 7.0, hw);
 		alpha = holo * mix(1.0, xray_min, near_k * front * up * xray_k);
+	}
+	if (glass) {
+		// a thin wet skin: clear where you look straight through it, thicker
+		// towards its edge, and solid where its colour has metal in it
+		float face = abs(dot(normalize(n), normalize(vec3(0.0, view_tan, 1.0))));
+		alpha = clamp(mix(0.14, 0.92, pow(1.0 - face, 1.5)) + metal + flash * 0.3, 0.0, 1.0);
 	}
 	if (atlas && (mat == 167 || mat == 168)) {
 		// gas and dust: thin, and lit from within rather than by every lamp,

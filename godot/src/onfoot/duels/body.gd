@@ -97,8 +97,10 @@ static func rig(sp: Dictionary, at: Vector3, yaw: float, q: Dictionary, feet: Ar
 static func on_chest(o: Dictionary, p: Vector3) -> Vector3:
 	return (o.waist as Vector3) + (o.chest as Basis) * p * VOX
 
-## Draws a rig. more: what else they carry, [model, at, way, pivot, bias].
-## o besides: order, flash, ground, toes, torso and head (their models' names), pads.
+## Draws a rig. more: what else they carry, [model, at, way, pivot, bias] and
+## maybe its middle and "_l" or "_r", for one of a pair.
+## o besides: order, flash, ground, toes, torso and head (their models' names),
+## pads, sleeves (what goes after "arm" and "pad": "_red").
 static func draw(v, sp: Dictionary, o: Dictionary, more: Array):
 	var n: String = sp.n
 	var all: Array = []            # [near, model, at, way, pivot]
@@ -117,12 +119,12 @@ static func draw(v, sp: Dictionary, o: Dictionary, more: Array):
 		var sh: Vector3 = o["sh_" + k]
 		var el: Vector3 = o["el_" + k]
 		var ha: Vector3 = o["ha_" + k]
-		put.call(n + "arm", sh, Limbs.aim(el - sh, ch.z), Vector3(-float(ln.arm) * 0.5, 0, float(th.arm)), sh.lerp(el, 0.5))
+		put.call(n + "arm" + str(o.get("sleeves", "")), sh, Limbs.aim(el - sh, ch.z), Vector3(-float(ln.arm) * 0.5, 0, float(th.arm)), sh.lerp(el, 0.5))
 		put.call(n + "fore", el, Limbs.aim(ha - el, ch.z), Vector3(-float(ln.fore) * 0.5, 0, float(th.fore)), el.lerp(ha, 0.5))
 		if o.get("pads", true):
 			var lift := clampf((el - sh).normalized().dot(ch.z) + 0.6, 0.0, 1.4)       # it swings out with the arm it covers
 			var pw := ch * Basis(Vector3(1, 0, 0), s * -(0.18 + lift * 0.55))
-			put.call(n + "pad", sh, Basis(pw.x, pw.y * s, pw.z), sp.pad, sh + pw * Vector3(0, s * 1.5, 3) * VOX, 0.6)
+			put.call(n + "pad" + str(o.get("sleeves", "")), sh, Basis(pw.x, pw.y * s, pw.z), sp.pad, sh + pw * Vector3(0, s * 1.5, 3) * VOX, 0.6)
 		put.call(n + "fist", ha, Limbs.aim(ha - el, o.hd if s > 0 or float(o.q.both) > 0.5 else o.gd), Vector3(0, 0, 3), ha, 0.6)
 		var hj: Vector3 = o["hj_" + k]
 		var kn: Vector3 = o["kn_" + k]
@@ -135,6 +137,8 @@ static func draw(v, sp: Dictionary, o: Dictionary, more: Array):
 			x.append("_" + k)
 	for x in more:
 		put.call(x[0], x[1], x[2], x[3], x[5] if x.size() > 5 else x[1], x[4])
+		if x.size() > 6:              # which of a pair it is: "_l" or "_r"
+			all[-1].append(x[6])
 	all.sort_custom(func(a, b): return a[0] < b[0])
 	var low: float = o.get("ground", -INF)
 	var gold: Dictionary = o.get("gold", {})      # duel.gd glows()

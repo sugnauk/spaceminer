@@ -146,6 +146,7 @@ const RUSH_DMG := 48.0
 const RUSH_V := 900.0
 const HEDGE := [0.0, 34.0, 62.0]    # how far in from the walls it has grown, a phase
 const PRICK := 12.0
+const ACID_DMG := 4.0            # every 0.45 s in the acid that lies in her wood
 
 var globs: Array = []            # {a, b, t, k}
 var hounds: Array = []           # {p, a, far, x}
@@ -172,7 +173,7 @@ func setup() -> Vector2:
 	var r: Rect2 = d.box
 	var c := r.get_center()
 	for f in [Vector2(-0.20, -0.12), Vector2(0.22, -0.16), Vector2(-0.24, 0.22), Vector2(0.20, 0.22), Vector2(0.0, 0.04)]:
-		var p: Vector2 = c + r.size * f + Vector2(rnd(-14, 14), rnd(-10, 10))
+		var p: Vector2 = c + r.size * f
 		if room_for(p, 70.0):
 			block(p, Vector2(42, 24), "vx_tt_briar", "vx_tt_briar_x", PI * (blocks.size() % 2))
 	for f in [Vector2(-0.34, -0.47), Vector2(0.30, -0.47)]:
@@ -422,6 +423,9 @@ func step(dt: float):
 		prick_cd = 0.6
 		sound("thorn_rake", -8.0, 1.5)
 		d.strike(PRICK, 0.0, s.player.p)
+	if d.ph == "fight" and pool_cd <= 0.0 and d.place != null and float(s.player.roll) <= 0.0 and d.place.water(s.player.p):
+		pool_cd = 0.45                   # the acid along the edges is acid
+		d.strike(ACID_DMG, 0.0, s.player.p)
 	for x in globs:
 		x.t = float(x.t) + dt
 	globs = globs.filter(func(x): return float(x.t) < GLOB_T)

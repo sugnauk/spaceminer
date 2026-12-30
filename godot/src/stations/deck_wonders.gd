@@ -34,7 +34,7 @@ const OF_STATION := {
 	"pale_reach": [["relic"]],
 	"farwatch": [["scope"]],
 	"den": [["lamptree", Vector2(27, 16.2)]],
-	"lair:kitchens": [["still", Vector2(28.4, 19.6)]],
+	"lair:kitchens": [["still", Vector2(32.6, 19.8)]],
 	"lair:split": [["dragon", Vector2(47.6, 21.6)]],
 	"lair:liner": [["ride", Vector2(61.6, 37.8)]],
 	"ship:concord": [["flame", Vector2(63, 18)]],
@@ -86,8 +86,7 @@ func settle():
 	var shops: Array = range(Items.ZONES.size()).filter(func(z): return room.zone_open(z) and room.zone_floor(z) == 0).map(func(z): return room.shop_rect(z).grow(room.T))
 	var ground = null                # the tiles you can walk to from the lift (a deck's grid ends at the windows)
 	if "grid" in room.FLOORS[0]:
-		var from: Vector2 = room.lift_front(room.hangar_lift())
-		ground = room.FLOORS[0].grid.reach(floori(from.x / room.T), floori((from.y - room.oy(0)) / room.T))
+		ground = room.on_foot()
 	var free := func(p: Vector2, r: float) -> bool:
 		if ground != null and not ground.has(Vector2i(floori(p.x / room.T), floori((p.y - room.oy(0)) / room.T))):
 			return false
@@ -102,6 +101,8 @@ func settle():
 	small = SmallFinds.seat(room.g, key, room.lamps[0], free)
 	for a in small:
 		room.solids.append(SmallFinds.solid(a))
+	if "record" in room:
+		room.lay_record(room.g.discs.seat(key, room.lamps[0], free, small))
 	for a in list:
 		a["turn"] = SmallFinds.times(room.g, key) - 1
 

@@ -7,18 +7,26 @@ extends RefCounted
 ## business: boards in blocks (art/banners.gd) for what is sold, on the fronts of the houses, real goods, the shops of this floor with the way to them, whoever
 ## rules here. Every old wall screen becomes a television with the news on.
 ##
+## The Swarm hangs nothing up ("nest"): its walls are alive. Only what your deeds
+## put there stays.
 ## Aboard a fleet's own ship nobody sells anything on the walls: its campaigns,
 ## its orders and its news. Criminals get paint, warnings and stolen posters.
 
 const Picks := preload("res://src/art/ad_picks.gd")
 const Items := preload("res://src/stations/shop_items.gd")
+const WallPaint := preload("res://src/art/wall_paint.gd")
 const Grid := preload("res://src/stations/deck_grid.gd")
+const DeckSlants := preload("res://src/stations/deck_slants.gd")
+const Slant := preload("res://src/art/slant.gd")
 const T := 24.0
 const HALF := {"wall": 35.0, "banner": 19.0, "tag": 43.0, "poster": 15.0, "tv": 31.0, "art": 31.0}
 const SCREEN := "vx_int_screen"
 const BIG := 1.5                 # a television where a wall screen was
 const FACE := 5.0                # from a back wall's middle to just before its face
 const FLOOR := -8000.0
+const BACK := "vx_int_wall_back"
+const ASIDE := 60.0 * T          # how far a piece moves at most for a wall it fits on
+const WALLS := [BACK, "vx_sm_house", "vx_int_deck_front"]      # what is sprayed on
 const WALL := 36.0               # a back wall's height
 const STOREY := 45.0             # station_deck.gd ROOF
 const APART := 760.0             # between two big banners on the houses
@@ -26,6 +34,7 @@ const NEAR := 110.0              # and in a small station, between those that mu
 const RULE := {"concord": "concord", "rust": "clans", "vharr": "swarm"}
 ## What hangs on the walls, by the kind of place: [frame, what].
 const HANG := {
+	"nest": [],
 	"station": [["poster", "wanted"], ["tag", "tag"], ["tv", "news"], ["poster", "paper"], ["tag", "tag"]],
 	"fleet": [["tv", "news"], ["poster", "notice"]],
 	"den": [["tag", "tag"], ["art", "deeds"], ["tag", "tag"], ["wall", "notice"], ["tag", "tag"], ["tv", "news"]]}
@@ -38,6 +47,7 @@ var rng := RandomNumberGenerator.new()
 var turn := 0
 var deeds: Array = []            # murals still to hang in a criminal base
 var gone := 0                   # the dead who have their candles
+var lean := Vector3.ZERO        # the slanted wall being hung: its west end (world units) and slope; all else counts as if it ran straight
 var track: Array = []            # points along the tube
 
 func _init(r):
@@ -55,6 +65,8 @@ func build():
 	elif room.den or room.get("lair") != null:
 		kind = "den"
 		o = {"rule": "syndicate"}
+	if room.kit == "hive":
+		kind = "nest"
 	rng.seed = 6100 + int(room.opts.get("wi", 0)) + hash(fac)
 	turn = rng.randi() % 8
 	for f in range(room.FLOORS.size()):
@@ -63,7 +75,8 @@ func build():
 		picks[f].sprayed = picks[0].sprayed
 		if kind == "den" and f == 0:
 			deeds = picks[0].after.murals.slice(0, 4)      # on whichever deck has a wall for them
-		_screens(f)
+		if kind != "nest":
+			_screens(f)
 		if room.is_quarter(f):
 			continue                      # the Oruun don't advertise
 		if room.FLOORS[f].has("grid"):
@@ -96,7 +109,7 @@ func _transit():
 			var q: Array = room.along(at_s + side * 30.0, side * 78.0)
 			var a: float = q[1]
 			var f := Vector2.from_angle(a)
-			if range(room.AREAS.size()).any(func(k): return absf(wrapf(at_s - room.stop_at(k), -room.loop * 0.5, room.loop * 0.5)) < 330.0):
+			if range(room.areas.size()).any(func(k): return absf(wrapf(at_s - room.stop_at(k), -room.loop * 0.5, room.loop * 0.5)) < 330.0):
 				continue
 			if room.props[0].any(func(pr): return (pr[1] as Vector2).distance_to(q[0]) < 62.0):
 				continue
@@ -113,10 +126,7 @@ func _board(p: Vector2, turn_: float, what: String):
 	var b: Dictionary = picks[0].art(p, what, Vector2(122, 110), true)
 	if b.is_empty():
 		return
-	if not b.board:
-		room.props[0].append(["vx_ad_board", p, turn_, room.HALL_SLOT, 0.0, p.y, 1.0])
-		b = picks[0].fit(b.n, p, Vector2(112, 72))
-	room.props[0].append([b.name, p if b.board else p + n * 10.0, turn_, room.HALL_SLOT, 0.0 if b.board else 15.0 + (72.0 - float(b.tall)) * 0.5, p.y + 0.4, 1.0])
+	room.props[0].append([b.name, p, turn_, room.HALL_SLOT, 0.0, p.y + 0.4, 1.0])
 	room.glow(p + n * 40.0, 120.0, Color(b.get("tone", Color(0.4, 0.85, 1.0)), 0.3))
 
 func _shops(f: int) -> Array:
@@ -157,18 +167,19 @@ func _pick(w: float) -> Array:
 func _taken(f: int, x0: float, x1: float, y: float) -> Array:
 	var out: Array = []
 	for pr in room.props[f]:
-		var p: Vector2 = pr[1]
+		var p := _straight(pr[1])
 		if p.x > x0 - 60.0 and p.x < x1 + 60.0 and p.y > y - 14.0 and p.y < y + 34.0 and not (str(pr[0]).contains("wall") or str(pr[0]).contains("rail") or str(pr[0]).contains("deck_front")):
-			out.append(Vector2(p.x - 34.0, p.x + 34.0))
+			var half: float = 34.0 if not str(pr[0]).contains("#skin#") else HALF.tag
+			out.append(Vector2(p.x - half, p.x + half))
 	if room.get("loop") != null:          # along the tube the hall is open: no wall to hang on
 		if track.is_empty():
 			for i in range(int(float(room.loop) / 30.0)):
 				track.append(room.along(i * 30.0, 0.0)[0])
-		for q: Vector2 in track:
+		for q: Vector2 in track.map(_straight):
 			if q.x > x0 - 60.0 and q.x < x1 + 60.0 and absf(q.y - y) < 150.0:
 				out.append(Vector2(q.x - 45.0, q.x + 45.0))
 	for l in room.lifts:
-		if int(l.fl) == f and absf(l.p.y - y) < 130.0:
+		if int(l.fl) == f and absf(_straight(l.p).y - y) < 130.0:
 			out.append(Vector2(l.p.x - 60.0, l.p.x + 60.0))
 	for z in range(Items.ZONES.size()):
 		if room.zone_open(z) and room.zone_floor(z) == f:
@@ -198,8 +209,7 @@ func _along(f: int, x0: float, x1: float, y: float, z: float, gap: float):
 		for i in range(n):
 			var p := Vector2(x + h * (i * 2 + 1), y)
 			if q[0] == "tag":
-				for w in picks[f].graf_wall(Vector2(h * 2.0, WALL - 1.0)).get("parts", []):
-					room.props[f].append([w.name, p + w.off, 0.0, room.HALL_SLOT, z + w.lift, p.y + w.off.y * 0.1, 1.0])
+				_spray(f, p, z, Vector2(h * 2.0, WALL - 1.0))
 				continue
 			if q[0] == "art":                    # who fell, small, where their sort drinks
 				if deeds.is_empty():
@@ -211,6 +221,107 @@ func _along(f: int, x0: float, x1: float, y: float, z: float, gap: float):
 			if q[0] in ["tv", "wall"] and kind != "den":
 				room.lamps[f].append(p + Vector2(0, 20))
 		x += h * 2.0 * n + rng.randf_range(gap * 0.6, gap * 1.4)
+
+## Graffiti straight onto what stands there, in and out with its panels, as near
+## to p as there is wall for all of it. Tiles of back wall under it are the plain
+## kind, so no window or locker is sprayed.
+func _spray(f: int, p: Vector2, z: float, space: Vector2):
+	var b: Dictionary = picks[f].graf_wall(space)
+	if b.is_empty():
+		return
+	var wide: float = float(b.wide)
+	var tiles := {}                  # x -> its prop
+	for l in [room.props[f], room.statics[f]]:
+		for pr in l:
+			var q := _straight(pr[1])
+			if absf(q.x - p.x) < ASIDE and q.y <= p.y and q.y > p.y - 10.0 and float(pr[4]) < z + 1.0 and float(pr[4]) > z - 6.0 and _paintable(Slant.host(str(pr[0]))) and (lean == Vector3.ZERO or str(pr[0]).begins_with(Slant.PRE)):
+				tiles[roundi(q.x)] = pr
+	var at := _bare(f, tiles, p, wide)
+	if at == INF:
+		return
+	p.x = at
+	var left: float = p.x - (wide - WallPaint.RIM.x * WallPaint.U) * 0.5
+	var behind: Array = []
+	for x: int in tiles:
+		if absf(x - p.x) >= (wide + T) * 0.5:
+			continue
+		var pr: Array = tiles[x]
+		var nm := Slant.host(str(pr[0]))
+		if nm.begins_with(BACK):
+			var kit := nm.get_slice("_", nm.get_slice_count("_") - 1)
+			nm = BACK + "_" + kit if kit != "window" and kit != "back" and not kit.begins_with("v") else BACK
+			pr[0] = nm if lean == Vector3.ZERO else Slant.lean(nm, lean.z)
+		behind.append([nm, pr[1].x - left, float(pr[4]) - z - WallPaint.U * 2.0, _straight(pr[1]).y - p.y])
+	for w in WallPaint.wall(b.pic, behind):
+		room.props[f].append([w.name, p + w.off, 0.0, room.HALL_SLOT, z + w.lift, p.y + w.over, 1.0])
+
+func _paintable(nm: String) -> bool:
+	return WALLS.any(func(w): return nm.begins_with(w)) and not nm.begins_with(BACK + "_door")
+
+## The middle of the bare stretch of wall nearest to p that is `wide`; INF if
+## there is none.
+func _bare(f: int, tiles: Dictionary, p: Vector2, wide: float) -> float:
+	var xs: Array = tiles.keys()
+	xs.sort()
+	var used := _taken(f, p.x - ASIDE, p.x + ASIDE, p.y)
+	var best := INF
+	var from := 0
+	for i in range(xs.size()):
+		if i + 1 < xs.size() and xs[i + 1] - xs[i] < T + 2.0:
+			continue
+		var x0: float = xs[from] - T * 0.5 + wide * 0.5
+		var x1: float = xs[i] + T * 0.5 - wide * 0.5
+		from = i + 1
+		if x1 < x0:
+			continue
+		var x := clampf(p.x, x0, x1)
+		for k in range(ceili((x1 - x0) / 12.0) + 1):          # there, or along the stretch
+			var c: float = x if k == 0 else minf(x0 + (k - 1) * 12.0, x1)
+			if absf(c - p.x) < absf(best - p.x) and not used.any(func(u): return u.x < c + wide * 0.5 and u.y > c - wide * 0.5):
+				best = c
+	return best
+
+func _straight(p: Vector2) -> Vector2:
+	return p - Vector2(0, (p.x - lean.x) * lean.z)
+
+## Along slanted walls that run on in one line: hung as on a straight one, then
+## turned the way the wall runs. Paint leans with it, a tile at a time, so that
+## who stands before the wall stands before the paint too.
+func _slanted(f: int, run: Array):
+	var n: int = run.back().x + run.back().n - run[0].x
+	if n < 2:
+		return
+	var a: Vector2 = room.at(f, run[0].x, run[0].y0)
+	lean = Vector3(a.x, a.y, run[0].slope)
+	var from: int = room.props[f].size()
+	var lit: int = room.lamps[f].size()
+	_along(f, a.x + 4.0, a.x + n * T - 4.0, a.y + FACE - 4.5, run[0].z, GAP if kind != "den" else 90.0)
+	var new: Array = room.props[f].slice(from)
+	room.props[f].resize(from)
+	for pr in new:
+		if str(pr[0]).begins_with("vx_ad#skin#"):
+			_lean_paint(f, pr, a)
+			continue
+		pr[1].y += (pr[1].x - lean.x) * lean.z
+		pr[2] = atan(lean.z)
+		pr[5] = pr[1].y
+		room.props[f].append(pr)
+	for i in range(lit, room.lamps[f].size()):
+		room.lamps[f][i].y += (room.lamps[f][i].x - lean.x) * lean.z
+	lean = Vector3.ZERO
+
+func _lean_paint(f: int, pr: Array, a: Vector2):
+	var s = room.vox.sprite(pr[0])
+	if s == null:
+		return
+	var u: float = 1.5 * float(s.get("fine", 1.0))
+	var x0: float = pr[1].x - float(s.w) * u * 0.5
+	var n := roundi(T / u)
+	for i in range(floori((x0 - a.x) / T), ceili((x0 + float(s.w) * u - a.x) / T)):
+		var c := roundi((a.x + i * T - x0) / u)
+		var mid := x0 + (c + n * 0.5) * u
+		var p := Vector2(mid, pr[1].y + (mid - lean.x) * lean.z)
+		room.props[f].append([Slant.lean(pr[0], lean.z, c, n), p, 0.0, pr[3], pr[4], a.y - 4.5 + minf(i * lean.z, (i + 1) * lean.z) * T + 0.2 + (float(pr[5]) - float(pr[1].y)), 1.0])
 
 ## The back walls of a deck of any shape, and the fronts of the houses on it.
 func _walls(f: int):
@@ -227,6 +338,9 @@ func _walls(f: int):
 		if n >= 2:
 			var a: Vector2 = room.at(f, c.x, c.y)
 			_along(f, a.x + 4.0, a.x + n * T - 4.0, a.y + FACE - 4.5, float(runs[c]), GAP if kind != "den" else 90.0)
+	if room.get("cuts") != null and f < room.cuts.size():
+		for r in DeckSlants.runs(room.cuts[f]):
+			_slanted(f, r)
 	if f != 0 or room.get("house_fronts") == null:
 		return
 	var big: Array = room.ads.fronts() if room.ads != null else []
@@ -248,7 +362,7 @@ func _walls(f: int):
 		room.props[0].append([b.name, h.p + Vector2(0, 4), 0.0, room.HALL_SLOT, room.WALK_Z + 5.0, h.p.y + 4.0, 1.0])
 		room.lamps[0].append(h.p + Vector2(0, 26))
 	for h in room.house_fronts:          # {p: its foot's middle, up: storeys, wide}
-		if hung.any(func(q): return (q as Vector2).distance_to(h.p) < 60.0):
+		if kind == "nest" or hung.any(func(q): return (q as Vector2).distance_to(h.p) < 60.0):
 			continue
 		if big.has(h) and not hung.any(func(q): return (q as Vector2).distance_to(h.p) < APART):
 			hung.append(h.p)
@@ -273,6 +387,8 @@ func _floors(f: int):
 			continue
 		if spots_.any(func(q): return (q as Vector2).distance_to(p) < 13.0 * T):
 			continue
+		if kind == "nest" and dead.is_empty():
+			return
 		var news: bool = spots_.size() % 4 == 0 and _clear(f, p, Vector2(66, 34))
 		spots_.append(p)
 		if not news and not dead.is_empty():
@@ -321,6 +437,8 @@ func _hall(f: int):
 	var y: float = room.at(f, 0, room.DECK_D).y + 9.0
 	var x := 1
 	var w: int = room.floor_w(f) - 1
+	if kind == "den":                 # paint first: it needs more wall than the rest
+		_spray(f, Vector2(w * T * rng.randf_range(0.3, 0.7), y), 0.0, Vector2(HALF.tag * 2.0, WALL - 1.0))
 	while x < w:
 		var x1 := x
 		while x1 < w and not room._is_stair_col(f, x1):

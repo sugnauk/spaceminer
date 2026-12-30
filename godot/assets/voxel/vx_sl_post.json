@@ -1,11 +1,12 @@
 {
  "name": "vx_sl_post",
  "voxel": 1.5,
- "w": 9,
- "h": 9,
+ "w": 16,
+ "h": 16,
  "pad": 1,
- "depth": 16,
+ "depth": 31,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

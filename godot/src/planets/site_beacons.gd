@@ -50,7 +50,7 @@ func on_disc(body_key: String) -> Dictionary:
 		return _spots[body_key]
 	var moon: bool = not g.landing.moon(body_key).is_empty()
 	var out := {}
-	for s in g.landing.sites_on(body_key):
+	for s in _homes_last(g.landing.sites_on(body_key)):
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(s.get("seed", 1)) * 7 + 3
 		var best := Vector2.ZERO
@@ -70,6 +70,11 @@ func on_disc(body_key: String) -> Dictionary:
 		out[str(s.key)] = ashore(best, out.values(), _dry[body_key]) if _dry.has(body_key) else best
 	_spots[body_key] = out
 	return out
+
+## Each site keeps clear of those before it, so a boss's home (haunts.gd) goes
+## after the towns and camps: none of them moves for it.
+static func _homes_last(all: Array) -> Array:
+	return all.filter(func(s): return not s.has("home")) + all.filter(func(s): return s.has("home"))
 
 ## The nearest dry spot to `at` that keeps clear of the sites in `taken`; on
 ## a world of small islands a smaller one, or one closer to a neighbour.
@@ -113,6 +118,7 @@ func look_of(body_key: String) -> ShaderMaterial:
 		return null
 	var m: ShaderMaterial = _hd.material.duplicate()
 	m.set_shader_parameter("tilt", g.planet_view.look_tilt(0.0))
+	m.set_shader_parameter("face_k", SpaceP.FACE_K)
 	m.set_shader_parameter("body", 0.86)
 	return m
 
@@ -187,11 +193,13 @@ func foot(key: String) -> Vector2:
 	var off: Vector2 = on_disc(bk).get(key, Vector2.ZERO)
 	# the ground rolls as the view tilts from play into orbit
 	var up: Vector3 = Basis(Vector3.RIGHT, pv.look_tilt() - pv.look_tilt(0.0)) * out_of(off)
-	off = Vector2(up.x, up.y)
+	off = Vector2(up.x, up.y) / pv.face_k()
 	return pv.centre() + Vector2(off.x, off.y / g.tilt_sy()) * float(pv.radius)
 
-## The view direction (x right, y down, z toward you) of a disc offset.
+## The view direction (x right, y down, z toward you) of a disc offset, on the
+## globe as it is drawn in flight (planet_view.gd FACE_K).
 static func out_of(off: Vector2) -> Vector3:
+	off *= SpaceP.FACE_K
 	return Vector3(off.x, off.y, sqrt(maxf(0.0, 1.0 - off.length_squared())))
 
 func known(s: Dictionary) -> bool:

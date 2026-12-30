@@ -19,9 +19,9 @@ func discover(i: int, pos: Vector2):
 		var bounty := 150.0 * pow(r + 1, 2)
 		g.earn(bounty)
 		if r >= 2:
-			show_banner("NEW DISCOVERY: " + g.db.res(i).name.to_upper(), g.db.rarity_name(i).to_upper() + " mineral  +" + g.fmt(bounty) + " CR", g.db.rarity_color(r), r)
+			show_banner("NEW DISCOVERY: " + g.db.res(i).name.to_upper(), g.db.rarity_name(i).to_upper() + " mineral  +₢" + g.fmt(bounty), g.db.rarity_color(r), r)
 		else:
-			g.notify("New resource catalogued: " + g.db.res(i).name + " (+" + g.fmt(bounty) + " CR)", g.db.rarity_color(r))
+			g.notify("New resource catalogued: " + g.db.res(i).name + " (+₢" + g.fmt(bounty) + ")", g.db.rarity_color(r))
 		var ach := ["", "", "rare", "epic", "legendary", "mythic"]
 		if ach[r] != "":
 			unlock_achievement(ach[r])
@@ -43,7 +43,7 @@ func show_banner(text: String, sub: String, col: Color, r: int):
 
 ## A rare core: credits and a chance at a unique blueprint.
 func rare_core(w: Dictionary, r: Dictionary, vis: bool):
-	g.earn(250.0)
+	g.earn(250.0 * g.pay.found_mult())
 	var luck: float = (1.0 + float(g.ship.st.get("rare", 0.0)) if int(w.planet) == int(g.S.current) else 1.0) * g.galaxy.relic_luck(int(w.planet))
 	if randf() < 0.18 * luck:
 		var t := 13 if randf() < 0.05 * luck else 12
@@ -58,9 +58,86 @@ func rare_core(w: Dictionary, r: Dictionary, vis: bool):
 			g.plans.found_unique(str(u.key))
 			break
 	if vis:
-		g.notify("Rare core recovered: +250 CR", Color("#ffce69"))
+		g.notify("Rare core recovered: +₢250", Color("#ffce69"))
 
 # ---------------------------------------------------------------- mastery
+
+## Every ship keeps its own mastery and earns it from whatever you fly it for.
+## Mining counts ore, rocks and sales (mastery_xp); everything else counts the
+## minutes the work takes (flew), at the pace a full hold of ore comes in, so
+## no career is faster than another. Bigger ships need more and earn more.
+const PACE := 50.0               # xp a minute, before the ship's size
+const KILL_MIN := {"fighter": 0.3, "interceptor": 0.3, "gunship": 0.5, "corvette": 0.6, "frigate": 1.0, "destroyer": 1.2,
+	"cruiser": 2.0, "battleship": 4.0, "carrier": 4.0, "dreadnought": 8.0, "pdturret": 0.4}
+const JOB_MIN := {"haul": 4.0, "convoy": 5.0, "escort": 4.0, "bounty": 5.0, "prize": 5.0, "runner": 4.0, "heist": 5.0,
+	"outlaw": 9.0, "rescue": 3.0, "site": 4.0, "plot": 4.0, "boarding": 3.0}      # bus contracts; on-foot ones count for no ship
+const ROAD_MIN := 2.0            # raiders met on the way (travel_events.gd)
+const BOARD_MIN := Vector2(1.0, 10.0)      # a board mission: its pay in minutes, within this
+const TRADE_MIN := 4.0           # a full hold of goods sold at a profit
+const CHART_MIN := 3.0           # a system charted
+const SIGNAL_MIN := 0.6          # a contact picked up by a scanner ping
+const PLOT_MIN := 0.5            # a mining plot surveyed
+const LANDMARK_MIN := 2.0
+const PASSAGE_MIN := 3.0         # a hidden passage found by flying (not bought)
+const SALVAGE_MIN := 0.7         # a part cut loose from a wreck
+
+func connect_bus():
+	g.bus.ship_destroyed.connect(_on_destroyed)
+	g.bus.contract.connect(_on_contract)
+	g.bus.cargo_sold.connect(_on_sold)
+	g.bus.scanned.connect(_on_scanned)
+	g.bus.landmark_seen.connect(func(_i): flew(LANDMARK_MIN))
+	g.bus.route_discovered.connect(func(i): flew(PASSAGE_MIN if str(i.get("src", "")) == "found" else 0.0))
+
+## Minutes of work done with the ship you fly.
+func flew(minutes: float):
+	if minutes > 0.0 and not g.S.is_empty():
+		mastery_xp(minutes * PACE * size_k())
+
+func _on_destroyed(info: Dictionary):
+	if str(info.get("who", "")) in ["player", "you"]:
+		return
+	var m := float(KILL_MIN.get(str(info.get("cls", "")), 0.3))
+	if str(info.get("by", "")) == "you":
+		flew(m)
+	elif bool(info.get("assist", false)):
+		flew(m * 0.5)
+
+func _on_contract(info: Dictionary):
+	if str(info.get("state", "")) != "done":
+		return
+	if str(info.get("id", "")).begins_with("tev:"):
+		flew(ROAD_MIN)
+		return
+	flew(float(info.get("minutes", JOB_MIN.get(str(info.get("kind", "")), 0.0))) * (1.0 + 0.1 * int(info.get("grade", 0))))
+
+## Freight you bought and sold on: only what you made on it counts, so selling
+## goods back where they came from earns nothing. (Ore is counted by the unit.)
+func _on_sold(info: Dictionary):
+	var gain := float(info.get("profit", 0.0))
+	if gain > 0.0:
+		flew(minf(gain / g.pay.rate(g.pay.flying_rank()), TRADE_MIN * float(info.get("amount", 0)) / maxf(1.0, float(g.ship.st.get("cap", 40)))))
+
+func _on_scanned(info: Dictionary):
+	if str(info.get("by", "")) != "you":
+		return
+	if info.has("charted"):
+		flew(CHART_MIN)
+	elif info.has("plot"):
+		flew(PLOT_MIN)
+	else:
+		flew(SIGNAL_MIN * int(info.get("signals", 0)))
+
+## A mission off the board (economy.complete).
+func board_job(credits: float):
+	flew(clampf(credits / g.pay.rate(g.pay.flying_rank()), BOARD_MIN.x, BOARD_MIN.y))
+
+## The paths this ship can take: the ones its yard built it for (`paths` in
+## tools/content.py), plus one you chose before ships had their own lists.
+func paths() -> Array:
+	var m := mastery()
+	var own: Array = g.db.hull(int(g.S.hull_id)).get("paths", [])
+	return g.db.data.MASTERY.filter(func(p): return p.key in own or p.key in [str(m.spec), str(m.get("kept", ""))])
 
 func mastery() -> Dictionary:
 	var key := str(int(g.S.hull_id))
@@ -68,12 +145,14 @@ func mastery() -> Dictionary:
 		g.S.mastery[key] = {"xp": 0.0, "spec": ""}
 	return g.S.mastery[key]
 
+func size_k() -> float:
+	return 0.6 + 0.4 * int(g.db.hull(int(g.S.hull_id)).tier)
+
 func thresholds() -> Array:
-	var t := int(g.db.hull(int(g.S.hull_id)).tier)
 	var base := [150.0, 600.0, 1800.0, 4500.0, 10000.0]
 	var out: Array = []
 	for b in base:
-		out.append(b * (0.6 + 0.4 * t))
+		out.append(b * size_k())
 	return out
 
 func mastery_level() -> int:
@@ -98,7 +177,9 @@ func mastery_xp(n: float):
 
 func choose_spec(key: String):
 	var m := mastery()
-	if mastery_level() >= 1:
+	if mastery_level() >= 1 and paths().any(func(p): return p.key == key):
+		if str(m.spec) != "" and not str(m.spec) in g.db.hull(int(g.S.hull_id)).get("paths", []):
+			m.kept = str(m.spec)      # an older choice stays on the list
 		m.spec = key
 		g.ship.compute()
 
@@ -171,7 +252,7 @@ func check_planets():
 			continue
 		# belts grow back slowly, so a ring counts as cleared once only the
 		# last few percent remain rather than at the very last pebble
-		if w.done or w.get("no_belt", false) or float(g.rocks.remaining(w)) > float(w.get("initial", 0)) * CLEARED_LEFT:
+		if w.done or w.get("no_belt", false) or g.rocks.more_than(w, float(w.get("initial", 0)) * CLEARED_LEFT):
 			continue
 		if i == int(g.S.current) and g.total(g.S.cargo) > 0:
 			continue

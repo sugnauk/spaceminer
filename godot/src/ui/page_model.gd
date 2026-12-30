@@ -33,7 +33,7 @@ const TABLES := {
 	"plan": {"": "vx_struct_factory", "refining": "vx_refinery", "steel": "vx_rn_ingots", "electronics": "vx_find_chip", "advanced_mfg": "vx_struct_factory", "quantum_fab": "vx_find_core", "xeno": "vx_sf_relic",
 		"thermal_lance": "vx_sh_part_laser", "he3": "vx_sh_part_reactor", "zero_point": "vx_sh_part_reactor", "dark_drive": "vx_sh_part_engine", "singularity": "vx_sf_relic_core",
 		"capacitors": "vx_sh_part_fleetPower", "thermal_reg": "vx_sh_part_cooling", "fracture": "vx_sh_part_cutter", "swarm_coord": "vx_sh_part_droneTech", "logistics1": "vx_int_loader_bot",
-		"carrier": "vx_unit_carrier", "bulk": "vx_sh_part_cargo", "graviton": "vx_sh_part_tractor", "seed_swarm": "vx_sh_part_droneTech", "resonance": "vx_sh_part_range", "chrono": "vx_sf_case_spawnglass"},
+		"carrier": "vx_unit_carrier", "bulk": "vx_sh_part_cargo", "graviton": "vx_sh_part_tractor", "seed_swarm": "vx_sh_part_droneTech", "resonance": "vx_sh_part_range", "chrono": "vx_boost_spawnglass"},
 	# your own stations, by speciality
 	"colony": {"": "vx_station", "mining": "vx_lm_rockhold", "manufacturing": "vx_lm_forge", "commercial": "vx_lm_bazaar", "research": "vx_lm_megadish", "fortress": "vx_lm_bastion",
 		"logistics": "vx_lm_logihub", "balanced": "vx_lm_habring", "freeport": "vx_station"},
@@ -42,23 +42,23 @@ const TABLES := {
 		"lab": "vx_hs_lab", "solar": "vx_rf_solar", "geo": "vx_hs_geo", "hab": "vx_dec_hab", "lifesup": "vx_hs_lifesup", "garage": "vx_hs_garage", "turret": "vx_hs_turret", "uplink": "vx_hs_uplink"},
 	# rooms of your base (careers/home.gd)
 	"room": {"": "vx_int_crates", "core": "vx_at_holo_table", "corridor": "vx_int_bulkhead", "hangar": "vx_int_service_bay", "ore": "vx_refinery_drum", "storage": "vx_int_rack", "armoury": "vx_sh_gunrack",
-		"workshop": "vx_at_workbench", "paint": "vx_at_paint_rack", "cargo": "vx_int_loader_bot", "obs": "vx_at_telescope", "trophy": "vx_decor_trophy", "museum": "vx_mu_bone_skull", "ops": "vx_int_mission_board",
+		"workshop": "vx_at_workbench", "paint": "vx_at_paint_rack", "cargo": "vx_int_loader_bot", "obs": "vx_at_telescope", "trophy": "vx_decor_trophy", "museum": "vx_gb_trophy_kraken", "ops": "vx_int_mission_board",
 		"range": "vx_int_cover_barricade", "hire": "vx_int_crew_seat", "hydro": "vx_decor_hydro", "quarters": "vx_at_bed", "common": "vx_at_hearth", "reactor": "vx_dw_reactor", "lifesup": "vx_hs_lifesup",
 		"galley": "vx_int_galley", "medbay": "vx_int_med_bed", "lounge": "vx_at_sofa_n", "power": "vx_struct_power"},
 	# organisations, by kind
 	"org": {"": "vx_find_tags", "customs": "vx_police_exciseman", "authority": "vx_police_magistrate", "corporation": "vx_unit_crusher", "institute": "vx_struct_lab", "guild": "vx_unit_freighter",
 		"settlement": "vx_st_home_0", "charter": "vx_station", "toll_line": "vx_sf_buoy",
-		"prospectors": "vx_unit_excavator", "wreckwrights": "vx_ship_limpet", "frontier": "vx_st_home_1", "cinder_hand": "vx_sf_case_burnrush", "shears": "vx_pirate_grapnel", "evening_set": "vx_ld_piano", "syndicate": "vx_int_black_2x2"},
-	# foreign technology
-	"tech": {"": "vx_find_parts", "vharr_lance": "vx_vharr_shrike", "vharr_regen": "vx_vharr_mantle", "vharr_spawn": "vx_vharr_outpost", "vharr_swarm": "vx_vharr_sliver", "rust_scrap": "vx_junk_plate_b",
-		"rust_salvage": "vx_sh_part_tractor", "rust_jury": "vx_sh_sgun_cannon", "rust_mercs": "vx_rust_raider", "concord_shield": "vx_war_pylon_concord", "concord_focus": "vx_sh_sgun_laser",
-		"concord_harmonic": "vx_sh_part_range", "concord_relic": "vx_sf_relic_spire"},
+		"prospectors": "vx_unit_excavator", "wreckwrights": "vx_ship_limpet", "frontier": "vx_st_home_1", "cinder_hand": "vx_boost_burnrush", "shears": "vx_pirate_grapnel", "evening_set": "vx_ld_piano", "syndicate": "vx_int_black_2x2"},
+	# foreign ship parts
+	"tech": {"": "vx_find_parts", "vharr_lance": "vx_sh_sgun_laser", "vharr_regen": "vx_sh_part_refine", "concord_shield": "vx_sh_part_reactor", "concord_focus": "vx_sh_part_range",
+		"rust_jury": "vx_sh_sgun_cannon", "rust_salvage": "vx_sh_part_tractor"},
 	# achievements, by category
 	"feat": {"": "vx_decor_trophy", "Combat": ["vx_war_fighter", "vx_vharr_fighter", "vx_pirate_grapnel"], "Bounties & law": ["vx_police_outrider", "vx_find_tags", "vx_police_bailiff"],
 		"Mining": ["vx_unit_excavator", "vx_sf_deposit", "vx_unit_crusher", "vx_sf_vein"], "Trade & hauling": ["vx_unit_hauler", "vx_int_crate_2x2", "vx_find_cr", "vx_unit_freighter"],
 		"Salvage & exploration": ["vx_junk_sat_eye", "vx_ship_limpet", "vx_junk_sat_probe", "vx_dw_recorder"], "Underworld": ["vx_int_black_2x2", "vx_find_codes", "vx_rf_safe"],
 		"Crew & rescue": ["vx_sf_pod_on", "vx_bot_tink", "vx_find_meds"], "Crafting & home": ["vx_at_workbench", "vx_decor_ship_model", "vx_at_kitchen", "vx_at_hearth"],
-		"Reputation": ["vx_find_tags", "vx_decor_trophy"], "Travel": ["vx_gate_ring", "vx_sf_buoy", "vx_station"], "Ships": ["vx_ship_tern", "vx_ship_worldbreaker", "vx_ship_nocturne"]},
+		"Reputation": ["vx_find_tags", "vx_decor_trophy"],
+		"Bosses & giants": ["vx_mu_bone_skull", "vx_dp_worm_head"], "Games & nights out": ["vx_ar_swarm", "vx_cup_orbit"], "Travel": ["vx_gate_ring", "vx_sf_buoy", "vx_station"], "Ships": ["vx_ship_tern", "vx_ship_worldbreaker", "vx_ship_nocturne"]},
 	# your record, by the system that keeps it (ui_career.gd RECORDS)
 	"record": {"": "vx_find_tags", "base": "vx_base_yard", "home": "vx_at_hearth", "plots": "vx_unit_excavator", "salvage": "vx_ship_limpet", "explore": "vx_junk_sat_probe",
 		"merc": "vx_war_gunship", "outlaws": "vx_pirate_grapnel", "gevents": "vx_war_battleship", "wranks": "vx_find_tags", "finale": "vx_vharr_capital", "roles": "vx_sf_pod_on",

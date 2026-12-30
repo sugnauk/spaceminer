@@ -45,12 +45,14 @@ extends Node2D
 ##
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu.
 
+const Skid := preload("res://src/onfoot/skid.gd")
 const Gangway := preload("res://src/art/gangway.gd")
 const KithShips := preload("res://src/factions/kith_ships.gd")
 const CrewLife := preload("res://src/stations/crew_life.gd")
 const CrewUI := preload("res://src/ui/crew_ui.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Voxel := preload("res://src/art/voxel.gd")
+const RoomMoves := preload("res://src/stations/room_moves.gd")
 const Life := preload("res://src/art/room_life.gd")
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
@@ -99,6 +101,7 @@ var size := "S_pad"
 var spec: Dictionary = {}
 var W := 46                     # deck width (tiles)
 var H := 35                     # deck depth (tiles)
+var games = null                # the old machine out there, in two of the styles (arcade/spots.gd)
 var south = null                # the open area past the walkway, an own one per style (deck_south.gd)
 var BAYS := 4
 var BAY_D := 26                 # bays run rows 0..BAY_D-1; walkway below
@@ -127,7 +130,10 @@ var stars: Node2D
 var hud
 var t := 0.0
 var zoom := 3.6
+var gaze = null                 # what the camera looks at in your place, in a drone race (a Vector2; arcade/race_table.gd)
+var gaze_see := 0.0             # and how much of the deck it sees then, top to bottom
 var zoom_now := 1.4             # eases from the wide landing view to zoom
+var skid = Skid.new(self)          # the slide (skid.gd)
 var player := {"p": Vector2.ZERO, "face": -PI * 0.5, "walk": 0.0, "moving": false, "seated": false}
 var cam := Vector2.ZERO
 var solids: Array = []
@@ -137,6 +143,7 @@ var lamps: Array = []
 var lmap                        # InteriorLight.Map of the deck (relight())
 var cabin                       # the same with your ship's own lights over its deck
 var npcs: Array = []
+var moves := RoomMoves.new()     # machines and furniture that move
 var staff = null                # attendants, cleaners and guards (hangar_staff.gd)
 var traffic: Array = []         # one per other bay: {bay, model, state, k, wait}
 var bay := 1                    # your bay
@@ -1003,6 +1010,7 @@ func _process(dt: float):
 			g.audio.play("tick", Vector2.ZERO)
 			if ops != null:
 				ops.arrived()               # the fuel cart and a hand come out
+	moves.step_all(dt, player.p, npcs.filter(func(n): return float(n.get("wait", 0.0)) > 0.0).map(func(n): return n.p), g.settings.get("motion", false), g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	step_doors(dt)
 	if launch >= 0.0 and fly == null:
 		var was := launch
@@ -1076,10 +1084,13 @@ func _process(dt: float):
 		zt *= FootZoom.level       # the player's on-foot zoom (src/onfoot/foot_zoom.gd)
 		if inside:
 			zt *= FootZoom.SHIP_ZOOM
+	if gaze != null:
+		focus = gaze
+		zt = vs.y / (gaze_see * sy)
 	zoom_now = lerpf(zoom_now, zt, minf(1.0, dt * 2.5)) if dt > 0.0 else zt
 	if absf(zoom_now - zt) < 0.01:
 		zoom_now = zt
-	cam = cam.lerp(focus, minf(1.0, dt * 4.0)) if dt > 0.0 else focus
+	cam = cam.lerp(focus, minf(1.0, dt * (4.0 if gaze == null else 6.0))) if dt > 0.0 else focus
 	var hw := vs.x * 0.5 / zoom_now
 	var hh := vs.y * 0.5 / (zoom_now * sy)
 	cam.x = clampf(cam.x, minf(hw - 30.0, W * T * 0.5), maxf(W * T - hw + 30.0, W * T * 0.5))
@@ -1088,7 +1099,7 @@ func _process(dt: float):
 		top = -INF
 	cam.y = clampf(cam.y, top, maxf(end_y() - hh + (95.0 if depth != null else 40.0), top))
 	world.scale = Vector2(zoom_now, zoom_now * sy)
-	world.position = (vs * 0.5 - cam * world.scale).round()
+	world.position = (vs * 0.5 - cam * world.scale + skid.motion.jolt(g)).round()
 	if fly != null and fly.shake > 0.0:
 		world.position += Vector2(sin(t * 53.0), cos(t * 47.0)) * 4.0 * fly.shake
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
@@ -1156,7 +1167,7 @@ func lift_dests() -> Array:
 	return out
 
 func room_is_plain() -> bool:
-	return bool(opts.get("home", false)) or opts.has("mother") or opts.has("lair") or opts.has("fermata")
+	return bool(opts.get("home", false)) or opts.has("mother") or opts.has("lair") or opts.has("fermata") or opts.has("casino")
 
 func lift_here() -> String:
 	return "HANGAR"
@@ -1221,7 +1232,7 @@ func in_ship() -> bool:
 
 func walk(dt: float):
 	# v0.57 eased steps: the input ramps up and down over a beat (Gait)
-	var dir: Vector2 = Gait.ease_move(player, g.controls.move_vector() if g != null else Vector2.ZERO, dt)
+	var dir: Vector2 = skid.lead(Gait.ease_move(player, g.controls.move_vector() if g != null else Vector2.ZERO, dt), dt)
 	player.moving = dir.length() > 0.02
 	if not player.moving:
 		return
@@ -1322,6 +1333,8 @@ func update_near():
 				near = repair.near_door(player.p)
 		if near == null and not player.seated and decor_ui != null:
 			near = g.broadside.near(decor_ui, player.p)
+			if near == null:
+				near = g.arcade.near(decor_ui, player.p)
 	elif player.p.distance_to(board_p()) < 30.0:
 		near = {"kind": "board", "p": board_p()}
 	for l in lifts:
@@ -1329,8 +1342,12 @@ func update_near():
 			near = {"kind": "lift", "p": l.front(), "lift": l}
 	if ops != null and ops.term_p != Vector2.INF and player.p.distance_to(ops.term_p + Vector2(0, 10)) < 24.0:
 		near = {"kind": "terminal", "p": ops.term_p}
-	if near == null and not player.seated and mates != null:
-		near = mates.near(player.p)
+	if (near == null or str(near.kind) == "cards") and not player.seated and mates != null:
+		var m = mates.near(player.p)
+		near = m if near == null or m != null and m.has("who") else near
+	if near == null and games != null and not player.seated and not games.near(player.p).is_empty():
+		var m: Dictionary = games.near(player.p)
+		near = {"kind": "play", "p": m.p, "game": m.kind, "place": games.place, "spot": m, "label": games.ask(m)}
 	if not player.seated and g != null and g.get("dropped") != null:
 		var fl: Dictionary = g.dropped.in_reach()
 		if not fl.is_empty():
@@ -1348,6 +1365,8 @@ func _unhandled_input(e: InputEvent):
 		return
 	if g.controls.hit(e, "interact"):
 		interact()
+		get_viewport().set_input_as_handled()
+	elif not player.seated and not (repair != null and repair.busy()) and skid.key(e):
 		get_viewport().set_input_as_handled()
 	elif not player.seated and g.controls.by_id.has("drop") and g.controls.hit(e, "drop"):
 		g.dropped.drop_drawn()
@@ -1406,7 +1425,13 @@ func interact():
 			else:
 				open_inventory(InvWin.focus_for(str(near.get("what", ""))))
 		"cards":
-			modal = CardTable.Board.new(g, self)
+			modal = CardTable.Board.new(g, self, near.who[0], near.who) if near.has("who") else CardTable.Board.new(g, self)
+			add_child(modal)
+			modal.closed.connect(func(): modal = null)
+		"play" when near.has("spot"):     # out on the deck: a machine, or a drone course
+			games.open(self, near.spot)
+		"play":
+			modal = g.arcade.screen(str(near.game), str(near.place)) if near.has("place") else g.arcade.at_home(str(near.game))
 			add_child(modal)
 			modal.closed.connect(func(): modal = null)
 		"terminal":
@@ -1829,10 +1854,10 @@ func fit_scale(m: String) -> float:
 
 ## A hull model's footprint in voxels: [length, beam].
 func hull_dims(m: String) -> Vector2:
-	var s = vox.sprite(m) if vox != null else null
-	if s == null:
+	if vox == null or not vox.has_sprite(m):
 		return Vector2(72, 40)
-	return Voxel.dims(s)
+	var n: String = Voxel.stands.get(m, m)
+	return Voxel.dims_of(n) if Voxel.has_file(n) else Voxel.dims(vox.sprite(m))
 
 ## The hulls on the deck, for their shadows: [centre, half size, height].
 func hull_shades() -> Array:
@@ -2000,7 +2025,11 @@ func draw_room(v):
 			l.light(v)
 	for pr in props:
 		if visible_at(pr[1], 120.0, pr[4]):
-			v.put(pr[0], pr[1], pr[2], float(pr[6]) if pr.size() > 6 else 1.0, tint(pr[3]), pr[4], pr[5])
+			var sc := float(pr[6]) if pr.size() > 6 else 1.0
+			v.put(moves.skin_at(pr[0], pr[1], pr[2], sc, tint(pr[3]), pr[4], pr[5]), pr[1], pr[2], sc, tint(pr[3]), pr[4], pr[5])
+	moves.draw_seen(v)
+	if games != null:
+		games.draw(v, view_rect, floor_z, t)
 	if g != null and g.get("dropped") != null:
 		var hl = near.get("it") if near is Dictionary else null
 		for a in floor_areas():
@@ -2080,7 +2109,7 @@ func draw_room(v):
 			order = player.p.y - 1.0
 			pz += 3.0
 		if g != null and g.get("personal") != null:
-			g.personal.draw(v, player.p, player.face, pz, order, pm.trim_prefix("vx_chr_player_"))
+			skid.draw(v, pz, order, pm.trim_prefix("vx_chr_player_"))
 		else:
 			v.put(pm, player.p, player.face, 1.0, Color(0, 0, 0, 1), pz, order)
 	var ls := lamps.duplicate()
@@ -2216,7 +2245,7 @@ class Hud extends Control:
 		elif room.player.seated:
 			msg = g.controls.fill("{interact} Leave pilot seat   Hold {launch} Launch")
 		elif room.near is Dictionary:
-			msg = str(room.near.label) if str(room.near.kind) in ["repair", "floor", "bulkhead"] else "{interact} " + str(room.near.label) if str(room.near.kind) == "mate" else {"seat": "{interact} Take the pilot seat", "bench": "{interact} Crafting bench", "cargo": "{interact} Cargo hold and crates", "storage": "{interact} Ship storage",
+			msg = str(room.near.label) if str(room.near.kind) in ["repair", "floor", "bulkhead"] else "{interact} " + str(room.near.label) if str(room.near.kind) in ["mate", "play"] or room.near.has("who") else {"seat": "{interact} Take the pilot seat", "bench": "{interact} Crafting bench", "cargo": "{interact} Cargo hold and crates", "storage": "{interact} Ship storage",
 				"lift": "{interact} Lift into your base" if room.home else "{interact} Lift to the concourse", "board": "{interact} Board and launch",
 				"bunk": "{interact} Rest in the bunk", "med_bed": "{interact} Med bay: heal up", "flight_deck": "{interact} Flight deck: launch and stow ships",
 				"cards": "{interact} " + CardTable.PROMPT, "terminal": "{interact} Bay services: repair, rearm, refuel"}.get(str(room.near.kind), "")

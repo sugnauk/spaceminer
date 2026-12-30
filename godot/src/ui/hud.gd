@@ -470,13 +470,8 @@ func _build_cards():
 	ui.prison_lbl = pc.body
 	var rest_b: Button = pc.add_button("Rest in cell", func(): g.law.set_rest(not bool(g.law.st().prison.get("rest", false))), false,
 		"Sit out your time: the sentence runs %d times faster, but you earn no merits." % int(g.law.REST_SPEED))
-	var kit_b: Button = pc.add_button("Trade %d merits for a charge" % g.law.KIT_MERITS, func(): g.law.trade_kit(), false,
-		"Another inmate sells you a cutting charge. The merits stop counting toward your release.")
-	ui.prison_btn = pc.add_button("Break out", func(): g.law.try_escape(); close_prison(), true,
-		"Blow the yard fence with your cutting charge and fly for the marked exit before the guards stop you. Caught: a longer sentence.")
 	pc.add_button("Close", func(): close_prison(), false, "Fold this card away (the comms key brings it back)")
 	pc.set_meta("rest", rest_b)
-	pc.set_meta("kit", kit_b)
 	_centre(pc, 40.0)
 	ui.root.add_child(pc)
 	pc.hide()
@@ -552,12 +547,12 @@ func update_alerts():
 		list.append([ui.C_CYAN, "CREW  •  " + cl])
 	var r: Dictionary = w.get("raid", {})
 	if r.get("warned", false) and r.has("fac"):
-		list.append([ui.C_BAD, "RAID INBOUND  •  %s in %ds\nRally your warships in Fleet (Wristlink %s)" % [g.factions.def(str(r.fac)).name, int(maxf(0.0, float(r.t))), g.controls.prompt("wristlink")]])
+		list.append([ui.C_BAD, "RAID INBOUND  •  %s in %ds\nYour ships can stand guard: Fleet (Wristlink %s)" % [g.factions.def(str(r.fac)).name, int(maxf(0.0, float(r.t))), g.controls.prompt("wristlink")]])
 	var eg = g.get("endgame")
 	if eg != null:
 		var a: Dictionary = eg.state().arc
-		if not a.is_empty() and not a.get("done", false) and int(a.get("wi", -1)) >= 0:
-			list.append([ui.C_BAD, "VHARR OFFENSIVE  •  %s, wave %d%s" % [g.db.planets[int(a.wi)].name, int(a.wave) + 1, " attacking" if a.get("live", false) else " in %ds" % int(maxf(0.0, float(a.t)))]])
+		if not a.is_empty() and int(a.get("wi", -1)) >= 0:
+			list.append([ui.C_BAD, "%s INVASION  •  %s, wave %d%s" % [eg.title(str(a.foe)).to_upper(), g.db.planets[int(a.wi)].name, int(a.wave) + 1, " attacking" if a.get("live", false) else " in %ds" % int(maxf(0.0, float(a.t)))]])
 	# region hazard (region_fx.gd): warning and countdown, then a while after
 	var rl: String = g.rfx.alert_line() if g.get("rfx") != null and not g.combat.flag_down() else ""
 	if rl != "":
@@ -574,7 +569,7 @@ func update_alerts():
 	elif not g.fuel.sells(g.db.system_of(int(S.current))):
 		list.append([Style.WARN, "NO FUEL SOLD HERE  •  %d drive fuel left" % int(g.universe.drive())])
 	if float(S.credits) < 0.0:
-		list.append([ui.C_BAD, "IN DEBT  •  %s CR\nMining and sales pay it off" % g.fmt(-float(S.credits))])
+		list.append([ui.C_BAD, "IN DEBT  •  ₢%s\nMining and sales pay it off" % g.fmt(-float(S.credits))])
 	for i in range(ui.alert_cards.size()):
 		var c: Array = ui.alert_cards[i]
 		if i < list.size():
@@ -708,10 +703,10 @@ func refresh_hud():
 	var cr := float(S.credits)
 	ui.shown_credits = lerpf(ui.shown_credits, cr, 0.6) if absf(cr - ui.shown_credits) > 1.0 else cr
 	if float(S.credits) < 0.0:
-		_put(ui.hud_left, "DEBT " + g.fmt(-ui.shown_credits) + " CR")
+		_put(ui.hud_left, "DEBT ₢" + g.fmt(-ui.shown_credits))
 		ui.font_col(ui.hud_left, ui.C_BAD)
 	else:
-		_put(ui.hud_left, g.fmt(ui.shown_credits) + " CR")
+		_put(ui.hud_left, "₢" + g.fmt(ui.shown_credits))
 		ui.font_col(ui.hud_left, ui.C_GOLD)
 	_put(ui.hud_sub, str(g.plans.owned_count()) + " plans")
 	var st: Dictionary = g.ship.st
@@ -814,7 +809,7 @@ func refresh_hud():
 	if claim:
 		_put(ui.claim_lbl, "Your cargo is lost. You are at %s.\nYour next ship is prepped in %d s." % [str(g.db.planets[int(S.current)].name), int(float(S.get("relaunch", 0.0)))])
 		ui.claim_lbl.show()
-		ui.claim_btn.text = "Expedite claim: %s CR" % g.fmt(pl.expedite_fee())
+		ui.claim_btn.text = "Expedite claim: ₢%s" % g.fmt(pl.expedite_fee())
 	var fu: float = g.fuel.frac()
 	var low: bool = float(S.fuel) < g.ship.fuel_to_home() and g.fuel.pump_dist() > g.fuel.DOCK_R * 3.0
 	var ftxt := str(int(S.fuel))
@@ -845,7 +840,7 @@ func refresh_hud():
 	ui.strand_box.visible = str_on and not title_up
 	if str_on:
 		var fee: int = g.fuel.rescue_fee()
-		ui.strand_btn.text = "Call rescue tug: " + str(fee) + " CR" + (" (on credit)" if float(S.credits) < fee else "") + ("" if g.touch else "  " + g.controls.prompt("return"))
+		ui.strand_btn.text = "Call rescue tug: ₢" + str(fee) + (" (on credit)" if float(S.credits) < fee else "") + ("" if g.touch else "  " + g.controls.prompt("return"))
 	var dr_on: bool = not str_on and g.fuel.drive_stranded()
 	drive_box.visible = dr_on and not title_up
 	if dr_on:
@@ -853,7 +848,7 @@ func refresh_hud():
 		drive_burn.visible = hv > 0.0
 		drive_burn.text = "Burn hold fuel: +%d" % int(minf(hv, g.universe.DRIVE_TANK - g.universe.drive()))
 		var cf: int = g.fuel.courier_fee()
-		drive_call.text = "Call fuel courier: %d CR" % cf + (" (on credit)" if float(S.credits) < cf else "")
+		drive_call.text = "Call fuel courier: ₢%d" % cf + (" (on credit)" if float(S.credits) < cf else "")
 	var wi := int(S.current)
 	var p: Dictionary = g.db.planets[wi]
 	var env: Dictionary = p.env
@@ -1013,6 +1008,7 @@ func context_prompts() -> Array:
 			out.append([key("missile"), "Missile" + ("" if pl.locked() else " (locking)"), func(): g.do_action("missile")])
 		if int(s.flares) > 0 and pl.m_tgt.has(-1):
 			out.append([key("flares"), "Flares: missile inbound", func(): g.do_action("flares")])
+		out.append([key("ship_roll"), "Roll: shots miss you" if float(g.sroll.row().hurt) <= 0.0 else "Roll: take less damage", func(): g.do_action("ship_roll")])
 		if float(g.ship.st.get("boost", 1.0)) > 1.0:
 			out.append([key("boost"), "Boost (hold)", null])
 	else:
@@ -1041,7 +1037,7 @@ func context_prompts() -> Array:
 # --------------------------------------------------------------- comms
 
 ## What the comms key (Enter / pad B) opens when no travel event is asking:
-## "fence" at an Outer Rim black market, "prison" in Gravelock, else "".
+## "fence" at an Outer Rim black market, "prison" while you serve time, else "".
 func comms_target() -> String:
 	if g.law.in_prison():
 		return "prison"
@@ -1066,23 +1062,22 @@ func _fill_prison():
 	var pr: Dictionary = g.law.st().prison
 	var lw = g.law
 	var rest_b: Button = ui.prison_box.get_meta("rest")
-	var kit_b: Button = ui.prison_box.get_meta("kit")
 	var t := ""
+	ui.prison_box.set_text(str(lw.house().custody).to_upper(), str(lw.house().title).to_upper(), "")
 	if lw.breaking():
 		t = "BREAKOUT! Reach the marked exit: %d s left, %d m to go.\nGet shot down or run out of time and the sentence grows by half." % [int(pr.brk.t), int((S.player as Vector2).distance_to(pr.brk.to))]
+	elif lw.held():
+		t = "%s.\nTimes caught so far: %d" % [str(lw.house().work), int(pr.get("tries", 0))]
 	elif pr.get("rest", false):
 		t = "%d:%02d left. Resting in your cell: time runs %d times faster.\nMerits so far: %d" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, int(lw.REST_SPEED), int(pr.get("merits", 0))]
 	else:
-		t = "%d:%02d left. You serve on foot in the cell block: drill the tunnels, every ore is a merit (-%ds).\nMerits so far: %d%s" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, int(lw.MERIT_SECONDS), int(pr.get("merits", 0)), "  ·  you have a cutting charge" if pr.get("kit", false) else ""]
+		t = "%d:%02d left. %s.\nMerits so far: %d, %d s each" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, str(lw.house().work), int(pr.get("merits", 0)), int(lw.MERIT_SECONDS)]
 	_put(ui.prison_lbl, t)
 	ui.prison_lbl.show()
-	ui.prison_btn.visible = pr.get("kit", false) and not lw.breaking()
-	rest_b.visible = not lw.breaking()
-	var rt: String = "Back to the yard work" if pr.get("rest", false) else "Rest in cell"
+	rest_b.visible = not lw.breaking() and not lw.held()
+	var rt: String = "Back to work" if pr.get("rest", false) else "Rest in cell"
 	if rest_b.text != rt:
 		rest_b.text = rt
-	kit_b.visible = not lw.breaking() and not pr.get("kit", false)
-	kit_b.disabled = lw.kit_lock() != ""
 
 ## The black market comms panel (in ui.modal, so a pad can drive it and
 ## Esc / B closes it): fence contraband, fit a shielded compartment.
@@ -1098,13 +1093,13 @@ func open_fence():
 	card.set_text("OUTER RIM  ·  BLACK MARKET", "THE FENCE", "No names, no receipts. Contraband sells here at the fence's price; a shielded compartment hides more of it from scans.")
 	var lv_ := int(cb_.st().compartment) + 1
 	if cb_.total() > 0:
-		card.add_button("Fence %d units: %s CR" % [cb_.total(), g.fmt(cb_.sale_value())], func():
+		card.add_button("Fence %d units: ₢%s" % [cb_.total(), g.fmt(cb_.sale_value())], func():
 			cb_.sell_all()
 			open_fence(), true)
 	else:
 		card.body.text += "\n\nYou carry no contraband."
 	if lv_ < cb_.COMPARTMENT.size():
-		card.add_button("Fit shielded compartment (%d units): %s CR" % [cb_.COMPARTMENT[lv_], g.fmt(cb_.COMPARTMENT_PRICE[lv_])], func():
+		card.add_button("Fit shielded compartment (%d units): ₢%s" % [cb_.COMPARTMENT[lv_], g.fmt(cb_.COMPARTMENT_PRICE[lv_])], func():
 			cb_.buy_compartment()
 			open_fence())
 	card.add_button("Leave  " + g.controls.prompt("menu"), func(): ui.modal.hide())
@@ -1385,7 +1380,7 @@ func diagnose(wi: int) -> String:
 	var out = "LOGISTICS — " + g.db.planets[wi].name.to_upper() + "\n"
 	out += "Ore released " + str(snappedf(float(f.r_mined), 0.1)) + "/s • delivered " + str(snappedf(float(f.r_delivered), 0.1)) + "/s • batches " + str(snappedf(float(f.r_processed) * 60.0, 0.1)) + "/min\n"
 	out += "Miners " + str(miners) + " (" + str(idle_m) + " idle) • carriers " + str(haulers) + " (" + str(full_h) + " full) • loose ore " + str(loose) + "\n"
-	out += "Storage " + str(g.industry.stock_total()) + "/" + str(g.industry.storage_cap()) + " • power " + str(int(g.industry.power(wi).x)) + "/" + str(int(g.industry.power(wi).y)) + "\n"
+	out += "Storage " + str(g.industry.stock_total()) + "/" + str(g.industry.storage_cap()) + "\n"
 	var diag := ""
 	if w.rocks.is_empty() and loose == 0:
 		diag = "Belt exhausted."
@@ -1397,8 +1392,6 @@ func diagnose(wi: int) -> String:
 		diag = "BOTTLENECK: PROCESSING INPUTS. Plants are starved; set policies to keep inputs."
 	elif g.industry.stock_total() >= g.industry.storage_cap() * 0.95:
 		diag = "BOTTLENECK: STORAGE. Build storage depots or sell stock."
-	elif g.industry.power(wi).x < g.industry.power(wi).y:
-		diag = "BOTTLENECK: POWER. Build a power station."
 	else:
 		diag = "Operation balanced."
 	return out + diag

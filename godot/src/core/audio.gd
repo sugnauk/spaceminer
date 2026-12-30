@@ -17,6 +17,7 @@ extends Node
 ## Everything here is safe headless: the dummy audio driver plays nothing,
 ## and the mixing state is plain numbers the tests can read.
 
+var dice := RandomNumberGenerator.new()      # its own: which sounds play hangs on the real clock, and that mustn't move the game's dice
 var g
 var streams := {}
 var pool2d: Array = []
@@ -76,6 +77,10 @@ var ship                       # ShipSound
 # assets/sfx/real, how many takes (0: one file, no number), dB on top of what the
 # caller asks]. Takes play in turn, so a burst never stutters on one sample.
 const REAL := {
+	# the old machines (tools/sound_arcade.py)
+	"ar_coin": ["ar_coin", 0, -9.0], "ar_shot": ["ar_shot", 0, -15.0], "ar_pop": ["ar_pop", 0, -12.0], "ar_big": ["ar_big", 0, -9.0], "ar_chip": ["ar_chip", 0, -20.0], "ar_hit": ["ar_hit", 0, -8.0], "ar_dive": ["ar_dive", 0, -17.0], "ar_mother": ["ar_mother", 0, -16.0], "ar_step0": ["ar_step0", 0, -11.0], "ar_step1": ["ar_step1", 0, -11.0], "ar_step2": ["ar_step2", 0, -11.0], "ar_step3": ["ar_step3", 0, -11.0], "ar_wave": ["ar_wave", 0, -11.0], "ar_over": ["ar_over", 0, -9.0], "ar_crack": ["ar_crack", 0, -10.0], "ar_pick": ["ar_pick", 0, -12.0], "ar_unload": ["ar_unload", 0, -10.0], "ar_bat": ["ar_bat", 0, -13.0], "ar_plate": ["ar_plate", 0, -13.0], "ar_clank": ["ar_clank", 0, -15.0], "pl_cue": ["pl_cue", 0, -8.0], "pl_ball": ["pl_ball", 0, -7.0], "pl_rail": ["pl_rail", 0, -8.0], "pl_pot": ["pl_pot", 0, -6.0], "dt_hit": ["dt_hit", 0, -5.0], "dt_off": ["dt_off", 0, -9.0], "dt_fly": ["dt_fly", 0, -17.0], "sg_shot": ["sg_shot", 0, -7.0], "sg_tin": ["sg_tin", 0, -8.0], "sg_can": ["sg_can", 0, -8.0], "sg_load": ["sg_load", 0, -10.0],
+	"rd_gate": ["rd_gate", 0, -13.0], "rd_clean": ["rd_clean", 0, -9.0], "rd_ring": ["rd_ring", 0, -8.0], "rd_miss": ["rd_miss", 0, -9.0], "rd_count": ["rd_count", 0, -7.0], "rd_go": ["rd_go", 0, -6.0], "rd_bump": ["rd_bump", 0, -7.0], "rd_boost": ["rd_boost", 0, -9.0],
+	"ar_best": ["ar_best", 0, -8.0],
 	"sw_laser": ["ship_laser", 3, -2.0], "sw_laser_heavy": ["ship_laser_heavy", 3, -2.0], "sw_enemy": ["ship_enemy", 3, 0.0],
 	"sw_cannon": ["ship_cannon", 3, -2.0], "sw_capital": ["ship_cannon_heavy", 2, -7.0], "sw_scatter": ["ship_scatter", 2, -2.0],
 	"sw_rail": ["ship_rail", 2, -2.0], "sw_rail_charge": ["ship_rail_charge", 0, -11.0], "sw_distort": ["ship_distort", 3, -2.0], "sw_missile": ["ship_missile", 0, -8.0],
@@ -84,6 +89,100 @@ const REAL := {
 	"gun_dmr": ["foot_dmr", 2, -1.0], "gun_lmg": ["foot_lmg", 3, -1.5], "gun_heavy": ["foot_heavy", 2, -1.0], "gun_thump": ["foot_launcher", 2, -1.5],
 	"gun_plasma": ["foot_plasma", 3, -1.5], "gun_rail": ["foot_rail", 2, -1.5], "pump": ["foot_pump", 0, -6.0], "mag_out": ["foot_mag_out", 0, -1.5],
 	"mag_in": ["foot_mag_in", 0, -3.0], "bolt": ["foot_bolt", 0, -5.0],
+	# the gun houses' guns and their abilities (tools/sound_special.py)
+	"gun_lever": ["foot_lever", 2, -1.5], "gun_slab": ["foot_slab", 3, -2.5], "gun_battle": ["foot_battle", 3, -1.0], "gun_drum": ["foot_drum", 3, -1.5], "gun_siege": ["foot_siege", 2, -1.0],
+	"gun_sawn": ["foot_sawn", 2, -0.5], "gun_rivet": ["foot_rivet", 3, -3.0], "gun_flame": ["foot_flame", 4, -2.0], "gun_saw": ["foot_saw", 2, -5.0], "gun_spit": ["foot_spit", 3, -3.5],
+	"gun_needle": ["foot_needle", 3, -4.0], "gun_bone": ["foot_bone", 2, -2.5], "gun_grub": ["foot_grub", 2, -2.0], "gun_maw": ["foot_maw", 3, -3.5], "gun_royal": ["foot_royal", 2, -2.0],
+	"gun_king": ["foot_king", 3, -3.0], "gun_kings": ["foot_kings", 0, -1.0], "gun_jade": ["foot_jade", 3, -3.5], "gun_odds": ["foot_odds", 2, -1.5], "gun_dragon": ["foot_dragon", 2, -1.0],
+	"gun_hush": ["foot_hush", 3, -5.0], "gun_patter": ["foot_patter", 3, -6.5], "gun_hex": ["foot_hex", 2, -2.5], "gun_bow": ["foot_bow", 2, -7.0], "gun_night": ["foot_night", 2, -3.0],
+	"gun_knuckle": ["foot_knuckle", 2, -1.0], "gun_warhound": ["foot_warhound", 3, -1.5], "gun_ironclad": ["foot_ironclad", 2, -0.5], "gun_rockets": ["foot_rockets", 2, -2.5], "gun_weld": ["foot_weld", 4, -2.5],
+	"gun_ram": ["foot_ram", 2, -4.0], "gun_wind": ["foot_wind", 0, -3.5], "gun_sapper": ["foot_sapper", 2, -4.0], "gun_volt": ["foot_volt", 3, -3.0], "gun_echo": ["foot_echo", 3, -4.5],
+	"gun_frost": ["foot_frost", 4, -1.5], "gun_prism": ["foot_prism", 2, -4.5], "gun_coil": ["foot_coil", 4, -1.0], "gun_duel": ["foot_duel", 2, -3.5], "gun_verdict": ["foot_verdict", 3, -2.0],
+	"gun_gavel": ["foot_gavel", 2, -1.0], "gun_jar": ["foot_jar", 3, -5.0], "gun_lucky": ["foot_lucky", 0, -2.5], "gun_catch": ["foot_catch", 0, -4.5], "gun_clang": ["foot_clang", 2, -3.5],
+	"gun_mark": ["foot_mark", 0, -1.0], "gun_nail": ["foot_nail", 2, -4.0], "gun_pop": ["foot_pop", 2, -4.5], "gun_gulp": ["foot_gulp", 0, -2.5], "gun_fade": ["foot_fade", 0, 0.0],
+	"gun_curse": ["foot_curse", 0, -4.5], "gun_ice": ["foot_ice", 0, -3.0],
+	# ship abilities and ultimates (tools/sound_abilities.py)
+	"tell_rockets": ["tell_rockets", 0, -3.0], "tell_ion": ["tell_ion", 0, -3.0], "tell_overdrive": ["tell_overdrive", 0, -3.0], "tell_mines": ["tell_mines", 0, -3.0], "tell_overcharge": ["tell_overcharge", 0, -3.0], "tell_torpedo": ["tell_torpedo", 0, -3.0], "tell_emp": ["tell_emp", 0, -3.0], "tell_arc": ["tell_arc", 0, -3.0], "tell_lance": ["tell_lance", 0, -3.0], "tell_broadside": ["tell_broadside", 0, -3.0], "tell_flak": ["tell_flak", 0, -3.0], "tell_drones": ["tell_drones", 0, -3.0], "tell_gravity": ["tell_gravity", 0, -3.0], "tell_hook": ["tell_hook", 0, -3.0], "tell_ram": ["tell_ram", 0, -3.0], "tell_thermal": ["tell_thermal", 0, -3.0], "tell_cloak": ["tell_cloak", 0, -3.0],      # an enemy winding up (flight/foe_tells.gd)
+	"ab_charge": ["ab_charge", 0, 1.0], "ab_lance_charge": ["ab_lance_charge", 0, 3.0], "ult_charge": ["ult_charge", 0, 1.0], "ab_arc": ["ab_arc", 2, -2.5], "ab_emp": ["ab_emp", 0, -0.5],
+	"ab_lance": ["ab_lance", 0, -4.0], "ult_lance": ["ult_lance", 0, -3.5], "ab_thermal": ["ab_thermal", 0, 0.0], "ab_ion": ["ab_ion", 2, -1.5], "ab_gravity": ["ab_gravity", 0, 2.5],
+	"ab_implode": ["ab_implode", 0, -2.0], "ab_nova": ["ab_nova", 0, -3.0], "ab_seismic": ["ab_seismic", 0, -3.0], "ab_rockets": ["ab_rockets", 2, -1.0], "ab_torpedo": ["ab_torpedo", 0, -2.0],
+	"ab_torp_hit": ["ab_torp_hit", 0, -3.0], "ab_drones": ["ab_drones", 0, 0.0], "ab_wing": ["ab_wing", 0, 2.5], "ab_broadside": ["ab_broadside", 0, -3.5], "ab_mine": ["ab_mine", 2, -3.0],
+	"ab_mine_blast": ["ab_mine_blast", 2, -3.0], "ab_flak": ["ab_flak", 0, -1.0], "ab_flak_pop": ["ab_flak_pop", 3, -2.5], "ab_shield": ["ab_shield", 0, 0.0], "ab_ram": ["ab_ram", 0, -0.5],
+	"ab_ram_hit": ["ab_ram_hit", 2, -3.5], "ab_dash": ["ab_dash", 2, -0.5], "ab_overdrive": ["ab_overdrive", 0, 0.0], "ab_cloak": ["ab_cloak", 0, 2.5], "ab_decoy": ["ab_decoy", 0, 3.0],
+	"ab_hook": ["ab_hook", 0, -0.5], "ab_repair": ["ab_repair", 0, 0.5], "ab_paint": ["ab_paint", 0, 3.0], "ab_ready": ["ab_ready", 0, 3.0], "ab_deny": ["ab_deny", 0, 0.0],
+	"ab_multi": ["ab_multi", 0, 2.0], "ab_combo": ["ab_combo", 0, -1.0], "ult_ready": ["ult_ready", 0, 0.0],
+	# bosses on foot (tools/sound_bosses.py)
+	"tin_creak": ["tin_creak", 0, -1.5], "tin_heave": ["tin_heave", 0, 2.0], "tin_cock": ["tin_cock", 0, -5.5], "tin_scrape": ["tin_scrape", 0, -1.5], "tin_drag": ["tin_drag", 0, -0.5], "tin_whistle": ["tin_whistle", 0, 3.0],
+	"tin_roar": ["tin_roar", 0, 0.0], "tin_swing": ["tin_swing", 2, -3.0], "tin_slam": ["tin_slam", 2, 1.0], "tin_boom": ["tin_boom", 0, 0.5], "tin_steam": ["tin_steam", 0, 1.0], "tin_flame": ["tin_flame", 0, -0.5],
+	"tin_clang": ["tin_clang", 2, -3.0], "tin_vent": ["tin_vent", 0, -1.5], "tin_fall": ["tin_fall", 0, 0.0], "tin_step": ["tin_step", 3, -6.0], "ivy_rasp": ["ivy_rasp", 0, 1.0], "ivy_breath": ["ivy_breath", 0, 2.5],
+	"ivy_laugh": ["ivy_laugh", 0, -1.5], "ivy_shovel": ["ivy_shovel", 2, -4.0], "ivy_hum": ["ivy_hum", 0, 1.0], "ivy_swish": ["ivy_swish", 3, -2.0], "ivy_dig": ["ivy_dig", 2, 0.5], "ivy_latch": ["ivy_latch", 0, -2.0],
+	"ivy_snap": ["ivy_snap", 0, -5.5], "ivy_scream": ["ivy_scream", 0, 3.0], "ivy_spill": ["ivy_spill", 0, -1.5], "ivy_knock": ["ivy_knock", 0, -1.0], "holt_draw": ["holt_draw", 0, 0.0], "holt_step": ["holt_step", 2, -4.5],
+	"holt_swish": ["holt_swish", 3, -1.5], "holt_ring": ["holt_ring", 2, -1.5], "holt_order": ["holt_order", 0, 3.0], "holt_lock": ["holt_lock", 0, -5.0], "holt_whistle": ["holt_whistle", 0, 3.0], "holt_gun": ["holt_gun", 2, 0.5],
+	"holt_klaxon": ["holt_klaxon", 0, 3.0], "holt_door": ["holt_door", 0, -2.5], "holt_slam": ["holt_slam", 2, -1.0], "holt_light": ["holt_light", 0, -0.5], "kell_servo": ["kell_servo", 2, -1.5], "kell_claw": ["kell_claw", 0, -4.0],
+	"kell_chain": ["kell_chain", 0, -4.0], "kell_horn": ["kell_horn", 0, 1.5], "kell_steam": ["kell_steam", 2, -1.0], "kell_swing": ["kell_swing", 2, -2.0], "kell_hammer": ["kell_hammer", 2, 1.5], "kell_ladle": ["kell_ladle", 0, -2.5],
+	"kell_door": ["kell_door", 0, -3.0], "kell_jet": ["kell_jet", 0, -1.5], "kell_pour": ["kell_pour", 0, -2.5], "kell_stamp": ["kell_stamp", 3, 0.0], "kell_ingot": ["kell_ingot", 2, -6.0], "kell_burst": ["kell_burst", 0, -2.5],
+	"kell_down": ["kell_down", 0, 0.0], "kell_step": ["kell_step", 3, -5.0], "thorn_growl": ["thorn_growl", 2, -3.5], "thorn_hiss": ["thorn_hiss", 0, 0.5], "thorn_rake": ["thorn_rake", 3, -3.0], "thorn_crouch": ["thorn_crouch", 0, -1.5],
+	"thorn_leap": ["thorn_leap", 0, -2.5], "thorn_land": ["thorn_land", 0, -2.0], "thorn_gulp": ["thorn_gulp", 0, -1.0], "thorn_spit": ["thorn_spit", 0, -4.0], "thorn_splash": ["thorn_splash", 2, -4.5], "thorn_whistle": ["thorn_whistle", 0, 3.0],
+	"thorn_hound": ["thorn_hound", 3, -5.5], "thorn_creak": ["thorn_creak", 0, -3.5], "thorn_burst": ["thorn_burst", 3, -1.0], "thorn_rustle": ["thorn_rustle", 0, 3.0], "thorn_howl": ["thorn_howl", 0, -4.0], "thorn_hurt": ["thorn_hurt", 2, -3.0],
+	"thorn_pant": ["thorn_pant", 0, -1.0], "thorn_step": ["thorn_step", 3, -6.0], "king_heave": ["king_heave", 0, 1.5], "king_grunt": ["king_grunt", 0, -2.0], "king_step": ["king_step", 3, -1.0], "king_crouch": ["king_crouch", 0, 0.5],
+	"king_swing": ["king_swing", 2, -2.5], "king_slam": ["king_slam", 3, 2.5], "king_void": ["king_void", 0, -0.5], "king_pull": ["king_pull", 0, -0.5], "king_burst": ["king_burst", 0, 2.5], "king_horns": ["king_horns", 0, -0.5],
+	"king_horn": ["king_horn", 2, -0.5], "king_eclipse": ["king_eclipse", 0, -2.5], "king_vent": ["king_vent", 0, -4.0], "king_roar": ["king_roar", 0, 1.0],
+	"dax_edge": ["dax_edge", 0, -0.5], "dax_charge": ["dax_charge", 0, -0.5], "dax_snap": ["dax_snap", 0, -1.5], "dax_hold": ["dax_hold", 0, 0.0], "dax_jet": ["dax_jet", 0, -1.0], "dax_dash": ["dax_dash", 0, -2.0],
+	"dax_rail": ["dax_rail", 2, 3.0], "dax_swish": ["dax_swish", 2, -2.0], "dax_beep": ["dax_beep", 2, -1.0], "dax_blow": ["dax_blow", 2, 2.5], "dax_arc": ["dax_arc", 0, -0.5], "dax_vent": ["dax_vent", 0, -1.0],
+	"dax_fuse": ["dax_fuse", 0, 3.0], "dax_down": ["dax_down", 0, -1.5], "dax_step": ["dax_step", 2, -4.5], "keep_chain": ["keep_chain", 2, -3.0], "keep_creak": ["keep_creak", 0, -3.0], "keep_groan": ["keep_groan", 0, 2.0],
+	"keep_grunt": ["keep_grunt", 0, 0.0], "keep_lever": ["keep_lever", 0, -4.0], "keep_rumble": ["keep_rumble", 0, -3.0], "keep_bell": ["keep_bell", 0, -2.0], "keep_sigh": ["keep_sigh", 0, 0.5], "keep_soul": ["keep_soul", 2, 1.0],
+	"keep_swing": ["keep_swing", 2, -1.5], "keep_slam": ["keep_slam", 2, 1.5], "keep_shot": ["keep_shot", 2, 1.0], "keep_cough": ["keep_cough", 0, -3.0], "keep_fall": ["keep_fall", 0, -2.5], "vale_draw": ["vale_draw", 0, 0.5],
+	"vale_heel": ["vale_heel", 2, -4.5], "vale_tut": ["vale_tut", 0, -4.5], "vale_cock": ["vale_cock", 0, -4.5], "vale_coin": ["vale_coin", 2, -1.5], "vale_smoke": ["vale_smoke", 0, -2.0], "vale_laugh": ["vale_laugh", 0, -3.5],
+	"vale_snap": ["vale_snap", 0, -5.0], "vale_swish": ["vale_swish", 2, -2.5], "vale_stick": ["vale_stick", 0, -0.5], "vale_hush": ["vale_hush", 2, -5.5], "vale_guns": ["vale_guns", 2, 1.5], "vale_burst": ["vale_burst", 2, -1.0],
+	"vale_hurt": ["vale_hurt", 2, -1.5], "vale_breath": ["vale_breath", 0, 0.0], "vale_count": ["vale_count", 2, -4.5], "green_click": ["green_click", 2, -2.5], "green_hiss": ["green_hiss", 0, -1.0], "green_crouch": ["green_crouch", 0, -1.5],
+	"green_leap": ["green_leap", 0, -3.0], "green_land": ["green_land", 2, -0.5], "green_gun": ["green_gun", 2, -3.5], "green_wings": ["green_wings", 0, -0.5], "green_buzz": ["green_buzz", 0, 0.0], "green_pass": ["green_pass", 0, -1.0],
+	"green_swish": ["green_swish", 2, -2.0], "green_hook": ["green_hook", 0, -0.5], "green_rattle": ["green_rattle", 0, -4.5], "green_lure": ["green_lure", 0, 1.0], "green_pop": ["green_pop", 2, -4.0], "green_scream": ["green_scream", 0, -1.5],
+	"marsh_ring": ["marsh_ring", 0, -0.5], "marsh_step": ["marsh_step", 2, -3.5], "marsh_charge": ["marsh_charge", 0, 2.0], "marsh_sight": ["marsh_sight", 0, -2.0], "marsh_rail": ["marsh_rail", 2, 2.5], "marsh_swish": ["marsh_swish", 2, -1.5],
+	"marsh_chime": ["marsh_chime", 2, -1.5], "marsh_salute": ["marsh_salute", 0, -1.5], "marsh_rise": ["marsh_rise", 0, 3.0], "marsh_break": ["marsh_break", 0, 3.0], "marsh_prism": ["marsh_prism", 0, -4.0], "marsh_rack": ["marsh_rack", 0, -6.0],
+	"malo_snort": ["malo_snort", 2, -3.0], "malo_grunt": ["malo_grunt", 0, -3.5], "malo_hoof": ["malo_hoof", 0, -4.0], "malo_rev": ["malo_rev", 0, 1.0], "malo_rip": ["malo_rip", 2, -1.0], "malo_slam": ["malo_slam", 2, -1.0],
+	"malo_charge": ["malo_charge", 0, -5.5], "malo_crash": ["malo_crash", 0, 1.0], "malo_tear": ["malo_tear", 0, 0.5], "malo_roar": ["malo_roar", 0, -2.5], "malo_throw": ["malo_throw", 2, -5.0], "malo_catch": ["malo_catch", 0, -5.5],
+	"malo_load": ["malo_load", 0, -7.0], "malo_pant": ["malo_pant", 0, -2.0], "malo_hurt": ["malo_hurt", 2, -5.5], "malo_step": ["malo_step", 2, -5.5], "ves_swish": ["ves_swish", 2, -1.5], "ves_breath": ["ves_breath", 0, -1.0],
+	"ves_dash": ["ves_dash", 2, -3.0], "ves_sight": ["ves_sight", 0, -2.0], "ves_line": ["ves_line", 2, -0.5], "ves_shot": ["ves_shot", 2, -2.0], "ves_bounce": ["ves_bounce", 2, -0.5], "ves_crouch": ["ves_crouch", 0, -2.5],
+	"ves_beat": ["ves_beat", 2, -0.5], "ves_whistle": ["ves_whistle", 0, 0.5], "ves_land": ["ves_land", 0, -0.5], "ves_pass": ["ves_pass", 0, 3.0], "ves_pack": ["ves_pack", 0, -5.0], "ves_stick": ["ves_stick", 2, -4.5],
+	"ves_boom": ["ves_boom", 2, -0.5], "ves_lamp": ["ves_lamp", 0, -0.5], "ves_cry": ["ves_cry", 0, -1.0], "ves_hurt": ["ves_hurt", 2, -3.5], "ves_step": ["ves_step", 2, -3.0], "ward_grunt": ["ward_grunt", 2, -7.0],
+	"ward_click": ["ward_click", 2, -2.5], "ward_heave": ["ward_heave", 0, -2.5], "ward_swing": ["ward_swing", 2, -1.0], "ward_slam": ["ward_slam", 2, 0.5], "ward_hum": ["ward_hum", 0, -1.0], "ward_beat": ["ward_beat", 0, 3.0],
+	"ward_rattle": ["ward_rattle", 0, -2.0], "ward_bite": ["ward_bite", 0, -0.5], "ward_fill": ["ward_fill", 0, 0.0], "ward_spit": ["ward_spit", 2, -3.5], "ward_splat": ["ward_splat", 2, -4.5], "ward_hatch": ["ward_hatch", 2, -1.0],
+	"ward_scream": ["ward_scream", 0, -4.0], "ward_breath": ["ward_breath", 0, -1.5], "ward_gag": ["ward_gag", 0, -2.5], "ward_step": ["ward_step", 2, -5.5],
+	# menus, loot, doors, mining, on foot, creatures (tools/sound_rest.py)
+	"tick": ["tick", 3, -4.0], "ui_open": ["ui_open", 0, -2.5], "ui_close": ["ui_close", 0, -2.0], "panel": ["panel", 2, -2.5], "place": ["place", 2, -6.0], "notify": ["notify", 0, -2.5],
+	"alert": ["alert", 0, -2.5], "purchase": ["purchase", 0, -3.0], "contract": ["contract", 0, -1.0], "swoop": ["swoop", 0, 0.5], "collect": ["collect", 3, -1.5], "equip": ["equip", 2, -3.0],
+	"deliver": ["deliver", 0, -2.0], "upgrade": ["upgrade", 0, -1.5], "build": ["build", 0, -6.5], "research": ["research", 0, -3.0], "discover": ["discover", 0, -1.0], "discover_big": ["discover_big", 0, -2.0],
+	"clear": ["clear", 0, -1.5], "achievement": ["achievement", 0, -2.5], "skin": ["skin", 0, -4.0], "clamp": ["clamp", 2, -5.5], "launch": ["launch", 0, 0.0], "hangar_door": ["hangar_door", 0, -5.0],
+	"hangar_seal": ["hangar_seal", 0, -4.5], "hangar_klaxon": ["hangar_klaxon", 0, -1.0], "hull_alarm": ["hull_alarm", 0, -1.5], "rock_alarm": ["rock_alarm", 0, -2.0], "overheat": ["overheat", 0, -1.0], "radio_crackle": ["radio_crackle", 0, 0.5],
+	"light_on": ["light_on", 0, -0.5], "warp": ["warp", 0, -1.5], "pulse": ["pulse", 3, -0.5], "explode": ["explode", 2, -3.0], "break": ["break", 3, -3.5], "break_big": ["break_big", 2, -1.5],
+	"laser_spool": ["laser_spool", 0, -1.0], "fracture": ["fracture", 0, 0.5], "rock_creak": ["rock_creak", 2, -1.0], "rock_clean": ["rock_clean", 0, -0.5], "glint": ["glint", 3, -7.0], "crunch": ["crunch", 3, -3.5], "wash_tick": ["wash_tick", 3, -2.0], "wash_clunk": ["wash_clunk", 2, -3.5],
+	"wash_done": ["wash_done", 0, -1.0], "foot_hit": ["foot_hit", 3, -4.5], "foot_squelch": ["foot_squelch", 3, -5.0], "foot_kill": ["foot_kill", 3, -4.5], "foot_ward": ["foot_ward", 3, -5.0], "foot_hurt": ["foot_hurt", 3, -2.5],
+	"foot_wall": ["foot_wall", 3, -6.5], "foot_ricochet": ["foot_ricochet", 3, -4.0], "foot_whizz": ["foot_whizz", 3, -4.5], "foot_roll": ["foot_roll", 2, -5.5], "foot_slide": ["foot_slide", 3, -5.0], "foot_land": ["foot_land", 2, -2.0], "dry": ["dry", 2, -6.0],
+	"slam": ["slam", 2, -2.5], "claw_swipe": ["claw_swipe", 3, -3.5], "or_hum": ["or_hum", 0, 2.0], "or_bell": ["or_bell", 0, 0.0], "or_crack": ["or_crack", 0, -3.0], "or_ring": ["or_ring", 0, -0.5],
+	"cat_purr": ["cat_purr", 0, 0.0], "beast_growl": ["beast_growl", 2, -1.5], "beast_roar": ["beast_roar", 2, -2.5], "beast_bite": ["beast_bite", 2, -4.0], "beast_hurt": ["beast_hurt", 2, -2.5], "brood_spine": ["brood_spine", 3, -5.0], "brood_hiss": ["brood_hiss", 2, -3.0],
+	"brood_fill": ["brood_fill", 0, -2.5], "brood_spit": ["brood_spit", 2, -4.0], "acid_splash": ["acid_splash", 2, -3.5], "brood_call": ["brood_call", 0, -2.0], "nest_beat": ["nest_beat", 0, 0.0], "nest_door": ["nest_door", 0, -3.5],
+	"burrow": ["burrow", 0, -3.0], "wing": ["wing", 2, -4.0],
+	"case_search": ["case_search", 3, -3.0], "case_0": ["case_0", 0, -2.5], "case_1": ["case_1", 0, -1.5], "case_2": ["case_2", 0, -0.5], "case_3": ["case_3", 0, 0.0], "loot_search": ["loot_search", 3, -2.5],
+	"loot_0": ["loot_0", 0, -2.5], "loot_1": ["loot_1", 0, -1.5], "loot_2": ["loot_2", 0, 0.0], "loot_3": ["loot_3", 0, -1.0],
+	# the giant beasts (tools/sound_giants.py)
+	"giant_far": ["giant_far", 0, -3.5], "giant_roar": ["giant_roar", 0, -3.0], "giant_growl": ["giant_growl", 2, -3.0], "giant_hurt": ["giant_hurt", 2, -1.5], "giant_death": ["giant_death", 0, -3.0], "giant_rumble": ["giant_rumble", 0, -3.5],
+	"giant_burst": ["giant_burst", 2, -1.5], "giant_sand": ["giant_sand", 0, -0.5], "giant_bite": ["giant_bite", 2, -3.5], "giant_spit": ["giant_spit", 2, -3.5], "giant_stone": ["giant_stone", 3, -2.5], "giant_inhale": ["giant_inhale", 0, -2.5],
+	"giant_gulp": ["giant_gulp", 0, -2.0], "giant_slam": ["giant_slam", 2, -2.0], "giant_crack": ["giant_crack", 2, -4.0], "giant_tell": ["giant_tell", 0, -1.5], "giant_tired": ["giant_tired", 0, -3.0], "giant_lash": ["giant_lash", 2, -3.0],
+	"giant_wave": ["giant_wave", 0, -1.5], "hill_horn": ["hill_horn", 0, 0.0], "hill_call": ["hill_call", 0, -0.5], "hill_roar": ["hill_roar", 0, 0.0], "hill_snort": ["hill_snort", 2, -2.5], "hill_step": ["hill_step", 3, -2.0],
+	"hill_rise": ["hill_rise", 0, -4.5], "hill_crash": ["hill_crash", 0, -3.0], "hill_hurt": ["hill_hurt", 2, 0.0], "hill_groan": ["hill_groan", 0, -0.5], "hill_death": ["hill_death", 0, -0.5], "hill_tree": ["hill_tree", 2, -1.5],
+	"krak_crack": ["krak_crack", 2, 0.5], "krak_groan": ["krak_groan", 0, 1.5], "krak_burst": ["krak_burst", 0, -2.5], "krak_slam": ["krak_slam", 2, -2.0], "krak_splash": ["krak_splash", 2, -3.0], "krak_drip": ["krak_drip", 2, -1.0],
+	"krak_rise": ["krak_rise", 0, -1.0], "krak_whoosh": ["krak_whoosh", 2, -3.0], "krak_sing": ["krak_sing", 0, 1.5], "krak_roar": ["krak_roar", 0, 0.5], "krak_hurt": ["krak_hurt", 2, 0.0], "krak_cut": ["krak_cut", 0, -4.5],
+	"krak_spit": ["krak_spit", 2, -3.0], "krak_death": ["krak_death", 0, -2.0], "ray_call": ["ray_call", 0, 1.5], "ray_wing": ["ray_wing", 2, -2.5], "ray_charge": ["ray_charge", 0, 1.0], "ray_strike": ["ray_strike", 2, -3.0],
+	"ray_breath": ["ray_breath", 0, -0.5], "ray_tell": ["ray_tell", 0, 0.0], "ray_clap": ["ray_clap", 0, -0.5], "ray_lash": ["ray_lash", 2, -3.0], "ray_pass": ["ray_pass", 0, -1.0], "ray_scream": ["ray_scream", 0, -0.5],
+	"ray_orb": ["ray_orb", 2, -2.0], "ray_nova": ["ray_nova", 0, -1.0], "ray_tired": ["ray_tired", 0, 0.5], "ray_feed": ["ray_feed", 0, -1.0], "ray_hurt": ["ray_hurt", 2, 3.0], "ray_cut": ["ray_cut", 0, -3.0],
+	"ray_crash": ["ray_crash", 0, -0.5], "sw_creak": ["sw_creak", 2, -4.0], "sw_step": ["sw_step", 3, -4.0], "sw_raise": ["sw_raise", 0, -1.5], "sw_tell": ["sw_tell", 0, -2.5], "sw_spear": ["sw_spear", 2, -0.5],
+	"sw_sweep": ["sw_sweep", 2, -1.0], "sw_drop": ["sw_drop", 0, -0.5], "sw_click": ["sw_click", 2, -1.5], "sw_grab": ["sw_grab", 2, 0.0], "sw_roar": ["sw_roar", 0, -1.0], "sw_wake": ["sw_wake", 0, -5.0],
+	"sw_hurt": ["sw_hurt", 2, 3.0], "sw_tired": ["sw_tired", 0, -0.5], "sw_crack": ["sw_crack", 2, -1.0], "sw_fell": ["sw_fell", 0, -2.5], "sw_roots": ["sw_roots", 0, -3.0], "sw_snap": ["sw_snap", 0, 0.0],
+	"sw_crash": ["sw_crash", 0, -1.0], "vc_burn": ["vc_burn", 2, 1.5], "vc_groan": ["vc_groan", 0, -2.5], "vc_step": ["vc_step", 3, -2.5], "vc_raise": ["vc_raise", 0, -1.5], "vc_tell": ["vc_tell", 0, -2.5],
+	"vc_smash": ["vc_smash", 2, 0.5], "vc_sweep": ["vc_sweep", 2, -0.5], "vc_snip": ["vc_snip", 2, -1.5], "vc_scuttle": ["vc_scuttle", 2, -1.0], "vc_rumble": ["vc_rumble", 0, -3.0], "vc_boom": ["vc_boom", 0, -1.0],
+	"vc_bomb": ["vc_bomb", 3, -3.0], "vc_splash": ["vc_splash", 2, -2.5], "vc_dive": ["vc_dive", 0, -1.0], "vc_wake": ["vc_wake", 0, 2.0], "vc_surge": ["vc_surge", 0, -2.5], "vc_spray": ["vc_spray", 0, -1.5],
+	"vc_grab": ["vc_grab", 2, 0.0], "vc_click": ["vc_click", 2, -3.0], "vc_crash": ["vc_crash", 0, -0.5], "vc_hurt": ["vc_hurt", 2, 3.0], "vc_tired": ["vc_tired", 0, -1.0], "vc_crack": ["vc_crack", 2, -1.0],
+	"vc_roar": ["vc_roar", 0, -1.5],
 	"foe_light": ["foe_light", 2, -2.0], "foe_smg": ["foe_smg", 2, -3.0], "foe_rifle": ["foe_rifle", 2, 0.0], "foe_shotgun": ["foe_shotgun", 2, 2.0], "foe_dmr": ["foe_dmr", 2, 3.0],
 	"part_gear_heavy": ["part_gear_heavy", 0, -9.0], "part_gear_sharp": ["part_gear_sharp", 0, -9.0], "part_gear_soft": ["part_gear_soft", 0, -8.0],
 	"part_ramp_heavy": ["part_ramp_heavy", 0, -9.0], "part_ramp_sharp": ["part_ramp_sharp", 0, -9.0], "part_ramp_soft": ["part_ramp_soft", 0, -8.0],
@@ -119,22 +218,23 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"gun_lmg": [6, 0.03], "gun_dmr": [2, 0.2], "gun_thump": [2, 0.2], "gun_plasma": [3, 0.08], "pump": [1, 0.2],
 	# the gun houses' guns (gun_data.gd) and abilities (gun_tricks.gd)
 	"gun_lever": [2, 0.12], "gun_slab": [3, 0.05], "gun_battle": [4, 0.04], "gun_rail": [2, 0.2], "gun_drum": [3, 0.1], "gun_siege": [2, 0.3],
-	"gun_sawn": [2, 0.1], "gun_rivet": [4, 0.04], "gun_flame": [4, 0.09], "gun_saw": [2, 0.1], "gun_spit": [3, 0.06], "gun_needle": [4, 0.04],
+	"gun_sawn": [2, 0.1], "gun_rivet": [4, 0.04], "gun_flame": [6, 0.09], "gun_saw": [2, 0.1], "gun_spit": [3, 0.06], "gun_needle": [4, 0.04],
 	"gun_bone": [2, 0.12], "gun_grub": [2, 0.2], "gun_maw": [4, 0.04], "gun_royal": [2, 0.1], "gun_king": [3, 0.05], "gun_kings": [1, 0.3],
 	"gun_jade": [4, 0.04], "gun_odds": [2, 0.2], "gun_dragon": [2, 0.2], "gun_hush": [3, 0.05], "gun_patter": [5, 0.03], "gun_hex": [2, 0.08],
 	"gun_bow": [2, 0.1], "gun_night": [2, 0.08], "gun_lucky": [2, 0.05], "gun_catch": [2, 0.05], "gun_clang": [2, 0.08], "gun_mark": [2, 0.1],
 	"gun_nail": [2, 0.08], "gun_pop": [2, 0.06], "gun_gulp": [1, 0.2], "gun_fade": [1, 0.3], "gun_curse": [2, 0.12],
-	"gun_knuckle": [3, 0.06], "gun_warhound": [4, 0.05], "gun_ironclad": [2, 0.2], "gun_rockets": [2, 0.2], "gun_weld": [3, 0.1], "gun_ram": [2, 0.2],
-	"gun_wind": [1, 0.3], "gun_sapper": [2, 0.1], "gun_volt": [4, 0.04], "gun_echo": [4, 0.05], "gun_frost": [3, 0.12], "gun_prism": [2, 0.15],
-	"gun_coil": [3, 0.08], "gun_duel": [2, 0.1], "gun_verdict": [4, 0.04], "gun_gavel": [2, 0.2], "gun_jar": [4, 0.04], "gun_ice": [2, 0.15],
+	"gun_knuckle": [3, 0.06], "gun_warhound": [4, 0.05], "gun_ironclad": [2, 0.2], "gun_rockets": [2, 0.2], "gun_weld": [5, 0.1], "gun_ram": [2, 0.2],
+	"gun_wind": [1, 0.3], "gun_sapper": [2, 0.1], "gun_volt": [4, 0.04], "gun_echo": [4, 0.05], "gun_frost": [5, 0.12], "gun_prism": [2, 0.15],
+	"gun_coil": [6, 0.08], "gun_duel": [2, 0.1], "gun_verdict": [4, 0.04], "gun_gavel": [2, 0.2], "gun_jar": [4, 0.04], "gun_ice": [2, 0.15],
 	"foe_light": [3, 0.05], "foe_smg": [3, 0.05], "foe_rifle": [3, 0.05], "foe_shotgun": [2, 0.1], "foe_dmr": [2, 0.15],
 	"foot_hit": [2, 0.05], "foot_squelch": [2, 0.05], "foot_kill": [2, 0.08], "foot_ward": [2, 0.06], "foot_hurt": [2, 0.09],
-	"foot_wall": [2, 0.07], "foot_ricochet": [1, 0.35], "foot_whizz": [2, 0.09], "foot_roll": [1, 0.1], "foot_land": [1, 0.1], "mag_out": [1, 0.1], "mag_in": [1, 0.1], "bolt": [1, 0.1], "dry": [1, 0.05],
+	"foot_wall": [2, 0.07], "foot_ricochet": [1, 0.35], "foot_whizz": [2, 0.09], "foot_roll": [1, 0.1], "foot_slide": [2, 0.08], "foot_land": [1, 0.1], "mag_out": [1, 0.1], "mag_in": [1, 0.1], "bolt": [1, 0.1], "dry": [1, 0.05],
 	"sw_laser": [5, 0.06], "sw_laser_heavy": [4, 0.08], "sw_capital": [2, 0.15], "sw_rail_charge": [1, 0.4], "sw_missile": [3, 0.12], "rcs": [2, 0.15], "sw_enemy": [5, 0.05], "hit_shield": [3, 0.06], "hit_hull": [3, 0.05], "hit_take": [2, 0.08],
 	"ship_break": [3, 0.1], "hull_alarm": [1, 2.5], "sw_cannon": [3, 0.08], "sw_scatter": [2, 0.12], "sw_rail": [2, 0.2], "sw_distort": [4, 0.06],
+	"tell_rockets": [2, 0.15], "tell_ion": [2, 0.15], "tell_overdrive": [2, 0.15], "tell_mines": [2, 0.15], "tell_overcharge": [2, 0.15], "tell_torpedo": [2, 0.15], "tell_emp": [2, 0.15], "tell_arc": [2, 0.15], "tell_lance": [2, 0.15], "tell_broadside": [2, 0.15], "tell_flak": [2, 0.15], "tell_drones": [2, 0.15], "tell_gravity": [2, 0.15], "tell_hook": [2, 0.15], "tell_ram": [2, 0.15], "tell_thermal": [2, 0.15], "tell_cloak": [2, 0.15],
 	"ab_charge": [1, 0.2], "ab_lance_charge": [1, 0.5], "ab_arc": [2, 0.2], "ab_emp": [1, 0.3], "ab_rockets": [2, 0.2], "ab_lance": [1, 0.3],
 	"ab_shield": [1, 0.3], "ab_dash": [2, 0.1], "ab_ready": [1, 0.3], "ab_deny": [1, 0.25], "ab_multi": [1, 0.3],
-	"beast_growl": [1, 1.5], "beast_roar": [2, 0.3], "beast_bite": [2, 0.1], "beast_hurt": [2, 0.12], "skin": [1, 0.3],
+	"beast_growl": [1, 1.5], "beast_roar": [2, 0.3], "beast_bite": [2, 0.1], "beast_hurt": [2, 0.12], "skin": [1, 0.3], "cat_purr": [1, 1.0],
 	"tin_creak": [2, 0.2], "tin_heave": [1, 0.4], "tin_cock": [1, 0.3], "tin_scrape": [2, 0.15], "tin_drag": [2, 0.2], "tin_whistle": [1, 0.4],
 	"tin_roar": [1, 0.8], "tin_swing": [2, 0.1], "tin_slam": [2, 0.15], "tin_boom": [1, 0.3], "tin_steam": [1, 0.4], "tin_flame": [1, 0.8],
 	"tin_clang": [3, 0.12], "tin_vent": [1, 0.5], "tin_fall": [1, 1.0], "tin_step": [2, 0.08],
@@ -175,7 +275,8 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"claw_swipe": [3, 0.08], "slam": [2, 0.15], "burrow": [2, 0.8], "wing": [2, 0.2],
 	"ult_charge": [2, 0.5], "ult_lance": [2, 0.3], "ult_ready": [1, 1.0],
 	"radio_crackle": [1, 0.5], "wash_tick": [4, 0.05], "wash_clunk": [2, 0.2], "wash_done": [1, 0.5]}
-const PRIORITY := {"discover_big": 10, "clear": 10, "achievement": 9, "discover": 8, "contract": 7, "research": 7, "upgrade": 6,
+const PRIORITY := {"tell_rockets": 5, "tell_ion": 5, "tell_overdrive": 5, "tell_mines": 5, "tell_overcharge": 5, "tell_torpedo": 5, "tell_emp": 5, "tell_arc": 5, "tell_lance": 5, "tell_broadside": 5, "tell_flak": 5, "tell_drones": 5, "tell_gravity": 5, "tell_hook": 5, "tell_ram": 5, "tell_thermal": 5, "tell_cloak": 5,
+	"discover_big": 10, "clear": 10, "achievement": 9, "discover": 8, "contract": 7, "research": 7, "upgrade": 6,
 	"overheat": 6, "sw_capital": 5, "sw_missile": 4, "sw_rail": 4, "rcs": 0, "warp": 6, "hull_alarm": 6, "ship_break": 5, "hit_take": 4, "deliver": 5, "break_big": 4, "explode": 4, "break": 3, "launch": 3, "collect": 2, "pulse": 1, "fracture": 5, "rock_creak": 3, "rock_alarm": 6, "rock_clean": 6, "laser_spool": 3, "foot_kill": 4, "foot_hurt": 4, "foe_dmr": 3, "foot_wall": 0, "foot_ricochet": 0, "foot_whizz": 1, "wash_done": 6, "wash_clunk": 4}
 
 func _init(game):
@@ -189,74 +290,6 @@ func _ready():
 			var i := AudioServer.bus_count - 1
 			AudioServer.set_bus_name(i, bus)
 			AudioServer.set_bus_send(i, "Master")
-	var names := ["pulse", "launch", "explode", "break", "break_big", "collect", "deliver", "upgrade", "equip", "build",
-		"research", "discover", "discover_big", "clear", "contract", "achievement", "tick", "warp", "overheat", "clamp", "crunch",
-		"ui_open", "ui_close", "notify", "alert", "swoop", "laser_spool", "fracture", "rock_creak", "rock_alarm", "rock_clean", "purchase", "panel", "place",
-		"hangar_klaxon", "hangar_door", "hangar_seal",
-		# searching a crate, and a note per tier (ui/loot_reveal.gd)
-		"loot_search", "loot_0", "loot_1", "loot_2", "loot_3",
-		# the Oruun: a hum, a glass bell, one cracking, a chime come true (careers/oruun_jobs.gd)
-		"or_hum", "or_bell", "or_crack", "or_ring",
-		# gun overhaul: a report per kind of gun (personal.gd WEAPONS sfx)
-		"gun_lever", "gun_slab", "gun_battle", "gun_drum", "gun_siege", "gun_sawn", "gun_rivet", "gun_flame", "gun_saw",
-		"gun_spit", "gun_needle", "gun_bone", "gun_grub", "gun_maw", "gun_royal", "gun_king", "gun_kings", "gun_jade", "gun_odds", "gun_dragon",
-		"gun_hush", "gun_patter", "gun_hex", "gun_bow", "gun_night",
-		"gun_lucky", "gun_catch", "gun_clang", "gun_mark", "gun_nail", "gun_pop", "gun_gulp", "gun_fade", "gun_curse",
-		"gun_knuckle", "gun_warhound", "gun_ironclad", "gun_rockets", "gun_weld", "gun_ram", "gun_wind", "gun_sapper",
-		"gun_volt", "gun_echo", "gun_frost", "gun_prism", "gun_coil", "gun_duel", "gun_verdict", "gun_gavel", "gun_jar", "gun_ice",
-		# on-foot fights (onfoot/gun_feel.gd)
-		"foot_hit", "foot_squelch", "foot_kill", "foot_ward", "foot_hurt",
-		"foot_wall", "foot_ricochet", "foot_whizz", "foot_roll", "foot_land", "dry",
-		# space combat overhaul: ship guns and hit feedback (dogfight.gd)
-		"hull_alarm",
-		# ship abilities (abilities.gd)
-		"ab_charge", "ab_lance_charge", "ab_arc", "ab_emp", "ab_rockets", "ab_lance", "ab_shield", "ab_dash", "ab_ready", "ab_deny", "ab_multi",
-		"ab_torpedo", "ab_torp_hit", "ab_gravity", "ab_implode", "ab_thermal", "ab_ion", "ab_ram", "ab_ram_hit", "ab_drones",
-		"ab_nova", "ab_broadside", "ab_overdrive", "ab_mine", "ab_mine_blast", "ab_seismic", "ab_combo",
-		"ab_repair", "ab_flak", "ab_flak_pop", "ab_cloak", "ab_decoy", "ab_hook", "ab_wing", "ab_paint",
-		# ultimates (ultimates.gd)
-		"ult_charge", "ult_lance", "ult_ready",
-		# big entrances (entrances.gd)
-		"radio_crackle",
-		# hunting (hunting.gd)
-		"beast_growl", "beast_roar", "beast_bite", "beast_hurt", "skin",
-		# the Vharr's soldiers and the animals (onfoot/brood.gd, planets/beasts.gd)
-		"tin_creak", "tin_heave", "tin_cock", "tin_scrape", "tin_drag", "tin_whistle", "tin_roar", "tin_swing", "tin_slam", "tin_boom", "tin_steam", "tin_flame",
-		"tin_clang", "tin_vent", "tin_fall", "tin_step",
-		"ivy_rasp", "ivy_breath", "ivy_laugh", "ivy_shovel", "ivy_hum", "ivy_swish", "ivy_dig", "ivy_latch", "ivy_snap", "ivy_scream", "ivy_spill",
-		"ivy_knock", "dax_edge", "dax_charge", "dax_snap", "dax_hold", "dax_jet", "dax_dash", "dax_rail", "dax_swish", "dax_beep", "dax_blow", "dax_arc",
-		"dax_vent", "dax_fuse", "dax_down", "dax_step", "keep_chain", "keep_creak", "keep_groan", "keep_grunt", "keep_lever", "keep_rumble", "keep_bell",
-		"keep_sigh", "keep_soul", "keep_swing", "keep_slam", "keep_shot", "keep_cough", "keep_fall",
-		"vale_draw", "vale_heel", "vale_tut", "vale_cock", "vale_coin", "vale_smoke", "vale_laugh", "vale_snap", "vale_swish", "vale_stick", "vale_hush",
-		"vale_guns", "vale_burst", "vale_hurt", "vale_breath", "vale_count", "green_click", "green_hiss", "green_crouch", "green_leap", "green_land",
-		"green_gun", "green_wings", "green_buzz", "green_pass", "green_swish", "green_hook", "green_rattle", "green_lure", "green_pop", "green_scream",
-		"marsh_ring", "marsh_step", "marsh_charge", "marsh_sight", "marsh_rail", "marsh_swish", "marsh_chime", "marsh_salute", "marsh_rise", "marsh_break",
-		"marsh_prism", "marsh_rack", "king_heave", "king_grunt", "king_step", "king_crouch", "king_swing", "king_slam", "king_void", "king_pull",
-		"king_burst", "king_horns", "king_horn", "king_eclipse", "king_vent", "king_roar",
-		"malo_snort", "malo_grunt", "malo_hoof", "malo_rev", "malo_rip", "malo_slam", "malo_charge", "malo_crash", "malo_tear", "malo_roar", "malo_throw",
-		"malo_catch", "malo_load", "malo_pant", "malo_hurt", "malo_step", "ves_swish", "ves_breath", "ves_dash", "ves_sight", "ves_line", "ves_shot",
-		"ves_bounce", "ves_crouch", "ves_beat", "ves_whistle", "ves_land", "ves_pass", "ves_pack", "ves_stick", "ves_boom", "ves_lamp", "ves_cry",
-		"ves_hurt", "ves_step", "thorn_growl", "thorn_hiss", "thorn_rake", "thorn_crouch", "thorn_leap", "thorn_land", "thorn_gulp", "thorn_spit",
-		"thorn_splash", "thorn_whistle", "thorn_hound", "thorn_creak", "thorn_burst", "thorn_rustle", "thorn_howl", "thorn_hurt", "thorn_pant",
-		"thorn_step", "ward_grunt", "ward_click", "ward_heave", "ward_swing", "ward_slam", "ward_hum", "ward_beat", "ward_rattle", "ward_bite", "ward_fill",
-		"ward_spit", "ward_splat", "ward_hatch", "ward_scream", "ward_breath", "ward_gag", "ward_step",
-		"kell_servo", "kell_claw", "kell_chain", "kell_horn", "kell_steam", "kell_swing", "kell_hammer", "kell_ladle", "kell_door", "kell_jet", "kell_pour", "kell_stamp",
-		"kell_ingot", "kell_burst", "kell_down", "kell_step",
-		"holt_draw", "holt_step", "holt_swish", "holt_ring", "holt_order", "holt_lock", "holt_whistle", "holt_gun", "holt_klaxon", "holt_door", "holt_slam",
-		"holt_light", "light_on", "wash_tick", "wash_clunk", "wash_done",
-		"brood_spine", "brood_hiss", "brood_fill", "brood_spit", "acid_splash", "brood_call", "nest_beat", "nest_door", "claw_swipe", "slam", "burrow", "wing",
-		# the giant beasts (planets/giants/)
-		"giant_far", "giant_roar", "giant_growl", "giant_hurt", "giant_death", "giant_rumble", "giant_burst", "giant_sand", "giant_bite",
-		"giant_spit", "giant_stone", "giant_inhale", "giant_gulp", "giant_slam", "giant_crack", "giant_tell", "giant_tired", "giant_lash", "giant_wave",
-		"hill_horn", "hill_call", "hill_roar", "hill_snort", "hill_step", "hill_rise", "hill_crash", "hill_hurt", "hill_groan", "hill_death", "hill_tree",
-		"krak_crack", "krak_groan", "krak_burst", "krak_slam", "krak_splash", "krak_drip", "krak_rise", "krak_whoosh", "krak_sing", "krak_roar", "krak_hurt", "krak_cut", "krak_spit", "krak_death",
-		"ray_call", "ray_wing", "ray_charge", "ray_strike", "ray_breath", "ray_tell", "ray_clap", "ray_lash", "ray_pass", "ray_scream", "ray_orb", "ray_nova", "ray_tired", "ray_feed", "ray_hurt", "ray_cut", "ray_crash",
-		"sw_creak", "sw_step", "sw_raise", "sw_tell", "sw_spear", "sw_sweep", "sw_drop", "sw_click", "sw_grab", "sw_roar", "sw_wake", "sw_hurt", "sw_tired", "sw_crack", "sw_fell", "sw_roots", "sw_snap", "sw_crash",
-		"vc_burn", "vc_groan", "vc_step", "vc_raise", "vc_tell", "vc_smash", "vc_sweep", "vc_snip", "vc_scuttle", "vc_rumble", "vc_boom", "vc_bomb", "vc_splash", "vc_dive", "vc_wake", "vc_surge", "vc_spray", "vc_grab", "vc_click", "vc_crash", "vc_hurt", "vc_tired", "vc_crack", "vc_roar"]
-	for n in names:
-		var path = "res://assets/sfx/" + n + ".wav"
-		if ResourceLoader.exists(path):
-			streams[n] = load(path)
 	for i in range(20):
 		var p := AudioStreamPlayer2D.new()
 		p.bus = "SFX"
@@ -272,11 +305,10 @@ func _ready():
 		add_child(p)
 		pool_ui.append(p)
 	for n in ["laser_loop", "machine_loop", "wash_loop"]:
-		var path = "res://assets/sfx/" + n + ".wav"
+		var path = "res://assets/sfx/real/" + n + ".ogg"
 		if ResourceLoader.exists(path):
-			var s: AudioStreamWAV = load(path)
-			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			s.loop_end = s.get_length() * s.mix_rate if s.mix_rate > 0 else 22050
+			var s: AudioStreamOggVorbis = load(path)
+			s.loop = true
 			var p := AudioStreamPlayer.new()
 			p.stream = s
 			p.bus = "Ambience" if n == "machine_loop" else "SFX"
@@ -317,6 +349,7 @@ func _ready():
 	apply_volumes()
 
 var muffle: AudioEffectLowPassFilter
+var hushed := 0.0              # how soft everything round you sounds (highs.gd Driftmoss)
 
 func _process(dt: float):
 	if g.S != null and not g.S.is_empty():
@@ -324,10 +357,14 @@ func _process(dt: float):
 		step_music(dt)
 		if ship != null:
 			ship.step(dt)
+	var hush := 1.0 if g.get("highs") != null and g.highs.numb() else 0.0
+	if hushed != hush:
+		hushed = move_toward(hushed, hush, dt)
+		apply_volumes()
 	if muffle == null or g.ui == null:
 		return
 	var menu: bool = g.ui.blocking() or (g.ui.win != null and g.ui.win.visible) or g.paused
-	var target := 1100.0 if menu else 20000.0
+	var target := 1100.0 if menu else lerpf(20000.0, 1800.0, hushed)
 	# ease in log space so the sweep sounds even
 	muffle.cutoff_hz = exp(lerpf(log(muffle.cutoff_hz), log(target), minf(1.0, dt * 5.0)))
 
@@ -344,7 +381,7 @@ func apply_volumes():
 	for pair in [["Music", "music"], ["Ambience", "ambience"], ["SFX", "sfx"]]:
 		var i := AudioServer.get_bus_index(pair[0])
 		if i >= 0:
-			AudioServer.set_bus_volume_db(i, lin(float(s.get(pair[1], 0.7))))
+			AudioServer.set_bus_volume_db(i, lin(float(s.get(pair[1], 0.7))) - (9.0 * hushed if pair[0] != "Music" else 0.0))
 
 ## Play a one-shot. pos == Vector2.ZERO means a non-spatial interface sound.
 func play(name: String, pos: Vector2, db := 0.0, pitch := 0.0):
@@ -397,7 +434,7 @@ func play(name: String, pos: Vector2, db := 0.0, pitch := 0.0):
 		turn[name] = (int(turn.get(name, -1)) + 1) % (takes[name] as Array).size()
 		p.stream = takes[name][turn[name]]
 	p.volume_db = db + float(trim.get(name, 0.0))
-	p.pitch_scale = pitch if pitch > 0.0 else randf_range(0.97, 1.03) if trim.has(name) else randf_range(0.94, 1.06)
+	p.pitch_scale = pitch if pitch > 0.0 else dice.randf_range(0.97, 1.03) if trim.has(name) else dice.randf_range(0.94, 1.06)
 	if spatial:
 		p.global_position = pos
 	p.play()
@@ -510,7 +547,7 @@ func step_ambience(dt: float):
 		# accents wait a little after you arrive, then come at random
 		if ZONES.has(z):
 			for a in ZONES[z].accents:
-				amb_next[str(a[0])] = amb_t + randf_range(float(a[1]) * 0.3, float(a[1]))
+				amb_next[str(a[0])] = amb_t + dice.randf_range(float(a[1]) * 0.3, float(a[1]))
 	for k in amb_mix:
 		amb_mix[k] = move_toward(float(amb_mix[k]), 1.0 if k == z else 0.0, dt / AMB_FADE)
 		if amb_beds.has(k):
@@ -519,7 +556,7 @@ func step_ambience(dt: float):
 			# equal-power crossfade, each bed at its own low level
 			p.volume_db = float(ZONES[k].db) + lin(sin(m * PI * 0.5))
 			if m > 0.0 and not p.playing:
-				p.play(randf() * p.stream.get_length())
+				p.play(dice.randf() * p.stream.get_length())
 			elif m <= 0.0 and p.playing:
 				p.stop()
 	step_sys_bed(dt, z)
@@ -529,7 +566,7 @@ func step_ambience(dt: float):
 		var nm := str(a[0])
 		if amb_t < float(amb_next.get(nm, 0.0)):
 			continue
-		var gap := randf_range(float(a[1]), float(a[2]))
+		var gap := dice.randf_range(float(a[1]), float(a[2]))
 		if nm == "amb_whir":
 			# the loader robots whir more while they're busy with crates
 			gap *= 0.5 if _bots_busy() else 1.6
@@ -554,7 +591,7 @@ func step_sys_bed(dt: float, z: String):
 			var m := float(sys_mix[k])
 			p.volume_db = float(SYS_BEDS[k][1]) + lin(sin(m * PI * 0.5))
 			if m > 0.0 and not p.playing:
-				p.play(randf() * p.stream.get_length())
+				p.play(dice.randf() * p.stream.get_length())
 			elif m <= 0.0 and p.playing:
 				p.stop()
 
@@ -576,8 +613,8 @@ func _accent(nm: String, db: float):
 	for q in amb_pool:
 		if not q.playing:
 			q.stream = amb_streams[nm]
-			q.volume_db = db + randf_range(-3.0, 0.0)
-			q.pitch_scale = randf_range(0.95, 1.04)
+			q.volume_db = db + dice.randf_range(-3.0, 0.0)
+			q.pitch_scale = dice.randf_range(0.95, 1.04)
 			q.play()
 			return
 
@@ -666,14 +703,19 @@ func step_place(dt: float, to: String):
 		var p: AudioStreamPlayer = theme_players[k]
 		var m := float(place_mix[k])
 		var v: float = sin(m * PI * 0.5) * (1.0 - score.lead())
-		p.volume_db = lin(v) - 5.0
+		p.volume_db = lin(v) - 5.0 + band * 3.5
 		if v > 0.0 and not p.playing:
 			p.play(float(theme_pos.get(k, 0.0)))
 		elif v <= 0.0 and p.playing:
 			theme_pos[k] = p.get_playback_position()
 			p.stop()
 
+## Somebody plays in the street (onfoot/pastimes.gd): the place's own music is
+## theirs, and louder beside them. 0 to 1, asked for every frame.
+var band := 0.0
+
 func step_music(dt: float):
+	band = maxf(0.0, band - dt)
 	score.step(dt)
 	step_place(dt, music_place())
 	# soundtrack layers: isolation early, rhythm and industry as the empire grows

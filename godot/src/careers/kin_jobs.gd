@@ -235,27 +235,27 @@ func draw(d, o: Dictionary, col: Color, k: float):
 		var tx := "RAIDERS TOO CLOSE TO SING" if o.get("jam", false) and not o.get("sung", false) else ("COME CLOSER AND THEY BEGIN" if u <= 0.0 else "THE SONG  %d%%" % int(100.0 * u))
 		for i in range(3):
 			var f := fposmod(g.time * 0.25 + i / 3.0, 1.0)
-			d.ci.draw_arc(c, SONG_R * f, 0, TAU, 64, Color(GOLD if o.get("sung", false) else LILAC, 0.25 * (1.0 - f)), 2.0 * k)
-		d.ci.draw_arc(c, SONG_R, 0, TAU, 72, Color(col, 0.35), 1.5 * k)
+			g.jrings.pulse(c, SONG_R, f, GOLD if o.get("sung", false) else LILAC)
+		g.jrings.ring(c, SONG_R, Color(col, 0.35))
 		if u > 0.0:
-			d.ci.draw_arc(c, SONG_R, -PI / 2, -PI / 2 + TAU * u, 72, GOLD, 3.5 * k)
+			g.jrings.fill(c, SONG_R, u, GOLD)
 		d.label(c + Vector2(0, -SONG_R - 10.0 * k), tx, HARD if tx.begins_with("RAIDERS") else GOLD, 11)
 		if u > 0.0 and not o.get("sung", false) and me.distance_to(c) < g.abilities.CHORUS_R and g.abilities.given() != "" and g.abilities.blocked("chorus") == "":
 			d.label(me + Vector2(0, -72.0 * k), "SING WITH THEM  [%s]" % g.controls.label("ability_4"), GOLD, 11)
 		return
 	for sp in o.get("spots", []):
 		if str(sp.st) == "done" and d.visible(sp.p, 200.0):
-			d.ci.draw_arc(sp.p, 26.0, 0, TAU, 32, Color(GOLD, 0.4 + 0.2 * sin(g.time * 1.3)), 1.5 * k)
+			g.jrings.ring(sp.p, 26.0, Color(GOLD, 0.4 + 0.2 * sin(g.time * 1.3)))
 	var sp := next(o)
 	if sp.is_empty() or me.distance_to(g.fermata.pos()) > 2600.0:
 		return
 	var u := hummed / 1.1
 	if near_k > 0.0 and u < 1.0:
-		d.ci.draw_arc(me, (60.0 + 90.0 * near_k) * (0.4 + 0.6 * u), 0, TAU, 48, Color(LILAC.lerp(GOLD, near_k), (0.25 + 0.6 * near_k) * (1.0 - u)), (1.5 + 3.0 * near_k) * k)
+		g.jrings.pulse(me, 60.0 + 90.0 * near_k, 0.3 + 0.7 * u, LILAC.lerp(GOLD, near_k))
 	var words := "SLOW DOWN TO LISTEN" if too_fast() else ("SHE SOUNDS RIGHT HERE" if near_k <= 0.0 else ("A SOUR NOTE, FAR OFF" if near_k < 0.4 else ("LOUDER" if near_k < 0.8 else "VERY CLOSE")))
 	if me.distance_to(sp.p) < FIND_R:
 		var f := float(sp.t) / HOLD_T
-		d.ci.draw_arc(sp.p, 40.0 + 6.0 * sin(g.time * 9.0) * (1.0 - f), 0, TAU, 40, Color(SOUR.lerp(GOLD, f), 0.8), 2.5 * k)
-		d.ci.draw_arc(sp.p, 54.0, -PI / 2, -PI / 2 + TAU * clampf(f, 0.0, 1.0), 40, GOLD, 3.5 * k)
+		g.jrings.ring(sp.p, 40.0 + 6.0 * sin(g.time * 9.0) * (1.0 - f), Color(SOUR.lerp(GOLD, f), 0.8))
+		g.jrings.fill(sp.p, 54.0, clampf(f, 0.0, 1.0), GOLD)
 		words = "HOLD STILL  %d%%" % int(100.0 * f) if _slow(SLOW) else "HERE. HOLD STILL"
 	d.label(me + Vector2(0, -72.0 * k), words, GOLD if near_k > 0.8 else LILAC, 11)

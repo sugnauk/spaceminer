@@ -38,6 +38,7 @@ extends Node
 
 const Feats := preload("res://src/progression/feats.gd")
 const SCAN_EVERY := 1.0
+const REV := 2                    # raise when entries are added that old saves have earned
 const NOTE_COL := Color("#9fd8ff")
 
 var g
@@ -303,6 +304,7 @@ func where_on_foot() -> String:
 		match f:
 			"sales_hall.gd", "ship_hall.gd": return "sales_hall"
 			"home_base.gd": return "home"
+			"casino_deck.gd": return "casino"
 			"derelict.gd": return "derelict"
 			_: return "exchange"
 	return ""
@@ -313,13 +315,18 @@ func scan() -> Array:
 	if g.S.is_empty():
 		return []
 	var before: Dictionary = st().seen.duplicate()
-	var silent := not bool(st().get("primed", false))
+	# a save from before these entries catches up on them quietly too
+	var silent := not bool(st().get("primed", false)) or int(st().get("rev", 1)) < REV
+	if silent:
+		st().primed = false
+	st().rev = REV
 	_scan_world()
 	_scan_people()
 	_scan_ships()
 	_scan_threats()
 	_scan_lore()
 	_scan_guides()
+	_scan_newer()
 	feats.check(silent)
 	st().primed = true
 	var got: Array = []
@@ -345,11 +352,17 @@ func _scan_world():
 			discover("place_sales_hall")
 			discover("place_exchange")
 		"home": discover("place_home")
+		"casino": discover("place_casino")
 		"derelict": discover("place_derelict_inside")
 	if g.get("fuel") != null and g.fuel.at_station():
 		discover("place_exchange")
 	var law := _s("law")
-	if (g.get("law") != null and g.law.in_prison()) or _n(law, "served") > 0 or _n(law, "escapes") > 0:
+	var been: Dictionary = law.get("been", {})
+	if been.has("clans"):
+		discover("place_deadweight")
+	if been.has("swarm"):
+		discover("place_larder")
+	if been.has("concord") or been.is_empty() and (_n(law, "served") > 0 or _n(law, "escapes") > 0):      # an old save only knew the one
 		discover("place_gravelock")
 
 func _scan_people():
@@ -501,6 +514,48 @@ func _scan_guides():
 			discover("guide_travel")
 	if _n(_s("pilot"), "deaths") > 0:
 		discover("guide_insurance")
+
+## The newer places, fights and pastimes (v0.375).
+func _scan_newer():
+	for id in ["works", "trade", "gate"]:
+		if g.get("line") != null and g.line.open(id):
+			discover("place_line_" + id)
+	if not (_s("arcade").get("tried", []) as Array).is_empty() or _n(_s("arcade"), "pool") > 0 and _s("arcade").pool.max() > 0:
+		discover("place_arcade")
+	var fests := _s2(_s("festivals"), "best")
+	for k in ["song", "bloom"]:
+		if int(fests.get(k, 0)) > 0:
+			discover("place_" + k)
+	var cup := _s2(_s("broadside"), "cup")
+	if not _s2(cup, "won").is_empty() or bool(_s2(cup, "cur").get("in", false)):
+		discover("place_cups")
+	if not _s2(_s("broadside"), "tally").is_empty():
+		discover("guide_broadside")
+	if not _s2(_s("casino"), "tally").is_empty() or _n(_s("casino_heist"), "done") > 0:
+		discover("place_casino")
+	if is_unlocked("place_casino"):
+		discover("guide_casino")
+	for k in _s2(_s("giants"), "kills"):
+		var kind := {"stone": "ray", "spotted": "ray"}.get(str(k), str(k)) as String
+		discover("thr_giant_" + kind)
+	for k in _s2(_s("dhunts"), "kills"):
+		discover("thr_deep_" + str(k))
+	for k in _s2(_s("bosses"), "wins"):
+		discover("thr_boss_" + str(k))
+	for r in _s2(_s("captains"), "met").values():
+		if r is Dictionary and int(r.get("met", 0)) > 0:
+			discover("lore_captains")
+			break
+	if not (_s("crew").get("list", []) as Array).is_empty() or not _s2(_s("crew"), "hired").is_empty():
+		discover("guide_crew")
+	var me := _s("personal")
+	if minf(float(me.get("hunger", 100.0)), float(me.get("thirst", 100.0))) < 90.0:
+		discover("guide_needs")
+	if is_unlocked("place_derelict_inside") or _n(_s("ground"), "done") > 0:
+		discover("guide_roll")
+	var cb := _s("contraband")
+	if not _s2(_s("btrade"), "dealt").is_empty() or not _s2(_s("btrade"), "fed").is_empty() or float(cb.get("earned", 0.0)) > 0.0:
+		discover("guide_street")
 
 # -------------------------------------------------------------------- clock
 

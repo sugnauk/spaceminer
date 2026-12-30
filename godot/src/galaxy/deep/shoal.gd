@@ -7,12 +7,20 @@ extends RefCounted
 ##
 ##   moon    silkfin, round the crystal: off the hole it will come out of, off its line
 ##   nebula  bream, over the cloud: off the light that swells, into the gaps
+##   hole    silkfin, well out from the hole: off the line of its arms, out of its rocks' and its fire's way, not over it when it comes up
+##   sun     cinder carp, in the shade: off its line, out of its dust and its eyes' light
+##   grave   rivet biters, among the wrecks: off what it swings, out from under it, away from its mouth
+##   wound   kiln gurnards, over the cracked moon: off its cracks and what falls, in under its dome when it runs over
+##   chain   silkfin, inside its ring: out of its threads and what it spits, off its great bell's line
+##   ram     silkfin, among the wrecks: off its line, out from under its tail, through the gaps in its song
+##   squat   rivet biters, over the deck: off its claw's line, out of its ship's reach, off the lines that spark
 ##   ring    sprats, ahead of you down the lane: through every row, hole and gap
 ##
 ## A few times a second the shoal looks at places near you (_spots), asks of each
 ## how bad it will be there (risk(), 0 is safe) and makes for the best; each
 ## fish keeps its own place in the shoal and its own time.
 
+const Body := preload("res://src/galaxy/deep/chain_body.gd")
 const FishBody := preload("res://src/art/fish_body.gd")
 const KINDS := {
 	"moon": {"nm": "silkfin", "n": 9, "k": 0.8, "wide": 80.0, "speed": 520.0, "col": Color(0.95, 0.6, 1.0),
@@ -20,7 +28,23 @@ const KINDS := {
 	"nebula": {"nm": "bream", "n": 8, "k": 0.85, "wide": 94.0, "speed": 540.0, "col": Color(1.0, 0.82, 0.5),
 		"say": "The bream feel it coming: they swim where it won't strike"},
 	"ring": {"nm": "sprat", "n": 9, "k": 1.15, "wide": 72.0, "speed": 620.0, "col": Color(0.7, 0.9, 1.0),
-		"say": "The sprats know the way: follow them through"}}
+		"say": "The sprats know the way: follow them through"},
+	"storm": {"nm": "silkfin", "n": 9, "k": 0.8, "wide": 84.0, "speed": 560.0, "col": Color(0.7, 0.92, 1.0),
+		"say": "The silkfin feel the storm: they swim where it won't strike"},
+	"hole": {"nm": "silkfin", "n": 8, "k": 0.8, "wide": 80.0, "speed": 560.0, "col": Color(0.6, 0.9, 1.0),
+		"say": "The silkfin feel it coming: they swim where it won't strike"},
+	"sun": {"nm": "carp", "n": 8, "k": 0.9, "wide": 80.0, "speed": 620.0, "col": Color(1.0, 0.66, 0.4),
+		"say": "The cinder carp know the shade: they swim where it won't strike"},
+	"grave": {"nm": "biter", "n": 8, "k": 0.9, "wide": 80.0, "speed": 560.0, "col": Color(0.7, 0.85, 1.0),
+		"say": "The rivet biters live off its leavings: they know where it won't strike"},
+	"chain": {"nm": "silkfin", "n": 9, "k": 0.7, "wide": 78.0, "speed": 560.0, "col": Color(0.85, 0.65, 1.0),
+		"say": "The silkfin live among its threads: they know where it won't sting"},
+	"ram": {"nm": "silkfin", "n": 9, "k": 0.9, "wide": 96.0, "speed": 620.0, "col": Color(0.55, 1.0, 0.9),
+		"say": "The silkfin feel it turn: they swim where it won't come"},
+	"squat": {"nm": "biter", "n": 9, "k": 0.9, "wide": 92.0, "speed": 620.0, "col": Color(1.0, 0.72, 0.5),
+		"say": "The rivet biters live on its ship: they know where it won't strike"},
+	"wound": {"nm": "gurnard", "n": 7, "k": 0.6, "wide": 84.0, "speed": 580.0, "col": Color(1.0, 0.72, 0.42),
+		"say": "The kiln gurnards came for the warmth: they feel the ground before it blows"}}
 const THINK := 0.12
 const ROOM := 90.0                # they want to be this far outside what will be hit
 const KEEP := 90.0                # ... and this far from your ship
@@ -51,7 +75,7 @@ func _init(deep, what: String):
 
 ## Only once the fight is on, and not inside the leviathan.
 func here() -> bool:
-	return not fish.is_empty() and d.w != null and d.w.stage in ["fight", "dying"] and not (kind == "nebula" and d.w.inside)
+	return not fish.is_empty() and d.w != null and d.w.stage in ["fight", "dying"] and not (kind == "nebula" and d.w.inside) and not (kind == "hole" and d.w.inner != null)
 
 # ------------------------------------------------------------ what is coming
 
@@ -76,6 +100,163 @@ func risk(q: Vector2) -> float:
 			k += _nebula(w, q)
 		"ring":
 			k += _ring(w, q)
+		"storm":
+			k += _storm(w, q)
+		"hole":
+			k += _hole(w, q)
+		"sun":
+			k += _sun(w, q)
+		"grave":
+			k += _grave(w, q)
+		"wound":
+			k += _wound(w, q)
+		"chain":
+			k += _chain(w, q)
+		"ram":
+			k += _ram(w, q)
+		"squat":
+			k += _squat(w, q)
+	return k
+
+func _chain(w, q: Vector2) -> float:
+	var k := 0.0
+	if w.move == "clap":                            # on the line between its two ends
+		k += clampf((absf((q - (w.o.c as Vector2)).dot(Vector2.from_angle(float(w.o.fold_a)).orthogonal())) - 50.0) / 90.0, 0.0, 2.0)
+	if w.move == "squeeze" and w.told.has("c"):
+		k += clampf((q.distance_to(w.told.c) - 110.0) / 120.0, 0.0, 2.0)
+	for b in w.far:
+		if w.lash_near(int(b), q) < 90.0:
+			k += 1.0
+	for s in w.drops:
+		if float(s.t) > -0.3:
+			k += _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 0.8, 24.0) * 0.6
+	for s in w.mines:
+		k += _round(q, s.p, 90.0)
+	if w.move == "draw":
+		k += _round(q, Vector2(w.hq.x, w.hq.y), 220.0)
+	k += clampf((Body.sting(8, 1.0, 1.1) + 40.0 - float(w.near(q)[2])) / 90.0, 0.0, 1.0)
+	return k if w.inside_ring(q) else k + 3.0
+
+func _wound(w, q: Vector2) -> float:
+	var hub: Vector2 = w.hub()
+	var far := q.distance_to(hub)
+	var k := clampf((q.y - 610.0) / 40.0, 0.0, 2.0) + clampf((absf(q.x) - 880.0) / 50.0, 0.0, 2.0) + _round(q, hub, 110.0) + clampf((-20.0 - q.y) / 60.0, 0.0, 1.0)
+	for s in w.splits:
+		k += _line(q, s.q.pts[0], s.q.pts[-1], 44.0)
+	for s in w.vents:
+		k += _round(q, s.p, 60.0)
+	for s in w.globs:
+		k += _round(q, s.b, 50.0)
+	for s in w.rings:
+		if not bool(s.wet) and far > float(s.r) - 40.0 and not w._gap(s, (q - hub).angle()):
+			k += 1.2
+	match w.move:
+		"whirl":
+			if int(w.ms) < 2:
+				k += clampf((700.0 - far) / 70.0, 0.0, 2.0)
+		"hose":
+			if w.told.has("jet"):
+				k += _line(q, w.told.jet[0], w.told.jet[1], 60.0)
+		"flood":
+			if int(w.ms) < 2:
+				k += clampf((far - 240.0) / 40.0, 0.0, 3.0)
+	return k
+
+func _ram(w, q: Vector2) -> float:
+	var k := clampf((absf(q.x) - 1080.0) / 60.0, 0.0, 2.0) + clampf((absf(q.y - 30.0) - 600.0) / 60.0, 0.0, 2.0)
+	var on: Array = w.near(q, q)
+	k += clampf((ROOM - float(on[0])) / ROOM, 0.0, 2.0)
+	if w.move in ["ram", "gore"] and int(w.ms) in [1, 2]:
+		var a: Vector2 = w.v2(w.head)
+		k += _line(q, a, a + w.ahead() * 1700.0, 170.0)
+	elif w.move == "slap" and w.told.has("hit") and int(w.ms) in [1, 2]:
+		k += _round(q, w.told.hit, 200.0)
+	elif w.move == "breach" and w.told.has("at") and int(w.ms) in [1, 2, 3]:
+		k += _round(q, w.told.at, 240.0)
+	for s in w.rings:
+		var o: Vector2 = q - (s.c as Vector2)
+		if o.length() > float(s.r) - 40.0 and o.length() < float(s.r) + 260.0 and not w._gap(s, o.angle()):
+			k += 1.5
+	for s in w.h.stones:
+		k += _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 1.2, float(s.r)) if s.has("id") else 0.6 * _round(q, s.p, float(s.r) * 0.7)
+	return k
+
+func _squat(w, q: Vector2) -> float:
+	var k := clampf((absf(q.x) - 1080.0) / 60.0, 0.0, 2.0) + clampf((absf(q.y - 30.0) - 600.0) / 60.0, 0.0, 2.0)
+	k += clampf((ROOM - float(w.near(q, q)[0])) / ROOM, 0.0, 2.0)
+	if w.move == "snap" and int(w.ms) in [0, 1, 2]:
+		k += _line(q, w.at, w.at + w.face() * 900.0, 80.0)
+	elif w.move == "swing" and int(w.ms) in [1, 2]:
+		k += clampf((w.SWING + 30.0 - q.distance_to(w.at)) / ROOM, 0.0, 2.0)
+	elif w.move == "den" and int(w.ms) in [2, 3, 5]:
+		k += _line(q, w.at, w.at + (w.told.get("aim", Vector2(0, 1)) as Vector2) * 950.0, 110.0)
+	elif w.move == "clutch" and int(w.ms) in [0, 1, 2]:
+		k += _line(q, w.at, w.at + w.face() * 900.0, 130.0)
+	for l in w.h.live:
+		var e: Array = w.h.ends(int(l.axis), int(l.n))
+		k += _line(q, e[0], e[1], 45.0)
+	for s in w.shells:
+		k += 0.6 * _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 0.9, 20.0)
+	for s in w.h.stones:
+		k += _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 1.2, float(s.r)) if s.has("id") else 0.6 * _round(q, s.p, float(s.r) * 0.7)
+	return k
+
+func _grave(w, q: Vector2) -> float:
+	var k := clampf((q.y - 580.0) / 60.0, 0.0, 2.0) + clampf((absf(q.x) - 860.0) / 60.0, 0.0, 2.0) + _round(q, w.middle(), 270.0)
+	for s in w.h.stones:
+		k += 0.6 * _round(q, s.p, float(s.r) * 0.7)
+	for s in w.stings:
+		k += 0.5 * _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 0.5, 20.0)
+	for s in w.thrown:
+		k += _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 1.2, float(s.r))
+	match w.move:
+		"swing":                                     # as far out as you are is where it comes by
+			if w.told.has("r") and int(w.ms) < 2:
+				k += clampf((130.0 + ROOM - absf(q.distance_to(w.v2(w.q)) - float(w.told.r))) / ROOM, 0.0, 2.0)
+		"reach", "crush":
+			if w.told.has("at") and int(w.ms) < 2:
+				k += _round(q, w.told.at, 150.0)
+		"drop":
+			if w.told.has("at"):
+				k += _round(q, w.told.at, 270.0)
+		"gulp":
+			k += clampf(1.6 - q.distance_to(w.mouth_at()) / 420.0, 0.0, 2.0)
+	return k
+
+func _sun(w, q: Vector2) -> float:
+	var k: float = (1.0 - w.h.shade_at(q)) * (2.0 if w.move == "flare" else 0.5)
+	k += clampf((q.y - 560.0) / 60.0, 0.0, 2.0) + clampf((absf(q.x) - 860.0) / 60.0, 0.0, 2.0) + clampf((-130.0 - q.y) / 60.0, 0.0, 2.0)
+	if w.move != "flare":
+		k += _round(q, w.q, 130.0)
+	for c in w.clouds:
+		k += _round(q, c.at, float(c.r))
+	for b in w.beams:
+		var from: Vector2 = w.eye_at(int(b.e))
+		k += _line(q, from, from + (b.dir as Vector2) * 1400.0, 40.0)
+	for s in w.scales:
+		k += 0.5 * _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 0.6, 20.0)
+	if w.move == "clap" and int(w.ms) == 0:         # it is on its way: start leaving where it will stop
+		k += 0.15 * _round(q, w.to, w.CLAP_R)
+	if w.move == "dive" and int(w.ms) == 0 or w.move == "glare" and int(w.ms) == 2:      # it will fall at you
+		k += _line(q, w.q, w.me() + (w.me() - w.q), 80.0)
+	return k
+
+func _hole(w, q: Vector2) -> float:
+	var k := clampf((900.0 - q.length()) / 220.0, 0.0, 3.0) + clampf((q.length() - 1880.0) / 60.0, 0.0, 2.0)
+	for s in w.h.stones:
+		if str(s.id) != "food":
+			k += _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 0.9, float(s.r))
+	for x in w.h.hands:
+		var off := angle_difference(w.h.hand_at(x, q.length()), q.angle()) * float(x.dir) * q.length()
+		k += clampf((420.0 - absf(off)) / 120.0, 0.0, 2.0)
+	if w.move == "grab" and int(w.ms) == 0:         # it will strike at you: not along that line
+		k += _line(q, w.mouth(), w.me(), 70.0)
+	if w.move == "rise" and int(w.ms) < 4:          # it is under there, and on its way up
+		k += clampf((160.0 - w.outside(q)) / 90.0, 0.0, 3.0)
+	if w.move == "sweep" and int(w.ms) < 2:         # as far as its arms come, but not over its shell
+		k += clampf((w.outside(q) - 40.0) / 80.0, 0.0, 2.0) * clampf((1650.0 - q.distance_to(w.q)) / 200.0, 0.0, 1.0)
+	if w.move == "world" and int(w.ms) == 1:
+		k += _round(q, w.held_at(), 420.0)
 	return k
 
 func _body(w, q: Vector2) -> float:
@@ -155,6 +336,24 @@ func _ring(w, q: Vector2) -> float:
 		k += clampf(-signf(w.q.y) * q.y / 200.0, 0.0, 1.0)
 	return k
 
+## It is under you all the time, so its body is nothing to fear: its veil, its
+## ribbons, its thunder and the place it comes up are.
+func _storm(w, q: Vector2) -> float:
+	var k := 0.0
+	if w.move == "curtain" and int(w.ms) >= 1:
+		for s in w._lit():
+			var e: Array = w.hem(s)
+			k += _line(q, e[0], (e[0] as Vector2) + (w.way as Vector2) * 900.0, 40.0) + _line(q, ((e[0] as Vector2) + e[1]) * 0.5, ((e[0] as Vector2) + e[1]) * 0.5 + (w.way as Vector2) * 900.0, 120.0)
+	for l in w.lanes.slice(1):
+		k += _line(q, l[0], l[1], 50.0)
+	for x in w.rings:
+		k += clampf(1.0 - absf(q.distance_to(x.o) - float(x.r) - 60.0) / 110.0, 0.0, 1.0)
+	if w.move == "rise" and int(w.ms) in [1, 2]:
+		k += _round(q, Vector2(w.glow.x, w.glow.y) if int(w.ms) == 1 else w.at, 210.0)
+	for s in w.spokes:
+		k += _line(q, w.at, (w.at as Vector2) + Vector2.from_angle(float(s[0])) * 1250.0, 60.0)
+	return k
+
 ## Somewhere to be, near you: never on top of you, never in the rock.
 func _spots() -> Array:
 	var m: Vector2 = d.w.me()
@@ -164,7 +363,7 @@ func _spots() -> Array:
 		for i in range(21):
 			out.append(Vector2(x, -300.0 + 30.0 * i))
 		return out
-	for r in [150.0, 260.0, 380.0]:
+	for r in [150.0, 260.0, 380.0, 540.0] if kind in ["sun", "squat"] else [150.0, 260.0, 380.0]:      # (the moth's wings come down on a lot of room, and so does the Squatter's ship)
 		for i in range(14):
 			out.append(m + Vector2.from_angle(i * TAU / 14.0 + r) * r)
 	return out
@@ -179,6 +378,8 @@ func _choose():
 			continue
 		var far: float = q.distance_to(m)
 		var c := risk(q) * 900.0 + at.distance_to(q) * 0.5 + far * 0.35 + maxf(0.0, far - 460.0) * 3.0 + maxf(0.0, KEEP + 30.0 - far) * 6.0
+		if kind == "sun":                            # not straight through what is coming, to be safe behind it
+			c += (risk(at.lerp(q, 0.35)) + risk(at.lerp(q, 0.7))) * 350.0
 		c -= 60.0 if q == was else 0.0               # it doesn't dither
 		if kind == "ring" and q == was:
 			c += absf(q.x - m.x - 210.0) * 0.9

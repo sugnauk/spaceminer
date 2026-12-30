@@ -11,8 +11,9 @@ extends RefCounted
 ##    half hull: their cooldowns reset and run faster, and an outlaw captain
 ##    cloaks and seeds mines as it runs. A Vharr Mantle cloaks to attack.
 ##  * Fair: at most MAX_WINDING ships wind up at once and casts are spaced
-##    GAP apart. Every wind-up shows a ring and its name over the ship, and
-##    the lance shows its aim line, locking just before it fires.
+##    GAP apart. Every wind-up shows on the ship itself, with lights and a
+##    sound of its own (foe_tells.gd) and never a name, and the lance shows
+##    its aim line, locking just before it fires.
 ##  * Counters: Vector Dash phases through lances, torpedoes and blasts;
 ##    your Flak Screen eats their rockets, torpedoes and drones; your EMP
 ##    cancels their wind-ups and fizzles their projectiles; their EMP strips
@@ -22,10 +23,12 @@ extends RefCounted
 ##
 ## Hooks: rate() (dogfight enemy cadence, Overdrive), hidden() (pilot
 ## targetable and combat_view: cloaked), player_stalled() (their Ion Net
-## on you: step() bleeds off your speed), step() from dogfight.step, draw()
-## from dogfight.draw; abilities.gd calls emp_hit(), flak_hit() and
+## on you: step() bleeds off your speed), step() from dogfight.step;
+## ability_fx.gd draws it all; abilities.gd calls emp_hit(), flak_hit() and
 ## reveal_near().
 ## All runtime: nothing saved.
+
+const Tells = preload("res://src/flight/foe_tells.gd")
 
 var g
 var rng := RandomNumberGenerator.new()
@@ -42,7 +45,7 @@ const DEFS := {
 	"emp": {"name": "EMP Burst", "cd": 30.0, "wind": 1.3, "rng": 240.0, "col": Color("#b78cff")},
 	"arc": {"name": "Arc Wave", "cd": 20.0, "wind": 0.9, "rng": 200.0, "col": Color("#8fd8ff")},
 	"lance": {"name": "Lance Shot", "cd": 22.0, "wind": 1.6, "rng": 750.0, "col": Color("#ffffff")},
-	"broadside": {"name": "Broadside", "cd": 24.0, "wind": 1.1, "rng": 600.0, "col": Color("#ffd27a")},
+	"broadside": {"name": "Full Salvo", "cd": 24.0, "wind": 1.1, "rng": 600.0, "col": Color("#ffd27a")},
 	"flak": {"name": "Flak Screen", "cd": 28.0, "wind": 0.5, "rng": 600.0, "col": Color("#ffe08a")},
 	"drones": {"name": "Hunter Drones", "cd": 26.0, "wind": 0.6, "rng": 800.0, "col": Color("#ff4a4a")},
 	"gravity": {"name": "Gravity Well", "cd": 34.0, "wind": 1.3, "rng": 600.0, "col": Color("#a050ff")},
@@ -95,7 +98,6 @@ var wells: Array = []    # {p, t, fac, dmg}
 var tethers: Array = []  # {id, t}
 var stall_t := 0.0
 var enraged := {}        # boss id -> true once past half hull
-var clock := 0.0
 var stats := {"casts": 0, "fizzled": 0, "enraged": 0}
 
 func _init(game):
@@ -221,7 +223,6 @@ func _can_act(s: Dictionary) -> bool:
 	return str(s.get("state", "")) == "engage" or s.get("flee", false)
 
 func step(wi: int, dt: float):
-	clock += dt
 	gap = maxf(0.0, gap - dt)
 	stall_t = maxf(0.0, stall_t - dt)
 	if stall_t > 0.0:
@@ -297,7 +298,7 @@ func _start(s: Dictionary, k: String):
 		return
 	winding[int(s.id)] = {"k": k, "t": w, "max": w, "aim": aim}
 	if not g.smoke:
-		g.audio.play("ab_lance_charge" if k in ["lance", "emp", "gravity"] else "ab_charge", s.p, -8.0)
+		g.audio.play(Tells.SOUND % k, s.p, -6.0, 1.0)
 
 func _wind(s: Dictionary, e: Dictionary, dt: float):
 	e.t = float(e.t) - dt
@@ -597,24 +598,3 @@ func _land(e: Dictionary, at: Vector2):
 			ab._ring(at, 6.0, 90.0, 0.3, Color("#ffd0a0"), 3.0, 8.0)
 			_sfx("ab_mine_blast", at)
 			_hurt(float(e.dmg), str(e.fac), at)
-
-# --------------------------------------------------------------- drawing
-
-## Only the words: the name of what a ship is winding up (ability_fx.gd draws
-## the effects as voxels).
-func draw(ci: CanvasItem, w: Dictionary, _lw: float):
-	var font: Font = g.abilities.font
-	if font == null:
-		return
-	var zk := maxf(0.25, float(g.zoom))
-	for id in winding:
-		var s: Dictionary = g.combat.find(w, int(id))
-		if s.is_empty():
-			continue
-		var k := str(winding[id].k)
-		var pulse := 0.5 + 0.5 * sin(clock * 24.0)
-		var txt := "⚠ " + str(def(k).name).to_upper()
-		var fs := int(12.0 / zk)
-		var p: Vector2 = (s.p as Vector2) + Vector2(-80.0 / zk, -g.abilities._r(s) - 26.0 / zk)
-		ci.draw_string_outline(font, p, txt, HORIZONTAL_ALIGNMENT_CENTER, 160.0 / zk, fs, int(4.0 / zk), Color(0, 0, 0, 0.8))
-		ci.draw_string(font, p, txt, HORIZONTAL_ALIGNMENT_CENTER, 160.0 / zk, fs, Color("#ff8a6a").lerp(def(k).col, pulse))

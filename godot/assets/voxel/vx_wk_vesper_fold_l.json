@@ -8,5 +8,6 @@
  "name": "vx_wk_vesper_fold_l",
  "w": 70,
  "h": 34,
- "depth": 31
+ "depth": 31,
+ "belly": true
 }

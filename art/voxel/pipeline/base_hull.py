@@ -29,6 +29,10 @@ from spacedock import Piece  # noqa: E402
 TAU = math.tau
 CW, CH = 46, 38      # voxels a room square, 2 world units each (base_hull.gd CELL)
 SZ, D = 78, 13       # layers worked in; the body is D of them thick, its top level with the flight plane
+KEEL = 42            # the body goes on this far under the deck: rooms with lit windows (base_hull.gd THICK is twice D + KEEL)
+RISE = 15            # storeys put under every room's roof (base_hull.gd RISE is twice this)
+MORE = {"hire": 14, "trophy": 8, "quarters": 8, "paint": 5}      # ... and these stand higher still; no door is ever behind them
+FLAT = ("yard0", "yard1", "yard2")      # what stands on the open deck stays low
 CUT = 5              # corners taken off every room
 # a landing door's half width and half length by bay class, in voxels (base_hull.gd DOOR_R is twice the width)
 DOOR = {"s": (15.5, 22), "m": (34, 48), "l": (54, 78), "xl": (84, 118)}
@@ -121,7 +125,7 @@ def r_bay(p, cls):
             for sy in (-1, 1):
                 cx, cy = sx * (W - 15), sy * (L - 14 if W - 15 > R + 13 else (L + H + 7) / 2)   # by the door if there is room, or on the end blocks
                 if sx > 0 and sy < 0:
-                    p.slab(p.ngon(cx, cy, 8, 8, .39), z, z + 18, "hull", rim="trim", bevel=True); p.slab(p.ngon(cx, cy, 10, 8, .39), z + 18, z + 23, "dark", top="hull", rim="trim"); p.g[p.rim(p.ngon(cx, cy, 10, 8, .39)), z + 19:z + 22] = p.c("lit"); p.mast(cx, cy, 10)
+                    p.slab(p.ngon(cx, cy, 8, 8, .39), z, z + 18, "hull", rim="trim", bevel=True); p.slab(p.ngon(cx, cy, 10, 8, .39), z + 18, z + 23, "dark", top="hull", rim="trim"); p.g[p.rim(p.ngon(cx, cy, 10, 8, .39)), z + 19:z + 22] = p.c("lit"); p.mast(cx, cy, 3 if cls == "xl" else 10)
                 else:
                     p.slab(p.disc(cx, cy, 7), z, z + 9, "alt", rim="trim2"); p.dome(cx, cy, 6, z + 9, 4, "hull", 6, "metal2")
     else:
@@ -241,18 +245,60 @@ def r_trophy(p):
 def r_museum(p):
     """A long hall under a glass vault, a lantern dome on each corner."""
     hall(p, 22, "hull", "trim")
-    q = p.rect(-p.W + 24, p.W - 24, -27, 27); p.slab(q, 22, 28, "alt", rim="trim2", bevel=True)
-    q = p.rect(-p.W + 28, p.W - 28, -22, 22); p.slab(q, 28, 30, "dark", rim="trim")
-    q = p.inset(q, 1); d = np.abs(p.y) / 21.5
+    b = p.H - 27; q = p.rect(-p.W + 24, p.W - 24, -b, b); p.slab(q, 22, 28, "alt", rim="trim2", bevel=True)
+    q = p.rect(-p.W + 28, p.W - 28, 5 - b, b - 5); p.slab(q, 28, 30, "dark", rim="trim")
+    q = p.inset(q, 1); d = np.abs(p.y) / (b - 5.5)
     z = (30 + 15 * np.sqrt(np.clip(1 - d ** 2, 0, 1))).astype(int); i, j = np.nonzero(q)
     p.g[i, j, z[i, j]] = p.c("glass"); p.g[i, j, z[i, j] - 1] = p.c("glow2")
-    r = q & ((np.mod(np.floor(p.x + 60), 12) < 1.5) | (np.abs(p.y) < 1) | (np.abs(np.abs(p.y) - 13) < 0.6)); i, j = np.nonzero(r)
+    r = q & ((np.mod(np.floor(p.x + 60), 12) < 1.5) | (np.abs(p.y) < 1) | (np.abs(np.abs(p.y) - (b - 5) * 0.6) < 0.6)); i, j = np.nonzero(r)
     p.g[i, j, z[i, j]] = p.c("trim"); p.g[i, j, z[i, j] - 1] = p.c("metal")
     for sx in (-1, 1):
         for sy in (-1, 1):
             x, y = sx * (p.W - 13), sy * (p.H - 13)
             p.slab(p.ngon(x, y, 9, 8, 0.39), 22, 31, "hull", rim="trim", bevel=True); p.g[p.rim(p.ngon(x, y, 9, 8, 0.39)), 25:28] = p.c("lit"); p.dome(x, y, 7, 31, 5, "alt", 8, "trim2")
     p.windows(15, 21, 4, share=0.8)
+
+def r_wings(p):
+    """The museum with a wing each side: its long hall between two courts, three little domes along each."""
+    side = p.W - 1.5 * CW + 4
+    hall(p, 22, "hull", "trim"); b = p.H - 27
+    vault(p, -p.W + side + 12, p.W - side - 12, b)
+    for sx in (-1, 1):
+        x = sx * (p.W - side / 2 - 2)
+        p.slab(p.rect(x - 17, x + 17, 8 - p.H, p.H - 8), 22, 27, "alt", rim="trim2", bevel=True)
+        for k in (-1, 0, 1):
+            lantern(p, x, k * (p.H - 24), 27)
+    p.windows(15, 21, 4, share=0.8)
+
+def r_great(p, eye=False):
+    """The great hall: a dome as wide as its ring of giants, lanterns round it. With the window, the dome is open at the top."""
+    hall(p, 22, "hull", "trim"); q = p.rect(-p.W + 12, p.W - 12, -p.H + 12, p.H - 12); p.slab(q, 22, 27, "alt", rim="trim2", bevel=True)
+    a, b = 74, 58; d = np.hypot(p.x / a, p.y / b)
+    p.slab(d < 1.08, 27, 31, "dark", rim="trim"); p.g[p.rim(d < 1.08), 28:30] = p.c("lit")
+    z = (31 + 20 * np.sqrt(np.clip(1 - d ** 2, 0, 1))).astype(int); i, j = np.nonzero(d < 1)
+    p.g[i, j, z[i, j]] = p.c("glass"); p.g[i, j, z[i, j] - 1] = p.c("glow2")
+    t = np.arctan2(p.y / b, p.x / a); ribs = (d < 1) & ((np.abs(np.sin(t * 5)) * d * 60 < 5) | (np.abs(d - 0.62) < 0.014)); i, j = np.nonzero(ribs)
+    p.g[i, j, z[i, j]] = p.c("trim"); p.g[i, j, z[i, j] - 1] = p.c("metal")
+    m = d < (0.34 if eye else 0.14); p.slab(m, 27, 53, "dark", rim="trim2")
+    if eye:
+        p.top(d < 0.3, "glow"); p.top((d < 0.3) & ((np.abs(np.sin(t * 2.5)) * d * 60 < 1.2) | (np.abs(d - 0.16) < 0.012)), "trim2")
+    else:
+        p.dome(0, 0, 8, 53, 5, "alt", 8, "trim2")
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            lantern(p, sx * (p.W - 22), sy * (p.H - 21), 27)
+        lantern(p, sx * (p.W - 22), 0, 27)
+    p.windows(15, 21, 4, share=0.8)
+
+def lantern(p, x, y, z):
+    q = p.ngon(x, y, 9, 8, 0.39); p.slab(q, z, z + 9, "hull", rim="trim", bevel=True); p.g[p.rim(q), z + 3:z + 6] = p.c("lit"); p.dome(x, y, 7, z + 9, 5, "alt", 8, "trim2")
+
+def vault(p, x0, x1, b):
+    q = p.rect(x0, x1, -b, b); p.slab(q, 22, 28, "alt", rim="trim2", bevel=True); q = p.rect(x0 + 4, x1 - 4, 5 - b, b - 5); p.slab(q, 28, 30, "dark", rim="trim")
+    q = p.inset(q, 1); d = np.abs(p.y) / (b - 5.5); z = (30 + 15 * np.sqrt(np.clip(1 - d ** 2, 0, 1))).astype(int); i, j = np.nonzero(q)
+    p.g[i, j, z[i, j]] = p.c("glass"); p.g[i, j, z[i, j] - 1] = p.c("glow2")
+    r = q & ((np.mod(np.floor(p.x + 60), 12) < 1.5) | (np.abs(p.y) < 1) | (np.abs(np.abs(p.y) - (b - 5) * 0.6) < 0.6)); i, j = np.nonzero(r)
+    p.g[i, j, z[i, j]] = p.c("trim"); p.g[i, j, z[i, j] - 1] = p.c("metal")
 
 def r_hire(p):
     hall(p, 24, "hull", "trim"); hall(p, 38, "alt", "trim", 0, (-18, 4, -14, 14), 24); hall(p, 48, "hull", "trim", 0, (-15, 0, -4, 12), 38)
@@ -295,9 +341,9 @@ def r_lot(p, n):
 
 
 def deck(style, mask, n=0):
-    """Half a square of the body: keel, lit band and a painted edge on the open sides."""
+    """Half a square of the body: rooms under the deck, a lit band and a painted edge on the open sides."""
     w, h = CW // 2, CH // 2
-    p = Piece(style, w, h, D + 1, 1.0, 7 + mask, 2.0)
+    p = Piece(style, w, h, KEEL + D + 1, 1.0, 7 + mask, 2.0)
     far = np.full(p.x.shape, 99.0)
     side = (w / 2 - p.x, h / 2 - p.y, w / 2 + p.x, h / 2 + p.y)       # in from the east, north, west and south
     for i in range(4):
@@ -308,10 +354,16 @@ def deck(style, mask, n=0):
         if not mask >> i & 1 and not mask >> j & 1:
             far = np.minimum(far, (side[i] + side[j] - CUT - 1) * 0.75)
     c = far > 0
-    p.slab(c & (far > 5), 0, 5, "dark2")
-    p.slab(c & (far > 2), 3, 9, "dark", top="metal2")
-    p.slab(c, 8, D, "hull", top="deck")
-    p.g[c & (far < 1), 10] = p.c("glow2")
+    k = KEEL
+    p.slab(c & (far > 6), 0, 5, "dark2")
+    p.slab(c & (far > 5), 4, 22, "alt")                               # two steps, each a few storeys
+    p.slab(c & (far > 3), 21, 24, "dark", top="metal2")
+    p.slab(c & (far > 2), 24, k + 3, "hull")
+    storeys(p, 6, 21)
+    storeys(p, 25, k + 3)
+    p.slab(c & (far > 1), k + 3, k + 9, "dark", top="metal2")
+    p.slab(c, k + 8, k + D, "hull", top="deck")
+    p.g[c & (far < 1), k + 10] = p.c("glow2")
     p.top(c & (far < 3), "trim")
     p.top(c & (far > 2) & (far < 3), "trim2")
     if mask == 15:                                                    # open deck: plating, a grating, a marked lane
@@ -329,11 +381,40 @@ def deck(style, mask, n=0):
 ROOMS = {
     "core": (r_core, 1, 1), "armoury": (r_armoury, 2, 1), "range": (r_range, 2, 1), "workshop": (r_workshop, 2, 1), "paint": (r_paint, 1, 1),
     "storage": (r_storage, 1, 1), "ore": (r_ore, 2, 1), "quarters": (r_quarters, 2, 1), "common": (r_common, 2, 1), "hydro": (r_hydro, 1, 1),
-    "trophy": (r_trophy, 1, 1), "museum": (r_museum, 3, 2), "hire": (r_hire, 1, 1), "obs": (r_obs, 1, 1), "cargo": (r_cargo, 2, 2), "yard0": (r_yard, 1, 1),
+    "trophy": (r_trophy, 1, 1), "museum": (r_museum, 3, 3), "hire": (r_hire, 1, 1), "obs": (r_obs, 1, 1), "cargo": (r_cargo, 2, 2), "yard0": (r_yard, 1, 1),
     "yard1": (r_yard, 1, 1), "yard2": (r_yard, 1, 1),
     "hangar_s": (lambda p: r_bay(p, "s"), 1, 2), "hangar_m": (lambda p: r_bay(p, "m"), 2, 4),
     "hangar_l": (lambda p: r_bay(p, "l"), 3, 6), "hangar_xl": (lambda p: r_bay(p, "xl"), 5, 9),
+    "museum_1": (r_wings, 5, 3), "museum_2": (r_great, 5, 5), "museum_3": (lambda p: r_great(p, True), 5, 5),      # with its expansions
 }
+
+
+def storeys(p, z0, z1, share=0.5):
+    """Storeys on the outer walls: a floor line, then lit windows two voxels high in groups, with dark ones and
+    plain wall between them so it never reads as brickwork."""
+    walls = [p.c(o) for o in ("hull", "alt", "dark")]
+    u = np.floor(p.x + p.y).astype(int)
+    for n, z in enumerate(range(z0, z1 - 4, 7)):
+        s = p.g[:, :, z] > 0
+        edge = p.rim(s) & np.isin(p.g[:, :, z], walls)
+        p.g[edge, z] = p.c("seam")
+        room = np.mod(u // 8 * 7919 + (n + 3) * 131, 97) / 97.0
+        pane = edge & (np.mod(u, 8) > 0) & (np.mod(u, 8) < 7) & (np.mod(u, 8) != 4)
+        for m, mat in ((room < share * 0.6, "lit"), ((room >= share * 0.6) & (room < share), "dim"), ((room >= share) & (room < share + 0.2), "glass")):
+            p.g[pane & m, z + 3:z + 5] = p.c(mat)
+    ribs = p.rim(p.g[:, :, z0] > 0) & (np.mod(u, 24) == 0)
+    p.g[ribs, z0:z1] = np.where(p.g[ribs, z0:z1] > 0, p.c("metal"), 0)
+
+
+def raise_(p, n):
+    """Stand a finished room on n more layers of wall, all with windows."""
+    z = D + 3
+    p.g = p.m.g = np.concatenate([p.g[:, :, :z], np.repeat(p.g[:, :, z:z + 1], n, axis=2), p.g[:, :, z:]], axis=2)
+    p.sz = p.m.sz = p.g.shape[2]
+    for a in p.m.anchors.get("blink", []):
+        a[2] = round(a[2] + n * 2.0, 2)
+    storeys(p, z, z + n)
+    p.ledge(z + n, "trim2")
 
 
 def lift_off(p, name):
@@ -352,6 +433,8 @@ def build(style, only=()):
         p = P(style, w, h, 40 + n * 13)
         p.slab(np.ones(p.x.shape, bool), 0, D, "dark")
         fn(p)
+        if key not in FLAT:
+            raise_(p, RISE + MORE.get(key, 0))
         p.dirt(0.7, ("deck", "deck2", "hull", "alt"))
         lift_off(p, "vx_roof_%s_%s" % (style, key))
     if only:

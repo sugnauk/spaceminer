@@ -1,11 +1,12 @@
 {
  "name": "vx_md_rust_stall_1",
  "voxel": 1.5,
- "w": 44,
- "h": 26,
+ "w": 82,
+ "h": 52,
  "pad": 1,
- "depth": 38,
+ "depth": 67,
  "volume_atlas": true,
  "anchors": {},
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

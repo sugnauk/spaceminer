@@ -1,0 +1,23 @@
+{
+ "name": "vx_int_vending_bare",
+ "voxel": 1.5,
+ "w": 31,
+ "h": 23,
+ "pad": 1,
+ "depth": 47,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    3.75
+   ],
+   [
+    -0.75,
+    3.75
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

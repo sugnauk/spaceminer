@@ -13,7 +13,9 @@ extends "res://src/stations/deck_room.gd"
 ## Gallows Rock is a hollowed rock, not one of these: it keeps exchange.gd.
 
 const Plans := preload("res://src/stations/station_plans.gd")
+const Outline := preload("res://src/stations/station_outline.gd")
 const Courts := preload("res://src/stations/deck_courts.gd")
+const Corners := preload("res://src/stations/card_corners.gd")
 const Marks := preload("res://src/stations/station_marks.gd")
 const Wonders := preload("res://src/stations/deck_wonders.gd")
 const Carriage := preload("res://src/stations/carriage.gd")
@@ -71,6 +73,7 @@ var tower := Vector2.ZERO
 var bays: Array = []            # the docks' cargo lifts (dock_lift.gd)
 var shaft                       # what of them is under the floor
 var desk_at := Vector2.INF      # the rescue desk's own place
+var corners                     # the games tables and their people (card_corners.gd)
 var court                       # round the station's landmark (deck_courts.gd)
 var doorways: Array = []        # kept clear while the deck is dressed: before each lift
 var house_at := Vector2.INF      # the doors of the auction house, where there is one
@@ -104,7 +107,7 @@ static func chart(shape_: String, dock: int, closed: Array, kit_ := "", homes_ :
 	var shops := {}
 	for id in pl.shops:
 		if not closed.has(id):
-			shops[id] = [0, int(pl.shops[id][0]), int(pl.shops[id][1])]
+			shops[id] = [0, int(pl.shops[id][0]), int(pl.shops[id][1])] + pl.shops[id].slice(3)
 	var c := Vector2(pl.tower[0], pl.tower[1])
 	var rooms: Array = [{"r": Rect2(c - Vector2(5, 5), Vector2(10, 10)), "name": "Tower hall", "sub": "Contract board"}]
 	for m in pl.marks:
@@ -149,7 +152,7 @@ func make_plan() -> Dictionary:
 	for id in plan.shops:
 		var s: Array = plan.shops[id]
 		if style_open(str(id)):
-			shops[id] = [0, int(s[0]), int(s[1])]
+			shops[id] = [0, int(s[0]), int(s[1])] + s.slice(3)
 	return {"floors": [{"id": "deck", "name": str(rs.name) if rs.has("name") else "CONCOURSE", "lv": 1, "crowd": 118, "sub": "Shops · trams · docks", "grid": gr}],
 		"shops": shops, "lifts": _ways_out(gr), "outside": {}}
 
@@ -182,6 +185,8 @@ func _pave(gr):
 func _ground(k: String, what: String) -> String:
 	if kit == "clan" and k in ["a", "c"] or kit == "" and k == "a":
 		what = "lane" if what == "floor" else "floor"
+	if kit == "hive":                     # wax is for inside the shops: hide where they trade, ribs where they work
+		return ("vx_int_dp_isle" if what == "floor" else "vx_int_floor_walk") if k in ["a", "b", "c", "q"] else ("vx_int_floor_dark" if what == "floor" else "vx_int_dp_isle")
 	return DISTRICTS[k][what]
 
 func _raised(x: int, y: int) -> bool:
@@ -293,7 +298,9 @@ func _lift_fits(q: Vector2, gr, tight := false) -> bool:
 				return false
 			z = h
 	for id in plan.shops:
-		if Rect2(float(plan.shops[id][0]) - 1.0, float(plan.shops[id][1]) - 1.0, SHOP_W + 2.0, SHOP_D + 3.0).intersects(Rect2(q - Vector2(1.6, 1.7), Vector2(3.2, 4.0))):
+		var sh: Array = plan.shops[id]
+		var sz := Vector2(sh[3], sh[4]) if sh.size() > 4 else Vector2(SHOP_W, SHOP_D)      # before there is a deck to ask
+		if Rect2(float(sh[0]) - 1.0, float(sh[1]) - 1.0, sz.x + 2.0, sz.y + 3.0).intersects(Rect2(q - Vector2(1.6, 1.7), Vector2(3.2, 4.0))):
 			return false
 	var need := Rect2(q - Vector2(2.0, 1.8 if tight else 2.0), Vector2(4.0, 4.6 if tight else 5.4))      # and room to walk up to it
 	for r in plan.marks:
@@ -342,7 +349,7 @@ func _lay_floor(f: int):
 	for y in range(gr.h):
 		for x in range(gr.w):
 			if gr.at(x, y) == Grid.VOID:
-				if ch(x, y) == "#":       # the hull's own rim, outside the walls
+				if ch(x, y) == "#" and not DeckSlants.beside(gr, x, y):       # the hull's own rim, outside the walls
 					add_static("vx_sm_roof" + ("_v2" if Vary.cell_hash(x, y, 8) % 9 == 0 else ""), at(f, x + 0.5, y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + y * T)
 				continue
 			if gr.model(x, y).begins_with("channel"):
@@ -402,13 +409,13 @@ func furnish(f: int):
 	wonders = Wonders.new(self)
 	wonders.build()
 	court.furnish()
+	corners = Corners.new(self, court)
 	_fill()
 	if fest != null:
 		fest.build()
 	if cup != null:
 		cup.build()
 	start_day()
-	court.sit()
 	doorways.clear()
 
 ## The station's hours (day_shift.gd). The Swarm keeps none.
@@ -447,16 +454,18 @@ func on_track(p: Vector2) -> bool:
 				return true
 	return _on_platform(p)
 
-func near_lamps(p: Vector2) -> Array:
-	var l: Array = super(p)
-	return l if day == null else l.filter(func(q): return not day.unlit(q))
+func wall_bays() -> bool:
+	return true
+
+func outline() -> Array:
+	return Outline.CORNERS.get(str(plan.get("shape", shape)), [])
 
 ## The wall a shop that opens south backs onto; the others have a ledge.
 func _shell(z: int):
 	if Items.ZONES[z].row != "n":
 		return
 	var r := shop_rect(z)
-	for x in range(SHOP_W):
+	for x in range(shop_size(z).x):
 		add_prop(Vary.tile("vx_int_wall_back", int(r.position.x / T) + x, 3, 21), Vector2(r.position.x + (x + 0.5) * T, r.position.y - 4.5), HALL_SLOT, 0.0, Vector2.ZERO, WALK_Z)
 	solids.append(Rect2(r.position + Vector2(0, -BEHIND), Vector2(r.size.x, BEHIND)))
 
@@ -670,7 +679,7 @@ func _add_tram(i: int, knee: Vector2) -> bool:
 		add_prop(sk("vx_sm_railend"), w[e], HALL_SLOT, dir.angle() + (PI if e == 0 else 0.0), Vector2.ZERO, 0.0, w[e].y - 2.0)
 		solids.append(Rect2(w[e] - Vector2(16, 16), Vector2(32, 32)))
 	var line := trams.size()
-	var car := Carriage.new("tram", sk("vx_sm_tram"), sk("vx_sm_tramdoor"), line * 3 + i)
+	var car := Carriage.new("tram", sk("vx_sm_tram_l"), sk("vx_sm_tramdoor"), line * 3 + i)
 	var ends := [_halt(w[0], dir, 1.0), _halt(w[1], dir, -1.0)]
 	trams.append({"pts": w, "len": L, "lo": ends[0].s, "hi": L - float(ends[1].s), "at": 0.0, "dir": 1.0 if line % 2 == 0 else -1.0, "wait": 0.0, "dock": i,
 		"car": car, "sides": [ends[0].side, ends[1].side]})
@@ -907,9 +916,11 @@ func place_at(p: Vector2) -> String:
 func _fill():
 	var gr = FLOORS[0].grid
 	var doors: Array = []           # shop fronts stay clear
+	var floors_: Array = []         # and their floors
 	for z in range(Items.ZONES.size()):
 		if zone_open(z):
 			doors.append(shop_front(z))
+			floors_.append(shop_rect(z).grow(8.0))
 	for y in range(1, gr.h - 1):
 		for x in range(1, gr.w - 1):
 			var k: String = gr.place(x, y)
@@ -933,7 +944,7 @@ func _fill():
 					wall = true
 			if not wall and Vary.cell_hash(x, y, 92) % 100 > 42:
 				continue
-			if blocked(p, 40.0) or doors.any(func(q): return p.distance_to(q) < 84.0):
+			if blocked(p, 40.0) or floors_.any(func(q): return q.has_point(p)) or doors.any(func(q): return p.distance_to(q) < 84.0):
 				continue
 			if doors.any(func(q): return absf(p.x - q.x) < 112.0 and p.y > q.y and p.y < q.y + 62.0):
 				continue              # nor on or before the shop's name in the floor
@@ -941,6 +952,38 @@ func _fill():
 			if kind == "tree" and doors.any(func(q): return absf(p.x - q.x) < 120.0 and p.y > q.y and p.y < q.y + 170.0):
 				continue              # a crown there would hide the shop
 			_thing(kind, p)
+	_beside_shops(gr, doors, floors_)
+
+## A shop with more floor took the place of what stood before it: one thing
+## goes back beside each, where there is room.
+const BESIDE := {"town": ["stall", "bench", "tree", "bench", "cart_food", "planter"], "dock": ["barrels", "cart", "rack", "cargo", "cases", "loader"]}
+
+func _beside_shops(gr, doors: Array, floors_: Array):
+	for z in range(Items.ZONES.size()):
+		if not zone_open(z) or big_store(z) or shop_size(z).x * shop_size(z).y <= SHOP_W * SHOP_D:
+			continue
+		var q := shop_front(z)
+		var out := 1.0 if str(Items.ZONES[z].row) == "n" else -1.0
+		var side := 1.0 if Vary.cell_hash(int(q.x), int(q.y), 94) % 2 else -1.0
+		var put := false
+		for dy in [40.0, 64.0, 88.0, 112.0]:
+			for dx in [124.0, 148.0, 172.0, 100.0]:
+				for s in [side, -side]:
+					var p := q + Vector2(dx * s, dy * out)
+					var c := _tiles(p).floor()
+					var k: String = gr.place(int(c.x), int(c.y))
+					if put or not SCATTER.has(k) or blocked(p, 30.0) or floors_.any(func(r): return r.has_point(p)) or doors.any(func(d): return p.distance_to(d) < 84.0 or absf(p.x - d.x) < 112.0 and p.y > d.y and p.y < d.y + 62.0):
+						continue
+					var set_: Array = BESIDE["dock" if k in ["d", "e"] else "town"]
+					var kind: String = set_[(z + int(opts.get("wi", 0))) % set_.size()]
+					if kind == "tree" and doors.any(func(d): return absf(p.x - d.x) < 120.0 and p.y > d.y and p.y < d.y + 170.0):
+						kind = "bench"
+					_thing(kind, p)
+					put = true
+
+## Its own shops (local_shops.gd); the Swarm's have names of their own.
+func local_key() -> String:
+	return great_key()
 
 ## Something grown: a tree, or what the station grows instead.
 func _tree(p: Vector2):
@@ -968,7 +1011,7 @@ func _thing(kind: String, p: Vector2):
 		"tree":
 			_tree(p)
 		"stall", "cart_food":
-			add_prop("vx_city_stall" if kind == "stall" else "vx_city_foodcart", p, ZONE_SLOT + int(p.x) % 6, 0.0, Vector2(44, 24))
+			add_prop(LocalShops.stall(local_key()) if kind == "stall" else "vx_city_foodcart", p, ZONE_SLOT + int(p.x) % 6, 0.0, Vector2(44, 24))
 			lamp(p + Vector2(0, 16))
 			for s in [-10.0, 12.0]:
 				add_spot("watch", p + Vector2(s, 24), -PI * 0.5, 0)
@@ -1003,7 +1046,7 @@ func way_lines(p: Vector2) -> Array:
 	for z in range(Items.ZONES.size()):
 		if zone_open(z):
 			var s: Array = plan.shops[str(Items.ZONES[z].id)]
-			var q := Vector2(s[0] + SHOP_W * 0.5, s[1] + SHOP_D * 0.5)
+			var q := Vector2(s[0], s[1]) + Vector2(shop_size(z)) * 0.5
 			var k: String = FLOORS[0].grid.place(int(s[0]), int(s[1]))
 			if not seen.has(k):
 				seen[k] = true
@@ -1025,10 +1068,20 @@ func base_z(p: Vector2) -> float:
 	var fx := q.x - floorf(q.x)
 	var fy := q.y - floorf(q.y)
 	var out := 1.0
-	for e in [[fx, -1, 0], [1.0 - fx, 1, 0], [fy, 0, -1], [1.0 - fy, 0, 1]]:
-		if float(e[0]) < 0.2 and gr.at(floori(q.x) + int(e[1]), floori(q.y) + int(e[2])) != Grid.VOID and gr.height(q + Vector2(e[1], e[2])) < z - 3.0:
-			out = minf(out, float(e[0]) / 0.2)
+	if fx < 0.2:
+		out = _kerb(gr, q, -1, 0, z, fx, out)
+	elif 1.0 - fx < 0.2:
+		out = _kerb(gr, q, 1, 0, z, 1.0 - fx, out)
+	if fy < 0.2:
+		out = _kerb(gr, q, 0, -1, z, fy, out)
+	elif 1.0 - fy < 0.2:
+		out = _kerb(gr, q, 0, 1, z, 1.0 - fy, out)
 	return z * out
+
+func _kerb(gr, q: Vector2, dx: int, dy: int, z: float, k: float, out: float) -> float:
+	if gr.at(floori(q.x) + dx, floori(q.y) + dy) != Grid.VOID and gr.height(q + Vector2(dx, dy)) < z - 3.0:
+		return minf(out, k / 0.2)
+	return out
 
 func is_up(_p: Vector2) -> bool:
 	return false
@@ -1211,12 +1264,20 @@ func _tram_depth(tr: Dictionary, p: Vector2) -> float:
 	var d := (p - (a[0] as Vector2)).rotated(-float(a[1]))
 	return minf(TRAM_L + TRAM_NOSE - absf(d.x), TRAM_W - absf(d.y))
 
+## Off the streets and clear of shops, stops, lifts and seats, by the bar if there is one.
+func _games():
+	var bar: Array = plan.shops.get("bar", plan.shops.get("cafe", plan.shops.values()[0]))
+	var taken := func(p: Vector2) -> bool:
+		return place_at(p) in ["dock", ""] or on_track(p) or (corners != null and corners.groups.any(func(q): return p.distance_to(q.at) < 110.0))
+	seat_games(str(g.db.systems[g.db.system_of(int(opts.get("wi", g.S.current)))].key), at(0, bar[0] + 4.0, bar[1] + 9.0), taken, at(0, bar[0], bar[1]))
+
 ## Where you ride up the tower, on a station with Oruun homes in it.
 func tower_door() -> Vector2:
 	return at(0, tower.x, tower.y) + Vector2(0, (FOOT + 0.7) * T)
 
 func setup(game, o := {}):
 	super(game, o)
+	_games()
 	if not bays.is_empty():
 		shaft = DockLift.Shaft.new(self)
 		world.add_child(shaft)
@@ -1244,8 +1305,8 @@ func update_near():
 		near = {"kind": "tram", "p": mine.post(), "cargo": true, "title": "CARGO LIFT", "what": "Move cargo between your ship and the station"}
 	if near == null and homes and (player.p as Vector2).distance_to(tower_door()) < 44.0:
 		near = {"kind": "tram", "p": tower_door(), "up": true, "title": "TOWER LIFT", "what": "Up to the Oruun Quarter"}
-	if near == null and court != null:
-		near = court.table_near(player.p)
+	if near == null and corners != null:
+		near = corners.near(player.p)
 	if near == null and fest != null:
 		near = fest.play.near(player.p)
 	if near == null and cup != null:
@@ -1270,7 +1331,7 @@ func interact():
 		my_bay().open(g)
 		return
 	if near is Dictionary and near.get("cards", false):
-		open_modal(CardTable.Board.new(g, self, court.host))
+		open_modal(CardTable.Board.new(g, self, near.who[0], near.who))
 		return
 	if near is Dictionary and near.get("cup", false):
 		var b = CardTable.Board.new(g, self, "")
@@ -1284,7 +1345,7 @@ func interact():
 		if g.get("exchange") != null:
 			leaving = g.exchange.to_concourse({"quarter": true, "zone": ""})
 		return
-	if near is Dictionary and str(near.get("kind", "")) == "tram":
+	if near is Dictionary and near.has("line"):
 		ride_tram(int(near.line), int(near.end))
 		return
 	super()
@@ -1318,6 +1379,8 @@ func draw_more(v):
 		fest.draw(v)
 	if cup != null:
 		cup.draw(v)
+	if corners != null:
+		corners.draw(v)
 	for b in bigs:
 		var q: Vector2 = b[1]
 		if view_rect.position.x < b[6] + 40.0 and view_rect.end.x > b[5] - 40.0 and view_rect.position.y < q.y + 190.0 and view_rect.end.y > q.y - 190.0 - float(b[7]):

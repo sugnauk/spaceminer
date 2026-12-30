@@ -6,7 +6,7 @@ extends RefCounted
 ## Stage 1 built Arc Wave, EMP Burst, Swarm Rockets, Lance Shot, Shield
 ## Overcharge and Vector Dash. Stage 2 (the attack pack) adds Plasma Torpedo,
 ## Gravity Well, Thermal Lance, Ion Net, Shield Ram, Hunter Drones, Nova
-## Burst, Broadside, Overdrive, Mine Trail and Seismic Pulse, plus the combo
+## Burst, Full Salvo, Overdrive, Mine Trail and Seismic Pulse, plus the combo
 ## meter. Stage 3 adds the defence and utility set: Repair Drones, Flak
 ## Screen, Cloak, Decoy Holo, Grav Hook, Drone Wing and Target Painter, and
 ## the ability cards in ship shops (kiosk.gd ability_box()). An ability with
@@ -78,7 +78,7 @@ const DEFS := {
 		"desc": "Three kamikaze drones seek the nearest hostiles and explode."},
 	"nova_burst": {"name": "Nova Burst", "short": "NOV", "kind": "attack", "cd": 60.0, "cost": 0.6, "wind": 1.2, "col": Color("#fff2c0"), "built": true,
 		"desc": "Overload the reactor: a huge blast all round you. Costs 15% hull and all your energy. A last stand."},
-	"broadside": {"name": "Broadside", "short": "BRD", "kind": "attack", "cd": 25.0, "cost": 0.35, "wind": 0.5, "col": Color("#ffd27a"), "built": true,
+	"broadside": {"name": "Full Salvo", "short": "SLV", "kind": "attack", "cd": 25.0, "cost": 0.35, "wind": 0.5, "col": Color("#ffd27a"), "built": true,
 		"desc": "Every turret fires one massive volley to the side with the most hostiles."},
 	"overdrive": {"name": "Overdrive", "short": "OVR", "kind": "attack", "cd": 20.0, "cost": 0.15, "wind": 0.0, "col": Color("#ff5a3a"), "built": true,
 		"desc": "Guns fire 60% faster for 5 s, but weapon heat builds twice as fast."},
@@ -315,7 +315,7 @@ const STUN_K := {"small": 1.0, "light": 0.9, "medium": 0.7, "heavy": 0.5, "capit
 
 var cds := {}               # ability -> seconds left
 var ready_pulse := {}       # ability -> 1..0 HUD pulse after it came ready
-var charging := {}          # {k, t, max} while one winds up
+var charging := {}          # {k, t, max, heard} while one winds up
 var overcharge_t := 0.0
 var chorus_t := 0.0             # s the Chorus projector still sings
 var sung := {}                  # ship id: damage the song still takes for it
@@ -482,7 +482,7 @@ func use(slot: int) -> bool:
 	var wind := float(def(k).get("wind", 0.0))
 	if wind > 0.0:
 		charging = {"k": k, "t": wind, "max": wind}
-		_sfx("ab_lance_charge" if k in ["lance_shot", "nova_burst", "siege_shot"] else "ab_charge", g.S.player, -6.0)
+		_swell()
 	else:
 		fire(k)
 	return true
@@ -1272,7 +1272,7 @@ func _land(e: Dictionary, s: Dictionary, at: Vector2):
 		"mine":
 			_mine_blast(e)
 
-## Your turrets' damage a second against s (Broadside fires them all).
+## Your turrets' damage a second against s (Full Salvo fires them all).
 func turret_power(s := {}) -> float:
 	return g.ship.gun_dps(g.ship.guns(true), str(s.get("cls", "fighter"))) * g.pilot.weapon_mult()
 
@@ -1380,6 +1380,10 @@ func _cloak():
 		if str(s.get("state", "")) == "engage" and g.combat.foe_of_player(s):
 			s.state = "patrol"
 	g.pilot.lock_id = -1
+
+## A cuttlefish has done it for you (flight/gentle.gd): the cloak, on any ship.
+func hide_in_ink():
+	_cloak()
 
 ## Cloak broken by your own guns, missiles or another ability.
 func uncloak():
@@ -1637,6 +1641,17 @@ func _sparks(p: Vector2, col: Color, n: int):
 	for i in range(n):
 		g.abfx.spark(p, Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(50, 200), rng.randf_range(0.15, 0.4), col)
 
+## The sound of the charge. It swells for SWELL seconds, so a longer wind-up
+## starts it late and it always peaks as the shot goes off.
+const SWELL := {"ab_charge": 0.35, "ab_lance_charge": 1.1}
+
+func _swell():
+	var n := "ab_lance_charge" if str(charging.k) in ["lance_shot", "nova_burst", "siege_shot"] else "ab_charge"
+	if charging.has("heard") or float(charging.t) > float(SWELL[n]):
+		return
+	charging.heard = true
+	_sfx(n, g.S.player, -6.0)
+
 ## The release: a flash, a shake and the sound.
 func _boom(sfx: String, flash: float, col: Color, shake: float):
 	_sfx(sfx, g.S.player, -2.0)
@@ -1658,6 +1673,8 @@ func shield_mult() -> float:
 	return 2.0 if overcharge_t > 0.0 else CHORUS_K if chorus_t > 0.0 else 1.0
 
 func phased() -> bool:
+	if g.sroll.safe():
+		return true                # mid-roll (ship_roll.gd)
 	return phase_t > 0.0
 
 func guns_jammed() -> bool:
@@ -1770,6 +1787,7 @@ func step(wi: int, dt: float):
 	jam_t = maxf(0.0, jam_t - dt)
 	if not charging.is_empty():
 		charging.t = float(charging.t) - dt
+		_swell()
 		_charge_fx(dt)
 		if float(charging.t) <= 0.0:
 			var k: String = charging.k

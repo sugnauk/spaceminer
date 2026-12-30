@@ -1,6 +1,7 @@
 extends SceneTree
 ## Your crew (onfoot/crew.gd) in the game.
 ##   xvfb-run -a godot --path godot --rendering-driver opengl3 -s res://tools/crew_shot.gd -- OUT.png [k=v ...]
+## play=1 starts a game of cards, chore=<kind|all> sets them to work.
 ## k=v: view = aboard (in flight), docked, home, alarm, ask (someone in a
 ## station's crowd), haggle, mate, desk, list (Wristlink), pods, city;
 ## hull=<key>; n=<crew>; secs=<how long they have lived there first>;
@@ -26,6 +27,8 @@ func _initialize():
 
 func _process(_dt: float) -> bool:
 	frame += 1
+	# no picture until the last frames: they are what takes the time (needs --fixed-fps)
+	RenderingServer.render_loop_enabled = frame < 3 or frame > int(o.get("frames", "60")) - 6
 	var g = game
 	var view := str(o.view)
 	if frame == 12:
@@ -72,11 +75,24 @@ func _process(_dt: float) -> bool:
 				g.aboard.alarm = true
 			for i in range(int(float(o.secs) * 20.0)):
 				m.step(0.05)
+			if o.has("play"):
+				print("game ", m.game.start(), " ", m.game.hub)
+				for i in range(500):
+					if not m.game.live:
+						m.step(0.05)
+			if o.has("chore"):               # everybody at it: chore=sweep, or all for one of each
+				for i in range(m.folk.size()):
+					var b: Dictionary = m.folk[i]
+					m.chores.give(b, m.chores.KINDS[i % 5] if o.chore == "all" else str(o.chore))
+				for i in range(160):
+					m.step(0.05)
+				for b in m.folk:
+					b.till = 1e9
 			print("places ", m.places.size(), " folk ", m.folk.map(func(b): return [b.c.name, b.p, b.sit, b.place.kind if b.place != null else "-"]))
 			var mid := Vector2.ZERO
 			for b in m.folk:
 				mid += b.p / m.folk.size()
-			node.player.p = m.nearest_free(mid + Vector2(10, 40))
+			node.player.p = m.nearest_free((mid if m.game.on.is_empty() else m.game.hub) + Vector2(10, 40) + (Vector2(0, 90) if o.has("off") else Vector2.ZERO))
 		else:
 			if view == "desk":
 				g.crew.wrecked(Vector2.ZERO)
@@ -107,7 +123,7 @@ func _process(_dt: float) -> bool:
 			node.ZOOM = 2.9 * float(o.zoom)
 		else:
 			node.zoom_now = node.zoom * float(o.zoom)
-	if frame >= 60:
+	if frame >= int(o.get("frames", "60")):
 		root.get_texture().get_image().save_png(out)
 		quit()
 	return false

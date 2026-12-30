@@ -1,0 +1,13 @@
+{
+ "name": "vx_dp_drinker_spout_0",
+ "voxel": 1.5,
+ "w": 64,
+ "h": 64,
+ "pad": 1,
+ "depth": 123,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 1.35,
+ "true_shade": true
+}

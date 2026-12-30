@@ -705,7 +705,7 @@ func _think(dt: float):
 			aim_err = rng.randf_range(-0.06, 0.06)
 		aim_dir = Vector2.from_angle(d.angle() + aim_err)
 		var melee: bool = float(room.foe.rate) <= 0.0 and not e.get("ranged", false) or e.has("beast")
-		ads = dist > 150.0 and not melee
+		ads = dist > 70.0 and not melee
 		if dry and use_kit and dist > 26.0:
 			move_dir = _go(e.p, dt)          # nothing left to shoot: fists
 		elif melee and dist < 90.0:
@@ -785,7 +785,7 @@ func _think(dt: float):
 			"read":
 				want = true
 			"cargo":
-				want = str(ob.kind) == "rob" and room.near.cg.has("stash") and not room.near.cg.tagged and not bool(ob.done) and room.tag_room(room.near.cg) > 0
+				want = str(ob.kind) in ["rob", "store"] and room.near.cg.has("stash") and not room.near.cg.tagged and not bool(ob.done) and room.tag_room(room.near.cg) > 0
 			"use":
 				want = is_same(room.near.u, room.bot_use) and not bool(room.near.u.on)
 			"street":
@@ -803,7 +803,7 @@ func _think(dt: float):
 ## Moves that come down a line: out of it sideways.
 const STRAIGHT := ["charge", "blast", "roar", "stab", "leech", "rail", "snap", "dash", "rites", "bowl",
 	"point", "hush", "favours", "tip", "needles", "passes", "lance", "bank", "volley", "shards", "rise", "skewer", "horns", "fall",
-	"gore", "saw", "fan", "carom", "spray", "strafe", "whistle", "snare", "lurk", "bite", "guns", "broadside", "beam"]
+	"gore", "saw", "fan", "carom", "spray", "haul", "whistle", "snare", "lurk", "bite", "guns", "broadside", "beam"]
 
 ## A boss to learn (duel.gd): keep off a way, shoot when something shows, and
 ## roll through what is about to land. `sharp` is how often it reads a blow
@@ -836,6 +836,7 @@ func _duel(dt: float):
 		see.sort_custom(func(a, b): return (a.p as Vector2).distance_to(p) < (b.p as Vector2).distance_to(p))
 		aim_dir = (see[0].p as Vector2) - p
 		open = true
+	ads = open or dist > 150.0        # an opening is worth slowing down for
 	strafe_t -= dt
 	if strafe_t <= 0.0:
 		strafe_t = rng.randf_range(0.9, 2.2)

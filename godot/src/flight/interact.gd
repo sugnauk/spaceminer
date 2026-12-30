@@ -11,6 +11,7 @@ extends RefCounted
 ##   deep     over the split in a giant's moon: fly in (careers/deep_hunts.gd)
 ##   dock     an exchange's docking lane or entry beacon, or your base pad
 ##            (exchange_dock.port_here(): keyed off ports(), not offsets)
+##   drop     at a drop-off in empty space: cut the lights, blink back (careers/dead_drop.gd)
 ##   recover  beside your parked capital ship: land aboard (flagship.gd)
 ##   board    alongside a disabled cargo ship (boarding.gd)
 ##   tow      near a disabled ship: hand it to the Shears whole (careers/chop.gd)
@@ -70,7 +71,13 @@ func _find() -> Dictionary:
 	if o.is_empty():
 		o = g.dhunts.prompt()
 	if o.is_empty():
+		o = g.haunts.prompt()
+	if o.is_empty():
 		o = _dock()
+	if o.is_empty():
+		o = g.sraid.prompt()
+	if o.is_empty():
+		o = g.drops.prompt()
 	if o.is_empty():
 		o = _recover()
 	if o.is_empty():
@@ -122,8 +129,10 @@ func _dock() -> Dictionary:
 	if g.exchange == null or not g.exchange.has_method("port_here"):
 		return {}
 	var pt: Dictionary = g.exchange.port_here()
-	if pt.is_empty():
-		return {}
+	return {} if pt.is_empty() else dock_offer(pt)
+
+## What docking at a port comes to: the prompt, and "held" when it refuses you.
+func dock_offer(pt: Dictionary) -> Dictionary:
 	var home := str(pt.kind) == "base"
 	var nm: String = "home base" if home else (g.exchange.port_label(pt) if g.exchange.has_method("port_label") else g.exchange.label(int(g.S.current)))
 	# task 6.6: a Hostile organisation that runs the dock refuses clearance
@@ -132,6 +141,15 @@ func _dock() -> Dictionary:
 		held = g.mothers.refusal(g.mothers.by_id(str(pt.mother)))
 	elif pt.has("lair"):
 		held = g.dens.refusal(str(pt.lair))
+	elif pt.has("casino"):
+		held = g.bigjob.refusal()
+	elif held == "" and str(pt.kind) == "exchange":
+		# you robbed their store: shut out for a while, or pay for it (careers/station_raid.gd)
+		var si: int = g.db.system_of(int(g.S.current))
+		held = g.sraid.refusal(si)
+		if held != "" and g.sraid.can_pay(si):
+			return {"kind": "dock", "text": "Pay ₢%s damages, or stay shut out for %s" % [g.sraid._money(g.sraid.damages(si)), g.sraid._mins(g.sraid._left("shut", si))], "short": "PAY", "pos": pt.entry, "held": "",
+				"run": func(): return g.sraid.settle(si)}
 	return {"kind": "dock", "text": ("Land at " if home else "Dock at ") + nm, "short": "LAND" if home else "DOCK",
 		"pos": pt.door if home else pt.entry, "held": held, "run": func(): return g.exchange.dock(pt)}
 
@@ -221,7 +239,7 @@ func draw_fx(fx: Node2D):
 	if L != null and not g.title_up():
 		L.beacons.draw_fx(fx)
 	var o := current()
-	if o.is_empty() or not str(o.kind) in ["dock", "recover", "board", "tow", "land", "haul"]:
+	if o.is_empty() or not str(o.kind) in ["dock", "recover", "board", "tow", "land", "haul", "drop"]:
 		return
 	# the chip rides under your ship, the same size at every zoom, so it
 	# never hides behind the station or the flight rings

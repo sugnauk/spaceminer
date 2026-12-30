@@ -142,10 +142,13 @@ func _init(game):
 	g = game
 
 static func paint_def(key: String) -> Dictionary:
-	for p in PAINTS:
-		if p.key == key:
-			return p
-	return {}
+	if _paints.is_empty():
+		for p in PAINTS:
+			if not _paints.has(p.key):
+				_paints[p.key] = p
+	return _paints.get(key, {})
+
+static var _paints := {}       # key -> its row: asked for every hull drawn
 
 static func mod_def(key: String) -> Dictionary:
 	for m in MODS:
@@ -458,6 +461,7 @@ func strip(i: int):
 	for k in ["fitted", "finish"]:
 		if g.S.has("crafting") and g.S.crafting.has(k):
 			g.S.crafting[k].erase(str(i))
+	g.ftech.st().fit.erase(str(i))
 
 # ------------------------------------------------- hull sheet text
 ## Shared by the shipyard window and the exchange showroom cards.

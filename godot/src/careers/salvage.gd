@@ -230,6 +230,7 @@ func hulks(wi: int) -> Array:
 		for s in ex.derelicts(wi):
 			out.append({"id": "deep:" + str(s.id), "p": s.p, "model": DEEP_MODEL, "name": "Deep-space derelict", "deep": true, "sig": str(s.id)})
 	out.append_array(g.junk.hulks(wi))
+	out.append_array(g.dhomes.hulks(wi))
 	return out
 
 func hulk(id: String) -> Dictionary:
@@ -276,6 +277,8 @@ func part_def(part: String) -> Dictionary:
 func _model_of(id: String) -> String:
 	if g.junk.is_junk(id):
 		return str(g.junk.piece(id).get("model", DEEP_MODEL))
+	if id.begins_with("deep:home:"):
+		return g.dhomes.model_of(id)
 	return DEEP_MODEL if id.begins_with("deep:") else SITE_MODEL
 
 ## Share of the hull still there (1 = untouched, 0 = stripped bare).
@@ -417,6 +420,7 @@ func _reclaim_pick(mix: Array) -> String:
 func _component_loose(h: Dictionary):
 	var s := st()
 	s.stripped = int(s.stripped) + 1
+	g.progress.flew(g.progress.SALVAGE_MIN)
 	g.audio.play("wash_clunk", h.p, -7.0)
 	var keys: Array = PARTS.keys()
 	var own: Array = def(str(h.id)).get("parts", [])
@@ -425,9 +429,10 @@ func _component_loose(h: Dictionary):
 	var msg := "Came loose: %s" % str(part_def(part).name)
 	if rng.randf() < RARE_CHANCE:
 		s.rare = int(s.rare) + 1
-		g.earn(750.0)
+		var tech: float = 750.0 * g.pay.found_mult()
+		g.earn(tech)
 		grant_bp()
-		msg += ". Rare tech inside! +750 CR"
+		msg += ". Rare tech inside! +₢%s" % g.fmt(tech)
 	g.notify(msg, Color("#ffd27a"))
 	var cr = g.get("crafting")
 	if cr != null:
@@ -467,7 +472,7 @@ func _stripped(h: Dictionary):
 		g.broadside.album.wreck(str(h.model))    # a card out of its rec room
 	if rng.randf() < BLUEPRINT_CHANCE:
 		grant_bp()
-	if h.get("deep", false) and g.get("explore") != null:
+	if str(h.get("sig", "")) != "" and g.get("explore") != null:
 		g.explore.salvaged(str(h.sig))
 	g.notify("%s stripped bare" % str(h.name), Color("#8fe07a"))
 
@@ -716,7 +721,7 @@ func sell_rack() -> float:
 	s.boxes = 0
 	g.earn(v)
 	s.earned = float(s.earned) + v
-	g.notify("Salvage sold: +%s CR" % g.fmt(v), Color("#ffd27a"))
+	g.notify("Salvage sold: +₢%s" % g.fmt(v), Color("#ffd27a"))
 	return v
 
 ## at: where you point the beam (mouse, aim stick), or null.
@@ -796,4 +801,4 @@ func career_lines() -> Array:
 	return ["Salvage", "Salvage rating of this ship: %s" % ("none" if not can_salvage() else "x%.1f" % rating()), "Hull blocks scraped %d  //  material reclaimed %d" % [int(s.get("blocks", 0)), int(s.get("reclaimed", 0))],
 		"Components stripped %d  //  rare tech %d  //  blueprints %d of %d" % [int(s.stripped), int(s.rare), s.bps.size(), gear_recipes().size()],
 		"Satellites cut up %d  //  pieces of debris %d" % [int(g.junk.st().sats), int(g.junk.st().bits) - int(g.junk.st().sats)],
-		"In the rack: %s CR of parts and %d black boxes (sold when you dock)" % [g.fmt(rack_value() - BLACK_BOX_VALUE * int(s.boxes)), int(s.boxes)]]
+		"In the rack: ₢%s of parts and %d black boxes (sold when you dock)" % [g.fmt(rack_value() - BLACK_BOX_VALUE * int(s.boxes)), int(s.boxes)]]

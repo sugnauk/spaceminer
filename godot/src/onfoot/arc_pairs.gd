@@ -25,6 +25,8 @@ extends RefCounted
 ##     throw    send the shield: it goes from one to the next, three at most,
 ##              and comes back
 ##     split    the blade comes apart into two that swing out wide and back
+##     hurl     the spear: through everyone in a line, and back to your hand
+##              through them again. The shield stays on your arm
 ##     dome, burrow, arms, leap, erupt, roots    the giants' (giant_arts.gd)
 ##   `turns`: a shield raised in the last TIMED seconds sends rounds back
 ##   a gun key, or the next gun   back to the gun
@@ -53,6 +55,10 @@ const PAIRS := {
 	"mantis": {"col": "#7dff2e", "rush": "lunge", "special": "plates", "arc": 0.95, "cost": 0.95, "slow": 0.62, "grip": 12.0,
 		"cuts": [[27.0, 0.30, 38.0, 1.0, 4.0, false], [27.0, 0.30, 38.0, 1.0, 4.0, false], [52.0, 0.46, 52.0, 0.4, 8.0, false]],
 		"does": "What the shield blocks lights its plates. Loose them at whoever is near your aim."},
+	# spear: it thrusts, its last cut goes round; hilt: where it is held, in world voxels
+	"strategos": {"col": "#ff7a1a", "rush": "ram", "special": "hurl", "spear": true, "arc": 1.1, "cost": 0.8, "slow": 0.55, "grip": 27.0, "hilt": 0.0,
+		"cuts": [[33.0, 0.37, 54.0, 0.45, 5.0, false], [33.0, 0.37, 54.0, 0.45, 5.0, false], [66.0, 0.62, 50.0, 1.4, 20.0, true]],
+		"does": "Throw the spear through a whole line of them. It comes back to your hand, and hits them again on the way."},
 	# the giants' own, made on your bench (giant_arts.gd)
 	"greatworm": {"col": "#ff9d1c", "rush": "ram", "special": "burrow", "arc": 1.05, "cost": 0.85, "slow": 0.6, "grip": 12.5,
 		"cuts": [[36.0, 0.40, 38.0, 1.1, 6.0, false], [36.0, 0.40, 38.0, 1.1, 6.0, false], [68.0, 0.58, 42.0, 1.4, 16.0, true]],
@@ -64,6 +70,12 @@ const PAIRS := {
 		"cuts": [[28.0, 0.31, 42.0, 1.2, 3.0, false], [28.0, 0.31, 42.0, 1.2, 3.0, false], [54.0, 0.46, 50.0, 1.5, 8.0, false]],
 		"does": "Arms burst out of the floor and hold up to four enemies where they stand."},
 	"stormray": {"col": "#8cc2ff", "rush": "lunge", "special": "leap", "arc": 0.85, "cost": 1.1, "slow": 0.78, "grip": 12.5,
+		"cuts": [[26.0, 0.28, 38.0, 1.1, 3.0, false], [26.0, 0.28, 38.0, 1.1, 3.0, false], [50.0, 0.43, 50.0, 0.4, 8.0, false]],
+		"does": "Leap over the whole fight. Lightning strikes where you land and jumps on to whoever stands near."},
+	"stoneray": {"col": "#b9e6f2", "rush": "lunge", "special": "leap", "arc": 0.85, "cost": 1.1, "slow": 0.78, "grip": 12.5,
+		"cuts": [[26.0, 0.28, 38.0, 1.1, 3.0, false], [26.0, 0.28, 38.0, 1.1, 3.0, false], [50.0, 0.43, 50.0, 0.4, 8.0, false]],
+		"does": "Leap over the whole fight. Lightning strikes where you land and jumps on to whoever stands near."},
+	"eagleray": {"col": "#5cc8f0", "rush": "lunge", "special": "leap", "arc": 0.85, "cost": 1.1, "slow": 0.78, "grip": 12.5,
 		"cuts": [[26.0, 0.28, 38.0, 1.1, 3.0, false], [26.0, 0.28, 38.0, 1.1, 3.0, false], [50.0, 0.43, 50.0, 0.4, 8.0, false]],
 		"does": "Leap over the whole fight. Lightning strikes where you land and jumps on to whoever stands near."},
 	"crab": {"col": "#ff5512", "rush": "ram", "special": "erupt", "arc": 1.15, "cost": 0.75, "slow": 0.5, "grip": 12.5,
@@ -88,6 +100,7 @@ const REST_T := 0.5             # and it must have been down this long before
 const TURNED := [30.0, 2.0]      # a round sent back does this much, or this many times its own
 const THROW := {"dmg": 36.0, "v": 470.0, "stun": 0.7, "jump": 150.0, "far": 230.0, "n": 3, "cd": 1.6}
 const SPLIT := {"dmg": 20.0, "t": 0.95, "far": 150.0, "wide": 46.0, "r": 17.0, "cd": 1.8}
+const HURL := {"dmg": 48.0, "back": 28.0, "v": 640.0, "far": 270.0, "rest": 0.18, "r": 10.0, "stun": 0.4, "cd": 1.7}
 const PLATES := 6
 const PLATE_AT := 11.0           # damage blocked that lights one
 const PLATE_T := 2.6             # s to grow one back
@@ -105,6 +118,9 @@ const SHOULDER := Vector3(0, 6.2, 23.5)
 ## its edge faces, which way the shield faces.
 const REST := {"rh": Vector3(6, 10, 14), "bd": Vector3(0.75, 0.3, -0.35), "be": Vector3(0, 0, -1), "lh": Vector3(8, -8, 17), "sd": Vector3(1, -0.45, 0)}
 const UP := {"rh": Vector3(-1, 12, 15), "bd": Vector3(0.35, 0.95, 0.1), "be": Vector3(1, 0, 0.5), "lh": Vector3(12, -1, 19), "sd": Vector3(1, 0, 0.06)}
+## The same for a spear: stood beside you, and laid level by the shield.
+const SPEAR_REST := {"rh": Vector3(4, 13, 15), "bd": Vector3(0.05, 0.1, 1), "be": Vector3(1, 0, 0), "lh": Vector3(8, -8, 17), "sd": Vector3(1, -0.45, 0)}
+const SPEAR_UP := {"rh": Vector3(-2, 10, 20), "bd": Vector3(1, -0.08, 0.04), "be": Vector3(0, 0, -1), "lh": Vector3(12, -3, 18), "sd": Vector3(1, 0, 0.06)}
 const RUSH := {"rh": Vector3(-6, 10, 19), "bd": Vector3(-0.8, 0.45, 0.3), "be": Vector3(0, 0, -1), "lh": Vector3(14, 0, 19), "sd": Vector3(1, 0, 0.1)}
 const THRUST0 := {"rh": Vector3(-2, 9, 19), "bd": Vector3(1, 0, 0.05), "be": Vector3(0, 0, -1), "lh": Vector3(8, -8, 18), "sd": Vector3(0.8, -0.6, 0)}
 const THRUST1 := {"rh": Vector3(16, 2, 20), "bd": Vector3(1, 0, 0), "be": Vector3(0, 0, -1), "lh": Vector3(0, -11, 17), "sd": Vector3(0.3, -1, 0)}
@@ -155,7 +171,14 @@ static func of(lk: Dictionary) -> String:
 
 ## For a shop card or the wardrobe: what all of this set gives you.
 static func text(k: String) -> String:
-	return "" if not PAIRS.has(k) else "Whole set: an energy blade and shield. %s" % str(PAIRS[k].does)
+	return "" if not PAIRS.has(k) else "Whole set: %s. %s" % [title(k).replace("energy", "an energy"), str(PAIRS[k].does)]
+
+static func title(k: String) -> String:
+	return "energy %s and shield" % arm(k)
+
+## What it holds in its right hand: "blade" or "spear".
+static func arm(k: String) -> String:
+	return "spear" if PAIRS.get(k, {}).get("spear", false) else "blade"
 
 func kit() -> Dictionary:
 	return PAIRS.get(key, {})
@@ -208,7 +231,7 @@ func held(aiming: bool) -> bool:
 func attack() -> bool:
 	if s.dead or float(s.player.roll) > 0.0 or not rush.is_empty() or not cut.is_empty():
 		return false
-	if _gone("split") or flying_high():
+	if _gone("split") or _gone("hurl") or flying_high():
 		return false
 	if block:
 		return _rush()
@@ -251,6 +274,7 @@ func special():
 			s.might.press()
 		"arms", "leap", "erupt", "roots": arts.use(str(kit().special))
 		"plates": _loose()
+		"hurl": _hurl()
 		_: _throw()
 
 ## In the middle of a Storm ray's leap?
@@ -278,6 +302,53 @@ func _throw():
 		flying[0].to = _next_for(flying[0], float(k.far))
 	s.player.last_shot = s.t
 	g.audio.play("foot_whizz", Vector2.ZERO, 0.0)
+
+## The spear goes where you point, as far as the room lets it.
+func _hurl():
+	if throw_cd > 0.0 or not flying.is_empty():
+		_snd("clamp", -14.0)
+		return
+	throw_cd = float(HURL.cd)
+	flying.append({"p": s.player.p + s.aim * 10.0, "t": 0.0, "side": 0.0, "far": float(HURL.far), "dir": s.aim, "hits": [], "to": null, "n": 0})
+	s.player.last_shot = s.t
+	g.audio.play("foot_whizz", Vector2.ZERO, 0.0)
+
+## Out until it has gone far enough or meets a wall, a moment there, then home:
+## whoever it passes is hit once each way.
+func _step_spear(f: Dictionary, dt: float):
+	var was: Vector2 = f.p
+	if int(f.n) == 1:                      # stuck fast; f.t runs from when it struck
+		if float(f.t) >= float(HURL.rest):
+			f.n = 2
+			f.hits = []
+		return
+	var home := int(f.n) == 2
+	if home:
+		f.p = was.move_toward(s.player.p, float(HURL.v) * dt)
+		if (f.p as Vector2).distance_to(s.player.p) > 1.0:
+			f.dir = (f.p - s.player.p).normalized()      # it comes butt first
+	else:
+		var np: Vector2 = was + (f.dir as Vector2) * float(HURL.v) * dt
+		if s.los(was, np):
+			f.p = np
+		f.far = float(f.far) - float(HURL.v) * dt
+		if f.p != np or float(f.far) <= 0.0:
+			f.n = 1
+			f.t = 0.0
+			if f.p != np:
+				s.sparks.append({"p": f.p, "t": 0.25, "col": col()})
+				_snd("clamp", -6.0)
+	for i in range(s.enemies.size()):
+		var e: Dictionary = s.enemies[i]
+		if e.dead or e.get("surrendered", false) or f.hits.has(i):
+			continue
+		var at := Geometry2D.get_closest_point_to_segment(e.p, was, f.p)
+		if (e.p as Vector2).distance_to(at) < float(HURL.r) + float(e.get("r", 10.0)) * 0.5 and s.los(at, e.p):
+			f.hits.append(i)
+			_thrown_hit(e, float(HURL.back if home else HURL.dmg), at - (f.dir as Vector2) * (-10.0 if home else 10.0), 0.0 if home else float(HURL.stun))
+	if home and (f.p as Vector2).distance_to(s.player.p) < 8.0:
+		f.n = -1
+		_snd("equip", -8.0)
 
 ## Who the thrown shield goes for next: the first by your aim, then the nearest.
 func _next_for(f: Dictionary, far: float):
@@ -456,7 +527,7 @@ func step(dt: float):
 	if key == "":
 		return
 	if was == "" and s.t < 5.0 and not g.smoke and not s.enemies.is_empty():
-		g.notify("Whole %s set on: %s draws its blade and shield" % [str(g.personal.Suits.SETS[key].name), g.controls.label("melee")], col())
+		g.notify("Whole %s set on: %s draws its %s and shield" % [str(g.personal.Suits.SETS[key].name), g.controls.label("melee"), arm(key)], col())
 	rush_cd = maxf(0.0, rush_cd - dt)
 	throw_cd = maxf(0.0, throw_cd - dt)
 	hit = maxf(0.0, hit - dt * 5.0)
@@ -522,9 +593,9 @@ func _step_cut(dt: float):
 		next_t = 0.6
 		cut = {}
 
-## The last of a Mantis's three is a thrust.
+## The last of a Mantis's three is a thrust; a spear's first two are.
 func _thrust(n: int) -> bool:
-	return n == 2 and str(kit().rush) == "lunge"
+	return n < 2 if kit().get("spear", false) else n == 2 and str(kit().rush) == "lunge"
 
 ## Everyone within reach in front of you, except those in `not_` (places in
 ## the scene's enemies), who are added. wild: animals too. tint: of the sparks, when it isn't a blade (powers.gd).
@@ -578,6 +649,9 @@ func _step_flying(dt: float):
 	var split := str(kit().special) == "split"
 	for f in flying:
 		f.t = float(f.t) + dt
+		if str(kit().special) == "hurl":
+			_step_spear(f, dt)
+			continue
 		if split:
 			var u := minf(1.0, float(f.t) / float(SPLIT.t))
 			f.p = s.player.p + (f.dir as Vector2) * sin(PI * u) * float(f.far) + (f.dir as Vector2).orthogonal() * float(f.side) * sin(TAU * u) * float(SPLIT.wide)
@@ -669,6 +743,8 @@ func _want() -> Dictionary:
 		var a := lerpf(far, to, smoothstep(0.2, 0.6, u))
 		var turn := -1.0 if to < far else 1.0
 		return {"rh": Vector3(cos(a) * 11.0 + 2.0, 3.0 + sin(a) * 9.0, 18.0), "bd": Vector3(cos(a), sin(a), 0.08), "be": Vector3(-sin(a), cos(a), 0) * turn, "lh": Vector3(3, -10, 17), "sd": Vector3(0.6, -0.8, 0)}
+	if kit().get("spear", false):
+		return SPEAR_UP if block else SPEAR_REST
 	return UP if block else REST
 
 func _ease(dt: float):
@@ -691,6 +767,11 @@ func _light(v, part: String, c: Vector3, w: Basis, order: float, big := 1.0, mel
 	if sp == null:
 		return
 	v.put_limb(n, c, w, Vector3(at, 0, float(sp.depth) * float(sp.get("fine", 1.0)) * 0.5), 0.5 * big, melt, order, -INF, upto, v.energy(col(), 0.35 * hit).r)
+
+## The whole spear in the air, held as w at c.
+func _spear(v, c: Vector3, w: Basis, order: float):
+	v.put_limb("vx_ap_%s_hilt" % key, c, w, Vector3(float(kit().hilt), 0, 1.5), 1.0, 0.0, order + 0.001)
+	_light(v, "blade", c, w, order, LONG, 0.0, -float(kit().grip))
 
 func _shield(v, c: Vector3, sd: Vector3, order: float, big := 1.0, melt := 0.0):
 	var x := sd.normalized()
@@ -729,7 +810,11 @@ func draw(v):
 	for f in flying:
 		var p: Vector2 = f.p
 		var at3 := Vector3(p.x, p.y, s.ground_lift(p) + 14.0)
-		if str(kit().special) == "split":
+		if str(kit().special) == "hurl":
+			_spear(v, at3, Basis(Vector3(0, 0, 1), (f.dir as Vector2).angle()), p.y + 8.0)
+			for i in range(1, 4 if int(f.n) != 1 else 1):         # and the light it drags behind it
+				_light(v, "blade", at3 - Vector3((f.dir as Vector2).x, (f.dir as Vector2).y, 0) * 9.0 * i * (-1.0 if int(f.n) == 2 else 1.0), Basis(Vector3(0, 0, 1), (f.dir as Vector2).angle()), p.y + 7.9, LONG, 0.3 + 0.2 * i, -float(kit().grip))
+		elif str(kit().special) == "split":
 			_light(v, "half", at3, Basis(Vector3(0, 0, 1), float(f.t) * 22.0 * float(f.side)) * Basis(Vector3(1, 0, 0), 0.0 if float(f.side) > 0.0 else PI), p.y + 8.0, 1.5)
 		else:
 			_light(v, "shield", at3, Basis(Vector3(0, 0, 1), float(f.t) * 14.0) * Basis(Vector3(0, 1, 0), -PI * 0.42), p.y + 8.0, 0.95)
@@ -752,10 +837,12 @@ func draw(v):
 		v.put_limb("vx_ap_%s_arm" % key, sh, Limbs.aim(el - sh, Vector3(0, 0, 1)), Vector3(-ARM * 0.5, 0, 3), 1.0, 0.0, order.call(sh.lerp(el, 0.5)))
 		v.put_limb("vx_ap_%s_fore" % key, el, Limbs.aim(ha - el, Vector3(0, 0, 1)), Vector3(-FORE * 0.5, 0, 3), 1.0, 0.0, order.call(el.lerp(ha, 0.6)) + 0.001)
 		if sd > 0.0:
+			if _gone("hurl"):
+				continue
 			var bd: Vector3 = w * now.bd
 			var held_as := _axes(bd, w * now.be)
 			var near: float = order.call(ha + bd.normalized() * 6.0) + 0.002
-			v.put_limb("vx_ap_%s_hilt" % key, ha, held_as, Vector3(-1 if key == "stilt" else 1, 0, 1.5), 1.0, 0.0, near + 0.001)
+			v.put_limb("vx_ap_%s_hilt" % key, ha, held_as, Vector3(float(kit().get("hilt", -1.0 if key == "stilt" else 1.0)), 0, 1.5), 1.0, 0.0, near + 0.001)
 			if _gone("split"):
 				continue
 			var long: float = kit().grip
@@ -784,18 +871,18 @@ func ammo_text() -> String:
 
 func hints() -> Array:
 	var c = g.controls
-	return [[c.label("ads"), "Block"], [c.label("reload"), {"plant": "Plant shield", "plates": "Loose plates", "throw": "Throw shield", "split": "Throw blade"}.get(str(kit().special), Arts.DOES.get(str(kit().special), ""))]]
+	return [[c.label("ads"), "Block"], [c.label("reload"), {"plant": "Plant shield", "plates": "Loose plates", "throw": "Throw shield", "split": "Throw blade", "hurl": "Throw spear"}.get(str(kit().special), Arts.DOES.get(str(kit().special), ""))]]
 
 ## Its tiles beside the grenade and the roll, in place of the plain strike.
 func tiles() -> Array:
 	var c = g.controls
 	var me := col()
-	var list: Array = [{"icon": "melee", "name": "Blade", "col": me, "key": c.label("melee"), "hot": out},
+	var list: Array = [{"icon": "melee", "name": arm(key).capitalize(), "col": me, "key": c.label("melee"), "hot": out},
 		{"icon": "armour", "name": "Shield", "col": me, "key": c.label("ads") if out else "", "count": "%d%%" % int(ceilf(charge)), "dim": broken or _gone("throw"), "hot": block or not planted.is_empty()}]
 	if out and str(kit().special) == "plates":
 		list.append({"icon": "armour", "name": "Plates", "col": me, "key": c.label("reload"), "count": str(lit()), "dim": lit() == 0})
-	if out and str(kit().special) in ["throw", "split"]:
-		list.append({"icon": "melee" if _gone("split") or str(kit().special) == "split" else "armour", "name": "Throw", "col": me, "key": c.label("reload"), "dim": throw_cd > 0.0})
+	if out and str(kit().special) in ["throw", "split", "hurl"]:
+		list.append({"icon": "armour" if str(kit().special) == "throw" else "melee", "name": "Throw", "col": me, "key": c.label("reload"), "dim": throw_cd > 0.0})
 	if out and arts != null:
 		var w := str(kit().special)
 		var short: bool = not s.might.can(float(s.might.kit.COST)) if w == "burrow" else broken if w == "dome" else broken or throw_cd > 0.0 or charge < Arts.COST

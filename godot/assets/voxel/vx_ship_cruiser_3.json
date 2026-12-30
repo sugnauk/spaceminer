@@ -191,5 +191,6 @@
    ]
   }
  ],
- "bare": true
+ "bare": true,
+ "belly": true
 }

@@ -192,7 +192,8 @@ func test_mate_beside():
 		room.step_allies(0.05)
 	ok(float(a.get("aim_t", -9.0)) >= 0.0 or float(a.cool) > 0.0, "they shoot at what is near you")
 	a.down = true
-	ok(room.downed(true) == 0, "down, they are no hired gun to pay for")
+	g.roles.squad_back(room.allies, false)
+	ok(float(c.hurt) == 0.0, "down on their own mission, they aren't laid up for it")
 	g.scenes.exit()
 	if not g.ground.active().is_empty():
 		g.ground.fail("you had to get out")

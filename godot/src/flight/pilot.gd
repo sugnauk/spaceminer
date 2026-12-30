@@ -133,7 +133,7 @@ func hull_mass() -> float:
 ## Each shield face; heavier hulls carry bigger generators.
 func shield_max() -> float:
 	var ab = g.get("abilities")
-	return 60.0 * float(g.db.hull(int(g.S.hull_id)).get("shield", 1.0)) * g.ship.Refit.lot_k(g.S, int(g.S.hull_id), "shield") * sub_factor("shields") * (ab.shield_mult() if ab != null else 1.0)
+	return 60.0 * float(g.db.hull(int(g.S.hull_id)).get("shield", 1.0)) * g.ship.Refit.lot_k(g.S, int(g.S.hull_id), "shield") * sub_factor("shields") * (1.15 if g.ship.spec("gunnery") >= 3 else 1.0) * (ab.shield_mult() if ab != null else 1.0) * g.ftech.shield_k()
 
 func shield(face: String) -> float:
 	var v := float(st().get("sh_" + face, -1.0))
@@ -151,7 +151,7 @@ func evade() -> float:
 const STEALTH_SIGNATURE := 0.55
 
 func signature() -> float:
-	return STEALTH_SIGNATURE if bool(g.db.hull(int(g.S.hull_id)).get("stealth", false)) else 1.0
+	return (STEALTH_SIGNATURE if bool(g.db.hull(int(g.S.hull_id)).get("stealth", false)) else 1.0) * g.drops.sig_k()      # (lights off at a drop-off)
 
 ## Which face an attacker at `from` hits: "f" if it is ahead of the nose.
 func face_towards(from: Vector2) -> String:
@@ -179,7 +179,7 @@ func take_hit(amt: float, from: Vector2, fac: String, crash := false, pierce := 
 	if not crash and g.get("abilities") != null and g.abilities.phased():
 		return false               # mid Vector Dash: shots pass through
 	if not crash:
-		amt *= evade()
+		amt *= evade() * g.sroll.eased()       # a big ship rolling spreads the hit
 		g.aboard.struck()
 	var s := st()
 	s.calm = 0.0
@@ -325,12 +325,12 @@ func wake(who: String, lost: String, by_pod := ""):
 		g.combat.alert("Ship destroyed by %s. Your %s is in an insurance claim (%s); you wake in the med bay with your %s" % [who, lost, claim_line(), g.db.hull(int(g.S.hull_id)).name], Color("#ff6b4a"), false)
 		return
 	if by_pod != "" and float(g.S.relaunch) > 0.0:
-		g.combat.alert("%s Your next ship is prepped in %ds (or expedite for %s CR)" % [by_pod, ceili(float(g.S.relaunch)), g.fmt(expedite_fee())], Color("#ff6b4a"), false)
+		g.combat.alert("%s Your next ship is prepped in %ds (or expedite for ₢%s)" % [by_pod, ceili(float(g.S.relaunch)), g.fmt(expedite_fee())], Color("#ff6b4a"), false)
 		return
 	if float(g.S.relaunch) <= 0.0:
 		g.combat.alert("Ship destroyed by %s. No harm done: a new one is ready for you, free of charge" % who, Color("#ff6b4a"), false)
 		return
-	g.combat.alert("Ship destroyed by %s. You wake in the med bay; your next ship is prepped in %ds (or expedite for %s CR)" % [who, int(claim_time()), g.fmt(expedite_fee())], Color("#ff6b4a"), false)
+	g.combat.alert("Ship destroyed by %s. You wake in the med bay; your next ship is prepped in %ds (or expedite for ₢%s)" % [who, int(claim_time()), g.fmt(expedite_fee())], Color("#ff6b4a"), false)
 
 ## The newest insurance claim, for the loss alert ("back in 5:00" / "unpaid").
 func claim_line() -> String:
@@ -338,20 +338,18 @@ func claim_line() -> String:
 	if cl.is_empty():
 		return "filed"
 	var c: Dictionary = cl[cl.size() - 1]
-	return ("%s CR paid, back in %s" % [g.fmt(float(c.fee)), g.ownership.clock(float(c.left))]) if bool(c.paid) else ("pay %s CR to start it" % g.fmt(float(c.fee)))
+	return ("₢%s paid, back in %s" % [g.fmt(float(c.fee)), g.ownership.clock(float(c.left))]) if bool(c.paid) else ("pay ₢%s to start it" % g.fmt(float(c.fee)))
 
 # ------------------------------------------------------- turret crew
 
-## Turret crew (v0.24): each turret is crewed by one of your companion bots
-## (its own aim, for good), by a rented robot pilot (ship.ROBOT_AIM, until
-## you next dock; rental covers only the turrets without a bot) or idle.
-## [{size, aim, by: "bot"/"rent"/"idle", bot: id}] for the current hull.
+## Turret crew: each turret is crewed by one of your companion bots (its own
+## aim), by one of your crew aboard (crew.gd hands(), gunners first) or idle.
+## [{size, aim, by: "bot"/"crew"/"idle", bot: id, name}] for the current hull.
 func turret_crew() -> Array:
 	var ts: Array = g.ship.guns(true)
 	var cm = g.get("companions")
 	var bm: Array = cm.turret_map() if cm != null else []
-	var rent := bool(st().get("crew", false))
-	var hands: Array = g.crew.gunners() if g.get("crew") != null else []
+	var hands: Array = g.crew.hands() if g.get("crew") != null else []
 	var out: Array = []
 	for i in range(ts.size()):
 		var bid: int = int(bm[i]) if i < bm.size() else -1
@@ -360,44 +358,16 @@ func turret_crew() -> Array:
 		elif not hands.is_empty():
 			var m: Dictionary = hands.pop_front()      # your crew (crew.gd)
 			out.append({"size": ts[i], "aim": m.aim, "by": "crew", "bot": -1, "name": m.name})
-		elif rent:
-			out.append({"size": ts[i], "aim": g.ship.ROBOT_AIM, "by": "rent", "bot": -1})
 		else:
 			out.append({"size": ts[i], "aim": 0.0, "by": "idle", "bot": -1})
 	return out
 
-## Any turret crewed (by a bot or a rented pilot)?
+## Any turret crewed?
 func crewed() -> bool:
 	for c in turret_crew():
 		if str(c.by) != "idle":
 			return true
 	return false
-
-## Rented pilots aboard (for the turrets without a bot)?
-func rented() -> bool:
-	return bool(st().get("crew", false))
-
-func rent_crew() -> bool:
-	if g.ship.guns(true).is_empty():
-		g.notify("This ship has no turrets to crew")
-		return false
-	if rented():
-		return false
-	var n := 0
-	for c in turret_crew():
-		if str(c.by) == "idle":
-			n += 1
-	if n == 0:
-		g.notify("Your bots already crew every turret")
-		return false
-	var fee: float = g.ship.crew_fee()
-	if float(g.S.credits) < fee:
-		g.notify("Not enough credits to rent turret pilots", Color("#ff8a4a"))
-		return false
-	g.S.credits = float(g.S.credits) - fee
-	st().crew = true
-	g.notify("Robot pilots are manning %d turret%s until you dock (%s CR)" % [n, "" if n == 1 else "s", g.fmt(fee)], Color("#8fd8ff"))
-	return true
 
 func claim_pending() -> bool:
 	return g.combat.flag_down()
@@ -499,6 +469,12 @@ func drop_flares() -> bool:
 			m_tgt[i] = -2
 	return true
 
+## A hard roll: missiles within r of you fly on past.
+func shake_off(r: float):
+	for i in range(m_pos.size()):
+		if m_tgt[i] == -1 and m_pos[i].distance_to(g.S.player) < r:
+			m_tgt[i] = -2
+
 ## Ships your weapons may engage: hostiles, or anything but your own when
 ## weapons are free.
 func targetable(o: Dictionary) -> bool:
@@ -513,7 +489,7 @@ func update_lock(dt: float):
 	var w: Dictionary = g.S.worlds[int(g.S.current)]
 	var fwd := Vector2.from_angle(float(g.S.facing))
 	var best := -1
-	var bd := MISSILE_RANGE
+	var bd: float = MISSILE_RANGE * g.bfields.sight()      # a storm hides them
 	for o in w.get("warships", []):
 		if not targetable(o):
 			continue
@@ -546,6 +522,8 @@ func step_missiles(dt: float):
 	while i >= 0:
 		m_life[i] -= dt
 		var tp := Vector2.INF
+		if m_tgt[i] != -2 and g.bfields.loses(dt):
+			m_tgt[i] = -2      # lost in the storm
 		var t: Dictionary = {}
 		if m_tgt[i] == -1:
 			tp = g.S.player
@@ -566,6 +544,12 @@ func step_missiles(dt: float):
 		m_vel[i] = v
 		var was: Vector2 = m_pos[i]
 		m_pos[i] += v * dt
+		var wall: Vector2 = g.bfields.stop(was, m_pos[i])
+		if wall != Vector2.INF:
+			g.fx_explosion(wall, 9.0, -1)
+			_remove_missile(i)
+			i -= 1
+			continue
 		# stage 3: a heavy ship's point defence can shoot your missile down
 		# and your own line's stops theirs behind it (fleet_battle.gd)
 		if (m_tgt[i] >= 0 and g.get("tactics") != null and g.tactics.intercept(w, m_pos[i], dt)) \
@@ -750,7 +734,7 @@ func step_sites(wi: int):
 				var pay: float = site_bounty(_sec(wi))
 				g.earn(pay)
 				st().sites_cleared = int(st().get("sites_cleared", 0)) + 1
-				g.notify("%s cleared: +%s CR bounty" % [str(site.name), g.fmt(pay)], Color("#8fe07a"))
+				g.notify("%s cleared: +₢%s bounty" % [str(site.name), g.fmt(pay)], Color("#8fe07a"))
 				g.bus.emit_event("contract", {"id": id, "kind": "site", "state": "done", "wi": wi, "pay": pay})
 			elif (g.S.player as Vector2).distance_to(site.p) > SITE_TRIGGER * 2.5:
 				# you left: the defenders go back inside and wait
@@ -796,7 +780,7 @@ func loot(wi: int, o: Dictionary):
 	var c: Dictionary = g.combat.cls(str(o.cls))
 	var pay := roundf(float(c.cost) * rng.randf_range(0.08, 0.16) * g.pay.found_mult())
 	g.earn(pay)
-	g.notify("Stripped the disabled %s: +%s CR in components" % [str(c.name).to_lower(), g.fmt(pay)], Color("#ffd27a"))
+	g.notify("Stripped the disabled %s: +₢%s in components" % [str(c.name).to_lower(), g.fmt(pay)], Color("#ffd27a"))
 	g.bus.emit_event("ship_destroyed", {"who": str(o.fac), "crew": str(o.get("crew", "")), "cls": str(o.cls), "p": o.p, "wi": wi, "by": "you", "looted": true})
 	o.looted = true
 	g.combat.destroy(wi, o)
@@ -814,9 +798,6 @@ func step(dt: float, docked: bool):
 		s.med_wi = wi
 		if not docked_rearm:
 			docked_rearm = true
-			if rented():
-				s.crew = false
-				g.notify("Robot turret pilots signed off at the dock", Color("#8fd8ff"))
 			var spent := rearm()
 			# v0.24: repairs are no longer automatic: walk to the damage in
 			# your hangar (cheaper) or pay for the full station repair
@@ -824,9 +805,9 @@ func step(dt: float, docked: bool):
 				repair_now()
 				g.notify("The families of Lights-On have mended your ship. They won't hear of money", Color("#8fe07a"))
 			elif repair_cost() > 0.0:
-				g.notify("Ship damaged: fix it aboard in the hangar, or pay the station repair (%s CR)" % g.fmt(repair_cost()), Color("#ffb347"))
+				g.notify("Ship damaged: fix it aboard in the hangar, or pay the station repair (₢%s)" % g.fmt(repair_cost()), Color("#ffb347"))
 			if spent > 0.0:
-				g.notify("Rearmed: -%s CR" % g.fmt(spent), Color("#ffd27a"))
+				g.notify("Rearmed: -₢%s" % g.fmt(spent), Color("#ffd27a"))
 	else:
 		docked_rearm = false
 	if claim_pending():
@@ -835,7 +816,7 @@ func step(dt: float, docked: bool):
 	# shields recharge after a quiet spell
 	s.calm = float(s.calm) + dt
 	if float(s.calm) > SHIELD_DELAY and not (g.get("damage") != null and g.damage.shields_offline()):
-		var rate: float = shield_max() * 0.12 * float(g.db.hull(int(g.S.hull_id)).get("regen", 1.0)) * g.ship.Refit.mult(g.S, int(g.S.hull_id), "regen") * dt
+		var rate: float = shield_max() * 0.12 * float(g.db.hull(int(g.S.hull_id)).get("regen", 1.0)) * g.ship.Refit.mult(g.S, int(g.S.hull_id), "regen") * (1.25 if g.ship.spec("gunnery") >= 2 else 1.0) * dt
 		for f in ["f", "r"]:
 			s["sh_" + f] = minf(shield_max(), shield(f) + rate)
 	update_lock(dt)

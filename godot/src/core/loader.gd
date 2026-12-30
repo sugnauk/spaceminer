@@ -38,7 +38,8 @@ var jobs: Array = []          # main-thread jobs (Callables), oldest first
 var tex_wait := {}            # sprite name -> png path (threaded texture load)
 var rock_wait := {}           # rock key -> {"id": task id, "img": Image, ...}
 var queued := {}              # sprite names / rock keys already asked for
-var all_sprites: Array = []   # every voxel sprite shipped with the game
+var all_sprites: Array = []   # every voxel sprite shipped with the game, sorted
+var known := {}               # the same names, to ask whether one exists
 var warm_vp: SubViewport
 var warmed := false
 var yield_frame := false      # a job asked to end this frame's work (one shader compile per frame)
@@ -68,6 +69,8 @@ func _init(game):
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	threads = OS.has_feature("threads") and not OS.has_feature("web") and not "--no-threads" in OS.get_cmdline_user_args()
 	all_sprites = list_sprites()
+	for n in all_sprites:
+		known[n] = true
 	if not g.smoke:
 		var txt := FileAccess.get_file_as_string(WARM_CACHE)
 		var d = JSON.parse_string(txt) if txt != "" else null
@@ -154,9 +157,11 @@ static func list_sprites() -> Array:
 func names_with(prefixes: Array) -> Array:
 	var out := {}
 	for p in prefixes:
-		for n in all_sprites:
-			if n.begins_with(p):
-				out[n] = true
+		# the list is sorted, so what begins alike stands together
+		var i := all_sprites.bsearch(p)
+		while i < all_sprites.size() and all_sprites[i].begins_with(p):
+			out[all_sprites[i]] = true
+			i += 1
 	return out.keys()
 
 # ------------------------------------------------------------- requests
@@ -186,9 +191,9 @@ func want_space_art(wi := -1):
 		wi = int(g.S.current)
 	if g.get("exchange") != null:
 		for n in g.exchange.sprite_names(wi):
-			if n in all_sprites:
+			if known.has(n):
 				want_sprite(n)
-	for n in g.mothers.sprite_names(wi) + g.dens.sprite_names(wi) + g.fermata.sprite_names(wi) + g.yards.sprite_names(wi):
+	for n in g.mothers.sprite_names(wi) + g.dens.sprite_names(wi) + g.fermata.sprite_names(wi) + g.yards.sprite_names(wi) + g.casino.space.sprite_names(wi):
 		want_sprite(n)
 	if threads:
 		for n in names_with(PLAN):
@@ -207,7 +212,7 @@ func want_space_art(wi := -1):
 		base.append(vw.struct_name(b))
 	base.append_array(learned.get("planet:" + str(wi), []))
 	for n in base:
-		if n in all_sprites:
+		if known.has(n):
 			want_sprite(n)
 
 ## Art a mode scene (exchange interior) uses, before it mounts.
@@ -216,7 +221,7 @@ func want_mode_art(mode: String):
 	if names.is_empty() and not Packed.on:      # thousands: a browser reads them as they are drawn
 		names = names_with(MODE_ART.get(mode, []))
 	for n in names:
-		if n in all_sprites:
+		if known.has(n):
 			want_sprite(n)
 
 ## Everything a planet needs on screen: its belt, rock images, space art.
@@ -304,6 +309,7 @@ func warm_shaders():
 		jobs.append(func():
 			if not is_instance_valid(warm_vp):
 				return
+			_settle_shader()
 			for c in warm_vp.get_children():
 				c.queue_free()
 			var m := ShaderMaterial.new()
@@ -323,10 +329,19 @@ func warm_shaders():
 			stats.shaders += 1)
 	# drop the viewport once the last one has drawn
 	jobs.append(func():
+		_settle_shader()
 		get_tree().create_timer(0.5, true, false, true).timeout.connect(func():
 			if is_instance_valid(warm_vp):
 				warm_vp.queue_free()
 				warm_vp = null))
+
+## In a browser, wait until the last shader is really through before the next
+## one goes out. Otherwise they pile up in the browser's graphics process, which
+## the browser restarts when it has not answered for some seconds, and the page
+## loses its graphics. Reading a picture back is the one wait WebGL has.
+func _settle_shader():
+	if OS.has_feature("web") and stats.shaders > 0 and is_instance_valid(warm_vp):
+		warm_vp.get_texture().get_image()
 
 # ------------------------------------------------------------- per frame
 

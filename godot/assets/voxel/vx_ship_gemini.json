@@ -296,5 +296,6 @@
  ],
  "bare": true,
  "rcs_k": 0.94,
- "rcs_low": false
+ "rcs_low": false,
+ "belly": true
 }

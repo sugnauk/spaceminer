@@ -284,6 +284,7 @@ func _draw():
 			continue
 		var gp = wrap_pos(Vector2(180 + i * 420, 120 + i * 260), cam * 0.012 * motion, Vector2(1400, 900))
 		draw_texture_rect(galaxy_tex[i], Rect2(gp, Vector2(80, 80)), false, Color(1, 1, 1, 0.55))
+	hole.visible = row.hole.z > 0.0 and not g.dhomes.by_hole()      # (there you are beside it)
 	if hole.visible:
 		var hr: float = row.hole.z * vs.y
 		var hc := vs * Vector2(row.hole.x, row.hole.y) - cam * 0.005 * motion

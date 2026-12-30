@@ -144,7 +144,11 @@ func crosses(s: Dictionary, a: Vector2, b: Vector2, grow := 0.0) -> bool:
 	return HitShape.crossed(s.p, float(s.get("a", 0.0)), half(s), a, b, grow)
 
 func crosses_me(a: Vector2, b: Vector2, grow := 0.0) -> bool:
-	return HitShape.crossed(g.S.player, float(g.S.facing), my_half(), a, b, grow)
+	var struck: bool = HitShape.crossed(g.S.player, float(g.S.facing), my_half(), a, b, grow)
+	if struck and g.sroll.safe():
+		g.sroll.missed()
+		return false               # rolling: it goes by (ship_roll.gd)
+	return struck
 
 ## Is any of ship s within r of p?
 func in_reach(s: Dictionary, p: Vector2, r: float) -> bool:
@@ -192,8 +196,11 @@ func in_fight() -> bool:
 
 ## Angle the nose should turn to in a fight, or null to fly as normal.
 func want_face():
-	if not in_fight() and not g.life.hunting():
+	if not in_fight() and not g.life.hunting() and not g.drifter.takes() and not g.gentle.hunting():
 		return null
+	var broad = g.deep.helm() if g.get("deep") != null else null
+	if broad != null:
+		return broad               # she lies side on (galaxy/deep/old_ram.gd)
 	if face_at != null:
 		return ((face_at as Vector2) - g.S.player).angle()
 	if trigger_held:
@@ -202,6 +209,8 @@ func want_face():
 			return (pip(t) - g.S.player).angle()
 		if not g.life.target.is_empty():
 			return (pip(g.life.target) - g.S.player).angle()     # hunting
+		if g.gentle.hunting():
+			return (g.gentle.middle(g.gentle.quarry) - g.S.player).angle()
 	return null
 
 ## A tap of the afterburner in a fight: a sideways throw in the steer
@@ -467,6 +476,7 @@ func step_world_bolts(wi: int, dt: float):
 
 func step_bolts(wi: int, ws: Array, dt: float):
 	now.clear()
+	var rocky: bool = g.bfields.rocky()      # a battle among asteroids: they stop shots
 	var i := b_pos.size() - 1
 	while i >= 0:
 		if i >= b_pos.size():
@@ -476,6 +486,14 @@ func step_bolts(wi: int, ws: Array, dt: float):
 		var a: Vector2 = b_pos[i]
 		var b: Vector2 = a + b_vel[i] * dt
 		var hit := false
+		if rocky:
+			var wall: Vector2 = g.bfields.stop(a, b)
+			if wall != Vector2.INF:
+				_remove(i)
+				if not g.smoke:
+					g.fx_debris(wall, (a - b).normalized(), 0, 1)
+				i -= 1
+				continue
 		if b_own[i] == 0:
 			for s in ws:
 				if not g.pilot.targetable(s):
@@ -484,7 +502,7 @@ func step_bolts(wi: int, ws: Array, dt: float):
 					hit = true
 					player_hit(wi, s, b_dmg[i], skin(s, a, b), KINDS[b_kind[i]])
 					break
-			if not hit and g.life.struck(a, b, b_dmg[i]):
+			if not hit and (g.life.struck(a, b, b_dmg[i]) or g.drifter.struck(a, b, b_dmg[i]) or g.gentle.struck(a, b, b_dmg[i])):
 				hit = true
 		elif not g.combat.flag_down() and not g.pilot.claim_pending():
 			if crosses_me(a, b):
@@ -586,8 +604,6 @@ func draw(dr, wi: int):
 	var w: Dictionary = g.S.worlds[wi]
 	if g.get("abilities") != null:
 		g.abilities.draw(ci, w, lw)
-		if g.get("foeab") != null:
-			g.foeab.draw(ci, w, lw)
 		if g.get("ults") != null:
 			g.ults.draw(ci, w, lw)
 	# shield bubbles on the ships you hit

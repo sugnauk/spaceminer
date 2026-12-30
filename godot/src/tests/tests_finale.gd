@@ -37,7 +37,7 @@ func _at_finale(k := K, deep := true) -> Dictionary:
 		return {}
 	var e: Dictionary = g.finale.begin(k)
 	g.S.current = int(e.wi)
-	g.S.player = g.battle.FIELD + Vector2(400, 0)
+	g.S.player = e.p + Vector2(400, 0)
 	g.S.velocity = Vector2.ZERO
 	g.gevents.step(0.1)
 	e.bt.ph = 2
@@ -81,7 +81,7 @@ func test_finale_battle():
 	_at_finale(K, false)
 	var e: Dictionary = g.finale.begin(K)
 	g.S.current = int(e.wi)
-	g.S.player = g.battle.FIELD + Vector2(400, 0)
+	g.S.player = e.p + Vector2(400, 0)
 	g.gevents.step(0.1)
 	var f: Dictionary = g.bgoals.flagship_of(e, "rust")
 	ok(str(f.get("cls", "")) == "dreadnought", "their flagship is the biggest there is")
@@ -238,7 +238,7 @@ func test_finale_retry():
 	s.die()
 	ok(not g.scenes.in_mode() and not g.battle.pod_on() and not bool(e.get("done", false)), "go down aboard and the battle holds")
 	g.S.current = int(e.wi)
-	g.S.player = g.battle.FIELD + Vector2(400, 0)
+	g.S.player = e.p + Vector2(400, 0)
 	g.gevents.step(0.1)
 	g.gevents.step(0.1)
 	ok(g.finale.window(e), "fly back and it is still open")
@@ -253,6 +253,16 @@ func test_finale_retry():
 	ok(s != null and str(s.captain.name) == g.people.name_of("sorrel") and str(s.mission.foe) == "guard", "the Archivist waits aboard the Reliquary")
 	s.SiteFinale.special(s, s.captain)
 	ok(str(s.fin.haz[0].kind) == "lance", "with a relic lance")
+	s.fin.phase = "bridge"
+	s.captain.stagger = 0.0
+	var was: Vector2 = s.captain.p
+	ok(s.SiteFinale.boss(s, s.captain, 0.1) and s.captain.p == was and is_equal_approx(float(s.captain.face), float(s.fin.face)), "they stand still behind it, turned to where it goes")
+	s.captain.p = s.player.p + Vector2(60, 0)
+	s.fin.haz.clear()
+	s.SiteFinale.special(s, s.captain)
+	for i in range(12):
+		s.SiteFinale._hazards(s, 0.1)
+	ok(s.fin.haz.is_empty() and s.fin.scars.marks.scars.size() > 0, "the mark on the floor comes after it")
 	s.leave()
 
 ## Every frame of the 3D explosions is there, and each fleet's flagship has

@@ -2,9 +2,9 @@ extends RefCounted
 ## What the walls say about you (g.aftermath). After a big deed the painted
 ## things in cities and stations change, for as long as the deed stands:
 ##
-##  * Murals: you, for what you are known for, and the named outlaws you beat.
-##    Yours is painted here in the game from how you look today (you()), over
-##    parts from tools/murals.py; the bosses come ready painted.
+##  * Murals: you, for what you are known for, and the named outlaws and giants
+##    you beat. You are set into yours here, block by block, from how you look
+##    today (you()); the others come ready built.
 ##  * Posters: new ones go up (after_*), and some old ones get sprayed over
 ##    (spoiled_*, in place of the poster of that name).
 ##  * Memorials: a shrine with a picture, candles and flowers for somebody who
@@ -15,30 +15,29 @@ extends RefCounted
 ## the bosses you beat (onfoot/bosses.gd) and when each was heard of
 ## (galaxy/legacy.gd). ad_picks.gd asks here() for a place; city_adverts.gd and
 ## hall_adverts.gd hang what it gets. A new one is a row in a table below and
-## a picture from tools/murals.py.
+## a board from art/voxel/pipeline/mural_boards.py.
 
 const Banners := preload("res://src/art/banners.gd")
 const PRE := "vx_ad#shrine#"
 const FLAMES := 3                # vx_mem_lights_0..2
 const SIZE := 1.2                # of a shrine
-const PICTURE := [29.0, 14.5]    # its picture: how wide, how high over the ground
-const PX := 640                  # you, before you are paint
+const PICTURE := [28.0, 17.5]    # its picture: how wide, how high over the ground
+const PX := 640                  # you, before you are blocks
 
-## Bosses with a mural: bosses.gd TABLE keys (tools/murals.py BOSSES).
+## Bosses with a mural: bosses.gd TABLE keys (mural_boards.py MURALS).
 const BOSSES := ["ivy", "dax", "tinman", "vesna", "king", "keeper", "malo", "vale", "marshal", "greenwing", "thorn", "warden"]
 ## Giant beasts with one: giants.gd KINDS -> the story flags that kill one too.
 const GIANTS := {"worm": ["worm_slain"], "hill": ["hill_dead"], "kraken": ["lodger_slain", "ravager_killed"], "ray": [], "stilt": [], "crab": []}
 const NEWEST := 2                # go up everywhere; the older ones take turns, other ones in each system
-## What you are painted for, best first: flag, the painted parts you_<n>_back
-## and _front, and the scene's light on you: from the front, on your left edge
-## and your right, and the colour of its shadows.
+## What you are known for, best first: flag, the board you_<n>, and the scene's
+## light on you: on your left edge and your right.
 const YOU := [
-	{"flag": "light_all", "n": "light", "key": "#fff0d2", "rim_l": "#ffcc66", "rim_r": "#8cc8ff", "dark": "#0e1230"},
-	{"flag": "light_trade", "n": "trade", "key": "#ffe0cc", "rim_l": "#ffd9a0", "rim_r": "#ff4c50", "dark": "#1a040c"},
-	{"flag": "song_home", "n": "home", "key": "#ffe6cc", "rim_l": "#ffa04c", "rim_r": "#8cc8ff", "dark": "#1c0c2c"},
-	{"flag": "song_lure", "n": "lure", "key": "#ffdcc0", "rim_l": "#ff7a3c", "rim_r": "#a08cff", "dark": "#200616"},
+	{"flag": "light_all", "n": "light", "rim_l": "#ffcc66", "rim_r": "#8cc8ff"},
+	{"flag": "light_trade", "n": "trade", "rim_l": "#ffd9a0", "rim_r": "#ff4c50"},
+	{"flag": "song_home", "n": "home", "rim_l": "#ffa04c", "rim_r": "#8cc8ff"},
+	{"flag": "song_lure", "n": "lure", "rim_l": "#ff7a3c", "rim_r": "#a08cff"},
 ]
-const STAND := [0.44, 0.615]     # how high you are in it, and where your feet are, of its height
+const CELLS := Vector2i(120, 66) # how wide and how high you may be in it, in half blocks
 ## New posters: flag -> the poster.
 const POSTERS := {"light_all": "after_light", "light_trade": "after_nolight", "song_home": "after_home", "song_lure": "after_bells"}
 ## Old ones sprayed over: flag -> {poster: what hangs in its place}.
@@ -116,34 +115,22 @@ static func shrine(who: String) -> String:
 static func draw_shrine(v, who: String, p: Vector2, lift: float, order: float, t: float):
 	var up: float = lift - (float(v.rise.call(p)) if v.rise.is_valid() else 0.0)
 	v.put("vx_mem_shrine", p, 0.0, SIZE, Color(0, 0, 0, 1), up, order)
-	Banners.hang(v, "mem_" + who, p + Vector2(0, -4.0), lift + float(PICTURE[1]), PICTURE[0], order + 0.1)
+	Banners.hang(v, "mem_" + who, p + Vector2(0, -4.0), up + float(PICTURE[1]), PICTURE[0], order + 0.1)
 	var k := absi(hash(int(t * 7.0) + int(p.x))) % FLAMES
 	v.put("vx_mem_lights_%d" % k, p, 0.0, SIZE, Color(0, 0, 0, 1), up, order + 0.2)
 	v.add_light(p + Vector2(0, 16), lift + 14.0, 96.0, Color(1.0, 0.66, 0.30), 1.15 + 0.14 * sin(t * 9.0 + p.x) + 0.08 * sin(t * 23.0))
 
 # -------------------------------------------------------------- your mural
 
-## The mural of you as a banner's name. The words are there at once; you are
-## painted in over the next few frames, and again when you have changed.
+## The mural of you as a banner's name. Its scene is there at once; you are
+## set into it over the next few frames, and again when you have changed.
 func you(y: Dictionary) -> String:
 	var nm := "you_" + str(y.n)
 	var now := "%s %s %s" % [nm, JSON.stringify(g.personal.look()), g.personal.bareheaded()]
-	if Banners.kept.get(nm) == null:
-		var im := _part(nm + "_back")
-		var top := _part(nm + "_front")
-		im.blend_rect(top, Rect2i(Vector2i.ZERO, top.get_size()), Vector2i.ZERO)
-		Banners.kept[nm] = ImageTexture.create_from_image(im)
 	if now != likeness and not painting and DisplayServer.get_name() != "headless":
 		likeness = now
 		_paint(nm, y)
 	return nm
-
-static func _part(nm: String) -> Image:
-	var im: Image = (load(Banners.DIR + nm + ".webp") as Texture2D).get_image()
-	if im.is_compressed():
-		im.decompress()
-	im.convert(Image.FORMAT_RGBA8)
-	return im
 
 func _paint(nm: String, y: Dictionary):
 	painting = true
@@ -170,34 +157,33 @@ func _paint(nm: String, y: Dictionary):
 	if used.size.x < 8 or used.size.y < 8:
 		painting = false
 		return
-	im = im.get_region(used)
-	var back := _part(nm + "_back")
-	var size := Vector2(back.get_size())
-	var k := minf(size.y * float(STAND[0]) / used.size.y, size.x * 0.75 / used.size.x)
-	var fig := TextureRect.new()
-	fig.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	var edge := 34.0                        # room round you for the outline and its light
-	var big := Image.create(used.size.x + int(edge * 2.0 / k), used.size.y + int(edge * 2.0 / k), false, Image.FORMAT_RGBA8)
-	big.blit_rect(im, Rect2i(Vector2i.ZERO, used.size), Vector2i.ONE * int(edge / k))
-	fig.texture = ImageTexture.create_from_image(big)
-	fig.size = Vector2(big.get_size()) * k
-	fig.position = Vector2((size.x - fig.size.x) * 0.5, size.y * float(STAND[1]) - fig.size.y + edge)
-	fig.material = _light(big, y, Vector2.ONE / fig.size)
-	fig.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	var b := _viewport(Vector2i(size))
-	for part in [ImageTexture.create_from_image(back), fig, ImageTexture.create_from_image(_part(nm + "_front"))]:
-		if part is TextureRect:
-			b.add_child(part)
-			continue
-		var r := TextureRect.new()
-		r.texture = part
-		b.add_child(r)
-	im = await _shot(b, 2)
-	Banners.kept[nm] = ImageTexture.create_from_image(im)
-	for id in Banners.small.keys():         # the smaller copies of the old one
-		if str(id).begins_with(nm + " "):
-			Banners.small.erase(id)
+	Banners.who[nm] = ImageTexture.create_from_image(blocks(im.get_region(used), y))
 	painting = false
+
+## A picture of somebody as blocks: a pixel for each, lit from the scene's two
+## sides, their upper edges bright and a shadow behind them on the wall.
+static func blocks(im: Image, y: Dictionary) -> Image:
+	var k := minf(float(CELLS.x) / im.get_width(), float(CELLS.y) / im.get_height())
+	im.resize(maxi(1, roundi(im.get_width() * k)), maxi(1, roundi(im.get_height() * k)), Image.INTERPOLATE_LANCZOS)
+	var w := im.get_width()
+	var h := im.get_height()
+	var on := func(a: int, b: int) -> bool: return a >= 0 and b >= 0 and a < w and b < h and im.get_pixel(a, b).a > 0.5
+	var out := Image.create(w + 4, h, false, Image.FORMAT_RGBA8)       # room for the shadow, as much on the other side
+	for b in range(h):
+		for a in range(w + 2):
+			if on.call(a, b):
+				var c := im.get_pixel(a, b)
+				c = Color(snappedf(c.r, 0.05), snappedf(c.g, 0.05), snappedf(c.b, 0.05))
+				if not on.call(a - 1, b):
+					c = c.lerp(Color(y.rim_l), 0.45)
+				elif not on.call(a + 1, b):
+					c = c.lerp(Color(y.rim_r), 0.4)
+				elif not on.call(a, b - 1):
+					c = c.lightened(0.25)
+				out.set_pixel(a + 2, b, c)
+			elif on.call(a - 1, b - 1) or on.call(a - 2, b - 2):
+				out.set_pixel(a + 2, b, Color(0.03, 0.02, 0.06, 0.6))
+	return out
 
 func _viewport(size: Vector2i) -> SubViewport:
 	var vp := SubViewport.new()
@@ -216,31 +202,3 @@ func _shot(vp: SubViewport, frames: int) -> Image:
 	im.convert(Image.FORMAT_RGBA8)
 	vp.queue_free()
 	return im
-
-## The light on your picture: how bright you are is measured, so black armour
-## and white both stand out.
-func _light(im: Image, y: Dictionary, px: Vector2) -> ShaderMaterial:
-	var s: Image = im.duplicate()
-	s.resize(96, 96, Image.INTERPOLATE_BILINEAR)
-	var mid := 0.0
-	var n := 0
-	for i in range(96 * 96):
-		var c := s.get_pixel(i % 96, i / 96)
-		if c.a > 0.5:
-			mid += c.get_luminance()
-			n += 1
-	mid /= maxi(1, n)
-	for i in range(96 * 96):
-		var c := s.get_pixel(i % 96, i / 96)
-		var q := c.get_luminance() if c.a > 0.5 else mid
-		s.set_pixel(i % 96, i / 96, Color(q, q, q))
-	s.resize(9, 9, Image.INTERPOLATE_LANCZOS)
-	s.resize(96, 96, Image.INTERPOLATE_CUBIC)
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/mural.gdshader")
-	m.set_shader_parameter("soft", ImageTexture.create_from_image(s))
-	m.set_shader_parameter("lift", clampf(0.34 / maxf(mid, 0.05), 0.75, 2.0))
-	for k in ["key", "rim_l", "rim_r", "dark"]:
-		m.set_shader_parameter(k, Color(y[k]))
-	m.set_shader_parameter("px", px)
-	return m

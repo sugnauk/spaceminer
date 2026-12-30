@@ -134,6 +134,9 @@ func _cargo(out: Array):
 			continue
 		var wi: int = g.universe.station_planet(to)
 		var key := "cargo:%s" % str(j.get("id", j.get("res", "")))
+		if j.has("drop"):
+			out.append(_t(key, "Hand over %d %s in empty space" % [int(j.n), m.load_name(j)], _cat_col("backroom"), int(j.drop.wi), j.drop.p if str(j.drop.st) in ["go", "fight"] else null, "DROP-OFF"))
+			continue
 		out.append(_t(key, "Haul %d %s to %s" % [int(j.n), m.load_name(j), g.universe.station_name(to)], _cat_col("cargo"), wi, Vector2.ZERO,
 			"DELIVER: " + str(g.universe.station_name(to)).to_upper(), "station"))
 
@@ -348,7 +351,9 @@ func _nav_arrow(ci: CanvasItem, target: Vector2, k: float):
 	var side := dir.orthogonal() * 9.0 * k
 	var base := me + dir * r
 	var a := 0.55 + 0.35 * sin(g.time * 4.0)
-	ci.draw_colored_polygon(PackedVector2Array([tip, base + side, base - side]), Color(MISSION, a))
+	var col := Color(MISSION, a)
+	# (a polygon fails its triangulation this far out, at lightspeed)
+	ci.draw_primitive(PackedVector2Array([tip, base + side, base - side]), PackedColorArray([col, col, col]), PackedVector2Array())
 	ci.draw_polyline(PackedVector2Array([tip, base + side, base - side, tip]), Color(1, 1, 1, a * 0.8), 1.0 * k)
 	ci.draw_line(me + dir * (r + 16.0 * k), me + dir * minf(dist - 30.0, r + 260.0 * k), Color(MISSION, 0.18), 1.5 * k)
 

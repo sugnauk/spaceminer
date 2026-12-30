@@ -1,12 +1,62 @@
 {
  "name": "vx_cb_post_quay",
  "voxel": 1.5,
- "w": 72,
- "h": 36,
+ "w": 88,
+ "h": 18,
  "pad": 1,
- "depth": 84,
+ "depth": 72,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
- "true_shade": true
+ "fine": 0.3125,
+ "true_shade": true,
+ "cuts": [
+  [
+   "vx_cb_post_quay",
+   0.938,
+   -14.297,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_cb_post_quay_c1",
+   -0.938,
+   12.656,
+   0.0,
+   0.0005
+  ],
+  [
+   "vx_cb_post_quay_c2",
+   0.703,
+   -11.719,
+   73.125,
+   0.001
+  ],
+  [
+   "vx_cb_post_quay_c3",
+   7.5,
+   0.234,
+   73.125,
+   0.0015
+  ],
+  [
+   "vx_cb_post_quay_c4",
+   42.656,
+   0.0,
+   57.188,
+   0.002
+  ],
+  [
+   "vx_cb_post_quay_c5",
+   -0.703,
+   11.25,
+   56.25,
+   0.0025
+  ]
+ ],
+ "whole": [
+  226,
+  111,
+  255
+ ]
 }

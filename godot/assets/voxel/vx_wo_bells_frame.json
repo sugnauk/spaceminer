@@ -1,12 +1,1 @@
-{
- "name": "vx_wo_bells_frame",
- "voxel": 1.5,
- "w": 174,
- "h": 94,
- "pad": 1,
- "depth": 82,
- "volume_atlas": true,
- "anchors": {},
- "parts": {},
- "true_shade": true
-}
+{"name": "vx_wo_bells_frame", "voxel": 1.5, "w": 322, "h": 125, "pad": 1, "depth": 48, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.5, "cuts": [["vx_wo_bells_frame", 0.0, 7.9, 81.75], ["vx_wo_bells_frame_s1", 0.0, 7.9, 56.25], ["vx_wo_bells_frame_s2", 0.0, 7.9, 34.5], ["vx_wo_bells_frame_s3", 0.0, 7.9, 0.0]], "reach": 57}

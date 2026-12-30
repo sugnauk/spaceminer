@@ -235,6 +235,7 @@ func step_world(wi: int, dt: float):
 				for i in range(NPC_PER_SECTOR):
 					w.npcs.append({"fac": str(secs[k].owner), "home": k, "p": g.claims.centre(wi, k), "a": 0.0, "tid": -1, "load": 0.0, "state": "seek"})
 	var dead: Array = []
+	var looked := false
 	for n in w.npcs:
 		var k := int(n.home)
 		if str(secs[k].owner) != str(n.fac):
@@ -248,7 +249,14 @@ func step_world(wi: int, dt: float):
 			continue
 		var t: Dictionary = g.rocks.by_id(wi, int(n.tid)) if int(n.tid) >= 0 else {}
 		if t.is_empty() or g.claims.sector_at(wi, t.p) != k:
-			t = npc_target(wi, k, n.p)
+			# a search goes through every rock of the belt, so one miner a step
+			# looks, and one who found nothing left to dig waits before the next
+			t = {}
+			n.idle = maxf(0.0, float(n.get("idle", 0.0)) - dt)
+			if n.idle == 0.0 and not looked:
+				looked = true
+				t = npc_target(wi, k, n.p)
+				n.idle = 3.0 if t.is_empty() else 0.0
 			n.tid = int(t.get("id", -1))
 			if t.is_empty():
 				move(n, port, dt)

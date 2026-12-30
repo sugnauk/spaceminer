@@ -44,7 +44,7 @@ func build(body: VBoxContainer):
 	body.add_child(Page.tiles(ui, [["YOUR SHIPS", "%d of %d" % [got, n], float(got) / n, Style.CYAN],
 		["MOORED OUTSIDE", "%d of %d" % [hb.count(), hb.ROOM], float(hb.count()) / hb.ROOM, Style.GOOD],
 		["MAKERS' REWARDS", "%d of %d" % [paid, pays], float(paid) / pays, Style.GOLD],
-		["WORTH NEW", g.fmt(worth) + " CR", -1.0, Style.GOLD]], 190.0))
+		["WORTH NEW", "₢" + g.fmt(worth), -1.0, Style.GOLD]], 190.0))
 	body.add_child(Page.intro(ui, "Your first %d ships have a bay in the hangar, the rest moor in the ring outside your base. Fly up to one there to change ships. Tap a ship to choose where it goes." % hb.BAYS))
 	for m in hb.rows():
 		_row(body, m)
@@ -73,7 +73,7 @@ func _row(body: VBoxContainer, m: String):
 	var gr := Page.grid(ui, 150.0, 8)
 	body.add_child(gr)
 	for i in ids:
-		gr.add_child(_tile(i, Page.cell_w(gr), col))
+		ui.later(gr, func(): return _tile(i, Page.cell_w(gr), col))
 
 func _tile(i: int, w: float, col: Color) -> Control:
 	var hb = g.harbour
@@ -120,7 +120,7 @@ func where(i: int) -> String:
 	if g.flagship.is_parked() and int(g.flagship.parked().hull) == i:
 		return "Parked at %s" % str(g.db.planets[int(g.flagship.parked().wi)].name)
 	if g.ownership.at_hand(i) < 1:
-		return "Aboard your capital ship"
+		return g.guards.where(i) if g.guards.count(i) > 0 else "Aboard your capital ship"
 	if g.harbour.moored(i):
 		return "Moored, berth %d" % (g.harbour.berth_of(i) + 1)
 	return "In the vault" if g.home.hidden_ships().any(func(h): return int(h) == i) else "In the hangar"

@@ -166,6 +166,34 @@ const LINES := {
 		"There's a black gap in the ice rings off {place}, and the thing that wore it clear is still going round. It never stops, so you fight it at full speed. Get into its wake, wait until it runs hot, and shoot the red vents while they're open.",
 		"Off {place}: rings, ice, and something the length of a station doing laps. When it dives into a mountain, follow it down the hole before the hole freezes. When it turns round, find a gap you fit through and it doesn't.",
 	],
+	"deep_storm": [
+		"There's a storm off {place} that has never moved, and something lives in the eye of it. It flies under you, so watch for its veil coming up. Shoot the gold veins in its wings, then its ribbons, then the heart.",
+		"Off {place}: a wall of lightning, and clear air in the middle with a wing in it as wide as a dock. When it blows, fly into the wind. When light swells in the cloud under you, move, and then shoot it while it lies there.",
+	],
+	"deep_hole": [
+		"There's a black hole off {place}, a small one, and something with a shell floating at the edge of it. The lights in that shell hold it up. Shoot the gold rooms until they go dark, and the hole does the rest. Stay out of the bright part yourself.",
+		"Off {place}: a black hole, and blue lights next to it. When it pulls its head in, get out of its way. When the hole spits fire, dash through it. It lies over to fill its lamps, and that's your moment.",
+	],
+	"deep_sun": [
+		"There's a lost star off {place}, no bigger than a moon, and something with four wings sitting in its light. The light will cook you, so fly in its shadow. That puts you right in front of its eyes, so shoot them out. Each one you put out tears a wing.",
+		"Off {place}: a small star with something living in front of it. When it shuts its wings, the star is about to flare: get behind it. When it opens them again it's basking, and that's your moment. When it goes up before the star, watch its shadow: that's where it lands.",
+	],
+	"deep_grave": [
+		"There's a fog bank off {place} full of dead ships, and the thing that killed them is still in it. It's a jellyfish, a very big one, and it fights with the wrecks it holds. Shoot the glowing lights on its arms and it drops them. Then use them: a dead ship stops a thrown one.",
+		"Off {place}: wrecks, fog, and red lights that aren't a ship's. Every so often it opens its mouth and swallows all it can reach. Fly away from it as hard as you can. After that it's too full to move, and that's your moment.",
+	],
+	"deep_wound": [
+		"There's a small moon off {place} with its crust split open, and a jellyfish sitting in the hole, drinking what's inside. Cut its glowing arms before its dome is full. If it does fill up, it runs over, and then the only safe place is right in under it.",
+		"Off {place}: a moon that's coming apart. The thing on top of it does all its fighting with the ground, so when a crack runs at you, get off the line before it blows. When it settles down to drink it can't do much else, and that's when you cut.",
+	],
+	"deep_ram": [
+		"There's an old whaling ground off {place}, and the one they never got is still in it. Bring something big, L class at least: it goes through anything smaller. Your nose guns won't reach what matters. Hold fire and your ship turns her side to it, and then every gun goes off at once. Shoot the stars that turn gold, one cluster on each side of it.",
+		"Off {place}: whalers, all of them holed from the side, and what holed them. It charges straight, so be beside it when it does. Get a wreck between you and that brow and it will knock itself silly. That's your moment.",
+	],
+	"deep_squat": [
+		"There's an old outlaw base dug into a rock off {place}, and the warship in its dock gets up and walks. A hermit crab wears it, a very big one. Bring L class or bigger. Its claws always face you, so go round to its side, hold fire, and put your guns into the holes in the deck where its back shows. There are two on each side.",
+		"Off {place}: an outlaw base nobody runs any more, and something in the cave behind its dock, inside a warship. It backs in there and strikes out of the dark, so don't wait in front of it. When its big claw comes at you, be off the line, and it gets stuck in the deck. When it digs its legs in, get well away, because it's about to swing that ship.",
+	],
 	"rivallab": [
 		"Somebody is cooking our recipes off {place}, badly, and calling it ours. {n} labs, a few hired guns. Burn all of it.",
 		"There's a kitchen off {place} that isn't mine. {n} rigs tied to a tank. I would like it to stop existing.",
@@ -205,6 +233,7 @@ func _init(game):
 const STARTER := {
 	"repair": "One of our satellites went quiet off {place}. Fly out, park beside it and your repair drone does the rest. Nobody else is out there.",
 	"find": "We've lost a satellite off {place}, and I do mean lost. Your scanner will hear it before you see it. Then park beside it and let the drone work.",
+	"dock": "Scavengers have moved into the old loading dock off {place}, and they're holding one of our dockhands. There's a lone drone on watch. Shoot it down, go aboard, clear them out and bring our dockhand home.",
 	"haul": "A container came loose off {place}. It's drifting, nobody wants it but us, and your hold is just the right size now.",
 }
 
@@ -489,7 +518,7 @@ func on_complete(o: Dictionary) -> float:
 		lines.append(twl)
 	var bt := bonus_text(o).trim_prefix("Bonus: ")
 	if st == "met":
-		lines.append("★ %s%s: +%s CR" % [bt.left(1).to_upper(), bt.substr(1), g.fmt(extra)])
+		lines.append("★ %s%s: +₢%s" % [bt.left(1).to_upper(), bt.substr(1), g.fmt(extra)])
 	elif st == "missed":
 		lines.append("✗ Bonus missed: " + bt)
 	var b := briefing(o)
@@ -519,7 +548,7 @@ func on_fail(o: Dictionary, why: String):
 ## m.vip_min (the engineer's), m.left (hostiles still standing).
 const FOOT_POOLS := {
 	"clear": ["fast", "unhurt"], "rescue": ["fast", "unhurt", "sweep"], "bounty": ["unhurt", "sweep", "fast"],
-	"core": ["fast", "unhurt"], "rob": ["fast", "unhurt"], "vault": ["fast", "unhurt"], "raid": ["fast", "unhurt", "sweep"],
+	"core": ["fast", "unhurt"], "rob": ["fast", "unhurt"], "store": ["fast", "unhurt"], "vault": ["fast", "unhurt"], "raid": ["fast", "unhurt", "sweep"],
 	"strike": ["fast", "unhurt"], "defend": ["unhurt"], "hostage": ["fast", "unhurt", "sweep"],
 	"escort": ["vip", "unhurt"], "assassin": ["fast", "unhurt"],
 	"hulk": ["fast", "unhurt"], "refinery": ["fast", "unhurt"], "nest": ["fast", "unhurt"],
@@ -609,7 +638,7 @@ func foot_complete(m: Dictionary) -> float:
 		lines.append(dl)
 	var bt := foot_text(m).trim_prefix("Bonus: ")
 	if st == "met":
-		lines.append("★ %s%s: +%s CR" % [bt.left(1).to_upper(), bt.substr(1), g.fmt(extra)])
+		lines.append("★ %s%s: +₢%s" % [bt.left(1).to_upper(), bt.substr(1), g.fmt(extra)])
 	elif st == "missed":
 		lines.append("✗ Bonus missed: " + bt)
 	if g.get("goals") != null and not bool(m.get("tutorial", false)):

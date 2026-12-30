@@ -1,0 +1,17 @@
+{
+ "name": "vx_dp_dead_breach",
+ "voxel": 1.5,
+ "w": 80,
+ "h": 76,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  2.0,
+  -1.0,
+  1.0
+ ],
+ "true_shade": true
+}

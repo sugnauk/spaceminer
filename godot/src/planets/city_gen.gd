@@ -28,7 +28,11 @@ const T := 24.0
 const PORT_W := 192
 const PORT_H := 128
 const DISTRICTS := ["port", "market", "show"]
-const NAMES := {"port": "Spaceport", "market": "Market Plaza", "show": "Ship Showroom"}
+const NAMES := {"port": "Spaceport", "market": "Market Plaza", "show": "Ship Showroom", "food": "Food Street"}
+
+## What a district is called in this city.
+static func name_of(m: Dictionary, d: String) -> String:
+	return str(m.get("names", {}).get(d, NAMES.get(d, "next stop")))
 
 ## Shops by district (shop_items.gd ZONES ids), west to east.
 const MARKET_A := ["cafe", "noodles", "grill", "bar", "food2", "rations", "barber", "threads", "helmets"]
@@ -344,7 +348,7 @@ static func _shop(m: Dictionary, zone: String, x0: float, y0: float):
 	if food:
 		_prop(m, "vx_sh_deli_lid", till, 1.0, Vector2.ZERO, 0.0, slot)
 		m.props[-1].append(till.y + 0.4)
-	m.keepers.append({"p": till + Vector2(0, -16), "zone": zone})
+	m.keepers.append({"p": till + Vector2(0, -16), "zone": zone, "room": r})
 	m.lamps.append(r.get_center())
 	m.shop_lamps = m.get("shop_lamps", []) + [r.get_center()]
 	if not m.has("shop_stands"):

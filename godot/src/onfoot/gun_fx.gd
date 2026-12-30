@@ -14,6 +14,8 @@ extends RefCounted
 ##   after: what it does between shots (AFTER), load: how it is reloaded
 ##   (LOAD), light: the light of its blast
 
+const Rig := preload("res://src/onfoot/rig.gd")
+const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const PX := 0.75                 # a fine voxel in world units
 const BACK := 10.0               # gun_fx.py: voxels behind the muzzle in a blast
 const CLIMB := 80.0
@@ -363,6 +365,8 @@ func draw_blast(v, f: Dictionary) -> bool:
 		return false
 	var sp: Dictionary = v.sprite(n)
 	var at := tip(gun)
+	if f.has("who") and s.get("rolls") != null and s.rolls.motion.kind == "glide" and (f.who as Vector2).distance_to(s.player.p) < 1.0:
+		at += s.rolls.glide.shift(str(s.stats().get("hold", "rifle")) == "rifle")      # yours, from the hip
 	at.x += float(f.get("far", 0.0))           # a longer barrel or a silencer (gun_mods.gd)
 	var d := Vector2.from_angle(float(f.a))
 	var k := float(f.get("k", 1.0))
@@ -370,6 +374,15 @@ func draw_blast(v, f: Dictionary) -> bool:
 	var p := who + d * (at.x + (float(sp.w) * 0.5 - BACK) * PX * k) + Vector2(-d.y, d.x) * at.y
 	v.put(n, p, float(f.a), k, NONE, at.z + s.ground_lift(f.p) - float(sp.depth) * 0.5 * PX * k, p.y + 8.5)
 	return true
+
+## Where the end of your barrel is on the screen (room space, lifted).
+func muzzle_at() -> Vector2:
+	var gun: Dictionary = s.g.personal.gun()
+	var at := tip(str(gun.get("key", "")))
+	at.x += float(GunMods.reach(gun))
+	if s.get("rolls") != null and s.rolls.motion.kind == "glide":
+		at += s.rolls.glide.shift(str(s.stats().get("hold", "rifle")) == "rifle")
+	return s.player.p + Vector2(at.x, at.y).rotated(float(s.player.face)) - Vector2(0, (at.z + s.ground_lift(s.player.p) + s.floor_rise(s.player.p)) * s.vox.view_tan)
 
 func draw(v):
 	for h in hits:
@@ -414,6 +427,13 @@ func _draw_load(v):
 	if how == "none" or not v.has_sprite(n):
 		return
 	var u := 1.0 - left / maxf(0.05, float(s.stats().reload))
+	if s.get("rolls") != null and s.rolls.loads():      # in the hand your joints have it in
+		if s.rolls.Glide.holding(u, how == "rounds"):
+			var a := float(s.player.face)
+			var h: Vector3 = Rig.left_hand(s.rolls.joints("aim"), a)
+			var at: Vector2 = (s.player.p as Vector2) + Vector2(h.x, h.y)
+			v.put(n, at, a, 1.0, NONE, s.ground_lift(s.player.p) + h.z - float(v.sprite(n).depth) * 0.25 * PX, s.player.p.y + (0.3 if h.y > -3.0 else -0.1))
+		return
 	var from := 0.24
 	var to := 0.6
 	if how == "rounds":      # again and again

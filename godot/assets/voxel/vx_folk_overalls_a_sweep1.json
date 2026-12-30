@@ -1,0 +1,14 @@
+{
+ "name": "vx_folk_overalls_a_sweep1",
+ "voxel": 1.5,
+ "w": 36,
+ "h": 32,
+ "pad": 1,
+ "depth": 29,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.5,
+ "base": 0
+}

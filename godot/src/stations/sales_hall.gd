@@ -38,6 +38,8 @@ extends Node2D
 ## Room space: world units, +x east, +y south (toward the camera). Tiles are
 ## T = 24 wu; voxels V = 1.5 wu.
 
+const Skid := preload("res://src/onfoot/skid.gd")
+const Shopkeep := preload("res://src/stations/shopkeep.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const LiftPanel := preload("res://src/stations/lift_panel.gd")
 const LiftBank := preload("res://src/stations/lift_bank.gd")
@@ -138,6 +140,7 @@ var zoom_to := 1.5
 var fz_seen := FootZoom.level     # pinches arrive through FootZoom (touch, trackpad)
 var sy := cos(deg_to_rad(VIEW_DEG))
 var vt := tan(deg_to_rad(VIEW_DEG))
+var skid = Skid.new(self)          # the slide (skid.gd)
 var player := {"p": Vector2.ZERO, "face": -PI * 0.5, "walk": 0.0, "moving": false, "down": false, "down_k": 0.0}
 var cam := Vector2.ZERO
 var displays: Array = []        # {kind: ship/holo/capital, hull, model, p, ang, sc, lift, ...}
@@ -148,6 +151,7 @@ var props: Array = []           # [model, pos, angle, scale, slot, lift, order]
 var lamps: Array = []           # [pos, height, radius, colour, intensity]
 var pools: Array = []           # floor light pools: [pos, radius, colour, strength]
 var npcs: Array = []
+var shopkeep                    # what the reps do (shopkeep.gd)
 var reps: Array = []            # sales reps: the desk's and one per zone
 var traffic: Array = []         # ships drifting past the windows
 var near = null                 # a display, {"kind": "desk"} or {"kind": "lift"}
@@ -206,6 +210,7 @@ func setup(game, o := {}):
 	g = game
 	opts = o
 	rng.seed = 5757 + int(o.get("wi", 0))
+	shopkeep = Shopkeep.new(self, preload("res://src/factions/faction_style.gd").station_key(g, int(g.db.system_of(int(o.get("wi", g.S.current))))))
 	font = g.ui.ui_caps if g.get("ui") != null and g.ui.get("ui_caps") != null else ThemeDB.fallback_font
 	var args := OS.get_cmdline_user_args()
 	var zi := args.find("--sh-zoom")
@@ -898,8 +903,7 @@ func _process(dt: float):
 			if float(d.cycle) > 7.0:
 				cycle_capital(d, 1)
 	update_near()
-	for r in reps:
-		step_rep(r, dt)
+	shopkeep.step(dt, reps)
 	if FootZoom.level != fz_seen:
 		zoom_to = clampf(zoom_to * FootZoom.level / fz_seen, zoom_min, 3.4)
 		fz_seen = FootZoom.level
@@ -911,7 +915,7 @@ func _process(dt: float):
 	var hh := vs.y * 0.5 / (zoom * sy)
 	clamp_cam(hw, hh)
 	world.scale = Vector2(zoom, zoom * sy)
-	world.position = (vs * 0.5 - cam * world.scale).round()
+	world.position = (vs * 0.5 - cam * world.scale + skid.motion.jolt(g)).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
 	bg.size = vs
 	bake_tiles()
@@ -932,7 +936,7 @@ func clamp_cam(hw: float, hh: float):
 
 func walk(dt: float):
 	# v0.57 eased steps: the input ramps up and down over a beat (Gait)
-	var dir: Vector2 = Gait.ease_move(player, g.controls.move_vector(), dt)
+	var dir: Vector2 = skid.lead(Gait.ease_move(player, g.controls.move_vector(), dt), dt)
 	player.moving = dir.length() > 0.02
 	Gait.heading(player, dir, dt)
 	if not player.moving:
@@ -1054,32 +1058,6 @@ func _turn(face: float, to: float, dt: float, rate: float) -> float:
 	var dd := angle_difference(face, to)
 	return face + clampf(dd * minf(1.0, dt * rate), -9.0 * dt, 9.0 * dt)
 
-## Sales reps: wave when you come close, turn to follow you, point at the
-## ship you're looking at, bow when you buy or rent.
-func step_rep(r: Dictionary, dt: float):
-	r.st += dt
-	var close: bool = player.p.distance_to(r.p) < 110.0 and floor_z(player.p) <= SalesDepth.STEP_Z
-	if close and not r.get("close", false) and r.state != "bow":
-		r.state = "wave"
-		r.st = 0.0
-	r["close"] = close
-	var want: float = float(r.rest)
-	if close:
-		want = (player.p - r.p).angle()
-	r.face = lerp_angle(float(r.face), want, minf(1.0, dt * 6.0))
-	match str(r.state):
-		"wave":
-			if r.st > 1.6:
-				r.state = "idle"
-				r.st = 0.0
-		"bow":
-			if r.st > 1.0:
-				r.state = "idle"
-				r.st = 0.0
-		_:
-			var pointing: bool = close and near is Dictionary and r.has("d") and near == r.d
-			r.state = "point" if pointing else "idle"
-
 ## What you're standing at: a display, the desk or the lift.
 func update_near():
 	near = null
@@ -1131,6 +1109,8 @@ func _unhandled_input(e: InputEvent):
 	if g.controls.hit(e, "interact") or g.controls.hit(e, "interact_alt"):
 		interact()
 		get_viewport().set_input_as_handled()
+	elif skid.key(e):
+		get_viewport().set_input_as_handled()
 	elif g.controls.hit(e, "shop_terminal") and open_terminal():
 		get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and near != null:
@@ -1174,15 +1154,12 @@ func open_modal(m):
 		if modal == m:
 			modal = null)
 
-## A display (or the desk) sold or rented something: the rep bows.
+## A display (or the desk) sold or rented something (the reps see your
+## credits go: shopkeep.gd).
 func on_deal(d: Dictionary):
 	d["t"] = t
 	flash = 1.0
 	refresh_paints()
-	for r in reps:
-		if r.get("d") == d or r.get("desk", false):
-			r.state = "bow"
-			r.st = 0.0
 
 ## The first display of a hull (the capital projector for the big ones).
 func display_of(i: int) -> Dictionary:
@@ -1285,7 +1262,7 @@ func draw_room(v):
 	else:
 		pz += bounce(player.walk, player.moving)
 	if g.get("personal") != null:
-		g.personal.draw(v, player.p, player.face, pz, char_order(player.p), pose)
+		skid.draw(v, pz, char_order(player.p), pose)
 	else:
 		v.put("vx_chr_player_idle", player.p, player.face, 1.0, Color(0, 0, 0, 1), pz, char_order(player.p))
 	add_lights(v, 11)

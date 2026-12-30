@@ -19,6 +19,8 @@ extends RefCounted
 ##            rigs that don't shoot, and the hired guns that circle them.
 ##   prize    cripple one named ship for the Shears of Splitrock before it jumps,
 ##            then keep its friends off their tug until the hook holds.
+##   (a lift with o.pound: a ship customs has impounded, the Shears' last job on
+##            crew_work.gd's ladder. More guards, more pay)
 ##   lift     steal a ship from a company mooring: cut its four clamps under a
 ##            patrol's nose, then the same with the tug. Both end in _tow()
 ##            (careers/chop.gd flies the tug).
@@ -30,6 +32,7 @@ extends RefCounted
 var g
 var store_key := "sjobs"
 
+const Loads := preload("res://src/careers/ship_loads.gd")
 const KINDS := ["patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift"]
 const NAMES := {"patrol": "Ride along", "plunder": "Crew wanted", "repair": "Satellite repair", "satheft": "Satellite theft", "rivallab": "Rival lab", "prize": "Whole ship", "lift": "Dock theft"}
 const MINUTES := {"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0, "rivallab": 6.5, "prize": 7.0, "lift": 7.0}
@@ -49,6 +52,9 @@ const CLAMPS := [Vector2(-96, -50), Vector2(96, -50), Vector2(96, 50), Vector2(-
 const CLAMP_R := 60.0
 const CLAMP_T := 3.5
 const DOCK_K := 1.5                   # the mooring model's scale
+const POUND_GUARDS := 2
+const POUND_PAY := 1.7
+const POUND_ROW := 330.0              # between the moorings of the pound
 const SCAN_R := 230.0
 const SCAN_T := 3.5
 const SCAN_V := 190.0                 # slower than this beside a suspect
@@ -100,6 +106,8 @@ func fits(kind: String, wi: int) -> bool:
 ## jobs.make(): the rest of an offer whose planet and tier are set.
 func make(o: Dictionary, reward: Dictionary):
 	var tier := int(o.tier)
+	if o.get("pound", false):
+		o.planet = g.crewwork.pound_wi()
 	o.site = g.jobs.rim_pos(int(o.planet))
 	reward.credits = g.pay.job_pay(tier, float(MINUTES[o.kind]) * g.jobs.travel_mult(int(o.planet)))
 	size(o)
@@ -129,6 +137,9 @@ func make(o: Dictionary, reward: Dictionary):
 			o.ship = HULL_NAMES[int(o.id) % HULL_NAMES.size()]
 			var what := str(g.boarding.hull_of(str(o.hull)).get("name", "ship"))
 			o.text = ("Bring in the %s off %s, a %s, in one piece" if str(o.kind) == "prize" else "Steal the %s from its mooring off %s, a %s") % [o.ship, at, what]
+			if o.get("pound", false):
+				reward.credits = float(reward.credits) * POUND_PAY
+				o.text = "Steal the %s out of the customs pound off %s, a %s" % [o.ship, at, what]
 
 ## What a repair job mends: satellites, unless the job says something else.
 func thing(o: Dictionary) -> String:
@@ -199,7 +210,7 @@ func setup(o: Dictionary):
 				s.cripple = true
 				s.aggro = true                 # fair game for your guns: the crime is charged once, on the first one you stop
 				s.a = lane.angle()
-				s.goods = {"parts": 4 + 2 * tier}
+				s.items = Loads.roll(r, "L" if i == 0 and tier >= 2 else "M", "yard")
 				o.spots.append({"p": p, "t": 0.0, "st": "wait", "ship": int(s.id)})
 			for i in range(1 + tier + extra(o)):
 				var s := _ship(o, "concord", ["fighter", "gunship", "corvette"][i % 3], site + lane * (120.0 - 170.0 * i) + out * (110.0 if i % 2 == 0 else -110.0), "police")
@@ -282,7 +293,7 @@ func _middle(wi: int) -> Vector2:
 
 ## One more guard when the other side holds a grudge.
 func extra(o: Dictionary) -> int:
-	return g.jobs.grudge(o)
+	return int(g.jobs.grudge(o)) + (POUND_GUARDS if o.get("pound", false) else 0)
 
 func _ship(o: Dictionary, fac: String, cls: String, p: Vector2, crew: String) -> Dictionary:
 	var s: Dictionary = g.combat.toughen(g.combat.spawn(int(o.planet), fac, cls, p), int(o.get("tier", 0)), false)
@@ -398,7 +409,9 @@ func _read(o: Dictionary, wi: int, sp: Dictionary, s: Dictionary):
 	s.away = (s.p as Vector2) + ((s.p as Vector2) - (g.S.player as Vector2)).normalized() * 20000.0
 	s.outlaw = true                       # a proven smuggler: nobody minds your guns now
 	s.aggro = true
-	s.goods = {"parts": 5}
+	var lr := RandomNumberGenerator.new()
+	lr.seed = hash([int(o.id), "load"])
+	s.drugs = Loads.drugs(lr)              # what the papers didn't say
 	for i in range(1 + int(o.get("tier", 0)) / 2 + extra(o)):
 		var e := _ship(o, "rust", "fighter", (s.p as Vector2) + Vector2.from_angle(TAU * i / 3.0) * 240.0, "pirate")
 		e.aggro = true
@@ -764,7 +777,13 @@ func draw_voxel(v, wi: int):
 		if d.visible(p, 90.0) and not d.behind(p):
 			_put_sat(v, p, str(e[2]), true, p.x * 0.01)
 	for o in g.S.contracts.active:
-		if str(o.kind) == "lift" and int(o.planet) == wi and o.get("spawned", false) and d.visible(o.site, 260.0) and not d.behind(o.site):
+		if str(o.kind) == "lift" and int(o.planet) == wi and o.get("spawned", false) and d.visible(o.site, 600.0 if o.get("pound", false) else 260.0) and not d.behind(o.site):
+			if o.get("pound", false):          # what else they have towed in
+				for i in [-1, 1]:
+					var q: Vector2 = (o.site as Vector2) + Vector2(0, i * POUND_ROW)
+					v.put("vx_den_mooring", q, 0.0, DOCK_K, Color(0, 0, 0, 1), 0.0, q.y - 200.0)
+					v.put(g.casting.ship("lift", ["M"], [int(o.id), i]), q, 0.0, 1.0, Color(0, 0, 0, 1), 0.0, q.y)
+					v.add_light(q + Vector2(140, -120), 60.0, 220.0, Color("#8fc0ff"), 1.0)
 			v.put("vx_den_mooring", o.site, 0.0, DOCK_K, Color(0, 0, 0, 1), 0.0, (o.site as Vector2).y - 200.0)
 			v.add_light((o.site as Vector2) + Vector2(140, -120), 60.0, 220.0, Color("#ffe0b0"), 1.0)
 			if g.chop.tug_of(int(o.id)).is_empty():
@@ -794,9 +813,9 @@ func draw(d, o: Dictionary, col: Color, k: float):
 			r = 46.0
 		if str(o.kind) == "lift" and str(sp.st) == "wait":
 			r = CLAMP_R * 0.5
-		d.ci.draw_arc(sp.p, r, 0, TAU, 40, Color(c, 0.4), 1.5 * k)
+		g.jrings.ring(sp.p, r, Color(c, 0.4))
 		if full > 0.0 and not run and float(sp.t) > 0.0:
-			d.ci.draw_arc(sp.p, r, -PI / 2, -PI / 2 + TAU * clampf(float(sp.t) / full, 0.0, 1.0), 40, c, 3.5 * k)
+			g.jrings.fill(sp.p, r, clampf(float(sp.t) / full, 0.0, 1.0), c)
 		var tx := ""
 		match str(o.kind):
 			"patrol":

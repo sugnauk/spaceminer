@@ -25,6 +25,10 @@ extends RefCounted
 ## Openings: feed (it hangs low over a charged spire, jaws open: shoot it, or
 ## shoot the spire until that bursts under it), spent, crash.
 ##
+## Its cousins are files of their own on top of this one, for what they do
+## differently: stone_ray.gd. Which of them a hunt has is terms.form
+## (giants.gd FORMS).
+##
 ## ray_body.gd draws it. How it holds itself is a set of springs (SPRING) that
 ## the moves only ask for a pose (POSES), so its weight carries over.
 
@@ -32,14 +36,16 @@ const Body := preload("res://src/planets/giants/ray_body.gd")
 const Learned := preload("res://src/planets/giants/learned.gd")
 const Energy := preload("res://src/art/energy.gd")
 const V := 1.5
-const HP := [4500.0, 7400.0, 9000.0]
+const HP := [5200.0, 8500.0, 10300.0]
 const WARN := [1.10, 0.92, 0.78]
 const OPEN := [1.0, 0.9, 0.78]
 const BITE := [84.0, 172.0, 220.0]                   # its biggest blow, before armour: at the top it goes through a full shield
 const VEIN := 0.07                                   # of its health, in each vein
 const HALF := 0.6                                    # the storm breaks
 const FLEE := 0.25
-const PARTS := [["left", "Left wing"], ["right", "Right wing"], ["tail", "Sting"], ["horns", "Scoops"]]
+const PARTS := [["left", "Left wing"], ["right", "Right wing"], ["back", "Shoulders"], ["tail", "Sting"], ["horns", "Scoops"]]
+const TARGETS := [["back"], ["left", "right"], ["horns"]]      # what glows in each stage (learned.gd): the pale patches on its shoulders, the veins, the fins at its mouth
+const HEART := 0.07                                  # of its health, in its shoulders
 const LANES := [205.0, 140.0, 75.0]                  # how far out under it each vein's line hangs
 const LANE_R := 17.0
 const HIGH := 275.0                                 # it is a flyer: its shadow lies well clear of it
@@ -50,7 +56,7 @@ const BEAT := [[0.0, 0.5, 1.0, 1.5], [0.0, 0.26, 1.0, 1.26, 1.9], [0.0, 0.75, 1.
 const CAGE_R := [330.0, 104.0]
 const CAGE_T := 2.7
 const BEAM_L := 560.0
-const OPENS := {"feed": 3.8, "spent": 2.4, "drained": 4.2, "crash": 5.0}
+const OPENS := {"feed": 3.8, "spent": 2.4, "drained": 4.2, "crash": 5.0, "stuck": 4.0}      # stuck: stone_ray.gd
 const SEQS := [
 	[
 		{"k": "sweep", "moves": ["pass", "clap"], "end": "feed"},
@@ -101,6 +107,10 @@ const SPRING := {"lift": [6.0, 0.50], "curl": [5.0, 0.42], "sweep": [5.0, 0.6], 
 const BLUE := Color(0.42, 0.86, 1.0)
 const HOT := Color(0.80, 0.95, 1.0)
 
+var form := "storm"                                  # ray_body.gd FORMS
+var orders: Array = SEQS
+var parts: Array = PARTS
+var bits := "vx_gb_ray_shard_%d"                     # what flies off it
 var h                                                # giant_hunt.gd
 var sc
 var rng: RandomNumberGenerator
@@ -159,7 +169,9 @@ func _init(hunt):
 	sc = h.sc
 	rng = h.rng
 	brain = Learned.new(h)
+	brain.aims = TARGETS
 	top = h.by_tier(HP) * float(h.terms.get("weak", 1.0))
+	brain.own = {"back": top * HEART}
 	hp = top
 	for k in REST:
 		q[k] = [REST[k], 0.0]
@@ -192,10 +204,10 @@ func _dead(s: int) -> bool:
 	return veins[s].all(func(x): return float(x) <= 0.0)
 
 func broken(k: String) -> bool:
-	return _dead(0) if k == "left" else _dead(1) if k == "right" else float(part.get(k, 1.0)) <= 0.0
+	return _dead(0) if k == "left" else _dead(1) if k == "right" else brain.gone(k) if brain.own.has(k) else float(part.get(k, 1.0)) <= 0.0
 
 func broken_parts() -> Array:
-	var out: Array = PARTS.map(func(x): return x[0]).filter(func(k): return broken(k))
+	var out: Array = parts.map(func(x): return x[0]).filter(func(k): return broken(k))
 	for s in range(2):
 		for v in range(3):
 			if float(veins[s][v]) <= 0.0:
@@ -203,14 +215,16 @@ func broken_parts() -> Array:
 	return out
 
 func pieces() -> Array:
-	return PARTS.map(func(x):
+	return parts.map(func(x):
 		var k := 0.0
 		match str(x[0]):
 			"left", "right":
 				k = (veins[0 if x[0] == "left" else 1] as Array).reduce(func(s, y): return s + maxf(0.0, float(y)), 0.0) / (3.0 * top * VEIN)
+			"back":
+				k = maxf(0.0, float(brain.own.back)) / (top * HEART)
 			_:
 				k = maxf(0.0, float(part[x[0]])) / (top * (0.07 if x[0] == "tail" else 0.06))
-		return {"name": x[1], "k": k, "gone": broken(x[0])})
+		return {"key": x[0], "name": x[1], "k": k, "gone": broken(x[0])})
 
 func warn() -> float:
 	return h.by_tier(WARN) + (0.22 if h.read("scar") else 0.0)
@@ -256,11 +270,11 @@ func text() -> String:
 		"spent", "drained":
 			return "It's spent: shoot its veins now!"
 		"clap", "clap_late":
-			return "Thunder is coming: roll through the ring"
+			return "Thunder is coming: slide through the ring"
 		"pass", "cross":
-			return "Stand between the lines of lightning, or roll across one"
+			return "Stand between the lines of lightning, or slide across one"
 		"lash":
-			return "Its tail is coming round: roll as it reaches you"
+			return "Its tail is coming round: slide as it reaches you"
 		"skim":
 			return "It's diving. Get off its line, or put a storm spire on it"
 		"orbs":
@@ -270,7 +284,7 @@ func text() -> String:
 		"spin":
 			return "Walk round with its beams. They turn back once"
 		"nova":
-			return "Get behind a storm spire, or roll as it bursts"
+			return "Get behind a storm spire, or slide as it bursts"
 	if h.phase == "run":
 		return "It's making for its roost. Follow its shadow, and reload"
 	return "Cut the three bright veins on each wing" if h.phase != "last" else "It's at bay. Learn the beat, and shoot when it's spent"
@@ -319,7 +333,7 @@ func _downwash():
 		return
 	for s in [-1.0, 1.0]:
 		var c: Vector2 = p + fwd().orthogonal() * s * 120.0
-		h.trample(c, 60.0)
+		h.flatten(c, c, 75.0, 0.42 * minf(1.0, k))         # wind bends, it breaks nothing
 		for i in range(int(7 * k) + 2):
 			var a := Vector2.from_angle(rng.randf() * TAU)
 			h.bed.puff(a.y > 0.0, c + a * 40.0, 5.0, 44.0, a * rng.randf_range(70.0, 150.0) * k, 6.0, 1.1)
@@ -534,7 +548,7 @@ func _next(_dt := 0.0):
 	if h.phase == "fight" and changed and frac() <= FLEE:
 		_run()
 		return
-	var m: String = brain.next(SEQS[phase_n()], p.distance_to(sc.player.p), rng)
+	var m: String = brain.next(orders[phase_n()], p.distance_to(sc.player.p), rng)
 	if m.begins_with("end:"):
 		_open_up(m.substr(4))
 		return
@@ -825,10 +839,14 @@ func _on_way(a: Vector2, d: Vector2, l: float) -> Dictionary:
 	return out
 
 ## The wind of it, along the ground under a swoop.
+var mown := Vector2.INF
 func _plough(d: Vector2):
 	if h.bed == null:
 		return
-	h.trample(p, 90.0)
+	if mown.distance_to(p) > 26.0:                    # the wind lays it flat; right under it, it breaks
+		mown = p
+		h.flatten(p - d * 30.0, p + d * 30.0, 90.0, 0.44, d)
+		h.flatten(p - d * 30.0, p + d * 30.0, 34.0, 0.9, d)
 	for i in range(6):
 		var s := 1.0 if i % 2 else -1.0
 		var v: Vector2 = d.orthogonal() * s * rng.randf_range(60.0, 190.0) + d * rng.randf_range(40.0, 200.0)
@@ -1029,7 +1047,7 @@ func _open_up(k: String):
 	_to("tofeed")
 
 func _long(k: String) -> float:
-	return float(OPENS[k]) * h.by_tier(OPEN) * (1.35 if k == "feed" and h.read("roost") else 1.0) + (0.9 if k == "feed" and broken("horns") else 0.0)
+	return brain.long(float(OPENS[k]) * h.by_tier(OPEN) * (1.35 if k == "feed" and h.read("roost") else 1.0) + (0.9 if k == "feed" and broken("horns") else 0.0))
 
 func _nearest_spire() -> Dictionary:
 	var best := INF
@@ -1056,7 +1074,7 @@ func _st_tofeed(dt: float):
 	else:
 		_hang(dt, at, (spire.p - p).angle(), 330.0, 4.4)
 	if near and brain.once("light"):                    # it lights the spire it means to drink from
-		_strike_ground((spire.p as Vector2) + Vector2(0, 4), 1.0, 96.0 * h.SPIRE)
+		_strike_ground((spire.p as Vector2) + Vector2(0, 4), 1.0, 0.81 * h.tip(spire))
 		spire.charged = 1.0
 		h.sound("ray_strike", 0.0)
 	if near and mt > 0.5 or mt > 3.0:
@@ -1076,7 +1094,7 @@ func _op_feed(dt: float):
 		_then()
 
 func _spire_tip(s: Dictionary) -> Vector3:
-	return Vector3(s.p.x, s.p.y, h.site_z(s.p) + (118.0 if int(s.state) == 0 else 92.0) * h.SPIRE)
+	return Vector3(s.p.x, s.p.y, h.site_z(s.p) + h.tip(s))
 
 ## The spire has had all it can hold.
 func _burst_spire():
@@ -1108,6 +1126,14 @@ func _op_drained(dt: float):
 	_sag(dt)
 	if wane <= 0.0:
 		_then()
+
+## All that glowed is broken: down it goes, wherever it is.
+func topple():
+	if st in OPENS:
+		wane = brain.long(wane)
+	elif shown and not st in ["break", "run", "bay", "rise", "dying", "dead"]:
+		brain.stop()
+		_crash("It can't hold itself up, and it's falling!")
 
 func _crash(say: String):
 	_to("crash")
@@ -1175,7 +1201,7 @@ func _st_break(dt: float):
 		_sky(h.inside(sc.player.p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(150.0, 520.0), 20.0))
 	for i in range(h.slabs.size()):
 		if mt > 0.5 + i * 0.22 and int(h.slabs[i].state) < 2 and brain.once("s%d" % i):
-			_strike_ground(h.slabs[i].p, 1.1, 96.0 * h.SPIRE)
+			_strike_ground(h.slabs[i].p, 1.1, 0.81 * h.tip(h.slabs[i]))
 			h.slabs[i].charged = 1.0
 			_kick("lift", -3.4)
 			_kick("lean", 2.2 * (1.0 if i % 2 == 0 else -1.0))
@@ -1279,7 +1305,7 @@ func _lie_dead():
 			if part.has(k):
 				part[k] = 0.0
 	else:
-		h.terms.broken = PARTS.map(func(x): return x[0]).filter(func(k): return killed_with.has(k) or part.has(k) and broken(k))
+		h.terms.broken = parts.map(func(x): return x[0]).filter(func(k): return killed_with.has(k) or (part.has(k) or form != "storm" and k == "back") and broken(k))
 		h.terms.lie = [p.x, p.y, yaw, turn_s]
 	hp = 0.0
 	shown = true
@@ -1325,8 +1351,7 @@ func again():
 				gone += 1 if float(veins[s][v]) <= 0.0 else 0
 		if not changed:
 			hp = minf(hp, top * maxf(HALF + 0.05, 1.0 - VEIN * gone))
-	brain.stop()
-	brain.recent = []
+	brain.again()
 	sc.rolls.edge = 0.0
 	p = h.lair if h.phase == "last" else h.inside(h.camp + Vector2(0, -620.0), 100.0)
 	vel = Vector2.ZERO
@@ -1356,6 +1381,7 @@ func _strike_ground(at: Vector2, k: float, up := 0.0):
 	h.sound("ray_strike", -8.0 + 5.0 * k)
 	if up <= 0.0:
 		_scar(at)
+		h.strike(at, 44.0 * (0.7 + 0.5 * k))
 	h.quake(0.45 * k, at, 500.0)
 	if h.bed != null and up <= 0.0:
 		h.bed.leave(h.SandBed.HOLE, at, Vector2(34, 28) * (0.7 + 0.4 * k), 5.0, 12.0, 8.0)
@@ -1387,6 +1413,10 @@ func _effects(dt: float):
 	rings = rings.filter(func(r): return 30.0 + RING_V * float(r.t) < RING_R)
 	for b in hits:
 		b.t = float(b.t) + dt
+		if rng.randf() < dt * lerpf(24.0, 6.0, clampf(-float(b.t) / float(b.w), 0.0, 1.0)):      # the ground spits before it is struck
+			var a := (b.p as Vector2) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, float(b.r) * 0.8)
+			var z: float = h.ground(a)
+			_zap(Vector3(a.x, a.y, z), Vector3(a.x + rng.randf_range(-12, 12), a.y, z + rng.randf_range(16, 46)), 0.10, 0.35)
 		if float(b.t) >= 0.0 and not b.has("done"):
 			b.done = true
 			var c: Vector2 = b.p
@@ -1442,9 +1472,11 @@ func _aim_points():
 				for k in [0.18, 0.38, 0.58, 0.78, 0.95]:
 					_spot(Body.vein(o, s, v, k), ("l%d" if s == 0 else "r%d") % v, 23.0)
 	_spot(Body.at(o, Vector3(54, 0, 6)), "head", 40.0)
-	_spot(Body.at(o, Vector3(10, 0, 6)), "body", 36.0)
-	_spot(Body.at(o, Vector3(-40, 0, 4)), "body", 30.0)
 	for s in [-1.0, 1.0]:
+		_spot(Body.at(o, Vector3(18, 21.0 * s, 9)), "back", 34.0)
+	_spot(Body.at(o, Vector3(-4, 0, 6)), "body", 34.0)
+	_spot(Body.at(o, Vector3(-40, 0, 4)), "body", 30.0)
+	for s in [-1.0, 1.0] if bool(Body.form(o).horn) else []:
 		var l := Body.horn_line(o, s)
 		_spot(l[5][0], "horns", 20.0)
 		if not broken("horns"):
@@ -1463,7 +1495,7 @@ func soft(key: String) -> float:
 	match key:
 		"head":
 			return 1.20 if on else 0.32
-		"body":
+		"body", "back":
 			return 0.95 if on else 0.20
 		"horns", "tail":
 			return (0.6 if broken(key) else 0.8) if on else 0.38
@@ -1477,7 +1509,7 @@ func _hit(a: Vector2, b: Vector2, from: Vector2, skip := []) -> Array:
 			continue
 		var c := Geometry2D.get_closest_point_to_segment(x[0], a, b)
 		if c.distance_to(x[0]) < float(x[3]):
-			var d: float = (x[0] as Vector2).distance_to(from) - (46.0 if str(x[1]).length() == 2 else 0.0)
+			var d: float = (x[0] as Vector2).distance_to(from) - (46.0 if str(x[1]).length() == 2 else 50.0 if str(x[1]) == "back" and brain.left().has("back") else 0.0)
 			if d < best:
 				best = d
 				at = x
@@ -1528,7 +1560,7 @@ func on_line(a: Vector2, b: Vector2) -> bool:
 
 func _strike(x: Array, dmg: float) -> float:
 	var key: String = x[1]
-	var k := soft(key)
+	var k: float = brain.worth({"l": "left", "r": "right"}[key[0]] if key.length() == 2 else key, soft(key))
 	if k > 0.4:
 		sc.feel.mark("hit")
 	flash = maxf(flash, 0.32 if k > 0.6 else 0.14)
@@ -1540,6 +1572,8 @@ func _strike(x: Array, dmg: float) -> float:
 			veins[s][v] = was - dmg * k
 			if float(veins[s][v]) <= 0.0:
 				_cut(s, v)
+	elif brain.hurt_own(key, dmg * k):
+		_break(key)
 	elif part.has(key) and not broken(key) and st != "dying":
 		part[key] = float(part[key]) - dmg * k
 		if broken(key):
@@ -1588,6 +1622,9 @@ func _cut(s: int, v: int):
 		var left: int = (veins[s] as Array).filter(func(x): return float(x) > 0.0).size()
 		sc.g.notify("One vein cut: no lightning hangs from there now. %d left on that wing" % left, Color("#ffcf4a"))
 
+func _broke(key: String) -> String:
+	return {"tail": "Its sting is off: its tail is short and slow now", "horns": "Its scoops are broken: it takes longer over every meal", "back": "The lights on its shoulders are out"}[key]
+
 func _break(key: String):
 	h.sound("giant_crack", 2.0)
 	h.sound("ray_hurt", 1.0)
@@ -1598,8 +1635,8 @@ func _break(key: String):
 		if x[1] == key:
 			var at: Vector3 = x[2]
 			for i in range(5):
-				sc.acts.bit("", Vector2(at.x, at.y), at.z, Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(50.0, 190.0), rng.randf_range(60.0, 220.0), 1.6, rng.randf_range(0.6, 1.2), "vx_gb_ray_shard_%d" % (i % 4))
-	sc.g.notify(str({"tail": "Its sting is off: its tail is short and slow now", "horns": "Its scoops are broken: it takes longer over every meal"}[key]), Color("#ffcf4a"))
+				sc.acts.bit("", Vector2(at.x, at.y), at.z, Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(50.0, 190.0), rng.randf_range(60.0, 220.0), 1.6, rng.randf_range(0.6, 1.2), bits % (i % 4))
+	sc.g.notify(_broke(key), Color("#ffcf4a"))
 	sc.g.giants.on_break(h.terms, key)
 
 func swing(r: float, arc: float, dmg: float) -> bool:
@@ -1676,7 +1713,7 @@ func _settle():
 	for k in q:
 		x[k] = float(q[k][0])
 	var tp := {}
-	o = {"p": Vector3(p.x, p.y, g + float(x.alt)), "yaw": yaw, "pitch": x.pitch, "roll": x.roll, "ground": h.top, "t": t, "beat": t * 3.1, "charge": x.charge,
+	o = {"form": form, "p": Vector3(p.x, p.y, g + float(x.alt)), "yaw": yaw, "pitch": x.pitch, "roll": x.roll, "ground": h.top, "t": t, "beat": t * 3.1, "charge": x.charge,
 		"open": x.open, "grip": x.grip, "shut": shut, "glow": glow, "flash": flash * 0.5, "order": _order(down),
 		"lost": {}, "tail": {"turn": x.tturn, "late": x.tlate, "lift": x.tlift, "wave": x.twave, "t": t, "to": 0.55 if broken("tail") else 1.0},
 		"veins": range(2).map(func(s): return range(3).map(func(v): return glow * (0.55 + 0.45 * clampf(float(veins[s][v]) / (top * VEIN), 0.0, 1.0)) * (1.0 if st not in ["spent", "drained"] else 0.72 + 0.28 * sin(t * 14.0)) if float(veins[s][v]) > 0.0 else 0.0)),
@@ -1687,8 +1724,13 @@ func _settle():
 			o.lost[k] = true
 	if down:
 		o.lie = h.top
+	_dress()
 	Body.settle(o)
 	o.line = Body.tail(o)
+
+## What a cousin of it changes in the pose.
+func _dress():
+	pass
 
 ## In the air it is over everything; down, everyone walks in front of it.
 func _order(down: bool) -> float:
@@ -1732,7 +1774,7 @@ func marks() -> Array:
 
 func draw(v):
 	var none := Color(0, 0, 0, 1)
-	for s in scars:
+	for s in (scars if h.own != "spotted" else []):          # on the crystal ground they break it instead
 		if sc.visible_at(s.p, 40.0):
 			v.put("vx_gb_ray_scorch_%d" % int(s.v), s.p, float(s.a), float(s.k) * minf(1.0, 0.4 + float(s.t) * 6.0), Color(0, 0, 0.5 * clampf(1.0 - float(s.t) * 1.4, 0.0, 1.0), 1), h.top(s.p) + 0.4, s.p.y - 400.0)
 	var sd := int(sc.t * 17.0)
@@ -1751,6 +1793,7 @@ func draw(v):
 	_draw_cage(v, sd)
 	if not shown or o.is_empty() or not sc.visible_at(p - Vector2(0, alt()), 460.0):
 		return
+	o.gild = brain.glows(["left", "right", "back", "horns", "tail"])
 	Body.draw(v, o)
 	if line.has("lanes") and float(line.v) > 0.0:
 		var d: Vector2 = line.d

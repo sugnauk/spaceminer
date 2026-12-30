@@ -30,6 +30,7 @@ extends RefCounted
 ## how it went.
 
 const Blasts := preload("res://src/art/blasts.gd")
+const Portrait := preload("res://src/ui/portrait.gd")
 const Energy := preload("res://src/art/energy.gd")
 
 const PARTS := ["mgun", "mshd", "mvent"]
@@ -40,6 +41,7 @@ const WHAT := {"mgun": "Mothership battery destroyed", "mshd": "Shield projector
 const HOPS := 2                        # lanes a mothership comes to a siege
 const ASIDE := 1180.0                  # its middle, off the line between the fleets
 const AHEAD := 280.0                   # and towards its own side of the field
+const OLD_FIELD := Vector2(-2800.0, -600.0)      # battles in saves from before battlefields.gd
 const UP := Vector2(0, -620)           # a siege with giants is fought this far off the usual field, clear of the belt
 const ROOM := 2700.0                   # extra flight space beyond a war base under siege
 const TOUGH := {"mgun": 0.15, "mshd": 0.2, "mvent": 0.24}      # of a line ship's
@@ -241,7 +243,7 @@ func _base_side(e: Dictionary) -> String:
 func field(e: Dictionary) -> Vector2:
 	if _base_side(e) != "":
 		return base_field(int(e.wi))
-	return g.battle.FIELD + (UP if not giants(e).is_empty() else Vector2.ZERO)
+	return (e.get("spot", OLD_FIELD) as Vector2) + (UP if not giants(e).is_empty() else Vector2.ZERO)
 
 func base_field(wi: int) -> Vector2:
 	return (g.mothers.pos(wi, "base") as Vector2) + Vector2(0, ASIDE)
@@ -249,7 +251,7 @@ func base_field(wi: int) -> Vector2:
 ## Where the line will be at a system before the battle is on.
 func field_at(wi: int) -> Vector2:
 	var si: int = g.db.system_of(wi)
-	return g.battle.FIELD if base_at(si, wi, str(g.galaxy.owner(si))).is_empty() else base_field(wi)
+	return g.bfields.spot(wi, g.bfields.fought(si)) if base_at(si, wi, str(g.galaxy.owner(si))).is_empty() else base_field(wi)
 
 func place(e: Dictionary, side: String) -> Vector2:
 	if str(giants(e)[side].id).begins_with("base:"):
@@ -257,10 +259,10 @@ func place(e: Dictionary, side: String) -> Vector2:
 	var sg: float = g.battle.sgn(e, side)
 	return field(e) + Vector2(-sg * AHEAD, -sg * flank(e) * ASIDE)
 
-## Room to fly round a siege out past a war base (ship.border()).
+## Room to fly round a battle out past the belt (ship.border()).
 func margin(wi: int) -> float:
 	var e: Dictionary = g.battle.cur
-	return ROOM if g.battle.live(e) and int(e.wi) == wi and _base_side(e) != "" else 0.0
+	return ROOM if g.battle.live(e) and int(e.wi) == wi else 0.0
 
 func layout(e: Dictionary, side: String) -> Dictionary:
 	return g.mothers.layout(g.mothers.model_of(str(giants(e)[side].id)))
@@ -516,7 +518,7 @@ func fail(e: Dictionary, side: String, _yours: bool):
 		jolt = 1.4
 		g.audio.play("alert", Vector2.ZERO, 0.0)
 		g.audio.play("break_big", Vector2.ZERO)
-		g.comms.say(nm, "ALL DECKS", "Reactor containment is gone. Abandon ship! All hands to your berths, you have ninety seconds!", RED, true, true)
+		g.comms.say(nm, "ALL DECKS", "Reactor containment is gone. Abandon ship! All hands to your berths, you have ninety seconds!", RED, true, true, "", _voice(e, side))
 		return
 	for i in range(3):
 		var p := seat(e, side, "mvent", i)
@@ -680,7 +682,7 @@ func aboard(dt: float):
 		var o: Dictionary = giants(e)[foe]
 		o.crit = float(o.crit) + dt
 		if float(o.crit) >= float(o.t):
-			g.comms.say(g.mothers.name_of(str(giants(e)[side].id)), "BRIDGE", "%s is breaking up! They are finished!" % g.mothers.name_of(str(o.id)), COL)
+			g.comms.say(g.mothers.name_of(str(giants(e)[side].id)), "BRIDGE", "%s is breaking up! They are finished!" % g.mothers.name_of(str(o.id)), COL, false, false, "", _voice(e, side))
 			kill(e, foe, true)
 			g.battle.rout(e, foe)
 		return
@@ -718,7 +720,11 @@ func _thuds(e: Dictionary, side: String, dt: float):
 	var i := rng.randi() % flags.size()
 	if int(flags[i]) == 1 and rng.randf() < 0.45:
 		flags[i] = 0
-		g.comms.say(g.mothers.name_of(str(giants(e)[side].id)), "DAMAGE CONTROL", "Battery out! Seal that deck." if k == "g" else "We have lost a shield projector!", Color("#ff8a4a"), true)
+		g.comms.say(g.mothers.name_of(str(giants(e)[side].id)), "DAMAGE CONTROL", "Battery out! Seal that deck." if k == "g" else "We have lost a shield projector!", Color("#ff8a4a"), true, false, "", _voice(e, side))
+
+## Whoever speaks for her on the radio.
+func _voice(e: Dictionary, side: String) -> Dictionary:
+	return Portrait.officer(side, g.mothers.name_of(str(giants(e)[side].id)))
 
 func _alarm(t: float, _dt: float):
 	var n := ceili(t)

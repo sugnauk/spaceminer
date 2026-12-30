@@ -25,6 +25,7 @@ uniform sampler2D lie : filter_linear;
 uniform ivec2 origin = ivec2(0);      // global texel of this image's top-left
 uniform ivec2 map_tiles = ivec2(112, 80);
 uniform float seed = 0.0;
+uniform float pits = 1.0;              // how deep the craters of a lunar ground are, 0 = none
 uniform int biome = 0;                // 0 temperate (Terra), 1 lunar (Selka)
 uniform float base_h = 4.0;           // voxels under level 0
 uniform float level_h = 10.0;         // voxels per terrace level
@@ -50,6 +51,7 @@ uniform int natural = 0;
 uniform vec4 nat_h = vec4(5.0, -6.0, 14.0, 26.0);   // height of each kind, voxels
 uniform int m_bed = 9; uniform int m_bed2 = 9;
 uniform float bed_k = 0.1;             // how much of the bed is open
+uniform int crag = 0;                 // open ground is bare cracked rock with a little scrub (biomes.gd "crags")
 uniform int m_out = 33;               // bare rock on top of an outcrop
 // v0.94 cyberpunk capitals: the whole map is metal deck plating with neon
 // grid lines (no grass, rock or relief)
@@ -242,7 +244,7 @@ float surf_relief(vec2 gt, float surf, out float rimk) {
 	float n = fbm(gt * 0.06);
 	if (biome == 1) {
 		float r = (n - 0.5) * 3.0 + (fbm(gt * 0.2) - 0.5) * 1.2;
-		if (surf < 0.5 || surf > 3.5) r += craters(gt, rimk);
+		if (pits > 0.0 && (surf < 0.5 || surf > 3.5)) r += craters(gt, rimk) * pits;
 		return r;
 	}
 	return ((n - 0.5) * 1.8 + (fbm(gt * 0.25) - 0.5) * 0.4) * (1.0 - 0.6 * field_at(soft, gt).g);      // a path is flatter
@@ -639,6 +641,16 @@ void fragment() {
 			float sr = 1.4 + h21(sc + 5.0) * 1.6;
 			float sd = length((gt - sp) * vec2(1.0, 1.25)) / sr;
 			if (sd < 1.0) { mat = sd < 0.5 && h21(sc + 9.0) > 0.5 ? m_r2 : m_r1; gh = 0.6 + sqrt(1.0 - sd * sd) * sr * 0.7; }
+		}
+		if (crag == 1) {
+			// the top of a cliff, as canyon.py carves its edge: tilted blocks of two sizes, dark where they part
+			Stone big = _cells(gt * vec2(1.0, 0.85), 25.0, 0.8, false), lit = _cells(gt + 400.0, 9.0, 0.8, false);
+			float tone = big.id * 0.55 + lit.id * 0.45 + (n1 - 0.5) * 0.4;
+			bool green = fbm(gt * 0.05 + 71.0) + (hs - 0.5) * 0.08 > 0.66;
+			if (!green) {
+				mat = big.edge < 0.55 ? m_soil : (tone < 0.24 ? m_dirt2 : (tone < 0.42 ? m_dirt : (tone < 0.62 ? m_sand : (tone < 0.80 ? m_gravel : m_dust))));
+				gh = big.edge < 0.55 ? -0.8 : (tone - 0.5) * 1.4 - (lit.edge < 0.4 ? 0.3 : 0.0);
+			}
 		}
 		h += gh;
 		if (brink && hs > 0.3) { mat = m_moss; }

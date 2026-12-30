@@ -19,21 +19,40 @@ extends RefCounted
 ## A contract from Hedda Averill (careers/big_hunts.gd) has her at the camp,
 ## who can make up better bait (the contract's `mix`). One met in the wild has
 ## none of that (terms.stray, wild_giant.gd): it is asleep to you until shot.
-## Five kinds of place (KINDS den): sand with tables of bare rock in it (the
+## The kinds of place (KINDS den): sand with tables of bare rock in it (the
 ## worm); "plain": grass, trees that get knocked flat, standing rocks you can't
 ## walk through and that a charge breaks; "ice": a frozen lake (ice_lake.gd)
 ## with old thick floes in it, whose holes only its breath closes; "rock": bare iron rock
 ## under a thunderstorm, with storm spires that lightning charges; "wood": a
 ## clearing among great dead trees, which catch its legs, and which it fells;
-## "lava": ash and basalt columns round a lake of lava (lava_lake.gd), which rises.
+## "lava": ash and basalt columns round a lake of lava (lava_lake.gd), which rises;
+## "meadow": the great field of flowers (planets/meadow.gd) with a few old trees in it.
+## The worm, the kraken and the two cousins of the storm ray have a ground of their own, a built
+## picture with its own cover and plants (den_floor.gd `place`): dunes, clear ice, slate, star pools.
 
 const BEASTS := {"worm": preload("res://src/planets/giants/great_worm.gd"), "hill": preload("res://src/planets/giants/hillback.gd"),
 	"kraken": preload("res://src/planets/giants/kraken.gd"), "ray": preload("res://src/planets/giants/storm_ray.gd"),
-	"stilt": preload("res://src/planets/giants/stiltwalker.gd"), "crab": preload("res://src/planets/giants/volcano_crab.gd")}
+	"stilt": preload("res://src/planets/giants/stiltwalker.gd"), "crab": preload("res://src/planets/giants/volcano_crab.gd"),
+	"stag": preload("res://src/planets/giants/stag.gd")}
 const LavaLake := preload("res://src/planets/giants/lava_lake.gd")
 const IceLake := preload("res://src/planets/giants/ice_lake.gd")
+const DenFloor := preload("res://src/planets/giants/den_floor.gd")
 const SandBed := preload("res://src/planets/giants/sand_bed.gd")
 const Lookouts := preload("res://src/planets/giants/lookouts.gd")
+const Scorch := preload("res://src/art/scorch.gd")
+## The colour of the dust each throws up, and what the hunters at the camp
+## call after you as you go in again: something it does that you can use.
+const COUSINS := {"stone": preload("res://src/planets/giants/stone_ray.gd"), "spotted": preload("res://src/planets/giants/spotted_ray.gd")}      # giants.gd FORMS
+const DUST := {"worm": Color("#dcb88a"), "hill": Color("#a08a60"), "kraken": Color("#dcecf4"), "ray": Color("#9a94ac"), "crab": Color("#a88a78"), "stilt": Color("#a08c68"), "stag": Color("#8f86b8")}
+const AGAIN := {
+	"hill": ["Put a rock behind you and let it run. It can't turn", "When it's down, run up a leg. The shell on its spine breaks from up there", "It dips one way before it leans the other. Walk uphill, and jump when it rears"],
+	"worm": ["Rock holds. It can't come up through it", "Its body draws back before it falls. Go sideways, not back", "Collar and belly first. Then it has nothing to spit with"],
+	"kraken": ["The ice cracks where an arm is coming. Look down", "An arm that lies flat is an arm you can cut", "It lines up before it charges. Put a hole or a ridge in the way"],
+	"ray": ["Your hair stands up before the lightning. Move then", "Its shoulders light up first. Put them out and it comes down", "It has to feed. Keep it from the spires"],
+	"crab": ["It lifts the claw it hits with. Watch which", "Get a rock between you when it runs", "It opens to breathe out. Save a magazine for that"],
+	"stag": ["Stand in front of a great tree and let it come. Then don't be there", "When its lights are out, watch the flowers. Its antlers light just before it runs", "It has one antler left at the end. It can't hit what stands on its other side"],
+	"stilt": ["One knee glows: that is the leg that comes down", "It pulls its legs in before it drops. Don't stand there", "Put a dead tree between you and it"],
+}
 const Wild := preload("res://src/planets/giants/wild_giant.gd")
 const Cast := preload("res://src/onfoot/cast.gd")
 const CrateLoot := preload("res://src/onfoot/crate_loot.gd")
@@ -52,6 +71,8 @@ const SPIRE := 1.35              # how big a storm spire stands
 const RED := Color("#ff8a4a")
 const ICE := Color("#a7e2d6")
 const DOWN_T := 2.6              # s you lie there, before you come to at the camp
+const EARTH := {"ter_dirt": "#1c2348", "ter_dirt2": "#141833"}   # what lies under the flowers
+const CROWN := 93.0              # how high the crown of a meadow's old tree begins
 const CINDER := {"ter_dirt": "#4b4442", "ter_dirt2": "#2b2626"}   # ... and the ground beside lava
 const ASH := {"ter_dirt": "#575158", "ter_dirt2": "#38343c"}      # what high rock is under its dust
 
@@ -61,6 +82,7 @@ var terms: Dictionary
 var info: Dictionary             # giants.gd KINDS
 var rng := RandomNumberGenerator.new()
 var beast
+var after                        # art/scorch.gd: the dust over what a blow reached
 var lookouts                     # the small animals round it, which feel its blows coming
 var phase := "signs"
 var t := 0.0                     # s in this phase
@@ -80,7 +102,10 @@ var plain := false
 var icy := false
 var rocky := false
 var fiery := false
+var own := ""                    # den_floor.gd: whose own ground this is, or ""
+var cover: Array = []            # ... and the models of its cover
 var woody := false
+var flowery := false
 var down := 0.0                  # s left lying there
 var lake = null                  # the frozen lake (ice_lake.gd), where there is one
 var floor_z := 0.0               # the sand is one wide level floor
@@ -95,13 +120,15 @@ var roused := false              # ... who then shot it
 var host := Vector2.INF          # where Hedda stands
 var pots: Array = []             # the bait she can make: {p, key}
 var talked := 0
+var homely := false              # its home, where people have put things up (den_home.gd)
+var bark := "vx_gb_stag_tree_%d"  # the meadow's great trees
 var stores := "the old hunter's"  # whose ammunition stands at the camp
 
 func _init(scene, at: Node):
 	sc = scene
 	g = sc.g
 	terms = sc.contract.hunt
-	info = g.giants.KINDS[str(terms.kind)]
+	info = g.giants.row(terms)
 	rng.seed = int(sc.contract.get("seed", 1)) ^ 0x91a7
 	field = Rect2(Vector2(sc.map.field.position) * T, Vector2(sc.map.field.size) * T)
 	plain = str(info.get("den", "")) == "plain"
@@ -109,6 +136,9 @@ func _init(scene, at: Node):
 	rocky = str(info.get("den", "")) == "rock"
 	fiery = str(info.get("den", "")) == "lava"
 	woody = str(info.get("den", "")) == "wood"
+	flowery = str(info.get("den", "")) == "meadow"
+	own = str(sc.map.get("den_of", ""))
+	cover = DenFloor.COVER.get(own, [])
 	_lay()
 	if wild(sc.contract):
 		signs.clear()
@@ -123,9 +153,12 @@ func _init(scene, at: Node):
 		lake = LavaLake.new(self, at)
 	floor_z = sc.site_lift(lair)
 	if not icy:
-		bed = SandBed.new(self, at, sc.look, ASH if rocky else CINDER if fiery else sc.map.land.get("pal", {}), plain or rocky or woody or fiery)
+		bed = SandBed.new(self, at, sc.look, ASH if rocky else CINDER if fiery else EARTH if flowery else sc.map.land.get("pal", {}), plain or rocky or woody or fiery or flowery)
 	beast = _make_beast()
 	lookouts = Lookouts.new(self)
+	after = Scorch.new(DUST[str(terms.kind)], func(p): return sc.ground_lift(p) * sc.vox.view_tan)
+	after.near = sc.visible_at
+	after.thin = flowery                                 # flowers lie flat there: no bare ground to crack
 	if wild(sc.contract):
 		loose = Wild.new(self)
 	if bool(terms.get("gone", false)):
@@ -141,7 +174,7 @@ static func wild(m: Dictionary) -> bool:
 	return Hunts.stray(m)
 
 func _make_beast():
-	return BEASTS[str(terms.kind)].new(self)
+	return COUSINS.get(str(terms.get("form", "")), BEASTS[str(terms.kind)]).new(self)
 
 func _at(x: float, y: float, off := 0.0) -> Vector2:
 	return field.position + field.size * Vector2(x, y) + Vector2(rng.randf_range(-off, off), rng.randf_range(-off, off) * 0.5)
@@ -150,13 +183,13 @@ func _at(x: float, y: float, off := 0.0) -> Vector2:
 func _lay():
 	var i := 0
 	for q in info.get("slabs", [[0.12, 0.3], [0.31, 0.77], [0.41, 0.2], [0.63, 0.79], [0.77, 0.27], [0.91, 0.72]]):
-		slabs.append({"p": _at(q[0], q[1], 26.0), "v": i % 2, "state": 0, "shake": 0.0})
+		slabs.append({"p": _at(q[0], q[1], 26.0), "v": i % maxi(2, cover.size()), "state": 0, "shake": 0.0})
 		i += 1
 	var den: Array = info.get("lair", [0.52, 0.5])
 	lair = _at(den[0], den[1])
 	camp = _at(0.5, 0.94)
 	for s in info.signs:
-		signs.append({"p": _at(s.at[0], s.at[1], 20.0), "key": s.key, "label": s.label, "say": s.say, "t": 0.0, "model": s.model, "a": s.get("a", 0.0), "k": s.get("k", 1.0)})
+		signs.append({"p": _at(s.at[0], s.at[1], 20.0), "key": s.key, "label": s.label, "say": s.say, "t": 0.0, "model": "vx_bp_geode_3_c" if own == "spotted" and str(s.model) == "vx_gb_ray_roost" else s.model, "a": s.get("a", 0.0), "k": s.get("k", 1.0)})
 	for b in info.baits:
 		baits.append({"p": _at(b.at[0], b.at[1], 14.0), "label": b.label, "say": b.say, "key": b.key, "t": 0.0})
 	if plain:
@@ -167,6 +200,8 @@ func _lay():
 		_lay_lava()
 	if woody:
 		_lay_wood()
+	if flowery:
+		_lay_meadow()
 
 ## Basalt columns, and the crater's wall behind the lake.
 func _lay_lava():
@@ -184,14 +219,15 @@ func _lay_lava():
 func _lay_rock():
 	for s in slabs:
 		s.charged = 0.0
-		s.box = Rect2((s.p as Vector2) - CRAG * 1.2 + Vector2(0, 4), CRAG * 2.4)
+		var half := CRAG * 1.2 if own == "" else Vector2(58, 32)
+		s.box = Rect2((s.p as Vector2) - half + Vector2(0, 4), half * 2.0)
 		sc.solids.append(s.box)
 	var x := field.position.x + field.size.x * 0.02
 	while x < field.position.x + field.size.x * 0.98:
 		var q := Vector2(x, field.position.y - 20.0 + rng.randf_range(-9.0, 5.0))
-		wall.append([q, rng.randi() % 2, rng.randf_range(1.1, 1.8)])
+		wall.append([q, rng.randi() % maxi(2, cover.size()), rng.randf_range(1.1, 1.8) if own == "" else rng.randf_range(0.8, 1.25)])
 		sc.solids.append(Rect2(q - Vector2(46, 30), Vector2(92, 46)))
-		x += rng.randf_range(58.0, 118.0)
+		x += rng.randf_range(58.0, 118.0) * (1.0 if own == "" else 1.5)
 
 ## The great dead trees, and the living wood round the clearing.
 func _lay_wood():
@@ -220,6 +256,16 @@ func _lay_wood():
 		var box := Rect2(q - Vector2(6, 4), Vector2(12, 8))
 		trees.append({"p": q, "a": rng.randf_range(-3.0, 3.0), "k": rng.randf_range(0.95, 1.35), "fell": -1.0, "dir": Vector2.RIGHT, "box": box, "v": rng.randi()})
 		sc.solids.append(box)
+
+## A few great old trees far apart in the flowers, and more of them at the back.
+func _lay_meadow():
+	for s in slabs:
+		s.box = Rect2((s.p as Vector2) - Vector2(30, 17), Vector2(60, 34))
+		sc.solids.append(s.box)
+	for x in [0.05, 0.24, 0.43, 0.72, 0.93]:
+		var q := Vector2(field.position.x + field.size.x * (x + rng.randf_range(-0.03, 0.03)), field.position.y - rng.randf_range(6.0, 30.0))
+		wall.append([q, rng.randi() % 2, rng.randf_range(0.8, 1.1)])
+		sc.solids.append(Rect2(q - Vector2(26, 16), Vector2(52, 30)))
 
 ## Standing rocks, and trees round the edges of the open ground.
 func _lay_plain():
@@ -278,18 +324,49 @@ func to(p: String):
 
 ## Bare rock under p? Nothing comes up through it, and it hears no steps on it.
 func rock(p: Vector2, grow := 0.0) -> Dictionary:
-	for s in (slabs if not fiery else []):
+	for s in (slabs if not fiery and not flowery else []):
 		if int(s.state) < 2 and ((p - s.p) / (SLAB * 0.96 + Vector2(grow, grow))).length_squared() < 1.0:
 			return s
 	return {}
 
 ## The standing rock at p, if one still stands there.
 func crag(p: Vector2, grow := 0.0) -> Dictionary:
-	if plain or rocky or woody or fiery:
+	if plain or rocky or woody or fiery or flowery:
 		for s in slabs:
 			if int(s.state) < 2 and (s.box as Rect2).grow(grow).has_point(p):
 				return s
 	return {}
+
+## How high up the lightning takes hold of a standing rock.
+func tip(s: Dictionary) -> float:
+	if own != "":
+		return 84.0 if int(s.state) == 0 else 62.0
+	return (118.0 if int(s.state) == 0 else 92.0) * SPIRE
+
+## How much of p is up on the cover you can walk on, 0..1: there the ground's own shape is under it.
+func table(p: Vector2) -> float:
+	if plain or rocky or woody or fiery or flowery:
+		return 0.0
+	var k := 0.0
+	for s in slabs:
+		if int(s.state) < 2:
+			k = maxf(k, smoothstep(1.0, 0.86, ((p - s.p) / SLAB).length()))
+	return k
+
+## Stands something at p that nothing grows through (meadow.gd): cover, the camp, what others left?
+func covered(p: Vector2) -> bool:
+	if table(p) > 0.0 or not crag(p, 8.0).is_empty() or ((p - camp) / Vector2(190.0, 46.0)).length() < 1.0:
+		return true
+	if signs.any(func(s): return (s.p as Vector2).distance_to(p) < 34.0) or baits.any(func(b): return (b.p as Vector2).distance_to(p) < 30.0):
+		return true
+	return sc.den_floor.scenery.any(func(x): return ((x[1] - p) / Vector2(26.0, 18.0)).length() < 1.0)
+
+## Something heavy came down at p: the ground there answers (den_floor.gd), and what grows on it.
+func strike(p: Vector2, r: float, hard := 0.9):
+	if own == "":
+		return
+	sc.den_floor.struck(p, r)
+	sc.meadow.press(p, p, r, hard)
 
 ## A charge ends in standing rock: cracked, then thrown down.
 func hit_crag(s: Dictionary, dir: Vector2):
@@ -303,12 +380,27 @@ func hit_crag(s: Dictionary, dir: Vector2):
 			s.charged = 0.0
 
 func stones_fly(p: Vector2, n: int, push := Vector2.ZERO):
+	strike(p, 80.0)
+	if own == "spotted":                              # splinters of crystal, of every colour
+		for i in range(n):
+			var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 150.0) + push * rng.randf()
+			sc.acts.bit("", p + v * 0.12, ground(p) + rng.randf_range(10.0, 80.0), v, rng.randf_range(60.0, 200.0), rng.randf_range(0.9, 1.6), rng.randf_range(1.2, 3.4), "vx_fl_bp_chip_c" + "ctpva"[i % 5])
+		for i in range(3):
+			dust(p + Vector2.from_angle(rng.randf() * TAU) * 40.0, 10.0, rng.randf_range(1.0, 1.6), 16.0)
+		return
 	if fiery:
 		for i in range(n):
 			var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 150.0) + push * rng.randf()
 			sc.acts.bit("", p + v * 0.15, ground(p) + rng.randf_range(10.0, 60.0), v, rng.randf_range(60.0, 200.0), rng.randf_range(0.9, 1.5), rng.randf_range(0.9, 1.9), "vx_gb_crab_chip_%d" % (i % 4))
 		for i in range(4):
 			dust(p + Vector2.from_angle(rng.randf() * TAU) * 40.0, 10.0, rng.randf_range(1.0, 1.8), 16.0)
+		return
+	if flowery:                                       # splinters and blossom
+		for i in range(n):
+			var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 150.0) + push * rng.randf()
+			sc.acts.bit("", p + v * 0.1, ground(p) + rng.randf_range(20.0, 120.0), v, rng.randf_range(60.0, 200.0), rng.randf_range(1.0, 1.9), rng.randf_range(0.8, 1.7), "vx_gb_stag_chip_%d" % (i % 4))
+		for i in range(3):
+			dust(p + Vector2.from_angle(rng.randf() * TAU) * 40.0, 10.0, rng.randf_range(1.0, 1.6), 16.0)
 		return
 	if woody:                                         # splinters, here
 		for i in range(n):
@@ -333,8 +425,27 @@ func rockfall(at: Vector2):
 
 ## Grass goes flat where it treads.
 func trample(p: Vector2, r: float):
-	if plain or woody:
-		sc.flora.flatten(p, r)
+	if sc.meadow != null:
+		sc.meadow.press(p, p, r * 1.15, 0.95)
+	if _wild(p, r * 1.15):
+		sc.flora.trample(p, r, plain or woody)
+
+## Can what flora.gd grows be within r of p? On most fields it only stands round them.
+func _wild(p: Vector2, r: float) -> bool:
+	return plain or woody or not field.grow(-r).has_point(p)
+
+## Its weight left a mark in the ground (sand_bed.gd leave()): what grew there lies flat, or is
+## broken, and a wave through the ground bends what it passes. The stag calls its own.
+func trod(kind: int, p: Vector2, half: Vector2, a: float, up: float, grow: float):
+	if flowery:
+		return
+	if kind == SandBed.WAVE:
+		if own != "" and up >= 5.0:                   # elsewhere burst_turf() has the wind
+			gale(p, maxf(half.x, half.y) * grow, 0.6)
+		return
+	var r := minf(half.x, half.y) * 1.05
+	var d := Vector2.from_angle(a if half.x >= half.y else a + PI * 0.5) * absf(half.x - half.y)
+	flatten(p - d, p + d, r, 0.9)
 
 ## Trees in its way go down in front of it.
 func fell(p: Vector2, r: float, dir: Vector2):
@@ -349,11 +460,31 @@ func fell(p: Vector2, r: float, dir: Vector2):
 ## Turf and earth thrown up in a ring round p.
 func burst_turf(p: Vector2, n: int, force := 1.0):
 	var z := ground(p)
+	if n >= 12 and not flowery:                       # a landing, a slam: the air goes out from under it (the stag calls its own)
+		gale(p, 230.0 * force, 0.7)
+		strike(p, 56.0 * force)
 	for i in range(n):
 		var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 150.0) * force
-		sc.acts.bit("", p + v * 0.12, z + 6.0, v, rng.randf_range(80.0, 230.0) * force, rng.randf_range(0.7, 1.4), rng.randf_range(0.5, 1.3), "vx_gb_hill_turf_%d" % (rng.randi() % 4))
+		sc.acts.bit("", p + v * 0.12, z + 6.0, v, rng.randf_range(80.0, 230.0) * force, rng.randf_range(0.7, 1.4), rng.randf_range(0.5, 1.3) * (0.42 if flowery else 1.0), ("vx_gb_stag_clod_%d" % (i % 2) if i % 3 else "vx_gb_stag_chip_%d" % (2 + i % 2)) if flowery else "vx_gb_hill_turf_%d" % (rng.randi() % 4))
 	for i in range(maxi(2, n / 5)):
 		dust(p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(6.0, 46.0) * force, 4.0, rng.randf_range(0.8, 1.5) * force, 22.0 * force)
+
+## What grows here is laid flat along a line, or bends in a wave of wind (planets/pressed.gd).
+func flatten(a: Vector2, b: Vector2, r: float, hard: float, way := Vector2.ZERO):
+	if sc.meadow != null:
+		sc.meadow.press(a, b, r, hard, way)
+	if _wild(a, r) or _wild(b, r):
+		sc.flora.lay(a, b, r, hard, way)
+
+func gale(p: Vector2, r: float, hard: float):
+	if sc.meadow != null:
+		sc.meadow.pressed.gust(sc.t, p, r, hard)
+	sc.flora.gust(p, r, hard)
+
+## Torn petals, thrown up and along.
+func petals_fly(p: Vector2, n: int, force := 1.0, push := Vector2.ZERO):
+	if sc.meadow != null:
+		sc.meadow.petals_up(p, n, force, push)
 
 ## How far the ground at p stands over the site's own: up on rock or a heap
 ## of sand, down in the pit.
@@ -362,7 +493,7 @@ func rise(p: Vector2) -> float:
 
 func _firm(p: Vector2) -> float:
 	var z := 0.0
-	for s in ([] if plain or rocky or woody or fiery else slabs):
+	for s in ([] if plain or rocky or woody or fiery or flowery else slabs):
 		if int(s.state) < 2:
 			var q: float = ((p - s.p) / SLAB).length()
 			if q < 1.0:
@@ -421,11 +552,13 @@ func close_pit():
 func quake(k: float, at: Vector2, reach := 520.0):
 	sc.shake = maxf(sc.shake, k * clampf(1.2 - sc.player.p.distance_to(at) / reach, 0.0, 1.0))
 
-func sound(n: String, db := -2.0):
-	g.audio.play(n, Vector2.ZERO, db)
+func sound(n: String, db := -2.0, pitch := 0.0):
+	g.audio.play(n, Vector2.ZERO, db, pitch)
 
 ## Sand thrown up in a ring round p.
 func burst(p: Vector2, n: int, force := 1.0, size := 2.0):
+	if n >= 8:
+		strike(p, 40.0 + 1.6 * n * force)
 	if bed != null:
 		for i in range(n * 5):
 			var v := Vector2.from_angle(bed.rng.randf() * TAU) * bed.rng.randf_range(10.0, 130.0) * force
@@ -491,8 +624,14 @@ func step(dt: float):
 		_drag(dt)
 	sc.objective.p = _next()
 
+## Does something of its den stand between the camera and you at p?
+func hides(_p: Vector2) -> bool:
+	return false
+
 ## How far back the camera stands, 0..1.
 func _wide() -> float:
+	if awake() and beast.has_method("close_by"):
+		return 1.0 - beast.close_by()
 	return 1.0 if awake() or (phase == "dead" and t < 6.0) else (beast.wide() if beast.has_method("wide") else 0.0)
 
 func _beast(dt: float, off: bool):
@@ -500,6 +639,9 @@ func _beast(dt: float, off: bool):
 		bed.begin()
 	beast.step(dt * (Hunts.FED if fighting() and str(terms.get("mix", "")) == "meat" else 1.0), off)
 	lookouts.step(dt)
+	after.step(beast.marks() if awake() else [], dt)
+	if beast.brain != null:
+		beast.brain.tick()
 	if loose != null and not off and phase == "bait":
 		loose.step(dt)
 		met = met or loose.met
@@ -578,6 +720,10 @@ func title():
 func t_all() -> float:
 	return sc.t
 
+## You can't move by yourself just now: lying there, or on your way up a beast.
+func grips() -> bool:
+	return down > 0.0 or beast.has_method("grips") and beast.grips()
+
 func hold() -> bool:
 	return down > 0.0 or beast.has_method("holds") and beast.holds()
 
@@ -614,7 +760,11 @@ func _lying(dt: float):
 		sc.player.loaded = {}
 		sc.nades = []
 		_refill()
+		after.drop()
 		beast.again()
+		var say: Array = info.get("hints", AGAIN.get(str(terms.kind), []))
+		if not say.is_empty():
+			g.notify(str(say[(int(terms.tries) - 1) % say.size()]), Color("#c9d6df"))
 	if down <= 0.0:
 		down = 0.0
 		g.notify("%s left. What you cut stays cut" % ("%d tries" % tries_left() if tries_left() > 1 else "Last try"), Color("#8fe07a"))
@@ -644,7 +794,11 @@ func lost():
 	terms.tries = int(terms.get("tries", 0)) + 1
 	terms.broken = beast.broken_parts()
 	if int(terms.tries) >= TRIES:
-		terms.gone = true
+		if terms.has("home"):            # it lives here: it heals, and waits (careers/haunts.gd)
+			terms.tries = 0
+			terms.broken = []
+		else:
+			terms.gone = true
 
 func tries_left() -> int:
 	return TRIES - int(terms.get("tries", 0))
@@ -680,7 +834,7 @@ func text() -> String:
 		"bait":
 			return "Choose your ground: set bait in one of three places" + ("  ·  %d %s left" % [tries_left(), "try" if tries_left() == 1 else "tries"] if int(terms.get("tries", 0)) > 0 else "")
 		"wake":
-			return "%s is coming. Get clear of the bait" % terms.name
+			return ("%s is coming" if baits.is_empty() else "%s is coming. Get clear of the bait") % terms.name
 		"gone":
 			return "It has gone for good. Collect your gear and lift off" if loose != null else "%s has gone for good. Collect your gear and lift off" % terms.name
 		"dead":
@@ -699,6 +853,8 @@ func near() -> bool:
 	if not work.is_empty():
 		sc.near = {"kind": "giant", "ref": work.ref, "at": work.ref.p}
 		sc.prompt = "%s... %d%%" % [str(work.ref.get("doing", "Reading" if signs.has(work.ref) else "Setting the bait")), int(100.0 * work.t / work.need)]
+		return true
+	if beast.has_method("near") and beast.near():
 		return true
 	if phase == "signs":
 		for s in signs:
@@ -770,6 +926,8 @@ func use(n: Dictionary):
 	if n.has("camp"):
 		refilled = true
 		_refill()
+	elif n.has("beast"):
+		beast.use(str(n.beast))
 	elif n.has("host"):
 		g.bhunts.say(_host_line(), "At the camp")
 	elif n.has("pot"):
@@ -790,7 +948,7 @@ func use(n: Dictionary):
 func open_parts(at: Vector2):
 	if beast.loot_at().is_empty():
 		return                          # taken already: the key pressed twice
-	var d := {"p": at, "items": CrateLoot.cover(beast.loot()), "kind": "body", "name": str(terms.name), "hint": "Every piece you broke gave up its own part"}
+	var d := {"p": at, "items": CrateLoot.cover(beast.loot()), "kind": "body", "name": str(terms.name), "hint": "Enough for a whole set of armour, on your own bench" if g.once.MAKES.has(g.once.giant(terms)) else "There won't be another. Every part of it is here"}
 	sc.drops.append(d)
 	sc.open_drop(d)
 
@@ -874,12 +1032,14 @@ func draw(v):
 		_draw_wood(v)
 	if fiery:
 		_draw_lava(v)
-	for s in ([] if plain or rocky or woody or fiery else slabs):
+	if flowery:
+		_draw_meadow(v)
+	for s in ([] if plain or rocky or woody or fiery or flowery else slabs):
 		if sc.visible_at(s.p, 180.0):
 			var j: float = float(s.shake)
 			var off := Vector2(sin(sc.t * 61.0), cos(sc.t * 53.0)) * 2.0 * j
-			v.put(("vx_gb_krak_floe_%d%s" if icy else "vx_gb_worm_slab_%d%s") % [int(s.v), ["", "_c", "_r"][int(s.state)]], s.p + off, 0.0, 1.0, Color(0, 0, 0, 1),
-				sc.site_lift(s.p) - (1.0 if not icy or int(s.state) < 2 else 14.0), s.p.y - SLAB.y - 24.0)
+			v.put(("vx_bp_" + str(cover[int(s.v)]) + "%s" if own != "" else ("vx_gb_krak_floe_%d" if icy else "vx_gb_worm_slab_%d") % int(s.v) + "%s") % [ ["", "_c", "_r"][int(s.state)]], s.p + off, 0.0, 1.0, Color(0, 0, 0, 1),
+				sc.site_lift(s.p) - (1.0 if not icy or int(s.state) < 2 or own != "" else 14.0), s.p.y - SLAB.y - 24.0)
 	if icy:
 		lake.draw(v)
 	var gz := 0.0
@@ -896,13 +1056,13 @@ func draw(v):
 				else:
 					v.add_light(b.p, gz + 8.0, 70.0, Color(1.0, 0.6, 0.25), 0.55 + 0.25 * sin(sc.t * 3.0))
 					v.put("vx_act_stake" if v.has_sprite("vx_act_stake") else "vx_gb_worm_spine_1", b.p, 0.0, 1.6, Color(0, 0, 0, 1), gz, b.p.y)
-	if (plain or icy or rocky or woody or fiery) and phase != "bait":
+	if (plain or icy or rocky or woody or fiery or flowery) and phase != "bait":
 		for b in baits:
 			if b.get("set", false) and beast.ate() and sc.visible_at(b.p, 60.0) and not (icy and lake.hole(b.p + Vector2(0, 58))):
 				if icy:
 					v.put("vx_gb_krak_winch_x", b.p + Vector2(0, 58), 0.4, 1.0, Color(0, 0, 0, 1), sc.ground_lift(b.p + Vector2(0, 58)), b.p.y + 20.0)
 				else:
-					v.put("vx_gb_ray_rod_x" if rocky else "vx_gb_stilt_knock_x" if woody else "vx_gb_crab_chill_x" if fiery else "vx_gb_hill_post_x", b.p, 0.4, 1.0, Color(0, 0, 0, 1), sc.ground_lift(b.p), b.p.y - 20.0)
+					v.put("vx_gb_ray_rod_x" if rocky else "vx_gb_stilt_knock_x" if woody else "vx_gb_crab_chill_x" if fiery else "vx_gb_stag_rattle_x" if flowery else "vx_gb_hill_post_x", b.p, 0.4, 1.0, Color(0, 0, 0, 1), sc.ground_lift(b.p), b.p.y - 20.0)
 	if host != Vector2.INF:
 		_draw_host(v)
 	if loose == null and sc.visible_at(camp, 120.0):
@@ -938,13 +1098,13 @@ func _draw_rock(v):
 		if sc.visible_at(s.p, 170.0):
 			var off := Vector2(sin(sc.t * 61.0), cos(sc.t * 53.0)) * 2.5 * float(s.shake)
 			var live: bool = float(s.charged) > 0.0 and int(s.state) < 2
-			v.put("vx_gb_ray_spire_%d%s%s" % [int(s.v), ["", "_c", "_r"][int(s.state)], ("h" if int(s.state) else "_h") if live else ""], s.p + off, 0.0, SPIRE, Color(0, 0, 0, 1), sc.site_lift(s.p) - 1.0, s.p.y + (-60.0 if int(s.state) >= 2 else 8.0))
+			v.put(("vx_bp_" + str(cover[int(s.v)]) if own != "" else "vx_gb_ray_spire_%d" % int(s.v)) + ["", "_c", "_r"][int(s.state)] + (("h" if int(s.state) else "_h") if live else ""), s.p + off, 0.0, 1.0 if own != "" else SPIRE, Color(0, 0, 0, 1), sc.site_lift(s.p) - 1.0, s.p.y + (-60.0 if int(s.state) >= 2 else 8.0))
 			if live:
 				var k := clampf(float(s.charged), 0.0, 1.0) * (0.85 + 0.25 * sin(sc.t * 13.0 + s.p.x))
 				v.add_light(s.p + Vector2(0, 30), sc.site_lift(s.p) + 40.0, 190.0, Color(0.45, 0.85, 1.0), 1.3 * k)
 	for q in wall:
 		if sc.visible_at(q[0], 200.0):
-			v.put("vx_gb_ray_spire_%d%s" % [int(q[1]), "_c" if float(q[2]) < 1.4 else ""], q[0], 0.0, float(q[2]), Color(0, 0, 0, 1), sc.site_lift(q[0] + Vector2(0, 30)) - 3.0, q[0].y + 12.0)
+			v.put("vx_bp_" + str(cover[int(q[1])]) if own != "" else "vx_gb_ray_spire_%d%s" % [int(q[1]), "_c" if float(q[2]) < 1.4 else ""], q[0], 0.0, float(q[2]), Color(0, 0, 0, 1), sc.site_lift(q[0] + Vector2(0, 30)) - 3.0, q[0].y + 12.0)
 
 func _draw_lava(v):
 	lake.draw(v)
@@ -968,6 +1128,19 @@ func _draw_wood(v):
 		if sc.visible_at(q[0], 200.0):
 			v.put("vx_gb_stilt_tree_%d" % int(q[1]), q[0], float(q[2]) * 7.0, float(q[2]), Color(0, 0, 0, 1), sc.site_lift(q[0] + Vector2(0, 30)) - 2.0, q[0].y)
 	_draw_trees(v)
+
+func _draw_meadow(v):
+	for s in slabs:
+		if sc.visible_at(s.p, 210.0):
+			var off := Vector2(sin(sc.t * 61.0), cos(sc.t * 53.0)) * 2.5 * float(s.shake)
+			v.put(bark % int(s.v) if int(s.state) == 0 else "vx_gb_stag_tree_%d%s" % [int(s.v), ["", "_c", "_r"][int(s.state)]], s.p + off, 0.0, 1.0, Color(0, 0, 0, 1), sc.site_lift(s.p) - 1.0, s.p.y + (-20.0 if int(s.state) >= 2 else 4.0))
+			if int(s.state) < 2:
+				v.put("vx_gb_stag_crown_%d" % int(s.v), s.p + off * 1.6, 0.0, 1.0, Color(0, 0, 0, 1), sc.site_lift(s.p) - 1.0 + CROWN, s.p.y + 5.0)
+				v.add_light(s.p + Vector2(0, 30), sc.site_lift(s.p) + 90.0, 170.0, Color(0.72, 0.62, 1.0), 0.40 + 0.05 * sin(sc.t * 0.9 + s.p.x))
+	for q in wall:
+		if sc.visible_at(q[0], 210.0):
+			v.put(bark % int(q[1]), q[0], 0.0, float(q[2]), Color(0, 0, 0, 1), sc.site_lift(q[0] + Vector2(0, 30)) - 2.0, q[0].y)
+			v.put("vx_gb_stag_crown_%d" % int(q[1]), q[0], 0.0, float(q[2]), Color(0, 0, 0, 1), sc.site_lift(q[0] + Vector2(0, 30)) - 2.0 + CROWN * float(q[2]), q[0].y + 1.0)
 
 func _draw_plain(v):
 	for s in slabs:
@@ -1048,64 +1221,19 @@ func shade():
 			sc._shadow(s.p + Vector2(12, 6), 62.0 if int(s.state) < 2 else 44.0, 0.8)
 		for x in trees:
 			sc._shadow(x.p + Vector2(8, 4), 44.0, 0.6)
+	if flowery:
+		for s in slabs:
+			sc._shadow(s.p + Vector2(12, 6), 70.0 if int(s.state) < 2 else 48.0, 0.8)
 	if rocky:
 		for s in slabs:
 			sc._shadow(s.p + Vector2(10, 4), 98.0 if int(s.state) < 2 else 78.0, 0.8)
 	lookouts.shade()
 	beast.shade()
+	after.draw(sc.shade)
 
 func fx(ci: CanvasItem, vt: float):
-	for m in beast.marks():
-		mark(ci, vt, m)
 	if beast.has_method("fx"):
 		beast.fx(ci, vt)
-
-## Where a blow will land: the ring it will fill, and how soon.
-func mark(ci: CanvasItem, vt: float, m: Dictionary):
-	var k := clampf(float(m.k), 0.0, 1.0)
-	var p: Vector2 = m.p - Vector2(0, sc.ground_lift(m.p) * vt)
-	var hot := Color(1.0, 0.42, 0.16)
-	if m.has("ring") or m.has("nova"):                # the beast draws what these are
-		return
-	if m.has("wait"):                                 # a ring will run out from here
-		ci.draw_arc(p, 30.0 + 40.0 * (1.0 - k), 0.0, TAU, 48, Color(hot, 0.35 + 0.6 * k), 2.6)
-		ci.draw_arc(p, float(m.r), 0.0, TAU, 80, Color(hot, 0.10 + 0.14 * k), 1.6)
-		return
-	if m.has("gap"):                                  # a ring that closes, and the way out of it
-		var a: float = m.gap
-		for s in [-1.0, 1.0]:
-			var q := p + Vector2.from_angle(a + s * float(m.w)) * float(m.r)
-			ci.draw_line(q, q + Vector2.from_angle(a + s * float(m.w)) * 26.0, Color(0.55, 1.0, 0.75, 0.9), 2.4)
-		ci.draw_arc(p, float(m.r) + 5.0, a - float(m.w), a + float(m.w), 14, Color(0.55, 1.0, 0.75, 0.45 + 0.3 * sin(sc.t * 11.0)), 3.0)
-		ci.draw_arc(p, 112.0, 0.0, TAU, 56, Color(hot, 0.2 + 0.5 * k), 1.6)
-		return
-	if m.has("to"):                                   # a long blow, from p to there
-		var q: Vector2 = m.to - Vector2(0, sc.ground_lift(m.to) * vt)
-		var side: Vector2 = (q - p).normalized().orthogonal() * float(m.r)
-		var on := p.lerp(q, k)
-		ci.draw_colored_polygon(PackedVector2Array([p + side, on + side, on - side, p - side]), Color(hot, 0.16))
-		ci.draw_polyline(PackedVector2Array([p + side, q + side, q - side, p - side, p + side]), Color(hot, 0.3 + 0.5 * k), 1.6)
-		return
-	if m.has("a0"):                                   # a blow that comes round, from a0 to a1
-		var a0: float = m.a0
-		var on := lerpf(a0, float(m.a1), k)
-		var fan := PackedVector2Array([p])
-		var rim := PackedVector2Array()
-		for i in range(25):
-			fan.append(p + Vector2.from_angle(lerpf(a0, on, i / 24.0)) * float(m.r))
-			rim.append(p + Vector2.from_angle(lerpf(a0, float(m.a1), i / 24.0)) * float(m.r))
-		if absf(on - a0) > 0.02:
-			ci.draw_colored_polygon(fan, Color(hot, 0.14))
-		ci.draw_polyline(rim, Color(hot, 0.3 + 0.55 * k), 1.8)
-		ci.draw_line(p, rim[0], Color(hot, 0.3 + 0.4 * k), 1.4)
-		ci.draw_line(p, rim[24], Color(hot, 0.3 + 0.4 * k), 1.4)
-		return
-	ci.draw_circle(p, float(m.r) * k, Color(hot, 0.15))
-	ci.draw_arc(p, float(m.r), 0.0, TAU, 56, Color(hot, 0.3 + 0.55 * k), 1.8)
-	for i in range(8):                                 # the ground splitting towards it
-		var a := i * TAU / 8 + float(m.p.x) * 0.1
-		var d := Vector2.from_angle(a)
-		ci.draw_line(p + d * float(m.r) * (1.0 - 0.75 * k), p + d.rotated(0.12) * float(m.r) * 0.98, Color(hot, 0.35 * k), 1.2)
 
 func place_sand(vt: float):
 	if lake != null:
@@ -1141,13 +1269,14 @@ func hud(ci: Control):
 		for c in info.cuts:
 			ci.draw_rect(Rect2(o + Vector2(bw * float(c) - 1, 0), Vector2(2, 7)), Color(0.02, 0.04, 0.07, 0.9))
 		var x := o.x
+		var gold: Array = beast.brain.left().map(func(k): return str(k)) if fighting() and beast.brain != null else []
 		for pc in beast.pieces():
 			var tx := str(pc.name)
 			var tw := caps.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 26.0
 			var gone: bool = pc.gone
 			ci.draw_rect(Rect2(x, o.y + 14.0, tw - 6.0, 17.0), Color(0.02, 0.04, 0.07, 0.6))
 			if not gone:
-				ci.draw_rect(Rect2(x, o.y + 29.0, (tw - 6.0) * float(pc.k), 2.0), Color("#8fd8ea"))
+				ci.draw_rect(Rect2(x, o.y + 29.0, (tw - 6.0) * float(pc.k), 2.0), Color("#ffd27a") if gold.has(str(pc.get("key", ""))) else Color("#8fd8ea"))
 			ci.draw_string(caps, Vector2(x + 7.0, o.y + 27.0), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.62, 0.4, 0.9) if gone else Color(0.8, 0.92, 0.97, 0.85))
 			if gone:
 				ci.draw_line(Vector2(x + 4.0, o.y + 22.5), Vector2(x + tw - 10.0, o.y + 22.5), Color(1, 0.62, 0.4, 0.8), 1.5)

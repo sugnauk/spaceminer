@@ -15,6 +15,8 @@ extends RefCounted
 ## road before you get there. Hold them off, put it right and drive on. You can
 ## stand on a crawler's deck while it drives. It pays by how many arrive.
 
+const Chores := preload("res://src/planets/job_chores.gd")
+const Folk := preload("res://src/onfoot/folk.gd")
 const Blasts := preload("res://src/art/blasts.gd")
 const CargoFx := preload("res://src/art/cargo_fx.gd")
 const Dropships := preload("res://src/planets/dropships.gd")
@@ -54,6 +56,8 @@ var s
 var g
 var rng: RandomNumberGenerator
 var gg: Dictionary
+var chores: Chores
+var drivers: Array = []         # ride: out of their cabs until you say when
 var ride := false
 var look := "pir"
 var stage := "set"
@@ -102,12 +106,42 @@ func start():
 		left = RIDE_PREP
 		stops = [{"k": "ridge", "at": ridge_at, "st": ""}, {"k": "narrows", "at": rocks.at - 130.0, "st": ""}, {"k": "ford", "at": ford_at - 90.0, "st": ""}]
 		s.objective.p = cars[0].p
+		_drivers()
 		h.say("Driver Tamsin", str(s.site.name), "You're our escort? Good. Three crawlers, one road, and nobody's got through it this month. Say when.")
 	else:
 		s.objective.p = gg.narrows.road
 		for i in range(BOTS):
 			bots.append({"p": s.clear_spot(s.ramp_p + Vector2(-45.0 + 30.0 * i, 46.0)), "face": -PI * 0.5, "path": [], "carry": "", "wait": 0.0, "job": {}, "stage": "", "k": 0.0})
 		h.say("Your spotter", str(s.site.name), "Three crawlers, a minute and a half out, coming from the west. One gun on the lead. Pick your spot: the ridge, the narrows or the ford.")
+
+## Before they roll: the last crates go aboard, a drive gets a clout, two of them
+## have a word about the road.
+func _drivers():
+	chores = Chores.new(h)
+	var side := func(i: int, x: float, y: float) -> Vector2: return on(cars[i], Vector2(x, y))
+	for i in range(6):
+		drivers.append(h.person(cars[0].p, Folk.make(["dockhand", "engineer", "overalls", "jacket", "flannel", "engineer"][i], (int(h.m.seed) + i * 613) % 90000), {"stay": true, "car": [1, 0, 1, 0, 2, 2][i]}))
+	chores.give(drivers[0], "haul", side.call(1, -20.0, 128.0), cars[1].p, side.call(1, -20.0, 54.0))
+	chores.give(drivers[2], "haul", side.call(1, 26.0, 116.0), cars[1].p, side.call(1, 26.0, 54.0))
+	chores.give(drivers[1], "fix", side.call(0, -50.0, 50.0), cars[0].p + Vector2(-50, 0).rotated(float(cars[0].a)))
+	chores.give(drivers[3], "talk", side.call(0, 44.0, 66.0), side.call(0, 72.0, 66.0))
+	chores.give(drivers[4], "talk", side.call(0, 72.0, 66.0), side.call(0, 44.0, 66.0))
+	chores.give(drivers[5], "watch", side.call(2, -30.0, 62.0), gg.narrows.road)
+
+## At their work, or on their way back into the cabs.
+func _drivers_step(dt: float):
+	for a in drivers.duplicate():
+		if a.has("chore") and stage == "set":
+			chores.step(a, dt)
+			continue
+		if a.has("chore"):
+			chores.drop(a)
+			a.goal = Vector2.INF
+		var to := on(cars[int(a.car)], Vector2(30.0, 46.0))
+		a.rush = float(a.get("rush", 0.0)) + dt
+		if h.walk(a, to, 120.0, dt) or a.p.distance_to(to) < 24.0 or float(a.rush) > 4.0:
+			h.drop(a)
+			drivers.erase(a)
 
 func _car(i: int, at: float) -> Dictionary:
 	var c := {"i": i, "kind": KINDS[i], "at": at, "sp": 0.0, "st": "roll", "drive": DRIVE_HP * float(s.td().hp), "gun": GUN_HP * float(s.td().hp) if i == 0 else 0.0, "aim": 0.0, "cool": 1.0,
@@ -273,6 +307,9 @@ func _drive(dt: float):
 		c.at = float(c.at) + float(c.sp) * dt
 		c.roll = float(c.roll) + float(c.sp) * dt
 		_put(c)
+		if float(c.sp) > 1.0 and (c.p as Vector2).distance_to(c.get("trod", Vector2.INF)) > 24.0:      # what grew by the road
+			c.trod = c.p
+			s.flora.lay(on(c, Vector2(-40, 0)), on(c, Vector2(40, 0)), 40.0, 0.95, Vector2.from_angle(float(c.a)))
 		if held and lim - float(c.at) < 8.0:
 			_halt(c)
 		elif charge == "buried" and float(c.at) > ford_at - 26.0 and float(c.at) < ford_at + 60.0:
@@ -566,6 +603,7 @@ func _ride(dt: float):
 	if stage == "won" or h.over:
 		return
 	_escort_gun(dt)
+	_drivers_step(dt)
 	var f := front()
 	if f.is_empty():
 		h.fail("Every crawler was lost")

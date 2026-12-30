@@ -1,0 +1,12 @@
+{
+ "name": "vx_gb_ray_st_plate_1",
+ "voxel": 1.5,
+ "w": 54,
+ "h": 50,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

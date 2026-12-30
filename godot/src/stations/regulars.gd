@@ -91,7 +91,7 @@ func seat(crowd: Dictionary, from: Array):
 ## The captains docked here (galaxy/captains.gd): up to CAPTAINS of them, each in the
 ## place of somebody who is already doing what they are.
 func seat_captains(from: Array, bars: Array):
-	var l: Array = g.captains.docked_at(int(g.S.current)).slice(0, CAPTAINS)
+	var l: Array = room.captains_here().slice(0, CAPTAINS)
 	from = from.filter(func(n): return not n.has("regular"))
 	eat_at = bars
 	for i in range(mini(l.size(), from.size())):
@@ -123,12 +123,16 @@ func suits(n: Dictionary, does: String) -> bool:
 			return kind == "browse"
 		"watch":
 			return kind == "watch"
+		"play":
+			return n.spot.has("play") and kind == "sit"
 	return show != null and int(n.fl) == room.floor_of(show.c) and (n.p as Vector2).distance_to(show.c) < SHOW
 
 ## What a captain does next (station_crowd.gd _pick): queues for something to
 ## eat and sits down with it, goes round a few shops and buys something, looks
 ## on for a while, and round again. At an event they stay, but for a meal.
 func want(n: Dictionary) -> String:
+	if str(n.errand) == "play":       # at the casino, from one table to the next
+		return "sit"
 	if int(n.stops) >= int(STOPS.get(str(n.errand), 5)):
 		n.stops = 0
 		n.errand = DAY[(DAY.find(str(n.errand)) + 1) % DAY.size()]

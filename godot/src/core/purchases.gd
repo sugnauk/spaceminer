@@ -57,7 +57,7 @@ func unit_cost(kind: int) -> int:
 				count += 1
 	# The first few of each kind stay cheap, then a steep quadratic term and a
 	# compounding 2.5% per unit take over, so mass fleets get expensive fast and
-	# upgrades (Drone engineering, Fleet power routing) are the better path.
+	# upgrades (Drone engineering) are the better path.
 	var k := float(u.grow) - 1.0
 	var mult := (1.0 + k * count + k * k * count * count * 0.3) * pow(1.025, count)
 	return roundi(float(u.price) * mult / 5.0) * 5 * (1.0 - g.unit_discount(kind))
@@ -265,7 +265,7 @@ func bay_fee(i: int) -> float:
 ## "+ 12,000 CR bay" for the dealer's price lines ("" when free).
 func bay_text(i: int) -> String:
 	var f := bay_fee(i)
-	return "" if f <= 0.0 else "  + %s CR bay" % g.fmt(f)
+	return "" if f <= 0.0 else "  + ₢%s bay" % g.fmt(f)
 
 func select_hull(i: int) -> bool:
 	var h: Dictionary = g.db.hull(i)

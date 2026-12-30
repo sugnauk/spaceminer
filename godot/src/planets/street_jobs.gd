@@ -26,6 +26,7 @@ extends RefCounted
 ## The scene keeps moving its own crowd (surface.gd npcs) and asks npc() first.
 
 const Nav := preload("res://src/planets/street_nav.gd")
+const Rows := preload("res://src/planets/street_rows.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
 const CityForm := preload("res://src/planets/city_form.gd")
@@ -77,9 +78,11 @@ func _init(scene):
 func begin():
 	form = str(s.map.get("form", ""))
 	rng.seed = int(m.seed) ^ 0x57ee7
-	nav = Nav.new(s.map, s.solids, s.map.npc_zones)
+	Rows.lower(s)
+	nav = Nav.new(s.map, s.solids + s.covers, s.map.npc_zones)
 	job = load(TYPES[str(m.type)]).new(self)
 	job.start()
+	s.sort_low()
 
 func area(d: String) -> Rect2:
 	for a in s.map.areas:
@@ -205,6 +208,8 @@ func step(dt: float):
 				if not s.visible_at(a.p, 40.0):
 					people.remove_at(i)
 	if not over and not s.dead and not s.leaving:
+		if float(s.player.roll) > 0.0 and job.has_method("slid"):
+			job.slid()               # feet first into somebody
 		job.step(dt)
 	music(3.0 if hot else (0.0 if over else float(job.heat())))
 
@@ -347,6 +352,14 @@ func step_police(dt: float):
 
 # --------------------------------------- what field_jobs.gd adds to a fight
 
+## Is somebody after you though no gun is out: may you duck behind things (tuck.gd)?
+func sought() -> bool:
+	return job != null and job.has_method("sought") and job.sought()
+
+## How high something the job put down is (vault.gd tall()), or -1.
+func low(r: Rect2) -> float:
+	return job.low(r) if job != null and job.has_method("low") else -1.0
+
 ## Something of the job's that one of them could go for.
 func target(_e: Dictionary, best: Dictionary) -> Dictionary:
 	return best
@@ -381,6 +394,21 @@ func way(_e: Dictionary, _to: Vector2, _sp: float, _dt: float) -> bool:
 ## How far the camera leans from you, to show what you are waiting for.
 func lean() -> Vector2:
 	return Vector2.ZERO
+
+## Something to drive that the job brought: a planets/mech.gd, or null.
+func vehicle():
+	return job.vehicle() if job != null and job.has_method("vehicle") else null
+
+## The job's own way out, or its own end when you fall. True: it has seen to it.
+func leaves() -> bool:
+	return job != null and job.has_method("leaves") and job.leaves()
+
+func falls() -> bool:
+	return job != null and job.has_method("falls") and job.falls()
+
+## What it dresses you in ({}: your own things).
+func look() -> Dictionary:
+	return job.look() if job != null and job.has_method("look") else {}
 
 ## You took off.
 func left():

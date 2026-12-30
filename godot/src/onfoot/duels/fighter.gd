@@ -48,6 +48,7 @@ var o := {}
 var gone := -1.0                 # s since they fell
 var dt_ := 0.0
 var glint := 0.0
+var cued := -1                   # the last stage whose HOW you were told
 
 func _init(duel):
 	d = duel
@@ -119,6 +120,10 @@ func light(lc: Array, _p: Vector2) -> Array:
 func dusk() -> float:
 	return 1.0
 
+## Is a new stage free to start, once its turn is over?
+func ready() -> bool:
+	return true
+
 func showing() -> String:
 	return ""
 
@@ -147,8 +152,45 @@ func may(_q: Dictionary) -> bool:
 func slipped():
 	pass
 
+## A shot of yours, on its way to np. True: something of theirs in the room
+## stopped it.
+func touched(_q: Dictionary, _np: Vector2) -> bool:
+	return false
+
+## ... and a blast.
+func blown(_p: Vector2, _r: float, _dmg: float):
+	pass
+
+## Everything that could be them, for a thumb's aim: [{p}].
+func decoys() -> Array:
+	return []
+
+## The first standing thing a shot from a to b runs into, or nothing.
+func cover_on(a: Vector2, b: Vector2, wide := 2.0) -> Dictionary:
+	var n := maxi(1, int(a.distance_to(b) / 4.0))
+	for i in range(n + 1):
+		for bl in blocks:
+			if bl.up and Rect2(bl.r).grow(wide).has_point(a.lerp(b, float(i) / n)):
+				return bl
+	return {}
+
+## How strongly one of the blocks glows gold.
+func block_gold(_bl: Dictionary) -> float:
+	return 0.0
+
+## What a stage is about, told once (HOW).
+func _how():
+	var all: Array = book.get("HOW", [])
+	if d.ph == "fight" and cued < d.phase and d.pt > 1.0 and d.phase < all.size():
+		cued = d.phase
+		d.g.notify(str(all[d.phase]), Color("#8fe07a"))
+
 func post() -> Vector2:
 	return Vector2.INF
+
+## Shadows of what they brought with them (only on a planet).
+func shade_more():
+	pass
 
 func dust_col() -> Color:
 	return Color(0.80, 0.74, 0.66)
@@ -364,6 +406,7 @@ func dust(c: Vector2, r: float, n := 10, stones := true):
 func step(dt: float):
 	dt_ = dt
 	glint = maxf(0.0, glint - dt)
+	_how()
 	for m in marks.duplicate():
 		m.t = float(m.t) + dt
 		if float(m.t) >= float(m.T):
@@ -598,6 +641,9 @@ func torso() -> String:
 func head() -> String:
 	return "head"
 
+func sleeves() -> String:
+	return ""
+
 func draw(v):
 	for x in decals:
 		if s.visible_at(x[1], 60.0):
@@ -607,13 +653,13 @@ func draw(v):
 			v.put(x[0], x[1], x[2], 1.0, Color(0, 0, 0, 1), 0.0, (x[1] as Vector2).y)
 	for bl in blocks:
 		if s.visible_at(bl.p, 80.0):
-			v.put(bl.m if bl.up else bl.mx, bl.p, bl.a, 1.0, Color(0, 0, 0, 1), 0.0, (bl.p as Vector2).y - (0.0 if bl.up else 6.0))
+			v.put(bl.m if bl.up else bl.mx, bl.p, bl.a, 1.0, v.gold(block_gold(bl) if bl.up else 0.0), 0.0, (bl.p as Vector2).y - (0.0 if bl.up else 6.0))
 	for x in bits:
 		var a: Vector3 = x.a
 		v.put_limb(x.m, x.p, Basis(Vector3(0, 0, 1), a.x) * Basis(Vector3(0, 1, 0), a.y), Vector3(0, 0, 1.5), 1.0, 0.0, (x.p as Vector3).y, 0.0)
 	if not o.is_empty() and s.visible_at(d.at, 110.0) and not away():
 		o.merge({"flash": pale if gone >= 0.0 else pale + 0.35 * float(d.e.get("hit", 0.0)) * (0.3 if d.glance else 1.0), "order": d.at.y + 2.0, "ground": 0.0,
-			"toes": [d.yaw - 0.18, d.yaw + 0.18], "torso": torso(), "head": head(), "gold": d.glows()}, true)
+			"toes": [d.yaw - 0.18, d.yaw + 0.18], "torso": torso(), "head": head(), "sleeves": sleeves(), "gold": d.glows()}, true)
 		Body.draw(v, spec, o, parts() + _cloth_parts())
 		v.add_light(d.at + Vector2(0, 26), 40.0, 90.0, Color(1.0, 0.95, 0.88), lamp)      # so dark clothes read in a dark room
 	if d.ph in ["intro", "fight", "turn"]:

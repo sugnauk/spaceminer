@@ -5,7 +5,7 @@ extends "res://src/stations/deck_room.gd"
 ## (mother_plans.gd); the rooms are dressed here in each fleet's own way.
 ## The lift marked YOUR BERTH goes down to your ship (hangar.gd), which is
 ## where you repair, refit and change ships; the harbour master does the
-## quick jobs. Models: art/voxel/pipeline/mother_decks.py.
+## quick jobs. Models: art/voxel/pipeline/mother_decks.py and mother_hive.py.
 
 const Cast := preload("res://src/onfoot/cast.gd")
 const Plans := preload("res://src/stations/mother_plans.gd")
@@ -19,6 +19,9 @@ const DAIS_Z := 6.0             # the admiral's step
 const DECK_TINT := Color(0, 0, 0, 1)
 const Blasts := preload("res://src/art/blasts.gd")
 const ALARM := Color("#ff2a1a")
+## Pieces too big for one sheet: [model, where, how high], all sorted as one.
+const JOINS := {"ribs": [["ribs", Vector2(-59.25, 0), 0.0], ["ribs_e", Vector2(59.25, 0), 0.0]],
+	"crane": [["crane", Vector2.ZERO, 0.0], ["crane_jib", Vector2(25.5, 0), 42.0]]}
 
 ## Shops aboard trade under the fleet's own names.
 const SIGNS := {
@@ -28,7 +31,7 @@ const SIGNS := {
 		"armour": ["SHED SKINS", "Carapace and plate"], "pharmacy": ["SALVE SACS", "Medpens"], "fleet": ["DRONE CRADLE", "Drones and fleet craft"]},
 	"rust": {"guns": ["BANG & SONS", "Guns, mostly safe"], "bar": ["THE BILGE", "Stout, ale and shots"], "armour": ["PLATES FROM PLATES", "Armour off old hulls"], "noodles": ["BOILER NOODLES", "Stew and noodles"],
 		"bots": ["SPARE HANDS", "Companion bots"], "yard": ["CLAN SLIPWAY", "Small ships · insurance"], "haulers": ["TOW & HAUL", "Haulers and crews"]}}
-const KEEPERS := {"concord": "", "vharr": "vx_vh_trader", "rust": "vx_chr_rust_idle"}
+const KEEPERS := {"concord": "", "vharr": "vx_vh_trader", "rust": ""}
 const GUARDS := {"concord": "", "vharr": "vharr", "rust": "vx_chr_rust"}
 ## Who is about: mostly crew of the fleet, with some traders.
 const MIX := {"concord": {"guard": 0.34, "crew": 0.3, "helmet": 0.05, "bot": 0.1, "size": 1.0, "plate": "warden"},
@@ -71,7 +74,7 @@ func make_plan() -> Dictionary:
 func make_crowd(seed_: int):
 	var c = super(seed_)
 	c.guard_model = GUARDS[fac]
-	return c
+	return keep_hours(c, "mother") if fac != "vharr" else c        # the Swarm never sleeps
 
 func shop_sign(z: int) -> Array:
 	return SIGNS[fac].get(str(Items.ZONES[z].id), super(z))
@@ -79,19 +82,28 @@ func shop_sign(z: int) -> Array:
 func floor_name(f: int) -> String:
 	return str(FLOORS[f].name)
 
+## The ship's own people, wherever it is now.
+func keeper_who(k: Dictionary) -> Dictionary:
+	if not k.has("folk"):
+		var z: Dictionary = Items.ZONES[k.zone]
+		k["folk"] = Folk.make(Folk.keeper_job(str(z.id)), absi(hash([opts.get("mother", ""), z.id])) % 99991, Folk.near(Items.SECTORS[int(z.sector)].livery))
+	return k.folk
+
 func draw_keeper(v, k: Dictionary):
 	if KEEPERS[fac] == "":
 		super(v, k)
 	else:
-		var out: bool = fac == "vharr" and str(k.state) in ["wave", "point"]        # a trader holds something out to you
-		v.put(KEEPERS[fac] + ("_a" if out else ""), k.p, float(k.face), 1.0, tint(HALL_SLOT), float(k.z), k.p.y + 0.1)
+		HiveLook.draw_keeper(v, k, t, tint(HALL_SLOT))
 
 func flyway(f: int) -> Vector2:
 	return pads[0].p if f == 0 and not pads.is_empty() else super(f)
 
 ## A model of this fleet's.
 func md(nm: String) -> String:
-	return "vx_md_%s_%s" % [fac, nm]
+	return model_of(fac, nm)
+
+static func model_of(fleet: String, nm: String) -> String:
+	return "vx_hh_md_" + nm if fleet == "vharr" else "vx_md_%s_%s" % [fleet, nm]      # the Swarm's are grown (mother_hive.py)
 
 func wall_model(what: String, x: int, y: int) -> String:
 	# the bridge and the war room look out over the hull
@@ -200,12 +212,14 @@ func _place(kind: String, p: Vector2, k):
 			glow(p + Vector2(0, 8), 44.0, Color(1.0, 0.2, 0.25, 0.3))
 			_watch(p, Vector2(4, 28))
 		"ribs":
-			add_prop(md("ribs"), p, HALL_SLOT, 0.0, Vector2(236, 96))
+			for j in JOINS.ribs:
+				add_prop(md(j[0]), p + j[1], HALL_SLOT, 0.0, Vector2(118, 96))
 			for x in [-70.0, 0.0, 70.0]:
 				lamp(p + Vector2(x, 60.0))
 				_watch(p, Vector2(x + 10.0, 62.0))
 		"crane":
-			add_prop(md("crane"), p, HALL_SLOT, 0.0, Vector2(26, 20))
+			for j in JOINS.crane:
+				add_prop(md(j[0]), p + j[1], HALL_SLOT, 0.0, Vector2(26, 20) if j[2] == 0.0 else Vector2.ZERO, floor_z(p) + float(j[2]))
 		"crates":
 			add_prop(["vx_int_crate_2x2", "vx_int_crates", "vx_int_cargo_box"][int(p.x) % 3], p, HALL_SLOT, 0.0, Vector2(32, 24))
 		"cart":

@@ -5,7 +5,7 @@ models, played by godot/src/onfoot/acts.gd. Run from the repo root:
 
 People (on figure.py's ACT poses, so every outfit and armour set has them):
   vx_act_body_<arms>[_<legs>]   the flight suit
-  vx_act_legs_<legs>_<kneel|tuck>, vx_act_arms_<torso>_<arms>
+  vx_act_legs_<legs>_<kneel|slide>, vx_act_arms_<torso>_<arms>
   vx_act_foe_<look>_<fall0|fall1|down>   an enemy going over backwards; the
                                 manifest's "off" is how far behind their feet
                                 the middle of the model is (world units)
@@ -14,7 +14,10 @@ People (on figure.py's ACT poses, so every outfit and armour set has them):
                                 over in the armour set they wear
 In the hands (same space as the figure, drawn on the person's own spot):
   vx_act_tool_<cutter|drill|ext>, vx_act_low_<torch|blade>_<0|1>, vx_act_baton_<0|1>,
-  vx_act_medpen, vx_act_snack, vx_act_slate, vx_act_cuffs
+  vx_act_medpen, vx_act_snack, vx_act_slate, vx_act_cuffs,
+  vx_act_<can|cup|snack>[_low|_lap]   what you bought off a machine or a stall
+                                (onfoot/everyday.gd): at your mouth, in the
+                                hand at your side, and on your knee, seated
 Effects: muzzle flashes, rounds, strikes, puffs of smoke and dust, torch
 flames, slag, electric arcs, holograms, magazines, casings, open crates.
 """
@@ -39,6 +42,7 @@ from wreckage import fbm, paint_heat, points  # noqa: E402
 M = V.M
 MASK = S.MASK
 WALKS = ("walk0", "walk0h", "walk1", "walk1h")
+SLIDE_ARMS = ("swing1", "rifle", "aim", "low", "lowp")
 UP_ARMS = tuple(a for a in F.ACT_ARMS if a not in F.LOW_ARMS)
 # a gun's or a round's colour: the hot middle, the body, the dim edge
 HUES = {
@@ -135,7 +139,7 @@ def foe(look, how):
 
 # The sets named bosses wear (godot/src/onfoot/bosses.gd TABLE: keep in step;
 # rerun for these names after changing one of the sets in suits.py).
-BOSS_SETS = ("oni", "vector", "colossus", "kestrel", "dread", "revenant", "bull", "shade", "mirage", "mantis", "talon", "carapace",
+BOSS_SETS = ("strategos", "oni", "vector", "colossus", "kestrel", "dread", "revenant", "bull", "shade", "mirage", "mantis", "talon", "carapace",
              "scrapmail", "wisp", "courier", "slagplate", "shinobi", "marine", "ram", "ronin", "bulwark", "brace")      # and the pit's own (careers/pit.gd)
 
 
@@ -284,8 +288,37 @@ def medpen():
     return m
 
 
-def snack():
-    hx, hy, hz = hand("heal")
+def held(at):
+    """Where the right hand is: at your mouth, at your side, on your knee."""
+    return {"": hand("heal"), "low": (1.0, -7.5, 9.0), "lap": (9.0, -7.5, 11.0)}[at]
+
+
+def can(at=""):
+    """A cold can: a printed band, a bright lid with its ring."""
+    hx, hy, hz = held(at)
+    m = F.model()
+    x, y, z = m._grid()
+    r = np.hypot(x - hx - 1, y - hy)
+    m.fill((r < 2.2) & (z > hz - 1) & (z < hz + 5), "war_red")
+    m.fill((r < 2.2) & (z > hz + 1) & (z < hz + 3), "helix_white")
+    m.fill((r < 1.7) & (z > hz + 4) & (z < hz + 5), "steel2")
+    return m
+
+
+def cup(at=""):
+    """A paper cup with a sleeve and a lid."""
+    hx, hy, hz = held(at)
+    m = F.model()
+    x, y, z = m._grid()
+    r = np.hypot(x - hx - 1, y - hy)
+    m.fill((r < 2.2) & (z > hz - 1) & (z < hz + 4), "helix_white")
+    m.fill((r < 2.3) & (z > hz) & (z < hz + 2), "wood_warm")
+    m.fill((r < 2.3) & (z > hz + 4) & (z < hz + 5), "wood_warm2")
+    return m
+
+
+def snack(at=""):
+    hx, hy, hz = held(at)
     m = F.model()
     m.box(hx - 1, hy - 2, hz - 1, hx + 2, hy + 2, hz + 2, "opt_yellow")
     m.box(hx - 1, hy - 1, hz + 2, hx + 2, hy + 1, hz + 4, "wood_warm")
@@ -673,7 +706,9 @@ def _all():
     out = {}
     for a in F.LOW_ARMS:
         out["vx_act_body_%s_kneel" % a] = lambda q=a + "_kneel": C.body(q)
-    out["vx_act_body_sit_tuck"] = lambda: C.body("sit_tuck")
+    for a in SLIDE_ARMS:                             # tumble.gd: a hand trailing, or a gun in both
+        for l in F.ACT_LEGS:
+            out["vx_act_body_%s_%s" % (a, l)] = lambda q=a + "_" + l: C.body(q)
     for a in UP_ARMS:
         for l in ("",) + WALKS:
             q = a + ("_" + l if l else "")
@@ -706,7 +741,10 @@ def _all():
         for t in ("torch", "blade"):
             out["vx_act_low_%s_%d" % (t, k)] = lambda t=t, k=k: low_tool(t, k)
     out["vx_act_medpen"] = medpen
-    out["vx_act_snack"] = snack
+    out["vx_act_body_heal_sit"] = lambda: C.body("heal_sit")
+    for n, f in (("can", can), ("cup", cup), ("snack", snack)):
+        for at in ("", "low", "lap"):
+            out["vx_act_" + n + ("_" + at if at else "")] = lambda f=f, at=at: f(at)
     out["vx_act_slate"] = slate
     out["vx_act_cuffs"] = lambda: cuffs(F.model())
     for h in HUES:

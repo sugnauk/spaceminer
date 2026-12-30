@@ -39,7 +39,7 @@ const PARTS := {
 const WAR_WORDS := ["fighter", "interceptor", "gunship", "bomber", "escort", "strike", "siege", "missile", "bounty", "dropship", "battlecruiser",
 	"carrier", "flagship", "fortress", "assault", "war "]
 ## Contracts whose client sends you in with something, and how often (percent).
-const KIT_JOBS := ["clear", "rescue", "bounty", "core", "vault", "rob", "raid", "defend", "hostage", "escort", "strike", "assassin", "salvage", "hunt", "survey",
+const KIT_JOBS := ["clear", "rescue", "bounty", "core", "vault", "rob", "store", "raid", "defend", "hostage", "escort", "strike", "assassin", "salvage", "hunt", "survey",
 	"rooftop", "afterhours", "settle", "convoy", "ride", "hulk", "refinery", "nest", "assault", "fallen"]
 const KIT_ODDS := 50
 const FED := ["hunt", "survey", "settle", "ride"]      # these may pack you a meal instead

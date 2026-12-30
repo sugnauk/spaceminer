@@ -25,6 +25,7 @@ const SHARE_TABLE := 0.6        # how often someone picks a seat across from com
 const GLIMMER := "vx_or_glimmer"   # an Oruun's companion floats beside them
 const CrewLook := preload("res://src/onfoot/crew_look.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
+const Routines := preload("res://src/stations/routines.gd")
 const BOTS := ["vx_bot_glim", "vx_bot_tink", "vx_bot_rollo"]
 const TORSOS := ["", "", "jacket", "coat", "hoodie", "light", "jacket", "medium"]
 const HAIRS := ["buzz", "crop", "mohawk", "long", "bun", "braids", ""]
@@ -203,7 +204,7 @@ func step(dt: float, f: int):
 	var list: Array = floors[f]
 	for i in range(list.size()):
 		var n: Dictionary = list[i]
-		n.vis = not str(n.state) == "gone" and room.visible_at(n.p, 40.0, room.floor_z(n.p))
+		n.vis = not str(n.state) == "gone" and _in_view(n.p)
 		if n.vis:
 			step_npc(n, dt)
 			stepped += 1
@@ -212,10 +213,13 @@ func step(dt: float, f: int):
 			stepped += 1
 	_bump(list)
 
+func _in_view(p: Vector2) -> bool:
+	return room.visible_at(p, 40.0, room.floor_z(p))
+
 ## Personal space: walkers steer away from anyone close (n.sep, used on
 ## their next step) and nobody overlaps. A walker gives way to someone
-## standing or sitting; two walkers both shuffle aside. One pass over the
-## floor's 20 to 40 people, so it's a few hundred distance checks a frame.
+## standing or sitting; two walkers both shuffle aside. Two people who are
+## both settled never move each other, so those pairs are not looked at.
 func _bump(list: Array):
 	var cnt := list.size()
 	var ps := PackedVector2Array()
@@ -232,15 +236,20 @@ func _bump(list: Array):
 	push.resize(cnt)
 	var sp2 := SPACE * SPACE
 	var mind := RADIUS * 2.0
+	var here := PackedInt32Array()         # everyone who is about, and those walking
+	var walkers := PackedInt32Array()
 	for i in range(cnt):
+		if ws[i] >= 0.0:
+			here.append(i)
+		if ws[i] > 0.0:
+			walkers.append(i)
+	for i in here:
 		var aw := ws[i]
-		if aw < 0.0:
-			continue
 		var pa := ps[i]
-		for j in range(i + 1, cnt):
-			var bw := ws[j]
-			if bw < 0.0 or aw + bw == 0.0:
+		for j in (here if aw > 0.0 else walkers):
+			if j <= i:
 				continue
+			var bw := ws[j]
 			var d := ps[j] - pa
 			if absf(d.x) >= SPACE or absf(d.y) >= SPACE:
 				continue
@@ -698,11 +707,17 @@ func _free_spot(f: int, kind: String, who := "") -> Dictionary:
 func _company(list: Array, who: String) -> Dictionary:
 	var at := or_rng.randi() % list.size()
 	var own := {}
+	var sat: Array = []              # a hall has hundreds of places, few of them seats someone is in
+	for o in list:
+		if o.taken != null and str(o.kind) == "sit":
+			sat.append(o)
+	if sat.is_empty():
+		return {}
 	for i in range(list.size()):
 		var c: Dictionary = list[(at + i) % list.size()]
 		if str(c.kind) != "sit" or c.taken != null:
 			continue
-		var m = _across(list, c)
+		var m = _across(sat, c)
 		if m == null:
 			continue
 		if people(m) != who:
@@ -979,6 +994,9 @@ func draw(v, f: int):
 		var order: float = room.char_order(p)
 		var mv: bool = n.moving and str(n.state) == "walk"
 		var sit: bool = str(n.state) == "act" and not n.spot.is_empty() and str(n.spot.kind) == "sit"
+		if sit and n.spot.has("up"):         # a stool or a booth, and drawn over what they sit in
+			z += float(n.spot.up)
+			order = maxf(order, float(n.spot.get("over", order)))
 		var walk := float(n.walk)
 		var k: float = room._stair_k(p) if mv and sin(float(n.face)) > 0.3 else -1.0
 		if k >= 0.0:                    # down a flight: feet on its treads
@@ -1005,7 +1023,7 @@ func draw(v, f: int):
 			"human" when str(n.look.helmet) != "":
 				Folk.armoured(v, _plate(n, SEALED[int(n.id) % SEALED.size()]), p, face, "sit" if sit else (Gait.pose(walk, true) if mv else "idle"), bz, order)
 			_:
-				Folk.draw(v, n.folk, p, face, z if mv else z + nod(n), order, walk, mv, _hands(n, mv), "sit" if sit else str(n.get("legs", "")), _gaze(n, mv))
+				Folk.draw(v, n.folk, p, face, z if mv else z + nod(n), order, walk, mv, _hands(n, mv), "sit" if sit else str(n.get("legs", "")), _gaze(n, mv) if not dozes(n) else 0.25, 0.0, 2.4 + 0.3 * sin(room.t * 1.3) if dozes(n) else 0.0)
 		if str(n.bot) != "":
 			var bp: Vector2 = n.bot_p
 			if str(n.bot) == GLIMMER:
@@ -1036,6 +1054,11 @@ func _plate(n: Dictionary, key: String) -> Dictionary:
 		n["plate"] = {"set": key, "cloth": Folk.near(Color(hall)) if str(n.style) == "guard" and hall != "" else int(n.folk.cloth)}
 	return n.plate
 
+## Asleep in their seat, late at night (one in three of those who sit about).
+func dozes(n: Dictionary) -> bool:
+	return room.day != null and str(n.state) == "act" and not n.spot.is_empty() and str(n.spot.kind) == "sit" and not n.spot.has("food") and not n.spot.has("play") and not n.has("regular") and not n.has("rt") and not n.has("hail") \
+		and int(n.id) % 3 == 0 and Routines.night(room.day.hour()) > 0.6
+
 ## What someone's hands are doing: their spot or queue, who they are talking
 ## to (n.talk), or what they carry about.
 func _hands(n: Dictionary, mv: bool) -> String:
@@ -1047,6 +1070,8 @@ func _hands(n: Dictionary, mv: bool) -> String:
 		var a: String = room.day.arms(n, mv)
 		if a != "-":
 			return a
+	if dozes(n):
+		return "fold"
 	if n.has("bag") and n.q.is_empty() and n.get("ring") == null and not _sitting(n):
 		return "bag"
 	if n.get("ring") != null and str(n.state) == "talk":
@@ -1062,7 +1087,7 @@ func _hands(n: Dictionary, mv: bool) -> String:
 		if not n.q.is_empty():
 			return Folk.doing(who, "talk" if int(n.qi) == 0 else "queue", room.t)
 		if not n.spot.is_empty():
-			return Folk.doing(who, "eat" if n.spot.has("food") else str(n.spot.kind), room.t)
+			return Folk.doing(who, "eat" if n.spot.has("food") else str(n.spot.get("play", n.spot.kind)), room.t)
 	return Folk.doing(who, "idle", room.t)
 
 ## Where they look: at you for a moment as you come by, else about them.

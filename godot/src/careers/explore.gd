@@ -40,6 +40,7 @@ const RESOLVE_R := 80.0           # fly this close through a locked signal to sc
 const CAVE_R := 2400.0            # ping this close to a landing corridor to sweep the surface
 const CAVE_VALUE := 650.0
 const DERELICT_FOUND := 400.0     # data for pinning down a derelict
+const Energy := preload("res://src/art/energy.gd")
 const SIGNALS := {
 	"relic": {"name": "Concord relic beacon", "value": 2200.0, "col": Color("#ffd27a")},
 	"field": {"name": "Rare mineral field", "value": 900.0, "col": Color("#7fd3ff")},
@@ -206,9 +207,12 @@ func caves(wi: int) -> Array:
 				out.append(s)
 	return out
 
-## Can you find your way into this site? Only hidden caves say no, until a
-## ping sweeps their planet or a contract sends you there.
+## Can you find your way into this site? Hidden caves say no, until a ping
+## sweeps their planet or a contract sends you there, and a boss's home until
+## you have found it (haunts.gd).
 func cave_known(s: Dictionary) -> bool:
+	if s.has("home"):
+		return g.haunts.known(s)
 	if str(s.get("kind", "")) != "cave" or not s.get("wild", false):
 		return true
 	var key := str(s.get("key", ""))
@@ -290,7 +294,7 @@ func ping() -> int:
 		st().ratings[str(wi)] = rating(wi)
 		st().data = float(st().data) + RATING_VALUE * rating(wi) * g.pay.found_mult()
 		g.notify("Colony rating for %s: %d of 5" % [str(g.db.planets[wi].name), rating(wi)], Color("#8fe07a"))
-	var cv := sweep_caves(wi)
+	var cv := sweep_caves(wi) + int(g.haunts.swept(wi, me, reach))
 	# 7.2: a ping past the belt can find a hidden passage; one in range finds hidden places
 	if g.get("finds") != null:
 		g.finds.on_ping(wi, me)
@@ -323,8 +327,9 @@ func resolve(s: Dictionary):
 	var msg := "%s scanned" % str(s.get("name", d.name))
 	match str(s.kind):
 		"relic":
-			g.earn(600.0)
-			msg += ": +600 CR"
+			var cr: float = 600.0 * g.pay.found_mult()
+			g.earn(cr)
+			msg += ": +₢%s" % g.fmt(cr)
 			if rng.randf() < 0.35 and g.get("salvage") != null:
 				g.salvage.grant_bp()
 		"field":
@@ -361,7 +366,7 @@ func sell_data(mult := 1.0) -> float:
 	st().data = 0.0
 	st().sold = float(st().sold) + v
 	g.earn(v)
-	g.notify("Exploration data sold: +%s CR" % g.fmt(v), Color("#ffd27a"))
+	g.notify("Exploration data sold: +₢%s" % g.fmt(v), Color("#ffd27a"))
 	return v
 
 func step(dt: float, docked: bool):
@@ -384,7 +389,7 @@ func draw(dr, wi: int):
 		if not g.strikes.on():           # else a 3D pulse
 			dr.ci.draw_arc(ping_at, r, 0, TAU, 96, Color(0.5, 0.85, 1.0, ping_fx * 0.7), lw * 3.0)
 			dr.ci.draw_arc(ping_at, r * 0.92, 0, TAU, 96, Color(0.5, 0.85, 1.0, ping_fx * 0.25), lw * 1.5)
-		dr.ci.draw_arc(ping_at, ping_range(), 0, TAU, 96, Color(0.5, 0.85, 1.0, ping_fx * 0.2), lw)
+		g.jrings.ring(ping_at, ping_range(), Color(0.5, 0.85, 1.0, ping_fx * 0.2))
 	for s in signals(wi):
 		var id := str(s.id)
 		if not found(id) or done(id):
@@ -394,13 +399,10 @@ func draw(dr, wi: int):
 		if not dr.visible(at, 60.0 + dbt):
 			continue
 		if dbt > 0.0:
-			# a faint contact: a ring of doubt, kind unknown
+			# a faint contact: somewhere inside these lights, kind unknown
 			var fc := Color(0.6, 0.8, 1.0, 0.55)
-			var seg := 24
-			for k in range(seg):
-				if k % 2 == 0:
-					dr.ci.draw_arc(at, dbt, TAU * k / seg, TAU * (k + 1) / seg, 4, fc, lw)
-			dr.ci.draw_circle(at, 3.0 / maxf(0.3, g.zoom), fc)
+			g.jrings.ring(at, dbt, Color(fc, 0.3))
+			g.jrings.pulse(at, dbt, fmod(float(g.time) * 0.35, 1.0), fc)
 			dr.label(at + Vector2(0, -dbt - 12), "FAINT CONTACT  //  PING CLOSER", fc, 8)
 			continue
 		var col: Color = SIGNALS[s.kind].col
@@ -408,24 +410,36 @@ func draw(dr, wi: int):
 			# the hulk itself is drawn and scraped by salvage.gd
 			dr.label(s.p + Vector2(0, -60), "DEEP-SPACE DERELICT", col, 8)
 			continue
-		var pulse: float = 10.0 + 4.0 * sin(g.time * 3.0)
-		if str(s.kind) == "anomaly":
-			for k in range(3):
-				var a0: float = g.time * (1.2 + 0.4 * k) + float(k) * 2.1
-				dr.ci.draw_arc(s.p, 18.0 + 10.0 * k, a0, a0 + PI * 1.2, 16, Color(col, 0.8 - 0.2 * k), lw)
-		dr.ci.draw_arc(s.p, pulse, 0, TAU, 16, col, lw)
-		dr.ci.draw_arc(s.p, pulse * 2.2, 0, TAU, 24, Color(col, 0.35), lw)
+		g.jrings.pulse(s.p, 60.0 / maxf(0.4, g.zoom), fmod(float(g.time) * 0.5, 1.0), col)
 		if g.zoom > 0.3 or (g.S.player as Vector2).distance_to(s.p) < 800.0:
-			dr.label(s.p + Vector2(0, -34), "%s  //  FLY THROUGH TO SCAN" % str(s.get("name", SIGNALS[s.kind].name)).to_upper(), col, 8)
+			dr.label(s.p + Vector2(0, -58), "%s  //  FLY THROUGH TO SCAN" % str(s.get("name", SIGNALS[s.kind].name)).to_upper(), col, 8)
+
+## What sends each signal, [model, scale]; an anomaly is a knot of light.
+const SENDERS := {"relic": ["vx_sf_relic_spire", 1.0], "field": ["vx_sf_vein", 1.0], "colony": ["vx_sf_buoy", 1.5], "probe": ["vx_junk_sat_probe", 1.0]}
+
+func draw_voxel(v, wi: int):
+	var t := float(g.time)
+	for s in signals(wi):
+		if not locked(str(s.id)) or done(str(s.id)) or not g.drawer.visible(s.p, 90.0):
+			continue
+		var col: Color = SIGNALS[s.kind].col
+		if SENDERS.has(str(s.kind)):
+			var m: Array = SENDERS[str(s.kind)]
+			v.put(m[0], s.p, t * 0.12 + float(s.p.x), m[1], Color(0, 0, 0, 1), 2.0 * sin(t * 0.8))
+			v.add_light(s.p, 34.0, 110.0, col, 0.7 + 0.5 * sin(t * 3.0))
+		elif str(s.kind) == "anomaly":
+			Energy.loop(v, "vortex", s.p, 6.0, -t * 0.7, 0.42, t, v.energy(col))
+			Energy.orb(v, s.p, 10.0 + 1.5 * sin(t * 3.0), v.energy(col), t, 14.0)
+			v.add_light(s.p, 20.0, 150.0, col, 1.3)
 
 func hud_text() -> String:
 	return ("DATA %s" % g.fmt(data_value())) if data_value() > 0.0 else ""
 
 func career_lines() -> Array:
 	var s := st()
-	var out: Array = ["Exploration", "Systems charted %d  //  signals scanned %d  //  caves found %d  //  data sold %s CR" % [s.charted.size(), s.done.size(), s.caves.size(), g.fmt(float(s.sold))]]
+	var out: Array = ["Exploration", "Systems charted %d  //  signals scanned %d  //  caves found %d  //  data sold ₢%s" % [s.charted.size(), s.done.size(), s.caves.size(), g.fmt(float(s.sold))]]
 	if data_value() > 0.0:
-		out.append("Scanner memory: %s CR of data (sells when you dock)" % g.fmt(data_value()))
+		out.append("Scanner memory: ₢%s of data (sells when you dock)" % g.fmt(data_value()))
 	var bl: String = g.brokers.career_line() if g.get("brokers") != null else ""
 	if bl != "":
 		out.append(bl)

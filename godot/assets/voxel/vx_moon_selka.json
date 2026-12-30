@@ -1,12 +1,13 @@
 {
  "name": "vx_moon_selka",
  "voxel": 1.5,
- "w": 160,
- "h": 160,
+ "w": 316,
+ "h": 316,
  "pad": 1,
- "depth": 44,
+ "depth": 88,
  "anchors": {},
  "parts": {},
  "radius": 117.0,
- "kind": "moon"
+ "kind": "moon",
+ "fine": 0.5
 }

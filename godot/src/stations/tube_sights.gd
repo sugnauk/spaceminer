@@ -42,7 +42,7 @@ func _neon():
 	var every := 9.0 * T
 	for i in range(int(room.loop / every)):
 		var s := i * every + 60.0
-		if range(room.AREAS.size()).any(func(k): return absf(wrapf(s - room.stop_at(k), -room.loop * 0.5, room.loop * 0.5)) < 320.0):
+		if range(room.areas.size()).any(func(k): return absf(wrapf(s - room.stop_at(k), -room.loop * 0.5, room.loop * 0.5)) < 320.0):
 			continue
 		for side in [-1.0, 1.0]:
 			var q: Array = room.along(s + side * 50.0, side * 90.0)
@@ -65,6 +65,13 @@ func _berths(r: Rect2, _n: int):
 func _dish(r: Rect2, n: int):
 	room.marks.build("dish", r, n, 0.0)
 
+## Old hulls cut up for what is in them.
+func _breakers(r: Rect2, n: int):
+	room.marks.build("breakers", r, n, 0.0)
+
+func _drydock(r: Rect2, n: int):
+	room.marks.build("drydock", r, n, 0.0)
+
 func _garden(r: Rect2, n: int):
 	room.marks.build("garden", r, n, 0.0)
 	for q in [Vector2(0.2, 0.2), Vector2(0.8, 0.45), Vector2(0.3, 0.8)]:
@@ -86,7 +93,7 @@ func _slip(r: Rect2, n: int):
 	for k in [-3.0, -1.0, 1.0, 3.0]:
 		room.add_prop("vx_sm_block", c + Vector2(k * 4.0 * T, 0), room.HALL_SLOT, 0.0, Vector2.ZERO, -M.PIT, c.y - 200.0)
 	for x in [-0.34, 0.0, 0.34]:
-		room.add_prop("vx_sm_scaffold", c + Vector2(pit.size.x * x, -pit.size.y * 0.5 + 18.0), room.HALL_SLOT, 0.0, Vector2.ZERO, -M.PIT)
+		M.staging(room, c + Vector2(pit.size.x * x, -pit.size.y * 0.5 + 18.0), 0.0, -M.PIT)
 		room.lamp(c + Vector2(pit.size.x * x, 0))
 		sparks.append([c + Vector2(pit.size.x * (x + 0.08), pit.size.y * 0.16), 58.0, x * 7.0 + n])
 	M._crane(pit, false, c.x + pit.size.x * (0.2 if n % 2 else -0.22))

@@ -36,15 +36,15 @@ func test_boss_table():
 	var missing: Array = []
 	for k in Bosses.TABLE:
 		var d: Dictionary = Bosses.TABLE[k]
-		if not Suits.is_set(str(d.set)) or not g.personal.WEAPONS.has(str(d.gun)) or g.bosses.homes(k).is_empty():
+		if not Suits.is_set(str(d.set)) or not g.personal.WEAPONS.has(g.bosses.gun_of(k)) or g.bosses.homes(k).is_empty():
 			missing.append(k)
 		for n in ["fall0", "fall1", "down"]:
 			if not FileAccess.file_exists("res://assets/voxel/vx_act_set_%s_%s.json" % [d.set, n]):
 				missing.append("%s %s" % [d.set, n])
-		if not Tactics.GUNS.has(str(d.gun)):
+		if not Tactics.GUNS.has(g.bosses.gun_of(k)):
 			missing.append(str(d.gun))
 	ok(missing.is_empty(), "every boss has a real set, gun, region and a fall %s" % str(missing))
-	ok(Bosses.odds(2) == [0.4, 0.15] and Bosses.odds(5) == [0.5, 0.25], "40% armour and 15% gun, up to 50% and 25% on Elite")
+	ok(Bosses.TABLE.keys().all(func(k): return k in g.once.ORDER), "and each is on the list of those you kill once")
 
 ## Everything personal.gd asks of the voxel layer, the boss's pen answers too:
 ## one missing name and a named boss isn't drawn at all.
@@ -58,6 +58,11 @@ func test_boss_pen():
 	ok(seen.has("put") and seen.has("begin_group"), "the person drawing code was read")
 	for k in seen:
 		ok(pen.has_method(k) or k in ["length"], "a boss's pen can %s" % k)
+	re = RegEx.create_from_string("[^\\w.]v\\.([a-z_]+)[^\\w(]")      # and what it reads
+	for m in re.search_all(src.substr(src.find("\nfunc draw("))):
+		if not seen.has(m.get_string(1)):
+			seen[m.get_string(1)] = true
+			ok(pen.get_property_list().any(func(q): return str(q.name) == m.get_string(1)), "a boss's pen has %s" % m.get_string(1))
 
 func test_boss_contracts():
 	var b = g.bosses
@@ -70,7 +75,7 @@ func test_boss_contracts():
 			m = b.offer(system_of(k))
 			if str(m.get("named", "")) == k:
 				break
-		ok(str(m.get("named", "")) == k and str(m.boss) == str(Bosses.TABLE[k].name) and float(m.reward) > 0.0 and (g.db.system_of(int(m.wi)) == system_of(k) or m.has("warbase")) and not "%" in str(m.desc),
+		ok(str(m.get("named", "")) == k and str(m.boss) == str(Bosses.TABLE[k].name) and float(m.reward) > 0.0 and (g.db.system_of(int(m.wi)) == system_of(k) or m.has("warbase") or g.haunts.HOMES.has(k) and int(m.wi) == g.haunts.planet(k)) and not "%" in str(m.desc),
 			"%s is wanted in their own region (%s)" % [Bosses.TABLE[k].name, str(m.get("site", ""))])
 	ok(range(20).all(func(_i): return b.offer(0).is_empty() or b.here(0).has(str(b.offer(0).named))), "and nowhere else")
 	# on the real board, and taken from it
@@ -83,18 +88,13 @@ func test_boss_contracts():
 	ok(pic != null and str(pic.look.torso) == "oni", "the contract carries their picture")
 	pic.free()
 	ok(b.portrait({"type": "bounty"}, Vector2(200, 200)) == null, "an ordinary bounty has none")
-	# after a win it comes back now and then, never while you're on it
-	b.st().wins = {"ivy": 1}
-	var n := 0
-	for i in range(200):
-		n += 0 if b.offer(si).is_empty() else 1
-	ok(n > 60 and n < 140, "after a win the contract is back about half the time (%d of 200)" % n)
+	# dead is dead: tests_once.gd
 	g.ground.st().active = got[0]
 	ok(range(40).all(func(_i): return b.offer(si).is_empty()), "not while you're on it")
 	g.ground.st().active = {}
 	var pay0: float = b.make("ivy", si).reward
 	own_all("ivy")
-	ok(b.all_won("ivy") and float(b.make("ivy", si).reward) > pay0 * 1.6, "with all of it yours, the job pays far more instead")
+	ok(b.all_won("ivy") and float(b.make("ivy", si).reward) > pay0 * 1.6, "with all of it yours already, the job pays far more instead")
 
 func own_all(key: String):
 	for sl in Suits.SLOTS:
@@ -104,31 +104,19 @@ func own_all(key: String):
 func test_boss_drops():
 	var b = g.bosses
 	open_all()
-	var si := system_of("king")
 	var e := {"named": "king"}
-	var tally := {"suit": 0, "gun": 0, "none": 0}
-	for i in range(1200):
-		var its: Array = b.spoils(e, {"tier": 5})
-		tally.none += 1 if its.is_empty() else 0
-		for it in its:
-			tally[str(it.k).split(":")[0]] += 1
-	ok(absi(int(tally.suit) - 600) < 70 and absi(int(tally.gun) - 300) < 60 and int(tally.none) > 350, "drops are luck: %s of 1200 wins" % str(tally))
-	# one roll a contract, whatever you do
 	var m := {"tier": 5}
-	var w0: int = b.wins("king")
 	var first: Array = b.spoils(e, m)
-	ok(range(20).all(func(_i): return b.spoils(e, m) == first) and b.wins("king") == w0 + 1, "a second trip can't roll again")
+	ok(first.size() == 4 and ["helmet", "torso", "legs"].all(func(sl): return first.any(func(it): return str(it.k) == "suit:%s:dread" % sl)) and first.any(func(it): return str(it.k).begins_with("gun:energy")), "the whole set and the gun, every time %s" % str(first))
+	ok(b.spoils(e, m) == first and b.wins("king") == 1, "a second trip finds what you left")
 	# never a piece you have
 	g.personal.grant("helmet", "dread")
 	g.loadout.locker()["suit:legs:dread"] = 1
-	var seen := {}
-	for i in range(200):
-		for it in b.spoils(e, {"tier": 5}):
-			seen[str(it.k)] = true
-	ok(seen.has("suit:torso:dread") and not seen.has("suit:helmet:dread") and not seen.has("suit:legs:dread"), "only pieces you don't have drop %s" % str(seen.keys()))
+	var some: Array = b.spoils(e, {"tier": 5}).map(func(it): return str(it.k))
+	ok(some.has("suit:torso:dread") and not some.has("suit:helmet:dread") and not some.has("suit:legs:dread"), "only what you don't have %s" % str(some))
 	g.loadout.locker().erase("suit:legs:dread")
 	own_all("king")
-	ok(range(60).all(func(_i): return b.spoils(e, {"tier": 5}).is_empty()), "nothing twice")
+	ok(b.spoils(e, {"tier": 5}).is_empty(), "nothing twice")
 	ok(b.spoils({}, {"tier": 5}).is_empty(), "nobody else drops any of it")
 
 ## Each boss on their own ground, fought in armour with their own gun.
@@ -141,7 +129,8 @@ func test_boss_sites():
 		g.ground.st().active = m
 		ok(g.ground.board(), "%s: board %s" % [d.name, m.site])
 		var room = g.scenes.mode_node
-		ok(str(room.theme()) == str(d.theme), "%s: a %s" % [d.name, d.theme])
+		var kind := str(g.haunts.HOMES.get(k, d).theme)      # their home, if they have one
+		ok(str(room.theme()) == kind, "%s: a %s" % [d.name, kind])
 		var them: Array = room.enemies.filter(func(x): return x.has("named"))
 		ok(them.size() == 1 and them[0].boss and str(them[0].name) == str(d.name) and str(room.feel.foe_gun(them[0])) == str(d.gun), "%s: one of them, with the gun" % d.name)
 		var e: Dictionary = them[0]
@@ -179,7 +168,7 @@ func test_boss_landing():
 			m = g.bosses.make(k, si)
 			if not m.is_empty():
 				break
-		ok(m.has("site_key") and bool(m.night) and str(g.sites.site(str(m.site_key)).kind) in d.kinds, "%s camps on a planet, by night" % d.name)
+		ok(m.has("site_key") and bool(m.night) != g.haunts.HOMES.has(k) and str(g.sites.site(str(m.site_key)).kind) in d.kinds, "%s camps on a planet, by night unless they live there" % d.name)
 		g.S.current = int(m.wi)
 		g.ground.st().active = m
 		ok(g.sites.enter(str(m.site_key)), "land there")
@@ -286,7 +275,7 @@ func test_not_for_sale():
 func test_collection():
 	var AW = load("res://src/stations/armoury_wall.gd")
 	var hm = g.home
-	var named: Array = Bosses.TABLE.values().map(func(b): return str(b.gun))
+	var named: Array = Bosses.TABLE.values().map(func(b): return str(b.gun)).filter(func(b): return b != "")
 	var bad: Array = []
 	for walls in range(1, 5):
 		for n in range(walls * 4 + 1):

@@ -14,7 +14,8 @@ extends RefCounted
 ## Neither crew minds you to begin with. Stay in their sight for NOTICE_T, or
 ## shoot one, and that crew is hostile. Talk to its captain first and you can
 ## side with them for CUT of your pay: the other crew is hostile from then on.
-## Or keep out of sight and take on whoever wins.
+## Or keep out of sight and take on whoever wins. The people in their camps who
+## don't shoot are fallen_life.gd's.
 ##
 ## m.sv is what the client wants:
 ##   "recorder"   the flight recorder, out of the back half
@@ -62,6 +63,7 @@ var chief := {}
 var mad := {"pirates": false, "clan": false}
 var side := ""                   # whose side you took
 var noticed := {"pirates": 0.0, "clan": 0.0}
+var ease := {"pirates": 1.0, "clan": 1.0}      # how fast they do, once their cook has spoken for you
 var works: Array = []
 var air := AIR
 var shut: Array = [false, false, false]
@@ -119,6 +121,8 @@ func _crews(tier: int):
 				post = camp + Vector2(0, 22)
 			elif i == 1 and tier >= 2:
 				post = camp + Vector2(70, 50)
+			elif i == n - 1 and east and not s.map.get("yards", []).is_empty():
+				post = s.map.yards[0]["in"][0]      # minding what they have carried off
 			else:
 				# either side of the bulkhead, where they can see each other through it
 				var x: float = a.end.x - 60.0 - 70.0 * ((i - 1) / 2) if east else a.position.x + 190.0 + 60.0 * ((i - 1) / 2)
@@ -157,6 +161,8 @@ func anger(k: String, why := ""):
 		side = ""
 	for e in crew[k]:
 		e.turned = false
+	if s.life != null:
+		s.life.roused(k)
 	if standing(k) == 0:
 		return
 	g.audio.play("alert", Vector2.ZERO)
@@ -178,14 +184,14 @@ func _notice(dt: float):
 			continue
 		var seen := false
 		for e in crew[k]:
-			if not e.dead and e.p.distance_to(me) < NOTICE_R * hidden() and s.los(e.p, me):
+			if not e.dead and e.p.distance_to(me) < NOTICE_R * hidden() and s.los(e.p, me) and (s.life == null or s.life.looks(e, me)):
 				seen = true
 				break
 		if seen and _by_chief(k):
 			seen = false                 # they hear you out
-		elif seen and noticed[k] < NOTICE_T * 0.4 and noticed[k] + dt >= NOTICE_T * 0.4:
+		elif seen and noticed[k] < NOTICE_T * 0.4 and noticed[k] + dt * float(ease[k]) >= NOTICE_T * 0.4:
 			g.notify("%s have seen you. Get out of sight, or go and talk to %s" % [CREW_NAME[k], str(chief[k].name)] if not chief[k].dead else "%s have seen you" % CREW_NAME[k], h.WARN)
-		noticed[k] = clampf(float(noticed[k]) + (dt if seen else -dt * 0.6), 0.0, NOTICE_T)
+		noticed[k] = clampf(float(noticed[k]) + (dt * float(ease[k]) if seen else -dt * 0.6), 0.0, NOTICE_T)
 		if float(noticed[k]) >= NOTICE_T:
 			anger(k)
 

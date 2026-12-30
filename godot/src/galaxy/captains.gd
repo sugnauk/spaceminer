@@ -21,7 +21,8 @@ extends RefCounted
 ##
 ## Any of them will join your crew for a price (ui/captain_ui.gd), unless they
 ## hate you. A crew member with the key "captain" is that captain, and off the
-## timetable for as long as they are yours (hired()).
+## timetable for as long as they are yours (hired()). One who likes you also
+## flies as your wingman (merc.gd join_wing()).
 ##
 ## Store: {met: {number: rec}, pods: [pod], saved, sold}. A rec is {feel, met,
 ## deeds: [[key, play time]], gen, out (back from this play time), ships (lost),
@@ -113,14 +114,15 @@ const TRADE := {
 ## way round, and what they say about it. An event comes before all of it.
 const DAY := ["eat", "shop", "watch"]
 const DOING := {"eat": "Having something to eat", "shop": "Looking round the shops", "watch": "Watching the station go by",
-	"song": "Here for Song Night", "bloom": "Here for The Bloom", "cup": "Here for the Broadside cup"}
+	"song": "Here for Song Night", "bloom": "Here for The Bloom", "cup": "Here for the Broadside cup", "play": "At the tables"}
 const SAY_DAY := {
 	"eat": ["Two days of ration bars. You have no idea how good this is.", "I plan my whole route round where the food is.", "Always eat before you fly. Then you only have to worry about the flying."],
-	"shop": ["I said I'd only look.", "Everything's cheaper two jumps from here. It always is.", "I need one coupling. I've been here an hour."],
+	"shop": ["I said I'd only look.", "Everything's cheaper two jumps from here. It always is.", "I need one coupling. I've been here an hour.", "Saving up. The Perihelion had the last of it."],
 	"watch": ["I like to watch a place go about its day. Then I go.", "You hear more news standing here than on any channel."],
 	"song": ["I came all this way for Song Night. I can't sing. I sing anyway.", "Turned down a good load to be here. Listen to that. Worth it."],
 	"bloom": ["They let me water it. Me! I've killed every plant I ever owned.", "I flew in just to see it open. I'll be late everywhere this week."],
 	"cup": ["I've got money on the quiet one at the end.", "I play a bit myself. Not like that, though."],
+	"play": ["I only came in for a drink. That was this morning.", "I'm up. I think I'm up. Don't ask me to count it.", "One more hand and I go. I have a hold full of fruit out there."],
 }
 const EVENT_GO := 4              # one captain in this many goes to an event within NEAR_HOPS of home
 const EVENT_STAY := 0.4          # for this much of the time it is on
@@ -181,7 +183,7 @@ func now() -> float:
 
 ## Lost their ship, or being held: not on the timetable.
 func out(i: int) -> bool:
-	return float(_peek(i, "out", 0.0)) > now() or not pod_of(i).is_empty() or hired(i)
+	return float(_peek(i, "out", 0.0)) > now() or not pod_of(i).is_empty() or hired(i) or g.merc.in_wing(i)
 
 ## They are one of your crew.
 func hired(i: int) -> bool:
@@ -362,6 +364,9 @@ func _goes(i: int, e: Dictionary) -> bool:
 
 ## The part of their leg an event changes, {} when they aren't at one at `t`.
 func _event_for(i: int, t: float) -> Dictionary:
+	if g.casino.space.wi() >= 0 and g.casino.night.invited(t).has(i):      # all day at the casino, which is off that station
+		var c: Dictionary = g.casino.night.event(t)
+		return {"k": "dock", "wi": int(c.wi), "t": t - float(c.t0), "dur": float(c.t1) - float(c.t0), "event": c.kind}
 	for e in events():
 		var all := float(e.t1) - float(e.t0)
 		var from := float(e.t0) + all * (1.0 - EVENT_STAY) * posmod(hash([e.kind, i]), 100) / 100.0
@@ -394,7 +399,7 @@ func round_of(wi: int) -> Array:
 func docked_at(wi: int) -> Array:
 	var l: Array = round_of(wi).filter(func(i):
 		var a := at(i)
-		return str(a.k) == "dock" and int(a.wi) == wi and about(i, a))
+		return str(a.k) == "dock" and int(a.wi) == wi and str(a.get("event", "")) != "play" and about(i, a))
 	l.sort_custom(func(a, b): return feel(a) > feel(b) or (feel(a) == feel(b) and a < b))
 	return l
 
@@ -403,6 +408,8 @@ func whereabouts(i: int) -> String:
 		return "Aboard your ship" if bool(pod_of(i).aboard) else "Adrift in an escape pod"
 	if hired(i):
 		return "In your crew"
+	if g.merc.in_wing(i):
+		return "Flying with you"
 	if out(i):
 		return "Looking for another ship" if last(i) != "sold" else "Not seen since"
 	if feel(i) < FRIEND:
@@ -411,7 +418,7 @@ func whereabouts(i: int) -> String:
 	var a := at(i)
 	match str(a.k):
 		"dock":
-			return "%s, at %s for %d min more" % [DOING[doing(i)], g.traffic.station_label(int(a.wi)), ceili((float(a.dur) - float(a.t)) / 60.0)]
+			return "%s, at %s for %d min more" % [DOING[doing(i)], g.traffic.station_label(int(a.wi)) if doing(i) != "play" else g.casino.space.NAME, ceili((float(a.dur) - float(a.t)) / 60.0)]
 		"work":
 			return "Out at the belt off %s" % str(g.db.planets[int(a.wi)].name)
 		"in":
@@ -680,6 +687,7 @@ func robbed(i: int):
 ## combat.gd destroy(): their ship is gone. They get out, nearly always.
 func shot_down(wi: int, s: Dictionary):
 	var i := int(s.captain)
+	g.merc.wing_lost(i)
 	if not pod_of(i).is_empty():
 		return
 	var r := rec(i)
@@ -761,7 +769,7 @@ func set_down(i: int):
 	deed(i, "rescued")
 	st().saved = int(st().saved) + 1
 	g.earn(thanks())
-	g.notify("%s is safe: +%s CR, and they won't forget it" % [str(who(i).name), g.fmt(thanks())], GOOD)
+	g.notify("%s is safe: +₢%s, and they won't forget it" % [str(who(i).name), g.fmt(thanks())], GOOD)
 
 func sell(i: int):
 	var p := pod_of(i)
@@ -773,7 +781,7 @@ func sell(i: int):
 	st().sold = int(st().sold) + 1
 	g.earn(price())
 	g.factions.change("concord", -4.0, "sold somebody at the outlaw port")
-	g.notify("You sold %s: +%s CR" % [str(who(i).name), g.fmt(price())], BAD)
+	g.notify("You sold %s: +₢%s" % [str(who(i).name), g.fmt(price())], BAD)
 
 ## Marks on the map and in flight (ui/mission_marks.gd).
 func marks() -> Array:
@@ -785,7 +793,7 @@ func draw(dr, wi: int):
 		if bool(p.aboard) or int(p.wi) != wi or not dr.visible(p.p, 60):
 			continue
 		var pulse := 0.5 + 0.5 * sin(g.time * 4.0)
-		dr.ci.draw_arc(p.p, g.roles.PICKUP_R, 0, TAU, 32, Color(COL, 0.15 + 0.25 * pulse), 1.5 / maxf(0.25, g.zoom))
+		g.jrings.ring(p.p, g.roles.PICKUP_R, Color(COL, 0.15 + 0.25 * pulse))
 
 # ------------------------------------------------------------- distress calls
 

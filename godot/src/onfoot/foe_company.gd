@@ -300,7 +300,7 @@ func _move(e: Dictionary, tg: Dictionary, d: Vector2, sp: float, dt: float):
 				s.shake = maxf(float(s.shake), 0.4)
 				if not told:
 					told = true
-					s.g.notify("A hound has you: roll or strike to throw it off", Color("#ffb45a"))
+					s.g.notify("A hound has you: slide or strike to throw it off", Color("#ffb45a"))
 			else:
 				s.brood._strike(e, tg, 1.6, 26.0, 1.5)
 		"pin":

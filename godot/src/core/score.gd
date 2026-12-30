@@ -59,22 +59,25 @@ const STORY := {
 	"kell": ["kell_hammer", "kell_pour", "kell_names"],           # her three phases
 	"helm": ["helm"],
 	"shares": ["shares"],
+	"house": ["house_0", "house_1"],                              # the casino's band; stage 1: you won big (casino_deck.gd)
 }
-const ADD := ["lanes", "heart", "sketh", "lanes_light", "vault", "holt", "lanes_hands", "dock", "kell"]      # stage n plays parts 0 to n together; the others change from one to the next
-const STAGED := ["lanes", "eve", "crown", "heart", "sketh", "held", "home", "trap", "breakaway", "homecoming", "lanes_light", "accord", "vault", "holt", "file", "beacon", "lanes_hands", "round", "thunder", "dock", "kell", "helm", "shares"]
+const ADD := ["lanes", "heart", "sketh", "lanes_light", "vault", "holt", "lanes_hands", "dock", "kell", "house"]      # stage n plays parts 0 to n together; the others change from one to the next
+const STAGED := ["lanes", "eve", "crown", "heart", "sketh", "held", "home", "trap", "breakaway", "homecoming", "lanes_light", "accord", "vault", "holt", "file", "beacon", "lanes_hands", "round", "thunder", "dock", "kell", "helm", "shares", "house"]
 const ONCE := ["home", "trap", "breakaway", "homecoming", "beacon", "shares"]     # played through once, then silence
 const NO_REST := ["brood", "escape", "choice", "hunters"]
 ## Three locked loops each, like THEMES.
 const MISSIONS := ["followed", "runner", "rooflines", "cold", "pressure", "line", "game"]
 ## The bosses' tune: the same three loops, with one more on their own instrument (bosses.gd TABLE).
-const BOSSES := ["ivy", "dax", "tinman", "vesna", "king", "keeper", "malo", "vale", "marshal", "greenwing", "thorn", "warden"]
+const BOSSES := ["ivy", "dax", "tinman", "vesna", "king", "keeper", "malo", "vale", "marshal", "greenwing", "thorn", "warden", "doukas"]
+## A bed from audio.gd that also plays as a record: its file, and how loud.
+const BEDS := {"lounge": ["res://assets/music/theme_station.ogg", -3.5]}
 ## A calm loop for each family of biomes (biomes.gd LANDS).
 const LANDS := {
-	"green": ["meadow", "woodland", "savanna", "marsh", "beach", "jungle", "oasis"], "desert": ["desert", "badlands", "ironwood"],
+	"green": ["meadow", "woodland", "savanna", "marsh", "beach", "jungle", "oasis"], "desert": ["desert", "badlands", "ironwood", "crags"],
 	"fire": ["ashland", "emberwood", "fungal", "mire"], "ice": ["snowfield", "taiga", "tundra"], "glass": ["crystal", "glowwild"], "airless": ["barrens", "hollows"]}
 ## Whose job plays what: by contract type first, then by the kind of place
 ## (site_layout.gd themes, wilds.gd kinds). A safe chamber has no music.
-const JOB_MUSIC := {"tail": "followed", "witness": "followed", "chase": "runner", "rooftop": "rooflines", "afterhours": "rooflines", "defend": "line", "raid_defend": "line", "settle": "line", "convoy": "line", "ride": "line", "assault": "line", "fallen": "line", "hunt": "game", "beam": ""}
+const JOB_MUSIC := {"tail": "followed", "witness": "followed", "chase": "runner", "rooftop": "rooflines", "afterhours": "rooflines", "defend": "line", "raid_defend": "line", "settle": "line", "convoy": "line", "ride": "line", "assault": "line", "fallen": "line", "icebreak": "line", "hunt": "game", "beam": ""}
 const SITE_MUSIC := {"derelict": "cold", "cave": "cold", "prison": "cold", "hulk": "cold", "refinery": "pressure", "nest": "cold", "facility": "pressure", "bunker": "pressure", "outpost": "line"}
 const OVER := ["you", "escape", "hunters", "runner", "line", "game"]     # these take over a fight that is already playing
 const LAST_LEGS := 0.35        # a boss's health when their music goes to full force
@@ -123,6 +126,7 @@ var stage_n := 0.0             # which of its parts, gliding to stage_to
 var stage_to := 0
 var stage_at := 0.0            # where in it to start
 var stage_in: Array = []       # the game, place and rooms it belongs to
+var disc := {}                 # what your record player or a bar's jukebox plays (discs.gd DISCS), or {}
 var duck := 1.0                # the themes stand back for a sting
 
 func _init(audio):
@@ -130,9 +134,13 @@ func _init(audio):
 	g = audio.g
 	for k in THEMES + STORY.keys() + MISSIONS + BOSSES.map(func(b): return "named_" + b) + LANDS.keys().map(func(l): return "land_" + l) + CityForm.FORMS.keys().map(func(c): return "city_" + c):
 		mix[k] = 0.0
+	for k in BEDS:
+		mix[k] = 0.0
 
 ## The files of a piece's parts.
 static func files_of(k: String) -> Array:
+	if BEDS.has(k):
+		return []                 # not one of the score's: always in the game
 	if STORY.has(k):
 		return STORY[k]
 	if k.begins_with("named_"):
@@ -194,6 +202,11 @@ func theme_player(k: String) -> AudioStreamPlayer:
 		var s := AudioStreamSynchronized.new()
 		var names := files_of(k)
 		s.stream_count = names.size()
+		if BEDS.has(k):
+			s.stream_count = 1
+			var bed = load(BEDS[k][0])
+			bed.loop = true
+			s.set_sync_stream(0, bed)
 		for i in range(names.size()):
 			var o = files.stream(names[i])
 			o.loop = not k in ONCE
@@ -217,6 +230,7 @@ func reset():
 	call_t = 0.0
 	duck = 1.0
 	on_stage = ""
+	disc = {}
 	for k in mix:
 		mix[k] = 0.0
 	for k in players:
@@ -439,6 +453,9 @@ func place_theme() -> String:
 	if ex.inside():
 		if ex.node == null:
 			return home
+		var chosen: Dictionary = g.discs.on_air()
+		if not chosen.is_empty():
+			return str(chosen.piece)      # your record player, or a bar's jukebox
 		var o: Dictionary = ex.node.opts if "opts" in ex.node else {}
 		if str(o.get("mother", "")) != "":
 			return faction_theme(g.reputation.aboard())
@@ -573,6 +590,13 @@ func step(dt: float):
 	if heat > 0.0:
 		rest = 0.0
 		played = 0.0
+	elif theme != "" and theme == str(disc.get("piece", "")):
+		rest = 0.0                # a record plays on, and is told when it is over
+		if here(theme):
+			played += dt
+			if played >= length(theme) - FADE:
+				played = 0.0
+				g.discs.ended()
 	elif theme != "" and rest <= 0.0 and not theme in NO_REST and not theme in MISSIONS and here(theme):
 		played += dt
 		if played >= length(theme) * PLAYS - FADE:
@@ -598,6 +622,7 @@ func look(r: Dictionary, place: String):
 			foe = str(r.foe)
 		if want >= 2.0:
 			hold = HOLD
+	disc = g.discs.on_air()
 	if place != home:
 		home = place
 		rest = 0.0                # somewhere new: its music starts at once
@@ -624,10 +649,13 @@ func _sound(k: String):
 		# the escape ends when the charges do, however late you hear it
 		var room = g.scenes.get("mode_node") if k == "escape" else null
 		p.play(clampf(length(k) - float(room.fuse), 0.0, length(k) - 1.0) if room != null and "fuse" in room and float(room.fuse) >= 0.0 else 0.0)
-	p.volume_db = DB + au.lin(sin(m * PI * 0.5) * duck)
-	if k in STAGED and k != on_stage:
+	p.volume_db = (float(BEDS[k][1]) if BEDS.has(k) else DB) + au.lin(sin(m * PI * 0.5) * duck)
+	var spun := k == str(disc.get("piece", "")) and k != on_stage
+	if k in STAGED and k != on_stage and not spun:
 		return                    # on its way out, as it was
 	var v := layers(k, stage_n, p.stream.stream_count) if k == on_stage else parts(heat)
+	if spun:
+		v = layers(k, float(disc.loud), p.stream.stream_count) if STORY.has(k) else parts(float(disc.loud))
 	for i in range(p.stream.stream_count):
 		p.stream.set_sync_stream_volume(i, maxf(OFF, au.lin(float(v[i]) if p.stream.stream_count > 1 and i < v.size() else 1.0)))
 

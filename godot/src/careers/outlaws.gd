@@ -249,7 +249,7 @@ func take_warrant(id: int) -> bool:
 		g.mlog.note("outlaw", "taken")
 	if g.get("marks") != null:
 		g.marks.track("outlaw:%d" % id)
-	g.notify("Warrant taken: %s, %s CR" % [title(o), g.fmt(float(o.bounty))], Color("#8fe07a"))
+	g.notify("Warrant taken: %s, ₢%s" % [title(o), g.fmt(float(o.bounty))], Color("#8fe07a"))
 	return true
 
 func drop_warrant(id: int):
@@ -276,7 +276,7 @@ func buy_tip(id: int, hideout := false) -> bool:
 		return false
 	var cost := hide_tip_cost(o) if hideout else tip_cost(o)
 	if float(g.S.credits) < cost:
-		g.notify("Need %s CR for that tip" % g.fmt(cost), Color("#ff8a4a"))
+		g.notify("Need ₢%s for that tip" % g.fmt(cost), Color("#ff8a4a"))
 		return false
 	g.S.credits = float(g.S.credits) - cost
 	st().tips = int(st().tips) + 1
@@ -427,7 +427,7 @@ func taken(o: Dictionary, alive: bool):
 		g.bus.emit_event("contract", {"id": "outlaw:%d" % int(o.id), "kind": "outlaw", "state": "done", "grade": int(o.tier)})
 		if g.get("mlog") != null:
 			g.mlog.note("outlaw", "done")
-	g.notify("%s %s: +%s CR%s" % [title(o), "captured" if alive else "destroyed", g.fmt(pay), "" if o.hunted else " (no warrant: half the bounty)"], Color("#8fe07a"))
+	g.notify("%s %s: +₢%s%s" % [title(o), "captured" if alive else "destroyed", g.fmt(pay), "" if o.hunted else " (no warrant: half the bounty)"], Color("#8fe07a"))
 	if g.get("people") != null:
 		g.people.on_outlaw_taken(o)
 	g.legacy.on_outlaw(title(o), int(g.S.current))
@@ -481,7 +481,7 @@ func _on_destroyed(info: Dictionary):
 		g.earn(pay)
 		st().earned = float(st().earned) + pay
 		st().wingmen = int(st().wingmen) + 1
-		g.notify("Wingman %s down: +%s CR" % [nm if nm != "" else "", g.fmt(pay)], Color("#8fe07a"))
+		g.notify("Wingman %s down: +₢%s" % [nm if nm != "" else "", g.fmt(pay)], Color("#8fe07a"))
 		if not o.get("hide_known", false):
 			o.hide_known = true
 			g.notify("%s's nav log gives up %s's hideout: %s" % [nm if nm != "" else "The wingman", title(o), planet_name(int(o.hide))], Color("#ffd27a"))
@@ -565,7 +565,7 @@ func step(dt: float):
 			var o := make()
 			if not o.is_empty():
 				s.list.append(o)
-				g.notify("New on the wanted list: %s, %s CR" % [title(o), g.fmt(float(o.bounty))], Color("#ffd27a"))
+				g.notify("New on the wanted list: %s, ₢%s" % [title(o), g.fmt(float(o.bounty))], Color("#ffd27a"))
 
 # ---------------------------------------------------------------------- UI
 
@@ -589,7 +589,7 @@ func entries(app) -> Array:
 	for o in roster():
 		var oo: Dictionary = o
 		var id := int(oo.id)
-		var e: Dictionary = app._e("outlaw:%d" % id, "combat", "Wanted: " + title(oo), g.fmt(float(oo.bounty)) + " CR", "Concord warrant · named outlaw", bool(oo.hunted))
+		var e: Dictionary = app._e("outlaw:%d" % id, "combat", "Wanted: " + title(oo), "₢" + g.fmt(float(oo.bounty)), "Concord warrant · named outlaw", bool(oo.hunted))
 		e.tier = int(oo.tier)
 		e.log = "outlaw"
 		e.src = oo
@@ -601,9 +601,9 @@ func entries(app) -> Array:
 			e.route = func(): app._route(iw, oo.p if iw == int(oo.wi) else null)
 			e.abandon = func(): drop_warrant(id)
 			var dock := "" if g.fuel.at_station() else " (dock at a station)"
-			e.extra = [["TIP-OFF  %s CR" % g.fmt(tip_cost(oo)), func(): buy_tip(id), "Buy where they are right now" + dock]]
+			e.extra = [["TIP-OFF  ₢%s" % g.fmt(tip_cost(oo)), func(): buy_tip(id), "Buy where they are right now" + dock]]
 			if not oo.get("hide_known", false):
-				e.extra.append(["HIDEOUT TIP  %s CR" % g.fmt(hide_tip_cost(oo)), func(): buy_tip(id, true), "Buy the location of their hideout" + dock])
+				e.extra.append(["HIDEOUT TIP  ₢%s" % g.fmt(hide_tip_cost(oo)), func(): buy_tip(id, true), "Buy the location of their hideout" + dock])
 			elif int(oo.hide) != iw:
 				var hw := int(oo.hide)
 				e.extra.append(["HIDEOUT", func(): app._route(hw, null), "Route to the hideout"])
@@ -630,7 +630,7 @@ func marks() -> Array:
 
 func career_lines() -> Array:
 	var s := st()
-	var out: Array = ["Wanted list", "Outlaws destroyed %d  //  taken alive %d  //  wingmen downed %d  //  tip-offs bought %d  //  earned %s CR" % [int(s.killed), int(s.caught), int(s.wingmen), int(s.tips), g.fmt(float(s.earned))]]
+	var out: Array = ["Wanted list", "Outlaws destroyed %d  //  taken alive %d  //  wingmen downed %d  //  tip-offs bought %d  //  earned ₢%s" % [int(s.killed), int(s.caught), int(s.wingmen), int(s.tips), g.fmt(float(s.earned))]]
 	for o in hunted():
-		out.append("Warrant: %s, %s CR. %s" % [title(o), g.fmt(float(o.bounty)), intel_text(o)])
+		out.append("Warrant: %s, ₢%s. %s" % [title(o), g.fmt(float(o.bounty)), intel_text(o)])
 	return out

@@ -13,8 +13,6 @@ const SIZE_DMG := {"S": 1.0, "M": 1.7, "L": 2.8, "XL": 4.5}
 const SIZE_RANK := {"S": 0, "M": 1, "L": 2, "XL": 3}
 const TARGET_RANK := {"fighter": 0, "interceptor": 0, "gunship": 1, "corvette": 1, "pdturret": 1, "frigate": 2,
 	"destroyer": 2, "cruiser": 3, "battleship": 3, "carrier": 3, "dreadnought": 3}
-const ROBOT_AIM := 0.8             # rented robot turret pilots hit 80% as well as you
-const CREW_FEE := {"S": 400.0, "M": 800.0, "L": 1600.0, "XL": 3200.0}
 
 var g
 var st: Dictionary = {}          # cached derived statistics
@@ -106,7 +104,7 @@ func compute():
 	dmg *= (1.15 if ext >= 1 else 1.0) * (1.25 if ext >= 3 else 1.0)
 	if E("aux").has("overclock"):
 		dmg *= 1.3
-	s.dmg = dmg * (1.0 + g.fmod("mining_dmg")) * Refit.mult(S, hid, "mining")
+	s.dmg = dmg * Refit.mult(S, hid, "mining")
 	s.kind = str(w.kind)
 	s.range = float(w.range) + Ups.mark(S, hid, "range") * Ups.RANGE
 	if h.has("dig"):
@@ -121,7 +119,7 @@ func compute():
 	s.mounts = int(h.mounts)
 	s.pulse_rate = 0.12
 	var r := E("reactor")
-	s.reactor = float(r.output) * float(h.energy) * (1.0 + g.fmod("reactor"))
+	s.reactor = float(r.output) * float(h.energy)
 	s.capacitor = float(r.capacitor) * float(h.energy) * (1.3 if g.has_plan("capacitors") else 1.0)
 	s.reactor_heat = float(r.get("heat", 0))
 	var c := E("cooling")
@@ -134,7 +132,7 @@ func compute():
 	var t := E("tractor")
 	var lode := float(h.get("tractor", 1.0))
 	s.reach = (float(t.reach) + Ups.mark(S, hid, "tractor") * Ups.REACH) * lode
-	s.rate = float(t.rate) * Ups.mult(S, hid, "tractor") * lode * (1.0 + g.fmod("tractor"))
+	s.rate = float(t.rate) * Ups.mult(S, hid, "tractor") * lode
 	s.streams = int(t.streams) + (2 if lode >= 1.5 else (1 if lode >= 1.2 else 0))
 	s.tractor_energy = float(t.energy)
 	var sc := E("scanner")
@@ -179,17 +177,7 @@ func gun_dps(sizes: Array, cls: String) -> float:
 	for sz in sizes:
 		var miss := maxi(0, int(SIZE_RANK.get(sz, 0)) - tr)
 		t += float(SIZE_DMG.get(sz, 1.0)) * maxf(0.35, 1.0 - 0.25 * miss)
-	return t * GUN_DPS * Ups.mult(g.S, int(g.S.hull_id), "guns") * Refit.mult(g.S, int(g.S.hull_id), "guns") * Refit.mult(g.S, int(g.S.hull_id), "rate")
-
-## Rental for the turrets that none of your companion bots crews.
-func crew_fee() -> float:
-	var t := 0.0
-	var free: Array = g.companions.free_turrets() if g.get("companions") != null else guns(true)
-	if g.get("crew") != null:
-		free = free.slice(g.crew.gunners().size())      # your crew take the first ones
-	for sz in free:
-		t += float(CREW_FEE.get(sz, 400.0))
-	return t
+	return t * GUN_DPS * Ups.mult(g.S, int(g.S.hull_id), "guns") * Refit.mult(g.S, int(g.S.hull_id), "guns") * [1.0, 1.1, 1.1, 1.2][spec("gunnery")] * Refit.mult(g.S, int(g.S.hull_id), "rate")
 
 func mass_now() -> float:
 	return float(st.mass) + g.total(g.S.cargo) * float(st.cargo_mass)
@@ -311,7 +299,7 @@ func fly(dir: Vector2, dt: float):
 	var accel := float(st.thrust) / mass_now()
 	var top := float(st.top)
 	var dry := float(S.fuel) <= 0.0
-	if dry or g.rescue_active():
+	if dry or g.rescue_active() or docking():      # the docking approach flies her, not you
 		dir = Vector2.ZERO
 	step_cruise(dt, v)
 	if cruise_k > 0.0:
@@ -332,6 +320,8 @@ func fly(dir: Vector2, dt: float):
 	var rfx = g.get("rfx")
 	if rfx != null:
 		top *= rfx.speed_mult()     # region effects (region_fx.gd)
+	if g.get("gentle") != null:
+		top *= g.gentle.wake_mult()      # behind a whale (gentle.gd)
 	if g.get("pilot") != null:
 		var em: float = g.pilot.engine_mult()
 		accel *= em
@@ -357,7 +347,7 @@ func fly(dir: Vector2, dt: float):
 	# you are shooting at) while WASD strafes; a tap of the afterburner
 	# throws the ship sideways (dogfight.gd)
 	var df = g.get("dogfight")
-	var fight: bool = df != null and cruise_k <= 0.0 and not dry and (df.in_fight() or g.life.hunting())
+	var fight: bool = df != null and cruise_k <= 0.0 and not dry and (df.in_fight() or g.life.hunting() or g.drifter.takes() or g.gentle.hunting())
 	if fight:
 		var wf = df.want_face()
 		if wf != null:
@@ -365,6 +355,8 @@ func fly(dir: Vector2, dt: float):
 			turn_rate *= 1.35
 		if Input.is_action_just_pressed("boost"):
 			v += df.try_dash(dir, top)
+	if not autopilot and not dry:
+		g.sroll.listen()
 	var diff := wrapf(want_face - facing, -PI, PI)
 	var step := clampf(diff, -turn_rate * dt, turn_rate * dt)
 	facing += step
@@ -408,7 +400,7 @@ func fly(dir: Vector2, dt: float):
 		S.fuel = maxf(0.0, float(S.fuel) - float(st.burn) * used * (3.0 * MANOEUVRE_BURN if boost else lerpf(MANOEUVRE_BURN, 1.5, cruise_k)) * (rfx.fuel_mult() if rfx != null else 1.0) * dt)
 	# flight-control border: an invisible limit around the station that the
 	# player ship cannot cross (vehicles can); it pushes back softly
-	var p: Vector2 = S.player + v * dt
+	var p: Vector2 = S.player + v * dt + g.sroll.slide()
 	var lim := border()
 	var bc := border_centre()
 	if p.distance_to(bc) > lim:
@@ -461,6 +453,7 @@ func bodies(wi: int) -> Array:
 	out.append_array(g.dens.bodies(wi))
 	out.append_array(g.fermata.bodies(wi))
 	out.append_array(g.yards.bodies(wi))
+	out.append_array(g.casino.space.bodies(wi))
 	for b in g.S.worlds[wi].structures:
 		out.append([b.p, 30.0 if g.db.struct_by_key.get(b.key, {}).has("field") else 36.0])
 	return out

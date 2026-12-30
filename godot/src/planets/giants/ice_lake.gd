@@ -51,6 +51,7 @@ func _init(hunt, at: Node):
 	var nz := FastNoiseLite.new()
 	nz.seed = int(sc.contract.get("seed", 1)) % 9973
 	nz.frequency = 0.0042
+	var pic = sc.den_floor if sc.den_floor != null and not sc.den_floor.data.is_empty() else null      # the shape its picture has
 	var c: Vector2 = h.field.position + h.field.size * Vector2(0.5, 0.455)
 	var half: Vector2 = h.field.size * Vector2(0.475, 0.405)
 	for y in range(n):
@@ -59,6 +60,8 @@ func _init(hunt, at: Node):
 			var q := (p - c) / half
 			var r := pow(pow(absf(q.x), 3.0) + pow(absf(q.y), 3.0), 1.0 / 3.0)
 			var k := clampf(0.5 + (1.0 + 0.16 * nz.get_noise_2dv(p) - r) * 4.2, 0.0, 1.0)
+			if pic != null:
+				k = pic.own(p)
 			var i := (y * w + x) * 4
 			data[i] = 255
 			data[i + 1] = 0
@@ -79,6 +82,12 @@ func _init(hunt, at: Node):
 	mat.set_shader_parameter("amb", sc.look.amb_col * 1.6 + Color(0.16, 0.18, 0.22))
 	node.material = mat
 	at.add_child(node)
+	if pic != null:                             # over its picture, and under what grows on the ice
+		at.move_child(node, pic.node.get_index() + 1)
+		mat.set_shader_parameter("plate", pic.pic)
+		mat.set_shader_parameter("plate_map", pic.pic_map)
+		mat.set_shader_parameter("plate_at", Vector4(box.position.x - pic.origin.x, box.position.y - pic.origin.y, pic.size.x, pic.size.y))
+		mat.set_shader_parameter("drawn", true)
 
 func _i(p: Vector2) -> int:
 	var q := (p - box.position) / CELL
@@ -143,6 +152,8 @@ func open(p: Vector2, r: float, bits := true) -> bool:
 			data[i + 1] = maxi(data[i + 1], int(clampf(1.35 - d.length() / (r * 1.35 + 14.0), 0.0, 1.0) * 200.0))
 	open_n += broke
 	dirty = true
+	if broke > 0 and sc.meadow != null:                 # and the frost flowers that stood there
+		sc.meadow.shatter(p, p, r * 0.98, Vector2.ZERO, true)
 	if bits and broke > 12:
 		for _k in range(clampi(int(broke * CELL * CELL / 3400.0), 1, 4)):
 			rafts.append({"p": p + Vector2.from_angle(rng.randf() * TAU) * r * rng.randf_range(0.15, 0.62), "k": rng.randi() % 3, "a": rng.randf() * TAU, "s": rng.randf_range(0.6, 1.0), "b": rng.randf() * TAU})
@@ -225,6 +236,8 @@ func drag(p: Vector2) -> float:
 ## round it, whatever floats there thrown about. k under 0 is a blow on dry ice.
 func wave(p: Vector2, k: float):
 	waves.append({"p": p, "t": 0.0, "k": k})
+	if absf(k) >= 0.5 and sc.meadow != null:
+		sc.meadow.press(p, p, 46.0 * minf(2.2, absf(k)), 0.9)
 	if waves.size() > 12:
 		var weak := 0
 		for i in range(waves.size() - 1):
@@ -335,6 +348,8 @@ func place(vt: float):
 	node.position = box.position - Vector2(0, sc.site_lift(h.field.get_center()) * vt)
 	mat.set_shader_parameter("view_tan", vt)
 	mat.set_shader_parameter("t", fmod(sc.t, 600.0))
+	if sc.den_floor != null:
+		mat.set_shader_parameter("tone", sc.den_floor.tone())
 	var a: PackedVector4Array = []
 	var r := PackedFloat32Array()
 	var off := Vector2(0, DEEP * vt) - box.position

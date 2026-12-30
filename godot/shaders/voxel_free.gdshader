@@ -135,7 +135,7 @@ void fragment() {
 	int book = 0;
 	if (m >= 192 && m < 224) {
 		float cn = (first == 4 ? texelFetch(atlas, ivec2(3, 0), 0).r : texelFetch(atlas, ivec2(0), 0).a) * 255.0;     // 4: a packed atlas (art/packed_tex.gd)
-		if (cn < 32.0) book = int(cn + 0.5) * 2;
+		if (cn < 128.0) book = int(cn + 0.5) * 2;
 	}
 	vec4 row = texelFetch(palette, ivec2(m, book + 1), 0);
 	float emit = row.r * 4.0;

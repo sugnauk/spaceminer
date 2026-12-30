@@ -9,6 +9,7 @@ render_mode unshaded;
 //  * 234..246 (235, a little more where shadows lie over it): liquid in a baked model (a floor channel). The colour is the
 //    model's own; it is only set moving.
 #include "res://shaders/liquid.gdshaderinc"
+#include "res://shaders/pressed.gdshaderinc"
 
 uniform sampler2D mirror : filter_linear, repeat_disable, hint_default_transparent;   // what stands on the banks (liquid.gd)
 uniform vec4 mirror_rect = vec4(0.0, 0.0, 1.0, 1.0);   // the world it covers
@@ -31,7 +32,55 @@ uniform vec4 splash[28];
 uniform vec2 splash_m[28];
 uniform int splash_n = 0;
 
+// an outpost's evening (planets/town_day.gd): the colour of the light on the baked
+// ground, and the pools of its lamps, one texel a tile
+uniform vec3 tone = vec3(1.0);
+uniform float pools_k = 0.0;
+uniform sampler2D pools : filter_linear, repeat_disable, hint_default_black;
+uniform vec2 pools_size = vec2(1.0);         // world units
+
+// low grass laid flat (planets/flora.gd turf): the picture's blue says how high that ground is, 0 = none grows there
+uniform float laid_k = 0.0;                  // 0 = nothing lies flat anywhere
+uniform float laid_tan = 0.8;
+
 varying vec2 wp;
+
+float laid_h(vec2 p) {
+	vec3 q = fract(vec3(p.xyx) * 0.1031);
+	q += dot(q, q.yzx + 33.33);
+	return fract((q.x + q.y) * q.z);
+}
+
+// The colour of low grass that lies flat here: blades side by side along the way it was
+// pushed, each the colour of what grew there, and a little darker.
+vec3 laid_col(sampler2D pic, vec2 uv, vec2 per, vec3 was) {
+	vec2 at = (floor(wp / 0.75) + 0.5) * 0.75;
+	vec4 q = textureLod(pressed, (at - pressed_box.xy) / pressed_box.zw, 0.0);
+	vec2 g = at + vec2(0.0, q.b * laid_tan);
+	if (abs(textureLod(pressed, (g - pressed_box.xy) / pressed_box.zw, 0.0).b - q.b) > 8.0) return was;       // the face of a cliff
+	vec2 clump = floor(g / 3.0);
+	g += 9.0 * (vec2(laid_h(clump), laid_h(clump + 71.0)) - 0.5);          // or the squares show
+	q = textureLod(pressed, (g - pressed_box.xy) / pressed_box.zw, 0.0);
+	float hard = length(q.rg);
+	if (hard <= 0.0 || q.b <= 0.0) return was;
+	float own = laid_h(clump + 13.0);
+	float age = pressed_t - q.a + 0.6 * own;
+	float k = hard * (1.0 - smoothstep(0.0, 1.0, (age - 4.0 * hard) / (1.5 + 9.0 * hard)));
+	if (k < 0.04) return was;
+	vec2 along = q.rg / hard;
+	vec2 across = vec2(-along.y, along.x);
+	float row = floor(dot(at, across) / 1.5);
+	float off = laid_h(vec2(row, 5.0));
+	float len = 7.0 + 7.0 * laid_h(vec2(row, 9.0));
+	float u = dot(at, along) / len + off;
+	vec2 from = along * ((floor(u) + 0.3 - off) * len) + across * ((row + 0.5) * 1.5);
+	vec2 fuv = uv + (from - wp) * per;
+	if (fuv != clamp(fuv, vec2(0.0), vec2(1.0))) return was;
+	vec4 c = textureLod(pic, fuv, 0.0);
+	if (c.a < 0.997 || distance(normalize(c.rgb + 0.02), normalize(was + 0.02)) > 0.2) c.rgb = was;      // a stone, a flower: not a blade
+	float shade = mix(1.12, 0.66, fract(u));                                 // light on its bend, dark towards the tip
+	return mix(was, c.rgb * shade, smoothstep(0.05, 0.55, k) * 0.9);
+}
 
 void vertex() {
 	wp = VERTEX;
@@ -46,6 +95,7 @@ float bile_in(vec2 p) {
 
 void fragment() {
 	vec4 px = texture(TEXTURE, UV);
+	bool glows = false;                          // lava and hot spills light themselves
 	float a = px.a * 255.0;
 	vec2 per = vec2(dFdx(UV.x) / dFdx(wp.x), dFdy(UV.y) / dFdy(wp.y));     // UV per world unit
 	if (a > 251.4 && a < 252.6) {
@@ -56,6 +106,7 @@ void fragment() {
 		float lum = (mod(d.b, 16.0) - 1.0) / 13.0;
 		lum = lum * lum * 2.0;
 		vec2 w = floor(wp / 0.75);
+		glows = kind == 5;
 		vec4 wv = liq_wave(kind, w, TIME);
 		float ring = 0.0;
 		vec2 at = (w + 0.5) * 0.75;
@@ -127,6 +178,7 @@ void fragment() {
 		vec3 base = px.rgb / px.a;
 		vec2 w = floor(wp / 0.75);
 		bool hot = base.r > base.b * 1.6 && base.r > base.g * 1.4;
+		glows = hot;
 		vec4 wv = liq_wave(hot ? 5 : 8, w, TIME);
 		float hi = floor(wv.z * 6.0) / 6.0;
 		vec3 col = base * (hot ? 0.45 + 1.5 * hi * hi * 1.6 : 0.6 + 0.8 * hi);
@@ -139,6 +191,7 @@ void fragment() {
 		COLOR = vec4(col, 1.0);
 	} else {
 		COLOR = px;
+		if (laid_k > 0.0 && a > 254.5) COLOR.rgb = laid_col(TEXTURE, UV, per, px.rgb);
 		if (dance > 0.0 && a > 254.5) {
 			// a bank with water at its foot: the ripples throw light up it
 			float web = 0.0;
@@ -150,4 +203,5 @@ void fragment() {
 			if (web > 0.0) COLOR.rgb += px.rgb * liq_caustic(floor(wp / 0.75) * 1.3, TIME) * web * dance;
 		}
 	}
+	if (tone != vec3(1.0) && !glows) COLOR.rgb *= tone + (pools_k > 0.0 ? texture(pools, wp / pools_size).rgb * pools_k : vec3(0.0));
 }

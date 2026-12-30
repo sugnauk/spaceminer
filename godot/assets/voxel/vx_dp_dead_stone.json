@@ -1,0 +1,17 @@
+{
+ "name": "vx_dp_dead_stone",
+ "voxel": 1.5,
+ "w": 24,
+ "h": 24,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "joint": [
+  0.0,
+  1.0,
+  8.0
+ ],
+ "true_shade": true
+}

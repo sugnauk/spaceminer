@@ -110,7 +110,6 @@ UP = [
  dict(key="range", name="Beam optics", desc="+24 mining range per mark, or +10% digging speed on a ship that drills. Ship guns keep their own range.", ship=1, max=5),
  dict(key="refine", name="Sales network", desc="+4% sale revenue per level, for the whole company.", cost=[5000, 15000, 40000, 90000, 150000], max=5),
  dict(key="droneTech", name="Drone engineering", desc="+35% drone mining damage and room for one more escort drone per level.", base=300, grow=1.6, max=15),
- dict(key="fleetPower", name="Fleet power routing", desc="-7% vehicle power draw per level.", base=500, grow=1.7, max=8),
  dict(key="fuel", name="Fuel tanks", desc="+20% fuel capacity per mark. Refuel free at the station.", ship=1, max=5),
  dict(key="guns", name="Gun calibration", desc="+10% damage from this ship's guns and turrets per mark.", ship=1, max=5),
 ]
@@ -253,7 +252,7 @@ HULLS = [
  dict(key="worldbreaker", name="Worldbreaker", brand="Optimus Heavy Industries", cls="X", tier=5, role="Formation breaker", price=3500000, hp=14.0, shield=10.0, regen=1.0, cargo=500, spd=0.75, mass=140, thrust=5.0, turn=0.9, mining=5.0, tractor=1.2, scan=1.0, fuel=1.0, guns=["XL", "XL", "Lm"], turrets=["XL", "XL"], mounts=3, dig=114, drones=4, cool=2.6, energy=3.4, color="#f2c230", desc="Colossal Optimus formation breaker; docks outside stations."),
  dict(key="hound", name="Hound", brand="WarTech Arms", cls="S", tier=1, role="Bounty hunter", price=28000, hp=1.2, shield=1.2, regen=1.2, cargo=6, spd=1.3, mass=9, thrust=1.3, turn=5.2, mining=0.6, tractor=0.8, scan=1.5, fuel=1.0, guns=["S", "S"], turrets=[], mounts=2, drones=0, cool=1.0, energy=1.0, gear="1 prisoner cell, 1 missile rack", cells=1, color="#c8323a", desc="WarTech twin-boom bounty hunter with a tracking dish and prisoner cell."),
  dict(key="halberd", name="Halberd", brand="WarTech Arms", cls="M", tier=2, role="Gunship", price=180000, hp=3.2, shield=3.0, regen=1.1, cargo=15, spd=1.1, mass=24, thrust=2.2, turn=3.6, mining=0.6, tractor=0.8, scan=1.0, fuel=1.0, guns=["L", "L"], turrets=["M"], mounts=2, drones=0, cool=1.4, energy=1.25, gear="Missile racks", color="#c8323a", desc="WarTech gunship with two L cannons and a dorsal turret."),
- dict(key="harrow", name="Harrow", brand="WarTech Arms x Corvane Systems", cls="L", tier=3, role="Dropship", price=340000, hp=4.0, shield=3.6, regen=1.1, cargo=30, spd=1.05, mass=40, thrust=2.3, turn=2.6, mining=0.6, tractor=0.8, scan=1.0, fuel=1.0, guns=["L"], turrets=["M"], mounts=1, drones=0, cool=1.6, energy=1.5, gear="Crew bay with 4 seats for hired crew", crew=4, color="#c8323a", desc="WarTech x Corvane dropship with a rear ramp and a crew bay."),
+ dict(key="harrow", name="Harrow", brand="WarTech Arms x Corvane Systems", cls="L", tier=3, role="Dropship", price=340000, hp=4.0, shield=3.6, regen=1.1, cargo=30, spd=1.05, mass=40, thrust=2.3, turn=2.6, mining=0.6, tractor=0.8, scan=1.0, fuel=1.0, guns=["L"], turrets=["M"], mounts=1, drones=0, cool=1.6, energy=1.5, gear="Crew bay with 4 seats for landing with your crew", crew=4, color="#c8323a", desc="WarTech x Corvane dropship with a rear ramp and a crew bay."),
  dict(key="scrapjaw", name="Scrapjaw", brand="Optimus x Atlas Haulage", cls="M", tier=2, role="Salvager", price=150000, hp=3.4, shield=2.4, regen=1.0, cargo=90, spd=0.95, mass=30, thrust=1.9, turn=2.8, mining=1.0, tractor=1.3, scan=1.0, fuel=1.0, guns=["Mm", "S"], turrets=[], mounts=2, drones=0, cool=1.4, energy=1.25, gear="Salvage claws", salvage=2.0, color="#d9b13a", desc="Optimus x Atlas salvager with grabbing claws and a strip beam."),
  dict(key="ghostrunner", name="Ghostrunner", brand="Umbra Works", cls="M", tier=2, role="Smuggler", price=110000, hp=1.8, shield=1.4, regen=1.2, cargo=40, spd=1.35, mass=17, thrust=2.4, turn=4.8, mining=0.6, tractor=0.9, scan=1.1, fuel=1.2, guns=["M", "M"], turrets=[], mounts=2, drones=0, cool=1.4, energy=1.25, gear="Hidden hold (16) that scans can't see; low signature", stealth=True, hidden=16, color="#9a6cff", desc="Umbra smuggler with a hidden hold and quiet engines."),
  dict(key="lifeline", name="Lifeline", brand="Helix Dynamics", cls="M", tier=2, role="Medical and rescue", price=95000, hp=2.4, shield=2.4, regen=1.3, cargo=30, spd=1.15, mass=22, thrust=1.9, turn=3.4, mining=0.6, tractor=1.2, scan=1.3, fuel=1.1, guns=["M"], turrets=[], mounts=1, drones=0, cool=1.4, energy=1.25, gear="Med bay heals you on board; rescue stretchers", medbay=True, color="#7fe6ff", desc="Helix medical ship with a med bay and rescue light bars."),
@@ -287,7 +286,7 @@ HULLS = [
  dict(key="stiletto", name="Stiletto", brand="WarTech Arms", cls="S", tier=1, role="Dash interceptor", price=31500, hp=0.8, shield=0.9, regen=1.3, cargo=3, spd=1.6, mass=8, thrust=1.7, turn=4.4, mining=0.6, tractor=0.8, scan=1.0, fuel=0.8, guns=["S", "S"], turrets=[], mounts=2, drones=0, cool=1.0, energy=1.0, gear="Two long missiles", deck_w=0.45, color="#c8323a", desc="WarTech needle with one enormous engine. Nothing in its class is faster in a straight line."),
  dict(key="partisan", name="Partisan", brand="WarTech Arms", cls="S", tier=1, role="Lance fighter", price=52000, hp=1.1, shield=1.3, regen=1.3, cargo=4, spd=1.45, mass=10, thrust=1.8, turn=6.0, mining=0.6, tractor=0.8, scan=1.0, fuel=0.9, guns=["M", "M"], turrets=[], mounts=2, drones=0, cool=1.2, energy=1.35, gear="Charged tines", deck_w=0.3, color="#c8323a", desc="WarTech duellist: a needle cabin between two charged tines that reach forward as they load, and four burners."),
  dict(key="broadsword", name="Broadsword", brand="WarTech Arms", cls="M", tier=2, role="Heavy interceptor", price=240000, hp=2.8, shield=2.6, regen=1.2, cargo=10, spd=1.45, mass=22, thrust=3.6, turn=3.8, mining=0.6, tractor=0.8, scan=1.3, fuel=1.1, guns=["L", "M", "M"], turrets=[], mounts=3, drones=0, cool=1.4, energy=1.4, gear="Wings that sweep back at speed, four long missiles", deck_w=0.42, color="#c8323a", desc="WarTech fleet interceptor. The wings swing back as it runs, and it runs a long way from home."),
- dict(key="cataphract", name="Cataphract", brand="WarTech Arms", cls="M", tier=2, role="Assault gunship", price=165000, hp=3.6, shield=2.4, regen=1.0, cargo=20, spd=1.0, mass=26, thrust=2.2, turn=3.8, mining=0.6, tractor=0.8, scan=1.0, fuel=1.0, guns=["M", "M"], turrets=["S"], mounts=2, drones=0, cool=1.3, energy=1.2, gear="Lift fans, rocket pods, 2 seats for hired crew", crew=2, deck_w=0.32, color="#c8323a", desc="WarTech gunship with two lift fans, a chin gun and room for a boarding party."),
+ dict(key="cataphract", name="Cataphract", brand="WarTech Arms", cls="M", tier=2, role="Assault gunship", price=165000, hp=3.6, shield=2.4, regen=1.0, cargo=20, spd=1.0, mass=26, thrust=2.2, turn=3.8, mining=0.6, tractor=0.8, scan=1.0, fuel=1.0, guns=["M", "M"], turrets=["S"], mounts=2, drones=0, cool=1.3, energy=1.2, gear="Lift fans, rocket pods, 2 seats for landing with your crew", crew=2, deck_w=0.32, color="#c8323a", desc="WarTech gunship with two lift fans, a chin gun and room for a boarding party."),
  dict(key="warhammer", name="Warhammer", brand="WarTech Arms", cls="L", tier=3, role="Heavy bomber", price=520000, hp=5.0, shield=4.2, regen=1.0, cargo=60, spd=1.05, mass=48, thrust=3.4, turn=1.8, mining=0.6, tractor=0.8, scan=1.0, fuel=1.6, guns=["M", "M"], turrets=["M", "M"], mounts=2, drones=0, cool=1.5, energy=1.8, gear="Two bomb bays with opening doors", deck_w=0.24, color="#c8323a", desc="WarTech heavy bomber: eight engines, two bays of bombs and wings like barn doors."),
  dict(key="bombard", name="Bombard", brand="WarTech Arms", cls="L", tier=3, role="Missile ship", price=460000, hp=4.8, shield=3.8, regen=1.0, cargo=70, spd=0.95, mass=46, thrust=2.8, turn=1.9, mining=0.6, tractor=0.8, scan=1.4, fuel=1.2, guns=["M", "M"], turrets=["M"], mounts=2, drones=0, cool=1.4, energy=1.7, gear="Six launch tubes", deck_w=0.34, color="#c8323a", desc="WarTech missile ship: six tubes on its back, each with a warhead the size of a Sparrow."),
  dict(key="poleaxe", name="Poleaxe", brand="WarTech Arms", cls="L", tier=3, role="Assault bomber", price=780000, hp=5.6, shield=4.4, regen=1.1, cargo=50, spd=1.15, mass=46, thrust=4.6, turn=2.0, mining=0.6, tractor=0.8, scan=1.0, fuel=1.0, guns=["L", "L"], turrets=["M"], mounts=2, drones=0, cool=1.8, energy=2.2, gear="Eight launch cells, three open reactors", deck_w=0.3, color="#c8323a", desc="WarTech assault bomber: a hammerhead of launch cells driven by three bare reactors that spin faster the harder it burns."),
@@ -406,33 +405,31 @@ price_hulls(HULLS)
 
 # Autonomous vehicles. Legacy indices 0-9 preserved. size = sprite length in world units.
 UNITS = [
- dict(key="drone", name="Mining drone", role="miner", desc="Cuts small and medium rocks into loose ore.", price=420, grow=1.38, power=0.4, spd=205, dmg=17, cap=0, color="#76e4ca", pref="small"),
- dict(key="collector", name="Collector drone", role="collector", desc="Collects floating ore and returns it to a drop-off.", price=340, grow=1.38, power=0.3, spd=225, dmg=0, cap=16, color="#6fbcff"),
- dict(key="robot", name="Surface robot", role="robot", desc="Lands on a rock and strips its surface, spilling ore.", price=1100, grow=1.45, power=0.8, spd=137, dmg=40, cap=0, color="#f6a573", robot="surface"),
- dict(key="shuttle", name="Cargo shuttle", role="transport", desc="Collects ore and accepts transfers from miners in the field.", price=950, grow=1.42, power=0.6, spd=185, dmg=0, cap=60, color="#e1cf82"),
- dict(key="barge", name="Mining barge", role="minehauler", desc="Mines and carries its own ore; unloads into transports.", price=1200, grow=1.52, power=1.2, spd=112, dmg=120, cap=75, color="#bc9ef9", pref="medium"),
- dict(key="freighter", name="Heavy freighter", role="transport", desc="Huge field transport and collector.", price=2200, grow=1.52, power=1.5, spd=145, dmg=0, cap=220, color="#82c6b3", needs="dronefab"),
- dict(key="crusher", name="Asteroid crusher", role="capital", desc="Swallows fragments whole and grinds large rocks with drum cutters.", price=5400, grow=1.6, power=3, spd=100, dmg=350, cap=180, color="#f48389", needs="shipyard", pref="large"),
- dict(key="carrier", name="Drone carrier", role="capital", desc="Launches its own drone wing and mines large rocks.", price=11000, grow=1.65, power=5, spd=125, dmg=650, cap=320, color="#f4d894", needs="shipyard", pref="large"),
- dict(key="refinery", name="Refinery ship", role="refiner", desc="Collects ore and refines it in place; no return trips.", price=3800, grow=1.55, power=2.5, spd=125, dmg=0, cap=90, color="#f3b778", needs="dronefab"),
- dict(key="excavator", name="Planetary excavator", role="capital", desc="Wide-area extraction arm with immense storage.", price=18000, grow=1.75, power=6, spd=85, dmg=1200, cap=700, color="#eaa3ff", sold="rust", needs="shipyard", pref="large"),
- dict(key="deeprobot", name="Deep-core driller", role="robot", desc="Drills deep: works through hard rocks and formation cores.", price=900, grow=1.5, power=1, spd=120, dmg=70, cap=0, color="#ffcf6a", robot="deep", sold="capital", needs="dronefab"),
- dict(key="titan", name="Titan processor", role="robot", desc="Clamps onto large rocks only and processes them in bulk.", price=2600, grow=1.55, power=2, spd=95, dmg=210, cap=0, color="#ff8a6a", robot="heavy", sold="capital", needs="dronefab"),
- dict(key="platform", name="Extraction platform", role="platform", desc="Colossal stationary installation: anchors in the densest field and mines everything around it.", price=42000, grow=1.8, power=10, spd=40, dmg=900, cap=900, color="#b8f0ff", sold="rust", needs="shipyard", mats=m(Machinery=8, Hull_plating=8)),
- dict(key="hauler", name="Bulk hauler", role="transport", desc="Pure logistics: shuttles stock between field transports and drop-offs.", price=1600, grow=1.5, power=1.2, spd=170, dmg=0, cap=360, color="#d8e6a0", needs="dronefab", hauler=1),
- dict(key="tanker", name="Refuelling drone", role="tanker", desc="Escorts your ship and tops up its fuel. Carries 120 fuel, then must fly home to refill.", price=1800, grow=1.6, power=0.4, spd=260, dmg=0, cap=0, color="#9be37a", sold="traders", tank=120),
+ dict(key="drone", name="Mining drone", role="miner", desc="Cuts small and medium rocks into loose ore.", price=420, grow=1.38, spd=205, dmg=17, cap=0, color="#76e4ca", pref="small"),
+ dict(key="collector", name="Collector drone", role="collector", desc="Collects floating ore and returns it to a drop-off.", price=340, grow=1.38, spd=225, dmg=0, cap=16, color="#6fbcff"),
+ dict(key="robot", name="Surface robot", role="robot", desc="Lands on a rock and strips its surface, spilling ore.", price=1100, grow=1.45, spd=137, dmg=40, cap=0, color="#f6a573", robot="surface"),
+ dict(key="shuttle", name="Cargo shuttle", role="transport", desc="Collects ore and accepts transfers from miners in the field.", price=950, grow=1.42, spd=185, dmg=0, cap=60, color="#e1cf82"),
+ dict(key="barge", name="Mining barge", role="minehauler", desc="Mines and carries its own ore; unloads into transports.", price=1200, grow=1.52, spd=112, dmg=120, cap=75, color="#bc9ef9", pref="medium"),
+ dict(key="freighter", name="Heavy freighter", role="transport", desc="Huge field transport and collector.", price=2200, grow=1.52, spd=145, dmg=0, cap=220, color="#82c6b3", needs="dronefab"),
+ dict(key="crusher", name="Asteroid crusher", role="capital", desc="Swallows fragments whole and grinds large rocks with drum cutters.", price=5400, grow=1.6, spd=100, dmg=350, cap=180, color="#f48389", needs="shipyard", pref="large"),
+ dict(key="carrier", name="Drone carrier", role="capital", desc="Launches its own drone wing and mines large rocks.", price=11000, grow=1.65, spd=125, dmg=650, cap=320, color="#f4d894", needs="shipyard", pref="large"),
+ dict(key="refinery", name="Refinery ship", role="refiner", desc="Collects ore and refines it in place; no return trips.", price=3800, grow=1.55, spd=125, dmg=0, cap=90, color="#f3b778", needs="dronefab"),
+ dict(key="excavator", name="Planetary excavator", role="capital", desc="Wide-area extraction arm with immense storage.", price=18000, grow=1.75, spd=85, dmg=1200, cap=700, color="#eaa3ff", sold="rust", needs="shipyard", pref="large"),
+ dict(key="deeprobot", name="Deep-core driller", role="robot", desc="Drills deep: works through hard rocks and formation cores.", price=900, grow=1.5, spd=120, dmg=70, cap=0, color="#ffcf6a", robot="deep", sold="capital", needs="dronefab"),
+ dict(key="titan", name="Titan processor", role="robot", desc="Clamps onto large rocks only and processes them in bulk.", price=2600, grow=1.55, spd=95, dmg=210, cap=0, color="#ff8a6a", robot="heavy", sold="capital", needs="dronefab"),
+ dict(key="platform", name="Extraction platform", role="platform", desc="Colossal stationary installation: anchors in the densest field and mines everything around it.", price=42000, grow=1.8, spd=40, dmg=900, cap=900, color="#b8f0ff", sold="rust", needs="shipyard", mats=m(Machinery=8, Hull_plating=8)),
+ dict(key="hauler", name="Bulk hauler", role="transport", desc="Pure logistics: shuttles stock between field transports and drop-offs.", price=1600, grow=1.5, spd=170, dmg=0, cap=360, color="#d8e6a0", needs="dronefab", hauler=1),
+ dict(key="tanker", name="Refuelling drone", role="tanker", desc="Escorts your ship and tops up its fuel. Carries 120 fuel, then must fly home to refill.", price=1800, grow=1.6, spd=260, dmg=0, cap=0, color="#9be37a", sold="traders", tank=120),
 ]
 
 STRUCTURES = [
- dict(key="depot", name="Storage depot", cost=650, power=1, storage=600, dropoff=1, field=1, color="#6cd8c3", desc="Field drop-off in the belt. +600 storage."),
- dict(key="refinery", name="Refinery", cost=1800, power=3, dropoff=1, field=1, color="#f0bf6f", desc="Field drop-off that runs refining recipes; +6% local sale value."),
- dict(key="factory", name="Manufacturing plant", cost=3200, power=5, color="#be9ef8", desc="Runs manufacturing recipes. Each plant cuts vehicle prices 10% (max 40%)."),
- dict(key="dronefab", name="Drone factory", cost=2400, power=4, color="#8ff0c8", desc="Required for advanced vehicles. Cuts vehicle prices 10% (max 40% with plants)."),
- dict(key="power", name="Power station", cost=1500, power=-20, color="#ffe46b", desc="Supplies 20 power to this planet's installations."),
- dict(key="lab", name="Assay laboratory", cost=2000, power=3, cr=6.0, color="#a6c8ff", desc="Runs ore assays for clients: 6 credits a second while powered, paid into your station account (collect in person, holds 10 minutes)."),
- dict(key="shipyard", name="Shipyard", cost=6000, power=6, color="#ffb08a", desc="Builds tier 3+ hulls and capital vehicles; -10% hull prices."),
- dict(key="terminal", name="Logistics terminal", cost=2800, power=2, storage=300, dropoff=1, field=1, color="#c8f08a", desc="Field drop-off with fast docking; transports here unload instantly."),
- dict(key="tradeport", name="Orbital trade port", cost=5200, power=2, color="#ffd08a", desc="+8% sale prices on this planet; doubles contract offers."),
+ dict(key="depot", name="Storage depot", cost=650, storage=600, dropoff=1, field=1, color="#6cd8c3", desc="Field drop-off in the belt. +600 storage."),
+ dict(key="refinery", name="Refinery", cost=1800, dropoff=1, field=1, color="#f0bf6f", desc="Field drop-off that runs refining recipes; +6% local sale value."),
+ dict(key="factory", name="Manufacturing plant", cost=3200, color="#be9ef8", desc="Runs manufacturing recipes. Each plant cuts vehicle prices 10% (max 40%)."),
+ dict(key="dronefab", name="Drone factory", cost=2400, color="#8ff0c8", desc="Required for advanced vehicles. Cuts vehicle prices 10% (max 40% with plants)."),
+ dict(key="shipyard", name="Shipyard", cost=6000, color="#ffb08a", desc="Builds tier 3+ hulls and capital vehicles; -10% hull prices."),
+ dict(key="terminal", name="Logistics terminal", cost=2800, storage=300, dropoff=1, field=1, color="#c8f08a", desc="Field drop-off with fast docking; transports here unload instantly."),
+ dict(key="tradeport", name="Orbital trade port", cost=5200, color="#ffd08a", desc="+8% sale prices on this planet; doubles contract offers."),
 ]
 
 # Plans (v0.66, replaces the research tree): one-time purchases sold in
@@ -627,12 +624,41 @@ ACHIEVEMENTS = [   # v0.79: the pre-v0.27 ones have a category and tier too
 ACHIEVEMENTS += ACHIEVEMENTS_V27   # v0.27 expanded achievements (content_codex.py)
 
 MASTERY = [
- dict(key="extraction", name="Extraction", desc="Manual mining", ranks=["+15% weapon damage","-20% weapon heat","+25% weapon damage, beams crit"]),
- dict(key="hauling", name="Hauling", desc="Cargo work", ranks=["+20% cargo","Cargo weighs 30% less","+40% cargo, instant docking"]),
+ dict(key="extraction", name="Extraction", desc="Manual mining", ranks=["+15% mining damage","-20% mining heat","+44% mining damage"]),
+ dict(key="hauling", name="Hauling", desc="Cargo work", ranks=["+20% cargo","Cargo weighs 30% less","+40% cargo"]),
  dict(key="command", name="Fleet command", desc="Leading units", ranks=["+10% unit damage here","+15% unit speed here","+25% unit damage, +2 companions"]),
- dict(key="hunting", name="Rare hunting", desc="Rare minerals", ranks=["+15% rare finds","Rare ore shows on minimap","+35% rare finds, rarer veins"]),
- dict(key="exploration", name="Exploration", desc="High-speed travel", ranks=["+10% top speed","+20% thrust, -30% engine energy","+20% top speed, afterburner free"]),
+ dict(key="hunting", name="Rare hunting", desc="Rare minerals", ranks=["+15% rare finds","Rare ore shows on minimap","+35% rare finds"]),
+ dict(key="gunnery", name="Gunnery", desc="Fighting", ranks=["+10% gun damage","Shields recharge 25% faster","+20% gun damage, +15% shields"]),
+ dict(key="exploration", name="Exploration", desc="High-speed travel", ranks=["+10% top speed","+20% thrust, -30% engine energy","+32% top speed, afterburner free"]),
 ]
+
+# The mastery paths each hull offers, best fit first: only miners get the mining
+# ones, only ships with drones fleet command. FIT names what the numbers miss.
+ROOMY = dict(S=20, M=60, L=100, XL=300, X=300)      # hold cells that make a hauler
+FIT = dict(
+ gunnery=("ighter", "nterceptor", "unship", "omber", "escort", "ounty", "Raider", "Brawler", "attle", "Dreadnought", "Flagship", "Siege", "Missile", "duellist", "Police", "War miner", "Dropship", "fortress", "breaker"),
+ hauling=("haul", "Haul", "ourier", "reighter", "ransport", "Smuggler", "lifter", "tug", "Tug", "train", "alvage", "Shipbreaker", "Ore collector", "cutter"),
+ exploration=("xplorer", "Scout", "scout", "urvey", "scanner", "racer", "ourier", "escue", "spy", "Long-range", "Smuggler", "Shield ship"),
+)
+
+def mastery_paths(h):
+    mines = "dig" in h or any(s.endswith("m") for s in h["guns"])
+    score = dict(
+        extraction=4 if mines else 0,
+        hunting=3 if mines else 0,
+        command=min(3.5, h["drones"] * 0.7) if h["drones"] else 0,
+        gunnery=1 + 0.1 * len([s for s in h["guns"] + h["turrets"] if not s.endswith("m")]),
+        hauling=2 if h["cargo"] >= ROOMY[h["cls"]] else 0.5,
+        exploration=2 if h["spd"] >= 1.3 or h["fuel"] >= 1.5 or h["scan"] >= 1.5 else 0.8)
+    for k, words in FIT.items():
+        if any(w in h["role"] for w in words):
+            score[k] += 3
+    # a hold too small to matter is no reason to offer hauling
+    best = sorted((k for k in score if score[k] >= 0.7), key=lambda k: -score[k])
+    return best[:4 if h["key"] in ("prospector", "cruiser", "skiff") else 3]
+
+for _h in HULLS:
+    _h["paths"] = mastery_paths(_h)
 
 # ---------------------------------------------------------------- crafting
 # Every raw ore is either a money ore (always sold for credits, never used in
@@ -776,7 +802,8 @@ HUNT_VALUE = {"hide":60, "pelt":110, "chitin":90, "horn":80, "gland":120, "meat"
               "kr_hook":3200, "kr_crown":2600, "kr_fin":2400, "kr_eye":3400, "kr_ink":1800,
               "sr_vein":3000, "sr_sting":3200, "sr_scoop":2600, "sr_spark":1900,
               "vc_crusher":2900, "vc_cutter":2700, "vc_slab":3000, "vc_eye":2400, "vc_heart":1800,
-              "sw_shank":2700, "sw_point":2600, "sw_burl":2900, "sw_amber":1700}
+              "sw_shank":2700, "sw_point":2600, "sw_burl":2900, "sw_amber":1700,
+              "gs_brow":2300, "gs_hide":2500, "gs_ruff":2100, "gs_palm":3100, "gs_light":1700}
 # Everyone knows these. item: suit:<slot>:<set> (suits.gd, personal.gd) or
 # medpen; ref: its shop price, 0 when it is never sold.
 CRAFT_HIDES = [
@@ -801,43 +828,56 @@ CRAFT_HIDES = [
  dict(key="worm_helmet", item="suit:helmet:greatworm", name="Great worm helmet", ref=0, tier=3, time=60, loot={"gw_collar":1, "gw_ember":1, "horn":4},
       desc="Never sold. A heavy Mk III helm cut from the worm's collar, lit by its own ember."),
  dict(key="worm_torso", item="suit:torso:greatworm", name="Great worm core", ref=0, tier=3, time=90, loot={"gw_fang":1, "gw_belly":1, "gw_ember":1, "scute":4},
-      desc="Never sold. Heavy Mk III shell, the worm's teeth stood round your neck. Break its jaws and belly for the parts."),
+      desc="Never sold. Heavy Mk III shell, the worm's teeth stood round your neck."),
  dict(key="worm_legs", item="suit:legs:greatworm", name="Great worm legs", ref=0, tier=3, time=60, loot={"gw_spine":1, "scute":3},
       desc="Never sold. Heavy Mk III greaves cut from the worm's tail."),
  dict(key="hill_helmet", item="suit:helmet:hillback", name="Hillback helmet", ref=0, tier=3, time=60, loot={"hb_brow":1, "hb_amber":1, "horn":4},
       desc="Never sold. A heavy Mk III helm cut from a Hillback's brow, horns and all."),
  dict(key="hill_torso", item="suit:torso:hillback", name="Hillback core", ref=0, tier=3, time=90, loot={"hb_shell":1, "hb_horn":1, "hb_amber":1, "hide":10},
-      desc="Never sold. Heavy Mk III plate of shell stone, the grass still on it. Break its shell and horns for the parts."),
+      desc="Never sold. Heavy Mk III plate of shell stone, the grass still on it."),
  dict(key="hill_legs", item="suit:legs:hillback", name="Hillback legs", ref=0, tier=3, time=60, loot={"hb_knee":1, "pelt":4},
       desc="Never sold. Heavy Mk III greaves, capped with a Hillback's own knees."),
  dict(key="kraken_helmet", item="suit:helmet:kraken", name="Ice kraken helmet", ref=0, tier=3, time=60, loot={"kr_crown":1, "kr_ink":1, "rimepelt":2},
       desc="Never sold. A medium Mk III helm under a crown of the kraken's own ice."),
  dict(key="kraken_torso", item="suit:torso:kraken", name="Ice kraken core", ref=0, tier=3, time=90, loot={"kr_hook":1, "kr_eye":1, "kr_ink":1, "rimepelt":3},
-      desc="Never sold. Medium Mk III hide lit from inside, four of its arms down your back. Cut an arm and its eye for the parts."),
+      desc="Never sold. Medium Mk III hide lit from inside, four of its arms down your back."),
  dict(key="kraken_legs", item="suit:legs:kraken", name="Ice kraken legs", ref=0, tier=3, time=60, loot={"kr_fin":1, "rimepelt":2},
       desc="Never sold. Medium Mk III leggings cut from a kraken's fin."),
  dict(key="ray_helmet", item="suit:helmet:stormray", name="Storm ray helmet", ref=0, tier=3, time=60, loot={"sr_scoop":1, "sr_spark":1, "wingskin":2},
       desc="Never sold. A light Mk III helm with a Storm ray's horns, still sparking."),
  dict(key="ray_torso", item="suit:torso:stormray", name="Storm ray core", ref=0, tier=3, time=90, loot={"sr_vein":2, "sr_spark":1, "wingskin":4},
-      desc="Never sold. A light Mk III coat with the ray's wings for a cloak. Break both its wings for the veins."),
+      desc="Never sold. A light Mk III coat with the ray's wings for a cloak."),
  dict(key="ray_legs", item="suit:legs:stormray", name="Storm ray legs", ref=0, tier=3, time=60, loot={"sr_sting":1, "wingskin":2},
       desc="Never sold. Light Mk III leggings, strung with a Storm ray's sting."),
  dict(key="crab_helmet", item="suit:helmet:crab", name="Volcano crab helmet", ref=0, tier=3, time=60, loot={"vc_eye":1, "vc_heart":1, "chitin":6},
       desc="Never sold. A heavy Mk III helm of basalt columns with a fire in the middle."),
  dict(key="crab_torso", item="suit:torso:crab", name="Volcano crab core", ref=0, tier=3, time=90, loot={"vc_slab":1, "vc_crusher":1, "vc_heart":1, "chitin":10},
-      desc="Never sold. Heavy Mk III plate of living basalt, the crab's claw on your shoulder. Break its back and crusher for the parts."),
+      desc="Never sold. Heavy Mk III plate of living basalt, the crab's claw on your shoulder."),
  dict(key="crab_legs", item="suit:legs:crab", name="Volcano crab legs", ref=0, tier=3, time=60, loot={"vc_cutter":1, "chitin":6},
       desc="Never sold. Heavy Mk III greaves shod with a Volcano crab's cutter."),
  dict(key="stilt_helmet", item="suit:helmet:stilt", name="Stiltwalker helmet", ref=0, tier=3, time=60, loot={"sw_burl":1, "sw_amber":1, "barkhide":2},
       desc="Never sold. A medium Mk III helm grown round six amber eyes."),
  dict(key="stilt_torso", item="suit:torso:stilt", name="Stiltwalker core", ref=0, tier=3, time=90, loot={"sw_shank":1, "sw_point":1, "sw_amber":1, "barkhide":3},
-      desc="Never sold. Medium Mk III bark under a cloak of leaves. Break a leg and cut its point for the parts."),
+      desc="Never sold. Medium Mk III bark under a cloak of leaves."),
  dict(key="stilt_legs", item="suit:legs:stilt", name="Stiltwalker legs", ref=0, tier=3, time=60, loot={"sw_shank":1, "barkhide":2},
       desc="Never sold. Medium Mk III leggings of root and bark."),
  dict(key="hunter", item="suit:helmet:bounty", name="Hunter's helm", ref=0, tier=3, time=60, loot={"trophy":1, "prime":1, "horn":4},
       desc="Never sold. The strongest shield of any helmet you can make, built round an alpha's skull."),
  dict(key="weave", item="suit:torso:stealth", name="Shade weave", ref=0, tier=3, time=60, loot={"lumen":2, "prime":2, "gland":4},
       desc="Never sold. A cloth that drinks light, spun from luminous organs: light, tough and quick on its feet."),
+ # the Storm ray's armour in its cousins' colours, from the same parts
+ dict(key="stone_helmet", item="suit:helmet:stoneray", name="Stone stingray helmet", ref=0, tier=3, time=60, loot={"sr_scoop":1, "sr_spark":1, "wingskin":2},
+      desc="Never sold. A light Mk III helm, grey as the rock a Stone stingray lies under."),
+ dict(key="stone_torso", item="suit:torso:stoneray", name="Stone stingray core", ref=0, tier=3, time=90, loot={"sr_vein":2, "sr_spark":1, "wingskin":4},
+      desc="Never sold. A light Mk III coat with a Stone stingray's wings for a cloak."),
+ dict(key="stone_legs", item="suit:legs:stoneray", name="Stone stingray legs", ref=0, tier=3, time=60, loot={"sr_sting":1, "wingskin":2},
+      desc="Never sold. Light Mk III leggings, strung with a Stone stingray's sting."),
+ dict(key="eagle_helmet", item="suit:helmet:eagleray", name="Spotted eagle ray helmet", ref=0, tier=3, time=60, loot={"sr_scoop":1, "sr_spark":1, "wingskin":2},
+      desc="Never sold. A light Mk III helm, near black, with a pale edge to it."),
+ dict(key="eagle_torso", item="suit:torso:eagleray", name="Spotted eagle ray core", ref=0, tier=3, time=90, loot={"sr_vein":2, "sr_spark":1, "wingskin":4},
+      desc="Never sold. A light Mk III coat with a Spotted eagle ray's wings for a cloak."),
+ dict(key="eagle_legs", item="suit:legs:eagleray", name="Spotted eagle ray legs", ref=0, tier=3, time=60, loot={"sr_sting":1, "wingskin":2},
+      desc="Never sold. Light Mk III leggings, strung with a Spotted eagle ray's sting."),
 ]
 CRAFT_ROASTS = [
  dict(food="huntroast", name="Hunter's roast", tier=1, time=12, loot={"meat":3}, ing={}),
@@ -1128,6 +1168,45 @@ SITES = [
          law="lawless", biome="temperate", ground="sand", ptype="metallic", ore=0, foe="husk", faction="",
          props=[["vx_fm_sick", -8.0, 7.5, 1.0, 100, 24], ["vx_fm_sick", 1.0, 9.0, 1.0, 100, 24], ["vx_fm_shoot", 9.0, 5.5, 1.0, 24, 14]],
          desc="A Thessil garden ship that never got off the ground, on the bare plain of the world the Vharr call Maw."),
+    # where bosses live (godot/src/careers/haunts.gd, HOMES). home: its row there
+    dict(key="old_stand", story=True, home="stilt", name="The Old Stand", body="terra", planet="terra", kind="camp", seed=41902, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="meadow", ptype="temperate", ore=0, foe="bandit", faction="",
+         desc="The oldest wood on Terra. Three crews have come here to cut it, and three have walked out."),
+    # canyon: ground of its own (godot/src/planets/canyon_gen.gd)
+    dict(key="kettle", story=True, home="doukas", canyon="kettle", name="The Kettle", body="steadfast", planet="steadfast", kind="camp", seed=52811, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="meadow", ptype="metallic", ore=0, foe="bandit", faction="",
+         desc="The deepest canyon on Steadfast. The miners call it the Kettle, for the mist that never stops coming off the river. The only road to the mine runs along its edge."),
+    # lair: an outlaw's own ground (godot/src/planets/lair_gen.gd), his while he lives
+    dict(key="twocoat", story=True, home="malo", lair="malo", name="Two-Coat Camp", body="ashfall", planet="ashfall", kind="camp", seed=60931, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="sand", ptype="desert", ore=0, foe="rust", faction="",
+         desc="A camp across the only road between the Concord side of Ashfall and the Clan side. It flies both flags, and takes a toll for each."),
+    dict(key="last_marker", story=True, home="vesna", lair="vesna", name="Last Marker", body="vigil", planet="vigil", kind="camp", seed=61277, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="snow", ptype="frozen", ore=0, foe="bandit", faction="",
+         desc="The end of a road on Vigil that goes nowhere. Every marker on the way here says it is the road to town."),
+    dict(key="motherwood", story=True, home="thorn", lair="thorn", name="The Motherwood", body="cradle", planet="cradle", kind="camp", seed=61913, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="meadow", ptype="temperate", ore=0, foe="husk", faction="",
+         desc="Old woods on Cradle where the Swarm's hunters used to run. They stopped coming back out."),
+    dict(key="barefoot_sands", story=True, home="worm", name="The Barefoot Sands", body="shale", planet="shale", kind="camp", seed=61127, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="sand", ptype="desert", ore=0, foe="bandit", faction="",
+         desc="Dunes on the old herding road across Shale. The herds have started going the long way round."),
+    dict(key="cold_road", story=True, home="kraken", name="The Cold Road", body="hoarfrost", planet="hoarfrost", kind="camp", seed=52081, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="snow", ptype="frozen", ore=0, foe="bandit", faction="",
+         desc="The ice road over Hoarfrost's biggest lake. The lamps go half way."),
+    dict(key="press_floor", story=True, home="stone", name="The Pressing Ground", body="redmarch", planet="redmarch", kind="camp", seed=77313, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="ash", ptype="volcanic", ore=0, foe="bandit", faction="",
+         desc="A shelf of black slate on Redmarch where it never stops raining. Two drilling rigs stood here."),
+    dict(key="quiet_glass", story=True, home="spotted", name="The Quiet Glass", body="lyceum", planet="lyceum", kind="camp", seed=88461, pads=1, max_cls="L",
+         law="lawless", biome="lunar", ground="crystal", ptype="crystalline", ore=0, foe="bandit", faction="",
+         desc="An observatory among the crystal drifts of Lyceum. Its dome has been shut for weeks."),
+    dict(key="long_bend", story=True, home="hill", name="The Long Bend", body="waymark", planet="waymark", kind="camp", seed=33719, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="meadow", ptype="temperate", ore=0, foe="bandit", faction="",
+         desc="Open plains on Waymark, and the road across them. On the map it's a straight one."),
+    dict(key="last_survey", story=True, home="crab", name="The Last Survey", body="emberlode", planet="emberlode", kind="camp", seed=70463, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="ash", ptype="volcanic", ore=0, foe="bandit", faction="",
+         desc="A lava lake on Emberlode. It has been surveyed nine times, and no two of the maps agree."),
+    dict(key="tally_meadow", story=True, home="stag", name="The Tally Meadow", body="lattice", planet="lattice", kind="camp", seed=18257, pads=1, max_cls="L",
+         law="lawless", biome="lunar", ground="glass", ptype="anomalous", ore=0, foe="bandit", faction="",
+         desc="The glowing wilds of Lattice, where the rangers count the herds. There is nothing left to count."),
 ]
 
 def main():

@@ -1,0 +1,25 @@
+{
+ "name": "vx_int_terminal_bare",
+ "voxel": 1.5,
+ "w": 18,
+ "h": 19,
+ "pad": 1,
+ "depth": 28,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    2.25
+   ]
+  ],
+  "use": [
+   [
+    0.0,
+    7.5
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

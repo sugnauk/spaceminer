@@ -58,7 +58,7 @@ func rescue_fee() -> int:
 	# v0.86: a twentieth of your credits, at most four times the base (it was
 	# a fifth of everything you had, uncapped)
 	var far: float = 1.0 if g.get("rfx") == null or g.rfx.rescue_ok() else g.rfx.RESCUE_FAR
-	return int(round((base + minf(maxf(0.0, float(g.S.credits)) * 0.05, base * 4.0)) * (1.0 + g.fmod("rescue_fee")) * far))
+	return int(round((base + minf(maxf(0.0, float(g.S.credits)) * 0.05, base * 4.0)) * far))
 
 func in_debt() -> bool:
 	return float(g.S.credits) < 0.0
@@ -105,12 +105,12 @@ func call_rescue():
 	rescue = {"phase": "out", "p": Vector2(0, -30), "fee": fee}
 	g.ship.autopilot = false
 	if g.get("rfx") != null and not g.rfx.rescue_ok():
-		g.notify("No local tug out here: a long-haul tug is coming, %d CR" % fee, Color("#ffb347"))
+		g.notify("No local tug out here: a long-haul tug is coming, ₢%d" % fee, Color("#ffb347"))
 	else:
-		g.notify("Rescue tug launched: " + str(fee) + " CR", Color("#ffe08a"))
+		g.notify("Rescue tug launched: ₢" + str(fee), Color("#ffe08a"))
 	if in_debt():
 		was_debt = true
-		g.notify("In debt: " + g.fmt(-float(g.S.credits)) + " CR. Purchases are frozen until mining pays it off", Color("#ff8a6a"))
+		g.notify("In debt: ₢" + g.fmt(-float(g.S.credits)) + ". Purchases are frozen until mining pays it off", Color("#ff8a6a"))
 	g.audio.play("warp", g.S.player)
 
 func step_rescue(dt: float):
@@ -243,7 +243,7 @@ func price_text(si: int) -> String:
 		return "None sold: carry fuel cells or hydrogen"
 	var p := price(si)
 	var word := "Cheap" if p < 0.95 else ("Dear" if p > 1.5 else ("Fair" if p <= 1.05 else "Pricey"))
-	var t := "%s: %s CR a unit" % [word, String.num(unit_price(si), 1)]
+	var t := "%s: ₢%s a unit" % [word, String.num(unit_price(si), 1)]
 	return t + (", remote depot" if is_depot(si) else "")
 
 ## Cheapest drive fuel to jump out of a system on a usable route (INF if
@@ -326,10 +326,10 @@ func call_courier():
 	g.S.stats["couriers"] = int(g.S.stats.get("couriers", 0)) + 1
 	var far: bool = g.get("rfx") != null and not g.rfx.rescue_ok()
 	courier = {"t": COURIER_T * (2.0 if far else 1.0), "s": g.S}
-	g.notify("Fuel courier on its way (%d s): %d CR" % [int(courier.t), fee], Color("#ffe08a"))
+	g.notify("Fuel courier on its way (%d s): ₢%d" % [int(courier.t), fee], Color("#ffe08a"))
 	if in_debt():
 		was_debt = true
-		g.notify("In debt: " + g.fmt(-float(g.S.credits)) + " CR. Purchases are frozen until mining pays it off", Color("#ff8a6a"))
+		g.notify("In debt: ₢" + g.fmt(-float(g.S.credits)) + ". Purchases are frozen until mining pays it off", Color("#ff8a6a"))
 
 func step_courier(dt: float):
 	if courier.is_empty():

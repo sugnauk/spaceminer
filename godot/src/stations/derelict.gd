@@ -17,7 +17,7 @@ extends Node2D
 ## lunge the last few metres. v0.47 adds shield heavies, snipers and combat
 ## drones (ROLES), grenades (C) and melee strikes (V); guards and the Rust
 ## clan throw grenades of their own to flush you out of cover.
-## Hired crew from a dropship (src/careers/roles.gd) fight beside you: they
+## Your crew off a dropship (src/careers/roles.gd squad()) fight beside you: they
 ## follow you, take cover near you and shoot what they can see. Guards shoot
 ## at them too; a downed crew member can be revived with E.
 ## Mounted by g.scenes ("derelict" mode, see src/onfoot/ground.gd) and freed on exit.
@@ -53,10 +53,14 @@ const SuitHud := preload("res://src/ui/suit_hud.gd")
 const SiteLayout := preload("res://src/stations/site_layout.gd")
 const LineDead := preload("res://src/stations/line_dead.gd")
 const SiteFurnish := preload("res://src/stations/site_furnish.gd")
+const BigRows := preload("res://src/stations/big_rows.gd")
 const SiteRun := preload("res://src/stations/site_run.gd")
 const SiteTwist := preload("res://src/stations/site_twist.gd")
 const SitePower := preload("res://src/stations/site_power.gd")
 const SiteDark := preload("res://src/stations/site_dark.gd")
+const SiteLife := preload("res://src/stations/site_life.gd")
+const HomeFolk := preload("res://src/onfoot/home_folk.gd")
+const Strongholds := preload("res://src/careers/strongholds.gd")
 const SiteBeasts := preload("res://src/stations/site_beasts.gd")
 const SiteStealth := preload("res://src/stations/site_stealth.gd")
 const SiteBunker := preload("res://src/stations/site_bunker.gd")
@@ -79,6 +83,13 @@ const FoeWreckers := preload("res://src/onfoot/foe_wreckers.gd")
 const FoeCompany := preload("res://src/onfoot/foe_company.gd")
 const Duel := preload("res://src/onfoot/duel.gd")
 const Rolls := preload("res://src/onfoot/rolls.gd")
+const Tackle := preload("res://src/onfoot/tackle.gd")
+const QuickLoad := preload("res://src/onfoot/quick_load.gd")
+const SiteDoors := preload("res://src/stations/site_doors.gd")
+const Vault := preload("res://src/onfoot/vault.gd")
+const Tuck := preload("res://src/onfoot/tuck.gd")
+const SiteRides := preload("res://src/stations/site_rides.gd")
+const SiteGlass := preload("res://src/stations/site_glass.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const ArcPairs := preload("res://src/onfoot/arc_pairs.gd")
 const Powers := preload("res://src/onfoot/powers.gd")
@@ -106,6 +117,7 @@ const NAV_FINE := 8.0                 # ship mode: nav cell size, centred on til
 const ZOOM := 3.4
 const SPEED := 112.0
 const STANCE_T := 2.0            # v0.83.1 the weapon stays up this long after a shot
+const SIGHTS_T := 0.15           # hipfire to aimed: bringing the sights to your eye
 const OUT_T := 6.0               # and in your hands, muzzle down, this long after that
 const FIGHT_R := 460.0           # a hostile this close who has seen you keeps it up
 const STANCE_TURN := 22.0        # turn rate towards your aim with the weapon up
@@ -224,6 +236,7 @@ var start_room := 0
 var goal_room := 0
 var solids: Array = []          # Rect2 (props that block movement and shots)
 var covers: Array = []          # Rect2 (cover: blocks movement, halves damage)
+var rows: Array = []                # the low cover along the ways, [box, prop] (site_furnish.gd rows())
 var statics: Array = []
 var props: Array = []
 var lamps: Array = []
@@ -237,6 +250,8 @@ var haul_jobs: Array = []       # tagged cargo waiting for a robot
 var astar: AStarGrid2D
 var walk_astar: AStarGrid2D     # v0.47 for people on foot: props and cover count as walls
 var loot_ui = null              # the open loot panel
+var life = null                 # what they do until they notice you (onfoot/foe_life.gd)
+var home_folk = null             # who has an outlaw's place now (onfoot/home_folk.gd)
 var bullets: Array = []         # {p, v, dmg, from_player, life}
 var sparks: Array = []          # {p, t, col}
 var objective := {}             # {kind, p, done, taken}
@@ -261,13 +276,14 @@ const HOSTAGE_NAMES := ["Pell Arno", "Dessa Wynn", "Corin Tal", "Mags Oduya", "L
 const VIP_HP := 90.0
 const FLEE_SPEED := 0.62        # times your walking speed: you can always catch them
 var fauna = null                  # animals: a planet's (planets/wildlife.gd) or a den's (site_beasts.gd)
-var allies: Array = []          # hired crew: {name, p, hp, max_hp, face, walk, moving, cool, to, down, slot}
+var allies: Array = []          # your crew and others on your side: {name, p, hp, max_hp, face, walk, moving, cool, to, down, slot}
 var exit_p := Vector2.ZERO
 var player := {"p": Vector2.ZERO, "face": 0.0, "walk": 0.0, "moving": false, "hp": 100.0, "shield": 0.0,
 	"since_hit": 99.0, "roll": 0.0, "roll_cd": 0.0, "roll_dir": Vector2.ZERO, "cool": 0.0, "reload": 0.0, "ammo": 0, "aim": false, "stance": false, "stick_aim": false}
 var aim := Vector2.RIGHT
 var cam := Vector2.ZERO
 var view_rect := Rect2()
+var blackout := 0.0                # s a mini boss keeps the lights out (ringleaders.gd)
 var baked_scale := Vector2.ZERO
 var dead := false
 var leaving := false
@@ -284,7 +300,14 @@ var brood = Brood.new(self)          # the Vharr's own soldiers (brood.gd)
 var robots = FoeRobots.new(self)     # old security machines (foe_robots.gd)
 var wreckers = FoeWreckers.new(self)   # the Wreckers' specialists (foe_wreckers.gd)
 var company = FoeCompany.new(self)   # company security's specialists (foe_company.gd)
-var rolls = Rolls.new(self)          # the dodge roll: how far, how safe, what a close one pays (rolls.gd)
+var rolls = Rolls.new(self)          # the slide: how far, how safe, what a close one pays (rolls.gd)
+var tackles = Tackle.new(self)      # who a slide knocks down (tackle.gd)
+var loader = QuickLoad.new(self)     # reload again at the right moment (quick_load.gd)
+var doorways = SiteDoors.new(self)   # doors you push open or kick in (site_doors.gd)
+var vaults = Vault.new(self)         # over low things without stopping (vault.gd)
+var tuck = Tuck.new(self)            # tucked in behind cover (tuck.gd)
+var rides = SiteRides.new(self)      # a factory's belts, a mine's carts: cover that moves (site_rides.gd)
+var glass = SiteGlass.new(self)      # the panes on office desks (site_glass.gd)
 var duel = Duel.new(self)            # a boss you have to learn (duel.gd)
 var gfx = GunFx.new(self)   # each gun's own blast, round, hit and handling (gun_fx.gd)
 var tricks = GunTricks.new(self)   # what each gun of yours can do (gun_tricks.gd)
@@ -322,6 +345,7 @@ var ship_mode := false            # v0.48 boarding a disabled ship
 var hold_rooms: Array = []        # ship mode: the cargo hold compartments
 var captain := {}                 # ship mode: the captain (an enemy dict)
 var overview := 0.0               # dev: --foot-overview zoom for layout review shots
+var overview_at := Vector2.INF     # dev: what such a shot is centred on (INF: the middle of the map)
 var music_heat := 0.0             # how tense the job is, 0..3, beyond what the enemies show (core/score.gd)
 var plan := {}                    # v0.56 the site plan (site_layout.gd), {} in ship mode
 var took := {}                    # ship mode: units your robots stowed {item id: n}
@@ -368,6 +392,13 @@ func setup(game, o := {}):
 		generate_ship()
 	else:
 		generate()
+		if mission.has("after_of"):      # an outlaw's place, and nobody left to fight (strongholds.gd)
+			enemies.clear()
+			crates.clear()
+			objective.done = true
+		else:
+			SiteFurnish.rows(self)
+			BigRows.lay(self)
 		SiteFurnish.open_up(self)
 	SiteBeam.setup(self)
 	SitePower.setup(self)
@@ -384,13 +415,22 @@ func setup(game, o := {}):
 	SiteDark.setup(self)
 	SiteBeasts.settle(self)
 	SiteOffer.setup(self)
+	doorways.setup()
+	if life == null:
+		life = SiteLife.make(self)      # what they do until you turn up
+	if mission.has("after_of"):
+		home_folk = HomeFolk.new(self, str(mission.after_of))
 	g.casting.hand_kit(mission)
 	acts.preload_models()
 	sdepth = SiteDepth.new(self)
+	if duel.place != null:             # its picture has all this in it
+		props = duel.place.clear(props)
+		statics = duel.place.clear(statics)
 	if plan.has("calm_r"):             # and nobody inside what was set down after them
 		for e in enemies:
 			if str(e.get("role", "")) != "turret" and blocked(e.p, 8.0):
 				e.p = clear_spot(e.p)
+	rides.settle()
 	relight()
 	floor_layer = make_floor()
 	floor_layer.calm = true
@@ -482,7 +522,7 @@ func site_theme() -> String:
 func generate():
 	# v0.56: a planned site (src/stations/site_layout.gd) themed by the job:
 	# derelict, corporate facility, bunker or outpost, bigger with the tier
-	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else LineDead.make(str(mission.deck), tier_n()) if mission.has("deck") else SiteLayout.plan(site_theme(), tier_n(), rng, Duel.arena(mission))
+	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else LineDead.make(str(mission.deck), tier_n()) if mission.has("deck") else SiteLayout.quiet(site_theme(), Duel.arena(mission), rng) if mission.has("after_of") else SiteLayout.plan(site_theme(), tier_n(), rng, Duel.arena(mission))
 	mw = int(plan.w)
 	mh = int(plan.h)
 	for rm in plan.rooms:
@@ -504,7 +544,13 @@ func generate():
 ## pipeline/prison.py) instead of station plating: rock floors and faces,
 ## ore carts for cover, a floodlight in the old diggings.
 func cave_reskin():
+	var digs := Rect2()                       # where carts run on rails: none stand about beside them
+	if not rides.tracks.is_empty():
+		var dr: Rect2i = rooms[SiteFurnish.tram_room(self)]
+		digs = Rect2(Vector2(dr.position) * T, Vector2(dr.size) * T).grow(T * 4.0)
 	for st in statics:
+		if st[0] == "vx_vr_rail":
+			continue
 		var key := Vector2i((st[1] as Vector2) / T)
 		st[0] = Vary.tile("vx_pr_rock_floor", key.x, key.y)
 	for pr in props:
@@ -518,7 +564,7 @@ func cave_reskin():
 		elif nm == "vx_int_hull_ns":
 			pr[0] = "vx_pr_rock_side"
 		elif nm == "vx_int_cover_cases":
-			pr[0] = "vx_pr_ore_cart"
+			pr[0] = "vx_pr_ore_cart" if not digs.has_point(p) else "vx_int_low_cave_1"
 		elif nm == "vx_pr_floodlight":
 			lamps.append(p)
 
@@ -669,6 +715,13 @@ func trim_crew():
 
 ## Floors, walls, cover, crates, guards and the objective for the rooms.
 func build():
+	shell()
+	if str(plan.get("theme", "")) == "lab":
+		return          # a Beam Relay chamber: its pieces are site_beam.gd's, and no one is here
+	people_and_goods()
+
+## The floor, the walls round it and the way in.
+func shell():
 	# floors (baked) and walls around them
 	if art() != null:
 		art().floors(self)              # drawn by hand (site_art.gd)
@@ -699,8 +752,8 @@ func build():
 	# airlock
 	props.append(["vx_int_bulkhead", exit_p + Vector2(0, -T * 1.2), 0.0, SITE_SLOT, 0.0, exit_p.y - T])
 	lamps.append(exit_p)
-	if str(plan.get("theme", "")) == "lab":
-		return          # a Beam Relay chamber: its pieces are site_beam.gd's, and no one is here
+
+func people_and_goods():
 	# every room: cover, junk, a lamp and its guards
 	var tier := tier_n()
 	var share := {}
@@ -861,18 +914,15 @@ func build():
 		_:
 			objective = {"kind": "clear", "p": gp, "done": false, "taken": false}
 
-## Hired crew who came with you on a dropship start by the airlock.
+## Your crew who came with you on a dropship start by the airlock.
 func spawn_allies():
 	if g.get("roles") == null:
 		return
 	SiteFinale.spawn_marines(self)
 	var i := 0
-	for c in g.roles.boarding():
+	for c in g.roles.squad(mission):
 		var p := exit_p + Vector2(-30.0 + 20.0 * i, T * 1.6)
-		if blocked(p, 6.0):
-			p = player.p
-		allies.append({"name": str(c.name), "p": p, "hp": g.roles.SQUAD_HP, "max_hp": g.roles.SQUAD_HP, "face": -PI * 0.5, "walk": 0.0,
-			"moving": false, "cool": rng.randf_range(0.2, 0.8), "to": p, "down": false, "slot": i, "folk": Folk.armed("pilot", hash(str(c.name)))})
+		allies.append(g.bonds.ally(c, player.p if blocked(p, 6.0) else p, i).merged({"squad": true}))
 		i += 1
 	for c in g.bonds.along(mission):             # somebody of your own crew: it's their mission
 		var at := clear_spot(player.p + Vector2(-26.0, 10.0))
@@ -959,6 +1009,8 @@ func blocked(p: Vector2, r: float) -> bool:
 
 ## Clear line between two points (walls and big props block it; cover does not).
 func los(a: Vector2, b: Vector2) -> bool:
+	if doorways.stops(a, b):
+		return false
 	var d := b - a
 	var n := int(d.length() / 8.0) + 1
 	for i in range(1, n):
@@ -991,7 +1043,7 @@ func move(p: Vector2, step: Vector2, r: float) -> Vector2:
 func _process(dt: float):
 	if g == null:
 		return
-	dt = rolls.slow(feel.slow(dt))
+	dt = g.highs.slow(rolls.slow(feel.slow(dt)), self)
 	t += dt
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
@@ -1018,7 +1070,9 @@ func _process(dt: float):
 	wreckers.step(dt)
 	company.step(dt)
 	rolls.step(dt)
+	doorways.step(dt)
 	duel.step(dt)
+	g.leaders.step(self, dt)
 	tricks.step(dt)
 	pair.step(dt)
 	might.step(dt)
@@ -1032,12 +1086,17 @@ func _process(dt: float):
 	SiteStealth.step(self, dt)
 	if not duel.shut_in():
 		SiteBunker.step(self, dt)
+	rides.step(dt)
 	SiteBreach.step(self, dt)
 	DeadShip.step(self, dt)
 	SiteFinale.step(self, dt)
 	SiteOffer.step(self, dt)
 	SiteRun.step(self, dt)
 	SiteRob.step(self)
+	if life is SiteLife:
+		life.step(dt)
+	if home_folk != null:
+		home_folk.step(dt)
 	bump_bodies()
 	for s in sparks:
 		s.t -= dt
@@ -1046,6 +1105,7 @@ func _process(dt: float):
 	update_near()
 	# camera
 	var vs := get_viewport_rect().size
+	view_deg = g.cams.foot(self, view_deg, dt)
 	var sy := cos(deg_to_rad(view_deg))
 	var vt := tan(deg_to_rad(view_deg))
 	var focus: Vector2 = player.p - Vector2(0, (GUN_H + floor_rise(player.p)) * vt) + (aim * 70.0 * float(stats().get("look", 1.0)) if player.aim else aim * 24.0)
@@ -1055,7 +1115,7 @@ func _process(dt: float):
 	if overview > 0.0:
 		# dev (--foot-overview 0.3): the whole map in view, for layout review
 		z = ZOOM * overview
-		cam = Vector2(mw, mh) * T * 0.5
+		cam = Vector2(mw, mh) * T * 0.5 if overview_at == Vector2.INF else overview_at
 	world.scale = Vector2(z, z * sy)
 	world.position = (vs * 0.5 - cam * world.scale + shake_offset()).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
@@ -1065,7 +1125,7 @@ func _process(dt: float):
 		# v0.170: a boarded ship's walls fade where they would hide you
 		vox.xray_k = FootZoom.xray(vox.xray_k, true, dt)
 		vox.xray_p = player.p
-	if FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled()):
+	if FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled() and view_deg == g.cams.foot_want(self)):
 		baked_scale = world.scale
 		floor_layer.bake(world.scale, vt)
 	vox.queue_redraw()
@@ -1133,6 +1193,7 @@ func mouse_room() -> Vector2:
 	return q + Vector2(0, GUN_H * vox.view_tan)
 
 func step_player(dt: float):
+	dt = g.highs.own(dt)              # Starsalt slows everything but you
 	var p: Vector2 = player.p
 	player.since_hit = float(player.since_hit) + dt
 	if float(player.since_hit) > SHIELD_DELAY - g.personal.perk("shield_wait"):
@@ -1155,11 +1216,13 @@ func step_player(dt: float):
 		var ma := mouse_room() - p
 		if ma.length() > 4.0:
 			aim = ma.normalized()
+	aim = g.highs.sway(aim, t)
 	var aimed: bool = player.get("aim", false)
 	player.aim = bot.ads if bot != null else Input.is_action_pressed("ads") and not g.controls.ui_captures_any()
 	player.aim = might.held(pair.held(player.aim))
 	if player.aim and not aimed:
 		player.aim_t0 = t
+	player.sights = move_toward(float(player.get("sights", 0.0)), 1.0 if player.aim else 0.0, dt / SIGHTS_T)
 	var raw: Vector2 = g.controls.move_vector() if bot == null else bot.move_dir
 	# v0.83.1 the station walk (Gait, as in the exchange and hangar): steps
 	# ease in and out over a beat instead of snapping to full speed, and
@@ -1167,16 +1230,24 @@ func step_player(dt: float):
 	# still moving.
 	var dir: Vector2 = Gait.ease_move(player, raw, dt)
 	player.stick_aim = stick.length() > 0.2
-	if rolls.busy():
+	if vaults.going():
+		p = vaults.move(dt)
+	elif tuck.on:
+		p = tuck.move(p, raw, dt)
+	elif rolls.busy():
 		p = rolls.move(p, dt)
+		# as below: with no aim of your own, you aim the way you go
+		if bot == null and (g.controls.device == "pad" or g.touch) and stick.length() <= 0.2:
+			aim = player.roll_dir
 	else:
 		player.moving = dir.length() > 0.02
 		if player.moving:
 			var sp: float = SPEED * g.personal.speed_mult() * (0.6 if player.aim else 1.0)
 			# shops stage 3: sprint while you have the stamina for it
-			if not player.aim and want_sprint(raw) and (float(player.get("stam", 0.0)) > 0.0 or g.boosts.free_sprint()):
+			var free: bool = g.boosts.free_sprint() or rolls.at_ease()      # as the slide: it costs only in a fight
+			if not player.aim and want_sprint(raw) and (float(player.get("stam", 0.0)) > 0.0 or free):
 				sp *= g.personal.SPRINT_MULT
-				if not g.boosts.free_sprint():
+				if not free:
 					player.stam = maxf(0.0, float(player.stam) - g.personal.SPRINT_DRAIN * dt)
 					player.stam_t = t
 				player.sprint = true
@@ -1186,6 +1257,8 @@ func step_player(dt: float):
 			if gs.has("slow") and t - float(player.get("last_shot", -99.0)) < 0.3:
 				sp *= float(gs.slow)
 			var step: Vector2 = dir * sp * dt
+			if bot == null and vaults.run(raw):
+				step = Vector2.ZERO
 			p = move(p, step, 7.0)
 			player.walk = float(player.walk) + step.length()
 			# on a pad or touch with the aim stick at rest, you aim where you walk
@@ -1193,11 +1266,11 @@ func step_player(dt: float):
 				aim = raw.normalized()
 		player.stance = in_stance()
 		player.face = face_toward(float(player.face), dir, dt)
-		if g.ui.touch_ctrl.fire_held() and not g.smoke and not g.controls.ui_captures_any():
-			fire()
+	if g.ui.touch_ctrl.fire_held() and not g.smoke and not g.controls.ui_captures_any():
+		fire()
 	player.p = p
 	step_stamina(dt)
-	g.boosts.step(dt)
+	g.boosts.step(dt, self)
 
 ## What the job does to your pace: someone on your shoulders.
 func pace_mult() -> float:
@@ -1210,11 +1283,7 @@ func want_sprint(raw: Vector2) -> bool:
 		return false
 	if bot != null:
 		return bool(bot.get("sprint"))
-	if g.controls.ui_captures_any():
-		return false
-	if g.controls.by_id.has("sprint") and Input.is_action_pressed("sprint"):
-		return true
-	return (g.controls.device == "pad" or g.touch) and raw.length() > 0.97
+	return g.controls.sprinting(raw)
 
 ## Pay for a dodge out of your stamina. False, and you're told, when there
 ## isn't enough. Somebody without stamina (no "stam") dodges free.
@@ -1224,7 +1293,7 @@ func spend_dodge(cost: float) -> bool:
 	if float(player.stam) < cost:
 		if t - float(player.get("stam_warn", -9.0)) > 1.5:
 			player.stam_warn = t
-			g.notify("Too winded to roll: let your stamina come back", Color("#ffb347"))
+			g.notify("Too winded to slide: let your stamina come back", Color("#ffb347"))
 		return false
 	player.stam = float(player.stam) - cost
 	player.stam_t = t
@@ -1272,6 +1341,8 @@ func eat_food() -> bool:
 func in_stance() -> bool:
 	if player.aim or pair.out or might.busy() or player.get("stick_aim", false):
 		return true
+	if rolls.runs() and t - float(player.get("last_shot", -99.0)) > 0.3:
+		return false                   # sprinting: the gun comes down
 	if t - float(player.get("last_shot", -99.0)) < STANCE_T:
 		return true
 	for e in enemies:
@@ -1306,6 +1377,8 @@ func player_look() -> Dictionary:
 
 func player_pose() -> String:
 	var act: String = acts.pose()
+	if act == "" and get("pets") != null:
+		act = get("pets").pose()
 	if act != "":
 		return act
 	if pair.pose() != "":
@@ -1316,15 +1389,25 @@ func player_pose() -> String:
 	if up:
 		player.out_till = t + OUT_T
 	var hold := "aim" if up else ("low" if float(player.roll) <= 0.0 and gun_out() else "")
+	if rolls.jointed():                   # your legs are its
+		return "idle" if hold == "" else hold
 	if player.moving and float(player.roll) <= 0.0:
 		var ps := Gait.pose(float(player.walk), true)
 		# gun overhaul: weapon up, you walk with it raised
 		return ps if hold == "" else (hold if ps == "idle" else hold + "_" + ps)
 	return "idle" if hold == "" else hold
 
+## Plates or stone underfoot, that a slide strikes sparks from.
+func hard_floor() -> bool:
+	return theme() != "cave"
+
 func player_bob(pose: String) -> float:
+	if vaults.going():
+		return vaults.lift()
+	if rolls.jointed() and (pose.begins_with("act:load") or not pose.begins_with("act:") or rolls.legs()):
+		return 0.0
 	if rolls.busy():
-		return acts.Tumble.lift(acts.rolled())
+		return acts.Tumble.lift(acts.rolled(), rolls.on)
 	if pose.begins_with("act:"):
 		return (Gait.bounce(float(player.walk), true, 0.5) if player.moving and not pair.flying_high() else 0.0) + might.lift() + pair.lift()
 	if pose in ["aim", "low", "idle"]:
@@ -1386,6 +1469,15 @@ func _unhandled_input(e: InputEvent):
 					swapped()
 				break
 
+## How your hands are in a slide: your gun up or low, or "" with none out.
+func slide_arms() -> String:
+	if pair.out or might.busy():
+		return ""
+	var big := str(stats().get("hold", "rifle")) == "rifle"
+	if in_stance():
+		return "rifle" if big else "aim"
+	return ("low" if big else "lowp") if gun_out() else ""
+
 ## A fight you learn, where every close dodge slows time.
 func quick_rolls() -> bool:
 	return duel.live()
@@ -1398,9 +1490,13 @@ func roll():
 		return
 	if SiteOffer.laden(self):
 		return
-	if not spend_dodge(g.personal.ROLL_STAMINA):
-		return
 	var dir: Vector2 = g.controls.move_vector() if bot == null or not quick_rolls() else bot.move_dir
+	if bot == null and vaults.press(dir):
+		tuck.leave()
+		return
+	if not rolls.at_ease() and not spend_dodge(g.personal.ROLL_STAMINA):
+		return
+	tuck.leave()
 	rolls.begin(dir.normalized() if dir.length() > 0.1 else aim)
 
 ## Reload from your spare magazines (shops stage 2): the gun is topped up
@@ -1414,7 +1510,10 @@ func reload():
 		might.special()
 		return
 	tricks.reload()
-	if float(player.reload) > 0.0 or int(player.ammo) >= int(stats().mag) or stats().has("regrow"):
+	if float(player.reload) > 0.0:
+		loader.tap()
+		return
+	if int(player.ammo) >= int(stats().mag) or stats().has("regrow"):
 		return
 	var gk := str(g.personal.gun().get("key", ""))
 	var lo = g.get("loadout")
@@ -1424,6 +1523,7 @@ func reload():
 			g.notify("Out of magazines for the %s: swap guns, loot spares or restock at your ship" % g.personal.gun_name(g.personal.gun()), Color("#ffb347"))
 		return
 	player.reload = float(stats().reload)
+	loader.start()
 
 ## The reload is done: the gun is topped up from your spare magazines.
 func finish_reload():
@@ -1502,12 +1602,12 @@ func step_gun(gs: Dictionary, dt: float):
 ## rounds burst_gap apart then waits; the LMG spins up from rate0 to rate
 ## over spin_t of held fire; a charge gun's capacitor fills between shots.
 func fire() -> bool:
-	if rolls.busy():
-		return false
+	if vaults.going():
+		return false                       # one hand is on the crate
 	if pair.out:
-		return pair.attack()
+		return not rolls.busy() and pair.attack()
 	if might.busy():
-		return might.attack()
+		return not rolls.busy() and might.attack()
 	var may: bool = tricks.pull(stats())
 	player.pull_t = t
 	if float(player.cool) > 0.0 or float(player.reload) > 0.0 or int(player.get("burst_left", 0)) > 0 or not may:
@@ -1529,6 +1629,11 @@ func fire() -> bool:
 	shoot(gs)
 	return true
 
+## How far a shot may stray from your aim now, radians either way: wide at the
+## hip (hipfire), tight down the sights, wider the longer you hold the trigger.
+func shot_spread(gs: Dictionary) -> float:
+	return GunMods.scatter(gs, player, t) * SiteOffer.grip(self, gs, true)
+
 ## One round leaves the gun (all its pellets): bullets in the gun's own
 ## style, a muzzle flash, a spent casing, recoil bloom and a screen kick.
 func shoot(gs: Dictionary):
@@ -1536,7 +1641,7 @@ func shoot(gs: Dictionary):
 		return
 	tricks.ready(gs)
 	player.ammo = int(player.ammo) - 1
-	var spread: float = float(gs.spread) * (1.0 + float(player.get("bloom", 0.0))) * GunMods.steady(gs, player, t) * SiteOffer.grip(self, gs, true)
+	var spread := shot_spread(gs)
 	player.bloom = minf(1.8, float(player.get("bloom", 0.0)) + float(gs.get("kick", 0.1)))
 	# v0.26 crafted guns: a charge rifle's capacitor fills between shots
 	var dmg := float(gs.dmg)
@@ -1546,6 +1651,8 @@ func shoot(gs: Dictionary):
 		charged = clampf(idle / float(gs.charge), 0.0, 1.0)
 		dmg *= 1.0 + float(gs.get("charge_k", 1.0)) * charged
 	player.last_shot = t
+	if rolls.busy():
+		rolls.face = aim.angle()      # round at once: the shot leaves your gun, not your back
 	# up against a wall or a crate the muzzle is inside it: fire from the body
 	var reach := 22.0 if str(gs.get("hold", "rifle")) == "rifle" else 14.0
 	var muzzle: Vector2 = player.p + aim * reach
@@ -1561,6 +1668,7 @@ func shoot(gs: Dictionary):
 		var life := float(gs.range) / sp * (rng.randf_range(0.7, 1.0) if shot == "pellet" else 1.0)
 		var b := {"p": muzzle, "o": muzzle, "v": Vector2.from_angle(a) * sp, "dmg": dmg, "player": true,
 			"life": life, "life0": life, "col": col, "shot": shot, "gun": gk}
+		g.highs.arm(b)
 		if shot == "grenade" or gs.get("nade", false):
 			# lobbed: it lands at the cursor (or its range) and bursts there
 			var to: Vector2 = mouse_room() if bot == null and not g.smoke and g.controls.device != "pad" and not g.touch else player.p + aim * float(gs.range)
@@ -1578,6 +1686,7 @@ func shoot(gs: Dictionary):
 		tricks.arm(b, gs)
 		bullets.append(b)
 	tricks.after(gs)
+	g.highs.fired(self)
 	var big := 0.8 + charged * 0.4 if gs.has("charge") else 1.0
 	flashes.append({"far": GunMods.reach(g.personal.gun()), "p": muzzle, "a": aim.angle(), "t": GunFx.blast_time(gk), "t0": GunFx.blast_time(gk), "size": float(gs.get("flash", 6.0)) * big, "col": col, "shot": shot, "gun": gk, "k": big, "who": player.p})
 	gfx.fired(gk, big)
@@ -1635,8 +1744,11 @@ func stim() -> bool:
 	if not g.boosts.use_stim(self):
 		if t - float(player.get("stim_warn", -9.0)) > 2.0:
 			player.stim_warn = t
-			g.notify("%s is still working" % str(g.boosts.ITEMS[g.boosts.on].name) if g.boosts.active() else "You're still coming down: nothing else will take" if g.boosts.crashing() else "No stims: buy them at a stim shop", Color("#ffb347"))
+			g.notify("%s is still working" % str(g.boosts.ITEMS[g.boosts.on].name) if g.boosts.active() else "You're still coming down: nothing else will take" if g.boosts.crashing() else "No stims: buy them at a stim shop, or pocket a dose of what you smuggle", Color("#ffb347"))
 		return false
+	if g.boosts.on in g.boosts.DRUGS:
+		g.highs.felt(self)
+		return true
 	var it: Dictionary = g.boosts.ITEMS[g.boosts.on]
 	g.notify("%s: %s" % [str(it.name), g.boosts.text(g.boosts.on)], Color(str(it.col)))
 	acts.healed()
@@ -1742,9 +1854,11 @@ func smoked(a: Vector2, b: Vector2) -> bool:
 
 func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.dmg, gun := ""):
 	blasts.append({"p": p, "t": 0.45, "r": r, "gun": gun})
+	doorways.blast(p, r)
 	for k in range(10):
 		sparks.append({"p": p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, r * 0.7), "t": rng.randf_range(0.3, 0.6), "col": Color(1.0, rng.randf_range(0.4, 0.8), 0.2)})
 	g.audio.play("explode", Vector2.ZERO, -3.0)
+	glass.blast(p, r)
 	if player.p.distance_to(p) < 260.0:
 		shake = maxf(shake, 1.0 - player.p.distance_to(p) / 300.0)
 	for e in enemies:
@@ -1808,6 +1922,8 @@ func _move(p: Vector2, step: Vector2, r: float) -> Vector2:
 ## A quick strike in front of you; in a whole set that has one, its blade and
 ## shield come out instead, or the set does what it can (powers.gd).
 func melee() -> bool:
+	if doorways.kick():
+		return false
 	if pair.toggle() or might.press():
 		return false
 	if melee_cd > 0.0 or dead or rolls.busy():
@@ -1823,7 +1939,7 @@ func melee() -> bool:
 			continue
 		hit = true
 		# a takedown: an enemy that hasn't seen you, struck from behind
-		var unaware: bool = e.state == "patrol" and absf(angle_difference(float(e.face), d.angle())) < PI * 0.5
+		var unaware: bool = e.state == "patrol" and absf(angle_difference(float(e.face), d.angle())) < PI * 0.5 or life != null and life.helpless(e)
 		var dmg: float = float(MELEE.dmg) * g.personal.dmg_mult()
 		if unaware and not e.boss:
 			dmg = float(e.hp) + 1.0
@@ -1842,7 +1958,7 @@ func melee() -> bool:
 
 func shake_offset() -> Vector2:
 	if shake <= 0.0:
-		return feel.offset()
+		return feel.offset() + rolls.motion.jolt(g)
 	return feel.offset() + Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * 7.0 * shake * shake
 
 func alert_near(p: Vector2, r: float, room := -1):
@@ -1871,8 +1987,9 @@ func hurt_player(dmg: float, from: Vector2, air := false):
 		acts.ward(player.p, (from - player.p).angle())
 	player.shield = float(player.shield) - sh
 	player.hp = float(player.hp) - (dmg - sh)
-	hurt_flash = 1.0 if sh < dmg else maxf(hurt_flash, 0.25)
-	feel.hurt(from, dmg, sh >= dmg)
+	if not g.highs.numb():
+		hurt_flash = 1.0 if sh < dmg else maxf(hurt_flash, 0.25)
+		feel.hurt(from, dmg, sh >= dmg)
 	if float(player.hp) <= 0.0:
 		die()
 
@@ -1886,7 +2003,7 @@ func die():
 	var bx: Dictionary = g.loadout.make_box(body_key(), at, int(mission.get("wi", -1)), player.p)
 	var lost: Array = bx.items               # what you had on you waits here a while (careers/losses.gd)
 	if g.get("roles") != null:
-		g.roles.squad_back(downed(true), true)
+		g.roles.squad_back(allies, true)
 		g.roles.set_injury(0.0)
 	if ship_mode:
 		finish_ship(true)
@@ -1894,7 +2011,7 @@ func die():
 	g.losses.tell("You died", "At %s." % at if at != "" else "", lost, [], [], bx if body_key() != "" else {})
 	g.audio.play("explode", Vector2.ZERO)
 	if g.get("scenes") != null:
-		g.scenes.exit({"exit_label": "PRISON" if where == "prison" else "MED BAY", "exit_sub": "Gravelock" if where == "prison" else "You died"})
+		g.scenes.exit({"exit_label": "PRISON" if where == "prison" else "MED BAY", "exit_sub": str(g.law.house().name) if where == "prison" else "You died"})
 
 # ------------------------------------------------------------- enemies
 
@@ -1912,7 +2029,7 @@ func passes() -> bool:
 	return false
 
 func sees(e: Dictionary) -> bool:
-	return not tricks.hidden() and not might.under() and e.p.distance_to(player.p) < see_r() and los(e.p, player.p) and not smoked(e.p, player.p)
+	return not tricks.hidden() and not might.under() and e.p.distance_to(player.p) < see_r() and los(e.p, player.p) and not smoked(e.p, player.p) and (life == null or life.looks(e, player.p))
 
 ## Who a guard goes for: the closest of you and your standing crew that it
 ## can see ({} = nobody in sight). {"p", "ally" (the crew dict, or null)}.
@@ -1975,6 +2092,10 @@ func step_enemy(e: Dictionary, dt: float):
 	if duel.owns(e):
 		duel.act(dt)
 		return
+	if e.has("leader") and g.leaders.act(self, e, dt):
+		return
+	if life != null and life.first(e, dt):
+		return
 	brood.kind(e)                              # settles which husks are soldiers
 	robots.kind(e)
 	wreckers.kind(e)
@@ -2032,6 +2153,8 @@ func step_enemy(e: Dictionary, dt: float):
 			e.cool = maxf(float(e.cool), rng.randf_range(float(td().react[0]), float(td().react[1])))
 			g.audio.play("alert", Vector2.ZERO, -8.0)
 			alert_near(e.p, 220.0, int(e.room))     # v0.56: the whole room wakes with them
+		elif life != null and life.idle(e, sp, dt):
+			return
 		else:
 			e.wait = float(e.wait) - dt
 			if float(e.wait) <= 0.0:
@@ -2168,7 +2291,7 @@ func maybe_foe_nade(e: Dictionary, tp: Vector2):
 	tactics.shout(e, "nade")
 	throw_nade(e.p, tp + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 26.0), false)
 
-# ------------------------------------------------------------- hired crew
+# ------------------------------------------------------------ your side
 
 func hurt_ally(a: Dictionary, dmg: float, from: Vector2):
 	if a.has("decoy"):
@@ -2192,13 +2315,8 @@ func revive(a: Dictionary):
 		g.roles.st().revives = int(g.roles.st().revives) + 1
 	g.notify("%s is back on their feet" % str(a.name), Color("#8fe07a"))
 
-## hired: only your own crew, not the marines of a boarding party.
-func downed(hired := false) -> int:
-	var n := 0
-	for a in allies:
-		if a.down and not (hired and (a.get("marine", false) or a.has("mate"))):
-			n += 1
-	return n
+func downed() -> int:
+	return allies.filter(func(a): return a.down).size()
 
 ## The closest living guard a crew member at p can see and reach.
 func ally_target(p: Vector2) -> Dictionary:
@@ -2319,7 +2437,7 @@ func turn(face: float, to: float, dt: float, rate := 10.0) -> float:
 	var dd := angle_difference(face, to)
 	return face + clampf(dd * minf(1.0, dt * rate), -12.0 * dt, 12.0 * dt)
 
-## Bodies don't overlap: enemies, your hired crew and the crewman you came
+## Bodies don't overlap: enemies, your crew and the crewman you came
 ## to rescue shuffle apart, and you push any of them aside as you walk.
 func bump_bodies():
 	var bodies: Array = []
@@ -2391,7 +2509,7 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 			return
 		blast = true                           # its own plate decides, not what it stands behind
 	elif mine:
-		dmg *= rolls.bonus()
+		dmg *= rolls.bonus() * tackles.worth(e)
 	var full := dmg
 	if not blast and shielded(e, from):
 		dmg *= SHIELD_PASS
@@ -2401,6 +2519,8 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 		dmg *= SiteBunker.FRONT_PASS      # a gun nest's shield
 		sparks.append({"p": e.p + (from - e.p).normalized() * 12.0, "t": 0.15, "col": Color(1.0, 0.85, 0.5)})
 	var taken := dmg * (1.0 if blast or flies(e) else cover_mult(e.p, from))
+	if life != null and life.hurt(e, taken):
+		return
 	taken = SiteFinale.hurt(self, e, taken, from, blast)
 	if taken < 0.0:
 		return
@@ -2532,6 +2652,8 @@ func step_bullets(dt: float):
 			for ei in range(enemies.size()):
 				var e: Dictionary = enemies[ei]
 				if not e.dead and not (b.get("hits", []) as Array).has(ei) and HitShape.on_line(HitShape.foe(e), b.p, np):
+					if b.get("cinder", false):
+						tricks.light(e, float(b.dmg) * g.highs.CINDER_K)
 					hurt_enemy(e, float(b.dmg) * tricks.hit(b, e), b.get("from", player.p), false, not b.has("from"))
 					if not b.has("from"):
 						pair.fed(float(b.dmg))
@@ -2571,7 +2693,7 @@ func step_bullets(dt: float):
 				b.life = -1.0
 				b.p = np
 				continue
-			if thrown.stops(b, np) or pair.stops(b, np):
+			if thrown.stops(b, np) or pair.stops(b, np) or tuck.stops(b, np) or glass.stops(b, np):
 				b.life = -1.0
 				b.p = np
 				continue
@@ -2934,6 +3056,8 @@ func objective_text() -> String:
 		return SiteFinale.text(self)
 	if DeadShip.applies(self):
 		return DeadShip.text(self)
+	if mission.get("stray", false) and mission.has("home"):
+		return Strongholds.text(mission, done)
 	if ship_mode:
 		var hold := "hold empty" if stacks_left() == 0 else "%d cargo stack%s in the hold" % [stacks_left(), "" if stacks_left() == 1 else "s"]
 		if done:
@@ -3035,6 +3159,8 @@ func update_near():
 	if p.distance_to(exit_p) < 40.0:
 		near = {"kind": "exit"}
 		prompt = g.controls.prompt("interact") + " Leave the station" + (" and finish the contract" if objective.done else (" (contract failed)" if objective.get("failed", false) else " (contract stays open)"))
+		if mission.get("stray", false) and mission.has("home"):
+			prompt = g.controls.prompt("interact") + Strongholds.way_out(objective.done)
 		var late: String = SiteOffer.behind(self)
 		if late != "":
 			prompt += "  ·  " + late
@@ -3076,7 +3202,9 @@ func update_near():
 		return
 	if SiteStealth.near(self):
 		return
-	if SiteBunker.near(self):
+	if SiteBunker.near(self) or life is SiteLife and life.near():
+		return
+	if home_folk != null and home_folk.near():
 		return
 	for c in crates:
 		if p.distance_to(c.p) < 30.0 and (not c.open or not (c.get("items", []) as Array).is_empty()):
@@ -3099,6 +3227,8 @@ func update_near():
 			else:
 				prompt = g.controls.prompt("interact") + " Tag %d %s for your loader robots" % [mini(int(cg.n), tag_room(cg)) if cg.has("stash") else int(cg.n), nm]
 			return
+	if rides.near():
+		return
 	SiteOffer.last(self)
 
 func interact():
@@ -3108,6 +3238,8 @@ func interact():
 	match str(near.kind):
 		"exit":
 			leave()
+		"folk":
+			home_folk.use(near)
 		"crate":
 			open_crate(near.c)
 		"drop":
@@ -3123,7 +3255,7 @@ func interact():
 			if objective.kind == "vault":
 				var vi: Array = CrateLoot.cover(vault_loot())
 				drops.append({"p": objective.p + Vector2(0, 22), "items": vi, "kind": "body", "name": "The vault", "hint": "What you left in it.", "ask": "Search the vault"})
-				open_loot("THE VAULT", "Relic gear. Take what fits, and get out before anyone notices.", vi)
+				open_loot("THE VAULT", "Relic gear. Take what fits, and get out before anyone notices.", vi, Callable(), {"sealed": true})
 			if bool(mission.get("illegal", false)):
 				SiteRob.took(self)
 			else:
@@ -3149,6 +3281,10 @@ func interact():
 			SiteStealth.use(self, near.term)
 		"breach", "bk_locker", "bk_relay":
 			SiteBunker.use(self, near)
+		"belts", "cart":
+			rides.use(near)
+		"life":
+			life.use(near)
 		"fin_take":
 			SiteFinale.use(self)
 		"br_door", "br_vent", "br_abort":
@@ -3212,7 +3348,7 @@ func open_crate(c: Dictionary):
 		c.items = CrateLoot.cover(crate_loot(c))        # the search uncovers them (ui/loot_reveal.gd)
 		save_crate(c)
 		Air.pulse(self, c.p, Color(1.0, 0.78, 0.4), 130.0 if c.rare else 60.0, 1.4 if c.rare else 0.8)
-	acts.then(0.45 if t - float(c.get("lid_t", -9.0)) < 0.1 else 0.15, func(): open_loot("SUPPLY CRATE" if not c.rare else "VAULT CRATE", "Take what fits in your inventory.", c.items, func(): save_crate(c)))
+	acts.then(0.45 if t - float(c.get("lid_t", -9.0)) < 0.1 else 0.15, func(): open_loot("SUPPLY CRATE" if not c.rare else "VAULT CRATE", "Take what fits in your inventory.", c.items, func(): save_crate(c), {"sealed": true}))
 
 ## Credits you turn up, with your armour's perk.
 func found_cr(n: int) -> int:
@@ -3242,6 +3378,8 @@ func loot_mag_gun() -> String:
 ## A downed enemy's gear: often their gun, sometimes a suit piece, gang
 ## tags or data chips, and a few credits.
 func body_loot(e: Dictionary) -> Array:
+	if e.has("leader"):
+		return g.leaders.loot(self, e)
 	var tier := tier_n()
 	var fk := str(mission.foe)
 	if str(e.get("bot", "")) != "" or str(e.get("co", "")) == "hound":
@@ -3313,6 +3451,8 @@ func save_crate(c: Dictionary):
 
 ## The place a body box here belongs to ("": gear can't wait here).
 func body_key() -> String:
+	if mission.has("home"):
+		return "home:" + str(mission.home)    # the same place, whoever sent you (strongholds.gd)
 	if str(mission.get("id", "")) != "":
 		return str(mission.id)                # a contract's site
 	if mission.has("ship_id"):
@@ -3426,6 +3566,7 @@ func build_ship_nav():
 				walk_astar.set_point_solid(Vector2i(x, y), true)
 	_nav_mark(astar, solids, 0.0)
 	_nav_mark(walk_astar, solids + covers, 4.0)
+	_nav_mark(walk_astar, rows.map(func(q): return q[0]), 7.0)      # out in the open: nobody has to brush past those
 
 func _nav_mark(a: AStarGrid2D, rects: Array, grow: float):
 	var n := nav_size()
@@ -3533,6 +3674,10 @@ func board_demo():
 		for k in range(40):
 			step_bots(1.0 / 30.0)
 	cam = player.p
+
+## What a stack to be stolen looks like.
+func stack_model(cg: Dictionary) -> String:
+	return CargoFx.hold_crate(str(cg.stash), str(cg.size))
 
 ## Bulk cargo on this site, from its own random stream so the rest of the
 ## layout doesn't change: salvage everywhere, contraband in bandit holds,
@@ -3677,13 +3822,17 @@ func tag_cargo(cg: Dictionary) -> bool:
 	g.notify("Tagged: your loader robots are coming for it", Color("#56d8ff"))
 	return true
 
+## Where your robots come in and put things down (store_deck.gd: the loading lock).
+func load_p() -> Vector2:
+	return exit_p
+
 func spawn_bots():
 	var n := 2
 	var h: Dictionary = g.db.hull(int(g.S.hull_id))
 	if str(h.get("cls", "S")) in ["L", "XL", "C"]:
 		n = 3
 	for i in range(n):
-		bots.append({"p": exit_p + Vector2(-14.0 + 14.0 * i, -T * 0.6), "home": exit_p + Vector2(-14.0 + 14.0 * i, -T * 0.4), "path": [],
+		bots.append({"p": load_p() + Vector2(-14.0 + 14.0 * i, -T * 0.6), "home": load_p() + Vector2(-14.0 + 14.0 * i, -T * 0.4), "path": [],
 			"job": {}, "carry": "", "face": PI * 0.5, "k": rng.randf() * 3.0, "wait": 0.6 * i, "stage": ""})
 
 func path_to(a: Vector2, b: Vector2) -> Array:
@@ -3794,7 +3943,7 @@ func bot_arrived(b: Dictionary):
 		for i in range(covers.size() - 1, -1, -1):
 			if (covers[i] as Rect2).has_point(j.p):
 				covers.remove_at(i)
-		b.path = path_to(b.p, exit_p + Vector2(0, -T * 0.6))
+		b.path = path_to(b.p, load_p() + Vector2(0, -T * 0.6))
 		g.audio.play("clamp", Vector2.ZERO, -8.0)
 	else:
 		var id := str(j.k).substr(6)
@@ -3851,6 +4000,19 @@ func floor_area() -> String:
 func _exit_tree():
 	if g != null and g.get("dropped") != null:
 		g.dropped.left(floor_area())
+	_keep_won()
+
+## What a boss you can't fight again had and you left lying goes to your base (careers/once.gd).
+func _keep_won():
+	if g == null or g.get("once") == null:
+		return
+	for d in drops:
+		if not d.has("box"):
+			g.once.rescue(d.items)
+	var h = get("giant")                  # a giant beast nobody cut up (surface.gd)
+	if h != null and bool(h.terms.get("done", false)) and not bool(h.terms.get("taken", false)):
+		h.terms.taken = true
+		g.once.rescue(g.giants.loot(h.terms))
 
 func leave():
 	if leaving:
@@ -3862,10 +4024,12 @@ func leave():
 		g.notify("%d tagged crate%s left behind" % [left, "" if left == 1 else "s"], Color("#ff8a4a"))
 	var note := ""
 	if g.get("roles") != null:
-		g.roles.squad_back(downed(true), objective.done)
+		g.roles.squad_back(allies, objective.done)
 		g.roles.set_injury(g.personal.max_hp() - float(player.hp))
 	if ship_mode:
 		finish_ship(false)
+	elif mission.get("stray", false):
+		pass                                     # nobody sent you (careers/strongholds.gd)
 	elif objective.done:
 		if not loot_log.is_empty():
 			note = " · loot: " + ", ".join(loot_log.slice(0, 4))
@@ -3903,7 +4067,8 @@ func relight():
 					if not lc.is_empty():
 						lm.pool(p, T * 2.8, lc[0], float(lc[1]) * 0.7)
 	var dirs := [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]
-	for q in tiles:
+	var dark_now: bool = blackout > 0.0 or life is SiteLife and life.out()      # somebody pulled the breaker
+	for q in tiles if not dark_now else {}:
 		var ec: Array = edge_light(q)
 		if ec.is_empty():
 			continue
@@ -3913,9 +4078,10 @@ func relight():
 				var e := c + Vector2(d) * T * 0.42
 				var along := Vector2(-d.y, d.x) * T * 0.5
 				lm.strip(e - along, e + along, T * 0.55, ec[0], float(ec[1]))
-	paint_light(lm)
-	if sdepth != null:
-		sdepth.paint(lm)
+	if not dark_now:
+		paint_light(lm)
+		if sdepth != null:
+			sdepth.paint(lm)
 	if layout != null:
 		layout.lit = true
 	lmap = lm
@@ -3926,11 +4092,11 @@ func relight():
 ## (site_layout.gd) picks the mood: a deserted station is cold and nearly
 ## dark, a corporate facility clean and bright, a bunker low and harsh, an
 ## outpost floodlit, a cave hideout black rock under strung lanterns.
-const THEME_MOOD := {"derelict": "deserted", "facility": "facility", "bunker": "bunker", "outpost": "outpost", "cave": "cave", "lab": "atelier"}
+const THEME_MOOD := {"derelict": "deserted", "facility": "facility", "bunker": "bunker", "outpost": "outpost", "cave": "cave", "lab": "atelier", "dock": "outpost", "range": "facility"}
 ## Wall and fitting tint per theme (the rust slot): rust-brown wrecks, pale
 ## corporate panels, olive military, frontier orange-grey, dark rock.
 const THEME_TINT := {"derelict": Color("#5a4a40"), "facility": Color("#8c96a4"), "bunker": Color("#4d5238"),
-	"outpost": Color("#6e5a48"), "cave": Color("#4a3f38"), "lab": Color("#8a7a66")}
+	"outpost": Color("#6e5a48"), "cave": Color("#4a3f38"), "lab": Color("#8a7a66"), "dock": Color("#5f5f66"), "range": Color("#8a7a66")}
 
 func theme() -> String:
 	return "ship" if ship_mode else str(plan.get("theme", "derelict"))
@@ -3958,8 +4124,12 @@ func air_mood() -> Dictionary:
 	return AIRS.get(light_mood(), {})
 
 func light_mood() -> String:
+	if blackout > 0.0:
+		return "deserted"        # a mini boss put the lights out (ringleaders.gd)
 	if CrewSite.mood(self) != "":
 		return CrewSite.mood(self)
+	if theme() == "facility" and life is SiteLife and life.out():
+		return "deserted"        # somebody pulled the company's breaker (site_shift.gd)
 	if theme() == "derelict" and powered():
 		return "restored"        # the power's back: lamps lit (site_power.gd)
 	if DeadShip.applies(self):
@@ -3980,6 +4150,11 @@ func _dying(p: Vector2) -> bool:
 
 ## [colour, strength, radius in tiles] of lamp i ([] = dark).
 func lamp_light(i: int, p: Vector2) -> Array:
+	if blackout > 0.0:
+		return [InteriorLight.RED, 0.45, 2.4] if i % 3 == 0 else []      # ringleaders.gd
+	return life.lamp(_lamp_light(i, p), p) if life is SiteLife else _lamp_light(i, p)
+
+func _lamp_light(i: int, p: Vector2) -> Array:
 	if art() != null and theme() != "derelict":
 		return art().lamp_at(p)          # company sites and outposts have their power
 	match theme():
@@ -4169,7 +4344,7 @@ func draw_room(v):
 		if not cg.gone and visible_at(cg.p, 30.0):
 			var hl2 := 0.3 if near is Dictionary and near.get("cg") == cg else 0.0
 			if cg.has("stash"):
-				v.put(CargoFx.hold_crate(str(cg.stash), str(cg.size)), cg.p, 0.0, 1.0, CargoFx.tint(str(cg.stash), hl2), deck_z, cg.p.y)
+				v.put(stack_model(cg), cg.p, 0.0, 1.0, CargoFx.tint(str(cg.stash), hl2), deck_z, cg.p.y)
 			else:
 				v.put("vx_int_crate_" + str(cg.size), cg.p, 0.0, 1.0, Color(float(RUST_SLOT) / 255.0, 0, hl2, 1), deck_z, cg.p.y)
 			if cg.tagged:
@@ -4227,8 +4402,14 @@ func draw_room(v):
 	DeadShip.draw(self, v)
 	SiteFinale.draw(self, v)
 	SiteStealth.draw(self, v)
+	doorways.draw(v)
 	SiteBunker.draw(self, v)
+	rides.draw(v)
 	SiteOffer.draw(self, v)
+	if life is SiteLife:
+		life.draw_place(v)
+	if home_folk != null:
+		home_folk.draw(v)
 	duel.draw(v)
 	for e in enemies:
 		if not e.dead and visible_at(e.p, 30.0):
@@ -4252,7 +4433,7 @@ func draw_room(v):
 		var pose := player_pose()
 		var lift := deck_z + player_bob(pose)
 		rolls.draw(v)
-		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, player_look(), feel.your_kick(), acts.spin())
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, vaults.order(player.p.y) + 0.1, pose, player_look(), feel.your_kick(), acts.spin(), acts.joints(pose))
 	else:
 		g.personal.draw(v, player.p, float(player.face), deck_z, player.p.y + 0.1, "act:work1:kneel", player_look())
 	pair.draw(v)
@@ -4301,10 +4482,7 @@ func ground_lift(_p: Vector2) -> float:
 func draw_enemy(v, e: Dictionary):
 	if duel.owns(e):
 		return                             # duel.gd draws it
-	var over: float = rolls.fallen(e)
-	if over > 0.0:
-		rolls.lay(v, e, over, draw_up.bind(v, e))
-	else:
+	if not tackles.draw(v, e, draw_up.bind(v, e)):
 		draw_up(v, e)
 
 func draw_up(v, e: Dictionary):
@@ -4326,9 +4504,9 @@ func draw_up(v, e: Dictionary):
 		return
 	if acts.gave_up(v, e, tn, z):
 		return
-	if might.drawn_down(v, e, tn, z):
-		return
 	if brood.draw(v, e, z, tn) or robots.draw(v, e, z, tn) or wreckers.draw(v, e, z, tn) or company.draw(v, e, z, tn):
+		return
+	if life != null and life.draw(v, e, tn, z):
 		return
 	z += brood.rise_z(e)
 	if e.get("asleep", false):
@@ -4355,6 +4533,7 @@ func draw_booms(v):
 	wreckers.draw_bits(v)
 	company.draw_bits(v)
 	draw_boosts(v)
+	g.highs.draw(self, v)
 	for s in sparks:
 		if visible_at(s.p, 20.0):
 			acts.spark(v, s)
@@ -4446,10 +4625,12 @@ func draw_fx():
 	draw_ally_fx()
 	draw_combat_fx(func(_p): return lift)
 	draw_captain_fx()
+	draw_cone(lift)
 	SiteBeam.draw_fx(self)
 	SiteFinale.draw_fx(self)
-	if (player.aim or (player.get("stance", false) and stats().get("laser", false))) and not dead:
-		fx_node.draw_line(player.p + lift + aim * 14.0, player.p + lift + aim * (140.0 if not stats().get("laser", false) else 320.0), Color(1.0, 0.3, 0.2, 0.35), 1.0)
+	if life is SiteLife:
+		life.fx()
+	draw_aim(lift)
 	for e in enemies:
 		if not e.dead and not e.has("duel") and not e.get("surrendered", false) and (e.boss or e.get("rival", false) and e.get("turned", false) or float(e.hp) < float(e.max_hp)) and visible_at(e.p, 20.0):
 			var top: Vector2 = e.p + Vector2(-10, -40.0 * vox.view_tan - 6.0)
@@ -4526,7 +4707,7 @@ func hud_tiles() -> Array:
 	var out: Array = [
 		{"icon": "grenade", "name": "Grenade" if g.boosts.nade() == "frag" else g.boosts.nade_name(g.boosts.nade()).get_slice(" ", 0), "col": Color("#8fe07a") if g.boosts.nade() == "frag" else Color(str(g.boosts.ITEMS[g.boosts.nade()].col)), "key": c.label("grenade"), "count": str(n), "dim": n <= 0},
 		{"icon": "melee", "name": "Strike", "col": Style.CYAN, "key": c.label("melee"), "cd": snappedf(melee_cd / float(MELEE.cd), 0.1)},
-		{"icon": "roll", "name": "Roll", "col": Style.CYAN, "key": c.label("roll"), "cd": snappedf(clampf(float(player.roll_cd) / rolls.whole(), 0.0, 1.0), 0.1), "dim": stam < g.personal.ROLL_STAMINA}]
+		{"icon": "slide", "name": "Slide", "col": Style.CYAN, "key": c.label("roll"), "cd": snappedf(clampf(float(player.roll_cd) / rolls.whole(), 0.0, 1.0), 0.1), "dim": stam < g.personal.ROLL_STAMINA}]
 	if pair.key != "":
 		out.remove_at(1)
 		out.append_array(pair.tiles())
@@ -4537,10 +4718,12 @@ func hud_tiles() -> Array:
 		out.append({"icon": "stamina", "name": "Sprint", "col": Color("#ffb347"), "key": c.label("sprint"), "hot": bool(player.get("sprint", false)), "dim": stam < 1.0})
 	var bo = g.boosts
 	if bo.active():
-		out.append({"icon": "stim", "name": str(bo.ITEMS[bo.on].name), "col": Color(str(bo.ITEMS[bo.on].col)), "key": "", "count": "%ds" % int(ceilf(bo.left)), "hot": true, "boost": true})
-	elif bo.stims() > 0:
+		out.append({"icon": "stim", "name": str(bo.ITEMS[bo.on].name), "col": Color(str(bo.ITEMS[bo.on].col)), "key": "", "count": "%d%%" % int(g.highs.heat * 100.0) if bo.on == "cindrite" else "%ds" % int(ceilf(bo.left)), "hot": true, "boost": true})
+	elif bo.crashing():
+		out.append({"icon": "stim", "name": "Crash", "col": Color("#8a93a0"), "key": "", "count": "%ds" % int(ceilf(bo.crash)), "dim": true, "boost": true})
+	elif bo.ready_stim() != "":
 		var rk: String = bo.ready_stim()
-		out.append({"icon": "stim", "name": str(bo.ITEMS[rk].name), "col": Color(str(bo.ITEMS[rk].col)), "key": c.label("stim"), "count": str(bo.stims()), "boost": true})
+		out.append({"icon": "stim", "name": str(bo.ITEMS[rk].name), "col": Color(str(bo.ITEMS[rk].col)), "key": c.label("stim"), "count": str(bo.doses() if rk in bo.DRUGS else bo.stims()), "boost": true})
 	if bo.count("cell") > 0:
 		out.append({"icon": "armour", "name": "Cell", "col": Style.CYAN, "key": c.label("shield_cell"), "count": str(bo.count("cell")), "dim": float(player.shield) >= g.personal.max_shield(), "boost": true})
 	if SiteDark.usable(self) and not dark.is_empty():
@@ -4569,6 +4752,8 @@ func feed_suit():
 	obj.append_array(SiteBunker.hud(self))
 	obj.append_array(DeadShip.hud(self) if DeadShip.applies(self) else SiteBreach.hud(self))
 	obj.append_array(SiteFinale.hud(self))
+	if life is SiteLife:
+		obj.append_array(life.hud())
 	suit.set_objective(hdr, obj)
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "RELOADING" if float(player.reload) > 0.0 else ammo_text()
@@ -4580,7 +4765,7 @@ func feed_suit():
 	var squad := ""
 	if not allies.is_empty():
 		squad = "SQUAD  %d/%d STANDING" % [allies.size() - downed(), allies.size()]
-	suit.set_combat({"hp": player.hp, "max_hp": g.personal.max_hp(), "shield": player.shield, "max_shield": g.personal.max_shield(),
+	suit.set_combat({"numb": g.highs.numb(), "hp": player.hp, "max_hp": g.personal.max_hp(), "shield": player.shield, "max_shield": g.personal.max_shield(),
 		"stam": float(player.get("stam", -1.0)), "stam_cap": g.personal.stamina_cap(), "sprint": bool(player.get("sprint", false)),
 		"gun": g.personal.gun_name(gd), "gun_col": Color(g.personal.RARITY_COL[int(gd.get("r", 0))]), "ammo": ammo,
 		"load": ammo_load(), "hints": hud_hints(), "guns": hud_guns(), "tiles": hud_tiles(),
@@ -4621,7 +4806,7 @@ func feed_suit():
 	if not acts.held.is_empty():
 		# clear of the work itself: under your feet
 		at = world.position + (player.p + Vector2(0, 46.0 - ground_lift(player.p) * vox.view_tan)) * world.scale
-	suit.set_prompt(prompt, at)
+	suit.set_prompt(prompt if prompt != "" else doorways.prompt(), at)
 
 ## World-space marks only: the crosshair and the hurt flash. Every readout
 ## is on the Suit HUD (feed_suit).
@@ -4631,14 +4816,49 @@ func draw_hud():
 	# crosshair
 	var m := get_viewport().get_mouse_position()
 	hud.draw_arc(m, 8.0, 0.0, TAU, 20, Color(1, 1, 1, 0.8), 1.5)
+	if g.controls.device != "pad" and not g.touch:
+		draw_scatter(m)
 	feel.draw_hud(hud, m)
+	loader.draw(hud, m)
 	tactics.draw_hud(hud)
 	duel.draw_hud(hud, vs)
 	if hurt_flash > 0.0:
 		hud.draw_rect(Rect2(Vector2.ZERO, vs), Color(1, 0, 0, 0.18 * hurt_flash))
 
-## For tests: aim at a point and fire one shot.
+## A broken ring round the crosshair, as far out as your shots may stray at that
+## range: wide at the hip, closing as you aim.
+func draw_scatter(m: Vector2):
+	if dead or pair.out or might.busy():
+		return
+	var r := clampf((mouse_room() - player.p).length() * tan(shot_spread(stats())) * world.scale.x, 9.0, 160.0)
+	for i in range(4):
+		var c := PI * 0.5 * i
+		hud.draw_arc(m, r, c - 0.42, c + 0.42, 16, Color(0, 0, 0, 0.45), 5.0)
+		hud.draw_arc(m, r, c - 0.4, c + 0.4, 16, Color(1, 1, 1, 0.85), 2.5)
+
+## Your aim, a red line from the muzzle to your crosshair; a laser goes on along
+## your line of fire. lift: from the floor under you to gun height, on the screen.
+func draw_aim(lift: Vector2):
+	var laser: bool = stats().get("laser", false)
+	if dead or not (player.aim or player.get("stance", false) and laser):
+		return
+	var far := 320.0 if laser else 140.0
+	if not laser and g.controls.device != "pad" and not g.touch:
+		far = clampf((mouse_room() - player.p).dot(aim), 45.0, far)
+	fx_node.draw_line(gfx.muzzle_at(), player.p + lift + aim * far, Color(1.0, 0.3, 0.2, 0.35 * (float(player.get("sights", 1.0)) if player.aim else 1.0)), 1.0)
+
+## On a pad or touch, with no crosshair: the edges of that spread, from the gun.
+func draw_cone(lift: Vector2):
+	if dead or pair.out or might.busy() or not player.get("stance", false) or not (g.controls.device == "pad" or g.touch):
+		return
+	var a := shot_spread(stats())
+	for side in [-a, a]:
+		var d := aim.rotated(side)
+		fx_node.draw_line(player.p + lift + d * 34.0, player.p + lift + d * 90.0, Color(1, 1, 1, 0.45), 1.0)
+
+## For tests: aim at a point, down the sights, and fire one shot.
 func shoot_at(p: Vector2) -> bool:
+	player.sights = 1.0
 	aim = (p - player.p).normalized()
 	player.cool = 0.0
 	return fire()

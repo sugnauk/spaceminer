@@ -223,10 +223,20 @@ const OUTLAW_NAME := "Gallows Rock"
 const OUTLAW_HOME := 1            # home cluster index of Ember Verge
 
 func outlaw_si() -> int:
+	var now := Vector2i(g.db.galaxy_seed, g.db.systems.size())
+	if _outlaw_of != now:
+		_outlaw_of = now
+		_outlaw = _find_outlaw()
+	return _outlaw
+
+func _find_outlaw() -> int:
 	for si in range(g.db.systems.size()):
 		if bool(g.db.systems[si].get("outlaw_port", false)):
 			return si
 	return OUTLAW_HOME if g.db.systems.size() > OUTLAW_HOME else 0
+
+var _outlaw := 0
+var _outlaw_of := Vector2i(-1, -1)      # the galaxy it was looked for in: reset it after moving the tag
 
 ## The planet whose space holds the outlaw port.
 func outlaw_wi() -> int:
@@ -333,6 +343,7 @@ func step(dt: float):
 	g.dens.step(dt)
 	g.fermata.step(dt)
 	g.yards.step(dt)
+	g.casino.space.step(dt)
 	g.entrances.step(dt)
 	pump_t += dt
 	if pump_t >= 1.0:
@@ -344,7 +355,7 @@ func step(dt: float):
 		if mk > 0.0 and drive() < DRIVE_TANK - 0.5:
 			var spent := refuel_drive(mk)
 			if spent > 0.0 and drive() >= DRIVE_TANK - 0.5:
-				g.notify("Drive fuel topped up (%s CR)" % g.fmt(spent), Color("#9fe8ff"))
+				g.notify("Drive fuel topped up (₢%s)" % g.fmt(spent), Color("#9fe8ff"))
 	var s := site_here()
 	if not s.is_empty():
 		var ss := site_state(s.id)
@@ -402,7 +413,7 @@ func travel_lock(to_wi: int) -> String:
 	if cooldown() > 0.0 and (g.get("gates") == null or g.db.system_of(to_wi) == g.db.system_of(int(g.S.current)) or g.gates.first_gate(g.db.system_of(to_wi)).is_empty()):
 		return cooldown_text()
 	if g.get("law") != null and g.law.in_prison():
-		return "You are serving time in Gravelock"
+		return "You are serving time in %s" % str(g.law.house().name)
 	if g.get("pilot") != null and g.pilot.claim_pending():
 		return "Waiting on your insurance claim"
 	if g.get("travel_events") != null and g.travel_events.amb.snared():
@@ -422,7 +433,7 @@ func travel_lock(to_wi: int) -> String:
 		return "Not enough drive fuel (%d needed)" % int(ceil(drive_cost(to_wi)))
 	var tl := toll_cost(to_wi)
 	if tl > 0.0 and float(g.S.credits) + 0.001 < tl:
-		return "Can't pay the highway toll (%s CR)" % g.fmt(tl)
+		return "Can't pay the highway toll (₢%s)" % g.fmt(tl)
 	return ""
 
 ## Travel to a planet the way the player does: lightspeed inside the system,
@@ -466,7 +477,7 @@ func go(to_wi: int, spooled := false) -> bool:
 	if started:
 		if tl > 0.0:
 			g.S.credits = float(g.S.credits) - tl
-			g.notify("Highway toll paid: %s CR" % g.fmt(tl), Color("#9fe8ff"))
+			g.notify("Highway toll paid: ₢%s" % g.fmt(tl), Color("#9fe8ff"))
 		burn(to_wi, fuel)
 		start_cooldown()
 		# passage catches: ambush, hull wear, slow recharge (routes.gd)
@@ -568,6 +579,7 @@ func draw_voxel(v, wi: int):
 	g.dens.draw_voxel(v, wi)
 	g.fermata.draw_voxel(v, wi)
 	g.yards.draw_voxel(v, wi)
+	g.casino.space.draw_voxel(v, wi)
 	for s in sites(wi):
 		if not g.drawer.visible(s.p, 220):
 			continue
@@ -587,6 +599,7 @@ func draw(dr, wi: int):
 	g.dens.draw(dr, wi)
 	g.fermata.draw(dr, wi)
 	g.yards.draw(dr, wi)
+	g.casino.space.draw(dr, wi)
 	var near := 0.55
 	for s in sites(wi):
 		var col: Color = SEC_COLORS[security_of_planet(wi)] if not s.hostile else Color("#ff6a5a")

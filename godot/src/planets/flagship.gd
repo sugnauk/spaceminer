@@ -30,6 +30,7 @@ const Gear := preload("res://src/art/landing_gear.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const Halls := preload("res://src/planets/flagship_halls.gd")
+const SalesDepth := preload("res://src/stations/sales_depth.gd")
 
 const T := 24.0
 const V := 1.5
@@ -317,7 +318,10 @@ func setup():
 	if not yard.is_empty():
 		maker = g.sites.capitals.maker(int(sc.site.get("si", 0)))
 		sc.vox.set_tint(YARD_SLOT, Color(str(MAKER_COL.get(maker.to_lower(), "#e0a80a"))))
-		_sign("vx_sl_sign_" + maker.to_lower(), _p(yard.o, Vector2(19.0, 0.8)), 30.0 * V, 1.7, YARD_SLOT)
+		var halves: Array = SalesDepth.sign_parts(maker.to_lower())
+		var half_w: float = SalesDepth.sign_half(sc.vox.sprite(halves[0])) * V * 1.7
+		for i in range(2):
+			_sign(halves[i], _p(yard.o, Vector2(19.0, 0.8)) + Vector2((i - 0.5) * half_w, 0), 30.0 * V, 1.7, YARD_SLOT)
 		_sign(Signs.model("OUTFITTER"), _p(yard.o, Vector2(6.8, 0.8)), 42.0 * V, 1.0)
 		var small := range_of(g, maker, "S")
 		for i in range(mini(small.size(), (sc.map.hulls as Array).size())):
@@ -326,7 +330,7 @@ func setup():
 			for k in sc.kiosks:
 				if k.has("hull") and int(k.hull) == i:
 					k.hull = int(small[i])
-					k.label = "%s · %s CR" % [str(hd.name), g.fmt(float(hd.price))]
+					k.label = "%s · ₢%s" % [str(hd.name), g.fmt(float(hd.price))]
 
 func _sign(model: String, p: Vector2, z: float, k: float, slot := 0):
 	sc.props.append([model, p, 0.0, k, slot, Vector2.ZERO, p.y, z])

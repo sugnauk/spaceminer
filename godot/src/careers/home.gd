@@ -82,8 +82,8 @@ const MODULES := {
 		"desc": "Your bunk, a wardrobe mirror and a locker. Rest to heal up."},
 	"common": {"name": "Common room", "size": [2, 1], "cost": 0, "power": 0, "life": 0, "col": "#d03a8a", "hub": true,
 		"desc": "The hearth, the books and a long table, next door to your quarters."},
-	"museum": {"name": "Museum", "size": [3, 2], "cost": 60000, "power": 0, "life": 0, "col": "#d6a03a", "hub": true,
-		"desc": "A great hall for everything you have found, beaten and flown, with a leviathan's bones in the middle."},
+	"museum": {"name": "Museum", "size": [3, 3], "cost": 60000, "power": 0, "life": 0, "col": "#d6a03a", "hub": true,
+		"desc": "A great hall for everything you have found, beaten and flown, with your giants in the middle and a place on the shelves for every ship."},
 	"reactor": {"name": "Reactor", "size": [1, 1], "cost": 5000, "power": 8, "life": 0, "col": "#ffb347",
 		"desc": "+8 power."},
 	"lifesup": {"name": "Life support", "size": [1, 1], "cost": 5000, "power": -1, "life": 8, "col": "#7fe6ff",
@@ -113,14 +113,14 @@ const WING_ROOT := {"west": "armoury", "east": "workshop", "south": "quarters"}
 ## How many of a room a hub base may hold (hangar bays: as many as you like).
 const HUB_CAP := {"storage": 3, "hangar_s": 99, "hangar_m": 99, "hangar_l": 99, "hangar_xl": 99}
 ## (The north wing's bays come from your ships: sync_bays().)
-const HUB_STARTER := [["core", "hub"], ["armoury", "west"], ["workshop", "east"], ["quarters", "south"], ["common", "south"]]
+const HUB_STARTER := [["core", "hub"], ["armoury", "west"], ["workshop", "east"], ["quarters", "south"], ["common", "south"], ["range", "west"]]
 ## A hub base's rooms that are bigger than an owned station's.
 const HUB_SIZE := {"quarters": [2, 1]}
 ## The hub's own workshop racks hold this much before you buy storage.
 const HUB_RACKS := 24
 ## v0.180 base revamp stage 4: a hub base's prices where they differ from
 ## an owned station's (the firing range is a whole wing room now).
-const HUB_PRICE := {"range": 15000, "storage": 4000, "ore": 18000, "hydro": 8000, "trophy": 10000, "hire": 12000}
+const HUB_PRICE := {"storage": 4000, "ore": 18000, "hydro": 8000, "trophy": 10000, "hire": 12000}
 ## v0.182 what a hub base calls some rooms (the quarters' expansions).
 const HUB_NAME := {"storage": "Equipment racks", "ore": "Ore refinery", "hydro": "Galley and garden",
 	"trophy": "Lounge and trophies", "hire": "Crew deck"}
@@ -188,8 +188,8 @@ static func default_home() -> Dictionary:
 	for s in HUB_STARTER:
 		cells.append({"id": id, "key": str(s[0]), "wing": str(s[1]), "x": 0, "y": 0})
 		id += 1
-	var h := {"v": 4, "layout": "hub", "cells": cells, "next_id": id, "theme": "atelier", "style": "", "styles": [], "guns": [], "items": [],
-		"hydro": 0.0, "pantry": 0, "decor": [], "range_best": 0, "range_hits": 0, "delivered": 0, "refund": 0.0,
+	var h := {"v": 5, "layout": "hub", "cells": cells, "next_id": id, "theme": "atelier", "style": "", "styles": [], "guns": [], "items": [],
+		"hydro": 0.0, "pantry": 0, "decor": [], "range_time": 0.0, "range_hits": 0, "delivered": 0, "refund": 0.0,
 		"hangar": {"order": [], "hidden": [], "new": []}, "arm": {"wall": 1, "pod": 1}}
 	relayout(h)
 	return h
@@ -230,7 +230,7 @@ static func ensure(b: Dictionary) -> Dictionary:
 		h.style = ""
 	# v0.181 paint and mods moved out of the workshop into their own bay:
 	# a base from before that had a workshop gets the bay free
-	h.v = 4
+	h.v = 5
 	if old_v < 3 and has_core:
 		var shop := false
 		var paint := false
@@ -245,8 +245,10 @@ static func ensure(b: Dictionary) -> Dictionary:
 			h.next_id = nid + 1
 	# v0.278 every hub base has a common room beside bigger quarters; decor
 	# that stood where their doorway is moves over
+	if old_v < 5 and str(h.layout) == "hub":
+		add_free(h, "range")
 	if old_v < 4 and str(h.layout) == "hub":
-		add_common(h)
+		add_free(h, "common")
 		for c in h.cells:
 			if str(c.key) == "quarters":
 				for dd in h.decor:
@@ -266,14 +268,14 @@ static func ensure(b: Dictionary) -> Dictionary:
 		relayout(h)
 	return h
 
-## The common room is free and every hub base has one.
-static func add_common(h: Dictionary):
+## The common room and the firing range are free and every hub base has them.
+static func add_free(h: Dictionary, key: String):
 	var nid := int(h.next_id)
 	for c in h.cells:
-		if str(c.key) == "common":
+		if str(c.key) == key:
 			return
 		nid = maxi(nid, int(c.id) + 1)
-	h.cells.append({"id": nid, "key": "common", "wing": "south", "x": 0, "y": 0})
+	h.cells.append({"id": nid, "key": key, "wing": str(WING_OF[key]), "x": 0, "y": 0})
 	h.next_id = nid + 1
 
 ## Where the south wing's bought rooms go, in the order you buy them: two
@@ -290,9 +292,13 @@ const SOUTH_SLOTS := [Vector2i(0, 2), Vector2i(1, 2), Vector2i(0, 3), Vector2i(1
 ## the racks and the south wing's bought rooms share. Each place must touch a
 ## room every base has, or the place before it in its list. The firing range
 ## needs its first square under a room, or one west of it (hub_door()). The
-## museum is entered from the east, or from above through its second square:
-## its other walls are full, so no room but the range touches them. The
 ## square west of the armoury is the ore crusher's (base_hull.gd).
+## The museum is entered from the east, or from above through its middle
+## square: its other walls are full, so no room but the range touches them.
+## Rooms never move by themselves (Angus). Only with the museum's first
+## expansion, whose price has a fee for it, is the base built round the hall
+## (h.hall, the _hall shapes): the museum is then the middle of the south side
+## and grows both ways at once, with the smaller rooms beside it.
 const SHAPES := {
 	"ice": {"common": Vector2i(0, 1), "quarters": Vector2i(0, 2), "range": Vector2i(-2, 1), "museum": Vector2i(-3, 2),
 		"storage": [Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1)],
@@ -302,11 +308,23 @@ const SHAPES := {
 		"south": [Vector2i(0, 2), Vector2i(-1, 2), Vector2i(-2, 2), Vector2i(-3, 2)]},
 	"den": {"common": Vector2i(-3, 1), "quarters": Vector2i(-1, 1), "range": Vector2i(1, 1), "museum": Vector2i(-6, 1),
 		"chain": [Vector2i(0, 2), Vector2i(0, 3), Vector2i(-1, 3), Vector2i(-2, 3), Vector2i(-3, 3), Vector2i(-3, 2), Vector2i(1, 2)]},
+	"yard_hall": {"common": Vector2i(-2, 1), "quarters": Vector2i(0, 1), "range": Vector2i(2, 1), "museum": Vector2i(-1, 2),
+		"chain": [Vector2i(-3, 1), Vector2i(-4, 1), Vector2i(-3, 2), Vector2i(-4, 2), Vector2i(-3, 3), Vector2i(-4, 3), Vector2i(-3, 4)]},
+	"ice_hall": {"common": Vector2i(0, 1), "quarters": Vector2i(0, 2), "range": Vector2i(-2, 1), "museum": Vector2i(-1, 3),
+		"storage": [Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1)],
+		"south": [Vector2i(2, 2), Vector2i(-1, 2), Vector2i(3, 2), Vector2i(-2, 2)]},
+	"forge_hall": {"common": Vector2i(0, 1), "quarters": Vector2i(2, 1), "range": Vector2i(4, 1), "museum": Vector2i(0, 2),
+		"chain": [Vector2i(-1, 1), Vector2i(-2, 1), Vector2i(-3, 1), Vector2i(-2, 2), Vector2i(-3, 2), Vector2i(-2, 3), Vector2i(-3, 3)]},
+	"den_hall": {"common": Vector2i(-3, 1), "quarters": Vector2i(-1, 1), "range": Vector2i(1, 1), "museum": Vector2i(-2, 2),
+		"chain": [Vector2i(-4, 1), Vector2i(-5, 1), Vector2i(-4, 2), Vector2i(-4, 3), Vector2i(-4, 4), Vector2i(-5, 2), Vector2i(-5, 3)]},
 }
 
 ## Move the rooms relayout() has packed to their places in this shape.
 static func reshape(h: Dictionary):
-	var s: Dictionary = SHAPES.get(str(h.get("shape", "")), {})
+	var shape := str(h.get("shape", "yard"))
+	if bool(h.get("hall", false)):
+		shape = ("yard" if shape == "" else shape) + "_hall"
+	var s: Dictionary = SHAPES.get(shape, {})
 	if s.is_empty():
 		return
 	var used := {"storage": 0, "south": 0, "chain": 0}
@@ -317,6 +335,8 @@ static func reshape(h: Dictionary):
 		var p := Vector2i(int(c.x), int(c.y))       # the row by the hub keeps its place
 		if k != "storage" and s.has(k):
 			p = s[k]
+			if k == "museum":                      # it grows as much to either side
+				p.x -= (cell_size(c).x - 3) / 2
 		elif k == "storage" or str(c.wing) == "south":
 			var list := "chain" if s.has("chain") else ("storage" if k == "storage" else "south")
 			p = s[list][used[list]] if used[list] < (s[list] as Array).size() else Vector2i(6 + used[list], 0)
@@ -441,7 +461,7 @@ func base_spend() -> float:
 	for c in st().cells:
 		var k := str(c.key)
 		if k != "core" and str(c.get("wing", "")) != "north" and MODULES.has(k):
-			out += float(HUB_PRICE.get(k, MODULES[k].cost))
+			out += worth(c)
 	for k in ARM_FIT:
 		out += float(arm_count(k) - 1) * float(ARM_FIT[k].cost)
 	return out
@@ -459,7 +479,7 @@ func relocate_fee(si: int) -> float:
 ## Why the base can't move to system si ("" when it can).
 func relocate_lock(si: int) -> String:
 	if not can_see_relocate():
-		return "Earn %s CR in all to unlock" % g.fmt(RELOCATE_AT)
+		return "Earn ₢%s in all to unlock" % g.fmt(RELOCATE_AT)
 	if si == base_si():
 		return "Your base is here"
 	var wi: int = g.universe.station_planet(si)
@@ -552,7 +572,8 @@ static func to_hub(h: Dictionary) -> float:
 			id += 1
 	h.cells = keep
 	h.next_id = id
-	add_common(h)
+	add_free(h, "common")
+	add_free(h, "range")
 	var deco: Array = []
 	for d in h.decor:
 		if gone.has(int(d.get("room", -1))):
@@ -561,7 +582,7 @@ static func to_hub(h: Dictionary) -> float:
 			deco.append(d)
 	h.decor = deco
 	h.layout = "hub"
-	h.v = 4
+	h.v = 5
 	if str(h.theme) == "steel":
 		h.theme = "atelier"
 	h.refund = float(h.get("refund", 0.0)) + refund
@@ -653,9 +674,15 @@ static func size_of(key: String) -> Vector2i:
 ## which is drawn smaller to fit an XL bay.
 const GALLERY_SIZE := {"hangar_s": [1, 2], "hangar_m": [2, 4], "hangar_l": [3, 6], "hangar_xl": [5, 9]}
 
+## The museum with each of its expansions (careers/museum.gd STEPS; how many it
+## has is `step` on its cell).
+const MUSEUM_SIZE := [Vector2i(3, 3), Vector2i(5, 3), Vector2i(5, 5), Vector2i(5, 5)]
+
 ## A cell's size in grid squares: a gallery bay's own, else its module's.
 static func cell_size(c: Dictionary) -> Vector2i:
 	var key := str(c.get("key", ""))
+	if key == "museum":
+		return MUSEUM_SIZE[int(c.get("step", 0))]
 	if str(c.get("wing", "")) == "north" and c.has("hull") and GALLERY_SIZE.has(key):
 		var s: Array = GALLERY_SIZE[key]
 		return Vector2i(int(s[0]), int(s[1]))
@@ -832,6 +859,29 @@ func buy(key: String) -> int:
 	relayout(h)
 	return id
 
+## The museum's next expansion, already paid for (careers/museum.gd grow()).
+## The first has the base built round it. Decor on its floor keeps its corner,
+## or its place along the south wall.
+func grow_museum():
+	var c: Dictionary = cells_of("museum")[0]
+	var was := decor_spots(int(c.id))
+	c.step = int(c.get("step", 0)) + 1
+	lay().hall = true
+	relayout(lay())
+	var now := decor_spots(int(c.id))
+	for d in decor_in(int(c.id)):
+		var i := was.find(Vector2i(int(d.x), int(d.y)))
+		if i >= 0:
+			d.x = now[i].x
+			d.y = now[i].y
+
+## What a room of yours cost, expansions and all.
+func worth(c: Dictionary) -> float:
+	var out := cost_of(str(c.key))
+	for i in range(int(c.get("step", 0))):
+		out += float(g.museum.STEPS[i].cost)
+	return out
+
 ## A hub base's rooms in one wing, in their order out from the hub.
 func wing_cells(w: String) -> Array:
 	var out: Array = cells().filter(func(c): return str(c.get("wing", "")) == w)
@@ -881,8 +931,8 @@ func remove_lock(id: int) -> String:
 			return "The wing's first room stays"
 		if str(c.key) == "cargo":
 			return "The cargo bay stays"
-		if str(c.key) == "common":
-			return "The common room stays"
+		if str(c.key) in ["common", "range"]:
+			return "The %s stays" % str(MODULES[str(c.key)].name).to_lower()
 		if w == "north":
 			return "Bays come and go with your ships: hide one at the hangar terminal"
 		return ""
@@ -910,7 +960,7 @@ func remove(id: int) -> bool:
 	if remove_lock(id) != "":
 		return false
 	var c := cell(id)
-	g.S.credits = float(g.S.credits) + cost_of(str(c.key)) * SELL_BACK
+	g.S.credits = float(g.S.credits) + worth(c) * SELL_BACK
 	cells().erase(c)
 	if is_hub():
 		relayout(lay())
@@ -963,6 +1013,10 @@ static func hub_door(a: Dictionary, b: Dictionary, q: Vector2i, d: Vector2i) -> 
 	var kb := str(b.key)
 	if ka == "range":
 		return false                         # its far wall, behind the targets
+	if kb == "museum":                       # shelves and trophies all along its walls, but for the middle of the north one
+		return d.y == 1 and q.x == int(b.x) + cell_size(b).x / 2
+	if ka == "museum":
+		return d.x == 1
 	if kb == "range":
 		return d.x == 1 or q.x == int(b.x)   # behind the firing line
 	return true
@@ -979,7 +1033,7 @@ static func one_door(a: Dictionary, b: Dictionary, d: Vector2i) -> bool:
 ## between its ships and its flags; anywhere else the first square does.
 static func door_first(a: Dictionary, b: Dictionary, q: Vector2i, was: Vector2i) -> bool:
 	if str(b.key) == "museum":
-		return q.x == int(b.x) + 1
+		return q.x == int(b.x) + cell_size(b).x / 2
 	return (str(a.key) == "armoury" or str(b.key) == "armoury") and q.x > was.x
 
 # ----------------------------------------------------------------- themes
@@ -1386,7 +1440,7 @@ func trophies() -> Array:
 			out.append({"name": str(a.name), "desc": str(a.get("desc", "")), "tier": 0, "kind": "achievement"})
 	if g.get("giants") != null:
 		for h in g.giants.heads():
-			out.push_front({"name": str(h.name), "desc": g.giants.about(h), "tier": 3, "kind": "giant", "model": str(g.giants.KINDS[str(h.kind)].get("trophy", "vx_gb_worm_jaw"))})
+			out.push_front({"name": str(h.name), "desc": g.giants.about(h), "tier": 3, "kind": "giant", "model": str(g.giants.row(h).get("trophy", "vx_gb_worm_jaw"))})
 	var kills := int(g.pilot.st().get("kills", 0))
 	for m in [[10, 1], [50, 2], [200, 3]]:
 		if kills >= int(m[0]):
@@ -1419,6 +1473,8 @@ func decor_spots(id: int) -> Array:
 	var w := r.size.x
 	var h := r.size.y
 	var out: Array = [Vector2i(0, 1), Vector2i(w - 1, 1), Vector2i(0, h - 1), Vector2i(w - 1, h - 1)]
+	if str(c.key) == "museum":
+		out = out.slice(2)                 # shelves of ships fill its north corners
 	# multi-cell rooms: the floor where two cells meet, along the south wall
 	for k in range(1, cell_size(c).x):
 		out.append(Vector2i(k * CW - 1, h - 1))
@@ -1523,3 +1579,26 @@ func utility_text() -> String:
 func career_lines() -> Array:
 	return ["Home base", "%d modules  ·  %s" % [cells().size(), utility_text()] if not is_hub() else "%d rooms round the hub" % cells().size(),
 		"Armoury %d/%d guns  ·  %d spare ship parts" % [guns().size(), gun_cap(), stored_equipment().size()]]
+
+# --------------------------------------------------------- the firing range
+
+const DRILLS := {"range": ["range", "bandit", "range", "FIRING RANGE", "Your own range"], "loaddock": ["hostage", "wrecker", "dock", "LOADING DOCK", "Practice run"]}
+
+## From the range room into the range itself (stations/training_range.gd), or
+## into the loading dock of the opening again (stations/loading_dock.gd). Nothing
+## in there costs, hurts or pays; leaving puts you back in the range room.
+func enter_range(which := "range") -> bool:
+	var n = g.exchange.node
+	if g.exchange.busy() or n == null or not "opts" in n or not DRILLS.has(which):
+		return false
+	var d: Array = DRILLS[which]
+	var back: Dictionary = n.opts.duplicate()
+	var m := {"id": "drill_" + which, "type": str(d[0]), "foe": str(d[1]), "theme": str(d[2]), "tier": 1, "seed": 7, "illegal": false, "name": str(d[3]).capitalize(), "site": str(d[4]),
+		"wi": int(g.S.current), "reward": 0.0}
+	g.ground.ensure_mode()
+	var path := str(g.scenes.modes[which].scene)
+	ResourceLoader.load_threaded_request(path)
+	var ready := func() -> bool: return ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
+	return g.scenes.transition("fade", str(d[3]), func():
+		g.exchange.step_out()
+		g.scenes._mount(which, {"mission": m, "back": back}), ready, str(d[4]))

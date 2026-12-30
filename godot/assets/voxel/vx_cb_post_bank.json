@@ -1,12 +1,41 @@
 {
  "name": "vx_cb_post_bank",
  "voxel": 1.5,
- "w": 22,
- "h": 22,
+ "w": 50,
+ "h": 44,
  "pad": 1,
- "depth": 66,
+ "depth": 15,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
- "true_shade": true
+ "fine": 0.3125,
+ "true_shade": true,
+ "cuts": [
+  [
+   "vx_cb_post_bank",
+   0.0,
+   -1.406,
+   11.25,
+   0.0
+  ],
+  [
+   "vx_cb_post_bank_c1",
+   0.0,
+   9.375,
+   0.0,
+   0.0005
+  ],
+  [
+   "vx_cb_post_bank_c2",
+   0.0,
+   0.0,
+   16.875,
+   0.001
+  ]
+ ],
+ "whole": [
+  66,
+  66,
+  205
+ ]
 }

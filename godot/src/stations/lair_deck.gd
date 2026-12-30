@@ -10,7 +10,11 @@ const Desk := preload("res://src/stations/lair_desk.gd")
 const Courts := preload("res://src/stations/deck_courts.gd")
 const Wonders := preload("res://src/stations/deck_wonders.gd")
 const LairItems := preload("res://src/stations/lair_items.gd")
+const CargoFx := preload("res://src/art/cargo_fx.gd")
+const CargoPanel := preload("res://src/stations/cargo_panel.gd")
+const BackRoom := preload("res://src/stations/back_room.gd")
 const PARK := 150.0
+const PILE := 40                # units in one of the crates that stand for your store
 const WATCH_R := 230.0          # a guard follows you with their eyes from here
 const HUSH_R := 74.0            # talk stops this close to you
 const TABLE_R := 210.0          # the boss speaks when you come this near
@@ -23,11 +27,11 @@ const SIGNS := {"kitchens": {
 	"liner": {"bar": ["LAST ORDERS", "Bar · the good bottles are gone"], "hidden": ["THE CLOAKROOM", "Leave it with us, no ticket"], "armour": ["EVENING WEAR", "Suits for not being seen in"], "guns": ["THE QUIET ROOM", "Umbra guns, by appointment"],
 		"decor": ["LEFT BEHIND", "What the passengers forgot"], "rations": ["PARTY FAVOURS", "Grenades · shield cells"], "pharmacy": ["SHIP'S DOCTOR", "Medpens, no charge sheet"]}}
 const LOOK := {"kitchens": {"bg": "#030504", "amb": "#262c26", "lamp": "#d9e2b0", "lamp_k": 0.62, "pool": "#b9e06a1c", "hall": "#4a4038", "sun": 0.34, "grain": 0.2,
-	"crowd": {"plate": "scav", "guard": 0.0, "crew": 0.5, "helmet": 0.3, "bot": 0.0, "size": 1.0, "oruun": 0.0}},
+	"crowd": {"plate": "scav", "guard": 0.0, "crew": 0.5, "helmet": 0.3, "bot": 0.0, "size": 1.35, "oruun": 0.0}},
 	"split": {"bg": "#050305", "amb": "#2b2428", "lamp": "#ffd9b0", "lamp_k": 0.62, "pool": "#ff7a3a1c", "hall": "#443a3a", "sun": 0.34, "grain": 0.2,
-		"crowd": {"plate": "scav", "guard": 0.0, "crew": 0.6, "helmet": 0.35, "bot": 0.0, "size": 1.0, "oruun": 0.0}},
+		"crowd": {"plate": "scav", "guard": 0.0, "crew": 0.6, "helmet": 0.35, "bot": 0.0, "size": 1.35, "oruun": 0.0}},
 	"liner": {"bg": "#050207", "amb": "#2a2029", "lamp": "#ffd2a8", "lamp_k": 0.62, "pool": "#ff4a6a1c", "hall": "#3a3040", "sun": 0.34, "grain": 0.18,
-		"crowd": {"plate": "nightblade", "guard": 0.0, "crew": 0.12, "helmet": 0.2, "bot": 0.0, "size": 1.0, "oruun": 0.06}}}
+		"crowd": {"plate": "nightblade", "guard": 0.0, "crew": 0.12, "helmet": 0.2, "bot": 0.0, "size": 1.35, "oruun": 0.06}}}
 ## Who is behind the table: their seat, table, clothes and head (folk.gd), and
 ## the room the table takes.
 const BOSS := {"slake": {"chair": "chair", "table": "table", "job": "chef", "seed": 11, "cloth": 5, "head": "7", "name": "Slake's table", "up": 7.0, "size": Vector2(98, 36)},
@@ -36,12 +40,14 @@ const BOSS := {"slake": {"chair": "chair", "table": "table", "job": "chef", "see
 
 var lair := "kitchens"
 var pads: Array = []
+var store := Vector2.INF        # what the crew keeps for you, on pallets by your berth
 var posts: Array = []           # {p, z, face, home, model}
 var boss := Vector2.INF
 var who: Dictionary = {}        # the boss, as a person (folk.gd)
 var greeted := false
 var hush := false
 var steam: Node2D
+var back                        # the back room (back_room.gd)
 var bout := 0.0
 var ring := Vector2.INF         # the middle of the fight pit
 var big: Array = []             # [model, p, order]: wider than a baked chunk's margin
@@ -62,6 +68,9 @@ func pick_region(o: Dictionary, args: Array):
 	lamp_k = float(rs.lamp_k)
 	pool_col = Color(str(rs.pool))
 	kit = "den"
+
+func make_crowd(seed_: int):
+	return keep_hours(super(seed_), "lair")
 
 func make_plan() -> Dictionary:
 	var p: Dictionary = Plans.plan(lair)
@@ -110,12 +119,14 @@ func draw_statics_chunk(v, f: int, r: Rect2, pool_ := false):
 # ----------------------------------------------------------------- dressing
 
 func furnish(f: int):
+	back = BackRoom.new(self, lair)
 	for m in deck.marks:
 		_place(str(m[0]), at(f, m[1], m[2]), m[3] if m.size() > 3 else 0)
 	for q in deck.posts:
 		var p := at(f, q[0], q[1])
 		posts.append({"p": p, "z": base_z(p), "face": float(q[2]), "home": float(q[2]), "model": str(q[3])})
 		solids.append(Rect2(p - Vector2(9, 6), Vector2(18, 12)))
+	back.fill(deck)
 	for l in deck.lights:                 # what they throw on the floor
 		var c := Color(str(l[4]))
 		glow(at(f, l[0], l[1]), float(l[3]) * 0.8, Color(c, 0.3 if str(l[4]) == Plans.RED else 0.12))
@@ -125,6 +136,7 @@ func furnish(f: int):
 	wonders = Wonders.new(self, "lair:" + lair)
 	wonders.build()
 	_rail_spots(f)
+	seat_games("lair:" + lair)
 
 func _rail_spots(f: int):
 	var gr = FLOORS[f].grid
@@ -141,6 +153,11 @@ func _place(kind: String, p: Vector2, k):
 			add_static(ld("pad"), p, HALL_SLOT, 0.0, 0.5, -8000.0)
 			pads.append({"p": p, "i": int(k)})
 			solids.append(Rect2(p - Vector2(66, 34), Vector2(132, 68)))
+		"store":
+			store = p
+			add_static("vx_ds_pallet", p, HALL_SLOT, 0.0, 0.5, -7000.0)
+			solids.append(Rect2(p - Vector2(38, 28), Vector2(76, 56)))
+			add_display(p + Vector2(0, 32), {"kind": "store", "key": ""}, 0, "none", 0.0, 0.0, false, Vector2.ZERO)
 		"vat":
 			# sunk in the deck, over the tiles and under the gantry that crosses it
 			big.append([ld("vat"), p, -8400.0])
@@ -169,6 +186,19 @@ func _place(kind: String, p: Vector2, k):
 			add_prop(ld("cage"), p, HALL_SLOT, 0.0, Vector2(26, 20), base_z(p) + 16.0)
 		"names":
 			add_prop(ld("names"), p, HALL_SLOT, 0.0, Vector2(100, 10))
+		"couch", "mattress", "litter", "redtube":
+			add_prop(ld(kind), p, HALL_SLOT, 0.0, {"couch": Vector2(98, 30), "mattress": Vector2(58, 30), "litter": Vector2(28, 24), "redtube": Vector2(50, 4)}[kind])
+			if kind == "redtube":
+				glow(p + Vector2(0, 34), 130.0, Color(1.0, 0.06, 0.1, 0.4))
+		"fire":
+			back.fires.append(p)
+			add_prop(ld("fire"), p, HALL_SLOT, 0.0, Vector2(20, 18))
+			glow(p, 120.0, Color(1.0, 0.45, 0.14, 0.4))
+		"strips":
+			add_static(ld("strips"), p, HALL_SLOT, 0.0, 0.0, p.y)
+		"stack":
+			back.stacks.append(p)
+			solids.append(Rect2(p - Vector2(18, 14), Vector2(36, 28)))
 		"pipes":
 			add_prop(ld("pipes"), p, HALL_SLOT, 0.0, Vector2(140, 10))
 		"drums":
@@ -258,10 +288,12 @@ func _place(kind: String, p: Vector2, k):
 			who.head = b.head            # no work hat on them
 
 func map_pois(f: int) -> Array:
-	var out: Array = []
+	var out: Array = [{"p": at(f, deck.back.at[0], deck.back.at[1]), "kind": "service", "name": str(deck.back.name), "minor": false}]
 	for m in deck.marks:
 		if BOSS.has(m[0]):
 			out.append({"p": at(f, m[1], m[2]) + Vector2(0, 1.5 * T), "kind": "desk", "name": BOSS[m[0]].name, "minor": false})
+		elif m[0] == "store":
+			out.append({"p": at(f, m[1], m[2]) + Vector2(0, 40), "kind": "service", "name": "Your store", "minor": false})
 		elif m[0] == "vat":
 			out.append({"p": at(f, m[1], m[2]), "kind": "service", "name": "The big vat", "minor": true})
 		elif m[0] == "bay" and int(m[3]) == 1:
@@ -286,6 +318,7 @@ func _process(dt: float):
 			hush = true
 			break
 	super(dt)
+	back.step(dt if modal == null else 0.0)
 	for q in posts:
 		var d: Vector2 = player.p - q.p
 		q.face = lerp_angle(float(q.face), d.angle() if d.length() < WATCH_R else float(q.home), minf(1.0, dt * 2.6))
@@ -297,6 +330,7 @@ func _process(dt: float):
 
 func draw_more(v):
 	wonders.draw(v)
+	back.draw(v)
 	for i in range(deck.lights.size()):
 		var l: Array = deck.lights[i]
 		var p := at(0, l[0], l[1])
@@ -322,6 +356,8 @@ func draw_more(v):
 		var s = v.sprite(m)
 		if s != null:
 			v.put(m, pd.p, 0.0, minf(1.0, PARK / (Voxel.dims(s).x * V)), v.engines(Color(0, 0, 0, 1), v.ENGINES_IDLE), 10.0, (pd.p as Vector2).y + 30.0)
+	if store != Vector2.INF and visible_at(store, 120.0):
+		_draw_store(v)
 	for i in range(deck.sparks.size()):
 		var q: Array = deck.sparks[i]
 		var p := at(0, q[0], q[1])
@@ -333,6 +369,18 @@ func draw_more(v):
 		var d: Vector2 = player.p - boss
 		var close := d.length() < TABLE_R
 		Folk.draw(v, who, boss, PI * 0.5, base_z(boss) + float(BOSS[g.dens.DENS[lair].boss].up), boss.y + 0.2, 0.0, false, Folk.doing(who, "talk" if close and d.length() < 90.0 else "idle", t), "", clampf(angle_difference(PI * 0.5, d.angle()), -0.9, 0.9) if close else 0.0)
+
+## Your crates on their pallets, two deep and three high at the most: one for
+## every PILE units, so a huge stash is a wall of them.
+func _draw_store(v):
+	var i := 0
+	for l in g.cbay.lots("den:" + lair):
+		for k in range(ceili(float(l.units) / PILE)):
+			if i >= 18:
+				return
+			var q := store + Vector2(((i % 6) % 3 - 1) * 25.0, ((i % 6) / 3) * 26.0 - 13.0)
+			v.put(CargoFx.hold_crate(str(l.id), "2x2"), q, 0.0, 0.66, CargoFx.tint(str(l.id)), base_z(q) + 5.0 + (i / 6) * 15.0, q.y + 0.1 * (i / 6))
+			i += 1
 
 ## Two of the regulars warming up. They stop when somebody steps on the sand.
 func _draw_bout(v):
@@ -387,9 +435,19 @@ func _draw_steam():
 
 # --------------------------------------------------------------- what you do
 
+func meet_near():
+	var n: Dictionary = back.near()
+	return n.merged({"kind": "person", "back": n}, true) if not n.is_empty() else super()
+
 func interact():
+	if near is Dictionary and near.has("back"):
+		back.use(near.back)
+		return
 	if near is Dictionary and near.has("item") and str(near.item.kind) == "boss":
 		open_modal(Desk.Table.new(g, self))
+		return
+	if near is Dictionary and near.has("item") and str(near.item.kind) == "store":
+		open_modal(CargoPanel.new(g, self, "den:" + lair))
 		return
 	if near is Dictionary and near.has("item") and str(near.item.kind) == "pit":
 		open_modal(Desk.Pit.new(g, self))

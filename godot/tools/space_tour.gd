@@ -64,6 +64,8 @@ const SPOTS := {
 	"gate_open": ["", "gate+", Vector2(180, 18), 0.75],
 	"gate_mouth": ["", "gate+", Vector2(560, 18), 0.8],
 	"trade_mouth": ["", "trade+", Vector2(660, 126), 0.8],
+	"casino": ["#1", "casino", Vector2(0, -70), 0.5],            # the Perihelion
+	"casino_quay": ["#1", "casino", Vector2(330, 420), 1.0],
 	"run": ["", "run", Vector2(0, 170), 0.9],                    # the freight line's full run: at the edge, and coming in
 	"run_home": ["", "run+", Vector2(-260, 170), 0.75],
 	"job_lift": ["", "job:lift", Vector2(96, 70), 1.3],          # Splitrock's jobs (careers/side_jobs.gd)
@@ -133,7 +135,7 @@ func place(spot: Array) -> bool:
 					g.S.hull_owned.append(k)
 		if what == "grown" and w.structures.is_empty():
 			g.home.dev_full()                                # every room, five ships
-			for k in ["power", "terminal", "factory", "lab", "dronefab", "tradeport", "power", "shipyard"]:
+			for k in ["terminal", "factory", "dronefab", "tradeport", "shipyard"]:
 				var b: Dictionary = g.db.struct_by_key[k]
 				w.structures.append({"key": k, "p": g.industry.place(w, b, wi), "recipe": "auto", "prog": 0.0, "busy": "", "status": "working", "built": 0.0})
 	var p := Vector2.ZERO
@@ -190,6 +192,8 @@ func place(spot: Array) -> bool:
 		p = g.mothers.pos(wi, str(big.kind)) + Vector2(0, -60)
 	elif g.yards.PLACES.has(what.trim_suffix("+")):
 		p = g.yards.pos(what.trim_suffix("+"))
+	elif what == "casino":
+		p = g.casino.space.pos()
 	elif g.dens.DENS.has(what):
 		p = g.dens.pos(what)
 	elif what == "den":

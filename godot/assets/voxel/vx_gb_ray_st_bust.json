@@ -1,0 +1,12 @@
+{
+ "name": "vx_gb_ray_st_bust",
+ "voxel": 1.5,
+ "w": 119,
+ "h": 202,
+ "pad": 1,
+ "depth": 24,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 1.5
+}

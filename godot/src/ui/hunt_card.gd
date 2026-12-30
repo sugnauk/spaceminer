@@ -42,7 +42,7 @@ static func build(g, m: Dictionary, w: float) -> VBoxContainer:
 	for k in ks:
 		row.add_child(_tile(g, str(k), str(k) == kind and g.bhunts.knows(kind), tw))
 	if g.bhunts.knows(kind):
-		v.add_child(ui.wrap_lbl("You know this one: a %s. %s." % [str(Giants.KINDS[kind].name), str(Giants.KINDS[kind].tip)], 8, Style.GOOD, w))
+		v.add_child(ui.wrap_lbl("You know this one: a %s. %s." % [str(Giants.row(m.hunt).name), str(Giants.row(m.hunt).tip)], 8, Style.GOOD, w))
 	else:
 		v.add_child(ui.wrap_lbl("Nobody can say what it is. The signs near the camp will tell you.", 8, Style.TEXT, w))
 	var bring: Array = []

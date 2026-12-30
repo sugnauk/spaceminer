@@ -8,5 +8,6 @@
  "name": "vx_wk_cormorant_fold_l",
  "w": 70,
  "h": 22,
- "depth": 17
+ "depth": 17,
+ "belly": true
 }

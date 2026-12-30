@@ -113,11 +113,21 @@ class Talk extends Card:
 			n += 1
 			rebuild(), false, "", cp.feel(i) < cp.FRIEND)
 		if cp.feel(i) >= 0 and cp.now() - float(cp.rec(i).drink) > 1.0:
-			action("Buy them a drink: %d CR" % int(DRINK), func():
+			action("Buy them a drink: ₢%d" % int(DRINK), func():
 				if cp.drink(i, DRINK):
 					said = "That's kind of you. To clear skies."
 				rebuild(), float(g.S.credits) < DRINK, "", false)
 
+		action("Fly with me: ₢%s a minute" % g.fmt(g.merc.wing_wage()), func():
+			said = g.merc.wing_refusal(i)
+			var them_: Dictionary = npc()
+			if said == "" and g.merc.join_wing(i):
+				cp.say(i, "Right behind you. The %s is warming up." % str(cp.who(i).ship))
+				if not them_.is_empty():
+					walk_off(room, them_)
+				close()
+				return
+			rebuild(), false, "", false)
 		action("Ask them to join your crew", func():
 			var key := "cap:%d" % i
 			said = cp.refusal(i)
@@ -141,10 +151,10 @@ class Captive extends Card:
 		heading(str(cp.who(i).name).to_upper(), "In a pod in your hold")
 		them()
 		box.add_child(para("Somebody at this port pays for captains, and doesn't say what for. They would never forgive you.", g.ui.C_TEXT))
-		action("Let them go here: +%s CR" % g.fmt(cp.thanks()), func():
+		action("Let them go here: +₢%s" % g.fmt(cp.thanks()), func():
 			cp.set_down(i)
 			close())
-		action("Sell them: +%s CR" % g.fmt(cp.price()), func():
+		action("Sell them: +₢%s" % g.fmt(cp.price()), func():
 			cp.sell(i)
 			close(), false, "", false)
 

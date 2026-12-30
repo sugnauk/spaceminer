@@ -8,5 +8,6 @@
  "name": "vx_wk_duskwing_fold_r",
  "w": 82,
  "h": 64,
- "depth": 21
+ "depth": 21,
+ "belly": true
 }

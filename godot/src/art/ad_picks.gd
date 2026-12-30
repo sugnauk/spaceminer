@@ -19,6 +19,7 @@ const HULLS := {"Optimus": ["dreadminer", "prospector", "worldbreaker"], "WarTec
 	"Atlas": ["packhorse", "leviathan", "teamster"], "Corvane": ["monarch", "palatine"], "Umbra": ["nightjar", "strix"], "Tidewright": ["trawler"], "Halcyon": ["aurelia", "mistral"]}
 const HOUSE_GUN := {"kessler": "revolver", "atlas": "rampart", "rust": "cinderjaw", "vharr": "maw", "gilded": "sixkings", "umbra": "nightfall", "wartech": "lmg", "optimus": "piledriver", "helix": "prism", "corvane": "verdict"}
 const VOTE_LIKE := {"colony": ["concord_4", "free_port_0"]}      # who borrows whose campaign
+const CASINO := [["THE PERIHELION", "EMBER VERGE. NO CLOCKS.", ["maroon", "black", "orange", "yellow"]], ["FEELING LUCKY, PILOT?", "THE PERIHELION, EMBER VERGE", ["teal", "navy", "white", "yellow"]]]
 const METRE := 16.0              # world units
 const CLOSE := 170.0             # a shop this near needs no advert
 const RULERS := {"none": "free_port", "independent": "free_port"}
@@ -85,7 +86,7 @@ func _goods():
 		for k in Items.menu(z, items.region()):
 			if Adverts.has("food:" + str(k)):
 				var d: Dictionary = items.info({"kind": "food", "key": k})
-				foods.append({"t": "food", "key": k, "name": str(d.name), "zone": z, "line": Copy.FOODS.get(k, _one(Copy.FOOD_LINES[z])), "price": g.fmt(float(d.price))})
+				foods.append({"t": "food", "key": k, "name": str(d.name), "zone": z, "line": Copy.FOODS.get(k, _one(Copy.FOOD_LINES[z])), "price": g.fmt(float(d.price)), "shop": _shop_name(z)})
 	var guns: Array = []
 	var house: String = items.house()
 	for k in _some(items.GunData.guns_of(house), 4):
@@ -100,6 +101,13 @@ func _goods():
 				goods.append(l.pop_back())
 
 	_painted()
+
+## Who sells food of this kind here.
+func _shop_name(z: String) -> String:
+	for s in shops:
+		if str(s.zone) == z:
+			return str(s.name)
+	return str(Copy.FOOD_SHOPS[z])
 
 ## The way an advert looks here: in neon in a city, in blocks anywhere else
 ## (banners.gd), or a painting for what your deeds put up.
@@ -117,6 +125,8 @@ func _painted():
 			(own if here.has(mk) else rest).append("ship_" + str(k))
 	var eat: Array = []
 	for z in Items.STAPLE:
+		if _shop_name(z) != str(Copy.FOOD_SHOPS[z]):
+			continue                 # these boards name the chain, and a local shop has its place here
 		for k in Items.menu(z, items.region()):
 			if DISHES.has(k):
 				eat.append("food_" + str(k))
@@ -135,11 +145,14 @@ func _politics():
 		votes.append({"t": "vote", "who": c.who, "name": str(g.people.name_of(c.who)), "line": c.line, "foot": c.foot, "col": c.col})
 	for n in Copy.NOTICES[rule]:
 		notices.append({"t": "notice", "line": n[0], "foot": n[1], "col": n[2]})
+	if rule != "swarm":          # the casino buys space wherever people read
+		for n in CASINO:
+			notices.append({"t": "notice", "line": n[0], "foot": n[1], "col": n[2], "short": "NO CLOCKS"})
 	if rule == "swarm" or rule == "syndicate":
 		return
 	for k in g.bosses.here(si):
 		var b: Dictionary = Bosses.TABLE[k]
-		if g.bosses.wins(k) == 0 and Adverts.has("bill:" + str(b.set)):
+		if not g.once.dead(k) and Adverts.has("bill:" + str(b.set)):
 			bills.append({"t": "wanted", "pic": "bill:" + str(b.set), "name": str(b.name).get_slice("\"", 0).strip_edges() if str(b.name).count("\"") == 0 else str(b.name).replace("\"", ""), "pay": g.fmt(4000.0 * int(b.tier))})
 
 # --------------------------------------------------------------- handing out
@@ -230,6 +243,7 @@ func art(p: Vector2, what: String, room: Vector2, stand := false) -> Dictionary:
 	return fit(best, p, room, stand) if best != "" else {}
 
 const LEAST := 0.78              # a board is never shown smaller than this: its blocks are the game's
+const LEAST_DEED := 0.24         # but a mural or poster of your deeds (aftermath.gd) goes on small walls too, in finer blocks
 
 ## How wide this hangs in the room, 0 if it doesn't fit.
 func _wide(n: String, room: Vector2) -> float:
@@ -237,10 +251,9 @@ func _wide(n: String, room: Vector2) -> float:
 	if one <= 0.0:
 		return 0.0
 	var w := minf(room.x, room.y / one)
-	if not Banners.board(n):
-		return w
 	var full := Banners.natural(n)
-	return minf(w, full) if w >= full * LEAST else 0.0
+	var deed: bool = ["mural_", "you_", "after_"].any(func(k): return n.begins_with(k))
+	return minf(w, full) if w >= full * (LEAST_DEED if deed else LEAST) else 0.0
 
 ## The memorial of somebody who died (aftermath.gd), as a model name.
 func shrine(who: String) -> String:
@@ -254,7 +267,7 @@ func fit(n: String, p: Vector2, room: Vector2, stand := false) -> Dictionary:
 		return {}
 	_near.append([n, p])
 	_shown[n] = int(_shown.get(n, 0)) + 1
-	return {"name": Adverts.art(how, w, stand), "wide": w, "tall": Banners.height(how, w), "n": n, "tone": Banners.tube(how), "board": Banners.board(how)}
+	return {"name": Adverts.art(how, w, stand), "wide": w, "tall": Banners.height(how, w), "n": n, "tone": Banners.tube(how)}
 
 func _is_near(n: String, p: Vector2) -> bool:
 	return _near.any(func(q): return q[0] == n and (q[1] as Vector2).distance_to(p) < SAME)
@@ -336,15 +349,15 @@ func graf_cells(room: Vector2) -> String:
 		sprayed[best] = int(sprayed.get(best, 0)) + 1
 	return best
 
-## The same as a painted stretch of blockwork for a wall `room` (world units):
-## {parts (WallPaint.wall()), wide, tall}, {} if none fits.
+## The same for a wall `room` (world units): {pic (WallPaint.wall() paints it),
+## wide, tall}, {} if none fits.
 func graf_wall(room: Vector2) -> Dictionary:
 	var u: float = WallPaint.FINE * 1.5
 	var pic := graf_cells(room / u - Vector2(WallPaint.RIM))
 	if pic == "":
 		return {}
 	var c := Vector2(WallPaint.size(pic) + WallPaint.RIM) * u
-	return {"parts": WallPaint.wall(pic), "wide": c.x, "tall": c.y}
+	return {"pic": pic, "wide": c.x, "tall": c.y}
 
 ## The graffiti of one kind (any, concord, rust, outlaw) this place has for a
 ## room: a few in a row of those that fit, other ones in the system next door

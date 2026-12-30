@@ -67,7 +67,7 @@ func buttons() -> Array:
 	var fight := fighting()
 	var list: Array = []
 	var trig := {"id": "mine", "label": "MINE", "icon": "pick", "hold": true}
-	if not g.life.target.is_empty():
+	if not g.life.target.is_empty() or g.gentle.hunting():
 		trig.label = "HUNT"        # an animal in your sights (space_life.gd)
 		trig.icon = "combat"
 	elif fight or not g.ship.can_mine():
@@ -87,6 +87,7 @@ func buttons() -> Array:
 	if fight:
 		Pad.place(list, {"id": "missile", "label": "MISSILE", "icon": "missile", "count": int(g.pilot.st().missiles), "dim": int(g.pilot.st().missiles) <= 0}, size, 3)
 		Pad.place(list, {"id": "flares", "label": "FLARES", "icon": "flare", "count": int(g.pilot.st().flares), "dim": int(g.pilot.st().flares) <= 0}, size, 4)
+		Pad.place(list, {"id": "ship_roll", "label": "ROLL", "icon": "roll", "cd": g.sroll.wait(), "dim": float(g.S.energy) < float(g.sroll.row().cost)}, size, 5)
 	else:
 		if g.first_ship.has("scan"):
 			Pad.place(list, {"id": "ping", "label": "SCAN", "icon": "scan"}, size, 3)
@@ -96,7 +97,7 @@ func buttons() -> Array:
 		if not g.ults.ready() and load >= int(g.ship.st.cap) * 0.9:
 			Pad.place(list, {"id": "home", "label": "HOME", "icon": "home"}, size, 5)
 	if g.get("ults") != null and g.ults.ready():
-		Pad.place(list, {"id": "ult", "label": "ULT", "icon": "burst", "col": Style.WARN, "lit": true}, size, 5)
+		Pad.place(list, {"id": "ult", "label": "ULT", "icon": "burst", "col": Style.WARN, "lit": true}, size, 8)
 	# the interact key, only while there is something to dock at, land on or
 	# board (src/flight/interact.gd)
 	var it: Dictionary = g.interact.current() if g.get("interact") != null else {}
@@ -269,6 +270,7 @@ func tap(id: String):
 		"home": g.return_home()
 		"missile": g.pilot.fire_missile()
 		"flares": g.pilot.drop_flares()
+		"ship_roll": g.sroll.press()
 		"ping": g.explore.ping()
 		"ult": g.ults.use()
 		"cmd": open_wristlink()
@@ -344,7 +346,7 @@ class Foot extends Control:
 	const SiteOffer := preload("res://src/stations/site_offer.gd")
 	const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 	## The buttons' own names for the actions they send.
-	const WORDS := {"interact": "USE", "reload": "RELOAD", "roll": "ROLL", "medpen": "HEAL", "grenade": "GRENADE",
+	const WORDS := {"interact": "USE", "reload": "RELOAD", "roll": "SLIDE", "medpen": "HEAL", "grenade": "GRENADE",
 		"melee": "STRIKE", "gun_next": "SWAP", "ads": "AIM", "stim": "STIM", "eat": "EAT", "shield_cell": "CELL", "offer_keep": "KEEP TO THE JOB", "offer_take": "TAKE IT"}
 
 	var g
@@ -379,14 +381,14 @@ class Foot extends Control:
 			return g.exchange.node
 		return null
 
-	## In a fight: derelict combat, or at your base's firing range.
+	## In a fight: derelict combat, the shooting course included.
 	func combat() -> bool:
 		var r = scene()
 		if r == null:
 			return false
 		if "enemies" in r and "player" in r and r.has_method("shoot_at"):
 			return r.get("dead") != true and r.get("leaving") != true and not chamber()
-		return r.has_method("in_range") and r.in_range()
+		return false
 
 	func active() -> bool:
 		if not g.touch or g.S.is_empty() or g.get("scenes") == null or g.ui == null:
@@ -426,7 +428,7 @@ class Foot extends Control:
 		if combat():
 			var gd: Dictionary = g.personal.gun()
 			Pad.trigger(list, {"id": "fire", "label": "FIRE", "tex": Style.gun_view(g, gd), "hold": true}, size)
-			Pad.place(list, {"id": "roll", "label": "ROLL", "icon": "roll"}, size, 0)
+			Pad.place(list, {"id": "roll", "label": "SLIDE", "icon": "slide"}, size, 0)
 			Pad.place(list, {"id": "reload", "label": "RELOAD", "icon": "mag"}, size, 1)
 			Pad.place(list, {"id": "grenade", "label": "GRENADE", "icon": "grenade", "col": Style.GOOD, "count": r.grenades() if r.has_method("grenades") else 0}, size, 2)
 			var pens := int(g.personal.st().medpens)
@@ -441,7 +443,7 @@ class Foot extends Control:
 			elif g.needs.strength() < 1.0 and g.gear.count(g.gear.st().pouch) > 0:
 				Pad.place(list, {"id": "eat", "label": "EAT", "icon": "food", "count": g.gear.count(g.gear.st().pouch)}, size, 6)
 			elif bo.ready_stim() != "" and not bo.active():
-				Pad.place(list, {"id": "stim", "label": "STIM", "icon": "canister", "col": Color(str(bo.ITEMS[bo.ready_stim()].col)), "count": bo.stims()}, size, 6)
+				Pad.place(list, {"id": "stim", "label": "STIM", "icon": "canister", "col": Color(str(bo.ITEMS[bo.ready_stim()].col)), "count": bo.doses() if bo.ready_stim() in bo.DRUGS else bo.stims()}, size, 6)
 			# AIM is held; paired blades and the great suits block with it, and
 			# their special move sits on RELOAD
 			for h in r.hud_hints() if r.has_method("hud_hints") else []:
@@ -463,6 +465,8 @@ class Foot extends Control:
 				Pad.place(list, {"id": "reload", "label": "TURN", "icon": "roll", "col": Style.CYAN}, size, 0)
 			if r != null and "player" in r and r.player is Dictionary and bool(r.player.get("seated", false)):
 				Pad.place(list, {"id": "launch", "label": "LAUNCH", "icon": "ship", "lit": true}, size, 0)
+			elif not chamber() and r != null and "skid" in r:
+				Pad.place(list, {"id": "roll", "label": "SLIDE", "icon": "slide"}, size, 0)
 			if shop:
 				Pad.place(list, shop_b, size, 1)
 		list.append_array(Pad.top_row([["menu", "menu"], ["wrist", "wrist"], ["map", "map"], ["quick", "gear"]], size.x - 138.0))

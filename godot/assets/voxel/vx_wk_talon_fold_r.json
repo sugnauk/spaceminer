@@ -8,5 +8,6 @@
  "name": "vx_wk_talon_fold_r",
  "w": 54,
  "h": 30,
- "depth": 14
+ "depth": 14,
+ "belly": true
 }

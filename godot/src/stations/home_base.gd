@@ -22,7 +22,7 @@ extends Node2D
 ##                 crafting bench (v0.26: mods, weapons, munitions)
 ##   trophy room   achievements, kill tallies and contracts on pedestals
 ##   mission ops   holo map table: the mission board and the galaxy map
-##   firing range  shoot pop-up targets with your own gun (F or click)
+##   firing range  the way into the shooting course (training_range.gd)
 ##   hire hall     crew and parked vehicles for your wing
 ##   hydroponics   pick the food packs the garden grows; cook at the galley
 ##   quarters      rest in your bunk, change at the mirror
@@ -34,6 +34,7 @@ extends Node2D
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu;
 ## base tile (x, y) is grid cell (x / CW, y / CH).
 
+const Skid := preload("res://src/onfoot/skid.gd")
 const CrewLife := preload("res://src/stations/crew_life.gd")
 const CrewUI := preload("res://src/ui/crew_ui.gd")
 const Adverts := preload("res://src/art/adverts.gd")
@@ -42,6 +43,7 @@ const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const LiftBank := preload("res://src/stations/lift_bank.gd")
 const LiftCar := preload("res://src/stations/lift_car.gd")
 const Voxel := preload("res://src/art/voxel.gd")
+const RoomMoves := preload("res://src/stations/room_moves.gd")
 const Air := preload("res://src/art/air.gd")
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
@@ -67,7 +69,10 @@ const BaseLook := preload("res://src/stations/base_look.gd")
 const Museum := preload("res://src/stations/museum_hall.gd")
 const MuseumUI := preload("res://src/stations/museum_ui.gd")
 const Bots := preload("res://src/stations/service_bots.gd")
-const FishTank := preload("res://src/stations/fish_tank.gd")
+const Telescope := preload("res://src/stations/telescope.gd")
+const HomePets := preload("res://src/stations/home_pets.gd")
+const PetPanel := preload("res://src/stations/pet_panel.gd")
+const RecordPlayer := preload("res://src/stations/record_player.gd")
 const CardTable := preload("res://src/broadside/table.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
@@ -98,8 +103,6 @@ const SLOT_COLS := {48: "#e0823a", 49: "#3a8fd8", 50: "#d9a522", 51: "#c8303a", 
 const BAY_SLOTS := [54, 63]
 const PAINT_SLOT := 57          # v0.181 the ship in the paint bay's booth, in its paint
 const BAY_SCALE := {"S": 1.2, "M": 1.5, "L": 1.9, "XL": 2.2}
-const BULLET_SPEED := 900.0
-const TARGET_DOWN := 1.4
 
 var g
 var opts := {}
@@ -131,9 +134,8 @@ var props: Array = []           # [model, pos, ang, slot, lift, order, scale]
 var walls: Array = []           # [model, pos, order, angle] on the themed wall layer
 var stations: Array = []        # {kind, p, room, label, i}
 var lamps: Array = []
+var moves := RoomMoves.new()     # machines and furniture that move
 var npcs: Array = []            # {p, face, t, model, slot}, or a robot: {p, face, t, bot, busy} (service_bots.gd)
-var targets: Array = []         # {p, down, room}
-var bullets: Array = []
 var sparks: Array = []
 var bays: Array = []            # {room, hull, p, scale, slot}
 var trophy_spots: Array = []    # {room, p, i}
@@ -157,6 +159,7 @@ var editor_holo                 # your ships over it (holo_ship.gd Hologram)
 var paint_spot: Array = []      # v0.181 paint bays: [booth centre, west arm, east arm]
 var obs_views: Array = []       # v0.182 observation decks' glass floors (world rects)
 var under: Node2D               # draws what you see through the glass (draw_under)
+var skid = Skid.new(self)          # the slide (skid.gd)
 var player := {"p": Vector2.ZERO, "face": PI * 0.5, "walk": 0.0, "moving": false, "cool": 0.0, "seated": false}
 var cam := Vector2.ZERO
 var near = null
@@ -173,10 +176,8 @@ var lift_t := 0.0
 const ARRIVE_T := 3.2
 const LAUNCH_T := 3.6
 const LIFT_H := 260.0           # how high a hull climbs out of its bay
-var range_score := 0
 var buddy
 var rng := RandomNumberGenerator.new()
-var aim := Vector2.RIGHT
 ## v0.175 hub base: the round hub, its holo mission table (centre, room
 ## space) and the galaxy it shows.
 var hub := false
@@ -190,9 +191,9 @@ var ship_room := -1
 var cargo = null                # v0.190 the cargo bay's crates and drones (cargo_scene.gd)
 var cosy: Array = []           # v0.178 warm lamp pools: [pos, radius, colour, k]
 var museum = null               # the museum's hall (museum.gd)
-var tank = null                 # the fish tank in the armoury (fish_tank.gd)
-var tank_glow: Array = []       # its light on the room: an entry of cosy
-var close_up := 0.0            # 0..1: the camera leans in while you set the tank up
+var players: Array = []         # its record players (record_player.gd)
+var pets = null                 # your cat and dog (home_pets.gd)
+var close_up := 0.0            # 0..1: the camera leans in while you set up a pet, or choose a record
 var bed: Array = []            # the quarters bed: [prop index, where you stand, bed centre]
 var sleep_t := -1.0            # 0..1 while you sleep in it
 const SLEEP_T := 4.0
@@ -235,7 +236,7 @@ func setup(game, o := {}):
 	vox = Voxel.new(null)
 	vox.draw_fn = draw_room
 	style(vox, Color(1, 1, 1), 0.0)
-	vox.material.set_shader_parameter("livery_from", FishTank.SLOT_FROM)
+	vox.material.set_shader_parameter("livery_from", RecordPlayer.SLOT)
 	# walls and floors draw with the theme's colours mixed into the palette
 	wvox = Voxel.new(null)
 	wvox.draw_fn = draw_walls
@@ -329,6 +330,11 @@ func setup(game, o := {}):
 			player.face = -PI * 0.5
 			if bool(o.get("arrive", false)) and not g.smoke:
 				arrive = 0.0
+	if bool(o.get("at_range", false)):       # back from the course (exchange_dock.gd back_in)
+		for x in stations:
+			if str(x.kind) == "range":
+				player.p = x.p + Vector2(0, 0.8 * T)
+				player.face = -PI * 0.5
 	var args := OS.get_cmdline_user_args()
 	var ri := args.find("--bw-room")
 	if ri >= 0 and ri + 1 < args.size():
@@ -348,11 +354,13 @@ func setup(game, o := {}):
 		var lc = bank.nearest(player.p)
 		if lc != null and lc.front().distance_to(player.p) < 40.0:
 			bank.arrive(player, lc)
+	if g.home.site < 0:
+		pets = HomePets.new(self)
 	cam = player.p
 	var refund := float(g.home.st().get("refund", 0.0))
 	if g.home.site < 0 and refund > 0.0:
 		g.home.st().refund = 0.0
-		g.notify("Your base now grows round its new hub. %s CR refunded for rooms it no longer needs." % g.fmt(refund), Color("#7fe6ff"))
+		g.notify("Your base now grows round its new hub. ₢%s refunded for rooms it no longer needs." % g.fmt(refund), Color("#7fe6ff"))
 	_process(0.0)
 
 ## Shader look shared by the three voxel layers; k mixes a colour into the
@@ -395,7 +403,7 @@ func relight(th: Dictionary):
 		var rr: Rect2i = r.rect
 		var col: Color = cols.get(ROOM_LIGHT.get(str(r.key), ""), InteriorLight.WARM)
 		if str(r.key) == "museum":
-			lm.pool(rc_mid(rr), T * 18.0, museum.AIR[museum.look][0], museum.AIR[museum.look][1])
+			lm.pool(rc_mid(rr), T * maxf(rr.size.x, rr.size.y) * 0.54, museum.AIR[museum.look][0], museum.AIR[museum.look][1])
 			continue
 		var nx := maxi(1, roundi(rr.size.x / 5.0))
 		var ny := maxi(1, roundi(rr.size.y / 5.0))
@@ -907,10 +915,9 @@ func step_gallery(dt: float):
 			if float(b.bk) >= 1.0:
 				b.erase("bk")
 				g.audio.play("upgrade", Vector2.ZERO)
-	if not in_range():
-		for sp in sparks:
-			sp.t = float(sp.t) - dt
-		sparks = sparks.filter(func(sp): return float(sp.t) > 0.0)
+	for sp in sparks:
+		sp.t = float(sp.t) - dt
+	sparks = sparks.filter(func(sp): return float(sp.t) > 0.0)
 	if gantry != Vector3.ZERO:
 		if want == trolley_x:
 			want = lerpf(gantry.x, gantry.y, 0.5 + 0.5 * sin(t * 0.07))
@@ -981,7 +988,7 @@ func build_hub(r: Dictionary, berth: Dictionary):
 const ARM_WALL_X := [8.0, 13.3, 2.1, 20.1]       # columns 15 to 18 are the cargo bay's doorway
 const ARM_BOARD_X := [10.55, 13.5, 7.6, 20.1]     # each board after the first takes a wall's place
 const ARM_MID := 11.0
-const HEAD_AT := [Vector2(4.7, 5.0), Vector2(17.4, 5.3), Vector2(1.8, 3.9), Vector2(20.3, 5.3), Vector2(6.0, 7.0), Vector2(13.6, 7.0)]
+const HEAD_AT := [Vector2(4.7, 5.0), Vector2(17.4, 5.3), Vector2(1.8, 3.9), Vector2(20.3, 5.3), Vector2(6.0, 7.0), Vector2(13.6, 7.0), Vector2(20.7, 7.1)]
 var head_spots: Array = []      # [pos, order, giants.gd head]
 func build_hall(r: Dictionary):
 	arm_room = r
@@ -1081,29 +1088,30 @@ func step_armoury():
 func build_armoury(r: Dictionary):
 	var rs := int(r.slot)
 	build_hall(r)
-	# a fish tank between the west gun walls, an olive tree in the far
+	# an olive tree in the far
 	# corner; columns 15 to 18 stay clear for the ways to the cargo bay
 	# (north) and the common room (south)
-	add_tank(at(r, 4.65, 0.55), r)
 	dress(r)
 	# a sofa against the south wall: sit and look over the hall
 	add_prop("vx_at_sofa_n", at(r, 9.25, 7.2), rs, 0.0, Vector2(70, 24))
 	add_piece("vx_at_side", at(r, 7.45, 7.3), rs)
 	cosy.append([at(r, 11.0, 1.2), T * 3.0, Color(1.0, 0.42, 0.38), 0.45])
 
-## The fish tank (fish_tank.gd), its back to a north wall: one to a base.
-func add_tank(p: Vector2, r: Dictionary):
-	tank = FishTank.new(self, p)
-	add_prop("vx_ft_tank", p, FishTank.SLOT_WOOD, 0.0, FishTank.SIZE)
-	add_station("tank", p + Vector2(0, FishTank.SIZE.y * 0.5 + 13.0), r, "Fish tank: feed, stock and restyle")
-	tank_glow = [p + Vector2(0, 10), T * 2.2, tank.colour("water"), 0.55]
-	cosy.append(tank_glow)
+## What the camera leans in to while its panel is open, or null.
+func _leaning_at():
+	if modal is PetPanel.PetPanel and pets.beds.has(modal.sort):
+		return pets.beds[modal.sort].p
+	if modal is RecordPlayer.Shelf:
+		var l := players.duplicate()
+		l.sort_custom(func(a, b): return a.p.distance_squared_to(player.p) < b.p.distance_squared_to(player.p))
+		return l[0].p if not l.is_empty() and l[0].p.distance_to(player.p) < 90.0 else null      # not from the base menu, rooms away
+	return null
 
-## The water changed colour, and so does the light it throws on the room.
-func tank_lit():
-	tank_glow[2] = tank.colour("water")
-	relight(g.home.theme())
-	baked_scale = Vector2.ZERO
+## A record player (record_player.gd): it faces south.
+func add_player(p: Vector2, r: Dictionary):
+	players.append(RecordPlayer.new(self, p))
+	add_prop(RecordPlayer.model(g.discs.mine().size()), p, int(r.slot), 0.0, RecordPlayer.SIZE)
+	add_station("records", p + Vector2(0, RecordPlayer.SIZE.y * 0.5 + 12.0), r, "Record player: choose what plays at home")
 
 ## v0.181 base revamp stage 5: a hub base's workshop. The upgrade bay's
 ## terrace has ship parts out for service (repairs, fitting stored gear);
@@ -1207,7 +1215,7 @@ func build_lounge(r: Dictionary):
 	add_prop("vx_at_chair_w", at(r, 9.4, 3.1), rs, 0.0, Vector2(24, 22))
 	add_piece("vx_at_side", at(r, 9.5, 2.1), rs)
 	add_prop("vx_at_sofa_n", at(r, 7.7, 5.15), rs, 0.0, Vector2(70, 24))
-	add_prop("vx_at_music", at(r, 7.7, 6.05), rs, 0.0, Vector2(50, 10))
+	add_player(at(r, 7.7, 5.94), r)
 	dress(r)
 	cosy.append([at(r, 8.6, 3.0), T * 2.4, InteriorLight.WARM, 0.9])
 
@@ -1252,6 +1260,7 @@ func build_obs(r: Dictionary):
 		add_piece("vx_at_chair_n", at(r, xx, 6.45), rs)
 	add_piece("vx_at_side", at(r, 1.45, 6.5), rs)
 	add_prop("vx_at_telescope", at(r, 7.8, 1.0), rs, 0.0, Vector2(14, 12))      # v0.184
+	add_station("telescope", at(r, 7.8, 1.75), r, "Telescope: look at the worlds near your base")
 	cosy.append([at(r, 5.0, 4.0), T * 3.0, Color(0.5, 0.7, 1.0), 0.4])
 
 ## What you see through an observation deck's glass: deep space, drifting
@@ -1274,11 +1283,11 @@ func draw_under():
 			under.draw_line(sp, sp - Vector2(10, 0), Color(1.0, 0.8, 0.5, 0.35), 1.0)
 
 ## The planet you orbit, itself, sliding slowly across under the glass.
-var obs_globe: ColorRect
+var obs_globes := {}                # glass floor -> what draws it there
 func _obs_world(rc: Rect2):
 	if g.planet_view == null:
 		return
-	if obs_globe == null:
+	if not obs_globes.has(rc):
 		var pane := Control.new()                # it stops at the edge of the glass
 		pane.clip_contents = true
 		pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1286,13 +1295,14 @@ func _obs_world(rc: Rect2):
 		pane.size = rc.size
 		pane.show_behind_parent = false
 		under.add_child(pane)
-		obs_globe = ColorRect.new()
+		var obs_globe := ColorRect.new()
 		obs_globe.material = g.planet_view.hd.material
 		obs_globe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pane.add_child(obs_globe)
+		obs_globes[rc] = obs_globe
 	var half := rc.size.x * 0.62
-	obs_globe.size = Vector2(half, half) * 2.0
-	obs_globe.position = Vector2(rc.size.x * 0.80 + sin(t * 0.03) * 10.0, rc.size.y * 1.62) - Vector2(half, half)
+	obs_globes[rc].size = Vector2(half, half) * 2.0
+	obs_globes[rc].position = Vector2(rc.size.x * 0.80 + sin(t * 0.03) * 10.0, rc.size.y * 1.62) - Vector2(half, half)
 
 ## v0.178 the cosy quarters of a hub base, v0.278 twice as wide: the
 ## kitchen, the dining table and a sofa facing the holo screen to the west, under the
@@ -1348,7 +1358,7 @@ func build_common(r: Dictionary):
 	add_prop("vx_at_chair_e", at(r, 8.5, 3.2), rs, 0.0, Vector2(24, 22))
 	add_prop("vx_at_chair_w", at(r, 12.5, 3.2), rs, 0.0, Vector2(24, 22))
 	add_prop("vx_at_sofa_n", at(r, 10.5, 4.8), rs, 0.0, Vector2(70, 24))
-	add_prop("vx_at_music", at(r, 10.5, 5.6), rs, 0.0, Vector2(50, 10))
+	add_player(at(r, 10.5, 5.57), r)
 	add_piece("vx_at_side", at(r, 12.4, 4.7), rs)
 	cosy.append([at(r, 10.5, 4.0), T * 2.8, InteriorLight.WARM, 0.9])
 	# a game and a drink
@@ -1406,6 +1416,8 @@ func floor_tile(r: Dictionary, q: Vector2i):
 		slot = int(r.slot)
 	if key == "museum":
 		nm = hall(r).tile(lx, ly)
+		if nm == "":
+			return
 	elif nm == "vx_int_floor_dark" and wood_room(r):
 		nm = "vx_at_floor_wood"         # v0.184 the south wing's wooden boards
 	r.statics.append([nm if key == "museum" else Vary.tile(nm, q.x, q.y), p, 0.0, slot, 0.0, -10000.0 + p.y])
@@ -1553,10 +1565,10 @@ func build_room(r: Dictionary, berth: Dictionary):
 			for yy in [1.6, 4.0, 6.4]:
 				add_prop("vx_int_cover_barricade", at(r, 4.6, yy), FLOOR_SLOT, PI * 0.5, Vector2(12, 34))
 			add_prop("vx_int_terminal", at(r, 1.5, 1.0), rs, 0.0, Vector2(12, 10))
-			add_station("range", at(r, 1.5, 1.9), r, "Range: scores")
+			add_station("range", at(r, 1.5, 1.9), r, "Firing range")
 			for yy in [1.5, 3.2, 4.8, 6.4]:
 				for xx in [w - 6.0, w - 9.5]:
-					targets.append({"p": at(r, xx + (0.6 if int(yy * 10.0) % 2 == 0 else 0.0), yy), "down": 0.0, "room": int(r.id)})
+					add_prop("vx_fs_target", at(r, xx + (0.6 if int(yy * 10.0) % 2 == 0 else 0.0), yy), FLOOR_SLOT, PI * 0.5, Vector2(6, 12))
 		"hangar_s", "hangar_m", "hangar_l", "hangar_xl":
 			var cls := str(Home.MODULES[str(r.key)].bay)
 			var cpos := at(r, float(w) * 0.5, float(h) * 0.5)
@@ -1641,13 +1653,15 @@ func _process(dt: float):
 	if g == null:
 		return
 	t += dt
+	moves.step_all(dt, player.p, mates.folk.map(func(m): return m.p) if mates != null else [], g.settings.get("motion", false), g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	if hub:
 		step_gallery(dt)
 	if cargo != null:
 		cargo.step(dt)
 	step_armoury()
-	if tank != null and visible_at(tank.p, 120.0):
-		tank.step(minf(dt, 0.1))
+	for q in players:
+		if visible_at(q.p, 120.0):
+			q.step(minf(dt, 0.1))
 	if museum != null:
 		museum.step(minf(dt, 0.1))
 	if pod_flash is Array:
@@ -1675,9 +1689,8 @@ func _process(dt: float):
 	# hold thrust in the pilot seat to launch (controls audit)
 	if g.controls.seat_launch(dt, bool(player.seated) and not leaving and modal == null and not busy and arrive < 0.0 and launch < 0.0):
 		start_launch()
-	step_range(dt)
 	update_near()
-	hover = pointed() if not g.smoke and not g.touch and modal == null and not in_range() and not in_ship() and g.controls.shown_device() != "pad" else null
+	hover = pointed() if not g.smoke and not g.touch and modal == null and not in_ship() and g.controls.shown_device() != "pad" else null
 	var vs := get_viewport_rect().size
 	var sy := cos(deg_to_rad(VIEW_DEG))
 	var vt := tan(deg_to_rad(VIEW_DEG))
@@ -1689,15 +1702,16 @@ func _process(dt: float):
 	var fb = flown_bay()
 	if fb != null and (arrive >= 0.0 or launch >= 0.0):
 		focus = (fb.p as Vector2) - Vector2(0, 30.0 * vt)
-	if not modal is FishTank.TankPanel:
+	var lean_at = _leaning_at()
+	if lean_at == null:
 		cam = cam.lerp(focus, minf(1.0, dt * 5.0)) if dt > 0.0 else focus
-	# setting up the fish tank: the camera leans in, clear of the panel
-	var lean := 1.0 if modal is FishTank.TankPanel else 0.0
+	# setting up a pet, or choosing a record: the camera leans in, clear of the panel
+	var lean := 0.0 if lean_at == null else 1.0
 	close_up = move_toward(close_up, lean, dt * 2.2)
 	var z := ZOOM * lerpf(FootZoom.tick(dt), 1.75, smoothstep(0.0, 1.0, close_up))
 	if lean > 0.0:
 		var clear: float = modal.panel_w(vs) * 0.5 / z
-		cam = cam.lerp(tank.p + Vector2(clear, 14.0 - 26.0 * vt), minf(1.0, dt * 5.0))
+		cam = cam.lerp(lean_at + Vector2(clear, 14.0 - 26.0 * vt), minf(1.0, dt * 5.0))
 	# keep the base on screen: no wide margins of empty space
 	var hw := vs.x * 0.5 / z
 	var hh := vs.y * 0.5 / (z * sy)
@@ -1705,7 +1719,7 @@ func _process(dt: float):
 	cam.x = clampf(cam.x, minf(bx.position.x + hw, bx.get_center().x), maxf(bx.end.x - hw, bx.get_center().x))
 	cam.y = clampf(cam.y, minf(bx.position.y - 3.0 * T + hh, bx.get_center().y), maxf(bx.end.y - hh, bx.get_center().y))
 	world.scale = Vector2(z, z * sy)
-	world.position = (vs * 0.5 - cam * world.scale).round()
+	world.position = (vs * 0.5 - cam * world.scale + skid.motion.jolt(g)).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
 	if bg.size != vs:
 		bg.size = vs
@@ -1730,33 +1744,20 @@ func _process(dt: float):
 		mates = CrewLife.new(g, self, false)
 	if mates != null:
 		mates.step(dt)
+	if pets != null:
+		pets.step(dt)
 	hud.refresh()
 
 func walk(dt: float):
 	var dir: Vector2 = reach.steer(g.controls.move_vector(), dt)
 	if modal != null:
 		return                    # walked up to something and opened it
-	var mv: Vector2 = Gait.ease_move(player, dir, dt)    # v0.57 eased steps
+	var mv: Vector2 = skid.lead(Gait.ease_move(player, dir, dt), dt)    # v0.57 eased steps
 	player.moving = mv.length() > 0.02
-	if in_range():
-		var stick: Vector2 = g.controls.aim_vector()
-		if stick.length() > 0.2:
-			aim = stick.normalized()
-		elif g.controls.device == "pad" or g.touch:
-			if dir.length() > 0.1 and not g.touch:
-				aim = dir.normalized()
-		else:
-			var ma := mouse_room() - (player.p as Vector2)
-			if ma.length() > 4.0:
-				aim = ma.normalized()
-		player.face = aim.angle()
-		if g.ui.touch_ctrl.fire_held() and not g.controls.ui_captures_any():
-			fire()
 	if not player.moving:
 		return
 	var p: Vector2 = player.p
-	if not in_range():
-		player.face = lerp_angle(float(player.face), mv.angle(), minf(1.0, dt * 14.0))
+	player.face = lerp_angle(float(player.face), mv.angle(), minf(1.0, dt * 14.0))
 	var step: Vector2 = mv * SPEED * g.personal.speed_mult() * dt
 	if ship != null and ship.way != null:
 		step = ship.way.lead(p, step, 7.0)
@@ -1775,45 +1776,6 @@ func mouse_room() -> Vector2:
 	var m := get_viewport().get_mouse_position()
 	var q: Vector2 = (m - world.position) / world.scale
 	return q + Vector2(0, 21.0 * vox.view_tan)
-
-func in_range() -> bool:
-	return str(room_at(player.p).get("key", "")) == "range"
-
-## One shot down the range (your own gun's rate and spread).
-func fire() -> bool:
-	if float(player.cool) > 0.0:
-		return false
-	var gs: Dictionary = g.personal.gun_stats(g.personal.gun())
-	player.cool = 1.0 / float(gs.rate)
-	for k in range(int(gs.pellets)):
-		var a := aim.angle() + rng.randf_range(-float(gs.spread), float(gs.spread))
-		bullets.append({"p": (player.p as Vector2) + aim * 12.0, "v": Vector2.from_angle(a) * BULLET_SPEED, "life": float(gs.range) / BULLET_SPEED})
-	g.audio.play("pulse", Vector2.ZERO, -8.0)
-	return true
-
-func step_range(dt: float):
-	player.cool = maxf(0.0, float(player.cool) - dt)
-	for tg in targets:
-		tg.down = maxf(0.0, float(tg.down) - dt)
-	for b in bullets:
-		b.life = float(b.life) - dt
-		var np: Vector2 = b.p + b.v * dt
-		if not floor_at(np):
-			b.life = 0.0
-		for tg in targets:
-			if float(tg.down) <= 0.0 and (tg.p as Vector2).distance_to(np) < 11.0:
-				tg.down = TARGET_DOWN
-				b.life = 0.0
-				range_score += 1
-				g.home.st().range_hits = int(g.home.st().range_hits) + 1
-				g.home.st().range_best = maxi(int(g.home.st().range_best), range_score)
-				sparks.append({"p": np, "t": 0.4})
-				break
-		b.p = np
-	bullets = bullets.filter(func(b): return float(b.life) > 0.0)
-	for s in sparks:
-		s.t = float(s.t) - dt
-	sparks = sparks.filter(func(s): return float(s.t) > 0.0)
 
 ## v0.178 a night in your own bed: you climb in, the room goes dark, you
 ## wake rested (healed, and this is where you wake) and get up beside it.
@@ -1855,10 +1817,14 @@ func update_near():
 	near = reach.nearest(player.p, float(player.face))
 	if near == null:
 		near = g.broadside.near(decor_ui, player.p)
+	if near == null:
+		near = g.arcade.near(decor_ui, player.p)
 	if mates != null and not bool(player.get("moving", false)):      # somebody closer than the thing beside them
 		var m = mates.near(player.p)
-		if m != null and (near == null or (m.p as Vector2).distance_to(player.p) < (near.p as Vector2).distance_to(player.p)):
+		if m != null and (near == null or m.has("who") and str(near.kind) == "cards" or (m.p as Vector2).distance_to(player.p) < (near.p as Vector2).distance_to(player.p)):
 			near = m
+	if near == null and pets != null:
+		near = pets.near()
 
 func _unhandled_input(e: InputEvent):
 	if g == null or leaving or bank.busy() or modal != null or arrive >= 0.0 or launch >= 0.0 or sleep_t >= 0.0:
@@ -1874,12 +1840,14 @@ func _unhandled_input(e: InputEvent):
 	elif g.controls.hit(e, "interact") or g.controls.hit(e, "interact_alt"):
 		interact()
 		get_viewport().set_input_as_handled()
+	elif not bool(player.seated) and skid.key(e):
+		get_viewport().set_input_as_handled()
 	elif not bool(player.seated) and g.controls.by_id.has("drop") and g.controls.hit(e, "drop"):
 		g.dropped.drop_drawn()
 		get_viewport().set_input_as_handled()
 	elif g.controls.hit(e, "shop_terminal") and open_terminal():
 		get_viewport().set_input_as_handled()
-	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and not in_range():
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		var s = pointed()
 		if s != null and not bool(player.seated):
 			if not reach.go(s):
@@ -1925,6 +1893,12 @@ func interact():
 		return
 	if str(s.kind) == "mate":
 		open_modal(CrewUI.talk(g, self, s.c))
+		return
+	if str(s.kind) == "own_pet":
+		pets.pet(s.pet)
+		return
+	if s.has("who"):                 # two of your crew at cards
+		open_modal(CardTable.Board.new(g, self, s.who[0], s.who))
 		return
 	if bool(s.get("aboard", false)):
 		interact_ship(s)
@@ -1990,8 +1964,14 @@ func interact():
 			open_modal(preload("res://src/stations/creator.gd").new(g, self))
 		"suitbench":
 			open_modal(preload("res://src/stations/armour_bench.gd").new(g, self))
-		"tank":
-			open_modal(FishTank.TankPanel.new(g, self))
+		"telescope":
+			open_modal(Telescope.new(g))
+		"pet_bed":
+			open_modal(PetPanel.PetPanel.new(g, self, HomePets.SORTS[int(s.i)]))
+		"records":
+			open_modal(RecordPlayer.Shelf.new(g, self))
+		"play":
+			open_modal(g.arcade.at_home(str(s.game)))
 		"cards":
 			open_modal(CardTable.Board.new(g, self))
 		"curator":
@@ -1999,7 +1979,10 @@ func interact():
 		"exhibit":
 			open_modal(MuseumUI.Exhibit.new(g, self, str(s.wing)))
 		"range":
-			open_modal(Panels.RangeDesk.new(g, self))
+			if g.guided.step() == "range":
+				g.home.enter_range()
+			else:
+				open_modal(Panels.RangeDesk.new(g, self))
 		"ore":
 			open_modal(Panels.Ore.new(g, self))
 		"utility":
@@ -2142,7 +2125,6 @@ func lift_k() -> float:
 		return a * a
 	return 0.0
 
-## The base layout changed (planner): rebuild the scene in place.
 ## v0.183 the base has moved: you're in it at its new station, in the hub.
 func moved_home():
 	var host = g.get("exchange")
@@ -2152,6 +2134,7 @@ func moved_home():
 	g.travel(wi)
 	host._swap(host.BASE, {"wi": wi, "home": true, "label": "HOME BASE", "sub": ""})
 
+## The base layout changed (planner): rebuild the scene in place.
 func relayout():
 	var host = g.get("exchange")
 	if host != null and host.node == self:
@@ -2162,6 +2145,16 @@ func relayout():
 		if nn != null and nn.has_method("room_at") and nn.floor_at(p) and not nn.blocked(p, 6.0):
 			nn.player.p = p
 			nn.cam = p
+
+## The museum has a new expansion (museum_ui.gd): the curator shows you in.
+func museum_grown():
+	relayout()
+	var nn = g.exchange.node
+	if nn != null and nn != self and nn.museum != null:
+		var q: Vector2 = nn.museum.pl.stand
+		nn.player.p = nn.museum.at(q.x, q.y)
+		nn.player.seated = false
+		nn.cam = nn.player.p
 
 # ----------------------------------------------------------------- draw
 
@@ -2265,7 +2258,9 @@ func draw_room(v):
 	for i in range(props.size()):
 		var pr: Array = props[i]
 		if visible_at(pr[1], 90.0, 20.0):
-			v.put("vx_at_bed_sleep" if i == sleeper else pr[0], pr[1], pr[2], float(pr[6]), tint(pr[3]), pr[4], pr[5])
+			var nm := moves.skin_at(pr[0], pr[1], pr[2], float(pr[6]), tint(pr[3]), pr[4], pr[5])
+			v.put("vx_at_bed_sleep" if i == sleeper else nm, pr[1], pr[2], float(pr[6]), tint(pr[3]), pr[4], pr[5])
+	moves.draw_seen(v)
 	# hulls in their bays
 	var lk := lift_k()
 	for b in bays:
@@ -2320,8 +2315,9 @@ func draw_room(v):
 		bench.draw(v, t, depth.rise(bench.p), tint(bench.slot))
 	if cargo != null:
 		cargo.draw(v, t)
-	if tank != null and visible_at(tank.p, 120.0):
-		tank.draw(v)
+	for q in players:
+		if visible_at(q.p, 120.0):
+			q.draw(v)
 	if museum != null:
 		museum.draw(v)
 	draw_armoury(v)
@@ -2330,12 +2326,6 @@ func draw_room(v):
 	draw_decor(v)
 	if decor_ui != null:
 		decor_ui.draw(v)
-	# range targets
-	for tg in targets:
-		if float(tg.down) <= 0.0 and visible_at(tg.p, 30.0):
-			v.put("vx_chr_guard_idle", tg.p, PI, 1.0, tint(NPC_SLOT), 0.0, tg.p.y + 0.1)
-		elif float(tg.down) > TARGET_DOWN - 0.15:
-			v.put("vx_chr_guard_idle", tg.p, PI, 1.0, Color(float(NPC_SLOT) / 255.0, 0, 1.0, 1), 0.0, tg.p.y + 0.1)
 	# people
 	for n in npcs:
 		if not visible_at(n.p, 30.0):
@@ -2351,13 +2341,15 @@ func draw_room(v):
 		v.put(m2, n.p, face, 1.0, tint(int(n.slot)), bob + floor_z(n.p), n.p.y + 0.1)
 	if mates != null:
 		mates.draw(v)
+	if pets != null:
+		pets.draw(v)
 	if buddy != null:
 		buddy.draw(v)
 	if g.get("guided") != null:
 		g.guided.draw_bot(v, self)
 	var pose := "idle" if not player.moving else Gait.pose(float(player.walk), true)
-	if in_range():
-		pose = "aim" if pose == "idle" else "aim_" + pose
+	if pets != null and pose == "idle" and pets.pose() != "":
+		pose = pets.pose()
 	var bz := Gait.bounce(float(player.walk), player.moving)
 	if arrive < 0.0 and launch < 0.0 and not asleep():      # aboard while landing or launching; in bed
 		var pz := bz + floor_z(player.p)
@@ -2366,7 +2358,7 @@ func draw_room(v):
 			pose = "idle"
 			pz = floor_z(player.p) + 3.0
 			order = player.p.y - 1.0
-		g.personal.draw(v, player.p, player.face, pz, order, pose)
+		skid.draw(v, pz, order, pose)
 	bank.draw(v, view_rect)
 	bank.light(v, player.p)
 	# lights: the nearest lamps, the spot you're at, the lift, the holo tables
@@ -2400,7 +2392,7 @@ func draw_armoury(v):
 	for k in range(head_spots.size()):
 		var hs: Array = head_spots[k]
 		if visible_at(hs[0], 90.0, 90.0):
-			g.giants.draw_figure(v, hs[0], depth.rise(hs[0]), str(hs[2].kind), hs[1], lit_kind == "giant_head" and lit_i == k, int(hs[2].get("tier", 0)) >= 5, t)
+			g.giants.draw_figure(v, hs[0], depth.rise(hs[0]), g.giants.figure(hs[2]), hs[1], lit_kind == "giant_head" and lit_i == k, int(hs[2].get("tier", 0)) >= 5, t)
 	for sp in stand_spots:
 		if not visible_at(sp[0], 40.0, 40.0):
 			continue
@@ -2470,7 +2462,7 @@ func draw_decor(v):
 		if visible_at(p, 40.0) and v.has_sprite(str(d.key)):
 			v.put(str(d.key), p, 0.0, 1.0, tint(int(r.slot)), depth.rise(p), p.y)
 
-## Holo map over the ops table, bullets and sparks (room space).
+## Holo map over the ops table and sparks (room space).
 func draw_fx():
 	var vt: float = vox.view_tan
 	reach.draw(fx, t)
@@ -2505,9 +2497,6 @@ func draw_fx():
 			draw_spray(ps, vt)
 	if sleep_t >= 0.0:
 		draw_sleep(vt)
-	for b in bullets:
-		var q: Vector2 = b.p - Vector2(0, 21.0 * vt)
-		fx.draw_line(q, q - (b.v as Vector2).normalized() * 10.0, Color(1.0, 0.85, 0.5), 1.2)
 	for s in sparks:
 		var q2: Vector2 = s.p - Vector2(0, 20.0 * vt)
 		fx.draw_circle(q2, 6.0 * float(s.t) / 0.4, Color(1.0, 0.8, 0.4, float(s.t) / 0.4))
@@ -2543,8 +2532,8 @@ func draw_spray(ps: Array, vt: float):
 			fx.draw_circle(a.lerp(c, u * 0.8) + sp, 1.0 + u * 2.2, Color(col, 0.45 * (1.0 - u)))
 
 ## v0.179 the roof over your ship's bay opens for a launch or a landing:
-## two leaves slide back into a rectangular frame (vx_bd_roof_*, a voxel
-## model) high over the bay, and the hull goes up or comes down through it.
+## two leaves slide back into a rectangular frame (vx_bd_roof_*, voxel
+## models) high over the bay, and the hull goes up or comes down through it.
 const ROOF_Z := 96.0
 const ROOF_OPEN := Vector2(81.0, 108.0)   # half its opening at scale 1, world units (docking.py ROOF)
 func draw_roof(v):
@@ -2557,7 +2546,8 @@ func draw_roof(v):
 	var away := 1.0 - smoothstep(0.0, 0.07, launch) if launch >= 0.0 else smoothstep(0.88, 1.0, arrive)
 	var sz: Vector2 = v.size_of(str(b.model)) * float(b.scale)
 	var sc := maxf(sz.x / ROOF_OPEN.y, sz.y / ROOF_OPEN.x) * 0.5 * 1.12      # she stands nose north, with room to spare
-	v.put("vx_bd_roof_%d" % clampi(int(round(open * 9.0)), 0, 9), b.p, 0.0, sc, tint(TRIM_SLOT), ROOF_Z + 700.0 * away, 1.0e6)
+	v.put("vx_bd_roof_%d" % clampi(int(round(open * 9.0)), 0, 9), b.p, 0.0, sc, tint(TRIM_SLOT), ROOF_Z + 700.0 * away, 1.0e6 - 1.0)
+	v.put("vx_bd_roof_rim", b.p, 0.0, sc, tint(TRIM_SLOT), ROOF_Z + 700.0 * away, 1.0e6)
 	for i in range(2):
 		v.add_light((b.p as Vector2) + Vector2.from_angle(t * 3.0 + i * PI) * ROOF_OPEN * sc, 50.0, 130.0, Color(1.0, 0.7, 0.25), 1.1)
 

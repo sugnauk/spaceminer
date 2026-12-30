@@ -9,9 +9,15 @@ east, +y = NORTH, z = up; the camera sees tops and SOUTH faces.
 
 Every room piece is built once per look (STYLES), as vx_mu_<look>_<piece>:
 floor, inlay (a brass line's crossing), wall (north, 30 high), wall_pic (with
-a picture lamp), low (south), side; stage (the skeleton's), case (a table
-case), steps_ore and steps_ship (stepped displays against a wall), pillar,
-bench, desk (the curator's), frames (cards on the wall), stand.
+a picture lamp), low (south), side; case (a table case), steps (a stepped display against a wall), rack and
+rack_end (the ships' shelves: one column of five, and what stands between two
+makers), dais_<n>_<w m e> (the giants' stage, back row first), story and
+story_main (a niche for one story), post, screen (cards and flags hang on
+it), bench, desk (the curator's), frames (cards), stand; stage (the
+skeleton's, not in the hall any more).
+
+vx_mu_ship_<hull>  a hull at the size of a toy (museum_ships.py)
+vx_mu_cradle, vx_mu_lamp_<on off>, vx_mu_medal_<0..3>  a story's chapters; none, bronze, silver, gold
 
 vx_mu_bone_<part>  the leviathan's skeleton in PARTS, each cut down to what it
                  fills; "mid" is where its middle is from the whole's, voxels
@@ -243,6 +249,151 @@ def steps(s, w):
     for x in (-w / 2, w / 2 - 1.5):
         for (y, z) in zip(STEP_Y, STEP_Z):
             m.box(x, y - 4, 0, x + 1.5, y + 4, z + 1, s["case2"])
+    return m
+
+
+RACK_Y = (-16, -8, 0, 8, 16)
+RACK_Z = (5, 10, 15, 20, 25)
+RACK_W = 18
+
+
+def rack(s, w=RACK_W, end=False):
+    """The ships' shelves: a column of five places; or the upright between two makers."""
+    m = finer.Model(3 if end else w, 44, 34 if end else 27)
+    m.soft = False
+    w = 3 if end else w
+    for i, (y, z) in enumerate(zip(RACK_Y, RACK_Z)):
+        if end:
+            m.box(-1.5, y - 5, 0, 1.5, 22, z + 3, s["case2"])
+            m.box(-1.5, y - 5, z + 2.5, 1.5, y + 4, z + 3, s["edge"])
+            m.box(-0.5, y - 5.5, z - 1, 0.5, y - 5, z + 1.5, s["lamp"])
+            continue
+        m.box(-w / 2, y - 4, 0, w / 2, 22, z, s["case"])
+        m.box(-w / 2, y - 4, z - 0.5, w / 2, 22, z, s["top"])
+        m.box(-w / 2, y - 4, z - 0.5, w / 2, y - 3.5, z, s["edge"])
+        m.box(-w / 2, y - 4.5, z - 2, w / 2, y - 4, z - 1.5, s["lamp"])
+        m.box(-w / 2 + 0.5, y - 3, z - 0.5, w / 2 - 0.5, y + 3.5, z, s["bed"])
+    if end:
+        m.box(-1.5, 18, 28, 1.5, 22, 33, s["case2"])
+        m.dot(0, 19, 33, "gold", 1.2)
+    return m
+
+
+DAIS_D, DAIS_W, DAIS_Z = 50, 104, (27, 15, 3)
+
+
+def dais(s, row, part):
+    """A third of one row of the giants' stage, 0 at the back and highest."""
+    m = finer.Model(DAIS_W, DAIS_D + 2, 29)
+    m.soft = False
+    X, Y = K.xy(m)
+    h = DAIS_Z[row]
+    e = {"w": -1, "m": 0, "e": 1}[part]
+    out = X * e if e else X * 0 - 99
+    r = 12.0                                             # its outer corners are round
+    sy = {0: 1, 2: -1}.get(row, 0)
+    cut = (out > DAIS_W / 2 - r) & (Y * sy > DAIS_D / 2 - r) & (np.hypot(out - DAIS_W / 2 + r, Y * sy - DAIS_D / 2 + r) > r) if sy else np.zeros(X.shape, bool)
+
+    def on(g):
+        q = (Y > -DAIS_D / 2 + g) & (Y < DAIS_D / 2 - (g if row == 0 else 0)) & (out < DAIS_W / 2 - g)
+        c = (out > DAIS_W / 2 - r) & (Y * sy > DAIS_D / 2 - r) & (np.hypot(out - DAIS_W / 2 + r, Y * sy - DAIS_D / 2 + r) > r - g) if sy else cut
+        return q & ~c
+    m.col(on(1), 0, h - 0.5, s["stage"])
+    m.col(on(1) & ~on(1.5), h - 2, h - 1.2, s["lamp"])
+    m.col(on(0.5), h - 1, h, s["stage2"])
+    m.col(on(0.5) & ~on(1.2), h - 1, h, s["edge"])
+    m.col(on(3) & ~on(3.8), h - 0.5, h, s["edge"])
+    m.col(on(3.8), h - 0.5, h, s["sand"])                # dark, so the figures stand out
+    if h > 5:                                            # panels along the riser
+        for x in np.arange(-DAIS_W / 2 + 6.5, DAIS_W / 2, 13):
+            if abs(x) < DAIS_W / 2 - 8 or not e:
+                m.box(x - 5, -DAIS_D / 2 + 0.5, 1.5, x + 5, -DAIS_D / 2 + 1, h - 3, s["case2"])
+    return m
+
+
+def story(s, w=20, main=False):
+    """A niche in the long screen for one story: a ledge for what is left of
+    it, a brass plate, and a rail under it for a lamp a chapter."""
+    top = 30 if main else 26
+    m = finer.Model(w, 10, top + 2)
+    m.soft = False
+    a = w / 2.0
+    m.box(-a, -3, 0, a, 4, top, s["wall2"])
+    m.box(-a, -4, 0, a, 4, 7, s["foot"])
+    m.box(-a, -4.5, 6.5, a, -3, 7.5, s["edge"] if main else s["rail"])
+    m.box(-a, -4, top - 2, a, 4, top, s["foot"])
+    m.box(-a, -4.5, top - 0.5, a, 4, top, s["edge"])
+    X, Y, Z = np.broadcast_arrays(*m._grid())
+    arch = (np.abs(X) < a - 2.5) & (Z > 10) & (Z < top - 8) | (np.hypot(X, (Z - (top - 8)) * (a - 2.5) / 4.5) < a - 2.5) & (Z >= top - 8)
+    rim = (np.abs(X) < a - 1.5) & (Z > 9) & (Z < top - 8) | (np.hypot(X, (Z - (top - 8)) * (a - 1.5) / 5.5) < a - 1.5) & (Z >= top - 8)
+    m.fill(rim & (Y < -3) & (Y > -4), s["edge"])
+    m.fill(arch & (Y < 2.5), 0)
+    m.fill(arch & (Y > 2) & (Y < 3), s["bed"])
+    m.box(-a + 3, 1.5, 10, a - 3, 2, 10.5, s["lamp"])
+    m.box(-a + 2.5, -4, 9, a - 2.5, 2.5, 10, s["top"])
+    m.box(-4.5, -4.5, 1.5, 4.5, -4, 4.5, "brass")
+    m.box(-4, -5, 2, 4, -4.5, 4, "gold2")
+    return m
+
+
+def post(s):
+    m = finer.Model(4, 11, 36)
+    m.soft = False
+    m.box(-1.5, -4.5, 0, 1.5, 4.5, 32, s["case2"])
+    m.box(-2, -5, 0, 2, 5, 3, s["foot"])
+    m.box(-2, -5, 31, 2, 5, 32.5, s["edge"])
+    m.dot(0, 0, 33.6, "lamp_amber", 1.6)
+    return m
+
+
+def screen(s):
+    """Where the cards and the flags hang."""
+    m = finer.Model(112, 10, 34)
+    m.soft = False
+    m.box(-55, -2, 0, 55, 2, 32, s["wall"])
+    m.box(-56, -3, 0, 56, 3, 5, s["foot"])
+    m.box(-56, -3, 5, 56, 3, 5.5, s["edge"])
+    m.box(-56, -2.5, 30, 56, 2.5, 32, s["foot"])
+    m.box(-56, -3, 31.5, 56, 3, 32, s["edge"])
+    for x in (-56, 4, 54.5):
+        m.box(x, -2.5, 0, x + 1.5, 2.5, 32, s["case2"])
+    return m
+
+
+def cradle():
+    """Every hull has one, with its name plate, and waits in it or not."""
+    m = finer.Model(8, 8, 3)
+    m.soft = False
+    for x in (-3, 3):
+        m.box(x - 0.5, -1.5, 0, x + 0.5, 2.5, 1, "brass")
+        m.box(x - 0.5, -1.5, 1, x + 0.5, -1, 1.5, "gold2")
+        m.box(x - 0.5, 2, 1, x + 0.5, 2.5, 1.5, "gold2")
+    m.box(-3, 0, 0, 3, 1, 0.5, "brass")
+    m.box(-2.5, -3.5, 0, 2.5, -2.5, 1, "gold2")
+    return m
+
+
+def lamp(on):
+    m = finer.Model(3, 3, 3)
+    m.soft = False
+    m.box(-1.5, -1, 0, 1.5, 1, 3, "brass")
+    m.box(-1, -1.5, 0.5, 1, -0.5, 2.5, "lamp_amber" if on else "umbra_black")
+    return m
+
+
+def medal(n):
+    """A plaque: nothing yet, bronze, silver, gold."""
+    a, b = (("gunmetal", "gunmetal2"), ("copper", "rust2"), ("steel", "helix_white2"), ("gold", "gold2"))[n]
+    m = finer.Model(8, 3, 6)
+    m.soft = False
+    m.box(-4, -0.5, 0, 4, 1, 4.5, "umbra_black")
+    X, Y, Z = np.broadcast_arrays(*m._grid())
+    r = np.hypot(X, Z - 2.7)
+    m.fill((r < 2.2) & (Y < 0), a)
+    if n:
+        m.fill((r < 1.2) & (Y < -0.5), b)
+    for x in (-3.2, 3.2):
+        m.dot(x, -0.5, 2.7, a, 0.5)
     return m
 
 
@@ -509,10 +660,11 @@ def bone(part):
 def deep(k):
     """What each giant of space left you (careers/deep_hunts.gd), on its plinth:
     a crystal of the Moon worm's, a lamp of the leviathan's, a tooth of the Ring
-    eel's in the ice it swam in. Each in its beast's own colours."""
+    eel's in the ice it swam in, the end of one of the Storm cloud ray's
+     tails, a room of the nautilus's shell. Each in its beast's own colours."""
     m = finer.Model(13, 11, 14)
     m.soft = False
-    m.book = {"moon": "moonworm", "nebula": "leviathan", "ring": "ringeel"}[k]
+    m.book = {"moon": "moonworm", "nebula": "leviathan", "ring": "ringeel", "storm": "raycloud", "hole": "nautilus", "sun": "sunmoth", "grave": "shipeater", "wound": "moondrinker", "ram": "oldram", "squat": "squatter"}[k]
     m.block(-6, -4, 0, 6, 4, 2, "umbra_black", 0.5)
     m.box(-2.5, -4.5, 0.5, 2.5, -4, 1.5, "brass")
     X, Y, Z = m._grid()
@@ -529,6 +681,101 @@ def deep(k):
         q = np.hypot(X / 3.2, (Z - 7.6) / 3.6)
         m.fill((r < 1.0) & (Y < 0) & (q < 1), "le_gold")
         m.fill((r < 1.0) & (Y < 0) & (q < 0.55), "le_hot")
+    elif k == "storm":
+        pts = [(-1.6, 0.6, 2), (1.4, 0.2, 4.6), (2.2, -0.4, 7.2), (0.2, -0.6, 9.4), (-1.8, 0.0, 11.4), (-1.2, 0.4, 13.4)]
+        taper(m, pts, 2.1, 0.5, ("rc_dark", "rc_cloud", "rc_cloud2", "rc_pale"), 40)
+        for a, b in zip(pts, pts[1:]):                                           # the light down the front of it
+            m.bar((a[0], a[1] - 1.7 + a[2] * 0.09, a[2]), (b[0], b[1] - 1.7 + b[2] * 0.09, b[2]), 0.5, "rc_eye2")
+    elif k == "hole":                                                           # a broken piece of the coil, a room still lit in it
+        x, z = X * 1.0, Z - 7.6
+        rho, phi = np.hypot(x, z) + 1e-6, np.mod(np.arctan2(z, x) + 1.9, math.tau)
+        out = 5.6 * np.exp(-0.161 * phi)
+        on = (rho < out) & (np.abs(Y) < 2.9 * np.sqrt(np.clip(1 - (rho / out) ** 2.6, 0, 1)) + 0.4)
+        m.fill(on, "nt_shell")
+        m.fill(on & (np.mod(phi * 2.3 + rho * 0.12, 1) < 0.36), "nt_rust")
+        lit = on & (Y < 0) & (np.abs(rho / out - 0.62) < 0.24) & (np.abs(phi - 1.9) < 0.55)
+        m.fill(on & (Y < 0) & (np.abs(rho / out - 0.62) < 0.31) & (np.abs(phi - 1.9) < 0.72), "nt_seam")
+        m.fill(lit, "nt_glow")
+        m.fill(lit & (np.abs(phi - 1.9) < 0.28), "nt_hot")
+        m.fill((np.hypot(X / 4.2, Y / 3.0) < 1) & (Z > 2) & (Z < 3.2), "nt_rock", only_empty=True)
+    elif k == "sun":                                                            # a torn scrap of its wing, the eye in it
+        x, z = X, Z - 7.8
+        n = finer.noise3(m.g.shape, 4, 9)
+        r = np.hypot(x / 5.6, z / 5.6)
+        on = (r < 0.92 + 0.35 * (n - 0.5)) & (np.abs(Y - 0.10 * x * np.sign(x) * 0.3) < 0.7)
+        m.fill(on, "sm_a")
+        m.fill(on & (r > 0.80 + 0.35 * (n - 0.5)), "sm_band")
+        q = np.hypot(x / 4.0, z / 3.0)
+        for lim, mat in ((1.0, "sm_eye"), (0.86, "sm_glow"), (0.60, "sm_hot")):
+            m.fill(on & (Y < 0.2) & (q < lim), mat)
+        m.fill(on & (Y < 0.2) & (np.abs(x) < 0.75 * np.clip(1 - np.abs(z) / 2.7, 0, 1) + 0.12) & (np.abs(z) < 2.6), "sm_eye")
+        m.fill((np.hypot(X / 2.4, Y / 2.0) < 1) & (Z > 2) & (Z < 3.4), "sm_c", only_empty=True)
+    elif k == "grave":                                                          # a light of its arms, still holding a bit of hull
+        m.block(-4.6, -2.6, 2, 4.6, 2.6, 3.4, "steel", 0.3)
+        m.block(-3.6, -2.2, 3.4, 1.6, 2.2, 4.4, "steel2", 0.3)
+        r = np.sqrt((X / 3.7) ** 2 + (Y / 3.3) ** 2 + ((Z - 8.4) / 4.0) ** 2)
+        a = np.arctan2(Y, X)
+        m.fill(r < 1, "je_arm2")
+        m.fill((r < 1) & (np.cos(a * 5 + 0.8) > -0.25) & (np.abs(Z - 8.4) < 3.0), "je_glow")
+        m.fill((r < 1) & (np.cos(a * 5 + 0.8) > 0.45) & (np.abs(Z - 8.4) < 2.2), "je_hot")
+        for i in range(26):                                                     # the end of the arm, twice round
+            u = i / 25.0
+            q = lambda v: (4.4 * math.cos(1.2 + v * 11), 3.0 * math.sin(1.2 + v * 11), 2.6 + 3.2 * v)  # noqa: E731
+            m.bar(q(u), q(min(u + 0.04, 1.0)), 0.9 - 0.35 * u, "je_arm3" if i % 5 else "je_bead", 0.9 - 0.35 * u)
+        m.bar((0.4, 0, 12.0), (1.4, 0, 13.4), 1.1, "je_arm3", 0.5)
+    elif k == "ram":                                                            # a lump of its brow, a whaler's iron still through it
+        n = finer.noise3(m.g.shape, 4, 31)
+        q = finer.noise3(m.g.shape, 2, 32)
+        r = (np.abs(X / 5.4) ** 2.6 + np.abs(Y / 3.2) ** 2.6 + np.abs((Z - 6.6) / 4.7) ** 2.6) ** (1 / 2.6)
+        on = (r < 0.94 + 0.45 * (n - 0.5) + 0.14 * (q - 0.5)) & (Z > 2)
+        m.fill(on, "om_bone")
+        m.fill(on & (n < 0.44), "om_bone2")
+        m.fill(on & (q > 0.68), "om_bone3")
+        c = np.abs(X - 1.3 * np.sin(Z * 0.9) + 0.6 * np.sin(Z * 2.7) - 0.8)
+        m.fill(on & (Y < 0.5) & (c < 0.75), "om_bone4")
+        m.fill(on & (Y < 0.5) & (c < 0.42), "om_glow")
+        m.bar((-5.8, 0.6, 12.8), (2.0, -0.8, 6.0), 0.55, "om_iron", 0.55)
+        m.bar((-3.9, 0.3, 11.2), (-2.9, 0.1, 10.3), 0.95, "om_rust", 0.95)
+        m.bar((-6.3, 0.7, 13.2), (-5.6, 0.6, 12.6), 0.9, "om_paint", 0.9)
+    elif k == "squat":                                                          # the end of its big claw, still shut on a bit of its ship
+        n = finer.noise3(m.g.shape, 3, 41)
+        m.block(-3.4, -2.6, 2, 3.4, 2.6, 3.0, "sq_steel2", 0.4)
+        m.block(-1.2, -1.2, 9.6, 2.6, 1.0, 13.4, "sq_hull", 0.2)
+        m.block(-0.6, -1.4, 11.2, 1.4, 1.0, 12.4, "sq_rust", 0.2)
+        r = np.sqrt((X / 4.6) ** 2 + (Y / 2.9) ** 2 + ((Z - 6.2) / 3.9) ** 2)
+        palm = (r < 1) & (Z > 2.8)
+        m.fill(palm, "sq_red")
+        m.fill(palm & (n > 0.58), "sq_red2")
+        m.fill(palm & (n < 0.40), "sq_red3")
+        taper(m, [(-3.0, 0, 7.4), (-4.4, 0, 9.6), (-3.6, 0, 11.8), (-1.2, 0, 13.4)], 1.9, 0.6, ("sq_red3", "sq_red", "sq_red2", "sq_red2"), 24)
+        taper(m, [(3.0, 0, 7.4), (4.6, 0, 9.4), (4.2, 0, 11.4), (2.6, 0, 12.9)], 1.5, 0.5, ("sq_red3", "sq_red", "sq_red2", "sq_red2"), 24)
+        claw = np.isin(m.g, [V.M[q] for q in ("sq_red", "sq_red2", "sq_red3")])
+        ends = claw & (Z + 0.5 * np.abs(X) < 99) & (Z > 11.6)
+        m.g[ends] = V.M["sq_peach"]
+        m.g[ends & (Z > 12.6)] = V.M["sq_knob2"]
+        m.g[claw & (Z < 4.2)] = V.M["sq_red5"]
+        rng = np.random.default_rng(6)
+        for i in range(24):                                                     # its knobs
+            x, z = rng.uniform(-4.2, 4.2), rng.uniform(4.6, 10.6)
+            near = claw & (np.hypot(X - x, Z - z) < 0.62) & (Y < 0)
+            m.g[near] = V.M["sq_knob" if i % 3 else "sq_knob2"]
+    elif k == "wound":                                                          # a plate of its crown, stuck in a lump of the moon
+        n = finer.noise3(m.g.shape, 4, 14)
+        q = finer.noise3(m.g.shape, 2, 15)
+        on = (np.hypot(X / 5.2, Y / 3.5) < 1.05 - 0.10 * (Z - 2) + 0.3 * (n - 0.5)) & (Z > 2) & (Z < 5.4 + 2.0 * (n - 0.5))
+        m.fill(on, "mg_b")
+        m.fill(on & (n > 0.55), "mg_a")
+        m.fill(on & (n < 0.38), "mg_d")
+        m.fill(on & (np.abs(X - 1.5 * np.sin(Z * 1.3)) < 0.5) & (Y < 0), "md_glow")
+        x, z = X + 0.10 * (Z - 8), Z - 8.6
+        d = (np.abs(x / 3.5) ** 2.6 + np.abs(z / 5.2) ** 2.6) ** (1 / 2.6)
+        p = (d < 1) & (np.abs(Y + 0.12 * z) < 1.5 - 0.7 * d)
+        m.fill(p, "md_blk")
+        m.fill(p & (n > 0.56), "md_blk3")
+        m.fill(p & (d > 0.86), "md_edge2")
+        m.fill(p & (np.abs(x) < 0.35), "md_edge")
+        for g in (-1, 1):
+            m.fill(p & (np.abs(x - g * (1.6 + 0.3 * np.sin(z * 1.2 + g))) < 0.34) & (np.abs(z) < 3.9), "md_lamp")
     else:
         n = finer.noise3(m.g.shape, 5, 12)
         on = (np.hypot(X / 5.2, Y / 3.4) < 1.0 - 0.08 * (Z - 2)) & (Z > 2) & (Z < 5.2 + 3.0 * (n - 0.5))
@@ -645,7 +892,7 @@ def flag(k):
         m.fill(on & (np.abs(x + z * 0.5) < 0.8) & (np.abs(z) < 6.5), b)
     else:                                                # an eye with claws
         m.fill(on & (np.abs(z) < 3.2 * np.cos(np.clip(x / 6.2 * 1.57, -1.57, 1.57))) & (np.abs(x) < 6.2), c)
-        m.fill(on & (np.abs(x) < 0.9 + 0.1 * z) & (np.abs(z) < 2.6), "umbra_black")
+        m.fill(on & (np.abs(x) < 0.9 + 0.1 * z) & (np.abs(z) < 2.6), "sm_eye")
         for s in (-1, 1):
             m.fill(on & (np.abs(x - s * (2.2 + np.abs(z) * 0.35)) < 0.6) & (np.abs(z) > 3.4) & (np.abs(z) < 6.4), c)
     m.fill(on & (n > 0.76) & (X > 2), "umbra_black")      # burnt
@@ -662,14 +909,22 @@ for _n, _s in STYLES.items():
     MODELS.update({_p + "floor": lambda s=_s: floor(s), _p + "floor_v2": lambda s=_s: floor(s, 1), _p + "floor_v3": lambda s=_s: floor(s, 2)})
     for _k in ("h", "v", "ne", "nw", "se", "sw"):
         MODELS[_p + "inlay_" + _k] = lambda s=_s, k=_k: inlay(s, k)
-    for _i in range(3):
+    for _i in range(3 if _n == "day" else 0):           # with the skeleton, in a city square now
         MODELS[_p + "stage_%d" % _i] = lambda s=_s, i=_i: stage(s, i)
     MODELS.update({_p + "wall": lambda s=_s: wall(s), _p + "wall_pic": lambda s=_s: wall(s, True), _p + "low": lambda s=_s: low(s), _p + "side": lambda s=_s: side(s),
                    _p + "case": lambda s=_s: case(s), _p + "steps": lambda s=_s: steps(s, 96), _p + "bench": lambda s=_s: bench(s), _p + "desk": lambda s=_s: desk(s),
                    _p + "stand": lambda s=_s: stand(s), _p + "pillar": lambda s=_s: pillar(s), _p + "frames": lambda s=_s: frames(s)})
+    MODELS.update({_p + "rack": lambda s=_s: rack(s), _p + "rack_end": lambda s=_s: rack(s, end=True), _p + "story": lambda s=_s: story(s), _p + "story_main": lambda s=_s: story(s, 22, True),
+                   _p + "post": lambda s=_s: post(s), _p + "screen": lambda s=_s: screen(s)})
+    for _i in range(3):
+        for _k in "wme":
+            MODELS[_p + "dais_%d_%s" % (_i, _k)] = lambda s=_s, i=_i, k=_k: dais(s, i, k)
+MODELS.update({"vx_mu_cradle": cradle, "vx_mu_lamp_on": lambda: lamp(True), "vx_mu_lamp_off": lambda: lamp(False)})
+for _i in range(4):
+    MODELS["vx_mu_medal_%d" % _i] = lambda i=_i: medal(i)
 for _k in PARTS + ("rods_w", "rods_e"):
     MODELS["vx_mu_bone_" + _k] = lambda k=_k: bone(k)
-for _k in ("moon", "nebula", "ring"):
+for _k in ("moon", "nebula", "ring", "storm", "hole", "sun", "grave", "wound", "ram", "squat"):
     MODELS["vx_mu_deep_" + _k] = lambda k=_k: deep(k)
 for _k in FLAGS:
     MODELS["vx_mu_flag_" + _k] = lambda k=_k: flag(k)

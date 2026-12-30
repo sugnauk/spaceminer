@@ -18,7 +18,7 @@ extends Node
 ##     it the zone is marked and autopilot flies you there.
 ##  3. Descent (mode "landing"): atmospheric entry (Terra) or a retro-burn
 ##     (airless Selka), the cloud break, then the final approach over the site
-##     with the tower's pad call: line up with WASD or press E to auto-land.
+##     with the tower's pad call: it lands itself, and the stick (WASD) takes over.
 ##  4. Touchdown: the fee is paid, the landed state is saved, and behind a
 ##     dark curtain the surface scene takes over: g.surface_enter(site, pad).
 ##  5. The surface scene calls take_off() when you launch: the ascent plays
@@ -331,7 +331,7 @@ func lock(key: String) -> String:
 	if wi != int(g.S.current):
 		return "Fly to %s first" % (str(g.db.planets[wi].name) if wi >= 0 else "that planet")
 	if g.get("law") != null and g.law.in_prison():
-		return "You are serving time in Gravelock"
+		return "You are serving time in %s" % str(g.law.house().name)
 	if g.get("pilot") != null and g.pilot.claim_pending():
 		return "Waiting on your insurance claim"
 	if g.fuel.stranded():
@@ -340,7 +340,7 @@ func lock(key: String) -> String:
 	if sl != "":
 		return sl
 	if float(g.S.credits) + 0.01 < fee(s):
-		return "Landing fee %s CR" % g.fmt(fee(s))
+		return "Landing fee ₢%s" % g.fmt(fee(s))
 	return ""
 
 ## Tower pad call: L hulls get the large pad (the last one), everyone else
@@ -491,7 +491,7 @@ func choose(key: String) -> bool:
 		return begin(key)
 	g.waypoint = site_pos(key)
 	g.ship.autopilot = true
-	g.notify(g.controls.fill("Autopilot is flying you to %s. Press {use} over it to land.") % str(s.name), Color("#7fd3ff"))
+	g.notify("Autopilot is flying you to %s and landing you there" % str(s.name), Color("#7fd3ff"))
 	if g.ui != null:
 		g.ui.close()
 	return true
@@ -535,7 +535,7 @@ func touchdown(key: String, pad: int, flown := false):
 	if f > 0.0:
 		g.S.credits = float(g.S.credits) - f
 		st().fees = float(st().fees) + f
-		g.notify("Landing fee paid: %s CR" % g.fmt(f), Color("#ffd27a"))
+		g.notify("Landing fee paid: ₢%s" % g.fmt(f), Color("#ffd27a"))
 	var x := st()
 	x.site = key
 	x.pad = pad

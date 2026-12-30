@@ -19,7 +19,8 @@ const ROWS := {
 		["paint", "Paint bay", "Repaint your ship"], ["craft", "Crafting bench", "Ship mods, parts and missiles"]],
 	"YOU": [["armoury", "Armoury", "Guns and suits you keep here"], ["suitbench", "Armour bench", "Raise armour to Mk III"],
 		["mirror", "Wardrobe", "Change how you look"], ["galley", "Kitchen", "Cook a meal"], ["hydro", "Garden", "Pick food packs"],
-		["bunk", "Bed", "Sleep to heal; you wake here"], ["range", "Firing range", "Your scores"], ["tank", "Fish tank", "Feed, stock and restyle it"],
+		["bunk", "Bed", "Sleep to heal; you wake here"], ["range", "Firing range", "Training and target practice"], ["telescope", "Telescope", "Look at the worlds near your base"],
+		["records", "Record player", "Choose what plays at home"],
 		["cards", "Games table", "Play Broadside, the card game of two fleets"],
 		["curator", "Museum", "The curator: digs, the collection and the till"]],
 	"CARGO": [["cargo", "Cargo control", "Move cargo between ship, bay and stations"], ["storage", "Ship storage", "Spare ship parts"],
@@ -44,7 +45,7 @@ func news(kind: String) -> String:
 	match kind:
 		"workshop":
 			var c: float = g.home.repair_cost()
-			return "Repairs due: %s CR" % g.fmt(c) if c > 0.0 else ""
+			return "Repairs due: ₢%s" % g.fmt(c) if c > 0.0 else ""
 		"suitbench":
 			var n := 0
 			for sl in Suits.SLOTS:
@@ -57,7 +58,7 @@ func news(kind: String) -> String:
 			var r := int(g.home.st().pantry)
 			return "%d ripe" % r if r > 0 else ""
 		"curator":
-			return "The till holds %s CR" % g.fmt(floorf(float(g.museum.st().till))) if float(g.museum.st().till) >= 100.0 else ""
+			return "The till holds ₢%s" % g.fmt(floorf(float(g.museum.st().till))) if float(g.museum.st().till) >= 100.0 else ""
 		"bunk":
 			return "You are injured" if float(g.roles.injury()) > 0.0 else ""
 	return ""

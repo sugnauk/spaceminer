@@ -1,88 +1,61 @@
 extends RefCounted
-## Foreign technology (factions stage 4).
+## Foreign ship parts, reached as g.ftech: one thing each faction does better
+## than anybody, fitted to a ship of yours.
 ##
-## There are no skill trees or research. The player's own corporation buys
-## its plans in shops (src/progression/plans.gd). Foreign technology comes
-## from the other factions, and each faction's technology does something the
-## others' cannot:
+##  * Built at your own workshop bench (blueprints of kind "alien",
+##    careers/crafting.gd) from materials and that faction's goods. The goods
+##    come from their wrecks, Concord relic sites, and breaking rocks in Vharr
+##    space.
+##  * A finished part is yours to keep: it goes into a mod slot of a ship, one
+##    foreign part to a ship, and comes off whole at any bench (fit, take_off).
+##    It is lost with the ship (refit.gd strip).
+##  * The ship you fly has its effect, and so does a ship of yours on guard or
+##    out of your bay (combat.gd has_part).
 ##
-##  * Vharr: aggressive energy weapons, self-repairing armour, rapid expansion.
-##  * Rustbanner: salvage, cheap repairs, mercenaries, unconventional weapons.
-##  * Concord: shields, energy efficiency, precision weapons, exotic research.
-##
-## There are three ways to get a foreign technology:
-##  * buy it from the faction (Rustbanner and Concord only, priced by standing);
-##  * reverse-engineer it for credits plus that faction's goods (Vharr cores,
-##    Rustbanner contraband, Concord relic shards), which come from trade
-##    routes, salvage and, for the Vharr, from breaking rocks in their space;
-##  * salvage it: wrecks give fragments, and four fragments rebuild the tech.
-##
-## Acquired technology must be integrated into the player's systems to work.
-## Integration slots are the corporation's own trait (modular equipment): two
-## to start, one more for every four plans the corporation owns (v0.66).
-##
-## State: S.ftech {owned, active, frag, src} and S.fgoods {faction: count},
-## both created on first use, so older saves need no migration. Every
-## technology has a stable key, so a future shop counter or showroom can show
-## the same records as physical objects; remote purchase stays the default.
-
-const FRAGMENTS := 4            # salvage fragments that rebuild one technology
-const BASE_SLOTS := 2
-const MAX_SLOTS := 8
+## State: S.ftech {parts: {key: loose ones}, fit: {hull: key}} and S.fgoods
+## {faction: count}, both made on first use. Saves from when foreign technology
+## was bought and integrated are paid out in core/save.gd refund_tech().
 
 const GOODS := {
 	"vharr": {"name": "Vharr cores", "short": "cores", "one": "Vharr core", "col": Color("#ff5a5a")},
 	"rust": {"name": "Rustbanner contraband", "short": "contraband", "one": "crate of contraband", "col": Color("#b8c65a")},
 	"concord": {"name": "Concord relic shards", "short": "shards", "one": "relic shard", "col": Color("#7ff0e4")},
 }
+const TIME := 120.0
+const TRADE_K := 0.8           # an open trade treaty: a fifth fewer of their goods
 
-## Combat effects (energy_dmg, hull_regen, salvage, repair_cost, shield,
-## range, kinetic_dmg) are read by the combat module; the rest act on the
-## economy straight away. min = standing needed to buy it.
+const LANCE := 1.15            # laser repeaters and distortion cannons
+const FLING := 1.15            # cannons, scatterguns and railguns
+const SHIELD := 1.25
+const REACH := 1.2
+const HEAL := 0.005            # of the hull a second, in a fight too
+const SCAVENGE := 1.5
+const ENERGY := ["laser", "distort"]
+
 const DEFS := [
-	# ---- Vharr: never sold, reverse-engineer from Vharr cores or salvage their wrecks
-	{"key": "vharr_lance", "fac": "vharr", "name": "Vharr lance emitters", "min": 999.0, "price": 0.0, "re": 4000.0, "goods": 10,
-		"mods": {"energy_dmg": 0.25, "mining_dmg": 0.15}, "combat": true,
-		"desc": "Vharr energy emitters grafted onto your beams. +25% energy weapon damage in combat, +15% mining damage."},
-	{"key": "vharr_regen", "fac": "vharr", "name": "Self-repairing armour", "min": 999.0, "price": 0.0, "re": 5000.0, "goods": 12,
-		"mods": {"hull_regen": 0.01, "freighter_repair": 2.0}, "combat": true,
-		"desc": "Living armour that knits itself shut. Warship hulls regenerate 1% a second out of combat; raided freighters are back in a third of the time."},
-	{"key": "vharr_spawn", "fac": "vharr", "name": "Spawning pods", "min": 999.0, "price": 0.0, "re": 3000.0, "goods": 8,
-		"mods": {"station_cost": -0.3},
-		"desc": "Self-assembling hive pods for rapid expansion. Opening your own station costs 30% fewer credits."},
-	{"key": "vharr_swarm", "fac": "vharr", "name": "Swarm coordination", "min": 999.0, "price": 0.0, "re": 3500.0, "goods": 8,
-		"mods": {"drone_speed": 0.15},
-		"desc": "Hive-mind flight routines. Your vehicles fly 15% faster."},
-	# ---- Rustbanner: sold readily, contraband to reverse-engineer
-	{"key": "rust_scrap", "fac": "rust", "name": "Salvaged plating", "min": -15.0, "price": 7500.0, "re": 2400.0, "goods": 8,
-		"mods": {"repair_cost": -1.0, "repair_speed": 1.0, "rescue_fee": -0.4}, "combat": true,
-		"desc": "Bolt-on armour from the scrapyards. Station repairs are free and twice as fast, and the rescue tug charges 40% less."},
-	{"key": "rust_salvage", "fac": "rust", "name": "Scavenger rigs", "min": -15.0, "price": 7000.0, "re": 2200.0, "goods": 6,
-		"mods": {"salvage": 0.5, "tractor": 0.25},
-		"desc": "Clan harpoons and grapples. Wrecks give 50% more salvage, and your tractor beam pulls 25% faster."},
-	{"key": "rust_jury", "fac": "rust", "name": "Scrap flingers", "min": 0.0, "price": 6000.0, "re": 2000.0, "goods": 6,
-		"mods": {"kinetic_dmg": 0.15, "mining_dmg": 0.1}, "combat": true,
-		"desc": "Unconventional mass drivers that hurl compacted scrap. +15% warship damage and +10% mining damage."},
-	{"key": "rust_mercs", "fac": "rust", "name": "Mercenary charter", "min": 0.0, "price": 8000.0, "re": 2600.0, "goods": 8,
-		"mods": {"merc_discount": 0.5},
-		"desc": "A standing deal with Clan mercenaries. Halves the cost of mercenary escorts on trade routes, and lets you hire them whatever the Clans think of you."},
-	# ---- Concord: sold at Friendly and above, relic shards to reverse-engineer
-	{"key": "concord_shield", "fac": "concord", "name": "Concord shield lattice", "min": 15.0, "price": 18000.0, "re": 6000.0, "goods": 10,
-		"mods": {"shield": 0.4, "route_risk": -0.3}, "combat": true,
-		"desc": "Concord shield domes. +40% warship shields, and shielded freighters are raided 30% less often."},
-	{"key": "concord_focus", "fac": "concord", "name": "Precision focusing", "min": 15.0, "price": 16000.0, "re": 5500.0, "goods": 10,
-		"mods": {"range": 0.3, "formation_dmg": 0.5}, "combat": true,
-		"desc": "Precision fire control. +30% weapon range in combat, and +50% damage to the armoured shells of formations."},
-	{"key": "concord_harmonic", "fac": "concord", "name": "Harmonic reactors", "min": 30.0, "price": 22000.0, "re": 6500.0, "goods": 12,
-		"mods": {"power": 0.2, "reactor": 0.15},
-		"desc": "Energy efficiency from tuned resonance. Station grids supply 20% more power and your ship's reactor gives 15% more."},
-	{"key": "concord_relic", "fac": "concord", "name": "Relic resonance", "min": 50.0, "price": 30000.0, "re": 8000.0, "goods": 14,
-		"mods": {"lab": 0.25},
-		"desc": "Exotic relic science, shared only with allies. Assay laboratories earn 25% more."},
+	{"key": "vharr_lance", "fac": "vharr", "name": "Vharr lance emitters", "goods": 10, "model": "vx_sh_sgun_laser",
+		"mats": {"Superconductor": 2, "Electronics": 4, "Crystal": 10},
+		"desc": "+15% damage from energy guns: laser repeaters and distortion cannons."},
+	{"key": "vharr_regen", "fac": "vharr", "name": "Vharr living armour", "goods": 12, "model": "vx_sh_part_refine",
+		"mats": {"Titanium alloy": 12, "Hull plating": 4, "Coolant": 10},
+		"desc": "The hull slowly heals, even in a fight: 1% every 2 seconds."},
+	{"key": "concord_shield", "fac": "concord", "name": "Concord shield lattice", "goods": 10, "model": "vx_sh_part_reactor",
+		"mats": {"Superconductor": 3, "Electronics": 6, "Crystal": 10},
+		"desc": "+25% shields."},
+	{"key": "concord_focus", "fac": "concord", "name": "Concord precision focusing", "goods": 10, "model": "vx_sh_part_range",
+		"mats": {"Electronics": 8, "Crystal": 15, "Titanium alloy": 6},
+		"desc": "Your guns reach 20% further."},
+	{"key": "rust_jury", "fac": "rust", "name": "Clan scrap flingers", "goods": 6, "model": "vx_sh_sgun_cannon",
+		"mats": {"Steel": 12, "Machinery": 2, "Titanium alloy": 4},
+		"desc": "+15% damage from ballistic guns: cannons, scatterguns and railguns."},
+	{"key": "rust_salvage", "fac": "rust", "name": "Clan scavenger rigs", "goods": 6, "model": "vx_sh_part_tractor",
+		"mats": {"Steel": 10, "Machinery": 3, "Copper wire": 10},
+		"desc": "+50% credits and materials from the wrecks of warships."},
 ]
 
 var g
 var by_key := {}
+var _bps: Array = []
 
 func _init(game):
 	g = game
@@ -91,21 +64,10 @@ func _init(game):
 
 func st() -> Dictionary:
 	if not g.S.has("ftech"):
-		g.S.ftech = {"owned": {}, "active": {}, "frag": {}, "src": {}}
-		_migrate_navy()
+		g.S.ftech = {"parts": {}, "fit": {}}
 	return g.S.ftech
 
-## Stage 3 kept salvaged tech in S.navy; carry it over once.
-func _migrate_navy():
-	var navy: Dictionary = g.S.get("navy", {})
-	var s: Dictionary = g.S.ftech
-	for k in navy.get("tech", {}):
-		if by_key.has(k) and navy.tech[k]:
-			s.owned[k] = true
-			s.src[k] = "salvaged"
-	for k in navy.get("frag", {}):
-		if by_key.has(k):
-			s.frag[k] = int(navy.frag[k])
+# ----------------------------------------------------------------- goods
 
 func goods() -> Dictionary:
 	if not g.S.has("fgoods"):
@@ -120,170 +82,104 @@ func add_goods(fac: String, n: int):
 		return
 	goods()[fac] = maxi(0, goods_of(fac) + n)
 
-func def(key: String) -> Dictionary:
-	return by_key.get(key, {})
-
-func of_faction(fac: String) -> Array:
-	var out: Array = []
-	for d in DEFS:
-		if d.fac == fac:
-			out.append(d)
-	return out
-
-func owned(key: String) -> bool:
-	return st().owned.get(key, false)
-
-func active(key: String) -> bool:
-	return owned(key) and st().active.get(key, false)
-
-func owned_count() -> int:
-	return st().owned.size()
-
-## Sum of one modifier over every integrated technology.
-func mod(name: String) -> float:
-	var v := 0.0
-	var a: Dictionary = st().active
-	for k in a:
-		if a[k] and by_key.has(k):
-			v += float(by_key[k].mods.get(name, 0.0))
-	return v
-
-# ---------------------------------------------------------- integration
-
-## The corporation's modular trait: more integration slots as its own
-## technology grows.
-func slots() -> int:
-	return mini(MAX_SLOTS, BASE_SLOTS + int(g.plans.owned_count() if g.get("plans") != null else 0) / 4)
-
-func used_slots() -> int:
-	var n := 0
-	for k in st().active:
-		if st().active[k]:
-			n += 1
-	return n
-
-func integrate_lock(key: String) -> String:
-	if not owned(key):
-		return "Not acquired"
-	if active(key):
-		return ""
-	if used_slots() >= slots():
-		return "No free integration slot (buy more plans: blueprints, retrofits, charters)"
-	return ""
-
-## Fit or remove an acquired technology.
-func toggle(key: String) -> bool:
-	if active(key):
-		st().active.erase(key)
-	else:
-		if integrate_lock(key) != "":
-			return false
-		st().active[key] = true
-		g.audio.play("equip", g.S.player)
-	g.ship.compute()
-	return true
-
-# ------------------------------------------------------------ acquiring
-
-func price(key: String) -> float:
-	var d := def(key)
-	var s: float = g.factions.standing(d.fac)
-	var f := clampf(1.25 - s / 200.0, 0.7, 1.6)
-	if g.diplomacy != null and g.diplomacy.has_treaty(d.fac, "trade"):
-		f *= 0.9
-	return float(g.price(float(d.price) * f, 1.0, 0))
-
-func buy_lock(key: String) -> String:
-	var d := def(key)
-	if owned(key):
-		return "Acquired"
-	if d.fac == "vharr":
-		return "The Vharr never sell technology"
-	if g.factions.standing(d.fac) < float(d.min):
-		return "Needs standing %+d with the %s" % [int(d.min), g.factions.def(d.fac).short]
-	if float(g.S.credits) < price(key):
-		return "Not enough credits"
-	return ""
-
-func buy(key: String) -> bool:
-	if buy_lock(key) != "":
-		return false
-	var cost := price(key)
-	g.S.credits = float(g.S.credits) - cost
-	var d := def(key)
-	var e: Dictionary = g.factions.econ(d.fac)
-	e.credits = float(e.credits) + cost
-	g.factions.change(d.fac, 2.0, "purchase")
-	grant(key, "bought")
-	return true
-
-func reverse_lock(key: String) -> String:
-	var d := def(key)
-	if owned(key):
-		return "Acquired"
-	if goods_of(d.fac) < int(d.goods):
-		return "Needs %d %s (have %d)" % [int(d.goods), GOODS[d.fac].name, goods_of(d.fac)]
-	if float(g.S.credits) + 0.01 < float(d.re):
-		return "Needs %s CR" % g.fmt(float(d.re))
-	return ""
-
-## Reverse-engineer it from that faction's goods: your engineers' time is
-## paid in credits (v0.66: there are no research points any more).
-func reverse_engineer(key: String) -> bool:
-	if reverse_lock(key) != "":
-		return false
-	var d := def(key)
-	g.S.credits = float(g.S.credits) - float(d.re)
-	add_goods(d.fac, -int(d.goods))
-	grant(key, "reversed")
-	return true
-
-func fragments(key: String) -> int:
-	return int(st().frag.get(key, 0))
-
-func add_fragment(key: String, n := 1):
-	if not by_key.has(key) or owned(key) or n <= 0:
-		return
-	st().frag[key] = fragments(key) + n
-	if fragments(key) >= FRAGMENTS:
-		st().frag.erase(key)
-		grant(key, "salvaged")
-
-## Salvage from a wreck of this faction: its goods plus a fragment toward
-## the unowned technology closest to being rebuilt (combat tech first).
-func add_salvage(fac: String, n := 1):
-	if not GOODS.has(fac) or n <= 0:
-		return
-	add_goods(fac, n)
-	var best := ""
-	var bs := -1.0
-	for d in of_faction(fac):
-		if owned(d.key):
-			continue
-		var score := fragments(d.key) + (0.5 if d.get("combat", false) else 0.0)
-		if score > bs:
-			bs = score
-			best = d.key
-	if best != "":
-		add_fragment(best, n)
-
-func grant(key: String, how: String):
-	if owned(key):
-		return
-	var d := def(key)
-	st().owned[key] = true
-	st().src[key] = how
-	var fitted := used_slots() < slots()
-	if fitted:
-		st().active[key] = true
-	g.ship.compute()
-	var verb: String = {"bought": "Bought", "reversed": "Reverse-engineered", "researched": "Reverse-engineered", "salvaged": "Rebuilt from salvage"}.get(how, "Acquired")
-	g.notify("%s %s technology: %s%s" % [verb, g.factions.def(d.fac).short, d.name, "" if fitted else " (no free slot to integrate it)"], g.factions.color(d.fac))
-	g.audio.play("research", Vector2.ZERO)     # the unlock chime
-
 ## Breaking rocks in Vharr space sometimes turns up a core (and costs
 ## standing, which factions.gd already handles).
 func on_poach(fac: String):
 	if fac == "vharr" and randf() < 0.35:
 		add_goods("vharr", 1)
 		g.notify("Recovered a Vharr core from the wreckage of their claim", GOODS.vharr.col)
+
+func def(key: String) -> Dictionary:
+	return by_key.get(key, {})
+
+func of_faction(fac: String) -> Array:
+	return DEFS.filter(func(d): return d.fac == fac)
+
+## How many of their goods a part takes: fewer with an open trade treaty.
+func need(key: String) -> int:
+	var d := def(key)
+	return int(ceil(int(d.goods) * (TRADE_K if g.diplomacy.has_treaty(str(d.fac), "trade") else 1.0) - 0.0001))
+
+## "4 Vharr cores" still missing ("" when you have enough).
+func short(key: String) -> String:
+	var d := def(key)
+	var miss := need(key) - goods_of(str(d.fac))
+	return "%d more %s" % [miss, GOODS[d.fac].name] if miss > 0 else ""
+
+## The parts as bench blueprints; everybody knows them, the goods are the gate.
+func bps() -> Array:
+	if _bps.is_empty():
+		for d in DEFS:
+			var m := {}
+			for k in d.mats:
+				m[g.crafting.res_index(str(k))] = int(d.mats[k])
+			_bps.append({"key": d.key, "kind": "alien", "name": d.name, "desc": d.desc, "tier": 2, "known": true, "fac": d.fac, "model": d.model,
+				"mats": m, "time": TIME, "price": 0, "sources": []})
+	return _bps
+
+# ----------------------------------------------------------------- parts
+
+## Finished parts that are on no ship.
+func loose(key: String) -> int:
+	return int(st().parts.get(key, 0))
+
+func add_part(key: String, n := 1):
+	st().parts[key] = maxi(0, loose(key) + n)
+
+## The foreign part on a hull of yours ("" with none).
+func on(hid: int) -> String:
+	return str(st().fit.get(str(hid), ""))
+
+## Whether the ship you fly has it.
+func flown(key: String) -> bool:
+	return on(int(g.S.hull_id)) == key
+
+func fit_lock(key: String, hid: int) -> String:
+	if loose(key) <= 0:
+		return "You have no loose one"
+	if on(hid) == key:
+		return "Already fitted"
+	if not g.S.hull_owned.has(hid):
+		return "You don't own this ship"
+	if g.purchases.refit.rented(hid):
+		return "Rented ships can't be modded"
+	if on(hid) == "" and g.crafting.used_slots(hid) >= g.crafting.slots(hid):
+		return "All %d craft slots are full: take a mod apart first" % g.crafting.slots(hid)
+	return ""
+
+## Put a loose part on a ship. The one it had comes off whole.
+func fit(key: String, hid: int) -> bool:
+	if fit_lock(key, hid) != "":
+		return false
+	if on(hid) != "":
+		add_part(on(hid))
+	add_part(key, -1)
+	st().fit[str(hid)] = key
+	g.audio.play("equip", g.S.player)
+	return true
+
+func take_off(hid: int):
+	if on(hid) != "":
+		add_part(on(hid))
+		st().fit.erase(str(hid))
+
+## Your ships that have this part.
+func ships(key: String) -> Array:
+	return st().fit.keys().filter(func(h): return st().fit[h] == key).map(func(h): return str(g.db.hull(int(h)).name))
+
+# --------------------------------------------------------------- effects
+
+## Damage of a gun type on the ship you fly.
+func gun_k(k: String) -> float:
+	if ENERGY.has(k):
+		return LANCE if flown("vharr_lance") else 1.0
+	return FLING if flown("rust_jury") else 1.0
+
+func reach_k() -> float:
+	return REACH if flown("concord_focus") else 1.0
+
+func shield_k() -> float:
+	return SHIELD if flown("concord_shield") else 1.0
+
+func salvage_k() -> float:
+	return SCAVENGE if flown("rust_salvage") else 1.0

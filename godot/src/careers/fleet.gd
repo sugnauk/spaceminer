@@ -141,7 +141,7 @@ func speed(u: Dictionary, wi: int) -> float:
 ## ship lookups behind it are slow next to the per-vehicle work, so the world
 ## step works it out once (c_sm) instead of once per vehicle per frame.
 func speed_mult(wi: int) -> float:
-	var s: float = (0.5 + 0.5 * c_power(wi)) * (1.0 + g.fmod("drone_speed"))
+	var s: float = 1.0
 	if g.has_plan("chrono"):
 		s *= 1.2
 	if g.mega_done("logistics_gate"):
@@ -154,15 +154,8 @@ func speed_mult(wi: int) -> float:
 
 var c_sm := {}   # wi -> shared vehicle speed factor, refreshed once per world step
 
-var c_pr := {}   # wi -> grid power ratio, refreshed once per world step
-
-func c_power(wi: int) -> float:
-	if not c_pr.has(wi):
-		c_pr[wi] = g.industry.power_ratio(wi)
-	return float(c_pr[wi])
-
 func damage_mult(wi: int) -> float:
-	var m := (1.0 + int(g.S.upgrades.droneTech) * 0.35) * c_power(wi)
+	var m := 1.0 + int(g.S.upgrades.droneTech) * 0.35
 	if g.has_plan("swarm_coord"):
 		m *= 1.15
 	if wi == int(g.S.current):
@@ -312,7 +305,6 @@ var c_centres := {}
 func step_world(wi: int, dt: float, vis: bool):
 	var w: Dictionary = g.S.worlds[wi]
 	rebuild_claims(wi)
-	c_pr[wi] = g.industry.power_ratio(wi)
 	c_sm[wi] = speed_mult(wi)
 	c_dm = damage_mult(wi)
 	c_transports = []

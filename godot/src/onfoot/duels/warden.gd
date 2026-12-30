@@ -1,13 +1,14 @@
 extends "res://src/onfoot/duels/fighter.gd"
 ## The Brood Warden (onfoot/duel.gd): a Vharr grown to nurse, in the cradle
 ## behind the hatchery. A claw as long as a man on one arm, and on the other
-## Lullaby, the maw that hums the brood to sleep. It keeps time, and so will
-## you: every beat of the song is a ring over the floor. Shoot into the maw
-## while it sings and it chokes on it. Later it sings another song, and what is
-## in the eggs gets up.
+## Lullaby, the maw that hums the brood to sleep. Let the eggs sleep: whatever
+## hits one, its arm or your gun, lets out what is in it. Later it sings another
+## song that wakes them one by one, and a shot down its throat stops it. In the
+## end only the young that got out are with it, and it won't swing near an egg
+## that still sleeps.
 ## Fought in the war base. Models: art/voxel/pipeline/boss_warden.py.
 
-const HP := 6800.0
+const HP := 11500.0
 const HARD := 1.45
 const WIDE := 17.0
 const BODY := 11.0
@@ -54,15 +55,15 @@ const POSES := {
 
 const MOVES := {
 	# steady: the long arm, across
-	"swat": {"t": 1.35, "link": 1.00, "cue": "ward_grunt", "track": 0.50, "rate": 4.0, "go": [0.46, 0.66, 90.0],
-		"keys": [[0.36, "swat_back", "out"], [0.54, "swat_back", ""], [0.66, "swat_hit", "in"], [0.78, "swat_thru", "out"], [1.02, "swat_thru", ""], [1.35, "stalk", ""]],
-		"hits": [{"at": 0.60, "to": 0.72, "k": "arc", "r": 84.0, "a": [-1.35, 1.35], "dmg": 46.0, "push": 90.0}], "do": [[0.56, "swing"]]},
-	# quick, and back
-	"haul": {"t": 1.10, "link": 0.78, "cue": "ward_click", "track": 0.32, "rate": 4.6, "go": [0.28, 0.46, 80.0],
-		"keys": [[0.22, "haul_back", "out"], [0.34, "haul_back", ""], [0.45, "haul_hit", "in"], [0.57, "haul_thru", "out"], [0.78, "haul_thru", ""], [1.10, "stalk", ""]],
-		"hits": [{"at": 0.41, "to": 0.53, "k": "arc", "r": 84.0, "a": [-1.35, 1.35], "dmg": 42.0, "push": 90.0}], "do": [[0.37, "swing"]]},
+	"swat": {"t": 1.60, "link": 1.25, "cue": "ward_grunt", "track": 0.62, "rate": 4.0, "go": [0.74, 0.94, 90.0],
+		"keys": [[0.42, "swat_back", "out"], [0.82, "swat_back", ""], [0.94, "swat_hit", "in"], [1.06, "swat_thru", "out"], [1.28, "swat_thru", ""], [1.60, "stalk", ""]],
+		"hits": [{"at": 0.88, "to": 1.00, "k": "arc", "r": 84.0, "a": [-1.35, 1.35], "dmg": 46.0, "push": 90.0}], "do": [[0.84, "swing"]]},
+	# and back
+	"haul": {"t": 1.45, "link": 1.10, "cue": "ward_click", "track": 0.54, "rate": 4.6, "go": [0.66, 0.86, 80.0],
+		"keys": [[0.34, "haul_back", "out"], [0.74, "haul_back", ""], [0.86, "haul_hit", "in"], [0.98, "haul_thru", "out"], [1.16, "haul_thru", ""], [1.45, "stalk", ""]],
+		"hits": [{"at": 0.80, "to": 0.92, "k": "arc", "r": 84.0, "a": [-1.35, 1.35], "dmg": 42.0, "push": 90.0}], "do": [[0.76, "swing"]]},
 	# held, both arms, for as long as it takes you to breathe out
-	"crush": {"t": 2.10, "cue": "ward_heave", "track": 1.26, "rate": 2.8, "go": [1.26, 1.46, 74.0],
+	"crush": {"t": 2.10, "held": 1.43, "cue": "ward_heave", "track": 1.26, "rate": 2.8, "go": [1.26, 1.46, 74.0],
 		"keys": [[0.48, "high", "out"], [0.98, "high_top", ""], [1.38, "high_top", ""], [1.48, "crush", "in"], [1.74, "crush", ""], [2.10, "stuck", ""]],
 		"hits": [{"at": 1.43, "to": 1.56, "k": "disc", "d": 44.0, "r": 44.0, "dmg": 68.0, "push": 140.0}], "do": [[1.36, "swing"], [1.48, "slam"]]},
 	# the lullaby. Four beats; the last one waits. Shoot into its throat
@@ -70,28 +71,29 @@ const MOVES := {
 		"keys": [[0.44, "sing", "out"], [0.68, "sing", ""], [0.76, "beat", "in"], [1.10, "sing", "out"], [1.18, "sing", ""], [1.26, "beat", "in"], [1.60, "sing", "out"], [1.68, "sing", ""], [1.76, "beat", "in"], [2.10, "sing", "out"], [2.64, "sing", ""], [2.74, "beat", "in"], [3.20, "beat", ""], [3.75, "winded", ""]],
 		"hits": [], "do": [[0.40, "open"], [0.76, "beat"], [1.26, "beat"], [1.76, "beat"], [2.74, "beat"], [2.80, "shut"]]},
 	# steady: the maw, first
-	"bite": {"t": 1.65, "link": 1.35, "cue": "ward_rattle", "track": 0.66, "rate": 4.4, "go": [0.72, 0.98, 200.0],
-		"keys": [[0.40, "bite_back", "out"], [0.74, "bite_back", ""], [0.86, "bite", "in"], [1.20, "bite", ""], [1.65, "stalk", ""]],
-		"hits": [{"at": 0.78, "to": 1.02, "k": "arc", "r": 80.0, "a": [-0.40, 0.40], "dmg": 54.0, "push": 130.0}], "do": [[0.72, "swing"], [0.98, "snap"]]},
+	"bite": {"t": 1.85, "link": 1.55, "cue": "ward_rattle", "track": 0.68, "rate": 4.4, "go": [0.90, 1.18, 240.0],
+		"keys": [[0.44, "bite_back", "out"], [0.92, "bite_back", ""], [1.04, "bite", "in"], [1.40, "bite", ""], [1.85, "stalk", ""]],
+		"hits": [{"at": 0.96, "to": 1.20, "k": "arc", "r": 80.0, "a": [-0.40, 0.40], "dmg": 54.0, "push": 130.0}], "do": [[0.88, "swing"], [1.16, "snap"]]},
 	# sacs, one after another. What lands stays
 	"spit": {"t": 2.45, "link": 2.05, "cue": "ward_fill", "track": 1.5, "rate": 3.0,
 		"keys": [[0.38, "spit", "out"], [0.50, "spit", ""], [0.55, "spit_kick", "out"], [0.80, "spit", ""], [0.86, "spit_kick", "out"], [1.10, "spit", ""], [1.16, "spit_kick", "out"], [1.52, "spit", ""], [1.58, "spit_kick", "out"], [2.05, "stalk", ""], [2.45, "gag", ""]],
 		"hits": [], "do": [[0.51, "sac"], [0.82, "sac"], [1.12, "sac"], [1.54, "sac"]]},
-	# the other song: everything in the eggs, one clutch at a time
-	"wake": {"t": 3.20, "link": 2.80, "cue": "ward_scream", "track": 0.4, "rate": 2.0,
-		"keys": [[0.46, "wake", "out"], [1.70, "wake", ""], [2.20, "stalk", ""], [3.20, "stalk", ""]],
-		"hits": [], "do": [[0.50, "call"]]},
-	# held: a breath, and then all of it at once. Not in front of it
-	"shriek": {"t": 2.20, "cue": "ward_breath", "track": 0.95, "rate": 2.4,
-		"keys": [[0.50, "high", "out"], [1.12, "high_top", ""], [1.24, "shriek", "in"], [1.80, "shriek", ""], [2.20, "winded", ""]],
-		"hits": [{"at": 1.24, "to": 1.60, "k": "arc", "r": 210.0, "a": [-0.62, 0.62], "dmg": 58.0, "push": 200.0}], "do": [[0.50, "draw"], [1.22, "scream"]]},
+	# the other song: the eggs stir, and get up one at a time. Shoot into its throat
+	"wake": {"t": 5.60, "link": 5.20, "cue": "ward_hum", "track": 4.4, "rate": 1.6,
+		"keys": [[0.46, "sing", "out"], [1.40, "sing", ""], [1.60, "wake", ""], [2.50, "sing", ""], [2.70, "wake", ""], [3.60, "sing", ""], [3.80, "wake", ""], [4.70, "sing", ""], [5.20, "stalk", ""], [5.60, "stalk", ""]],
+		"hits": [], "do": [[0.40, "open"], [0.50, "call"], [1.70, "wake"], [2.80, "wake"], [3.90, "wake"], [4.80, "shut"]]},
+	# it rears back and its whole throat swells, and then all of it at once, for
+	# longer than you can roll. Not in front of it
+	"shriek": {"t": 2.70, "cue": "ward_breath", "track": 1.00, "rate": 2.4,
+		"keys": [[0.50, "high", "out"], [1.36, "high_top", ""], [1.50, "shriek", "in"], [2.30, "shriek", ""], [2.70, "winded", ""]],
+		"hits": [{"at": 1.50, "to": 2.25, "k": "arc", "r": 210.0, "a": [-0.62, 0.62], "dmg": 58.0, "push": 200.0}], "do": [[0.50, "draw"], [1.48, "scream"]]},
 }
 
 const SEQS := [
 	[
 		{"k": "claw", "moves": ["swat", "haul"], "end": "winded", "far": 165.0},
 		{"k": "late", "moves": ["swat", "crush"], "end": "stuck", "far": 165.0},
-		{"k": "bite", "moves": ["bite"], "end": "gag", "near": 60.0},
+		{"k": "bite", "moves": ["bite"], "end": "gag", "near": 60.0, "reach": true},
 		{"k": "lull", "moves": ["lull"], "end": "winded"},
 		{"k": "spit", "moves": ["spit"], "end": "gag", "near": 80.0},
 	],
@@ -100,11 +102,12 @@ const SEQS := [
 		{"k": "claw", "moves": ["swat", "haul", "crush"], "end": "stuck", "far": 165.0},
 		{"k": "shriek", "moves": ["shriek"], "end": "winded", "far": 220.0},
 		{"k": "lull", "moves": ["lull", "haul"], "end": "winded"},
-		{"k": "spit", "moves": ["spit", "bite"], "end": "gag", "near": 60.0},
+		{"k": "spit", "moves": ["spit", "bite"], "end": "gag", "near": 60.0, "reach": true},
 	],
 	[
 		{"k": "lull", "moves": ["lull", "crush"], "end": "stuck"},
-		{"k": "wake", "moves": ["wake", "spit"], "end": "gag"},
+		{"k": "wake", "moves": ["wake", "bite"], "end": "gag"},
+		{"k": "spit", "moves": ["spit", "bite"], "end": "gag", "near": 60.0, "reach": true},
 		{"k": "claw", "moves": ["haul", "swat", "haul", "crush"], "end": "stuck", "far": 165.0},
 		{"k": "bite", "moves": ["bite", "haul", "shriek"], "end": "winded", "near": 50.0},
 		{"k": "shriek", "moves": ["swat", "shriek"], "end": "winded", "far": 165.0},
@@ -112,27 +115,40 @@ const SEQS := [
 ]
 
 const OPENS := {
-	"winded": {"t": 1.6, "spot": "front", "pose": "winded"},
-	"stuck": {"t": 1.9, "spot": "any", "pose": "stuck"},      # its claw is in the floor
-	"gag": {"t": 1.8, "spot": "any", "pose": "gag"},          # Lullaby has bitten off more than it can swallow
-	"reel": {"t": 2.7, "spot": "any", "pose": "reel"},        # shot in the throat, mid song
+	"winded": {"t": 3.6, "spot": "front", "pose": "winded"},
+	"stuck": {"t": 4.0, "spot": "any", "pose": "stuck"},      # its claw is in the floor
+	"gag": {"t": 3.8, "spot": "any", "pose": "gag"},          # Lullaby has bitten off more than it can swallow
+	"reel": {"t": 4.6, "spot": "any", "pose": "reel"},        # shot in the throat, mid song
+	"stagger": {"t": 5.0, "spot": "any", "pose": "stun"},
 }
+const GLOWS := {"sacs": ["sac"], "throat": ["maw"], "jaw": ["head"], "front": ["maw"], "stagger": ["torso"]}      # which of its parts each target is (duel.gd glows())
+const ALL_OPEN := ["winded", "stuck", "gag", "reel"]
+const SINGS := {"lull": [0.42, 2.8], "wake": [0.42, 4.8], "spit": [0.40, 9.0], "shriek": [0.50, 9.0]}
+const TARGETS := [
+	[{"k": "sacs", "hp": 0.09, "in": {"swat": [0.30, 9.0], "haul": [0.30, 9.0], "spit": [0.30, 9.0], "crush": [0.40, 9.0], "lull": [0.42, 9.0]}, "open": ALL_OPEN}],
+	[{"k": "throat", "hp": 0.08, "in": SINGS, "open": ["gag", "reel"]}],
+	[{"k": "throat", "hp": 0.05, "in": SINGS, "open": ALL_OPEN}, {"k": "jaw", "hp": 0.05, "in": {"shriek": [0.50, 9.0], "crush": [0.40, 9.0], "bite": [0.40, 9.0]}, "open": ALL_OPEN}],
+]
+const FALLS := ["sac"]
+const HOW := ["Any egg that gets hit hatches. Fight it out on the open floor", "It is singing them awake. Shoot down its throat to stop it", "It won't swing near an egg that still sleeps. Shoot its throat and its jaw"]
+const AGAIN := ["Shh. They've only just gone down again.", "You smell of the last time."]
 const SAY := ["Hush, hush... no. Look what you did. They're awake.", "Then no one sleeps. Sing with me."]
 const RED := Color(1.0, 0.22, 0.20)
 const HUM := Color(0.70, 0.42, 1.0)      # what is down its throat
 const MILK := Color(1.0, 0.55, 0.42)
 const BEAT_V := [185.0, 185.0, 185.0, 250.0]    # how fast each beat runs
 const BEAT_DMG := 40.0
-const GULP := 0.035              # of its health, down its throat, and it stops singing
+const GULP := 0.03              # of its health, down its throat, and it stops singing
 const SAC_T := 0.92
 const SAC_R := 34.0
 const SAC_DMG := 38.0
-const BURST_R := 52.0            # round a clutch when it goes
-const BURST_DMG := 40.0
 const YOUNG_V := 150.0
 const YOUNG_T := 3.4
 const YOUNG_DMG := 17.0
 const YOUNG_R := 13.0
+const EGG_HP := 75.0             # a few careless shots
+const SPARE := 92.0              # this near a sleeping egg you are safe from its arms, at the end
+const MINDS := ["swat", "haul", "crush", "shriek"]      # what it won't do there
 
 var song := {}                   # {took}: its throat is open
 var beat := 0
@@ -141,6 +157,8 @@ var young: Array = []            # {p, a, t, hit, w}: what got out
 var breath := 0.0                # s left of the scream
 var nest := Vector2.ZERO
 var combs: Array = []
+var hatched := 0                 # how many got out
+var stir := {}                   # the egg that is waking
 
 func _init(duel):
 	super(duel)
@@ -188,22 +206,27 @@ func halt():
 	sacs = []
 	young = []
 	breath = 0.0
+	stir = {}
 
 func reset():
 	super()
 	halt()
+	hatched = 0
 	for bl in blocks:
 		bl.m = "vx_hw_egg_0"
+		bl.hp = EGG_HP
 	s.relight()
 
 func turned(n: int):
 	super(n)
 	sound("ward_scream", 1.0)
-	for bl in blocks:                         # they are all awake now. The old ones are gone; it lays more
-		bl.m = "vx_hw_egg_1"
+	for bl in blocks if n == 1 else []:       # the floor is laid full once more. What sleeps through that stays asleep
+		bl.hp = EGG_HP
 		if not bl.up and Rect2(bl.r).grow(16.0).has_point(s.player.p) == false and not Rect2(bl.r).grow(18.0).has_point(d.at):
 			bl.up = true
 			s.solids.append(bl.r)
+	if n == 2 and hatched > 0:                # those that got out are with it to the end
+		_loose(nest + Vector2(0, 40), mini(8, 1 + hatched))
 	d._ways()
 	s.relight()
 
@@ -220,6 +243,7 @@ func fallen():
 func opening(k: String):
 	super(k)
 	song = {}
+	_settle()
 	breath = 0.0
 	if k == "reel":
 		sound("ward_gag", 2.0)
@@ -245,6 +269,75 @@ func spots() -> Array:
 		return []
 	return [_throat()] if not song.is_empty() or str(d.opened.get("k", "")) == "gag" else [Body.on_chest(o, Vector3(5.0, 0, 10.2))]
 
+## It holds back where an egg still sleeps.
+func may(q_: Dictionary) -> bool:
+	if d.phase < 2 or not _by_egg(s.player.p):
+		return true
+	return not (q_.moves as Array).any(func(m): return MINDS.has(str(m)))
+
+func _by_egg(p: Vector2) -> bool:
+	return blocks.any(func(bl): return bl.up and (bl.p as Vector2).distance_to(p) < SPARE)
+
+func spot_of(k: String) -> Vector3:
+	if o.is_empty():
+		return super(k)
+	match k:
+		"throat":
+			return _throat()
+		"jaw":
+			return (o.neck as Vector3) + (o.hdway as Basis) * Vector3(5, 0, 3) * VOX
+	return Body.on_chest(o, Vector3(-9.0, 0, 6.0))
+
+func broke(k: String):
+	super(k)
+	song = {}
+	rings = []
+	_settle()
+	sound("ward_gag" if k == "throat" else "ward_splat", 1.0)
+	sound("ward_scream", -5.0, 1.25)
+
+func dust_col() -> Color:
+	return Color(0.74, 0.58, 0.52)
+
+## Whatever was stirring lies down again.
+func _settle():
+	stir = {}
+	for bl in blocks:
+		bl.m = "vx_hw_egg_0"
+
+## Your shot, in an egg. It hatches too.
+func touched(b: Dictionary, np: Vector2) -> bool:
+	if b.get("nade", false):
+		return false
+	var bl := cover_on(b.p, np)
+	if bl.is_empty():
+		return false
+	_crackle(bl, float(b.dmg))
+	return true
+
+func blown(p: Vector2, r: float, dmg: float):
+	for bl in blocks:
+		if bl.up and Rect2(bl.r).grow(r).has_point(p):
+			_crackle(bl, dmg)
+
+func _crackle(bl: Dictionary, dmg: float):
+	bl.hp = float(bl.get("hp", EGG_HP)) - dmg
+	sound("ward_splat", -9.0, 1.5)
+	s.acts.chips(bl.p, Vector2.DOWN, 2, 18.0, "vx_act_stone", 1.0)
+	if float(bl.hp) <= 0.0:
+		_hatch(bl)
+
+## For the test player, at the end: beside an egg.
+func post() -> Vector2:
+	if d.phase < 2:
+		return Vector2.INF
+	var best := Vector2.INF
+	for bl in blocks:
+		var p: Vector2 = (bl.p as Vector2) + ((d.box as Rect2).get_center() - (bl.p as Vector2)).normalized() * 52.0
+		if bl.up and p.distance_to(s.player.p) < best.distance_to(s.player.p):
+			best = p
+	return best
+
 func _throat() -> Vector3:
 	return (o.ha_r as Vector3) + (o.hd as Vector3) * THROAT * VOX
 
@@ -255,6 +348,7 @@ func took(dmg: float):
 	if float(song.took) > float(d.e.max_hp) * GULP:
 		song = {}
 		rings = []
+		_settle()
 		d.open_up("reel")
 
 # ------------------------------------------------------------------ its blows
@@ -269,7 +363,9 @@ func event(n: String):
 			s.shake = maxf(s.shake, 0.9)
 			var c: Vector2 = d.at + fwd() * 44.0
 			dust(c, 30.0, 14)
-			smash_near(c, 24.0)
+			for bl in blocks:
+				if bl.up and Rect2(bl.r).grow(24.0).has_point(c):
+					_hatch(bl)
 			ring(c, 180.0, 220.0 + 60.0 * d.phase, 34.0)
 		"open":
 			song = {"took": 0.0}
@@ -281,14 +377,10 @@ func event(n: String):
 			ring(c, v, 420.0, BEAT_DMG)
 			if d.phase >= 2 and beat % 4 == 3:      # and one more, off the beat
 				ring(c, v * 0.62, 420.0, BEAT_DMG)
-			if d.phase >= 1:                         # the brood sings it back
-				var up_: Array = blocks.filter(func(bl): return bl.up)
-				if not up_.is_empty() and beat % 2 == 1:
-					var bl: Dictionary = up_[int(rnd(0, up_.size() - 0.01))]
-					mark(bl.p, BURST_R, 0.9, BURST_DMG, "hatch", 110.0)
 			beat += 1
 		"shut":
 			song = {}
+			_settle()
 		"snap":
 			sound("ward_bite", 1.0)
 			_break_front(80.0)
@@ -300,19 +392,20 @@ func event(n: String):
 				mark(to, SAC_R, SAC_T + 0.12 * k, SAC_DMG, "sac", 60.0)
 				sacs.append({"a": _throat(), "b": to, "t": 0.0, "T": SAC_T + 0.12 * k})
 		"call":
-			var i := 0
-			for bl in blocks:
-				if bl.up:
-					mark(bl.p, BURST_R, 0.85 + 0.34 * i, BURST_DMG, "hatch", 110.0)
-					i += 1
-			for k in range(maxi(0, 3 - i)):          # no clutches left: the floor has some
-				var r: Rect2 = (d.box as Rect2).grow(-40.0)
-				mark((lead(0.4) + Vector2.from_angle(TAU * k / 3.0) * 40.0 * k).clamp(r.position, r.end), 40.0, 0.85 + 0.34 * (i + k), BURST_DMG, "under", 90.0)
+			_stir()
+		"wake":
+			if not stir.is_empty() and stir.up:
+				_hatch(stir)
+			elif stir.is_empty():              # nothing left to wake in here: some come out of the nest
+				_loose(nest + Vector2(0, 40), 2)
+			_settle()
+			if d.mt < 3.0:
+				_stir()
 		"draw":
 			sound("ward_hum", -2.0, 1.5)
 		"scream":
 			sound("ward_scream", 3.0, 1.12)
-			breath = 0.42
+			breath = 0.80
 			s.shake = maxf(s.shake, 0.9)
 			for bl in blocks:
 				var y: Vector2 = (bl.p as Vector2) - d.at
@@ -324,6 +417,16 @@ func begin(n: String):
 	beat = 0
 	song = {}
 
+## The next one it is singing to: the egg nearest you.
+func _stir():
+	var up_: Array = blocks.filter(func(bl): return bl.up)
+	if up_.is_empty():
+		return
+	up_.sort_custom(func(a, b): return (a.p as Vector2).distance_to(s.player.p) < (b.p as Vector2).distance_to(s.player.p))
+	stir = up_[0]
+	stir.m = "vx_hw_egg_1"
+	sound("ward_hatch", -8.0, 1.5)
+
 func _break_front(r: float):
 	for bl in blocks:
 		var y: Vector2 = (bl.p as Vector2) - d.at
@@ -333,9 +436,11 @@ func _break_front(r: float):
 func _hatch(bl: Dictionary):
 	smash(bl, -5.0)
 	sound("ward_hatch", 0.0, rnd(0.92, 1.1))
+	bl.m = "vx_hw_egg_0"
 	pool(bl.p, 24.0, 4.0, 9.0)
-	if d.phase >= 1:
-		_loose(bl.p, 2 + d.phase)
+	if d.ph == "fight":
+		hatched += 1
+		_loose(bl.p, 3)
 
 ## What was in it, all legs, straight at you and out the other side.
 func _loose(p: Vector2, n: int):
@@ -348,17 +453,9 @@ func landed_on(m: Dictionary):
 		"sac":
 			sound("ward_splat", 0.0, rnd(0.9, 1.1))
 			pool(m.p, 25.0, 5.5, 9.0, 10)
-			if d.phase >= 1 and young.size() < 6:
-				_loose(m.p, 1)
-		"hatch":
 			for bl in blocks:
-				if bl.up and (bl.p as Vector2).distance_to(m.p) < 4.0:
+				if bl.up and Rect2(bl.r).grow(float(m.r) * 0.6).has_point(m.p):
 					_hatch(bl)
-			s.shake = maxf(s.shake, 0.5)
-		"under":
-			sound("ward_hatch", 0.0, 0.9)
-			dust(m.p, 24.0, 10)
-			_loose(m.p, 2)
 
 func step(dt: float):
 	super(dt)
@@ -421,7 +518,7 @@ func parts() -> Array:
 	var gd_: Vector3 = o.gd
 	var front: Vector3 = (o.way as Basis).x
 	var up := Vector3(0, 0, 1)
-	var wide_: bool = not song.is_empty() or str(d.opened.get("k", "")) in ["gag", "reel"] or d.mv in ["spit", "shriek"] or d.mv == "bite" and d.mt < 0.92
+	var wide_: bool = not song.is_empty() or str(d.opened.get("k", "")) in ["gag", "reel"] or d.mv in ["spit", "shriek"] or d.mv == "bite" and d.mt < 1.10
 	return [["vx_hw_maw_%d" % int(wide_ and gone < 1.0), o.ha_r, Limbs.aim(hd, front if absf(hd.z) > 0.8 else up), Vector3(0, 0, 10.5), 0.6, (o.ha_r as Vector3) + hd * 9.0 * VOX],
 		["vx_hw_claw", o.ha_l, Limbs.aim(gd_, front if absf(gd_.z) > 0.8 else up), Vector3(0, 0, 5.0), 0.7, (o.ha_l as Vector3) + gd_ * 10.0 * VOX]]
 
@@ -437,7 +534,7 @@ func draw_more(v):
 		v.add_light(r.get_center() + r.size * (f as Vector2), 92.0, 240.0, [Color(1.0, 0.80, 0.70), Color(1.0, 0.66, 0.56), Color(1.0, 0.48, 0.42)][d.phase], [0.95, 0.9, 0.85][d.phase])
 	for bl in blocks:
 		if bl.up:
-			v.add_light(bl.p, 26.0, 74.0, MILK if d.phase == 0 else RED, (0.5 if d.phase == 0 else 0.9) + 0.4 * throb)
+			v.add_light(bl.p, 26.0, 74.0, RED if is_same(bl, stir) else MILK, (1.8 + 1.2 * sin(tt * 16.0)) if is_same(bl, stir) else 0.5 + 0.4 * throb)
 	for x in pools:
 		var k := pool_k(x)
 		v.put_limb("vx_hw_gum", Vector3((x.p as Vector2).x, (x.p as Vector2).y, 0.4), Basis(Vector3(0, 0, 1), (x.p as Vector2).x), Vector3.ZERO, maxf(0.2, k * float(x.r) / 24.0), 0.0, -8000.0 + (x.p as Vector2).y, 0.0)
@@ -452,8 +549,13 @@ func draw_more(v):
 	for x in young:
 		var p: Vector2 = x.p
 		v.put("vx_vh_broodling_w%d" % (int(float(x.t) * 14.0) % 4), p, float(x.a), 1.0, Color(0, 0, 0, 1), 0.0, p.y)
+	if d.mv == "shriek" and d.mt > 0.5 and d.mt < 1.5 and not o.is_empty():      # its throat fills
+		var n := (o.neck as Vector3) + (o.hdway as Basis) * Vector3(4, 0, -1) * VOX
+		var u := clampf((d.mt - 0.5) / 0.95, 0.0, 1.0)
+		Energy.orb(v, Vector2(n.x, n.y), 3.0 + 13.0 * u * u, v.energy(RED, 0.0), tt, n.z, d.at.y + 8.0)
+		v.add_light(Vector2(n.x, n.y), n.z, 60.0 + 110.0 * u, RED, 1.0 + 3.0 * u)
 	if breath > 0.0:                           # the air in front of it
-		v.add_light(d.at + fwd() * 70.0, 40.0, 220.0, RED, 7.0 * breath)
+		v.add_light(d.at + fwd() * 70.0, 40.0, 220.0, RED, 4.0 * minf(1.0, breath * 2.0))
 	if o.is_empty():
 		return
 	var face: Vector3 = (o.neck as Vector3) + (o.hdway as Basis) * Vector3(8, 0, 4) * VOX
@@ -473,9 +575,9 @@ func draw_more(v):
 func draw_marks(ci: CanvasItem, _tan_v: float):
 	if breath <= 0.0:
 		return
-	var u := 1.0 - breath / 0.42
+	var u := 1.0 - breath / 0.80
 	for k in range(6):
-		var l := 210.0 * fposmod(u * 1.6 + k / 6.0, 1.0)
+		var l := 210.0 * fposmod(u * 3.0 + k / 6.0, 1.0)
 		var pts := PackedVector2Array()
 		for i in range(17):
 			pts.append(d.at + Vector2.from_angle(d.yaw - 0.62 + 1.24 * i / 16.0) * l)

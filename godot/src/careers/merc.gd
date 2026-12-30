@@ -12,8 +12,10 @@ extends RefCounted
 ##    Hound) is captured alive for CAPTURE_MULT times the bounty.
 ##  * Conflict zones: the Concord and the Vharr fight over a planet now and
 ##    then. Every Vharr ship you finish off there pays a combat bond.
-##  * Wingmen: hire up to two pilots who fly with you, fight what you fight
-##    and follow you between planets, for a wage every minute.
+##  * Wingmen: up to two captains you know (galaxy/captains.gd) and who like you
+##    fly with you in their own ships: asked face to face (ui/captain_ui.gd),
+##    they fight what you fight and jump with you, for a wage every minute.
+##    Shot down, they are in a pod and don't come back by themselves.
 ## Pirate (a crime in lawful space):
 ##  * Traders cross lawful systems. Interdict one (key 9, close by) to pull it
 ##    out of its run, then disable it with weapons free and fly over to board:
@@ -22,7 +24,7 @@ extends RefCounted
 ##
 ## Every ship here is an ordinary warship from combat.gd with extra flags:
 ## scripted (moved by this module), prey (who raiders go for), trader,
-## convoy, cz (conflict zone side), wing (a hired wingman).
+## convoy, cz (conflict zone side), wing (a captain who flies with you).
 ## State: S.merc (store). Ships live in the world like any warship.
 
 var g
@@ -30,6 +32,7 @@ var store_key := "merc"
 
 ## v0.48 difficulty tiers (tiers.gd, index 0 Easy .. 4 Elite): what each
 ## tier sends against you.
+const Loads := preload("res://src/careers/ship_loads.gd")
 const KithShips := preload("res://src/factions/kith_ships.gd")
 const Tiers := preload("res://src/careers/tiers.gd")
 const ESCORT_RAIDERS := [2, 3, 4, 5, 6]
@@ -53,8 +56,10 @@ const CZ_TIME := 600.0
 const TRADER_EVERY := Vector2(90.0, 160.0)
 const INTERDICT_RANGE := 600.0
 const WING_MAX := 2
-const WING_HIRE := 2500.0
+const WING_FEEL := 1               # captains.gd feel() from which they will
+const WING_SPD := 330.0           # a slower ship keeps up with you as if it flew this fast
 const WING_WAGE := 60.0          # per minute each
+const WING_RANK := 1             # the rank that was set for (wing_wage())
 ## v0.38 raid contracts
 const RUNNER_MIN := 4.0
 const HEIST_MIN := 5.0
@@ -260,15 +265,13 @@ func describe(j: Dictionary) -> String:
 	if str(j.kind) == "prize" and g.get("piracy") != null:
 		return g.piracy.describe(j)
 	if str(j.kind) == "runner":
-		return "raid %s out of %s (%s CR bounty, the contraband is yours)" % [("the bandit runner " + str(j.call)) if j.has("call") else "a bandit runner", str(j.station), g.fmt(float(j.pay))]
+		return "raid %s out of %s (₢%s bounty, the contraband is yours)" % [("the bandit runner " + str(j.call)) if j.has("call") else "a bandit runner", str(j.station), g.fmt(float(j.pay))]
 	if str(j.kind) == "heist":
 		var nm: String = ROLE_NAME.get(str(j.role), "ship")
-		return "rob %s out of %s for a fence (%s CR, illegal)" % [("the %s %s" % [nm, str(j.call)]) if j.has("call") else ("a " + nm), str(j.station), g.fmt(float(j.pay))]
-	if str(j.kind) == "escort" and j.has("route"):
-		return "escort your convoy to the %s (about %s CR)" % [str(j.to_name), g.fmt(float(j.pay))]
+		return "rob %s out of %s for a fence (₢%s, illegal)" % [("the %s %s" % [nm, str(j.call)]) if j.has("call") else ("a " + nm), str(j.station), g.fmt(float(j.pay))]
 	if str(j.kind) == "escort":
-		return "escort a freighter to %s (%s CR)" % [str(j.to_name), g.fmt(float(j.pay))]
-	return "bounty on %s at %s (%s CR)" % [str(j.name), str(g.db.planets[int(j.wi)].name), g.fmt(float(j.pay))]
+		return "escort a freighter to %s (₢%s)" % [str(j.to_name), g.fmt(float(j.pay))]
+	return "bounty on %s at %s (₢%s)" % [str(j.name), str(g.db.planets[int(j.wi)].name), g.fmt(float(j.pay))]
 
 ## Detail text for the Contracts app.
 func blurb(j: Dictionary) -> String:
@@ -283,7 +286,7 @@ func blurb(j: Dictionary) -> String:
 
 func finish(j: Dictionary, ok: bool, why := ""):
 	st().jobs.erase(j)
-	g.bus.emit_event("contract", {"id": "merc:%d" % int(j.id), "kind": "convoy" if j.has("route") else str(j.kind), "state": "done" if ok else "failed", "grade": tier_of(j)})
+	g.bus.emit_event("contract", {"id": "merc:%d" % int(j.id), "kind": str(j.kind), "state": "done" if ok else "failed", "grade": tier_of(j)})
 	if g.get("mlog") != null:
 		g.mlog.note("merc:" + str(j.kind), "done" if ok else "failed")
 	if g.get("traffic") != null and j.has("target"):
@@ -294,20 +297,11 @@ func finish(j: Dictionary, ok: bool, why := ""):
 		for a in g.traffic.agents:
 			if int(a.get("mark", -1)) == int(j.id):
 				a.erase("mark")
-	if j.has("route"):
-		# your own trade convoy: the sale itself is the pay (trade.gd)
-		var o: Dictionary = g.trade.convoy_done(int(j.route), ok)
-		if ok:
-			st().escorts = int(st().get("escorts", 0)) + 1
-			g.notify("Convoy delivered: +%s CR" % g.fmt(float(o.get("credits", 0.0))), Color("#8fe07a"))
-		else:
-			g.notify("Convoy lost: %s" % why, Color("#ff8a4a"))
-		return
 	if ok:
 		g.earn(float(j.pay))
 		var stat: String = {"escort": "escorts", "runner": "runners", "heist": "heists", "prize": "prizes"}.get(str(j.kind), "bounties")
 		st()[stat] = int(st().get(stat, 0)) + 1
-		g.notify("Contract complete: +%s CR" % g.fmt(float(j.pay)), Color("#8fe07a"))
+		g.notify("Contract complete: +₢%s" % g.fmt(float(j.pay)), Color("#8fe07a"))
 	else:
 		g.notify("Contract failed: %s" % why, Color("#ff8a4a"))
 		if str(j.kind) == "escort" and g.get("merchant") != null:
@@ -324,19 +318,6 @@ func start_escort(j: Dictionary):
 	f.dest = j.to
 	j.ship = int(f.id)
 	j.raided = false
-
-## Escort your own trade convoy (trade.gd): a contract with no fee, paid
-## by the sale when the freighter reaches the port or the jump point.
-func start_convoy(r: Dictionary) -> bool:
-	var id := int(st().next_id)
-	st().next_id = id + 1
-	var j := {"id": id, "kind": "escort", "wi": int(r.from), "route": int(r.id), "to": g.trade.convoy_dest(r),
-		"to_name": g.trade.port_name(int(r.to), int(r.sec)), "pay": g.trade.convoy_value(r)}
-	st().jobs.append(j)
-	start_escort(j)
-	g.bus.emit_event("contract", {"id": "merc:%d" % id, "kind": "convoy", "state": "accepted"})
-	g.notify("Convoy launched: %s" % describe(j), Color("#8fe07a"))
-	return true
 
 func step_escort(j: Dictionary, dt: float):
 	var wi := int(j.wi)
@@ -469,16 +450,15 @@ func spawn_trader(wi: int):
 	t.scripted = true
 	t.trader = true
 	t.dest = to
-	var keys: Array = g.merchant.ORDER
-	t.goods = {keys[rng.randi() % keys.size()]: rng.randi_range(8, 20)}
+	t.items = Loads.by_class(rng, "corvette")
 	if g.universe.security_of_planet(wi) != "core" and rng.randf() < 0.3:
 		# a pirate smuggling run: drugs, and fair game
 		t.fac = "rust"
 		t.crew = "pirate"
 		t.convoy_rust = true
 		t.outlaw = true
-		t.goods = {}
-		t.drugs = {["starsalt", "driftmoss", "burnrush"][rng.randi() % 3]: rng.randi_range(6, 12)}
+		t.items = {}
+		t.drugs = Loads.drugs(rng)
 		for i in range(2):
 			var e: Dictionary = g.combat.spawn_pirate(wi, "fighter", from + Vector2(30 * (i * 2 - 1), 30))
 			e.escort_of = int(t.id)
@@ -533,6 +513,9 @@ func raid(a: Dictionary, wi: int, job := -1) -> bool:
 		o.pirated = true
 		g.law.report("piracy", wi, g.S.player, {"victim": "concord"})
 	var what := {"hauler": "hauler %s", "miner": "mining team %s", "bandit": "bandit runner %s"}.get(str(a.role), "%s") as String
+	if a.get("convoy", false):
+		g.combat.alert("You stopped convoy %s. Break its guards, then take what you can before help comes" % str(a.call), Color("#ffb347"))
+		return true
 	g.combat.alert("Interdicted the %s. Disable it, then dock and board it or crack its hold" % (what % str(a.call)), Color("#ffb347"))
 	return true
 
@@ -563,33 +546,83 @@ func board(o: Dictionary) -> bool:
 
 # ------------------------------------------------------------------ wingmen
 
-func hire_wingman() -> bool:
-	if st().wing.size() >= WING_MAX or float(g.S.credits) < WING_HIRE:
+func wing_wage() -> float:
+	return g.pay.grown(WING_WAGE, WING_RANK)
+
+func wing() -> Array:
+	return st().wing
+
+## Captain i flies with you?
+func in_wing(i: int) -> bool:
+	return wing().any(func(x): return int(x.get("captain", -1)) == i)
+
+## Why captain i won't fly with you, in their words ("" when they will).
+func wing_refusal(i: int) -> String:
+	var cp = g.captains
+	if cp.refusal(i) != "":
+		return cp.refusal(i)
+	if cp.feel(i) < WING_FEEL:
+		return "I hardly know you. Buy me a drink some time, and then ask."
+	if wing().size() >= WING_MAX:
+		return "You've got %d ships on your wing already. Any more and we'd fly into each other." % WING_MAX
+	return ""
+
+## Captain i flies with you from now on, in their own ship.
+func join_wing(i: int) -> bool:
+	if wing_refusal(i) != "" or g.captains.out(i):
 		return false
-	g.S.credits = float(g.S.credits) - WING_HIRE
-	var name: String = NAMES[rng.randi() % NAMES.size()]
-	st().wing.append({"name": name, "cls": "interceptor"})
+	wing().append({"captain": i, "name": str(g.captains.who(i).name)})
+	g.captains.rec(i)
 	_spawn_wing(int(g.S.current))
-	g.notify("%s signs on as your wingman" % name, Color("#8fe07a"))
+	g.notify("%s flies with you, in the %s" % [str(g.captains.who(i).name), str(g.captains.who(i).ship)], Color("#8fe07a"))
 	return true
 
-func dismiss_wingmen():
-	st().wing = []
-	for w in [_w(int(g.S.current))]:
-		for o in w.get("warships", []).duplicate():
-			if o.get("wing", false):
+## They go back to their own round.
+func leave_wing(i: int):
+	if not in_wing(i):
+		return
+	wing_lost(i)
+	for w in g.S.worlds:
+		for o in (w.get("warships", []) as Array).duplicate():
+			if o.get("wing", false) and int(o.get("captain", -1)) == i:
 				w.warships.erase(o)
+	g.captains.skip[i] = int(g.captains.at(i).serial)
+	g.notify("%s goes back to their own route" % str(g.captains.who(i).name), Color("#8fd8ff"))
+
+## captains.gd shot_down(): their ship is gone, so nobody comes back in its place.
+func wing_lost(i: int):
+	st().wing = wing().filter(func(x): return int(x.get("captain", -1)) != i)
+
+## Nameless wingmen of an older save go: how many there were.
+func drop_nameless() -> int:
+	var n := wing().filter(func(x): return not x.has("captain")).size()
+	if n > 0:
+		st().wing = wing().filter(func(x): return x.has("captain"))
+		for w in g.S.worlds:
+			for o in (w.get("warships", []) as Array).duplicate():
+				if o.get("wing", false) and not o.has("captain"):
+					w.warships.erase(o)
+	return n
+
+## The warship class a captain's ship fights as.
+func wing_cls(i: int) -> String:
+	var hull := str(g.captains.who(i).hull)
+	var h: Array = g.db.data.HULLS.filter(func(x): return str(x.key) == hull)
+	return "interceptor" if h.is_empty() or str(h[0].get("cls", "S")) == "S" else "gunship"
 
 func _spawn_wing(wi: int):
 	var w := _w(wi)
-	var have := 0
-	for o in w.get("warships", []):
-		if o.get("wing", false):
-			have += 1
-	for i in range(have, st().wing.size()):
-		var s: Dictionary = g.combat.spawn(wi, "you", str(st().wing[i].cls), (g.S.player as Vector2) + Vector2(-40, 30 * (i * 2 - 1)))
+	for n in range(wing().size()):
+		var i := int(wing()[n].get("captain", -1))
+		if i < 0 or (w.get("warships", []) as Array).any(func(o): return o.get("wing", false) and int(o.get("captain", -1)) == i):
+			continue
+		var s: Dictionary = g.combat.spawn(wi, "you", wing_cls(i), (g.S.player as Vector2) + Vector2(-40, 30 * (n * 2 - 1)))
 		s.wing = true
-		s.wing_name = str(st().wing[i].name)
+		s.captain = i
+		s.wing_name = str(wing()[n].name)
+		s.model = g.captains.model(i)
+		s.sc = g.traffic.scale_of(s.model)
+		s.from = "wing"          # no shipyard builds another (combat.destroy)
 		s.scripted = true
 
 ## Wingmen fly with you and shoot what threatens you.
@@ -597,7 +630,7 @@ func step_wing(w: Dictionary, dt: float):
 	var i := 0
 	for o in w.get("warships", []):
 		if not o.get("wing", false) and not o.has("bay_wing") and not o.has("ally_job"):
-			continue      # hired wingmen, and v0.196 your capital's bay ships (flagship.gd)
+			continue      # captains flying with you, and v0.196 your capital's bay ships (flagship.gd)
 		var t: Dictionary = g.combat.find(w, int(o.tid))
 		if t.is_empty() or t.get("disabled", false) or randf() < dt * 0.5:
 			t = {}
@@ -613,8 +646,13 @@ func step_wing(w: Dictionary, dt: float):
 			if o.p.distance_to(t.p) > g.combat.reach(o) * 0.8:
 				g.combat.fly(o, t.p, dt, 1.2)
 		else:
-			var slot: Vector2 = (g.S.player as Vector2) + Vector2.from_angle(float(g.S.facing) + PI + (0.6 if i == 0 else -0.6)) * 60.0
-			g.combat.fly(o, slot, dt, 1.6)
+			var mine: bool = o.get("wing", false)
+			# off your quarter, clear of both hulls
+			var off: float = maxf(60.0, g.dogfight.my_half().x + g.dogfight.half(o).x + 65.0) if mine else 60.0
+			var slot: Vector2 = (g.S.player as Vector2) + Vector2.from_angle(float(g.S.facing) + PI + (1.0 if mine else 0.6) * (1.0 if i == 0 else -1.0)) * off
+			var there: bool = g.combat.fly(o, slot, dt, 1.6 * maxf(1.0, WING_SPD / float(g.combat.cls(str(o.cls)).spd)) if mine else 1.6)
+			if there and mine:
+				o.a = lerp_angle(float(o.a), float(g.S.facing), minf(1.0, dt * 3.0))
 		i += 1
 
 # ------------------------------------------------------------ raid contracts
@@ -699,7 +737,7 @@ func _on_destroyed(info: Dictionary):
 		var pay: float = roundf(float(BOND.get(size, 300.0)) * g.pay.found_mult())
 		st().bonds = float(st().bonds) + pay
 		g.earn(pay)
-		g.notify("Combat bond: +%s CR" % g.fmt(pay), Color("#ffd27a"))
+		g.notify("Combat bond: +₢%s" % g.fmt(pay), Color("#ffd27a"))
 
 func _on_enter(info: Dictionary):
 	if str(info.get("how", "")) in ["lightspeed", "jump"]:
@@ -754,7 +792,7 @@ func step(dt: float):
 	tick = 0.0
 	if not s.wing.is_empty():
 		_spawn_wing(wi)
-		var wage: float = WING_WAGE * float(s.wing.size()) * dt1 / 60.0
+		var wage: float = wing_wage() * float(s.wing.size()) * dt1 / 60.0
 		g.S.credits = float(g.S.credits) - wage
 	# conflict zones come and go across the home cluster
 	s.cz_t = float(s.cz_t) - dt1
@@ -805,7 +843,7 @@ func hud_text() -> String:
 
 func career_lines() -> Array:
 	var s := st()
-	var out: Array = ["Mercenary and pirate", "Escorts %d  //  bounties %d (%d taken alive)  //  combat bonds %s CR  //  holds cracked %d  //  convoys raided %d  //  runners hit %d  //  heists %d" % [int(s.escorts), int(s.bounties), int(s.get("captured", 0)), g.fmt(float(s.bonds)), int(s.boarded), int(s.raids), int(s.get("runners", 0)), int(s.get("heists", 0))]]
+	var out: Array = ["Mercenary and pirate", "Escorts %d  //  bounties %d (%d taken alive)  //  combat bonds ₢%s  //  holds cracked %d  //  convoys raided %d  //  runners hit %d  //  heists %d" % [int(s.escorts), int(s.bounties), int(s.get("captured", 0)), g.fmt(float(s.bonds)), int(s.boarded), int(s.raids), int(s.get("runners", 0)), int(s.get("heists", 0))]]
 	if g.get("haul") != null:
 		out.append(g.haul.career_line())
 	if g.get("piracy") != null and g.piracy.career_line() != "":
@@ -815,7 +853,7 @@ func career_lines() -> Array:
 	for j in s.jobs:
 		out.append("Contract: " + describe(j))
 	for wm in s.wing:
-		out.append("Wingman: %s (%s CR a minute)" % [str(wm.name), g.fmt(WING_WAGE)])
+		out.append("Wingman: %s (₢%s a minute)" % [str(wm.name), g.fmt(wing_wage())])
 	if cz_here():
 		out.append("Conflict zone here: Vharr kills pay combat bonds")
 	return out

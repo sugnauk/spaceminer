@@ -83,9 +83,9 @@ func test_advert_boards():
 				if not (str(n).begins_with("after_") or str(n).begins_with("spoiled_")):
 					bad.append(b if b != "" else n)
 		var a: Dictionary = p.art(Vector2.ZERO, "shop", Vector2(122, 170))
-		if a.is_empty() or not a.board or float(a.wide) < Banners.natural(p.look(a.n)) * Picks.LEAST:
+		if a.is_empty() or float(a.wide) < Banners.natural(p.look(a.n)) * Picks.LEAST:
 			bad.append(a)
-		if p.art(Vector2.ZERO, "goods", Vector2(60, 33)).get("board", false):
+		if not p.art(Vector2.ZERO, "goods", Vector2(60, 33)).is_empty():
 			bad.append("too small a wall")
 	ok(bad.is_empty(), "every advert has its board for a city and for elsewhere %s" % str(bad))
 
@@ -199,7 +199,7 @@ func test_advert_giants():
 	ok(wrong.is_empty(), "two in the river and one before each great tower %s" % str(wrong))
 	for s in planned.values():
 		if "#" in str(CityForm.of(s).own):
-			ok(CityForm.generate(s).giants.size() == 3, "%s: one behind each district" % s.name)
+			ok(CityForm.generate(s).giants.size() == CityForm.areas(CityForm.of(s)).size(), "%s: one behind each district" % s.name)
 
 func _count(room) -> Dictionary:
 	var n := {}
@@ -225,8 +225,8 @@ func test_advert_station():
 	var room = _dock(ex.SCENE, {"wi": wi, "label": "X", "region": ex.FStyle.station_key(g, si)})
 	var n := _count(room)
 	ok(int(n.get("tv", 0)) + int(n.get("news", 0)) >= 1 and int(n.get("art", 0)) in range(2, 14), "a station has news and a few adverts %s" % str(n))
-	var o: Dictionary = g.mothers.dock_opts("ship:vharr")
-	o["wi"] = int(g.mothers.by_id("ship:vharr").wi)
+	var o: Dictionary = g.mothers.dock_opts("ship:concord")
+	o["wi"] = int(g.mothers.by_id("ship:concord").wi)
 	g.S.current = o.wi
 	room = _dock(ex.MOTHER, o)
 	var sold := 0
@@ -237,6 +237,10 @@ func test_advert_station():
 			if ["ship", "food", "gun", "shop"].has(str(pr[0]).get_slice("#", 2).get_slice("_", 0)) if Adverts.frame_of(pr[0]) == "art" else (Adverts.slots[pr[0]].list as Array).any(func(s): return s.t in ["ship", "food", "gun", "shop"]):
 				sold += 1
 	ok(not _count(room).is_empty() and sold == 0, "nobody sells anything on a fleet's walls %s" % str(_count(room)))
+	o = g.mothers.dock_opts("ship:vharr")
+	o["wi"] = int(g.mothers.by_id("ship:vharr").wi)
+	g.S.current = o.wi
+	ok(_count(_dock(ex.MOTHER, o)).is_empty(), "the Swarm hangs nothing on its walls")
 	# graffiti: other pieces next door and on the station, and Gallows Rock has some
 	var mixes: Array = []
 	for q in [["kepler", true], ["ember", true], ["kepler", false]]:
@@ -245,7 +249,7 @@ func test_advert_station():
 	ok(mixes.all(func(l): return l.size() >= 3) and not mixes[0].any(func(n): return mixes[1].has(n)) and mixes[0].filter(func(n): return mixes[2].has(n)).size() < 3, "each place has graffiti of its own %s" % str(mixes))
 	g.S.current = g.db.capital_planet(g.db.system_by_key("outlaw_port"))
 	room = _dock(ex.DEN, {"wi": g.S.current, "label": "X", "region": "den", "style": "den"})
-	ok(room.props.any(func(f): return f.any(func(pr): return str(pr[0]).contains("#course#"))), "somebody has been at Gallows Rock with a can")
+	ok(room.props.any(func(f): return f.any(func(pr): return str(pr[0]).contains("#skin#"))), "somebody has been at Gallows Rock with a can")
 	ex._unmount()
 	g.S.current = 0
 
@@ -260,27 +264,33 @@ func test_aftermath():
 	wins.clear()
 	var a: Dictionary = am.here(si)
 	ok(a.murals.is_empty() and a.posters.is_empty() and a.spoiled.is_empty() and a.dead.is_empty(), "a new pilot has changed nothing")
+	var hung := func(n: String) -> bool:      # a board for a city and for elsewhere
+		return [true, false].all(func(c): return Banners.look(n, c) != "" and ResourceLoader.exists("res://assets/voxel/vx_as_%s.png" % Banners.look(n, c)))
 	var gone: Array = []
 	for k in Aftermath.BOSSES:
-		if not Bosses.TABLE.has(k) or Banners.picture("mural_" + k) == null:
+		if not Bosses.TABLE.has(k) or not hung.call("mural_" + k):
 			gone.append(k)
 	for k in Aftermath.GIANTS:
-		if not g.giants.KINDS.has(k) or Banners.picture("mural_" + k) == null or not (Aftermath.GIANTS[k] as Array).all(func(f): return Legacy.STORY_TALK.has(f)):
+		if not g.giants.KINDS.has(k) or not hung.call("mural_" + k) or not (Aftermath.GIANTS[k] as Array).all(func(f): return Legacy.STORY_TALK.has(f)):
 			gone.append(k)
 	for y in Aftermath.YOU:
-		if not Legacy.STORY_TALK.has(y.flag) or Banners.picture("you_%s_back" % y.n) == null or Banners.picture("you_%s_front" % y.n) == null:
+		if not Legacy.STORY_TALK.has(y.flag) or not hung.call("you_" + str(y.n)):
 			gone.append(y.n)
 	for f in Aftermath.POSTERS:
-		if not Legacy.STORY_TALK.has(f) or Banners.picture(Aftermath.POSTERS[f]) == null:
+		if not Legacy.STORY_TALK.has(f) or not hung.call(Aftermath.POSTERS[f]):
 			gone.append(f)
 	for f in Aftermath.SPOILED:
 		for n in Aftermath.SPOILED[f]:
-			if not Legacy.STORY_TALK.has(f) or Banners.picture(n) == null or Banners.picture(Aftermath.SPOILED[f][n]) == null:
+			if not Legacy.STORY_TALK.has(f) or not hung.call(n) or not hung.call(Aftermath.SPOILED[f][n]):
 				gone.append(n)
 	for f in Aftermath.DEAD:
-		if not Legacy.STORY_TALK.has(f) or Banners.picture("mem_" + str(Aftermath.DEAD[f].who)) == null or not (Aftermath.DEAD[f].at as Array).all(func(k): return g.db.system_by_key(k) >= 0):
+		if not Legacy.STORY_TALK.has(f) or not hung.call("mem_" + str(Aftermath.DEAD[f].who)) or not (Aftermath.DEAD[f].at as Array).all(func(k): return g.db.system_by_key(k) >= 0):
 			gone.append(f)
-	ok(gone.is_empty(), "every deed on the walls is a real one, and is painted %s" % str(gone))
+	ok(gone.is_empty(), "every deed on the walls is a real one, and has its board %s" % str(gone))
+	var im := Image.create(300, 600, false, Image.FORMAT_RGBA8)
+	im.fill(Color.WHITE)
+	var small := Aftermath.blocks(im, Aftermath.YOU[0])
+	ok(small.get_height() == Aftermath.CELLS.y and absi(small.get_width() - 4 - Aftermath.CELLS.y / 2) <= 1 and small.get_pixel(0, 9).a == 0.0, "you are as many blocks high as the mural has room for (%s)" % str(small.get_size()))
 	for f in ["song_home", "roake_dead"]:
 		flags[f] = true
 	wins["ivy"] = 1

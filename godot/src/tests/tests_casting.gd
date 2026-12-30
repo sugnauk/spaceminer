@@ -10,6 +10,7 @@ const Wreckers := preload("res://src/onfoot/foe_wreckers.gd")
 const Company := preload("res://src/onfoot/foe_company.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
+const Quiet := preload("res://src/planets/quiet_life.gd")
 const Giants := preload("res://src/planets/giants/giants.gd")
 const Derelict := preload("res://src/stations/derelict.gd")
 const Loot := preload("res://src/onfoot/crate_loot.gd")
@@ -93,9 +94,19 @@ func test_animals():
 					wild[hu[0]] = true
 				for e in Biomes.of(s).herds:
 					wild[str(e[0]).trim_suffix("_v2")] = true
-	all_in(Hunting.GAME.keys(), wild, "every animal")
+				for e in Quiet.LAND.get(Biomes.key_of(s), []):
+					wild[str(e[0])] = true
+				if int(Biomes.of(s).birds) >= 0:
+					wild["bird"] = true
+				if load("res://src/planets/homes.gd").FOXES.has(Biomes.key_of(s)):
+					wild["fox"] = true
+	# not in the country: these live among people, in towns and cities
+	var town := ["raccoon", "rat", "cat", "dog", "terrier", "ox", "hen", "goat", "pig", "piglet"]
+	all_in(Hunting.GAME.keys().filter(func(k): return not k in town), wild, "every wild animal")
 	all_in(Biomes.LANDS.keys(), lands, "every kind of country")
 	var big := {}
+	for k in g.haunts.HOMES:                          # one with a home is met there, once its system is charted
+		g.progress.open_system(g.db.system_of(g.haunts.planet(k)))
 	for k in Giants.KINDS:
 		for si in range(g.db.systems.size()):
 			if not g.giants.make(k, si).is_empty():
@@ -122,7 +133,7 @@ func test_goods():
 					ca.kit(m)
 					if m.has("kit"):
 						got[str(m.kit.k)] = true
-	all_in(ca.Boosts.ITEMS.keys().filter(func(k): return str(ca.Boosts.ITEMS[k].kind) != "gift").map(func(k): return "boost:" + str(k)), got, "every stim and throwable")
+	all_in(ca.Boosts.ITEMS.keys().filter(func(k): return not str(ca.Boosts.ITEMS[k].kind) in ["gift", "drug"]).map(func(k): return "boost:" + str(k)), got, "every stim and throwable")
 	all_in(Personal.FOODS.keys().map(func(k): return "food:" + str(k)), got, "every dish")
 	all_in(g.merchant.ORDER.map(func(k): return str(g.merchant.goods_name(k)).to_lower()), got, "every trade good")
 
@@ -133,7 +144,8 @@ func test_gear():
 	var guns := {}
 	for k in g.bosses.TABLE:
 		sets[str(g.bosses.TABLE[k].set)] = true
-		guns[str(g.bosses.TABLE[k].gun)] = true
+		if str(g.bosses.TABLE[k].gun) != "":
+			guns[str(g.bosses.TABLE[k].gun)] = true
 	for si in range(g.db.systems.size()):
 		sets[ca.Bosses.local_set(ca.region(si))] = true
 		for k in ca.house_guns(si):
@@ -152,6 +164,8 @@ func test_gear():
 	for b in g.crafting.bps():
 		if str(b.get("item", "")).begins_with("suit:") and b.get("loot", {}).keys().any(func(x): return parts.has(x)):
 			sets[str(b.item).get_slice(":", 2)] = true
+	# The Strategos waits for its boss, who is still being built: its row in bosses.gd
+	# TABLE makes this line do nothing, and then the line can go.
 	all_in(ca.Suits.SET_ORDER, sets, "every suit of armour")
 	all_in(ca.Guns.WEAPONS.keys(), guns, "every gun")
 	var mods := {}                    # on better guns you find on site (derelict.gd)

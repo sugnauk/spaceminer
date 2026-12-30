@@ -56,6 +56,12 @@ func farm():
 	for d in [27, 43, 57.5]:
 		way([Vector2(d, 28), Vector2(d, 31.5)], 3)
 	way([Vector2(79.5, 10), Vector2(79.5, 17)], 3)
+	# a second way into each: round behind whoever holds the first
+	way([Vector2(22.5, 15), Vector2(27.5, 15)], 3)
+	way([Vector2(37.5, 14), Vector2(42.5, 14)], 3)
+	way([Vector2(51.5, 15), Vector2(56.5, 15)], 3)
+	way([Vector2(33.5, 34.5), Vector2(38.5, 34.5)], 3)
+	way([Vector2(47.5, 35), Vector2(52.5, 35)], 3)
 	for q in [[17.5, 6, 23], [32, 10, 23], [46.5, 4, 23], [60, 11, 23], [42.5, 30, 46]]:
 		for yy in range(int(q[1]), int(q[2])):
 			for xx in [int(q[0]), int(q[0]) + 1]: fl[Vector2i(xx, yy)] = "vx_rn_walk"
@@ -133,6 +139,10 @@ func yard():
 	var crew := room(52, 40, 14, 8, "mess", "vx_int_floor_shop", 1)
 	way([Vector2(39.5, 38), Vector2(39.5, 40.5)], 3); way([Vector2(59, 38), Vector2(59, 40.5)], 3)
 	var office := room(68, 2, 15, 8, "office", "vx_int_floor_plaza", 2)
+	# a second way into each: round behind whoever holds the first
+	way([Vector2(7.5, 26), Vector2(9.5, 26)], 3)
+	way([Vector2(45.5, 45), Vector2(52.5, 45)], 3)
+	way([Vector2(75, 9.5), Vector2(75, 13.5)], 3)
 	# slip floor markings
 	for x in range(20, 78):
 		for y in [16, 30]: fl[Vector2i(x, y)] = "vx_int_floor_hazard"
@@ -144,7 +154,7 @@ func yard():
 	p("xs_concord_gantry_xl", 33.4, 23.2, 0, 1.45, 30.0, 90.0); p("xs_concord_gantry_xl", 58.4, 23.2, 0, 1.45, 30.0, 90.0)
 	light(39, 28, L.HAZARD, 1.0, 5.0); light(50, 23, L.WHITE, 1.0, 6.0); light(66, 29, L.HAZARD, 0.9, 5.0); light(28, 18, L.WHITE, 0.8, 5.0); light(58, 17, L.WHITE, 0.8, 5.0)
 	# tools round the slip
-	p("sm_scaffold", 42, 17.6); p("sm_scaffold", 50, 17.6); p("dw_engine", 27, 23.4, 90); p("dw_rib", 62, 23.4); p("dw_rib", 64.4, 23.4); p("dw_rib", 66.8, 23.4)
+	p("sm_scaffold_l", 41, 17.6); p("sm_scaffold_r", 43, 17.6); p("sm_scaffold_l", 49, 17.6); p("sm_scaffold_r", 51, 17.6); p("dw_engine", 27, 23.4, 90); p("dw_rib", 62, 23.4); p("dw_rib", 64.4, 23.4); p("dw_rib", 66.8, 23.4)
 	p("fs_welder" , 53, 18.4); p("bd_rack", 23, 14.6); p("bd_tanks", 33.6, 15); p("bd_tanks", 72, 32)
 	p("dw_hull_0", 44, 31.8); p("dw_hull_1", 47, 32); p("dw_hull_2", 50.2, 31.6); p("int_ship_engine", 40, 31.6, 0, 1.4)
 	p("int_loader_bot", 56.6, 31.6); p("sm_hoist", 36, 31.4); p("dw_sled", 62.4, 15); p("int_crate_2x2", 65.6, 14.6); p("int_crate_2x2", 67.2, 14.6)
@@ -193,6 +203,10 @@ func homes():
 	var f6 := room(66, 24, 13, 9, "hab", "vx_rf_carpet", 0)
 	var plant := room(76, 2, 11, 9, "engine", "vx_int_bay_floor", 2)
 	way([Vector2(53, 27), Vector2(53, 32)], 3); way([Vector2(58, 16), Vector2(61, 21)], 3); way([Vector2(69, 18), Vector2(72, 25)], 3); way([Vector2(79, 14), Vector2(81, 10)], 3)
+	# a second way into each: round behind whoever holds the first
+	way([Vector2(35, 37), Vector2(35, 41), Vector2(31.5, 41)], 3)
+	way([Vector2(58.5, 32.5), Vector2(62, 32.5), Vector2(62, 29.5), Vector2(66.5, 29.5)], 3)
+	way([Vector2(61.5, 9.5), Vector2(70, 9.5), Vector2(70, 6.5), Vector2(76.5, 6.5)], 3)
 	# flat 1: a family. two beds, toys
 	p("decor_bed", 4, 27.4); p("decor_bed", 6, 27.4); p("decor_table_round", 9.4, 28); p("sf_fort_2", 4.4, 31.4); p("decor_rug", 8, 31); p("sf_knit_3", 10, 31.6); p("decor_shelf", 10, 26)
 	# flat 2: books, a piano
@@ -237,8 +251,8 @@ func tram():
 	for k in range(76):
 		p("sm_rail", 2.0 + k * 1.1, 17.9, 0, 1, 0, -90)
 	# trams: one at the stop, one off its rail through the platform edge, one split
-	p("sm_tram", 20, 17.6); p("sm_tram", 30.4, 17.6)
-	p("sm_tram_white", 54, 20.2, 22); p("sm_tram_white", 72, 17.6)
+	p("sm_tram_l", 17.59, 17.60); p("sm_tram_r", 22.41, 17.60); p("sm_tram_l", 27.99, 17.60); p("sm_tram_r", 32.81, 17.60)
+	p("sm_tram_l_white", 51.77, 19.30, 22); p("sm_tram_r_white", 56.23, 21.10, 22); p("sm_tram_l_white", 69.59, 17.60); p("sm_tram_r_white", 74.41, 17.60)
 	# the ticket hall: a half round under the lower platform
 	oval(43, 27, 14.5, 14.0, "lobby", "vx_rf_marble", 27)
 	p("ld_booth", 36, 32); p("ld_booth", 50, 32); p("int_kiosk_brand", 43, 33.4); p("ld_board", 43, 29.4, 0, 1.3)
@@ -259,6 +273,10 @@ func tram():
 	# above: the works shed with a car over the pit, and the signal box
 	var sg := room(58, 1, 15, 5, "office", "vx_int_floor_walk", 0)
 	way([Vector2(70, 5), Vector2(70, 8.5)], 3)
+	# a second way into each: round behind whoever holds the first
+	way([Vector2(61, 5), Vector2(61, 8.5)], 3)
+	way([Vector2(22.5, 34), Vector2(30, 34)], 3)
+	way([Vector2(56, 34), Vector2(63.5, 34)], 3)
 	p("rn_console", 63, 2.4, 0, 0.9); p("ph_screens", 68, 1.6); p("sc_atl_seat", 63, 4.4); p("int_terminal", 71.4, 2.2)
 	light(64, 3.5, L.CYAN, 0.8, 4.0)
 	# pillars, benches, people's things along both platforms
@@ -269,7 +287,7 @@ func tram():
 	p("int_vending", 32.4, 9.2); p("int_vending", 33.7, 9.2); p("int_vending", 58, 9.2); p("int_planter_big", 45, 11); p("fs_trolley", 73, 12); p("sg_grav_grill", 16, 28.6 , 0, 1.0, 30, 20); p("sg_lost_property", 70.5, 28.6, 0, 1.0, 30, 20)
 	p("int_clut_junk", 59, 22.6); p("dw_heap_0", 53, 23.4)
 	p("int_locker", 40, 46.2); p("int_locker", 41.4, 46.2); p("int_crate_2x2", 47, 49)
-	out = [["vx_sm_tram", 92.4, 17, 0.7]]
+	out = [["vx_sm_tram_l", 90.56, 15.45, 0.7], ["vx_sm_tram_r", 94.24, 18.55, 0.7]]
 	open = [Rect2(-3, 13, 6, 10), Rect2(85, 13, 8, 10)]
 	_place(88, 53, dk, rooms.size() - 1)
 	easy = [Rect2i(24, 0, 64, 53), 6, Vector2(26, 18)]
@@ -287,6 +305,8 @@ func scope():
 		disc(q.x, q.y, 2.2, "", hall)
 	for a in [35, 145]:
 		way([c + Vector2.from_angle(deg_to_rad(a)) * 10.0, c + Vector2.from_angle(deg_to_rad(a)) * 16.0], 3)
+	# a second way into each: round behind whoever holds the first
+	way([Vector2(48, 27), Vector2(48, 33)], 3)
 	# rooms on the tips of the crescent
 	var tipw := disc(29, 12.5, 5.6, "mess", "vx_rf_carpet")
 	var tipe := disc(67, 12.5, 5.6, "store", "vx_int_floor_shop")
@@ -342,6 +362,10 @@ func core():
 	way([Vector2(44, 10.5), Vector2(44, 17.5)], 3); way([Vector2(44, 34.5), Vector2(44, 39.5)], 4); way([Vector2(44, 45.5), Vector2(44, 50.5)], 3)
 	way([Vector2(21.5, 23), Vector2(32.5, 23)], 4); way([Vector2(55.5, 25), Vector2(62.5, 25)], 4)
 	way([Vector2(70, 30.5), Vector2(70, 38.5)], 3)
+	# a second way into each: round behind whoever holds the first
+	way([Vector2(13, 14.5), Vector2(13, 7), Vector2(35.5, 7)], 3)
+	way([Vector2(70, 18.5), Vector2(70, 7), Vector2(52.5, 7)], 3)
+	way([Vector2(51.5, 43), Vector2(62.5, 43)], 3)
 	# the cooling run round the outside, open to space at its corner
 	way([Vector2(13, 29.5), Vector2(13, 42.5), Vector2(36.5, 42.5)], 3, "vx_rn_walk")
 	breaches = [Vector2(13, 41.5)]

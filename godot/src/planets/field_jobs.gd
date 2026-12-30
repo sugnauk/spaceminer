@@ -13,6 +13,7 @@ extends "res://src/planets/street_jobs.gd"
 ##                               two of its three posts, take its commander
 ##   "fallen"   crashed_ship.gd  a capital ship in two halves, and two crews
 ##                               who were there first
+##   "icebreak" prison_run.gd    not a contract: the last of the way out of prison
 ##
 ## The ground is laid out by field_gen.gd: ground_for() swaps the wild site's
 ## kind while the contract is on, so no site a save knows ever changes.
@@ -32,8 +33,9 @@ extends "res://src/planets/street_jobs.gd"
 
 const Gen := preload("res://src/planets/surface_gen.gd")
 const FIELD := {"settle": "res://src/planets/settlement.gd", "convoy": "res://src/planets/convoy.gd", "ride": "res://src/planets/convoy.gd",
-	"assault": "res://src/planets/base_assault.gd", "fallen": "res://src/planets/crashed_ship.gd"}
-const GROUND := {"settle": "settlement", "convoy": "gorge", "ride": "gorge", "assault": "fortress", "fallen": "fallen"}
+	"assault": "res://src/planets/base_assault.gd", "fallen": "res://src/planets/crashed_ship.gd",
+	"icebreak": "res://src/planets/prison_run.gd"}
+const GROUND := {"settle": "settlement", "convoy": "gorge", "ride": "gorge", "assault": "fortress", "fallen": "fallen", "icebreak": "camp"}
 const LENDS := ["assault", "fallen"]
 const REACH_MAX := 330.0         # they don't notice a turret further off than this
 const PICK_T := 0.35             # s between looks round for something to shoot

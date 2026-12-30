@@ -1,10 +1,10 @@
 {
  "name": "vx_int_shopfront_low",
  "voxel": 1.5,
- "w": 114,
- "h": 14,
+ "w": 226,
+ "h": 26,
  "pad": 1,
- "depth": 14,
+ "depth": 29,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -38,5 +38,6 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5
 }

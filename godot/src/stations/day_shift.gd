@@ -23,6 +23,7 @@ const Routines := preload("res://src/stations/routines.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Neighbours := preload("res://src/stations/neighbours.gd")
+const Roster := preload("res://src/stations/roster.gd")
 const SITES := 2                # places where dock hands work
 const GANG := 3                 # hands on a shift at each
 const CRATES := 9               # they move from one pallet to the other, and back
@@ -36,6 +37,7 @@ const LOCALS := 0.4             # this many more people than the deck has anyway
 const CLEANERS := 4             # where the station is one deck; half as many in each area of a tube
 const PAIRS := 2                # of guards, likewise
 const PATCH := 110.0            # how far a cleaner goes for the next stretch
+const STRETCH := 420.0          # and how far from the middle of their own part of the deck
 const ROUND := 1300.0           # and guards for the next corner
 const FOOD := ["bar", "grill", "noodles", "cafe", "food2"]
 const CELL := 6.0               # the grid a keeper finds the way round the counter on
@@ -200,6 +202,7 @@ func _beds():
 ## Everyone where the hour has them, at once (after the clock jumped).
 func settle():
 	var h: float = hour()
+	_brooms(true)
 	_beds()
 	for n in _town():
 		if str(n.state) == "gone" and not n.has("rt") and not sleeps(n):
@@ -250,7 +253,7 @@ func _locals():
 			n.home = Vector2.INF
 
 func _staff():
-	var many: int = room.AREAS.size() if room.has_method("area_of") else 1
+	var many: int = room.areas.size() if room.has_method("area_of") else 1
 	for a in range(many):
 		for i in range(CLEANERS if many == 1 else CLEANERS / 2):
 			_worker("clean", 0, a, i)
@@ -275,9 +278,17 @@ func _worker(kind: String, fl: int, area: int, i: int) -> Dictionary:
 	n.bot = ""
 	n.folk = _outfit(kind, _wi() * 77 + fl * 1009 + area * 211 + i * 13)
 	n.speed = 24.0 if kind == "clean" else 34.0
+	var dice: RandomNumberGenerator = crowd.rng
+	if kind == "clean":                 # the same stretch every visit
+		n["stretch"] = "w%d:%d:%d:%d" % [_wi(), fl, area, i]
+		n["turn"] = Roster.shift(hour())
+		n.folk = Roster.cleaner(str(n.stretch), int(n.turn))
+		crowd.rng = RandomNumberGenerator.new()
+		crowd.rng.seed = hash(n.stretch)
 	n.p = crowd._anywhere(fl)
+	crowd.rng = dice
 	n.bot_p = n.p
-	n["duty"] = {"kind": kind, "mid": n.p, "left": 5}
+	n["duty"] = {"kind": kind, "mid": n.p, "own": n.p, "left": 5}
 	n.t = crowd.or_rng.randf_range(0.0, 3.0)
 	crowd.npcs.append(n)
 	crowd.floors[fl].append(n)
@@ -298,7 +309,7 @@ func beat(n: Dictionary):
 		d.left = int(d.left) - 1
 		if int(d.left) <= 0:
 			d.left = 4 + crowd.or_rng.randi() % 5
-			d.mid = _corner(f, d.mid, ROUND * 0.5)
+			d.mid = _corner(f, d.own, STRETCH)
 		for _i in range(6):
 			var p: Vector2 = d.mid + Vector2(crowd.or_rng.randf_range(-PATCH, PATCH), crowd.or_rng.randf_range(-PATCH, PATCH) * 0.5)
 			if not room.blocked(p, 9.0) and crowd._go(n, p):
@@ -320,6 +331,24 @@ func _corner(f: int, from: Vector2, far: float) -> Vector2:
 ## How long they stand where they got to.
 func rest(n: Dictionary) -> float:
 	return crowd.or_rng.randf_range(1.5, 5.0) if str(n.duty.kind) == "clean" else crowd.or_rng.randf_range(4.0, 9.0)
+
+## The day's cleaners and the night's change over where you don't see it.
+func _brooms(now: bool):
+	var nr := Roster.shift(hour())
+	for n in staff:
+		if n.has("stretch") and int(n.turn) != nr and room.get("roster") != null and (now or _unseen(n.p)):
+			room.roster.hand_over(n, nr)
+
+## Stops sweeping to say hello.
+func pause(n: Dictionary, you: Vector2):
+	n.path = []
+	n.v = Vector2.ZERO
+	n.moving = false
+	n.state = "idle"
+	n.t = 3.2
+	n.gaze = 4.0
+	n.home = n.p
+	n["look_a"] = (you - (n.p as Vector2)).angle()
 
 func _torch(n: Dictionary) -> bool:
 	return str(n.folk.job) == "officer" and Routines.night(hour()) > 0.4
@@ -438,14 +467,12 @@ func step(dt: float):
 	dusk.size = room.get_viewport_rect().size
 	for n in faces + hands:
 		_greet(n, dt)
-	for s in shops:
-		for n in s.staff:
-			_greet(n, dt)
 	tick -= dt
 	if tick > 0.0:
 		return
 	tick = 0.25
 	var h: float = hour()
+	_brooms(false)
 	for n in hands:
 		_want(n, Routines.gang(int(n.rt.gang), h))
 	for s in shops:
@@ -587,6 +614,7 @@ func _on_duty(n: Dictionary):
 	n.rt.due = INF
 	s.on = int(n.rt.nr)
 	k["folk"] = n.folk
+	k["post_id"] = n.rt.id
 	if str(n.style) == "oruun":
 		k["oruun"] = n.look
 	else:
@@ -799,8 +827,7 @@ func _greet(n: Dictionary, dt: float):
 		return
 	var p: Vector2 = n.p
 	if str(n.state) == "gone":
-		if not n.has("rt") or str(n.rt.kind) != "keeper" or str(n.rt.at) != "work" or not n.rt.shop.k.get("inside", false):
-			return
+		return
 	elif not n.vis or p.distance_to(room.player.p) > GREET:
 		return
 	seen[id] = true
@@ -810,6 +837,8 @@ func _greet(n: Dictionary, dt: float):
 ## The arms of somebody of ours, or "-" for whatever the crowd would do.
 func arms(n: Dictionary, mv: bool) -> String:
 	if n.has("duty"):
+		if str(n.duty.kind) == "clean" and n.has("hail"):
+			return "wave%d" % (int(float(n.hail) * 5.0) % 2)
 		if str(n.duty.kind) == "clean":
 			return Folk.doing(n.folk, "sweep", room.t)
 		return ("torch" if _torch(n) else "") if mv or n.folk.has("gun") else "-"
@@ -825,6 +854,10 @@ func arms(n: Dictionary, mv: bool) -> String:
 	return "" if mv and n.has("rt") else "-"
 
 # -------------------------------------------------------------------- drawing
+
+## Where the shops that are shut stand, for asking about many lamps.
+func dark_shops() -> Array:
+	return shops.filter(func(s): return bool(s.shut)).map(func(s): return room.shop_rect(int(s.z)))
 
 ## Is a lamp in a shop that is shut?
 func unlit(p: Vector2) -> bool:

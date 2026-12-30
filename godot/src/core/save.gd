@@ -611,11 +611,199 @@ func migrate(s: Dictionary) -> Dictionary:
 	s.version = VERSION
 	return s
 
+## The company freighter routes were cut: an older save gets back what its
+## freighters and the Mercenary charter cost, once (S.route_refund is the
+## note game.gd shows).
+const FREIGHTER_PRICE := [2500.0, 1.18]     # g.price() of the nth freighter
+const FREIGHTER_MATS := {32: 10, 34: 6}
+const CHARTER := {"bought": 8000.0, "reversed": 2600.0}
+
+func refund_routes(s: Dictionary):
+	var cr := 0.0
+	var parts: Array = []
+	var t = s.get("trade")
+	if t is Dictionary:
+		var n := int(t.get("bought", 0))
+		for i in range(n):
+			cr += g.price(FREIGHTER_PRICE[0], FREIGHTER_PRICE[1], i)
+		for k in FREIGHTER_MATS:
+			s.stock[k] = int(s.stock[k]) + int(FREIGHTER_MATS[k]) * n
+		if n > 0:
+			parts.append("your %d freighter%s" % [n, "" if n == 1 else "s"])
+		s.erase("trade")
+	var ft = s.get("ftech")
+	if ft is Dictionary and ft.get("owned", {}).has("rust_mercs"):
+		var how := str(ft.get("src", {}).get("rust_mercs", ""))
+		cr += float(CHARTER.get(how, 0.0))
+		if how == "reversed":
+			var fg: Dictionary = s.get("fgoods", {})
+			fg["rust"] = int(fg.get("rust", 0)) + 8
+			s.fgoods = fg
+		if CHARTER.has(how):
+			parts.append("the Mercenary charter")
+	if ft is Dictionary:
+		for k in ["owned", "active", "frag", "src"]:
+			if ft.get(k) is Dictionary:
+				ft[k].erase("rust_mercs")
+	# a convoy of yours still on its way goes with its route
+	var mc = s.get("merc")
+	if mc is Dictionary and mc.get("jobs") is Array:
+		var gone := {}
+		for j in mc.jobs.duplicate():
+			if j.has("route"):
+				gone[int(j.id)] = true
+				mc.jobs.erase(j)
+		for w in s.get("worlds", []):
+			if w.has("warships"):
+				w.warships = w.warships.filter(func(f): return not gone.has(int(f.get("job", -1))))
+	if parts.is_empty():
+		return
+	s.credits = float(s.get("credits", 0.0)) + cr
+	s.route_cr = cr
+	s.route_refund = "Company freighter routes are gone. You were refunded for %s: ₢%s%s." % [" and ".join(parts), g.fmt(cr), " and the materials" if cr > 0.0 else ""]
+
+## The company navy that shipyards built, power stations, assay laboratories and
+## the Fleet power routing upgrade are gone: what they cost comes back, and what
+## was on its way too. Your own ships guard your stations now (careers/guards.gd).
+const OLD_WORKS := {"power": 1500.0, "lab": 2000.0}
+const OLD_ROUTING := [500.0, 1.7]
+
+func refund_company(s: Dictionary):
+	var cr := 0.0
+	var ships := 0
+	var works := 0
+	var back := func(k: String) -> float:
+		var c: Dictionary = g.combat.cls(k)
+		for r in c.mats:
+			s.stock[int(r)] = int(s.stock[int(r)]) + int(c.mats[r])
+		return float(c.cost)
+	for w in s.get("worlds", []):
+		w.erase("war_order")
+		for b in (w.get("structures", []) as Array).duplicate():
+			if OLD_WORKS.has(str(b.key)):
+				cr += float(OLD_WORKS[str(b.key)])
+				works += 1
+				w.structures.erase(b)
+		for x in (w.get("warships", []) as Array).duplicate():
+			if not _old_navy(x):
+				continue
+			w.warships.erase(x)
+			if not x.has("from"):            # a carrier's fighters came with it
+				cr += back.call(str(x.cls))
+				ships += 1
+		for x in (w.get("wrecks", []) as Array).duplicate():
+			if str(x.get("fac", "")) == "you":
+				cr += float(g.combat.cls(str(x.cls)).cost) * 0.5
+				w.wrecks.erase(x)
+	var n = s.get("navy")
+	if n is Dictionary:
+		for q in n.get("queue", []):
+			if str(q.cls) == "pdturret":      # batteries are still built (careers/guards.gd)
+				if not s.get("guards") is Dictionary:
+					s.guards = g.guards.store_default()
+				s.guards.building.append({"wi": int(q.wi), "t": g.guards.BUILD_T * (1.0 - float(q.get("prog", 0.0)))})
+				continue
+			cr += back.call(str(q.cls))
+			ships += 1
+		for k in ["queue", "fleets"]:
+			n.erase(k)
+	var up: Dictionary = s.get("upgrades", {})
+	for l in range(int(up.get("fleetPower", 0))):
+		cr += g.price(OLD_ROUTING[0], OLD_ROUTING[1], l)
+		works += 1
+	up.erase("fleetPower")
+	var gl = s.get("corp")
+	if gl is Dictionary and str(gl.get("goal", "")).begins_with("ship:"):
+		gl.goal = ""
+	if cr <= 0.0:
+		return
+	s.credits = float(s.get("credits", 0.0)) + cr
+	var parts: Array = []
+	if ships > 0:
+		parts.append("Shipyard warships are gone: your own ships, flown by your crew, guard your stations now (Wristlink, Fleet)")
+	if works > 0:
+		parts.append("stations no longer need power" if ships > 0 else "Stations no longer need power")
+	s.company_cr = cr
+	s.company_refund = "%s. You were refunded ₢%s%s." % [", and ".join(parts) if not parts.is_empty() else "Lost warships are paid out", g.fmt(cr), " and the materials" if ships > 0 else ""]
+
+## Foreign technology that was bought, rebuilt or reverse-engineered and then
+## integrated is gone. Six of them are ship parts now (factions/ftech.gd): an owner
+## has the finished part. The other five pay back what they cost: [bought, reverse-
+## engineered, goods, whose]. Salvage towards one turns into that faction's goods.
+const OLD_TECH := {"vharr_spawn": [0.0, 3000.0, 8, "vharr"], "vharr_swarm": [0.0, 3500.0, 8, "vharr"], "rust_scrap": [7500.0, 2400.0, 8, "rust"],
+	"concord_harmonic": [22000.0, 6500.0, 12, "concord"], "concord_relic": [30000.0, 8000.0, 14, "concord"]}
+
+func refund_tech(s: Dictionary):
+	var ft = s.get("ftech")
+	var old: Dictionary = {"owned": {}, "src": {}, "frag": {}}
+	var found := false
+	if ft is Dictionary and ft.has("owned"):
+		found = true
+		old.merge(ft, true)
+		s.ftech = {"parts": {}, "fit": {}}
+	var n = s.get("navy")
+	if n is Dictionary and n.has("tech"):      # older still: the navy kept what it salvaged
+		if not found and not (ft is Dictionary):
+			found = true
+			old.owned = n.tech
+			old.frag = n.get("frag", {})
+			s.ftech = {"parts": {}, "fit": {}}
+		n.erase("tech")
+		n.erase("frag")
+	if not found:
+		return
+	var fg: Dictionary = {"vharr": 0, "rust": 0, "concord": 0}
+	fg.merge(s.get("fgoods", {}), true)
+	var cr := 0.0
+	var parts: Array = []
+	var cuts := 0
+	for k in old.owned:
+		if not old.owned[k]:
+			continue
+		if g.ftech.by_key.has(k):
+			s.ftech.parts[k] = 1
+			parts.append(str(g.ftech.def(k).name))
+		elif OLD_TECH.has(k):
+			var o: Array = OLD_TECH[k]
+			var how := str(old.src.get(k, "salvaged"))
+			cr += float(o[0]) if how == "bought" else (0.0 if how == "salvaged" else float(o[1]))
+			if how != "bought":
+				fg[o[3]] = int(fg[o[3]]) + int(o[2])
+			cuts += 1
+	for k in old.frag:
+		var fac := str(k).get_slice("_", 0)
+		if fg.has(fac):
+			fg[fac] = int(fg[fac]) + int(old.frag[k])
+	s.fgoods = fg
+	if parts.is_empty() and cuts == 0:
+		return
+	s.credits = float(s.get("credits", 0.0)) + cr
+	s.company_cr = float(s.get("company_cr", 0.0)) + cr
+	var tx := "Foreign technology is now ship parts."
+	if not parts.is_empty():
+		tx += " Yours are ready to fit at any crafting bench: %s." % ", ".join(parts)
+	if cuts > 0:
+		tx += " %d that %s gone %s refunded%s." % [cuts, "is" if cuts == 1 else "are", "was" if cuts == 1 else "were", ": ₢" + g.fmt(cr) if cr > 0.0 else " in their goods"]
+	s.tech_refund = tx
+
+## Built at a shipyard: not a battery, a wingman, a ship from your bay, hired help or a
+## hauler. A carrier's fighters carry its id in `from`.
+func _old_navy(x: Dictionary) -> bool:
+	if str(x.get("fac", "")) != "you" or str(x.get("cls", "")) == "pdturret" or (x.has("from") and x.from is String):
+		return false
+	for k in ["guard", "wing", "bay_wing", "ally_job", "captain", "hauler", "flagship", "scripted"]:
+		if x.has(k):
+			return false
+	return true
+
 ## Repair the ship-related fields of any save (run on every load, so it also
 ## covers saves edited by hand or written by a newer build): hull indices in
 ## range and owned, refits keyed by owned hulls with known paints and mods,
 ## insurance a list of owned hulls, and the v0.24 stores the right shape.
 func sanitize(s: Dictionary):
+	refund_routes(s)
+	refund_company(s)
+	refund_tech(s)
 	var n: int = g.db.data.HULLS.size()
 	var owned: Array = []
 	var st: int = g.db.starter
@@ -673,7 +861,7 @@ func sanitize(s: Dictionary):
 		s.erase("flag_hp")
 	# v0.24 stores: right types inside (stores.migrate fills missing keys)
 	var shapes := {"hold": {"hidden": {}}, "gear": {"rack": [], "fridge": {}, "pouch": {}},
-		"roles": {"squad": [], "offers": {}, "rescues": []}, "pilot": {"sub": {}}}
+		"roles": {"offers": {}, "rescues": []}, "pilot": {"sub": {}}}
 	for sk in shapes:
 		var sec = s.get(sk)
 		if not sec is Dictionary:
@@ -905,14 +1093,12 @@ func throughput(wi: int) -> float:
 	for b in w.structures:
 		if g.db.struct_by_key[b.key].has("dropoff"):
 			dist = minf(dist, float(g.db.planets[wi].radius) * 0.3)
-	g.fleet.c_pr[wi] = g.industry.power_ratio(wi)
 	var dm: float = g.fleet.damage_mult(wi)
-	var sp_mult: float = 0.5 + 0.5 * g.fleet.c_power(wi)
 	for u in w.units:
 		var sp: Dictionary = g.db.unit(int(u.kind))
 		mine += float(sp.dmg) * dm / hp_per_ore
 		if int(sp.cap) > 0:
-			haul += float(g.fleet.capacity(u)) * float(sp.spd) * sp_mult / (2.0 * dist + 200.0)
+			haul += float(g.fleet.capacity(u)) * float(sp.spd) / (2.0 * dist + 200.0)
 		if sp.role == "refiner":
 			haul += 1000.0
 	return minf(mine, haul)

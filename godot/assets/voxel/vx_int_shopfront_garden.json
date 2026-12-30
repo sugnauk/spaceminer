@@ -1,10 +1,10 @@
 {
  "name": "vx_int_shopfront_garden",
  "voxel": 1.5,
- "w": 114,
- "h": 14,
+ "w": 226,
+ "h": 13,
  "pad": 1,
- "depth": 46,
+ "depth": 12,
  "volume_atlas": true,
  "anchors": {
   "lights": [
@@ -22,5 +22,34 @@
    ]
   ]
  },
- "parts": {}
+ "parts": {},
+ "fine": 0.5,
+ "cuts": [
+  [
+   "vx_int_shopfront_garden",
+   0.0,
+   -0.375,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_int_shopfront_garden_c1",
+   0.0,
+   1.5,
+   6.75,
+   0.0005
+  ],
+  [
+   "vx_int_shopfront_garden_c2",
+   0.0,
+   0.375,
+   40.5,
+   0.001
+  ]
+ ],
+ "whole": [
+  226,
+  26,
+  92
+ ]
 }

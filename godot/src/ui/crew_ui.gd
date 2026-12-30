@@ -25,6 +25,9 @@ static func talk_to(g, room, d: Dictionary):
 	if d.has("captain"):
 		room.open_modal(load("res://src/ui/captain_ui.gd").Talk.new(g, room, int(d.captain)))
 		return
+	if d.n.has("post") and room.get("roster") != null:
+		room.roster.chat(d.n)
+		return
 	var lock: String = g.crew.hire_lock(g.crew.key_of(room, d.n))
 	if lock != "":
 		g.notify("%s: %s" % [str(d.c.name), lock], Crew.BAD)
@@ -98,6 +101,17 @@ class Card extends Panels.Base:
 	func quote(text: String):
 		box.add_child(plate(accent(), [para("\"%s\"" % text, Color.WHITE)]))
 
+	## Somebody n of a room's crowd goes, for good.
+	static func walk_off(room, n: Dictionary):
+		n["state"] = "gone"
+		for l in [room.get("npcs")] + (room.crowd.floors if room.get("crowd") != null else []):
+			if l is Array:
+				l.erase(n)
+		if n.get("spot") is Dictionary and not (n.spot as Dictionary).is_empty():
+			n.spot.taken = null
+		Circle.leave(n)
+		room.near = null
+
 class Haggle extends Card:
 	var h := {}
 	var n = null
@@ -130,14 +144,7 @@ class Haggle extends Card:
 
 	## They go and fetch their bag.
 	func leaves():
-		n["state"] = "gone"
-		for l in [room.get("npcs")] + (room.crowd.floors if room.get("crowd") != null else []):
-			if l is Array:
-				l.erase(n)
-		if n.get("spot") is Dictionary and not (n.spot as Dictionary).is_empty():
-			n.spot.taken = null
-		Circle.leave(n)
-		room.near = null
+		walk_off(room, n)
 
 	func rebuild():
 		clear()
@@ -147,30 +154,30 @@ class Haggle extends Card:
 		who_box()
 		quote(str(h.said))
 		if str(h.end) == "deal":
-			box.add_child(para("%s joins your crew for %s CR. %s" % [str(c.name), g.fmt(float(h.price)), "They'll be at the table when you board." if g.crew.berths() > 0 else "This ship has no berth for crew, so they'll wait at your base."], Crew.GOOD))
+			box.add_child(para("%s joins your crew for ₢%s. %s" % [str(c.name), g.fmt(float(h.price)), "They'll be at the table when you board." if g.crew.berths() > 0 else "This ship has no berth for crew, so they'll wait at your base."], Crew.GOOD))
 			action("Welcome aboard", close)
 			return
 		if str(h.end) == "walk":
 			box.add_child(para("They won't talk about it again for a while.", Crew.BAD))
 			action("Leave", close, false, "", false)
 			return
-		stats([["They ask", "%s CR" % g.fmt(float(h.ask)), "", null], ["You have", "%s CR" % g.fmt(float(g.S.credits)), "", null], ["Patience", "●".repeat(int(h.left)) + "○".repeat(maxi(0, Crew.PATIENCE - int(h.left))), "", null]])
+		stats([["They ask", "₢%s" % g.fmt(float(h.ask)), "", null], ["You have", "₢%s" % g.fmt(float(g.S.credits)), "", null], ["Patience", "●".repeat(int(h.left)) + "○".repeat(maxi(0, Crew.PATIENCE - int(h.left))), "", null]])
 		var r := row([])
 		r.alignment = BoxContainer.ALIGNMENT_CENTER
 		for s in [["−10%", -0.1], ["−2%", -0.02]]:
 			r.add_child(g.ui.btn(s[0], func(): nudge(s[1]), false, "", 8))
-		var l: Label = g.ui.title_lbl("%s CR" % g.fmt(bid), 16, Color.WHITE)
+		var l: Label = g.ui.title_lbl("₢%s" % g.fmt(bid), 16, Color.WHITE)
 		l.custom_minimum_size.x = 130
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		r.add_child(l)
 		for s in [["+2%", 0.02], ["+10%", 0.1]]:
 			r.add_child(g.ui.btn(s[0], func(): nudge(s[1]), false, "", 8))
 		var poor: bool = float(g.S.credits) < bid
-		action("Offer %s CR" % g.fmt(bid), func(): offer(bid), poor, "You don't have that much" if poor else "")
+		action("Offer ₢%s" % g.fmt(bid), func(): offer(bid), poor, "You don't have that much" if poor else "")
 		var dear: bool = float(g.S.credits) < float(h.ask)
-		action("Pay what they ask: %s CR" % g.fmt(float(h.ask)), func(): offer(float(h.ask)), dear, "", false)
+		action("Pay what they ask: ₢%s" % g.fmt(float(h.ask)), func(): offer(float(h.ask)), dear, "", false)
 		if not bool(h.drank):
-			action("Buy them a drink: %d CR" % int(Crew.DRINK), func():
+			action("Buy them a drink: ₢%d" % int(Crew.DRINK), func():
 				g.crew.drink(h)
 				rebuild(), float(g.S.credits) < Crew.DRINK, "", false)
 
@@ -256,7 +263,7 @@ class Desk extends Card:
 			v.add_child(para(g.crew.where(m), Crew.BAD if float(m.pod.air) > 0.0 else g.ui.C_TEXT))
 			if float(m.pod.op) <= 0.0:
 				var fee: float = g.crew.rescue_fee(m)
-				v.add_child(g.ui.btn("Send a rescue: %s CR" % g.fmt(fee), func():
+				v.add_child(g.ui.btn("Send a rescue: ₢%s" % g.fmt(fee), func():
 					g.crew.book(int(m.id))
 					rebuild(), float(g.S.credits) < fee, "You don't have that much" if float(g.S.credits) < fee else "", 8))
 		stage.finish()
@@ -269,6 +276,7 @@ class Signs extends Control:
 	var g
 	var room
 	var desk: Control
+	var shelter: Control
 	var them: Control
 	var tags: Array = []
 
@@ -278,6 +286,7 @@ class Signs extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 		desk = _tag("RESCUE DESK", Crew.GOOD)
+		shelter = _tag("ANIMAL SHELTER", Color("#e0a060"))
 		them = _tag(str(room.meet.who.get("name", "")).to_upper(), Color("#ffce69"))
 		for i in range(4):
 			tags.append(_tag("Looking for a ship", Crew.COL))
@@ -300,6 +309,10 @@ class Signs extends Control:
 		desk.visible = false
 		if not busy and room.desk_p != Vector2.INF and int(room.desk_fl) == int(room.fl) and (room.desk_p as Vector2).distance_to(room.player.p) < SEEN * 1.6:
 			_put(desk, room.desk_p, 34.0)
+		var sh = room.get("shelter")
+		shelter.visible = false
+		if not busy and sh != null and int(room.fl) == 0 and (sh.p as Vector2).distance_to(room.player.p) < SEEN * 1.6 and not (room.near is Dictionary and room.near.has("shelter")):
+			_put(shelter, sh.p, 34.0)
 		them.visible = false
 		if not busy and room.meet.here() and (room.meet.p as Vector2).distance_to(room.player.p) < SEEN * 2.0:
 			_put(them, room.meet.p, 46.0)
@@ -322,6 +335,11 @@ static func section(ui, body: VBoxContainer):
 		return
 	var n: int = g.crew.berths()
 	body.add_child(ui.wrap_lbl("This ship has berths for %d." % n if n > 0 else "This ship has no berths, so your crew are at your base.", 8, Style.DIM, 420))
+	var seats: int = g.roles.seats()
+	if seats > 0:
+		var who: Array = g.roles.squad().map(func(c): return str(c.name))
+		body.add_child(ui.wrap_lbl("Its bay seats %d for missions on foot. Landing with you: %s." % [seats, ", ".join(who) if not who.is_empty() else "nobody"], 8, Style.DIM, 420))
+	var landing: Array = g.roles.squad()
 	var gr := Page.grid(ui, 340.0, 3)
 	var cw := Page.cell_w(gr)
 	var stage := Stage3D.new(g)
@@ -336,9 +354,13 @@ static func section(ui, body: VBoxContainer):
 				ui.refresh(), false, "", 8), ui.btn("First berth", func():
 				g.crew.first(int(c.id))
 				ui.refresh(), is_same(l[0], c), "The first in the list get the berths", 8)]
+			if seats > 0:
+				acts.append(ui.btn("Land with me" if c.get("stay", false) else "Stay on ship", func():
+					g.roles.keep_aboard(c, not c.get("stay", false))
+					ui.refresh(), false, "Who goes along on foot. The seats go to the first in the list", 8))
 		var pic := Control.new()
 		pic.custom_minimum_size = Vector2(66, 88)
 		Card.figure(stage, "m%d" % int(c.id), pic, c)
 		gr.add_child(Page.card(ui, cw, {"pic": pic, "px": Vector2(70, 92), "col": Card.col(c), "title": str(c.name), "tag": Card.stars(g.bonds.stars(c)), "sub": "%s. %s." % [str(Gen.JOBS[c.job].name), g.crew.does(str(c.job), g.bonds.stars(c))],
-			"lines": [[g.bonds.name_of(c), Card.col(c).lightened(0.3)], [g.crew.where(c), Crew.BAD if not (c.pod as Dictionary).is_empty() or float(c.hurt) > 0.0 else Style.DIM]], "acts": acts}))
+			"lines": [[g.bonds.name_of(c), Card.col(c).lightened(0.3)], [g.crew.where(c) + (". Lands with you" if landing.any(func(x): return is_same(x, c)) else ""), Crew.BAD if not (c.pod as Dictionary).is_empty() or float(c.hurt) > 0.0 else Style.DIM]], "acts": acts}))
 	stage.finish()

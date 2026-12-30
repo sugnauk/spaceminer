@@ -41,8 +41,27 @@ func way(f: int) -> Array:
 			if e and s and a.has_point(i + grid.w + 1) and grid.open(x + 1, y, grid.S) and grid.open(x, y + 1, grid.E):
 				a.connect_points(i, i + grid.w + 1)
 				a.connect_points(i + 1, i + grid.w)
-	ways[f] = [a, ids]
+	ways[f] = [a, _joined(a, ids)]
 	return ways[f]
+
+## Without the closed-off corners: whoever started in one would stand there for good.
+func _joined(a: AStar2D, ids: Array) -> Array:
+	var part := {}
+	var sizes: Array = []
+	for i in ids:
+		if part.has(i):
+			continue
+		var todo: Array = [i]
+		part[i] = sizes.size()
+		var n := 0
+		while not todo.is_empty():
+			n += 1
+			for k in a.get_point_connections(todo.pop_back()):
+				if not part.has(k):
+					part[k] = sizes.size()
+					todo.append(k)
+		sizes.append(n)
+	return ids.filter(func(i): return sizes[part[i]] * 10 >= part.size())
 
 ## The walkable tile next to a point, on the same level.
 func tile_at(f: int, p: Vector2) -> int:
@@ -87,6 +106,19 @@ func path(f: int, from: Vector2, to: Vector2, ofs := 0.0) -> Array:
 		out.append(side if n + 1 < pts.size() and not room.blocked(side, 6.0) else here)
 		k = n + 1
 	return out
+
+## Something was put down after people came: nobody stands in it, and the ways go round it.
+func make_way(put: Array):
+	ways.clear()
+	for n in npcs:
+		if not n.spot.is_empty() or not n.q.is_empty() or not put.any(func(r): return r.grow(6.0).has_point(n.p)):
+			continue
+		Circle.leave(n)
+		n["there"] = false
+		n.path = []
+		n.state = "idle"
+		n.p = _anywhere(int(n.fl))
+		n.bot_p = n.p + Vector2(10, 4)
 
 func _straight(f: int, p: Vector2, q: Vector2) -> bool:
 	var a: AStar2D = way(f)[0]
@@ -140,6 +172,11 @@ func _start(n: Dictionary):
 
 func step(dt: float, f: int):
 	super(dt, f)
+
+## How high the floor is only matters for those not already off to one side.
+func _in_view(p: Vector2) -> bool:
+	var v: Rect2 = room.view_rect
+	return p.x >= v.position.x - 40.0 and p.x < v.end.x + 40.0 and super(p)
 
 func step_npc(n: Dictionary, dt: float):
 	if not n.vis and (n.p as Vector2).distance_squared_to(room.player.p) > FAR * FAR:

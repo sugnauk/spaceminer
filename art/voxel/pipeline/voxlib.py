@@ -331,6 +331,13 @@ def _ad_book(pre, emit):
     return [(pre + n, c, emit, 0) for n, c in AD_COLOURS]
 
 
+def _calm(h, keep=0.70, dim=0.92):
+    """A colour with some of its strength taken out."""
+    c = [int(h[i:i + 2], 16) for i in (1, 3, 5)]
+    g = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+    return "#%02x%02x%02x" % tuple(int(round((g + (q - g) * keep) * dim)) for q in c)
+
+
 # Books: colours that belong to one kit alone. A model that says
 # `m.book = "kraken"` reads rows BOOK0 .. BOOK0 + 31 from its book instead of
 # from MATERIALS; everything below BOOK0, the liquids and the tints stay
@@ -1178,7 +1185,535 @@ BOOKS = {
         ("f3_bell3", "#b8d0ff", 0.3, 0),
         ("f3_eye", "#100a18", 0, 0.4),
     ],
+    # the stone stingray (giant_ray_stone.py): the first six are its cracks and the twelfth its
+    # crust, as in "ray"
+    "raystone": [
+        ("rs_vein1", "#d6f6ff", 1.0, 0),
+        ("rs_halo1", "#3fa8dc", 0.6, 0),
+        ("rs_vein2", "#d6f6ff", 1.0, 0),
+        ("rs_halo2", "#3fa8dc", 0.6, 0),
+        ("rs_vein3", "#d6f6ff", 1.0, 0),
+        ("rs_halo3", "#3fa8dc", 0.6, 0),
+        ("rs_stone", "#6f716c", 0, 0),
+        ("rs_hide", "#585b59", 0, 0),
+        ("rs_hide2", "#434749", 0, 0),
+        ("rs_pale", "#8d8c82", 0, 0),
+        ("rs_dark", "#2b2f33", 0, 0),
+        ("rs_crust", "#7b7d76", 0, 0),
+        ("rs_belly", "#b7b1a0", 0, 0),
+        ("rs_raw", "#6a5560", 0, 0),
+        ("rs_raw2", "#4c3d48", 0, 0),
+        ("rs_eye", "#e8fbff", 1.2, 0),
+        ("rs_eye2", "#49b8e6", 0.7, 0),
+        ("rs_bone", "#e6dcc4", 0.03, 0),
+        ("rs_bone2", "#a99f8a", 0, 0),
+    ],
+    # the spotted eagle ray (giant_ray_spotted.py): the first six are its spots and the twelfth
+    # the rings round those on its back, as in "ray"
+    "rayspotted": [
+        ("rp_spot1", "#d6f6ff", 1.0, 0),
+        ("rp_halo1", "#3fa8dc", 0.6, 0),
+        ("rp_spot2", "#d6f6ff", 1.0, 0),
+        ("rp_halo2", "#3fa8dc", 0.6, 0),
+        ("rp_spot3", "#d6f6ff", 1.0, 0),
+        ("rp_halo3", "#3fa8dc", 0.6, 0),
+        ("rp_hide", "#223447", 0, 0.1),
+        ("rp_hide2", "#192737", 0, 0.1),
+        ("rp_dark", "#101a27", 0, 0.1),
+        ("rp_snout", "#35506a", 0, 0.1),
+        ("rp_pale2", "#a9bcc6", 0.03, 0),
+        ("rp_ring", "#1d2d3f", 0, 0.1),
+        ("rp_pale", "#e6ecec", 0.05, 0),
+        ("rp_black", "#07090d", 0, 0.3),
+        ("rp_eye", "#49b8e6", 0.7, 0),
+        ("rp_raw", "#6a4a5a", 0, 0),
+        ("rp_star", "#e8fbff", 1.2, 0),
+        ("rp_star2", "#5cc8f0", 0.8, 0),
+    ],
+    # the storm cloud ray (giant_ray_cloud.py): the first six are its lightning and the twelfth
+    # its dark heart, as in "ray"
+    "raycloud": [
+        ("rc_vein1", "#d6f6ff", 1.0, 0),
+        ("rc_halo1", "#3fa8dc", 0.6, 0),
+        ("rc_vein2", "#d6f6ff", 1.0, 0),
+        ("rc_halo2", "#3fa8dc", 0.6, 0),
+        ("rc_vein3", "#d6f6ff", 1.0, 0),
+        ("rc_halo3", "#3fa8dc", 0.6, 0),
+        ("rc_dark", "#2c2a40", 0, 0),
+        ("rc_cloud", "#3e3c58", 0, 0),
+        ("rc_cloud2", "#56567a", 0, 0),
+        ("rc_pale", "#7c80a6", 0.02, 0),
+        ("rc_hem", "#a9b2d2", 0.05, 0),
+        ("rc_heart", "#1c1a2a", 0, 0),
+        ("rc_eye", "#e8fbff", 1.2, 0),
+        ("rc_eye2", "#49b8e6", 0.7, 0),
+        ("rc_black", "#030306", 0, 0),
+    ],
+    # the Black hole nautilus
+    "nautilus": [
+        ("nt_shell", "#d8c8a8", 0.02, 0.05),
+        ("nt_shell2", "#bfab88", 0, 0.05),
+        ("nt_shell3", "#eadfc6", 0.03, 0.06),
+        ("nt_rust", "#7c3323", 0, 0.05),
+        ("nt_rust2", "#5b241c", 0, 0.05),
+        ("nt_seam", "#4a3b34", 0, 0),
+        ("nt_seam2", "#6a574a", 0, 0),
+        ("nt_old", "#8b7a66", 0, 0),
+        ("nt_dead", "#1a2630", 0, 0.1),
+        ("nt_dead2", "#111a22", 0, 0),
+        ("nt_dim", "#0f5a76", 0.35, 0),
+        ("nt_dim2", "#1787a8", 0.5, 0),
+        ("nt_glow", "#16b0d6", 0.9, 0),
+        ("nt_hot", "#7cecff", 1.3, 0),
+        ("nt_flesh", "#7d3858", 0, 0.1),
+        ("nt_flesh2", "#4a1d37", 0, 0.1),
+        ("nt_flesh3", "#b8627c", 0, 0.1),
+        ("nt_tip", "#f0b3a4", 0.06, 0),
+        ("nt_hood", "#6b3a34", 0, 0),
+        ("nt_hood2", "#4f2826", 0, 0),
+        ("nt_hood3", "#8a5442", 0, 0),
+        ("nt_eye", "#070a10", 0, 0.3),
+        ("nt_beak", "#1c1518", 0, 0.3),
+        ("nt_rock", "#4a4148", 0, 0),
+        ("nt_rock2", "#332c33", 0, 0),
+        ("nt_crust", "#6a5c66", 0, 0),
+        ("nt_crust2", "#4b414e", 0, 0),
+        ("nt_band", "#8f6c55", 0, 0),
+        ("nt_deep", "#3a1f1c", 0, 0),
+        ("nt_lava", "#ff5a16", 0.9, 0),
+        ("nt_lava2", "#ffb850", 1.2, 0),
+    ],
+    # the Sun moth, and the butterflies that look for the same light
+    "sunmoth": [
+        # (the shader takes a bent model's first six for the Storm ray's veins: none of these is on a wing)
+        ("sm_fur3", "#e4d7c3", 0.02, 0),
+        ("sm_hot", "#ffc27a", 1.6, 0),
+        ("sm_eye", "#070405", 0, 0.2),
+        ("sb_fur", "#5a5068", 0, 0),
+        ("sm_spare", "#000000", 0, 0),
+        ("sm_spare2", "#000000", 0, 0),
+        ("sm_a", "#2b2129", 0, 0),
+        ("sm_b", "#1f171e", 0, 0),
+        ("sm_c", "#3d2e38", 0, 0),
+        ("sm_vein", "#0f0a10", 0, 0),
+        ("sm_band", "#6b4540", 0, 0),
+        ("sm_band2", "#96705a", 0, 0),
+        ("sm_bone", "#dccbb0", 0, 0),
+        ("sm_bone2", "#b39c80", 0, 0),
+        ("sm_fur", "#c4b09a", 0, 0),
+        ("sm_fur2", "#927d6e", 0, 0),
+        ("sm_dim", "#a5301a", 0.6, 0),
+        ("sm_glow", "#ff5a1e", 1.1, 0),
+        ("sm_dead", "#171013", 0, 0.25),
+        ("sb_dark", "#17121f", 0, 0),
+        ("sb_dark2", "#2a2434", 0, 0),
+        ("sb_vein", "#0c0912", 0, 0),
+        ("sb_deep", "#0d4f8c", 0.35, 0),
+        ("sb_blue", "#1488cc", 0.55, 0),
+        ("sb_sky", "#3cc0ee", 0.8, 0),
+        ("sb_pale", "#a4efff", 1.05, 0),
+        ("sb_amber", "#e8742c", 0.5, 0),
+        ("su_pale", "#ffc458", 0.55, 0),
+        ("su_gold", "#f0841a", 0.38, 0),
+        ("su_ember", "#c4360e", 0.30, 0),
+        ("su_rose", "#86142a", 0.20, 0),
+        ("su_plum", "#3d1230", 0.10, 0),
+    ],
+    # the Ship eater. The last number is also how solid its bell is where it is that colour (voxel.gd `glass`)
+    "shipeater": [
+        # (the shader takes a bent model's first six for the Storm ray's veins: none of these is on an arm)
+        ("je_hot", "#ffc09a", 1.6, 0.9),
+        ("je_glow", "#ff3420", 1.05, 0.7),
+        ("je_fire", "#ff5a30", 1.2, 0.7),
+        ("je_dead", "#1d0c12", 0, 0.3),
+        ("je_dead2", "#38161e", 0, 0.3),
+        ("je_gut", "#a8161a", 0.55, 0.4),
+        ("je_gut2", "#e02a1c", 0.85, 0.4),
+        ("je_skin", "#b42a30", 0.10, 0.16),
+        ("je_skin2", "#8c1e28", 0.07, 0.12),
+        ("je_skin3", "#641420", 0.05, 0.12),
+        ("je_skin4", "#460f1a", 0.04, 0.2),
+        ("je_rib", "#d0705f", 0.06, 0.55),
+        ("je_rib2", "#94302f", 0.05, 0.6),
+        ("je_bead", "#ff6a4a", 0.9, 1.0),
+        ("je_lamp", "#ff2618", 1.1, 0.9),
+        ("je_arm", "#40131b", 0, 0.15),
+        ("je_arm2", "#23090f", 0, 0.15),
+        ("je_arm3", "#5e1c25", 0, 0.15),
+        ("je_flesh", "#7e1e28", 0.03, 0.1),
+        ("je_flesh2", "#a02e33", 0.04, 0.1),
+        ("je_flesh3", "#57131d", 0.02, 0.1),
+        ("je_frill", "#d88f80", 0.06, 0.1),
+        ("je_frill2", "#a83c3a", 0.05, 0.1),
+        ("je_thread", "#e6b0a4", 0.10, 0),
+        ("je_thread2", "#b84a4c", 0.08, 0),
+    ],
+    # the Moon drinker, and the moon it sits on. The last number as in "shipeater"
+    "moondrinker": [
+        # (as there: none of the first six on a bent model)
+        ("md_hot", "#ffdf9a", 1.7, 0.9),
+        ("md_glow", "#ff8f1a", 1.15, 0.8),
+        ("md_fire", "#f4560c", 1.05, 0.7),
+        ("md_dim", "#b03c0a", 0.5, 0.5),
+        ("md_crust", "#4c1f12", 0.10, 0.3),
+        ("md_dead", "#15110f", 0, 0.2),
+        ("md_dead2", "#2a2220", 0, 0.2),
+        ("md_skin", "#d09a62", 0.05, 0.06),
+        ("md_skin2", "#a07050", 0.03, 0.05),
+        ("md_skin3", "#6e5046", 0.02, 0.08),
+        ("md_rib", "#f6dcae", 0.10, 0.6),
+        ("md_rib2", "#8c7a68", 0.03, 0.6),
+        ("md_bead", "#ffb84c", 1.2, 0.9),
+        ("md_lamp", "#ff8210", 1.15, 0.9),
+        ("md_vein", "#ffd078", 1.5, 0.9),
+        ("md_blk", "#26262e", 0, 0.12),
+        ("md_blk2", "#1a1a21", 0, 0.12),
+        ("md_blk3", "#383843", 0, 0.12),
+        ("md_edge", "#7d7780", 0, 0.1),
+        ("md_edge2", "#565260", 0, 0.1),
+        ("md_arm", "#2e272d", 0, 0.12),
+        ("md_arm2", "#1c181d", 0, 0.12),
+        ("md_arm3", "#473d45", 0, 0.12),
+        ("md_gill", "#85746c", 0.02, 0.05),
+        ("md_gill2", "#594c4e", 0, 0.05),
+        ("mg_a", "#6a6d78", 0, 0),
+        ("mg_b", "#565964", 0, 0),
+        ("mg_c", "#7d808a", 0, 0),
+        ("mg_d", "#3d3f49", 0, 0),
+        ("mg_e", "#282a33", 0, 0),
+    ],
+    # the Chain. The last number as in "shipeater"
+    "chain": [
+        # (as there: none of the first six on a bent model)
+        ("ch_hot", "#ffd6f4", 1.45, 0.9),
+        ("ch_glow", "#e07cf0", 1.05, 0.8),
+        ("ch_gut", "#f03c98", 0.95, 0.7),
+        ("ch_gut2", "#ae2478", 0.6, 0.5),
+        ("ch_dead", "#1c1430", 0, 0.3),
+        ("ch_dead2", "#33264e", 0, 0.3),
+        ("ch_skin", "#8a78e0", 0.20, 0.10),
+        ("ch_skin2", "#6c54c8", 0.17, 0.08),
+        ("ch_skin3", "#8250cc", 0.17, 0.08),
+        ("ch_skin4", "#b48cf0", 0.22, 0.16),
+        ("ch_rib", "#cbb0ff", 0.18, 0.5),
+        ("ch_rib2", "#7f68d8", 0.06, 0.5),
+        ("ch_pale", "#cfc6da", 0.12, 0.8),
+        ("ch_bead", "#f0409c", 0.9, 0.9),
+        ("ch_tip", "#ffe6fb", 1.6, 0.9),
+        ("ch_stem", "#7a50c4", 0.22, 0.15),
+        ("ch_stem2", "#957ade", 0.30, 0.15),
+        ("ch_stem3", "#5d3aa2", 0.14, 0.15),
+        ("ch_th", "#5636a4", 0.12, 0.3),
+        ("ch_th2", "#a080ee", 0.24, 0.3),
+        ("ch_leaf", "#3c2c78", 0, 0.1),
+        ("ch_leaf2", "#53409c", 0.03, 0.1),
+        ("ch_gold", "#ffb43a", 1.35, 0.9),
+        ("ch_gold2", "#d8741c", 0.95, 0.7),
+        ("ch_gold3", "#fff0b8", 1.7, 0.9),
+    ],
+    # the drug labs (lab_rooms.py)
+    "labs": [
+        ("ox", "#5c1220", 0, 0),
+        ("ox2", "#7a1a2a", 0, 0),
+        ("vel", "#3c1a5e", 0, 0),
+        ("vel2", "#54267e", 0, 0),
+        ("grn2", "#2c6446", 0, 0),
+        ("n_grn", "#4dff7a", 0.8, 0),
+        ("n_pink", "#ff4fa8", 0.8, 0),
+        ("n_blue", "#4fc8ff", 0.8, 0),
+        ("n_org", "#ff8a2a", 0.8, 0),
+        ("n_red", "#ff3040", 0.8, 0),
+        ("n_vio", "#b45cff", 0.8, 0),
+        ("brine", "#3fc4ea", 0.55, 0),
+        ("brine2", "#7fe0f8", 0.7, 0),
+        ("slt", "#f4f8fc", 0, 0),
+        ("slt2", "#d6e4f0", 0, 0),
+        ("slt3", "#a8d4ee", 0.12, 0),
+        ("pow", "#ff8f2e", 0.22, 0),
+        ("pow2", "#e8741c", 0.12, 0),
+        ("pow3", "#ffb050", 0.3, 0),
+        ("m1", "#3e8a3a", 0, 0),
+        ("m2", "#5fae42", 0, 0),
+        ("m3", "#2c6b38", 0, 0),
+        ("m4", "#86c850", 0, 0),
+        ("bud", "#c8f070", 0.5, 0),
+        ("pod", "#9affc8", 1.1, 0),
+        ("purp", "#8a4fae", 0, 0),
+        ("emb", "#ff5a1c", 1.6, 0),
+        ("glassy", "#8fd8e8", 0.2, 0),
+        ("oreb", "#5b7f9c", 0, 0),
+        ("ored", "#3e566c", 0, 0),
+        ("rug3", "#2a1030", 0, 0),
+        ("night", "#3a1f5c", 0.35, 0),
+    ],
+    # the "ads" colours row for row, for things that stand among houses (wonder_kit.py
+    # finish()): quieter, and lit by the street more than from inside
+    "calm": [("ca_" + n, _calm(c), 0.42 if n in ("green", "lime", "pine") else 0.24, 0) for n, c in AD_COLOURS[:30]]
+        + [("ca_brass", "#a07a3a", 0.05, 0.3), ("ca_brass2", "#86632f", 0.03, 0.2)],
+    # the gentle animals of open space (space_gentle.py): whales, a turtle, leaf dragons, cuttlefish
+    "gentle": [
+        ("gn_back", "#1f2c3d", 0, 0.12),
+        ("gn_back2", "#2f4256", 0, 0.12),
+        ("gn_back3", "#435a70", 0, 0.12),
+        ("gn_dark", "#141b27", 0, 0.1),
+        ("gn_pale", "#d3dcd4", 0, 0),
+        ("gn_pale2", "#93adb2", 0, 0),
+        ("gn_star", "#7fe9ff", 1.2, 0),
+        ("gn_barn", "#b9b3a0", 0, 0),
+        ("gt_skin", "#3b4a2e", 0, 0.05),
+        ("gt_skin2", "#59623a", 0, 0.05),
+        ("gt_seam", "#c0a566", 0, 0),
+        ("gt_rock", "#6f5b48", 0, 0),
+        ("gt_rock2", "#8d745b", 0, 0),
+        ("gt_dark", "#33291f", 0, 0),
+        ("gt_rim", "#c9a05a", 0, 0.05),
+        ("gt_moss", "#4c6b30", 0, 0),
+        ("gt_moss2", "#6f8f3c", 0, 0),
+        ("gt_leaf", "#dd9440", 0, 0),
+        ("gt_leaf2", "#b5652a", 0, 0),
+        ("gt_cx", "#6cc8f8", 0.5, 0.2),
+        ("gt_cx2", "#2d7cc0", 0.25, 0.2),
+        ("gd_hide", "#4f4c26", 0, 0.05),
+        ("gd_hide2", "#7d6c30", 0, 0.05),
+        ("gd_band", "#d0a650", 0.05, 0.1),
+        ("gd_leaf", "#26603c", 0, 0),
+        ("gd_leaf2", "#5f863a", 0, 0),
+        ("gd_vein", "#e9ffb0", 0.6, 0),
+        ("gc_dark", "#5a3030", 0, 0.08),
+        ("gc_mid", "#94603f", 0, 0.08),
+        ("gc_tan", "#cda873", 0, 0.08),
+        ("gc_rim", "#4fe0ff", 1.1, 0),
+        ("g_eye", "#0a0c12", 0, 0.4),
+    ],
+    # your own cat or dog (own_pets.py): coats in two tones each, noses, eyes
+    "pets": [
+        ("pt_white", "#ece6da", 0.03, 0),
+        ("pt_white2", "#d3cabb", 0.02, 0),
+        ("pt_cream", "#e6cfa6", 0.02, 0),
+        ("pt_cream2", "#cfb185", 0.01, 0),
+        ("pt_ginger", "#c9762f", 0.02, 0),
+        ("pt_ginger2", "#b56425", 0.01, 0),
+        ("pt_ginger3", "#8a4117", 0, 0),
+        ("pt_silver", "#a3a6a8", 0.02, 0),
+        ("pt_silver2", "#8e9296", 0.01, 0),
+        ("pt_slate", "#53585f", 0, 0),
+        ("pt_slate2", "#666f7b", 0.01, 0),
+        ("pt_tan", "#b98d5c", 0.01, 0),
+        ("pt_tan3", "#a2784a", 0, 0),
+        ("pt_tan2", "#9c6433", 0.01, 0),
+        ("pt_tan4", "#854f25", 0, 0),
+        ("pt_brown", "#6d472c", 0, 0),
+        ("pt_brown2", "#4a3020", 0, 0),
+        ("pt_ink", "#26242a", 0, 0.05),
+        ("pt_ink2", "#1a181d", 0, 0.05),
+        ("pt_choc", "#5e3a27", 0, 0),
+        ("pt_choc3", "#4e2f20", 0, 0),
+        ("pt_gold", "#d2a05a", 0.02, 0),
+        ("pt_gold3", "#c08c46", 0.01, 0),
+        ("pt_red", "#a4501f", 0.01, 0),
+        ("pt_pink", "#c97f74", 0.04, 0),
+        ("pt_pink2", "#a8675e", 0.03, 0),
+        ("pt_nose", "#141215", 0, 0.3),
+        ("pt_eye_amber", "#e8a52a", 0.25, 0),
+        ("pt_eye_green", "#9cc24a", 0.22, 0),
+        ("pt_eye_blue", "#6fb4e6", 0.25, 0),
+        ("pt_eye_brown", "#6e3f1e", 0.03, 0),
+        ("pt_pupil", "#060507", 0, 0.3),
+    ],
 }
+def recoloured(book, mark, other):
+    """A book line for line, some of its colours changed: the same models in another coat (ray_colours.py)."""
+    out = []
+    for name, *rest in BOOKS[book]:
+        new = other.get(name, tuple(rest))
+        out.append((mark + name[2:], *(new if isinstance(new, tuple) else (new, *rest[1:]))))
+    return out
+
+
+# the Storm ray's armour for its two cousins: grey stone, and near-black with a pale edge
+# (the cousins themselves have books of their own above)
+assert not {"suitstone", "suitspotted"} & BOOKS.keys()
+BOOKS["suitstone"] = recoloured("ray", "ut", dict(
+    ry_blue="#6f716c", ry_blue2="#4a4e4f", ry_hide="#585b59", ry_hide2="#434749", ry_hide3="#2b2f33", ry_rim="#17191b", ry_line="#8d8c82",
+    ry_edge="#b7b1a0", ry_belly="#b7b1a0", ry_belly2="#8d8c82", ry_glow="#e8fbff", ry_glow2="#49b8e6", ry_glow3="#2d6f8c"))
+BOOKS["suitspotted"] = recoloured("ray", "up", dict(
+    ry_blue="#192737", ry_blue2="#101a27", ry_hide="#223447", ry_hide2="#192737", ry_hide3="#0b1119", ry_rim="#07090d", ry_line="#35506a",
+    ry_edge="#5f7a92", ry_belly="#a9bcc6", ry_belly2="#a9bcc6", ry_glow=("#f2fdff", 1.2, 0), ry_glow2=("#5cc8f0", 0.8, 0), ry_glow3="#35506a"))
+BOOKS["gentle"] = BOOKS.pop("gentle")      # after those, so that no other book changes its number
+# the Old Ram (giant_oldram.py): scarred blue-black hide, old bone, its cold
+# light, and what whalers left in it. New books go below: their order is saved in every model.
+BOOKS["oldram"] = [
+    ("om_hide", "#26354a", 0, 0.10),
+    ("om_hide2", "#1b2738", 0, 0.10),
+    ("om_hide3", "#33465e", 0, 0.12),
+    ("om_hide4", "#121a28", 0, 0.05),      # the bottom of a fold
+    ("om_pale", "#587087", 0, 0.10),
+    ("om_belly", "#7f909c", 0, 0),
+    ("om_belly2", "#5d6e7c", 0, 0),
+    ("om_scar", "#9fb0bc", 0, 0),
+    ("om_scar2", "#74879a", 0, 0),
+    ("om_bone", "#d6cdb6", 0.05, 0),
+    ("om_bone2", "#b1a78e", 0.03, 0),
+    ("om_bone3", "#81785f", 0, 0),
+    ("om_bone4", "#4b4538", 0, 0),         # down its cracks
+    ("om_barn", "#c4bda9", 0, 0),
+    ("om_glow", "#22e6c8", 1.05, 0.2),
+    ("om_hot", "#d2fff2", 1.6, 0.2),
+    ("om_dim", "#0f7f76", 0.55, 0.1),
+    ("om_dead", "#16232a", 0, 0.2),
+    ("om_dead2", "#2c3a40", 0, 0.1),
+    ("om_raw", "#5a2a38", 0.05, 0),
+    ("om_raw2", "#3a1a28", 0, 0),
+    ("om_iron", "#7b828c", 0, 0.5),
+    ("om_iron2", "#4c525c", 0, 0.5),
+    ("om_rust", "#8a4a2a", 0, 0.1),
+    ("om_rust2", "#5f3220", 0, 0.1),
+    ("om_paint", "#c8642a", 0, 0.1),
+    ("om_paint2", "#d8cdb8", 0, 0.1),
+    ("om_lamp", "#ffb347", 1.5, 0.2),
+    ("om_star", "#f4f8ff", 1.7, 0.2),      # the stars on its back
+    ("om_star2", "#a9c8ff", 1.2, 0.2),
+    ("om_star3", "#4f74c8", 0.7, 0.1),
+    ("om_night", "#131f3a", 0, 0.25),      # its back: stars under a clear skin (NIGHT)
+]
+# seen into, on a limb: starry.gdshader
+NIGHT = {"om_night"}
+BOOKS["stag"] = [      # the giant stag (giant_stag.py): coat, clouds in it, a star, bone, its light, its spots
+    ("st_c0", "#141944", 0.03, 0), ("st_c1", "#1f266a", 0.03, 0), ("st_c2", "#2e3a8c", 0.03, 0), ("st_c3", "#3f51aa", 0.03, 0),
+    ("st_c4", "#5468c6", 0.03, 0), ("st_c5", "#6b82dc", 0.03, 0), ("st_c6", "#8699ec", 0.03, 0), ("st_c7", "#a7b0f6", 0.03, 0),
+    ("st_c8", "#cfc8ff", 0.03, 0), ("st_v0", "#2a2468", 0.06, 0), ("st_v1", "#3f378e", 0.06, 0), ("st_v2", "#5a4eb2", 0.06, 0),
+    ("st_v3", "#7a6acc", 0.06, 0), ("st_rose", "#7a52b0", 0.08, 0), ("st_star", "#eceaff", 0.9, 0), ("st_b0", "#5a5cb8", 0.06, 0),
+    ("st_b1", "#7f7cd6", 0.06, 0), ("st_b2", "#a99cec", 0.06, 0), ("st_b3", "#cfc0fb", 0.06, 0), ("st_b4", "#ece4ff", 0.06, 0),
+    ("st_g0", "#8090ec", 0.03, 0), ("st_g1", "#a2a2f4", 0.08, 0), ("st_g2", "#c2bafc", 0.15, 0), ("st_g3", "#ded4ff", 0.24, 0),
+    ("st_g4", "#f1eaff", 0.34, 0), ("st_g5", "#fcf8fc", 0.46, 0), ("st_g6", "#fffaf0", 0.62, 0), ("st_p0", "#6478dc", 0.05, 0),
+    ("st_p1", "#93a6f4", 0.16, 0), ("st_p2", "#cfd6ff", 0.42, 0), ("st_p3", "#fff9f0", 0.85, 0), ("st_eye", "#06060c", 0, 0),
+]
+BOOKS["meadow"] = [      # the flowers it lives among (stag_meadow.py)
+    ("mg1", "#2f6f8a", 0, 0), ("mg2", "#3d8a9c", 0, 0), ("mg3", "#2a5278", 0, 0), ("mg4", "#74b8c8", 0, 0),
+    ("mg5", "#35305a", 0, 0), ("ml1", "#fbf7ff", 0.26, 0), ("ml2", "#dccfff", 0.14, 0), ("ml3", "#9d86dc", 0, 0),
+    ("ml4", "#ffd98c", 0.55, 0), ("mr1", "#ff86bd", 0.12, 0), ("mr2", "#ea4f96", 0.03, 0), ("mr3", "#ffd3e4", 0.28, 0),
+    ("mr4", "#7e2a5c", 0, 0), ("mb1", "#7f9cf5", 0.1, 0), ("mb2", "#5671d8", 0, 0), ("mb3", "#c9dcff", 0.45, 0),
+    ("mv1", "#7a55c8", 0, 0), ("mv2", "#9f7ce6", 0, 0), ("mv3", "#5c3da2", 0, 0), ("mv4", "#c6aef6", 0.05, 0),
+    ("mw1", "#f7f4ec", 0.06, 0), ("mw2", "#d9d6e4", 0, 0), ("mw3", "#ffe9a8", 0.3, 0), ("ms1", "#e9e6ff", 0.25, 0),
+    ("ms2", "#b9b2e0", 0.08, 0),
+    ("mk1", "#5a4a78", 0, 0), ("mk2", "#443860", 0, 0), ("mk3", "#776596", 0, 0), ("mk4", "#2b2444", 0, 0),       # its old trees (stag_ground.py)
+    ("mk5", "#9c8cba", 0, 0), ("mk6", "#e0cdb8", 0, 0), ("mk7", "#b3949c", 0, 0),
+]
+BOOKS["pets"] = BOOKS.pop("pets")
+BOOKS["greek"] = [      # the Hoplite armour (greek_suits.py): old bronze, its red cloth
+    ("gk_bronze", "#6e4d27", 0, 0.6), ("gk_bronze2", "#432f1e", 0, 0.5), ("gk_bronze3", "#9a7034", 0, 0.7),
+    ("gk_wine", "#5c1420", 0, 0), ("gk_ink", "#0d1120", 0, 0),
+]
+BOOKS["span"] = [      # the miners by the canyon in Haven (kettle.py) and the lookout over it (lookout.py)
+    ("mb_slab1", "#8b8478", 0, 0), ("mb_slab2", "#7f786d", 0, 0), ("mb_slab3", "#92897b", 0, 0), ("mb_slab4", "#77716a", 0, 0), ("mb_slab5", "#857c6e", 0, 0),
+    ("mb_joint", "#4d4843", 0, 0), ("mb_moss", "#6b6f55", 0, 0),
+    ("mb_iron", "#4a4f57", 0, 0.35), ("mb_iron2", "#5b626b", 0, 0.35), ("mb_iron3", "#3b4048", 0, 0.3), ("mb_iron4", "#6d747d", 0, 0.45),
+    ("mb_rust", "#6e4733", 0, 0.1),
+    ("mb_wood", "#6b5a3a", 0, 0), ("mb_wood2", "#8a744a", 0, 0), ("mb_wood3", "#4c3f2a", 0, 0),
+    ("mb_ore", "#4e6f86", 0.05, 0.15), ("mb_ore2", "#7fa9bf", 0.12, 0.3), ("mb_ore3", "#3a5265", 0, 0.1),
+    ("mb_lamp", "#ffb54a", 2.0, 0), ("mb_lamp2", "#ffe0a0", 2.4, 0),
+    ("kt_st1", "#5f5855", 0, 0), ("kt_st2", "#756c66", 0, 0), ("kt_st3", "#857a72", 0, 0), ("kt_st4", "#968a7f", 0, 0), ("kt_st5", "#a89b8c", 0, 0),      # the lookout's stone
+    ("kt_dk", "#37332f", 0, 0), ("kt_red", "#7a1622", 0, 0), ("kt_red2", "#5a101b", 0, 0),
+    ("kt_gold", "#b08a3c", 0, 0.45), ("kt_bronze", "#6f5a34", 0, 0.35), ("kt_fire", "#e8601e", 0.9, 0),
+]
+BOOKS["doukas"] = [    # Theron Doukas, his chariot and the woolbacks that pull it (boss_doukas.py)
+    ("dk_black", "#1f1c26", 0, 0.45), ("dk_black2", "#121016", 0, 0.35), ("dk_edge", "#3d3947", 0, 0.5),
+    ("dk_gold", "#8a6426", 0, 0.8), ("dk_gold2", "#5e4219", 0, 0.7),          # dull, so that a part that glows stands out
+    ("dk_wine", "#7a1626", 0, 0), ("dk_wine2", "#4d0f1a", 0, 0), ("dk_wine3", "#982436", 0, 0),
+    ("dk_hair", "#d8ccb0", 0, 0), ("dk_hair2", "#a8997a", 0, 0),
+    ("dk_core", "#ff8a2c", 1.6, 0), ("dk_core2", "#ffc46a", 2.4, 0), ("dk_core3", "#c2481a", 0.8, 0),
+    ("dk_wood", "#4a3526", 0, 0), ("dk_wood2", "#30221a", 0, 0), ("dk_wood3", "#6d5138", 0, 0),
+    ("dk_tyre", "#2c2a2e", 0, 0.2), ("dk_tyre2", "#403d42", 0, 0.3), ("dk_skin", "#9a6a4c", 0, 0),
+]
+# the Squatter (giant_squatter.py): a hermit crab's reds, its soft back and the light
+# in it, and the old warship it lives in; and the breakers' yard it walks on
+BOOKS["squatter"] = [
+    ("sq_red", "#7e1c1e", 0, 0.05),
+    ("sq_red2", "#5a1218", 0, 0.05),
+    ("sq_red3", "#a02c28", 0, 0.05),
+    ("sq_red4", "#2c0a10", 0, 0),          # the bottom of a groove
+    ("sq_red5", "#bd4634", 0, 0.05),       # where it is worn
+    ("sq_peach", "#d98f68", 0, 0),         # its joints
+    ("sq_peach2", "#b06a4c", 0, 0),
+    ("sq_knob", "#cf9a70", 0, 0),
+    ("sq_knob2", "#ecd2a8", 0, 0),
+    ("sq_soft", "#c08468", 0, 0),          # its back, that never sees the light
+    ("sq_soft2", "#a0654f", 0, 0),
+    ("sq_soft3", "#dba98a", 0, 0),
+    ("sq_soft4", "#6e3a34", 0, 0),
+    ("sq_eye", "#120a0d", 0, 0.4),
+    ("sq_iris", "#ffb04a", 1.3, 0),
+    ("sq_lit", "#f2702c", 0.60, 0),        # light in the thin of its skin
+    ("sq_lit2", "#ffa548", 0.95, 0),
+    ("sq_lit3", "#b8401f", 0.36, 0),
+    ("sq_dead", "#2a1d20", 0, 0),
+    ("sq_dead2", "#4b3437", 0, 0),
+    ("sq_hull", "#a7afb4", 0, 0.25),       # the ship
+    ("sq_hull2", "#868f96", 0, 0.3),
+    ("sq_hull3", "#656d75", 0, 0.35),
+    ("sq_steel", "#474e57", 0, 0.5),
+    ("sq_steel2", "#30363e", 0, 0.5),
+    ("sq_dark", "#171a20", 0, 0.1),
+    ("sq_rust", "#91502c", 0, 0.1),
+    ("sq_rust2", "#633420", 0, 0.1),
+    ("sq_stripe", "#c9652a", 0, 0.1),
+    ("sq_win", "#ffb85a", 1.2, 0),
+    ("sq_arc", "#8fdcff", 1.2, 0),         # power, in the yard's old lines
+    ("sq_arc2", "#2f7cc0", 0.6, 0),
+]
+# the outlaw base in a rock it lives in (dead_base.py)
+BOOKS["dead_base"] = [
+    ("ds_deck", "#35343a", 0, 0.3),
+    ("ds_deck2", "#2c2b31", 0, 0.3),
+    ("ds_deck3", "#403e44", 0, 0.3),
+    ("ds_seam", "#19181c", 0, 0),
+    ("ds_dark", "#0d0c0f", 0, 0),
+    ("ds_steel", "#565862", 0, 0.45),
+    ("ds_wall", "#4a4b55", 0, 0.25),       # black iron
+    ("ds_wall2", "#3c3d47", 0, 0.25),
+    ("ds_wall3", "#2f3038", 0, 0.25),
+    ("ds_top", "#7d7470", 0, 0.3),         # the cut edge of a wall
+    ("ds_cream", "#7d705c", 0, 0),
+    ("ds_cream2", "#574e43", 0, 0),
+    ("ds_rust", "#64361f", 0, 0.1),
+    ("ds_rust2", "#38261f", 0, 0.05),
+    ("ds_line", "#a06c24", 0, 0.05),       # paint on the deck
+    ("ds_white", "#8f8c88", 0, 0.05),
+    ("ds_red", "#7c2a24", 0, 0),
+    ("ds_blue", "#2f4468", 0, 0),
+    ("ds_teal", "#4a5632", 0, 0.1),
+    ("ds_wood", "#4d3828", 0, 0),
+    ("ds_glass", "#1b2228", 0, 0.5),
+    ("ds_win", "#ff9440", 1.1, 0),         # somebody left it on
+    ("ds_neon", "#ff2f36", 1.15, 0),       # the strips that every outlaw base has
+    ("ds_neon2", "#5e1a1e", 0, 0),         # ... and what is left of most of them
+    ("ds_rock", "#4a4140", 0, 0),
+    ("ds_rock2", "#393233", 0, 0),
+    ("ds_rock3", "#5c504b", 0, 0),
+    ("ds_rock4", "#272224", 0, 0),
+    ("ds_rock5", "#70615a", 0, 0),
+    ("ds_bone", "#a3947a", 0, 0),
+    ("ds_arc", "#8fdcff", 1.2, 0),         # power in its old lines
+    ("ds_arc2", "#2f7cc0", 0.6, 0),
+]
+BOOKS["places"] = [      # where the planet giants are fought (boss_cover.py, boss_plants.py): sandstone and dry grass, ice, slate
+    ("pl_r1", "#c98a63", 0, 0), ("pl_r2", "#a8684a", 0, 0), ("pl_r3", "#8a4f3b", 0, 0), ("pl_r4", "#e0ab7e", 0, 0), ("pl_r5", "#5f3530", 0, 0),
+    ("pl_w1", "#e79a58", 0, 0), ("pl_w3", "#c96a35", 0, 0), ("pl_g1", "#d8b665", 0, 0), ("pl_g2", "#a98a45", 0, 0), ("pl_g3", "#74713f", 0, 0),
+    ("pl_b1", "#9fdcec", 0.03, 0), ("pl_b2", "#5fb2cd", 0.02, 0), ("pl_b3", "#3a87a9", 0, 0), ("pl_b4", "#cdeff6", 0.05, 0),
+    ("pl_s1", "#d3e0ee", 0, 0), ("pl_s2", "#a9bfd6", 0, 0), ("pl_f1", "#e8fafc", 0.22, 0), ("pl_f2", "#b9e2ea", 0.14, 0),
+    ("pl_k1", "#6d6a70", 0, 0), ("pl_k2", "#58565e", 0, 0), ("pl_k3", "#46454e", 0, 0), ("pl_k4", "#827b7b", 0, 0), ("pl_k5", "#2b2a32", 0, 0),
+    ("pl_u1", "#75493d", 0, 0), ("pl_u2", "#5f4039", 0, 0), ("pl_m1", "#4a5546", 0, 0), ("pl_m2", "#626f50", 0, 0), ("pl_m3", "#8b8462", 0, 0),
+    ("pl_gl", "#a9f3ff", 1.0, 0), ("pl_gd", "#3a7f95", 0.15, 0), ("pl_bn", "#f0dcb0", 0.04, 0), ("pl_bd", "#b99866", 0, 0),
+]
+BOOKS["crystals"] = [      # ... and crystal country, a colour at a time, light to dark
+    ("cy_c1", "#e9f4ff", 0.20, 0), ("cy_c2", "#93b4e4", 0.08, 0.1), ("cy_c3", "#6a8dcc", 0.02, 0.1), ("cy_c4", "#4f6bb5", 0, 0.1),
+    ("cy_t1", "#b8fff2", 0.26, 0), ("cy_t2", "#3fbfb6", 0.12, 0.1), ("cy_t3", "#258590", 0.03, 0.1), ("cy_t4", "#1f6a7d", 0, 0.1),
+    ("cy_p1", "#ffd6f2", 0.24, 0), ("cy_p2", "#cf5fa6", 0.10, 0.1), ("cy_p3", "#983f80", 0.02, 0.1), ("cy_p4", "#70387a", 0, 0.1),
+    ("cy_v1", "#d9c6ff", 0.22, 0), ("cy_v2", "#8a5fdf", 0.09, 0.1), ("cy_v3", "#6241b4", 0.02, 0.1), ("cy_v4", "#4c358f", 0, 0.1),
+    ("cy_a1", "#fff0c2", 0.34, 0), ("cy_a2", "#e09a3a", 0.14, 0.1), ("cy_a3", "#a8662a", 0.02, 0.1), ("cy_a4", "#7c4f2c", 0, 0.1),
+    ("cy_h", "#f4feff", 1.0, 0), ("cy_e1", "#d8d4ec", 0, 0), ("cy_e2", "#8a84b5", 0, 0), ("cy_g1", "#37356b", 0, 0),
+    ("cy_wh", "#e8e6ee", 0, 0), ("cy_wd", "#5a5870", 0, 0.3), ("cy_br", "#b98f4e", 0, 0.5), ("cy_am", "#ffb54a", 1.0, 0),
+]
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():
     assert len(_rows) <= BOOK_N and not any(q[0] in M for q in _rows)
@@ -1202,7 +1737,7 @@ def write_palette():
     for y, i, (name, col, emit, metal) in rows:
         img[y, i, :3] = hex_rgb(col)
         img[y, i, 3] = 255
-        img[y + 1, i] = (int(min(emit / 4.0, 1) * 255), int(metal * 255), 0, 255)
+        img[y + 1, i] = (int(min(emit / 4.0, 1) * 255), int(metal * 255), 255 if name in NIGHT else 0, 255)
     os.makedirs(OUT, exist_ok=True)
     Image.fromarray(img, "RGBA").save(os.path.join(OUT, "palette.png"))
 
@@ -1386,7 +1921,13 @@ class Model:
         os.makedirs(SOURCE, exist_ok=True)
         write_palette()
         img = self.volume_atlas(pad)
-        Image.fromarray(img, "RGBA").save(os.path.join(OUT, name + ".png"))
+        path = os.path.join(OUT, name + ".png")
+        Image.fromarray(img, "RGBA").save(path)
+        if not os.path.exists(path + ".import"):
+            # Godot fills in the rest. Without this it paints the empty texels
+            # in the colours next to them, and the file is half as big again.
+            with open(path + ".import", "w") as f:
+                f.write(IMPORT)
         w = int(img.shape[1]) // (1 + self.sz)
         man = {"name": name, "voxel": VOXEL, "w": w, "h": int(img.shape[0]),
                "pad": pad, "depth": int(self.sz), "volume_atlas": True,
@@ -1404,6 +1945,17 @@ class Model:
             except ImportError:
                 pass
         return man
+
+
+IMPORT = """[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+
+[params]
+
+process/fix_alpha_border=false
+"""
 
 
 def disc(solid):

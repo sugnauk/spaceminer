@@ -493,7 +493,7 @@ func stats_block(v: VBoxContainer, w: float):
 		["Armour", "%d%%" % int(round(p.armour_cut() * 100.0)), p.armour_cut() / 0.6, Color("#4aa8ff")],
 		["Shield", "%d" % int(p.max_shield()), p.max_shield() / 100.0, ui.C_CYAN],
 		["Speed", "%d%%" % int(round(p.suit_speed() * 100.0)), p.suit_speed() / 1.2, ui.C_ACC],
-		["Roll", str(roll.name), float(roll.far) / float(Rolls.KINDS.light.far), ui.C_ACC],
+		["Slide", str(roll.name), float(roll.far) / float(Rolls.KINDS.light.far), ui.C_ACC],
 		["Backpack", "%d / %d" % [lo.used(), lo.capacity()], float(lo.used()) / float(maxi(1, lo.capacity())), ui.C_DIM if lo.free_slots() >= 0 else ui.C_BAD]]
 	var strip := HBoxContainer.new()
 	strip.custom_minimum_size = Vector2(w, 0)
@@ -531,10 +531,11 @@ func belt_grid(v: VBoxContainer, w: float):
 	var bo = g.boosts
 	var bx := n
 	var gear: Array = bo.SUPPLIES + bo.local_nades()
-	n += int(bo.STIM_MAX) + int(bo.EACH_MAX) * gear.size()
+	var small: int = int(bo.STIM_MAX) + (int(bo.DOSE_MAX) if bo.doses() > 0 else 0)
+	n += small + int(bo.EACH_MAX) * gear.size()
 	for i in range(n - bx):
-		ghosts.append("medpen" if i < int(bo.STIM_MAX) else "grenade")
-	for k in bo.STIMS + bo.LOCAL_STIMS + bo.COOKED + gear:
+		ghosts.append("medpen" if i < small else "grenade")
+	for k in bo.STIMS + bo.LOCAL_STIMS + bo.COOKED + bo.DRUGS + gear:
 		if k == bo.SUPPLIES[0]:
 			bx = n - int(bo.EACH_MAX) * gear.size()
 		for j in range(bo.count(k)):
@@ -563,6 +564,9 @@ func belt_grid(v: VBoxContainer, w: float):
 				var bk: String = t.boost
 				if g.boosts.is_stim(bk):
 					var set_it: bool = g.boosts.ready_stim() == bk
+					if bk in bo.DRUGS:
+						acts.append(["Load it now" if bk == "cindrite" else "Take it now", func(): g.highs.take_now(bk), g.highs.lock(bk) != "", g.highs.lock(bk)])
+						acts.append(["Back in the hold", func(): g.highs.put_back(bk), not at_ship])
 					acts.append(["Ready for " + g.controls.label("stim"), func(): p.st()["stim"] = bk, set_it])
 				elif bk != "cell":
 					acts.append(["Ready to throw", func(): p.st()["nade"] = bk, g.boosts.nade() == bk])
@@ -643,12 +647,12 @@ func pack_block(v: VBoxContainer, w: float):
 		if not loot.is_empty():
 			acts2.append(["Put in the container", func(): lo.drop_into(loot.items, k, n), false])
 		var sz: int = lo.slots_for(k, n)
-		return {"sub": "%d slot%s%s" % [sz, "" if sz == 1 else "s", ("  ·  worth %s CR each" % g.fmt(lo.value_of(k))) if lo.value_of(k) > 0.0 else ""], "acts": acts2}, after, w)
+		return {"sub": "%d slot%s%s" % [sz, "" if sz == 1 else "s", ("  ·  worth ₢%s each" % g.fmt(lo.value_of(k))) if lo.value_of(k) > 0.0 else ""], "acts": acts2}, after, w)
 	var row: Array = []
 	if at_ship and not lo.pack().is_empty():
 		row.append(_btn("Everything into storage", func(): lo.unload_all()))
 	if market and lo.sell_value() > 0.0:
-		row.append(_btn("Sell all valuables (%s CR)" % g.fmt(lo.sell_value()), func(): lo.sell_all()))
+		row.append(_btn("Sell all valuables (₢%s)" % g.fmt(lo.sell_value()), func(): lo.sell_all()))
 	if not row.is_empty():
 		v.add_child(ui.hbox(row))
 	elif lo.pack().is_empty() and lo.stowed().is_empty():

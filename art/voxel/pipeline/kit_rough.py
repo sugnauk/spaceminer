@@ -394,7 +394,7 @@ def _feature(m, kind, rnd):
     steel, so the regional kits recolour it with the rest of the floor."""
     h = m.heights()
     top = int(np.median(h[h > 0]))
-    x, y, z = m._grid()
+    x, y, z = (q / getattr(m, "f", 1.0) for q in m._grid())          # in cells
     cx, cy = rnd.choice((-5, -2, 2, 5)), rnd.choice((-5, -1, 3))
     u, v = np.abs(x - cx), np.abs(y - cy)
 
@@ -444,6 +444,20 @@ def _feature(m, kind, rnd):
         lay((u < 0.6) & (np.abs(v - 4.2) < 0.6), 1, 2, "steel")
 
 
+def _wear(m, rnd):
+    """A few fine scratches on a tile built in fine cells, a shade paler: a dark
+    one is black in some halls' colours, and the same on every tile."""
+    h = m.heights()
+    top = int(np.median(h[h > 0]))
+    for _ in range(rnd.randint(1, 2)):
+        i, j, n = rnd.randrange(4, m.sx - 12), rnd.randrange(4, m.sy - 8), rnd.randint(3, 7)
+        lean = rnd.choice((0, 0.5, -0.5))
+        for k in range(n):
+            a, b = i + k, int(j + k * lean)
+            if h[a, b] == top and int(m.g[a, b, top - 1]) not in KEEP:
+                m.g[a, b, top - 1] = _tone(m.g[a, b, top - 1], False)
+
+
 def floor_tile(build, seed=1, feature=None, plates=0, chip=0.0, bump=0.0, dapple=0.03, grit=0.0006, light=0.1, matte=True):
     """Builder: build() roughened, with headroom, optional plate steps and
     one feature (hatch, vent, cable, drain, scuff: a riveted patch). v0.55: no chips or bumps
@@ -451,6 +465,16 @@ def floor_tile(build, seed=1, feature=None, plates=0, chip=0.0, bump=0.0, dapple
     as noise across a whole floor)."""
     def b():
         m = build()
+        if hasattr(m, "f"):                          # built in fine cells (finer.py): no speckle, a scratch or two
+            grow(m, 4)
+            _wear(m, random.Random(seed * 17 + 5))
+            if matte:
+                g = m.g.copy()
+                for a, b2 in FLOOR_MAP.items():
+                    m.g[g == M[a]] = M[b2]
+            if feature:
+                _feature(m, feature, random.Random(seed * 31 + 7))
+            return m
         # two layers of headroom: lifted plates and bumps sit one above the
         # deck, and a top at the sprite's depth bound draws as a dark side
         # face (v0.37 fix: lifted plates read as black squares)

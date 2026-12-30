@@ -117,7 +117,7 @@ static func _links_of(s, i: int) -> Array:
 
 ## Can this scene use the suit light (not the prison: no suit there).
 static func usable(s) -> bool:
-	return s.theme() != "prison"
+	return str(s.mission.get("type", "")) != "prison"
 
 ## Move some of the site's own guards into the side tunnels to wait.
 static func _ambushes(s, r: RandomNumberGenerator):
@@ -310,6 +310,8 @@ static func _beam(s):
 	(d.beam as Node2D).queue_redraw()
 
 static func _draw_beam(s, n: Node2D):
+	if s.duel.place != null and s.duel.box.has_point(s.player.p):
+		return                      # a lit picture (duel_place.gd): the light on people is enough
 	var d: Dictionary = s.dark
 	if not bool(d.on) or s.dead or (d.pts as PackedVector2Array).size() < 3:
 		return

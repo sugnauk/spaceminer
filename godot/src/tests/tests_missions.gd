@@ -1102,8 +1102,8 @@ func test_playtest_fixes():
 	var pz: int = J.prize_ore(int(g.S.current), 0)
 	ok(g.db.rarity(pz) >= 1, "a prize rock is never plain stone or iron (%s)" % g.db.res(pz).name)
 	# board titles: first letter up, pay not repeated, "T8" kept whole
-	ok(g.contracts_app.title_case("escort a freighter to Fuel Stop T8 (7800 CR)") == "Escort a freighter to Fuel Stop T8", "board titles keep their words and drop the repeated pay")
-	ok(g.contracts_app.title_case("escape pod with 1 aboard off Null (3650 CR, 5475 with a med bay)") == "Escape pod with 1 aboard off Null", "rescue titles read as sentences")
+	ok(g.contracts_app.title_case("escort a freighter to Fuel Stop T8 (₢7800)") == "Escort a freighter to Fuel Stop T8", "board titles keep their words and drop the repeated pay")
+	ok(g.contracts_app.title_case("escape pod with 1 aboard off Null (₢3650, 5475 with a med bay)") == "Escape pod with 1 aboard off Null", "rescue titles read as sentences")
 	# the autopilot flies round the exchange instead of wedging in its docks
 	var spots: Array = g.exchange.spots(0)
 	if not spots.is_empty():
@@ -1278,8 +1278,10 @@ func test_outlaw_port():
 	var ex = g.exchange
 	ok(u.outlaw_si() == g.db.system_by_key("outlaw_port") and not u.lawful(u.outlaw_si()), "Gallows Rock has its own lawless system on the atlas")
 	g.db.systems[3]["outlaw_port"] = true
+	u._outlaw_of = Vector2i(-1, -1)      # it is looked for once a galaxy
 	ok(u.outlaw_si() == 3, "a system tagged outlaw_port takes it (the galaxy remap)")
 	g.db.systems[3].erase("outlaw_port")
+	u._outlaw_of = Vector2i(-1, -1)
 	var wi: int = u.outlaw_wi()
 	g.S.current = 0
 	ok(ex.den_port(0).is_empty() and not ex.ports(0).any(func(p): return str(p.kind) == "den"), "no outlaw port at Kepler Reach")

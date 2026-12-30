@@ -76,8 +76,8 @@ func _covered() -> bool:
 	var pv = g.planet_view
 	if pv == null or not pv.visible:
 		return false
-	var at: Vector2 = get_canvas_transform().affine_inverse() * g.bg.sun_at
-	var d: Vector2 = at - Vector2(g.rocks.ring(int(g.S.current)).c)
+	var at: Vector2 = get_global_transform_with_canvas().affine_inverse() * g.bg.sun_at
+	var d: Vector2 = at - pv.centre()
 	return Vector2(d.x, d.y * g.tilt_sy()).length() < float(pv.radius)
 
 ## The star's own colour on everything out here, and the sky's in the shade.
@@ -110,7 +110,7 @@ func _draw_swim():
 			var a: Vector2 = h[0]
 			var b: Vector2 = a + h[1] * h[2]
 			var c := Color(1, 1, 1, clampf(h[4], 0.0, 1.0) * clampf(g.camera.zoom.x * 1.4, 0.3, 1.5) * 0.66)
-			swim.draw_polygon(PackedVector2Array([b - x * 1.5, b + x * 1.5, a + x, a - x]), PackedColorArray([c, c, c, c]),
+			swim.draw_primitive(PackedVector2Array([b - x * 1.5, b + x * 1.5, a + x, a - x]), PackedColorArray([c, c, c, c]),
 				PackedVector2Array([Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]))
 	hot.clear()
 
@@ -136,6 +136,6 @@ func _draw_post():
 		bolts.append(Vector4())
 	m.set_shader_parameter("bolts", bolts)
 	m.set_shader_parameter("bolt_col", row.storm_col)
-	var inv := get_canvas_transform().affine_inverse()
+	var inv := get_global_transform_with_canvas().affine_inverse()       # the world is squashed as well
 	post.draw_set_transform_matrix(inv)
 	post.draw_rect(Rect2(Vector2.ZERO, vs).grow(vs.x), Color.WHITE)      # well over the edges: the camera moves on before this is shown

@@ -4,16 +4,16 @@ extends RefCounted
 ## hidden hold in contraband.gd, stealth signature in pilot.gd and the
 ## Hound's tracking and prisoner cell in merc.gd.)
 ##
-## Dropship crew (Harrow, ticket #81):
-##  * Hire up to the hull's "crew" seats (the Harrow has 4) at a station, for
-##    SQUAD_FEE each per mission. Fly to an on-foot contract site and they
-##    board with you as AI allies (src/stations/derelict.gd): they follow
-##    you, take cover and shoot.
-##  * Crew who go down can be revived on the spot (E next to them). Anyone
-##    still down when you leave is patched up for DOWN_BILL each, free if
-##    you're flying a ship with a med bay.
-##  * The crew's contract ends when the mission is done (or you go down);
-##    leave early and they stay on for the next try.
+## Landing party (the hull's "crew" seats: 4 on the Harrow, 2 on the Cataphract):
+##  * Your own crew (onfoot/crew.gd) go ashore with you, on every on-foot job:
+##    the first in your list who are aboard and fit, unless you keep them on
+##    the ship (`stay` on the person). squad() says who; derelict.gd
+##    spawn_allies() puts them beside you. They follow, take cover and shoot.
+##  * Whoever goes down can be revived on the spot (E next to them). Anyone
+##    still down when you leave is hurt and rests a while (crew.gd HURT),
+##    unless you're flying a ship with a med bay. Nobody dies of it.
+##  * Once the seats, the wingmen and the turrets could be filled with
+##    nameless hired help: _settle_old() pays an old save back for them.
 ##
 ## Rescue (Lifeline, ticket #84):
 ##  * Rescue calls at a station: stranded pilots or escape pods drifting off
@@ -30,10 +30,11 @@ extends RefCounted
 var g
 var store_key := "roles"
 
-const SQUAD_FEE := 450.0          # per crew member, per mission
-const SQUAD_HP := 80.0
-const DOWN_BILL := 200.0          # per crew member left down, no med bay
-const SQUAD_NAMES := ["Brannock", "Ayo", "Teller", "Quill", "Marisol", "Dutch", "Kovac", "Renny", "Sato", "Grieve"]
+const SQUAD_HP := 80.0            # marines and others who fight beside you in a story
+## What the hired help of older saves had cost: a seat, a wingman, a turret by size
+const OLD_SEAT := 450.0           # at rank 2
+const OLD_WING := 2500.0          # at rank 1
+const OLD_TURRET := {"S": 400.0, "M": 800.0, "L": 1600.0, "XL": 3200.0}
 const RESCUE_OFFERS := 2
 ## Rescue minutes, priced by payscale.gd at the rank of the ship you fly
 const RESCUE_MIN := 2.5
@@ -63,7 +64,7 @@ func connect_bus():
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"squad": [], "missions": 0, "revives": 0, "offers": {}, "rescues": [], "next_id": 1, "rescued": 0,
+	return {"missions": 0, "revives": 0, "offers": {}, "rescues": [], "next_id": 1, "rescued": 0,
 		"rescue_pay": 0.0, "injury": 0.0, "healed": 0}
 
 func store_migrate(_s: Dictionary, _from_version: int):
@@ -82,62 +83,55 @@ func seats() -> int:
 func has_medbay() -> bool:
 	return bool(hull().get("medbay", false))
 
-# ------------------------------------------------------------- dropship crew
+# ------------------------------------------------------------- landing party
 
-func squad() -> Array:
-	return st().squad
-
-## Why you can't hire crew right now ("" when you can).
-func hire_lock() -> String:
-	if seats() <= 0:
-		return "This ship has no crew bay (fly a Harrow)"
-	if not g.fuel.at_station():
-		return "Dock at a station to hire crew"
-	if squad().size() >= seats():
-		return "Every seat is taken"
-	if float(g.S.credits) < SQUAD_FEE:
-		return "Not enough credits"
-	return ""
-
-## Hire one crew member for the next mission.
-func hire() -> bool:
-	if hire_lock() != "":
-		return false
-	g.S.credits = float(g.S.credits) - SQUAD_FEE
-	var taken := {}
-	for c in squad():
-		taken[str(c.name)] = true
-	var name: String = SQUAD_NAMES[rng.randi() % SQUAD_NAMES.size()]
-	for i in range(SQUAD_NAMES.size()):
-		if not taken.has(name):
-			break
-		name = SQUAD_NAMES[(SQUAD_NAMES.find(name) + 1) % SQUAD_NAMES.size()]
-	squad().append({"name": name})
-	g.notify("%s signs on for your next mission (%s CR)" % [name, g.fmt(SQUAD_FEE)], Color("#8fe07a"))
-	return true
-
-## Crew who board with you: only as many as this hull has seats.
-func boarding() -> Array:
-	if seats() <= 0:
+## Your crew who go ashore with you, on contract m.
+func squad(m := {}) -> Array:
+	var n := seats()
+	if n <= 0:
 		return []
-	return squad().slice(0, seats())
+	var own: Array = g.bonds.along(m)          # already with you: it's their mission
+	return g.crew.aboard().filter(func(c): return g.bonds.able(c) and not c.get("stay", false) and not own.any(func(o): return is_same(o, c))).slice(0, n)
 
-## The derelict scene reports back as you leave. `done`: the contract is
-## finished (or you went down), so the crew's contract ends.
-func squad_back(down: int, done: bool):
-	if boarding().is_empty():
+## Keep somebody on the ship, or take them along again.
+func keep_aboard(c: Dictionary, stay: bool):
+	c.stay = stay
+
+## A site reports back as you leave it, with everyone who stood beside you.
+## `done`: the contract is finished (or you went down).
+func squad_back(allies: Array, done: bool):
+	var on: Array = allies.filter(func(a): return a.get("squad", false))
+	if on.is_empty():
 		return
-	if down > 0:
+	var down: Array = on.filter(func(a): return a.down)
+	if not down.is_empty():
+		var names := ", ".join(down.map(func(a): return str(a.name)))
 		if has_medbay():
-			g.notify("Your med bay patches up %d crew" % down, Color("#8fe07a"))
+			g.notify("Your med bay patches up %s" % names, Color("#8fe07a"))
 		else:
-			var bill := DOWN_BILL * down
-			g.S.credits = float(g.S.credits) - bill
-			g.notify("Medical bill for %d downed crew: -%s CR" % [down, g.fmt(bill)], Color("#ffb347"))
+			for a in down:
+				a.mate.hurt = g.crew.HURT
+			g.notify("%s got hurt and will need some rest" % names, Color("#ffb347"))
 	if done:
 		st().missions = int(st().missions) + 1
-		st().squad = []
-		g.notify("Your crew's contract is done", Color("#8fd8ff"))
+
+## Hired help in an older save is paid back, once.
+func _settle_old():
+	var back := 0.0
+	var s := st()
+	if s.has("squad"):
+		if s.squad is Array:
+			back += g.pay.grown(OLD_SEAT, 2) * s.squad.size()
+		s.erase("squad")
+	back += g.pay.grown(OLD_WING, 1) * g.merc.drop_nameless()
+	if g.pilot.st().has("crew"):
+		if bool(g.pilot.st().crew):
+			for sz in g.ship.guns(true):
+				back += float(OLD_TURRET.get(sz, 400.0))
+		g.pilot.st().erase("crew")
+	if back > 0.0:
+		g.S.credits = float(g.S.credits) + back
+		g.notify("Hired help is gone: ₢%s back. Your own crew land with you and man the turrets, and captains who like you can fly as wingmen" % g.fmt(back), Color("#8fe07a"))
 
 # ------------------------------------------------------------------ injury
 
@@ -236,7 +230,7 @@ func rescue(id: int) -> Dictionary:
 
 func describe(r: Dictionary) -> String:
 	var who := ("escape pod with %d aboard" % int(r.n)) if r.pod else ("%d stranded pilot%s" % [int(r.n), "" if int(r.n) == 1 else "s"])
-	return "%s off %s (%s CR, %s with a med bay)" % [who, str(g.db.planets[int(r.wi)].name), g.fmt(float(r.pay)), g.fmt(float(r.pay) * LIFELINE_BONUS)]
+	return "%s off %s (₢%s, %s with a med bay)" % [who, str(g.db.planets[int(r.wi)].name), g.fmt(float(r.pay)), g.fmt(float(r.pay) * LIFELINE_BONUS)]
 
 func accept(id: int) -> bool:
 	var wi := int(g.S.current)
@@ -275,7 +269,7 @@ func step_rescues(docked: bool):
 			st().rescued = int(st().rescued) + int(r.n)
 			st().rescue_pay = float(st().rescue_pay) + pay
 			g.bus.emit_event("contract", {"id": "rescue:%d" % int(r.id), "kind": "rescue", "state": "done", "pay": pay, "grade": tier_of(r)})
-			g.notify("Survivors delivered: +%s CR%s" % [g.fmt(pay), " (med bay bonus)" if pay > float(r.pay) else ""], Color("#8fe07a"))
+			g.notify("Survivors delivered: +₢%s%s" % [g.fmt(pay), " (med bay bonus)" if pay > float(r.pay) else ""], Color("#8fe07a"))
 
 func _on_destroyed(info: Dictionary):
 	if str(info.get("who", "")) != "player":
@@ -300,6 +294,7 @@ func step(dt: float, docked: bool):
 	if tick < 0.25:
 		return
 	tick = 0.0
+	_settle_old()
 	step_rescues(docked)
 
 func draw(dr, wi: int):
@@ -309,7 +304,7 @@ func draw(dr, wi: int):
 		var pulse := 0.5 + 0.5 * sin(g.time * 4.0)
 		if not g.ffx.near():
 			dr.ci.draw_rect(Rect2(r.p - Vector2(5, 5), Vector2(10, 10)), Color(1.0, 1.0, 1.0, 0.9))
-		dr.ci.draw_arc(r.p, PICKUP_R, 0, TAU, 32, Color(1.0, 0.35, 0.3, 0.15 + 0.25 * pulse), 1.5 / maxf(0.25, g.zoom))
+		g.jrings.ring(r.p, PICKUP_R, Color(1.0, 0.35, 0.3, 0.15 + 0.25 * pulse))
 		dr.label(r.p + Vector2(0, 40 if g.ffx.near() else 24), "ESCAPE POD" if r.pod else "STRANDED PILOT", Color("#ff8a7a"), 8)
 
 func hud_text() -> String:
@@ -329,14 +324,11 @@ func hud_text() -> String:
 
 func career_lines() -> Array:
 	var s := st()
-	var out: Array = ["Rescue and crew", "Survivors rescued %d (%s CR)  //  crewed missions %d  //  crew revived %d" % [int(s.rescued), g.fmt(float(s.rescue_pay)), int(s.missions), int(s.revives)]]
+	var out: Array = ["Rescue and crew", "Survivors rescued %d (₢%s)  //  crewed missions %d  //  crew revived %d" % [int(s.rescued), g.fmt(float(s.rescue_pay)), int(s.missions), int(s.revives)]]
 	for r in rescues():
 		out.append(("Aboard: " if r.aboard else "Rescue call: ") + describe(r))
 	if not squad().is_empty():
-		var names: Array = []
-		for c in squad():
-			names.append(str(c.name))
-		out.append("Crew for your next mission: %s" % ", ".join(names))
+		out.append("Landing with you: %s" % ", ".join(squad().map(func(c): return str(c.name))))
 	if injury() > 0.0:
 		out.append("Injured: -%d health on foot until a med bay patches you up" % int(injury()))
 	return out

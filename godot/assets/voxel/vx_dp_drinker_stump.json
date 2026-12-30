@@ -1,0 +1,12 @@
+{
+ "name": "vx_dp_drinker_stump",
+ "voxel": 1.5,
+ "w": 55,
+ "h": 90,
+ "pad": 1,
+ "depth": 40,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.95
+}

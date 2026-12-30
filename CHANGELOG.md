@@ -2,6 +2,780 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.414.0 (2026-12-30)
+
+- Port Mercato is two thirds bigger. The mag-train now takes 10 to 14 seconds between stops, past neon towers, houses and yards where old ships are cut up.
+- It has a fourth stop, Lantern Quay: the café, noodle shop, grill and bar have moved there, round a food court with a square and fountain behind it.
+- The harbour light now stands beside the line at Lantern Quay, and there are more houses among the ships on sale and along the market's canals.
+
+## v0.413.0 (2026-12-30)
+
+- Foreign technology is now ship parts: take goods from a faction's wrecks, build the part at your workshop bench and fit it to a ship, one per ship
+- Six parts: Vharr lance emitters, Vharr living armour, Concord shield lattice, Concord precision focusing, Clan scrap flingers and Clan scavenger rigs
+- They work on the ship you fly, and on your ships on guard or out of your bay
+- If you owned one of the six, the finished part is waiting at any bench. Spawning pods, swarm coordination, salvaged plating, harmonic reactors and relic resonance are gone and refunded
+- An open trade treaty now makes that faction's parts take a fifth less of their goods
+
+## v0.412.0 (2026-12-30)
+
+- Enemy ships no longer show the name of an ability before they use it. Watch the ship instead: rockets slide out of their tubes, gunports light up along the side facing you, a claw swings out on its chain, and so on for all 17.
+- Each of those warnings has a sound of its own, so you can tell them apart by ear.
+
+## v0.411.0 (2026-12-29)
+
+- Your own ships now guard your stations. On the Fleet page, pick a ship you aren't flying, somebody from your crew to fly it, and a station. The station repairs them for free.
+- If a ship on guard is shot down, its pilot is in an escape pod and the ship is an insurance claim.
+- The nameless warships built at shipyards are gone. Any you had are paid back, with their materials. Gun batteries stay, on the Fleet page.
+- The late game invasion now comes from whoever you went to war with in the story, and their enemies help you hold them off. Calling a truce ends it.
+- Stations no longer need power. Power stations, assay laboratories and the Fleet power routing upgrade are gone and paid back. Drones and refineries always work at full speed.
+
+## v0.410.1 (2026-12-29)
+
+- The ship market, Collection, Achievements and Blueprints pages open much faster.
+- Opening the system map again no longer repaints every planet.
+- No more short freeze when you arrive where rival miners work, and big station halls load a little faster.
+- Pirates can hear you cut a rare rock in lawless space again.
+- Fixed: photo mode slowing down in stations, the pet shelter list jumping to the top, and pilot console and map buttons failing after you had left the place.
+- Fixed: missing pieces of bridge shadows in towns.
+
+## v0.410.0 (2026-12-29)
+
+- Company freighter routes are gone. The cargo jobs you fly yourself are unchanged.
+- Freighters and the Mercenary charter you had bought are refunded when your game loads.
+- Your own crew now land with you from a Harrow or Cataphract, on every mission on foot. Choose who stays on the ship on the Crew page.
+- Crew who are still down when you leave a mission get hurt and rest for a while. A med bay on your ship patches them up at once.
+- Wingmen are now captains you know. Ask one who likes you to fly with you, in their own ship. If they are shot down, go and pick up their pod.
+- Your crew take turrets that have no bot. Gunners aim best.
+- Nameless hired troops, wingmen and rented turret robots are gone. Anything you had hired is paid back.
+- Ship mastery now grows from whatever you fly a ship for: fighting, hauling, trading at a profit, exploring and salvage count as well as mining.
+- Each ship offers mastery paths that suit it. Only ships with a mining tool offer the mining paths, and only ships that carry drones offer fleet command.
+- A new path, Gunnery: more gun damage, faster shield recharge and stronger shields.
+- Mastery you already earned is kept, and so is the path you chose.
+- Mastery rank descriptions now only list what the ranks really do.
+- Central Free Port is spread out like Concord Prime: five separate areas joined by a tube, with the Open Exchange, Silk Row, the Lantern Market, Chandlers' Quay and the ship auction each at a stop of their own.
+- Kepler is spread out too, in its own smaller way: three stops, the Ring Docks, the Town Market and the Pilots' Hall, with longer rides between them through homes, gardens and dry docks.
+
+## v0.409.0 (2026-12-29)
+
+- The prison ship is on a shift now: guards play cards, eat and sleep until they notice you, a dog walks the spine, and somebody comes to look when the watch post goes dark.
+- Prisoners sleep, sit and pace in their cells, and call to you. Trusties are let out to work: talk to one and they will pull the breakers or slip you the cell key.
+- In a prison riot the rioters sit round their fires, and two tied-up officers will help if you cut them loose.
+- The refinery has a works crew who carry on in the heat. They can cool a channel or send the steam over for you, and on a meltdown one of them opens a valve.
+- In a Vharr nest, workers carry from the vats to the eggs and tenders calm the clutches. The doors open for them, so you can slip in behind one. Somebody who never got out may be hiding there.
+- At a fallen ship, both camps have a cook, a medic with a patient and a carrier who will help you while their crew has nothing against you. The crew that wins goes back to its fire.
+- Some fallen ships are now reached at first light or in a storm.
+- In a Vharr nest, nobody starts out standing in the acid any more, which used to wake the whole nest before you had moved.
+
+## v0.408.0 (2026-12-29)
+
+- Eight stations now have a fish tank each, stocked with fish from their own worlds, from glassfins at Glacier Drift to cinder eels at Ember Verge. Drop them some food as you pass.
+- The fish tank in your base's armoury is gone.
+- The telescope on your base's observation deck works: look at the other worlds round your star, and the star itself.
+
+## v0.407.1 (2026-12-29)
+
+- Giant beasts now flatten the plants they fight in: dry grass goes down under the Great worm, sedge under the Stone stingray's wings and falls, and frost flowers and crystals break where a tentacle, a tail or a falling star lands.
+
+## v0.407.0 (2026-12-29)
+
+- Drone racing: sign up on the quay in Meridian for a loop along the river, or in the hangar at Kepler Reach for a tight run between the parked ships.
+- Build your drone from three bodies, four sets of blades and four batteries, and pick its paint and lights.
+- Drift, slipstream and clean gates fill your boost. Three local pilots race you, in three classes.
+- Prizes are a little money, and parts, paints and lights you can only win by racing.
+
+## v0.406.0 (2026-12-29)
+
+- Shooting galleries: four cities have a stall with tin ships on chains, a lent rifle, forty seconds and a list of the best scores.
+- At five outposts there are cans on a fence. Twelve shots with your own gun, and a can hit again in the air is worth more.
+
+## v0.405.0 (2026-12-29)
+
+- Darts: eight station bars now have a dartboard and a regular who plays there. Play 201 down to exactly zero, for fun or for money.
+- Move the ring, hold until your hand is steady, let go. Hold too long and your arm tires. Works with mouse, keys, pad and touch.
+- Dartboards are on the maps under Games.
+- People in stations no longer stand in or walk through pool tables and arcade machines.
+
+## v0.404.0 (2026-12-29)
+
+- Nine giants of space now live somewhere you can find: the Nebula leviathan off Borealis, the Ring eel in the rings of Whiteout, the Storm cloud ray off Quench, the nautilus at the black hole in Eidolon Rift, the Sunwing off Driftbone, the Ship eater off Signal, the Moon drinker off Coldlamp, the Old Ram off Wakefall and the Squatter off Lastshift.
+- Each place gives itself away: cargo lost among giant bones, a black gap in the ice, a storm that has stood still for sixty years, running lights that never answer. People near by call you, and you can hail their boats.
+- Go in with no contract, as early as you dare. Beat one and it is dead for good, and its place changes: convoys cross the bones, the gap fills with ice, a lane opens through the storm, lost ships can be salvaged, the whalers' buoys burn for all of them.
+
+## v0.403.0 (2026-12-28)
+
+- Three more giants have one home each, to be found and won once. The Hillback lies across a road on Waymark, the Volcano crab sits in a lava lake on Emberlode, never twice in the same place, and the giant stag keeps a meadow on Lattice where the trees are scored far above your head.
+- Road crews, surveyors and rangers live beside them, call for help and talk about what they have seen.
+- Beat one and the place changes: the road runs straight and herders settle, the crab's cold shell becomes a landmark, and the herds come home.
+
+## v0.402.0 (2026-12-28)
+
+- The Great worm, the Ice kraken, the Stone stingray and the Spotted eagle ray are fought on ground of their own: rippled dunes and red rock, clear cracked ice with frost flowers, split slate in the rain, and star pools among crystals. Broken shelves, ice ridges, old bones and a shore of pines stand round them.
+- The parts of a giant beast you can hurt no longer burn gold all over: a red light shows from inside (yellow, in a few bands, on the Great worm), and the beast keeps its own colours.
+- The ground answers: crystals and frost flowers shatter, water splashes and rings, and the plants lie down where you, your shots or the giant go.
+- Each of the four now lives in one place you can find: the Barefoot Sands on Shale, the Cold Road on Hoarfrost, the Pressing Ground on Redmarch and the Quiet Glass on Lyceum. People live beside them, and the place changes once the giant is dead.
+
+## v0.401.0 (2026-12-28)
+
+- The last six outlaws have homes you can find and walk into: Sanna Kroll on Vigil, Greenwing off Scaffold, the Glass Marshal off Coffer, Thornmother on Cradle, the Crownless King off Terminus and the Brood Warden in the Vharr war base.
+- Each home gives itself away: turned road signs, a harbour nobody built, ships with one clean hole through them, a pack that follows you, a voice that says kneel, a lullaby.
+- Beat them there and the place changes for good: a rest stop with fuel, a true lighthouse, a Customs post, woods the Vharr hunters come back to, a station with people living in it.
+- With the Brood Warden dead the war base's guns fall quiet for an hour, and fewer raiders wait round Swarm space.
+
+## v0.400.0 (2026-12-28)
+
+- Six outlaws now live somewhere in the galaxy: Ivy Sorrow, Two-Coat Malo, Dax Hollow, the Tinman, the Gravekeeper and Orrin Vale. Follow the clues, find the way in and go inside whenever you like, with or without a contract.
+- Contracts and linked runs for these six now lead to their homes, and what your three jobs changed counts even if you walk in early.
+- Beat one and the place changes for good, with new people in it: a burial ground looked after again, a market where the double toll was, a wardens' post, a working smelter that sells cheap steel, a cemetery with its bell, and an office handing back stolen secrets.
+- Traders wait outside Malo's gate, boats keep watch near the other five, and people in the bars talk about all of them.
+- Fewer pirate ambushes in the Narrows once Dax Hollow is dead.
+
+## v0.399.0 (2026-12-28)
+
+- Eight outlaws have new places to be fought in: Dax's stolen hold, Sanna Kroll's basalt cliff, Malo's scrap ring, the Thornmother's briar wood, Ivy's cave of red lilies, Vale's ledger room, the Tinman's cracked slag floor and the Gravekeeper's field of helmets.
+- Flowers, papers, weeds and dust in them give way to your feet, your rolls and every blow that lands.
+- The acid along the edges of the Thornmother's wood burns.
+- Malo's blue flag has a new design.
+
+## v0.398.0 (2026-12-28)
+
+- New giant of space: the Squatter, a hermit crab that lives in a gutted warship and drags it about the dock of an old outlaw base, dug into an asteroid. Fly in over the rock, the cabins and the market. Like the Old Ram, it takes a big ship of your own, L class or up.
+- Its claws always face you, so go round it: its soft back shows through holes in the old ship's deck, two on each side.
+- It backs into its cave and strikes at you out of the dark. Stay off the line of the cave, and be ready when it comes out: it hits the deck so hard that it gets stuck.
+- When its big claw misses you it sticks in the deck. When it digs its legs in, get out of reach of the ship it swings.
+- Break enough of its back and it bursts two more holes in the ship. Then it wants yours, and comes to take hold of it. Fire or burn hard and it lets go.
+- A museum figure, a keepsake and a codex page for it.
+
+## v0.397.0 (2026-12-28)
+
+- Landings fly themselves: the autopilot takes you right into your bay at home, docks you at stations and sets you down on your pad on planets.
+- Touch the steering at any point on the way in to take over; let go and the autopilot has the ship again.
+- A waypoint set on a station or on your base now means its dock. Flying there by hand, you still press Dock or Land yourself.
+- The autopilot won't dock you with hostiles close by.
+- A new boss waits in Haven: Theron Doukas, a general whose army went home thirty years ago, holds the only road to a mine on Steadfast.
+- The fight has three stages in two places: his chariot on the cliff top, then on foot behind his shield, then out on a round stone platform over the canyon.
+- He is the only one who has the Strategos armour. He dies once, and leaves the road to the miners.
+- The Kettle is a new place to visit: a deep canyon of bare rock with a river, waterfalls and mist, and miners stuck beside it with their carts.
+
+## v0.396.0 (2026-12-28)
+
+- The tutorial now teaches you to fight: Glim takes you to your own firing range for shooting, aiming, quick reloads, vaulting, cover and kicking doors in. You can skip it.
+- The fourth of your first five jobs is a new small fight on foot: clear scavengers out of an old loading dock and free the dockhand they are holding. Falling there costs nothing.
+- Every base has a firing range for free. It is a full course with your best time kept, and you can run the loading dock again from it.
+- Landing at your home base no longer leaves you hanging in space at the autopilot approach: the ship goes down into its bay within a moment.
+- Once a landing or docking approach has begun, thrust can't push the ship off its path.
+
+## v0.395.0 (2026-12-28)
+
+- Lamps and lanterns have a cosy glow: a soft halo round each bulb and warm light on the floor, the walls and the people near it, in stations, bars, the casino, the Oruun Quarter and your home base.
+- Halls lie a little darker between their lamps, so you see where the light falls.
+- Shops are lit more gently, so the goods and floors keep their own colours.
+- A new run in every weight of armour: long, low strides with your head and shoulders level. Your speed is the same.
+- You now slide on one knee, upright with your gun ready, and strike sparks from hard floors. A slide lasts about a quarter longer and goes a little further.
+- With your gun up you move lower, feet wide apart.
+- Sprinting with a blade and shield or an armour power out uses the new run too.
+- Kicking a door in and sliding into somebody look different in light, medium and heavy armour: a high springy kick, a solid one, or a stamp that shakes the floor.
+- New armour in shops: the Hoplite, in worn bronze with a tall red crest and a cape. Wear the whole set and your shield is stronger and blasts hurt less.
+- New rare armour: the Strategos, black and gold with a crest across the helmet. No shop sells it. Its boss is on the way.
+- The whole Strategos set draws a glowing spear and a round shield. Thrust, block, or throw the spear: it goes through enemies and comes back to your hand.
+
+## v0.394.1 (2026-12-28)
+
+- Shops on stations and in cities are rebuilt in finer blocks: floors, raised stages, the grated trenches at their doors, the walls between them and everything that hangs overhead, from paper lanterns and copper pans to turbine discs and trailing baskets.
+
+## v0.394.0 (2026-12-28)
+
+- Station halls are rebuilt in finer blocks, in every style: floors, walls, stairs, railings, planted terraces, columns, light strings, fountains and shop fronts. The Oruun Quarter's floors and walls match its new homes now.
+- The bar, mission board, showroom gate, hangar floors, criminal bases' floors and the furniture inside your ship are finer too.
+- Fixed a hairline dark seam that could show between two floor tiles.
+- City street jobs have planters, benches and market crates along the way to vault, hide behind and shoot over
+- Slide into the courier to bring them down, and into hired guns before they draw. Stalls pulled down in a chase can be vaulted
+- Following somebody: slide in behind something low and they can't see you
+- Prison escapes have low cover and obstacles to vault on every leg. Tuck in behind a block and the searchlights pass over you; slide into the grille to burst out of the shafts
+- The old freight line's dead stations have more low cover, and doors to kick in
+
+## v0.393.0 (2026-12-28)
+
+- The big mission places are laid out for your new moves: low cover to slide up to, vault and shoot over in the prison ship, refinery, Vharr nest, rooftops, after hours jobs, drug labs and vaults, the casino heist, war bases and motherships
+- Many of them have doors to kick in now, on whoever stands behind
+- Each place has low cover of its own: air ducts on the roofs, metal billets in the refinery, ribbed roots in the nest
+- Drug lab workers and nest guards no longer get stuck on something lying in their way
+- Planet missions are laid out for the new moves: low crates, carts, sandbags and rocks to slide to, vault over and take cover behind, in camps, bunkers, caves, diggings, crash sites, walled bases, settlements and the convoy gorge.
+- Camps, bunkers, caves, crash sites, walled bases and the fallen ship now have walled yards with a door. Push it open quietly, or kick it in and stun whoever is behind it.
+- Knee-high rocks, logs and beds on planets no longer stop shots like a wall: you can duck behind them and vault over them.
+
+## v0.392.2 (2026-12-28)
+
+- Your armour's weight shows when you vault and take cover: light lies out flat over a crate, heavy swings over upright, lands with a thud and squats wide behind cover. Speeds stay the same.
+
+## v0.392.1 (2026-12-28)
+
+- The Oruun Quarter at Crossroads is rebuilt in finer blocks: homes with scaled roofs and planked doors, a stocked kitchen, tools on the workshop wall, and flowers on the pool of the Great Chime. The same pieces look finer aboard the Fermata too.
+
+## v0.392.0 (2026-12-28)
+
+- Light, medium and heavy armour now move differently: quick springy steps, an even run, or long pounding strides that shake the floor a little. Slides follow suit. Speeds are the same as before.
+- Space contracts are built for the new moves: low cover to vault, slide between and duck behind along every way through stations, offices, bunkers, hideouts and outposts
+- Second ways into rooms that were dead ends, so you can go round behind whoever holds the door
+- Doors you can kick in stand first where somebody is behind them
+- You can shoot over and vault tables, benches and fuel carts
+- Fixed: a badly hurt enemy whose magazine ran dry at the same moment forgot to fall back
+- Your crew and your pets get along at home: they stroke them, fill their bowls, roll them a ball and call them over.
+- Cats lie on laps, dogs lie at people's feet, and each has a favourite among the crew.
+- Your crew talk about your cat and dog by name.
+- Shops in most stations have a bigger floor, with more room to walk between the goods.
+- The camera leans in when you stop to look at something in a station shop, and stays put when you just walk past.
+- On a phone the item's card moves aside, so you can see what you are buying.
+- The bigger shops are furnished for their trade, with rugs, workbenches, racks, seats, plants and people at work, and there are stalls, benches and trees beside them.
+- Vault: sprint at a low crate, wall or bench and you go over it without stopping. Or press the slide key right in front of one.
+- Snap to cover: slide into a crate or a wall in a fight and you stay tucked in behind it. Behind something low, shots from the far side hit it instead of you. Aim or shoot to come up over it, or to lean out round a corner, and let go to drop back.
+- New low cover in mission sites, made for each kind of place: sandbags in bunkers, white transit cases in company facilities, timber and ore boxes in caves.
+- Loader factory: the assembly lines run now. Vault over them, hide behind the loaders riding along, or stop the belts at the console.
+- Cave hideouts: ore carts roll on rails. Shove one to knock down whoever stands in its way, or walk along behind it.
+- Bunkers: the first gun nest now guards open ground with rows of sandbags to vault from one to the next, and its sides are open.
+- Company offices: rows of low desks to vault, some with glass on top that shatters when it is shot.
+
+## v0.391.0 (2026-12-27)
+
+- Grass, reeds and flowers on every planet now stay down, short grass too, where someone has been: a faint trail when you walk, a clear one when you run, a clearer one when you slide. Animals and people leave them too.
+- Shots clip the plants they pass through, and a grenade flattens a circle and sends a wave of wind through the grass and the treetops.
+- Giants, the mech suit and convoys leave paths of flattened plants. Everything slowly stands up again.
+
+## v0.390.0 (2026-12-27)
+
+- A new assault walk: gun up, your chest and gun stay dead level while your legs do the work. Feet plant and stay planted, you step sideways without crossing them, and you back off toe to heel.
+- Your gun now sits at your hip until you aim. Aim, and it comes up into your shoulder as the ring closes; let go and it drops back.
+- Running, aiming, sliding and reloading all flow into each other.
+- Reloading is a proper move: the gun tips up, your hand pulls the old magazine out, takes a new one from your belt and slams it in. Shells go in one at a time.
+- The red aim line starts at the end of your barrel and runs to your crosshair.
+- City walls, quays, crater lips, domes and crystal hedges are rebuilt in blocks as small as your armour's, with stonework, bolts, panes and leaves you can make out.
+- So are the cities' landmarks: the Great Furnace, the harbour light, the wind tower, the giant crystals and the marsh purifier.
+- Rock arches, spires, cave mouths, camps, bunkers, wrecks and drill rigs on open planet ground are rebuilt in finer blocks, matching your armour.
+
+## v0.389.0 (2026-12-27)
+
+- The 12 named outlaws and the 17 giants can each be killed only once. No contract, hunt, ambush or chance meeting brings a dead one back.
+- Named outlaws now always drop their whole armour set and their gun.
+- Every giant that has an armour set gives all the giant parts it takes. The Storm cloud ray now gives the parts for the Storm ray armour.
+- Gear and parts from a boss you have killed can't be lost for good. If you leave them behind or lose them, they turn up at your base.
+- Each boss you beat leaves a clue to another one. You can still fight them in any order.
+- Bounty contracts have ten mini bosses instead of six, each with armour, a gun, a trick and loot of their own. They can turn up again and again.
+- An outlaw's ambush is now led by one of their captains, not by the outlaw.
+- Bitter bait takes four glands instead of two, and no longer spoils a giant's rarest part.
+- In an older save every boss is alive once more. You keep your gear and trophies.
+- A new giant beast lives in the glowing wilds: the Lantern stag. It is fast, and its antlers light up just before it comes for you.
+- Its fight has three stages. Get it to run its antlers into one of the great old trees, find it when its lights go out, and stay on the right side of it when it has torn off an antler.
+- Its home is a wide meadow of lilies, poppies, bells and lavender that all bend in the same wind, with great old trees hung with blossom.
+- Read its tracks, call it with a rival's antlers, and take home every part of it and a figure for your base.
+- Your armoury has room for a seventh giant's figure.
+- The meadow feels what happens in it: charges, landings and grenades lay the flowers flat, you leave a trail as you walk, petals fly, and it all slowly stands up again.
+- Hipfire is now wild: shoot without aiming and your rounds go wide. Aim, and they go where you point.
+- A ring round your crosshair shows how far your shots can stray, and closes as you bring the sights up. On a pad or touch, two lines from the gun show the same.
+- Sidearms and submachine guns are the best from the hip, long rifles the worst. Shotguns hardly mind.
+- The gun bench shows each gun's hipfire spread next to its aimed spread.
+- Your museum can grow. Ambrose, the curator, sells three expansions, one after the other, and visitors pay more after each.
+- The outlaws' wings (₢300,000): an alcove and a stand for each of the twelve outlaws, with a figure of everyone you have beaten in a piece of their lair. For another ₢50,000 the builders move the hall to the middle of your base and your other rooms round it. Nothing moves until you pay for it.
+- The great hall (₢900,000): the giants of space in a ring, those of planets in a row, ship shelves with models almost twice as big, and a plinth for the captain you beat in the last war.
+- The window (₢1,500,000): the middle of the great hall's floor becomes glass, with open space under it.
+- The museum's roof changes with it when you see your base from space.
+- Trophy figures of the giants no longer hang off their stands, in the museum or the armoury.
+- Adopt a cat and a dog of your own at an animal shelter, now on ten stations (marked on the station map). Choose from nine breeds and nineteen coats.
+- They live in your base: they follow you from room to room, sleep on the armchairs, the sofa and your bed, and like being petted.
+- At their beds you choose their name, collar, bed, its colour and where it stands.
+- The cats and dogs in stations, cities and outposts are redrawn in the same blocks as you, in more breeds and coats.
+- You can sprint anywhere you walk: stations, shops, hangars, your base and aboard your ship. Hold Shift, or push the stick all the way on a pad or touch.
+- Sprinting costs stamina only while someone is after you. Everywhere else it's free.
+- A slide out of a sprint starts faster, and you come out of it still running.
+- Your run, your slide and getting back up are animated joint by joint in every armour set. Hit a wall and you brace against it.
+- Capes no longer tear when they fly out behind you.
+- Slide into somebody and they go down, in any armour. Light armour takes one person off their feet, medium two, heavy everyone in the way. A riot shield stops you unless you wear heavy armour.
+- Shots and strikes on somebody on the floor do 50% more damage.
+- Derelicts, company facilities and outposts have doors. Walk up and they open quietly. Kick one in with the strike key, or slide through it, and whoever is close behind is stunned for a second, but everybody nearby hears it. Locked doors stay locked.
+- Quick reload: press reload again as the marker crosses the gold mark and the gun is ready at once. Miss it and the reload just carries on as normal.
+- Every forced door works the same way now: a kick, your torch on a sealed ship, or a breach charge on a bunker. Whoever is right behind it is knocked flat, the rest are stunned.
+- Everybody knocked down, by a slide, a door or an armour power, goes down and takes extra damage the same way.
+- New animations for the kick, the tackle and reloading.
+- Birds, hens and the small wildlife are now made of the same size blocks as your armour, so everything matches.
+
+## v0.388.1 (2026-12-27)
+
+- The game is a much smaller download in the browser: 306 MB down to 233, with every ship, station and creature looking the same.
+- Going to another planet no longer freezes the game for a moment while it looks up what to load, and new models appear with less of a hitch.
+- Station hangars no longer load every ship that might call there, only the ones you see, so they need less graphics memory in the browser.
+
+## v0.388.0 (2026-12-27)
+
+- The murals of the bosses and giants you beat are built in blocks now, like the adverts beside them, each with the place where it happened.
+- Your own murals, the memorials, the posters your deeds put up and the sprayed-over adverts are in blocks too, and you stand in your murals block by block, in the armour you wear.
+- Two bosses now live somewhere. You can find their homes, go in with no contract, and run if you came too early.
+- The Stiltwalker waits in the Old Stand on Terra, where the loggers swear the biggest tree keeps moving.
+- The way in to its clearing is one dark gap in a wall of great dead trunks. The loggers camp outside.
+- The Moon worm sleeps in a split moon off Nyx, behind the light in the crack.
+- No marker shows a home until you find it: listen to the crowds, answer the radio, or scan for it.
+- Beat a boss at home and it stays dead, and its home changes for good. Contracts then find you another one elsewhere.
+- Reading the marks round a Stiltwalker now weakens its legs in the fight you read them for.
+- Hangars are drawn in finer blocks: space doors, trusses, the crane, tanks, pipe racks and warning beacons in every station style.
+- So are the arches, pillars, beams, holo table steps, outer hull and roof door of your home base.
+- Station bars have a jukebox: put in a coin and choose what the bar hears. Every bar has six songs of its own.
+- A ninth giant of space: the Old Ram, a scarred whale with a slab of bone on its brow, on a whaling ground full of the ships it broke.
+- It is the first giant that needs a big ship of your own (L class or up). Hedda sends you after it once you own one.
+- Against it you fight broadside: hold fire and your ship turns her side to it, and every gun goes off from bow to stern. Guns that have rested two seconds hit twice as hard.
+- It charges, sings, slaps, throws wrecks and comes up from under you. Hide behind a wreck and it knocks itself silly.
+- You look into its back as into a deep starry night. Some of the stars are its weak spots: shoot them when they turn gold.
+- A piece of its brow and a figure of it leaping over its wrecks go on show in your museum.
+- The music player in your base is now a real record player: use it to choose what plays at home.
+- 20 records, each with its own sleeve. You start with two; the other 18 are lying about in stations, cities, a hideout and the casino, and the player tells you where to look.
+- Cold Frame and the First Garden have new ground: winding tracks and rounded slopes, lava round the pirates' greenhouses, and the furrow the garden ship ploughed when she came down.
+
+## v0.387.0 (2026-12-27)
+
+- Fighters in fleet battles chase each other: they get on a tail, weave and break to shake one off, fly as wingmen, and make strafing runs along the big ships.
+- Big warships no longer park and shoot. Frigates and destroyers circle and dodge; heavy ships and flagships make slow, wide turns to bring their broadsides round.
+- Big ships fire heavy shells at each other that you can see coming, and a ship that turns away in time is missed.
+- Ships in a battle have to point their guns at what they shoot.
+- Fleet battles are fought far out from the station, in a different place each time.
+- Battlefields can be asteroid fields, ship graveyards, storm clouds, or a mix of two.
+- Asteroids stop shots from both sides, and ships fly round them.
+- Dead hulls in a graveyard give you cover: half damage, and nobody gets a missile lock on you.
+- In a storm, lock range is short, missiles lose their target, and lightning strikes whoever is near.
+- Now and then a full siege is fought beside the system's landmark.
+- The Perihelion now holds a gala night every few days: lights and banners in the hall, fireworks past the great window, the band all night and more captains at the tables.
+- The news and the galaxy map tell you about it a day ahead.
+- The criminal bases are rebuilt in finer blocks: Slake's vats, stills and drying racks, Splitrock's half-cut ships and paint bays, and the Last Call's pool, piano, pit gate and seats.
+- The fighters' board aboard the Last Call now shows the names on the ladder.
+- 19 new peaceful animals live across the galaxy, each where it belongs: hedgehogs, otters, squirrels, meerkats, tortoises, ibex, capybaras, herons, monkeys, flamingos, turtles, pangolins, glow salamanders and pill bugs on planets.
+- Cities have raccoons at the bins, squirrels by the planting and ducks with their ducklings on the water.
+- Stations keep ferrets and tortoises; outposts keep goats that climb on the crates, and pigs with piglets in the mud.
+- Every animal on the ground, birds and pets included, now takes damage and can be killed and searched wherever weapons are free.
+- The combat roll is now a slide: you drop, lean back and go in feet first with your gun up. It still carries you under a blow.
+- You can slide anywhere you walk: stations, shops, hangars, cities, your base and aboard your ship. Tap Space (B on a pad, SLIDE on touch) and chain them as much as you like. Where nobody is after you it costs no stamina.
+- You can shoot while you slide, in any direction.
+- You can lean a slide round corners, and you come out of it already moving.
+
+## v0.386.1 (2026-12-27)
+
+- The game starts more reliably in a browser: the graphics it prepares while loading, and again as you enter the game, take about a third of the time and no longer pile up. This should stop the crashes at start on Macs.
+
+## v0.386.0 (2026-12-27)
+
+- Vending machines work: buy a cold can or a hot cup and drink it as you walk
+- Food stalls and carts in stations and cities serve you a bite on the spot
+- Sit down on benches, chairs and stools, with your drink if you have one
+- The great centrepieces of the stations, criminal bases, motherships and war bases are rebuilt with twice the detail and calmer colours, from Concord Prime's planet clock and Highbank's vault door to the Vharr resin fountain and the Last Call's carousel
+- The buildings on your planet claim are rebuilt in finer blocks, from the ore drill and silo to the refinery, garage and drug lab.
+- Every thrown grenade now looks like the one you bought, in finer blocks.
+- The mirrors, cubes, crystals and consoles of the laser puzzles are finer and easier to read.
+- The Fermata's garden has real leaves and petals, and her great lamp is leaded glass in a gold frame.
+- The Works, the Trade House and the Gatehouse are rebuilt in finer blocks: the forge, cranes, silos, ore heap, hospital, harbour light and everything around them, open or shut down.
+- Caves, open pits, bunkers and the prison mine have finer rock floors and walls, concrete, cells, ore carts and floodlights.
+
+## v0.385.0 (2026-12-27)
+
+- Peaceful animals now live in open space, each where it belongs: star whales, garden turtles, leaf dragons and painted cuttlefish.
+- Fly close behind a whale and its wake makes you faster for a while.
+- Hold your mining laser on a garden turtle's shell to take the ore off it.
+- Lie still near drifting leaves: a leaf dragon may come out and lead you to a find.
+- Painted cuttlefish take on your ship's paint, and hide you in their ink when pirates or hunting animals are after you.
+- They live with the animals already there: small fish travel with the whales and clean the turtle, and nothing hunts near a whale.
+- All four are peaceful, but they can be hunted: they flee, and leave meat and hides.
+
+## v0.384.1 (2026-12-27)
+
+- Arcade machines, pool tables and Broadside tables are on the map of every place that has them, in a list called Games. Pick one and the route takes you there
+- The four arcade cabinets at Gallows Rock work now, and so do the ones in colony and Syndicate hangars
+- Seven more stations and five more cities have an arcade machine or a pool table, and two outposts have their first
+
+## v0.384.0 (2026-12-27)
+
+- Small moving parts inside ships and rooms, such as steam, seats and machine heads, are lit like the things around them again instead of nearly black.
+- Every giant of space you kill now adds a small figure of it, in a piece of the place it lived, to the museum at your base. The ones you have already killed count too. So does the Spotted eagle ray, in its crystal garden.
+- Two new sets of armour to make at your bench from a ray's parts: Stone stingray in grey stone, and Spotted eagle ray in near-black with pale edges.
+- The Storm ray helmet is narrower, and its side pieces are thicker and as tall as the whole helmet.
+- The museum at your base is rebuilt and half as big again: your giants stand on a stepped stage in the middle, and the old skeleton has moved out.
+- The museum has a place on its shelves for every ship in the game, sorted by maker. A cradle waits for each one you have not owned yet.
+- A long screen in the museum shows every story, with a lamp for each mission you have done. Your work earns bronze, silver and gold plaques.
+- The curator tells you what you are closest to filling. New achievement: The whole range.
+
+## v0.383.1 (2026-12-27)
+
+- War battles: frigates, destroyers, cruisers and flagships keep their own space and no longer sit on top of each other.
+- Everything inside the motherships and war bases is rebuilt in finer blocks: reactors, engines, great guns, war tables, bridges, stalls and homes, for the Concord, the Rustbanner Clans and the Vharr.
+- The Gemini, Halyard and Buckler have moving machinery inside at last: a clockwork convoy and a tape machine, a brass letter sorter and scale, a painting arm, paint stirrers and two shields that open.
+- Dry docks, the breaker's yard, brewing vats, gardens, egg clutches and the warship cradle inside stations are drawn in finer detail, in calmer colours
+- The gardens' grass has a rounded edge of timber boards where it meets the floor
+- Housing, trams, tracks and stops inside stations are finer too: curtains, balconies, washing lines, roof gardens and seats in the trams
+- Station towers and the great listening dish have calmer colours and softer lights
+
+## v0.383.0 (2026-12-27)
+
+- Wrecks in space are rebuilt in finer blocks: torn hulls with decks and frames showing, a freighter with her load drifting out, a courier with one wing.
+- The shield pylons of flagships, motherships and war bases, the moon Selka, the foundry landmark and the sixth ship are in finer blocks too.
+- The great stations have long straight and slanted walls instead of stepped edges, in every station style, and a little more floor along them.
+- You slide along a slanted wall instead of catching on its corners.
+- Posters and graffiti follow the slant.
+
+## v0.382.0 (2026-12-27)
+
+- Captains and leaders at the end of long missions no longer mark the floor before they strike. Watch their stance and listen; dust and cracks show what they hit.
+- Space jobs, festivals and jobs for the peaceful aliens now use rings of small lights and survey buoys instead of flat circles.
+- Signals from deep space now come from something you can see: each kind has its own sender.
+- After your first two giants of space, Hedda offers two to choose from.
+- The rock, plating, pillars, platforms, floor channels and tall pieces at mission sites are rebuilt in blocks half the size.
+- The great leviathan's skeleton now lies on the mall below the Senate in Concordia, on its bed of sand behind a brass rope.
+
+## v0.381.1 (2026-12-27)
+
+- Splitrock, Slake's Kitchens and the Last Call have a little more light on their edges and dim work lamps along their hulls, still dark and moody.
+
+## v0.381.0 (2026-12-27)
+
+- Your home base has real walls from space: storeys of lit windows under every roof and floors of rooms below the deck.
+- Every station outside Vharr space now has three shops of its own among the big chains, from Seven Stars at Concord Prime to The War Cup at Clan Hold, each with its own sign and floor.
+- Each of these stations also has its own market stall instead of the red striped one.
+- The lights in the floor before a shop now say what it sells instead of repeating its name.
+- The stepped walls of round stations have pieces of their own now: portholes, planted nooks, seats, pumps and store shelves.
+- Sunlight falls in through the big new windows on station walls.
+
+## v0.380.0 (2026-12-27)
+
+- The great landmarks of all 25 capital cities are rebuilt in finer blocks with calmer, weathered colours, to match the streets around them.
+- Bankside's lantern water wheel stands in the canal again instead of on the street.
+
+## v0.379.0 (2026-12-27)
+
+- Jump gates are rebuilt in blocks half the size: separate hull plates, pipes round the crown, open service bays, emitter houses with sunk lenses and rounded coils.
+- The Ship Sales Hall is rebuilt the same way: every maker's floor, walls, sign and showpiece, the ship stands, the lecterns and the lamps.
+- Dungeon walls have far more to them: server racks and coolant columns in facilities, torn plating and jammed shutters in deserted stations, stores and signal posts in bunkers, boarded drifts and crystal veins in mines.
+- Machinery, tanks, gun pits and rock formations now stand on the dark ground round dungeon rooms.
+- Station walls gain planted alcoves, wide windows, pump rooms and cosy benches between the plain panels.
+- Graffiti is sprayed straight onto the wall it is on, over its panels and joints, instead of on a dark slab of its own.
+
+## v0.378.1 (2026-12-27)
+
+- The Redline stim is now Fury, and the Broadside ship ability is now Full Salvo.
+- Six armour sets that shared a ship's name are renamed: Nightjar is Lurker, Vesper is Duskcoat, Kestrel is Falconer, Bastion is Siegebreaker, Talon is Thornback and Drover is Wayfarer. Anything you own is unchanged.
+
+## v0.378.0 (2026-12-27)
+
+- The Perihelion's guests now sit down, play, go to the bar and move on to the next table, and the hall is quiet by day and full at night.
+- The casino has a house band. Win big and it gets on its feet.
+- Its walls, rails and stairs are velvet, dark wood and brass now, with new booths, palms and its own Broadside table.
+- One of the galaxy's captains spends each day at the tables, and your crew will ask you to take them there.
+- Old arcade machines stand in a corner of the reel hall, and each of the three criminal bases has a pool table.
+- Criminal bases are busiest at night. Crews on the freight line and on Concord and Clan motherships now stand watches and sleep.
+- New for your base and ships: a reel machine, an arcade machine, a pool table and a casino lamp, at the decor shop.
+- Concord stations now rise in storeys of lit windows, with garden terraces along the back and decks of rooms under the hull and docks.
+- Concord Prime has its name in lights.
+- Broadside cups grow with you: the fee and the prizes follow the best ship you own, from ₢800 for a first cup up to ₢200,000 for the Captains' Cup with a capital ship.
+- Hired hands ask more of a rich captain: dropship crew and wingmen charge by the best ship you own, and cost a new pilot the same as before.
+- Relic beacons, rare tech in wrecks and rare cores pay more in a bigger ship, as other finds already did.
+- Every other great station rises in storeys of lit windows too, in its own shape and colours, with its name in lights.
+- The first time you reach a great station the camera pulls back, its horn sounds and its name comes up, as at the motherships.
+- Ships parked at the casino, the criminal bases and the freight line stations are now the same size as ships in flight.
+- The Vharr mothership, war bases and stations are grown now: shell and wax walls, comb shops, Vharr food, seats and signs. One coffee shop there is still run by people.
+- The Vharr mothership's walls no longer carry warning posters.
+
+## v0.377.0 (2026-12-27)
+
+- The Codex has pages for the casino, the old freight line, the giants, the bosses, festivals and more, with new how-to pages.
+- Twenty new achievements for bosses, giants, cards, crews, captains, heists and collections.
+- News and passers-by now talk about the casino, breakouts, robberies and the giants of space.
+- Saved photos and the last old-named achievement carry the game's new name.
+- The old belt poster now reads "For Hire", and the Perihelion advertises on walls.
+- Your museum has a new wing with a piece each from the casino, a prison break and the freight line.
+- New black market job, "Hit the lab": a crew you work for wants a rival's drug lab gone.
+- Four labs, six rooms each: grow tunnels in an old mine, a hidden farm in a dead freighter, a salt kitchen in a bunker and a rush works in an old engine hall.
+- Get past the guards and hounds, find the key to the last door, and beat the bosses smoking on their couches behind it.
+- Then your loader robots carry the drugs out while more guards arrive, and you burn the lab room by room on your way back.
+- Some guards play cards, sleep or stand about talking until they notice you.
+- Free the prisoner in the cage for extra pay: they blind the cameras for you. What reaches your hold is yours to sell.
+- Planets beside stations are redrawn: no more smeared coasts and clouds, and the ground is rough and blocky up close.
+- The Moon drinker's fight uses the same low camera as the other giants of space.
+- Block rocks and lost ships drift in the clouds where the Nebula leviathan and the Storm cloud ray live.
+
+## v0.376.0 (2026-12-27)
+
+- Broadside, the casino tables, the arcade machines and the pool table now have the same ice glass panels and buttons as the rest of the game. Cards, felt, chips and cloth look as they did.
+- One Leave button for all of them, always top right, on the menu key.
+- The people you play Broadside against have voxel faces, the same ones you see sitting at the table.
+- Motherships, war bases, criminal bases and the casino show a real face when they call you.
+
+## v0.375.0 (2026-12-27)
+
+- Camps, bunkers, caves and ore fields on planets: the crews there eat round their fires, play cards, sleep, mend their gear and keep guard dogs until they notice you
+- Most have a siren somebody runs for, and a breaker for the lamps at night. Cut the one, pull the other, or talk to the people they make dig and haul: they will do it for you and wait aboard your ship
+- Crash sites: looters kneel along the wreck and take it apart. Survivors hide away from them and call to you when you come near
+- Fires and lamps light up the ground at night, and animals you startle make the guards look round
+- Hold the settlement: until the first wave the villagers carry sacks into the hall, board up its front, hoe their beds and worry together. Then they down tools and run inside
+- The village has a dog. Shortly before the attack it runs out and barks at a road they really come by, also when a scout got it wrong
+- Ride with the convoy: the crew load crates, hammer at a drive and chat until you give the word, then climb back into their cabs
+- Defend the outpost: miners patch the walls, take cover in every wave and go back to work after it. Speak to them: they have some magazines for you
+- Deserted stations: the squatters inside have moved in. They cook, play cards and sleep in the beds that are there, and when the power comes back they wake up and go to see who did it
+- They make people strip the wrecks for them. Speak to them and they pull the fuse of the sentry guns or put the power on for you
+- Company facilities have staff at work: clerks at their desks, engineers at the machines, cooks in the canteen. Come at one from in front and their hands go up. Speak to them for a keycard or looped cameras; leave them alone and they run for the alarm
+- Guards eat lunch, play cards in the control room and sleep on the night shift
+- Pull a company's breaker: the cameras go blind and the security doors push open, until somebody puts the lights back on
+
+## v0.374.0 (2026-12-26)
+
+- Freight crews now smuggle for you: send contraband between your base, Gallows Rock and your stores at the crews' bases from the Elsewhere tab of cargo control.
+- They keep 15% of the crates instead of charging a fee, and take one load at a time.
+- You see the chance of losing the load before you send it. Policed systems on the way and bigger loads make it worse.
+- If a crew is caught they go to jail, the load is gone and nobody runs for you for 20 minutes, but they don't name you.
+
+## v0.373.0 (2026-12-26)
+
+- Climb the Hillback: when it is down, run up one of its legs and fight on its back. Keep your footing while it shakes and leans, and break the shell along its spine.
+- Once its shell splits it spits hot sap at you, then throws itself on its back. Jump clear, and it lies there open to every shot.
+- The Hillback's brow, spine and throat now glow when they can be broken, and breaking them brings it down.
+- Shopkeepers in stations, cities and motherships are now the same people every time you visit. They tell you their name, know who has the other shift and remember whether you bought something last time.
+- Cleaners have their own stretch of floor, one by day and another by night, and stop to say hello.
+- Meet a shopkeeper after work and they'll say hello there too.
+- Traders on Vharr and Clan motherships now greet you, point at what you look at and react to a sale.
+- Every criminal crew now has four jobs for you, each harder than the last, and the fourth is a big one. Ask at the boss's table, or Vesna Crowe at Gallows Rock.
+- Mother Slake's last: the Lantern Syndicate's drug vault. A packing floor in front, a cold vault behind it, and your loader robots to carry it out.
+- Vesna Crowe's last: the customs burn room, where a belt feeds seized drugs into a furnace while you're in there. Stop the belt, or be quick.
+- Greta Cutler's last: a ship stolen back out of the customs pound. Lucan Fairweather's is the casino.
+- Go in with the shift and nobody minds you until you touch something, or find a rougher way in.
+- If the Lantern Syndicate recognises you, there are no police, but they pay hunters to find you for 40 minutes of play.
+
+## v0.372.0 (2026-12-26)
+
+- Cave hideouts and bunkers: the crew inside now have a life. Walk in at supper, over cards, or with half of them asleep, and nobody stands guard right behind the airlock any more
+- Hideouts have a siren that wakes everyone. Stop whoever runs for it, or cut its wire first
+- Pull the breaker and the whole place goes dark, until one of them comes to see about it
+- People are made to work in there. Speak to them and they cut the alarm, put the lights out and show you where the ambushes wait
+- Guard dogs in hideouts and bunkers, and hostages who call out when you come near
+
+## v0.371.0 (2026-12-26)
+
+- The heist on the Perihelion: after a few break-ins at the Last Call, Lucan Fairweather has a plan for the only casino in the galaxy.
+- Visit as a guest and find ways downstairs, choose one and a crew, get past the clerks, crack the round door and fill up to six bags.
+- Out through the hall under the guards' noses, or shoot your way to the docks.
+- Get recognised and the casino bans you for 40 minutes of play, with bounty hunters looking for you all that time.
+- Everything you have lost at the casino's tables is in that vault, and comes back with you. The job returns after an hour of play.
+- Credits have a sign of their own: an open box with a long line up one side and down the other. It stands in front of every price, reward and balance in place of "CR".
+
+## v0.370.0 (2026-12-26)
+
+- Mid-space drop-offs: new Black Market work that ends at a mark in empty space instead of a station. Fly out, cut your lights and wait in the dark for the other ship.
+- You can't tell who is coming until they are close. Most are the buyer. Some are thieves: fight them off and the buyer still comes and pays more, or run and get a new place.
+- Police sometimes cross the meeting place. Stay dark and still and they fly past; light your engines and they look in your hold.
+- "Break the base": the people holding it now have a life. They play cards, eat by the fire, mend things, argue and sleep until they notice you, and it takes them a moment to get to their feet
+- The hour matters: land at night with half of them asleep, at dawn over breakfast, in the evening, or in a storm that drives them indoors
+- Whoever spots you runs for the siren, which wakes everyone and locks the posts. Cut its wire, stop the runner, or sit it out
+- At night you can pull the breaker and put the whole yard in the dark, until one of them comes to see
+- Workers dig and haul inside. They run, hide or beg when it starts, and help you if you speak to them first
+- Guard dogs smell you through walls and in the dark. A beaten dog runs off, and one whose handler falls stops fighting
+- Prisoners can be seen behind their bars, and a herd by the road bolts from shots and turns the lookouts' heads
+- The Chain: a giant jellyfish made of a hundred small ones drifts past a few planets at a time. It hurts nobody who leaves it alone.
+- Lie still beside it and its light fills your shields and energy, and it leaves you a Chain pearl to sell.
+- Keep shooting it from a small ship and it closes its ring round you: put out its lights, slip out through a gap, or hold your fire and it lets you go.
+
+## v0.369.0 (2026-12-26)
+
+- Broadside is simpler: ships are dealt like cards, and you may throw one back for another of its size.
+- More raising: after each of the two turns you can raise as many battles as you like, up to three hits each. A fold costs one hit.
+- You discard once a round, ships take three hits, and special moves all wait until every card is down.
+- A match you had open under the old rules is called off, and your stake is paid back.
+- You can take what you smuggle. Pocket up to three doses from your hold on the Street prices page and use them on foot with the stim key or from your inventory. Each is a big rush that costs you afterwards.
+- Starsalt slows everything but you, then your hands shake. Driftmoss kills the pain and hides how hurt you are. Burnrush hits hard and never tires, then you can hardly walk. Spawnglass shows people through walls, and they sense you too.
+- They hit hard: a rush as it lands, then waves of it, double vision and bent light, and a crash that keeps closing your eyes.
+- Cindrite goes in your gun instead: burning shots, but fire too long and it cooks off in your hands.
+- Take a lot and each dose does less and the crash lasts longer, until you stay off it for a while.
+- Guards who get a good look at you while you're high will search you, and a police scan can tell too.
+- Every illegal good, and each of Slake's stims, has its own container. City dealers open their coat to show what they have, and shut it when a guard looks.
+- Each criminal base has a back room: the Tasting Room at Slake's Kitchens, the Dead Shift at Splitrock and the Powder Room aboard The Last Call. Follow the bass.
+- People in there, and in the city dealers' lanes, will pay the best price of all for a single dose. The house dealer sells you one to pocket or take on the spot.
+- Dealers in the cities have a lookout who whistles when a guard comes near.
+
+## v0.368.0 (2026-12-26)
+
+- The Perihelion, the only casino in the galaxy, has opened in Ember Verge: a great ring with a terraced hotel, gardens and a domed hall in the middle. Dock at its quay and walk into the hall.
+- Orbit: roulette round a small star, with a black hole among its pockets.
+- Redline: blackjack, with a reactor that melts down over 21.
+- Meteors: throw two rocks and bet on whether the ship lands.
+- Ore Reels: slot machines with real ore, and a pot that grows with every spin.
+- You sit down and play right at the table or machine, with the hall and its guests around you. At Ore Reels you pull the lever yourself.
+- The house's own player takes you on at Broadside for any stake you can cover.
+- There is no bet limit, and the house always keeps a little. Your credits are your own business.
+- Leaving a station of the old freight line now puts you back in its own lane, not at the system's main station.
+
+## v0.367.0 (2026-12-26)
+
+- The ground remembers who walked on it. You, other people, animals and your mech leave tracks: long-lasting in sand and snow, brief in grass, filled in by storms. Follow an animal's worn path to find where it lives.
+- Tall grass, reeds and flowers part around whoever walks through them and stand up again behind you.
+- Wild animals have homes: burrows, clay mounds, stone nests, and rock lairs with old bones outside for the ones that hunt. Hoppers, lizards and foxes dive into their burrow when you scare them and peek out before they come back.
+- Wild country now has mornings, evenings and nights when you land without a contract. Foxes come out at dawn and dusk, bats swarm, herds go down to drink and lie down to sleep, and glowing moths replace the butterflies after dark.
+- New giant to hunt from your ship: the Moon drinker, a jellyfish with a clear dome that sits on a cracked moon and drinks the molten core.
+- It fights with the ground: cracks run at you and blow, the moon opens under you, and molten rock rains down. The moon comes further apart with every stage.
+- Cut its gold arms before its dome is full. If it runs over, the only safe place is right under it.
+- The Museum has a new piece for whoever kills it.
+- New giant to hunt from your ship: the Ship eater, a huge clear jellyfish in a field of wrecks. You can see the last ship it swallowed inside it.
+- It swings, throws and slams the wrecks it holds. Shoot the lights on its arms and it drops them, and a dropped wreck is cover. Then go for its stomach.
+- When it opens its mouth, fly away from it. The more wrecks it swallows, the longer it lies still for you.
+- The Museum has a new piece for whoever kills it.
+- New giant to hunt from your ship: the Sunwing, a black butterfly with an eye on every wing. It lives in the light of a lost star, and that light burns you. The only shade is behind it, right in front of its eyes.
+- Shoot its six eyes out. Each one tears a wing, and the torn pieces give you shade of your own.
+- Giant blue butterflies drift round its star once it is dead, and at some hot planets. They are harmless, and come to look at a ship that lies still.
+- The Museum has a new piece for whoever kills it.
+
+## v0.366.0 (2026-12-26)
+
+- The Vharr now take prisoners. Get arrested in their space and you wake up in the Larder, a wax cell in the nest under Vharr Gate. Nobody serves time there: get out, or be eaten
+- Tear your cell open on the heartbeat, wear their scent through the sleeping hall, and run from what they grew out of your blood
+- Leap across broken shell in open space before your air runs out, then burn your ship loose and fly
+- Caught three times? The trader at Vharr Gate will buy you out, for a price
+- Escaped? A new job lets you smash the glass that keeps your scent, and the Vharr forget you
+
+## v0.365.1 (2026-12-26)
+
+- The camera moves by itself now. It comes down low as you near a station, cruise, meet something huge, win a fight or face a boss, and goes back up when you are shot at. To keep the old view, set Camera height to Never moves in Settings.
+- The Storm cloud ray has round black eyes at the sides of its head
+- The Storm ray's toy figure in your armoury and its mural now show the Stone stingray
+
+## v0.365.0 (2026-12-26)
+
+- Old arcade machines stand in a few stations and cities. Walk up and play, for free: Swarm Watch, Loose Rock, Bulkhead and Long Haul
+- Each machine keeps its own list of best scores. Beat the locals to top it
+- A few places have a pool table: eight-ball against whoever is standing there, with touch, mouse or keys
+- Fixed a hidden error each time you went down to the tube
+
+## v0.364.0 (2026-12-26)
+
+- People do more with their time. In cities and on stations somebody plays a lute to a small crowd that claps along, friends play cards or take each other's picture, painters work at an easel, others do slow exercises in the morning, and repair crews have the floor open. Outposts have music in the day and evening, cards and repairs.
+- Cities have children: they kick a ball about (get in its way and you pass it back), play tag and hopscotch, sit and listen to the music and walk hand in hand with a grown-up. They go in at bedtime and nobody can harm them.
+- Late at night some travellers fall asleep in their seats on stations.
+
+## v0.363.0 (2026-12-26)
+
+- Animals live among people. Station cats sleep on shop counters and crates, wash, stretch and stroll about; some travellers and guards have a dog at their heel that sits when they stop and lies down when they stay.
+- Outposts keep pack oxen that follow the people who carry goods, a dog on the rounds with a guard, a yard dog, a cat, and hens where things are grown. City streets have dogs out with their owners, and the cats there now sit, wash and sleep.
+- Stop beside a cat, a dog or an ox and press the use key to pet it.
+- New giant to hunt from your ship: the Black hole nautilus, so big that you fly over its shell. It floats beside a black hole on the light in its rooms. Break them one by one.
+- It uses everything around it: it hides in the burning gas and bursts up under you, cracks a world open and throws the pieces, and drags the black hole's fire round like the hand of a clock.
+- With its last light out, fly in through the broken shell and stop its heart before the hole takes it.
+- The black hole pulls at you, at the rocks and at the beast. Fly too close and it throws you out, burnt.
+- The Museum has a new piece for whoever kills it.
+- A new giant to fight in your own ship: the Storm cloud ray, which lives in the eye of a storm that never moves. Hedda rings about it once you have hunted her other three
+- It flies under you, and its torn veil comes up through your height as a wall of lightning. Its wind blows you to where the next bolt falls, so fly into it
+- Shoot out its glowing wings, then its three ribbons, then its heart. Each one you break takes something away from it
+- A piece of it for the museum
+- Its lightning never holds still: it runs out along its veins, leaps from wing to wing and lights up the storm from inside. Turning off "Flashing effects" calms it
+- Its front edge is nicked and scarred by its own storms
+- Six narrow eyes along its front edge watch you come in
+
+## v0.362.0 (2026-12-26)
+
+- Your crew keep busy, aboard and at home: they sweep, wipe down the consoles, water the plants, mend things by the engine and carry boxes to the galley. Who does what depends on their job and what they are like.
+- Now and then two of your crew play Broadside at their table, with little ships over it. Sit in for either of them, or pick any of your crew at your own card tables.
+- In Broadside, your ship cards are blue and theirs are dark red.
+- The drug trade: every black market pays its own price for each kind, and the price drops as you sell there.
+- A crime crew's boss takes a whole stash at once for a low price. Ask at Slake's Kitchens, Splitrock, the Last Call or Gallows Rock.
+- Dealers in the back streets of policed cities pay the most, for a few units. The hand-over takes a moment, and a guard who sees it takes the goods and reports you.
+- Contacts sell their goods where nothing forbids it, so you can buy cheap and carry it somewhere it is worth more.
+- Criminal bases keep a store for you, bigger as the crew comes to rate you, with your crates stacked on the deck.
+- New Wristlink page under Contracts, Street prices: who buys what, for how much and how far away.
+- Freight crews no longer carry contraband for you.
+- Outposts are at work. People leave their houses in the morning, dig, hammer, tend and pick at whatever the town lives by, and carry goods to the stores, the ore buyer and the landing pad.
+- In the evening they stand about in company and sit out by their doors. At night most are asleep, guards walk from lamp to lamp, and in towns where the work never stops half of them work the night.
+- Outposts have dusk and night: the light turns warm, then dark, and lamps and windows light the streets.
+- Your ship can roll. Tap a direction twice, or press H, and it turns right over and slides clearly to that side, big ships too. On a phone, ROLL is with the weapons in a fight.
+- In a fight a roll is a dodge: shots go past small and medium ships, and a missile about to hit loses you. Time it well and half the energy comes back.
+- Big ships roll slowly and still get hit, but take less damage while they turn.
+- Out of a fight, rolling is free.
+- New in Settings and the pilot console: Camera height. Set it to Moves and the camera comes down low as you near a station, cruise, meet something huge, win a fight or face a boss, and goes back up when you are shot at. Always low is there too. It starts on Never moves, the view you know.
+- Every ship you can fly has a new underside, seen when it rolls: landing gear doors, lift jets, vents, hatches and markings in its maker's style.
+- What is under a ship fits its work: bomb bays on bombers, freight lifts on haulers, ore doors on miners, drone wells on carriers.
+- A new giant beast: the Spotted eagle ray, hunted in crystal gardens. It carries its lightning in glowing spots
+- It lets its light fall on you as a shower of stars, one from every spot still lit. Put out a wing and you can stand under it
+- It can go dark and leave nothing but its shadow circling you. It blinks once before it swoops
+- A new giant beast: the Stone stingray, a Storm ray with rock grown over it, hunted on ash planets and in ironwood scrub. It takes the place of the old Storm ray
+- Its long tail hangs over you and stabs down where you stand. The last stab sticks in the ground, and that's your chance to break its glowing barb
+- It climbs until its shadow covers you, then drops flat. Once it's hurt, slabs of its crust fly off and rain down around it. Break the crust and they stop
+
+## v0.361.0 (2026-12-26)
+
+- Every giant beast, on foot and from your ship, now fights without marks on the ground: watch its body, and the dust and cracks after a blow show exactly how far it reached
+- Parts of them glow gold, new ones in each stage. Break everything that glows and the beast goes down for five seconds, and every shot anywhere hits hardest
+- The five giant animals of space have a second stage with a new attack and a charge they hold back, and glow where to shoot them
+- Heavy blows land with more weight, openings last longer, and a beast that beat you gives you a hint when you come back
+- The Great worm's tail comes up on the side where its body lies, and the rest of it keeps still while the tail strikes. It no longer slaps you from nowhere in the middle of a leap
+- The Storm ray looks like a real manta now: broad head, small eyes on its sides, broader wings and a thin whip of a tail
+- Watch Broadside being played: at a cup two of the players play a real match, with their fleets flying over the big table. Ships fire when a battle is decided, lost ones break apart, and the winning hand hangs over the table with its name. A match you watch to the end counts for the cup.
+- Small groups now sit round the games tables in stations, and most stations have three tables. Two people play with smaller ships over them, others look on, and there is always a seat for you: take it and play either of the two.
+- The Rustbanner Clans have a prison of their own: Deadweight, a mine under Ironwake. Dock or go down in Clan space at wanted 3 or more and you owe them a weight of ore.
+- Drill iron, copper or titanium, push the cart to the cage and weigh it in: every load cuts your sentence. Titanium weighs most, under the worst roof.
+- There is a way out, and the other prisoners know about it. On a sentence over ten minutes one of them offers it to you as a mission.
+- Break out and the Clans want you until you burn your page in their debt book, a new night job in a Clan counting house.
+- Each law now jails you for its own warrants only. Serving time for the Concord no longer clears what the Clans want you for.
+- Rooftops, nests, refineries and prisons need less graphics memory while they load on a phone.
+- Shopkeepers wave when you walk in, and wave you off after you buy something. Regulars get a warmer welcome
+- They get excited when you buy: a nod for small things, a clap or a fist pump for more, jumping and cheering for the big ones
+- They work while the shop is quiet: gunsmiths clean rifles, armourers polish helmets, cooks stir the pot, bartenders wipe glasses
+- They point at what you are looking at, shrug when you can't afford it and sigh if you leave with nothing
+- Concord keepers salute and Clan keepers thump the counter. If you are wanted they get nervous, and on planets their hands go up when you draw a gun
+- New sounds built from real recordings for menus, doors, alarms, mining, salvage, footwork, hits, animals and the Vharr.
+- Menus click like switches on a console, and good news is a heavy part locking home instead of a jingle.
+- Opening a crate lets go of a real seal, and searching a body sounds like your scanner reading it. The rarer the find, the bigger the sound.
+- The giant beasts have real voices now, and the ground, ice, wood and stone around them answer.
+- Places move now, not only ships. Lockers, fridges and medicine drawers on stations open for whoever stands at them, vending machines drop a can, and terminals rise to meet you.
+- Kitchens are at work: broth is stirred and taps are pulled, and the lanterns, tools and plants over shop counters sway.
+- In cities roof fans turn, strings of lanterns swing over the streets and stall awnings flutter in the wind.
+- At outposts dishes look round the sky, valves turn and drills run.
+- At home your fridge opens, the tool cart's drawers slide, the music deck plays along and the globe turns.
+- With reduced motion on, only what you walk up to moves.
+
+## v0.360.0 (2026-12-26)
+
+- Broadside is now poker between two fleets. Three open cards count for every ship, you put two of your own behind each, and the better hand hits.
+- A fleet is four ships, one of every size, picked from twelve. Each has one special move a match.
+- You choose what to discard, which card shows, where to raise and when to fold. A bad hand can bluff.
+- Broadside has a new lesson and a new rules page, and its album holds the twelve ships.
+- Broadside's ship cards now belong to the deck: laid out like a jack, queen or king, in the dark blue and gold of the card backs. The ship's size stands where a card has its number, and its special move where it has its suit.
+- Stations are busier from space: ships come and go at every dock, wait in line outside for a free berth, and leave when they are done
+- Tugs bring freighters in and out of the big docks on a cable, and a fuel boat fills up the ships that are waiting
+- The berth for your ship is always kept free, and nobody flies through a lane you are in
+- Dax Hollow, Vesna Kroll, the Gravekeeper, Rask Malo, Orrin Vale, the Glass Marshal, Greenwing and the Brood Warden have new sounds made from real recordings: rail guns, chains and a cracked bell, saws, wings, glass, coins and living throats.
+
+## v0.359.0 (2026-12-26)
+
+- Four more boss fights are rebuilt: Dax Hollow, Sanna "Vesna" Kroll, the Gravekeeper and Rask "Two-Coat" Malo. Nothing is drawn on the floor before a blow, and the part to shoot glows gold.
+- Make Dax overload: every rail shot that misses you heats his pack until its coils come out. Later, get him to dash through his own shock traps, then shoot the open pack before it cools.
+- Clip Vesna's wings: shoot one as she climbs, and stand by a block so her dive tears off the other. After that she fights on foot, and faster.
+- Steal the Gravekeeper's bell: pull its rope and his own ghosts turn on him. Then he guards it, and at the end he tears it down and swings it at you.
+- Malo's coat tells you how he fights: in red he charges, so lead him into the scrap; in blue he keeps away and throws saws. At the end he keeps changing, and between coats he has no cover.
+- Rob a station's storage deck: slip in by the maintenance hatch and open the loading lock from the dock office, or blow the freight lock and be quick
+- Guards see what is in front of them, dock hands run for the alarm, and your loader robots carry out what you point at; a crane can load whole containers
+- Nobody saw you? Then nobody is after you. If the alarm goes up, patrols come down in the goods lift and the station shuts you out for a while, or until you pay the damages
+- Storage raids also come as Black Market Contracts, or go in on your own and keep the lot
+- Police-guarded convoys now leave lawful stations: break the guards and take what you can
+- Ships carry better, more varied loads: bigger ships carry more, drug runners carry real amounts, and now and then one is packed
+- The Stiltwalker wakes with far more menace: the tree shudders and wrings round until eyes open in the bark, its front legs tear out one by one and stab into the ground, then it hauls itself over, rises and shakes off its leaves
+- In the middle of a fight its legs now leave and join the trunk one after another
+
+## v0.358.0 (2026-12-26)
+
+- Four more boss fights are rebuilt: Orrin Vale, the Glass Marshal, Greenwing and the Brood Warden. Nothing is drawn on the floor before a blow, and the part to shoot glows gold.
+- Find the real Vale: at first only he has a shadow, then only his coins explode, then only he bows before he strikes. Shoot a double and it throws you a coin.
+- Break the Marshal's mirrors, or keep some: the caged ones break only in her own shot, and at the end a mirror shelters you from the great lens while you crack it.
+- Greenwing can't leave a light alone: shoot a lamp to light it, and she dives at it and sticks. Later she smashes them, and in the dark she lands where your own suit light points.
+- Let the Brood Warden's eggs sleep: any egg that gets hit hatches, by its arm or your gun. Shoot down its throat to stop the song that wakes them. It won't swing near an egg that still sleeps.
+- The Tinman, Ivy Sorrow, Fleet Admiral Holt, Forgemistress Kell, Thornmother and the Crownless King have new sounds made from real recordings: throats, steam, steel, stone and fire. Every attack's warning has a sound of its own.
+- Gravelock prison is rebuilt: a two-storey cell block, a yard under a watchtower, mess hall, laundry, workshop and infirmary, with other inmates and guards who keep to a daily routine of roll call, work, meals, yard time and lights out.
+- Mop floors, wash laundry or serve meals to take time off your sentence. Sentences for small crimes are short, so working is the quick way out.
+- There is one way to break out: find a guard's code, get through the staff door, smash a vent, time your rolls over the fans in the air shafts, run from cover to cover under the towers, take a crawler across the ice with the guards chasing, and fly.
+- Sentenced to more than ten minutes? A mission comes up inside: an inmate wants a word, then markers take you through the way out step by step. Other inmates drop hints too.
+- Get caught where you shouldn't be and you go back to your cell with a minute added.
+- After a breakout the whole Concord wants you and paying won't change it. A new job under Contracts does: break into a Concord records office at night and delete your file.
+- Dying only lands you in prison if you're wanted at level 3 or higher, and never in lawless space.
+- Boulders on some snow, sand and ash sites were invisible but still in the way. You can see them now.
+- Gun and armour shops have a counter-height barrier either side of the counter, so the shopkeeper's area looks closed off.
+
+## v0.357.0 (2026-12-26)
+
+- All 40 special guns have new sounds made from real recordings: levers, bolts, steel, burning fuel, real silenced guns, and living Vharr guns.
+- Every ship ability and the ultimates have new sounds, and the charge now peaks exactly as the shot goes off.
+
 ## v0.356.0 (2026-12-26)
 
 - Other ships notice you now: they steer round you and each other, and blink their lights as they pass.

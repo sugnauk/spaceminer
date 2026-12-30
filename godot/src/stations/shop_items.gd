@@ -3,8 +3,7 @@ extends RefCounted
 ## both sides of each street, grouped into sectors). A display holds an item
 ## ref {kind, key}; price, locks and buying go through the game's own
 ## purchase functions (the same ones the remote windows use), so the
-## walkable shops and the remote shortcut can never disagree. When the trade
-## module (g.trade) knows a kind, its prices and rules win.
+## walkable shops and the remote shortcut can never disagree.
 ##
 ## v0.25: the station is a stack of floors joined by lifts (see
 ## exchange.gd FLOORS). Each floor has a raised mezzanine with a row of
@@ -113,7 +112,7 @@ const SLOT_PART := {"weapon": "laser", "tractor": "tractor", "scanner": "range",
 	"engine": "engine", "reactor": "reactor", "cooling": "cooling", "aux": "aux", "bay": "droneTech"}
 const SLOT_NAME := {"weapon": "Mining tool", "tractor": "Tractor", "scanner": "Scanner", "cargo": "Cargo bay", "engine": "Engine",
 	"reactor": "Reactor", "cooling": "Cooling", "aux": "Auxiliary", "bay": "Drone bay"}
-const UP_FLIGHT := ["engine", "cargo", "fuel", "guns", "fleetPower"]
+const UP_FLIGHT := ["engine", "cargo", "fuel", "guns"]
 const UP_PART := {"guns": "vx_sh_sgun_cannon"}      # upgrades shown as something other than PART + key
 
 ## The shop that sells a ship upgrade: flight ones at the Outfitter, the rest at Outfitter Mining.
@@ -191,6 +190,13 @@ func keepsake() -> String:
 ## A shop's name and line on its sign, wherever you are now: the gun shop
 ## trades under its house's name.
 static func title(game, z: int) -> Array:
+	var room = game.scenes.mode_node if game != null and game.get("scenes") != null else null
+	if room == null and game != null and game.get("exchange") != null:
+		room = game.exchange.node
+	return room.shop_sign(z) if room != null and room.has_method("shop_sign") else chain(game, z)
+
+## The name it has everywhere else; the gun shop goes by its house.
+static func chain(game, z: int) -> Array:
 	var zd: Dictionary = ZONES[z]
 	if str(zd.id) != "guns" or game == null or game.get("db") == null:
 		return [str(zd.name), str(zd.sub)]
@@ -572,10 +578,6 @@ func decor_featured(n: int) -> Array:
 			out.append(k)
 	return out
 
-func _trade_has(item: Dictionary) -> bool:
-	var t = g.get("trade")
-	return t != null and t.has_method("item_price") and float(t.item_price(item, int(g.S.current), VENDOR)) >= 0.0
-
 ## Next piece of equipment for a slot: the first one not owned yet that is
 ## sold here (v0.66: some gear is sold only in capitals or one culture's
 ## space; plans.gd sold_here).
@@ -601,10 +603,6 @@ func markup(kind: String) -> float:
 ## Display info: {name, desc, price, lock, owned, model, scale}
 func info(item: Dictionary) -> Dictionary:
 	var d := {"name": "", "desc": "", "price": 0.0, "lock": "", "owned": false, "model": "vx_holo_cargo", "scale": 1.0, "verb": "Buy"}
-	if _trade_has(item):
-		var t = g.get("trade")
-		d.price = float(t.item_price(item, int(g.S.current), VENDOR))
-		d.lock = str(t.item_lock(item, int(g.S.current), VENDOR))
 	var p = g.get("personal")
 	match str(item.kind):
 		"upgrade":
@@ -652,13 +650,13 @@ func info(item: Dictionary) -> Dictionary:
 			var i := int(item.key)
 			var h: Dictionary = g.db.hull(i)
 			d.name = str(h.name)
-			d.desc = "%s · Class %s · %s. %s. Hull %d, shield %d, %d cargo cells, speed %d.%s Insured: claim %s CR if lost." % [h.get("brand", ""), h.get("cls", "S"), h.get("role", "Hull"),
+			d.desc = "%s · Class %s · %s. %s. Hull %d, shield %d, %d cargo cells, speed %d.%s Insured: claim ₢%s if lost." % [h.get("brand", ""), h.get("cls", "S"), h.get("role", "Hull"),
 				Refit.loadout_text(h), int(240.0 * float(h.get("hp", 1.0))), int(60.0 * float(h.get("shield", 1.0))), int(h.get("cargo", 10)), int(200.0 * float(h.get("spd", 1.0))),
 				(" " + str(h.gear) + "." if str(h.get("gear", "")) != "" else ""), g.fmt(g.purchases.insure_fee(i))]
 			# v0.177 the price includes its bay in your base's hangar
 			var bay: float = g.purchases.bay_fee(i)
 			if bay > 0.0:
-				d.desc += " Includes a %s CR bay in your base's hangar." % g.fmt(bay)
+				d.desc += " Includes a ₢%s bay in your base's hangar." % g.fmt(bay)
 			d.price = float(g.purchases.buy_cost(i))
 			d.lock = g.hull_lock(i)
 			d.model = "vx_ship_" + str(h.key)
@@ -868,13 +866,11 @@ func info(item: Dictionary) -> Dictionary:
 			var cb = g.get("contraband")
 			var v: float = cb.sale_value() if cb != null else 0.0
 			d.name = "Black market fence"
-			d.desc = ("Sell your contraband here, no questions asked: %s CR for what you carry." % g.fmt(v)) if v > 0.0 else "Fences contraband, no questions asked. You carry none."
-			d.verb = "Sell"
+			d.desc = ("Sell your contraband here, no questions asked: ₢%s for what you carry." % g.fmt(v)) if v > 0.0 else "Buys contraband, no questions asked, and knows what it fetches elsewhere."
+			d.verb = "Deal"
 			d.model = "vx_sh_stash_table"
 			d.scale = -12.0
-			if cb == null or v <= 0.0:
-				d.lock = "Nothing to fence"
-			elif not cb.black_market():
+			if cb == null or not cb.black_market():
 				d.lock = "The fence won't deal with you"
 		"lawdesk":
 			var lw = g.get("law")
@@ -885,7 +881,7 @@ func info(item: Dictionary) -> Dictionary:
 			if lw != null and not lw.desk_here():
 				d.desc = "An empty desk: lawless ports keep no records. Fines can only be paid in lawful space."
 			elif lw != null and lw.record_total() > 0.0:
-				d.desc = "Pay %s CR to clear your fines and warrants. Also: your faction standing." % g.fmt(lw.record_total())
+				d.desc = "Pay ₢%s to clear your fines and warrants. Also: your faction standing." % g.fmt(lw.record_total())
 			else:
 				d.desc = "Your record is clean. Check your faction standing, or turn yourself in."
 		"hauler":
@@ -1024,7 +1020,7 @@ func info(item: Dictionary) -> Dictionary:
 			d.scale = -16.0
 		"decor_cat":
 			d.name = "Full catalogue"
-			d.desc = "Every plant, piece of furniture, display and wall piece GREEN THUMB sells (200 to 15,000 CR)."
+			d.desc = "Every plant, piece of furniture, display and wall piece GREEN THUMB sells (200 to ₢15,000)."
 			d.verb = "Browse"
 			d.model = "vx_decor_bonsai"
 			d.scale = -15.0
@@ -1297,8 +1293,6 @@ func buy(item: Dictionary) -> bool:
 	return rp.buy_discounted(func(): return _buy(item), full)
 
 func _buy(item: Dictionary) -> bool:
-	if _trade_has(item):
-		return bool(g.get("trade").item_buy(item, int(g.S.current), VENDOR))
 	var p = g.get("personal")
 	if dest_applies(item) and not bool(info(item).owned):
 		if dest_for(item) == "ship":

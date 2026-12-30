@@ -5,8 +5,9 @@ extends SceneTree
 ## A page is any ui.open() id (inventory, c_all, galaxy, settings ...),
 ## "hud" (flying, no window), "hud_fight" (weapons free, toasts piled up), or "set:<page>" for a settings page
 ## (audio, display, access, controls, game), "loot" for a searched body
-## (the loot panel; "loot:<seconds>" for one being searched), "crate:<tier>[:vault]" for a mission crate with a good find in it, "search:<tier>:<seconds>" for one being searched, "fac:<page>" for a Factions page (rep, standing, trade, tech). "<page>@<px>" scrolls the window down first.
+## (the loot panel; "loot:<seconds>" for one being searched), "crate:<tier>[:vault]" for a mission crate with a good find in it, "search:<tier>:<seconds>" for one being searched, "fac:<page>" for a Factions page (rep, standing, tech). "<page>@<px>" scrolls the window down first.
 ## "codex:<entry>[:found]" is one Codex entry, "hangar_full" the Hangar with six ships,
+## "bench:<blueprint>" your workshop's bench with it open,
 ## "busy:<page>" any page of a company with something of everything.
 ## "died_ship" the card after losing your ship, "site died_site" the one after dying on foot.
 ## "title", "pause" and "loading" are the front menus and loading screen.
@@ -63,6 +64,14 @@ func _busy():
 		if not at.is_empty():
 			g.outposts.place(wi, m, at[0].x, at[0].y)
 	g.colonies.colony(wi).merge({"stage": 1, "template": "commercial", "pop": 300.0}, true)
+	# a ship on guard and another to post
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).key) in ["lancer", "warhammer", "packhorse"]:
+			g.S.hull_owned.append(i)
+			if g.guards.ships().size() > 0:
+				g.crew.hire(load("res://src/onfoot/crew_gen.gd").roll("shot:%d" % i), 0.0)
+	if not g.guards.ships().is_empty() and not g.guards.pilots().is_empty():
+		g.guards.post(int(g.guards.ships()[0]), int(g.guards.pilots()[0].id), wi)
 
 func _setup():
 	var g = game
@@ -89,24 +98,15 @@ func _setup():
 	g.personal.st().grenades = 2
 	_corp()
 
-## Two trade routes under way.
-func _routes():
-	var g = game
-	for p in g.trade.ports().slice(0, 2):
-		var r: Dictionary = g.trade.open_route(int(g.S.current), int(p.wi), int(p.k))
-		if not r.is_empty():
-			r.merge({"t": 40.0, "trips": 7, "earned": 8400.0, "goods": 5}, true)
-
-## A corporation under way: stock, installations and freighters to look at.
+## A corporation under way: stock and installations to look at.
 func _corp():
 	var g = game
 	for i in [1, 2, 9, 14, 15, 32, 33, 34, 37]:
 		g.S.stock[i] = 12 + i * 3
 		g.S.discovered[str(i)] = true
-	for k in ["depot", "refinery", "factory", "power"]:
+	for k in ["depot", "refinery", "factory", "dronefab"]:
 		g.world().structures.append({"key": k, "p": Vector2(400, 300), "recipe": "auto", "prog": 0.6, "busy": "", "status": "Refined iron, 60%" if k == "refinery" else "Idle", "built": 0.0})
 	g.S.unlocked = maxi(int(g.S.unlocked), 3)
-	g.trade.st().freighters = 4
 
 func _process(_dt: float) -> bool:
 	frame += 1
@@ -185,9 +185,21 @@ func _process(_dt: float) -> bool:
 		root.add_child(ls)
 		wait = 40
 		return false
+	elif pg.begins_with("bench:"):
+		# your workshop's bench with one blueprint open (bench:vharr_lance)
+		for i in range(game.db.res_count):
+			game.S.stock[i] = 400
+		for f in ["vharr", "rust", "concord"]:
+			game.ftech.add_goods(f, 7)
+		game.ftech.add_part("concord_shield")
+		game.ftech.fit("concord_shield", int(game.S.hull_id))
+		game.ftech.add_part(pg.get_slice(":", 1))
+		var bn = load("res://src/ui/win_crafting.gd").Bench.new(game, null, "workshop")
+		ui.root.add_child(bn)
+		bn.pick = pg.get_slice(":", 1)
+		bn.rebuild()
 	elif pg.begins_with("fac:"):
-		if pg == "fac:trade":
-			_routes()
+		game.opening.st().all = true       # a new pilot's Wristlink has it locked
 		ui.dip_page(pg.trim_prefix("fac:"))
 		ui.open("factions")
 	elif pg == "market":
@@ -229,7 +241,7 @@ func _process(_dt: float) -> bool:
 			for i in range(hs.size()):
 				g.sguns.set_kind(i, "cannon" if i == 0 else "laser")
 		g.pilot.st().missiles = 1
-		for t in [["Ore sold: +420 CR", ui.C_GOOD], ["Hostile wing inbound", ui.C_BAD], ["Corp level 3", ui.C_GOLD], ["Contract updated", ui.C_TEXT], ["Shields recharged", ui.C_TEXT]]:
+		for t in [["Ore sold: +₢420", ui.C_GOOD], ["Hostile wing inbound", ui.C_BAD], ["Corp level 3", ui.C_GOLD], ["Contract updated", ui.C_TEXT], ["Shields recharged", ui.C_TEXT]]:
 			ui.notify(t[0], t[1])
 		wait = 40
 		return false

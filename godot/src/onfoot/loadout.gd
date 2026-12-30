@@ -50,6 +50,7 @@ const LOOT := {
 	"pearl": {"name": "Ember pearl", "size": 1, "stack": 4, "value": 1300.0, "col": "#ff8a4a", "icon": "gem"},
 	"geode": {"name": "Whole geode crystal", "size": 1, "stack": 3, "value": 1400.0, "col": "#c78bff", "icon": "gem"},
 	"star": {"name": "Star heart", "size": 1, "stack": 1, "value": 8000.0, "col": "#ffcf6a", "icon": "gem"},
+	"chainpearl": {"name": "Chain pearl", "size": 1, "stack": 4, "value": 1500.0, "col": "#d9a0ff", "icon": "gem"},      # what the Chain gives (flight/drifter.gd)
 	# out of crates (crate_loot.gd): only good for selling
 	"watch": {"name": "Antique clockwork", "size": 1, "stack": 4, "value": 480.0, "col": "#f6e3a6", "icon": "gear"},
 	"gold": {"name": "Gold bar", "size": 1, "stack": 4, "value": 750.0, "col": "#ffd75a", "icon": "ingot"},
@@ -100,6 +101,11 @@ const LOOT := {
 	"sw_point": {"name": "Stiltwalker leg point", "size": 2, "stack": 2, "value": 2600.0, "col": "#5e4732", "icon": "horn"},
 	"sw_burl": {"name": "Stiltwalker eye burl", "size": 2, "stack": 2, "value": 2900.0, "col": "#7b5a3c", "icon": "gem"},
 	"sw_amber": {"name": "Living amber", "size": 1, "stack": 2, "value": 1700.0, "col": "#f0a21e", "icon": "drop"},
+	"gs_brow": {"name": "Lantern stag brow bone", "size": 2, "stack": 2, "value": 2300.0, "col": "#a99cec", "icon": "shield"},
+	"gs_hide": {"name": "Lantern stag star hide", "size": 2, "stack": 2, "value": 2500.0, "col": "#5468c6", "icon": "hide"},
+	"gs_ruff": {"name": "Lantern stag ruff", "size": 2, "stack": 2, "value": 2100.0, "col": "#a7b0f6", "icon": "hide"},
+	"gs_palm": {"name": "Lantern stag antler", "size": 2, "stack": 2, "value": 3100.0, "col": "#ece4ff", "icon": "horn"},
+	"gs_light": {"name": "Cold lantern gland", "size": 1, "stack": 2, "value": 1700.0, "col": "#cfd6ff", "icon": "drop"},
 	"sr_spark": {"name": "Storm gland", "size": 1, "stack": 2, "value": 1900.0, "col": "#36bdea", "icon": "drop"},
 	"trophy": {"name": "Alpha trophy", "size": 2, "stack": 1, "value": 1500.0, "col": "#ffb347", "icon": "horn"},
 }
@@ -660,7 +666,7 @@ func take_all(items: Array) -> Array:
 			continue
 		var n := take(e)
 		if n > 0:
-			out.append(("%d CR" % n) if str(e.k) == "cr" else (item_name(str(e.k)) + (" x%d" % n if n > 1 else "")))
+			out.append(("₢%d" % n) if str(e.k) == "cr" else (item_name(str(e.k)) + (" x%d" % n if n > 1 else "")))
 	tidy(items)
 	return out
 
@@ -687,7 +693,7 @@ func drop_into(items: Array, k: String, n: int) -> int:
 func at_ship() -> bool:
 	var sc = g.get("scenes")
 	if sc != null and sc.in_mode():
-		return not str(sc.get("mode")) in ["derelict", "warbase", "heart", "vault", "dock", "roofs", "afterhours", "hulk", "refinery", "nest", "pit"]
+		return not str(sc.get("mode")) in ["derelict", "warbase", "heart", "vault", "dock", "roofs", "afterhours", "casinovault", "drugvault", "burnroom", "druglab", "hulk", "refinery", "nest", "store", "pit"]
 	var ex = g.get("exchange")
 	if ex != null and ex.get("node") != null:
 		return false
@@ -699,7 +705,7 @@ func at_market() -> bool:
 	if ex != null and ex.get("node") != null:
 		return true
 	var sc = g.get("scenes")
-	if sc != null and sc.in_mode() and str(sc.get("mode")) in ["derelict", "warbase", "heart", "vault", "dock", "roofs", "afterhours", "hulk", "refinery", "nest", "pit"]:
+	if sc != null and sc.in_mode() and str(sc.get("mode")) in ["derelict", "warbase", "heart", "vault", "dock", "roofs", "afterhours", "casinovault", "drugvault", "burnroom", "druglab", "hulk", "refinery", "nest", "store", "pit"]:
 		return false
 	return g.get("merchant") != null and g.merchant.docked()
 
@@ -775,7 +781,7 @@ func sell(k: String, n: int, from_locker_too := true) -> float:
 	var v := value_of(k) * m
 	if v > 0.0:
 		g.earn(v)
-		g.notify("Sold %s x%d: +%s CR" % [item_name(k), m, g.fmt(v)], Color("#ffd27a"))
+		g.notify("Sold %s x%d: +₢%s" % [item_name(k), m, g.fmt(v)], Color("#ffd27a"))
 	return v
 
 func sell_value() -> float:
@@ -804,7 +810,7 @@ func boxes_for(mid: String) -> Array:
 ## losses.gd BOX_TIME. key: the place (derelict.gd body_key()). Returns the box.
 func make_box(key: String, name: String, wi: int, at: Vector2) -> Dictionary:
 	var mk: Dictionary = p().marks().duplicate()
-	var items: Array = g.losses.strip()
+	var items: Array = g.losses.strip(key == "")
 	var kept := {}
 	for it in items:
 		var id := str(it.k).trim_prefix("suit:")
@@ -815,7 +821,7 @@ func make_box(key: String, name: String, wi: int, at: Vector2) -> Dictionary:
 		return box
 	boxes().append(box)
 	while boxes().size() > MAX_BOXES:
-		boxes().pop_front()
+		g.once.rescue(boxes().pop_front().items)
 	return box
 
 ## Put a body box's gear back on: armour pieces you aren't wearing now are

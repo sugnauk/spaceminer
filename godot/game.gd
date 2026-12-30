@@ -22,7 +22,6 @@ const Scenes = preload("res://src/core/scenes.gd")
 const Colonies = preload("res://src/factions/colonies.gd")
 const Endgame = preload("res://src/factions/endgame.gd")
 const Diplomacy = preload("res://src/factions/diplomacy.gd")
-const Trade = preload("res://src/careers/trade.gd")
 const FTech = preload("res://src/factions/ftech.gd")
 const Industry = preload("res://src/careers/industry.gd")
 const Economy = preload("res://src/careers/economy.gd")
@@ -70,6 +69,9 @@ const Damage = preload("res://src/flight/damage.gd")
 const Companions = preload("res://src/onfoot/companions.gd")
 const Decor = preload("res://src/stations/decor.gd")
 const CardTable = preload("res://src/broadside/table.gd")
+const Arcade = preload("res://src/arcade/arcade.gd")
+const Discs = preload("res://src/core/discs.gd")
+const Casino = preload("res://src/casino/casino.gd")
 const TravelEvents = preload("res://src/flight/travel_events.gd")
 const Lightspeed = preload("res://src/flight/lightspeed.gd")
 const Codex = preload("res://src/progression/codex.gd")
@@ -88,10 +90,13 @@ var stores                  # the rework's save sections (src/core/stores.gd)
 var universe                # security, orbital sites, stations, drive (src/galaxy/universe.gd)
 var pilot
 var dogfight              # shots, attack runs, lead marker (src/flight/dogfight.gd)
+var cams                     # how low the camera stands, in space and on foot (src/core/cameras.gd)
+var sroll                    # rolling your ship over, a dodge in a fight (src/flight/ship_roll.gd)
 var cfx                   # space combat hit feedback (src/flight/combat_fx.gd)
 var blasts               # Blasts: 3D explosions and broken ships (src/art/blasts.gd)
 var ffx                  # FindsFx: models of the things found in open space (src/art/finds_fx.gd)
 var space_air            # SpaceAir: glow, sun shafts, hot exhaust and the light of a system in flight (src/galaxy/space_air.gd)
+var jrings               # JobRings: where to stay at a space job, as lights and buoys (src/art/job_rings.gd)
 var strikes              # Strikes: weapon, mining and salvage effects as 3D models (src/art/strikes.gd)
 var sguns                 # ship gun types per hardpoint (src/flight/ship_guns.gd)
 var tactics               # enemy wing tactics, running, aces (src/flight/tactics.gd)
@@ -123,7 +128,11 @@ var contraband
 var merchant
 var plots
 var salvage
+var sraid                   # robbing the storage deck of a lawful station (src/careers/station_raid.gd)
 var bmarket                 # Black Market Contracts and what there is to steal (src/careers/blackmarket.gd)
+var highs                   # taking what you smuggle: the rush, the look, the crash, who notices (src/onfoot/highs.gd)
+var btrade                  # selling drugs: market prices, crew bosses, city dealers (src/careers/black_trade.gd)
+var drops                   # mid-space drop-offs (src/careers/dead_drop.gd)
 var watch                   # the satellite ring and customs cutters (src/flight/watch.gd)
 var junk                    # satellites and orbital debris to salvage (src/careers/orbit_junk.gd)
 var explore
@@ -134,6 +143,7 @@ var base
 var base_hull               # your base from space, built from its rooms (src/stations/base_hull.gd)
 var home                    # walkable home base: modules, deliveries, armoury (src/careers/home.gd)
 var flagship                # capital ships as mobile bases: hangars, parked capitals (src/careers/flagship.gd)
+var guards                  # your ships, flown by your crew, guarding your stations (src/careers/guards.gd)
 var losses                  # what dying costs, and what is safe (src/careers/losses.gd)
 var epod                    # the escape pod out of a lost ship, and your wreck (src/flight/escape_pod.gd)
 var ownership               # ship copies and insurance claims (src/careers/ownership.gd)
@@ -163,10 +173,19 @@ var crew                    # the people who live with you (src/onfoot/crew.gd)
 var companions              # companion bots: follower and turret crew (src/onfoot/companions.gd)
 var decor                   # decor you own and where it is placed (src/stations/decor.gd)
 var life                    # the wild animals of space, and hunting them (src/flight/space_life.gd)
+var drifter                 # the Chain, a giant jellyfish you come across (src/flight/drifter.gd)
+var gentle                  # whales, a turtle, leaf dragons, cuttlefish: harmless (src/flight/gentle.gd)
+var flutter                 # the giant butterflies round lost stars and hot planets (src/flight/flutter.gd)
 var broadside               # the Broadside match you have on, and its tables (src/broadside/table.gd)
+var discs                   # the records you have found and what plays at your base (src/core/discs.gd)
+var racing                  # your racing drone, what you won with it (src/arcade/race_kit.gd)
+var arcade                  # the old machines in stations and cities, and your best scores (src/arcade/arcade.gd)
+var casino                  # the only casino: its games and what lies on its tables (src/casino/casino.gd)
 var lightspeed              # v0.68 lightspeed hops inside a planet's space (src/flight/lightspeed.gd)
 var nav                     # semi-automatic course to the tracked mission (src/galaxy/navigator.gd)
 var giants                  # the giant beasts: contracts, what you have killed (src/planets/giants/giants.gd)
+var once                    # bosses you kill once: who is dead, clues, what must not be lost (src/careers/once.gd)
+var leaders                 # mini bosses of ordinary bounties: tricks and loot (src/onfoot/ringleaders.gd)
 var bosses                  # named outlaws who carry the rare gear (src/onfoot/bosses.gd)
 var auctions                # ship auctions: rare colourways and one-off ships (src/careers/auctions.gd)
 var first_ship              # your first ship, built up a part at a time (src/progression/first_ship.gd)
@@ -181,6 +200,8 @@ var legacy                  # wrecks, talk and friends your deeds leave behind (
 var routines                # the stations' clock, shop hours, people you know (src/stations/routines.gd)
 var msiege                  # motherships and war bases in a siege: the fight, the escape, the break-up (src/galaxy/mother_siege.gd)
 var titans                  # giant warships and wrecks of a siege (src/galaxy/titans.gd)
+var bfields                 # where fleet battles are fought (src/galaxy/battlefields.gd)
+var bmoves                  # how the ships of a fleet battle fly and shoot (src/galaxy/battle_moves.gd)
 var bgoals                  # battle objectives and the capital duel (src/galaxy/battle_goals.gd)
 var wfinale                 # a final chapter's last battle, boarding and endings (src/galaxy/war_finale.gd)
 var muster                  # and its first mission: the closed jump lanes (src/careers/muster.gd)
@@ -222,7 +243,10 @@ var discoveries             # seeded points of interest round each ring
 var mlog                    # v0.47 mission record per type (src/careers/mission_log.gd)
 var jobs                    # job board: hauling, bounty and salvage jobs
 var brief                   # missions pass 1: briefings, objectives, bonus objectives, debriefs (src/careers/briefing.gd)
+var records                 # the job that deletes your file after a prison break (src/careers/records_job.gd)
 var heists                  # break-ins planned at the Last Call: the way in, the crew (src/careers/heists.gd)
+var bigjob                  # the heist on the casino, planned at the Last Call (src/careers/casino_heist.gd)
+var crewwork                # four jobs for each crew, the last a big one (src/careers/crew_work.gd)
 var pit                     # fights at the Last Call: who, what they pay, how you stand (src/careers/pit.gd)
 var chop                    # the Shears' tug and what they pay for a whole ship (src/careers/chop.gd)
 var casting                 # who and what turns up in a job, so everything in the game does (src/careers/casting.gd)
@@ -246,6 +270,9 @@ var line                    # the old freight line you open again: its stations 
 var yards                   # those stations in space, to dock at (src/galaxy/line_yards.gd)
 var harbour                 # your ships moored round your base, and the collection (src/careers/harbour.gd)
 var museum                  # what the museum at your base has a record of (src/careers/museum.gd)
+var haunts                  # bosses that live somewhere: their homes, found and beaten (src/careers/haunts.gd)
+var dhomes                  # who and what is round the space giants' homes (src/careers/deep_homes.gd)
+var holds                   # the outlaws' places among them: what is round them, the way in, afterwards (src/careers/strongholds.gd)
 var bhunts                  # the big hunt: who brings it, its bait, giants met in the wild (src/careers/big_hunts.gd)
 var deep: RefCounted          # giants fought in your ship, inside places of their own (galaxy/deep/)
 var runs                    # three linked jobs and then a named boss (src/careers/runs.gd)
@@ -272,8 +299,7 @@ var mode_acc := 0.0
 var colonies
 var endgame
 var diplomacy
-var trade
-var accounts            # station accounts: held taxes, royalties and trade sales (src/careers/accounts.gd)
+var accounts            # station accounts: held taxes, royalties and old route sales (src/careers/accounts.gd)
 var ftech
 var audio
 var ui
@@ -332,6 +358,8 @@ const TILT_K := 0.36            # vertical squash of the ring plane at full tilt
 const ZOOM_OUT_MAX := 0.03      # furthest the player can zoom out
 const PAN_FROM := 0.05          # zoom where the camera starts to pan from the ship to the planet
 
+var dev_angle := 0.0            # dev (tools/roll_shot.gd): the camera at this angle, whatever the zoom
+
 ## The voxel look keeps the camera angled in play, linked to zoom: about 28
 ## degrees from straight down at the default zoom, up to 42 zoomed in for
 ## close-ups; zooming out keeps 28 and then blends into the orbital view,
@@ -340,8 +368,11 @@ const PAN_FROM := 0.05          # zoom where the camera starts to pan from the s
 func play_angle() -> float:
 	if not voxel:
 		return 0.0
-	if deep != null and deep.inside():
-		return deep.TILT
+	if dev_angle > 0.0:
+		return dev_angle
+	return maxf(usual_angle(), cams.deg if cams != null else 0.0)
+
+func usual_angle() -> float:
 	var lz := log(maxf(zoom, 0.01))
 	# zooming out holds 28 rather than flattening toward top-down: the
 	# orbital tilt then steepens it, and a flatten-then-steepen swing read as
@@ -409,7 +440,6 @@ func _ready():
 	endgame = Endgame.new(self)
 	combat_view = CombatView.new(self)
 	diplomacy = Diplomacy.new(self)
-	trade = Trade.new(self)
 	ftech = FTech.new(self)
 	galaxy = Galaxy.new(self)
 	routes = load("res://src/galaxy/routes.gd").new(self)
@@ -433,10 +463,12 @@ func _ready():
 	stores.register(pilot)
 	pilot.connect_bus()
 	dogfight = load("res://src/flight/dogfight.gd").new(self)
+	sroll = load("res://src/flight/ship_roll.gd").new(self)
 	cfx = load("res://src/flight/combat_fx.gd").new(self)
 	blasts = load("res://src/art/blasts.gd").new(self)
 	ffx = load("res://src/art/finds_fx.gd").new(self)
 	strikes = load("res://src/art/strikes.gd").new(self)
+	jrings = load("res://src/art/job_rings.gd").new(self)
 	sguns = load("res://src/flight/ship_guns.gd").new(self)
 	stores.register(sguns)
 	tactics = load("res://src/flight/tactics.gd").new(self)
@@ -484,6 +516,8 @@ func _ready():
 	bmarket = load("res://src/careers/blackmarket.gd").new(self)
 	stores.register(bmarket)
 	bmarket.connect_bus()
+	sraid = load("res://src/careers/station_raid.gd").new(self)
+	stores.register(sraid)
 	watch = load("res://src/flight/watch.gd").new(self)
 	special = load("res://src/careers/special_cargo.gd").new(self)
 	refinery = load("res://src/careers/refinery.gd").new(self)
@@ -494,6 +528,12 @@ func _ready():
 	market = load("res://src/careers/market.gd").new(self)
 	stores.register(market)
 	merchant.connect_bus()
+	btrade = load("res://src/careers/black_trade.gd").new(self)
+	stores.register(btrade)
+	drops = load("res://src/careers/dead_drop.gd").new(self)
+	stores.register(drops)
+	highs = load("res://src/onfoot/highs.gd").new(self)
+	stores.register(highs)
 	smuggling = load("res://src/careers/smuggling.gd").new(self)
 	stores.register(smuggling)
 	smuggling.connect_bus()
@@ -523,6 +563,8 @@ func _ready():
 	battle = load("res://src/galaxy/fleet_battle.gd").new(self)
 	titans = load("res://src/galaxy/titans.gd").new(self)
 	msiege = load("res://src/galaxy/mother_siege.gd").new(self)
+	bfields = load("res://src/galaxy/battlefields.gd").new(self)
+	bmoves = load("res://src/galaxy/battle_moves.gd").new(self)
 	bgoals = load("res://src/galaxy/battle_goals.gd").new(self)
 	wranks = load("res://src/factions/war_ranks.gd").new(self)
 	stores.register(wranks)
@@ -531,6 +573,7 @@ func _ready():
 	comms = load("res://src/ui/comms.gd").new(self)
 	add_child(comms)
 	entrances = load("res://src/galaxy/entrances.gd").new(self)
+	cams = load("res://src/core/cameras.gd").new(self)
 	stores.register(entrances)
 	add_child(entrances)
 	gevents = load("res://src/galaxy/galaxy_events.gd").new(self)
@@ -562,6 +605,8 @@ func _ready():
 	stores.register(flagship)
 	ownership = Ownership.new(self)
 	stores.register(ownership)
+	guards = load("res://src/careers/guards.gd").new(self)
+	stores.register(guards)
 	aboard = Aboard.new(self)
 	interact = Interact.new(self)
 	personal = Personal.new(self)
@@ -572,6 +617,9 @@ func _ready():
 	stores.register(ground)
 	bosses = load("res://src/onfoot/bosses.gd").new(self)
 	stores.register(bosses)
+	once = load("res://src/careers/once.gd").new(self)
+	stores.register(once)
+	leaders = load("res://src/onfoot/ringleaders.gd").new(self)
 	giants = load("res://src/planets/giants/giants.gd").new(self)
 	stores.register(giants)
 	roles = Roles.new(self)
@@ -607,8 +655,21 @@ func _ready():
 	stores.register(decor)
 	broadside = CardTable.new(self)
 	stores.register(broadside)
+	arcade = Arcade.new(self)
+	stores.register(arcade)
+	racing = load("res://src/arcade/race_kit.gd").new(self)
+	stores.register(racing)
+	discs = Discs.new(self)
+	stores.register(discs)
+	casino = Casino.new(self)
+	stores.register(casino)
 	life = load("res://src/flight/space_life.gd").new(self)
 	stores.register(life)
+	flutter = load("res://src/flight/flutter.gd").new(self)
+	drifter = load("res://src/flight/drifter.gd").new(self)
+	stores.register(drifter)
+	gentle = load("res://src/flight/gentle.gd").new(self)
+	stores.register(gentle)
 	travel_events = TravelEvents.new(self)
 	stores.register(travel_events)
 	travel_events.connect_bus()
@@ -654,6 +715,13 @@ func _ready():
 	heists = load("res://src/careers/heists.gd").new(self)
 	stores.register(heists)
 	heists.connect_bus()
+	bigjob = load("res://src/careers/casino_heist.gd").new(self)
+	stores.register(bigjob)
+	crewwork = load("res://src/careers/crew_work.gd").new(self)
+	stores.register(crewwork)
+	crewwork.connect_bus()
+	records = load("res://src/careers/records_job.gd").new(self)
+	records.connect_bus()
 	wjobs = load("res://src/careers/war_jobs.gd").new(self)
 	stores.register(wjobs)
 	muster = load("res://src/careers/muster.gd").new(self)
@@ -677,6 +745,10 @@ func _ready():
 	museum.connect_bus()
 	dhunts = load("res://src/careers/deep_hunts.gd").new(self)
 	stores.register(dhunts)
+	haunts = load("res://src/careers/haunts.gd").new(self)
+	holds = load("res://src/careers/strongholds.gd").new(self)
+	dhomes = load("res://src/careers/deep_homes.gd").new(self)
+	stores.register(haunts)
 	jobs.connect_bus()
 	deep = load("res://src/galaxy/deep/deep.gd").new(self)
 	pay = load("res://src/careers/payscale.gd").new(self)
@@ -692,6 +764,7 @@ func _ready():
 	industry.animate = not smoke
 	economy = Economy.new(self)
 	progress = Progress.new(self)
+	progress.connect_bus()
 	plans = Plans.new(self)
 	goals = Goals.new(self)
 	saver = Saver.new(self)
@@ -809,8 +882,14 @@ func _ready():
 			ups.tell_refund()
 		if float(S.get("plans_refund", 0.0)) > 0.0:
 			# v0.66: a save from before research was removed
-			ui.notify("Research is gone: gear and plans are now sold in shops. Your research and blueprint points were refunded: +%s CR" % fmt(float(S.plans_refund)), UI.C_GOLD, 20.0)
+			ui.notify("Research is gone: gear and plans are now sold in shops. Your research and blueprint points were refunded: +₢%s" % fmt(float(S.plans_refund)), UI.C_GOLD, 20.0)
 			S.erase("plans_refund")
+		for k in ["route_refund", "company_refund", "tech_refund"]:
+			if S.has(k):
+				ui.notify(str(S[k]), UI.C_GOLD, 20.0)
+				S.erase(k)
+		S.erase("route_cr")
+		S.erase("company_cr")
 	# title screen at launch (dev flags skip it unless --title is given)
 	var uargs := OS.get_cmdline_user_args()
 	if not smoke and (uargs.is_empty() or "--title" in uargs) and not devmode.arriving() and not (loaded and render_scale.resuming()):
@@ -845,6 +924,10 @@ func _ready():
 			goals.cards.clear()
 		if args[i] == "--broadside":
 			broadside.dev_open(args.slice(i + 1))
+		if args[i] == "--arcade":
+			arcade.dev_open(args.slice(i + 1))
+		if args[i] == "--casino":
+			casino.dev_open(args.slice(i + 1))
 		if args[i] == "--no-cards":
 			goals.cards.clear()
 			goals.toasts.clear()
@@ -884,11 +967,10 @@ func _ready():
 			cc.pop = 2000.0
 			cc.pop = 3000.0
 		if args[i] == "--battle":
-			# dev: a shipyard building a destroyer and a fight near the station, for renders
+			# dev: a shipyard and a fight near the station, for renders
 			var bw := int(S.current)
 			if combat.shipyard(bw).is_empty():
 				world().structures.append({"key": "shipyard", "p": Vector2(-260, -120), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
-			combat.navy().queue.append({"cls": "destroyer", "wi": bw, "prog": 0.55, "fleet": 0})
 			var mine := ["gunship", "frigate", "destroyer", "fighter", "fighter", "corvette", "cruiser"]
 			var theirs := ["fighter", "corvette", "destroyer", "fighter", "corvette", "cruiser"]
 			for k in range(mine.size()):
@@ -921,7 +1003,7 @@ func _ready():
 		if args[i] == "--settle":
 			# dev: a grown station ring on the current planet, for renders
 			var sw: Dictionary = world()
-			for k in ["power", "lab", "factory", "terminal", "depot", "dronefab", "power", "lab", "factory", "terminal"]:
+			for k in ["factory", "terminal", "depot", "dronefab", "tradeport", "factory", "terminal"]:
 				sw.structures.append({"key": k, "p": industry.place(sw, db.struct_by_key[k], int(S.current)), "recipe": "auto", "prog": 0.0, "busy": "", "status": "working", "built": 0.0})
 		if args[i] == "--damaged":
 			# dev: a battered ship (hull 25%, engines and power failed), for renders
@@ -1224,7 +1306,7 @@ func demo():
 	S.equipment.weapon = 1
 	ups.set_level("laser", 4)
 	var w: Dictionary = world()
-	for k in ["refinery", "power", "lab", "depot", "factory", "dronefab"]:
+	for k in ["refinery", "depot", "factory", "dronefab"]:
 		industry.build(k, 0)
 	S.plans["refining"] = true
 	for i in range(10):
@@ -1315,7 +1397,6 @@ func rebuild_all():
 	galaxy.state()
 	for wi in range(S.worlds.size()):
 		rocks.rebuild(wi)
-	industry.refresh_needed()
 
 func new_state(gen: bool) -> Dictionary:
 	var s := {
@@ -1409,10 +1490,6 @@ func total(a: Array) -> int:
 ## v0.66: a plan (schematic, retrofit or charter) the corporation owns.
 func has_plan(k: String) -> bool:
 	return S.get("plans", {}).get(k, false)
-
-## Bonus from integrated foreign technology (0 when none).
-func fmod(k: String) -> float:
-	return ftech.mod(k) if ftech != null and not S.is_empty() else 0.0
 
 func mega_done(k: String) -> bool:
 	# v0.77: megastructures only come as the crown of a Great station
@@ -1659,6 +1736,7 @@ func update_camera(dt: float, lead: Vector2):
 	# ellipse); play itself always happens top-down
 	var tt := clampf((TILT_FROM - zoom) / (TILT_FROM - TILT_FULL), 0.0, 1.0)
 	tilt = lerpf(tilt, tt * tt * (3.0 - 2.0 * tt), minf(1.0, dt * 5))
+	cams.step(dt, usual_angle())
 	scale = Vector2(1.0, tilt_sy())
 	var focus: Vector2 = (S.player + lead).lerp(rocks.ring(int(S.current)).c, planet_pull())
 	if dev_grinder > 0.0:
@@ -1719,6 +1797,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	elif ship.autopilot:
 		# low on fuel, the autopilot heads for the station rather than a depot
 		var dock_p: Vector2 = Vector2.ZERO if fuel.frac() < 0.5 else home.p
+		if dock_p == Vector2.ZERO and waypoint == null:
+			dock_p = exchange.home_point()       # over your own bay
 		var dest: Vector2 = dock_p if waypoint == null else waypoint
 		# stop short of a solid station rather than ramming it, and steer
 		# round rocks on the way (ship.gd)
@@ -1733,14 +1813,18 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 			ship.autopilot = false
 			if waypoint != null and S.player.distance_to(waypoint) - ship.standoff(waypoint) <= 20.0:
 				waypoint = null
+			exchange.arrived(dest)      # it docks or lands you too
 	var down: bool = combat.flag_down()
 	# a lightspeed hop moves the ship itself (lightspeed.gd)
 	var thrusting: float = 0.0
 	if not lightspeed.step(dt):
 		thrusting = ship.fly(Vector2.ZERO if down else input_dir, dt)
 	# with a hostile in gun range your weapons take over from the mining laser
-	var shooting: bool = ship.fire(dt, trigger and not down and not pilot.engaged() and not life.takes(), aim, mouse)
+	var shooting: bool = ship.fire(dt, trigger and not down and not pilot.engaged() and not life.takes() and not drifter.takes() and not gentle.takes(), aim, mouse)
 	life.step(dt)
+	flutter.step(dt)
+	drifter.step(dt)
+	gentle.step(dt)
 	combat.step_player(wi, dt, trigger)
 	var pulling: bool = ship.tractor(dt)
 	ship.transfer(dt, unload)
@@ -1755,6 +1839,8 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	law.step(dt, fuel.at_station())
 	contraband.step(dt, fuel.at_station())
 	smuggling.step(dt)
+	btrade.step(dt)
+	drops.step(dt)
 	watch.step(dt)
 	merchant.step(dt)
 	special.step(dt)
@@ -1778,6 +1864,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	flagship.step(dt, unload)
 	ownership.step(dt)
 	losses.step(dt)
+	once.step(dt)
 	epod.step_wrecks()
 	aboard.step(dt)
 	personal.step(dt)
@@ -1790,6 +1877,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	line.step(dt)
 	museum.step(dt)
 	dhunts.step(dt)
+	haunts.step(dt)
 	outposts.step(dt)
 	roles.step(dt, fuel.at_station())
 	crew.step(dt, fuel.at_station())
@@ -1800,7 +1888,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	rocks.step_ore(w, dt)
 	grav_links.clear()
 	fleet.step_world(wi, dt, true)
-	combat.step_queue(dt)
+	guards.step(dt)
 	combat.step_world(wi, dt, true)
 	colonies.step_all(dt)
 	endgame.step(wi, dt, S.player)
@@ -1819,7 +1907,6 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	industry.step(dt)
 	economy.step(dt)
 	diplomacy.step(dt)
-	trade.step(dt)
 	progress.step(dt)
 	goals.step(dt)
 	accounts.step(dt)
@@ -1847,7 +1934,7 @@ func _unhandled_input(event):
 		controls.open_quick()
 		get_viewport().set_input_as_handled()
 		return
-	for a in ["ult", "use", "return", "autopilot", "assist", "overlay", "ability_1", "ability_2", "ability_3", "ability_4", "sub_aim", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat", "lightspeed", "nav"]:
+	for a in ["ult", "use", "return", "autopilot", "assist", "overlay", "ability_1", "ability_2", "ability_3", "ability_4", "ship_roll", "sub_aim", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat", "lightspeed", "nav"]:
 		if controls.hit(event, a):
 			if not controls.chord_wait(event, a):
 				do_action(a)
@@ -1886,6 +1973,8 @@ func do_action(a: String):
 			abilities.use(int(a.right(1)) - 1)
 		"ult":
 			ults.use()
+		"ship_roll":
+			sroll.press()
 		"missile":
 			pilot.fire_missile()
 		"flares":
@@ -1918,6 +2007,8 @@ func do_action(a: String):
 
 func set_waypoint(p: Vector2):
 	waypoint = landing.beacons.snap(p) if landing != null else p
+	if waypoint == p:
+		waypoint = exchange.snap(p)
 	ship.autopilot = true
 	notify(controls.fill("Waypoint set: autopilot engaged (any thrust cancels, {use} resumes)"))
 

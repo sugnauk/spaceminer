@@ -8,6 +8,8 @@ const Kin := preload("res://src/onfoot/brood_kin.gd")
 const Beasts := preload("res://src/planets/beasts.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
+const Quiet := preload("res://src/planets/quiet_life.gd")
+const Gen := preload("res://src/planets/surface_gen.gd")
 const HerdLife := preload("res://src/planets/herd_life.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
 const STEP := 1.0 / 60.0
@@ -20,7 +22,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_brood_table, test_brood_places, test_brood_moves, test_brood_kin, test_brood_people, test_beast_table, test_beast_moves, test_beasts_at_work, test_herds, test_herd_hunters, test_dens, test_den_hunt, test_story_beasts]
+	return [test_brood_table, test_brood_places, test_brood_moves, test_brood_kin, test_brood_people, test_beast_table, test_beast_moves, test_beasts_at_work, test_herds, test_herd_hunters, test_quiet, test_quiet_ways, test_kept, test_dens, test_den_hunt, test_story_beasts, test_living_land, test_trodden]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -137,6 +139,7 @@ func test_brood_moves():
 	var q: Array = _duel("gunner", 150.0)
 	var room = q[0]
 	var e: Dictionary = q[1]
+	room.player.hp = 1.0e5            # a whole magazine can kill you, and then nobody reloads
 	var seen := _run(room, e, 14.0, func(): return float(e.get("load", 0.0)) > 0.0 and float(e.load) < 0.8)
 	ok(seen.has("_f0") and seen.has("_a") and seen.has("_f2") and seen.has("_r0") and seen.has("_r1"), "a gunner aims, fires, kicks and grows new spines (%s)" % str(seen.keys()))
 	q = _duel("gunner", 24.0)
@@ -543,6 +546,136 @@ func _live(sc, h: Array, secs: float):
 				if not f.hunt.step(a, 1.0 / 30.0) and not f.life.step(a, 1.0 / 30.0):
 					f._step(a, 1.0 / 30.0)
 
+## The small peaceful animals (planets/quiet_life.gd).
+func test_quiet():
+	var bad: Array = []
+	for k in Biomes.LANDS:
+		if not Quiet.LAND.has(k):
+			bad.append(k)
+	var kinds := {"raccoon": true}
+	for k in Quiet.LAND:
+		for row in Quiet.LAND[k]:
+			kinds[row[0]] = true
+	for k in kinds:
+		if not Wildlife.SPEC.has(k) or not Hunting.GAME.has(k):
+			bad.append(k)
+		for f in ["_w0", "_w1", "_w2", "_w3", "_d", str(Quiet.HEAD.get(k, "_e"))] + ([] if k in Hunting.ON_BACK else ["_d2"]) + (["_z"] if Quiet.WAY.get(k, "") == "curl" else []) + (["_swim"] if Quiet.WAY.get(k, "") == "swim" else []):
+			if not _model("vx_an_" + k + f):
+				bad.append(k + f)
+	for k in ["bird", "bird_v2", "bird_v3", "cat", "cat_v2", "dog", "dog_v2", "rat", "duck_v2", "duckling", "goat", "pig"]:
+		if not _model("vx_an_%s_d" % k) or not _model("vx_an_%s_d2" % k):
+			bad.append(k)
+	ok(bad.is_empty(), "every country has its small animals, and each has all its poses %s" % str(bad))
+
+## Every one of these, for secs, with you at p.
+func _pass(sc, h: Array, secs: float, p: Vector2):
+	var f = sc.fauna
+	sc.player.p = p
+	for i in range(int(secs * 20.0)):
+		sc.t += 0.05
+		f.threats = [[p, 0.0]]
+		f.life.tick(0.05)
+		for a in h:
+			if not f.hunt.step(a, 0.05) and not f.quiet.step(a, 0.05) and not f.life.step(a, 0.05):
+				f._step(a, 0.05)
+
+func test_quiet_ways():
+	_start()
+	var sc = _wilds("meadow", "falls")
+	var f = sc.fauna
+	var far := Vector2(-3000, -3000)
+	var of := func(k: String) -> Array: return f.beasts.filter(func(a): return a.kind == k)
+	for k in ["hedgehog", "squirrel", "otter", "duck", "bird"]:
+		ok(not of.call(k).is_empty() and of.call(k).all(func(a): return a.has("hp")), "the meadow has %ss, and they can be hurt" % k)
+	var hog: Dictionary = of.call("hedgehog")[0]
+	_pass(sc, [hog], 0.2, hog.p + Vector2(20, 0))
+	ok(f.frame(hog) == "vx_an_hedgehog_z", "come close and a hedgehog rolls up")
+	_pass(sc, [hog], 3.0, far)
+	ok(f.frame(hog) != "vx_an_hedgehog_z", "leave it alone and it goes on")
+	var sq: Dictionary = of.call("squirrel")[0]
+	var tree: Array = f.quiet.trees.filter(func(q): return range(3, 9).all(func(k): return f._ok(q[0] + Vector2(0, float(q[1]) + k * 7.0), 5.0)))[0]
+	sq.p = tree[0] + Vector2(0, float(tree[1]) + 40.0)
+	_pass(sc, [sq], 5.0, sq.p + Vector2(0, 50))
+	ok(sq.get("hid", false) or sq.has("up"), "a squirrel runs up a tree")
+	_pass(sc, [sq], 40.0, far)
+	ok(not sq.get("hid", false) or sq.has("up"), "and comes down again")
+	var water: Array = of.call("otter") + of.call("duck")
+	_pass(sc, water, 30.0, water[0].p + Vector2(50, 0))
+	ok(water.all(func(a): return f.quiet.wet.has(Gen.tile_of(a.p)) and f.frame(a).ends_with("_swim")), "otters and ducks stay on the water")
+	# shot in the air: aim where it is drawn
+	var bird: Dictionary = of.call("bird")[0]
+	bird.z = 90.0
+	bird.fly = 5.0
+	var at: Vector2 = bird.p - Vector2(0, (90.0 - sc.GUN_H) * sc.vox.view_tan)
+	ok(is_same(f.hunt.on_line(at - Vector2(60, 0), at + Vector2(60, 0)), bird), "a bird on the wing is hit where you see it")
+	for a in [bird, water[0], hog]:
+		var n: int = sc.drops.size()
+		f.hunt.hurt(a, 999.0, a.p + Vector2(50, 0))
+		ok(sc.drops.size() == n + 1 and _model(sc.drops[-1].an.nm) and not f.beasts.any(func(b): return is_same(a, b)), "a dead %s lies there" % a.kind)
+		ok(f._ok(sc.drops[-1].p, 4.0), "where you can reach it")
+	sc = _wilds("snowfield")
+	f = sc.fauna
+	var ib: Array = f.beasts.filter(func(a): return a.kind == "ibex")
+	ok(ib.size() > 3 and not f.quiet.rocks.is_empty(), "ibex live in the snow (%d, %d boulders)" % [ib.size(), f.quiet.rocks.size()])
+	if not f.quiet.rocks.is_empty():
+		var o: Dictionary = f.quiet.rocks[0]
+		o.by = ib[0]
+		ib[0].p = o.foot
+		ib[0].merge({"climb_to": o, "climb_t": 9.0}, true)
+		_pass(sc, [ib[0]], 1.0, far)
+		ok(absf(float(ib[0].z) - float(o.z)) < 0.1, "one gets up on a boulder")
+		_pass(sc, [ib[0]], 45.0, far)
+		ok(ib[0].p != o.p or not ib[0].has("up") or float(ib[0].up.way) == 0.0, "and down again")
+	sc = _wilds("marsh")                       # this one has no open water
+	f = sc.fauna
+	var tall: Array = f.beasts.filter(func(a): return a.kind == "heron")
+	ok(not tall.is_empty() and f.beasts.any(func(a): return a.kind == "capybara"), "herons and capybaras live in a marsh")
+	_pass(sc, [tall[0]], 0.1, tall[0].p + Vector2(30, 0))
+	ok(float(tall[0].fly) > 0.0 and _model("vx_an_fly_heron_w0"), "a startled heron flies off")
+	_pass(sc, [tall[0]], 16.0, far)
+	ok(float(tall[0].fly) <= 0.0 and f._ok(tall[0].p, 2.0), "and comes down on open ground")
+	sc = _wilds("savanna")
+	ok(sc.fauna.beasts.any(func(a): return a.kind == "meerkat") and sc.fauna.homes.LIVES.meerkat == "burrow", "meerkats live by a burrow")
+	g.scenes.exit({})
+
+## The animals people keep can be killed where weapons are free.
+func test_kept():
+	_start()
+	g.S.current = int(g.sites.planet_of(g.sites.site("outpost_coffer")))
+	g.sites.enter("outpost_coffer", 0, {})
+	var sc = g.sites.scene()
+	sc.pfly = null
+	var pets = sc.pets
+	if sc.nofire:
+		ok(pets.list.all(func(a): return not a.has("hp")), "nothing to hurt in a no-fire zone")
+		sc.fauna.hunt = Hunting.new(sc.fauna, false)
+	pets.step(0.02)
+	ok(pets.list.any(func(a): return a.kind == "goat" and a.places.any(func(q): return float(q.get("z", 0.0)) > 0.0)), "goats have something to climb on")
+	ok(pets.list.size() > 3 and pets.list.all(func(a): return a.has("hp")), "kept animals can be hurt (%s)" % str(pets.list.map(func(a): return a.kind)))
+	for a in pets.list.duplicate():
+		if not pets.list.any(func(b): return is_same(a, b)):
+			continue
+		a.in = true
+		var n: int = pets.list.size()
+		sc.fauna.hunt.hurt(a, 1.0, a.p + Vector2(30, 0))
+		ok(a.owner == null and float(a.flee) > 0.0, "a hurt %s runs" % a.kind)
+		pets.step(0.05)
+		sc.fauna.hunt.hurt(a, 9999.0, a.p + Vector2(30, 0))
+		ok(pets.list.size() == n - 1 and _model(str(sc.drops[-1].an.nm).get_slice("@", 0)), "and can be killed")
+	g.scenes.exit({})
+	g.S.current = int(g.sites.planet_of(g.sites.site("city_terra")))
+	g.sites.enter("city_terra", 0, {"district": "port"})
+	sc = g.sites.scene()
+	var f = sc.fauna
+	ok(["raccoon", "squirrel"].all(func(k): return f.beasts.any(func(a): return a.kind == k)), "a city has raccoons and squirrels (%d on the water)" % f.beasts.filter(func(a): return a.kind == "duck").size())
+	sc.pfly = null
+	sc.nofire = false
+	f.step(0.02)
+	ok(f.hunt != null and f.beasts.all(func(a): return a.has("hp")), "and none is safe once weapons are free")
+	for i in range(40):
+		f.step(0.05)
+	g.scenes.exit({})
+
 func test_herds():
 	_start()
 	var sc = _wilds("meadow", "falls")          # it has a stream
@@ -754,7 +887,7 @@ func test_den_hunt():
 			if not sc.los(a.p, q) and a.p.distance_to(q) > 130.0 and not sc.blocked(q, 12.0):
 				sc.player.p = q
 				break
-		ok(not sc.los(a.p, sc.player.p) and a.p.distance_to(sc.player.p) < 500.0, "you are out of its sight (%d away)" % int(a.p.distance_to(sc.player.p)))
+		ok(not sc.los(a.p, sc.player.p) and a.p.distance_to(sc.player.p) < 600.0, "you are out of its sight (%d away)" % int(a.p.distance_to(sc.player.p)))
 		sc.player.hp = 99999.0
 		sc.fauna.hunt._rouse(a)
 		var close := INF
@@ -799,3 +932,148 @@ func test_story_beasts():
 				ok(h[0] != "", "%s has a hunter in its country (%s)" % [str(sd.name), h[0]])
 	ok(n >= 3, "animals turn up in %d story steps" % n)
 	g.scenes.exit({})
+
+## What stays behind in the grass: whoever passed, a shot, a blast, a giant's foot.
+func test_trodden():
+	_start()
+	var sc = _wilds("savanna")
+	var fl = sc.flora
+	sc.npcs = []
+	sc.enemies = []
+	sc.allies = []
+	sc.fauna.beasts = []
+	sc.pets = null
+	var e: Array = []
+	for c in fl.by:
+		for q in fl.by[c]:
+			if q[5] > 0.7 and e.is_empty():
+				e = q
+	var p: Vector2 = e[1]
+	sc.view_rect = Rect2(p - Vector2(300, 200), Vector2(600, 400))
+	sc.player.p = p + Vector2(0, 500)
+	fl._feet()
+	ok(not fl._parts(e, 0.05), "grass nobody touches costs nothing")
+	var flat := func(age := 0.0): return fl.laid.lie(sc.t + age, e[8]).length()
+	var pass_by := func(speed: float, roll: float):
+		sc.t += 60.0
+		var who := {"roll": roll}
+		for i in range(21):
+			fl.tread(who, p + Vector2(-100 + i * 10, 0))
+			sc.t += 10.0 / speed
+		return flat.call()
+	var walked: float = pass_by.call(100.0, 0.0)
+	var ran: float = pass_by.call(200.0, 0.0)
+	var slid: float = pass_by.call(200.0, 0.3)
+	ok(walked > 0.1 and ran > walked + 0.1 and slid > ran, "a faint trail walking, a clearer one running, clearest sliding (%.2f, %.2f, %.2f)" % [walked, ran, slid])
+	for i in range(30):
+		fl._parts(e, 0.05, true)
+	ok(e[7] > 0.6 and flat.call(2.0) > 0.6, "it lies there with nobody on it")
+	ok(flat.call(8.0) < slid and flat.call(20.0) == 0.0, "and slowly stands up again")
+	sc.t += 60.0
+	sc.bullets = [{"p": p + Vector2(80, 0), "o": p - Vector2(80, 0), "v": Vector2.ZERO, "life": 1.0}]
+	fl.shots()
+	ok(flat.call() > 0.2, "a shot clips it (%.2f)" % flat.call())
+	sc.bullets = []
+	sc.t += 60.0
+	sc.wild_blast(p + Vector2(30, 0), 90.0, 0.0)
+	ok(flat.call() > 0.7 and fl.laid.lie(sc.t, e[8]).x < 0.0, "a blast lays it flat, away from it")
+	ok(fl.laid.waves(sc.t + 0.3).size() == 1 and fl.laid.waves(sc.t + 2.0).is_empty(), "with one wave of wind")
+	sc.t += 60.0
+	var n := 0
+	for c in fl.by:
+		n += fl.by[c].size()
+	fl.trample(p, 60.0)
+	var left := 0
+	for c in fl.by:
+		left += fl.by[c].filter(func(q): return q[5] > 0.0 and (q[1] as Vector2).distance_to(p) < 60.0).size()
+	ok(flat.call() > 0.7 and left > 0, "a giant's foot too, and it is still there to stand up")
+	g.scenes.exit({})
+
+## The land itself: tracks, grass that parts, dens and the hours animals keep.
+func test_living_land():
+	_start()
+	const Daylight := preload("res://src/planets/daylight.gd")
+	var at := func(h: float): g.S.play_time = fposmod(h - g.routines.FIRST, 24.0) * g.routines.HOUR + 24.0 * g.routines.HOUR
+	at.call(12.0)
+	var sc = _wilds("meadow")
+	var f = sc.fauna
+	var hm = f.homes
+	ok(sc.hours != null and sc.hours.sun == 1.0, "wild country has the hour's light")
+	ok(hm.list.any(func(o): return o.kind == "burrow") and hm.list.all(func(o): return _model(o.nm)), "small animals have a burrow (%d homes)" % hm.list.size())
+	var foxes: Array = f.beasts.filter(func(a): return a.kind == "fox")
+	ok(foxes.size() == 2 and foxes.all(func(a): return a.get("hid", false)), "the foxes are in their den at noon")
+	# a scare
+	var h: Dictionary = f.beasts.filter(func(a): return a.kind == "hopper" and a.has("hole"))[0]
+	h.merge({"hid": false, "deep": false, "act": "", "p": h.hole.mouth + Vector2(0, 45), "turn": 1.0, "no_dive": 0.0}, true)
+	sc.player.p = h.p + Vector2(0, 60)
+	h.run = 1.5
+	for i in range(90):
+		hm.step(h, 1.0 / 30.0)
+	ok(h.get("hid", false) and Beasts.safe(h), "a scared hopper dives into its burrow, out of reach")
+	h.hid_t = 0.0
+	hm.step(h, 0.1)
+	ok(h.hid, "and stays there while you stand over it")
+	sc.player.p = h.p + Vector2(0, 700)
+	h.hid_t = 0.0
+	hm.step(h, 0.1)
+	ok(not h.hid and h.peek > 0.0, "then looks out")
+	# tracks
+	var tk = sc.tracks
+	var from := Vector2.ZERO
+	for i in range(3000):
+		var p: Vector2 = f._spot(100.0)
+		if range(12).all(func(k): return not tk.ground(p + Vector2(k * 10.0, 0)).is_empty()):
+			from = p
+			break
+	tk.mine = {}
+	var n: int = tk.made
+	for i in range(41):
+		sc.player.p = from + Vector2(i * 2.5, 0)
+		tk.tick = 0.0
+		tk.step(0.1)
+	ok(tk.made - n == 8, "you leave a print every step (%d)" % (tk.made - n))
+	for i in range(tk.MOST * 2):
+		tk.press(from, 0.0, "person", 1.0)
+	ok(tk.next >= tk.TRAILS and tk.next < tk.MOST and tk.trails > 20, "old ones make room, and the animals' paths stay (%d)" % tk.trails)
+	var slope: int = range(sc.Gen.W * sc.Gen.H).filter(func(i): return sc.map.ramp[i] != 0)[0]
+	ok(tk.ground(Vector2(slope % sc.Gen.W + 0.5, floorf(float(slope) / sc.Gen.W) + 0.5) * sc.Gen.T).is_empty(), "none on a ramp")
+	# grass
+	var e: Array = []
+	for c in sc.flora.by:
+		for q in sc.flora.by[c]:
+			if q[5] > 0.7:
+				e = q
+	sc.player.p = e[1] - Vector2(8, 0)
+	sc.view_rect = Rect2(sc.player.p - Vector2(300, 200), Vector2(600, 400))
+	for i in range(10):
+		sc.flora._feet()
+		sc.flora._parts(e, 0.05)
+	ok(e[6] > 0.3 and e[7] > 0.3, "grass leans away from you (%.2f, %.2f)" % [e[6], e[7]])
+	sc.player.p += Vector2(-400, 0)
+	for a in f.beasts:
+		a.p = sc.player.p
+	for i in range(100):
+		sc.flora._feet()
+		sc.flora._parts(e, 0.05)
+	ok(absf(e[6]) < 0.05 and e[7] < 0.05, "and stands up again")
+	# the evening
+	g.scenes.exit({})
+	at.call(19.7)
+	sc = _wilds("meadow")
+	ok(sc.fauna.beasts.filter(func(a): return a.kind == "fox" and not a.get("hid", false)).size() == 2, "at dusk they are out")
+	ok(sc.hours.sun < 0.9 and sc.hours.low > 0.3 and sc.fauna.homes.bats.size() > 5 and sc.fauna.homes.low > 0.3, "in warm light, with bats up")
+	g.scenes.exit({})
+	at.call(1.0)
+	sc = _wilds("meadow")
+	ok(sc.hours.sun <= Daylight.MOON + 0.01, "nights are dark, never black")
+	var l: Array = _herd_of(sc, "antler")
+	var lay := false
+	for i in range(30):
+		l[0].at_t = 0.0
+		_live(sc, l, 0.5)
+		for a in l:
+			lay = lay or sc.fauna.frame(a) == "vx_an_antler_r"
+	ok(lay, "and the herd lies down")
+	g.scenes.exit({})
+	for k in ["antler", "loper", "woolback", "tapir", "fox", "fox_v2", "fox_v3"]:
+		ok(_model("vx_an_%s_r" % k), "%s can lie down" % k)

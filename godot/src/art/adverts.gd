@@ -111,7 +111,7 @@ static func model(v, nm: String):
 		return {"name": nm, "w": size / v.VOXEL, "h": size / v.VOXEL, "depth": 40, "clear": true, "hang": "show", "model": nm.get_slice("#", 2), "wide": size, "up": float(nm.get_slice("#", 4)), "col": Color(nm.get_slice("#", 5)), "tex": null}
 	if frame_of(nm) == "shrine":
 		return {"name": nm, "w": 54.0 / v.VOXEL, "h": 26.0 / v.VOXEL, "depth": 36, "clear": true, "hang": "shrine", "who": nm.get_slice("#", 2), "tex": null}
-	if frame_of(nm) in ["house", "course", "hand", "ground"]:
+	if frame_of(nm) in ["house", "skin", "hand", "ground"]:
 		return WallPaint.model(nm)
 	if frame_of(nm) == "art":
 		var wide := float(nm.get_slice("#", 3))
@@ -436,7 +436,7 @@ static func arrow(c: Dictionary, x: int, y: int, d: Vector2, r: int, col: String
 static func paint(spec: Dictionary, w: int, h: int) -> Dictionary:
 	match str(spec.t):
 		"ship": return _product(spec, w, h, "ship:" + str(spec.key), Copy.MAKERS.get(spec.maker, Copy.MAKERS.Optimus), str(spec.maker))
-		"food": return _product(spec, w, h, "food:" + str(spec.key), Copy.FOOD_COL.get(spec.zone, Copy.FOOD_COL.cafe), str(Copy.FOOD_SHOPS.get(spec.zone, "")))
+		"food": return _product(spec, w, h, "food:" + str(spec.key), Copy.FOOD_COL.get(spec.zone, Copy.FOOD_COL.cafe), str(spec.get("shop", Copy.FOOD_SHOPS.get(spec.zone, ""))))
 		"gun": return _product(spec, w, h, "gun:" + str(spec.key), Copy.HOUSE_COL.get(spec.house, Copy.HOUSE_COL.kessler), str(spec.maker))
 		"shop": return _shop(spec, w, h)
 		"vote": return _vote(spec, w, h)
@@ -484,7 +484,7 @@ static func _product(o: Dictionary, w: int, h: int, pic: String, col: Array, mak
 		if strip > 0:
 			rect(c, 0, h - strip, w, strip, "black")
 			if o.has("price"):
-				fit(c, "%s CR" % o.price, Rect2i(x, h - strip + 2, w / 2, strip - 3), "yellow", 0, 5 if small else 9, 1)
+				fit(c, "₢%s" % o.price, Rect2i(x, h - strip + 2, w / 2, strip - 3), "yellow", 0, 5 if small else 9, 1)
 			fit(c, foot, Rect2i(w / 3, h - strip + (2 if small else 3), w - w / 3 - x, strip - 3), "white", 2, 5 if small else 7, 1)
 		return c
 	# tall: the thing in the middle, its name over it
@@ -500,7 +500,7 @@ static func _product(o: Dictionary, w: int, h: int, pic: String, col: Array, mak
 	if o.has("price"):
 		strip2 = 11
 		rect(c, 0, h - strip2, w, strip2, "black")
-		fit(c, "%s CR" % o.price, Rect2i(2, h - strip2 + 2, w - 4, 9), "yellow", 1, 7, 1)
+		fit(c, "₢%s" % o.price, Rect2i(2, h - strip2 + 2, w - 4, 9), "yellow", 1, 7, 1)
 	fit(c, str(o.line), Rect2i(2, my + s.y / 2 + 1, w - 4, h - my - s.y / 2 - strip2 - 3), col[2], 1, 7, 3, col[1], true)
 	return c
 
@@ -603,6 +603,8 @@ static func _notice(o: Dictionary, w: int, h: int) -> Dictionary:
 				c.px[y * w + x] = int(inks()[col[3] if (x + y) / 4 % 2 == 0 else "black"])
 	var small := h < 60 or w < 50
 	var got := fit(c, str(o.line), Rect2i(3, b + 4, w - 6, h - b * 2 - 16), col[2], 1, 9 if small else 16, 4, "", false, true)
+	if got <= 0 and o.has("short"):          # a word wider than a small frame
+		got = fit(c, str(o.short), Rect2i(3, b + 4, w - 6, h - b * 2 - 16), col[2], 1, 9, 4, "", false, true)
 	fit(c, str(o.foot), Rect2i(3, b + 4 + got + 4, w - 6, h - b * 2 - got - 9), col[2], 1, 5 if small else 7, 3, "", true)
 	return c
 
@@ -623,7 +625,7 @@ static func _wanted(o: Dictionary, w: int, h: int) -> Dictionary:
 		draw(c, str(o.pic), x, y)
 	if not wide:                          # the paper again under the picture, for the reward
 		rect(c, 0, h - (11 if tiny else 25), w, 25, "cream")
-	fit(c, str(o.pay) + ("" if w < 40 else " CR"), Rect2i(2 if not wide else tx, h - (9 if tiny else 11), w - 4 if not wide else tw, 9), "red", 1, 7, 1)
+	fit(c, ("" if w < 40 else "₢") + str(o.pay), Rect2i(2 if not wide else tx, h - (9 if tiny else 11), w - 4 if not wide else tw, 9), "red", 1, 7, 1)
 	if not tiny or wide:
 		fit(c, str(o.name), Rect2i(2 if not wide else tx, h - 22 if not wide else 22, w - 4 if not wide else tw, 10 if not wide else h - 34), "black", 1, 7, 2)
 	return c

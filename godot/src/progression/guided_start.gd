@@ -19,6 +19,9 @@ extends CanvasLayer
 ##             (fitted_card.gd)
 ##   deck      off the ship and up the lift to its main deck (first visit)
 ##   shop      Glim shows you SHOPS; look round each and buy one thing
+##   range     before the job with a fight in it: home to your firing range, where
+##             Glim teaches you to shoot and move (stations/training_range.gd).
+##             The card has a button to skip it
 ##   next      take the next job from the card; then board, launch, job,
 ##             station and fit again until the ship is finished
 ##   careers   what to do next, a button into each career's app
@@ -47,11 +50,11 @@ const Items := preload("res://src/stations/shop_items.gd")
 var g
 var store_key := "guided"
 
-const STEPS := ["base", "walk", "tour", "pick", "board", "launch", "fly", "job", "station", "fit", "deck", "shop", "next", "careers"]
+const STEPS := ["base", "walk", "tour", "pick", "board", "launch", "fly", "job", "station", "fit", "deck", "shop", "range", "next", "careers"]
 const OLD_STEPS := {"debrief": "careers", "lift": "board", "contract": "pick", "kill": "job", "land": "station", "ground": "station", "dock": "station"}
 ## The card's heading: which chapter a step belongs to.
 const CHAPTERS := ["YOUR BASE", "YOUR FIRST JOB", "FLYING", "THE STATION", "SHOPPING", "YOUR SHIP"]
-const CHAPTER := {"walk": 0, "tour": 0, "pick": 1, "board": 1, "launch": 1, "fly": 2, "job": 2, "station": 3, "fit": 3, "deck": 3, "shop": 4, "next": 5}
+const CHAPTER := {"walk": 0, "tour": 0, "pick": 1, "board": 1, "launch": 1, "fly": 2, "job": 2, "station": 3, "fit": 3, "deck": 3, "shop": 4, "range": 5, "next": 5}
 ## The tour, in walking order: [station kind (home_base.gd), marker, what the
 ## card says on the way, what Glim says when you get there, the card's tip].
 const TOUR := [
@@ -74,7 +77,7 @@ const FLY_D := 450.0            # world units flown
 const TURN_A := PI              # radians turned in flight
 const BOOST_T := 0.8            # seconds of afterburner
 const CRUISE_T := 1.0           # seconds at cruise speed
-const ENGAGE_D := {"drone": 650.0, "mine": 170.0, "repair": 80.0, "find": 220.0, "haul": 80.0}      # the autopilot hands back the stick this close
+const ENGAGE_D := {"drone": 650.0, "dock": 650.0, "mine": 170.0, "repair": 80.0, "find": 220.0, "haul": 80.0}      # the autopilot hands back the stick this close
 const START_BASE := 0           # base.OPTIONS index where every new game starts
 ## What next, on the last card: [id, name, one line, page to open].
 const CAREERS := [
@@ -117,7 +120,7 @@ func _init(game):
 
 func store_default() -> Dictionary:
 	return {"step": "done", "contract": -1, "job": "", "pay": 0.0, "done0": 0, "flown": 0.0, "turned": 0.0, "boosted": 0.0, "cruised": 0.0, "skipped": false,
-		"stop": 0, "shops": [], "bought": false, "career": "", "routed": false, "handed": false, "said": [], "back": "", "jobs": 0, "seen_shops": false}
+		"stop": 0, "shops": [], "bought": false, "career": "", "routed": false, "handed": false, "said": [], "back": "", "jobs": 0, "seen_shops": false, "ranged": false}
 
 func store_migrate(s: Dictionary, _from_version: int):
 	var sec = s.get(store_key, {})
@@ -166,13 +169,15 @@ func set_step(k: String):
 				"haul": "Somebody's container, all alone out here. Pull up beside it and the winch does the rest.",
 				"repair": "There's our satellite. Pull up beside it and hold still, the drone knows what to do.",
 				"mine": "That rock has our ore in it. Hold the laser on it until it cracks.",
-				"drone": "One drone, all alone. Keep moving and keep shooting."}.get(str(s.job), "")))
+				"dock": "There's the old dock, and one lookout, all alone. Keep moving and keep shooting. Then we go in."}.get(str(s.job), "")))
 		"station":
 			route_station()
 			if jobs_done() <= 1:
 				say("station", "Paid! And there's a scanner waiting for your ship. The station's not far.")
 			else:
 				say("station_%d" % jobs_done(), "Done! Back to the station, there's a new part to put on.")
+		"range":
+			say("range", "The next job has real scavengers in it. Not without a lesson first! Home, pilot, to the firing range.")
 		"shop":
 			purse = float(g.S.credits)
 			say("shop", "Look at it all! I'll show you three shops worth knowing. Buy something nice, you've earned it.")
@@ -289,9 +294,12 @@ func open_picker() -> bool:
 
 ## The picker's answer.
 func take_job(key_: String) -> bool:
+	if key_ == "dock" and not bool(st().ranged):
+		set_step("range")
+		return false
 	var o: Dictionary = FirstJob.take(g, key_)
 	if o.is_empty():
-		g.notify("Your mission list is full: finish or drop a mission first", Color("#ff5468"))
+		g.notify("Your mission list is full: finish or drop a mission first" if key_ != "dock" or g.ground.active().is_empty() else "Finish your on-foot contract first", Color("#ff5468"))
 		return false
 	var s := st()
 	s.contract = int(o.id)
@@ -317,6 +325,35 @@ func jobs_done() -> int:
 
 func next_job() -> Dictionary:
 	return FirstJob.JOBS[jobs_done()] if jobs_done() < FirstJob.JOBS.size() else {}
+
+## On with the ship: the next job, by way of the firing range when it is the
+## one with the fight in it.
+func onward() -> String:
+	if g.first_ship.complete():
+		return "careers"
+	return "range" if str(next_job().get("key", "")) == "dock" and not bool(st().ranged) else "next"
+
+## The lesson is done (training_range.gd), or skipped from the card.
+func range_done():
+	st().ranged = true
+	if step() == "range":
+		set_step("next")
+
+## Has the loading dock been cleared (or the opening left behind)?
+func fought() -> bool:
+	return not active() or jobs_done() > 3
+
+## The lesson or the loading dock while you are in it (set_piece.gd), else null.
+func piece():
+	var n = g.scenes.mode_node if g.get("scenes") != null else null
+	return n if n != null and n.has_method("lesson") else null
+
+## Where you dock at your base: {} when it is not at this planet.
+func base_port() -> Dictionary:
+	for pt in g.exchange.ports(int(g.S.current)):
+		if str(pt.kind) == "base":
+			return pt
+	return {}
 
 ## A part earned and not on her yet.
 func part_waiting() -> bool:
@@ -562,7 +599,7 @@ func check_shops(dt: float):
 ## The shops are seen: on with the ship.
 func after_shops():
 	st().seen_shops = true
-	set_step("careers" if g.first_ship.complete() else "next")
+	set_step(onward())
 
 ## Docked, at a station or your base, and standing still.
 func at_rest() -> bool:
@@ -591,7 +628,7 @@ func after_fit():
 	if not bool(st().get("seen_shops", false)):
 		set_step("deck")
 	else:
-		set_step("careers" if g.first_ship.complete() else "next")
+		set_step(onward())
 
 # ------------------------------------------------------------ the checks
 
@@ -678,6 +715,15 @@ func check(dt := 0.0):
 				check_shops(dt)
 			elif in_space():
 				set_step("station")
+		"range":
+			if bool(s.ranged):
+				set_step("next")
+			elif in_space() and not bool(s.routed) and not base_port().is_empty():
+				s.routed = true
+				g.set_waypoint(base_port().entry)
+		"next":
+			if onward() == "range":
+				set_step("range")
 		"careers":
 			var board_open: bool = (g.wristlink != null and g.wristlink.is_open()) or (g.ui.win.visible and str(g.ui.tab).begins_with("c_"))
 			if board_open:
@@ -733,7 +779,7 @@ func _process(dt: float):
 
 ## Glim leads to whatever is marked; at a tour stop it waits beside it.
 func guide(dt: float):
-	var mt := marker_target() if active() else []
+	var mt := marker_target() if active() and piece() == null else []
 	if mt.is_empty():
 		bot.off()
 	else:
@@ -741,8 +787,8 @@ func guide(dt: float):
 
 ## Dev flag --guided <step>: a new game, jumped to a
 ## step: "tour" and "pick" in your base, "job" in space with a job
-## (job:repair, job:find, job:mine, job:drone, job:haul, each with the parts
-## earned before it), "fit:<job>" docked with its part, "next:<job>" before
+## (job:repair, job:find, job:mine, job:dock, job:haul, each with the parts
+## earned before it), "range" in your base with the lesson next, "fit:<job>" docked with its part, "next:<job>" before
 ## it, "station" with it done, "deck" and
 ## "shop" inside the station, "careers" at the end.
 func dev_jump(k: String):
@@ -752,18 +798,19 @@ func dev_jump(k: String):
 		g.ui.modal.hide()
 	if not g.base.chosen():
 		g.base.choose(START_BASE)
-	var which := k.get_slice(":", 1) if k.contains(":") else "repair"
+	var which := k.get_slice(":", 1) if k.contains(":") else ("dock" if k == "range" else "repair")
 	k = k.get_slice(":", 0)
 	for i in range(FirstJob.JOBS.size()):
 		if str(FirstJob.JOBS[i].key) == which:      # with the parts the jobs before it earned
 			st().jobs = i + (1 if k == "fit" else 0)
 			g.first_ship.set_stage(i)
-	if k in ["next", "fit", "careers"]:
+	st().ranged = k != "range"
+	if k in ["next", "fit", "careers", "range"]:
 		st().seen_shops = true
 	if k == "careers":
 		g.first_ship.finish()
 	match k:
-		"walk", "tour", "pick", "board":
+		"walk", "tour", "pick", "board", "range":
 			if k == "board":
 				take_job(which)
 			set_step(k)
@@ -848,6 +895,9 @@ func objective() -> Array:
 	var hd := "%s  ·  %d / %d" % [CHAPTERS[ch], ch + 1, CHAPTERS.size()]
 	var s := st()
 	var ukey := use_key_flight()
+	if piece() != null and step() in ["range", "next", "job"]:
+		var l: Array = piece().lesson()
+		return [str(l[2]).to_upper(), l[0], l[1]]
 	match step():
 		"walk":
 			return [hd, "Welcome home. Walk with %s." % move_keys(), "You wake up in your own hangar, at the foot of your ship's ramp."]
@@ -867,7 +917,7 @@ func objective() -> Array:
 		"board":
 			if on_deck():
 				return [hd, "Go back to your ship.", "%s  ·  Follow Glim to the lift down to the hangar." % job_name()]
-			return [hd, "Walk up your ship's ramp and press %s at the pilot seat." % use_key(), "%s  ·  Pays %s CR%s. The seat is right at the front." % [job_name(), g.fmt(float(s.pay)), earns()]]
+			return [hd, "Walk up your ship's ramp and press %s at the pilot seat." % use_key(), "%s  ·  Pays ₢%s%s. The seat is right at the front." % [job_name(), g.fmt(float(s.pay)), earns()]]
 		"launch":
 			if base_launching():
 				return [hd, "Launching…", "The roof doors over your bay slide open and your ship lifts out."]
@@ -895,8 +945,8 @@ func objective() -> Array:
 				return [hd, "Travel to %s and dock at its station." % str(g.db.planets[int(t.planet)].name), "Lightspeed there from the Map's System tab (%s)." % key("win_map", "M")]
 			if on_foot():
 				return [hd, "Launch again and fly to %s." % str(t.get("name", "the station")), "Your ship's new part is there."]
-			return [hd, "Fly to %s and press %s in its docking lane." % [str(t.get("name", "the station")), ukey],
-				("The %s is waiting for you there.  ·  " % str(g.first_ship.PARTS[jobs_done() - 1][1]).to_lower() if part_waiting() else "") + "%sThe autopilot is heading there; thrust to fly yourself, %s resumes it." % [("%s CR in your pocket.  ·  " % g.fmt(float(g.S.credits))) if float(g.S.credits) >= 1.0 else "", ukey]]
+			return [hd, "The autopilot docks you at %s. Flying yourself: press %s in its docking lane." % [str(t.get("name", "the station")), ukey],
+				("The %s is waiting for you there.  ·  " % str(g.first_ship.PARTS[jobs_done() - 1][1]).to_lower() if part_waiting() else "") + "%sThe autopilot is heading there; thrust to fly yourself, %s resumes it." % [("₢%s in your pocket.  ·  " % g.fmt(float(g.S.credits))) if float(g.S.credits) >= 1.0 else "", ukey]]
 		"fit", "deck":
 			var n = scene()
 			if n != null and n.get("fly") != null:
@@ -906,9 +956,20 @@ func objective() -> Array:
 			return [hd, "Take the lift up to the main deck.", "Follow Glim down the ramp. Press %s at the lift." % use_key()]
 		"shop":
 			return [hd] + shop_lines()
+		"range":
+			if in_space():
+				var bp := base_port()
+				if bp.is_empty():
+					return [hd, "Travel home to your base.", "Your firing range is there. Lightspeed from the Map's System tab (%s)." % key("win_map", "M")]
+				return [hd, "The autopilot lands you at home. Flying yourself: press %s over your bay." % ukey, "The next job has a fight in it, so first a lesson on your own firing range. It takes a few minutes."]
+			if in_base() and not deck_launching():
+				return [hd, "Go to your firing range and press %s." % use_key(), "Nothing in there can hurt you, and the ammo is free. You can come back whenever you like."]
+			if deck_launching() or hangar_launching():
+				return [hd, "At the helm, %s to launch." % launch_key(), "Home, to your firing range. The next job has a fight in it."]
+			return [hd, "Go back to your ship and fly home.", "The next job has a fight in it, so first a lesson on your own firing range."]
 		"next":
 			var d := next_job()
-			return [hd + parts_text(), "Next job: %s." % str(d.get("name", "")), "%s\nPays %s CR%s." % [str(d.get("what", "")), g.fmt(FirstJob.pay(g)), earns()]]
+			return [hd + parts_text(), "Next job: %s." % str(d.get("name", "")), "%s\nPays ₢%s%s." % [str(d.get("what", "")), g.fmt(FirstJob.pay(g)), earns()]]
 		"careers":
 			return ["TRAINING COMPLETE", "That's the loop: take a job, get paid, make yourself and your ship better.",
 				"Buy rooms for your base, bigger ships, better guns. Every faction posts work: the ones you work for grow stronger, the ones you work against weaken." +
@@ -950,6 +1011,10 @@ func job_lines(ukey: String) -> Array:
 			return ["Stop right beside the satellite and wait.", there + "Let go of the controls and your ship slows down. The repair drone needs about ten seconds."]
 		"mine":
 			return ["Point at the marked rock and %s to cut it." % fire, "%sThen fly over the loose ore to pull it in: %d of %d aboard." % [there, int(g.S.cargo[int(o.res)]) if not o.is_empty() else 0, int(o.get("n", 0))]]
+		"dock" when g.ground.board_lock(g.ground.active()) == "":
+			return ["Fly up to the loading dock and slow down to go aboard.", there + "Let go of the controls beside it. Your gun and your health shots come with you."]
+		"dock":
+			return ["Shoot down the lookout: %s when it is in range." % fire, "%sYour guns lock onto it by themselves. %s fires your ship's special ability." % [there, key("ability_1", "1")]]
 	return ["Destroy the pirate drone: %s when it is in range." % fire,
 		"%sYour guns lock onto it by themselves. %s fires your ship's special ability." % [there, key("ability_1", "1")]]
 
@@ -972,7 +1037,7 @@ func shop_lines() -> Array:
 		if n.has_method("way_to") and n.riding < 0 and n.area_here() != n.area_of(n.shop_entry(left[0]) / n.T):
 			line = "Next: the %s. Take the tube: %s on the platform, then pick Shops." % [str(shop_row(left[0])[1]).to_lower(), use_key()]
 	elif not bool(s.bought):
-		line = "Buy something you like. You have %s CR." % g.fmt(float(g.S.credits))
+		line = "Buy something you like. You have ₢%s." % g.fmt(float(g.S.credits))
 	return [line, "  ·  ".join(bits)]
 
 # ------------------------------------------------------------------ card
@@ -1049,6 +1114,8 @@ func _act():
 			open_picker()
 		"shop":
 			after_shops()
+		"range":
+			range_done()
 		"next":
 			if not next_job().is_empty():
 				take_job(str(next_job().key))
@@ -1077,6 +1144,8 @@ func act_text(k: String) -> String:
 			return "" if on_foot() else "See the jobs"
 		"shop":
 			return "Done shopping" if not (st().shops as Array).is_empty() else ""
+		"range":
+			return "Skip the lesson"
 		"next":
 			return "Take the job"
 		"careers":
@@ -1145,6 +1214,9 @@ func refresh_card():
 ## Where the on-foot marker goes (room space), and its label. Glim leads
 ## there too.
 func marker_target() -> Array:
+	if piece() != null:
+		var at: Vector2 = piece().mark()
+		return [at, ""] if at != Vector2.INF else []
 	var n = scene()
 	if n == null or g.exchange.busy():
 		return []
@@ -1158,7 +1230,11 @@ func marker_target() -> Array:
 				for x in n.stations:
 					if str(x.kind) == "ops":
 						return [x.p, "HOLO TABLE"]
-		"board":
+		"range" when in_base():
+			for x in n.stations:
+				if str(x.kind) == "range":
+					return [x.p, "FIRING RANGE"]
+		"board", "range":
 			if base_deck() and float(n.launch) < 0.0 and not bool(n.player.seated):
 				return [n.ship.seat_p, "PILOT SEAT"]
 			if in_hangar() and at_rest() and n.get("ship") != null and not hangar_launching():
@@ -1192,11 +1268,12 @@ class Marker extends Control:
 	func _draw():
 		if not gs.card.visible:
 			return
-		gs.bot.draw_trail(self)
+		var pc = gs.piece()
+		(gs.bot if pc == null else pc.glim).draw_trail(self)
 		var mt: Array = gs.marker_target()
 		if mt.is_empty():
 			return
-		var n = gs.scene()
+		var n = gs.scene() if pc == null else pc
 		if n == null or not n.has_method("to_screen"):
 			return
 		var p: Vector2 = n.to_screen(mt[0], 0.0)

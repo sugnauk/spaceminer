@@ -24,7 +24,8 @@ const PLANS := {
 ## The sites that were placed by hand have a plan nobody else gets: wildsites/story.gd,
 ## functions named after the site.
 const OWN := ["redcut", "hollow_fall", "glassfield", "choir_fall", "jackdaw_landing", "quittance", "cold_shaft", "stormbreak", "high_den", "stillwater",
-	"peg_nine", "barrow_hill", "singing_relay"]
+	"peg_nine", "barrow_hill", "singing_relay", "cold_frame", "first_garden"]
+## (A site marked `apart` has one there too, but is on no map: planets/prison_run.gd.)
 ## What their stories leave behind there: story flags that change the plan (m.after).
 const LEFT := {"barrow_hill": ["hill_walks"], "singing_relay": ["worm_led", "worm_slain"]}
 ## What a fort's yard is laid with (as towns.gd PAVES).
@@ -67,7 +68,7 @@ static func give(all: Array):
 			used[l[0]] = int(used.get(l[0], 0)) + 1
 
 static func own(site: Dictionary) -> bool:
-	return str(site.get("key", "")) in OWN and PLANS.has(str(site.get("kind", "")))
+	return (str(site.get("key", "")) in OWN or bool(site.get("apart", false))) and PLANS.has(str(site.get("kind", "")))
 
 ## The site as its story left it.
 static func as_left(site: Dictionary, story) -> Dictionary:

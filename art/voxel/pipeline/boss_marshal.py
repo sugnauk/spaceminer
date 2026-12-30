@@ -8,6 +8,7 @@ is longer than she is, with a glass bayonet, and she uses both ends.
     plume, plume_end    lengths of the cape
     gun_0..1, sabre     Clear Day (1: charged) and the glass sword
     pane_0..1, pane_x   standing mirrors, and one broken: her shots turn on them
+    pane_2              one in an iron cage, that no bullet gets through
     lens_0..1           the great lens in the floor's middle, dark and lit
     spike, shard        glass out of the floor, glass in the air
     flag, gate
@@ -229,6 +230,29 @@ def pane(k):
     return m
 
 
+def pane_hard():
+    """The tougher kind: thick posts, a braced foot, and bars over the glass."""
+    m = Model(16, 38, 38)
+    X, Y, Z = m._grid()
+    m.fill((np.abs(X) < 5.6) & (np.abs(Y) < 16.4) & (Z < 2.4), DA)
+    m.fill((np.abs(X) < 4.6) & (np.abs(Y) < 15.4) & (np.abs(Z - 2.6) < 0.6), ST2)
+    on = (np.abs(X) < 1.0) & (np.abs(Y) < 12.8) & (Z > 3) & (Z < 32)
+    m.fill(on, GL2)
+    m.fill(on & (np.abs((Y - Z * 0.8 + 60) % 13 - 3) < 1.7), GL)
+    m.fill(on & (np.abs((Y - Z * 0.8 + 60) % 13 - 6.4) < 0.5), LI)
+    for s in (-1, 1):
+        m.fill((np.abs(X) < 2.5) & (np.abs(Y - 14.6 * s) < 1.9) & (Z < 34), ST)
+        m.fill((np.abs(X) < 2.9) & (np.abs(Y - 14.6 * s) < 2.3) & (np.abs(Z % 10 - 5) < 0.9) & (Z < 34), ST2)
+        for x in (-1, 1):
+            m.bar((5.0 * x, 13.8 * s, 2), (1.6 * x, 14.4 * s, 15), 1.0, ST2)
+        m.dot(0, 14.6 * s, 35.2, BA, 1.5)
+        for y in (-6.6, 0, 6.6):                         # the cage: thin rods, both sides of the glass
+            m.fill((np.abs(X - 1.9 * s) < 0.7) & (np.abs(Y - y) < 0.6) & (Z > 3) & (Z < 32), DA)
+    m.fill((np.abs(X) < 2.5) & (np.abs(Y) < 14) & ((np.abs(Z - 32.6) < 1.1) | (np.abs(Z - 3.4) < 0.8)), ST)
+    m.fill((np.abs(X) < 2.8) & (np.abs(Y) < 3.0) & (np.abs(Z - 34) < 1.6), BA)
+    return m
+
+
 def pane_x():
     m = Model(30, 38, 14)
     X, Y, Z = m._grid()
@@ -315,7 +339,7 @@ def gate():
 
 
 PARTS = {"torso": torso, "hips": hips, "head": head, "pad": pad, "arm": arm, "fore": fore, "fist": fist, "thigh": thigh, "shin": shin, "foot": foot,
-         "plume": plume, "plume_end": lambda: plume(True), "sabre": sabre, "pane_x": pane_x, "spike": spike, "shard": shard, "flag": flag, "gate": gate}
+         "plume": plume, "plume_end": lambda: plume(True), "sabre": sabre, "pane_x": pane_x, "pane_2": pane_hard, "spike": spike, "shard": shard, "flag": flag, "gate": gate}
 for _k in range(2):
     PARTS["gun_%d" % _k] = lambda k=_k: gun(k)
     PARTS["pane_%d" % _k] = lambda k=_k: pane(k)

@@ -11,8 +11,10 @@ const Cloth := preload("res://src/onfoot/cloth.gd")
 const Layers := preload("res://src/art/layers.gd")
 const Limbs := preload("res://src/art/limbs.gd")
 const Bent := preload("res://src/art/bent.gd")
+const PetCoats := preload("res://src/art/pet_coats.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const Adverts := preload("res://src/art/adverts.gd")
+const Slant := preload("res://src/art/slant.gd")
 const VOXEL := 1.5
 const DIR := "res://assets/voxel/"
 const MAX_LIGHTS := 12
@@ -155,8 +157,19 @@ func bare(tint: Color) -> Color:
 		tint.r8 -= tint.r8 % 64
 	return tint
 
+## Is there such a model? Only looks for its file, so asking about many
+## (which ship calls here next?) loads none of them.
 func has_sprite(name: String) -> bool:
-	return sprite(name) != null
+	var n: String = stands.get(name, name)
+	if sprites.has(n) or n.contains("+") or n.begins_with("vx_gmod_") or n.begins_with(Adverts.PRE) or n.begins_with(Slant.PRE):
+		return sprite(name) != null
+	return has_file(n)
+
+static var _files := {}          # model name -> is there a file
+static func has_file(name: String) -> bool:
+	if not _files.has(name):
+		_files[name] = ResourceLoader.exists(DIR + name + ".png") and FileAccess.file_exists(DIR + name + ".json")
+	return _files[name]
 
 func sprite(name: String):
 	if stands.has(name):
@@ -171,6 +184,10 @@ func sprite(name: String):
 		s = GunMods.model(self, name)            # a gun with attachments on it
 	elif name.begins_with(Adverts.PRE):
 		s = Adverts.model(self, name)            # an advert, poster or news screen
+	elif name.begins_with(Slant.PRE):
+		s = Slant.model(self, name)              # a wall at a slant, or the floor cut along it
+	elif name.begins_with(PetCoats.PRE):
+		s = PetCoats.model(name)                 # a cat or dog in its coat, or a bed for one
 	elif ResourceLoader.exists(DIR + name + ".png"):
 		var f := FileAccess.open(DIR + name + ".json", FileAccess.READ)
 		if f != null:
@@ -227,7 +244,16 @@ func size_of(name: String) -> Vector2:
 ## (or sprite()): a finer-voxel model counts at the size it is drawn. Use this
 ## rather than s.w / s.h for anything about how big a model is.
 static func dims(s: Dictionary) -> Vector2:
+	if s.has("whole"):                        # one drawn in lengths: all of them
+		return Vector2(float(s.whole[0]), float(s.whole[1])) * float(s.get("fine", 1.0))
 	return Vector2(float(s.w), float(s.h)) * float(s.get("fine", 1.0))
+
+## The same by name, without loading the model. Zero if there is none.
+static func dims_of(name: String) -> Vector2:
+	if not _dims.has(name):
+		_dims[name] = dims(JSON.parse_string(FileAccess.get_file_as_string(DIR + name + ".json"))) if has_file(name) else Vector2.ZERO
+	return _dims[name]
+static var _dims := {}
 
 ## Queue a voxel sprite centred at pos (ground plane). tint: r/g = mineral
 ## tint indices (/255), b = heat flash (0..1). lift raises it (world units)
@@ -256,12 +282,20 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 		# a building in slabs, south to north (art/voxel/pipeline/buildkit.py)
 		var first: float = float(order) if order != null else pos.y
 		var cuts: Array = s.cuts
-		for i in range(1, cuts.size()):
+		var mine := first
+		for i in range(cuts.size()):
 			var c: Array = cuts[i]
-			put(c[0], pos + Vector2(c[1], c[2]) * scale, angle, scale, tint, lift + float(c[3]) * scale, first - 0.01 * i)
-		pos += Vector2(cuts[0][1], cuts[0][2]) * scale
+			var off := Vector2(c[1], c[2]).rotated(angle) * scale
+			# a ship cut into lengths (sixth_ship.py) turns: the nearer length over the farther, and
+			# side by side each over the one before it, which laps under
+			var at_order := first + float(c[4]) if c.size() > 4 else (first + off.y * 0.001 + i * 0.0005 if s.has("whole") else first - 0.01 * i)   # finer.py export_cut() gives its own order
+			if i > 0:
+				put(c[0], pos + off, angle, scale, tint, lift + float(c[3]) * scale, at_order)
+			else:
+				mine = at_order
+		pos += Vector2(cuts[0][1], cuts[0][2]).rotated(angle) * scale
 		lift += float(cuts[0][3]) * scale
-		order = first
+		order = mine
 	if rise.is_valid():
 		lift += rise.call(pos)
 	if life != null:
@@ -319,12 +353,26 @@ func put_cloth(name: String, pos: Vector2, angle: float, scale: float, tint: Col
 ## livery: the tint column of its painted parts, as put()'s tint.r.
 ## bent: from Bent.bend(), for a model that bends as a whole (art/bent.gd).
 const LIMB_G := 0.81
+const GOLD_BIG := 0.802      # the same for a giant's (gild): a red light inside, its own colours stay
+const GLASS := 208.0 / 255.0         # green of a limb you see through (glass)
 const GOLD_LIMB := 205.0 / 255.0     # green of a limb that glows gold (flash is how strongly: over 0.8 it goes white)
+var gild := 0.0                      # every limb put while this is set glows this strongly: a part of a giant to shoot at
+var gild_pale := false               # that light is yellow: for a beast on red ground
+var starry := false           # put_limb(): the night sky shows through its NIGHT cells (shaders/starry.gdshader, laid over it in _flush())
+var glass := false            # put_limb() draws what you can see through, where its colours are not metal (a jellyfish)
 const GOLD_PUT := 251.0 / 255.0      # the same in put()'s tint: gold() below
 func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scale := 1.0, flash := 0.0, order = null, ground := -INF, upto := INF, livery := 0.0, bent := [], on := [], gold := 0.0):
 	var s = sprite(name)
 	if s == null:
 		return
+	if not spun.is_empty():
+		at = _over(at)
+		way = (spun[1] as Basis) * way
+		order = _spun_order(at)
+	var big := gold <= 0.0 and gild > 0.0
+	if big:
+		gold = gild
+		livery = 2.0 / 255.0 if gild_pale else livery
 	var f := float(s.get("fine", 1.0))
 	var u := VOXEL * scale * f
 	var row := Limbs.keep(Vector3(float(s.w), float(s.h), float(s.depth)), way, pivot / f, (ground - at.z) / u, upto / f, bent, on)
@@ -333,7 +381,34 @@ func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scal
 	var ts := Vector2(float(s.w), float(s.h))
 	var box: Rect2 = row[1]
 	box.position += ts * 0.5
-	queue.append([float(order) if order != null else near(at), s.tex, Vector2(at.x, at.y - (at.z + up - row[2] * u) * view_tan), 0.0, scale * f, Color(livery, GOLD_LIMB, gold, 1) if gold > 0.0 else Color(livery, LIMB_G, flash, 1), float(row[3]), float(s.w), null, row[0], box])
+	queue.append([float(order) if order != null else near(at), s.tex, Vector2(at.x, at.y - (at.z + up - row[2] * u) * view_tan), 0.0, scale * f, Color(livery, GOLD_BIG if big else GOLD_LIMB, gold, 1) if gold > 0.0 else Color(livery, GLASS if glass else LIMB_G, flash, 1), float(row[3]), float(s.w), null, row[0], box, starry])
+
+## While this is set everything put is turned about one line as a whole: [a
+## point on it, the turn]. A ship rolling over, with all that is bolted to it
+## (flight/ship_roll.gd). Flames and other energy move with it but stay upright.
+var spun: Array = []
+
+func _over(at: Vector3) -> Vector3:
+	return (spun[0] as Vector3) + (spun[1] as Basis) * (at - (spun[0] as Vector3))
+
+## Parts in front of the middle of what is turning go over it, the rest under.
+func _spun_order(at: Vector3) -> float:
+	var mid: Vector3 = spun[0]
+	return mid.y + clampf((near(at) - near(mid)) * 0.02, -0.9, 0.9)
+
+## The middle of a model at pos, turned; and the model itself, as a limb, when it can be.
+func _put_spun(t: Texture2D, mid: Vector3, angle: float, scale: float, tint: Color, zmax: float, map_w: float) -> bool:
+	if map_w <= 0.0 or tint.a < 0.999 or int(round(tint.r * 255.0)) >= 192:
+		return false
+	var size := Vector3(map_w, Packed.height(t), zmax)
+	var row := Limbs.keep(size, (spun[1] as Basis) * Basis(Vector3(0, 0, 1), angle), Vector3(0, 0, zmax * 0.5), -INF, INF, [], [Vector3.ZERO, 1.0, size])
+	if row.is_empty():
+		return false
+	var u := VOXEL * scale
+	var box: Rect2 = row[1]
+	box.position += Vector2(size.x, size.y) * 0.5
+	queue.append([_spun_order(mid), t, Vector2(mid.x, mid.y - (mid.z + up - float(row[2]) * u) * view_tan), 0.0, scale, Color(tint.r, LIMB_G, tint.b, 1), float(row[3]), map_w, null, row[0], box])
+	return true
 
 ## put()'s tint for a model that glows gold, k 0..1: something to shoot at.
 static func gold(k: float) -> Color:
@@ -366,6 +441,14 @@ const SHADE_G := 254.0 / 255.0
 func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), zmax := 32.0, lift := 0.0, order = null, map_w := -1.0, disc = null):
 	if pos.y < gone_y:
 		return
+	if not spun.is_empty():
+		var half := zmax * VOXEL * scale * 0.5
+		var mid := _over(Vector3(pos.x, pos.y, lift + half))
+		if _put_spun(t, mid, angle, scale, tint, zmax, map_w):
+			return
+		pos = Vector2(mid.x, mid.y)
+		lift = mid.z - half
+		order = _spun_order(mid)
 	lift += up
 	var p := pos - Vector2(0, lift * view_tan)
 	queue.append([float(order) if order != null else pos.y, t, p, angle, scale, tint, zmax, map_w, disc, lift])
@@ -374,8 +457,10 @@ func put_tex(t: Texture2D, pos: Vector2, angle: float, scale := 1.0, tint := Col
 ## each), in with the models by the same order. rect: where it goes, world
 ## units; src: its texels in t; front: it may hide the player (xray_*).
 ## turn: on a wall that runs at that angle, its middle where rect's is.
-func put_picture(t: Texture2D, rect: Rect2, src: Rect2, order: float, front := false, turn := 0.0):
-	queue.append([order, t, rect, turn, 1.0, Color(1.0 if front else 0.0, 0, 0, 1), 0.0, -1.0, src])
+## bend: pushed over about its foot: [how far the top goes sideways for each unit of
+## height, how tall it still stands (1 = upright), the foot, down from rect's top].
+func put_picture(t: Texture2D, rect: Rect2, src: Rect2, order: float, front := false, turn := 0.0, bend: Variant = null):
+	queue.append([order, t, rect, turn if bend == null else bend, 1.0, Color(1.0 if front else 0.0, 0, 0, 1), 0.0, -1.0, src])
 
 ## Ground pass: drawn before everything else, grouped by texture so quads
 ## that share a texture go out in one draw call. Used for rocks when zoomed
@@ -407,6 +492,8 @@ func _flush():
 	switches = 0
 	var last: Texture2D = null
 	var seen := {}
+	_paper = get_canvas_item()
+	_papers_on = 0
 	for q in queue:
 		seen[q[1]] = true
 		var t: Texture2D = q[1]
@@ -415,9 +502,19 @@ func _flush():
 			last = t
 		var tint: Color = q[5]
 		if q[2] is Rect2:
+			if q[3] is Vector3:
+				var fy: float = q[2].position.y + q[3].z
+				RenderingServer.canvas_item_add_set_transform(_paper, Transform2D(Vector2.RIGHT, Vector2(-q[3].x, q[3].y), Vector2(q[3].x * fy, fy - q[3].y * fy)))
+				t.draw_rect_region(_paper, q[2], q[8], tint)
+				continue
 			var mx: float = q[2].get_center().x
-			draw_set_transform_matrix(Transform2D(Vector2.from_angle(q[3]), Vector2.DOWN, Vector2(mx - mx * cos(q[3]), -mx * sin(q[3]))))
-			draw_texture_rect_region(t, q[2], q[8], tint)
+			RenderingServer.canvas_item_add_set_transform(_paper, Transform2D(Vector2.from_angle(q[3]), Vector2.DOWN, Vector2(mx - mx * cos(q[3]), -mx * sin(q[3]))))
+			if q.size() > 9:               # a picture with a shader of its own (onfoot/duel_place.gd)
+				_sheet(q[9])
+				t.draw_rect_region(_paper, q[2], q[8], tint)
+				_sheet(material)
+				continue
+			t.draw_rect_region(_paper, q[2], q[8], tint)
 			continue
 		var scale: float = q[4]
 		var zmax: float = minf(q[6], 255.0)
@@ -434,14 +531,20 @@ func _flush():
 				if not src.has_area():
 					continue
 		var u := VOXEL * scale
-		draw_set_transform(q[2], q[3])
+		RenderingServer.canvas_item_add_set_transform(_paper, Transform2D(q[3], q[2]))
 		if q.size() > 10:
 			# cloth: its row in the table stands where the depth bound goes
 			var bx: Rect2 = q[10]
-			src = region(bx.size, zmax * view_tan, q[3])
+			src = region(bx.size, float(q[6]) * view_tan, q[3])          # (its height is in the table too: it may be over 255)
 			src.position += bx.position
-			draw_texture_rect_region(t, Rect2((src.position - ts / 2.0) * u, src.size * u), src,
-				Color(tint.r, tint.g, (int(q[9]) + 1) / 255.0, 1.0 - clampf(tint.b, 0.0, 1.0) * 0.5))
+			var to := Rect2((src.position - ts / 2.0) * u, src.size * u)
+			var how := Color(tint.r, tint.g, (int(q[9]) + 1) / 255.0, 1.0 - clampf(tint.b, 0.0, 1.0) * 0.5)
+			t.draw_rect_region(_paper, to, src, how)
+			if q.size() > 11 and q[11]:
+				_sheet(_stars())
+				RenderingServer.canvas_item_add_set_transform(_paper, Transform2D(q[3], q[2]))
+				t.draw_rect_region(_paper, to, src, how)
+				_sheet(material)
 			continue
 		# alpha: 1 - flash / 2, or under 0.495 a cut-open hull (cut())
 		var a := 1.0 - clampf(tint.b, 0.0, 1.0) * 0.5 if tint.a > 0.999 else clampf(tint.a, 0.0, 0.999) * 0.49
@@ -450,12 +553,47 @@ func _flush():
 		if q[8] != null:
 			_draw_disc(t, ts, q[8], zmax * view_tan, q[3], u, Color(tint.r, tint.g, zmax / 255.0, a))
 			continue
-		draw_texture_rect_region(t, Rect2((src.position - ts / 2.0) * u, src.size * u), src,
+		t.draw_rect_region(_paper, Rect2((src.position - ts / 2.0) * u, src.size * u), src,
 			Color(tint.r, tint.g, zmax / 255.0, a))
-	draw_set_transform(Vector2.ZERO)
+	RenderingServer.canvas_item_add_set_transform(_paper, Transform2D())
+	for i in range(_papers_on, _papers.size()):
+		RenderingServer.canvas_item_clear(_papers[i])
 	unique = seen.size()
 	showing = seen
 	queue.clear()
+
+## A shader of its own in the middle of the picture: what is drawn from here on goes
+## on a further sheet over the last, under every child of this node.
+var _paper: RID                 # the sheet being drawn on
+var _papers: Array[RID] = []
+var _papers_on := 0
+var _star_skin: ShaderMaterial
+
+func _sheet(m: Material):
+	if _papers_on == _papers.size():
+		var made := RenderingServer.canvas_item_create()
+		RenderingServer.canvas_item_set_parent(made, get_canvas_item())
+		RenderingServer.canvas_item_set_draw_index(made, _papers_on - 1000)
+		RenderingServer.canvas_item_set_default_texture_filter(made, RenderingServer.CANVAS_ITEM_TEXTURE_FILTER_NEAREST)
+		_papers.append(made)
+	_paper = _papers[_papers_on]
+	_papers_on += 1
+	RenderingServer.canvas_item_clear(_paper)
+	RenderingServer.canvas_item_set_material(_paper, m.get_rid())
+
+func _stars() -> ShaderMaterial:
+	if _star_skin == null:
+		_star_skin = ShaderMaterial.new()
+		_star_skin.shader = load("res://shaders/starry.gdshader")
+		_star_skin.set_shader_parameter("palette", load(DIR + "palette.png"))
+		_star_skin.set_shader_parameter("limbs", Limbs.table())
+	_star_skin.set_shader_parameter("view_tan", view_tan)
+	return _star_skin
+
+func _notification(what: int):
+	if what == NOTIFICATION_PREDELETE:
+		for q in _papers:
+			RenderingServer.free_rid(q)
 
 ## A big round effect (json "disc": inner and outer radius in texels): only
 ## the ring its voxels can show in is drawn, not the square round it. Its
@@ -478,7 +616,7 @@ func _draw_disc(t: Texture2D, ts: Vector2, disc: Array, reach: float, a: float, 
 		var o := i * 2
 		var n := (i + 1) % DISC_N * 2
 		idx.append_array([o, n, o + 1, n, n + 1, o + 1])
-	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), idx, pts, PackedColorArray([col]), uvs, PackedInt32Array(), PackedFloat32Array(), t.get_rid())
+	RenderingServer.canvas_item_add_triangle_array(_paper, idx, pts, PackedColorArray([col]), uvs, PackedInt32Array(), PackedFloat32Array(), t.get_rid())
 
 ## Source region (texels) a quad must cover for a sprite with data map
 ## size ts drawn at angle a. The shader marches each pixel's ray from the
@@ -732,7 +870,8 @@ class Baked extends Node2D:
 		vp.size = Vector2i(ceili(rect.size.x * px.x), ceili(rect.size.y * px.y))
 		px = Vector2(vp.size) / rect.size      # to the last pixel: a part-filled column shows as a dark seam between rooms
 		holder.scale = px
-		holder.position = -rect.position * px
+		# a hair aside: a pixel whose middle is right on the edge of two floor tiles misses both
+		holder.position = -rect.position * px + Vector2(0.013, 0.013)
 		vox.view_tan = view_tan
 		vox.queue_redraw()
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE

@@ -42,6 +42,8 @@ const KINDS := {
 	"people": {"name": "People", "col": "#e8b8ff"},
 	"festival": {"name": "Festival", "col": "#ffcf7a"},
 	"cup": {"name": "Broadside", "col": "#7fb4ff"},
+	"casino": {"name": "The Perihelion", "col": "#ffcf4a"},
+	"crime": {"name": "Crime", "col": "#c79bff"},
 }
 ## What an era line counts each kind as.
 const ERA_WORDS := {
@@ -50,6 +52,7 @@ const ERA_WORDS := {
 	"you": ["flip you helped", "flips you helped"], "siege": ["siege", "sieges"], "blockade": ["blockade", "blockades"],
 	"raid": ["raid", "raids"], "liberation": ["liberation", "liberations"], "economy": ["shortage", "shortages"],
 	"people": ["change of leaders", "changes of leaders"], "festival": ["festival", "festivals"], "cup": ["cup", "cups"],
+	"casino": ["night at the Perihelion", "nights at the Perihelion"], "crime": ["robbery", "robberies"],
 }
 ## News outlets by the authority of the place a story comes from.
 const OUTLETS := {

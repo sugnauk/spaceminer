@@ -1,0 +1,12 @@
+{
+ "name": "vx_dp_drinker_dome_f",
+ "voxel": 1.5,
+ "w": 104,
+ "h": 210,
+ "pad": 1,
+ "depth": 103,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 1.2
+}

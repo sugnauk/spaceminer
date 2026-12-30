@@ -14,7 +14,8 @@ extends RefCounted
 ##
 ## What for: each has a job (crew_gen.gd JOBS), done while they are aboard.
 ## A co-pilot, an engineer and a medic work through companions.gd as_bot() and
-## roles.gd, gunners through pilot.turret_crew(); the cook and the medic help
+## roles.gd; gunners, and whoever else has free hands, take the turrets no bot
+## has (hands(), pilot.turret_crew()); the cook and the medic help
 ## you on foot (perk()), the navigator saves drive fuel (fuel_k()) and the
 ## quartermaster sells dearer (sale()).
 ##
@@ -27,6 +28,7 @@ extends RefCounted
 ## State: S.crew {list, next, clock, met: {key: clock until}, hired: {key},
 ## last}: see store_default().
 
+const PetCrew := preload("res://src/stations/pet_crew.gd")
 const Gen := preload("res://src/onfoot/crew_gen.gd")
 const Rarity := preload("res://src/onfoot/rarity.gd")
 const Circle := preload("res://src/stations/circle.gd")
@@ -85,7 +87,7 @@ func berths(h := {}) -> int:
 
 ## Fit to come aboard, if there is a berth.
 func ready(c: Dictionary) -> bool:
-	return (c.pod as Dictionary).is_empty() and (bool(c.ride) or (bool(c.duty) and (float(c.hurt) <= 0.0 or bool(c.fly_hurt))))
+	return (c.pod as Dictionary).is_empty() and not g.guards.has_pilot(int(c.id)) and (bool(c.ride) or (bool(c.duty) and (float(c.hurt) <= 0.0 or bool(c.fly_hurt))))
 
 ## Who is on the ship you fly, in the order of your list. Somebody you have
 ## just picked up stays aboard whether there is a berth or not.
@@ -100,7 +102,7 @@ func aboard() -> Array:
 
 func at_base() -> Array:
 	var on := aboard()
-	return list().filter(func(c): return (c.pod as Dictionary).is_empty() and not on.any(func(x): return is_same(x, c)))
+	return list().filter(func(c): return (c.pod as Dictionary).is_empty() and not g.guards.has_pilot(int(c.id)) and not on.any(func(x): return is_same(x, c)))
 
 func adrift() -> Array:
 	return list().filter(func(c): return not (c.pod as Dictionary).is_empty())
@@ -112,6 +114,8 @@ func where(c: Dictionary) -> String:
 		if float(c.pod.op) > 0.0:
 			return "A rescue crew is fetching them, home in %s" % clock(float(c.pod.op))
 		return "In an escape pod off %s" % at + (", and it only holds %s more" % clock(float(c.pod.air)) if float(c.pod.air) > 0.0 else "")
+	if g.guards.has_pilot(int(c.id)):
+		return g.guards.post_text(int(c.id))
 	if aboard().any(func(x): return is_same(x, c)):
 		return "Aboard your ship" + (", still hurt" if float(c.hurt) > 0.0 else "")
 	if float(c.hurt) > 0.0:
@@ -143,9 +147,14 @@ func as_bot(job: String) -> Dictionary:
 	var c := at({"copilot": "pilot"}.get(job, job))
 	return {} if c.is_empty() else {"id": -100 - int(c.id), "name": str(c.name), "chips": g.bonds.stars(c) - 1, "kind": "", "mate": true}
 
-## Everyone who can take a turret: [{id, name, aim}].
+## The gunners aboard: [{id, name, aim}].
 func gunners() -> Array:
 	return aboard().filter(func(c): return str(c.job) == "gunner").map(func(c): return {"id": int(c.id), "name": str(c.name), "aim": 0.5 + 0.12 * g.bonds.stars(c)})
+
+## Everyone who takes a turret: gunners first, then those with nothing to do in
+## a fight, who aim worse. The co-pilot and the engineer have their own post.
+func hands() -> Array:
+	return gunners() + aboard().filter(func(c): return not str(c.job) in ["gunner", "pilot", "engineer"]).map(func(c): return {"id": int(c.id), "name": str(c.name), "aim": 0.35 + 0.05 * g.bonds.stars(c)})
 
 func perk(stat: String) -> float:
 	match stat:
@@ -199,6 +208,7 @@ func line(c: Dictionary) -> String:
 		l.append("You came back for me. I don't forget that.")
 	l.append_array(g.bonds.home_lines(c))
 	l.append_array(CHAT[str(c.job)])
+	l.append_array(PetCrew.lines(g, c))
 	c["said"] = int(c.get("said", -1)) + 1
 	return str(l[int(c.said) % l.size()])
 
@@ -246,7 +256,7 @@ func settle(room, crowd):
 			f.erase(n)
 	var place := _place(room)
 	var day := int(float(st().clock) / DAY)
-	var hands: Array = crowd.npcs.filter(func(n): return str(n.style) == "human" and str(n.look.helmet) == "" and str(n.bot) == "" and not n.has("regular"))
+	var hands: Array = crowd.npcs.filter(func(n): return str(n.style) == "human" and str(n.look.helmet) == "" and str(n.bot) == "" and not n.has("regular") and not n.has("post"))
 	var r := Gen.rng_of("day:%s:%d" % [place, day])
 	var new: Array = []
 	for i in range(2 + r.randi() % 2):
@@ -291,6 +301,8 @@ func beside(room, people: Array, looking := false):
 		var i := int(best.regular.captain)
 		return {"kind": "person", "n": best, "captain": i, "p": best.p, "at": best.p, "title": str(best.regular.name).to_upper(), "what": g.captains.title(i)}
 	var c := person(room, best)
+	if best.has("post"):             # they work here (stations/roster.gd)
+		return {"kind": "person", "n": best, "c": c, "p": best.p, "at": best.p, "title": str(c.name).to_upper(), "what": str(best.post)}
 	return {"kind": "person", "n": best, "c": c, "p": best.p, "at": best.p, "title": str(c.name).to_upper(), "what": pitch(c, best.has("mate"))}
 
 func pitch(c: Dictionary, looking: bool) -> String:
@@ -427,12 +439,21 @@ func wrecked(at_: Vector2) -> Array:
 		var c: Dictionary = on[i]
 		var worse := float(c.hurt) > 0.0 and not (c.traits as Array).has("lucky")
 		var a := TAU * i / on.size() + rng.randf_range(-0.4, 0.4)
-		c.pod = {"id": 900000 + int(c.id), "wi": int(g.S.current), "p": at_ + Vector2.from_angle(a) * rng.randf_range(260.0, 620.0), "pod": true, "aboard": false, "air": HURT_AIR if worse else 0.0, "op": 0.0}
-		c.hurt = HURT
-		c.ride = false
+		_eject(c, int(g.S.current), at_ + Vector2.from_angle(a) * rng.randf_range(260.0, 620.0), worse)
 	if not on.is_empty():
 		g.notify("Your crew got out in %d escape pod%s. Go and pick them up, or pay for a rescue at any station" % [on.size(), "" if on.size() == 1 else "s"], BAD)
 	return on
+
+func _eject(c: Dictionary, wi: int, p: Vector2, worse := false):
+	c.pod = {"id": 900000 + int(c.id), "wi": wi, "p": p, "pod": true, "aboard": false, "air": HURT_AIR if worse else 0.0, "op": 0.0}
+	c.hurt = HURT
+	c.ride = false
+
+## One of them was shot down flying a ship of yours at planet wi (careers/guards.gd).
+func shot_down(id: int, wi: int, p: Vector2):
+	var c := by_id(id)
+	if not c.is_empty():
+		_eject(c, wi, p + Vector2.from_angle(rng.randf() * TAU) * 120.0)
 
 ## Their pods as art/finds_fx.gd draws them.
 func pods() -> Array:
@@ -488,6 +509,7 @@ func step(dt: float, docked: bool):
 		for c in on:
 			g.bonds.flew(c, d)
 	g.bonds.step()
+	g.casino.night.step(docked)
 	for c in list().duplicate():
 		if (c.pod as Dictionary).is_empty():
 			if float(c.hurt) > 0.0:
@@ -497,7 +519,7 @@ func step(dt: float, docked: bool):
 					g.notify("%s is well again" % str(c.name), GOOD)
 			if docked:
 				c.ride = false
-			if int(c.skill) < 3 and on.any(func(x): return is_same(x, c)):
+			if int(c.skill) < 3 and on.any(func(x): return is_same(x, c)) or int(c.skill) < 3 and g.guards.has_pilot(int(c.id)):
 				c.xp = float(c.xp) + d * (1.6 if (c.traits as Array).has("quick") else 1.0)
 				if float(c.xp) >= LEARN * int(c.skill):
 					c.xp = 0.0
@@ -529,4 +551,4 @@ func draw(dr, wi: int):
 		if int(r.wi) != wi or not dr.visible(r.p, 60):
 			continue
 		var pulse := 0.5 + 0.5 * sin(g.time * 4.0)
-		dr.ci.draw_arc(r.p, g.roles.PICKUP_R, 0, TAU, 32, Color(0.55, 0.9, 0.5, 0.15 + 0.25 * pulse), 1.5 / maxf(0.25, g.zoom))
+		g.jrings.ring(r.p, g.roles.PICKUP_R, Color(0.55, 0.9, 0.5, 0.15 + 0.25 * pulse))

@@ -1,20 +1,20 @@
 extends RefCounted
-## How Broadside looks: the game's own dark glass and lettering, made cosier. Warm
-## lamp light, slightly round corners. The same calls as the kiosks'
-## (ui/kiosk.gd), so its pages read alike.
+## How Broadside, the casino and the arcade look: the cards, cloth and chips are
+## things on a table, and every panel and button round them is the ice glass of
+## the other menus (ui/ui_style.gd, by way of ui/kiosk.gd).
 
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Album := preload("res://src/broadside/album.gd")
 const FACE: Font = preload("res://assets/fonts/Rajdhani-Bold.ttf")
 
-const COLS := {"page": Color("#1a2133"), "edge": Color("#8f6c46"), "go": Color("#eab46c"), "go_ink": Color("#2a1b10"), "calm": Color("#263047"), "calm_edge": Color("#475673"),
-	"ink": Color("#f3eee4"), "dim": Color("#a2a9ba"), "head": Color("#f2c78a"), "card": Color("#212a3e"), "line": Color("#0e121d"), "side": Color("#171d2d"),
-	"mine": Color("#86dcae"), "theirs": Color("#f49a78")}
+const COLS := {"page": Style.GUN_DEEP, "go": Style.ACCENT, "go_ink": Style.INK, "ink": Style.TEXT, "dim": Style.DIM, "head": Style.CYAN,
+	"line": Color("#0e121d"), "mine": Style.GOOD, "theirs": Style.BAD}
 ## The classes' colours, on cards: soft ones.
-const CLASS := {"S": Color("#7cc7dc"), "M": Color("#86cfa6"), "L": Color("#e6b878"), "XL": Color("#e68f78"), "X": Color("#bfa0ea")}
+const CLASS := {"S": Color("#7cc7dc"), "M": Color("#86cfa6"), "L": Color("#e6b878"), "XL": Color("#e68f78")}
 const ROUND := 0.4                # how round corners are, of the sizes asked for
 static var _boxes := {}
+static var _panes := {}
 
 static func col(k: String) -> Color:
 	return COLS[k]
@@ -35,109 +35,67 @@ static func box(fill: Color, line: Color, w := 1, r := 9) -> StyleBoxFlat:
 static func plate(ci: CanvasItem, r: Rect2, fill: Color, line: Color, w := 1, round_ := 9):
 	ci.draw_style_box(box(fill, line, w, round_), r)
 
-## A picture's corners rounded off, by painting over them in what lies behind.
-static func corners(ci: CanvasItem, r: Rect2, tint: Color, n := 6.0):
-	n = maxf(2.0, n * ROUND)
-	for c in [[r.position, 0.0], [Vector2(r.end.x, r.position.y), 1.0], [r.end, 2.0], [Vector2(r.position.x, r.end.y), 3.0]]:
-		var turn: float = c[1] * PI * 0.5
-		var pts := PackedVector2Array([c[0]])
-		var mid: Vector2 = c[0] + Vector2(n, n).rotated(turn)
-		for i in range(7):
-			pts.append(mid + Vector2.from_angle(turn + PI + i * PI / 12.0) * n)
-		ci.draw_colored_polygon(pts, tint)
+static func frame(_tint := Style.NEON, margin := 14.0) -> StyleBox:
+	return Kiosk.frame(Style.NEON, margin)
 
-static func frame(_tint: Color, _margin := 12.0) -> StyleBox:
-	var s := StyleBoxFlat.new()
-	s.bg_color = Color(col("page"), 0.98)
-	s.border_color = col("edge")
-	s.set_border_width_all(1)
-	s.set_corner_radius_all(roundi(18 * ROUND))
-	s.corner_detail = 8
-	s.set_content_margin_all(14.0)
-	s.shadow_color = Color(1.0, 0.68, 0.35, 0.10)
-	s.shadow_size = 12
-	return s
+static func skin(g, _tint := Style.ACCENT) -> Theme:
+	return Kiosk.skin(g, Style.ACCENT)
 
-static func skin(g, tint: Color) -> Theme:
-	return Kiosk.skin(g, tint)
-
+## A heading: large ones are the title of a page.
 static func caps(g, text: String, _col: Color, size := 8) -> Label:
-	var t := text.to_lower()
-	var l: Label = g.ui.lbl(t.left(1).to_upper() + t.substr(1), size, col("head"))
-	l.add_theme_font_override("font", FACE)
-	l.add_theme_color_override("font_color", col("head"))
-	l.set_meta("done", true)
+	if size < 16:
+		return Kiosk.caps(g, text, col("head"), size)
+	var l: Label = g.ui.lbl(text, size, Style.WHITE)
+	l.add_theme_font_override("font", g.ui.ui_title)
 	return l
 
-static func _paint(b: Button, fill: Color, line: Color, ink: Color, r := 13):
-	for k in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
-		var hot: bool = k in ["hover", "focus", "hover_pressed"]
-		var s: StyleBoxFlat = box(fill.lightened(0.1) if hot else (fill.darkened(0.1) if k == "pressed" else fill), col("head") if hot else line, 1, r).duplicate()
-		s.content_margin_left = 13
-		s.content_margin_right = 13
-		s.content_margin_top = 4
-		s.content_margin_bottom = 4
-		b.add_theme_stylebox_override(k, s)
-	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(k, ink)
-	b.add_theme_color_override("font_disabled_color", Color(col("dim"), 0.7))
-	b.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0))
+static func action_bar(g, text: String, cb: Callable, _tint: Color, key := "", lit := true, disabled := false, tip := "") -> Button:
+	return Kiosk.action_bar(g, text, cb, Style.ACCENT, key, lit, disabled, tip)
 
-static func action_bar(g, text: String, cb: Callable, tint: Color, key := "", lit := true, disabled := false, tip := "") -> Button:
-	var b: Button = Kiosk.action_bar(g, text, cb, tint, key, lit, disabled, tip)
-	b.add_theme_font_override("font", FACE)
-	b.add_theme_font_size_override("font_size", roundi(b.get_theme_font_size("font_size") * 1.15))
-	if disabled:
-		_paint(b, Color(col("calm"), 0.45), Color(col("calm_edge"), 0.5), col("dim"))
-	elif lit:
-		_paint(b, col("go"), col("go").lightened(0.25), col("go_ink"))
-	else:
-		_paint(b, col("calm"), col("calm_edge"), col("ink"))
+static func list_row(g, title: String, sub: String, sub_col: Color, _tint: Color, selected: bool, cb: Callable, disabled := false) -> Button:
+	return Kiosk.list_row(g, title, sub, sub_col, Style.ACCENT, selected, cb, disabled)
+
+static func tab_strip(g, tabs: Array, current: String, _tint: Color, on_pick: Callable) -> HFlowContainer:
+	return Kiosk.tab_strip(g, tabs, current, Style.ACCENT, on_pick)
+
+## The way out of anything you sit down at: the same button, always in the top
+## right corner, on the menu key.
+static func leave(g, cb: Callable) -> Button:
+	var b := action_bar(g, "Leave", cb, Style.ACCENT, Kiosk.key_for(g, "menu"), false)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_END
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size.x = 84.0
+	if b.has_meta("key_chip"):       # room for the key beside the word
+		b.custom_minimum_size.x += b.get_meta("key_chip").get_combined_minimum_size().x + 6.0
 	return b
 
-static func list_row(g, title: String, sub: String, _sub_col: Color, tint: Color, selected: bool, cb: Callable, disabled := false) -> Button:
-	var b: Button = Kiosk.list_row(g, title, sub, Color.WHITE, tint, selected, cb, disabled)
-	if disabled:
-		_paint(b, Color(col("calm"), 0.35), Color(col("calm_edge"), 0.4), col("dim"), 11)
-	elif selected:
-		_paint(b, Color("#4a3b34"), col("go"), col("ink"), 11)
-	else:
-		_paint(b, Color(col("calm"), 0.8), Color(col("calm_edge"), 0.8), col("ink"), 11)
-	return b
+## Puts it there. inset: what a phone's notch covers (notch.gd).
+static func corner(b: Button, seen: Vector2, inset: Vector3):
+	b.size = b.get_combined_minimum_size()
+	b.position = Vector2(seen.x - inset.y - 12.0 - b.size.x, 10.0)
 
-static func tab_strip(g, tabs: Array, current: String, tint: Color, on_pick: Callable) -> HFlowContainer:
-	var h: HFlowContainer = Kiosk.tab_strip(g, tabs, current, tint, on_pick)
-	for b in h.get_children():
-		var on: bool = str(b.get_meta("tab_id")) == current
-		b.add_theme_font_override("font", FACE)
-		b.custom_minimum_size.y = 34.0 if g.touch else 32.0
-		_paint(b, col("go") if on else col("calm"), col("go").lightened(0.25) if on else col("calm_edge"), col("go_ink") if on else col("ink"), 16)
-	return h
+## Somebody's picture in a frame, n high and wide.
+static func face(pic: Texture2D, n: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(n, n)
+	c.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	c.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	c.draw.connect(func(): put_face(c, pic, Rect2(0, 0, n, n)))
+	return c
 
-## The rest of a page to match: soft whites, thin round scroll bars.
-static func dress(n: Node):
-	if not n.has_meta("done"):
-		if n is Label:
-			n.set_meta("done", true)
-			var c: Color = n.get_theme_color("font_color")
-			if c.s < 0.35:
-				n.add_theme_color_override("font_color", col("ink") if c.get_luminance() > 0.72 else col("dim"))
-		elif n is ScrollContainer:
-			n.set_meta("done", true)
-			var bar: VScrollBar = n.get_v_scroll_bar()
-			for k in ["scroll", "grabber", "grabber_highlight", "grabber_pressed"]:
-				var s: StyleBoxFlat = box(Color(1, 1, 1, 0.05) if k == "scroll" else col("edge"), Color(0, 0, 0, 0), 0, 3).duplicate()
-				s.set_content_margin_all(2.5)
-				bar.add_theme_stylebox_override(k, s)
-	for q in n.get_children():
-		dress(q)
+static func put_face(ci: CanvasItem, pic: Texture2D, r: Rect2, dim := Color.WHITE):
+	pane(ci, r, "normal")
+	if pic != null:
+		var z := pic.get_size()
+		ci.draw_texture_rect_region(pic, r.grow(-1.0), Rect2(z * 0.05, z * 0.9), dim)
 
-## A thing that lies on the table: its shadow, its edge, its top. `up` is how
-## thick it is.
-static func slab(ci: CanvasItem, r: Rect2, top: Color, up := 3.0, round_ := 9, line := Color(0, 0, 0, 0)):
-	plate(ci, Rect2(r.position + Vector2(1, up + 2.0), r.size), Color(0, 0, 0, 0.32), Color(0, 0, 0, 0), 0, round_ + 1)
-	plate(ci, Rect2(r.position + Vector2(0, up), r.size), top.darkened(0.45), Color(0, 0, 0, 0), 0, round_)
-	plate(ci, r, top, line if line.a > 0.0 else top.lightened(0.16), 1, round_)
+## A pane of the same glass, drawn. how: "" a panel; a button's "normal", "hover",
+## "disabled", or "lit".
+static func pane(ci: CanvasItem, r: Rect2, how := ""):
+	if not _panes.has(how):
+		_panes[how] = Style.panel() if how == "" else Style.button("pressed" if how == "lit" else how)
+	ci.draw_style_box(_panes[how], r)
 
 ## A tray let into the table.
 static func tray(ci: CanvasItem, r: Rect2, round_ := 9):

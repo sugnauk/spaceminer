@@ -117,7 +117,7 @@ func make(r: Dictionary, pt: Dictionary, n: int) -> Dictionary:
 	if str(r.get("coat", "")) != "":
 		a["coat"] = str(r.coat)
 		a["coat_hull"] = int(r.coat_hull)
-	if r.has("captain"):
+	if r.has("captain") and not g.captains.out(int(r.captain)):      # not since hired by you
 		g.captains.left_dock(int(r.captain))
 		a["captain"] = int(r.captain)
 		a["tag"] = "Captain %s" % str(g.captains.who(int(r.captain)).name)

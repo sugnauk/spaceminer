@@ -50,7 +50,7 @@ const SITES := {
 	"ride": ["vx_cv_corp_haul", SHIP], "survey": ["vx_an_antler", BEAST]}
 ## Jobs on foot about somebody: their work clothes (folk.gd JOBS).
 const PEOPLE := {"rescue": "pilot", "hostage": "medic", "escort": "engineer", "tail": "coat", "chase": "racer", "witness": "clerk", "assassin": "blazer"}
-const GIANTS := {"worm": "vx_gb_worm_head", "hill": "vx_gb_hill_head", "kraken": "vx_gb_krak_carcass", "ray": "vx_gb_ray_bust"}
+const GIANTS := {"worm": "vx_gb_worm_head", "hill": "vx_gb_hill_head", "kraken": "vx_gb_krak_carcass", "ray": "vx_gb_ray_bust", "stone": "vx_gb_ray_st_bust", "spotted": "vx_gb_ray_sp_bust"}
 const SATS := ["vx_junk_sat_comms", "vx_junk_sat_eye", "vx_junk_sat_weather", "vx_junk_sat_probe", "vx_junk_sat_power"]
 const ESCORT := ["fighter", "interceptor"]
 
@@ -132,6 +132,8 @@ static func _space(g, o: Dictionary) -> Dictionary:
 		"bounty", "blockade":
 			var f := str(o.get("foe", "pirates"))
 			return _wing(_crew("pirate", g.jobs.JUMPER_CLASS[tier], id) if f == "pirates" else FStyle.ship(f, g.jobs.JUMPER_CLASS[tier]), "pirate" if f == "pirates" else f, tier)
+		"aboard" when o.has("starter"):
+			return _thing("vx_int_crate_2x2", ["vx_int_crate_2x2"])
 		"aboard", "scout", "warbase", "muster":
 			return _wing(FStyle.ship(str(o.get("foe", "vharr")), "dreadnought"), str(o.get("foe", "vharr")), 2)
 		"talk":
@@ -221,10 +223,12 @@ static func _foot(g, m: Dictionary) -> Dictionary:
 		if str(m.hunt.get("mode", "")) == "giant" and Hunts.hers(m) and not g.bhunts.knows(str(m.hunt.kind)):
 			return _thing("vx_gb_trophy_stand")
 		return _beast(m.hunt)
+	if g.leaders.is_one(m):
+		return {"model": "", "spec": BODY.merged({"you": true, "look": g.leaders.look(str(m.boss))}), "extra": []}
 	if g.ground.DEEP_TYPES.has(ty):
 		var d := _ship(g.ground.deep_model(m))
 		return d
-	if ty == "rob":
+	if ty in ["rob", "store"]:
 		var best := ""
 		for k in m.get("stash", {}):
 			if best == "" or int(m.stash[k]) > int(m.stash[best]):
@@ -244,7 +248,7 @@ static func _beast(h: Dictionary) -> Dictionary:
 	var kind := str(h.get("kind", "stalker"))
 	var nm := "vx_an_" + kind
 	if str(h.get("mode", "")) == "giant":
-		nm = str(GIANTS.get(kind, GIANTS.worm))
+		nm = str(GIANTS.get(str(h.get("form", kind)), GIANTS.get(kind, GIANTS.worm)))
 	elif str(h.get("mode", "")) == "alpha":
 		nm = "vx_an_" + kind.trim_suffix("_v2") + str(Hunting.ALPHA_SKIN.get(kind.trim_suffix("_v2"), ""))
 	return {"model": nm, "spec": BEAST.duplicate(), "extra": []}

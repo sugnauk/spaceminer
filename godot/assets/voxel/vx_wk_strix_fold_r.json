@@ -8,5 +8,6 @@
  "name": "vx_wk_strix_fold_r",
  "w": 82,
  "h": 38,
- "depth": 11
+ "depth": 11,
+ "belly": true
 }

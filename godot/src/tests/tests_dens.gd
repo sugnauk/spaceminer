@@ -477,6 +477,15 @@ func test_liner_deck():
 		p.rebuild()
 		ok(p.box.get_child_count() > 3, "his table has a %s page" % tab)
 		p.free()
+	g.heists.st().done = g.bigjob.FIRST          # the casino comes up, stage by stage
+	for s in ["", "case", "plan", "go"]:
+		g.bigjob.st().merge({"stage": s, "found": ["dock"] if s in ["plan", "go"] else [], "way": "dock"}, true)
+		var p = Desk.Table.new(g, room)
+		p.tab = "work"
+		p.rebuild()
+		ok(p.box.get_child_count() > 3 and (p.way == "dock") == (s in ["plan", "go"]), "the big job on his table, stage '%s'" % s)
+		p.free()
+	g.bigjob.drop()
 	var d = Desk.Pit.new(g, room)
 	ok(d.actions.get_child_count() >= 3, "the doorman takes bets")
 	d.free()

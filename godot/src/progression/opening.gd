@@ -20,7 +20,7 @@ const GATES := [
 	["fight", "Opens with your ship's guns", "New in Contracts: combat jobs. They pay well and shoot back.", ["c_combat"]],
 	["ship", "Opens when your Cruiser is finished", "Everything a real ship is for is open now: ship sales, cargo, trading and jobs on foot.", ["ships", "trade", "guide", "c_cargo", "c_salvage", "c_onfoot", "insurance", "collection"]],
 	["crew", "Opens after your first job on foot, or two of your own", "You could use a hand. Crew are for hire now, and your base can grow new rooms.", ["crew", "base"]],
-	["world", "Opens after three jobs of your own", "People are starting to know your name. The factions, the news and a few quieter contacts are in your Wristlink.", ["factions", "law", "news", "people", "goals", "c_backroom"]],
+	["world", "Opens after three jobs of your own", "People are starting to know your name. The factions, the news and a few quieter contacts are in your Wristlink.", ["factions", "law", "news", "people", "goals", "c_backroom", "c_trade"]],
 	["fleet", "Opens with your second ship, or six jobs of your own", "Two ships is a fleet! Industry, stations and outposts are open to you.", ["fleet", "industry", "colonies", "outposts"]],
 ]
 const EVERY := 1.0              # s between looks
@@ -122,9 +122,9 @@ func lesson(id: String) -> String:
 		"ability":
 			return "Use the big one! %s sets off your ship's own ability." % c.label("ability_1")
 		"roll":
-			return "%s rolls. Right through a blow, if you time it. It costs stamina, the yellow bar, so don't roll for nothing." % c.label("roll")
+			return "%s slides. Right under a blow, if you time it. In a fight it costs stamina, the yellow bar. Anywhere else it's free, so go on, try it on the station floor." % c.label("roll")
 		"sprint":
-			return "Hold %s to run. That's stamina as well: stand still for a moment and it comes back." % c.label("sprint")
+			return "Hold %s to run. In a fight that's stamina as well: stand still for a moment and it comes back. Anywhere else, run all you like, and slide out of it." % c.label("sprint")
 		"heal":
 			return "You're hurt! %s takes a health shot." % c.label("medpen")
 		"stim":

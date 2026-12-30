@@ -1,0 +1,13 @@
+{
+ "name": "vx_dp_naut_world_0",
+ "voxel": 1.5,
+ "w": 132,
+ "h": 150,
+ "pad": 1,
+ "depth": 84,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 1.15,
+ "true_shade": true
+}

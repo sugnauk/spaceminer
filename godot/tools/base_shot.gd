@@ -19,7 +19,7 @@ extends SceneTree
 ## out through the roof door), cargo (the cargo bay with crates stored),
 ## cargo_move (drones carrying crates in from your ship), cargo_panel (the
 ## cargo control console open), decor / decor_on (station specials standing in
-## the quarters; _on with the Decorate mode open), reach (north of the drafting table, with its
+## the quarters, or the pieces in DECOR=a,b; _on with the Decorate mode open), reach (north of the drafting table, with its
 ## prompt and the room's pins), menu (the base menu), editor (the ship editor
 ## open), suitbench (the armour bench open); zoom: the on-foot zoom
 ## level ("-" = a default for the view); theme: a base theme key to try
@@ -60,14 +60,16 @@ func hull_i(g, key: String) -> int:
 ## Station specials on every other free tile of a room.
 func furnish(g, id: int):
 	var ui = node.decor_ui
-	var keys: Array = g.decor.keys_in("keepsake")
+	var few := OS.get_environment("DECOR")       # DECOR=pool_home,reel_home: just these, with room between
+	var keys: Array = g.decor.keys_in("keepsake") if few == "" else Array(few.split(","))
+	var step := 2 if few == "" else 3
 	for k in keys:
 		g.decor.grant(k)
 	ui.hroom = id
 	var r: Rect2i = node.room_by_id[id].rect
 	var n := 0
 	for y in range(0, r.size.y):
-		for x in range(y % 2, r.size.x, 2):
+		for x in range(y % 2, r.size.x, step):
 			if n < keys.size() and g.decor.place(keys[n], ui.space(), x, y, 0, ui.ok_tile) >= 0:
 				n += 1
 	print("placed ", n, " of ", keys.size(), " in ", r)
@@ -78,6 +80,8 @@ func furnish(g, id: int):
 
 func _process(_dt: float) -> bool:
 	frame += 1
+	if what == "decor":
+		RenderingServer.render_loop_enabled = frame > 85
 	if what in ["armoury_full", "trophies_left", "trophies_right"]:
 		RenderingServer.render_loop_enabled = frame > 124      # nothing to see before; software drawing is slow
 	var g = game
@@ -98,7 +102,12 @@ func _process(_dt: float) -> bool:
 		g.home.take_new()
 		g.home.cells()
 		if what in ["armoury_full", "trophies_left", "trophies_right"]:
-			for k in g.giants.KINDS:
+			var kinds: Array = g.giants.KINDS.keys()
+			var first := OS.get_environment("FIRST")               # FIRST=stag: that figure in the first place (the newest)
+			if kinds.has(first):
+				kinds.erase(first)
+				kinds.push_back(first)
+			for k in kinds:
 				g.giants.st().heads.append({"kind": k, "name": g.giants.KINDS[k].names[0], "t": 0, "tier": 5 if k in ["worm", "ray"] else 4, "wi": 0})
 			# every wall and pod fitted, guns on the walls, the range bought
 			g.S.credits = 1e6
