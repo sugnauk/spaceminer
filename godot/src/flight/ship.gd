@@ -104,7 +104,7 @@ func compute():
 	dmg *= (1.15 if ext >= 1 else 1.0) * (1.25 if ext >= 3 else 1.0)
 	if E("aux").has("overclock"):
 		dmg *= 1.3
-	s.dmg = dmg * (1.0 + g.fmod("mining_dmg")) * Refit.mult(S, hid, "mining")
+	s.dmg = dmg * Refit.mult(S, hid, "mining")
 	s.kind = str(w.kind)
 	s.range = float(w.range) + Ups.mark(S, hid, "range") * Ups.RANGE
 	if h.has("dig"):
@@ -119,7 +119,7 @@ func compute():
 	s.mounts = int(h.mounts)
 	s.pulse_rate = 0.12
 	var r := E("reactor")
-	s.reactor = float(r.output) * float(h.energy) * (1.0 + g.fmod("reactor"))
+	s.reactor = float(r.output) * float(h.energy)
 	s.capacitor = float(r.capacitor) * float(h.energy) * (1.3 if g.has_plan("capacitors") else 1.0)
 	s.reactor_heat = float(r.get("heat", 0))
 	var c := E("cooling")
@@ -132,7 +132,7 @@ func compute():
 	var t := E("tractor")
 	var lode := float(h.get("tractor", 1.0))
 	s.reach = (float(t.reach) + Ups.mark(S, hid, "tractor") * Ups.REACH) * lode
-	s.rate = float(t.rate) * Ups.mult(S, hid, "tractor") * lode * (1.0 + g.fmod("tractor"))
+	s.rate = float(t.rate) * Ups.mult(S, hid, "tractor") * lode
 	s.streams = int(t.streams) + (2 if lode >= 1.5 else (1 if lode >= 1.2 else 0))
 	s.tractor_energy = float(t.energy)
 	var sc := E("scanner")

@@ -1,6 +1,6 @@
 extends RefCounted
 ## Factions window pages for stage 4 (standing and treaties, land, trade
-## routes, foreign technology). Everything here is a remote purchase: the same records
+## routes, foreign ship parts). Everything here is a remote purchase: the same records
 ## (stable keys in ftech.gd, diplomacy.gd) can later be shown at
 ## a physical shop counter.
 
@@ -12,7 +12,7 @@ var ui
 var g
 var page := "rep"
 
-const PAGES := [["rep", "Reputation"], ["standing", "Standing & treaties"], ["tech", "Foreign tech"]]
+const PAGES := [["rep", "Reputation"], ["standing", "Standing & treaties"], ["tech", "Foreign parts"]]
 
 func _init(u):
 	ui = u
@@ -38,7 +38,7 @@ func build_factions(body: VBoxContainer):
 func build_standing(body: VBoxContainer):
 	var fx = g.factions
 	var dp = g.diplomacy
-	body.add_child(ui.wrap_lbl("Gifts, trade and contracts raise standing; mining in their sectors lowers it. Standing sets prices, land, technology and treaties.", 8, ui.C_DIM, 760))
+	body.add_child(ui.wrap_lbl("Gifts, trade and contracts raise standing; mining in their sectors lowers it. Standing sets prices, land and treaties.", 8, ui.C_DIM, 760))
 	for d in fx.DEFS:
 		var key: String = d.key
 		var v: float = fx.standing(key)
@@ -181,40 +181,23 @@ func build_colonies(body: VBoxContainer):
 	if not rc.is_empty():
 		body.add_child(ui.wrap_lbl("Lately:\n•  " + "\n•  ".join(rc), 8, ui.C_DIM, 760))
 
-# ---------------------------------------------------------- foreign tech
+# --------------------------------------------------------- foreign parts
 
+## What you have of each faction's goods, and the ship parts they go into.
 func build_ftech(body: VBoxContainer):
 	var ft = g.ftech
-	body.add_child(ui.header("FOREIGN TECHNOLOGY  •  %d of %d integration slots used" % [ft.used_slots(), ft.slots()]))
-	body.add_child(ui.wrap_lbl("Buy it, reverse-engineer it with that faction's goods, or rebuild it from %d salvage fragments, then integrate it to switch it on. You have two slots, plus one for every four plans you own." % ft.FRAGMENTS, 8, ui.C_DIM, 760))
-	var gd: Array = []
-	for f in ft.GOODS:
-		gd.append("%d %s" % [ft.goods_of(f), ft.GOODS[f].name])
-	body.add_child(ui.lbl("In store: " + "  •  ".join(gd), 8, ui.C_GOLD))
-	for fac in ["vharr", "rust", "concord"]:
-		body.add_child(ui.header(str(g.factions.def(fac).name)))
+	body.add_child(ui.wrap_lbl("Each faction builds something nobody else can. Take their goods from the wrecks of their warships, build the part at your own workshop's bench, and fit it to a ship. One foreign part to a ship.", 8, ui.C_DIM, 760))
+	for fac in ["vharr", "concord", "rust"]:
+		body.add_child(ui.header("%s  •  %d %s" % [str(g.factions.def(fac).name), ft.goods_of(fac), ft.GOODS[fac].name]))
 		var gr := Page.grid(ui, 340.0, 3)
 		body.add_child(gr)
 		for d in ft.of_faction(fac):
 			var key: String = d.key
-			var owned: bool = ft.owned(key)
-			var active: bool = ft.active(key)
+			var on: Array = ft.ships(key)
+			var n: int = ft.loose(key)
 			var chips: Array = []
-			if d.get("combat", false):
-				chips.append(["Combat", ui.C_BAD])
-			if owned and str(ft.st().src.get(key, "")) != "":
-				chips.append([str(ft.st().src.get(key, "")).capitalize(), ui.C_DIM])
-			if not owned and ft.fragments(key) > 0:
-				chips.append(["Salvage %d/%d" % [ft.fragments(key), ft.FRAGMENTS], ui.C_GOLD])
-			var acts: Array = []
-			if owned:
-				var il: String = ft.integrate_lock(key)
-				acts.append(ui.btn("Remove" if active else "Integrate", func(): ft.toggle(key), il != "", il if il != "" else ("Switch this technology off to free a slot." if active else "Fit it into your systems."), 8))
-			else:
-				if fac != "vharr":
-					var bl: String = ft.buy_lock(key)
-					acts.append(ui.btn("Buy ₢" + g.fmt(ft.price(key)), func(): ft.buy(key), bl != "", bl if bl != "" else "Buy it outright.", 8))
-				var rl: String = ft.reverse_lock(key)
-				acts.append(ui.btn("Reverse-engineer ₢%s + %d %s" % [g.fmt(float(d.re)), int(d.goods), ft.GOODS[fac].short], func(): ft.reverse_engineer(key), rl != "", rl if rl != "" else "Reverse-engineer it from %s." % ft.GOODS[fac].name, 8))
-			gr.add_child(Page.card(ui, Page.cell_w(gr), {"col": ui.C_GOOD if active else g.factions.color(fac).lightened(0.2), "title": str(d.name),
-				"tag": "FITTED" if active else ("NOT FITTED" if owned else ""), "tag_col": ui.C_GOOD if active else ui.C_GOLD, "sub": str(d.desc), "chips": chips, "acts": acts}.merged(Models.of("tech", key))))
+			if not on.is_empty():
+				chips.append(["On your " + ", ".join(on), ui.C_GOOD])
+			chips.append(["%d of %d %s" % [mini(ft.goods_of(fac), ft.need(key)), ft.need(key), ft.GOODS[fac].short], ui.C_GOLD if ft.short(key) == "" else ui.C_DIM])
+			gr.add_child(Page.card(ui, Page.cell_w(gr), {"col": ui.C_GOOD if not on.is_empty() else g.factions.color(fac).lightened(0.2), "title": str(d.name),
+				"tag": "FITTED" if not on.is_empty() else ("%d READY TO FIT" % n if n > 0 else ""), "tag_col": ui.C_GOOD if not on.is_empty() else ui.C_GOLD, "sub": str(d.desc), "chips": chips}.merged(Models.of("tech", key))))

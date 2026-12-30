@@ -532,7 +532,7 @@ func toughness(r: Dictionary, flags: int) -> float:
 		mult *= 2.0
 	if g.has_plan("resonance"):
 		mult *= 2.0
-	return mult * (1.0 + g.fmod("formation_dmg"))
+	return mult
 
 func damage(wi: int, r: Dictionary, amt: float, from: Vector2, vis: bool, flags := 0, by_player := false):
 	if float(r.hp) <= 0 or amt <= 0:

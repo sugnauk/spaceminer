@@ -177,15 +177,9 @@ func step_relic(wi: int, dt: float, ship_pos: Vector2):
 		g.ffx.relic_won(relic_pos(wi))
 		g.earn(2000.0 + 500.0 * wi)
 		g.S.stats["relics"] = int(g.S.stats.get("relics", 0)) + 1
-		var f = g.get("ftech")
-		if f != null:
-			f.add_salvage("concord", 2)
-		else:
-			var nv: Dictionary = g.combat.navy()
-			nv.frag["concord"] = int(nv.frag.get("concord", 0)) + 2
-			g.combat.check_fragments("concord")
+		g.ftech.add_goods("concord", 2)
 		g.factions.change("concord", 3.0, "Recovered a relic")
-		g.combat.alert("Relic recovered at %s: +₢%s and Concord fragments" % [g.db.planets[wi].name, g.fmt(2000.0 + 500.0 * wi)], Color("#7fd6ff"), false)
+		g.combat.alert("Relic recovered at %s: +₢%s and 2 Concord relic shards" % [g.db.planets[wi].name, g.fmt(2000.0 + 500.0 * wi)], Color("#7fd6ff"), false)
 
 # ---------------------------------------------------------------- tick
 

@@ -1720,7 +1720,7 @@ func test_combat():
 	g.S.player = Vector2(100, 0)
 	for i in range(5):
 		cb.step_wrecks(vp, 0.1)
-	ok(g.S.worlds[vp].wrecks.is_empty() and cb.has_tech("vharr_lance"), "four salvaged wrecks reverse-engineer a Vharr module")
+	ok(g.S.worlds[vp].wrecks.is_empty() and g.ftech.goods_of("vharr") == 4, "four salvaged wrecks give four Vharr cores")
 	g.S.current = 0
 	g.S.player = Vector2.ZERO
 	# raids: warned first, steal and disable, never destroy, never at the station
@@ -1807,7 +1807,7 @@ func test_combat():
 	g.saver.save(path)
 	g.S = g.new_state(true)
 	g.saver.load_game(path)
-	ok(g.S.worlds[vp].get("warships", []).size() == ships and cb.has_tech("vharr_lance"), "warships, raiders and tech survive a save")
+	ok(g.S.worlds[vp].get("warships", []).size() == ships and g.ftech.goods_of("vharr") == 4, "warships, raiders and salvaged goods survive a save")
 	for e in ["", ".bak1", ".bak2"]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))
 

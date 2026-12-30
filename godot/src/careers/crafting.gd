@@ -59,7 +59,7 @@ const Teardown := preload("res://src/careers/teardown.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
 const TABS := ["mods", "parts", "weapons", "munitions", "hides", "apart", "cooking"]
 const TAB_NAMES := {"mods": "Ship mods", "parts": "Ship parts", "weapons": "Guns & attachments", "munitions": "Missiles & rounds", "hides": "Hunter's gear", "apart": "Take apart", "cooking": "Cooking"}
-const KIND_TAB := {"mod": "mods", "part": "parts", "weapon": "weapons", "gunmod": "weapons", "munition": "munitions", "hide": "hides", "meal": "cooking"}
+const KIND_TAB := {"mod": "mods", "alien": "mods", "part": "parts", "weapon": "weapons", "gunmod": "weapons", "munition": "munitions", "hide": "hides", "meal": "cooking"}
 ## What each crafting spot can make.
 const CTX_TABS := {
 	"workshop": ["mods", "parts", "weapons", "munitions", "hides", "apart"],
@@ -172,7 +172,7 @@ func bps() -> Array:
 
 func bp(key: String) -> Dictionary:
 	if _bp.is_empty():
-		for b in bps() + parts():
+		for b in bps() + parts() + g.ftech.bps():
 			_bp[str(b.key)] = b
 	return _bp.get(key, {})
 
@@ -184,6 +184,8 @@ func listed() -> Array:
 func of_kind(kind: String) -> Array:
 	if kind == "part":
 		return parts().filter(func(b): return g.goals.craft_known(g.goals.craft_by_key(str(b.key))))
+	if kind == "alien":
+		return g.ftech.bps()
 	return listed().filter(func(b): return str(b.kind) == kind)
 
 ## Ship gear made from stock (content CRAFT, goals.gd craft_list) as bench
@@ -205,6 +207,8 @@ func model(b: Dictionary) -> String:
 	match str(b.get("kind", "")):
 		"mod":
 			return "vx_sh_part_" + str(MOD_MODEL.get(str(b.stat), "aux"))
+		"alien":
+			return str(b.model)
 		"part":
 			return "vx_sh_part_" + str(PART_MODEL.get(str(b.slot), "aux"))
 		"weapon":
@@ -487,6 +491,10 @@ func fitted(hid := -1) -> Dictionary:
 	var f: Dictionary = st().fitted
 	return f.get(str(hid), {})
 
+## Craft slots in use: mods and a foreign part (factions/ftech.gd).
+func used_slots(hid: int) -> int:
+	return fitted(hid).size() + (1 if g.ftech.on(hid) != "" else 0)
+
 ## Crafted mod grade on a stat (0 = none).
 func mod_mk(hid: int, stat: String) -> int:
 	return int(fitted(hid).get(stat, 0))
@@ -597,7 +605,7 @@ func lock(key: String, ctx: String, hid := -1) -> String:
 			if stat == "mining" and not g.db.mines(hid):
 				return "The %s can't mine" % g.db.hull(hid).name
 			var best := mod_mk(hid, stat)
-			var used := fitted(hid).size()
+			var used := used_slots(hid)
 			var pending := {}
 			for q in queued_for(hid, "mod"):
 				best = maxi(best, int(q.mk) if str(q.stat) == stat else best)
@@ -619,6 +627,11 @@ func lock(key: String, ctx: String, hid := -1) -> String:
 					used += 1
 			if not fitted(hid).has(stat) and not pending.has(stat) and used >= slots(hid):
 				return "All %d craft slots are full: take a mod apart first" % slots(hid)
+		"alien":
+			if ctx != "workshop":
+				return "Only your own workshop's bench builds foreign parts"
+			if g.ftech.short(key) != "":
+				return "Needs %s" % g.ftech.short(key)
 		"part":
 			var why: String = g.goals.craft_lock(g.goals.craft_by_key(key))
 			if why != "":
@@ -678,6 +691,8 @@ func craft(key: String, ctx: String) -> bool:
 	var parts: Dictionary = b.get("loot", {})
 	for k in parts:
 		take_loot(str(k), int(parts[k]))
+	if str(b.kind) == "alien":
+		g.ftech.add_goods(str(b.fac), -g.ftech.need(key))
 	var t := craft_time(b, hid)
 	if pinned() == key:
 		st().pin = ""
@@ -739,6 +754,13 @@ func finish(j: Dictionary):
 			if hid == int(g.S.hull_id):
 				g.ship.compute()
 			msg = "%s fitted to your %s" % [str(b.name), str(g.db.hull(hid).name)]
+		"alien":
+			var to := int(j.get("hull", g.S.hull_id))
+			g.ftech.add_part(str(b.key))
+			if g.ftech.on(to) == "" and g.ftech.fit(str(b.key), to):
+				msg = "%s fitted to your %s" % [str(b.name), str(g.db.hull(to).name)]
+			else:
+				msg = "%s is ready: fit it at any bench" % str(b.name)
 		"part":
 			if not g.goals.gear_made(g.goals.craft_by_key(str(b.key))):
 				# finished another way meanwhile (a goal): the materials come back
@@ -827,6 +849,9 @@ func pin_line() -> Dictionary:
 	for k in b.get("ing", {}):
 		need += int(b.ing[k])
 		got += mini(food_have(str(k)), int(b.ing[k]))
+	if str(b.kind) == "alien":
+		need += g.ftech.need(str(b.key))
+		got += mini(g.ftech.goods_of(str(b.fac)), g.ftech.need(str(b.key)))
 	var f := float(got) / maxf(1.0, need)
 	return {"text": "Craft: " + str(b.name), "progress": f, "value_text": "READY" if got >= need else "%d / %d" % [got, need], "color": Color("#7be07b") if got >= need else Color("#7fe6ff")}
 

@@ -141,7 +141,7 @@ func speed(u: Dictionary, wi: int) -> float:
 ## ship lookups behind it are slow next to the per-vehicle work, so the world
 ## step works it out once (c_sm) instead of once per vehicle per frame.
 func speed_mult(wi: int) -> float:
-	var s: float = 1.0 + g.fmod("drone_speed")
+	var s: float = 1.0
 	if g.has_plan("chrono"):
 		s *= 1.2
 	if g.mega_done("logistics_gate"):

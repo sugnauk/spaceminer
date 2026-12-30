@@ -726,6 +726,66 @@ func refund_company(s: Dictionary):
 	s.company_cr = cr
 	s.company_refund = "%s. You were refunded ₢%s%s." % [", and ".join(parts) if not parts.is_empty() else "Lost warships are paid out", g.fmt(cr), " and the materials" if ships > 0 else ""]
 
+## Foreign technology that was bought, rebuilt or reverse-engineered and then
+## integrated is gone. Six of them are ship parts now (factions/ftech.gd): an owner
+## has the finished part. The other five pay back what they cost: [bought, reverse-
+## engineered, goods, whose]. Salvage towards one turns into that faction's goods.
+const OLD_TECH := {"vharr_spawn": [0.0, 3000.0, 8, "vharr"], "vharr_swarm": [0.0, 3500.0, 8, "vharr"], "rust_scrap": [7500.0, 2400.0, 8, "rust"],
+	"concord_harmonic": [22000.0, 6500.0, 12, "concord"], "concord_relic": [30000.0, 8000.0, 14, "concord"]}
+
+func refund_tech(s: Dictionary):
+	var ft = s.get("ftech")
+	var old: Dictionary = {"owned": {}, "src": {}, "frag": {}}
+	var found := false
+	if ft is Dictionary and ft.has("owned"):
+		found = true
+		old.merge(ft, true)
+		s.ftech = {"parts": {}, "fit": {}}
+	var n = s.get("navy")
+	if n is Dictionary and n.has("tech"):      # older still: the navy kept what it salvaged
+		if not found and not (ft is Dictionary):
+			found = true
+			old.owned = n.tech
+			old.frag = n.get("frag", {})
+			s.ftech = {"parts": {}, "fit": {}}
+		n.erase("tech")
+		n.erase("frag")
+	if not found:
+		return
+	var fg: Dictionary = {"vharr": 0, "rust": 0, "concord": 0}
+	fg.merge(s.get("fgoods", {}), true)
+	var cr := 0.0
+	var parts: Array = []
+	var cuts := 0
+	for k in old.owned:
+		if not old.owned[k]:
+			continue
+		if g.ftech.by_key.has(k):
+			s.ftech.parts[k] = 1
+			parts.append(str(g.ftech.def(k).name))
+		elif OLD_TECH.has(k):
+			var o: Array = OLD_TECH[k]
+			var how := str(old.src.get(k, "salvaged"))
+			cr += float(o[0]) if how == "bought" else (0.0 if how == "salvaged" else float(o[1]))
+			if how != "bought":
+				fg[o[3]] = int(fg[o[3]]) + int(o[2])
+			cuts += 1
+	for k in old.frag:
+		var fac := str(k).get_slice("_", 0)
+		if fg.has(fac):
+			fg[fac] = int(fg[fac]) + int(old.frag[k])
+	s.fgoods = fg
+	if parts.is_empty() and cuts == 0:
+		return
+	s.credits = float(s.get("credits", 0.0)) + cr
+	s.company_cr = float(s.get("company_cr", 0.0)) + cr
+	var tx := "Foreign technology is now ship parts."
+	if not parts.is_empty():
+		tx += " Yours are ready to fit at any crafting bench: %s." % ", ".join(parts)
+	if cuts > 0:
+		tx += " %d that %s gone %s refunded%s." % [cuts, "is" if cuts == 1 else "are", "was" if cuts == 1 else "were", ": ₢" + g.fmt(cr) if cr > 0.0 else " in their goods"]
+	s.tech_refund = tx
+
 ## Built at a shipyard: not a battery, a wingman, a ship from your bay, hired help or a
 ## hauler. A carrier's fighters carry its id in `from`.
 func _old_navy(x: Dictionary) -> bool:
@@ -743,6 +803,7 @@ func _old_navy(x: Dictionary) -> bool:
 func sanitize(s: Dictionary):
 	refund_routes(s)
 	refund_company(s)
+	refund_tech(s)
 	var n: int = g.db.data.HULLS.size()
 	var owned: Array = []
 	var st: int = g.db.starter
