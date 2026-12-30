@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.418.1 (2026-12-30)
+
+- Your backpack and guns swing about far less when you run. Your chest stays steadier, you bounce a little less, and a holstered pistol stays put at your hip.
+
 ## v0.418.0 (2026-12-30)
 
 - You can walk into your ship on any planet pad: walk up the ramp, look around, and walk back down to step out
