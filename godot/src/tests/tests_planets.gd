@@ -270,9 +270,10 @@ func test_wide_city():
 			ok(m.kiosks.any(func(k): return str(k.get("zone", "")) == z and str(CityForm.area_at(m, k.p).d) == "food"), "%s: %s is at %s" % [nm, z, WIDE[key][1]])
 		for i in range(3):
 			var t: float = sc.ride_time(m.stops[line[i]], m.stops[line[i + 1]])
-			ok(t > 9.0 and t < 15.0, "%s: %s to %s takes %.1f s" % [nm, line[i], line[i + 1], t])
+			ok(t > 7.5 and t < 13.0, "%s: %s to %s takes %.1f s" % [nm, line[i], line[i + 1], t])
 		var far: float = sc.ride_time(m.stops[line[3]], m.stops[line[0]])
-		ok(far < 21.0, "%s: the express runs right across in %.1f s" % [nm, far])
+		ok(far < 26.0, "%s: right across takes %.1f s" % [nm, far])
+		_further_is_longer(nm, sc)
 		ok(CityForm.city().name_of(m, "food") == WIDE[key][1], "%s: the food stop goes by its own name" % nm)
 		var kit = CityForm.kit(str(CityForm.of(g.sites.site(key)).own))
 		var G: Dictionary = kit.ground()
@@ -285,6 +286,15 @@ func test_wide_city():
 			ok(at == 2 + WIDE[key][2], "%s: crates are carried in the cargo yard and its own yards (%d)" % [nm, at])
 		sc._ride("food")
 		ok(sc.district_now() == "food", "%s: and you can ride there" % nm)
+
+## A further stop always takes longer, by enough to notice.
+func _further_is_longer(nm: String, sc):
+	var rides: Array = []          # [how far, seconds]
+	for a in sc.map.stops:
+		for b in sc.map.stops:
+			if a != b:
+				rides.append([(sc.map.stops[a] as Vector2).distance_to(sc.map.stops[b]), sc.ride_time(sc.map.stops[a], sc.map.stops[b])])
+	ok(rides.all(func(p): return rides.all(func(q): return p[0] < q[0] * 1.2 or p[1] > q[1] * 1.1)), "%s: a fifth further is a tenth longer at least" % nm)
 
 ## The Vharr at work in the yards of their capital (brood_yard.gd).
 func _brood_yard(nm: String, sc, own: int):

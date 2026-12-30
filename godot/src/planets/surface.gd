@@ -679,7 +679,7 @@ func _ride(to: String):
 ## (stations/carriage.gd), the camera follows it down the line, and you walk off
 ## at the other end. Use or Esc hurries it.
 const RIDE_SPEED := 1000.0        # world units a second
-const RIDE_LONG := 640.0          # to the next stop of a wide city, so that you see what you pass
+const RIDE_WIDE := 800.0          # in a wide city, so that you see what you pass
 const RIDE_GATHER := 2.0          # seconds of speeding up and slowing down there
 const TRAIN_LONG := 280.0         # half a train
 const TRAIN_Y := 10.4 * 24.0      # the line, where the map has no `train_y` of its own
@@ -689,14 +689,14 @@ var cam_rate := 6.0               # how fast the camera catches up (faster aboar
 var ride := {}                    # {from, to, at (district you got on in), d (and off), t, dur}
 var trains := {}                  # district -> the middle car of the train at its platform
 
-## How long the train takes from stop a to stop b. In a wide city (more than
-## three stops) it is a real journey; past the next stop it runs express.
+## How long the train takes from stop a to stop b: by how far it is, at one
+## speed, so a further stop always takes longer. In a wide city (more than
+## three stops) it is a real journey.
 func ride_time(a: Vector2, b: Vector2) -> float:
 	var far := a.distance_to(b)
 	if map.stops.size() <= 3:
-		return clampf(far / RIDE_SPEED, 3.0, 8.0)
-	var next: bool = not map.stops.values().any(func(s): return s.x > minf(a.x, b.x) + 1.0 and s.x < maxf(a.x, b.x) - 1.0)
-	return far / (RIDE_LONG if next else RIDE_SPEED) + RIDE_GATHER
+		return maxf(far / RIDE_SPEED, 3.0)
+	return far / RIDE_WIDE + RIDE_GATHER
 
 ## What is at each stop, for the picker and the strip over the ride.
 const STOPS := {"port": ["Your ship · contracts", "ship"], "market": ["Clothes · armour · guns · supplies", "shops"], "show": ["Ships · fitters · paint", "ships"], "food": ["Food and drink", "food"]}
