@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.412.0 (2026-12-30)
+
+- Enemy ships no longer show the name of an ability before they use it. Watch the ship instead: rockets slide out of their tubes, gunports light up along the side facing you, a claw swings out on its chain, and so on for all 17.
+- Each of those warnings has a sound of its own, so you can tell them apart by ear.
+
 ## v0.411.0 (2026-12-29)
 
 - Your own ships now guard your stations. On the Fleet page, pick a ship you aren't flying, somebody from your crew to fly it, and a station. The station repairs them for free.

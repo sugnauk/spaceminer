@@ -1126,6 +1126,12 @@ func test_foe_abilities():
 	var hp0: float = cb.flag_hp() + pl.shield("f") + pl.shield("r")
 	run.call(1.0)
 	ok(cb.flag_hp() + pl.shield("f") + pl.shield("r") < hp0, "then the arc wave lands on you")
+	# every wind-up has a sound of its own
+	var mute := []
+	for k in fe.DEFS:
+		if float(fe.def(k).wind) > 0.0 and not g.audio.streams.has(fe.Tells.SOUND % k):
+			mute.append(k)
+	ok(mute.is_empty(), "every wind-up can be heard %s" % str(mute))
 	# your EMP breaks a wind-up
 	reset.call()
 	cr = foe.call("cruiser", "vharr", g.S.player + Vector2(150, 0))

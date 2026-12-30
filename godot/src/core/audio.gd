@@ -102,6 +102,7 @@ const REAL := {
 	"gun_mark": ["foot_mark", 0, -1.0], "gun_nail": ["foot_nail", 2, -4.0], "gun_pop": ["foot_pop", 2, -4.5], "gun_gulp": ["foot_gulp", 0, -2.5], "gun_fade": ["foot_fade", 0, 0.0],
 	"gun_curse": ["foot_curse", 0, -4.5], "gun_ice": ["foot_ice", 0, -3.0],
 	# ship abilities and ultimates (tools/sound_abilities.py)
+	"tell_rockets": ["tell_rockets", 0, -3.0], "tell_ion": ["tell_ion", 0, -3.0], "tell_overdrive": ["tell_overdrive", 0, -3.0], "tell_mines": ["tell_mines", 0, -3.0], "tell_overcharge": ["tell_overcharge", 0, -3.0], "tell_torpedo": ["tell_torpedo", 0, -3.0], "tell_emp": ["tell_emp", 0, -3.0], "tell_arc": ["tell_arc", 0, -3.0], "tell_lance": ["tell_lance", 0, -3.0], "tell_broadside": ["tell_broadside", 0, -3.0], "tell_flak": ["tell_flak", 0, -3.0], "tell_drones": ["tell_drones", 0, -3.0], "tell_gravity": ["tell_gravity", 0, -3.0], "tell_hook": ["tell_hook", 0, -3.0], "tell_ram": ["tell_ram", 0, -3.0], "tell_thermal": ["tell_thermal", 0, -3.0], "tell_cloak": ["tell_cloak", 0, -3.0],      # an enemy winding up (flight/foe_tells.gd)
 	"ab_charge": ["ab_charge", 0, 1.0], "ab_lance_charge": ["ab_lance_charge", 0, 3.0], "ult_charge": ["ult_charge", 0, 1.0], "ab_arc": ["ab_arc", 2, -2.5], "ab_emp": ["ab_emp", 0, -0.5],
 	"ab_lance": ["ab_lance", 0, -4.0], "ult_lance": ["ult_lance", 0, -3.5], "ab_thermal": ["ab_thermal", 0, 0.0], "ab_ion": ["ab_ion", 2, -1.5], "ab_gravity": ["ab_gravity", 0, 2.5],
 	"ab_implode": ["ab_implode", 0, -2.0], "ab_nova": ["ab_nova", 0, -3.0], "ab_seismic": ["ab_seismic", 0, -3.0], "ab_rockets": ["ab_rockets", 2, -1.0], "ab_torpedo": ["ab_torpedo", 0, -2.0],
@@ -230,6 +231,7 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"foot_wall": [2, 0.07], "foot_ricochet": [1, 0.35], "foot_whizz": [2, 0.09], "foot_roll": [1, 0.1], "foot_slide": [2, 0.08], "foot_land": [1, 0.1], "mag_out": [1, 0.1], "mag_in": [1, 0.1], "bolt": [1, 0.1], "dry": [1, 0.05],
 	"sw_laser": [5, 0.06], "sw_laser_heavy": [4, 0.08], "sw_capital": [2, 0.15], "sw_rail_charge": [1, 0.4], "sw_missile": [3, 0.12], "rcs": [2, 0.15], "sw_enemy": [5, 0.05], "hit_shield": [3, 0.06], "hit_hull": [3, 0.05], "hit_take": [2, 0.08],
 	"ship_break": [3, 0.1], "hull_alarm": [1, 2.5], "sw_cannon": [3, 0.08], "sw_scatter": [2, 0.12], "sw_rail": [2, 0.2], "sw_distort": [4, 0.06],
+	"tell_rockets": [2, 0.15], "tell_ion": [2, 0.15], "tell_overdrive": [2, 0.15], "tell_mines": [2, 0.15], "tell_overcharge": [2, 0.15], "tell_torpedo": [2, 0.15], "tell_emp": [2, 0.15], "tell_arc": [2, 0.15], "tell_lance": [2, 0.15], "tell_broadside": [2, 0.15], "tell_flak": [2, 0.15], "tell_drones": [2, 0.15], "tell_gravity": [2, 0.15], "tell_hook": [2, 0.15], "tell_ram": [2, 0.15], "tell_thermal": [2, 0.15], "tell_cloak": [2, 0.15],
 	"ab_charge": [1, 0.2], "ab_lance_charge": [1, 0.5], "ab_arc": [2, 0.2], "ab_emp": [1, 0.3], "ab_rockets": [2, 0.2], "ab_lance": [1, 0.3],
 	"ab_shield": [1, 0.3], "ab_dash": [2, 0.1], "ab_ready": [1, 0.3], "ab_deny": [1, 0.25], "ab_multi": [1, 0.3],
 	"beast_growl": [1, 1.5], "beast_roar": [2, 0.3], "beast_bite": [2, 0.1], "beast_hurt": [2, 0.12], "skin": [1, 0.3], "cat_purr": [1, 1.0],
@@ -273,7 +275,8 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"claw_swipe": [3, 0.08], "slam": [2, 0.15], "burrow": [2, 0.8], "wing": [2, 0.2],
 	"ult_charge": [2, 0.5], "ult_lance": [2, 0.3], "ult_ready": [1, 1.0],
 	"radio_crackle": [1, 0.5], "wash_tick": [4, 0.05], "wash_clunk": [2, 0.2], "wash_done": [1, 0.5]}
-const PRIORITY := {"discover_big": 10, "clear": 10, "achievement": 9, "discover": 8, "contract": 7, "research": 7, "upgrade": 6,
+const PRIORITY := {"tell_rockets": 5, "tell_ion": 5, "tell_overdrive": 5, "tell_mines": 5, "tell_overcharge": 5, "tell_torpedo": 5, "tell_emp": 5, "tell_arc": 5, "tell_lance": 5, "tell_broadside": 5, "tell_flak": 5, "tell_drones": 5, "tell_gravity": 5, "tell_hook": 5, "tell_ram": 5, "tell_thermal": 5, "tell_cloak": 5,
+	"discover_big": 10, "clear": 10, "achievement": 9, "discover": 8, "contract": 7, "research": 7, "upgrade": 6,
 	"overheat": 6, "sw_capital": 5, "sw_missile": 4, "sw_rail": 4, "rcs": 0, "warp": 6, "hull_alarm": 6, "ship_break": 5, "hit_take": 4, "deliver": 5, "break_big": 4, "explode": 4, "break": 3, "launch": 3, "collect": 2, "pulse": 1, "fracture": 5, "rock_creak": 3, "rock_alarm": 6, "rock_clean": 6, "laser_spool": 3, "foot_kill": 4, "foot_hurt": 4, "foe_dmr": 3, "foot_wall": 0, "foot_ricochet": 0, "foot_whizz": 1, "wash_done": 6, "wash_clunk": 4}
 
 func _init(game):

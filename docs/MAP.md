@@ -397,6 +397,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - tactics
 - abilities
 - foe_abilities → `foeab`
+- foe_tells (what an enemy ship shows and sounds like while it winds up an ability: a tell each, no names; pictures: `godot/tools/ability_shot.gd` `e:<ability>`)
 - ultimates → `ults` (war charge)
 - ability_fx → `abfx` (how all three look)
 - fuel
