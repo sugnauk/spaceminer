@@ -13,6 +13,7 @@ extends RefCounted
 const Form := preload("res://src/planets/city_form.gd")
 const Air := preload("res://src/planets/city_air.gd")
 const Tiles := preload("res://src/planets/fly_tiles.gd")
+const FlyCity := preload("res://src/planets/fly_city.gd")
 const Paving := preload("res://src/planets/city_paving.gd")
 const Outposts := preload("res://src/planets/outposts.gd")
 const MAX := 12                     # as many as the shader holds
@@ -46,6 +47,9 @@ class Plan:
 	var pads: Array = []            # the middle of each landing pad
 	var kind := PackedByteArray()   # what each block is, for the flight down (fly_tiles.gd)
 	var parts: Array = []           # and what is bigger than one: ["pad", middle, tiles, ship, height], ["dome", middle, radius, lit]
+	var raise := PackedByteArray()  # how high the ground of a block lies, small blocks + 1 (0: as col says)
+	var ins := PackedByteArray()    # a capital: which of its tiles are inside it
+	var light: Image = null         # its street lamps' light, a texel to 2 x 2 blocks
 	var fans := false               # paved in fans, not flags
 	var tiles = null                # its fly_tiles.gd, once somebody flies down to it
 
@@ -55,6 +59,17 @@ class Plan:
 		col.resize(w * h * 4)
 		lit.resize(w * h * 4)
 		kind.resize(w * h)
+		raise.resize(w * h)
+
+	func twin() -> Plan:
+		var p := Plan.new(w, h)
+		p.col = col.duplicate()
+		p.lit = lit.duplicate()
+		p.kind = kind.duplicate()
+		p.top = top
+		p.fans = fans
+		p.ins = ins
+		return p
 
 	## `l`: light in the windows down its walls; with `roof` its top glows too.
 	## Flat ground covers the planet's own by `solid`, 0 to 1: a dirt yard is
@@ -118,7 +133,7 @@ class Plan:
 	## A landing pad: a dark square deck, a painted ring and lamps round it.
 	func pad(at: Vector2, r: float, lamp: Color, up := 2, ship := ""):
 		pads.append(at)
-		parts.append(["pad", at, int(r) * 2 + 1 if r < 11.0 else 24, ship, maxi(0, up - 2)])
+		parts.append(["pad", at, int(r) * 2 + 1 if r < 11.0 else 24, ship, maxi(0, up - 2) * 8])
 		var n := int(r) if r < 11.0 else 12
 		for y in range(-n, n + 1 if r < 11.0 else n):
 			for x in range(-n, n + 1 if r < 11.0 else n):
@@ -151,6 +166,7 @@ class Plan:
 						mark(int(p.x) + dx, int(p.y) + dy, Tiles.ROAD)
 
 var g
+var city = null              # the capital you are flying to or from, as it really stands
 var budget := 3000           # microseconds of painting a frame (dev shots raise it)
 var made := {}               # what a place looks like -> its Plan (a City until it is painted)
 var _on = null               # the spots the globe shows now
@@ -197,7 +213,8 @@ func step():
 
 ## Paints a site's plan a bit further, for a flight down to it (landing.gd): the
 ## Plan once it is done, null until then. near: with its small blocks too.
-func want(s: Dictionary, usec := 12000, near := false):
+## map: a capital's own, to stand its houses on (fly_city.gd).
+func want(s: Dictionary, usec := 12000, near := false, map := {}):
 	var k := look_key(s)
 	if not made.has(k):
 		made[k] = City.new(s) if str(s.kind) == "city" else paint(s)
@@ -209,6 +226,13 @@ func want(s: Dictionary, usec := 12000, near := false):
 	if made[k] is City:
 		return null
 	var plan: Plan = made[k]
+	if near and not map.is_empty() and not plan.ins.is_empty():
+		if city == null or not is_same(city.map, map):
+			city = FlyCity.new(plan, map, s, FlyCity.Air.POOLS)
+		while city.work():
+			if Time.get_ticks_usec() - t0 > usec:
+				return null
+		return city.plan
 	if near:                         # and what its blocks are made of close to
 		if plan.tiles == null:
 			plan.tiles = Tiles.new(plan)
@@ -609,6 +633,7 @@ class City:
 			street = own.open if not own.is_empty() else Form._streets(form, ar, ins, wide)
 			plan = Plan.new(wide + M * 2, Form.H + M * 2)
 			plan.fans = fans
+			plan.ins = ins
 			roof = ROOFS[str(form.look)].lerp(land, 0.25)
 			lit = Air.LIT[str(form.look)]
 			liq = Air.LIQ.get(int(form.liquid), Air.LIQ[0])

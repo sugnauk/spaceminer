@@ -98,6 +98,13 @@ func show_place(hd, at_up: Vector3, at_east: Vector3, plan, wide: float, pad_cel
 	var tiles = plan.tiles
 	mat.set_shader_parameter("plan_map", _tex(plan.w, plan.h, tiles.map))
 	mat.set_shader_parameter("sheet", ImageTexture.create_from_image(tiles.sheet))
+	mat.set_shader_parameter("lamplit", plan.light != null)
+	if plan.light != null:
+		mat.set_shader_parameter("pools", ImageTexture.create_from_image(plan.light))
+	mat.set_shader_parameter("models", tiles.fronts != null)
+	if tiles.fronts != null:
+		mat.set_shader_parameter("fronts", ImageTexture.create_from_image(tiles.fronts))
+		mat.set_shader_parameter("front_at", ImageTexture.create_from_image(Image.create_from_data(tiles.COLS, tiles.ROWS, false, Image.FORMAT_RGBAF, tiles.front_at.to_byte_array())))
 	mat.set_shader_parameter("plan_max", ImageTexture.create_from_image(Image.create_from_data(tiles.across, tiles.most.size() / tiles.across, false, Image.FORMAT_R8, tiles.most)))
 	mat.set_shader_parameter("plan_top", float(plan.top) + 3.0)
 	mat.set_shader_parameter("town", town)

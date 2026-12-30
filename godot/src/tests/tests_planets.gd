@@ -1316,12 +1316,12 @@ func test_planet_flight():
 	ok(a.slice(1) == b.slice(1) and is_equal_approx(a[3], 65.0), "both ways join the pad with the camera you walk under")
 	ok(is_equal_approx(Fly.on(Fly.from_high(Fly.ARRIVE, 0.3), 0.0)[2], 0.3) and is_equal_approx(Fly.on(Fly.from_high(Fly.LEAVE, 0.3), 99.0)[2], 0.3), "they begin and end as high as you were in space")
 	var s: Dictionary = g.sites.site("city_terra")
-	Gen.early(s.duplicate())
-	var m: Dictionary = Gen.generate(s)
-	ok(Gen._early.is_empty() and m.pads.size() >= 8, "a capital laid out early is the one you land in")
+	var early: Dictionary = g.landing._city_map(s)
 	var plan = null
 	while plan == null:
-		plan = g.planet_view.places.want(s, 200000, true)
+		plan = g.planet_view.places.want(s, 200000, true, early)
+	var m: Dictionary = Gen.generate(s)
+	ok(is_same(m, early) and Gen._early.is_empty() and m.pads.size() >= 8, "the capital you fly to is the one you land in")
 	var off := 0.0
 	for i in m.pads.size():
 		var q: Vector2 = Places.pad_cell(plan, i + 1) - Vector2(Places.City.M, Places.City.M)
@@ -1329,6 +1329,14 @@ func test_planet_flight():
 	ok(off < 4.0, "each pad is where the city from the air shows it (%.1f tiles off at most)" % off)
 	var T = Places.Tiles
 	ok(plan.tiles.y == plan.h and plan.kind.count(T.TREE) > 50 and plan.kind.count(T.APRON) > 1000, "every block of it is cut into small ones")
+	var homes := {}
+	var shown := 0
+	for p in m.props:
+		if str(p[0]).begins_with("vx_ho_"):
+			homes[p[0]] = plan.tiles.kit(str(p[0]))
+			shown += int(not homes[p[0]].is_empty())
+	ok(homes.size() > 10 and homes.values().count([]) * 10 < homes.size() and plan.kind.count(T.PART) > 5000, "its own houses stand in it: %d of them, %d designs" % [shown, homes.size()])
+	ok(plan.light != null and plan.tiles.fronts.get_height() <= 2048, "its street lamps are lit and its fronts fit an iPhone's memory")
 	var bare: int = plan.tiles._parts["pad15"][0]
 	plan.clear_pad(plan.pads[1])
 	var mid: int = (int(plan.pads[1].y) * plan.w + int(plan.pads[1].x)) * 4

@@ -43,6 +43,12 @@ uniform float plan_top = 1.0;
 // each block cut into 8 x 8 x 8, once it is big enough to see (src/planets/fly_tiles.gd)
 uniform sampler2D plan_map : filter_nearest, repeat_disable, hint_default_black;
 uniform sampler2D sheet : filter_nearest, repeat_disable, hint_default_black;
+// a capital's own houses and trees from the front, and its street lamps' light
+uniform bool models = false;
+uniform sampler2D fronts : filter_nearest, repeat_disable, hint_default_transparent;
+uniform sampler2D front_at : filter_nearest, repeat_disable, hint_default_black;
+uniform bool lamplit = false;
+uniform sampler2D pools : filter_linear, repeat_disable, hint_default_black;
 uniform float fine_px = 2.5;                // from how many picture points a block
 uniform vec3 town : source_color = vec3(0.0);     // a city's own glow, once the sun is low
 
@@ -64,7 +70,7 @@ float up_of(vec2 c) {
 float fine_up(vec2 c) {
 	vec2 b = clamp(floor(c), vec2(0.0), site_size.xy - 1.0);
 	vec4 m = texelFetch(plan_map, ivec2(b), 0) * 255.0 + 0.5;
-	return floor(m.b) + mod(floor(texelFetch(sheet, ivec2(floor(m.rg)) * 8 + ivec2(clamp((c - b) * 8.0, vec2(0.0), vec2(7.9))), 0).a * 255.0 + 0.5), 128.0) / 8.0;
+	return floor(m.b) / 8.0 + mod(floor(texelFetch(sheet, ivec2(floor(m.rg)) * 8 + ivec2(clamp((c - b) * 8.0, vec2(0.0), vec2(7.9))), 0).a * 255.0 + 0.5), 128.0) / 8.0;
 }
 
 // the sky from inside or above the air
@@ -215,7 +221,8 @@ void fragment() {
 					bool fine = up_ >= -0.5 && site_size.z > t * pa * fine_px;
 					vec4 pm = fine ? floor(texelFetch(plan_map, uv, 0) * 255.0 + 0.5) : vec4(0.0);
 					float tall = up_;                   // of the plan's own block
-					if (fine) up_ = pm.b;
+					if (fine) up_ = pm.b / 8.0;
+					float foot = up_;
 					bool wall = up_ > 0.5 && h0 < up_ && in_;
 					bool roof = up_ >= -0.5 && !wall && h1 <= up_ + pm.a / 8.0;
 					vec4 st = vec4(0.0); bool small = false; vec2 sc = vec2(0.0);
@@ -259,11 +266,29 @@ void fragment() {
 						vec3 sunc = sun_col(nl);
 						vec3 base = pc.rgb * (0.9 + 0.2 * h31(vec3(cell_i, wall ? floor(h0) : 99.0)));
 						float ao = wall ? mix(0.55, 1.0, clamp(h0 / 6.0, 0.0, 1.0)) : 1.0;
-						float glass = 0.0; float own_lamp = 0.0;
+						float glass = 0.0; float own_lamp = 0.0; float burns = 0.0;
 						if (small) {
 							base = st.a > 0.5 ? st.rgb : pc.rgb * st.rgb * 2.0;
+							if (models && st.a < 0.003 && texelFetch(front_at, ivec2(pm.rg), 0).y > 0.5) base = vec3(0.47, 0.46, 0.51) * (0.92 + 0.16 * h31(vec3(cell_i, 6.0)));      // the street round its foot
 							own_lamp = st.a > 0.5 && st.r > 0.99 ? 1.0 : 0.0;
 							ao = wall ? 0.8 : 1.0;
+							if (wall && models) {
+								vec4 fa = texelFetch(front_at, ivec2(pm.rg), 0);
+								if (fa.y > 0.5) {
+									// a model: its front, its back the same turned about, round its corners it goes on
+									vec2 qf = clamp(q0 + dq * th - cell_i, vec2(0.0), vec2(0.999)) * 16.0;
+									float wide = mod(fa.w, 4096.0);
+									float fx = side_ax < 0.5 ? fa.z + mod(floor(fa.w / 4096.0) * 16.0 + floor(qf.y) + 8.0, wide) : fa.x + floor(qf.x);
+									if (side_ax > 0.5 && dq.y > 0.0) fx = fa.z * 2.0 + wide - 1.0 - fx;
+									vec4 fc = texelFetch(fronts, ivec2(int(fx), int(fa.y - 1.0 - floor(max(h0 - foot, 0.0) * 16.0))), 0);
+									if (fc.a > 0.1) {
+										base = fc.a > 0.4 ? fc.rgb : pc.rgb * fc.rgb * 2.0;
+										burns = max(fc.a * 255.0 - 128.0, 0.0) / 60.0;
+										own_lamp = 0.0;
+										ao = 1.0;
+									} else if (qf.y > 0.0) base *= 0.55;      // between its bars or under its roof
+								}
+							}
 							// the small blocks' own shadows
 							vec2 q1 = q0 + dq * th + (wall ? (side_ax < 0.5 ? vec2(-sign(dq.x), 0.0) : vec2(0.0, -sign(dq.y))) * 0.02 : vec2(0.0));
 							float h9 = wall ? h0 : up_;
@@ -271,6 +296,11 @@ void fragment() {
 								float d9 = float(k) * 0.14;
 								if (sh > 0.0 && fine_up(q1 + su * d9) > h9 + d9 * sz + 0.03) sh = 0.15;
 							}
+						} else if (fine && wall && abs(pl.a * 255.0 - 200.0) < 1.0) {
+							// a terrace's wall: courses of stone
+							vec2 w8 = floor(vec2(fract(side_ax < 0.5 ? qc.y : qc.x), fract(h0)) * 8.0);
+							float course = floor(w8.y / 2.0);
+							base = pc.rgb * (mod(w8.y, 2.0) < 0.5 || mod(w8.x + course * 2.0, 4.0) < 0.5 ? 0.62 : 0.85 + 0.15 * h31(vec3(cell_i, course + floor(w8.x / 4.0))));
 						} else if (fine && wall) {
 							// a house wall: floors two blocks high, windows with frames and sills, a door here and there
 							vec2 w8 = floor(vec2(fract(side_ax < 0.5 ? qc.y : qc.x), fract(h0)) * 8.0);
@@ -289,12 +319,20 @@ void fragment() {
 						lit = base * ao * (sunc * max(dot(nn, sun), 0.0) * sh * day * 1.5 + haze * 0.3 * (0.35 + day) + vec3(0.03, 0.03, 0.05));
 						float shown = wall ? step(0.5, mod(floor(h0), 2.0)) * step(0.28, h31(vec3(cell_i.x + cell_i.y, floor(h0), 3.0))) : (up_ < 0.5 ? smoothstep(0.05, 0.5, pl.a) : smoothstep(0.6, 0.95, pl.a));
 						if (small) shown = own_lamp > 0.0 ? 0.0 : (tall < 0.5 ? smoothstep(0.05, 0.5, pl.a) * step(0.5, h31(vec3(cell_i * 8.0 + sc, 2.0))) : 0.0);
+						else if (models && !fine) shown *= 0.4;
 						else if (fine && wall) shown *= glass * (0.45 + 0.55 * h31(vec3(cell_i, floor(h0) + 17.0)));
 						// the signs' light lies in pools, thickest between the houses
 						vec2 pq = cell_i / 15.0; vec2 pf = fract(pq); pf = pf * pf * (3.0 - 2.0 * pf); pq = floor(pq);
 						float pool = mix(mix(h31(vec3(pq, 7.0)), h31(vec3(pq + vec2(1.0, 0.0), 7.0)), pf.x), mix(h31(vec3(pq + vec2(0.0, 1.0), 7.0)), h31(vec3(pq + 1.0, 7.0)), pf.x), pf.y);
 						vec2 rimq = abs(cell_i / site_size.xy - 0.5) * 2.0;
-						lit += base * town * ao * (0.2 + 1.1 * pool * pool) * (1.0 - smoothstep(0.1, 0.55, nl)) * (1.0 - smoothstep(0.6, 0.95, max(rimq.x, rimq.y)));
+						if (models && !fine && tall > 1.5) base = mix(base, vec3(0.30, 0.27, 0.34), 0.45) * 0.62;      // a house too far off for its bricks
+						if (lamplit) {
+							vec3 lampl = textureLod(pools, (q0 + dq * th) / site_size.xy, 0.0).rgb;
+							lampl = lampl * 0.62 + vec3(0.13, 0.11, 0.13) * smoothstep(0.0, 0.05, lampl.r + lampl.g + lampl.b) + vec3(0.07, 0.06, 0.09);
+							lit += base * lampl * lamps * (1.0 - smoothstep(0.1, 0.5, nl)) * (wall ? 0.9 : 1.1) * exp(-max(h0 - foot, 0.0) * 0.18);
+						}
+						lit += base * burns * lamps * 1.2;
+						lit += base * town * ao * (lamplit ? 0.35 : 1.0) * (0.2 + 1.1 * pool * pool) * (1.0 - smoothstep(0.1, 0.55, nl)) * (1.0 - smoothstep(0.6, 0.95, max(rimq.x, rimq.y)));
 						lit += pl.rgb * shown * lamps * (wall ? 0.9 : 0.4) * mix(1.5, 0.55, smoothstep(0.15, 0.7, nl));
 						lit += st.rgb * own_lamp * lamps * 1.1;
 						T = th; got = true; water = 0.0;

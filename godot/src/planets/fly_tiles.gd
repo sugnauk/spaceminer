@@ -9,18 +9,21 @@ extends RefCounted
 ## A texel of the sheet: colour, and in alpha the height over the tile in small
 ## blocks (0 to 127); 128 more means the colour is its own, otherwise it tints
 ## the plan's (half is as it is). A tile of the map: which pattern (x, y), how
-## high it stands (blocks of the plan), its tallest small block.
+## high it stands and its tallest, both in small blocks.
 
 const Packed := preload("res://src/art/packed_tex.gd")
 const DIR := "res://assets/voxel/"
+const KIT := "res://assets/fly/"      # small copies of the capitals' own models (art/voxel/pipeline/fly_kit.py)
+const POINTS := 16                  # to a tile, in their pictures from the front
 const N := 8                        # small blocks to a block
 const COLS := 128                   # patterns across the sheet
 const ROWS := 64
 const OWN := 128                    # in alpha: the texel's own colour
 
 ## What a block is, set as the plan is painted (Plan.mark).
-enum {GROUND, ROAD, BUILT, TREE, FIELD, APRON, DIRT, ROCK, PANEL, LOAD, PITCH = 16, RED_PITCH = 24, PART = 255}
+enum {GROUND, ROAD, BUILT, TREE, FIELD, APRON, DIRT, ROCK, PANEL, LOAD, WATER, STAIR, PITCH = 16, RED_PITCH = 24, PART = 255}
 
+const WINDOWS := [Color("#ffb868"), Color("#ffd9a0"), Color("#e08ad8")]
 const SHIPS := ["vx_ship_harrow", "vx_ship_badger", "vx_ship_albatross"]
 const SHIP_LONG := 0.92             # of its pad
 
@@ -39,7 +42,15 @@ var y := 0                          # the row it has got to
 var _row := 0                       # where the next big picture goes
 var _x := 0
 var _tall := 0
+var fronts: Image                   # what the kits' models look like from the front, packed as they are used
+var front_at := PackedFloat32Array()        # for each pattern: where its tile begins there, the ground line, its model's left edge, model's width + 4096 x rows from its back
+var _kits: Array = []               # [index, from above, from the front]
+var _fx := 0
+var _fy := 0
+var _ft := 0
 var _parts := {}                    # name -> [first column, first row, tiles across, tiles down]
+var _looks := {}                    # the kits taken in so far
+var stood := 0                      # how many of the plan's parts are up
 
 func _init(plan):
 	if _base == null:
@@ -105,6 +116,12 @@ static func _patterns():
 			if d > 1.0:
 				return [_grey(0.62 + 0.2 * _rand(x, y, v)), 0]
 			return [_grey(0.75 + 0.55 * (1.0 - d) + 0.25 * _rand(x, y, v + 20)), 5 + v + int(sqrt(1.0 - d * d) * 7.0)])
+	for v in 2:                           # water, in ripples
+		_pattern("water", func(x, y): return [_grey(1.25 if (y + int(1.6 * sin((x + v * 8) * 0.8))) % 4 == 0 else 0.92 + 0.1 * _rand(x, y, v)), 0])
+	for way in 4:                         # stairs up to the next terrace: north, east, west, south
+		_pattern("stair", func(x, y):
+			var s: int = [7 - y, x, 7 - x, y][way]
+			return [_grey(1.2 if s % 2 == 0 else 0.85), 1 + s * 11 / 7])
 	for v in 4:                           # rock and crystal: no two corners as high
 		_pattern("rock", func(x, y):
 			var a := absf(x - 3.5 + v * 0.7 - 1.0) + absf(y - 3.5) * 0.8
@@ -215,19 +232,26 @@ static func _fan(px: int, py: int) -> Array:
 
 # ------------------------------------------------------- pads, ships, domes
 
-## Room for a picture of w x h tiles; the same name gives the same one.
-func _part(name: String, w: int, h: int, f: Callable) -> Array:
-	if _parts.has(name):
-		return _parts[name]
+## Where w x h more tiles go on the sheet; x under 0 when it is full.
+func _room(w: int, h: int) -> Vector2i:
 	if _x + w > COLS:
 		_x = 0
 		_row += _tall
 		_tall = 0
 	if _row + h > ROWS:
-		return []
-	var at := [_x, _row, w, h]
+		return Vector2i(-1, -1)
 	_x += w
 	_tall = maxi(_tall, h)
+	return Vector2i(_x - w, _row)
+
+## Room for a picture of w x h tiles; the same name gives the same one.
+func _part(name: String, w: int, h: int, f: Callable) -> Array:
+	if _parts.has(name):
+		return _parts[name]
+	var spot := _room(w, h)
+	if spot.x < 0:
+		return []
+	var at := [spot.x, spot.y, w, h]
 	_parts[name] = at
 	var o := Vector2i(at[0], at[1])
 	for j in h * N:
@@ -252,7 +276,7 @@ func _lay(plan, part: Array, at: Vector2i, up := 0, round_ := false):
 				continue
 			_put((yy * plan.w + x) * 4, n, up)
 			var b := yy / 8 * across + x / 8
-			most[b] = maxi(most[b], mini(255, (up + 2 + high[n] / N) * 6))
+			most[b] = maxi(most[b], mini(255, ((up + high[n]) / N + 2) * 6))
 
 func _put(i: int, n: int, up := 0):
 	map[i] = n % COLS
@@ -351,12 +375,114 @@ static func ship_top(model: String, long: int) -> Array:
 	_tops[key] = [across, long, out]
 	return _tops[key]
 
+# -------------------------------------------------- a capital's own models
+
+func kits(names: Array):
+	for n in names:
+		_looks[n] = true
+		var idx = JSON.parse_string(FileAccess.get_file_as_string(KIT + n + ".json"))
+		if idx is Dictionary:
+			_kits.append([idx, Packed.source(KIT + n + "_top.png"), Packed.source(KIT + n + "_front.png")])
+	if fronts != null:
+		return
+	fronts = Image.create(1024, 1024, false, Image.FORMAT_RGBA8)
+	front_at.resize(COLS * ROWS * 4)
+
+## A model of the kits on the sheet: [column, row, tiles across, tiles down, its
+## own colour], or [] for one that isn't in them.
+func kit(name: String) -> Array:
+	if _parts.has(name):
+		return _parts[name]
+	_parts[name] = []
+	if name.begins_with("vx_ho_") and not _looks.has(name.get_slice("_", 2)):
+		kits([name.get_slice("_", 2)])      # a guest from another city's builders
+	for k in _kits:
+		if not k[0].has(name):
+			continue
+		var e: Array = k[0][name].map(func(v): return int(v))
+		var at := _room(e[2], e[3])
+		if at.x < 0:
+			return []
+		if _fx + e[6] > fronts.get_width():
+			_fx = 0
+			_fy += _ft
+			_ft = 0
+		if _fy + e[7] > fronts.get_height():
+			var more := Image.create(fronts.get_width(), _fy + e[7] + 256, false, Image.FORMAT_RGBA8)
+			more.blit_rect(fronts, Rect2i(Vector2i.ZERO, fronts.get_size()), Vector2i.ZERO)
+			fronts = more
+		fronts.blit_rect(k[2], Rect2i(e[4], e[5], e[6], e[7]), Vector2i(_fx, _fy))
+		var pic: Image = k[1].get_region(Rect2i(e[0] * N, e[1] * N, e[2] * N, e[3] * N))
+		sheet.blit_rect(pic, Rect2i(0, 0, e[2] * N, e[3] * N), at * N)
+		var px := pic.get_data()
+		var sum := Vector3.ZERO
+		var cnt := 0
+		for j in e[3] * N:
+			for i in e[2] * N:
+				var q: int = (j * e[2] * N + i) * 4
+				var h := px[q + 3] % 128
+				if h > 0:
+					var n: int = (at.y + j / N) * COLS + at.x + i / N
+					if h > high[n]:
+						high[n] = h
+					if (i + j) % 5 == 0:
+						sum += Vector3(px[q], px[q + 1], px[q + 2])
+						cnt += 1
+		for j in e[3]:
+			for i in e[2]:
+				var n: int = ((at.y + j) * COLS + at.x + i) * 4
+				front_at[n] = _fx + i * POINTS
+				front_at[n + 1] = _fy + e[7]
+				front_at[n + 2] = _fx
+				front_at[n + 3] = e[6] + 4096 * int(j)
+		_fx += e[6]
+		_ft = maxi(_ft, e[7])
+		sum /= maxf(1.0, cnt) * 255.0
+		_parts[name] = [at.x, at.y, e[2], e[3], Color(sum.x, sum.y, sum.z)]
+		return _parts[name]
+	return []
+
+## Stands it there, `up` small blocks above the ground, over anything lower.
+func stand(plan, part: Array, at: Vector2i, up: int, c: Color):
+	if c == Color.BLACK:
+		c = part[4]
+	for j in part[3]:
+		for i in part[2]:
+			var x: int = at.x + i
+			var yy: int = at.y + j
+			var n: int = (part[1] + j) * COLS + part[0] + i
+			if x < 0 or yy < 0 or x >= plan.w or yy >= plan.h or high[n] == 0:
+				continue
+			var q: int = (yy * plan.w + x) * 4
+			if map[q + 2] + map[q + 3] > up + high[n]:
+				continue
+			var ground: int = plan.raise[q / 4]
+			_put(q, n, maxi(up, ground - 1))
+			plan.kind[q / 4] = PART
+			plan.col[q] = c.r8
+			plan.col[q + 1] = c.g8
+			plan.col[q + 2] = c.b8
+			plan.col[q + 3] = mini(42, 1 + (up + high[n]) / N) * 6
+			var lamp: Color = WINDOWS[(x / 5 * 7 + yy / 4 * 3) % 3] if high[n] > 20 else Color.BLACK      # seen from far off
+			plan.lit[q] = lamp.r8
+			plan.lit[q + 1] = lamp.g8
+			plan.lit[q + 2] = lamp.b8
+			var b := yy / 8 * across + x / 8
+			most[b] = maxi(most[b], mini(255, ((up + high[n]) / N + 2) * 6))
+
 # --------------------------------------------------------------- the map
 
 ## Works out a few more rows of tiles; true once all of it is done.
 func work(plan, rows := 4) -> bool:
-	if y >= plan.h:
-		return true
+	if y >= plan.h:                      # then what stands on it, one at a time
+		if stood < plan.parts.size():
+			var p: Array = plan.parts[stood]
+			if p[0] == "pad":
+				pad(plan, p[1], p[2], p[3], p[4])
+			else:
+				dome(plan, p[1], p[2], p[3])
+			stood += 1
+		return stood >= plan.parts.size()
 	var w: int = plan.w
 	var kind: PackedByteArray = plan.kind
 	var col: PackedByteArray = plan.col
@@ -371,7 +497,7 @@ func work(plan, rows := 4) -> bool:
 			var i := c * 4
 			var r := hash(c)
 			var up := col[i + 3]
-			var at := maxi(0, up / 6 - 1)
+			var at: int = plan.raise[c] - 1 if plan.raise[c] > 0 else maxi(0, up / 6 - 1) * N
 			var b := y / 8 * across + x / 8
 			if k == TREE or k == LOAD:
 				up = 24
@@ -392,18 +518,15 @@ func work(plan, rows := 4) -> bool:
 				TREE: _put(i, _at.tree + r % 6 if r % 5 else _at.turf)
 				FIELD: _put(i, _at.field + r % 2)
 				ROCK: _put(i, _at.rock + r % 4, at)
+				WATER: _put(i, _at.water + r % 2, at)
 				PANEL: _put(i, _at.panel, at)
 				LOAD: _put(i, _at.load + r % 6)
 				_:
-					if k >= RED_PITCH:
+					if k >= STAIR and k < PITCH:
+						_put(i, _at.stair + k - STAIR, at)
+					elif k >= RED_PITCH:
 						_put(i, _at.red + k - RED_PITCH + (8 if r % 5 == 0 else 0), at)
 					elif k >= PITCH:
 						_put(i, _at.pitch + k - PITCH + (8 if r % 5 == 0 else 0), at)
 		y += 1
-	if y >= plan.h:
-		for p in plan.parts:
-			if p[0] == "pad":
-				pad(plan, p[1], p[2], p[3], p[4])
-			else:
-				dome(plan, p[1], p[2], p[3])
-	return y >= plan.h
+	return y >= plan.h and plan.parts.is_empty()

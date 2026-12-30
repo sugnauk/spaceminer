@@ -65,8 +65,6 @@ func setup(game, o := {}):
 	pad = int(o.get("pad", 1))
 	seen = bool(o.get("seen", false))
 	site = g.landing.site(str(o.get("site", "")))
-	if not out and str(site.get("kind", "")) == "city":        # now, rather than over the pad
-		Gen.early(Gen.wild_plans().as_left(site.duplicate(), g.get("story")))
 	hud = Control.new()
 	if bool(g.settings.get("motion", false)):
 		add_child(hud)
@@ -75,7 +73,7 @@ func setup(game, o := {}):
 	fly = Fly.new()
 	add_child(fly)
 	g.landing.show_flight(fly, site, pad)
-	fly.low_sun = 0.12 if str(site.get("kind", "")) == "city" and not airless else 0.3      # over a capital it is evening
+	fly.low_sun = 0.05 if str(site.get("kind", "")) == "city" and not airless else 0.3      # over a capital it is evening
 	ship = ShipView.new()
 	add_child(ship)
 	model = "vx_unit_shuttle" if bool(o.get("shuttle", false)) else g.landing.pad_model()

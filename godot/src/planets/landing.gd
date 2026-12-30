@@ -37,6 +37,7 @@ const Seq = preload("res://src/core/scenes.gd").Seq
 const MoonView = preload("res://src/planets/moon_view.gd")
 const ShipLayout = preload("res://src/stations/ship_layout.gd")
 const Beacons = preload("res://src/planets/site_beacons.gd")
+const Gen := preload("res://src/planets/surface_gen.gd")
 const GroundPlaces = preload("res://src/planets/ground_places.gd")
 const PlanetFly = preload("res://src/planets/planet_fly.gd")
 
@@ -560,8 +561,21 @@ func flight_ready() -> bool:
 	var s := site(str(pending.get("site", landed_site())))
 	if s.is_empty():
 		return true
-	var painted: bool = g.planet_view.places.want(s, 24000, true) != null
+	var painted: bool = g.planet_view.places.want(s, 24000, true, _city_map(s)) != null
 	return is_equal_approx(float(_globe(s).material.get_shader_parameter("ready")), 1.0) and painted
+
+## The map of the capital you fly to, or have just left: its real houses stand
+## on it in the flight. Laid out here, once; the surface scene takes it over.
+func _city_map(s: Dictionary) -> Dictionary:
+	if str(s.get("kind", "")) != "city":
+		return {}
+	var sc = g.sites.scene()
+	if sc != null and str(sc.site.get("key", "")) == str(s.key) and not sc.map.is_empty():
+		return sc.map
+	if Gen.early_map(s).is_empty() and (g.planet_view.places.city == null or str(g.planet_view.places.city.site.key) != str(s.key)):
+		Gen.early(Gen.wild_plans().as_left(s.duplicate(), g.get("story")))
+	var m: Dictionary = Gen.early_map(s)
+	return m if not m.is_empty() else g.planet_view.places.city.map
 
 func _globe(s: Dictionary):
 	var m := moon(str(s.get("body", "")))
@@ -577,7 +591,7 @@ func _globe(s: Dictionary):
 func show_flight(fly, s: Dictionary, pad: int):
 	var bk := str(s.body)
 	var hd = _globe(s)
-	var plan = g.planet_view.places.want(s, 60000000, true)
+	var plan = g.planet_view.places.want(s, 60000000, true, _city_map(s))
 	var way: Array = GroundPlaces.stand(hd.material, beacons.on_disc(bk).get(str(s.key), Vector2.ZERO), g.planet_view.look_tilt(0.0))
 	var wide: float = GroundPlaces.width(s, g.planet_view.radius) * g.planet_view.FACE_K
 	fly.town = GroundPlaces.glow(s)

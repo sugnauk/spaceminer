@@ -617,6 +617,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - landing
 - descent (the flight down to a planet and back up, behind your ship)
 - fly_tiles (the small blocks a place is made of close to: roofs, windows, pads, parked ships)
+- fly_city (a capital as it really stands, for the flight down: its own houses, trees, signs and lamps, small; models in `assets/fly` from `art/voxel/pipeline/fly_kit.py`: run that after changing a city model)
 - planet_fly (the world as that camera sees it: ground, clouds and the place in blocks)
 - pad_fly
 - surface + surface_gen + terrain

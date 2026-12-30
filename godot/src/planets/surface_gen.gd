@@ -115,7 +115,11 @@ static var _early := {}
 
 static func early(site: Dictionary):
 	var m := generate(site)
-	_early = {"of": hash(site), "map": m, "w": W, "h": H, "lv": LEVEL_H}
+	_early = {"of": hash(site), "key": str(site.get("key", "")), "map": m, "w": W, "h": H, "lv": LEVEL_H}
+
+## The map laid out ahead for a site, {} if there is none.
+static func early_map(site: Dictionary) -> Dictionary:
+	return _early.map if str(_early.get("key", "")) == str(site.get("key", "-")) else {}
 
 ## The whole site as data:
 ## {w, h, lv, ramp, surf, block (PackedByteArray W*H), biome, pads [{c, size, n, big}],

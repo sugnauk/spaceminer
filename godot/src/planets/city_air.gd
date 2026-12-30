@@ -12,6 +12,8 @@ const LIQ := {0: Color("#0f3a5c"), 1: Color("#12415f"), 2: Color("#3a4428"), 4: 
 const ROOF := {"neon": Color("#262a3d"), "rust": Color("#3a2a26"), "hive": Color("#3a1c28"), "ice": Color("#55677a"), "glass": Color("#33304f"), "sand": Color("#5d4a34")}
 const LIT := {"neon": [Color("#58e0ff"), Color("#ff6ad0"), Color("#ffb45a")], "hive": [Color("#ffb25a"), Color("#b99cff"), Color("#ff7a2a")], "rust": [Color("#ff8a3a"), Color("#ffc46a"), Color("#ff5a3a")], "ice": [Color("#bff0ff"), Color("#ffd9a0"), Color("#7cc8ff")],
 	"glass": [Color("#c79bff"), Color("#7ce8ff"), Color("#ff9be8")], "sand": [Color("#ffc46a"), Color("#ffe2a8"), Color("#5ad8e0")]}
+## The street lamps' colours, on foot (surface.gd) and from the air (fly_city.gd).
+const POOLS := [Color(0.55, 0.9, 1.0), Color(1.0, 0.7, 0.42), Color(1.0, 0.4, 0.85), Color(1.0, 0.7, 0.42)]
 const GLOW := {"port": Color("#8a8f9c"), "market": Color("#ff5ab4"), "show": Color("#4cc4f0"), "food": Color("#ffb45a")}
 
 static func _own(form: Dictionary) -> Dictionary:
