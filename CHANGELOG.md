@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.423.1 (2026-12-30)
+
+- A ride to a further stop now takes clearly longer, on station tubes, station trams and city trains alike.
+
 ## v0.423.0 (2026-12-30)
 
 - Landing on a planet is one flight now: the camera drops in behind your ship, you come through the fire and the clouds with the city ahead, bend in over the houses, and it swings overhead as you reach your pad. Leaving is the same way back up.
