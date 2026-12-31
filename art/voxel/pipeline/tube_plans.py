@@ -21,8 +21,8 @@ Writes godot/src/stations/tube_plans.gd (tube_deck.gd reads it), for each statio
     blocks what fills the ground by the line: [x, y, w, h, kind], kind 1 to 5 a
            house that many storeys high, below 0 a neon block (TOWERS); the ground
            its height hides is included
-    yards, street, road, walks: only where the layout says "grown" ("streets" or "courts", GROWTH)
-    quarters what the ground round each stop is: "wharf" or "bazaar"; between them "court" (tube_courts.gd)
+    yards, street, road, walks: only where the layout says "grown" (which of GROWTH)
+    quarters what the ground round each stop is: one of QUARTERS; between them BETWEEN (tube_courts.gd, tube_hold.gd, tube_burrows.gd)
     yards  small places people use between the houses: [kind, x, y, w, h] (tube_yards.gd, tube_courts.gd)
     street what stands along the way: [x, y, 0 a lamp, 1 a tub, 2 a tree, 3 a planter or 4 a bench]
     road   its paving, two tiles deep: [x, y, tiles long]
@@ -78,13 +78,32 @@ GROWTH = {
                "infill": [(3, 5, 7), (3, 4, 7), (-2, 5, 6), (-2, 5, 6), (2, 6, 6), (2, 4, 6), (2, 4, 5), (2, 3, 5), (1, 4, 4), (1, 3, 4)],
                # small ones for the corners left over: how wide, how deep
                "corners": {"stall": (6, 5), "cart": (5, 3), "stack": (6, 3), "grove": (6, 3)}},
+    # the barracks, smithies and mess yards of a clan station
+    "hold": {"pitch": 9, "yard": 7, "every": 1, "chance": 0.8, "neon": (), "green": 0.95, "clear": 3,
+             "homes": [(1, 4, 3, 6, 1), (2, 5, 3, 6, 3), (2, 6, 4, 7, 3), (3, 7, 3, 7, 4), (-2, 6, 5, 5, 11), (-1, 9, 5, 5, 3)],
+             "yards": {"feast": 9, "smithy": 9, "shells": 8, "scrap": 9, "colours": 8, "beds": 9, "pines": 9, "spring": 9},
+             "infill": [(3, 5, 7), (3, 4, 7), (-2, 5, 6), (2, 6, 6), (2, 4, 6), (2, 4, 5), (2, 3, 5), (1, 4, 4), (1, 3, 4)],
+             "corners": {"trader": (6, 4), "roast": (5, 3), "coal": (6, 3), "grove": (6, 3)}},
+    # the burrows of a hive: cells in heaps, and what its broods tend between them
+    "burrows": {"pitch": 9, "yard": 7, "every": 1, "chance": 0.8, "neon": (), "green": 0.95, "clear": 3,
+                "homes": [(1, 4, 3, 5, 2), (2, 5, 3, 6, 3), (2, 6, 4, 6, 2), (3, 7, 3, 5, 2), (-2, 6, 5, 5, 12), (-1, 9, 5, 5, 4)],
+                "yards": {"brood": 9, "swap": 9, "sap": 8, "husks": 8, "caps": 9, "fronds": 8, "seep": 9},
+                "infill": [(3, 4, 7), (-2, 5, 6), (2, 5, 6), (2, 4, 6), (2, 3, 5), (1, 4, 4), (1, 3, 4)],
+                "corners": {"feeder": (5, 3), "eggs": (6, 3), "sprout": (6, 3)}},
 }
+BETWEEN = {"courts": "court", "hold": "barracks", "burrows": "burrow"}      # what the ground far from any stop is
 # Which places each part of a station has, and how much of what is built there they may take, gardens and trade
 # (the rest is homes; the corners get what the rows leave of it): Angus's 60 % homes, 20 % market, 20 % garden
-GARDENS = ("pool", "orchard", "vines", "grove")
+GARDENS = ("pool", "orchard", "vines", "grove", "beds", "pines", "spring", "caps", "fronds", "seep", "sprout")
 QUARTERS = {"wharf": (("scales", "bales", "crates", "stack", "stall") + GARDENS, 0.18, 0.21),
             "bazaar": (("spice", "silk", "rugs", "tea", "stall", "cart") + GARDENS, 0.18, 0.22),
-            "court": (("dyers", "tea", "rugs", "cart") + GARDENS, 0.22, 0.18)}
+            "court": (("dyers", "tea", "rugs", "cart") + GARDENS, 0.22, 0.18),
+            "yards": (("smithy", "scrap", "coal", "trader") + GARDENS, 0.17, 0.20),
+            "mess": (("feast", "shells", "trader", "roast") + GARDENS, 0.17, 0.20),
+            "barracks": (("feast", "smithy", "colours", "trader", "roast", "coal") + GARDENS, 0.20, 0.18),
+            "nursery": (("brood", "sap", "eggs", "feeder") + GARDENS, 0.18, 0.20),
+            "trade": (("swap", "husks", "feeder") + GARDENS, 0.18, 0.20),
+            "burrow": (("brood", "husks", "sap", "eggs") + GARDENS, 0.22, 0.18)}
 APART = (13, 13)              # tiles from one garden to the next, or one market
 ROWS = 1.1                    # of that share, what the rows along the streets may take: a little over, as not every place fits
 
@@ -183,6 +202,42 @@ LAYOUTS = {
         "court": (2, 46, 25), "square": (1, 3, 14, 24, 14),
         "lifts": [(12, 13), (25, 13), (38, 13), (51, 13), (64, 13)],
     },
+    # the fortress capital: a dead warship, from its bow to the yard welded on its flank
+    "clan_hold": {"body": "clans", "seed": 23, "look": "rust", "grown": "hold", "neon": (0.0, 0.0), "quarters": ["yards", "mess", "mess", "mess", "yards"], "kinds": ["hangar", "exchange", "shops", "food", "sales"],
+        "big": ["armour", "guns", "pharmacy", "helmets", "law", "grill", "modules"],
+        "names": [["Muster Deck", "The Muster Deck", "Your ship · every dock"], ["War Table", "The War Table", "Contracts · ore and cargo"], ["Iron Row", "Iron Row", "Armour · guns · supplies"], ["Long Table", "The Long Table", "Food and drink"], ["Prize Yard", "The Prize Yard", "Ships · fitters · paint"]],
+        "stops": [(318, 258, 180, -1, 60, 58), (97, 232, -90, -1, 28, 26), (315, 118, -90, -1, 54, 42), (380, 57, 0, -1, 30, 46), (408, 152, 90, -1, 34, 32)],
+        "via": [[(222, 246), (170, 262), (122, 272)], [(122, 190), (180, 190), (240, 190), (296, 186)], [], [(440, 72), (424, 100)], [(424, 208), (446, 232), (420, 262)]],
+        "areas": [(264, 261, 108, 40), (34, 206, 60, 52), (256, 64, 56, 108), (346, 12, 82, 42), (411, 120, 72, 62)],
+        "open": [],
+        "sights": [[0, "drydock", 236, 265, 20, 36], [0, "breakers", 130, 216, 34, 26], [0, "dish", 160, 274, 26, 24],
+        [1, "banners", 124, 172, 108, 9], [1, "breakers", 196, 200, 32, 26],
+        [2, "slip", 266, 14, 38, 24], [3, "slip", 444, 60, 34, 34], [4, "reactor", 452, 234, 32, 28], [4, "tower", 382, 214, 22, 26]],
+        "shops": {1: {"contracts": (3, 3, "n"), "hidden": (14, 3, "n"), "haulers": (25, 3, "n"), "law": (37, 3, "n")},
+        2: {"threads": (3, 3, "n"), "barber": (14, 3, "n"), "helmets": (3, 40, "s"), "pharmacy": (15, 40, "s"), "food2": (27, 40, "s"), "rations": (37, 40, "s"), "bots": (4, 82, "s")},
+        3: {"cafe": (4, 3, "n"), "noodles": (17, 3, "n"), "grill": (30, 3, "n"), "bar": (44, 3, "n")},
+        4: {"outfit": (6, 3, "n"), "outfit2": (17, 3, "n"), "paint": (28, 3, "n"), "systems": (43, 3, "n"), "gear": (53, 3, "n"), "ordnance": (63, 3, "n"), "fleet": (20, 54, "s"), "modules": (38, 54, "s"), "yard": (58, 54, "s")}},
+        "stores": {2: {"armour": (3, 13, 32, 19), "guns": (3, 56, 28, 17)}},
+        "raised": {0: [(3, 9, 102, 9), (3, 20, 34, 18), (39, 20, 30, 18), (71, 20, 34, 18)], 1: [(1, 1, 48, 10), (1, 13, 33, 30), (36, 13, 13, 30), (1, 45, 48, 6)], 2: [(1, 1, 48, 34), (1, 39, 48, 37), (1, 81, 48, 25)], 3: [(1, 1, 80, 10), (1, 12, 56, 24), (59, 12, 22, 24)], 4: [(6, 1, 65, 11), (8, 15, 63, 33), (16, 51, 55, 10)]},
+        "spots": {0: [("lounge", 4, 22, 32, 14), ("service", 72, 22, 32, 14)], 1: [("trade", 3, 14, 29, 27), ("yard", 37, 14, 11, 28), ("market", 2, 45, 46, 6)], 2: [("lounge", 24, 2, 24, 9), ("green", 3, 90, 44, 14)], 3: [("market", 3, 13, 52, 22)], 4: [("showfloor", 10, 16, 60, 31), ("gate", 36, 1, 7, 4)]},
+        "plots": {}, "court": (3, 70, 24), "square": (0, 42, 22, 24, 14), "lifts": [(14, 13), (34, 13), (54, 13), (74, 13), (94, 13)]},
+    # the heart of the Swarm: its body and both its claws, with open space between the claws
+    "vharr_hive": {"body": "swarm", "seed": 31, "look": "hive", "grown": "burrows", "neon": (0.0, 0.0), "quarters": ["trade", "nursery", "trade", "trade", "nursery"], "kinds": ["hangar", "food", "shops", "exchange", "sales"],
+        "big": ["armour", "guns", "pharmacy", "law", "bar", "modules"],
+        "names": [["Landing Maw", "The Landing Maw", "Your ship · every dock"], ["Feeding Pools", "The Feeding Pools", "Food and drink"], ["Shell Terraces", "The Shell Terraces", "Armour · guns · supplies"], ["Speaking Hollow", "The Speaking Hollow", "Contracts · ore and cargo"], ["Growing Sheds", "The Growing Sheds", "Ships · fitters"]],
+        "stops": [(318, 325, 180, -1, 44, 46), (154, 366, 180, -1, 28, 28), (140, 62, 0, -1, 52, 54), (300, 113, 0, -1, 34, 34), (387, 206, 90, -1, 32, 34)],
+        "via": [[(228, 340)], [(96, 330), (80, 282), (44, 224), (20, 164), (36, 96)], [(214, 88), (240, 108)], [(362, 126), (384, 150)], [(388, 276), (382, 312)]],
+        "areas": [(278, 328, 82, 40), (124, 369, 58, 31), (98, 22, 84, 37), (268, 66, 64, 44), (390, 176, 72, 62)],
+        "open": [],
+        "sights": [[0, "hatchery", 236, 300, 26, 24], [0, "vats", 290, 290, 28, 20], [2, "cradle", 214, 118, 22, 32], [2, "hatchery", 246, 126, 26, 24], [3, "vats", 352, 84, 26, 20], [3, "cradle", 340, 150, 24, 34], [4, "hatchery", 402, 262, 28, 26], [4, "vats", 344, 262, 28, 22]],
+        "shops": {1: {"cafe": (3, 7, "n"), "noodles": (15, 7, "n"), "grill": (27, 7, "n"), "bar": (41, 7, "n")},
+        2: {"armour": (5, 3, "n"), "guns": (24, 3, "n"), "helmets": (3, 23, "s"), "pharmacy": (20, 23, "s"), "food2": (39, 23, "s"), "rations": (56, 23, "s"), "bots": (72, 23, "s")},
+        3: {"contracts": (4, 3, "n"), "hidden": (18, 3, "n"), "haulers": (33, 3, "n"), "law": (48, 3, "n")},
+        4: {"outfit": (6, 3, "n"), "outfit2": (18, 3, "n"), "systems": (36, 3, "n"), "gear": (48, 3, "n"), "ordnance": (60, 3, "n"), "fleet": (20, 54, "s"), "modules": (38, 54, "s"), "yard": (58, 54, "s")}},
+        "stores": {},
+        "raised": {0: [(3, 9, 76, 9), (3, 20, 50, 17), (55, 20, 24, 17)], 1: [(1, 6, 56, 9), (1, 17, 56, 13)], 2: [(1, 1, 82, 9), (1, 12, 82, 8), (1, 22, 82, 8)], 3: [(1, 1, 62, 9), (1, 11, 33, 27), (38, 11, 25, 27)], 4: [(4, 1, 67, 10), (8, 14, 63, 34), (16, 51, 55, 10)]},
+        "spots": {0: [("lounge", 4, 22, 24, 13), ("service", 30, 22, 22, 13), ("market", 56, 21, 22, 15)], 1: [("market", 2, 17, 54, 12)], 2: [("green", 44, 2, 38, 8), ("promenade", 2, 12, 80, 7)], 3: [("trade", 3, 11, 29, 27)], 4: [("showfloor", 10, 16, 60, 31)]},
+        "plots": {}, "court": (3, 50, 24), "lifts": [(11, 13), (26, 13), (41, 13), (56, 13), (71, 13)]},
 }
 KINDS = ["hangar", "exchange", "shops", "food", "sales"]
 
@@ -265,7 +320,7 @@ def grown(lay, rng, used, g, area):
         for (ax, ay, aw, ah), k in zip(lay["areas"], lay["quarters"]):
             if ax - MARKET <= x < ax + aw + MARKET and ay - MARKET <= y < ay + ah + MARKET:
                 return k
-        return "court"
+        return BETWEEN[lay["grown"]]
     built = {k: {"home": 1.0, "garden": 0.0, "trade": 0.0} for k in QUARTERS}
 
     def room_for(k, x, y, part=1.0):
@@ -479,7 +534,7 @@ def plan(name):
     side = [s[3] for s in lay["stops"]]
     extra = {"body": lay["body"], "kinds": lay.get("kinds", KINDS), "names": lay.get("names", []), "look": lay.get("look", "neon"), "seed": lay.get("seed", 7)}
     if "quarters" in lay:
-        extra["quarters"] = lay["quarters"]
+        extra.update(quarters=lay["quarters"], grown=lay["grown"])
     if "court" in lay:
         i, x, y = lay["court"]
         ax, ay = lay["areas"][i][:2]

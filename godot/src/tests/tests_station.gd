@@ -26,7 +26,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_slants, test_trams, test_picker, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_dressed_shops, test_browse_zoom, test_tube, test_tube_more, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
+	return [test_plans, test_decks, test_slants, test_trams, test_picker, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_dressed_shops, test_browse_zoom, test_tube, test_tube_more, test_tube_hold, test_tube_hive, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -456,6 +456,31 @@ func test_tube_more():
 	ok(Tube.plan_of(g, g.S.current) == ("kepler" if g.exchange.shape(g.S.current) == body else ""), "the line is there while its hull is")
 	_off()
 
+## Clan Hold: the dead warship, with its Banner Wall by the line.
+func test_tube_hold():
+	var room = _tube({}, "clan_hold")
+	_tube_areas(room, "Clan Hold", 5)
+	ok(room.has_hall() and room.stores != null, "Clan Hold sells every hull, and has the two big stores")
+	ok(room.props[0].filter(func(pr): return str(pr[0]) == "vx_md_rust_banner").size() > 25 and room.plan.sights.any(func(s): return s[0] == "banners"), "the Banner Wall hangs by the line")
+	_common(room, "Clan Hold")
+	_yards(room, 3)
+	_off()
+
+## Vharr Hive: only Vharr live by its line, and it runs through open space.
+func test_tube_hive():
+	var room = _tube({}, "vharr_hive")
+	_tube_areas(room, "Vharr Hive", 5)
+	ok(room.day == null and not room.plan.has("squares"), "the Swarm keeps no hours and holds no festival")
+	ok(not room.wonders.list.is_empty(), "the Comb stands")
+	ok(room.yards.folk.all(func(n): return room.vox.has_sprite("vx_vh_" + str(n.who.job)) and room.vox.has_sprite("vx_vh_%s_w3" % n.who.job)), "its streets are the broods' own")
+	var out := 0
+	for q in room.plan.line:
+		out += 1 if [Vector2i(-5, 0), Vector2i(5, 0), Vector2i(0, -5), Vector2i(0, 5)].all(func(d): return room.ch(int(q[0]) + d.x, int(q[1]) + d.y) in [" ", "r"]) else 0
+	ok(out > 20, "the line crosses open space between the claws (%d)" % out)
+	_rides(room, "Vharr Hive")
+	_yards(room, 3)
+	_off()
+
 ## The neighbourhood by a line (Kepler, Free Port): small places between the houses, people in
 ## them, other streets by the stops than between, on ground nothing else has.
 func _yards(room, ways: int):
@@ -489,6 +514,9 @@ func _common(room, what: String):
 	ok(not room.wonders.list.is_empty(), "%s: its landmark stands" % what)
 	ok(room.court.cards_at != Vector2.INF and room.corners.groups.size() >= 2, "%s: people play Broadside (%d tables)" % [what, room.corners.groups.size()])
 	ok(not room.games.list.is_empty(), "%s: the old machines are there" % what)
+	_rides(room, what)
+
+func _rides(room, what: String):
 	var bad: Array = []
 	for a in range(room.stops.size()):
 		for b in range(room.stops.size()):
@@ -526,7 +554,7 @@ func _tube_areas(room, what: String, many: int):
 					lost.append("a lift")
 		if room.plan.kinds[i] == "exchange" and not _near(seen, room.rooms.desk, 50.0):
 			lost.append("the ore market")
-		if room.plan.kinds[i] == "sales" and not _near(seen, room.gate_point(), 12.0):
+		if room.plan.kinds[i] == "sales" and room.has_hall() and not _near(seen, room.gate_point(), 12.0):
 			lost.append("the Sales Hall")
 	ok(lost.is_empty(), "every shop, shelf, lift and counter can be walked to from its stop %s" % str(lost))
 	ok(out.is_empty(), "and the only way from one area to the next is the tube %s" % str(out))
