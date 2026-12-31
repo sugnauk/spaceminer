@@ -223,7 +223,7 @@ func _find_key(e: InputEvent):
 ## Letters are keys on the screen: a phone's browser gives the game no
 ## keyboard, and a pad has none.
 func lettered() -> bool:
-	return g.touch or g.controls.device == "pad"
+	return ui.lettered()
 
 func _letters() -> PanelContainer:
 	var p := PanelContainer.new()

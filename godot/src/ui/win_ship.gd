@@ -518,6 +518,8 @@ func build_fleet_tab():
 			ui.option(sectors, int(f.sector) + 1, func(i): f.sector = i - 1),
 			ui.option(g.fleet.BEHAVIORS, g.fleet.BEHAVIORS.find(str(f.behavior)), func(i): f.behavior = g.fleet.BEHAVIORS[i]),
 			ui.option(res_names, maxi(0, res_ids.find(int(f.pref))), func(i): f.pref = res_ids[i])]))
+		if ui.lettered():
+			ui.body.add_child(ui.keypad(name))
 	ui.body.add_child(ui.btn("+ New fleet", func(): g.S.fleets.append({"name": "Fleet " + str(g.S.fleets.size() + 1), "sector": -1, "behavior": "balanced", "pref": -1}), g.S.fleets.size() >= 8, "", 8))
 	ui.body.add_child(ui.header("Build vehicles"))
 	if ui.remote_shop():

@@ -153,6 +153,8 @@ class PetPanel extends CharPanels.Base:
 		if g.touch:
 			other.custom_minimum_size.y = 44
 		row([ed, other])
+		if g.ui.lettered():
+			box.add_child(g.ui.keypad(ed))
 
 	func call_it(t: String):
 		var nm := HomePets.clean(t)

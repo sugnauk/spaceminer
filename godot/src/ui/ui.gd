@@ -393,6 +393,62 @@ func bar(w: float, h: float, col: Color) -> Bar:
 	b.col = col
 	return b
 
+## Letters are keys on the screen: a phone's browser gives the game no
+## keyboard, and a pad has none.
+func lettered() -> bool:
+	return g.touch or g.controls.device == "pad"
+
+## The Wristlink search's own on-screen letters (finder.KEYS), beside any
+## other text box that needs them: map notes, pet and fleet names. Hidden
+## unless lettered(); typing goes through the box's own caret so its
+## max_length and selection still apply.
+func keypad(ed: LineEdit) -> Control:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Kit.rail_line())
+	p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	p.visible = lettered()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 5)
+	p.add_child(v)
+	var key := func(text: String, w: float, cb: Callable) -> Button:
+		var b := Button.new()
+		b.text = text
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(w, Kit.TOUCH_MIN)
+		b.add_theme_font_override("font", ui_bold)
+		b.add_theme_font_size_override("font_size", fs(8))
+		b.set_meta("fs", 8)
+		b.pressed.connect(func():
+			g.audio.play("tick", Vector2.ZERO)
+			cb.call())
+		return b
+	var insert := func(s: String):
+		ed.insert_text_at_caret(s)
+		if ed.max_length > 0 and ed.text.length() > ed.max_length:
+			var c := ed.caret_column
+			ed.text = ed.text.left(ed.max_length)
+			ed.caret_column = mini(c, ed.max_length)
+	for row in finder.KEYS:
+		var h := HBoxContainer.new()
+		h.alignment = BoxContainer.ALIGNMENT_CENTER
+		h.add_theme_constant_override("separation", 4)
+		v.add_child(h)
+		for ch: String in row:
+			h.add_child(key.call(ch.to_upper(), 36.0, func(): insert.call(ch)))
+	var low := HBoxContainer.new()
+	low.add_theme_constant_override("separation", 5)
+	v.add_child(low)
+	low.add_child(key.call("Clear", 80.0, func(): ed.text = ""; ed.caret_column = 0))
+	var space: Button = key.call("Space", 120.0, func(): insert.call(" "))
+	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	low.add_child(space)
+	low.add_child(key.call("Delete", 80.0, func():
+		var c := ed.caret_column
+		if c > 0:
+			ed.text = ed.text.substr(0, c - 1) + ed.text.substr(c)
+			ed.caret_column = c - 1))
+	return p
+
 ## A smooth voxel thumbnail (g.vworld.thumb) as a control of a fixed size.
 func vicon(t: Texture2D, min_size: Vector2) -> TextureRect:
 	var r := TextureRect.new()

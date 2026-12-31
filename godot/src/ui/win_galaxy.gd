@@ -57,6 +57,8 @@ func build_galaxy():
 	bar.add_child(ui.option(names, 0, func(i):
 		if i > 0:
 			ui.galaxy_ctrl.go_to(int(known[i - 1]))))
+	if ui.lettered():
+		ui.body.add_child(ui.keypad(find))
 	var h := HBoxContainer.new()
 	ui.body.add_child(h)
 	# size from the window itself: the scroll area may not be laid out yet
@@ -717,6 +719,8 @@ func _notes_side(side: VBoxContainer, si: int):
 			ed.release_focus())
 		ed.focus_exited.connect(keep)
 		side.add_child(ed)
+		if ui.lettered():
+			side.add_child(ui.keypad(ed))
 		if not m.is_empty():
 			side.add_child(ui.btn("Remove mark", func():
 				mn.unmark(si)
