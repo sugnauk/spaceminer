@@ -2,7 +2,7 @@
 in half-size blocks (stations/tube_sights.gd lays them out), a few pieces each
 station has and no other: Highbank's strongrooms, Aurora's falls of light,
 Glacier's ice works, the Cut at Ember, the clans' smelter, burning field and
-hull printers.
+hull printers, the Vharr's resin, glass and scanning horns.
 
     python3 art/voxel/pipeline/station_sights.py [names...] [--look sheet.png]
 
@@ -33,6 +33,9 @@ z = up; the camera sees top and SOUTH faces), palette rows under 192 only.
 | vx_ss_vent, _v2, _v3 | a chimney of the burning field, a lower one, a hull's ribs in it |
 | vx_ss_printer, vx_ss_printhead | Foundry's gantry that lays a hull down in layers, and its head |
 | vx_ss_hearth, vx_ss_frame, _v2 | for the clans' streets: a fire to sit round, hull ribs on trestles |
+| vx_ss_resin, vx_ss_resinbrick | Keth's sacs of resin, and what it is pressed into |
+| vx_ss_glass, _v2, _v3 | Silith's glass as it grows, tall to small |
+| vx_ss_scanner | the horns at Vharr Gate, an eye between them |
 """
 import math
 import os
@@ -718,6 +721,117 @@ def frame(v=0):
     return m
 
 
+# ============================================================ the Vharr
+
+
+SHELL, SHELL2, MEAT = "umbra_violet", "oru_plum3", "red_dark"
+
+
+def _hide(m, mask, seed=1, a="oru_plum3", b="oru_plum2", c="umbra_violet"):
+    """Shell in plates: two tones that wander, a dark join between."""
+    m.fill(mask, a)
+    n = finer.noise3(m.g.shape, 10, seed)
+    k = finer.noise3(m.g.shape, 6, seed + 3)
+    m.g[mask & (n > 0.56)] = M[b]
+    m.g[mask & (np.abs(k - 0.5) < 0.018)] = M[c]
+
+
+def resin():
+    """A sac of amber held up by three ribs; it drips where they tap it."""
+    m = model(86, 76, 92)
+    X, Y, Z = m._grid()
+    m.fill((np.hypot(X, Y * 1.1) < 34 + 3 * np.sin(np.arctan2(Y, X) * 7)) & (Z < 6 - np.hypot(X, Y) * 0.06), "oru_plum")
+    n = finer.noise3(m.g.shape, 11, 5) - 0.5
+    sac = (np.hypot(X, Y - 2) / 24) ** 2 + ((Z - 46) / 30) ** 2 + n * 0.5 < 1
+    m.fill(sac, "ochre")
+    m.g[sac & (n > 0.02)] = M["lamp_amber"]
+    m.g[sac & (n > 0.13)] = M["heat_gold"]
+    m.g[sac & (np.abs(n + 0.05) < 0.014)] = M["rusty"]
+    for k in range(5):                                        # what is caught in it
+        m.ellipsoid(((k * 13) % 30 - 15, -20 + abs(k - 2) * 2, 30 + (k * 11) % 34), (2.4, 2, 3.2), "red_dark")
+    for a in (0.5, 1.6, 2.65, 3.8, 5.6):
+        pts = [(33 * math.cos(a), 28 * math.sin(a), 0), (37 * math.cos(a), 31 * math.sin(a), 28), (30 * math.cos(a), 26 * math.sin(a), 58), (10 * math.cos(a), 8 * math.sin(a), 80)]
+        for i, (p, q) in enumerate(zip(pts, pts[1:])):
+            m.bar(p, q, 4.2 - i, "oru_plum3", 3.2 - i)
+        for i in range(4):
+            t = i / 3
+            m.dot(pts[1][0] * (1 - t) + pts[2][0] * t, pts[1][1] * (1 - t) + pts[2][1] * t - 3, 28 + 30 * t, "red_glow_dim", 0.9)
+    m.ellipsoid((0, 2, 80), (13, 12, 9), "oru_plum3")
+    m.ellipsoid((0, 2, 86), (6, 6, 6), "umbra_violet")
+    m.bar((0, -20, 24), (0, -30, 14), 3, "oru_plum3", 2)      # the tap, and its bowl
+    m.bar((0, -30, 14), (0, -30, 7), 1.0, "lamp_amber")
+    drum(m, 0, -30, 0, 7, 7, "umbra_violet")
+    drum(m, 0, -30, 5, 6.5, 5.6, "lamp_amber")
+    return m
+
+
+def resinbrick():
+    m = model(52, 34, 22)
+    for i, (x, y, z) in enumerate(((-15, -6, 0), (2, -7, 0), (17, -4, 0), (-8, 6, 0), (10, 7, 0), (-7, -3, 9), (9, -1, 9))):
+        m.block(x - 7, y - 6, z, x + 7, y + 6, z + 8, ("ochre", "ochre2", "rust")[i % 3], r=2)
+        m.box(x - 4.5, y - 3.5, z + 7.6, x + 4.5, y + 3.5, z + 8.4, "heat_gold")
+        m.box(x - 4, y - 6.4, z + 2, x + 4, y - 5.6, z + 6, "lamp_amber" if i % 2 else "heat_gold")
+    return m
+
+
+def glass(v=0):
+    """Glass the hive has grown: a stand of blades, each its own colour, lit from the root."""
+    m = model(72, 60, (92, 62, 40)[v])
+    X, Y, Z = m._grid()
+    rng = np.random.default_rng(30 + v)
+    sets = [("neon_violet", "oru_lilac", "oru_glow"), ("neon_pink2", "oru_orchid", "oru_pale"), ("neon_cyan2", "teal", "helix_glow")]
+    m.fill((np.hypot(X, Y * 1.25) < 27 + 3 * np.sin(np.arctan2(Y, X) * 5 + v)) & (Z < 4 - np.hypot(X, Y) * 0.05), "oru_plum")
+    many = (9, 11, 13)[v]
+    for i in range(many):
+        a = i * 2.4 + v
+        d = 3 + 20 * (i / many)
+        x, y = d * math.cos(a), d * 0.8 * math.sin(a)
+        h = (86, 56, 34)[v] * (1 - 0.6 * i / many) * (0.8 + rng.random() * 0.25)
+        lean = np.array((math.cos(a) * 0.22, math.sin(a) * 0.16))
+        w = 5.4 - 2.4 * i / many
+        c = sets[(i + v) % 3]
+        t = Z / h
+        px, py = X - x - lean[0] * Z, Y - y - lean[1] * Z
+        r = w * (1 - np.clip((t - 0.62) / 0.38, 0, 1)) * (0.72 + 0.28 * np.clip(t * 4, 0, 1))
+        on = (np.abs(px) * 0.87 + np.abs(py) * 0.5 < r) & (np.abs(py) < r) & (Z < h) & (Z > 1)
+        m.fill(on, c[1])
+        m.g[on & (px + py * 0.4 < -r * 0.35)] = M[c[0]] if c[0] != "neon_cyan2" else M["teal2"]
+        m.g[on & (np.abs(px - r * 0.3) < 0.5)] = M[c[2]]
+        m.g[on & (Z < 5)] = M[c[2]]
+    return m
+
+
+def scanner():
+    """The Gate's eye: two horns lean together over whoever goes through, one lens between."""
+    m = model(132, 40, 116)
+    X, Y, Z = m._grid()
+    on = np.zeros(m.g.shape, bool)
+    for s in (-1, 1):
+        pts = [(s * 50, 0, 0, 13), (s * 58, 0, 26, 11), (s * 56, 0, 54, 9), (s * 42, 0, 82, 7), (s * 18, 0, 100, 5), (s * 4, 0, 104, 3)]
+        for p, q in zip(pts, pts[1:]):
+            a, b = np.array(p[:3], float), np.array(q[:3], float)
+            v = b - a
+            t = np.clip(((X - a[0]) * v[0] + (Y - a[1]) * v[1] + (Z - a[2]) * v[2]) / (v @ v), 0, 1)
+            d = np.sqrt((X - a[0] - t * v[0]) ** 2 + ((Y - a[1] - t * v[1]) * 1.1) ** 2 + (Z - a[2] - t * v[2]) ** 2)
+            on |= d < p[3] + (q[3] - p[3]) * t
+    _hide(m, on, 6)
+    for s in (-1, 1):
+        for k in range(7):                                     # barbs outside, lights inside
+            t = k / 6
+            z = 12 + 66 * t
+            x = s * (50 + 9 * math.sin(t * 2.6) - 14 * max(0, t - 0.6))
+            m.bar((x + s * 6, 0, z), (x + s * 17, 0, z + 9), 2.6 - t, "umbra_violet", 0.4)
+            m.ellipsoid((x - s * 8, -5, z + 2), (2.2, 2.6, 2.6), "red_glow" if k % 2 else "lamp_amber")
+        m.ellipsoid((s * 50, 0, 2), (18, 17, 7), "oru_plum")
+    m.ellipsoid((0, 0, 92), (16, 11, 12), "umbra_violet")
+    m.ellipsoid((0, -4, 91), (11.5, 9.5, 9), "red_dark")
+    m.ellipsoid((0, -8, 90.5), (8, 7.5, 6.5), "red_glow")
+    m.ellipsoid((0, -13, 90), (2, 3.2, 4.6), "umbra_black2")
+    for x in (-10, -5, 5, 10):                                 # feelers
+        m.bar((x, -2, 82), (x * 1.5, -3, 68 + abs(x)), 0.9, "oru_plum3", 0.4)
+    return m
+
+
 # ============================================================ in the streets
 
 
@@ -803,6 +917,7 @@ MODELS = {
     **{"vx_ss_slag%s_%d" % ("_c" if c else "", k): (lambda k=k, c=c: slag(k % SLAG, k // SLAG, c)) for k in range(SLAG * SLAG) for c in (False, True)},
     **{"vx_ss_vent" + ("_v%d" % (v + 1) if v else ""): (lambda v=v: flamevent(v)) for v in range(3)},
     "vx_ss_printer": printer, "vx_ss_printhead": printhead,
+    "vx_ss_resin": resin, "vx_ss_resinbrick": resinbrick, "vx_ss_glass": glass, "vx_ss_glass_v2": lambda: glass(1), "vx_ss_glass_v3": lambda: glass(2), "vx_ss_scanner": scanner,
 }
 
 

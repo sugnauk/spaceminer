@@ -2,7 +2,8 @@ extends "res://src/stations/tube_sights.gd"
 ## What you pass on the tube of the medium stations, each station's own trade
 ## set out beside the line: Highbank's strongrooms, Aurora's falls of light,
 ## Glacier's ice works, the Cut at Ember; the clans' smelters, their boilers, the
-## ground at Cinder that burns, and the hulls Foundry prints. Models: station_sights.py (vx_ss_*).
+## ground at Cinder that burns, and the hulls Foundry prints; the Vharr's
+## resin, their glass, and the horns at Vharr Gate. Models: station_sights.py (vx_ss_*).
 ## tube_sights.gd has the ones the great stations share.
 
 const NONE := Color(0, 0, 0, 1)
@@ -14,6 +15,7 @@ var slides: Array = []           # what goes to and fro along a line: [model, fr
 var wheels: Array = []           # a digger's wheel: [p, lift, phase, scale]
 var fires: Array = []            # what flickers: [p, height, how far, phase]
 var prints: Array = []           # a hull laid down in layers: [model, p, scale, phase]
+var horns: Array = []            # an eye that looks at what goes under it: [p, phase]
 var puffs: Array = []            # where steam or dust rises: [p, how high it starts]
 
 ## Something that stands there, its foot on a floor z below or above the deck.
@@ -409,6 +411,107 @@ func _printers(r: Rect2, n: int):
 			_warm(p + Vector2(0, 80), 170.0)
 	_walks("dockhand", Vector2(r.position.x + 40.0, r.end.y - 14.0), Vector2(r.end.x - 40.0, r.end.y - 14.0), n * 7)
 
+# -------------------------------------------------------------- the Vharr
+
+func _hive_floor(r: Rect2, kind: String, way: Callable):
+	for y in range(int(r.size.y / T)):
+		for x in range(int(r.size.x / T)):
+			var p := r.position + Vector2(x + 0.5, y + 0.5) * T
+			var c := Vector2i(floori(p.x / T), floori(p.y / T))
+			room.add_static(room.yards._skin("street" if way.call(x, y) else kind, c.x, c.y), p, room.HALL_SLOT, 0.0, 0.0, -9000.0 + p.y)
+
+## Sacs of resin between their ribs, no two rows in step, tapped into bowls;
+## what is pressed from it goes out along the lane between.
+func _resin(r: Rect2, n: int):
+	var ny := maxi(1, int(r.size.y / (8.6 * T)))
+	var deep := r.size.y / ny
+	var nx := maxi(2, int(r.size.x / (7.0 * T)))
+	_hive_floor(r, "deck", func(_x, y): return fmod((y + 0.5) * T, deep) > deep * 0.82)
+	for j in range(ny):
+		var y := r.position.y + (j + 0.5) * deep
+		for i in range(nx):
+			var h := Vary.cell_hash(i, j, 150 + n)
+			var p := Vector2(r.position.x + (i + 0.5 + (0.22 if j % 2 else -0.12)) * r.size.x / nx, y + (h % 7 - 3) * 4.0)
+			p.x = clampf(p.x, r.position.x + 70.0, r.end.x - 70.0)
+			if (i + j * 2 + n) % 4 == 3:                           # pressed and stacked
+				for q in [Vector2(-40, -36), Vector2(34, -24), Vector2(-28, 16)]:
+					_stand("vx_ss_resinbrick", p + q)
+				_who("worker", p + Vector2(20, 26), PI, "work", h)
+				_who("trader", p + Vector2(60, 12), PI, "watch", h + 1)
+				_warm(p, 100.0)
+				continue
+			_stand("vx_ss_resin", p)
+			room.marks.stirs.append([p, 130.0, Color(1.0, 0.62, 0.18, 0.4), i * 1.7 + j])
+			_warm(p + Vector2(0, 50), 110.0)
+			_who("tender" if h % 3 == 0 else "worker", p + Vector2([-30, 32][h % 2], 58), -PI * 0.5, "work", h)
+			if h % 2:
+				_stand(["vx_ss_resinbrick", "vx_hh_feeder", "vx_hh_pantry"][h / 2 % 3], p + Vector2(84, 30))
+		var way := r.position.y + (j + 0.9) * deep
+		for i in range(2):
+			_walks("worker", Vector2(r.position.x + 30.0 + i * 50.0, way), Vector2(r.end.x - 30.0, way), n * 23 + j * 4 + i * 2)
+		slides.append(["vx_hh_cart", Vector2(r.position.x + 40.0, way + 6.0), Vector2(r.end.x - 40.0, way + 6.0), 20.0, 0.0, j * 13 + n])
+
+## Glass as they grow it: tall stands in the middle, small ones round them, a
+## path that winds through and those who tend them by the light of it.
+func _glassbeds(r: Rect2, n: int):
+	var w := int(r.size.x / T)
+	var d := int(r.size.y / T)
+	var on := func(x: float, y: float) -> bool: return absf(y - d * 0.5 - sin(x * 0.36 + n) * d * 0.17) < 1.3 or absf(x - w * 0.5 - sin(y * 0.4 + n) * 2.0) < 1.1
+	_hive_floor(r, "deck", func(x, y): return on.call(x, y))
+	var glow := [Color(0.75, 0.4, 1.0, 0.6), Color(1.0, 0.4, 0.75, 0.55), Color(0.3, 0.9, 1.0, 0.5)]
+	var nx := int(w / 4.6)
+	var ny := int(d / 4.4)
+	for j in range(ny):
+		for i in range(nx):
+			var h := Vary.cell_hash(i, j, 160 + n)
+			var c := Vector2((i + 0.5) * w / nx + (h % 5 - 2) * 0.3, (j + 0.6) * d / ny + (h / 5 % 5 - 2) * 0.25)
+			var p := r.position + c * T
+			if on.call(c.x, c.y) or on.call(c.x, c.y - 0.8):
+				if h % 3 == 0:
+					_who("tender", p + Vector2(0, 8), [0.0, PI, -PI * 0.5][h / 3 % 3], "work" if h % 2 else "watch", h)
+				continue
+			var edge := minf(minf(c.x, w - c.x) / w, minf(c.y, d - c.y) / d)
+			if h % 11 == 0:
+				_stand(["vx_vh_pool_0", "vx_fl_tubes", "vx_hh_growth"][h / 11 % 3], p)
+				_warm(p, 90.0)
+				continue
+			_stand("vx_ss_glass" + (["", "_v2"][h % 2] if edge > 0.2 else ["_v2", "_v3", "_v3"][h % 3]), p, 0.0, [0.0, PI][h / 7 % 2])
+			room.marks.stirs.append([p + Vector2(0, 14), 130.0, glow[(i + j * 2 + n) % 3], i * 1.1 + j * 1.9])
+			room.glow(p + Vector2(0, 12), 120.0, Color(glow[(i + j * 2 + n) % 3], 0.34))
+			if h % 2:
+				room.lamp(p + Vector2(0, 26))
+	for i in range(2):
+		_walks("worker", r.position + Vector2(1.5, d * 0.5 + 0.4 * i) * T, r.position + Vector2(w - 1.5, d * 0.5 + 0.4 * i) * T, n * 19 + i)
+
+## Lanes under the horns: all that comes in goes by, and is looked at twice.
+func _scanner(r: Rect2, n: int):
+	var ny := maxi(1, int(r.size.y / (9.4 * T)))
+	var deep := r.size.y / ny
+	_hive_floor(r, "deck", func(_x, y): return absf(fmod((y + 0.5) * T, deep) - deep * 0.62) < T * 1.6)
+	for j in range(ny):
+		var y := r.position.y + (j + 0.62) * deep
+		var nx := maxi(2, int(r.size.x / (11.0 * T)))
+		for i in range(nx):
+			var p := Vector2(r.position.x + (i + 0.5) * r.size.x / nx, y)
+			_stand("vx_ss_scanner", p + Vector2(0, -28))
+			horns.append([p, i * 2.1 + j])
+			room.marks.stirs.append([p, 130.0, Color(1.0, 0.16, 0.24, 0.36), i * 2.0 + j])
+			_who("trader", p + Vector2(-60, 52), -PI * 0.3, "watch", n * 9 + i + j * 4)
+			_who("worker", p + Vector2(64, 50), PI, "work", n * 9 + i + j * 4 + 50)
+			_warm(p + Vector2(0, 40), 120.0)
+			var q := Vector2(r.position.x + (i + 1.0) * r.size.x / nx - 18.0, y - 78.0)      # put aside for a second look
+			if q.x < r.end.x - 60.0:
+				_stand(["vx_ob_boxstack_1", "vx_hh_pantry", "vx_ob_barrels_1", "vx_hh_md_shells"][(i + j + n) % 4], q)
+				_stand("vx_hh_pillar", q + Vector2(-44, 0))
+			if j:                                                   # and what has been looked at, in the hall behind
+				_stand(["vx_hh_pantry", "vx_ob_barrels_0", "vx_ob_boxstack_0", "vx_hh_cart"][(i * 2 + j + n) % 4], p + Vector2(-46.0, -96.0))
+				_stand(["vx_hh_feeder", "vx_hh_pantry", "vx_ob_barrels_1"][(i + j + n) % 3], p + Vector2(34.0, -104.0))
+				_who("worker", p + Vector2(-4.0, -86.0), [0.0, PI][i % 2], "work", n * 9 + i + j * 4 + 90)
+		for i in range(3):
+			slides.append([["vx_cd_trolley", "vx_hh_cart", "vx_ob_barrow_0"][i], Vector2(r.position.x + 24.0, y - 6.0), Vector2(r.end.x - 24.0, y - 6.0), 22.0, 0.0, i * 12 + j * 7])
+		for i in range(2):
+			_walks("worker", Vector2(r.position.x + 30.0, y + 16.0), Vector2(r.end.x - 30.0, y + 16.0), n * 21 + j * 6 + i * 3)
+
 # ----------------------------------------------------------------- moving
 
 func draw(v):
@@ -456,6 +559,11 @@ func draw(v):
 			v.put("vx_ss_printhead", p + Vector2(side, 4.0), 0.0, 1.0, NONE, z, p.y + 58.0)
 			if done < 1.0:
 				v.add_light(p + Vector2(side, 10.0), z, 170.0, Color(1.0, 0.75, 0.4), 1.6 + 0.6 * sin(room.t * 23.0))
+	for q in horns:
+		var p: Vector2 = q[0]
+		if room.visible_at(p, 130.0, 60.0):
+			var a := sin(room.t * 0.8 + float(q[1]))
+			v.add_light(p + Vector2(a * 46.0, 6.0), 34.0, 150.0, Color(1.0, 0.2, 0.26), 2.2 if absf(a) < 0.75 else 1.2)
 	for q in puffs:
 		if room.visible_at(q[0], 60.0):
 			for i in range(3):

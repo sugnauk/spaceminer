@@ -16,6 +16,7 @@ middle): 180 has its area to the south of the line, 0 north, 90 east, -90 west.
 NORTH = {"haulers", "law", "contracts", "hidden", "cafe", "noodles", "grill", "bar", "threads", "barber", "armour", "guns", "outfit", "outfit2",
          "paint", "systems", "ordnance", "gear"}
 BIG = ["systems", "modules", "armour", "pharmacy", "law"]
+SWARM = ["armour", "guns", "pharmacy", "law", "bar", "modules"]
 FIXED = {"court": 22, "square": 26, "trade": 31}            # how wide those are, whatever the cell
 STORES = {"armour": (32, 19), "guns": (28, 17)}
 WALL = {180: (1, 9, 1, 1), 0: (1, 1, 1, 6), 90: (5, 1, 1, 1), -90: (1, 1, 6, 1)}      # kept clear inside: west, north, east, south
@@ -172,4 +173,37 @@ LAYOUTS = {
          (64, [(11, [(0, "contracts hidden"), (0, "@lounge")]), (29, [(33, "@trade"), (0, "@yard")]), (17, [(0, "haulers law")])])],
         [(0, "slip", 28, 214, 38, 28), (0, "slip", 210, 190, 44, 26), (1, "drydock", 279, 90, 20, 36), (1, "slip", 396, 77, 36, 30), (2, "breakers", 342, 246, 32, 26), (2, "printers", 279, 200, 36, 26), (2, "slip", 423, 242, 38, 30)],
         own="foundry", neon=(0, 0)),
+    # Where the hives' resin is drawn off, pressed and sent out
+    "keth": station(
+        "swarm", 71, "hive", "broods", ["tapping", "broodward", "tapping"], ["port", "food", "exchange"],
+        [["Shell Dock", "The Shell Dock", "Your ship · shell fitters"], ["Loom Gallery", "The Loom Gallery", "Food · armour · guns"], ["Resin Floor", "The Resin Floor", "Contracts · ore and cargo"]],
+        [(394, 190, 90, 44, 44, 0), (276, 300, 180, 52, 52, 0), (238, 140, 0, 36, 36, 0)],
+        [[(390, 286)], [(204, 292), (158, 262), (150, 206), (168, 150)], [(318, 122), (380, 132)]],
+        [(64, [(11, [(0, "outfit outfit2 systems gear ordnance")]), (9, [(0, "@lifts")]), (22, [(0, "@showfloor")]), (18, [(0, "fleet modules yard @service")])]),
+         (96, [(12, [(0, "cafe noodles grill bar armour guns")]), (20, [(0, "@market @court"), (34, "@green")]), (10, [(0, "helmets pharmacy food2 rations bots")])]),
+         (66, [(11, [(0, "contracts hidden"), (0, "@lounge")]), (29, [(33, "@trade"), (26, "@lounge haulers law")])])],
+        [(0, "resin", 356, 244, 32, 28), (1, "resin", 226, 265, 34, 26), (1, "vats", 116, 206, 28, 26), (1, "resin", 160, 196, 34, 28), (2, "cradle", 299, 137, 24, 34), (2, "resin", 332, 85, 34, 28), (2, "vats", 397, 118, 30, 22)],
+        big=SWARM, own="keth", neon=(0, 0)),
+    # They grow glass here, and nobody raises their voice
+    "silith": station(
+        "swarm", 73, "hive", "broods", ["glasswalk", "horns", "glasswalk"], ["port", "shops", "exchange"],
+        [["Glass Landing", "The Glass Landing", "Your ship · shell fitters"], ["Horn Terraces", "The Horn Terraces", "Food · armour · guns"], ["Quiet Floor", "The Quiet Floor", "Contracts · ore and cargo"]],
+        [(318, 298, 180, 44, 44, 0), (140, 62, 0, 50, 50, 0), (330, 146, 0, 38, 38, 0)],
+        [[(226, 308), (152, 268), (136, 206), (40, 176), (22, 128), (46, 84)], [(214, 96), (262, 144)], [(412, 166), (424, 226), (396, 290)]],
+        [(84, [(9, [(0, "@lifts")]), (12, [(0, "outfit outfit2 systems gear ordnance")]), (22, [(0, "@showfloor"), (32, "@service")]) , (9, [(0, "fleet modules yard")])]),
+         (84, [(10, [(0, "cafe noodles grill bar armour guns")]), (8, [(0, "@promenade")]), (10, [(0, "helmets pharmacy food2 rations bots")])]),
+         (68, [(11, [(0, "contracts hidden"), (0, "@green")]), (29, [(33, "@trade"), (26, "@court")]), (9, [(0, "haulers law")])])],
+        [(0, "glassbeds", 222, 264, 40, 28), (0, "glassbeds", 150, 180, 34, 34), (1, "glassbeds", 242, 103, 34, 18), (2, "glassbeds", 386, 190, 30, 34), (2, "cradle", 430, 240, 24, 34), (2, "glassbeds", 354, 260, 32, 26)],
+        big=SWARM, own="silith", neon=(0, 0)),
+    # Whoever comes to the Vharr comes through here, and is looked at
+    "vharr_gate": station(
+        "swarm", 79, "hive", "broods", ["customs", "sapclaw", "customs"], ["port", "food", "exchange"],
+        [["Customs Maw", "The Customs Maw", "Your ship · where outsiders land"], ["Sap Claw", "The Sap Claw", "Food and drink"], ["Weighing Floor", "The Weighing Floor", "Contracts · cargo · armour · guns"]],
+        [(388, 224, 90, 44, 44, 0), (154, 366, 180, 28, 28, 0), (246, 152, 0, 54, 54, 0)],
+        [[(380, 306), (320, 332), (238, 334)], [(98, 338), (100, 296), (146, 256), (150, 204), (180, 162)], [(346, 150)]],
+        [(70, [(9, [(0, "@lifts")]), (12, [(0, "outfit outfit2 systems gear ordnance")]), (20, [(0, "@showfloor")]), (18, [(0, "@service fleet modules yard")])]),
+         (58, [(20, [(0, "cafe noodles grill bar @market")])]),
+         (96, [(11, [(0, "contracts hidden haulers law"), (24, "armour guns")]), (29, [(33, "@trade"), (0, "@court @lounge")]), (10, [(0, "helmets pharmacy food2 rations bots")])])],
+        [(0, "scanner", 346, 200, 34, 30), (0, "scanner", 337, 336, 34, 20), (0, "vats", 262, 298, 28, 26), (1, "vats", 158, 216, 28, 26), (1, "scanner", 187, 167, 36, 26), (2, "hatchery", 342, 116, 34, 24), (2, "cradle", 329, 158, 24, 34), (2, "scanner", 393, 147, 30, 26)],
+        big=SWARM, own="vharr_gate", neon=(0, 0)),
 }
