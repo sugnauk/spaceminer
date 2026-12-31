@@ -679,7 +679,9 @@ func _doubles(v):
 		var p: Vector2 = x.p
 		o = Body.rig(spec, Vector3(p.x, p.y, 0), float(x.yaw), fake, Body.home(p, float(x.yaw), fake))
 		o.merge({"flash": pale, "order": p.y + 2.0, "ground": 0.0, "toes": [float(x.yaw) - 0.18, float(x.yaw) + 0.18], "torso": torso()}, true)
+		var n0: int = v.queue.size()
 		Body.draw(v, spec, o, parts())
+		d.edge(v, n0)
 		v.add_light(p + Vector2(0, 26), 40.0, 90.0, Color(1.0, 0.95, 0.88), lamp)
 		var face: Vector3 = (o.neck as Vector3) + (o.hdway as Basis) * Vector3(7, 0, 5) * VOX
 		v.add_light(Vector2(face.x, face.y), face.z, 24.0, VIOLET, 0.7)

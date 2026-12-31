@@ -660,10 +660,12 @@ func draw(v):
 	if not o.is_empty() and s.visible_at(d.at, 110.0) and not away():
 		o.merge({"flash": pale if gone >= 0.0 else pale + 0.35 * float(d.e.get("hit", 0.0)) * (0.3 if d.glance else 1.0), "order": d.at.y + 2.0, "ground": 0.0,
 			"toes": [d.yaw - 0.18, d.yaw + 0.18], "torso": torso(), "head": head(), "sleeves": sleeves(), "gold": d.glows()}, true)
+		var n0: int = v.queue.size()
 		Body.draw(v, spec, o, parts() + _cloth_parts())
+		d.edge(v, n0)
 		v.add_light(d.at + Vector2(0, 26), 40.0, 90.0, Color(1.0, 0.95, 0.88), lamp)      # so dark clothes read in a dark room
 	if d.ph in ["intro", "fight", "turn"]:
-		v.add_light(s.player.p, 44.0, 130.0, Color(0.85, 0.92, 1.0), 0.7)      # ... and so do you
+		v.add_light(s.player.p, 44.0, 110.0, Color(0.85, 0.92, 1.0), 1.3)      # ... and so do you
 	if glint > 0.0 and not o.is_empty() and not away():
 		var u := 1.0 - glint / duel_tell()
 		var w := edge_at()
@@ -688,9 +690,9 @@ func draw_fx(ci: CanvasItem, tan_v: float):
 	for m in marks if d.learn else []:
 		if (book.get("FALLS", []) as Array).has(str(m.k)):
 			shade(ci, m.p, float(m.r), clampf(float(m.t) / float(m.T), 0.0, 1.0))
-	for m in marks if not d.learn else []:
+	for m in marks:
 		d.fan(ci, m.p, float(m.r), 0.0, TAU, clampf(float(m.t) / float(m.T), 0.0, 1.0))
-	for x in bars if not d.learn else []:
+	for x in bars:
 		lane(ci, x.p, float(x.a), float(x.far), float(x.w), clampf(float(x.t) / float(x.T), 0.0, 1.0))
 	for w in rings:
 		var pts := PackedVector2Array()
@@ -728,6 +730,6 @@ func draw_trail(ci: CanvasItem, tan_v: float):
 func lane(ci: CanvasItem, p: Vector2, a: float, far: float, w: float, u: float):
 	var f := Vector2.from_angle(a)
 	var n := f.orthogonal() * w
-	ci.draw_colored_polygon(PackedVector2Array([p + n, p + f * far + n, p + f * far - n, p - n]), Color(1.0, 0.35, 0.15, 0.05 + 0.15 * u * u))
+	ci.draw_colored_polygon(PackedVector2Array([p + n, p + f * far + n, p + f * far - n, p - n]), Color(1.0, 0.35, 0.15, 0.03 + 0.11 * u * u))
 	for sd in [-1.0, 1.0]:
 		ci.draw_line(p + n * sd, p + f * far + n * sd, Color(1.0, 0.45, 0.2, 0.12 + 0.35 * u * u), 0.8)

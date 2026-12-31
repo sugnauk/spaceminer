@@ -154,6 +154,7 @@ uniform vec4 door_rect = vec4(0.0);             // no wall here: the way in (the
 // only mark it (floor channels in models).
 uniform bool crust = false;                  // a picture of a city's ground, for its map: calm lava (liq_crust)
 uniform int liquid_bake = 0;
+uniform vec4 edge_col : source_color = vec4(0.0);     // over 0: only the outline of what is drawn, all in this colour (voxel.gd edge())
 uniform float bile = 0.0;      // 1: acid here is a Vharr nest's bile
 
 // Only what stands in front of an upright plane is drawn (voxel.gd front_y):
@@ -784,6 +785,9 @@ void fragment() {
 		}
 	}
 	if (!hit || vmat == 239 || vmat == 238) discard;         // 238: what is under this layer, whole (art/layers.gd); 239: an invisible stand-in for the body under a layer (heads.py MASK)
+	if (edge_col.a > 0.0) {
+		COLOR = edge_col;
+	} else {        // not indented further: how what was hit is lit
 	if (clip_on && (float(c.x) < hit_clip.x || float(c.y) < hit_clip.y || float(c.x) >= hit_clip.z || float(c.y) >= hit_clip.w)) discard;
 
 	// where the hit stands on the ground, in room units (its lift aside)
@@ -1292,5 +1296,6 @@ void fragment() {
 		}
 	}
 	COLOR = casting ? vec4(0.0, 0.004, 0.02, cast_dark) : vec4(col, alpha);
+	}
 	}
 }

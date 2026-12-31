@@ -1036,6 +1036,8 @@ func _weather_step():
 		wx.strength = float(wx.strength) * CITY_STORM      # the walls and towers of a capital break the storm
 	elif map.has("platform"):
 		wx.strength = float(wx.strength) * CLIFF_STORM     # every wind-up has to be read, storm or not
+	if duel.hush > 0.0:
+		wx.strength = float(wx.strength) * (1.0 - 0.92 * duel.hush)      # and it holds off while a boss fights you
 	if veil == null:
 		return
 	var s := float(wx.strength)
@@ -2967,7 +2969,9 @@ func draw_room(v):
 		if everyday != null:
 			lift += everyday.up()
 			everyday.draw(v, lift, ord)
+		var n0: int = v.queue.size()
 		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, player_look() if games == null or games.look().is_empty() else games.look(), feel.your_kick(), acts.spin(), acts.joints(pose))
+		duel.mine(v, n0)
 	if not driving() and pfly == null:
 		pair.draw(v)
 		might.draw(v)
