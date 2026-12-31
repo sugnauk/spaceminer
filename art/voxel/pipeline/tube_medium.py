@@ -139,4 +139,37 @@ LAYOUTS = {
          (80, [(29, [(33, "@trade"), (0, "contracts hidden haulers law @lounge")]), (18, [(0, "@square @lounge")])])],
         [(0, "thecut", 315, 109, 42, 34), (1, "breakers", 271, 294, 32, 26), (2, "thecut", 111, 216, 40, 36), (2, "breakers", 37, 149, 30, 28), (2, "drydock", 129, 101, 20, 36)],
         neon=(0, 0)),
+    # The clans' smelters: plate and bar for every hull they build
+    "anvil": station(
+        "clans", 59, "rust", "forge", ["ironworks", "alehouse", "ironworks"], ["port", "shops", "exchange"],
+        [["Slag Dock", "The Slag Dock", "Your ship · shipworks"], ["Works Lane", "The Works Lane", "Armour · guns · canteens"], ["Smelter Floor", "The Smelter Floor", "Contracts · ore and cargo"]],
+        [(378, 68, 0, 54, 54, 0), (330, 236, 180, 70, 70, 0), (106, 232, -90, 28, 28, 0)],
+        [[(454, 92), (450, 170), (438, 218)], [(214, 266), (160, 284), (124, 284)], [(140, 186), (210, 204), (282, 190), (286, 100)]],
+        [(100, [(12, [(0, "outfit outfit2 paint systems gear ordnance")]), (18, [(34, "@service"), (0, "@showfloor")]), (9, [(0, "fleet modules yard")]), (9, [(0, "@lifts")])]),
+         (130, [(36, [(36, "@store_armour"), (0, "guns threads barber cafe noodles grill bar @market @square helmets pharmacy food2 rations bots")])]),
+         (66, [(11, [(0, "contracts hidden")]), (29, [(33, "@trade"), (0, "@court")]), (9, [(0, "haulers law")])])],
+        [(0, "smelter", 432, 26, 40, 34), (0, "smelter", 456, 190, 28, 30), (1, "boilers", 207, 211, 38, 26), (2, "breakers", 164, 211, 34, 26), (2, "smelter", 294, 130, 40, 34), (2, "slip", 262, 50, 34, 28)],
+        own="anvil", neon=(0, 0)),
+    # Built on ground that never went out
+    "cinder": station(
+        "clans", 61, "rust", "forge", ["ashfield", "ashfield", "feasting"], ["port", "exchange", "food"],
+        [["Ash Landing", "The Ash Landing", "Your ship · shipworks"], ["Fire Floor", "The Fire Floor", "Contracts · ore and cargo"], ["Feast Ground", "The Feast Ground", "One long table · armour · guns"]],
+        [(230, 238, 180, 46, 46, 0), (322, 122, -90, 34, 34, 0), (404, 150, 90, 50, 50, 0)],
+        [[(150, 258), (108, 228), (134, 192), (220, 196), (306, 190)], [(340, 56), (384, 52)], [(384, 236), (318, 222)]],
+        [(84, [(9, [(0, "@lifts")]), (12, [(0, "outfit outfit2 paint systems gear ordnance")]), (27, [(0, "@showfloor fleet modules yard")])]),
+         (62, [(11, [(0, "contracts hidden")]), (29, [(33, "@trade"), (20, "@yard")]), (18, [(0, "haulers law @lounge")])]),
+         (76, [(12, [(0, "cafe noodles grill bar")]), (34, [(0, "@court @market")]), (24, [(0, "@square @green")]), (28, [(0, "threads barber armour guns @lounge helmets pharmacy food2 rations bots")])])],
+        [(0, "burning", 65, 213, 34, 30), (0, "burning", 164, 204, 40, 24), (1, "boilers", 348, 60, 34, 26), (1, "tower", 295, 42, 24, 28), (2, "burning", 331, 150, 38, 32), (2, "reactor", 404, 225, 32, 28), (2, "breakers", 345, 243, 30, 26)],
+        own="cinder", neon=(0, 0)),
+    # Where the clans' hulls are laid down, some in layers
+    "foundry": station(
+        "clans", 67, "rust", "forge", ["keels", "rivets", "keels"], ["port", "shops", "exchange"],
+        [["Slipways", "The Slipways", "Your ship · every ship shop"], ["Rivet Row", "Rivet Row", "Food · armour · guns"], ["Keel Office", "The Keel Office", "Contracts · ore and cargo"]],
+        [(190, 226, 180, 66, 66, 0), (330, 62, 0, 46, 46, 0), (416, 204, 90, 34, 34, 0)],
+        [[(84, 232), (74, 214), (110, 190), (200, 184), (270, 170), (268, 96)], [(444, 74), (452, 120), (420, 146)], [(396, 270), (330, 286), (284, 240)]],
+        [(130, [(9, [(0, "@lifts")]), (33, [(0, "outfit outfit2 paint systems gear ordnance @showfloor fleet modules yard"), (30, "@service")])]),
+         (88, [(11, [(0, "cafe noodles grill bar threads barber armour guns")]), (19, [(0, "@square @court @lounge")]), (10, [(0, "helmets pharmacy food2 rations bots")])]),
+         (64, [(11, [(0, "contracts hidden"), (0, "@lounge")]), (29, [(33, "@trade"), (0, "@yard")]), (17, [(0, "haulers law")])])],
+        [(0, "slip", 28, 214, 38, 28), (0, "slip", 210, 190, 44, 26), (1, "drydock", 279, 90, 20, 36), (1, "slip", 396, 77, 36, 30), (2, "breakers", 342, 246, 32, 26), (2, "printers", 279, 200, 36, 26), (2, "slip", 423, 242, 38, 30)],
+        own="foundry", neon=(0, 0)),
 }
