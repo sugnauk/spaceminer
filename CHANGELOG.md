@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.439.1 (2026-12-31)
+
+- Map notes, the map's own search box, fleet names and pet names now get the same on-screen letter keys as the Wristlink search, so they can be typed on a phone or a pad.
+
 ## v0.439.0 (2026-12-31)
 
 - Haven, Eidolon, Crossroads and Narrows are far bigger, with three stops each joined by a tube. Every shop you know is still there.
