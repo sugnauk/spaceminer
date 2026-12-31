@@ -193,7 +193,7 @@ static func _fade(f: Dictionary) -> float:
 	return clampf(left / FADE_T, 0.0, 1.0)
 
 static func sight(s) -> float:
-	return float(s.night.get("sight", 1.0)) if on(s) else 1.0
+	return float(s.night.get("sight", 1.0)) if on(s) and not s.wits.beam else 1.0
 
 static func flares(s) -> int:
 	return int(s.night.get("flares", 0)) if on(s) else 0

@@ -3,7 +3,7 @@ extends SceneTree
 ## factory (work_plans.gd works). Run under xvfb-run:
 ##   godot --path godot --fixed-fps 60 -s res://tools/sneak_shot.gd -- out_dir spot [spot ...]
 ## Spots: notice (one of them working you out), search (they lost you), behind (a takedown to take),
-## drag, hide (beside a locker), can (thrown in the canteen, lights out), dark, body (somebody found one).
+## beam (lights out, a torch on you), drag, hide (beside a locker), can (thrown in the canteen, lights out), dark, body (somebody found one).
 var game: Node
 var frame := 0
 var a: PackedStringArray
@@ -123,6 +123,11 @@ func _stage(s):
 			keep = _t(48.2, 47.4)
 			look = -0.2
 			s.life.douse(true)
+		"beam":
+			_cast(s, [[_t(55.2, 46.6), PI], [_t(50.6, 43.0), 0.5]])
+			keep = _t(49.0, 47.2)
+			look = 0.0
+			s.life.douse(true)
 		"body":
 			_cast(s, [[_t(47.6, 8.2), 0.0], [_t(46, 7.2), 0.0], [_t(52.6, 9.0), PI], [_t(48.6, 8.9), 2.0]])
 			s.hurt_enemy(s.enemies[0], 999.0, _t(46, 8.2), true)
@@ -132,6 +137,12 @@ func _stage(s):
 
 func _each(s):
 	match spot:
+		"beam":
+			for e in s.enemies:
+				e.notice = minf(float(e.get("notice", 0.0)), 0.43)
+			s.player.moving = false
+			if wait == 200:
+				wait = 5
 		"notice":
 			for e in s.enemies:
 				e.notice = minf(float(e.get("notice", 0.0)), 0.43)

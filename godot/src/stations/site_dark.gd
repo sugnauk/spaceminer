@@ -165,7 +165,7 @@ static func step(s, dt: float):
 	d.lum = lum
 	d.dark = clampf(1.0 - lum / 0.9, 0.12, 1.0)
 	var shot: bool = s.t - float(s.player.get("last_shot", -99.0)) < SHOT_SHOW
-	if bool(d.on) or shot:
+	if bool(d.on) or shot or s.wits.beam:      # or a torch on you (wits.gd)
 		d.sight = 1.0
 	elif lum < DARK_LUM:
 		d.sight = SIGHT_DARK

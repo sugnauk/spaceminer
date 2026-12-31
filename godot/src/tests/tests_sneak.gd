@@ -14,7 +14,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_sneak_notice, test_sneak_lose, test_sneak_body, test_sneak_radio, test_sneak_can, test_sneak_places]
+	return [test_sneak_notice, test_sneak_light, test_sneak_lose, test_sneak_body, test_sneak_radio, test_sneak_can, test_sneak_places]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -91,6 +91,29 @@ func test_sneak_notice():
 	ok(r.lug.mark() != null and is_same(r.lug.mark(), e), "and you can take them down")
 	ok(r.melee() and e.dead, "which the strike key does at once")
 	ok(r.wits.bodies.size() == 1, "and there is a body to deal with")
+
+func test_sneak_light():
+	var r = _site()
+	var e: Dictionary = _few(r, 1)[0]
+	r.dark.on = false
+	r.lmap = r.InteriorLight.Map.new(Rect2(-40, -60, 4000, 4000), 40.0)      # not a lamp anywhere
+	r.SiteDark.step(r, STEP)
+	ok(r.wits.in_dark(), "lights out, your own off: you are in the dark")
+	ok(r.wits.torch(e) and r.wits.lights_up(e, e.p + Vector2(110, 0)), "their torch reaches you in front of them")
+	ok(not r.wits.lights_up(e, e.p + Vector2(0, 110)) and not r.wits.lights_up(e, e.p - Vector2(110, 0)), "not beside or behind them")
+	r.covers.append(Rect2(e.p + Vector2(60, -30), Vector2(20, 60)))
+	ok(not r.wits.lights_up(e, e.p + Vector2(110, 0)), "nor behind a crate")
+	r.covers.clear()
+	var tg := {"p": e.p + Vector2(110, 0), "ally": null}
+	var took := []
+	for lit in [false, true]:
+		r.wits.beam = lit
+		e.notice = 0.0
+		r.wits.sure(e, tg, 0.05)
+		took.append(float(e.notice))
+	ok(took[1] > took[0] * 5.0, "a torch on you gives you away far sooner than the dark does")
+	r.SiteDark.step(r, STEP)
+	ok(float(r.dark.sight) == 1.0, "and then all of them can see you from afar")
 
 func test_sneak_lose():
 	var r = _site()
