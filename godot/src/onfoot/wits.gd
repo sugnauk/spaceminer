@@ -564,6 +564,7 @@ func _floor():
 		var mat := CanvasItemMaterial.new()
 		mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 		floor_n.material = mat
+		floor_n.show_behind_parent = s.vox.show_behind_parent      # as the models are, or it would lie over them
 		floor_n.draw.connect(_draw_floor)
 		s.world.add_child(floor_n)
 		s.world.move_child(floor_n, s.vox.get_index() if s.vox.get_parent() == s.world else s.fx_node.get_index())      # under people and crates: their own lamps light those
@@ -600,13 +601,30 @@ func _cone(e: Dictionary):
 	var verts := PackedVector2Array()
 	var cols := PackedColorArray()
 	var idx := PackedInt32Array()
+	var rays: Array = []             # [-1..1 across the beam, how far]
 	for k in range(TORCH_RAYS + 1):
 		var x := k * 2.0 / TORCH_RAYS - 1.0
+		var ln := _reach(o, Vector2.from_angle(float(e.face) + TORCH_HALF * x), stops)
+		if k > 0 and absf(ln - float(rays[-1][1])) > 14.0:
+			# past a corner between these two: find it, so its shadow starts there
+			var p: Array = rays[-1]
+			var q: Array = [x, ln]
+			for i in range(5):
+				var m: float = (float(p[0]) + float(q[0])) * 0.5
+				var lm := _reach(o, Vector2.from_angle(float(e.face) + TORCH_HALF * m), stops)
+				if absf(lm - float(p[1])) < absf(lm - float(q[1])):
+					p = [m, lm]
+				else:
+					q = [m, lm]
+			rays.append(p)
+			rays.append(q)
+		rays.append([x, ln])
+	for k in range(rays.size()):
+		var x: float = rays[k][0]
 		var d := Vector2.from_angle(float(e.face) + TORCH_HALF * x)
-		var ln := _reach(o, d, stops)
 		var side := k0 * (0.55 * smoothstep(0.0, 0.45, 1.0 - absf(x)) + 0.45 * smoothstep(0.35, 1.0, 1.0 - absf(x)))
 		for j in range(8):
-			var q := d * ln * (j / 7.0)
+			var q: Vector2 = d * float(rays[k][1]) * (j / 7.0)
 			var u := q.length() / TORCH_R
 			verts.append(at + q)
 			cols.append(Color(TORCH_COL, side * (1.0 - smoothstep(0.25, 1.0, u)) * lerpf(1.0, 0.75, u)))
