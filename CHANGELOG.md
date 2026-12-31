@@ -2,6 +2,19 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.425.0 (2026-12-31)
+
+- Clan Hold is far bigger: a dead warship you ride through by tube, with five stops from the war council in its bow to the Prize Yard. You pass the Banner Wall, breakers and smithies on the way.
+- Vharr Hive is far bigger too, with five stops across its body and both its claws. The tube crosses open space between the claws.
+- Clans and Vharr live beside their lines in their own way: feast yards, forges and pine gardens at Clan Hold, broods, sap pools and fungus beds at the Hive.
+
+## v0.424.0 (2026-12-30)
+
+- Docking is one flight now: the camera drops in behind your ship and you fly into the real station, your own base or a mothership, down to your pad with no black screen in between. Leaving is the same way back out, looking back at the place you left.
+- Motherships show in full as you come in to their harbour, and a crippled warship is as big as she should be beside yours when you go to board her.
+- Landing at your base, the camera stays back until your ship is down in her bay.
+- Once you have flown into a kind of dock you can skip the flight.
+
 ## v0.423.1 (2026-12-30)
 
 - A ride to a further stop now takes clearly longer, on station tubes, station trams and city trains alike.

@@ -133,6 +133,19 @@ func setup(r, m: String, how: String):
 		_start("lift")
 	step(0.0)
 
+## Docking seen from outside so far (dock_run.gd): she is over her pad, turned
+## round already, and only sets down.
+func over_the_pad():
+	crossed = true
+	p = c
+	yaw = NOSE_OUT
+	fwd = 0.0
+	gear = 0.6
+	_start("pad")
+	z = FLY_Z * cs
+	_say("BAY CONTROL", "Bay 0%d. Your pad is lit." % (room.bay + 1), 4.0)
+	step(0.0)
+
 func _build():
 	back = Voxel.new(null)
 	back.draw_fn = draw_back
@@ -458,7 +471,12 @@ func _step_lift(dt: float):
 	# the draught takes you off line as you come up
 	p.x = lerpf(p.x, c.x + off_x, minf(1.0, dt * 1.2))
 	if st_t >= LIFT_T:
-		_start("line")
+		if g != null and g.get("exchange") != null and g.exchange.run.able():
+			if not done:
+				done = true
+				room.fly_done()          # the way out is seen from outside (dock_run.gd)
+		else:
+			_start("line")
 
 func _step_line(dt: float):
 	_steer_across(dt, "Bay 0%d, we'll guide you out.")

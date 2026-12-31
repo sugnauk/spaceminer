@@ -143,7 +143,7 @@ func clear_view() -> bool:
 		return false
 	if g.title_up() or (g.ui != null and g.ui.blocking()) or g.exchange.inside():
 		return false
-	return (g.exchange.appr as Dictionary).is_empty()
+	return (g.exchange.appr as Dictionary).is_empty() and not g.exchange.run.holds()
 
 ## A level-up or debrief card is on the screen: let it be read first.
 func _card_up() -> bool:
