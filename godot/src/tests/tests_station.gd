@@ -630,14 +630,14 @@ func _tube_areas(room, what: String, many: int):
 		for d in room.displays:
 			if room.area_of(d.p / T) == i and str(d.base) != "none" and not _near(seen, d.get("ap", d.p), 44.0):
 				lost.append(d.item)
-		if i == 0:
-			for c in room.bank.cars:
-				if not _near(seen, c.front(), 12.0):
-					lost.append("a lift")
+		for c in room.bank.cars:                    # your ship's, and the one to the Oruun homes
+			if room.area_of(c.front() / T) == i and not _near(seen, c.front(), 12.0):
+				lost.append("a lift")
 		if room.plan.kinds[i] == "exchange" and not _near(seen, room.rooms.desk, 50.0):
 			lost.append("the ore market")
 		if room.plan.kinds[i] == "sales" and room.has_hall() and not _near(seen, room.gate_point(), 12.0):
 			lost.append("the Sales Hall")
+	ok(room.bank.cars.all(func(c): return room.area_of(c.front() / T) >= 0), "no lift stands outside the areas")
 	ok(lost.is_empty(), "every shop, shelf, lift and counter can be walked to from its stop %s" % str(lost))
 	ok(out.is_empty(), "and the only way from one area to the next is the tube %s" % str(out))
 	var homeless := range(Items.ZONES.size()).filter(func(z): return room.zone_open(z) and room.area_of(room.shop_entry(z) / T) < 0)
