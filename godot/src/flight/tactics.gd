@@ -223,7 +223,7 @@ func _on_destroyed(info: Dictionary):
 
 ## Decide whether s gives up now (hull under FLEE_HULL, once).
 func check_morale(s: Dictionary):
-	if s.get("flee", false) or s.get("morale_done", false):
+	if s.get("flee", false) or s.get("morale_done", false) or g.sboss.on(s):
 		return
 	if float(s.hp) >= g.combat.hp_cap(s) * FLEE_HULL:
 		return

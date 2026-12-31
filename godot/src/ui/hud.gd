@@ -768,8 +768,9 @@ func refresh_hud():
 	if g.progress.banner.has("time"):
 		front.d.erase("goal")      # the banner is in its place
 	front.visible = not front.d.is_empty()
+	var lord: bool = not g.sboss.now().is_empty()      # a boss in space has a bar there too (boss_bar.gd)
 	for l in [ui.title, ui.title_sub, danger_lbl]:
-		l.visible = not front.visible and not g.deep.inside()      # the bar takes the place name's spot
+		l.visible = not front.visible and not lord and not g.deep.inside()      # the bar takes the place name's spot
 	ui.top_bar.position.y = (154.0 if not (front.d.get("goal", {}) as Dictionary).is_empty() else 104.0) if front.visible else 8.0
 	if front.visible:
 		front.queue_redraw()
@@ -779,7 +780,7 @@ func refresh_hud():
 		if t_ != "":
 			lt.append(t_)
 	_put(status_lbl, "  ·  ".join(lt))
-	status_lbl.visible = status_lbl.text != "" and not g.deep.inside()
+	status_lbl.visible = status_lbl.text != "" and not lord and not g.deep.inside()
 	update_crime()
 	var title_up: bool = ui.front != null and ui.front.title_active()
 	# prison: the card opens itself once per stay, then folds into the chip
@@ -1163,10 +1164,11 @@ func _update_far():
 	far.key_t = key("lightspeed")
 	far.items = []
 	far_src = []
+	var lord: bool = not g.sboss.now().is_empty()      # a boss fight: only where you are going
 	for o in ls.targets():
 		if far_src.size() >= FAR_MAX:
 			break
-		if float(o.d) < 600.0:
+		if float(o.d) < 600.0 or lord and (pk.is_empty() or str(pk.key) != str(o.key)):
 			continue
 		far.items.append({"name": o.name, "d": o.d, "kind": o.kind, "far": float(o.d) >= ls.MIN_D,
 			"pick": not pk.is_empty() and str(pk.key) == str(o.key), "pt": Vector2.ZERO})
@@ -1187,7 +1189,7 @@ func _update_target():
 				bd = d
 				id = int(o.id)
 	var t: Dictionary = g.combat.find(w, id) if id >= 0 else {}
-	var on: bool = not t.is_empty() and ui.left_col.visible and not pl.claim_pending()
+	var on: bool = not t.is_empty() and ui.left_col.visible and not pl.claim_pending() and not g.sboss.on(t)      # a boss has its own bar
 	target.visible = on
 	target_id = id if on else -1
 	if not on:

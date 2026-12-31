@@ -881,6 +881,8 @@ func ai(_wi: int, w: Dictionary, s: Dictionary, dt: float) -> bool:
 		return true            # drawn to the sixth ship (war_finale.gd)
 	if g.ults.cmd_winding(s):
 		return true            # a flagship holds still for its Spinal Lance
+	if g.sboss.busy(s):
+		return true            # or for one of its attacks on you
 	var at := post(cur, s)
 	if s.has("inb"):
 		s.inb = float(s.inb) - dt

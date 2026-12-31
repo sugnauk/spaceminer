@@ -562,6 +562,8 @@ func collide(p: Vector2, dt := 0.016) -> Vector2:
 	ship_seen = seen
 	S.velocity = v
 	bump_t = maxf(0.0, bump_t - dt)
+	if not rammed.is_empty() and g.foeab.ram.has(int(rammed.id)):
+		hit = 0.0                # her charge has done its damage (foe_abilities.gd)
 	if hit > g.damage.CRASH_SAFE and bump_t <= 0.0:
 		bump_t = 0.4
 		g.shake(minf(10.0, hit / 35.0))
@@ -575,6 +577,8 @@ func collide(p: Vector2, dt := 0.016) -> Vector2:
 func _ram(wi: int, s: Dictionary, into: float, mine: String):
 	var theirs: String = g.combat.SIZE.get(str(s.cls), "light")
 	var frac: float = g.damage.crash_frac(into, float(st.top)) * size_k(theirs, mine)
+	if g.sboss.on(s):
+		frac = minf(frac, g.sboss.RAMMED)
 	var amt: float = frac * g.combat.hp_cap(s)
 	if amt >= 0.5:
 		g.combat.player_damage(wi, s, amt)

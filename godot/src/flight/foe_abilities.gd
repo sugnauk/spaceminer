@@ -220,7 +220,7 @@ func _can_act(s: Dictionary) -> bool:
 		return false
 	if ab != null and (ab.stunned(s) or ab.stalled(s)):
 		return false
-	return str(s.get("state", "")) == "engage" or s.get("flee", false)
+	return str(s.get("state", "")) == "engage" or s.get("flee", false) or s.get("cmdr", false) and g.sboss.on(s) and not g.ults.cmd_winding(s)
 
 func step(wi: int, dt: float):
 	gap = maxf(0.0, gap - dt)
@@ -233,18 +233,21 @@ func step(wi: int, dt: float):
 	for s in w.get("warships", []):
 		var id := int(s.id)
 		var ks := kit(s)
+		var lord: bool = g.sboss.on(s)
+		if lord:
+			ks = g.sboss.moves(s, ks)
 		if ks.is_empty():
 			continue
 		var cd: Dictionary = cds.get(id, {})
 		if cd.is_empty():
 			for k in ks:
-				cd[k] = rng.randf_range(2.0, 6.0)      # nobody opens with everything
+				cd[k] = g.sboss.first_cd(s, k) if lord else rng.randf_range(2.0, 6.0)      # nobody opens with everything
 			cds[id] = cd
 		var fast := 1.6 if enraged.has(id) else 1.0
 		for k in cd:
 			cd[k] = maxf(0.0, float(cd[k]) - dt * fast)
 		# bosses change tactics at half hull
-		if boss(s) and not enraged.has(id) and float(s.get("hp", 0.0)) < g.combat.hp_cap(s) * 0.5 and _can_act(s):
+		if boss(s) and not lord and not enraged.has(id) and float(s.get("hp", 0.0)) < g.combat.hp_cap(s) * 0.5 and _can_act(s):
 			_enrage(s, cd)
 		if winding.has(id):
 			_wind(s, winding[id], dt)
@@ -264,9 +267,9 @@ func step(wi: int, dt: float):
 				continue
 			if k == "overcharge" and _ally(w, s).is_empty():
 				continue
-			if gap > 0.0 or winding.size() >= MAX_WINDING:
+			if (gap > 0.0 or winding.size() >= MAX_WINDING) and not lord:      # a boss waits for nobody
 				break
-			cd[k] = float(def(k).cd)
+			cd[k] = g.sboss.cd(s, k) if lord else float(def(k).cd)
 			_start(s, k)
 			break
 	for id in winding.keys():
@@ -288,8 +291,12 @@ func _enrage(s: Dictionary, cd: Dictionary):
 		g.abilities._ring(s.p, 20.0, 160.0, 0.5, Color("#ff6a4a"), 5.0, 20.0)
 		g.shake(3.0)
 
+## Its aim stands still, and shows red, this long before it fires.
+func lock_t(s: Dictionary) -> float:
+	return g.sboss.LOCK if g.sboss.on(s) else LANCE_LOCK
+
 func _start(s: Dictionary, k: String):
-	var w := float(def(k).wind)
+	var w: float = g.sboss.wind(s, k, float(def(k).wind))
 	stats.casts = int(stats.casts) + 1
 	gap = g.battle.CAST_GAP if s.has("row") else GAP      # a whole line has a lot of casters
 	var aim: float = ((g.S.player as Vector2) - s.p).angle()
@@ -298,21 +305,40 @@ func _start(s: Dictionary, k: String):
 		return
 	winding[int(s.id)] = {"k": k, "t": w, "max": w, "aim": aim}
 	if not g.smoke:
-		g.audio.play(Tells.SOUND % k, s.p, -6.0, 1.0)
+		g.audio.play(Tells.SOUND % k, s.p, -6.0, float(def(k).wind) / w)
 
 func _wind(s: Dictionary, e: Dictionary, dt: float):
 	e.t = float(e.t) - dt
 	# the aim follows you until just before the shot
 	if float(e.t) > LANCE_LOCK:
 		e.aim = ((g.S.player as Vector2) - s.p).angle()
-	if str(e.k) in ["lance", "thermal", "ram", "broadside"]:
+	if g.sboss.on(s):
+		_wind_boss(s, e, dt)
+	elif str(e.k) in ["lance", "thermal", "ram", "broadside"]:
 		s.a = float(e.aim) if str(e.k) != "broadside" else float(e.aim) - PI * 0.5
 	if float(e.t) <= 0.0:
 		winding.erase(int(s.id))
 		_fire(s, str(e.k), float(e.aim))
+		g.sboss.spent(s, str(e.k))
+
+## A boss turns no faster than its size lets it: what comes out of the bow goes
+## where the bow points.
+func _wind_boss(s: Dictionary, e: Dictionary, dt: float):
+	var k := str(e.k)
+	var to: float = ((g.S.player as Vector2) - s.p).angle()
+	if k in ["lance", "thermal", "ram"]:
+		if float(e.t) > lock_t(s):
+			s.a = g.sboss.swing(s, to, dt)
+		else:
+			s.a = float(e.get("lock", s.a))
+		e.lock = float(s.a)
+		e.aim = float(s.a)
+	elif k == "broadside":
+		var side := PI * 0.5 if wrapf(to - float(s.a), -PI, PI) > 0.0 else -PI * 0.5
+		s.a = g.sboss.swing(s, to - side, dt)
 
 func _dmg(s: Dictionary, secs: float) -> float:
-	return g.combat.dps(s) * float(s.get("punch", 1.0)) * secs
+	return g.sboss.fair(s, (g.sboss.force(s) if g.sboss.on(s) else g.combat.dps(s)) * float(s.get("punch", 1.0)) * secs)
 
 func _ally(w: Dictionary, s: Dictionary) -> Dictionary:
 	var best: Dictionary = {}
@@ -400,7 +426,7 @@ func _fire(s: Dictionary, k: String, aim: float):
 				var f := lerpf(-1.0, 1.0, i / 9.0)
 				var from: Vector2 = s.p + side.orthogonal() * f * 40.0
 				var d := (me - from).normalized().rotated(rng.randf_range(-0.12, 0.12))
-				g.dogfight.spawn(from, d * 700.0 + g.dogfight.vel(s) * 0.5, 1.2, _dmg(s, 0.35), 1, fac, 1)
+				g.dogfight.spawn(from, d * 700.0 + g.dogfight.vel(s) * 0.5, 1.2, _dmg(s, 3.5) / 10.0, 1, fac, 1)
 				if not g.smoke:
 					g.cfx.muzzle(from, d, 1, col, "", 1.2)
 			_sfx("ab_broadside", s.p)

@@ -273,6 +273,11 @@ func attack_run(wi: int, s: Dictionary, dt: float):
 		st = {"phase": "run", "t": 0.0, "side": 1.0 if rng.randf() < 0.5 else -1.0, "cd": rng.randf_range(0.3, 0.9),
 			"v": Vector2.from_angle(float(s.get("a", 0.0))) * 60.0, "brk": Vector2.ZERO}
 		ai[id] = st
+	if g.foeab.winding.has(id) and g.sboss.on(s):
+		st.v = (st.v as Vector2) * pow(0.3, dt)
+		s.p = g.cover.keep_out(s.p + (st.v as Vector2) * dt, minf(half(s).x, half(s).y) * 0.9)
+		s.state = "engage"
+		return               # a big attack is coming: it slows down for it (space_boss.gd)
 	var sz := size_of(s)
 	var tc = g.get("tactics")
 	if tc != null:
@@ -415,6 +420,8 @@ func turret_fire(s: Dictionary, dt: float):
 	while cds.size() < hps.size():
 		cds.append(rng.randf_range(0.2, 1.0))
 	st.cds = cds
+	if g.foeab.winding.has(id) and g.sboss.on(s):
+		return               # a big attack is coming: all it does (space_boss.gd)
 	var sz := size_of(s)
 	var me: Vector2 = g.S.player
 	# broadside: big ships swing side-on to you (whichever side is nearer)
@@ -450,7 +457,7 @@ func turret_fire(s: Dictionary, dt: float):
 
 func enemy_shot(s: Dictionary, dir: Vector2, cad: float, at := Vector2.INF):
 	var c = g.combat
-	var dmg: float = c.dps(s) * float(c.COUNTER[str(s.cls)][c.flag_size()]) * float(OWN_EASE[c.flag_size()]) * cad
+	var dmg: float = c.dps(s) * float(c.COUNTER[str(s.cls)][c.flag_size()]) * float(OWN_EASE[c.flag_size()]) * cad * (g.sboss.FIRE if g.sboss.on(s) else 1.0)
 	if dmg <= 0.0:
 		return   # guns knocked out
 	if not g.gheat.foe_shot(s, cad):
@@ -502,6 +509,7 @@ func step(wi: int, dt: float):
 	g.gheat.step(dt)
 	if g.get("abilities") != null:
 		g.abilities.step(wi, dt)
+	g.sboss.step(wi, dt)
 	if g.get("foeab") != null:
 		g.foeab.step(wi, dt)
 	if g.get("ults") != null:
