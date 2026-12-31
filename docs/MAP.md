@@ -96,7 +96,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `station_plans` (the decks inside, cut from those bodies) + `station_layouts` (each station's own layout, by hand) + `station_marks` (the tower's foot and listening dish inside) + `deck_marks` (the other landmarks: dry dock, breaker's yard, vats, garden, eggs, cradle; half-size blocks) + `deck_homes` (housing, trams, tracks, stops, the tube; half-size blocks)
 - `station_stores` (the big gun and armour halls of a station: floors, walls, the rifle in pieces, track, robot arms)
 - `tube_medium` (the layouts of the medium stations, three stops each, from strips; `tube_plans` builds them)
-- `station_sights` (what the medium stations have beside the line: strongrooms, falls of light, ice works, the Cut; `--look out.png` draws them)
+- `station_sights` (what the medium stations have beside the line: strongrooms, falls of light, ice works, the Cut, smelter, burning ground, hull printers; `--look out.png` draws them)
 - `tube_plans` (stations of separate areas on a ring tube: where each area, stop and sight is; writes `stations/tube_plans.gd`)
 - `shop_signs` (every shop's sign and floor plate)
 - `local_stalls` (a market stall for each great station, `vx_ls_<system key>`)

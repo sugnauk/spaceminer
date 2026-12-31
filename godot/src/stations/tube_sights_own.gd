@@ -1,7 +1,8 @@
 extends "res://src/stations/tube_sights.gd"
 ## What you pass on the tube of the medium stations, each station's own trade
 ## set out beside the line: Highbank's strongrooms, Aurora's falls of light,
-## Glacier's ice works, the Cut at Ember. Models: station_sights.py (vx_ss_*).
+## Glacier's ice works, the Cut at Ember; the clans' smelters, their boilers, the
+## ground at Cinder that burns, and the hulls Foundry prints. Models: station_sights.py (vx_ss_*).
 ## tube_sights.gd has the ones the great stations share.
 
 const NONE := Color(0, 0, 0, 1)
@@ -11,6 +12,8 @@ var falls: Array = []            # curtains of light: [p, phase]
 var saws: Array = []             # wire saws at work: [p, phase]
 var slides: Array = []           # what goes to and fro along a line: [model, from, to, speed, lift, phase]
 var wheels: Array = []           # a digger's wheel: [p, lift, phase, scale]
+var fires: Array = []            # what flickers: [p, height, how far, phase]
+var prints: Array = []           # a hull laid down in layers: [model, p, scale, phase]
 var puffs: Array = []            # where steam or dust rises: [p, how high it starts]
 
 ## Something that stands there, its foot on a floor z below or above the deck.
@@ -263,6 +266,149 @@ func _thecut(r: Rect2, n: int):
 		if h % 3 == 0:
 			_who("town", Vector2(r.position.x + (i + 0.5) * 110.0 + 34.0, r.end.y - 10.0), -PI * 0.5, "watch", h)
 
+# -------------------------------------------------------------- the clans
+
+## Blast furnaces in a row, the iron run off into a channel and carried away in
+## ladles, plate stacked where it cools.
+func _smelter(r: Rect2, n: int):
+	var ny := maxi(1, int(r.size.y / (10.0 * T)))
+	var deep := r.size.y / ny
+	var nx := maxi(2, int(r.size.x / (9.0 * T)))
+	var wide := r.size.x / nx
+	for y in range(int(r.size.y / T)):
+		var at := fmod((y + 0.5) * T, deep) / deep
+		for x in range(int(r.size.x / T)):
+			var p := r.position + Vector2(x + 0.5, y + 0.5) * T
+			var h := Vary.cell_hash(x, y, 15)
+			var run: bool = absf(at - 0.69) * deep < T * 0.5 and x > 0 and x < int(r.size.x / T) - 1
+			var nm := ("vx_sd_floor_steel" if at > 0.78 else "vx_sd_floor_works") + ("_v2" if h % 5 == 0 else "")
+			room.add_static("vx_ss_runner" if run else nm, p, room.HALL_SLOT, 0.0, 0.0, -9000.0 + p.y)
+	for j in range(ny):
+		var top := r.position.y + j * deep
+		var run := top + 0.69 * deep
+		for i in range(nx):
+			var h := Vary.cell_hash(i, j, 110 + n)
+			var p := Vector2(r.position.x + (i + 0.5) * wide, top + 0.5 * deep)
+			fires.append([Vector2(p.x, run), 20.0, 230.0, h % 7])
+			if (i + j * 2 + n) % 4 == 3 and nx > 2:                 # where it cools
+				for q in [Vector2(-34, -46), Vector2(30, -18), Vector2(-30, 14)]:
+					_stand("vx_ss_ingots", p + q)
+				_who("dockhand", p + Vector2(58, 22), PI, "work", h)
+				_who("officer", p + Vector2(-66, -8), 0.0, "watch", h + 1)
+				room.lamp(p + Vector2(0, 20))
+				continue
+			_stand("vx_ss_furnace", p)
+			puffs.append([p + Vector2(0, -12), 160.0])
+			_warm(p + Vector2(0, 50), 170.0, Color(FIRE, 0.42))
+			_who("engineer", p + Vector2(46, 34), PI, "work", h)
+			_stand(["vx_ob_coalsacks", "vx_ob_chainheap_0", "vx_ob_barrow_0", "vx_ob_barrels_1"][h % 4], p + Vector2(wide * 0.5, 20))
+		var way := top + 0.88 * deep
+		for i in range(3):
+			slides.append(["vx_ss_ladle" if i % 2 == 0 else "vx_cd_trolley", Vector2(r.position.x + 36.0, way), Vector2(r.end.x - 36.0, way), 30.0, 0.0, i * 11 + j * 5 + n])
+		for i in range(maxi(1, int(r.size.x / 300.0))):
+			_walks("dockhand", Vector2(r.position.x + 60.0 + i * 280.0, way + 20.0), Vector2(r.position.x + 230.0 + i * 280.0, way + 20.0), n * 13 + i + j * 3)
+
+## Boilers two by two, and the watch that feeds them, washes and eats by them.
+func _boilers(r: Rect2, n: int):
+	_floor(r, "vx_sd_floor_works")
+	var ny := maxi(1, int(r.size.y / (8.4 * T)))
+	var deep := r.size.y / ny
+	var nx := maxi(2, int(r.size.x / (6.6 * T)))
+	var wide := r.size.x / nx
+	for j in range(ny):
+		var y := r.position.y + (j + 0.52) * deep
+		for i in range(nx):
+			var h := Vary.cell_hash(i, j, 120 + n)
+			var p := Vector2(r.position.x + (i + 0.5) * wide, y)
+			if (i * 2 + j * 3 + n) % 5 == 4:                         # off watch
+				_stand("vx_decor_table_long", p + Vector2(0, 14))
+				for e in range(4):
+					var q := p + Vector2(-20 if e % 2 else 20, -3 if e < 2 else 31)
+					_stand("vx_decor_stool", q)
+					if (h + e) % 4:
+						_who("dockhand" if e % 2 else "engineer", q, PI * 0.5 if e < 2 else -PI * 0.5, "eat", h + e, 0.0, "sit")
+				_stand("vx_ob_dryrack_%d" % (h % 2), p + Vector2(-10, -46))
+				_warm(p, 100.0)
+				continue
+			_stand("vx_ss_boiler", p)
+			puffs.append([p + Vector2(-28, -8), 112.0])
+			fires.append([p + Vector2(0, 26), 16.0, 170.0, h % 9])
+			_warm(p + Vector2(0, 40), 110.0, Color(FIRE, 0.36))
+			if h % 3:
+				_who("engineer" if h % 2 else "dockhand", p + Vector2([-24, 24][h % 2], 46), -PI * 0.5, "work", h)
+			_stand(["vx_ob_coalsacks", "vx_ob_barrow_0", "vx_ob_barrels_0", "vx_ob_coalsacks", "vx_ob_chainheap_0"][h % 5], p + Vector2(wide * 0.5, 30))
+		_walks("dockhand", Vector2(r.position.x + 40.0, y + 66.0), Vector2(r.end.x - 40.0, y + 66.0), n * 11 + j)
+
+## Ground that caught fire the year they came and has burned ever since: a way
+## of plate across it, chimneys it made for itself, an old hull sunk to its ribs.
+func _burning(r: Rect2, n: int):
+	var w := int(r.size.x / T)
+	var d := int(r.size.y / T)
+	var path := func(x: int, y: int) -> bool: return absf(y - d * 0.55 - sin(x * 0.3 + n) * 2.0) < 1.1 or absf(x - w * 0.36 - sin(y * 0.4) * 1.3) < 1.0
+	for y in range(d):
+		for x in range(w):
+			var p := r.position + Vector2(x + 0.5, y + 0.5) * T
+			var e := mini(mini(x, y), mini(w - 1 - x, d - 1 - y))
+			var nm := slag(x, y, sin(x * 0.42 + n) + sin(y * 0.5 + x * 0.21) + sin(x * 0.17 - y * 0.31 + n * 2.0) > -0.1)
+			if path.call(x, y):
+				nm = "vx_sd_floor_steel"
+			elif e == 0:
+				nm = "vx_rf_basalt"
+			room.add_static(nm, p, room.HALL_SLOT, 0.0, 0.0, -9000.0 + p.y)
+	for j in range(int(d / 6.0)):
+		for i in range(int(w / 6.5)):
+			var h := Vary.cell_hash(i, j, 130 + n)
+			var c := Vector2((i + 0.5) * w / int(w / 6.5) + (h % 5 - 2) * 0.35, (j + 0.55) * d / int(d / 6.0) + (h / 5 % 5 - 2) * 0.3)
+			var p := r.position + c * T
+			if range(-2, 3).any(func(q): return path.call(int(c.x) + q, int(c.y)) or path.call(int(c.x), int(c.y) + q)):
+				if h % 3 == 0:                                       # who works it, and what they fetch out
+					_stand(["vx_ob_barrow_0", "vx_ob_chainheap_0", "vx_ob_anchor_0", "vx_ob_barrels_0"][h % 4], p + Vector2(0, 30))
+					_who("engineer", p + Vector2(34, 32), PI, "work", h)
+				continue
+			_stand("vx_ss_vent" + ["", "_v2", "_v3", ""][h % 4], p)
+			fires.append([p + Vector2(0, 20), 26.0, 190.0, h % 11])
+			room.glow(p, 150.0, Color(1.0, 0.42, 0.1, 0.4))
+			if h % 4 != 2:
+				puffs.append([p, 44.0 if h % 4 != 1 else 28.0])
+	for i in range(4):
+		var x := 2 + (i * 9 + n * 2) % maxi(1, w - 4)
+		var p := r.position + Vector2(x + 0.5, d * 0.55 + sin(x * 0.3 + n) * 2.0 + 0.5) * T
+		_who(["town", "kid", "dockhand", "town"][i], p, [-PI * 0.5, PI * 0.5][i % 2], "watch", n * 9 + i)
+		room.lamp(p)
+
+## The tile of burning ground that goes there: they join up, 4 by 4, hot or gone out.
+static func slag(x: int, y: int, hot := true) -> String:
+	return "vx_ss_slag_%s%d" % ["" if hot else "c_", posmod(x, 4) + 4 * posmod(y, 4)]
+
+## Three gantries to a row, a hull under each at whatever layer it has got to.
+func _printers(r: Rect2, n: int):
+	_floor(r, "vx_sd_floor_steel")
+	var ny := maxi(1, int(r.size.y / (12.0 * T)))
+	var nx := maxi(1, int(r.size.x / (11.6 * T)))
+	var step := Vector2(r.size.x / nx, r.size.y / ny)
+	for j in range(ny):
+		for i in range(nx):
+			var h := Vary.cell_hash(i, j, 140 + n)
+			var p := r.position + Vector2((i + 0.5) * step.x, (j + 0.56) * step.y)
+			for y in range(-4, 4):
+				for x in range(-5, 5):
+					var q := p + Vector2(x + 0.5, y + 0.5) * T
+					room.add_static("vx_sd_floor_works", q, room.HALL_SLOT, 0.0, 0.1, -8990.0 + q.y)
+			var nm: String = ["vx_rust_frigate", "vx_rust_corvette", "vx_rust_destroyer", "vx_rust_hauler"][(i + j * 2 + n) % 4]
+			var s = room.vox.sprite(nm)
+			var k := 1.0
+			if s != null:
+				var d: Vector2 = room.Voxel.dims(s) * 1.5
+				k = minf(215.0 / d.x, 170.0 / d.y)
+			prints.append([nm, p, k, h % 90])
+			_stand("vx_ss_printer", p + Vector2(0, 8), 0.0, 0.0, p.y + 60.0)
+			_who("engineer", p + Vector2(-158, 60), 0.0, "work", h)
+			_who("officer" if h % 2 else "dockhand", p + Vector2(154, 66), PI, "watch", h + 1)
+			_stand("vx_ss_ingots" if h % 2 else "vx_ss_frame", p + Vector2(-60, 112))
+			_stand(["vx_ob_boxstack_1", "vx_ob_chainheap_0", "vx_ob_barrels_1"][h % 3], p + Vector2(70, 112))
+			_warm(p + Vector2(0, 80), 170.0)
+	_walks("dockhand", Vector2(r.position.x + 40.0, r.end.y - 14.0), Vector2(r.end.x - 40.0, r.end.y - 14.0), n * 7)
+
 # ----------------------------------------------------------------- moving
 
 func draw(v):
@@ -295,6 +441,21 @@ func draw(v):
 		if room.visible_at(p, 80.0, 60.0):
 			v.put("vx_ss_diggerwheel_%d" % (int(room.t * 8.0) % 4), p, 0.0, float(q[3]), NONE, float(q[1]), p.y)
 			v.add_light(p + Vector2(20, 10), 20.0, 130.0, Color(1.0, 0.6, 0.25), 1.0 + 0.3 * sin(room.t * 9.0))
+	for q in fires:
+		if room.visible_at(q[0], 90.0, 60.0):
+			var f := float(q[3])
+			v.add_light(q[0], float(q[1]), float(q[2]), Color(1.0, 0.5, 0.18), 1.5 + 0.3 * sin(room.t * 5.3 + f) + 0.2 * sin(room.t * 13.0 + f * 2.0))
+	for q in prints:
+		var p: Vector2 = q[1]
+		if room.visible_at(p, 200.0, 90.0):
+			var u := fmod(room.t / 90.0 + float(q[3]) / 90.0, 1.0)
+			var done := clampf(u * 1.15, 0.06, 1.0)
+			v.put(q[0], p, 0.0, q[2], Voxel.cut(v.engines(Color(0, 0, 0, 1), v.ENGINES_OFF), done), 4.0, p.y)
+			var side := sin(room.t * 0.9 + float(q[3])) * 88.0
+			var z := lerpf(26.0, 104.0, done)
+			v.put("vx_ss_printhead", p + Vector2(side, 4.0), 0.0, 1.0, NONE, z, p.y + 58.0)
+			if done < 1.0:
+				v.add_light(p + Vector2(side, 10.0), z, 170.0, Color(1.0, 0.75, 0.4), 1.6 + 0.6 * sin(room.t * 23.0))
 	for q in puffs:
 		if room.visible_at(q[0], 60.0):
 			for i in range(3):

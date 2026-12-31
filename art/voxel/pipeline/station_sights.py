@@ -1,7 +1,8 @@
 """Interstellar Contractor: the SIGHTS beside the tube of the medium stations,
 in half-size blocks (stations/tube_sights.gd lays them out), a few pieces each
 station has and no other: Highbank's strongrooms, Aurora's falls of light,
-Glacier's ice works, the Cut at Ember.
+Glacier's ice works, the Cut at Ember, the clans' smelter, burning field and
+hull printers.
 
     python3 art/voxel/pipeline/station_sights.py [names...] [--look sheet.png]
 
@@ -26,6 +27,12 @@ z = up; the camera sees top and SOUTH faces), palette rows under 192 only.
 | vx_ss_books | a bookseller's tables |
 | vx_ss_hottub | a round tub, steaming, for Glacier's |
 | vx_ss_digger, vx_ss_diggerwheel | the wheel digger and its wheel, which looks down +x |
+| vx_ss_furnace, vx_ss_ladle, vx_ss_ingots | Anvil's smelter: a blast furnace (vx_ss_runner its channel), what carries the iron off, what it is poured into |
+| vx_ss_boiler | a boiler over its two fires |
+| vx_ss_slag_0.._15, vx_ss_slag_c_0.._15 | ground that burns underneath, and where it has gone out: a tile each of a patch 4 by 4 (x first, then north) |
+| vx_ss_vent, _v2, _v3 | a chimney of the burning field, a lower one, a hull's ribs in it |
+| vx_ss_printer, vx_ss_printhead | Foundry's gantry that lays a hull down in layers, and its head |
+| vx_ss_hearth, vx_ss_frame, _v2 | for the clans' streets: a fire to sit round, hull ribs on trestles |
 """
 import math
 import os
@@ -434,6 +441,283 @@ def orepile(v=0):
     return m
 
 
+# ============================================================ the clans
+
+
+def furnace():
+    """A blast furnace on its legs, its mouth open, a runner of iron out of it."""
+    m = model(92, 84, 112)
+    X, Y, Z = m._grid()
+    r = np.hypot(X, Y - 8)
+    for a in range(6):
+        x, y = 25 * math.cos(a * TAU / 6 + 0.5), 8 + 25 * math.sin(a * TAU / 6 + 0.5)
+        m.bar((x, y, 0), (x * 0.96, y, 16), 2.6, "opt_iron")
+    wall = np.where(Z < 34, 24 + (Z - 14) * 0.25, np.where(Z < 60, 29 - (Z - 34) * 0.16, 24.8 - (Z - 60) * 0.3))
+    on = (r < wall) & (Z > 14) & (Z < 92)
+    m.fill(on, "rusty")
+    course = (np.floor(Z / 3) + np.floor((np.arctan2(Y - 8, X) / TAU * 44) + np.floor(Z / 3) % 2 * 0.5)) % 2 == 0
+    m.g[on & course] = M["rust2"]
+    m.g[on & (np.abs((Z % 3) - 0.2) < 0.25)] = M["soot"]
+    for z in (16, 36, 60, 78, 90):
+        m.fill((r < wall + 1.6) & (r > wall - 3) & (np.abs(Z - z) < 1.6), "opt_iron")
+    for a in range(18):                                       # rivets
+        t = a * TAU / 18
+        for z in (16, 36, 60):
+            w = float(24 + (z - 14) * 0.25 if z < 34 else 29 - (z - 34) * 0.16) + 1.6
+            m.dot(w * math.cos(t), 8 + w * math.sin(t), z, "bare_metal", 0.8)
+    m.box(-9, -26, 14, 9, -12, 32, "opt_iron2")               # the mouth
+    m.box(-6.5, -27, 16, 6.5, -14, 29, "fire_yellow")
+    m.box(-6.5, -27, 24, 6.5, -20, 29, "fire_orange")
+    m.box(-11, -28, 32, 11, -16, 35, "gunmetal2")
+    m.box(-5, -41, 6, 5, -24, 16, "opt_iron2")                # the runner
+    m.box(-3, -41.5, 13, 3, -24, 16.5, "fire_orange")
+    m.box(-1.5, -41.5, 14, 1.5, -24, 16.6, "fire_yellow")
+    for s in (-1, 1):                                          # blast pipes round its waist
+        m.bar((s * 33, -8, 26), (s * 33, 24, 26), 3.2, "copper")
+        m.bar((s * 33, -8, 26), (s * 24, -16, 24), 2.2, "copper")
+        m.bar((s * 33, 24, 26), (s * 33, 24, 70), 3.2, "gunmetal")
+        m.block(s * 38 - 6, 10, 0, s * 38 + 6, 34, 40, "gunmetal2", r=3, top="gunmetal")
+        for z in (8, 18, 28):
+            m.box(s * 38 - 4, 9.5, z, s * 38 + 4, 11, z + 5, "lamp_amber" if z == 18 else "radiator")
+    drum(m, 0, 8, 90, 98, 17, "gunmetal")
+    drum(m, 0, 8, 94, 99, 13, "fire_orange")
+    drum(m, 0, 8, 98, 110, 6, "opt_iron", 4)
+    rail(m, -24, 24, -17, 62, "opt_yellow", 8, 8)
+    m.box(-25, -18, 60, 25, -10, 62, "opt_iron")
+    ladder(m, 20, -20, 0, 60, "opt_yellow2")
+    wear(m, "opt_iron", "rusty", 0.25, 9, 5)
+    return m
+
+
+def ladle():
+    m = model(44, 36, 40)
+    X, Y, Z = m._grid()
+    r = np.hypot(X, Y)
+    m.fill((r < 11 + Z * 0.16) & (Z < 24), "opt_iron")
+    m.fill((r < 12.6) & (Z > 18) & (Z < 25), 0)
+    m.fill((r < 12.6) & (Z > 17) & (Z < 19), "fire_orange")
+    m.fill((r < 9) & (Z > 18) & (Z < 19.5), "fire_yellow")
+    m.fill((r < 16.5) & (r > 13) & (Z > 22) & (Z < 25), "gunmetal2")
+    for s in (-1, 1):
+        m.bar((s * 16, 0, 16), (s * 16, 0, 34), 1.4, "opt_yellow")
+        cyl_x(m, s * 17 - 2, s * 17 + 2, 0, 16, 3, "steel2")
+    m.bar((-16, 0, 34), (16, 0, 34), 1.6, "opt_yellow")
+    m.bar((0, 0, 34), (0, 0, 40), 1.0, "steel")
+    return m
+
+
+def ingots():
+    """Plate and bar, stacked still glowing."""
+    m = model(64, 38, 18)
+    for y in (-12, 12):
+        m.box(-29, y - 2, 0, 29, y + 2, 2, "opt_iron2")
+    for lay in range(4):
+        for i in range(5 - lay):
+            y = (i - (4 - lay) / 2) * 6.6
+            hot = ("fire_deep", "fire_orange", "fire_red", "rusty")[(i + lay) % 4] if lay > 1 else ("gunmetal", "opt_iron", "gunmetal2")[(i + lay) % 3]
+            m.block(-28 + lay, y - 2.8, 2 + lay * 3.4, 28 - lay, y + 2.8, 5 + lay * 3.4, hot, r=0.7)
+    return m
+
+
+def boiler():
+    """Two furnace doors, a drum over them and a wheel to keep the steam honest."""
+    m = model(72, 44, 78)
+    m.block(-32, -14, 0, 32, 16, 30, "rust2", r=1)
+    Xs, Ys, Zs = m._grid()
+    m.g[(m.g == M["rust2"]) & (np.abs(Zs % 3 - 0.2) < 0.25)] = M["soot"]
+    m.g[(m.g == M["rust2"]) & (np.abs((Xs + (np.floor(Zs / 3) % 2) * 2.5) % 5 - 0.2) < 0.25)] = M["soot"]
+    for x in (-16, 16):
+        m.block(x - 10, -16, 3, x + 10, -13, 22, "opt_iron", r=2)
+        m.box(x - 7, -17, 6, x + 7, -14, 18, "fire_orange")
+        m.box(x - 7, -17, 6, x + 7, -14, 10, "fire_yellow")
+        for k in range(-6, 7, 3):
+            m.box(x + k - 0.4, -17.5, 6, x + k + 0.4, -16.5, 18, "opt_iron2")
+        m.block(x + 8, -21, 3, x + 9.5, -13, 21, "gunmetal", r=0.5)
+    cyl_x(m, -34, 34, 2, 44, 14, "gunmetal")
+    for x in (-28, -10, 10, 28):
+        cyl_x(m, x - 1.4, x + 1.4, 2, 44, 14.8, "brass")
+    for s in (-1, 1):
+        cyl_x(m, s * 34 - 1, s * 34 + 1, 2, 44, 11, "rusty")
+    cyl_y(m, 0, -14, -12, 44, 6, "atlas_cream")
+    cyl_y(m, 0, -14.6, -12, 44, 7, "brass", 5.6)
+    m.bar((0, -14.4, 44), (3, -14.4, 47), 0.5, "red")
+    m.bar((-20, 6, 56), (-20, 6, 76), 5, "opt_iron")
+    m.bar((-20, 6, 72), (-20, 6, 77), 6, "opt_iron2")
+    m.bar((20, 2, 56), (20, 2, 66), 2, "copper")
+    m.bar((20, 2, 66), (34, 2, 66), 2, "copper")
+    m.bar((34, 2, 66), (34, 2, 0), 2, "copper")
+    wear(m, "gunmetal", "rusty", 0.22, 8, 4)
+    return m
+
+
+SLAG = 4                                                     # tiles each way before it repeats
+
+
+def _crust():
+    """Cooled crust in plates, over the whole patch: how far to the nearest crack, which plate, how hot it is below."""
+    n = SLAG * 32
+    rng = np.random.default_rng(23)
+    pts = np.array([((i + 0.5 + rng.uniform(-0.42, 0.42)) * n / 7, (j + 0.5 + rng.uniform(-0.42, 0.42)) * n / 7) for i in range(7) for j in range(7)])
+    x, y = np.meshgrid(np.arange(n) + 0.5, np.arange(n) + 0.5, indexing="ij")
+    wx = x + 2.2 * np.sin(TAU * (y * 5 / n + 0.2)) + 1.2 * np.sin(TAU * y * 13 / n)
+    wy = y + 2.2 * np.sin(TAU * (x * 6 / n + 0.7)) + 1.2 * np.sin(TAU * x * 11 / n)
+    d = np.stack([np.hypot((wx - a + n / 2) % n - n / 2, (wy - b + n / 2) % n - n / 2) for a, b in pts])
+    o = np.sort(d, 0)
+    hot = np.sin(TAU * (x / n + 0.1)) + np.sin(TAU * (y * 2 / n + x / n)) + 0.7 * np.sin(TAU * (y / n - x * 2 / n + 0.4))
+    return o[1] - o[0], d.argmin(0), hot
+
+
+def slag(i, j, cold=False):
+    """Ground that is still burning: plates of black crust, and what is under it. One tile of the patch."""
+    m = model(16, 16, 5)
+    m.soft = False
+    gap, plate, hot = (a[i * 32:i * 32 + 32, j * 32:j * 32 + 32] for a in _crust())
+    wide = np.clip(1.6 + hot * 0.9, 0.9, 3.6)
+    hot = hot - 3 if cold else hot - 0.2
+    ox, oy = (m.g.shape[0] - 32) // 2, (m.g.shape[1] - 32) // 2
+    for z in range(5):
+        lay = np.zeros((32, 32), m.g.dtype)
+        tall = np.where(gap > wide + 0.8, 3 + plate % 2, 2)
+        solid = z < tall
+        lay[solid] = M["soot"]
+        lay[solid & (plate % 4 == 0)] = M["gunmetal2"]
+        lay[solid & (z >= 2) & (gap < wide + 2.2) & (gap > wide + 0.8)] = M["opt_iron2" if cold else "rusty"]
+        lit = gap <= wide + 0.8
+        lay[solid & lit] = M["fire_dark"]
+        lay[solid & lit & (hot > -0.5)] = M["fire_red"]
+        lay[solid & (gap < wide * 0.6) & (hot > 0.5)] = M["fire_orange"]
+        m.g[ox:ox + 32, oy:oy + 32, z] = lay
+    return m
+
+
+def runner():
+    """The channel the iron runs away in, a tile, east and west."""
+    m = model(16, 16, 6)
+    m.soft = False
+    m.box(-8, -8, 0, 8, 8, 2, "opt_iron2")
+    m.box(-8, -6, 0, 8, -4, 4, "opt_iron")
+    m.box(-8, 4, 0, 8, 6, 4, "opt_iron")
+    m.box(-8, -4, 2, 8, 4, 2.6, "fire_orange")
+    for y, x0, x1 in ((-2, -8, 8), (1.5, -8, -1), (1.5, 4, 8)):
+        m.box(x0, y - 0.6, 2, x1, y + 0.6, 2.6, "fire_yellow")
+    m.box(-3, 2.6, 2, 3, 3.6, 3, "fire_red")
+    return m
+
+
+def flamevent(v=0):
+    """A chimney the field made for itself, or a wreck half sunk in it."""
+    m = model(48, 44, 44)
+    X, Y, Z = m._grid()
+    n = finer.noise3(m.g.shape, 9, 90 + v) - 0.5
+    r = np.hypot(X, Y * 1.1) + n * 9
+    if v < 2:
+        h = (30, 20)[v]
+        m.fill((r < 19 - Z * 0.36) & (Z < h + n * 8), "rock1")
+        m.fill((r < 6.5) & (Z > h - 9), 0)
+        m.fill((r < 7) & (Z > h - 11) & (Z < h - 8), "fire_yellow")
+        glow = (m.g > 0) & (np.abs(n + 0.02) < 0.028) & (Z < h - 3)
+        m.g[glow] = M["fire_orange"]
+        m.g[(m.g == M["rock1"]) & (n > 0.17)] = M["soot"]
+        m.g[(m.g == M["rock1"]) & (n < -0.18)] = M["rusty"]
+    else:                                                    # ribs of a hull
+        for k in range(4):
+            x = -16 + k * 10
+            pts = [(x, 15, 0), (x + 3, 14, 18 - k * 2), (x + 5, 4, 30 - k * 3), (x + 6, -6, 33 - k * 5)]
+            for a, b in zip(pts, pts[1:]):
+                m.bar(a, b, 1.8, "opt_iron")
+        m.bar((-14, 14, 16), (20, 14, 9), 1.4, "opt_iron2")
+        m.box(-18, 12, 0, 6, 16, 12, "rust")
+        m.fill((np.hypot(X, Y) < 20 + n * 10) & (Z < 3 + n * 4), "soot")
+        m.fill((np.hypot(X - 2, Y) < 9 + n * 14) & (Z < 2.6), "fire_orange")
+        wear(m, "opt_iron", "rusty", 0.4, 8, 5)
+    return m
+
+
+def printer():
+    """The gantry that lays a hull down layer on layer, and its heads."""
+    m = model(192, 40, 112)
+    m.soft = False
+    for s in (-1, 1):
+        x = s * 86
+        m.block(x - 9, -17, 0, x + 9, 17, 5, "gunmetal2", r=2)
+        for y in (-11, 11):
+            m.box(x - 3, y - 3, 5, x + 3, y + 3, 92, "opt_yellow")
+            m.box(x - 1, y - 3.4, 8, x + 1, y + 3.4, 90, "opt_iron")
+        for z in range(8, 84, 14):
+            m.bar((x, -11, z), (x, 11, z + 12), 0.9, "opt_yellow2")
+            m.bar((x, 11, z), (x, -11, z + 12), 0.9, "opt_yellow2")
+        m.block(x - 7, -14, 40, x + 7, 14, 56, "gunmetal", r=2)
+        m.box(x - 5, -14.6, 44, x + 5, -13.6, 52, "lamp_amber" if s > 0 else "radiator")
+    for y in (-11, 11):
+        m.box(-92, y - 3, 90, 92, y + 3, 98, "opt_yellow")
+        for x in range(-84, 85, 14):
+            m.bar((x, y - 3.3, 91), (x + 7, y - 3.3, 97), 0.6, "opt_iron")
+    for x in range(-80, 81, 20):
+        m.box(x - 2, -11, 92, x + 2, 11, 96, "opt_yellow2")
+    for k, x in enumerate((-60, 60)):                          # reels of wire on top
+        cyl_y(m, x, -9, 9, 105, 8, "copper", 0)
+        for y in (-10, 10):
+            cyl_y(m, x, y - 1, y + 1, 105, 10, "opt_iron2")
+    hazard(m, -96, -18, 0, 96, -16, 5)
+    m.dot(-90, -14, 99, "lamp_red", 1.6)
+    m.dot(90, -14, 99, "lamp_red", 1.6)
+    wear(m, "opt_yellow", "opt_yellow2", 0.3, 10, 3)
+    return m
+
+
+def printhead():
+    m = model(40, 34, 34)
+    m.soft = False
+    m.block(-14, -15, 18, 14, 15, 30, "gunmetal", r=2, top="opt_iron")
+    m.box(-10, -15.6, 21, 10, -14.6, 27, "opt_yellow")
+    hazard(m, -10, -16, 21, 10, -14.4, 27)
+    for x in (-8, 0, 8):
+        m.bar((x, 0, 18), (x, 0, 7), 2.2, "steel2", 1.0)
+        m.bar((x, 0, 7), (x, 0, 3), 0.9, "fire_white")
+    for x in (-12, 12):
+        m.bar((x, 6, 30), (x * 0.5, 6, 33.5), 1.2, "copper")
+    m.box(-16, -3, 22, 16, 3, 26, "steel")
+    return m
+
+
+def hearth():
+    """A fire in half a boiler, logs to sit on round it."""
+    m = model(58, 48, 26)
+    X, Y, Z = m._grid()
+    r = np.hypot(X, Y)
+    m.fill((r < 13 + Z * 0.3) & (Z > 1) & (Z < 10), "opt_iron")
+    m.fill((r < 13.4) & (Z > 7) & (Z < 11), 0)
+    m.fill((r < 13.4) & (Z > 6) & (Z < 8), "fire_deep")
+    m.fill((r < 16.6) & (r > 14.6) & (Z > 8) & (Z < 10), "rusty")
+    for k in range(5):
+        a = k * TAU / 5
+        m.bar((10 * math.cos(a), 10 * math.sin(a), 8), (0, 0, 15), 1.7, "bark2" if k % 2 else "soot")
+    for x, y, h, w in ((0, 0, 24, 4.5), (-5, 2, 18, 3.4), (5, 1, 19, 3.4), (1, -5, 16, 3.2)):
+        for z in np.arange(8, h, 0.5):
+            t = (z - 8) / (h - 8)
+            m.ellipsoid((x + math.sin(z * 0.7) * 0.8, y, z), (w * (1 - t) + 0.4, w * (1 - t) + 0.4, 0.8), "fire_yellow" if t < 0.35 else "fire_orange" if t < 0.75 else "fire_red")
+    return m
+
+
+def frame(v=0):
+    """Ribs of a hull just bent, on their trestles: no two alike."""
+    m = model(96, 40, 40)
+    m.soft = False
+    for x in (-30, 0, 30):
+        m.box(x - 1.5, -15, 0, x + 1.5, -12, 12, "opt_yellow2")
+        m.box(x - 1.5, 12, 0, x + 1.5, 15, 12, "opt_yellow2")
+        m.box(x - 2, -16, 11, x + 2, 16, 13, "opt_yellow")
+    for k in range(4 - v):
+        y = -10 + k * (7 + v * 2)
+        pts = [(-42 + k * 2, y, 14), (-34, y, 22 + v * 4), (-14, y, 28 + v * 5), (14, y, 28 + v * 5), (34, y, 22 + v * 4), (42 - k * 2, y, 14)]
+        for a, b in zip(pts, pts[1:]):
+            m.bar(a, b, 2.0, "gunmetal")
+            m.bar((a[0], a[1], a[2] + 1.6), (b[0], b[1], b[2] + 1.6), 0.9, "rusty" if k % 2 else "opt_iron")
+        m.bar((-42 + k * 2, y, 14), (42 - k * 2, y, 14), 1.3, "steel2")
+        m.ellipsoid((pts[1 + k][0], y, pts[1 + k][2]), (2.2, 2.2, 2.2), "fire_orange")
+    return m
+
+
 # ============================================================ in the streets
 
 
@@ -515,6 +799,10 @@ MODELS = {
     "vx_ss_icesaw": icesaw, "vx_ss_icewire": icewire, "vx_ss_iceraw": iceraw, "vx_ss_iceblock": iceblock, "vx_ss_iceblock_v2": lambda: iceblock(1),
     "vx_ss_seam": seam, "vx_ss_seam_v2": lambda: seam(1), "vx_ss_seam_v3": lambda: seam(2),
     "vx_ss_digger": digger, **{"vx_ss_diggerwheel_%d" % i: (lambda i=i: diggerwheel(i)) for i in range(4)},
+    "vx_ss_furnace": furnace, "vx_ss_runner": runner, "vx_ss_ladle": ladle, "vx_ss_ingots": ingots, "vx_ss_boiler": boiler, "vx_ss_hearth": hearth, "vx_ss_frame": frame, "vx_ss_frame_v2": lambda: frame(1),
+    **{"vx_ss_slag%s_%d" % ("_c" if c else "", k): (lambda k=k, c=c: slag(k % SLAG, k // SLAG, c)) for k in range(SLAG * SLAG) for c in (False, True)},
+    **{"vx_ss_vent" + ("_v%d" % (v + 1) if v else ""): (lambda v=v: flamevent(v)) for v in range(3)},
+    "vx_ss_printer": printer, "vx_ss_printhead": printhead,
 }
 
 

@@ -26,7 +26,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_slants, test_trams, test_picker, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_dressed_shops, test_browse_zoom, test_tube, test_show_ships, test_tube_more, test_tube_hold, test_tube_hive, test_tube_concord, test_tube_concord_out, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
+	return [test_plans, test_decks, test_slants, test_trams, test_picker, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_dressed_shops, test_browse_zoom, test_tube, test_show_ships, test_tube_more, test_tube_hold, test_tube_hive, test_tube_concord, test_tube_concord_out, test_tube_clans, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -523,6 +523,10 @@ func test_tube_concord():
 
 func test_tube_concord_out():
 	_medium({"glacier": ["iceworks", "vx_ss_icesaw"], "ember": ["thecut", "vx_ss_digger"]})
+
+## The clans' working stations, iron and fire beside the line.
+func test_tube_clans():
+	_medium({"anvil": ["smelter", "vx_ss_furnace"], "cinder": ["burning", "vx_ss_vent"], "foundry": ["printers", "vx_ss_printer"]})
 
 ## Three stops, every shop, the landmark, the cards and the rides, homes and yards, and what only it has beside the line.
 func _medium(them: Dictionary, played := true):
