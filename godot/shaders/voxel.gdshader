@@ -106,6 +106,7 @@ uniform float cast_dark = 0.5;
 uniform sampler2D lightmap : filter_linear, repeat_disable, hint_default_black;
 uniform vec4 lightmap_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float lightmap_k = 0.0;
+uniform float soft = 0.0;                       // > 0: bright surfaces level off here too, light map or not (stations, space); more starts sooner
 // The voxel node's global transform, inverted (voxel.gd sets it each draw):
 // MODEL_MATRIX carries each sprite's own draw transform, so this takes a
 // pixel back to the room's world units whatever the camera does.
@@ -1168,10 +1169,13 @@ void fragment() {
 			float near_k = 1.0 + 0.3 * clamp(hw / 48.0, 0.0, 1.0);
 			col += albedo * texture(lightmap, luv).rgb * lightmap_k * up * near_k;
 		}
+	}
+	if (lightmap_k > 0.0 || soft > 0.0) {
 		// under many lamps a pale floor levels off instead of going white: its
 		// seams, its colour and the light's own colour stay
 		float hot = max(col.r, max(col.g, col.b));
-		if (hot > 0.68) col *= (0.68 + 0.32 * (1.0 - exp(-(hot - 0.68) / 0.42))) / hot;
+		float knee = 0.68 - 0.2 * soft;
+		if (hot > knee) col *= (knee + (1.0 - knee) * (1.0 - exp(-(hot - knee) / 0.42))) / hot;
 	}
 
 	float holo = 1.0;                           // a limb of energy is a hologram: how solid it is here

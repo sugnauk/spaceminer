@@ -57,6 +57,7 @@ func _init(game):
 	layer.draw_fn = draw_layer
 	layer.material.set_shader_parameter("shade_reach", 60.0)     # tall stations throw their whole shadow
 	layer.material.set_shader_parameter("rock_beds", true)
+	layer.material.set_shader_parameter("soft", 0.5)             # white hulls keep their plates in full sun
 	fx = Node2D.new()
 	var m := CanvasItemMaterial.new()
 	m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
