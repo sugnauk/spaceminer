@@ -194,6 +194,39 @@ rest("nest_door", -15, lambda r, p: mix(0.9, (wet("mud", 0.7, 2, -2, 0.5, 0.2), 
 rest("burrow", -14, lambda r, p: mix(1.5, (rubble(1.4, r, 0.5, 0.6), 0, 0.9), (some("rumble", 1.45, 0.6, r, (28, 300)) * swell(1.45, 0.3, 0.35, 0.5), 0, 1), (steel("mud", 0.5, 0.5, 0.3), 0.3, 0.5)), **B)
 rest("wing", -15.5, lambda r, p: mix(0.55, (air(0.5, r, 60, 1400, 0.13, 0.1), 0, 1), (steel("cloth_a", 0.6 * p, 0.2, 0.1), 0.03, 0.6), (thump(85, 50, 0.3, 0.07), 0.08, 0.4)), 2, **B)
 
+# -------------------------------------------------- your lights off (lights_out.gd)
+def murmur(d, r, p=1.0):
+    """Somebody whispering on a radio far off: breath through a mouth that keeps
+    changing shape, a syllable at a time, with no words in it."""
+    n = int(SR * d)
+    x = np.zeros((n, 2))
+    at = 0.12
+    while at < d - 0.45:
+        for _ in range(int(r.integers(2, 6))):           # a few syllables, then a breath
+            s = float(r.uniform(0.09, 0.2))
+            if at + s > d - 0.25:
+                break
+            f1, f2 = r.uniform(380, 820) * p, r.uniform(1100, 2300) * p
+            hiss = r.normal(size=(int(SR * s), 1)).repeat(2, 1)
+            y = 1.0 * lowpass(highpass(hiss, f1 * 0.8), f1 * 1.25) + 0.8 * lowpass(highpass(hiss, f2 * 0.88), f2 * 1.14)
+            if r.uniform() < 0.4:                        # an s or a t in front of it
+                k = int(SR * 0.05)
+                y[:k] += 0.55 * highpass(hiss[:k], 2500)
+            y = y * np.sin(np.linspace(0, np.pi, len(y)))[:, None] ** 0.7 * r.uniform(0.5, 1.0)
+            add(x, y, at)
+            at += s * r.uniform(0.85, 1.15)
+        at += r.uniform(0.12, 0.35)
+    return unit(lowpass(highpass(x, 420), 3000))
+
+
+rest("dark_cut", -15, lambda r, p: mix(1.3, (steel("lever", 0.8, 0.06, 0.05), 0, 0.7), (steel("breech", 0.6, 0.06, 0.06), 0.03, 0.8), (thump(84, 38, 0.5, 0.12), 0.04, 0.8), (some("em_low", 1.2, np.interp(np.linspace(0, 1, int(SR * 1.2)), (0, 1), (0.8, 0.3)), r, (50, 900)) * swell(1.2, 0.01, 0.35), 0.03, 0.55)), room=0.35, d=1.2)
+rest("dark_lamp", -23, lambda r, p: mix(0.45, (steel("button", 0.75 * p, 0.02, 0.02), 0, 1), (steel("knock_b", 1.2 * p, 0.01, 0.015), 0.004, 0.4), (ring("glass_a", 1.5 * p, 0.05, 0.3), 0.03, 0.12), (some("em_ticks", 0.12, p, r, (900, 5000)) * swell(0.12, 0.005, 0.03), 0, 0.25)), 3, room=0.22, d=0.6)
+rest("dark_cool", -26, lambda r, p: mix(1.1, (clicks(1.0, r, 4, "metal_c", 1.3 * p, 0.21), 0, 0.8), (steel("groan", 0.38 * p, 0.35, 0.2), 0.25, 0.3)), 3, room=0.4, d=1.2)
+rest("dark_ping", -22, lambda r, p: mix(1.7, (lowpass(ring("bell", 1.1, 0.3, 1.5), 1500), 0, 0.8), (thump(196, 190, 0.8, 0.2), 0, 0.5), (lowpass(ring("bell", 1.1, 0.25, 1.0), 900), 0.42, 0.22)), room=0.4, d=1.5, crisp=0)
+rest("dark_sweep", -22, lambda r, p: mix(1.8, (some("em_low", 1.7, np.interp(np.linspace(0, 1, int(SR * 1.7)), (0, 0.4, 1), (0.7, 1.0, 0.6)), r, (90, 1100)) * swell(1.7, 0.6, 0.4), 0, 1), (some("gas", 1.7, 0.4, r, (200, 900)) * swell(1.7, 0.65, 0.35), 0, 0.3)), room=0.2)
+rest("dark_whisper", -25, lambda r, p: mix(2.6, (murmur(2.5, r, p), 0, 0.8), (some("em_ticks", 2.5, 0.7, r, (500, 3000)) * swell(2.5, 0.2, 0.6, 1.4), 0, 0.12), (some("em_tear", 2.5, 0.6, r, (600, 2600)) * swell(2.5, 0.15, 0.6, 1.5), 0, 0.10)), 3, room=0.05, d=0.3, crisp=0, win=0.5)
+
+
 if __name__ == "__main__":
     want = sys.argv[2:]
     for nm in OUT:

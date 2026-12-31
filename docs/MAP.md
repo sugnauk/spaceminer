@@ -451,6 +451,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - contraband
 - black_trade → `btrade` (the drug trade: market prices, contacts who sell, crew bosses, city dealers)
 - dead_drop → `drops` (mid-space drop-offs: smuggling runs handed over at a mark in empty space, lights off; the patrol and the crews who turn up instead)
+- lights_out → `g.drops.lights` (your ship going dark at a drop-off: lamps, engines, sky, overheard radio)
 - smuggling
 - intel
 - piracy
