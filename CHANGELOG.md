@@ -2,6 +2,26 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.438.0 (2026-12-31)
+
+- Ore in your home base's cargo bay now counts for crafting. Your stock is used first, then the bay. Plants on plain Auto still leave your crates alone.
+- Ship guns heat up as they fire. Let go now and then to cool them, or they lock until they have vented. Better cooling helps.
+- Your shots hit a fifth harder to make up for it, and Overdrive starts with cold guns.
+- Enemy guns overheat too: when a ship glows and vents steam it can't shoot and takes a third more damage.
+- Keth, Silith and Vharr Gate are far bigger, with three stops each joined by a tube. Every shop you know is still there.
+- Beside the line: sacs of resin tapped at Keth, the glass Silith grows, lit from its roots, and the horns at Vharr Gate that look at everything that comes in.
+- Sneaking on foot is new. Enemies need a moment to work out who you are: a ring over their head fills while they look, and out of sight it empties again.
+- Lose them in a fight and they search where they last saw you, by torchlight, then give up and go back. While an alarm rings they don't.
+- Take down anyone who hasn't noticed you from behind. Search them, then drag the body off or hide it in a locker.
+- A body lying in the open is found, and somebody who doesn't answer the radio is missed. Either way two more come to look.
+- Throw an empty can to draw them off: it is always there among your grenades, and on touch it has its own LURE button while nobody knows you're there.
+- Light matters. Pull the breaker and guards put strong torches on: a beam on you shows you to all of them at once, while in the dark with your suit light off they need much longer. Crates and walls block the beam.
+- Asteroids and wrecks stop shots and missiles in a fight, yours and theirs.
+- Put one between you and an enemy and it can't shoot you. Stay there and it loses you, and goes to where it last saw you.
+- Enemy ships fly round asteroids instead of through them.
+- Townspeople at outposts no longer walk through houses, fences and crates
+- Townspeople at outposts like Nyx no longer stay at their doors because they can't find a way to work
+
 ## v0.437.0 (2026-12-31)
 
 - Anvil, Cinder and Foundry are far bigger, with three stops each joined by a tube. Every shop you know is still there.
