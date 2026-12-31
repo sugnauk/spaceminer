@@ -85,6 +85,9 @@ func _lift_hall():
 			if i % 2 == 0:
 				room._thing("planter", _at(l[0] + s * 5.0, l[1] + 0.4))
 		room.doorways.append(Rect2(p + Vector2(-44, -8), Vector2(88, 88)))
+	if room.plan.has("foot"):
+		_boards()
+		return
 	var a: Array = room.plan.areas[0]
 	var cx: float = a[0] + a[2] * 0.5
 	for s in [-1.0, 1.0]:
@@ -94,10 +97,20 @@ func _lift_hall():
 	room._way_sign(_at(cx, a[1] + 6.4))
 	room._way_sign(_at(cx + (7.0 if a[2] > 80 else 0.0), a[1] + 19.6))
 
+## A small station's: a screen between one lift and the next, and a sign to everything.
+func _boards():
+	var l: Array = room.plan.lifts
+	for i in range(l.size() - 1):
+		var x: float = (l[i][0] + l[i + 1][0]) * 0.5
+		_lit("vx_int_screen", x, l[i][1] - 0.6, Vector2(98, 8), ICE, 80.0)
+		_watch(x, l[i][1] + 1.0)
+	room._way_sign(_at((l[2][0] + l[3][0]) * 0.5, l[2][1] + 3.2))
+
 ## Somewhere to wait: seats in rows, tables, green, a screen on the wall.
 func _lounge(r: Rect2):
-	for j in range(2):
-		for i in range(4):
+	var foot: bool = room.plan.has("foot")          # places of any size there
+	for j in range(clampi(int(r.size.y / 4.6), 1, 3) if foot else 2):
+		for i in range(clampi(int(r.size.x / 8.0), 1, 5) if foot else 4):
 			room.dress(0, ["seats", "plants", "seats", "dining"][(i + j) % 4], r.position.x + 4.0 + i * 8.0, 3.4, [r.position.y + 0.6 + j * 4.6, r.position.y + 3.6 + j * 4.6])
 	room.lamp(_at(r.get_center().x, r.get_center().y))
 

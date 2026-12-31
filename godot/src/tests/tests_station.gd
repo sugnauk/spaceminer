@@ -26,7 +26,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_slants, test_trams, test_picker, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_dressed_shops, test_browse_zoom, test_tube, test_show_ships, test_tube_more, test_tube_hold, test_tube_hive, test_tube_concord, test_tube_concord_out, test_tube_clans, test_tube_swarm, test_tube_free, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
+	return [test_plans, test_decks, test_slants, test_trams, test_picker, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_dressed_shops, test_browse_zoom, test_tube, test_show_ships, test_tube_more, test_tube_hold, test_tube_hive, test_tube_concord, test_tube_concord_out, test_tube_clans, test_tube_swarm, test_tube_free, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south, test_foot_works, test_foot_far, test_foot_pale, test_foot_brood, test_foot_iron]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -561,6 +561,74 @@ func _medium(them: Dictionary, played := true):
 				if Rect2(a[1], a[2], a[3], a[4]).intersects(Rect2(b[0], b[1], b[2], b[3])):
 					on_line.append([a, b])
 		ok(on_line.is_empty(), "%s: no house stands in a sight" % key)
+	_off()
+
+## The small stations: no tube, everything on foot from the lifts (stations/walk_deck.gd).
+func test_foot_works():
+	_foot("abandoned_works", 1, "vx_lw_press_cold")
+
+func test_foot_far():
+	_foot("farwatch", 3, "vx_ob_masttall")
+
+func test_foot_pale():
+	_foot("pale_reach", 4, "vx_wo_relic_stone")
+
+func test_foot_brood():
+	_foot("broodfall", 3, "vx_sm_eggs", false)
+
+func test_foot_iron():
+	_foot("ironwake", 3, "vx_oh_pithead_0", false)
+
+## Every shop, shelf, lift and place can be walked to from any lift, people are about
+## in all of them, its own tower stands and so does what only it has.
+func _foot(key: String, many: int, its: String, played := true):
+	var room = _tube({}, key)
+	ok(room.scene_file_path == g.exchange.WALK and room.areas.size() == many and room.stops.is_empty(), "%s: %d places and no tube" % [key, many])
+	var seen := _walk(room, room.lift_front(room.hangar_lift()))
+	var lost: Array = []
+	for z in range(Items.ZONES.size()):
+		if room.zone_open(z) and not _near(seen, room.shop_entry(z), 16.0):
+			lost.append(Items.ZONES[z].id)
+	for d in room.displays:
+		if str(d.base) != "none" and not _near(seen, d.get("ap", d.p), 44.0):
+			lost.append(d.item)
+	for c in room.bank.cars:
+		if not _near(seen, c.front(), 12.0):
+			lost.append("a lift")
+	if not _near(seen, room.rooms.desk, 50.0):
+		lost.append("the ore market")
+	ok(lost.is_empty(), "%s: everything can be walked to (%d) %s" % [key, seen.size(), str(lost)])
+	var per: Array = []
+	per.resize(many)
+	per.fill(0)
+	var off := 0
+	for n in room.crowd.floors[0]:
+		if room.FLOORS[0].grid.at(floori(n.p.x / T), floori(n.p.y / T)) == 0:
+			off += 1
+		elif room.area_of(n.p / T) >= 0:
+			per[room.area_of(n.p / T)] += 1
+	ok(off == 0 and per.all(func(n): return n >= 8), "%s: people in every place %s" % [key, str(per)])
+	var gone := {}
+	for pr in room.props[0] + room.statics[0]:
+		if not room.vox.has_sprite(str(pr[0])):
+			gone[str(pr[0])] = true
+	ok(gone.is_empty(), "%s: every model that stands there is there %s" % [key, str(gone.keys())])
+	ok(room.props[0].any(func(pr): return str(pr[0]).get_slice("#", 0) == its), "%s: what only it has is there" % key)
+	ok(not room.wonders.list.is_empty(), "%s: its landmark stands" % key)
+	if played:
+		ok(room.court.cards_at != Vector2.INF and room.corners.groups.size() >= 2, "%s: people play Broadside" % key)
+	room.player.p = room.rooms.desk + Vector2(0, 40)
+	room.update_near()
+	ok(room.near is Dictionary and room.near.has("market"), "%s: ore is sold at the counter" % key)
+	var am = g.area_map
+	var info: Dictionary = am.current()
+	var f: Dictionary = info.floors[int(info.fl)]
+	ok(f.areas.is_empty() and f.tex is Texture2D, "%s: the map shows its places" % key)
+	var to: Vector2 = room.shop_entry(Items.zone_index("contracts"))
+	am.set_dest(info, int(info.fl), to, "Contracts")
+	var gd: Dictionary = am.guide(am.current())
+	ok(not str(gd.get("text", "")).contains("tube"), "%s: the way there is on foot (%s)" % [key, str(gd.get("text", ""))])
+	am.clear_dest()
 	_off()
 
 ## The neighbourhood by a line (Kepler, Free Port): small places between the houses, people in

@@ -57,7 +57,7 @@ func _enter(wi: int):
 
 ## Where you come to that part of the deck: off your lift, or the train.
 func _from(room, p: Vector2) -> Vector2:
-	return room.stops[room.area_of(room._tiles(p))].p if room.has_method("ride_tube") else room.player.p
+	return room.stops[room.area_of(room._tiles(p))].p if room.has_method("ride_tube") and not room.stops.is_empty() else room.player.p
 
 func _off():
 	g.exchange._unmount()

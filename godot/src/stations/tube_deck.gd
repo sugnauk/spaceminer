@@ -96,6 +96,13 @@ static func grid_of(pl: Dictionary, names := true):
 			for x in range(int(a[0]), int(a[0]) + int(a[2])):
 				var up := r[x] == letter(i)
 				gr.put(x, y, WALK_Z if up else 0.0, areas_[i].floor if up else areas_[i].get("paving", "vx_int_floor_walk"), letter(i) if names else str(areas_[i].long))
+	if pl.has("foot"):                  # a small station's streets (walk_deck.gd)
+		var stone: String = {"hold": "vx_sd_floor_works", "burrows": "vx_int_floor_walk"}.get(str(pl.grown), "vx_rf_pave")
+		for y in range(pl.rows.size()):
+			var x := str(pl.rows[y]).find("+")
+			while x >= 0:
+				gr.put(x, y, 0.0, stone, "street" if names else "Streets")
+				x = str(pl.rows[y]).find("+", x + 1)
 	return gr
 
 ## For the map (area_map.gd), as station_deck.gd's chart.
@@ -114,7 +121,8 @@ static func tube_chart(key: String, dock: int, closed: Array) -> Dictionary:
 	for i in range(areas_.size()):
 		var a: Array = pl.areas[i]
 		rooms_.append({"r": Rect2(a[0], a[1], a[2], a[3]), "name": areas_[i].long, "sub": areas_[i].sub})
-		pois.append({"p": stop_point(pl, i), "kind": "train", "name": areas_[i].name + " stop", "sub": "Tube", "icon": "tram", "group": "Getting around"})
+		if not pl.has("foot"):
+			pois.append({"p": stop_point(pl, i), "kind": "train", "name": areas_[i].name + " stop", "sub": "Tube", "icon": "tram", "group": "Getting around"})
 	for i in range(pl.lifts.size()):
 		var poi := {"p": Vector2(pl.lifts[i][0], pl.lifts[i][1] + 1.4), "kind": "exit" if i == dock else "door", "name": str(DOCK_NAMES[i]).capitalize(), "sub": "Lift to your ship" if i == dock else str(DOCK_SUBS[i])}
 		if i == dock:
@@ -123,6 +131,8 @@ static func tube_chart(key: String, dock: int, closed: Array) -> Dictionary:
 		else:
 			poi["minor"] = true
 		pois.append(poi)
+	if pl.has("foot"):
+		return {"grid": grid_of(pl, false), "shops": shops, "rooms": rooms_, "pois": pois, "blocks": [], "hull": pl.rows, "sub": "Everything on foot"}
 	var out: Array = range(areas_.size()).map(func(i): return {"r": rooms_[i].r, "name": areas_[i].name, "stop": stop_point(pl, i)})
 	var line := PackedVector2Array()
 	for q in pl.line:
@@ -166,7 +176,7 @@ func make_plan() -> Dictionary:
 	for q in plan.line:
 		pts.append(Vector2(q[0], q[1]) * T)
 	loop = float(plan.loop) * T
-	gap = loop / pts.size()
+	gap = loop / maxi(1, pts.size())
 	for i in range(pts.size()):
 		turn.append((pts[(i + 1) % pts.size()] - pts[posmod(i - 1, pts.size())]).angle())
 	var gr = grid_of(plan)
@@ -180,7 +190,7 @@ func make_plan() -> Dictionary:
 	for id in plan.stores:
 		if style_open(str(id)):
 			shops[id] = [0] + plan.stores[id]
-	return {"floors": [{"id": "deck", "name": "CONCOURSE", "lv": 1, "crowd": 220, "sub": "%s areas on the tube" % COUNT[areas.size()], "grid": gr}],
+	return {"floors": [{"id": "deck", "name": "CONCOURSE", "lv": 1, "crowd": 220, "sub": "%s areas on the tube" % COUNT.get(areas.size(), ""), "grid": gr}],
 		"shops": shops, "lifts": _ways_out(gr), "outside": {}}
 
 func setup(game, o := {}):
@@ -274,7 +284,7 @@ func wall_model(what: String, x: int, y: int) -> String:
 func furnish(f: int):
 	bf = f
 	marks = Marks.new(self)
-	sights = Sights.new(self)
+	sights = make_sights()
 	rooms = Rooms.new(self)
 	if plan.has("squares"):
 		if str(opts.get("festival", "")) != "":
@@ -303,10 +313,13 @@ func furnish(f: int):
 		fest.build()
 	if cup != null:
 		cup.build()
-	for i in range(4):
+	for i in range(4 if loop > 0.0 else 0):
 		express.append(loop * (i + 0.35) / 4.0)
 	start_day()
 	doorways.clear()
+
+func make_sights():
+	return Sights.new(self)
 
 ## The open square of a station that holds festivals and cups: tables and green
 ## round the edge of it, on the days there is none.
@@ -791,6 +804,8 @@ func draw_more(v):
 	rooms.draw(v)
 	if stores != null:
 		stores.draw(v)
+	if trams.is_empty():
+		return
 	var tr: Dictionary = trams[0]
 	for e in [-1.0, 1.0]:
 		_draw_car(v, float(tr.at) + e * CAR, TRACK * stop_side(0))

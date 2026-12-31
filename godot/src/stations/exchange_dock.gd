@@ -8,6 +8,7 @@ extends CanvasLayer
 const FStyle := preload("res://src/factions/faction_style.gd")
 const SCENE := "res://src/stations/station_deck.tscn"   # inside a station: one deck in its outside shape
 const TUBE := "res://src/stations/tube_deck.tscn"        # or areas joined by a tube (tube_deck.gd)
+const WALK := "res://src/stations/walk_deck.tscn"        # or a small one (walk_deck.gd)
 const QUARTER := "res://src/stations/oruun_deck.tscn"   # the Oruun homes up its tower, where it has them
 const DEN := "res://src/stations/interior.tscn"   # Gallows Rock's stacked halls (exchange.gd)
 const HANGAR := "res://src/stations/hangar.tscn"
@@ -830,7 +831,8 @@ func hall_scene(o: Dictionary) -> String:
 		return QUARTER
 	if str(o.get("style", "")) == "den":
 		return DEN
-	return TUBE if TubeDeck.plan_of(g, int(o.get("wi", g.S.current))) != "" else SCENE
+	var own: String = TubeDeck.plan_of(g, int(o.get("wi", g.S.current)))
+	return SCENE if own == "" else WALK if TubeDeck.Tube.PLANS[own].has("foot") else TUBE
 
 ## Hangar lift up to the concourse (an auto-routed pilot walks in at the
 ## shop they were heading for).
@@ -1061,7 +1063,7 @@ func _swap(path: String, opts: Dictionary):
 	node = ps.instantiate()
 	stage.add_child(node)
 	g.scenes._rest(true, false)
-	if path in [SCENE, TUBE] and not opts.has("festival_dim"):
+	if path in [SCENE, TUBE, WALK] and not opts.has("festival_dim"):
 		g.festivals.dock(opts)
 		g.broadside.cup.dock(opts)
 	node.setup(g, opts)
@@ -1222,7 +1224,7 @@ func draw_voxel(v, wi: int):
 		var tube: String = TubeDeck.plan_of(g, wi)
 		if tube == "":
 			_draw_trams(v, c, sh, tint, shape(wi))
-		else:
+		elif not TubeDeck.Tube.PLANS[tube].has("foot"):
 			_draw_tube(v, c, tint, tube)
 		var tw: Vector2 = c + Vector2(sh.tower[0], sh.tower[1])
 		if g.drawer.visible(tw, 520.0):

@@ -164,7 +164,7 @@ func due(id: String) -> bool:
 		"ability":
 			return gs.in_space() and g.first_ship.has("guns") and not g.abilities.slots().is_empty() and foe_near()
 		"tube":
-			return gs.on_deck() and gs.scene().has_method("ride_tube")
+			return gs.on_deck() and gs.scene().has_method("ride_tube") and not gs.scene().stops.is_empty()
 		"sell":
 			return open_now("ore") and gs.on_deck() and gs.job().is_empty() and g.total(g.S.cargo) > 0
 		"food":

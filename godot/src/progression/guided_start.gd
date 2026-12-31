@@ -1034,7 +1034,7 @@ func shop_lines() -> Array:
 		line = "Look round. %s at a thing on show, %s for the whole list." % [use_key(), key("shop_terminal", "T")]
 	elif not left.is_empty():
 		line = "Next: the %s." % str(shop_row(left[0])[1]).to_lower()
-		if n.has_method("way_to") and n.riding < 0 and n.area_here() != n.area_of(n.shop_entry(left[0]) / n.T):
+		if n.has_method("way_to") and not n.stops.is_empty() and n.riding < 0 and n.area_here() != n.area_of(n.shop_entry(left[0]) / n.T):
 			line = "Next: the %s. Take the tube: %s on the platform, then pick Shops." % [str(shop_row(left[0])[1]).to_lower(), use_key()]
 	elif not bool(s.bought):
 		line = "Buy something you like. You have ₢%s." % g.fmt(float(g.S.credits))

@@ -496,7 +496,7 @@ func test_station_specials():
 		g.exchange._swap(g.exchange.hall_scene(o), o)
 		var room = g.exchange.node
 		if room.ads.hung.size() < 2 or not room.ads.hung.all(func(b): return b.pic == key and float(b.wide) > 40.0):
-			bare.append("%s (%d)" % [key, room.ads.hung.size()])
+			bare.append("%s (%d of %d walls)" % [key, room.ads.hung.size(), room.ads.fronts().size()])
 		g.exchange.step_out()
 	ok(bare.is_empty(), "every station hangs its special's banner in two places or more%s" % ("" if bare.is_empty() else ": not " + ", ".join(bare)))
 	# only at its own station, never in a city or on open ground
