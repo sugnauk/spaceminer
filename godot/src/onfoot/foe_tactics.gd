@@ -83,7 +83,7 @@ func step(dt: float):
 	if pinner != null and (pinner.dead or float(pinner.get("pin", 0.0)) <= 0.0 or float(pinner.get("stagger", 0.0)) > 0.0 or pinner.get("surrendered", false)):
 		pinner.pin = 0.0
 		pinner = null
-	calls = calls.filter(func(c): return s.t - float(c.t) < CALL_T and not c.e.dead)
+	calls = calls.filter(func(c): return s.t - float(c.t) < float(c.get("long", CALL_T)) and not c.e.dead)
 
 # ------------------------------------------------------------- one soldier
 
@@ -139,7 +139,7 @@ func act(e: Dictionary, tg: Dictionary, sp: float, dt: float):
 		elif e.has("goal"):
 			e.to = e.goal if e.p.distance_to(e.goal) > 40.0 or e.has("post") else s.player.p     # a rival crew heads for the prize
 		else:
-			e.to = s.player.p if e.to.distance_to(e.p) < 6.0 else e.to
+			e.to = s.wits.mark(e) if e.to.distance_to(e.p) < 6.0 else e.to
 	s.chase(e, e.to, sp, dt, see)
 	if see:
 		e.face = s.turn_slow(float(e.face), d.angle(), dt) if heavy else d.angle()
@@ -357,11 +357,11 @@ func draw_hud(ci: CanvasItem):
 		if not s.visible_at(e.p, 0.0):
 			continue
 		var u: float = s.t - float(c.t)
-		var k := clampf(minf(u / 0.1, (CALL_T - u) / 0.25), 0.0, 1.0)
+		var k := clampf(minf(u / 0.1, (float(c.get("long", CALL_T)) - u) / 0.25), 0.0, 1.0)
 		var up: Vector2 = e.p - Vector2(0, (s.ground_lift(e.p) + 46.0) * s.vox.view_tan)
 		var tip: Vector2 = s.world.position + up * s.world.scale
 		var sz := f.get_string_size(str(c.line), HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 		var box := Rect2((tip - Vector2(sz.x * 0.5 + 8.0 * sc, sz.y + 10.0 * sc)).round(), sz + Vector2(16.0, 6.0) * sc)
 		ci.draw_rect(box, Color(0.025, 0.045, 0.07, 0.88 * k))
-		ci.draw_rect(Rect2(box.position, Vector2(box.size.x, 2.0)), Color(1.0, 0.35, 0.28, 0.9 * k))
+		ci.draw_rect(Rect2(box.position, Vector2(box.size.x, 2.0)), Color(c.get("col", Color(1.0, 0.35, 0.28)), 0.9 * k))
 		ci.draw_string(f, box.position + Vector2(8.0 * sc, 3.0 * sc + f.get_ascent(fs)), str(c.line), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.94, 0.92, k))

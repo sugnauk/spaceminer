@@ -69,8 +69,9 @@ const LOCAL := {
 const LOCAL_STIMS := ["wind", "clearhead", "furnace", "moult", "streak"]
 const STIM_MAX := 3               # stims of any kind
 const EACH_MAX := 2               # of each throwable, and of shield cells
-const NADES := ["frag", "shock", "smoke", "flash", "foam", "nail", "resin", "decoy", "bloom"]
-const HARMLESS := ["shock", "smoke", "flash", "foam", "resin", "decoy", "bloom"]      # nothing in it to blow up
+const NADES := ["frag", "shock", "smoke", "flash", "foam", "nail", "resin", "decoy", "bloom", "can"]
+# "can" is lying about anywhere: never sold, never used up. The noise brings the nearest two (wits.gd)
+const HARMLESS := ["shock", "smoke", "flash", "foam", "resin", "decoy", "bloom", "can"]      # nothing in it to blow up
 const BLOOM_T := 90.0             # s the Bloom pack takes to flower again
 const STUN := 4.0                 # s a shock grenade stuns
 const STUN_BOSS := 1.5
@@ -96,6 +97,8 @@ func st() -> Dictionary:
 	return s.boosts
 
 func count(k: String) -> int:
+	if k == "can":
+		return 1
 	if k == "bloom":
 		return 1 if grow <= 0.0 and g.kith.has("bloom") else 0
 	return int(st().get(k, 0))
@@ -299,11 +302,13 @@ func nades(k: String) -> int:
 	return int(g.personal.st().get("grenades", 0)) if k == "frag" else count(k)
 
 func nade_name(k: String) -> String:
-	return "Frag grenade" if k == "frag" else str(ITEMS[k].name)
+	return "Frag grenade" if k == "frag" else "Empty can" if k == "can" else str(ITEMS[k].name)
 
 func spend_nade(k: String):
 	if k == "bloom":
 		grow = BLOOM_T
+	elif k == "can":
+		pass
 	elif k == "frag":
 		g.personal.st().grenades = nades(k) - 1
 	else:
@@ -320,7 +325,7 @@ func nade_next() -> String:
 	return nade()
 
 static func model(k: String) -> String:
-	return "vx_foot_grenade" if k == "frag" else "vx_foot_nade_" + k
+	return "vx_foot_grenade" if k == "frag" else "vx_act_can" if k == "can" else "vx_foot_nade_" + k
 
 func tex(k: String) -> Texture2D:
-	return g.vworld.thumb("vx_boost_" + k, Vector2i(80, 80), -PI * 0.5 - 0.3) if g.get("vworld") != null else null
+	return g.vworld.thumb("vx_act_can" if k == "can" else "vx_boost_" + k, Vector2i(80, 80), -PI * 0.5 - 0.3) if g.get("vworld") != null else null

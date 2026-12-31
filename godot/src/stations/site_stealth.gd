@@ -306,11 +306,12 @@ static func _watch(s, dt: float):
 		if e.dead or str(e.state) != "patrol" or str(e.get("role", "")) == "turret" or s.life != null and s.life.doing(e) != "":
 			continue          # (busy with something, or asleep)
 		for b in s.enemies:
-			if not b.dead or b.get("escaped", false) or str(b.get("role", "")) == "turret" or (sc.found as Array).has(b):
+			if not b.dead or b.get("escaped", false) or str(b.get("role", "")) == "turret" or (sc.found as Array).has(b) or s.wits.hidden(b):
 				continue
 			if e.p.distance_to(b.p) < BODY_R and s.los(e.p, b.p):
 				sc.found.append(b)
 				e.state = "fight"
+				s.wits.gave_away(b.p)
 				s.g.notify("A guard found a body", Color("#ff8a4a"))
 				break
 	# the guard calling it in

@@ -438,7 +438,9 @@ class Foot extends Control:
 			if guns.size() > 1:
 				Pad.place(list, {"id": "gun", "label": "SWAP", "tex": Style.gun_view(g, guns[(int(g.personal.st().gun) + 1) % guns.size()])}, size, 7)
 			var bo = g.boosts
-			if bo.count("cell") > 0 and float(r.player.get("shield", 0.0)) < g.personal.max_shield():
+			if r.get("wits") != null and r.wits.sneaking():
+				Pad.place(list, {"id": "lure", "label": "LURE", "icon": "grenade", "col": Style.CYAN}, size, 6)
+			elif bo.count("cell") > 0 and float(r.player.get("shield", 0.0)) < g.personal.max_shield():
 				Pad.place(list, {"id": "shield_cell", "label": "CELL", "icon": "shield", "col": Style.CYAN, "count": bo.count("cell")}, size, 6)
 			elif g.needs.strength() < 1.0 and g.gear.count(g.gear.st().pouch) > 0:
 				Pad.place(list, {"id": "eat", "label": "EAT", "icon": "food", "count": g.gear.count(g.gear.st().pouch)}, size, 6)
@@ -626,6 +628,9 @@ class Foot extends Control:
 				host.open_wristlink("map")
 			"roll", "reload", "medpen", "grenade", "melee", "shield_cell", "stim", "eat":
 				send(id)
+			"lure":
+				if scene() != null and scene().has_method("throw_can"):
+					scene().throw_can()
 			"gun":
 				send("gun_next")
 			"wrist":
