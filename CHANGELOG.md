@@ -2,6 +2,14 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.427.0 (2026-12-31)
+
+- The ships on show at Concord Prime, Central Free Port, Kepler, Clan Hold and Vharr Hive are open now: walk up the ramp and look round inside.
+- They stand in berths of their own, with seats, engines and spare wings between them.
+- Fixed: when the Talon opened up, a piece of its engine was left lying across the foot of its ramp.
+- The two ships in every outpost's ship yard stand on the ground with their ramps down: walk in and look round before you buy.
+- Every station and every city showroom now leads to the big Ship Sales Hall, where all the ships are full size and open to walk into. The smaller hall with closed ships is gone.
+
 ## v0.426.0 (2026-12-31)
 
 - Ships you shoot come apart in front of you: holes torn where you hit them, fires, smoke and pieces breaking off.
