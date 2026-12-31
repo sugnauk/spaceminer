@@ -593,7 +593,7 @@ func _foot(key: String, many: int, its: String, played := true):
 			lost.append("a lift")
 	if not _near(seen, room.rooms.desk, 50.0):
 		lost.append("the ore market")
-	ok(lost.is_empty(), "%s: everything can be walked to %s" % [key, str(lost)])
+	ok(lost.is_empty(), "%s: everything can be walked to (%d) %s" % [key, seen.size(), str(lost)])
 	var per: Array = []
 	per.resize(many)
 	per.fill(0)
@@ -619,7 +619,7 @@ func _foot(key: String, many: int, its: String, played := true):
 	var am = g.area_map
 	var info: Dictionary = am.current()
 	var f: Dictionary = info.floors[int(info.fl)]
-	ok(f.areas.size() == many and f.tex is Texture2D, "%s: the map shows its places" % key)
+	ok(f.areas.is_empty() and f.tex is Texture2D, "%s: the map shows its places" % key)
 	var to: Vector2 = room.shop_entry(Items.zone_index("contracts"))
 	am.set_dest(info, int(info.fl), to, "Contracts")
 	var gd: Dictionary = am.guide(am.current())

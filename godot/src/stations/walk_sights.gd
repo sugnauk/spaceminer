@@ -25,6 +25,26 @@ func _row(r: Rect2, y: float, models: Array, step: float, n: int, jobs := ["dock
 		if i % 3 == 1:
 			_warm(p + Vector2(0, 24), 100.0, Color(1.0, 0.72, 0.4, 0.2))
 
+## What fills the ground round a tower: things by turns on a loose grid, never
+## closer to c than `keep` tiles, people among them and a lamp at every other.
+func _lived(r: Rect2, c: Vector2, keep: Vector2, n: int, models: Array, jobs := ["town", "overalls", "engineer"], cell := Vector2(4.7, 4.2)):
+	var nx := maxi(1, int(r.size.x / (cell.x * T)))
+	var ny := maxi(1, int(r.size.y / (cell.y * T)))
+	for j in range(ny):
+		for i in range(nx):
+			var h := Vary.cell_hash(i, j, 89 + n)
+			var p := r.position + Vector2((i + 0.5) * r.size.x / nx + h % 23 - 11, (j + 0.62) * r.size.y / ny + h / 23 % 17 - 8)
+			var off := (p - c) / T
+			if Vector2(off.x / keep.x, off.y / keep.y).length() < 1.0:
+				continue
+			var nm: String = models[(i * 3 + j * 5 + h % 2) % models.size()]
+			_stand(nm, p)
+			if (i + j) % 2 == 0:
+				_warm(p + Vector2(0, 26), 105.0, Color(1.0, 0.74, 0.42, 0.22))
+			if h % 5 < 2:
+				var sat := nm == "vx_city_bench"
+				_who(jobs[h / 5 % jobs.size()], p + (Vector2(-5, 1) if sat else Vector2(0, 26)), PI * 0.5 if sat else -PI * 0.5, "sit" if sat else ["work", "talk", "watch"][h % 3], h, 0.0, "sit" if sat else "")
+
 # --------------------------------------------------------- Abandoned Works
 
 ## The press hall: cold since the company went, washing between the machines, a
@@ -45,7 +65,7 @@ func _presses(r: Rect2, n: int):
 				_stand("vx_ob_barrels_0", p + Vector2(-44, 22))
 				_warm(p + Vector2(0, 30), 130.0)
 				continue
-			_stand("vx_lw_press_cold" if (i + j) % 2 else "vx_fs_press", p)
+			_stand("vx_lw_press_cold" if h % 5 else "vx_fs_press", p)
 			if h % 2:
 				_who("engineer", p + Vector2(-20, 38), -PI * 0.4, "work", h)
 				_warm(p + Vector2(-10, 36), 100.0)
@@ -58,8 +78,7 @@ func _cooling(r: Rect2, n: int):
 	_floor(r, "vx_rf_pave")
 	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.56)
 	_own_tower(c)
-	_row(r, r.position.y + 1.6 * T, ["vx_ob_boxstack_1", "vx_ob_clothline_0", "vx_fl_tub", "vx_ob_cordwood_0"], 90.0, n)
-	_row(r, r.end.y - 1.4 * T, ["vx_int_dp_trough", "vx_city_bench", "vx_cd_stall", "vx_ob_clothline_1", "vx_fl_tub"], 84.0, n + 3, ["town", "overalls", "vendor"])
+	_lived(r, c, Vector2(9.6, 10.6), n, ["vx_ob_barrels_0", "vx_ob_clothline_0", "vx_rf_garden", "vx_fl_tub", "vx_rf_coop", "vx_city_bench", "vx_rf_tank", "vx_ob_clothline_1", "vx_cd_stall", "vx_rf_garden", "vx_ob_cordwood_0"])
 	_walks("town", r.position + Vector2(24, r.size.y - 9), r.end + Vector2(-24, -9), n * 5)
 
 # --------------------------------------------------------------- Farwatch
@@ -253,7 +272,7 @@ func _winding(r: Rect2, n: int):
 	_paved(r, "vx_sd_floor_works", "vx_sd_floor_steel")
 	_own_tower(r.get_center())
 	for s in [-1.0, 1.0]:
-		var x := r.get_center().x + s * r.size.x * 0.37
+		var x: float = r.get_center().x + s * r.size.x * 0.37
 		for j in range(3):
 			var h := Vary.cell_hash(j, int(s) + 2, 86)
 			var p := Vector2(x + h % 21 - 10, r.position.y + (j + 0.55) * r.size.y / 3.3)

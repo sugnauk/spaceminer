@@ -7,7 +7,6 @@ extends "res://src/stations/tube_deck.gd"
 ## walk_sights.gd's.
 
 const WalkSights := preload("res://src/stations/walk_sights.gd")
-const DeckCrowd := preload("res://src/stations/deck_crowd.gd")
 ## Paving by whose streets they are (the plan's "grown"), and what stands along them.
 const PAVING := {"courts": "vx_rf_pave", "hold": "vx_sd_floor_works", "burrows": "vx_int_floor_walk"}
 const ALONG := {"courts": ["bench", "planter", "tree", "stall", "bench", "vend"], "hold": ["bench", "barrels", "tree", "stall", "cargo", "planter"], "burrows": ["planter", "bench", "planter", "tree"]}
@@ -48,7 +47,7 @@ func _line():
 	var things: Array = ALONG[plan.grown]
 	var n := 0
 	for w in plan.ways:
-		var half := float(w[0]) * 0.5 - 0.7
+		var half := float(w[0]) * 0.5 - 1.2
 		for i in range(w[1].size() - 1):
 			var a := Vector2(w[1][i][0], w[1][i][1])
 			var b := Vector2(w[1][i + 1][0], w[1][i + 1][1])
@@ -58,7 +57,7 @@ func _line():
 				var c := a.lerp(b, (k + 0.5) / many)
 				for s in [-1.0, 1.0]:
 					n += 1
-					var p := c + d.orthogonal() * s * half
+					var p: Vector2 = c + d.orthogonal() * s * half
 					if (k + (1 if s > 0.0 else 0)) % 2 == 0:
 						if _roadside(p):
 							add_prop("vx_ob_lamppost" if plan.grown != "burrows" else "vx_city_glowtree", at(0, p.x, p.y), HALL_SLOT, 0.0, Vector2(10, 8))
@@ -74,7 +73,7 @@ func _line():
 ## Beside the way and not in anybody's: all street round it, nothing there yet,
 ## and not where a street runs into a place.
 func _roadside(p: Vector2) -> bool:
-	if ch(floori(p.x), floori(p.y)) != "+" or blocked(at(0, p.x, p.y), 22.0):
+	if ch(floori(p.x), floori(p.y)) != "+" or blocked(at(0, p.x, p.y), 14.0):
 		return false
 	for y in range(-2, 3):
 		for x in range(-2, 3):

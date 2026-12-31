@@ -7,6 +7,7 @@ A small station has these of its own:
              (tube_plans.py QUARTERS), x, y, tiles wide, strips
     ways     the streets: [tiles wide, [points]]
     island   the round the landmark stands on, where that is out in a street: [x, y, radius]
+    extra    spots by hand: [area, kind, x, y, w, h], in tiles of that area
     rails    a line along a street that old rails follow
 K is twice as coarse as for the stations with a tube: the same hull, half as far across.
 
@@ -27,7 +28,7 @@ T.WALL["foot"] = (1, 1, 1, 1)
 SWARM = T.SWARM
 
 
-def station(body, seed, look, grown, places, ways, sights, big=T.BIG, **more):
+def station(body, seed, look, grown, places, ways, sights, big=T.BIG, extra=(), **more):
     lay = dict(body=body, seed=seed, look=look, grown=grown, big=big, sights=[list(s) for s in sights], ways=ways, foot=True, K=K,
                shops={}, stores={}, raised={}, spots={}, areas=[], names=[], kinds=[], quarters=[], neon=(0.1, 0.08))
     for i, (names, kind, quarter, x, y, wide, strips) in enumerate(places):
@@ -36,6 +37,8 @@ def station(body, seed, look, grown, places, ways, sights, big=T.BIG, **more):
         lay["names"].append(list(names))
         lay["kinds"].append(kind)
         lay["quarters"].append(quarter)
+    for i, *spot in extra:                              # what stands where the strips leave a floor bare
+        lay["spots"][i].append(tuple(spot))
     lay.update(more)
     return lay
 
@@ -73,7 +76,8 @@ LAYOUTS = {
            (21, [(50, "@market @court"), (52, "@showfloor"), (0, "@square @lounge")]),
            (29, [(50, "@trade @lounge"), (52, "fleet modules yard @lifts"), (0, "contracts hidden haulers law @lounge pharmacy rations")])])],
         [[7, [(90, 82), (90, 72), (14, 72)]], [7, [(48, 72), (48, 60)]], [7, [(60, 150), (60, 160), (150, 160), (150, 150)]]],
-        [("presses", 10, 12, 32, 38), ("cooling", 54, 12, 32, 42), ("drydock", 74, 166, 60, 13), ("breakers", 16, 158, 36, 18), ("garden", 106, 74, 60, 6)]),
+        [("presses", 10, 12, 32, 38), ("cooling", 54, 12, 32, 42), ("drydock", 74, 166, 60, 13), ("breakers", 16, 158, 36, 18), ("garden", 106, 74, 60, 6)],
+        extra=[(0, "service", 56, 46, 23, 11), (0, "lounge", 80, 46, 23, 11)]),
     # Where the Swarm raises its young: burrows round one warm pool
     "broodfall": station(
         "swarm", 113, "hive", "burrows",
@@ -133,7 +137,10 @@ def plan(name, lay, hull, at, docks):
     way &= ~area
     if (way & ~hull).any():
         bad("a street leaves the hull")
-    seen = hull & near(way | area, FAR)
+    beside = np.zeros_like(hull)
+    for k, x, y, w, h in lay["sights"]:
+        beside[y:y + h, x:x + w] = True
+    seen = hull & (near(way | area, FAR) | near(beside, 9))      # houses round a sight too, not the stars
     used = ~seen | near(way | area, 1)
     sights = []
     for k, x, y, w, h in lay["sights"]:
