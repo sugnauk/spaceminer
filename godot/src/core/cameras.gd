@@ -33,6 +33,8 @@ const FALL := 0.9               # how fast it comes down (a second's share) ...
 const RISE := 2.4               # ... and gets out of the way of a fight
 const CLOSE_SIZES := ["small", "light", "medium", "heavy", "capital"]
 const CLOSE := [1.3, 1.3, 1.15, 1.0, 1.0]      # zoom in a fight, by the biggest ship in it
+const CLOSE_BOSS := [0.6, 1.25]    # a captain (space_boss.gd): nearer, or further out on a phone ...
+const BOSS_SEES := 300.0        # ... so that you see this far up and down
 const CLOSE_FROM := 0.55        # flying further out than this, it stays out
 const CLOSE_MOST := 1.3         # and it never comes nearer than this
 const CLOSE_STAY := 2.0         # s it stays after the fight
@@ -117,13 +119,16 @@ func close(dt: float) -> float:
 		for s in g.S.worlds[int(g.S.current)].get("warships", []):
 			if g.combat.foe_of_player(s) and not s.get("disabled", false) and s.p.distance_squared_to(g.S.player) < 700.0 * 700.0:
 				far = maxi(far, CLOSE_SIZES.find(g.dogfight.size_of(s)))
-		to = float(CLOSE[far])
+		to = float(CLOSE[far]) if g.sboss.now().is_empty() else _boss_view()
 		stay = CLOSE_STAY
 	elif stay > 0.0:
 		stay -= dt
 		to = near
 	near = lerpf(near, minf(to, maxf(1.0, CLOSE_MOST / maxf(0.1, g.zoom_target))), 1.0 - exp(-dt * 1.1))
 	return near
+
+func _boss_view() -> float:
+	return clampf(g.get_viewport_rect().size.y * 0.5 / BOSS_SEES / maxf(0.1, g.zoom_target), CLOSE_BOSS[0], CLOSE_BOSS[1])
 
 ## 0..1: how close a station or your base is.
 func near_dock() -> float:

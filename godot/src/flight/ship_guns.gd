@@ -293,6 +293,8 @@ func apply(wi: int, s: Dictionary, dmg: float, k: String) -> bool:
 	var c = g.combat
 	if k == "distort":
 		# shields first, then the parts; never the hull
+		if g.sboss.shell_of(s) > 0.0:
+			return c.player_damage(wi, s, dmg * float(d.sh))      # a boss's emitter (space_boss.gd)
 		var sh := float(s.get("sh", 0.0))
 		var drain := dmg * float(d.sh)
 		s.sh = maxf(0.0, sh - drain)
@@ -302,6 +304,8 @@ func apply(wi: int, s: Dictionary, dmg: float, k: String) -> bool:
 				s.sub = {"engines": 1.0, "weapons": 1.0, "shields": 1.0}
 			var wear: float = left / maxf(1.0, c.hp_cap(s)) * DISTORT_WEAR
 			for part in ["engines", "weapons", "shields"]:
+				if g.sboss.wears(s, part) == "":
+					continue
 				s.sub[part] = maxf(0.0, float(s.sub[part]) - wear * (1.3 if part == "engines" else 1.0))
 		return c.player_damage(wi, s, 0.0)
 	var pierce := float(d.get("pierce", 0.0))

@@ -128,7 +128,7 @@ static func draw(fx, v, w: Dictionary, s: Dictionary, e: Dictionary):
 				Energy.bolt(v, from, from + o * (24.0 + 80.0 * f), v.energy(col, 0.1, 0.25), sd + i * 7, 0.45 + 0.25 * f, top, 10.0, front, 6.0)
 			v.add_light(c, 20.0, 80.0 + 150.0 * f, col, (0.5 + 1.4 * f) * (0.5 + 0.5 * pulse))
 		"lance":
-			var locked: bool = float(e.t) <= fe.LANCE_LOCK
+			var locked: bool = float(e.t) <= fe.lock_t(s)
 			var tint: Color = v.energy(fx.RED if locked else col, HEAT)
 			for i in range(5):
 				if f * 6.0 > i:

@@ -95,6 +95,7 @@ var sroll                    # rolling your ship over, a dodge in a fight (src/f
 var cfx                   # space combat hit feedback (src/flight/combat_fx.gd)
 var cover                 # asteroids and wrecks stop shots and hide you (src/flight/cover.gd)
 var gheat                 # guns heat up as they fire, yours and theirs (src/flight/gun_heat.gd)
+var sboss                 # bounty captains and flagships as boss fights in phases (src/flight/space_boss.gd)
 var fparts                # guns, engines and emitters of big ships that come off (src/flight/foe_parts.gd)
 var fwounds               # holes, fire and smoke on the ships you shoot (src/flight/foe_wounds.gd)
 var blasts               # Blasts: 3D explosions and broken ships (src/art/blasts.gd)
@@ -474,6 +475,7 @@ func _ready():
 	cfx = load("res://src/flight/combat_fx.gd").new(self)
 	fwounds = load("res://src/flight/foe_wounds.gd").new(self)
 	fparts = load("res://src/flight/foe_parts.gd").new(self)
+	sboss = load("res://src/flight/space_boss.gd").new(self)
 	gheat = load("res://src/flight/gun_heat.gd").new(self)
 	cover = load("res://src/flight/cover.gd").new(self)
 	blasts = load("res://src/art/blasts.gd").new(self)
@@ -841,6 +843,7 @@ func _ready():
 	if saver.pre_atlas:
 		notify.call_deferred("This save is from the old galaxy. It is kept as a .pre-atlas backup and a new game has started.", Color("#ffce69"))
 	add_child(ui)
+	add_child(load("res://src/ui/boss_bar.gd").new(self))
 	add_child(ui.hub)        # the Wristlink hub's own layer, above the scenes
 	pmark("ui")
 	goals_ui = load("res://src/ui/ui_craft.gd").new(self)

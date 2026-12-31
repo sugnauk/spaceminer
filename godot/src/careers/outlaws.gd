@@ -533,7 +533,7 @@ func step(dt: float):
 				continue
 			o.erase("out")
 			continue
-		if o.state != "hide" and not a.get("disabled", false) and float(a.hp) < float(a.get("max_hp", a.hp)) * FLEE_AT:
+		if o.state != "hide" and not a.get("disabled", false) and (g.sboss.away(a) if a.has("bf") else float(a.hp) < float(a.get("max_hp", a.hp)) * FLEE_AT):
 			flee(o, a)
 	tick += dt
 	if tick < 1.0:

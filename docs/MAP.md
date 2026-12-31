@@ -402,6 +402,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - tactics
 - gun_heat → `gheat` (guns overheat and vent, yours and theirs)
 - foe_parts → `fparts` (guns, engines and shield emitters shot off frigates and bigger)
+- space_boss → `sboss` (bounty captains, named outlaws and enemy flagships as fights in three phases)
 - cover → `cover` (asteroids and wrecks stop shots, hide you, and enemies steer round them)
 - foe_pilots → `fpilots` (how enemies fly: on your tail, shaking you off, circling you)
 - abilities
@@ -891,6 +892,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - kiosk
 - item_view (a voxel model turning in a menu)
 - visor
+- boss_bar (name, hull and parts of the space boss you fight)
 - suit_hud
 - portrait (anybody's picture from their own model: card players, crew, who calls you on the radio; `WHO`, `OFFICERS`)
 - comms (voice cards)

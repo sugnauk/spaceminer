@@ -28,6 +28,7 @@ var rng := RandomNumberGenerator.new()
 var sparks: Array = []       # {p, v, t, max, col}
 var puffs: Array = []        # {p, h, t, max, sc, col}: col null for plain smoke
 var last := -1.0
+const BOSS_SHELL := Color("#6fb4ff")
 var clock := 0.0
 ## Zoomed far out, or with this many effects going at once, small parts are
 ## left out: chips, smoke, the comets round a well, the cage of a wind-up.
@@ -546,7 +547,7 @@ func _foes(v, w: Dictionary):
 		if k in ["lance", "thermal", "ram"]:      # where it will go
 			var f: float = 1.0 - float(e.t) / maxf(0.01, float(e.max))
 			var dir := Vector2.from_angle(float(e.aim))
-			var locked: bool = float(e.t) <= fe.LANCE_LOCK
+			var locked: bool = float(e.t) <= fe.lock_t(s)
 			var ln: float = fe.LANCE_LEN if k == "lance" else (fe.THERM_LEN if k == "thermal" else 340.0)
 			_sight(v, s.p, (s.p as Vector2) + dir * ln, v.energy(RED if locked else _tone(fe.def(k).col), 0.1, 0.0 if locked else 0.4 - 0.4 * f), 48.0, 0.7 + 0.5 * f, 900.0 if locked else 350.0)
 		Tells.draw(self, v, w, s, e)
@@ -554,6 +555,10 @@ func _foes(v, w: Dictionary):
 		var s: Dictionary = g.combat.find(w, int(id))
 		if not s.is_empty() and g.drawer.visible(s.p, 80.0):
 			Energy.shell(v, s.p, ab._r(s) * 1.5, v.energy(_tone(fe.def("overcharge").col), 0.0, 0.3 + 0.65 * (1.0 - minf(1.0, float(fe.shell[id])))), clock, 4.0, s.p.y + 2.0)
+	for s in w.get("warships", []):
+		var k: float = g.sboss.shell_of(s) if s.has("bf") else 0.0
+		if k > 0.0 and g.drawer.visible(s.p, 160.0):
+			Energy.shell(v, s.p, g.dogfight.half(s).x * 1.12, v.energy(_tone(BOSS_SHELL), 0.0, 0.62 - 0.55 * k), clock, 4.0, s.p.y + 60.0)
 	for id in fe.od:
 		var s: Dictionary = g.combat.find(w, int(id))
 		if not s.is_empty() and g.drawer.visible(s.p, 60.0):

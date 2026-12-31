@@ -453,6 +453,7 @@ func test_combat_feedback():
 	test_foe_abilities()
 	test_foe_wounds()
 	test_foe_parts()
+	test_space_boss()
 	test_foe_pilots()
 	test_gun_heat()
 	test_cover()
@@ -1182,6 +1183,106 @@ func test_foe_parts():
 		if not s.get("disabled", false):
 			df.player_hit(wi, s, g.combat.hp_cap(s) * 0.01, s.p + Vector2(-df.half(s).x, 0), "laser")
 	ok(s.get("disabled", false), "her last engine off, she is adrift")
+	w.warships = []
+	df.clear()
+	df.target_id = -1
+
+## Bounty captains and flagships fight in three phases (space_boss.gd).
+func test_space_boss():
+	var sb = g.sboss
+	var df = g.dogfight
+	var fp = g.fparts
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	w.warships = []
+	df.clear()
+	df.target_id = -1
+	df.face_at = null
+	g.pilot.aim_sub = ""
+	g.S.player = Vector2(2000, 0)
+	g.S.velocity = Vector2.ZERO
+	var plain: Dictionary = g.combat.spawn_pirate(wi, "cruiser", Vector2(2000, 300))
+	ok(not sb.is_boss(plain), "an ordinary raider is no boss")
+	w.warships = []
+	var s: Dictionary = g.combat.spawn_pirate(wi, "cruiser", Vector2(2000, 300))
+	s.aggro = true
+	s.a = 0.0
+	s.outlaw_id = 99999
+	s.state = "engage"
+	sb.step(wi, 0.05)
+	var cap: float = g.combat.hp_cap(s)
+	ok(sb.on(s) and sb.phase(s) == sb.SHIELD and is_equal_approx(float(s.hp), cap) and float(s.sh) > 0.0, "a wanted captain is one: shield up, whole")
+	# shield: only the emitter counts, and nothing gets past the end of the phase
+	df.now.clear()
+	df.target_id = int(s.id)
+	fp.step(0.05)
+	ok(str(fp.defs(s)[int(fp.picked.i)].k) == "shields", "your guns lead to her emitter")
+	var one: float = cap * 0.02
+	var b0: float = float(fp.bits(s)[sb.emitter(s)])
+	sb.struck(s, one, "")
+	var bare: float = b0 - float(s.bits[sb.emitter(s)])
+	var b1: float = float(s.bits[sb.emitter(s)])
+	sb.struck(s, one, "shields")
+	ok(b1 - float(s.bits[sb.emitter(s)]) > bare * 2.0, "a shot on the emitter does far more than one on the shield")
+	g.combat.player_damage(wi, s, cap * 50.0)
+	ok(sb.phase(s) == sb.GUNS and float(s.sh) <= 0.0 and float(s.hp) >= cap * sb.END[0] - 1.0, "her shield goes, and one great hit costs her no more than that")
+	ok(g.gheat.venting(s), "she is staggered")
+	# guns: engines can't go yet
+	sb._sub(s).weapons = 1.0
+	g.combat.aimed_hit(s, 1.0, "weapons")
+	df.player_hit(wi, s, cap * 0.05, s.p + Vector2(-df.half(s).x, 0), "laser")
+	ok(g.combat.esub(s, "engines") >= 1.0, "her engines can't be shot out before their time")
+	for i in range(fp.defs(s).size()):
+		if str(fp.defs(s)[i].k) == "weapons":
+			s.bits[i] = 0.0
+	s.sub.weapons = 0.0
+	sb.step(wi, 0.05)
+	ok(sb.phase(s) == sb.ENGINES and float(s.hp) <= cap * sb.END[1] + 1.0, "with her guns gone she is in her last phase")
+	ok(sb.force(s) > 0.0 and is_equal_approx(g.combat.esub(s, "weapons"), 0.0), "and still has a ram that hurts")
+	# her attacks: one big one a phase, and one of them never takes too much of you
+	var seen := {}
+	for ph in range(3):
+		s.bf.ph = ph
+		seen[sb.big(s)] = true
+		ok(sb.big(s) in sb.moves(s, g.foeab.kit(s)) and not "hook" in sb.moves(s, g.foeab.kit(s)), "phase %d has its big attack" % ph)
+	ok(seen.size() == 3, "a different one each phase")
+	ok(g.foeab._dmg(s, 999.0) <= (g.combat.flag_max() + g.pilot.shield_max()) * sb.CAP + 0.1, "no attack takes more than its share of your ship")
+	# her bow turns no faster than it can, then stands still before the shot
+	s.bf.ph = sb.GUNS
+	s.a = 0.0
+	s.state = "engage"
+	g.foeab._start(s, "lance")
+	var e: Dictionary = g.foeab.winding[int(s.id)]
+	ok(float(e.max) > float(g.foeab.def("lance").wind), "a longer wind-up than anybody else's")
+	g.foeab._wind(s, e, 0.1)
+	ok(absf(float(s.a)) <= sb.SWING.heavy * 0.1 + 0.001 and is_equal_approx(float(e.aim), float(s.a)), "the shot goes where her bow points")
+	e.t = sb.LOCK * 0.9
+	var a0: float = s.a
+	g.foeab._wind(s, e, 0.1)
+	ok(is_equal_approx(a0, float(s.a)), "and her aim stands still before it")
+	g.foeab.winding.clear()
+	# time runs out: she jumps
+	s.bf = {"ph": sb.ENGINES, "t": sb.RUN_T + 1.0}
+	ok(sb.away(s), "left alone too long she gets away")
+	# one that got away hurt goes on where it was
+	s.erase("bf")
+	s.hp = g.combat.hp_cap(s) * 0.3
+	sb.begin(s)
+	ok(sb.phase(s) == sb.ENGINES and float(s.hp) <= g.combat.hp_cap(s) * 0.31, "met again, she is as hurt as you left her")
+	# a gunship has nothing to shoot off: the same three phases by its hull
+	w.warships = []
+	df.clear()
+	var c: Dictionary = g.combat.spawn_pirate(wi, "gunship", Vector2(2000, 200))
+	c.aggro = true
+	c.bounty = 1
+	c.state = "engage"
+	sb.step(wi, 0.05)
+	var turns := 0
+	while turns < 3 and c in w.warships and not c.get("disabled", false):
+		g.combat.player_damage(wi, c, 100000.0)
+		sb.step(wi, 0.05)
+		turns += 1
+	ok(turns == 3 and (not c in w.warships or c.get("disabled", false)), "a small captain has three phases too, no hit skips one")
 	w.warships = []
 	df.clear()
 	df.target_id = -1

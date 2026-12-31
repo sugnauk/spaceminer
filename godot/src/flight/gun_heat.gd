@@ -82,6 +82,13 @@ func venting(s: Dictionary) -> bool:
 	var e = foes.get(int(s.get("id", -1)))
 	return e != null and float(e.vent) > 0.0
 
+## Its guns rest for t s whatever it has fired (space_boss.gd).
+func vent(s: Dictionary, t: float):
+	var e: Dictionary = foes.get(int(s.id), {"s": s, "h": 0.0, "vent": 0.0, "rest": 0.0})
+	e.vent = maxf(float(e.vent), t)
+	e.h = 0.0
+	foes[int(s.id)] = e
+
 func hurt(s: Dictionary) -> float:
 	return HURT if venting(s) else 1.0
 

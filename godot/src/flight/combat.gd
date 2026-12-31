@@ -255,6 +255,8 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 	var part := pilot_aim()
 	if part == "" and int(g.fparts.on.get("id", -1)) == int(t.id):
 		part = str(g.fparts.defs(t)[int(g.fparts.on.i)].k)       # the shot is on it (foe_parts.gd)
+	part = g.sboss.wears(t, part)
+	amt = g.sboss.struck(t, amt, part)      # the shield of a boss (space_boss.gd)
 	if part != "":
 		var g_k: float = g.bgoals.guard(t, true) if t.has("row") else 1.0
 		amt = aimed_hit(t, amt * g_k, part) / g_k
@@ -282,7 +284,7 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 		g.tactics.check_morale(t)
 	if not c.get("static", false) and not t.get("disabled", false) and esub(t, "engines") <= 0.0:
 		disable(t, "Engines knocked out! ")
-	elif not c.get("static", false) and not t.get("disabled", false) and float(t.hp) < hp_cap(t) * 0.3 and randf() < 0.004 * amt:
+	elif not c.get("static", false) and not t.get("disabled", false) and not g.sboss.on(t) and float(t.hp) < hp_cap(t) * 0.3 and randf() < 0.004 * amt:
 		disable(t)
 	return false
 
@@ -364,7 +366,7 @@ func hit(wi: int, s: Dictionary, amt: float) -> bool:
 		var a := minf(sh, amt)
 		s.sh = sh - a
 		amt -= a
-	s.hp = float(s.hp) - amt
+	s.hp = float(s.hp) - g.sboss.floor_hit(s, amt)      # a boss: no further than its phase
 	if s.get("cmdr", false) and g.finale.holds(s):
 		s.hp = maxf(float(s.hp), hp_cap(s) * g.finale.FLOOR)      # you have to go aboard for this one
 	if (s.get("boardjob", false) or s.get("cripple", false)) and float(s.hp) <= 0.0:

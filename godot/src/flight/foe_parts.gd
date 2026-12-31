@@ -29,6 +29,7 @@ const BURST := 0.06               # of her hull goes with it: it blows up on its
 const HOLE := {"weapons": 0.085, "engines": 0.13, "shields": 0.1}
 const REACH := {"weapons": 0.3, "engines": 0.4, "shields": 0.22}    # how near a shot has to pass, x its half beam
 const STICK := 0.5
+const AIM_IN := 0.85
 const POINT_R := 1.6              # and your pointer, x that
 
 var g
@@ -166,14 +167,15 @@ func _along(s: Dictionary, at: Vector2, dir: Vector2, only := "") -> int:
 	var h: Vector2 = g.dogfight.half(s)
 	var best := -1
 	var bd := INF
+	var led: String = g.sboss.wants(s)      # the only parts that count on a boss, for now
 	dir = dir.normalized()
 	for i in range(d.size()):
-		if float(b[i]) <= 0.0 or (only != "" and str(d[i].k) != only):
+		if float(b[i]) <= 0.0 or (only != "" and str(d[i].k) != only) or (only == "" and led != "" and str(d[i].k) != led):
 			continue
 		var q := pos(s, d[i])
 		var off := absf((q - at).cross(dir))
 		if only == "":
-			if off > h.y * float(REACH[d[i].k]) or not _near_side(s, q, dir):
+			if off > h.y * float(REACH[d[i].k]) or (str(d[i].k) != "shields" and not _near_side(s, q, dir)):
 				continue
 		off *= lerpf(0.4, 1.0, float(b[i]))      # finish what is half off
 		if off < bd:
@@ -252,20 +254,23 @@ func _pick():
 	var d := defs(t)
 	var b := bits(t)
 	var only: String = g.combat.pilot_aim()
+	var led: String = g.sboss.wants(t) if only == "" else ""      # what a boss's phase is about (space_boss.gd)
+	if led == "":
+		led = "weapons"
 	var h: Vector2 = g.dogfight.half(t)
 	var to: Vector2 = ((t.p as Vector2) - g.S.player).normalized()
 	var hand: bool = g.dogfight.face_at != null
-	if not hand and int(was.get("id", -1)) == int(t.id) and float(b[int(was.i)]) > 0.0 and (only == "" or str(d[int(was.i)].k) == only) \
+	if not hand and int(was.get("id", -1)) == int(t.id) and float(b[int(was.i)]) > 0.0 and str(d[int(was.i)].k) == (only if only != "" else led) \
 			and _near_side(t, pos(t, d[int(was.i)]), to):
 		picked = was                # stay on it until it is off or out of sight
 		return
 	var bd := INF
 	for i in range(d.size()):
 		var k := str(d[i].k)
-		if float(b[i]) <= 0.0 or (only != "" and k != only) or (only == "" and not hand and k != "weapons"):
+		if float(b[i]) <= 0.0 or (only != "" and k != only) or (only == "" and not hand and k != led):
 			continue
 		var q := pos(t, d[i])
-		if only == "" and not _near_side(t, q, to):
+		if only == "" and k != "shields" and not _near_side(t, q, to):
 			continue
 		var r: float
 		if hand:
@@ -285,7 +290,9 @@ func _pick():
 func aim(t: Dictionary) -> Vector2:
 	if int(picked.get("id", -1)) != int(t.get("id", -2)) or not has(t):
 		return t.p
-	return pos(t, defs(t)[int(picked.i)])
+	# a barrel at the very end of her: a little further in, or half your shots go by
+	var p: Dictionary = defs(t)[int(picked.i)]
+	return pos(t, {"x": clampf(float(p.x), -AIM_IN, AIM_IN), "y": clampf(float(p.y), -AIM_IN, AIM_IN)})
 
 # ------------------------------------------------------------- her guns
 
@@ -356,8 +363,9 @@ func draw(ci: CanvasItem, t: Dictionary, lw: float) -> bool:
 	var d := defs(t)
 	var b := bits(t)
 	var r := clampf(g.dogfight.half(t).y * 0.24, 6.0, 13.0)
+	var led: String = g.sboss.wants(t)
 	for i in range(d.size()):
-		if float(b[i]) <= 0.0:
+		if float(b[i]) <= 0.0 or (led != "" and str(d[i].k) != led and int(picked.get("i", -1)) != i):
 			continue
 		var mine: bool = int(picked.get("id", -1)) == int(t.id) and int(picked.i) == i
 		var q := pos(t, d[i]) + rise(d[i])

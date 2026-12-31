@@ -807,6 +807,16 @@ func test_capital_duel():
 	g.gevents.step(0.05)
 	ok(b.live(e) and q.pylons(e, foe).is_empty() and q.pylons(e, str(e.ally)).size() == 3, "duel: come back and it is as you left it")
 	f = q.flagship_of(e, foe)
+	# with them down it is a boss fight, from the guns on (space_boss.gd)
+	var had: Vector2 = g.S.player
+	g.S.player = f.p + Vector2(260, 0)
+	g.sboss.step(wi, 0.05)
+	ok(g.sboss.on(f) and g.sboss.phase(f) == g.sboss.GUNS and g.sboss.name_of(f) == b.commander(foe), "duel: its commander fights you in phases")
+	g.foeab.cds[int(f.id)] = {"lance": 0.0}
+	g.foeab.step(wi, 0.05)
+	ok(g.sboss.busy(f) and str(g.foeab.winding[int(f.id)].k) == "lance", "duel: and aims its long gun at you from the line")
+	g.foeab.winding.erase(int(f.id))
+	g.S.player = had
 	c0 = float(g.S.credits)
 	f.by_player = true
 	g.combat.destroy(wi, f)
