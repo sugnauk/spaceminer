@@ -4,6 +4,11 @@ extends "res://src/stations/tube_sights_own.gd"
 ## cooling tower people live in. Nearly all of it are models the game has
 ## already; every station's own tower stands in one of its sights.
 
+func build():
+	super()
+	if room.plan.grown == "burrows":
+		_pools(room.at(0, room.plan.court.x, room.plan.court.y))
+
 ## The station's own tower, the one you see from space, and who lives round its foot.
 func _own_tower(c: Vector2):
 	room.add_big(room.tower_models(), c, 0.0, 0.0, 176.0, 176.0, c.y + 150.0)
@@ -89,18 +94,18 @@ func _array(r: Rect2, n: int):
 	_paved(r, "vx_rf_pave", "vx_sd_floor_steel")
 	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.5)
 	_own_tower(c)
-	for i in range(9):
-		var a := PI * (0.06 + 0.11 * i)
-		var p := c + Vector2(cos(a) * r.size.x * 0.36, sin(a) * r.size.y * 0.38)
+	for q in [Vector2(0.125, 0.16), Vector2(0.875, 0.14), Vector2(0.125, 0.62), Vector2(0.875, 0.64)]:
+		_mast(r.position + r.size * q, n + int(q.y * 10.0))
+	for i in range(7):
+		var a := PI * (0.14 + 0.12 * i)
+		var p := c + Vector2(cos(a) * 9.4, sin(a) * 9.8) * T
 		var h := Vary.cell_hash(i, n, 82)
 		_stand("vx_int_rack" if i % 3 == 1 else "vx_int_terminal", p)
 		if i % 3 != 1:
 			_who("officer" if i % 2 else "engineer", p + Vector2(0, 18), -PI * 0.5, "work", h)
 		if i % 2 == 0:
 			_warm(p + Vector2(0, 20), 120.0)
-	for i in range(6):
-		var x := r.position.x + (0.09 + 0.8 * (i % 2) + 0.06 * (i / 2 % 2)) * r.size.x
-		_mast(Vector2(x, r.position.y + (0.2 + 0.28 * (i / 2)) * r.size.y), i + n)
+	_lived(r.grow_individual(0, 0, 0, -4.6 * T), c, Vector2(11.4, 13.0), n, ["vx_rf_dish", "vx_cd_planter", "vx_city_bench", "vx_ob_ropecoil_0", "vx_rf_garden", "vx_cd_tree", "vx_int_rack", "vx_city_bench", "vx_rf_dish"], ["officer", "engineer", "town"])
 	_row(r, r.end.y - 1.6 * T, ["vx_city_bench", "vx_cd_planter", "vx_cd_stall", "vx_city_bench", "vx_cd_tree"], 96.0, n, ["town", "vendor", "officer"])
 	_walks("town", Vector2(r.position.x + 40.0, r.end.y - 3.4 * T), Vector2(r.end.x - 40.0, r.end.y - 3.4 * T), n * 3)
 
@@ -121,7 +126,10 @@ func _masts(r: Rect2, n: int):
 			var h := Vary.cell_hash(i, j, 83 + n)
 			var p := r.position + Vector2((i + 0.5 + (j % 2) * 0.2 - 0.1) * r.size.x / nx, (j + 0.55) * r.size.y / ny)
 			_mast(p, i + j * 2)
-			_stand(["vx_ob_ropecoil_0", "vx_ob_barrels_0", "vx_int_rack", "vx_ob_chainheap_0"][h % 4], p + Vector2(74, 24))
+			_stand(["vx_ob_ropecoil_0", "vx_rf_garden", "vx_rf_dish", "vx_city_bench", "vx_ob_barrels_0"][(i + j * 2) % 5], p + Vector2(84, 14))
+			_warm(p + Vector2(84, 36), 100.0)
+			if h % 3 == 0:
+				_who("town", p + Vector2(84, 46), -PI * 0.5, "talk", h + 1)
 			if h % 2:
 				_who("engineer", p + Vector2(-34, 30), 0.0, "work", h)
 
@@ -132,7 +140,7 @@ func _paved(r: Rect2, nm: String, odd: String):
 	for y in range(int(r.size.y / T)):
 		for x in range(int(r.size.x / T)):
 			var p := r.position + Vector2(x + 0.5, y + 0.5) * T
-			room.add_static(odd if Vary.cell_hash(x / 2, y / 2, 17) % 6 == 0 else nm, p, room.HALL_SLOT, 0.0, 0.0, -9000.0 + p.y)
+			room.add_static(odd if Vary.cell_hash(x, y, 17) % 9 == 0 else nm, p, room.HALL_SLOT, 0.0, 0.0, -9000.0 + p.y)
 
 ## The open dig: sunk ground on every side of the Relic, the causeway over the
 ## middle of it. Squares marked out with rope, half-freed stones in them, tents
@@ -173,6 +181,8 @@ func _dig(r: Rect2, n: int):
 			if not clear.call(p, 2):
 				continue
 			k += 1
+			if k % 7 == 6 and not clear.call(p, 4):
+				k += 1
 			match k % 7:
 				0, 4:
 					_stand("vx_dw_tent_p" if k % 2 else "vx_dw_tent_c", p, z)
@@ -205,18 +215,23 @@ func _dig(r: Rect2, n: int):
 
 ## The lighthouse, the last there is, and pale stones set round it by whoever came first.
 func _beacon(r: Rect2, n: int):
-	_paved(r, "vx_rf_pave", "vx_rf_marble")
 	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.52)
+	for y in range(int(r.size.y / T)):
+		for x in range(int(r.size.x / T)):
+			var p := r.position + Vector2(x + 0.5, y + 0.5) * T
+			var far := Vector2((p.x - c.x) / 1.12, p.y - c.y).length() / T
+			room.add_static("vx_rf_marble" if far > 9.0 and far < 10.6 else "vx_rf_pave", p, room.HALL_SLOT, 0.0, 0.0, -9000.0 + p.y)
 	_own_tower(c)
-	for i in range(10):
-		var a := TAU * (i + 0.5) / 10.0
-		if absf(sin(a)) > 0.93:
+	for i in range(8):
+		var a := TAU * (i + 0.5) / 8.0
+		var p := c + Vector2(cos(a) * 13.0, sin(a) * 11.6 + 0.8) * T
+		if not r.grow(-T).has_point(p):
 			continue
-		var p := c + Vector2(cos(a) * r.size.x * 0.41, sin(a) * r.size.y * 0.36 + 20.0)
-		_stand(["vx_ob_stoneblock_0", "vx_wo_relic_stone", "vx_ob_stoneblock_2"][i % 3], p)
+		_stand("vx_wo_relic_stone", p)
 		_warm(p + Vector2(0, 30), 90.0, Color(0.7, 0.92, 1.0, 0.2))
 		if i % 3 == 0:
 			_who("town", p + Vector2(0, 32), -PI * 0.5, "watch", n * 9 + i)
+	_lived(r, c, Vector2(15.4, 14.0), n, ["vx_cd_tree", "vx_city_bench", "vx_rf_garden", "vx_ob_stoneblock_0", "vx_cd_planter", "vx_fl_tub", "vx_city_bench", "vx_cd_stall"], ["town", "clerk", "vendor"])
 
 # --------------------------------------------------------------- Broodfall
 
@@ -261,6 +276,18 @@ func _shaft(r: Rect2, n: int):
 				_stand("vx_ss_orepile", p + Vector2(10, 40), z)
 				_who("dockhand", p + Vector2(-36, 34), -PI * 0.4, "work", h + i, z)
 				M.stirs.append([p + Vector2(0, 26), 80.0, Color(1.0, 0.5, 0.12, 0.36), i * 1.3 + j * 2.0])
+		var mid := Vector2(pit.get_center().x, y + 10.0)            # between the two, by turns: a digger, a tent, what's to go up
+		if j % 3 == 1:
+			_stand("vx_ss_digger", mid + Vector2(-20, 0), z)
+			wheels.append([mid + Vector2(74.0, -3.0), z + 5.0, 0.0, 1.0])
+			_warm(mid + Vector2(0, 40), 140.0, Color(FIRE, 0.3))
+		else:
+			_stand("vx_dw_tent_c" if j % 3 else "vx_dw_heap_1", mid, z)
+			_stand("vx_dw_stove" if j % 3 else "vx_dw_tub", mid + Vector2(44, 26), z)
+			_who("dockhand", mid + Vector2(16, 38), 0.0, "talk", h + 5, z)
+			_warm(mid + Vector2(30, 36), 120.0, Color(FIRE, 0.34))
+		for q in [[-0.44, "vx_dw_prop"], [-0.12, "vx_dw_lantern"], [0.13, "vx_dw_keg"], [0.45, "vx_dw_tub"]]:
+			_stand(q[1], Vector2(pit.get_center().x + float(q[0]) * pit.size.x, y + 34.0 + (h % 11)), z)
 		var way := y + 3.4 * T
 		for i in range(int(pit.size.x / T) - 1):
 			_stand("vx_dw_rail_ew", Vector2(pit.position.x + (i + 1) * T, way), z, 0.0, way - 40.0)
@@ -271,14 +298,7 @@ func _shaft(r: Rect2, n: int):
 func _winding(r: Rect2, n: int):
 	_paved(r, "vx_sd_floor_works", "vx_sd_floor_steel")
 	_own_tower(r.get_center())
-	for s in [-1.0, 1.0]:
-		var x: float = r.get_center().x + s * r.size.x * 0.37
-		for j in range(3):
-			var h := Vary.cell_hash(j, int(s) + 2, 86)
-			var p := Vector2(x + h % 21 - 10, r.position.y + (j + 0.55) * r.size.y / 3.3)
-			_stand([["vx_dw_heap_1", "vx_ob_chainheap_0", "vx_ss_orepile"], ["vx_ob_coalsacks", "vx_dw_heap_2", "vx_ob_barrels_1"]][0 if s < 0.0 else 1][j], p)
-			_who(["dockhand", "engineer", "overalls"][j], p + Vector2(-s * 56.0, 18), PI if s > 0.0 else 0.0, ["work", "talk", "watch"][h % 3], h)
-			_warm(p + Vector2(-s * 30.0, 30), 110.0, Color(FIRE, 0.26))
+	_lived(r, r.get_center(), Vector2(10.4, 11.0), n, ["vx_dw_heap_1", "vx_ob_chainheap_0", "vx_ob_barrow_0", "vx_ss_orepile", "vx_ob_coalsacks", "vx_dw_cart_full", "vx_ob_barrels_1", "vx_city_bench"], ["dockhand", "engineer", "overalls"])
 	_walks("dockhand", Vector2(r.position.x + 30.0, r.end.y - 20.0), Vector2(r.end.x - 30.0, r.end.y - 20.0), n * 3)
 
 ## Ore by the heap, the crane that shifts it, and the ones who sort it.
@@ -298,3 +318,17 @@ func _bins(r: Rect2, n: int):
 			if h % 3 == 0:
 				_who("dockhand" if h % 2 else "engineer", p + Vector2(20, 40), -PI * 0.5, "work", h)
 				_stand("vx_ob_barrow_0", p + Vector2(-34, 38))
+
+# ------------------------------------------------------------ out in a street
+
+## Round the resin falls where Broodfall's streets meet: warm pools fed from
+## them, and those who sit in the warmth.
+func _pools(c: Vector2):
+	for i in range(5):
+		var a := deg_to_rad(-18.0 + 54.0 * i)
+		var p := c + Vector2(cos(a) * 9.0, sin(a) * 6.6) * T
+		var h := Vary.cell_hash(i, 1, 90)
+		room.add_prop("vx_vh_pool_%d" % (i % 2), p, room.HALL_SLOT, 0.0, Vector2(46, 24))
+		room.marks.stirs.append([p, 110.0, Color(1.0, 0.6, 0.2, 0.3), i * 1.4])
+		_warm(p + Vector2(0, 30), 120.0)
+		_who("tender" if i % 3 else "worker", p + Vector2(40 if i % 2 else -40, 22), PI if i % 2 else 0.0, "talk", h)

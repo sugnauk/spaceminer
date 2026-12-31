@@ -56,7 +56,7 @@ LAYOUTS = {
          (["Listening Floor", "The Listening Floor", "Contracts · ore and cargo"], "exchange", "bazaar", 10, 66, 75, FLOOR)],
         [[8, [(48, 58), (48, 66)]], [8, [(8, 101), (88, 101)]], [8, [(86, 68), (86, 146)]], [6, [(86, 76), (156, 76)]], [6, [(76, 142), (86, 142)]], [6, [(86, 152), (86, 142)]],
          [7, [(20, 58), (84, 58), (86, 68)]]],
-        [("array", 20, 8, 54, 44), ("masts", 112, 152, 36, 20), ("garden", 22, 156, 44, 14)]),
+        [("array", 27, 14, 40, 38), ("masts", 112, 152, 36, 20), ("garden", 22, 156, 44, 14)]),
     # The last light before the dark: a diggers' camp round the open dig
     "pale_reach": station(
         "colony_b", 109, "ice", "courts",
@@ -94,9 +94,9 @@ LAYOUTS = {
          (["Grindstone", "The Grindstone", "Food · armour · guns · clothes"], "food", "mess", 142, 84, 72,
           [(11, [(0, "cafe noodles grill bar")]), (19, [(0, "@court @square")]), (11, [(0, "armour guns threads barber")]), (10, [(0, "helmets pharmacy food2 rations bots")])]),
          (["Weigh House", "The Weigh House", "Contracts · ore and cargo"], "exchange", "yards", 142, 42, 75, [(29, [(0, "contracts hidden haulers law @lounge"), (33, "@trade")])])],
-        [[9, [(116, 116), (124, 114), (133, 102), (134, 84), (140, 78), (214, 78)]], [6, [(134, 100), (142, 100)]], [6, [(116, 130), (142, 130)]]],
+        [[9, [(116, 116), (124, 114), (133, 102), (134, 84), (140, 78), (215, 78)]], [6, [(134, 100), (142, 100)]], [6, [(116, 130), (142, 130)]]],
         [("shaft", 220, 62, 23, 32), ("breakers", 217, 104, 26, 26), ("winding", 164, 14, 36, 22), ("bins", 222, 30, 20, 24), ("bins", 24, 112, 24, 18)],
-        rails=[(116, 116), (124, 114), (133, 102), (134, 84), (140, 78), (214, 78)]),
+        rails=[(116, 116), (124, 114), (133, 102), (134, 84), (140, 78), (219.5, 78)]),
 }
 
 
