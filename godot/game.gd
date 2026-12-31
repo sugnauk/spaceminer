@@ -1702,7 +1702,7 @@ func _process(dt: float):
 		dogfight.face_at = null
 	else:
 		dogfight.face_at = aim_at
-	var trigger = (Input.is_action_pressed("mine") and not (controls.device == "pad" and controls.active_surface() != null)) or aim
+	var trigger = (Input.is_action_pressed("mine") and not controls.typing() and not (controls.device == "pad" and controls.active_surface() != null)) or aim
 	if scenes.busy() or entrances.on():
 		# mid-jump: the ship coasts while the transition plays
 		input_dir = Vector2.ZERO
@@ -1711,7 +1711,7 @@ func _process(dt: float):
 	var pt := Time.get_ticks_usec() if perf else 0
 	# the galaxy map's own keys (F focuses) must not run the tractor behind it
 	var gm = ui.get("galaxy_ctrl")
-	var unload: bool = Input.is_action_pressed("unload") and not (gm != null and is_instance_valid(gm) and gm.is_visible_in_tree())
+	var unload: bool = Input.is_action_pressed("unload") and not controls.typing() and not (gm != null and is_instance_valid(gm) and gm.is_visible_in_tree())
 	sim_step(dt * mfx.time_scale(dt) * abilities.time_scale(dt) * finale.time_scale(dt) * msiege.time_scale(dt) * entrances.time_scale(), trigger, aim, aim_at, unload)
 	if perf: pt = perf.zone("sim_step", pt)
 	mfx.step(dt)

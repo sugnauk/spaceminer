@@ -565,6 +565,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - area_map + area_path (the walk round walls) + area_ground (the same on a planet, by its stairs)
 - foot_map (its minimap)
 - wristlink
+- finder → `ui.finder` (search in the Wristlink: pages, places, people, items, Codex; the box is in `win_hub.gd`; stills `ui_shot.gd search:<text>`)
 
 ## `planets/` (test groups: planets, outposts, beasts, streets, roofs, giants, relay, lake, walk, bighunt, fields, big, wear, wonders)
 

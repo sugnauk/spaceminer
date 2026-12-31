@@ -39,11 +39,15 @@ var more_row: HBoxContainer
 var more_btn: Button
 var tabs: HFlowContainer
 var footer: HBoxContainer
+var find: LineEdit                 # the search box (finder.gd)
+var find_btn: Button               # the same on touch and pads: opens the page with letter keys
+var pad_keys: PanelContainer       # those keys, beside the page
 var badge_name: Label
 var badge_sub: Label
 var badge_icon: TextureRect
 var trig := {}                     # pad trigger axis -> held
 var card_t := 0.0
+var page_w := 0.0                  # width the search page was built to
 
 func _init(owner_ui):
 	ui = owner_ui
@@ -86,6 +90,7 @@ func build():
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(gap)
+	_search_box(top)
 	ui.win_credits = ui.title_lbl("", 16, Color.WHITE)
 	ui.win_credits.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(ui.win_credits)
@@ -127,7 +132,15 @@ func build():
 	ui.scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	ui.scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	ui.scroll.follow_focus = true    # a pad's focus scrolls into view
-	right.add_child(ui.scroll)
+	var beside := HBoxContainer.new()
+	beside.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	beside.add_theme_constant_override("separation", 10)
+	right.add_child(beside)
+	ui.scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	beside.add_child(ui.scroll)
+	pad_keys = _letters()
+	beside.add_child(pad_keys)
+	ui.scroll.resized.connect(_resized)
 	ui.body = VBoxContainer.new()
 	ui.body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ui.scroll.add_child(ui.body)
@@ -162,6 +175,120 @@ func build():
 	v.add_child(footer)
 	win.hide()
 	layout()
+
+# ---------------------------------------------------------------- search
+
+func _search_box(top: HBoxContainer):
+	find = LineEdit.new()
+	find.custom_minimum_size = Vector2(250, 32)
+	find.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	find.max_length = 32
+	find.right_icon = Style.icon("find", Style.ACCENT, 2)
+	find.add_theme_font_size_override("font_size", ui.fs(8))
+	find.set_meta("fs", 8)
+	find.text_changed.connect(func(q): ui.finder.set_query(q))
+	find.focus_entered.connect(func():
+		find.select_all.call_deferred()
+		if ui.tab != "search":
+			ui.open("search"))
+	find.gui_input.connect(_find_key)
+	top.add_child(find)
+	find_btn = ui.btn("Search", func(): ui.open("search"), false, "", 8)
+	find_btn.icon = Style.icon("find", Style.ACCENT, 2)
+	find_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	find_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	find_btn.custom_minimum_size = Vector2(250, Kit.TOUCH_MIN)
+	top.add_child(find_btn)
+
+## Arrow keys walk the results, Enter opens one, Esc and the Wristlink key leave.
+func _find_key(e: InputEvent):
+	if not (e is InputEventKey) or not e.pressed:
+		return
+	match e.keycode:
+		KEY_DOWN: ui.finder.step(1)
+		KEY_UP: ui.finder.step(-1)
+		KEY_ENTER, KEY_KP_ENTER:
+			find.release_focus()
+			ui.finder.enter()
+		KEY_ESCAPE:
+			if find.text != "":
+				find.clear()
+				ui.finder.set_query("")
+			else:
+				ui.close()
+		KEY_TAB: ui.close()
+		_: return
+	find.accept_event()
+
+## Letters are keys on the screen: a phone's browser gives the game no
+## keyboard, and a pad has none.
+func lettered() -> bool:
+	return g.touch or g.controls.device == "pad"
+
+func _letters() -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Kit.rail_line())
+	p.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 5)
+	p.add_child(v)
+	for row in ui.finder.KEYS:
+		var h := HBoxContainer.new()
+		h.alignment = BoxContainer.ALIGNMENT_CENTER
+		h.add_theme_constant_override("separation", 4)
+		v.add_child(h)
+		for ch: String in row:
+			h.add_child(_letter(ch.to_upper(), 36.0, func(): ui.finder.type(ch)))
+	var low := HBoxContainer.new()
+	low.add_theme_constant_override("separation", 5)
+	v.add_child(low)
+	low.add_child(_letter("Clear", 80.0, func(): ui.finder.set_query("")))
+	var space := _letter("Space", 120.0, func(): ui.finder.type(" "))
+	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	low.add_child(space)
+	low.add_child(_letter("Delete", 80.0, func(): ui.finder.back()))
+	p.hide()
+	return p
+
+func _letter(text: String, w: float, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(w, Kit.TOUCH_MIN)
+	b.add_theme_font_override("font", ui.ui_bold)
+	b.add_theme_font_size_override("font_size", ui.fs(8))
+	b.set_meta("fs", 8)
+	b.pressed.connect(func():
+		g.audio.play("tick", Vector2.ZERO)
+		cb.call())
+	return b
+
+## What was typed, in the header.
+func show_query():
+	var q: String = ui.finder.query
+	if find.text != q and not find.has_focus():
+		find.text = q
+	find_btn.text = q + "_" if str(ui.tab) == "search" else "Search"
+
+## The box for a keyboard or the button and keys, whichever fits what you hold.
+func _dress_search(page: String):
+	var keys := lettered()
+	var here: bool = not g.S.is_empty() and (Routes.app_of(page) != "" or page in Routes.TOOL_PAGES)
+	find.visible = here and not keys
+	find.placeholder_text = g.controls.fill("Search  {map_search}", "kb")
+	find_btn.visible = here and keys
+	find_btn.custom_minimum_size.x = 250.0 if page == "search" else 112.0
+	var beside: bool = keys and page == "search"
+	pad_keys.visible = beside
+	show_query()
+
+## The keys take their room once the page is laid out: build it to what is left.
+func _resized():
+	var w: float = ui.scroll.size.x
+	if absf(w - page_w) > 8.0:
+		page_w = w
+		if ui.win.visible and str(ui.tab) == "search":
+			ui.refresh.call_deferred()
 
 ## One app button: icon, name, and its number key on desktop.
 func _app_button(a: Array, i: int, touch := false) -> Button:
@@ -266,12 +393,15 @@ func dress(page: String):
 	badge_sub.text = (str(g.db.hull(int(g.S.hull_id)).name) + "  ·  pilot seat") if console and not g.S.is_empty() else "On your wrist"
 	var adef := Routes.app_def(a)
 	ui.win_title.text = (str(adef[1]).to_upper() if not adef.is_empty() else Routes.page_label(page).to_upper() if page != "settings" else "SETTINGS")
-	var hub_page := a != ""
+	if page in Routes.TOOL_PAGES:
+		ui.win_title.text = page.to_upper()
+	var hub_page := a != "" or page in Routes.TOOL_PAGES
+	_dress_search(page)
 	rail.visible = hub_page and not g.touch
 	bar.visible = hub_page and g.touch
 	for k in ui.tab_btns:
 		var tb: Button = ui.tab_btns[k]
-		tb.visible = hub_page and Routes.app_of(k) == a and g.opening.page_lock(k) == ""
+		tb.visible = a != "" and Routes.app_of(k) == a and g.opening.page_lock(k) == ""
 		var on: bool = k == page
 		if not tb.has_meta("on") or tb.get_meta("on") != on:
 			tb.set_meta("on", on)
@@ -317,8 +447,10 @@ func _footer(hub_page: bool):
 			footer.add_child(Kit.prompt_chip(g, "LB RB", "Switch app"))
 			footer.add_child(Kit.prompt_chip(g, "LT RT", "Switch tab"))
 		else:
-			footer.add_child(Kit.prompt_chip(g, "Q E", "Switch tab"))
+			if Routes.app_of(str(ui.tab)) != "":
+				footer.add_child(Kit.prompt_chip(g, "Q E", "Switch tab"))
 			footer.add_child(Kit.prompt_chip(g, "1-0", "Jump to app"))
+			footer.add_child(Kit.prompt_chip(g, "map_search", "Search"))
 		footer.add_child(Kit.prompt_chip(g, "wristlink", "Wristlink"))
 	footer.add_child(Kit.prompt_chip(g, "B" if pad else "Esc", "Close"))
 
@@ -381,6 +513,10 @@ func _input(e: InputEvent):
 		return
 	if ui.modal.visible:
 		return
+	if find.visible and str(ui.tab) not in ["galaxy", "system"] and g.controls.hit(e, "map_search"):
+		find.grab_focus()             # on the map the same key searches the map
+		get_viewport().set_input_as_handled()
+		return
 	var k: int = e.physical_keycode if e.physical_keycode != 0 else e.keycode
 	var di := DIGITS.find(k)
 	if di >= 0 and di < Routes.APPS.size():
@@ -398,6 +534,8 @@ func _input(e: InputEvent):
 ## One-time card for players who knew the old keys (proposal 8): shown once
 ## the game is running, then never again (kept in the settings file).
 func _process(dt: float):
+	if ui != null and ui.win.visible and find.visible == lettered() and (find.visible or find_btn.visible):
+		ui.refresh()                  # a pad was picked up, or put down
 	card_t += dt
 	if card_t < 1.0:
 		return

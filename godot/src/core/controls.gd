@@ -178,7 +178,7 @@ const DEFS := [
 	["map_focus", "Map: focus the selected system", "Galaxy map", "map", [KEY_F], [JOY_BUTTON_Y], {}],
 	["map_zoom_in", "Map: zoom in", "Galaxy map", "map", [KEY_EQUAL, KEY_KP_ADD, KEY_PAGEUP], ["a5+"], {}],
 	["map_zoom_out", "Map: zoom out", "Galaxy map", "map", [KEY_MINUS, KEY_KP_SUBTRACT, KEY_PAGEDOWN], ["a4+"], {}],
-	["map_search", "Map: search systems", "Galaxy map", "map", [KEY_SLASH], [], {"pad": "interact"}],
+	["map_search", "Search the Wristlink, or the map", "Galaxy map", "map", [KEY_SLASH], [], {"pad": "interact"}],
 	["map_dest", "Map: set the selected system as destination", "Galaxy map", "map", [KEY_T], [], {"pad": "interact"}],
 	["map_waypoint", "Map: add the selected system as a stop", "Galaxy map", "map", [KEY_G], [], {"pad": "interact"}],
 ]
@@ -660,10 +660,15 @@ func _shape(v: Vector2) -> Vector2:
 		return v
 	return (v * sensitivity()).limit_length(1.0)
 
+## Writing in a text box: the letters are text, not the ship's controls.
+func typing() -> bool:
+	var fo := get_viewport().gui_get_focus_owner()
+	return fo is LineEdit or fo is TextEdit
+
 ## Movement: keys or the left stick, deadzone and sensitivity applied.
 ## Zero while a pad is driving a menu.
 func move_vector() -> Vector2:
-	if device == "pad" and active_surface() != null:
+	if typing() or (device == "pad" and active_surface() != null):
 		return Vector2.ZERO
 	if g.ui != null and g.ui.win != null and g.ui.win.visible and on_foot():
 		return Vector2.ZERO      # you stand still while the Wristlink is up
@@ -674,7 +679,7 @@ func move_vector() -> Vector2:
 ## Sprinting on foot: the key held, or on a pad or touch the stick (raw, your
 ## move_vector()) pushed right over.
 func sprinting(raw: Vector2) -> bool:
-	if ui_captures_any():
+	if ui_captures_any() or typing():
 		return false
 	if by_id.has("sprint") and Input.is_action_pressed("sprint"):
 		return true

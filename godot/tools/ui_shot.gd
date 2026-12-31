@@ -10,6 +10,7 @@ extends SceneTree
 ## "bench:<blueprint>" your workshop's bench with it open,
 ## "busy:<page>" any page of a company with something of everything.
 ## "died_ship" the card after losing your ship, "site died_site" the one after dying on foot.
+## "search:<text>[:touch][:open]" is the Wristlink's search, on a phone, or what the first result opens.
 ## "title", "pause" and "loading" are the front menus and loading screen.
 ## "site_fine" is a boarded site with a find of each tier on the floor,
 ## "creator:<mode>[:<tab>[:<section>[:<n>]]]" is the character screen,
@@ -152,6 +153,19 @@ func _process(_dt: float) -> bool:
 		pg = pg.get_slice("@", 0)
 	if pg == "hud":
 		pass
+	elif pg.begins_with("search:") and not pg.get_slice(":", 1).is_valid_int():
+		# search:<text>[:touch][:open] the Wristlink's search, as a phone has it, or what its first result opens
+		game.opening.st().all = true
+		game.people.meet(game.db.system_of(int(game.S.current)))
+		var phone := pg.contains(":touch")
+		root.size = Vector2i(1664, 838) if phone else Vector2i(1600, 900)
+		game.set_touch(phone)
+		ui.finder.forget()
+		ui.finder.set_query(pg.get_slice(":", 1))
+		if pg.ends_with(":open"):
+			ui.finder.enter()
+		wait = 40
+		return false
 	elif pg == "died_ship":
 		# your ship is gone: the card (careers/losses.gd)
 		game.S.hull_owned.append(5)

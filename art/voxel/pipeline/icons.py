@@ -689,6 +689,14 @@ def scan():
     return b.box(-12.5, 12.5, -6, -4.6, -0.7, 0.7, "cyan")
 
 
+def find():
+    """A magnifying glass, its rim in the tint."""
+    b = B()
+    b.bar((4.2, 0, -4.2), (12, 0, -12), 1.9, "gunmetal2", 2.5).bar((3.2, 0, -3.2), (5.4, 0, -5.4), 2.1, "steel2")
+    b.cyl((-3, 0, 3), 7.6, 1.4, "y", "cyan").ring((-3, 0, 3), 8, 1.9, "y", "orange")
+    return b.box(-6.4, -4.8, -1.4, -0.4, 4.4, 7.6, "white").box(-8, -6.4, -1.4, -0.4, 2.8, 4.4, "white")
+
+
 def cell():
     """A barred cell door with its lock."""
     b = B()
@@ -851,7 +859,7 @@ NAMES = ["ship", "fleet", "industry", "research", "factions", "galaxy", "exchang
          "armour", "helmet", "legs", "backpack", "food", "medpen", "grenade", "mag", "crate", "gem", "ore", "module",
          "coin", "hide", "horn", "meat", "drop", "cloud", "leaf", "canister", "ingot", "gear", "cloth", "chip",
          "shield", "people", "news", "law", "play", "save", "power", "trophy", "cuffs", "badge", "scan", "cell",
-         "pick", "missile", "flare", "boost", "roll", "fist", "hand", "wrist", "bolt", "burst", "dash", "mine", "drone", "ghost", "tram", "lift"]
+         "pick", "missile", "flare", "boost", "roll", "fist", "hand", "wrist", "bolt", "burst", "dash", "mine", "drone", "ghost", "tram", "lift", "find"]
 VIEW = {"galaxy": (52, -20), "map": (34, -24), "ship": (48, 0), "fleet": (48, 0), "gun": (14, -16), "salvage": (14, -14),
         "onfoot": (14, -20), "armour": (14, -20), "helmet": (14, -28), "people": (12, -22), "combat": (14, -24), "overlay": (14, -24),
         "ore": (28, -24), "crate": (30, -30), "inventory": (30, -30), "gem": (24, -14),
