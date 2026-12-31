@@ -187,7 +187,7 @@ func _dig(r: Rect2, n: int):
 			if not clear.call(p, 2):
 				continue
 			var k := i * 2 + j * 3 + n              # no two alike side by side or one below the other
-			if k % 7 == 6 and not clear.call(p, 3):
+			if k % 7 == 6 and not clear.call(p, 4):
 				k += 2
 			match k % 7:
 				0, 4:
