@@ -12,9 +12,10 @@ extends RefCounted
 ##   - Guards walk from lamp to lamp, officers with a torch after dark.
 ##   - The light goes down, warm at first, and the lamps come up.
 ##
-## Everyone finds the way on one grid of the map (_grid()): roads are cheap,
-## open ground dear, and a ledge can't be crossed but by its ramp. Nobody
-## appears or goes while you are looking. There is no day while a job is on.
+## Everyone finds the way on one grid of the map (_grid()), two cells to a tile:
+## roads are cheap, open ground dear, and a ledge can't be crossed but by its
+## ramp. Nobody appears or goes while you are looking. There is no day while a
+## job is on.
 
 const Routines := preload("res://src/stations/routines.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
@@ -23,6 +24,7 @@ const Neighbours := preload("res://src/stations/neighbours.gd")
 const Gen := preload("res://src/planets/surface_gen.gd")
 const Daylight := preload("res://src/planets/daylight.gd")
 const T := 24.0
+const CELL := 12.0                # the grid's: fine enough to get past a house on a ledge road
 
 ## What is done at a thing, by how its model's name starts. `goods` is picked
 ## up there and carried off.
@@ -48,6 +50,7 @@ var g
 var clock                         # g.routines
 var mix := {}
 var grid := AStarGrid2D.new()
+var joined := PackedByteArray()   # the cells you can walk to from your ship (_places())
 var spots: Array = []             # {p, face, act, taken}
 var goods: Array = []
 var drops: Array = []             # where goods go
@@ -69,11 +72,7 @@ func _init(scene):
 	rng.seed = int(s.site.get("seed", 1)) ^ 0x4b1d
 	late = str((s.map.get("place", {}) as Dictionary).get("name", "")) in LATE
 	mix = Neighbours.mix(g, int(g.db.system_of(int(g.sites.planet_of(s.site)))))
-	for room in [11.0, 8.5, 6.0]:           # the widest berth round things that leaves the town in one piece
-		_grid(room)
-		_places()
-		if drops.size() > 3 and spots.size() + goods.size() > 7:
-			break
+	_lay_out()
 	_people()
 	Daylight.pools(s)
 	settle()
@@ -83,29 +82,64 @@ func hour() -> float:
 
 # ----------------------------------------------------------------- the place
 
-## Where people can walk. What two tiles can't be walked between is shut by
+## The widest berth round things that leaves work to do and cuts nobody off
+## from it; where no berth does, the one that cuts off the fewest.
+func _lay_out():
+	var best := 0.0
+	var least := 1 << 30
+	var last := 0.0
+	for room in [11.0, 8.5, 6.0, 2.5]:
+		last = room
+		_grid(room)
+		_places()
+		var bad := _cut_off()
+		if drops.size() <= 3 or spots.size() + goods.size() <= 7:
+			bad += 1000
+		if bad < least:
+			least = bad
+			best = room
+		if bad == 0:
+			break
+	if best != last:
+		_grid(best)
+		_places()
+
+## How many would have no way from their door to the middle of things.
+func _cut_off() -> int:
+	var from := _by(s.map.spawn, 6)
+	var cut := 0
+	for n in s.npcs:
+		var home := Vector2.INF if n.has("mate_key") or n.has("says") else _by(n.p, 3)
+		if home != Vector2.INF and (from == Vector2.INF or not _joined(home)):
+			cut += 1
+	return cut
+
+## Where people can walk, at a berth of `room` round things. What two tiles can't be walked between is shut by
 ## closing one of them, off the road if there is a choice.
 func _grid(room: float):
 	var m: Dictionary = s.map
-	grid.region = Rect2i(0, 0, Gen.W, Gen.H)
+	grid.region = Rect2i(0, 0, Gen.W * 2, Gen.H * 2)
+	grid.cell_size = Vector2(CELL, CELL)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grid.update()
+	grid.fill_solid_region(grid.region, false)          # update() keeps what an earlier try shut
+	grid.fill_weight_scale_region(grid.region, 1.0)
 	for i in range(Gen.W * Gen.H):
 		var c := Vector2i(i % Gen.W, i / Gen.W)
 		if m.block[i] != 0:
-			grid.set_point_solid(c)
+			_shut_tile(c)
 		elif int(m.surf[i]) == 0:
-			grid.set_point_weight_scale(c, 2.5)
+			grid.fill_weight_scale_region(Rect2i(c * 2, Vector2i(2, 2)), 2.5)
 	# (the ships on show in the yard are yours to walk into, not theirs)
 	var shut: Array = s.solids + ([] if s.store == null else s.store.ships.map(func(d): return d.deck))
 	for r: Rect2 in shut:
-		var q := r.grow(room)
-		var a := Gen.tile_of(q.position + Vector2(T, T) * 0.5).clamp(Vector2i.ZERO, Vector2i(Gen.W - 1, Gen.H - 1))       # tiles whose middle is in it
-		var b := Gen.tile_of(q.end - Vector2(T, T) * 0.5).clamp(Vector2i.ZERO, Vector2i(Gen.W - 1, Gen.H - 1))
-		if b.x >= a.x and b.y >= a.y:
-			grid.fill_solid_region(Rect2i(a, b - a + Vector2i.ONE))
+		shut_off(r, room)
+	var closed := {}
+	for i in range(Gen.W * Gen.H):
+		if m.block[i] != 0:
+			closed[i] = true
 	for y in range(Gen.H - 1):
 		for x in range(Gen.W - 1):
 			var i := y * Gen.W + x
@@ -114,22 +148,65 @@ func _grid(room: float):
 				if m.lv[i] == m.lv[j] and m.ramp[i] == 0 and m.ramp[j] == 0 and not m.get("span", {}).has(i) and not m.get("span", {}).has(j):
 					continue
 				var a := Vector2i(x, y)
-				if grid.is_point_solid(a) or grid.is_point_solid(a + d) or (Gen._walk_step(m, a, a + d) and Gen._walk_step(m, a + d, a)):
+				if closed.has(i) or closed.has(j) or (Gen._walk_step(m, a, a + d) and Gen._walk_step(m, a + d, a)):
 					continue
 				var keep: bool = m.ramp[j] == 0 and (m.ramp[i] != 0 or int(m.surf[i]) != 0)
-				grid.set_point_solid(a + d if keep else a)
+				closed[j if keep else i] = true
+				_shut_tile(a + d if keep else a)
+
+func _shut_tile(c: Vector2i):
+	grid.fill_solid_region(Rect2i(c * 2, Vector2i(2, 2)))
+
+## Nobody walks here: the cells whose middle is in `r`, grown by `room`. A thin
+## thing is grown until it covers one, so no way slips between two middles.
+func shut_off(r: Rect2, room := 6.0):
+	var by := Vector2(maxf(room, (CELL - r.size.x) * 0.5 + 0.1), maxf(room, (CELL - r.size.y) * 0.5 + 0.1))
+	var top := grid.region.size - Vector2i.ONE
+	var a := _cell(r.position - by + Vector2(CELL, CELL) * 0.5).clamp(Vector2i.ZERO, top)
+	var b := _cell(r.end + by - Vector2(CELL, CELL) * 0.5).clamp(Vector2i.ZERO, top)
+	if b.x >= a.x and b.y >= a.y:
+		grid.fill_solid_region(Rect2i(a, b - a + Vector2i.ONE))
+
+static func _cell(p: Vector2) -> Vector2i:
+	return Vector2i((p / CELL).floor())
+
+static func _mid(c: Vector2i) -> Vector2:
+	return (Vector2(c) + Vector2(0.5, 0.5)) * CELL
 
 func _open(p: Vector2) -> bool:
-	var c := Gen.tile_of(p)
+	var c := _cell(p)
 	return grid.is_in_boundsv(c) and not grid.is_point_solid(c) and not s.blocked(p, 6.0)
 
-## The middle of the nearest open tile, or INF.
+## Marks every cell there is a way to from `from`. With no cutting of corners,
+## what is joined side to side is what a path can reach, and asking here is far
+## quicker than looking for a path that is not there.
+func _flood(from: Vector2):
+	var w := grid.region.size.x
+	var h := grid.region.size.y
+	joined.resize(w * h)
+	joined.fill(0)
+	var start := _cell(from)
+	joined[start.y * w + start.x] = 1
+	var todo: Array[Vector2i] = [start]
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		for d: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var q := c + d
+			if q.x >= 0 and q.y >= 0 and q.x < w and q.y < h and joined[q.y * w + q.x] == 0 and not grid.is_point_solid(q):
+				joined[q.y * w + q.x] = 1
+				todo.append(q)
+
+func _joined(p: Vector2) -> bool:
+	var c := _cell(p)
+	return joined[c.y * grid.region.size.x + c.x] == 1
+
+## The middle of the nearest open cell, or INF.
 func _by(p: Vector2, far := 4) -> Vector2:
-	var c := Gen.tile_of(p)
+	var c := _cell(p)
 	var best := Vector2.INF
-	for y in range(-far, far + 1):
-		for x in range(-far, far + 1):
-			var q := (Vector2(c + Vector2i(x, y)) + Vector2(0.5, 0.5)) * T
+	for y in range(-far * 2, far * 2 + 1):          # `far` is in tiles
+		for x in range(-far * 2, far * 2 + 1):
+			var q := _mid(c + Vector2i(x, y))
 			if q.distance_squared_to(p) < best.distance_squared_to(p) and _open(q):
 				best = q
 	return best
@@ -139,15 +216,15 @@ func way(a: Vector2, b: Vector2) -> Array:
 	var from := _by(a, 2)
 	if from == Vector2.INF or not _open(b):
 		return []
-	var ids := grid.get_id_path(Gen.tile_of(from), Gen.tile_of(b))
+	var ids := grid.get_id_path(_cell(from), _cell(b))
 	if ids.is_empty():
 		return []
 	if ids.size() == 1:
 		return [b]
-	var out: Array = []                  # by the middles of the first tile and the last: a straight line could cut a corner
+	var out: Array = []                  # by the middles of the first cell and the last: a straight line could cut a corner
 	for i in range(ids.size()):
 		if i == 0 or i == ids.size() - 1 or ids[i] - ids[i - 1] != ids[i + 1] - ids[i]:
-			out.append((Vector2(ids[i]) + Vector2(0.5, 0.5)) * T)
+			out.append(_mid(ids[i]))
 	out.append(b)
 	return out
 
@@ -155,6 +232,7 @@ func _places():
 	var home := _by(s.map.spawn, 6)          # what you can walk to from your ship, they can
 	if home == Vector2.INF:
 		return
+	_flood(home)
 	mid = s.map.place.focus if s.map.has("place") else s.map.focus
 	for l in [spots, goods, drops, squares, beats]:
 		l.clear()
@@ -173,7 +251,7 @@ func _places():
 			var p := at + o
 			if big and not _open(p):
 				p = _by(p, 5)
-			if p == Vector2.INF or not _open(p) or way(home, p).is_empty():
+			if p == Vector2.INF or not _open(p) or not _joined(p):
 				continue
 			(goods if act == "goods" else spots).append({"p": p, "face": (at - p).angle() if big else (-o).angle(), "act": act, "taken": null})
 			if act == "goods" or spots.size() % 3:
@@ -183,7 +261,7 @@ func _places():
 		if spots.size() < 14 and str(q[0]).begins_with("vx_oh_"):
 			var side: float = 1.0 if spots.size() % 2 else -1.0
 			var p: Vector2 = q[1] + Vector2(side * (q[2].x * 0.5 + 13.0), q[2].y * 0.2)
-			if _open(p) and not way(home, p).is_empty():
+			if _open(p) and _joined(p):
 				spots.append({"p": p, "face": PI if side > 0.0 else 0.0, "act": "hammer" if spots.size() % 3 else "reach", "taken": null})
 	for k in s.kiosks:
 		if str(k.kind) in ["sf_trade", "sf_fuel", "sf_workshop"]:
@@ -200,7 +278,7 @@ func _places():
 
 func _add(to: Array, p: Vector2, from: Vector2):
 	var q := _by(p)
-	if q != Vector2.INF and (q == from or not way(from, q).is_empty()):
+	if q != Vector2.INF and (q == from or _joined(q)):
 		to.append(q)
 
 static func _act(model: String) -> String:

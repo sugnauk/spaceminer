@@ -99,8 +99,8 @@ func _place(kind: String, p: Vector2):
 	if bool(KINDS[kind][3]):
 		s.solids.append_array(solids(e))
 		if s.outpost_day:            # those with a routine walk round it
-			for x in range(-1, 2):
-				s.day.grid.set_point_solid(s.day.Gen.tile_of(p + Vector2(x * 20.0, 0)))
+			for r: Rect2 in solids(e):
+				s.day.shut_off(r)
 
 ## Is p in the middle of something here? Nobody strolls to a stop there.
 func taken(p: Vector2) -> bool:
