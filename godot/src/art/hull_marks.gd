@@ -216,8 +216,9 @@ static func carve(q: Dictionary, list: Array) -> PackedByteArray:
 			patch(got, q, c2, radius(q, float(w.k)), int(w.s))
 	return got.px
 
-## Tear a hole: c its middle, cz the height of the skin there.
-static func hole(q: Dictionary, c: Vector2i, cz: int, r: float, sd: int, hot: bool):
+## Tear a hole: c its middle, cz the height of the skin there. y0, y1: only
+## these rows of it (columns don't look at each other, so it can go in parts).
+static func hole(q: Dictionary, c: Vector2i, cz: int, r: float, sd: int, hot: bool, y0 := 0, y1 := 1 << 20):
 	var px: PackedByteArray = q.px
 	q.px = PackedByteArray()                    # the only holder, so writing doesn't copy it
 	var W := int(q.w)
@@ -232,7 +233,7 @@ static func hole(q: Dictionary, c: Vector2i, cz: int, r: float, sd: int, hot: bo
 	var reach := int(r * 1.9) + 1
 	var deep := r * 0.8                         # shallower than it is wide
 	var floor_z := cz - deep * 0.62
-	for y in range(maxi(0, c.y - reach), mini(H, c.y + reach + 1)):
+	for y in range(maxi(maxi(0, y0), c.y - reach), mini(mini(H, y1), c.y + reach + 1)):
 		for x in range(maxi(0, c.x - reach), mini(W, c.x + reach + 1)):
 			var i0 := y * row + x * 4
 			if px[i0 + 3] < 128:

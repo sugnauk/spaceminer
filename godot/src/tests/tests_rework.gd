@@ -451,6 +451,7 @@ func test_combat_feedback():
 	test_attack_abilities()
 	test_support_abilities()
 	test_foe_abilities()
+	test_foe_wounds()
 
 ## Space combat overhaul stage 3 (tactics.gd): wings, breaks, running, aces.
 func test_enemy_tactics():
@@ -1060,6 +1061,53 @@ func test_support_abilities():
 
 
 ## Ship abilities stage 4 (foe_abilities.gd): enemies, aces and bosses.
+## What your shots do to a hull: holes in stages, the torn copy, and gone with the ship.
+func test_foe_wounds():
+	var fw = g.fwounds
+	g.dogfight.clear()
+	var w: Dictionary = g.S.worlds[int(g.S.current)]
+	var s: Dictionary = g.combat.spawn_pirate(int(g.S.current), "gunship", g.S.player + Vector2(300, 0))
+	s.hp = g.combat.hp_cap(s)
+	fw.touch(s)
+	fw.at(s, s.p + Vector2(8, 4))
+	fw.step(0.03)
+	ok(fw.ships.has(int(s.id)) and fw.ships[int(s.id)].list.is_empty(), "a scratch leaves no hole")
+	s.hp = g.combat.hp_cap(s) * 0.3
+	fw.step(0.03)
+	var n: int = fw.ships[int(s.id)].list.size()
+	ok(n >= 2, "a badly hurt ship has holes (%d)" % n)
+	fw.step(0.03)
+	ok(fw.ships[int(s.id)].list.size() == n, "and no more until it is hurt more")
+	w.warships.erase(s)
+	for i in range(6):
+		fw.step(1.0)
+	ok(fw.ships.is_empty(), "nothing is kept of a ship that is gone")
+	# cut whole or in rows, the hull comes out the same
+	var q: Dictionary = {"w": 40, "h": 30, "d": 12, "px": PackedByteArray()}
+	q.px.resize(40 * 13 * 30 * 4)
+	q.px.fill(255)
+	for y in range(30):
+		for x in range(40):
+			q.px[(y * 40 * 13 + x) * 4] = 12
+	var list := [{"x": 0.2, "y": -0.1, "r": 0.2, "s": 5}, {"x": -0.5, "y": 0.3, "r": 0.15, "s": 6}]
+	var whole: PackedByteArray = fw.carve(q, list)
+	fw.marks.src["_test"] = q
+	fw.job = {"id": -1, "ship": -1, "body": "_test", "n": 2, "list": list, "i": 0, "y": -1,
+		"out": {"w": 40, "h": 30, "d": 12, "px": q.px.duplicate()}}
+	var turns := 0
+	while not fw._part() and turns < 99:
+		turns += 1
+	ok(turns > 2 and whole != q.px and fw.job.out.px == whole, "a hull cut a few rows at a time is the same hull")
+	fw.clear()
+	# a beaten job ship crawls once its drive has burnt out
+	var f: Dictionary = g.combat.spawn_pirate(int(g.S.current), "fighter", g.S.player + Vector2(200, 0))
+	f["job"] = 1
+	f["flee"] = true
+	f["spool"] = 7.0
+	g.tactics.step_flee(int(g.S.current), w, f, 0.05)
+	ok(f.get("burnt", false) and w.warships.has(f), "a beaten job ship burns its drive out instead of jumping")
+	w.warships.erase(f)
+
 func test_foe_abilities():
 	var fe = g.foeab
 	var ab = g.abilities

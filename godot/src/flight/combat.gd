@@ -179,8 +179,10 @@ func sh_cap(s: Dictionary) -> float:
 ## boost; raiders that come at you on the way through something else
 ## (convoy waves, blockade cordons, prize-rock guards, mining pirates) take
 ## its square root.
-const TIER_TOUGH := [6.0, 14.0, 20.0, 6.0, 5.0]
-const TIER_PUNCH := [1.0, 1.6, 2.0, 2.2, 2.4]
+## Hard hits (stage A): half the hull they had, and a little more punch:
+## shorter fights, and a little less of your own hull gone at the end.
+const TIER_TOUGH := [3.0, 7.0, 10.0, 3.5, 3.0]
+const TIER_PUNCH := [1.4, 1.8, 2.2, 2.4, 2.6]
 func toughen(s: Dictionary, tier: int, hunt := true) -> Dictionary:
 	var t := clampi(tier, 0, TIER_TOUGH.size() - 1)
 	var k := 1.0 if hunt else 0.5
@@ -257,6 +259,8 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 	if t.has("row"):
 		amt *= g.bgoals.guard(t, true)        # a flagship behind its pylons (battle_goals.gd)
 		g.battle.hurt(t, amt)
+	if g.get("fwounds") != null and amt > 0.0:
+		g.fwounds.touch(t)            # it shows (foe_wounds.gd)
 	if hit(wi, t, amt):
 		# a ship with a prisoner cell fires to cripple a bounty target, not kill it
 		if (int(t.get("bounty", -1)) >= 0 or t.has("outlaw_id")) and not t.get("disabled", false) and g.get("merc") != null and g.merc.cells() > 0:

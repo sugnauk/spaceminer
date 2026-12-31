@@ -1962,11 +1962,11 @@ const FStyle = preload("res://src/factions/faction_style.gd")
 const Thrusters := preload("res://src/art/thrusters.gd")
 
 ## Draw a faction warship of a class; returns the model name used.
-func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0.0, lift := 0.0, st = null) -> String:
+func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0.0, lift := 0.0, st = null, worn := "") -> String:
 	var name := FStyle.ship(fac, cls)
 	var tint := Color(0, 0, clampf(flash, 0.0, 1.0), 1)
 	if st == null:
-		v.put(name, pos, ang, 1.0, tint, lift)
+		v.put(name if worn == "" else worn, pos, ang, 1.0, tint, lift)
 	else:
 		fit.parts.put_hull(v, name, pos, ang, 1.0, tint, lift, null, st)
 	return name
