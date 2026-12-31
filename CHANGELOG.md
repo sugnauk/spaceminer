@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.431.0 (2026-12-31)
+
+- Mark valuables and cargo to keep, and the sell-everything buttons leave them alone.
+- Rare finds you can put on show, like a star heart, are kept unless you say otherwise.
+- Pinning a fourth contract now says which pin was dropped.
+
 ## v0.430.1 (2026-12-31)
 
 - Lamps that hang close together on station decks no longer bleach the floor: tiles, trees and boards keep their own colours.
