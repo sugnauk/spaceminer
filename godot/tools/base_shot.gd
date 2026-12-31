@@ -19,7 +19,10 @@ extends SceneTree
 ## out through the roof door), cargo (the cargo bay with crates stored),
 ## cargo_move (drones carrying crates in from your ship), cargo_panel (the
 ## cargo control console open), decor / decor_on (station specials standing in
-## the quarters, or the pieces in DECOR=a,b; _on with the Decorate mode open), reach (north of the drafting table, with its
+## the quarters, or the pieces in DECOR=a,b; _on with the Decorate mode open), photos
+## (the pictures in PHOTOS=a.png,b.png hung in ROOM=quarters, along the wall or at
+## AT=column,row:frame;.. ; photos_on: picking one,
+## photos_look: looking at one), reach (north of the drafting table, with its
 ## prompt and the room's pins), menu (the base menu), editor (the ship editor
 ## open), suitbench (the armour bench open); zoom: the on-foot zoom
 ## level ("-" = a default for the view); theme: a base theme key to try
@@ -78,8 +81,47 @@ func furnish(g, id: int):
 		ui.enter()
 		ui.pick("fern")
 
+## Photos along a room's walls, in every frame.
+func hang(g, id: int):
+	var ui = node.decor_ui
+	ui.hroom = id
+	var ids: Array = []
+	for f in OS.get_environment("PHOTOS").split(",", false):
+		ids.append(g.pictures.add(Image.load_from_file(f)))
+	var keep: int = ids.pop_back() if what == "photos_on" else -1
+	var r: Rect2i = node.room_by_id[id].rect
+	var n := 0
+	for a in OS.get_environment("AT").split(";", false):          # AT=10,0:photo_oak_wide_l;..
+		var q := a.get_slice(":", 0).split(",")
+		print("at ", a, " ", g.decor.hang(ids[n], a.get_slice(":", 1), ui.space(), int(q[0]), int(q[1]), ui.ok_tile))
+		n += 1
+	for y in range(r.size.y):
+		for x in range(r.size.x):
+			if n < ids.size() and not OS.has_environment("AT"):
+				var k: String = g.pictures.key(g.pictures.LOOKS[n % 3][0], g.pictures.shot(ids[n]).shape, OS.get_environment("SMALL").find(str(n)) < 0)
+				if g.decor.hang(ids[n], k, ui.space(), x, y, ui.ok_tile if ui.in_sight(k, x, y) else func(_a, _b): return false) >= 0:
+					print("hung ", k, " at ", x, ",", y)
+					n += 1
+	print("photos ", ids.size(), " hung ", n, " bytes ", g.pictures.st().shots.map(func(s): return s.pic.size()))
+	if what == "photos_on":
+		ui.enter()
+		ui.pick_photo(keep)
+		ui.hroom = id
+		ui.hover_lock = true
+		for x in range(r.size.x):
+			ui.hover = Vector2i(r.size.x - 1 - x, 0)
+			if ui.ghost_fits():
+				break
+	if what == "photos_look":
+		var e: Dictionary = g.decor.st().placed[int(OS.get_environment("LOOK"))]
+		node.player.p = g.decor.centre(e, ui.tiles_of(e)) + Vector2(0, 26)
+		node.near = g.pictures.near(ui, node.player.p)
+		node.interact()
+
 func _process(_dt: float) -> bool:
 	frame += 1
+	if what.begins_with("photos"):
+		RenderingServer.render_loop_enabled = frame > 147
 	if what == "decor":
 		RenderingServer.render_loop_enabled = frame > 85
 	if what in ["armoury_full", "trophies_left", "trophies_right"]:
@@ -121,7 +163,7 @@ func _process(_dt: float) -> bool:
 			g.home.buy("paint")
 			g.home.buy("storage")
 			g.purchases.refit.apply_paint(int(g.S.hull_id), "teal")
-		if what in ["south", "obs", "lounge", "garden", "crew"]:
+		if what in ["south", "obs", "lounge", "garden", "crew"] or what.begins_with("photos"):
 			# the quarters grown: garden, lounge, crew deck, observation deck
 			g.S.credits = 1e6
 			for k in ["hydro", "trophy", "hire", "obs"]:
@@ -170,6 +212,10 @@ func _process(_dt: float) -> bool:
 				var dr: Dictionary = node.first_room("quarters")
 				node.player.p = node.at(dr, 5.0, 4.0)
 				furnish(g, int(dr.id))
+			"photos", "photos_on", "photos_look":
+				var ph: Dictionary = node.first_room(OS.get_environment("ROOM") if OS.has_environment("ROOM") else "quarters")
+				node.player.p = node.at(ph, 5.0, 4.0)
+				hang(g, int(ph.id))
 			"quarters", "sleep":
 				var qr: Dictionary = node.first_room("quarters")
 				node.player.p = node.at(qr, 5.0, 4.0)
@@ -255,6 +301,9 @@ func _process(_dt: float) -> bool:
 			node.cam = node.at(node.first_room("paint"), 5.0, 3.6)
 		if what in ["armoury_full", "trophies_left", "trophies_right"]:
 			node.cam = node.at(node.first_room("armoury"), {"trophies_left": 4.0, "trophies_right": 23.0}.get(what, 0.0), 3.6)
+		if what.begins_with("photos"):
+			var at_x := float(OS.get_environment("CAMX")) if OS.has_environment("CAMX") else 5.0
+			node.cam = node.at(node.first_room(OS.get_environment("ROOM") if OS.has_environment("ROOM") else "quarters"), at_x, 2.4)
 		if what in ["quarters", "sleep", "decor", "decor_on"]:
 			node.cam = node.at(node.first_room("quarters"), 5.0, 3.6)
 		if what.begins_with("cargo"):

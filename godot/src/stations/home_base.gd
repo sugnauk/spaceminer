@@ -1828,6 +1828,8 @@ func update_near():
 		near = g.broadside.near(decor_ui, player.p)
 	if near == null:
 		near = g.arcade.near(decor_ui, player.p)
+	if near == null:
+		near = g.pictures.near(decor_ui, player.p)
 	if mates != null and not bool(player.get("moving", false)):      # somebody closer than the thing beside them
 		var m = mates.near(player.p)
 		if m != null and (near == null or m.has("who") and str(near.kind) == "cards" or (m.p as Vector2).distance_to(player.p) < (near.p as Vector2).distance_to(player.p)):
@@ -1981,6 +1983,8 @@ func interact():
 			open_modal(RecordPlayer.Shelf.new(g, self))
 		"play":
 			open_modal(g.arcade.at_home(str(s.game)))
+		"photo":
+			open_modal(g.pictures.View.new(g, self, s))
 		"cards":
 			open_modal(CardTable.Board.new(g, self))
 		"curator":
@@ -2267,6 +2271,8 @@ func draw_room(v):
 	var sleeper := int(bed[0]) if not bed.is_empty() and asleep() else -1
 	for i in range(props.size()):
 		var pr: Array = props[i]
+		if str(pr[0]) == BaseDecor.ART and decor_ui != null and decor_ui.in_place_of_art(pr[1]):
+			continue
 		if visible_at(pr[1], 90.0, 20.0):
 			var nm := moves.skin_at(pr[0], pr[1], pr[2], float(pr[6]), tint(pr[3]), pr[4], pr[5])
 			v.put("vx_at_bed_sleep" if i == sleeper else nm, pr[1], pr[2], float(pr[6]), tint(pr[3]), pr[4], pr[5])
@@ -2386,7 +2392,7 @@ func draw_room(v):
 func draw_armoury(v):
 	if arm_walls.is_empty() and stand_spots.is_empty() and head_spots.is_empty():
 		return
-	if arm_art != null and visible_at(arm_art, 60.0, 30.0):
+	if arm_art != null and visible_at(arm_art, 60.0, 30.0) and not (decor_ui != null and decor_ui.in_place_of_art(arm_art)):
 		v.put("vx_at_art", arm_art, 0.0, 1.0, tint(slot_of("armoury")), 16.0, arm_art.y)
 	var show: Dictionary = g.home.armoury_display()
 	var tn := tint(slot_of("armoury"))

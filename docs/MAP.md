@@ -54,7 +54,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `settlement` (the walled village: hall, homes, wall, turrets, barricades, floodlight, burnt set) + `convoy` (crawlers, their wrecks, rockfall, charge)
 - `fortress` (the walled base: walls, posts, rubble, mine)
 - `crashed_ship` (a capital ship in two halves: decks, hull, roof, reactor, camps)
-- `furnish` (shop decor, base location pieces)
+- `furnish` (shop decor, base location pieces) + `photo_frames` (frames for your own photos)
 - `props` (small everyday props: crates, barrels, terminals, vending, seats)
 - `gear_legs` (landing gear under the belly, a design per ship maker)
 - `ship_moves` (cuts what moves out of the ships' furniture: doors, drawers, fans, machines) + `ship_moves_table` (every ship's fittings) + `ship_moves_ships` (the pieces one ship has)
@@ -724,6 +724,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - paint_shop
 - decor_shop
 - decor + decor_mode (decorating your ship) + base_decor (the same in your home base)
+- pictures → `g.pictures` (the photos you took in photo mode, kept small in the save, and hanging them at your base)
 - keepsakes (the special only one station sells: `ITEMS`, a row per system) + station_ads → `room.ads` (its painted banners on the house fronts)
 - hall_adverts (adverts, news and graffiti under a roof and along the tube)
 - hive_look (Vharr places: which grown piece stands in for each hall piece, shop names, the one human shop, the Vharr trader)
