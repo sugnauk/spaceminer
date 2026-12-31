@@ -86,6 +86,7 @@ var w_menus
 var w_inventory
 var front  # title screen and pause card (src/ui/front_menu.gd)
 var hub    # the Wristlink hub shell (src/ui/win_hub.gd); ui.win is its frame
+var finder # search: what it knows and its page (src/ui/finder.gd)
 var apps   # the hub's own pages (src/ui/hub_apps.gd)
 var note_log: Array = []   # notification history for Home > Log: [time, text, colour]
 
@@ -129,6 +130,7 @@ func _init(game):
 	w_menus = MenuWin.new(self)
 	w_inventory = InventoryWin.new(self)
 	apps = HubApps.new(self)
+	finder = load("res://src/ui/finder.gd").new(self)
 	for p in Routes.pages():
 		TABS.append([p, Routes.page_label(p), Routes.app_of(p)])
 	layer = 5
@@ -713,6 +715,7 @@ func close():
 		g.audio.play("ui_close", Vector2.ZERO, -4.0)
 	win.hide()
 	tab = ""
+	finder.query = ""
 	if menu:
 		menu = false
 	if front:
@@ -828,6 +831,7 @@ func _build_page(t: String):
 		"trade": g.career_ui.build_trade(body)
 		"career": g.career_ui.build_career(body)
 		"inventory": w_inventory.build(body)
+		"search": finder.build(body)
 		"c_trade": preload("res://src/ui/trade_board.gd").build(g, body)
 		_:
 			if t.begins_with("c_"):

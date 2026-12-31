@@ -35,6 +35,10 @@ const APPS := [
 ## Pages that open outside the Wristlink (Pause keeps Settings, proposal 3.4).
 const PAUSE_PAGES := ["settings"]
 
+## Pages of the Wristlink that are in no app: search, opened from the box in
+## its header (finder.gd).
+const TOOL_PAGES := ["search"]
+
 ## Every feature from the v0.28 UI audit (audit.md sections 2-6) and the page
 ## it lives on. Kiosks are "physical places" that also have their own route
 ## below; these are the hub pages you can read anywhere.
@@ -191,7 +195,7 @@ static func page_label(page: String) -> String:
 ## Any id (page, feature, alias, app, kiosk or action) -> page id, "@last",
 ## "@map", "@pause", "@quick", or "" when it has no route.
 static func resolve(id: String) -> String:
-	if id in PAUSE_PAGES:
+	if id in PAUSE_PAGES or id in TOOL_PAGES:
 		return id
 	if app_of(id) != "":
 		return id
@@ -213,4 +217,4 @@ static func resolve(id: String) -> String:
 ## the hub's own targets.
 static func routed(id: String) -> bool:
 	var r := resolve(id)
-	return r in PAUSE_PAGES or r in ["@last", "@map", "@pause", "@quick"] or app_of(r) != ""
+	return r in PAUSE_PAGES or r in TOOL_PAGES or r in ["@last", "@map", "@pause", "@quick"] or app_of(r) != ""

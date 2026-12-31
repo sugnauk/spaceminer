@@ -10,7 +10,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_front_menu, test_toasts, test_settings_pages, test_dev_mode, test_dev_jumps, test_job_models, test_ware_models, test_codex_models, test_page_stage, test_page_models]
+	return [test_front_menu, test_toasts, test_settings_pages, test_dev_mode, test_dev_jumps, test_job_models, test_ware_models, test_codex_models, test_page_stage, test_page_models, test_finder]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -334,3 +334,89 @@ func test_ware_models():
 	Ware.repaint(pc.ship_stage, "")
 	ok(int(pc.ship_stage.items.ware.li) == 0, "and off again")
 	pc.free()
+
+func test_finder():
+	var ui = g.ui
+	var f = ui.finder
+	g.opening.st().all = true
+	f.forget()
+	var first := func(q: String) -> Dictionary:
+		var r: Array = f.results(q)
+		return r[0][1][0] if not r.is_empty() else {}
+	# pages, by their name and by the words people use
+	ok(first.call("loadout").get("page", "") == "upgrades" and first.call("quests").get("page", "") == "c_all", "search finds pages by name and by other words")
+	ok(first.call("sound").get("page", "") == "settings", "and settings")
+	# every entry can be shown and opened
+	var bad: Array = []
+	for e in f.everything():
+		if str(e.name) == "" or str(e.sub) == "" or not (e.look as Callable).is_valid() or not e.group in f.GROUPS or not preload("res://src/ui/routes.gd").routed(str(e.page)):
+			bad.append(e.name)
+			continue
+		var d: Dictionary = e.look.call()
+		if d.has("pic"):
+			(d.pic as Node).free()
+		elif not d.has("model") and not ui.Style.has_icon(str(d.get("icon", ""))):
+			bad.append("%s: no picture" % e.name)
+	ok(bad.is_empty(), "every entry has a name, a line, a picture and a page %s" % str(bad.slice(0, 6)))
+	# nothing you have not found
+	var hid := -1
+	for si in range(g.db.systems.size()):
+		if g.intel.level(si) < 1:
+			hid = si
+	ok(hid >= 0 and first.call(str(g.db.systems[hid].name)).get("name", "") != str(g.db.systems[hid].name), "an uncharted system is not named")
+	for e in g.codex.entries():
+		if not g.codex.is_unlocked(str(e.key)) and str(e.cat) == "lore":
+			ok(not f.everything().any(func(x): return x.group == "Codex" and x.name == str(e.title)), "nor a Codex entry you don't have")
+			break
+	# a system opens on the map, a planet inside it
+	var here: int = g.db.system_of(int(g.S.current))
+	f.choose(first.call(str(g.db.systems[here].name)))
+	ok(ui.tab == "galaxy" and ui.galaxy_ctrl.sys_sel == here, "a system opens on the galaxy map")
+	var wi := int(g.S.current)
+	f.choose(first.call(str(g.db.planets[wi].name)))
+	ok(ui.tab == "galaxy" and ui.galaxy_ctrl.planet_sel == wi and float(ui.gmap.level) == 1.0, "a planet opens inside its system")
+	# things you have say where they are
+	g.S.stock[1] = 40
+	g.S.discovered["1"] = true
+	g.gear.rack().append({"key": "shotgun", "r": 2})
+	f.forget()
+	var ore: Dictionary = first.call(str(g.db.res(1).name))
+	ok(ore.page == "market" and "40 in your corp's stock" in str(ore.sub), "an ore says where yours is (%s)" % str(ore.sub))
+	var gun: Dictionary = first.call(g.personal.gun_name(g.gear.rack()[-1]))
+	ok("weapon wall" in str(gun.sub), "a gun on the wall says so (%s)" % str(gun.sub))
+	f.choose(gun)
+	ok(ui.tab == "inventory" and f.named(ui.body, str(gun.name).to_lower()) != null, "and opens the inventory with it picked")
+	# people
+	var who: String = g.people.name_of(g.people.directory()[0][1][0])
+	f.choose(first.call(who))
+	ok(ui.tab == "people" and f.named(ui.body, who.to_lower()) != null, "a person opens on the People page")
+	# the page, the box and a typo
+	f.set_query("inventory")
+	ok(ui.tab == "search" and f.shown.size() > 0 and str(f.shown[0].page) == "inventory" and ui.hub.find.text == "inventory", "typing opens the results")
+	f.set_query("inventry")
+	ok(f.results().is_empty() and f.shown.any(func(e): return str(e.page) == "inventory"), "a typo offers the nearest names")
+	f.set_query("inventory")
+	f.enter()
+	ok(ui.tab == "inventory" and ui.last_tab == "inventory", "Enter opens the first one")
+	# letter keys on touch
+	var was: bool = g.touch
+	g.touch = true
+	f.set_query("")
+	ui.open("search")
+	for b in ui.hub.pad_keys.find_children("*", "Button", true, false):
+		if b.text in ["M", "A", "P"]:
+			b.pressed.emit()
+	ok(ui.hub.pad_keys.visible and ui.hub.find_btn.visible and not ui.hub.find.visible and f.query.length() == 3, "on touch the letters are on the screen (%s)" % f.query)
+	f.back()
+	ok(f.query.length() == 2, "Delete takes one back")
+	g.touch = was
+	# a new pilot finds a shut page, but it stays shut
+	g.opening.st().all = false
+	f.set_query("industry")
+	var shut: Dictionary = f.shown[0]
+	if f.lock_of(shut) != "":
+		f.choose(shut)
+		ok(ui.tab == "search", "a page that isn't open yet can't be opened from search")
+	g.opening.st().all = true
+	ui.close()
+	ok(f.query == "", "closing the Wristlink clears the box")

@@ -243,7 +243,7 @@ func cruise_block(v: Vector2, field_ok := false) -> String:
 func step_cruise(dt: float, v: Vector2) -> void:
 	if float(g.S.fuel) <= 0.0:
 		cruise_toggle = false
-	var want: bool = Input.is_action_pressed("cruise") or cruise_auto or cruise_toggle
+	var want: bool = (Input.is_action_pressed("cruise") and not (g.controls != null and g.controls.typing())) or cruise_auto or cruise_toggle
 	cruise_why = cruise_block(v, true) if want else ""
 	if want and cruise_why == "":
 		cruise_field = in_field(v)
@@ -306,7 +306,7 @@ func fly(dir: Vector2, dt: float):
 		var mult := lerpf(CRUISE_MULT, FIELD_MULT, field_k)
 		top *= lerpf(1.0, mult, cruise_k)
 		accel *= lerpf(1.0, mult * 0.8, cruise_k)
-	boost = not dry and cruise_k <= 0.0 and Input.is_action_pressed("boost") and (g.controls == null or not g.controls.ui_captures_any()) and float(st.boost) > 1.0 and (float(S.energy) > 5.0 or st.free_boost) and (g.get("damage") == null or g.damage.boost_ok())
+	boost = not dry and cruise_k <= 0.0 and Input.is_action_pressed("boost") and (g.controls == null or not (g.controls.ui_captures_any() or g.controls.typing())) and float(st.boost) > 1.0 and (float(S.energy) > 5.0 or st.free_boost) and (g.get("damage") == null or g.damage.boost_ok())
 	var surge: bool = g.get("ults") != null and g.ults.surging()     # the Ace Surge (ultimates.gd)
 	if surge:
 		top *= g.ults.top_mult()
