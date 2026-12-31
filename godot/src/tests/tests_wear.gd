@@ -141,7 +141,7 @@ func test_city_wear():
 ## Outposts by the hour: work by day, company in the evening, dark at night.
 ## TOWNS=vulcan,nyx in the environment looks at those instead.
 func test_town_day():
-	for nm in (OS.get_environment("TOWNS") if OS.has_environment("TOWNS") else "scaffold,coffer,shard,chorus").split(","):
+	for nm in (OS.get_environment("TOWNS") if OS.has_environment("TOWNS") else "vulcan,nyx,scaffold,coffer,shard,chorus").split(","):
 		var key: String = "outpost_" + nm
 		g.S.play_time = 3.0 * Routines.HOUR           # noon
 		g.S.current = int(g.sites.planet_of(g.sites.site(key)))
