@@ -323,7 +323,7 @@ func test_cup_ground():
 		var q: Vector2 = d.c + Vector2(0, 58)
 		ok(not room.blocked(q, 6.0) and d.near(q) != null, "%s: you can stand at the table" % key)
 		var way: AStar2D = room.crowd.way(0)[0]
-		var a: int = room.crowd.tile_at(0, room.stops[room.area_of(room._tiles(q))].p if room.has_method("ride_tube") else room.player.p)
+		var a: int = room.crowd.tile_at(0, room.stops[room.area_of(room._tiles(q))].p if room.has_method("ride_tube") and not room.stops.is_empty() else room.player.p)
 		var e: int = room.crowd.tile_at(0, q)
 		ok(a >= 0 and e >= 0 and not way.get_id_path(a, e).is_empty(), "%s: and walk there" % key)
 		ok(cup.gossip(si).size() >= 4 and cup.gossip(si + 1).is_empty(), "%s: people talk about it" % key)

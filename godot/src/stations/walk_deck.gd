@@ -82,9 +82,20 @@ func _roadside(p: Vector2) -> bool:
 				return false
 	return not (plan.has("court") and p.distance_to(plan.court) < 11.0)
 
-## Rails nobody has taken up: two lines let into the paving, a tie now and then.
+## The old ore rails, let into the street from end to end of it, a cart left on
+## them here and there with something growing in it.
 func _rails():
-	pass
+	var n := 0
+	for i in range(plan.rails.size() - 1):
+		var a: Vector2 = at(0, plan.rails[i][0], plan.rails[i][1])
+		var b: Vector2 = at(0, plan.rails[i + 1][0], plan.rails[i + 1][1])
+		var many := maxi(1, roundi(a.distance_to(b) / T))
+		for k in range(many):
+			n += 1
+			var p := a.lerp(b, (k + 0.5) / many)
+			add_static("vx_dw_rail_ew", p, HALL_SLOT, (b - a).angle(), 0.1, -8000.0 + p.y)
+			if n % 26 == 13:
+				add_prop("vx_dw_cart_full" if n % 4 == 1 else "vx_dw_cart", p, HALL_SLOT, (b - a).angle(), Vector2(30, 22))
 
 # ------------------------------------------------------- getting about: on foot
 

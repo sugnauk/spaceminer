@@ -61,3 +61,221 @@ func _cooling(r: Rect2, n: int):
 	_row(r, r.position.y + 1.6 * T, ["vx_ob_boxstack_1", "vx_ob_clothline_0", "vx_fl_tub", "vx_ob_cordwood_0"], 90.0, n)
 	_row(r, r.end.y - 1.4 * T, ["vx_int_dp_trough", "vx_city_bench", "vx_cd_stall", "vx_ob_clothline_1", "vx_fl_tub"], 84.0, n + 3, ["town", "overalls", "vendor"])
 	_walks("town", r.position + Vector2(24, r.size.y - 9), r.end + Vector2(-24, -9), n * 5)
+
+# --------------------------------------------------------------- Farwatch
+
+## The great dish at the end of the street, and the ones who listen: their
+## consoles in a half ring before it, smaller masts at its back.
+func _array(r: Rect2, n: int):
+	_paved(r, "vx_rf_pave", "vx_sd_floor_steel")
+	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.5)
+	_own_tower(c)
+	for i in range(9):
+		var a := PI * (0.06 + 0.11 * i)
+		var p := c + Vector2(cos(a) * r.size.x * 0.36, sin(a) * r.size.y * 0.38)
+		var h := Vary.cell_hash(i, n, 82)
+		_stand("vx_int_rack" if i % 3 == 1 else "vx_int_terminal", p)
+		if i % 3 != 1:
+			_who("officer" if i % 2 else "engineer", p + Vector2(0, 18), -PI * 0.5, "work", h)
+		if i % 2 == 0:
+			_warm(p + Vector2(0, 20), 120.0)
+	for i in range(6):
+		var x := r.position.x + (0.09 + 0.8 * (i % 2) + 0.06 * (i / 2 % 2)) * r.size.x
+		_mast(Vector2(x, r.position.y + (0.2 + 0.28 * (i / 2)) * r.size.y), i + n)
+	_row(r, r.end.y - 1.6 * T, ["vx_city_bench", "vx_cd_planter", "vx_cd_stall", "vx_city_bench", "vx_cd_tree"], 96.0, n, ["town", "vendor", "officer"])
+	_walks("town", Vector2(r.position.x + 40.0, r.end.y - 3.4 * T), Vector2(r.end.x - 40.0, r.end.y - 3.4 * T), n * 3)
+
+## One listening mast, tall or low, a light at its foot.
+func _mast(p: Vector2, k: int):
+	var nm := "vx_ob_masttall" if k % 3 else "vx_ob_mastlow"
+	_stand(nm, p)
+	_stand(nm + "_top", p, 0.0, 0.0, p.y + 0.1)
+	_warm(p + Vector2(0, 22), 100.0, Color(0.6, 0.85, 1.0, 0.22))
+
+## A field of masts, cable drums between them, somebody up from the shops to mend one.
+func _masts(r: Rect2, n: int):
+	_paved(r, "vx_sd_floor_steel", "vx_sd_floor_works")
+	var nx := maxi(2, int(r.size.x / (7.4 * T)))
+	var ny := maxi(1, int(r.size.y / (7.0 * T)))
+	for j in range(ny):
+		for i in range(nx):
+			var h := Vary.cell_hash(i, j, 83 + n)
+			var p := r.position + Vector2((i + 0.5 + (j % 2) * 0.2 - 0.1) * r.size.x / nx, (j + 0.55) * r.size.y / ny)
+			_mast(p, i + j * 2)
+			_stand(["vx_ob_ropecoil_0", "vx_ob_barrels_0", "vx_int_rack", "vx_ob_chainheap_0"][h % 4], p + Vector2(74, 24))
+			if h % 2:
+				_who("engineer", p + Vector2(-34, 30), 0.0, "work", h)
+
+# -------------------------------------------------------------- Pale Reach
+
+## Ground of two sorts, here and there the other.
+func _paved(r: Rect2, nm: String, odd: String):
+	for y in range(int(r.size.y / T)):
+		for x in range(int(r.size.x / T)):
+			var p := r.position + Vector2(x + 0.5, y + 0.5) * T
+			room.add_static(odd if Vary.cell_hash(x / 2, y / 2, 17) % 6 == 0 else nm, p, room.HALL_SLOT, 0.0, 0.0, -9000.0 + p.y)
+
+## The open dig: sunk ground on every side of the Relic, the causeway over the
+## middle of it. Squares marked out with rope, half-freed stones in them, tents
+## for what must stay dry, and a cart line round to the lift.
+func _dig(r: Rect2, n: int):
+	var z: float = -room.marks.PIT
+	var at := Vector2i((r.position - room.at(0, 0, 0)) / T + Vector2(0.5, 0.5))
+	var w := int(r.size.x / T)
+	var d := int(r.size.y / T)
+	var open := func(x: int, y: int) -> bool: return x >= 0 and y >= 0 and x < w and y < d and room.ch(at.x + x, at.y + y) == "S"
+	for y in range(d):
+		for x in range(w):
+			if not open.call(x, y):
+				continue
+			var h := Vary.cell_hash(x, y, 14)
+			var p := r.position + Vector2(x + 0.5, y + 0.5) * T
+			room.add_static("vx_ss_rock" + ["", "", "_v2", "_v3", "", ""][h % 6], p, room.HALL_SLOT, 0.0, z, -20000.0 + p.y)
+			if not open.call(x, y - 1):
+				room.add_static("vx_sm_pit", p + Vector2(0, 2.0 - T * 0.5), room.HALL_SLOT, 0.0, z, -15000.0)
+				room.add_prop("vx_int_rail", p + Vector2(0, -3.0 - T * 0.5), room.HALL_SLOT, PI)
+			if not open.call(x, y + 1):
+				room.add_prop("vx_int_rail", p + Vector2(0, 3.0 + T * 0.5), room.HALL_SLOT, 0.0)
+			for s in [-1, 1]:
+				if not open.call(x + s, y):
+					room.add_prop("vx_int_rail_side", p + Vector2(s * (3.0 + T * 0.5), 0), room.HALL_SLOT)
+	var clear := func(p: Vector2, half: int) -> bool:
+		var c := Vector2i((p - r.position) / T)
+		for y in range(-1, 2):
+			for x in range(-half, half + 1):
+				if not open.call(c.x + x, c.y + y):
+					return false
+		return true
+	var k := n
+	for j in range(int(d / 4.4)):
+		for i in range(int(w / 5.6)):
+			var h := Vary.cell_hash(i, j, 84)
+			var p := r.position + Vector2((i + 0.5) * r.size.x / int(w / 5.6), (j + 0.6) * r.size.y / int(d / 4.4)) + Vector2(h % 13 - 6, h % 9 - 4)
+			if not clear.call(p, 2):
+				continue
+			k += 1
+			match k % 7:
+				0, 4:
+					_stand("vx_dw_tent_p" if k % 2 else "vx_dw_tent_c", p, z)
+					_who("clerk", p + Vector2(36, 30), PI * 0.7, "work", h, z)
+					_warm(p + Vector2(0, 34), 120.0)
+				1:
+					_stand("vx_ob_stoneblock_%d" % (h % 3), p, z)
+					_who("engineer", p + Vector2(-20, 32), -PI * 0.4, "work", h, z)
+				2:
+					_stand("vx_wo_relic_stone", p, z)
+					_who("dockhand", p + Vector2(38, 20), PI, "work", h, z)
+					_warm(p + Vector2(0, 30), 100.0, Color(0.6, 0.95, 1.0, 0.24))
+				3:
+					_stand("vx_oh_scaffold_%d" % (h % 2), p, z)
+					_who("engineer", p + Vector2(10, 34), -PI * 0.5, "talk", h, z)
+				5:
+					_stand("vx_dw_heap_%d" % (h % 3), p, z)
+					_stand("vx_ob_barrow_0", p + Vector2(44, 28), z)
+					_who("dockhand", p + Vector2(20, 34), PI, "work", h, z)
+				_:
+					_stand("vx_wo_relic_plate", p, z)
+					_stand("vx_dw_trestle", p + Vector2(20, 34), z)
+					_warm(p + Vector2(0, 30), 110.0)
+	var y := r.end.y - 1.5 * T
+	for i in range(w - 2):
+		if open.call(i + 1, d - 2):
+			_stand("vx_dw_rail_ew", Vector2(r.position.x + (i + 1.5) * T, y), z, 0.0, y - 40.0)
+	slides.append(["vx_dw_cart_full", Vector2(r.position.x + 50.0, y), Vector2(r.get_center().x - 5.0 * T, y), 28.0, z + 5.0, n])
+	slides.append(["vx_dw_cart", Vector2(r.get_center().x + 5.0 * T, y), Vector2(r.end.x - 50.0, y), 24.0, z + 5.0, n + 17])
+
+## The lighthouse, the last there is, and pale stones set round it by whoever came first.
+func _beacon(r: Rect2, n: int):
+	_paved(r, "vx_rf_pave", "vx_rf_marble")
+	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.52)
+	_own_tower(c)
+	for i in range(10):
+		var a := TAU * (i + 0.5) / 10.0
+		if absf(sin(a)) > 0.93:
+			continue
+		var p := c + Vector2(cos(a) * r.size.x * 0.41, sin(a) * r.size.y * 0.36 + 20.0)
+		_stand(["vx_ob_stoneblock_0", "vx_wo_relic_stone", "vx_ob_stoneblock_2"][i % 3], p)
+		_warm(p + Vector2(0, 30), 90.0, Color(0.7, 0.92, 1.0, 0.2))
+		if i % 3 == 0:
+			_who("town", p + Vector2(0, 32), -PI * 0.5, "watch", n * 9 + i)
+
+# --------------------------------------------------------------- Broodfall
+
+## The tower its young are raised in, clutches round the foot of it.
+func _nursery(r: Rect2, n: int):
+	_paved(r, "vx_int_floor_walk", "vx_int_floor_walk_v3")
+	var c := r.position + Vector2(r.size.x * 0.5, r.size.y * 0.56)
+	_own_tower(c)
+	for i in range(14):
+		var a := TAU * (i + 0.5) / 14.0
+		var p := c + Vector2(cos(a) * r.size.x * 0.42, sin(a) * r.size.y * 0.41 - r.size.y * 0.02)
+		var h := Vary.cell_hash(i, n, 88)
+		_stand(["vx_sm_eggs", "vx_hh_frond", "vx_sm_eggs_v2", "vx_vh_pod", "vx_hh_growth"][i % 5], p)
+		if i % 5 in [0, 2]:
+			room.marks.stirs.append([p, 60.0 + h % 24, Color(1.0, 0.12, 0.22, 0.32), i * 1.7])
+		if i % 3 == 0:
+			_who("tender", p + Vector2(-34 if cos(a) > 0.0 else 34, 14), PI if cos(a) < 0.0 else 0.0, "work", h)
+			_warm(p + Vector2(0, 26), 100.0)
+
+# ---------------------------------------------------------------- Ironwake
+
+## The shaft: straight down through the hull to the ore lighters, headframes
+## over it, benches of rock left standing and the carts that fill the rails.
+func _shaft(r: Rect2, n: int):
+	var M = room.marks
+	M.z0 = 0.0
+	var pit := r.grow(-1.5 * T)
+	M._sink(pit, "vx_ss_rock", "vx_ss_rock")
+	var z: float = -M.PIT
+	var rows := maxi(2, int(pit.size.y / (8.6 * T)))
+	for j in range(rows):
+		var y := pit.position.y + (j + 0.42) * pit.size.y / rows
+		var h := Vary.cell_hash(j, n, 85)
+		for i in range(2):
+			var p := Vector2(pit.position.x + (0.27 + 0.46 * i) * pit.size.x, y)
+			if (i + j) % 2 == 0:
+				_stand("vx_oh_pithead_%d" % (j % 2), p, z)
+				_who("engineer", p + Vector2(30, 40), PI * 0.8, "work", h + i, z)
+				_warm(p + Vector2(0, 40), 150.0, Color(FIRE, 0.3))
+			else:
+				_stand("vx_ss_seam" + ["", "_v2", "_v3"][j % 3], p, z)
+				_stand("vx_ss_orepile", p + Vector2(10, 40), z)
+				_who("dockhand", p + Vector2(-36, 34), -PI * 0.4, "work", h + i, z)
+				M.stirs.append([p + Vector2(0, 26), 80.0, Color(1.0, 0.5, 0.12, 0.36), i * 1.3 + j * 2.0])
+		var way := y + 3.4 * T
+		for i in range(int(pit.size.x / T) - 1):
+			_stand("vx_dw_rail_ew", Vector2(pit.position.x + (i + 1) * T, way), z, 0.0, way - 40.0)
+		slides.append(["vx_dw_cart" if j % 2 else "vx_dw_cart_full", Vector2(pit.position.x + 40.0, way), Vector2(pit.end.x - 40.0, way), 26.0 + j * 5.0, z + 5.0, j * 31 + n])
+
+## The winding house: the station's own tower with its great wheels, heaps of
+## what came up last and the shift going on.
+func _winding(r: Rect2, n: int):
+	_paved(r, "vx_sd_floor_works", "vx_sd_floor_steel")
+	_own_tower(r.get_center())
+	for s in [-1.0, 1.0]:
+		var x := r.get_center().x + s * r.size.x * 0.37
+		for j in range(3):
+			var h := Vary.cell_hash(j, int(s) + 2, 86)
+			var p := Vector2(x + h % 21 - 10, r.position.y + (j + 0.55) * r.size.y / 3.3)
+			_stand([["vx_dw_heap_1", "vx_ob_chainheap_0", "vx_ss_orepile"], ["vx_ob_coalsacks", "vx_dw_heap_2", "vx_ob_barrels_1"]][0 if s < 0.0 else 1][j], p)
+			_who(["dockhand", "engineer", "overalls"][j], p + Vector2(-s * 56.0, 18), PI if s > 0.0 else 0.0, ["work", "talk", "watch"][h % 3], h)
+			_warm(p + Vector2(-s * 30.0, 30), 110.0, Color(FIRE, 0.26))
+	_walks("dockhand", Vector2(r.position.x + 30.0, r.end.y - 20.0), Vector2(r.end.x - 30.0, r.end.y - 20.0), n * 3)
+
+## Ore by the heap, the crane that shifts it, and the ones who sort it.
+func _bins(r: Rect2, n: int):
+	_paved(r, "vx_sd_floor_works", "vx_sd_floor_steel")
+	var nx := maxi(2, int(r.size.x / (6.2 * T)))
+	var ny := maxi(2, int(r.size.y / (5.8 * T)))
+	for j in range(ny):
+		for i in range(nx):
+			var h := Vary.cell_hash(i, j, 87 + n)
+			var p := r.position + Vector2((i + 0.5) * r.size.x / nx, (j + 0.6) * r.size.y / ny)
+			if (i + j * 2 + n) % 5 == 0:
+				_stand("vx_ob_freightcrane_0", p)
+				_warm(p + Vector2(0, 40), 130.0)
+				continue
+			_stand(["vx_dw_heap_0", "vx_ss_orepile", "vx_dw_heap_1", "vx_ss_orepile_v2", "vx_dw_heap_2"][h % 5], p)
+			if h % 3 == 0:
+				_who("dockhand" if h % 2 else "engineer", p + Vector2(20, 40), -PI * 0.5, "work", h)
+				_stand("vx_ob_barrow_0", p + Vector2(-34, 38))
