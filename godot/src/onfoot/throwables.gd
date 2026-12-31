@@ -10,6 +10,7 @@ extends RefCounted
 ##     tear loose. Yours lets you through;
 ##   * bloom: the Thessil's flower (factions/kith.gd): heals you and yours near
 ##     it, and stands up whoever is down beside it;
+##   * can: an empty one. It clatters, and whoever is near goes to look (wits.gd);
 ##   * decoy: a you made of light. To whoever aims at it, it is one of your
 ##     crew (derelict.gd _target_of() and hurt_ally()), so every kind of
 ##     enemy can go for it.
@@ -38,6 +39,7 @@ const RESIN_BOSS := 2.0
 const DECOY_T := 8.0
 const DECOY_HP := 140.0
 const POP_T := 0.35
+const CAN_R := 290.0              # how far off they hear a can land
 const BLOOM_R := 120.0
 const BLOOM_T := 12.0
 const BLOOM_OPEN := 0.8           # s it takes to root and open
@@ -46,7 +48,7 @@ const BLOOM_CREW := 9.0
 const BLOOM_UP := 3.0             # s beside it until someone who is down gets up
 const HOLO := Color(0.25, 0.9, 1.0)
 ## How far each one reaches, for the ring on the floor.
-const REACH := {"flash": FLASH_R, "foam": 34.0, "nail": NAIL_R, "resin": RESIN_R, "decoy": 14.0, "bloom": BLOOM_R}
+const REACH := {"flash": FLASH_R, "foam": 34.0, "nail": NAIL_R, "resin": RESIN_R, "decoy": 14.0, "bloom": BLOOM_R, "can": 60.0}
 
 var s                             # the scene
 var foams: Array = []             # {p, box, t, k}: a lump of a wall
@@ -67,6 +69,10 @@ func burst(nd: Dictionary):
 	match str(nd.kind):
 		"flash":
 			_flash(p)
+		"can":
+			s.wits.hear(p, CAN_R)
+			s.feel.sound("foot_ricochet", s.feel.far_db(p, -6.0))
+			s.acts.bit("", p, 3.0, Vector2.from_angle(s.rng.randf() * TAU) * 20.0, 18.0, 6.0, 0.8, "vx_act_can")
 		"foam":
 			_foam(p, (p - (nd.p0 as Vector2)).normalized())
 		"bloom":

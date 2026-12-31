@@ -77,6 +77,8 @@ const Throwables := preload("res://src/onfoot/throwables.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
 const GunFeel := preload("res://src/onfoot/gun_feel.gd")
 const FoeTactics := preload("res://src/onfoot/foe_tactics.gd")
+const Wits := preload("res://src/onfoot/wits.gd")
+const Lug := preload("res://src/onfoot/lug.gd")
 const Brood := preload("res://src/onfoot/brood.gd")
 const FoeRobots := preload("res://src/onfoot/foe_robots.gd")
 const FoeWreckers := preload("res://src/onfoot/foe_wreckers.gd")
@@ -296,6 +298,8 @@ var sprig = preload("res://src/onfoot/sprig.gd").new(self)          # the Thessi
 var glimmer = preload("res://src/onfoot/glimmer.gd").new(self)      # the Oruun's light, if it follows you
 var feel = GunFeel.new(self)   # kick, hits, near misses and their sounds (gun_feel.gd)
 var tactics = FoeTactics.new(self)   # how soldiers fight together (foe_tactics.gd)
+var wits = Wits.new(self)            # noticing you, searching, losing you (wits.gd)
+var lug = Lug.new(self)              # takedowns, and the bodies you drag off (lug.gd)
 var brood = Brood.new(self)          # the Vharr's own soldiers (brood.gd)
 var robots = FoeRobots.new(self)     # old security machines (foe_robots.gd)
 var wreckers = FoeWreckers.new(self)   # the Wreckers' specialists (foe_wreckers.gd)
@@ -1106,6 +1110,8 @@ func _process(dt: float):
 	sprig.step(dt)
 	feel.step(dt)
 	tactics.step(dt)
+	lug.step(dt)
+	wits.step(dt)
 	brood.step(dt)
 	robots.step(dt)
 	wreckers.step(dt)
@@ -1311,7 +1317,7 @@ func step_player(dt: float):
 
 ## What the job does to your pace: someone on your shoulders.
 func pace_mult() -> float:
-	return SiteOffer.pace(self) * brood.kin.pace() * company.pace() * pair.pace() * might.pace()
+	return SiteOffer.pace(self) * brood.kin.pace() * lug.pace() * company.pace() * pair.pace() * might.pace()
 
 ## Sprint: hold the sprint key; on a pad or touch, push the stick all the
 ## way.
@@ -1764,6 +1770,17 @@ func grenade() -> bool:
 	acts.thrown(to)
 	return true
 
+## An empty can, thrown to draw them off (wits.gd): the touch LURE button, or
+## picked like a grenade.
+func throw_can() -> bool:
+	if dead or rolls.busy() or lug.on() or t - float(player.get("can_t", -9.0)) < 1.0:
+		return false
+	player.can_t = t
+	var to: Vector2 = player.p + aim * 200.0
+	throw_nade(player.p, to, true, "can")
+	acts.thrown(to)
+	return true
+
 ## Pick the next kind of grenade you carry.
 func nade_next() -> bool:
 	var was: String = g.boosts.nade()
@@ -1822,7 +1839,7 @@ func throw_nade(from: Vector2, to: Vector2, by_player: bool, kind := "frag"):
 			break
 		land = q
 	nades.append({"p0": from, "p1": land, "p": from, "t": 0.0, "fly": float(NADE.fly) * clampf(d.length() / 200.0, 0.4, 1.0),
-		"fuse": float(NADE.fuse) + (0.0 if by_player else 0.5), "player": by_player, "kind": kind})
+		"fuse": float(NADE.fly) * clampf(d.length() / 200.0, 0.4, 1.0) if kind == "can" else float(NADE.fuse) + (0.0 if by_player else 0.5), "player": by_player, "kind": kind})
 	g.audio.play("clamp", Vector2.ZERO, -4.0)
 
 func step_nades(dt: float):
@@ -1961,6 +1978,9 @@ func _move(p: Vector2, step: Vector2, r: float) -> Vector2:
 func melee() -> bool:
 	if doorways.kick():
 		return false
+	if melee_cd <= 0.0 and not dead and not rolls.busy() and lug.grab():
+		melee_cd = float(MELEE.cd)
+		return true
 	if pair.toggle() or might.press():
 		return false
 	if melee_cd > 0.0 or dead or rolls.busy():
@@ -1999,6 +2019,8 @@ func shake_offset() -> Vector2:
 	return feel.offset() + Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0)) * 7.0 * shake * shake
 
 func alert_near(p: Vector2, r: float, room := -1):
+	if room < 0:
+		wits.gave_away(p)
 	for e in enemies:
 		if not e.dead and e.state == "patrol" and (e.p.distance_to(p) < r or (room >= 0 and int(e.room) == room and not plan.is_empty())):
 			e.state = "fight"
@@ -2121,8 +2143,8 @@ func _target_of(e: Dictionary) -> Dictionary:
 
 ## Where one of them heads with nobody in sight: after you, unless the place
 ## has something they want more (planets/field_jobs.gd).
-func quarry(_e: Dictionary) -> Vector2:
-	return player.p
+func quarry(e: Dictionary) -> Vector2:
+	return wits.mark(e)
 
 func step_enemy(e: Dictionary, dt: float):
 	e.hit = maxf(0.0, float(e.hit) - dt * 4.0)
@@ -2185,12 +2207,12 @@ func step_enemy(e: Dictionary, dt: float):
 	var sp: float = float(e.get("speed", foe.speed))
 	var role := str(e.get("role", ""))
 	if e.state == "patrol":
-		if (not tg.is_empty() and t > GRACE) or alarm:
+		if alarm or t > GRACE and wits.sure(e, tg, dt):
 			e.state = "fight"
 			e.cool = maxf(float(e.cool), rng.randf_range(float(td().react[0]), float(td().react[1])))
 			g.audio.play("alert", Vector2.ZERO, -8.0)
 			alert_near(e.p, 220.0, int(e.room))     # v0.56: the whole room wakes with them
-		elif life != null and life.idle(e, sp, dt):
+		elif wits.act(e, sp, dt) or life != null and life.idle(e, sp, dt):
 			return
 		else:
 			e.wait = float(e.wait) - dt
@@ -2202,6 +2224,8 @@ func step_enemy(e: Dictionary, dt: float):
 			return
 	if (e.get("vip", false) or e.get("runner", false)) and pod_p != Vector2.INF:
 		flee(e, dt)
+		return
+	if wits.fighting(e, tg):
 		return
 	var tp: Vector2 = tg.p if not tg.is_empty() else quarry(e)
 	var d: Vector2 = tp - e.p
@@ -3183,6 +3207,8 @@ func update_near():
 	near = null
 	prompt = ""
 	var p: Vector2 = player.p
+	if lug.on() and lug.near():
+		return                   # your hands are full
 	# a downed crewmate comes first: it beats a crate, the exit or the objective
 	for a in allies:
 		if a.down and p.distance_to(a.p) < REVIVE_R:
@@ -3273,6 +3299,8 @@ func update_near():
 			near = {"kind": "drop", "d": d}
 			prompt = g.controls.prompt("interact") + (box_prompt(d) if d.kind == "box" else " Skin %s" % str(d.who) if d.has("an") else " Search them" if d.get("cuffed", false) else " " + str(d.get("ask", "Search the body")))
 			return
+	if lug.near():
+		return
 	for cg in cargo:
 		if not cg.gone and p.distance_to(cg.p) < 30.0:
 			near = {"kind": "cargo", "cg": cg}
@@ -3342,6 +3370,8 @@ func interact():
 			rides.use(near)
 		"life":
 			life.use(near)
+		"lug":
+			lug.use(near)
 		"fin_take":
 			SiteFinale.use(self)
 		"br_door", "br_vent", "br_abort":
@@ -3536,6 +3566,7 @@ func restore_crates():
 				crates[i].items = saved[k]
 
 func open_drop(d: Dictionary):
+	d["opened"] = true
 	if d.kind == "box":
 		g.losses.opened(d.box)
 		open_loot("YOUR GEAR", "Everything you had on you when you died. Put it back on, or take it piece by piece.", d.items, Callable(), {"box": d.box})
@@ -4499,6 +4530,7 @@ func draw_room(v):
 	might.draw(v)
 	feel.draw(v)
 	acts.draw(v)
+	wits.draw(v)
 	glimmer.draw(v)
 	sprig.draw(v)
 	acts.draw_shots(v, GUN_H)
@@ -4879,6 +4911,8 @@ func draw_hud():
 		draw_scatter(m)
 	feel.draw_hud(hud, m)
 	loader.draw(hud, m)
+	wits.draw_hud(hud)
+	lug.draw_hud(hud)
 	tactics.draw_hud(hud)
 	duel.draw_hud(hud, vs)
 	if hurt_flash > 0.0:

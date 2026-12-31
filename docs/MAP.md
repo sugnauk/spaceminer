@@ -530,6 +530,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - arc_pairs → `scene.pair` (the energy blade and shield a whole set of Relic armour wakes: `PAIRS`, blocking, cuts, throws, how they feed your gun) + giant_arts → `scene.pair.arts` (what the giants' sets do with theirs: dome, arms, leap, eruption, roots)
 - powers → `scene.might` + `powers/` (what the other whole Relic sets can do, a file a set on `power.gd`: Colossus, Minotaur (`bull`), Vector, Falconer, Revenant, Oni, Thornback, Hive carapace, Great worm)
 - foe_tactics → `scene.tactics` (soldiers' bursts, reloads, pinning, flanking, falling back, shouts)
+- wits → `scene.wits` (enemies noticing you, searching, losing you, bodies found, radio checks, torches) + lug → `scene.lug` (takedowns, dragging and hiding bodies); stills `sneak_shot.gd`, test group `sneak`
 - gear
 - crate_loot (what mission crates hold: bands, odds per tier)
 - rarity (how rare any item is, Common to Relic: its colour, card halo, glow in the world, price steps in shops)

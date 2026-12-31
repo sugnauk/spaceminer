@@ -2357,6 +2357,8 @@ func update_near():
 		near = ni[0]
 		prompt = ni[1]
 		return
+	if lug.on() and lug.near():
+		return                   # your hands are full
 	var p: Vector2 = player.p
 	for a in allies:
 		if a.down and p.distance_to(a.p) < REVIVE_R:
@@ -2442,6 +2444,8 @@ func update_near():
 			near = {"kind": "drop", "d": d, "at": d.p}
 			prompt = g.controls.prompt("interact") + (box_prompt(d) if d.kind == "box" else " Skin %s" % str(d.who) if d.has("an") else " Search them" if d.get("cuffed", false) else " Search the body")
 			return
+	if lug.near():
+		return
 	var fl: Dictionary = g.dropped.in_reach() if g.get("dropped") != null else {}
 	if not fl.is_empty():
 		near = {"kind": "floor", "it": fl, "at": g.dropped.pos(fl)}
@@ -2575,6 +2579,8 @@ func interact():
 			use_ship()
 		"sf_kiosk":
 			use_kiosk(near.k)
+		"lug":
+			lug.use(near)
 		"sf_stand":
 			use_stand(near.s)
 		"sf_crate":

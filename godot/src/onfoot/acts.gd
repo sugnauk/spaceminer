@@ -151,12 +151,14 @@ func joints(like: String) -> Dictionary:
 func held_joints() -> Dictionary:
 	if s.vaults.going():
 		return s.vaults.joints()
-	return s.tuck.joints() if tucked() else {}
+	return s.lug.joints() if s.lug.on() else s.tuck.joints() if tucked() else {}
 
 ## Your pose, or "" to leave it to the walk and the aim.
 func pose() -> String:
 	if s.vaults.going():
 		return "low" if s.slide_arms() != "" else "idle"
+	if s.lug.on():
+		return "idle"
 	if tucked() and not s.loader.shows():      # a fresh magazine goes in down there too
 		return s.tuck.pose()
 	var pl: Dictionary = s.player
@@ -383,6 +385,7 @@ func fell(e: Dictionary, from: Vector2, dmg := 0.0):
 	if fallen.size() >= MAX_FALLEN:
 		fallen.pop_front()
 	fallen.append({"p": e.p, "a": a, "n": n, "sc": size_of(e), "t0": t(), "tn": tn, "v": -d.normalized() * (28.0 + 60.0 * clampf(dmg / 90.0, 0.0, 1.0)), "land": false})
+	s.wits.fell(e, fallen.back())
 	chips(e.p, -d.normalized(), 4, 16.0, "vx_act_spark")
 
 static func size_of(e: Dictionary) -> float:
