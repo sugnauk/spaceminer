@@ -26,7 +26,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_slants, test_trams, test_picker, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_dressed_shops, test_browse_zoom, test_tube, test_show_ships, test_tube_more, test_tube_hold, test_tube_hive, test_tube_concord, test_tube_concord_out, test_tube_clans, test_tube_swarm, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
+	return [test_plans, test_decks, test_slants, test_trams, test_picker, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_dressed_shops, test_browse_zoom, test_tube, test_show_ships, test_tube_more, test_tube_hold, test_tube_hive, test_tube_concord, test_tube_concord_out, test_tube_clans, test_tube_swarm, test_tube_free, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -532,6 +532,10 @@ func test_tube_clans():
 func test_tube_swarm():
 	_medium({"keth": ["resin", "vx_ss_resin"], "silith": ["glassbeds", "vx_ss_glass"], "vharr_gate": ["scanner", "vx_ss_scanner"]}, false)
 
+## The independents'.
+func test_tube_free():
+	_medium({"haven": ["shaft", "vx_ss_headgear"], "eidolon": ["fold", "vx_ss_foldstone"], "crossroads": ["lanes", "vx_ss_lanegate"], "narrows": ["tolls", "vx_ss_tollbooth"]})
+
 ## Three stops, every shop, the landmark, the cards and the rides, homes and yards, and what only it has beside the line.
 func _medium(them: Dictionary, played := true):
 	for key in them:
@@ -591,7 +595,7 @@ func _yards(room, ways: int):
 func _common(room, what: String):
 	ok(not room.wonders.list.is_empty(), "%s: its landmark stands" % what)
 	ok(room.court.cards_at != Vector2.INF and room.corners.groups.size() >= 2, "%s: people play Broadside (%d tables)" % [what, room.corners.groups.size()])
-	ok(not room.games.list.is_empty() or not room.games.AT.has(room.games.place), "%s: the old machines are there" % what)
+	ok(room.games.list.size() == room.games.AT.get(room.games.place, []).size(), "%s: all its old machines are there" % what)
 	_rides(room, what)
 
 func _rides(room, what: String):

@@ -244,6 +244,13 @@ func _market(r: Rect2):
 			var p := _at(r.position.x + 5.0 + i * 8.2, r.position.y + 4.4 + j * 5.0)
 			room.add_prop("vx_int_dp_festoon", p, room.HALL_SLOT, 0.0, Vector2.ZERO, 60.0, p.y + 40.0)
 
+## Room for a pool table and two who play (arcade/spots.gd puts it there), lit.
+func _games(r: Rect2):
+	var c := _at(r.get_center().x, r.get_center().y)
+	room.kept.append(Rect2(_at(r.position.x, r.position.y), r.size * room.T))
+	room.lamp(c)
+	room.glow(c, 130.0, Color(1.0, 0.7, 0.4, 0.25))
+
 ## One table the length of the hall, for whoever isn't on watch, with a fire in
 ## the middle of it that something is always turning over.
 func _long_table(r: Rect2):

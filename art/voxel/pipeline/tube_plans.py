@@ -32,6 +32,7 @@ Writes godot/src/stations/tube_plans.gd (tube_deck.gd reads it), for each statio
     names  what they are called here: [on the map, on the wall, what is there]
     court  the middle of the round the station's landmark stands in (deck_courts.gd)
     squares, tower  as in station_plans.py: where a festival or a cup is held
+    (a layout's "between" names its own streets far from any stop, where BETWEEN has one for all)
     own    a station that dresses the streets it shares with another its own way (tube_terraces.gd)
     look, seed  the houses beside the line (houses.gd)
     rows   one string per tile row: " " space or hull nobody comes near, "h" that
@@ -111,6 +112,12 @@ GROWTH = {
                "yards": {"canteen": 9, "smithy": 9, "orecart": 9, "assay": 8, "outfitter": 8, "beds": 9, "cacti": 9, "spring": 9},
                "infill": [(3, 5, 7), (3, 4, 7), (-2, 5, 6), (2, 6, 6), (2, 4, 6), (2, 4, 5), (2, 3, 5), (1, 4, 4), (1, 3, 4)],
                "corners": {"roast": (5, 3), "heap": (6, 3), "grove": (6, 3)}},
+    # the independents' towns (Haven, Eidolon, Crossroads, Narrows)
+    "wards": {"pitch": 9, "yard": 7, "every": 1, "chance": 0.8, "neon": (), "green": 0.95, "clear": 3,
+              "homes": [(1, 4, 3, 6, 2), (2, 5, 3, 6, 3), (2, 6, 4, 7, 3), (3, 7, 3, 6, 3), (-2, 6, 5, 5, 12), (-1, 9, 5, 5, 3)],
+              "yards": {"spice": 9, "silk": 8, "rugs": 8, "tea": 9, "scales": 9, "bales": 9, "crates": 9, "play": 9, "vigil": 9, "archive": 9, "camp": 9, "waiting": 9, "pool": 9, "orchard": 9, "vines": 8, "allot": 9},
+              "infill": [(3, 5, 7), (3, 4, 7), (-2, 5, 6), (2, 6, 6), (2, 4, 6), (2, 4, 5), (2, 3, 5), (1, 4, 4), (1, 3, 4)],
+              "corners": {"cart": (5, 3), "stack": (6, 3), "grove": (6, 3)}},
     # the Vharr's working stations (Keth, Silith, Vharr Gate)
     "broods": {"pitch": 9, "yard": 7, "every": 1, "chance": 0.8, "neon": (), "green": 0.95, "clear": 3,
                "homes": [(1, 4, 3, 5, 2), (2, 5, 3, 6, 3), (2, 6, 4, 6, 2), (3, 7, 3, 5, 2), (-2, 6, 5, 5, 12), (-1, 9, 5, 5, 4)],
@@ -128,7 +135,7 @@ BETWEEN = {"courts": "court", "hold": "barracks", "burrows": "burrow", "terraces
 # Which places each part of a station has, and how much of what is built there they may take, gardens and trade
 # (the rest is homes; the corners get what the rows leave of it): Angus's 60 % homes, 20 % market, 20 % garden
 GARDENS = ("pool", "orchard", "vines", "grove", "beds", "pines", "spring", "caps", "fronds", "seep", "sprout",
-           "fountain", "topiary", "roses", "mirror", "bower", "steam", "firs", "hothouse", "cacti")
+           "fountain", "topiary", "roses", "mirror", "bower", "steam", "firs", "hothouse", "cacti", "allot")
 QUARTERS = {"wharf": (("scales", "bales", "crates", "stack", "stall") + GARDENS, 0.18, 0.21),
             "bazaar": (("spice", "silk", "rugs", "tea", "stall", "cart") + GARDENS, 0.18, 0.22),
             "court": (("dyers", "tea", "rugs", "cart") + GARDENS, 0.22, 0.18),
@@ -161,7 +168,17 @@ QUARTERS = {"wharf": (("scales", "bales", "crates", "stack", "stall") + GARDENS,
             "horns": (("swap", "shards", "husks", "feeder") + GARDENS, 0.18, 0.20),
             "customs": (("inspect", "swap", "feeder") + GARDENS, 0.18, 0.20),
             "sapclaw": (("sap", "swap", "eggs", "feeder") + GARDENS, 0.18, 0.20),
-            "warren": (("brood", "husks", "sap", "eggs") + GARDENS, 0.22, 0.18)}
+            "warren": (("brood", "husks", "sap", "eggs") + GARDENS, 0.22, 0.18),
+            "pithead": (("crates", "stack", "play") + GARDENS, 0.20, 0.17),
+            "hamlet": (("play", "tea", "cart") + GARDENS, 0.21, 0.17),
+            "marketside": (("silk", "tea", "cart", "play") + GARDENS, 0.18, 0.21),
+            "vigils": (("vigil", "archive") + GARDENS, 0.20, 0.19),
+            "lodgings": (("tea", "archive", "vigil", "cart") + GARDENS, 0.20, 0.18),
+            "caravans": (("camp", "crates", "bales", "stack") + GARDENS, 0.17, 0.21),
+            "crossing": (("camp", "tea", "rugs", "cart") + GARDENS, 0.20, 0.18),
+            "lanebazaar": (("spice", "silk", "rugs", "tea", "cart") + GARDENS, 0.18, 0.21),
+            "queues": (("waiting", "crates", "scales", "stack") + GARDENS, 0.17, 0.20),
+            "tollside": (("waiting", "tea", "cart") + GARDENS, 0.21, 0.18)}
 APART = (13, 13)              # tiles from one garden to the next, or one market
 ROWS = 1.1                    # of that share, what the rows along the streets may take: a little over, as not every place fits
 
@@ -384,7 +401,7 @@ def grown(lay, rng, used, g, area):
         for (ax, ay, aw, ah), k in zip(lay["areas"], lay["quarters"]):
             if ax - MARKET <= x < ax + aw + MARKET and ay - MARKET <= y < ay + ah + MARKET:
                 return k
-        return BETWEEN[lay["grown"]]
+        return lay.get("between") or BETWEEN[lay["grown"]]
     built = {k: {"home": 1.0, "garden": 0.0, "trade": 0.0} for k in QUARTERS}
 
     def room_for(k, x, y, part=1.0):
