@@ -428,6 +428,7 @@ func sort_ready():
 ## "stowed", "ship", or "" if nowhere).
 func give_gun(gd: Dictionary, allow_ship := true) -> String:
 	var key := gun_key(gd)
+	g.logbook.gun_came(gd)
 	if ready_room(p().gun_cls(key)):
 		equipped().append(gd)
 		sort_ready()
@@ -847,6 +848,7 @@ func recover(box: Dictionary) -> Array:
 	g.losses.opened(box)
 	var got: Array = []
 	var items: Array = box.items
+	var logs: Array = g.logbook.numbers(items)
 	# armour first, so the core's slots are known before weapons and pack
 	for sl in ["torso", "legs", "helmet", "pack"]:
 		for e in items:
@@ -859,6 +861,7 @@ func recover(box: Dictionary) -> Array:
 					got.append(item_name(k))
 	got.append_array(take_all(items))
 	tidy(items)
+	g.logbook.fetched(box, logs)
 	if items.is_empty():
 		boxes().erase(box)
 	return got

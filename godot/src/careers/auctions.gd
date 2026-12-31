@@ -427,6 +427,7 @@ func _win(l: Dictionary):
 		g.ownership.st().spares[str(i)] = g.ownership.spares(i) + 1
 	else:
 		g.S.hull_owned.append(i)
+		g.logbook.came(i, "Won at a ship auction for ₢%s." % g.fmt(float(l.price)))
 	g.purchases.refit.give(i, key)
 	g.purchases.refit.add_works(i, l.get("works", []))
 	if Refit.paint_def(key).has("model"):

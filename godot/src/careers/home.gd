@@ -1422,6 +1422,7 @@ func repair() -> bool:
 	for k in g.pilot.SUBSYSTEMS:
 		g.pilot.st().sub[k] = 1.0
 	if g.get("damage") != null:
+		g.logbook.mended(g.damage.scar(), g.damage.open_wounds().size())
 		g.damage.repaired()
 	return true
 

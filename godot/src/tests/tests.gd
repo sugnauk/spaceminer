@@ -127,6 +127,7 @@ func fresh():
 	g.smuggling.hail = {}
 	g.dropped.areas = {}
 	g.S = g.new_state(true)
+	g.logbook.clear()
 	g.fleet.urt = {}
 	g.industry.flow = {}
 	g.rebuild_all()
@@ -157,6 +158,7 @@ const GROUPS := {
 	"giants": "res://src/tests/tests_giants.gd",
 	"museum": "res://src/tests/tests_museum.gd",
 	"harbour": "res://src/tests/tests_harbour.gd",
+	"logbook": "res://src/tests/tests_logbook.gd",
 	"line": "res://src/tests/tests_line.gd",
 	"bighunt": "res://src/tests/tests_bighunt.gd",
 	"haunts": "res://src/tests/tests_haunts.gd",
