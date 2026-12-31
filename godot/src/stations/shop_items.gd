@@ -1267,7 +1267,10 @@ func _buy_to_ship(item: Dictionary) -> bool:
 	g.S.credits = float(g.S.credits) - price
 	match k:
 		"gun":
-			gr.rack().append({"key": key, "r": int(item.get("r", 0))})
+			var gd := {"key": key, "r": int(item.get("r", 0))}
+			g.logbook.how = "bought"
+			g.logbook.gun_came(gd)
+			gr.rack().append(gd)
 		"helmet", "torso", "legs", "pack":
 			p.grant(k, key)
 		"suitset":

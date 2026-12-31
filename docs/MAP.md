@@ -462,6 +462,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - mission_log → `mlog`
 - chop (the Shears' tug: hand over a crippled ship whole, what Splitrock pays)
 - harbour → `g.harbour` (which ships moor outside your base, the collection by maker and what its rows pay)
+- logbook → `g.logbook` (what each of your ships and guns has been through: where you got it, jobs, big fights, losses; the page is `ui/logbook_page`, stills `godot/tools/logbook_shot.gd`)
 - museum → `g.museum` (what the museum at your base has a record of, its shelves by maker, how far your stories and kinds of work are, its expansions, what visitors pay)
 - pit (fights at the Last Call: the ladder, purses, stakes; the fight is `stations/pit_fight`)
 - heists (break-ins planned there: way in, crew, the bank)

@@ -221,6 +221,7 @@ func buy(item: Dictionary) -> bool:
 			g.notify("No room: your loadout, inventory and weapon wall are full", Color("#ff8a4a"))
 			return false
 		g.S.credits = float(g.S.credits) - float(d.price)
+		g.logbook.how = "bought"
 		g.personal.add_gun(str(item.key), 0, mk)
 		return true
 	var i := int(item.key)

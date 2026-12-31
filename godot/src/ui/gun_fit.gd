@@ -95,6 +95,10 @@ func _fill_side():
 	side.add_child(ui.wrap_lbl(g.personal.gun_name(gd), 16, Style.WHITE, 250.0))
 	side.add_child(ui.lbl("%s  ·  %s" % [str(g.personal.WEAPONS.get(str(gd.key), {}).get("maker", "")), str(g.personal.RARITY[r]).capitalize()], 8, Color(g.personal.RARITY_COL[r])))
 	side.add_child(sheet())
+	if back.is_valid():
+		var lb: Button = ui.btn("Logbook", func(): ui.apps.log_page().show_gun(gd), false, "Its jobs, its fights and where you got it", 8)
+		lb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		side.add_child(lb)
 	if peek != "":
 		var d: Dictionary = GunMods.MODS[peek]
 		side.add_child(ui.lbl(str(d.name), 8, Style.CYAN))

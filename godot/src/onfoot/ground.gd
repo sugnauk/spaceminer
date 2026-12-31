@@ -714,6 +714,7 @@ func accept(id: String) -> bool:
 				st().active = arr[i]
 				arr.remove_at(i)
 				armed = true
+				g.logbook.tally = {}
 				_log(st().active, "taken")
 				return true
 	return false
@@ -724,6 +725,7 @@ func give(m: Dictionary) -> bool:
 		return false
 	st().active = m
 	armed = true
+	g.logbook.tally = {}
 	_log(m, "taken")
 	return true
 
@@ -855,6 +857,7 @@ func complete(loot_note := "") -> float:
 		g.loadout.drop_boxes(str(m.get("id", "")))
 	s.active = {}
 	_log(m, "done")
+	g.logbook.foot_job(m, pay)
 	g.dilemmas.after(m)
 	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "done", "wi": int(m.wi), "file": str(m.get("file", "")), "illegal": bool(m.illegal), "type": str(m.get("type", "")), "foe": str(m.get("foe", "")), "grade": int(m.get("tier", 1)) - 1})
 	if m.has("story_job"):

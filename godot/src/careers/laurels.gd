@@ -88,6 +88,7 @@ func give(key: String):
 		return
 	g.S.hull_owned.append(i)
 	var a: Dictionary = AWARDS[key]
+	g.logbook.came(i, "Earned, not bought. %s." % a.from)
 	g.notify("%s: it's yours, insured and waiting with your other ships" % a.from, Color(a.col))
 	if not g.smoke:
 		g.progress.show_banner(str(g.db.hull(i).name).to_upper(), a.from, Color(a.col), 5)

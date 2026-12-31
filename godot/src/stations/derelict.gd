@@ -2609,6 +2609,7 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 		tricks.killed(e, mine)
 		if mine:
 			might.kill(e)
+			g.logbook.felled(e, blast)
 		tactics.lost(e)
 		brood.lost(e)
 		robots.lost(e)

@@ -21,6 +21,7 @@ var ui
 var g
 var refine_tier := 0
 var book                         # Ship > Collection (fleet_book.gd)
+var logbook                      # Ship > Logbook (logbook_page.gd)
 
 func _init(owner_ui):
 	ui = owner_ui
@@ -40,6 +41,7 @@ func build(page: String, body: VBoxContainer):
 			if book == null:
 				book = preload("res://src/ui/fleet_book.gd").new(ui)
 			book.build(body)
+		"logbook": log_page().build(body)
 		"base": build_base(body)
 		"outposts": preload("res://src/ui/outpost_ui.gd").build(ui, body)
 		"crew": build_crew(body)
@@ -49,6 +51,11 @@ func build(page: String, body: VBoxContainer):
 		"craft_bench": build_bench(body)
 		_:
 			body.add_child(ui.lbl("Nothing here yet.", 8, Style.DIM))
+
+func log_page():
+	if logbook == null:
+		logbook = preload("res://src/ui/logbook_page.gd").new(ui)
+	return logbook
 
 ## A standalone button keeps its own width instead of filling the row.
 func _left(b: Control) -> Control:
