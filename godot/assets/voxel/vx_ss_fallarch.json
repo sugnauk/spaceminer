@@ -1,0 +1,76 @@
+{
+ "name": "vx_ss_fallarch",
+ "voxel": 1.5,
+ "w": 34,
+ "h": 30,
+ "pad": 1,
+ "depth": 14,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true,
+ "cuts": [
+  [
+   "vx_ss_fallarch",
+   -99.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_ss_fallarch_c1",
+   99.0,
+   0.0,
+   0.0,
+   0.0005
+  ],
+  [
+   "vx_ss_fallarch_c2",
+   -97.5,
+   0.0,
+   8.25,
+   0.001
+  ],
+  [
+   "vx_ss_fallarch_c3",
+   97.5,
+   0.0,
+   8.25,
+   0.0015
+  ],
+  [
+   "vx_ss_fallarch_c4",
+   -97.5,
+   0.75,
+   92.25,
+   0.002
+  ],
+  [
+   "vx_ss_fallarch_c5",
+   -4.875,
+   0.75,
+   101.25,
+   0.0025
+  ],
+  [
+   "vx_ss_fallarch_c6",
+   92.625,
+   0.75,
+   92.25,
+   0.003
+  ],
+  [
+   "vx_ss_fallarch_c7",
+   0.0,
+   0.75,
+   137.25,
+   0.0035
+  ]
+ ],
+ "whole": [
+  306,
+  42,
+  202
+ ]
+}

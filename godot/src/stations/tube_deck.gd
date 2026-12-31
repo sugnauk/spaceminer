@@ -7,10 +7,10 @@ extends "res://src/stations/station_deck.gd"
 ## The line has two tracks. Yours is the outer one, with the platforms; it runs
 ## whichever way round is shorter, straight past the stop between if there is
 ## one. Expresses run the other way on the inner track. What lies beside the
-## line, stop by stop, is tube_sights.gd's.
+## line, stop by stop, is tube_sights.gd's (and tube_sights_own.gd's).
 
 const Tube := preload("res://src/stations/tube_plans.gd")
-const Sights := preload("res://src/stations/tube_sights.gd")
+const Sights := preload("res://src/stations/tube_sights_own.gd")
 const Yards := preload("res://src/stations/tube_yards.gd")
 const Rooms := preload("res://src/stations/tube_rooms.gd")
 const TubeCrowd := preload("res://src/stations/tube_crowd.gd")

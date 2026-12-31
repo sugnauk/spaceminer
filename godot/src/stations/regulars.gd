@@ -94,6 +94,7 @@ func seat_captains(from: Array, bars: Array):
 	var l: Array = room.captains_here().slice(0, CAPTAINS)
 	from = from.filter(func(n): return not n.has("regular"))
 	eat_at = bars
+	from = _within_reach(from)
 	for i in range(mini(l.size(), from.size())):
 		var does: String = g.captains.doing(l[i])
 		var pool: Array = from.filter(func(n): return suits(n, does))
@@ -112,6 +113,19 @@ func seat_captains(from: Array, bars: Array):
 		n["mate_key"] = n.regular.id
 		n["mate_met"] = c.who
 		captains.append(n)
+
+## On a station with a tube nobody walks to another stop, so they are where there
+## is a meal, a seat and something to buy (if any stop has it all; at an event, on its ground).
+func _within_reach(from: Array) -> Array:
+	if show != null or not room.has_method("ride_tube"):
+		return from
+	var has := {}
+	for s in room.spots[0]:
+		has.get_or_add(room.area_of(s.p / room.T), {})[str(s.kind)] = true
+	var near: Array = from.filter(func(n):
+		var a: int = room.area_of(n.p / room.T)
+		return has.get(a, {}).has_all(["sit", "browse"]) and eat_at.any(func(p): return room.area_of(p / room.T) == a))
+	return from if near.is_empty() else near
 
 ## Somebody in the crowd is where a captain doing this would be.
 func suits(n: Dictionary, does: String) -> bool:

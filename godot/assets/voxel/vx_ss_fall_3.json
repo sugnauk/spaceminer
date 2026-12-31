@@ -1,0 +1,13 @@
+{
+ "name": "vx_ss_fall_3",
+ "voxel": 1.5,
+ "w": 62,
+ "h": 14,
+ "pad": 1,
+ "depth": 151,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true
+}

@@ -3,7 +3,7 @@ its body seen from space (station_bodies.py), joined by a ring line instead of
 streets. The scale is stretched (K) so the ride between two areas means
 something; the ground between them is housing, machinery and sights you pass.
 
-    python3 art/voxel/pipeline/tube_plans.py [--png DIR]
+    python3 art/voxel/pipeline/tube_plans.py [names...] [--png DIR]
 
 Writes godot/src/stations/tube_plans.gd (tube_deck.gd reads it), for each station:
     size   [tiles east, tiles south]; tile (0, 0) is at world `at` outside
@@ -22,7 +22,7 @@ Writes godot/src/stations/tube_plans.gd (tube_deck.gd reads it), for each statio
            house that many storeys high, below 0 a neon block (TOWERS); the ground
            its height hides is included
     yards, street, road, walks: only where the layout says "grown" (which of GROWTH)
-    quarters what the ground round each stop is: one of QUARTERS; between them BETWEEN (tube_courts.gd, tube_hold.gd, tube_burrows.gd)
+    quarters what the ground round each stop is: one of QUARTERS; between them BETWEEN (tube_courts.gd, tube_hold.gd, tube_burrows.gd ...)
     yards  small places people use between the houses: [kind, x, y, w, h] (tube_yards.gd, tube_courts.gd)
     street what stands along the way: [x, y, 0 a lamp, 1 a tub, 2 a tree, 3 a planter or 4 a bench]
     road   its paving, two tiles deep: [x, y, tiles long]
@@ -32,6 +32,7 @@ Writes godot/src/stations/tube_plans.gd (tube_deck.gd reads it), for each statio
     names  what they are called here: [on the map, on the wall, what is there]
     court  the middle of the round the station's landmark stands in (deck_courts.gd)
     squares, tower  as in station_plans.py: where a festival or a cup is held
+    own    a station that dresses the streets it shares with another its own way (tube_terraces.gd)
     look, seed  the houses beside the line (houses.gd)
     rows   one string per tile row: " " space or hull nobody comes near, "h" that
            hull where the map needs its outline, ":" streets or roofs, "r" the track bed,
@@ -42,7 +43,9 @@ import json
 import math
 import os
 import random
+import re
 import sys
+from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -90,11 +93,30 @@ GROWTH = {
                 "yards": {"brood": 9, "swap": 9, "sap": 8, "husks": 8, "caps": 9, "fronds": 8, "seep": 9},
                 "infill": [(3, 4, 7), (-2, 5, 6), (2, 5, 6), (2, 4, 6), (2, 3, 5), (1, 4, 4), (1, 3, 4)],
                 "corners": {"feeder": (5, 3), "eggs": (6, 3), "sprout": (6, 3)}},
+    # the bankers' and the idlers' streets of a rich Concord station (Highbank, Aurora)
+    "terraces": {"pitch": 9, "yard": 7, "every": 1, "chance": 0.8, "neon": (-4,), "green": 0.95, "clear": 3,
+                 "homes": [(1, 4, 3, 6, 1), (2, 5, 3, 6, 3), (2, 6, 4, 7, 3), (3, 7, 3, 6, 4), (-2, 6, 5, 5, 12)],
+                 "yards": {"tables": 9, "books": 8, "tailor": 8, "music": 9, "chess": 8, "fountain": 9, "topiary": 9, "roses": 8, "mirror": 9},
+                 "infill": [(3, 5, 7), (3, 4, 7), (-2, 5, 6), (2, 6, 6), (2, 4, 6), (2, 4, 5), (2, 3, 5), (1, 4, 4), (1, 3, 4)],
+                 "corners": {"florist": (6, 4), "kiosk": (5, 3), "bower": (6, 3)}},
+    # an ice cutter's town, kept warm (Glacier)
+    "snug": {"pitch": 9, "yard": 7, "every": 1, "chance": 0.8, "neon": (), "green": 0.95, "clear": 3,
+             "homes": [(1, 4, 3, 6, 2), (2, 5, 3, 7, 3), (2, 6, 4, 7, 3), (3, 7, 3, 6, 3), (-2, 6, 5, 5, 10), (-1, 9, 5, 5, 2)],
+             "yards": {"broth": 9, "wool": 8, "fish": 8, "cuts": 9, "steam": 9, "firs": 9, "hothouse": 9, "beds": 9},
+             "infill": [(3, 5, 7), (3, 4, 7), (-2, 5, 6), (2, 6, 6), (2, 4, 6), (2, 4, 5), (2, 3, 5), (1, 4, 4), (1, 3, 4)],
+             "corners": {"trader": (6, 4), "roast": (5, 3), "blocks": (6, 3), "grove": (6, 3)}},
+    # the claims round a mine (Ember)
+    "claims": {"pitch": 9, "yard": 7, "every": 1, "chance": 0.8, "neon": (), "green": 0.95, "clear": 3,
+               "homes": [(1, 4, 3, 6, 2), (2, 5, 3, 6, 3), (2, 6, 4, 7, 3), (3, 7, 3, 7, 3), (-2, 6, 5, 5, 11), (-1, 9, 5, 5, 3)],
+               "yards": {"canteen": 9, "smithy": 9, "orecart": 9, "assay": 8, "outfitter": 8, "beds": 9, "cacti": 9, "spring": 9},
+               "infill": [(3, 5, 7), (3, 4, 7), (-2, 5, 6), (2, 6, 6), (2, 4, 6), (2, 4, 5), (2, 3, 5), (1, 4, 4), (1, 3, 4)],
+               "corners": {"roast": (5, 3), "heap": (6, 3), "grove": (6, 3)}},
 }
-BETWEEN = {"courts": "court", "hold": "barracks", "burrows": "burrow"}      # what the ground far from any stop is
+BETWEEN = {"courts": "court", "hold": "barracks", "burrows": "burrow", "terraces": "mews", "snug": "cabins", "claims": "claims"}      # what the ground far from any stop is
 # Which places each part of a station has, and how much of what is built there they may take, gardens and trade
 # (the rest is homes; the corners get what the rows leave of it): Angus's 60 % homes, 20 % market, 20 % garden
-GARDENS = ("pool", "orchard", "vines", "grove", "beds", "pines", "spring", "caps", "fronds", "seep", "sprout")
+GARDENS = ("pool", "orchard", "vines", "grove", "beds", "pines", "spring", "caps", "fronds", "seep", "sprout",
+           "fountain", "topiary", "roses", "mirror", "bower", "steam", "firs", "hothouse", "cacti")
 QUARTERS = {"wharf": (("scales", "bales", "crates", "stack", "stall") + GARDENS, 0.18, 0.21),
             "bazaar": (("spice", "silk", "rugs", "tea", "stall", "cart") + GARDENS, 0.18, 0.22),
             "court": (("dyers", "tea", "rugs", "cart") + GARDENS, 0.22, 0.18),
@@ -103,7 +125,17 @@ QUARTERS = {"wharf": (("scales", "bales", "crates", "stack", "stall") + GARDENS,
             "barracks": (("feast", "smithy", "colours", "trader", "roast", "coal") + GARDENS, 0.20, 0.18),
             "nursery": (("brood", "sap", "eggs", "feeder") + GARDENS, 0.18, 0.20),
             "trade": (("swap", "husks", "feeder") + GARDENS, 0.18, 0.20),
-            "burrow": (("brood", "husks", "sap", "eggs") + GARDENS, 0.22, 0.18)}
+            "burrow": (("brood", "husks", "sap", "eggs") + GARDENS, 0.22, 0.18),
+            "bank": (("chess", "books", "kiosk", "florist") + GARDENS, 0.20, 0.18),
+            "arcade": (("tables", "tailor", "books", "florist", "kiosk") + GARDENS, 0.17, 0.21),
+            "dusk": (("tables", "music", "chess", "kiosk") + GARDENS, 0.20, 0.19),
+            "mews": (("tables", "music", "tailor", "books", "florist") + GARDENS, 0.22, 0.17),
+            "shelf": (("cuts", "blocks", "fish", "trader") + GARDENS, 0.17, 0.20),
+            "thaw": (("broth", "wool", "fish", "trader", "roast") + GARDENS, 0.18, 0.21),
+            "cabins": (("wool", "broth", "cuts", "roast", "blocks") + GARDENS, 0.21, 0.18),
+            "diggings": (("orecart", "smithy", "assay", "heap") + GARDENS, 0.17, 0.20),
+            "canteens": (("canteen", "outfitter", "assay", "roast") + GARDENS, 0.17, 0.21),
+            "claims": (("canteen", "smithy", "outfitter", "orecart", "roast", "heap") + GARDENS, 0.20, 0.18)}
 APART = (13, 13)              # tiles from one garden to the next, or one market
 ROWS = 1.1                    # of that share, what the rows along the streets may take: a little over, as not every place fits
 
@@ -257,6 +289,12 @@ def curve(a, mids, b, da, db):
             B = [(t[k + 2] - u) / (t[k + 2] - t[k]) * A[k] + (u - t[k]) / (t[k + 2] - t[k]) * A[k + 1] for k in range(2)]
             out.append((t[2] - u) / (t[2] - t[1]) * B[0] + (u - t[1]) / (t[2] - t[1]) * B[1])
     return out
+
+
+def _more():
+    """The stations of three stops, from their own file (tube_medium.py)."""
+    import tube_medium
+    LAYOUTS.update(tube_medium.LAYOUTS)
 
 
 def ring(lay):
@@ -533,6 +571,8 @@ def plan(name):
     hx, hy = lay["areas"][0][:2]
     side = [s[3] for s in lay["stops"]]
     extra = {"body": lay["body"], "kinds": lay.get("kinds", KINDS), "names": lay.get("names", []), "look": lay.get("look", "neon"), "seed": lay.get("seed", 7)}
+    if "own" in lay:
+        extra["own"] = lay["own"]
     if "quarters" in lay:
         extra.update(quarters=lay["quarters"], grown=lay["grown"])
     if "court" in lay:
@@ -582,13 +622,31 @@ def png(name, q, folder):
     im.save(os.path.join(folder, "tube_%s.png" % name))
 
 
+def _plan(name):
+    _more()
+    try:
+        return plan(name)
+    except SystemExit as e:                 # one of these would hang the others
+        raise RuntimeError(e) from None
+
+
 def main():
     args = sys.argv[1:]
+    _more()
     folder = args[args.index("--png") + 1] if "--png" in args else ""
-    with open(os.path.join(V.REPO, "godot", "src", "stations", "tube_plans.gd"), "w") as f:
+    want = [a for a in args if a in LAYOUTS] or list(LAYOUTS)
+    out = os.path.join(V.REPO, "godot", "src", "stations", "tube_plans.gd")
+    with open(out) as f:                     # those not asked for stay as they are
+        kept = {m.group(1): m.group(0) for m in re.finditer(r'\t"(\w+)": \{.*\n', f.read())}
+    with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:      # two minutes one by one
+        plans = dict(zip(want, pool.map(_plan, want)))
+    with open(out, "w") as f:
         f.write(HEAD % K)
         for name in LAYOUTS:
-            q = plan(name)
+            if name not in plans:
+                f.write(kept[name])
+                continue
+            q = plans[name]
             at = [s[0] for s in q["stops"]] + [q["loop"]]
             print(name, q["size"], "blocks", len(q["blocks"]), "legs", [round(b - a) for a, b in zip(at, at[1:])], {c: sum(r.count(c) for r in q["rows"]) for c in ":rB="})
             f.write('\t"%s": %s,\n' % (name, json.dumps(q)))

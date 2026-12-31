@@ -1,0 +1,142 @@
+"""The layouts of the medium stations: three stops each. tube_plans.py builds
+them (run that one); here each area is laid out from strips, so that a station
+fits on a screen.
+
+A room is [tiles wide, strips], a strip [tiles deep, cells], a cell [tiles wide
+or 0 for an even share, what stands in it]: shops by their zone id (those in
+NORTH along the back wall, the rest along the front), and with an @ the rest:
+    lifts, showfloor, service, yard, lounge, green, market   tube_rooms.gd
+    trade    the ore market          court   the station's landmark
+    square   festivals and cups      store_X   the big store of X
+Shops stand evenly apart; too many for their cell is an error.
+
+A stop is (x, y, way, straight before, after, how far its area sits off the
+middle): 180 has its area to the south of the line, 0 north, 90 east, -90 west.
+"""
+NORTH = {"haulers", "law", "contracts", "hidden", "cafe", "noodles", "grill", "bar", "threads", "barber", "armour", "guns", "outfit", "outfit2",
+         "paint", "systems", "ordnance", "gear"}
+BIG = ["systems", "modules", "armour", "pharmacy", "law"]
+FIXED = {"court": 22, "square": 26, "trade": 31}            # how wide those are, whatever the cell
+STORES = {"armour": (32, 19), "guns": (28, 17)}
+WALL = {180: (1, 9, 1, 1), 0: (1, 1, 1, 6), 90: (5, 1, 1, 1), -90: (1, 1, 6, 1)}      # kept clear inside: west, north, east, south
+
+
+def _room(lay, i, way, wide, strips):
+    """Lays area i out; returns its size."""
+    def need(ok, *what):
+        if not ok:
+            raise SystemExit("%s, area %d: no room for %s" % (lay["body"], i, what))
+    left, top, right, bottom = WALL[way]
+    y = top
+    raised, spots, shops = lay["raised"].setdefault(i, []), lay["spots"].setdefault(i, []), lay["shops"].setdefault(i, {})
+    lay["stores"].setdefault(i, {})
+    for deep, cells in strips:
+        room = wide - left - right - 2 * (len(cells) - 1)
+        share = (room - sum(c[0] for c in cells)) // max(1, sum(not c[0] for c in cells))
+        x = left
+        for w, what in cells:
+            w = w or share
+            raised.append((x, y, w, deep))
+            ids = [z for z in what.split() if z[0] != "@"]
+            at = [z[1:] for z in what.split() if z[0] == "@"]
+            back, front = [z for z in ids if z in NORTH], [z for z in ids if z not in NORTH]
+            for row, yy, side in ((back, y + 2, "n"), (front, y + deep - 7, "s")):
+                if row:
+                    sizes = [10 if z in lay["big"] else 8 for z in row]
+                    gap = (w - sum(sizes)) / (len(row) + 1)
+                    need(gap >= 0.7, row)
+                    a = x + gap
+                    for z, s in zip(row, sizes):
+                        shops[z] = (int(round(a)), yy, side)
+                        a += s + gap
+            y0, y1 = y + (10 if back else 1), y + deep - (9 if front else 1)
+            h = y1 - y0
+            loose = sum(q not in FIXED for q in at)
+            free = w - 2 - sum(FIXED.get(q, 0) for q in at)
+            a = x + 1
+            for q in at:
+                d = FIXED.get(q) or free // max(1, loose)
+                if q == "lifts":
+                    lay["lifts"] = [(round(x + w * (j + 0.5) / 5), y + 4) for j in range(5)]
+                elif q == "court":
+                    need(h >= 17, q)
+                    lay["court"] = (i, a + 11, (y0 + y1) // 2)
+                elif q == "square":
+                    need(h >= 14, q)
+                    lay["square"] = (i, a + 1, (y0 + y1) // 2 - 7, 24, 14)
+                elif q == "trade":
+                    need(h >= 27, q)
+                    spots.append((q, a, y0 + (h - 27) // 2, 29, 27))
+                elif q.startswith("store_"):
+                    sw, sd = STORES[q[6:]]
+                    need(h >= sd and d >= sw, q)
+                    lay["stores"][i][q[6:]] = (a + (d - sw) // 2, y0, sw, sd)
+                else:
+                    need(h >= 5 and d >= 5, q)
+                    spots.append((q, a, y0, d, h))
+                a += d
+            x += w + 2
+        y += deep + 2
+    return wide, y - 2 + bottom
+
+
+def station(body, seed, look, grown, quarters, kinds, names, stops, via, rooms, sights, big=BIG, **more):
+    lay = dict(body=body, seed=seed, look=look, grown=grown, quarters=quarters, kinds=kinds, names=names, via=via, big=big, sights=[list(s) for s in sights],
+               shops={}, stores={}, raised={}, spots={}, plots={}, areas=[], stops=[], open=[], neon=(0.1, 0.08))
+    for i, (x, y, way, before, after, off) in enumerate(stops):
+        w, h = _room(lay, i, way, *rooms[i])
+        lay["areas"].append({180: (x - w // 2 + off, y + 3, w, h), 0: (x - w // 2 + off, y - 3 - h, w, h),
+                             90: (x + 3, y - h // 2 + off, w, h), -90: (x - 3 - w, y - h // 2 + off, w, h)}[way])
+        lay["stops"].append((x, y, way, -1, before, after))
+    lay.update(more)
+    return lay
+
+
+LAYOUTS = {
+    # The bank of the core worlds: strongrooms by the line, an arcade of the best shops
+    "highbank": station(
+        "concord", 41, "glass", "terraces", ["bank", "arcade", "bank"], ["port", "shops", "exchange"],
+        [["Vault Dock", "The Vault Dock", "Your ship · shipworks"], ["Gilt Arcade", "The Gilt Arcade", "Clothes · armour · guns · food"], ["Counting Floor", "The Counting Floor", "Contracts · ore and cargo"]],
+        [(215, 322, 180, 50, 50, 0), (215, 72, 0, 62, 62, 0), (392, 190, 90, 34, 34, 0)],
+        [[(112, 274), (78, 196), (112, 118)], [(326, 104)], [(342, 282)]],
+        [(96, [(9, [(0, "@lifts")]), (12, [(0, "outfit outfit2 paint systems gear ordnance")]), (24, [(30, "fleet modules @service"), (0, "yard @showfloor")])]),
+         (104, [(11, [(0, "threads barber armour guns"), (0, "cafe noodles grill bar")]), (19, [(0, "@lounge @court @square")]), (10, [(0, "helmets bots decor pharmacy food2 rations")])]),
+         (62, [(11, [(0, "contracts hidden")]), (29, [(33, "@trade"), (20, "@lounge")]), (17, [(0, "haulers law @green")])])],
+        [(0, "vaults", 96, 200, 30, 34), (0, "garden", 100, 147, 18, 32), (1, "vaults", 274, 94, 30, 16), (2, "vaults", 324, 235, 34, 22), (2, "berths", 400, 226, 38, 26)],
+        own="highbank"),
+    # Where the core worlds go to do nothing: falls of light over still water
+    "aurora": station(
+        "concord", 43, "glass", "terraces", ["dusk", "arcade", "dusk"], ["port", "food", "exchange"],
+        [["Veil Landing", "The Veil Landing", "Your ship · shipworks"], ["Lightfall Terrace", "The Lightfall Terrace", "Cafés · clinic"], ["Long Dusk", "The Long Dusk Rooms", "Contracts · clothes · guns · cargo"]],
+        [(384, 226, 90, 42, 42, 0), (94, 190, -90, 36, 36, 0), (216, 70, 0, 66, 66, 0)],
+        [[(352, 300), (262, 268), (180, 280), (118, 262)], [(112, 112)], [(322, 96), (376, 150)]],
+        [(78, [(11, [(0, "outfit outfit2 paint systems gear ordnance")]), (9, [(0, "@lifts")]), (24, [(0, "@showfloor")]), (18, [(0, "fleet modules yard @service")])]),
+         (56, [(11, [(0, "cafe noodles grill bar")]), (20, [(0, "@court @market")]), (20, [(0, "@green pharmacy food2 rations")])]),
+         (110, [(11, [(0, "threads barber armour guns"), (0, "contracts hidden")]), (29, [(0, "@square @lounge"), (50, "@trade @green")]), (10, [(0, "helmets bots decor"), (0, "haulers law")])])],
+        [(0, "lightfall", 217, 283, 44, 24), (0, "garden", 282, 238, 34, 26), (1, "lightfall", 124, 103, 30, 28), (2, "garden", 282, 41, 34, 24), (2, "lightfall", 326, 131, 28, 28)],
+        own="aurora"),
+    # They bring the ring's ice in by the shipload and cut it to size
+    "glacier": station(
+        "concord", 47, "ice", "snug", ["shelf", "shelf", "thaw"], ["port", "exchange", "shops"],
+        [["Shelf Dock", "The Shelf Dock", "Your ship · shipworks"], ["Cold Exchange", "The Cold Exchange", "Contracts · ice and cargo"], ["The Thaw", "The Thaw", "Hot food · warm clothes · guns"]],
+        [(108, 214, -90, 40, 40, 0), (250, 60, 0, 42, 42, 0), (300, 250, 180, 56, 56, 0)],
+        [[(134, 122), (178, 100)], [(330, 88), (362, 140), (410, 178), (388, 232)], [(214, 274), (174, 296), (128, 286)]],
+        [(76, [(9, [(0, "@lifts")]), (12, [(0, "outfit outfit2 paint systems gear ordnance")]), (18, [(0, "@showfloor")]), (18, [(0, "fleet modules yard @service")])]),
+         (72, [(11, [(0, "contracts hidden haulers law")]), (29, [(33, "@trade"), (0, "@square")])]),
+         (92, [(22, [(0, "cafe noodles @lounge"), (28, "@court"), (0, "grill bar @lounge")]),
+               (24, [(0, "threads barber @green food2 rations"), (0, "armour guns @market helmets bots"), (26, "@lounge decor pharmacy")])])],
+        [(0, "iceworks", 150, 120, 34, 24), (0, "garden", 159, 51, 30, 24), (1, "iceworks", 353, 83, 32, 28), (1, "dish", 414, 141, 24, 26), (1, "iceworks", 358, 168, 30, 24),
+         (2, "garden", 195, 297, 30, 22), (2, "iceworks", 139, 254, 28, 28)],
+        neon=(0, 0)),
+    # A mine with a town in it: the line runs along the Cut
+    "ember": station(
+        "concord", 53, "rust", "claims", ["diggings", "canteens", "diggings"], ["port", "shops", "exchange"],
+        [["Claim Dock", "The Claim Dock", "Your ship · shipworks"], ["Warm Seam", "The Warm Seam", "Canteens · clothes · guns"], ["The Cut", "The Cut", "Contracts · ore and cargo"]],
+        [(214, 78, 0, 52, 52, 0), (396, 186, 90, 48, 48, 0), (168, 300, 180, 38, 38, 0)],
+        [[(308, 100), (372, 108)], [(388, 280), (330, 304), (270, 262), (226, 284)], [(92, 268), (104, 196), (76, 150), (118, 98)]],
+        [(92, [(12, [(0, "outfit outfit2 paint systems gear ordnance")]), (18, [(0, "@showfloor")]), (18, [(0, "@service fleet modules yard")]), (9, [(0, "@lifts")])]),
+         (64, [(34, [(0, "cafe noodles grill bar @market food2 rations pharmacy")]), (20, [(0, "@court @green")]), (26, [(0, "threads barber armour guns @lounge helmets bots decor")])]),
+         (80, [(29, [(33, "@trade"), (0, "contracts hidden haulers law @lounge")]), (18, [(0, "@square @lounge")])])],
+        [(0, "thecut", 315, 109, 42, 34), (1, "breakers", 271, 294, 32, 26), (2, "thecut", 111, 216, 40, 36), (2, "breakers", 37, 149, 30, 28), (2, "drydock", 129, 101, 20, 36)],
+        neon=(0, 0)),
+}

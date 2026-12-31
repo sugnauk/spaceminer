@@ -145,6 +145,10 @@ static func doing(who: Dictionary, what: String, t: float) -> String:
 			return "hips" if r < 0.4 else ("fold" if r < 0.6 else "")
 		"work":
 			return "type%d" % (int(tt * 5.0) % 2)
+		"strum":                     # a hoodie or a poncho, who have the thing with them
+			return "strum%d" % (int(tt * 3.4) % 2)
+		"clap":
+			return "clap%d" % (int(tt * 6.0) % 2) if fmod(tt, 20.0) < 4.0 else ""
 		"idle":
 			return "hips" if r < 0.2 else ("fold" if r < 0.4 else ("slate%d" % (int(tt * 2.2) % 2) if r < 0.5 else ""))
 	return ""
