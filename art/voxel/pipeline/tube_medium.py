@@ -17,7 +17,7 @@ NORTH = {"haulers", "law", "contracts", "hidden", "cafe", "noodles", "grill", "b
          "paint", "systems", "ordnance", "gear"}
 BIG = ["systems", "modules", "armour", "pharmacy", "law"]
 SWARM = ["armour", "guns", "pharmacy", "law", "bar", "modules"]
-FIXED = {"court": 22, "square": 26, "trade": 31, "games": 9}      # how wide those are, whatever the cell; games: left clear for a pool table
+FIXED = {"court": 22, "square": 26, "trade": 31, "games": 9, "quarter": 11}      # how wide those are, whatever the cell; games: left clear for a pool table; quarter: the lift to the Oruun homes
 STORES = {"armour": (32, 19), "guns": (28, 17)}
 WALL = {180: (1, 9, 1, 1), 0: (1, 1, 1, 6), 90: (5, 1, 1, 1), -90: (1, 1, 6, 1)}      # kept clear inside: west, north, east, south
 
@@ -236,7 +236,7 @@ LAYOUTS = {
         [[(104, 356), (76, 300)], [(112, 140), (138, 72), (174, 34), (198, 34)], [(206, 220), (150, 262), (150, 306), (214, 334), (250, 370)]],
         [(76, [(9, [(0, "@lifts")]), (12, [(0, "outfit outfit2 paint systems gear ordnance")]), (16, [(0, "@showfloor")]), (18, [(0, "fleet modules yard @service")])]),
          (64, [(11, [(0, "contracts hidden"), (0, "@lounge")]), (29, [(33, "@trade"), (20, "@yard")]), (17, [(0, "haulers law @lounge")])]),
-         (78, [(28, [(0, "cafe noodles grill bar @market food2 rations pharmacy")]), (19, [(0, "@court @square @green")]), (28, [(0, "threads barber armour guns @lounge helmets bots decor")])])],
+         (78, [(28, [(0, "cafe noodles grill bar @market food2 rations pharmacy")]), (19, [(0, "@court @square @quarter @green")]), (28, [(0, "threads barber armour guns @lounge helmets bots decor")])])],
         [(1, "lanes", 110, 161, 34, 30), (1, "berths", 86, 90, 28, 30), (2, "lanes", 214, 224, 40, 28), (2, "tower", 166, 285, 24, 26), (2, "garden", 239, 318, 28, 24), (2, "garden", 106, 271, 30, 26)],
         own="crossroads", between="crossing"),
     # One way through, and somebody at it who has all day
