@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.430.1 (2026-12-31)
+
+- Lamps that hang close together on station decks no longer bleach the floor: tiles, trees and boards keep their own colours.
+- White ships, bases and stations in space keep their plates and edges in full sunlight instead of burning out to white.
+- Your suit light has soft edges now instead of a hard triangle.
+
 ## v0.430.0 (2026-12-31)
 
 - Boss fights are easier to see: the room dims behind you, and a thin line goes round you and the boss.
