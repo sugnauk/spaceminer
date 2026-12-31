@@ -50,6 +50,8 @@ uniform vec3 amb_col : source_color = vec3(0.102, 0.165, 0.302); // #1A2A4D cool
 uniform vec3 fill_dir = vec3(0.25, 0.75, 0.6);   // camera-side fill so faces turned to the viewer read
 uniform vec3 fill_col : source_color = vec3(0.42, 0.46, 0.56);
 uniform vec3 rock_tint : source_color = vec3(1.0);   // planet tone for rock materials
+uniform vec4 own_dark = vec4(0.0);              // your ship going dark (careers/lights_out.gd): where, half its length, seconds since
+uniform vec2 own_way = vec2(1.0, 0.0);          // and where its bow points
 uniform bool rock_beds = false;                 // asteroids (voxel_world.gd): finer voxels, wider strata
 uniform float voxel_world = 1.5;                // world units per voxel
 uniform int livery_from = 48;                    // first livery slot (a layer with no minerals can lower it)
@@ -104,6 +106,7 @@ uniform float cast_dark = 0.5;
 uniform sampler2D lightmap : filter_linear, repeat_disable, hint_default_black;
 uniform vec4 lightmap_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float lightmap_k = 0.0;
+uniform float soft = 0.0;                       // > 0: bright surfaces level off here too, light map or not (stations, space); more starts sooner
 // The voxel node's global transform, inverted (voxel.gd sets it each draw):
 // MODEL_MATRIX carries each sprite's own draw transform, so this takes a
 // pixel back to the room's world units whatever the camera does.
@@ -152,6 +155,7 @@ uniform vec4 door_rect = vec4(0.0);             // no wall here: the way in (the
 // only mark it (floor channels in models).
 uniform bool crust = false;                  // a picture of a city's ground, for its map: calm lava (liq_crust)
 uniform int liquid_bake = 0;
+uniform vec4 edge_col : source_color = vec4(0.0);     // over 0: only the outline of what is drawn, all in this colour (voxel.gd edge())
 uniform float bile = 0.0;      // 1: acid here is a Vharr nest's bile
 
 // Only what stands in front of an upright plane is drawn (voxel.gd front_y):
@@ -782,6 +786,9 @@ void fragment() {
 		}
 	}
 	if (!hit || vmat == 239 || vmat == 238) discard;         // 238: what is under this layer, whole (art/layers.gd); 239: an invisible stand-in for the body under a layer (heads.py MASK)
+	if (edge_col.a > 0.0) {
+		COLOR = edge_col;
+	} else {        // not indented further: how what was hit is lit
 	if (clip_on && (float(c.x) < hit_clip.x || float(c.y) < hit_clip.y || float(c.x) >= hit_clip.z || float(c.y) >= hit_clip.w)) discard;
 
 	// where the hit stands on the ground, in room units (its lift aside)
@@ -1124,6 +1131,22 @@ void fragment() {
 	// local lights (mining impacts, engines, furnaces) in world space
 	vec2 wp = world_pos + Jw * (Ji * (hp - p0));        // world ground position of the hit
 	if (room_lights) wp = rp;
+	if (own_dark.w > 0.0 && energy < 0 && emit > 0.0) {
+		vec2 o = wp - own_dark.xy;
+		if (dot(o, o) < (own_dark.z + 24.0) * (own_dark.z + 24.0)) {
+			if (mat == 12 || mat == 13 || (mat >= 98 && mat <= 100) || (mat >= 108 && mat <= 113)) {
+				// the engines run down: blue, then an ember, then cold
+				float heat = 1.0 - smoothstep(0.5, 3.7, own_dark.w);
+				albedo = mix(vec3(0.62, 0.17, 0.05), albedo, smoothstep(0.35, 0.85, heat));
+				emit *= heat;
+			} else {
+				// lamps and windows, one by one from the bow (lights_out.gd lamp())
+				float u = clamp(0.5 - dot(o, own_way) / (2.0 * own_dark.z), 0.0, 1.0);
+				float since = own_dark.w - mix(0.35, 2.35, floor(u * 9.0) / 9.0);
+				if (since > 0.0) emit *= since < 0.22 ? (fract(since / 0.11) < 0.55 ? 0.15 : 0.75) : 0.0;
+			}
+		}
+	}
 	vec2 nw = length(n.xy) > 1e-4 ? normalize(Jw * (Ji * n.xy)) * length(n.xy) : vec2(0.0);
 	vec3 nW = normalize(vec3(nw, n.z));
 	float hw = hz * voxel_world;
@@ -1146,10 +1169,13 @@ void fragment() {
 			float near_k = 1.0 + 0.3 * clamp(hw / 48.0, 0.0, 1.0);
 			col += albedo * texture(lightmap, luv).rgb * lightmap_k * up * near_k;
 		}
+	}
+	if (lightmap_k > 0.0 || soft > 0.0) {
 		// under many lamps a pale floor levels off instead of going white: its
 		// seams, its colour and the light's own colour stay
 		float hot = max(col.r, max(col.g, col.b));
-		if (hot > 0.68) col *= (0.68 + 0.32 * (1.0 - exp(-(hot - 0.68) / 0.42))) / hot;
+		float knee = 0.68 - 0.2 * soft;
+		if (hot > knee) col *= (knee + (1.0 - knee) * (1.0 - exp(-(hot - knee) / 0.42))) / hot;
 	}
 
 	float holo = 1.0;                           // a limb of energy is a hologram: how solid it is here
@@ -1274,5 +1300,6 @@ void fragment() {
 		}
 	}
 	COLOR = casting ? vec4(0.0, 0.004, 0.02, cast_dark) : vec4(col, alpha);
+	}
 	}
 }

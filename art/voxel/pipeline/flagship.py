@@ -210,7 +210,7 @@ def build_floor_arms():
 
 
 def build_floor_yard():
-    """38 x 26: the stage across the back, two ship stands, the build berth."""
+    """38 x 26: the stage across the back, two ship berths, the build berth."""
     f = Floor(38, 26)
     every = f.rect(0, 0, 38, 26)
     f.slabs(every, 48, 48, ("hdeck2", "hdeck", "hdeck2", "hdeck3"), "floor", 3)
@@ -224,14 +224,18 @@ def build_floor_yard():
         f.paint(f.rect(x0, y0, x1, y1), "orange")
     way = f.rect(23.6, 5, 24.95, 26)
     f.paint(way & ((f.py + np.abs(f.px - int(24.27 * T))) % 40 < 7), "orange2")
-    # halo of paint round each stand
-    for cx, cy in ((8.4, 10.3), (15.4, 20.1)):
-        o = f.oval(cx, cy, 8.3, 5.9)
-        f.paint((o < 1) & (o > 0.975), "orange")
+    # a berth painted under each ship on show, its ramp to the south
+    for cx in (6.6, 17.8):
+        b = (cx - 5.1, 5.4, cx + 5.1, 22.4)
+        f.slabs(f.rect(*b), 32, 32, ("floor3", "floor", "floor3"), "dark", 12)
+        f.frame(*b, 3, "orange")
+        for k in range(3):
+            y = 20.7 + k * 0.6
+            f.paint((abs(f.Y - y - abs(f.X - cx) * 0.45) < 0.1) & (abs(f.X - cx) < 1.1), "orange2")
     # lounge: timber deck
-    ln = f.rect(1.2, 17.6, 6.0, 24.2)
+    ln = f.rect(9.8, 22.5, 14.6, 25.0)
     f.herring(ln, ("wood_warm2", "bark", "wood_warm2", "wood_warm"), "bark2")
-    f.frame(1.2, 17.6, 6.0, 24.2, 3, "brass")
+    f.frame(9.8, 22.5, 14.6, 25.0, 3, "brass")
     # build berth: hazard border, a scorched pit floor, crane rails
     f.paint(f.rect(25.4, 5.2, 37.2, 25.0), "floor2")
     hz = f.rect(25.4, 5.2, 37.2, 25.0) & ~f.rect(25.75, 5.55, 36.85, 24.65)

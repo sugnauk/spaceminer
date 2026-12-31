@@ -130,8 +130,10 @@ void fragment() {
 		if (kind == 18 || kind == 7) {
 			// lamplight is amber on a violet floor too, not pink; and where it
 			// falls the evening is gone, so a pale floor has its pool of light as well
-			body = mix(body, vec3(dot(body, vec3(0.3, 0.55, 0.15))), 0.65);
-			room_left = 1.0 - smoothstep(0.34, 0.92, max(scr.r, max(scr.g, scr.b)));
+			// (leaves keep their green: grey light on them looks like frost)
+			float leaf = clamp((scr.g - max(scr.r, scr.b)) * 6.0, 0.0, 1.0);
+			body = mix(body, vec3(dot(body, vec3(0.3, 0.55, 0.15))), 0.65 * (1.0 - leaf)) * (1.0 - 0.45 * leaf);
+			room_left = 1.0 - smoothstep(0.3, 0.8, max(scr.r, max(scr.g, scr.b)));
 			// a hall's lamps (own number) overlap, so they leave what is bright as it is
 			float lift = min(k * 1.6, 1.0) * (0.4 + 0.6 * room_left) + ink.a * fall(r) * room_left;
 			out_col += scr * min(lift, 1.0) * dusk * vec3(1.12, 1.0, 0.8);

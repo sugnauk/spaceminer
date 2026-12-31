@@ -252,7 +252,7 @@ func draw_fx(fx: Node2D):
 		line = str(o.text)
 	var fs := 14
 	var w := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 24.0
-	var at: Vector2 = g.S.player + Vector2(0, (112.0 if g.touch else 150.0) * k)
+	var at: Vector2 = g.S.player + Vector2(0, (112.0 if g.touch else 212.0 if str(o.kind) == "drop" else 150.0) * k)      # (a drop-off's stays clear of the ability keys)
 	fx.draw_set_transform(at, 0.0, Vector2(k, k))
 	var r := Rect2(Vector2(-w * 0.5, 0), Vector2(w, 26))
 	fx.draw_rect(r, Color(0.03, 0.05, 0.09, 0.82))

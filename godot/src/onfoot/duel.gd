@@ -33,8 +33,15 @@ extends RefCounted
 ##   held     the one it makes you wait for: always the same last sign, TELL s
 ##            before it falls (the moveset's sign())
 ##
-## Nothing is drawn on the floor before a blow. What they do with their body is
-## the warning; the dust afterwards (scar()) fills just the ground that hurt.
+## What they do with their body is the first warning of a blow. The line round
+## them (edge()) goes from pale to red as it comes, and a faint patch shows the
+## ground it will hurt; the dust afterwards (scar()) fills just that. A blow the
+## tables have fall early gets a little longer to come (extra()): it is the
+## clock of the move that slows, so poses, sounds and events keep in step.
+##
+## So that you can see them at all, the room steps back while a fight is on
+## (hush: duel_place.gd's picture goes grey and dim, a planet's storm holds off,
+## planets/surface.gd) and you have a line round you as well (mine()).
 ## Movesets without TARGETS are still to be redone and keep their faint marks.
 ##
 ## TARGETS (one list a phase) are what glows gold on them: {k, hp: share of
@@ -83,6 +90,13 @@ const FELL_T := 1.9
 const REST := [1.0, 0.8, 0.65]   # s of walking between orders, a phase
 const STAG_K := 2.2              # ... with every target broken
 const TELL := 0.24               # s before a held blow that it gives itself away
+const LATE_BY := 1.45             # a first blow sooner than this waits longer: half of what it is short ...
+const LATE_MOST := 0.30          # ... and no more than so many s
+const LATE_NEXT := 0.6           # the share of that for the later moves of an order
+const SWING := 0.30              # s before a blow from which it comes at its own speed
+const PALE := Color(1.0, 0.86, 0.66)
+const HOT := Color(1.0, 0.16, 0.08)
+const MINE := Color(0.55, 0.93, 1.0)
 const LOCK := 0.25               # s before a blow they stop turning to you
 const END_POSE := 0.25           # s the last pose of an order stands before the opening
 const FAR_OFF := 220.0           # further than this for FAR_T s and they come to you
@@ -141,6 +155,7 @@ var far_t := 0.0                 # s you have kept well away
 var scars: Array = []            # where blows went: {pts, t, bits: [[p, size, from]], tone}
 var staggers := 0
 const TAKEN := {"king": "vx_king_husk", "greenwing": "vx_green_cocoon", "thorn": "vx_tt_trophy"}
+var hush := 0.0                  # 0..1: how far the room has stepped back
 var quiet := false               # nobody is left to fight in it
 var place = null                 # what the room looks like (duel_place.gd), for the outlaws
 
@@ -318,6 +333,7 @@ func step(dt: float):
 	scars = scars.filter(func(x): return float(x.t) < SCAR_T)
 	for a in aims:
 		a.lit = float(a.lit) + dt
+	hush = move_toward(hush, 1.0 if shut_in() else 0.0, dt * 0.8)
 	b.step(dt)
 	if place != null:
 		place.step(dt)
@@ -566,6 +582,7 @@ func _begin(n: String):
 func _play(dt: float):
 	var m: Dictionary = b.MOVES[mv]
 	var was := mt
+	dt *= pace()
 	mt += dt
 	if mv == spoil and mt >= spoil_at and not s.mission.get("run_spoiled", false):
 		_misfire()
@@ -611,6 +628,62 @@ static func first(m: Dictionary) -> float:
 	for h in m.get("hits", []):
 		t = minf(t, float(h.at))
 	return float(m.get("held", t)) if t == INF else t
+
+## When a move is first a danger: its first blow, or the first thing it does if
+## that takes a while (a shot, a charge, a leap).
+static func comes(m: Dictionary) -> float:
+	var t := first(m)
+	if t != INF:
+		return t
+	for x in m.get("do", []):
+		if float(x[0]) >= 0.7:
+			return float(x[0])
+	return INF
+
+## How many s longer than its table says this one takes to come.
+static func extra(m: Dictionary, later := false) -> float:
+	return clampf((LATE_BY - comes(m)) * 0.5, 0.0, LATE_MOST) * (LATE_NEXT if later else 1.0)
+
+## The stretch of a move's clock that extra() is spread over.
+static func _slow(m: Dictionary) -> Vector2:
+	var t := comes(m)
+	return Vector2(t * 0.3, maxf(t * 0.3 + 0.1, t - SWING))
+
+## How fast the clock of the move they are in runs just now.
+func pace() -> float:
+	var m: Dictionary = b.MOVES[mv]
+	var more := extra(m, si > 0) if learn else 0.0
+	if more <= 0.0:
+		return 1.0
+	var w := _slow(m)
+	return (w.y - w.x) / (w.y - w.x + more) if mt >= w.x and mt < w.y else 1.0
+
+## Real s until the clock of this move says `to`.
+func until(to: float) -> float:
+	var m: Dictionary = b.MOVES[mv]
+	var w := _slow(m)
+	var more := extra(m, si > 0) if learn else 0.0
+	if more <= 0.0 or w.x >= INF:
+		return to - mt
+	return to - mt + more * clampf((minf(to, w.y) - maxf(mt, w.x)) / (w.y - w.x), 0.0, 1.0)
+
+## 0..1: how near the first blow of this move is.
+func threat() -> float:
+	if ph != "fight" or mv == "":
+		return 0.0
+	var t := comes(b.MOVES[mv])
+	return smoothstep(t * 0.3, t, mt) if t != INF and mt <= t + 0.12 else 0.0
+
+## The line round them, for whatever was put since `from`; and yours.
+func edge(v, from: int):
+	if ph in ["intro", "fight", "turn"]:
+		var k := threat()
+		v.edge(from, PALE.lerp(HOT, k), 0.75 + 0.4 * k)
+
+func mine(v, from: int):
+	var beast = s.get("giant")
+	if ph in ["intro", "fight", "turn"] or beast != null and beast.fighting():
+		v.edge(from, MINE, 0.8)
 
 ## When a move that ends an order is over: they stand in its last pose a moment
 ## and go straight into the opening.
@@ -1064,7 +1137,7 @@ func due(p: Vector2) -> float:
 	if mv != "":
 		for h in b.MOVES[mv].get("hits", []):
 			if float(h.to) >= mt and inside(h, p, ahead()):
-				best = minf(best, maxf(0.0, float(h.at) - mt))
+				best = minf(best, maxf(0.0, until(float(h.at))))
 	return minf(best, b.due(p))
 
 ## Somewhere worth standing in this fight, or INF.
@@ -1106,7 +1179,7 @@ func draw_fx(ci: CanvasItem, tan_v: float):
 	ci.draw_set_transform(Vector2.ZERO)
 
 func _fx(ci: CanvasItem, tan_v: float):
-	if ph == "fight" and mv != "" and not learn:
+	if ph == "fight" and mv != "":
 		for h in b.MOVES[mv].get("hits", []):
 			if h.get("hide", false) or mt > float(h.to):
 				continue
@@ -1138,7 +1211,7 @@ static func fan(ci: CanvasItem, c: Vector2, r: float, a0: float, a1: float, u: f
 		pts.append(c)
 	for i in range(29):
 		pts.append(c + Vector2.from_angle(lerpf(a0, a1, i / (29.0 if full else 28.0))) * r)
-	ci.draw_colored_polygon(pts, Color(1.0, 0.35, 0.15, 0.05 + 0.13 * u * u))
+	ci.draw_colored_polygon(pts, Color(1.0, 0.35, 0.15, 0.03 + 0.09 * u * u))
 	if full:
 		pts.append(pts[0])
 	else:

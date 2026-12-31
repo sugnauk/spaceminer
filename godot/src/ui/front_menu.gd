@@ -233,7 +233,11 @@ func _build_pause():
 	holder.add_child(_menu_btn("ACHIEVEMENTS", "trophy", "", func(): open_window("achievements")))
 	holder.add_child(_menu_btn("START FRESH", "race", "", func(): ui.confirm_fresh()))
 	holder.add_child(_menu_btn("SAVE GAME", "save", "", func():
-		g.notify(save_text(), ui.C_BAD if g.saver.failed else Color("#ffb347") if g.save_block() != "" else ui.C_GOOD)
+		if g.page_saver != null and g.save_now():
+			# saved once it has reached the browser, not before
+			g.page_saver.keep(g.saver.here(), func(ok: bool): g.notify("Game saved" if ok else g.page_saver.LOST, ui.C_GOOD if ok else ui.C_BAD))
+		else:
+			g.notify(save_text(), ui.C_BAD if g.saver.failed else Color("#ffb347") if g.save_block() != "" else ui.C_GOOD)
 		resume()))
 	if OS.get_name() != "Web":
 		holder.add_child(_menu_btn("SAVE AND QUIT", "power", "", func():

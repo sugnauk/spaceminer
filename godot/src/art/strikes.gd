@@ -201,11 +201,11 @@ func _rounds(v, t: float):
 			tint[key][1] = v.energy(tint[key][0])
 		var a: float = (df.b_vel[i] as Vector2).angle()
 		if kd == 0:
-			Energy.mid(v, "vx_fx_round", p, LIFT, a, 1.0 if mine else 0.9, tint[key][1], TOP)
+			Energy.mid(v, "vx_fx_round", p, LIFT, a, 1.35 if mine else 0.9, tint[key][1], TOP)
 			continue
 		var R: Array = ROUNDS[kd]
 		var nm := str(R[0]) if int(R[1]) == 1 else str(R[0]) % posmod(int(t * 24.0) + i, int(R[1]))
-		Energy.mid(v, nm, p, LIFT, a, float(R[2]), tint[key][1], TOP + kd)
+		Energy.mid(v, nm, p, LIFT, a, float(R[2]) * (1.25 if mine else 1.0), tint[key][1], TOP + kd)
 
 ## Your missiles and theirs: a rocket on its exhaust, smoke hanging behind.
 ## A bomber's torpedo (galaxy/battle_goals.gd): a missile twice the size.
@@ -472,10 +472,11 @@ func burning() -> float:
 func _engines(v, _t: float):
 	var vw = g.vworld
 	var L = vw.layer
-	if vw.ship_shown() and not g.drops.dark():
-		var th: float = burning() + float(g.dogfight.dash_vis) * 0.9
+	var hot: float = g.drops.my_lights()      # (running down at a drop-off: careers/lights_out.gd)
+	if vw.ship_shown() and hot > 0.04:
+		var th: float = (burning() + float(g.dogfight.dash_vis) * 0.9) * hot
 		var back := Vector2.from_angle(float(g.S.facing) + PI)
-		var k: float = clampf(L.size_of(vw.hull_name()).x * vw.hull_scale() / 78.0, 0.8, 2.4)
+		var k: float = clampf(L.size_of(vw.hull_name()).x * vw.hull_scale() / 78.0, 0.8, 2.4) * sqrt(hot)
 		v.spun = g.sroll.spin(L)
 		for p in vw.fit.parts.spots(L, vw.hull_name(), "engine", vw.fit.parts.me, g.S.player, float(g.S.facing), vw.hull_scale()):
 			plume(v, p, back, th, KithShips.flame(vw.hull_name(), ENGINE), k)

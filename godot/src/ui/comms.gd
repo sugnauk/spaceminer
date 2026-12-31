@@ -63,6 +63,14 @@ func say(who: String, from: String, text: String, col: Color, foe := false, now 
 	if queue.size() < MAX:
 		queue.append(l)
 
+## Somebody else's radio, overheard while your own ship is silent
+## (careers/lights_out.gd). It never gets in the way of anyone talking to you.
+func whisper(text: String):
+	said.append(text)
+	if g.smoke or not cur.is_empty() or not queue.is_empty():
+		return
+	_start({"who": "Open channel", "from": "FAINT", "text": text, "col": Color("#7f93a8"), "foe": false, "model": "", "person": {}, "faint": true})
+
 func _start(l: Dictionary):
 	cur = l
 	t = 0.0
@@ -82,7 +90,10 @@ func _start(l: Dictionary):
 	else:
 		_crew_face(str(l.who))
 	l.pic = Portrait.of(l.person) if not (l.person as Dictionary).is_empty() else picture(str(l.who))
-	g.audio.play("discover", Vector2.ZERO, -14.0)
+	if l.get("faint", false):
+		g.audio.play("dark_whisper", Vector2.ZERO)
+	else:
+		g.audio.play("discover", Vector2.ZERO, -14.0)
 
 ## One of your own crew, or a captain (galaxy/captains.gd): themselves, head and shoulders.
 func _crew_face(who: String):
@@ -157,7 +168,8 @@ class Card extends Control:
 		var f: Font = hub.g.ui.ui_caps if hub.g.ui != null and hub.g.ui.get("ui_caps") != null else ThemeDB.fallback_font
 		var t: float = hub.t
 		var out: float = hub.length(l) - t
-		var k := clampf(minf(t / 0.18, out / 0.25), 0.0, 1.0)
+		var faint: bool = l.get("faint", false)
+		var k := clampf(minf(t / 0.18, out / 0.25), 0.0, 1.0) * (0.62 if faint else 1.0)
 		var vs := get_viewport_rect().size
 		var sc := clampf(vs.y / 900.0, 0.8, 1.6)
 		var foot: bool = hub.g.scenes != null and hub.g.scenes.mode != ""
@@ -178,7 +190,7 @@ class Card extends Control:
 		var c := Vector2(48, H * 0.5)
 		draw_rect(Rect2(14, 10, 68, H - 20), Color(col, 0.12 * k))
 		var tear := 0.0
-		if bool(l.foe) and fposmod(t * 3.1, 1.0) < 0.18:
+		if (bool(l.foe) or faint) and fposmod(t * 3.1, 1.0) < 0.18:
 			tear = sin(t * 90.0) * 5.0
 		if hub.face != null:
 			hub.face.position = at + Vector2(14, 10) * sc
