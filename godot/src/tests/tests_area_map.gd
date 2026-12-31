@@ -209,6 +209,10 @@ func test_tram_ways():
 	var ex = g.exchange
 	var wi: int = g.db.capital_planet(g.db.system_by_key("farwatch"))
 	g.S.current = wi
+	var far := str(g.db.system_by_key("farwatch"))
+	var law: Dictionary = g.galaxy.state().sov
+	var held = law.get(far)
+	law[far] = "rust"           # taken by the clans it has their hull, and so a plain deck with trams
 	var o := {"wi": wi, "label": "FARWATCH", "region": ex.FStyle.station_key(g, g.galaxy.system_of(wi))}
 	ex._swap(ex.hall_scene(o), o)
 	var room = ex.node
@@ -228,6 +232,9 @@ func test_tram_ways():
 	am.set_dest(info, int(info.fl), line.stops[1].p + Vector2(200, 0), "Marker")
 	ok(str(am.guide(am.current()).how) == "", "and from there you walk")
 	am.clear_dest()
+	law.erase(far)
+	if held != null:
+		law[far] = held
 	ex.undock()
 	if ex.node != null and ex.node.has_method("start_launch"):
 		ex.node.start_launch()
