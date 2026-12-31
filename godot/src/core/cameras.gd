@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## In space (space(), read by game.gd play_angle()): coming up to a station or
 ## your base, cruising, something huge arriving (galaxy/entrances.gd), the
-## seconds after a won fight, a space boss (DEEP). Never in an ordinary fight.
+## seconds after a won fight, a space boss (DEEP). In an ordinary fight it only comes nearer (close()).
 ## On foot (foot(), read by derelict.gd and surface.gd): a boss (DUEL), a giant
 ## beast (GIANT, or `cam` in giants.gd KINDS), a kind of mission with a view of its own (JOBS, or `cam` on
 ## the mission itself), the look over a capital.
@@ -31,6 +31,11 @@ const DEEP_STILL := 38.0        # a space boss before the camera moved (never th
 const DEEP := {"moon": 47.0, "nebula": 50.0, "ring": 50.0, "storm": 48.0, "hole": 48.0, "sun": 50.0, "grave": 48.0, "wound": 48.0, "chain": 46.0, "ram": 48.0, "squat": 48.0}
 const FALL := 0.9               # how fast it comes down (a second's share) ...
 const RISE := 2.4               # ... and gets out of the way of a fight
+const CLOSE_SIZES := ["small", "light", "medium", "heavy", "capital"]
+const CLOSE := [1.3, 1.3, 1.15, 1.0, 1.0]      # zoom in a fight, by the biggest ship in it
+const CLOSE_FROM := 0.55        # flying further out than this, it stays out
+const CLOSE_MOST := 1.3         # and it never comes nearer than this
+const CLOSE_STAY := 2.0         # s it stays after the fight
 const BANK := 0.38              # rad a ship leans into a turn with the camera down
 
 # walking
@@ -46,6 +51,8 @@ const JOBS := {"rooftop": 50.0, "nest": 48.0, "refinery": 48.0, "hulk": 47.0, "d
 var g
 var deg := 0.0                  # where the flight camera is, 0: at its usual height
 var won := 0.0
+var near := 1.0                 # how much nearer than usual it is (close())
+var stay := 0.0
 var fought := false
 var downed := -99.0             # when a foe last went down near you
 
@@ -100,6 +107,23 @@ func want(fight: bool) -> float:
 	if g.ship.cruise_k > 0.05:
 		to = maxf(to, CRUISE)
 	return maxf(to, lerpf(0.0, DOCK, near_dock()) if near_dock() > 0.55 else 0.0)
+
+## How much nearer the camera comes in a fight with small ships (game.gd
+## update_camera): less for bigger ones, not at all when you fly zoomed out.
+func close(dt: float) -> float:
+	var to := 1.0
+	if g.dogfight.in_fight() and mode() != "still" and not g.deep.inside() and not g.title_up() and g.zoom_target >= CLOSE_FROM and g.battle.cur.is_empty():
+		var far := 1
+		for s in g.S.worlds[int(g.S.current)].get("warships", []):
+			if g.combat.foe_of_player(s) and not s.get("disabled", false) and s.p.distance_squared_to(g.S.player) < 700.0 * 700.0:
+				far = maxi(far, CLOSE_SIZES.find(g.dogfight.size_of(s)))
+		to = float(CLOSE[far])
+		stay = CLOSE_STAY
+	elif stay > 0.0:
+		stay -= dt
+		to = near
+	near = lerpf(near, minf(to, maxf(1.0, CLOSE_MOST / maxf(0.1, g.zoom_target))), 1.0 - exp(-dt * 1.1))
+	return near
 
 ## 0..1: how close a station or your base is.
 func near_dock() -> float:

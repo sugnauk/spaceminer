@@ -179,10 +179,11 @@ func sh_cap(s: Dictionary) -> float:
 ## boost; raiders that come at you on the way through something else
 ## (convoy waves, blockade cordons, prize-rock guards, mining pirates) take
 ## its square root.
-## Hard hits (stage A): half the hull they had, and a little more punch:
+## Hard hits: half the hull they had. They get on your tail and never park to shoot
+## (foe_pilots.gd), so more of their shots land and each one does a little less:
 ## shorter fights, and a little less of your own hull gone at the end.
 const TIER_TOUGH := [3.0, 7.0, 10.0, 3.5, 3.0]
-const TIER_PUNCH := [1.4, 1.8, 2.2, 2.4, 2.6]
+const TIER_PUNCH := [0.9, 1.2, 1.5, 1.7, 1.9]
 func toughen(s: Dictionary, tier: int, hunt := true) -> Dictionary:
 	var t := clampi(tier, 0, TIER_TOUGH.size() - 1)
 	var k := 1.0 if hunt else 0.5
@@ -670,10 +671,11 @@ func ai_ship(wi: int, w: Dictionary, s: Dictionary, dt: float):
 			# turreted ships hold range and fire from any angle (dogfight.gd)
 			if df.fixed(s):
 				df.attack_run(wi, s, dt)
-			elif s.p.distance_to(g.S.player) > reach(s) * 0.8:
-				fly(s, g.S.player, dt)
 			else:
-				df.turret_fire(s, dt)
+				# never parked: it circles you while its turrets work (foe_pilots.gd)
+				g.fpilots.circle(s, dt)
+				if s.p.distance_to(g.S.player) < reach(s):
+					df.turret_fire(s, dt)
 			return
 		if s.p.distance_to(g.S.player) > reach(s) * 0.8:
 			fly(s, g.S.player, dt)

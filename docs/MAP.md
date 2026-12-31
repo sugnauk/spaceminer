@@ -397,6 +397,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - foe_wounds → `fwounds` (holes, fires, smoke and loose pieces on the ships you shoot)
 - ship_guns → `sguns`
 - tactics
+- foe_pilots → `fpilots` (how enemies fly: on your tail, shaking you off, circling you)
 - abilities
 - foe_abilities → `foeab`
 - foe_tells (what an enemy ship shows and sounds like while it winds up an ability: a tell each, no names; pictures: `godot/tools/ability_shot.gd` `e:<ability>`)

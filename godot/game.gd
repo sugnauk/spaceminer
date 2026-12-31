@@ -100,6 +100,7 @@ var space_air            # SpaceAir: glow, sun shafts, hot exhaust and the light
 var jrings               # JobRings: where to stay at a space job, as lights and buoys (src/art/job_rings.gd)
 var strikes              # Strikes: weapon, mining and salvage effects as 3D models (src/art/strikes.gd)
 var sguns                 # ship gun types per hardpoint (src/flight/ship_guns.gd)
+var fpilots               # how your enemies fly: on your tail, off yours, round you (src/flight/foe_pilots.gd)
 var tactics               # enemy wing tactics, running, aces (src/flight/tactics.gd)
 var abilities             # ship special abilities on keys 1-3 (src/flight/abilities.gd)
 var ults                  # war charge and ultimates (src/flight/ultimates.gd)
@@ -474,6 +475,7 @@ func _ready():
 	sguns = load("res://src/flight/ship_guns.gd").new(self)
 	stores.register(sguns)
 	tactics = load("res://src/flight/tactics.gd").new(self)
+	fpilots = load("res://src/flight/foe_pilots.gd").new(self)
 	tactics.connect_bus()
 	abilities = load("res://src/flight/abilities.gd").new(self)
 	stores.register(abilities)
@@ -1732,7 +1734,7 @@ func update_camera(dt: float, lead: Vector2):
 		cam_ease -= dt
 		k = 2.2
 	var led: bool = entrances.leads()      # a big entrance has the camera
-	zoom = entrances.zoom(dt) if led else lerpf(zoom, zoom_target, minf(1.0, dt * k))
+	zoom = entrances.zoom(dt) if led else lerpf(zoom, zoom_target * cams.close(dt), minf(1.0, dt * k))
 	# orbital view: zooming out past play distance eases the camera into an
 	# oblique look at the planet and its ring (the ring plane squashes into an
 	# ellipse); play itself always happens top-down

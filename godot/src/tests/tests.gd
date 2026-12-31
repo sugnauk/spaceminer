@@ -85,6 +85,7 @@ func fresh():
 	g.people.rng.seed = 1003      # rival hunts and freight runs (10.3)
 	if g.get("tactics") != null:
 		g.tactics.rng.seed = 7311  # enemy tactics: aces, running (space combat stage 3)
+		g.fpilots.rng.seed = 5521  # who gets on your tail, and how they shake you off
 	if g.get("abilities") != null:
 		g.abilities.rng.seed = 5150  # ship abilities: rocket spread, sparks
 		g.abilities.clear()
