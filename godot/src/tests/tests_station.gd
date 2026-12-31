@@ -431,7 +431,7 @@ func test_tube():
 
 ## The ships on a sales floor: everybody can walk round them, you can walk into them.
 func test_show_ships():
-	for key in ["concord_prime", "free_port", "kepler"]:
+	for key in ["concord_prime", "free_port", "kepler", "clan_hold", "vharr_hive"]:
 		var room = _tube({}, key)
 		var show = room.rooms.show
 		ok(show.ships.size() == (3 if key == "kepler" else 6), "%s: %d ships on show" % [key, show.ships.size()])
