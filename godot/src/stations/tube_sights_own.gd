@@ -3,7 +3,8 @@ extends "res://src/stations/tube_sights.gd"
 ## set out beside the line: Highbank's strongrooms, Aurora's falls of light,
 ## Glacier's ice works, the Cut at Ember; the clans' smelters, their boilers, the
 ## ground at Cinder that burns, and the hulls Foundry prints; the Vharr's
-## resin, their glass, and the horns at Vharr Gate. Models: station_sights.py (vx_ss_*).
+## resin, their glass, and the horns at Vharr Gate; Haven's
+## shaft, the Order's Fold, the lit lanes, the tolls and what they hold. Models: station_sights.py (vx_ss_*).
 ## tube_sights.gd has the ones the great stations share.
 
 const NONE := Color(0, 0, 0, 1)
@@ -11,11 +12,14 @@ const FIRE := Color(1.0, 0.55, 0.2)
 
 var falls: Array = []            # curtains of light: [p, phase]
 var saws: Array = []             # wire saws at work: [p, phase]
-var slides: Array = []           # what goes to and fro along a line: [model, from, to, speed, lift, phase]
+var slides: Array = []           # what goes along a line, over and over: [model, from, to, speed, lift, phase, facing?]
 var wheels: Array = []           # a digger's wheel: [p, lift, phase, scale]
-var fires: Array = []            # what flickers: [p, height, how far, phase]
+var fires: Array = []            # what flickers: [p, height, how far, phase, colour?]
 var prints: Array = []           # a hull laid down in layers: [model, p, scale, phase]
 var horns: Array = []            # an eye that looks at what goes under it: [p, phase]
+var cages: Array = []            # up and down a shaft: [p, phase]
+var folds: Array = []            # what turns at Eidolon: [p, which, phase]
+var bars: Array = []             # a toll: [p of its bar, phase, what waits there]
 var puffs: Array = []            # where steam or dust rises: [p, how high it starts]
 
 ## Something that stands there, its foot on a floor z below or above the deck.
@@ -512,6 +516,232 @@ func _scanner(r: Rect2, n: int):
 		for i in range(2):
 			_walks("worker", Vector2(r.position.x + 30.0, y + 16.0), Vector2(r.end.x - 30.0, y + 16.0), n * 21 + j * 6 + i * 3)
 
+# ------------------------------------------------------- the independents
+
+## Floor by a function of the tile: its model's name.
+func _laid(r: Rect2, of: Callable):
+	for y in range(int(r.size.y / T)):
+		for x in range(int(r.size.x / T)):
+			var p := r.position + Vector2(x + 0.5, y + 0.5) * T
+			room.add_static(of.call(x, y), p, room.HALL_SLOT, 0.0, 0.0, -9000.0 + p.y)
+
+## The shafts the town came for, their winding frames, a shift that waits to go
+## down and one that has come up and is having its breakfast.
+func _shaft(r: Rect2, n: int):
+	var w := int(r.size.x / T)
+	var d := int(r.size.y / T)
+	_laid(r, func(x, y):
+		var h := Vary.cell_hash(x, y, 17)
+		return "vx_sd_floor_brick" + ("_v2" if h % 4 == 0 else "") if mini(mini(x, y), mini(w - 1 - x, d - 1 - y)) < 2 else "vx_ss_rock" + ("_v2" if h % 9 == 0 else ""))
+	var at := [Vector2(0.25, 0.3), Vector2(0.72, 0.36), Vector2(0.4, 0.8)] if w > 37 else [Vector2(0.34, 0.27), Vector2(0.64, 0.74)]
+	for i in range(at.size()):
+		var p: Vector2 = r.position + at[i] * r.size
+		_stand("vx_ss_shaftring", p, 0.0, 0.0, p.y - 90.0)
+		_stand("vx_ss_headgear", p + Vector2(0, 6), 0.0, 0.0, p.y + 34.0)
+		cages.append([p, i * 9.0 + n])
+		_warm(p + Vector2(0, 70), 190.0)
+		var s := -1.0 if i % 2 else 1.0
+		for k in range(3):                                       # the next lot down
+			_who("dockhand" if k % 2 else "engineer", p + Vector2(s * (134.0 + k * 20.0), 40.0 + (k % 2) * 8.0), PI if s > 0.0 else 0.0, "queue" if k else "talk", n * 7 + i * 5 + k)
+		_stand("vx_ss_orepile" + ("_v2" if i % 2 else ""), p + Vector2(-s * 160.0, 10.0))
+		_stand("vx_dw_tub", p + Vector2(-s * 150.0, 62.0))
+		_who("engineer", p + Vector2(-s * 118.0, 44.0), PI if s > 0.0 else 0.0, "work", n * 7 + i + 60)
+		var y := p.y + 104.0
+		for k in range(int(r.size.x / 24.0) - 5):
+			_stand("vx_dw_rail_ew", Vector2(r.position.x + 72.0 + k * 24.0, y), 0.0, 0.0, y - 40.0)
+		for k in range(2):
+			slides.append(["vx_dw_cart_full" if k else "vx_dw_cart", Vector2(r.position.x + 76.0, y), Vector2(r.end.x - 76.0, y), 24.0 + i * 4.0, 5.0, i * 9 + k * 15 + n])
+	var yard := ["vx_dw_prop", "vx_ob_barrels_1", "vx_ob_boxstack_1", "vx_dw_tub", "vx_ob_ropecoil_0", "vx_ss_orepile_v2", "vx_ob_barrow_1", "vx_ob_yardlight"]
+	for j in range(int(r.size.y / 84.0)):                           # everything that has no better place
+		for i in range(int(r.size.x / 92.0)):
+			var h := Vary.cell_hash(i, j, 175 + n)
+			var q := r.position + Vector2((i + 0.5) * 92.0 + h % 30 - 15, (j + 0.5) * 84.0 + h / 30 % 24 - 12)
+			var clear := q.distance_to(r.position + Vector2(0.84 if w > 37 else 0.2, 0.8 if w > 37 else 0.7) * r.size) > 130.0
+			for c in at:
+				var o: Vector2 = q - (r.position + c * r.size)
+				clear = clear and not (absf(o.x) < 205.0 and absf(o.y) < 96.0) and absf(o.y - 104.0) > 34.0 and o.length() > 120.0
+			if not clear or h % 7 == 0:
+				continue
+			var kind: String = yard[h / 7 % yard.size()]
+			_stand(kind, q)
+			if kind == "vx_ob_yardlight":
+				_warm(q, 150.0)
+			if h % 3 == 0:
+				_who("dockhand" if h % 2 else "engineer", q + Vector2(-30, 10), 0.0, "work" if h % 4 else "talk", h)
+	var t := r.position + Vector2(0.84 if w > 37 else 0.2, 0.8 if w > 37 else 0.7) * r.size           # breakfast
+	for i in range(2):
+		var q := t + Vector2(0, i * 58.0 - 34.0)
+		_stand("vx_decor_table_long", q)
+		for e in range(4):
+			var c := q + Vector2(-20 if e % 2 else 20, -17 if e < 2 else 17)
+			_stand("vx_decor_stool", c)
+			if (n + i * 3 + e) % 5:
+				_who("dockhand" if e % 2 else "engineer", c, PI * 0.5 if e < 2 else -PI * 0.5, "eat", n * 11 + i * 4 + e, 0.0, "sit")
+	_stand("vx_city_foodcart", t + Vector2(70, -30))
+	_who("chef", t + Vector2(70, -50), PI * 0.5, "serve", n + 3)
+	_warm(t, 150.0)
+	for i in range(int(w / 5.0)):                                   # the town's trees along the rail
+		_stand(["vx_cd_tree", "vx_city_bench", "vx_decor_tree_small", "vx_ob_barrels_0", "vx_fl_tub"][(i + n) % 5], Vector2(r.position.x + (i + 0.5) * 5.0 * T, r.position.y + 20.0))
+
+## What the Order keeps turning, each in a ring of stones, and those who come to
+## sit and look until it makes sense.
+func _fold(r: Rect2, n: int):
+	var nx := maxi(1, int(r.size.x / (12.0 * T)))
+	var ny := maxi(1, int(r.size.y / (12.5 * T)))
+	var step := Vector2(r.size.x / nx, r.size.y / ny)
+	_laid(r, func(x, y):
+		var c := Vector2(fmod((x + 0.5) * T, step.x) - step.x * 0.5, (fmod((y + 0.5) * T, step.y) - step.y * 0.56) * 1.25).length() / T
+		if (int((x + 0.5) * T / step.x) + int((y + 0.5) * T / step.y)) % 2:
+			return "vx_sd_floor_tile" if c < 5.6 else "vx_rf_basalt"
+		return "vx_sd_floor_mosaic" if absf(c - 5.2) < 0.7 else ("vx_sd_floor_terrazzo" if c < 4.6 else "vx_rf_basalt"))
+	for j in range(ny):
+		for i in range(nx):
+			var h := Vary.cell_hash(i, j, 170 + n)
+			var c := r.position + Vector2((i + 0.5) * step.x, (j + 0.56) * step.y)
+			if (i + j) % 2:
+				_readers(c, step, h)
+				continue
+			folds.append([c, (i + j + n) % 2, h % 40])
+			room.glow(c, 230.0, Color(0.6, 0.4, 1.0, 0.42))
+			for k in range(8):
+				var a := k * TAU / 8.0 + 0.39
+				var q := c + Vector2.from_angle(a) * Vector2(132, 104)
+				if k % 2:
+					_stand("vx_ss_foldstone" + ("_v2" if k % 4 == 1 else ""), q)
+					room.glow(q, 60.0, Color(0.35, 0.9, 1.0, 0.3))
+				elif (h + k) % 5:
+					room.add_prop("vx_decor_rug", q + Vector2(0, 3), room.ZONE_SLOT + (h + k) % 6, 0.0, Vector2.ZERO, 0.5, -8900.0 + q.y)
+					_who("town", q, (c - q).angle(), "watch", h + k, 0.0, "sit")
+			_who("clerk", c + Vector2(64, 44), PI * 0.8, "talk", h + 9)
+			_who("town", c + Vector2(36, 54), 0.0, "talk", h + 10)
+			for s in [Vector2(-0.44, -0.4), Vector2(0.44, -0.4)]:
+				_stand(["vx_fl_willow", "vx_fl_lumen", "vx_fl_st_lavender"][(h + int(s.x * 9.0)) % 3], c + s * step)
+	for j in range(ny):
+		_walks("town", Vector2(r.position.x + 30.0, r.position.y + (j + 1.0) * step.y - 18.0), Vector2(r.end.x - 30.0, r.position.y + (j + 1.0) * step.y - 18.0), n * 17 + j)
+
+## Beside each: the Order's books under trees and lamps, tea, and an argument
+## about what it was they just saw.
+func _readers(c: Vector2, step: Vector2, h: int):
+	for s in [-1.0, 1.0]:
+		_stand("vx_ss_books", c + Vector2(s * 82.0, -84.0))
+		_who("town" if s < 0.0 else "clerk", c + Vector2(s * 82.0, -56.0), -PI * 0.5, "browse", h + int(s))
+		_stand(["vx_fl_willow", "vx_cd_tree", "vx_fl_birch"][(h + int(s)) % 3], c + Vector2(s * step.x * 0.44, -10))
+		_stand("vx_fl_tub", c + Vector2(s * step.x * 0.42, 84))
+		var q := c + Vector2(s * 62.0, 24.0)
+		_stand("vx_decor_table_round", q)
+		for e in [-1.0, 1.0]:
+			_stand("vx_decor_stool", q + Vector2(e * 17.0, 0))
+			if (h + int(s * 2.0 + e)) % 4:
+				_who("town", q + Vector2(e * 16.0, 0.5), 0.0 if e < 0.0 else PI, "talk" if e < 0.0 else "eat", h + int(s * 5.0 + e), 0.0, "sit")
+		room.lamp(q)
+	_stand("vx_ob_lamppost", c + Vector2(0, -30))
+	room.glow(c, 210.0, Color(1.0, 0.68, 0.36, 0.2))
+	_stand("vx_city_foodcart", c + Vector2(0, 84))
+	_who("chef", c + Vector2(0, 64), PI * 0.5, "serve", h + 7)
+
+## The lanes to everywhere, two amber and two blue, each under its gate; loads
+## go up one side and come down the other, and people sit on theirs between.
+func _lanes(r: Rect2, n: int):
+	_floor(r, "vx_sd_floor_steel")
+	var many := maxi(2, int(r.size.x / (9.6 * T)))
+	var wide := r.size.x / many
+	var rows := int(r.size.y / 48.0)
+	for i in range(many):
+		var x := r.position.x + (i + 0.5) * wide
+		var v2 := "_v2" if i % 2 else ""
+		var tint := Color(0.3, 0.8, 1.0) if i % 2 else Color(1.0, 0.65, 0.25)
+		for s in [-1.0, 1.0]:
+			for k in range(rows):
+				room.add_static("vx_ss_lanestrip" + v2, Vector2(x + s * 37.0, r.position.y + (k + 0.5) * r.size.y / rows), room.HALL_SLOT, PI * 0.5, 0.0, -8900.0 + r.position.y + (k + 0.5) * r.size.y / rows)
+			for k in range(2):
+				var ends := [Vector2(x + s * 37.0, r.end.y - 14.0), Vector2(x + s * 37.0, r.position.y + 20.0)]
+				if s < 0.0:
+					ends.reverse()
+				slides.append([["vx_cd_trolley", "vx_ob_barrow_0", "vx_cargo_pod_1", "vx_cd_trolley"][(i + k * 2 + int(s)) % 4], ends[0], ends[1], 30.0 + (i % 3) * 5.0, 3.0, i * 7 + k * 13 + int(s) * 4 + n, PI * 0.5])
+		for y in [0.3, 0.8]:
+			var p := Vector2(x, r.position.y + r.size.y * y)
+			_stand("vx_ss_lanegate" + v2, p)
+			room.glow(p, 170.0, Color(tint, 0.42))
+			fires.append([p, 60.0, 170.0, i * 2.0, tint])
+		if i == 0:
+			continue
+		var edge := r.position.x + i * wide                          # between two lanes
+		for k in range(int(r.size.y / 104.0)):
+			var h := Vary.cell_hash(i, k, 180 + n)
+			var p := Vector2(edge, r.position.y + (k + 0.6) * 104.0)
+			_stand(["vx_ss_bundles", "vx_city_bench", "vx_ss_bundles_v2", "vx_cd_tree", "vx_city_bench", "vx_fl_tub"][h % 6], p)
+			_who("town", p + Vector2(-18, 22), [0.0, PI, -PI * 0.5][h % 3], ["talk", "watch", "eat"][h % 3], h)
+			_who("town", p + Vector2(14, 24), PI, "talk", h + 1)
+			if h % 3 == 0:
+				room.lamp(p)
+
+## Booths and their bars, one load through at a time, and the queue for it.
+func _tolls(r: Rect2, n: int):
+	_floor(r, "vx_sd_floor_works")
+	var many := maxi(2, int(r.size.x / (11.0 * T)))
+	var wide := r.size.x / many
+	var ny := maxi(1, int(r.size.y / (12.0 * T)))
+	var deep := r.size.y / ny
+	for j in range(ny):
+		for i in range(many):
+			var h := Vary.cell_hash(i, j, 190 + n)
+			var p := Vector2(r.position.x + (i + 0.62) * wide, r.position.y + (j + 0.4) * deep)
+			for y in range(int(deep / 24.0)):
+				room.add_static("vx_ss_lanestrip", Vector2(p.x + 4.0, r.position.y + j * deep + 12.0 + y * 24.0), room.HALL_SLOT, PI * 0.5, 0.0, -8900.0 + r.position.y + j * deep + y * 24.0)
+			_stand("vx_ss_tollbooth", p + Vector2(-112, -4))
+			_who("clerk", p + Vector2(-76, 14), 0.0, "work", h)
+			bars.append([p, h % 14, ["vx_cd_trolley", "vx_cargo_pod_2", "vx_ob_barrow_1", "vx_cargo_pod_3"][h % 4], deep])
+			_warm(p + Vector2(-90, 24), 150.0, Color(1.0, 0.65, 0.25, 0.36))
+			for k in range(3):                                          # whoever's turn it isn't
+				var q := p + Vector2(62.0 + (k % 2) * 8.0, 34.0 + k * 34.0)
+				if k != 1:
+					_stand("vx_ss_bundles" + ("_v2" if (h + k) % 2 else ""), q + Vector2(22, 4))
+				_who("town" if (h + k) % 3 else "dockhand", q + Vector2(-12, 0), -PI * 0.5, "queue" if k else "talk", h + k * 3)
+			_stand(["vx_city_bench", "vx_int_vending", "vx_ob_barrels_0"][h % 3], p + Vector2(-112, 82))
+			_who("officer", p + Vector2(-62, 74), 0.0, "watch", h + 21)
+			for k in range(5):                                          # what has cleared, and what hasn't
+				var q := p + Vector2(-140.0 + k * 58.0 + (24.0 if k > 2 else 0.0), deep * 0.5 - 12.0 + (k % 2) * 14.0)
+				if absf(q.x - p.x - 4.0) < 34.0:
+					continue
+				_stand(["vx_fl_birch", "vx_ob_boxstack_1", "vx_city_bench", "vx_fl_tub", "vx_cargo_pod_2", "vx_city_foodcart", "vx_cd_tree", "vx_ss_bundles"][(h + k * 3) % 8], q)
+				if (h + k) % 3 == 0:
+					_who("town", q + Vector2(20, 18), PI, ["talk", "eat", "watch"][(h + k) / 3 % 3], h + k + 40)
+			for k in range(3):
+				_stand(["vx_cargo_pod_1", "vx_cd_trolley", "vx_ob_barrow_0", "vx_cargo_pod_3"][(h + k) % 4], p + Vector2(-52.0 - (k % 2) * 6.0, 44.0 + k * 36.0 + 60.0))
+			room.lamp(p + Vector2(96, deep * 0.4))
+
+## What the customs hold until somebody pays: rows of it, a crane that has moved
+## none of it today, and a guard's table in between.
+func _cargo(r: Rect2, n: int):
+	_floor(r, "vx_sd_floor_steel")
+	var nx := maxi(2, int(r.size.x / (7.4 * T)))
+	var ny := maxi(2, int(r.size.y / (6.4 * T)))
+	for j in range(ny):
+		for i in range(nx):
+			var h := Vary.cell_hash(i, j, 200 + n)
+			var p := r.position + Vector2((i + 0.5 + (0.12 if j % 2 else -0.12)) * r.size.x / nx, (j + 0.62) * r.size.y / ny)
+			if (i * 2 + j * 3 + n) % 7 == 3:
+				_stand("vx_decor_table_round", p)
+				for s in [-1.0, 1.0]:
+					_stand("vx_decor_stool", p + Vector2(s * 17.0, 0))
+					_who("officer" if s < 0.0 else "dockhand", p + Vector2(s * 16.0, 0.5), 0.0 if s < 0.0 else PI, "eat" if h % 2 else "talk", h + int(s), 0.0, "sit")
+				_stand("vx_ob_freightcrane_%d" % (h % 4), p + Vector2(50, -34))
+				_warm(p, 130.0)
+				continue
+			if h % 4 == 0:                                              # smaller things, by the pallet
+				for k in range(6):
+					var m := h / 4 + k * 5
+					_stand(["vx_cargo_pod_1", "vx_ob_boxstack_1", "vx_cargo_pod_2", "vx_ob_barrels_1", "vx_cargo_pod_3", "vx_ob_boxstack_0", "vx_ss_bundles_v2"][m % 7], p + Vector2((k % 3 - 1) * 48.0, (k / 3) * 44.0 - 34.0))
+			else:
+				_stand("vx_ss_heldcargo" + ("_v2" if h % 2 else ""), p)
+			if h % 3 == 0:
+				_who(["officer", "clerk", "dockhand"][h / 3 % 3], p + Vector2(20, 40), -PI * 0.5, "watch" if h % 2 else "work", h)
+				room.lamp(p + Vector2(0, 44))
+			elif h % 3 == 1:
+				_stand(["vx_ob_ropecoil_0", "vx_cd_trolley", "vx_ob_barrels_1"][h / 3 % 3], p + Vector2(-34, 44))
+				room.glow(p + Vector2(0, 40), 90.0, Color(1.0, 0.7, 0.35, 0.22))
+	_walks("officer", Vector2(r.position.x + 24.0, r.end.y - 10.0), Vector2(r.end.x - 24.0, r.end.y - 10.0), n * 5)
+
 # ----------------------------------------------------------------- moving
 
 func draw(v):
@@ -538,7 +768,7 @@ func draw(v):
 		var b: Vector2 = q[2]
 		var p := a.move_toward(b, fmod(room.t * float(q[3]) + float(q[5]) * 17.0, a.distance_to(b)))
 		if room.visible_at(p, 60.0, 60.0):
-			v.put(q[0], p, 0.0, 1.0, NONE, float(q[4]), p.y)
+			v.put(q[0], p, q[6] if q.size() > 6 else 0.0, 1.0, NONE, float(q[4]), p.y)
 	for q in wheels:
 		var p: Vector2 = q[0]
 		if room.visible_at(p, 80.0, 60.0):
@@ -547,7 +777,7 @@ func draw(v):
 	for q in fires:
 		if room.visible_at(q[0], 90.0, 60.0):
 			var f := float(q[3])
-			v.add_light(q[0], float(q[1]), float(q[2]), Color(1.0, 0.5, 0.18), 1.5 + 0.3 * sin(room.t * 5.3 + f) + 0.2 * sin(room.t * 13.0 + f * 2.0))
+			v.add_light(q[0], float(q[1]), float(q[2]), q[4] if q.size() > 4 else Color(1.0, 0.5, 0.18), 1.5 + 0.3 * sin(room.t * 5.3 + f) + 0.2 * sin(room.t * 13.0 + f * 2.0))
 	for q in prints:
 		var p: Vector2 = q[1]
 		if room.visible_at(p, 200.0, 90.0):
@@ -564,6 +794,28 @@ func draw(v):
 		if room.visible_at(p, 130.0, 60.0):
 			var a := sin(room.t * 0.8 + float(q[1]))
 			v.add_light(p + Vector2(a * 46.0, 6.0), 34.0, 150.0, Color(1.0, 0.2, 0.26), 2.2 if absf(a) < 0.75 else 1.2)
+	for q in cages:
+		var p: Vector2 = q[0]
+		if room.visible_at(p, 120.0, 90.0):
+			var u := clampf(0.5 + 0.8 * cos(room.t * 0.3 + float(q[1])), 0.0, 1.0)
+			if u < 0.95:                                            # down there you don't see it
+				v.put("vx_ss_cage", p + Vector2(0, 8), 0.0, 1.0, NONE, lerpf(70.0, 0.0, u), p.y + 10.0)
+	for q in folds:
+		var p: Vector2 = q[0]
+		if room.visible_at(p, 130.0, 60.0):
+			v.put("vx_ss_fold_%d" % int(q[1]), p, 0.55 * sin(room.t * 0.22 + float(q[2])), 1.0, NONE, 0.0, p.y)
+			v.add_light(p + Vector2(0, 16), 70.0, 240.0, Color(0.62, 0.45, 1.0), 1.5 + 0.4 * sin(room.t * 0.7 + float(q[2])))
+	for q in bars:
+		var p: Vector2 = q[0]
+		if room.visible_at(p, 180.0, 40.0):
+			var u := fmod(room.t + float(q[1]), 14.0)                  # up it goes, one through, down again
+			var up := u > 8.0 and u < 13.0
+			v.put("vx_ss_tollbar_%d" % int(up), p, 0.0, 1.0, NONE, 0.0, p.y)
+			var far: float = float(q[3]) * 0.4
+			var y := lerpf(float(q[3]) * 0.55, 40.0, clampf(u / 5.0, 0.0, 1.0)) if u < 8.6 else lerpf(40.0, -far, clampf((u - 8.6) / 4.2, 0.0, 1.0))
+			if u < 12.8:
+				v.put(q[2], p + Vector2(4.0, y), PI * 0.5, 1.0, NONE, 3.0, p.y + y)
+			v.add_light(p + Vector2(-64.0, 4.0), 32.0, 110.0, Color(0.3, 1.0, 0.45) if up else Color(1.0, 0.25, 0.2), 1.6)
 	for q in puffs:
 		if room.visible_at(q[0], 60.0):
 			for i in range(3):

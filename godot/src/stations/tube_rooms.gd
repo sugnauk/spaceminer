@@ -244,6 +244,30 @@ func _market(r: Rect2):
 			var p := _at(r.position.x + 5.0 + i * 8.2, r.position.y + 4.4 + j * 5.0)
 			room.add_prop("vx_int_dp_festoon", p, room.HALL_SLOT, 0.0, Vector2.ZERO, 60.0, p.y + 40.0)
 
+## The lift up the tower to the Oruun homes (oruun_quarter.gd), among their
+## plants and in their light; tube_deck.gd tower_door() is where you stand for it.
+func _quarter(r: Rect2):
+	var p: Vector2 = room.tower_door() - Vector2(0, 1.7 * T)
+	var x: float = p.x / T
+	var y := r.position.y + 5.0
+	room.kept.append(Rect2(_at(r.position.x, r.position.y), r.size * T))
+	if room.homes:
+		room.add_lift_car(p)
+	for s in [-1.0, 1.0]:
+		_put("vx_int_dp_column", x + s * 3.0, y + 0.2, Vector2(20, 14))
+		_lit("vx_fl_lumen", x + s * 4.4, y + 1.6, Vector2(24, 18), Color(0.65, 0.5, 1.0), 100.0)
+		_put("vx_fl_tub", x + s * 4.2, y + 5.0, Vector2(28, 18))
+	room.glow(p + Vector2(0, 1.6 * T), 120.0, Color(0.65, 0.5, 1.0, 0.45))
+	room.lamp(p + Vector2(0, 1.5 * T))
+	room._way_sign(_at(x + 2.6, y + 6.0))
+
+## Room for a pool table and two who play (arcade/spots.gd puts it there), lit.
+func _games(r: Rect2):
+	var c := _at(r.get_center().x, r.get_center().y)
+	room.kept.append(Rect2(_at(r.position.x, r.position.y), r.size * room.T))
+	room.lamp(c)
+	room.glow(c, 130.0, Color(1.0, 0.7, 0.4, 0.25))
+
 ## One table the length of the hall, for whoever isn't on watch, with a fire in
 ## the middle of it that something is always turning over.
 func _long_table(r: Rect2):

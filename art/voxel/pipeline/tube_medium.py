@@ -17,7 +17,7 @@ NORTH = {"haulers", "law", "contracts", "hidden", "cafe", "noodles", "grill", "b
          "paint", "systems", "ordnance", "gear"}
 BIG = ["systems", "modules", "armour", "pharmacy", "law"]
 SWARM = ["armour", "guns", "pharmacy", "law", "bar", "modules"]
-FIXED = {"court": 22, "square": 26, "trade": 31}            # how wide those are, whatever the cell
+FIXED = {"court": 22, "square": 26, "trade": 31, "games": 9, "quarter": 11}      # how wide those are, whatever the cell; games: left clear for a pool table; quarter: the lift to the Oruun homes
 STORES = {"armour": (32, 19), "guns": (28, 17)}
 WALL = {180: (1, 9, 1, 1), 0: (1, 1, 1, 6), 90: (5, 1, 1, 1), -90: (1, 1, 6, 1)}      # kept clear inside: west, north, east, south
 
@@ -206,4 +206,48 @@ LAYOUTS = {
          (96, [(11, [(0, "contracts hidden haulers law"), (24, "armour guns")]), (29, [(33, "@trade"), (0, "@court @lounge")]), (10, [(0, "helmets pharmacy food2 rations bots")])])],
         [(0, "scanner", 346, 200, 34, 30), (0, "scanner", 337, 336, 34, 20), (0, "vats", 262, 298, 28, 26), (1, "vats", 158, 216, 28, 26), (1, "scanner", 187, 167, 36, 26), (2, "hatchery", 342, 116, 34, 24), (2, "cradle", 329, 158, 24, 34), (2, "scanner", 393, 147, 30, 26)],
         big=SWARM, own="vharr_gate", neon=(0, 0)),
+    # A mining town that stayed: the shaft in the middle of it
+    "haven": station(
+        "colony", 83, "sand", "wards", ["pithead", "hamlet", "marketside"], ["port", "exchange", "shops"],
+        [["Pithead Dock", "The Pithead Dock", "Your ship · shipworks"], ["Shaft Floor", "The Shaft Floor", "Contracts · ore and cargo"], ["Haven Square", "Haven Square", "Every shop front in town"]],
+        [(272, 214, 90, 42, 42, 0), (134, 300, 180, 52, 54, 0), (90, 76, 0, 56, 56, 0)],
+        [[(262, 286), (226, 306)], [(58, 282), (52, 244), (70, 190), (34, 146), (20, 104)], [(166, 104), (178, 150), (236, 152)]],
+        [(76, [(9, [(0, "@lifts")]), (11, [(0, "outfit outfit2 paint systems gear ordnance")]), (20, [(0, "@showfloor")]), (18, [(0, "fleet modules yard @service")])]),
+         (92, [(29, [(33, "@trade"), (0, "contracts hidden haulers law @lounge")]), (12, [(0, "@green"), (0, "@market")])]),
+         (104, [(11, [(0, "cafe noodles grill bar threads barber armour guns")]), (20, [(0, "@market @games @square @court @green")]), (10, [(0, "helmets bots decor pharmacy food2 rations")])])],
+        [(0, "shaft", 205, 257, 40, 32), (1, "shaft", 78, 203, 36, 34), (1, "garden", 97, 261, 26, 30), (2, "garden", 17, 163, 24, 26), (2, "breakers", 196, 162, 32, 28), (2, "garden", 134, 116, 26, 24)],
+        own="haven", between="hamlet", neon=(0, 0)),
+    # What the Order looks after, and lodgings for those who come to look
+    "eidolon": station(
+        "colony", 89, "neon", "wards", ["vigils", "lodgings", "vigils"], ["port", "shops", "exchange"],
+        [["Fold Landing", "The Fold Landing", "Your ship · shipworks"], ["Lodging Hall", "The Lodging Hall", "Food · armour · guns"], ["Order's House", "The Order's House", "Contracts · relics and cargo"]],
+        [(84, 190, -90, 40, 40, 0), (124, 70, 0, 40, 40, 0), (264, 204, 90, 36, 36, 0)],
+        [[(66, 108)], [(172, 96), (146, 138), (138, 194), (176, 236), (210, 196), (236, 152)], [(252, 284), (196, 316), (112, 302)]],
+        [(76, [(9, [(0, "@lifts")]), (12, [(0, "outfit outfit2 systems gear ordnance")]), (18, [(0, "@showfloor")]), (18, [(0, "fleet modules yard @service")])]),
+         (92, [(11, [(0, "cafe noodles bar armour guns")]), (18, [(0, "@square @lounge @green")]), (10, [(0, "pharmacy rations")])]),
+         (66, [(11, [(0, "contracts hidden"), (0, "@lounge")]), (29, [(33, "@trade"), (0, "@court")]), (17, [(0, "haulers law @green")])])],
+        [(1, "fold", 152, 170, 30, 40), (1, "fold", 197, 130, 26, 28), (2, "fold", 149, 277, 40, 30), (2, "garden", 69, 301, 30, 28), (2, "dish", 218, 316, 26, 26), (2, "garden", 270, 260, 28, 26)],
+        own="eidolon", between="lodgings", neon=(0, 0)),
+    # Four lanes meet here, and nobody is from here
+    "crossroads": station(
+        "colony_b", 97, "neon", "wards", ["caravans", "crossing", "lanebazaar"], ["port", "exchange", "shops"],
+        [["Four Lanes Dock", "The Four Lanes Dock", "Your ship · shipworks"], ["Halfway Floor", "The Halfway Floor", "Contracts · ore and cargo"], ["Long Market", "The Long Market", "Food · clothes · armour · guns"]],
+        [(188, 388, 180, 46, 46, 0), (82, 230, -90, 36, 36, 0), (204, 112, 90, 64, 64, 0)],
+        [[(104, 356), (76, 300)], [(112, 140), (138, 72), (174, 34), (198, 34)], [(206, 220), (150, 262), (150, 306), (214, 334), (250, 370)]],
+        [(76, [(9, [(0, "@lifts")]), (12, [(0, "outfit outfit2 paint systems gear ordnance")]), (16, [(0, "@showfloor")]), (18, [(0, "fleet modules yard @service")])]),
+         (64, [(11, [(0, "contracts hidden"), (0, "@lounge")]), (29, [(33, "@trade"), (20, "@yard")]), (17, [(0, "haulers law @lounge")])]),
+         (78, [(28, [(0, "cafe noodles grill bar @market food2 rations pharmacy")]), (19, [(0, "@court @square @quarter @green")]), (28, [(0, "threads barber armour guns @lounge helmets bots decor")])])],
+        [(1, "lanes", 110, 161, 34, 30), (1, "berths", 86, 90, 28, 30), (2, "lanes", 214, 224, 40, 28), (2, "tower", 166, 285, 24, 26), (2, "garden", 239, 318, 28, 24), (2, "garden", 106, 271, 30, 26)],
+        own="crossroads", between="crossing"),
+    # One way through, and somebody at it who has all day
+    "narrows": station(
+        "colony_b", 101, "rust", "wards", ["queues", "tollside", "queues"], ["port", "shops", "exchange"],
+        [["Toll Dock", "The Toll Dock", "Your ship · shipworks"], ["Queue Street", "Queue Street", "Food · armour · guns"], ["Customs Hall", "The Customs Hall", "Contracts · held cargo"]],
+        [(206, 72, 0, 44, 44, 0), (214, 250, 90, 56, 56, 0), (150, 398, 180, 34, 34, 0)],
+        [[(268, 100), (262, 160), (222, 176)], [(218, 340), (206, 386)], [(82, 346), (64, 262), (66, 180), (104, 110), (140, 80)]],
+        [(80, [(12, [(0, "outfit outfit2 systems gear ordnance")]), (9, [(0, "fleet modules yard")]), (20, [(0, "@showfloor"), (20, "@service")]), (9, [(0, "@lifts")])]),
+         (72, [(11, [(0, "cafe noodles bar")]), (20, [(0, "@market @court")]), (11, [(0, "armour guns"), (0, "@lounge")]), (18, [(0, "@square @green")]), (10, [(0, "pharmacy rations")])]),
+         (80, [(29, [(33, "@trade"), (0, "contracts hidden haulers law @lounge")])])],
+        [(0, "tolls", 234, 122, 24, 26), (1, "tolls", 179, 323, 28, 34), (2, "cargo", 28, 250, 28, 44), (2, "cargo", 81, 297, 34, 28), (2, "tolls", 71, 198, 28, 34), (2, "cargo", 90, 139, 24, 36), (2, "tolls", 121, 100, 26, 24)],
+        own="narrows", between="tollside", neon=(0, 0)),
 }

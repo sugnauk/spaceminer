@@ -2,7 +2,8 @@
 in half-size blocks (stations/tube_sights.gd lays them out), a few pieces each
 station has and no other: Highbank's strongrooms, Aurora's falls of light,
 Glacier's ice works, the Cut at Ember, the clans' smelter, burning field and
-hull printers, the Vharr's resin, glass and scanning horns.
+hull printers, the Vharr's resin, glass and scanning horns, the
+independents' shaft, Fold, lanes, tolls and held cargo.
 
     python3 art/voxel/pipeline/station_sights.py [names...] [--look sheet.png]
 
@@ -36,6 +37,12 @@ z = up; the camera sees top and SOUTH faces), palette rows under 192 only.
 | vx_ss_resin, vx_ss_resinbrick | Keth's sacs of resin, and what it is pressed into |
 | vx_ss_glass, _v2, _v3 | Silith's glass as it grows, tall to small |
 | vx_ss_scanner | the horns at Vharr Gate, an eye between them |
+| vx_ss_shaftring, vx_ss_headgear, vx_ss_cage | Haven's shaft, the winding frame over it and what rides up and down |
+| vx_ss_fold_0, _1, vx_ss_foldstone, _v2 | what the Order at Eidolon keeps, and its stones |
+| vx_ss_lanegate, vx_ss_lanestrip, _v2 | Crossroads' lit lanes, amber and blue |
+| vx_ss_tollbooth, vx_ss_tollbar_0, _1 | Narrows: the booth, and its bar down and up |
+| vx_ss_heldcargo, _v2 | containers under the customs' seal |
+| vx_ss_playframe, vx_ss_bundles, _v2 | for the independents' streets: swings and a slide, travellers' luggage |
 """
 import math
 import os
@@ -832,6 +839,241 @@ def scanner():
     return m
 
 
+# ============================================================ the independents
+
+
+def shaftring():
+    """The mouth of Haven's shaft: a ring of old stone and iron, dark inside."""
+    m = model(150, 112, 24)
+    X, Y, Z = m._grid()
+    r = np.hypot(X, Y * 1.36)
+    m.fill((r < 74) & (r > 60) & (Z < 12), "rock3")
+    a = np.arctan2(Y * 1.36, X)
+    m.g[(m.g > 0) & (np.abs(((a / TAU * 26) % 1) - 0.5) > 0.47)] = M["rock1"]
+    m.fill((r < 75) & (r > 58) & (Z >= 12) & (Z < 14), "opt_iron")
+    m.fill((r < 60.5) & (Z < 1), "umbra_black")
+    for k, (lo, c) in enumerate(((52, "rock1"), (44, "soot"), (36, "umbra_black2"))):
+        m.fill((r < lo + 8) & (r > lo) & (Z < 4 - k), c)
+    for k in range(26):
+        t = k * TAU / 26
+        x, y = 66 * math.cos(t), 66 * math.sin(t) / 1.36
+        m.bar((x, y, 13), (x, y, 22), 0.6, "opt_yellow")
+        u = (k + 1) * TAU / 26
+        for z in (17, 21.5):
+            m.bar((x, y, z), (66 * math.cos(u), 66 * math.sin(u) / 1.36, z), 0.5, "opt_yellow2")
+        if k % 2 == 0:
+            m.dot(56 * math.cos(t), 56 * math.sin(t) / 1.36, 6, "lamp_amber", 1.5)
+    return m
+
+
+def headgear():
+    """The winding frame that stands over it."""
+    m = model(136, 60, 124)
+    m.soft = False
+    for s in (-1, 1):
+        for y in (-22, 22):
+            m.bar((s * 60, y, 0), (s * 14, y * 0.45, 98), 2.8, "wood_warm")
+            m.block(s * 60 - 5, y - 5, 0, s * 60 + 5, y + 5, 5, "rock3", r=2)
+        for t in (0.25, 0.5, 0.75):
+            x, y = 60 - 46 * t, 22 * (1 - 0.55 * t)
+            m.bar((s * x, -y, 98 * t), (s * x, y, 98 * t), 1.6, "wood_warm2")
+    for y in (-1, 1):
+        for t in (0.3, 0.62):
+            x = 60 - 46 * t
+            m.bar((-x, y * 22 * (1 - 0.55 * t), 98 * t), (x, y * 22 * (1 - 0.55 * t), 98 * t), 1.6, "wood_warm2")
+        m.bar((-46, y * 18, 30), (22, y * 12, 78), 1.0, "opt_iron")
+        m.bar((46, y * 18, 30), (-22, y * 12, 78), 1.0, "opt_iron")
+    m.block(-24, -13, 96, 24, 13, 100, "wood_warm2", r=1)
+    m.block(-28, -15, 114, 28, 15, 116, "rust", r=1)
+    for x in (-24, 24):
+        for y in (-12, 12):
+            m.bar((x, y, 100), (x, y, 114), 1.2, "wood_warm")
+    cyl_y(m, 0, -3, 3, 106, 9, "opt_iron", 6.6)
+    for k in range(6):
+        t = k * TAU / 6
+        m.bar((0, 0, 106), (8 * math.cos(t), 0, 106 + 8 * math.sin(t)), 0.7, "steel")
+    m.bar((-9, 0, 106), (-9, 0, 8), 0.5, "steel2")
+    m.bar((9, 0, 106), (9, 0, 8), 0.5, "steel2")
+    m.dot(0, -14, 111, "lamp_amber", 2.2)
+    return m
+
+
+def cage():
+    m = model(36, 30, 44)
+    m.soft = False
+    m.box(-14, -11, 0, 14, 11, 3, "opt_iron")
+    m.box(-14, -11, 35, 14, 11, 38, "opt_yellow2")
+    for x in (-13, 13):
+        for y in (-10, 10):
+            m.box(x - 1, y - 1, 3, x + 1, y + 1, 35, "opt_yellow")
+    for x in range(-9, 10, 3):
+        m.bar((x, 10, 3), (x, 10, 35), 0.4, "opt_iron")
+    m.box(-13, -10.6, 14, 13, -10, 15, "opt_iron")
+    m.bar((0, 0, 38), (0, 0, 44), 1, "steel")
+    m.dot(0, 0, 33, "lamp_white", 1.8)
+    return m
+
+
+def fold(step=0):
+    """Eidolon's Fold: rings of pale metal one inside the other, folded the wrong way through each other."""
+    m = model(104, 40, 104)
+    m.soft = False
+    X, Y, Z = m._grid()
+    z = Z - 54
+    for k, (rad, c, g) in enumerate(((44, "umbra_black2", "umbra_seam"), (34, "corv_navy", "teal_glow"), (24, "umbra_black2", "oru_glow"), (14, "corv_navy2", "neon_cyan"))):
+        tilt = 0.55 * math.sin(step * TAU / 6 + k * 1.3)
+        y = Y - X * tilt * (1 if k % 2 else -1) * 0.5
+        d = np.maximum(np.abs(X), np.abs(z)) * 0.42 + np.hypot(X, z) * 0.62
+        on = (np.abs(d - rad) < 2.6) & (np.abs(y) < 4.2 - k * 0.5)
+        m.fill(on, c)
+        m.g[on & (np.abs(d - rad) < 0.55) & (y < 0)] = M[g]
+    m.block(-20, -14, 0, 20, 14, 5, "umbra_black2", r=4)
+    m.block(-13, -9, 5, 13, 9, 8, "corv_navy", r=3)
+    m.box(-9, -14.6, 1.5, 9, -13.4, 3.5, "umbra_seam")
+    return m
+
+
+def foldstone(v=0):
+    m = model(36, 28, 62)
+    X, Y, Z = m._grid()
+    q = [(0, 0), (4, 0.2), (-3, -0.2)][v]
+    for k in range(5):
+        z0, s = 4 + k * 11, 10 - k * 1.2
+        c, d = math.cos(q[1] + k * 0.35), math.sin(q[1] + k * 0.35)
+        u, w = X * c + Y * d, -X * d + Y * c
+        m.fill((np.abs(u) < s) & (np.abs(w) < s * 0.7) & (Z > z0) & (Z < z0 + 9), "umbra_black2" if k % 2 else "corv_navy")
+        m.fill((np.abs(u) < s * 0.6) & (np.abs(w) < s * 0.45) & (Z > z0 - 2.1) & (Z < z0), "umbra_seam" if (k + v) % 2 else "teal_glow")
+    m.block(-13, -10, 0, 13, 10, 4, "umbra_black", r=3)
+    return m
+
+
+def lanegate(c="neon_amber"):
+    """A gantry over one of the four lanes, its number of lamps the lane's own."""
+    m = model(132, 22, 84)
+    m.soft = False
+    for s in (-1, 1):
+        m.block(s * 58 - 6, -8, 0, s * 58 + 6, 8, 6, "rock3", r=2)
+        m.box(s * 58 - 2.5, -2.5, 6, s * 58 + 2.5, 2.5, 68, "gunmetal")
+        for z in range(10, 66, 9):
+            m.box(s * 58 - 3, -3, z, s * 58 + 3, -2.4, z + 3, c)
+    m.box(-62, -4, 64, 62, 4, 74, "gunmetal")
+    m.box(-62, -4.5, 63, 62, -3.5, 64.2, c)
+    m.box(-62, -4.5, 73.6, 62, -3.5, 74.8, c)
+    for x in range(-48, 49, 16):                               # arrows
+        for k in range(5):
+            m.box(x - 5 + k, -5, 69 - k, x - 3 + k, -4, 69 + k + 0.5, c)
+    m.block(-16, -5, 74, 16, 5, 82, "opt_iron", r=1)
+    m.box(-13, -5.6, 76, 13, -4.6, 80, "lamp_white")
+    return m
+
+
+def lanestrip(c="neon_amber"):
+    """A length of a lane, two tiles: dark, with a lit edge and a dash down the middle."""
+    m = model(32, 48, 3)
+    m.soft = False
+    m.box(-16, -24, 0, 16, 24, 2, "ter_basalt")
+    for s in (-1, 1):
+        m.box(-16, s * 22 - 0.8, 1.5, 16, s * 22 + 0.8, 2.4, c)
+    m.box(-7, -0.7, 1.5, 7, 0.7, 2.3, "atlas_cream2")
+    return m
+
+
+def tollbooth():
+    """Four panes, a fat lamp and somebody who has all day."""
+    m = model(52, 46, 62)
+    m.block(-18, -15, 0, 18, 15, 3, "rock3", r=2)
+    m.block(-15, -12, 3, 15, 12, 16, "rust", r=1)
+    hazard(m, -15, -13, 3, 15, -11.5, 7)
+    m.block(-15, -12, 16, 15, 12, 34, "glass", r=1)
+    m.box(-12, -12.6, 18, 12, -11.4, 32, "window")
+    for x in (-15, -5, 5, 15):
+        m.box(x - 0.8, -13, 16, x + 0.8, -11.6, 34, "opt_iron")
+    m.block(-19, -16, 34, 19, 16, 38, "opt_yellow", r=2, top="opt_yellow2")
+    m.block(-8, -7, 38, 8, 7, 42, "opt_iron", r=2)
+    m.ellipsoid((0, 0, 48), (7, 7, 8), "lamp_amber")
+    m.ellipsoid((0, 0, 56), (2, 2, 2.4), "opt_iron")
+    m.box(16, -20, 3, 21, -14, 16, "opt_iron")
+    m.dot(18.5, -20, 13, "lamp_red", 1.4)
+    wear(m, "rust", "rusty", 0.4, 7, 4)
+    return m
+
+
+def tollbar(up=0):
+    """The bar across the way, down or up."""
+    m = model(100, 12, 72)
+    m.soft = False
+    m.block(-48, -5, 0, -38, 5, 20, "opt_iron", r=1)
+    m.dot(-43, -3, 21, "lamp_red" if not up else "lamp_green", 2)
+    a = np.array((-43.0, -1, 15.0))
+    b = np.array((46.0, -1, 15.0)) if not up else np.array((-12.0, -1, 68.0))
+    for k in range(12):
+        m.bar(a + (b - a) * k / 12, a + (b - a) * (k + 1) / 12, 1.7, "red" if k % 2 else "atlas_cream")
+    if not up:
+        m.bar((44, -1, 0), (44, -1, 13), 1.2, "opt_iron")
+    return m
+
+
+def heldcargo(v=0):
+    """Containers with the customs' seal on, under a net, and nobody's in a hurry."""
+    m = model(100, 60, 74)
+    lots = [((-46, -14, 0, "blue"), (4, -14, 0, "rust"), (-28, -10, 24, "ochre")), ((-46, -10, 0, "olive"), (4, -16, 0, "blue2"), (-6, -12, 24, "rust2"), (-26, -8, 48, "rust"))][v]
+    for x, y, z, c in lots:
+        m.block(x, y, z, x + 42, y + 30, z + 23, c, r=0.6)
+        for k in range(2, 41, 3):
+            m.box(x + k, y - 0.6, z + 2, x + k + 1.4, y + 0.2, z + 21, c)
+            m.box(x + k + 1.5, y - 0.1, z + 2, x + k + 2.9, y + 0.6, z + 21, "opt_iron2", only_solid=True) if k % 6 == 2 else None
+        for px in (x, x + 40.5):
+            m.box(px, y - 0.8, z, px + 1.5, y + 0.4, z + 23, "opt_iron")
+        m.box(x, y - 0.8, z + 21.4, x + 42, y + 0.4, z + 23, "opt_iron")
+        m.box(x + 15, y - 1.4, z + 8, x + 27, y - 0.4, z + 15, "opt_yellow")    # the seal
+        m.box(x + 20, y - 1.9, z + 10, x + 22, y - 1.2, z + 13, "red")
+    wear(m, lots[0][3], "rusty", 0.2, 9, 3)
+    return m
+
+
+def playframe():
+    """Two swings and a slide, painted by whoever had paint left."""
+    m = model(84, 44, 50)
+    for x in (-36, 8):
+        for s in (-1, 1):
+            m.bar((x, s * 14, 0), (x, 0, 42), 1.6, "red")
+    m.bar((-38, 0, 42), (10, 0, 42), 1.8, "opt_yellow")
+    for x, y, c in ((-24, -5, "blue"), (-5, 4, "opt_yellow2")):
+        for d in (-4, 4):
+            m.bar((x + d, 0, 41), (x + d, y, 13), 0.45, "steel")
+        m.block(x - 5.5, y - 3, 11, x + 5.5, y + 3, 13, c, r=0.6)
+    for y in (-6, 6):
+        m.bar((14, y, 0), (14, y, 36), 1.4, "red")
+        m.bar((8, y, 28), (20, y, 28), 1.2, "opt_yellow")
+    m.block(9, -7, 26, 19, 7, 28, "wood_warm", r=0.6)
+    for k in range(24):
+        t = k / 23
+        x, z = 19 + 21 * t, 27 * (1 - t) ** 1.25 + 2
+        m.box(x - 0.8, -5, z - 1, x + 0.8, 5, z, "blue")
+        for y in (-5.6, 5.6):
+            m.box(x - 0.8, y - 0.7, z - 1, x + 0.8, y + 0.7, z + 2.4, "blue2")
+    ladder(m, 14, -8, 0, 26, "opt_yellow2")
+    return m
+
+
+def bundles(v=0):
+    """All somebody has with them: cases, a roll of bedding, a lamp and a bird's cage without the bird."""
+    m = model(56, 38, 34)
+    lots = [((-20, -2, 0, 20, 12, 13, "wood_warm"), (0, -4, 0, 22, 14, 10, "red_dark"), (-14, -1, 13, 16, 11, 8, "olive"), (2, -2, 10, 15, 11, 9, "blue2")),
+            ((-22, -3, 0, 24, 14, 11, "blue2"), (4, -3, 0, 17, 13, 15, "wood_warm2"), (-20, -1, 11, 18, 11, 9, "rust"), (6, -1, 15, 12, 9, 7, "ochre"))][v]
+    for x, y, z, w, d, h, c in lots:
+        m.block(x, y, z, x + w, y + d, z + h, c, r=1)
+        for f in (0.25, 0.75):
+            m.box(x + w * f - 0.7, y - 0.3, z, x + w * f + 0.7, y + d + 0.3, z + h + 0.3, "opt_iron2")
+        m.box(x + w * 0.5 - 2.5, y - 1, z + h * 0.6, x + w * 0.5 + 2.5, y, z + h * 0.6 + 1.4, "brass")
+    cyl_x(m, -16 + v * 10, 6 + v * 10, -9, 4, 4, "atlas_cream")
+    cyl_x(m, -9 + v * 10, -7 + v * 10, -9, 4, 4.4, "red")
+    cyl_x(m, 1 + v * 10, 3 + v * 10, -9, 4, 4.4, "red")
+    drum(m, 18 - v * 34, -9, 0, 8, 2.6, "opt_iron")
+    m.ellipsoid((18 - v * 34, -9, 5), (2, 2, 2.4), "lamp_amber")
+    return m
+
+
 # ============================================================ in the streets
 
 
@@ -918,6 +1160,10 @@ MODELS = {
     **{"vx_ss_vent" + ("_v%d" % (v + 1) if v else ""): (lambda v=v: flamevent(v)) for v in range(3)},
     "vx_ss_printer": printer, "vx_ss_printhead": printhead,
     "vx_ss_resin": resin, "vx_ss_resinbrick": resinbrick, "vx_ss_glass": glass, "vx_ss_glass_v2": lambda: glass(1), "vx_ss_glass_v3": lambda: glass(2), "vx_ss_scanner": scanner,
+    "vx_ss_shaftring": shaftring, "vx_ss_headgear": headgear, "vx_ss_cage": cage, "vx_ss_fold_0": fold, "vx_ss_fold_1": lambda: fold(1), "vx_ss_foldstone": foldstone, "vx_ss_foldstone_v2": lambda: foldstone(1),
+    "vx_ss_lanegate": lanegate, "vx_ss_lanegate_v2": lambda: lanegate("neon_cyan"), "vx_ss_lanestrip": lanestrip, "vx_ss_lanestrip_v2": lambda: lanestrip("neon_cyan"),
+    "vx_ss_tollbooth": tollbooth, "vx_ss_tollbar_0": tollbar, "vx_ss_tollbar_1": lambda: tollbar(1), "vx_ss_heldcargo": heldcargo, "vx_ss_heldcargo_v2": lambda: heldcargo(1),
+    "vx_ss_playframe": playframe, "vx_ss_bundles": bundles, "vx_ss_bundles_v2": lambda: bundles(1),
 }
 
 

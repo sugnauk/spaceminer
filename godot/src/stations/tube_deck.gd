@@ -128,7 +128,16 @@ static func tube_chart(key: String, dock: int, closed: Array) -> Dictionary:
 	for q in pl.line:
 		line.append(Vector2(q[0], q[1]))
 	line.append(line[0])
+	if quarter_at(pl) != Vector2.INF:
+		pois.append({"p": quarter_at(pl), "kind": "lift", "to": OruunQuarter.ID, "tag": "UP", "name": "Tower lift", "sub": "Up to the Oruun Quarter"})
 	return {"grid": grid_of(pl, false), "shops": shops, "rooms": rooms_, "pois": pois, "blocks": [], "line": line, "hull": pl.rows, "areas": out}
+
+## Where you stand for the lift to the Oruun homes, in tiles, or INF without one.
+static func quarter_at(pl: Dictionary) -> Vector2:
+	for s in pl.spots:
+		if s[0] == "quarter":
+			return Vector2(s[1] + s[3] * 0.5, s[2] + 6.7)
+	return Vector2.INF
 
 ## The middle of a stop's platform, in tiles.
 static func stop_point(pl: Dictionary, i: int) -> Vector2:
@@ -145,6 +154,7 @@ func make_plan() -> Dictionary:
 	plan = Tube.PLANS[shape].duplicate()
 	if plan.has("court"):
 		plan.court = Vector2(plan.court[0], plan.court[1])
+	homes = quarter_at(plan) != Vector2.INF and not OruunQuarter.floor_for(g, int(opts.get("wi", g.S.current)), bool(opts.get("home", false))).is_empty()
 	areas = areas_of(plan)
 	sales = plan.kinds.find("sales")
 	lift_hint = "at the %s stop: your ship" % str(areas[0].name)
@@ -508,7 +518,13 @@ func way_lines(_p: Vector2) -> Array:
 	var out: Array = [["◎  Tube · every area", true], ["▼  Lift to your ship · " + str(areas[0].name), false]]
 	for i in range(1, areas.size()):
 		out.append([str(areas[i].name) + ": " + str(areas[i].sub).to_lower(), false])
+	if homes:
+		out.append(["↑  Oruun Quarter · tower lift, " + str(areas[area_of(quarter_at(plan))].name), false])
 	return out
+
+func tower_door() -> Vector2:
+	var q := quarter_at(plan)
+	return at(0, q.x, q.y) if q != Vector2.INF else super()
 
 func place_name(k: String) -> String:
 	var i := "abcde".find(k)

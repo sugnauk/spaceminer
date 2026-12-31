@@ -70,6 +70,8 @@ func seat(near: Array, free: Callable, bar := Vector2.ZERO) -> Array:
 					var z := at_z
 					at_z = NAN
 					p = _nearest(k, near[0], free)
+					if p == Vector2.INF:                            # nor there: somewhere further along
+						p = _nearest(k, near[0], free, 64)
 					at_z = z
 				if p == Vector2.INF:
 					break
@@ -128,10 +130,10 @@ func on_map(within := Rect2()) -> Array:
 	return list.filter(func(a): return not within.has_area() or within.has_point(a.p)).map(func(a):
 		return {"p": stand(a), "kind": "game", "name": title(a) + (" table" if a.kind == "pool" else ""), "sub": "Drone racing, for money and parts" if a.kind == "race" else "For fun or for money" if a.kind == "darts" else "Free, with a list of the best" if Gallery.is_one(a.kind) else "Free to play" if a.kind == "pool" else "Arcade machine, free to play"})
 
-func _nearest(k: String, c: Vector2, free: Callable) -> Vector2:
+func _nearest(k: String, c: Vector2, free: Callable, far := 30) -> Vector2:
 	var best := Vector2.INF
-	for y in range(-30, 31):
-		for x in range(-30, 31):
+	for y in range(-far, far + 1):
+		for x in range(-far, far + 1):
 			var p := ((c / T).floor() + Vector2(x + 0.5, y + 0.5)) * T
 			if p.distance_to(c) < best.distance_to(c) and _fits(k, p, free, 0) and not list.any(func(q): return p.distance_to(q.p) < APART * T):
 				best = p

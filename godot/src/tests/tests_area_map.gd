@@ -207,9 +207,9 @@ func test_city_ways():
 func test_tram_ways():
 	var am = g.area_map
 	var ex = g.exchange
-	var wi: int = g.db.capital_planet(g.db.system_by_key("crossroads"))
+	var wi: int = g.db.capital_planet(g.db.system_by_key("farwatch"))
 	g.S.current = wi
-	var o := {"wi": wi, "label": "CROSSROADS", "region": ex.FStyle.station_key(g, g.galaxy.system_of(wi))}
+	var o := {"wi": wi, "label": "FARWATCH", "region": ex.FStyle.station_key(g, g.galaxy.system_of(wi))}
 	ex._swap(ex.hall_scene(o), o)
 	var room = ex.node
 	var info: Dictionary = am.current()

@@ -16,7 +16,7 @@ const FLOOR := {"cafe": "tile", "washing": "stone", "garden": "stone", "stall": 
 const MARKET := 26.0            # how far from a stop's area its night market goes, tiles
 ## Whose streets the plan's "grown" are.
 const WHOSE := {"courts": "tube_courts", "hold": "tube_hold", "burrows": "tube_burrows",
-	"terraces": "tube_terraces", "snug": "tube_snug", "claims": "tube_claims", "forge": "tube_forge", "broods": "tube_broods"}
+	"terraces": "tube_terraces", "snug": "tube_snug", "claims": "tube_claims", "forge": "tube_forge", "broods": "tube_broods", "wards": "tube_wards"}
 const PACE := 24.0              # how fast they stroll
 const REST := 5.0               # and how long they stand at the end of it
 const NEAR := Vector2(760, 520) # who is drawn, from the middle of the screen
