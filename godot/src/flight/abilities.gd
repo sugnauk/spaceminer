@@ -1044,6 +1044,7 @@ func _broadside():
 
 func _overdrive():
 	od_t = OD_T
+	g.gheat.flush()          # it starts on cold guns
 	var col: Color = def("overdrive").col
 	_ring(g.S.player, 18.0, 60.0, 0.3, col, 4.0)
 	_burst(_nose(), 26.0, 0.3, col)

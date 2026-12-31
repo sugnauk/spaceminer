@@ -161,14 +161,14 @@ func draw_voxel(v, wi: int):
 					v.add_light(e - Vector2.from_angle(sa) * 6.0, 5.0, 40.0, fire, 0.8)
 					g.strikes.plume(v, e, Vector2.from_angle(sa + PI), 0.7, fire, clampf(v.size_of(str(s.model)).x * float(s.get("sc", 1.0)) / 70.0, 0.5, 2.0))
 		elif not cs.is_empty():
-			v.put(g.fwounds.worn(s, str(cs[0])), s.p, sa, float(cs[1]), Color(0, 0, clampf(float(s.get("hit_t", 0.0)), 0.0, 1.0), 1), up)
+			v.put(g.fwounds.worn(s, str(cs[0])), s.p, sa, float(cs[1]), Color(0, 0, maxf(g.gheat.glow(s), clampf(float(s.get("hit_t", 0.0)), 0.0, 1.0)), 1), up)
 			var cd: Dictionary = FStyle.CREWS.get(crew(s), FStyle.fx(fac))
 			if not s.get("disabled", false):
 				g.vworld.crew_plumes(cd.plume, str(cs[0]), s.p, sa, 0.8, float(cs[1]))
 				if cd.get("beacons", false):
 					beacons(v, s.p, sa, v.size_of(str(cs[0])).y * float(cs[1]))
 		elif nm != "" and g.vworld.has_method("draw_ship"):
-			var hitf := clampf(float(s.get("hit_t", 0.0)), 0.0, 1.0)
+			var hitf: float = maxf(g.gheat.glow(s), clampf(float(s.get("hit_t", 0.0)), 0.0, 1.0))
 			g.vworld.draw_ship(v, fac, "turret" if str(s.cls) == "pdturret" else str(s.cls), s.p, sa, hitf, up, war_parts(v, s, nm, sa), g.fwounds.worn(s, nm))
 			if str(s.cls) != "pdturret" and (str(s.state) != "idle" or fac != "you"):
 				g.vworld.ship_plumes(fac, nm, s.p, sa, 0.8, g.vworld.fit.parts.foes.get(int(s.id)))
@@ -187,6 +187,7 @@ func draw_voxel(v, wi: int):
 		if s.has("fx_t") and float(g.time) - float(s.fx_t) < 0.15:
 			g.vworld.faction_beam(fac, g.vworld.fit.parts.foe_muzzle(v, nm, int(s.id), s.p, sa, int(float(s.fx_t) * 7.0)) if nm != "" and cs.is_empty() else s.p, s.fx_to, clampf(sqrt(g.combat.dps(s)) * 0.25, 0.6, 3.0))
 	g.fwounds.draw_voxel(v)
+	g.gheat.draw_voxel(v)
 	if g.get("battle") != null:
 		g.battle.draw_voxel(v)
 		g.bfields.draw_voxel(v)

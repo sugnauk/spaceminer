@@ -340,7 +340,7 @@ func step():
 	w.salvage = float(g.salvage.jet.spool)
 	w.tractor = clampf(float(ship.door), 0.0, 1.0)
 	w.scan = 1.0 if float(g.explore.ping_fx) > 0.0 else 0.0
-	w.heat = clampf(float(g.S.get("heat", 0.0)) / maxf(1.0, float(ship.st.get("heat_cap", 1.0))), 0.0, 1.0)
+	w.heat = g.gheat.frac()
 	if int(g.sguns.shots) != shots:
 		shots = int(g.sguns.shots)
 		me.d.fire = 1.0

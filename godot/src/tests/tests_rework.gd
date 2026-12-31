@@ -453,6 +453,7 @@ func test_combat_feedback():
 	test_foe_abilities()
 	test_foe_wounds()
 	test_foe_pilots()
+	test_gun_heat()
 
 ## Space combat overhaul stage 3 (tactics.gd): wings, breaks, running, aces.
 func test_enemy_tactics():
@@ -1138,6 +1139,8 @@ func test_foe_pilots():
 	g.S.facing = PI
 	df.trigger_held = true
 	f.p = g.S.player - Vector2(200, 0)
+	g.gheat.clear()          # cool guns: a venting ship breaks off instead
+	df.ai[int(f.id)].phase = "run"
 	df.ai[int(f.id)].ecd = 0.0
 	df.attack_run(wi, f, 0.05)
 	var st: Dictionary = df.ai[int(f.id)]
@@ -1163,6 +1166,47 @@ func test_foe_pilots():
 	ok(slow == 0 and d > 60.0 and d < g.combat.reach(c) * 1.2, "a gunship keeps moving round you at its range (%d)" % int(d))
 	w.warships = []
 	df.clear()
+
+## Guns run hot (gun_heat.gd), yours and theirs.
+func test_gun_heat():
+	var gh = g.gheat
+	g.dogfight.clear()
+	g.S.velocity = Vector2.ZERO
+	g.sguns.cds.clear()
+	var t := 0.0
+	while not gh.locked and t < 20.0:
+		g.sguns.fire({}, 10.0, 0.05)
+		gh.step(0.05)
+		t += 0.05
+	ok(gh.locked and t > 5.0 and t < 12.0, "held down, your guns overheat (%.1f s)" % t)
+	ok(not g.sguns.fire({}, 10.0, 0.05) and gh.frac() > 0.9, "and don't fire while they are too hot")
+	t = 0.0
+	while gh.locked and t < 20.0:
+		gh.step(0.05)
+		t += 0.05
+	ok(t > 0.5 and t < 3.0, "they fire again soon (%.1f s)" % t)
+	g.dogfight.clear()
+	for i in range(8):
+		for k in range(40):                    # two seconds on, one off
+			g.sguns.fire({}, 10.0, 0.05)
+			gh.step(0.05)
+		for k in range(24):
+			gh.step(0.05)
+	ok(not gh.locked, "in bursts they never overheat")
+	# an enemy that has fired a while vents: no shots, and it takes more
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	w.warships = []
+	g.dogfight.clear()
+	var s: Dictionary = g.combat.spawn(wi, "vharr", "fighter", g.S.player + Vector2(300, 0))
+	var n := 0
+	while gh.foe_shot(s, 0.2) and n < 99:
+		n += 1
+	ok(gh.venting(s) and n > 4 and n < 40 and gh.hurt(s) > 1.0, "an enemy's guns overheat too, and that is your opening")
+	gh.step(4.0)
+	ok(not gh.venting(s) and gh.foe_shot(s, 0.2), "then it shoots again")
+	w.warships = []
+	g.dogfight.clear()
 
 func test_foe_abilities():
 	var fe = g.foeab
