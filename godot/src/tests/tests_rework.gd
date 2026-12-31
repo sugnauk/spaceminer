@@ -452,6 +452,7 @@ func test_combat_feedback():
 	test_support_abilities()
 	test_foe_abilities()
 	test_foe_wounds()
+	test_foe_parts()
 	test_foe_pilots()
 	test_gun_heat()
 	test_cover()
@@ -1110,6 +1111,80 @@ func test_foe_wounds():
 	g.tactics.step_flee(int(g.S.current), w, f, 0.05)
 	ok(f.get("burnt", false) and w.warships.has(f), "a beaten job ship burns its drive out instead of jumping")
 	w.warships.erase(f)
+
+## Big ships come apart part by part (foe_parts.gd).
+func test_foe_parts():
+	var fp = g.fparts
+	var df = g.dogfight
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	w.warships = []
+	df.clear()
+	df.target_id = -1
+	df.face_at = null
+	g.pilot.aim_sub = ""
+	for fac in ["concord", "rust", "vharr"]:
+		for c in ["frigate", "destroyer", "cruiser", "battleship", "carrier", "dreadnought"]:
+			var x: Dictionary = g.combat.spawn(wi, fac, c, Vector2(9000, 0))
+			var d: Array = fp.defs(x)
+			var n := {"weapons": 0, "engines": 0, "shields": 0}
+			for p in d:
+				n[p.k] += 1
+				if absf(float(p.x)) > 1.0 or absf(float(p.y)) > 1.0:
+					ok(false, "%s %s has a part off its hull" % [fac, c])
+			ok(n.weapons >= 1 and n.weapons <= fp.MAX_GUNS and n.engines >= 1 and n.shields == 1, "%s %s: %s" % [fac, c, n])
+	w.warships = []
+	ok(not fp.has(g.combat.spawn(wi, "rust", "fighter", Vector2(9000, 0))), "a fighter is too small to take apart")
+	w.warships = []
+	g.S.player = Vector2(2000, 0)
+	g.S.velocity = Vector2.ZERO
+	var s: Dictionary = g.combat.spawn(wi, "concord", "cruiser", Vector2(2000, 300))
+	s.aggro = true
+	s.a = 0.0
+	s.sh = 0.0
+	s.hp = 100000.0
+	df.now.clear()
+	var d: Array = fp.defs(s)
+	var guns := range(d.size()).filter(func(i): return d[i].k == "weapons")
+	df.target_id = int(s.id)
+	fp.step(0.05)
+	ok(int(fp.picked.get("i", -1)) in guns and df.pip(s) != s.p, "left alone, your guns lead to one of hers")
+	var i := int(fp.picked.i)
+	var q: Vector2 = fp.pos(s, d[i])
+	var was: float = s.hp
+	var hits := 0
+	while float(s.bits[i]) > 0.0 and hits < 400:
+		df.player_hit(wi, s, g.combat.hp_cap(s) * 0.01, df.skin(s, g.S.player, q + (q - g.S.player)), "laser")
+		hits += 1
+	ok(float(s.bits[i]) <= 0.0 and hits > 2 and hits < 30, "a gun comes off (%d hits)" % hits)
+	ok(fp.on.is_empty() and is_equal_approx(g.combat.esub(s, "weapons"), fp.share(s, "weapons")) and g.combat.esub(s, "weapons") < 1.0, "and her firepower goes with it")
+	ok(float(s.hp) <= was - (hits - 1) * g.combat.hp_cap(s) * 0.01 * minf(1.0, float(g.sguns.t("laser").hull)), "at no cost to the hull damage you do")
+	ok(int(d[i].works) < 0 or fp.gone(s).works == [int(d[i].works)], "she is drawn without it")
+	fp.step(0.05)
+	ok(int(fp.picked.get("i", -1)) != i, "your guns go on to the next one")
+	# mended, a part that is off stays off
+	s.sub.weapons = 1.0
+	fp.step(0.05)
+	ok(float(s.bits[i]) <= 0.0 and g.combat.esub(s, "weapons") < 1.0, "what is off stays off")
+	# with no guns on a side, that side doesn't fire and she turns the other
+	var hps: Array = df.hardpoints(s)
+	for j in range(d.size()):
+		if d[j].k == "weapons" and float(d[j].y) < 0.1:
+			s.bits[j] = 0.0
+	var port := range(hps.size()).filter(func(n): return float(hps[n][1]) < -0.2)
+	ok(fp.guns_of(s, hps, port[0]).is_empty() and fp.side(s) == 1, "her port side is silent and she shows you the other")
+	# engines: all off and she is adrift
+	for j in range(d.size()):
+		if d[j].k == "engines":
+			s.bits[j] = 0.01
+	s.sub.engines = fp.share(s, "engines")
+	for k in range(d.size()):
+		if not s.get("disabled", false):
+			df.player_hit(wi, s, g.combat.hp_cap(s) * 0.01, s.p + Vector2(-df.half(s).x, 0), "laser")
+	ok(s.get("disabled", false), "her last engine off, she is adrift")
+	w.warships = []
+	df.clear()
+	df.target_id = -1
 
 ## How they fly (foe_pilots.gd): on your tail, off yours, and never parked.
 func test_foe_pilots():

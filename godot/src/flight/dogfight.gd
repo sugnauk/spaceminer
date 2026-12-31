@@ -88,6 +88,8 @@ func clear():
 		g.cfx.clear()
 	if g.get("fwounds") != null:
 		g.fwounds.clear()
+	if g.get("fparts") != null:
+		g.fparts.clear()
 		g.gheat.clear()
 		g.cover.clear()
 	if g.get("abilities") != null:
@@ -182,7 +184,7 @@ func lead(from: Vector2, p: Vector2, v: Vector2, spd: float, from_v := Vector2.Z
 	return p + rv * t
 
 func pip(t: Dictionary) -> Vector2:
-	return lead(g.S.player, t.p, vel(t), BOLT_SPEED, g.S.velocity)
+	return lead(g.S.player, g.fparts.aim(t), vel(t), BOLT_SPEED, g.S.velocity)
 
 # ------------------------------------------------------------ your ship
 
@@ -420,6 +422,9 @@ func turret_fire(s: Dictionary, dt: float):
 		var a := float(s.get("a", 0.0))
 		var to: float = (me - s.p).angle()
 		var side := PI * 0.5 if wrapf(to - a, -PI, PI) > 0.0 else -PI * 0.5
+		var good: int = g.fparts.side(s)       # the side that still has guns (foe_parts.gd)
+		if good != 0:
+			side = PI * 0.5 * good
 		var want: float = to - side
 		var turn: float = TURN.get(sz, 0.8) * lerpf(0.35, 1.0, g.combat.esub(s, "engines"))
 		s.a = a + clampf(wrapf(want - a, -PI, PI), -turn * dt, turn * dt)
@@ -432,9 +437,16 @@ func turret_fire(s: Dictionary, dt: float):
 			continue
 		cds[i] = cad
 		var from := hp_pos(s, hps[i])
+		var k := 1.0
+		var guns = g.fparts.guns_of(s, hps, i)
+		if guns != null:
+			if guns.is_empty():
+				continue           # shot off
+			from = g.fparts.pos(s, g.fparts.defs(s)[guns[rng.randi() % guns.size()]])
+			k = float(guns.size()) / g.fparts.full / maxf(0.35, g.combat.esub_guns(s))      # the others fire as hard as ever
 		var aim := lead(from, me, g.S.velocity, ENEMY_BOLT_SPEED * ENEMY_SPEED_K.get(g.sguns.enemy_kind(str(s.fac), sz), 1.0), vel(s))
 		# turret gunners are good but not perfect
-		enemy_shot(s, (aim - from).normalized().rotated(rng.randf_range(-0.06, 0.06)), cad / float(hps.size()), from)
+		enemy_shot(s, (aim - from).normalized().rotated(rng.randf_range(-0.06, 0.06)), cad * k / float(hps.size()), from)
 
 func enemy_shot(s: Dictionary, dir: Vector2, cad: float, at := Vector2.INF):
 	var c = g.combat
@@ -486,6 +498,7 @@ func step(wi: int, dt: float):
 	step_bolts(wi, ws, dt)
 	g.cfx.step(dt)
 	g.fwounds.step(dt)
+	g.fparts.step(dt)
 	g.gheat.step(dt)
 	if g.get("abilities") != null:
 		g.abilities.step(wi, dt)
@@ -566,7 +579,10 @@ func player_hit(wi: int, s: Dictionary, dmg: float, at: Vector2, kind := "laser"
 	if had > 0.0:
 		bubble[int(s.id)] = 1.0
 	var killed := false
-	if engine_hit(s, at):
+	var part: String = g.fparts.mark(s, at, at - g.S.player if at.distance_squared_to(g.S.player) > 1.0 else s.p - at, g.combat.pilot_aim())
+	if part == "engines" and g.combat.pilot_aim() == "" or engine_hit(s, at):
+		if part != "engines":
+			g.fparts.mark(s, at, at - g.S.player, "engines")
 		var keep: String = g.pilot.aim_sub
 		g.pilot.aim_sub = "engines"
 		var was: float = g.combat.esub(s, "engines")
@@ -577,6 +593,7 @@ func player_hit(wi: int, s: Dictionary, dmg: float, at: Vector2, kind := "laser"
 			g.float_text(s.p + Vector2(0, -34), "ENGINES %d%%" % int(now * 100.0), Color("#ffb347"))
 	else:
 		killed = g.sguns.apply(wi, s, dmg, kind)
+	g.fparts.on = {}
 	if not killed and had > 0.0 and float(s.get("sh", 0.0)) <= 0.0 and float(s.get("hp", 0.0)) > 0.0:
 		g.float_text(s.p + Vector2(0, -26), "SHIELDS DOWN", Color("#8fd8ff"))
 	# hit feedback (combat_fx.gd); a kill marks itself from combat.destroy
@@ -651,9 +668,10 @@ func draw(dr, wi: int):
 	if not t.is_empty() and in_fight() and not g.combat.flag_down():
 		var p := pip(t)
 		var on: bool = absf(wrapf((p - g.S.player).angle() - float(g.S.facing), -PI, PI)) < GIMBAL
+		p += g.fparts.aim_rise(t)
 		var col := Color("#8fe07a") if on else Color("#5fe3ff")
 		var k := 6.0 / maxf(0.5, g.zoom)
-		ci.draw_dashed_line(t.p, p, Color(col, 0.35), lw, 4.0 / maxf(0.5, g.zoom))
+		ci.draw_dashed_line(g.fparts.aim(t) + g.fparts.aim_rise(t), p, Color(col, 0.35), lw, 4.0 / maxf(0.5, g.zoom))
 		ci.draw_polyline(PackedVector2Array([p + Vector2(0, -k), p + Vector2(k, 0), p + Vector2(0, k), p + Vector2(-k, 0), p + Vector2(0, -k)]), col, lw * 1.4)
 		if on:
 			ci.draw_circle(p, k * 0.3, col)
@@ -670,8 +688,11 @@ func draw_weak_points(ci: CanvasItem, t: Dictionary, lw: float):
 	var a := float(t.get("a", 0.0))
 	var r: float = maxf(HIT_R.get(sz, 14.0), half(t).y)
 	if not fixed(t):
-		for hp in hardpoints(t):
-			if float(hp[3]) >= PI:
+		var hps := hardpoints(t)
+		for i in range(hps.size()):
+			var hp: Array = hps[i]
+			var guns = g.fparts.guns_of(t, hps, i)
+			if float(hp[3]) >= PI or (guns != null and guns.is_empty()):
 				continue
 			var p := hp_pos(t, hp)
 			var c := a + float(hp[2])
@@ -681,6 +702,8 @@ func draw_weak_points(ci: CanvasItem, t: Dictionary, lw: float):
 			ci.draw_line(p, p + Vector2.from_angle(c - float(hp[3])) * reach, col, lw)
 			ci.draw_line(p, p + Vector2.from_angle(c + float(hp[3])) * reach, col, lw)
 			ci.draw_arc(p, reach, c - float(hp[3]), c + float(hp[3]), 16, col, lw)
+	if g.fparts.draw(ci, t, lw):
+		return                 # every part she has left (foe_parts.gd)
 	if sz in ENGINE_SIZES and not g.combat.cls(str(t.cls)).get("static", false):
 		var e: Vector2 = t.p + Vector2(-half(t).x * 0.8, 0).rotated(a)
 		var k: float = g.combat.esub(t, "engines")

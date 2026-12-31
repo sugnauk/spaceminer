@@ -219,7 +219,7 @@ static func put_parts(v, hull: String, pos: Vector2, ang: float, sc: float, tint
 			continue
 		if str(p.get("move", "")) == "wing" and st.get("whole", false):       # still on the hull it was cut from
 			continue
-		if not v.has_sprite(name):
+		if not v.has_sprite(name) or missing(st, "works", int(q[1])):
 			continue
 		var pv: Array = p.get("pivot", [])
 		if pv.is_empty():                   # about its own middle
@@ -305,7 +305,11 @@ static func ride(v, hull: String, key: String, st) -> Array:
 	if s == null:
 		return out
 	var wings := works(v, hull).filter(func(p): return p.has("hold"))
+	var n := -1
 	for a in s.anchors.get(key, []):
+		n += 1
+		if missing(st, key, n):
+			continue
 		var spot := Vector2(a[0], a[1])
 		for p in wings:
 			var h: Array = p.hold
@@ -317,6 +321,10 @@ static func ride(v, hull: String, key: String, st) -> Array:
 				break
 		out.append(spot)
 	return out
+
+## Shot off (flight/foe_parts.gd gone())?
+static func missing(st, what: String, i: int) -> bool:
+	return st != null and st.get("gone") != null and i in st.gone.get(what, [])
 
 ## The same marks out in the world, on a hull drawn at sc.
 static func spots(v, hull: String, key: String, st, pos: Vector2, ang: float, sc: float) -> Array:

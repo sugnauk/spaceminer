@@ -401,6 +401,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - ship_guns → `sguns`
 - tactics
 - gun_heat → `gheat` (guns overheat and vent, yours and theirs)
+- foe_parts → `fparts` (guns, engines and shield emitters shot off frigates and bigger)
 - cover → `cover` (asteroids and wrecks stop shots, hide you, and enemies steer round them)
 - foe_pilots → `fpilots` (how enemies fly: on your tail, shaking you off, circling you)
 - abilities
