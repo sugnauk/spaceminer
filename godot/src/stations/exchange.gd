@@ -211,6 +211,9 @@ var kit := ""
 var lent := false               # building the one shop on a Swarm station that is let to outsiders (hive_look.gd)
 var lamp_col := LAMP_COL
 var lamp_k := 1.0
+var lamp_r := 180.0             # how far a lamp reaches, how wide its pool is and how close two share the work (walk_deck.gd has them wide and even)
+var pool_r := 92.0
+var crowd_r := CROWD
 var pool_col := Color(1.0, 0.62, 0.3, 0.24)
 var fence := false           # the Back Room is a black market (lawless space, not Gallows Rock)
 var den := false             # v0.93 Gallows Rock, the outlaw port (DEN_ZONES only)
@@ -466,8 +469,8 @@ func lamp_share(p: Vector2) -> float:
 			var near := 0.0
 			for l in lamps[floor_of(p)]:
 				var d := p.distance_to(l)
-				if d > 1.0 and d < CROWD:
-					near += 1.0 - d / CROWD
+				if d > 1.0 and d < crowd_r:
+					near += 1.0 - d / crowd_r
 			shares[p] = 1.0 / (1.0 + 0.75 * near)
 	return shares[p]
 
@@ -478,7 +481,7 @@ func air_lights(air):
 		return
 	for l in near_lamps(player.p):
 		if visible_at(l, 90.0, floor_z(l)):
-			air.light(air.LAMPLIGHT, l, Vector2(100, 74), lamp_col, 0.12 * air.shop_k(l), 0.8 * air.shop_k(l), floor_z(l))      # it lifts more than it colours: the halls are bright by themselves
+			air.light(air.LAMPLIGHT, l, Vector2(100, 74) * lamp_r / 180.0, lamp_col, 0.12 * air.shop_k(l), 0.8 * air.shop_k(l), floor_z(l))      # it lifts more than it colours: the halls are bright by themselves
 
 ## The shops on this floor (art/air.gd burns their lamps lower).
 func air_shops() -> Array:
@@ -1974,7 +1977,7 @@ func draw_statics_chunk(v, f: int, r: Rect2, pool := false):
 	var ls: Array = lamps[f].duplicate()
 	ls.sort_custom(func(a, b): return absf(a.x - c.x) + absf(a.y - c.y) * 0.5 < absf(b.x - c.x) + absf(b.y - c.y) * 0.5)
 	for i in range(mini(12, ls.size())):
-		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, lamp_col, lamp_k * lamp_share(ls[i]))
+		v.add_light(ls[i], floor_z(ls[i]) + 40.0, lamp_r, lamp_col, lamp_k * lamp_share(ls[i]))
 
 ## Warm pools of light on the floor under the lamps (additive), so the
 ## halls read amber on every renderer.
@@ -1986,7 +1989,7 @@ func _draw_pools():
 			continue
 		var z := floor_z(l)
 		var c: Vector2 = l - Vector2(0, z * vox.view_tan)
-		var r := 92.0
+		var r := pool_r
 		pools.draw_texture_rect(pool_tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(pool_col, pool_col.a * lamp_share(l)))
 	for gl in glows[fl]:
 		var gp: Vector2 = gl[0]
@@ -2139,7 +2142,7 @@ func draw_room(v):
 	var ls: Array = near_lamps(player.p)
 	ls.sort_custom(func(a, b): return a.distance_squared_to(player.p) < b.distance_squared_to(player.p))
 	for i in range(mini(7, ls.size())):
-		v.add_light(ls[i], floor_z(ls[i]) + 40.0, 180.0, lamp_col, lamp_k * lamp_share(ls[i]) * (1.15 if white else 1.0))
+		v.add_light(ls[i], floor_z(ls[i]) + 40.0, lamp_r, lamp_col, lamp_k * lamp_share(ls[i]) * (1.15 if white else 1.0))
 	var pulse := 0.8 + 0.4 * sin(t0 * 3.0)
 	var nl := 0
 	for l in lifts:

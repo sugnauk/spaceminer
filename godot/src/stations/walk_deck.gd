@@ -12,6 +12,22 @@ const PAVING := {"courts": "vx_rf_pave", "hold": "vx_sd_floor_works", "burrows":
 const ALONG := {"courts": ["bench", "planter", "tree", "stall", "bench", "vend"], "hold": ["bench", "barrels", "tree", "stall", "cargo", "planter"], "burrows": ["planter", "bench", "planter", "tree"]}
 const LAMPS := 7.0              # tiles from one street lamp to the next
 
+## Wide soft light that runs together: out in the streets the lamps stand far
+## apart, and each in a small bright pool left the paving dark between them.
+func pick_region(o: Dictionary, args: Array):
+	super(o, args)
+	rs = rs.duplicate()
+	rs.amb = "#" + Color(str(rs.amb)).lightened(0.16).to_html(false)
+	lamp_r = 290.0
+	pool_r = 210.0
+	crowd_r = 230.0
+	lamp_k *= 0.85
+	pool_col.a *= 0.75
+
+func glow(p: Vector2, r: float, c: Color):
+	var wide := r >= 90.0
+	super(p, r * 1.9 if wide else r, Color(c, c.a * 0.5) if wide else c)
+
 func make_plan() -> Dictionary:
 	var out := super()
 	lift_hint = "at %s: your ship" % str(areas[0].long)
