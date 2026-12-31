@@ -67,15 +67,20 @@ func fronts() -> Array:
 ## Where the houses stand in yards you can't walk into (Concord Prime): the
 ## fronts no other house hides, close enough to a deck to be read from it.
 func across(out: Array) -> Array:
+	for least in [3, 2]:                          # low houses only where the high ones are few
+		if least == 3 or out.size() < MOST:
+			_across(out, least)
+	return out
+
+func _across(out: Array, least: int):
 	for w in room.get("house_fronts") if room.get("house_fronts") != null else []:
-		if int(w.up) < 3 or out.has(w):
+		if int(w.up) < least or out.has(w):
 			continue
 		var p: Vector2 = w.p
 		var hid: bool = room.house_fronts.any(func(o): return o.p.y > p.y + 1.0 and absf(o.p.x - p.x) < (float(o.wide) + float(w.wide)) * 0.5 \
 			and o.p.y - float(o.deep) - int(o.up) * STOREY * room.vox.view_tan < p.y)
 		if not hid and [Vector2(0, 4), Vector2(0, 7), Vector2(-7, 2), Vector2(7, 2), Vector2(-5, 6), Vector2(5, 6)].any(func(d): return deck(p + d * float(room.T))):
 			out.append(w)
-	return out
 
 func _hang_near(to: Vector2, walls: Array, apart: float):
 	var best = null

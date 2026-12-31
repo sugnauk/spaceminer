@@ -111,6 +111,12 @@ GROWTH = {
                "yards": {"canteen": 9, "smithy": 9, "orecart": 9, "assay": 8, "outfitter": 8, "beds": 9, "cacti": 9, "spring": 9},
                "infill": [(3, 5, 7), (3, 4, 7), (-2, 5, 6), (2, 6, 6), (2, 4, 6), (2, 4, 5), (2, 3, 5), (1, 4, 4), (1, 3, 4)],
                "corners": {"roast": (5, 3), "heap": (6, 3), "grove": (6, 3)}},
+    # the Vharr's working stations (Keth, Silith, Vharr Gate)
+    "broods": {"pitch": 9, "yard": 7, "every": 1, "chance": 0.8, "neon": (), "green": 0.95, "clear": 3,
+               "homes": [(1, 4, 3, 5, 2), (2, 5, 3, 6, 3), (2, 6, 4, 6, 2), (3, 7, 3, 5, 2), (-2, 6, 5, 5, 12), (-1, 9, 5, 5, 4)],
+               "yards": {"brood": 9, "swap": 9, "sap": 8, "husks": 8, "taps": 9, "shards": 9, "inspect": 9, "caps": 9, "fronds": 8, "seep": 9},
+               "infill": [(3, 4, 7), (-2, 5, 6), (2, 5, 6), (2, 4, 6), (2, 3, 5), (1, 4, 4), (1, 3, 4)],
+               "corners": {"feeder": (5, 3), "eggs": (6, 3), "sprout": (6, 3)}},
     # the clans' working stations (Anvil, Cinder, Foundry)
     "forge": {"pitch": 9, "yard": 7, "every": 1, "chance": 0.8, "neon": (), "green": 0.95, "clear": 3,
               "homes": [(1, 4, 3, 6, 2), (2, 5, 3, 6, 3), (2, 6, 4, 7, 3), (3, 7, 3, 7, 4), (-2, 6, 5, 5, 11), (-1, 9, 5, 5, 3)],
@@ -118,7 +124,7 @@ GROWTH = {
               "infill": [(3, 5, 7), (3, 4, 7), (-2, 5, 6), (2, 6, 6), (2, 4, 6), (2, 4, 5), (2, 3, 5), (1, 4, 4), (1, 3, 4)],
               "corners": {"trader": (6, 4), "roast": (5, 3), "coal": (6, 3), "grove": (6, 3)}},
 }
-BETWEEN = {"courts": "court", "hold": "barracks", "burrows": "burrow", "terraces": "mews", "snug": "cabins", "claims": "claims", "forge": "lanes"}      # what the ground far from any stop is
+BETWEEN = {"courts": "court", "hold": "barracks", "burrows": "burrow", "terraces": "mews", "snug": "cabins", "claims": "claims", "forge": "lanes", "broods": "warren"}      # what the ground far from any stop is
 # Which places each part of a station has, and how much of what is built there they may take, gardens and trade
 # (the rest is homes; the corners get what the rows leave of it): Angus's 60 % homes, 20 % market, 20 % garden
 GARDENS = ("pool", "orchard", "vines", "grove", "beds", "pines", "spring", "caps", "fronds", "seep", "sprout",
@@ -148,7 +154,14 @@ QUARTERS = {"wharf": (("scales", "bales", "crates", "stack", "stall") + GARDENS,
             "feasting": (("feast", "hearth", "colours", "roast") + GARDENS, 0.18, 0.21),
             "keels": (("frames", "shells", "smithy", "coal") + GARDENS, 0.17, 0.20),
             "rivets": (("feast", "frames", "trader", "roast") + GARDENS, 0.17, 0.21),
-            "lanes": (("hearth", "boiler", "feast", "trader", "roast") + GARDENS, 0.21, 0.18)}
+            "lanes": (("hearth", "boiler", "feast", "trader", "roast") + GARDENS, 0.21, 0.18),
+            "tapping": (("taps", "husks", "sap", "feeder") + GARDENS, 0.18, 0.20),
+            "broodward": (("brood", "sap", "eggs", "feeder") + GARDENS, 0.18, 0.20),
+            "glasswalk": (("shards", "swap", "feeder") + GARDENS, 0.18, 0.20),
+            "horns": (("swap", "shards", "husks", "feeder") + GARDENS, 0.18, 0.20),
+            "customs": (("inspect", "swap", "feeder") + GARDENS, 0.18, 0.20),
+            "sapclaw": (("sap", "swap", "eggs", "feeder") + GARDENS, 0.18, 0.20),
+            "warren": (("brood", "husks", "sap", "eggs") + GARDENS, 0.22, 0.18)}
 APART = (13, 13)              # tiles from one garden to the next, or one market
 ROWS = 1.1                    # of that share, what the rows along the streets may take: a little over, as not every place fits
 
