@@ -250,6 +250,7 @@ func setup(game, o := {}):
 	vox.material.set_shader_parameter("sun_power", float(rs.sun))
 	vox.material.set_shader_parameter("bands", 14.0)
 	vox.material.set_shader_parameter("grain", float(rs.grain))
+	vox.material.set_shader_parameter("soft", 1.0)       # pale decks and leaves keep their colour under the lamps
 	vox.material.set_shader_parameter("amb_col", Color(str(rs.amb)))
 	for i in range(Items.SECTORS.size()):
 		vox.set_tint(ZONE_SLOT + i, Items.SECTORS[i].livery)
@@ -454,10 +455,20 @@ func near_lamps(_p: Vector2) -> Array:
 ## How bright the lamp at p burns. A shop has several close together: at full
 ## strength they wash the colour out of what is for sale.
 const SHOP_LAMP := 0.55
+const CROWD := 110.0             # lamps closer than this light the same floor
 var shares := {}                 # lamp -> its share, worked out once
 func lamp_share(p: Vector2) -> float:
 	if not shares.has(p):
-		shares[p] = SHOP_LAMP if range(Items.ZONES.size()).any(func(z): return zone_open(z) and shop_rect(z).has_point(p)) else 1.0
+		if range(Items.ZONES.size()).any(func(z): return zone_open(z) and shop_rect(z).has_point(p)):
+			shares[p] = SHOP_LAMP
+		else:
+			# out on the deck, lamps whose pools overlap share the work
+			var near := 0.0
+			for l in lamps[floor_of(p)]:
+				var d := p.distance_to(l)
+				if d > 1.0 and d < CROWD:
+					near += 1.0 - d / CROWD
+			shares[p] = 1.0 / (1.0 + 0.75 * near)
 	return shares[p]
 
 ## The hall's own lamps up under the roof: each lifts the evening from the

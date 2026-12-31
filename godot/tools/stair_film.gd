@@ -52,7 +52,7 @@ func enter():
 		o["wi"] = int(m.wi)
 		g.exchange._swap(g.exchange.MOTHER, o)
 	elif place == "sales":
-		g.exchange._swap("res://src/stations/sales_hall.tscn", {"wi": int(g.S.current), "label": "SALES"})
+		g.exchange._swap("res://src/stations/ship_hall.tscn", {"wi": int(g.S.current), "label": "SALES"})
 	else:
 		var wi: int = g.db.capital_planet(g.db.system_by_key("free_port" if place == "den" else place))
 		g.S.current = wi

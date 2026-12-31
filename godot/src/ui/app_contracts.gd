@@ -494,7 +494,13 @@ func toggle_pin(key: String):
 	else:
 		p.append(key)
 		while p.size() > MAX_PINS:
-			p.pop_front()
+			_tell_unpinned(str(p.pop_front()))
+
+## A full tracker drops its oldest pin: say which one.
+func _tell_unpinned(key: String):
+	for e in entries():
+		if str(e.key) == key:
+			g.notify("Unpinned %s: the tracker holds %d" % [str(e.title), MAX_PINS], Color("#ffd27a"))
 
 ## Pinned jobs for the HUD's objective tracker: [colour, title, reward].
 ## The HUD asks 10 times a second, so the answer is kept for a second.

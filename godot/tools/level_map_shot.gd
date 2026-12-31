@@ -66,7 +66,7 @@ func _go(stop: String):
 			for k in ["hydro", "trophy", "hire", "obs"]:
 				g.home.buy(k)
 		var o := {"wi": wi, "bay": 1, "home": q[0] == "base", "label": q[0].to_upper(), "sub": ""}
-		g.exchange._swap({"base": g.exchange.BASE, "hangar": g.exchange.HANGAR, "hall": "res://src/stations/sales_hall.tscn"}[q[0]], o)
+		g.exchange._swap({"base": g.exchange.BASE, "hangar": g.exchange.HANGAR, "hall": "res://src/stations/ship_hall.tscn"}[q[0]], o)
 	elif q[0] == "wreck":
 		var gm: Dictionary = g.ground.make_offer(false)
 		gm.wi = int(g.S.current)

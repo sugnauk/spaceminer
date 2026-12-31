@@ -502,7 +502,12 @@ func _flush():
 	var seen := {}
 	_paper = get_canvas_item()
 	_papers_on = 0
+	_edges_on = 0
 	for q in queue:
+		if q.size() == 4:                  # an outline: edge()
+			_draw_edge(q)
+			last = null
+			continue
 		seen[q[1]] = true
 		var t: Texture2D = q[1]
 		if t != last:
@@ -569,6 +574,55 @@ func _flush():
 	unique = seen.size()
 	showing = seen
 	queue.clear()
+
+## A line of one colour round everything put since the queue was `from` long (its
+## size before), as one shape: who you fight and you, clear of a busy floor
+## (onfoot/duel.gd). `wide` in world units. Drawn as flat copies, a little aside.
+func edge(from: int, col: Color, wide := 1.0):
+	var of: Array = queue.slice(from).filter(func(q): return q.size() > 9 and not q[2] is Rect2 and _solid(q[5]))
+	if of.is_empty():
+		return
+	var low := INF
+	for q in of:
+		low = minf(low, float(q[0]))
+	queue.append([low - 0.01, of, col, wide])
+
+## Not light, glass or a shadow.
+static func _solid(tint: Color) -> bool:
+	return int(round(tint.r * 255.0)) < 192 and absf(tint.g - GLASS) > 0.001 and absf(tint.g - SHADE_G) > 0.001 and tint.a > 0.999
+
+const EDGE_AT := [Vector2(-0.8, -0.8), Vector2(0.8, -0.8), Vector2(-0.8, 0.8), Vector2(0.8, 0.8)]
+var _edges: Array[ShaderMaterial] = []
+var _edges_on := 0
+
+func _draw_edge(e: Array):
+	if _edges_on == _edges.size():
+		var made: ShaderMaterial = material.duplicate()
+		made.set_shader_parameter("xray_k", 0.0)
+		_edges.append(made)
+	var m := _edges[_edges_on]
+	_edges_on += 1
+	m.set_shader_parameter("view_tan", view_tan)
+	m.set_shader_parameter("edge_col", e[2])
+	_sheet(m)
+	var tall := sqrt(1.0 + view_tan * view_tan)          # the picture is squashed, the line isn't
+	for way in EDGE_AT:
+		for q in e[1]:
+			var t: Texture2D = q[1]
+			var ts := Vector2(float(q[7]), Packed.height(t)) if float(q[7]) > 0.0 else t.get_size()
+			var u: float = VOXEL * float(q[4])
+			RenderingServer.canvas_item_add_set_transform(_paper, Transform2D(q[3], (q[2] as Vector2) + way * Vector2(1.0, tall) * float(e[3])))
+			var tint: Color = q[5]
+			if q.size() > 10:
+				var bx: Rect2 = q[10]
+				var part := region(bx.size, float(q[6]) * view_tan, q[3])
+				part.position += bx.position
+				t.draw_rect_region(_paper, Rect2((part.position - ts / 2.0) * u, part.size * u), part, Color(tint.r, tint.g, (int(q[9]) + 1) / 255.0, 1.0))
+			else:
+				var zmax: float = minf(q[6], 255.0)
+				var src := region(ts, zmax * view_tan, q[3])
+				t.draw_rect_region(_paper, Rect2((src.position - ts / 2.0) * u, src.size * u), src, Color(tint.r, tint.g, zmax / 255.0, 1.0))
+	_sheet(material)
 
 ## A shader of its own in the middle of the picture: what is drawn from here on goes
 ## on a further sheet over the last, under every child of this node.

@@ -224,7 +224,8 @@ func _good_card(k: String, si: int, at: bool, w: float) -> PanelContainer:
 		acts.append(ui.btn("Fill", func(): m.buy(k, m.room()), no, why, 8))
 	if sp > 0.0 and have > 0:
 		var full := room <= 0
-		acts.append(ui.btn("Sell all", func(): m.sell(k, have), not at or full, "The station's store is full" if full else "", 8))
+		var held: bool = g.loadout.kept("goods:" + k)
+		acts.append(ui.btn("Sell all", func(): m.sell(k, have), not at or full or held, "You're keeping this: unmark it on the Cargo screen's Sell tab" if held else ("The station's store is full" if full else ""), 8))
 	var lines: Array = []
 	# plan step 5: why a good is short here, from the live sim
 	var cz: String = mk.cause(si, k)

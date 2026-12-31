@@ -177,6 +177,66 @@ body {
 	font: inherit;
 	font-weight: 600;
 }
+
+/* sheets over the game: page.sheet() below */
+.bb-veil {
+	position: fixed;
+	inset: 0;
+	display: flex;
+	background: rgba(0, 4, 10, 0.72);
+	overflow: auto;
+	touch-action: auto;
+	z-index: 2;
+}
+
+.bb-sheet {
+	box-sizing: border-box;
+	width: min(27rem, 100vw - 2rem);
+	margin: auto;
+	padding: 1.1rem 1.3rem 1.3rem;
+	border: 1px solid rgba(190, 225, 255, 0.45);
+	border-radius: 0.6rem;
+	background: linear-gradient(180deg, rgba(46, 66, 90, 0.96), rgba(14, 22, 34, 0.96));
+	box-shadow: 0 0 2rem rgba(0, 0, 0, 0.6);
+	color: #e6f2fb;
+	font: 600 1rem/1.35 bbGame, Rajdhani, 'Segoe UI', Arial, sans-serif;
+}
+
+.bb-sheet h1 {
+	margin: 0 0 0.5rem;
+	font-size: 1.35rem;
+	letter-spacing: 0.05em;
+	text-transform: uppercase;
+}
+
+.bb-sheet p {
+	margin: 0 0 0.6rem;
+}
+
+.bb-sheet small {
+	display: block;
+	margin-top: 0.25rem;
+	color: #9fb6c8;
+	font-size: 0.88rem;
+}
+
+.bb-sheet button {
+	display: block;
+	width: 100%;
+	margin-top: 0.7rem;
+	padding: 0.6rem 1rem;
+	border: 1px solid rgba(190, 225, 255, 0.6);
+	border-radius: 0.35rem;
+	background: #d9ecf8;
+	color: #0c1622;
+	font: inherit;
+	cursor: pointer;
+}
+
+.bb-sheet button.plain {
+	background: rgba(190, 225, 255, 0.1);
+	color: #e6f2fb;
+}
 		</style>
 		$GODOT_HEAD_INCLUDE
 	</head>
@@ -222,6 +282,269 @@ body {
 	['--bar-x', '--bar-y', '--bar-w'].forEach((v, i) => status.style.setProperty(v, s.bar[i]));
 	bar.style.setProperty('--dark', s.dark);
 	bar.style.setProperty('--lit', s.col);
+}());
+		</script>
+		<script>
+// Your save in this browser (the game's side is src/core/page_saver.gd). The
+// engine keeps user:// in memory and copies ALL of it into the browser's
+// database whenever any file in it changed, settings too, without asking
+// whether that database is newer. So one tab at a time may write: the one that
+// started last. Every write is watched, so the game knows what really arrived.
+(function () {
+	const DB = '/userfs', STORE = 'FILE_DATA', OWNER = 'bb_tab';
+	const me = Date.now().toString(36) + Math.random().toString(36).slice(2);
+	const chan = window.BroadcastChannel ? new BroadcastChannel('bb_saves') : null;
+	let db = null;             // opened ahead of time: a page being closed has no time to wait for it
+	let holds = false;         // this tab has claimed the saves
+	let until = Infinity;      // handing over: no writes after this
+	let asked = false;         // the browser was asked to keep our data for good
+	const kept = {};           // file: when it last reached the database
+	const page = window.bbPage = {
+		hidden: false,
+		cb: null,              // the game: save now
+		leave: null,           // the game: another tab has taken over
+		got: null,             // the game: a file was picked to load (its bytes)
+		saved: false,          // a game was being played when cb() last ran
+		last: Promise.resolve(false),   // the last put(): did it arrive?
+		elsewhere: false,      // another tab has the saves
+		sealed: false,         // the saves could not be read, so nothing may replace them
+	};
+
+	function owner() {
+		try { return localStorage.getItem(OWNER); } catch (e) { return null; }
+	}
+	function mine() {
+		const o = owner();
+		return holds && !page.sealed && !page.elsewhere && Date.now() < until && (!o || o === me);
+	}
+
+	// ---- every write to the database passes here
+	const open = IDBDatabase.prototype.transaction;
+	IDBDatabase.prototype.transaction = function (stores, mode, options) {
+		if (this.name !== DB || mode !== 'readwrite') return open.call(this, stores, mode, options);
+		// writing to a transaction that only reads is an error the engine puts up with
+		if (!mine()) {
+			if (holds && !page.sealed) away();
+			return open.call(this, stores, 'readonly');
+		}
+		const tx = open.call(this, stores, mode, options);
+		const files = [];
+		const getStore = tx.objectStore;
+		tx.objectStore = function (name) {
+			const st = getStore.call(tx, name);
+			if (!st.bbWatched) {
+				st.bbWatched = true;
+				st.put = function (value, key) {
+					const req = IDBObjectStore.prototype.put.call(st, value, key);
+					req.addEventListener('success', () => files.push(key));
+					return req;
+				};
+			}
+			return st;
+		};
+		const began = Date.now();
+		tx.addEventListener('complete', () => {
+			for (const f of files) kept[f] = began;
+			if (files.length && !asked && navigator.storage && navigator.storage.persist) {
+				asked = true;      // Safari may clear a site you haven't opened for a week
+				navigator.storage.persist().catch(() => {});
+			}
+		});
+		return tx;
+	};
+
+	// Has this file reached the database in a write begun at or after `since` (ms)?
+	page.isKept = (key, since) => (kept[key] || 0) >= since;
+
+	function connect() {
+		return new Promise((ok, no) => {
+			const req = indexedDB.open(DB);
+			req.onupgradeneeded = () => {      // the site's data was cleared under us: lay it out as the engine does
+				if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE).createIndex('timestamp', 'timestamp', { unique: false });
+			};
+			req.onsuccess = () => {
+				db = req.result;
+				db.onversionchange = db.onclose = () => { try { db && db.close(); } catch (e) { /* gone already */ } db = null; };
+				ok(db);
+			};
+			req.onerror = () => no(req.error);
+		});
+	}
+
+	// Put one file into the database ourselves: when the page is being hidden,
+	// or when the engine's copy didn't arrive. The records are laid out as the
+	// engine's file system keeps them (33206 is a file, 16895 a folder). The
+	// folders go in too: a file whose folder is missing there would stop the
+	// whole of user:// from loading.
+	page.put = (key, b64) => {
+		page.last = new Promise((settle) => {
+			if (!mine()) return settle(false);
+			const s = atob(b64), a = new Uint8Array(s.length);
+			for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+			let tries = 0;
+			const again = () => {
+				db = null;             // a phone can leave a dead connection behind
+				if (++tries > 1) return settle(false);
+				connect().then(write, () => settle(false));
+			};
+			const write = () => {
+				let over = false;
+				const once = (f) => () => { if (!over) { over = true; f(); } };
+				setTimeout(once(again), 4000);
+				try {
+					const tx = db.transaction(STORE, 'readwrite');
+					const st = tx.objectStore(STORE), now = new Date();
+					for (let j = key.indexOf('/', 1); (j = key.indexOf('/', j + 1)) > 0;) st.put({ timestamp: now, mode: 16895 }, key.slice(0, j));
+					st.put({ timestamp: now, mode: 33206, contents: a }, key);
+					tx.addEventListener('complete', once(() => settle(true)));
+					tx.addEventListener('abort', once(again));
+					if (tx.commit) tx.commit();
+				} catch (e) { once(again)(); }
+			};
+			if (db) write(); else { tries = 1; connect().then(write, () => settle(false)); }
+		});
+	};
+
+	// ---- one tab at a time
+	// Called before the engine reads the saves. A tab that is playing is asked
+	// to save first, and gets four seconds for it. One that sleeps doesn't
+	// answer: it finds out when it wakes, and may not write any more.
+	page.claim = () => new Promise((resolve) => {
+		let timer = 0;
+		const take = () => {
+			if (holds) return;
+			clearTimeout(timer);
+			holds = true;
+			try { localStorage.setItem(OWNER, me); } catch (e) { /* storage blocked */ }
+			if (chan) chan.postMessage({ taken: me });
+			connect().catch(() => {});
+			resolve();
+		};
+		if (!chan) return take();
+		page.answer = (m) => {
+			clearTimeout(timer);
+			if (m.done) take(); else timer = setTimeout(take, 4000);
+		};
+		timer = setTimeout(take, 500);
+		chan.postMessage({ ask: me, at: Date.now() });
+	});
+	if (chan) chan.onmessage = (ev) => {
+		const m = ev.data;
+		if (m.to === me && page.answer) page.answer(m);
+		if (!holds || page.elsewhere) return;
+		if (m.taken) away();
+		if (!m.ask) return;
+		if (Date.now() - m.at > 400 || !mine()) return away();
+		until = m.at + 3500;
+		chan.postMessage({ to: m.ask });
+		try { if (page.cb) page.cb(); } catch (e) { console.error(e); }
+		page.last.then(() => {
+			away();
+			chan.postMessage({ to: m.ask, done: true });
+		});
+	};
+
+	function away() {
+		if (page.elsewhere) return;
+		page.elsewhere = true;
+		try { if (page.leave) page.leave(); } catch (e) { console.error(e); }
+		const box = page.sheet('Open in another tab', ['You opened the game in another tab, so this one has stopped. Your game carries on there.']);
+		box.button('Play here instead', () => window.location.reload());
+	}
+	page.seal = () => {
+		page.sealed = true;
+		const box = page.sheet('Your saves could not be read', ['The browser did not let the game open your saves. They have not been changed. Reloading usually helps.', 'If you play on, nothing you do now is saved.']);
+		box.button('Reload', () => window.location.reload());
+		box.button('Play without saving', () => box.close(), true);
+	};
+
+	const gone = () => {
+		if (page.hidden) return;
+		page.hidden = true;
+		if (page.cb && !page.elsewhere) page.cb();
+	};
+	const back = () => {
+		page.hidden = false;
+		const o = owner();
+		if (holds && o && o !== me) away();
+	};
+	document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') gone(); else back(); });
+	window.addEventListener('pagehide', gone);
+	window.addEventListener('pageshow', back);
+
+	// ---- sheets over the game. Real page buttons: a browser opens its file
+	// picker and share sheet only straight from a tap, which the game's own
+	// buttons, a frame later, are not.
+	page.sheet = (title, lines) => {
+		const veil = document.createElement('div');
+		veil.className = 'bb-veil';
+		const box = document.createElement('div');
+		box.className = 'bb-sheet';
+		veil.appendChild(box);
+		const add = (tag, text, cls) => {
+			const e = document.createElement(tag);
+			e.textContent = text;
+			if (cls) e.className = cls;
+			box.appendChild(e);
+			return e;
+		};
+		add('h1', title);
+		for (const l of lines) add('p', l);
+		// keys and touches meant for the sheet stay out of the game
+		for (const k of ['keydown', 'keyup', 'touchstart', 'touchmove', 'touchend', 'mousedown', 'mouseup', 'wheel']) veil.addEventListener(k, (ev) => ev.stopPropagation());
+		document.body.appendChild(veil);
+		return {
+			add: add,
+			button: (text, cb, plain) => {
+				const b = add('button', text, plain ? 'plain' : '');
+				b.addEventListener('click', cb);
+				return b;
+			},
+			close: () => {
+				veil.remove();
+				document.getElementById('canvas').focus();
+			},
+		};
+	};
+
+	// Settings > Game > Copy of your save. `b64` is the save ("" if there is
+	// none yet), `was` the game you had before this one ("" if none).
+	page.copies = (name, about, b64, was) => {
+		const box = page.sheet('Copy of your save', [
+			'Your game is stored only in this browser. Keep a copy as a file, and you can load it again here or on another device.']);
+		if (b64) {
+			const s = atob(b64), a = new Uint8Array(s.length);
+			for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
+			const file = new File([a], name, { type: 'application/octet-stream' });
+			const download = () => {
+				const link = document.createElement('a');
+				link.href = URL.createObjectURL(file);
+				link.download = name;
+				link.click();
+				setTimeout(() => URL.revokeObjectURL(link.href), 60e3);
+			};
+			box.button('Save a copy', () => {
+				// a phone's share sheet has "Save to Files" and sends it to your computer
+				const share = window.matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] });
+				if (!share) return download();
+				navigator.share({ files: [file] }).catch((e) => { if (e.name !== 'AbortError') download(); });
+			});
+			box.add('small', about);
+		}
+		const pick = document.createElement('input');
+		pick.type = 'file';
+		pick.addEventListener('change', () => {
+			if (!pick.files.length) return;
+			pick.files[0].arrayBuffer().then((buf) => { box.close(); page.got(buf); }, () => { box.close(); page.got(new ArrayBuffer(0)); });
+		});
+		box.button('Load a copy', () => pick.click());
+		box.add('small', 'You see what is in it before anything changes.');
+		if (was) {
+			box.button('Go back to the game before this one', () => { box.close(); page.got(null); });
+			box.add('small', was);
+		}
+		box.button('Close', box.close, true);
+	};
 }());
 		</script>
 		<script src="$GODOT_URL"></script>
@@ -330,9 +653,10 @@ const engine = new Engine(Object.assign({}, GODOT_CONFIG, {
 		// itself, lighter. Not for ever: the third time in five minutes it asks.
 		let again = [];
 		try { again = JSON.parse(sessionStorage.getItem('bb_restarts') || '[]').filter((t) => Date.now() - t < 300e3); } catch (e) { /* storage blocked */ }
-		let playing = false;
-		try { playing = !!(window.bbPage && window.bbPage.cb && window.bbPage.cb()); } catch (e) { console.error(e); }
-		playing = playing || !!(window.bbPage && window.bbPage.saved);
+		// only the tab that has the saves: another one's sheet says what to do
+		if (window.bbPage.elsewhere) return;
+		try { if (window.bbPage.cb) window.bbPage.cb(); } catch (e) { console.error(e); }
+		const playing = window.bbPage.saved;
 		const restart = again.length < 2;
 		try {
 			sessionStorage.setItem('bb_restarts', JSON.stringify(again.concat(Date.now())));
@@ -342,8 +666,11 @@ const engine = new Engine(Object.assign({}, GODOT_CONFIG, {
 		let stored = false;
 		try { stored = !!sessionStorage.getItem('bb_restarts'); } catch (e) { /* storage blocked */ }
 		if (restart && stored) {
-			setStatusNotice('Your device needed its graphics memory back.\nRestarting with lighter graphics.' + (playing ? '\nYour game is saved.' : ''));
-			setTimeout(() => window.location.reload(), 2000);     // time for the save, and for the browser to free the memory
+			const told = 'Your device needed its graphics memory back.\nRestarting with lighter graphics.';
+			setStatusNotice(told);
+			// time for the browser to free the memory, and for the save to arrive
+			const kept = playing ? window.bbPage.last.then((ok) => { if (ok) statusNotice.appendChild(document.createTextNode('Your game is saved.')); }) : null;
+			Promise.all([new Promise((go) => setTimeout(go, 2000)), kept]).then(() => window.location.reload());
 		} else {
 			setStatusNotice(early
 				? 'Your device ran out of graphics memory while the game was starting.\nClosing other tabs and apps helps.'
@@ -593,7 +920,8 @@ const engine = new Engine(Object.assign({}, GODOT_CONFIG, {
 
 		Promise.all([
 			withRetry(downloadPack, 4),
-			engine.init(GODOT_CONFIG['executable']),
+			// the engine reads the saves in init()
+			window.bbPage.claim().then(() => engine.init(GODOT_CONFIG['executable'])),
 		]).then((parts) => {
 			handOver(parts[0]);
 			parts.length = 0;

@@ -5,13 +5,11 @@ extends RefCounted
 ## (tube_plans.gd "spots"); it is all built through the room's own add_prop,
 ## decor, dress and add_spot. Everything is a model from the voxel kits.
 
-const ShipLayout := preload("res://src/stations/ship_layout.gd")
+const Show := preload("res://src/stations/show_ships.gd")
 const Clutter := preload("res://src/art/clutter.gd")
 const CargoPanel := preload("res://src/stations/cargo_panel.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 
-## The small ships on the sales floor, at the size they really are.
-const SHOWN := ["vx_ship_kestrel", "vx_ship_prospector", "vx_ship_talon", "vx_ship_sparrow", "vx_ship_vesper", "vx_ship_skiff"]
 const LOADER := 34.0             # wu/s
 const ICE := Color(0.45, 0.9, 1.0)
 
@@ -19,12 +17,14 @@ var room
 var T := 24.0
 var gate := Vector2(-1e6, 0)
 var desk := Vector2(-1e6, 0)     # the ore market's counter
-var ships: Array = []            # [model, p, angle, scale, order]
+var show                         # the ships you can walk into (show_ships.gd)
+var ships: Array = []            # what floats or stands on a table: [model, p, angle, scale, order, lift]
 var loaders: Array = []          # {a, b, o}: robots carrying crates across the yard
 
 func _init(r):
 	room = r
 	T = r.T
+	show = Show.new(r)
 
 func build():
 	for s in room.plan.spots:
@@ -273,35 +273,57 @@ func _long_table(r: Rect2):
 
 # -------------------------------------------------------------- sales stop
 
-## Ships and the mining mech at their real size, to walk round: two rows of
-## three, or one row where there is no room for more.
+## Small ships at their real size, open to walk into (show_ships.gd), each in a
+## berth let into the floor. Between them, on the floor itself: somewhere to sit
+## and look, engines and wings on stands, the mining mech.
 func _showfloor(r: Rect2):
-	var c := r.get_center()
-	var one := r.size.y < 28.0
-	for i in range(int(r.size.x / 20.0) if one else SHOWN.size()):
-		var q := Vector2(r.position.x + r.size.x * (i + 0.5) / int(r.size.x / 20.0), c.y) if one else Vector2(c.x + (i % 3 - 1) * 20.0, c.y + (-8.6 if i < 3 else 8.6))
-		var p := _at(q.x, q.y)
-		var s = room.vox.sprite(SHOWN[i])
-		if s == null:
-			continue
-		var d: Vector2 = room.Voxel.dims(s) * 1.5
-		var k := minf(ShipLayout.hull_k("S"), minf(16.0 * T / d.x, 12.0 * T / d.y))
-		ships.append([SHOWN[i], p, 0.0 if i % 2 else PI, k, p.y + d.y * k * 0.3, 10.0])
-		for e in [[0.94, 0.3], [0.6, 0.72]]:
-			var h := Vector2(d.x * e[0], d.y * e[1]) * k
-			room.solids.append(Rect2(p - h * 0.5, h))
-		_pad(p, 8, 6, 11)
-		room.glow(p, 330.0, Color(ICE, 0.16))
-		for x in [-6.0, 0.0, 6.0]:
-			room.lamp(p + Vector2(x * T, 0))
-			_watch(q.x + x, q.y + 7.2 if i < 3 else q.y - 7.2, -PI * 0.5 if i < 3 else PI * 0.5)
-		_put("vx_int_kiosk_brand", q.x - 7.6, q.y + (6.2 if i < 3 else -5.2), Vector2(20, 12))
-	if one:
-		return
-	var m := _put("vx_sh_turntable", c.x, c.y)
-	room.solids.append(Rect2(m - Vector2(30, 24), Vector2(60, 48)))
-	ships.append(["vx_veh_mech", m, PI * 0.5, 1.0, m.y + 6.0, 12.0])
-	room.lamp(m + Vector2(0, 30))
+	var spot := [r.position.x, r.position.y, r.size.x, r.size.y]
+	show.build([""] + spot)
+	var berths: Array = Show.places([""] + spot, room.plan.get("shown", Show.SHOWN))
+	var two := r.size.y >= Show.DEEP * 2
+	for i in range(berths.size()):
+		var b: Rect2 = Rect2(berths[i][1])
+		var c := b.get_center()
+		room.glow(_at(c.x, c.y), 300.0, Color(ICE, 0.16))
+		for y in [b.position.y + 3.0, b.end.y - 3.0]:
+			for x in [b.position.x - 0.7, b.end.x + 0.7]:
+				if two and (x < r.position.x or x > r.end.x):
+					continue
+				_put("vx_sl_post", x, y, Vector2(10, 8))
+				room.lamp(_at(x, y))
+		_put("vx_int_kiosk_brand", b.end.x + 0.8 if b.end.x + 1.0 < r.end.x else b.position.x - 0.8, b.end.y - 1.2, Vector2(20, 12))
+		for y in [b.position.y + 5.5, b.position.y + 8.0]:
+			_watch(b.position.x - 1.0, y, 0.0)
+			_watch(b.end.x + 1.0, y, PI)
+		# what stands in the gap beside it
+		if two:
+			_between(i, c.x + (-Show.WIDE if i % 2 else Show.WIDE), c.y)
+		elif i < berths.size() - 1:
+			var gx := (c.x + Rect2(berths[i + 1][1]).get_center().x) * 0.5
+			if i % 2:
+				_between(1, gx, c.y - 3.5)
+				_between(2, gx, c.y + 2.5)
+			else:
+				_between(0, gx, c.y)
+
+func _between(i: int, gx: float, y0: float):
+	match i:
+		0, 3:
+			for y in [y0 - 4.0, y0 + 3.0]:
+				_bench(gx - 1.5, y)
+				_bench(gx + 1.5, y)
+				room._thing("planter", _at(gx, y - 1.4))
+			_lit("vx_city_glowtree", gx, y0 - 1.0, Vector2(26, 20), ICE, 120.0)
+		4:
+			var m := _put("vx_sh_turntable", gx, y0)
+			room.solids.append(Rect2(m - Vector2(30, 24), Vector2(60, 48)))
+			ships.append(["vx_veh_mech", m, PI * 0.5, 1.0, m.y + 6.0, 12.0])
+			room.lamp(m + Vector2(0, 30))
+		_:
+			_put(["", "vx_fs_engine", "vx_gh_wing", "", "", "vx_gh_probe"][i], gx, y0, Vector2(112, 56))
+			room.lamp(_at(gx, y0 + 1.6))
+			_watch(gx - 1.0, y0 + 2.6)
+			_watch(gx + 1.0, y0 + 2.6)
 
 ## The way into the hall of every ship there is (sales_hall.gd).
 func _gate(r: Rect2):
@@ -326,6 +348,7 @@ func _house(r: Rect2):
 # ----------------------------------------------------------------- moving
 
 func draw(v):
+	show.draw(v)
 	for s in ships:
 		if room.visible_at(s[1], 420.0):
 			var spin: bool = str(s[0]).begins_with("vx_ch_")

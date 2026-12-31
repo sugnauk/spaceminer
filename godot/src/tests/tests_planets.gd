@@ -890,6 +890,28 @@ func test_outpost_stores():
 
 func _guns_and_ships(sc):
 	ok(sc.store.ships.size() == 2, "two full-size ships in the yard (%d)" % sc.store.ships.size())
+	var was: Vector2 = sc.player.p
+	for d in sc.store.ships:
+		sc.player.p = d.foot + Vector2(0, 10)
+		sc.store.show.step(0.0)
+		sc.store.show.step(0.0)              # its doors know who is there
+		var at: Vector2 = sc.player.p
+		var stuck := false
+		while at.y > d.foot.y - 5.0 * 24.0 and not stuck:
+			stuck = sc.blocked(at - Vector2(0, 4), 7.0)
+			at.y -= 0.0 if stuck else 4.0
+		ok(not stuck and (d.deck as Rect2).has_point(at) and sc.ground_lift(at) >= d.z + d.ship.DECK_Z - 0.1, "you can walk up the ramp of the %s and in" % str(d.key))
+		sc.player.p = d.foot + Vector2(0, 900)
+		sc.store.show.step(0.0)
+		sc.store.show.step(0.0)
+		ok(sc.store.show.open_d == null, "and it closes behind you")
+	sc.player.p = was
+	var few: Array = []
+	for mk in g.sites.capitals.MAKERS:
+		var fit: Array = Flagship.range_of(g, mk, "S").filter(func(i): return Flagship.Show.length(str(g.db.hull(i).key)) <= Flagship.LONGEST)
+		if fit.size() < 2:
+			few.append(mk)
+	ok(few.is_empty(), "every maker has two ships that fit its yard %s" % [few])
 	var term: Dictionary = sc.kiosks.filter(func(k): return k.has("hull"))[1]
 	ok(int(term.hull) == int(sc.store.ships[1].hull) and str(term.label).contains("₢"), "the terminal by a ship names it and its price (%s)" % str(term.label))
 	sc.use_kiosk(term)

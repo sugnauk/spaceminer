@@ -166,6 +166,7 @@ func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color,
 	# (it reaches RAMP_IN tiles into the deck: some sterns end short of its edge)
 	var ramp := Rect2(ship.tile(ship.ramp_c0, ship.deck - RAMP_IN), Vector2((ship.ramp_c1 - ship.ramp_c0 + 1) * ship.T, (RAMP_IN + 2.5) * ship.T))
 	door = texels(ramp, s, u)
+	door.x = 0.0                     # the way out runs through the tail, however long it is
 	holes.clear()
 	if ship.shaped:
 		var r1 := 0                     # (the nose too: its own glass stands there)
@@ -185,7 +186,6 @@ func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color,
 		var tail := float(ShipLayout.GROWN.get(ship.hull, {}).get("tail", 99.0)) * ShipLayout.T / u
 		holes.append(Vector4(0.0, maxf(hole.y, roundf(float(s.h) * 0.5 - tail)), stern_x, minf(hole.w, roundf(float(s.h) * 0.5 + tail))))
 		layer.material.set_shader_parameter("stern_x", stern_x)
-		door.x = 0.0                    # the way out runs through the tail
 		if ship.drawn.get("bow", false):
 			hole.z = float(s.w)         # round the bridge and the nose as well: left whole, a thin bow hangs in the air in pieces
 		# (a ring round the rooms would stand in front of them)

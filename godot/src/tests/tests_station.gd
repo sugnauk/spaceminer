@@ -26,7 +26,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_slants, test_trams, test_picker, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_dressed_shops, test_browse_zoom, test_tube, test_tube_more, test_tube_hold, test_tube_hive, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
+	return [test_plans, test_decks, test_slants, test_trams, test_picker, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_dressed_shops, test_browse_zoom, test_tube, test_show_ships, test_tube_more, test_tube_hold, test_tube_hive, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -427,6 +427,42 @@ func test_tube():
 	ok(room.near is Dictionary and int(room.near.get("to", 0)) == -2, "through its gate")
 	room = _tube({"zone": "yard", "from_hall": true})
 	ok(room.player.p.distance_to(room.gate_point()) < 60.0 and not room.blocked(room.player.p, 6.0), "and you come back out of the hall by the gate")
+	_off()
+
+## The ships on a sales floor: everybody can walk round them, you can walk into them.
+func test_show_ships():
+	for key in ["concord_prime", "free_port", "kepler", "clan_hold", "vharr_hive"]:
+		var room = _tube({}, key)
+		var show = room.rooms.show
+		ok(show.ships.size() == (3 if key == "kepler" else 6), "%s: %d ships on show" % [key, show.ships.size()])
+		var a: int = room.area_of(show.ships[0].foot / T)
+		var seen := _walk(room, room.stops[a].p)
+		var bad: Array = []
+		for d in show.ships:
+			if not _near(seen, d.foot + Vector2(0, 14), 12.0):
+				bad.append([d.key, "no way to its ramp"])
+			if not room.blocked(d.foot - Vector2(0, 2.5 * T), 6.0):
+				bad.append([d.key, "the crowd walks in"])
+			room.player.p = d.foot + Vector2(0, 6)
+			show.step(0.0)
+			if not is_same(show.open_d, d) or show.cut.k < 1.0:
+				bad.append([d.key, "stays shut"])
+				continue
+			show.step(0.0)               # its doors know who is there
+			var inside := {}
+			var from := _walk(room, d.foot + Vector2(0, 14))
+			for c in from:
+				var p := Vector2(c) * STEP
+				if (d.deck as Rect2).has_point(p) and room.floor_z(p) >= d.ship.DECK_Z:
+					inside[d.ship.rows[clampi(int((p.y - d.ship.o.y) / T), 0, d.ship.rows.size() - 1)][2]] = true
+			if inside.is_empty() or not from.has(Vector2i((room.stops[a].p / STEP).round())):
+				bad.append([d.key, "no way in and out"])
+			room.player.p = room.stops[a].p
+			show.step(0.0)
+			show.step(0.0)
+			if show.open_d != null or show.deck_bake != null:
+				bad.append([d.key, "stays open"])
+		ok(bad.is_empty(), "%s: every one of them can be walked into %s" % [key, str(bad)])
 	_off()
 
 ## The two built after it: the great market with five stops, a middling one with

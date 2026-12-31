@@ -991,7 +991,9 @@ func draw(v):
 		more.append(["core", f, ch, Vector3.ZERO, 1.0, f + ch.x * 9.0])
 	o.merge({"more": more, "gold": gold, "heat": 0 if cold else d.phase, "lost": lost, "flash": 0.0 if gone >= 0.0 else 0.35 * float(d.e.get("hit", 0.0)) * (0.3 if d.glance else 1.0), "order": d.at.y + 2.0, "ground": 0.0,
 		"toes": [y0 - 0.2, y0 + 0.2], "glow": glow}, true)
+	var n0: int = v.queue.size()
 	Body.draw(v, o)
+	d.edge(v, n0)
 	_hot_air(v, tt)
 	if glint > 0.0:
 		var u := 1.0 - glint / float(d.TELL)

@@ -6,7 +6,8 @@ extends RefCounted
 ##   {wi, p, st, how, wait, t, dark, moved, ship, from, ...}
 ##
 ## At the mark you stop and cut your lights (E). Dark, you are scanned from much
-## closer (pilot.signature() asks sig_k()), until you fly off or boost. After
+## closer (pilot.signature() asks sig_k()), until you fly off or boost (what it
+## looks and sounds like: lights_out.gd, `lights`). After
 ## `wait` seconds in the dark a ship jumps in and comes alongside, takes the
 ## crates and pays. You can't tell who it is until it is close.
 ##
@@ -24,10 +25,12 @@ extends RefCounted
 ## Save (stores "drops"): {done, cool}. Tests group `drops`; stills tools/drop_shot.gd.
 
 const Tiers := preload("res://src/careers/tiers.gd")
+const LightsOut := preload("res://src/careers/lights_out.gd")
 const COL := Color("#c79bff")
 const HARD := Color("#ff6a5a")
 const GOOD := Color("#8fe07a")
 const LAMP := Color("#ffe9b8")
+const SEARCH := Color("#9ed1ff")
 
 const OFFERS := 2
 const COOL := 240.0              # s before a station has new ones
@@ -50,6 +53,8 @@ const SIDE := 100.0              # and the gap it leaves to your hull
 const FLY_V := 230.0
 const PATROL_V := 200.0
 const PATROL_OFF := 245.0        # how far from you a patrol passes
+const BEAM_R := 620.0            # its searchlight: how far, and how wide (radians each way)
+const BEAM_W := 0.16
 const SPOOK := 950.0             # further than this and it is off
 const LOSE := 2600.0
 const SWAP_T := 7.0
@@ -68,11 +73,13 @@ const SAY := {
 var g
 var store_key := "drops"
 var rng := RandomNumberGenerator.new()
+var lights                       # LightsOut
 var shade := 0.0                 # how dark it looks with your lights off, 0..1 (dens.gd gloom())
 
 func _init(game):
 	g = game
 	rng.seed = 7741
+	lights = LightsOut.new(game, self)
 
 func store_default() -> Dictionary:
 	return {"done": 0, "cool": {}}
@@ -211,7 +218,7 @@ func text(j: Dictionary) -> String:
 func label(j: Dictionary) -> String:
 	match str(j.drop.st):
 		"here":
-			return "CUT YOUR LIGHTS"
+			return "CUT YOUR LIGHTS" if _slow(STILL) else "SLOW TO %d M/S  ·  NOW %d" % [int(STILL), _speed()]
 		"wait":
 			return "WAIT IN THE DARK"
 		"come":
@@ -252,8 +259,11 @@ func prompt() -> Dictionary:
 	var d: Dictionary = j.drop
 	if str(d.st) == "here":
 		return {"kind": "drop", "text": "Cut the lights and wait", "short": "LIGHTS", "pos": d.p,
-			"held": "" if _slow(STILL) else "Come to a stop first", "run": func(): return cut(j)}
+			"held": "" if _slow(STILL) else "Slow to %d m/s first" % int(STILL), "run": func(): return cut(j)}
 	return {}
+
+func _speed() -> int:
+	return int((g.S.velocity as Vector2).length())
 
 func _slow(v: float) -> bool:
 	return (g.S.velocity as Vector2).length() < v
@@ -262,8 +272,6 @@ func cut(j: Dictionary) -> bool:
 	var d: Dictionary = j.drop
 	d.dark = true
 	d.st = "wait"
-	if not g.smoke:
-		g.audio.play("tick", Vector2.ZERO)
 	return true
 
 # ---------------------------------------------------------------------- step
@@ -272,7 +280,8 @@ func step(dt: float):
 	if g.S.is_empty():
 		return
 	var wi := int(g.S.current)
-	shade = move_toward(shade, 1.0 if dark() else 0.0, dt * 0.9)
+	lights.step(dt, dark())
+	shade = lights.dim()
 	_leaving(wi, dt)
 	for j in jobs():
 		if int(j.drop.wi) == wi:
@@ -287,7 +296,7 @@ func _run(j: Dictionary, wi: int, dt: float):
 		return
 	if bool(d.dark) and (not _slow(DRIFT) or g.ship.boost):
 		d.dark = false
-		_note("Your engines light you up", HARD)
+		_note("Boosting lights you up" if g.ship.boost else "Over %d m/s your engines light you up" % int(DRIFT), HARD)
 	match str(d.st):
 		"go":
 			if far < R:
@@ -335,12 +344,16 @@ func _patrol(j: Dictionary, wi: int):
 	s.a = way.angle()
 	d.pat = int(s.id)
 	_note(str(SCAN.patrol))
+	lights.ping()
 
 func _cross(j: Dictionary, wi: int, s: Dictionary, dt: float):
 	var d: Dictionary = j.drop
 	var way: Vector2 = s.way
 	s.a = way.angle()
 	s.p = (s.p as Vector2) + way * PATROL_V * dt
+	var to: Vector2 = (g.S.player as Vector2) - (s.p as Vector2)
+	if to.length() < BEAM_R and absf(angle_difference(to.angle(), _beam_a(s))) < BEAM_W * 0.6:
+		lights.swept()
 	if g.contraband.scan_t >= 0.0:
 		d.seen = true
 	if ((s.p as Vector2) - (g.S.player as Vector2)).dot(way) > FAR * 0.8:
@@ -364,6 +377,7 @@ func _arrive(j: Dictionary, wi: int):
 	d.t = 0.0
 	g.traffic.flash(wi, s.p, -from, true)
 	_note(str(SCAN.come))
+	lights.ping()
 
 func _meet(j: Dictionary, wi: int, far: float, dt: float):
 	var d: Dictionary = j.drop
@@ -555,19 +569,29 @@ func _untag(j: Dictionary, wi: int):
 
 # ------------------------------------------------------------------- drawing
 
-## Your own lights, for the voxel layer: 0 when they are off.
+## Your own engines' light, for the voxel layer: 0 when they are out.
 func my_lights() -> float:
-	return 0.0 if dark() else 1.0
+	return lights.heat()
+
+## Which way a patrol's searchlight points.
+func _beam_a(s: Dictionary) -> float:
+	return float(s.a) + sin(float(g.time) * 1.1) * 0.9
 
 func draw_voxel(v, wi: int):
+	lights.paint(v)
 	var j := here()
 	if j.is_empty():
 		return
 	var d: Dictionary = j.drop
 	var me: Vector2 = g.S.player
 	var fwd := Vector2.from_angle(float(g.S.facing))
-	if not bool(d.dark) and g.vworld.ship_shown():
-		v.add_light(me + fwd * 95.0, 26.0, 130.0, LAMP, 0.9)
+	var head: float = lights.lamp(0.0) * lights.up
+	if head > 0.0 and g.vworld.ship_shown():
+		v.add_light(me + fwd * 95.0, 26.0, 130.0, LAMP, 0.9 * head)
+	var pat: Dictionary = g.combat.find(g.S.worlds[wi], int(d.get("pat", -1)))
+	if lights.beam > 0.0 and not pat.is_empty():
+		var by := ((pat.p as Vector2) - me).normalized()
+		v.add_light(me + by * (_hull() + 30.0), 60.0, _hull() * 2.0 + 90.0, SEARCH, 0.8 * lights.beam)
 	var s: Dictionary = g.combat.find(g.S.worlds[wi], int(d.get("ship", -1)))
 	if s.is_empty() or s.has("drop_go"):
 		return
@@ -602,13 +626,18 @@ func draw(dr, wi: int):
 			g.jrings.ring(d.p, R, Color(COL, 0.4))
 		if str(d.st) == "go":
 			continue
-		if not bool(d.dark) and str(d.st) in ["here", "wait"]:
-			_cone(dr, me, float(g.S.facing), 0.22, 420.0, Color(LAMP, 0.10))
+		var head: float = lights.lamp(0.0) * lights.up
+		if head > 0.0 and str(d.st) in ["here", "wait"]:
+			_cone(dr, me, float(g.S.facing), 0.22, 420.0, Color(LAMP, 0.10 * head))
 		if far_from(d) < SPOOK:
-			dr.label(me + Vector2(0, -60.0 - 115.0 * k), ("LIGHTS OFF  ·  " if bool(d.dark) else "") + label(j), HARD if str(d.st) == "fight" else COL, 13)
+			dr.label(me + Vector2(0, -60.0 - 119.0 * k), ("LIGHTS OFF  ·  " if bool(d.dark) else "") + label(j), HARD if str(d.st) == "fight" else COL, 13)
+			if bool(d.dark):
+				# how fast you may drift before they come back
+				var near := not _slow(DRIFT * 0.6)
+				dr.label(me + Vector2(0, -60.0 - 104.0 * k), ("slow down, your lights come back at %d m/s" if near else "stay under %d m/s") % int(DRIFT), HARD if near else Color(COL, 0.75), 11)
 		var pat: Dictionary = g.combat.find(g.S.worlds[wi], int(d.get("pat", -1)))
 		if not pat.is_empty() and dr.visible(pat.p, 700.0):
-			_cone(dr, pat.p, float(pat.a) + sin(float(g.time) * 1.1) * 0.9, 0.16, 620.0, Color(0.62, 0.82, 1.0, 0.16))
+			_cone(dr, pat.p, _beam_a(pat), BEAM_W, BEAM_R, Color(SEARCH, 0.16))
 
 func _cone(dr, p: Vector2, a: float, w: float, r: float, col: Color):
 	var clear := Color(col, 0.0)

@@ -86,6 +86,8 @@ func _init(game):
 func clear():
 	if g.get("cfx") != null:
 		g.cfx.clear()
+	if g.get("fwounds") != null:
+		g.fwounds.clear()
 	if g.get("abilities") != null:
 		g.abilities.clear()
 	if g.get("foeab") != null:
@@ -280,7 +282,7 @@ func attack_run(wi: int, s: Dictionary, dt: float):
 	st.cd = float(st.cd) - dt
 	st.ecd = maxf(0.0, float(st.get("ecd", 0.0)) - dt)
 	# stage 3 (tactics.gd): you on its tail with guns firing: it breaks
-	if tc != null and st.phase == "run" and float(st.ecd) <= 0.0 and tc.threatened(s):
+	if tc != null and st.phase in ["run", "tail", "hold"] and float(st.ecd) <= 0.0 and tc.threatened(s):
 		tc.start_evade(s, st)
 	# stage 3: a wing takes turns (tactics.gd may_run): the rest circle
 	if tc != null and st.phase == "run" and not st.get("ok", false):
@@ -301,8 +303,14 @@ func attack_run(wi: int, s: Dictionary, dt: float):
 		elif float(st.t) > 0.6:
 			st.t = 0.0
 	elif st.phase == "evade":
-		want = tc.evade_point(s, st)
+		want = g.fpilots.trick_point(s, st)
 		if float(st.t) > float(st.get("dur", 1.5)):
+			g.fpilots.after(s, st)
+	elif st.phase == "tail":
+		# round onto your tail, and it stays there (foe_pilots.gd)
+		want = g.fpilots.tail_point(s, lead(s.p, me, g.S.velocity, ENEMY_BOLT_SPEED * ENEMY_SPEED_K.get(g.sguns.enemy_kind(str(s.fac), sz), 1.0), st.v))
+		turn *= 1.2
+		if g.fpilots.tail_done(s, st, dt):
 			st.phase = "break"
 			st.t = 0.0
 			st.brk = me + (s.p - me).normalized().rotated(0.9 * float(st.side)) * rng.randf_range(320.0, 440.0)
@@ -318,6 +326,8 @@ func attack_run(wi: int, s: Dictionary, dt: float):
 			st.side = -float(st.side) if rng.randf() < 0.4 else float(st.side)
 			var out := to_me.normalized() if d > 1.0 else Vector2.from_angle(float(s.get("a", 0.0)))
 			st.brk = me + out.rotated(0.9 * float(st.side)) * rng.randf_range(320.0, 440.0)
+			if g.fpilots.may_tail(s):
+				g.fpilots.start_tail(st)
 	else:
 		want = st.brk
 		if float(st.t) > rng.randf_range(1.6, 2.6) or s.p.distance_to(st.brk) < 40.0:
@@ -333,12 +343,14 @@ func attack_run(wi: int, s: Dictionary, dt: float):
 	var fwd := Vector2.from_angle(a)
 	var throttle := 1.0 if st.phase == "break" else (0.75 if st.phase == "hold" else clampf(d / 260.0, 0.55, 1.0))
 	if st.phase == "evade":
-		throttle = 1.25           # boosting out of your sights
+		throttle = g.fpilots.trick_pace(st)           # boosting out of your sights, or brakes on
+	elif st.phase == "tail":
+		throttle = g.fpilots.tail_pace(s, spd)
 	st.v = (st.v as Vector2).lerp(fwd * spd * throttle, minf(1.0, dt * 2.2))
 	s.p = s.p + (st.v as Vector2) * dt
 	s.state = "engage"
 	# guns: only with the nose on you, in range, and guns working
-	if st.phase == "run" and absf(diff) < (0.16 if s.has("ace") else 0.22) and d < ENEMY_RANGE and float(st.cd) <= 0.0:
+	if (st.phase == "run" or st.phase == "tail" and g.fpilots.on_tail(s) and g.fpilots.bursting(st)) and absf(diff) < (0.16 if s.has("ace") else 0.22) and d < ENEMY_RANGE and float(st.cd) <= 0.0:
 		var cad: float = ENEMY_CADENCE.get(sz, 0.3) / (g.foeab.rate(s) if g.get("foeab") != null else 1.0)
 		st.cd = cad
 		enemy_shot(s, fwd, cad)
@@ -459,6 +471,7 @@ func step(wi: int, dt: float):
 			bubble.erase(id)
 	step_bolts(wi, ws, dt)
 	g.cfx.step(dt)
+	g.fwounds.step(dt)
 	if g.get("abilities") != null:
 		g.abilities.step(wi, dt)
 	if g.get("foeab") != null:

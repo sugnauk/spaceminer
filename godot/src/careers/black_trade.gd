@@ -199,7 +199,7 @@ func boss_name(at: String) -> String:
 func bulk_price(at: String, k: String) -> float:
 	return roundf(float(goods()[k].price) * g.pay.found_mult() * float(BULK[g.orgs.rank(boss_org(at))]))
 
-## All of it: aboard, and in the store you have here.
+## All of it: aboard, and in the store you have here (not what you're keeping).
 func bulk_goods(at: String) -> Dictionary:
 	var out := aboard()
 	var it: Dictionary = g.cbay.items(store_at(at))
@@ -207,6 +207,9 @@ func bulk_goods(at: String) -> Dictionary:
 		if str(id).begins_with("illicit:") and int(it[id]) > 0:
 			var k := str(id).substr(8)
 			out[k] = int(out.get(k, 0)) + int(it[id])
+	for k in out.keys():
+		if g.loadout.kept("illicit:" + str(k)):
+			out.erase(k)
 	return out
 
 func bulk_value(at: String) -> float:

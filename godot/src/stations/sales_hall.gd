@@ -52,13 +52,11 @@ const Follow := preload("res://src/onfoot/companion_follow.gd")
 const SalesUI := preload("res://src/stations/sales_ui.gd")
 const Exchange := preload("res://src/stations/exchange.gd")
 const SalesDepth := preload("res://src/stations/sales_depth.gd")
-const SCENE := "res://src/stations/sales_hall.tscn"
-## The big trading stations sell from a hall with every ship at full size and
-## open to walk into (ship_hall.gd).
+## The hall every station and city sells from: every ship at full size and open
+## to walk into (ship_hall.gd, built on this file).
 const GRAND := "res://src/stations/ship_hall.tscn"
 ## A ship auction (auction_house.gd), where the options name a house.
 const AUCTION := "res://src/stations/auction_house.tscn"
-const GRAND_AT := ["Concord Prime", "Central Free Port", "Clan Hold"]
 
 const T := 24.0
 const V := 1.5
@@ -164,14 +162,9 @@ var buddy
 var paint_slot := {}            # hull index -> tint slot of its paint
 var font: Font
 
-## The hall this station has (a city's showroom always leads to the small one).
-static func scene_for(game, o := {}) -> String:
-	if o.has("house"):
-		return AUCTION
-	if o.has("from_city") or game.get("db") == null:
-		return SCENE
-	var si: int = game.db.system_of(int(game.S.current))
-	return GRAND if si >= 0 and GRAND_AT.has(str(game.db.systems[si].name)) else SCENE
+## The hall you get: every ship at full size to walk into, or an auction.
+static func scene_for(_game, o := {}) -> String:
+	return AUCTION if o.has("house") else GRAND
 
 ## Enter the hall: through the exchange host when docked, else as the
 ## "sales_hall" scene mode. Returns false while something else is running.

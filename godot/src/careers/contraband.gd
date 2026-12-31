@@ -381,8 +381,18 @@ func flood(k: String, n: int):
 func sale_value() -> float:
 	var v := 0.0
 	for k in GOODS:
-		v += g.btrade.quote(k, g.btrade.spare(k))
+		v += g.btrade.quote(k, sale_units_of(k))
 	return v
+
+## What "sell everything" takes of one kind: nothing you're keeping.
+func sale_units_of(k: String) -> int:
+	return 0 if g.loadout.kept("illicit:" + k) else g.btrade.spare(k)
+
+func sale_units() -> int:
+	var n := 0
+	for k in GOODS:
+		n += sale_units_of(k)
+	return n
 
 ## Sell one kind of contraband from the open hold at a fence (the cargo
 ## screen's Sell tab, cargo_bay.gd sell()). Returns credits.
@@ -412,7 +422,7 @@ func sell_key(k: String) -> float:
 func sell_all() -> float:
 	var got := 0.0
 	for k in GOODS:
-		got += g.btrade.sell(k, g.btrade.spare(k))
+		got += g.btrade.sell(k, sale_units_of(k))
 	if got > 0.0:
 		g.notify("Fenced the goods: +₢%s" % g.fmt(got), Color("#ffd27a"))
 	return got

@@ -93,12 +93,14 @@ var dogfight              # shots, attack runs, lead marker (src/flight/dogfight
 var cams                     # how low the camera stands, in space and on foot (src/core/cameras.gd)
 var sroll                    # rolling your ship over, a dodge in a fight (src/flight/ship_roll.gd)
 var cfx                   # space combat hit feedback (src/flight/combat_fx.gd)
+var fwounds               # holes, fire and smoke on the ships you shoot (src/flight/foe_wounds.gd)
 var blasts               # Blasts: 3D explosions and broken ships (src/art/blasts.gd)
 var ffx                  # FindsFx: models of the things found in open space (src/art/finds_fx.gd)
 var space_air            # SpaceAir: glow, sun shafts, hot exhaust and the light of a system in flight (src/galaxy/space_air.gd)
 var jrings               # JobRings: where to stay at a space job, as lights and buoys (src/art/job_rings.gd)
 var strikes              # Strikes: weapon, mining and salvage effects as 3D models (src/art/strikes.gd)
 var sguns                 # ship gun types per hardpoint (src/flight/ship_guns.gd)
+var fpilots               # how your enemies fly: on your tail, off yours, round you (src/flight/foe_pilots.gd)
 var tactics               # enemy wing tactics, running, aces (src/flight/tactics.gd)
 var abilities             # ship special abilities on keys 1-3 (src/flight/abilities.gd)
 var ults                  # war charge and ultimates (src/flight/ultimates.gd)
@@ -466,6 +468,7 @@ func _ready():
 	dogfight = load("res://src/flight/dogfight.gd").new(self)
 	sroll = load("res://src/flight/ship_roll.gd").new(self)
 	cfx = load("res://src/flight/combat_fx.gd").new(self)
+	fwounds = load("res://src/flight/foe_wounds.gd").new(self)
 	blasts = load("res://src/art/blasts.gd").new(self)
 	ffx = load("res://src/art/finds_fx.gd").new(self)
 	strikes = load("res://src/art/strikes.gd").new(self)
@@ -473,6 +476,7 @@ func _ready():
 	sguns = load("res://src/flight/ship_guns.gd").new(self)
 	stores.register(sguns)
 	tactics = load("res://src/flight/tactics.gd").new(self)
+	fpilots = load("res://src/flight/foe_pilots.gd").new(self)
 	tactics.connect_bus()
 	abilities = load("res://src/flight/abilities.gd").new(self)
 	stores.register(abilities)
@@ -1733,7 +1737,7 @@ func update_camera(dt: float, lead: Vector2):
 		cam_ease -= dt
 		k = 2.2
 	var led: bool = entrances.leads()      # a big entrance has the camera
-	zoom = entrances.zoom(dt) if led else lerpf(zoom, zoom_target, minf(1.0, dt * k))
+	zoom = entrances.zoom(dt) if led else lerpf(zoom, zoom_target * cams.close(dt), minf(1.0, dt * k))
 	# orbital view: zooming out past play distance eases the camera into an
 	# oblique look at the planet and its ring (the ring plane squashes into an
 	# ellipse); play itself always happens top-down

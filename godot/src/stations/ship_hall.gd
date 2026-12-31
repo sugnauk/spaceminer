@@ -1,7 +1,6 @@
 extends "res://src/stations/sales_hall.gd"
 ## The grand ship hall: every ship the makers sell, at its real size and open
-## to walk into, on the floor of three big trading stations (sales_hall.gd
-## GRAND_AT). The ships stand in six areas by what they are for (AREAS), each
+## to walk into, from any station and any city's showroom. The ships stand in six areas by what they are for (AREAS), each
 ## on its maker's floor with its ramp to the south; the capital ships are
 ## too big for any roof, so they are docked outside the north windows, each at
 ## the end of its own gangway.
@@ -77,7 +76,7 @@ class Dealer extends RefCounted:
 	func _init(h):
 		hall = weakref(h)
 	func visible_at(p: Vector2, r: float, h := 0.0) -> bool:
-		return hall.get_ref().visible_at(p, r, h)
+		return hall.get_ref().visible_at(p, r + maxf(h, 0.0) * 2.2)      # (not every place takes a height)
 
 ## Something still, drawn once and kept while it is near the view.
 class Shot extends RefCounted:

@@ -304,7 +304,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - hit_shape (what a shot can hit on foot and the ellipse it is worked out with)
 - save (writing in steps, backups, migration, packed belts)
 - belt_pack (one belt as save columns, a slice at a time)
-- page_saver (browser: saves when the page is hidden or closed)
+- page_saver (browser: gets the save into the browser and warns when it isn't there; saves when the page is hidden; copy of your save as a file). The page's side: `bbPage` in `web/shell.html` (one tab at a time may write)
 - db
 - loader
 - scenes
@@ -394,8 +394,10 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - combat + combat_view + damage (your hull's holes and fires: where, how bad, plated over, kept per ship; what there is to mend and its price) + spread → `damage.spread` (air, fires that spread room to room, the reactor's countdown, venting, shutting down, ejecting) + slips → `damage.spread.slips` (your mistakes, for the loss screen)
 - escape_pod → `g.epod` (the pod you leave a lost ship in: steering, rescue, friendly ships, pirates and ransom, your wreck)
 - combat_fx → `cfx`
+- foe_wounds → `fwounds` (holes, fires, smoke and loose pieces on the ships you shoot)
 - ship_guns → `sguns`
 - tactics
+- foe_pilots → `fpilots` (how enemies fly: on your tail, shaking you off, circling you)
 - abilities
 - foe_abilities → `foeab`
 - foe_tells (what an enemy ship shows and sounds like while it winds up an ability: a tell each, no names; pictures: `godot/tools/ability_shot.gd` `e:<ability>`)
@@ -450,6 +452,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - contraband
 - black_trade → `btrade` (the drug trade: market prices, contacts who sell, crew bosses, city dealers)
 - dead_drop → `drops` (mid-space drop-offs: smuggling runs handed over at a mark in empty space, lights off; the patrol and the crews who turn up instead)
+- lights_out → `g.drops.lights` (your ship going dark at a drop-off: lamps, engines, sky, overheard radio)
 - smuggling
 - intel
 - piracy
@@ -663,7 +666,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 
 - roster → `scene.roster` (who works here, by name: shopkeepers and cleaners who are the same people every visit, and say hello)
 - shopkeep → `scene.shopkeep` (what shopkeepers and sales reps do about you: greetings, sales, no sale, regulars, the wanted, a drawn gun)
-- exchange (halls with shops; Gallows Rock) + station_deck (inside each great station: one deck in its outside shape) + station_plans (generated) + station_layouts (each station's own, `layouts/*.json`, generated) + station_marks (landmarks, models `deck_marks.py`, `station_marks.py`) + shop_signs (the shops' real signs, in stations, motherships, cities and outposts; models `shop_signs.py`) + tube_deck (Concord Prime, Central Free Port, Clan Hold, Vharr Hive: five areas joined by a ring tube, Kepler: three; on `station_deck`) + tube_plans (generated) + tube_rooms (what fills each area) + tube_yards → `room.yards` (the streets, small yards, roofs and people beside Kepler's line) + tube_courts (the same for Central Free Port: bazaar, wharf, merchants' courts) + tube_hold (Clan Hold: smithies, feast yards, barracks) + tube_burrows (Vharr Hive: broods, sap, fungus, and the Vharr who tend them) + tube_sights (what you see on the way) + routines → `g.routines` (the stations' clock, shop hours, shifts, travellers, who you know) + day_shift → `room.day` (seen happening: keepers come and go, dock hands work, drink and go home, cleaners and guards on their rounds, streets thin out at night) + den_day + den_crowd (the same at Gallows Rock, which lives by night) + circle (two to four people who stop to talk) + neighbours (whose people somebody is: human, Oruun, Thessil) + regulars → `room.regulars` (a place's familiar faces, who say hello) + station_stores → `room.stores` (its big gun hall and armour hall: floors, moving parts, staff) + tube_crowd + oruun_deck (Oruun quarter up a tower) + exchange_dock + station_shapes (generated) + base_hull (your home base from space, a roof per room; models `base_hull.py`) + base_deck (stations you own from space) + hall_depth (terraces, channels, columns, shadows)
+- exchange (halls with shops; Gallows Rock) + station_deck (inside each great station: one deck in its outside shape) + station_plans (generated) + station_layouts (each station's own, `layouts/*.json`, generated) + station_marks (landmarks, models `deck_marks.py`, `station_marks.py`) + shop_signs (the shops' real signs, in stations, motherships, cities and outposts; models `shop_signs.py`) + tube_deck (Concord Prime, Central Free Port, Clan Hold, Vharr Hive: five areas joined by a ring tube, Kepler: three; on `station_deck`) + tube_plans (generated) + tube_rooms (what fills each area) + show_ships (`rooms.show`: the ships on a sales floor you can walk into) + tube_yards → `room.yards` (the streets, small yards, roofs and people beside Kepler's line) + tube_courts (the same for Central Free Port: bazaar, wharf, merchants' courts) + tube_hold (Clan Hold: smithies, feast yards, barracks) + tube_burrows (Vharr Hive: broods, sap, fungus, and the Vharr who tend them) + tube_sights (what you see on the way) + routines → `g.routines` (the stations' clock, shop hours, shifts, travellers, who you know) + day_shift → `room.day` (seen happening: keepers come and go, dock hands work, drink and go home, cleaners and guards on their rounds, streets thin out at night) + den_day + den_crowd (the same at Gallows Rock, which lives by night) + circle (two to four people who stop to talk) + neighbours (whose people somebody is: human, Oruun, Thessil) + regulars → `room.regulars` (a place's familiar faces, who say hello) + station_stores → `room.stores` (its big gun hall and armour hall: floors, moving parts, staff) + tube_crowd + oruun_deck (Oruun quarter up a tower) + exchange_dock + station_shapes (generated) + base_hull (your home base from space, a roof per room; models `base_hull.py`) + base_deck (stations you own from space) + hall_depth (terraces, channels, columns, shadows)
 - shop_depth (shop stages, trenches, walls, rails)
 - browse_zoom → `room.lean` (the camera leans in when you stop at something in a station shop)
 - shop_dress (what fills the bigger station shops round the goods: rug, benches, seats, plants, staff; rugs in `art/voxel/pipeline/shop_rugs.py`, `vx_dr_*`)
@@ -711,8 +714,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - fence_desk (a black market's counter: sell, buy, the lot, elsewhere)
 - back_room → `deck.back` (the back room of each criminal base: speakers, people using, crew, the house dealer)
 - lair_deck + lair_plans + lair_items + lair_desk (aboard the criminal bases, and the boss's table)
-- sales_hall + sales_ui + sales_depth (its makers' floors and walls, ship stands, columns, shadows)
-- ship_hall + hall_dress (the grand hall of three big stations, on `sales_hall`: every ship at full size by type, open to walk into, capital ships docked outside, the lit trail to a ship)
+- sales_hall + sales_ui + sales_depth (what the ship hall and the auction house are built on: deal panel, lifts, shoppers, shadows)
+- ship_hall + hall_dress (the ship hall of every station and city, on `sales_hall`: every ship at full size by type, open to walk into, capital ships docked outside, the lit trail to a ship)
 - auction_house (The Round at the Central Free Port and The Drop at Gallows Rock, on `sales_hall`)
 - shop_items
 - shop_panel

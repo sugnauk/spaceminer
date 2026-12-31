@@ -205,6 +205,18 @@ func _tile(t: Dictionary, read_only: bool) -> Control:
 		l.size = r.size - Vector2(3, 0)
 		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(l)
+	if t.get("kept", false) and cell >= 22.0:    # "Sell all" leaves it
+		var chip := ColorRect.new()
+		chip.color = Color(0, 0, 0, 0.8)
+		chip.position = Vector2(2, 2)
+		chip.size = Vector2(16, 16)
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var keep := Style.icon_rect("shield", 1, Style.GOLD)
+		keep.position = Vector2(2, 2)
+		keep.self_modulate = Style.GOLD
+		keep.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.add_child(keep)
+		b.add_child(chip)
 	if read_only:
 		b.mouse_filter = Control.MOUSE_FILTER_PASS
 		b.mouse_default_cursor_shape = Control.CURSOR_ARROW

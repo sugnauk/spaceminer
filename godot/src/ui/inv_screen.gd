@@ -598,6 +598,9 @@ func pack_tiles() -> Array:
 		if str(t.k).get_slice(":", 0) in ["suit", "boost"] or lo.LOOT.has(str(t.k)):
 			t.tier = tier(str(t.k))
 			t.col = tier_col(str(t.k))
+		if lo.LOOT.has(str(t.k)) and lo.kept(str(t.k)):
+			t.kept = true
+			t.tip = "Kept: Sell all leaves it"
 		out.append(t)
 	# biggest first, so the grid packs tidily
 	out.sort_custom(func(a, b): return int(a.w) * int(a.h) > int(b.w) * int(b.h))
@@ -643,11 +646,14 @@ func pack_block(v: VBoxContainer, w: float):
 			acts2.append(["Sell %s" % g.fmt(lo.value_of(k) * n), func(): lo.sell(k, n, false), false])
 		if at_ship and g.odd.showable(k):
 			acts2.append(["Put on show", func(): g.odd.show_off(k), false])
+		var held: bool = lo.LOOT.has(k) and lo.kept(k)
+		if lo.LOOT.has(k):
+			acts2.append(["Stop keeping" if held else "Keep", func(): lo.set_keep(k, not held), false])
 		acts2.append(["Drop", func(): g.dropped.drop(k, n), dl != "", dl])
 		if not loot.is_empty():
 			acts2.append(["Put in the container", func(): lo.drop_into(loot.items, k, n), false])
 		var sz: int = lo.slots_for(k, n)
-		return {"sub": "%d slot%s%s" % [sz, "" if sz == 1 else "s", ("  ·  worth ₢%s each" % g.fmt(lo.value_of(k))) if lo.value_of(k) > 0.0 else ""], "acts": acts2}, after, w)
+		return {"sub": "%d slot%s%s" % [sz, "" if sz == 1 else "s", ("  ·  worth ₢%s each" % g.fmt(lo.value_of(k))) if lo.value_of(k) > 0.0 else ""] + ("  ·  kept from Sell all" if held else ""), "acts": acts2}, after, w)
 	var row: Array = []
 	if at_ship and not lo.pack().is_empty():
 		row.append(_btn("Everything into storage", func(): lo.unload_all()))

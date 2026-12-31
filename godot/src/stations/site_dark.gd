@@ -40,6 +40,7 @@ const SHOT_SHOW := 2.0              # s a shot gives you away
 const BEAM_LEN := 200.0             # wu
 const BEAM_HALF := 0.42             # rad either side of your aim
 const BEAM_RAYS := 22
+const BEAM_RINGS := 6
 const LIT_SHARE := 3                # one cavern in this many keeps its lanterns
 const MOUTH_R := 4.5 * T            # passing this close to a side tunnel's mouth springs it
 const HEAR_STEP := 2.2 * T          # an ambusher this close hears you, whatever the light
@@ -319,18 +320,25 @@ static func _draw_beam(s, n: Node2D):
 	var pts: PackedVector2Array = d.pts
 	var o: Vector2 = pts[0]
 	var far := reach(s)
-	var cols := PackedColorArray()
+	# in rings out from you, so that it is soft along its sides all the way, not
+	# only at the far end, and lies thinner where it stops at a wall
 	var n_out := pts.size() - 1
-	for i in range(pts.size()):
-		if i == 0:
-			cols.append(Color(1.0, 0.95, 0.84, k * 0.7))
-		else:
-			# soft at the sides and towards the far end
-			var f := 1.0 - o.distance_to(pts[i]) / far
-			var side := 1.0 - absf(float(i - 1) / float(maxi(1, n_out - 1)) * 2.0 - 1.0)
-			side = side * side * (3.0 - 2.0 * side)
-			cols.append(Color(1.0, 0.93, 0.8, k * side * side * (0.08 + 0.62 * f)))
-	n.draw_polygon(pts, cols)
+	var verts := PackedVector2Array()
+	var cols := PackedColorArray()
+	var idx := PackedInt32Array()
+	for i in range(n_out):
+		var end: Vector2 = pts[i + 1] - o
+		var side := smoothstep(0.0, 0.8, 1.0 - absf(float(i) / float(maxi(1, n_out - 1)) * 2.0 - 1.0))
+		for j in range(BEAM_RINGS + 1):
+			var u := float(j) / BEAM_RINGS
+			var f := 1.0 - end.length() * u / far
+			verts.append(o + end * u)
+			cols.append(Color(1.0, 0.94, 0.82, k * side * f * (0.45 + 0.75 * f) * (1.0 - 0.5 * smoothstep(0.75, 1.0, u))))
+			if i > 0 and j > 0:
+				var a := i * (BEAM_RINGS + 1) + j
+				var b := a - BEAM_RINGS - 1
+				idx.append_array([b - 1, b, a, b - 1, a, a - 1])
+	RenderingServer.canvas_item_add_triangle_array(n.get_canvas_item(), idx, verts, cols)
 	# a soft glow round you, fading to nothing at its rim
 	var c0 := Color(1.0, 0.92, 0.8, k * 0.35)
 	var c1 := Color(1.0, 0.92, 0.8, 0.0)

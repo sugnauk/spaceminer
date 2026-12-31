@@ -8,6 +8,7 @@ extends SceneTree
 ## floor:mixed[:zoom] by humans, Oruun and Thessil who are together,
 ## floor:fest[:zoom[:secs[:south]]] at a festival's ground (TOUR_FEST=song or bloom),
 ## floor:at:<zone>:<n> at the n-th thing on sale in that shop, once the camera has leaned in,
+## floor:ship:<hull key>[:zoom] aboard a ship on show at a tube station,
 ## floor:shop:<zone>[:zoom] on that shop's floor (guns, armour, ...), before the first prop of a model (vx_int_vending) or the great piece (wonder). Add "bench" to print frame times too. TOUR_PHONE=1: an
 ## iPhone's shape with the touch controls. TOUR_QUARTER=1: the Oruun quarter up in the tower, where there is one. TOUR_HOUR=12: the time of day there. NOHUD=1 hides the
 ## screen furniture.
@@ -36,7 +37,7 @@ func _initialize():
 		else:
 			var q := a.split(":")
 			var z := float(q[3]) if q.size() > 3 else 1.0
-			stops.append([int(q[0]), -1.0, -1.0, 1.0] if q[1] == "busy" else [int(q[0]), -2.0, 0.0, float(q[2]) if q.size() > 2 else 1.0] if q[1] == "mixed" else [int(q[0]), -3.0, float(q[4]) if q.size() > 4 else 0.0, float(q[2]) if q.size() > 2 else 1.0] if q[1] == "fest" else [int(q[0]), q[2], float(q[3]), -1.0] if q[1] == "at" else [int(q[0]), q[2], 0.0, z] if q[1] == "shop" else [int(q[0]), float(q[1]), float(q[2]), z])
+			stops.append([int(q[0]), -1.0, -1.0, 1.0] if q[1] == "busy" else [int(q[0]), -2.0, 0.0, float(q[2]) if q.size() > 2 else 1.0] if q[1] == "mixed" else [int(q[0]), -3.0, float(q[4]) if q.size() > 4 else 0.0, float(q[2]) if q.size() > 2 else 1.0] if q[1] == "fest" else [int(q[0]), q[2], float(q[3]), -1.0] if q[1] == "at" else [int(q[0]), q[2], 0.0, z] if q[1] == "shop" else [int(q[0]), "ship:" + q[2], 0.0, z] if q[1] == "ship" else [int(q[0]), float(q[1]), float(q[2]), z])
 			stops[-1].append(float(q[4]) if q.size() > 4 else -1.0)
 	# nothing is drawn but the last frames before each picture: many times quicker without a graphics card.
 	# Run with --fixed-fps 60, or the undrawn frames take no time in the game
@@ -135,7 +136,16 @@ func _process(_dt: float) -> bool:
 	hold = Vector2.INF
 	if n[0] != room.fl:
 		room.enter_floor(n[0])
-	if n[1] is String and n[1].begins_with("vx_"):          # floor:shop:<model>: before the first of that prop
+	if n[1] is String and n[1].begins_with("ship:"):
+		var key: String = n[1].substr(5)
+		for d in room.rooms.show.ships:
+			if d.key == key:
+				room.player.p = d.foot
+				room.rooms.show.step(0.0)
+				room.player.p = d.ship.clear_near(d.ship.tile(d.ship.cc, d.ship.deck * 0.6))
+				room.player.face = -PI * 0.5
+				n[1] = int(d.hull)
+	elif n[1] is String and n[1].begins_with("vx_"):          # floor:shop:<model>: before the first of that prop
 		var l: Array = room.props[n[0]].filter(func(pr): return str(pr[0]) == n[1])
 		print("%s: %d of them" % [n[1], l.size()])
 		room.player.p = l[0][1] + Vector2(0, 30.0) if not l.is_empty() else room.player.p

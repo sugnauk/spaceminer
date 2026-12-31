@@ -21,6 +21,7 @@ uniform float t = 0.0;
 uniform float still = 0.0;
 uniform float glow_k = 1.0;
 uniform vec3 tone = vec3(1.0);
+uniform float hush = 0.0;                                        // 0..1: the room steps back behind whoever fights in it
 uniform int rings_n = 0;
 uniform vec4 rings[12];                                          // where, how old 0..1, how hard
 uniform int lamp_n = 0;
@@ -99,5 +100,8 @@ void fragment() {
 		col += base * lamp_cols[i].rgb * lamps[i].w * k * k * 0.32;
 	}
 	if (!open_air) col *= smoothstep(0.0, 70.0, edge) * smoothstep(0.0, 40.0, size.y - w.y);
-	COLOR = vec4(col, 1.0);
+	float grey = dot(col, vec3(0.3, 0.55, 0.15));
+	vec3 back = mix(vec3(grey), col, 0.55);                      // less colour, and its bright bits held down
+	back = back * 0.80 / (1.0 + 1.1 * dot(back, vec3(0.3, 0.55, 0.15)));
+	COLOR = vec4(mix(col, back, hush), 1.0);
 }
