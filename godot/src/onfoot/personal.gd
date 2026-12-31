@@ -831,6 +831,7 @@ func buy_gun(key: String, r := 0, price := -1.0) -> bool:
 		g.notify("No room: your loadout, inventory and weapon wall are full", Color("#ff8a4a"))
 		return false
 	g.S.credits = float(g.S.credits) - price
+	g.logbook.how = "bought"
 	var where := add_gun(key, r)
 	if where == "loadout":
 		st().gun = maxi(0, has_gun(key, r))

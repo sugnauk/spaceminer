@@ -124,6 +124,7 @@ func buy_out(i: int) -> bool:
 	if not g.industry.pay(c, {}):
 		return false
 	st().active = {}
+	g.logbook.came(i, "You rented it, liked it and bought it for ₢%s." % g.fmt(c))
 	g.audio.play("upgrade", Vector2.ZERO)
 	return true
 

@@ -614,6 +614,7 @@ func step(e: Dictionary, dt: float):
 func finish(e: Dictionary):
 	var win := str(e.bt.over)
 	outcome(e)
+	g.logbook.battle(e, win)
 	if not g.smoke:
 		for s in ships(e):
 			g.rings.append({"p": s.p, "r": 6.0, "max": 60.0, "life": 0.4, "col": Color("#bfe6ff")})

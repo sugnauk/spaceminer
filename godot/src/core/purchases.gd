@@ -273,6 +273,7 @@ func select_hull(i: int) -> bool:
 		if g.hull_lock(i) != "" or not g.industry.pay(buy_cost(i), {}):
 			return false
 		g.S.hull_owned.append(i)
+		g.logbook.came(i, "Bought new for ₢%s." % g.fmt(g.hull_cost(i)))
 		g.audio.play("upgrade", g.S.player)
 	if i != int(g.S.hull_id) and g.get("ownership") != null and g.ownership.ready_copies(i) <= 0:
 		g.notify("Your %s: %s" % [str(h.name), g.ownership.claim_note(i)], Color("#ff8a4a"))

@@ -666,6 +666,7 @@ func repair_now():
 	for k in SUBSYSTEMS:
 		st().sub[k] = 1.0
 	if g.get("damage") != null:
+		g.logbook.mended(g.damage.scar(), g.damage.open_wounds().size())
 		g.damage.repaired()
 
 # ------------------------------------------------------- site encounters

@@ -770,6 +770,7 @@ func finish(j: Dictionary):
 			msg = "%s is ready to fit in the ship editor" % str(b.name)
 		"weapon":
 			var key := str(b.gun)
+			g.logbook.how = "made"
 			var where: String = g.personal.add_gun(key, 0)
 			if where == "ship":
 				msg = "%s hangs on your ship's weapon wall" % str(b.name)

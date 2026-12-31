@@ -243,6 +243,10 @@ func build_shipyard():
 	show.add_child(ship)
 	var name_: VBoxContainer = ui.vbox([ui.title_lbl(str(h.name).to_upper(), 32, Color.WHITE), ui.lbl(str(h.brand) + "  •  Class " + str(h.get("cls", "S")) + "  •  " + str(h.role), 8, tint)])
 	name_.position = Vector2(12, 6)
+	if owned2 and not g.purchases.rentals.is_rented(sel):
+		var lb: Button = ui.btn("Logbook", func(): ui.apps.log_page().show_ship(sel), false, "Its jobs, its fights and where you got it")
+		lb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		name_.add_child(lb)
 	show.add_child(name_)
 	cols = HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 14)

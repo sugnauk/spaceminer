@@ -117,6 +117,7 @@ func kill(id: String) -> bool:
 	forget(id)
 	g.haunts.beat(id)
 	g.runs.killed(id)
+	g.logbook.boss(id)
 	_clue(id)
 	return true
 
