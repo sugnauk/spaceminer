@@ -415,7 +415,7 @@ func progress_of(o: Dictionary) -> float:
 		return g.jobs.progress_of(o)
 	match str(o.kind):
 		"deliver", "rare":
-			return clampf(float(g.S.stock[int(o.res)]) / maxf(1.0, int(o.n)), 0.0, 1.0)
+			return clampf(float(g.industry.have(int(o.res))) / maxf(1.0, int(o.n)), 0.0, 1.0)
 		"clear":
 			var n := 0
 			for r in g.S.worlds[int(o.planet)].rocks:
@@ -428,12 +428,12 @@ func progress_of(o: Dictionary) -> float:
 					return 1.0
 	return 0.0
 
-## Deliver contracts consume stock; others complete when the world matches.
+## Deliver contracts consume stock, then ore in your cargo bay; others complete when the world matches.
 func try_complete(o: Dictionary) -> bool:
 	if g.jobs.is_field(o) or progress_of(o) < 1.0:
 		return false
 	if str(o.kind) in ["deliver", "rare"]:
-		g.S.stock[int(o.res)] = int(g.S.stock[int(o.res)]) - int(o.n)
+		g.industry.use(int(o.res), int(o.n))
 	complete(o)
 	return true
 

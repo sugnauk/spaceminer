@@ -8,7 +8,8 @@ extends RefCounted
 ##    wrecks and Priority/Elite missions, and the Mk I mods, missiles,
 ##    armour-piercing rounds and meal recipes are sold at station fabricators.
 ##  * Crafting takes materials from your stock (crafting ores and refined
-##    goods, plus parts stripped from hulks and wrecks) and bench time. The
+##    goods, plus parts stripped from hulks and wrecks), then from the ore in
+##    your base's cargo bay (industry.gd have(), use()), and bench time. The
 ##    queue runs on play time, wherever you are, and delivers when done.
 ##  * Ship mods: one stat, +5/8/12% for Mk I/II/III, built for the hull you
 ##    fly (bigger hulls take more material). A hull has 2-4 craft slots by
@@ -410,7 +411,7 @@ func cost_ratio(b: Dictionary, hid := -1) -> float:
 	return craft_cost(b, hid) / sp if sp > 0.0 else 0.0
 
 func have(r: int) -> int:
-	return int(g.S.stock[r]) if r >= 0 and r < g.S.stock.size() else 0
+	return g.industry.have(r) if r >= 0 and r < g.S.stock.size() else 0
 
 ## "2 Steel, 1 Electronics" still missing ("" when everything is in stock).
 func short_text(m: Dictionary) -> String:
@@ -569,7 +570,7 @@ func bench_upgrade() -> bool:
 	var u := bench_next()
 	g.S.credits = float(g.S.credits) - float(u.cost)
 	for r in u.mats:
-		g.S.stock[int(r)] = int(g.S.stock[int(r)]) - int(u.mats[r])
+		g.industry.use(int(r), int(u.mats[r]))
 	st()["bench"] = bench_level() + 1
 	g.notify("Your bench has a new arm: it now builds %s mods" % MK[bench_level()], Color("#8fe07a"))
 	if g.get("audio") != null and not g.smoke:
@@ -684,7 +685,7 @@ func craft(key: String, ctx: String) -> bool:
 	var m := mats_for(b, hid)
 	var worth := craft_cost(b, hid)
 	for r in m:
-		g.S.stock[int(r)] = int(g.S.stock[int(r)]) - int(m[r])
+		g.industry.use(int(r), int(m[r]))
 	var ing: Dictionary = b.get("ing", {})
 	for k in ing:
 		take_food(str(k), int(ing[k]))

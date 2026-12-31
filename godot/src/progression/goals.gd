@@ -97,7 +97,7 @@ func on_crafted(res: int, n: int, wi: int, pos: Vector2):
 		if not p.is_empty() and vis:
 			for it in p.items:
 				if int(it.res) == res:
-					g.float_text(pos + Vector2(0, -60), "%s %d/%d" % [str(g.db.res(res).name), mini(int(g.S.stock[res]), int(it.need)), int(it.need)], Color("#9fe8ff"))
+					g.float_text(pos + Vector2(0, -60), "%s %d/%d" % [str(g.db.res(res).name), mini(g.industry.have(res), int(it.need)), int(it.need)], Color("#9fe8ff"))
 
 func on_colony(hub: bool):
 	toast("colony", "Great station raised" if hub else "Station opened", "", Color("#7be07b"))
@@ -273,7 +273,7 @@ func plan(key: String) -> Dictionary:
 		return {}
 	var avail := {}
 	for i in range(g.db.res_count):
-		avail[i] = int(g.S.stock[i])
+		avail[i] = g.industry.have(i)
 	var items: Array = []
 	var frac := 0.0
 	var parts := 0
@@ -311,11 +311,11 @@ func buy_text(res: int) -> String:
 	return "mine it"
 
 ## A plan's raw shortfall as a {res: n} set for industry.buy_missing (which
-## counts what's missing against your whole stock).
+## counts what's missing against everything you have).
 func buy_mats(p: Dictionary) -> Dictionary:
 	var out := {}
 	for r in p.get("raws", {}):
-		out[int(r)] = int(g.S.stock[int(r)]) + int(p.raws[r])
+		out[int(r)] = g.industry.have(int(r)) + int(p.raws[r])
 	return out
 
 func walk(n: Dictionary, locks: Array, raws: Dictionary, flat: Array):
@@ -354,7 +354,7 @@ func pick_recipe(building: String) -> Dictionary:
 	for n in p.flat:
 		if int(n.short) <= 0 or n.recipe.is_empty() or str(n.recipe.building) != building or str(n.lock) != "":
 			continue
-		if not g.industry.has_inputs(n.recipe):
+		if not g.industry.has_inputs(n.recipe, true):
 			continue
 		if int(n.depth) > bd:
 			bd = int(n.depth)
@@ -553,7 +553,7 @@ func craft_name(c: Dictionary) -> String:
 ## True once every input of the recipe has been seen (mined or made).
 func craft_known(c: Dictionary) -> bool:
 	for cell in c.grid:
-		if cell != null and not g.S.discovered.get(str(int(cell[0])), false) and int(g.S.stock[int(cell[0])]) <= 0:
+		if cell != null and not g.S.discovered.get(str(int(cell[0])), false) and g.industry.have(int(cell[0])) <= 0:
 			return false
 	return true
 
@@ -574,7 +574,7 @@ func can_craft(c: Dictionary, times := 1) -> bool:
 		return false
 	var m := craft_mats(c)
 	for k in m:
-		if int(g.S.stock[int(k)]) < int(m[k]) * times:
+		if g.industry.have(int(k)) < int(m[k]) * times:
 			return false
 	return true
 
@@ -600,7 +600,7 @@ func craft(key: String, times := 1, pos = null) -> int:
 	while made < times and can_craft(c):
 		var m := craft_mats(c)
 		for k in m:
-			g.S.stock[int(k)] = int(g.S.stock[int(k)]) - int(m[k])
+			g.industry.use(int(k), int(m[k]))
 		if c.has("eq"):
 			var slot := str(c.eq[0])
 			g.S.owned[slot].append(int(c.eq[1]))

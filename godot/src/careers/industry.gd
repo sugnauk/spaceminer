@@ -21,6 +21,27 @@ func storage_cap() -> int:
 func stock_total() -> int:
 	return g.total(g.S.stock)
 
+## What you have to build with: your stock and the ore in your base's cargo
+## bay (Angus 2026-12-31: ore you drop off there counts for crafting).
+func have(i: int) -> int:
+	return int(g.S.stock[i]) + in_bay(i)
+
+## Units of a material standing in your base's cargo bay.
+func in_bay(i: int) -> int:
+	return int(g.cbay.items("base").get("ore:%d" % i, 0)) if g.get("cbay") != null else 0
+
+## Use n of a material: from your stock first, the rest out of the cargo bay.
+## Check have() first.
+func use(i: int, n: int):
+	var s := mini(n, int(g.S.stock[i]))
+	g.S.stock[i] = int(g.S.stock[i]) - s
+	if n > s:
+		var it: Dictionary = g.cbay.items("base")
+		var id := "ore:%d" % i
+		it[id] = int(it.get(id, 0)) - (n - s)
+		if int(it[id]) <= 0:
+			it.erase(id)
+
 func is_made(i: int) -> bool:
 	return str(g.db.res(i).source) == "made"
 
@@ -219,11 +240,11 @@ func local_cost(mats: Dictionary) -> Dictionary:
 			off.append(str(g.db.res(int(r)).name))
 	return {"cr": cr, "local": off.is_empty(), "off": off}
 
-## What a set of materials ({res index: n}) is short of in your stock.
+## What a set of materials ({res index: n}) is short of in your stock and bay.
 func missing_of(mats: Dictionary) -> Dictionary:
 	var out := {}
 	for r in mats:
-		var miss: int = int(mats[r]) - int(g.S.stock[int(r)])
+		var miss: int = int(mats[r]) - have(int(r))
 		if miss > 0:
 			out[int(r)] = miss
 	return out
@@ -673,12 +694,12 @@ func flow_of(wi: int) -> Dictionary:
 		flow[wi] = {"mined": 0.0, "delivered": 0.0, "processed": 0.0, "r_mined": 0.0, "r_delivered": 0.0, "r_processed": 0.0}
 	return flow[wi]
 
-## Spend credits and stock materials atomically.
+## Spend credits and materials (stock, then cargo bay) atomically.
 func can_pay(credits: float, mats: Dictionary) -> bool:
 	if float(g.S.credits) < credits:
 		return false
 	for k in mats:
-		if int(g.S.stock[int(k)]) < int(mats[k]):
+		if have(int(k)) < int(mats[k]):
 			return false
 	return true
 
@@ -687,7 +708,7 @@ func pay(credits: float, mats: Dictionary) -> bool:
 		return false
 	g.S.credits = float(g.S.credits) - credits
 	for k in mats:
-		g.S.stock[int(k)] = int(g.S.stock[int(k)]) - int(mats[k])
+		use(int(k), int(mats[k]))
 	return true
 
 func missing_text(credits: float, mats: Dictionary) -> String:
@@ -695,9 +716,9 @@ func missing_text(credits: float, mats: Dictionary) -> String:
 	if float(g.S.credits) < credits:
 		parts.append("₢" + g.fmt(credits - float(g.S.credits)))
 	for k in mats:
-		var have := int(g.S.stock[int(k)])
-		if have < int(mats[k]):
-			parts.append(str(int(mats[k]) - have) + " " + g.db.res(int(k)).name)
+		var got := have(int(k))
+		if got < int(mats[k]):
+			parts.append(str(int(mats[k]) - got) + " " + g.db.res(int(k)).name)
 	return "Need " + ", ".join(parts) if not parts.is_empty() else ""
 
 # ------------------------------------------------------------- structures
@@ -769,9 +790,11 @@ func recipe_of(b: Dictionary) -> Dictionary:
 			return r
 	return {}
 
-func has_inputs(r: Dictionary) -> bool:
+## bay: count the ore in your cargo bay too. A recipe you picked or a
+## production order may use it; plain Auto leaves your crates alone.
+func has_inputs(r: Dictionary, bay := false) -> bool:
 	for k in r.inp:
-		if int(g.S.stock[int(k)]) < int(r.inp[k]):
+		if (have(int(k)) if bay else int(g.S.stock[int(k)])) < int(r.inp[k]):
 			return false
 	return true
 
@@ -820,7 +843,7 @@ func process(b: Dictionary, wi: int, dt: float):
 		var r := recipe_of(b)
 		if r.is_empty():
 			r = auto_recipe(b.key)
-		if r.is_empty() or not has_inputs(r):
+		if r.is_empty() or not has_inputs(r, true):
 			b.status = "starved" if not available_recipes(b.key).is_empty() else "no recipes"
 			if not r.is_empty():
 				b.status = "starved: " + g.db.mats_text(r.inp)
@@ -831,7 +854,7 @@ func process(b: Dictionary, wi: int, dt: float):
 				b.status = "output full: empty your cargo bay"
 				return
 		for k in r.inp:
-			g.S.stock[int(k)] = int(g.S.stock[int(k)]) - int(r.inp[k])
+			use(int(k), int(r.inp[k]))
 		b.busy = r.key
 		b.prog = 0.0
 	var rec: Dictionary = {}

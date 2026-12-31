@@ -74,7 +74,7 @@ func build_industry():
 			ui.add_live(card.get_meta("bar"), func(): return float(b.get("prog", 0.0)))
 		ig.add_child(card)
 	ui.body.add_child(ui.header("Corporate stock"))
-	ui.body.add_child(ui.wrap_lbl("Money ores are sold the moment they are delivered. Crafting materials are kept for crafting (Ship > Recipes, X) and your plants. Common materials trade through this system's station stores: you buy them from any store that holds their good (cheapest where the station makes it) and sell them where the station uses it, at half its rate. Rare finds trade at the old exchange price. What your hub can't store goes to your base's cargo bay as crates: load it into your hold and sell it at a station.", 8, ui.C_DIM, 700))
+	ui.body.add_child(ui.wrap_lbl("Money ores are sold the moment they are delivered. Crafting materials are kept for crafting (Ship > Recipes, X) and your plants. Common materials trade through this system's station stores: you buy them from any store that holds their good (cheapest where the station makes it) and sell them where the station uses it, at half its rate. Rare finds trade at the old exchange price. What your hub can't store goes to your base's cargo bay as crates. Crafting uses ore in the bay too, once your stock runs out. To sell it, load it into your hold and take it to a station.", 8, ui.C_DIM, 700))
 	var ex: String = g.industry.stockpile_text()
 	if ex != "":
 		ui.body.add_child(ui.wrap_lbl(ex, 8, ui.C_TEXT, 700))
@@ -83,7 +83,8 @@ func build_industry():
 		if g.db.is_money(i):
 			continue
 		var have := int(g.S.stock[i])
-		if have <= 0 and not g.S.discovered.get(str(i), false):
+		var bay: int = g.industry.in_bay(i)
+		if have + bay <= 0 and not g.S.discovered.get(str(i), false):
 			continue
 		var r: Dictionary = g.db.res(i)
 		var bp: float = g.industry.material_buy_price(i, 10)
@@ -93,8 +94,8 @@ func build_industry():
 		var as_good := ("  (trades as %s)" % g.merchant.goods_name(gk)) if gk != "" else ""
 		var buy := ui.shop_gate(ui.btn("Buy 10", func(): g.industry.buy_material(i, 10), float(g.S.credits) < bp * 10.0 or bl != "", (bl if bl != "" else "10 for ₢" + g.fmt(bp * 10.0)) + as_good, 8), "gear", true, "Buy")
 		var sell := ui.shop_gate(ui.btn("Sell 10", func(): g.industry.sell_stock(i, 10), have <= 0 or sl != "", (sl if sl != "" else "About ₢" + g.fmt(g.industry.material_sell_price(i, clampi(have, 1, 10))) + " each") + as_good, 8), "gear", true, "Sell")
-		var card := Page.card(ui, Page.cell_w(sg), {"col": g.db.rarity_color(g.db.rarity(i)), "title": r.name, "dim": have <= 0,
-			"tag": "%d" % have, "tag_col": Color.WHITE, "sub": "Tier %d" % g.db.tier(i), "acts": [buy, sell]}.merged(Models.res(g, i)))
+		var card := Page.card(ui, Page.cell_w(sg), {"col": g.db.rarity_color(g.db.rarity(i)), "title": r.name, "dim": have + bay <= 0,
+			"tag": "%d" % have, "tag_col": Color.WHITE, "sub": "Tier %d" % g.db.tier(i) + ("  ·  %d in the cargo bay" % bay if bay > 0 else ""), "acts": [buy, sell]}.merged(Models.res(g, i)))
 		sg.add_child(card)
 	ui.body.add_child(sg)
 	ui.body.add_child(ui.header("Megastructures"))
