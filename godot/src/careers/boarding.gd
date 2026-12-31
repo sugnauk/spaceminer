@@ -248,6 +248,13 @@ func mission_for(o: Dictionary) -> Dictionary:
 func board(o: Dictionary) -> bool:
 	if not boardable(o) or g.get("scenes") == null or g.get("ground") == null:
 		return false
+	if g.exchange.run.aboard(o, ship_name(o), func(): return _go_aboard(o)):
+		return true                # alongside her first, seen from behind your ship
+	return _go_aboard(o)
+
+func _go_aboard(o: Dictionary) -> bool:
+	if not boardable(o):
+		return false
 	var m := mission_for(o)
 	if (lawful(o) or str(o.get("crew", "")) == "police") and not o.get("pirated", false) and g.get("law") != null:
 		o.pirated = true

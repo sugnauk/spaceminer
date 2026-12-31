@@ -86,6 +86,8 @@ func _init(game):
 func clear():
 	if g.get("cfx") != null:
 		g.cfx.clear()
+	if g.get("fwounds") != null:
+		g.fwounds.clear()
 	if g.get("abilities") != null:
 		g.abilities.clear()
 	if g.get("foeab") != null:
@@ -459,6 +461,7 @@ func step(wi: int, dt: float):
 			bubble.erase(id)
 	step_bolts(wi, ws, dt)
 	g.cfx.step(dt)
+	g.fwounds.step(dt)
 	if g.get("abilities") != null:
 		g.abilities.step(wi, dt)
 	if g.get("foeab") != null:

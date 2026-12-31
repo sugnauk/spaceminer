@@ -58,6 +58,7 @@ var strip: Array = []           # the stops of that ride (transit_hud.gd)
 var express: Array = []         # how far along each is
 var towers := {}                # cell -> [[model, p, order, half, high]]
 var sights
+var kept: Array = []            # Rect2s a stop keeps clear of clutter (tube_rooms.gd)
 var yards                       # the streets by the line and who is in them, where the plan has them
 var rooms
 var stores                      # the big stores in it (station_stores.gd)
@@ -160,6 +161,7 @@ func make_plan() -> Dictionary:
 		turn.append((pts[(i + 1) % pts.size()] - pts[posmod(i - 1, pts.size())]).angle())
 	var gr = grid_of(plan)
 	_lanes(gr)
+	Rooms.Show.sink(gr, plan)
 	court.lay(gr, Wonders.foot(self))
 	var shops := {}
 	for id in plan.shops:
@@ -370,7 +372,7 @@ func _between():
 				add_static(_between_floor(x, y), at(0, x + 0.5, y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + y * T)
 	if yards != null:
 		yards.build()
-	var deal := Houses.deal(str(plan.look), int(plan.seed))
+	var deal = Houses.deal(str(plan.look), int(plan.seed)) if yards == null else yards.homes()
 	for b in plan.blocks:
 		var kind := int(b[4])
 		var salt := Vary.cell_hash(b[0], b[1], 41)
@@ -412,6 +414,9 @@ func _stop(i: int):
 		lamp(p)
 		glow(p, 80.0, Color(Color(str(areas[i].col)), 0.3))
 		add_prop("vx_sm_stoppost", p, HALL_SLOT, 0.0, Vector2(12, 8))
+		if str(rs.get("dress", "")) == "banners":
+			for u in [44.0, 210.0]:
+				add_prop("vx_int_banner", p + f * s * u + n * 14.0, ZONE_SLOT + 6, 0.0, Vector2(10, 6))
 		decor("bench", p + f * s * 60.0, ang if absf(sin(ang)) > 0.5 else 0.0, Vector2(20, 10))
 		for k in range(3):
 			add_spot("watch", q[0] + n * (PLAT_AT + 6.0) + f * s * (84.0 + k * 26.0), (-n).angle(), 0)
@@ -430,7 +435,7 @@ const GREEN := {"port": "d", "hangar": "a", "exchange": "a", "shops": "c", "food
 
 ## Green, seats and stalls on the raised floors between one shop and the next.
 func _scatter():
-	var off: Array = []
+	var off: Array = kept.duplicate()
 	var tall: Array = []
 	for z in range(Items.ZONES.size()):
 		if zone_open(z):
@@ -538,6 +543,19 @@ func _process(dt: float):
 	if stores != null and g != null and not leaving:
 		stores.step(dt)
 	super(dt)
+	if rooms != null and g != null and not leaving:
+		rooms.show.step(dt)
+
+## The ships on the sales floor are decks of their own.
+func floor_z(p: Vector2) -> float:
+	var z: float = rooms.show.floor_z(p) if rooms != null and riding < 0 else 0.0
+	return z if z > 0.0 else super(p)
+
+func blocked(p: Vector2, r: float) -> bool:
+	return super(p, r) or (rooms != null and rooms.show.blocked(p, r))
+
+func hidden_at(p: Vector2) -> bool:
+	return rooms.show.hides(p) or (not rooms.show.aboard(p) and super(p))
 
 func _step_trams(dt: float):
 	var tr: Dictionary = trams[0]

@@ -53,7 +53,7 @@ func _watch(p: Vector2, face: float):
 	room.add_spot("watch", p, face, 0)
 
 ## A floor sunk below the deck, its far wall and a kerb and rail round it.
-func _sink(r: Rect2, floor_nm := "vx_sd_floor_works"):
+func _sink(r: Rect2, floor_nm := "vx_sd_floor_works", odd := "vx_sd_floor_steel"):
 	var T: float = room.T
 	pits.append(r)
 	_solid(r.grow(5.0))
@@ -62,9 +62,9 @@ func _sink(r: Rect2, floor_nm := "vx_sd_floor_works"):
 	for y in range(ny):
 		for x in range(nx):
 			var p := r.position + Vector2(x + 0.5, y + 0.5) * T
-			var nm := floor_nm if (x + y * 3) % 5 else "vx_sd_floor_steel"
+			var nm := floor_nm if (x + y * 3) % 5 else odd
 			if y == 0 or y == ny - 1 or x == 0 or x == nx - 1:
-				nm = "vx_sd_floor_steel"
+				nm = odd
 			room.add_static(nm, p, room.HALL_SLOT, 0.0, z0 - PIT, -20000.0 + p.y)
 	for x in range(nx):
 		room.add_static("vx_sm_pit", Vector2(r.position.x + (x + 0.5) * T, r.position.y + 2.0), room.HALL_SLOT, 0.0, z0 - PIT, -15000.0)

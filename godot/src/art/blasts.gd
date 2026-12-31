@@ -165,6 +165,11 @@ func kill(s: Dictionary, vel := Vector2.ZERO) -> bool:
 		return false
 	var lv: int = LEVEL_OF.get(str(g.combat.SIZE.get(str(s.cls), "light")), 1)
 	blow(str(m[0]), float(m[1]), lv, s.p, float(s.a), vel, Color(0, 0, 0, 1), -1.0, str(s.cls) != "pdturret")
+	var torn: String = g.fwounds.torn(s) if g.get("fwounds") != null else ""
+	if torn != "":
+		for h in hulks:
+			if h.home == s.p and float(h.t0) == float(g.time):
+				h.whole = torn         # with the holes you shot in it
 	return true
 
 ## Your own ship goes, at once: there is no time to watch it burn first.

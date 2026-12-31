@@ -201,11 +201,11 @@ func _rounds(v, t: float):
 			tint[key][1] = v.energy(tint[key][0])
 		var a: float = (df.b_vel[i] as Vector2).angle()
 		if kd == 0:
-			Energy.mid(v, "vx_fx_round", p, LIFT, a, 1.0 if mine else 0.9, tint[key][1], TOP)
+			Energy.mid(v, "vx_fx_round", p, LIFT, a, 1.35 if mine else 0.9, tint[key][1], TOP)
 			continue
 		var R: Array = ROUNDS[kd]
 		var nm := str(R[0]) if int(R[1]) == 1 else str(R[0]) % posmod(int(t * 24.0) + i, int(R[1]))
-		Energy.mid(v, nm, p, LIFT, a, float(R[2]), tint[key][1], TOP + kd)
+		Energy.mid(v, nm, p, LIFT, a, float(R[2]) * (1.25 if mine else 1.0), tint[key][1], TOP + kd)
 
 ## Your missiles and theirs: a rocket on its exhaust, smoke hanging behind.
 ## A bomber's torpedo (galaxy/battle_goals.gd): a missile twice the size.

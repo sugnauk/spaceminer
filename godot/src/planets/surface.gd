@@ -1587,7 +1587,7 @@ func elev(p: Vector2) -> float:
 	return Gen.elev(map, p)
 
 func ground_lift(p: Vector2) -> float:
-	return Gen.lift_at(map, p) + (den_floor.height(p) if den_floor != null else 0.0) + (giant.rise(p) if giant != null else (street.rise(p) if street != null else 0.0))
+	return Gen.lift_at(map, p) + (store.show.floor_z(p) if store != null else 0.0) + (den_floor.height(p) if den_floor != null else 0.0) + (giant.rise(p) if giant != null else (street.rise(p) if street != null else 0.0))
 
 ## The site's own ground, whatever a giant beast has made of it.
 func site_lift(p: Vector2) -> float:
@@ -1899,7 +1899,7 @@ func _process(dt: float):
 	sm.set_shader_parameter("t", t)
 	vox.view_tan = vt
 	# a crown between you and the camera thins out
-	vox.xray_k = FootZoom.xray(vox.xray_k, flora.hiding or giant != null and giant.hides(player.p), dt)
+	vox.xray_k = FootZoom.xray(vox.xray_k, flora.hiding or store != null and store.show.hides(player.p) or giant != null and giant.hides(player.p), dt)
 	vox.xray_p = player.p - Vector2(0, ground_lift(player.p) * vt)
 	_weather_step()
 	if den_floor != null:
@@ -1910,6 +1910,7 @@ func _process(dt: float):
 	terrain.update(ent.city_bake(self, view_rect) if ent != null else view_rect, world.scale, vt)
 	vox.queue_redraw()
 	if store != null:
+		store.show.step(dt)
 		store.floors.view_tan = vt
 		store.floors.queue_redraw()
 	shade.queue_redraw()
@@ -3046,6 +3047,8 @@ func sort_low():
 		solid_n = -1
 
 func blocked(p: Vector2, r: float) -> bool:
+	if store != null and store.show.blocked(p, r):
+		return true
 	if not bool(map.get("whole", false)):
 		return super.blocked(p, r)
 	for d in [Vector2(r, 0), Vector2(-r, 0), Vector2(0, r * 0.6), Vector2(0, -r * 0.6)]:

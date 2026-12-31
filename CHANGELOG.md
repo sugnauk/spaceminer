@@ -2,6 +2,38 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.427.0 (2026-12-31)
+
+- The ships on show at Concord Prime, Central Free Port, Kepler, Clan Hold and Vharr Hive are open now: walk up the ramp and look round inside.
+- They stand in berths of their own, with seats, engines and spare wings between them.
+- Fixed: when the Talon opened up, a piece of its engine was left lying across the foot of its ramp.
+- The two ships in every outpost's ship yard stand on the ground with their ramps down: walk in and look round before you buy.
+- Every station and every city showroom now leads to the big Ship Sales Hall, where all the ships are full size and open to walk into. The smaller hall with closed ships is gone.
+
+## v0.426.0 (2026-12-31)
+
+- Ships you shoot come apart in front of you: holes torn where you hit them, fires, smoke and pieces breaking off.
+- Ship guns fire heavier, slower shots, and enemy ships on jobs take about half as many hits.
+- Enemy ships on jobs hit harder too, so keep moving.
+- A beaten ship can no longer outrun you for good.
+
+## v0.425.0 (2026-12-31)
+
+- Clan Hold is far bigger: a dead warship you ride through by tube, with five stops from the war council in its bow to the Prize Yard. You pass the Banner Wall, breakers and smithies on the way.
+- Vharr Hive is far bigger too, with five stops across its body and both its claws. The tube crosses open space between the claws.
+- Clans and Vharr live beside their lines in their own way: feast yards, forges and pine gardens at Clan Hold, broods, sap pools and fungus beds at the Hive.
+
+## v0.424.0 (2026-12-30)
+
+- Docking is one flight now: the camera drops in behind your ship and you fly into the real station, your own base or a mothership, down to your pad with no black screen in between. Leaving is the same way back out, looking back at the place you left.
+- Motherships show in full as you come in to their harbour, and a crippled warship is as big as she should be beside yours when you go to board her.
+- Landing at your base, the camera stays back until your ship is down in her bay.
+- Once you have flown into a kind of dock you can skip the flight.
+
+## v0.423.1 (2026-12-30)
+
+- A ride to a further stop now takes clearly longer, on station tubes, station trams and city trains alike.
+
 ## v0.423.0 (2026-12-30)
 
 - Landing on a planet is one flight now: the camera drops in behind your ship, you come through the fire and the clouds with the city ahead, bend in over the houses, and it swings overhead as you reach your pad. Leaving is the same way back up.

@@ -65,6 +65,8 @@ func muzzle(p: Vector2, dir: Vector2, own: int, col: Color, sfx := "", k := 1.0,
 ## hull: some got through to the hull; kill: it died.
 func landed(s: Dictionary, at: Vector2, shield: bool, hull: bool, kill: bool, r: float):
 	stats.marks = int(stats.marks) + 1
+	if hull and g.get("fwounds") != null:
+		g.fwounds.at(s, at)
 	var k := 2 if kill else (1 if hull else 0)
 	var id := int(s.get("id", -1))
 	# one live marker per ship: the newest hit (a kill always wins)

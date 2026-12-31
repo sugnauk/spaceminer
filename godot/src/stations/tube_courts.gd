@@ -30,13 +30,7 @@ func _init(r):
 	floors = LAID
 	roofs = TOPS
 	streets = WAYS
-
-func look(x: float, y: float) -> String:
-	for i in range(room.plan.areas.size()):
-		var a: Array = room.plan.areas[i]
-		if Rect2(a[0], a[1], a[2], a[3]).grow(MARKET).has_point(Vector2(x, y)):
-			return room.plan.quarters[i]
-	return "court"
+	between = "court"
 
 ## Dark stone with a gilt line, the merchant houses' own.
 func ground(x: int, y: int) -> String:
