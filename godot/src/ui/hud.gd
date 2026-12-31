@@ -1092,10 +1092,12 @@ func open_fence():
 	card.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	card.set_text("OUTER RIM  ·  BLACK MARKET", "THE FENCE", "No names, no receipts. Contraband sells here at the fence's price; a shielded compartment hides more of it from scans.")
 	var lv_ := int(cb_.st().compartment) + 1
-	if cb_.total() > 0:
-		card.add_button("Fence %d units: ₢%s" % [cb_.total(), g.fmt(cb_.sale_value())], func():
+	if cb_.sale_units() > 0:
+		card.add_button("Fence %d units: ₢%s" % [cb_.sale_units(), g.fmt(cb_.sale_value())], func():
 			cb_.sell_all()
 			open_fence(), true)
+	elif cb_.total() > 0:
+		card.body.text += "\n\nYou're keeping all your contraband."
 	else:
 		card.body.text += "\n\nYou carry no contraband."
 	if lv_ < cb_.COMPARTMENT.size():

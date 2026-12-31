@@ -232,7 +232,7 @@ func _sell():
 		var offer: float = cb.sell_offer(where, id)
 		if id.begins_with("illicit:"):
 			illicit = true
-		if lk == "":
+		if lk == "" and not g.loadout.kept(id):
 			total += offer
 		box.add_child(_sell_row(where, id, n, lk, offer))
 	if illicit and not cb.fence_here():
@@ -241,8 +241,9 @@ func _sell():
 	action("Sell everything this market takes  ·  ₢%s" % g.fmt(total), func():
 		var got := 0.0
 		for r in rows:
-			got += cb.sell(str(r[0]), str(r[1]))
-		_sold(got), total <= 0.0, "This market won't take anything you have" if total <= 0.0 else "", true)
+			if not g.loadout.kept(str(r[1])):
+				got += cb.sell(str(r[0]), str(r[1]))
+		_sold(got), total <= 0.0, "Nothing this market takes that you aren't keeping" if total <= 0.0 else "", true)
 
 func _sell_row(where: String, id: String, n: int, lk: String, offer: float) -> Control:
 	var cb = g.cbay
@@ -271,6 +272,14 @@ func _sell_row(where: String, id: String, n: int, lk: String, offer: float) -> C
 		pr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pr.custom_minimum_size.x = 230
 	h.add_child(pr)
+	var held: bool = g.loadout.kept(id)
+	var kb: Button = g.ui.btn("Kept" if held else "Keep", func():
+		g.loadout.set_keep(id, not held)
+		rebuild(), false, "\"Sell everything\" leaves it alone. Tap to undo." if held else "Leave it out of \"Sell everything\"", 8)
+	kb.custom_minimum_size.x = 60
+	if held:
+		kb.add_theme_color_override("font_color", g.ui.C_GOLD)
+	h.add_child(kb)
 	var b: Button = g.ui.btn("Sell  ₢%s" % g.fmt(offer) if lk == "" else "Can't sell", func(): _sold(cb.sell(where, id)), lk != "", lk if lk != "" else ("After the deck crew's ₢%s" % g.fmt(cb.unload_fee("x", n)) if where == "hold" else "The whole lot"), 8)
 	b.custom_minimum_size.x = 120
 	h.add_child(b)

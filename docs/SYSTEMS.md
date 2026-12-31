@@ -477,6 +477,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 - `acts` (one per on-foot scene: what your hands do (`used()`, `play()`, `pose()`), voxel shots and hits (`draw_shots()`), enemy falls (`fell()`), bound and freed people (`person()`, `loose()`), short effects (`seq()`, `bit()`, `chips()`); looks only, with its own random numbers. Pose strings are `act:<arms>:<legs>[:<tool>]`. The loot window opens a moment after the key (`then()`, at once in tests) and freed people take about a second to stand),
 - `gear`,
 - `loadout`,
+  - Keep marks: `kept(k)`/`set_keep()` by kind (a loot key or a hold id like `ore:2`, `goods:food`, `illicit:x`), saved as `keep` in loadout's store, only your own choices; rare finds (`odd.showable`) start kept. Every sell-everything action must skip kept kinds: `loadout.sell_all`, the cargo panel's button, `contraband.sell_all` (`sale_units_of()`), a crew boss's `btrade.bulk_goods`. A named single sale still works.
 - `floor_items` (`g.dropped`: things you drop with B and pick up with E; save key `floor` keeps what you leave on your ship or at your base, site and bay drops clear when you leave),
 - `suits` (18 armour sets in `SETS`, each its own design in `art/voxel/pipeline/suits.py`; packs carry `guns`),
 - `companions` (+ follow),
