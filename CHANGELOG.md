@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.430.0 (2026-12-31)
+
+- Boss fights are easier to see: the room dims behind you, and a thin line goes round you and the boss.
+- A boss's line turns red as an attack comes, and a faint mark shows where it will land.
+- Quick boss attacks take a little longer to come, and so do the giant beasts' attacks.
+- Sandstorms and blizzards hold off while you fight a boss.
+
 ## v0.429.0 (2026-12-31)
 
 - Cutting your lights at a smuggling drop-off is a real moment now: the lamps on your hull go out one by one, the engines wind down and cool, and the sky goes dark.
