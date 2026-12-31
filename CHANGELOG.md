@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.435.0 (2026-12-31)
+
+- The Wristlink has a search box on every page: type a page, a place, a person or an item and go straight to it.
+- Your own things say where they are, such as in your hold, on your ship's weapon wall or in your base's armoury.
+- On a phone or a gamepad the letters are keys on the screen. On a keyboard, press / to start typing.
+- Typing in a box no longer steers or fires your ship.
+
 ## v0.434.0 (2026-12-31)
 
 - Every ship and gun of yours keeps a logbook now: where you got it, the jobs you did with it, its big fights and bosses, when you lost it and when you came back for it.
