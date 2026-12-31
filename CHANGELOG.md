@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.436.0 (2026-12-31)
+
+- Highbank, Aurora, Glacier and Ember are far bigger, with three stops each joined by a tube. Every shop you know is still there.
+- Each has its own trade beside the line: Highbank's strongrooms, Aurora's falls of light over still water, Glacier's ice works with their wire saws, and the open mine at Ember.
+- Each has its own streets too: clipped gardens and chess tables at Highbank, music and still pools at Aurora, hot tubs and broth at Glacier, claims and smithies at Ember.
+
 ## v0.435.0 (2026-12-31)
 
 - The Wristlink has a search box on every page: type a page, a place, a person or an item and go straight to it.
