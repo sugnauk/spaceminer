@@ -14,7 +14,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_split, test_material_trade, test_round_trip, test_output_export, test_local_cost, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats, test_ship_marks, test_upgrade_refund, test_sustained, test_mastery,
+	return [test_split, test_material_trade, test_round_trip, test_output_export, test_bay_ore, test_local_cost, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats, test_ship_marks, test_upgrade_refund, test_sustained, test_mastery,
 		test_goal_plan, test_make_it, test_tiers, test_save_compat, test_only_miners_mine, test_diggers, test_ship_parts, test_parts_leave_hull, test_folding_wings, test_steering_jets]
 
 func run_all():
@@ -269,6 +269,50 @@ func test_output_export():
 	g.cbay.st().base = {}
 	g.S.stock[iron] = 0
 	g.S.stock[idx("Crystal")] = 0
+
+## Ore in your base's cargo bay counts for crafting, after your stock.
+func test_bay_ore():
+	var ind = g.industry
+	var iron := idx("Iron")
+	var id := "ore:%d" % iron
+	g.cbay.st().base = {id: 30}
+	g.S.stock[iron] = 10
+	ok(ind.have(iron) == 40 and g.crafting.have(iron) == 40, "stock and bay count together")
+	ok(ind.missing_of({iron: 45}) == {iron: 5}, "only what neither holds is missing")
+	ok(ind.pay(0.0, {iron: 25}) and int(g.S.stock[iron]) == 0 and int(g.cbay.items("base")[id]) == 15, "stock goes first, the bay pays the rest")
+	ok(not ind.pay(0.0, {iron: 16}) and int(g.cbay.items("base")[id]) == 15, "too little takes nothing")
+	ok(ind.pay(0.0, {iron: 15}) and not g.cbay.items("base").has(id), "an emptied lot is gone from the bay")
+	# the crafting bench, with everything it needs in the bay
+	var b: Dictionary = g.crafting.of_kind("munition").filter(func(q): return g.crafting.has(str(q.key)))[0]
+	var mats: Dictionary = g.crafting.mats_for(b)
+	g.pilot.st().missiles = 0
+	for r in mats:
+		g.S.stock[int(r)] = 0
+		g.cbay.st().base["ore:%d" % int(r)] = int(mats[r])
+	ok(g.crafting.craft(str(b.key), "workshop"), "the bench builds from bay ore: " + g.crafting.lock(str(b.key), "workshop"))
+	ok(g.cbay.items("base").is_empty(), "and uses it up")
+	# plants: plain Auto leaves the crates alone, a picked recipe uses them
+	var rec: Dictionary = {}
+	for q in g.db.data.RECIPES:
+		if q.building == "refinery" and not q.has("plan") and (q.inp as Dictionary).has(str(iron)):
+			rec = q
+			break
+	for i in range(g.db.res_count):
+		g.S.stock[i] = 0
+	for k in rec.inp:
+		g.cbay.st().base["ore:%d" % int(k)] = int(rec.inp[k])
+	var p := {"key": "refinery", "recipe": "auto", "busy": "", "prog": 0.0, "status": ""}
+	ind.process(p, 0, 0.01)
+	ok(str(p.busy) == "" and not g.cbay.items("base").is_empty(), "plain Auto leaves your crates alone")
+	var out := int((rec.out as Dictionary).keys()[0])
+	g.S.worlds[0].structures.append({"key": "refinery", "p": Vector2.ZERO, "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle"})
+	g.goals.craft_order(out, 1)
+	ok(str(g.goals.pick_recipe("refinery").get("key", "")) == str(rec.key), "a production order can use the bay")
+	g.goals.toggle_run()
+	p.recipe = str(rec.key)
+	ind.process(p, 0, 0.01)
+	ok(str(p.busy) == str(rec.key) and g.cbay.items("base").is_empty(), "a recipe you picked uses the bay")
+	g.cbay.st().base = {}
 
 func test_bench():
 	var iron := idx("Iron")

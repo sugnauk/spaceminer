@@ -372,7 +372,7 @@ func objectives(o: Dictionary) -> Array:
 		"talk":
 			steps = [[go, here], ["Dock and meet %s in the Oruun quarter, up the tower lift" % str(o.npc_name), false]]
 		"deliver", "rare":
-			var have := int(g.S.stock[int(o.res)]) if int(o.get("res", -1)) >= 0 else 0
+			var have: int = g.industry.have(int(o.res)) if int(o.get("res", -1)) >= 0 else 0
 			steps = [["Stock %s  %d/%d" % [str(g.db.res(int(o.res)).name), mini(have, int(o.n)), int(o.n)], have >= int(o.n)], ["Hand in at your station", false]]
 		"clear":
 			steps = [[go, here], ["Clear sector %d" % (int(o.get("sector", 0)) + 1), false]]

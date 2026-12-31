@@ -105,7 +105,7 @@ func _here():
 			box.add_child(para("On its way here: %d %s from %s, %s" % [int(s.items[k]), cb.item_name(str(k)), cb.place_name(str(s.from)), _eta(float(s.eta))], g.ui.C_DIM))
 	box.add_child(para("Click a crate to pick its lot, or drag it from one side to the other. %s" % ("Your base's loader robots work for free." if place == "base" else "The deck crew charge ₢%s a unit to unload (at least ₢%s); loading is free, and free at your base." % [str(int(cb.UNLOAD_UNIT)), g.fmt(cb.UNLOAD_MIN)]), g.ui.C_DIM))
 	if place == "base":
-		box.add_child(para("Your base has no market: sell at a station's bay services terminal, or send crates there from Elsewhere.", g.ui.C_DIM))
+		box.add_child(para("Ore in the bay counts for crafting. Your base has no market: sell at a station's bay services terminal, or send crates there from Elsewhere.", g.ui.C_DIM))
 
 func _grid_box(side: String, title: String, lay: Dictionary, cs: float, acc: Color) -> VBoxContainer:
 	var v := VBoxContainer.new()

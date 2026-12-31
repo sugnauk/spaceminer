@@ -179,7 +179,7 @@ func build_book(body: VBoxContainer):
 		if unlocked:
 			d.acts = []
 			for n in [5, 20]:
-				d.acts.append(ui.btn("Make %d" % n, func(): g.goals.craft_order(res, int(g.S.stock[res]) + n), false, "Craft order: plants on Auto make %d more %s" % [n, ", ".join(outs)], 8))
+				d.acts.append(ui.btn("Make %d" % n, func(): g.goals.craft_order(res, g.industry.have(res) + n), false, "Craft order: plants on Auto make %d more %s" % [n, ", ".join(outs)], 8))
 		else:
 			d.lines = [["Buy the " + str(g.plans.def(r.plan).name), ui.C_GOLD]]
 		grid.add_child(Page.card(ui, Page.cell_w(grid), d))
