@@ -1033,6 +1033,8 @@ func step_player(wi: int, dt: float, trigger: bool):
 		for s in w.get("warships", []):
 			if g.pilot.targetable(s):
 				var d: float = s.p.distance_squared_to(g.S.player)
+				if d < bd and not g.cover.open(s.p):
+					d = bd - 1.0 if best.is_empty() else INF      # behind a rock: only if there is nobody else
 				if d < bd:
 					bd = d
 					best = s

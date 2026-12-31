@@ -454,6 +454,7 @@ func test_combat_feedback():
 	test_foe_wounds()
 	test_foe_pilots()
 	test_gun_heat()
+	test_cover()
 
 ## Space combat overhaul stage 3 (tactics.gd): wings, breaks, running, aces.
 func test_enemy_tactics():
@@ -1207,6 +1208,48 @@ func test_gun_heat():
 	ok(not gh.venting(s) and gh.foe_shot(s, 0.2), "then it shoots again")
 	w.warships = []
 	g.dogfight.clear()
+
+## Asteroids and wrecks in a fight (cover.gd): they stop shots and hide you.
+func test_cover():
+	var cv = g.cover
+	var df = g.dogfight
+	var wi := int(g.S.current)
+	var w: Dictionary = g.S.worlds[wi]
+	w.warships = []
+	df.clear()
+	g.S.velocity = Vector2.ZERO
+	g.S.player = Vector2(2000, 0)
+	var me: Vector2 = g.S.player
+	var f: Dictionary = g.combat.spawn(wi, "vharr", "fighter", me + Vector2(300, 0))
+	f.state = "engage"
+	f.aggro = true
+	ok(cv.sees(f) and cv.stop(me, f.p) == Vector2.INF, "in the open it sees you")
+	cv._put(me + Vector2(150, 0), 40.0)
+	var at: Vector2 = cv.stop(me, f.p)
+	ok(at.distance_to(me + Vector2(110, 0)) < 1.0, "a shot stops at the face of the rock")
+	ok(cv.stop(me + Vector2(150, 5), f.p) == Vector2.INF, "a gun built on the rock can fire")
+	df.spawn(me + Vector2(20, 0), Vector2(1100, 0), 1.0, 5.0, 0, "you")
+	var hp: float = f.hp
+	for i in range(20):
+		df.step_bolts(wi, w.warships, 0.02)
+	ok(float(f.hp) == hp and df.b_pos.is_empty(), "the rock takes your shot")
+	cv.eyes.clear()
+	var was: float = g.time
+	for i in range(20):
+		g.time += 0.1
+		cv.sees(f)
+	ok(cv.lost(f), "behind it long enough, it has lost you")
+	g.S.player = me + Vector2(0, 10)
+	ok(cv.aim_at(f) != g.S.player, "and goes by where it last saw you")
+	g.S.player = me + Vector2(150, 200)
+	g.time += 0.5
+	ok(cv.sees(f) and cv.aim_at(f) == g.S.player, "out in the open it has you again")
+	var to: Vector2 = cv.way(me, f.p, 10.0)
+	ok(to.y != 0.0 and cv.keep_out(me + Vector2(150, 1), 10.0).distance_to(me + Vector2(150, 0)) > 49.0, "enemies steer round it")
+	g.time = was
+	g.S.player = me
+	w.warships = []
+	df.clear()
 
 func test_foe_abilities():
 	var fe = g.foeab

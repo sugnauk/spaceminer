@@ -89,6 +89,7 @@ func clear():
 	if g.get("fwounds") != null:
 		g.fwounds.clear()
 		g.gheat.clear()
+		g.cover.clear()
 	if g.get("abilities") != null:
 		g.abilities.clear()
 	if g.get("foeab") != null:
@@ -276,7 +277,7 @@ func attack_run(wi: int, s: Dictionary, dt: float):
 		tc.roll_ace(s)
 	var spd: float = float(g.combat.cls(str(s.cls)).spd) * lerpf(0.35, 1.0, g.combat.esub(s, "engines"))
 	var turn: float = TURN.get(sz, 2.0) * (tc.turn_k(s) if tc != null else 1.0)
-	var me: Vector2 = g.S.player
+	var me: Vector2 = g.cover.aim_at(s)      # or where it last saw you
 	var to_me: Vector2 = me - s.p
 	var d := to_me.length()
 	st.t = float(st.t) + dt
@@ -343,6 +344,8 @@ func attack_run(wi: int, s: Dictionary, dt: float):
 			st.flanked = false       # each new run, a flanker swings round again
 	# turn the nose, thrust along it (fighters can't strafe)
 	var a := float(s.get("a", to_me.angle()))
+	var hull := minf(half(s).x, half(s).y) * 0.9
+	want = g.cover.way(s.p, want, hull)
 	var diff := wrapf((want - s.p).angle() - a, -PI, PI)
 	a += clampf(diff, -turn * dt, turn * dt)
 	s.a = a
@@ -353,10 +356,10 @@ func attack_run(wi: int, s: Dictionary, dt: float):
 	elif st.phase == "tail":
 		throttle = g.fpilots.tail_pace(s, spd)
 	st.v = (st.v as Vector2).lerp(fwd * spd * throttle, minf(1.0, dt * 2.2))
-	s.p = s.p + (st.v as Vector2) * dt
+	s.p = g.cover.keep_out(s.p + (st.v as Vector2) * dt, hull)
 	s.state = "engage"
 	# guns: only with the nose on you, in range, and guns working
-	if (st.phase == "run" or st.phase == "tail" and g.fpilots.on_tail(s) and g.fpilots.bursting(st)) and absf(diff) < (0.16 if s.has("ace") else 0.22) and d < ENEMY_RANGE and float(st.cd) <= 0.0:
+	if (st.phase == "run" or st.phase == "tail" and g.fpilots.on_tail(s) and g.fpilots.bursting(st)) and absf(diff) < (0.16 if s.has("ace") else 0.22) and d < ENEMY_RANGE and float(st.cd) <= 0.0 and g.cover.sees(s):
 		var cad: float = ENEMY_CADENCE.get(sz, 0.3) / (g.foeab.rate(s) if g.get("foeab") != null else 1.0)
 		st.cd = cad
 		enemy_shot(s, fwd, cad)
@@ -420,6 +423,8 @@ func turret_fire(s: Dictionary, dt: float):
 		var want: float = to - side
 		var turn: float = TURN.get(sz, 0.8) * lerpf(0.35, 1.0, g.combat.esub(s, "engines"))
 		s.a = a + clampf(wrapf(want - a, -PI, PI), -turn * dt, turn * dt)
+	if not g.cover.sees(s):
+		return               # a rock between you and it
 	var cad: float = ENEMY_CADENCE.get(sz, 0.4) / (g.foeab.rate(s) if g.get("foeab") != null else 1.0)
 	for i in range(hps.size()):
 		cds[i] = float(cds[i]) - dt
@@ -477,6 +482,7 @@ func step(wi: int, dt: float):
 		bubble[id] = float(bubble[id]) - dt * 3.0
 		if float(bubble[id]) <= 0.0:
 			bubble.erase(id)
+	g.cover.step(dt)
 	step_bolts(wi, ws, dt)
 	g.cfx.step(dt)
 	g.fwounds.step(dt)
@@ -498,7 +504,7 @@ func step_world_bolts(wi: int, dt: float):
 
 func step_bolts(wi: int, ws: Array, dt: float):
 	now.clear()
-	var rocky: bool = g.bfields.rocky()      # a battle among asteroids: they stop shots
+	var rocky: bool = g.cover.n > 0 or g.bfields.rocky()      # asteroids and wrecks stop shots (cover.gd)
 	var i := b_pos.size() - 1
 	while i >= 0:
 		if i >= b_pos.size():
@@ -509,11 +515,13 @@ func step_bolts(wi: int, ws: Array, dt: float):
 		var b: Vector2 = a + b_vel[i] * dt
 		var hit := false
 		if rocky:
-			var wall: Vector2 = g.bfields.stop(a, b)
+			var wall: Vector2 = g.cover.stop(a, b)
 			if wall != Vector2.INF:
 				_remove(i)
+				g.cover.stats.stopped = int(g.cover.stats.stopped) + 1
 				if not g.smoke:
-					g.fx_debris(wall, (a - b).normalized(), 0, 1)
+					g.fx_debris(wall, (a - b).normalized(), 0, 3)
+					g.blasts.add(wall, 7.0, 0.0, 8.0, "pop", Vector2.ZERO, true)
 				i -= 1
 				continue
 		if b_own[i] == 0:
