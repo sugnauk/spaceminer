@@ -304,7 +304,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - hit_shape (what a shot can hit on foot and the ellipse it is worked out with)
 - save (writing in steps, backups, migration, packed belts)
 - belt_pack (one belt as save columns, a slice at a time)
-- page_saver (browser: saves when the page is hidden or closed)
+- page_saver (browser: gets the save into the browser and warns when it isn't there; saves when the page is hidden; copy of your save as a file). The page's side: `bbPage` in `web/shell.html` (one tab at a time may write)
 - db
 - loader
 - scenes

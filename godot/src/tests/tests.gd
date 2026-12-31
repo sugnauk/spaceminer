@@ -262,7 +262,7 @@ var held := {}     # suite objects, held so their callables stay valid
 
 func core_suites() -> Array:
 	return [test_content, test_generation, test_orbit, test_orbit_turns, test_site_lookups, test_conservation, test_formation, test_delivery,
-		test_processing, test_market, test_contracts, test_jobs, test_ship, test_units, test_fleet_scaling, test_save, test_save_failed_write, test_save_fresh_backup, test_save_spread, test_save_on_foot, test_save_newer, test_offline, test_progression, test_plans,
+		test_processing, test_market, test_contracts, test_jobs, test_ship, test_units, test_fleet_scaling, test_save, test_save_failed_write, test_save_fresh_backup, test_save_copy, test_save_spread, test_save_on_foot, test_save_newer, test_offline, test_progression, test_plans,
 		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_ui_kit, test_exchange, test_loops, test_stress, test_perf, test_no_pixel_art, test_ferries, test_autoplay]
 
 func group_suites(name: String) -> Array:
@@ -2748,6 +2748,35 @@ func test_save_fresh_backup():
 	clear_saves(path)
 	for f in DirAccess.get_files_at("user://"):
 		if f.begins_with("test_fresh2.fresh-"):
+			DirAccess.remove_absolute("user://" + f)
+
+## A save kept as a file, loaded in the place of the game you have now.
+func test_save_copy():
+	var path := "user://test_copy.save"
+	var file := "user://test_picked.save"
+	clear_saves(path)
+	g.S.credits = 11.0
+	ok(g.saver.save(path) and g.saver.copy_file(path, file), "a copy of the save")
+	ok(g.saver.look(file) == "" and "₢11" in g.saver.about(g.saver.read(file)), "it can be loaded, and says what is in it")
+	g.S.credits = 22.0
+	g.saver.save(path)
+	var mine: String = g.saver.put_in(file, path)
+	ok(credits_in(path) == 11.0 and credits_in(mine) == 22.0, "the copy is the save now, and the game you had is backed up")
+	ok(g.saver.newest_fresh(path) == mine and credits_in(path + ".bak1") == 22.0, "and can be found again")
+	ok(g.saver.load_game(path) and float(g.S.credits) == 11.0, "the copy plays")
+	for c in [["junk", null], ["newer", g.saver.VERSION + 1], ["old galaxy", g.saver.ATLAS_VERSION - 1]]:
+		var f := FileAccess.open(file, FileAccess.WRITE)
+		if c[1] == null:
+			f.store_string("not a save, but long enough to look like something")
+		else:
+			f.store_var({"version": c[1], "worlds": []})
+		f.close()
+		ok(g.saver.look(file) != "" and g.saver.put_in(file, path) == "-" and credits_in(path) == 11.0, "%s: refused, and the save is as it was" % c[0])
+	ok(g.saver.put_in("user://no_such.save", path) == "-", "no file: refused")
+	clear_saves(path)
+	DirAccess.remove_absolute(file)
+	for f in DirAccess.get_files_at("user://"):
+		if f.begins_with("test_copy.fresh-"):
 			DirAccess.remove_absolute("user://" + f)
 
 ## Audit item 4: an autosave is spread over many frames, and what it writes is
