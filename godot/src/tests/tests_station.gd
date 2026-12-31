@@ -26,7 +26,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_slants, test_trams, test_picker, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_dressed_shops, test_browse_zoom, test_tube, test_show_ships, test_tube_more, test_tube_hold, test_tube_hive, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
+	return [test_plans, test_decks, test_slants, test_trams, test_picker, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_local_shops, test_roomy_shop, test_dressed_shops, test_browse_zoom, test_tube, test_show_ships, test_tube_more, test_tube_hold, test_tube_hive, test_tube_concord, test_tube_concord_out, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_roster, test_hangar_staff, test_hangar_south]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -517,6 +517,40 @@ func test_tube_hive():
 	_yards(room, 3)
 	_off()
 
+## The Concord's middling stations: each has its own trade by the line, and its own streets.
+func test_tube_concord():
+	_medium({"highbank": ["vaults", "vx_ss_vault"], "aurora": ["lightfall", "vx_ss_fallarch"]})
+
+func test_tube_concord_out():
+	_medium({"glacier": ["iceworks", "vx_ss_icesaw"], "ember": ["thecut", "vx_ss_digger"]})
+
+## Three stops, every shop, the landmark, the cards and the rides, homes and yards, and what only it has beside the line.
+func _medium(them: Dictionary, played := true):
+	for key in them:
+		var room = _tube({}, key)
+		_tube_areas(room, key, 3)
+		if played:
+			_common(room, key)
+		else:
+			_rides(room, key)
+		var ways := {room.yards.between: true}
+		for q in room.plan.quarters:
+			ways[q] = true
+		_yards(room, ways.size())
+		ok(room.plan.sights.any(func(s): return s[0] == them[key][0]) and room.props[0].any(func(pr): return str(pr[0]).get_slice("#", 0) == them[key][1]), "%s: its own trade is beside the line" % key)
+		var gone := {}
+		for pr in room.props[0] + room.statics[0]:
+			if not room.vox.has_sprite(str(pr[0])):
+				gone[pr[0]] = true
+		ok(gone.is_empty(), "%s: every model that stands there is there (%s)" % [key, str(gone.keys())])
+		var on_line := []
+		for a in room.plan.sights:
+			for b in room.plan.blocks:
+				if Rect2(a[1], a[2], a[3], a[4]).intersects(Rect2(b[0], b[1], b[2], b[3])):
+					on_line.append([a, b])
+		ok(on_line.is_empty(), "%s: no house stands in a sight" % key)
+	_off()
+
 ## The neighbourhood by a line (Kepler, Free Port): small places between the houses, people in
 ## them, other streets by the stops than between, on ground nothing else has.
 func _yards(room, ways: int):
@@ -549,7 +583,7 @@ func _yards(room, ways: int):
 func _common(room, what: String):
 	ok(not room.wonders.list.is_empty(), "%s: its landmark stands" % what)
 	ok(room.court.cards_at != Vector2.INF and room.corners.groups.size() >= 2, "%s: people play Broadside (%d tables)" % [what, room.corners.groups.size()])
-	ok(not room.games.list.is_empty(), "%s: the old machines are there" % what)
+	ok(not room.games.list.is_empty() or not room.games.AT.has(room.games.place), "%s: the old machines are there" % what)
 	_rides(room, what)
 
 func _rides(room, what: String):

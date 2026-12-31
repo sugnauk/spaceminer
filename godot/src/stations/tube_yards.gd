@@ -15,7 +15,8 @@ const Vary := preload("res://src/art/vx_vary.gd")
 const FLOOR := {"cafe": "tile", "washing": "stone", "garden": "stone", "stall": "tile", "green": "stone", "work": "decking"}
 const MARKET := 26.0            # how far from a stop's area its night market goes, tiles
 ## Whose streets the plan's "grown" are.
-const WHOSE := {"courts": "tube_courts", "hold": "tube_hold", "burrows": "tube_burrows"}
+const WHOSE := {"courts": "tube_courts", "hold": "tube_hold", "burrows": "tube_burrows",
+	"terraces": "tube_terraces", "snug": "tube_snug", "claims": "tube_claims"}
 const PACE := 24.0              # how fast they stroll
 const REST := 5.0               # and how long they stand at the end of it
 const NEAR := Vector2(760, 520) # who is drawn, from the middle of the screen
@@ -289,4 +290,4 @@ func draw(v):
 		_person(v, n, p, face, gone, going, "" if going else Folk.doing(n.who, str(n.act) if n.act != "" else "idle", t), 0.0 if going else Folk.glance(n.who, t))
 
 func _person(v, n: Dictionary, p: Vector2, face: float, gone: float, going: bool, arms: String, turn: float):
-	Folk.draw(v, n.who, p, face, 0.0, p.y, gone, going, arms, n.legs, turn)
+	Folk.draw(v, n.who, p, face, float(n.get("z", 0.0)), p.y, gone, going, arms, n.legs, turn)

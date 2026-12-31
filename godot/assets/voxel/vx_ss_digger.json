@@ -1,0 +1,48 @@
+{
+ "name": "vx_ss_digger",
+ "voxel": 1.5,
+ "w": 106,
+ "h": 90,
+ "pad": 1,
+ "depth": 41,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true,
+ "cuts": [
+  [
+   "vx_ss_digger",
+   -24.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  [
+   "vx_ss_digger_c1",
+   -48.375,
+   0.75,
+   28.5,
+   0.0005
+  ],
+  [
+   "vx_ss_digger_c2",
+   51.375,
+   1.875,
+   30.0,
+   0.001
+  ],
+  [
+   "vx_ss_digger_c3",
+   -10.5,
+   4.875,
+   69.75,
+   0.0015
+  ]
+ ],
+ "whole": [
+  302,
+  94,
+  132
+ ]
+}
