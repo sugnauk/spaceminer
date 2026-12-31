@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.432.0 (2026-12-31)
+
+- Enemy fighters get on your tail and stay there until you shake them off, and they weave, brake or turn hard when you are on theirs.
+- Gunships and bigger warships keep moving round you instead of stopping to shoot.
+- The camera comes closer in fights with small ships. "Never moves" in the camera setting turns it off.
+
 ## v0.431.0 (2026-12-31)
 
 - Mark valuables and cargo to keep, and the sell-everything buttons leave them alone.
