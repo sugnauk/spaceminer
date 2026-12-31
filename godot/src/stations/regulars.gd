@@ -117,7 +117,7 @@ func seat_captains(from: Array, bars: Array):
 ## On a station with a tube nobody walks to another stop, so they are where there
 ## is a meal, a seat and something to buy (if any stop has it all; at an event, on its ground).
 func _within_reach(from: Array) -> Array:
-	if show != null or not room.has_method("ride_tube"):
+	if show != null or not room.has_method("ride_tube") or room.stops.is_empty():
 		return from
 	var has := {}
 	for s in room.spots[0]:

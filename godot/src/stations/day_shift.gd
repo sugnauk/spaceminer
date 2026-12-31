@@ -541,7 +541,7 @@ func _area(p: Vector2) -> int:
 
 ## Where the tube stops in p's area.
 func _hub(p: Vector2) -> Vector2:
-	return room.stops[_area(p)].p if room.has_method("area_of") and _area(p) >= 0 else Vector2.INF
+	return room.stops[_area(p)].p if room.has_method("area_of") and not room.stops.is_empty() and _area(p) >= 0 else Vector2.INF
 
 # ----------------------------------------------------------- moving somebody
 

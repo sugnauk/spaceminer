@@ -33,10 +33,12 @@ Writes godot/src/stations/tube_plans.gd (tube_deck.gd reads it), for each statio
     court  the middle of the round the station's landmark stands in (deck_courts.gd)
     squares, tower  as in station_plans.py: where a festival or a cup is held
     own    a station that dresses the streets it shares with another its own way (tube_terraces.gd)
+    foot   a small station (tube_small.py): no line and no stops, you walk
+    ways   its streets: [tiles wide, [[x, y], ...]]
     look, seed  the houses beside the line (houses.gd)
     rows   one string per tile row: " " space or hull nobody comes near, "h" that
            hull where the map needs its outline, ":" streets or roofs, "r" the track bed,
-           "B" a block, "S" a sight; inside the areas "=" paving, "P" a platform's
+           "B" a block, "S" a sight, "+" a street you walk (tube_small.py); inside the areas "=" paving, "P" a platform's
            edge (no wall), "a".."e" the raised floor of area 0 to 4
 """
 import json
@@ -318,9 +320,11 @@ def curve(a, mids, b, da, db):
 
 
 def _more():
-    """The stations of three stops, from their own file (tube_medium.py)."""
+    """The stations of three stops, from their own file (tube_medium.py), and those without a tube (tube_small.py)."""
     import tube_medium
+    import tube_small
     LAYOUTS.update(tube_medium.LAYOUTS)
+    LAYOUTS.update(tube_small.LAYOUTS)
 
 
 def ring(lay):
@@ -521,6 +525,7 @@ def grown(lay, rng, used, g, area):
 
 def plan(name):
     lay = LAYOUTS[name]
+    K = lay.get("K", globals()["K"])
     p, m, _ = S.body(lay["body"])
     x0, y0 = float(p.X.min()), float(p.Y.min())
     W, H = int(np.ptp(p.X) / K) + 1, int(np.ptp(p.Y) / K) + 1
@@ -528,6 +533,10 @@ def plan(name):
     ii = np.clip(((xs - p.X[0, 0]) / S.U).round().astype(int), 0, m.shape[0] - 1)
     jj = np.clip(((p.Y[0, 0] - ys) / S.U).round().astype(int), 0, m.shape[1] - 1)
     hull = m[np.ix_(ii, jj)].T
+    docks = [[round((x - x0) / K, 2), round((y - y0) / K, 2), deg] for deg, x, y in S.SHAPES[lay["body"]]["docks"]]
+    if lay.get("foot"):
+        import tube_small
+        return tube_small.plan(name, lay, hull, [round(x0, 1), round(y0, 1)], docks)
     line, stops, L, leg, part = ring(lay)
     X, Y = np.meshgrid(np.arange(W) + 0.5, np.arange(H) + 0.5)
     dist, who = np.full(hull.shape, 1e9), np.zeros(hull.shape, int)
@@ -615,7 +624,7 @@ def plan(name):
             "stops": [[round(float(s), 2), q[0], q[1], side[i]] for i, (s, q) in enumerate(zip(stops, lay["stops"]))],
             "areas": [list(a) for a in lay["areas"]], "lifts": [[hx + a, hy + b] for a, b in lay["lifts"]],
             "shops": shops, "spots": spots, "sights": sights, "plots": plots, "stores": stores, "blocks": blocks, **between,
-            "docks": [[round((x - x0) / K, 2), round((y - y0) / K, 2), deg] for deg, x, y in S.SHAPES[lay["body"]]["docks"]],
+            "docks": docks,
             "rows": ["".join(r).rstrip() for r in g]}
 
 
@@ -626,7 +635,7 @@ HEAD = '''extends RefCounted
 const K := %.1f                 # world units outside to a floor tile
 const PLANS := {
 '''
-COL = {" ": (9, 12, 20), "h": (40, 44, 60), ":": (70, 78, 100), "r": (255, 90, 90), "B": (24, 28, 44), "S": (70, 120, 90), "=": (150, 160, 184), "P": (255, 255, 255),
+COL = {" ": (9, 12, 20), "h": (40, 44, 60), ":": (70, 78, 100), "r": (255, 90, 90), "B": (24, 28, 44), "S": (70, 120, 90), "+": (190, 170, 130), "=": (150, 160, 184), "P": (255, 255, 255),
        "a": (150, 120, 40), "b": (50, 100, 150), "c": (150, 60, 100), "d": (150, 100, 40), "e": (40, 130, 110)}
 
 
@@ -673,7 +682,7 @@ def main():
                 f.write(kept[name])
                 continue
             q = plans[name]
-            at = [s[0] for s in q["stops"]] + [q["loop"]]
+            at = [s[0] for s in q["stops"]] + ([q["loop"]] if q["stops"] else [])
             print(name, q["size"], "blocks", len(q["blocks"]), "legs", [round(b - a) for a, b in zip(at, at[1:])], {c: sum(r.count(c) for r in q["rows"]) for c in ":rB="})
             f.write('\t"%s": %s,\n' % (name, json.dumps(q)))
             if folder:

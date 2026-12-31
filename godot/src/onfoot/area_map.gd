@@ -112,7 +112,7 @@ func kind_of(n: Node) -> String:
 		return "surface"
 	if path.ends_with("stations/derelict.gd") or path.ends_with("stations/warbase_raid.gd"):
 		return "derelict"
-	if path.ends_with("stations/exchange.gd") or path.ends_with("stations/station_deck.gd") or path.ends_with("stations/tube_deck.gd") or path.ends_with("stations/oruun_deck.gd"):
+	if path.ends_with("stations/exchange.gd") or path.ends_with("stations/station_deck.gd") or path.ends_with("stations/tube_deck.gd") or path.ends_with("stations/walk_deck.gd") or path.ends_with("stations/oruun_deck.gd"):
 		return "exchange"      # shares its map with the hangar below
 	if n.has_method("make_plan"):
 		return "deck"          # walks on tile grids: stations/deck_room.gd
@@ -270,7 +270,7 @@ func _station(n: Node, k: String) -> Dictionary:
 	floors.append_array(c._up)
 	var label: String = str(o.get("label", ""))
 	return {"venue": venue, "floors": floors, "fog": false, "title": label if label != "" else "STATION", "deck": not den,
-		"sub": "Hangar and exchange: %d floors joined by lifts" % c._up.size() if den else load("res://src/stations/tube_deck.gd").COUNT[floors[-1].areas.size()] + " areas joined by the tube" if not floors[-1].get("areas", []).is_empty() else "One deck, a street to every dock"}
+		"sub": "Hangar and exchange: %d floors joined by lifts" % c._up.size() if den else load("res://src/stations/tube_deck.gd").COUNT[floors[-1].areas.size()] + " areas joined by the tube" if not floors[-1].get("areas", []).is_empty() else "Shops, streets and docks, all on foot" if str(floors[-1].get("sub", "")) == "Everything on foot" else "One deck, a street to every dock"}
 
 ## The plan of the station you're docked at (station_deck.gd chart()).
 func _chart(o: Dictionary, wi: int) -> Dictionary:
@@ -298,12 +298,12 @@ func _station_deck(d: Dictionary, n) -> Dictionary:
 	var gr = d.grid
 	var rect := Rect2(Vector2.ZERO, Vector2(gr.w, gr.h) * T)
 	var r := Raster.new(rect, CITY_PX)      # fine enough to walk between the stalls
-	if d.has("line"):                # areas on a tube: the hull round them and the line
+	if d.has("hull"):                # areas on a tube: the hull round them and the line
 		for y in range(d.hull.size()):
 			var row := str(d.hull[y])
 			var x0 := row.length() - row.strip_edges(true, false).length()
 			r.fill(Rect2(x0 * T, y * T, (row.length() - x0) * T, T), 8)
-		for q: Vector2 in d.line:
+		for q: Vector2 in d.get("line", []):
 			r.fill(Rect2((q - Vector2(1.6, 1.6)) * T, Vector2(3.2, 3.2) * T), 9)
 	_paint_grid(r, gr, Vector2.ZERO)
 	for b: Rect2 in (n.solids if n != null else d.blocks):
@@ -340,7 +340,7 @@ func _station_deck(d: Dictionary, n) -> Dictionary:
 	var areas: Array = []
 	for a in d.get("areas", []):
 		areas.append({"r": Rect2((a.r as Rect2).position * T, (a.r as Rect2).size * T), "name": a.name, "stop": (a.stop as Vector2) * T})
-	return {"id": "deck", "name": "MAIN DECK", "label": "Main deck", "short": "Deck", "sub": "Shops · trams · docks" if areas.is_empty() else load("res://src/stations/tube_deck.gd").COUNT[areas.size()] + " areas · take the tube", "areas": areas, "lines": lines, "stairs": _grid_stairs(gr, Vector2.ZERO), "line": _scaled(d.get("line", PackedVector2Array())),
+	return {"id": "deck", "name": "MAIN DECK", "label": "Main deck", "short": "Deck", "sub": str(d.get("sub", "Shops · trams · docks")) if areas.is_empty() else load("res://src/stations/tube_deck.gd").COUNT[areas.size()] + " areas · take the tube", "areas": areas, "lines": lines, "stairs": _grid_stairs(gr, Vector2.ZERO), "line": _scaled(d.get("line", PackedVector2Array())),
 		"rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img, "rooms": rooms, "pois": pois}
 
 ## The flights of stairs of a deck grid, two rows deep: [{r, up}].
