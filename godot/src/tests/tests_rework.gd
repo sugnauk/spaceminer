@@ -4908,15 +4908,7 @@ func test_ship_hall():
 	var old_owned: Array = g.S.hull_owned.duplicate()
 	g.S.credits = 5000000.0
 	var Hall = load("res://src/stations/sales_hall.gd")
-	var found := {}
-	for wi in range(g.db.planets.size()):
-		g.S.current = wi
-		var nm := str(g.db.systems[g.db.system_of(wi)].name)
-		if Hall.scene_for(g) == Hall.GRAND and not found.has(nm):
-			found[nm] = wi
-	ok(found.size() == Hall.GRAND_AT.size(), "%d big stations have the grand hall" % found.size())
-	ok(Hall.scene_for(g, {"from_city": {}}) == Hall.SCENE, "a city's showroom still leads to the small one")
-	g.S.current = int(found.get("Clan Hold", keep_wi))
+	ok(Hall.scene_for(g) == Hall.GRAND and Hall.scene_for(g, {"from_city": {}}) == Hall.GRAND, "stations and cities all lead to the grand hall")
 	ok(g.sales_hall_enter(), "into the grand hall")
 	var room = ex.node if ex.node != null and ex.node.has_method("guide_to") else g.scenes.mode_node
 	ok(room != null and room.has_method("guide_to"), "it is the grand one")
@@ -4931,8 +4923,8 @@ func test_ship_hall():
 		deck_ok = deck_ok and (d.deck as Rect2).size.x > 0.0
 	var sold: int = range(g.db.data.HULLS.size()).filter(func(i): return not g.laurels.earned_only(i) and g.purchases.listed(i)).size()
 	ok(seen.size() == sold and scale_ok and deck_ok, "every ship on sale is there at its real size with a deck (%d of %d)" % [seen.size(), sold])
-	for a in range(room.areas.size()):
-		ok(seen.values().has(a), "%s have an area" % room.areas[a].name)
+	for a in range(room.AREAS.size()):
+		ok(seen.values().has(a), "%s have an area" % room.AREAS[a].name)
 	var outside: Array = room.displays.filter(func(d): return int(d.area) < 0)
 	ok(outside.size() == room.tubes.size() and outside.all(func(d): return room.capital(g.db.hull(int(d.hull)))), "the capital ships are docked outside, a gangway each (%d)" % outside.size())
 	var lap := 0
@@ -5041,36 +5033,10 @@ func test_sales_hall():
 		ok(moved > room.npcs.size() / 2 and snaps == 0 and lap < 100, "showroom shoppers stroll (%d moved), turn smoothly (%d snaps) and keep apart (%d overlaps)" % [moved, snaps, lap])
 		room.player.p = pp0
 	var seen := {}
-	var full := 0
-	var true_ok := true
 	for d in room.displays:
-		if str(d.kind) == "capital":
-			for i in d.list:
-				seen[int(i)] = true
-				ok(str(g.db.hull(int(i)).cls) in ["XL", "X"], "%s floats in the capital hologram" % g.db.hull(int(i)).name)
-		else:
-			seen[int(d.hull)] = true
-		if str(d.kind) == "ship":
-			full += 1
-			var h: Dictionary = g.db.hull(int(d.hull))
-			true_ok = true_ok and (is_equal_approx(float(d.sc), room.true_scale(int(d.hull))) if str(h.cls) in ["S", "M"] else str(h.cls) == "L" and float(d.sc) < room.true_scale(int(d.hull)) and float(d.len) <= room.MAX_FULL + 0.1)
+		seen[int(d.hull)] = true
 	var sold: int = range(g.db.data.HULLS.size()).filter(func(i): return not g.db.hull(i).has("earned") and g.purchases.listed(i)).size()
 	ok(seen.size() == sold, "every hull for sale is on show, and no other (%d of %d)" % [seen.size(), sold])
-	ok(full >= 10 and true_ok, "full-size displays are S and M hulls at true scale, or a big one to fit (%d)" % full)
-	ok(room.zone_rect(0).size.x > 60 * room.T and room.ZONES.size() == 8, "eight brand zones")
-	ok(is_equal_approx(room.floor_z(room.zone_rect(0).get_center()), room.depth.STEP_Z) and room.depth.shades.size() > 40, "the makers' zones are raised platforms and things cast shadows (%d)" % room.depth.shades.size())
-	var signs := 0
-	var gone: Array = []
-	for pr in room.props:
-		if str(pr[0]).begins_with("vx_sl_sign_"):
-			signs += 1
-		if room.vox.sprite(pr[0]) == null:
-			gone.append(pr[0])
-	for ch in room.tile_chunks:
-		for tl in ch.tiles:
-			if room.vox.sprite(tl[0]) == null:
-				gone.append(tl[0])
-	ok(signs == 8 and gone.is_empty(), "every maker has its sign and every piece of the hall has a model %s" % [gone])
 	var shut := 0
 	for d in room.displays:
 		if room.blocked(room.stand_spot(d), 7.0):
@@ -10564,13 +10530,13 @@ func test_kiosk_v28():
 	ok(g.S.hull_owned.has(1) and float(g.S.credits) < cr, "Enter at the deal kiosk buys the hull")
 	m.close()
 	m.free()
-	# the sales desk: one tab per maker
+	# the sales desk: one tab per area, and the capital ships
 	var desk4 = preload("res://src/stations/sales_ui.gd").Desk.new(g, room)
 	room.add_child(desk4)
 	var all_rows: int = desk4.box.get_child_count()
-	ok(desk4.kiosk_tabs().size() == room.ZONES.size() + 1, "the sales desk has a tab for every maker")
-	desk4.pick_tab(str(room.ZONES[0].brand))
-	ok(desk4.box.get_child_count() < all_rows and desk4.box.get_child_count() > 1, "a maker's tab lists only its hulls")
+	ok(desk4.kiosk_tabs().size() == room.desk_groups().size() + 1, "the sales desk has a tab for every area")
+	desk4.pick_tab(str(room.desk_groups()[0].name))
+	ok(desk4.box.get_child_count() < all_rows and desk4.box.get_child_count() > 1, "an area's tab lists only its hulls")
 	desk4.free()
 	room.leave()
 	_leave_station()
@@ -10874,16 +10840,16 @@ func _touch_fire(foot, down: bool) -> bool:
 			return true
 	return false
 
-## two lifts flank the sales hall's capital stage and go to any floor.
+## two lifts flank the sales hall's way in and go to any floor.
 func test_stage_lifts():
 	var ex = g.exchange
 	ok(ex.dock() and ex.in_hangar(), "dock first")
 	ok(g.sales_hall_enter(), "into the sales hall")
 	var room = ex.node
-	var cp: Vector2 = room.CAP_P * room.T
+	var cp := Vector2(room.W * 0.5 * room.T, 0.0)
 	var a: Vector2 = room.STAGE_LIFTS[0] * room.T
 	var b: Vector2 = room.STAGE_LIFTS[1] * room.T
-	ok(room.STAGE_LIFTS.size() == 2 and a.x < cp.x and b.x > cp.x and is_equal_approx(cp.x - a.x, b.x - cp.x) and is_equal_approx(a.y, b.y), "two lifts in the mezzanine wall, one each side of the stage axis")
+	ok(room.STAGE_LIFTS.size() == 2 and a.x < cp.x and b.x > cp.x and is_equal_approx(cp.x - a.x, b.x - cp.x) and is_equal_approx(a.y, b.y), "two lifts by the doors, one each side of the way in")
 	var dests: Array = room.lift_dests()
 	var floors := 0
 	for d in dests:

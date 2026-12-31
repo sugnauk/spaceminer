@@ -8,8 +8,8 @@ extends RefCounted
 ##            ammunition behind the counter, three firing lanes in the west
 ##            wing, and in the east wing the local gunsmith's forge, selling
 ##            what is made here and nowhere else (local_makes.gd);
-##   * yard   a ship maker's yard: two small ships full size on lit stands,
-##            each with its own sales terminal, scale models of the medium
+##   * yard   a ship maker's yard: two small ships full size, ramps down, open to walk into
+##            (stations/show_ships.gd), each with its own sales terminal, scale models of the medium
 ##            ones, the maker's showpiece, a hull half built under a
 ##            travelling crane, and ship upgrades at the parts counter;
 ##   * suits, food   the armour hall and the food hall (flagship_halls.gd).
@@ -26,7 +26,7 @@ const Items := preload("res://src/stations/shop_items.gd")
 const Signs := preload("res://src/stations/shop_signs.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Energy := preload("res://src/art/energy.gd")
-const Gear := preload("res://src/art/landing_gear.gd")
+const Show := preload("res://src/stations/show_ships.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const Halls := preload("res://src/planets/flagship_halls.gd")
@@ -37,7 +37,6 @@ const V := 1.5
 const ARMS := Vector2i(28, 17)          # the stores in tiles
 const YARD := Vector2i(38, 26)
 const FLOOR_CH := 6.0                   # voxels of a floor under its paving
-const STAND_Z := 5.0                    # a ship stand's deck
 const ARMS_SLOT := 48                   # livery slots nothing else uses at an outpost
 const YARD_SLOT := 55
 ## Each gun house's colour on its hall.
@@ -54,9 +53,10 @@ const LANES := [1.4, 3.6, 5.8]
 const FORGE := Vector2(26.0, 2.7)
 const LOCALS := [Vector2(23.0, 9.2), Vector2(26.0, 9.2), Vector2(23.0, 11.8), Vector2(26.0, 11.8), Vector2(24.5, 14.2)]
 # ---- the ship yard's
-const STANDS := [Vector2(8.4, 10.3), Vector2(15.4, 20.1)]
-const TERMS := [Vector2(16.0, 13.6), Vector2(8.0, 23.4)]
-const MODELS := [Vector2(18.6, 8.2), Vector2(21.6, 8.2), Vector2(20.1, 10.8)]
+const RAMPS := [Vector2(6.6, 22.4), Vector2(17.8, 22.4)]       # where the ramps of the ships on show come down
+const LONGEST := 18.6                   # a ship that fits between a ramp and the stage, in tiles
+const TERMS := [Vector2(9.2, 22.8), Vector2(20.5, 22.8)]
+const MODELS := [Vector2(12.2, 7.8), Vector2(12.2, 11.0), Vector2(12.2, 14.2)]
 const PARTS := [Vector2(2.0, 3.1), Vector2(4.4, 3.1), Vector2(6.8, 3.1), Vector2(9.2, 3.1), Vector2(11.6, 3.1)]
 const BERTH := Vector2(31.3, 14.9)
 const BERTH_R := Rect2(25.4, 5.2, 11.8, 19.8)
@@ -245,26 +245,22 @@ static func _yard(m: Dictionary, s: Dictionary, site: Dictionary):
 	_put(m, "vx_fs_engine", _p(o, Vector2(35.7, 2.3)), Vector2(56, 30), sl)
 	# full-size ships: what stands on them is picked by the scene
 	m.hulls = []
-	for i in range(STANDS.size()):
-		var c := _p(o, STANDS[i])
-		m.hulls.append({"p": c, "i": i})
-		# an oval, as four boxes: you can walk close round it
-		for b in [Vector2(332, 104), Vector2(270, 168), Vector2(190, 216), Vector2(90, 240)]:
-			_wall(m, c.x - b.x * 0.5, c.y - b.y * 0.5, b.x, b.y)
+	for i in range(RAMPS.size()):
+		m.hulls.append({"p": _p(o, RAMPS[i]), "i": i})
 		var tp := _p(o, TERMS[i])
 		_put(m, "vx_sl_term", tp, Vector2(20, 12), sl)
 		m.kiosks.append({"kind": "sf_showroom", "zone": "yard", "hull": i, "p": tp, "label": "", "model": "vx_sl_term", "store": true})
-	for q in [Vector2(2.0, 5.6), Vector2(15.6, 5.6), Vector2(8.2, 16.6), Vector2(22.4, 16.0)]:
+	for q in [Vector2(1.2, 5.8), Vector2(12.2, 5.8), Vector2(1.2, 15.6), Vector2(23.0, 16.4)]:
 		_put(m, "vx_sl_mast", _p(o, q), Vector2(18, 12), sl)
 	for q in [Vector2(23.0, 8.0), Vector2(23.0, 13.0), Vector2(23.0, 20.0)]:
 		_put(m, "vx_sl_post", _p(o, q), Vector2(10, 8), sl, 1.4)
 	for i in range(MODELS.size()):
 		_stand(m, "yard", i, _p(o, MODELS[i]), "hull", "berth")
 	# the lounge on its timber deck
-	_put(m, "vx_decor_sofa", _p(o, Vector2(3.6, 18.5)), Vector2(44, 16), sl)
-	_put(m, "vx_decor_table_round", _p(o, Vector2(3.6, 20.2)), Vector2(18, 14))
-	_put(m, "vx_decor_sofa", _p(o, Vector2(3.6, 23.2)), Vector2(44, 16), sl)
-	_put(m, "vx_int_planter_big", _p(o, Vector2(2.2, 24.6)), Vector2(28, 14))
+	_put(m, "vx_decor_sofa", _p(o, Vector2(10.9, 23.6)), Vector2(44, 16), sl)
+	_put(m, "vx_decor_table_round", _p(o, Vector2(12.2, 23.8)), Vector2(18, 14))
+	_put(m, "vx_decor_sofa", _p(o, Vector2(13.5, 23.6)), Vector2(44, 16), sl)
+	_put(m, "vx_int_planter_big", _p(o, Vector2(1.4, 24.6)), Vector2(28, 14))
 	# the build berth, railed off: nobody walks under the crane
 	_wall(m, r.position.x + BERTH_R.position.x * T, r.position.y + BERTH_R.position.y * T, BERTH_R.size.x * T, BERTH_R.size.y * T)
 	for q in [Vector2(31.3, 9.4), Vector2(31.3, 14.6), Vector2(31.3, 19.4)]:
@@ -272,15 +268,18 @@ static func _yard(m: Dictionary, s: Dictionary, site: Dictionary):
 	_put(m, "vx_fs_plates", _p(o, Vector2(28.6, 23.2)), Vector2.ZERO, sl)
 	_put(m, "vx_fs_engine", _p(o, Vector2(34.0, 23.2)), Vector2.ZERO, sl)
 	m.lamps.append(_p(o, Vector2(31.3, 22.0)))
-	_folk(m, Rect2(_p(o, Vector2(16.6, 11.9)), Vector2(6.0, 2.0) * T), 1)
-	_folk(m, Rect2(_p(o, Vector2(1.4, 21.2)), Vector2(4.2, 1.2) * T), 1)
+	_folk(m, Rect2(_p(o, Vector2(10.6, 19.2)), Vector2(3.2, 2.0) * T), 1)
+	_folk(m, Rect2(_p(o, Vector2(9.6, 24.6)), Vector2(5.0, 0.8) * T), 1)
 
 # ================================================================= the scene
 
 var sc                                   # surface.gd
 var g
 var floors: Node2D                       # drawn between the ground and the cast shadows
-var ships: Array = []                    # {p, model, k, hull}
+var show                                 # the ships you can walk into (show_ships.gd)
+var ships: Array:                        # and what they are: {hull, model, foot, ...}
+	get:
+		return show.ships
 var staff: Array = []
 var arms := {}
 var yard := {}
@@ -296,6 +295,7 @@ func _init(scene):
 		elif str(s.kind) == "yard":
 			yard = s
 	halls = Halls.new(self)
+	show = Show.new(sc)
 	floors = Voxel.new(null)
 	floors.show_behind_parent = false
 	floors.draw_fn = _draw_floors
@@ -323,10 +323,10 @@ func setup():
 		for i in range(2):
 			_sign(halves[i], _p(yard.o, Vector2(19.0, 0.8)) + Vector2((i - 0.5) * half_w, 0), 30.0 * V, 1.7, YARD_SLOT)
 		_sign(Signs.model("OUTFITTER"), _p(yard.o, Vector2(6.8, 0.8)), 42.0 * V, 1.0)
-		var small := range_of(g, maker, "S")
+		var small := range_of(g, maker, "S").filter(func(i): return Show.length(str(g.db.hull(i).key)) <= LONGEST)
 		for i in range(mini(small.size(), (sc.map.hulls as Array).size())):
 			var hd: Dictionary = g.db.hull(int(small[i]))
-			ships.append({"p": sc.map.hulls[i].p, "model": "vx_ship_" + str(hd.key), "k": ShipLayout.hull_k("S"), "hull": int(small[i])})
+			show.park(str(hd.key), sc.map.hulls[i].p, sc.site_lift(sc.map.hulls[i].p))
 			for k in sc.kiosks:
 				if k.has("hull") and int(k.hull) == i:
 					k.hull = int(small[i])
@@ -364,17 +364,15 @@ func _draw_floors(v):
 		var c := r.get_center()
 		if sc.view_rect.grow(120.0).intersects(r):
 			v.put(q[1], c, 0.0, 1.0, _tint(q[2]), sc.ground_lift(r.position + Vector2(20, r.size.y - 20)) - FLOOR_CH * V, r.position.y - 40.0)
-	for s in ships:
-		if _in(s.p, 220.0):
-			v.put("vx_fs_stand", s.p, 0.0, 1.0, _tint(YARD_SLOT), sc.ground_lift(s.p), s.p.y)
 
 ## Shadows on the floors: the ships, the staff, what swings from the crane.
 func shade(ci: CanvasItem):
 	var vt: float = sc.vox.view_tan
 	for s in ships:
 		if _in(s.p, 220.0):
-			var at: Vector2 = s.p - Vector2(0, (sc.ground_lift(s.p) + STAND_Z * V) * vt) + Vector2(14, 22)
-			ci.draw_texture_rect(sc.blob(), Rect2(at - Vector2(170, 92), Vector2(340, 184)), false, Color(1, 1, 1, 1))
+			var at: Vector2 = s.p - Vector2(0, float(s.z) * vt) + Vector2(14, 22)
+			var h := Vector2(float(s.beam), float(s.len)) * 0.55
+			ci.draw_texture_rect(sc.blob(), Rect2(at - h, h * 2.0), false, Color(1, 1, 1, 1))
 	for k in staff:
 		if _in(k.p, 30.0):
 			sc._shadow(k.p, 11.0)
@@ -420,16 +418,10 @@ func _draw_arms(v, t: float):
 
 func _draw_yard(v, t: float):
 	var o: Vector2i = yard.o
-	for i in range(ships.size()):
-		var s: Dictionary = ships[i]
-		if not _in(s.p, 220.0):
-			continue
-		var z: float = sc.ground_lift(s.p) + STAND_Z * V
-		var a := 0.1 if i == 0 else PI - 0.1
-		var ord: float = s.p.y + 60.0
-		v.put(s.model, s.p, a, s.k, v.engines(Color(0, 0, 0, 1), v.ENGINES_IDLE), z + 3.0, ord)
-		Gear.draw(v, s.model, s.p, a, s.k, 1.0, 0.0, z, ord)
-		v.add_light(s.p + Vector2(0, 40), z + 90.0, 230.0, Color(1.0, 0.92, 0.8), 0.5)
+	show.draw(v)
+	for s in ships:
+		if _in(s.p, 220.0):
+			v.add_light(s.p + Vector2(0, 40), float(s.z) + 90.0, 230.0, Color(1.0, 0.92, 0.8), 0.5)
 	var b := _p(o, BERTH)
 	if not _in(b, 330.0):
 		return
