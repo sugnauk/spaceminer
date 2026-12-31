@@ -156,6 +156,8 @@ func build_settings():
 			ui.body.add_child(ui.setting_row("Guided start", "Skip the rest of the opening (a tour of your base, an easy first job and a trip to the shops)." if gs.active() else "The guided start is finished. Start fresh runs it again in a new game.",
 				ui.btn("Skip tutorial", func(): gs.skip(), not gs.active(), "End the guided start now; your base and contracts stay", 8)))
 			ui.body.add_child(ui.setting_row("Start fresh", "Begin a brand new game. Your current save is backed up first, never erased. Settings are kept.", ui.btn("Start fresh…", func(): confirm_fresh(), false, "Back up this save and start a new game", 8)))
+			if g.page_saver != null:
+				ui.body.add_child(ui.setting_row("Copy of your save", "Keep your game as a file, or load one: after clearing the browser, or to play on another device.", ui.btn("Copy or load…", func(): g.page_saver.copies(), false, "Save your game as a file, or load one", 8)))
 			ui.body.add_child(ui.spacer(8))
 			ui.body.add_child(ui.header("Danger zone"))
 			var rb := ui.btn("Reset progress…", func(): ui.confirm_reset(), false, "Erase your save and start a new game", 8)
@@ -255,13 +257,57 @@ func confirm_fresh():
 	oops.visible = false
 	v.add_child(oops)
 	var go := ui.btn("Back up and start fresh", func(): pass, false, "", 8)
+	var bad := func():
+		if is_instance_valid(go):
+			oops.visible = true
+			go.disabled = false
+			go.text = "Back up and start fresh"
 	go.pressed.connect(func():
 		go.disabled = true
 		go.text = "Starting…"
-		if not g.saver.start_fresh():
-			oops.visible = true
-			go.disabled = false
-			go.text = "Back up and start fresh")
+		if not g.saver.start_fresh(bad):
+			bad.call())
 	v.add_child(go)
 	v.add_child(ui.btn("Cancel", func(): ui.modal.hide()))
+	ui.modal.show()
+
+## A save picked to be loaded (page_saver.gd): what is in it, and what you
+## would leave for it.
+func confirm_load(from: String):
+	for c in ui.modal.get_children():
+		c.queue_free()
+	var v := VBoxContainer.new()
+	v.custom_minimum_size = Vector2(420, 0)
+	ui.modal.add_child(v)
+	var why: String = g.saver.look(from)
+	v.add_child(ui.lbl("LOAD THIS SAVE?" if why == "" else "CAN'T LOAD THIS", 16, ui.C_ACC if why == "" else ui.C_BAD))
+	if why != "":
+		v.add_child(ui.wrap_lbl(why + " Your game has not been changed.", 8, ui.C_TEXT, 400))
+		v.add_child(ui.btn("Close", func(): ui.modal.hide()))
+		ui.modal.show()
+		return
+	v.add_child(ui.wrap_lbl(g.saver.about(g.saver.read(from)), 8, ui.C_GOLD, 400))
+	var now: String = g.saver.about(g.saver.read(g.saver.here()))
+	if now != "":
+		v.add_child(ui.spacer(4))
+		v.add_child(ui.wrap_lbl("It takes the place of the game you have now, which is backed up first. You can go back to it from the same page in Settings:", 8, ui.C_TEXT, 400))
+		v.add_child(ui.wrap_lbl(now, 8, ui.C_DIM, 400))
+	v.add_child(ui.spacer(4))
+	var oops: Label = ui.wrap_lbl("It couldn't be stored, so nothing was changed. Free up some space on this device, then try again.", 8, ui.C_BAD, 400)
+	oops.visible = false
+	v.add_child(oops)
+	var go := ui.btn("Load it", func(): pass, false, "", 8)
+	var no := ui.btn("Cancel", func(): ui.modal.hide())
+	go.pressed.connect(func():
+		go.disabled = true
+		no.disabled = true
+		go.text = "Loading…"
+		g.page_saver.load_copy(from, func():
+			if is_instance_valid(go):
+				oops.visible = true
+				go.disabled = false
+				no.disabled = false
+				go.text = "Load it"))
+	v.add_child(go)
+	v.add_child(no)
 	ui.modal.show()

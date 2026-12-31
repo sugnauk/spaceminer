@@ -1855,12 +1855,13 @@ func _draw_fx():
 			halo(pp, 5.0 + 3.0 * fill, Color(0.3, 0.95, 1.0), 0.25 + 0.3 * fill * pulse)
 	# ship nav lamps
 	if ship_shown():
+		g.drops.lights.bulbs(self)
 		var i2 := 0
 		for lamp in fit.parts.ride(layer, hull_name(), "lights", fit.parts.me):
 			var l: Vector2 = g.S.player + (lamp as Vector2).rotated(float(g.S.facing))
 			var on := fmod(t + i2 * 0.45, 1.3) < 0.2
 			# battle damage: lamps flicker and drop out
-			var lk: float = g.damage.lamp_k(i2) if g.get("damage") != null else 1.0
+			var lk: float = (g.damage.lamp_k(i2) if g.get("damage") != null else 1.0) * g.drops.lights.lamp_at((lamp as Vector2).x)
 			halo(l, 7.0 if on else 3.5, [Color(1.0, 0.7, 0.3), Color(1, 0.25, 0.25), Color(0.3, 1.0, 0.45)][i2 % 3], (0.7 if on else 0.25) * lk)
 			i2 += 1
 		if g.get("damage") != null:
@@ -1962,11 +1963,11 @@ const FStyle = preload("res://src/factions/faction_style.gd")
 const Thrusters := preload("res://src/art/thrusters.gd")
 
 ## Draw a faction warship of a class; returns the model name used.
-func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0.0, lift := 0.0, st = null) -> String:
+func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0.0, lift := 0.0, st = null, worn := "") -> String:
 	var name := FStyle.ship(fac, cls)
 	var tint := Color(0, 0, clampf(flash, 0.0, 1.0), 1)
 	if st == null:
-		v.put(name, pos, ang, 1.0, tint, lift)
+		v.put(name if worn == "" else worn, pos, ang, 1.0, tint, lift)
 	else:
 		fit.parts.put_hull(v, name, pos, ang, 1.0, tint, lift, null, st)
 	return name

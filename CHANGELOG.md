@@ -2,6 +2,47 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.429.0 (2026-12-31)
+
+- Cutting your lights at a smuggling drop-off is a real moment now: the lamps on your hull go out one by one, the engines wind down and cool, and the sky goes dark.
+- In the dark you hear your hull tick as it cools and catch scraps of other people's radio. Listen well: a patrol or a crew that wants your load may give itself away.
+- A patrol's searchlight now lights up your hull when it sweeps over you.
+- Drop-offs tell you the speeds: slow to 45 m/s to cut your lights, and stay under 90 m/s to keep them off.
+
+## v0.428.0 (2026-12-31)
+
+- In the browser, an old tab can no longer write over your newer game: opening the game somewhere else saves the first tab and stops it
+- You are now warned when the browser doesn't store your game, and Save Game only says "saved" once it really is
+- New in Settings, Game: Copy of your save. Keep your game as a file, load it again on any device, or go back to the game you had before
+
+## v0.427.0 (2026-12-31)
+
+- The ships on show at Concord Prime, Central Free Port, Kepler, Clan Hold and Vharr Hive are open now: walk up the ramp and look round inside.
+- They stand in berths of their own, with seats, engines and spare wings between them.
+- Fixed: when the Talon opened up, a piece of its engine was left lying across the foot of its ramp.
+- The two ships in every outpost's ship yard stand on the ground with their ramps down: walk in and look round before you buy.
+- Every station and every city showroom now leads to the big Ship Sales Hall, where all the ships are full size and open to walk into. The smaller hall with closed ships is gone.
+
+## v0.426.0 (2026-12-31)
+
+- Ships you shoot come apart in front of you: holes torn where you hit them, fires, smoke and pieces breaking off.
+- Ship guns fire heavier, slower shots, and enemy ships on jobs take about half as many hits.
+- Enemy ships on jobs hit harder too, so keep moving.
+- A beaten ship can no longer outrun you for good.
+
+## v0.425.0 (2026-12-31)
+
+- Clan Hold is far bigger: a dead warship you ride through by tube, with five stops from the war council in its bow to the Prize Yard. You pass the Banner Wall, breakers and smithies on the way.
+- Vharr Hive is far bigger too, with five stops across its body and both its claws. The tube crosses open space between the claws.
+- Clans and Vharr live beside their lines in their own way: feast yards, forges and pine gardens at Clan Hold, broods, sap pools and fungus beds at the Hive.
+
+## v0.424.0 (2026-12-30)
+
+- Docking is one flight now: the camera drops in behind your ship and you fly into the real station, your own base or a mothership, down to your pad with no black screen in between. Leaving is the same way back out, looking back at the place you left.
+- Motherships show in full as you come in to their harbour, and a crippled warship is as big as she should be beside yours when you go to board her.
+- Landing at your base, the camera stays back until your ship is down in her bay.
+- Once you have flown into a kind of dock you can skip the flight.
+
 ## v0.423.1 (2026-12-30)
 
 - A ride to a further stop now takes clearly longer, on station tubes, station trams and city trains alike.

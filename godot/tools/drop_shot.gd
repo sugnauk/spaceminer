@@ -1,9 +1,11 @@
 extends SceneTree
 ## Dev tool: stills of a mid-space drop-off (careers/dead_drop.gd).
 ##   xvfb-run -a godot --path godot --fixed-fps 60 -s res://tools/drop_shot.gd -- out_dir what [what ...]
-## what: page (its card on the Black Market page), here (at the mark, lit), patrol
-## (dark, a police ship passing), come (a ship comes in out of the dark), swap, money (the case coming back), trap
+## what: page (its card on the Black Market page), here (at the mark, lit), out1,
+## out2, out3 (your lights and engines going out), dark (all out, somebody's radio), patrol
+## (dark, a police ship passing), swept (its searchlight on your hull), come (a ship comes in out of the dark), swap, money (the case coming back), trap
 
+const OUT := {"out1": 0.7, "out2": 1.5, "out3": 2.1, "dark": 4.2}      # seconds since you cut them, less the half second it films
 var game: Node
 var frame := 0
 var at := 0
@@ -38,7 +40,7 @@ func _setup(k: String):
 	j.tier = 2
 	j.res = "burnrush"
 	j.n = 20
-	j.drop.how = "patrol" if k == "patrol" else ("crew" if k == "trap" else "clean")
+	j.drop.how = "patrol" if k in ["patrol", "swept"] else ("crew" if k == "trap" else "clean")
 	g.drops._set_wait(j)
 	j.t0 = 0.0
 	j.dmg = 0.0
@@ -51,6 +53,7 @@ func _setup(k: String):
 	g.S.facing = -0.35
 	g.camera.position = g.S.player
 	g.S.velocity = Vector2.ZERO
+	g.S.fuel = 1.0e6
 
 func _process(_dt: float) -> bool:
 	frame += 1
@@ -58,22 +61,30 @@ func _process(_dt: float) -> bool:
 	var k: String = what[at]
 	# Frames nobody sees are not drawn, which is several times faster without a
 	# GPU. Needs --fixed-fps 60; take it out if the game gets GPU particles.
-	RenderingServer.render_loop_enabled = frame > {"patrol": 62, "come": 62, "trap": 124}.get(k, 84)
-	if frame == 40:
+	RenderingServer.render_loop_enabled = frame > 5 + {"patrol": 62, "swept": 62, "come": 62, "trap": 124, "dark": 62}.get(k, 84)
+	if frame == 40 and Engine.get_process_frames() < 150:
+		frame = 39            # the title is still fading
+	elif frame == 40:
 		_setup(k)
 	if frame > 40:
+		g.drops.lights.beam = 1.0 if k == "swept" else g.drops.lights.beam
 		g.S.velocity = Vector2.ZERO
-		g.zoom = 1.0 if not k in ["swap", "money"] else 1.3
+		g.zoom = 1.3 if k in ["swap", "money"] else 1.0 if k in ["page", "patrol", "come", "trap"] else 1.7
 		g.zoom_target = g.zoom
 	if frame == 60:
+		g.drops.lights.up = 1.0
 		if k == "page":
 			g.ui.open("c_backroom")
 		elif k != "here":
 			g.drops.cut(j)
-	if frame == 62 and not k in ["page", "here"]:
+	if frame == 64 and OUT.has(k):
+		g.drops.lights.step(float(OUT[k]), true)
+		if k == "dark":
+			g.comms.whisper(g.drops.lights.SCRAPS.clean[1])
+	if frame == 62 and not k in ["page", "here"] and not OUT.has(k):
 		for i in range(2400):
 			g.drops.step(1.0 / 30.0)
-			if k == "patrol":
+			if k in ["patrol", "swept"]:
 				var p: Dictionary = g.combat.find(g.S.worlds[g.S.current], int(j.drop.get("pat", -1)))
 				if not p.is_empty() and (p.p as Vector2).distance_to(g.S.player) < 330.0:
 					break
@@ -85,8 +96,8 @@ func _process(_dt: float) -> bool:
 				break
 			elif float(j.drop.t) > g.drops.SWAP_T * (0.8 if k == "money" else 0.3) and str(j.drop.st) == "swap":
 				break
-	var go := frame > (68 if k in ["patrol", "come"] else 90)
-	if k == "trap":
+	var go := frame > (68 if k in ["patrol", "swept", "come"] else 90)
+	if k in ["trap", "dark"]:
 		go = frame > 130
 	if go or frame > 400:
 		root.get_texture().get_image().save_png("%s/%s.png" % [out, k])

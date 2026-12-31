@@ -50,6 +50,8 @@ uniform vec3 amb_col : source_color = vec3(0.102, 0.165, 0.302); // #1A2A4D cool
 uniform vec3 fill_dir = vec3(0.25, 0.75, 0.6);   // camera-side fill so faces turned to the viewer read
 uniform vec3 fill_col : source_color = vec3(0.42, 0.46, 0.56);
 uniform vec3 rock_tint : source_color = vec3(1.0);   // planet tone for rock materials
+uniform vec4 own_dark = vec4(0.0);              // your ship going dark (careers/lights_out.gd): where, half its length, seconds since
+uniform vec2 own_way = vec2(1.0, 0.0);          // and where its bow points
 uniform bool rock_beds = false;                 // asteroids (voxel_world.gd): finer voxels, wider strata
 uniform float voxel_world = 1.5;                // world units per voxel
 uniform int livery_from = 48;                    // first livery slot (a layer with no minerals can lower it)
@@ -1128,6 +1130,22 @@ void fragment() {
 	// local lights (mining impacts, engines, furnaces) in world space
 	vec2 wp = world_pos + Jw * (Ji * (hp - p0));        // world ground position of the hit
 	if (room_lights) wp = rp;
+	if (own_dark.w > 0.0 && energy < 0 && emit > 0.0) {
+		vec2 o = wp - own_dark.xy;
+		if (dot(o, o) < (own_dark.z + 24.0) * (own_dark.z + 24.0)) {
+			if (mat == 12 || mat == 13 || (mat >= 98 && mat <= 100) || (mat >= 108 && mat <= 113)) {
+				// the engines run down: blue, then an ember, then cold
+				float heat = 1.0 - smoothstep(0.5, 3.7, own_dark.w);
+				albedo = mix(vec3(0.62, 0.17, 0.05), albedo, smoothstep(0.35, 0.85, heat));
+				emit *= heat;
+			} else {
+				// lamps and windows, one by one from the bow (lights_out.gd lamp())
+				float u = clamp(0.5 - dot(o, own_way) / (2.0 * own_dark.z), 0.0, 1.0);
+				float since = own_dark.w - mix(0.35, 2.35, floor(u * 9.0) / 9.0);
+				if (since > 0.0) emit *= since < 0.22 ? (fract(since / 0.11) < 0.55 ? 0.15 : 0.75) : 0.0;
+			}
+		}
+	}
 	vec2 nw = length(n.xy) > 1e-4 ? normalize(Jw * (Ji * n.xy)) * length(n.xy) : vec2(0.0);
 	vec3 nW = normalize(vec3(nw, n.z));
 	float hw = hz * voxel_world;

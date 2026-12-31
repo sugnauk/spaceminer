@@ -98,7 +98,9 @@ func _grid(room: float):
 			grid.set_point_solid(c)
 		elif int(m.surf[i]) == 0:
 			grid.set_point_weight_scale(c, 2.5)
-	for r: Rect2 in s.solids:
+	# (the ships on show in the yard are yours to walk into, not theirs)
+	var shut: Array = s.solids + ([] if s.store == null else s.store.ships.map(func(d): return d.deck))
+	for r: Rect2 in shut:
 		var q := r.grow(room)
 		var a := Gen.tile_of(q.position + Vector2(T, T) * 0.5).clamp(Vector2i.ZERO, Vector2i(Gen.W - 1, Gen.H - 1))       # tiles whose middle is in it
 		var b := Gen.tile_of(q.end - Vector2(T, T) * 0.5).clamp(Vector2i.ZERO, Vector2i(Gen.W - 1, Gen.H - 1))

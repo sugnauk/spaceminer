@@ -461,7 +461,7 @@ func bodies(wi: int) -> Array:
 ## The exchange's docking approach is flying the ship in (exchange_dock.gd).
 func docking() -> bool:
 	var ex = g.get("exchange")
-	return ex != null and "appr" in ex and not (ex.appr as Dictionary).is_empty()
+	return ex != null and "appr" in ex and (not (ex.appr as Dictionary).is_empty() or ex.run.holds())
 
 ## How far your hull keeps rocks and other ships from its middle.
 func solid_r() -> float:

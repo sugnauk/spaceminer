@@ -473,13 +473,17 @@ func _shell(z: int):
 		add_prop(Vary.tile("vx_int_wall_back", int(r.position.x / T) + x, 3, 21), Vector2(r.position.x + (x + 0.5) * T, r.position.y - 4.5), HALL_SLOT, 0.0, Vector2.ZERO, WALK_Z)
 	solids.append(Rect2(r.position + Vector2(0, -BEHIND), Vector2(r.size.x, BEHIND)))
 
-## The tower's foot, and round it the board, the globe and somewhere to sit.
-func _tower_hall():
-	var c := at(0, tower.x, tower.y)
+## The station's own tower, in three pieces.
+func tower_models() -> Array:
 	var own := "_" + str(g.db.systems[g.db.system_of(int(opts.get("wi", g.S.current)))].key).replace("_", "")
 	if not vox.has_sprite("vx_sm_core_m" + own):                  # its faction's tower
 		own = ""
-	add_big(["vx_sm_core_l" + own, "vx_sm_core_m" + own, "vx_sm_core_r" + own], c, 0.0, 0.0, 176.0, 176.0, c.y + 150.0)
+	return ["vx_sm_core_l" + own, "vx_sm_core_m" + own, "vx_sm_core_r" + own]
+
+## The tower's foot, and round it the board, the globe and somewhere to sit.
+func _tower_hall():
+	var c := at(0, tower.x, tower.y)
+	add_big(tower_models(), c, 0.0, 0.0, 176.0, 176.0, c.y + 150.0)
 	for q in [[1.0, 0.42], [0.86, 0.74], [0.6, 0.94]]:             # round enough to walk round
 		var half := Vector2(q[0], q[1]) * 158.0
 		solids.append(Rect2(c - half, half * 2.0))

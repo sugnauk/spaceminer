@@ -21,19 +21,19 @@ extends RefCounted
 ## their heavies. Saved per hull in S.sguns.
 
 const TYPES := {
-	"laser":   {"name": "Laser repeater", "short": "Laser", "cad": 0.18, "spd": 1100.0, "rng": 380.0, "dps": 1.0, "sh": 1.25, "hull": 0.85,
+	"laser":   {"name": "Laser repeater", "short": "Laser", "cad": 0.27, "spd": 1100.0, "rng": 380.0, "dps": 1.0, "sh": 1.25, "hull": 0.85,
 		"col": Color("#ffd27a"), "sfx": "sw_laser", "price": 1.0,
 		"desc": "Fast-firing energy repeater. Strong against shields, weaker on bare hull. No ammo."},
-	"cannon":  {"name": "Ballistic cannon", "short": "Cannon", "cad": 0.42, "spd": 820.0, "rng": 420.0, "dps": 1.1, "sh": 0.6, "hull": 1.35, "pierce": 0.3,
+	"cannon":  {"name": "Ballistic cannon", "short": "Cannon", "cad": 0.6, "spd": 820.0, "rng": 420.0, "dps": 1.1, "sh": 0.6, "hull": 1.35, "pierce": 0.3,
 		"ammo": 1, "col": Color("#ffb066"), "sfx": "sw_cannon", "price": 1.1,
 		"desc": "Heavy slugs: a third of each hit goes through the shield into the hull. Uses ammo; restock with missiles."},
-	"scatter": {"name": "Scattergun", "short": "Scatter", "cad": 0.62, "spd": 900.0, "rng": 230.0, "dps": 1.5, "sh": 1.0, "hull": 1.0, "pellets": 6, "spread": 0.2,
+	"scatter": {"name": "Scattergun", "short": "Scatter", "cad": 0.8, "spd": 900.0, "rng": 230.0, "dps": 1.5, "sh": 1.0, "hull": 1.0, "pellets": 6, "spread": 0.2,
 		"col": Color("#ffe9a8"), "sfx": "sw_scatter", "price": 1.0,
 		"desc": "A spread of pellets. Devastating up close, nothing at range. No ammo."},
 	"rail":    {"name": "Railgun", "short": "Rail", "cad": 1.5, "charge": 0.8, "spd": 2400.0, "rng": 650.0, "dps": 0.95, "sh": 0.9, "hull": 1.25, "pierce": 0.15,
 		"col": Color("#9fe0ff"), "sfx": "sw_rail", "price": 1.6,
 		"desc": "Hold the trigger to charge, then one very fast slug at long range. No ammo."},
-	"distort": {"name": "Distortion cannon", "short": "Distortion", "cad": 0.26, "spd": 1000.0, "rng": 340.0, "dps": 1.0, "sh": 1.5, "hull": 0.0,
+	"distort": {"name": "Distortion cannon", "short": "Distortion", "cad": 0.36, "spd": 1000.0, "rng": 340.0, "dps": 1.0, "sh": 1.5, "hull": 0.0,
 		"col": Color("#c09bff"), "sfx": "sw_distort", "price": 1.4,
 		"desc": "Never kills: drains shields and knocks out engines, guns and emitters, leaving the ship to board or take prisoner. No ammo."},
 }

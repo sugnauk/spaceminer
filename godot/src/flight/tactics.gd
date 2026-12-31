@@ -10,10 +10,10 @@ extends RefCounted
 ##  * Defensive breaks: a fighter with you on its tail and your guns firing
 ##    breaks hard to one side, boosting and scissoring for a moment.
 ##  * Running: a ship whose hull drops under 25%, or whose wing lost its
-##    leader, may run. It flies away and spools a jump; after SPOOL seconds
+##    leader, may run. It limps away (FLEE_K) and spools a jump; after SPOOL seconds
 ##    it jumps out (no wreck, no bounty). Hits on its engines (under half)
 ##    stop the spool. Mission targets run but never jump out, so no job is
-##    left without its target.
+##    left without its target: their drive burns out and they crawl.
 ##  * Aces: now and then a hostile fighter is a named ace: tougher, faster to
 ##    turn, quicker to break.
 ##  * Taking turns (Angus, "3v1 there's no way to outplay them"): only
@@ -32,6 +32,7 @@ const FLEE_ODDS := 0.6          # chance a ship under FLEE_HULL runs
 const SHAKEN_ODDS := 0.5        # chance a wingman runs when its leader dies
 const SPOOL := 7.0              # seconds to spool a jump while running
 const SPOOL_ENGINES := 0.5      # engines under this can't spool
+const FLEE_K := 0.8             # share of your own top speed a running ship makes at most
 const WING_R := 900.0
 const FLANK_R := 260.0
 const EVADE_R := 380.0
@@ -249,6 +250,10 @@ func step_flee(wi: int, w: Dictionary, s: Dictionary, dt: float) -> bool:
 	var me: Vector2 = g.S.player
 	var away: Vector2 = (s.p - me).normalized() if s.p.distance_squared_to(me) > 1.0 else Vector2.RIGHT
 	var spd: float = float(g.combat.cls(str(s.cls)).spd) * lerpf(0.35, 1.1, g.combat.esub(s, "engines"))
+	# hurt ships limp: slower than you, so the one you beat is yours to finish
+	spd = minf(spd, float(g.ship.st.top) * FLEE_K)
+	if s.get("burnt", false):
+		spd *= 0.3
 	var a := float(s.get("a", away.angle()))
 	var turn: float = g.dogfight.TURN.get(g.dogfight.size_of(s), 2.0)
 	a += clampf(wrapf(away.angle() - a, -PI, PI), -turn * dt, turn * dt)
@@ -263,7 +268,11 @@ func step_flee(wi: int, w: Dictionary, s: Dictionary, dt: float) -> bool:
 	if float(s.spool) >= SPOOL and not mission(s):
 		jump_out(wi, w, s)
 	elif float(s.spool) >= SPOOL:
-		s.spool = SPOOL      # a mission target can't get its jump away
+		s.spool = SPOOL      # a mission target can't get its jump away: it burns its drive out trying
+		if not s.get("burnt", false):
+			s.burnt = true
+			if not g.smoke:
+				g.float_text(s.p + Vector2(0, -30), "DRIVE BURNT OUT", Color("#ffd27a"))
 	return true
 
 func spool_frac(s: Dictionary) -> float:
