@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.439.0 (2026-12-31)
+
+- Haven, Eidolon, Crossroads and Narrows are far bigger, with three stops each joined by a tube. Every shop you know is still there.
+- Beside the line: Haven's shafts with the cages going down, what the Order keeps turning at Eidolon, the four lit lanes at Crossroads, and the tolls and held cargo at Narrows.
+
 ## v0.438.0 (2026-12-31)
 
 - Ore in your home base's cargo bay now counts for crafting. Your stock is used first, then the bay. Plants on plain Auto still leave your crates alone.
