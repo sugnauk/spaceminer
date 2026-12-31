@@ -99,13 +99,19 @@ func hang(g, id: int):
 		for x in range(r.size.x):
 			if n < ids.size() and not OS.has_environment("AT"):
 				var k: String = g.pictures.key(g.pictures.LOOKS[n % 3][0], g.pictures.shot(ids[n]).shape, OS.get_environment("SMALL").find(str(n)) < 0)
-				if g.decor.hang(ids[n], k, ui.space(), x, y, ui.ok_tile) >= 0:
+				if g.decor.hang(ids[n], k, ui.space(), x, y, ui.ok_tile if ui.in_sight(k, x, y) else func(_a, _b): return false) >= 0:
 					print("hung ", k, " at ", x, ",", y)
 					n += 1
 	print("photos ", ids.size(), " hung ", n, " bytes ", g.pictures.st().shots.map(func(s): return s.pic.size()))
 	if what == "photos_on":
 		ui.enter()
 		ui.pick_photo(keep)
+		ui.hroom = id
+		ui.hover_lock = true
+		for x in range(r.size.x):
+			ui.hover = Vector2i(r.size.x - 1 - x, 0)
+			if ui.ghost_fits():
+				break
 	if what == "photos_look":
 		var e: Dictionary = g.decor.st().placed[int(OS.get_environment("LOOK"))]
 		node.player.p = g.decor.centre(e, ui.tiles_of(e)) + Vector2(0, 26)

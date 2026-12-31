@@ -255,6 +255,14 @@ static func dims_of(name: String) -> Vector2:
 	return _dims[name]
 static var _dims := {}
 
+## How tall a model is in voxels, the same way.
+static func tall_of(name: String) -> float:
+	if not _tall.has(name):
+		var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + name + ".json")) if has_file(name) else {}
+		_tall[name] = float(s.get("depth", 0)) * float(s.get("fine", 1.0))
+	return _tall[name]
+static var _tall := {}
+
 ## Queue a voxel sprite centred at pos (ground plane). tint: r/g = mineral
 ## tint indices (/255), b = heat flash (0..1). lift raises it (world units)
 ## above the plane, e.g. machinery standing on a deck. order: sort key

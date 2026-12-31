@@ -606,6 +606,7 @@ func test_hang_photos():
 	ui.pick_photo(id)
 	ui.hroom = int(r.id)
 	var spot := Vector2i(-1, -1)
+	ui.hroom = int(r.id)
 	for x in range(r.rect.size.x):
 		ui.hover = Vector2i(x, 0)
 		if spot.x < 0 and ui.ghost_fits():
@@ -615,8 +616,15 @@ func test_hang_photos():
 	ui.click()
 	ok(pc.hanging() == [id] and pc.loose().is_empty() and ui.sel_key == "", "a click hangs it")
 	var e: Dictionary = d.st().placed[0]
-	ok(not node.blocked(d.centre(e, ui.tiles_of(e)) + Vector2(0, 28), 4.0), "you can still stand before it")
-	ok(ui.tidy() == 0 and pc.near(ui, d.centre(e, ui.tiles_of(e)) + Vector2(0, 28)) == null, "it stays, and there is no prompt while you decorate")
+	ok(not ui.in_sight("photo_oak_wide_l", 12, 0), "a photo can't hang behind the bookshelf")
+	var c: Vector2 = d.centre(e, ui.tiles_of(e))
+	var stand := Vector2.INF
+	for y in range(16, 46, 3):
+		for x in range(-30, 31, 6):
+			if stand == Vector2.INF and not node.blocked(c + Vector2(x, y), 5.0):
+				stand = c + Vector2(x, y)
+	ok(stand != Vector2.INF, "you can stand before it")
+	ok(ui.tidy() == 0 and pc.near(ui, stand) == null, "it stays, and there is no prompt while you decorate")
 	ui.click()
 	ui.turn()
 	ok(ui.carry == int(e.id) and str(e.key) == "photo_brass_wide_l", "in your hand, R changes its frame")
@@ -624,7 +632,7 @@ func test_hang_photos():
 	ui.put_back()
 	ok(str(e.key) == "photo_oak_wide_l" and int(e.x) == ui.anchor_for(e.key, 0).x, "putting it back undoes that")
 	ui.leave()
-	var n = pc.near(ui, d.centre(e, ui.tiles_of(e)) + Vector2(0, 28))
+	var n = pc.near(ui, stand)
 	ok(n != null and str(n.kind) == "photo", "you can look at it")
 	# the album's room: the one on the wall is never dropped
 	var tiny := Image.create(64, 64, false, Image.FORMAT_RGB8)

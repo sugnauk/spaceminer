@@ -76,6 +76,11 @@ static func _aspect(shape: String) -> float:
 	var o: Vector2 = SHAPES[shape][1]
 	return o.x / o.y
 
+## The opening of a frame, in cells.
+static func opening(k: String) -> Vector2:
+	var part := k.split("_")
+	return SHAPES[part[2]][1 if part[3] == "l" else 0]
+
 # --------------------------------------------------------------- the photos
 
 func shot(id: int) -> Dictionary:
@@ -176,8 +181,7 @@ func paint(v, e: Dictionary, p: Vector2, z: float, order: float):
 	var tex := hung(int(e.get("shot", -1)))
 	if tex == null:
 		return
-	var part := str(e.key).split("_")
-	var o: Vector2 = SHAPES[part[2]][1 if part[3] == "l" else 0]
+	var o := opening(str(e.key))
 	var tan_ := float(v.view_tan)
 	# it lies a cell back in the wall; the moulding over it hides as much of its top
 	var foot := p.y + CELL - (z + RIM * CELL) * tan_

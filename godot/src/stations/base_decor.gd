@@ -13,6 +13,8 @@ extends "res://src/stations/decor_mode.gd"
 
 const CLEAR := ["corridor", "cargo", "range", "hangar_s", "hangar_m", "hangar_l", "hangar_xl", "ore"]
 const Pictures := preload("res://src/stations/pictures.gd")
+const Voxel := preload("res://src/art/voxel.gd")
+const ART := "vx_at_art"          # the painting a room starts with
 const USE_GAP := 0.75             # tiles kept free round where you use things
 
 var hroom := -1                  # the room under the cursor
@@ -173,6 +175,8 @@ func turn():
 
 func click():
 	var id := in_hand()
+	if id >= 0 and not ghost_fits():
+		return
 	if carry < 0 and id >= 0:
 		var a := anchor_for(sel_key, 0)
 		if decor().hang(id, sel_key, space(), a.x, a.y, ok_tile) >= 0:
@@ -198,6 +202,52 @@ func put_back():
 	if carry >= 0 and carry_from.has("key"):
 		decor().entry(carry).key = carry_from.key
 	super()
+
+## A photo needs a wall you can see: not one behind a bookshelf, or with a
+## screen on it.
+## Low things (a planter, a sofa) may stand under it.
+func ghost_fits() -> bool:
+	if not super():
+		return false
+	if in_hand() < 0:
+		return true
+	var a := anchor_for(held_key(), 0)
+	return in_sight(held_key(), a.x, a.y)
+
+func in_sight(k: String, x: int, y: int) -> bool:
+	var p: Vector2 = Decor.centre({"key": k, "x": x, "y": y, "rot": 0}, tiles_of({}))
+	var o: Vector2 = Pictures.opening(k) * Pictures.CELL
+	var tan_ := float(room.vox.view_tan)
+	var foot: float = p.y - Decor.WALL_Z * tan_
+	var head: float = foot - o.y * tan_
+	for q in room.arm_walls + room.arm_boards:                     # guns hang there
+		if absf(q[0].x - p.x) < 33.0 + o.x * 0.5 and absf(q[0].y - p.y) < T() * 1.5:
+			return false
+	for q in room.props:
+		var at: Vector2 = q[1]
+		if str(q[0]) == ART or at.y < p.y - T() * 0.5 or at.y > p.y + T() * 2.5:
+			continue
+		var sc: float = Decor.V * float(q[6])
+		var size := Voxel.dims_of(q[0]) * sc
+		if minf(p.x + o.x * 0.5, at.x + size.x * 0.5) - maxf(p.x - o.x * 0.5, at.x - size.x * 0.5) < o.x * 0.12:
+			continue
+		var bottom: float = at.y + size.y * 0.3 - float(q[4]) * tan_
+		var top: float = at.y - size.y * 0.3 - (float(q[4]) + Voxel.tall_of(q[0]) * sc) * tan_
+		if minf(foot, bottom) - maxf(head, top) > (foot - head) * 0.3:      # a little of it may be hidden
+			return false
+	return true
+
+## The room's own painting at p makes way for a photo hung over it.
+func in_place_of_art(p: Vector2) -> bool:
+	var up: Array = decor().st().placed.filter(func(e): return e.has("shot") and mine(e) and int(e.id) != carry)
+	if active and in_hand() >= 0:
+		var a := anchor_for(held_key(), 0)
+		up.append({"key": held_key(), "x": a.x, "y": a.y, "rot": 0, "space": space()})
+	for e in up:
+		var c: Vector2 = Decor.centre(e, tiles_of(e))
+		if absf(c.y - p.y) < T() and absf(c.x - p.x) < 20.0 + Pictures.opening(str(e.key)).x * Pictures.CELL * 0.5:
+			return true
+	return false
 
 func tile_fn() -> Callable:
 	return tiles_of({})
