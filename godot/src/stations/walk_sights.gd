@@ -5,6 +5,13 @@ extends "res://src/stations/tube_sights_own.gd"
 ## already; every station's own tower stands in one of its sights.
 
 func build():
+	for q in room.plan.sights:                       # a sunk one leaves a rim: floor there, not the stars
+		if q[0] in ["cradle", "shaft"]:
+			for y in range(q[4]):
+				for x in range(q[3]):
+					if mini(mini(x, y), mini(q[3] - 1 - x, q[4] - 1 - y)) < 2:
+						var p: Vector2 = room.at(0, q[1] + x + 0.5, q[2] + y + 0.5)
+						room.add_static("vx_sd_floor_works" if q[0] == "shaft" else "vx_int_floor_walk", p, room.HALL_SLOT, 0.0, 0.0, -30000.0 + p.y)
 	super()
 	if room.plan.grown == "burrows":
 		_pools(room.at(0, room.plan.court.x, room.plan.court.y))
@@ -52,8 +59,8 @@ func _lived(r: Rect2, c: Vector2, keep: Vector2, n: int, models: Array, jobs := 
 
 # --------------------------------------------------------- Abandoned Works
 
-## The press hall: cold since the company went, washing between the machines, a
-## belt that carries nothing, and a few who take them apart for parts.
+## The press hall: cold since the company went, the last ore
+## still on the belts, tents where a press was, and a few who take them apart for parts.
 func _presses(r: Rect2, n: int):
 	_floor(r, "vx_sd_floor_steel")
 	var rows := maxi(1, int(r.size.y / (8.4 * T)))
@@ -173,16 +180,15 @@ func _dig(r: Rect2, n: int):
 				if not open.call(c.x + x, c.y + y):
 					return false
 		return true
-	var k := n
 	for j in range(int(d / 4.4)):
 		for i in range(int(w / 5.6)):
 			var h := Vary.cell_hash(i, j, 84)
 			var p := r.position + Vector2((i + 0.5) * r.size.x / int(w / 5.6), (j + 0.6) * r.size.y / int(d / 4.4)) + Vector2(h % 13 - 6, h % 9 - 4)
 			if not clear.call(p, 2):
 				continue
-			k += 1
-			if k % 7 == 6 and not clear.call(p, 4):
-				k += 1
+			var k := i * 2 + j * 3 + n              # no two alike side by side or one below the other
+			if k % 7 == 6 and not clear.call(p, 3):
+				k += 2
 			match k % 7:
 				0, 4:
 					_stand("vx_dw_tent_p" if k % 2 else "vx_dw_tent_c", p, z)
