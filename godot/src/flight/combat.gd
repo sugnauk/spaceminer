@@ -475,7 +475,8 @@ func step_world(wi: int, dt: float, vis: bool):
 		if bear > 0.0 and not t.is_empty() and s.p.distance_to(t.p) <= reach(s):
 			var mult: float = bear * COUNTER[str(s.cls)][SIZE[str(t.cls)]]
 			if s.has("row") or t.has("row"):
-				mult *= g.battle.vs_mult(s, t)      # a fleet battle's line (fleet_battle.gd)
+				mult *= g.battle.vs_mult(s, t) * g.gheat.hurt(t)      # a fleet battle's line (fleet_battle.gd)
+				g.bmoves.fired(s, dt)
 			if hit(wi, t, dps(s) * mult * dt):
 				dead.append(t)
 				s.kills = int(s.kills) + 1

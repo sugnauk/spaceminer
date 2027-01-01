@@ -6,16 +6,22 @@ extends RefCounted
 ##  * Fighters pick somebody to chase, few on the same one, and get on its tail.
 ##    Whoever is chased knows it, and stops hunting: it weaves, turns hard, or
 ##    runs for its own big ships with the other behind it, until it has shaken
-##    it off or turned on it. A chase lasts CHASE_T at most. Some fly as
+##    it off or turned on it. It brakes so that the other flies past, or goes
+##    close round a rock or a wreck: out of sight for LOST_T, it is lost.
+##    A chase lasts CHASE_T at most, guns firing in bursts. Some fly as
 ##    a wingman on another's quarter and take on whoever is after it, and some
 ##    make strafing runs along the side of a big ship.
 ##  * Frigates and destroyers circle what they fight and change their tack. They
 ##    throw themselves sideways out of the way of heavy shells (dodge()).
+##    Badly hurt or with hot guns they get behind a rock or a wreck (_hide()).
 ##  * Heavy ships and flagships are slow: wide turns, and always round to bring
 ##    a broadside to bear. With nobody near they sail up and down their line.
 ##  * Big ships fight each other with shells you can see coming (volley()): they
 ##    fly to where the target was going to be, so a ship that turned away in
 ##    time is missed. Everything else still fires beams, at what is in front of it.
+##  * Guns overheat (flight/gun_heat.gd). A ship that vents can't fire and takes
+##    more: a fighter breaks off and the one it was after turns on it, and
+##    everybody looks for such a ship first.
 ##
 ## State is kept here by ship id, never on the ship, and is not saved.
 
@@ -31,6 +37,17 @@ const STRAFE := 0.22                   # and of picks that are a run along a big
 const BREAK_T := Vector2(1.0, 2.4)     # one trick of a ship being chased, then the next
 const SHAKEN := 0.8                    # seconds nobody was on its tail: it got away
 const TURN_ON := 0.08                  # chance after each trick to turn on the chaser
+const BURST := Vector2(0.7, 0.75)      # seconds a fighter's guns fire, then rest
+const LOST_T := 0.7                    # out of its sight this long, a ship has shaken off its chaser
+const BRAKE := 0.3                     # of its speed, so that a chaser flies past
+const ROCK_R := 300.0                  # something solid this near is worth flying round
+const HOT := 0.55                      # a ship with hot guns seems this much nearer
+const WARM := 0.6                      # a line fighter's guns heat this fast, of one that is after you: chases last
+const SALVO := {"medium": 0.24, "heavy": 0.26, "capital": 0.26}      # of its guns' heat, a salvo
+const HIDE_R := 380.0                  # how far a frigate goes for cover
+const HIDE_HP := 0.35                  # below this hull it does
+const HIDE_T := Vector2(6.0, 14.0)     # seconds there, then back in the fight
+const WRECK_V := 70.0                  # how fast a ship is shouldered off a wreck
 const LEASH := [900.0, 520.0, 330.0]   # how far from its place a row fights
 const FLAG_LEASH := 200.0
 const DUEL_R := 540.0                  # two flagships circle this far apart, clear of each other's shields
@@ -51,8 +68,8 @@ const DODGE := 0.65                    # chance a frigate or destroyer sees a sh
 const DODGE_V := 130.0
 const DODGE_CD := 3.5
 ## Damage, so a battle lasts as long as when every gun in range always hit.
-const BEAM_K := 3.6
-const SHELL_K := 3.2
+const BEAM_K := 6.6
+const SHELL_K := 5.0
 
 var g
 var rng := RandomNumberGenerator.new()
@@ -60,7 +77,7 @@ var st := {}                           # ship id -> its state
 var load := {}                         # ship id -> how many are after it
 var tick := 0.0
 var shells: Array = []                 # {a, b, t, dur, side, to, by, dmg, r}
-var stats := {"chase": 0, "break": 0, "strafe": 0, "shells": 0, "hit": 0, "miss": 0, "dodge": 0}
+var stats := {"chase": 0, "break": 0, "strafe": 0, "shells": 0, "hit": 0, "miss": 0, "dodge": 0, "hot": 0, "lost": 0, "rock": 0, "hide": 0}
 
 func _init(game):
 	g = game
@@ -114,6 +131,8 @@ func pick(w: Dictionary, s: Dictionary, centre: Vector2, r: float, big := 0) -> 
 			continue
 		var n := int(load.get(int(o.id), 0)) - (1 if int(o.id) == mine else 0)
 		var d: float = (o.p as Vector2).distance_to(s.p) / sqrt(float(k[size])) * (1.0 + CROWD * n)
+		if g.gheat.venting(o):
+			d *= HOT
 		if big <= 0:
 			d *= 1.0 + 0.35 * absf(wrapf(((o.p as Vector2) - (s.p as Vector2)).angle() - float(s.a), -PI, PI))      # ahead of it first
 		if d < bd:
@@ -155,13 +174,13 @@ func glide(s: Dictionary, m: Dictionary, to: Vector2, dt: float, k: float, nimbl
 	var turn: float = nimble * float(g.dogfight.TURN.get(size, 2.0)) * float(NIMBLE.get(size, 1.0))
 	var hull: Vector2 = g.dogfight.half(s)
 	var r := minf(hull.x, hull.y) * 0.9 if int(s.get("row", 0)) == 0 else (hull.x + hull.y) * 0.5
-	to = g.bfields.round_rocks(s.p, to, r)
+	to = g.cover.way(s.p, to, r)
 	var a := float(s.a)
 	a += clampf(wrapf((to - s.p).angle() - a, -PI, PI), -turn * dt, turn * dt)
 	s.a = a
 	var spd: float = float(g.combat.cls(str(s.cls)).spd) * k * lerpf(0.35, 1.0, g.combat.esub(s, "engines"))
 	m.v = (m.v as Vector2).lerp(Vector2.from_angle(a) * spd, minf(1.0, dt * float(DRIFT.get(size, 2.0))))
-	s.p = g.bfields.keep_out((s.p as Vector2) + (m.v as Vector2) * dt, r)
+	s.p = g.cover.ease_out((s.p as Vector2) + (m.v as Vector2) * dt, r, WRECK_V * dt)
 
 func way(o: Dictionary) -> Vector2:
 	return st[int(o.id)].v if st.has(int(o.id)) else g.dogfight.vel(o)
@@ -170,8 +189,16 @@ func way(o: Dictionary) -> Vector2:
 
 func _fighter(w: Dictionary, s: Dictionary, m: Dictionary, at: Vector2, dt: float) -> bool:
 	var me: Vector2 = s.p
-	# somebody on my tail
 	var now := float(g.time)
+	# guns too hot: away until they have cooled
+	var hot: bool = g.gheat.venting(s)
+	if hot and not m.get("hot", false):
+		stats.hot += 1
+		if str(m.m) != "break":
+			_trick(s, m)
+			m.t = maxf(float(m.t), 1.6)
+	m.hot = hot
+	# somebody on my tail
 	if str(m.m) != "break" and float(m.dodge) <= 0.0 and now - float(m.by_t) < 0.3:
 		m.sat = float(m.get("sat", 0.0)) + dt
 		if now - float(m.get("on", -9.0)) > 0.4 or float(m.sat) > HOLD_ON:
@@ -180,6 +207,9 @@ func _fighter(w: Dictionary, s: Dictionary, m: Dictionary, at: Vector2, dt: floa
 	if str(m.m) == "break":
 		if float(m.t) <= 0.0 and now - float(m.by_t) < SHAKEN and rng.randf() > TURN_ON:
 			_trick(s, m)           # still there: something else
+		# its guns have gone hot: round and after it
+		if not hot and now - float(m.by_t) < 2.0 and g.gheat.venting({"id": int(m.by)}):
+			m.t = 0.0
 		if float(m.t) > 0.0:
 			_break(w, s, m, at, dt)
 			return true
@@ -218,6 +248,15 @@ func _fighter(w: Dictionary, s: Dictionary, m: Dictionary, at: Vector2, dt: floa
 		return _strafe(s, m, t, dt)
 	if bool(m.wing) and _wing(w, s, m, dt):
 		return true
+	# it went round a rock and didn't come out where it should have
+	m.blind = float(m.get("blind", 0.0)) + dt if not _open(s, t, m) else 0.0
+	if float(m.blind) > LOST_T:
+		m.blind = 0.0
+		m.m = ""
+		m.t = 0.0
+		stats.lost += 1
+		aim(s, {})
+		return false
 	# on its tail: aim for a place behind it, then for where it is going
 	var v := way(t)
 	var d: float = me.distance_to(t.p)
@@ -237,7 +276,7 @@ func _fighter(w: Dictionary, s: Dictionary, m: Dictionary, at: Vector2, dt: floa
 		m.how = 4
 		m.t = rng.randf_range(1.2, 2.0)
 		return true
-	if off < 1.0 and d < ON_TAIL and st.has(int(t.id)):
+	if off < 1.0 and d < ON_TAIL and float(m.blind) <= 0.0 and st.has(int(t.id)):
 		m.on = now
 		m.t = maxf(float(m.t), 0.6)      # it doesn't let go while it has it
 		st[int(t.id)].by = int(s.id)
@@ -253,7 +292,14 @@ func _chase(s: Dictionary, m: Dictionary, t: Dictionary):
 func _trick(s: Dictionary, m: Dictionary):
 	m.m = "break"
 	m.t = rng.randf_range(BREAK_T.x, BREAK_T.y)
-	m.how = rng.randi() % 4
+	m.how = rng.randi() % 5
+	if int(m.how) == 4:
+		m.how = 5
+	m.rock = g.cover.near(s.p, ROCK_R) if g.cover.some() and rng.randf() < 0.6 else []
+	if not (m.rock as Array).is_empty():
+		m.how = 6
+		m.t = float(m.t) + 1.5
+		stats.rock += 1
 	m.side = 1.0 if rng.randf() < 0.5 else -1.0
 	m.from = float(s.a)
 	m.erase("home")
@@ -263,6 +309,8 @@ func _trick(s: Dictionary, m: Dictionary):
 ## Shaking somebody off: a hard turn, a weave, or home to the big guns.
 func _break(w: Dictionary, s: Dictionary, m: Dictionary, at: Vector2, dt: float):
 	var fwd := float(s.a)
+	var k := 0.85
+	var bend := EASY
 	var to: Vector2
 	match int(m.how):
 		0:
@@ -271,13 +319,23 @@ func _break(w: Dictionary, s: Dictionary, m: Dictionary, at: Vector2, dt: float)
 			to = s.p + Vector2.from_angle(float(m.from) + float(m.side) * sin(float(m.t) * 4.0)) * 200.0
 		4:
 			to = s.p + Vector2.from_angle(float(m.from)) * 200.0
+		5:
+			to = s.p + Vector2.from_angle(float(m.from) + 0.5 * float(m.side)) * 200.0
+			k = BRAKE
+		6:
+			# close round it, on the side it is already going
+			var o: Vector2 = (s.p as Vector2) - (m.rock[0] as Vector2)
+			var turn := 1.0 if o.cross(m.v) >= 0.0 else -1.0
+			to = (m.rock[0] as Vector2) + o.normalized().rotated(0.8 * turn) * (float(m.rock[1]) + g.dogfight.half(s).x + 70.0)
+			k = 1.0
+			bend = 1.0
 		_:
 			if not m.has("home"):
 				m.home = at + (at - (g.battle.cur.p as Vector2)).normalized() * 320.0
 			to = m.home
 	if (s.p as Vector2).distance_to(at) > LEASH[0]:
 		to = at
-	glide(s, m, to, dt, 0.85, EASY)
+	glide(s, m, to, dt, k, bend)
 
 ## On another's quarter, on whoever is after it or what it is after itself.
 func _wing(w: Dictionary, s: Dictionary, m: Dictionary, dt: float) -> bool:
@@ -359,6 +417,8 @@ func _big(e: Dictionary, w: Dictionary, s: Dictionary, m: Dictionary, at: Vector
 	if t.is_empty() or far > leash * 1.3:
 		_cruise(e, s, m, at, dt)
 		return true
+	if row == 1 and _hide(s, m, t, at, dt):
+		return true
 	# round it at gun range, broadside on, and about again after a while
 	if float(m.t) <= 0.0:
 		var tk: Vector2 = TACK.get(size, TACK.medium)
@@ -377,6 +437,25 @@ func _big(e: Dictionary, w: Dictionary, s: Dictionary, m: Dictionary, at: Vector
 	if m.has("clear"):
 		to += (m.clear as Vector2) * 260.0      # somebody close by: turns away from it
 	glide(s, m, to, dt, 0.8 if row == 1 else (0.5 if flag else 0.62))
+	return true
+
+## A frigate or destroyer that is badly hurt or has hot guns puts a rock or a
+## wreck between itself and what it fights.
+func _hide(s: Dictionary, m: Dictionary, t: Dictionary, at: Vector2, dt: float) -> bool:
+	var now := float(g.time)
+	if now >= float(m.get("hid", 0.0)):
+		if now < float(m.get("hid", 0.0)) + HIDE_T.y or not g.cover.some():
+			return false
+		if not g.gheat.venting(s) and float(s.hp) > g.combat.hp_cap(s) * HIDE_HP:
+			return false
+		m.rock = g.cover.near(s.p, HIDE_R)
+		if (m.rock as Array).is_empty() or (m.rock[0] as Vector2).distance_to(at) > LEASH[1]:
+			m.hid = now - HIDE_T.y + 1.0       # looks again in a second
+			return false
+		m.hid = now + HIDE_T.x
+		stats.hide += 1
+	var h: Vector2 = g.dogfight.half(s)
+	glide(s, m, g.cover.behind(m.rock, t.p, (h.x + h.y) * 0.5), dt, 0.9)
 	return true
 
 ## Nobody in reach: up and down its stretch of the line.
@@ -400,27 +479,35 @@ func beam_k(s: Dictionary, t: Dictionary) -> float:
 	if _shells_at(s, t):
 		return 0.0
 	var m: Dictionary = state(s)
+	if g.gheat.venting(s):
+		return 0.0
 	if int(s.row) > 0:
 		return 1.0 if _open(s, t, m) else 0.0      # its small turrets reach all round
-	if str(m.get("m", "")) == "break":
+	if str(m.get("m", "")) == "break" or fposmod(float(g.time) + int(s.id) * 0.37, BURST.x + BURST.y) > BURST.x:
 		return 0.0
 	var off := absf(wrapf(((t.p as Vector2) - (s.p as Vector2)).angle() - float(s.a), -PI, PI))
 	return BEAM_K if off < (RAKE if str(m.get("m", "")) == "strafe" else CONE) and _open(s, t, m) else 0.0
 
+## A line ship's beams have fired for dt (combat.step_world). The small turrets of
+## a big ship stay cool: its heavy guns are what heats it.
+func fired(s: Dictionary, dt: float):
+	if int(s.get("row", 1)) == 0 and not s.has("goal"):
+		g.gheat.foe_shot(s, dt * WARM)
+
 ## No rock between s and t: looked at a few times a second.
 func _open(s: Dictionary, t: Dictionary, m: Dictionary) -> bool:
-	if not g.bfields.rocky():
+	if not g.cover.some():
 		return true
 	if float(g.time) - float(m.get("saw", -9.0)) > SEE_T:
 		m.saw = float(g.time)
-		m.clear_to = g.bfields.stop(s.p, t.p) == Vector2.INF
+		m.clear_to = g.cover.stop(s.p, t.p) == Vector2.INF
 	return bool(m.clear_to)
 
 ## Its heavy guns, once they are loaded and bear (fleet_battle.ai).
 func volley(w: Dictionary, s: Dictionary, dt: float):
 	var t: Dictionary = g.combat.find(w, int(s.tid))
 	var m := state(s)
-	if t.is_empty() or float(m.cd) > 0.0 or not _shells_at(s, t) or shells.size() >= SHELLS:
+	if t.is_empty() or float(m.cd) > 0.0 or not _shells_at(s, t) or shells.size() >= SHELLS or g.gheat.venting(s) or float(g.time) < float(m.get("hid", 0.0)):
 		return
 	var to: Vector2 = (t.p as Vector2) - (s.p as Vector2)
 	var d := to.length()
@@ -435,6 +522,7 @@ func volley(w: Dictionary, s: Dictionary, dt: float):
 		return
 	var load_t := float(RELOAD[size]) * rng.randf_range(0.85, 1.15)
 	m.cd = load_t
+	g.gheat.salvo(s, float(SALVO[size]), load_t * 1.3)
 	var n := int(ROUNDS[size])
 	var dmg: float = g.combat.dps(s) * float(g.combat.COUNTER[str(s.cls)][g.combat.SIZE[str(t.cls)]]) * g.battle.vs_mult(s, t) * load_t * SHELL_K / n
 	var h: Vector2 = g.dogfight.half(s)
@@ -444,7 +532,7 @@ func volley(w: Dictionary, s: Dictionary, dt: float):
 		var dur := maxf(0.35, a.distance_to(t.p) / SHELL_V)
 		var b: Vector2 = (t.p as Vector2) + way(t) * dur + Vector2.from_angle(rng.randf() * TAU) * SPREAD * g.bfields.stray() * rng.randf() * d / maxf(1.0, r) + fwd * 14.0 * (i - (n - 1) * 0.5)
 		# a rock in the way takes it
-		var wall: Vector2 = g.bfields.stop(a, b)
+		var wall: Vector2 = g.cover.stop(a, b)
 		if wall != Vector2.INF:
 			b = wall
 			dur = maxf(0.2, a.distance_to(b) / SHELL_V)
@@ -483,7 +571,7 @@ func _shells(e: Dictionary, dt: float):
 		stats["hit" if on else "miss"] += 1
 		if not g.smoke:
 			g.blasts.add(x.b, (17.0 if on else 11.0) * float(x.k), 0.0, 8.0)
-		if on and not t.get("disabled", false) and float(t.hp) > 0.0 and g.combat.hit(int(e.wi), t, float(x.dmg)):
+		if on and not t.get("disabled", false) and float(t.hp) > 0.0 and g.combat.hit(int(e.wi), t, float(x.dmg) * g.gheat.hurt(t)):
 			var s: Dictionary = g.combat.find(w, int(x.by))
 			if not s.is_empty():
 				s.kills = int(s.kills) + 1
