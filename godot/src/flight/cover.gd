@@ -9,12 +9,14 @@ extends RefCounted
 ##  * Enemies steer round them: way() and keep_out().
 ##
 ## The solids near you are stamped into a coarse grid a few times a second, so
-## a shot looks up one or two cells. A battle among asteroids has its own rocks
-## (galaxy/battlefields.gd) and is passed on to it. Deep space has none.
+## a shot looks up one or two cells. A fleet battle among asteroids has its own
+## rocks (galaxy/battlefields.gd): what is asked here is asked there too, and the
+## battle's wrecks are stamped here. Deep space has none.
 
 const CELL := 90.0
 const EVERY := 0.2               # s between looks at what is near
 const REACH := 900.0
+const FIELD := 2200.0            # of a fleet battle: its wrecks count this far from the middle
 const LEAST := 11.0              # smaller stones stop nothing
 const LOOK := 0.2                # s between an enemy's looks for you
 const LOST_T := 1.2              # out of sight this long, it has lost you
@@ -25,6 +27,7 @@ const WRECK_R := {"small": 0.0, "light": 13.0, "medium": 20.0, "heavy": 30.0, "c
 
 var g
 var grid := {}                   # cell -> [[place, radius], ...]
+var all: Array = []               # the same, once each
 var n := 0
 var next := 0.0
 var eyes := {}                   # warship id -> {look, sees, lost, at}
@@ -36,13 +39,18 @@ func _init(game):
 
 func clear():
 	grid.clear()
+	all.clear()
 	n = 0
 	next = 0.0
 	eyes.clear()
 	told = false
 
 func off() -> bool:
-	return g.deep.inside() or not g.battle.cur.is_empty()
+	return g.deep.inside()
+
+## Is there anything to hide behind here?
+func some() -> bool:
+	return n > 0 or g.bfields.rocky()
 
 # ------------------------------------------------------------------ solids
 
@@ -59,9 +67,11 @@ func step(dt: float):
 	var seen := false
 	for id in eyes.keys():
 		var s: Dictionary = g.combat.find(w, id)
-		if s.is_empty() or s.get("disabled", false) or str(s.get("state", "")) != "engage":
+		if s.is_empty() or s.get("disabled", false) or (str(s.get("state", "")) != "engage" and not s.has("row")):
 			eyes.erase(id)
 			continue
+		if str(s.get("state", "")) != "engage":
+			continue           # a ship of a fleet's line that isn't after you
 		any = true
 		seen = seen or not lost(s)
 	if any and not seen and not told and not g.smoke:
@@ -70,8 +80,10 @@ func step(dt: float):
 
 func _stamp():
 	grid.clear()
+	all.clear()
 	n = 0
-	if off() or not g.dogfight.in_fight():
+	var war: bool = g.battle.live(g.battle.cur)
+	if off() or not (war or g.dogfight.in_fight()):
 		return
 	var wi := int(g.S.current)
 	var me: Vector2 = g.S.player
@@ -82,19 +94,22 @@ func _stamp():
 		if g.combat.cls(str(s.cls)).get("static", false) or float(g.combat.cls(str(s.cls)).spd) <= 0.0:
 			fixed.append(s.p)
 	for r in g.rocks.query(wi, me, REACH):
-		if float(r.size) < LEAST:
+		if float(r.size) < LEAST or r.has("bf") and g.bfields.rocky():
 			continue
 		var rr := float(r.size) * float(g.ship.ROCK_SOLID)
 		if not fixed.any(func(p): return (p as Vector2).distance_to(r.p) < rr + 12.0):
 			_put(r.p, rr)
+	var at: Vector2 = g.battle.cur.p if war else me
+	var far := FIELD if war else REACH
 	for x in w.get("wrecks", []):
 		var rr := float(WRECK_R.get(str(g.combat.SIZE.get(str(x.cls), "small")), 0.0))
-		if rr > 0.0 and me.distance_to(x.p) < REACH and not g.blasts.hulk_at(x.p):
+		if rr > 0.0 and at.distance_to(x.p) < far and not g.blasts.hulk_at(x.p):
 			_put(x.p, rr)
 
 func _put(p: Vector2, r: float):
 	n += 1
 	var o := [p, r]
+	all.append(o)
 	for x in range(floori((p.x - r) / CELL), floori((p.x + r) / CELL) + 1):
 		for y in range(floori((p.y - r) / CELL), floori((p.y + r) / CELL) + 1):
 			var k := Vector2i(x, y)
@@ -109,10 +124,11 @@ func _at(p: Vector2) -> Array:
 ## Where something solid stops a line from a to b, or INF. What a is already
 ## inside of doesn't count.
 func stop(a: Vector2, b: Vector2) -> Vector2:
-	if g.bfields.rocky():
-		return g.bfields.stop(a, b)
+	var wall: Vector2 = g.bfields.stop(a, b)
 	if n == 0:
-		return Vector2.INF
+		return wall
+	if wall != Vector2.INF:
+		b = wall
 	var d := a.distance_to(b)
 	var way_ := (b - a) / maxf(0.001, d)
 	var best := INF
@@ -131,13 +147,28 @@ func stop(a: Vector2, b: Vector2) -> Vector2:
 				best = minf(best, clampf(l, 0.0, d))
 		if best < INF:
 			return a + way_ * best
-	return Vector2.INF
+	return wall
+
+## The nearest solid thing to p no further than r off its face: [place, radius], or [].
+func near(p: Vector2, r: float) -> Array:
+	var best: Array = []
+	var bd := r
+	for o in all + g.bfields.solids():
+		var d: float = p.distance_to(o[0]) - float(o[1])
+		if d < bd:
+			bd = d
+			best = o
+	return best
+
+## The place behind solid o, seen from `from`, for a hull of radius r.
+func behind(o: Array, from: Vector2, r: float) -> Vector2:
+	return (o[0] as Vector2) + ((o[0] as Vector2) - from).normalized() * (float(o[1]) + r + BERTH)
 
 # ------------------------------------------------------------------ hiding
 
 ## Nothing solid between p and you.
 func open(p: Vector2) -> bool:
-	return n == 0 or stop(p, g.S.player) == Vector2.INF
+	return not some() or stop(p, g.S.player) == Vector2.INF
 
 func _eye(s: Dictionary) -> Dictionary:
 	var id := int(s.id)
@@ -162,10 +193,10 @@ func _eye(s: Dictionary) -> Dictionary:
 	return e
 
 func sees(s: Dictionary) -> bool:
-	return n == 0 or bool(_eye(s).sees)
+	return not some() or bool(_eye(s).sees)
 
 func lost(s: Dictionary) -> bool:
-	return n > 0 and bool(_eye(s).lost)
+	return some() and bool(_eye(s).lost)
 
 ## Where ship s thinks you are.
 func aim_at(s: Dictionary) -> Vector2:
@@ -175,8 +206,9 @@ func aim_at(s: Dictionary) -> Vector2:
 
 ## Where to steer for `to` with a hull of radius r, round what is in the way.
 func way(p: Vector2, to: Vector2, r: float) -> Vector2:
-	if n == 0:
-		return to
+	var round_: Vector2 = g.bfields.round_rocks(p, to, r)
+	if n == 0 or round_ != to:
+		return round_
 	var d := to - p
 	var far := minf(d.length(), 200.0 + r)
 	if far < 1.0:
@@ -194,6 +226,15 @@ func way(p: Vector2, to: Vector2, r: float) -> Vector2:
 	return to
 
 func keep_out(p: Vector2, r: float) -> Vector2:
+	return _out(g.bfields.keep_out(p, r), r)
+
+## The same for a ship of a fleet's line: a wreck that is suddenly beside it
+## pushes it off at `v` at most, where a rock is simply solid.
+func ease_out(p: Vector2, r: float, v: float) -> Vector2:
+	p = g.bfields.keep_out(p, r)
+	return p.move_toward(_out(p, r), v)
+
+func _out(p: Vector2, r: float) -> Vector2:
 	if n == 0:
 		return p
 	for o in _at(p):

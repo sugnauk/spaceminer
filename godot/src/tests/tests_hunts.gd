@@ -728,6 +728,8 @@ func test_battle_moves():
 	var b = g.battle
 	var q = g.bmoves
 	var w: Dictionary = g.S.worlds[int(e.wi)]
+	w.wrecks = []
+	g.cover.clear()
 	b.step(e, 0.05)
 	var us: Dictionary = b.ships(e, "concord").filter(func(s): return int(s.row) == 0)[0]
 	var them: Dictionary = b.ships(e, "vharr").filter(func(s): return int(s.row) == 0)[0]
@@ -736,13 +738,33 @@ func test_battle_moves():
 	us.a = 0.0
 	them.a = 0.0
 	q.state(us).wing = false
+	q.state(us).saw = -9.0
+	g.gheat.clear()
 	q.state(them).dodge = 0.0
 	q._chase(us, q.state(us), them)
 	q._fighter(w, us, q.state(us), us.p, 0.05)
 	ok(int(q.state(them).by) == int(us.id), "moves: a fighter knows who is on its tail")
 	q._fighter(w, them, q.state(them), them.p, 0.05)
 	ok(str(q.state(them).m) == "break" and q.beam_k(them, us) == 0.0, "and shakes it off instead of shooting")
+	var was: float = g.time
+	var beat: float = q.BURST.x + q.BURST.y
+	g.time = ceilf(was / beat + 1.0) * beat - fposmod(int(us.id) * 0.37, beat) + 0.1
 	ok(q.beam_k(us, them) > 1.0, "a fighter's guns bear on what is ahead")
+	g.time += q.BURST.x
+	ok(q.beam_k(us, them) == 0.0, "in bursts")
+	g.time -= q.BURST.x
+	var h = g.gheat
+	for i in range(70):
+		q.fired(us, 0.05)
+	ok(h.venting(us) and q.beam_k(us, them) == 0.0, "and overheat")
+	q.state(them).by = int(us.id)
+	q.state(them).by_t = g.time
+	q._fighter(w, them, q.state(them), them.p, 0.05)
+	ok(int(them.tid) == int(us.id), "the one it was after turns on it")
+	q._fighter(w, us, q.state(us), us.p, 0.05)
+	ok(str(q.state(us).m) == "break", "and it breaks off")
+	h.clear()
+	g.time = was
 	us.a = PI
 	ok(q.beam_k(us, them) == 0.0, "and not on what is behind")
 	var gun: Dictionary = b.ships(e, "concord").filter(func(s): return int(s.row) == 1)[0]
@@ -768,6 +790,25 @@ func test_battle_moves():
 	far.p = q.shells[0].b
 	q._shells(e, 5.0)
 	ok(float(far.hp) + float(far.sh) < hp, "and hurt one that didn't")
+	for i in range(4):
+		q.state(gun).cd = 0.0
+		q.volley(w, gun, 0.05)
+	ok(h.venting(gun), "its heavy guns overheat after a few salvos")
+	q.shells.clear()
+	q.state(gun).cd = 0.0
+	q.volley(w, gun, 0.05)
+	ok(q.shells.is_empty(), "and are silent until they have vented")
+	# wrecks are cover
+	w.wrecks = [{"p": e.p + Vector2(90, 60), "fac": "vharr", "cls": "battleship", "t": 0.0}]
+	g.cover.clear()
+	g.cover.step(1.0)
+	ok(g.cover.some() and g.cover.stop(e.p + Vector2(0, 60), e.p + Vector2(300, 60)) != Vector2.INF, "a wreck in the line stops shots")
+	g.time += 100.0
+	ok(q._hide(gun, q.state(gun), far, gun.p, 0.05) and g.cover.behind(q.state(gun).rock, far.p, 10.0).x < e.p.x + 90.0, "hot guns: a frigate puts the wreck between")
+	g.time = was
+	w.wrecks = []
+	g.cover.clear()
+	h.clear()
 
 func test_capital_duel():
 	var e := _at_line()

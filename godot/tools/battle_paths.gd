@@ -3,7 +3,7 @@ extends SceneTree
 ## flying in it, steps it at a fixed rate and writes each ship's place four
 ## times a second as JSON, for godot/tools/battle_paths.py to measure (ships
 ## lying over each other, ships that stand still, fighters on a tail) and draw.
-##   godot --headless --path godot --fixed-fps 30 -s res://tools/battle_paths.gd -- out.json [secs] [phase 0-2] [siege] [seed]
+##   godot --headless --path godot --fixed-fps 30 -s res://tools/battle_paths.gd -- out.json [secs] [phase 0-2] [siege] [seed] [land, as graves+rocks]
 
 var game: Node
 var frame := 0
@@ -13,6 +13,8 @@ var t0 := 0.0
 var next := 0.0
 var rows: Array = []
 var info := {}
+var worn := {}                         # ship id -> hull and shield at the last frame
+var dealt := [0.0, 0.0, 0.0]           # damage taken, by row
 
 func _initialize():
 	args = OS.get_cmdline_user_args()
@@ -31,6 +33,7 @@ func _start():
 	g.S = g.new_state(true)
 	g.rebuild_all()
 	g.battle.cur = {}
+	g.bfields.clear()
 	g.S.fuel = 1e6
 	var si: int = g.db.system_of(int(g.S.current))
 	var gs: Dictionary = g.galaxy.state()
@@ -40,6 +43,8 @@ func _start():
 	gs.contested[str(si)] = {"att": "vharr", "def": "concord", "s": 130.0, "from": si, "t": 0.0}
 	e = g.gevents.open(si)
 	e.siege = arg(3, "") == "siege"
+	if arg(5, "") != "":
+		e.land = Array(arg(5, "").split("+"))
 	seed(int(arg(4, "1")))
 	g.battle.rng.seed = int(arg(4, "1"))
 	g.S.player = e.p + Vector2(0, 2000)
@@ -63,6 +68,10 @@ func _process(_dt: float) -> bool:
 	g.S.velocity = Vector2.ZERO
 	g.S.flag_hp = g.combat.flag_max()
 	var t := float(g.time) - t0
+	for s in g.battle.ships(e):
+		var left := float(s.hp) + float(s.sh)
+		dealt[int(s.get("row", 0))] += maxf(0.0, float(worn.get(int(s.id), left)) - left)
+		worn[int(s.id)] = left
 	if t >= next:
 		next += 0.25
 		var row: Array = []
@@ -75,7 +84,7 @@ func _process(_dt: float) -> bool:
 		rows.append(row)
 	if t >= float(arg(1, "60")) or e.get("done", false):
 		var f := FileAccess.open(arg(0, "/tmp/paths.json"), FileAccess.WRITE)
-		f.store_string(JSON.stringify({"dt": 0.25, "info": info, "rows": rows, "station": [-e.p.x, -e.p.y], "left": [g.battle.frac(e, "vharr"), g.battle.frac(e, "concord")], "stats": g.bmoves.stats if g.get("bmoves") != null else {}}))
+		f.store_string(JSON.stringify({"dt": 0.25, "info": info, "rows": rows, "station": [-e.p.x, -e.p.y], "left": [g.battle.frac(e, "vharr"), g.battle.frac(e, "concord")], "dealt": dealt, "stats": g.bmoves.stats if g.get("bmoves") != null else {}}))
 		f.close()
 		quit()
 		return true

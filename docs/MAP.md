@@ -351,7 +351,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - galaxy_events → `gevents`
 - fleet_battle → `battle` (sieges as fleet battles)
 - battlefields → `bfields` (where fleet battles are fought: asteroid fields, ship graveyards, storm clouds and mixes)
-- battle_moves → `bmoves` (how the ships of a fleet battle fly: chases, strafing runs, broadsides, heavy shells)
+- battle_moves → `bmoves` (how the ships of a fleet battle fly: chases, strafing runs, broadsides, heavy shells, hot guns, hiding behind rocks and wrecks)
 - battle_goals → `bgoals` (their objectives, capital duel)
 - titans (giant warships of a full siege: parts to shoot off, trench run; wreck fields and cover; models `art/voxel/pipeline/titans.py`)
 - motherships → `mothers` (each war faction's mothership and asteroid war base: where they stand, docking, hostile guns; models `motherships.py`, `warbases.py`)

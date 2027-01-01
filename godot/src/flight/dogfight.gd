@@ -521,11 +521,14 @@ func step_world_bolts(wi: int, dt: float):
 	if stepped:
 		stepped = false
 		return
+	if not g.battle.cur.is_empty():
+		g.cover.step(dt)          # the fleets fight on while you are in your pod
+		g.gheat.step(dt)
 	step_bolts(wi, g.S.worlds[wi].get("warships", []), dt)
 
 func step_bolts(wi: int, ws: Array, dt: float):
 	now.clear()
-	var rocky: bool = g.cover.n > 0 or g.bfields.rocky()      # asteroids and wrecks stop shots (cover.gd)
+	var rocky: bool = g.cover.some()      # asteroids and wrecks stop shots (cover.gd)
 	var i := b_pos.size() - 1
 	while i >= 0:
 		if i >= b_pos.size():

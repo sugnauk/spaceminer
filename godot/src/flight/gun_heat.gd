@@ -11,6 +11,8 @@ extends RefCounted
 ##    shoot, steams, breaks off its run and takes HURT times the damage: your
 ##    opening. dogfight.enemy_shot() asks foe_shot(), combat.player_damage()
 ##    hurt().
+##  * The ships of a fleet battle's line heat up the same way: fighters by
+##    foe_shot(), the big ships' heavy guns a salvo at a time (salvo()).
 ##  * Deep space bosses' broadsides (deep.battery) don't use it.
 
 const HOT_T := 7.0               # s of steady fire from cold
@@ -25,6 +27,7 @@ const VENT_T := {"small": 2.4, "light": 2.6, "medium": 2.8, "heavy": 2.6, "capit
 const HURT := 1.35
 const PUFF_T := 1.0
 const MAX_PUFFS := 40
+const MAX_GLOWS := 6             # venting ships that light up what is round them
 const EMBER := Color("#ff7a2e")
 const STEAM := Color("#b9cdd8")
 
@@ -94,6 +97,14 @@ func hurt(s: Dictionary) -> float:
 
 ## Ship s fires a round (cad: its share of a second's fire). False: too hot.
 func foe_shot(s: Dictionary, cad: float) -> bool:
+	return _warm(s, cad / float(FOE_T.get(g.dogfight.size_of(s), 4.0)), 1.0)
+
+## A big ship of a fleet's line fires its heavy guns (battle_moves.volley): up by
+## `share` of what they stand, and no cooling for `hold` s.
+func salvo(s: Dictionary, share: float, hold: float) -> bool:
+	return _warm(s, share, hold)
+
+func _warm(s: Dictionary, add: float, hold: float) -> bool:
 	var id := int(s.get("id", -1))
 	var e = foes.get(id)
 	if e == null:
@@ -102,8 +113,8 @@ func foe_shot(s: Dictionary, cad: float) -> bool:
 	if float(e.vent) > 0.0:
 		return false
 	var sz: String = g.dogfight.size_of(s)
-	e.h = float(e.h) + cad / float(FOE_T.get(sz, 4.0))
-	e.rest = 1.0
+	e.h = float(e.h) + add
+	e.rest = hold
 	if float(e.h) >= 1.0:
 		e.h = 0.0
 		e.vent = float(VENT_T.get(sz, 2.5))
@@ -176,6 +187,7 @@ func draw_voxel(v):
 	if locked:
 		for q in barrels():
 			_jet(v, q, float(g.S.facing) + (2.2 if g.time * 3.0 - floorf(g.time * 3.0) < 0.5 else -2.2), 0.55)
+	var glows := 0
 	for id in foes:
 		var e: Dictionary = foes[id]
 		if float(e.vent) > 0.0 and g.drawer.visible(e.s.p, 60.0) and not g.foeab.hidden(e.s):
@@ -183,7 +195,9 @@ func draw_voxel(v):
 			var a := float(e.s.a)
 			for y in [-1.0, 1.0]:
 				_jet(v, e.s.p + Vector2(-0.1 * h.x, h.y * 0.75 * y).rotated(a), a + y * 1.9, clampf(h.y / 34.0, 0.35, 1.2))
-			v.add_light(e.s.p, 16.0, 40.0 + h.x, EMBER, 0.8)
+			glows += 1
+			if glows <= MAX_GLOWS:
+				v.add_light(e.s.p, 16.0, 40.0 + h.x, EMBER, 0.8)
 
 func _jet(v, p: Vector2, a: float, sc: float):
 	v.put("vx_fx_vent_%d" % (2 + posmod(int(g.time * 14.0 + p.x), 3)), p, a, sc, Color(0, 0, 0, 1), 11.0, p.y + 40.0)

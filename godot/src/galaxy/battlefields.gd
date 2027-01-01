@@ -191,11 +191,13 @@ func _story(l: Array) -> Array:
 func step(e: Dictionary, dt: float):
 	var wi := int(g.S.current)
 	var me: Vector2 = g.S.player
+	if not cur.is_empty() and not is_same(cur.of, g.S):
+		drop()            # another game was loaded: its battle may have the same number
 	if not e.is_empty() and e.has("land") and (cur.is_empty() or int(cur.id) != int(e.id)):
 		var p: Vector2 = g.msiege.field(e)
 		if me.distance_to(p) < NEAR:
 			drop()
-			cur = {"id": int(e.id), "wi": wi, "p": p, "land": e.land, "set": false}
+			cur = {"id": int(e.id), "wi": wi, "p": p, "land": e.land, "set": false, "of": g.S}
 			_dress()
 	if cur.is_empty():
 		if grid_ver.x < 0:
@@ -298,6 +300,12 @@ func _grid() -> Dictionary:
 
 func rocky() -> bool:
 	return not cur.is_empty() and bool(cur.set) and "rocks" in cur.land
+
+## Every rock of the field as [place, radius] (cover.gd near()).
+func solids() -> Array:
+	if not rocky():
+		return []
+	return (g.S.worlds[int(cur.wi)].rocks as Array).filter(func(r): return r.has("bf")).map(func(r): return [r.p, float(r.size) * float(g.ship.ROCK_SOLID)])
 
 func _at(p: Vector2) -> Array:
 	return _grid().get(Vector2i(floori(p.x / CELL), floori(p.y / CELL)), [])
